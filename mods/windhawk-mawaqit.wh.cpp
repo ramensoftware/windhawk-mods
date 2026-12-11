@@ -2,74 +2,69 @@
 // @id              windhawk-mawaqit
 // @name            Mawaqit Prayer Clock
 // @description     Mawaqit prayer clock with live countdown, multi-monitor taskbar support, prayer schedule popup, and customizable themes.
-// @version         0.8.0
+// @version         0.9.0
 // @author          HHeitlager
 // @github          https://github.com/hheitlager
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lgdiplus -lwinhttp
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -luuid -lgdi32 -lgdiplus -lwinhttp -lwindowsapp -ladvapi32 -luser32 -lcomctl32
 // @license         MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
+
 # Mawaqit Prayer Clock
 
 ## Bring your daily prayer times to the Windows 11 taskbar.
-Mawaqit Prayer Clock displays the next prayer, its scheduled time, and a live countdown directly on your taskbar.
-Click the clock to view today's full prayer schedule, using prayer times published by your selected mosque on [Mawaqit](https://mawaqit.net).
+See the next prayer and a live countdown, then click the clock to open the prayer schedule.
 
 ## Features
-- **Prayer times at a glance** - See the next prayer and how much time remains.
-- **Daily prayer schedule** - Click or hover over the clock to view today's prayer times and Iqamah delays.
-- **Personalize your clock** - Choose from 26 predefined themes, customize colors, and adjust its appearance.
-- **Flexible taskbar placement** - Choose where the clock appears, including on multiple monitors.
-- **Customizable popup** - Adjust its appearance, transparency, and display options.
+- Browse yesterday, today, and tomorrow, with Gregorian and Hijri dates and mosque-published Iqamah times where available.
+- Mark prayers as completed locally. The clock can show **Now** and an optional **Time passed** reminder for an unmarked prayer.
+- Enable optional Windows prayer notifications and mute individual prayers from the schedule. Notifications are off by default.
+- Customize colors, icons, popup animations, and placement on primary and secondary taskbars.
+- Use the mod’s interface in English, Arabic, Dutch, French, German, or Turkish.
 
 ## Screenshots
 Choose a style that matches your Windows desktop.
 
-| Windows / System | Traditional Islamic |
+| Windows / System | Catppuccin Mocha |
 |:---:|:---:|
-| ![Windows](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Windows-System-Default-v071.png) | ![Traditional](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Traditional-Islamic-v071.png) |
+| ![Windows](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Windows-System-Default-v090.png) | ![Catppuccin](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Catppuccin-Mocha-v090.png) |
 
-| Catppuccin Mocha | Emberveil |
+| Prayer Tracker | Custom Settings Window |
 |:---:|:---:|
-| ![Catppuccin](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Catppuccin-Mocha-v071.png) | ![Emberveil](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Emberveil-v071.png) |
+| ![Catppuccin](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Tracker-and-Bells-v090.gif) | ![Emberveil](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Custom-Settings-v090.gif) |
 
 ## Desktop Integration
 See how Mawaqit Prayer Clock looks on a customized Windows 11 desktop.
 
-![Desktop](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/My-Desktop-v071.png)
+![Desktop](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/My-Desktop-v090.png)
 
 ## Getting Started
 **1. Find your mosque**
-Visit [Mawaqit](https://mawaqit.net/) or [search Google for a Mawaqit mosque near you](https://www.google.com/search?q=mawaqit+mosque+near+me). Open your mosque's Mawaqit page.
-
-**2. Configure your mosque**
-Copy the full page URL or its mosque ID (the last part of the URL) into the mod's **Mosque** setting.
+Open your mosque’s page on [Mawaqit](https://mawaqit.net/) or [Google search for a Mawaqit mosque near you](https://www.google.com/search?q=mawaqit+mosque+near+me) and copy its full URL or mosque ID.
 
 ![Where to find the mosque ID](https://raw.githubusercontent.com/hheitlager/windhawk-mawaqit/main/screenshots/Mawaqit-Mosque-Identifier.png)
 
+**2. Configure your mosque**
+Right-click the taskbar clock, choose **Settings**, and enter the mosque in **Quick setup**. If the clock is not visible yet, use the mod’s **Settings** tab in Windhawk.
+
 **3. Make it yours**
-Choose your preferred theme and taskbar position. You're ready!
+Choose your theme, position, and display language, then **Save locally**. Local settings take precedence until you change the same setting in Windhawk.
+
+**You're ready!**
 
 ## Good to Know
 - **Windows 11 only.** Supports primary and secondary monitors.
-- **Internet access.** The mod connects to Mawaqit to retrieve your mosque's published prayer times and stores a local copy for reuse.
+- **Internet access.** Prayer times come from Mawaqit and are cached locally.
+- **Windows notifications.** Prayer alerts and tests temporarily register Mawaqit as a separate sender. The mod removes the registration on unload, and Windows discards it at sign-out.
 - **No account required.** Simply select your mosque.
 - **Mosque-specific schedules.** Prayer times reflect the schedule and adjustments published by your selected mosque.
 
-| **Upgrading from v0.7.1? Back up your settings before installing v0.8.0.** |
-| :--- |
-| Copy your current configuration before upgrading. Version 0.8.0 introduces a new settings structure, so existing appearance, layout, popup, and custom-color settings will reset to the new defaults. Your **mosque identifier, selected theme, and taskbar position** are preserved. |
-
-## More Information
-For additional screenshots, troubleshooting, technical details, and release information, visit the [GitHub project](https://github.com/hheitlager/windhawk-mawaqit).
-
-### Network access and privacy
-The mod retrieves your selected mosque's published prayer schedule from Mawaqit over HTTPS and caches it locally. Mawaqit can see your IP address and selected mosque identifier when the schedule is requested. No account is required.
-For refresh behavior, caching details, and technical implementation, see the [project documentation](https://github.com/hheitlager/windhawk-mawaqit).
+## Upgrading
+Settings keys and defaults are retained from v0.8.0. If you are upgrading from v0.7.1, back up your settings first: the v0.8.0 redesign retained the mosque identifier, selected theme, and taskbar position. Reapply your other preferences manually.
 
 ## Credits and Acknowledgements
 - Mawaqit Prayer Clock is an independent, open-source community project built for [Windhawk](https://windhawk.net).
@@ -81,6 +76,7 @@ MIT License.
 
 ## Disclaimer
 This is an unofficial community project and is not affiliated with or endorsed by Mawaqit.
+
 */
 // ==/WindhawkModReadme==
 
@@ -130,11 +126,22 @@ This is an unofficial community project and is not affiliated with or endorsed b
       Before system tray)'
     $options:
     - before-tray: Before system tray
-    - after-tray: After system tray
+    - after-tray: After tray icons
     - before-start: Before Windows start
     - before-icons: Before taskbar icons
     - after-icons: After taskbar icons
     - center: Dynamic center (experimental)
+  - DisplayLanguage: system
+    $name: Display language
+    $description: 'Language for the custom settings and prayer interface. (Default: Follow Windows)'
+    $options:
+    - system: Follow Windows
+    - en: English
+    - nl: Nederlands
+    - tr: Türkçe
+    - fr: Français
+    - de: Deutsch
+    - ar: العربية
   - TimeFormat: 24h
     $name: Time format
     $options:
@@ -180,13 +187,21 @@ This is an unofficial community project and is not affiliated with or endorsed b
       - name: Name
       - icon: Icon
       - both: Name and icon
-      $description: 'Choose how to show the next prayer. None hides its name and icon; countdown and date controls remain independent. (Default: Name)'
+      $description: 'Choose how to show the next prayer. None hides its name, icon, and time; countdown and date controls remain independent. (Default: Name)'
+    - ShowNextPrayerTime: true
+      $name: Show next prayer time
+      $description: 'Show the scheduled time beside the next prayer name or icon on the taskbar. Countdown and popup times are unaffected. (Default: On)'
     - NextPrayerIconStyle: prayer-period
       $name: Next prayer icon style
       $options:
       - prayer-period: Prayer period
       - mosque: Mosque
-      $description: 'Choose a changing prayer-period symbol or a fixed mosque icon. Applies when Show next prayer includes an icon. (Default: Prayer period)'
+      - grand-mosque: Grand mosque
+      - dua: Open hands (Du’a)
+      - crescent-star: Crescent and star
+      - clock: Clock
+      - celestial: Celestial (preview)
+      $description: 'Choose a prayer-specific or fixed icon. Applies when Show next prayer includes an icon. (Default: Prayer period)'
     - ShowCountdown: true
       $name: Show countdown
       $description: 'Show the time remaining until the next prayer. (Default: On)'
@@ -253,6 +268,18 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - Enabled: true
       $name: Show popup
       $description: 'Show the daily prayer schedule when you interact with the clock. (Default: On)'
+    - PrayerNotifications: false
+      $name: Prayer notifications
+      $description: 'Show a Windows notification at prayer time. The bells in the prayer schedule control each prayer separately. (Default: Off)'
+    - PrayerTracker: true
+      $name: Prayer tracker
+      $description: 'Mark prayers locally and show a Time passed reminder after Now ends. Turning this off keeps saved marks. (Default: On)'
+    - MinimumNowMinutes: 5
+      $name: Minimum Now duration (minutes)
+      $description: 'Show Now for at least this long after adhan, or until iqamah if it is later. Set to 0 to use only the iqamah window. (Default: 5)'
+    - PassedReminderMinutes: 30
+      $name: Time passed reminder duration (minutes)
+      $description: 'After Now ends, remind you to mark the prayer if the tracker is on. Set to 0 for Off. The next prayer always takes priority. (Default: 30)'
     - OpenOnHover: true
       $name: Open popup when hovering over clock
       $description: 'Open without clicking. The popup closes after the cursor leaves both clock and popup. (Default: On)'
@@ -265,6 +292,16 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - HoverCloseDelayMs: 500
       $name: Hover close delay (ms)
       $description: 'Delay after leaving the clock and popup (0–5000 ms). (Default: 500)'
+    - Animation: reveal-settle
+      $name: Popup animation
+      $options:
+      - slide: Slide
+      - reveal: Reveal
+      - reveal-settle: Reveal & Settle
+      - fade: Fade
+      - scale-fade: Scale & Fade
+      - soft-spring: Soft Spring
+      $description: 'Choose how the popup opens and closes. Animations follow the taskbar edge. Windows animation settings are respected. (Default: Reveal & Settle)'
   - Layout:
     - Placement: floating
       $name: Popup placement
@@ -286,6 +323,12 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - ShowPrayerIcons: true
       $name: Show prayer icons
       $description: 'Show an icon beside each prayer in the schedule. (Default: On)'
+    - PrayerIconStyle: prayer-period
+      $name: Schedule icon style
+      $options:
+      - prayer-period: Prayer period
+      - celestial: Celestial (preview)
+      - clock: Clock
     - HighlightNextPrayer: true
       $name: Highlight next prayer
       $description: 'Use the theme accent to make the upcoming prayer easier to spot. (Default: On)'
@@ -323,6 +366,13 @@ This is an unofficial community project and is not affiliated with or endorsed b
     - ShowBorder: true
       $name: Show popup border
       $description: 'Draw an outline around the popup. (Default: On)'
+    - FooterCountdownFormat: compact
+      $name: Footer countdown format
+      $description: 'Choose how the popup footer writes the countdown. Does not affect the taskbar pill. (Default: Compact)'
+      $options:
+      - compact: Compact
+      - short-units: Short units
+      - full-words: Full words
     - ShowSeparators: true
       $name: Show popup separators
       $description: 'Add subtle dividing lines between sections of the popup. (Default: On)'
@@ -416,29 +466,53 @@ This is an unofficial community project and is not affiliated with or endorsed b
 */
 // ==/WindhawkModSettings==
 
+#include <initializer_list>
 #include <windows.h>
+#include <commctrl.h>
+#include <utility>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <propsys.h>
 #include <gdiplus.h>
 #include <dwmapi.h>
 #undef GetCurrentTime
+#include <unknwn.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Data.Xml.Dom.h>
+#include <winrt/Windows.UI.Notifications.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
+#include <winrt/Windows.UI.Xaml.Documents.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Media.Animation.h>
+#include <chrono>
+#include <functional>
 #include <winrt/Windows.UI.Xaml.Markup.h>
+#include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Input.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
+#include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
 #include <windhawk_utils.h>
 #include <atomic>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <cstdint>
 #include <winhttp.h>
 #include <map>
+#include <mutex>
+#include <string_view>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -470,7 +544,7 @@ using winrt::Windows::UI::Xaml::Controls::StackPanel;
 enum class Anchor
 {
     BeforeIcons,
-    AfterShowDesktop,
+    BeforeShowDesktop,
 };
 
 // Which layout contract the live tray panel follows.
@@ -581,12 +655,10 @@ inline bool ResolveSlot(Panel const &parent, Anchor anchor, int &slot)
     }
 
     wchar_t const *referenceName = nullptr;
-    bool after = false;
     switch (anchor)
     {
-    case Anchor::AfterShowDesktop:
+    case Anchor::BeforeShowDesktop:
         referenceName = L"ShowDesktopStack";
-        after = true;
         break;
     case Anchor::BeforeIcons:
         break;
@@ -598,16 +670,15 @@ inline bool ResolveSlot(Panel const &parent, Anchor anchor, int &slot)
 
     if (kind == Kind::Columns)
     {
-        slot = Grid::GetColumn(reference) + (after ? std::max(1, Grid::GetColumnSpan(reference)) : 0);
+        slot = Grid::GetColumn(reference);
         return true;
     }
 
-    // Order: the reference's own child index is the slot. There is no span to
-    // step over -- a StackPanel child occupies exactly one position.
+    // StackPanel slots follow direct child order.
     int index = IndexOfChild(parent, reference);
     if (index < 0)
         return false;
-    slot = index + (after ? 1 : 0);
+    slot = index;
     return true;
 }
 
@@ -1086,7 +1157,13 @@ inline bool HookTaskbarSymbols(void (*onTaskbarRebuilt)())
          nullptr,
          true},
     };
-    if (!WindhawkUtils::HookSymbols(taskbar, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks)))
+    const bool hooked = WindhawkUtils::HookSymbols(taskbar, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
+    Wh_Log(L"[Mawaqit DIAG] HookSymbols=%d; primary vftable=%p GetTaskbarHost=%p FrameHeight=%p; "
+           L"Decref=%p StartTaskbar=%p; secondary vftable=%p GetTaskbarHost=%p",
+           hooked ? 1 : 0, CTaskBand_ITaskListWndSite_vftable, CTaskBand_GetTaskbarHost_Original,
+           TaskbarHost_FrameHeight_Original, Ref_count_base_Decref_Original, TrayUI_StartTaskbar_Original,
+           CSecondaryTaskBand_ITaskListWndSite_vftable, CSecondaryTaskBand_GetTaskbarHost_Original);
+    if (!hooked)
         return false;
     if (!CSecondaryTaskBand_ITaskListWndSite_vftable || !CSecondaryTaskBand_GetTaskbarHost_Original)
         Wh_Log(L"[Mawaqit] Secondary taskbar symbols unavailable; primary clock remains supported");
@@ -1571,12 +1648,13 @@ struct Http
 //
 // Network requests use WinHTTP over HTTPS with redirects disabled.
 // The maximum accepted response size is 8 MB.
-static std::string fetch(const std::wstring &path)
+static std::string fetch(const std::wstring &path, PCWSTR host = L"mawaqit.net",
+                         size_t maxBytes = 8 * 1024 * 1024)
 {
     Http session(WinHttpOpen(L"EmberveilMawaqit/0.5", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                              WINHTTP_NO_PROXY_BYPASS, 0));
     WinHttpSetTimeouts(session.h, 5000, 5000, 15000, 15000);
-    Http conn(WinHttpConnect(session.h, L"mawaqit.net", INTERNET_DEFAULT_HTTPS_PORT, 0));
+    Http conn(WinHttpConnect(session.h, host, INTERNET_DEFAULT_HTTPS_PORT, 0));
     Http req(WinHttpOpenRequest(conn.h, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                 WINHTTP_FLAG_SECURE));
     DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
@@ -1598,8 +1676,8 @@ static std::string fetch(const std::wstring &path)
             fail("HTTP read failed");
         if (!got)
             break;
-        if (result.size() + got > 8 * 1024 * 1024)
-            fail("HTML too large");
+        if (result.size() + got > maxBytes)
+            fail("Response too large");
         result.append(b, got);
     }
     return result;
@@ -1819,20 +1897,32 @@ static bool Run(const std::wstring &mosque, unsigned long long expectedGeneratio
     // Cache it independently from the annual prayer schedule.
     int hijriAdjustment = 0;
     auto adjustmentIt = root.o.find("hijriAdjustment");
+    const wchar_t *adjustmentSource = adjustmentIt == root.o.end()
+                                         ? L"missing"
+                                         : L"unsupported-type";
     if (adjustmentIt != root.o.end() &&
         (adjustmentIt->second.kind == J::Other || adjustmentIt->second.kind == J::Str))
     {
+        adjustmentSource = L"invalid-value";
         try
         {
             size_t consumed = 0;
             int parsed = std::stoi(adjustmentIt->second.s, &consumed);
             if (consumed == adjustmentIt->second.s.size() && parsed >= -5 && parsed <= 5)
+            {
                 hijriAdjustment = parsed;
+                adjustmentSource = L"explicit";
+            }
         }
-        catch (...)
+        catch (const std::invalid_argument &)
+        {
+        }
+        catch (const std::out_of_range &)
         {
         }
     }
+    Wh_Log(L"[Mawaqit][Hijri] confData adjustment source=%ls effective=%d",
+           adjustmentSource, hijriAdjustment);
     FILETIME ft;
     GetSystemTimeAsFileTime(&ft);
     SYSTEMTIME utc;
@@ -1892,14 +1982,6 @@ static bool Run(const std::wstring &mosque, unsigned long long expectedGeneratio
 static std::wstring g_mosqueName = L"Mosque", g_hijriDate = L"", g_hijriNumeric = L"";
 static std::wstring g_hijriMode = L"off";
 static std::wstring g_popupHijriMode = L"full";
-static std::wstring PopupHijriDate()
-{
-    std::wstring mode;
-    AcquireSRWLockShared(&g_settingsLock);
-    mode = g_popupHijriMode;
-    ReleaseSRWLockShared(&g_settingsLock);
-    return mode == L"full" ? g_hijriDate : mode == L"numeric" ? g_hijriNumeric : L"";
-}
 static std::wstring PillHijriDate()
 {
     std::wstring mode;
@@ -1949,12 +2031,17 @@ static std::wstring IqamahSuffix(const Prayer &prayer)
     return g_showIqamah && prayer.iqamahDelay >= 0 ? L"+" + std::to_wstring(prayer.iqamahDelay) : L"";
 }
 static const wchar_t *kNames[] = {L"Fajr", L"Dhuhr", L"Asr", L"Maghrib", L"Isha"};
+static std::wstring g_prayerLabelWithoutTime, g_prayerClockTime;
 static std::wstring g_label = L"Loading schedule", g_countdown = L"--:--";
+static int g_countdownSeconds = -1;
+enum class PrayerStatus { None, Now, Passed };
+static PrayerStatus g_prayerStatus = PrayerStatus::None;
 static std::wstring g_iqamahSuffix;
 static bool g_showCountdown = true;
+namespace localization { static std::wstring Text(std::wstring_view english); }
 static std::wstring PillCountdown()
 {
-    return g_countdown;
+    return localization::Text(g_countdown);
 }
 static std::wstring PillIqamah()
 {
@@ -1985,6 +2072,1653 @@ static std::wstring Utf8ToWide(const std::string &s)
     MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), &result[0], n);
     return result;
 }
+namespace localization {
+using Entry = std::pair<std::wstring_view, std::wstring_view>;
+// Built-in translations are reviewed and shipped with the mod.
+static constexpr Entry ar[] = {
+    {L"Missing a language? Request it on GitHub.", L"هل هناك لغة غير متوفرة؟ اطلب إضافتها على GitHub."},
+    {L"Request a language", L"اطلب إضافة لغة"},
+    {L"Ask for a new display language on GitHub.", L"اطلب إضافة لغة عرض جديدة على GitHub."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"تسري الإعدادات المحلية حتى تغيّر الإعداد نفسه في Windhawk."},
+    {L"Help improve this translation", L"ساعد في تحسين هذه الترجمة"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"هل هناك عبارة غير واضحة أو غير مألوفة؟ أخبرنا بما يمكن تحسينه أو اقترح ترجمة."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"افتح مسودة على GitHub لاقتراح ترجمة أو تحسين الصياغة."},
+    {L" and ", L" و"},
+    {L"1 second", L"ثانية واحدة"},
+    {L"10 seconds", L"١٠ ثوانٍ"},
+    {L"100% (Recommended)", L"١٠٠٪ (موصى به)"},
+    {L"12-hour", L"١٢ ساعة"},
+    {L"24-hour", L"٢٤ ساعة"},
+    {L"250 ms", L"٢٥٠ مللي ثانية"},
+    {L"3 seconds", L"٣ ثوانٍ"},
+    {L"30 seconds", L"٣٠ ثانية"},
+    {L"5 seconds (Default)", L"٥ ثوانٍ (افتراضي)"},
+    {L"500 ms (Default)", L"٥٠٠ مللي ثانية (افتراضي)"},
+    {L"750 ms", L"٧٥٠ مللي ثانية"},
+    {L"AH", L"هـ"},
+    {L"Acrylic (experimental)", L"أكريليك (تجريبي)"},
+    {L"Adaptive", L"متكيف"},
+    {L"Advanced", L"متقدم"},
+    {L"After taskbar icons", L"بعد أيقونات شريط المهام"},
+    {L"After tray icons", L"بعد أيقونات منطقة الإعلام"},
+    {L"Appearance", L"المظهر"},
+    {L"Apr", L"أبريل"},
+    {L"Asr", L"العصر"},
+    {L"Attached corner style", L"نمط الزوايا عند الإرساء"},
+    {L"Attached pill", L"ساعة مرساة"},
+    {L"Attached to pill", L"مرسى إلى الساعة"},
+    {L"Attached to taskbar", L"مرسى إلى شريط المهام"},
+    {L"Aug", L"أغسطس"},
+    {L"Automatic", L"تلقائي"},
+    {L"Automatic light/dark theme", L"سمة فاتحة أو داكنة تلقائيًا"},
+    {L"Background opacity (%)", L"عتامة الخلفية (%)"},
+    {L"Background style", L"نمط الخلفية"},
+    {L"Before Windows start", L"قبل زر البدء"},
+    {L"Before system tray", L"قبل منطقة الإعلام"},
+    {L"Before taskbar icons", L"قبل أيقونات شريط المهام"},
+    {L"Behavior", L"السلوك"},
+    {L"Blur (experimental)", L"تمويه (تجريبي)"},
+    {L"Bold", L"عريض"},
+    {L"Bold next prayer", L"عرض الصلاة القادمة بخط عريض"},
+    {L"Border around next prayer", L"إطار حول الصلاة القادمة"},
+    {L"Border opacity (%)", L"عتامة الإطار (%)"},
+    {L"Bottom", L"أسفل"},
+    {L"Celestial (preview)", L"رموز فلكية (معاينة)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"مسح التعديلات المحلية والعودة إلى إعدادات Windhawk."},
+    {L"Click again to clear local overrides and discard this draft.", L"انقر مرة أخرى لمسح التعديلات المحلية وتجاهل هذه المسودة."},
+    {L"Clock", L"ساعة"},
+    {L"Clock format", L"تنسيق الساعة"},
+    {L"Compact", L"مختصر"},
+    {L"Content", L"المحتوى"},
+    {L"Copy diagnostics", L"نسخ بيانات التشخيص"},
+    {L"Copy settings", L"نسخ الإعدادات"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"نسخ إصدار الإضافة ورقم بناء ويندوز والموضع في شريط المهام."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"انسخ الإعدادات بصيغة JSON، ثم ألصقها في صفحة «متقدم» للإضافة في Windhawk."},
+    {L"Corner radius", L"نصف قطر الزوايا"},
+    {L"Could not clear local overrides.", L"تعذر مسح التعديلات المحلية."},
+    {L"Could not complete the action.", L"تعذر إكمال الإجراء."},
+    {L"Could not copy diagnostics.", L"تعذر نسخ بيانات التشخيص."},
+    {L"Could not copy settings.", L"تعذر نسخ الإعدادات."},
+    {L"Could not copy settings. Check the draft values.", L"تعذر نسخ الإعدادات. تحقّق من قيم المسودة."},
+    {L"Could not discard draft.", L"تعذر تجاهل المسودة."},
+    {L"Could not open GitHub.", L"تعذر فتح GitHub."},
+    {L"Could not request a refresh.", L"تعذر طلب التحديث."},
+    {L"Could not reset settings.", L"تعذر إعادة ضبط الإعدادات."},
+    {L"Could not save local settings.", L"تعذر حفظ الإعدادات محليًا."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"تعذّر إرسال الإشعار التجريبي. تحقّق من إعدادات الإشعارات في ويندوز."},
+    {L"Crescent and star", L"هلال ونجمة"},
+    {L"Custom", L"مخصص"},
+    {L"Daily (24 hours)", L"يوميًا (٢٤ ساعة)"},
+    {L"Data & timing", L"البيانات والتوقيت"},
+    {L"Dec", L"ديسمبر"},
+    {L"Dhu al-Hijjah", L"ذو الحجة"},
+    {L"Dhu al-Qi'dah", L"ذو القعدة"},
+    {L"Dhuhr", L"الظهر"},
+    {L"Diagnostics copied.", L"تم نسخ بيانات التشخيص."},
+    {L"Discard changes", L"تجاهل التغييرات"},
+    {L"Display language", L"لغة العرض"},
+    {L"Draft discarded.", L"تم تجاهل المسودة."},
+    {L"Dynamic center (experimental)", L"توسيط ديناميكي (تجريبي)"},
+    {L"Emerald Mosque", L"المسجد الزمردي"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"كل أسبوعين"},
+    {L"Every 3 days", L"كل ٣ أيام"},
+    {L"Fade", L"تلاشٍ"},
+    {L"Fajr", L"الفجر"},
+    {L"Fajr ends", L"نهاية وقت الفجر"},
+    {L"Feb", L"فبراير"},
+    {L"Fetch the latest schedule now using your active mosque.", L"جلب أحدث مواقيت الصلاة للمسجد المحدد الآن."},
+    {L"Floating", L"عائم"},
+    {L"Floating pill", L"ساعة عائمة"},
+    {L"Follow Windows", L"اتباع لغة ويندوز"},
+    {L"Follow pill", L"اتباع إعداد ساعة شريط المهام"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"اتبع عتامة ساعة شريط المهام أو عيّن قيمة مستقلة."},
+    {L"Font size", L"حجم الخط"},
+    {L"Font weight", L"سماكة الخط"},
+    {L"Footer countdown format", L"تنسيق العد التنازلي في التذييل"},
+    {L"Fri", L"الجمعة"},
+    {L"From theme", L"من السمة"},
+    {L"Full", L"كامل"},
+    {L"Full words", L"وحدات مكتوبة بالكامل"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"تلقَّ إشعارًا من ويندوز عند دخول وقت الصلاة. استخدم رموز الأجراس في الجدول لكتم إشعار أي صلاة على حدة."},
+    {L"Grand mosque", L"مسجد كبير"},
+    {L"Help & diagnostics", L"المساعدة والتشخيص"},
+    {L"Help & feedback", L"المساعدة والملاحظات"},
+    {L"Highlight next prayer", L"إبراز الصلاة القادمة"},
+    {L"Highlight opacity (%)", L"عتامة الإبراز (%)"},
+    {L"Hijri date in pill", L"التاريخ الهجري في الساعة"},
+    {L"Hijri date in popup", L"التاريخ الهجري في النافذة"},
+    {L"Hover close delay (ms)", L"تأخير الإغلاق بعد مغادرة المؤشر (مللي ثانية)"},
+    {L"Hover open delay (ms)", L"تأخير الفتح عند التمرير (مللي ثانية)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"الفاصل بالساعات بين تحديث مواقيت الصلاة والتحقّق من اللغات المتوفرة."},
+    {L"How to enter margins", L"كيفية إدخال الهوامش"},
+    {L"Icon", L"الأيقونة"},
+    {L"Imsak", L"الإمساك"},
+    {L"Install or update a local translation pack.", L"تثبيت حزمة لغة محلية أو تحديثها."},
+    {L"Iqamah font scale (%)", L"مقياس خط الإقامة (%)"},
+    {L"Isha", L"العشاء"},
+    {L"Issue draft opened in your browser.", L"تم فتح مسودة البلاغ في متصفحك."},
+    {L"Jan", L"يناير"},
+    {L"Jul", L"يوليو"},
+    {L"Jumada al-Akhirah", L"جمادى الآخرة"},
+    {L"Jumada al-Ula", L"جمادى الأولى"},
+    {L"Jun", L"يونيو"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"أبقِ شاشة واحدة على الأقل مفعّلة لتتمكن من إعادة فتح الإعدادات."},
+    {L"Languages", L"اللغات"},
+    {L"Layout", L"التخطيط"},
+    {L"Layout & typography", L"التخطيط والخطوط"},
+    {L"Left", L"يسار"},
+    {L"Loading schedule", L"جارٍ تحميل مواقيت الصلاة"},
+    {L"Loading...", L"جارٍ التحميل…"},
+    {L"Local settings", L"الإعدادات المحلية"},
+    {L"Maghrib", L"المغرب"},
+    {L"Mar", L"مارس"},
+    {L"Margin (left, top, right, bottom)", L"الهامش (يسار، أعلى، يمين، أسفل)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"تحرّك الهوامش الساعة بالنسبة إلى موضعها في شريط المهام. مثلًا، اضبط «أسفل» على ٤ لإضافة أربع وحدات تحت الساعة. يمكن أن تتراوح كل قيمة بين −١٠٠ و١٠٠."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"علّم الصلوات محليًا واعرض تذكيرًا بعد انتهاء «الآن»."},
+    {L"Mawaqit Prayer Clock Settings", L"إعدادات ساعة مواقيت الصلاة"},
+    {L"Mawaqit mosque identifier or URL", L"معرّف المسجد في مواقيت أو رابطه"},
+    {L"May", L"مايو"},
+    {L"Medium", L"متوسط"},
+    {L"Minimum Now duration (minutes)", L"الحد الأدنى لمدة «الآن» (بالدقائق)"},
+    {L"Mon", L"الاثنين"},
+    {L"Monochrome", L"أحادي اللون"},
+    {L"Mosque", L"المسجد"},
+    {L"Mosque name", L"اسم المسجد"},
+    {L"Mosque, theme and displays", L"المسجد والسمة والشاشات"},
+    {L"Muharram", L"المحرّم"},
+    {L"Name", L"الاسم"},
+    {L"Name and icon", L"الاسم والأيقونة"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"خلفية إبراز الصلاة القادمة"},
+    {L"Next prayer highlight border", L"إطار إبراز الصلاة القادمة"},
+    {L"Next prayer highlight text", L"نص إبراز الصلاة القادمة"},
+    {L"Next prayer icon style", L"نمط أيقونة الصلاة القادمة"},
+    {L"No delay", L"بلا تأخير"},
+    {L"No unsaved changes", L"لا توجد تغييرات غير محفوظة"},
+    {L"No unsaved changes.", L"لا توجد تغييرات غير محفوظة."},
+    {L"None", L"بلا"},
+    {L"Normal", L"عادي"},
+    {L"Nov", L"نوفمبر"},
+    {L"Now", L"الآن"},
+    {L"Now using Windhawk settings.", L"تُستخدم الآن إعدادات Windhawk."},
+    {L"Numeric", L"رقمي"},
+    {L"Oct", L"أكتوبر"},
+    {L"Off", L"إيقاف"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"يؤثر فقط في الوقت المعروض على شريط المهام. لا يغيّر العد التنازلي أو المواقيت في النافذة."},
+    {L"Open Quick setup → Display language to see what’s available.", L"افتح الإعداد السريع ← لغة العرض للاطّلاع على اللغات والتحديثات المتوفرة."},
+    {L"Open a GitHub bug report draft.", L"فتح مسودة بلاغ عن خلل على GitHub."},
+    {L"Open a GitHub draft and attach your language pack.", L"افتح مسودة على GitHub وأرفق حزمة اللغة."},
+    {L"Open a GitHub feature request draft.", L"فتح مسودة طلب ميزة على GitHub."},
+    {L"Open hands (Du’a)", L"يدان مرفوعتان للدعاء"},
+    {L"Open popup when hovering over clock", L"فتح النافذة عند تمرير المؤشر فوق الساعة"},
+    {L"Padding (left, top, right, bottom)", L"الحشو (يسار، أعلى، يمين، أسفل)"},
+    {L"Pill Hijri date", L"التاريخ الهجري في الساعة"},
+    {L"Pill Iqamah", L"الإقامة في الساعة"},
+    {L"Pill background", L"خلفية الساعة"},
+    {L"Pill border", L"إطار الساعة"},
+    {L"Pill countdown", L"العد التنازلي في الساعة"},
+    {L"Pill height", L"ارتفاع الساعة"},
+    {L"Pill icon", L"أيقونة الساعة"},
+    {L"Pill layout", L"تخطيط الساعة"},
+    {L"Pill prayer text", L"اسم الصلاة في الساعة"},
+    {L"Pill separator", L"فاصل الساعة"},
+    {L"Pill text shadow", L"ظل نص الساعة"},
+    {L"Pill width", L"عرض الساعة"},
+    {L"Popup", L"النافذة المنبثقة"},
+    {L"Popup Hijri date", L"التاريخ الهجري في النافذة"},
+    {L"Popup Iqamah", L"الإقامة في النافذة"},
+    {L"Popup animation", L"حركة النافذة"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"إغلاق النافذة تلقائيًا (ثوانٍ، ٠ = إيقاف)"},
+    {L"Popup background", L"خلفية النافذة"},
+    {L"Popup background material", L"خامة خلفية النافذة"},
+    {L"Popup background opacity mode", L"وضع عتامة خلفية النافذة"},
+    {L"Popup border", L"إطار النافذة"},
+    {L"Popup colors", L"ألوان النافذة"},
+    {L"Popup dividers", L"فواصل النافذة"},
+    {L"Popup footer", L"تذييل النافذة"},
+    {L"Popup highlight & footer", L"إبراز النافذة وتذييلها"},
+    {L"Popup main text", L"النص الرئيسي للنافذة"},
+    {L"Popup placement", L"موضع النافذة"},
+    {L"Popup scale (%)", L"مقياس النافذة (%)"},
+    {L"Popup secondary text", L"النص الثانوي للنافذة"},
+    {L"Popup text shadow", L"ظل نص النافذة"},
+    {L"Prayer icons", L"أيقونات الصلاة"},
+    {L"Prayer notification test", L"اختبار إشعارات الصلاة"},
+    {L"Prayer notifications", L"إشعارات الصلاة"},
+    {L"Prayer period", L"فترة الصلاة"},
+    {L"Prayer schedule", L"مواقيت الصلاة"},
+    {L"Prayer times refresh requested.", L"تم طلب تحديث مواقيت الصلاة."},
+    {L"Prayer tracker", L"متابعة الصلوات"},
+    {L"Quick setup", L"الإعداد السريع"},
+    {L"Rabi' al-Awwal", L"ربيع الأول"},
+    {L"Rabi' al-Thani", L"ربيع الآخر"},
+    {L"Rajab", L"رجب"},
+    {L"Ramadan", L"رمضان"},
+    {L"Refresh interval (hours)", L"الفاصل بين التحديثات (بالساعات)"},
+    {L"Refresh prayer times", L"تحديث مواقيت الصلاة"},
+    {L"Report a bug", L"الإبلاغ عن خلل"},
+    {L"Request a feature", L"اقتراح ميزة"},
+    {L"Reset to theme", L"استعادة قيمة السمة"},
+    {L"Reveal", L"إظهار"},
+    {L"Reveal & Settle", L"إظهار واستقرار"},
+    {L"Right", L"يمين"},
+    {L"Rounded", L"مستدير"},
+    {L"Safar", L"صفر"},
+    {L"Sat", L"السبت"},
+    {L"Save locally", L"حفظ محليًا"},
+    {L"Saved locally.", L"تم الحفظ محليًا."},
+    {L"Scale & Fade", L"تحجيم وتلاشٍ"},
+    {L"Schedule icon style", L"نمط رموز جدول الصلاة"},
+    {L"Schedule unavailable", L"مواقيت الصلاة غير متاحة"},
+    {L"Semi-bold", L"شبه عريض"},
+    {L"Send test notification", L"إرسال إشعار تجريبي"},
+    {L"Sep", L"سبتمبر"},
+    {L"Settings", L"الإعدادات"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"تم نسخ الإعدادات. ألصق JSON في صفحة «متقدم» للإضافة في Windhawk."},
+    {L"Sha'ban", L"شعبان"},
+    {L"Shawwal", L"شوّال"},
+    {L"Short units", L"وحدات مختصرة"},
+    {L"Show AM/PM", L"عرض ص/م"},
+    {L"Show Iqamah time", L"عرض وقت الإقامة"},
+    {L"Show Shuruq and Imsak", L"عرض الشروق والإمساك"},
+    {L"Show clock on primary monitor", L"عرض الساعة على الشاشة الرئيسية"},
+    {L"Show clock on secondary monitors", L"عرض الساعة على الشاشات الثانوية"},
+    {L"Show countdown", L"عرض العد التنازلي"},
+    {L"Show next prayer", L"عرض الصلاة القادمة"},
+    {L"Show next prayer time", L"عرض وقت الصلاة القادمة"},
+    {L"Show pill border", L"عرض إطار الساعة"},
+    {L"Show popup", L"عرض النافذة المنبثقة"},
+    {L"Show popup border", L"عرض إطار النافذة"},
+    {L"Show popup separators", L"عرض الفواصل في النافذة"},
+    {L"Show prayer icons", L"عرض أيقونات الصلاة"},
+    {L"Shuruq", L"الشروق"},
+    {L"Slide", L"انزلاق"},
+    {L"Soft Spring", L"ارتداد ناعم"},
+    {L"Solid", L"لون مصمت"},
+    {L"Square", L"مربع"},
+    {L"Start after Now ends. Use 0 for Off.", L"تبدأ بعد انتهاء «الآن». استخدم ٠ للإيقاف."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"تبدأ عند الأذان. إذا تأخرت الإقامة، تبقى «الآن» ظاهرة مدة أطول."},
+    {L"Submit a translation", L"إرسال ترجمة"},
+    {L"Sun", L"الأحد"},
+    {L"Switches between light and dark variants when the theme has both.", L"يبدّل بين النسختين الفاتحة والداكنة إذا كانت السمة توفرهما."},
+    {L"Taskbar pill", L"ساعة شريط المهام"},
+    {L"Taskbar pill colors", L"ألوان ساعة شريط المهام"},
+    {L"Taskbar position", L"الموضع في شريط المهام"},
+    {L"Test notification sent.", L"تم إرسال الإشعار التجريبي."},
+    {L"Theme", L"السمة"},
+    {L"Theme & colors", L"السمة والألوان"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"هذا إشعار تجريبي من ساعة مواقيت الصلاة."},
+    {L"Thu", L"الخميس"},
+    {L"Time format", L"تنسيق الوقت"},
+    {L"Time passed", L"مضى وقت الأذان"},
+    {L"Time passed reminder duration (minutes)", L"مدة التذكير بعد الأذان (بالدقائق)"},
+    {L"Today", L"اليوم"},
+    {L"Tomorrow", L"غدًا"},
+    {L"Tomorrow unavailable", L"مواقيت الغد غير متاحة"},
+    {L"Top", L"أعلى"},
+    {L"Traditional Islamic", L"إسلامي تقليدي"},
+    {L"Transparent", L"شفاف"},
+    {L"Try a Windows notification without waiting for prayer time.", L"جرّب إشعار ويندوز دون انتظار وقت الصلاة."},
+    {L"Tue", L"الثلاثاء"},
+    {L"Typography", L"الخطوط"},
+    {L"Unsaved changes", L"تغييرات غير محفوظة"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"أدخل ٠ للعرض التلقائي، أو اختر عرضًا ثابتًا بين ١٩٠ و٤٠٠."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"استخدم ٠ لإبقاء النافذة مفتوحة حتى تغلقها."},
+    {L"Use Windhawk settings", L"استخدام إعدادات Windhawk"},
+    {L"Wed", L"الأربعاء"},
+    {L"Weekly (Default)", L"أسبوعيًا (افتراضي)"},
+    {L"Windows / System", L"ويندوز / النظام"},
+    {L"Yesterday", L"أمس"},
+    {L"footer.duration", L"بعد {duration}"},
+    {L"footer.heading", L"{prayer} الساعة {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"غدًا: {heading}"},
+    {L"h", L"س"},
+    {L"hour", L"ساعة"},
+    {L"hours", L"ساعات"},
+    {L"m", L"د"},
+    {L"minute", L"دقيقة"},
+    {L"minutes", L"دقائق"},
+    {L"notifications.mute", L"كتم إشعارات صلاة {prayer}"},
+    {L"notifications.prayer-time", L"حان وقت صلاة {prayer}"},
+    {L"notifications.unmute", L"إلغاء كتم إشعارات صلاة {prayer}"},
+    {L"s", L"ث"},
+    {L"second", L"ثانية"},
+    {L"seconds", L"ثوانٍ"},
+    {L"settings.custom-percent", L"{value}٪ (مخصص)"},
+    {L"settings.invalid-value", L"تحقّق من قيمة «{setting}»."},
+};
+static constexpr Entry de[] = {
+    {L"Missing a language? Request it on GitHub.", L"Fehlt eine Sprache? Bitte auf GitHub um ihre Ergänzung."},
+    {L"Request a language", L"Sprache anfragen"},
+    {L"Ask for a new display language on GitHub.", L"Bitte auf GitHub um eine neue Anzeigesprache."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Lokale Einstellungen haben Vorrang, bis du dieselbe Einstellung in Windhawk änderst."},
+    {L"Help improve this translation", L"Hilf mit, diese Übersetzung zu verbessern"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Klingt etwas unklar oder ungewohnt? Sag uns, was verständlicher sein könnte, oder schlage eine Übersetzung vor."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Öffne einen Entwurf auf GitHub, um eine Übersetzung oder bessere Formulierung vorzuschlagen."},
+    {L" and ", L" und "},
+    {L"1 second", L"1 Sekunde"},
+    {L"10 seconds", L"10 Sekunden"},
+    {L"100% (Recommended)", L"100 % (empfohlen)"},
+    {L"12-hour", L"12 Stunden"},
+    {L"24-hour", L"24 Stunden"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 Sekunden"},
+    {L"30 seconds", L"30 Sekunden"},
+    {L"5 seconds (Default)", L"5 Sekunden (Standard)"},
+    {L"500 ms (Default)", L"500 ms (Standard)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"AH"},
+    {L"Acrylic (experimental)", L"Acryl (experimentell)"},
+    {L"Adaptive", L"Adaptiv"},
+    {L"Advanced", L"Erweitert"},
+    {L"After taskbar icons", L"Nach den Taskleistensymbolen"},
+    {L"After tray icons", L"Nach den Infobereichssymbolen"},
+    {L"Appearance", L"Darstellung"},
+    {L"Apr", L"Apr."},
+    {L"Asr", L"Asr"},
+    {L"Attached corner style", L"Eckenstil beim Andocken"},
+    {L"Attached pill", L"Angedockte Uhr"},
+    {L"Attached to pill", L"An die Uhr angedockt"},
+    {L"Attached to taskbar", L"An die Taskleiste angedockt"},
+    {L"Aug", L"Aug."},
+    {L"Automatic", L"Automatisch"},
+    {L"Automatic light/dark theme", L"Automatisches Hell-/Dunkeldesign"},
+    {L"Background opacity (%)", L"Deckkraft des Hintergrunds (%)"},
+    {L"Background style", L"Hintergrundstil"},
+    {L"Before Windows start", L"Vor der Startschaltfläche"},
+    {L"Before system tray", L"Vor dem Infobereich"},
+    {L"Before taskbar icons", L"Vor den Taskleistensymbolen"},
+    {L"Behavior", L"Verhalten"},
+    {L"Blur (experimental)", L"Weichzeichnung (experimentell)"},
+    {L"Bold", L"Fett"},
+    {L"Bold next prayer", L"Nächstes Gebet fett anzeigen"},
+    {L"Border around next prayer", L"Rahmen um das nächste Gebet"},
+    {L"Border opacity (%)", L"Deckkraft des Rahmens (%)"},
+    {L"Bottom", L"Unten"},
+    {L"Celestial (preview)", L"Himmelssymbole (Vorschau)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Lokale Anpassungen entfernen und wieder die Windhawk-Einstellungen verwenden."},
+    {L"Click again to clear local overrides and discard this draft.", L"Erneut klicken, um lokale Anpassungen zu entfernen und diesen Entwurf zu verwerfen."},
+    {L"Clock", L"Uhr"},
+    {L"Clock format", L"Uhrzeitformat"},
+    {L"Compact", L"Kompakt"},
+    {L"Content", L"Inhalt"},
+    {L"Copy diagnostics", L"Diagnosedaten kopieren"},
+    {L"Copy settings", L"Einstellungen kopieren"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Mod-Version, Windows-Build und Taskleistenposition kopieren."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Einstellungen als JSON kopieren und auf der Seite „Erweitert“ des Mods in Windhawk einfügen."},
+    {L"Corner radius", L"Eckenradius"},
+    {L"Could not clear local overrides.", L"Lokale Anpassungen konnten nicht entfernt werden."},
+    {L"Could not complete the action.", L"Die Aktion konnte nicht abgeschlossen werden."},
+    {L"Could not copy diagnostics.", L"Diagnosedaten konnten nicht kopiert werden."},
+    {L"Could not copy settings.", L"Einstellungen konnten nicht kopiert werden."},
+    {L"Could not copy settings. Check the draft values.", L"Einstellungen konnten nicht kopiert werden. Bitte die Werte im Entwurf prüfen."},
+    {L"Could not discard draft.", L"Der Entwurf konnte nicht verworfen werden."},
+    {L"Could not open GitHub.", L"GitHub konnte nicht geöffnet werden."},
+    {L"Could not request a refresh.", L"Aktualisierung konnte nicht angefordert werden."},
+    {L"Could not reset settings.", L"Einstellungen konnten nicht zurückgesetzt werden."},
+    {L"Could not save local settings.", L"Die Einstellungen konnten nicht lokal gespeichert werden."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Die Testbenachrichtigung konnte nicht gesendet werden. Prüfe die Windows-Benachrichtigungseinstellungen."},
+    {L"Crescent and star", L"Mondsichel und Stern"},
+    {L"Custom", L"Benutzerdefiniert"},
+    {L"Daily (24 hours)", L"Täglich (24 Stunden)"},
+    {L"Data & timing", L"Daten und Zeitsteuerung"},
+    {L"Dec", L"Dez."},
+    {L"Dhu al-Hijjah", L"Dhū l-Hiddscha"},
+    {L"Dhu al-Qi'dah", L"Dhū l-Qaʿda"},
+    {L"Dhuhr", L"Dhuhr"},
+    {L"Diagnostics copied.", L"Diagnosedaten kopiert."},
+    {L"Discard changes", L"Änderungen verwerfen"},
+    {L"Display language", L"Anzeigesprache"},
+    {L"Draft discarded.", L"Entwurf verworfen."},
+    {L"Dynamic center (experimental)", L"Dynamische Zentrierung (experimentell)"},
+    {L"Emerald Mosque", L"Smaragdmoschee"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"Alle 2 Wochen"},
+    {L"Every 3 days", L"Alle 3 Tage"},
+    {L"Fade", L"Überblenden"},
+    {L"Fajr", L"Fadschr"},
+    {L"Fajr ends", L"Ende der Fadschr-Zeit"},
+    {L"Feb", L"Feb."},
+    {L"Fetch the latest schedule now using your active mosque.", L"Die neuesten Gebetszeiten der ausgewählten Moschee jetzt abrufen."},
+    {L"Floating", L"Schwebend"},
+    {L"Floating pill", L"Schwebende Uhr"},
+    {L"Follow Windows", L"Windows-Sprache verwenden"},
+    {L"Follow pill", L"Taskleistenuhr übernehmen"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Deckkraft der Taskleistenuhr übernehmen oder einen eigenen Wert festlegen."},
+    {L"Font size", L"Schriftgröße"},
+    {L"Font weight", L"Schriftstärke"},
+    {L"Footer countdown format", L"Countdownformat in der Fußzeile"},
+    {L"Fri", L"Fr"},
+    {L"From theme", L"Aus dem Design"},
+    {L"Full", L"Vollständig"},
+    {L"Full words", L"Ausgeschriebene Einheiten"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Erhalte Windows-Benachrichtigungen zur Gebetszeit. Über die Glocken im Gebetsplan lassen sich einzelne Gebete stummschalten."},
+    {L"Grand mosque", L"Große Moschee"},
+    {L"Help & diagnostics", L"Hilfe und Diagnose"},
+    {L"Help & feedback", L"Hilfe und Feedback"},
+    {L"Highlight next prayer", L"Nächstes Gebet hervorheben"},
+    {L"Highlight opacity (%)", L"Deckkraft der Hervorhebung (%)"},
+    {L"Hijri date in pill", L"Hidschra-Datum in der Uhr"},
+    {L"Hijri date in popup", L"Hidschra-Datum im Fenster"},
+    {L"Hover close delay (ms)", L"Schließverzögerung nach dem Zeigen (ms)"},
+    {L"Hover open delay (ms)", L"Öffnungsverzögerung beim Zeigen (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Legt fest, wie oft Gebetszeiten und verfügbare Sprachen geprüft werden (in Stunden)."},
+    {L"How to enter margins", L"Außenabstände eingeben"},
+    {L"Icon", L"Symbol"},
+    {L"Imsak", L"Imsak"},
+    {L"Install or update a local translation pack.", L"Ein lokales Sprachpaket installieren oder aktualisieren."},
+    {L"Iqamah font scale (%)", L"Schriftskalierung der Iqama (%)"},
+    {L"Isha", L"Ischa"},
+    {L"Issue draft opened in your browser.", L"Der Issue-Entwurf wurde im Browser geöffnet."},
+    {L"Jan", L"Jan."},
+    {L"Jul", L"Juli"},
+    {L"Jumada al-Akhirah", L"Dschumādā ath-Thāniya"},
+    {L"Jumada al-Ula", L"Dschumādā al-Ūlā"},
+    {L"Jun", L"Juni"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Mindestens einen Bildschirm aktiviert lassen, damit sich die Einstellungen erneut öffnen lassen."},
+    {L"Languages", L"Sprachen"},
+    {L"Layout", L"Layout"},
+    {L"Layout & typography", L"Layout und Typografie"},
+    {L"Left", L"Links"},
+    {L"Loading schedule", L"Gebetszeiten werden geladen"},
+    {L"Loading...", L"Wird geladen …"},
+    {L"Local settings", L"Lokale Einstellungen"},
+    {L"Maghrib", L"Maghrib"},
+    {L"Mar", L"März"},
+    {L"Margin (left, top, right, bottom)", L"Außenabstand (links, oben, rechts, unten)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Außenabstände verschieben die Uhr relativ zu ihrer Position auf der Taskleiste. Mit dem Wert 4 bei „Unten“ kommen beispielsweise vier Einheiten unter der Uhr hinzu. Jeder Wert kann zwischen −100 und 100 liegen."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Gebete lokal abhaken und nach Ablauf von „Jetzt“ eine Erinnerung anzeigen."},
+    {L"Mawaqit Prayer Clock Settings", L"Einstellungen der Mawaqit-Gebetsuhr"},
+    {L"Mawaqit mosque identifier or URL", L"Mawaqit-Moscheekennung oder URL"},
+    {L"May", L"Mai"},
+    {L"Medium", L"Mittel"},
+    {L"Minimum Now duration (minutes)", L"Mindestdauer für „Jetzt“ (Minuten)"},
+    {L"Mon", L"Mo"},
+    {L"Monochrome", L"Monochrom"},
+    {L"Mosque", L"Moschee"},
+    {L"Mosque name", L"Name der Moschee"},
+    {L"Mosque, theme and displays", L"Moschee, Design und Bildschirme"},
+    {L"Muharram", L"Muharram"},
+    {L"Name", L"Name"},
+    {L"Name and icon", L"Name und Symbol"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Hintergrund der Hervorhebung des nächsten Gebets"},
+    {L"Next prayer highlight border", L"Rahmen der Hervorhebung des nächsten Gebets"},
+    {L"Next prayer highlight text", L"Text der Hervorhebung des nächsten Gebets"},
+    {L"Next prayer icon style", L"Symbolstil für das nächste Gebet"},
+    {L"No delay", L"Keine Verzögerung"},
+    {L"No unsaved changes", L"Keine ungespeicherten Änderungen"},
+    {L"No unsaved changes.", L"Keine ungespeicherten Änderungen."},
+    {L"None", L"Keine"},
+    {L"Normal", L"Normal"},
+    {L"Nov", L"Nov."},
+    {L"Now", L"Jetzt"},
+    {L"Now using Windhawk settings.", L"Jetzt werden die Windhawk-Einstellungen verwendet."},
+    {L"Numeric", L"Numerisch"},
+    {L"Oct", L"Okt."},
+    {L"Off", L"Aus"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Betrifft nur die Uhrzeit in der Taskleiste. Countdown und Gebetszeiten im Fenster bleiben unverändert."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Öffne Schnelleinrichtung → Anzeigesprache, um die verfügbaren Sprachen und Updates zu sehen."},
+    {L"Open a GitHub bug report draft.", L"Einen Entwurf für einen Fehlerbericht auf GitHub öffnen."},
+    {L"Open a GitHub draft and attach your language pack.", L"Einen Entwurf auf GitHub öffnen und das Sprachpaket anhängen."},
+    {L"Open a GitHub feature request draft.", L"Einen Entwurf für einen Funktionswunsch auf GitHub öffnen."},
+    {L"Open hands (Du’a)", L"Offene Hände (Du’a)"},
+    {L"Open popup when hovering over clock", L"Beim Zeigen auf die Uhr öffnen"},
+    {L"Padding (left, top, right, bottom)", L"Innenabstand (links, oben, rechts, unten)"},
+    {L"Pill Hijri date", L"Hidschra-Datum in der Uhr"},
+    {L"Pill Iqamah", L"Iqama in der Uhr"},
+    {L"Pill background", L"Hintergrund der Uhr"},
+    {L"Pill border", L"Rahmen der Uhr"},
+    {L"Pill countdown", L"Countdown in der Uhr"},
+    {L"Pill height", L"Höhe der Uhr"},
+    {L"Pill icon", L"Symbol der Uhr"},
+    {L"Pill layout", L"Layout der Uhr"},
+    {L"Pill prayer text", L"Gebetsname in der Uhr"},
+    {L"Pill separator", L"Trennlinie in der Uhr"},
+    {L"Pill text shadow", L"Textschatten der Uhr"},
+    {L"Pill width", L"Breite der Uhr"},
+    {L"Popup", L"Gebetsfenster"},
+    {L"Popup Hijri date", L"Hidschra-Datum im Fenster"},
+    {L"Popup Iqamah", L"Iqama im Fenster"},
+    {L"Popup animation", L"Fensteranimation"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Automatisch schließen (Sekunden, 0 = aus)"},
+    {L"Popup background", L"Hintergrund des Fensters"},
+    {L"Popup background material", L"Hintergrundmaterial des Fensters"},
+    {L"Popup background opacity mode", L"Modus für die Deckkraft des Fensterhintergrunds"},
+    {L"Popup border", L"Rahmen des Fensters"},
+    {L"Popup colors", L"Fensterfarben"},
+    {L"Popup dividers", L"Trennlinien im Fenster"},
+    {L"Popup footer", L"Fußzeile des Fensters"},
+    {L"Popup highlight & footer", L"Hervorhebung und Fußzeile"},
+    {L"Popup main text", L"Haupttext des Fensters"},
+    {L"Popup placement", L"Fensterposition"},
+    {L"Popup scale (%)", L"Fensterskalierung (%)"},
+    {L"Popup secondary text", L"Sekundärtext des Fensters"},
+    {L"Popup text shadow", L"Textschatten im Fenster"},
+    {L"Prayer icons", L"Gebetssymbole"},
+    {L"Prayer notification test", L"Test der Gebetsbenachrichtigungen"},
+    {L"Prayer notifications", L"Gebetsbenachrichtigungen"},
+    {L"Prayer period", L"Gebetsabschnitt"},
+    {L"Prayer schedule", L"Gebetszeiten"},
+    {L"Prayer times refresh requested.", L"Aktualisierung der Gebetszeiten angefordert."},
+    {L"Prayer tracker", L"Gebete abhaken"},
+    {L"Quick setup", L"Schnelleinrichtung"},
+    {L"Rabi' al-Awwal", L"Rabīʿ al-awwal"},
+    {L"Rabi' al-Thani", L"Rabīʿ ath-thānī"},
+    {L"Rajab", L"Radschab"},
+    {L"Ramadan", L"Ramadan"},
+    {L"Refresh interval (hours)", L"Aktualisierungsintervall (Stunden)"},
+    {L"Refresh prayer times", L"Gebetszeiten aktualisieren"},
+    {L"Report a bug", L"Fehler melden"},
+    {L"Request a feature", L"Funktion vorschlagen"},
+    {L"Reset to theme", L"Auf Designwert zurücksetzen"},
+    {L"Reveal", L"Aufdecken"},
+    {L"Reveal & Settle", L"Aufdecken und Einrasten"},
+    {L"Right", L"Rechts"},
+    {L"Rounded", L"Abgerundet"},
+    {L"Safar", L"Safar"},
+    {L"Sat", L"Sa"},
+    {L"Save locally", L"Lokal speichern"},
+    {L"Saved locally.", L"Lokal gespeichert."},
+    {L"Scale & Fade", L"Skalieren und überblenden"},
+    {L"Schedule icon style", L"Symbolstil für Gebetszeiten"},
+    {L"Schedule unavailable", L"Gebetszeiten nicht verfügbar"},
+    {L"Semi-bold", L"Halbfett"},
+    {L"Send test notification", L"Testbenachrichtigung senden"},
+    {L"Sep", L"Sept."},
+    {L"Settings", L"Einstellungen"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Einstellungen kopiert. Das JSON auf der Seite „Erweitert“ des Mods in Windhawk einfügen."},
+    {L"Sha'ban", L"Schaʿbān"},
+    {L"Shawwal", L"Schawwāl"},
+    {L"Short units", L"Abgekürzte Einheiten"},
+    {L"Show AM/PM", L"AM/PM anzeigen"},
+    {L"Show Iqamah time", L"Iqama-Zeit anzeigen"},
+    {L"Show Shuruq and Imsak", L"Schuruq und Imsak anzeigen"},
+    {L"Show clock on primary monitor", L"Uhr auf dem Hauptbildschirm anzeigen"},
+    {L"Show clock on secondary monitors", L"Uhr auf weiteren Bildschirmen anzeigen"},
+    {L"Show countdown", L"Countdown anzeigen"},
+    {L"Show next prayer", L"Nächstes Gebet anzeigen"},
+    {L"Show next prayer time", L"Uhrzeit des nächsten Gebets anzeigen"},
+    {L"Show pill border", L"Rahmen der Uhr anzeigen"},
+    {L"Show popup", L"Gebetsfenster anzeigen"},
+    {L"Show popup border", L"Fensterrahmen anzeigen"},
+    {L"Show popup separators", L"Trennlinien im Fenster anzeigen"},
+    {L"Show prayer icons", L"Gebetssymbole anzeigen"},
+    {L"Shuruq", L"Schuruq"},
+    {L"Slide", L"Gleiten"},
+    {L"Soft Spring", L"Sanftes Federn"},
+    {L"Solid", L"Einfarbig"},
+    {L"Square", L"Eckig"},
+    {L"Start after Now ends. Use 0 for Off.", L"Beginnt nach Ablauf von „Jetzt“. Mit 0 deaktivieren."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Beginnt mit dem Adhan. Eine spätere Iqama verlängert „Jetzt“."},
+    {L"Submit a translation", L"Übersetzung einreichen"},
+    {L"Sun", L"So"},
+    {L"Switches between light and dark variants when the theme has both.", L"Wechselt zwischen hellen und dunklen Varianten, wenn das Design beide anbietet."},
+    {L"Taskbar pill", L"Taskleistenuhr"},
+    {L"Taskbar pill colors", L"Farben der Taskleistenuhr"},
+    {L"Taskbar position", L"Position in der Taskleiste"},
+    {L"Test notification sent.", L"Testbenachrichtigung gesendet."},
+    {L"Theme", L"Design"},
+    {L"Theme & colors", L"Design und Farben"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Dies ist ein Test der Mawaqit-Gebetsuhr."},
+    {L"Thu", L"Do"},
+    {L"Time format", L"Zeitformat"},
+    {L"Time passed", L"Zeit bereits verstrichen"},
+    {L"Time passed reminder duration (minutes)", L"Dauer der Erinnerung nach Gebetsbeginn (Minuten)"},
+    {L"Today", L"Heute"},
+    {L"Tomorrow", L"Morgen"},
+    {L"Tomorrow unavailable", L"Gebetszeiten für morgen nicht verfügbar"},
+    {L"Top", L"Oben"},
+    {L"Traditional Islamic", L"Traditionell islamisch"},
+    {L"Transparent", L"Transparent"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Teste eine Windows-Benachrichtigung, ohne auf die Gebetszeit zu warten."},
+    {L"Tue", L"Di"},
+    {L"Typography", L"Typografie"},
+    {L"Unsaved changes", L"Ungespeicherte Änderungen"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Für automatische Breite 0 eingeben oder eine feste Breite von 190 bis 400 wählen."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Mit 0 bleibt das Fenster bis zum manuellen Schließen geöffnet."},
+    {L"Use Windhawk settings", L"Windhawk-Einstellungen verwenden"},
+    {L"Wed", L"Mi"},
+    {L"Weekly (Default)", L"Wöchentlich (Standard)"},
+    {L"Windows / System", L"Windows / System"},
+    {L"Yesterday", L"Gestern"},
+    {L"footer.duration", L"in {duration}"},
+    {L"footer.heading", L"{prayer} um {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"Morgen: {heading}"},
+    {L"h", L"h"},
+    {L"hour", L"Stunde"},
+    {L"hours", L"Stunden"},
+    {L"m", L"min"},
+    {L"minute", L"Minute"},
+    {L"minutes", L"Minuten"},
+    {L"notifications.mute", L"Benachrichtigungen für {prayer} stummschalten"},
+    {L"notifications.prayer-time", L"Zeit für {prayer}"},
+    {L"notifications.unmute", L"Benachrichtigungen für {prayer} wieder einschalten"},
+    {L"s", L"s"},
+    {L"second", L"Sekunde"},
+    {L"seconds", L"Sekunden"},
+    {L"settings.custom-percent", L"{value} % (benutzerdefiniert)"},
+    {L"settings.invalid-value", L"Bitte den Wert für „{setting}“ prüfen."},
+};
+static constexpr Entry fr[] = {
+    {L"Missing a language? Request it on GitHub.", L"Une langue manque ? Demandez son ajout sur GitHub."},
+    {L"Request a language", L"Demander une langue"},
+    {L"Ask for a new display language on GitHub.", L"Demandez l’ajout d’une langue d’affichage sur GitHub."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Les réglages locaux restent prioritaires jusqu’à ce que vous modifiiez le même réglage dans Windhawk."},
+    {L"Help improve this translation", L"Aidez-nous à améliorer cette traduction"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Une formulation vous semble peu claire ou peu naturelle ? Dites-nous ce qui pourrait être plus lisible ou proposez une traduction."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Ouvrez un brouillon sur GitHub pour proposer une traduction ou une meilleure formulation."},
+    {L" and ", L" et "},
+    {L"1 second", L"1 seconde"},
+    {L"10 seconds", L"10 secondes"},
+    {L"100% (Recommended)", L"100 % (recommandé)"},
+    {L"12-hour", L"12 heures"},
+    {L"24-hour", L"24 heures"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 secondes"},
+    {L"30 seconds", L"30 secondes"},
+    {L"5 seconds (Default)", L"5 secondes (par défaut)"},
+    {L"500 ms (Default)", L"500 ms (par défaut)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"AH"},
+    {L"Acrylic (experimental)", L"Acrylique (expérimental)"},
+    {L"Adaptive", L"Adaptatif"},
+    {L"Advanced", L"Avancé"},
+    {L"After taskbar icons", L"Après les icônes de la barre des tâches"},
+    {L"After tray icons", L"Après les icônes de notification"},
+    {L"Appearance", L"Apparence"},
+    {L"Apr", L"avr."},
+    {L"Asr", L"Asr"},
+    {L"Attached corner style", L"Style des coins en mode ancré"},
+    {L"Attached pill", L"Horloge ancrée"},
+    {L"Attached to pill", L"Ancrée à l’horloge"},
+    {L"Attached to taskbar", L"Ancrée à la barre des tâches"},
+    {L"Aug", L"août"},
+    {L"Automatic", L"Automatique"},
+    {L"Automatic light/dark theme", L"Thème clair/sombre automatique"},
+    {L"Background opacity (%)", L"Opacité de l’arrière-plan (%)"},
+    {L"Background style", L"Style de l’arrière-plan"},
+    {L"Before Windows start", L"Avant le bouton Démarrer"},
+    {L"Before system tray", L"Avant la zone de notification"},
+    {L"Before taskbar icons", L"Avant les icônes de la barre des tâches"},
+    {L"Behavior", L"Comportement"},
+    {L"Blur (experimental)", L"Flou (expérimental)"},
+    {L"Bold", L"Gras"},
+    {L"Bold next prayer", L"Afficher la prochaine prière en gras"},
+    {L"Border around next prayer", L"Bordure de la prochaine prière"},
+    {L"Border opacity (%)", L"Opacité de la bordure (%)"},
+    {L"Bottom", L"Bas"},
+    {L"Celestial (preview)", L"Icônes célestes (aperçu)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Effacez les réglages locaux et revenez aux paramètres de Windhawk."},
+    {L"Click again to clear local overrides and discard this draft.", L"Cliquez de nouveau pour effacer les réglages locaux et abandonner ce brouillon."},
+    {L"Clock", L"Horloge"},
+    {L"Clock format", L"Format de l’horloge"},
+    {L"Compact", L"Compact"},
+    {L"Content", L"Contenu"},
+    {L"Copy diagnostics", L"Copier les diagnostics"},
+    {L"Copy settings", L"Copier les paramètres"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Copiez la version du mod, la build de Windows et la position dans la barre des tâches."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Copiez les paramètres au format JSON, puis collez-les dans la page Avancé du mod dans Windhawk."},
+    {L"Corner radius", L"Rayon des coins"},
+    {L"Could not clear local overrides.", L"Impossible d’effacer les réglages locaux."},
+    {L"Could not complete the action.", L"Impossible de terminer l’action."},
+    {L"Could not copy diagnostics.", L"Impossible de copier les diagnostics."},
+    {L"Could not copy settings.", L"Impossible de copier les paramètres."},
+    {L"Could not copy settings. Check the draft values.", L"Impossible de copier les paramètres. Vérifiez les valeurs du brouillon."},
+    {L"Could not discard draft.", L"Impossible d’abandonner le brouillon."},
+    {L"Could not open GitHub.", L"Impossible d’ouvrir GitHub."},
+    {L"Could not request a refresh.", L"Impossible de demander l’actualisation."},
+    {L"Could not reset settings.", L"Impossible de réinitialiser les paramètres."},
+    {L"Could not save local settings.", L"Impossible d’enregistrer les paramètres localement."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Impossible d’envoyer la notification de test. Vérifiez les paramètres de notification de Windows."},
+    {L"Crescent and star", L"Croissant et étoile"},
+    {L"Custom", L"Personnalisé"},
+    {L"Daily (24 hours)", L"Chaque jour (24 heures)"},
+    {L"Data & timing", L"Données et horaires"},
+    {L"Dec", L"déc."},
+    {L"Dhu al-Hijjah", L"Dhou al-hijja"},
+    {L"Dhu al-Qi'dah", L"Dhou al-qi’da"},
+    {L"Dhuhr", L"Dhohr"},
+    {L"Diagnostics copied.", L"Diagnostics copiés."},
+    {L"Discard changes", L"Annuler les modifications"},
+    {L"Display language", L"Langue d’affichage"},
+    {L"Draft discarded.", L"Brouillon abandonné."},
+    {L"Dynamic center (experimental)", L"Centrage dynamique (expérimental)"},
+    {L"Emerald Mosque", L"Mosquée émeraude"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"Toutes les 2 semaines"},
+    {L"Every 3 days", L"Tous les 3 jours"},
+    {L"Fade", L"Fondu"},
+    {L"Fajr", L"Fajr"},
+    {L"Fajr ends", L"Fin du Fajr"},
+    {L"Feb", L"févr."},
+    {L"Fetch the latest schedule now using your active mosque.", L"Récupérez les derniers horaires de la mosquée sélectionnée."},
+    {L"Floating", L"Flottante"},
+    {L"Floating pill", L"Horloge flottante"},
+    {L"Follow Windows", L"Suivre la langue de Windows"},
+    {L"Follow pill", L"Suivre l’horloge de la barre des tâches"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Reprenez l’opacité de l’horloge de la barre des tâches ou définissez une autre valeur."},
+    {L"Font size", L"Taille de police"},
+    {L"Font weight", L"Graisse de la police"},
+    {L"Footer countdown format", L"Format du compte à rebours en bas"},
+    {L"Fri", L"ven."},
+    {L"From theme", L"Du thème"},
+    {L"Full", L"Complet"},
+    {L"Full words", L"En toutes lettres"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Recevez une notification Windows à l’heure de la prière. Utilisez les cloches du calendrier pour désactiver les notifications de chaque prière."},
+    {L"Grand mosque", L"Grande mosquée"},
+    {L"Help & diagnostics", L"Aide et diagnostic"},
+    {L"Help & feedback", L"Aide et commentaires"},
+    {L"Highlight next prayer", L"Mettre en évidence la prochaine prière"},
+    {L"Highlight opacity (%)", L"Opacité de la mise en évidence (%)"},
+    {L"Hijri date in pill", L"Date hégirienne dans l’horloge"},
+    {L"Hijri date in popup", L"Date hégirienne dans la fenêtre"},
+    {L"Hover close delay (ms)", L"Délai de fermeture après survol (ms)"},
+    {L"Hover open delay (ms)", L"Délai d’ouverture au survol (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Fréquence, en heures, de l’actualisation des horaires de prière et de la vérification des langues disponibles."},
+    {L"How to enter margins", L"Comment saisir les marges"},
+    {L"Icon", L"Icône"},
+    {L"Imsak", L"Imsak"},
+    {L"Install or update a local translation pack.", L"Installer ou mettre à jour un pack de langue local."},
+    {L"Iqamah font scale (%)", L"Taille du texte de l’iqama (%)"},
+    {L"Isha", L"Icha"},
+    {L"Issue draft opened in your browser.", L"Le brouillon a été ouvert dans votre navigateur."},
+    {L"Jan", L"janv."},
+    {L"Jul", L"juil."},
+    {L"Jumada al-Akhirah", L"Joumada ath-thania"},
+    {L"Jumada al-Ula", L"Joumada al-oula"},
+    {L"Jun", L"juin"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Laissez au moins un écran activé pour pouvoir rouvrir les paramètres."},
+    {L"Languages", L"Langues"},
+    {L"Layout", L"Disposition"},
+    {L"Layout & typography", L"Disposition et typographie"},
+    {L"Left", L"Gauche"},
+    {L"Loading schedule", L"Chargement des horaires"},
+    {L"Loading...", L"Chargement…"},
+    {L"Local settings", L"Paramètres locaux"},
+    {L"Maghrib", L"Maghrib"},
+    {L"Mar", L"mars"},
+    {L"Margin (left, top, right, bottom)", L"Marge (gauche, haut, droite, bas)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Les marges déplacent l’horloge par rapport à sa position dans la barre des tâches. Par exemple, réglez Bas sur 4 pour ajouter quatre unités sous l’horloge. Chaque valeur peut aller de −100 à 100."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Cochez les prières localement et affichez un rappel à la fin de « Maintenant »."},
+    {L"Mawaqit Prayer Clock Settings", L"Paramètres de l’horloge de prière Mawaqit"},
+    {L"Mawaqit mosque identifier or URL", L"Identifiant ou URL de la mosquée Mawaqit"},
+    {L"May", L"mai"},
+    {L"Medium", L"Moyen"},
+    {L"Minimum Now duration (minutes)", L"Durée minimale de « Maintenant » (minutes)"},
+    {L"Mon", L"lun."},
+    {L"Monochrome", L"Monochrome"},
+    {L"Mosque", L"Mosquée"},
+    {L"Mosque name", L"Nom de la mosquée"},
+    {L"Mosque, theme and displays", L"Mosquée, thème et écrans"},
+    {L"Muharram", L"Mouharram"},
+    {L"Name", L"Nom"},
+    {L"Name and icon", L"Nom et icône"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Fond de la mise en évidence de la prochaine prière"},
+    {L"Next prayer highlight border", L"Bordure de la mise en évidence de la prochaine prière"},
+    {L"Next prayer highlight text", L"Texte de la mise en évidence de la prochaine prière"},
+    {L"Next prayer icon style", L"Style de l’icône de la prochaine prière"},
+    {L"No delay", L"Sans délai"},
+    {L"No unsaved changes", L"Aucune modification non enregistrée"},
+    {L"No unsaved changes.", L"Aucune modification non enregistrée."},
+    {L"None", L"Aucun"},
+    {L"Normal", L"Normal"},
+    {L"Nov", L"nov."},
+    {L"Now", L"Maintenant"},
+    {L"Now using Windhawk settings.", L"Les paramètres de Windhawk sont désormais utilisés."},
+    {L"Numeric", L"Numérique"},
+    {L"Oct", L"oct."},
+    {L"Off", L"Désactivé"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Affecte uniquement l’heure dans la barre des tâches. Le compte à rebours et les horaires de la fenêtre restent inchangés."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Ouvrez Configuration rapide → Langue d’affichage pour voir les nouveautés."},
+    {L"Open a GitHub bug report draft.", L"Ouvrez un brouillon de signalement de bogue sur GitHub."},
+    {L"Open a GitHub draft and attach your language pack.", L"Ouvrez un brouillon sur GitHub et joignez votre pack de langue."},
+    {L"Open a GitHub feature request draft.", L"Ouvrez un brouillon de demande de fonctionnalité sur GitHub."},
+    {L"Open hands (Du’a)", L"Mains ouvertes (dou’a)"},
+    {L"Open popup when hovering over clock", L"Ouvrir au survol de l’horloge"},
+    {L"Padding (left, top, right, bottom)", L"Marge intérieure (gauche, haut, droite, bas)"},
+    {L"Pill Hijri date", L"Date hégirienne de l’horloge"},
+    {L"Pill Iqamah", L"Iqama dans l’horloge"},
+    {L"Pill background", L"Arrière-plan de l’horloge"},
+    {L"Pill border", L"Bordure de l’horloge"},
+    {L"Pill countdown", L"Compte à rebours de l’horloge"},
+    {L"Pill height", L"Hauteur de l’horloge"},
+    {L"Pill icon", L"Icône de l’horloge"},
+    {L"Pill layout", L"Disposition de l’horloge"},
+    {L"Pill prayer text", L"Nom de la prière dans l’horloge"},
+    {L"Pill separator", L"Séparateur de l’horloge"},
+    {L"Pill text shadow", L"Ombre du texte de l’horloge"},
+    {L"Pill width", L"Largeur de l’horloge"},
+    {L"Popup", L"Fenêtre contextuelle"},
+    {L"Popup Hijri date", L"Date hégirienne dans la fenêtre"},
+    {L"Popup Iqamah", L"Iqama dans la fenêtre"},
+    {L"Popup animation", L"Animation de la fenêtre"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Fermeture automatique (secondes, 0 = désactivée)"},
+    {L"Popup background", L"Arrière-plan de la fenêtre"},
+    {L"Popup background material", L"Matériau d’arrière-plan de la fenêtre"},
+    {L"Popup background opacity mode", L"Mode d’opacité de l’arrière-plan de la fenêtre"},
+    {L"Popup border", L"Bordure de la fenêtre"},
+    {L"Popup colors", L"Couleurs de la fenêtre"},
+    {L"Popup dividers", L"Séparateurs de la fenêtre"},
+    {L"Popup footer", L"Pied de la fenêtre"},
+    {L"Popup highlight & footer", L"Mise en évidence et pied de la fenêtre"},
+    {L"Popup main text", L"Texte principal de la fenêtre"},
+    {L"Popup placement", L"Placement de la fenêtre"},
+    {L"Popup scale (%)", L"Échelle de la fenêtre (%)"},
+    {L"Popup secondary text", L"Texte secondaire de la fenêtre"},
+    {L"Popup text shadow", L"Ombre du texte de la fenêtre"},
+    {L"Prayer icons", L"Icônes de prière"},
+    {L"Prayer notification test", L"Test des notifications de prière"},
+    {L"Prayer notifications", L"Notifications de prière"},
+    {L"Prayer period", L"Moment de la prière"},
+    {L"Prayer schedule", L"Horaires de prière"},
+    {L"Prayer times refresh requested.", L"Actualisation des horaires demandée."},
+    {L"Prayer tracker", L"Suivi des prières"},
+    {L"Quick setup", L"Configuration rapide"},
+    {L"Rabi' al-Awwal", L"Rabi al-awwal"},
+    {L"Rabi' al-Thani", L"Rabi ath-thani"},
+    {L"Rajab", L"Rajab"},
+    {L"Ramadan", L"Ramadan"},
+    {L"Refresh interval (hours)", L"Intervalle d’actualisation (heures)"},
+    {L"Refresh prayer times", L"Actualiser les horaires"},
+    {L"Report a bug", L"Signaler un bogue"},
+    {L"Request a feature", L"Suggérer une fonctionnalité"},
+    {L"Reset to theme", L"Rétablir la valeur du thème"},
+    {L"Reveal", L"Dévoilement"},
+    {L"Reveal & Settle", L"Dévoilement et stabilisation"},
+    {L"Right", L"Droite"},
+    {L"Rounded", L"Arrondi"},
+    {L"Safar", L"Safar"},
+    {L"Sat", L"sam."},
+    {L"Save locally", L"Enregistrer localement"},
+    {L"Saved locally.", L"Enregistré localement."},
+    {L"Scale & Fade", L"Mise à l’échelle et fondu"},
+    {L"Schedule icon style", L"Style des icônes du calendrier de prière"},
+    {L"Schedule unavailable", L"Horaires indisponibles"},
+    {L"Semi-bold", L"Semi-gras"},
+    {L"Send test notification", L"Envoyer une notification de test"},
+    {L"Sep", L"sept."},
+    {L"Settings", L"Paramètres"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Paramètres copiés. Collez le JSON dans la page Avancé du mod dans Windhawk."},
+    {L"Sha'ban", L"Chaabane"},
+    {L"Shawwal", L"Chawwal"},
+    {L"Short units", L"Unités abrégées"},
+    {L"Show AM/PM", L"Afficher AM/PM"},
+    {L"Show Iqamah time", L"Afficher l’heure de l’iqama"},
+    {L"Show Shuruq and Imsak", L"Afficher le chourouq et l’imsak"},
+    {L"Show clock on primary monitor", L"Afficher l’horloge sur l’écran principal"},
+    {L"Show clock on secondary monitors", L"Afficher l’horloge sur les écrans secondaires"},
+    {L"Show countdown", L"Afficher le compte à rebours"},
+    {L"Show next prayer", L"Afficher la prochaine prière"},
+    {L"Show next prayer time", L"Afficher l’heure de la prochaine prière"},
+    {L"Show pill border", L"Afficher la bordure de l’horloge"},
+    {L"Show popup", L"Afficher la fenêtre contextuelle"},
+    {L"Show popup border", L"Afficher la bordure de la fenêtre"},
+    {L"Show popup separators", L"Afficher les séparateurs dans la fenêtre"},
+    {L"Show prayer icons", L"Afficher les icônes de prière"},
+    {L"Shuruq", L"Chourouq"},
+    {L"Slide", L"Glissement"},
+    {L"Soft Spring", L"Rebond doux"},
+    {L"Solid", L"Uni"},
+    {L"Square", L"Carré"},
+    {L"Start after Now ends. Use 0 for Off.", L"Commence à la fin de « Maintenant ». Saisissez 0 pour désactiver."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Commence à l’adhan. Une iqama plus tardive prolonge « Maintenant »."},
+    {L"Submit a translation", L"Proposer une traduction"},
+    {L"Sun", L"dim."},
+    {L"Switches between light and dark variants when the theme has both.", L"Bascule entre les variantes claire et sombre si le thème propose les deux."},
+    {L"Taskbar pill", L"Horloge de la barre des tâches"},
+    {L"Taskbar pill colors", L"Couleurs de l’horloge de la barre des tâches"},
+    {L"Taskbar position", L"Position dans la barre des tâches"},
+    {L"Test notification sent.", L"Notification de test envoyée."},
+    {L"Theme", L"Thème"},
+    {L"Theme & colors", L"Thème et couleurs"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Ceci est un test de l’horloge de prière Mawaqit."},
+    {L"Thu", L"jeu."},
+    {L"Time format", L"Format de l’heure"},
+    {L"Time passed", L"L’heure est passée"},
+    {L"Time passed reminder duration (minutes)", L"Durée du rappel après l’heure (minutes)"},
+    {L"Today", L"Aujourd’hui"},
+    {L"Tomorrow", L"Demain"},
+    {L"Tomorrow unavailable", L"Horaires de demain indisponibles"},
+    {L"Top", L"Haut"},
+    {L"Traditional Islamic", L"Islamique traditionnel"},
+    {L"Transparent", L"Transparent"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Essayez une notification Windows sans attendre l’heure de la prière."},
+    {L"Tue", L"mar."},
+    {L"Typography", L"Typographie"},
+    {L"Unsaved changes", L"Modifications non enregistrées"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Saisissez 0 pour une largeur automatique ou choisissez une largeur fixe de 190 à 400."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Saisissez 0 pour garder la fenêtre ouverte jusqu’à sa fermeture manuelle."},
+    {L"Use Windhawk settings", L"Utiliser les paramètres de Windhawk"},
+    {L"Wed", L"mer."},
+    {L"Weekly (Default)", L"Chaque semaine (par défaut)"},
+    {L"Windows / System", L"Windows / Système"},
+    {L"Yesterday", L"Hier"},
+    {L"footer.duration", L"dans {duration}"},
+    {L"footer.heading", L"{prayer} à {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"Demain : {heading}"},
+    {L"h", L"h"},
+    {L"hour", L"heure"},
+    {L"hours", L"heures"},
+    {L"m", L"min"},
+    {L"minute", L"minute"},
+    {L"minutes", L"minutes"},
+    {L"notifications.mute", L"Désactiver les notifications pour {prayer}"},
+    {L"notifications.prayer-time", L"C’est l’heure de la prière : {prayer}"},
+    {L"notifications.unmute", L"Réactiver les notifications pour {prayer}"},
+    {L"s", L"s"},
+    {L"second", L"seconde"},
+    {L"seconds", L"secondes"},
+    {L"settings.custom-percent", L"{value} % (personnalisé)"},
+    {L"settings.invalid-value", L"Vérifiez la valeur de « {setting} »."},
+};
+static constexpr Entry nl[] = {
+    {L"Missing a language? Request it on GitHub.", L"Mis je een taal? Vraag die aan op GitHub."},
+    {L"Request a language", L"Taal aanvragen"},
+    {L"Ask for a new display language on GitHub.", L"Vraag op GitHub om een nieuwe weergavetaal."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Lokale instellingen hebben voorrang totdat je dezelfde instelling in Windhawk wijzigt."},
+    {L"Help improve this translation", L"Help deze vertaling te verbeteren"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Klinkt iets onduidelijk of onnatuurlijk? Laat ons weten wat beter kan of stel een vertaling voor."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Open een concept op GitHub om een vertaling of betere formulering voor te stellen."},
+    {L" and ", L" en "},
+    {L"1 second", L"1 seconde"},
+    {L"10 seconds", L"10 seconden"},
+    {L"100% (Recommended)", L"100% (aanbevolen)"},
+    {L"12-hour", L"12-uursnotatie"},
+    {L"24-hour", L"24-uursnotatie"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 seconden"},
+    {L"30 seconds", L"30 seconden"},
+    {L"5 seconds (Default)", L"5 seconden (standaard)"},
+    {L"500 ms (Default)", L"500 ms (standaard)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"AH"},
+    {L"Acrylic (experimental)", L"Acryl (experimenteel)"},
+    {L"Adaptive", L"Adaptief"},
+    {L"Advanced", L"Geavanceerd"},
+    {L"After taskbar icons", L"Na de taakbalkpictogrammen"},
+    {L"After tray icons", L"Na de systeemvakpictogrammen"},
+    {L"Appearance", L"Uiterlijk"},
+    {L"Apr", L"apr"},
+    {L"Asr", L"Asr"},
+    {L"Attached corner style", L"Hoekstijl bij vastmaken"},
+    {L"Attached pill", L"Vast aan de taakbalk"},
+    {L"Attached to pill", L"Vast aan de taakbalkklok"},
+    {L"Attached to taskbar", L"Vast aan de taakbalk"},
+    {L"Aug", L"aug"},
+    {L"Automatic", L"Automatisch"},
+    {L"Automatic light/dark theme", L"Automatisch licht/donker thema"},
+    {L"Background opacity (%)", L"Achtergronddekking (%)"},
+    {L"Background style", L"Achtergrondstijl"},
+    {L"Before Windows start", L"Vóór de Startknop"},
+    {L"Before system tray", L"Vóór het systeemvak"},
+    {L"Before taskbar icons", L"Vóór de taakbalkpictogrammen"},
+    {L"Behavior", L"Gedrag"},
+    {L"Blur (experimental)", L"Vervaging (experimenteel)"},
+    {L"Bold", L"Vet"},
+    {L"Bold next prayer", L"Volgend gebed vet tonen"},
+    {L"Border around next prayer", L"Rand om volgend gebed"},
+    {L"Border opacity (%)", L"Randdekking (%)"},
+    {L"Bottom", L"Onder"},
+    {L"Celestial (preview)", L"Hemeliconen (voorbeeld)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Wis lokale aanpassingen en gebruik weer de Windhawk-instellingen."},
+    {L"Click again to clear local overrides and discard this draft.", L"Klik opnieuw om lokale aanpassingen te wissen en wijzigingen te verwerpen."},
+    {L"Clock", L"Klok"},
+    {L"Clock format", L"Kloknotatie"},
+    {L"Compact", L"Compact"},
+    {L"Content", L"Inhoud"},
+    {L"Copy diagnostics", L"Diagnosegegevens kopiëren"},
+    {L"Copy settings", L"Instellingen kopiëren"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Kopieer de modversie, Windows-build en positie op de taakbalk."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Kopieer de instellingen als JSON en plak ze op de pagina Geavanceerd van de mod in Windhawk."},
+    {L"Corner radius", L"Hoekradius"},
+    {L"Could not clear local overrides.", L"Lokale aanpassingen konden niet worden gewist."},
+    {L"Could not complete the action.", L"De actie kon niet worden voltooid."},
+    {L"Could not copy diagnostics.", L"Diagnosegegevens konden niet worden gekopieerd."},
+    {L"Could not copy settings.", L"Instellingen konden niet worden gekopieerd."},
+    {L"Could not copy settings. Check the draft values.", L"Instellingen konden niet worden gekopieerd. Controleer de ingevulde waarden."},
+    {L"Could not discard draft.", L"De wijzigingen konden niet worden verworpen."},
+    {L"Could not open GitHub.", L"GitHub kon niet worden geopend."},
+    {L"Could not request a refresh.", L"Vernieuwen kon niet worden aangevraagd."},
+    {L"Could not reset settings.", L"Instellingen konden niet worden teruggezet."},
+    {L"Could not save local settings.", L"De lokale instellingen konden niet worden opgeslagen."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Kan de testmelding niet verzenden. Controleer de meldingsinstellingen van Windows."},
+    {L"Crescent and star", L"Halve maan en ster"},
+    {L"Custom", L"Aangepast"},
+    {L"Daily (24 hours)", L"Dagelijks (24 uur)"},
+    {L"Data & timing", L"Gegevens en timing"},
+    {L"Dec", L"dec"},
+    {L"Dhu al-Hijjah", L"Dhoel Hidja"},
+    {L"Dhu al-Qi'dah", L"Dhoel Qi'dah"},
+    {L"Dhuhr", L"Dhohr"},
+    {L"Diagnostics copied.", L"Diagnosegegevens gekopieerd."},
+    {L"Discard changes", L"Wijzigingen verwerpen"},
+    {L"Display language", L"Taalweergave"},
+    {L"Draft discarded.", L"Wijzigingen verworpen."},
+    {L"Dynamic center (experimental)", L"Dynamisch centreren (experimenteel)"},
+    {L"Emerald Mosque", L"Smaragdgroene moskee"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"Elke 2 weken"},
+    {L"Every 3 days", L"Elke 3 dagen"},
+    {L"Fade", L"Vervagen"},
+    {L"Fajr", L"Fadjr"},
+    {L"Fajr ends", L"Fadjr eindigt"},
+    {L"Feb", L"feb"},
+    {L"Fetch the latest schedule now using your active mosque.", L"Haal nu de nieuwste gebedstijden voor je actieve moskee op."},
+    {L"Floating", L"Zwevend"},
+    {L"Floating pill", L"Zwevende klok"},
+    {L"Follow Windows", L"Windows volgen"},
+    {L"Follow pill", L"Taakbalkklok volgen"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Volg de dekking van de taakbalkklok of kies een eigen waarde."},
+    {L"Font size", L"Lettergrootte"},
+    {L"Font weight", L"Letterdikte"},
+    {L"Footer countdown format", L"Notatie van aftelling onderaan"},
+    {L"Fri", L"vr"},
+    {L"From theme", L"Uit thema"},
+    {L"Full", L"Voluit"},
+    {L"Full words", L"Voluit"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Ontvang Windows-meldingen op gebedstijd. Gebruik de bellen bij de gebedstijden om afzonderlijke gebeden te dempen."},
+    {L"Grand mosque", L"Grote moskee"},
+    {L"Help & diagnostics", L"Hulp en diagnose"},
+    {L"Help & feedback", L"Hulp en feedback"},
+    {L"Highlight next prayer", L"Volgend gebed markeren"},
+    {L"Highlight opacity (%)", L"Dekking van markering (%)"},
+    {L"Hijri date in pill", L"Hidjridatum op de taakbalk"},
+    {L"Hijri date in popup", L"Hidjridatum in de pop-up"},
+    {L"Hover close delay (ms)", L"Sluitvertraging na aanwijzen (ms)"},
+    {L"Hover open delay (ms)", L"Openingsvertraging bij aanwijzen (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Hoe vaak de gebedstijden en de lijst met beschikbare talen worden gecontroleerd, in uren."},
+    {L"How to enter margins", L"Marges invoeren"},
+    {L"Icon", L"Pictogram"},
+    {L"Imsak", L"Imsak"},
+    {L"Install or update a local translation pack.", L"Installeer of werk een lokaal taalpakket bij."},
+    {L"Iqamah font scale (%)", L"Lettergrootte voor iqamah (%)"},
+    {L"Isha", L"Isha"},
+    {L"Issue draft opened in your browser.", L"Het concept is geopend in je browser."},
+    {L"Jan", L"jan"},
+    {L"Jul", L"jul"},
+    {L"Jumada al-Akhirah", L"Jumadal Akhira"},
+    {L"Jumada al-Ula", L"Jumadal Oela"},
+    {L"Jun", L"jun"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Laat minstens één scherm ingeschakeld om Instellingen opnieuw te kunnen openen."},
+    {L"Languages", L"Talen"},
+    {L"Layout", L"Indeling"},
+    {L"Layout & typography", L"Indeling en typografie"},
+    {L"Left", L"Links"},
+    {L"Loading schedule", L"Gebedstijden laden"},
+    {L"Loading...", L"Laden…"},
+    {L"Local settings", L"Lokale instellingen"},
+    {L"Maghrib", L"Maghrib"},
+    {L"Mar", L"mrt"},
+    {L"Margin (left, top, right, bottom)", L"Marge (links, boven, rechts, onder)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Met marges verschuif je de klok op de taakbalk. Zet Onder bijvoorbeeld op 4 voor vier extra eenheden onder de klok. Elke waarde mag tussen −100 en 100 liggen."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Vink gebeden lokaal af en toon een herinnering nadat ‘Nu’ afloopt."},
+    {L"Mawaqit Prayer Clock Settings", L"Mawaqit Gebedsklok Instellingen"},
+    {L"Mawaqit mosque identifier or URL", L"Mawaqit-moskee-ID of URL"},
+    {L"May", L"mei"},
+    {L"Medium", L"Medium"},
+    {L"Minimum Now duration (minutes)", L"Minimale duur van ‘Nu’ (minuten)"},
+    {L"Mon", L"ma"},
+    {L"Monochrome", L"Monochroom"},
+    {L"Mosque", L"Moskee"},
+    {L"Mosque name", L"Naam van moskee"},
+    {L"Mosque, theme and displays", L"Moskee, thema en beeldschermen"},
+    {L"Muharram", L"Moeharram"},
+    {L"Name", L"Naam"},
+    {L"Name and icon", L"Naam en pictogram"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Achtergrond bij volgend gebed"},
+    {L"Next prayer highlight border", L"Rand bij volgend gebed"},
+    {L"Next prayer highlight text", L"Tekst bij volgend gebed"},
+    {L"Next prayer icon style", L"Pictogramstijl van volgend gebed"},
+    {L"No delay", L"Geen vertraging"},
+    {L"No unsaved changes", L"Geen niet-opgeslagen wijzigingen"},
+    {L"No unsaved changes.", L"Geen niet-opgeslagen wijzigingen."},
+    {L"None", L"Geen"},
+    {L"Normal", L"Normaal"},
+    {L"Nov", L"nov"},
+    {L"Now", L"Nu"},
+    {L"Now using Windhawk settings.", L"De Windhawk-instellingen zijn nu actief."},
+    {L"Numeric", L"Numeriek"},
+    {L"Oct", L"okt"},
+    {L"Off", L"Uit"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Geldt alleen voor de tijd op de taakbalk. De aftelling en de gebedstijden in de pop-up blijven gelijk."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Ga naar Snel instellen → Taalweergave om te zien wat er beschikbaar is."},
+    {L"Open a GitHub bug report draft.", L"Open een concept voor een foutmelding op GitHub."},
+    {L"Open a GitHub draft and attach your language pack.", L"Open een concept op GitHub en voeg je taalpakket als bijlage toe."},
+    {L"Open a GitHub feature request draft.", L"Open een concept voor een functieverzoek op GitHub."},
+    {L"Open hands (Du’a)", L"Open handen (du’a)"},
+    {L"Open popup when hovering over clock", L"Pop-up openen bij aanwijzen van de klok"},
+    {L"Padding (left, top, right, bottom)", L"Binnenruimte (links, boven, rechts, onder)"},
+    {L"Pill Hijri date", L"Hidjridatum op de taakbalk"},
+    {L"Pill Iqamah", L"Iqamah op de taakbalk"},
+    {L"Pill background", L"Achtergrond van taakbalkklok"},
+    {L"Pill border", L"Rand van taakbalkklok"},
+    {L"Pill countdown", L"Aftelling op de taakbalk"},
+    {L"Pill height", L"Hoogte van de taakbalkklok"},
+    {L"Pill icon", L"Pictogram van taakbalkklok"},
+    {L"Pill layout", L"Indeling van de taakbalkklok"},
+    {L"Pill prayer text", L"Gebedstekst op de taakbalk"},
+    {L"Pill separator", L"Scheidingslijn op de taakbalk"},
+    {L"Pill text shadow", L"Tekstschaduw op de taakbalk"},
+    {L"Pill width", L"Breedte van de taakbalkklok"},
+    {L"Popup", L"Pop-up"},
+    {L"Popup Hijri date", L"Hidjridatum in de pop-up"},
+    {L"Popup Iqamah", L"Iqamah in de pop-up"},
+    {L"Popup animation", L"Pop-upanimatie"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Pop-up automatisch sluiten (seconden, 0 = uit)"},
+    {L"Popup background", L"Achtergrond van pop-up"},
+    {L"Popup background material", L"Achtergrondmateriaal van de pop-up"},
+    {L"Popup background opacity mode", L"Modus voor achtergronddekking van de pop-up"},
+    {L"Popup border", L"Rand van pop-up"},
+    {L"Popup colors", L"Kleuren van de pop-up"},
+    {L"Popup dividers", L"Scheidingslijnen in pop-up"},
+    {L"Popup footer", L"Voettekst van pop-up"},
+    {L"Popup highlight & footer", L"Markering en voettekst"},
+    {L"Popup main text", L"Hoofdtekst van pop-up"},
+    {L"Popup placement", L"Plaatsing van de pop-up"},
+    {L"Popup scale (%)", L"Schaal van de pop-up (%)"},
+    {L"Popup secondary text", L"Secundaire tekst van pop-up"},
+    {L"Popup text shadow", L"Tekstschaduw in de pop-up"},
+    {L"Prayer icons", L"Gebedspictogrammen"},
+    {L"Prayer notification test", L"Test van gebedsmeldingen"},
+    {L"Prayer notifications", L"Gebedsmeldingen"},
+    {L"Prayer period", L"Gebedsperiode"},
+    {L"Prayer schedule", L"Gebedstijden"},
+    {L"Prayer times refresh requested.", L"Vernieuwen van gebedstijden aangevraagd."},
+    {L"Prayer tracker", L"Gebeden afvinken"},
+    {L"Quick setup", L"Snel instellen"},
+    {L"Rabi' al-Awwal", L"Rabi al-awwal"},
+    {L"Rabi' al-Thani", L"Rabi al-thani"},
+    {L"Rajab", L"Radjab"},
+    {L"Ramadan", L"Ramadan"},
+    {L"Refresh interval (hours)", L"Vernieuwingsinterval (uren)"},
+    {L"Refresh prayer times", L"Gebedstijden vernieuwen"},
+    {L"Report a bug", L"Fout melden"},
+    {L"Request a feature", L"Functie aanvragen"},
+    {L"Reset to theme", L"Terugzetten naar thema"},
+    {L"Reveal", L"Onthullen"},
+    {L"Reveal & Settle", L"Onthullen en vertragen"},
+    {L"Right", L"Rechts"},
+    {L"Rounded", L"Afgerond"},
+    {L"Safar", L"Safar"},
+    {L"Sat", L"za"},
+    {L"Save locally", L"Lokaal opslaan"},
+    {L"Saved locally.", L"Lokaal opgeslagen."},
+    {L"Scale & Fade", L"Schalen en vervagen"},
+    {L"Schedule icon style", L"Pictogramstijl gebedstijden"},
+    {L"Schedule unavailable", L"Gebedstijden niet beschikbaar"},
+    {L"Semi-bold", L"Halfvet"},
+    {L"Send test notification", L"Testmelding verzenden"},
+    {L"Sep", L"sep"},
+    {L"Settings", L"Instellingen"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Instellingen gekopieerd. Plak de JSON op de pagina Geavanceerd van de mod in Windhawk."},
+    {L"Sha'ban", L"Sja'baan"},
+    {L"Shawwal", L"Sjawwal"},
+    {L"Short units", L"Korte eenheden"},
+    {L"Show AM/PM", L"AM/PM tonen"},
+    {L"Show Iqamah time", L"Iqamah-tijd tonen"},
+    {L"Show Shuruq and Imsak", L"Sjoeroeq en Imsak tonen"},
+    {L"Show clock on primary monitor", L"Klok tonen op het hoofdscherm"},
+    {L"Show clock on secondary monitors", L"Klok tonen op andere beeldschermen"},
+    {L"Show countdown", L"Aftelling tonen"},
+    {L"Show next prayer", L"Volgend gebed tonen"},
+    {L"Show next prayer time", L"Tijd van volgend gebed tonen"},
+    {L"Show pill border", L"Rand om de taakbalkklok tonen"},
+    {L"Show popup", L"Pop-up tonen"},
+    {L"Show popup border", L"Rand om de pop-up tonen"},
+    {L"Show popup separators", L"Scheidingslijnen in de pop-up tonen"},
+    {L"Show prayer icons", L"Gebedspictogrammen tonen"},
+    {L"Shuruq", L"Sjoeroeq"},
+    {L"Slide", L"Schuiven"},
+    {L"Soft Spring", L"Zachte veer"},
+    {L"Solid", L"Effen"},
+    {L"Square", L"Recht"},
+    {L"Start after Now ends. Use 0 for Off.", L"Begint nadat ‘Nu’ afloopt. Gebruik 0 om uit te schakelen."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Begint bij adhan. Een latere iqamah houdt ‘Nu’ langer zichtbaar."},
+    {L"Submit a translation", L"Vertaling indienen"},
+    {L"Sun", L"zo"},
+    {L"Switches between light and dark variants when the theme has both.", L"Schakelt tussen lichte en donkere varianten als het thema beide heeft."},
+    {L"Taskbar pill", L"Taakbalkklok"},
+    {L"Taskbar pill colors", L"Kleuren van de taakbalkklok"},
+    {L"Taskbar position", L"Positie op de taakbalk"},
+    {L"Test notification sent.", L"Testmelding verzonden."},
+    {L"Theme", L"Thema"},
+    {L"Theme & colors", L"Thema en kleuren"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Dit is een test van Mawaqit Gebedsklok."},
+    {L"Thu", L"do"},
+    {L"Time format", L"Tijdnotatie"},
+    {L"Time passed", L"Tijd verstreken"},
+    {L"Time passed reminder duration (minutes)", L"Duur van herinnering na gebedstijd (minuten)"},
+    {L"Today", L"Vandaag"},
+    {L"Tomorrow", L"Morgen"},
+    {L"Tomorrow unavailable", L"Gebedstijden voor morgen niet beschikbaar"},
+    {L"Top", L"Boven"},
+    {L"Traditional Islamic", L"Traditioneel islamitisch"},
+    {L"Transparent", L"Transparant"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Probeer een Windows-melding zonder op de gebedstijd te wachten."},
+    {L"Tue", L"di"},
+    {L"Typography", L"Typografie"},
+    {L"Unsaved changes", L"Niet-opgeslagen wijzigingen"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Gebruik 0 voor automatische breedte of kies een vaste breedte van 190 tot 400."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Gebruik 0 om de pop-up open te houden tot je deze sluit."},
+    {L"Use Windhawk settings", L"Windhawk-instellingen gebruiken"},
+    {L"Wed", L"wo"},
+    {L"Weekly (Default)", L"Wekelijks (standaard)"},
+    {L"Windows / System", L"Windows / systeem"},
+    {L"Yesterday", L"Gisteren"},
+    {L"footer.duration", L"over {duration}"},
+    {L"footer.heading", L"{prayer} om {time}"},
+    {L"footer.inline", L"{heading} {duration}"},
+    {L"footer.tomorrow", L"Morgen: {heading}"},
+    {L"h", L"u"},
+    {L"hour", L"uur"},
+    {L"hours", L"uur"},
+    {L"m", L"m"},
+    {L"minute", L"minuut"},
+    {L"minutes", L"minuten"},
+    {L"notifications.mute", L"Meldingen voor {prayer} dempen"},
+    {L"notifications.prayer-time", L"Tijd voor {prayer}"},
+    {L"notifications.unmute", L"Meldingen voor {prayer} inschakelen"},
+    {L"s", L"s"},
+    {L"second", L"seconde"},
+    {L"seconds", L"seconden"},
+    {L"settings.custom-percent", L"{value}% (aangepast)"},
+    {L"settings.invalid-value", L"Controleer de waarde voor {setting}."},
+};
+static constexpr Entry tr[] = {
+    {L"Missing a language? Request it on GitHub.", L"Eksik bir dil mi var? GitHub’da eklenmesini isteyin."},
+    {L"Request a language", L"Dil talep et"},
+    {L"Ask for a new display language on GitHub.", L"GitHub’da yeni bir görüntüleme dili isteyin."},
+    {L"Local settings take precedence until you change the same setting in Windhawk.", L"Windhawk’ta aynı ayarı değiştirene kadar yerel ayarlar önceliklidir."},
+    {L"Help improve this translation", L"Bu çeviriyi geliştirmeye yardımcı olun"},
+    {L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.", L"Anlaşılması zor veya kulağa doğal gelmeyen bir ifade mi var? Nasıl iyileştirebileceğimizi söyleyin veya bir çeviri önerin."},
+    {L"Open a GitHub draft to suggest a translation or wording improvement.", L"Çeviri veya ifade önerisinde bulunmak için GitHub’da bir taslak açın."},
+    {L" and ", L" ve "},
+    {L"1 second", L"1 saniye"},
+    {L"10 seconds", L"10 saniye"},
+    {L"100% (Recommended)", L"%100 (önerilen)"},
+    {L"12-hour", L"12 saat"},
+    {L"24-hour", L"24 saat"},
+    {L"250 ms", L"250 ms"},
+    {L"3 seconds", L"3 saniye"},
+    {L"30 seconds", L"30 saniye"},
+    {L"5 seconds (Default)", L"5 saniye (varsayılan)"},
+    {L"500 ms (Default)", L"500 ms (varsayılan)"},
+    {L"750 ms", L"750 ms"},
+    {L"AH", L"H"},
+    {L"Acrylic (experimental)", L"Akrilik (deneysel)"},
+    {L"Adaptive", L"Uyarlanabilir"},
+    {L"Advanced", L"Gelişmiş"},
+    {L"After taskbar icons", L"Görev çubuğu simgelerinden sonra"},
+    {L"After tray icons", L"Bildirim alanı simgelerinden sonra"},
+    {L"Appearance", L"Görünüm"},
+    {L"Apr", L"Nis"},
+    {L"Asr", L"İkindi"},
+    {L"Attached corner style", L"Sabitleme köşe biçimi"},
+    {L"Attached pill", L"Sabitlenmiş saat"},
+    {L"Attached to pill", L"Saate sabitlenmiş"},
+    {L"Attached to taskbar", L"Görev çubuğuna sabitlenmiş"},
+    {L"Aug", L"Ağu"},
+    {L"Automatic", L"Otomatik"},
+    {L"Automatic light/dark theme", L"Otomatik açık/koyu tema"},
+    {L"Background opacity (%)", L"Arka plan opaklığı (%)"},
+    {L"Background style", L"Arka plan biçimi"},
+    {L"Before Windows start", L"Başlat düğmesinden önce"},
+    {L"Before system tray", L"Bildirim alanından önce"},
+    {L"Before taskbar icons", L"Görev çubuğu simgelerinden önce"},
+    {L"Behavior", L"Davranış"},
+    {L"Blur (experimental)", L"Bulanık (deneysel)"},
+    {L"Bold", L"Kalın"},
+    {L"Bold next prayer", L"Sıradaki namazı kalın yaz"},
+    {L"Border around next prayer", L"Sıradaki namazın çevresinde kenarlık"},
+    {L"Border opacity (%)", L"Kenarlık opaklığı (%)"},
+    {L"Bottom", L"Alt"},
+    {L"Celestial (preview)", L"Gökyüzü simgeleri (önizleme)"},
+    {L"Clear local overrides and return to Windhawk settings.", L"Yerel değişiklikleri silin ve Windhawk ayarlarını kullanmaya dönün."},
+    {L"Click again to clear local overrides and discard this draft.", L"Yerel değişiklikleri silmek ve bu taslağı iptal etmek için tekrar tıklayın."},
+    {L"Clock", L"Saat"},
+    {L"Clock format", L"Saat biçimi"},
+    {L"Compact", L"Kompakt"},
+    {L"Content", L"İçerik"},
+    {L"Copy diagnostics", L"Tanılama bilgilerini kopyala"},
+    {L"Copy settings", L"Ayarları kopyala"},
+    {L"Copy the mod version, Windows build, and taskbar placement.", L"Mod sürümünü, Windows derlemesini ve görev çubuğundaki konumu kopyalayın."},
+    {L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.", L"Ayarları JSON olarak kopyalayın, ardından Windhawk’ta modun Gelişmiş sayfasına yapıştırın."},
+    {L"Corner radius", L"Köşe yarıçapı"},
+    {L"Could not clear local overrides.", L"Yerel değişiklikler silinemedi."},
+    {L"Could not complete the action.", L"İşlem tamamlanamadı."},
+    {L"Could not copy diagnostics.", L"Tanılama bilgileri kopyalanamadı."},
+    {L"Could not copy settings.", L"Ayarlar kopyalanamadı."},
+    {L"Could not copy settings. Check the draft values.", L"Ayarlar kopyalanamadı. Taslaktaki değerleri denetleyin."},
+    {L"Could not discard draft.", L"Taslak iptal edilemedi."},
+    {L"Could not open GitHub.", L"GitHub açılamadı."},
+    {L"Could not request a refresh.", L"Yenileme istenemedi."},
+    {L"Could not reset settings.", L"Ayarlar sıfırlanamadı."},
+    {L"Could not save local settings.", L"Yerel ayarlar kaydedilemedi."},
+    {L"Could not send the test notification. Check Windows notification settings.", L"Test bildirimi gönderilemedi. Windows bildirim ayarlarını kontrol edin."},
+    {L"Crescent and star", L"Hilal ve yıldız"},
+    {L"Custom", L"Özel"},
+    {L"Daily (24 hours)", L"Günlük (24 saat)"},
+    {L"Data & timing", L"Veri ve zamanlama"},
+    {L"Dec", L"Ara"},
+    {L"Dhu al-Hijjah", L"Zilhicce"},
+    {L"Dhu al-Qi'dah", L"Zilkade"},
+    {L"Dhuhr", L"Öğle"},
+    {L"Diagnostics copied.", L"Tanılama bilgileri kopyalandı."},
+    {L"Discard changes", L"Değişiklikleri iptal et"},
+    {L"Display language", L"Görüntüleme dili"},
+    {L"Draft discarded.", L"Taslak iptal edildi."},
+    {L"Dynamic center (experimental)", L"Dinamik ortalama (deneysel)"},
+    {L"Emerald Mosque", L"Zümrüt Camii"},
+    {L"English", L"English"},
+    {L"Every 2 weeks", L"2 haftada bir"},
+    {L"Every 3 days", L"3 günde bir"},
+    {L"Fade", L"Soldurma"},
+    {L"Fajr", L"Sabah"},
+    {L"Fajr ends", L"Sabah namazının bitişi"},
+    {L"Feb", L"Şub"},
+    {L"Fetch the latest schedule now using your active mosque.", L"Seçili caminin güncel namaz vakitlerini şimdi alın."},
+    {L"Floating", L"Yüzen"},
+    {L"Floating pill", L"Yüzen saat"},
+    {L"Follow Windows", L"Windows dilini kullan"},
+    {L"Follow pill", L"Görev çubuğu saatini izle"},
+    {L"Follow the taskbar pill opacity or set a separate value.", L"Görev çubuğu saatinin opaklığını izleyin veya ayrı bir değer belirleyin."},
+    {L"Font size", L"Yazı boyutu"},
+    {L"Font weight", L"Yazı kalınlığı"},
+    {L"Footer countdown format", L"Alt bilgi geri sayım biçimi"},
+    {L"Fri", L"Cum"},
+    {L"From theme", L"Temadan"},
+    {L"Full", L"Tam"},
+    {L"Full words", L"Tam sözcükler"},
+    {L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.", L"Namaz vakti geldiğinde Windows bildirimi alın. Her namazın bildirimini ayrı ayrı kapatmak için vakit listesindeki zil simgelerini kullanın."},
+    {L"Grand mosque", L"Büyük cami"},
+    {L"Help & diagnostics", L"Yardım ve tanılama"},
+    {L"Help & feedback", L"Yardım ve geri bildirim"},
+    {L"Highlight next prayer", L"Sıradaki namazı vurgula"},
+    {L"Highlight opacity (%)", L"Vurgu opaklığı (%)"},
+    {L"Hijri date in pill", L"Saatte hicrî tarih"},
+    {L"Hijri date in popup", L"Pencerede hicrî tarih"},
+    {L"Hover close delay (ms)", L"İşaretçi ayrılınca kapatma gecikmesi (ms)"},
+    {L"Hover open delay (ms)", L"Üzerine gelince açma gecikmesi (ms)"},
+    {L"How often to refresh the prayer schedule, in hours.", L"Namaz vakitlerinin ve kullanılabilir diller listesinin kaç saatte bir kontrol edileceği."},
+    {L"How to enter margins", L"Dış boşluk nasıl girilir?"},
+    {L"Icon", L"Simge"},
+    {L"Imsak", L"İmsak"},
+    {L"Install or update a local translation pack.", L"Yerel bir dil paketi kurun veya güncelleyin."},
+    {L"Iqamah font scale (%)", L"Kamet yazı ölçeği (%)"},
+    {L"Isha", L"Yatsı"},
+    {L"Issue draft opened in your browser.", L"Bildirim taslağı tarayıcınızda açıldı."},
+    {L"Jan", L"Oca"},
+    {L"Jul", L"Tem"},
+    {L"Jumada al-Akhirah", L"Cemâziyelâhir"},
+    {L"Jumada al-Ula", L"Cemâziyelevvel"},
+    {L"Jun", L"Haz"},
+    {L"Keep at least one display enabled so you can reopen Settings.", L"Ayarları tekrar açabilmek için en az bir ekranı etkin bırakın."},
+    {L"Languages", L"Diller"},
+    {L"Layout", L"Yerleşim"},
+    {L"Layout & typography", L"Yerleşim ve tipografi"},
+    {L"Left", L"Sol"},
+    {L"Loading schedule", L"Vakitler yükleniyor"},
+    {L"Loading...", L"Yükleniyor…"},
+    {L"Local settings", L"Yerel ayarlar"},
+    {L"Maghrib", L"Akşam"},
+    {L"Mar", L"Mar"},
+    {L"Margin (left, top, right, bottom)", L"Dış boşluk (sol, üst, sağ, alt)"},
+    {L"Margins move the pill relative to its taskbar position. For example, set Bottom to 4 to add four units below the pill. Each value can be from −100 to 100.", L"Dış boşluk, saatin görev çubuğundaki konumunu kaydırır. Örneğin Alt değerini 4 yaparak saatin altına dört birim boşluk ekleyin. Her değer −100 ile 100 arasında olabilir."},
+    {L"Mark prayers locally and show a reminder after Now ends.", L"Namazları yerel olarak işaretleyin ve “Şimdi” süresi bitince hatırlatma gösterin."},
+    {L"Mawaqit Prayer Clock Settings", L"Mawaqit Namaz Saati Ayarları"},
+    {L"Mawaqit mosque identifier or URL", L"Mawaqit cami kimliği veya URL’si"},
+    {L"May", L"May"},
+    {L"Medium", L"Orta"},
+    {L"Minimum Now duration (minutes)", L"En kısa “Şimdi” süresi (dakika)"},
+    {L"Mon", L"Pzt"},
+    {L"Monochrome", L"Tek renkli"},
+    {L"Mosque", L"Cami"},
+    {L"Mosque name", L"Cami adı"},
+    {L"Mosque, theme and displays", L"Cami, tema ve ekranlar"},
+    {L"Muharram", L"Muharrem"},
+    {L"Name", L"Ad"},
+    {L"Name and icon", L"Ad ve simge"},
+    {L"Nederlands", L"Nederlands"},
+    {L"Next prayer highlight background", L"Sıradaki namazın vurgu arka planı"},
+    {L"Next prayer highlight border", L"Sıradaki namazın vurgu kenarlığı"},
+    {L"Next prayer highlight text", L"Sıradaki namazın vurgu metni"},
+    {L"Next prayer icon style", L"Sıradaki namazın simge biçimi"},
+    {L"No delay", L"Gecikme yok"},
+    {L"No unsaved changes", L"Kaydedilmemiş değişiklik yok"},
+    {L"No unsaved changes.", L"Kaydedilmemiş değişiklik yok."},
+    {L"None", L"Yok"},
+    {L"Normal", L"Normal"},
+    {L"Nov", L"Kas"},
+    {L"Now", L"Şimdi"},
+    {L"Now using Windhawk settings.", L"Artık Windhawk ayarları kullanılıyor."},
+    {L"Numeric", L"Sayısal"},
+    {L"Oct", L"Eki"},
+    {L"Off", L"Kapalı"},
+    {L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.", L"Yalnızca görev çubuğundaki saati etkiler. Geri sayım ve pencere içindeki vakitler değişmez."},
+    {L"Open Quick setup → Display language to see what’s available.", L"Nelerin mevcut olduğunu görmek için Hızlı kurulum → Görüntüleme dili bölümünü açın."},
+    {L"Open a GitHub bug report draft.", L"GitHub’da bir hata bildirimi taslağı açın."},
+    {L"Open a GitHub draft and attach your language pack.", L"GitHub’da bir taslak açın ve dil paketinizi ekleyin."},
+    {L"Open a GitHub feature request draft.", L"GitHub’da bir özellik isteği taslağı açın."},
+    {L"Open hands (Du’a)", L"Açık eller (dua)"},
+    {L"Open popup when hovering over clock", L"İşaretçi saatin üzerindeyken pencereyi aç"},
+    {L"Padding (left, top, right, bottom)", L"İç boşluk (sol, üst, sağ, alt)"},
+    {L"Pill Hijri date", L"Saatte hicrî tarih"},
+    {L"Pill Iqamah", L"Saatte kamet vakti"},
+    {L"Pill background", L"Saat arka planı"},
+    {L"Pill border", L"Saat kenarlığı"},
+    {L"Pill countdown", L"Saatte geri sayım"},
+    {L"Pill height", L"Saat yüksekliği"},
+    {L"Pill icon", L"Saat simgesi"},
+    {L"Pill layout", L"Saat yerleşimi"},
+    {L"Pill prayer text", L"Saatte namaz adı"},
+    {L"Pill separator", L"Saat ayırıcısı"},
+    {L"Pill text shadow", L"Saat metin gölgesi"},
+    {L"Pill width", L"Saat genişliği"},
+    {L"Popup", L"Açılır pencere"},
+    {L"Popup Hijri date", L"Pencerede hicrî tarih"},
+    {L"Popup Iqamah", L"Pencerede kamet vakti"},
+    {L"Popup animation", L"Pencere animasyonu"},
+    {L"Popup auto-close (seconds, 0 = disabled)", L"Pencereyi otomatik kapat (saniye, 0 = kapalı)"},
+    {L"Popup background", L"Pencere arka planı"},
+    {L"Popup background material", L"Pencere arka plan malzemesi"},
+    {L"Popup background opacity mode", L"Pencere arka plan opaklığı modu"},
+    {L"Popup border", L"Pencere kenarlığı"},
+    {L"Popup colors", L"Pencere renkleri"},
+    {L"Popup dividers", L"Pencere ayırıcıları"},
+    {L"Popup footer", L"Pencere alt bilgisi"},
+    {L"Popup highlight & footer", L"Pencere vurgusu ve alt bilgisi"},
+    {L"Popup main text", L"Pencere ana metni"},
+    {L"Popup placement", L"Pencere konumu"},
+    {L"Popup scale (%)", L"Pencere ölçeği (%)"},
+    {L"Popup secondary text", L"Pencere ikincil metni"},
+    {L"Popup text shadow", L"Pencere metin gölgesi"},
+    {L"Prayer icons", L"Namaz simgeleri"},
+    {L"Prayer notification test", L"Namaz bildirimi testi"},
+    {L"Prayer notifications", L"Namaz bildirimleri"},
+    {L"Prayer period", L"Namaz vakti"},
+    {L"Prayer schedule", L"Namaz vakitleri"},
+    {L"Prayer times refresh requested.", L"Namaz vakitlerinin yenilenmesi istendi."},
+    {L"Prayer tracker", L"Namaz takibi"},
+    {L"Quick setup", L"Hızlı kurulum"},
+    {L"Rabi' al-Awwal", L"Rebiülevvel"},
+    {L"Rabi' al-Thani", L"Rebiülahir"},
+    {L"Rajab", L"Recep"},
+    {L"Ramadan", L"Ramazan"},
+    {L"Refresh interval (hours)", L"Yenileme aralığı (saat)"},
+    {L"Refresh prayer times", L"Namaz vakitlerini yenile"},
+    {L"Report a bug", L"Hata bildir"},
+    {L"Request a feature", L"Özellik öner"},
+    {L"Reset to theme", L"Tema değerine dön"},
+    {L"Reveal", L"Ortaya çıkma"},
+    {L"Reveal & Settle", L"Ortaya çıkma ve yerleşme"},
+    {L"Right", L"Sağ"},
+    {L"Rounded", L"Yuvarlatılmış"},
+    {L"Safar", L"Safer"},
+    {L"Sat", L"Cmt"},
+    {L"Save locally", L"Yerel olarak kaydet"},
+    {L"Saved locally.", L"Yerel olarak kaydedildi."},
+    {L"Scale & Fade", L"Ölçekleme ve soldurma"},
+    {L"Schedule icon style", L"Namaz vakitleri simge stili"},
+    {L"Schedule unavailable", L"Namaz vakitleri kullanılamıyor"},
+    {L"Semi-bold", L"Yarı kalın"},
+    {L"Send test notification", L"Test bildirimi gönder"},
+    {L"Sep", L"Eyl"},
+    {L"Settings", L"Ayarlar"},
+    {L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.", L"Ayarlar kopyalandı. JSON’u Windhawk’ta modun Gelişmiş sayfasına yapıştırın."},
+    {L"Sha'ban", L"Şaban"},
+    {L"Shawwal", L"Şevval"},
+    {L"Short units", L"Kısa birimler"},
+    {L"Show AM/PM", L"AM/PM göster"},
+    {L"Show Iqamah time", L"Kamet vaktini göster"},
+    {L"Show Shuruq and Imsak", L"Güneş ve imsak vakitlerini göster"},
+    {L"Show clock on primary monitor", L"Saati ana ekranda göster"},
+    {L"Show clock on secondary monitors", L"Saati diğer ekranlarda göster"},
+    {L"Show countdown", L"Geri sayımı göster"},
+    {L"Show next prayer", L"Sıradaki namazı göster"},
+    {L"Show next prayer time", L"Sıradaki namazın vaktini göster"},
+    {L"Show pill border", L"Saat kenarlığını göster"},
+    {L"Show popup", L"Açılır pencereyi göster"},
+    {L"Show popup border", L"Pencere kenarlığını göster"},
+    {L"Show popup separators", L"Pencere ayırıcılarını göster"},
+    {L"Show prayer icons", L"Namaz simgelerini göster"},
+    {L"Shuruq", L"Güneş"},
+    {L"Slide", L"Kaydırma"},
+    {L"Soft Spring", L"Yumuşak yay"},
+    {L"Solid", L"Düz renk"},
+    {L"Square", L"Köşeli"},
+    {L"Start after Now ends. Use 0 for Off.", L"“Şimdi” bitince başlar. Kapatmak için 0 girin."},
+    {L"Start at adhan. A later iqamah keeps Now visible longer.", L"Ezanla başlar. Kamet daha geçse “Şimdi” daha uzun görünür."},
+    {L"Submit a translation", L"Çeviri gönder"},
+    {L"Sun", L"Paz"},
+    {L"Switches between light and dark variants when the theme has both.", L"Tema açık ve koyu seçenekleri içeriyorsa bunlar arasında otomatik geçiş yapar."},
+    {L"Taskbar pill", L"Görev çubuğu saati"},
+    {L"Taskbar pill colors", L"Görev çubuğu saati renkleri"},
+    {L"Taskbar position", L"Görev çubuğundaki konum"},
+    {L"Test notification sent.", L"Test bildirimi gönderildi."},
+    {L"Theme", L"Tema"},
+    {L"Theme & colors", L"Tema ve renkler"},
+    {L"This is a test from Mawaqit Prayer Clock.", L"Bu, Mawaqit Namaz Saati’nden gelen bir test bildirimidir."},
+    {L"Thu", L"Per"},
+    {L"Time format", L"Zaman biçimi"},
+    {L"Time passed", L"Vakit geçti"},
+    {L"Time passed reminder duration (minutes)", L"Vakit geçti hatırlatmasının süresi (dakika)"},
+    {L"Today", L"Bugün"},
+    {L"Tomorrow", L"Yarın"},
+    {L"Tomorrow unavailable", L"Yarının vakitleri kullanılamıyor"},
+    {L"Top", L"Üst"},
+    {L"Traditional Islamic", L"Geleneksel İslami"},
+    {L"Transparent", L"Saydam"},
+    {L"Try a Windows notification without waiting for prayer time.", L"Namaz vaktini beklemeden bir Windows bildirimi deneyin."},
+    {L"Tue", L"Sal"},
+    {L"Typography", L"Tipografi"},
+    {L"Unsaved changes", L"Kaydedilmemiş değişiklikler"},
+    {L"Use 0 for automatic width, or set a fixed width from 190 to 400.", L"Otomatik genişlik için 0 girin veya 190 ile 400 arasında sabit bir genişlik seçin."},
+    {L"Use 0 to keep the popup open until it is dismissed.", L"Pencereyi siz kapatana kadar açık tutmak için 0 girin."},
+    {L"Use Windhawk settings", L"Windhawk ayarlarını kullan"},
+    {L"Wed", L"Çar"},
+    {L"Weekly (Default)", L"Haftalık (varsayılan)"},
+    {L"Windows / System", L"Windows / Sistem"},
+    {L"Yesterday", L"Dün"},
+    {L"footer.duration", L"{duration} kaldı"},
+    {L"footer.heading", L"{prayer}, saat {time}"},
+    {L"footer.inline", L"{heading} · {duration}"},
+    {L"footer.tomorrow", L"Yarın: {heading}"},
+    {L"h", L"sa"},
+    {L"hour", L"saat"},
+    {L"hours", L"saat"},
+    {L"m", L"dk"},
+    {L"minute", L"dakika"},
+    {L"minutes", L"dakika"},
+    {L"notifications.mute", L"{prayer} bildirimlerini kapat"},
+    {L"notifications.prayer-time", L"{prayer} vakti"},
+    {L"notifications.unmute", L"{prayer} bildirimlerini aç"},
+    {L"s", L"sn"},
+    {L"second", L"saniye"},
+    {L"seconds", L"saniye"},
+    {L"settings.custom-percent", L"%{value} (özel)"},
+    {L"settings.invalid-value", L"{setting} değerini denetleyin."},
+};
+
+static constexpr std::wstring_view supported[] = {L"ar", L"de", L"fr", L"nl", L"tr"};
+static std::atomic<int> active{-1};
+
+static int LocaleIndex(std::wstring_view code)
+{
+    for (size_t i = 0; i < ARRAYSIZE(supported); ++i)
+        if (supported[i] == code) return static_cast<int>(i);
+    return -1;
+}
+
+static bool IsTranslated() { return active.load() >= 0; }
+
+static bool PackCode(std::wstring_view code) { return LocaleIndex(code) >= 0; }
+
+static void Load(std::wstring_view selected)
+{
+    if (selected.empty() || selected == L"system")
+    {
+        wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
+        if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT),
+                             locale, ARRAYSIZE(locale), 0))
+        {
+            std::wstring_view code(locale);
+            selected = code.substr(0, code.find(L'-'));
+        }
+        active.store(LocaleIndex(selected));
+        return;
+    }
+    active.store(LocaleIndex(selected));
+}
+
+static std::wstring Text(std::wstring_view id, std::wstring_view fallback)
+{
+    const auto find = [&](const auto& entries) -> std::wstring {
+        for (const auto& [key, value] : entries)
+            if (id == key) return std::wstring(value);
+        return std::wstring(fallback);
+    };
+    switch (active.load())
+    {
+    case 0: return find(ar);
+    case 1: return find(de);
+    case 2: return find(fr);
+    case 3: return find(nl);
+    case 4: return find(tr);
+    default: return std::wstring(fallback);
+    }
+}
+
+static std::wstring Text(std::wstring_view english) { return Text(english, english); }
+
+static std::wstring Format(std::wstring_view id, std::wstring_view fallback,
+                           std::initializer_list<std::pair<std::wstring_view, std::wstring_view>> fields)
+{
+    const auto pattern = Text(id, fallback);
+    std::wstring result;
+    for (size_t pos = 0; pos < pattern.size();)
+    {
+        bool replaced = false;
+        for (const auto& [key, value] : fields)
+            if (pattern.compare(pos, key.size(), key) == 0)
+            {
+                result += value;
+                pos += key.size();
+                replaced = true;
+                break;
+            }
+        if (!replaced) result += pattern[pos++];
+    }
+    return result;
+}
+} // namespace localization
+
 // Minimal JSON string reader for the two fields written by our trusted updater.
 // Handles standard JSON escapes and Unicode escapes, including surrogate pairs.
 
@@ -2061,8 +3795,49 @@ static std::wstring JsonField(const std::wstring &json, const wchar_t *key)
     return out;
 }
 
+static int g_mosqueHijriAdjustment{};
+static bool g_hasHijriMetadata{};
+
+static std::pair<std::wstring, std::wstring> HijriForDate(const SYSTEMTIME &today, int adjustment)
+{
+    const int a = (14 - today.wMonth) / 12;
+    const int y = today.wYear + 4800 - a;
+    const int m = today.wMonth + 12 * a - 3;
+    const int julianDay = today.wDay + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045 + adjustment;
+    // Kuwaiti arithmetic calendar, verified against MAWAQIT's offline helper:
+    // https://github.com/mawaqit/mawaqit-py (mawaqit.hijri).
+    // Apply the mosque adjustment to the civil day before conversion.
+    constexpr int epoch = 1948084;
+    constexpr int cycleDays = 10631;
+    constexpr double yearDays = cycleDays / 30.0;
+    constexpr double phase = 8.01 / 60.0;
+    const int elapsed = julianDay - epoch;
+    if (elapsed < 0)
+        return {};
+    const int cycle = elapsed / cycleDays;
+    const int inCycle = elapsed % cycleDays;
+    const int yearInCycle = static_cast<int>(std::floor((inCycle - phase) / yearDays));
+    const int yearDay = inCycle - static_cast<int>(std::floor(yearInCycle * yearDays + phase));
+    const int hijriYear = cycle * 30 + yearInCycle;
+    const int hijriMonth = std::min(12, static_cast<int>(std::floor((yearDay + 28.5001) / 29.5)));
+    const int hijriDay = yearDay - static_cast<int>(std::floor(29.5001 * hijriMonth - 29.0));
+    if (hijriYear >= 1 && hijriMonth >= 1 && hijriDay >= 1 && hijriDay <= 30)
+    {
+        static const wchar_t *months[] = {
+            L"Muharram", L"Safar",   L"Rabi' al-Awwal", L"Rabi' al-Thani", L"Jumada al-Ula", L"Jumada al-Akhirah",
+            L"Rajab",    L"Sha'ban", L"Ramadan",        L"Shawwal",        L"Dhu al-Qi'dah", L"Dhu al-Hijjah"};
+        wchar_t full[120], numeric[32];
+        swprintf(full, 120, L"%d %ls %d %ls", hijriDay, localization::Text(months[hijriMonth - 1]).c_str(),
+                 hijriYear, localization::Text(L"AH").c_str());
+        swprintf(numeric, 32, L"%02d-%02d-%04d", hijriDay, hijriMonth, hijriYear);
+        return {full, numeric};
+    }
+    return {};
+}
+
 static void LoadMetadata()
 {
+    g_hasHijriMetadata = false;
     g_mosqueName = L"Mosque";
     g_hijriDate = L"";
     g_hijriNumeric = L"";
@@ -2085,7 +3860,7 @@ static void LoadMetadata()
         g_mosqueName = name;
     // Recalculate from the current local day, rather than retaining a stale
     // one-day snapshot in metadata.json across a week-long schedule cache.
-    // The arithmetic Islamic calendar is shifted by the mosque's Mawaqit
+    // The Kuwaiti calendar is shifted by the mosque's Mawaqit
     // hijriAdjustment. Moon-sighting changes are picked up on the next fetch.
     SYSTEMTIME today{};
     GetLocalTime(&today);
@@ -2098,30 +3873,14 @@ static void LoadMetadata()
         if (end != adjustmentText.c_str() && *end == 0 && value >= -5 && value <= 5)
             adjustment = (int)value;
     }
-    const int a = (14 - today.wMonth) / 12;
-    const int y = today.wYear + 4800 - a;
-    const int m = today.wMonth + 12 * a - 3;
-    const int julianDay = today.wDay + (153 * m + 2) / 5 + 365 * y + y / 4 - y / 100 + y / 400 - 32045 + adjustment;
-    const int hijriYear = (30 * (julianDay - 1948440) + 10646) / 10631;
-    auto monthStart = [hijriYear](int month) {
-        return 1 + (59 * (month - 1) + 1) / 2 + (hijriYear - 1) * 354 + (3 + 11 * hijriYear) / 30 + 1948439;
-    };
-    int hijriMonth = 1;
-    while (hijriMonth < 12 && julianDay >= monthStart(hijriMonth + 1))
-        ++hijriMonth;
-    const int hijriDay = julianDay - monthStart(hijriMonth) + 1;
-    if (hijriDay >= 1 && hijriDay <= 30)
-    {
-        static const wchar_t *months[] = {
-            L"Muharram", L"Safar",   L"Rabi' al-Awwal", L"Rabi' al-Thani", L"Jumada al-Ula", L"Jumada al-Akhirah",
-            L"Rajab",    L"Sha'ban", L"Ramadan",        L"Shawwal",        L"Dhu al-Qi'dah", L"Dhu al-Hijjah"};
-        wchar_t full[120], numeric[32];
-        swprintf(full, 120, L"%d %ls %d AH", hijriDay, months[hijriMonth - 1], hijriYear);
-        swprintf(numeric, 32, L"%02d-%02d-%04d", hijriDay, hijriMonth, hijriYear);
-        g_hijriDate = full;
-        g_hijriNumeric = numeric;
-        Wh_Log(L"[Mawaqit][Hijri] date=%ls adjustment=%d source=arithmetic+mosque-adjustment", numeric, adjustment);
-    }
+    g_mosqueHijriAdjustment = adjustment;
+    g_hasHijriMetadata = true;
+    auto dates = HijriForDate(today, adjustment);
+    g_hijriDate = std::move(dates.first);
+    g_hijriNumeric = std::move(dates.second);
+    if (!g_hijriNumeric.empty())
+        Wh_Log(L"[Mawaqit][Hijri] date=%ls adjustment=%d source=kuwaiti+mosque-adjustment",
+               g_hijriNumeric.c_str(), adjustment);
 }
 
 static bool ParseDay(const std::wstring &line, const std::wstring &date, std::vector<Prayer> &out)
@@ -2199,6 +3958,41 @@ static int ParseImsak(const std::wstring &line)
     return hour <= 23 ? hour * 60 + (time[3] - L'0') * 10 + time[4] - L'0' : -1;
 }
 
+// Treat local dates as calendar days, independent of DST or time of day.
+constexpr ULONGLONG kCalendarDayTicks = 864000000000ULL;
+static long long CalendarDay(SYSTEMTIME date)
+{
+    date.wHour = date.wMinute = date.wSecond = date.wMilliseconds = 0;
+    FILETIME ft{};
+    if (!SystemTimeToFileTime(&date, &ft)) return 0;
+    ULARGE_INTEGER value{};
+    value.LowPart = ft.dwLowDateTime;
+    value.HighPart = ft.dwHighDateTime;
+    return static_cast<long long>(value.QuadPart / kCalendarDayTicks);
+}
+
+static SYSTEMTIME CalendarDate(long long day)
+{
+    ULARGE_INTEGER value{};
+    value.QuadPart = static_cast<ULONGLONG>(day) * kCalendarDayTicks;
+    FILETIME ft{value.LowPart, value.HighPart};
+    SYSTEMTIME date{};
+    FileTimeToSystemTime(&ft, &date);
+    return date;
+}
+
+static long long LocalCalendarDay()
+{
+    SYSTEMTIME local{};
+    GetLocalTime(&local);
+    return CalendarDay(local);
+}
+
+static long long g_scheduleCalendarDay{};
+static long long g_livePrayerDay{};
+static int g_yesterdayShuruq{-1}, g_yesterdayImsak{-1};
+static int g_tomorrowShuruq{-1}, g_tomorrowImsak{-1};
+
 static void LoadSchedule(const SYSTEMTIME &now)
 {
     std::wstring today = DateKey(now);
@@ -2227,19 +4021,25 @@ static void LoadSchedule(const SYSTEMTIME &now)
         return;
     std::wstring line;
     std::vector<Prayer> previousDay, a, b;
-    int sunrise = -1;
-    int imsak = -1;
+    int sunrise = -1, previousSunrise = -1, nextSunrise = -1;
+    int imsak = -1, previousImsak = -1, nextImsak = -1;
     while (std::getline(file, line))
     {
-        if (previousDay.empty())
-            ParseDay(line, yesterday, previousDay);
+        if (previousDay.empty() && ParseDay(line, yesterday, previousDay))
+        {
+            previousSunrise = ParseShuruq(line);
+            previousImsak = ParseImsak(line);
+        }
         if (a.empty() && ParseDay(line, today, a))
         {
             sunrise = ParseShuruq(line);
             imsak = ParseImsak(line);
         }
-        if (b.empty())
-            ParseDay(line, tomorrow, b);
+        if (b.empty() && ParseDay(line, tomorrow, b))
+        {
+            nextSunrise = ParseShuruq(line);
+            nextImsak = ParseImsak(line);
+        }
         if (!previousDay.empty() && !a.empty() && !b.empty())
             break;
     }
@@ -2250,6 +4050,11 @@ static void LoadSchedule(const SYSTEMTIME &now)
     g_shuruqMinute = sunrise;
     g_imsakMinute = imsak;
     g_tomorrow = b;
+    g_yesterdayShuruq = previousSunrise;
+    g_yesterdayImsak = previousImsak;
+    g_tomorrowShuruq = nextSunrise;
+    g_tomorrowImsak = nextImsak;
+    g_scheduleCalendarDay = CalendarDay(now);
     g_loadedDate = today;
 }
 
@@ -2269,12 +4074,697 @@ static std::wstring FormatClockTime(int minute)
     return text;
 }
 
+static bool g_enablePopup = true;
+static bool g_prayerTrackerEnabled = true;
+static int g_minimumNowMinutes = 5;
+static int g_passedReminderMinutes = 30;
+
+static int PrayerNowEndMinute(const Prayer &prayer, int nextAdhanMinute)
+{
+    return std::min(nextAdhanMinute, prayer.minute + std::max(g_minimumNowMinutes, prayer.iqamahDelay));
+}
+static int g_gracePrayerIndex = -1;
+static void RefreshPrayerMarks(long long today);
+static unsigned PrayerMarksForDay(long long day);
+static int RecentUncheckedPrayer(const std::vector<Prayer> &prayers, int nowMinute, unsigned marks);
+
+// Keep the toast identity separate from the Explorer process hosting the mod.
+static constexpr wchar_t kPrayerToastAppId[] = L"HHeitlager.Mawaqit.PrayerClock";
+static bool g_prayerNotifications = false;
+static constexpr int kBellColumn = 34;
+static int g_bellHovered = -1;
+static constexpr wchar_t kMutedPrayersKey[] = L"PrayerNotificationsMutedV1";
+static constexpr PCWSTR kDeliveredPrayerKeys[] = {
+    L"PrayerToastFajrDay", L"PrayerToastDhuhrDay", L"PrayerToastAsrDay",
+    L"PrayerToastMaghribDay", L"PrayerToastIshaDay"
+};
+
+// 48 px violet badge artwork derived from the pill paths. The two changing
+// styles use Fajr as their stable app identity.
+struct PrayerBadge { const char *png; DWORD size; };
+static PrayerBadge PrayerBadgeForStyle(std::wstring_view style)
+{
+    alignas(DWORD) static const char badge0[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x07\xd4\x49\x44\x41\x54\x78\xda\xd5\x9a\x7b\x50\x54\xd7\x1d\xc7\x3f\x67\xef\x2e\xbb\xcb\xf2\xd6\x58\x4d\x3a\x9d\x11"
+        "\x34\x09\x3e\x1a\x83\x55\x03\x02\x0a\x12\xe5\xe5\x23\x71\x82\x4d\xd2\x58\x4d\x26\x1a\x0c\xe2\x23\xd4\x2a\xc6\xe2\x5a\xdb\x19\x4d"
+        "\xd4\xb1\x36\x46\x6b\x8d\x4e\x91\x38\xb1\xa6\x6a\x47\x19\x23\x45\x23\xf8\x4e\xd4\x3c\x8c\x71\x54\x88\xd2\xa9\x8f\x50\x23\xa0\xb0"
+        "\x2b\xcb\xee\xe9\x1f\xc0\xdd\xdd\xa2\x70\x77\x55\x26\x9c\xbf\xee\xb9\xf7\x77\xce\xf9\x7d\xcf\xf9\xbd\xcf\x15\x52\x4a\xba\x72\xd3"
+        "\x3f\x88\x49\x52\xe3\xac\x11\x3a\x94\x44\x9d\x24\x1e\x88\x96\x82\x28\xa0\x07\x60\x69\x21\xa9\x07\x79\x5d\x48\x51\xe9\x12\xf2\x2c"
+        "\x88\xc3\x3a\x45\x7f\x70\x77\xf9\xfc\x9b\xf7\xbb\xb6\xf0\xf7\x04\x92\x92\xac\xa6\xc0\x46\xfd\x0b\x48\x39\x19\x48\x06\x74\x3e\x4e"
+        "\xe1\x04\x4a\x85\x90\x85\xf5\x01\xae\xed\x07\x0e\x14\xd8\x3b\x05\x40\x56\xdc\x2a\x73\x03\x0d\x6f\x4a\xe4\x5c\xa0\xd7\x03\x92\x84"
+        "\xab\x52\xb0\x22\x48\x5a\xd6\x6e\x3b\x32\xc7\xf6\xd0\x00\x64\xc4\x2d\xcd\x04\xfe\x04\xf4\x7e\x38\x12\x2d\x2a\x85\x10\xb9\xbb\x0f"
+        "\xe7\xef\x79\xa0\x00\x92\x92\xac\xa6\x40\xbb\x6e\x19\x42\xe4\x76\x92\x6e\x16\x2a\x8d\xce\x37\xfe\xf9\x79\x41\xc3\x7d\x03\x48\x4d"
+        "\xfc\x63\x2f\xa5\xc9\x55\x0c\x0c\xf2\x95\x8b\x88\x6e\x41\x00\xfc\x70\xe3\xb6\x1f\x87\xc1\x49\x1c\xce\xcc\x3d\x27\x0a\xae\xb5\x47"
+        "\xd6\xae\xe2\x65\x26\x58\x23\x95\x26\x79\xc8\x1f\xe6\x13\x53\xfa\xb3\x79\x67\x2e\x9b\x77\xe6\x92\x98\xd2\xdf\x77\x00\x92\xc1\xe8"
+        "\x95\x43\x99\x09\xd6\x48\xbf\x00\x8c\x19\x6e\xed\x21\x9d\xca\x5e\x90\x91\xbe\xae\x1d\x16\x61\x61\x46\x5e\x2a\x8a\xa2\x43\x51\x74"
+        "\xcc\xc8\x4b\x25\x2c\xc2\xe2\x8f\x28\x45\x49\xa7\xbe\x24\x63\xa8\xb5\xa7\x4f\x00\xb2\xe2\x56\x99\xf5\x52\xf9\x04\xe8\xeb\xcf\xaa"
+        "\xd9\x73\x53\x09\x0e\x31\xab\xfd\xe0\x10\x33\x6f\xcc\x19\xe3\xa7\x3a\xc8\x48\xa9\x57\xf6\x24\x25\x59\x4d\x9a\x01\x34\xc8\xfa\xd5"
+        "\xfe\x88\x0d\xc0\x8b\xaf\x26\x10\x9f\x1c\xdd\xe6\x7d\xc2\xa8\x7e\x4c\xfa\xf5\x70\xff\x6c\x13\xc4\x58\x1a\x95\x95\x9a\x00\x64\xc4"
+        "\x2d\xcd\x94\x82\xd7\xfd\x59\x28\x6d\x42\x0c\x2f\xbf\x36\x42\xed\x37\x36\x36\xe1\x70\x38\xd5\xfe\x2b\xd3\x92\x48\x1d\xf7\xb4\x7f"
+        "\xe7\x20\xc9\x4e\x8f\x5d\x92\xd6\xae\x15\xca\x8a\x5b\x65\xae\xa7\xe1\x8c\x3f\x72\x3f\x3e\x6b\x28\xaf\xcf\x1a\x8d\x10\x2d\x0b\xba"
+        "\x24\xcb\x0a\x76\x20\x84\x60\xde\xe2\x09\x08\x9d\x68\x65\x84\xad\x1f\x94\x51\xb4\xb1\xcc\x1f\x1c\x15\x0d\x46\xe7\x00\x4f\xaf\xed"
+        "\x15\x0b\xd5\x53\x9f\x03\xf8\xc4\xbc\x10\xf0\xea\x9b\x29\x3c\xff\xd2\x33\x5e\xef\x37\xac\x29\xa1\xbc\xf4\xac\xaa\x03\x33\xf2\x52"
+        "\x55\xfa\x97\x5e\x4b\x24\x38\xc4\xcc\xfa\xd5\xfb\x90\x2e\x9f\x22\x81\xa8\x40\xbb\x92\x0d\xac\x6a\x73\x02\xe9\xe9\x6b\x8c\xd4\xd4"
+        "\x56\x0a\x78\x54\xeb\x6c\x06\x83\x42\x5e\xc1\x04\x2f\x99\x97\x12\x36\xfe\xb9\x84\x1d\x5b\x8f\x7b\xd1\x4e\x7c\x39\x96\xa9\x33\x46"
+        "\xa9\x27\x04\x50\x5e\x7a\x96\x15\x4b\x76\x79\x89\x99\x86\x76\xcd\x82\x25\xb2\x35\xe4\x50\x75\x40\xd4\xd6\x65\xf9\xc2\x7c\x80\x51"
+        "\xcf\xe2\x77\x7f\xe9\xc5\x7c\x93\xc3\xc9\xbb\xd6\x9d\xec\xd8\x7a\x1c\xa3\xc9\xc0\xa4\x29\xf1\x4c\x9a\x12\x8f\xd1\x64\xe0\xe3\xa2"
+        "\xa3\xac\xfc\xfd\x2e\x9a\x9a\x5c\x5e\x8a\x5d\xf0\xce\x24\x02\x8c\x3e\x05\xc5\x3d\x6f\xcb\x86\xe7\xdb\x2a\x71\x73\x54\xa9\x99\xf9"
+        "\x82\xe5\x93\x18\x34\xc4\x1d\x12\xd9\x1a\x1a\x59\xfc\x9b\x8f\xf8\x74\xdf\x19\x00\x72\xe6\xa5\x33\x79\xda\x48\x26\x4f\x1b\x49\xce"
+        "\xbc\x74\x00\xf6\xef\xfd\x9a\x25\xf3\x3e\xc2\x66\x6b\x54\xc7\x3d\x3d\x34\x92\x45\xcb\xb2\x08\x08\xd0\xfb\x62\x96\x5e\xf1\x02\x90"
+        "\x1a\x67\x8d\x00\x92\xb4\x8e\xcf\x2b\x98\xe0\xc5\x7c\x6d\x4d\x03\xf3\x73\x0a\x39\x7d\xa2\xb2\x39\x76\x1a\x33\x90\xe4\xd4\x81\xea"
+        "\xf7\xe4\xd4\x81\x24\x8d\x19\x00\xc0\xc9\x63\x15\xe4\xe7\x6c\xa1\xb6\xc6\x1d\xe6\xc4\x0c\x8d\x64\xce\xdb\xe3\x7c\xe0\x5f\xa6\x3c"
+        "\x97\x64\x0d\x53\x01\x18\xd0\x8f\x00\x14\xad\xa6\x72\xf8\xc8\x27\xd5\x7e\xcd\xcd\x7a\x16\xe4\x14\x72\xf1\xdc\x55\x00\x62\x47\x3c"
+        "\xc1\xec\x85\x63\xdb\x8c\x9b\x9d\x3f\x96\xd8\xc4\x27\x00\x38\xff\xed\x15\xf2\x67\x6e\xa1\xce\x03\x44\x62\x4a\x3f\xc6\x68\x37\xb1"
+        "\x8a\xc3\xae\x24\xaa\x00\xa4\x94\x9a\x3c\xcc\xa3\x3f\x8d\x60\xda\xac\xd1\x6e\xb1\xb1\x35\xb2\x30\xb7\x88\xcb\x95\xd5\x2d\x3b\x3f"
+        "\x80\x05\x4b\x27\xa2\xd7\xb7\xf5\x8f\x7a\x83\xc2\x82\x3f\x4c\x64\xe4\xe8\xe6\x93\xb8\x54\xf1\x3d\x0b\x67\x15\x61\xb7\x39\x54\x9a"
+        "\xe9\xb3\x47\xd3\xeb\xb1\x70\x6d\x7e\x41\x10\xef\xa9\x03\xd1\x5a\xbd\xac\xa7\xc2\xbd\xbf\x62\x2f\x97\x2a\xbe\x07\x20\x25\xe3\x29"
+        "\xde\x5a\x34\x1e\x45\x71\x33\xbf\x63\xeb\x71\x76\x6d\x3b\xe1\xde\x36\x45\x47\xde\xef\xc6\x33\x2a\xed\xe7\x00\x54\x5e\xb8\xce\xfa"
+        "\x55\x9f\xa8\xdf\x8d\x26\x03\x2f\x4e\x4d\xd0\xea\xda\x9e\x74\x9f\x80\xe8\x38\xe6\x09\x0a\x36\x91\x30\xaa\x9f\xda\xff\xec\xe8\x45"
+        "\x4a\x8b\xbf\x02\x60\x58\x7c\x5f\x72\xe7\x67\xa8\xce\x0a\x60\xfb\x96\xa3\xfc\x75\x4d\x09\x1b\x56\xef\xe3\xe3\xa2\xa3\x6e\xf9\xd5"
+        "\x09\x66\xe5\x67\x32\x24\xb6\x0f\x00\xfb\x76\x7f\xc1\xc9\x63\x15\x6e\x51\x7a\xb6\x3f\x96\x20\x93\x16\x4d\x78\xdc\xf3\x04\xba\x75"
+        "\x44\xfe\x8b\xd8\x3e\x18\x0c\x6e\x35\x69\x65\x2a\xbc\x5b\x10\x73\x16\x8e\xf3\xda\xf9\xa2\x8d\x65\x6c\x5a\x5b\xaa\xfa\x85\x0f\xde"
+        "\x2b\xf5\xf2\xbc\x8a\xa2\x63\xee\xa2\x71\x6a\x84\xea\x09\xd0\x60\x50\x18\xfc\x4c\x94\xa6\x74\xc3\x13\x40\x50\x47\xd4\x7d\xa3\xdd"
+        "\x2e\xa2\xfe\xb6\x9d\x33\x5f\x54\x01\x30\x35\x3b\x99\xe0\x50\xb3\xc7\xce\x1f\xe1\xc3\xbb\x84\x09\x1f\x6e\x2c\xf3\x62\x34\x24\x2c"
+        "\x90\x29\xd9\xc9\x00\x7c\x75\xfa\x32\xf5\xb7\xef\xa8\xdf\x1e\x8f\xd6\xe4\x8e\x42\x3a\x4c\x68\x3c\xdb\x4f\x7a\x86\xaa\xcf\x97\x2a"
+        "\xaa\x91\x2e\x49\x70\x88\x99\x84\x14\xb7\x58\x7d\x7d\xfa\x32\x9b\xd7\x1d\xb8\xe7\x1c\x9b\xde\xdf\xcf\x37\x5f\xfe\x5b\xed\x8f\x48"
+        "\xe9\x4f\x50\xb0\x09\xe9\x92\x54\x7d\x57\xed\x5e\xab\x57\xa8\x66\x93\xda\x0a\xa0\xc3\x9c\x2f\x30\xc8\xa8\x3e\xdf\xae\x6b\x2e\x1c"
+        "\xc4\x0c\x8b\xf4\x72\x40\x5b\x36\x1c\x6c\x37\xb6\x91\x2e\x49\xe1\x86\x4f\xbd\x1c\x62\xcc\xb0\xe6\xd0\xab\xae\xd6\x5d\x8c\xb0\x04"
+        "\x6b\xd1\x01\xea\x3c\x01\xdc\xe8\xd0\xf0\x7a\xc8\xb8\xd3\xd9\x1c\x0e\xf4\xf4\x30\x79\x76\x9b\x83\x6f\xbe\xac\xea\x70\xd5\x33\xa7"
+        "\x2f\x7b\x99\xce\x56\xb3\xe9\x6c\x72\xde\x75\xad\x76\xda\x0f\x2a\x00\x21\xb9\xe0\x4f\x6c\xdb\xad\xbb\x5b\x75\x6e\x54\xdf\x42\x4b"
+        "\x85\x46\xca\x66\x5a\x75\x8e\x47\x82\xfd\xcd\xd4\xce\x7b\x9e\xc0\xb7\xfe\x4c\xa1\xd3\xb9\x77\xca\xe5\x72\x69\x1e\xe7\x49\xeb\x39"
+        "\x87\x8f\x79\xda\x39\x15\x80\x4b\x70\xa8\xab\x15\x75\xa5\x14\xe5\x2a\x00\x9d\xa2\x3f\xd8\x52\xab\xec\x2a\xad\xc9\xe1\xd0\x97\xa9"
+        "\x00\x76\x97\xcf\xbf\x89\x10\xfb\xbb\x10\x80\x7f\x95\x7c\xfe\xdb\x5a\xef\x84\x06\xd7\xdf\xba\x90\x00\x15\xb6\x49\x68\x5c\xa1\x61"
+        "\x7f\x97\x70\xa5\x0b\x70\x7f\xb5\xc1\xe8\xfa\x47\x1b\x00\xc5\xc5\x33\xef\x20\x58\xf9\xa3\xdf\x7b\xc4\x72\xcf\xaa\x84\x97\x0d\x0b"
+        "\x92\x96\xb5\x20\x2a\x7f\xac\xcc\x0b\xc4\x45\x9b\xb1\x69\xdd\x3d\x0b\x5b\xdb\x8e\xcc\xb1\x89\xce\x2b\xa1\xfb\xb1\xfb\x72\xe6\xff"
+        "\xdf\xe4\xb4\xc9\xa4\x77\x1f\xce\xdf\x93\x11\xb7\x74\x3d\x30\xdd\x33\x72\x34\x07\x06\xa8\x34\xa1\xe1\x16\x06\x0d\xe9\x4d\xf7\x1e"
+        "\x21\xea\x3b\x93\xd9\xe0\x95\x27\xb7\xd7\x4c\x66\x83\xfa\xdc\xbd\x47\x08\x83\x86\xf4\x26\x34\xdc\x5d\xfc\x35\x07\x06\x10\x12\x16"
+        "\xe8\x95\x72\x02\xef\xed\x39\xf2\xf6\xde\x76\x2b\x73\xad\xad\xf9\xfe\x4b\x39\x84\x64\xf0\xcf\x7a\x77\x67\xc5\x5f\xa6\x12\x68\x31"
+        "\x76\xea\x6e\x37\xd4\xdf\xe1\xad\x69\x9b\xa8\xfa\xee\xbf\x00\x9f\xc9\xb0\xd0\x84\xe2\xe2\x99\x77\x34\x15\x77\x0f\x1c\x28\xb0\x4b"
+        "\x45\x49\x43\xc8\xf3\x31\xc3\xa2\x3a\x9d\x79\x80\x40\x8b\x91\x98\x61\x51\x00\x15\x7a\x97\x6e\xec\xdd\x98\x6f\x37\x1f\x28\x2e\x5b"
+        "\x50\x2d\x74\xae\xb4\x53\x27\x2a\xab\x6e\xd5\xd9\x3a\x1d\xc0\xad\x3a\x1b\xa7\x4e\x54\x56\x29\x4e\x9e\xdd\x75\x2c\xff\xfa\x3d\x15"
+        "\xbb\xa3\x2b\xa6\x8c\xa1\xd6\x9e\x96\x70\xcb\xde\x5e\x8f\x85\x3f\xd5\x99\x00\xae\xfd\xe7\xe6\x29\x7b\x6d\x63\x7a\x7b\xcc\x6b\x02"
+        "\xd0\x5a\x37\x15\x37\x6b\x96\x77\xe6\x25\x9f\x05\xcb\x74\x2d\x57\xae\x3e\x5d\xb3\xa6\xc7\x2e\x49\x13\x42\xb7\x06\x88\x7a\x18\x5c"
+        "\x0b\xc4\x45\x89\x9c\x79\x37\x6b\xf3\x40\x00\xa8\x16\xca\xae\x64\x4b\x41\x9e\x2f\xc5\xe0\xf6\xed\x3b\x57\x40\xbc\x63\x33\x36\xad"
+        "\xf3\xf5\xc6\xde\xef\x5f\x0d\xd2\xd3\xd7\x18\x75\xb5\x35\x2f\xb8\xa4\xee\x57\x02\x99\xa2\xb5\x34\xe9\xd1\x9c\x40\x89\x94\x62\x0b"
+        "\xe1\x21\xdb\xef\x65\x65\x1e\x1a\x00\xcf\xf6\x5c\x92\x35\xcc\x61\x57\x12\x5b\xca\x7d\xd1\x20\xfb\x48\xc4\x23\x02\x82\x5b\x76\xf8"
+        "\x96\x40\x56\x03\x17\x40\x9c\x93\x52\x94\x3b\x1c\xfa\xb2\xd6\x90\xf8\xbe\xc4\xae\xab\xff\x6e\xf3\x3f\xe3\xec\xd6\x4d\xce\xb7\xca"
+        "\x19\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    if (style == L"mosque") return {badge0, sizeof(badge0) - 1};
+    alignas(DWORD) static const char badge1[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x07\x50\x49\x44\x41\x54\x78\xda\xd5\x5a\x7b\x50\x54\x55\x18\xff\x9d\xbd\x97\x85\x75\x17\x58\x76\x05\x5a\x45\x09\x49"
+        "\xe2\x61\x85\xbd\x05\x5b\x5c\x07\x0b\x51\xc7\x7c\x36\x16\x95\x33\x4e\x29\x85\x85\x1a\x6a\x50\xd2\x16\xd2\x54\x53\x2a\x68\xa3\x4d"
+        "\x83\x29\x28\x4d\x30\xa5\xc9\xc3\xc6\x0c\x65\x13\x1b\x35\xb3\x9a\x0c\x23\xb1\xd0\xa0\x97\x0b\x2a\xbb\x2c\xfb\xb8\xa7\x3f\x80\xbb"
+        "\xef\x05\x76\x57\xb4\x6f\x66\x67\xf6\x3c\xee\x77\xbe\xdf\x3d\xbf\xef\x3b\xdf\x39\xe7\x12\x4a\x29\xfe\xcf\xc2\xfa\x43\x49\x46\x8a"
+        "\x5a\x26\x00\xa3\x14\x50\x4c\x05\x90\x40\x09\x62\x01\x44\x00\x10\xf7\x77\xd1\x01\xf4\x2f\x42\x49\x2b\x47\xe8\x59\x80\x1c\x13\x30"
+        "\xec\xd1\x1a\xcd\xfa\x4e\x5f\xc7\x26\xde\xce\x80\x4a\xa5\x0e\x1a\x65\x64\x17\x81\xd2\xa7\x00\x4c\x07\x20\x18\xa6\x0a\x0b\x80\xc3"
+        "\x84\xd0\x72\x9d\x90\xab\x6e\x68\x28\x34\x8c\x08\x80\xc5\x29\x9b\x44\x7a\xe8\x9f\xa7\xa0\xab\x01\x28\xfc\xc4\x84\x0e\x4a\xf0\xae"
+        "\x84\x8a\xdf\xff\xa4\x69\x55\xcf\x75\x03\x30\x2b\xa5\x68\x36\x80\x12\x00\x31\xd7\x87\xd1\xa4\x95\x10\xf2\x42\xcd\xb1\xfc\x5a\xbf"
+        "\x02\x50\xa9\xd4\x41\xa3\x0c\x82\xb7\x40\xc8\x0b\x23\xe4\x9b\xe5\x8c\xd1\xb2\xe2\xf3\x53\x85\x7a\x9f\x01\x64\x28\x8b\x15\x8c\x99"
+        "\xab\x03\x90\x3c\xa2\xe1\x85\xe0\x5b\x98\x2c\xb3\x6b\x4f\x14\xfe\xe9\x35\x80\xd9\x0f\xa9\x27\x50\x0b\x7b\x08\xa0\x13\x6e\x50\x94"
+        "\x3c\x4f\x18\xcb\xc3\x35\x9a\xc2\xd6\x61\x03\x78\x24\x55\x1d\xc1\x52\xe6\x6b\x00\x13\x6f\x6c\xa4\x27\xad\x30\x9b\x53\xdd\xcd\x84"
+        "\xc0\x5d\xa4\x61\x29\xf3\xc5\x8d\x37\x1e\x00\xe8\x04\xca\x32\xb5\x2a\x95\x3a\x68\xc8\x00\xf4\x54\xb7\x65\xc4\x39\xef\xd1\x1d\x70"
+        "\xb7\xd8\xc8\xbc\x37\x24\x0a\xf5\x87\xca\x03\x2e\x3b\x13\xe0\x7a\x67\x1e\x9e\xc6\xa0\x94\xcb\xac\x3b\xbe\xa1\xde\xed\x0c\x2c\x4e"
+        "\xd9\x24\x02\xc8\x16\x57\x0f\x27\xdf\x17\x83\xca\xfa\x35\xa8\x38\x90\x8b\xb8\xc4\x31\x7e\x37\x3c\x2e\x71\x0c\x2a\x0e\xe4\xa2\xb2"
+        "\x7e\x0d\x92\xef\x8b\x71\x03\x4e\x50\xea\x48\x25\x3b\x00\x3a\xe8\x72\x5c\x45\x9c\xe0\x50\x11\xf2\x0a\x1f\x45\x70\x88\x08\x61\x72"
+        "\x09\xd6\xaa\xe7\x21\x48\x14\x30\xa8\x51\x13\xe3\x15\x98\x18\x3f\xf8\x62\x1d\x24\x0a\xc0\x5a\xf5\x3c\x84\xc9\x25\x08\x0e\xe9\x1f"
+        "\x2b\x54\xe4\xaa\x6b\xec\x28\x03\x93\xed\x12\x40\x66\x66\x69\x20\x05\x72\x5d\x3d\x95\xbd\x3a\x03\x52\x99\x98\x2f\x2b\xc6\x86\x61"
+        "\xe9\x8a\xe9\x1e\x8d\x9a\xbf\xe4\x41\x6c\x2e\x5b\x86\xcd\x65\xcb\x30\x7f\xc9\x83\x1e\xfb\x2e\x5d\x31\x1d\x8a\xb1\x61\x7c\x59\x2a"
+        "\x13\x23\x7b\x75\x86\x3b\x87\x58\xdb\xc7\x14\x07\x00\xe4\xca\xd5\xc5\x04\x70\xe2\xc6\x94\xb4\xdb\x91\x36\x23\xc9\x79\x8d\x58\x70"
+        "\x2f\x26\x25\x8f\x77\x39\xc6\x1d\x77\x47\x63\xe9\x73\x56\x80\x4b\x9f\x9b\xee\xb6\xef\xa4\xe4\xf1\x98\xbd\xe0\x5e\xa7\xfa\xb4\x19"
+        "\x49\x98\x92\x76\xbb\xab\x47\x6e\xe9\xa6\xfa\xf9\xce\x14\xea\xcb\x2a\x9d\xa8\x93\x93\x97\xc9\x97\xcd\x26\x0b\x28\xd7\xe7\x61\x44"
+        "\x40\x90\x5b\x30\xc7\x89\x4a\x51\xe3\xe5\x78\xb9\x68\x01\x18\xc6\xaa\x9a\x61\x04\x78\xb9\x68\x01\xc6\x8c\x93\x39\x51\x27\xb7\x60"
+        "\x0e\x88\x80\xf4\x99\xc0\x51\x98\x4d\x16\xbe\x3d\x27\x2f\xd3\x35\x95\x08\x9e\xb4\x03\x90\x91\xa2\x96\x01\x50\x0d\x46\x9d\xbd\x65"
+        "\x8d\xd8\x5f\x75\xd2\x8e\x4a\x4f\xdb\x50\x29\x3c\x32\x04\x6f\x6c\x7e\x1c\xa1\xd2\x51\x4e\x63\x4a\x65\x62\x14\x6d\x7a\x1c\xf2\xf0"
+        "\x60\xbe\xee\x69\x07\xea\xec\xaf\x3a\x89\xbd\x65\x8d\x83\x52\x89\x80\xa6\xcf\x53\xa9\xa5\x3c\x80\x00\xb0\x69\x00\x18\xdb\x4e\x32"
+        "\xb9\x04\xca\x74\x2b\x75\x5a\x9a\x3b\x50\x5d\x71\x1c\xbb\x77\x34\xa0\xfd\xa2\xd6\x9a\x2b\xcd\x9d\x8c\x20\x51\x00\x64\x72\x09\x8a"
+        "\x4b\xb2\x10\x71\x4b\x28\xdf\x76\xe6\xd4\x05\xfc\x70\xfa\x37\xbe\x1c\x39\x46\x8a\xe2\xd2\x2c\x84\xc9\x25\x08\x12\x05\x20\x63\xee"
+        "\x64\xbe\xad\xfd\xa2\x16\xbb\x77\x34\xa0\xba\xe2\x38\x5a\x9a\x3b\xf8\x7a\x65\x7a\x12\x64\x72\x89\x23\x06\xc6\x64\x60\x94\x3c\x00"
+        "\x4a\x69\xaa\x63\x0f\x59\x78\x30\x08\xb1\x49\x0f\x3f\x38\x02\x8b\x85\x43\xaf\xc1\x84\xca\x9d\x1a\xbe\x5e\x28\x64\x11\x15\x3d\x1a"
+        "\x1b\x4b\xb2\xec\x28\xd2\xd2\xdc\x81\xa2\xf5\x55\x78\x63\x5d\x15\xce\x9f\xfb\xd3\x8e\x62\x1b\x4b\x9e\x40\x54\xf4\x68\x08\x85\xd6"
+        "\x0d\x61\xe5\x4e\x0d\x7a\x0d\x26\x58\x2c\x1c\xca\x3f\x38\x62\xb7\x2e\xc8\x6c\x66\x8d\x67\x3c\xc1\x54\x5b\x1f\x48\x18\x2c\xd4\x19"
+        "\x7a\x4c\xd6\xff\x06\x93\x5d\xdb\x2b\x6f\x2e\xc4\xf8\x98\xd1\x7c\xf9\xb7\xf3\x7f\x63\xc3\xea\x4a\xf4\xe8\x8d\xd0\xeb\x7a\xf1\xea"
+        "\xaa\xbd\xf8\xfd\xc2\x3f\x7c\x7b\x74\x4c\x38\x0a\x8a\x17\xda\xeb\xb7\xd1\x69\x3b\x96\x87\x14\x23\xde\x3a\x03\xc4\xb7\x9c\x27\x3c"
+        "\xd2\x4a\x9b\x3f\xda\xb4\x78\x35\x77\x2f\xae\x76\x59\x53\xf9\x2b\x5d\x7a\xe4\xe7\x54\xa0\xed\xc2\xbf\x7c\x9d\x2d\xd5\xbc\x5c\xb3"
+        "\xe3\x6c\x67\x40\xee\x8f\xd5\xb4\xfd\x92\x16\xeb\x9f\xdf\x0d\xed\xe5\x6e\xa7\xb6\xae\x4e\x1d\x0a\x5e\xdc\x83\x8e\x3f\x3a\xe1\x27"
+        "\x91\xd9\x02\x90\xf8\xaa\xad\xa7\xc7\x88\xa2\x75\x55\x2e\x8d\x1f\x10\xed\xbf\xd7\xf0\xda\x9a\x8f\xa1\xd7\xf5\xfa\x03\x40\x08\xbc"
+        "\x38\x49\x70\x2b\x65\x5b\x0f\xdb\xf1\xdc\x9d\x5c\x6a\xbb\x8c\x5d\xdb\x1b\xfc\x96\x43\x0d\x00\xe8\xf6\x89\x3a\x17\xb5\x38\xb8\xff"
+        "\xf4\x90\xfb\xd7\xef\x3b\x8d\xf6\x4b\x5a\x5f\x6d\xbf\x6a\x0b\xe0\xb2\x2f\x9a\x1a\x0f\x9f\x05\xc7\x0d\x3d\xcf\xb6\x58\x38\x68\x0e"
+        "\xff\xec\x2b\x00\x2d\x0f\x80\x50\xb4\xf8\xa2\xe9\xa7\x33\x6d\xc3\x7f\xe6\xfb\x36\x1f\xed\xa7\xbf\xd8\xce\x80\x4f\xaf\xc3\x93\xe3"
+        "\x7a\x72\x68\x1f\xc3\x68\x33\x0f\x80\x23\xf8\xda\x17\x55\xba\xee\xe1\x47\x95\xee\x6b\xbe\x45\x22\x4a\x89\x06\xe8\x3f\xdc\x15\x30"
+        "\xec\x51\x6a\x31\x5b\x1c\xf3\x21\x6f\x25\x2a\x5a\x8e\x27\x96\xa5\x21\xf1\xce\x28\x50\x0a\xfc\xfc\xe3\x45\xec\xf9\xb0\x11\x97\xda"
+        "\x2e\xfb\x2b\xf8\x98\x4d\x26\xb6\x91\x9f\x81\x1a\xcd\xfa\x4e\x10\xf2\x95\x3f\x34\x3f\xf0\x50\x1c\x4a\x77\x3d\x03\x65\x7a\x22\x46"
+        "\x47\x84\x20\x3c\x32\x04\xca\xf4\x24\x6c\x2d\x7f\x16\xa9\xd3\xe2\xfd\x05\xe0\xcb\x43\xa7\xd6\x5d\xb1\xdf\xd0\x80\xdb\xed\xab\xd6"
+        "\xa4\xbb\xc6\xa1\xa0\x78\xa1\x5d\x92\x36\x20\x01\x01\x0c\xd6\xbe\x3e\x1f\x89\x77\x8e\xf3\xc7\x51\x4b\xb9\xd3\x86\x86\x0b\x95\x56"
+        "\x51\xa0\xdd\x6b\x97\x12\x10\xac\xd9\x30\xd7\x6e\x23\x73\xec\x48\x33\x9a\x8e\x34\xf3\x65\x96\x15\xe0\xa5\xc2\xb9\xfc\x06\xc6\x4b"
+        "\xe9\xd0\x07\x72\x9f\x3a\x01\xa8\xab\x5b\xd9\x0b\x82\xf7\xbc\xd5\xaa\x18\x1b\x86\x48\x85\x94\x2f\xd7\x7d\xf6\x2d\x8a\xf3\xab\xb1"
+        "\x31\xbf\x1a\xf5\xfb\xac\x8b\x5c\xa4\x42\x6a\xb7\x89\x19\xf6\xbb\x07\x79\xdb\xf6\x2e\xc1\x2e\x95\x90\x50\xf1\xfb\x00\x69\xf5\x46"
+        "\xb1\xed\x9b\x07\x80\xe3\x8d\xbf\xf0\xff\x9b\x8e\x9e\xf3\xd8\x77\xe8\x07\x5c\xe4\xd7\x9e\x40\xf3\x76\xb7\xc7\x2a\x9f\x34\xad\xea"
+        "\x21\x23\x77\x84\xee\xc5\xdb\xa7\x2b\x1d\x6f\x72\x9c\xbc\xad\xe6\x58\x7e\xed\xac\x94\xa2\x1d\x00\x96\xdb\x9d\xf1\x24\x28\x10\x20"
+        "\xec\x8b\xb2\x31\xb1\x11\x4e\xce\xeb\xe8\xb8\xb1\x71\x91\xe0\x38\x8e\xff\x6f\x2b\x09\x93\xa2\x60\x34\x9a\xed\xea\x62\x62\x23\xf8"
+        "\x2c\xf5\x56\x07\xfd\xfd\xb2\xad\xb6\xe9\x95\x83\x2e\x16\x04\xea\xf4\x9b\x36\xed\xb5\xa0\xbc\xec\x5d\x67\xe9\x4d\x22\x79\x2b\x3e"
+        "\xfa\x69\xe6\xcc\x92\x40\x57\xb6\xba\x04\x40\x29\xc5\xe9\x13\xad\xca\x9b\x05\xc0\x49\x4d\xcb\x34\x77\x76\x7a\xba\xe0\x60\x8d\x46"
+        "\xf3\x09\xa1\x90\x9d\x7c\x23\x79\x6f\x34\x9a\xbf\x13\x0a\xd9\xfb\x01\x98\x87\x74\x3a\xed\x08\xe2\x44\xe3\x39\x65\x55\xe5\x37\xdb"
+        "\x8c\xbd\xe6\xf8\x91\x34\x3c\x30\x90\x3d\xfb\x58\xd6\xd4\x9c\x7b\x52\x63\x35\xee\x8c\x1f\x0a\x00\xfe\xdc\x94\x74\x76\xbd\x3d\x92"
+        "\x97\x7c\x62\x88\x97\x0f\xe5\xca\x75\x58\xd7\xac\x99\x53\x5e\x9f\x49\x88\xa0\x14\x40\xec\xf5\xb0\x9a\x80\xfc\x4a\x41\x57\xba\x8c"
+        "\x36\xfe\x00\x00\x0c\x5c\xb9\x32\xd9\x94\xe0\x25\x57\x87\xc1\xde\xc5\x77\xb4\x03\xe4\x9d\x9e\x40\xf3\xf6\xe1\xde\xd8\x7b\xfd\xa9"
+        "\x41\x66\x66\x69\xa0\xe0\x4a\xd7\x22\x8e\x0a\xb2\x08\x68\xba\x17\xa9\xb8\x05\xc0\x21\x4a\x49\x05\xc2\x42\xaa\xeb\xea\x56\x7a\xb5"
+        "\x41\x20\xfe\xf8\x5a\x65\x9e\x4a\x2d\x35\x19\x18\x65\xff\x71\x5f\x02\x40\x6f\xa3\x20\xe1\x04\x08\xee\x7f\xc3\xd7\x08\xe8\x3f\x00"
+        "\x5a\x00\xd2\x4c\x29\xd1\x98\x4c\x6c\xe3\x40\x4a\xec\x13\xed\xfe\xef\x9f\xdb\xfc\x07\x5c\x57\xf3\x72\xb5\x68\x36\x9e\x00\x00\x00"
+        "\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    if (style == L"grand-mosque") return {badge1, sizeof(badge1) - 1};
+    alignas(DWORD) static const char badge2[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x08\x99\x49\x44\x41\x54\x78\xda\xd5\x9a\x6b\x54\x54\xd7\x15\x80\xbf\x73\xef\x00\x03\x0c\x4f\x79\x2c\x15\x11\x95\xa6"
+        "\xa1\xd5\x54\xfa\x54\x42\x34\xa8\x31\x46\x6d\xac\xa6\xd1\x26\x51\xb3\xd2\xae\x65\xd4\xaa\x8d\xb1\xad\x9a\xc6\x65\xec\xd2\x84\xda"
+        "\x15\xad\x89\xaf\x98\xb6\xb6\x6a\x7e\x54\xad\x6d\x7d\x50\xf1\x19\x35\x48\x35\xbe\xb1\xf1\x81\x10\x14\x03\xa2\x30\x03\x32\xcc\xc0"
+        "\x30\x73\x4f\x7f\xcc\xdc\x71\x60\x10\x19\xc0\x2e\xd9\xbf\xee\xec\xb3\xcf\x9e\xbd\xcf\xdd\x67\x3f\xaf\x90\x52\xd2\x95\xc1\xd0\x19"
+        "\x4c\x46\x65\x2c\x89\x55\x50\x87\x28\x92\x4c\x20\x4d\x0a\xfa\x01\x09\x40\xb8\x87\xa4\x0e\x64\x85\x90\xa2\x58\x13\xf2\x0b\x10\x79"
+        "\x8a\x6a\x38\xb2\xfb\xd8\x02\x4b\x47\xff\x5b\xb4\xf7\x0d\x64\x65\x2d\x31\x86\x39\x0c\x2f\x22\xe5\x54\x60\x18\xa0\x04\xc8\xc2\x05"
+        "\x1c\x14\x42\x6e\xae\x0b\xd6\xb6\x1f\x3e\xbc\xb8\xfe\xff\xa2\xc0\xc4\x8c\x95\xa1\x36\x6c\x3f\x97\xc8\x37\x81\xee\x9d\x64\x09\xe5"
+        "\x52\xf0\xbe\x49\x86\xaf\xdd\x7a\x7c\xae\xfd\xa1\x29\x30\x26\x63\xe9\x58\xe0\x03\xa0\xcf\xc3\xb1\x68\x51\x2c\x84\x98\xb3\x3b\xef"
+        "\xad\x3d\x9d\xaa\x40\x56\xd6\x12\x63\x58\xbd\xf2\xbb\x60\x63\xd0\x9c\x94\xbe\x09\x58\x6b\xeb\x29\xff\xca\x4c\x67\xdd\x7f\x21\xa0"
+        "\x7b\xcf\x58\x4c\x11\x46\x4a\x8a\x6f\xe3\x68\x70\x6e\x56\x1d\xae\xe9\x3b\x4f\x2d\xb6\x75\x58\x81\x51\x43\xde\xed\xae\x3a\xb5\x9c"
+        "\xe1\xcf\x3d\x31\x70\xd6\xfc\xd1\x04\x07\xbb\xef\xfd\xf5\xe2\x3b\x2c\x5d\xb8\x8d\xb2\x52\x73\x87\x84\xef\xd1\x2b\x96\x45\xd9\x13"
+        "\x49\xee\x13\x07\x80\xa3\xc1\xc9\xea\xe5\x39\x1c\xdc\x7b\xe1\x34\x8d\xae\xb1\x7b\x4e\x2e\xbe\xd5\xda\x7e\xf5\x9d\x77\xde\x69\x09"
+        "\x1f\x04\x8c\xbf\x53\x51\x3d\x5d\x3a\xb5\x35\x31\xb1\xe1\xfd\x16\x2c\x7d\x01\x55\x55\xb0\xd6\xd6\xa3\x28\x82\xd8\x38\x13\xdf\xfa"
+        "\x6e\x0a\x39\xff\x38\xdd\xa1\x93\x5f\xbe\xf6\x55\x92\xfb\xc4\xe1\x6c\x74\x61\xb3\x39\x08\x0d\x0b\x66\xf0\xd0\xaf\x53\x74\xa5\xbc"
+        "\xc7\xb7\x07\xa7\xbe\xda\xbb\x6f\x5c\x52\xb8\xc9\x18\x0e\x5c\x03\xb4\xb6\xbc\x81\x28\x60\x27\x30\xa4\xf9\x42\xfe\xd1\x2b\x2c\x5b"
+        "\xb8\x8d\x98\x6e\x11\x7c\xfc\xb7\x99\x18\x43\x83\x98\x3f\x73\x13\x17\xcf\xdd\x68\x97\x02\x03\xd2\x7b\x93\xbd\x66\x0a\x76\xbb\x83"
+        "\x69\x93\xd6\x61\xa9\xaa\x65\x51\xf6\x44\x7e\xf0\xd4\x63\x2d\x91\x1f\x01\xc6\x01\x35\xbe\xc8\x96\x5c\xdf\x1c\x60\x88\xdd\xe6\x70"
+        "\x1d\xce\x2d\xa0\xb4\xa4\xd2\xbb\x70\x32\xaf\x10\x29\xc1\x5c\x59\x4b\xe1\xe5\x32\x00\x7a\x26\x77\x6b\xf7\x1b\xe8\xd9\x2b\x16\x80"
+        "\x6b\x97\xca\x31\x57\xd6\x22\x25\x9c\xc8\x2b\xf4\xae\xdf\xf8\xb2\x92\xc3\xb9\x05\xd8\xed\x0e\x17\x30\x14\x98\xdd\x96\x40\xf6\x13"
+        "\x80\x0d\xab\xf6\xa9\xfb\x76\x9d\x23\x3a\x36\x9c\x4d\xff\xfa\x05\xaa\xaa\x50\x5b\x73\xcf\xc3\xe9\xcf\x91\x51\xa1\x04\x87\x18\x90"
+        "\x9a\xa4\xb1\xd1\xd5\x26\xc1\x83\x83\x0d\x20\x20\x22\x2a\xd4\xcd\xeb\xee\x3d\xbe\x77\xab\xdd\xf7\xd6\xe5\xd2\x58\x38\x6b\x33\xd5"
+        "\x96\x3a\x9e\x7d\x3e\x5d\x9d\xb3\x60\x0c\xc0\x24\x60\x69\xab\x0a\xb8\x5c\x5a\x1f\x55\x55\x28\x2e\xac\x00\xa0\xda\x5c\x87\xb9\xd2"
+        "\x4a\x7c\x62\x64\x13\x3a\xdd\xf0\x7e\x3c\x39\x83\x29\xd3\x9e\x46\x4a\xb8\x54\x50\xca\xca\xa5\xbb\xa8\x28\xaf\x6e\x51\xf0\xc4\xee"
+        "\xd1\xbc\xb9\xe8\x79\xd2\x06\x24\x01\x60\xb7\x39\x9a\xf0\xf2\x05\x73\x65\x2d\xd5\x96\x3a\x00\x8a\xae\xde\xd2\x65\xeb\xab\xaa\x4d"
+        "\x8d\x46\x01\x54\xe0\x3b\xc0\xcb\xb7\x6f\xd7\x66\x28\x8a\x08\x05\xa8\xf7\x30\xf7\xfd\xa3\x96\xc0\x14\x61\x44\x55\x15\x0c\x06\x85"
+        "\x01\xe9\xbd\x59\xbe\x6e\x2a\x41\x41\xaa\xbf\x57\x08\x52\x59\xbe\x6e\x2a\xfd\x07\x26\xa3\xaa\x0a\xaa\xaa\x60\x8a\x30\xde\x97\xaf"
+        "\xdd\xd6\xe8\x7d\xd6\x65\x51\x14\x11\x66\x36\xd7\x0e\x06\x5e\xf6\xc8\xac\x1a\x80\x7f\x03\xcf\x00\x24\x24\x44\x04\x6c\xc7\x77\x2a"
+        "\x6a\x78\x6b\xce\x27\xa8\xaa\x42\xf6\xea\x29\xc4\x25\x44\x92\x39\x2c\x8d\xc3\xb9\x17\x9b\xd0\x65\x0e\xfb\x06\x71\x09\x91\x58\xaa"
+        "\xac\x2c\x9c\xbd\x05\x4d\xd3\x58\xb6\xea\x15\xe2\x13\xa3\x02\xf0\x5a\x82\xd8\xd8\x88\xe3\x3e\xa8\xfd\x8a\x47\x78\xbb\x94\x9c\x76"
+        "\x38\x9c\x01\x87\xa6\xfc\xa3\x57\x29\x2b\x35\x53\x5a\x52\xc9\xc9\xe3\xee\x0b\x98\xd2\x2f\xc1\x8f\x4e\xc7\x9d\xcc\x2b\xa4\xb4\xa4"
+        "\x92\xaf\x6e\x98\xf9\xcf\xd1\xab\x01\x1f\x98\xc3\xe1\x94\x52\x93\x67\x00\x3b\xf0\x8c\x6e\x50\x93\xc6\x66\x2e\x5b\x95\xbd\x68\x87"
+        "\x08\x94\xa1\x6e\xa7\xfa\x7d\x01\x88\x8e\x09\xf7\xa3\x8b\x8e\x09\x03\xa0\xa6\xfa\x5e\x70\xb5\xf8\xec\x6d\x2b\x64\xbf\xfd\x77\x31"
+        "\xe6\xc9\x77\x57\xe8\xce\x46\xf1\xfa\x58\x29\xa7\x5e\x3c\x1b\xb8\x3f\x97\xda\xbd\x97\xa6\x79\x9e\x85\xe2\x7f\x0e\x3a\x4e\xf3\xa1"
+        "\xf7\xdd\xdb\x56\x28\x38\x7b\x03\x04\x53\x3c\x71\x01\x05\x90\xa3\x32\x96\x18\x80\xac\x3a\x6b\x3d\x8f\x72\x7d\x23\x25\xd8\xea\x1a"
+        "\x10\xc8\x11\xe3\xb3\x96\x08\x40\x2a\xee\xbc\xc1\x30\xd4\xe3\x8d\xba\x0a\xa8\x8d\xf5\xea\x10\xaf\x09\x49\x29\x9f\xec\x6a\xa5\xa4"
+        "\x14\x64\xfa\xde\x81\xb4\x56\x4b\x27\x97\x3b\xc2\x3a\x9d\xf7\x22\xad\xcb\xe9\x8f\x0b\x14\xf4\xbd\x2e\x1f\x1e\x5e\x9c\xeb\x41\x7c"
+        "\xe5\xe3\xde\x48\x2c\x05\x5f\x6b\x8d\xf4\x2f\xeb\x0e\x31\x20\x3d\x85\xf3\xa7\x4b\xbc\xb8\xed\x5b\xf2\xa9\xb6\xd8\xfc\xfc\x7d\x20"
+        "\x70\x38\xf7\x22\xf1\x89\x51\x1c\xd8\x73\xde\x8b\x3b\x7f\xba\x84\xed\x5b\xf2\x29\x38\x5b\xf2\xa0\xa8\xf0\x98\x6f\x2a\xd1\xed\x5e"
+        "\x8e\x63\xc3\x14\x19\x4a\x5d\x5d\x83\x97\xf4\x54\x7e\x11\xa7\xf2\x8b\x9a\x6c\x2f\xba\x7a\xcb\x1b\xe2\xdb\x0b\x96\x2a\x2b\x1f\xad"
+        "\xcc\x6d\xea\xe7\x1b\x9c\x6c\x5c\x7b\xb0\x09\xae\xae\xae\x01\x4d\x93\x58\xef\x36\xa9\x36\x63\x7d\x15\x30\xe9\xd8\x5f\xcd\xf8\x2b"
+        "\x61\xe1\x21\x58\xaa\xac\x8f\x8c\xbd\x5b\xaa\xac\xcc\x9b\xb6\x11\x9b\xcf\xa1\x02\x91\x2d\x26\x73\x37\xaf\x57\x3d\x92\x97\xf6\xea"
+        "\x17\x65\x2d\xe2\xf5\x4b\x6c\xa5\xeb\xc1\x5d\x5f\x05\xaa\xba\xa0\x02\x66\x5d\x01\xbb\x90\x14\x76\x3d\xf9\xe5\x55\xc0\xae\x00\x13"
+        "\x80\x4b\x5d\x4f\x01\x71\x19\x98\xa0\x00\xb9\x9a\xe0\xb3\xce\x60\xa9\xb7\x5c\x5a\x2a\x2d\x75\x5c\x4b\xc5\x4e\xfb\xf2\x22\x71\x0c"
+        "\xc8\x55\x00\x14\xd5\x70\xc4\xd3\xab\xec\x10\x44\x7a\x6a\xdc\x1a\x8b\x7f\x3f\x4a\xaf\x75\xf5\x3a\xb8\x83\xe0\x6c\x6c\x34\x1c\xf5"
+        "\x5e\xe2\xdd\xc7\x16\x58\x10\xe2\x50\x87\x15\x88\x76\xe7\xfc\x77\x6b\xfc\x15\xd0\x9b\x00\x51\x51\x61\x9d\xa1\xc0\x81\xfd\xa7\xe6"
+        "\xd7\x34\x69\xab\x08\xb4\x4d\x1d\xe5\xda\x27\xd5\x5d\x75\xdd\xbe\x55\xe3\xb7\xa6\xe3\x52\x52\x13\x3a\xc3\x80\x36\xfb\xf5\x85\xb4"
+        "\xa8\xe8\x6d\x12\xca\xda\xcb\x32\x29\xb9\x1b\xf1\x89\x51\x68\x9a\xa4\xe0\xcc\x75\xbf\xf5\xf3\x67\x4a\x90\x9a\x24\xb1\x7b\x34\x3d"
+        "\x92\x62\x3b\x22\x7d\xb9\x2d\x44\xdb\xe1\xa7\x40\x4e\xce\xec\x06\x04\x2b\xda\xcb\x35\x73\x98\x3b\xa1\xbd\x76\xa5\xbc\x49\x9f\xc7"
+        "\xd7\x84\xf4\xdc\xe9\xa9\xe1\x69\xed\x3f\x7b\xc4\x72\xdf\x59\x42\x93\x26\x8b\x49\x86\xaf\x05\x51\x1c\x28\x53\x53\x84\x91\xf1\x2f"
+        "\x0d\x72\x1b\xa7\x4f\x66\xd9\x1c\xf6\x7b\xd6\xc6\xbf\x34\x88\x70\x53\x48\xe0\x8e\x13\x71\xcd\x1e\xe2\x5c\xdf\x3c\x95\xf0\xe6\x43"
+        "\x5b\x8f\xcf\xb5\x0b\x21\xe6\x04\xda\xa0\x9d\x31\x6f\x14\xa6\x08\x23\xb7\xca\x2c\xe4\xee\x3c\x7b\x5f\xda\xbd\x3b\xcf\x52\x51\x5e"
+        "\x4d\x44\x64\x28\x33\xe6\x8d\x42\x88\x40\x4f\x5f\xce\x6e\x36\xc9\x31\x28\xc0\x56\xc0\x7b\x1c\x9e\xe1\xc2\x47\x6d\x61\xa8\x28\x82"
+        "\x9f\xce\x1a\xc1\xd3\x23\xfb\x23\x35\xc9\x86\x3f\xec\xc3\xe9\xd4\x5a\xf1\x7d\x2e\x3e\x5e\xb5\x1f\xa9\x49\xb2\x9e\x1d\xc0\x6b\x33"
+        "\x87\xb7\xd8\x00\xb8\x0f\xac\xd9\x73\xfc\xed\xbd\x3e\xbf\x43\x80\xed\x0a\x30\x1e\x38\x09\x0c\xd2\x57\x6c\x21\xae\x37\x10\xb4\xda"
+        "\x37\x4f\xea\xdd\x8d\xf7\x56\x4f\x61\x82\xc7\x74\xfe\xb8\xfa\x00\x27\x3e\x7b\x70\x46\x92\x7f\xf4\x0a\x7f\xf6\xe4\xfb\x2f\xbc\x32"
+        "\x98\xf7\x3e\x98\x4c\xd2\x83\x1b\xc4\x9f\xcb\xe8\xa8\x79\x3e\xbf\x33\x80\x53\xc0\x38\x21\xa5\xbc\x0b\xe8\x2d\xb9\x3c\xe0\x13\xe0"
+        "\xf8\xeb\x53\x36\xdc\xbe\x59\x5c\xf1\x29\xd2\x5d\xf9\x08\x45\x90\x9c\x12\xc7\xe3\xfd\x93\xc8\x1c\x96\x46\xfa\xf7\xfa\x22\x04\x38"
+        "\x1c\x4e\x36\xae\x39\xc8\xce\x6d\x9f\x07\x64\x0e\xe3\x26\x7d\x9f\xd7\x66\x0e\x27\x28\x48\x45\x4a\x38\x73\xa2\x88\xbc\x4f\x2f\x73"
+        "\xb9\xe0\x26\x37\xae\x57\xfa\xb6\x5c\x8a\x92\x93\xe2\x86\xae\xdb\x3a\x3d\xde\x23\xf8\x64\x60\xb0\x1e\x1f\x85\x94\xb2\x17\xb0\x0a"
+        "\xf8\x11\x20\x9a\xf5\x7c\xac\x16\xb3\xd5\x18\x62\x0c\x36\xb4\x74\xe9\x2e\x9c\x29\x61\xfd\x8a\x5c\xae\x17\xdf\x69\x67\xdc\x48\xe4"
+        "\xf5\xb9\x23\x19\x90\xde\xdb\x6f\xad\xce\xda\x40\x43\xbd\xc3\x19\x13\x6b\xaa\x17\x8a\x30\x35\x5b\xd6\x80\x1d\xc0\x1b\xbe\x03\x8e"
+        "\x54\xe0\x67\xb8\x47\xa6\xe9\xb8\xa7\x34\xcd\x8a\x7b\x8d\x2f\x0b\x2b\xf8\xef\x85\x52\xf6\xed\x3a\x47\x49\xd1\xed\x4e\xc9\x6b\xfa"
+        "\xa4\x26\x32\xf2\x87\x03\xf9\xe6\x13\xbd\x48\x49\x4d\xa0\x79\x07\x5a\xaf\x36\x81\xb3\xc0\x21\xe0\x4f\x40\x11\xdc\x7f\x46\x66\x04"
+        "\x92\x80\x18\x20\xca\x62\xa9\xb5\x2f\xfd\xf5\xf6\x69\xc5\xd7\x2a\xa6\x3a\x1a\x9c\x0f\x35\xc7\x0c\x0e\x31\xd0\xbb\x6f\xfc\x3f\x7f"
+        "\x93\x3d\xf1\xfd\xf8\xf8\x08\x23\xee\x89\x8c\x05\xb8\x09\xf8\xcd\x92\x03\x1a\xb3\x8e\x1e\xfc\xdb\xe7\x84\x50\x3e\x04\xfa\x3d\x94"
+        "\x04\x19\x71\x4d\x22\x67\x37\xf3\x36\xad\xef\x09\x74\xd0\xed\x1e\xb9\xaa\x33\xa4\xe0\x97\x02\x7a\x74\x4a\x6a\x0c\x65\x20\x7e\x6f"
+        "\x0f\x71\xae\x0f\x74\x62\xdf\xee\x4f\x0d\x46\x8f\xfe\x30\x44\xa9\xa9\x7e\x51\x93\xca\x64\x81\x1c\xd1\x8e\xd6\xa4\x0b\xd8\x2f\xa5"
+        "\xd8\x42\x4c\xe4\xf6\x9c\x9c\xd9\x0d\xed\x7a\x6b\x9d\xf1\xb5\xca\xf8\xac\x25\xd1\x8d\xf5\xea\x10\x4f\xbb\x2f\x0d\x64\xaa\x44\xc4"
+        "\x0b\x8f\x7b\x96\x50\x2b\x90\x77\x80\x42\x10\x97\xa5\x14\xc7\x1a\x1b\x0d\x47\xf5\x94\xb8\x43\x66\xd7\xd5\x3f\xb7\xf9\x1f\xc0\x8b"
+        "\x8c\x35\xc6\x3e\xf3\x1d\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    if (style == L"dua") return {badge2, sizeof(badge2) - 1};
+    alignas(DWORD) static const char badge3[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x09\xf4\x49\x44\x41\x54\x78\xda\xd5\x5a\x69\x50\x54\x57\x16\xfe\xee\x7b\xdd\x34\xcd\xbe\x08\xa2\x32\xa2\xe0\x46\x04"
+        "\x17\x4c\x10\x01\x51\x10\x91\x4d\x1c\x8d\xa2\x8e\x4b\x2c\x8d\xa8\x11\x05\x31\x99\x64\xd0\xe8\xc0\x38\x64\x1c\xb7\x28\x6a\x1c\x67"
+        "\x1c\x4a\xd1\x22\xb1\xc8\x18\x45\x50\x54\xe2\x82\xe2\x02\x71\xd7\xb8\xb0\x29\x04\x05\x04\x65\x6b\x96\x5e\xee\xfc\x40\xba\xdf\xeb"
+        "\x85\x6e\x51\xac\xca\xa9\xea\xaa\x77\xdf\xbd\xef\xbe\xef\xdc\xfb\x9d\x73\xcf\x39\xaf\x09\xa5\x14\xbf\x67\x11\xbc\x8b\x49\x82\xbd"
+        "\x13\x6c\x18\xb0\x7e\x0c\x85\x2f\x00\x57\x4a\xe0\x02\xc0\x1e\x80\xe9\xeb\x21\x4d\x00\xad\x24\x94\x14\x2b\x08\xbd\x0f\x90\x4b\x0c"
+        "\x2b\x38\x7f\x3c\xf7\xab\x97\x6f\xfb\x6e\xd2\xd5\x1d\xf0\xf7\x4f\x30\x36\x69\x13\xcc\x00\xa5\xf3\x01\x04\x00\x60\xde\x70\x0a\x39"
+        "\x80\x1c\x42\x68\x6a\x93\x91\x22\xfd\xec\xd9\xf5\x2d\xef\x45\x81\x48\xef\x6d\x62\x09\x24\xcb\x29\x68\x1c\x80\x5e\xef\x88\x09\xcf"
+        "\x28\xc1\x16\x33\x6a\xba\xfb\x70\xde\xaa\xe6\x6e\x53\x20\xcc\x7b\x43\x38\x80\x1d\x00\xfa\x77\x0f\xa3\x49\x31\x21\x64\xe5\xf1\x4b"
+        "\xf1\x99\xef\x54\x01\x7f\xff\x04\x63\x93\x16\x66\x23\x08\x59\xf9\x9e\x6c\x33\x95\x6d\x93\x2f\x3d\x56\xb0\x5e\xf2\xd6\x0a\x04\xfb"
+        "\x25\xf5\x62\x65\x8a\x2c\x00\x23\xba\x0b\xad\xb1\x58\x88\x1e\x76\x16\x28\x7f\x5a\xc3\x41\x86\x5f\x20\x95\x87\x67\x5e\x5b\xff\xbc"
+        "\xcb\x0a\x84\x8f\x4d\x70\xa6\x72\xc1\x69\x80\x3a\x77\x17\x78\x1b\x5b\x33\x6c\x4f\x59\x04\x9b\x1e\xe6\xf8\xf9\xe4\x1d\x6c\x49\x3c"
+        "\xca\xed\x2e\x22\xac\x3c\xe8\x78\xee\xfa\xe2\x37\x56\x60\x92\x4f\x82\xbd\x80\xb2\x17\x01\x0c\x34\x04\x88\xb9\x85\x18\xfd\x06\xd8"
+        "\xa3\x57\x6f\x6b\x98\x99\x1b\x43\x26\x93\xe3\xdc\xe9\x7b\xa8\x7f\xd5\x39\x0b\x66\x2d\xf0\xc5\xbc\xa8\xf1\x00\x00\x4a\x81\x45\x33"
+        "\x76\xa2\xb2\xe2\x15\xcf\x2e\x20\x93\xf9\xe8\xda\x09\xad\x0a\x44\x7a\x6f\x13\x37\xa1\x29\x4f\x1f\x6d\x4c\xcd\x44\x08\x0c\x1b\x0e"
+        "\xff\x49\xee\x18\x30\xc8\x01\x84\x21\xbc\xfe\x87\xf7\x7e\x43\xdc\xe2\x94\x4e\x15\xd8\x79\x20\x0a\xfd\x07\xd8\x2b\xdb\xff\xdd\x95"
+        "\x83\x1f\x0f\x5d\xe6\x8d\xa1\xc0\xf5\x66\x91\xdc\x47\x9b\xab\xd5\x7a\x90\x49\x68\xd3\x76\x10\xdd\xe0\x19\x86\x60\xf2\xf4\x8f\x30"
+        "\xe7\x53\x3f\x98\x9a\x19\xeb\x04\xe7\xe8\xd4\xa3\x53\xf0\x8e\x7d\x6d\x79\xe0\x01\xc0\x37\xc0\x55\x43\x01\x02\x78\x98\xb6\xb1\x5b"
+        "\x01\x7c\xa6\x81\x45\x9b\xab\xa4\x04\x8b\x75\x52\xc5\x52\x8c\xc4\xad\xb3\x11\x15\x1b\xd4\x29\x78\x85\x82\x22\x65\x77\x0e\xef\x9e"
+        "\xc8\x58\x08\x33\x73\x63\xe5\x6f\xfc\x24\x37\x8d\xe7\x06\x0e\xe9\x8d\x7e\x2e\xf6\xbc\x71\x2c\xcb\x80\x52\x2c\x0b\x1d\x93\x18\xd2"
+        "\x29\x85\xda\xa9\x23\xb9\xab\xcb\x68\xcd\x2d\xc4\xf8\x66\xe7\x5c\xf4\x1f\xd0\x53\x03\x2c\xc3\xa1\x4f\x5b\xab\x0c\x49\x6b\xd2\x91"
+        "\x9f\x57\xa8\xdc\xb1\xb5\xff\x88\xc4\x68\xdf\x81\x5d\x32\xf4\xb6\x56\x19\xbe\xdb\x7a\x12\xa7\x32\x6e\x16\x49\x44\x72\x37\x2e\x95"
+        "\x78\x3b\xd0\x84\xa6\x68\x5d\xe0\x19\x86\x60\x4d\xd2\x74\x1e\xf8\x86\xba\x66\xec\xde\x7c\x12\x2f\x6b\x1a\x79\xca\x70\xc1\x03\xc0"
+        "\x10\x37\xc7\x2e\x83\x07\x00\x23\x91\x00\xb3\x3e\xf1\x05\x00\x17\x93\x16\x76\x99\x56\x0a\x85\x86\x26\x8b\x28\x10\xab\x6b\x92\x05"
+        "\xcb\x02\xe0\xee\xe1\xa4\x6c\x57\x94\xd5\x22\x66\xe1\x3e\x88\x4d\x84\xb0\xb5\x33\x57\xde\x4f\x4b\xc9\xe5\x81\x07\x80\xb2\x27\x2f"
+        "\xd0\x50\xaf\x3b\x42\x68\x96\xb4\x21\xfd\xe0\xe5\x4e\x95\xf8\xf5\x6e\x79\x87\x41\xfc\x39\xd2\x7b\x9b\x58\xc3\x88\x49\x5d\x7d\x24"
+        "\x80\xde\x5a\x43\x88\x69\x1f\xe2\xe3\x39\x63\x94\xed\xba\x57\x12\xc4\xaf\x3c\x84\x17\xd5\xf5\x88\x98\xe1\xa9\x52\xaa\xbc\x16\x87"
+        "\x0f\x5c\xd2\x78\xbe\xa1\xae\x19\x09\x5f\xfc\x80\xc4\xad\xb3\x61\x62\x2a\xe2\xcd\x93\xba\xf7\x1c\x6e\x15\x94\xa2\xa2\xbc\x16\x37"
+        "\x0b\x4a\xe0\x31\xda\x19\xd3\x66\x7b\xf1\x9e\xbf\x77\xab\x0c\x3b\x37\x66\x75\x34\x1d\x1a\xa9\x64\x1a\x80\x43\x7c\x0a\xb5\x47\x95"
+        "\x1a\xd2\xcf\xc5\x1e\x8b\x63\x26\xaa\x42\x48\xb9\x02\x9b\xff\xfa\x13\xaa\x2b\xeb\xe0\x36\xbc\x2f\x6f\xf5\x7f\x3c\x74\x05\x32\xa9"
+        "\x5c\xfb\x0a\xde\x29\xc7\xba\xb8\x34\x48\x9a\x5a\x95\xf7\x2c\xad\x4c\x60\x24\x12\xa0\xa2\xbc\x16\x00\x70\xe3\x5a\x31\xdc\x47\x3a"
+        "\x69\x80\x5f\xbf\x3a\x0d\xcd\xcd\x6d\x5c\xb7\x34\x8f\x47\xa1\x60\xef\x04\x1b\x00\xfe\x1a\x16\x4e\x80\x98\xbf\x84\x43\x28\x64\x95"
+        "\xf7\x76\x6d\x3a\x81\xeb\xd7\xda\x0f\xc6\x81\xae\xbd\x78\x8a\xe5\xe6\xdc\xef\x9c\x06\x77\xca\xf1\xcf\x75\x47\x34\x16\x28\xee\xeb"
+        "\x08\x7c\x77\x68\x29\x22\x66\x7c\x04\x1b\x5b\x33\x65\x5f\x75\x65\x5d\x3b\x78\x49\x9b\x9a\x5b\xa5\x81\x53\xfd\x13\xac\x94\x14\x12"
+        "\x42\x30\x4e\x01\xca\xaa\xbf\xd0\xcb\x6f\x30\x06\x7d\xa0\x62\xd5\xd9\xec\xbb\xc8\x3e\x76\x43\xf5\x72\x67\x7b\x9e\x4d\x34\x35\xea"
+        "\x0f\xe9\xb9\x3b\x06\x00\x13\xc3\x46\x80\xbc\x76\x60\x4b\x56\x4d\x02\xf7\x5c\xb5\xb2\x31\x03\xc3\x68\x4d\x33\x58\x69\x0b\xeb\x07"
+        "\xe0\x18\xd3\xce\x1e\xea\xa3\x6d\xd4\xd4\x59\xa3\x79\x86\xf6\xef\xed\xa7\x78\xfd\x7d\x9c\x6c\x95\xd7\x4f\x4b\x5f\x18\xe4\x51\x7c"
+        "\x02\x5c\x35\x76\x59\x57\x5b\x28\x64\xe1\x35\x76\x90\xd6\x79\x28\x81\x2f\xd7\x06\x5c\xd5\x07\xf4\xec\x6d\x85\x0f\x86\xf5\x55\xb6"
+        "\xb3\x8e\xfc\x82\x3a\xb5\xb8\x86\x2a\x54\xcb\x25\x6d\x93\xe9\x05\x6f\x61\x65\x82\xe1\xa3\xfa\xe9\x3c\xf8\xb4\x89\x6f\x80\xab\x8e"
+        "\xd9\xe8\x10\xa5\x02\x94\x68\x06\x6c\x1e\x9e\xce\xbc\xd5\x38\x93\x75\x4b\x63\x8a\x16\x8e\x61\x89\xc5\x46\x7a\x15\xf0\x1a\x3b\x08"
+        "\x2c\xcb\x68\x1c\x52\xfb\x92\xcf\x60\xc1\xd4\x1d\xb8\x92\xfb\x48\xe3\x99\x91\x9e\xce\x3c\xcf\xc5\xd9\xab\x41\x5c\x37\x6a\xab\xde"
+        "\xed\xea\xee\xc8\x31\xa6\x7a\x3c\x2d\xd1\xa4\x48\x43\x7d\x8b\xc1\x71\x0f\x00\xd8\xf7\xb4\xe4\xb5\x1f\xdc\x2d\xc7\xb6\x0d\x19\xca"
+        "\x3c\xe0\x6f\x5f\x1e\x86\xff\x24\x77\x2c\x59\x15\x04\x73\x0b\xb1\x92\x46\x56\x36\xa6\x3c\xef\xd5\x11\x89\x73\x29\x64\xa6\xde\xdb"
+        "\xab\x8f\xb5\xf2\xba\xf0\xe1\x33\xad\x80\xee\xdf\x2e\x53\xd9\x43\x5f\x1b\xd8\xa9\x01\x54\x97\xec\x8c\x9b\x28\x29\xac\x42\x43\x7d"
+        "\x33\xf6\x25\x9f\xc1\x17\x4b\xf7\xf3\x93\x18\x00\x67\xb3\xef\xe0\xb3\x39\xff\xc2\xa5\x73\x0f\xd0\xda\x22\xc5\x89\x9f\xae\xa3\xa2"
+        "\xac\x56\x2b\x23\x3b\x2d\xab\x58\x73\xdc\x59\xed\x8b\x06\xad\x63\x6e\xe4\xf3\xf3\x0c\xff\x49\x6e\x5a\x0f\x32\xae\x5b\x8c\x9e\xbf"
+        "\x57\xef\x4e\xd5\xd6\x34\x22\x29\x3e\xdd\x20\xa7\xd0\xb1\x03\x8d\xda\xce\x00\x95\x8f\xd7\x6e\x60\xe5\x4f\x6a\x50\xc6\xf1\x3e\xd3"
+        "\xfe\xe4\xa5\x83\xaf\xdd\x22\xf5\x5c\x05\x6a\xd4\x7b\x5b\x5b\x64\xbc\xc4\x45\x97\xa4\xa5\xe4\xf2\xa2\xd5\x45\x2b\x02\xdf\x97\x02"
+        "\xb5\x4a\x05\x08\xc5\x63\xf5\xde\xe7\x9c\xb4\xce\xb1\xaf\xad\xce\x59\x2e\xe4\xdc\xc7\x93\x92\x6a\x55\x11\x20\x62\x24\xc2\x3f\xfe"
+        "\xf0\x8d\xd1\x88\x4d\x8c\x30\x25\xd2\x13\xd3\x66\x7b\x41\x64\x2c\x34\xe0\x09\xfa\x88\xbb\x03\xbf\xaa\x77\x97\x16\x55\x29\xaf\x5d"
+        "\x06\xf7\x82\xd8\x44\xbb\x9b\xa4\x0a\x8a\x6f\xff\x9e\x81\x36\xce\x39\xb0\x6c\x75\x30\xe2\xd6\x46\xc0\xca\xda\xd4\x30\xe0\x33\x3d"
+        "\xb1\x2f\x3d\x1a\x51\xb1\x41\x58\xb4\x22\x10\x0b\x97\x4f\x30\xa4\x22\xf4\x40\xa9\x80\x82\xe0\xa2\x7a\xf7\xad\x82\x12\x55\xde\x29"
+        "\x60\xe0\xeb\xef\xaa\x73\xaa\x47\xf7\x2b\xb8\xd1\x22\x00\x60\x42\xe8\x30\xa4\x1c\x59\x81\x98\xf8\x70\x8c\xf1\x1b\x0c\x5b\x3b\x73"
+        "\xb0\x2c\x03\x23\x91\x00\x0e\xbd\xad\x31\x3e\xc8\x0d\xab\xd6\x4c\x46\x6a\x46\x2c\xa2\x62\x82\x60\x69\x65\xa2\x0a\x37\x7a\x98\xeb"
+        "\x5f\x7f\x4a\x72\x95\x5e\x88\x61\x05\xe7\xa9\x5c\x26\x07\xc0\xaa\xa2\xc0\xa7\xa8\xad\x69\x54\x06\x57\x53\x67\x7b\x21\xe7\xc4\x6d"
+        "\x9d\x27\x66\xce\x89\xdb\xb0\xb6\x35\xc3\xbc\xa8\xf1\x10\x08\xda\x37\xd6\xc8\x48\x80\xa0\xf0\x11\x08\x0a\x7f\xb3\x92\x52\x76\xc6"
+        "\x0d\x7d\x43\x64\x52\xa9\xe0\x82\x72\x07\x8e\xe7\x7e\xf5\x12\x84\xfc\xcc\x1b\x21\x53\x20\xfb\xa8\x6a\x22\x27\x67\x3b\xbd\xdc\x4e"
+        "\x3f\x98\x87\xd8\x85\xff\xc1\x83\x7b\xbf\x75\xd9\x32\x8b\x1e\x3e\x47\xc1\xe5\x42\x7d\xc3\xce\x9c\x2e\xf8\xb2\x8e\x97\x0f\x10\x28"
+        "\x0e\xa8\x8f\x3a\xf2\xfd\x15\x5e\xfc\xb3\x30\x3a\x10\x83\x87\xf6\xe9\x74\xe6\x92\xc2\x2a\xac\x5e\x9c\x82\xaf\xa2\x53\x91\x77\xee"
+        "\x81\x46\x28\xcc\xab\x7e\x68\x9e\xae\xf8\x7e\xff\x45\xe8\xaf\x76\xd2\x54\x8d\xa4\x3e\x34\x34\x59\x84\x57\x75\xc5\x44\x2d\x2b\x9b"
+        "\x10\x32\x0c\x71\x5f\x47\x28\xdb\x8d\x0d\x2d\x58\x17\x97\x86\x87\x06\xae\x32\xcb\x32\x70\x19\xec\x00\x87\xde\xd6\xb0\xb4\x36\x81"
+        "\x5c\xa6\xc0\xcb\xda\x46\x3c\x2b\x7f\x89\x71\x13\x87\x22\x72\xbe\x2a\x10\xbe\x7e\xb5\x08\xeb\xe2\xd2\xf4\x29\xf0\x4c\x22\x92\x3b"
+        "\x77\x24\xf6\xbc\xaa\x44\xa8\xcf\x86\xd5\x84\x62\xb3\xfa\x13\x31\xf1\xe1\x3c\x1e\x4b\xa5\x72\xa4\xec\xca\x41\x46\x7a\xbe\x4e\x9b"
+        "\xd0\x27\xf3\x97\xf8\x63\xe6\x27\x3e\xbc\xf4\x32\x7a\xde\x5e\xd4\xd6\x34\x76\xbe\xf6\x20\xab\xb2\xf2\xd6\x7c\xab\xb5\x2a\x61\x46"
+        "\x4d\x77\x03\x44\xa3\x0e\xb9\x6b\xd3\x09\x5c\xe5\x44\x8a\x42\x21\x8b\xa8\xd8\x20\x24\xef\x5f\x0c\xbf\xc0\xa1\x10\x08\x59\x83\x81"
+        "\x9b\x9a\x19\x63\xf5\xba\x29\x3c\xf0\x54\x41\xb1\x3d\x29\x43\x2f\x78\x02\x52\xd8\x2c\x92\xed\xe9\xb4\xb4\x18\xee\x93\x14\x46\xa9"
+        "\xe2\xb8\x46\x09\x4f\xc8\x62\xf9\xe7\x21\x08\x9a\xac\xe9\x51\xea\x5e\x49\x70\xf9\xc2\x43\x5c\xcd\x7d\x84\x9b\xf9\x25\xbc\x33\xa1"
+        "\x43\xec\x7a\x5a\x22\x20\xd8\x0d\x7f\x9c\x39\x1a\x16\x1c\x97\x29\x97\x2b\xb0\x6d\xc3\x31\x9c\xcd\xbe\x6b\x88\xfe\x21\x99\x79\x6b"
+        "\x4f\xea\xad\x8d\x86\x79\x6f\xd8\x03\x60\x89\xb6\x19\x02\x82\xdd\xf1\xe9\xca\x89\x3c\xbf\xad\x1e\xdf\x97\x95\xbe\xc0\x8b\xea\x06"
+        "\x48\xdb\x64\x10\x19\x0b\xe1\xe8\x64\xcb\x8b\x6e\xb9\x54\xdc\xb8\xee\x7f\xb8\x7c\xfe\xa1\x21\xe0\x77\x65\xe6\xad\x8d\x36\xa8\xb8"
+        "\xdb\xfe\xfd\x8b\xbd\x08\x8a\x51\xba\x8a\xba\xd3\xe7\x7a\x23\x64\x8a\x07\xcc\x2d\xc5\x5d\xb2\x81\xd2\xa2\x2a\x6c\x49\x3c\x8a\xe2"
+        "\xc7\x95\x86\x0c\xcf\xa7\x56\x96\x63\xb3\xb2\x56\xb4\x1a\x5c\x5e\x0f\xf5\xfb\xc6\x8e\xc8\x65\x17\x41\xc9\x20\x9d\x15\x33\x23\x01"
+        "\xbc\xc7\x0f\xc1\x98\x71\x83\x31\xca\xcb\xc5\xa0\xac\xac\xb4\xa8\x0a\x47\x7f\xb8\x86\x33\x59\xb7\x0c\x75\x00\x45\x02\x05\xe3\x73"
+        "\xf4\x4a\x7c\x65\x17\x3f\x70\xb0\xa7\x00\xb8\xe8\x2d\xff\x19\x09\x30\x6c\x94\x13\x5c\xdd\xff\x00\xc7\xbe\xb6\xb0\xb4\x32\x81\xc8"
+        "\x58\x88\xa6\xc6\x16\x54\x57\xd5\xe3\x49\x71\x35\x6e\xe6\x97\xf0\x62\x2c\x43\xc0\xb3\x72\x4c\x3c\x76\x75\x6d\x49\x97\xbe\xd0\x00"
+        "\x40\x98\x67\x82\x03\x15\xb0\x99\x04\xf0\xc0\xfb\x95\x7c\x81\x82\x99\xac\x6b\xe5\x75\x96\xd7\xd5\x25\xf3\xda\xfa\xe7\xb0\xb2\xf4"
+        "\x06\xa5\x3b\xde\x23\xf8\x54\x53\x98\x8e\xd3\x07\xde\xa0\x1d\xe0\xd9\xc5\x98\xc4\x10\x42\x98\x64\x43\x28\xd5\x15\x21\x20\x85\x14"
+        "\x74\x85\xba\xab\x7c\x67\x0a\x28\x3d\x54\x0b\xbb\x8c\x12\x7c\x4e\x74\x14\x83\xdf\x54\x28\x50\x01\x90\x4d\xcd\x22\xd9\x9e\x37\xfd"
+        "\x62\xdf\xe5\xbf\x1a\x84\x86\x26\x8b\x98\xba\x57\x33\x14\x94\x99\x4b\x40\x03\xb9\xa1\xb8\x81\x22\x07\x70\x9a\x52\x72\x10\xd6\x16"
+        "\xe9\xda\x5c\x64\xb7\x2a\xc0\x2b\x41\xfa\x27\x58\x49\x5b\x58\xbf\xd7\xe5\x3e\x57\x80\x0e\xa0\x20\x76\x04\x30\x7f\xbd\xc2\x0d\x04"
+        "\xb4\x1a\xc0\x63\x80\x3c\xa0\x94\xe4\x4a\xa5\x82\x0b\x1d\x21\xf1\x5b\xd1\xee\xf7\xfe\x77\x9b\xff\x03\x1e\xe2\xf5\xf0\x2e\x1b\x83"
+        "\xf0\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    if (style == L"crescent-star") return {badge3, sizeof(badge3) - 1};
+    alignas(DWORD) static const char badge4[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x07\xa0\x49\x44\x41\x54\x78\xda\xd5\x9a\x7b\x50\x94\xd7\x19\xc6\x7f\x67\xbf\x95\xe5\x0e\x62\xa3\x88\x31\xa9\xa2\xa2"
+        "\x26\x4d\x34\x37\x15\x90\x74\x53\x6f\x01\x86\xd4\x74\x34\x63\xc6\x34\x4e\x3b\x9d\xc6\x89\x97\xd4\xd6\x48\x32\x18\x03\x12\x8d\xed"
+        "\x34\x78\x49\x1c\x27\x49\x93\x5a\x6d\xa3\x21\xb1\xb5\x61\x89\x16\x8d\x51\x10\x51\xc4\x09\xd3\xc1\x00\x82\x3a\xc9\x28\x68\x9c\x08"
+        "\x0a\xcb\xde\x4f\xff\xc0\x5d\xf8\x80\xbd\x7c\xbb\x9a\xea\xf9\xeb\xe3\xe3\x9c\xf7\xbc\xcf\x9e\xe7\xbc\xe7\x79\xdf\xf3\x09\x29\x25"
+        "\x77\x72\xd3\xdf\x0c\x23\x73\x52\xf3\x13\x74\x28\x19\x3a\x49\x3a\x30\x41\x0a\x92\x81\xa1\x40\xd4\x8d\x2e\x9d\x20\x2f\x09\x29\xce"
+        "\xba\x84\x3c\x0d\xe2\xa8\x4e\xd1\x1f\x2e\x29\xcf\xbd\x1a\xea\xdc\x22\xd8\x15\x30\x1a\xf3\xc3\x23\x6d\xfa\x79\x48\xf9\x4b\xe0\x09"
+        "\x40\xa7\xd1\x84\x13\x38\x28\x84\xdc\xd1\x19\xe6\xfa\xe4\xd0\xa1\x35\x96\x1f\x04\xc0\xfc\xd4\xa2\x08\x33\xe6\x17\x25\x72\x05\x30"
+        "\xfc\x26\x31\xa1\x45\x0a\xfe\x1c\x2d\xa3\xb6\x7e\x5c\xf9\xbb\xae\x5b\x06\x20\x2b\xb5\x30\x1b\xd8\x0c\x8c\xba\x35\x8c\x16\x67\x85"
+        "\x10\xcb\x4a\x8e\xbe\x6a\xba\xa9\x00\x8c\xc6\xfc\xf0\x48\x8b\x6e\x03\x42\x2c\x0b\xd4\x70\x72\x4a\x22\xcb\x73\xb3\x01\xd8\xf4\x66"
+        "\x09\xcd\x0d\xad\x5a\x90\xec\x50\x6c\xce\x17\xfe\x7d\x72\x8d\x39\x64\x00\x73\x32\xd6\x0d\x57\x1c\xae\x52\x60\x92\x16\xe7\xd7\x6d"
+        "\x5e\x48\x74\x4c\x38\x00\x1d\xd7\x2d\xbc\xba\x6c\xa7\x36\x10\x82\x1a\xec\xce\x6c\xd3\x89\x35\xad\x41\x03\xc8\x9e\x9e\x3f\x5a\x3a"
+        "\xf5\x65\x20\x47\x07\x3a\xef\xe8\xb1\xc3\x58\xb7\x79\x21\x31\x71\x11\xaa\xf7\x9d\x1d\x16\xf2\x96\xff\x83\xc6\xaf\x2f\x6a\x59\x89"
+        "\x66\xa1\x38\x67\x95\x94\xaf\x39\xab\x19\xc0\xec\xb4\xfc\xa1\x7a\xa9\x54\x00\x63\x43\x75\x3e\x34\x10\xe2\x2c\x0e\x47\x9a\xb7\x95"
+        "\xd0\x79\x8b\x34\x7a\xa9\xec\xd7\xe2\x7c\x72\x4a\x22\xeb\xdf\x7e\xce\xab\xf3\x00\x51\xd1\xe1\xac\xdd\xf8\x2c\xc9\x29\x89\x1a\x00"
+        "\xc8\xd1\x52\xaf\x98\x8c\xc6\xfc\xf0\x80\x01\x98\x65\xe7\xa6\x50\x38\xef\xab\x45\xc7\x84\xb3\x6e\xf3\x42\x4d\x20\x04\x3c\x14\x65"
+        "\x53\xde\x0a\x88\x42\x37\x42\xe5\x67\xa1\xd0\xa6\xa6\xaa\x99\xb0\x30\x3d\x3f\x79\xe8\x5e\x00\x6a\x6b\xce\x63\x31\xdb\x98\x32\x7d"
+        "\x5c\x48\x74\x92\xd2\x95\x59\x7a\xec\xb5\xcf\xbd\xae\xc0\xfc\xd4\xa2\x08\x10\x9b\x02\x35\x78\xf7\xbd\x43\xfa\xd1\xa6\xba\xb2\x89"
+        "\xb5\xab\x3e\xc6\x66\x73\x78\xde\x39\xec\x4e\xd6\xe7\x7d\x4a\x75\x65\x93\x8a\x4e\x05\x45\x0b\xb8\xfb\x9e\x21\x81\xaf\x84\xd0\x6d"
+        "\xe9\x4b\x25\x15\x80\x4e\x3a\x97\x68\x89\x38\xb3\x73\x26\xab\x68\x53\x5d\xd9\xc4\x1b\xaf\x14\x63\xb7\x3b\xfb\xf5\xb5\xdb\x9d\xbc"
+        "\xf1\x4a\xb1\x0a\x44\x4c\x6c\x04\xb3\x9f\x9a\xac\x25\x2a\x25\x47\x5a\x94\xc5\x03\x02\xc8\xcc\xdc\x62\x90\xf0\x92\x16\x6b\x8d\xa7"
+        "\x7b\x96\xff\xc4\xd1\x33\x5e\x9d\xef\x0b\xe2\x78\xc5\x99\x01\x6d\x04\xb8\x21\x5e\xee\x66\x4a\x1f\x35\x2a\xda\xaf\xcd\x07\x92\xb4"
+        "\xd8\x2a\x3f\x78\x9a\xef\xaf\x74\x10\x1b\x1f\xc1\x89\x8a\x33\x38\x9d\x2e\xbf\x63\xdc\x20\x1e\x4b\x1f\xcb\xb5\xb6\x2e\xea\x6a\xbf"
+        "\xd1\xaa\x37\x12\x3b\xa4\xf9\x69\xe0\xef\x6a\x39\xdd\xad\x2a\x35\xb7\x20\x1c\xc0\xe9\x74\x71\xec\x70\x43\x08\x92\x89\xe7\xdc\x00"
+        "\x74\x6e\x3d\x0f\x18\xef\x94\x24\x46\x20\x67\xcc\x35\xe6\xc7\x7b\x00\x0c\x42\xff\x38\xa0\xdc\x41\x89\x98\x62\xb7\x28\x19\x1e\x00"
+        "\x52\xca\xb4\x3b\x2d\x95\x94\x82\xf4\xde\x51\x68\x82\xbf\x01\x31\x71\x11\x3c\xb3\x28\x9d\x59\xd9\x93\x10\x22\x30\x9e\x0f\xf4\xec"
+        "\x3d\xc6\xc3\xcc\xac\x07\x79\x66\x51\xba\x4f\x39\xd2\x0b\xc2\x78\xcf\x26\x96\xc2\xbf\xe6\x59\x91\x97\xc3\x63\x69\xdd\xdd\x52\xee"
+        "\x1f\xc1\xdb\x1b\x4c\xf8\x52\xe2\x95\x5f\xd6\x7b\xfa\x57\x7e\x59\xef\xd7\xf9\x25\xab\xb2\x98\x93\xd3\x7d\x26\x8c\xbf\x6f\x04\xf9"
+        "\x2b\x77\xfb\x83\x3c\xae\x77\x14\xf2\x7b\x1c\x0e\xf9\x51\x4c\x4f\x8e\x70\x63\x22\x5f\x20\xca\x4c\xb5\xd4\xd7\x5d\x00\xe0\xdb\xf3"
+        "\x57\x02\x76\xbe\xef\x5c\x3e\x5a\x42\x6f\x0a\x45\xfb\xeb\xfd\xc1\xd6\x83\x2a\x79\x30\x27\x67\x32\xbf\x7a\x71\x86\xcf\x31\xdf\x9e"
+        "\xbf\xe2\xd3\x79\x80\x5f\x2f\x99\xa9\x72\xde\x66\x73\xf0\xc1\x3b\x07\x03\x01\x10\x8b\x96\x4a\xc2\x57\xd5\xe7\x28\xcc\x2d\x56\x83"
+        "\xd0\x26\x03\xbc\xc8\x91\x49\x2a\xe7\x0b\x73\x8b\xf9\xea\xe4\xb9\x80\xc7\xbb\x01\x74\x04\xd2\xb9\xa6\xaa\x99\xb5\xab\x8a\xb1\x5a"
+        "\xec\x00\x9c\x3a\xee\x35\x51\x62\xd8\xf0\x78\x26\x3e\x30\x92\x89\x0f\x8c\x64\x68\x62\x9c\xd7\x7e\x6e\x1b\x36\x6b\xb7\xf3\x35\x55"
+        "\xcd\x81\xfa\x7e\xcd\x23\xa7\xb3\x52\x0b\x1b\xb5\x24\x2f\x77\x0d\x8b\x25\x31\x69\x30\x75\xb5\xdf\xe0\x72\x49\x95\xc2\x9c\xbb\x60"
+        "\x0a\xc6\xd9\xf7\x93\x98\x34\x58\x35\xa6\xf5\xe2\x55\xbe\xf8\xfc\xbf\xfc\x73\xd7\x71\xcc\x9d\xd6\x9e\x5f\x50\x27\xb8\xef\xc1\x7b"
+        "\x68\xbd\x78\x95\xef\x2e\x5d\xd3\xb2\x78\x0d\xa6\xca\xbc\xf1\x42\x4a\x49\xf6\xb4\x42\x93\x14\x64\x86\x42\x85\x49\x8f\x8c\x62\x55"
+        "\xc1\x5c\x62\xe3\x23\x7d\xf6\x6b\x6f\x33\xb3\x61\xf5\x1e\x6a\x6b\xce\x87\x7a\x12\x7c\x66\xaa\x5c\x9d\xe3\xa6\xd0\xd7\xa1\x98\x9a"
+        "\x32\x7d\x1c\x05\x45\x0b\xfc\x3a\x0f\x10\x17\x1f\x49\x41\xd1\xb3\x4c\x49\x1f\x1b\x22\x00\x51\xef\x09\xa3\x2e\x41\x85\x80\xdf\x07"
+        "\x63\x26\x69\x64\x02\x2b\x5f\xff\x39\x8a\xd2\x13\x0f\xce\x35\x5d\xc6\xb4\xe7\x24\xcd\x8d\xad\x08\x21\x48\x1e\x97\x48\xd6\xd3\x0f"
+        "\xf3\xe3\xe4\xa1\xdd\x12\x58\xaf\x63\xe5\xeb\x73\x59\xfa\xfc\x7b\xb4\x5c\x08\xae\x3c\x2a\xa5\x28\xf7\x00\xd0\x29\xfa\xc3\xd2\xe9"
+        "\x70\x06\xa3\x87\x9e\x7f\xc1\x48\x44\x44\x98\xe7\xef\x7f\xed\x3e\xc1\x5f\xb6\x94\xa9\xf6\x46\x43\xdd\x05\xf6\xed\x3d\xc5\x6f\x96"
+        "\xcf\x22\x67\xde\xa3\x00\x44\x44\x86\xb1\x68\xf1\x13\xac\xcf\xfb\x34\x18\xff\x1d\x76\xbb\xfe\x88\x27\x0a\x95\x94\xe7\x5e\x45\x88"
+        "\x2f\xb4\x5a\x49\x18\x12\x4d\xda\xe3\xe3\x55\x49\xcd\xfb\x9b\xff\xa3\x72\xde\xdd\x5c\x2e\xc9\xbb\x1b\xf7\x53\x7d\xac\x27\x23\x4b"
+        "\xfb\xe9\x78\x06\x0f\x89\x0e\x06\xc0\x81\xb2\x93\xab\xda\xd5\x09\x0d\xae\xbf\x49\xc4\x4c\x80\x41\x83\x14\xa6\x66\xa4\x10\x15\xdd"
+        "\x93\x2e\x9a\x3b\xad\x54\x95\x37\x60\xb3\xf6\x9c\x03\x8f\x4c\x1b\x83\xd0\xf5\x08\xa3\x9d\xef\x1d\xf6\x29\x2f\xa4\xec\xee\xf3\xe8"
+        "\xb4\x31\xdd\x73\xea\x04\x0f\x4f\x4d\xe6\x80\xa9\xd6\xd3\x27\xcc\xa0\x67\xea\xf4\x14\x22\xa3\x0c\xaa\x02\x40\xd5\x91\x86\x5e\xd9"
+        "\x9e\xdc\xd1\x2f\x23\x73\xc5\xc5\x17\xd3\xd6\xbe\x41\x40\xd2\x8a\xd5\x4f\x91\x31\x63\x62\x3f\x07\x8e\x57\x9c\xa1\xe0\xe5\x1e\x8d"
+        "\x92\x98\x14\xef\x79\xbe\x7e\xad\x8b\xe6\x46\xff\xa5\xc3\xa6\xfa\x16\x3a\xae\x5b\x3c\xb9\xf4\xf0\x11\xea\x70\x9b\xbb\xf6\x17\x03"
+        "\x6e\xf0\x23\x07\x4e\xb3\xe1\xb5\x3d\x00\x2d\x66\x83\x6b\x4f\xbf\x9c\xb8\xb4\x74\xa9\x15\xc1\x5b\x00\x29\x13\x07\xce\x2c\xfb\xbe"
+        "\x0f\x33\x0c\xf2\x3c\x5f\x6e\x69\x0f\x78\xfd\x2f\xb5\xb4\x79\x9e\x0d\xbd\x6c\x04\x32\xb7\x44\xfc\xb1\xf7\x5d\x82\x4a\x4a\x44\xcb"
+        "\xa8\xad\x20\xce\xee\xda\x5e\xa1\xa2\x8a\x3b\x97\xfd\xe8\xc3\x72\xd5\xbb\x7d\x7b\x4f\x71\xb9\xb5\x9d\x2e\xb3\x8d\xdd\xdb\x2b\x02"
+        "\x06\xb0\xfb\xaf\x15\x74\x99\x6d\x5c\x6e\x6d\x67\xdf\xde\x53\xaa\xff\x7d\xf4\x61\x79\xbf\xc2\x80\xcd\xea\x60\xd7\xf6\x0a\x04\xa2"
+        "\xa9\xcb\xe0\xd8\xe6\xb3\xb0\x95\x9d\xb6\x2e\x4b\x4a\x57\x89\xa2\xe8\x88\x88\xec\x89\x2e\x96\x2e\x1b\x0e\x87\xcb\xab\xa2\xd4\x7a"
+        "\xd1\xe3\x6b\x8c\x5e\xaf\x23\xbc\x57\x64\xeb\x32\xdb\xdc\x39\xc5\x93\xa6\xca\xbc\x7d\x7e\x8b\xbb\x59\xa9\x85\xdb\x80\xdf\xde\x66"
+        "\x49\xd8\x3b\xa6\xca\xbc\x25\x81\xd5\x46\x0d\xce\x97\x10\xd4\xdc\x46\xce\x57\xcb\xf8\xb8\x01\x0f\xda\x01\x6f\x29\x0f\x1d\x5a\x13"
+        "\xd9\xd6\x66\x36\x95\x1f\xa8\x1b\x65\xb5\xd8\x13\xfe\x9f\x9e\x87\x19\x06\xb5\x65\xfc\x6c\xc2\xbe\xf8\x84\xe8\x28\xc0\xea\xb7\xb8"
+        "\xeb\xde\x9f\xc0\xec\xdb\x8c\x42\xfb\x81\x39\x01\x51\x88\x5b\x76\x89\x17\x52\x1b\x15\x30\x85\xe8\x16\x76\x1b\xdd\x79\x27\x80\xd5"
+        "\x62\x8f\xb4\xdb\x9d\x86\x1f\xc2\x53\xbd\x5e\xb1\x19\xc2\xf5\x66\x21\x84\x9b\x1e\xdf\xe3\x45\x6c\x6a\xba\x66\xcd\x9c\x56\xf0\xa4"
+        "\x10\xba\x2d\x40\xf2\xad\xa9\xb8\x89\x26\x89\x5c\xda\x37\x54\xfa\x1c\xa3\xf5\xa2\xbb\xfb\xca\x55\x59\x2c\x05\x7f\x10\x1a\x8b\xc1"
+        "\x5e\x35\x12\x5c\x04\xf1\xa7\x2e\x83\x63\x9b\xd6\x1b\xfb\xa0\x3f\x35\xc8\xcc\xdc\x62\xd0\xb5\xb7\xcd\x73\x49\xdd\x42\x81\x9c\x11"
+        "\x84\x14\x77\x02\x65\x52\x8a\x9d\x0c\x8e\xfd\xa4\xb4\x74\xa9\x35\xa8\x55\xbb\x19\x5f\xab\xcc\x35\xe6\xc7\xdb\x2d\x4a\xc6\x8d\x72"
+        "\xdf\x04\x90\x63\x24\xe2\x2e\x01\x31\x37\x7e\xe1\xeb\x02\xf9\x1d\x70\x06\x44\xbd\x94\xa2\xdc\x6e\xd7\x1f\x71\x4b\xe2\x90\x68\x77"
+        "\xa7\x7f\x6e\xf3\x3f\x34\xdf\x25\x49\xea\x7e\x98\x42\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    alignas(DWORD) static const char badge5[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x07\xd0\x49\x44\x41\x54\x78\xda\xd5\x5a\x7b\x50\x94\xd7\x15\xff\xdd\xfd\x16\x96\x65\x79\x0a\x6a\x49\x02\x31\x50\x93"
+        "\x2a\x98\x20\x28\xc1\x65\xc1\xd9\x94\xb4\xbc\xcc\x4c\x88\x2f\x32\xa6\x83\x74\xa6\x69\x8c\x64\x42\x8c\x15\x13\x13\x66\x95\xc9\x24"
+        "\x63\x7c\x34\x4c\x32\xb6\xd3\x54\x13\x6c\x94\x8c\xa9\xa3\x01\x62\x2a\x2d\x81\x05\x02\x44\xa0\x06\xb5\x4e\x0c\x20\xe8\x04\x94\x45"
+        "\x76\xd9\xa7\xfb\xba\xfd\x03\xf8\x76\x3f\x79\xec\x5d\x44\x99\x9c\xbf\xbe\x7b\xbf\xfb\xdd\x7b\x7e\xf7\xdc\xf3\xbb\xe7\x9c\x5d\x42"
+        "\x29\xc5\xcf\x59\xc4\xb3\x31\x49\x86\x5c\x35\x4f\x04\x2e\x4d\x44\xa1\x00\xb0\x84\x12\xc4\x00\x58\x00\x40\x36\x36\xc4\x08\xd0\x1b"
+        "\x84\x92\x6e\x27\xa1\x97\x00\xd2\x28\xe2\xc4\x75\x95\xea\xe2\xe1\xbb\x5d\x9b\xcc\xd4\x02\x4a\xa5\xca\xcf\xdf\x2a\x5e\x07\x4a\x7f"
+        "\x07\xe0\x29\x00\x22\x2f\xa7\x70\x00\xf8\x37\x21\xb4\xdc\xe8\xeb\x3c\x51\x5b\x5b\x62\xb9\x2f\x00\xd6\xcb\x0f\x48\x4d\x30\xbd\x4c"
+        "\x41\x5f\x03\x10\x31\x4b\x27\xa1\x9f\x12\xec\x0b\xa0\xb2\x8f\x3e\x6f\x2a\x32\xdf\x33\x00\xd9\xf2\xd2\x1c\x00\x1f\x00\x78\xe4\xde"
+        "\x9c\x68\xd2\x4d\x08\x79\xa5\xb2\xf1\x8d\xaa\x59\x05\xa0\x54\xaa\xfc\xfc\x2d\xa2\xf7\x40\xc8\x2b\xf7\xc9\x37\xcb\x39\xab\xe3\x8f"
+        "\xa7\xcf\x95\x98\xee\x1a\x40\x46\xda\x3b\x11\x9c\xdd\x59\x0d\x20\xfe\xbe\xd2\x0b\x41\x1b\x6c\x8e\x9c\xaa\xd6\x92\x81\x19\x03\xc8"
+        "\x49\x55\x45\x53\x87\xf8\x2c\x40\xa3\xe7\x88\x25\xbb\x08\xe7\xf8\x4d\xa5\xba\xa4\xdb\x6b\x00\xbf\x4d\x51\x2d\x10\x53\xae\x01\xc0"
+        "\xe2\xb9\x65\x7a\xd2\x0d\xbb\x3d\x65\x2a\x4b\x88\xa6\x62\x1a\x31\xe5\xbe\x9e\x7b\xe5\x01\x80\x46\x53\x31\x57\xa5\x54\xaa\xfc\x98"
+        "\x2f\x32\x13\x35\xfe\x19\xc4\xfb\x33\xcf\x71\x22\xc4\xc5\x47\x21\x2e\x3e\x0a\xe1\x0b\x82\x10\x1a\x16\x00\x00\xb8\xa5\xd1\x43\x33"
+        "\xa8\xc7\x85\x8e\x3e\x5c\x3c\xdf\x07\x87\xc3\xe9\xa5\x3b\x20\x41\x66\xe5\xf6\x03\xd8\xe2\xf1\x08\x8d\x51\xe5\x97\xde\x2c\x30\x2f"
+        "\x3c\x10\x1b\xf3\x15\x48\x4b\x5f\x8a\xc0\x20\xe9\xb4\x63\xf5\x23\x66\xd4\xd7\x5c\xc2\xf1\x23\x0d\xb8\xa5\xd1\x7b\x67\x0b\xea\xcc"
+        "\xaa\xfe\xf6\xed\xaf\xa6\x04\xb0\x5e\x7e\x40\x6a\x84\xe9\x02\xab\xd3\x72\x9c\x08\x79\x05\xa9\xc8\xcd\x4b\x86\xc4\xcf\xc7\x2b\x65"
+        "\x6e\x5b\x6c\xf8\xe7\x67\xcd\x38\x76\x58\xed\x8d\x45\xba\x4c\x12\x47\x9c\xfb\xad\x2d\xf0\x01\x23\x8c\x5b\x59\x95\x0f\x08\xf4\xc3"
+        "\xee\xfd\x79\xc8\xdb\x9c\x3a\x41\x79\xab\xd5\x8e\xde\x9e\x41\x18\xf4\x16\x18\xf4\x16\xf4\xf6\x0c\xc2\x6a\xb5\x0b\xc6\x48\xfc\x7c"
+        "\x90\x57\x90\x0a\xd5\xbe\x8d\x08\x08\xf4\x63\x05\x10\xe3\x6f\xe1\x5e\x9a\xd4\x02\x59\x59\x65\x12\x68\x75\xdd\x04\x78\x80\x45\xf9"
+        "\xf7\xff\x92\x8f\xc8\x45\xe1\x82\xfe\xef\xdb\xaf\xa2\xf2\xc4\x39\xb4\xb5\x74\xe1\xa9\x8c\xc7\xf1\xf2\xf6\x4c\x00\xc0\x87\x7b\xbf"
+        "\x42\xed\x99\x4e\x24\x3c\x19\x8d\x35\x6b\x57\x62\x59\xc2\xc3\x82\xef\xae\x5d\xd5\xe0\xf5\x17\x8f\xc0\xa0\x67\x0a\x87\x06\x64\x90"
+        "\x45\x8f\x87\x1c\xbc\x05\x88\x6e\x64\x3d\x8b\xf2\x1c\x27\xc2\xce\xd2\xe7\x04\xca\xeb\xb4\x26\xa8\xb6\x57\x60\xe7\xd6\xa3\x68\xfc"
+        "\xe6\x32\x2c\x66\x1b\x92\x52\x5c\x04\x96\x94\xb2\x18\x66\xb3\x15\x8d\xdf\x5c\x46\xf1\xd6\x72\xec\xfe\x53\x05\x74\x5a\xd7\x25\x1b"
+        "\xb9\x28\x1c\x3b\xf6\xe4\x82\xe3\x98\xe2\xc1\x5f\x18\xa8\x29\x77\xe2\x11\x1a\x8d\x2a\x3d\x4a\x5e\x41\x2a\xe2\x57\xba\x42\xa1\xbe"
+        "\x1e\x0d\x5e\x2d\xf8\x18\xad\x8d\x57\x84\xfc\x2c\x22\x93\x3e\x03\x40\x4b\xc3\x15\x14\xfd\xfe\xef\xb8\x76\x55\xc3\xf7\x25\x24\x45"
+        "\x63\x43\xbe\x82\x95\x96\x5e\x10\x00\xc8\x90\xab\xe6\x01\x50\xb2\xb0\x4d\x6e\x5e\xb2\x8b\x51\x74\x66\xa8\xb6\x57\xe0\xe6\x80\xce"
+        "\x6b\x76\xbf\xd1\xaf\xc5\xdb\xaf\x1d\x83\x76\xd8\xc8\xf7\xad\xdb\x24\x47\xf8\x82\x20\x06\xfd\x69\xfa\xb3\x4a\x55\x08\x0f\xc0\x07"
+        "\xe2\xd5\x00\x38\x8f\xbb\xbf\x59\x21\x70\xd8\xfd\xa5\xa7\x31\xf0\xd3\xcc\x73\x92\x9b\x03\x3a\x94\xbd\xeb\x0a\x3c\x7d\x25\x62\xac"
+        "\x7b\x41\xce\x44\x80\x36\x0b\x97\xc6\x03\xa0\x94\xa6\xb0\x9c\xfd\xb4\xf4\x58\xbe\xdd\xd9\xd1\x3b\xe1\xd8\xcc\x44\x9a\xd5\x3f\xe0"
+        "\x7c\xdb\x55\xbe\xbd\xfa\xe9\x58\x26\x5f\xa0\x04\x0a\x77\x1f\x58\xe2\xe9\x83\xb8\xf8\x28\x01\xdd\x9d\xfa\xbc\x75\xd6\x82\x85\xea"
+        "\x93\x6d\xfc\x73\x60\x90\x14\x4b\x9f\x88\x64\xb9\xd6\x7e\xe5\xb2\x00\xf1\x1c\xf3\xc4\xc5\x47\x09\x78\xfe\xbf\xad\x3d\xb3\x06\xa0"
+        "\xad\xb9\x0b\x36\x9b\x83\x6f\x2f\x5b\xfe\x30\x8b\x27\x3f\xea\x6e\x81\x30\x4f\xc3\xc3\xe6\x07\xba\xf2\xbf\xeb\xc3\x30\x9b\xad\xb3"
+        "\x06\xc0\x6c\xb2\xa2\xff\xfa\xf0\xa4\x6b\x4d\xc7\x29\xee\x00\x02\x58\x18\x68\x5c\xbc\x8d\x61\x96\x3e\x1e\x89\x8c\x67\x96\x83\x90"
+        "\xa9\xc7\xb8\xcf\x19\x16\xce\x04\x20\x08\x33\xa8\x24\x30\xcb\xe0\xcd\x11\xfe\x59\xea\xef\x8b\xc2\xe2\x6c\xec\x39\xf0\x3c\xe6\x2f"
+        "\x0c\x9e\xd5\x75\xc6\x01\x18\x3c\x0d\x74\xdf\xa1\x79\x0c\x26\xfe\xf4\x50\x2d\x3a\x5a\x85\x89\xd4\xf2\xa4\x68\x7c\x74\xf4\x0f\x93"
+        "\x5a\xc3\xdd\xc2\x43\x6c\x16\x1e\x71\x07\x30\xe4\x69\xf4\xd0\xa0\x6b\xd2\x88\x07\x43\x21\x95\xfa\x4e\x3b\x5e\xa7\x35\xe1\xad\xa2"
+        "\xcf\x50\xf6\x5e\x35\x4c\xc6\xdb\x7c\xbf\xbf\x4c\x82\xc2\xe2\x6c\x6c\xde\xf2\x6b\x81\x85\x22\x1e\x0a\xe5\xdb\x1a\x37\xeb\x4d\xb7"
+        "\xa7\x3c\x00\x42\xe1\x91\xd0\x3b\x3b\xfa\x5c\x17\x8e\xaf\x18\x89\xc9\x31\x0c\xf1\x3b\x70\xe6\x54\x3b\xb6\x6c\xfa\xeb\x04\x6b\xb8"
+        "\xc7\x4a\x89\xc9\x31\xf0\xf1\x71\xdd\xa3\x9d\xed\xbd\x2c\x34\xfa\x83\xbb\x05\xfe\xe7\x69\xf8\xc5\xf3\x7d\xd0\x8f\xb8\x6a\x4e\x39"
+        "\x6b\x57\xb0\xfb\xc3\x0d\x1d\x6f\x0d\xa3\xe1\x36\xa8\x93\xe2\xeb\x2f\x3b\xf8\xf7\x6b\xd6\xae\x74\x9d\x0b\xad\x09\x97\xbe\xbf\xc6"
+        "\x42\xa3\x97\xf9\x94\xd2\x49\xd0\x40\x80\x6d\xd3\xd6\x01\x1d\x4e\xd4\xd7\x5c\x42\x76\x6e\x22\xcf\xd5\x4f\x2a\x16\xa3\xa5\x81\xed"
+        "\x36\x1e\xb7\x46\xdd\xbf\x2e\x40\x22\xf5\x81\xf6\xd6\x68\x0c\xb4\x2a\xed\x31\xc1\x1d\x53\x57\x73\x11\x4e\x27\x65\x98\x8f\xa8\x79"
+        "\x0b\x88\x38\x71\xdd\x58\xad\x72\x5a\x39\x7e\x58\x0d\x8b\xd9\xc6\xb7\x8b\xde\x7c\x06\x11\x0f\x86\x7a\xc7\xf9\x66\x2b\xaf\xfc\xc2"
+        "\x88\x10\x14\x16\x67\x0b\xde\x55\x7c\xd2\xc8\x32\x8d\xdd\x66\x13\xd7\xf3\x00\x2a\xd5\xc5\xc3\x20\xe4\x3f\x1e\xbd\x66\xc8\x80\x93"
+        "\xc7\x9a\x5d\xd7\x7e\xb0\x14\x25\x7b\x37\x60\x61\x44\x88\xd7\xf4\xb7\xf0\x81\x10\xa8\xf6\x6d\x44\x70\x88\x3f\xdf\xf7\xc5\xd1\x6f"
+        "\x31\x3c\x64\x60\xf9\xbc\xe6\xec\xb9\x1d\x3a\x61\x42\x03\xe7\xa7\x2c\x5f\x1e\x3b\xac\x16\x38\x64\xe4\xa2\x70\x1c\xfc\xb8\x00\xc9"
+        "\xa9\x8f\x32\x2b\xbf\x2a\xed\x31\x1c\xfc\x5b\x81\x20\x29\x6a\x6f\xe9\x42\xc5\x27\x0d\xac\xe9\x7d\xf9\x5d\xa7\x94\x7b\x0f\xe5\x23"
+        "\xea\x91\xf0\x3b\x98\xaa\x17\x95\x5f\x9c\x43\x5b\x73\x17\xcc\x26\x61\xa8\xe1\x2f\x93\x20\x31\x39\x06\x6b\xd6\xae\x40\xec\x13\x51"
+        "\x82\x77\x7d\x3d\xa3\x29\xa5\xd1\xc0\x94\x52\xf6\x9b\x24\x8e\xe8\xf1\xc4\x5e\x50\x95\xc8\x4a\x29\xdd\x46\x28\xde\x67\x4d\xea\x77"
+        "\xec\xc9\x45\x42\xd2\xc4\x1a\x80\xcd\xe6\x40\xff\xf5\x61\x0c\x0d\x8e\x8c\xc5\x36\x41\x88\x78\x28\x54\x40\x95\xee\x3b\xff\xee\x5b"
+        "\x27\x59\x95\x07\x05\x29\xaa\x6e\x7a\xf3\xe0\xac\x95\x55\x36\xe4\x2b\xf0\xdc\xf3\xab\xe0\x27\xf5\xae\xac\x62\x31\xdb\x70\xe2\x1f"
+        "\x4d\xa8\x38\xd2\xc0\xc4\x3a\xa3\xc7\x9c\xfc\x68\x94\xd8\x97\xb9\x97\x55\x26\x14\xb6\x72\x52\xde\xc9\xa6\xd4\x59\xe9\x55\x61\x2b"
+        "\x2c\x00\x1b\xf2\x15\x58\x9d\x1e\x8b\xc0\x60\x0f\x85\x2d\x9d\x19\x75\x35\x17\x71\xfc\x48\x03\xab\xc3\xba\x4b\x66\x55\xd3\xae\x33"
+        "\x1e\x8b\xbb\xd9\xf2\xd2\x43\x00\x5e\xf4\x3a\xb0\x12\x11\xc4\xba\x95\x16\xc7\xa3\xca\x21\x8d\x1e\x9a\x9b\x23\x7c\x69\x91\x75\xc7"
+        "\xef\x90\x0f\xab\x9a\x76\x6d\x65\xab\x8d\x4a\x1c\xaf\xfa\x5b\xb9\x15\xa0\x48\xf4\x66\x05\xa7\x93\xa2\xb3\xbd\x97\x31\x14\xf0\x4a"
+        "\xbe\xa3\x21\xc1\xdb\x98\xab\xd3\xb5\xb5\x25\x16\xca\x71\x99\x20\xa3\xf1\xc6\x1c\x4b\x97\xd8\x29\x5a\x53\x5d\x5d\x78\x9b\x19\x00"
+        "\x00\x54\xd7\xef\x1c\x24\x22\x67\x26\x80\xae\xb9\x54\x9e\x73\xe0\xe9\x53\xcd\x6f\xdc\xf0\x94\x0f\x4c\x2a\x95\xea\x92\x6e\xd8\x1d"
+        "\x0a\x0a\xb4\xcf\x81\xf2\xdf\x89\x9d\xa2\x94\xd3\x2d\xbb\x7a\x58\x12\x9a\x29\xa5\xaa\xb5\x64\x00\x21\xc1\x72\x50\xfa\xc1\x7d\x54"
+        "\xbe\x5c\x06\xd9\xea\xe9\x76\x7e\x5a\x16\x9a\x4a\xb2\x56\xed\xce\x24\x44\x54\x06\x20\xe6\x5e\x68\x4d\x40\x7e\xa4\xa0\x85\x77\x52"
+        "\xe5\xac\x01\x00\xc6\x7f\x72\xe5\x5e\xa2\x04\xaf\xb3\x84\x1d\x6c\xb7\x2b\x7e\x02\xc8\x5e\xb3\xc4\x7e\xc8\xdb\x5f\xec\x67\xfc\x57"
+        "\x83\xac\xac\x32\x89\x48\xa7\x5d\xe7\xa4\xa2\x4d\x04\x34\x9d\xa5\x34\x79\x67\x8a\x01\xe0\x2c\xa5\xe4\x28\x42\x83\x4e\x4c\xc5\x32"
+        "\xf7\x0c\x80\xbb\x3c\xab\x54\x85\xd8\x2c\x5c\xda\x58\xb9\x6f\x09\x40\x7f\x49\x41\xe6\x13\x20\x70\x6c\x87\xf5\x04\x74\x10\xc0\x15"
+        "\x80\x5c\xa6\x94\xa8\x6d\x36\x71\xfd\x78\x48\x7c\x57\xc7\xee\xe7\xfe\x77\x9b\xff\x03\x07\xe4\x41\x24\xd6\xd4\xeb\xe3\x00\x00\x00"
+        "\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    if (style == L"clock") return {badge5, sizeof(badge5) - 1};
+    alignas(DWORD) static const char badge6[] =
+        "\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x30\x00\x00\x00\x30\x08\x06\x00\x00\x00\x57\x02\xf9"
+        "\x87\x00\x00\x05\x66\x49\x44\x41\x54\x78\xda\xd5\x5a\x6d\x4c\x53\x57\x18\x7e\xce\xbd\x97\xde\xd2\x0f\x64\xb5\xea\xfc\x88\xc9\x60"
+        "\x23\x10\x34\x9a\xed\x87\x5b\x51\x4c\x97\x39\x05\xbb\x1f\x5b\x02\x8b\x61\xec\xcf\xb2\x6c\x66\xa8\x73\x5b\xb2\xcd\x10\x9a\x12\x67"
+        "\x22\xcb\x20\x68\x66\x34\x31\x2e\x19\xe3\xcf\x24\x2e\xc3\xb6\x83\x99\x89\x58\x61\x7e\x2e\x26\x2e\x1b\x41\xa9\x46\xcd\xd4\x29\x0e"
+        "\x84\x96\x42\xef\xbd\xef\x7e\x48\x6b\x2b\x6d\x69\xb5\xa5\xf4\xfd\x75\x7a\x7b\xee\x3d\xcf\x73\xde\xf7\x3c\xe7\x3d\xef\xbd\x8c\x88"
+        "\x90\xc9\x26\x24\xe3\x21\x1b\x4c\x36\x03\x07\xbe\x94\x23\xac\x06\x50\x44\x0c\xf9\x00\xe6\x03\xd0\x4e\x76\xf1\x00\x74\x87\x11\x73"
+        "\x2b\x8c\xfe\x02\x58\x0f\xc7\x0b\xdd\x76\xd7\x17\xff\x3d\xed\xd8\xec\x49\x3d\x60\x36\xdb\xd4\x9a\x09\xa1\x02\x44\xef\x02\x78\x15"
+        "\x00\x97\xe0\x23\x64\x00\xbf\x31\x46\x2d\x1e\x95\xd2\xd6\xd5\x65\xf5\xcd\x08\x81\x4a\x53\x53\xb6\x17\xde\x8f\x08\xf4\x09\x80\x85"
+        "\x49\x8a\x84\x5b\xc4\xf0\x8d\x8e\xb4\xfb\x7e\xec\xdd\x3e\x96\x32\x02\x1b\x4d\x3b\x2d\x00\xf6\x00\x78\x2e\x35\x11\xcd\xdc\x8c\xb1"
+        "\xad\xf6\x9e\x1d\x8e\xa4\x12\x30\x9b\x6d\x6a\x8d\x8f\xdb\x0d\xc6\xb6\xce\xd0\xda\x6c\xe1\x27\xe4\x0f\xdb\xcf\x5b\xbd\x4f\x4d\x60"
+        "\x43\xe9\xae\x85\xbc\xa4\x38\x01\xac\x9c\x51\x79\x61\xb8\x00\xbf\x6c\x71\x9c\xb5\xde\x7e\x62\x02\x96\x35\xb6\x3c\x92\x85\x63\x00"
+        "\xe5\xa5\x49\x25\x07\x18\x2f\xbf\x6e\x77\x59\xdd\x09\x13\x58\x5f\x62\x9b\x2f\x10\x7f\x0a\xc0\x0b\xe9\x55\x7a\xe6\x86\x24\x95\x44"
+        "\xf3\x04\x17\x4d\x69\x04\xe2\x3b\xd3\x0f\x1e\x00\x28\x8f\x04\xde\x61\x36\xdb\xd4\x71\x13\xf0\x92\xa7\x79\xc6\x63\x3e\xe6\x72\xc0"
+        "\x8b\xda\x09\xbe\x31\xae\x10\x9a\x94\xca\xa3\xb3\x31\x6d\x20\x52\xca\x9d\xbf\xd7\xfd\x12\x95\x40\xa5\xa9\x29\xdb\x03\xef\x9f\x69"
+        "\x5c\xb4\xd3\x2e\x6a\xaf\x28\x2f\x0b\xdd\xb5\xc3\x42\xc8\x03\x4f\xcd\x2c\x06\x0f\x00\xf9\x1a\x1f\xbf\x39\xa2\x07\xca\xcb\xf7\x8a"
+        "\x18\x1a\x76\x33\x60\xd1\x2c\x4f\x40\x6f\x6b\xa1\xcd\x0b\xa4\x1c\x41\x0f\xb0\xe1\x07\x95\x19\x00\x1e\x00\x9e\x1d\x25\xef\x5b\x53"
+        "\x43\xe8\x61\x56\x99\x19\xc6\x50\x1d\x16\x42\x1b\x4c\x36\x03\x0f\xfe\x5f\x00\x7c\x86\x50\x90\x55\xa2\x6c\xfc\xa9\xcb\x3a\xc4\x01"
+        "\x40\x16\x84\xb5\xa9\x00\xaf\xd3\xab\xa1\xd3\xab\x53\x41\x80\xf7\xfb\xf8\xd2\x60\x08\x11\x51\x49\xb2\x47\x58\xb5\xa6\x00\xad\xf6"
+        "\xed\x68\xb5\x6f\xc7\xaa\x35\x05\xc9\xdf\x13\x18\x56\x87\xae\x81\xa2\x64\x0f\xb0\xde\xb2\x12\x42\x16\x0f\x21\x8b\xc7\x7a\x4b\x2a"
+        "\x36\x75\x2a\x7c\xe4\x01\x96\xfc\x9c\x47\xc8\xe2\x23\xb6\x93\xb8\x92\x0b\x42\x3d\x30\x37\x03\x0b\x12\x86\x50\x02\xba\x0c\x24\x90"
+        "\x83\x44\x2a\x09\xc5\x2b\x96\xa2\xa5\x7d\x1b\x0e\xb5\xd5\xa0\xb0\x78\x71\xd2\xd1\x14\x16\x2f\xc6\xa1\xb6\x1a\xb4\xb4\x6f\x43\xf1"
+        "\x8a\xa5\x71\xdf\x17\x20\x30\x3a\x5d\xc7\x8a\x6a\x13\x0c\x46\x3d\x16\x2c\xca\xc5\xce\xe6\x2a\x14\x2d\x5f\x92\x34\xf0\x45\xcb\x97"
+        "\x60\x67\x73\x15\x16\x2c\xca\x85\xc1\xa8\x47\x45\xb5\x29\x9e\xdb\x1e\x84\x12\x18\x9c\xae\xf7\xd5\x2b\x77\x82\xed\x6c\x8d\x0a\xf5"
+        "\x8d\x9b\x92\x42\xa2\x68\xf9\x12\xd4\x37\x6e\x42\xb6\x46\x15\x71\xac\x18\x76\x3f\x48\x80\x11\x2e\x4f\xd7\xbb\xf5\x60\x37\x7a\x4e"
+        "\xf4\x05\x7f\x6b\xb4\x22\xea\x1b\x37\xa1\x70\x59\x64\x12\x92\x5f\x8e\xd8\x0e\x0b\x9b\x65\x0f\xc1\x6b\xb4\x62\xf0\x5a\xcf\x89\x3e"
+        "\xb4\x1e\xec\x8e\x47\x46\xfb\x43\x3d\xf0\xf7\x74\xdd\x25\x49\x41\x43\xdd\x91\x29\x24\xea\x1a\x2a\x23\xca\x64\xa7\xfd\x22\x24\xbf"
+        "\x0c\xc9\x2f\xa3\xd3\x7e\x31\xa2\xcc\xd6\x35\x54\x4e\x01\xdf\x50\x77\x04\x92\xa4\xc4\x23\xa3\x7d\x41\x02\x0a\xc3\xa9\x78\x7c\x16"
+        "\x89\x84\x4e\xaf\x86\x28\x4e\x2d\xb1\x9e\x71\xf5\xa3\xca\xd2\x84\x2a\x4b\x13\xce\xb8\xfa\xa7\xfc\x2f\x8a\x42\x58\x9a\x91\x18\x78"
+        "\x80\x88\xb9\x82\x04\x38\x5e\xe8\xc6\xc3\x5a\x65\xdc\x24\x8e\x1e\x3e\x87\x1b\xd7\xee\xe1\x40\x53\x27\x3c\xa3\xe3\x11\xfb\x8e\x8e"
+        "\xf8\x30\x3a\x12\xb9\xe4\xe9\x19\x1d\xc7\x81\xa6\x4e\xdc\xb8\x76\x0f\x47\x0f\x9f\x4b\x08\x3c\x00\xc9\xef\x17\x4e\x86\x1d\x68\x36"
+        "\x96\x7c\xf5\x2b\x88\xd6\x65\xc8\x1e\xd0\xe1\xe8\xad\x2d\x03\x42\xca\xeb\x0c\xca\xf7\x04\x16\x46\xc0\x30\x57\x87\x97\x5e\xce\x07"
+        "\x2f\xa4\x27\xcb\x96\x25\x19\x17\x4e\x0f\xe0\xfe\xe0\xe3\x2a\x4f\x2d\xc1\xb5\x14\x68\x28\x73\x72\x0f\x63\x68\x78\x77\xe0\x54\xa6"
+        "\xce\xce\x42\xf3\x77\xef\xc1\x60\xd4\xa7\x75\xaa\xef\xdf\x1b\xc1\xfb\x6f\xef\x83\x6f\xcc\x1f\xb8\x74\xcb\x2b\x2a\x47\xa6\x9c\xc8"
+        "\x9c\xce\x2d\xe3\x60\x08\xd6\x5e\x8c\xf3\x72\xd2\x0e\x1e\x00\x0c\x46\x3d\x8c\xf3\x72\x1e\xcd\x3d\x58\x43\xd4\xaa\x84\x8e\xb4\xfb"
+        "\x00\xe6\x06\x80\x9b\xd7\x07\x71\xbc\xe3\x12\xd2\xf9\x06\x8a\x08\x38\xde\x71\x09\x37\xaf\x0f\x4e\x86\x39\xbb\x32\x26\x4a\xfb\x63"
+        "\x16\xb6\x2c\x25\xbb\x36\x12\x29\xf6\xc0\x6f\x95\x28\x40\xa5\x12\xd2\x42\x60\x62\x42\xc2\xc4\xb8\x14\x7a\xa9\xcc\xd1\x5b\xdb\x11"
+        "\x93\xc0\x64\x75\x6e\x3f\x80\x0f\x66\x99\xf2\x7c\xeb\xe8\xad\xad\x89\x96\xcc\x85\x99\x57\x94\x3f\x06\xc3\x85\x59\x04\xfe\x1c\xe5"
+        "\xce\xf9\x34\x56\x36\x1a\x66\x5d\x5d\x56\x1f\xf1\x7c\x19\x18\xf5\xcf\x02\xf0\x03\x82\xc2\xbd\xe1\x74\x6e\x19\x8f\x9b\x00\x00\x38"
+        "\x4f\x7e\x79\x97\x71\x4a\x19\x80\x81\x74\x82\xe7\x65\xac\xfb\xf9\xf4\x8e\x3b\xd3\x9d\x07\x22\x9a\xdd\x65\x75\x43\x92\x57\x13\xf0"
+        "\x47\x3a\xc2\x46\x50\xb8\x92\xf6\x33\xb5\x57\xe3\x39\xd0\x44\x35\xc7\x59\xeb\x6d\xe4\xce\x31\x81\x68\xcf\x0c\x82\x6f\xd1\x42\xbb"
+        "\x36\xd6\xcc\xc7\x54\xa1\x68\x56\xfe\x4a\x7d\x19\x63\xdc\x5e\x00\xf9\xa9\x40\xcd\xc0\xae\x10\x68\xcb\xe3\x52\x99\x34\x02\x40\xe0"
+        "\x95\x2b\xbf\x99\x18\x3e\x4b\x56\x31\x98\x80\x7f\x00\xf6\xf5\x98\x28\xed\x4f\xf4\x8d\xfd\x13\x7f\x6a\x50\x5e\xbe\x57\xe4\x86\x87"
+        "\x2a\x14\xe2\xde\x61\xa0\xd7\x90\x78\x69\x52\x06\x70\x8c\x88\xfd\x80\x67\x72\xda\xa2\xa9\x4c\xca\x08\x84\xda\x9b\x66\x5b\xae\xdf"
+        "\xc7\x97\x4e\x96\xfb\x8a\x00\x7a\x9e\xc0\xe6\x31\x40\x3f\x39\xc3\x23\x0c\x74\x17\xc0\x65\x80\xf5\x11\x31\x97\xdf\x2f\x9c\x3c\x76"
+        "\xfe\xf3\xe1\xa7\x0e\xbb\x4c\xff\xdc\xe6\x7f\x2a\xd7\x2e\x38\x6b\x89\xdc\x42\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    if (style == L"celestial") return {badge6, sizeof(badge6) - 1};
+    return {badge4, sizeof(badge4) - 1};
+}
+
+static std::wstring CommittedPrayerIconStyle();
+
+static bool WritePrayerBadge(const std::wstring &path, PrayerBadge badge)
+{
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+    const auto temp = path + L".tmp";
+    std::ofstream out(temp.c_str(), std::ios::binary | std::ios::trunc);
+    out.write(badge.png,badge.size);
+    out.close();
+    if (out && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    DeleteFileW(temp.c_str());
+    return false;
+}
+
+static constexpr wchar_t kPrayerToastRegistryKey[] =
+    L"Software\\Classes\\AppUserModelId\\HHeitlager.Mawaqit.PrayerClock";
+static constexpr wchar_t kPrayerToastDisplayName[] = L"Mawaqit Prayer Clock";
+static bool g_createdToastRegistration = false; // Read at unload after all toast producers stop.
+
+static void RemovePrayerToastIdentity()
+{
+    const LSTATUS status = RegDeleteKeyW(HKEY_CURRENT_USER, kPrayerToastRegistryKey);
+    if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
+        Wh_Log(L"[Mawaqit][Notifications] Could not remove sender registration (%ld)", status);
+}
+
+static void EnsurePrayerToastIdentity(PCWSTR &stage)
+{
+    static std::mutex identityLock;
+    static std::wstring registeredStyle;
+    const std::lock_guard guard(identityLock);
+    const auto style = CommittedPrayerIconStyle();
+    if (g_createdToastRegistration && style == registeredStyle) return;
+
+    stage = L"register notification sender";
+    HKEY sender{};
+    winrt::check_hresult(HRESULT_FROM_WIN32(RegCreateKeyExW(HKEY_CURRENT_USER, kPrayerToastRegistryKey, 0,
+        nullptr, REG_OPTION_VOLATILE, KEY_SET_VALUE, nullptr, &sender, nullptr)));
+    g_createdToastRegistration = true;
+    struct KeyGuard { HKEY key; ~KeyGuard() { RegCloseKey(key); } } keyGuard{sender};
+    winrt::check_hresult(HRESULT_FROM_WIN32(RegSetValueExW(sender, L"DisplayName", 0, REG_SZ,
+        reinterpret_cast<const BYTE *>(kPrayerToastDisplayName), sizeof(kPrayerToastDisplayName))));
+
+    const auto cache = CacheDir();
+    bool hasIcon = false;
+    if (!cache.empty() && (CreateDirectoryW(cache.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS))
+    {
+        const auto png = cache + L"\\notification-badge-v1-" + style + L".png";
+        if (WritePrayerBadge(png, PrayerBadgeForStyle(style)))
+            hasIcon = RegSetValueExW(sender, L"IconUri", 0, REG_SZ,
+                reinterpret_cast<const BYTE *>(png.c_str()),
+                static_cast<DWORD>((png.size()+1)*sizeof(wchar_t))) == ERROR_SUCCESS;
+    }
+    if (!hasIcon) RegDeleteValueW(sender, L"IconUri");
+    registeredStyle = style;
+}
+
+static bool SendPrayerToast(const std::wstring &title, const std::wstring &body)
+{
+    using namespace winrt::Windows::UI::Notifications;
+    PCWSTR stage = L"prepare notification identity";
+    try
+    {
+        EnsurePrayerToastIdentity(stage);
+        stage = L"create toast notifier";
+        auto notifier = ToastNotificationManager::CreateToastNotifier(kPrayerToastAppId);
+        stage = L"read notification setting";
+        try
+        {
+            const auto setting = notifier.Setting();
+            if (setting != NotificationSetting::Enabled)
+            {
+                Wh_Log(L"[Mawaqit][Notifications] Windows disabled sender (setting=%d)", static_cast<int>(setting));
+                return false;
+            }
+        }
+        catch (const winrt::hresult_error &e)
+        {
+            // A newly registered sender can lack a notification settings entry.
+            // Let Show apply Windows policy instead of treating that as a block.
+            if (e.code().value != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) throw;
+            Wh_Log(L"[Mawaqit][Notifications] No sender settings entry yet; attempting toast");
+        }
+        stage = L"build toast content";
+        winrt::Windows::Data::Xml::Dom::XmlDocument xml;
+        xml.LoadXml(L"<toast activationType='protocol' launch='ms-settings:notifications'>"
+                    L"<visual><binding template='ToastGeneric'><text/><text/></binding></visual></toast>");
+        auto texts = xml.GetElementsByTagName(L"text");
+        texts.Item(0).AppendChild(xml.CreateTextNode(title));
+        texts.Item(1).AppendChild(xml.CreateTextNode(body));
+        stage = L"show toast";
+        notifier.Show(ToastNotification(xml));
+        Wh_Log(L"[Mawaqit][Notifications] Windows accepted toast submission");
+        return true;
+    }
+    catch (const winrt::hresult_error &e)
+    {
+        Wh_Log(L"[Mawaqit][Notifications] %ls failed (0x%08X): %ls",
+               stage, static_cast<unsigned>(e.code().value), e.message().c_str());
+    }
+    catch (...) { Wh_Log(L"[Mawaqit][Notifications] %ls failed", stage); }
+    return false;
+}
+
+struct PendingPrayerToast
+{
+    size_t index;
+    long long day;
+    int minute;
+    std::wstring title, body;
+};
+static std::mutex g_prayerToastLock;
+static std::vector<PendingPrayerToast> g_pendingPrayerToasts;
+
+// Called by the countdown worker after the synchronous XAML dispatch returns.
+static void DeliverPendingPrayerToasts()
+{
+    std::vector<PendingPrayerToast> pending;
+    {
+        const std::lock_guard guard(g_prayerToastLock);
+        pending.swap(g_pendingPrayerToasts);
+    }
+    if (pending.empty()) return;
+    try
+    {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        struct ApartmentScope { ~ApartmentScope() { winrt::uninit_apartment(); } } apartment;
+        for (const auto &toast : pending)
+        {
+            SYSTEMTIME now{};
+            GetLocalTime(&now);
+            if (CalendarDay(now) != toast.day || now.wHour * 60 + now.wMinute != toast.minute)
+                continue;
+            if (SendPrayerToast(toast.title, toast.body))
+                Wh_SetIntValue(kDeliveredPrayerKeys[toast.index], static_cast<int>(toast.day));
+        }
+    }
+    catch (const winrt::hresult_error &e)
+    {
+        Wh_Log(L"[Mawaqit][Notifications] Could not initialize toast worker: %ls", e.message().c_str());
+    }
+}
+
+static void CheckPrayerNotifications()
+{
+    if (!g_prayerNotifications) return;
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    // Accept the entire scheduled minute. Clock changes and UI stalls can
+    // skip its first few seconds; never replay a prayer from an earlier minute.
+    const auto day = CalendarDay(now);
+    if (!day || day != g_scheduleCalendarDay) return;
+    const int minute = now.wHour * 60 + now.wMinute;
+    static long long observedDay[5]{};
+    static int observedMinute[5]{};
+    static long long attemptedDay[5]{};
+    for (size_t i = 0; i < g_today.size() && i < ARRAYSIZE(kDeliveredPrayerKeys); ++i)
+    {
+        if (g_today[i].minute != minute) continue;
+        const unsigned muted = Wh_GetIntValue(kMutedPrayersKey, 0);
+        const int delivered = Wh_GetIntValue(kDeliveredPrayerKeys[i], 0);
+        const bool silenced = (muted & (1u << i)) != 0;
+        const bool duplicate = attemptedDay[i] >= day || delivered >= day;
+        if (observedDay[i] != day || observedMinute[i] != minute)
+        {
+            observedDay[i] = day;
+            observedMinute[i] = minute;
+            Wh_Log(L"[Mawaqit][Notifications] Scheduled %ls at %02u:%02u:%02u: %ls (day=%lld, last delivered=%d)",
+                   kNames[i], static_cast<unsigned>(now.wHour), static_cast<unsigned>(now.wMinute),
+                   static_cast<unsigned>(now.wSecond), silenced ? L"muted" :
+                   duplicate ? L"already handled" : L"queued", day, delivered);
+        }
+        if (silenced || duplicate) continue;
+        attemptedDay[i] = day;
+        const auto title = localization::Format(L"notifications.prayer-time", L"Time for {prayer}",
+                                                {{L"{prayer}", localization::Text(kNames[i])}});
+        const std::lock_guard guard(g_prayerToastLock);
+        g_pendingPrayerToasts.push_back({i, day, minute, title, FormatClockTime(minute) + L" · " + g_mosqueName});
+    }
+}
+
 static void UpdateCountdown()
 {
     SYSTEMTIME now;
     GetLocalTime(&now);
     LoadSchedule(now);
+    g_livePrayerDay = g_scheduleCalendarDay;
+    g_gracePrayerIndex = -1;
+    g_countdownSeconds = -1;
+    g_prayerStatus = PrayerStatus::None;
     g_iqamahSuffix.clear();
+    g_prayerLabelWithoutTime.clear();
+    g_prayerClockTime.clear();
     if (g_today.empty())
     {
         g_label = L"Schedule unavailable";
@@ -2282,60 +4772,64 @@ static void UpdateCountdown()
         return;
     }
     int nowSec = now.wHour * 3600 + now.wMinute * 60 + now.wSecond;
+    auto publishNow = [&](const Prayer &prayer, long long day) {
+        g_livePrayerDay = day;
+        g_prayerLabelWithoutTime = prayer.name;
+        g_prayerClockTime = FormatClockTime((prayer.minute + std::max(0, prayer.iqamahDelay)) % 1440);
+        g_label = prayer.name + L"  " + g_prayerClockTime;
+        g_prayerStatus = PrayerStatus::Now;
+        g_countdown = L"Now";
+    };
+    // A late Isha can still be in its Now period after midnight, but
+    // cannot override today's Fajr once it begins.
+    if (g_yesterday.size() == 5)
+    {
+        const auto &isha = g_yesterday.back();
+        const int end = PrayerNowEndMinute(isha, 1440 + g_today.front().minute);
+        if (1440 * 60 + nowSec < end * 60)
+        {
+            publishNow(isha, g_scheduleCalendarDay - 1);
+            return;
+        }
+    }
+    for (size_t i = 0; i < g_today.size(); ++i)
+    {
+        const auto &prayer = g_today[i];
+        const int nextAdhan = i + 1 < g_today.size() ? g_today[i + 1].minute :
+                              !g_tomorrow.empty() ? 1440 + g_tomorrow.front().minute : 2880;
+        if (nowSec >= prayer.minute * 60 && nowSec < PrayerNowEndMinute(prayer, nextAdhan) * 60)
+        {
+            publishNow(prayer, g_scheduleCalendarDay);
+            return;
+        }
+    }
     if (g_showFajrWindowCountdown && g_shuruqMinute >= 0 && !g_today.empty() && nowSec >= g_today.front().minute * 60 &&
         nowSec < g_shuruqMinute * 60)
     {
         int sec = g_shuruqMinute * 60 - nowSec;
         wchar_t label[80], count[32];
-        swprintf(label, 80, L"Fajr ends at %ls", FormatClockTime(g_shuruqMinute).c_str());
+        g_prayerLabelWithoutTime = L"Fajr ends";
+        g_prayerClockTime = FormatClockTime(g_shuruqMinute);
+        swprintf(label, 80, L"Fajr ends at %ls", g_prayerClockTime.c_str());
         swprintf(count, 32, L"-%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60);
         g_label = label;
+        g_countdownSeconds = sec;
         g_countdown = count;
         return;
     }
-    // After midnight, yesterday's Isha may still be awaiting its scheduled Iqamah.
-    // Use only the cached source schedule; never synthesize a missing Iqamah.
-    if (g_yesterday.size() == 5)
+    const auto today = CalendarDay(now);
+    if (g_enablePopup && g_prayerTrackerEnabled && today == g_scheduleCalendarDay)
     {
-        const auto &isha = g_yesterday.back();
-        if (isha.iqamahDelay > 0)
+        RefreshPrayerMarks(today);
+        g_gracePrayerIndex = RecentUncheckedPrayer(g_today, nowSec / 60, PrayerMarksForDay(today));
+        if (g_gracePrayerIndex >= 0)
         {
-            int adhanSec = isha.minute * 60;
-            int iqamahSec = adhanSec + isha.iqamahDelay * 60;
-            int nextAdhanSec = 86400 + g_today.front().minute * 60;
-            iqamahSec = std::min(iqamahSec, nextAdhanSec);
-            int currentSec = 86400 + nowSec;
-            if (iqamahSec > 86400 && currentSec < iqamahSec)
-            {
-                int iqamahMinute = (isha.minute + isha.iqamahDelay) % 1440;
-                wchar_t label[80];
-                swprintf(label, 80, L"%ls  %ls", isha.name.c_str(), FormatClockTime(iqamahMinute).c_str());
-                g_label = label;
-                g_countdown = L"--:--";
-                return;
-            }
-        }
-    }
-    // Keep the current prayer active from its Adhan until its scheduled Iqamah.
-    // This is schedule-driven and independent of the Iqamah display preference.
-    // Missing/invalid Iqamah data preserves the existing Adhan-to-Adhan behavior.
-    for (size_t i = 0; i < g_today.size(); ++i)
-    {
-        const auto &p = g_today[i];
-        if (p.iqamahDelay <= 0)
-            continue;
-        int adhanSec = p.minute * 60;
-        int iqamahSec = adhanSec + p.iqamahDelay * 60;
-        // Do not keep a prayer active past the following scheduled Adhan.
-        if (i + 1 < g_today.size())
-            iqamahSec = std::min(iqamahSec, g_today[i + 1].minute * 60);
-        if (nowSec >= adhanSec && nowSec < iqamahSec)
-        {
-            int iqamahMinute = (p.minute + p.iqamahDelay) % 1440;
-            wchar_t label[80];
-            swprintf(label, 80, L"%ls  %ls", p.name.c_str(), FormatClockTime(iqamahMinute).c_str());
-            g_label = label;
-            g_countdown = L"--:--";
+            const auto &p = g_today[g_gracePrayerIndex];
+            g_prayerLabelWithoutTime = p.name;
+            g_prayerClockTime = FormatClockTime(p.minute);
+            g_label = p.name + L"  " + g_prayerClockTime;
+            g_prayerStatus = PrayerStatus::Passed;
+            g_countdown = L"Time passed";
             return;
         }
     }
@@ -2345,9 +4839,12 @@ static void UpdateCountdown()
         if (sec > 0)
         {
             wchar_t label[80], count[32];
-            swprintf(label, 80, L"%ls  %ls", p.name.c_str(), FormatClockTime(p.minute).c_str());
+            g_prayerLabelWithoutTime = p.name;
+            g_prayerClockTime = FormatClockTime(p.minute);
+            swprintf(label, 80, L"%ls  %ls", p.name.c_str(), g_prayerClockTime.c_str());
             swprintf(count, 32, L"-%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60);
             g_label = label;
+            g_countdownSeconds = sec;
             g_countdown = count;
             g_iqamahSuffix = IqamahSuffix(p);
             return;
@@ -2355,12 +4852,16 @@ static void UpdateCountdown()
     }
     if (!g_tomorrow.empty())
     {
+        g_livePrayerDay = g_scheduleCalendarDay + 1;
         const auto &p = g_tomorrow.front();
         int sec = 86400 - nowSec + p.minute * 60;
         wchar_t label[80], count[32];
-        swprintf(label, 80, L"%ls  %ls", p.name.c_str(), FormatClockTime(p.minute).c_str());
+        g_prayerLabelWithoutTime = p.name;
+        g_prayerClockTime = FormatClockTime(p.minute);
+        swprintf(label, 80, L"%ls  %ls", p.name.c_str(), g_prayerClockTime.c_str());
         swprintf(count, 32, L"-%d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60);
         g_label = label;
+        g_countdownSeconds = sec;
         g_countdown = count;
         g_iqamahSuffix = IqamahSuffix(p);
     }
@@ -2416,11 +4917,14 @@ static int g_pillBorderOpacity = 20;
 static std::wstring g_popupBackgroundStyle = L"follow-pill";
 static int g_popupBackgroundOpacity = -1;
 static bool g_popupShowBorder = true, g_popupShowSeparators = true;
+enum class FooterCountdownFormat { Compact, ShortUnits, FullWords };
+static FooterCountdownFormat g_footerCountdownFormat = FooterCountdownFormat::Compact;
 static bool g_popupTextShadow = false;
 static bool g_popupShowNextPrayerAccent = false;
 static bool g_popupShowNextPrayerBorder = false;
 static bool g_popupBoldNextPrayer = false;
 static bool g_popupShowPrayerIcons = false;
+static std::wstring g_popupPrayerIconStyle = L"prayer-period";
 static int g_popupNextPrayerAccentOpacity = 20;
 static int g_popupScale = 100;
 static std::wstring g_popupLayout = L"floating";
@@ -2718,55 +5222,59 @@ static COLORREF WindowsAccentColor()
 // Resolve appearance without changing the user's selected theme setting.
 // Only established light/dark pairs switch; all other presets stay fixed.
 // Emberveil Midnight is intentionally exempt, even in Windows Light mode.
-static const std::wstring &EffectiveTheme()
+static const std::wstring &ResolveEffectiveTheme(const std::wstring& theme, bool automatic)
 {
-    if (!g_dynamicLightDarkMode)
-        return g_theme;
+    if (!automatic)
+        return theme;
     const bool light = WindowsSystemLightMode();
-    if (g_theme == L"monochrome")
+    if (theme == L"monochrome")
     {
         static const std::wstring dark = L"monochrome", day = L"monochrome-light";
         return light ? day : dark;
     }
-    if (g_theme == L"catppuccin" || g_theme == L"catppuccin-latte")
+    if (theme == L"catppuccin" || theme == L"catppuccin-latte")
     {
         static const std::wstring dark = L"catppuccin", day = L"catppuccin-latte";
         return light ? day : dark;
     }
-    if (g_theme == L"emberveil" || g_theme == L"emberveil-daybreak")
+    if (theme == L"emberveil" || theme == L"emberveil-daybreak")
     {
         static const std::wstring dark = L"emberveil", day = L"emberveil-daybreak";
         return light ? day : dark;
     }
-    if (g_theme == L"dracula" || g_theme == L"dracula-light")
+    if (theme == L"dracula" || theme == L"dracula-light")
     {
         static const std::wstring dark = L"dracula", day = L"dracula-light";
         return light ? day : dark;
     }
-    if (g_theme == L"nord" || g_theme == L"nord-light")
+    if (theme == L"nord" || theme == L"nord-light")
     {
         static const std::wstring dark = L"nord", day = L"nord-light";
         return light ? day : dark;
     }
-    if (g_theme == L"gruvbox" || g_theme == L"gruvbox-light")
+    if (theme == L"gruvbox" || theme == L"gruvbox-light")
     {
         static const std::wstring dark = L"gruvbox", day = L"gruvbox-light";
         return light ? day : dark;
     }
-    if (g_theme == L"tokyo-night" || g_theme == L"tokyo-night-day")
+    if (theme == L"tokyo-night" || theme == L"tokyo-night-day")
     {
         static const std::wstring dark = L"tokyo-night", day = L"tokyo-night-day";
         return light ? day : dark;
     }
-    if (g_theme == L"solarized-dark" || g_theme == L"solarized-light")
+    if (theme == L"solarized-dark" || theme == L"solarized-light")
     {
         static const std::wstring dark = L"solarized-dark", day = L"solarized-light";
         return light ? day : dark;
     }
-    return g_theme;
+    return theme;
+}
+static const std::wstring &EffectiveTheme()
+{
+    return ResolveEffectiveTheme(g_theme,g_dynamicLightDarkMode);
 }
 
-static PillPalette ResolvePillPaletteBase(const std::wstring &theme)
+static PillPalette ResolvePillPaletteBase(const std::wstring &theme, bool overrides = true, int transparent = -1)
 {
     if (theme == L"monochrome")
         return {Rgb(0x202020), Rgb(0xF4F4F4), Rgb(0xD0D0D0), Rgb(0xB8B8B8)};
@@ -2821,15 +5329,15 @@ static PillPalette ResolvePillPaletteBase(const std::wstring &theme)
     if (theme == L"one-dark")
         return {Rgb(0x282C34), Rgb(0xABB2BF), Rgb(0x61AFEF), Rgb(0x7F848E)};
     if (theme == L"custom")
-        return {Rgb(ReadCustomHex(L"ThemeColorOverrides.Pill.Background", 0x211E32)),
-                Rgb(ReadCustomHex(L"ThemeColorOverrides.Pill.Text", 0xF5E6C8)),
-                Rgb(ReadCustomHex(L"ThemeColorOverrides.Pill.Countdown", 0xFFBC5E)),
-                Rgb(ReadCustomHex(L"ThemeColorOverrides.Pill.Separator", 0xB8A98A))};
+        return {Rgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Pill.Background", 0x211E32) : 0x211E32)),
+                Rgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Pill.Text", 0xF5E6C8) : 0xF5E6C8)),
+                Rgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Pill.Countdown", 0xFFBC5E) : 0xFFBC5E)),
+                Rgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Pill.Separator", 0xB8A98A) : 0xB8A98A))};
     COLORREF c = WindowsAccentColor();
     auto accent = winrt::Windows::UI::Color{255, GetRValue(c), GetGValue(c), GetBValue(c)};
     // Windows/System Default: accent-colored pill with a contrasting foreground.
     // Preserve the previous transparent-pill treatment when no background is drawn.
-    if (g_backgroundStyle == L"transparent" || g_backgroundOpacity == 0)
+    if (transparent < 0 ? (g_backgroundStyle == L"transparent" || g_backgroundOpacity == 0) : transparent != 0)
     {
         if (WindowsSystemLightMode())
             return {Rgb(0xF2F2F2), Rgb(0x202020), accent, Rgb(0x666666)};
@@ -2853,7 +5361,8 @@ static PillPalette ResolvePillPalette(const std::wstring &theme)
         palette.separator = Rgb(rgb);
     return palette;
 }
-static bool g_showNext = true, g_enablePopup = true;
+static bool g_showNext = true;
+static bool g_showNextPrayerTime = true;
 static std::wstring g_nextPrayerDisplay = L"name";
 static std::wstring g_nextPrayerIconStyle = L"prayer-period";
 static std::wstring g_primaryRenderedPrayerIcon;
@@ -2864,6 +5373,7 @@ static int g_hoverOpenDelayMs = 500;
 static int g_hoverCloseDelayMs = 500;
 // Accessed only from the taskbar UI thread (the popup is created on that thread).
 static bool g_hoverPopupActive = false;
+static HWND g_pillMenuHost{};
 static ULONGLONG g_hoverOutsideSince = 0;
 static std::wstring g_mosque = L"al-haram-makkah-saudi-arabia";
 static int g_refreshHours = 168;
@@ -2885,6 +5395,9 @@ static winrt::event_token g_tapToken{};
 static bool g_tapRegistered = false;
 static winrt::event_token g_hoverToken{};
 static bool g_hoverRegistered = false;
+static void OpenNativeSettings();
+static winrt::event_token g_settingsTapToken{};
+static bool g_settingsTapRegistered{};
 static winrt::event_token g_hoverExitToken{}, g_hoverPressToken{};
 static bool g_hoverExitRegistered = false, g_hoverPressRegistered = false;
 
@@ -2899,91 +5412,91 @@ struct PopupColors
 {
     COLORREF bg, border, text, muted, rule, footer;
 };
-static PopupColors PopupThemeBase()
+static PopupColors PopupThemeBase(const std::wstring& theme, bool overrides = true)
 {
-    if (EffectiveTheme() == L"monochrome")
+    if (theme == L"monochrome")
         return {PopupRgb(0x202020), PopupRgb(0xD0D0D0), PopupRgb(0xF4F4F4),
                 PopupRgb(0xB8B8B8), PopupRgb(0x505050), PopupRgb(0xD0D0D0)};
-    if (EffectiveTheme() == L"monochrome-light")
+    if (theme == L"monochrome-light")
         return {PopupRgb(0xF2F2F2), PopupRgb(0x404040), PopupRgb(0x202020),
                 PopupRgb(0x666666), PopupRgb(0xD0D0D0), PopupRgb(0x404040)};
-    if (EffectiveTheme() == L"custom")
-        return {PopupRgb(ReadCustomHex(L"ThemeColorOverrides.Popup.Background", 0x1D1D2D)),
-                PopupRgb(ReadCustomHex(L"ThemeColorOverrides.Popup.Border", 0x3B3B58)),
-                PopupRgb(ReadCustomHex(L"ThemeColorOverrides.Popup.Text", 0xD3D0E8)),
-                PopupRgb(ReadCustomHex(L"ThemeColorOverrides.Popup.Muted", 0xB8B3D1)),
-                PopupRgb(ReadCustomHex(L"ThemeColorOverrides.Popup.Rule", 0x424158)),
-                PopupRgb(ReadCustomHex(L"ThemeColorOverrides.Popup.Footer", 0xA29DBB))};
-    if (EffectiveTheme() == L"traditional")
+    if (theme == L"custom")
+        return {PopupRgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Popup.Background", 0x1D1D2D) : 0x1D1D2D)),
+                PopupRgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Popup.Border", 0x3B3B58) : 0x3B3B58)),
+                PopupRgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Popup.Text", 0xD3D0E8) : 0xD3D0E8)),
+                PopupRgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Popup.Muted", 0xB8B3D1) : 0xB8B3D1)),
+                PopupRgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Popup.Rule", 0x424158) : 0x424158)),
+                PopupRgb((overrides ? ReadCustomHex(L"ThemeColorOverrides.Popup.Footer", 0xA29DBB) : 0xA29DBB))};
+    if (theme == L"traditional")
         return {PopupRgb(0x102F29), PopupRgb(0x527361), PopupRgb(0xF5EAD3),
                 PopupRgb(0xC9B789), PopupRgb(0x527361), PopupRgb(0xE4C784)};
-    if (EffectiveTheme() == L"catppuccin")
+    if (theme == L"catppuccin")
         return {PopupRgb(0x302D47), PopupRgb(0x58536F), PopupRgb(0xCDD6F4),
                 PopupRgb(0xA6ADC8), PopupRgb(0x58536F), PopupRgb(0xB4BEFE)};
-    if (EffectiveTheme() == L"emberveil")
+    if (theme == L"emberveil")
         return {PopupRgb(0x171B20), PopupRgb(0x212832), PopupRgb(0xF5E6C8),
                 PopupRgb(0xF5E6C8), PopupRgb(0x212832), PopupRgb(0xD9A441)};
-    if (EffectiveTheme() == L"emberveil-midnight")
+    if (theme == L"emberveil-midnight")
         return {PopupRgb(0x101418), PopupRgb(0x353A3E), PopupRgb(0xF5E6C8),
                 PopupRgb(0xB8A98A), PopupRgb(0x353A3E), PopupRgb(0xFFBC5E)};
-    if (EffectiveTheme() == L"emberveil-daybreak")
+    if (theme == L"emberveil-daybreak")
         return {PopupRgb(0xF5E6C8), PopupRgb(0xE2CFA8), PopupRgb(0x1A1F26),
                 PopupRgb(0x6F624F), PopupRgb(0xE2CFA8), PopupRgb(0xB87924)};
-    if (EffectiveTheme() == L"emerald-mosque")
+    if (theme == L"emerald-mosque")
         return {PopupRgb(0x102B27), PopupRgb(0x386057), PopupRgb(0xF3E8CF),
                 PopupRgb(0xB6C9BD), PopupRgb(0x386057), PopupRgb(0xD4AF70)};
-    if (EffectiveTheme() == L"catppuccin-latte")
+    if (theme == L"catppuccin-latte")
         return {PopupRgb(0xEFF1F5), PopupRgb(0xDCE0E8), PopupRgb(0x4C4F69),
                 PopupRgb(0x6C6F85), PopupRgb(0xDCE0E8), PopupRgb(0x8839EF)};
-    if (EffectiveTheme() == L"dracula-light")
+    if (theme == L"dracula-light")
         return {PopupRgb(0xF8F7FC), PopupRgb(0xDCD6E9), PopupRgb(0x292537),
                 PopupRgb(0x655D77), PopupRgb(0xDCD6E9), PopupRgb(0x7545B5)};
-    if (EffectiveTheme() == L"nord-light")
+    if (theme == L"nord-light")
         return {PopupRgb(0xECEFF4), PopupRgb(0xD8DEE9), PopupRgb(0x2E3440),
                 PopupRgb(0x4C566A), PopupRgb(0xD8DEE9), PopupRgb(0x3B668B)};
-    if (EffectiveTheme() == L"gruvbox-light")
+    if (theme == L"gruvbox-light")
         return {PopupRgb(0xFBF1C7), PopupRgb(0xD5C4A1), PopupRgb(0x3C3836),
                 PopupRgb(0x665C54), PopupRgb(0xD5C4A1), PopupRgb(0x9D0006)};
-    if (EffectiveTheme() == L"tokyo-night-day")
+    if (theme == L"tokyo-night-day")
         return {PopupRgb(0xE1E2E7), PopupRgb(0xC4C8DA), PopupRgb(0x343B58),
                 PopupRgb(0x61709A), PopupRgb(0xC4C8DA), PopupRgb(0x2959AA)};
-    if (EffectiveTheme() == L"dracula")
+    if (theme == L"dracula")
         return {PopupRgb(0x282A36), PopupRgb(0x44475A), PopupRgb(0xF8F8F2),
                 PopupRgb(0xBFBFD0), PopupRgb(0x44475A), PopupRgb(0xBD93F9)};
-    if (EffectiveTheme() == L"nord")
+    if (theme == L"nord")
         return {PopupRgb(0x2E3440), PopupRgb(0x4C566A), PopupRgb(0xECEFF4),
                 PopupRgb(0xD8DEE9), PopupRgb(0x4C566A), PopupRgb(0x88C0D0)};
-    if (EffectiveTheme() == L"gruvbox")
+    if (theme == L"gruvbox")
         return {PopupRgb(0x282828), PopupRgb(0x504945), PopupRgb(0xEBDBB2),
                 PopupRgb(0xA89984), PopupRgb(0x504945), PopupRgb(0xFABD2F)};
-    if (EffectiveTheme() == L"tokyo-night")
+    if (theme == L"tokyo-night")
         return {PopupRgb(0x1A1B26), PopupRgb(0x414868), PopupRgb(0xC0CAF5),
                 PopupRgb(0xA9B1D6), PopupRgb(0x414868), PopupRgb(0x7AA2F7)};
-    if (EffectiveTheme() == L"solarized-dark")
+    if (theme == L"solarized-dark")
         return {PopupRgb(0x002B36), PopupRgb(0x586E75), PopupRgb(0x93A1A1),
                 PopupRgb(0x839496), PopupRgb(0x586E75), PopupRgb(0xB58900)};
-    if (EffectiveTheme() == L"solarized-light")
+    if (theme == L"solarized-light")
         return {PopupRgb(0xFDF6E3), PopupRgb(0xEEE8D5), PopupRgb(0x586E75),
                 PopupRgb(0x657B83), PopupRgb(0x93A1A1), PopupRgb(0x268BD2)};
-    if (EffectiveTheme() == L"rose-pine")
+    if (theme == L"rose-pine")
         return {PopupRgb(0x191724), PopupRgb(0x403B50), PopupRgb(0xE0DEF4),
                 PopupRgb(0x908CAA), PopupRgb(0x403B50), PopupRgb(0xF6C177)};
-    if (EffectiveTheme() == L"everforest")
+    if (theme == L"everforest")
         return {PopupRgb(0x2D353B), PopupRgb(0x475258), PopupRgb(0xD3C6AA),
                 PopupRgb(0x9DA9A0), PopupRgb(0x475258), PopupRgb(0xDBBC7F)};
-    if (EffectiveTheme() == L"synthwave-84")
+    if (theme == L"synthwave-84")
         return {PopupRgb(kSynthWave.background), PopupRgb(kSynthWave.primary), PopupRgb(kSynthWave.text),
                 PopupRgb(kSynthWave.muted),      PopupRgb(kSynthWave.surface), PopupRgb(kSynthWave.secondary)};
-    if (EffectiveTheme() == L"flexoki")
+    if (theme == L"flexoki")
         return {PopupRgb(0xFFFCF0), PopupRgb(0xDAD8CE), PopupRgb(0x100F0F),
                 PopupRgb(0x6F6E69), PopupRgb(0xDAD8CE), PopupRgb(0x205EA6)};
-    if (EffectiveTheme() == L"kanagawa")
+    if (theme == L"kanagawa")
         return {PopupRgb(0x1F1F28), PopupRgb(0x54546D), PopupRgb(0xDCD7BA),
                 PopupRgb(0xC8C093), PopupRgb(0x54546D), PopupRgb(0xE6C384)};
-    if (EffectiveTheme() == L"ayu")
+    if (theme == L"ayu")
         return {PopupRgb(0x0B0F14), PopupRgb(0x39424C), PopupRgb(0xE6E1CF),
                 PopupRgb(0xA6A39B), PopupRgb(0x39424C), PopupRgb(0x59C2FF)};
-    if (EffectiveTheme() == L"one-dark")
+    if (theme == L"one-dark")
         return {PopupRgb(0x282C34), PopupRgb(0x4B5263), PopupRgb(0xABB2BF),
                 PopupRgb(0x9DA5B4), PopupRgb(0x4B5263), PopupRgb(0x98C379)};
     // The popup is a taskbar flyout: follow Windows/taskbar mode, not app mode.
@@ -3007,7 +5520,7 @@ static void InvalidatePopupPaletteCache()
 }
 static PopupColors PopupThemeUncached()
 {
-    auto colors = PopupThemeBase();
+    auto colors = PopupThemeBase(EffectiveTheme());
     colors.bg = OverridePopupColor(L"ThemeColorOverrides.Popup.Background", colors.bg);
     colors.border = OverridePopupColor(L"ThemeColorOverrides.Popup.Border", colors.border);
     colors.text = OverridePopupColor(L"ThemeColorOverrides.Popup.Text", colors.text);
@@ -3045,6 +5558,9 @@ static PopupColors PopupTheme()
 }
 // Use the existing per-pixel alpha renderer for translucent Solid and genuine
 // Transparent. Foreground text and decorative elements remain visible.
+// Multiplies the existing popup material alpha during Fade / Scale & Fade.
+static double g_popupFrameOpacity = 1.0;
+
 static bool PopupUsesLayeredAlpha()
 {
     return (PopupMaterial() == L"solid" || PopupMaterial() == L"transparent") && PopupOpacity() < 100;
@@ -3181,7 +5697,9 @@ static int PopupLogicalWidth()
     // Reserve additional room for the AM/PM suffix in the schedule columns.
     // Both the font size and the final popup zoom/DPI scaling are respected.
     const int suffixWidth = g_use12HourTime && g_showAmPm ? g_popupFontSize * 3 : 0;
-    return 270 + PopupTextGrowth() * 14 + suffixWidth;
+    const int footerWidth = g_footerCountdownFormat == FooterCountdownFormat::FullWords ? 28 : 0;
+    return 270 + PopupTextGrowth() * 14 + suffixWidth + footerWidth +
+           (g_prayerNotifications ? kBellColumn : 0);
 }
 
 static int PopupRowPitch()
@@ -3223,34 +5741,84 @@ static int PopupMosqueNameHeight()
 struct PopupGeometry
 {
     int nameHeight;
+    int hijriTop;
+    int dateTop;
     int topRule;
     int firstRow;
     int bottomRule;
     int height;
 };
 
+static long long g_popupCalendarDay{};
+
+static std::wstring PopupHijriMode()
+{
+    AcquireSRWLockShared(&g_settingsLock);
+    auto mode = g_popupHijriMode;
+    ReleaseSRWLockShared(&g_settingsLock);
+    return mode;
+}
+
+static std::wstring PopupHijriDate(const SYSTEMTIME &date)
+{
+    const auto mode = PopupHijriMode();
+    if (!g_hasHijriMetadata || mode == L"off") return {};
+    auto hijri = HijriForDate(date, g_mosqueHijriAdjustment);
+    return mode == L"numeric" ? std::move(hijri.second) : std::move(hijri.first);
+}
+
+static std::wstring FormatFooterDuration(int totalSeconds, FooterCountdownFormat format)
+{
+    const int hours = totalSeconds / 3600;
+    const int minutes = (totalSeconds / 60) % 60;
+    const int seconds = totalSeconds % 60;
+    if (format == FooterCountdownFormat::Compact)
+    {
+        wchar_t value[32]{};
+        swprintf(value, 32, L"%d:%02d:%02d", hours, minutes, seconds);
+        return value;
+    }
+    const bool full = format == FooterCountdownFormat::FullWords;
+    std::vector<std::wstring> units;
+    auto append = [&](int count, PCWSTR abbreviation, PCWSTR singular) {
+        auto value = std::to_wstring(count);
+        if (full)
+        {
+            value += L" ";
+            const auto plural = std::wstring(singular) + L"s";
+            value += localization::Text(count == 1 ? std::wstring(singular) : plural);
+        }
+        else value += localization::Text(abbreviation);
+        units.push_back(std::move(value));
+    };
+    if (hours) append(hours, L"h", L"hour");
+    if (minutes) append(minutes, L"m", L"minute");
+    if (seconds || units.empty()) append(seconds, L"s", L"second");
+    std::wstring value = units.front();
+    for (size_t i = 1; i < units.size(); ++i)
+        value += (full ? (i + 1 == units.size() ? localization::Text(L" and ") : L", ") : L" ") + units[i];
+    return value;
+}
+
+static int PopupFooterExtraHeight()
+{
+    return g_footerCountdownFormat == FooterCountdownFormat::FullWords ? 20 + PopupTextGrowth() : 0;
+}
+
 static PopupGeometry GetPopupGeometry()
 {
-    constexpr int nameTop = 12;
-    constexpr int headerGap = 18;
-    constexpr int rowGap = 18;
+    const int growth = PopupTextGrowth();
     const int rowHeight = PopupRowPitch();
-    // Optical balance: reduce excess space below the final prayer row.
-    // Preserve row pitch, highlighted-row geometry, header and footer spacing.
     constexpr int scheduleBottomGap = 8;
-    const int footerHeight = 42 + PopupTextGrowth();
+    const int footerHeight = 42 + growth + PopupFooterExtraHeight();
     PopupGeometry layout{};
     layout.nameHeight = PopupMosqueNameHeight();
-    // GDI's measured rectangle includes extra font leading for wrapped lines.
-    // Compensate optically without changing the single-line header spacing.
-    // Keep a minimum gap for long names (up to five lines).
-    const int headerLineHeight = 18 + PopupTextGrowth();
-    const int estimatedLines = std::clamp((layout.nameHeight + headerLineHeight - 1) / headerLineHeight, 1, 5);
-    const int opticalHeaderGap = std::max(8, headerGap - 4 * (estimatedLines - 1));
-    const bool hijri = !PopupHijriDate().empty();
-    layout.topRule = nameTop + layout.nameHeight + (hijri ? 22 + PopupTextGrowth() : 0) + opticalHeaderGap;
-    layout.firstRow = layout.topRule + rowGap;
-    const int optionalRows = g_showFajrWindowCountdown ? 1 + (g_imsakMinute >= 0 ? 1 : 0) : 0;
+    layout.hijriTop = 12 + layout.nameHeight + 4;
+    layout.dateTop = layout.hijriTop + (PopupHijriMode() == L"off" ? 0 : 22 + growth);
+    layout.topRule = layout.dateTop + 29 + growth;
+    layout.firstRow = layout.topRule + 12;
+    const int optionalRows = g_showFajrWindowCountdown ? 1 +
+        (g_imsakMinute >= 0 || g_yesterdayImsak >= 0 || g_tomorrowImsak >= 0 ? 1 : 0) : 0;
     layout.bottomRule = layout.firstRow + (5 + optionalRows) * rowHeight + scheduleBottomGap;
     layout.height = layout.bottomRule + footerHeight;
     return layout;
@@ -3261,11 +5829,300 @@ static int PopupLogicalHeight()
     return GetPopupGeometry().height;
 }
 
+static bool g_popupSettingsHovered = false;
+static int g_popupDayHovered = 0;
+static constexpr int kFooterActionsHeight = 42;
+static constexpr UINT_PTR kFooterActionsTimer = 4;
+static int g_footerActionsVisible = 0;
+static int g_footerActionHovered = 0;
+static int g_footerKeyboardFocus = -1; // 0: chevron, 1: settings, 2: refresh
+static ULONGLONG g_footerLastInside = 0;
+static ULONGLONG g_footerLastFrame = 0;
+static HWND g_footerTooltip{};
+static bool RequestPrayerTimesRefresh();
+
+static int PopupDisplayedLogicalHeight()
+{
+    return PopupLogicalHeight() + g_footerActionsVisible;
+}
+
+static RECT FooterActionRect(int action)
+{
+    const int center = PopupLogicalWidth() / 2;
+    const int left = center + (action == 1 ? -46 : 4);
+    const int top = PopupLogicalHeight() + 5;
+    return RECT{left, top, left + 42, top + 32};
+}
+
+static RECT PopupSettingsRect()
+{
+    const int top = GetPopupGeometry().bottomRule + 8;
+    const int right = PopupLogicalWidth() - 12;
+    return RECT{right - 26, top, right, top + 24 + PopupTextGrowth()};
+}
+
+static RECT PopupDayButton(const PopupGeometry &layout, int direction)
+{
+    const int width = PopupLogicalWidth();
+    const int left = width - (direction < 0 ? 68 : 40);
+    return RECT{left, layout.dateTop, left + 28, layout.dateTop + 26 + PopupTextGrowth()};
+}
+
+static bool PopupDayEnabled(int direction, long long today)
+{
+    const auto selected = std::clamp(g_popupCalendarDay ? g_popupCalendarDay : today, today - 1, today + 1);
+    return direction < 0 ? selected > today - 1 : selected < today + 1;
+}
+
+static bool PopupRectHit(HWND hwnd, LPARAM position, const RECT &button)
+{
+    RECT client{};
+    GetClientRect(hwnd, &client);
+    if (client.right <= 0 || client.bottom <= 0) return false;
+    const POINT logical{
+        MulDiv(static_cast<short>(LOWORD(position)), PopupLogicalWidth(), client.right),
+        MulDiv(static_cast<short>(HIWORD(position)), PopupDisplayedLogicalHeight(), client.bottom)};
+    return PtInRect(&button, logical) != FALSE;
+}
+
+// One bit per prayer, keyed by local civil date. Taskbar UI thread only.
+using PrayerMarks = std::map<long long, unsigned>;
+static PrayerMarks g_prayerMarks;
+static long long g_prayerMarksDay{};
+static int g_popupPrayerHovered = -1;
+static bool PopupMotionAllowed();
+static constexpr UINT_PTR kPrayerIconTimer = 3;
+struct PrayerIconMotion
+{
+    double progress{};
+    ULONGLONG updated{};
+    bool towardCheckbox{};
+};
+static PrayerIconMotion g_prayerIconMotion[5]{};
+static bool g_prayerIconTimerRunning{};
+
+static void ResetPrayerIconMotion(HWND hwnd)
+{
+    if (hwnd && g_prayerIconTimerRunning) KillTimer(hwnd, kPrayerIconTimer);
+    g_prayerIconTimerRunning = false;
+    for (auto &icon : g_prayerIconMotion) icon = {};
+}
+
+static double AdvancePrayerIcon(int index, bool checkbox, ULONGLONG now, bool &animating)
+{
+    auto &motion = g_prayerIconMotion[index];
+    const double target = checkbox ? 1.0 : 0.0;
+    if (motion.progress == target)
+    {
+        motion.towardCheckbox = checkbox;
+        motion.updated = now;
+        return target;
+    }
+    if (!PopupMotionAllowed())
+    {
+        motion = {target, now, checkbox};
+        return target;
+    }
+    if (motion.towardCheckbox == checkbox)
+    {
+        const double step = (now - motion.updated) / 140.0;
+        motion.progress = std::clamp(motion.progress + (checkbox ? step : -step), 0.0, 1.0);
+    }
+    motion.towardCheckbox = checkbox;
+    motion.updated = now;
+    animating = animating || motion.progress != target;
+    return motion.progress;
+}
+
+static std::wstring PrayerMarksPath()
+{
+    auto dir = CacheDir();
+    return dir.empty() ? L"" : dir + L"\\prayer-tracker-v1.txt";
+}
+
+static bool SavePrayerMarks(const PrayerMarks &marks)
+{
+    const auto path = PrayerMarksPath();
+    if (path.empty()) return false;
+    const auto dir = path.substr(0, path.find_last_of(L'\\'));
+    if (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return false;
+    const auto temp = path + L".tmp";
+    std::ofstream out(temp.c_str(), std::ios::binary | std::ios::trunc);
+    for (const auto &[day, mask] : marks)
+        if (mask) out << day << ' ' << mask << '\n';
+    out.close();
+    if (out && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        return true;
+    DeleteFileW(temp.c_str());
+    Wh_Log(L"[Mawaqit][Tracker] Could not save local prayer marks");
+    return false;
+}
+
+static void RefreshPrayerMarks(long long today)
+{
+    if (!today || today == g_prayerMarksDay) return;
+    if (!g_prayerMarksDay)
+    {
+        const auto path = PrayerMarksPath();
+        std::ifstream in(path.c_str(), std::ios::binary);
+        long long day{};
+        unsigned mask{};
+        while (in >> day >> mask)
+            if (mask && mask <= 31) g_prayerMarks[day] = mask;
+    }
+    g_prayerMarksDay = today;
+    const auto removed = std::erase_if(g_prayerMarks, [today](const auto &entry) {
+        return entry.first < today - 1 || entry.first > today;
+    });
+    if (removed) SavePrayerMarks(g_prayerMarks);
+}
+
+static unsigned PrayerMarksForDay(long long day)
+{
+    const auto marks = g_prayerMarks.find(day);
+    return marks == g_prayerMarks.end() ? 0u : marks->second;
+}
+
+static bool PrayerCanBeMarked(long long day, long long today, int nowMinute, int prayerMinute)
+{
+    return day == today - 1 || (day == today && nowMinute >= prayerMinute);
+}
+
+// Highlight only the most recent prayer to start. Checking it clears the
+// reminder; it should not bring back a reminder for an earlier prayer.
+static int RecentUncheckedPrayer(const std::vector<Prayer> &prayers, int nowMinute, unsigned marks)
+{
+    if (g_passedReminderMinutes <= 0) return -1;
+    int recent = -1;
+    int mostRecentStart = -1;
+    for (int i = 0; i < static_cast<int>(prayers.size()) && i < 5; ++i)
+    {
+        const int start = prayers[i].minute;
+        if (start <= nowMinute && start >= mostRecentStart)
+        {
+            recent = i;
+            mostRecentStart = start;
+        }
+    }
+    if (recent < 0 || (marks & (1u << recent))) return -1;
+    const int nextAdhan = recent + 1 < static_cast<int>(prayers.size()) ? prayers[recent + 1].minute : 1440;
+    const int nowEnd = PrayerNowEndMinute(prayers[recent], nextAdhan);
+    return nowMinute >= nowEnd && nowMinute - nowEnd < g_passedReminderMinutes ? recent : -1;
+}
+
+static int PrayerTrackerHit(HWND hwnd, LPARAM position, bool iconOnly)
+{
+    if (!g_prayerTrackerEnabled) return -1;
+    const auto layout = GetPopupGeometry();
+    const auto offset = g_popupCalendarDay - g_scheduleCalendarDay;
+    const int imsak = offset == -1 ? g_yesterdayImsak : offset == 0 ? g_imsakMinute :
+                      offset == 1 ? g_tomorrowImsak : -1;
+    const int first = layout.firstRow + (g_showFajrWindowCountdown && imsak >= 0 ? PopupRowPitch() : 0);
+    for (int i = 0; i < 5; ++i)
+    {
+        const int row = i + (g_showFajrWindowCountdown && i > 0 ? 1 : 0);
+        const int y = first + row * PopupRowPitch();
+        const RECT hit{12, y - 2, iconOnly ? 47 : PopupLogicalWidth() - 12, y + PopupRowPitch() - 2};
+        if (PopupRectHit(hwnd, position, hit)) return i;
+    }
+    return -1;
+}
+
+static RECT PrayerBellRect(int prayer)
+{
+    if (!g_prayerNotifications || prayer < 0 || prayer >= 5) return {};
+    const auto offset = g_popupCalendarDay - g_scheduleCalendarDay;
+    const int imsak = offset == -1 ? g_yesterdayImsak : offset == 0 ? g_imsakMinute :
+                      offset == 1 ? g_tomorrowImsak : -1;
+    const int row = prayer + (g_showFajrWindowCountdown && prayer > 0 ? 1 : 0) +
+                    (g_showFajrWindowCountdown && imsak >= 0 ? 1 : 0);
+    const int y = GetPopupGeometry().firstRow + row * PopupRowPitch();
+    const int right = PopupLogicalWidth() - 12;
+    return {right - kBellColumn, y - 2, right, y + PopupRowPitch() - 2};
+}
+
+static int PrayerBellAt(HWND hwnd, LPARAM position)
+{
+    if (!g_prayerNotifications) return -1;
+    for (int i = 0; i < 5; ++i)
+        if (PopupRectHit(hwnd, position, PrayerBellRect(i))) return i;
+    return -1;
+}
+
+static bool TogglePrayerMark(int index)
+{
+    if (!g_prayerTrackerEnabled || index < 0 || index >= 5) return false;
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    const auto today = CalendarDay(now);
+    const auto day = g_popupCalendarDay;
+    const auto offset = day - g_scheduleCalendarDay;
+    const auto *prayers = offset == -1 ? &g_yesterday : offset == 0 ? &g_today :
+                          offset == 1 ? &g_tomorrow : nullptr;
+    if (!prayers || index >= static_cast<int>(prayers->size()) ||
+        !PrayerCanBeMarked(day, today, now.wHour * 60 + now.wMinute, (*prayers)[index].minute))
+        return false;
+    RefreshPrayerMarks(today);
+    auto next = g_prayerMarks;
+    auto &mask = next[day];
+    mask ^= 1u << index;
+    if (!mask) next.erase(day);
+    if (!SavePrayerMarks(next)) return false;
+    g_prayerMarks.swap(next);
+    return true;
+}
+
+static bool PopupSettingsHit(HWND hwnd, LPARAM position)
+{
+    return PopupRectHit(hwnd, position, PopupSettingsRect());
+}
+
+// The preview uses the same inset 24-unit artwork in the pill and popup.
+struct IconPoint { int x, y; };
+template <typename Stroke>
+static bool PreviewCelestial(int prayer, Stroke stroke)
+{
+    switch (prayer)
+    {
+    case 0:
+        stroke({{3,18},{21,18}});
+        stroke({{7,15},{5,13}}); stroke({{12,14},{12,10}}); stroke({{17,15},{19,13}});
+        break;
+    case 5:
+        stroke({{3,18},{21,18}});
+        stroke({{7,18},{8,15},{10,13},{14,13},{16,15},{17,18}});
+        stroke({{12,6},{12,9}}); stroke({{5,10},{7,12}}); stroke({{19,10},{17,12}});
+        break;
+    case 1:
+        stroke({{12,7},{16,8},{17,12},{16,16},{12,17},{8,16},{7,12},{8,8},{12,7}});
+        stroke({{12,2},{12,4}}); stroke({{12,20},{12,22}});
+        stroke({{2,12},{4,12}}); stroke({{20,12},{22,12}});
+        stroke({{5,5},{6,6}}); stroke({{18,18},{19,19}});
+        stroke({{5,19},{6,18}}); stroke({{18,6},{19,5}});
+        break;
+    case 2:
+        stroke({{3,18},{21,18}});
+        stroke({{6,15},{6,12},{8,10},{11,10},{13,12},{13,15}});
+        stroke({{10,15},{17,15}}); stroke({{13,12},{19,12}});
+        break;
+    case 3:
+        stroke({{3,13},{21,13}});
+        stroke({{7,13},{8,10},{10,8},{14,8},{16,10},{17,13}});
+        stroke({{6,17},{18,17}}); stroke({{9,21},{15,21}});
+        break;
+    default:
+        return false; // Keep the existing starless Isha crescent.
+    }
+    return true;
+}
+
 // Lucide icon geometry (24x24, round caps/joins, 2-unit stroke).
 // Render with antialiased GDI+ at the popup's actual device-pixel size rather
 // than rounding every SVG coordinate to a tiny integer GDI pixel.
 // Source: https://lucide.dev/icons/{sunrise,sun,sun-dim,sunset,moon} (ISC).
-static void DrawPopupPrayerIcon(HDC dc, int prayerIndex, int left, int top, COLORREF color)
+static void DrawPopupPrayerIcon(HDC dc, int prayerIndex, int left, int top, COLORREF color,
+                                double scale = 1.0)
 {
     using namespace Gdiplus;
     if (!EnsureGdiplusStarted())
@@ -3293,8 +6150,9 @@ static void DrawPopupPrayerIcon(HDC dc, int prayerIndex, int left, int top, COLO
         Graphics graphics(dc);
         graphics.SetSmoothingMode(SmoothingModeAntiAlias);
         graphics.SetPixelOffsetMode(PixelOffsetModeHighQuality);
-        graphics.TranslateTransform(static_cast<REAL>(bounds[0].x), static_cast<REAL>(bounds[0].y));
-        graphics.ScaleTransform(w / 24.0f, h / 24.0f);
+        graphics.TranslateTransform(bounds[0].x + static_cast<REAL>(w * (1.0 - scale) / 2.0),
+                                    bounds[0].y + static_cast<REAL>(h * (1.0 - scale) / 2.0));
+        graphics.ScaleTransform(static_cast<REAL>(w * scale / 24.0), static_cast<REAL>(h * scale / 24.0));
         Pen pen(Color(255, GetRValue(color), GetGValue(color), GetBValue(color)), 2.0f);
         pen.SetStartCap(LineCapRound);
         pen.SetEndCap(LineCapRound);
@@ -3302,7 +6160,15 @@ static void DrawPopupPrayerIcon(HDC dc, int prayerIndex, int left, int top, COLO
 
         auto line = [&](REAL x1, REAL y1, REAL x2, REAL y2) { graphics.DrawLine(&pen, x1, y1, x2, y2); };
         auto sun = [&]() { graphics.DrawEllipse(&pen, 8.0f, 8.0f, 8.0f, 8.0f); };
-        if (prayerIndex == 0 || prayerIndex == 3)
+        if (g_popupPrayerIconStyle == L"celestial" && PreviewCelestial(prayerIndex,
+            [&](std::initializer_list<IconPoint> points) {
+                PointF path[16];
+                int count = 0;
+                for (auto point : points)
+                    path[count++] = PointF(static_cast<REAL>(point.x), static_cast<REAL>(point.y));
+                graphics.DrawLines(&pen, path, count);
+            })) {}
+        else if (prayerIndex == 0 || prayerIndex == 3)
         {
             // Original Lucide sunrise / sunset: arrow above a semicircle,
             // horizontal horizon, and four rays. Arrow direction distinguishes them.
@@ -3433,9 +6299,9 @@ static void PaintPrayerPopup(HWND hwnd)
     GetClientRect(hwnd, &client);
     int savedDc = SaveDC(renderDc);
     SetMapMode(renderDc, MM_ANISOTROPIC);
-    SetWindowExtEx(renderDc, PopupLogicalWidth(), PopupLogicalHeight(), nullptr);
+    SetWindowExtEx(renderDc, PopupLogicalWidth(), PopupDisplayedLogicalHeight(), nullptr);
     SetViewportExtEx(renderDc, client.right - client.left, client.bottom - client.top, nullptr);
-    RECT r{0, 0, PopupLogicalWidth(), PopupLogicalHeight()};
+    RECT r{0, 0, PopupLogicalWidth(), PopupDisplayedLogicalHeight()};
     auto colors = PopupTheme();
     HBRUSH bg = CreateSolidBrush(colors.bg);
     FillRect(renderDc, &r, bg);
@@ -3492,7 +6358,7 @@ static void PaintPrayerPopup(HWND hwnd)
     // Layered alpha surfaces use grayscale edges to avoid ClearType fringes.
     const DWORD textQuality = layered ? ANTIALIASED_QUALITY : CLEARTYPE_QUALITY;
     auto makePopupFont = [&](int logicalSize, int weight) {
-        const int pixels = std::max(1, MulDiv(logicalSize, pixelHeight, PopupLogicalHeight()));
+        const int pixels = std::max(1, MulDiv(logicalSize, pixelHeight, PopupDisplayedLogicalHeight()));
         return CreateFontW(-pixels, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, textQuality, DEFAULT_PITCH, L"Segoe UI");
     };
@@ -3512,7 +6378,7 @@ static void PaintPrayerPopup(HWND hwnd)
         if (g_popupTextShadow)
         {
             RECT shadowRect = physical;
-            const int offset = std::max(1, MulDiv(1, pixelHeight, PopupLogicalHeight()));
+            const int offset = std::max(1, MulDiv(1, pixelHeight, PopupDisplayedLogicalHeight()));
             OffsetRect(&shadowRect, offset, offset);
             SetTextColor(renderDc, RGB(0, 0, 0));
             DrawTextW(renderDc, value.c_str(), -1, &shadowRect, flags);
@@ -3531,9 +6397,72 @@ static void PaintPrayerPopup(HWND hwnd)
         SelectObject(renderDc, headingFont);
     drawPopupText(g_mosqueName, nameRect, g_popupMosqueColor, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX | DT_WORD_ELLIPSIS);
     SelectObject(renderDc, font);
-    const std::wstring popupHijri = PopupHijriDate();
+    SYSTEMTIME popupNow{};
+    GetLocalTime(&popupNow);
+    const long long today = CalendarDay(popupNow);
+    const int nowMinute = popupNow.wHour * 60 + popupNow.wMinute;
+    RefreshPrayerMarks(today);
+    g_popupCalendarDay = std::clamp(g_popupCalendarDay ? g_popupCalendarDay : today, today - 1, today + 1);
+    const unsigned checkedPrayers = g_prayerTrackerEnabled ? PrayerMarksForDay(g_popupCalendarDay) : 0u;
+    const bool viewingToday = g_popupCalendarDay == today;
+    const auto date = CalendarDate(g_popupCalendarDay);
+    static const std::vector<Prayer> empty;
+    const auto scheduleOffset = g_popupCalendarDay - g_scheduleCalendarDay;
+    const auto &prayers = scheduleOffset == -1 ? g_yesterday : scheduleOffset == 0 ? g_today :
+                          scheduleOffset == 1 ? g_tomorrow : empty;
+    const int imsak = scheduleOffset == -1 ? g_yesterdayImsak : scheduleOffset == 0 ? g_imsakMinute :
+                      scheduleOffset == 1 ? g_tomorrowImsak : -1;
+    const int shuruq = scheduleOffset == -1 ? g_yesterdayShuruq : scheduleOffset == 0 ? g_shuruqMinute :
+                       scheduleOffset == 1 ? g_tomorrowShuruq : -1;
+    const bool showLiveRow = viewingToday && g_popupCalendarDay == g_livePrayerDay;
+    const int gracePrayer = viewingToday && g_prayerTrackerEnabled ? g_gracePrayerIndex : -1;
+    auto clockIcon = [&](int rowY, COLORREF ink, double scale = 1.0) {
+        if (HFONT icon = CreateFontW(-static_cast<int>(std::lround(17.0 * scale)), 0, 0, 0,
+                                    FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0,
+                                    ANTIALIASED_QUALITY, 0, L"Segoe Fluent Icons"))
+        {
+            const auto previous = SelectObject(renderDc, icon);
+            line(L"\uE917", 20, rowY, 40, 23 + PopupTextGrowth(), ink, DT_CENTER);
+            SelectObject(renderDc, previous);
+            DeleteObject(icon);
+        }
+    };
+    const bool prayerIconLane = g_popupShowPrayerIcons || g_prayerTrackerEnabled;
+    const auto relative = localization::Text(viewingToday ? L"Today" : g_popupCalendarDay < today ? L"Yesterday" : L"Tomorrow");
+    static const wchar_t *weekdays[] = {L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
+    static const wchar_t *months[] = {L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
+                                    L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec"};
+    wchar_t dateLabel[96]{};
+    swprintf(dateLabel, 96, L"%ls · %ls %u %ls", relative.c_str(), localization::Text(weekdays[date.wDayOfWeek]).c_str(),
+             date.wDay, localization::Text(months[date.wMonth - 1]).c_str());
+    const std::wstring popupHijri = PopupHijriDate(date);
     if (!popupHijri.empty())
-        line(popupHijri, 14, nameRect.bottom + 4, r.right - 14, 18 + PopupTextGrowth(), g_popupHijriColor, DT_CENTER);
+        line(popupHijri, 14, layout.hijriTop, r.right - 14, 18 + PopupTextGrowth(),
+             g_popupHijriColor, DT_CENTER);
+    line(dateLabel, 14, PopupDayButton(layout, -1).top, PopupDayButton(layout, -1).left - 4,
+         26 + PopupTextGrowth(), colors.text, DT_LEFT);
+    for (int direction : {-1, 1})
+    {
+        const RECT button = PopupDayButton(layout, direction);
+        if (!PopupDayEnabled(direction, today))
+            continue;
+        // Draw the icon at its own size rather than relying on the tiny
+        // quotation-mark glyph in the schedule font.
+        const LONG x = (button.left + button.right) / 2;
+        const LONG y = (button.top + button.bottom) / 2;
+        const POINT chevron[] = {
+            {x - 3 * direction, y - 5},
+            {x + 2 * direction, y},
+            {x - 3 * direction, y + 5}};
+        const COLORREF color = g_popupDayHovered == direction ? colors.text : colors.muted;
+        if (HPEN pen = CreatePen(PS_SOLID, 2, color))
+        {
+            const auto previous = SelectObject(renderDc, pen);
+            Polyline(renderDc, chevron, ARRAYSIZE(chevron));
+            SelectObject(renderDc, previous);
+            DeleteObject(pen);
+        }
+    }
     const int topRule = layout.topRule, bottomRule = layout.bottomRule;
     if (g_popupShowSeparators)
     {
@@ -3555,7 +6484,7 @@ static void PaintPrayerPopup(HWND hwnd)
     if (hasIqamahColumn)
     {
         hasIqamahColumn = false;
-        for (const auto &prayer : g_today)
+        for (const auto &prayer : prayers)
         {
             if (!IqamahSuffix(prayer).empty())
             {
@@ -3569,8 +6498,12 @@ static void PaintPrayerPopup(HWND hwnd)
     // little extra width on the LEFT while retaining the same right padding.
     // Keep 100%+ geometry pixel-identical to the approved popup.
     const int iqamahColumnExtra = (g_popupScale < 100 ? 12 : 0) + PopupTextGrowth() * 3;
-    const int adhanColumnRight = hasIqamahColumn ? r.right - 66 - iqamahColumnExtra : r.right - 20;
-    const bool showImsak = g_showFajrWindowCountdown && g_imsakMinute >= 0;
+    const int timesRight = r.right - (g_prayerNotifications ? kBellColumn : 0);
+    const int adhanColumnRight = hasIqamahColumn ? timesRight - 66 - iqamahColumnExtra : timesRight - 20;
+    const unsigned mutedPrayers = g_prayerNotifications ? Wh_GetIntValue(kMutedPrayersKey, 0) : 0;
+    HFONT bellFont = g_prayerNotifications ? CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe Fluent Icons") : nullptr;
+    const bool showImsak = g_showFajrWindowCountdown && imsak >= 0;
     const int rowCount = 5 + (g_showFajrWindowCountdown ? 1 : 0) + (showImsak ? 1 : 0);
     const int firstRow = layout.firstRow;
     const int prayerRowHeight = PopupRowPitch(); // Actual row pitch, including space between rows.
@@ -3582,13 +6515,15 @@ static void PaintPrayerPopup(HWND hwnd)
     COLORREF highlight = RGB((GetRValue(accent) * accentAlpha + GetRValue(colors.bg) * (100 - accentAlpha) + 50) / 100,
                              (GetGValue(accent) * accentAlpha + GetGValue(colors.bg) * (100 - accentAlpha) + 50) / 100,
                              (GetBValue(accent) * accentAlpha + GetBValue(colors.bg) * (100 - accentAlpha) + 50) / 100);
+    bool iconAnimating = false;
+    const auto iconNow = GetTickCount64();
     for (int row = 0; row < rowCount; row++)
     {
         if (showImsak && row == 0)
         {
-            const std::wstring time = FormatClockTime(g_imsakMinute);
+            const std::wstring time = FormatClockTime(imsak);
             const int y = firstRow + row * prayerRowHeight;
-            line(L"Imsak", 20, y, r.right - 20, 21 + PopupTextGrowth(), colors.text, DT_LEFT);
+            line(localization::Text(L"Imsak"), 20, y, r.right - 20, 21 + PopupTextGrowth(), colors.text, DT_LEFT);
             line(time, 20, y, adhanColumnRight, 21 + PopupTextGrowth(), colors.text, DT_RIGHT);
             continue;
         }
@@ -3596,14 +6531,18 @@ static void PaintPrayerPopup(HWND hwnd)
         if (g_showFajrWindowCountdown && prayerRow == 1)
         {
             std::wstring sunrise = L"--:--";
-            if (g_shuruqMinute >= 0)
+            if (shuruq >= 0)
             {
-                sunrise = FormatClockTime(g_shuruqMinute);
+                sunrise = FormatClockTime(shuruq);
             }
             int y = firstRow + row * prayerRowHeight;
             if (g_popupShowPrayerIcons)
-                DrawPopupPrayerIcon(renderDc, 5, 20, y + 1 + PopupTextGrowth() / 2, g_popupIconColor != CLR_INVALID ? g_popupIconColor : colors.text);
-            line(L"Shuruq", g_popupShowPrayerIcons ? 48 : 20, y, r.right - 20, 21 + PopupTextGrowth(), colors.text,
+            {
+                const auto ink = g_popupIconColor != CLR_INVALID ? g_popupIconColor : colors.text;
+                if (g_popupPrayerIconStyle == L"clock") clockIcon(y, ink);
+                else DrawPopupPrayerIcon(renderDc, 5, 20, y + 1 + PopupTextGrowth() / 2, ink);
+            }
+            line(localization::Text(L"Shuruq"), g_popupShowPrayerIcons ? 48 : 20, y, r.right - 20, 21 + PopupTextGrowth(), colors.text,
                  DT_LEFT);
             // Align Shuruq with the Adhan-time column; keep Iqamah column blank.
             line(sunrise, 20, y, adhanColumnRight, 21 + PopupTextGrowth(), colors.text, DT_RIGHT);
@@ -3611,18 +6550,26 @@ static void PaintPrayerPopup(HWND hwnd)
         }
         int i = g_showFajrWindowCountdown && prayerRow > 1 ? prayerRow - 1 : prayerRow;
         std::wstring time = L"--:--";
-        if (i < (int)g_today.size())
+        if (i < (int)prayers.size())
         {
-            time = FormatClockTime(g_today[i].minute);
+            time = FormatClockTime(prayers[i].minute);
         }
         int y = firstRow + row * prayerRowHeight;
-        // g_label already identifies the current/next prayer, including Iqamah.
-        // Ignore non-prayer labels such as the Fajr window status.
-        if (((g_popupShowNextPrayerAccent && accentAlpha > 0) || g_popupShowNextPrayerBorder) &&
-            g_label.rfind(kNames[i], 0) == 0)
+        // Iqamah may keep the same prayer live. Give its reminder a different
+        // treatment from the normal next-prayer highlight in that case too.
+        const bool graceRow = i == gracePrayer;
+        const bool isNextPrayerRow = !graceRow && showLiveRow && g_label.rfind(kNames[i], 0) == 0;
+        if (graceRow || (isNextPrayerRow &&
+            ((g_popupShowNextPrayerAccent && accentAlpha > 0) || g_popupShowNextPrayerBorder)))
         {
-            HBRUSH fill = (g_popupShowNextPrayerAccent && accentAlpha > 0) ? CreateSolidBrush(highlight) : nullptr;
-            HPEN outline = g_popupShowNextPrayerBorder ? CreatePen(PS_SOLID, 1, g_popupNextBorderColor) : nullptr;
+            const auto dim = [](int foreground, int background) { return (foreground + background) / 2; };
+            const COLORREF graceOutline = RGB(dim(GetRValue(colors.muted), GetRValue(colors.bg)),
+                                              dim(GetGValue(colors.muted), GetGValue(colors.bg)),
+                                              dim(GetBValue(colors.muted), GetBValue(colors.bg)));
+            HBRUSH fill = !graceRow && g_popupShowNextPrayerAccent && accentAlpha > 0
+                ? CreateSolidBrush(highlight) : nullptr;
+            HPEN outline = graceRow ? CreatePen(PS_SOLID, 1, graceOutline)
+                : g_popupShowNextPrayerBorder ? CreatePen(PS_SOLID, 1, g_popupNextBorderColor) : nullptr;
             HGDIOBJ oldPen = SelectObject(renderDc, outline ? static_cast<HGDIOBJ>(outline) : GetStockObject(NULL_PEN));
             HGDIOBJ oldBrush = SelectObject(renderDc, fill ? static_cast<HGDIOBJ>(fill) : GetStockObject(NULL_BRUSH));
             // Fixed 2 px bottom padding and natural gaps between 32 px rows.
@@ -3643,7 +6590,6 @@ static void PaintPrayerPopup(HWND hwnd)
         }
         // Emphasize only the next prayer's row, regardless of accent visibility.
         // Restore the normal font before drawing the next row or footer.
-        const bool isNextPrayerRow = g_label.rfind(kNames[i], 0) == 0;
         // Accent 2 on the selected prayer row gives supported theme families
         // a subtle identity boost without changing existing backgrounds,
         // borders, footer colors, or any Windhawk settings.
@@ -3658,32 +6604,191 @@ static void PaintPrayerPopup(HWND hwnd)
         const bool boldThisRow = g_popupBoldNextPrayer && boldFont && isNextPrayerRow;
         if (boldThisRow)
             SelectObject(renderDc, boldFont);
-        if (g_popupShowPrayerIcons)
+        if (prayerIconLane)
         {
-            // Position relative to the prayer label; DrawPopupPrayerIcon applies
-            // the shared optical offset before popup zoom and DPI conversion.
-            // Preserve the 8-unit gap between icon and prayer name.
-            DrawPopupPrayerIcon(renderDc, i, 20, y + 1 + PopupTextGrowth() / 2, g_popupIconColor != CLR_INVALID ? g_popupIconColor : rowTextColor);
+            const COLORREF iconColor = g_popupIconColor != CLR_INVALID ? g_popupIconColor : rowTextColor;
+            const bool checked = (checkedPrayers & (1u << i)) != 0;
+            const bool eligible = g_prayerTrackerEnabled && i < static_cast<int>(prayers.size()) &&
+                PrayerCanBeMarked(g_popupCalendarDay, today, nowMinute, prayers[i].minute);
+            const bool showCheckmark = eligible && checked;
+            const double transition = AdvancePrayerIcon(i, eligible && g_popupPrayerHovered == i && !checked,
+                                                        iconNow, iconAnimating);
+            // Shrink in place, swap at the midpoint, then grow to full size.
+            // Reversing hover walks the same path from the current size.
+            const double eased = transition * transition * (3.0 - 2.0 * transition);
+            const double scale = showCheckmark ? 1.0 : 0.60 + 0.40 * std::abs(2.0 * eased - 1.0);
+            if (showCheckmark || transition >= 0.5)
+            {
+                if (HFONT icon = CreateFontW(-static_cast<int>(std::lround(17.0 * scale)), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                             DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe Fluent Icons"))
+                {
+                    const auto previous = SelectObject(renderDc, icon);
+                    line(showCheckmark ? L"\uE73E" : L"\uE739", 20, y, 40, 23 + PopupTextGrowth(),
+                         iconColor, DT_CENTER);
+                    SelectObject(renderDc, previous);
+                    DeleteObject(icon);
+                }
+            }
+            else if (g_popupShowPrayerIcons && g_popupPrayerIconStyle == L"clock")
+                clockIcon(y, iconColor, scale);
+            else if (g_popupShowPrayerIcons)
+                DrawPopupPrayerIcon(renderDc, i, 20, y + 1 + PopupTextGrowth() / 2, iconColor, scale);
         }
-        line(kNames[i], g_popupShowPrayerIcons ? 48 : 20, y, r.right - 20, 23 + PopupTextGrowth(), rowTextColor,
+        auto rowLabel = localization::Text(kNames[i]);
+        if (graceRow) rowLabel += L" · " + localization::Text(L"Time passed");
+        const int labelRight = graceRow
+            ? adhanColumnRight - (g_use12HourTime && g_showAmPm ? 69 : 45) - PopupTextGrowth()
+            : timesRight - 20;
+        line(rowLabel, prayerIconLane ? 48 : 20, y, labelRight, 23 + PopupTextGrowth(), rowTextColor,
              DT_LEFT);
-        if (i < (int)g_today.size() && !IqamahSuffix(g_today[i]).empty())
+        if (i < (int)prayers.size() && !IqamahSuffix(prayers[i]).empty())
         {
-            line(time, 20, y, r.right - 66 - iqamahColumnExtra, 23 + PopupTextGrowth(), rowTextColor, DT_RIGHT);
-            line(IqamahSuffix(g_today[i]), r.right - 65 - iqamahColumnExtra, y, r.right - 20, 23 + PopupTextGrowth(),
+            line(time, 20, y, timesRight - 66 - iqamahColumnExtra, 23 + PopupTextGrowth(), rowTextColor, DT_RIGHT);
+            line(IqamahSuffix(prayers[i]), timesRight - 65 - iqamahColumnExtra, y, timesRight - 20, 23 + PopupTextGrowth(),
                  g_popupIqamahColor, DT_RIGHT);
         }
         else
-            line(time, 20, y, r.right - 20, 23 + PopupTextGrowth(), rowTextColor, DT_RIGHT);
+            line(time, 20, y, timesRight - 20, 23 + PopupTextGrowth(), rowTextColor, DT_RIGHT);
         if (boldThisRow)
             SelectObject(renderDc, font);
+        if (bellFont)
+        {
+            const auto bell = PrayerBellRect(i);
+            const bool muted = (mutedPrayers & (1u << i)) != 0;
+            const auto ink = g_bellHovered == i || !muted ? rowTextColor : colors.muted;
+            const auto old = SelectObject(renderDc, bellFont);
+            line(muted ? L"\uE7ED" : L"\uEA8F", bell.left, y, bell.right,
+                 23 + PopupTextGrowth(), ink, DT_CENTER);
+            SelectObject(renderDc, old);
+        }
     }
-    std::wstring footerCountdown = g_countdown;
-    if (footerCountdown != L"--:--" && !footerCountdown.empty() && footerCountdown.front() == L'-')
-        footerCountdown.erase(0, 1);
-
-    line(g_label + L" in " + footerCountdown, 12, bottomRule + 8, r.right - 12, 24 + PopupTextGrowth(), colors.footer,
-         DT_CENTER);
+    if (bellFont) DeleteObject(bellFont);
+    if (iconAnimating && !g_prayerIconTimerRunning)
+        g_prayerIconTimerRunning = SetTimer(hwnd, kPrayerIconTimer, 15, nullptr) != 0;
+    else if (!iconAnimating && g_prayerIconTimerRunning)
+    {
+        KillTimer(hwnd, kPrayerIconTimer);
+        g_prayerIconTimerRunning = false;
+    }
+    const RECT settingsRect = PopupSettingsRect();
+    const int footerLeft = r.right - settingsRect.left + 2;
+    const int footerRight = settingsRect.left - 2;
+    const int footerTop = bottomRule + 8;
+    const int footerLineHeight = 24 + PopupTextGrowth();
+    const bool prayerStatus = g_prayerStatus != PrayerStatus::None;
+    if (viewingToday && !prayers.empty() && g_countdownSeconds >= 0)
+    {
+        const auto prayer = localization::Text(g_prayerLabelWithoutTime);
+        const auto heading = localization::Format(L"footer.heading", L"{prayer} at {time}",
+            {{L"{prayer}", prayer}, {L"{time}", g_prayerClockTime}});
+        const auto taggedHeading = g_livePrayerDay > today
+            ? localization::Format(L"footer.tomorrow", L"Tomorrow: {heading}", {{L"{heading}", heading}})
+            : heading;
+        const auto formatted = FormatFooterDuration(g_countdownSeconds, g_footerCountdownFormat);
+        const auto duration = localization::Format(L"footer.duration", L"in {duration}", {{L"{duration}", formatted}});
+        auto footerLine = [&](const std::wstring &text, int y, int left, int right) {
+            POINT bounds[] = {{left, y}, {right, y}};
+            SIZE extent{};
+            HFONT smaller = nullptr;
+            HGDIOBJ original = nullptr;
+            if (LPtoDP(renderDc, bounds, 2))
+            {
+                const int available = bounds[1].x - bounds[0].x;
+                const int measureDc = SaveDC(renderDc);
+                if (measureDc)
+                {
+                    SetMapMode(renderDc, MM_TEXT);
+                    const bool measured = GetTextExtentPoint32W(
+                        renderDc, text.c_str(), static_cast<int>(text.size()), &extent);
+                    RestoreDC(renderDc, measureDc);
+                    if (measured && available > 2 && extent.cx > available)
+                    {
+                        LOGFONTW fd{};
+                        if (font && GetObjectW(font, sizeof(fd), &fd))
+                        {
+                            fd.lfHeight = MulDiv(fd.lfHeight, available - 2, extent.cx);
+                            if (fd.lfHeight != 0 && (smaller = CreateFontIndirectW(&fd)))
+                                original = SelectObject(renderDc, smaller);
+                        }
+                    }
+                }
+            }
+            line(text, left, y, right, footerLineHeight, colors.footer, DT_CENTER);
+            if (smaller)
+            {
+                SelectObject(renderDc, original);
+                DeleteObject(smaller);
+            }
+        };
+        if (g_footerCountdownFormat == FooterCountdownFormat::FullWords)
+        {
+            footerLine(taggedHeading, footerTop, footerLeft, footerRight);
+            footerLine(duration, footerTop + PopupFooterExtraHeight(), 14, r.right - 14);
+        }
+        else
+            footerLine(localization::Format(L"footer.inline", L"{heading} {duration}",
+                {{L"{heading}", taggedHeading}, {L"{duration}", duration}}), footerTop, footerLeft, footerRight);
+    }
+    else
+    {
+        const std::wstring footer = prayers.empty() ? localization::Text(L"Schedule unavailable") :
+            !viewingToday ? L"" :
+            prayerStatus ? localization::Text(g_prayerLabelWithoutTime) + L" · " + localization::Text(g_countdown)
+                         : localization::Text(g_label);
+        line(footer, footerLeft, settingsRect.top + PopupFooterExtraHeight() / 2,
+             footerRight, footerLineHeight, colors.footer, DT_CENTER);
+    }
+    if (HPEN pen = CreatePen(PS_SOLID, 2,
+                             g_popupSettingsHovered || g_footerKeyboardFocus == 0 ? colors.text : colors.muted))
+    {
+        const auto previous = SelectObject(renderDc, pen);
+        const LONG x = (settingsRect.left + settingsRect.right) / 2;
+        const LONG y = (settingsRect.top + settingsRect.bottom) / 2;
+        const int direction = g_footerActionsVisible ? -1 : 1;
+        const POINT chevron[] = {{x - 4, y - 2 * direction}, {x, y + 2 * direction},
+                                 {x + 4, y - 2 * direction}};
+        Polyline(renderDc, chevron, ARRAYSIZE(chevron));
+        SelectObject(renderDc, previous);
+        DeleteObject(pen);
+    }
+    if (g_footerActionsVisible)
+    {
+        if (HPEN divider = CreatePen(PS_SOLID, 1, colors.rule))
+        {
+            const auto previous = SelectObject(renderDc, divider);
+            MoveToEx(renderDc, 12, PopupLogicalHeight(), nullptr);
+            LineTo(renderDc, r.right - 12, PopupLogicalHeight());
+            SelectObject(renderDc, previous);
+            DeleteObject(divider);
+        }
+        const int fontPixels = std::max(1, MulDiv(16, pixelHeight, PopupDisplayedLogicalHeight()));
+        if (HFONT icon = CreateFontW(-fontPixels, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                     DEFAULT_CHARSET, 0, 0, textQuality, 0, L"Segoe Fluent Icons"))
+        {
+            const auto previous = SelectObject(renderDc, icon);
+            for (int action : {1, 2})
+            {
+                const RECT button = FooterActionRect(action);
+                const bool active = g_footerActionHovered == action || g_footerKeyboardFocus == action;
+                if (active)
+                {
+                    if (HPEN outline = CreatePen(PS_SOLID, 1, colors.muted))
+                    {
+                        const auto oldPen = SelectObject(renderDc, outline);
+                        const auto oldBrush = SelectObject(renderDc, GetStockObject(NULL_BRUSH));
+                        RoundRect(renderDc, button.left, button.top, button.right, button.bottom, 8, 8);
+                        SelectObject(renderDc, oldBrush);
+                        SelectObject(renderDc, oldPen);
+                        DeleteObject(outline);
+                    }
+                }
+                line(action == 1 ? L"\uE713" : L"\uE72C", button.left, button.top, button.right,
+                     button.bottom - button.top, active ? colors.text : colors.muted, DT_CENTER);
+            }
+            SelectObject(renderDc, previous);
+            DeleteObject(icon);
+        }
+    }
     SelectObject(renderDc, oldFont);
     if (headingFont)
         DeleteObject(headingFont);
@@ -3716,9 +6821,10 @@ static void PaintPrayerPopup(HWND hwnd)
                 // coverage. The exact text pixels stay fully opaque.
                 const int difference = std::max(dR, std::max(dG, dB));
                 const int coverage = difference == 0 ? 0 : std::min(255, difference * 4);
-                const int alpha = bgAlpha + ((255 - bgAlpha) * coverage + 127) / 255;
-                // Convert the original GDI RGB into premultiplied BGRA.
-                // This preserves solid glyph pixels and softens antialias edges.
+                const int materialAlpha = bgAlpha + ((255 - bgAlpha) * coverage + 127) / 255;
+                const int alpha = std::clamp(static_cast<int>(std::lround(materialAlpha * g_popupFrameOpacity)), 0, 255);
+                // Convert the original GDI RGB into premultiplied BGRA. The animation
+                // factor multiplies, rather than replaces, Mawaqit's material alpha.
                 p[0] = (unsigned char)((p[0] * alpha + 127) / 255);
                 p[1] = (unsigned char)((p[1] * alpha + 127) / 255);
                 p[2] = (unsigned char)((p[2] * alpha + 127) / 255);
@@ -3748,13 +6854,14 @@ static bool g_popupAnimating = false;
 static bool g_popupClosing = false;
 static bool g_popupMotionEnabled = true;
 static ULONGLONG g_popupAnimationStarted = 0;
-static DWORD g_popupAnimationDuration = 200;
-static int g_popupStartY = 0;
+static DWORD g_popupAnimationDuration = 300;
 static int g_popupTargetY = 0;
 static int g_popupTargetX = 0;
 static int g_popupWidth = 0;
 static int g_popupHeight = 0;
-static int g_popupSlideDistance = 0;
+static bool g_popupAnimationGlobalAlpha = false;
+static HRGN g_popupBaseRegion = nullptr;
+static std::wstring g_popupAnimationSetting = L"reveal-settle";
 static ULONGLONG g_popupLastDeactivated = 0;
 // Remember the originating XAML pill and taskbar while the native popup is open.
 static winrt::weak_ref<Grid> g_popupAnchorPill;
@@ -3843,6 +6950,7 @@ static void ScheduleHoverOpen(Grid const &pill, HWND taskbar)
 {
     CancelHoverOpen();
     if (!g_enablePopup || !g_openPopupOnHover || g_stopping.load() || AnyMouseButtonDown() ||
+        (g_pillMenuHost && IsWindowVisible(g_pillMenuHost)) ||
         (g_popup && IsWindowVisible(g_popup)))
         return;
     if (!taskbar)
@@ -3870,6 +6978,201 @@ static bool PopupMotionAllowed()
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0) && enabled;
 }
 
+namespace popup_animation
+{
+enum class Style
+{
+    Slide,
+    Reveal,
+    RevealSettle,
+    Fade,
+    ScaleFade,
+    SoftSpring
+};
+struct Geometry
+{
+    int dx = 0, dy = -1; // Direction away from the taskbar.
+    int x = 0, y = 0, width = 0, height = 0;
+    double travel = 0.0; // Available motion toward the taskbar, in physical pixels.
+    double settle = 0.0;
+    double dpiScale = 1.0;
+};
+struct FrameState
+{
+    double offset = 0.0; // Positive moves toward the taskbar.
+    double reveal = 1.0;
+    bool clipped = false;
+    double opacity = 1.0;
+    double scale = 1.0;
+};
+static double Clamp01(double t) { return std::clamp(t, 0.0, 1.0); }
+static double EaseOut(double t)
+{
+    t = Clamp01(t);
+    return 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+}
+static double EaseIn(double t)
+{
+    t = Clamp01(t);
+    return t * t * t;
+}
+static double SmoothStep(double t)
+{
+    t = Clamp01(t);
+    return t * t * (3.0 - 2.0 * t);
+}
+static Style SelectedStyle()
+{
+    if (g_popupAnimationSetting == L"slide") return Style::Slide;
+    if (g_popupAnimationSetting == L"reveal") return Style::Reveal;
+    if (g_popupAnimationSetting == L"fade") return Style::Fade;
+    if (g_popupAnimationSetting == L"scale-fade") return Style::ScaleFade;
+    if (g_popupAnimationSetting == L"soft-spring") return Style::SoftSpring;
+    return Style::RevealSettle;
+}
+static DWORD DurationMs(Style style, bool closing)
+{
+    switch (style)
+    {
+    case Style::RevealSettle: return closing ? 225 : 300;
+    case Style::Fade:
+    case Style::ScaleFade: return closing ? 160 : 220;
+    case Style::SoftSpring: return closing ? 190 : 340;
+    default: return closing ? 180 : 240;
+    }
+}
+static FrameState Evaluate(Style style, double t, bool closing, const Geometry &geometry)
+{
+    t = Clamp01(t);
+    switch (style)
+    {
+    case Style::Slide: {
+        const double ease = closing ? EaseIn(t) : EaseOut(t);
+        return {geometry.travel * (closing ? ease : 1.0 - ease), 1.0, false};
+    }
+    case Style::Reveal: {
+        const double ease = closing ? EaseIn(t) : EaseOut(t);
+        return {0.0, closing ? 1.0 - ease : ease, true};
+    }
+    case Style::RevealSettle:
+        // Approved playground v0.1.2 curves: preserve values and timing.
+        if (!closing)
+        {
+            const double expand = Clamp01(t / 0.92);
+            const double settle = SmoothStep((t - 0.50) / 0.50);
+            return {geometry.settle * (1.0 - settle), EaseOut(expand), true};
+        }
+        else
+        {
+            const double settle = SmoothStep(t / 0.50);
+            const double collapse = Clamp01((t - 0.08) / 0.92);
+            return {geometry.settle * settle, 1.0 - EaseIn(collapse), true};
+        }
+    case Style::Fade: {
+        const double opacity = closing ? 1.0 - SmoothStep(t) : SmoothStep(t);
+        return {0.0, 1.0, false, opacity, 1.0};
+    }
+    case Style::ScaleFade: {
+        const double progress = closing ? 1.0 - SmoothStep(t) : SmoothStep(t);
+        return {0.0, 1.0, false, progress, 0.96 + 0.04 * progress};
+    }
+    case Style::SoftSpring: {
+        if (closing)
+            return {geometry.travel * EaseIn(t), 1.0, false};
+        const double overshoot = std::min(6.0 * geometry.dpiScale, geometry.travel * 0.35);
+        constexpr double split = 0.64;
+        if (t < split)
+        {
+            const double u = t / split;
+            const double eased = u * u * (3.0 - 2.0 * u);
+            return {geometry.travel + (-overshoot - geometry.travel) * eased, 1.0, false};
+        }
+        const double u = (t - split) / (1.0 - split);
+        const double eased = u * u * (3.0 - 2.0 * u);
+        return {-overshoot * (1.0 - eased), 1.0, false};
+    }
+    }
+    return {};
+}
+} // namespace popup_animation
+
+static popup_animation::Geometry g_popupAnimationGeometry{};
+
+static HRGN ClonePopupRegion(HRGN source)
+{
+    if (!source)
+        return nullptr;
+    HRGN copy = CreateRectRgn(0, 0, 0, 0);
+    if (!copy || CombineRgn(copy, source, nullptr, RGN_COPY) == ERROR)
+    {
+        if (copy) DeleteObject(copy);
+        return nullptr;
+    }
+    return copy;
+}
+
+static HRGN CreatePopupShapeRegion(int width, int height, UINT dpi, double scaleFactor = 1.0)
+{
+    const bool square = g_popupLayout == L"attached" && g_popupAttachedCorners == L"square";
+    const int radius = square ? 0 : std::clamp(
+        static_cast<int>(std::lround(PopupCornerRadiusPx(g_popupWidth, g_popupHeight, dpi) * scaleFactor)),
+        0, std::min(width, height) / 2);
+    HRGN shape = radius == 0 ? CreateRectRgn(0, 0, width, height)
+                             : CreateRoundRectRgn(0, 0, width, height, radius * 2, radius * 2);
+    const bool adaptive = g_popupLayout == L"attached" && g_popupAttachedCorners == L"adaptive";
+    if (shape && adaptive && radius > 0)
+    {
+        HRGN strip = g_popupAttachedAtTop ? CreateRectRgn(0, 0, width, radius)
+                                         : CreateRectRgn(0, height - radius, width, height);
+        if (strip)
+        {
+            CombineRgn(shape, shape, strip, RGN_OR);
+            DeleteObject(strip);
+        }
+    }
+    return shape;
+}
+
+static bool SetPopupRegionOwned(HWND hwnd, HRGN region)
+{
+    if (!region)
+        return false;
+    if (SetWindowRgn(hwnd, region, TRUE))
+        return true; // Ownership transfers to the window.
+    DeleteObject(region);
+    return false;
+}
+
+static void ApplyPopupAnimationRegion(HWND hwnd, const popup_animation::FrameState &frame, int width, int height)
+{
+    if (!g_popupBaseRegion || !hwnd)
+        return;
+    HRGN shape = nullptr;
+    if (frame.scale < 0.9999)
+        shape = CreatePopupShapeRegion(width, height, GetDpiForWindow(hwnd), frame.scale);
+    else
+        shape = ClonePopupRegion(g_popupBaseRegion);
+    if (!shape)
+        return;
+    if (frame.clipped)
+    {
+        const int extent = g_popupAnimationGeometry.dy != 0 ? height : width;
+        const int visible = std::clamp(static_cast<int>(std::lround(extent * popup_animation::Clamp01(frame.reveal))), 0, extent);
+        int left = 0, top = 0, right = width, bottom = height;
+        if (g_popupAnimationGeometry.dy < 0) top = height - visible;
+        else if (g_popupAnimationGeometry.dy > 0) bottom = visible;
+        else if (g_popupAnimationGeometry.dx < 0) left = width - visible;
+        else right = visible;
+        HRGN clip = CreateRectRgn(left, top, right, bottom);
+        if (clip)
+        {
+            CombineRgn(shape, shape, clip, RGN_AND);
+            DeleteObject(clip);
+        }
+    }
+    SetPopupRegionOwned(hwnd, shape);
+}
+
 static void StopPopupAnimation()
 {
     if (g_popup && IsWindow(g_popup))
@@ -3878,14 +7181,300 @@ static void StopPopupAnimation()
     g_popupClosing = false;
 }
 
+// Every interruption returns the HWND to its exact Mawaqit-computed final
+// rectangle, corner region, material alpha mode, and full opacity.
+static void RestorePopupAnimationVisuals(HWND hwnd, bool releaseShape)
+{
+    if (hwnd && IsWindow(hwnd))
+    {
+        g_popupFrameOpacity = 1.0;
+        if (g_popupWidth > 0 && g_popupHeight > 0)
+            SetWindowPos(hwnd, nullptr, g_popupTargetX, g_popupTargetY, g_popupWidth, g_popupHeight,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        if (g_popupBaseRegion)
+            SetPopupRegionOwned(hwnd, ClonePopupRegion(g_popupBaseRegion));
+        if (g_popupAnimationGlobalAlpha)
+        {
+            g_popupAnimationGlobalAlpha = false;
+            ConfigurePopupAlpha(hwnd);
+            ConfigurePopupDwmCorners(hwnd);
+            ConfigurePopupComposition(hwnd);
+        }
+        InvalidateRect(hwnd, nullptr, FALSE);
+        UpdateWindow(hwnd);
+    }
+    if (releaseShape && g_popupBaseRegion)
+    {
+        DeleteObject(g_popupBaseRegion);
+        g_popupBaseRegion = nullptr;
+    }
+}
+
+static void ResetFooterActions(HWND hwnd)
+{
+    if (hwnd) KillTimer(hwnd, kFooterActionsTimer);
+    if (auto tooltip = std::exchange(g_footerTooltip, nullptr)) DestroyWindow(tooltip);
+    g_footerActionsVisible = 0;
+    g_footerActionHovered = 0;
+    g_footerKeyboardFocus = -1;
+    g_footerLastInside = 0;
+    g_footerLastFrame = 0;
+}
+
+static int FooterActionAt(HWND hwnd, LPARAM position)
+{
+    if (g_footerActionsVisible != kFooterActionsHeight) return 0;
+    for (int action : {1, 2})
+        if (PopupRectHit(hwnd, position, FooterActionRect(action))) return action;
+    return 0;
+}
+
+static bool PopupFooterHit(HWND hwnd, LPARAM position)
+{
+    const RECT footer{0, GetPopupGeometry().bottomRule, PopupLogicalWidth(), PopupDisplayedLogicalHeight()};
+    return PopupRectHit(hwnd, position, footer);
+}
+
+static void SetupFooterTooltip(HWND hwnd)
+{
+    if (g_footerTooltip) return;
+    INITCOMMONCONTROLSEX init{sizeof(init), ICC_WIN95_CLASSES};
+    if (!InitCommonControlsEx(&init)) return;
+    g_footerTooltip = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+        TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+        CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hwnd, nullptr,
+        GetModuleHandleW(nullptr), nullptr);
+    if (!g_footerTooltip) return;
+    RECT client{};
+    GetClientRect(hwnd, &client);
+    auto addTip = [&](UINT_PTR id, RECT button, std::wstring &label) {
+        TOOLINFOW tool{};
+        tool.cbSize = sizeof(tool);
+        tool.uFlags = TTF_SUBCLASS;
+        tool.hwnd = hwnd;
+        tool.uId = id;
+        tool.rect = {MulDiv(button.left, client.right, PopupLogicalWidth()),
+                     MulDiv(button.top, client.bottom, PopupDisplayedLogicalHeight()),
+                     MulDiv(button.right, client.right, PopupLogicalWidth()),
+                     MulDiv(button.bottom, client.bottom, PopupDisplayedLogicalHeight())};
+        tool.lpszText = label.data();
+        SendMessageW(g_footerTooltip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+    };
+    static std::wstring tooltipLabels[7];
+    if (g_footerActionsVisible == kFooterActionsHeight)
+        for (int action : {1, 2})
+        {
+            auto &label = tooltipLabels[action-1];
+            label = localization::Text(action == 1 ? L"Settings" : L"Refresh prayer times");
+            addTip(action, FooterActionRect(action), label);
+        }
+    if (g_prayerNotifications)
+    {
+        const unsigned muted = Wh_GetIntValue(kMutedPrayersKey, 0);
+        for (int i = 0; i < 5; ++i)
+        {
+            auto &label = tooltipLabels[i+2];
+            const bool off = (muted & (1u << i)) != 0;
+            label = localization::Format(off ? L"notifications.unmute" : L"notifications.mute",
+                off ? L"Unmute {prayer} notifications" : L"Mute {prayer} notifications",
+                {{L"{prayer}", localization::Text(kNames[i])}});
+            addTip(i+3, PrayerBellRect(i), label);
+        }
+    }
+    SendMessageW(g_footerTooltip, TTM_SETDELAYTIME, TTDT_INITIAL, 450);
+}
+
+static void ResizeFooterActions(HWND hwnd, int visible)
+{
+    if (visible == g_footerActionsVisible || g_popupHeight <= 0) return;
+    if (auto tooltip = std::exchange(g_footerTooltip, nullptr)) DestroyWindow(tooltip);
+    g_footerActionsVisible = visible;
+    const int extra = MulDiv(visible, g_popupHeight, PopupLogicalHeight());
+    const int height = g_popupHeight + extra;
+    int y = g_popupTargetY;
+    MONITORINFO mi{sizeof(mi)};
+    UINT dpi = GetDpiForWindow(hwnd);
+    if (!dpi) dpi = 96;
+    if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi))
+    {
+        const int gap = MulDiv(4, dpi, 96);
+        // Keep the base position unless the extension would go off-screen
+        // or across the bottom taskbar edge.
+        const int safeBottom = g_popupAnimationGeometry.dy < 0
+            ? g_popupTargetY + g_popupHeight : mi.rcMonitor.bottom - gap;
+        y = std::max<int>(mi.rcMonitor.top + gap, std::min(y, safeBottom - height));
+    }
+    SetWindowPos(hwnd, nullptr, g_popupTargetX, y, g_popupWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetPopupRegionOwned(hwnd, CreatePopupShapeRegion(g_popupWidth, height, dpi));
+    if (visible == kFooterActionsHeight || g_prayerNotifications) SetupFooterTooltip(hwnd);
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
+static void WakeFooterActions(HWND hwnd)
+{
+    const auto now = GetTickCount64();
+    g_footerLastInside = now;
+    if (g_footerLastFrame) return;
+    g_footerLastFrame = now;
+    if (!SetTimer(hwnd, kFooterActionsTimer, 16, nullptr))
+        g_footerLastFrame = 0;
+}
+
+static void TickFooterActions(HWND hwnd)
+{
+    if (g_popupAnimating || g_popupClosing || !IsWindowVisible(hwnd)) return;
+    const auto now = GetTickCount64();
+    POINT pt{};
+    RECT client{};
+    const bool pointer = GetCursorPos(&pt) && ScreenToClient(hwnd, &pt) && GetClientRect(hwnd, &client) &&
+                         PtInRect(&client, pt);
+    const LPARAM position = pointer ? MAKELPARAM(pt.x, pt.y) : 0;
+    if (pointer && PopupFooterHit(hwnd, position)) g_footerLastInside = now;
+    const bool expand = g_footerKeyboardFocus >= 0 || now - g_footerLastInside < 300;
+    const int step = std::max(1, static_cast<int>(std::min<ULONGLONG>(now - g_footerLastFrame, 50) *
+                                                   kFooterActionsHeight / 150));
+    g_footerLastFrame = now;
+    const int next = g_popupMotionEnabled
+        ? std::clamp(g_footerActionsVisible + (expand ? step : -step), 0, kFooterActionsHeight)
+        : expand ? kFooterActionsHeight : 0;
+    ResizeFooterActions(hwnd, next);
+    const int hovered = pointer ? FooterActionAt(hwnd, position) : 0;
+    if (g_footerActionHovered != hovered)
+    {
+        g_footerActionHovered = hovered;
+        InvalidateRect(hwnd, nullptr, FALSE);
+    }
+    if (!expand && !next) ResetFooterActions(hwnd);
+}
+
+static void RunFooterAction(int action)
+{
+    if (action == 1) OpenNativeSettings();
+    else if (action == 2 && !RequestPrayerTimesRefresh())
+        Wh_Log(L"[Mawaqit] Could not request prayer schedule refresh from the popup");
+}
+
 static void FinishPopupHide()
 {
+    ResetFooterActions(g_popup);
+    g_popupSettingsHovered = false;
+    g_popupDayHovered = 0;
+    g_popupPrayerHovered = -1;
+    ResetPrayerIconMotion(g_popup);
     StopPopupAnimation();
     if (g_popup && IsWindow(g_popup))
     {
         KillTimer(g_popup, 1);
         ShowWindow(g_popup, SW_HIDE);
+        RestorePopupAnimationVisuals(g_popup, true);
     }
+}
+
+static void ResolvePopupAnimationGeometry(HWND taskbar, RECT const &monitorWork)
+{
+    auto &geometry = g_popupAnimationGeometry;
+    geometry = {};
+    geometry.x = g_popupTargetX;
+    geometry.y = g_popupTargetY;
+    geometry.width = g_popupWidth;
+    geometry.height = g_popupHeight;
+    UINT dpi = taskbar ? GetDpiForWindow(taskbar) : (g_popup ? GetDpiForWindow(g_popup) : 96);
+    if (!dpi) dpi = 96;
+    geometry.dpiScale = static_cast<double>(dpi) / 96.0;
+
+    RECT bar{};
+    if (taskbar && GetWindowRect(taskbar, &bar))
+    {
+        RECT monitor{};
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), &mi))
+            monitor = mi.rcMonitor;
+        const bool horizontal = (bar.right - bar.left) >= (bar.bottom - bar.top);
+        if (horizontal)
+        {
+            const int topDistance = std::abs(bar.top - monitor.top);
+            const int bottomDistance = std::abs(monitor.bottom - bar.bottom);
+            geometry.dy = topDistance <= bottomDistance ? 1 : -1;
+            geometry.dx = 0;
+        }
+        else
+        {
+            const int leftDistance = std::abs(bar.left - monitor.left);
+            const int rightDistance = std::abs(monitor.right - bar.right);
+            geometry.dx = leftDistance <= rightDistance ? 1 : -1;
+            geometry.dy = 0;
+        }
+    }
+
+    RECT work = monitorWork;
+    if (work.right <= work.left || work.bottom <= work.top)
+    {
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromWindow(taskbar ? taskbar : g_popup, MONITOR_DEFAULTTONEAREST), &mi))
+            work = mi.rcMonitor;
+    }
+    // Limit movement toward the detected taskbar edge to free work-area space.
+    // Mawaqit's final placement remains authoritative, including attached layout.
+    double available = 0.0;
+    if (geometry.dy < 0)
+        available = std::max<LONG>(0, work.bottom - (geometry.y + geometry.height));
+    else if (geometry.dy > 0)
+        available = std::max<LONG>(0, geometry.y - work.top);
+    else if (geometry.dx > 0)
+        available = std::max<LONG>(0, geometry.x - work.left);
+    else
+        available = std::max<LONG>(0, work.right - (geometry.x + geometry.width));
+    const UINT dpiValue = static_cast<UINT>(std::lround(geometry.dpiScale * 96.0));
+    geometry.travel = std::min<double>(MulDiv(22, dpiValue, 96), available);
+    geometry.settle = std::min<double>(MulDiv(6, dpiValue, 96), available);
+}
+
+static void ConfigurePopupAnimationAlpha(HWND hwnd)
+{
+    const auto style = popup_animation::SelectedStyle();
+    const bool opacityStyle = style == popup_animation::Style::Fade || style == popup_animation::Style::ScaleFade;
+    g_popupAnimationGlobalAlpha = opacityStyle && !PopupUsesLayeredAlpha();
+    if (!g_popupAnimationGlobalAlpha)
+        return; // Per-pixel alpha is multiplied inside PaintPrayerPopup instead.
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (!(exStyle & WS_EX_LAYERED))
+    {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+}
+
+static void ApplyPopupAnimationFrame(HWND hwnd, popup_animation::FrameState const &frame)
+{
+    if (!hwnd || !IsWindow(hwnd))
+        return;
+    const auto style = popup_animation::SelectedStyle();
+    const bool scaleStyle = style == popup_animation::Style::ScaleFade;
+    const int width = scaleStyle ? std::max(1, static_cast<int>(std::lround(g_popupWidth * frame.scale))) : g_popupWidth;
+    const int height = scaleStyle ? std::max(1, static_cast<int>(std::lround(g_popupHeight * frame.scale))) : g_popupHeight;
+    int x = g_popupTargetX - g_popupAnimationGeometry.dx * static_cast<int>(std::lround(frame.offset));
+    int y = g_popupTargetY - g_popupAnimationGeometry.dy * static_cast<int>(std::lround(frame.offset));
+    if (scaleStyle)
+    {
+        const int dw = g_popupWidth - width, dh = g_popupHeight - height;
+        if (g_popupAnimationGeometry.dx < 0) x = g_popupTargetX + dw;
+        else if (g_popupAnimationGeometry.dx > 0) x = g_popupTargetX;
+        else x = g_popupTargetX + dw / 2;
+        if (g_popupAnimationGeometry.dy < 0) y = g_popupTargetY + dh;
+        else if (g_popupAnimationGeometry.dy > 0) y = g_popupTargetY;
+        else y = g_popupTargetY + dh / 2;
+    }
+    SetWindowPos(hwnd, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    ApplyPopupAnimationRegion(hwnd, frame, width, height);
+    g_popupFrameOpacity = std::clamp(frame.opacity, 0.0, 1.0);
+    if (g_popupAnimationGlobalAlpha)
+        SetLayeredWindowAttributes(hwnd, 0, static_cast<BYTE>(std::lround(255.0 * g_popupFrameOpacity)), LWA_ALPHA);
+    InvalidateRect(hwnd, nullptr, FALSE);
+    UpdateWindow(hwnd);
 }
 
 static void BeginPopupCloseAnimation()
@@ -3896,23 +7485,29 @@ static void BeginPopupCloseAnimation()
     g_hoverPopupActive = false;
     g_hoverOutsideSince = 0;
     KillTimer(g_popup, 1);
+    if (g_footerActionsVisible) ResizeFooterActions(g_popup, 0);
+    ResetFooterActions(g_popup);
     if (!g_popupMotionEnabled)
     {
         FinishPopupHide();
         return;
     }
-    RECT current{};
-    if (!GetWindowRect(g_popup, &current))
+
+    // A close request during opening cancels that run and snaps back to the
+    // stable open state before applying the selected close transition.
+    if (g_popupAnimating)
     {
-        FinishPopupHide();
-        return;
+        StopPopupAnimation();
+        RestorePopupAnimationVisuals(g_popup, false);
     }
-    g_popupStartY = current.top;
-    g_popupTargetY = current.top + g_popupSlideDistance;
+    ConfigurePopupAnimationAlpha(g_popup);
     g_popupAnimationStarted = GetTickCount64();
-    g_popupAnimationDuration = 140;
+    g_popupAnimationDuration = popup_animation::DurationMs(popup_animation::SelectedStyle(), true);
     g_popupAnimating = true;
     g_popupClosing = true;
+    ApplyPopupAnimationFrame(g_popup,
+                             popup_animation::Evaluate(popup_animation::SelectedStyle(), 0.0, true,
+                                                       g_popupAnimationGeometry));
     if (!SetTimer(g_popup, kPopupAnimationTimer, 15, nullptr))
     {
         Wh_Log(L"[Mawaqit] Popup close animation timer failed: %lu; hiding immediately", GetLastError());
@@ -3934,6 +7529,26 @@ static void HidePrayerPopup(bool deactivated = false)
     else
         BeginPopupCloseAnimation();
 }
+static void BrowsePopupDay(HWND hwnd, int direction)
+{
+    const auto today = LocalCalendarDay();
+    const auto current = std::clamp(g_popupCalendarDay ? g_popupCalendarDay : today, today - 1, today + 1);
+    g_popupCalendarDay = std::clamp(current + direction, today - 1, today + 1);
+    g_popupPrayerHovered = -1;
+    g_bellHovered = -1;
+    if (g_prayerNotifications)
+    {
+        if (auto tooltip = std::exchange(g_footerTooltip, nullptr)) DestroyWindow(tooltip);
+        SetupFooterTooltip(hwnd);
+    }
+    ResetPrayerIconMotion(hwnd);
+    g_hoverPopupActive = false;
+    g_hoverOutsideSince = 0;
+    const int seconds = g_popupAutoCloseSeconds.load();
+    g_popupAutoCloseDeadline = seconds > 0 ? GetTickCount64() + static_cast<ULONGLONG>(seconds) * 1000 : 0;
+    InvalidateRect(hwnd, nullptr, FALSE);
+}
+
 static LRESULT CALLBACK PrayerPopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg)
@@ -3942,6 +7557,92 @@ static LRESULT CALLBACK PrayerPopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         if (LOWORD(wp) == WA_INACTIVE && IsWindowVisible(hwnd))
             HidePrayerPopup(true);
         return 0;
+    case WM_MOUSEMOVE:
+    {
+        const bool hovered = !g_popupClosing && PopupSettingsHit(hwnd, lp);
+        if (!g_popupClosing && !g_popupAnimating && PopupFooterHit(hwnd, lp))
+            WakeFooterActions(hwnd);
+        int dayHovered = 0;
+        if (!g_popupClosing && !g_popupAnimating)
+        {
+            const auto layout = GetPopupGeometry();
+            const auto today = LocalCalendarDay();
+            for (int direction : {-1, 1})
+                if (PopupDayEnabled(direction, today) && PopupRectHit(hwnd, lp, PopupDayButton(layout, direction)))
+                    dayHovered = direction;
+        }
+        if (g_prayerNotifications && !g_popupClosing && !g_popupAnimating) SetupFooterTooltip(hwnd);
+        const int bellHovered = !g_popupClosing && !g_popupAnimating ? PrayerBellAt(hwnd, lp) : -1;
+        const int prayerHovered = bellHovered < 0 && !g_popupClosing && !g_popupAnimating ? PrayerTrackerHit(hwnd, lp, false) : -1;
+        if (hovered != g_popupSettingsHovered || dayHovered != g_popupDayHovered || prayerHovered != g_popupPrayerHovered || bellHovered != g_bellHovered)
+        {
+            if (hovered || dayHovered || prayerHovered >= 0 || bellHovered >= 0)
+            {
+                TRACKMOUSEEVENT tracking{sizeof(tracking), TME_LEAVE, hwnd, 0};
+                if (!TrackMouseEvent(&tracking)) break;
+            }
+            g_bellHovered = bellHovered;
+            g_popupSettingsHovered = hovered;
+            g_popupDayHovered = dayHovered;
+            g_popupPrayerHovered = prayerHovered;
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        break;
+    }
+    case WM_MOUSELEAVE:
+        if (g_popupSettingsHovered || g_popupDayHovered || g_popupPrayerHovered >= 0 || g_bellHovered >= 0)
+        {
+            g_bellHovered = -1;
+            g_popupSettingsHovered = false;
+            g_popupDayHovered = 0;
+            g_popupPrayerHovered = -1;
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
+    case WM_LBUTTONUP:
+        if (!g_popupClosing && !g_popupAnimating)
+        {
+            const auto layout = GetPopupGeometry();
+            const auto today = LocalCalendarDay();
+            for (int direction : {-1, 1})
+                if (PopupDayEnabled(direction, today) && PopupRectHit(hwnd, lp, PopupDayButton(layout, direction)))
+                {
+                    BrowsePopupDay(hwnd, direction);
+                    return 0;
+                }
+        }
+        if (!g_popupClosing && !g_popupAnimating)
+            if (const int prayer = PrayerBellAt(hwnd, lp); prayer >= 0)
+            {
+                const unsigned muted = Wh_GetIntValue(kMutedPrayersKey, 0);
+                if (Wh_SetIntValue(kMutedPrayersKey, muted ^ (1u << prayer)))
+                {
+                    if (auto tooltip = std::exchange(g_footerTooltip, nullptr)) DestroyWindow(tooltip);
+                    SetupFooterTooltip(hwnd);
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                }
+                return 0;
+            }
+        if (!g_popupClosing && !g_popupAnimating && TogglePrayerMark(PrayerTrackerHit(hwnd, lp, true)))
+        {
+            UpdateCountdown();
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        if (!g_popupClosing && !g_popupAnimating)
+        {
+            if (const int action = FooterActionAt(hwnd, lp))
+            {
+                RunFooterAction(action);
+                return 0;
+            }
+            if (PopupSettingsHit(hwnd, lp))
+            {
+                WakeFooterActions(hwnd);
+                return 0;
+            }
+        }
+        break;
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN:
     case WM_MBUTTONDOWN:
@@ -3951,8 +7652,34 @@ static LRESULT CALLBACK PrayerPopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         g_hoverOutsideSince = 0;
         break;
     case WM_KEYDOWN:
+        if (!g_popupClosing && wp == VK_TAB)
+        {
+            const bool backwards = GetKeyState(VK_SHIFT) < 0;
+            g_footerKeyboardFocus = g_footerKeyboardFocus < 0 ? (backwards ? 2 : 0) :
+                (g_footerKeyboardFocus + (backwards ? 2 : 1)) % 3;
+            WakeFooterActions(hwnd);
+            InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
+        if (!g_popupClosing && g_footerKeyboardFocus >= 0 && (wp == VK_RETURN || wp == VK_SPACE))
+        {
+            if (g_footerKeyboardFocus > 0) RunFooterAction(g_footerKeyboardFocus);
+            else WakeFooterActions(hwnd);
+            return 0;
+        }
+        if (!g_popupClosing && (wp == VK_LEFT || wp == VK_RIGHT))
+        {
+            BrowsePopupDay(hwnd, wp == VK_LEFT ? -1 : 1);
+            return 0;
+        }
         if (wp == VK_ESCAPE)
         {
+            if (g_footerKeyboardFocus >= 0)
+            {
+                ResizeFooterActions(hwnd, 0);
+                ResetFooterActions(hwnd);
+                return 0;
+            }
             HidePrayerPopup();
             return 0;
         }
@@ -3968,20 +7695,31 @@ static LRESULT CALLBACK PrayerPopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         HidePrayerPopup();
         return 0;
     case WM_TIMER: {
+        if (wp == kFooterActionsTimer)
+        {
+            TickFooterActions(hwnd);
+            return 0;
+        }
+        if (wp == kPrayerIconTimer)
+        {
+            if (g_prayerIconTimerRunning) InvalidateRect(hwnd, nullptr, FALSE);
+            return 0;
+        }
         if (wp == kPopupAnimationTimer && g_popupAnimating)
         {
-            ULONGLONG elapsed = GetTickCount64() - g_popupAnimationStarted;
-            double t = std::min(1.0, static_cast<double>(elapsed) / g_popupAnimationDuration);
-            // Cubic ease-out on entry; cubic ease-in on exit.
-            double eased = g_popupClosing ? t * t * t : 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
-            int y = g_popupStartY + static_cast<int>(std::lround((g_popupTargetY - g_popupStartY) * eased));
-            SetWindowPos(hwnd, nullptr, g_popupTargetX, y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+            const ULONGLONG elapsed = GetTickCount64() - g_popupAnimationStarted;
+            const double t = std::min(1.0, static_cast<double>(elapsed) / std::max<DWORD>(1, g_popupAnimationDuration));
+            const bool closing = g_popupClosing;
+            const auto frame = popup_animation::Evaluate(popup_animation::SelectedStyle(), t, closing,
+                                                         g_popupAnimationGeometry);
+            ApplyPopupAnimationFrame(hwnd, frame);
             if (t >= 1.0)
             {
-                bool closing = g_popupClosing;
                 StopPopupAnimation();
                 if (closing)
                     FinishPopupHide();
+                else
+                    RestorePopupAnimationVisuals(hwnd, false);
             }
             return 0;
         }
@@ -3997,7 +7735,7 @@ static LRESULT CALLBACK PrayerPopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
                               CursorInsidePill(anchor, g_popupAnchorTaskbar));
                 ULONGLONG now = GetTickCount64();
                 int seconds = g_popupAutoCloseSeconds.load();
-                if (inside || !pointerKnown)
+                if (inside || !pointerKnown || (g_footerKeyboardFocus >= 0 && GetForegroundWindow() == hwnd))
                 {
                     g_hoverOutsideSince = 0;
                     g_popupAutoCloseDeadline = seconds > 0 ? now + static_cast<ULONGLONG>(seconds) * 1000 : 0;
@@ -4034,8 +7772,17 @@ static LRESULT CALLBACK PrayerPopupProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM l
         return 0;
     }
     case WM_DESTROY:
+        ResetFooterActions(hwnd);
+        ResetPrayerIconMotion(hwnd);
         StopPopupAnimation();
         KillTimer(hwnd, 1);
+        if (g_popupBaseRegion)
+        {
+            DeleteObject(g_popupBaseRegion);
+            g_popupBaseRegion = nullptr;
+        }
+        g_popupAnimationGlobalAlpha = false;
+        g_popupFrameOpacity = 1.0;
         if (g_popup == hwnd)
             g_popup = nullptr;
         return 0;
@@ -4135,6 +7882,7 @@ static bool StyledPopupTaskbarEdge(Grid const &pill, HWND taskbar, bool top, int
 // interfering with entry/exit animation, hover timers, or popup content.
 static void RefreshAttachedPopupPositionOnUiThread()
 {
+    if (g_footerActionsVisible) return;
     if (g_popupLayout != L"attached" || !g_popup || !IsWindowVisible(g_popup) || g_popupAnimating || g_popupClosing ||
         !g_popupAnchorTaskbar || !IsWindow(g_popupAnchorTaskbar))
         return;
@@ -4176,6 +7924,7 @@ static void RefreshAttachedPopupPositionOnUiThread()
         SetWindowPos(g_popup, nullptr, x, y, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
         g_popupTargetX = x;
         g_popupTargetY = y;
+        ResolvePopupAnimationGeometry(g_popupAnchorTaskbar, mi.rcWork);
         Wh_Log(L"[Mawaqit][PopupFit][Live] x=%d y=%d edge=%d top=%d", x, y, edge, top ? 1 : 0);
     }
 }
@@ -4193,6 +7942,27 @@ static void TogglePrayerPopup(Grid const &anchorPill, HWND anchorTaskbar, bool h
         return;
     if (g_popup && IsWindowVisible(g_popup))
     {
+        if (g_popupClosing)
+        {
+            // Re-entry during closing cancels the close at a stable endpoint.
+            // A later refinement can reverse the current frame seamlessly.
+            StopPopupAnimation();
+            RestorePopupAnimationVisuals(g_popup, false);
+            g_popupClosing = false;
+            g_hoverPopupActive = hover;
+            g_hoverOutsideSince = 0;
+            const int seconds = g_popupAutoCloseSeconds.load();
+            g_popupAutoCloseDeadline = seconds > 0
+                                           ? GetTickCount64() + static_cast<ULONGLONG>(seconds) * 1000
+                                           : 0;
+            SetTimer(g_popup, 1, 50, nullptr);
+            if (!hover)
+            {
+                SetForegroundWindow(g_popup);
+                SetFocus(g_popup);
+            }
+            return;
+        }
         if (hover)
             return;
         auto currentAnchor = g_popupAnchorPill.get();
@@ -4216,6 +7986,7 @@ static void TogglePrayerPopup(Grid const &anchorPill, HWND anchorTaskbar, bool h
     }
     if (hover && !g_openPopupOnHover)
         return;
+    g_popupCalendarDay = LocalCalendarDay();
     if (!g_popup)
     {
 
@@ -4319,70 +8090,64 @@ static void TogglePrayerPopup(Grid const &anchorPill, HWND anchorTaskbar, bool h
     g_popupAttachedAtTop = g_popupLayout == L"attached" && top;
     x = std::max<int>(monitor.left + screenMargin, std::min<int>(x, monitor.right - w - screenMargin));
     y = std::max<int>(monitor.top + screenMargin, std::min<int>(y, monitor.bottom - h - screenMargin));
-    // Apply the final popup geometry before configuring its composition surface
-    // so accent backdrops respect the rounded window region. Solid retains
-    // their composition backdrops; Transparent uses per-pixel alpha.
-    ConfigurePopupAlpha(g_popup);
-
-    // Animate the whole native window, leaving its paint/layout and themes unchanged.
+    // Mawaqit computes this final rectangle and the popup shape. The animation
+    // engine receives them as immutable destinations and only supplies frames.
     StopPopupAnimation();
+    RestorePopupAnimationVisuals(g_popup, false);
+    if (g_popupBaseRegion)
+    {
+        DeleteObject(g_popupBaseRegion);
+        g_popupBaseRegion = nullptr;
+    }
+    g_popupFrameOpacity = 1.0;
     g_popupMotionEnabled = PopupMotionAllowed();
     g_popupTargetX = x;
     g_popupTargetY = y;
     g_popupWidth = w;
     g_popupHeight = h;
-    g_popupSlideDistance = top ? -MulDiv(22, dpi, 96) : MulDiv(22, dpi, 96);
-    g_popupStartY = g_popupMotionEnabled ? y + g_popupSlideDistance : y;
-    // Size first: a region installed on an old-sized HWND can disagree with
-    // the composition surface when the window is resized or shown again.
-    SetWindowPos(g_popup, HWND_TOPMOST, x, g_popupStartY, w, h, SWP_SHOWWINDOW | (hover ? SWP_NOACTIVATE : 0));
-    const bool attached = g_popupLayout == L"attached";
-    const bool adaptive = attached && g_popupAttachedCorners == L"adaptive";
-    const int popupRadius = attached && g_popupAttachedCorners == L"square" ? 0 : PopupCornerRadiusPx(w, h, dpi);
-    HRGN rounded =
-        popupRadius == 0 ? CreateRectRgn(0, 0, w, h) : CreateRoundRectRgn(0, 0, w, h, popupRadius * 2, popupRadius * 2);
-    // Square only the two corners adjoining the taskbar. Unioning a narrow
-    // rectangular strip preserves the opposite rounded pair without a custom
-    // per-pixel region, and works with all existing popup materials.
-    if (rounded && adaptive && popupRadius > 0)
-    {
-        HRGN strip =
-            g_popupAttachedAtTop ? CreateRectRgn(0, 0, w, popupRadius) : CreateRectRgn(0, h - popupRadius, w, h);
-        if (strip)
-        {
-            CombineRgn(rounded, rounded, strip, RGN_OR);
-            DeleteObject(strip);
-        }
-    }
-    if (rounded)
-    {
-        if (!SetWindowRgn(g_popup, rounded, TRUE))
-        {
-            Wh_Log(L"[Mawaqit][PopupCorners] SetWindowRgn failed: %lu", GetLastError());
-            DeleteObject(rounded);
-        }
-        else
-            Wh_Log(L"[Mawaqit][Popup] layout=%ls corners=%ls at-top=%d radius=%dpx dpi=%u", g_popupLayout.c_str(),
-                   g_popupAttachedCorners.c_str(), g_popupAttachedAtTop ? 1 : 0, popupRadius, dpi);
-    }
+    g_popupAnimationStarted = 0;
+    g_popupAnimationDuration = 0;
+    ResolvePopupAnimationGeometry(taskbar, mi.rcWork);
+
+    // Prepare the final rounded/adaptive shape before applying a transient
+    // reveal clip or presentation scale.
+    g_popupBaseRegion = CreatePopupShapeRegion(w, h, dpi);
+    ConfigurePopupAlpha(g_popup);
+    SetWindowPos(g_popup, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+    if (g_popupBaseRegion && !SetPopupRegionOwned(g_popup, ClonePopupRegion(g_popupBaseRegion)))
+        Wh_Log(L"[Mawaqit][PopupCorners] Failed to install base popup region");
+    ConfigurePopupAnimationAlpha(g_popup);
     ConfigurePopupDwmCorners(g_popup);
     ConfigurePopupComposition(g_popup);
-    InvalidateRect(g_popup, nullptr, FALSE);
-    UpdateWindow(g_popup);
+
+    const auto style = popup_animation::SelectedStyle();
     if (g_popupMotionEnabled)
     {
         g_popupAnimating = true;
         g_popupClosing = false;
         g_popupAnimationStarted = GetTickCount64();
-        g_popupAnimationDuration = 200;
+        g_popupAnimationDuration = popup_animation::DurationMs(style, false);
+        ApplyPopupAnimationFrame(g_popup,
+                                 popup_animation::Evaluate(style, 0.0, false, g_popupAnimationGeometry));
+        ShowWindow(g_popup, SW_SHOWNOACTIVATE);
         if (!SetTimer(g_popup, kPopupAnimationTimer, 15, nullptr))
         {
             Wh_Log(L"[Mawaqit] Popup open animation timer failed: %lu; showing at final position", GetLastError());
             StopPopupAnimation();
-            SetWindowPos(g_popup, nullptr, g_popupTargetX, g_popupTargetY, 0, 0,
-                         SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);
+            RestorePopupAnimationVisuals(g_popup, false);
         }
     }
+    else
+    {
+        g_popupAnimating = false;
+        g_popupClosing = false;
+        ApplyPopupAnimationFrame(g_popup,
+                                 popup_animation::Evaluate(style, 1.0, false, g_popupAnimationGeometry));
+        ShowWindow(g_popup, SW_SHOWNOACTIVATE);
+        RestorePopupAnimationVisuals(g_popup, false);
+    }
+    InvalidateRect(g_popup, nullptr, FALSE);
+    UpdateWindow(g_popup);
     if (!hover)
     {
         SetForegroundWindow(g_popup);
@@ -4498,6 +8263,32 @@ static Panel ResolveCenterParent()
     return grid;
 }
 
+static bool ResolveTraySlot(const Panel &tray, int &index)
+{
+    if (!tray) return false;
+    if (g_position == L"after-tray")
+    {
+        if (slot::ResolveSlot(tray, slot::Anchor::BeforeShowDesktop, index))
+            return true;
+        Wh_Log(L"[Mawaqit] Show Desktop anchor unavailable; using before-tray. Tray children: %ls",
+               slot::DescribeChildren(tray).c_str());
+    }
+    return slot::ResolveSlot(tray, slot::Anchor::BeforeIcons, index);
+}
+
+static void ReserveTrayPillSpacing(const Grid &box)
+{
+    if (g_position != L"before-tray" && g_position != L"after-tray")
+        return;
+    // Keep visual margins inside our own leased slot. A RenderTransform
+    // alone does not reserve any space and can paint over the overflow chevron.
+    const double visualX = g_attachedPill ? 0.0 : g_margins.left - g_margins.right;
+    const double leadingGap = g_position == L"after-tray" ? 5.0 : 0.0;
+    constexpr double trailingGap = 8.0;
+    box.Margin({leadingGap + std::max(0.0, -visualX), 0.0,
+                trailingGap + std::max(0.0, visualX), 0.0});
+}
+
 static Panel ResolvePositionParent(int &slotIndex)
 {
     slotIndex = -1;
@@ -4541,22 +8332,11 @@ static Panel ResolvePositionParent(int &slotIndex)
             slotIndex = 0;
         return center;
     }
-    if (g_position == L"before-tray")
+    if (g_position == L"before-tray" || g_position == L"after-tray")
     {
         auto tray = LiveTray();
-        if (tray && slot::ResolveSlot(tray, slot::Anchor::BeforeIcons, slotIndex))
+        if (ResolveTraySlot(tray, slotIndex))
             return tray;
-        return nullptr;
-    }
-    if (g_position == L"after-tray")
-    {
-        auto tray = LiveTray();
-        if (!tray)
-            return nullptr;
-        if (slot::ResolveSlot(tray, slot::Anchor::AfterShowDesktop, slotIndex))
-            return tray;
-        Wh_Log(L"[Mawaqit] After-tray anchor unavailable; named children: %s", slot::DescribeChildren(tray).c_str());
-        return nullptr;
     }
     return nullptr;
 }
@@ -4602,7 +8382,8 @@ static void MeasureTaskbarButtonBounds(FrameworkElement const &node, Grid const 
 // Find the leftmost native taskbar button, including Start.
 // before-start selects the whole group; before-icons selects applications only.
 static void FindBeforeIconsTargets(FrameworkElement const &node, Grid const &grid, FrameworkElement &first,
-                                   double &firstLeft, double &launchRight, unsigned &launchCount, int depth = 0)
+                                   double &firstLeft, FrameworkElement &lastLaunchButton, double &launchRight,
+                                   unsigned &launchCount, int depth = 0)
 {
     if (!node || depth > 24 || node.Visibility() != Visibility::Visible)
         return;
@@ -4622,7 +8403,11 @@ static void FindBeforeIconsTargets(FrameworkElement const &node, Grid const &gri
             {
                 if (launch)
                 {
-                    launchRight = std::max(launchRight, right);
+                    if (right > launchRight)
+                    {
+                        launchRight = right;
+                        lastLaunchButton = node;
+                    }
                     ++launchCount;
                 }
                 if ((g_position == L"before-start" || !launch) && x < firstLeft)
@@ -4642,13 +8427,12 @@ static void FindBeforeIconsTargets(FrameworkElement const &node, Grid const &gri
     {
         auto child = VisualTreeHelper::GetChild(node, i).try_as<FrameworkElement>();
         if (child)
-            FindBeforeIconsTargets(child, grid, first, firstLeft, launchRight, launchCount, depth + 1);
+            FindBeforeIconsTargets(child, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount, depth + 1);
     }
 }
 
-// With no apps to reserve against, both icon-relative positions share the
-// empty application area's leading edge. Re-measure apps on every update so
-// their normal reservation/anchor takes over when the first app appears.
+// Used by after-icons and dynamic-center as the empty-app fallback. Before-icons
+// uses the persistent launch-button reservation below instead.
 static void PlacePillAfterLaunchGroup(Grid const &grid, Grid const &pill, double launchRight)
 {
     double width = pill.ActualWidth() > 0 ? pill.ActualWidth() : pill.Width();
@@ -4680,54 +8464,276 @@ static void PlacePillAfterLaunchGroup(Grid const &grid, Grid const &pill, double
         translation.X(offset);
 }
 
-// Reversible margin on the leftmost taskbar button; restore on target change
-// and through the existing unload/rebuild path.
-static winrt::weak_ref<FrameworkElement> g_beforeIconsReservedRepeater;
-static Thickness g_beforeIconsOriginalMargin{};
-static double g_beforeIconsReservedWidth = 0.0;
-
-static void ReleaseBeforeIconsReservation()
+// A reservation records only Mawaqit's additive contribution. Releasing it
+// subtracts that contribution from the live margin, so increments made by
+// other taskbar mods while we were active are retained.
+struct ButtonMarginReservation
 {
-    auto repeater = g_beforeIconsReservedRepeater.get();
-    if (repeater)
+    winrt::weak_ref<FrameworkElement> target;
+    double amount = 0.0;
+    bool rightSide = false;
+    double lastLeft = std::numeric_limits<double>::quiet_NaN();
+};
+
+static ButtonMarginReservation g_beforeIconsReservation;
+static thread_local std::map<HWND, unsigned> g_beforeIconsDiagnosticPasses;
+
+static void ReleaseButtonMarginReservation(ButtonMarginReservation &reservation, HWND taskbar, wchar_t const *label)
+{
+    if (auto target = reservation.target.get())
     {
         try
         {
-            repeater.Margin(g_beforeIconsOriginalMargin);
+            auto margin = target.Margin();
+            double &side = reservation.rightSide ? margin.Right : margin.Left;
+            side -= reservation.amount;
+            target.Margin(margin);
+            Wh_Log(L"[Mawaqit][Reservation] taskbar=%p owner=%s event=release target=%p side=%s amount=%.1f live=%.1f",
+                   taskbar, label, winrt::get_abi(target), reservation.rightSide ? L"right" : L"left",
+                   reservation.amount, side);
         }
         catch (...)
         {
-            Wh_Log(L"[Mawaqit] Before-icons reservation restore failed");
+            Wh_Log(L"[Mawaqit][Reservation] taskbar=%p owner=%s event=release-failed", taskbar, label);
         }
     }
-    g_beforeIconsReservedRepeater = {};
-    g_beforeIconsReservedWidth = 0.0;
+    reservation = {};
 }
 
-static bool EnsureBeforeIconsReservation(FrameworkElement const &repeater, double requestedWidth)
+static bool EnsureButtonMarginReservation(ButtonMarginReservation &reservation, FrameworkElement const &target,
+                                          bool rightSide, double requested, HWND taskbar, wchar_t const *label)
 {
-    if (!repeater || requestedWidth <= 0.0 || requestedWidth > 500.0)
+    if (!target || !std::isfinite(requested) || requested < 0.0 || requested > 800.0)
         return false;
-    auto previous = g_beforeIconsReservedRepeater.get();
-    if (previous && previous != repeater)
-        ReleaseBeforeIconsReservation();
-    if (!g_beforeIconsReservedRepeater.get())
+    auto previous = reservation.target.get();
+    if (previous && (previous != target || reservation.rightSide != rightSide))
+        ReleaseButtonMarginReservation(reservation, taskbar, label);
+    if (!reservation.target.get())
     {
-        g_beforeIconsOriginalMargin = repeater.Margin();
-        g_beforeIconsReservedWidth = 0.0;
-        g_beforeIconsReservedRepeater = repeater;
+        reservation.target = winrt::make_weak(target);
+        reservation.rightSide = rightSide;
+        reservation.amount = 0.0;
     }
-    if (std::abs(g_beforeIconsReservedWidth - requestedWidth) > 0.5)
+    if (std::abs(reservation.amount - requested) > 0.5)
     {
-        auto margin = g_beforeIconsOriginalMargin;
-        margin.Left += requestedWidth;
-        repeater.Margin(margin);
-        g_beforeIconsReservedWidth = requestedWidth;
-        Wh_Log(L"[Mawaqit] Before-icons reserved %.1f DIP on leftmost taskbar button margin "
-               L"(original L=%.1f R=%.1f)",
-               requestedWidth, g_beforeIconsOriginalMargin.Left, g_beforeIconsOriginalMargin.Right);
+        try
+        {
+            auto margin = target.Margin();
+            double &side = rightSide ? margin.Right : margin.Left;
+            side += requested - reservation.amount;
+            target.Margin(margin);
+            reservation.amount = requested;
+            Wh_Log(L"[Mawaqit][Reservation] taskbar=%p owner=%s event=resize target=%p side=%s amount=%.1f live=%.1f",
+                   taskbar, label, winrt::get_abi(target), rightSide ? L"right" : L"left", requested, side);
+        }
+        catch (...)
+        {
+            return false;
+        }
     }
     return true;
+}
+
+struct OccupiedTaskbarInterval
+{
+    double left;
+    double right;
+};
+
+static bool IsNativeTaskbarChildName(std::wstring const &name)
+{
+    return name.find(L"SystemTray") != std::wstring::npos ||
+           name.find(L"TaskbarFrameRepeater") != std::wstring::npos ||
+           name.find(L"TaskbarButton") != std::wstring::npos ||
+           name.find(L"TaskListButton") != std::wstring::npos ||
+           name.find(L"LaunchListButton") != std::wstring::npos ||
+           name.find(L"ShowDesktop") != std::wstring::npos ||
+           name.find(L"Search") != std::wstring::npos ||
+           name.find(L"Start") != std::wstring::npos;
+}
+
+// Other taskbar mods commonly place their compact widgets as direct children
+// of the full-width taskbar root. Treat those visible, bounded children as
+// occupied intervals without depending on another mod's name or implementation.
+static std::vector<OccupiedTaskbarInterval> FindOccupiedOverlayIntervals(
+    Grid const &grid, FrameworkElement const &ownPill, double launchRight, double appLimit, double ownWidth)
+{
+    std::vector<OccupiedTaskbarInterval> result;
+    for (auto const &child : grid.Children())
+    {
+        auto element = child.try_as<FrameworkElement>();
+        if (!element || element.Visibility() != Visibility::Visible || element.ActualWidth() <= 0.0 ||
+            element.ActualHeight() <= 8.0 || element.ActualWidth() > std::min(600.0, grid.ActualWidth() * 0.45))
+            continue;
+        if (winrt::get_abi(element) == winrt::get_abi(ownPill))
+            continue;
+        auto name = std::wstring(element.Name());
+        if (IsNativeTaskbarChildName(name) || name.find(L"Mawaqit") != std::wstring::npos)
+            continue;
+        try
+        {
+            auto point = element.TransformToVisual(grid).TransformPoint({0, 0});
+            double left = point.X;
+            double right = left + element.ActualWidth();
+            if (!std::isfinite(left) || !std::isfinite(right) || right <= launchRight || left >= appLimit ||
+                right - left > std::max(ownWidth * 3.0, 600.0))
+                continue;
+            result.push_back({left, right});
+        }
+        catch (...)
+        {
+        }
+    }
+    std::sort(result.begin(), result.end(), [](auto const &a, auto const &b) { return a.left < b.left; });
+    return result;
+}
+
+static bool IsIntervalFree(double left, double width, std::vector<OccupiedTaskbarInterval> const &occupied,
+                           double gap)
+{
+    for (auto const &interval : occupied)
+        if (left < interval.right + gap && left + width + gap > interval.left)
+            return false;
+    return true;
+}
+
+static double FindFirstFreeOverlayLeft(double start, double width,
+                                       std::vector<OccupiedTaskbarInterval> const &occupied, double gap)
+{
+    double left = start;
+    for (auto const &interval : occupied)
+    {
+        if (left + width + gap <= interval.left)
+            break;
+        if (left < interval.right + gap && left + width + gap > interval.left)
+            left = interval.right + gap;
+    }
+    return left;
+}
+
+static void UpdatePersistentBeforeIconsPlacement(Grid const &grid, Grid const &pill,
+                                                  ButtonMarginReservation &reservation, HWND taskbar,
+                                                  wchar_t const *label)
+{
+    auto tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    FrameworkElement first{nullptr};
+    FrameworkElement lastLaunchButton{nullptr};
+    double firstLeft = grid.ActualWidth();
+    double launchRight = 0.0;
+    unsigned launchCount = 0;
+    FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
+    double width = pill.ActualWidth() > 0.0 ? pill.ActualWidth() : pill.Width();
+    if (!tray || !lastLaunchButton || launchCount == 0 || !std::isfinite(width) || width <= 0.0)
+    {
+        pill.Visibility(Visibility::Collapsed);
+        if (!lastLaunchButton || !tray)
+            ReleaseButtonMarginReservation(reservation, taskbar, label);
+        return;
+    }
+
+    double trayLeft = tray.TransformToVisual(grid).TransformPoint({0, 0}).X;
+    double appLimit = first ? std::min(firstLeft, trayLeft) : trayLeft;
+    constexpr double gap = 5.0;
+    double start = launchRight + gap;
+    // Before reserving, the first app may still be immediately beside the
+    // launch group. Use the tray edge as the potential limit; adding our slot
+    // then moves the app area, and the post-layout pass verifies real clearance.
+    auto occupied = FindOccupiedOverlayIntervals(grid, pill, launchRight, trayLeft, width);
+    double wantedLeft = std::numeric_limits<double>::quiet_NaN();
+    if (std::isfinite(reservation.lastLeft) && reservation.lastLeft >= start &&
+        reservation.lastLeft + width + gap <= trayLeft && IsIntervalFree(reservation.lastLeft, width, occupied, gap))
+        wantedLeft = reservation.lastLeft;
+    else
+        wantedLeft = FindFirstFreeOverlayLeft(start, width, occupied, gap);
+
+    bool room = std::isfinite(wantedLeft) && wantedLeft >= start && wantedLeft + width + gap <= trayLeft;
+    if (!room)
+    {
+        pill.Visibility(Visibility::Collapsed);
+        bool hadReservation = reservation.amount > 0.0;
+        ReleaseButtonMarginReservation(reservation, taskbar, label);
+        if (hadReservation)
+            grid.UpdateLayout();
+        Wh_Log(L"[Mawaqit][Placement] taskbar=%p pos=before-icons owner=%s result=no-room launchRight=%.1f appLimit=%.1f pillWidth=%.1f occupied=%u",
+               taskbar, label, launchRight, appLimit, width, (unsigned)occupied.size());
+        return;
+    }
+
+    auto launchMargin = lastLaunchButton.Margin();
+    double externalReservation = launchMargin.Right -
+        ((reservation.target.get() == lastLaunchButton && reservation.rightSide) ? reservation.amount : 0.0);
+    double requiredExtent = wantedLeft + width + gap - launchRight;
+    double requested = std::max(0.0, requiredExtent - externalReservation);
+    bool reservationChanged = reservation.target.get() != lastLaunchButton || !reservation.rightSide ||
+                              std::abs(reservation.amount - requested) > 0.5;
+    if (!EnsureButtonMarginReservation(reservation, lastLaunchButton, true, requested, taskbar, label))
+    {
+        pill.Visibility(Visibility::Collapsed);
+        Wh_Log(L"[Mawaqit][Reservation] taskbar=%p owner=%s event=apply-failed", taskbar, label);
+        return;
+    }
+    if (reservationChanged)
+        grid.UpdateLayout();
+
+    // Re-measure after reserving: the application repeater may have moved or
+    // reflowed. Keep the same launch anchor and choose a free slot in the new gap.
+    first = nullptr;
+    lastLaunchButton = nullptr;
+    firstLeft = grid.ActualWidth();
+    launchRight = 0.0;
+    launchCount = 0;
+    FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
+    tray = FindNamed(grid, L"SystemTrayFrameGrid");
+    if (!tray || !lastLaunchButton || lastLaunchButton != reservation.target.get() || launchCount == 0)
+    {
+        pill.Visibility(Visibility::Collapsed);
+        Wh_Log(L"[Mawaqit][Placement] taskbar=%p pos=before-icons owner=%s result=anchor-changed", taskbar, label);
+        return;
+    }
+    trayLeft = tray.TransformToVisual(grid).TransformPoint({0, 0}).X;
+    appLimit = first ? std::min(firstLeft, trayLeft) : trayLeft;
+    occupied = FindOccupiedOverlayIntervals(grid, pill, launchRight, trayLeft, width);
+    if (!std::isfinite(reservation.lastLeft) || reservation.lastLeft < launchRight + gap ||
+        reservation.lastLeft + width + gap > appLimit || !IsIntervalFree(reservation.lastLeft, width, occupied, gap))
+        wantedLeft = FindFirstFreeOverlayLeft(launchRight + gap, width, occupied, gap);
+    else
+        wantedLeft = reservation.lastLeft;
+    room = std::isfinite(wantedLeft) && wantedLeft >= launchRight + gap && wantedLeft + width + gap <= appLimit;
+    if (!room)
+    {
+        pill.Visibility(Visibility::Collapsed);
+        ReleaseButtonMarginReservation(reservation, taskbar, label);
+        grid.UpdateLayout();
+        return;
+    }
+
+    pill.Visibility(Visibility::Visible);
+    auto transform = pill.RenderTransform().try_as<TranslateTransform>();
+    if (!transform)
+    {
+        transform = TranslateTransform();
+        pill.RenderTransform(transform);
+    }
+    double centered = (grid.ActualWidth() - width) / 2.0;
+    double visualOffset = g_attachedPill ? 0.0 : static_cast<double>(g_margins.left - g_margins.right) + 5.0;
+    double translationX = wantedLeft - centered - visualOffset;
+    if (std::abs(transform.X() - translationX) > 0.01)
+        transform.X(translationX);
+    reservation.lastLeft = wantedLeft;
+
+    unsigned pass = ++g_beforeIconsDiagnosticPasses[taskbar];
+    if (pass <= 4 || pass == 8 || pass % 30 == 0)
+    {
+        double appRight = first ? firstLeft : trayLeft;
+        Wh_Log(L"[Mawaqit][Placement] taskbar=%p pass=%u pos=before-icons owner=%s target=%p launchRight=%.1f appLeft=%.1f trayLeft=%.1f pillLeft=%.1f pillWidth=%.1f marginR=%.1f ownReserve=%.1f otherOverlays=%u result=visible",
+               taskbar, pass, label, winrt::get_abi(lastLaunchButton), launchRight, appRight, trayLeft,
+               wantedLeft, width, lastLaunchButton.Margin().Right, reservation.amount, (unsigned)occupied.size());
+    }
+}
+
+static void ReleaseBeforeIconsReservation()
+{
+    ReleaseButtonMarginReservation(g_beforeIconsReservation, taskwin::FindCurrentProcessTaskbarWnd(), L"primary");
 }
 
 static void UpdateBeforeIconsOnUiThread()
@@ -4738,6 +8744,19 @@ static void UpdateBeforeIconsOnUiThread()
     auto grid = root.try_as<Grid>();
     if (!grid || grid.ActualWidth() <= 0)
         return;
+    HWND taskbar = taskwin::FindCurrentProcessTaskbarWnd();
+    if (g_position == L"before-icons")
+    {
+        try
+        {
+            UpdatePersistentBeforeIconsPlacement(grid, g_pill, g_beforeIconsReservation, taskbar, L"primary");
+        }
+        catch (...)
+        {
+            Wh_Log(L"[Mawaqit][Placement] taskbar=%p pos=before-icons owner=primary measurement-failed", taskbar);
+        }
+        return;
+    }
     Panel iconsParent{nullptr};
     FrameworkElement repeater{nullptr};
     if (!FindApplicationRepeater(root, iconsParent, repeater) || !repeater)
@@ -4748,16 +8767,11 @@ static void UpdateBeforeIconsOnUiThread()
         double launchRight = 0.0;
         unsigned launchCount = 0;
         FrameworkElement first{nullptr};
-        FindBeforeIconsTargets(root, grid, first, firstLeft, launchRight, launchCount);
+        FrameworkElement lastLaunchButton{nullptr};
+        FindBeforeIconsTargets(root, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
         double pillWidth = g_pill.ActualWidth();
         if (pillWidth <= 0)
             pillWidth = g_pill.Width();
-        if (!first && launchCount > 0 && g_position == L"before-icons")
-        {
-            ReleaseBeforeIconsReservation();
-            PlacePillAfterLaunchGroup(grid, g_pill, launchRight);
-            return;
-        }
         if (!first || !std::isfinite(pillWidth) || pillWidth <= 0 || launchCount == 0)
         {
             ReleaseBeforeIconsReservation();
@@ -4765,30 +8779,28 @@ static void UpdateBeforeIconsOnUiThread()
             return;
         }
         double centeredLeft = (grid.ActualWidth() - pillWidth) / 2.0;
-        // Reserve ahead of the selected first button (Start or application), leaving
-        // the pill inside the taskbar with a gap on both sides. XAML
-        // lays out the new margin before the next update measures the slot.
+        // before-start reserves before the first launch/app button. Keep it
+        // independent from the persistent before-icons launch-group slot.
         double requestedWidth = pillWidth + 10.0;
-        if (g_beforeIconsReservedRepeater.get() != first || std::abs(g_beforeIconsReservedWidth - requestedWidth) > 0.5)
+        bool reservationChanged = g_beforeIconsReservation.target.get() != first || g_beforeIconsReservation.rightSide ||
+                                  std::abs(g_beforeIconsReservation.amount - requestedWidth) > 0.5;
+        if (!EnsureButtonMarginReservation(g_beforeIconsReservation, first, false, requestedWidth, taskbar, L"primary"))
         {
-            if (!EnsureBeforeIconsReservation(first, requestedWidth))
-            {
-                g_pill.Visibility(Visibility::Collapsed);
-                return;
-            }
-            // Finish this reservation's layout before presenting the frame.
-            // The same pill remains attached; do not hide it for a whole tick.
+            g_pill.Visibility(Visibility::Collapsed);
+            return;
+        }
+        if (reservationChanged)
             grid.UpdateLayout();
-            firstLeft = grid.ActualWidth();
-            launchRight = 0.0;
-            launchCount = 0;
-            first = nullptr;
-            FindBeforeIconsTargets(root, grid, first, firstLeft, launchRight, launchCount);
-            if (!first || first != g_beforeIconsReservedRepeater.get() || launchCount == 0)
-            {
-                g_pill.Visibility(Visibility::Collapsed);
-                return;
-            }
+        firstLeft = grid.ActualWidth();
+        launchRight = 0.0;
+        launchCount = 0;
+        first = nullptr;
+        lastLaunchButton = nullptr;
+        FindBeforeIconsTargets(root, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
+        if (!first || first != g_beforeIconsReservation.target.get() || launchCount == 0)
+        {
+            g_pill.Visibility(Visibility::Collapsed);
+            return;
         }
         double desiredLeft = firstLeft - pillWidth - 5.0;
         // Never draw outside the taskbar; log when Windows has not yet
@@ -4856,7 +8868,8 @@ static void UpdateDynamicCenterOnUiThread()
             double firstLeft = grid.ActualWidth();
             double launchRight = 0.0;
             unsigned launchCount = 0;
-            FindBeforeIconsTargets(root, grid, first, firstLeft, launchRight, launchCount);
+            FrameworkElement lastLaunchButton{nullptr};
+            FindBeforeIconsTargets(root, grid, first, firstLeft, lastLaunchButton, launchRight, launchCount);
             if (launchCount == 0)
             {
                 g_pill.Visibility(Visibility::Collapsed);
@@ -4918,7 +8931,8 @@ static void UpdateAfterIconsOnUiThread()
             double firstLeft = grid.ActualWidth();
             double launchRight = 0.0;
             unsigned launches = 0;
-            FindBeforeIconsTargets(root, grid, first, firstLeft, launchRight, launches);
+            FrameworkElement lastLaunchButton{nullptr};
+            FindBeforeIconsTargets(root, grid, first, firstLeft, lastLaunchButton, launchRight, launches);
             if (launches > 0)
                 PlacePillAfterLaunchGroup(grid, g_pill, launchRight);
             else
@@ -4975,14 +8989,14 @@ struct SecondaryClockInstance
     winrt::weak_ref<TextBlock> prayerShadow;
     winrt::weak_ref<TextBlock> countdownShadow;
     slot::Lease lease{};
-    // Each secondary owns its selected button reservation independently of the primary.
-    winrt::weak_ref<FrameworkElement> reservedBeforeTarget;
-    Thickness originalBeforeMargin{};
-    double reservedBeforeWidth = 0.0;
+    // Secondary taskbars use the same additive ownership model as primary.
+    ButtonMarginReservation beforeReservation;
     winrt::event_token tapToken{};
     bool tapRegistered = false;
     winrt::event_token hoverToken{};
     bool hoverRegistered = false;
+    winrt::event_token settingsTapToken{};
+    bool settingsTapRegistered{};
     winrt::event_token hoverExitToken{}, hoverPressToken{};
     bool hoverExitRegistered = false, hoverPressRegistered = false;
 };
@@ -5055,14 +9069,48 @@ static TextBlock MakeIqamahText(winrt::Windows::UI::Color countdownColor)
 }
 
 // Taskbar-only Lucide geometry, in 24x24 coordinates. The popup renderer is untouched.
-static std::wstring PillPrayerIconGeometry()
+static std::wstring PrayerIconGeometry(std::wstring_view style, std::wstring_view name)
 {
-    if (g_nextPrayerIconStyle == L"mosque")
+    if (style == L"mosque")
         // Prayer arch (preview E), on the shared 24-unit icon canvas.
         return L"M5 21 V13 C5 8 10 7 12 3 C14 7 19 8 19 13 V21 "
                L"M8 21 V14 C8 11 11 10 12 8 C13 10 16 11 16 14 V21 M4 21 H20";
+    if (style == L"grand-mosque")
+        return L"M3 21 V9 L5 6 L7 9 V21 M17 21 V9 L19 6 L21 9 V21 "
+               L"M7 21 V15 C7 11 10 10 12 7 C14 10 17 11 17 15 V21 M3 21 H21 "
+               L"M10 21 V18 Q12 15 14 18 V21";
+    if (style == L"dua")
+        // Four upright fingers and an outward thumb on each palm.
+        return L"M10 22 C6 22 4 20 3 17 L1.5 13 Q1 11 2.5 11 Q3.5 11 5 14 "
+               L"L5 8 Q5 6 6.5 6 Q8 6 8 8 L8 11 L8 5 Q8 3 9.5 3 Q11 3 11 5 "
+               L"L11 10 L11 4 Q11 2 12.5 2 Q14 2 14 4 L14 10 L14 7 Q14 5 15.5 5 "
+               L"Q17 5 17 7 L17 15 C17 20 14 22 10 22 Z "
+               L"M28 22 C32 22 34 20 35 17 L36.5 13 Q37 11 35.5 11 Q34.5 11 33 14 "
+               L"L33 8 Q33 6 31.5 6 Q30 6 30 8 L30 11 L30 5 Q30 3 28.5 3 Q27 3 27 5 "
+               L"L27 10 L27 4 Q27 2 25.5 2 Q24 2 24 4 L24 10 L24 7 Q24 5 22.5 5 "
+               L"Q21 5 21 7 L21 15 C21 20 24 22 28 22 Z";
+    if (style == L"crescent-star")
+        return L"M19 15 C17 20 13 22 8 20 C2 18 1 11 5 7 Q7 4 11 4 "
+               L"C7 7 7 12 10 15 Q14 18 19 15 Z M18 3 L19 6 L22 6 L20 8 L21 11 "
+               L"L18 9 L15 11 L16 8 L14 6 L17 6 Z";
+    if (style == L"celestial")
+    {
+        const int index = name.find(L"Fajr") != std::wstring::npos ? 0 :
+                          name.find(L"Dhuhr") != std::wstring::npos ? 1 :
+                          name.find(L"Asr") != std::wstring::npos ? 2 :
+                          name.find(L"Maghrib") != std::wstring::npos ? 3 : -1;
+        std::wstring data;
+        if (PreviewCelestial(index, [&](std::initializer_list<IconPoint> points) {
+            bool first = true;
+            for (auto point : points)
+            {
+                data += first ? L"M" : L"L";
+                data += std::to_wstring(point.x) + L" " + std::to_wstring(point.y) + L" ";
+                first = false;
+            }
+        })) return data;
+    }
     // Labels include scheduled time (e.g. "Maghrib 18:38").
-    std::wstring name = g_label;
     if (name.find(L"Fajr") != std::wstring::npos)
         return L"M12 2 V10 M8 6 L12 2 L16 6 M4.93 10.93 L6.34 12.34 M2 18 H4 M20 18 H22 M19.07 10.93 L17.66 12.34 M22 "
                L"22 H2 M8 18 A4 4 0 0 1 16 18";
@@ -5088,39 +9136,60 @@ static double PillPrayerIconSize()
     return g_nextPrayerIconStyle == L"mosque" ? (double)g_fontSize * 0.9 : (double)g_fontSize + 3.0;
 }
 
-static winrt::Windows::UI::Xaml::Controls::Viewbox MakePillPrayerIcon(winrt::Windows::UI::Color color)
+static double PrayerIconAspect(std::wstring_view style)
+{
+    return style == L"dua" ? 38.0 / 24.0 : 1.0;
+}
+
+static FrameworkElement MakePrayerIconArtwork(std::wstring_view style, std::wstring_view name,
+                                               winrt::Windows::UI::Color color)
 {
     using namespace winrt::Windows::UI::Xaml::Markup;
     using namespace winrt::Windows::UI::Xaml::Shapes;
+    if (style == L"clock")
+    {
+        TextBlock glyph;
+        glyph.FontFamily(FontFamily(L"Segoe Fluent Icons"));
+        glyph.FontSize(20);
+        glyph.Text(L"\uE917");
+        glyph.Foreground(SolidColorBrush(color));
+        return glyph;
+    }
+    Canvas canvas;
+    canvas.Width(24 * PrayerIconAspect(style));
+    canvas.Height(24);
+    Path path;
+    // XAML's path mini-language parses the same geometry as the Lucide source.
+    auto markup = L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='" +
+                  PrayerIconGeometry(style,name) + L"' />";
+    path = XamlReader::Load(markup).as<Path>();
+    SolidColorBrush ink;
+    ink.Color(color);
+    path.Stroke(ink);
+    path.StrokeThickness(style == L"dua" ? 1.25 : 2.0);
+    path.StrokeStartLineCap(PenLineCap::Round);
+    path.StrokeEndLineCap(PenLineCap::Round);
+    path.StrokeLineJoin(PenLineJoin::Round);
+    path.Fill(nullptr);
+    canvas.Children().Append(path);
+    return canvas;
+}
+
+static winrt::Windows::UI::Xaml::Controls::Viewbox MakePillPrayerIcon(winrt::Windows::UI::Color color)
+{
     color = OverridePillColor(L"ThemeColorOverrides.Pill.Icon", color);
     Viewbox view;
-    view.Width(PillPrayerIconSize());
+    view.Width(PillPrayerIconSize() * PrayerIconAspect(g_nextPrayerIconStyle));
     view.Height(PillPrayerIconSize());
     view.VerticalAlignment(VerticalAlignment::Center);
     view.Margin({5, 0, 0, 0});
     // TextBlock centers its line box, whose visible glyphs sit slightly lower.
     // Correct the optical center without changing layout height or spacing.
     TranslateTransform opticalOffset;
-    opticalOffset.Y(1.0 + ((double)g_fontSize - 15.0) * 0.08);
+    const double clockOffset = g_nextPrayerIconStyle == L"clock" ? 1.0 : 0.0;
+    opticalOffset.Y(1.0 + ((double)g_fontSize - 15.0) * 0.08 + clockOffset);
     view.RenderTransform(opticalOffset);
-    Canvas canvas;
-    canvas.Width(24);
-    canvas.Height(24);
-    Path path;
-    // XAML's path mini-language parses the same geometry as the Lucide source.
-    auto markup = L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='" +
-                  PillPrayerIconGeometry() + L"' />";
-    path = XamlReader::Load(markup).as<Path>();
-    SolidColorBrush ink;
-    ink.Color(color);
-    path.Stroke(ink);
-    path.StrokeThickness(2.0);
-    path.StrokeStartLineCap(PenLineCap::Round);
-    path.StrokeEndLineCap(PenLineCap::Round);
-    path.StrokeLineJoin(PenLineJoin::Round);
-    path.Fill(nullptr);
-    canvas.Children().Append(path);
-    view.Child(canvas);
+    view.Child(MakePrayerIconArtwork(g_nextPrayerIconStyle,g_label,color));
     return view;
 }
 
@@ -5135,9 +9204,284 @@ static void RefreshPillPrayerIcon(Viewbox const &icon, winrt::Windows::UI::Color
     icon.Child(child);
 }
 
+static bool PillShowsPrayerText()
+{
+    return g_showNext && (g_nextPrayerDisplay != L"icon" || g_showNextPrayerTime);
+}
+
+static void LogException(PCWSTR context);
+
+// Match Simple Wallpaper Switcher's XAML presenter: tinted surface, inset
+// rows, a thin border and rounded presenter and item corners.
+static Style PillMenuPresenterStyle()
+{
+    const auto palette=ResolvePillPalette(EffectiveTheme());
+    Style style;
+    style.TargetType(winrt::xaml_typename<MenuFlyoutPresenter>());
+    auto add=[&](DependencyProperty property,const winrt::Windows::Foundation::IInspectable& value){
+        Setter setter;
+        setter.Property(property);
+        setter.Value(value);
+        style.Setters().Append(setter);
+    };
+    auto mix=[](uint8_t a,uint8_t b){return static_cast<uint8_t>((a*72+b*28)/100);};
+    const auto bg=palette.background, muted=palette.separator;
+    add(Control::BackgroundProperty(),SolidColorBrush(winrt::Windows::UI::Color{255,bg.R,bg.G,bg.B}));
+    add(Control::ForegroundProperty(),SolidColorBrush(palette.foreground));
+    add(Control::BorderBrushProperty(),SolidColorBrush(winrt::Windows::UI::Color{
+        255,mix(bg.R,muted.R),mix(bg.G,muted.G),mix(bg.B,muted.B)}));
+    add(Control::BorderThicknessProperty(),winrt::box_value(Thickness{1,1,1,1}));
+    add(Control::PaddingProperty(),winrt::box_value(Thickness{5,5,5,5}));
+    add(Control::CornerRadiusProperty(),winrt::box_value(CornerRadius{10,10,10,10}));
+    return style;
+}
+
+static bool RequestPrayerTimesRefresh()
+{
+    if (g_stopping.load() || !g_refreshEvent || !SetEvent(g_refreshEvent))
+        return false;
+    Wh_Log(L"[Mawaqit] Manual prayer schedule refresh requested");
+    return true;
+}
+
+static UINT_PTR g_pillMenuActionTimer{};
+static winrt::weak_ref<Grid> g_pillMenuActionAnchor;
+static HWND g_pillMenuActionTaskbar{};
+static bool g_pillMenuActionSettings{};
+
+static void CancelPillMenuAction()
+{
+    if(g_pillMenuActionTimer)KillTimer(nullptr,g_pillMenuActionTimer);
+    g_pillMenuActionTimer=0;
+    g_pillMenuActionAnchor={};
+    g_pillMenuActionTaskbar=nullptr;
+}
+
+static void CALLBACK RunPillMenuAction(HWND,UINT,UINT_PTR id,DWORD)
+{
+    if(id!=g_pillMenuActionTimer)return;
+    const auto anchor=g_pillMenuActionAnchor;
+    const auto taskbar=g_pillMenuActionTaskbar;
+    const bool settings=g_pillMenuActionSettings;
+    CancelPillMenuAction();
+    if(g_stopping.load())return;
+    try{
+        if(settings)OpenNativeSettings();
+        else if(auto target=anchor.get()){
+            CancelHoverOpen();
+            DestroyPrayerPopup();
+            TogglePrayerPopup(target,taskbar,false);
+        }
+    }catch(...){LogException(L"Running clock context menu action");}
+}
+
+static void SetPillMenuSurface(const DependencyObject& element,
+                               const MenuFlyoutItemBase& firstItem,
+                               winrt::Windows::UI::Color background,int depth=0)
+{
+    if(!element||depth>12)return;
+    if(auto presenter=element.try_as<MenuFlyoutPresenter>()){
+        const auto items=presenter.Items();
+        if(items.Size()&&items.GetAt(0)==firstItem){
+            background.A=255;
+            presenter.Opacity(1);
+            presenter.Background(SolidColorBrush(background));
+        }
+        return;
+    }
+    const int count=VisualTreeHelper::GetChildrenCount(element);
+    for(int i=0;i<count;++i)
+        SetPillMenuSurface(VisualTreeHelper::GetChild(element,i),firstItem,background,depth+1);
+}
+
+// The flyout has its own XAML root, so its placement rectangle never
+// intersects the taskbar island. All objects belong to the taskbar UI thread.
+[[clang::no_destroy]] static winrt::Windows::UI::Xaml::Hosting::DesktopWindowXamlSource g_pillMenuSource{nullptr};
+[[clang::no_destroy]] static Grid g_pillMenuRoot{nullptr};
+[[clang::no_destroy]] static MenuFlyout g_pillMenu{nullptr};
+static winrt::event_token g_pillMenuClosedToken{};
+
+static void ClosePillContextMenu()
+{
+    if (auto menu = std::exchange(g_pillMenu, nullptr))
+    {
+        try { menu.Closed(g_pillMenuClosedToken); menu.Hide(); }
+        catch (...) { LogException(L"Closing clock context menu"); }
+    }
+    if (g_pillMenuHost) ShowWindow(g_pillMenuHost, SW_HIDE);
+}
+
+static void DestroyPillMenuHost()
+{
+    ClosePillContextMenu();
+    if (auto source = std::exchange(g_pillMenuSource, nullptr))
+    {
+        try { source.Close(); }
+        catch (...) { LogException(L"Closing clock menu XAML host"); }
+    }
+    g_pillMenuRoot = nullptr;
+    if (auto host = std::exchange(g_pillMenuHost, nullptr)) DestroyWindow(host);
+}
+
+static void EnsurePillMenuHost(int x, int y)
+{
+    if (g_pillMenuHost) return;
+    try
+    {
+        g_pillMenuHost = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"",
+            WS_POPUP | WS_CLIPCHILDREN, x, y, 1, 1, nullptr, nullptr,
+            GetModuleHandleW(nullptr), nullptr);
+        if (!g_pillMenuHost) winrt::throw_last_error();
+        g_pillMenuSource = winrt::Windows::UI::Xaml::Hosting::DesktopWindowXamlSource();
+        auto native = g_pillMenuSource.as<IDesktopWindowXamlSourceNative>();
+        winrt::check_hresult(native->AttachToWindow(g_pillMenuHost));
+        HWND island{};
+        winrt::check_hresult(native->get_WindowHandle(&island));
+        if (!island || !SetWindowPos(island, nullptr, 0, 0, 1, 1,
+                SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW))
+            winrt::throw_last_error();
+        g_pillMenuRoot = Grid();
+        g_pillMenuRoot.Width(1);
+        g_pillMenuRoot.Height(1);
+        g_pillMenuSource.Content(g_pillMenuRoot);
+    }
+    catch (...)
+    {
+        DestroyPillMenuHost();
+        throw;
+    }
+}
+
+static void ShowPillContextMenu(const Grid& pill, HWND taskbar)
+{
+    using Placement = winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutPlacementMode;
+    CancelPillMenuAction();
+    ClosePillContextMenu();
+    CancelHoverOpen();
+    DestroyPrayerPopup();
+    if (!taskbar) taskbar = taskwin::FindCurrentProcessTaskbarWnd();
+    RECT bar{};
+    POINT pt{};
+    MONITORINFO monitor{sizeof(monitor)};
+    if (!taskbar || !GetWindowRect(taskbar, &bar) ||
+        !GetMonitorInfoW(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), &monitor))
+        return;
+
+    const auto& bounds = monitor.rcMonitor;
+    const UINT dpi = GetDpiForWindow(taskbar);
+    const double scale = (dpi ? dpi : 96) / 96.0;
+    const int gap = MulDiv(4, dpi ? dpi : 96, 96);
+    const auto center = pill.TransformToVisual(nullptr).TransformPoint({
+        static_cast<float>(pill.ActualWidth() / 2.0),
+        static_cast<float>(pill.ActualHeight() / 2.0)});
+    pt.x = bar.left + static_cast<LONG>(std::lround(center.X * scale));
+    pt.y = bar.top + static_cast<LONG>(std::lround(center.Y * scale));
+    Placement placement;
+    if (bar.bottom - bar.top <= bar.right - bar.left)
+    {
+        const bool top = bar.top - bounds.top < bounds.bottom - bar.bottom;
+        int edge = top ? bar.bottom : bar.top;
+        int styledEdge{};
+        if (StyledPopupTaskbarEdge(pill, taskbar, top, styledEdge)) edge = styledEdge;
+        pt.y = top ? edge + gap : edge - gap;
+        placement = top ? Placement::Bottom : Placement::Top;
+    }
+    else
+    {
+        const bool left = bar.left - bounds.left < bounds.right - bar.right;
+        pt.x = left ? bar.right + gap : bar.left - gap;
+        placement = left ? Placement::Right : Placement::Left;
+    }
+    pt.x = std::clamp(pt.x, bounds.left, bounds.right - 1);
+    pt.y = std::clamp(pt.y, bounds.top, bounds.bottom - 1);
+
+    try
+    {
+        EnsurePillMenuHost(pt.x, pt.y);
+        auto menu = MenuFlyout();
+        const auto palette = ResolvePillPalette(EffectiveTheme());
+        g_pillMenuRoot.RequestedTheme(pill.ActualTheme());
+        menu.MenuFlyoutPresenterStyle(PillMenuPresenterStyle());
+        menu.Placement(placement);
+        winrt::weak_ref<Grid> anchor = pill;
+        auto pending = std::make_shared<int>(0);
+        auto add = [&](PCWSTR label, PCWSTR glyph, int command)
+        {
+            MenuFlyoutItem item;
+            item.Text(localization::Text(label));
+            item.Foreground(SolidColorBrush(palette.foreground));
+            item.CornerRadius(CornerRadius{5,5,5,5});
+            FontIcon icon;
+            icon.FontFamily(FontFamily(L"Segoe Fluent Icons"));
+            icon.Glyph(glyph);
+            item.Icon(icon);
+            item.Click([pending, command](auto const&, auto const&) { *pending = command; });
+            menu.Items().Append(item);
+        };
+        if (g_enablePopup) add(L"Prayer schedule", L"\uE787", 1);
+        add(L"Refresh prayer times", L"\uE72C", 3);
+        add(L"Settings", L"\uE713", 2);
+        g_pillMenuClosedToken = menu.Closed([anchor, taskbar, pending](auto const&, auto const&)
+        {
+            if (g_pillMenuHost) ShowWindow(g_pillMenuHost, SW_HIDE);
+            const int command = std::exchange(*pending, 0);
+            if (!command || g_stopping.load()) return;
+            if (command == 3)
+            {
+                if (!RequestPrayerTimesRefresh())
+                    Wh_Log(L"[Mawaqit] Could not request prayer schedule refresh");
+                return;
+            }
+            CancelPillMenuAction();
+            g_pillMenuActionAnchor = anchor;
+            g_pillMenuActionTaskbar = taskbar;
+            g_pillMenuActionSettings = command == 2;
+            // Wait until XAML's dismiss and focus restoration have unwound.
+            g_pillMenuActionTimer = SetTimer(nullptr, 0, 50, RunPillMenuAction);
+            if (!g_pillMenuActionTimer) CancelPillMenuAction();
+        });
+        auto weakMenu = winrt::make_weak(menu);
+        menu.Opened([weakMenu, background = palette.background](auto const&, auto const&)
+        {
+            try
+            {
+                if (auto opened = weakMenu.get(); opened && g_pillMenuRoot)
+                {
+                    if (const auto root = g_pillMenuRoot.XamlRoot(); root && opened.Items().Size())
+                        for (const auto& popup : VisualTreeHelper::GetOpenPopupsForXamlRoot(root))
+                            SetPillMenuSurface(popup.Child(), opened.Items().GetAt(0), background);
+                }
+            }
+            catch (...) { LogException(L"Applying clock context menu surface"); }
+        });
+        g_pillMenu = menu;
+        SetWindowPos(g_pillMenuHost, HWND_TOPMOST, pt.x, pt.y, 1, 1, SWP_NOACTIVATE);
+        ShowWindow(g_pillMenuHost, SW_SHOWNORMAL);
+        SetForegroundWindow(g_pillMenuHost);
+        // Use element placement so XAML centers the presenter on the host.
+        // The point overload instead treats the anchor as a context-click.
+        menu.as<winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutBase>().ShowAt(g_pillMenuRoot);
+    }
+    catch (...)
+    {
+        DestroyPillMenuHost();
+        throw;
+    }
+}
+
 static std::wstring PillPrayerNameText()
 {
-    return g_showNext && g_nextPrayerDisplay != L"icon" ? g_label : L"";
+    if (!PillShowsPrayerText())
+        return {};
+    if (g_nextPrayerDisplay == L"icon")
+        return g_prayerClockTime;
+    if (g_prayerLabelWithoutTime.empty()) return localization::Text(g_label);
+    const auto label = localization::Text(g_prayerLabelWithoutTime);
+    if (!g_showNextPrayerTime || g_prayerClockTime.empty()) return label;
+    if (g_prayerLabelWithoutTime == L"Fajr ends")
+        return localization::Format(L"footer.heading", L"{prayer} at {time}",
+            {{L"{prayer}",label},{L"{time}",g_prayerClockTime}});
+    return label + L"  " + g_prayerClockTime;
 }
 
 // Auto width is measured in XAML DIPs on the taskbar UI thread. Use representative
@@ -5160,10 +9504,16 @@ static double EffectivePillWidth()
     double width = (double)g_padding.left + g_padding.right;
     if (g_showNext)
     {
-        if (g_nextPrayerDisplay != L"icon")
-            width += measure(g_label.size() > 7 ? g_label : L"Maghrib", (double)g_fontSize) + 9.0;
+        if (PillShowsPrayerText())
+        {
+            const auto label = PillPrayerNameText();
+            const auto sample = g_nextPrayerDisplay == L"icon" ? FormatClockTime(23 * 60 + 59)
+                              : g_showNextPrayerTime ? L"Maghrib  " + FormatClockTime(23 * 60 + 59)
+                                                     : std::wstring(L"Maghrib");
+            width += measure(label.empty() ? sample : label, (double)g_fontSize) + 9.0;
+        }
         if (g_showNext && g_nextPrayerDisplay != L"name")
-            width += PillPrayerIconSize() + 5.0;
+            width += PillPrayerIconSize() * PrayerIconAspect(g_nextPrayerIconStyle) + 5.0;
     }
     if (g_theme == L"custom" && g_showNext && g_showCountdown)
         width += measure(L"|", (double)g_fontSize);
@@ -5181,19 +9531,7 @@ static double EffectivePillWidth()
 
 static void ReleaseSecondaryBeforeReservation(SecondaryClockInstance &instance)
 {
-    if (auto target = instance.reservedBeforeTarget.get())
-    {
-        try
-        {
-            target.Margin(instance.originalBeforeMargin);
-        }
-        catch (...)
-        {
-            Wh_Log(L"[Mawaqit][Monitor] Button reservation restore failed on %s", instance.monitor.c_str());
-        }
-    }
-    instance.reservedBeforeTarget = {};
-    instance.reservedBeforeWidth = 0.0;
+    ReleaseButtonMarginReservation(instance.beforeReservation, instance.taskbar, instance.monitor.c_str());
 }
 
 static void UpdateSecondaryBeforePosition(SecondaryClockInstance &instance)
@@ -5203,50 +9541,57 @@ static void UpdateSecondaryBeforePosition(SecondaryClockInstance &instance)
     auto grid = parent ? parent.try_as<Grid>() : nullptr;
     if (!pill || !grid || grid.ActualWidth() <= 0)
         return;
+    if (g_position == L"before-icons")
+    {
+        try
+        {
+            UpdatePersistentBeforeIconsPlacement(grid, pill, instance.beforeReservation, instance.taskbar,
+                                                 instance.monitor.c_str());
+        }
+        catch (...)
+        {
+            pill.Visibility(Visibility::Collapsed);
+            Wh_Log(L"[Mawaqit][Placement] taskbar=%p pos=before-icons owner=%s measurement-failed",
+                   instance.taskbar, instance.monitor.c_str());
+        }
+        return;
+    }
     try
     {
         FrameworkElement first{nullptr};
         double firstLeft = grid.ActualWidth();
         double launchRight = 0.0;
         unsigned launches = 0;
-        FindBeforeIconsTargets(grid, grid, first, firstLeft, launchRight, launches);
+        FrameworkElement lastLaunchButton{nullptr};
+        FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launches);
         double width = pill.ActualWidth() > 0 ? pill.ActualWidth() : pill.Width();
         double requested = width + 10.0;
-        if (!first && launches > 0 && g_position == L"before-icons")
-        {
-            ReleaseSecondaryBeforeReservation(instance);
-            PlacePillAfterLaunchGroup(grid, pill, launchRight);
-            return;
-        }
-        if (!first || launches == 0 || !std::isfinite(width) || width <= 0 || requested > 500.0)
+        if (!first || launches == 0 || !std::isfinite(width) || width <= 0 || requested > 800.0)
         {
             pill.Visibility(Visibility::Collapsed);
             ReleaseSecondaryBeforeReservation(instance);
             return;
         }
-        if (instance.reservedBeforeTarget.get() != first)
+        bool reservationChanged = instance.beforeReservation.target.get() != first || instance.beforeReservation.rightSide ||
+                                  std::abs(instance.beforeReservation.amount - requested) > 0.5;
+        if (!EnsureButtonMarginReservation(instance.beforeReservation, first, false, requested,
+                                           instance.taskbar, instance.monitor.c_str()))
         {
-            ReleaseSecondaryBeforeReservation(instance);
-            instance.originalBeforeMargin = first.Margin();
-            instance.reservedBeforeTarget = first;
+            pill.Visibility(Visibility::Collapsed);
+            return;
         }
-        if (std::abs(instance.reservedBeforeWidth - requested) > 0.5)
-        {
-            auto margin = instance.originalBeforeMargin;
-            margin.Left += requested;
-            first.Margin(margin);
-            instance.reservedBeforeWidth = requested;
+        if (reservationChanged)
             grid.UpdateLayout();
-            firstLeft = grid.ActualWidth();
-            launchRight = 0.0;
-            launches = 0;
-            first = nullptr;
-            FindBeforeIconsTargets(grid, grid, first, firstLeft, launchRight, launches);
-            if (!first || first != instance.reservedBeforeTarget.get() || launches == 0)
-            {
-                pill.Visibility(Visibility::Collapsed);
-                return;
-            }
+        firstLeft = grid.ActualWidth();
+        launchRight = 0.0;
+        launches = 0;
+        first = nullptr;
+        lastLaunchButton = nullptr;
+        FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launches);
+        if (!first || first != instance.beforeReservation.target.get() || launches == 0)
+        {
+            pill.Visibility(Visibility::Collapsed);
+            return;
         }
         double desired = firstLeft - width - 5.0;
         double minimumLeft = g_position == L"before-start" ? 5.0 : launchRight + 5.0;
@@ -5284,6 +9629,7 @@ static void RemoveSecondaryClocksOnUiThread()
         if (pill)
         {
             if (instance.hoverExitRegistered) { try { pill.PointerExited(instance.hoverExitToken); } catch (...) {} instance.hoverExitRegistered = false; }
+            if (instance.settingsTapRegistered) { try { pill.RightTapped(instance.settingsTapToken); } catch (...) {} instance.settingsTapRegistered = false; }
             if (instance.hoverPressRegistered) { try { pill.PointerPressed(instance.hoverPressToken); } catch (...) {} instance.hoverPressRegistered = false; }
             if (instance.hoverRegistered)
             {
@@ -5406,19 +9752,8 @@ static void EnsureSecondaryClocksOnUiThread()
             }
             parent = rootGrid;
         }
-        else
-        {
-            slot::Anchor anchor =
-                g_position == L"after-tray" ? slot::Anchor::AfterShowDesktop : slot::Anchor::BeforeIcons;
-            if (!slot::ResolveSlot(parent, anchor, index))
-            {
-                Wh_Log(L"[Mawaqit][Monitor] Anchor %s unavailable on %s; using before-icons", g_position.c_str(),
-                       record.device.c_str());
-                anchor = slot::Anchor::BeforeIcons;
-                if (!slot::ResolveSlot(parent, anchor, index))
-                    continue;
-            }
-        }
+        else if (!ResolveTraySlot(parent, index))
+            continue;
         Wh_Log(L"[Mawaqit][Monitor] Secondary position: monitor=%s requested=%s mode=%s slot=%d", record.device.c_str(),
                g_position.c_str(), overlay ? L"overlay" : L"lease", index);
         const auto attachedFit = ResolveAttachedFit(parent, record.hwnd, record.device.c_str());
@@ -5431,6 +9766,7 @@ static void EnsureSecondaryClocksOnUiThread()
         {
             Grid box;
             box.Name(kSecondarySlotName);
+            ReserveTrayPillSpacing(box);
             box.Width(EffectivePillWidth());
             box.Height(attachedFit.height);
             box.VerticalAlignment(VerticalAlignment::Center);
@@ -5453,9 +9789,7 @@ static void EnsureSecondaryClocksOnUiThread()
             // Match the primary pill's visual margins and position corrections.
             // Keep the native secondary taskbar slot unchanged.
             double positionOffsetX = 0.0;
-            if (g_position == L"after-tray")
-                positionOffsetX = -5.0;
-            else if (g_position == L"before-icons" || g_position == L"before-start")
+            if (g_position == L"before-icons" || g_position == L"before-start")
                 positionOffsetX = 5.0;
             TranslateTransform offset;
             offset.X(g_attachedPill ? 0.0 : (double)(g_margins.left - g_margins.right) + positionOffsetX);
@@ -5491,7 +9825,7 @@ static void EnsureSecondaryClocksOnUiThread()
             TextBlock prayerShadow{nullptr};
             TextBlock countdownShadow{nullptr};
             // Hidden components must not reserve margins or shadow-layer space.
-            prayer.Visibility(g_showNext ? Visibility::Visible : Visibility::Collapsed);
+            prayer.Visibility(PillShowsPrayerText() ? Visibility::Visible : Visibility::Collapsed);
             countdown.Visibility(g_showCountdown ? Visibility::Visible : Visibility::Collapsed);
             iqamah.Visibility((g_showCountdown && g_showIqamah) ? Visibility::Visible : Visibility::Collapsed);
             Viewbox prayerIcon{nullptr};
@@ -5501,13 +9835,11 @@ static void EnsureSecondaryClocksOnUiThread()
                 prayerIcon.Name(L"MawaqitSecondaryPrayerIcon");
                 prayerIcon.Visibility(g_showNext ? Visibility::Visible : Visibility::Collapsed);
                 content.Children().Append(prayerIcon);
-                if (g_nextPrayerDisplay == L"icon")
-                    prayer.Visibility(Visibility::Collapsed);
             }
             if (g_pillTextShadow)
             {
                 auto layer = MakePillTextWithShadow(prayer, prayerShadow);
-                layer.Visibility((g_showNext && g_nextPrayerDisplay != L"icon") ? Visibility::Visible
+                layer.Visibility(PillShowsPrayerText() ? Visibility::Visible
                                                                                 : Visibility::Collapsed);
                 content.Children().Append(layer);
             }
@@ -5598,6 +9930,14 @@ static void EnsureSecondaryClocksOnUiThread()
                     CancelHoverForPill(pill);
             });
             instance.hoverPressRegistered = true;
+        instance.settingsTapToken = box.RightTapped([secondaryTaskbar = record.hwnd](auto const& sender, auto const& args) {
+            args.Handled(true);
+            try {
+                if(auto pill=sender.template try_as<Grid>())
+                    ShowPillContextMenu(pill,secondaryTaskbar);
+            }catch(...){LogException(L"Opening clock context menu");}
+        });
+        instance.settingsTapRegistered = true;
             instance.parent = parent;
             instance.prayer = prayer;
             instance.prayerIcon = prayerIcon;
@@ -5622,6 +9962,7 @@ static void EnsureSecondaryClocksOnUiThread()
             if (auto pill = instance.pill.get())
             {
                 if (instance.hoverExitRegistered) { try { pill.PointerExited(instance.hoverExitToken); } catch (...) {} instance.hoverExitRegistered = false; }
+                if (instance.settingsTapRegistered) { try { pill.RightTapped(instance.settingsTapToken); } catch (...) {} instance.settingsTapRegistered = false; }
                 if (instance.hoverPressRegistered) { try { pill.PointerPressed(instance.hoverPressToken); } catch (...) {} instance.hoverPressRegistered = false; }
                 if (instance.hoverRegistered)
                 {
@@ -5784,7 +10125,8 @@ static void UpdateSecondaryClocksOnUiThread()
                     double firstLeft = grid.ActualWidth();
                     double launchRight = 0.0;
                     unsigned launches = 0;
-                    FindBeforeIconsTargets(grid, grid, first, firstLeft, launchRight, launches);
+                    FrameworkElement lastLaunchButton{nullptr};
+                    FindBeforeIconsTargets(grid, grid, first, firstLeft, lastLaunchButton, launchRight, launches);
                     if (launches > 0)
                         PlacePillAfterLaunchGroup(grid, pill, launchRight);
                     else
@@ -5817,12 +10159,15 @@ static void UpdateSecondaryClocksOnUiThread()
 
 static void RemoveOnUiThread()
 {
+    DestroyPillMenuHost();
+    CancelPillMenuAction();
     CancelHoverOpen();
     RemoveSecondaryClocksOnUiThread();
     DestroyPrayerPopup();
     if (g_pill)
     {
         if (g_hoverExitRegistered) { try { g_pill.PointerExited(g_hoverExitToken); } catch (...) {} g_hoverExitRegistered = false; }
+        if (g_settingsTapRegistered) { try { g_pill.RightTapped(g_settingsTapToken); } catch (...) {} g_settingsTapRegistered = false; }
         if (g_hoverPressRegistered) { try { g_pill.PointerPressed(g_hoverPressToken); } catch (...) {} g_hoverPressRegistered = false; }
         if (g_hoverRegistered)
         {
@@ -6043,6 +10388,7 @@ static void InsertOnUiThread()
     double widthDip = EffectivePillWidth();
     Grid box;
     box.Name(kSlotName);
+    ReserveTrayPillSpacing(box);
     box.Width(widthDip);
     box.Height(attachedFit.height);
     box.HorizontalAlignment(HorizontalAlignment::Center);
@@ -6066,9 +10412,7 @@ static void InsertOnUiThread()
     // Position offsets are visual only; the native slot remains reserved.
     // Add subtle position-specific spacing without overriding custom margins.
     double positionOffsetX = 0.0;
-    if (g_position == L"after-tray")
-        positionOffsetX = -5.0; // Equivalent to additional margins: 5, 0, 10, 0.
-    else if (g_position == L"before-icons" || g_position == L"before-start")
+    if (g_position == L"before-icons" || g_position == L"before-start")
         positionOffsetX = 5.0; // Equivalent to additional margins: 10, 0, 5, 0.
     TranslateTransform offset;
     offset.X(g_attachedPill ? 0.0 : (double)(g_margins.left - g_margins.right) + positionOffsetX);
@@ -6099,14 +10443,14 @@ static void InsertOnUiThread()
     SolidColorBrush accent;
     accent.Color(palette.countdown);
     countdown.Foreground(accent);
-    prayer.Text(L"Loading...");
+    prayer.Text(localization::Text(L"Loading..."));
     countdown.Text(L"--:--");
     TextBlock iqamah = MakeIqamahText(palette.countdown);
     TextBlock iqamahShadow{nullptr};
     TextBlock prayerShadow{nullptr};
     TextBlock countdownShadow{nullptr};
     // Hidden components must not reserve margins or shadow-layer space.
-    prayer.Visibility(g_showNext ? Visibility::Visible : Visibility::Collapsed);
+    prayer.Visibility(PillShowsPrayerText() ? Visibility::Visible : Visibility::Collapsed);
     countdown.Visibility(g_showCountdown ? Visibility::Visible : Visibility::Collapsed);
     iqamah.Visibility((g_showCountdown && g_showIqamah) ? Visibility::Visible : Visibility::Collapsed);
     Viewbox prayerIcon{nullptr};
@@ -6115,13 +10459,11 @@ static void InsertOnUiThread()
         prayerIcon = MakePillPrayerIcon(palette.foreground);
         prayerIcon.Visibility(g_showNext ? Visibility::Visible : Visibility::Collapsed);
         content.Children().Append(prayerIcon);
-        if (g_nextPrayerDisplay == L"icon")
-            prayer.Visibility(Visibility::Collapsed);
     }
     if (g_pillTextShadow)
     {
         auto layer = MakePillTextWithShadow(prayer, prayerShadow);
-        layer.Visibility((g_showNext && g_nextPrayerDisplay != L"icon") ? Visibility::Visible : Visibility::Collapsed);
+        layer.Visibility(PillShowsPrayerText() ? Visibility::Visible : Visibility::Collapsed);
         content.Children().Append(layer);
     }
     else
@@ -6228,11 +10570,20 @@ static void InsertOnUiThread()
                 CancelHoverForPill(pill);
         });
         g_hoverPressRegistered = true;
+        g_settingsTapToken = box.RightTapped([](auto const& sender, auto const& args) {
+            args.Handled(true);
+            try {
+                if(auto pill=sender.template try_as<Grid>())
+                    ShowPillContextMenu(pill,nullptr);
+            }catch(...){LogException(L"Opening clock context menu");}
+        });
+        g_settingsTapRegistered = true;
     }
     catch (...)
     {
         // Roll back a partially registered primary pill before propagating.
         if (g_hoverExitRegistered) { try { box.PointerExited(g_hoverExitToken); } catch (...) {} g_hoverExitRegistered = false; }
+        if (g_settingsTapRegistered) { try { box.RightTapped(g_settingsTapToken); } catch (...) {} g_settingsTapRegistered = false; }
         if (g_hoverPressRegistered) { try { box.PointerPressed(g_hoverPressToken); } catch (...) {} g_hoverPressRegistered = false; }
         if (g_hoverRegistered)
         {
@@ -6323,6 +10674,9 @@ static DWORD WINAPI StartWorker(void *)
             if (!workersStarted)
             {
                 workersStarted = true;
+                // Only the Explorer that owns the taskbar can have a sender.
+                // Clear any registration left by a previous interrupted run.
+                RemovePrayerToastIdentity();
                 mawaqit_monitor_discovery::LogInventory();
                 Wh_Log(L"[Mawaqit] Taskbar ownership detected; starting workers");
                 if (!g_stopping.load())
@@ -6570,6 +10924,7 @@ static void UpdateClockOnUiThread()
         RefreshAttachedPopupPositionOnUiThread();
     }
     UpdateCountdown();
+    CheckPrayerNotifications();
     const auto prayerValue = PillPrayerNameText();
     const auto countdownValue = g_showCountdown ? PillCountdown() : L"";
     const auto iqamahValue = PillIqamah();
@@ -6634,6 +10989,8 @@ static DWORD WINAPI CountdownWorker(void *)
             if (++failures <= 3 || failures % 60 == 0)
                 Wh_Log(L"[Mawaqit] Countdown UI dispatch failed (%u)", failures);
         }
+        if (!g_stopping.load())
+            DeliverPendingPrayerToasts();
     }
     return 0;
 }
@@ -6821,8 +11178,1909 @@ static DWORD WINAPI ScheduleWorker(void *)
     return 0;
 }
 
+namespace native_settings {
+struct Option { PCWSTR value; PCWSTR label; };
+struct Field { PCWSTR key, label, initial; int type; std::vector<Option> options; };
+struct Page { PCWSTR label; std::vector<Field> fields; };
+static const std::vector<Page> pages = {
+    {L"Quick setup", {
+        {L"General.Mosque",L"Mawaqit mosque identifier or URL",L"al-haram-makkah-saudi-arabia",0,{}},
+        {L"General.Theme",L"Theme",L"system",0,{{L"system",L"Windows / System"},{L"monochrome",L"Monochrome"},{L"traditional",L"Traditional Islamic"},{L"catppuccin",L"Catppuccin Mocha"},{L"catppuccin-latte",L"Catppuccin Latte"},{L"emberveil",L"Emberveil"},{L"emberveil-midnight",L"Emberveil Midnight"},{L"emberveil-daybreak",L"Emberveil Daybreak"},{L"emerald-mosque",L"Emerald Mosque"},{L"dracula",L"Dracula"},{L"dracula-light",L"Dracula Light"},{L"nord",L"Nord"},{L"nord-light",L"Nord Light"},{L"gruvbox",L"Gruvbox Dark"},{L"gruvbox-light",L"Gruvbox Light"},{L"tokyo-night",L"Tokyo Night"},{L"tokyo-night-day",L"Tokyo Night Day"},{L"solarized-dark",L"Solarized Dark"},{L"solarized-light",L"Solarized Light"},{L"rose-pine",L"Rosé Pine"},{L"everforest",L"Everforest"},{L"synthwave-84",L"SynthWave '84"},{L"flexoki",L"Flexoki"},{L"kanagawa",L"Kanagawa"},{L"ayu",L"Ayu"},{L"one-dark",L"One Dark"},{L"custom",L"Custom"}}},
+        {L"General.Position",L"Taskbar position",L"before-tray",0,{{L"before-tray",L"Before system tray"},{L"after-tray",L"After tray icons"},{L"before-start",L"Before Windows start"},{L"before-icons",L"Before taskbar icons"},{L"after-icons",L"After taskbar icons"},{L"center",L"Dynamic center (experimental)"}}},
+        {L"TaskbarPill.Monitors.ShowPrimaryMonitor",L"Show clock on primary monitor",L"1",1,{}},
+        {L"TaskbarPill.Monitors.ShowSecondaryMonitors",L"Show clock on secondary monitors",L"0",1,{}},
+    }},
+    {L"Clock format", {
+        {L"General.DisplayLanguage",L"Display language",L"system",0,
+            {{L"system",L"Follow Windows"},{L"en",L"English"},{L"nl",L"Nederlands"},
+             {L"tr",L"Türkçe"},{L"fr",L"Français"},{L"de",L"Deutsch"},{L"ar",L"العربية"}}},
+        {L"General.TimeFormat",L"Time format",L"24h",0,{{L"24h",L"24-hour"},{L"12h",L"12-hour"}}},
+        {L"General.ShowAmPm",L"Show AM/PM",L"1",1,{}},
+    }},
+    {L"Taskbar pill · Layout", {
+        {L"TaskbarPill.Layout.Style",L"Pill layout",L"floating",0,{{L"floating",L"Floating pill"},{L"attached",L"Attached to taskbar"}}},
+        {L"TaskbarPill.Layout.Width",L"Pill width",L"0",2,{}},
+        {L"TaskbarPill.Layout.Height",L"Pill height",L"0",2,{}},
+        {L"TaskbarPill.Layout.Margins",L"Margin (left, top, right, bottom)",L"0, 0, 0, 0",0,{}},
+        {L"TaskbarPill.Layout.Padding",L"Padding (left, top, right, bottom)",L"0, 0, 0, 0",0,{}}
+    }},
+    {L"Taskbar pill · Content", {
+        {L"TaskbarPill.Content.ShowNextPrayer",L"Show next prayer",L"name",0,{{L"none",L"None"},{L"name",L"Name"},{L"icon",L"Icon"},{L"both",L"Name and icon"}}},
+        {L"TaskbarPill.Content.ShowNextPrayerTime",L"Show next prayer time",L"1",1,{}},
+        {L"TaskbarPill.Content.NextPrayerIconStyle",L"Next prayer icon style",L"prayer-period",0,{{L"prayer-period",L"Prayer period"},{L"mosque",L"Mosque"},{L"grand-mosque",L"Grand mosque"},{L"dua",L"Open hands (Du’a)"},{L"crescent-star",L"Crescent and star"},{L"clock",L"Clock"},{L"celestial",L"Celestial (preview)"}}},
+        {L"TaskbarPill.Content.ShowCountdown",L"Show countdown",L"1",1,{}},
+        {L"TaskbarPill.Content.ShowIqamahTime",L"Show Iqamah time",L"1",1,{}},
+        {L"TaskbarPill.Content.ShowFajrWindowCountdown",L"Show Shuruq and Imsak",L"0",1,{}},
+        {L"TaskbarPill.Content.HijriDate",L"Hijri date in pill",L"off",0,{{L"off",L"Off"},{L"numeric",L"Numeric"},{L"full",L"Full"}}}
+    }},
+    {L"Taskbar pill · Typography", {
+        {L"TaskbarPill.Typography.FontWeight",L"Font weight",L"normal",0,{{L"normal",L"Normal"},{L"medium",L"Medium"},{L"semibold",L"Semi-bold"},{L"bold",L"Bold"}}},
+        {L"TaskbarPill.Typography.FontSize",L"Font size",L"15",2,{}},
+        {L"TaskbarPill.Typography.IqamahFontScale",L"Iqamah font scale (%)",L"80",2,{}},
+        {L"TaskbarPill.Typography.TextShadow",L"Pill text shadow",L"0",1,{}}
+    }},
+    {L"Taskbar pill · Appearance", {
+        {L"General.AutomaticTheme",L"Automatic light/dark theme",L"0",1,{}},
+        {L"TaskbarPill.Appearance.BackgroundStyle",L"Background style",L"solid",0,{{L"solid",L"Solid"},{L"transparent",L"Transparent"},{L"blur",L"Blur (experimental)"},{L"acrylic",L"Acrylic (experimental)"}}},
+        {L"TaskbarPill.Appearance.BackgroundOpacity",L"Background opacity (%)",L"100",2,{}},
+        {L"TaskbarPill.Appearance.CornerRadius",L"Corner radius",L"13",2,{}},
+        {L"TaskbarPill.Appearance.ShowBorder",L"Show pill border",L"0",1,{}},
+        {L"TaskbarPill.Appearance.BorderOpacity",L"Border opacity (%)",L"20",2,{}}
+    }},
+    {L"Popup · Behavior", {
+        {L"Popup.Behavior.Enabled",L"Show popup",L"1",1,{}},
+        {L"Popup.Behavior.PrayerNotifications",L"Prayer notifications",L"0",1,{}},
+        {L"Popup.Behavior.PrayerTracker",L"Prayer tracker",L"1",1,{}},
+        {L"Popup.Behavior.MinimumNowMinutes",L"Minimum Now duration (minutes)",L"5",2,{}},
+        {L"Popup.Behavior.PassedReminderMinutes",L"Time passed reminder duration (minutes)",L"30",2,{}},
+        {L"Popup.Behavior.OpenOnHover",L"Open popup when hovering over clock",L"1",1,{}},
+        {L"Popup.Behavior.AutoCloseSeconds",L"Popup auto-close (seconds, 0 = disabled)",L"5",2,{}},
+        {L"Popup.Behavior.HoverOpenDelayMs",L"Hover open delay (ms)",L"500",2,{}},
+        {L"Popup.Behavior.HoverCloseDelayMs",L"Hover close delay (ms)",L"500",2,{}},
+        {L"Popup.Behavior.Animation",L"Popup animation",L"reveal-settle",0,{{L"slide",L"Slide"},{L"reveal",L"Reveal"},{L"reveal-settle",L"Reveal & Settle"},{L"fade",L"Fade"},{L"scale-fade",L"Scale & Fade"},{L"soft-spring",L"Soft Spring"}}}
+    }},
+    {L"Popup · Layout & type", {
+        {L"Popup.Layout.Placement",L"Popup placement",L"floating",0,{{L"floating",L"Floating"},{L"attached",L"Attached to pill"}}},
+        {L"Popup.Layout.AttachedCornerStyle",L"Attached corner style",L"adaptive",0,{{L"adaptive",L"Adaptive"},{L"rounded",L"Rounded"},{L"square",L"Square"}}},
+        {L"Popup.Layout.ScalePercent",L"Popup scale (%)",L"100",2,{}},
+        {L"Popup.Typography.FontSize",L"Font size",L"15",2,{}},
+        {L"Popup.Typography.FontWeight",L"Font weight",L"normal",0,{{L"normal",L"Normal"},{L"medium",L"Medium"},{L"semibold",L"Semi-bold"},{L"bold",L"Bold"}}},
+        {L"Popup.Typography.TextShadow",L"Popup text shadow",L"0",1,{}}
+    }},
+    {L"Popup · Content", {
+        {L"Popup.Content.ShowPrayerIcons",L"Show prayer icons",L"1",1,{}},
+        {L"Popup.Content.PrayerIconStyle",L"Schedule icon style",L"prayer-period",0,
+            {{L"prayer-period",L"Prayer period"},{L"celestial",L"Celestial (preview)"},{L"clock",L"Clock"}}},
+        {L"Popup.Content.HighlightNextPrayer",L"Highlight next prayer",L"1",1,{}},
+        {L"Popup.Content.ShowNextPrayerBorder",L"Border around next prayer",L"1",1,{}},
+        {L"Popup.Content.HighlightOpacity",L"Highlight opacity (%)",L"20",2,{}},
+        {L"Popup.Content.BoldNextPrayer",L"Bold next prayer",L"1",1,{}},
+        {L"Popup.Content.HijriDate",L"Hijri date in popup",L"full",0,{{L"off",L"Off"},{L"numeric",L"Numeric"},{L"full",L"Full"}}}
+    }},
+    {L"Popup · Appearance", {
+        {L"Popup.Appearance.BackgroundStyle",L"Popup background material",L"follow-pill",0,{{L"follow-pill",L"Follow pill"},{L"solid",L"Solid"},{L"transparent",L"Transparent"},{L"blur",L"Blur (experimental)"},{L"acrylic",L"Acrylic (experimental)"}}},
+        {L"Popup.Appearance.BackgroundOpacity",L"Background opacity (%)",L"-1",2,{}},
+        {L"Popup.Appearance.ShowBorder",L"Show popup border",L"1",1,{}},
+        {L"Popup.Appearance.ShowSeparators",L"Show popup separators",L"1",1,{}},
+        {L"Popup.Appearance.FooterCountdownFormat",L"Footer countdown format",L"compact",0,
+            {{L"compact",L"Compact"},{L"short-units",L"Short units"},{L"full-words",L"Full words"}}}
+    }},
+    {L"Theme colors · Pill", {
+        {L"ThemeColorOverrides.Pill.Background",L"Pill background",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.Border",L"Pill border",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.Icon",L"Pill icon",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.Text",L"Pill prayer text",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.Countdown",L"Pill countdown",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.Iqamah",L"Pill Iqamah",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.HijriDate",L"Pill Hijri date",L"",0,{}},
+        {L"ThemeColorOverrides.Pill.Separator",L"Pill separator",L"",0,{}}
+    }},
+    {L"Theme colors · Popup (1)", {
+        {L"ThemeColorOverrides.Popup.Background",L"Popup background",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Border",L"Popup border",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.MosqueName",L"Mosque name",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.HijriDate",L"Popup Hijri date",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Icon",L"Prayer icons",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Text",L"Popup main text",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Muted",L"Popup secondary text",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Iqamah",L"Popup Iqamah",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Rule",L"Popup dividers",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.NextPrayerBackground",L"Next prayer highlight background",L"",0,{}}
+    }},
+    {L"Theme colors · Popup (2)", {
+        {L"ThemeColorOverrides.Popup.NextPrayerBorder",L"Next prayer highlight border",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.NextPrayerText",L"Next prayer highlight text",L"",0,{}},
+        {L"ThemeColorOverrides.Popup.Footer",L"Popup footer",L"",0,{}}
+    }},
+    {L"Advanced", {
+        {L"Advanced.RefreshHours",L"Refresh interval (hours)",L"168",2,{}}
+    }},
+};
+using Values = std::map<std::wstring,std::wstring>;
+static SRWLOCK valuesLock = SRWLOCK_INIT;
+static Values overrides, overrideBases, liveOverrides;
+static bool liveVisible{};
+static void SetLiveVisible(bool visible)
+{
+    AcquireSRWLockExclusive(&valuesLock);
+    const bool changed=liveVisible!=visible&&!liveOverrides.empty();
+    liveVisible=visible;
+    ReleaseSRWLockExclusive(&valuesLock);
+    if(changed)g_settingsPending.store(true,std::memory_order_release);
+}
+static void QueueSettingsBadgeRefresh();
+
+static void PublishLive(Values next)
+{
+    AcquireSRWLockExclusive(&valuesLock);
+    const bool changed=liveVisible&&liveOverrides!=next;
+    constexpr auto iconKey=L"TaskbarPill.Content.NextPrayerIconStyle";
+    const auto oldIcon=liveOverrides.find(iconKey), newIcon=next.find(iconKey);
+    const bool iconChanged=oldIcon==liveOverrides.end() ? newIcon!=next.end() :
+                           newIcon==next.end() || oldIcon->second!=newIcon->second;
+    liveOverrides.swap(next);
+    ReleaseSRWLockExclusive(&valuesLock);
+    if(changed)g_settingsPending.store(true,std::memory_order_release);
+    if(iconChanged)QueueSettingsBadgeRefresh();
+}
+static Values draft, initial;
+static constexpr PCWSTR groups[]={L"Quick setup",L"Taskbar pill",L"Popup",L"Theme & colors",L"Advanced"};
+
+static std::wstring Path()
+{
+    auto dir = CacheDir();
+    return dir.empty() ? dir : dir + L"\\settings-session-v1.txt";
+}
+static const Field* Find(const std::wstring& key)
+{
+    for (auto& page : pages) for (auto& field : page.fields)
+        if (key == field.key) return &field;
+    return nullptr;
+}
+static bool Valid(const Field& f, const std::wstring& value)
+{
+    if (value.size() > 1024 || value.find_first_of(L"\t\r\n") != std::wstring::npos ||
+        value.find(L'\0') != std::wstring::npos) return false;
+    if (std::wstring_view(f.key)==L"General.DisplayLanguage")
+        return value==L"system" || value==L"en" || localization::PackCode(value);
+    if (!f.options.empty())
+        return std::any_of(f.options.begin(), f.options.end(), [&](const Option& o){return value == o.value;});
+    if (f.type == 1) return value == L"0" || value == L"1";
+    if (f.type == 2) {
+        size_t i = !value.empty() && value.front() == L'-' ? 1 : 0;
+        if (i == value.size() || value.size() > 9) return false;
+        for (; i < value.size(); ++i) if (value[i] < L'0' || value[i] > L'9') return false;
+        int n=static_cast<int>(wcstol(value.c_str(),nullptr,10));
+        std::wstring_view key=f.key;
+        const auto ends=[&](std::wstring_view suffix){return key.size()>=suffix.size()&&key.substr(key.size()-suffix.size())==suffix;};
+        if(key==L"Advanced.RefreshHours") return n>=1&&n<=720;
+        if(key==L"TaskbarPill.Layout.Width") return n==0||(n>=190&&n<=400);
+        if(key==L"TaskbarPill.Layout.Height") return n>=0&&n<=100;
+        if(key==L"TaskbarPill.Appearance.CornerRadius") return n>=0&&n<=30;
+        if(ends(L".FontSize")) return n>=10&&n<=24;
+        if(ends(L".IqamahFontScale")) return n>=50&&n<=100;
+        if(ends(L".ScalePercent")) return n>=50&&n<=200;
+        if(ends(L"DelayMs")) return n>=0&&n<=5000;
+        if(ends(L".AutoCloseSeconds")) return n>=0&&n<=300;
+        if(key==L"Popup.Behavior.MinimumNowMinutes") return n>=0&&n<=60;
+        if(key==L"Popup.Behavior.PassedReminderMinutes") return n>=0&&n<=180;
+        if(key==L"Popup.Appearance.BackgroundOpacity") return n>=-1&&n<=100;
+        if(ends(L"Opacity")) return n>=0&&n<=100;
+    }
+    const std::wstring_view key=f.key;
+    if(key==L"TaskbarPill.Layout.Margins"||key==L"TaskbarPill.Layout.Padding"){
+        std::wistringstream stream(value);
+        const int low=key.ends_with(L"Margins")?-100:0;
+        for(int i=0;i<4;++i){
+            int n{};
+            wchar_t comma{};
+            if(!(stream>>n)||n<low||n>100)return false;
+            if(i<3&&(!(stream>>comma)||comma!=L','))return false;
+        }
+        stream>>std::ws;
+        return stream.eof();
+    }
+    if (std::wstring_view(f.key).find(L"ThemeColorOverrides.") == 0 && !value.empty()) {
+        unsigned rgb{}; return TryParseThemeHex(value, rgb);
+    }
+    return true;
+}
+static std::wstring Base(const Field& f);
+static std::mutex overrideFileLock;
+
+static bool WriteOverrides(const Values& next, const Values& bases)
+{
+    auto dir=CacheDir();
+    if (dir.empty() || (!CreateDirectoryW(dir.c_str(),nullptr) && GetLastError()!=ERROR_ALREADY_EXISTS)) return false;
+    auto path=Path();
+    auto temp=path+L".tmp-"+std::to_wstring(GetCurrentProcessId());
+    std::wstring data(1,0xfeff);
+    for (const auto& [key,value] : next)
+        data+=key+L"\t"+value+L"\t"+bases.at(key)+L"\n";
+    DWORD bytes=static_cast<DWORD>(data.size()*sizeof(wchar_t)), wrote{};
+    HANDLE file=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if (file==INVALID_HANDLE_VALUE) return false;
+    bool ok=WriteFile(file,data.data(),bytes,&wrote,nullptr)&&wrote==bytes&&FlushFileBuffers(file);
+    CloseHandle(file);
+    if (!ok || !MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileW(temp.c_str()); return false;
+    }
+    return true;
+}
+
+static void Load()
+{
+    const std::lock_guard fileLock(overrideFileLock);
+    Values next, bases;
+    bool rewrite=false;
+    auto path = Path();
+    if (path.empty()) return;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+        struct FileGuard { HANDLE handle; ~FileGuard() { CloseHandle(handle); } } guard{file};
+        DWORD size = GetFileSize(file, nullptr), count{};
+        if (size >= 2 && size <= 262144 && size % sizeof(wchar_t) == 0) {
+            std::wstring data(size / sizeof(wchar_t), L'\0');
+            if (ReadFile(file,data.data(),size,&count,nullptr) && count == size && data.front() == 0xfeff) {
+                for (size_t pos=1; pos<data.size();) {
+                    const auto end=data.find(L'\n',pos);
+                    if (end==std::wstring::npos) break;
+                    const auto line=data.substr(pos,end-pos); pos=end+1;
+                    const auto split=line.find(L'\t');
+                    if (split==std::wstring::npos) continue;
+                    const auto baseline=line.find(L'\t',split+1);
+                    const auto key=line.substr(0,split), value=line.substr(split+1,baseline-split-1);
+                    const auto field=Find(key);
+                    if (!field || !Valid(*field,value)) continue;
+                    auto current=Base(*field);
+                    if (baseline!=std::wstring::npos && line.substr(baseline+1)!=current) {
+                        rewrite=true;
+                        continue;
+                    }
+                    rewrite |= baseline==std::wstring::npos;
+                    next[key]=value;
+                    bases[key]=std::move(current);
+                }
+            }
+        }
+    }
+    if (rewrite && !WriteOverrides(next,bases))
+        Wh_Log(L"[Mawaqit][Settings] Could not persist local override reconciliation");
+    AcquireSRWLockExclusive(&valuesLock);
+    overrides.swap(next);
+    overrideBases.swap(bases);
+    ReleaseSRWLockExclusive(&valuesLock);
+}
+
+static bool Save(Values next)
+{
+    const std::lock_guard fileLock(overrideFileLock);
+    Values bases;
+    for (auto it=next.begin(); it!=next.end();) {
+        const auto& [key,value]=*it;
+        const auto field=Find(key);
+        if (!field) return false;
+        auto current=Base(*field);
+        // Keep the original basis of an unchanged override. If Windhawk
+        // edited it while this save was queued, discard just that override.
+        const auto prior=overrides.find(key), baseline=overrideBases.find(key);
+        if (prior!=overrides.end() && prior->second==value &&
+            baseline!=overrideBases.end() && baseline->second!=current) {
+            it=next.erase(it);
+            continue;
+        }
+        bases[key]=std::move(current);
+        ++it;
+    }
+    if (!WriteOverrides(next,bases)) return false;
+    AcquireSRWLockExclusive(&valuesLock);
+    overrides.swap(next);
+    overrideBases.swap(bases);
+    ReleaseSRWLockExclusive(&valuesLock);
+    g_settingsPending.store(true,std::memory_order_release);
+    return true;
+}
+static bool Read(PCWSTR key, std::wstring& value, bool includeLive = true)
+{
+    // Copy with RAII so an allocation failure cannot leave the lock held.
+    struct Guard {
+        Guard(){AcquireSRWLockShared(&valuesLock);}
+        ~Guard(){ReleaseSRWLockShared(&valuesLock);}
+    } guard;
+    if(includeLive&&liveVisible){
+        auto it=liveOverrides.find(key);
+        if(it!=liveOverrides.end()){value=it->second;return true;}
+    }
+    auto it=overrides.find(key);
+    if (it==overrides.end()) return false;
+    value=it->second;
+    return true;
+}
+static std::wstring Base(const Field& f)
+{
+    auto raw=Wh_GetStringSetting(f.key);
+    std::wstring value=raw?raw:L"";
+    if (raw) Wh_FreeStringSetting(raw);
+    if (!Valid(f,value) || (value.empty() && f.initial[0])) return f.initial;
+    return value;
+}
+static void ReadDraft()
+{
+    draft.clear();
+    for (auto& page:pages) for (auto& f:page.fields) {
+        std::wstring value;
+        if (!Read(f.key,value,false)) value=Base(f);
+        draft[f.key]=value;
+    }
+    initial=draft;
+}
+static Values Changes()
+{
+    Values next;
+    {
+        struct Guard {Guard(){AcquireSRWLockShared(&valuesLock);}~Guard(){ReleaseSRWLockShared(&valuesLock);}} guard;
+        next=overrides;
+    }
+    for (auto& [k,v]:draft) {
+        if (initial.at(k)==v) continue;
+        if (v==Base(*Find(k))) next.erase(k);
+        else next[k]=v;
+    }
+    return next;
+}
+// XAML Island hosting, scrollable page structure and MakeCard adapted from
+// Taskbar Fluent Media Player by Salyts & GR0UD (MIT).
+// https://github.com/Salyts/Taskbar-Fluent-Media-Player
+namespace wux = winrt::Windows::UI::Xaml;
+namespace wuxc = wux::Controls;
+namespace wuxh = wux::Hosting;
+namespace wuxm = wux::Media;
+
+static SRWLOCK settingsThreadLock=SRWLOCK_INIT;
+struct ThreadGuard {
+    ThreadGuard(){AcquireSRWLockExclusive(&settingsThreadLock);}
+    ~ThreadGuard(){ReleaseSRWLockExclusive(&settingsThreadLock);}
+};
+static HANDLE settingsThread{};
+static DWORD settingsThreadId{};
+static std::atomic<HWND> settingsWindow{};
+static constexpr UINT refreshSettingsBadge = WM_APP + 45;
+static void QueueSettingsBadgeRefresh()
+{
+    if (auto window=settingsWindow.load()) PostMessageW(window,refreshSettingsBadge,0,0);
+}
+static constexpr UINT focusSettings = WM_APP + 31;
+static constexpr UINT windhawkSettingsUpdated = WM_APP + 46;
+static bool s_light{};
+static constexpr bool s_micaOn = false;
+
+static wuxm::SolidColorBrush Brush(uint8_t a,uint8_t r,uint8_t g,uint8_t b)
+{
+    return wuxm::SolidColorBrush(winrt::Windows::UI::Color{a,r,g,b});
+}
+
+static wuxc::Border MakeCard() {
+    wuxc::Border b;
+    b.CornerRadius(wux::CornerRadius{ 8,8,8,8 });
+    // Over Mica: CardBackgroundFillColorDefault (translucent), otherwise the solid card colors.
+    if (s_micaOn) b.Background(s_light ? Brush(0xB3, 255, 255, 255) : Brush(0x0D, 255, 255, 255));
+    else          b.Background(s_light ? Brush(255, 251, 251, 251) : Brush(255, 43, 43, 43));
+    b.BorderBrush(s_light ? Brush(20, 0, 0, 0) : Brush(24, 255, 255, 255));
+    b.BorderThickness(wux::Thickness{ 1,1,1,1 });
+    b.Padding(wux::Thickness{ 14, 4, 14, 4 });
+    b.Margin(wux::Thickness{ 0, 0, 0, 4 });
+    return b;
+}
+
+static wuxc::TextBlock Text(PCWSTR value,double size=14,bool heading=false)
+{
+    wuxc::TextBlock t;
+    t.Text(localization::Text(value));
+    t.FontSize(size);
+    t.TextWrapping(wux::TextWrapping::Wrap);
+    if(heading)t.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
+    return t;
+}
+
+static std::wstring Quote(const std::wstring& s)
+{
+    std::wstring out=L"\"";
+    for(wchar_t ch:s) {
+        if(ch==L'"'||ch==L'\\')out+=L'\\';
+        if(ch<32){constexpr wchar_t hex[]=L"0123456789abcdef";out+=L"\\u00";out+=hex[ch>>4];out+=hex[ch&15];}
+        else out+=ch;
+    }
+    return out+L'"';
+}
+static bool CopyText(const std::wstring& json)
+{
+    HGLOBAL buf=GlobalAlloc(GMEM_MOVEABLE,(json.size()+1)*sizeof(wchar_t));
+    if(!buf)return false;
+    auto data=GlobalLock(buf);
+    if(!data){GlobalFree(buf);return false;}
+    memcpy(data,json.c_str(),(json.size()+1)*sizeof(wchar_t));
+    GlobalUnlock(buf);
+    if(!OpenClipboard(settingsWindow.load())){GlobalFree(buf);return false;}
+    bool ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,buf);
+    CloseClipboard();
+    if(!ok)GlobalFree(buf);
+    return ok;
+}
+static bool CopyDraft()
+{
+    std::wstring json=L"{";
+    for(auto& [key,v]:draft) {
+        auto f=Find(key);
+        if(!f||!Valid(*f,v)) return false;
+        json+=(json.size()>1?L",\r\n  ":L"\r\n  ")+Quote(key)+L": "+(f->type?std::to_wstring(wcstol(v.c_str(),nullptr,10)):Quote(v));
+    }
+    json+=L"\r\n}";
+    return CopyText(json);
+}
+namespace wma = wuxm::Animation;
+static bool MotionOn()
+{
+    BOOL enabled=TRUE;
+    return !SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&enabled,0)||enabled;
+}
+static wuxm::SolidColorBrush AccentBrush()
+{
+    return s_light?Brush(255,87,68,151):Brush(255,170,151,234);
+}
+static void StyleButton(const wuxc::Button& button)
+{
+    button.CornerRadius({5,5,5,5});
+    button.Background(s_light?Brush(255,246,246,246):Brush(255,54,54,54));
+}
+static void AddMotion(const wma::Storyboard& story,const wux::DependencyObject& target,
+                      PCWSTR property,double from,double middle,double to,int first,int total)
+{
+    wma::DoubleAnimationUsingKeyFrames track;
+    track.EnableDependentAnimation(true);
+    wma::Storyboard::SetTarget(track,target);
+    wma::Storyboard::SetTargetProperty(track,property);
+    auto add=[&](int ms,double value){
+        wma::EasingDoubleKeyFrame frame;
+        frame.KeyTime(wma::KeyTimeHelper::FromTimeSpan(std::chrono::milliseconds(ms)));
+        if(first>0&&ms==first){
+            wma::CubicEase stretch;
+            stretch.EasingMode(wma::EasingMode::EaseIn);
+            frame.EasingFunction(stretch);
+        }else if(first>0&&ms==total){
+            wma::ExponentialEase settle;
+            settle.Exponent(4.0);
+            settle.EasingMode(wma::EasingMode::EaseOut);
+            frame.EasingFunction(settle);
+        }
+        frame.Value(value);
+        track.KeyFrames().Append(frame);
+    };
+    add(0,from);
+    if(first>0&&first<total)add(first,middle);
+    add(total,to);
+    story.Children().Append(track);
+}
+static wma::TransitionCollection EntranceTransitions(double fromY) {
+    if (!MotionOn()) return nullptr;
+    wma::TransitionCollection transitions;
+    wma::EntranceThemeTransition entrance;
+    entrance.IsStaggeringEnabled(true);
+    entrance.FromVerticalOffset(fromY);
+    transitions.Append(entrance);
+    return transitions;
+}
+
+static std::wstring DisplayTheme(std::wstring theme)
+{
+    return ResolveEffectiveTheme(theme,draft.at(L"General.AutomaticTheme")==L"1");
+}
+static PillPalette SettingsPillPalette(const std::wstring& theme)
+{
+    return ResolvePillPaletteBase(DisplayTheme(theme),false,
+        draft.at(L"TaskbarPill.Appearance.BackgroundStyle")==L"transparent"||
+        draft.at(L"TaskbarPill.Appearance.BackgroundOpacity")==L"0");
+}
+static wuxc::StackPanel ThemeSwatches(const std::wstring& theme)
+{
+    const auto p=SettingsPillPalette(theme);
+    wuxc::StackPanel strip;
+    strip.Orientation(wuxc::Orientation::Horizontal);
+    strip.Spacing(3);
+    strip.VerticalAlignment(wux::VerticalAlignment::Center);
+    for(auto color:{p.background,p.foreground,p.countdown,p.separator}){
+        wuxc::Border dot;
+        dot.Width(10);dot.Height(10);dot.CornerRadius({3,3,3,3});
+        dot.Background(wuxm::SolidColorBrush(color));
+        dot.BorderThickness({1,1,1,1});dot.BorderBrush(Brush(80,125,125,125));
+        strip.Children().Append(dot);
+    }
+    return strip;
+}
+static std::wstring InheritedColor(std::wstring_view key)
+{
+    const auto theme=DisplayTheme(draft.at(L"General.Theme"));
+    const auto p=SettingsPillPalette(theme);
+    const auto q=PopupThemeBase(theme,false);
+    auto toRef=[](auto c){return RGB(c.R,c.G,c.B);};
+    ExtendedThemeColors extended{};
+    const bool ext=TryExtendedThemeColors(theme,extended);
+    COLORREF c{};
+    const auto suffix=key.substr(key.rfind(L'.')+1);
+    if(key.starts_with(L"ThemeColorOverrides.Pill.")){
+        if(suffix==L"Background")c=toRef(p.background);
+        else if(suffix==L"Countdown")c=toRef(p.countdown);
+        else if(suffix==L"Iqamah")c=theme==L"synthwave-84"?PopupRgb(kSynthWave.secondary):ext?PopupRgb(extended.secondary):toRef(p.countdown);
+        else if(suffix==L"Separator"||suffix==L"Border")c=toRef(p.separator);
+        else c=toRef(p.foreground);
+    }else{
+        if(suffix==L"Background")c=q.bg;
+        else if(suffix==L"Border")c=q.border;
+        else if(suffix==L"Rule")c=q.rule;
+        else if(suffix==L"Footer")c=q.footer;
+        else if(suffix==L"Muted"||suffix==L"Iqamah"||suffix==L"HijriDate")c=q.muted;
+        else if(suffix==L"NextPrayerBorder"||suffix==L"NextPrayerBackground")
+            c=theme==L"synthwave-84"?PopupRgb(kSynthWave.primary):q.footer;
+        else if(suffix==L"NextPrayerText")
+            c=theme==L"synthwave-84"?PopupRgb(kSynthWave.secondary):ext?PopupRgb(extended.secondary):q.text;
+        else c=q.text;
+    }
+    wchar_t hex[8]{};
+    swprintf_s(hex,L"#%02X%02X%02X",GetRValue(c),GetGValue(c),GetBValue(c));
+    return hex;
+}
+static wuxc::Viewbox PrayerStylePreview(std::wstring_view style)
+{
+    wuxc::Viewbox preview;
+    preview.Width(16 * PrayerIconAspect(style));
+    preview.Height(16);
+    preview.VerticalAlignment(wux::VerticalAlignment::Center);
+    preview.IsHitTestVisible(false);
+    const auto ink=s_light ? winrt::Windows::UI::Color{255,45,45,45}
+                           : winrt::Windows::UI::Color{255,232,232,232};
+    preview.Child(MakePrayerIconArtwork(style,L"Fajr",ink));
+    return preview;
+}
+
+struct DropdownState {
+    std::vector<std::wstring> labels, themes, iconStyles;
+    int sel = 0;
+    std::function<void(int)> onPick;
+    wuxc::TextBlock text{ nullptr };
+    wuxc::StackPanel current{nullptr};
+};
+
+static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std::function<void(int)> onPick, std::vector<std::wstring> themes = {},
+                                  bool labelsAreDisplayText = false, std::vector<std::wstring> iconStyles = {}) {
+    using winrt::hstring;
+    auto st = std::make_shared<DropdownState>();
+    if(!labelsAreDisplayText)
+        for(auto& label:labels)label=localization::Text(label);
+    st->labels = std::move(labels);
+    st->themes = std::move(themes);
+    st->iconStyles = std::move(iconStyles);
+    st->sel = st->labels.empty() ? 0 : std::clamp(sel, 0, (int)st->labels.size() - 1);
+    st->onPick = std::move(onPick);
+
+    wuxc::Grid content;
+    content.ColumnSpacing(10);
+    for (auto w : { wux::GridUnitType::Star, wux::GridUnitType::Auto }) {
+        wuxc::ColumnDefinition col;
+        col.Width(wux::GridLength{ 1.0, w });
+        content.ColumnDefinitions().Append(col);
+    }
+    wuxc::TextBlock text;
+    text.Text(hstring{ st->labels.empty() ? std::wstring{} : st->labels[st->sel] });
+    text.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+    text.VerticalAlignment(wux::VerticalAlignment::Center);
+    st->text = text;
+    wuxc::TextBlock chevron;
+    chevron.Text(hstring{ L"\uE972" });
+    chevron.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+    chevron.FontSize(10);
+    chevron.Opacity(0.7);
+    chevron.VerticalAlignment(wux::VerticalAlignment::Center);
+    chevron.RenderTransformOrigin(winrt::Windows::Foundation::Point{ 0.5f, 0.5f });
+    wuxm::RotateTransform turn;
+    chevron.RenderTransform(turn);
+    wuxc::Grid::SetColumn(chevron, 1);
+    st->current=wuxc::StackPanel();
+    st->current.Orientation(wuxc::Orientation::Horizontal);
+    st->current.Spacing(8);
+    if(!st->themes.empty())st->current.Children().Append(ThemeSwatches(st->themes[st->sel]));
+    else if(!st->iconStyles.empty())st->current.Children().Append(PrayerStylePreview(st->iconStyles[st->sel]));
+    st->current.Children().Append(text);
+    content.Children().Append(st->current);
+    content.Children().Append(chevron);
+
+    wuxc::Button btn;
+    StyleButton(btn);
+    btn.Content(content);
+    btn.Padding(wux::Thickness{ 11, 5, 10, 6 });
+    btn.MinWidth(120);
+    btn.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+    btn.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
+
+    wuxc::Flyout fly;
+    fly.Placement(winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutPlacementMode::BottomEdgeAlignedLeft);
+    wux::Style presenter(winrt::xaml_typename<wuxc::FlyoutPresenter>());
+    presenter.Setters().Append(wux::Setter(wuxc::Control::PaddingProperty(), winrt::box_value(wux::Thickness{ 4, 4, 4, 4 })));
+    presenter.Setters().Append(wux::Setter(wuxc::Control::CornerRadiusProperty(), winrt::box_value(wux::CornerRadius{ 8, 8, 8, 8 })));
+    presenter.Setters().Append(wux::Setter(wux::FrameworkElement::MinWidthProperty(), winrt::box_value(0.0)));
+    presenter.Setters().Append(wux::Setter(wux::FrameworkElement::MaxWidthProperty(), winrt::box_value(640.0)));
+    fly.FlyoutPresenterStyle(presenter);
+
+    // Rebuilt on every open: the items animate in each time, and the list is as
+    // wide as the button. The handlers hold the button and flyout weakly; the
+    // button's own Click handler is what keeps the flyout alive.
+    winrt::weak_ref<wuxc::Button> weakBtn = btn;
+    winrt::weak_ref<wuxc::Flyout> weakFly = fly;
+    fly.Opening([st, weakBtn, weakFly, turn](auto const&, auto const&) {
+        auto b = weakBtn.get();
+        auto f = weakFly.get();
+        if (!b || !f) return;
+        turn.Angle(180.0);
+        wuxc::StackPanel list;
+        list.Spacing(2);
+        list.XYFocusKeyboardNavigation(wux::Input::XYFocusKeyboardNavigationMode::Enabled);
+        list.ChildrenTransitions(EntranceTransitions(-10));
+        for (int i = 0; i < (int)st->labels.size(); i++) {
+            const bool current = i == st->sel;
+            wuxc::Grid line;
+            line.ColumnSpacing(10);
+            for (auto w : { wux::GridUnitType::Auto, wux::GridUnitType::Star }) {
+                wuxc::ColumnDefinition col;
+                col.Width(wux::GridLength{ 1.0, w });
+                line.ColumnDefinitions().Append(col);
+            }
+            wuxc::Border pill;  // the current option's accent mark
+            pill.Width(3);
+            pill.Height(16);
+            pill.CornerRadius(wux::CornerRadius{ 1.5, 1.5, 1.5, 1.5 });
+            pill.Background(current ? AccentBrush() : Brush(0, 0, 0, 0));
+            pill.VerticalAlignment(wux::VerticalAlignment::Center);
+            wuxc::TextBlock label;
+            label.Text(hstring{ st->labels[i] });
+            label.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+            label.VerticalAlignment(wux::VerticalAlignment::Center);
+            wuxc::Grid::SetColumn(label, 1);
+            line.Children().Append(pill);
+            wuxc::StackPanel choice;
+            choice.Orientation(wuxc::Orientation::Horizontal);
+            choice.Spacing(8);
+            if(!st->themes.empty())choice.Children().Append(ThemeSwatches(st->themes[i]));
+            else if(!st->iconStyles.empty())choice.Children().Append(PrayerStylePreview(st->iconStyles[i]));
+            choice.Children().Append(label);
+            wuxc::Grid::SetColumn(choice,1);
+            line.Children().Append(choice);
+
+            wuxc::Button item;
+            item.Content(line);
+            item.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            item.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
+            item.Padding(wux::Thickness{ 8, 7, 12, 8 });
+            item.BorderThickness(wux::Thickness{ 0, 0, 0, 0 });
+            item.CornerRadius(wux::CornerRadius{ 4, 4, 4, 4 });
+            item.Background(current ? (s_light ? Brush(12, 0, 0, 0) : Brush(16, 255, 255, 255)) : Brush(0, 0, 0, 0));
+            item.Click([st, weakFly, i](auto const&, auto const&) {
+                if (auto f = weakFly.get()) f.Hide();
+                if (i == st->sel) return;
+                st->sel = i;
+                st->text.Text(hstring{ st->labels[i] });
+                if(!st->themes.empty()) {st->current.Children().RemoveAt(0);st->current.Children().InsertAt(0,ThemeSwatches(st->themes[i]));}
+                else if(!st->iconStyles.empty()) {st->current.Children().RemoveAt(0);st->current.Children().InsertAt(0,PrayerStylePreview(st->iconStyles[i]));}
+                if (st->onPick) st->onPick(i);
+            });
+            list.Children().Append(item);
+        }
+        wuxc::ScrollViewer scroll;
+        scroll.Content(list);
+        scroll.MaxHeight(360);
+        scroll.Width(std::max(b.ActualWidth() - 8.0, 120.0));
+        scroll.VerticalScrollBarVisibility(wuxc::ScrollBarVisibility::Auto);
+        f.Content(scroll);
+    });
+    fly.Opened([st, weakFly](auto const&, auto const&) {
+        try {
+            auto f = weakFly.get();
+            auto scroll = f ? f.Content().try_as<wuxc::ScrollViewer>() : nullptr;
+            auto list = scroll ? scroll.Content().try_as<wuxc::StackPanel>() : nullptr;
+            if (list && st->sel < (int)list.Children().Size())
+                list.Children().GetAt(st->sel).as<wuxc::Button>().Focus(wux::FocusState::Programmatic);
+        } catch (...) { LogException(L"Focusing settings dropdown"); }
+    });
+    fly.Closed([turn](auto const&, auto const&) { turn.Angle(0.0); });
+    btn.Click([fly, weakBtn](auto const&, auto const&) {
+        if (auto b = weakBtn.get()) fly.ShowAt(b);
+    });
+    return btn;
+}
+
+static bool OpenTranslationDraft(bool requestLanguage)
+{
+    constexpr PCWSTR requestUrl=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BLanguage%20request%5D%20"
+        L"&body=Requested%20language%3A%20%0ALocale%20code%20%28if%20known%29%3A%20%0A";
+    constexpr PCWSTR url=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BTranslation%5D%20"
+        L"&body=Language%3A%20%0ALocale%20code%3A%20%0A%0ACurrent%20wording%3A%20%0ASuggested%20wording%3A%20%0A%0A"
+        L"For%20a%20new%20translation%2C%20you%20can%20attach%20a%20JSON%20file%20or%20link%20a%20pull%20request.%0A";
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(settingsWindow.load(), L"open",
+        requestLanguage ? requestUrl : url, nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+}
+
+static bool OpenIssue(bool bug)
+{
+    constexpr PCWSTR bugUrl=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BBug%5D%20&body=%23%23%20What%20happened%3F%0A%0A%0A%23%23%20What%20did%20you%20expect%3F%0A%0A%0A%23%23%20Steps%20to%20reproduce%0A1.%20%0A2.%20%0A%0A%23%23%20Versions%20and%20diagnostics%0APaste%20Copy%20diagnostics%20here%20if%20useful%2C%20and%20add%20your%20Windhawk%20version.%0A";
+    constexpr PCWSTR featureUrl=L"https://github.com/hheitlager/windhawk-mawaqit/issues/new?title=%5BFeature%5D%20&body=%23%23%20What%20are%20you%20trying%20to%20do%3F%0A%0A%0A%23%23%20What%20would%20you%20like%20Mawaqit%20to%20do%3F%0A%0A%0A%23%23%20Current%20workaround%20%28if%20any%29%0A";
+    return reinterpret_cast<INT_PTR>(ShellExecuteW(settingsWindow.load(),L"open",
+               bug?bugUrl:featureUrl,nullptr,nullptr,SW_SHOWNORMAL))>32;
+}
+
+static bool CopyDiagnostics()
+{
+    // Build an allowlisted summary. Do not copy the settings JSON or log data.
+    std::wstring text=L"Mawaqit: 0.9.0\r\n";
+    OSVERSIONINFOW version{};
+    version.dwOSVersionInfoSize=sizeof(version);
+    if(auto module=GetModuleHandleW(L"ntdll.dll")){
+        using GetVersion=LONG(WINAPI*)(OSVERSIONINFOW*);
+        if(auto getVersion=reinterpret_cast<GetVersion>(GetProcAddress(module,"RtlGetVersion"));
+           getVersion&&getVersion(&version)==0){
+            text+=L"Windows: "+std::to_wstring(version.dwMajorVersion)+L"."+
+                  std::to_wstring(version.dwMinorVersion)+L" (build "+
+                  std::to_wstring(version.dwBuildNumber)+L")\r\n";
+        }else text+=L"Windows build: unavailable\r\n";
+    }
+    const auto position=Find(L"General.Position");
+    if(position){
+        std::wstring value;
+        if(!Read(position->key,value))value=Base(*position);
+        for(const auto& option:position->options){
+            if(value==option.value){
+                text+=L"Taskbar placement: "+std::wstring(option.label)+L"\r\n";
+                break;
+            }
+        }
+    }
+    return CopyText(text);
+}
+
+static PCWSTR SettingHelp(std::wstring_view key)
+{
+    if(key==L"General.AutomaticTheme")return L"Switches between light and dark variants when the theme has both.";
+    if(key==L"TaskbarPill.Layout.Width")return L"Use 0 for automatic width, or set a fixed width from 190 to 400.";
+    if(key==L"TaskbarPill.Content.ShowNextPrayerTime")return L"Only affects the taskbar time. The countdown and popup schedule stay unchanged.";
+    if(key==L"Popup.Behavior.PrayerNotifications")return L"Get Windows alerts at prayer time. Use the bells in the schedule to mute individual prayers.";
+    if(key==L"Popup.Behavior.PrayerTracker")return L"Mark prayers locally and show a reminder after Now ends.";
+    if(key==L"Popup.Behavior.MinimumNowMinutes")return L"Start at adhan. A later iqamah keeps Now visible longer.";
+    if(key==L"Popup.Behavior.PassedReminderMinutes")return L"Start after Now ends. Use 0 for Off.";
+    if(key==L"Popup.Behavior.AutoCloseSeconds")return L"Use 0 to keep the popup open until it is dismissed.";
+    if(key==L"Popup.Appearance.BackgroundOpacity")return L"Follow the taskbar pill opacity or set a separate value.";
+    if(key==L"Advanced.RefreshHours")return L"How often to refresh the prayer schedule, in hours.";
+    return nullptr;
+}
+
+struct SettingsView {
+    wuxc::StackPanel page;
+    wuxc::ScrollViewer scroll;
+    wuxc::StackPanel nav;
+    wuxm::CompositeTransform marker;
+    wma::Storyboard markerAnimation{nullptr}, pageFade{nullptr};
+    int selected=-1, pending=-1;
+
+    void SelectPage(int index)
+    {
+        if(index==selected)return;
+        const int old=selected;
+        selected=pending=index;
+        for(uint32_t i=0;i<nav.Children().Size();++i)
+            nav.Children().GetAt(i).as<wuxc::Button>().Background(
+                static_cast<int>(i)==index?(s_light?Brush(18,0,0,0):Brush(22,255,255,255)):Brush(0,0,0,0));
+        if(markerAnimation){markerAnimation.Stop();markerAnimation=nullptr;}
+        const double from=old*40.0+12.0, to=index*40.0+12.0;
+        marker.TranslateY(to);
+        marker.ScaleY(1);
+        if(old>=0&&MotionOn()){
+            markerAnimation=wma::Storyboard();
+            AddMotion(markerAnimation,marker,L"TranslateY",from,std::min(from,to),to,110,360);
+            AddMotion(markerAnimation,marker,L"ScaleY",1.0,1.0+std::abs(to-from)/16.0,1.0,110,360);
+            markerAnimation.Begin();
+        }
+        if(pageFade)return;
+        if(old<0||!MotionOn()){ShowPage(index);return;}
+        pageFade=wma::Storyboard();
+        AddMotion(pageFade,page,L"Opacity",1,1,0,0,90);
+        pageFade.Completed([this](auto const&,auto const&){
+            auto completed=pageFade;
+            pageFade=nullptr;
+            completed.Stop();
+            ShowPage(pending);
+        });
+        pageFade.Begin();
+    }
+
+    void StopMotion()
+    {
+        if(pageFade){pageFade.Stop();pageFade=nullptr;}
+        if(markerAnimation){markerAnimation.Stop();markerAnimation=nullptr;}
+    }
+    wuxc::TextBlock status, draftStatus;
+    wuxc::Button saveButton, discardButton;
+    std::vector<wux::FrameworkElement> rowLabels;
+
+    void UpdateDraftActions()
+    {
+        const bool dirty=draft!=initial;
+        saveButton.IsEnabled(dirty);
+        discardButton.IsEnabled(dirty);
+        draftStatus.Text(localization::Text(dirty?L"Unsaved changes":L"No unsaved changes"));
+    }
+
+    void DiscardDraft()
+    {
+        auto saved=initial;
+        draft.swap(saved);
+        PublishLive({});
+        confirmReset=false;
+        if(pageFade){pageFade.Stop();pageFade=nullptr;}
+        ShowPage(selected);
+        status.Text(localization::Text(L"Draft discarded."));
+    }
+    std::vector<std::pair<const Field*,wuxc::Control>> controls;
+    bool confirmReset{};
+
+    void UpdateEnabled()
+    {
+        const auto on=[](PCWSTR key){return draft.at(key)==L"1";};
+        size_t rowIndex=0;
+        for(auto& [field,control]:controls){
+            std::wstring_view key=field->key;
+            bool enabled=true;
+            if(key==L"General.ShowAmPm")enabled=draft.at(L"General.TimeFormat")==L"12h";
+            if(key==L"TaskbarPill.Content.ShowNextPrayerTime")enabled=draft.at(L"TaskbarPill.Content.ShowNextPrayer")!=L"none";
+            if(key==L"TaskbarPill.Content.NextPrayerIconStyle"){
+                auto& mode=draft.at(L"TaskbarPill.Content.ShowNextPrayer");
+                enabled=mode==L"icon"||mode==L"both";
+            }
+            if(key==L"TaskbarPill.Appearance.BorderOpacity")enabled=on(L"TaskbarPill.Appearance.ShowBorder");
+            if(key==L"Popup.Content.PrayerIconStyle")enabled=on(L"Popup.Content.ShowPrayerIcons");
+            if(key==L"Popup.Layout.AttachedCornerStyle")enabled=draft.at(L"Popup.Layout.Placement")==L"attached";
+            if(key==L"Popup.Behavior.HoverOpenDelayMs"||key==L"Popup.Behavior.HoverCloseDelayMs")
+                enabled=on(L"Popup.Behavior.Enabled")&&on(L"Popup.Behavior.OpenOnHover");
+            if(key==L"Popup.Behavior.PassedReminderMinutes")enabled=on(L"Popup.Behavior.PrayerTracker");
+            if(key.starts_with(L"Popup.")&&key!=L"Popup.Behavior.PrayerNotifications"&&key!=L"Popup.Behavior.Enabled"&&key!=L"Popup.Behavior.MinimumNowMinutes")
+                enabled=enabled&&on(L"Popup.Behavior.Enabled");
+            control.IsEnabled(enabled);
+            rowLabels[rowIndex++].Opacity(enabled?1.0:0.5);
+        }
+    }
+
+    void Changed(const Field& f,std::wstring value)
+    {
+        draft[f.key]=std::move(value);
+        confirmReset=false;
+        UpdateEnabled();
+        PublishDraft();
+        UpdateDraftActions();
+        status.Text(localization::Text(L""));
+    }
+
+    void PublishDraft()
+    {
+        Values next;
+        const bool hasDisplay=draft.at(L"TaskbarPill.Monitors.ShowPrimaryMonitor")==L"1"||
+                              draft.at(L"TaskbarPill.Monitors.ShowSecondaryMonitors")==L"1";
+        for(const auto& [key,v]:draft){
+            if(v==initial.at(key)||!Valid(*Find(key),v)||key==L"General.DisplayLanguage")continue;
+            if(!hasDisplay&&std::wstring_view(key).starts_with(L"TaskbarPill.Monitors."))continue;
+            next.emplace(key,v);
+        }
+        PublishLive(std::move(next));
+    }
+
+    void SyncWindhawkSettings()
+    {
+        auto oldDraft=draft, oldInitial=initial;
+        ReadDraft();
+        for (auto& [key,value] : draft)
+            if (initial.at(key)==oldInitial.at(key) && oldDraft.at(key)!=oldInitial.at(key))
+                value=std::move(oldDraft.at(key));
+        PublishDraft();
+        RefreshSettingsLanguage();
+    }
+
+    static wuxc::Grid InlineOptions(const wuxc::Button& mode,
+                                    const wux::FrameworkElement& custom)
+    {
+        wuxc::Grid options;
+        options.ColumnSpacing(8);
+        options.RowSpacing(4);
+        wuxc::ColumnDefinition modeColumn, customColumn;
+        modeColumn.Width({3,wux::GridUnitType::Star});
+        customColumn.Width({1,wux::GridUnitType::Star});
+        customColumn.MinWidth(52);
+        options.ColumnDefinitions().Append(modeColumn);
+        options.ColumnDefinitions().Append(customColumn);
+        wuxc::RowDefinition first, second;
+        first.Height({1,wux::GridUnitType::Auto});
+        second.Height({1,wux::GridUnitType::Auto});
+        options.RowDefinitions().Append(first);
+        options.RowDefinitions().Append(second);
+        mode.MinWidth(0);
+        mode.VerticalAlignment(wux::VerticalAlignment::Center);
+        custom.VerticalAlignment(wux::VerticalAlignment::Center);
+        options.Children().Append(mode);
+        options.Children().Append(custom);
+        const auto place=[mode,custom](bool stacked){
+            wuxc::Grid::SetColumnSpan(mode,stacked?2:1);
+            wuxc::Grid::SetColumn(custom,stacked?0:1);
+            wuxc::Grid::SetRow(custom,stacked?1:0);
+            wuxc::Grid::SetColumnSpan(custom,stacked?2:1);
+        };
+        place(false);
+        // Keep controls aligned and stack them when the shared column is narrow.
+        options.SizeChanged([place](auto const&,auto const& args){
+            const bool narrow=args.NewSize().Width<210;
+            const bool wasNarrow=args.PreviousSize().Width<210;
+            if(args.PreviousSize().Width==0 || narrow!=wasNarrow)place(narrow);
+        });
+        return options;
+    }
+
+    wuxc::Grid MakeRow(const Field& f)
+    {
+        wuxc::Grid row;
+        row.MinHeight(47);
+        row.Padding({0,5,0,5});
+        wuxc::ColumnDefinition labelCol,inputCol;
+        labelCol.Width({3,wux::GridUnitType::Star});
+        inputCol.Width({2,wux::GridUnitType::Star});
+        row.ColumnDefinitions().Append(labelCol);
+        row.ColumnDefinitions().Append(inputCol);
+        wuxc::StackPanel label;
+        label.Margin({0,0,12,0});
+        label.VerticalAlignment(wux::VerticalAlignment::Center);
+        label.Spacing(3);
+        wuxc::StackPanel titleLine;
+        titleLine.Orientation(wuxc::Orientation::Horizontal);
+        titleLine.Spacing(6);
+        const bool languageRow=std::wstring_view(f.key)==L"General.DisplayLanguage";
+        auto title=Text(f.label);
+        title.VerticalAlignment(wux::VerticalAlignment::Center);
+        titleLine.Children().Append(title);
+        label.Children().Append(titleLine);
+        if(languageRow){
+            wuxc::Button info;
+            StyleButton(info);
+            wuxc::FontIcon glyph;
+            glyph.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+            glyph.Glyph(L"\uE946");
+            glyph.FontSize(12);
+            info.Content(glyph);
+            info.Padding({6,3,6,3});
+            info.VerticalAlignment(wux::VerticalAlignment::Center);
+            wux::Automation::AutomationProperties::SetName(info,localization::Text(L"Missing a language? Request it on GitHub."));
+            wuxc::StackPanel content;
+            content.Spacing(8);
+            auto text=Text(L"Missing a language? Request it on GitHub.",13);
+            text.MaxWidth(270);
+            content.Children().Append(text);
+            auto request=TranslationButton(true);
+            StyleButton(request);
+            content.Children().Append(request);
+            wuxc::Flyout tip;
+            tip.Content(content);
+            info.Flyout(tip);
+            titleLine.Children().Append(info);
+        }
+        if(auto help=SettingHelp(f.key)){
+            auto details=Text(help,12);
+            details.Opacity(0.75);
+            label.Children().Append(details);
+        }
+        if(std::wstring_view(f.key)==L"TaskbarPill.Layout.Margins"){
+            wuxc::Button info;
+            StyleButton(info);
+            wuxc::FontIcon glyph;
+            glyph.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+            glyph.Glyph(L"\uE946");
+            glyph.FontSize(12);
+            info.Content(glyph);
+            info.Padding({6,3,6,3});
+            wux::Automation::AutomationProperties::SetName(info,localization::Text(L"How to enter margins"));
+            wuxc::Flyout tip;
+            auto explanation=Text(L"Margins move the pill relative to its taskbar position. "
+                                  L"For example, set Bottom to 4 to add four units below the pill. "
+                                  L"Each value can be from −100 to 100.",13);
+            explanation.MaxWidth(270);
+            tip.Content(explanation);
+            info.Flyout(tip);
+            info.VerticalAlignment(wux::VerticalAlignment::Center);
+            titleLine.Children().Append(info);
+        }
+        row.Children().Append(label);
+        const auto field=&f;
+        const auto& value=draft.at(f.key);
+        wuxc::Control control{nullptr};
+        wuxc::Control labelFocus{nullptr};
+        wux::FrameworkElement adornment{nullptr};
+        if(!f.options.empty()){
+            std::vector<std::wstring> labels,themes,iconStyles;
+            const auto key=std::wstring_view(f.key);
+            const bool showIconPreview=key==L"TaskbarPill.Content.NextPrayerIconStyle" ||
+                                       key==L"Popup.Content.PrayerIconStyle";
+            int selectedOption=0;
+            for(size_t i=0;i<f.options.size();++i){
+                labels.emplace_back(f.options[i].label);
+                if(key==L"General.Theme")themes.emplace_back(f.options[i].value);
+                if(showIconPreview)iconStyles.emplace_back(f.options[i].value);
+                if(value==f.options[i].value)selectedOption=static_cast<int>(i);
+            }
+            control=MakeDropdown(std::move(labels),selectedOption,[this,field](int index){
+                Changed(*field,field->options[static_cast<size_t>(index)].value);
+            },std::move(themes),false,std::move(iconStyles));
+        }else if(f.type==1){
+            wuxc::ToggleSwitch toggle;
+            toggle.OnContent(winrt::box_value(winrt::hstring{}));
+            toggle.OffContent(winrt::box_value(winrt::hstring{}));
+            toggle.MinWidth(0);
+            toggle.IsOn(value==L"1");
+            toggle.Toggled([this,field](auto const& sender,auto const&){
+                Changed(*field,sender.template as<wuxc::ToggleSwitch>().IsOn()?L"1":L"0");
+            });
+            control=toggle;
+        }else if(std::wstring_view(f.key)==L"Popup.Layout.ScalePercent"){
+            std::vector<std::wstring> values{L"100",L"125",L"150",L"175"};
+            std::vector<std::wstring> labels{L"100% (Recommended)",L"125%",L"150%",L"175%"};
+            const auto match=std::find(values.begin(),values.end(),value);
+            const int selected=static_cast<int>(match-values.begin());
+            if(match==values.end()){
+                values.push_back(value);
+                labels.push_back(localization::Format(L"settings.custom-percent",L"{value}% (Custom)",{{L"{value}",value}}));
+            }
+            control=MakeDropdown(std::move(labels),selected,[this,field,values=std::move(values)](int index){
+                Changed(*field,values[static_cast<size_t>(index)]);
+            });
+        }else if(const std::wstring_view key=f.key;
+                 key==L"TaskbarPill.Layout.Width"||key==L"TaskbarPill.Layout.Height"||
+                 key.ends_with(L"DelayMs")||key.ends_with(L".AutoCloseSeconds")||
+                 key==L"Advanced.RefreshHours"){
+            const bool width=key.ends_with(L".Width");
+            const bool autoSize=width||key.ends_with(L".Height");
+            std::vector<std::wstring> values,labels;
+            if(autoSize){
+                values={L"0"};
+                labels={L"Automatic"};
+            }else if(key.ends_with(L"DelayMs")){
+                values={L"0",L"250",L"500",L"750",L"1000"};
+                labels={L"No delay",L"250 ms",L"500 ms (Default)",L"750 ms",L"1 second"};
+            }else if(key.ends_with(L".AutoCloseSeconds")){
+                values={L"0",L"3",L"5",L"10",L"30"};
+                labels={L"Off",L"3 seconds",L"5 seconds (Default)",L"10 seconds",L"30 seconds"};
+            }else{
+                values={L"24",L"72",L"168",L"336"};
+                labels={L"Daily (24 hours)",L"Every 3 days",L"Weekly (Default)",L"Every 2 weeks"};
+            }
+            const auto match=std::find(values.begin(),values.end(),value);
+            const int selected=static_cast<int>(match-values.begin());
+            const int customIndex=static_cast<int>(values.size());
+            labels.emplace_back(L"Custom");
+            const bool custom=selected==customIndex;
+            const std::wstring defaultCustom=autoSize?(width?L"190":L"24"):f.initial;
+            auto customMode=std::make_shared<bool>(custom);
+            wuxc::TextBox box;
+            box.MaxLength(9);
+            box.Text(custom?value:defaultCustom);
+            box.IsEnabled(custom);
+            box.Opacity(custom?1.0:0.55);
+            box.TextChanged([this,field,customMode,autoSize](auto const& sender,auto const&){
+                if(!*customMode)return;
+                const std::wstring entered=sender.template as<wuxc::TextBox>().Text().c_str();
+                Changed(*field,autoSize&&wcstol(entered.c_str(),nullptr,10)==0?L"":entered);
+            });
+            wux::Automation::AutomationProperties::SetName(box,(std::wstring(f.label)+L" custom value").c_str());
+            auto mode=MakeDropdown(std::move(labels),selected,
+                [this,field,box,customMode,customIndex,values=std::move(values),defaultCustom,autoSize](int index){
+                    *customMode=index==customIndex;
+                    box.IsEnabled(*customMode);
+                    box.Opacity(*customMode?1.0:0.55);
+                    if(*customMode){
+                        const std::wstring entered=box.Text().c_str();
+                        if(!Valid(*field,entered)||(autoSize&&wcstol(entered.c_str(),nullptr,10)==0))box.Text(defaultCustom);
+                        Changed(*field,box.Text().c_str());
+                    }else{
+                        Changed(*field,values[static_cast<size_t>(index)]);
+                    }
+                });
+            wux::Automation::AutomationProperties::SetName(mode,localization::Text(f.label));
+            box.MinWidth(0);
+            auto options=InlineOptions(mode,box);
+            wuxc::ContentControl container;
+            container.IsTabStop(false);
+            container.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
+            container.Content(options);
+            control=container;
+            labelFocus=mode;
+        }else if(f.type==2 && (std::wstring_view(f.key).ends_with(L"Opacity")||
+                 std::wstring_view(f.key).ends_with(L".CornerRadius")||
+                 std::wstring_view(f.key).ends_with(L".FontSize")||
+                 std::wstring_view(f.key).ends_with(L".IqamahFontScale"))){
+            const bool canFollow=std::wstring_view(f.key)==L"Popup.Appearance.BackgroundOpacity";
+            const bool follows=canFollow&&value==L"-1";
+            const std::wstring_view key=f.key;
+            const bool fontSize=key.ends_with(L".FontSize");
+            const bool corner=key.ends_with(L".CornerRadius");
+            const bool iqamah=key.ends_with(L".IqamahFontScale");
+            const long minimum=fontSize?10:iqamah?50:0;
+            const long maximum=fontSize?24:corner?30:100;
+            const PCWSTR unit=fontSize||corner?L" px":L"%";
+            wuxc::Slider slider;
+            slider.Maximum(maximum);
+            slider.Minimum(minimum);
+            slider.StepFrequency(1);
+            slider.SmallChange(1);
+            slider.LargeChange(10);
+            slider.IsThumbToolTipEnabled(false);
+            slider.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            slider.VerticalAlignment(wux::VerticalAlignment::Center);
+            slider.Value(follows?100:std::clamp(wcstol(value.c_str(),nullptr,10),minimum,maximum));
+            wux::Automation::AutomationProperties::SetName(slider,localization::Text(f.label));
+
+            wuxc::Grid sliderRow;
+            wuxc::ColumnDefinition trackCol, valueCol;
+            trackCol.Width({1,wux::GridUnitType::Star});
+            valueCol.Width({48,wux::GridUnitType::Pixel});
+            sliderRow.ColumnDefinitions().Append(trackCol);
+            sliderRow.ColumnDefinitions().Append(valueCol);
+            sliderRow.Children().Append(slider);
+            auto percent=Text((std::to_wstring(static_cast<int>(slider.Value()))+unit).c_str());
+            percent.HorizontalAlignment(wux::HorizontalAlignment::Right);
+            percent.VerticalAlignment(wux::VerticalAlignment::Center);
+            percent.IsHitTestVisible(false);
+            wuxc::Grid::SetColumn(percent,1);
+            sliderRow.Children().Append(percent);
+            slider.ValueChanged([this,field,percent,canFollow,unit](auto const&,auto const& args){
+                const auto next=std::to_wstring(static_cast<int>(std::lround(args.NewValue())));
+                percent.Text(next+unit);
+                if(!canFollow||draft.at(field->key)!=L"-1")Changed(*field,next);
+            });
+
+            wuxc::ContentControl container;
+            container.IsTabStop(false);
+            container.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
+            if(canFollow){
+                slider.IsEnabled(!follows);
+                sliderRow.Opacity(follows?0.55:1.0);
+                auto mode=MakeDropdown({L"Follow pill",L"Custom"},follows?0:1,[this,field,slider,sliderRow](int index){
+                    slider.IsEnabled(index!=0);
+                    sliderRow.Opacity(index==0?0.55:1.0);
+                    Changed(*field,index==0?L"-1":std::to_wstring(static_cast<int>(slider.Value())));
+                });
+                wux::Automation::AutomationProperties::SetName(mode,localization::Text(L"Popup background opacity mode"));
+                wuxc::StackPanel options;
+                options.Spacing(4);
+                options.Children().Append(mode);
+                options.Children().Append(sliderRow);
+                container.Content(options);
+                labelFocus=mode;
+            }else{
+                container.Content(sliderRow);
+                labelFocus=slider;
+            }
+            control=container;
+        }else if(std::wstring_view(f.key)==L"TaskbarPill.Layout.Margins"||
+                 std::wstring_view(f.key)==L"TaskbarPill.Layout.Padding"){
+            const bool margins=std::wstring_view(f.key).ends_with(L"Margins");
+            const auto insets=ParseInsets(value,margins?-100:0,100);
+            const int values[]={insets.left,insets.top,insets.right,insets.bottom};
+            constexpr PCWSTR names[]={L"Left",L"Top",L"Right",L"Bottom"};
+            auto parts=std::make_shared<std::vector<std::wstring>>();
+            for(int n:values)parts->push_back(std::to_wstring(n));
+            wuxc::Grid boxes;
+            boxes.ColumnSpacing(5);
+            for(int i=0;i<4;++i){
+                wuxc::ColumnDefinition column;
+                column.Width({1,wux::GridUnitType::Star});
+                boxes.ColumnDefinitions().Append(column);
+                wuxc::StackPanel side;
+                side.Spacing(3);
+                side.Children().Append(Text(names[i],11));
+                wuxc::TextBox box;
+                box.MinWidth(0);
+                box.Padding({4,4,4,4});
+                box.MaxLength(4);
+                box.Text((*parts)[i]);
+                wux::Automation::AutomationProperties::SetName(box,(std::wstring(f.label)+L": "+names[i]).c_str());
+                box.TextChanged([this,field,parts,i](auto const& sender,auto const&){
+                    (*parts)[i]=sender.template as<wuxc::TextBox>().Text().c_str();
+                    Changed(*field,(*parts)[0]+L", "+(*parts)[1]+L", "+(*parts)[2]+L", "+(*parts)[3]);
+                });
+                side.Children().Append(box);
+                wuxc::Grid::SetColumn(side,i);
+                boxes.Children().Append(side);
+                if(i==0)labelFocus=box;
+            }
+            wuxc::ContentControl container;
+            container.IsTabStop(false);
+            container.HorizontalContentAlignment(wux::HorizontalAlignment::Stretch);
+            container.Content(boxes);
+            control=container;
+        }else{
+            wuxc::TextBox box;
+            box.MaxLength(1024);
+            box.Text(value);
+            if(std::wstring_view(f.key).starts_with(L"ThemeColorOverrides.")){
+                const auto inherited=InheritedColor(f.key);
+                box.PlaceholderText(inherited+L" · "+localization::Text(L"From theme"));
+                wuxc::Border swatch;
+                swatch.Width(18);swatch.Height(18);swatch.CornerRadius({4,4,4,4});
+                swatch.VerticalAlignment(wux::VerticalAlignment::Center);
+                swatch.BorderThickness({1,1,1,1});
+                swatch.BorderBrush(Brush(95,128,128,128));
+                wuxc::Button reset;
+                StyleButton(reset);
+                wuxc::FontIcon resetIcon;
+                resetIcon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+                resetIcon.Glyph(L"\uE777");
+                resetIcon.FontSize(12);
+                reset.Content(resetIcon);
+                wuxc::ToolTipService::SetToolTip(reset,winrt::box_value(winrt::hstring{localization::Text(L"Reset to theme")}));
+                wux::Automation::AutomationProperties::SetName(reset,localization::Text(L"Reset to theme"));
+                winrt::weak_ref<wuxc::TextBox> weakBox=box;
+                reset.Click([weakBox](auto const&,auto const&){
+                    if(auto input=weakBox.get())input.Text(L"");
+                });
+                auto update=[swatch,reset,inherited](const std::wstring& text){
+                    unsigned rgb{};
+                    const bool valid=TryParseThemeHex(text.empty()?inherited:text,rgb);
+                    swatch.Background(valid?wuxm::SolidColorBrush(Rgb(rgb)):Brush(0,0,0,0));
+                    reset.IsEnabled(!text.empty());
+                };
+                update(value);
+                box.TextChanged([this,field,update](auto const& sender,auto const&){
+                    std::wstring text=sender.template as<wuxc::TextBox>().Text().c_str();
+                    update(text);
+                    Changed(*field,std::move(text));
+                });
+                wuxc::Grid colorRow;
+                colorRow.ColumnSpacing(8);
+                for(auto unit:{wux::GridUnitType::Auto,wux::GridUnitType::Star,wux::GridUnitType::Auto}){
+                    wuxc::ColumnDefinition col;col.Width({1,unit});colorRow.ColumnDefinitions().Append(col);
+                }
+                colorRow.Children().Append(swatch);
+                wuxc::Grid::SetColumn(box,1);
+                colorRow.Children().Append(box);
+                wuxc::Grid::SetColumn(reset,2);
+                colorRow.Children().Append(reset);
+                adornment=colorRow;
+            }else{
+                box.TextChanged([this,field](auto const& sender,auto const&){
+                    Changed(*field,std::wstring(sender.template as<wuxc::TextBox>().Text().c_str()));
+                });
+            }
+            control=box;
+        }
+        if(!labelFocus)labelFocus=control;
+        winrt::weak_ref<wuxc::Control> weakFocus=labelFocus;
+        // Only the title forwards focus. Blank card space and the info button
+        // keep their own pointer behavior.
+        title.Tapped([weakFocus](auto const&,auto const& args){
+            if(auto input=weakFocus.get();input&&input.IsEnabled()){
+                input.Focus(wux::FocusState::Pointer);
+                args.Handled(true);
+            }
+        });
+        wux::Automation::AutomationProperties::SetName(control,localization::Text(f.label));
+        control.HorizontalAlignment(f.type==1?wux::HorizontalAlignment::Right:wux::HorizontalAlignment::Stretch);
+        control.VerticalAlignment(wux::VerticalAlignment::Center);
+        if(!adornment)adornment=control;
+        wuxc::Grid::SetColumn(adornment,1);
+        row.Children().Append(adornment);
+        rowLabels.push_back(label);
+        controls.emplace_back(field,control);
+        return row;
+    }
+
+    wuxc::StackPanel AddCard(size_t index, PCWSTR heading)
+    {
+        auto section=Text(heading,14,true);
+        section.Margin({2,20,0,8});
+        page.Children().Append(section);
+        auto card=MakeCard();
+        wuxc::StackPanel rows;
+        bool first=true;
+        for(const auto& f:pages[index].fields){
+            if(!first){
+                wuxc::Border rule;
+                rule.Height(1);
+                rule.Background(s_light?Brush(20,0,0,0):Brush(24,255,255,255));
+                rows.Children().Append(rule);
+            }
+            first=false;
+            rows.Children().Append(MakeRow(f));
+        }
+        card.Child(rows);
+        page.Children().Append(card);
+        return rows;
+    }
+
+    void AddActionRow(const wuxc::StackPanel& rows, PCWSTR description,
+                      const wuxc::Button& button, bool showDivider=true)
+    {
+        if(showDivider && rows.Children().Size()){
+            wuxc::Border rule;
+            rule.Height(1);
+            rule.Background(s_light?Brush(20,0,0,0):Brush(24,255,255,255));
+            rows.Children().Append(rule);
+        }
+        wuxc::Grid row;
+        row.MinHeight(47);
+        row.Padding({0,5,0,5});
+        wuxc::ColumnDefinition labelCol,actionCol;
+        labelCol.Width({3,wux::GridUnitType::Star});
+        actionCol.Width({2,wux::GridUnitType::Star});
+        row.ColumnDefinitions().Append(labelCol);
+        row.ColumnDefinitions().Append(actionCol);
+        auto detail=Text(description,13);
+        detail.Margin({0,0,12,0});
+        detail.VerticalAlignment(wux::VerticalAlignment::Center);
+        row.Children().Append(detail);
+
+        StyleButton(button);
+        button.MinHeight(34);
+        button.Padding({8,4,8,4});
+        button.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+        button.HorizontalContentAlignment(wux::HorizontalAlignment::Center);
+        button.VerticalAlignment(wux::VerticalAlignment::Center);
+        wuxc::Grid::SetColumn(button,1);
+        row.Children().Append(button);
+        rows.Children().Append(row);
+    }
+
+    wuxc::Button TranslationButton(bool requestLanguage=false)
+    {
+        wuxc::Button button;
+        button.Content(winrt::box_value(winrt::hstring{localization::Text(requestLanguage ? L"Request a language" : L"Submit a translation")}));
+        button.Click([this,requestLanguage](auto const&,auto const&){
+            status.Text(localization::Text(OpenTranslationDraft(requestLanguage) ?
+                L"Issue draft opened in your browser." : L"Could not open GitHub."));
+        });
+        return button;
+    }
+
+    void ShowPage(int index)
+    {
+        if(index<0||index>=5)return;
+        confirmReset=false;
+        controls.clear();
+        rowLabels.clear();
+        page.Children().Clear();
+        page.ChildrenTransitions(EntranceTransitions(16));
+        page.Children().Append(Text(groups[index],28,true));
+        switch(index){
+        case 0:
+            AddCard(0,L"Mosque, theme and displays");
+            AddCard(1,L"Clock format");
+            if(localization::IsTranslated()){
+                auto card=MakeCard();
+                card.Margin({0,14,0,0});
+                wuxc::StackPanel rows;
+                rows.Children().Append(Text(L"Help improve this translation",14,true));
+                AddActionRow(rows,L"Does something sound unclear or unnatural? Tell us what could read better, or suggest a translation.",TranslationButton(),false);
+                card.Child(rows);
+                page.Children().Append(card);
+            }
+            break;
+        case 1: AddCard(2,L"Layout");AddCard(3,L"Content");AddCard(4,L"Typography");AddCard(5,L"Appearance");break;
+        case 2: AddCard(6,L"Behavior");AddCard(7,L"Layout & typography");AddCard(8,L"Content");AddCard(9,L"Appearance");break;
+        case 3: AddCard(10,L"Taskbar pill colors");AddCard(11,L"Popup colors");AddCard(12,L"Popup highlight & footer");break;
+        case 4: {
+            auto dataRows=AddCard(13,L"Data & timing");
+            wuxc::Button refresh, copy, reset;
+            refresh.Content(winrt::box_value(winrt::hstring{localization::Text(L"Refresh prayer times")}));
+            refresh.Click([this](auto const&,auto const&){
+                status.Text(localization::Text(RequestPrayerTimesRefresh()?L"Prayer times refresh requested.":L"Could not request a refresh."));
+            });
+            copy.Content(winrt::box_value(winrt::hstring{localization::Text(L"Copy settings")}));
+            reset.Content(winrt::box_value(winrt::hstring{localization::Text(L"Use Windhawk settings")}));
+            copy.Click([this](auto const&,auto const&){
+                try {status.Text(localization::Text(CopyDraft()?L"Settings copied. Paste the JSON into the mod’s Advanced page in Windhawk.":L"Could not copy settings. Check the draft values."));}
+                catch(...){status.Text(localization::Text(L"Could not copy settings."));}
+            });
+            reset.Click([this](auto const&,auto const&){
+                if(!confirmReset){confirmReset=true;status.Text(localization::Text(L"Click again to clear local overrides and discard this draft."));return;}
+                try {
+                    if(!Save({})){status.Text(localization::Text(L"Could not clear local overrides."));return;}
+                    PublishLive({});
+                    ReadDraft();
+                    RefreshSettingsLanguage();
+                    status.Text(localization::Text(L"Now using Windhawk settings."));
+                }catch(...){status.Text(localization::Text(L"Could not reset settings."));}
+            });
+            AddActionRow(dataRows,L"Fetch the latest schedule now using your active mosque.",refresh);
+            auto actionGroup=[&](PCWSTR name){
+                auto heading=Text(name,14,true);
+                heading.Margin({2,20,0,8});
+                page.Children().Append(heading);
+                auto card=MakeCard();
+                wuxc::StackPanel rows;
+                card.Child(rows);
+                page.Children().Append(card);
+                return rows;
+            };
+            auto localActions=actionGroup(L"Local settings");
+            auto precedence=Text(L"Local settings take precedence until you change the same setting in Windhawk.",12);
+            precedence.Margin({0,0,0,8});
+            localActions.Children().Append(precedence);
+            AddActionRow(localActions,L"Copy the settings as JSON, then paste them into the mod’s Advanced page in Windhawk.",copy);
+            AddActionRow(localActions,L"Clear local overrides and return to Windhawk settings.",reset);
+            auto languageActions=actionGroup(L"Languages");
+            AddActionRow(languageActions,L"Open a GitHub draft to suggest a translation or wording improvement.",TranslationButton());
+            AddActionRow(languageActions,L"Ask for a new display language on GitHub.",TranslationButton(true));
+            auto helpActions=actionGroup(L"Help & diagnostics");
+            auto addHelpAction=[&](int i){
+                constexpr PCWSTR labels[]={L"Report a bug",L"Request a feature",L"Copy diagnostics"};
+                wuxc::Button button;
+                constexpr PCWSTR descriptions[]={
+                    L"Open a GitHub bug report draft.",
+                    L"Open a GitHub feature request draft.",
+                    L"Copy the mod version, Windows build, and taskbar placement."
+                };
+                button.Content(winrt::box_value(winrt::hstring{localization::Text(labels[i])}));
+                button.Click([this,i](auto const&,auto const&){
+                    try{
+                        if(i==2)status.Text(localization::Text(CopyDiagnostics()?L"Diagnostics copied.":L"Could not copy diagnostics."));
+                        else status.Text(localization::Text(OpenIssue(i==0)?L"Issue draft opened in your browser.":L"Could not open GitHub."));
+                    }catch(...){status.Text(localization::Text(L"Could not complete the action."));}
+                });
+                AddActionRow(helpActions,descriptions[i],button);
+            };
+            addHelpAction(2);
+            wuxc::Button test;
+            test.Content(winrt::box_value(winrt::hstring{localization::Text(L"Send test notification")}));
+            test.Click([this](auto const&,auto const&){
+                const bool sent=SendPrayerToast(localization::Text(L"Prayer notification test"),
+                    localization::Text(L"This is a test from Mawaqit Prayer Clock."));
+                status.Text(localization::Text(sent ? L"Test notification sent." :
+                    L"Could not send the test notification. Check Windows notification settings."));
+            });
+            AddActionRow(helpActions,L"Try a Windows notification without waiting for prayer time.",test);
+            addHelpAction(0);
+            addHelpAction(1);
+            break;
+        }}
+        UpdateEnabled();
+        UpdateDraftActions();
+        scroll.ChangeView(nullptr,winrt::box_value(0.0).as<winrt::Windows::Foundation::IReference<double>>(),nullptr,true);
+    }
+
+    void RefreshSettingsLanguage()
+    {
+        localization::Load(initial.at(L"General.DisplayLanguage"));
+        if(auto window=settingsWindow.load())
+            SetWindowTextW(window,localization::Text(L"Mawaqit Prayer Clock Settings").c_str());
+        for(uint32_t i=0;i<nav.Children().Size();++i)
+        {
+            auto line=nav.Children().GetAt(i).as<wuxc::Button>().Content().as<wuxc::StackPanel>();
+            line.Children().GetAt(1).as<wuxc::TextBlock>().Text(localization::Text(groups[i]));
+        }
+        saveButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Save locally")}));
+        discardButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Discard changes")}));
+        ShowPage(selected);
+    }
+
+    void SaveDraft()
+    {
+        try {
+            for(const auto& [key,value]:draft){
+                const auto f=Find(key);
+                if(initial.at(key)!=value&&!Valid(*f,value)){
+                    status.Text(localization::Format(L"settings.invalid-value",L"Check the value for {setting}.",
+                        {{L"{setting}",localization::Text(f->label)}}));
+                    return;
+                }
+            }
+            if(draft.at(L"TaskbarPill.Monitors.ShowPrimaryMonitor")==L"0"&&
+               draft.at(L"TaskbarPill.Monitors.ShowSecondaryMonitors")==L"0"){
+                status.Text(localization::Text(L"Keep at least one display enabled so you can reopen Settings."));
+                return;
+            }
+            if(draft==initial){status.Text(localization::Text(L"No unsaved changes."));return;}
+            auto saved=draft;
+            if(!Save(Changes())){status.Text(localization::Text(L"Could not save local settings."));return;}
+            const bool languageChanged=initial.at(L"General.DisplayLanguage")!=saved.at(L"General.DisplayLanguage");
+            ReadDraft();
+            PublishLive({});
+            confirmReset=false;
+            UpdateDraftActions();
+            if(languageChanged)RefreshSettingsLanguage();
+            status.Text(localization::Text(L"Saved locally."));
+        }catch(...){status.Text(localization::Text(L"Could not save local settings."));}
+    }
+
+    wuxc::Grid BuildUi()
+    {
+        wuxc::Grid root;
+        root.RequestedTheme(s_light?wux::ElementTheme::Light:wux::ElementTheme::Dark);
+        root.Background(s_light?Brush(255,249,249,249):Brush(255,32,32,32));
+        wuxc::ColumnDefinition sidebarCol, pageCol;
+        sidebarCol.Width({240,wux::GridUnitType::Pixel});
+        pageCol.Width({1,wux::GridUnitType::Star});
+        root.ColumnDefinitions().Append(sidebarCol);
+        root.ColumnDefinitions().Append(pageCol);
+
+        wuxc::Grid sidebar;
+        sidebar.Padding({4,12,4,0});
+        wuxc::RowDefinition bodyRow,footerRow;
+        bodyRow.Height({1,wux::GridUnitType::Star});
+        footerRow.Height({1,wux::GridUnitType::Auto});
+        root.RowDefinitions().Append(bodyRow);
+        root.RowDefinitions().Append(footerRow);
+        constexpr PCWSTR glyphs[]={L"\uE80F",L"\uE90E",L"\uE9A4",L"\uE790",L"\uE713"};
+        for(size_t i=0;i<std::size(groups);++i){
+            wuxc::Button item;
+            wuxc::StackPanel line;
+            line.Orientation(wuxc::Orientation::Horizontal);
+            line.Spacing(14);
+            wuxc::FontIcon icon;
+            icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
+            icon.FontSize(16);
+            icon.Width(16);
+            icon.Glyph(glyphs[i]);
+            line.Children().Append(icon);
+            line.Children().Append(Text(groups[i]));
+            item.Content(line);
+            item.Height(36);
+            item.Margin({4,2,4,2});
+            item.Padding({14,0,12,0});
+            item.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
+            item.HorizontalContentAlignment(wux::HorizontalAlignment::Left);
+            item.CornerRadius({5,5,5,5});
+            item.BorderThickness({0,0,0,0});
+            item.Click([this,i](auto const&,auto const&){SelectPage(static_cast<int>(i));});
+            nav.Children().Append(item);
+        }
+        wuxc::Border pill;
+        pill.Width(3);
+        pill.Height(16);
+        pill.CornerRadius({1.5,1.5,1.5,1.5});
+        pill.Background(AccentBrush());
+        pill.RenderTransform(marker);
+        wuxc::Canvas overlay;
+        overlay.IsHitTestVisible(false);
+        wuxc::Canvas::SetLeft(pill,4);
+        overlay.Children().Append(pill);
+        wuxc::Grid navHost;
+        navHost.Children().Append(nav);
+        navHost.Children().Append(overlay);
+        wuxc::ScrollViewer navScroll;
+        navScroll.VerticalScrollBarVisibility(wuxc::ScrollBarVisibility::Auto);
+        navScroll.HorizontalScrollMode(wuxc::ScrollMode::Disabled);
+        navScroll.Content(navHost);
+        sidebar.Children().Append(navScroll);
+
+        wuxc::Grid footer;
+        footer.Padding({16,10,16,10});
+        footer.Background(s_light?Brush(255,239,239,239):Brush(255,40,40,40));
+        wuxc::ColumnDefinition statusCol,actionsCol;
+        statusCol.Width({1,wux::GridUnitType::Star});
+        actionsCol.Width({1,wux::GridUnitType::Auto});
+        footer.ColumnDefinitions().Append(statusCol);
+        footer.ColumnDefinitions().Append(actionsCol);
+        wuxc::StackPanel feedback;
+        feedback.VerticalAlignment(wux::VerticalAlignment::Center);
+        draftStatus.FontSize(13);
+        status.TextWrapping(wux::TextWrapping::Wrap);
+        status.FontSize(12);
+        feedback.Children().Append(draftStatus);
+        feedback.Children().Append(status);
+        footer.Children().Append(feedback);
+
+        wuxc::StackPanel actions;
+        actions.Orientation(wuxc::Orientation::Horizontal);
+        actions.VerticalAlignment(wux::VerticalAlignment::Center);
+        actions.Spacing(8);
+        actions.Margin({12,0,0,0});
+        StyleButton(discardButton);
+        discardButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Discard changes")}));
+        discardButton.Click([this](auto const&,auto const&){
+            try {DiscardDraft();}catch(...){status.Text(localization::Text(L"Could not discard draft."));}
+        });
+        StyleButton(saveButton);
+        saveButton.Content(winrt::box_value(winrt::hstring{localization::Text(L"Save locally")}));
+        saveButton.Background(Brush(255,92,80,150));
+        saveButton.Foreground(Brush(255,255,255,255));
+        saveButton.Click([this](auto const&,auto const&){SaveDraft();});
+        actions.Children().Append(discardButton);
+        actions.Children().Append(saveButton);
+        wuxc::Grid::SetColumn(actions,1);
+        footer.Children().Append(actions);
+        wuxc::Grid::SetRow(footer,1);
+        wuxc::Grid::SetColumnSpan(footer,2);
+        root.Children().Append(footer);
+        root.Children().Append(sidebar);
+
+        page.Padding({36,20,28,28});
+        // The scroll surface is not an editor. Keep the actual controls in
+        // the Tab order without letting the surface act as a focus target.
+        scroll.IsTabStop(false);
+        scroll.HorizontalScrollMode(wuxc::ScrollMode::Disabled);
+        scroll.VerticalScrollBarVisibility(wuxc::ScrollBarVisibility::Visible);
+        scroll.Content(page);
+        wuxc::Grid::SetColumn(scroll,1);
+        root.Children().Append(scroll);
+        SelectPage(0);
+        return root;
+    }
+};
+
+static thread_local HWND settingsIsland{};
+static thread_local wuxc::Grid* settingsRoot{};
+static thread_local SettingsView* settingsView{};
+
+static void ResizeSettingsIsland(HWND host)
+{
+    if(!settingsIsland||IsIconic(host))return;
+    RECT rect{};
+    if(!GetClientRect(host,&rect)||rect.right<=0||rect.bottom<=0)return;
+    SetWindowPos(settingsIsland,nullptr,0,0,rect.right,rect.bottom,SWP_NOZORDER|SWP_NOACTIVATE);
+    if(settingsRoot){
+        const double dpi=std::max(96u,GetDpiForWindow(settingsIsland));
+        settingsRoot->Width(rect.right*96.0/dpi);
+        settingsRoot->Height(rect.bottom*96.0/dpi);
+    }
+}
+
+static void RefreshSettingsBadge(HWND host);
+
+static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
+{
+    switch(m){
+    case WM_SIZE:
+        try {ResizeSettingsIsland(h);}catch(...){LogException(L"Resizing settings island");}
+        return 0;
+    case WM_GETMINMAXINFO:{
+        const auto dpi=GetDpiForWindow(h);
+        auto info=reinterpret_cast<MINMAXINFO*>(l);
+        info->ptMinTrackSize={MulDiv(640,dpi,96),MulDiv(440,dpi,96)};
+        MONITORINFO mi{sizeof(mi)};
+        if(GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi)){
+            info->ptMaxPosition={mi.rcWork.left-mi.rcMonitor.left,mi.rcWork.top-mi.rcMonitor.top};
+            info->ptMaxSize={mi.rcWork.right-mi.rcWork.left,mi.rcWork.bottom-mi.rcWork.top};
+        }
+        return 0;
+    }
+    case WM_DPICHANGED:{
+        const auto& r=*reinterpret_cast<const RECT*>(l);
+        SetWindowPos(h,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);
+        return 0;
+    }
+    case windhawkSettingsUpdated:
+        try { if(settingsView)settingsView->SyncWindhawkSettings(); }
+        catch (...) { LogException(L"Applying Windhawk settings"); }
+        return 0;
+    case refreshSettingsBadge:
+        RefreshSettingsBadge(h);
+        return 0;
+    case focusSettings:
+        RefreshSettingsBadge(h);
+        SetLiveVisible(true);
+        ShowWindow(h,IsIconic(h)?SW_RESTORE:SW_SHOW);
+        SetForegroundWindow(h);
+        return 0;
+    case WM_CLOSE:
+        // Keep the island's STA alive between visits. Tear it down only on unload.
+        SetLiveVisible(false);
+        ShowWindow(h,SW_HIDE);
+        return 0;
+    }
+    return DefWindowProcW(h,m,w,l);
+}
+
+// Rasterize the Fluent clock glyph for the native window frame and taskbar.
+static void SetSettingsWindowIdentity(HWND host)
+{
+    // Explorer hosts the island, but this window should have its own taskbar group.
+    constexpr PROPERTYKEY appIdKey{
+        {0x9F4C2855,0x9F79,0x4B39,{0xA8,0xD0,0xE1,0xD4,0x2D,0xE1,0xD5,0xF3}},5};
+    winrt::com_ptr<IPropertyStore> store;
+    if(SUCCEEDED(SHGetPropertyStoreForWindow(host,__uuidof(IPropertyStore),store.put_void()))){
+        wchar_t id[]=L"HHeitlager.Mawaqit.PrayerClock.Settings";
+        PROPVARIANT value{};
+        value.vt=VT_LPWSTR;
+        value.pwszVal=id;
+        const HRESULT result=store->SetValue(appIdKey,value);
+        if(FAILED(result))Wh_Log(L"Could not set Settings taskbar identity: 0x%08X",static_cast<unsigned>(result));
+    }
+}
+
+static void RefreshSettingsBadge(HWND host)
+{
+    const auto badge=PrayerBadgeForStyle(ReadSetting(L"TaskbarPill.Content.NextPrayerIconStyle"));
+    const auto dpi=GetDpiForWindow(host);
+    for (const auto kind : {ICON_SMALL, ICON_BIG})
+    {
+        const int metric=kind==ICON_SMALL ? SM_CXSMICON : SM_CXICON;
+        const int size=GetSystemMetricsForDpi(metric,dpi);
+        auto icon=CreateIconFromResourceEx(reinterpret_cast<PBYTE>(const_cast<char *>(badge.png)),
+                                         badge.size,TRUE,0x00030000,size,size,LR_DEFAULTCOLOR);
+        if (icon)
+            if (auto old=reinterpret_cast<HICON>(SendMessageW(host,WM_SETICON,kind,reinterpret_cast<LPARAM>(icon))))
+                DestroyIcon(old);
+    }
+}
+
+static DWORD WINAPI SettingsThread(void*)
+{
+    HWND host{};
+    bool initialized=false, registered=false;
+    HMODULE instance{};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&SettingsProc), &instance))
+    {
+        Wh_Log(L"[Mawaqit] Settings module lookup failed: %lu", GetLastError());
+        return 0;
+    }
+    // A previous mod load may have left its class registered in Explorer.
+    wchar_t name[128]{};
+    LARGE_INTEGER stamp{};
+    QueryPerformanceCounter(&stamp);
+    swprintf_s(name, L"MawaqitSettings_%lu_%llX_%p", GetCurrentProcessId(),
+               (unsigned long long)stamp.QuadPart, reinterpret_cast<void *>(&SettingsProc));
+    MSG msg{};
+    PeekMessageW(&msg,nullptr,0,0,PM_NOREMOVE);
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    try {
+        if(g_stopping.load())return 0;
+        winrt::init_apartment(winrt::apartment_type::single_threaded);
+        initialized=true;
+        auto manager=wuxh::WindowsXamlManager::InitializeForCurrentThread();
+        try {
+            WNDCLASSW wc{};
+            wc.lpfnWndProc=SettingsProc;
+            wc.hInstance=instance;
+            wc.lpszClassName=name;
+            wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+            wc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
+            registered=RegisterClassW(&wc)!=0;
+            if(!registered)winrt::throw_last_error();
+            POINT pt{};GetCursorPos(&pt);
+            MONITORINFO mi{sizeof(mi)};
+            GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
+            host=CreateWindowExW(WS_EX_APPWINDOW,name,localization::Text(L"Mawaqit Prayer Clock Settings").c_str(),
+                   WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,pt.x,pt.y,900,650,nullptr,nullptr,instance,nullptr);
+            if(!host)winrt::throw_last_error();
+            SetSettingsWindowIdentity(host);
+            const auto dpi=GetDpiForWindow(host);
+            RefreshSettingsBadge(host);
+            const int w=std::min<int>(MulDiv(980,dpi,96),mi.rcWork.right-mi.rcWork.left);
+            const int h=std::min<int>(MulDiv(700,dpi,96),mi.rcWork.bottom-mi.rcWork.top);
+            SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
+                         mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
+
+            DWORD light=1,bytes=sizeof(light);
+            RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                         L"AppsUseLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
+            s_light=light!=0;
+            if(auto dwm=GetModuleHandleW(L"dwmapi.dll")){
+                using SetAttr=HRESULT(WINAPI*)(HWND,DWORD,LPCVOID,DWORD);
+                if(auto set=reinterpret_cast<SetAttr>(GetProcAddress(dwm,"DwmSetWindowAttribute"))){
+                    const BOOL dark=!s_light;
+                    set(host,20,&dark,sizeof(dark));
+                    const COLORREF caption=s_light?RGB(249,249,249):RGB(32,32,32);
+                    set(host,35,&caption,sizeof(caption));
+                }
+            }
+            ReadDraft();
+            SettingsView view;
+            wuxc::Grid root{nullptr};
+            wuxh::DesktopWindowXamlSource source;
+            try {
+                auto native=source.as<IDesktopWindowXamlSourceNative>();
+                winrt::check_hresult(native->AttachToWindow(host));
+                HWND island{};
+                winrt::check_hresult(native->get_WindowHandle(&island));
+                settingsIsland=island;
+                RECT rc{};GetClientRect(host,&rc);
+                SetWindowPos(island,nullptr,0,0,rc.right,rc.bottom,SWP_SHOWWINDOW|SWP_NOZORDER|SWP_NOACTIVATE);
+                root=view.BuildUi();
+                source.Content(root);
+                settingsRoot=&root;
+                settingsView=&view;
+                ResizeSettingsIsland(host);
+                settingsWindow.store(host);
+                if(!g_stopping.load()){
+                    SetLiveVisible(true);
+                    ShowWindow(host,SW_SHOW);
+                    SetForegroundWindow(host);
+                    auto native2=source.try_as<IDesktopWindowXamlSourceNative2>();
+                    while(GetMessageW(&msg,nullptr,0,0)>0){
+                        BOOL handled=FALSE;
+                        if(native2)native2->PreTranslateMessage(&msg,&handled);
+                        if(!handled){TranslateMessage(&msg);DispatchMessageW(&msg);}
+                    }
+                }
+            }catch(...){LogException(L"Hosting XAML settings");}
+            view.StopMotion();
+            SetLiveVisible(false);
+            PublishLive({});
+            settingsRoot=nullptr;
+            settingsView=nullptr;
+            settingsIsland=nullptr;
+            settingsWindow.store(nullptr);
+            try {source.Close();}catch(...){LogException(L"Closing settings island");}
+        }catch(...){LogException(L"Creating XAML settings");}
+        if(host)
+        {
+            for (const auto kind : {ICON_SMALL, ICON_BIG})
+                if (auto icon=reinterpret_cast<HICON>(SendMessageW(host,WM_SETICON,kind,0))) DestroyIcon(icon);
+            DestroyWindow(host);
+        }
+        if(registered)UnregisterClassW(name,instance);
+        manager.Close();
+    }catch(...){LogException(L"Running XAML settings");}
+    if(initialized)winrt::uninit_apartment();
+    return 0;
+}
+
+static void Open()
+{
+    ThreadGuard lock;
+    if(g_stopping.load())return;
+    if(const auto host=settingsWindow.load()){PostMessageW(host,focusSettings,0,0);return;}
+    if(settingsThread){
+        if(WaitForSingleObject(settingsThread,0)!=WAIT_OBJECT_0)return;
+        CloseHandle(settingsThread);
+        settingsThread=nullptr;
+    }
+    settingsThread=CreateThread(nullptr,0,SettingsThread,nullptr,0,&settingsThreadId);
+}
+
+static void Close()
+{
+    ThreadGuard lock;
+    if(!settingsThread)return;
+    if(auto host=settingsWindow.load())PostMessageW(host,WM_CANCELMODE,0,0);
+    PostThreadMessageW(settingsThreadId,WM_QUIT,0,0);
+    WaitForSingleObject(settingsThread,INFINITE);
+    CloseHandle(settingsThread);
+    settingsThread=nullptr;
+}
+} // namespace native_settings
+
+static void OpenNativeSettings()
+{
+    if (g_stopping.load()) return;
+    try {
+        OnTaskbarThread([](void*) {
+            if (g_stopping.load()) return;
+            try {
+                CancelHoverOpen();
+                DestroyPrayerPopup();
+                native_settings::Open();
+            } catch (...) { LogException(L"Opening settings panel"); }
+        });
+    } catch (...) { LogException(L"Dispatching settings panel"); }
+}
+
+static std::wstring CommittedPrayerIconStyle()
+{
+    constexpr auto key = L"TaskbarPill.Content.NextPrayerIconStyle";
+    std::wstring style;
+    if (!native_settings::Read(key, style, false))
+    {
+        const auto raw = Wh_GetStringSetting(key);
+        if (raw) { style = raw; Wh_FreeStringSetting(raw); }
+    }
+    for (auto known : {L"clock",L"mosque",L"grand-mosque",L"dua",L"crescent-star",L"celestial"})
+        if (style == known) return style;
+    return L"prayer-period";
+}
+
 static std::wstring ReadSetting(PCWSTR key)
 {
+    std::wstring local;
+    if (native_settings::Read(key, local)) return local;
     PCWSTR raw = Wh_GetStringSetting(key);
     std::wstring result = raw ? raw : L"";
     if (raw)
@@ -6872,6 +13130,10 @@ static int ModernDefault(PCWSTR key, int fallback)
         {L"TaskbarPill.Typography.FontSize", 15},
         {L"General.ShowAmPm", 1},
         {L"Popup.Behavior.Enabled", 1},
+        {L"Popup.Behavior.PrayerNotifications", 0},
+        {L"Popup.Behavior.PrayerTracker", 1},
+        {L"Popup.Behavior.MinimumNowMinutes", 5},
+        {L"Popup.Behavior.PassedReminderMinutes", 30},
         {L"Popup.Behavior.OpenOnHover", 1},
         {L"Popup.Behavior.HoverOpenDelayMs", 500},
         {L"Popup.Behavior.HoverCloseDelayMs", 500},
@@ -6896,6 +13158,8 @@ static int ModernDefault(PCWSTR key, int fallback)
 
 static int ReadIntSetting(PCWSTR key, int missingDefault = 0)
 {
+    std::wstring local;
+    if (native_settings::Read(key, local)) return static_cast<int>(wcstol(local.c_str(), nullptr, 10));
     if (!ReadSetting(key).empty())
         return Wh_GetIntSetting(key);
     return ModernDefault(key, missingDefault);
@@ -6903,6 +13167,7 @@ static int ReadIntSetting(PCWSTR key, int missingDefault = 0)
 
 static void LoadModSettings()
 {
+    localization::Load(ReadSetting(L"General.DisplayLanguage"));
     g_use12HourTime = ReadSetting(L"General.TimeFormat") == L"12h";
     g_showAmPm = ReadIntSetting(L"General.ShowAmPm", 1) != 0;
     std::wstring position = ReadSetting(L"General.Position");
@@ -6955,9 +13220,14 @@ static void LoadModSettings()
     g_popupTextShadow = ReadIntSetting(L"Popup.Typography.TextShadow") != 0;
     g_popupShowBorder = ReadIntSetting(L"Popup.Appearance.ShowBorder") != 0;
     g_popupShowSeparators = ReadIntSetting(L"Popup.Appearance.ShowSeparators") != 0;
+    const auto footerFormat = ReadSetting(L"Popup.Appearance.FooterCountdownFormat");
+    g_footerCountdownFormat = footerFormat == L"short-units" ? FooterCountdownFormat::ShortUnits :
+                              footerFormat == L"full-words" ? FooterCountdownFormat::FullWords :
+                              FooterCountdownFormat::Compact;
     g_popupShowNextPrayerAccent = ReadIntSetting(L"Popup.Content.HighlightNextPrayer", 1) != 0;
     g_popupShowNextPrayerBorder = ReadIntSetting(L"Popup.Content.ShowNextPrayerBorder", 1) != 0;
     g_popupBoldNextPrayer = ReadIntSetting(L"Popup.Content.BoldNextPrayer", 1) != 0;
+    g_popupPrayerIconStyle = ReadSetting(L"Popup.Content.PrayerIconStyle");
     g_popupShowPrayerIcons = ReadIntSetting(L"Popup.Content.ShowPrayerIcons", 1) != 0;
     g_popupNextPrayerAccentOpacity = std::clamp(ReadIntSetting(L"Popup.Content.HighlightOpacity", 20), 0, 100);
 
@@ -6980,8 +13250,11 @@ static void LoadModSettings()
         g_padding = ParseInsets(paddingSetting.c_str(), 0, 100);
     g_nextPrayerDisplay = ReadNextPrayerDisplay();
     g_showNext = g_nextPrayerDisplay != L"none";
+    g_showNextPrayerTime = ReadIntSetting(L"TaskbarPill.Content.ShowNextPrayerTime", 1) != 0;
     g_nextPrayerIconStyle = ReadSetting(L"TaskbarPill.Content.NextPrayerIconStyle");
-    if (g_nextPrayerIconStyle != L"mosque")
+    if (g_nextPrayerIconStyle != L"mosque" && g_nextPrayerIconStyle != L"grand-mosque" &&
+        g_nextPrayerIconStyle != L"dua" && g_nextPrayerIconStyle != L"crescent-star" &&
+        g_nextPrayerIconStyle != L"clock" && g_nextPrayerIconStyle != L"celestial")
         g_nextPrayerIconStyle = L"prayer-period";
     g_showCountdown = ReadIntSetting(L"TaskbarPill.Content.ShowCountdown") != 0;
     std::wstring hijriMode = ReadSetting(L"TaskbarPill.Content.HijriDate");
@@ -6993,12 +13266,22 @@ static void LoadModSettings()
     if (popupHijriMode != L"off" && popupHijriMode != L"numeric")
         popupHijriMode = L"full";
     g_enablePopup = ReadIntSetting(L"Popup.Behavior.Enabled") != 0;
+    g_prayerNotifications = ReadIntSetting(L"Popup.Behavior.PrayerNotifications", 0) != 0;
+    Wh_Log(L"[Mawaqit][Notifications] Scheduled alerts %ls", g_prayerNotifications ? L"enabled" : L"disabled");
+    g_prayerTrackerEnabled = ReadIntSetting(L"Popup.Behavior.PrayerTracker", 1) != 0;
+    g_minimumNowMinutes = std::clamp(ReadIntSetting(L"Popup.Behavior.MinimumNowMinutes", 5), 0, 60);
+    g_passedReminderMinutes = std::clamp(ReadIntSetting(L"Popup.Behavior.PassedReminderMinutes", 30), 0, 180);
     g_openPopupOnHover = ReadIntSetting(L"Popup.Behavior.OpenOnHover") != 0;
     g_hoverOpenDelayMs = std::clamp(ReadIntSetting(L"Popup.Behavior.HoverOpenDelayMs", 500), 0, 5000);
     g_hoverCloseDelayMs = std::clamp(ReadIntSetting(L"Popup.Behavior.HoverCloseDelayMs"), 0, 5000);
     int autoClose = std::clamp(ReadIntSetting(L"Popup.Behavior.AutoCloseSeconds"), 0, 300);
     g_popupAutoCloseSeconds.store(autoClose);
     Wh_Log(L"[Mawaqit] Popup auto-close configured: %d seconds", autoClose);
+    g_popupAnimationSetting = ReadSetting(L"Popup.Behavior.Animation");
+    if (g_popupAnimationSetting != L"slide" && g_popupAnimationSetting != L"reveal" &&
+        g_popupAnimationSetting != L"reveal-settle" && g_popupAnimationSetting != L"fade" &&
+        g_popupAnimationSetting != L"scale-fade" && g_popupAnimationSetting != L"soft-spring")
+        g_popupAnimationSetting = L"reveal-settle";
     std::wstring mosque = ReadSetting(L"General.Mosque");
     if (mosque.empty())
         mosque = L"al-haram-makkah-saudi-arabia";
@@ -7028,6 +13311,7 @@ static void LoadModSettings()
 
 BOOL Wh_ModInit()
 {
+    native_settings::Load();
     g_stopping = false;
     LoadModSettings();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -7076,6 +13360,9 @@ void Wh_ModSettingsChanged()
     // They have no workers to retry a UI dispatch and no taskbar UI to rebuild.
     if (mawaqit_monitor_discovery::EnumerateTaskbars().empty())
         return;
+    native_settings::Load();
+    if (auto window=native_settings::settingsWindow.load())
+        PostMessageW(window,native_settings::windhawkSettingsUpdated,0,0);
     Wh_Log(L"[Mawaqit] Settings change received; scheduling native slot rebuild");
     g_settingsPending.store(true, std::memory_order_release);
     bool dispatched = OnTaskbarThread([](void *) { ApplyPendingSettingsOnUiThread(); });
@@ -7088,6 +13375,7 @@ void Wh_ModSettingsChanged()
 void Wh_ModUninit()
 {
     g_stopping = true;
+    native_settings::Close();
     if (g_stopEvent)
         SetEvent(g_stopEvent);
     if (g_refreshEvent)
@@ -7116,6 +13404,7 @@ void Wh_ModUninit()
                 wnd, [](void *) { RemoveOnUiThread(); }, nullptr, L"Windhawk_Mawaqit_TaskbarDispatch", INFINITE))
             Wh_Log(L"[Mawaqit] Teardown could not reach taskbar thread");
     }
+    if (g_createdToastRegistration) RemovePrayerToastIdentity();
     ShutdownGdiplus();
     if (g_refreshEvent)
     {

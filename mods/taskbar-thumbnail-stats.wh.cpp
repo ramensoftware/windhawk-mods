@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.8
+// @version         1.9.1
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -1406,10 +1406,17 @@ struct ViewState {
     int timerInterval = 0;
     int styleGeneration = 0;
     bool fastPolling = false;  // Waiting for the first result.
+    // The view can be reused for another window (e.g. with the thumbnail
+    // animations of newer Windows builds): watch for a while after a change.
+    HWND lastWindow = nullptr;
+    ULONGLONG watchUntilTick = 0;
+    bool wasShown = false;
     double widenedMinWidth = 0;  // MinWidth set on the thumbnail, if any.
 
     winrt::event_token loadedToken{};
     winrt::event_token unloadedToken{};
+    winrt::event_token dataContextChangedToken{};
+    winrt::event_token layoutUpdatedToken{};
     winrt::event_token tickToken{};
     winrt::event_token tappedToken{};
     winrt::event_token pointerPressedToken{};
@@ -1454,24 +1461,30 @@ Controls::Grid FindRootGrid(FrameworkElement element) {
 
 // True if the element is actually on screen (not collapsed, not in a hidden
 // flyout).
+// Never throws: the view may be in the middle of being torn down (e.g. when
+// windows close), and some XAML calls then fail.
 bool IsElementShown(FrameworkElement const& element) {
-    if (!element.IsLoaded() || element.ActualWidth() <= 0 ||
-        element.ActualHeight() <= 0) {
+    try {
+        if (!element.IsLoaded() || element.ActualWidth() <= 0 ||
+            element.ActualHeight() <= 0) {
+            return false;
+        }
+
+        DependencyObject current = element;
+        for (int i = 0; i < 64 && current; i++) {
+            if (auto uiElement = current.try_as<UIElement>()) {
+                if (uiElement.Visibility() == Visibility::Collapsed ||
+                    uiElement.Opacity() <= 0) {
+                    return false;
+                }
+            }
+            current = Media::VisualTreeHelper::GetParent(current);
+        }
+
+        return true;
+    } catch (...) {
         return false;
     }
-
-    DependencyObject current = element;
-    for (int i = 0; i < 64 && current; i++) {
-        if (auto uiElement = current.try_as<UIElement>()) {
-            if (uiElement.Visibility() == Visibility::Collapsed ||
-                uiElement.Opacity() <= 0) {
-                return false;
-            }
-        }
-        current = Media::VisualTreeHelper::GetParent(current);
-    }
-
-    return true;
 }
 
 void ApplyStyle(ViewState& state, const Settings& settings) {
@@ -2080,11 +2093,11 @@ bool InjectStats(ViewState& state) {
         });
     state.tappedToken = border.Tapped(
         [weakElement](auto&&, Input::TappedRoutedEventArgs const& args) {
-            args.Handled(true);
-            if (g_unloading) {
-                return;
-            }
             try {
+                args.Handled(true);
+                if (g_unloading) {
+                    return;
+                }
                 if (auto element = weakElement.get()) {
                     if (HWND hWnd = GetWindowFromThumbnailView(element)) {
                         RequestLaunch(hWnd);
@@ -2188,8 +2201,12 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     }
 
     // Until the first result arrives, poll quickly so that the line shows up
-    // together with the thumbnail.
+    // together with the thumbnail. Right after the thumbnail changed (shown,
+    // or reused for another window), check often too.
+    ULONGLONG nowTick = GetTickCount64();
+    bool watching = nowTick < state->watchUntilTick;
     int interval = state->fastPolling ? 30
+                   : watching         ? 50
                                       : std::max(settings->updateInterval, 250);
     if (state->timer && state->timerInterval != interval) {
         state->timer.Interval(std::chrono::milliseconds(interval));
@@ -2198,10 +2215,28 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
 
     // Hidden thumbnail: nothing to compute.
     if (!IsElementShown(element)) {
+        // Shown again later (possibly for another window): react at once.
+        state->lastWindow = nullptr;
+        state->wasShown = false;
+        // Waiting for a result only matters while shown: the LayoutUpdated
+        // handler reacts when the view becomes visible again.
+        state->fastPolling = false;
         return;
     }
+    state->wasShown = true;
 
     HWND hWnd = GetWindowFromThumbnailView(element);
+    if (hWnd != state->lastWindow) {
+        // New window for this view: don't keep showing the previous app's
+        // values, and watch closely until the new ones arrive.
+        state->lastWindow = hWnd;
+        state->watchUntilTick = nowTick + 2000;
+        if (state->timer && state->timerInterval != 30) {
+            state->timer.Interval(std::chrono::milliseconds(30));
+            state->timerInterval = 30;
+        }
+    }
+
     std::optional<std::wstring> text;
     if (hWnd) {
         text = RequestStats(hWnd);
@@ -2221,7 +2256,11 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
     }
 
     if (!text) {
-        return;  // Not computed yet: keep what is shown.
+        // Not computed yet. Hide the line if it still shows another window.
+        if (nowTick < state->watchUntilTick) {
+            state->border.Visibility(Visibility::Collapsed);
+        }
+        return;
     }
 
     state->textBlock.Text(*text);
@@ -2229,6 +2268,15 @@ void UpdateView(const std::shared_ptr<ViewState>& state) {
                                            : Visibility::Visible);
 
     UpdateThumbnailWidth(*state, element, *settings);
+}
+
+// Makes the next tick come almost at once (it's the timer that updates the
+// view, outside of any XAML event in progress).
+void ScheduleQuickUpdate(ViewState& state) {
+    if (state.timer && state.timerInterval != 30) {
+        state.timer.Interval(std::chrono::milliseconds(30));
+        state.timerInterval = 30;
+    }
 }
 
 void StartTimer(const std::shared_ptr<ViewState>& state) {
@@ -2241,30 +2289,34 @@ void StartTimer(const std::shared_ptr<ViewState>& state) {
         std::weak_ptr<ViewState> weakState = state;
         state->tickToken =
             timer.Tick([weakState](auto const& sender, auto&&) {
-                auto s = weakState.lock();
-                if (!s || !s->element.get() || g_unloading) {
-                    // The view is gone: a running timer would keep calling
-                    // into this mod forever, stop it.
-                    if (s) {
-                        ReleaseTimer(*s);
-                    } else if (auto timer =
-                                   sender.template try_as<DispatcherTimer>()) {
-                        timer.Stop();
-                    }
-                    return;
-                }
-
+                // Errors of the mod's own XAML calls are logged, not propagated.
                 try {
+                    auto s = weakState.lock();
+                    if (!s || !s->element.get() || g_unloading) {
+                        // The view is gone: a running timer would keep
+                        // calling into this mod forever, stop it.
+                        if (s) {
+                            ReleaseTimer(*s);
+                        } else if (auto timer = sender.template try_as<
+                                                DispatcherTimer>()) {
+                            timer.Stop();
+                        }
+                        return;
+                    }
+
                     UpdateView(s);
                 } catch (...) {
                     HRESULT hr = winrt::to_hresult();
-                    Wh_Log(L"UpdateView error %08X", hr);
+                    Wh_Log(L"Tick error %08X", hr);
                 }
             });
         state->timer = timer;
     }
 
-    UpdateView(state);
+    // The first update is done by the timer, right after the XAML event in
+    // progress (Loaded, template applied): Taskbar.View.dll is only queried
+    // from the timer, never in the middle of a XAML change.
+    ScheduleQuickUpdate(*state);
 
     if (!state->timerRunning) {
         state->timer.Start();
@@ -2434,12 +2486,60 @@ void SetupThumbnailView(FrameworkElement element) {
                 Wh_Log(L"Loaded error %08X", hr);
             }
         });
+        // The view gets another window to show: update right away instead of
+        // at the next tick.
+        state->dataContextChangedToken =
+            element.DataContextChanged([weakState](auto&&, auto&&) {
+                try {
+                    auto s = weakState.lock();
+                    if (!s || g_unloading) {
+                        return;
+                    }
+                    s->lastWindow = nullptr;
+                    s->watchUntilTick = GetTickCount64() + 2000;
+                    // Update at the next tick, after XAML has finished the
+                    // change: Taskbar.View.dll can throw (an MSVC exception
+                    // the mod can't catch) if queried in the middle of it.
+                    ScheduleQuickUpdate(*s);
+                } catch (...) {
+                    HRESULT hr = winrt::to_hresult();
+                    Wh_Log(L"DataContextChanged error %08X", hr);
+                }
+            });
+        // A hidden view becoming visible (e.g. at the end of a thumbnail
+        // animation) causes a layout pass: update right away instead of at
+        // the next tick. Cheap while shown: only checked while hidden.
+        state->layoutUpdatedToken =
+            element.LayoutUpdated([weakState](auto&&, auto&&) {
+                // Errors of the mod's own XAML calls are logged, not propagated.
+                try {
+                    auto s = weakState.lock();
+                    if (!s || g_unloading || s->wasShown || !s->timerRunning) {
+                        return;
+                    }
+                    auto element = s->element.get();
+                    if (!element || !IsElementShown(element)) {
+                        return;
+                    }
+                    // Not synchronously, for the same reason as in
+                    // DataContextChanged: let the layout pass finish first.
+                    ScheduleQuickUpdate(*s);
+                } catch (...) {
+                    HRESULT hr = winrt::to_hresult();
+                    Wh_Log(L"LayoutUpdated error %08X", hr);
+                }
+            });
         state->unloadedToken = element.Unloaded([weakState](auto&&, auto&&) {
             // Release (not just stop) the timer: a stopped timer never ticks,
             // so it could never notice that the view was destroyed. It's
             // created again on the next Loaded event.
-            if (auto s = weakState.lock()) {
-                ReleaseTimer(*s);
+            try {
+                if (auto s = weakState.lock()) {
+                    ReleaseTimer(*s);
+                }
+            } catch (...) {
+                HRESULT hr = winrt::to_hresult();
+                Wh_Log(L"Unloaded error %08X", hr);
             }
         });
     }
@@ -2463,9 +2563,17 @@ void CleanupViewState(const std::shared_ptr<ViewState>& state) {
         if (state->unloadedToken) {
             element.Unloaded(state->unloadedToken);
         }
+        if (state->dataContextChangedToken) {
+            element.DataContextChanged(state->dataContextChangedToken);
+        }
+        if (state->layoutUpdatedToken) {
+            element.LayoutUpdated(state->layoutUpdatedToken);
+        }
     }
     state->loadedToken = {};
     state->unloadedToken = {};
+    state->dataContextChangedToken = {};
+    state->layoutUpdatedToken = {};
 
     RemoveInjected(*state);
 }
