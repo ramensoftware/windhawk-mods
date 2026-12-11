@@ -1753,14 +1753,20 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_WTSSESSION_CHANGE:
             if (wParam == WTS_SESSION_LOCK)
                 ReleaseForAway();
-            else if (wParam == WTS_SESSION_UNLOCK)
+            else if (wParam == WTS_SESSION_UNLOCK) {
                 RetryOwedUp(true);
+                if (!g_buttonHeld)
+                    ResumeScroll();
+            }
             break;
         case WM_POWERBROADCAST:
             if (wParam == PBT_APMSUSPEND)
                 ReleaseForAway();
-            else if (wParam == PBT_APMRESUMEAUTOMATIC)
+            else if (wParam == PBT_APMRESUMEAUTOMATIC) {
                 RetryOwedUp(false);
+                if (!g_buttonHeld && OnInputDesktop())
+                    ResumeScroll();
+            }
             return TRUE;
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
