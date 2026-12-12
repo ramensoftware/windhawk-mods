@@ -14,13 +14,13 @@
 // @description:de-DE Fügt anpassbare Cursor-Spuren, Klickeffekte und einen eigenen animierten Neonzeiger hinzu.
 // @description:it-IT Aggiunge scie personalizzabili, effetti di clic e un puntatore neon animato originale.
 // @description:es-ES Añade rastros personalizables, efectos de clic y un puntero de neón animado original.
-// @version         2.14
+// @version         2.15
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
 // @homepage        https://www.instagram.com/bitsyflicks/
+// @include          windhawk.exe
 // @include          explorer.exe
-// @architecture     x86-64
 // @compilerOptions  -lgdi32 -lshell32
 // ==/WindhawkMod==
 
@@ -849,10 +849,11 @@ that project's cursor files: https://github.com/sebastianheder01/Galaxy-Cursor
 Use the tray icon to pause or resume the effects, or open its context menu and
 choose Exit to close the mod.
 
-The mod runs inside the shell's Explorer process and uses a higher shell window
-band when Windows permits it, so the pointer can appear above the Start menu.
-It falls back to a normal topmost overlay if that band is unavailable. If the
-tray icon does not appear, restart Explorer or sign out and back in.
+The mod runs as a Windhawk tool mod: its own process (windhawk.exe) draws and
+animates the pointer, and a small window inside the shell's Explorer process
+sits in a higher window band so the pointer can also appear above the Start
+menu. If that band is unavailable it falls back to a normal topmost overlay.
+If the tray icon does not appear, restart Explorer or sign out and back in.
 
 How it differs from similar mods: Mouse Trail and Simple Cursor Trail draw
 trails behind the system cursor, and Mouse Cursor Themes replaces the cursor
@@ -860,10 +861,10 @@ artwork. Aura Cursor combines a continuously animated, role-aware neon pointer
 with trails, click effects and ready-made color palettes in one mod, so the
 pointer and the effects always share the same colors.
 
-New in 2.14: the mod now loads only in explorer.exe and no longer hooks
-SetCursor in other processes; custom cursors drawn by applications stay as they
-are. Exiting from the tray or restarting Explorer always restores your real
-cursors, and the tray icon returns after an Explorer restart.
+New in 2.15: the mod is now a Windhawk tool mod. It runs in its own
+windhawk.exe process, so it no longer loads inside other programs; Explorer only
+hosts one small window. Exiting from the tray, disabling the mod or killing the
+process always restores your real cursors.
 
 New in 2.13: Color Preset setting with ready-made neon palettes
 (Darkwave, Synthwave, Cyberpunk, Vaporwave, Aurora, Neon Fire, Ghost Ice);
@@ -911,8 +912,9 @@ de cursor desse projeto: https://github.com/sebastianheder01/Galaxy-Cursor
 Usa o ícone da área de notificação para pausar ou retomar os efeitos. Abre o
 menu de contexto do ícone e escolhe Sair para fechar o mod.
 
-O mod é executado no processo do Explorer da shell e usa uma banda de janelas
-superior quando o Windows o permite, para mostrar o ponteiro por cima do menu
+O mod funciona como "tool mod" do Windhawk: um processo próprio (windhawk.exe)
+desenha e anima o ponteiro, e uma pequena janela no Explorer da shell fica
+numa banda de janelas superior para o ponteiro aparecer também por cima do menu
 Iniciar. Se essa banda não estiver disponível, recorre a uma sobreposição
 normal sempre no topo. Se o ícone não aparecer, reinicia o Explorer ou termina
 e inicia sessão.
@@ -923,10 +925,10 @@ cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
 conforme a função, com rastos, efeitos de clique e paletas de cores prontas,
 por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
 
-Novo na 2.14: o mod carrega apenas no explorer.exe e já não interceta o
-SetCursor noutros processos; os cursores próprios das aplicações ficam como
-estão. Sair pela bandeja ou reiniciar o Explorer devolve sempre os teus
-cursores, e o ícone da bandeja volta depois de reiniciar o Explorer.
+Novo na 2.15: o mod passou a ser um "tool mod" do Windhawk. Corre no seu
+próprio processo windhawk.exe e já não é carregado dentro de outros programas;
+o Explorer apenas aloja uma pequena janela. Sair pela bandeja, desativar o mod
+ou terminar o processo devolve sempre os teus cursores.
 
 Novo na 2.13: opção "Paleta de cores" com paletas neon prontas (Darkwave,
 Synthwave, Cyberpunk, Vaporwave, Aurora, Fogo neon, Gelo fantasma); escolhe
@@ -963,9 +965,10 @@ Orbital adiciona partículas ao redor de ambos os designs, e Pulse desenha anéi
 de energia expansivos.
 
 Use o ícone da bandeja para pausar ou retomar os efeitos, ou abra o menu de
-contexto e escolha Sair para fechar o mod. O mod é executado no processo Explorer
-da área de trabalho e usa uma faixa de janela superior quando o Windows permite,
-para mostrar o ponteiro acima do menu Iniciar.
+contexto e escolha Sair para fechar o mod. O mod funciona como "tool mod" do Windhawk: um processo próprio (windhawk.exe)
+desenha e anima o ponteiro, e uma pequena janela no Explorer da área de
+trabalho usa uma faixa de janela superior para mostrar o ponteiro acima do menu
+Iniciar.
 
 Diferença para mods semelhantes: o Mouse Trail e o Simple Cursor Trail desenham
 rastros atrás do cursor do sistema, e o Mouse Cursor Themes troca a imagem do
@@ -973,10 +976,10 @@ cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
 conforme a função, com rastros, efeitos de clique e paletas de cores prontas,
 por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
 
-Novo na 2.14: o mod carrega apenas no explorer.exe e já não interceta o
-SetCursor em outros processos; os cursores próprios das aplicações ficam como
-estão. Sair pela bandeja ou reiniciar o Explorer devolve sempre os seus
-cursores, e o ícone da bandeja volta depois de reiniciar o Explorer.
+Novo na 2.15: o mod passou a ser um "tool mod" do Windhawk. Corre no seu
+próprio processo windhawk.exe e já não é carregado dentro de outros programas;
+o Explorer apenas hospeda uma pequena janela. Sair pela bandeja, desativar o mod
+ou encerrar o processo devolve sempre os seus cursores.
 
 Novo na 2.13: opção "Paleta de cores" com paletas neon prontas (Darkwave,
 Synthwave, Cyberpunk, Vaporwave, Aurora, Fogo neon, Gelo fantasma); escolha
@@ -1018,17 +1021,20 @@ https://github.com/sebastianheder01/Galaxy-Cursor
 Utilisez l'icône de la zone de notification pour mettre les effets en pause ou
 les reprendre. Ouvrez son menu contextuel et choisissez Quitter pour fermer le mod.
 
-Le mod s'exécute dans Explorer afin de créer une superposition sur tout le
-bureau. Si l'icône n'apparaît pas, redémarrez Explorer ou fermez puis rouvrez
-votre session.
+Le mod fonctionne comme « tool mod » Windhawk : un processus dédié
+(windhawk.exe) dessine le pointeur, et une petite fenêtre dans Explorer, dans
+une bande supérieure, permet de l'afficher aussi au-dessus du menu Démarrer.
+Si l'icône n'apparaît pas, redémarrez Explorer ou fermez puis rouvrez votre
+session.
 
 Différence avec des mods similaires : Aura Cursor réunit dans un seul mod un
 pointeur néon animé, adapté à chaque rôle, avec des traînées, des effets de
 clic et des palettes prêtes à l'emploi.
 
-Nouveautés 2.14 : le mod ne se charge plus que dans explorer.exe et ne
-hooke plus SetCursor ailleurs ; quitter depuis la barre ou redémarrer Explorer
-restaure toujours vos curseurs.
+Nouveautés 2.15 : le mod est désormais un tool mod Windhawk. Il s'exécute dans
+son propre processus windhawk.exe ; Explorer n'héberge qu'une petite fenêtre.
+Quitter depuis la barre, désactiver le mod ou arrêter le processus restaure
+toujours vos curseurs.
 
 Nouveautés 2.13 : option « Palette de couleurs » avec des palettes néon prêtes
 à l'emploi ; choisissez Personnalisée pour garder vos trois couleurs.
@@ -1067,16 +1073,19 @@ https://github.com/sebastianheder01/Galaxy-Cursor
 Über das Infobereichssymbol kannst du die Effekte pausieren oder fortsetzen.
 Öffne das Kontextmenü des Symbols und wähle Beenden, um das Mod zu schließen.
 
-Das Mod läuft in Explorer, um ein Desktop-weites Overlay zu erstellen. Wenn das
-Symbol nicht erscheint, starte Explorer oder melde dich ab und wieder an.
+Das Mod läuft als Windhawk-Tool-Mod: Ein eigener Prozess (windhawk.exe) zeichnet
+den Zeiger, und ein kleines Fenster in Explorer in einem höheren Fensterband
+zeigt ihn auch über dem Startmenü. Wenn das Symbol nicht erscheint, starte
+Explorer neu oder melde dich ab und wieder an.
 
 Unterschied zu ähnlichen Mods: Aura Cursor vereint einen animierten, an die
 jeweilige Rolle angepassten Neonzeiger mit Spuren, Klickeffekten und fertigen
 Farbpaletten in einem Mod.
 
-Neu in 2.14: Der Mod wird nur noch in explorer.exe geladen und hookt
-SetCursor nicht mehr in anderen Prozessen; Beenden über das Tray-Symbol oder
-ein Explorer-Neustart stellt immer deine Cursor wieder her.
+Neu in 2.15: Der Mod ist jetzt ein Windhawk-Tool-Mod und läuft in einem
+eigenen windhawk.exe-Prozess; Explorer hostet nur ein kleines Fenster. Beenden
+über das Tray-Symbol, Deaktivieren oder Beenden des Prozesses stellt immer
+deine Cursor wieder her.
 
 Neu in 2.13: Option "Farbvorlage" mit fertigen Neon-Paletten; mit
 Benutzerdefiniert bleiben deine drei Farben erhalten.
@@ -1114,16 +1123,18 @@ https://github.com/sebastianheder01/Galaxy-Cursor
 Usa l'icona nell'area di notifica per mettere in pausa o riprendere gli effetti.
 Apri il menu contestuale dell'icona e scegli Esci per chiudere la mod.
 
-La mod viene eseguita in Explorer per creare una sovrapposizione su tutto il
-desktop. Se l'icona non appare, riavvia Explorer oppure esci e accedi di nuovo.
+La mod funziona come tool mod di Windhawk: un processo dedicato (windhawk.exe)
+disegna il puntatore e una piccola finestra in Explorer, in una banda superiore,
+lo mostra anche sopra il menu Start. Se l'icona non appare, riavvia Explorer
+oppure esci e accedi di nuovo.
 
 Differenza rispetto a mod simili: Aura Cursor riunisce in un solo mod un
 puntatore neon animato, adatto a ogni ruolo, con scie, effetti di clic e
 tavolozze pronte.
 
-Novità 2.14: il mod si carica solo in explorer.exe e non intercetta più
-SetCursor negli altri processi; uscire dalla barra o riavviare Explorer
-ripristina sempre i tuoi cursori.
+Novità 2.15: il mod è ora un tool mod di Windhawk e gira nel proprio processo
+windhawk.exe; Explorer ospita solo una piccola finestra. Uscire dalla barra,
+disattivare il mod o terminare il processo ripristina sempre i tuoi cursori.
 
 Novità 2.13: opzione "Tavolozza colori" con tavolozze neon pronte; con
 Personalizzata mantieni i tuoi tre colori.
@@ -1162,16 +1173,19 @@ https://github.com/sebastianheder01/Galaxy-Cursor
 Usa el icono del área de notificación para pausar o reanudar los efectos. Abre
 su menú contextual y elige Salir para cerrar el mod.
 
-El mod se ejecuta en Explorer para crear una superposición en todo el escritorio.
-Si el icono no aparece, reinicia Explorer o cierra y vuelve a iniciar sesión.
+El mod funciona como tool mod de Windhawk: un proceso propio (windhawk.exe)
+dibuja el puntero y una pequeña ventana en Explorer, en una banda superior, lo
+muestra también sobre el menú Inicio. Si el icono no aparece, reinicia Explorer
+o cierra y vuelve a iniciar sesión.
 
 Diferencia con mods similares: Aura Cursor reúne en un solo mod un puntero de
 neón animado, adaptado a cada rol, con rastros, efectos de clic y paletas
 listas para usar.
 
-Novedades 2.14: el mod solo se carga en explorer.exe y ya no intercepta
-SetCursor en otros procesos; salir desde la bandeja o reiniciar Explorer
-restaura siempre tus cursores.
+Novedades 2.15: el mod ahora es un tool mod de Windhawk y se ejecuta en su
+propio proceso windhawk.exe; Explorer solo aloja una pequeña ventana. Salir
+desde la bandeja, desactivar el mod o terminar el proceso restaura siempre tus
+cursores.
 
 Novedades 2.13: opción "Paleta de colores" con paletas neón listas; con
 Personalizada conservas tus tres colores.
@@ -1195,6 +1209,12 @@ automática a pantalla completa.
 
 namespace {
 constexpr wchar_t kWindowClass[] = L"WindhawkAuraCursorFluidTrail";
+// Window created inside the shell Explorer process, in a higher window band,
+// that the tool process draws into so the pointer can appear above the Start
+// menu. It never draws anything by itself.
+constexpr wchar_t kBandWindowClass[] = L"WindhawkAuraCursorFluidTrailBand";
+constexpr UINT kMsgBandWatch = WM_APP + 4;
+constexpr UINT_PTR kBandWatchTimerId = 1;
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kRefreshCursorRolesMessage = WM_APP + 2;
 constexpr UINT_PTR kTimerId = 1;
@@ -1346,7 +1366,6 @@ constexpr UINT kSystemCursorIds[] = {
 HWND g_overlay = nullptr;
 HANDLE g_workerThread = nullptr;
 HANDLE g_readyEvent = nullptr;
-HANDLE g_singleInstanceMutex = nullptr;
 DWORD g_workerThreadId = 0;
 NOTIFYICONDATAW g_tray{};
 POINT g_lastPoint{};
@@ -1363,8 +1382,12 @@ std::array<HCURSOR, ARRAYSIZE(kSystemCursorIds)> g_savedSystemCursors{};
 bool g_nativeModeActive = false;     // real cursors are currently restored
 bool g_fullscreenPaused = false;     // effects paused for a fullscreen app
 DWORD g_nativeWantTick = 0;
-bool g_isExplorerProcess = false;
-bool g_isOverlayOwner = false;
+HWND g_drawWindow = nullptr;         // window that currently receives frames
+HWND g_bandWindow = nullptr;         // band window inside Explorer, if found
+bool g_bandWatchPosted = false;
+bool g_bandFailed = false;
+DWORD g_bandFailedTick = 0;
+DWORD g_lastBandLookup = 0;
 bool g_haveLastPoint = false;
 bool g_enabled = true;
 bool g_leftWasDown = false;
@@ -3135,6 +3158,90 @@ void DrawClickAnimations(std::uint32_t* pixels, int width, int height,
     }
 }
 
+// ---- Draw target: Explorer band window (preferred) or own overlay ----------
+
+bool IsShellBandWindow(HWND hwnd) {
+    HWND shell = GetShellWindow();
+    if (!shell) return false;
+    DWORD shellPid = 0, windowPid = 0;
+    GetWindowThreadProcessId(shell, &shellPid);
+    GetWindowThreadProcessId(hwnd, &windowPid);
+    return shellPid && shellPid == windowPid;
+}
+
+HWND FindBandWindow() {
+    HWND found = nullptr;
+    HWND current = nullptr;
+    while ((current = FindWindowExW(nullptr, current, kBandWindowClass,
+                                    nullptr)) != nullptr) {
+        if (IsShellBandWindow(current)) {
+            found = current;
+            break;
+        }
+    }
+    return found;
+}
+
+void SetWindowShown(HWND hwnd, bool show) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    if (show == (IsWindowVisible(hwnd) != FALSE)) return;
+    // The window may belong to another process; use the asynchronous form so
+    // a busy Explorer can never stall the animation thread.
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                 SWP_ASYNCWINDOWPOS |
+                 (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+}
+
+HWND ResolveDrawWindow() {
+    const DWORD now = GetTickCount();
+    if (g_bandFailed && now - g_bandFailedTick > 30000) g_bandFailed = false;
+    if (g_bandFailed) return g_overlay;
+
+    if (g_bandWindow && !IsWindow(g_bandWindow)) {
+        g_bandWindow = nullptr;
+        g_bandWatchPosted = false;
+    }
+    if (!g_bandWindow && now - g_lastBandLookup > 1000) {
+        g_lastBandLookup = now;
+        g_bandWindow = FindBandWindow();
+    }
+    if (g_bandWindow && !g_bandWatchPosted) {
+        // Tell Explorer which process draws into the band window, so that the
+        // window is hidden and the cursors are restored if it dies.
+        g_bandWatchPosted = PostMessageW(g_bandWindow, kMsgBandWatch,
+                                         GetCurrentProcessId(), 0) != FALSE;
+    }
+    return g_bandWindow ? g_bandWindow : g_overlay;
+}
+
+void HideDrawWindows() {
+    SetWindowShown(g_bandWindow, false);
+    if (g_overlay) ShowWindow(g_overlay, SW_HIDE);
+}
+
+// Picks the window for the next frame and hides the one that is not used.
+HWND SelectDrawWindow() {
+    HWND target = ResolveDrawWindow();
+    if (target != g_drawWindow) {
+        if (g_drawWindow == g_overlay) {
+            if (g_overlay) ShowWindow(g_overlay, SW_HIDE);
+        } else {
+            SetWindowShown(g_drawWindow, false);
+        }
+        g_drawWindow = target;
+    }
+    return target;
+}
+
+void MarkBandFailed() {
+    Wh_Log(L"Drawing into the Explorer band window failed; using own overlay");
+    g_bandFailed = true;
+    g_bandFailedTick = GetTickCount();
+    SetWindowShown(g_bandWindow, false);
+    g_drawWindow = nullptr;
+}
+
 void KeepOverlayAboveShell();
 
 void DrawTrail() {
@@ -3144,7 +3251,7 @@ void DrawTrail() {
         g_cursorVisible && IsSupportedSystemCursorRole(g_cursorRole);
     if (g_trail.empty() && g_clickAnimations.empty() &&
         !drawCursorPointer) {
-        ShowWindow(g_overlay, SW_HIDE);
+        HideDrawWindows();
         return;
     }
 
@@ -3459,9 +3566,13 @@ void DrawTrail() {
     POINT destination{left, top};
     SIZE size{width, height};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    UpdateLayeredWindow(g_overlay, screen, &destination, &size, memory,
-                        &source, 0, &blend, ULW_ALPHA);
-    KeepOverlayAboveShell();
+    HWND drawWindow = g_drawWindow ? g_drawWindow : g_overlay;
+    if (!UpdateLayeredWindow(drawWindow, screen, &destination, &size, memory,
+                             &source, 0, &blend, ULW_ALPHA) &&
+        drawWindow == g_bandWindow) {
+        MarkBandFailed();
+    }
+    if (drawWindow == g_overlay) KeepOverlayAboveShell();
     SelectObject(memory, oldBitmap);
     DeleteObject(bitmap);
     DeleteDC(memory);
@@ -3813,11 +3924,18 @@ void Tick() {
     if (g_enabled && !g_fullscreenPaused &&
         (!g_trail.empty() || !g_clickAnimations.empty() ||
          drawCursorPointer)) {
-        if (!IsWindowVisible(g_overlay)) ShowWindow(g_overlay, SW_SHOWNOACTIVATE);
-        KeepOverlayAboveShell();
+        HWND target = SelectDrawWindow();
+        if (target == g_overlay) {
+            if (!IsWindowVisible(g_overlay)) {
+                ShowWindow(g_overlay, SW_SHOWNOACTIVATE);
+            }
+            KeepOverlayAboveShell();
+        } else {
+            SetWindowShown(target, true);
+        }
         DrawTrail();
     } else {
-        ShowWindow(g_overlay, SW_HIDE);
+        HideDrawWindows();
     }
 }
 
@@ -3883,30 +4001,9 @@ DWORD WINAPI OverlayThread(void*) {
 
     constexpr DWORD overlayStyles = WS_EX_TOPMOST | WS_EX_LAYERED |
         WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-    using CreateWindowInBand_t = HWND(WINAPI*)(
-        DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU,
-        HINSTANCE, LPVOID, DWORD);
-    auto createWindowInBand = reinterpret_cast<CreateWindowInBand_t>(
-        GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
-    constexpr DWORD windowBands[] = {15, 16, 2};
-    for (DWORD band : windowBands) {
-        if (!createWindowInBand) break;
-        g_overlay = createWindowInBand(
-            overlayStyles, kWindowClass, GetAppName(), WS_POPUP, 0, 0, 1, 1,
-            nullptr, nullptr, wc.hInstance, nullptr, band);
-        if (g_overlay) {
-            Wh_Log(L"Created cursor overlay in window band %lu", band);
-            break;
-        }
-        Wh_Log(L"CreateWindowInBand failed for band %lu (error %lu)",
-               band, GetLastError());
-    }
-    if (!g_overlay) {
-        Wh_Log(L"Falling back to a standard topmost cursor overlay");
-        g_overlay = CreateWindowExW(
-            overlayStyles, kWindowClass, GetAppName(), WS_POPUP,
-            0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
-    }
+    g_overlay = CreateWindowExW(
+        overlayStyles, kWindowClass, GetAppName(), WS_POPUP,
+        0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
     if (g_overlay) {
         // Keep the overlay visible while Windows Peek previews a window.
         if (HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll")) {
@@ -3948,7 +4045,7 @@ DWORD WINAPI OverlayThread(void*) {
     return 0;
 }
 
-bool IsExplorerProcess() {
+bool IsShellExplorer() {
     WCHAR path[MAX_PATH]{};
     const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
     if (!length || length >= ARRAYSIZE(path)) return false;
@@ -3975,7 +4072,6 @@ bool IsExplorerProcess() {
 }
 
 void ReleaseCursorResources() {
-    g_isOverlayOwner = false;
     for (HCURSOR& saved : g_savedSystemCursors) {
         if (saved) {
             DestroyCursor(saved);
@@ -3984,30 +4080,204 @@ void ReleaseCursorResources() {
     }
 }
 
+// ---- Explorer side: hosts the band window the tool process draws into -----
+
+HWND g_explorerBand = nullptr;
+HANDLE g_bandThread = nullptr;
+DWORD g_bandThreadId = 0;
+HANDLE g_watchedProcess = nullptr;
+DWORD g_watchRestoreTick = 0;
+
+struct OverlaySearch {
+    DWORD pid;
+    bool found;
+};
+
+BOOL CALLBACK FindOverlayProc(HWND hwnd, LPARAM param) {
+    auto* search = reinterpret_cast<OverlaySearch*>(param);
+    DWORD windowPid = 0;
+    GetWindowThreadProcessId(hwnd, &windowPid);
+    if (windowPid != search->pid) return TRUE;
+    WCHAR className[96]{};
+    GetClassNameW(hwnd, className, ARRAYSIZE(className));
+    if (lstrcmpW(className, kWindowClass) != 0) return TRUE;
+    if (!(GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT)) return TRUE;
+    search->found = true;
+    return FALSE;
+}
+
+bool IsOverlayOfToolProcess(DWORD pid) {
+    // The pid must own a window of our overlay class that is click-through,
+    // and be a Windhawk process, before we trust it.
+    OverlaySearch search{pid, false};
+    EnumWindows(FindOverlayProc, reinterpret_cast<LPARAM>(&search));
+    if (!search.found) return false;
+
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return false;
+    WCHAR path[MAX_PATH]{};
+    DWORD length = ARRAYSIZE(path);
+    const bool ok = QueryFullProcessImageNameW(process, 0, path, &length) != 0;
+    CloseHandle(process);
+    if (!ok) return false;
+    PCWSTR filename = path;
+    for (PCWSTR current = path; *current; ++current) {
+        if (*current == L'\\' || *current == L'/') filename = current + 1;
+    }
+    return lstrcmpiW(filename, L"windhawk.exe") == 0 ||
+           lstrcmpiW(filename, L"windhawk-mod.exe") == 0;
+}
+
+bool AnyToolOverlayExists() {
+    return FindWindowW(kWindowClass, nullptr) != nullptr;
+}
+
+LRESULT CALLBACK BandProc(HWND hwnd, UINT message, WPARAM wParam,
+                          LPARAM lParam) {
+    switch (message) {
+    case kMsgBandWatch: {
+        const DWORD pid = static_cast<DWORD>(wParam);
+        if (!pid || !IsOverlayOfToolProcess(pid)) return 0;
+        HANDLE process = OpenProcess(
+            SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!process) return 0;
+        if (g_watchedProcess) CloseHandle(g_watchedProcess);
+        g_watchedProcess = process;
+        g_watchRestoreTick = 0;
+        SetTimer(hwnd, kBandWatchTimerId, 500, nullptr);
+        return 0;
+    }
+    case WM_TIMER:
+        if (wParam != kBandWatchTimerId) break;
+        if (g_watchedProcess &&
+            WaitForSingleObject(g_watchedProcess, 0) == WAIT_OBJECT_0) {
+            DWORD exitCode = 0;
+            GetExitCodeProcess(g_watchedProcess, &exitCode);
+            CloseHandle(g_watchedProcess);
+            g_watchedProcess = nullptr;
+            ShowWindow(hwnd, SW_HIDE);
+            // Exit code 0 means the tool already restored the cursors. Any
+            // other code means it was killed or crashed while the system
+            // cursors were invisible, so give the real ones back.
+            g_watchRestoreTick = exitCode == 0 ? 0 : GetTickCount() + 1500;
+            if (!g_watchRestoreTick) KillTimer(hwnd, kBandWatchTimerId);
+        } else if (!g_watchedProcess) {
+            if (g_watchRestoreTick &&
+                static_cast<LONG>(GetTickCount() - g_watchRestoreTick) >= 0) {
+                g_watchRestoreTick = 0;
+                KillTimer(hwnd, kBandWatchTimerId);
+                if (!AnyToolOverlayExists()) {
+                    Wh_Log(L"Tool process ended unexpectedly; restoring cursors");
+                    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr,
+                                          SPIF_SENDCHANGE);
+                }
+            } else if (!g_watchRestoreTick) {
+                KillTimer(hwnd, kBandWatchTimerId);
+            }
+        }
+        return 0;
+    case WM_DESTROY:
+        KillTimer(hwnd, kBandWatchTimerId);
+        if (g_watchedProcess) {
+            CloseHandle(g_watchedProcess);
+            g_watchedProcess = nullptr;
+        }
+        g_explorerBand = nullptr;
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+DWORD WINAPI BandThread(void*) {
+    MSG message{};
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = BandProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = kBandWindowClass;
+    RegisterClassExW(&wc);
+
+    constexpr DWORD styles = WS_EX_TOPMOST | WS_EX_LAYERED |
+        WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    using CreateWindowInBand_t = HWND(WINAPI*)(
+        DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU,
+        HINSTANCE, LPVOID, DWORD);
+    auto createWindowInBand = reinterpret_cast<CreateWindowInBand_t>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
+    constexpr DWORD bands[] = {15, 16, 2};
+    for (DWORD band : bands) {
+        if (!createWindowInBand) break;
+        g_explorerBand = createWindowInBand(
+            styles, kBandWindowClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr,
+            nullptr, wc.hInstance, nullptr, band);
+        if (g_explorerBand) {
+            Wh_Log(L"Created cursor band window in band %lu", band);
+            break;
+        }
+        Wh_Log(L"CreateWindowInBand failed for band %lu (error %lu)", band,
+               GetLastError());
+    }
+    if (!g_explorerBand) {
+        // The tool process falls back to its own topmost overlay.
+        UnregisterClassW(kBandWindowClass, wc.hInstance);
+        return 0;
+    }
+
+    if (HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll")) {
+        using DwmSetWindowAttribute_t =
+            HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+        auto setAttribute = reinterpret_cast<DwmSetWindowAttribute_t>(
+            GetProcAddress(dwmapi, "DwmSetWindowAttribute"));
+        if (setAttribute) {
+            const BOOL excluded = TRUE;
+            setAttribute(g_explorerBand, 12, &excluded, sizeof(excluded));
+        }
+        FreeLibrary(dwmapi);
+    }
+
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    UnregisterClassW(kBandWindowClass, wc.hInstance);
+    return 0;
+}
+
+void StopBandThread() {
+    if (!g_bandThread) return;
+    // The thread may still be starting; keep posting until it has quit.
+    while (WaitForSingleObject(g_bandThread, 50) == WAIT_TIMEOUT) {
+        if (g_explorerBand) PostMessageW(g_explorerBand, WM_CLOSE, 0, 0);
+        PostThreadMessageW(g_bandThreadId, WM_QUIT, 0, 0);
+    }
+    CloseHandle(g_bandThread);
+    g_bandThread = nullptr;
+}
+
+bool g_isExplorer = false;
+
+bool IsExplorerExecutable() {
+    WCHAR path[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (!length || length >= ARRAYSIZE(path)) return false;
+    PCWSTR filename = path;
+    for (PCWSTR current = path; *current; ++current) {
+        if (*current == L'\\' || *current == L'/') filename = current + 1;
+    }
+    return lstrcmpiW(filename, L"explorer.exe") == 0;
+}
+
 } // namespace
 
-BOOL Wh_ModInit() {
-    RefreshSettings();
-    g_isExplorerProcess = IsExplorerProcess();
-    if (!g_isExplorerProcess) return TRUE;
+// ---- Tool process (windhawk.exe) -------------------------------------------
 
-    g_singleInstanceMutex = CreateMutexW(nullptr, FALSE,
-        L"Local\\Windhawk_AuraCursorFluidTrail");
-    if (!g_singleInstanceMutex) {
-        ReleaseCursorResources();
-        return FALSE;
-    }
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        CloseHandle(g_singleInstanceMutex);
-        g_singleInstanceMutex = nullptr;
-        return TRUE;
-    }
-    g_isOverlayOwner = true;
+BOOL WhTool_ModInit() {
+    RefreshSettings();
 
     g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_readyEvent) {
-        CloseHandle(g_singleInstanceMutex);
-        g_singleInstanceMutex = nullptr;
         ReleaseCursorResources();
         return FALSE;
     }
@@ -4015,8 +4285,6 @@ BOOL Wh_ModInit() {
     if (!g_workerThread) {
         CloseHandle(g_readyEvent);
         g_readyEvent = nullptr;
-        CloseHandle(g_singleInstanceMutex);
-        g_singleInstanceMutex = nullptr;
         ReleaseCursorResources();
         return FALSE;
     }
@@ -4027,15 +4295,13 @@ BOOL Wh_ModInit() {
         g_workerThread = nullptr;
         CloseHandle(g_readyEvent);
         g_readyEvent = nullptr;
-        CloseHandle(g_singleInstanceMutex);
-        g_singleInstanceMutex = nullptr;
         ReleaseCursorResources();
         return FALSE;
     }
     const Settings settings = SnapshotSettings();
-    // After an Explorer restart or crash the system cursors may still be the
-    // invisible ones from the previous run. Reload the user's real scheme
-    // before the copies used for previews and fullscreen apps are taken.
+    // If a previous run was killed, the system cursors may still be the
+    // invisible ones. Reload the user's real scheme before the copies used
+    // for previews and fullscreen apps are taken.
     SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
     g_nativeCursorHidden = false;
     ApplyCustomPointer(settings);
@@ -4044,20 +4310,17 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     const Settings previous = SnapshotSettings();
     RefreshSettings();
     const Settings current = SnapshotSettings();
-    if (g_isOverlayOwner &&
-        previous.useAnimatedCursors != current.useAnimatedCursors) {
+    if (previous.useAnimatedCursors != current.useAnimatedCursors) {
         ApplyCustomPointer(current);
     }
 }
 
-void Wh_ModUninit() {
-    if (g_isOverlayOwner) {
-        g_enabled = false;
-    }
+void WhTool_ModUninit() {
+    g_enabled = false;
     if (g_overlay) PostMessageW(g_overlay, WM_CLOSE, 0, 0);
     else if (g_workerThreadId) PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
     if (g_workerThread) {
@@ -4065,14 +4328,204 @@ void Wh_ModUninit() {
         CloseHandle(g_workerThread);
         g_workerThread = nullptr;
     }
-    if (g_isOverlayOwner) RestoreCustomPointer();
+    RestoreCustomPointer();
     if (g_readyEvent) {
         CloseHandle(g_readyEvent);
         g_readyEvent = nullptr;
     }
-    if (g_singleInstanceMutex) {
-        CloseHandle(g_singleInstanceMutex);
-        g_singleInstanceMutex = nullptr;
-    }
     ReleaseCursorResources();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    // Explorer side: only the shell Explorer hosts the band window that the
+    // tool process draws into. Other Explorer windows are left alone.
+    if (IsExplorerExecutable()) {
+        if (!IsShellExplorer()) return FALSE;
+        g_isExplorer = true;
+        g_bandThread = CreateThread(nullptr, 0, BandThread, nullptr, 0,
+                                    &g_bandThreadId);
+        if (!g_bandThread) return FALSE;
+        return TRUE;
+    }
+
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (g_isExplorer || !g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isExplorer || g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isExplorer) {
+        StopBandThread();
+        return;
+    }
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
