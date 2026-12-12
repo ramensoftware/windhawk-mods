@@ -2,7 +2,7 @@
 // @id              system-tray-breaktimer
 // @name            System Tray BreakTimer
 // @description     Reminds you to take breaks with a tray countdown, a large circular break timer, and optional wind chimes.
-// @version         0.2
+// @version         0.2.1
 // @author          hyobd
 // @github          https://github.com/hyobd
 // @include         windhawk.exe
