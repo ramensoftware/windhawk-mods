@@ -40762,6 +40762,27 @@ static bool T81ResolveNativeAlignmentGeometry(const MONITORINFO& mi, RECT& nativ
     native=saved.native;
     return true;
 }
+// Narrow primary-monitor fallback for a 48-DIP reservation over a 40-DIP bar.
+// This is a geometry heuristic, not proof of which component owns a reservation.
+static bool T81PrimaryDirectAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
+    if (!s || !s->privateActive || !reserveWorkArea.load() ||
+        autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
+        s->appbarRegistered || s->appbarArranging || s->appbarFullScreen ||
+        t81ChangingWorkArea || !T81RecoveryReady() || !s->autoHideLiveKnown ||
+        !s->nativeHiddenByUs || !IsExpectedNativeTray(s->native) ||
+        IsWindowVisible(s->native) || s->nativeSmallIcons || taskbarRows.load()!=0 ||
+        s->sourceNativeEdge!=ABE_BOTTOM || s->nativeEdge!=ABE_BOTTOM ||
+        !T81RetroAeroSkin(taskbarSkin.load()) ||
+        bar.left!=mi.rcMonitor.left || bar.right!=mi.rcMonitor.right ||
+        bar.bottom!=mi.rcMonitor.bottom || bar.bottom-bar.top!=Px(40)) return false;
+    return MonitorFromRect(&mi.rcMonitor,MONITOR_DEFAULTTONULL)==
+        MonitorFromPoint(POINT{0,0},MONITOR_DEFAULTTOPRIMARY);
+}
+struct T81DirectAlignmentBudget {
+    RECT monitor{},bar{};
+    unsigned attempts=0;
+};
+static T81DirectAlignmentBudget t81DirectAlignmentBudget;
 static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
         autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
@@ -40769,12 +40790,13 @@ static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) 
         !s->autoHideLiveKnown || !s->nativeHiddenByUs ||
         !IsExpectedNativeTray(s->native) || IsWindowVisible(s->native)) return false;
     RECT native{};
-    if (!T81ResolveNativeAlignmentGeometry(mi,native)) return false;
-    return native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
+    if (!T81ResolveNativeAlignmentGeometry(mi,native))
+        return T81PrimaryDirectAlignmentAllowed(mi,bar);
+    return (native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
         bar.left == mi.rcMonitor.left && bar.right == mi.rcMonitor.right &&
         bar.top < bar.bottom &&
         ((native.top == mi.rcMonitor.top && bar.top == mi.rcMonitor.top) ||
-         (native.bottom == mi.rcMonitor.bottom && bar.bottom == mi.rcMonitor.bottom));
+         (native.bottom == mi.rcMonitor.bottom && bar.bottom == mi.rcMonitor.bottom))) || T81PrimaryDirectAlignmentAllowed(mi,bar);
 }
 static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
     if (!T81SameEdgeAlignmentAllowed(mi, bar)) return;
@@ -40787,8 +40809,23 @@ static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
         if (!GetMonitorInfoW(MonitorFromRect(&bar, MONITOR_DEFAULTTONULL), &current)) return;
     }
     RECT native{}, work{};
+    bool direct = false;
     if (!T81ResolveNativeAlignmentGeometry(current, native) ||
-        !T81SameEdgeWorkRect(current.rcMonitor, current.rcWork, native, bar, work)) return;
+        !T81SameEdgeWorkRect(current.rcMonitor, current.rcWork, native, bar, work)) {
+        if (!T81PrimaryDirectAlignmentAllowed(current,bar) ||
+            current.rcWork.left!=current.rcMonitor.left ||
+            current.rcWork.right!=current.rcMonitor.right ||
+            current.rcWork.top!=current.rcMonitor.top ||
+            current.rcWork.bottom!=current.rcMonitor.bottom-Px(48)) return;
+        if (!EqualRect(&t81DirectAlignmentBudget.monitor,&current.rcMonitor) ||
+            !EqualRect(&t81DirectAlignmentBudget.bar,&bar))
+            t81DirectAlignmentBudget={current.rcMonitor,bar,0};
+        if (t81DirectAlignmentBudget.attempts>=2) return;
+        ++t81DirectAlignmentBudget.attempts;
+        work=current.rcWork;
+        work.bottom=bar.top;
+        direct=true;
+    }
     if (t81WorkAreaAdjustment.active &&
         (!EqualRect(&current.rcMonitor, &t81WorkAreaAdjustment.monitor) ||
          !EqualRect(&current.rcWork, &t81WorkAreaAdjustment.applied))) {
@@ -40805,7 +40842,8 @@ static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
     t81ChangingWorkArea = false;
     if (ok) t81WorkAreaAdjustment = {true, true, current.rcMonitor, before, work};
     else InterlockedExchange(&g_t81Recovery->workActive, 0);
-    Wh_Log(L"[T81-8656] same-edge work alignment applied=%d", ok ? 1 : 0);
+    Wh_Log(L"[T81-8656] same-edge work alignment applied=%d direct=%d work-bottom=%ld bar-top=%ld",
+           ok ? 1 : 0, direct ? 1 : 0, work.bottom,bar.top);
 }
 static void RemoveWorkAreaAppBar() {
     if (!s)
