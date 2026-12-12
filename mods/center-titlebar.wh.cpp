@@ -6,7 +6,7 @@
 // @author          rounk-ctrl
 // @github          https://github.com/rounk-ctrl
 // @include         dwm.exe
-// @compilerOptions -ldwrite
+// @compilerOptions -ldwrite -lWevtapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -61,7 +61,7 @@ it asks DWM to lay out all windows again, so open windows update right away.
 #include <windhawk_utils.h>
 
 #include <dwrite.h>
-
+#include <winevt.h>
 #include <atomic>
 #include <cmath>
 
