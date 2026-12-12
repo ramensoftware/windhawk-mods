@@ -29,14 +29,14 @@ This mod removes the "Hide Folders" button from the Save dialog footer.
 ## Additional tweaks (Windows 11 only)
 In addition to removing the "Hide Folders" button, this mod keeps the Save
 dialog's folder view permanently expanded:
-* **Auto-expand hidden folder views:** If the folder view was previously
+* **Auto-expand a hidden folder view:** If the folder view was previously
   hidden, the Save dialog opens expanded automatically.
-* **Prevent hiding the folder view:** Stops the folder view from hiding when
-  pressing `Alt+B` or shrinking the dialog window vertically.
-* **Enforce minimum height:** Raises the Save dialog's minimum height to match
-  the Open dialog's minimum folder view height.
+* **Prevent hiding the folder view:** Stops the folder view from being hidden
+  when pressing `Alt+B` or shrinking the dialog window vertically.
+* **Enforce minimum height:** Raises the Save dialog's minimum height so its
+  folder view matches the Open dialog's minimum height.
 
-On Windows 10, these additional tweaks are automatically disabled so only the
+On Windows 10, these additional tweaks are automatically disabled, so only the
 "Hide Folders" button is removed. If the folder view was previously hidden,
 resize the dialog window vertically to expand it again.
 */
@@ -156,8 +156,8 @@ INT_PTR CALLBACK OpenSaveDlgProc_Hook(HWND hDlg, UINT uMsg, WPARAM wParam,
         uDpi = GetDpiForSystem();
     }
 
-    // Raise the minimum dialog height to match the Open dialog's minimum folder
-    // view height
+    // Raise the Save dialog's minimum height so its folder view matches the
+    // Open dialog's minimum height
     LONG cyMinExpanded = dialogSizeMinusView.cy + MulDiv(100, uDpi, 96);
     pMinMaxInfo->ptMinTrackSize.y =
         std::max(pMinMaxInfo->ptMinTrackSize.y, cyMinExpanded);
