@@ -3,7 +3,7 @@
 // @name            Nimbus Menu
 // @description     Replaces the Windows taskbar with a light dock and its own Start menu (also on the Windows key): smoked glass, macOS-like zoom, live window previews, one bar per monitor, file search with Everything
 // @description:pt-BR Troca a barra de tarefas do Windows por uma dock leve com Iniciar próprio (também na tecla Windows): vidro fumê, zoom como no macOS, prévia das janelas ao vivo, uma barra por monitor, busca de arquivos com o Everything
-// @version         2.1.0
+// @version         2.2.0
 // @author          igoredm
 // @github          https://github.com/igoredm
 // @homepage        https://github.com/igoredm/nimbus-menu
@@ -40,6 +40,12 @@ Replaces the Windows taskbar with a light dock, one per monitor, with its own St
 * Right-click menus like Windows': an app's recent files (its jump list), open file location, copy path, and End task on the dock (when it's on in Windows, or always).
 * Unread notifications as a number on each app's dock icon; it goes when the app comes to the front.
 * The Windows key opens Nimbus' Start over any window (administrator ones too) and in games. Ctrl+Esc still opens Windows' Start. An optional shortcut (Alt+Space or Ctrl+Space) can open it too.
+* Clock panel: a timer of any length, a stopwatch and Pomodoro (focus and break of your choice), and up to three time zones. The dock's clock shows what's left.
+* Progress on the dock icons (downloads, copies): yellow when paused, red on an error. Window previews have the app's buttons (play/pause, next) and peek at the window like the taskbar; minimized windows show their last picture.
+* Screen corners: rest the mouse in a corner to open Start, the control center, Task view or the desktop (Settings → Dock). Never in games or full screen.
+* Change an app's icon on the dock: right-click → "Change icon…" (a picture, an icon or a program).
+* Quick notices above the dock: charger, Caps Lock, headphones, keyboard language, USB drive (with Open and Eject). "Copy code" on notifications that bring a verification code.
+* Control center: keep awake (30 min, 2 h or until turned off) and the Game, Work and Call scenes (do not disturb, power and sound output at once, put back as they were). "Happening now": an item that only shows while a timer or a download is going on.
 * Status area at either end of the dock (or as a Start tab): clock and calendar, volume per app, network and Wi-Fi, battery, keyboard language. Each opens its own panel, or Windows' own if you prefer.
 * Sound panel, simple or complete (Settings → Sound and player; simple by default). Complete: the apps playing on the left and every output on the right; drag an app onto an output to play it there too, from one output to another to move it, × to take it off one; make any output the default, or the one for calls; click an app's dot on an output to set its volume there only.
 * Microphone and camera in use: a dot on the microphone and camera icon while an app uses them (orange for the microphone, green for the camera). Click it to see which app.
@@ -60,7 +66,7 @@ Replaces the Windows taskbar with a light dock, one per monitor, with its own St
 * Follows Windows' high contrast and "Animation effects" off.
 * Auto-hide always, or only while a window covers the dock (it stays out on the desktop).
 * Per-monitor settings: format, auto-hide, what shows, only that monitor's windows. Each monitor keeps its own, even when the monitors change order.
-* The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets three small hooks (the Windows key, Win+N, and passing the tray icons on to the dock; it never waits on the dock) and a guard. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
+* The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets a few small hooks (the Windows key, Win+N, and passing the tray icons, the apps' progress and their preview buttons on to the dock; it never waits on the dock) and a guard. Apps opened from the dock and Start are started by Explorer, as from the taskbar. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
 * The text is in English, or in Portuguese when Windows is in Portuguese.
 
 ### How to use
@@ -69,11 +75,12 @@ Replaces the Windows taskbar with a light dock, one per monitor, with its own St
 * Click an app to open it or bring it to the front; middle-click opens a new window.
 * Drag an icon to reorder. Drag an open app to the pinned ones to pin it; drag a pinned one up out of the dock to unpin it.
 * Right-click an app for its menu, or an empty spot for the dock's menu (settings are there).
+* Folders and the Recycle Bin: dock menu → "Pin a folder…" or "Recycle Bin on the dock". A folder opens above its icon with its newest items (click to open, drag out to copy or move). Files dropped on the Recycle Bin go there, with "Undo" on the notice and in its menu; emptying it asks for a second click.
 
 **Status area**
 * Each item, and the tray, can go to the dock, the control center, a "Status" tab in Start (one, several or all of them), or be turned off (Settings → Items).
 * Start's Status tab looks like the control center; its parts can be put in any order ("Organize": drag them, or Alt + arrows).
-* Click an item for its panel. Scroll on the volume to change it; middle-click mutes.
+* Click an item for its panel. Scroll on the volume to change it; middle-click mutes; right-click for Windows' sound settings and volume mixer.
 * The keyboard item: a click switches the language, right-click lists them all.
 
 **Tray**
@@ -114,7 +121,7 @@ Nimbus adds nothing to Windows' boot menu or boot configuration: "Restart to adv
 
 **Downloads from sites** (optional, off by default): with "Videos and pictures on sites" on, a link dropped on the shelf runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) or [gallery-dl](https://github.com/mikf/gallery-dl) hidden (installed by you, e.g. `winget install yt-dlp.yt-dlp` and `winget install mikf.gallery-dl`; Nimbus never downloads yt-dlp or gallery-dl), into the shelf's folder, with at most two hours per download and at most 25 files from a channel or playlist link; a download that fails or is cut off leaves nothing on the shelf; FFmpeg and deno are used when installed. "Use the browser's sign-in" (off by default) lets them read that browser's cookies. Downloaded files carry Windows' "came from the internet" mark, and are deleted when the mod stops or updates if still on the shelf.
 
-**BatteryHub** (optional): [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), installed and running separately, reads USB receivers that Windows doesn't. With its *Widget › Show as notification-area icons* on, each device is a tray icon whose tooltip says its level; Nimbus reads those tooltips (it already gets the tray icons) and shows the devices in its Devices panel. Nimbus doesn't run BatteryHub or talk to it.
+**BatteryHub** (optional): [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), installed and running separately, reads USB receivers that Windows doesn't. With it open, Nimbus shows those devices in its Devices panel with nothing to turn on: it gets their levels the way BatteryHub's own device windows do, from a message BatteryHub sends after each reading. An older BatteryHub without that message is read from its tray icons (its *Widget › Show as notification-area icons* on). Nimbus doesn't run BatteryHub, change it or include any of its code.
 
 Nimbus' own data (settings, notes, pins, the shelf's pasted and downloaded files, its log and the copy of your settings kept before an import) stays in the mod's storage, in a folder only your account can open. If the Windows taskbar ever stays hidden, turn the mod off or restart Explorer.
 
@@ -134,6 +141,12 @@ Troca a barra de tarefas do Windows por uma dock leve, uma por monitor, com Inic
 * Menus do botão direito como os do Windows: os arquivos recentes do app (a lista de saltos), abrir o local do arquivo, copiar caminho e Finalizar tarefa na dock (quando está ligado no Windows, ou sempre).
 * Avisos não lidos como um número no ícone de cada app na dock; some quando o app vem para a frente.
 * A tecla Windows abre o Iniciar do Nimbus em qualquer janela (até de administrador) e em jogos. Ctrl+Esc continua abrindo o Iniciar do Windows. Um atalho opcional (Alt+Espaço ou Ctrl+Espaço) também pode abrir.
+* Painel do relógio: timer de qualquer tamanho, cronômetro e Pomodoro (foco e pausa à sua escolha), e até três fusos horários. O relógio da dock mostra quanto falta.
+* Progresso nos ícones da dock (downloads, cópias): amarelo quando pausa, vermelho no erro. As prévias das janelas têm os botões do app (tocar/pausar, próxima) e espiam a janela como a barra do Windows; janelas minimizadas mostram a última imagem.
+* Cantos da tela: pare o mouse num canto para abrir o Iniciar, a Central, a Visão de tarefas ou a área de trabalho (Ajustes → Dock). Nunca em jogos ou tela cheia.
+* Trocar o ícone de um app na dock: botão direito → "Trocar ícone…" (uma imagem, um ícone ou um programa).
+* Avisos rápidos acima da dock: carregador, Caps Lock, fone, idioma do teclado, pendrive (com Abrir e Ejetar). "Copiar código" nas notificações que trazem um código de verificação.
+* Central: manter acordado (30 min, 2 h ou até desligar) e as cenas Jogo, Trabalho e Call (não incomodar, energia e saída de som de uma vez, e voltam como estavam). "Acontecendo agora": um item que só aparece com um timer ou um download em andamento.
 * Área de status numa ponta da dock (ou numa aba do Iniciar): relógio e calendário, volume por app, rede e Wi-Fi, bateria, idioma do teclado. Cada item abre o seu painel, ou o do Windows se preferir.
 * Painel de som simples ou completo (Ajustes → Som e player; simples por padrão). Completo: os apps tocando à esquerda e todas as saídas à direita; arraste um app para uma saída para tocar nela também, de uma saída para outra para trocar, × para tirar de uma; qualquer saída vira a padrão, ou a das chamadas; clique na bolinha de um app numa saída para mudar o volume dele só ali.
 * Microfone e câmera em uso: um ponto no ícone de microfone e câmera enquanto algum app usa (laranja para o microfone, verde para a câmera). Clique para ver qual app.
@@ -154,7 +167,7 @@ Troca a barra de tarefas do Windows por uma dock leve, uma por monitor, com Inic
 * Segue o alto contraste do Windows e os "Efeitos de animação" desligados.
 * Esconder sozinha sempre, ou só enquanto uma janela cobre a dock (na área de trabalho ela fica à mostra).
 * Ajustes por monitor: formato, esconder sozinha, o que aparece, só as janelas daquele monitor. Cada monitor guarda os seus, mesmo se a ordem dos monitores mudar.
-* A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram três ganchos pequenos (o da tecla Windows, o do Win+N e o que passa os ícones da bandeja para a dock; ele nunca espera a dock) e um vigia. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
+* A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram alguns ganchos pequenos (o da tecla Windows, o do Win+N e os que passam para a dock os ícones da bandeja, o progresso dos apps e os botões da prévia deles; ele nunca espera a dock) e um vigia. Os apps abertos pela dock e pelo Iniciar são abertos pelo Explorador, como pela barra do Windows. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
 * Os textos ficam em inglês, ou em português quando o Windows está em português.
 
 ### Como usar
@@ -163,10 +176,11 @@ Troca a barra de tarefas do Windows por uma dock leve, uma por monitor, com Inic
 * Clique num app para abrir ou trazer para a frente; o botão do meio abre uma janela nova.
 * Arraste um ícone para mudar a ordem. Arraste um app aberto para os fixados para fixar; arraste um fixado para cima, para fora da dock, para desafixar.
 * Botão direito num app abre o menu dele; num espaço vazio, o menu da dock (os ajustes ficam lá).
+* Pastas e lixeira: menu da dock → "Fixar uma pasta…" ou "Lixeira na dock". A pasta abre em cima do ícone com os itens mais novos (clique abre, arrastar pra fora copia ou move). Arquivos soltos na lixeira vão pra ela, com "Desfazer" no aviso e no menu dela; esvaziar pede um segundo clique.
 
 **Área de status**
 * Cada item, e a bandeja, pode ficar na dock, na Central, numa aba "Status" do Iniciar (num, em vários ou em todos), ou desligado (Ajustes → Itens).
-* Clique num item para abrir o painel. Role o mouse no volume para mudar; o botão do meio deixa mudo.
+* Clique num item para abrir o painel. Role o mouse no volume para mudar; o botão do meio deixa mudo; o direito abre as configurações de som e o mixer do Windows.
 * Teclado: um clique troca o idioma; o botão direito mostra a lista.
 
 **Bandeja**
@@ -207,7 +221,7 @@ O Nimbus não põe nada no menu de inicialização nem na configuração de inic
 
 **Downloads de sites** (opcional, desligado por padrão): com "Vídeos e imagens de sites" ligado, um link solto na prateleira abre o [yt-dlp](https://github.com/yt-dlp/yt-dlp) ou o [gallery-dl](https://github.com/mikf/gallery-dl) escondido (instalados por você, por exemplo `winget install yt-dlp.yt-dlp` e `winget install mikf.gallery-dl`; o Nimbus nunca baixa o yt-dlp nem o gallery-dl), na pasta da prateleira, com no máximo duas horas por download e no máximo 25 arquivos de um link de canal ou playlist; um download que falha ou é cortado não deixa nada na prateleira; o FFmpeg e o deno são usados quando instalados. "Usar o login do navegador" (desligado por padrão) deixa eles lerem os cookies desse navegador. Os arquivos baixados levam a marca de "veio da internet" do Windows, e são apagados quando o mod para ou atualiza, se ainda estiverem na prateleira.
 
-**BatteryHub** (opcional): o [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), instalado e aberto à parte, lê receptores USB que o Windows não lê. Com o *Widget › Show as notification-area icons* dele ligado, cada aparelho vira um ícone da bandeja cuja dica diz o nível; o Nimbus lê essas dicas (ele já recebe os ícones da bandeja) e mostra os aparelhos no painel Dispositivos. O Nimbus não abre o BatteryHub nem conversa com ele.
+**BatteryHub** (opcional): o [BatteryHub](https://github.com/ferloom/Wireless-Device-Battery-Monitor), instalado e aberto à parte, lê receptores USB que o Windows não lê. Com ele aberto, o Nimbus mostra esses aparelhos no painel Dispositivos sem precisar ligar nada: recebe os níveis do mesmo jeito que as janelas de aparelho do próprio BatteryHub, por uma mensagem que ele manda a cada leitura. Um BatteryHub antigo, sem essa mensagem, é lido pelos ícones da bandeja (com o *Widget › Show as notification-area icons* dele ligado). O Nimbus não abre o BatteryHub, não muda nada nele e não traz código dele.
 
 Os dados do próprio Nimbus (ajustes, notas, fixados, os arquivos colados e baixados na prateleira, o registro dele e a cópia dos ajustes feita antes de uma importação) ficam no armazenamento do mod, numa pasta que só a sua conta abre. Se a barra do Windows ficar escondida, desligue o mod ou reinicie o Explorador.
 */
@@ -220,6 +234,8 @@ Os dados do próprio Nimbus (ajustes, notas, fixados, os arquivos colados e baix
 #include <dwmapi.h>
 #include <shobjidl.h>
 #include <shlobj.h>
+#include <exdisp.h>
+#include <shldisp.h>
 #include <shlwapi.h>
 #include <psapi.h>
 #include <shellapi.h>
@@ -251,6 +267,7 @@ Os dados do próprio Nimbus (ajustes, notas, fixados, os arquivos colados e baix
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #ifndef TF_IPPMF_FORSESSION
 #define TF_IPPMF_FORSESSION 0x20000000
 #define TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE 0x00000004
@@ -279,6 +296,9 @@ static void PrivSetOn(bool on);
 // Settings
 // ---------------------------------------------------------------------------
 
+constexpr int kTrayAll = 10;  // "Icons shown": one step past 9 means all of them
+static const wchar_t* const kHotKeys[4] = {L"hotTL", L"hotTR", L"hotBL", L"hotBR"};  // the screen corners (issue #2)
+
 struct Settings {
     int iconSize = 60;
     int iconGap = 18;
@@ -304,7 +324,9 @@ struct Settings {
     int statPlace[5] = {1, 1, 1, 1, 1};  // by StatId (keyboard, network, volume, battery, clock): 0 off, 1 dock, 2 Start
     bool statusWinPanels = false;       // statusPanels: windows (a click opens Windows' own panels)
     std::wstring trayStyle = L"botao";  // botao | lado | grade | lista | off
-    int trayVisible = 5;                // icons shown at once in the strip
+    int trayVisible = 5;                // icons shown at once in the strip (kTrayAll: all of them)
+    bool trayNative = false;            // tray icons at Windows' own size (16 px), sharp, instead of 20
+    std::wstring hot[4];                // the screen corners (top left, top right, bottom left, bottom right): what they open
     int trayPlace = 1;                  // 0 off, 1 dock, 2 Start
     int shelfPlace = 1;                 // 0 off, 1 dock, 2 Start
     std::wstring shelfDrag = L"copiar"; // dragged out to a folder: copiar | mover | windows (Windows' default)
@@ -492,14 +514,18 @@ static const CfgKey kCfgKeys[] = {
 static const std::pair<const wchar_t*, const wchar_t*> kOwnKeys[] = {
     {L"statusClock", L"1"}, {L"statusVolume", L"1"}, {L"statusNetwork", L"1"}, {L"statusBattery", L"1"},
     {L"statusKeyboard", L"1"}, {L"statusPanels", L"nimbus"}, {L"trayStyle", L"botao"},
-    {L"trayVisible", L"5"}, {L"trayPlace", L"1"}, {L"shelfPlace", L"dock"}, {L"shelfDrag", L"copiar"},
+    {L"trayVisible", L"5"}, {L"trayNative", L"0"}, {L"hotTL", L"nada"}, {L"hotTR", L"nada"}, {L"hotBL", L"nada"}, {L"hotBR", L"nada"}, {L"trayPlace", L"1"}, {L"shelfPlace", L"dock"}, {L"shelfDrag", L"copiar"},
     {L"shelfStyle", L"grade"}, {L"shelfLimit", L"10"}, {L"notifPlace", L"dock"}, {L"notifShow", L"1"},
     {L"notifV", L"baixo"}, {L"notifH", L"direita"}, {L"notifSecs", L"6"}, {L"notifHideWin", L"0"},
     {L"notifSound", L"pingo"}, {L"remSound", L"bolha"},
     {L"notifWinN", L"0"}, {L"notesPlace", L"dock"}, {L"notifDnd", L"0"}, {L"dndPlace", L"central"}, {L"btPlace", L"central"}, {L"playerPlace", L"dock"}, {L"devPlace", L"dock"}, {L"privPlace", L"dock"}, {L"devAlerts", L"1"}, {L"playerDock", L"ambos"}, {L"playerHide", L"0"},
     {L"nightPlace", L"central"}, {L"shortPlace", L"central"}, {L"lightPlace", L"central"}, {L"powerPlace", L"central"}, {L"telasPlace", L"off"},
-    {L"pinCarousel", L"0"}, {L"pinCarouselN", L"5"},
-    {L"soundPanel", L"simples"}, {L"shelfSites", L"0"}, {L"shelfCookies", L"off"}, {L"shelfQuality", L"1080"}, {L"dockBadges", L"1"},
+    {L"pinCarousel", L"0"}, {L"pinCarouselN", L"5"}, {L"clockZones", L""}, {L"awakeCentral", L"1"}, {L"quickNotices", L"1"}, {L"usbNotices", L"1"}, {L"clipHistory", L"0"}, {L"nowSlot", L"1"}, {L"classicSettings", L"0"}, {L"timerMin", L"20"}, {L"pomoFocus", L"25"}, {L"pomoRest", L"5"},
+    {L"scenesCentral", L"1"}, {L"sceneJogoDnd", L"on"}, {L"sceneJogoPower", L"2"}, {L"sceneJogoOut", L""}, {L"sceneJogoOutName", L""},
+    {L"sceneJogoApp", L""}, {L"sceneTrabDnd", L"manter"}, {L"sceneTrabPower", L"1"}, {L"sceneTrabOut", L""}, {L"sceneTrabOutName", L""},
+    {L"sceneTrabApp", L""}, {L"sceneCallDnd", L"on"}, {L"sceneCallPower", L"manter"}, {L"sceneCallOut", L""}, {L"sceneCallOutName", L""},
+    {L"sceneCallApp", L""},
+    {L"soundPanel", L"simples"}, {L"shelfSites", L"0"}, {L"shelfCookies", L"off"}, {L"shelfQuality", L"1080"}, {L"dockBadges", L"1"}, {L"dockProgress", L"1"},
     {L"edge", L"baixo"}, {L"align", L"centro"},  // every dock's screen edge and place on it (a monitor may have its own)
     {L"hideWhen", L"sempre"},  // auto-hide: "sempre" (always) or "janela" (only while a window covers the dock)
     {L"apps", L"todos"}, {L"windows", L"todas"},  // which apps and windows every dock shows (see MonScopeMigrate)
@@ -645,7 +671,7 @@ static std::wstring PlaceName(int p) {
 
 void LoadSettings() {
     LoadCfg();
-    g_set.iconSize = Clamp(CfgInt(L"iconSize"), 24, 128);
+    g_set.iconSize = Clamp(CfgInt(L"iconSize"), 16, 128);
     g_set.iconGap = Clamp(CfgInt(L"iconGap"), 0, 64);
     g_set.magnification = Clamp(CfgInt(L"magnification"), 100, 250);
     g_set.autoHide = CfgInt(L"autoHide") != 0;
@@ -669,7 +695,9 @@ void LoadSettings() {
     for (int i = 0; i < 5; i++) g_set.statPlace[i] = PlaceOf(CfgStr(statKeys[i], L"1"));
     g_set.statusWinPanels = str(L"statusPanels", L"nimbus") == L"windows";
     g_set.trayStyle = str(L"trayStyle", L"botao");
-    g_set.trayVisible = std::clamp(CfgInt(L"trayVisible"), 3, 9);
+    g_set.trayVisible = std::clamp(CfgInt(L"trayVisible"), 3, kTrayAll);
+    g_set.trayNative = CfgInt(L"trayNative") != 0;
+    for (int i = 0; i < 4; i++) g_set.hot[i] = str(kHotKeys[i], L"nada");
     g_set.trayPlace = g_set.trayStyle == L"off" ? 0 : PlaceOf(CfgStr(L"trayPlace", L"1"), true);
     g_set.shelfPlace = PlaceOf(CfgStr(L"shelfPlace", L"dock"), true);
     g_set.shelfDrag = str(L"shelfDrag", L"copiar");
@@ -776,6 +804,19 @@ constexpr UINT_PTR TIMER_DOCKS_LATE = 0x4E53;  // the docks made again a while a
 
 ComPtr<ID2D1Factory> g_d2d;
 ComPtr<IDWriteFactory> g_dw;
+// The icons' font: Windows 11's, or Windows 10's older one (the same code points for the icons used here; without
+// it every icon showed as an empty box on Windows 10, issue #4).
+static const wchar_t* GlyphFont() {
+    static int fluent = -1;
+    if (fluent < 0 && g_dw) {
+        ComPtr<IDWriteFontCollection> fc;
+        UINT32 i = 0;
+        BOOL found = FALSE;
+        if (SUCCEEDED(g_dw->GetSystemFontCollection(&fc, FALSE)) && fc) fc->FindFamilyName(L"Segoe Fluent Icons", &i, &found);
+        fluent = found ? 1 : 0;
+    }
+    return fluent ? L"Segoe Fluent Icons" : L"Segoe MDL2 Assets";
+}
 ComPtr<IWICImagingFactory> g_wic;
 
 constexpr UINT WM_APP_SETTINGS = WM_APP + 1;
@@ -802,18 +843,21 @@ static std::wstring Lower(std::wstring s) {
 // ---------------------------------------------------------------------------
 
 struct Pin {
-    std::wstring kind;   // lnk | aumid | exe
+    std::wstring kind;   // lnk | aumid | exe | pasta (a folder) | lixeira (the Recycle Bin)
     std::wstring value;
     // resolved (lnk)
     std::wstring target, args, aumid;
     bool resolved = false;
 };
 std::vector<Pin> g_pins;
+constexpr wchar_t kBinPath[] = L"::{645FF040-5081-101B-9F08-00AA002F954E}";  // (the Recycle Bin, by its shell name)
 
 struct App {
     std::wstring key;
     std::wstring aumid, exe, lnk, args, label;
     bool start = false, pinned = false;
+    std::wstring folder;  // a pinned folder, or the Recycle Bin (kBinPath): a click opens it, never a window
+    bool bin = false;
     int pinIndex = -1;
     std::vector<HWND> wins;
     bool flash = false;
@@ -822,6 +866,14 @@ struct App {
 };
 std::vector<App> g_apps;
 static int AppBadge(const App& a);  // unread notifications of an app (0: none, or the feature is off)
+// What each window shows on the taskbar's progress bar (ITaskbarList3), passed on by the explorer.exe part.
+constexpr int kPbIndet = 1, kPbNormal = 2, kPbError = 4, kPbPaused = 8;  // (TBPFLAG)
+constexpr float kPbMax = 0xFFFF;  // (the value Explorer keeps: done/total scaled to this)
+struct WinProgress {
+    int state = 0;
+    DWORD value = 0, drawn = 0;  // (drawn: the value last drawn; small steps wait until they add up)
+};
+std::unordered_map<HWND, WinProgress> g_progress;
 // The user's locale for text layout (line breaking, digits), not a fixed language.
 wchar_t g_locale[LOCALE_NAME_MAX_LENGTH] = L"en-US";
 std::unordered_map<HWND, bool> g_flashing;
@@ -916,6 +968,121 @@ static std::wstring NativePath(const std::wstring& path) {
     if (path.size() >= sys.size() && _wcsnicmp(path.c_str(), sys.c_str(), sys.size()) == 0)
         return std::wstring(win) + L"\\Sysnative\\" + path.substr(sys.size());
     return path;
+}
+
+// Under WOW64 a shortcut to a 64-bit program can point at the wrong place: %ProgramFiles% becomes
+// "Program Files (x86)" and System32 becomes SysWOW64 (Chrome didn't open; issue #6). Then the program
+// the shortcut really means, with its arguments and folder. False when the shell gets it right by itself.
+static bool Wow64Shortcut(const std::wstring& lnk, std::wstring& exe, std::wstring& args, std::wstring& dir) {
+    if (!IsWow64() || _wcsicmp(PathFindExtensionW(lnk.c_str()), L".lnk")) return false;
+    ComPtr<IShellLinkW> link;
+    ComPtr<IPersistFile> pf;
+    wchar_t buf[MAX_PATH * 2] = {};
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))) || FAILED(link.As(&pf)) ||
+        FAILED(pf->Load(lnk.c_str(), STGM_READ)) || FAILED(link->GetPath(buf, ARRAYSIZE(buf), nullptr, SLGP_RAWPATH)) || !buf[0])
+        return false;
+    auto native = [](std::wstring raw) {
+        for (auto [from, to] : {std::pair{L"%programfiles%", L"%ProgramW6432%"}, std::pair{L"%commonprogramfiles%", L"%CommonProgramW6432%"}}) {
+            size_t k;
+            while ((k = Lower(raw).find(from)) != std::wstring::npos) raw.replace(k, wcslen(from), to);
+        }
+        wchar_t exp[MAX_PATH * 2] = {};
+        ExpandEnvironmentStringsW(raw.c_str(), exp, ARRAYSIZE(exp));
+        return NativePath(exp);
+    };
+    wchar_t naive[MAX_PATH * 2] = {};
+    ExpandEnvironmentStringsW(buf, naive, ARRAYSIZE(naive));
+    // A plain path, with no variable, can still come back as "Program Files (x86)" (Everything, Office's Access:
+    // issue #6). What isn't there is then looked for in the 64-bit folder.
+    auto there = [](const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; };
+    auto in64 = [&](std::wstring p) {
+        wchar_t x86[MAX_PATH] = {}, x64[MAX_PATH] = {};
+        DWORD n = GetEnvironmentVariableW(L"ProgramFiles(x86)", x86, MAX_PATH);
+        if (!there(p) && n && n < MAX_PATH && GetEnvironmentVariableW(L"ProgramW6432", x64, MAX_PATH) && p.size() > n &&
+            !_wcsnicmp(p.c_str(), x86, n) && p[n] == L'\\' && there(x64 + p.substr(n)))
+            p = x64 + p.substr(n);
+        return p;
+    };
+    exe = in64(native(buf));
+    if (!_wcsicmp(exe.c_str(), naive) || !there(exe)) return false;
+    wchar_t a[1024] = {}, w[MAX_PATH * 2] = {};
+    args = SUCCEEDED(link->GetArguments(a, ARRAYSIZE(a))) ? a : L"";
+    dir = SUCCEEDED(link->GetWorkingDirectory(w, ARRAYSIZE(w))) && w[0] ? in64(native(w)) : L"";
+    return true;
+}
+// Opened by Explorer, as the Windows taskbar does: the app isn't then counted as this process's (Task Manager put a
+// game opened from the dock under Windhawk, and kept what it left behind there), and Explorer, always 64-bit, reads
+// the paths a 32-bit process gets wrong. False when Explorer can't be asked (it is restarting): then this process opens it.
+static bool ExplorerOpen(std::wstring file, const wchar_t* verb) {
+    if (IsWow64()) {  // (Sysnative only exists for 32-bit processes)
+        wchar_t win[MAX_PATH];
+        std::wstring nat = GetWindowsDirectoryW(win, MAX_PATH) ? std::wstring(win) + L"\\Sysnative\\" : L"";
+        if (!nat.empty() && file.size() > nat.size() && !_wcsnicmp(file.c_str(), nat.c_str(), nat.size()))
+            file = std::wstring(win) + L"\\System32\\" + file.substr(nat.size());
+    }
+    ComPtr<IShellWindows> wins;
+    ComPtr<IDispatch> disp, bg, app;
+    ComPtr<IServiceProvider> sp;
+    ComPtr<IShellBrowser> browser;
+    ComPtr<IShellView> view;
+    ComPtr<IShellFolderViewDual> fv;
+    ComPtr<IShellDispatch2> sd;
+    VARIANT none = {};
+    long hwnd = 0;
+    if (FAILED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&wins))) ||
+        wins->FindWindowSW(&none, &none, SWC_DESKTOP, &hwnd, SWFO_NEEDDISPATCH, &disp) != S_OK || !disp || FAILED(disp.As(&sp)) ||
+        FAILED(sp->QueryService(SID_STopLevelBrowser, IID_PPV_ARGS(&browser))) || FAILED(browser->QueryActiveShellView(&view)) ||
+        FAILED(view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&bg))) || FAILED(bg.As(&fv)) || FAILED(fv->get_Application(&app)) ||
+        FAILED(app.As(&sd)))
+        return false;
+    BSTR f = SysAllocString(file.c_str());
+    VARIANT args = {}, dir = {}, op = {}, show = {};
+    if (verb) {
+        op.vt = VT_BSTR;
+        op.bstrVal = SysAllocString(verb);
+    }
+    show.vt = VT_I4;
+    show.lVal = SW_SHOWNORMAL;
+    HRESULT hr = sd->ShellExecute(f, args, dir, op, show);
+    SysFreeString(f);
+    VariantClear(&op);
+    return SUCCEEDED(hr);
+}
+// On its own thread: Explorer busy for a moment mustn't hold up the dock.
+struct OpenJob {
+    std::wstring target;
+    bool hasVerb = true;
+    std::wstring verb;
+};
+static DWORD WINAPI OpenThread(LPVOID p) {
+    std::unique_ptr<OpenJob> j((OpenJob*)p);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const wchar_t* verb = j->hasVerb ? j->verb.c_str() : nullptr;
+    if (!ExplorerOpen(j->target, verb)) {
+        // (from this process, as if from a 64-bit one)
+        std::wstring exe, args, dir;
+        SHELLEXECUTEINFOW sei = {sizeof(sei)};
+        sei.fMask = SEE_MASK_NOASYNC;  // (this thread ends right after)
+        sei.nShow = SW_SHOWNORMAL;
+        if (Wow64Shortcut(j->target, exe, args, dir)) {
+            sei.lpVerb = L"open";
+            sei.lpFile = exe.c_str();
+            sei.lpParameters = args.empty() ? nullptr : args.c_str();
+            sei.lpDirectory = dir.empty() ? nullptr : dir.c_str();
+        } else {
+            sei.lpVerb = verb;
+            sei.lpFile = j->target.c_str();
+        }
+        ShellExecuteExW(&sei);
+    }
+    if (SUCCEEDED(co)) CoUninitialize();
+    return 0;
+}
+// A shortcut, or anything else the shell opens.
+static void OpenNative(const std::wstring& target, const wchar_t* verb = L"open") {
+    auto* j = new OpenJob{target, verb != nullptr, verb ? verb : L""};
+    if (HANDLE t = CreateThread(nullptr, 0, OpenThread, j, 0, nullptr)) CloseHandle(t);
+    else delete j;
 }
 
 // A program inside a Store package (in WindowsApps) is started through its package: by its path it may not run,
@@ -1044,6 +1211,17 @@ static bool PathOnNetwork(const std::wstring& p) {
     return GetDriveTypeW(root) == DRIVE_REMOTE;
 }
 
+// The same apps are started from the program of that name in the folder above (what their shortcuts open): it
+// picks the newest version, and "Run as administrator" set in Properties is on that one, not on the versions'.
+static std::wstring SquirrelLauncher(const std::wstring& path) {
+    size_t at = Lower(path).rfind(L"\\app-");
+    if (at == std::wstring::npos || at + 5 >= path.size() || !iswdigit(path[at + 5]) || PathOnNetwork(path)) return path;
+    size_t end = path.find(L'\\', at + 1);
+    if (end == std::wstring::npos || path.find(L'\\', end + 1) != std::wstring::npos) return path;  // (only "app-*\x.exe")
+    std::wstring stub = path.substr(0, at) + path.substr(end);
+    return GetFileAttributesW(stub.c_str()) != INVALID_FILE_ATTRIBUTES ? stub : path;
+}
+
 // Apps that update themselves into a new folder each version (Discord, Slack, Teams classic: "...\app-1.0.9269\
 // Discord.exe"): a pinned program whose folder is gone → the same file in the newest app-* folder next to it.
 static std::wstring SquirrelCurrent(const std::wstring& path) {
@@ -1084,6 +1262,7 @@ static std::wstring SquirrelCurrent(const std::wstring& path) {
 static void ResolvePin(Pin& p) {
     if (p.resolved) return;
     p.resolved = true;
+    if (p.kind == L"pasta" || p.kind == L"lixeira") return;
     if (p.kind == L"aumid") {
         p.aumid = p.value;
         p.target = AumidProgram(p.value);  // (so a window without an identity still finds its pin)
@@ -1250,6 +1429,10 @@ void RebuildApps() {
         a.lnk = p.kind == L"lnk" ? p.value : L"";
         a.args = p.args;
         a.key = L"pin:" + Lower(p.value);
+        if (p.kind == L"pasta" || p.kind == L"lixeira") {
+            a.bin = p.kind == L"lixeira";
+            a.folder = a.bin ? kBinPath : p.value;
+        }
         if (!a.lnk.empty()) {
             std::wstring name = PathFindFileNameW(a.lnk.c_str());
             if (name.size() > 4 && EqI(name.substr(name.size() - 4), L".lnk")) name.resize(name.size() - 4);
@@ -1308,12 +1491,16 @@ void RebuildApps() {
 // cold cache), and the UI thread also runs the Start's mouse hook. The dock draws a plain tile meanwhile.
 struct IconJob {
     std::wstring key, lnk, aumid, exe;
+    std::wstring custom;      // a file the user picked for this app (an image, an icon, a program)
+    std::wstring fixedLabel;  // a name decided here (see RequestIcon)
     bool wantLabel = false;
+    bool byType = false;  // lnk is a file from outside (a download): the icon of its type, not the one it names
     int size = 128;
 };
 struct IconResult {
     std::wstring key, label;
     HBITMAP hbm = nullptr;
+    HICON hicon = nullptr;  // (instead of hbm: a program's own small icon, made bigger)
 };
 constexpr UINT WM_APP_ICON = WM_APP + 8;  // lParam = IconResult* (the receiver deletes it)
 
@@ -1429,6 +1616,74 @@ static bool PackageLook(const std::wstring& aumid, std::wstring& png, std::wstri
     return !png.empty() || !name.empty();
 }
 
+// The biggest picture in a program's icon (0: none found). Some carry only small ones (Valorant: 48 px), which
+// the shell shows tiny in the middle of a frame (issue #4).
+static int ExeIconMax(const std::wstring& path) {
+    HMODULE m = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!m) return 0;
+    int best = 0;
+    EnumResourceNamesW(m, RT_GROUP_ICON, [](HMODULE mod, LPCWSTR type, LPWSTR name, LONG_PTR out) WINAPI -> BOOL {
+        HRSRC r = FindResourceW(mod, name, type);
+        HGLOBAL g = r ? LoadResource(mod, r) : nullptr;
+        const BYTE* d = g ? (const BYTE*)LockResource(g) : nullptr;
+        DWORD size = r ? SizeofResource(mod, r) : 0;
+        if (d && size >= 6) {
+            int n = *(const WORD*)(d + 4);
+            for (int i = 0; i < n && 6 + (DWORD)i * 14 + 14 <= size; i++) {
+                int w = d[6 + i * 14];
+                *(int*)out = std::max(*(int*)out, w ? w : 256);
+            }
+        }
+        return FALSE;  // (the first group is the program's icon)
+    }, (LONG_PTR)&best);
+    FreeLibrary(m);
+    return best;
+}
+
+static bool IsImageFile(const std::wstring& path) {
+    std::wstring e = Lower(PathFindExtensionW(path.c_str()));
+    return e == L".png" || e == L".jpg" || e == L".jpeg" || e == L".bmp" || e == L".gif" || e == L".webp";
+}
+
+// A picture file read as it is, transparency kept (the shell's thumbnail fills it with black), fitted in a
+// size x size square and centered.
+static HBITMAP ImageFileBitmap(const std::wstring& path, int size) {
+    ComPtr<IWICImagingFactory> wic;
+    ComPtr<IWICBitmapDecoder> dec;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    UINT w = 0, h = 0;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) ||
+        FAILED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) ||
+        FAILED(dec->GetFrame(0, &frame)) || FAILED(frame->GetSize(&w, &h)) || !w || !h)
+        return nullptr;
+    UINT sw = (UINT)size, sh = (UINT)size;
+    if (w >= h) sh = std::max(1u, (UINT)((UINT64)h * size / w));
+    else sw = std::max(1u, (UINT)((UINT64)w * size / h));
+    ComPtr<IWICBitmapScaler> scaler;
+    ComPtr<IWICFormatConverter> conv;
+    if (FAILED(wic->CreateBitmapScaler(&scaler)) || FAILED(scaler->Initialize(frame.Get(), sw, sh, WICBitmapInterpolationModeFant)) ||
+        FAILED(wic->CreateFormatConverter(&conv)) ||
+        FAILED(conv->Initialize(scaler.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
+        return nullptr;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = size;
+    bi.bmiHeader.biHeight = -size;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP hbm = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!hbm || !bits) return hbm;
+    UINT stride = (UINT)size * 4;
+    BYTE* at = (BYTE*)bits + ((size - sh) / 2) * stride + ((size - sw) / 2) * 4;
+    WICRect rc = {0, 0, (INT)sw, (INT)sh};
+    if (FAILED(conv->CopyPixels(&rc, stride, stride * (sh - 1) + sw * 4, at))) {
+        DeleteObject(hbm);
+        return nullptr;
+    }
+    return hbm;
+}
+
 static DWORD WINAPI IconThread(LPVOID) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     for (;;) {
@@ -1445,6 +1700,30 @@ static DWORD WINAPI IconThread(LPVOID) {
 
         auto* r = new IconResult();
         r->key = job.key;
+        r->label = job.fixedLabel;
+        // The user's own picture comes first (an image as it is; a program, an icon or a shortcut by its icon).
+        if (!job.custom.empty() && IsImageFile(job.custom)) r->hbm = ImageFileBitmap(job.custom, job.size);
+        if (!job.custom.empty() && !r->hbm) {
+            ComPtr<IShellItem> item;
+            ComPtr<IShellItemImageFactory> factory;
+            if (SUCCEEDED(SHCreateItemFromParsingName(job.custom.c_str(), nullptr, IID_PPV_ARGS(&item))) && SUCCEEDED(item.As(&factory)))
+                factory->GetImage(SIZE{job.size, job.size},
+                                  (IsImageFile(job.custom) ? SIIGBF_THUMBNAILONLY : SIIGBF_ICONONLY) | SIIGBF_BIGGERSIZEOK, &r->hbm);
+        }
+        // A Store app's logo straight from its package. Under WOW64 (Windhawk 1.x) that comes first: there the shell
+        // gives Store apps a plain grey page instead of their icon (issue #6).
+        bool triedPkg = false;
+        auto fromPackage = [&] {
+            triedPkg = true;
+            std::wstring png, pname;
+            if (!PackageLook(job.aumid, png, pname)) return;
+            if (job.wantLabel && r->label.empty()) r->label = pname;
+            ComPtr<IShellItem> item;
+            ComPtr<IShellItemImageFactory> factory;
+            if (!r->hbm && !r->hicon && !png.empty() && SUCCEEDED(SHCreateItemFromParsingName(png.c_str(), nullptr, IID_PPV_ARGS(&item))) && SUCCEEDED(item.As(&factory)))
+                factory->GetImage(SIZE{job.size, job.size}, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK, &r->hbm);
+        };
+        if (IsWow64() && !r->hbm && !job.aumid.empty()) fromPackage();
         // Its shortcut, its Start entry, its program: the next one when one gives no icon.
         std::vector<std::wstring> ways;
         if (!job.lnk.empty()) ways.push_back(job.lnk);
@@ -1452,7 +1731,14 @@ static DWORD WINAPI IconThread(LPVOID) {
         if (!job.exe.empty()) ways.push_back(NativePath(job.exe));  // (System32 as 64-bit, under WOW64)
         for (auto& way : ways) {
             ComPtr<IShellItem> item;
-            if (FAILED(SHCreateItemFromParsingName(way.c_str(), nullptr, IID_PPV_ARGS(&item))) || !item) continue;
+            if (job.byType && way == job.lnk) {
+                // (a made-up file of the same type, which doesn't exist: the shell gives the type's own icon)
+                PIDLIST_ABSOLUTE pidl = SHSimpleIDListFromPath((L"C:\\nimbus-icon-of-type" + std::wstring(PathFindExtensionW(way.c_str()))).c_str());
+                if (pidl) SHCreateItemFromIDList(pidl, IID_PPV_ARGS(&item));
+                CoTaskMemFree(pidl);
+                if (!item) continue;
+            } else if (FAILED(SHCreateItemFromParsingName(way.c_str(), nullptr, IID_PPV_ARGS(&item))) || !item)
+                continue;
             // The shell's display name is the translated one ("Explorador de Arquivos", not "File Explorer").
             PWSTR name = nullptr;
             if (job.wantLabel && r->label.empty() && SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) && name) {
@@ -1460,20 +1746,25 @@ static DWORD WINAPI IconThread(LPVOID) {
                 if (r->label.size() > 4 && EqI(r->label.substr(r->label.size() - 4), L".exe")) r->label.resize(r->label.size() - 4);
                 CoTaskMemFree(name);
             }
+            if (r->hbm) continue;  // (the user's picture: only the name from here)
             ComPtr<IShellItemImageFactory> factory;
             if (SUCCEEDED(item.As(&factory))) factory->GetImage(SIZE{job.size, job.size}, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &r->hbm);
-            if (r->hbm) break;
+            // A program with only a small icon: that one, made bigger, rather than tiny in a frame.
+            if (r->hbm && !job.exe.empty() && way == NativePath(job.exe)) {
+                int big = ExeIconMax(way);
+                HICON hi = nullptr;
+                if (big > 0 && big < 96 && PrivateExtractIconsW(way.c_str(), 0, job.size, job.size, &hi, nullptr, 1, 0) == 1 && hi) {
+                    DeleteObject(r->hbm);
+                    r->hbm = nullptr;
+                    r->hicon = hi;
+                }
+            }
+            if (r->hbm || r->hicon) break;
         }
-        std::wstring png, pname;
-        if ((!r->hbm || (job.wantLabel && r->label.empty())) && !job.aumid.empty() && PackageLook(job.aumid, png, pname)) {
-            if (job.wantLabel && r->label.empty()) r->label = pname;
-            ComPtr<IShellItem> item;
-            ComPtr<IShellItemImageFactory> factory;
-            if (!r->hbm && !png.empty() && SUCCEEDED(SHCreateItemFromParsingName(png.c_str(), nullptr, IID_PPV_ARGS(&item))) && SUCCEEDED(item.As(&factory)))
-                factory->GetImage(SIZE{job.size, job.size}, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK, &r->hbm);
-        }
+        if (((!r->hbm && !r->hicon) || (job.wantLabel && r->label.empty())) && !job.aumid.empty() && !triedPkg) fromPackage();
         if (!PostPtr(g_msgWnd, WM_APP_ICON, r)) {
             if (r->hbm) DeleteObject(r->hbm);
+            if (r->hicon) DestroyIcon(r->hicon);
             delete r;
         }
     }
@@ -1484,6 +1775,8 @@ static DWORD WINAPI IconThread(LPVOID) {
 constexpr wchar_t kSettingsAumid[] = L"igoredm.NimbusMenu.Settings";
 static HBITMAP DrawNimbusIcon(int px);
 static const wchar_t* SettingsTitle();
+
+static std::wstring CustomIcon(const std::wstring& appKey);
 
 static void RequestIcon(const App& a) {
     if (EqI(a.aumid, kSettingsAumid)) {
@@ -1504,6 +1797,22 @@ static void RequestIcon(const App& a) {
     job.aumid = a.aumid;
     job.exe = a.exe;
     job.wantLabel = a.label.empty() || !a.lnk.empty();
+    job.custom = CustomIcon(a.key);
+    if (!a.folder.empty()) {
+        job.lnk = a.folder;
+        job.wantLabel = true;
+    }
+    // Windhawk's own window belongs to the editor it ships with (UI\VSCodium.exe): Windhawk's name and icon
+    // instead of "VSCodium" (issue #4).
+    std::wstring exeLow = Lower(a.exe);
+    constexpr size_t kUi = 16;  // "\ui\vscodium.exe"
+    if (exeLow.size() > kUi && exeLow.compare(exeLow.size() - kUi, kUi, L"\\ui\\vscodium.exe") == 0) {
+        std::wstring wh = a.exe.substr(0, a.exe.size() - kUi) + L"\\windhawk.exe";
+        if (GetFileAttributesW(wh.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            job.exe = wh;
+            job.fixedLabel = L"Windhawk";
+        }
+    }
     AcquireSRWLockExclusive(&g_iconLock);
     if (!g_iconThread && !g_iconStop) g_iconThread = CreateThread(nullptr, 0, IconThread, nullptr, 0, nullptr);
     g_iconJobs.push_back(std::move(job));
@@ -1611,6 +1920,16 @@ static std::wstring GetStr(const std::wstring& key) {
     Wh_GetStringValue(key.c_str(), buf, ARRAYSIZE(buf));
     return buf;
 }
+
+// The picture the user chose for an app on the dock ("Change icon..."), kept by a hash of the app's key.
+static std::wstring CustomIconKey(const std::wstring& appKey) {
+    uint32_t h = 2166136261u;
+    for (wchar_t c : Lower(appKey)) h = (h ^ (uint32_t)c) * 16777619u;
+    wchar_t name[24];
+    swprintf_s(name, L"icon.%08x", h);
+    return UserPrefix() + name;
+}
+static std::wstring CustomIcon(const std::wstring& appKey) { return GetStr(CustomIconKey(appKey)); }
 
 // A value of any length (the buffer grows until it fits; Windhawk returns nothing when it doesn't).
 static bool ReadLong(const std::wstring& key, std::wstring& out) {
@@ -1790,17 +2109,19 @@ static bool TaskbarAnswers() {
     return SHAppBarMessage(ABM_GETTASKBARPOS, &pos) != 0;
 }
 
-// False while there's no taskbar to set it on (tried again by the caller).
-static bool TurnOnTaskbarAutoHide() {
+// False while there's no taskbar to set it on (tried again by the caller). changed: it was off and was turned on.
+// noteOrig: the first time only; later (Windows dropped it, see KeepTaskbarAutoHide) "off" isn't the user's.
+static bool TurnOnTaskbarAutoHide(bool* changed = nullptr, bool noteOrig = true) {
     if (!FindWindowW(L"Shell_TrayWnd", nullptr)) return false;
     APPBARDATA abd = {sizeof(abd)};
     UINT state = (UINT)SHAppBarMessage(ABM_GETSTATE, &abd);
     if (!FindWindowW(L"Shell_TrayWnd", nullptr)) return false;  // (it went meanwhile: that 0 wasn't its state)
     if (state & ABS_AUTOHIDE) return true;  // already on (by the user, or by us before an unclean exit)
     std::wstring key = UKey(L"autoHideOrig");
-    if (Wh_GetIntValue(key.c_str(), -1) < 0) Wh_SetIntValue(key.c_str(), (int)state);
+    if (noteOrig && Wh_GetIntValue(key.c_str(), -1) < 0) Wh_SetIntValue(key.c_str(), (int)state);
     abd.lParam = state | ABS_AUTOHIDE;
     SHAppBarMessage(ABM_SETSTATE, &abd);
+    if (changed) *changed = true;
     return true;
 }
 
@@ -1838,9 +2159,37 @@ static void ShowTaskbarWindows() {
     ForEachTaskbar([](HWND h) { ShowWindowAsync(h, SW_SHOWNA); });
 }
 
+// While hidden, Windows can drop auto-hide on its own: a game changing the display mode makes the main monitor go
+// and come back, Explorer rebuilds its bar, and it comes back with auto-hide off. The bar stays hidden but holds
+// its strip of the screen again (a gap under the dock; maximized windows end above it). Looked at every 3 s.
+static void KeepTaskbarAutoHide() {
+    static DWORD lastLook = 0, lastLog = 0;
+    static int fixes = 0;
+    DWORD now = GetTickCount();
+    if (now - lastLook < 3000) return;
+    lastLook = now;
+    // (SHAppBarMessage waits on Explorer with no time limit: a busy one is skipped, not waited for)
+    HWND tb = FindWindowW(L"Shell_TrayWnd", nullptr);
+    DWORD_PTR r = 0;
+    if (!tb || !SendMessageTimeoutW(tb, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 200, &r)) return;
+    bool changed = false;
+    if (!TaskbarAnswers() || !TurnOnTaskbarAutoHide(&changed, false) || !changed) return;
+    fixes++;
+    if (!lastLog || now - lastLog > 10 * 60 * 1000) {  // (once per 10 min in the log, with how many times)
+        char line[200];
+        snprintf(line, sizeof(line),
+                 "vigia | o Windows desligou o auto-esconder da barra (ela voltou a ocupar espaço embaixo da dock); ligado de novo%s",
+                 fixes > 1 ? (" (" + std::to_string(fixes) + " vezes desde a última linha)").c_str() : "");
+        NimbusLog(line);
+        lastLog = now;
+        fixes = 0;
+    }
+}
+
 void HideTaskbars() {
     // (no taskbar yet: nothing is hidden or noted, and the next call tries again)
     if (!g_taskbarHidden && !TurnOnTaskbarAutoHide()) return;
+    if (g_taskbarHidden) KeepTaskbarAutoHide();
     g_taskbarHidden = true;
     ForEachTaskbar([](HWND h) {
         if (IsWindowVisible(h)) ShowWindowAsync(h, SW_HIDE);
@@ -1939,7 +2288,7 @@ static DockCfg LoadDockCfg(const wchar_t* group, const std::wstring& monId) {
             std::wstring x = v(f);
             return x.empty() ? def : std::clamp(_wtoi(x.c_str()), lo, hi);
         };
-        c.iconSize = num(L"iconSize", 0, 24, 128);
+        c.iconSize = num(L"iconSize", 0, 16, 128);
         c.iconGap = num(L"iconGap", -1, 0, 64);
         c.zoom = num(L"magnification", 0, 100, 250);
         c.tintOpacity = num(L"tintOpacity", -1, 0, 100);
@@ -2154,6 +2503,7 @@ struct StatusData {
 // The shelf: files kept for a moment (only their paths), and what was pasted into it (made into files
 // in %TEMP%\Nimbus\Prateleira, removed when the mod stops unless dragged out first).
 constexpr int StShelf = 60;  // its status item and panel
+constexpr int StFolder = 63;  // a folder pinned on the dock: its panel (no status item)
 struct ShelfItem {
     std::wstring path, name, sub;
     bool gen = false;  // made from a paste
@@ -2242,7 +2592,7 @@ struct PrivUse {
 };
 static std::vector<PrivUse> PrivNow();
 
-// Wireless devices' batteries (Bluetooth, Xbox controllers, and BatteryHub's receivers from its tray icons).
+// Wireless devices' batteries (Bluetooth, Xbox controllers, and BatteryHub's receivers: see HubLink).
 struct DevBattery {
     std::wstring key, name, via, kind;  // kind: mouse, headset, keyboard, gamepad, phone, other
     int percent = -1;
@@ -2268,6 +2618,23 @@ static void MediaSetOn(bool on);
 static void DevSetOn(bool on);
 static void MediaCmd(int cmd, double arg = 0);
 static int ExtraPlace(int id) { return g_set.extraPlace[id - StDnd]; }
+
+// "Happening now" on the dock: the one thing going on (a timer, a download); the
+// wheel goes through them when there are more, a click opens that one's panel. Nothing new is read for it.
+constexpr int StNow = 81;
+struct NowItem {
+    std::wstring text;
+    const wchar_t* icon = nullptr;
+    int panel = 0;  // the panel a click opens
+    bool warn = false;  // the microphone: drawn in its "in use" color
+};
+static std::vector<NowItem> NowList();
+int g_nowPick = 0;
+static NowItem NowShown() {
+    auto l = NowList();
+    if (l.empty()) return {};
+    return l[((g_nowPick % (int)l.size()) + (int)l.size()) % (int)l.size()];
+}
 static bool BtPresent();
 
 static bool StatOn(int id) {
@@ -2305,6 +2672,7 @@ static std::vector<int> StatIds(const DockCfg* c = nullptr) {
         int m = DockStatMode(c, id);
         return m ? m > 0 : general;
     };
+    if (CfgInt(L"nowSlot") && !NowList().empty()) ids.push_back(StNow);
     if (want(StNotes, g_set.notesPlace & PlDock)) ids.push_back(StNotes);
     if (want(StNotif, g_set.notifPlace & PlDock)) ids.push_back(StNotif);
     if (want(StShelf, g_set.shelfPlace & PlDock)) ids.push_back(StShelf);
@@ -2339,6 +2707,41 @@ static bool UpdateClock() {
     if (GetDateFormatEx(g_locale, DATE_LONGDATE, &g_stat.now, nullptr, b, ARRAYSIZE(b), nullptr)) g_stat.dateLong = b;
     return true;
 }
+
+// ---- Timer, stopwatch and Pomodoro (in the clock's panel; the time shows on the dock's clock) ----
+struct TimerState {
+    int kind = 0;          // 0 none, 1 timer, 2 stopwatch, 3 Pomodoro
+    ULONGLONG start = 0;   // when it last started running (GetTickCount64)
+    ULONGLONG banked = 0;  // ms it ran before the last pause
+    ULONGLONG total = 0;   // a timer's (or a Pomodoro phase's) length, ms
+    bool paused = false, rest = false;
+    int done = 0;  // Pomodoro: focus rounds finished
+};
+TimerState g_timer;
+static ULONGLONG TimerRun() { return g_timer.banked + (g_timer.paused ? 0 : GetTickCount64() - g_timer.start); }
+// The time left (timer, Pomodoro) or gone by (stopwatch): "4:59", "1:02:03".
+static std::wstring TimerText() {
+    if (!g_timer.kind) return L"";
+    ULONGLONG run = TimerRun();
+    ULONGLONG ms = g_timer.kind == 2 ? run : g_timer.total > run ? g_timer.total - run + 999 : 0;  // (a countdown rounds up)
+    unsigned sec = (unsigned)(ms / 1000);
+    wchar_t b[32];
+    if (sec >= 3600) swprintf_s(b, L"%u:%02u:%02u", sec / 3600, sec / 60 % 60, sec % 60);
+    else swprintf_s(b, L"%u:%02u", sec / 60, sec % 60);
+    return b;
+}
+// How much of a countdown is gone (0..1); -1 for none or the stopwatch.
+static float TimerFrac() {
+    if (g_timer.kind != 1 && g_timer.kind != 3) return -1;
+    return std::min(1.0f, (float)TimerRun() / (float)std::max<ULONGLONG>(1, g_timer.total));
+}
+
+// ---- Quick notices over the dock: one short line that goes by itself (see QuickTick) ----
+struct QuickNotice {
+    std::wstring text;
+    ULONGLONG until = 0;
+    HMONITOR mon = nullptr;  // the dock it shows on: the monitor with the mouse when it came
+} g_quick;
 
 // ---- Volume ----
 
@@ -3888,6 +4291,12 @@ static void NextKeyboard() {
 
 static std::wstring StatLabel(int id) {
     wchar_t b[256];
+    if (id == StNow) {
+        auto l = NowList();
+        std::wstring t = NowShown().text;
+        if (l.size() > 1) t += L2(L" · role pra ver os outros", L" · scroll for the others");
+        return t;
+    }
     switch (id) {
         case StKeyboard:
             swprintf_s(b, L2(L"Teclado: %s. Clique troca", L"Keyboard: %s. Click switches"),
@@ -4037,6 +4446,19 @@ static const wchar_t* StatIcon(int id) {
 
 constexpr ULONG_PTR kTrayCopy = 0x4E425452;  // an icon change (TrayWire)
 constexpr ULONG_PTR kTrayRect = 0x4E425243;  // Shell_NotifyIconGetRect: where is this icon? (TrayRectWire)
+constexpr ULONG_PTR kThumbCopy = 0x4E425442;  // a window's preview buttons changed (ThumbWire)
+// A window's buttons for its preview (ITaskbarList3::ThumbBarAddButtons), as the explorer.exe part sends them.
+struct ThumbWireBtn {
+    UINT id;
+    DWORD flags;       // THBF_*
+    ULONGLONG icon;    // an icon Explorer made for it (the bar copies it while the message lasts)
+    WCHAR tip[64];
+};
+struct ThumbWire {
+    ULONGLONG hwnd;
+    UINT count;
+    ThumbWireBtn b[7];
+};
 constexpr DWORD kTrayKnown = 0x80;           // TrayWire.op: an icon's whole known state (a replay)
 constexpr UINT_PTR TIMER_TRAY_SAVE = 5;
 constexpr UINT_PTR TIMER_TRAY_ASK = 6;
@@ -4307,7 +4729,8 @@ static std::vector<int> TrayPinnedList(const std::wstring* mon = nullptr) {
         if (TrayPinnedHere(g_tray[i], mon)) v.push_back(i);
     return v;
 }
-static int TrayMaxOff() { return std::max(0, (int)TrayStripList().size() - g_set.trayVisible); }
+static int TrayVisibleCount();
+static int TrayMaxOff() { return std::max(0, (int)TrayStripList().size() - TrayVisibleCount()); }
 
 static void SaveTrayPins();
 static void SaveTrayOrder() { StoreItems(L"tray.order", g_trayOrderKeys); }
@@ -4782,8 +5205,10 @@ static int DockIconSize(const Dock& d) { return d.cfg.iconSize > 0 ? d.cfg.iconS
 static int DockIconGap(const Dock& d) { return d.cfg.iconGap >= 0 ? d.cfg.iconGap : g_set.iconGap; }
 static float S(const Dock& d) { return DockIconSize(d) * d.scale * d.fit; }
 static float Gap(const Dock& d) { return DockIconGap(d) * d.scale * d.fit; }
-static float PadY(const Dock& d) { return 10 * d.scale; }
-static float DotRoom(const Dock& d) { return 7 * d.scale; }
+// (below 24 px the room around the icons shrinks with them: a small dock is thin, not small icons in a thick bar)
+static float Snug(const Dock& d) { return std::clamp(DockIconSize(d) / 24.0f, 0.6f, 1.0f); }
+static float PadY(const Dock& d) { return 10 * d.scale * Snug(d); }
+static float DotRoom(const Dock& d) { return 7 * d.scale * Snug(d); }
 static float PillH(const Dock& d) { return S(d) + PadY(d) * 2 + DotRoom(d); }
 static float Zoom(const Dock& d) { return (d.cfg.zoom > 0 ? d.cfg.zoom : g_set.magnification) / 100.0f; }
 static float PillRadius(const Dock& d) { return d.cfg.fixed ? 0.0f : std::min(PillH(d) / 2, S(d) * 0.42f); }
@@ -5058,8 +5483,15 @@ static float StatWidth(const Dock& d, int id) {
         }
     }
     if (id == StKeyboard) return std::max(base, TextSize(g_stat.cur ? KbShort(g_stat.cur) : L"??", d.fontBold.Get()).width + 20 * d.scale);
+    if (id == StNow) {
+        NowItem n = NowShown();
+        std::wstring t = n.panel == StClock ? L"0:00:00" : n.text;  // (a running timer: one width, not one a second)
+        return 18 * d.scale + 6 * d.scale + std::min(TextSize(t, d.font.Get()).width, 150 * d.scale) + 22 * d.scale;
+    }
     if (id == StClock)
-        return std::max(TextSize(g_stat.time, d.font.Get()).width, TextSize(g_stat.date, d.font.Get()).width) + 18 * d.scale;
+        return std::max({TextSize(g_stat.time, d.font.Get()).width, TextSize(g_stat.date, d.font.Get()).width,
+                         g_timer.kind ? TextSize(L"0:00:00", d.fontBold.Get()).width : 0.0f}) +
+               18 * d.scale;
     return base;
 }
 
@@ -5099,7 +5531,7 @@ static std::vector<StatItem> TrayItems(const Dock& d) {
         if (!g_trayUi.open) return v;
     }
     if (strip.empty()) return v;
-    int n = (int)strip.size(), vis = std::min(n, g_set.trayVisible);
+    int n = (int)strip.size(), vis = std::min(n, TrayVisibleCount());
     if (n > vis) add(StTrayPrev, 20 * d.scale, -1);
     add(StTrayStrip, vis * slot, -1);
     if (n > vis) add(StTrayNext, 20 * d.scale, -1);
@@ -5110,6 +5542,17 @@ static std::vector<StatItem> TrayItems(const Dock& d) {
 static bool DockShowsTray(const Dock& d) {
     int m = DockStatMode(&d.cfg, -1);
     return m ? m > 0 : TrayInDock();
+}
+
+// How many icons the strip shows at once. "All" (one step past 9; issue #3): every one, up to 40% of the
+// shortest dock that shows the strip; past that the arrows come back. (When the dock doesn't fit, only the apps'
+// icons shrink, never the tray's: without this cap, many icons would push the dock off the screen.)
+static int TrayVisibleCount() {
+    if (g_set.trayVisible < kTrayAll) return g_set.trayVisible;
+    int cap = INT_MAX;
+    for (auto* d : g_docks)
+        if (d->cw > 0 && DockShowsTray(*d)) cap = std::min(cap, std::max(3, (int)(d->cw * 0.4f / TraySlot(*d))));
+    return cap;
 }
 
 static void BuildStat(Dock& d) {
@@ -5218,6 +5661,10 @@ static void DrawTrayIcon(Dock& d, int ti, float cx, float cy, float alpha = 1) {
     }
     float h = 10 * d.scale;
     D2D1_RECT_F r = D2D1::RectF(cx - h, cy - h, cx + h, cy + h);
+    if (g_set.trayNative) {  // (Windows' size, on whole pixels: the icon as it was drawn, not stretched; issue #6)
+        float side = std::round(16 * d.scale), left = std::round(cx - side / 2), top = std::round(cy - side / 2);
+        r = D2D1::RectF(left, top, left + side, top + side);
+    }
     if (d.dc) d.dc->DrawBitmap(bmp, r, alpha, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, nullptr, nullptr);
     else d.rt->DrawBitmap(bmp, r, alpha);
 }
@@ -5390,10 +5837,40 @@ static void DrawStat(Dock& d, float cy) {
             case StKeyboard:
                 DrawTextAt(d.rt.Get(), g_stat.cur ? KbShort(g_stat.cur) : L"??", d.fontBold.Get(), cx, cy, ink.Get());
                 break;
+            case StNow: {
+                NowItem n = NowShown();
+                if (n.text.empty()) break;
+                std::wstring t = n.text;
+                float maxW = 150 * d.scale;
+                while (t.size() > 2 && TextSize(t, d.font.Get()).width > maxW) t = t.substr(0, t.size() - 2) + L"…";
+                float iw = 18 * d.scale, gap = 6 * d.scale, tw = TextSize(t, d.font.Get()).width;
+                float x0 = cx - (iw + gap + tw) / 2;
+                ComPtr<ID2D1SolidColorBrush> ic;
+                d.rt->CreateSolidColorBrush(n.warn ? D2D1::ColorF(0xF5A623) : g_theme.text, &ic);
+                if (n.icon) DrawLineIcon(d.rt.Get(), n.icon, x0 + iw / 2, cy, iw, ic.Get());
+                DrawTextAt(d.rt.Get(), t, d.font.Get(), x0 + iw + gap + tw / 2, cy, ink.Get());
+                break;
+            }
             case StClock: {
+                std::wstring tt = TimerText();  // (a timer running: its time in place of the date)
+                float frac = TimerFrac();
+                if (frac >= 0) {  // (and how much of it is gone, as a line along the item's foot)
+                    float lx = it.x + 8 * d.scale, lw = it.w - 16 * d.scale, ly = cy + bh / 2 - 4 * d.scale;
+                    D2D1_COLOR_F tc = g_theme.text;
+                    tc.a *= 0.2f;
+                    hov->SetColor(tc);
+                    d.rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(lx, ly, lx + lw, ly + 2 * d.scale), d.scale, d.scale), hov.Get());
+                    d.rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(lx, ly, lx + lw * (1 - frac), ly + 2 * d.scale), d.scale, d.scale),
+                                               g_timer.paused ? sub.Get() : ink.Get());
+                }
+                if (DockIconSize(d) < 24) {  // (a thin dock: the time alone, the date doesn't fit under it)
+                    DrawTextAt(d.rt.Get(), tt.empty() ? g_stat.time : tt, d.font.Get(), cx, cy, ink.Get());
+                    break;
+                }
                 float lh = TextSize(g_stat.time, d.font.Get()).height;
                 DrawTextAt(d.rt.Get(), g_stat.time, d.font.Get(), cx, cy - lh * 0.48f, ink.Get());
-                DrawTextAt(d.rt.Get(), g_stat.date, d.font.Get(), cx, cy + lh * 0.52f, sub.Get());
+                DrawTextAt(d.rt.Get(), tt.empty() ? g_stat.date : tt, tt.empty() ? d.font.Get() : d.fontBold.Get(), cx, cy + lh * 0.52f,
+                           tt.empty() || g_timer.paused ? sub.Get() : ink.Get());
                 break;
             }
             case StBattery:
@@ -5712,7 +6189,7 @@ static bool StepAnim(Dock& d) {
     }
     float goal = d.wantShown ? 1.0f : 0.0f;
     float sd = goal - d.shown;
-    if (std::fabs(sd) < 0.01f) d.shown = goal;
+    if (std::fabs(sd) < 0.01f || ReduceMotion()) d.shown = goal;  // ("Animation effects" off in Windows: no slide)
     else { d.shown += sd * 0.3f; moving = true; }
     return moving;
 }
@@ -5749,6 +6226,42 @@ static void Animate(Dock& d) {
 static void Invalidate(Dock& d) {
     ComputeTargets(d);
     Animate(d);
+}
+
+// The progress an app shows on the taskbar (a download, a copy, an installer), as a bar across the icon's foot.
+// Of its windows, the one in trouble shows (error, then paused); else the one furthest along.
+static bool AppProgress(const App& a, int& state, float& frac) {
+    if (g_progress.empty() || !CfgInt(L"dockProgress")) return false;
+    auto rank = [](int s) { return s == kPbError ? 4 : s == kPbPaused ? 3 : s == kPbNormal ? 2 : s == kPbIndet ? 1 : 0; };
+    int best = 0;
+    for (HWND h : a.wins) {
+        auto it = g_progress.find(h);
+        if (it == g_progress.end()) continue;
+        int r = rank(it->second.state);
+        float f = std::clamp(it->second.value / kPbMax, 0.0f, 1.0f);
+        if (r > best || (r == best && f > frac)) {
+            best = r;
+            state = it->second.state;
+            frac = f;
+        }
+    }
+    return best > 0;
+}
+static void DrawAppProgress(Dock& d, const App& a, const D2D1_RECT_F& ir, float size, float op) {
+    int st = 0;
+    float f = 0;
+    if (!AppProgress(a, st, f)) return;
+    float h = std::max(3.0f * d.scale, size * 0.085f), inset = size * 0.14f, r = h / 2, pad = d.scale;
+    D2D1_RECT_F tr = D2D1::RectF(ir.left + inset, ir.bottom - size * 0.07f - h, ir.right - inset, ir.bottom - size * 0.07f);
+    ComPtr<ID2D1SolidColorBrush> track, fill;
+    d.rt->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 0.55f * op), &track);
+    UINT32 c = st == kPbError ? 0xE5484D : st == kPbPaused ? 0xF5A524 : 0xF2F2F4;
+    // (no end known: the whole bar, fainter; it doesn't move, nothing redraws without a change)
+    d.rt->CreateSolidColorBrush(D2D1::ColorF(c, (st == kPbIndet ? 0.45f : 1.0f) * op), &fill);
+    d.rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tr.left - pad, tr.top - pad, tr.right + pad, tr.bottom + pad), r + pad, r + pad),
+                               track.Get());
+    float w = st == kPbIndet ? tr.right - tr.left : std::max(h, (tr.right - tr.left) * f);
+    d.rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(tr.left, tr.top, tr.left + w, tr.bottom), r, r), fill.Get());
 }
 
 static void EnsureTarget(Dock& d) {
@@ -5927,6 +6440,7 @@ void RenderDock(Dock& d) {
             float tr = size * 0.27f;
             d.rt->FillRoundedRectangle(D2D1::RoundedRect(ir, tr, tr), tile.Get());
         }
+        if (!a.start) DrawAppProgress(d, a, ir, size, el.op);
         if (int nb = a.start ? 0 : AppBadge(a); nb > 0 && d.fontTiny) {
             // Unread notifications: a red count on the icon's corner.
             std::wstring num = nb > 9 ? L"9+" : std::to_wstring(nb);
@@ -6015,6 +6529,12 @@ void RenderDock(Dock& d) {
         }
     }
     DrawStatLabel(d, iconBottom - S(d) / 2, label.Get(), ltext.Get());
+    if (!g_quick.text.empty() && g_quick.mon == d.mon && d.statHover < 0 && d.hoverElem < 0 && !d.menuOpen && d.font) {
+        ComPtr<IDWriteTextLayout> lay;
+        g_dw->CreateTextLayout(g_quick.text.c_str(), (UINT32)g_quick.text.size(), d.font.Get(), 600 * d.scale, 60 * d.scale, &lay);
+        float mid = (d.pill.left + d.pill.right) / 2;
+        if (lay) DockTag(d, d.rt.Get(), D2D1::RectF(mid - 1, d.pill.top, mid + 1, d.pill.bottom), lay.Get(), label.Get(), ltext.Get());
+    }
 
     if (d.rt->EndDraw() == D2DERR_RECREATE_TARGET) {
         static DWORD lost = 0;
@@ -6092,9 +6612,15 @@ static void HideBands(std::vector<HWND>& bands, std::vector<RECT>& cur) {
     }
 }
 
+// Stays in sight while a window is peeked at (a thumbnail hovered), as the taskbar and its thumbnails do.
+static void NoPeek(HWND h) {
+    BOOL on = TRUE;
+    if (h) DwmSetWindowAttribute(h, DWMWA_EXCLUDED_FROM_PEEK, &on, sizeof(on));
+}
 static HWND CreateBand() {
     HWND g = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, L"NimbusMenu_Glass", L"", WS_POPUP,
                              0, 0, 10, 10, nullptr, nullptr, g_module, nullptr);
+    NoPeek(g);
     DWORD corner = 1; /* DWMWCP_DONOTROUND */
     DwmSetWindowAttribute(g, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     COLORREF none = 0xFFFFFFFE; /* DWMWA_COLOR_NONE */
@@ -6284,6 +6810,10 @@ static bool WakeFromTray(const App& a) {
 // `plain`: a click on an app with no window (or "Open" in its menu). Only then is an app sitting in the tray
 // woken from there; "New window" and the middle click always start it.
 static void Launch(const App& a, bool plain = false) {
+    if (!a.folder.empty()) {  // (in File Explorer; no window of its own to wait for)
+        ShellExecuteW(nullptr, L"open", a.bin ? L"shell:RecycleBinFolder" : a.folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return;
+    }
     g_launch[a.key] = GetTickCount();
     for (auto* d : g_docks) Animate(*d);
     if (plain && WakeFromTray(a)) return;
@@ -6292,8 +6822,8 @@ static void Launch(const App& a, bool plain = false) {
     if (!a.lnk.empty()) target = a.lnk;
     else if (!a.aumid.empty()) target = L"shell:AppsFolder\\" + a.aumid;
     else if (!packaged.empty()) target = L"shell:AppsFolder\\" + packaged;
-    else target = NativePath(a.exe);
-    if (!target.empty()) ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    else target = SquirrelLauncher(NativePath(a.exe));
+    if (!target.empty()) OpenNative(target);
 }
 
 // Run as administrator: what to run, or empty when it doesn't apply (Store apps, File Explorer, anything
@@ -6304,7 +6834,7 @@ static std::wstring AdminTarget(const std::wstring& lnk, const std::wstring& exe
         !_wcsicmp(PathFindFileNameW(exe.c_str()), L"explorer.exe") || GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES)
         return L"";
     if (!lnk.empty() && !_wcsicmp(PathFindExtensionW(lnk.c_str()), L".lnk") && GetFileAttributesW(lnk.c_str()) != INVALID_FILE_ATTRIBUTES) return lnk;
-    return exe;
+    return SquirrelLauncher(exe);
 }
 // On its own thread: the call only returns after the Windows permission prompt is answered.
 static DWORD WINAPI AdminThread(LPVOID p) {
@@ -6336,6 +6866,12 @@ static void CloseStart(bool animate);
 static std::wstring g_clickLaunched;
 static DWORD g_clickLaunchedAt = 0;
 
+static void FolderOpen(Dock& d, const App& a);
+static void FolderMenu(Dock& d, int elem, POINT screen);
+static bool FolderShows(const std::wstring& key);
+static void FolderPick(Dock& d);
+static bool BinPinned();
+static void BinToggle();
 static void ClickApp(Dock& d, App& a) {
     if (a.start) {
         if (g_set.nevoaStart) ToggleStart(d);
@@ -6343,6 +6879,11 @@ static void ClickApp(Dock& d, App& a) {
         return;
     }
     CloseStart(true);  // an app from the dock: the Iniciar gets out of the way
+    if (!a.folder.empty()) {  // a folder opens as a panel above it; the Recycle Bin in File Explorer
+        if (a.bin) Launch(a);
+        else FolderOpen(d, a);
+        return;
+    }
     std::vector<HWND> wins = DockWins(d, a);
     DWORD now = GetTickCount();
     bool justLaunched = g_clickLaunched == a.key && now - g_clickLaunchedAt < 1500;
@@ -6483,12 +7024,119 @@ static int TrackDockMenu(Dock& d, HMENU m, POINT screen) {
     return cmd;
 }
 
+// ---- Pendrives (removable drives): a notification when one comes, with Open and Eject; the dock's menu ejects too ----
+
+// The removable drives now: letters ('E'...).
+static std::vector<wchar_t> UsbDrives() {
+    std::vector<wchar_t> out;
+    DWORD mask = GetLogicalDrives();
+    for (int i = 2; i < 26; i++) {  // (never A: or B:)
+        if (!(mask & (1u << i))) continue;
+        wchar_t root[] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
+        if (GetDriveTypeW(root) == DRIVE_REMOVABLE) out.push_back(root[0]);
+    }
+    return out;
+}
+// "PENDRIVE (E:)".
+static std::wstring UsbName(wchar_t letter) {
+    wchar_t root[] = {letter, L':', L'\\', 0}, label[MAX_PATH + 1] = {};
+    GetVolumeInformationW(root, label, ARRAYSIZE(label), nullptr, nullptr, nullptr, nullptr, 0);
+    std::wstring n = label[0] ? label : L2(L"Pendrive", L"USB drive");
+    return n + L" (" + letter + L":)";
+}
+static void UsbOpen(wchar_t letter) {
+    wchar_t root[] = {letter, L':', L'\\', 0};
+    if (GetDriveTypeW(root) == DRIVE_REMOVABLE) ShellExecuteW(nullptr, L"open", root, nullptr, nullptr, SW_SHOWNORMAL);
+}
+// Windows' own "Eject" (the drive's menu in the Explorer): it says itself when it's safe, or what holds the drive.
+static DWORD WINAPI UsbEjectThread(LPVOID p) {
+    wchar_t letter = (wchar_t)(UINT_PTR)p;
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    {
+        static const GUID bhidUi = {0x3981e225, 0xf559, 0x11d3, {0x8e, 0x3a, 0x00, 0xc0, 0x4f, 0x68, 0x37, 0xd5}};  // BHID_SFUIObject
+        wchar_t root[] = {letter, L':', L'\\', 0};
+        ComPtr<IShellItem> item;
+        ComPtr<IShellItemArray> arr;
+        ComPtr<IContextMenu> cm;
+        HRESULT hr = E_FAIL;
+        if (SUCCEEDED(SHCreateItemFromParsingName(root, nullptr, IID_PPV_ARGS(&item))) &&
+            SUCCEEDED(SHCreateShellItemArrayFromShellItem(item.Get(), IID_PPV_ARGS(&arr))) &&
+            SUCCEEDED(arr->BindToHandler(nullptr, bhidUi, IID_PPV_ARGS(&cm)))) {
+            if (HMENU m = CreatePopupMenu()) {
+                cm->QueryContextMenu(m, 0, 1, 0x7FFF, CMF_NORMAL);
+                CMINVOKECOMMANDINFO ci = {sizeof(ci)};
+                ci.lpVerb = "eject";
+                ci.nShow = SW_SHOWNORMAL;
+                hr = cm->InvokeCommand(&ci);
+                DestroyMenu(m);
+            }
+        }
+        Wh_Log(L"usb: eject %c: hr=0x%08lx", letter, (unsigned long)hr);
+    }
+    CoUninitialize();
+    return 0;
+}
+static void UsbEject(wchar_t letter) {
+    wchar_t root[] = {letter, L':', L'\\', 0};
+    if (GetDriveTypeW(root) != DRIVE_REMOVABLE) return;
+    if (HANDLE t = CreateThread(nullptr, 0, UsbEjectThread, (LPVOID)(UINT_PTR)letter, 0, nullptr)) CloseHandle(t);
+}
+static void NotifPush(const std::wstring& title, const std::wstring& body, std::vector<NotifAction> actions, bool force, bool reminder);
+// Once a second: a drive that just came gets its notification (not the ones already there when Nimbus started).
+static void UsbTick() {
+    static bool ready = false;
+    static std::vector<wchar_t> was;
+    auto now = UsbDrives();
+    if (ready && CfgInt(L"usbNotices"))
+        for (wchar_t c : now)
+            if (std::find(was.begin(), was.end(), c) == was.end()) {
+                std::wstring body;
+                ULARGE_INTEGER freeB = {}, total = {};
+                wchar_t root[] = {c, L':', L'\\', 0};
+                if (GetDiskFreeSpaceExW(root, &freeB, &total, nullptr) && total.QuadPart) {
+                    wchar_t f[32] = {}, t[32] = {};
+                    StrFormatByteSizeW((LONGLONG)freeB.QuadPart, f, ARRAYSIZE(f));
+                    StrFormatByteSizeW((LONGLONG)total.QuadPart, t, ARRAYSIZE(t));
+                    body = std::wstring(f) + L2(L" livres de ", L" free of ") + t;
+                }
+                std::wstring k(1, c);
+                NotifPush(std::wstring(L2(L"Pendrive conectado: ", L"USB drive connected: ")) + UsbName(c), body,
+                          {{L2(L"Abrir", L"Open"), L"usb-open|" + k, L"nimbus"}, {L2(L"Ejetar", L"Eject"), L"usb-eject|" + k, L"nimbus"}}, false, false);
+            }
+    was = now;
+    ready = true;
+}
+
+// Right click on the volume item: Windows' own sound pages, without going through search.
+static void StatusChanged();
+static void ShowVolumeMenu(Dock& d, POINT screen) {
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, 1, L2(L"Configurações de som", L"Sound settings"));
+    AppendMenuW(m, MF_STRING, 2, L2(L"Mixer de volume", L"Volume mixer"));
+    AppendMenuW(m, MF_STRING, 3, L2(L"Som (clássico)", L"Sound (classic)"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING | (g_stat.muted ? MF_CHECKED : 0), 4, L2(L"Mudo", L"Mute"));
+    switch (TrackDockMenu(d, m, screen)) {
+        case 1: OpenUri(L"ms-settings:sound"); break;
+        case 2: OpenUri(L"ms-settings:apps-volume"); break;
+        case 3: OpenUri(L"mmsys.cpl"); break;
+        case 4: ToggleMute(); StatusChanged(); break;
+    }
+}
+
 // Menu of the dock itself (Start button or empty part of the dock).
 static void CfgSet(const std::wstring& name, const std::wstring& v);
 static void ShowDockMenu(Dock& d, POINT screen) {
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, 1, Tr(S_BarSettings));
     AppendMenuW(m, MF_STRING, 2, Tr(S_TaskManager));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, 3, L2(L"Fixar uma pasta…", L"Pin a folder…"));
+    AppendMenuW(m, MF_STRING | (BinPinned() ? MF_CHECKED : 0), 4, L2(L"Lixeira na dock", L"Recycle Bin on the dock"));
+    auto usb = UsbDrives();  // (pendrives: eject from here)
+    if (!usb.empty()) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    for (int i = 0; i < (int)usb.size() && i < 20; i++)
+        AppendMenuW(m, MF_STRING, 200 + i, (std::wstring(L2(L"Ejetar ", L"Eject ")) + UsbName(usb[i])).c_str());
     auto telas = TelasLoad();  // (screen profiles: one click switches Windows' display setup)
     std::wstring now = telas.empty() ? L"" : TelaSignatureNow();
     HMENU sub = CreatePopupMenu();
@@ -6501,9 +7149,12 @@ static void ShowDockMenu(Dock& d, POINT screen) {
     int cmd = TrackDockMenu(d, m, screen);
     if (cmd == 1) OpenSettings();
     if (cmd == 2) ShellExecuteW(nullptr, L"open", L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
+    if (cmd == 3) FolderPick(d);
+    if (cmd == 4) BinToggle();
     if (cmd == 99 && !TelaSaveNow())
         MessageBoxW(nullptr, L2(L"Não deu para salvar. Até 10 arranjos.", L"Couldn't save. Up to 10 layouts."), L"Nimbus Menu", MB_OK | MB_ICONWARNING | MB_TOPMOST);
     if (cmd >= 100 && cmd - 100 < (int)telas.size()) TelaApply(telas[cmd - 100].dados);
+    if (cmd >= 200 && cmd - 200 < (int)usb.size()) UsbEject(usb[cmd - 200]);
     d.outsideSince = GetTickCount();
     Invalidate(d);
 }
@@ -6685,9 +7336,48 @@ static void JumpAddTo(HMENU m, const std::vector<JumpItem>& items) {
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
 }
 
+// "Change icon...": a picture, an icon or a program of the user's for an app; pick=false goes back to the app's
+// own. The file is read where it is (moving or deleting it brings the app's icon back).
+// Its icon looked up again (the next frame asks for it).
+static void ForgetAppIcon(const std::wstring& key) {
+    for (auto& a : g_apps)
+        if (a.key == key) {
+            a.icon = nullptr;
+            a.iconTried = false;
+        }
+    g_iconRetry.erase(key);
+    for (auto* d : g_docks) {
+        d->bmps.erase(key);
+        Invalidate(*d);
+    }
+}
+
+static void SetCustomIcon(const std::wstring& key, bool pick) {
+    std::wstring store = CustomIconKey(key);
+    if (pick) {
+        wchar_t file[MAX_PATH] = {};
+        wchar_t pics[MAX_PATH] = {};
+        SHGetFolderPathW(nullptr, CSIDL_MYPICTURES, nullptr, 0, pics);
+        OPENFILENAMEW o = {sizeof(o)};
+        o.lpstrFilter = L2(L"Imagens, ícones e programas\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.webp;*.exe;*.dll;*.lnk\0",
+                           L"Images, icons and programs\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.webp;*.exe;*.dll;*.lnk\0");
+        o.lpstrFile = file;
+        o.nMaxFile = MAX_PATH;
+        o.lpstrInitialDir = pics;
+        o.lpstrTitle = L2(L"Escolha o ícone", L"Choose the icon");
+        o.Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST | OFN_NODEREFERENCELINKS;
+        if (!GetOpenFileNameW(&o)) return;
+        Wh_SetStringValue(store.c_str(), file);
+    } else {
+        Wh_DeleteValue(store.c_str());
+    }
+    ForgetAppIcon(key);
+}
+
 static void ShowMenu(Dock& d, int elem, POINT screen) {
     App& a = g_apps[d.elems[elem].app];
     if (a.start) { ShowDockMenu(d, screen); return; }
+    if (!a.folder.empty()) { FolderMenu(d, elem, screen); return; }
     std::wstring key = a.key;
     HMENU m = CreatePopupMenu();
     auto jump = JumpList(!a.aumid.empty() ? a.aumid : ImplicitAppId(a.exe), 6);
@@ -6696,6 +7386,9 @@ static void ShowMenu(Dock& d, int elem, POINT screen) {
     std::wstring admin = AdminTarget(a.lnk, !a.exe.empty() ? NativePath(a.exe) : !a.lnk.empty() ? AppFileLocation(a.lnk) : L"");
     if (!admin.empty()) AppendMenuW(m, MF_STRING, 5, L2(L"Executar como administrador", L"Run as administrator"));
     AppendMenuW(m, MF_STRING, 2, a.pinned ? Tr(S_UnpinDock) : Tr(S_PinDock));
+    bool custom = !CustomIcon(key).empty();
+    AppendMenuW(m, MF_STRING, 6, L2(L"Trocar ícone…", L"Change icon…"));
+    if (custom) AppendMenuW(m, MF_STRING, 7, L2(L"Voltar ao ícone do app", L"Back to the app's icon"));
     std::vector<HWND> wins = DockWins(d, a);
     if (!wins.empty()) {
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -6713,6 +7406,7 @@ static void ShowMenu(Dock& d, int elem, POINT screen) {
         break;
     }
     if (cmd == 2) TogglePin(key);
+    if (cmd == 6 || cmd == 7) SetCustomIcon(key, cmd == 6);
     d.outsideSince = GetTickCount();
     Invalidate(d);
 }
@@ -6768,6 +7462,60 @@ static void RemoveAppBar(Dock& d) {
 constexpr UINT_PTR TIMER_PREVIEW = 11;
 constexpr int kMaxPreviews = 6;
 
+// Each window's preview buttons (play/pause, mute...), from the explorer.exe part (kThumbCopy). A click sends the
+// window WM_COMMAND with THBN_CLICKED, as the taskbar does.
+struct ThumbBtn {
+    UINT id = 0;
+    DWORD flags = 0;
+    HICON icon = nullptr;
+    std::wstring tip;
+};
+std::unordered_map<HWND, std::vector<ThumbBtn>> g_thumbBtns;
+static void ThumbFree(std::vector<ThumbBtn>& v) {
+    for (auto& b : v)
+        if (b.icon) DestroyIcon(b.icon);
+    v.clear();
+}
+static std::vector<ThumbBtn>* ThumbOf(HWND w) {
+    auto it = g_thumbBtns.find(w);
+    if (it == g_thumbBtns.end()) return nullptr;
+    bool any = std::any_of(it->second.begin(), it->second.end(), [](const ThumbBtn& b) { return !(b.flags & 8); });  // (THBF_HIDDEN)
+    return any ? &it->second : nullptr;
+}
+static void ThumbApply(const ThumbWire& w) {
+    HWND h = (HWND)(ULONG_PTR)w.hwnd;
+    if (g_thumbBtns.size() > 64)
+        for (auto it = g_thumbBtns.begin(); it != g_thumbBtns.end();) {
+            if (!IsWindow(it->first)) {
+                ThumbFree(it->second);
+                it = g_thumbBtns.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    auto& v = g_thumbBtns[h];
+    ThumbFree(v);
+    for (UINT i = 0; i < w.count && i < 7; i++) {
+        ThumbBtn b;
+        b.id = w.b[i].id;
+        b.flags = w.b[i].flags;
+        b.icon = w.b[i].icon ? CopyIcon((HICON)(ULONG_PTR)w.b[i].icon) : nullptr;
+        b.tip.assign(w.b[i].tip, wcsnlen(w.b[i].tip, 64));
+        v.push_back(std::move(b));
+    }
+    if (v.empty()) g_thumbBtns.erase(h);
+    // (for the log: what came for each window, again when its count of pictures changes)
+    static std::vector<std::pair<HWND, int>> told;
+    int pics = (int)std::count_if(v.begin(), v.end(), [](const ThumbBtn& b) { return b.icon != nullptr; });
+    if (!v.empty() && std::find(told.begin(), told.end(), std::make_pair(h, pics)) == told.end()) {
+        if (told.size() > 50) told.clear();
+        told.push_back({h, pics});
+        char line[96];
+        snprintf(line, sizeof(line), "prévia | %d botões na prévia de uma janela (%d com ícone)", (int)v.size(), pics);
+        NimbusLog(line);
+    }
+}
+
 struct Preview {
     HWND hwnd = nullptr;
     Dock* dock = nullptr;
@@ -6778,6 +7526,8 @@ struct Preview {
     std::vector<std::wstring> titles;
     int hover = -1;
     bool closeHover = false;
+    int btnHover = -1;  // the hovered tile's preview button
+    bool btns = false;  // the tiles have room for buttons
     bool visible = false;
     RECT rc{};  // screen
     float scale = 1;
@@ -6790,7 +7540,9 @@ struct Preview {
 constexpr UINT_PTR TIMER_PEEK = 12;
 
 // "Peek" (the whole window shown, the others faded), like hovering a taskbar thumbnail.
-// Undocumented dwmapi export #113, the same one other docks use.
+// Undocumented dwmapi export #113, the same one other docks use (and PowerToys). Kind 3 is the taskbar's, which
+// keeps the caller (the thumbnails) in front; kind 1 is Show desktop's, which hid the thumbnails too.
+constexpr UINT kPeekWindow = 3;
 using PeekFn = HRESULT(WINAPI*)(UINT, HWND, HWND, UINT, UINT_PTR);
 static PeekFn GetPeek() {
     static PeekFn fn = []() -> PeekFn {
@@ -6802,7 +7554,7 @@ static PeekFn GetPeek() {
 
 static void StopPeek() {
     if (!g_prev.peek) return;
-    if (auto fn = GetPeek()) fn(0, nullptr, nullptr, 1, 0);
+    if (auto fn = GetPeek()) fn(0, nullptr, nullptr, kPeekWindow, 0);
     g_prev.peek = nullptr;
 }
 
@@ -6810,7 +7562,7 @@ static void StartPeek(HWND w) {
     if (!w || IsIconic(w) || w == g_prev.peek) return;
     auto fn = GetPeek();
     if (!fn) return;
-    HRESULT hr = fn(1, w, g_prev.hwnd, 1, 0);
+    HRESULT hr = fn(1, w, g_prev.hwnd, kPeekWindow, 0);
     Wh_Log(L"peek hwnd=%p hr=0x%08lx", w, (unsigned long)hr);
     if (SUCCEEDED(hr)) g_prev.peek = w;
 }
@@ -6818,6 +7570,25 @@ static void StartPeek(HWND w) {
 static float PS(float v) { return v * g_prev.scale; }
 
 bool PreviewShowing(const std::wstring& key) { return g_prev.visible && g_prev.key == key; }
+
+// A tile's preview buttons, centered under its picture (the hidden ones take no place).
+static std::vector<std::pair<int, D2D1_RECT_F>> ThumbRects(int i) {
+    std::vector<std::pair<int, D2D1_RECT_F>> out;
+    if (!g_prev.btns || i < 0 || i >= (int)g_prev.wins.size()) return out;
+    auto* v = ThumbOf(g_prev.wins[i]);
+    if (!v) return out;
+    std::vector<int> shown;
+    for (int k = 0; k < (int)v->size(); k++)
+        if (!((*v)[k].flags & 8)) shown.push_back(k);
+    float s = PS(30), gap = PS(4), total = shown.size() * s + (shown.size() - 1) * gap;
+    const D2D1_RECT_F& t = g_prev.tiles[i];
+    float x = (t.left + t.right - total) / 2, y = g_prev.shots[i].bottom + PS(4);
+    for (int k : shown) {
+        out.push_back({k, D2D1::RectF(x, y, x + s, y + s)});
+        x += s + gap;
+    }
+    return out;
+}
 
 static D2D1_RECT_F CloseRect(int i) {
     const D2D1_RECT_F& t = g_prev.tiles[i];
@@ -6836,6 +7607,7 @@ void HidePreview() {
     g_prev.titles.clear();
     g_prev.key.clear();
     g_prev.hover = -1;
+    g_prev.btnHover = -1;
     if (g_prev.visible && g_prev.hwnd) ShowWindow(g_prev.hwnd, SW_HIDE);
     g_prev.visible = false;
     if (g_prev.dock) Invalidate(*g_prev.dock);
@@ -6887,8 +7659,26 @@ static void RenderPreview() {
         if ((int)i == g_prev.hover) rt->FillRoundedRectangle(D2D1::RoundedRect(t, PS(12), PS(12)), hoverBg.Get());
         if (!g_prev.thumbs[i]) rt->FillRoundedRectangle(D2D1::RoundedRect(g_prev.shots[i], PS(8), PS(8)), empty.Get());
         D2D1_RECT_F tr = D2D1::RectF(t.left + PS(10), t.top + PS(8), t.right - PS(36), t.top + PS(30));
-        rt->DrawTextW(g_prev.titles[i].c_str(), (UINT32)g_prev.titles[i].size(), g_prev.font.Get(), tr, text.Get(),
-                      D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        std::wstring title = g_prev.titles[i];
+        auto btns = ThumbRects((int)i);
+        if (auto* v = btns.empty() ? nullptr : ThumbOf(g_prev.wins[i])) {
+            for (auto& [k, br] : btns) {
+                const ThumbBtn& b = (*v)[k];
+                bool hot = (int)i == g_prev.hover && k == g_prev.btnHover;
+                if (hot && !b.tip.empty()) title = b.tip;  // (the button's tip in the title's place)
+                if (hot && !(b.flags & 1) && !(b.flags & 4)) rt->FillRoundedRectangle(D2D1::RoundedRect(br, PS(6), PS(6)), hoverBg.Get());
+                ComPtr<IWICBitmap> wb;
+                ComPtr<IWICFormatConverter> cv;
+                ComPtr<ID2D1Bitmap> bmp;
+                if (b.icon && g_wic && SUCCEEDED(g_wic->CreateBitmapFromHICON(b.icon, &wb)) && SUCCEEDED(g_wic->CreateFormatConverter(&cv)) &&
+                    SUCCEEDED(cv->Initialize(wb.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+                    SUCCEEDED(rt->CreateBitmapFromWicBitmap(cv.Get(), &bmp))) {
+                    float is = PS(16), cx = (br.left + br.right) / 2, cy = (br.top + br.bottom) / 2;
+                    rt->DrawBitmap(bmp.Get(), D2D1::RectF(cx - is / 2, cy - is / 2, cx + is / 2, cy + is / 2), (b.flags & 1) ? 0.35f : 1.0f);
+                }
+            }
+        }
+        rt->DrawTextW(title.c_str(), (UINT32)title.size(), g_prev.font.Get(), tr, text.Get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
         if ((int)i == g_prev.hover) {
             D2D1_RECT_F c = CloseRect((int)i);
             rt->FillRoundedRectangle(D2D1::RoundedRect(c, PS(6), PS(6)), xBg.Get());
@@ -6925,8 +7715,10 @@ void ShowPreview(Dock& d, int elem) {
 
     float tileW = PS(232), shotH = PS(140), titleH = PS(34), pad = PS(10), gap = PS(6);
     int n = std::min((int)wins.size(), kMaxPreviews);
+    g_prev.btns = false;
+    for (int i = 0; i < n; i++) g_prev.btns |= ThumbOf(wins[i]) != nullptr;
     int w = (int)std::ceil(pad * 2 + n * tileW + (n - 1) * gap);
-    int h = (int)std::ceil(pad * 2 + titleH + shotH + PS(8));
+    int h = (int)std::ceil(pad * 2 + titleH + shotH + PS(8) + (g_prev.btns ? PS(36) : 0));
     for (int i = 0; i < n; i++) {
         HWND win = wins[i];
         g_prev.wins.push_back(win);
@@ -6950,7 +7742,8 @@ void ShowPreview(Dock& d, int elem) {
 
     for (int i = 0; i < n; i++) {
         HTHUMBNAIL th = nullptr;
-        if (!IsIconic(g_prev.wins[i]) && SUCCEEDED(DwmRegisterThumbnail(g_prev.hwnd, g_prev.wins[i], &th))) {
+        // (a minimized window too: Windows keeps its last picture, at its normal size, as the taskbar shows it)
+        if (SUCCEEDED(DwmRegisterThumbnail(g_prev.hwnd, g_prev.wins[i], &th))) {
             SIZE src = {};
             DwmQueryThumbnailSourceSize(th, &src);
             D2D1_RECT_F s = g_prev.shots[i];
@@ -7019,14 +7812,19 @@ LRESULT CALLBACK PreviewProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 D2D1_RECT_F c = CloseRect(t);
                 ch = x >= c.left && x < c.right && y >= c.top && y < c.bottom;
             }
-            if (t != g_prev.hover) {
+            // (on its × the window's peek goes, as on the taskbar: what the click closes is the thumbnail's)
+            if (t != g_prev.hover || ch != g_prev.closeHover) {
                 StopPeek();
                 KillTimer(hwnd, TIMER_PEEK);
-                if (t >= 0) SetTimer(hwnd, TIMER_PEEK, 350, nullptr);
+                if (t >= 0 && !ch) SetTimer(hwnd, TIMER_PEEK, t != g_prev.hover ? 350 : 150, nullptr);
             }
-            if (t != g_prev.hover || ch != g_prev.closeHover) {
+            int bh = -1;
+            for (auto& [k, br] : ThumbRects(t))
+                if (x >= br.left && x < br.right && y >= br.top && y < br.bottom) bh = k;
+            if (t != g_prev.hover || ch != g_prev.closeHover || bh != g_prev.btnHover) {
                 g_prev.hover = t;
                 g_prev.closeHover = ch;
+                g_prev.btnHover = bh;
                 RenderPreview();
             }
             TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, hwnd, 0};
@@ -7053,6 +7851,20 @@ LRESULT CALLBACK PreviewProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (t < 0) return 0;
             HWND win = g_prev.wins[t];
             StopPeek();
+            if (g_prev.btnHover >= 0) {  // (a preview button: the window gets it as from the taskbar)
+                auto* v = ThumbOf(win);
+                if (v && g_prev.btnHover < (int)v->size()) {
+                    const ThumbBtn& b = (*v)[g_prev.btnHover];
+                    if (!(b.flags & 1) && !(b.flags & 0x10)) {
+                        DWORD pid = 0;
+                        GetWindowThreadProcessId(win, &pid);
+                        AllowSetForegroundWindow(pid);
+                        PostMessageW(win, WM_COMMAND, MAKEWPARAM(b.id, THBN_CLICKED), 0);
+                        if (b.flags & 2) HidePreview();  // (THBF_DISMISSONCLICK)
+                    }
+                }
+                return 0;
+            }
             if (g_prev.closeHover) {
                 PostMessageW(win, WM_SYSCOMMAND, SC_CLOSE, 0);
             } else {
@@ -7156,6 +7968,7 @@ struct StartMenu {
         bool down = false, active = false;
         int cur = -1;  // the dragged pin's index in g_startPins
         int sx = 0, sy = 0;
+        DWORD at = 0;  // when it was pressed
     } pinDrag;  // reordering the pinned apps
     bool org = false;  // Status tab: organizing its parts
     struct {
@@ -7207,11 +8020,11 @@ static void LoadSettingsItems() {
         {L"Display", L"Tela", L"ms-settings:display", L"monitor resolution scale brightness hdr resolução escala brilho"},
         {L"Night light", L"Luz noturna", L"ms-settings:nightlight", L"blue light night filtro azul noite"},
         {L"Graphics", L"Gráficos", L"ms-settings:display-advancedgraphics", L"gpu graphics card games performance placa de vídeo jogos desempenho"},
-        {L"Sound", L"Som", L"ms-settings:sound", L"audio volume microphone headphones speakers áudio microfone fone alto-falante"},
+        {L"Sound", L"Som", L"ms-settings:sound", L"audio volume microphone headphones speakers playback recording áudio microfone fone alto-falante reprodução gravação"},
         {L"Volume mixer", L"Mixer de volume", L"ms-settings:apps-volume", L"app volume audio volume por app áudio"},
         {L"Notifications", L"Notificações", L"ms-settings:notifications", L"alerts avisos alertas"},
         {L"Focus", L"Modo de foco", L"ms-settings:quiethours", L"do not disturb não perturbe concentração"},
-        {L"Power", L"Energia", L"ms-settings:powersleep", L"battery sleep screen off plan bateria suspensão desligar tela plano"},
+        {L"Power", L"Energia", L"ms-settings:powersleep", L"battery sleep screen off plan power options bateria suspensão desligar tela plano opções de energia"},
         {L"Storage", L"Armazenamento", L"ms-settings:storagesense", L"disk space cleanup disco espaço limpeza"},
         {L"Multitasking", L"Multitarefa", L"ms-settings:multitasking", L"windows snap desktops janelas área de trabalho"},
         {L"Clipboard", L"Área de transferência", L"ms-settings:clipboard", L"copy paste history copiar colar histórico"},
@@ -7232,7 +8045,7 @@ static void LoadSettingsItems() {
         {L"Fonts", L"Fontes", L"ms-settings:fonts", L"font typeface fonte letra"},
         {L"Taskbar", L"Barra de tarefas", L"ms-settings:taskbar", L"taskbar barra"},
         {L"Programs and Features", L"Programas e Recursos", L"appwiz.cpl", L"uninstall remove programs apps desinstalar remover programas adicionar painel de controle"},
-        {L"Installed apps", L"Aplicativos instalados", L"ms-settings:appsfeatures", L"uninstall remove programs apps desinstalar remover programas"},
+        {L"Installed apps", L"Aplicativos instalados", L"ms-settings:appsfeatures", L"uninstall remove programs apps desinstalar remover programas programs and features programas e recursos"},
         {L"Control Panel", L"Painel de Controle", L"control.exe", L"control panel classic clássico configurações"},
         {L"Device Manager", L"Gerenciador de Dispositivos", L"devmgmt.msc", L"drivers hardware device driver dispositivos placa"},
         {L"Disk Management", L"Gerenciamento de Disco", L"diskmgmt.msc", L"partition format volume disk partição formatar disco"},
@@ -7555,8 +8368,8 @@ static void OnEverythingReply(const COPYDATASTRUCT* cds) {
 
 // ---- "Downloads" tab: files that came from the internet (any folder), newest first ----
 // Windows marks them with a Zone.Identifier stream (the "this file came from another computer"
-// warning). Everything lists the files changed in the last 30 days, newest first; the ones with that
-// mark are shown. Without Everything: the Downloads folder.
+// warning). Shown: the Downloads folder; the marked files on the Desktop and in each browser's download
+// folder; and, with Everything, the marked files anywhere among the ones changed in the last 30 days.
 
 constexpr ULONG_PTR kEverythingRecentReply = 0x4E455642;
 constexpr size_t kRecentMax = 30;
@@ -7576,6 +8389,32 @@ static std::wstring AgoText(ULONGLONG when) {
     return buf;
 }
 
+static std::wstring KnownFolderPath(REFKNOWNFOLDERID id) {
+    PWSTR p = nullptr;
+    std::wstring s;
+    if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &p)) && p) s = p;
+    CoTaskMemFree(p);
+    return s;
+}
+
+// A folder as a row shows it: the user's own folders by their name in the shell's language ("Área de Trabalho"),
+// any other by its path (cut at the end when long, the start being the drive).
+static std::wstring RecentDirText(const std::wstring& dir) {
+    static std::vector<std::pair<std::wstring, std::wstring>> known;  // path, name
+    if (known.empty())
+        for (const KNOWNFOLDERID* id : {&FOLDERID_Desktop, &FOLDERID_Downloads, &FOLDERID_Documents}) {
+            std::wstring k = KnownFolderPath(*id);
+            if (k.empty()) continue;
+            SHFILEINFOW sfi = {};
+            std::wstring n = SHGetFileInfoW(k.c_str(), 0, &sfi, sizeof(sfi), SHGFI_DISPLAYNAME) && sfi.szDisplayName[0]
+                                 ? sfi.szDisplayName : PathFindFileNameW(k.c_str());
+            known.push_back({k, n});
+        }
+    for (auto& k : known)
+        if (EqI(k.first, dir)) return k.second;
+    return dir;
+}
+
 static void AddRecent(const std::wstring& full, ULONGLONG when) {
     StartItem it;
     it.file = true;
@@ -7583,7 +8422,7 @@ static void AddRecent(const std::wstring& full, ULONGLONG when) {
     it.name = PathFindFileNameW(full.c_str());
     std::wstring dir = full.substr(0, full.size() - it.name.size());
     if (dir.size() > 3 && dir.back() == L'\\') dir.pop_back();
-    it.path = AgoText(when) + L"   " + dir;
+    it.path = AgoText(when) + L" · " + RecentDirText(dir);
     it.when = when;
     g_recent.push_back(std::move(it));
 }
@@ -7592,25 +8431,155 @@ static bool CameFromInternet(const std::wstring& full) {
     return GetFileAttributesW((full + L":Zone.Identifier").c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
-static void LoadRecentFromDownloads() {
-    PWSTR dl = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_Downloads, 0, nullptr, &dl)) || !dl) return;
-    std::wstring dir = dl;
-    CoTaskMemFree(dl);
+// The marked folders are read on the UI thread: all of them together stop after a short while.
+static std::chrono::steady_clock::time_point g_recentScanEnd;
+
+// A folder's files (not its subfolders), newest first. needMark: only the ones from the internet, changed in the
+// last 30 days (a Desktop also holds the user's own files); cloud placeholders are skipped there, since reading
+// their streams could download them.
+static void LoadRecentFromFolder(const std::wstring& dir, bool needMark) {
+    if (dir.size() < 3 || dir[1] != L':') return;  // (none found: never the current folder or a drive's root)
+    if (needMark) {  // (only on fixed drives: a sleeping USB disk or a slow share would freeze the dock)
+        wchar_t root[4] = {dir[0], L':', L'\\', 0};
+        if (GetDriveTypeW(root) != DRIVE_FIXED || std::chrono::steady_clock::now() > g_recentScanEnd) return;
+    }
     struct F { std::wstring path; ULONGLONG when; };
     std::vector<F> files;
+    FILETIME nowFt;
+    GetSystemTimeAsFileTime(&nowFt);
+    ULONGLONG now = ((ULONGLONG)nowFt.dwHighDateTime << 32) | nowFt.dwLowDateTime;
+    const ULONGLONG month = 30ULL * 24 * 3600 * 10000000ULL;
+    DWORD skip = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
+    if (needMark) skip |= FILE_ATTRIBUTE_OFFLINE | 0x00040000 /* RECALL_ON_OPEN */ | 0x00400000 /* RECALL_ON_DATA_ACCESS */;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileExW((dir + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
     if (h == INVALID_HANDLE_VALUE) return;
     do {
-        if (fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
+        if (fd.dwFileAttributes & skip) continue;
         ULONGLONG w = ((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
         ULONGLONG c = ((ULONGLONG)fd.ftCreationTime.dwHighDateTime << 32) | fd.ftCreationTime.dwLowDateTime;
-        files.push_back({dir + L"\\" + fd.cFileName, std::max(w, c)});
+        ULONGLONG when = std::max(w, c);
+        if (needMark && (when > now ? 0 : now - when) > month) continue;
+        files.push_back({dir + L"\\" + fd.cFileName, when});
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     std::sort(files.begin(), files.end(), [](const F& a, const F& b) { return a.when > b.when; });
-    for (size_t i = 0; i < files.size() && i < kRecentMax; i++) AddRecent(files[i].path, files[i].when);
+    size_t added = 0, looked = 0;
+    for (auto& f : files) {
+        if (added >= kRecentMax || looked >= 300) break;
+        if (needMark && !(looked % 16) && std::chrono::steady_clock::now() > g_recentScanEnd) break;
+        looked++;
+        if (needMark && !CameFromInternet(f.path)) continue;
+        AddRecent(f.path, f.when);
+        added++;
+    }
+}
+
+// A small text file, whole (at most max bytes).
+static std::string SmallFileText(const std::wstring& path, size_t max) {
+    std::string s;
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return s;
+    char b[16384];
+    DWORD n = 0;
+    while (s.size() < max && ReadFile(h, b, sizeof(b), &n, nullptr) && n) s.append(b, n);
+    CloseHandle(h);
+    return s;
+}
+
+// The quoted text right after `key` in a JSON or prefs.js file (key ends at the opening quote), unescaped.
+static std::wstring QuotedAfter(const std::string& s, size_t from, const char* key) {
+    size_t p = s.find(key, from);
+    if (p == std::string::npos) return {};
+    std::string u8;
+    for (p += strlen(key); p < s.size() && s[p] != '"' && u8.size() < 1024; p++) {
+        if (s[p] != '\\' || p + 1 >= s.size()) {
+            u8 += s[p];
+            continue;
+        }
+        char e = s[++p];
+        if (e == 'u' && p + 4 < s.size()) {
+            unsigned cp = (unsigned)strtoul(s.substr(p + 1, 4).c_str(), nullptr, 16);
+            p += 4;
+            if (cp < 0x80) u8 += (char)cp;
+            else if (cp < 0x800) u8 += (char)(0xC0 | cp >> 6), u8 += (char)(0x80 | (cp & 0x3F));
+            else u8 += (char)(0xE0 | cp >> 12), u8 += (char)(0x80 | (cp >> 6 & 0x3F)), u8 += (char)(0x80 | (cp & 0x3F));
+        } else
+            u8 += e;  // (\\ \" \/)
+    }
+    int n = MultiByteToWideChar(CP_UTF8, 0, u8.data(), (int)u8.size(), nullptr, 0);
+    std::wstring w(n > 0 ? n : 0, L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, u8.data(), (int)u8.size(), w.data(), n);
+    return w;
+}
+
+// Where the browsers save downloads, besides the Downloads folder: many are set to the Desktop or another folder.
+// Chromium browsers keep it in each profile's Preferences ("download": {"default_directory": ...}), Firefox in
+// prefs.js. Only folders on fixed drives (a sleeping USB disk would freeze the dock); read again every 5 minutes.
+static std::vector<std::wstring> g_dlDirs;
+static DWORD g_dlDirsAt = 0;
+
+static const std::vector<std::wstring>& BrowserDownloadDirs() {
+    DWORD now = GetTickCount();
+    if (g_dlDirsAt && now - g_dlDirsAt < 5 * 60 * 1000) return g_dlDirs;
+    g_dlDirsAt = now ? now : 1;
+    g_dlDirs.clear();
+    std::wstring downloads = KnownFolderPath(FOLDERID_Downloads);
+    auto add = [&](std::wstring d) {
+        while (d.size() > 3 && (d.back() == L'\\' || d.back() == L'/')) d.pop_back();
+        if (d.size() < 3 || d[1] != L':' || EqI(d, downloads)) return;
+        wchar_t root[4] = {d[0], L':', L'\\', 0};
+        if (GetDriveTypeW(root) != DRIVE_FIXED) return;
+        DWORD a = GetFileAttributesW(d.c_str());
+        if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) return;
+        if (std::none_of(g_dlDirs.begin(), g_dlDirs.end(), [&](const std::wstring& o) { return EqI(o, d); }) && g_dlDirs.size() < 12)
+            g_dlDirs.push_back(d);
+    };
+    auto chromium = [&](const std::wstring& prefs) {
+        std::string j = SmallFileText(prefs, 4 << 20);
+        size_t at = j.find("\"download\":{");
+        if (at == std::string::npos) return;
+        size_t end = j.find('}', at);  // (only inside that block: "savefile" has its own default_directory)
+        add(QuotedAfter(j.substr(at, end == std::string::npos ? std::string::npos : end - at), 0, "\"default_directory\":\""));
+    };
+    std::wstring local = KnownFolderPath(FOLDERID_LocalAppData), roaming = KnownFolderPath(FOLDERID_RoamingAppData);
+    const wchar_t* userData[] = {L"\\Google\\Chrome\\User Data", L"\\Microsoft\\Edge\\User Data",
+                                 L"\\BraveSoftware\\Brave-Browser\\User Data", L"\\Vivaldi\\User Data",
+                                 L"\\Chromium\\User Data"};
+    for (auto u : userData) {
+        if (local.empty()) break;
+        std::wstring base = local + u;
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileExW((base + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        int profiles = 0;  // (profiles read; the folder holds many other entries)
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            if (wcscmp(fd.cFileName, L"Default") && wcsncmp(fd.cFileName, L"Profile ", 8)) continue;
+            chromium(base + L"\\" + fd.cFileName + L"\\Preferences");
+            profiles++;
+        } while (profiles < 8 && FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (!roaming.empty()) {
+        for (auto o : {L"\\Opera Software\\Opera Stable", L"\\Opera Software\\Opera GX Stable"})
+            chromium(roaming + o + L"\\Preferences");
+        std::wstring ff = roaming + L"\\Mozilla\\Firefox\\Profiles";
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileExW((ff + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+        if (h != INVALID_HANDLE_VALUE) {
+            int profiles = 0;
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
+                std::string js = SmallFileText(ff + L"\\" + fd.cFileName + L"\\prefs.js", 2 << 20);
+                add(QuotedAfter(js, 0, "\"browser.download.dir\", \""));
+                profiles++;
+            } while (profiles < 8 && FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+    }
+    return g_dlDirs;
 }
 
 // Newest first, each file once, at most kRecentMax.
@@ -7625,38 +8594,62 @@ static void FinishRecent() {
     g_recent = std::move(out);
 }
 
+// Everything's answer comes in pages of kRecentPage files, newest first; another page is asked while fewer than
+// kRecentMax marked files were found (a PC with games updating can change thousands of files a day).
+constexpr DWORD kRecentPage = 1500, kRecentPages = 4;
+constexpr UINT_PTR TIMER_RECENT_PAGE = 47;
+static DWORD g_recentOffset = 0, g_recentNext = 0, g_recentAskedAt = 0;
+static int g_recentMarked = 0;
+static bool g_recentWaiting = false;  // Everything's answer still to come (the tab says "Searching…", not "Nothing")
+
+static bool AskEverythingRecent(DWORD offset) {
+    HWND ev = g_set.fileSearch == L"everything" ? FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION", nullptr) : nullptr;
+    if (!ev) return false;
+    // EVERYTHING_IPC_QUERY2W: reply window, reply id, search flags, offset, max results, request
+    // flags (full path 0x4, date modified 0x40, attributes 0x100), sort (date modified, newest first).
+    // Left out: system and app folders, and game libraries (their updates fill the newest files).
+    const wchar_t* search =
+        L"file: dm:last30days !\\AppData\\ !\\Windows\\ !\\$Recycle.Bin\\ !\\ProgramData\\ "
+        L"!\"\\Program Files\" !\\node_modules\\ !\\.git\\ "
+        L"!\\steamapps\\ !\"\\Riot Games\\\" !\"\\Epic Games\\\" !\\XboxGames\\ !\\WindowsApps\\ !\"\\EA Games\\\" "
+        L"!\\Battle.net\\ !\"\\Ubisoft Game Launcher\\\" !\"\\GOG Games\\\" !\"\\GOG Galaxy\\\" !\"\\Rockstar Games\\\"";
+    size_t len = wcslen(search);
+    std::vector<BYTE> buf(sizeof(DWORD) * 7 + (len + 1) * sizeof(WCHAR));
+    DWORD* p = (DWORD*)buf.data();
+    p[0] = (DWORD)(UINT_PTR)g_start.hwnd;
+    p[1] = (DWORD)kEverythingRecentReply;
+    p[2] = 0;
+    p[3] = offset;
+    p[4] = kRecentPage;
+    p[5] = 0x4 | 0x40 | 0x100;
+    p[6] = 14;  // EVERYTHING_SORT_DATE_MODIFIED_DESCENDING
+    memcpy(buf.data() + sizeof(DWORD) * 7, search, (len + 1) * sizeof(WCHAR));
+    COPYDATASTRUCT cds = {18 /* EVERYTHING_IPC_COPYDATA_QUERY2W */, (DWORD)buf.size(), buf.data()};
+    DWORD_PTR result = 0;
+    g_recentOffset = offset;
+    g_recentAskedAt = GetTickCount();
+    if (SendMessageTimeoutW(ev, WM_COPYDATA, (WPARAM)g_start.hwnd, (LPARAM)&cds, SMTO_ABORTIFHUNG, 500, &result) && result)
+        return g_recentWaiting = true;  // the answer comes as WM_COPYDATA (OnEverythingRecentReply)
+    Wh_Log(L"downloads: Everything didn't take the query");
+    return false;
+}
+
 static void LoadRecent() {
     g_recent.clear();
     g_recentLoaded = true;
+    g_recentMarked = 0;
+    g_recentWaiting = false;
+    g_recentScanEnd = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
     // Everything in the Downloads folder (many browsers and apps don't mark their files)...
-    LoadRecentFromDownloads();
-    // ...plus files with the "from the internet" mark anywhere else (Everything's answer adds them).
-    HWND ev = g_set.fileSearch == L"everything" ? FindWindowW(L"EVERYTHING_TASKBAR_NOTIFICATION", nullptr) : nullptr;
-    if (ev) {
-        // EVERYTHING_IPC_QUERY2W: reply window, reply id, search flags, offset, max results, request
-        // flags (full path 0x4, date modified 0x40, attributes 0x100), sort (date modified, newest first).
-        const wchar_t* search =
-            L"file: dm:last30days !\\AppData\\ !\\Windows\\ !\\$Recycle.Bin\\ !\\ProgramData\\ "
-            L"!\"\\Program Files\" !\\node_modules\\ !\\.git\\";
-        size_t len = wcslen(search);
-        std::vector<BYTE> buf(sizeof(DWORD) * 7 + (len + 1) * sizeof(WCHAR));
-        DWORD* p = (DWORD*)buf.data();
-        p[0] = (DWORD)(UINT_PTR)g_start.hwnd;
-        p[1] = (DWORD)kEverythingRecentReply;
-        p[2] = 0;
-        p[3] = 0;
-        p[4] = 1500;
-        p[5] = 0x4 | 0x40 | 0x100;
-        p[6] = 14;  // EVERYTHING_SORT_DATE_MODIFIED_DESCENDING
-        memcpy(buf.data() + sizeof(DWORD) * 7, search, (len + 1) * sizeof(WCHAR));
-        COPYDATASTRUCT cds = {18 /* EVERYTHING_IPC_COPYDATA_QUERY2W */, (DWORD)buf.size(), buf.data()};
-        DWORD_PTR result = 0;
-        if (SendMessageTimeoutW(ev, WM_COPYDATA, (WPARAM)g_start.hwnd, (LPARAM)&cds, SMTO_ABORTIFHUNG, 500, &result) &&
-            result)
-            return;  // the answer comes as WM_COPYDATA (OnEverythingRecentReply)
-        Wh_Log(L"downloads: Everything didn't take the query");
-    }
+    LoadRecentFromFolder(KnownFolderPath(FOLDERID_Downloads), false);
+    // ...the marked files on the Desktop and where the browsers save...
+    std::wstring desk = KnownFolderPath(FOLDERID_Desktop);
+    if (!desk.empty()) LoadRecentFromFolder(desk, true);
+    for (auto& d : BrowserDownloadDirs())
+        if (!EqI(d, desk)) LoadRecentFromFolder(d, true);
     FinishRecent();
+    // ...plus files with the "from the internet" mark anywhere else (Everything's answer adds them).
+    AskEverythingRecent(0);
 }
 
 static void OnEverythingRecentReply(const COPYDATASTRUCT* cds) {
@@ -7665,7 +8658,9 @@ static void OnEverythingRecentReply(const COPYDATASTRUCT* cds) {
     if (!cds->lpData || cds->cbData < sizeof(DWORD) * 5) return;
     const BYTE* base = (const BYTE*)cds->lpData;
     const DWORD* list = (const DWORD*)base;
-    DWORD num = list[1], flags = list[3];
+    DWORD total = list[0], num = list[1], offset = list[2], flags = list[3];
+    if (offset != g_recentOffset || !g_recentWaiting) return;  // (an answer to an earlier opening of the tab)
+    g_recentWaiting = false;
     if (flags != (0x4 | 0x40 | 0x100)) {
         Wh_Log(L"downloads: unexpected reply flags %X", flags);
         FinishRecent();
@@ -7677,12 +8672,16 @@ static void OnEverythingRecentReply(const COPYDATASTRUCT* cds) {
     // (Any process of this user can send this message: offsets are checked as integers.)
     size_t numItems = std::min<size_t>(num, (cds->cbData - sizeof(DWORD) * 5) / sizeof(Item2));
     int checked = 0, marked = 0;
+    bool cut = false;
     // The checks below run on the UI thread: stop after a short while, and only look at fixed drives
     // (a sleeping USB disk or a slow network share would freeze the dock).
     auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
     BYTE fixedDrives[26] = {};  // 0 unknown, 1 fixed, 2 other
-    for (size_t i = 0; i < numItems && marked < (int)kRecentMax; i++) {
-        if (std::chrono::steady_clock::now() > deadline) break;
+    for (size_t i = 0; i < numItems && g_recentMarked + marked < (int)kRecentMax; i++) {
+        if (std::chrono::steady_clock::now() > deadline) {
+            cut = true;
+            break;
+        }
         DWORD off = items[i].dataOffset;
         if (off > cds->cbData || cds->cbData - off < sizeof(DWORD)) break;
         const BYTE* d = base + off;
@@ -7713,8 +8712,19 @@ static void OnEverythingRecentReply(const COPYDATASTRUCT* cds) {
             marked++;
         }
     }
+    g_recentMarked += marked;
     FinishRecent();
-    Wh_Log(L"downloads: %u files from Everything, %d checked, %d marked, %zu shown", num, checked, marked, g_recent.size());
+    Wh_Log(L"downloads: Everything's files %u to %u of %u: %d checked, %d marked, %zu shown", offset + 1, offset + num, total,
+           checked, marked, g_recent.size());
+    // Fewer than kRecentMax found and more files there: the next page (not after a cut, which left files unchecked),
+    // asked from a timer, not from inside this answer. The list is drawn again once, when it is complete.
+    if (!cut && g_recentMarked < (int)kRecentMax && num == kRecentPage && offset + num < total &&
+        offset + num < kRecentPage * kRecentPages) {
+        g_recentNext = offset + num;
+        g_recentWaiting = true;
+        SetTimer(g_start.hwnd, TIMER_RECENT_PAGE, 1, nullptr);
+        return;
+    }
     if (g_start.open) RenderStart();
 }
 
@@ -7883,8 +8893,12 @@ static void UpdateSearch() {
         std::stable_sort(found.begin(), found.end(), [](auto& x, auto& y) { return x.first > y.first; });
         LoadSettingsItems();
         std::vector<std::pair<int, StartItem*>> sf;
-        for (auto& st : g_settingsItems)
+        // (the classic panels that have a page in Settings: only if asked for; their words find that page)
+        bool classic = CfgInt(L"classicSettings") != 0;
+        for (auto& st : g_settingsItems) {
+            if (!classic && (st.launch == L"appwiz.cpl" || st.launch == L"mmsys.cpl" || st.launch == L"powercfg.cpl")) continue;
             if (int sc = ItemScore(st, q)) sf.push_back({sc, &st});
+        }
         std::stable_sort(sf.begin(), sf.end(), [](auto& x, auto& y) { return x.first > y.first; });
         for (size_t i = 0; i < sf.size() && i < 3; i++) g_start.setHits.push_back(sf[i].second);
         // (with Windows' settings found, fewer apps: they must not push them off the list)
@@ -7963,8 +8977,14 @@ static void CloseStart(bool animate) {
 static void LaunchItem(const StartItem& it) {
     if (!it.file) NoteUsage(it.launch);
     std::wstring target = it.file ? NativePath(it.launch) : it.launch;
+    // A Control Panel item from a 32-bit process opens the 32-bit Control Panel, which lacks some (firewall.cpl).
+    wchar_t win[MAX_PATH];
+    if (IsWow64() && it.setting && !_wcsicmp(PathFindExtensionW(target.c_str()), L".cpl") && GetWindowsDirectoryW(win, MAX_PATH)) {
+        ShellExecuteW(nullptr, L"open", (std::wstring(win) + L"\\Sysnative\\control.exe").c_str(), target.c_str(), nullptr, SW_SHOWNORMAL);
+        return;
+    }
     // (a classic tool, .cpl or .msc, opens with its own default verb)
-    ShellExecuteW(nullptr, it.setting ? nullptr : L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    OpenNative(target, it.setting ? nullptr : L"open");
 }
 
 // Safe mode has no item of its own: "Restart to advanced options" (shutdown /r /o) reaches it through Windows'
@@ -8055,10 +9075,20 @@ static bool g_iconLoadedThisFrame = false;
 static std::unordered_map<std::wstring, ComPtr<IWICBitmapSource>> g_startIcons;
 static std::unordered_set<std::wstring> g_startIconAsked;
 
-static void RequestStartIcon(const std::wstring& launch) {
+// Files whose icon can name another file, even on another computer: a downloaded one shows its type's icon.
+static bool IconFromInside(const std::wstring& path) {
+    const wchar_t* e = PathFindExtensionW(path.c_str());
+    for (const wchar_t* x : {L".lnk", L".url", L".website", L".library-ms", L".searchconnector-ms", L".scf", L".theme", L".themepack",
+                             L".deskthemepack", L".ini"})
+        if (!_wcsicmp(e, x)) return true;
+    return false;
+}
+
+static void RequestStartIcon(const std::wstring& launch, bool fromOutside = false) {
     IconJob job;
     job.key = L"#start:" + launch;
     job.lnk = launch;
+    job.byType = fromOutside && IconFromInside(launch);
     job.size = 64;
     AcquireSRWLockExclusive(&g_iconLock);
     if (!g_iconThread && !g_iconStop) g_iconThread = CreateThread(nullptr, 0, IconThread, nullptr, 0, nullptr);
@@ -8073,7 +9103,7 @@ static ID2D1Bitmap* StartIcon(StartItem& it) {
     if (f != g_start.bmps.end()) return f->second.Get();
     auto c = g_startIcons.find(key);
     if (c == g_startIcons.end()) {
-        if (g_startIconAsked.insert(key).second) RequestStartIcon(key);
+        if (g_startIconAsked.insert(key).second) RequestStartIcon(key, it.file);  // (files: downloads, found files)
         return nullptr;
     }
     ComPtr<ID2D1Bitmap> bmp;
@@ -8310,7 +9340,7 @@ static void RenderStartFrame() {
             float rr = (ir.right - ir.left) * 0.27f;
             rt->FillRoundedRectangle(D2D1::RoundedRect(ir, rr, rr), cardHi.Get());
             ComPtr<IDWriteTextFormat> gf;
-            g_dw->CreateTextFormat(L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+            g_dw->CreateTextFormat(GlyphFont(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
                                    DWRITE_FONT_STRETCH_NORMAL, (ir.bottom - ir.top) * 0.55f, g_locale, &gf);
             if (gf) {
                 gf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
@@ -8402,7 +9432,9 @@ static void RenderStartFrame() {
         }
         rt->PopAxisAlignedClip();
         if (list.empty() && s.tab == 2 && g_recentLoaded) {
-            const wchar_t* hint = Tr(S_NoRecent);
+            // (Everything still answering: not "nothing" yet; an answer that never comes stops saying so after 3 s)
+            bool searching = g_recentWaiting && GetTickCount() - g_recentAskedAt < 3000;
+            const wchar_t* hint = searching ? L2(L"Procurando…", L"Searching…") : Tr(S_NoRecent);
             rt->DrawTextW(hint, (UINT32)wcslen(hint), s.small.Get(), D2D1::RectF(pad, gridTop, W - pad, gridTop + SS(40)), sub.Get());
         }
         if (s.tab == 3) {
@@ -8743,7 +9775,7 @@ void ToggleStart(Dock& d) {
                            DWRITE_FONT_STRETCH_NORMAL, SS(14.5f), g_locale, &s.font);
     g_dw->CreateTextFormat(L"Segoe UI Variable Text", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
                            DWRITE_FONT_STRETCH_NORMAL, SS(12.5f), g_locale, &s.small);
-    g_dw->CreateTextFormat(L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+    g_dw->CreateTextFormat(GlyphFont(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
                            DWRITE_FONT_STRETCH_NORMAL, SS(16), g_locale, &s.glyphs);
     for (auto* f : {s.font.Get(), s.small.Get(), s.glyphs.Get(), s.big.Get(), s.head.Get()}) {
         if (!f) continue;
@@ -9254,6 +10286,10 @@ LRESULT CALLBACK StartProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 KillTimer(hwnd, TIMER_SEARCH);
                 QueryEverything();
                 RenderStart();
+            } else if (wp == TIMER_RECENT_PAGE) {
+                KillTimer(hwnd, TIMER_RECENT_PAGE);
+                g_recentWaiting = false;
+                if (!AskEverythingRecent(g_recentNext) && g_start.open) RenderStart();
             }
             return 0;
         case WM_COPYDATA: {
@@ -9294,6 +10330,7 @@ LRESULT CALLBACK StartProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     s.pinDrag.cur = (int)(s.rows[r].item - &g_startPins.front());
                     s.pinDrag.sx = x;
                     s.pinDrag.sy = y;
+                    s.pinDrag.at = GetTickCount();
                     SetCapture(hwnd);
                 }
                 return 0;
@@ -9360,7 +10397,9 @@ LRESULT CALLBACK StartProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (s.pinDrag.down) {
                 int x = GET_X_LPARAM(lp), y = GET_Y_LPARAM(lp);
-                if (!s.pinDrag.active && (abs(x - s.pinDrag.sx) > 6 || abs(y - s.pinDrag.sy) > 6)) s.pinDrag.active = true;
+                // (a quick click with the mouse still moving isn't a drag: issue #6, clicks lost when moving fast)
+                if (!s.pinDrag.active && (abs(x - s.pinDrag.sx) > 6 || abs(y - s.pinDrag.sy) > 6) && GetTickCount() - s.pinDrag.at >= 150)
+                    s.pinDrag.active = true;
                 if (s.pinDrag.active) {
                     // Over another pinned app: the dragged one takes its place (the others shift).
                     int r = StartRowAt(x, y);
@@ -9690,6 +10729,8 @@ LRESULT CALLBACK StartProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 constexpr UINT WM_APP_WINKEY = WM_APP + 6;  // sent by the explorer.exe part; returns the open Start window
 constexpr UINT WM_APP_WINN = WM_APP + 13;   // sent by the explorer.exe part: Win+N
+constexpr UINT WM_APP_PROG_STATE = WM_APP + 24;  // posted by the explorer.exe part: wParam a window, lParam its TBPFLAG
+constexpr UINT WM_APP_PROG_VALUE = WM_APP + 25;  // posted by the explorer.exe part: wParam a window, lParam its progress
 DWORD g_lastWinAlone = 0;                   // last Windows key press (Windows' search box takes the focus briefly)
 
 // Windows moving between monitors (only matters for "only this monitor's windows"): the shell sends
@@ -9963,10 +11004,15 @@ static int DaysIn(int y, int m) {
     return m == 2 && leap ? 29 : n[m - 1];
 }
 
+static void PanelZones(float& y);
+static void PanelTimer(float& y);
 static float PanelClock(float y) {
     const SYSTEMTIME& now = g_stat.now;
     y += FText(g_stat.time, g_fly.fBig.Get(), kFlyPad, y, 300, 0, FInk());
-    y += FText(g_stat.dateLong, g_fly.fSmall.Get(), kFlyPad, y + 2, kFlyW - kFlyPad * 2, 0, FSub()) + 2;
+    y += FText(g_stat.dateLong, g_fly.fSmall.Get(), kFlyPad, y + 2, kFlyW - kFlyPad * 2, 0, FSub()) + 8;
+    PanelZones(y);
+    FSep(y);
+    PanelTimer(y);
     FSep(y);
 
     int ym = now.wYear * 12 + (now.wMonth - 1) + g_fly.month;
@@ -11319,6 +12365,22 @@ struct DlJob {
 };
 std::vector<std::unique_ptr<DlJob>> g_dl;
 int g_dlNext = 1;
+
+// In order of urgency. Music and the microphone aren't here: where they show is their own settings' (Player and
+// "Microphone and camera in use", Settings › Items), which can keep them off a dock or off a screen. The timer
+// only when the clock isn't on the docks (the clock shows it already).
+static std::vector<NowItem> NowList() {
+    std::vector<NowItem> l;
+    if (g_timer.kind && !(StatOn(StClock) && (g_set.statPlace[StClock] & PlDock)))
+        l.push_back({TimerText(), L"M12 8v5l3 2 M12 4a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M10 2h4", StClock});
+    for (auto& j : g_dl)
+        if (j->phase == DlRun && !j->finished) {
+            int p = j->pct;
+            l.push_back({p >= 0 ? std::to_wstring(p) + L"%" : std::wstring(L2(L"Baixando", L"Downloading")), L"M12 4v11 M7 11l5 5 5-5 M5 20h14", StShelf});
+            break;
+        }
+    return l;
+}
 constexpr UINT WM_APP_DL = WM_APP + 22;
 static float FChip(float x, float y, const std::wstring& label, bool on, std::function<void()> fn);
 static float FWrapText(const std::wstring& s, float x, float top, float w, float maxH, D2D1_COLOR_F c);
@@ -12494,6 +13556,24 @@ static void ShelfOpenFor(Dock& d) {
     g_fly.noFocus = false;
 }
 
+static void BinRecycle(std::vector<std::wstring> paths);
+static std::vector<std::wstring> DropPaths(IDataObject* o) {
+    std::vector<std::wstring> out;
+    FORMATETC fe = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+    STGMEDIUM sm = {};
+    if (FAILED(o->GetData(&fe, &sm))) return out;
+    if (HDROP hd = (HDROP)GlobalLock(sm.hGlobal)) {
+        UINT n = DragQueryFileW(hd, 0xFFFFFFFF, nullptr, 0);
+        for (UINT i = 0; i < n; i++) {
+            wchar_t f[MAX_PATH * 2];
+            if (DragQueryFileW(hd, i, f, ARRAYSIZE(f))) out.push_back(f);
+        }
+        GlobalUnlock(sm.hGlobal);
+    }
+    ReleaseStgMedium(&sm);
+    return out;
+}
+
 class ShelfDrop final : public IDropTarget {
     LONG ref_ = 1;
     HWND hwnd_;
@@ -12540,19 +13620,30 @@ class ShelfDrop final : public IDropTarget {
         return L"";
     }
     bool link_ = false;
+    bool files_ = false, bin_ = false;  // bin_: over the Recycle Bin's icon on the dock
+    bool OverBin(POINTL pt) {
+        if (!dock_ || !files_) return false;
+        D2D1_POINT_2F q = ScreenToDock(*dock_, POINT{pt.x, pt.y});
+        int e = ElemAt(*dock_, q.x, q.y);
+        return e >= 0 && dock_->elems[e].app < (int)g_apps.size() && g_apps[dock_->elems[e].app].bin;
+    }
+    static DWORD BinEffect(DWORD allowed) { return (allowed & DROPEFFECT_MOVE) ? DROPEFFECT_MOVE : DROPEFFECT_NONE; }
     STDMETHODIMP DragEnter(IDataObject* o, DWORD, POINTL pt, DWORD* e) override {
         FORMATETC fe = {CF_HDROP, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
         bool files = o && o->QueryGetData(&fe) == S_OK;
+        files_ = files;
+        bin_ = OverBin(pt);
         link_ = !files && o && !LinkOf(o).empty();
-        ok_ = g_set.shelfPlace != 0 && !g_shelfUi.draggingOut && (files || link_);
+        ok_ = g_set.shelfPlace != 0 && !g_shelfUi.draggingOut && (files || link_) && (dock_ || g_fly.kind != StFolder);
         // A file: the shelf only keeps where it is (the source mustn't think it was copied). A link is copied.
         eff_ = !ok_ ? DROPEFFECT_NONE
                : link_ ? ((*e & DROPEFFECT_COPY) ? DROPEFFECT_COPY : (*e & DROPEFFECT_LINK) ? DROPEFFECT_LINK : DROPEFFECT_NONE)
                : (*e & DROPEFFECT_LINK) ? DROPEFFECT_LINK : (*e & DROPEFFECT_COPY) ? DROPEFFECT_COPY : DROPEFFECT_NONE;
+        if (bin_) eff_ = BinEffect(*e);
         *e = eff_;
         POINT p = {pt.x, pt.y};
         if (helper_) helper_->DragEnter(hwnd_, o, &p, *e);
-        if (ok_) {
+        if (ok_ && !bin_) {
             if (dock_) {
                 ShelfOpenFor(*dock_);
             } else {
@@ -12563,7 +13654,14 @@ class ShelfDrop final : public IDropTarget {
         return S_OK;
     }
     STDMETHODIMP DragOver(DWORD, POINTL pt, DWORD* e) override {
-        *e = eff_;
+        bool was = bin_;
+        bin_ = OverBin(pt);
+        if (bin_) {
+            *e = BinEffect(*e);
+        } else {
+            if (was && ok_ && dock_) ShelfOpenFor(*dock_);  // (off the bin, onto the rest of the dock)
+            *e = eff_;
+        }
         POINT p = {pt.x, pt.y};
         if (helper_) helper_->DragOver(&p, *e);
         return S_OK;
@@ -12578,6 +13676,16 @@ class ShelfDrop final : public IDropTarget {
     }
     STDMETHODIMP Drop(IDataObject* o, DWORD, POINTL pt, DWORD* e) override {
         POINT p = {pt.x, pt.y};
+        if (OverBin(pt)) {
+            // Nimbus recycles them itself; the source is told nothing moved, so it deletes nothing. (Only
+            // what the source lets be moved: not from inside a zip, a phone or a read-only place.)
+            DWORD allowed = *e;
+            if (helper_) helper_->Drop(o, &p, BinEffect(allowed));
+            *e = DROPEFFECT_NONE;
+            bin_ = false;
+            if (o && (allowed & DROPEFFECT_MOVE)) BinRecycle(DropPaths(o));
+            return S_OK;
+        }
         if (helper_) helper_->Drop(o, &p, eff_);
         *e = eff_;
         g_shelfUi.over = false;
@@ -12655,6 +13763,105 @@ static void ShelfRemoveButton(float cx, float cy, const std::wstring& path) {
     });
 }
 
+// ---- Clipboard history on the shelf (optional): the last texts copied, read from Windows' own history (Win+V) when
+// the shelf opens; only with that history on, kept in memory only. Windows leaves out what a password manager marks. ----
+struct ClipState {
+    SRWLOCK lock = SRWLOCK_INIT;
+    bool busy = false, read = false;
+    int status = -1;  // -1 not read, 0 ok, 1 Windows' history off, 2 refused
+    std::vector<std::wstring> texts;
+} g_clip;
+static DWORD WINAPI ClipWorker(LPVOID) {
+    int st = 2;
+    std::vector<std::wstring> texts;
+    try {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        using namespace winrt::Windows::ApplicationModel::DataTransfer;
+        if (!Clipboard::IsHistoryEnabled()) st = 1;
+        else {
+            auto r = Clipboard::GetHistoryItemsAsync().get();
+            if (r.Status() == ClipboardHistoryItemsResultStatus::Success) {
+                st = 0;
+                for (auto const& it : r.Items()) {
+                    if (texts.size() >= 6) break;
+                    auto c = it.Content();
+                    if (!c.Contains(StandardDataFormats::Text())) continue;
+                    std::wstring t(c.GetTextAsync().get());
+                    if (!t.empty() && std::find(texts.begin(), texts.end(), t) == texts.end()) texts.push_back(t);
+                }
+            } else if (r.Status() == ClipboardHistoryItemsResultStatus::ClipboardHistoryDisabled) {
+                st = 1;
+            }
+        }
+    } catch (...) {
+    }
+    winrt::uninit_apartment();
+    AcquireSRWLockExclusive(&g_clip.lock);
+    g_clip.status = st;
+    g_clip.texts = std::move(texts);
+    g_clip.busy = false;
+    g_clip.read = true;
+    ReleaseSRWLockExclusive(&g_clip.lock);
+    PostMessageW(g_msgWnd, WM_APP_STATUS, StShelf, 0);  // (the panel draws again)
+    return 0;
+}
+// When the shelf opens (Nimbus is in front then: Windows only gives the history to the app in front).
+static void ClipRead() {
+    if (!CfgInt(L"clipHistory")) return;
+    AcquireSRWLockExclusive(&g_clip.lock);
+    bool start = !g_clip.busy;
+    g_clip.busy = true;
+    ReleaseSRWLockExclusive(&g_clip.lock);
+    if (!start) return;
+    if (HANDLE t = CreateThread(nullptr, 0, ClipWorker, nullptr, 0, nullptr)) CloseHandle(t);
+    else {
+        AcquireSRWLockExclusive(&g_clip.lock);
+        g_clip.busy = false;
+        ReleaseSRWLockExclusive(&g_clip.lock);
+    }
+}
+static bool CopyToClipboard(const std::wstring& t);
+static void QuickShow(const std::wstring& t);
+static std::wstring OneLine(const std::wstring& s);
+static void FSectionHead(float& y, const wchar_t* title, const std::wstring& note, std::function<void()> more = nullptr);
+static float PanelClip(float y) {
+    if (!CfgInt(L"clipHistory")) return y;
+    AcquireSRWLockShared(&g_clip.lock);
+    int st = g_clip.status;
+    auto texts = g_clip.texts;
+    ReleaseSRWLockShared(&g_clip.lock);
+    FSectionHead(y, L2(L"Copiados", L"Copied"), L"");
+    if (st == 1) {
+        FText(L2(L"O histórico da área de transferência do Windows está desligado.", L"Windows' clipboard history is off."), g_fly.fSmall.Get(),
+              kFlyPad, y, kFlyW - kFlyPad * 2, 0, FSub());
+        y += 22;
+        FLink(y, L2(L"Ligar nas Configurações", L"Turn it on in Settings"), [] {
+            CloseFlyout();
+            OpenUri(L"ms-settings:clipboard");
+        });
+        return y + 6;
+    }
+    if (texts.empty()) {
+        FText(st == 2 ? L2(L"O Windows não deixou ler o histórico agora.", L"Windows didn't let Nimbus read the history now.")
+                      : st < 0 ? L2(L"Lendo…", L"Reading…")
+                               : L2(L"Nada copiado ainda.", L"Nothing copied yet."),
+              g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 0, FSub());
+        return y + 28;
+    }
+    for (auto& t : texts) {
+        D2D1_RECT_F r = D2D1::RectF(kFlyPad - 8, y, kFlyW - kFlyPad + 8, y + 32);
+        if (FHot(r)) FFill(r, 8, FHov());
+        FText(OneLine(t), g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 32, FInk());
+        FHitAdd(r, [t] {  // (copied again: it goes to the top of the history, ready for Ctrl+V)
+            CopyToClipboard(t);
+            CloseFlyout();
+            QuickShow(L2(L"Copiado", L"Copied"));
+        });
+        y += 32;
+    }
+    return y + 6;
+}
+
 static float PanelShelf(float y) {
     // Right-click on the panel itself: paste, clear.
     {
@@ -12714,6 +13921,7 @@ static float PanelShelf(float y) {
         }
     }
     y = PanelDownloads(y);
+    y = PanelClip(y);
     D2D1_RECT_F dz = D2D1::RectF(kFlyPad, y, kFlyW - kFlyPad, y + 50);
     bool over = g_shelfUi.over;
     if (over) FFill(dz, 12, FHov());
@@ -12733,6 +13941,485 @@ static float PanelShelf(float y) {
           DWRITE_TEXT_ALIGNMENT_TRAILING);
     y += 20;
     return y;
+}
+
+// ---- A folder pinned on the dock, and the Recycle Bin ----
+// A folder opens as a panel above its icon, in the shelf's look: its newest items, each one opened with a
+// click or dragged out (copied or moved as File Explorer would). The Recycle Bin on the dock shows full or
+// empty, takes files dropped on it (with "Undo" for a while), and empties only after a second click.
+
+constexpr size_t kFolderMax = 15;
+struct FolderUi {
+    std::wstring key, path, name;
+    std::vector<ShelfItem> items;
+    size_t more = 0;   // items past the ones shown
+    float anchor = 0;  // its icon's middle along the dock (dock space)
+} g_folderUi;
+
+static bool FolderShows(const std::wstring& key) { return g_fly.open && g_fly.kind == StFolder && g_folderUi.key == key; }
+
+static void FolderLoad() {
+    auto& u = g_folderUi;
+    u.items.clear();
+    u.more = 0;
+    struct Found {
+        std::wstring path;
+        ULONGLONG t;
+    };
+    std::vector<Found> all;
+    std::wstring base = u.path;
+    if (!base.empty() && base.back() != L'\\') base += L'\\';
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW((base + L"*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+            if (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
+            // (newest first: when it came into the folder, or when it last changed)
+            ULONGLONG c = ((ULONGLONG)fd.ftCreationTime.dwHighDateTime << 32) | fd.ftCreationTime.dwLowDateTime;
+            ULONGLONG w = ((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
+            all.push_back({base + fd.cFileName, std::max(c, w)});
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::sort(all.begin(), all.end(), [](const Found& a, const Found& b) { return a.t > b.t; });
+    size_t n = std::min(all.size(), kFolderMax);
+    for (size_t i = 0; i < n; i++) {
+        ShelfItem it;
+        it.path = all[i].path;
+        ShelfFill(it);
+        u.items.push_back(std::move(it));
+    }
+    u.more = all.size() - n;
+}
+
+static void FolderOpen(Dock& d, const App& a) {
+    auto& u = g_folderUi;
+    u.key = a.key;
+    u.path = a.folder;
+    u.name = a.label.empty() ? std::wstring(PathFindFileNameW(a.folder.c_str())) : a.label;
+    for (auto& el : d.elems)
+        if (el.app >= 0 && el.app < (int)g_apps.size() && g_apps[el.app].key == a.key) u.anchor = el.x + el.w / 2;
+    CloseFlyout();
+    OpenFlyout(d, StFolder, false);
+}
+
+static void BinRecycle(std::vector<std::wstring> paths);
+
+static void FolderDragOut(const std::wstring& path) {
+    ComPtr<IDataObject> obj = ShelfDataObject(path);
+    if (!obj) return;
+    DWORD eff = 0;
+    g_shelfUi.draggingOut = true;  // (so the panel doesn't take it back)
+    HRESULT hr = SHDoDragDrop(g_fly.hwnd, obj.Get(), nullptr, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK, &eff);
+    g_shelfUi.draggingOut = false;
+    Wh_Log(L"folder: dragged out (hr=0x%08lx effect=%lu)", (unsigned long)hr, eff);
+    SetTimer(g_fly.hwnd, TIMER_FLY_SHELF, 1500, nullptr);  // (a move by Explorer may finish a moment later)
+}
+
+static void FolderItemMenu(const std::wstring& path) {
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, 1, L2(L"Abrir", L"Open"));
+    AppendMenuW(m, MF_STRING, 2, L2(L"Mostrar na pasta", L"Show in folder"));
+    AppendMenuW(m, MF_STRING, 3, L2(L"Copiar", L"Copy"));
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, 4, L2(L"Mandar pra lixeira", L"Move to the Recycle Bin"));
+    POINT pt;
+    GetCursorPos(&pt);
+    int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_fly.hwnd, nullptr);
+    DestroyMenu(m);
+    if (cmd == 1) {
+        ShelfOpen(path);
+    } else if (cmd == 2) {
+        CloseFlyout();
+        std::wstring args = L"/select,\"" + path + L"\"";
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+    } else if (cmd == 3) {
+        if (ComPtr<IDataObject> obj = ShelfDataObject(path)) {
+            OleSetClipboard(obj.Get());
+            OleFlushClipboard();
+        }
+    } else if (cmd == 4) {
+        BinRecycle({path});
+    }
+}
+
+static float PanelFolder(float y) {
+    auto& u = g_folderUi;
+    std::wstring path = u.path;
+    auto openAll = [path] {
+        CloseFlyout();
+        ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    };
+    const wchar_t* openLabel = L2(L"Abrir no Explorador", L"Open in File Explorer");
+    float lw = TextSize(openLabel, g_fly.fSmall.Get()).width + 16;
+    float tw = std::min(TextSize(u.name, g_fly.fTitle.Get()).width + 4, kFlyW - kFlyPad * 2 - lw - 8);
+    FText(u.name, g_fly.fTitle.Get(), kFlyPad, y, tw, 22, FInk());
+    D2D1_RECT_F lr = D2D1::RectF(kFlyW - kFlyPad + 6 - lw, y - 2, kFlyW - kFlyPad + 6, y + 24);
+    if (FHot(lr)) FFill(lr, 7, FHov());
+    FText(openLabel, g_fly.fSmall.Get(), lr.left, lr.top, lw, 26, FHot(lr) ? FInk() : FCol(g_theme.text, 0.8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    FHitAdd(lr, openAll);
+    y += 22 + 12;
+    if (u.items.empty()) {
+        FText(PathExists(u.path) ? L2(L"Pasta vazia", L"Empty folder") : L2(L"A pasta não está aqui agora", L"The folder isn't here right now"),
+              g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 60, FSub(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        return y + 60;
+    }
+    float cw = (kFlyW - kFlyPad * 2 + 12) / 3, ch = 98;
+    for (size_t i = 0; i < u.items.size(); i++) {
+        auto& it = u.items[i];
+        float x = kFlyPad - 6 + (i % 3) * cw, top = y + (i / 3) * (ch + 4);
+        D2D1_RECT_F r = D2D1::RectF(x + 2, top, x + cw - 2, top + ch);
+        if (FHot(r)) FFill(r, 12, FHov());
+        FBmp(L"#folder:" + it.path, it.icon.Get(), (r.left + r.right) / 2, top + 30, 40);
+        FText(it.name, g_fly.fSmall.Get(), r.left + 6, top + 56, r.right - r.left - 12, 0, FInk(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        FText(it.sub, g_fly.fSmall.Get(), r.left + 6, top + 74, r.right - r.left - 12, 0, FSub(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        std::wstring p = it.path;
+        FlyHit h;
+        h.r = r;
+        h.click = [p] { ShelfOpen(p); };
+        h.button = [p](int b) {
+            if (b == 1) FolderItemMenu(p);
+        };
+        h.dragOut = [p](bool) { FolderDragOut(p); };
+        g_fly.hits.push_back(std::move(h));
+    }
+    y += ((u.items.size() + 2) / 3) * (ch + 4) + 2;
+    if (u.more) {
+        wchar_t b[96];
+        swprintf_s(b, L2(L"Mais %d no Explorador", L"%d more in File Explorer"), (int)u.more);
+        FLink(y, b, openAll);
+    }
+    return y;
+}
+
+// ---- The Recycle Bin ----
+
+constexpr UINT WM_APP_BIN_DONE = WM_APP + 26;   // lParam = BinBatch* (the receiver deletes it)
+constexpr UINT WM_APP_BIN_STATE = WM_APP + 27;  // wParam: 1 full, 0 empty
+
+struct BinBatch {
+    bool undo = false;                    // putting back what went in, rather than sending it
+    std::vector<std::wstring> asked;      // what was dropped
+    std::vector<std::wstring> names;      // what went in (where it was)
+    std::vector<std::wstring> inBin;      // ... and the file each one became in the bin ($R...)
+};
+volatile LONG g_binWork = 0;      // sends, put-backs and checks still running (the mod waits for them when it stops)
+volatile LONG g_binChecking = 0;  // (one check at a time)
+int g_binFull = -1;               // -1: not known yet
+struct {
+    int id = 0;
+    std::vector<std::wstring> names, inBin;
+} g_binUndo;  // the last files sent there from the dock, while they can be put back
+
+static void BinUndoFree() {
+    g_binUndo.inBin.clear();
+    g_binUndo.names.clear();
+}
+
+static bool BinPinned() {
+    return std::any_of(g_pins.begin(), g_pins.end(), [](const Pin& p) { return p.kind == L"lixeira"; });
+}
+
+static void PinsChanged() {
+    SavePins();
+    RebuildApps();
+    for (auto* d : g_docks) {
+        BuildElems(*d, true);
+        Invalidate(*d);
+    }
+}
+
+// Full or empty: looked at on a pool thread (a big bin takes a moment), every 3 s while it's on a dock.
+static void BinPoll() {
+    if (!BinPinned() || InterlockedCompareExchange(&g_binChecking, 1, 0)) return;
+    InterlockedIncrement(&g_binWork);
+    if (!TrySubmitThreadpoolCallback(
+            [](PTP_CALLBACK_INSTANCE, PVOID) WINAPI {
+                SHQUERYRBINFO q = {sizeof(q)};
+                bool full = SUCCEEDED(SHQueryRecycleBinW(nullptr, &q)) && q.i64NumItems > 0;
+                if (g_msgWnd) PostMessageW(g_msgWnd, WM_APP_BIN_STATE, full ? 1 : 0, 0);
+                InterlockedExchange(&g_binChecking, 0);
+                InterlockedDecrement(&g_binWork);
+            },
+            nullptr, nullptr)) {
+        InterlockedExchange(&g_binChecking, 0);
+        InterlockedDecrement(&g_binWork);
+    }
+}
+
+static void BinState(bool full) {
+    int now = full ? 1 : 0;
+    if (now == g_binFull) return;
+    bool first = g_binFull < 0;
+    g_binFull = now;
+    if (!first) ForgetAppIcon(L"pin:lixeira");  // (the shell gives the full or the empty one)
+}
+
+static void BinToggle() {
+    auto it = std::find_if(g_pins.begin(), g_pins.end(), [](const Pin& p) { return p.kind == L"lixeira"; });
+    if (it != g_pins.end()) g_pins.erase(it);
+    else g_pins.push_back({L"lixeira", L"lixeira"});
+    g_binFull = -1;
+    PinsChanged();
+    BinPoll();
+}
+
+static void FolderPick(Dock& d) {
+    static const CLSID clsidOpen = {0xdc1c5a9c, 0xe88a, 0x4dde, {0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7}};
+    static const IID iidOpen = {0xd57c7288, 0xd4ad, 0x4768, {0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60}};
+    static const GUID downloads = {0x374de290, 0x123f, 0x4565, {0x91, 0x64, 0x39, 0xc4, 0x92, 0x5e, 0x46, 0x7b}};
+    ComPtr<IFileOpenDialog> dlg;
+    if (FAILED(CoCreateInstance(clsidOpen, nullptr, CLSCTX_INPROC_SERVER, iidOpen, (void**)dlg.GetAddressOf())) || !dlg) return;
+    DWORD o = 0;
+    dlg->GetOptions(&o);
+    dlg->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dlg->SetTitle(L2(L"Escolha a pasta pra dock", L"Choose the folder for the dock"));
+    ComPtr<IShellItem> start;
+    if (SUCCEEDED(SHGetKnownFolderItem(downloads, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&start)))) dlg->SetDefaultFolder(start.Get());
+    if (FAILED(dlg->Show(d.content))) return;
+    ComPtr<IShellItem> pick;
+    PWSTR path = nullptr;
+    if (FAILED(dlg->GetResult(&pick)) || FAILED(pick->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return;
+    std::wstring p = path;
+    CoTaskMemFree(path);
+    if (std::none_of(g_pins.begin(), g_pins.end(), [&](const Pin& x) { return x.kind == L"pasta" && EqI(x.value, p); })) {
+        g_pins.push_back({L"pasta", p});
+        PinsChanged();
+    }
+}
+
+// What the copy engine sent to the bin, item by item (its place there, for "Undo").
+class BinSink final : public IFileOperationProgressSink {
+    LONG ref_ = 1;
+    BinBatch* b_;
+
+   public:
+    explicit BinSink(BinBatch* b) : b_(b) {}
+    STDMETHODIMP QueryInterface(REFIID riid, void** out) override {
+        static const IID iidSink = {0x04b0f1a7, 0x9490, 0x44bc, {0x96, 0xe1, 0x42, 0x96, 0xa3, 0x12, 0x52, 0xe2}};
+        if (riid == IID_IUnknown || riid == iidSink) {
+            *out = static_cast<IFileOperationProgressSink*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&ref_); }
+    STDMETHODIMP_(ULONG) Release() override {
+        LONG r = InterlockedDecrement(&ref_);
+        if (!r) delete this;
+        return r;
+    }
+    STDMETHODIMP StartOperations() override { return S_OK; }
+    STDMETHODIMP FinishOperations(HRESULT) override { return S_OK; }
+    STDMETHODIMP PreRenameItem(DWORD, IShellItem*, LPCWSTR) override { return S_OK; }
+    STDMETHODIMP PostRenameItem(DWORD, IShellItem*, LPCWSTR, HRESULT, IShellItem*) override { return S_OK; }
+    STDMETHODIMP PreMoveItem(DWORD, IShellItem*, IShellItem*, LPCWSTR) override { return S_OK; }
+    STDMETHODIMP PostMoveItem(DWORD, IShellItem*, IShellItem*, LPCWSTR, HRESULT, IShellItem*) override { return S_OK; }
+    STDMETHODIMP PreCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR) override { return S_OK; }
+    STDMETHODIMP PostCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR, HRESULT, IShellItem*) override { return S_OK; }
+    STDMETHODIMP PreDeleteItem(DWORD, IShellItem*) override { return S_OK; }
+    STDMETHODIMP PostDeleteItem(DWORD, IShellItem* item, HRESULT hr, IShellItem* created) override {
+        if (FAILED(hr) || !item || !created) return S_OK;  // (no created item: deleted for good, nothing to put back)
+        PWSTR path = nullptr;
+        if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return S_OK;
+        std::wstring p = path;
+        CoTaskMemFree(path);
+        // (only what was dropped: a folder's own contents go with it)
+        if (std::none_of(b_->asked.begin(), b_->asked.end(), [&](const std::wstring& a) { return !_wcsicmp(a.c_str(), p.c_str()); }))
+            return S_OK;
+        PWSTR there = nullptr;
+        if (SUCCEEDED(created->GetDisplayName(SIGDN_FILESYSPATH, &there)) && there) {
+            b_->names.push_back(p);
+            b_->inBin.push_back(there);
+            CoTaskMemFree(there);
+        }
+        return S_OK;
+    }
+    STDMETHODIMP PreNewItem(DWORD, IShellItem*, LPCWSTR) override { return S_OK; }
+    STDMETHODIMP PostNewItem(DWORD, IShellItem*, LPCWSTR, LPCWSTR, DWORD, HRESULT, IShellItem*) override { return S_OK; }
+    STDMETHODIMP UpdateProgress(UINT, UINT) override { return S_OK; }
+    STDMETHODIMP ResetTimer() override { return S_OK; }
+    STDMETHODIMP PauseTimer() override { return S_OK; }
+    STDMETHODIMP ResumeTimer() override { return S_OK; }
+};
+
+// On its own thread: Windows' copy engine, with its own progress and questions (a file too big for the
+// bin is asked about, never deleted for good without asking).
+static DWORD WINAPI BinThread(LPVOID param) {
+    auto* b = (BinBatch*)param;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    HRESULT hr = E_FAIL;
+    if (b->undo) {
+        // Put back where each one was: the bin's own "Restore", on its items that are those files.
+        static const GUID bhidUi = {0x3981e225, 0xf559, 0x11d3, {0x8e, 0x3a, 0x00, 0xc0, 0x4f, 0x68, 0x37, 0xd5}};     // BHID_SFUIObject
+        static const GUID bhidEnum = {0x94f60519, 0x2850, 0x4924, {0xaa, 0x5a, 0xd1, 0x5e, 0x84, 0x86, 0x80, 0x39}};   // BHID_EnumItems
+        std::vector<PIDLIST_ABSOLUTE> found;
+        ComPtr<IShellItem> binItem;
+        ComPtr<IEnumShellItems> en;
+        if (SUCCEEDED(SHCreateItemFromParsingName(kBinPath, nullptr, IID_PPV_ARGS(&binItem))) &&
+            SUCCEEDED(binItem->BindToHandler(nullptr, bhidEnum, IID_PPV_ARGS(&en)))) {
+            IShellItem* it = nullptr;
+            while (found.size() < b->inBin.size() && en->Next(1, &it, nullptr) == S_OK && it) {
+                PWSTR fp = nullptr;
+                if (SUCCEEDED(it->GetDisplayName(SIGDN_FILESYSPATH, &fp)) && fp) {
+                    bool ours = std::any_of(b->inBin.begin(), b->inBin.end(), [&](const std::wstring& x) { return !_wcsicmp(x.c_str(), fp); });
+                    PIDLIST_ABSOLUTE id = nullptr;
+                    if (ours && SUCCEEDED(SHGetIDListFromObject(it, &id)) && id) found.push_back(id);
+                    CoTaskMemFree(fp);
+                }
+                it->Release();
+                it = nullptr;
+            }
+        }
+        ComPtr<IShellItemArray> arr;
+        ComPtr<IContextMenu> cm;
+        if (!found.empty() && SUCCEEDED(SHCreateShellItemArrayFromIDLists((UINT)found.size(), (PCIDLIST_ABSOLUTE_ARRAY)found.data(), &arr)) &&
+            SUCCEEDED(arr->BindToHandler(nullptr, bhidUi, IID_PPV_ARGS(&cm)))) {
+            if (HMENU m = CreatePopupMenu()) {
+                cm->QueryContextMenu(m, 0, 1, 0x7FFF, CMF_NORMAL);
+                CMINVOKECOMMANDINFO ci = {sizeof(ci)};
+                ci.lpVerb = "undelete";
+                ci.nShow = SW_SHOWNORMAL;
+                hr = cm->InvokeCommand(&ci);
+                DestroyMenu(m);
+            }
+        }
+        char line[120];
+        snprintf(line, sizeof(line), "lixeira | desfazer: %d de %d achados na lixeira, devolvidos (0x%08lx)", (int)found.size(), (int)b->inBin.size(),
+                 (unsigned long)hr);
+        NimbusLog(line);
+        for (auto id : found) ILFree(id);
+    } else {
+        static const CLSID clsidOp = {0x3ad05575, 0x8857, 0x4850, {0x92, 0x77, 0x11, 0xb8, 0x5b, 0xdb, 0x8e, 0x09}};
+        static const IID iidOp = {0x947aab5f, 0x0a5c, 0x4c13, {0xb4, 0xd6, 0x4b, 0xf7, 0x83, 0x6f, 0xc9, 0xf8}};
+        ComPtr<IFileOperation> op;
+        if (SUCCEEDED(CoCreateInstance(clsidOp, nullptr, CLSCTX_ALL, iidOp, (void**)op.GetAddressOf())) && op) {
+            op->SetOperationFlags(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE);
+            auto* sink = new BinSink(b);
+            DWORD cookie = 0;
+            bool advised = SUCCEEDED(op->Advise(sink, &cookie));
+            int n = 0;
+            for (auto& path : b->asked) {
+                ComPtr<IShellItem> it;
+                if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&it))) && SUCCEEDED(op->DeleteItem(it.Get(), nullptr))) n++;
+            }
+            if (n) hr = op->PerformOperations();
+            if (advised) op->Unadvise(cookie);
+            sink->Release();
+        }
+        Wh_Log(L"recycle bin: %d dropped, %d in (hr=0x%08lx)", (int)b->asked.size(), (int)b->inBin.size(), (unsigned long)hr);
+    }
+    if (!PostPtr(g_msgWnd, WM_APP_BIN_DONE, b)) delete b;
+    if (SUCCEEDED(co)) CoUninitialize();
+    InterlockedDecrement(&g_binWork);
+    return 0;
+}
+
+static void BinStart(BinBatch* b) {
+    InterlockedIncrement(&g_binWork);
+    if (HANDLE t = CreateThread(nullptr, 0, BinThread, b, 0, nullptr)) {
+        CloseHandle(t);
+        return;
+    }
+    InterlockedDecrement(&g_binWork);
+    delete b;
+}
+
+static void BinRecycle(std::vector<std::wstring> paths) {
+    if (paths.empty()) return;
+    auto* b = new BinBatch();
+    b->asked = std::move(paths);
+    BinStart(b);
+}
+
+static void BinUndo(int id) {
+    if (id != g_binUndo.id || g_binUndo.inBin.empty()) return;
+    auto* b = new BinBatch();
+    b->undo = true;
+    b->inBin = std::move(g_binUndo.inBin);
+    g_binUndo.inBin.clear();
+    g_binUndo.names.clear();
+    BinStart(b);
+}
+
+static void BinDone(BinBatch* raw) {
+    std::unique_ptr<BinBatch> b(raw);
+    BinPoll();
+    if (g_fly.open && g_fly.kind == StFolder) {
+        FolderLoad();
+        FlyRender();
+    }
+    if (b->undo || b->inBin.empty()) return;
+    BinUndoFree();
+    g_binUndo.id++;
+    g_binUndo.names = b->names;
+    g_binUndo.inBin = std::move(b->inBin);
+    size_t n = g_binUndo.inBin.size();
+    std::wstring title = n == 1 ? std::wstring(L2(L"Na lixeira: ", L"In the Recycle Bin: ")) + PathFindFileNameW(g_binUndo.names[0].c_str())
+                                : std::to_wstring(n) + L2(L" itens na lixeira", L" items in the Recycle Bin");
+    NotifPush(title, n == 1 ? L2(L"Desfazer devolve pra onde estava.", L"Undo puts it back where it was.")
+                            : L2(L"Desfazer devolve tudo pra onde estava.", L"Undo puts them all back where they were."),
+              {{L2(L"Desfazer", L"Undo"), L"bin-undo|" + std::to_wstring(g_binUndo.id), L"nimbus"}}, true, false);
+}
+
+static void BinEmpty() {
+    BinUndoFree();  // (nothing left to put back)
+    InterlockedIncrement(&g_binWork);
+    if (HANDLE t = CreateThread(nullptr, 0, [](LPVOID) WINAPI -> DWORD {
+            HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            HRESULT hr = SHEmptyRecycleBinW(nullptr, nullptr, SHERB_NOCONFIRMATION);
+            Wh_Log(L"recycle bin: emptied (0x%08lx)", (unsigned long)hr);
+            if (SUCCEEDED(co)) CoUninitialize();
+            InterlockedDecrement(&g_binWork);
+            return 0;
+        }, nullptr, 0, nullptr))
+        CloseHandle(t);
+    else
+        InterlockedDecrement(&g_binWork);
+}
+
+// The menu of a pinned folder or of the Recycle Bin.
+static void FolderMenu(Dock& d, int elem, POINT screen) {
+    App a = g_apps[d.elems[elem].app];  // (a copy: the apps may be rebuilt while the menu is open)
+    SHQUERYRBINFO q = {sizeof(q)};
+    bool any = a.bin && SUCCEEDED(SHQueryRecycleBinW(nullptr, &q)) && q.i64NumItems > 0;
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING, 1, a.bin ? L2(L"Abrir a lixeira", L"Open the Recycle Bin") : L2(L"Abrir no Explorador", L"Open in File Explorer"));
+    if (a.bin) {
+        if (!g_binUndo.inBin.empty()) {
+            std::wstring u = std::wstring(L2(L"Desfazer: devolver ", L"Undo: put back ")) +
+                             (g_binUndo.names.size() == 1 ? std::wstring(PathFindFileNameW(g_binUndo.names[0].c_str()))
+                                                          : std::to_wstring(g_binUndo.names.size()) + L2(L" itens", L" items"));
+            AppendMenuW(m, MF_STRING, 8, u.c_str());
+        }
+        AppendMenuW(m, MF_STRING | (any ? 0 : MF_GRAYED), 9, L2(L"Esvaziar a lixeira…", L"Empty the Recycle Bin…"));
+    }
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(m, MF_STRING, 6, L2(L"Trocar ícone…", L"Change icon…"));
+    if (!CustomIcon(a.key).empty()) AppendMenuW(m, MF_STRING, 7, L2(L"Voltar ao ícone de antes", L"Back to the original icon"));
+    AppendMenuW(m, MF_STRING, 2, Tr(S_UnpinDock));
+    int cmd = TrackDockMenu(d, m, screen);
+    if (cmd == 1) Launch(a);
+    if (cmd == 8) BinUndo(g_binUndo.id);
+    if (cmd == 9) {
+        // The second click, saying what goes for good.
+        wchar_t size[64] = {};
+        StrFormatByteSizeW(q.i64Size, size, ARRAYSIZE(size));
+        std::wstring what = std::wstring(L2(L"Apagar de vez ", L"Delete for good ")) + std::to_wstring(q.i64NumItems) +
+                            (q.i64NumItems == 1 ? L2(L" item", L" item") : L2(L" itens", L" items")) + L" (" + size + L")";
+        HMENU c = CreatePopupMenu();
+        AppendMenuW(c, MF_STRING | MF_GRAYED, 3, L2(L"Não dá pra desfazer", L"This can't be undone"));
+        AppendMenuW(c, MF_STRING, 1, what.c_str());
+        AppendMenuW(c, MF_STRING, 2, L2(L"Cancelar", L"Cancel"));
+        if (TrackDockMenu(d, c, screen) == 1) BinEmpty();
+    }
+    if (cmd == 6 || cmd == 7) SetCustomIcon(a.key, cmd == 6);
+    if (cmd == 2) TogglePin(a.key);
+    d.outsideSince = GetTickCount();
+    Invalidate(d);
 }
 
 // ---- Notifications ----
@@ -12848,6 +14535,36 @@ static std::wstring XmlAttr(const std::wstring& tag, const wchar_t* name) {
 }
 
 // The toast's texts (first one is the title) and buttons.
+// A sign-in code in a notification: 4 to 8 digits on their own (one space or dash may split them, "123 456"),
+// only when the text says it's a code; never a time, a date, a price or part of a longer number.
+static std::wstring NotifCode(const std::wstring& text) {
+    std::wstring low = text;
+    CharLowerBuffW(low.data(), (DWORD)low.size());
+    static const wchar_t* words[] = {L"code", L"código", L"codigo", L"otp", L"pin", L"verifica", L"verification", L"senha",
+                                     L"password", L"token", L"2fa", L"autentica", L"authentica", L"login", L"one-time"};
+    bool said = false;
+    for (auto* w : words) said |= low.find(w) != std::wstring::npos;
+    if (!said) return L"";
+    auto digit = [&](size_t i) { return i < text.size() && text[i] >= L'0' && text[i] <= L'9'; };
+    auto joiner = [](wchar_t c) { return c == L':' || c == L'/' || c == L'.' || c == L',' || c == L'$' || c == L'%' || c == L'€' || c == L'#'; };
+    for (size_t i = 0; i < text.size(); i++) {
+        if (!digit(i) || (i && (digit(i - 1) || iswalpha(text[i - 1]) || joiner(text[i - 1])))) continue;
+        std::wstring d;
+        size_t j = i;
+        bool split = false;
+        while (j < text.size()) {
+            if (digit(j)) d += text[j++];
+            else if (!split && (text[j] == L' ' || text[j] == L'-') && digit(j + 1) && d.size() >= 3) split = true, j++;
+            else break;
+        }
+        if (j < text.size() && (iswalpha(text[j]) || (joiner(text[j]) && digit(j + 1)))) continue;
+        bool year = d.size() == 4 && _wtoi(d.c_str()) >= 1900 && _wtoi(d.c_str()) <= 2100;
+        if (d.size() >= 4 && d.size() <= 8 && !year) return d;
+        i = j;
+    }
+    return L"";
+}
+
 static void ParseToast(const std::wstring& x, NotifItem& n) {
     n.silent = x.find(L"silent=\"true\"") != std::wstring::npos;
     size_t t = x.find(L"<toast");
@@ -12900,6 +14617,8 @@ static void ParseToast(const std::wstring& x, NotifItem& n) {
         }
         p = te;
     }
+    std::wstring code = NotifCode(n.title + L" " + n.body);
+    if (!code.empty()) n.actions.insert(n.actions.begin(), {L2(L"Copiar código", L"Copy code"), code, L"nimbus-copy"});
 }
 
 // A picture file, read now into memory (the file may be a temporary one Windows deletes later).
@@ -13326,9 +15045,14 @@ static void NotifAskBanners() {
 }
 
 static void RemAction(const std::wstring& args);
+static void TimerStop();
 static void NotifNimbusAction(const std::wstring& args) {
     if (!args.compare(0, 4, L"rem-")) {
         RemAction(args);
+        return;
+    }
+    if (args == L"timer-stop") {
+        TimerStop();
         return;
     }
     if (args == L"banners-yes") {
@@ -13342,6 +15066,12 @@ static void NotifNimbusAction(const std::wstring& args) {
         // (only what is still on the shelf: the notice may be older than the file)
         std::wstring path = args.substr(8);
         if (ShelfFind(path) >= 0 && PathExists(path)) ShelfOpen(path);
+    } else if (!args.compare(0, 9, L"bin-undo|")) {
+        BinUndo(_wtoi(args.c_str() + 9));
+    } else if (!args.compare(0, 9, L"usb-open|") && args.size() > 9) {
+        UsbOpen(args[9]);
+    } else if (!args.compare(0, 10, L"usb-eject|") && args.size() > 10) {
+        UsbEject(args[10]);
     } else if (args == L"dl-shelf") {
         // The shelf, on the dock of the monitor with the mouse.
         POINT pt;
@@ -13382,12 +15112,17 @@ static bool NotifActivator(const std::wstring& aumid, CLSID& out) {
     return false;
 }
 
+static bool CopyToClipboard(const std::wstring& t);
 // action: -1 the notification itself, else its button.
 static void NotifActivate(const NotifItem& n, int action) {
     std::wstring args = action >= 0 && action < (int)n.actions.size() ? n.actions[action].args : n.launch;
     std::wstring type = action >= 0 && action < (int)n.actions.size() ? n.actions[action].type : n.launchType;
     if (n.aumid == L"#nimbus") {
         NotifNimbusAction(args);
+        return;
+    }
+    if (type == L"nimbus-copy") {  // (Nimbus' own "Copy code" button)
+        CopyToClipboard(args);
         return;
     }
     if (type == L"system") return;  // (snooze, dismiss: the card is gone already)
@@ -15752,6 +17487,423 @@ static float FSwitch(float y, const wchar_t* label, bool on, std::function<void(
     return y + 28;
 }
 
+// ---- Timer, stopwatch and Pomodoro: starting, pausing, the end ----
+static void FSectionHead(float& y, const wchar_t* title, const std::wstring& note, std::function<void()> more);
+static void CfgSetQuiet(const std::wstring& name, const std::wstring& v);
+
+// (the lengths the panel remembers)
+static int TimerMinutes() { return std::clamp(CfgInt(L"timerMin"), 1, 999); }
+static int PomoFocus() { return std::clamp(CfgInt(L"pomoFocus"), 5, 90); }
+static int PomoRest() { return std::clamp(CfgInt(L"pomoRest"), 1, 30); }
+static void TimerStart(int kind, int minutes) {
+    g_timer = {};
+    g_timer.kind = kind;
+    g_timer.start = GetTickCount64();
+    g_timer.total = (ULONGLONG)minutes * 60000;
+    StatusChanged();
+}
+static void TimerPause() {
+    if (!g_timer.kind) return;
+    if (g_timer.paused) g_timer.start = GetTickCount64();
+    else g_timer.banked = TimerRun();
+    g_timer.paused = !g_timer.paused;
+    StatusChanged();
+}
+static void TimerStop() {
+    g_timer = {};
+    StatusChanged();
+}
+// Once a second: the end (a Nimbus notification, with the reminders' sound) and the time on screen.
+static void TimerTick() {
+    if (!g_timer.kind || g_timer.paused) return;
+    if (g_timer.kind != 2 && TimerRun() >= g_timer.total) {
+        if (g_timer.kind == 1) {
+            int min = (int)(g_timer.total / 60000);
+            TimerStop();
+            NotifPush(L2(L"Timer", L"Timer"),
+                      std::wstring(L2(L"Acabou o tempo: ", L"Time's up: ")) + std::to_wstring(min) + L" min.",
+                      {{L"Ok", L"ok", L"nimbus"}}, true, true);
+            return;
+        }
+        // Pomodoro: focus (25 min), then a break (5 min; three times that after every fourth), and again until stopped.
+        if (!g_timer.rest) g_timer.done++;
+        g_timer.rest = !g_timer.rest;
+        int min = g_timer.rest ? (g_timer.done % 4 == 0 ? PomoRest() * 3 : PomoRest()) : PomoFocus();
+        g_timer.total = (ULONGLONG)min * 60000;
+        g_timer.banked = 0;
+        g_timer.start = GetTickCount64();
+        NotifPush(L"Pomodoro",
+                  g_timer.rest ? std::wstring(L2(L"Hora da pausa: ", L"Break time: ")) + std::to_wstring(min) + L" min."
+                               : std::wstring(L2(L"De volta ao foco: ", L"Back to focus: ")) + std::to_wstring(min) + L" min.",
+                  {{L2(L"Parar", L"Stop"), L"timer-stop", L"nimbus"}}, true, true);
+        return;
+    }
+    for (auto* d : g_docks) Invalidate(*d);
+    if (g_fly.open && g_fly.kind == StClock && !g_fly.dragging) FlyRender();
+}
+
+// The clock panel's timer part, always the same height (switching tabs or starting doesn't move the calendar):
+// tabs for timer, stopwatch and Pomodoro, or the one running with its buttons. The timer's own length is typed
+// in its box (click it) or set with − and +; Pomodoro's focus and break with theirs. All three are remembered.
+struct TimerUi {
+    int tab = 0;         // 0 timer, 1 stopwatch, 2 Pomodoro
+    bool typing = false; // the minutes box has the keyboard
+    std::wstring typed;  // what was typed so far (digits)
+} g_tmUi;
+constexpr float kTimerH = 156;
+// The typed minutes, kept if they make sense; the box lets go of the keyboard.
+static void TimerTypedDone() {
+    if (!g_tmUi.typing) return;
+    int n = g_tmUi.typed.empty() ? 0 : _wtoi(g_tmUi.typed.c_str());
+    if (n >= 1) CfgSetQuiet(L"timerMin", std::to_wstring(n));  // (3 digits at most: up to 999 min)
+    g_tmUi.typing = false;
+    g_tmUi.typed.clear();
+}
+// A key while the box has it: true when it was the box's.
+static bool TimerTypeKey(WPARAM ch) {
+    if (!g_tmUi.typing) return false;
+    if (ch >= L'0' && ch <= L'9') {
+        if (g_tmUi.typed.size() < 3 && !(g_tmUi.typed.empty() && ch == L'0')) g_tmUi.typed += (wchar_t)ch;
+        else MessageBeep(MB_OK);
+    } else if (ch == 8) {
+        if (!g_tmUi.typed.empty()) g_tmUi.typed.pop_back();
+    } else if (ch == L'\r') {
+        TimerTypedDone();
+        TimerStart(1, TimerMinutes());
+    } else if (ch == 27) {
+        g_tmUi.typing = false;
+        g_tmUi.typed.clear();
+    }
+    FlyRender();
+    return true;
+}
+static std::wstring MinText(int m) {
+    if (m < 60) return std::to_wstring(m) + L" min";
+    return std::to_wstring(m / 60) + L" h" + (m % 60 ? L" " + std::to_wstring(m % 60) : L"");
+}
+static void PanelTimer(float& y) {
+    const float top = y, W = kFlyW - kFlyPad * 2, L = kFlyPad;
+    const D2D1_COLOR_F line = FCol(g_theme.text, 0.14f), soft = FCol(g_theme.text, 0.06f);
+    auto outline = [&](D2D1_RECT_F r, float rad) {
+        if (FDraw())
+            g_fly.rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(r.left + .5f, r.top + .5f, r.right - .5f, r.bottom - .5f), rad, rad), FBr(line), 1);
+    };
+    // (the one filled button of each state)
+    auto primary = [&](D2D1_RECT_F r, const std::wstring& label, std::function<void()> fn) {
+        FFill(r, 10, FHot(r) ? FCol(g_theme.text, 1) : FCol(g_theme.text, 0.92f));
+        FText(label, g_fly.fSmall.Get(), r.left, r.top, r.right - r.left, r.bottom - r.top, FSolidTint(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        FHitAdd(r, std::move(fn));
+    };
+    auto step = [&](D2D1_RECT_F r, const wchar_t* sign, std::function<void()> fn) {
+        FFill(r, 10, FHot(r) ? FHov() : soft);
+        FText(sign, g_fly.fText.Get(), r.left, r.top, r.right - r.left, r.bottom - r.top, FInk(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        FHitAdd(r, std::move(fn));
+    };
+    if (!g_timer.kind) {
+        // Tabs.
+        D2D1_RECT_F bar = D2D1::RectF(L, y, L + W, y + 34);
+        FFill(bar, 10, soft);
+        const wchar_t* names[3] = {L"Timer", L2(L"Cronômetro", L"Stopwatch"), L"Pomodoro"};
+        float tw = (W - 4 - 4) / 3;
+        for (int i = 0; i < 3; i++) {
+            D2D1_RECT_F r = D2D1::RectF(L + 2 + i * (tw + 2), y + 2, L + 2 + i * (tw + 2) + tw, y + 32);
+            bool on = g_tmUi.tab == i;
+            if (on) FFill(r, 8, FCol(g_theme.text, 0.16f));
+            else if (FHot(r)) FFill(r, 8, FHov());
+            FText(names[i], g_fly.fSmall.Get(), r.left, r.top, tw, 30, on ? FInk() : FSub(), DWRITE_TEXT_ALIGNMENT_CENTER);
+            FHitAdd(r, [i] {
+                TimerTypedDone();
+                g_tmUi.tab = i;
+            });
+        }
+        y += 34 + 12;
+        if (g_tmUi.tab == 0) {
+            float cw = (W - 4 * 6) / 5;
+            int mins[5] = {5, 10, 15, 30, 60};
+            for (int i = 0; i < 5; i++) {
+                D2D1_RECT_F r = D2D1::RectF(L + i * (cw + 6), y, L + i * (cw + 6) + cw, y + 34);
+                if (FHot(r)) FFill(r, 17, FHov());
+                outline(r, 16.5f);
+                int m = mins[i];
+                FText(m == 60 ? std::wstring(L"1 h") : std::to_wstring(m), g_fly.fSmall.Get(), r.left, r.top, cw, 34, FInk(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                FHitAdd(r, [m] {
+                    TimerTypedDone();
+                    TimerStart(1, m);
+                });
+            }
+            y += 34 + 12;
+            int cur = TimerMinutes();
+            step(D2D1::RectF(L, y, L + 36, y + 36), L"\u2212", [] {
+                TimerTypedDone();
+                int c = TimerMinutes();
+                CfgSetQuiet(L"timerMin", std::to_wstring(std::max(1, c - (c <= 10 ? 1 : 5))));
+            });
+            D2D1_RECT_F box = D2D1::RectF(L + 44, y, L + 44 + 84, y + 36);
+            FFill(box, 10, g_tmUi.typing ? soft : D2D1::ColorF(0, 0, 0, 0));
+            if (FDraw())
+                g_fly.rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(box.left + .5f, box.top + .5f, box.right - .5f, box.bottom - .5f), 9.5f, 9.5f),
+                                               FBr(g_tmUi.typing ? FCol(g_theme.text, 0.6f) : line), 1);
+            std::wstring num = g_tmUi.typing ? g_tmUi.typed : std::to_wstring(cur);
+            FText(num, g_fly.fTitle.Get(), box.left + 8, box.top, 40, 36, FInk(), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            if (g_tmUi.typing && FDraw())  // (the caret, after the digits)
+                g_fly.rt->FillRectangle(D2D1::RectF(box.left + 49, box.top + 9, box.left + 50, box.top + 27), FBr(FInk()));
+            FText(L"min", g_fly.fSmall.Get(), box.left + 54, box.top, 28, 36, FSub());
+            FHitAdd(box, [] {
+                g_tmUi.typing = true;
+                g_tmUi.typed.clear();
+                SetForegroundWindow(g_fly.hwnd);  // (the panel gets the keys, also opened from the Start)
+            });
+            step(D2D1::RectF(L + 136, y, L + 172, y + 36), L"+", [] {
+                TimerTypedDone();
+                int c = TimerMinutes();
+                CfgSetQuiet(L"timerMin", std::to_wstring(std::min(999, c + (c < 10 ? 1 : 5))));
+            });
+            primary(D2D1::RectF(L + W - 84, y, L + W, y + 36), L2(L"Iniciar", L"Start"), [] {
+                TimerTypedDone();
+                TimerStart(1, TimerMinutes());
+            });
+        } else if (g_tmUi.tab == 1) {
+            FText(L2(L"Conta pra cima até você parar. O tempo aparece no relógio da dock.",
+                     L"Counts up until you stop it. The time shows on the dock's clock."),
+                  g_fly.fSmall.Get(), L, y, W, 0, FSub());
+            primary(D2D1::RectF(L, top + kTimerH - 36, L + W, top + kTimerH), L2(L"Iniciar cronômetro", L"Start stopwatch"), [] { TimerStart(2, 0); });
+        } else {
+            float half = (W - 10) / 2;
+            for (int k = 0; k < 2; k++) {
+                float x = L + k * (half + 10);
+                int v = k ? PomoRest() : PomoFocus();
+                FText(k ? L2(L"Pausa", L"Break") : L2(L"Foco", L"Focus"), g_fly.fSmall.Get(), x, y, 40, 34, FSub());
+                step(D2D1::RectF(x + 42, y, x + 72, y + 34), L"\u2212", [k] {
+                    if (k) CfgSetQuiet(L"pomoRest", std::to_wstring(std::max(1, PomoRest() - 1)));
+                    else CfgSetQuiet(L"pomoFocus", std::to_wstring(std::max(5, PomoFocus() - 5)));
+                });
+                FText(std::to_wstring(v) + L" min", g_fly.fText.Get(), x + 72, y, half - 102, 34, FInk(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                step(D2D1::RectF(x + half - 30, y, x + half, y + 34), L"+", [k] {
+                    if (k) CfgSetQuiet(L"pomoRest", std::to_wstring(std::min(30, PomoRest() + 1)));
+                    else CfgSetQuiet(L"pomoFocus", std::to_wstring(std::min(90, PomoFocus() + 5)));
+                });
+            }
+            primary(D2D1::RectF(L, top + kTimerH - 36, L + W, top + kTimerH), L2(L"Iniciar Pomodoro", L"Start Pomodoro"),
+                    [] { TimerStart(3, PomoFocus()); });
+        }
+        y = top + kTimerH;
+        return;
+    }
+    // Running.
+    std::wstring title = g_timer.kind == 2   ? std::wstring(L2(L"Cronômetro", L"Stopwatch"))
+                         : g_timer.kind == 1 ? std::wstring(L2(L"Timer de ", L"Timer of ")) + MinText((int)(g_timer.total / 60000))
+                         : g_timer.rest      ? std::wstring(L2(L"Pausa", L"Break"))
+                                             : std::wstring(L2(L"Foco", L"Focus"));
+    std::wstring note;
+    if (g_timer.paused) note = L2(L"pausado", L"paused");
+    else if (g_timer.kind == 3) note = std::wstring(L"Pomodoro · ") + std::to_wstring(g_timer.done) + L2(L" feitos", L" done");
+    else if (g_timer.kind == 1) {
+        ULONGLONG left = g_timer.total > TimerRun() ? g_timer.total - TimerRun() : 0;
+        SYSTEMTIME st;
+        GetLocalTime(&st);
+        FILETIME ft;
+        SystemTimeToFileTime(&st, &ft);
+        ULONGLONG t = (((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime) + left * 10000;
+        ft.dwHighDateTime = (DWORD)(t >> 32), ft.dwLowDateTime = (DWORD)t;
+        FileTimeToSystemTime(&ft, &st);
+        note = std::wstring(L2(L"termina às ", L"ends at ")) + HourText(st);
+    }
+    FText(title, g_fly.fTitle.Get(), L, y, W - 140, 22, FInk());
+    FText(note, g_fly.fSmall.Get(), L + W - 160, y, 160, 22, FSub(), DWRITE_TEXT_ALIGNMENT_TRAILING);
+    y += 22 + 8;
+    FText(TimerText(), g_fly.fBig.Get(), L, y, W, 44, g_timer.paused ? FSub() : FInk());
+    y += 44 + 8;
+    float frac = TimerFrac();
+    if (frac >= 0) {
+        FFill(D2D1::RectF(L, y, L + W, y + 4), 2, FCol(g_theme.text, 0.10f));
+        FFill(D2D1::RectF(L, y, L + W * (1 - frac), y + 4), 2, g_timer.paused ? D2D1::ColorF(0.91f, 0.71f, 0.30f) : FInk());
+    }
+    float bw = (W - 16) / 3, by = top + kTimerH - 36;
+    FButton(D2D1::RectF(L, by, L + bw, by + 36), g_timer.paused ? L2(L"Continuar", L"Resume") : L2(L"Pausar", L"Pause"), [] { TimerPause(); });
+    D2D1_RECT_F plus = D2D1::RectF(L + bw + 8, by, L + bw * 2 + 8, by + 36);
+    if (g_timer.kind == 1) FButton(plus, L"+1 min", [] { g_timer.total += 60000; });
+    else {  // (only a timer grows: the others keep its place, so nothing moves)
+        FFill(plus, 8, FCol(g_theme.hover, 0.25f));
+        FText(L"+1 min", g_fly.fSmall.Get(), plus.left, plus.top, bw, 36, FCol(g_theme.text, 0.3f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+    FButton(D2D1::RectF(L + bw * 2 + 16, by, L + W, by + 36), L2(L"Parar", L"Stop"), [] { TimerStop(); });
+    y = top + kTimerH;
+}
+
+// ---- Other time zones under the clock (up to three; clockZones keeps Windows' zone key names, "|" between) ----
+
+static std::vector<std::wstring> ZonesSaved() {
+    std::vector<std::wstring> out;
+    std::wstring v = CfgStr(L"clockZones");
+    for (size_t a = 0; a < v.size();) {
+        size_t b = v.find(L'|', a);
+        if (b == std::wstring::npos) b = v.size();
+        if (b > a) out.push_back(v.substr(a, b - a));
+        a = b + 1;
+    }
+    return out;
+}
+static void ZonesSave(const std::vector<std::wstring>& z) {
+    std::wstring v;
+    for (auto& k : z) v += (v.empty() ? L"" : L"|") + k;
+    CfgSetQuiet(L"clockZones", v);
+}
+// A zone's name as Windows shows it ("(UTC-03:00) Brasília"), in the user's language when Windows has it.
+static std::wstring ZoneDisplay(const wchar_t* key) {
+    std::wstring sub = std::wstring(L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Time Zones\\") + key;
+    HKEY k;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, sub.c_str(), 0, KEY_READ, &k) != ERROR_SUCCESS) return key;
+    wchar_t b[256] = {};
+    DWORD n = sizeof(b);
+    std::wstring out = key;
+    if (RegLoadMUIStringW(k, L"MUI_Display", b, sizeof(b), &n, 0, nullptr) == ERROR_SUCCESS && b[0]) out = b;
+    else if (n = sizeof(b), RegGetValueW(k, nullptr, L"Display", RRF_RT_REG_SZ, nullptr, b, &n) == ERROR_SUCCESS && b[0]) out = b;
+    RegCloseKey(k);
+    return out;
+}
+static bool ZoneFind(const std::wstring& key, DYNAMIC_TIME_ZONE_INFORMATION& out) {
+    for (DWORD i = 0;; i++) {
+        DYNAMIC_TIME_ZONE_INFORMATION z = {};
+        if (EnumDynamicTimeZoneInformation(i, &z) != ERROR_SUCCESS) return false;
+        if (key == z.TimeZoneKeyName) {
+            out = z;
+            return true;
+        }
+    }
+}
+// The menu of every zone, grouped by UTC offset; the one picked is added.
+static void ZonesAdd() {
+    struct Z {
+        std::wstring key, disp;
+    };
+    std::vector<Z> all;
+    for (DWORD i = 0;; i++) {
+        DYNAMIC_TIME_ZONE_INFORMATION z = {};
+        if (EnumDynamicTimeZoneInformation(i, &z) != ERROR_SUCCESS) break;
+        all.push_back({z.TimeZoneKeyName, ZoneDisplay(z.TimeZoneKeyName)});
+    }
+    if (all.empty()) return;
+    HMENU m = CreatePopupMenu();
+    std::wstring group;
+    HMENU sub = nullptr;
+    for (size_t i = 0; i < all.size(); i++) {
+        size_t close = all[i].disp.find(L") ");
+        std::wstring g = close != std::wstring::npos ? all[i].disp.substr(0, close + 1) : L"";
+        std::wstring name = close != std::wstring::npos ? all[i].disp.substr(close + 2) : all[i].disp;
+        if (!sub || g != group) {
+            sub = CreatePopupMenu();
+            group = g;
+            AppendMenuW(m, MF_POPUP, (UINT_PTR)sub, g.empty() ? L"?" : g.c_str());
+        }
+        AppendMenuW(sub, MF_STRING, 1 + i, name.c_str());
+    }
+    POINT pt;
+    GetCursorPos(&pt);
+    int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_fly.hwnd, nullptr);
+    DestroyMenu(m);
+    if (cmd < 1 || cmd > (int)all.size()) return;
+    auto z = ZonesSaved();
+    if (std::find(z.begin(), z.end(), all[cmd - 1].key) == z.end() && z.size() < 3) z.push_back(all[cmd - 1].key);
+    ZonesSave(z);
+}
+// Under the date: each zone's city, its time and how far it is from here ("+4 h", "amanhã").
+static void PanelZones(float& y) {
+    auto zones = ZonesSaved();
+    SYSTEMTIME utc;
+    GetSystemTime(&utc);
+    FILETIME fl, fz;
+    SystemTimeToFileTime(&g_stat.now, &fl);
+    for (size_t i = 0; i < zones.size(); i++) {
+        DYNAMIC_TIME_ZONE_INFORMATION z;
+        SYSTEMTIME t;
+        if (!ZoneFind(zones[i], z) || !SystemTimeToTzSpecificLocalTimeEx(&z, &utc, &t)) continue;
+        std::wstring disp = ZoneDisplay(z.TimeZoneKeyName);
+        size_t close = disp.find(L") ");
+        std::wstring city = close != std::wstring::npos ? disp.substr(close + 2) : disp;
+        if (size_t comma = city.find(L','); comma != std::wstring::npos) city.resize(comma);
+        SystemTimeToFileTime(&t, &fz);
+        long long dm = ((((long long)fz.dwHighDateTime << 32) | fz.dwLowDateTime) - (((long long)fl.dwHighDateTime << 32) | fl.dwLowDateTime)) /
+                       600000000LL;
+        dm = (dm >= 0 ? dm + 7 : dm - 7) / 15 * 15;  // (to the quarter hour: the panel's clock is a minute behind at most)
+        wchar_t b[48];
+        if (!dm) wcscpy_s(b, L2(L"mesma hora", L"same time"));
+        else if (dm % 60) swprintf_s(b, L"%s%lld h %02lld", dm > 0 ? L"+" : L"\u2212", std::llabs(dm) / 60, std::llabs(dm) % 60);
+        else swprintf_s(b, L"%s%lld h", dm > 0 ? L"+" : L"\u2212", std::llabs(dm) / 60);
+        std::wstring diff = b;
+        if (t.wDay != g_stat.now.wDay) diff += t.wYear * 400 + t.wMonth * 32 + t.wDay > g_stat.now.wYear * 400 + g_stat.now.wMonth * 32 + g_stat.now.wDay
+                                                  ? L2(L" · amanhã", L" · tomorrow")
+                                                  : L2(L" · ontem", L" · yesterday");
+        D2D1_RECT_F r = D2D1::RectF(kFlyPad - 8, y, kFlyW - kFlyPad + 8, y + 30);
+        bool hot = FHot(r);
+        if (hot) FFill(r, 8, FHov());
+        FText(city, g_fly.fText.Get(), kFlyPad, y, 150, 30, FInk());
+        FText(HourText(t), g_fly.fText.Get(), kFlyPad + 150, y, 70, 30, FInk());
+        FText(diff, g_fly.fSmall.Get(), kFlyPad + 220, y, kFlyW - kFlyPad * 2 - 220 - (hot ? 26 : 0), 30, FSub(), DWRITE_TEXT_ALIGNMENT_TRAILING);
+        if (hot) {  // (× takes it off)
+            D2D1_RECT_F xr = D2D1::RectF(kFlyW - kFlyPad - 22, y + 4, kFlyW - kFlyPad + 2, y + 26);
+            FIcon(L"M8 8l8 8 M16 8l-8 8", (xr.left + xr.right) / 2, y + 15, 13, FIn(xr) ? FInk() : FSub());
+            std::wstring key = zones[i];
+            FHitAdd(xr, [key] {
+                auto z = ZonesSaved();
+                z.erase(std::remove(z.begin(), z.end(), key), z.end());
+                ZonesSave(z);
+            });
+        }
+        y += 30;
+    }
+    if (zones.size() < 3) {
+        D2D1_RECT_F r = D2D1::RectF(kFlyPad - 8, y, kFlyPad + 150, y + 26);
+        bool hot = FHot(r);
+        if (hot) FFill(r, 8, FHov());
+        FText(zones.empty() ? L2(L"+ Ver outro fuso horário", L"+ Show another time zone") : L2(L"+ Outro fuso", L"+ Another zone"),
+              g_fly.fSmall.Get(), kFlyPad, y, 220, 26, hot ? FInk() : FSub());
+        FHitAdd(r, [] { ZonesAdd(); });
+        y += 28;
+    }
+}
+
+// ---- Keep awake (Central): the PC and the screen stay on for 30 min, 2 h or until turned off.
+// A power request of Nimbus' own: Windows drops it when Nimbus closes. ----
+static HANDLE g_awakeReq = nullptr;
+static int g_awakeMode = 0;          // 0 off, 1 30 min, 2 2 h, 3 until turned off
+static ULONGLONG g_awakeUntil = 0;  // GetTickCount64
+static void AwakeSet(int mode) {
+    if (!g_awakeReq) {
+        REASON_CONTEXT rc = {POWER_REQUEST_CONTEXT_VERSION, POWER_REQUEST_CONTEXT_SIMPLE_STRING};
+        rc.Reason.SimpleReasonString = (LPWSTR)L"Nimbus: manter acordado";
+        g_awakeReq = PowerCreateRequest(&rc);
+        if (g_awakeReq == INVALID_HANDLE_VALUE) g_awakeReq = nullptr;
+    }
+    if (!g_awakeReq) return;
+    if (mode && !g_awakeMode) {
+        PowerSetRequest(g_awakeReq, PowerRequestDisplayRequired);
+        PowerSetRequest(g_awakeReq, PowerRequestSystemRequired);
+    } else if (!mode && g_awakeMode) {
+        PowerClearRequest(g_awakeReq, PowerRequestDisplayRequired);
+        PowerClearRequest(g_awakeReq, PowerRequestSystemRequired);
+    }
+    g_awakeMode = mode;
+    g_awakeUntil = mode == 1 ? GetTickCount64() + 30 * 60000ULL : mode == 2 ? GetTickCount64() + 120 * 60000ULL : 0;
+    Wh_Log(L"keep awake: %d", mode);
+    StatusChanged();
+}
+static void AwakeTick() {
+    if ((g_awakeMode == 1 || g_awakeMode == 2) && GetTickCount64() >= g_awakeUntil) AwakeSet(0);
+}
+// "Off", "Until 14:30", "Until turned off".
+static std::wstring AwakeState() {
+    if (!g_awakeMode) return L2(L"Desligado", L"Off");
+    if (g_awakeMode == 3) return L2(L"Até desligar", L"Until off");
+    SYSTEMTIME t;
+    FILETIME f;
+    GetLocalTime(&t);
+    SystemTimeToFileTime(&t, &f);
+    ULONGLONG v = (((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime) + (g_awakeUntil - std::min(g_awakeUntil, GetTickCount64())) * 10000ULL;
+    f = {(DWORD)v, (DWORD)(v >> 32)};
+    FileTimeToSystemTime(&f, &t);
+    return std::wstring(L2(L"Até ", L"Until ")) + HourText(t);
+}
+
 static std::wstring MinutesText(int m) {
     SYSTEMTIME st = {};
     st.wYear = 2026;
@@ -16747,15 +18899,16 @@ static const wchar_t* DevKindOf(const std::wstring& name) {
     auto has = [&](std::initializer_list<const wchar_t*> ws) {
         return std::any_of(ws.begin(), ws.end(), [&](const wchar_t* w) { return n.find(w) != std::wstring::npos; });
     };
-    if (has({L"mouse", L"mice", L"deathadder", L"viper", L"basilisk", L"superlight", L"g pro", L"g502", L"g305", L"g703", L"mx master",
-             L"mx anywhere", L"pulsar", L"lamzu", L"model o", L"model d", L"finalmouse", L"pulsefire", L"zowie"}))
+    // (headsets first: "headphone" holds "phone", and Logitech's "G PRO X" is a headset as well as a mouse line)
+    if (has({L"headset", L"headphone", L"buds", L"airpods", L"arctis", L"earbud", L"fone", L"g435", L"g535", L"g733", L"cloud",
+             L"blackshark", L"kraken", L"barracuda", L"inzone", L"astro", L"quantum", L"virtuoso", L"hs80", L"wh-1000"}))
+        return L"headset";
+    if (has({L"mouse", L"mice", L"deathadder", L"viper", L"basilisk", L"superlight", L"g pro wireless", L"g502", L"g305", L"g703",
+             L"mx master", L"mx anywhere", L"pulsar", L"lamzu", L"model o", L"model d", L"finalmouse", L"pulsefire", L"zowie"}))
         return L"mouse";
     if (has({L"keyboard", L"teclado", L"mx keys", L"azoth", L"keychron", L"k70", L"k100"})) return L"keyboard";
     if (has({L"controller", L"gamepad", L"dualsense", L"dualshock", L"controle", L"8bitdo", L"flydigi", L"gamesir"})) return L"gamepad";
     if (has({L"phone", L"celular"})) return L"phone";
-    if (has({L"headset", L"headphone", L"buds", L"airpods", L"arctis", L"earbud", L"fone", L"g435", L"g535", L"g733", L"cloud",
-             L"blackshark", L"kraken", L"barracuda", L"inzone", L"astro", L"quantum", L"virtuoso", L"hs80", L"wh-1000"}))
-        return L"headset";
     return L"other";
 }
 static bool HubTip(const std::wstring& tip, DevBattery& d) {
@@ -16787,22 +18940,126 @@ static bool HubTip(const std::wstring& tip, DevBattery& d) {
         if (rest.find(std::wstring(L"(") + w + L")") != std::wstring::npos) d.charging = true;
     return true;
 }
-static std::vector<DevBattery> HubDevices() {
+// BatteryHub's own channel (its dashboards, in their own process, are fed this way): after every reading, and
+// right away when a window says hello, it sends each top-level window of class "BatteryHub.Dashboard" one line
+// per device (dashboard.rs, encode_status: fields split by U+001F). A hidden window of that class here gets the
+// same lines: no tray icons needed, and BatteryHub's own kind, charging and connection instead of a tooltip's.
+// Only read, and only lines sent by BatteryHub's main window. Its updater closes only windows of its own program
+// file, so this one is left alone.
+// shortcut: an internal channel, not a public one. A version that changes it falls back to the tray icons.
+constexpr ULONG_PTR kHubStatuses = 1, kHubHello = 3;
+struct HubLink {
+    HWND wnd = nullptr, hub = nullptr;  // (hub: BatteryHub's main window, where the lines come from)
+    bool got = false;                   // (it answered: this BatteryHub has the channel)
+    DWORD helloAt = 0;
+    std::vector<DevBattery> devs;
+} g_hubLink;
+static HWND HubMain() { return FindWindowW(L"BatteryHub.Taskbar.Main", nullptr); }
+static std::vector<DevBattery> HubParse(const char* data, size_t n) {
     std::vector<DevBattery> v;
+    int len = MultiByteToWideChar(CP_UTF8, 0, data, (int)n, nullptr, 0);
+    std::wstring text(len, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, data, (int)n, text.data(), len);
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t nl = text.find(L'\n', at);
+        if (nl == std::wstring::npos) nl = text.size();
+        std::vector<std::wstring> f;
+        for (size_t p = at;;) {
+            size_t q = text.find(L'\x1F', p);
+            if (q == std::wstring::npos || q > nl) q = nl;
+            f.push_back(text.substr(p, q - p));
+            if (q >= nl) break;
+            p = q + 1;
+        }
+        at = nl + 1;
+        // key, name, reported name, via, kind, percent, detail, level text, charging, full, asleep, connected...
+        if (f.size() < 14 || f[0].empty() || f[1].empty() || f[11] != L"1") continue;
+        int pct = _wtoi(f[5].c_str());
+        if (f[5].empty() || pct < 0) continue;
+        static const wchar_t* const kKinds[] = {L"other", L"mouse", L"headset", L"keyboard", L"gamepad", L"phone", L"other", L"headset"};
+        int k = _wtoi(f[4].c_str());
+        DevBattery d;
+        d.name = f[1];
+        d.key = L"hub:" + f[1];  // (as the tray icons' are, so a low-battery notice isn't given twice)
+        d.via = L"BatteryHub";
+        d.kind = k >= 0 && k < (int)ARRAYSIZE(kKinds) ? kKinds[k] : L"other";
+        d.percent = std::clamp(pct, 0, 100);
+        d.charging = f[8] == L"1";
+        v.push_back(d);
+    }
+    return v;
+}
+static LRESULT CALLBACK HubLinkProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_COPYDATA) {
+        auto* c = (const COPYDATASTRUCT*)lp;
+        HWND hub = HubMain();
+        if (c && c->dwData == kHubStatuses && hub && (HWND)wp == hub && c->cbData < (1u << 20)) {
+            bool first = !g_hubLink.got;
+            g_hubLink.hub = hub;
+            g_hubLink.got = true;
+            g_hubLink.devs = c->cbData && c->lpData ? HubParse((const char*)c->lpData, c->cbData) : std::vector<DevBattery>{};
+            if (first) {
+                char line[80];
+                snprintf(line, sizeof(line), "aparelhos | BatteryHub respondeu (%d com bateria)", (int)g_hubLink.devs.size());
+                NimbusLog(line);
+            }
+            PostStatus(StDevices);
+        }
+        return TRUE;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+static void HubLinkStart() {
+    WNDCLASSEXW wc = {sizeof(wc)};
+    wc.hInstance = g_module;
+    wc.lpfnWndProc = HubLinkProc;
+    wc.lpszClassName = L"BatteryHub.Dashboard";
+    RegisterClassExW(&wc);
+    g_hubLink.wnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_module, nullptr);
+}
+// Every 5 s: a BatteryHub that started (or started again) is greeted; one that doesn't answer is greeted again
+// each minute (it may still be starting); one that closed is forgotten.
+static void HubLinkTick() {
+    if (!g_hubLink.wnd) return;
+    HWND hub = HubMain();
+    DWORD now = GetTickCount();
+    if (hub != g_hubLink.hub) {
+        bool had = g_hubLink.got && !g_hubLink.devs.empty();
+        g_hubLink.hub = hub;
+        g_hubLink.got = false;
+        g_hubLink.devs.clear();
+        g_hubLink.helloAt = 0;
+        if (had) PostStatus(StDevices);
+    }
+    if (!hub || g_hubLink.got || (g_hubLink.helloAt && now - g_hubLink.helloAt < 60000)) return;
+    g_hubLink.helloAt = now ? now : 1;
+    COPYDATASTRUCT cds = {kHubHello, 0, nullptr};
+    DWORD_PTR r = 0;
+    SendMessageTimeoutW(hub, WM_COPYDATA, (WPARAM)g_hubLink.wnd, (LPARAM)&cds, SMTO_ABORTIFHUNG, 500, &r);
+}
+static std::vector<DevBattery> HubDevices() {
+    if (g_hubLink.got) return g_hubLink.devs;
+    std::vector<DevBattery> v;
+    if (!TrayOn()) return v;  // (not listening to the tray: what g_tray holds is the last session's, frozen)
     for (auto& t : g_tray) {
         DevBattery d;
         if (IsHubIcon(t) && HubTip(t.tip, d)) v.push_back(d);
     }
     return v;
 }
-// Where BatteryHub is: 2 its icons are in the tray, 1 running without them (the option is off), 0 installed and
-// closed, -1 not installed. (the process is looked for at most every 5 s)
+// Where BatteryHub is: 2 devices read (from its channel or its tray icons), 3 it answers but has no device now, 4
+// running without the channel and Nimbus' tray is off (nothing to read from), 1 running without the channel or its
+// icons (an older one with the option off), 0 installed and closed, -1 not installed. (the process is looked for
+// at most every 5 s)
 static int HubState() {
-    if (std::any_of(g_tray.begin(), g_tray.end(), [](const TrayIcon& t) { return IsHubIcon(t); })) return 2;
+    if (g_hubLink.got) return g_hubLink.devs.empty() ? 3 : 2;
+    if (TrayOn() && std::any_of(g_tray.begin(), g_tray.end(), [](const TrayIcon& t) { return IsHubIcon(t); }))
+        return HubDevices().empty() ? 3 : 2;
     static DWORD at = 0;
     static int last = -1;
     DWORD now = GetTickCount();
-    if (at && now - at < 5000) return last;
+    if (at && now - at < 5000) return last == 1 && !TrayOn() ? 4 : last;
     at = now;
     last = -1;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -16821,7 +19078,30 @@ static int HubState() {
             GetFileAttributesW(buf) != INVALID_FILE_ATTRIBUTES)
             last = 0;
     }
-    return last;
+    return last == 1 && !TrayOn() ? 4 : last;
+}
+static std::wstring HubExe() {
+    wchar_t buf[MAX_PATH];
+    return ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Programs\\BatteryHub\\Taskbar\\batteryhub-taskbar.exe", buf, MAX_PATH) ? buf : L"";
+}
+// One sentence per state, the same in the Devices panel and in Settings › Items.
+static const wchar_t* HubHint(int hs) {
+    switch (hs) {
+        case 2: return g_hubLink.got ? L2(L"Lidos direto do BatteryHub.", L"Read straight from BatteryHub.")
+                                     : L2(L"Lidos dos ícones dele na bandeja.", L"Read from its tray icons.");
+        case 3: return L2(L"O BatteryHub está aberto, mas nenhum receptor USB aparece nele agora.",
+                          L"BatteryHub is open, but no USB receiver shows in it now.");
+        case 4: return L2(L"Para ler o BatteryHub, a Bandeja do Nimbus precisa estar ligada (Ajustes › Bandeja).",
+                          L"To read BatteryHub, Nimbus' tray must be on (Settings › Tray).");
+        case 1: return L2(L"Falta ligar no BatteryHub “Mostrar como ícones da área de notificação” (botão direito nele › Widget). "
+                          L"Ele fica na barra do Windows: para alcançar, desligue por um momento Dock › Barra do Windows › Esconder a barra do Windows.",
+                          L"Turn on “Show as notification-area icons” in BatteryHub (right-click it › Widget). "
+                          L"It sits on the Windows taskbar: to reach it, turn off Dock › Windows taskbar › Hide the Windows taskbar for a moment.");
+        case 0: return L2(L"O BatteryHub está instalado, mas fechado.", L"BatteryHub is installed but closed.");
+        default:
+            return L2(L"Receptores USB (Logitech, Razer…) aparecem aqui com o BatteryHub 2 ou mais novo, um programa à parte e gratuito.",
+                      L"USB receivers (Logitech, Razer…) show here with BatteryHub 2 or newer, a separate free program.");
+    }
 }
 
 // Everything known now: BatteryHub's first (it knows receivers), then Bluetooth, then Xbox, one per name.
@@ -17188,18 +19468,16 @@ static float PanelDevices(float y) {
     y = FSwitch(y, L2(L"Avisar com bateria fraca (20% e 10%)", L"Warn on low battery (20% and 10%)"), CfgInt(L"devAlerts") != 0,
                 [] { CfgSetQuiet(L"devAlerts", CfgInt(L"devAlerts") ? L"0" : L"1"); }) + 6;
     if (hub == 2) return y;
-    FText(hub == 1   ? L2(L"Para ver aqui os receptores USB, ligue no BatteryHub: botão direito › Widget › Show as notification-area icons.",
-                          L"To see USB receivers here, turn on in BatteryHub: right-click › Widget › Show as notification-area icons.")
-          : hub == 0 ? L2(L"O BatteryHub está instalado mas fechado. Aberto, os receptores USB dele aparecem aqui.",
-                          L"BatteryHub is installed but closed. Open, its USB receivers show here.")
-                     : L2(L"Receptores USB (Logitech, Razer…) aparecem aqui com o BatteryHub, um programa à parte e gratuito.",
-                          L"USB receivers (Logitech, Razer…) show here with BatteryHub, a separate free program."),
-          g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 36, FSub());
-    y += 40;
+    y += FText(HubHint(hub), g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 0, FSub()) + 8;  // (as tall as the text)
     if (hub < 0)
-        FLink(y, L2(L"Conhecer o BatteryHub", L"About BatteryHub"), [] {
+        FLink(y, L2(L"Ver o BatteryHub no GitHub", L"See BatteryHub on GitHub"), [] {
             CloseFlyout();
             OpenUri(L"https://github.com/ferloom/Wireless-Device-Battery-Monitor");
+        });
+    else if (hub == 0)
+        FLink(y, L2(L"Abrir o BatteryHub", L"Open BatteryHub"), [] {
+            CloseFlyout();
+            OpenUri(HubExe().c_str());
         });
     return y;
 }
@@ -17735,7 +20013,7 @@ static float SecPlayerCard(float y) {
 
 // ---- Sections (the control center shows several; a dock item or a Start tile shows one) ----
 
-static void FSectionHead(float& y, const wchar_t* title, const std::wstring& note, std::function<void()> more = nullptr) {
+static void FSectionHead(float& y, const wchar_t* title, const std::wstring& note, std::function<void()> more) {
     float right = kFlyW - kFlyPad;
     if (more) {
         D2D1_RECT_F r = D2D1::RectF(kFlyPad - 8, y - 5, kFlyW - kFlyPad + 8, y + 27);
@@ -17789,6 +20067,127 @@ static float SecSound(float y) {
     y += 34;
     FLink(y, L2(L"Volume de cada app ›", L"Each app's volume ›"), [] { FlyEnter(StVolume); });
     return y;
+}
+
+// ---- Scenes ("Game", "Work", "Call"): one click, or a chosen app coming to the front, sets do not disturb, the
+// power mode and the sound output together; leaving the scene puts back what it changed. ----
+int g_scene = -1;           // the scene on (0..2), -1 none
+DWORD g_scenePid = 0;       // came on by its app: that process (it ends, the scene ends)
+DWORD g_sceneSkipPid = 0;   // turned off by hand while its app runs: that process doesn't bring it back
+struct SceneWas {
+    bool setDnd = false, dnd = false;
+    bool setPower = false;
+    int power = 1;
+    bool setOut = false;
+    std::wstring out;
+} g_sceneWas;
+static const wchar_t* const kSceneKey[3] = {L"Jogo", L"Trab", L"Call"};
+static std::wstring SceneName(int i) {
+    static const wchar_t* pt[3] = {L"Jogo", L"Trabalho", L"Call"};
+    static const wchar_t* en[3] = {L"Game", L"Work", L"Call"};
+    return L2(pt[i], en[i]);
+}
+static std::wstring SceneCfg(int i, const wchar_t* field) { return CfgStr((std::wstring(L"scene") + kSceneKey[i] + field).c_str()); }
+static std::wstring DefaultOutId() {
+    std::wstring id;
+    ComPtr<IMMDevice> dev;
+    LPWSTR s = nullptr;
+    if (g_stat.mmde && SUCCEEDED(g_stat.mmde->GetDefaultAudioEndpoint(eRender, eMultimedia, &dev)) && dev && SUCCEEDED(dev->GetId(&s)) && s) {
+        id = s;
+        CoTaskMemFree(s);
+    }
+    return id;
+}
+static void SetDnd(bool on);
+static void QuickShow(const std::wstring& t);
+static void SceneLeave(bool quiet = false) {
+    if (g_scene < 0) return;
+    auto& w = g_sceneWas;
+    if (w.setDnd) SetDnd(w.dnd);
+    if (w.setPower) {
+        SetPowerMode(w.power);
+        g_powerA = w.power;
+        g_ccClickAt = GetTickCount();
+    }
+    if (w.setOut && !w.out.empty()) SndSetDefault(w.out, false);
+    if (!quiet) QuickShow(SceneName(g_scene) + L2(L": cena desligada", L": scene off"));
+    Wh_Log(L"scene: %s off", kSceneKey[g_scene]);
+    if (g_scenePid) g_sceneSkipPid = g_scenePid;
+    g_scene = -1;
+    g_scenePid = 0;
+    g_sceneWas = {};
+    StatusChanged();
+}
+// The same scene again turns it off.
+static void SceneEnter(int i, DWORD pid = 0) {
+    if (i < 0 || i > 2) return;
+    if (g_scene == i) {
+        SceneLeave();
+        return;
+    }
+    SceneLeave(true);
+    SceneWas w;
+    std::wstring dnd = SceneCfg(i, L"Dnd"), power = SceneCfg(i, L"Power"), out = SceneCfg(i, L"Out");
+    if (dnd == L"on" || dnd == L"off") {
+        w.setDnd = true;
+        w.dnd = g_set.notifDnd;
+        SetDnd(dnd == L"on");
+    }
+    if (power == L"0" || power == L"1" || power == L"2") {
+        w.setPower = true;
+        w.power = PowerMode();
+        SetPowerMode(_wtoi(power.c_str()));
+        g_powerA = _wtoi(power.c_str());
+        g_ccClickAt = GetTickCount();
+    }
+    if (!out.empty()) {
+        w.out = DefaultOutId();
+        w.setOut = !w.out.empty() && w.out != out;
+        if (w.setOut) SndSetDefault(out, false);
+    }
+    g_sceneWas = w;
+    g_scene = i;
+    g_scenePid = pid;
+    QuickShow(std::wstring(L2(L"Cena: ", L"Scene: ")) + SceneName(i));
+    Wh_Log(L"scene: %s on%s", kSceneKey[i], pid ? L" (its app)" : L"");
+    StatusChanged();
+}
+// Once a second: a scene's app came to the front (it comes on), or the app that brought it ended (it goes off).
+static void SceneTick() {
+    if (g_scene >= 0 && g_scenePid) {
+        HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, g_scenePid);
+        bool alive = h && WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
+        if (h) CloseHandle(h);
+        if (!alive) SceneLeave();
+        return;
+    }
+    if (g_scene >= 0) return;
+    std::wstring apps[3];
+    bool any = false;
+    for (int i = 0; i < 3; i++) any |= !(apps[i] = Lower(SceneCfg(i, L"App"))).empty();
+    if (!any) return;
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (!fg || !GetWindowThreadProcessId(fg, &pid) || !pid || pid == g_sceneSkipPid) return;
+    std::wstring exe;
+    if (HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        wchar_t b[MAX_PATH];
+        DWORD n = MAX_PATH;
+        if (QueryFullProcessImageNameW(h, 0, b, &n)) exe = Lower(PathFindFileNameW(b));
+        CloseHandle(h);
+    }
+    for (int i = 0; i < 3; i++)
+        if (!exe.empty() && exe == apps[i]) {
+            SceneEnter(i, pid);
+            return;
+        }
+}
+// In the Center: a chip per scene, the one on lit.
+static float SecScenes(float y) {
+    FSectionHead(y, L2(L"Cenas", L"Scenes"), g_scene >= 0 ? std::wstring(L2(L"clique de novo pra sair", L"click again to leave")) : L"");
+    float x = kFlyPad;
+    for (int i = 0; i < 3; i++) x += FChip(x, y, SceneName(i), g_scene == i, [i] { SceneEnter(i); }) + 6;
+    return y + 38;
 }
 
 static float SecPower(float y, bool head) {
@@ -18519,6 +20918,10 @@ static float PanelCentral(float y) {
                               if (st < 0 || !NightSet(st == 0)) FlyEnter(StNight);
                           }, [] { FlyEnter(StNight); }});
     }
+    if (CfgInt(L"awakeCentral"))  // (a click goes 30 min → 2 h → until off → off)
+        rounds.push_back({L"M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z M16 10h1.5a2.5 2.5 0 0 1 0 5H16 M8 3.5v2.5 M11.5 3.5v2.5",
+                          L"", L2(L"Manter acordado", L"Keep awake"), AwakeState(), g_awakeMode != 0,
+                          [] { AwakeSet((g_awakeMode + 1) % 4); }});
     if (StatOn(StKeyboard) && (g_set.statPlace[StKeyboard] & PlCentral))
         rounds.push_back({nullptr, g_stat.cur ? KbShort(g_stat.cur) : L"??", L2(L"Teclado", L"Keyboard"), L2(L"escolher", L"choose"), false,
                           [] { FlyEnter(StKeyboard); }});
@@ -18532,6 +20935,7 @@ static float PanelCentral(float y) {
         FRound(kFlyPad + (k % 4) * cw + cw / 2, y, r.icon, r.text, r.name, r.state, r.on, r.fn, r.more);
     }
     if (!rounds.empty()) y += 94;
+    if (CfgInt(L"scenesCentral")) y = SecScenes(y);
     if ((ExtraPlace(StShort) & PlCentral)) y = SecShort(y) + 2;
     if ((ExtraPlace(StLight) & PlCentral)) {
         FSep(y);
@@ -18735,6 +21139,7 @@ static float FlyContent() {
         case StBattery: y = PanelBattery(y); break;
         case StTrayBtn: y = PanelTray(y); break;
         case StShelf: y = PanelShelf(y); break;
+        case StFolder: y = PanelFolder(y); break;
         case StNotif: y = PanelNotif(y); break;
         case StNotes: y = PanelNotes(y); break;
         case StCentral: y = PanelCentral(y); break;
@@ -18769,6 +21174,10 @@ static void FlyPlace(int w, int h) {
         x = g_start.rc.right + (int)(12 * k);
         if (x + w > d.rcMon.right - 8) x = g_start.rc.left - (int)(12 * k) - w;
         y = g_start.rc.bottom - h;
+    } else if (f.kind == StFolder) {  // (above its icon, at any edge)
+        POINT at = DockPanelAt(d, g_folderUi.anchor, w, h, (int)(10 * k));
+        f.rc = {at.x, at.y, at.x + w, at.y + h};
+        return;
     } else if (d.cfg.edge != 0) {  // (a dock at another edge: beside its item)
         int pk = f.back ? f.back : f.kind;
         float ax = StatOnLeft() ? d.pill.left : d.pill.right;
@@ -19006,6 +21415,7 @@ static void OpenFlyout(Dock& d, int kind, bool fromStart) {
     f.page = 1;
     KillTimer(f.hwnd, TIMER_FLY_PAGE);
     FlyLoad(kind);
+    if (kind == StShelf) ClipRead();
     f.press = -1;
     f.listScroll = 0;
     f.anim = 0;
@@ -19076,6 +21486,8 @@ static void FlyLoad(int kind) {
     } else if (kind == StShelf) {
         if (ShelfPrune()) SaveShelf();
         g_shelfUi.over = false;
+    } else if (kind == StFolder) {
+        FolderLoad();
     }
 }
 
@@ -19112,6 +21524,7 @@ void CloseFlyout() {
     auto& f = g_fly;
     if (!f.open) return;
     f.open = false;
+    TimerTypedDone();  // (minutes typed and left: kept, as with a click away)
     g_snd.sxMenu.clear();
     g_snd.big = g_snd.panning = false;
     if (g_sndDim) ShowWindow(g_sndDim, SW_HIDE);
@@ -19196,7 +21609,11 @@ LRESULT CALLBACK FlyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 !(g_ned.host && (HWND)lp == g_ned.host) && !(g_ntime.host && (HWND)lp == g_ntime.host))
                 CloseFlyout();
             return 0;
+        case WM_CHAR:
+            if (f.open && f.kind == StClock && TimerTypeKey(wp)) return 0;
+            return 0;
         case WM_KEYDOWN:
+            if (wp == VK_ESCAPE && g_tmUi.typing) return 0;  // (the box's: WM_CHAR takes it)
             if (wp == VK_ESCAPE) {
                 if (f.back) FlyEnter(f.back);
                 else CloseFlyout();
@@ -19491,6 +21908,10 @@ LRESULT CALLBACK FlyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             } else if (wp == TIMER_FLY_SHELF) {
                 KillTimer(hwnd, TIMER_FLY_SHELF);
                 if (ShelfPrune()) ShelfChanged();
+                if (f.open && f.kind == StFolder) {  // (a file moved out of the folder's panel)
+                    FolderLoad();
+                    FlyRender();
+                }
             } else if (wp == TIMER_FLY_WATCH) {
                 // A click on a window run as administrator: the mouse hook never sees it.
                 SHORT l = GetAsyncKeyState(VK_LBUTTON), r = GetAsyncKeyState(VK_RBUTTON), m = GetAsyncKeyState(VK_MBUTTON);
@@ -19527,6 +21948,10 @@ static void StatusChanged() {
 
 // A click on a status item (in the dock, or a tile in the Start's Status tab).
 static void StatClick(Dock& d, int id, bool right, bool fromStart) {
+    if (id == StNow) {
+        if (int panel = NowShown().panel) ToggleFlyout(d, panel, fromStart);
+        return;
+    }
     if (id == StShelf || id == StNotif || id == StNotes || id == StCentral || IsExtra(id)) {
         ToggleFlyout(d, id, fromStart);
         return;
@@ -19587,9 +22012,84 @@ static void TrayDockClick(Dock& d, int si, float x, int button) {
     TrayClick(ti, button);
 }
 
+// ---- Quick notices over the dock: charger, Caps Lock / Num Lock, a Bluetooth headset connecting, the keyboard
+// language, do not disturb. Read from what Nimbus already has, or a key's state when it changes; 2.5 s each. ----
+static void QuickShow(const std::wstring& t) {
+    if (!CfgInt(L"quickNotices") || g_docks.empty()) return;
+    POINT pt;
+    GetCursorPos(&pt);
+    g_quick.text = t;
+    g_quick.until = GetTickCount64() + 2500;
+    g_quick.mon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
+    for (auto* d : g_docks) Invalidate(*d);
+}
+// On every poll (the keys); the rest once a second.
+static void QuickTick(bool second) {
+    if (!g_quick.text.empty() && GetTickCount64() >= g_quick.until) {
+        g_quick.text.clear();
+        for (auto* d : g_docks) Invalidate(*d);
+    }
+    static bool ready = false;
+    static bool caps = false, num = false, ac = false, dnd = false;
+    static HKL kb = nullptr;
+    static HWND kbWin = nullptr;
+    static std::vector<std::wstring> heads;  // Bluetooth audio devices connected
+    bool c = (GetKeyState(VK_CAPITAL) & 1) != 0, n = (GetKeyState(VK_NUMLOCK) & 1) != 0;
+    if (ready && c != caps) QuickShow(c ? L2(L"Caps Lock ligado", L"Caps Lock on") : L2(L"Caps Lock desligado", L"Caps Lock off"));
+    if (ready && n != num) QuickShow(n ? L2(L"Num Lock ligado", L"Num Lock on") : L2(L"Num Lock desligado", L"Num Lock off"));
+    caps = c, num = n;
+    if (ready && g_set.notifDnd != dnd)
+        QuickShow(g_set.notifDnd ? L2(L"Não incomodar ligado", L"Do not disturb on") : L2(L"Não incomodar desligado", L"Do not disturb off"));
+    dnd = g_set.notifDnd;
+    // The language: only a change in the same window (another window may just have another one).
+    if (ready && g_stat.cur && g_stat.cur != kb && g_stat.target == kbWin) QuickShow(std::wstring(L2(L"Teclado: ", L"Keyboard: ")) + KbShort(g_stat.cur));
+    kb = g_stat.cur, kbWin = g_stat.target;
+    if (second || !ready) {
+        SYSTEM_POWER_STATUS ps;
+        if (GetSystemPowerStatus(&ps) && ps.BatteryFlag != 128 && ps.ACLineStatus != 255) {  // (a PC with a battery)
+            bool on = ps.ACLineStatus == 1;
+            std::wstring pct = ps.BatteryLifePercent <= 100 ? L" · " + std::to_wstring(ps.BatteryLifePercent) + L"%" : L"";
+            if (ready && on != ac) QuickShow(std::wstring(on ? L2(L"Carregador ligado", L"Charger plugged in") : L2(L"Na bateria", L"On battery")) + pct);
+            ac = on;
+        }
+        static int btN = 0;
+        if (CfgInt(L"quickNotices") && ++btN % 10 == 0) BtAsk();  // (a look every 10 s, as the Bluetooth item does every 4)
+        std::vector<std::wstring> now;
+        AcquireSRWLockShared(&g_bts.lock);
+        for (auto& dv : g_bts.devs)
+            if (dv.audio && dv.connected) now.push_back(dv.name);
+        ReleaseSRWLockShared(&g_bts.lock);
+        if (ready)
+            for (auto& h : now)
+                if (std::find(heads.begin(), heads.end(), h) == heads.end()) QuickShow(std::wstring(L2(L"Conectado: ", L"Connected: ")) + h);
+        heads = now;
+    }
+    ready = true;
+}
+
+// Virtual desktops: the dock shows only the windows of the current one (Windows cloaks the others'). A switch is
+// seen within a second, by the desktop of the window in front, and the dock follows at once.
+static void DesktopWatch() {
+    static ComPtr<IVirtualDesktopManager> vdm;
+    static bool tried = false;
+    static GUID last = {};
+    if (!tried) {
+        tried = true;
+        static const CLSID kVdm = {0xaa509086, 0x5ca9, 0x4c25, {0x8f, 0x95, 0x58, 0x9d, 0x3c, 0x07, 0xb4, 0x8a}};
+        CoCreateInstance(kVdm, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&vdm));
+    }
+    HWND fg = GetForegroundWindow();
+    GUID id = {};
+    if (!vdm || !fg || FAILED(vdm->GetWindowDesktopId(fg, &id)) || id == GUID_NULL || id == last) return;
+    bool first = last == GUID_NULL;
+    last = id;
+    if (!first) ScheduleRebuild();
+}
+
 // Once a second (and on every poll for the keyboard, which changes with the window in front).
 static void StatusTick(bool second) {
     bool changed = ReadKeyboard();
+    QuickTick(second);
     if (second) {
         static DWORD lastNet = 0, lastBat = 0;
         DWORD now = GetTickCount();
@@ -19606,9 +22106,15 @@ static void StatusTick(bool second) {
         if (now - lastPrune >= 5000) {
             lastPrune = now;
             TrayPrune();
+            HubLinkTick();
         }
         NotifTick();
         RemTick();
+        TimerTick();
+        AwakeTick();
+        DesktopWatch();
+        UsbTick();
+        SceneTick();
         AppsWatchTick();
     }
     if (changed) StatusChanged();
@@ -19675,6 +22181,8 @@ static void StatusUninit() {
         g_snd.outs.clear();
         g_snd.apps.clear();
         while (g_ccBusy && (LONG)(deadline - GetTickCount()) > 0) Sleep(10);
+        while (g_binWork && (LONG)(deadline - GetTickCount()) > 0) Sleep(10);
+        BinUndoFree();
     }
     if (g_msgWnd) KillTimer(g_msgWnd, TIMER_PLAYER_VIS);
     g_vis.meter.Reset();
@@ -19825,11 +22333,12 @@ LRESULT CALLBACK ContentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     PinTurn(*d, dir * d->pinStep);
                     return 0;
                 }
-                CloseFlyout();
                 int e = ElemAt(*d, mx, my);
+                bool folderWasOpen = e >= 0 && FolderShows(g_apps[d->elems[e].app].key);  // (a second click closes it)
+                CloseFlyout();
                 KillTimer(hwnd, TIMER_PREVIEW);
                 HidePreview();
-                if (e >= 0) ClickApp(*d, g_apps[d->elems[e].app]);
+                if (e >= 0 && !folderWasOpen) ClickApp(*d, g_apps[d->elems[e].app]);
             }
             return 0;
         case WM_MBUTTONUP:
@@ -19861,6 +22370,11 @@ LRESULT CALLBACK ContentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     return 0;
                 }
                 CloseFlyout();
+                if (si >= 0 && d->stat[si].id == StVolume) {
+                    HidePreview();
+                    ShowVolumeMenu(*d, DockToScreen(*d, x, d->pill.top - 6));
+                    return 0;
+                }
                 int e = ElemAt(*d, x, y);
                 POINT pt = DockToScreen(*d, x, d->pill.top - 6);
                 HidePreview();
@@ -19907,6 +22421,10 @@ LRESULT CALLBACK ContentProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 int si = StatAt(*d, (float)pt.x, (float)pt.y);
                 if (si >= 0 && d->stat[si].id == StVolume) {
                     SetVolume(g_stat.vol + GET_WHEEL_DELTA_WPARAM(wp) / 120.0f * 0.02f);
+                    StatusChanged();
+                }
+                if (si >= 0 && d->stat[si].id == StNow) {
+                    g_nowPick += GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1;
                     StatusChanged();
                 }
                 if (si >= 0 && d->stat[si].id == StPlayer) {
@@ -20092,6 +22610,7 @@ void CreateDocks() {
         Wh_Log(L"dock mon=(%d,%d,%d,%d) scale=%.2f cw=%d ch=%d content=%p style=%s", d->rcMon.left, d->rcMon.top,
             d->rcMon.right, d->rcMon.bottom, d->scale, d->cw, d->ch, d->content, g_set.style.c_str());
         SetWindowLongPtrW(d->content, GWLP_USERDATA, (LONG_PTR)d);
+        NoPeek(d->content);
         RegisterShelfDrop(d->content, d);  // files dragged over the dock open the shelf
         BuildElems(*d, false);
         d->wantShown = !d->cfg.autoHide;
@@ -20195,7 +22714,35 @@ static void EdgeWatch(Dock& d, POINT pt, DWORD now) {
             remake = false;
         }
     }
-    if (!b[0]) return;  // (it is out: the mouse just stayed there)
+    if (!b[0]) {
+        // Out as far as Windows says. A window above it in the z-order that lets clicks through (an overlay) is
+        // missed by WindowFromPoint and still hides the dock: look up the z-order over the dock's place.
+        RECT pr = DockRectToScreen(d, d.pill), x2;
+        std::string over;
+        int n = 0;
+        for (HWND h = GetWindow(d.content, GW_HWNDPREV); h && n < 3; h = GetWindow(h, GW_HWNDPREV)) {
+            RECT r{};
+            if (!IsWindowVisible(h) || std::find(d.bands.begin(), d.bands.end(), h) != d.bands.end() || !GetWindowRect(h, &r) ||
+                !IntersectRect(&x2, &r, &pr))
+                continue;
+            DWORD cl = 0;
+            if (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cl, sizeof(cl))) && cl) continue;
+            wchar_t cls[64] = {};
+            GetClassNameW(h, cls, ARRAYSIZE(cls));
+            if (!wcsncmp(cls, L"NimbusMenu", 10)) continue;
+            DWORD pid = 0;
+            GetWindowThreadProcessId(h, &pid);
+            char one[200];
+            snprintf(one, sizeof(one), "%s%ls (%ls, ex 0x%lx)", n ? "; " : "", cls, PathFindFileNameW(ProcessPath(pid).c_str()),
+                     (unsigned long)GetWindowLongPtrW(h, GWL_EXSTYLE));
+            over += one;
+            n++;
+        }
+        if (over.empty()) return;  // (it is out: the mouse just stayed there)
+        snprintf(b, sizeof(b), "fora segundo o Windows, mas com janela por cima: %s; posta na frente de novo", over.c_str());
+        SetWindowPos(d.content, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        remake = false;
+    }
     int idx = 1;
     for (size_t i = 0; i < g_docks.size(); i++)
         if (g_docks[i] == &d) idx = (int)i + 1;
@@ -20230,10 +22777,13 @@ struct CoverLook {
 };
 static BOOL CALLBACK CoverEnum(HWND h, LPARAM lp) {
     auto* l = (CoverLook*)lp;
-    if (IsIconic(h) || !IsTaskWindow(h)) return TRUE;
     RECT r{}, x;
-    if (FAILED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))) && !GetWindowRect(h, &r)) return TRUE;
-    if (!IntersectRect(&x, &r, &l->area)) return TRUE;
+    // (runs 4 times a second over every window: the cheap tests first)
+    if (IsIconic(h) || !IsWindowVisible(h) || !GetWindowRect(h, &r) || !IntersectRect(&x, &r, &l->area) || !IsTaskWindow(h))
+        return TRUE;
+    // (the frame as seen, without the invisible resize borders)
+    if (SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof(r))) && !IntersectRect(&x, &r, &l->area))
+        return TRUE;
     l->hit = true;
     return FALSE;
 }
@@ -20241,10 +22791,81 @@ static bool DockCovered(Dock& d, DWORD now) {
     if (d.coveredAt && now - d.coveredAt < 250) return d.covered;
     d.coveredAt = now;
     CoverLook look{DockRectToScreen(d, d.pill), false};
-    InflateRect(&look.area, 4, 4);
     if (IsRectEmpty(&look.area)) return d.covered = false;
+    InflateRect(&look.area, 4, 4);
+    IntersectRect(&look.area, &look.area, &d.rcMon);  // (a window on the next monitor doesn't cover this dock)
     EnumWindows(CoverEnum, (LPARAM)&look);
     return d.covered = look.hit;
+}
+
+// ---- Screen corners (issue #2) ----
+// The mouse resting ~0.3 s in a corner does what that corner is set to. Only corners where the mouse stops (no
+// monitor past either edge: between two monitors it only passes). Never with a mouse button held (a drag), nor
+// with a full screen app or game, a presentation or the like in front. Once per visit: leaving the corner arms it
+// again.
+static bool HotCornersOn() {
+    for (auto& h : g_set.hot)
+        if (h != L"nada") return true;
+    return false;
+}
+static void HotCornerDo(const std::wstring& what, POINT pt) {
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
+    Dock* d = nullptr;
+    for (auto* x : g_docks)
+        if (x->mon == mon) d = x;
+    if (!d && !g_docks.empty()) d = g_docks[0];
+    if (what == L"iniciar") {
+        if (g_set.nevoaStart && d) ToggleStart(*d);
+        else OpenStart();
+    } else if (what == L"notif") {
+        if (d) ToggleFlyout(*d, StNotif, false);
+        else OpenUri(L"ms-actioncenter:");
+    } else if (what == L"central") {
+        if (d) ToggleFlyout(*d, StCentral, false);
+        else SendWinKey('A');
+    } else if (what == L"tarefas") {
+        SendWinKey(VK_TAB);
+    } else if (what == L"area") {
+        SendWinKey('D');
+    }
+}
+static void HotCorners(POINT pt, DWORD now) {
+    static int at = -1;
+    static DWORD since = 0;
+    static bool done = false;
+    int c = -1;
+    if (HotCornersOn()) {
+        MONITORINFO mi = {sizeof(mi)};
+        HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONULL);
+        if (mon && GetMonitorInfoW(mon, &mi)) {
+            const RECT& r = mi.rcMonitor;
+            bool left = pt.x <= r.left + 1, right = pt.x >= r.right - 2, top = pt.y <= r.top + 1, bottom = pt.y >= r.bottom - 2;
+            if ((left || right) && (top || bottom)) {
+                POINT ox = {left ? r.left - 1 : r.right, pt.y}, oy = {pt.x, top ? r.top - 1 : r.bottom};
+                if (!MonitorFromPoint(ox, MONITOR_DEFAULTTONULL) && !MonitorFromPoint(oy, MONITOR_DEFAULTTONULL))
+                    c = (top ? 0 : 2) + (right ? 1 : 0);
+            }
+        }
+    }
+    if (c != at) {
+        at = c;
+        since = now;
+        done = false;
+    }
+    if (c < 0 || done || g_set.hot[c] == L"nada") return;
+    if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) {
+        since = now;  // (a drag into the corner: it counts from when the button is let go)
+        return;
+    }
+    if (now - since < 300) return;
+    done = true;
+    for (auto* d : g_docks)
+        if (d->fullscreen) return;
+    QUERY_USER_NOTIFICATION_STATE qs;
+    if (SUCCEEDED(SHQueryUserNotificationState(&qs)) &&
+        (qs == QUNS_RUNNING_D3D_FULL_SCREEN || qs == QUNS_BUSY || qs == QUNS_PRESENTATION_MODE))
+        return;
+    HotCornerDo(g_set.hot[c], pt);
 }
 
 static void Poll() {
@@ -20307,7 +22928,7 @@ static void Poll() {
             Animate(d);
         }
         bool held = false;
-        if (d.cfg.autoHide && !fs) {
+        if (d.cfg.autoHide) {
             const RECT& m = d.rcMon;
             bool in = pt.x >= m.left && pt.x < m.right && pt.y >= m.top && pt.y < m.bottom;
             switch (d.cfg.edge) {
@@ -20317,6 +22938,7 @@ static void Poll() {
                 default: held = in && pt.y >= m.bottom - 2; break;
             }
         }
+        held = held && !fs;
         if (!held) d.edgeSince = 0, d.edgeTold = false;
         else if (!d.edgeSince) d.edgeSince = now;
         EdgeWatch(d, pt, now);
@@ -20499,7 +23121,7 @@ constexpr UINT_PTR TIMER_SW_TIP = 34;      // the mouse stayed 500 ms on a row's
 constexpr UINT_PTR TIMER_SW_PEEK = 35;     // the mouse stayed on a monitor's number: it shows big on that monitor
 constexpr UINT_PTR TIMER_SW_UNDO = 38;     // 6 s went by: the "Undo" on offer goes away (see SwUndoOffer)
 constexpr UINT_PTR TIMER_SW_TOAST = 39;    // a short notice at the window's foot goes away (see SwToast)
-constexpr wchar_t kVersion[] = L"2.1.0";
+constexpr wchar_t kVersion[] = L"2.2.0";
 constexpr wchar_t kHelpUrl[] = L"https://github.com/igoredm/nimbus-menu";
 
 static const wchar_t* SettingsTitle() { return L2(L"Ajustes do Nimbus", L"Nimbus settings"); }
@@ -21161,7 +23783,7 @@ static const UINT32 kWarn = 0xE9C27B, kDanger = 0xF2938A;  // state only, as tex
 
 // ---- Rows ------------------------------------------------------------------
 
-enum SwCtl { CtlNone, CtlToggle, CtlSeg, CtlSlider, CtlButtons, CtlSwatches, CtlPlace, CtlStepper, CtlSound, CtlPos, CtlMons };
+enum SwCtl { CtlNone, CtlToggle, CtlSeg, CtlSlider, CtlButtons, CtlSwatches, CtlPlace, CtlStepper, CtlSound, CtlPos, CtlMons, CtlCycle };
 enum SwChip { ChipOutline, ChipFull, ChipWarn };
 
 struct SwRow {
@@ -21377,7 +23999,8 @@ static float ControlWidth(const SwRow& r) {
         case CtlSwatches: return AutoPillW() + 8 + (float)ARRAYSIZE(kSwatches) * 30 + 22;
         case CtlPlace: return PlaceW();
         case CtlMons: return r.placeGrid ? PlaceW() : MonsW(r);
-        case CtlStepper: return 110;
+        case CtlStepper: return 120;
+        case CtlCycle: return 3 + 30 + 128 + 30 + 3;
         case CtlSound: return 162 + 8 + Measure(L2(L"Ouvir", L"Listen"), g_sw.fSeg.Get()).width + 28;
         case CtlPos: return 120;
         default: return 0;
@@ -22163,9 +24786,29 @@ static SwRow RStepper(const wchar_t* label, const wchar_t* desc, const wchar_t* 
 static void DrawStepper(float x, float cy, const SwRow& row) {
     std::wstring k = row.key;
     int v = Clamp(CfgInt(k.c_str()), row.min, row.max), lo = std::max(row.min, v - row.step), hi = std::min(row.max, v + row.step);
-    DrawStepBase(x, cy, 44, std::to_wstring(v), true, L"M6 12h12", L"M12 6v12 M6 12h12",
+    DrawStepBase(x, cy, 54, row.fmt ? row.fmt(v) : std::to_wstring(v), true, L"M6 12h12", L"M12 6v12 M6 12h12",
                  v > row.min ? std::function<void()>([k, lo] { CfgSet(k, std::to_wstring(lo)); }) : nullptr,
                  v < row.max ? std::function<void()>([k, hi] { CfgSet(k, std::to_wstring(hi)); }) : nullptr);
+}
+
+// One of a few choices, too many or too long for a segmented row: the arrows go through them, around.
+static SwRow RCycle(const wchar_t* label, const wchar_t* desc, const wchar_t* key, std::vector<std::pair<std::wstring, std::wstring>> opts) {
+    SwRow r;
+    r.label = label;
+    r.desc = desc ? desc : L"";
+    r.ctl = CtlCycle;
+    r.key = key;
+    r.id = key;
+    r.opts = std::move(opts);
+    return r;
+}
+static void DrawCycle(float x, float cy, const SwRow& row) {
+    std::wstring k = row.key, v = CfgStr(k.c_str(), row.opts.front().first.c_str());
+    int n = (int)row.opts.size(), at = 0;
+    for (int i = 0; i < n; i++)
+        if (row.opts[i].first == v) at = i;
+    auto go = [k, opts = row.opts, n, at](int dir) { CfgSet(k, opts[((at + dir) % n + n) % n].first); };
+    DrawStepBase(x, cy, 128, row.opts[at].second, false, L"M14.5 6l-6 6 6 6", L"M9.5 6l6 6-6 6", [go] { go(-1); }, [go] { go(1); });
 }
 
 // The sound picker: the arrows go through the sounds (around, each one plays), "Ouvir" plays it again.
@@ -22252,10 +24895,12 @@ static std::wstring SwAliasOf(const SwRow& r) {
         const wchar_t *id, *alias;
     } table[] = {
         {L"dockBadges", L"avisos balão banner badge"},
+        {L"dockProgress", L"barra de progresso download cópia progress bar copy"},
         {L"notifPlace", L"avisos balão banner badge"},
         {L"devPlace", L"dispositivos devices batteryhub"},
         {L"devAlerts", L"dispositivos devices batteryhub"},
         {L"devHub", L"dispositivos devices batteryhub"},
+        {L"hideWhen", L"intellihide intelli-hide esconder sozinha auto-hide cobrir janela por cima área de trabalho desktop covered"},
         {L"telasPlace", L"perfis de tela perfil screen profiles"},
         {L"soundPanel", L"extremo extreme mixer saída output"},
         {L"edge", L"lado posição da dock em cima embaixo lateral esquerda direita monitor side position top bottom left right"},
@@ -22650,6 +25295,7 @@ static void Card(std::vector<SwRow> rows, float& y, float x, float w) {
                 case CtlPlace: DrawPlace(cx, cy, r); break;
                 case CtlMons: DrawMons(cx, cy, r); break;
                 case CtlStepper: DrawStepper(cx, cy, r); break;
+                case CtlCycle: DrawCycle(cx, cy, r); break;
                 case CtlSound: DrawSound(cx, cy, r); break;
                 case CtlPos: DrawPos(cx, cy, r); break;
                 default: break;
@@ -22842,9 +25488,9 @@ static void DockPreview(D2D1_RECT_F box) {
     }
     bool fixed = CfgStr(L"format", L"dock") == L"fixa";
     float k = 0.62f, maxS = std::min(58.0f, (box.bottom - box.top) * 0.44f);  // (the icons at rest fit a box 100 high)
-    float isz = (float)Clamp(SwVal(L"iconSize"), 24, 128);
+    float isz = (float)Clamp(SwVal(L"iconSize"), 16, 128), snug = std::clamp(isz / 24.0f, 0.6f, 1.0f);
     if (isz * k > maxS) k = maxS / isz;
-    float S = isz * k, G = Clamp(SwVal(L"iconGap"), 0, 64) * k, padY = 10 * k, dotRoom = 7 * k;
+    float S = isz * k, G = Clamp(SwVal(L"iconGap"), 0, 64) * k, padY = 10 * k * snug, dotRoom = 7 * k * snug;
     float pillH = S + padY * 2 + dotRoom, Z = Clamp(SwVal(L"magnification"), 100, 250) / 100.0f;
 
     std::vector<const App*> apps;
@@ -23477,7 +26123,7 @@ static void PageDock(float& y, float x, float w) {
                          L2(L"A barra inteira cola na borda e reserva o espaço.", L"Full width sits on the edge and reserves its space."),
                          L"format", {{L"dock", L2(L"Flutuante", L"Floating")}, {L"fixa", L2(L"Barra inteira", L"Full width")}}),
              L"format");
-    WithMons(shape, RSlider(L2(L"Tamanho dos ícones", L"Icon size"), nullptr, L"iconSize", 24, 128, 1, Px), L"iconSize");
+    WithMons(shape, RSlider(L2(L"Tamanho dos ícones", L"Icon size"), nullptr, L"iconSize", 16, 128, 1, Px), L"iconSize");
     WithMons(shape, RSlider(L2(L"Espaço entre os ícones", L"Space between icons"), nullptr, L"iconGap", 0, 48, 1, Px), L"iconGap");
     // (the rows with a condition follow what is in force on that monitor: its own value, or everyone's)
     WithMons(shape, When(RSlider(L2(L"Distância da borda", L"Distance from the edge"), nullptr, L"bottomGap", 0, 60, 1, Px),
@@ -23503,23 +26149,26 @@ static void PageDock(float& y, float x, float w) {
     WithMons(hide, RToggle(L2(L"Esconder sozinha", L"Auto-hide"),
                            L2(L"Volta quando o mouse encosta na borda.", L"Comes back when the mouse touches the edge."), L"autoHide"),
              L"autoHide");
-    WithMons(hide, When(RSlider(L2(L"Tempo até esconder", L"Delay before hiding"), nullptr, L"hideDelay", 0, 3000, 50, Secs),
-                        [] { return CfgInt(L"autoHide") != 0; }, true,
-                        L2(L"Só com Esconder sozinha ligada.", L"Only with Auto-hide on.")),
-             L"hideDelay", [](SwRow& r, int i) { r.enabled = [i] { return MonHideOn(i); }; });
     WithMons(hide, When(RSeg(L2(L"Quando esconder", L"When to hide"),
-                             L2(L"Só com uma janela por cima: na área de trabalho ela fica à mostra.",
-                                L"Only under a window: on the desktop it stays out."),
+                             L2(L"Sem janela por cima (na área de trabalho), ela fica à mostra.",
+                                L"With no window over it (on the desktop), it stays visible."),
                              L"hideWhen",
                              {{L"sempre", L2(L"Sempre", L"Always")}, {L"janela", L2(L"Só com janela por cima", L"Only under a window")}}),
                         [] { return CfgInt(L"autoHide") != 0; }, true,
                         L2(L"Só com Esconder sozinha ligada.", L"Only with Auto-hide on.")),
              L"hideWhen", [](SwRow& r, int i) { r.enabled = [i] { return MonHideOn(i); }; });
+    WithMons(hide, When(RSlider(L2(L"Tempo até esconder", L"Delay before hiding"), nullptr, L"hideDelay", 0, 3000, 50, Secs),
+                        [] { return CfgInt(L"autoHide") != 0; }, true,
+                        L2(L"Só com Esconder sozinha ligada.", L"Only with Auto-hide on.")),
+             L"hideDelay", [](SwRow& r, int i) { r.enabled = [i] { return MonHideOn(i); }; });
     Card(std::move(hide), y, x, w);
     Section(y, x, w, L2(L"Ícones dos apps", L"App icons"));
     Card({RToggle(L2(L"Número de notificações nos ícones", L"Notification count on the icons"),
                   L2(L"As que chegaram desde a última vez que o app esteve na frente.", L"The ones that came since the app was last in front."),
                   L"dockBadges"),
+          RToggle(L2(L"Progresso nos ícones", L"Progress on the icons"),
+                  L2(L"Downloads, cópias e instalações, como na barra do Windows.", L"Downloads, copies and installs, as on the Windows taskbar."),
+                  L"dockProgress"),
           RSeg(L2(L"Finalizar tarefa no menu dos apps", L"End task in the apps' menu"),
                L2(L"“Como no Windows” segue a opção de Desenvolvedores do sistema.",
                   L"“Like Windows” follows the system's For developers option."),
@@ -23530,6 +26179,26 @@ static void PageDock(float& y, float x, float w) {
                           L"Also shows its recent files and Run as administrator.")),
                  L"info.menu")},
          y, x, w);
+    Section(y, x, w, L2(L"Cantos da tela", L"Screen corners"));
+    {
+        std::vector<std::pair<std::wstring, std::wstring>> acts = {
+            {L"nada", L2(L"Nada", L"Nothing")},           {L"iniciar", L2(L"Iniciar", L"Start")},
+            {L"notif", L2(L"Notificações", L"Notifications")}, {L"central", L2(L"Central", L"Control center")},
+            {L"tarefas", L2(L"Visão de tarefas", L"Task view")}, {L"area", L2(L"Área de trabalho", L"Desktop")}};
+        const wchar_t* names[4] = {L2(L"Em cima, à esquerda", L"Top left"), L2(L"Em cima, à direita", L"Top right"),
+                                   L2(L"Embaixo, à esquerda", L"Bottom left"), L2(L"Embaixo, à direita", L"Bottom right")};
+        std::vector<SwRow> corners;
+        for (int i = 0; i < 4; i++) {
+            SwRow r = RCycle(names[i],
+                             i ? nullptr
+                               : L2(L"Pare o mouse no canto por um instante. Nunca em jogos ou tela cheia.",
+                                    L"Rest the mouse in the corner for a moment. Never in games or full screen."),
+                             kHotKeys[i], acts);
+            r.alias = L"cantos ativos canto da tela hot corners screen corner";
+            corners.push_back(std::move(r));
+        }
+        Card(std::move(corners), y, x, w);
+    }
     Section(y, x, w, L2(L"Barra do Windows", L"Windows taskbar"));
     Card({RToggle(L2(L"Esconder a barra do Windows", L"Hide the Windows taskbar"),
                   L2(L"Liga o ocultar automático da barra de tarefas. Desfaz ao parar o Nimbus.",
@@ -23596,7 +26265,11 @@ static void PageIniciar(float& y, float x, float w) {
           RSeg(L2(L"Busca de arquivos", L"File search"),
                L2(L"O Everything (grátis) acha qualquer arquivo na hora.", L"Everything (free) finds any file instantly."),
                L"fileSearch",
-               {{L"everything", L"Everything"}, {L"windows", L"Windows"}, {L"off", L2(L"Desligada", L"Off")}})},
+               {{L"everything", L"Everything"}, {L"windows", L"Windows"}, {L"off", L2(L"Desligada", L"Off")}}),
+          RToggle(L2(L"Painéis clássicos do Windows", L"Classic Windows panels"),
+                  L2(L"Mostra também Programas e Recursos, Som e Opções de Energia do Painel de Controle. Desligado, a busca abre essas páginas no app Configurações.",
+                     L"Also shows Programs and Features, Sound and Power Options from Control Panel. Off, the search opens those pages in the Settings app."),
+                  L"classicSettings")},
          y, x, w);
 }
 
@@ -23657,6 +26330,56 @@ static void PageItens(float& y, float x, float w) {
                     L2(L"Troca o arranjo dos monitores num clique.", L"Switches the monitors' layout in one click."), L"telasPlace"),
              PgMonitores, L"", 1)},
          y, x, w);
+    Card({RToggle(L2(L"Manter acordado, na Central", L"Keep awake, in the Center"),
+                  L2(L"O PC e a tela não dormem por 30 min, 2 h ou até desligar. Volta ao normal quando o Nimbus fecha.",
+                     L"The PC and the screen don't sleep for 30 min, 2 h or until turned off. Back to normal when Nimbus closes."),
+                  L"awakeCentral")},
+         y, x, w);
+    Section(y, x, w, L2(L"Cenas", L"Scenes"));
+    Card({RToggle(L2(L"Cenas na Central", L"Scenes in the Center"),
+                  L2(L"Jogo, Trabalho e Call: um clique troca não incomodar, energia e saída de som juntos. Clicar de novo volta tudo como estava.",
+                     L"Game, Work and Call: one click sets do not disturb, power and sound output together. Clicking again puts it all back."),
+                  L"scenesCentral")},
+         y, x, w);
+    for (int i = 0; i < 3; i++) {
+        std::wstring k = std::wstring(L"scene") + kSceneKey[i];
+        std::wstring outName = CfgStr((k + L"OutName").c_str()), app = CfgStr((k + L"App").c_str());
+        std::wstring outDesc = outName.empty() ? std::wstring(L2(L"Não muda.", L"Doesn't change.")) : outName;
+        std::wstring appDesc = app.empty() ? std::wstring(L2(L"Só pelo clique.", L"Only by the click.")) : std::wstring(L2(L"Quando ", L"When ")) + app +
+                                                                                                         L2(L" vem pra frente; sai quando ele fecha.",
+                                                                                                            L" comes to the front; ends when it closes.");
+        SwRow out = RButtons(L2(L"Saída de som", L"Sound output"), outDesc.c_str(),
+                             {{L2(L"Usar a de agora", L"Use the current one"),
+                               [k] {
+                                   CfgSet(k + L"Out", DefaultOutId());
+                                   CfgSet(k + L"OutName", g_stat.device);
+                               }},
+                              {L2(L"Não mudar", L"Don't change"), [k] {
+                                   CfgSet(k + L"Out", L"");
+                                   CfgSet(k + L"OutName", L"");
+                               }}});
+        SwRow trig = RButtons(L2(L"Liga sozinha com", L"Turns on with"), appDesc.c_str(),
+                              {{L2(L"Escolher programa…", L"Choose program…"),
+                                [k] {
+                                    wchar_t file[MAX_PATH] = {};
+                                    OPENFILENAMEW o = {sizeof(o)};
+                                    o.hwndOwner = g_sw.hwnd;
+                                    o.lpstrFilter = L2(L"Programas\0*.exe\0", L"Programs\0*.exe\0");
+                                    o.lpstrFile = file;
+                                    o.nMaxFile = MAX_PATH;
+                                    o.Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST;
+                                    if (GetOpenFileNameW(&o)) CfgSet(k + L"App", Lower(PathFindFileNameW(file)));
+                                }},
+                               {L2(L"Só pelo clique", L"Only by click"), [k] { CfgSet(k + L"App", L""); }}});
+        Section(y, x, w, (std::wstring(L2(L"Cena: ", L"Scene: ")) + SceneName(i)).c_str());
+        Card({RSeg(L2(L"Não incomodar", L"Do not disturb"), nullptr, (k + L"Dnd").c_str(),
+                   {{L"manter", L2(L"Não muda", L"Keep")}, {L"on", L2(L"Liga", L"On")}, {L"off", L2(L"Desliga", L"Off")}}),
+              RSeg(L2(L"Energia", L"Power"), nullptr, (k + L"Power").c_str(),
+                   {{L"manter", L2(L"Não muda", L"Keep")}, {L"0", L2(L"Economia", L"Efficiency")}, {L"1", L2(L"Equilibrado", L"Balanced")},
+                    {L"2", L2(L"Desempenho", L"Performance")}}),
+              out, trig},
+             y, x, w);
+    }
     Section(y, x, w, L2(L"Aparelhos", L"Devices"));
     Card({RPlace(L2(L"Baterias dos aparelhos", L"Device batteries"),
                  L2(L"Fones, mouses e controles sem fio. Só com algum conectado.", L"Wireless headsets, mice and controllers. Only with one connected."),
@@ -23669,19 +26392,16 @@ static void PageItens(float& y, float x, float w) {
         // (the two below only matter with the devices' batteries showing somewhere)
         auto devOn = [] { return PlaceMask(L"devPlace") != 0; };
         int hs = HubState();
-        SwRow hub = RInfo(L2(L"Receptores USB com o BatteryHub", L"USB receivers with BatteryHub"),
-                          hs == 2   ? L2(L"Lidos dos ícones dele na bandeja. Nada mais a fazer.", L"Read from its tray icons. Nothing else to do.")
-                          : hs == 1 ? L2(L"Ligue no BatteryHub: botão direito › Widget › Show as notification-area icons.",
-                                         L"Turn on in BatteryHub: right-click › Widget › Show as notification-area icons.")
-                          : hs == 0 ? L2(L"Instalado mas fechado: abra o BatteryHub.", L"Installed but closed: open BatteryHub.")
-                                    : L2(L"Para mouses e fones Logitech, Razer e outros: instale o BatteryHub (programa à parte e gratuito).",
-                                         L"For Logitech, Razer and other mice and headsets: install BatteryHub (a separate free program)."));
+        SwRow hub = RInfo(L2(L"Receptores USB com o BatteryHub", L"USB receivers with BatteryHub"), HubHint(hs));
         hub.id = L"devHub";
         if (hs < 0) {
             hub.ctl = CtlButtons;
-            hub.buttons = {{L2(L"Conhecer", L"About"), [] { OpenUri(L"https://github.com/ferloom/Wireless-Device-Battery-Monitor"); }}};
+            hub.buttons = {{L2(L"Ver no GitHub", L"See on GitHub"), [] { OpenUri(L"https://github.com/ferloom/Wireless-Device-Battery-Monitor"); }}};
+        } else if (hs == 0) {
+            hub.ctl = CtlButtons;
+            hub.buttons = {{L2(L"Abrir", L"Open"), [] { OpenUri(HubExe().c_str()); }}};
         }
-        if (hs == 2) hub.chip = [] { return std::pair<std::wstring, int>(L2(L"lendo", L"reading"), ChipOutline); };
+        if (hs == 2) hub.chip = [] { return std::pair<std::wstring, int>(L2(L"ativo", L"active"), ChipOutline); };
         Card({When(RToggle(L2(L"Avisar quando a bateria de um aparelho estiver fraca", L"Warn when a device's battery is low"),
                            L2(L"Uma notificação em 20% e outra em 10%.", L"One notification at 20% and another at 10%."), L"devAlerts"),
                    devOn),
@@ -23711,6 +26431,10 @@ static void PageItens(float& y, float x, float w) {
         inDock.push_back(std::move(c));
     }
     inDock.push_back(side);
+    inDock.push_back(RToggle(L2(L"Acontecendo agora", L"Happening now"),
+                             L2(L"Um item que só aparece com algo em andamento: timer ou download. Role nele pra trocar; clique abre.",
+                                L"An item that only shows while something is going on: timer or download. Scroll on it to switch; click opens."),
+                             L"nowSlot"));
     inDock.push_back(RSeg(L2(L"Ao clicar num item, abrir", L"Clicking an item opens"), nullptr, L"statusPanels",
                           {{L"nimbus", L2(L"Painéis do Nimbus", L"Nimbus panels")}, {L"windows", L2(L"Painéis do Windows", L"Windows panels")}}));
     Card(std::move(inDock), y, x, w);
@@ -23795,9 +26519,20 @@ static void PageBandeja(float& y, float x, float w) {
                     {{L"botao", L2(L"Botão", L"Button")}, {L"lado", L2(L"Lado a lado", L"Inline")}, {L"grade", L2(L"Grade", L"Grid")},
                      {L"lista", L2(L"Lista", L"List")}}),
                trayInDock),
-          When(RStepper(L2(L"Ícones à mostra", L"Icons shown"),
-                        L2(L"O resto rola com as setas ou a roda do mouse.", L"The rest scrolls with the arrows or the mouse wheel."),
-                        L"trayVisible", 3, 9, 1),
+          When(
+              [] {
+                  SwRow r = RStepper(L2(L"Ícones à mostra", L"Icons shown"),
+                                     L2(L"O resto rola com as setas ou a roda do mouse. Todos mostra quantos couberem na dock.",
+                                        L"The rest scrolls with the arrows or the mouse wheel. All shows as many as fit on the dock."),
+                                     L"trayVisible", 3, kTrayAll, 1);
+                  r.fmt = [](int v) { return v >= kTrayAll ? std::wstring(L2(L"Todos", L"All")) : std::to_wstring(v); };
+                  return r;
+              }(),
+              trayInDock),
+          When(RToggle(L2(L"Ícones no tamanho do Windows", L"Icons at Windows' size"),
+                       L2(L"16 px, como na barra do Windows: menores, mas sem borrar.",
+                          L"16 px, as on Windows' taskbar: smaller, but not blurred."),
+                       L"trayNative"),
                trayInDock)},
          y, x, w);
     {
@@ -23953,6 +26688,12 @@ static void PagePrateleira(float& y, float x, float w) {
           RSeg(L2(L"Estilo", L"Style"), nullptr, L"shelfStyle", {{L"grade", L2(L"Grade", L"Grid")}, {L"lista", L2(L"Lista", L"List")}}),
           RStepper(L2(L"Máximo de itens", L"Most items"), L2(L"Ao passar, o mais antigo sai.", L"Past that, the oldest goes."), L"shelfLimit", 5, 20, 1)},
          y, x, w);
+    Section(y, x, w, L2(L"Área de transferência", L"Clipboard"));
+    Card({RToggle(L2(L"Textos copiados na prateleira", L"Copied texts on the shelf"),
+                  L2(L"Os últimos 6 do histórico do Windows (Win+V), só com ele ligado. Clique pra copiar de novo. Nada é guardado em disco; o que gerenciadores de senha marcam o Windows já deixa de fora.",
+                     L"The last 6 from Windows' history (Win+V), only with it on. Click to copy again. Nothing is saved to disk; Windows already leaves out what password managers mark."),
+                  L"clipHistory")},
+         y, x, w);
     {
         Section(y, x, w, L2(L"Baixar por link", L"Download by link"));
         auto sitesOn = [] { return CfgInt(L"shelfSites") != 0; };
@@ -24036,6 +26777,16 @@ static void PageNotif(float& y, float x, float w) {
           When(WithId(RButtons(L2(L"Testar uma notificação", L"Try a notification"), nullptr, {{L2(L"Testar", L"Try it"), [] { NotifTest(); }}}),
                       L"notifTest"),
                notifOn, true)},
+         y, x, w);
+    Section(y, x, w, L2(L"Avisos rápidos", L"Quick notices"));
+    Card({RToggle(L2(L"Avisos rápidos acima da dock", L"Quick notices above the dock"),
+                  L2(L"Uma linha curta que some sozinha: carregador, Caps Lock e Num Lock, fone Bluetooth conectado, idioma do teclado e não incomodar.",
+                     L"A short line that goes by itself: charger, Caps Lock and Num Lock, Bluetooth headset connected, keyboard language and do not disturb."),
+                  L"quickNotices"),
+          RToggle(L2(L"Avisar quando um pendrive é conectado", L"Tell when a USB drive is plugged in"),
+                  L2(L"Com Abrir e Ejetar. O menu da dock (botão direito no vazio) também ejeta.",
+                     L"With Open and Eject. The dock's menu (right-click an empty spot) ejects too."),
+                  L"usbNotices")},
          y, x, w);
     Section(y, x, w, L"Windows");
     // (turning it on asks first: it changes each app's banner switch in Windows; turning it off is direct)
@@ -25264,7 +28015,7 @@ static std::vector<MonDiff> MonDiffs(int mi) {
         {L"magnification", L"Tamanho do zoom", L"Zoom size", PgDock},
         {L"autoHide", L"Esconder sozinha", L"Auto-hide", PgDock},
         {L"hideDelay", L"Tempo até esconder", L"Delay before hiding", PgDock},
-        {L"hideWhen", L"Quando esconder (só com janela por cima)", L"When to hide (only under a window)", PgDock},
+        {L"hideWhen", L"Quando esconder", L"When to hide", PgDock},
         {L"tintColor", L"Cor do vidro", L"Glass color", PgGeral},
         {L"tintOpacity", L"Força da cor do vidro", L"Glass color strength", PgGeral},
         {L"showStart", L"Botão Iniciar", L"Start button", PgIniciar},
@@ -25897,6 +28648,7 @@ struct SwNote {
 };
 static void WizStart(int mode);
 static std::vector<int> WizListFor(int mode);
+static std::wstring WizNewSpan();
 static void SwSetPage(int p);
 static void PageNovidades(float& y, float x, float w) {
     if (g_swCollect) return;
@@ -25924,7 +28676,8 @@ static void PageNovidades(float& y, float x, float w) {
         y += 12;
         std::wstring btn = std::wstring(L2(L"Responder as ", L"Answer the ")) + std::to_wstring(nNew) + L2(L" perguntas novas", L" new questions");
         SwRow r = RButtons(L2(L"Perguntas novas na configuração guiada", L"New questions in the guided setup"),
-                           L2(L"As que chegaram com a 2.0 e a 2.1. Cada resposta vale na hora.", L"The ones that came with 2.0 and 2.1. Each answer applies at once."),
+                           (std::wstring(L2(L"As que chegaram com a ", L"The ones that came with ")) + WizNewSpan() +
+                               L2(L". Cada resposta vale na hora.", L". Each answer applies at once.")).c_str(),
                            {{btn, [] {
                                  WizStart(-2);
                                  SwSetPage(PgComecar);
@@ -25933,6 +28686,51 @@ static void PageNovidades(float& y, float x, float w) {
         Card({r}, y, x, w);
     }
     static const std::vector<SwNote> notes = {
+        {L"2.2.0", L"2026-12",
+         {{L"Dock", L"Dock",
+           {{L"Barra de progresso no ícone dos apps (download, cópia): amarela quando pausa, vermelha no erro.",
+             L"A progress bar on app icons (downloads, copies): yellow when paused, red on an error."},
+            {L"Botões na prévia da janela (tocar/pausar, próxima), como na barra do Windows.",
+             L"Buttons in the window preview (play/pause, next), as on the Windows taskbar."},
+            {L"Na prévia, a miniatura e a dock ficam à vista enquanto a janela aparece atrás; no × ela some e o clique fecha.",
+             L"In the preview, the thumbnails and the dock stay in sight while the window shows behind; on the × it goes and the click closes."},
+            {L"Pasta e lixeira na dock: botão direito no vazio da dock. A pasta abre um painel com os itens mais novos.",
+             L"A folder and the Recycle Bin on the dock: right-click an empty spot of the dock. The folder opens a panel with its newest items."},
+            {L"Cantos da tela: parar o mouse num canto abre o Iniciar, a Central, a Visão de tarefas ou a Área de trabalho (Dock › Cantos da tela).",
+             L"Screen corners: resting the mouse in a corner opens Start, the Control center, Task view or the Desktop (Dock › Screen corners)."},
+            {L"Trocar o ícone de um app: botão direito › Trocar ícone… (imagem, ícone ou programa).",
+             L"Change an app's icon: right-click › Change icon… (an image, an icon or a program)."},
+            {L"\"Acontecendo agora\": um item que só aparece com um timer ou um download em andamento.",
+             L"\"Happening now\": an item that only shows while a timer or a download is going on."},
+            {L"Botão direito no volume: Configurações de som, Mixer de volume, Som (clássico) e Mudo.",
+             L"Right-click on the volume: Sound settings, Volume mixer, Sound (classic) and Mute."},
+            {L"Ícones da bandeja: \"Todos\" mostra todos de uma vez, sem setas.", L"Tray icons: \"All\" shows every one at once, with no arrows."},
+            {L"Os apps abertos pela dock e pelo Iniciar não aparecem mais dentro do Windhawk no Gerenciador de Tarefas.",
+             L"Apps opened from the dock and Start no longer show inside Windhawk in Task Manager."}}},
+          {L"Relógio e Central", L"Clock and Control center",
+           {{L"Timer, cronômetro e Pomodoro no painel do relógio, com tempo à sua escolha; o relógio da dock mostra quanto falta.",
+             L"Timer, stopwatch and Pomodoro in the clock's panel, with a length of your choice; the dock's clock shows what's left."},
+            {L"Até três fusos horários no painel do relógio.", L"Up to three time zones in the clock's panel."},
+            {L"Manter acordado na Central: 30 min, 2 h ou até desligar.", L"Keep awake in the Control center: 30 min, 2 h or until turned off."},
+            {L"Cenas Jogo, Trabalho e Call na Central: não incomodar, energia e saída de som de uma vez, e voltam como estavam.",
+             L"Game, Work and Call scenes in the Control center: do not disturb, power and sound output at once, and back as they were."}}},
+          {L"Notificações e prateleira", L"Notifications and shelf",
+           {{L"Avisos rápidos acima da dock: carregador, Caps Lock, fone conectado, idioma do teclado, pendrive.",
+             L"Quick notices above the dock: charger, Caps Lock, headphones connected, keyboard language, USB drive."},
+            {L"\"Copiar código\" nos avisos que trazem um código de verificação.", L"\"Copy code\" on notifications that bring a verification code."},
+            {L"Pendrive: aviso com Abrir e Ejetar; o menu da dock também ejeta.", L"USB drive: a notice with Open and Eject; the dock's menu ejects too."},
+            {L"\"Copiados\" na prateleira: os últimos textos do histórico do Windows (Win+V). Desligado por padrão.",
+             L"\"Copied\" in the shelf: the latest texts of Windows' clipboard history (Win+V). Off by default."},
+            {L"BatteryHub: as baterias chegam direto dele, sem precisar dos ícones na bandeja.",
+             L"BatteryHub: the batteries come straight from it, with no need for its tray icons."}}},
+          {L"Iniciar e correções", L"Start and fixes",
+           {{L"A busca leva às páginas do app Configurações; \"Painéis clássicos do Windows\" traz os do Painel de Controle (Iniciar › Busca).",
+             L"Search leads to the Settings app's pages; \"Classic Windows panels\" brings back Control Panel's (Start › Search)."},
+            {L"Um clique rápido num app fixado do Iniciar não vira mais arrastar.", L"A quick click on a pinned app in Start no longer turns into a drag."},
+            {L"No Windhawk 1.x: atalhos como o do Access abrem, e apps da Store fixados mostram o ícone.",
+             L"On Windhawk 1.x: shortcuts like Access's open, and pinned Store apps show their icon."},
+            {L"No Windows 10 os ícones do Nimbus aparecem; programas com ícone pequeno (Valorant) não ficam miúdos na dock.",
+             L"On Windows 10 Nimbus' icons show; programs with only a small icon (Valorant) no longer look tiny on the dock."}}}}},
         {L"2.1.0", L"2026-11",
          {{L"Dock", L"Dock",
            {{L"Número de notificações não lidas no ícone de cada app na dock.", L"Unread notification count on each app's dock icon."},
@@ -25940,19 +28738,23 @@ static void PageNovidades(float& y, float x, float w) {
             {L"Executar como administrador no botão direito da dock e do Iniciar.", L"Run as administrator from the right-click menu of the dock and of Start."},
             {L"Se a barra cair, a do Windows volta na hora e o Nimbus reabre sozinho.", L"If the bar crashes, Windows' taskbar comes back right away and Nimbus reopens by itself."},
             {L"Se uma dock some, o Nimbus refaz a dock e, se ela não voltar, reinicia sozinho.", L"If a dock goes missing, Nimbus makes it again and, if it doesn't come back, restarts by itself."},
-            {L"Esconder sozinha só quando uma janela cobre a dock: na área de trabalho ela fica à mostra (Dock › Esconder › Quando esconder).",
-             L"Auto-hide only while a window covers the dock: on the desktop it stays out (Dock › Hiding › When to hide)."}}},
+            {L"Esconder sozinha só com janela por cima: sem janela, ela fica à mostra (Dock › Esconder › Quando esconder).",
+             L"Auto-hide only under a window: with no window over it, it stays visible (Dock › Hiding › When to hide)."},
+            {L"Depois de um jogo trocar o modo da tela, a barra do Windows não volta a ocupar espaço embaixo da dock.",
+             L"After a game changes the display mode, the Windows taskbar no longer takes up room under the dock again."}}},
           {L"Iniciar e busca", L"Start and search",
            {{L"A busca do Iniciar faz coisas: contas, unidades, janelas abertas, bloquear, suspender, timer, nota, esvaziar a lixeira.",
              L"Start's search does things: sums, units, open windows, lock, sleep, timer, note, empty the Recycle Bin."},
             {L"A busca do Iniciar abre pastas e comandos do Executar: %appdata%, C:\\, services.msc, ms-settings: e outros. Com > na frente roda um comando com argumentos (>cmd /k ipconfig).",
              L"Start's search opens folders and Run commands: %appdata%, C:\\, services.msc, ms-settings: and more. With > in front it runs a command with arguments (>cmd /k ipconfig)."},
             {L"O menu de energia mostra o caminho do modo de segurança a partir de \"Reiniciar nas opções avançadas\".",
-             L"The power menu shows the way to safe mode from \"Restart to advanced options\"."}}},
+             L"The power menu shows the way to safe mode from \"Restart to advanced options\"."},
+            {L"A aba Baixados acha os downloads também na Área de Trabalho e na pasta de cada navegador, e não se perde mais entre arquivos de jogo.",
+             L"The Downloads tab also finds downloads on the Desktop and in each browser's folder, and no longer gets lost among game files."}}},
           {L"Itens", L"Items",
            {{L"Microfone e câmera em uso: um ponto no ícone deles; clique para ver qual app.", L"Microphone and camera in use: a dot on their icon; click it to see which app."},
-            {L"Baterias do BatteryHub novo (receptores USB), lidas dos ícones dele na bandeja; o Nimbus não abre mais o BatteryHub.",
-             L"Batteries from the new BatteryHub (USB receivers), read from its tray icons; Nimbus no longer runs BatteryHub."}}},
+            {L"Baterias do BatteryHub 2 (receptores USB), lidas dos ícones dele na bandeja; o Nimbus não abre mais o BatteryHub. Quem usava o antigo: instale o novo e ligue nele “Mostrar como ícones da área de notificação” (Ajustes › Itens explica).",
+             L"Batteries from BatteryHub 2 (USB receivers), read from its tray icons; Nimbus no longer runs BatteryHub. If you used the old one: install the new one and turn on “Show as notification-area icons” in it (Settings › Items explains)."}}},
           {L"Bandeja e notificações", L"Tray and notifications",
            {{L"Um app da bandeja fixado fica na dock mesmo com a Bandeja na Central ou no Iniciar.", L"A pinned tray app stays in the dock even with the tray in the Center or Start."},
             {L"Notificações de balão da bandeja com o ícone e o nome do app.", L"Tray balloon notifications with the app's icon and name."}}},
@@ -26065,9 +28867,9 @@ struct WizOpt {
     bool rec;
 };
 enum WizId { WzVisual, WzDock, WzHide, WzAnim, WzPinned, WzWinKey, WzSearch, WzStatus, WzTray, WzPlayer, WzNotes, WzDevices, WzPrivacy,
-             WzNotif, WzBadges, WzSound, WzShelf, WzAlign, WzOtherMons, WzCount };
+             WzNotif, WzBadges, WzSound, WzShelf, WzAlign, WzOtherMons, WzCorners, WzQuick, WzCount };
 struct WizQ {
-    int chap, ver;  // chapter (kWizChap), the version it came with (1, 20, 21)
+    int chap, ver;  // chapter (kWizChap), the version it came with (1, 20, 21, 22)
     const wchar_t *kpt, *ken, *qpt, *qen, *hpt, *hen;
     std::vector<WizOpt> opts;
     std::vector<std::wstring> keys;  // the settings it sets, shown as "my own" (the monitors': see WizMonRows)
@@ -26093,7 +28895,7 @@ static const std::vector<WizQ>& WizQuestions() {  // (in WizId order)
         {0, 21, L"Esconder", L"Auto-hide", L"Ela some quando você não usa?", L"Does it hide when you're not using it?",
          L"Escondida, ela volta quando o mouse encosta na borda.", L"Hidden, it comes back when the mouse touches the edge.",
          {{L"Sim, esconder sozinha", L"Yes, hide by itself", L"Mais espaço para as janelas.", L"More room for windows.", true},
-          {L"Só com uma janela por cima", L"Only under a window", L"Na área de trabalho ela fica à mostra.", L"On the desktop it stays out.", false},
+          {L"Só com janela por cima", L"Only under a window", L"Sem janela por cima, ela fica à mostra.", L"With no window over it, it stays visible.", false},
           {L"Não, sempre à mostra", L"No, always visible", L"Sempre visível.", L"Always there.", false}},
          {L"autoHide", L"hideWhen", L"hideDelay"}, {{PgDock, 0}}},
         {0, 1, L"Animação", L"Animation", L"O que acontece ao passar o mouse nos ícones?", L"What happens when the mouse goes over the icons?", L"",
@@ -26137,7 +28939,7 @@ static const std::vector<WizQ>& WizQuestions() {  // (in WizId order)
           {L"Lado a lado", L"Side by side", L"Todos à mostra, rolando com a roda.", L"All shown, scrolling with the wheel.", false},
           {L"Grade", L"Grid", L"Um painel com os ícones em grade.", L"A panel with the icons in a grid.", false},
           {L"Escondida", L"Hidden", L"Não aparece.", L"Doesn't show.", false}},
-         {L"trayPlace", L"trayStyle", L"trayVisible"}, {{PgItens, 0}, {PgBandeja, 0}}},
+         {L"trayPlace", L"trayStyle", L"trayVisible", L"trayNative"}, {{PgItens, 0}, {PgBandeja, 0}}},
         {2, 20, L"Player", L"Player", L"O que está tocando aparece na dock?", L"Does what's playing show in the dock?", L"Spotify, YouTube, qualquer player.",
          L"Spotify, YouTube, any player.",
          {{L"Capa e título", L"Cover and title", L"A música atual na dock.", L"The current song in the dock.", true},
@@ -26154,7 +28956,8 @@ static const std::vector<WizQ>& WizQuestions() {  // (in WizId order)
          {L"notesPlace"}, {{PgItens, 0}}},
         {2, 20, L"Aparelhos sem fio", L"Wireless devices", L"Mostrar a bateria de fones, mouses e controles sem fio?",
          L"Show the battery of wireless headsets, mice and controllers?",
-         L"Receptor USB (Logitech, Razer)? Com o BatteryHub aberto, ele aparece também.", L"A USB receiver (Logitech, Razer)? With BatteryHub open, it shows too.",
+         L"Receptor USB (Logitech, Razer)? Com o BatteryHub mostrando ícones na bandeja, ele aparece também (Ajustes › Itens).",
+         L"A USB receiver (Logitech, Razer)? With BatteryHub showing tray icons, it shows too (Settings › Items).",
          {{L"Na dock, com notificação", L"In the dock, with a notification", L"E uma notificação quando a bateria chega a 20% e a 10%.", L"And a notification when the battery gets to 20% and 10%.", true},
           {L"Na Central", L"In the Center", L"Dentro da Central, com a notificação.", L"Inside the Center, with the notification.", false},
           {L"Não", L"No", L"Sem baterias e sem notificações.", L"No batteries and no notifications.", false}},
@@ -26203,6 +29006,21 @@ static const std::vector<WizQ>& WizQuestions() {  // (in WizId order)
           {L"Só as janelas de cada um", L"Each one's own windows", L"Cada dock mostra só as janelas do seu monitor.", L"Each dock shows only its monitor's windows.", false},
           {L"Dock só no principal", L"Dock on the primary only", L"Os outros ficam sem dock.", L"The others have no dock.", false}},
          {L"windows"}, {{PgDock, 0}}},
+        {0, 22, L"Cantos da tela", L"Screen corners", L"Os cantos da tela fazem alguma coisa?", L"Do the screen corners do something?",
+         L"Pare o mouse no canto por um instante. Nunca em jogos ou tela cheia. Cada canto muda depois em Dock.",
+         L"Rest the mouse in the corner for a moment. Never in games or full screen. Each corner changes later in Dock.",
+         {{L"Nada", L"Nothing", L"Os cantos ficam quietos.", L"The corners stay quiet.", true},
+          {L"Como no macOS", L"Like macOS", L"Em cima, à esquerda: Visão de tarefas. Embaixo, à direita: Área de trabalho.",
+           L"Top left: Task view. Bottom right: Desktop.", false},
+          {L"Iniciar no canto", L"Start in the corner", L"Embaixo, à esquerda: Iniciar. Embaixo, à direita: Área de trabalho.",
+           L"Bottom left: Start. Bottom right: Desktop.", false}},
+         {L"hotTL", L"hotTR", L"hotBL", L"hotBR"}, {{PgDock, 0}}},
+        {3, 22, L"Avisos rápidos", L"Quick notices", L"Mostrar avisos rápidos acima da dock?", L"Show quick notices above the dock?",
+         L"Carregador, Caps Lock, fone conectado, idioma do teclado, pendrive. Somem sozinhos.",
+         L"Charger, Caps Lock, headphones connected, keyboard language, USB drive. They go by themselves.",
+         {{L"Sim", L"Yes", L"Uma etiqueta discreta por 2 segundos e meio.", L"A small label for two and a half seconds.", true},
+          {L"Não", L"No", L"Só o que o Windows já mostra.", L"Only what Windows shows already.", false}},
+         {L"quickNotices", L"usbNotices"}, {{PgNotif, 0}}},
     };
     return q;
 }
@@ -26283,6 +29101,17 @@ static void WizApply(int q, int o) {
             set(L"remSound", o == 0 ? L"bolha" : L"0");
             break;
         case WzBadges: set(L"dockBadges", o == 0 ? L"1" : L"0"); break;
+        case WzCorners: {
+            static const wchar_t* const v[3][4] = {{L"nada", L"nada", L"nada", L"nada"},
+                                                   {L"tarefas", L"nada", L"nada", L"area"},
+                                                   {L"nada", L"nada", L"iniciar", L"area"}};
+            for (int i = 0; i < 4; i++) set(kHotKeys[i], v[std::clamp(o, 0, 2)][i]);
+            break;
+        }
+        case WzQuick:
+            set(L"quickNotices", o == 0 ? L"1" : L"0");
+            set(L"usbNotices", o == 0 ? L"1" : L"0");
+            break;
         case WzSound:
             if (o == 0 && SoundFull()) SndResetAll();  // (as the setting's own row does)
             set(L"soundPanel", o == 0 ? L"simples" : o == 1 ? L"completo" : L"extremo");
@@ -26363,6 +29192,12 @@ static int WizCurrent(int q) {
         }
         case WzNotif: return !CfgInt(L"notifShow") ? 2 : SoundValue(CfgStr(L"notifSound")) ? 0 : 1;
         case WzBadges: return CfgInt(L"dockBadges") ? 0 : 1;
+        case WzCorners: {
+            std::wstring c;
+            for (auto* k : kHotKeys) c += CfgStr(k, L"nada") + L",";
+            return c == L"nada,nada,nada,nada," ? 0 : c == L"tarefas,nada,nada,area," ? 1 : c == L"nada,nada,iniciar,area," ? 2 : -1;
+        }
+        case WzQuick: return CfgInt(L"quickNotices") && CfgInt(L"usbNotices") ? 0 : !CfgInt(L"quickNotices") && !CfgInt(L"usbNotices") ? 1 : -1;
         case WzSound: {
             std::wstring v = CfgStr(L"soundPanel", L"simples");
             return v == L"completo" ? 1 : v == L"extremo" ? 2 : 0;
@@ -26557,7 +29392,8 @@ static std::vector<SwRow> WizMonRows(int id) {
 static int WizPageOf(int wizId) {
     switch (wizId) {
         case WzVisual: return PgGeral;
-        case WzDock: case WzHide: case WzAnim: case WzPinned: case WzBadges: return PgDock;
+        case WzDock: case WzHide: case WzAnim: case WzPinned: case WzBadges: case WzCorners: return PgDock;
+        case WzQuick: return PgNotif;
         case WzWinKey: case WzSearch: return PgIniciar;
         case WzStatus: case WzNotes: case WzDevices: case WzPrivacy: return PgItens;
         case WzTray: return PgBandeja;
@@ -26570,19 +29406,35 @@ static int WizPageOf(int wizId) {
     return -1;
 }
 
-// A round of questions: all (-1), the ones new in 2.0 and 2.1 (-2), or one page's (100 + its SwPage).
+// The version of the last guided setup that ended ("2.1.0" → 21): what came after it is "new". With none on
+// record (Nimbus from before 2.0), everything from 2.0 on.
+static int WizSince() {
+    wchar_t b[32] = {};
+    if (!Wh_GetStringValue((UserPrefix() + L"wizard.ver").c_str(), b, ARRAYSIZE(b)) || !iswdigit(b[0])) return 19;
+    const wchar_t* dot = wcschr(b, L'.');
+    return _wtoi(b) * 10 + (dot ? _wtoi(dot + 1) : 0);
+}
+// Which versions the new questions came with: "2.2", "2.1 e 2.2", "2.0 a 2.2".
+static std::wstring WizNewSpan() {
+    int first = std::max(20, WizSince() + 1), last = 22;
+    auto v = [](int n) { return std::to_wstring(n / 10) + L"." + std::to_wstring(n % 10); };
+    if (first >= last) return v(last);
+    return v(first) + (last - first == 1 ? L2(L" e ", L" and ") : L2(L" a ", L" to ")) + v(last);
+}
+
+// A round of questions: all (-1), the ones new since the last round (-2), or one page's (100 + its SwPage).
 static std::vector<int> WizListFor(int mode) {
     if (g_sw.mons.empty()) LoadSwMonitors();
     std::vector<int> list;
     const auto& qs = WizQuestions();
     // (asked in this order: the dock's two questions together, its place right after its format)
-    static const int order[] = {WzVisual, WzDock, WzAlign, WzHide, WzAnim, WzPinned, WzWinKey, WzSearch, WzStatus, WzTray, WzPlayer, WzNotes,
-                                WzDevices, WzPrivacy, WzNotif, WzBadges, WzSound, WzShelf, WzOtherMons};
+    static const int order[] = {WzVisual, WzDock, WzAlign, WzHide, WzAnim, WzPinned, WzCorners, WzWinKey, WzSearch, WzStatus, WzTray, WzPlayer,
+                                WzNotes, WzDevices, WzPrivacy, WzNotif, WzBadges, WzQuick, WzSound, WzShelf, WzOtherMons};
     static_assert((int)ARRAYSIZE(order) == (int)WzCount, "every question has its place");
     for (int k : order) {
         if (k == WzOtherMons && g_sw.mons.size() < 2) continue;
         if (k == WzPinned) continue;  // (the pinned carousel is put aside for now)
-        if (mode == -2 && qs[k].ver < 20) continue;
+        if (mode == -2 && qs[k].ver <= WizSince()) continue;
         if (mode >= 100 && WizPageOf(k) != mode - 100) continue;
         list.push_back(k);
     }
@@ -26812,9 +29664,10 @@ static void ComecarHome(float& y, float x, float w) {
                     L2(L"Uns 3 minutos", L"About 3 minutes"),
                     std::wstring(L2(L"Começar (", L"Start (")) + std::to_wstring(WizListFor(-1).size()) + L")", -1});
     if (WizUpdated())  // (someone setting Nimbus up for the first time has nothing "new" to tell apart)
-        ways.push_back({L2(L"Só o que é novo (2.0 e 2.1)", L"Only what's new (2.0 and 2.1)"),
-                        L2(L"Central, bandeja, notas, aparelhos, microfone e câmera, som, prateleira e monitores.",
-                           L"Center, tray, notes, devices, microphone and camera, sound, shelf and monitors."),
+        ways.push_back({std::wstring(L2(L"Só o que é novo (", L"Only what's new (")) + WizNewSpan() + L")",
+                        WizSince() >= 21 ? L2(L"Cantos da tela e avisos rápidos.", L"Screen corners and quick notices.")
+                                         : L2(L"Esconder, Central, bandeja, notas, aparelhos, som, prateleira, monitores, cantos da tela e avisos rápidos.",
+                                              L"Auto-hide, Center, tray, notes, devices, sound, shelf, monitors, screen corners and quick notices."),
                         L"", std::wstring(L2(L"Responder (", L"Answer (")) + std::to_wstring(WizListFor(-2).size()) + L")", -2});
     int nw = (int)ways.size();
     float gap = 12, cw = (w - gap * (nw - 1)) / nw, ch = nw > 1 ? 160.0f : 0.0f;
@@ -27246,7 +30099,7 @@ static void SwCreateFonts() {
     mk(L"Segoe UI Variable Text", 13, DWRITE_FONT_WEIGHT_NORMAL, g_sw.fSmall, false);
     mk(L"Segoe UI Variable Text", 14, DWRITE_FONT_WEIGHT_SEMI_BOLD, g_sw.fBrand, false);
     mk(L"Segoe UI Variable Display", 17, DWRITE_FONT_WEIGHT_SEMI_BOLD, g_sw.fTitle);
-    mk(L"Segoe Fluent Icons", 10, DWRITE_FONT_WEIGHT_NORMAL, g_sw.fGlyph, false);
+    mk(GlyphFont(), 10, DWRITE_FONT_WEIGHT_NORMAL, g_sw.fGlyph, false);
     D2D1_STROKE_STYLE_PROPERTIES sp = D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
                                                                   D2D1_LINE_JOIN_ROUND);
     g_d2d->CreateStrokeStyle(sp, nullptr, 0, &g_sw.round);
@@ -28217,11 +31070,18 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 static UINT interval = 100;
                 DWORD now = GetTickCount();
                 Poll();
+                {
+                    POINT pt;
+                    GetCursorPos(&pt);
+                    HotCorners(pt, now);
+                }
                 bool second = now - lastSecond >= 1000;
                 StatusTick(second);
                 if (second) {
                     lastSecond = now;
                     TaskbarSync();
+                    static int binTick = 0;
+                    if (++binTick % 3 == 0) BinPoll();  // (the Recycle Bin on a dock: full or empty)
                     if (DockScalesChanged()) SetTimer(hwnd, TIMER_DOCKS, 300, nullptr);
                     DockHealth();
                 }
@@ -28233,6 +31093,7 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 // Fast only while the mouse matters (auto-hide edge, preview, Start, animations); otherwise
                 // a slow check is enough for full-screen apps.
                 bool fast = g_prev.visible || g_start.open || !g_launch.empty() ||
+                            HotCornersOn() ||
                             std::any_of(g_docks.begin(), g_docks.end(), [](Dock* d) { return d->cfg.autoHide || d->animating; });
                 UINT want = fast ? 100 : 400;
                 if (want != interval) {
@@ -28325,9 +31186,16 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP_BTREAD:
             StatusChanged();
             return 0;
-        case WM_APP_DL:
+        case WM_APP_DL: {
+            bool was = std::any_of(g_dl.begin(), g_dl.end(), [](auto& j) { return j->phase == DlRun && !j->finished; });
             DlMessage((int)wp);
+            bool now = std::any_of(g_dl.begin(), g_dl.end(), [](auto& j) { return j->phase == DlRun && !j->finished; });
+            if (CfgInt(L"nowSlot")) {
+                if (was != now) StatusChanged();  // ("happening now": a download came or went)
+                else if (now) for (auto* d : g_docks) Invalidate(*d);
+            }
             return 0;
+        }
         case WM_APP_PRIV:
             StatusChanged();
             return 0;
@@ -28381,6 +31249,15 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (changed) TrayChanged();
                 return TRUE;
             }
+            if (cds && cds->dwData == kThumbCopy && cds->cbData >= sizeof(ThumbWire) && cds->lpData) {
+                ThumbWire w;
+                memcpy(&w, cds->lpData, sizeof(w));
+                ThumbApply(w);  // (copies the icons while Explorer still holds them)
+                ReplyMessage(TRUE);
+                if (g_prev.visible && std::find(g_prev.wins.begin(), g_prev.wins.end(), (HWND)(ULONG_PTR)w.hwnd) != g_prev.wins.end())
+                    RenderPreview();
+                return TRUE;
+            }
             if (cds && cds->dwData == kTrayRect && cds->cbData >= sizeof(TrayRectWire) && cds->lpData) {
                 TrayRectWire q;
                 memcpy(&q, cds->lpData, sizeof(q));
@@ -28403,6 +31280,9 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (r->hbm) {
                 icon = WicFromHBitmap(r->hbm);
                 DeleteObject(r->hbm);
+            } else if (r->hicon) {
+                icon = TrayBitmap(r->hicon);
+                DestroyIcon(r->hicon);
             }
             if (!r->key.compare(0, 7, L"#start:")) {
                 std::wstring k = r->key.substr(7);
@@ -28475,6 +31355,37 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g_start.open) StartWinKeyGuard();
             return g_start.open ? (LRESULT)g_start.hwnd : 1;
         }
+        case WM_APP_BIN_DONE:
+            if (TakePtr((void*)lp)) BinDone((BinBatch*)lp);
+            return 0;
+        case WM_APP_BIN_STATE:
+            BinState(wp != 0);
+            return 0;
+        case WM_APP_PROG_STATE:
+        case WM_APP_PROG_VALUE: {
+            // A window's taskbar progress (from the explorer.exe part). Redrawn only when it shows different.
+            HWND w = (HWND)wp;
+            DWORD v = (DWORD)lp;
+            int stateBefore = 0;
+            if (auto it = g_progress.find(w); it != g_progress.end()) stateBefore = it->second.state;
+            bool redraw = false;
+            if (msg == WM_APP_PROG_STATE) {
+                if (!v) g_progress.erase(w);
+                else g_progress[w].state = (int)v;
+                redraw = (int)v != stateBefore;
+            } else {
+                auto& p = g_progress[w];
+                p.value = v;
+                if (p.state == 0 || p.state == kPbIndet) p.state = kPbNormal;  // (as Windows does)
+                redraw = p.state != stateBefore || std::fabs(((float)v - (float)p.drawn) / kPbMax) >= 0.005f ||
+                         (v == (DWORD)kPbMax && p.drawn != v);
+                if (redraw) p.drawn = v;
+            }
+            std::erase_if(g_progress, [](const auto& e) { return !IsWindow(e.first); });
+            if (redraw)
+                for (auto* d : g_docks) Invalidate(*d);
+            return 0;
+        }
         case WM_APP_WINN: {
             // Win+N (from the explorer.exe part): the notifications panel on the monitor with the mouse.
             POINT pt;
@@ -28510,6 +31421,7 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 PostMessageW(hwnd, WM_APP_QUIT, 0, 0);
                 return 0;
             }
+            SceneLeave(true);  // (a scene on: what it changed goes back)
             UnregisterHotKey(hwnd, 1);
             RemovePropW(hwnd, L"NimbusWinKey");
             RemovePropW(hwnd, L"NimbusWinN");
@@ -28537,6 +31449,19 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 DWORD WINAPI UiThread(LPVOID) {
     OleInitialize(nullptr);  // (COM too; drag and drop needs OLE)
+    // Windows' own menus (right click on the dock, Start, settings) dark like the rest of Nimbus (issue #6).
+    // uxtheme's SetPreferredAppMode(ForceDark) and FlushMenuThemes have no names, only numbers (Windows 10 1903+).
+    // Only this process: the dock's own, never Explorer.
+    if (HMODULE ux = GetModuleHandleW(L"uxtheme.dll") ? GetModuleHandleW(L"uxtheme.dll") : LoadLibraryW(L"uxtheme.dll")) {
+        using SetMode = int(WINAPI*)(int);
+        using Flush = void(WINAPI*)();
+        auto setMode = (SetMode)GetProcAddress(ux, MAKEINTRESOURCEA(135));
+        auto flush = (Flush)GetProcAddress(ux, MAKEINTRESOURCEA(136));
+        if (setMode && flush) {
+            setMode(2);
+            flush();
+        }
+    }
     if (!GetUserDefaultLocaleName(g_locale, LOCALE_NAME_MAX_LENGTH)) wcscpy_s(g_locale, L"en-US");
     D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, g_d2d.GetAddressOf());
     DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)g_dw.GetAddressOf());
@@ -28600,6 +31525,7 @@ DWORD WINAPI UiThread(LPVOID) {
     LoadStartPins();
     g_prev.hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, L"NimbusMenu_Preview", L"",
                                   WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, g_module, nullptr);
+    NoPeek(g_prev.hwnd);
     {
         // Windows' own rounded corners (they do cut the blur, unlike a window region).
         DWORD corner = 2; /* DWMWCP_ROUND */
@@ -28624,6 +31550,9 @@ DWORD WINAPI UiThread(LPVOID) {
     }
     g_msgWnd = CreateWindowExW(WS_EX_TOOLWINDOW, L"NimbusMenu_Msg", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                                g_module, nullptr);
+    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr))  // (progress already on the taskbar: see ExProgReplay)
+        PostMessageW(tray, RegisterWindowMessageW(L"NimbusMenu_ProgReplay"), 0, 0);
+    HubLinkStart();
     NimbusLogLoad(true);  // (the only regular trim of the log: see NimbusLogLoad)
     {
         char line[64];
@@ -28809,6 +31738,270 @@ long __cdecl ActionCenterShow_hook(void* self) {
     return ActionCenterShow_orig(self);
 }
 
+// Progress on the taskbar buttons (ITaskbarList3::SetProgressState/SetProgressValue: a download, a copy, an
+// installer): Explorer's taskbar gets each call in CTaskBand, by window. Each one is posted on to the bar (never
+// waited on), which draws it on the dock's icon; the last of each window stays here for a bar that starts later.
+using OnSetProgressState_t = void(__cdecl*)(void*, HWND, int);
+using OnSetProgressValue_t = void(__cdecl*)(void*, HWND, DWORD);
+OnSetProgressState_t OnSetProgressState_orig;
+OnSetProgressValue_t OnSetProgressValue_orig;
+struct ExProgress {
+    int state = 0;
+    DWORD value = 0;
+    bool hasValue = false;
+};
+std::unordered_map<HWND, ExProgress> g_exProg;
+SRWLOCK g_exProgLock = SRWLOCK_INIT;
+UINT g_exProgReplayMsg;
+
+static void ExProgPost(HWND w, UINT what, DWORD v) {
+    if (HWND bar = FindWindowW(L"NimbusMenu_Msg", nullptr)) PostMessageW(bar, what, (WPARAM)w, (LPARAM)(ULONG_PTR)v);
+}
+static void ExProgKeep(HWND w, bool isState, DWORD v) {
+    AcquireSRWLockExclusive(&g_exProgLock);
+    if (g_exProg.size() > 64) std::erase_if(g_exProg, [](const auto& e) { return !IsWindow(e.first); });
+    if (isState) {
+        if (!v) g_exProg.erase(w);
+        else g_exProg[w].state = (int)v;
+    } else {
+        auto& p = g_exProg[w];
+        p.value = v;
+        p.hasValue = true;
+        if (p.state == 0 || p.state == 1) p.state = 2;  // (TBPF_NORMAL: what Windows does)
+    }
+    ReleaseSRWLockExclusive(&g_exProgLock);
+}
+void __cdecl OnSetProgressState_hook(void* self, HWND w, int state) {
+    OnSetProgressState_orig(self, w, state);
+    ExProgKeep(w, true, (DWORD)state);
+    ExProgPost(w, WM_APP_PROG_STATE, (DWORD)state);
+}
+void __cdecl OnSetProgressValue_hook(void* self, HWND w, DWORD value) {
+    OnSetProgressValue_orig(self, w, value);
+    ExProgKeep(w, false, value);
+    ExProgPost(w, WM_APP_PROG_VALUE, value);
+}
+static void ExProgReplay() {
+    std::vector<std::pair<HWND, ExProgress>> all;
+    AcquireSRWLockExclusive(&g_exProgLock);
+    std::erase_if(g_exProg, [](const auto& e) { return !IsWindow(e.first); });
+    all.assign(g_exProg.begin(), g_exProg.end());
+    ReleaseSRWLockExclusive(&g_exProgLock);
+    for (auto& [w, p] : all) {
+        ExProgPost(w, WM_APP_PROG_STATE, (DWORD)p.state);
+        if (p.hasValue) ExProgPost(w, WM_APP_PROG_VALUE, p.value);
+    }
+}
+static void ExProgHook() {
+    g_exProgReplayMsg = RegisterWindowMessageW(L"NimbusMenu_ProgReplay");
+    HMODULE tb = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    void* st = nullptr;
+    void* val = nullptr;
+    if (tb) {
+        // taskbar.dll
+        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+            {{L"protected: void __cdecl CTaskBand::_OnSetProgressState(struct HWND__ * const,enum TBPFLAG)",
+              L"protected: void __cdecl CTaskBand::_OnSetProgressState(struct HWND__ *,enum TBPFLAG)"},
+             &st, nullptr, true},
+            {{L"protected: void __cdecl CTaskBand::_OnSetProgressValue(struct HWND__ * const,unsigned long)",
+              L"protected: void __cdecl CTaskBand::_OnSetProgressValue(struct HWND__ *,unsigned long)"},
+             &val, nullptr, true},
+        };
+        WindhawkUtils::HookSymbols(tb, hooks, ARRAYSIZE(hooks));
+    }
+    if (st && val) {
+        WindhawkUtils::SetFunctionHook((OnSetProgressState_t)st, OnSetProgressState_hook, &OnSetProgressState_orig);
+        WindhawkUtils::SetFunctionHook((OnSetProgressValue_t)val, OnSetProgressValue_hook, &OnSetProgressValue_orig);
+    } else {
+        NimbusLog("explorer | progresso da barra não encontrado: a dock fica sem as barrinhas de progresso");
+    }
+}
+
+// Buttons under a window's preview (ITaskbarList3::ThumbBarAddButtons/UpdateButton/SetImageList: play/pause, mute):
+// Explorer's taskbar handles them in CTaskBand::_HandleThumbBar, for one window, through its CTaskItem. Each change
+// is sent on to the bar (150 ms at most, as the tray's), every button's picture as an icon made here for it.
+#pragma pack(push, 4)
+struct ThumbBtn32 {  // THUMBBUTTON as the taskbar gets it (32-bit handles)
+    DWORD mask;
+    UINT id;
+    UINT bitmap;
+    DWORD icon;
+    WCHAR tip[260];
+    DWORD flags;
+};
+#pragma pack(pop)
+using HandleThumbBar_t = void(__cdecl*)(void*, UINT, HWND, void*);
+using ThumbAdd_t = HRESULT(__cdecl*)(void*, ThumbBtn32*, ULONG, UINT);
+using ThumbUpdate_t = HRESULT(__cdecl*)(void*, ThumbBtn32*);
+using ThumbSetList_t = HRESULT(__cdecl*)(void*, HIMAGELIST, UINT);
+HandleThumbBar_t HandleThumbBar_orig;
+ThumbAdd_t ThumbAdd_orig;
+ThumbUpdate_t ThumbUpdate_orig;
+ThumbSetList_t ThumbSetList_orig;
+thread_local HWND t_thumbWnd = nullptr;  // the window whose buttons are being handled now
+struct ExThumbWin {
+    std::vector<ThumbBtn32> btns;
+    HIMAGELIST list = nullptr;
+};
+std::unordered_map<HWND, ExThumbWin> g_exThumb;
+// The taskbar's item of each window, and a picture list that came for an item before its window was known
+// (the list doesn't always come through _HandleThumbBar, so without a window).
+std::unordered_map<void*, HWND> g_exThumbItem;
+std::unordered_map<void*, HIMAGELIST> g_exThumbListWait;
+SRWLOCK g_exThumbLock = SRWLOCK_INIT;
+
+static bool ExThumbGone(const std::pair<const HWND, ExThumbWin>& e) {  // (a closed window's, and its list with it)
+    if (IsWindow(e.first)) return false;
+    if (e.second.list) ImageList_Destroy(e.second.list);
+    return true;
+}
+static void ExThumbSend(HWND w) {
+    ThumbWire wire = {};
+    std::vector<HICON> made;
+    AcquireSRWLockExclusive(&g_exThumbLock);
+    auto it = g_exThumb.find(w);
+    if (it != g_exThumb.end()) {
+        for (auto& b : it->second.btns) {
+            if (wire.count >= 7) break;
+            ThumbWireBtn& o = wire.b[wire.count++];
+            o.id = b.id;
+            o.flags = b.flags;
+            HICON ic = nullptr;
+            if ((b.mask & 2) && b.icon) ic = CopyIcon(WireIcon(b.icon));
+            else if ((b.mask & 1) && it->second.list) ic = ImageList_GetIcon(it->second.list, (int)b.bitmap, ILD_TRANSPARENT);
+            if (ic) made.push_back(ic);
+            o.icon = (ULONGLONG)(ULONG_PTR)ic;
+            if (b.mask & 4) wcsncpy_s(o.tip, b.tip, _TRUNCATE);
+        }
+    }
+    ReleaseSRWLockExclusive(&g_exThumbLock);
+    wire.hwnd = (ULONGLONG)(ULONG_PTR)w;
+    if (HWND bar = FindWindowW(L"NimbusMenu_Msg", nullptr)) {
+        COPYDATASTRUCT cds = {kThumbCopy, sizeof(wire), &wire};
+        DWORD_PTR r = 0;
+        SendMessageTimeoutW(bar, WM_COPYDATA, 0, (LPARAM)&cds, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &r);
+    }
+    for (HICON h : made) DestroyIcon(h);
+}
+void __cdecl HandleThumbBar_hook(void* self, UINT op, HWND w, void* data) {
+    HWND was = t_thumbWnd;
+    t_thumbWnd = w;
+    HandleThumbBar_orig(self, op, w, data);
+    t_thumbWnd = was;
+}
+HRESULT __cdecl ThumbAdd_hook(void* self, ThumbBtn32* b, ULONG n, UINT x) {
+    HRESULT hr = ThumbAdd_orig(self, b, n, x);
+    HWND w = t_thumbWnd;
+    if (w && b && n) {  // (also when it fails: added again after being asked below, the taskbar keeps the ones it had)
+        AcquireSRWLockExclusive(&g_exThumbLock);
+        if (g_exThumb.size() > 64) std::erase_if(g_exThumb, ExThumbGone);
+        auto& e = g_exThumb[w];
+        e.btns.assign(b, b + std::min<ULONG>(n, 7));
+        if (g_exThumbItem.size() > 64) std::erase_if(g_exThumbItem, [](const auto& i) { return !IsWindow(i.second); });
+        g_exThumbItem[self] = w;
+        if (auto l = g_exThumbListWait.find(self); l != g_exThumbListWait.end()) {
+            if (e.list) ImageList_Destroy(e.list);
+            e.list = l->second;
+            g_exThumbListWait.erase(l);
+        }
+        ReleaseSRWLockExclusive(&g_exThumbLock);
+        ExThumbSend(w);
+    }
+    return hr;
+}
+HRESULT __cdecl ThumbUpdate_hook(void* self, ThumbBtn32* b) {
+    HRESULT hr = ThumbUpdate_orig(self, b);
+    HWND w = t_thumbWnd;
+    if (SUCCEEDED(hr) && w && b) {
+        bool known = false;
+        AcquireSRWLockExclusive(&g_exThumbLock);
+        auto it = g_exThumb.find(w);
+        if (it != g_exThumb.end())
+            for (auto& o : it->second.btns)
+                if (o.id == b->id) {  // (only what its mask says changes)
+                    known = true;
+                    if (b->mask & 1) o.bitmap = b->bitmap, o.mask |= 1;
+                    if (b->mask & 2) o.icon = b->icon, o.mask |= 2;
+                    if (b->mask & 4) memcpy(o.tip, b->tip, sizeof(o.tip)), o.mask |= 4;
+                    if (b->mask & 8) o.flags = b->flags;
+                }
+        ReleaseSRWLockExclusive(&g_exThumbLock);
+        if (known) ExThumbSend(w);
+        else {
+            // A window whose buttons came before this part did (Nimbus updated with the app open): asked to add
+            // them again, as when Explorer restarts. Once per window.
+            static std::unordered_set<HWND> asked;
+            static UINT created = RegisterWindowMessageW(L"TaskbarButtonCreated");
+            AcquireSRWLockExclusive(&g_exThumbLock);
+            bool first = asked.insert(w).second;
+            ReleaseSRWLockExclusive(&g_exThumbLock);
+            if (first && created) PostMessageW(w, created, 0, 0);
+        }
+    }
+    return hr;
+}
+HRESULT __cdecl ThumbSetList_hook(void* self, HIMAGELIST il, UINT x) {
+    // A copy of its own, made before: the list passed may be gone once the taskbar has taken it.
+    HIMAGELIST mine = il ? ImageList_Duplicate(il) : nullptr;
+    HRESULT hr = ThumbSetList_orig(self, il, x);
+    HWND w = t_thumbWnd;
+    il = mine;
+    if (FAILED(hr) && il) ImageList_Destroy(il);
+    if (SUCCEEDED(hr)) {
+        AcquireSRWLockExclusive(&g_exThumbLock);
+        if (!w)
+            if (auto i = g_exThumbItem.find(self); i != g_exThumbItem.end()) w = i->second;
+        if (!w) {  // (its buttons come later: kept for them)
+            if (g_exThumbListWait.size() > 64) {
+                for (auto& l : g_exThumbListWait)
+                    if (l.second) ImageList_Destroy(l.second);
+                g_exThumbListWait.clear();
+            }
+            if (HIMAGELIST old = g_exThumbListWait[self]) ImageList_Destroy(old);
+            g_exThumbListWait[self] = il;
+            ReleaseSRWLockExclusive(&g_exThumbLock);
+            return hr;
+        }
+        auto& e = g_exThumb[w];
+        if (e.list && e.list != il) ImageList_Destroy(e.list);
+        e.list = il;  // (the pictures of "bitmap" buttons)
+        bool any = !e.btns.empty();
+        ReleaseSRWLockExclusive(&g_exThumbLock);
+        if (any) ExThumbSend(w);
+    }
+    return hr;
+}
+static void ExThumbReplay() {
+    std::vector<HWND> all;
+    AcquireSRWLockExclusive(&g_exThumbLock);
+    std::erase_if(g_exThumb, ExThumbGone);
+    for (auto& e : g_exThumb) all.push_back(e.first);
+    ReleaseSRWLockExclusive(&g_exThumbLock);
+    for (HWND w : all) ExThumbSend(w);
+}
+static void ExThumbHook() {
+    HMODULE tb = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    void *handle = nullptr, *add = nullptr, *upd = nullptr, *list = nullptr;
+    if (tb) {
+        // taskbar.dll
+        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+            {{L"protected: void __cdecl CTaskBand::_HandleThumbBar(unsigned int,struct HWND__ *,void *)"}, &handle, nullptr, true},
+            {{L"public: virtual long __cdecl CTaskItem::ThumbBarAddButtons(struct tagTHUMBBUTTON32 *,unsigned long,unsigned int)"}, &add, nullptr, true},
+            {{L"public: virtual long __cdecl CTaskItem::ThumbBarUpdateButton(struct tagTHUMBBUTTON32 *)"}, &upd, nullptr, true},
+            {{L"public: virtual long __cdecl CTaskItem::ThumbBarSetImageList(struct _IMAGELIST *,unsigned int)"}, &list, nullptr, true},
+        };
+        WindhawkUtils::HookSymbols(tb, hooks, ARRAYSIZE(hooks));
+    }
+    if (handle && add && upd) {
+        WindhawkUtils::SetFunctionHook((HandleThumbBar_t)handle, HandleThumbBar_hook, &HandleThumbBar_orig);
+        WindhawkUtils::SetFunctionHook((ThumbAdd_t)add, ThumbAdd_hook, &ThumbAdd_orig);
+        WindhawkUtils::SetFunctionHook((ThumbUpdate_t)upd, ThumbUpdate_hook, &ThumbUpdate_orig);
+        if (list) WindhawkUtils::SetFunctionHook((ThumbSetList_t)list, ThumbSetList_hook, &ThumbSetList_orig);
+    } else {
+        NimbusLog("explorer | botões da prévia não encontrados: a prévia fica sem eles");
+    }
+}
+
 // Folder windows can run in their own explorer.exe processes, where Start never opens.
 static bool IsFolderWindowsProcess() {
     std::wstring cmd = Lower(GetCommandLineW());
@@ -28982,6 +32175,11 @@ static void ExTrayReplay() {
 }
 
 static LRESULT CALLBACK ExTraySubclass(HWND hWnd, UINT msg, WPARAM wp, LPARAM lp, DWORD_PTR) {
+    if (msg == g_exProgReplayMsg && g_exProgReplayMsg) {
+        ExProgReplay();
+        ExThumbReplay();
+        return 0;
+    }
     if (msg == g_exReplayMsg && g_exReplayMsg) {
         ExTrayReplay();
         return 0;
@@ -29359,6 +32557,8 @@ static BOOL ExplorerInit() {
     }
     ExTrayStart();
     ExGuardStart();
+    ExProgHook();
+    ExThumbHook();
     // Stays loaded even when the hook can't be set, so that ExplorerUninit always runs and can give the
     // taskbar back (see RestoreTaskbarAutoHide).
     HMODULE twinui = LoadLibraryExW(L"twinui.pcshell.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
