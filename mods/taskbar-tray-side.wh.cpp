@@ -37,6 +37,11 @@ On supported left-to-right layouts, Notification Center (Win+N) slides in
 from the left when placed there and returns to that edge when dismissed.
 This works with either tray icon order and respects disabled animations.
 
+If you use Windows 11 Notification Center Styler, a fixed positive
+`Translation.X` on the page, its presenter, `RootGrid` or `RootContent`
+can shift the open panel to the left. Remove that style or turn off
+**Move shell flyouts with the tray** to keep the native animation.
+
 [Taskbar Clock to Left](https://windhawk.net/mods/taskbar-clock-to-left) moves
 the clock on its own. Use Taskbar Tray Side to move the whole notification
 area and its hidden-icons overflow. If you use
