@@ -17,6 +17,10 @@
 
 A movable, collapsible panel for drives, audio, media, the Recycle Bin, network traffic and system performance. In **Settings → Panel language**, choose **English**, **Español**, or the Windows language. Save the settings. On Windhawk 1.x, turn the mod off and back on to apply a language change.
 
+## Screenshot
+
+![Desktop Control Center showing hardware monitoring, drives and audio controls](https://i.imgur.com/yZEJB5f.png)
+
 ## Sensor setup
 
 The basic panel works with Windows. For extra readings such as CPU and motherboard temperatures, fan speeds and voltages, configure one of the following sources under **Settings → Temperatures → Source**.
