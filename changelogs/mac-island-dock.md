@@ -1,3 +1,8 @@
+## 3.5.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/50c6b8af90cad4289b0e943d4e254c2bf60c1dd1/mods/mac-island-dock.wh.cpp))
+
+**Fixes**
+* The dock works again on Windows' new taskbar, which recent Windows updates are bringing to more and more PCs (#7792). There, `Taskbar.TaskbarFrame` is the XAML root itself: `FindTaskbarFrame` accepts the root (used by `CheckDockAvailable` and `ApplyStyleUnscoped`). When the frame is the root, it keeps its own size and place (no centering, no width watch, no padding on its `RootGrid`), the shelf's canvas goes in its `RootGrid` over all of its cells, and the dock's frames measure the window with the XAML's scale instead of the root's width. Each taskbar decides on its own (`frame == content`), so another monitor's taskbar and the old taskbar keep their own path.
+
 ## 3.4.1 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1dac2e4abaef5c6d8efa0ed0ae047b5d9d55817f/mods/mac-island-dock.wh.cpp))
 
 **New**

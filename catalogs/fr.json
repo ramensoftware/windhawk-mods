@@ -12444,7 +12444,7 @@
         "ratingUsers": 1576,
         "reviews": 7,
         "trendingSorting": 13.467691210457339,
-        "updated": 1796342666000,
+        "updated": 1797091466000,
         "users": 37693
       },
       "metadata": {
@@ -12460,7 +12460,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Mac Island & Dock",
-        "version": "3.4.1"
+        "version": "3.5.0"
       },
       "metadataEnglish": {
         "description": "An island at the top of the screen like the macOS menu bar and the iPhone's Dynamic Island (clock, control center, notifications, media, tray icons), and a macOS-like dock instead of the taskbar (or the Windows taskbar, transparent or as it is)"

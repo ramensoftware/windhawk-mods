@@ -1007,6 +1007,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf0810bdeda793f19e29b7cd6a4c61cfc13d6efe/mods/explorer-font-size-changer.wh.cpp"
       }
     },
+    "explorer-media-resolution-columns": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797091988523,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797091988523,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Alchimistje",
+        "compilerOptions": "-lole32 -loleaut32 -lpropsys -lshlwapi -luuid",
+        "description": "Adds \"Resolution\" and \"Aspect ratio\" columns to File Explorer's details view for videos and images, optionally added automatically to media folders",
+        "github": "https://github.com/Alchimistje",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Resolution and aspect ratio columns in Explorer",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8201",
+      "source": {
+        "sha256": "69f9f57a226f6b4608f24e4e15b2cca2203adcf157d763a7a5aa254506482d01",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ed42060943acd666902ab48be66729e0a22dd303/mods/explorer-media-resolution-columns.wh.cpp"
+      }
+    },
     "explorer-mouse-actions-plus": {
       "details": {
         "defaultSorting": 0,
@@ -1331,7 +1363,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796900175407,
+        "updated": 1797091988523,
         "users": 0
       },
       "metadata": {
@@ -1352,8 +1384,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8545",
       "source": {
-        "sha256": "d26a2ed45c9e61bebb1f3f082b8bc30aae2419e6e11c2c179bbfeb602c35ee5f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8f3c1fd0deaa6c253d4c403fc7b07bc0e386d43c/mods/logonui-user-list-tab.wh.cpp"
+        "sha256": "5a0dc76183490a12b777870d8066d3fef9a74d65133389f8c5a3b4d0250fcc59",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d01239101bef496561923829960ff23d0064951f/mods/logonui-user-list-tab.wh.cpp"
       }
     },
     "macos-tahoe-dock": {
@@ -2018,6 +2050,34 @@
       "source": {
         "sha256": "b358d34d6a9ef2f1aa7f3839dd591b902d14abc251af35f44586e7799f224064",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5966b3ce51a76eeff3baf0eedf31600e7f617118/mods/scenedeck.wh.cpp"
+      }
+    },
+    "shadowguard-tray": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797091988523,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797091988523,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Ankit Kumar Panda",
+        "compilerOptions": "-lgdi32 -lgdiplus -lcomdlg32",
+        "description": "Tray privacy shield with custom wallpaper, PIN unlock, and emergency override.",
+        "github": "https://github.com/Ankit-ku-panda",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "ShadowGuard - Custom Privacy Shield",
+        "version": "1.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8654",
+      "source": {
+        "sha256": "5ba3e1fa113cf84ebfee93f9fc039d02875db630e658647c33319f9c194e0827",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
       }
     },
     "start-orb": {

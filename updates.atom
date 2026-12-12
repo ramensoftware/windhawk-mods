@@ -2,12 +2,27 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-12T13:04:32.000Z</updated>
+    <updated>2026-12-12T16:04:26.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Mac Island & Dock 3.5.0]]></title>
+        <id>https://windhawk.net/mods/mac-island-dock#50c6b8af90cad4289b0e943d4e254c2bf60c1dd1</id>
+        <link href="https://windhawk.net/mods/mac-island-dock"/>
+        <updated>2026-12-12T16:04:26.000Z</updated>
+        <content type="html"><![CDATA[<p><strong>Fixes</strong></p>
+<ul>
+<li>The dock works again on Windows' new taskbar, which recent Windows updates are bringing to more and more PCs (#7792). There, <code>Taskbar.TaskbarFrame</code> is the XAML root itself: <code>FindTaskbarFrame</code> accepts the root (used by <code>CheckDockAvailable</code> and <code>ApplyStyleUnscoped</code>). When the frame is the root, it keeps its own size and place (no centering, no width watch, no padding on its <code>RootGrid</code>), the shelf's canvas goes in its <code>RootGrid</code> over all of its cells, and the dock's frames measure the window with the XAML's scale instead of the root's width. Each taskbar decides on its own (<code>frame == content</code>), so another monitor's taskbar and the old taskbar keep their own path.</li>
+</ul>
+]]></content>
+        <author>
+            <name>caliberda</name>
+            <uri>https://github.com/cesarkali</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Task View Customizer 1.0.1]]></title>
         <id>https://windhawk.net/mods/task-view-customizer#0f7555107427d5e90a2dbe361ebfea3b9f863939</id>
@@ -358,21 +373,6 @@ window drag or toast.</li>
 <li>On Windhawk 2.0 and newer, the mod runs in the dedicated UIAccess process (<code>windhawk-mod-uiaccess.exe</code>) through <code>windhawk_tool_mod.h</code>, so the corners stay above the taskbar, including when it has focus. Windhawk 1.x keeps the launcher snippet from the wiki, unchanged, as a fallback.</li>
 <li>The corners are drawn with GDI+ instead of Direct2D. The output looks the same and is still anti-aliased. Redraws are faster, and the process uses about 33 MB less private memory because no Direct3D device is created.</li>
 <li>The GitHub account was renamed from crazyboyybs to DanIsOnGit (same user id, 138876147).</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Smooth Scroll for Win32 1.0.6]]></title>
-        <id>https://windhawk.net/mods/smooth-scroll-win32#4f4772995f987fdd3625f9861bb1ee77dc4d5def</id>
-        <link href="https://windhawk.net/mods/smooth-scroll-win32"/>
-        <updated>2026-12-10T19:05:14.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Scroll Task Manager and Control Panel pages about one row per configured wheel line, instead of the native step of about 10 px per line, which moved less than one row per notch.</li>
-<li>The author's GitHub account was renamed from crazyboyybs to DanIsOnGit (same user id, 138876147), so the author, GitHub link and README images use the new name.</li>
 </ul>
 ]]></content>
         <author>
