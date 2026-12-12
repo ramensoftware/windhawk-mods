@@ -87,17 +87,17 @@ Turning cleanup off cannot restore data that has already been deleted.
 
 ## If something is not working
 
-Check Windhawk's mod log. An invalid site entry or an existing policy conflict may explain missing entries. Correct the problem, save, and reload policies.
+Check Windhawk's mod log. **If any nonblank keep-list entry is invalid, the mod disables all of its cleanup rules until you fix or remove that entry.** Save the settings and reload Chrome's policies afterward; Chrome may keep earlier rules until they are reloaded. An existing policy conflict can also prevent the mod's rules from loading.
 
 If temporary storage could not be prepared, save the settings again or toggle cleanup off and on. Once storage is ready, **Reload policies** can retry a failed read. If the mod cannot supply its rules, Chrome reads its existing policies.
 
 ## How it works and backups
 
-Chrome performs the cleanup. The mod does not write Chrome's real policy registry keys or directly edit its profile files, and it needs no administrator prompt or PowerShell helper.
+Chrome performs the cleanup. The mod does not write Chrome's real policy registry keys or directly edit its profile files, and it needs no administrator prompt.
 
 Private temporary files stay in Windhawk's mod storage. A later enabled start attempts to remove verified leftovers that are no longer in use. They are not reused as settings and need no backup.
 
-To keep your setup for a new Windows installation, back up the mod source **and your Windhawk settings**. Your personal keep list is saved in the settings, not in the source's defaults.
+To keep your setup for a new Windows installation, back up your **Windhawk settings**. Your keep list is saved there, not in the mod's defaults.
 
 ## References
 
@@ -116,7 +116,7 @@ To keep your setup for a new Windows installation, back up the mod source **and 
 - keepSites:
   - ""
   $name: Keep signed in on these sites
-  $description: Domains such as example.com, including subdomains. Full HTTP/HTTPS URLs are accepted. Blank rows are ignored. Maximum 256 rows; an empty list keeps no sites.
+  $description: Domains such as example.com, including subdomains. Full HTTP/HTTPS URLs are accepted. Blank rows are ignored. Maximum 256 rows; an empty list keeps no sites. An invalid nonblank entry disables all cleanup rules until you fix or remove it. Save and reload Chrome policies after changes.
 */
 // ==/WindhawkModSettings==
 
