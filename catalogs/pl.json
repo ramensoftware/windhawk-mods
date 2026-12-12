@@ -9392,13 +9392,13 @@
         "ratingUsers": 15,
         "reviews": 0,
         "trendingSorting": 27.7,
-        "updated": 1796738553000,
+        "updated": 1797113044000,
         "users": 277
       },
       "metadata": {
         "author": "sarthakaksh",
         "compilerOptions": "-ld2d1 -ldwrite -lwindowscodecs -lole32 -lshell32 -lshlwapi -ldwmapi -lgdi32 -luser32 -luuid -loleaut32 -lmfplat -lmfreadwrite -lmfuuid -ladvapi32 -lwinhttp -ld3d11 -ldxgi",
-        "description": "Browse your pictures, videos, Wallpaper Engine and Wallhaven wallpapers in an animated picker and switch with 12 transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.",
+        "description": "Browse your pictures, videos, Wallpaper Engine and Wallhaven wallpapers in an animated picker with 14 layouts, and switch with 14 transitions like Ink, Burn, Freeze and Dust. Hotkeys and per-wallpaper subject cutouts.",
         "github": "https://github.com/sarthakaksh",
         "homepage": "https://github.com/sarthakaksh/windhawk-wallpaper-adaptive-widgets",
         "include": [
@@ -9406,7 +9406,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Fast Wallpaper Switcher",
-        "version": "1.2.1"
+        "version": "1.3.0"
       }
     },
     "faster-virtual-desktop-switching": {
@@ -14598,7 +14598,7 @@
         "ratingUsers": 48,
         "reviews": 0,
         "trendingSorting": 4.265439156632292,
-        "updated": 1796814259000,
+        "updated": 1797113039000,
         "users": 848
       },
       "metadata": {
@@ -14613,7 +14613,7 @@
           "notepad.exe"
         ],
         "name": "Notepad Pro",
-        "version": "1.4.0"
+        "version": "1.5.0"
       }
     },
     "notepad-remove-launch-new-app-banner": {
@@ -17965,7 +17965,7 @@
         "ratingUsers": 50,
         "reviews": 2,
         "trendingSorting": 1.019418743852006,
-        "updated": 1796410975000,
+        "updated": 1797113050000,
         "users": 962
       },
       "metadata": {
@@ -17973,7 +17973,7 @@
           "x86-64"
         ],
         "author": "Asteski",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi -lshlwapi",
         "description": "Separates Windows 11 tray controls and adds optional Project and Cast buttons.",
         "github": "https://github.com/Asteski",
         "include": [
@@ -17983,7 +17983,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Separate System Tray Icons",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "set-default-app-volume": {
@@ -20819,7 +20819,7 @@
         "rating": 10,
         "ratingBreakdown": [3, 3, 4, 17, 250],
         "ratingUsers": 277,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -1.0525241970110946,
         "updated": 1770670600000,
         "users": 9710
@@ -22293,7 +22293,7 @@
         "ratingUsers": 336,
         "reviews": 0,
         "trendingSorting": -0.9767141475660125,
-        "updated": 1794899040000,
+        "updated": 1797109345000,
         "users": 19106
       },
       "metadata": {
@@ -22311,7 +22311,7 @@
         ],
         "name": "Start button always on the left",
         "twitter": "https://twitter.com/m417z",
-        "version": "1.3.4"
+        "version": "1.3.5"
       }
     },
     "taskbar-system-info": {

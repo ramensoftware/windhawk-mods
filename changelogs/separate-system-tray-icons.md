@@ -1,3 +1,13 @@
+## 1.4.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1541bafea1960e88398097bd31b530ceaf4efa01/mods/separate-system-tray-icons.wh.cpp))
+
+* Added _Windows display-language localization_ for tray menus, tooltips, and accessibility labels, with English fallback. [#5682](https://github.com/ramensoftware/windhawk-mods/issues/5682)
+* Added a _System tray icon size_ option with _Default_, _Small_, _Dynamic_, and _Small battery icon only_ modes. 
+* Added configurable global flyout hotkeys: _Ctrl+Win+B_ for _Bluetooth_ and _Ctrl+Win+N_ for _Network_. Press again to dismiss.
+* Removed the separate _Use small battery icon_ option.
+* Matched underlying glyph colors and opacity to native tray icons.
+* Fixed repeated _Network_ flyout toggling while the taskbar remains focused.
+* Added _Cast_ URI fallback routing and fixed _Control Center_ activation after pending or inconclusive startup checks. Unsupported flyout URIs no longer show the app-selection dialog.
+
 ## 1.3.0 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/e949df4e06c9ab2c33e3ce74d5cc84a584da7258/mods/separate-system-tray-icons.wh.cpp))
 
 - Added **Show legacy bluetooth menu items** and **Show legacy sound menu items**, controlling visiblity of legacy options in menus.

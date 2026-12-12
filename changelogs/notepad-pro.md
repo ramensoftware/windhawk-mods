@@ -1,3 +1,12 @@
+## 1.5.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b392193ee4e01ca63f30e2ecbc5231d1cfba9699/mods/notepad-pro.wh.cpp))
+
+* Improved syntax highlighting
+* Changed syntax highlighting colors to be configurable
+* Replaced default syntax colors to white in dark mode and black in light mode (if you want the previous default theme, click [here](https://github.com/armaninyow/Notepad-Pro))
+* Added Filled current line highlight style
+* Fixed unsaved tabs taking a language from their first line
+* Moved the mod's menu items from the system menu to the Notepad's menu bar ([#8539](https://github.com/ramensoftware/windhawk-mods/issues/8539))
+
 ## 1.4.0 ([Dec 9, 2026](https://github.com/ramensoftware/windhawk-mods/blob/48d2d4ecaf31894eaf97f5d0f6098c9263c21634/mods/notepad-pro.wh.cpp))
 
 * Added Go, HTML, and Rust syntax highlighting support

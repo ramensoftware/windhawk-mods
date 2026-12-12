@@ -1,3 +1,15 @@
+## 1.3.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1856085c7b543cbf9d829f38bce882c635b85177/mods/fast-wallpaper-switcher.wh.cpp))
+
+* Added 2 new picker styles: Orbit and Radial fan (with live previews for Wallpaper Engine wallpapers).
+* Added 2 new transitions: Anime and Breathe.
+* Added a Random transition option.
+* Added favorites: V stars a wallpaper, Q shows only favorites.
+* Added a setting for how the video play badge looks in the picker (center, corner, or none).
+* All transitions now reveal the real live Wallpaper Engine / video wallpaper instead of its preview picture.
+* The mod now respects wallpaper settings changed inside Wallpaper Engine itself.
+* Reduced RAM usage by releasing memory after heavy transitions and when the picker closes.
+* Fixed the old wallpaper flashing during Wallpaper Engine transitions when a normal image is chosen.
+
 ## 1.2.1 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3d7c5c2b4f7650cbfc2ae167fef7a49db8f4262e/mods/fast-wallpaper-switcher.wh.cpp))
 
 * Added video wallpapers (.mp4/.m4v/.mov/.wmv/.webm), played as a live wallpaper using Windows' own media engine

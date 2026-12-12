@@ -1,3 +1,7 @@
+## 1.3.5 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/54e95fd3803a9905cd554a31e1b0c9cab8130665/mods/taskbar-start-button-position.wh.cpp))
+
+* Added support for the [new Windows Search experience](https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/) taskbar elements when the "Move other system buttons to the left" option is enabled.
+
 ## 1.3.4 ([Nov 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8854f71d0182663987a14d5670f3d309a2a88484/mods/taskbar-start-button-position.wh.cpp))
 
 * Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame.

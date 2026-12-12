@@ -9,6 +9,15 @@
       "parentId": null,
       "timestamp": 1796713141,
       "votes": 0
+    },
+    {
+      "authorName": "Abdullah Masood (Mod Author)",
+      "content": "Thanks, glad you like it! Which apps are those, and how do you minimize them (title-bar button, clicking the taskbar icon, or a shortcut like Win+D / Win+M)? With the app names I can look into it. You can also open an issue on GitHub so it doesn’t get lost: https://github.com/ramensoftware/windhawk-mods/issues",
+      "id": 236,
+      "modVersion": "3.3.0",
+      "parentId": 214,
+      "timestamp": 1797099815,
+      "votes": 0
     }
   ]
 }

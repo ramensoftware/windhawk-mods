@@ -516,6 +516,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1592549b28b76996613fc4f467970a88597dd1af/mods/desktop-column-anchor.wh.cpp"
       }
     },
+    "desktop-control-panel": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797113520387,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797113520387,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Seryoi",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -luuid -lshell32 -lcomctl32 -lgdi32 -lpdh -lpsapi -loleaut32 -lwbemuuid -lwinmm -liphlpapi -lruntimeobject -lpowrprof",
+        "description": "Movable desktop panel for drives, audio, network and system monitoring",
+        "github": "https://github.com/Seryoi",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Desktop Control Center",
+        "version": "0.39"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8600",
+      "source": {
+        "sha256": "b2eb25232b84c401f9993f32f39318f15fbad5af4759511abf66d132409a100f",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3589f096a354b993eef3ccec890803247bb330d8/mods/desktop-control-panel.wh.cpp"
+      }
+    },
     "desktop-icon-accent-tint": {
       "details": {
         "defaultSorting": 18,
