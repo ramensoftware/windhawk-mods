@@ -247,6 +247,12 @@ in any app on the *Excluded apps* list (for example `RobloxPlayerBeta.exe`,
 * Works on every Windows version Windhawk runs on, on x64, ARM64 and 32-bit
   systems, and supports multiple monitors with per-monitor display scaling.
 * The mod never blocks or rewrites your normal mouse input.
+* Browsers keep autoscrolling after a middle-click until you click or press a
+  key. When the pointer appears, Magic Pointer sends one unused key (virtual
+  key 0xE8) to the app you last middle-clicked, but only if that app is still
+  in front, so the page stops scrolling.
+* Emoji in answers and in your questions are drawn in color on Windows 8.1 and
+  later. Text in right-to-left languages keeps its emoji in black and white.
 * *Highlight what you point at* reads the layout of the app under the pointer
   through UI Automation, the accessibility API. Chromium-based browsers turn
   on their accessibility support when it's used, which costs a little memory.
@@ -2497,6 +2503,8 @@ the problem. Include screenshots when useful and remove private content.
 #include <servprov.h>
 #include <uiautomation.h>
 #include <wincodec.h>
+#include <d2d1.h>
+#include <dwrite.h>
 #include <winhttp.h>
 #include <imm.h>
 #include <inspectable.h>
@@ -4418,6 +4426,330 @@ bool HasCjk(const wchar_t* text, size_t length) {
     });
 }
 
+bool HasRtl(const wchar_t* text, size_t length) {
+    return std::any_of(text, text + length, [](wchar_t c) {
+        return (c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB1D && c <= 0xFDFF) ||
+               (c >= 0xFE70 && c <= 0xFEFF);
+    });
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Emoji
+
+constexpr GUID kIidID2D1Factory = {
+    0x06152247, 0x6f50, 0x465a, {0x92, 0x45, 0x11, 0x8b, 0xfd, 0x3b, 0x60, 0x07}};
+constexpr GUID kIidIDWriteFactory = {
+    0xb859ee5a, 0xd838, 0x4b5b, {0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48}};
+
+struct CodeRange {
+    uint32_t first;
+    uint32_t last;
+};
+
+constexpr CodeRange kEmojiRanges[] = {
+    {0x231A, 0x231B},   {0x23E9, 0x23EC},   {0x23F0, 0x23F0},   {0x23F3, 0x23F3},
+    {0x25FD, 0x25FE},   {0x2614, 0x2615},   {0x2648, 0x2653},   {0x267F, 0x267F},
+    {0x2693, 0x2693},   {0x26A1, 0x26A1},   {0x26AA, 0x26AB},   {0x26BD, 0x26BE},
+    {0x26C4, 0x26C5},   {0x26CE, 0x26CE},   {0x26D4, 0x26D4},   {0x26EA, 0x26EA},
+    {0x26F2, 0x26F3},   {0x26F5, 0x26F5},   {0x26FA, 0x26FA},   {0x26FD, 0x26FD},
+    {0x2705, 0x2705},   {0x270A, 0x270B},   {0x2728, 0x2728},   {0x274C, 0x274C},
+    {0x274E, 0x274E},   {0x2753, 0x2755},   {0x2757, 0x2757},   {0x2795, 0x2797},
+    {0x27B0, 0x27B0},   {0x27BF, 0x27BF},   {0x2B1B, 0x2B1C},   {0x2B50, 0x2B50},
+    {0x2B55, 0x2B55},   {0x1F004, 0x1F004}, {0x1F0CF, 0x1F0CF}, {0x1F18E, 0x1F18E},
+    {0x1F191, 0x1F19A}, {0x1F201, 0x1F201}, {0x1F21A, 0x1F21A}, {0x1F22F, 0x1F22F},
+    {0x1F232, 0x1F236}, {0x1F238, 0x1F23A}, {0x1F250, 0x1F251}, {0x1F300, 0x1F9FF},
+    {0x1FA70, 0x1FAFF}};
+
+bool IsEmojiCode(uint32_t code) {
+    return std::any_of(std::begin(kEmojiRanges), std::end(kEmojiRanges),
+                       [code](const CodeRange& range) {
+                           return code >= range.first && code <= range.last;
+                       });
+}
+
+size_t EmojiElementEnd(const wchar_t* text, size_t length, size_t start, bool afterJoiner) {
+    const wchar_t unit = text[start];
+    size_t end = start + 1;
+    if ((unit >= L'0' && unit <= L'9') || unit == L'#' || unit == L'*') {
+        if (end < length && text[end] == 0xFE0F) {
+            end++;
+        }
+        return end < length && text[end] == 0x20E3 ? end + 1 : start;
+    }
+    uint32_t code = unit;
+    if (IS_HIGH_SURROGATE(unit) && end < length && IS_LOW_SURROGATE(text[end])) {
+        code = 0x10000 + ((unit - 0xD800u) << 10) + (text[end] - 0xDC00u);
+        end++;
+    }
+    if (code >= 0x1F1E6 && code <= 0x1F1FF) {
+        return start;
+    }
+    bool emoji = (afterJoiner && code >= 0x2190) || IsEmojiCode(code);
+    if (end < length && text[end] == 0xFE0E) {
+        return start;
+    }
+    if (end < length && text[end] == 0xFE0F) {
+        emoji = emoji || code == 0xA9 || code == 0xAE || code >= 0x203C;
+        end++;
+    }
+    if (!emoji) {
+        return start;
+    }
+    if (end + 1 < length && text[end] == 0xD83C && text[end + 1] >= 0xDFFB &&
+        text[end + 1] <= 0xDFFF) {
+        end += 2;
+    }
+    while (code == 0x1F3F4 && end + 1 < length && text[end] == 0xDB40 &&
+           text[end + 1] >= 0xDC20 && text[end + 1] <= 0xDC7F) {
+        end += 2;
+    }
+    return end;
+}
+
+size_t EmojiLength(const wchar_t* text, size_t length) {
+    if (length == 0) {
+        return 0;
+    }
+    const wchar_t unit = text[0];
+    const bool keycap = (unit >= L'0' && unit <= L'9') || unit == L'#' || unit == L'*';
+    if (!keycap && unit != 0xA9 && unit != 0xAE && unit < 0x203C) {
+        return 0;
+    }
+    size_t end = EmojiElementEnd(text, length, 0, false);
+    while (end > 0 && end + 1 < length && text[end] == 0x200D) {
+        const size_t next = EmojiElementEnd(text, length, end + 1, true);
+        if (next == end + 1) {
+            break;
+        }
+        end = next;
+    }
+    return end;
+}
+
+size_t CharLength(const wchar_t* text, size_t length) {
+    if (const size_t emoji = EmojiLength(text, length)) {
+        return emoji;
+    }
+    return length > 1 && IS_HIGH_SURROGATE(text[0]) && IS_LOW_SURROGATE(text[1]) ? 2 : 1;
+}
+
+std::wstring CutAtCharacter(const std::wstring& text, size_t limit) {
+    size_t end = 0;
+    while (end < text.size()) {
+        const size_t next = end + CharLength(text.c_str() + end, text.size() - end);
+        if (next > limit) {
+            break;
+        }
+        end = next;
+    }
+    return text.substr(0, end);
+}
+
+struct EmojiGlyph {
+    int width = 0;
+    int height = 0;
+    int left = 0;
+    int baseline = 0;
+    int advance = 0;
+    bool mono = false;
+    std::vector<uint32_t> pixels;
+};
+
+class EmojiRenderer {
+  public:
+    std::shared_ptr<const EmojiGlyph> Get(const wchar_t* text, size_t length, int px) {
+        px = std::clamp(px, 6, 300);
+        const std::wstring key(text, length);
+        for (const Entry& entry : cache_) {
+            if (entry.px == px && entry.text == key) {
+                return entry.glyph;
+            }
+        }
+        std::shared_ptr<const EmojiGlyph> glyph = Render(key, px);
+        if (cache_.size() >= 256) {
+            cache_.clear();
+        }
+        cache_.push_back({key, px, glyph});
+        return glyph;
+    }
+
+    void Clear() {
+        cache_.clear();
+        brush_.Reset();
+        target_.Reset();
+        dwrite_.Reset();
+        d2d_.Reset();
+        if (dc_) {
+            DeleteDC(dc_);
+            dc_ = nullptr;
+        }
+        failed_ = false;
+    }
+
+  private:
+    struct Entry {
+        std::wstring text;
+        int px;
+        std::shared_ptr<const EmojiGlyph> glyph;
+    };
+
+    bool Create() {
+        using CreateD2dFactory = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID,
+                                                  const D2D1_FACTORY_OPTIONS*, void**);
+        using CreateDWriteFactory = HRESULT(WINAPI*)(DWRITE_FACTORY_TYPE, REFIID, IUnknown**);
+        if (!IsWindows81OrLater()) {
+            return false;
+        }
+        const auto createD2d = GetProc<CreateD2dFactory>(L"d2d1.dll", "D2D1CreateFactory");
+        const auto createDWrite =
+            GetProc<CreateDWriteFactory>(L"dwrite.dll", "DWriteCreateFactory");
+        dc_ = CreateCompatibleDC(nullptr);
+        if (!createD2d || !createDWrite || !dc_ ||
+            FAILED(createD2d(D2D1_FACTORY_TYPE_SINGLE_THREADED, kIidID2D1Factory, nullptr,
+                             d2d_.PutVoid())) ||
+            FAILED(createDWrite(DWRITE_FACTORY_TYPE_SHARED, kIidIDWriteFactory,
+                                reinterpret_cast<IUnknown**>(dwrite_.Put())))) {
+            return false;
+        }
+        const D2D1_RENDER_TARGET_PROPERTIES properties = {
+            D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+            {DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED},
+            96.0f,
+            96.0f,
+            D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
+            D2D1_FEATURE_LEVEL_DEFAULT};
+        const D2D1_COLOR_F white = {1.0f, 1.0f, 1.0f, 1.0f};
+        return SUCCEEDED(d2d_->CreateDCRenderTarget(&properties, target_.Put())) &&
+               SUCCEEDED(target_->CreateSolidColorBrush(white, brush_.Put()));
+    }
+
+    std::shared_ptr<const EmojiGlyph> Render(const std::wstring& text, int px) {
+        if (!target_ && !failed_) {
+            failed_ = !Create();
+        }
+        if (failed_) {
+            return nullptr;
+        }
+        ComPtr<IDWriteTextFormat> format;
+        ComPtr<IDWriteTextLayout> layout;
+        if (FAILED(dwrite_->CreateTextFormat(L"Segoe UI Emoji", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                                             DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                                             static_cast<float>(px), L"en-us", format.Put()))) {
+            return nullptr;
+        }
+        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        if (FAILED(dwrite_->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()),
+                                             format.Get(), 4096.0f, 4096.0f, layout.Put()))) {
+            return nullptr;
+        }
+        DWRITE_TEXT_METRICS metrics{};
+        DWRITE_LINE_METRICS line{};
+        UINT32 lines = 1;
+        layout->GetMetrics(&metrics);
+        layout->GetLineMetrics(&line, 1, &lines);
+        const int pad = std::max(2, px / 6);
+        auto glyph = std::make_shared<EmojiGlyph>();
+        glyph->advance = static_cast<int>(std::lround(metrics.widthIncludingTrailingWhitespace));
+        glyph->left = pad;
+        glyph->baseline = pad + static_cast<int>(std::lround(line.baseline > 0 ? line.baseline
+                                                                                 : metrics.height * 0.8f));
+        glyph->width = static_cast<int>(std::ceil(metrics.widthIncludingTrailingWhitespace)) + 2 * pad;
+        glyph->height = static_cast<int>(std::ceil(metrics.height)) + 2 * pad;
+        if (glyph->advance <= 0 || glyph->width > 2048 || glyph->height > 2048) {
+            return nullptr;
+        }
+
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(info.bmiHeader);
+        info.bmiHeader.biWidth = glyph->width;
+        info.bmiHeader.biHeight = -glyph->height;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        HBITMAP bitmap = CreateDIBSection(dc_, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!bitmap || !bits) {
+            if (bitmap) {
+                DeleteObject(bitmap);
+            }
+            return nullptr;
+        }
+        HGDIOBJ old = SelectObject(dc_, bitmap);
+        const RECT area{0, 0, glyph->width, glyph->height};
+        const D2D1_COLOR_F clear = {0.0f, 0.0f, 0.0f, 0.0f};
+        bool drawn = SUCCEEDED(target_->BindDC(dc_, &area));
+        if (drawn) {
+            target_->BeginDraw();
+            target_->Clear(clear);
+            target_->DrawTextLayout({static_cast<float>(pad), static_cast<float>(pad)},
+                                    layout.Get(), brush_.Get(),
+                                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            drawn = SUCCEEDED(target_->EndDraw());
+        }
+        GdiFlush();
+        if (drawn) {
+            const uint32_t* source = static_cast<const uint32_t*>(bits);
+            glyph->pixels.assign(source, source + static_cast<size_t>(glyph->width) * glyph->height);
+            glyph->mono = std::all_of(glyph->pixels.begin(), glyph->pixels.end(), [](uint32_t p) {
+                const int alpha = static_cast<int>(p >> 24);
+                return std::abs(static_cast<int>((p >> 16) & 0xFF) - alpha) <= 2 &&
+                       std::abs(static_cast<int>((p >> 8) & 0xFF) - alpha) <= 2 &&
+                       std::abs(static_cast<int>(p & 0xFF) - alpha) <= 2;
+            });
+        } else {
+            failed_ = true;
+        }
+        SelectObject(dc_, old);
+        DeleteObject(bitmap);
+        return drawn ? glyph : nullptr;
+    }
+
+    std::vector<Entry> cache_;
+    ComPtr<ID2D1Factory> d2d_;
+    ComPtr<IDWriteFactory> dwrite_;
+    ComPtr<ID2D1DCRenderTarget> target_;
+    ComPtr<ID2D1SolidColorBrush> brush_;
+    HDC dc_ = nullptr;
+    bool failed_ = false;
+};
+
+EmojiRenderer g_emoji;
+
+struct EmojiRun {
+    size_t start;
+    size_t length;
+    std::shared_ptr<const EmojiGlyph> glyph;
+};
+
+std::vector<EmojiRun> FindEmoji(HFONT font, const wchar_t* text, size_t length) {
+    std::vector<EmojiRun> runs;
+    int px = 0;
+    for (size_t i = 0; i < length;) {
+        const size_t count = EmojiLength(text + i, length - i);
+        if (count == 0) {
+            i++;
+            continue;
+        }
+        if (px == 0) {
+            LOGFONTW info{};
+            px = GetObjectW(font, sizeof(info), &info) ? std::abs(static_cast<int>(info.lfHeight)) : -1;
+        }
+        if (px > 0) {
+            if (auto glyph = g_emoji.Get(text + i, count, px)) {
+                runs.push_back({i, count, std::move(glyph)});
+            }
+        }
+        i += count;
+    }
+    if (!runs.empty() && HasRtl(text, length)) {
+        runs.clear();
+    }
+    return runs;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Text rendering
+
 class FontCache {
   public:
     void Init() {
@@ -4596,6 +4928,15 @@ struct WrappedTextLine {
 class TextPainter {
   public:
     SIZE Measure(HFONT font, const std::wstring& text, int maxWidth, UINT flags) {
+        if ((flags & DT_WORDBREAK) && !FindEmoji(font, text.c_str(), text.size()).empty()) {
+            int width = 0;
+            const std::vector<WrappedTextLine> lines = Wrap(font, text, std::max(maxWidth, 1));
+            for (const WrappedTextLine& line : lines) {
+                width = std::max(width, line.extents.empty() ? 0 : line.extents.back());
+            }
+            return {width, static_cast<LONG>(lines.size()) *
+                               Measure(font, L"Mg", 1, DT_SINGLELINE).cy};
+        }
         EnsureMeasureDc();
         const int k = Oversample(font, text.c_str(), text.size(), flags);
         HGDIOBJ old = SelectObject(measureDc_, font);
@@ -4610,6 +4951,11 @@ class TextPainter {
     int Width(HFONT font, const wchar_t* text, int length) {
         if (length <= 0) {
             return 0;
+        }
+        if (!FindEmoji(font, text, length).empty()) {
+            std::vector<int> extents;
+            Extents(font, std::wstring(text, length), extents);
+            return extents.back();
         }
         EnsureMeasureDc();
         const int k = Oversample(font, text, length);
@@ -4626,6 +4972,7 @@ class TextPainter {
             return;
         }
         EnsureMeasureDc();
+        const HFONT original = font;
         const int k = Oversample(font, text.c_str(), text.size());
         HGDIOBJ old = SelectObject(measureDc_, font);
         SIZE size{};
@@ -4635,6 +4982,28 @@ class TextPainter {
         SelectObject(measureDc_, old);
         for (int& extent : out) {
             extent = (extent + k - 1) / k;
+        }
+        const std::vector<EmojiRun> emoji = FindEmoji(original, text.c_str(), text.size());
+        if (emoji.empty()) {
+            return;
+        }
+        const std::vector<int> natural = out;
+        int shift = 0;
+        size_t done = 0;
+        for (const EmojiRun& run : emoji) {
+            for (size_t i = done; i < run.start; i++) {
+                out[i] = natural[i] + shift;
+            }
+            const size_t last = run.start + run.length - 1;
+            const int before = run.start ? natural[run.start - 1] : 0;
+            for (size_t i = run.start; i <= last; i++) {
+                out[i] = before + shift + run.glyph->advance;
+            }
+            shift += run.glyph->advance - (natural[last] - before);
+            done = last + 1;
+        }
+        for (size_t i = done; i < out.size(); i++) {
+            out[i] = natural[i] + shift;
         }
     }
 
@@ -4669,8 +5038,7 @@ class TextPainter {
                 }
             }
             if (fit == 0) {
-                fit = IS_HIGH_SURROGATE(text[start]) && start + 1 < end &&
-                              IS_LOW_SURROGATE(text[start + 1]) ? 2 : 1;
+                fit = CharLength(text.c_str() + start, end - start);
             }
             fit = std::min(fit, end - start);
             extents.resize(fit);
@@ -4691,6 +5059,9 @@ class TextPainter {
               UINT flags,
               Color color,
               bool subpixel = true) {
+        if (DrawEmoji(dst, font, text, layout, clip, flags, color, subpixel)) {
+            return;
+        }
         RECT bounds{0, 0, dst.Width(), dst.Height()};
         IntersectRect(&clip, &clip, &bounds);
         IntersectRect(&clip, &clip, &layout);
@@ -4785,6 +5156,95 @@ class TextPainter {
 
     static UINT ReadingOrder(const std::wstring& text) {
         return UiIsRtl() && StartsWithRtl(text) ? DT_RTLREADING : 0;
+    }
+
+    static void DrawEmojiGlyph(Surface& dst,
+                               const EmojiGlyph& glyph,
+                               int x,
+                               int y,
+                               RECT clip,
+                               Color color) {
+        const RECT bounds{0, 0, dst.Width(), dst.Height()};
+        RECT box{x, y, x + glyph.width, y + glyph.height};
+        if (!IntersectRect(&clip, &clip, &bounds) || !IntersectRect(&box, &box, &clip)) {
+            return;
+        }
+        for (int row = box.top; row < box.bottom; row++) {
+            const uint32_t* source = glyph.pixels.data() + static_cast<size_t>(row - y) * glyph.width;
+            uint32_t* target = dst.Row(row);
+            for (int column = box.left; column < box.right; column++) {
+                const uint32_t pixel = source[column - x];
+                if (glyph.mono) {
+                    BlendColor(target[column], color, (pixel >> 24) / 255.0f);
+                } else {
+                    BlendOver(target[column], pixel);
+                }
+            }
+        }
+    }
+
+    bool DrawEmoji(Surface& dst,
+                   HFONT font,
+                   const std::wstring& text,
+                   RECT layout,
+                   RECT clip,
+                   UINT flags,
+                   Color color,
+                   bool subpixel) {
+        if (text.empty() || (flags & DT_END_ELLIPSIS)) {
+            return false;
+        }
+        const std::vector<EmojiRun> emoji = FindEmoji(font, text.c_str(), text.size());
+        if (emoji.empty()) {
+            return false;
+        }
+        IntersectRect(&clip, &clip, &layout);
+        if (flags & DT_WORDBREAK) {
+            const int pitch = Measure(font, L"Mg", 1, DT_SINGLELINE).cy;
+            const std::vector<WrappedTextLine> lines = Wrap(font, text, layout.right - layout.left);
+            for (size_t row = 0; row < lines.size(); row++) {
+                RECT rc = layout;
+                rc.top += static_cast<LONG>(row) * pitch;
+                rc.bottom = rc.top + pitch;
+                Draw(dst, font, text.substr(lines[row].start, lines[row].length), rc, clip,
+                     (flags & ~static_cast<UINT>(DT_WORDBREAK)) | DT_SINGLELINE, color, subpixel);
+            }
+            return true;
+        }
+        std::vector<int> extents;
+        Extents(font, text, extents);
+        HGDIOBJ old = SelectObject(measureDc_, font);
+        TEXTMETRICW metrics{};
+        GetTextMetricsW(measureDc_, &metrics);
+        SelectObject(measureDc_, old);
+        int x = layout.left;
+        if (flags & DT_CENTER) {
+            x += (layout.right - layout.left - extents.back()) / 2;
+        } else if (flags & DT_RIGHT) {
+            x = layout.right - extents.back();
+        }
+        const int top = layout.top + (flags & DT_VCENTER
+                                          ? (layout.bottom - layout.top - metrics.tmHeight) / 2
+                                          : 0);
+        const UINT plainFlags = (flags & ~static_cast<UINT>(DT_CENTER | DT_RIGHT)) | DT_LEFT;
+        size_t plain = 0;
+        auto drawPlain = [&](size_t end) {
+            if (end > plain) {
+                RECT rc = layout;
+                rc.left = x + (plain ? extents[plain - 1] : 0);
+                Draw(dst, font, text.substr(plain, end - plain), rc, clip, plainFlags, color,
+                     subpixel);
+            }
+        };
+        for (const EmojiRun& run : emoji) {
+            drawPlain(run.start);
+            DrawEmojiGlyph(dst, *run.glyph,
+                           x + (run.start ? extents[run.start - 1] : 0) - run.glyph->left,
+                           top + metrics.tmAscent - run.glyph->baseline, clip, color);
+            plain = run.start + run.length;
+        }
+        drawPlain(text.size());
+        return true;
     }
 
     void EnsureMeasureDc() {
@@ -14056,7 +14516,7 @@ class AskCard {
     void OpenLens(double now) {
         if (const Attachment* a = MainAttachment()) {
             CopyImageToClipboard(panel_.Hwnd(), *a->image);
-            SearchWithLens(a->image, BrowserDraftText(Trim(input_)).substr(0, 500),
+            SearchWithLens(a->image, CutAtCharacter(BrowserDraftText(Trim(input_)), 500),
                            SelectedBrowser());
             SetStatus(Tr(Str::OpeningLens), now);
         }
@@ -14390,28 +14850,17 @@ class AskCard {
     }
 
     int PrevChar(int i) const {
-        if (i <= 0) {
-            return 0;
+        int previous = 0;
+        for (int p = 0; p < i;) {
+            previous = p;
+            p += static_cast<int>(CharLength(input_.c_str() + p, input_.size() - p));
         }
-        i--;
-        if (i > 0 && IS_LOW_SURROGATE(input_[i]) &&
-            IS_HIGH_SURROGATE(input_[i - 1])) {
-            i--;
-        }
-        return i;
+        return previous;
     }
 
     int NextChar(int i) const {
         const int size = static_cast<int>(input_.size());
-        if (i >= size) {
-            return size;
-        }
-        i++;
-        if (i < size && IS_LOW_SURROGATE(input_[i]) &&
-            IS_HIGH_SURROGATE(input_[i - 1])) {
-            i++;
-        }
-        return i;
+        return i >= size ? size : i + static_cast<int>(CharLength(input_.c_str() + i, size - i));
     }
 
     int PrevWord(int i) const {
@@ -14486,9 +14935,7 @@ class AskCard {
         const WrappedTextLine& line = inputLines_[row];
         int previous = 0;
         for (size_t i = 0; i < line.length;) {
-            size_t next = i + 1;
-            if (next < line.length && IS_HIGH_SURROGATE(input_[line.start + i]) &&
-                IS_LOW_SURROGATE(input_[line.start + next])) next++;
+            const size_t next = i + CharLength(input_.c_str() + line.start + i, line.length - i);
             const int width = line.extents[next - 1];
             if (x < (previous + width) / 2) return static_cast<int>(line.start + i);
             previous = width;
@@ -14718,11 +15165,8 @@ class AskCard {
         }
         int previous = 0;
         for (size_t i = 0; i < nearest->length;) {
-            size_t next = i + 1;
-            if (next < nearest->length && IS_HIGH_SURROGATE(answerText_[nearest->start + i]) &&
-                IS_LOW_SURROGATE(answerText_[nearest->start + next])) {
-                next++;
-            }
+            const size_t next =
+                i + CharLength(answerText_.c_str() + nearest->start + i, nearest->length - i);
             const int end = nearest->extents[next - 1];
             if (x - nearest->rect.left < (previous + end) / 2) {
                 return nearest->start + i;
@@ -14858,9 +15302,7 @@ class AskCard {
                 std::vector<int> extents;
                 text_.Extents(font, span.text, extents);
                 for (size_t p = 0; p < span.text.size();) {
-                    size_t length = 1;
-                    if (IS_HIGH_SURROGATE(span.text[p]) && p + 1 < span.text.size() &&
-                        IS_LOW_SURROGATE(span.text[p + 1])) length++;
+                    const size_t length = CharLength(span.text.c_str() + p, span.text.size() - p);
                     const bool newline = span.text[p] == L'\n';
                     const int width = newline ? 0 : std::max(0, extents[p + length - 1] - (p ? extents[p - 1] : 0));
                     units.push_back({offset + p, length, spanIndex, width, height, baseline,
@@ -16687,8 +17129,10 @@ void TrackMiddleClick(USHORT buttons) {
 
 void StopAutoscroll() {
     const HWND window = std::exchange(g_middleClickWindow, nullptr);
-    const DWORD thread = window ? GetWindowThreadProcessId(window, nullptr) : 0;
-    if (!thread) {
+    DWORD processId = 0;
+    const DWORD thread =
+        window && window == GetForegroundWindow() ? GetWindowThreadProcessId(window, &processId) : 0;
+    if (!thread || processId == GetCurrentProcessId()) {
         return;
     }
     GUITHREADINFO info{sizeof(info)};
@@ -17331,7 +17775,8 @@ LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             RAWINPUT input;
             UINT size = sizeof(input);
             if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &input,
-                                &size, sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1)) {
+                                &size, sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1) &&
+                input.header.dwType == RIM_TYPEMOUSE) {
                 TrackMiddleClick(input.data.mouse.usButtonFlags);
             }
             OnRawMouseInput();
@@ -17563,6 +18008,7 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
     g_messageWindow = nullptr;
     g_fonts.Clear();
+    g_emoji.Clear();
     ClearMathFonts();
     CloseHandle(g_timer);
     g_timer = nullptr;
