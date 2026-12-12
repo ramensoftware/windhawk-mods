@@ -14,161 +14,152 @@
 /*
 # System Tray BreakTimer
 
-Keep track of time between breaks with a countdown in the Windows notification
-area. When a break starts, a large circular gauge shows how much time remains.
+A break reminder that puts a countdown in your system tray. When it is time for
+a break, a large circular timer shows how long you have left.
 
 The mod starts paused whenever you enable it. Click **P** in the tray to begin.
-The default schedule gives you **15 minutes of work followed by a 1-minute
-break**. Windows may put the icon in the tray overflow.
+The default schedule is **15 minutes of work, then a 1-minute break**. If the
+icon is hidden, look in the tray's overflow menu.
 
 ![Break window preview and tray countdown states, including optional Standby](https://raw.githubusercontent.com/hyobd/windhawk-mods/system-tray-breaktimer-media/system-tray-breaktimer-0.2.png)
 
-## Starting and pausing
+## How the timer works
 
-Work intervals start immediately by default. Starting at 1:01:25 schedules the
-next break for 1:16:25 with the default settings.
+Work intervals start immediately by default. With a 15-minute interval, starting
+at 1:01:25 means your next break begins at 1:16:25.
 
-Turn on **Start work intervals on the next whole minute** if you prefer breaks
-to follow the clock's minute boundaries. Starting at 1:01:25 then shows **S**
-for Standby until 1:02:00, followed by the full 15-minute work interval. The
-break begins at 1:17:00. Starting exactly on a whole minute begins immediately.
+Turn on **Start work intervals on the next whole minute** if you prefer each
+work interval to begin when the clock reaches :00. In that example, the tray
+shows **S** until 1:02:00, then counts down 15 minutes. The break begins at 1:17:00.
 
-Every pause discards the interrupted work interval or break. When the last
-pause ends, a full work interval begins using your selected start mode.
+The tray shows the minutes left, rounded up. Near the break, it switches to a
+seconds countdown in your chosen color. With the default 60-second setting,
+**2** changes directly to **60**, then counts down to **1** before the break starts.
 
-## Tray icon and controls
-
-The icon shows the rounded-up minutes until your next break. During the final
-seconds, it switches to a seconds countdown in your chosen countdown color.
-With the default 60-second setting, **2** changes directly to **60**, then
-counts down to **1** before the break begins.
-
-The letters show the current state.
+The letters show what the timer is doing.
 
 * **P** means paused. Hover over the icon to see the reason.
-* **S** means waiting for the next whole minute, when that setting is enabled.
+* **S** means Standby, waiting for the next whole minute. This appears only
+  when the whole-minute setting is on.
 * **B** means a break is in progress.
 
-Click the icon to pause or unpause. You can require a double-click instead.
-Keyboard activation always takes one press.
+## Pausing and skipping
 
-Right-click during a work countdown for these commands.
+Click the tray icon to pause or unpause. Every pause clears the current
+countdown and closes any break windows. Starting again gives you a full work
+interval, using your chosen start mode.
+
+Right-click during a work countdown to choose an action.
 
 * **Skip to next break** starts a break immediately.
-* **Reset** starts a fresh work interval using your selected start mode.
-* **Pause** pauses indefinitely until you choose **Unpause**.
+* **Reset** starts a fresh work interval.
+* **Pause** pauses indefinitely, until you choose **Unpause**.
 
 While paused, the menu contains only **Unpause**. During Standby or a break,
 it contains only **Pause**.
 
-## During a break
+The borderless break window has a circular gauge, a **Skip Break** button, and
+an **X**. Both buttons end the break silently and start a fresh work interval.
+If the break appears on several screens, either button closes all its windows.
+For keyboard access, Alt+Tab to the break window, then press Enter on **Skip Break**.
 
-The borderless window shows a circular countdown gauge. Its diameter is 90%
-of the shorter usable monitor dimension. Click **Skip Break** or the **X** to
-end the break early and start a fresh work interval. If windows appear on
-several monitors, either action closes them all.
-
-For keyboard access, Alt+Tab to the break window marked **B**, then press Enter
-on **Skip Break**.
-
-## Automatic pauses
-
-Optional idle monitoring pauses a work countdown or Standby after the chosen
-number of minutes without mouse or keyboard input. Returning starts a fresh
-work interval. Inactivity during a break lets the gauge finish normally.
-
-Locking Windows, disconnecting the session, or putting the PC to sleep pauses
-the timer even when idle monitoring is off. Any active break closes silently.
-Returning to an available, unlocked session starts a fresh work interval.
-
-Full-screen auto-pause pauses while a full-screen app is detected. Leaving
-full screen starts a fresh interval once all other pause reasons have cleared.
-With this option off, a break can appear over a game, video, or presentation.
-
-A manual pause continues until you choose **Unpause**. Unpause also overrides
-the current idle or full-screen episode. A locked, disconnected, or sleeping
-session must become available before work timing can start.
+Locking Windows, disconnecting your session, or putting the PC to sleep always
+pauses the timer. When you return and any other automatic pauses have cleared,
+a fresh work interval starts. A manual pause lasts until you choose **Unpause**.
+Unpause can also override the current idle or full-screen pause once your
+Windows session is available.
 
 ## Settings
 
-Open the mod's **Details**, then **Settings**. Windhawk 2.0 provides sliders,
-color pickers, and a sound-file browser. Windhawk 1.x uses ordinary input fields.
+Open the mod's **Details**, then **Settings**. Windhawk 2.0 offers sliders,
+color pickers, and a sound-file browser. Windhawk 1.x uses plain input fields.
 
 ### Schedule
 
-* **Break for (minutes)** sets the break duration from 1 to 60 minutes.
-  The default is 1 minute.
-* **Break every (minutes)** sets work time between breaks from 10 to 300
-  minutes. The default is 15 minutes. Work time must be at least twice the
-  break duration. A lower value uses twice the break duration.
-* **Start work intervals on the next whole minute** defaults to off.
-  Turning it on adds Standby before each fresh work interval. Changing this
-  setting during work or Standby restarts the interval using the new mode.
-  During a break, the new mode applies to the next work interval. A paused
-  timer uses it when its pause ends.
+* **Break for (minutes)** controls how long each break lasts. Choose 1–60
+  minutes. The default is 1 minute.
+* **Break every (minutes)** controls the work time between breaks. Choose
+  10–300 minutes. The default is 15 minutes. Work time must be at least twice
+  the break duration. If you choose less, the timer uses twice the break duration.
+* **Start work intervals on the next whole minute** is off by default.
+  Turn it on to wait in Standby before each fresh work interval. Starting
+  exactly on a whole minute begins immediately. Changing this setting during
+  work or Standby starts a fresh interval in the new mode. During a break,
+  the new mode takes effect when the break ends. A paused timer uses the
+  new mode when it resumes.
 
-Changes to break and work durations apply to the next fresh interval or break.
+**Break for** changes apply to the next break. **Break every** changes apply
+to the next fresh work cycle. If you change it during Standby, pause and
+unpause to use the new duration for the upcoming interval.
 
 ### Behavior
 
-* **Monitor idle time** defaults to off. Turn it on to pause after a period
-  without input.
-* **Idle time (minutes)** sets that period. The default is 5 minutes.
-  It must be at least 1 minute and shorter than the effective work interval.
-  The timer limits higher values to one minute less than that interval.
-  This setting is ignored while idle monitoring is off.
-* **Require a double-click to pause or unpause** defaults to off. Turn it on
-  to require two left-clicks on the tray icon. Keyboard and menu actions
-  work as usual.
-* **Show breaks on all monitors** defaults to off. When off, the break appears
-  on the foreground app's monitor. When on, it appears on every monitor.
-* **Auto-pause for full-screen apps** defaults to off. Turn it on to pause
-  while a full-screen app is detected.
-* **Notify on full-screen pause** defaults to off. It requests a quiet Windows
-  notification when full-screen auto-pause activates. The timer pauses even
-  when Windows suppresses the notification.
-* **Play wind chimes** defaults to on. One chime plays when a scheduled break
-  starts and another when its countdown finishes naturally. Starting a break
-  manually or ending it early is silent. A cue plays once across all monitors
-  through the default audio device. Turning sound off stops any cue playing.
-* **Custom sound file (optional)** replaces the bundled chime with a local WAV.
-  Use uncompressed 8- or 16-bit PCM, mono or stereo, at 8–48 kHz, up to
-  10 seconds and 2 MiB. An empty, unreadable, or unsupported file uses the
-  bundled chime. After replacing a WAV at the same path, switch sound off
-  and on to reload it.
+* **Monitor idle time** is off by default. When on, it pauses work or Standby
+  after a period without keyboard or mouse input. Moving the mouse or pressing
+  a key starts a fresh work interval once other pauses have cleared. Inactivity
+  during a break lets the break finish normally.
+* **Idle time (minutes)** sets how long you can be inactive before the timer
+  pauses. The default is 5 minutes. Use at least 1 minute and less than
+  **Break every**. If the value is too high, the timer uses one minute less
+  than the work interval. This field is ignored when idle monitoring is off.
+* **Require a double-click to pause or unpause** is off by default. Turn it on
+  to use two left-clicks on the tray icon. Keyboard activation still takes
+  one press, and menu commands work as usual.
+* **Show breaks on all monitors** is off by default. When off, the break
+  appears on the screen containing your active app. When on, it appears on
+  every screen. The gauge fills 90% of the screen's usable height or width,
+  whichever is smaller.
+* **Auto-pause for full-screen apps** is off by default. Turn it on to pause
+  while a full-screen app is detected. Leaving full screen starts a fresh
+  work interval once other pauses have cleared. With this option off, a
+  break can appear over a game, video, or presentation.
+* **Notify on full-screen pause** is off by default. Turn it on to request
+  a quiet Windows notification when full-screen auto-pause activates. The
+  timer still pauses if Windows suppresses the notification.
+* **Play wind chimes** is on by default. A chime plays when the tray countdown
+  reaches zero and the scheduled break starts. Another plays when the break
+  timer reaches zero, including a break you started manually. Starting a break
+  manually or ending it early is silent.
+  You hear each chime once, even with several break windows, through your
+  default audio device. Turning sound off stops any chime that is playing.
+* **Custom sound file (optional)** lets you use your own WAV. Leave it empty
+  for the built-in wind chime. The file can be up to 10 seconds and 2 MiB,
+  using uncompressed 8- or 16-bit PCM, mono or stereo, at 8–48 kHz. If the
+  file cannot be used, the built-in chime plays. After replacing a file at
+  the same path, turn sound off and on to reload it.
 
 ### Tray icon
 
-* **Start seconds countdown** sets when the icon switches from minutes to
-  seconds, from 5 to 60 seconds before the break. The default is 60.
-* **Normal text** sets the color of minute numerals and status letters.
+* **Start seconds countdown** sets when the tray switches from minutes to
+  seconds. Choose 5–60 seconds before the break. The default is 60.
+* **Normal text** sets the color of the minute numbers and status letters.
   The default is amber, `#FFB454`.
 * **Final-seconds text** sets the seconds countdown color. The default is
   red, `#FF0000`.
-* **Background color** sets the tray icon's background, initially `#202832`.
-* **Background opacity** sets its visibility from 0% to 100%. The default
-  0% gives a fully transparent background.
+* **Background color** sets the icon's background color. The default is `#202832`.
+* **Background opacity** sets how visible that background is, from 0% to
+  100%. The default is 0%, for a transparent background.
 
 ### Break window
 
-* **Gauge progress** sets the gauge and X color. The default is green,
-  `#58D68D`.
-* **Remaining time** sets the countdown and **Skip Break** text color. The
-  default is white, `#FFFFFF`.
-* **Background color** sets the window background, initially `#182028`.
-* **Window opacity** sets the opacity of the entire window from 0% to 100%.
-  The default is 95%. At 0%, use the tray to pause or raise this value to
-  make the window visible again.
+* **Gauge progress** sets the color of the ring and the X button. The default
+  is green, `#58D68D`.
+* **Remaining time** sets the color of the countdown and the Skip Break text.
+  The default is white, `#FFFFFF`.
+* **Background color** sets the window's background. The default is `#182028`.
+* **Window opacity** sets the visibility of the entire window, including its
+  text and buttons, from 0% to 100%. The default is 95%. At 0%, you can use
+  the tray to pause, or return to Settings to make the window visible again.
 
-Appearance changes apply immediately. Updates preserve saved settings,
-including an existing enabled **Monitor idle time** setting. Its new off
-default applies to fresh installations.
+Color and opacity changes appear immediately. Existing installations use
+their saved settings, so an already enabled **Monitor idle time** setting
+stays enabled after an update. The new off default applies to fresh installations.
 
 ## Credits
 
-The embedded wind chime is a recording by
-[GnoteSoundz](https://freesound.org/people/GnoteSoundz/sounds/169855/), available
-under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The built-in wind chime was recorded by
+[GnoteSoundz](https://freesound.org/people/GnoteSoundz/sounds/169855/) and is
+available under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 Inspired by [Stretchly](https://github.com/hovancik/stretchly). Functionality inspiration only. No code was reused.
 */
