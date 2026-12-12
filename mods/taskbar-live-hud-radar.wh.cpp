@@ -2,12 +2,12 @@
 // @id              taskbar-live-hud-radar
 // @name            Taskbar Live HUD
 // @description     Compact system monitoring widget for the taskbar: CPU, RAM, GPU, temperatures, disk speed, network speed, optional ping and a working set trimmer
-// @version         1.2.4
+// @version         1.2.5
 // @author          Lemon
 // @github          https://github.com/its-lemon
 // @homepage        https://github.com/its-lemon
 // @include         windhawk.exe
-// @compilerOptions -luser32 -lgdi32 -liphlpapi -lpsapi -ldwmapi -lshell32 -lgdiplus -ladvapi32 -lpdh -lole32 -loleaut32 -lwbemuuid
+// @compilerOptions -luser32 -lgdi32 -liphlpapi -lpsapi -ldwmapi -lshell32 -lgdiplus -ladvapi32 -lpdh -lole32 -loleaut32 -lwbemuuid -lwinhttp -lws2_32
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -17,7 +17,7 @@
 
 A compact system monitoring widget for the Windows 10 & 11 taskbar.
 Displays real-time CPU usage, RAM load, GPU usage & temperature, CPU temperature,
-disk read/write speed, network traffic (in Mbps/Kbps), and optional router latency,
+disk read/write speed, network traffic (in Mbps/Kbps or MB/s/KB/s), and optional router latency,
 with an optional process memory trimmer and real-time mini-graph.
 
 This is a tool mod: it runs in its own dedicated process instead of being
@@ -27,7 +27,9 @@ survives Explorer restarts.
 ![Screenshot](https://i.imgur.com/m7OiS0O.png)
 
 ### Features
-- **Real-time monitoring:** CPU load, RAM usage, GPU usage & temperature, CPU temperature, disk R/W/total speed, and active network speed (Mbps/Kbps).
+- **Real-time monitoring:** CPU load, RAM usage, GPU usage & temperature, CPU temperature, disk R/W/total speed, and active network speed (selectable bits or bytes per second).
+- **Temperature sources:** CPU/GPU temperatures from NVIDIA NVAPI, AMD ADL, LibreHardwareMonitor, or Windows PDH thermal counters.
+- **LibreHardwareMonitor web server (temperature fallback):** when a temperature display is enabled and no other source provides a value, the mod sends an HTTP `GET /metrics` request to `127.0.0.1` on the configured port (default 8085): every 3 seconds while temperatures are returned, every 30 seconds otherwise. No other host is contacted and no data is sent. Set the port to 0 to turn this off.
 - **Temperature units:** Choose between Celsius (°C) and Fahrenheit (°F).
 - **Windows 10 & 11 look:** blends with the taskbar, configurable corner style, custom/auto background, border, and metric colors with full RGBA / HEX opacity support.
 - **Configurable sizes & font:** customize font size, widget min/max width, widget height, stationary width mode, border thickness, and mini-graph popup dimensions.
@@ -47,7 +49,8 @@ survives Explorer restarts.
 ### Known limitations
 - Only the primary taskbar is supported (no secondary monitors).
 - Network speed is the sum of all active hardware adapters.
-- CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
+- CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, LibreHardwareMonitor 0.9.5+ with its Remote Web Server enabled, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
+- The LibreHardwareMonitor web-server fallback expects its listening interface to be the default or `127.0.0.1`, with authentication disabled.
 */
 // ==/WindhawkModReadme==
 
@@ -146,7 +149,7 @@ survives Explorer restarts.
   $description: "Display current processor load percentage"
 - showCpuTemp: false
   $name: "Show CPU Temperature"
-  $description: "Display CPU temperature (via ACPI/WMI or LibreHardwareMonitor)"
+  $description: "Display CPU temperature (LibreHardwareMonitor WMI or local web server, OpenHardwareMonitor, or Windows PDH)"
 - showRam: true
   $name: "Show RAM Usage"
   $description: "Display current memory load percentage"
@@ -156,6 +159,9 @@ survives Explorer restarts.
 - showGpuTemp: false
   $name: "Show GPU Temperature"
   $description: "Display GPU temperature (NVIDIA NVAPI, AMD ADL, or LibreHardwareMonitor)"
+- lhmHttpPort: 8085
+  $name: "LibreHardwareMonitor Web Server Port"
+  $description: "Local port of LibreHardwareMonitor's Remote Web Server, used when WMI is unavailable. Only 127.0.0.1 is contacted; 0 disables this source."
 - tempUnit: celsius
   $name: "Temperature Unit"
   $description: "Unit for CPU and GPU temperatures"
@@ -176,7 +182,13 @@ survives Explorer restarts.
     - write: "Write Speed Only"
 - showNetSpeed: true
   $name: "Show Network Speed"
-  $description: "Display active download and upload traffic speed in Mbps/Kbps"
+  $description: "Display active download and upload traffic speed"
+- netSpeedUnit: bits
+  $name: "Network Speed Units"
+  $description: "Bits per second (Mbps/Kbps) or bytes per second (MB/s/KB/s)"
+  $options:
+    - bits: "Mbps / Kbps (bits)"
+    - bytes: "MB/s / KB/s (bytes)"
 - enableRamClean: false
   $name: "Enable Process Memory Trimmer"
   $description: "Allows triggering working set memory trim via the configured shortcut"
@@ -243,6 +255,7 @@ survives Explorer restarts.
 #include <pdhmsg.h>
 #include <wbemidl.h>
 #include <oleauto.h>
+#include <winhttp.h>
 #include <cmath>
 #include <cstdlib>
 #include <cwchar>
@@ -454,6 +467,11 @@ enum class AnchorMode {
     Left
 };
 
+enum class NetSpeedUnit {
+    Bits = 0,
+    Bytes
+};
+
 struct ModSettings {
     int updateInterval;
     int bgAlpha;
@@ -478,8 +496,10 @@ struct ModSettings {
     bool showMiniBars;
     DiskSpeedMode diskSpeedMode;
     bool showNetSpeed;
+    NetSpeedUnit netSpeedUnit;
     bool enableRamClean;
     bool showPing;
+    int lhmHttpPort;
 
     bool customBgEnabled;
     Gdiplus::Color customBgColor;
@@ -746,8 +766,15 @@ void LoadSettings(bool fromSettingsChanged = false) {
     }
 
     s.showNetSpeed = (Wh_GetIntSetting(L"showNetSpeed") != 0);
+    {
+        auto netUnitStr = WindhawkUtils::StringSetting::make(L"netSpeedUnit");
+        s.netSpeedUnit = (lstrcmpiW(netUnitStr.get(), L"bytes") == 0) ? NetSpeedUnit::Bytes : NetSpeedUnit::Bits;
+    }
     s.enableRamClean = (Wh_GetIntSetting(L"enableRamClean") != 0);
     s.showPing = (Wh_GetIntSetting(L"showPing") != 0);
+
+    int rawLhmPort = Wh_GetIntSetting(L"lhmHttpPort");
+    s.lhmHttpPort = (rawLhmPort > 0 && rawLhmPort <= 65535) ? rawLhmPort : 0;
 
     s.leftClickAction = ParseHudAction(WindhawkUtils::StringSetting::make(L"leftClickAction").get(), HudAction::None);
     s.ctrlLeftClickAction = ParseHudAction(WindhawkUtils::StringSetting::make(L"ctrlLeftClickAction").get(), HudAction::TrimRam);
@@ -1303,6 +1330,254 @@ private:
     ULONGLONG m_lastOhmTry = 0;
 };
 
+// Reads temperatures from LibreHardwareMonitor's local web server (/metrics).
+// LHM 0.9.5+ no longer provides WMI, so this is used as a fallback there.
+class LhmHttpMonitor {
+public:
+    void QueryTemps(int port, bool needCpu, bool needGpu, int& outCpuTempC, int& outGpuTempC) {
+        if (port <= 0 || (!needCpu && !needGpu)) return;
+
+        if (port != m_lastPort) {
+            // Apply a port change immediately instead of waiting out the retry timer.
+            m_lastPort = port;
+            m_lastAttempt = 0;
+            m_lastSuccess = 0;
+            m_retryDelayMs = 3000;
+            m_cachedCpu = TEMP_UNAVAILABLE;
+            m_cachedGpu = TEMP_UNAVAILABLE;
+        }
+
+        ULONGLONG now = GetTickCount64();
+        if (m_lastAttempt != 0 && now - m_lastAttempt < m_retryDelayMs) {
+            ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
+            return;
+        }
+
+        m_lastAttempt = now;
+        int prevCpu = m_cachedCpu;
+        int prevGpu = m_cachedGpu;
+        m_cachedCpu = TEMP_UNAVAILABLE;
+        m_cachedGpu = TEMP_UNAVAILABLE;
+
+        std::string body;
+        if (!HttpGet(port, L"/metrics", body)) {
+            // Retry a missing server rarely so it doesn't stall the stats loop.
+            m_retryDelayMs = 30000;
+            m_cachedCpu = prevCpu;
+            m_cachedGpu = prevGpu;
+            ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
+            return;
+        }
+
+        m_retryDelayMs = 3000;
+        ParseMetrics(body);
+        bool gotTemp = (m_cachedCpu != TEMP_UNAVAILABLE || m_cachedGpu != TEMP_UNAVAILABLE);
+        if (gotTemp) {
+            m_lastSuccess = now;
+        } else {
+            // The server is up but isn't returning LHM temperatures; don't poll it every 3 s.
+            m_retryDelayMs = 30000;
+        }
+        ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
+    }
+
+private:
+    void ApplyCached(bool needCpu, bool needGpu, int& outCpuTempC, int& outGpuTempC, ULONGLONG now) const {
+        // Don't show a temperature that hasn't been refreshed for a while.
+        if (m_lastSuccess == 0 || now - m_lastSuccess > 60000) return;
+        if (needCpu && m_cachedCpu != TEMP_UNAVAILABLE) outCpuTempC = m_cachedCpu;
+        if (needGpu && m_cachedGpu != TEMP_UNAVAILABLE) outGpuTempC = m_cachedGpu;
+    }
+
+    static bool PortAccepts(int port) {
+        WSADATA wsa;
+        if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+
+        bool accepted = false;
+        SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (s != INVALID_SOCKET) {
+            u_long nonBlocking = 1;
+            ioctlsocket(s, FIONBIO, &nonBlocking);
+
+            sockaddr_in addr = {};
+            addr.sin_family = AF_INET;
+            addr.sin_port = htons((u_short)port);
+            addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+            if (connect(s, (sockaddr*)&addr, sizeof(addr)) == 0) {
+                accepted = true;
+            } else if (WSAGetLastError() == WSAEWOULDBLOCK) {
+                fd_set writeSet;
+                FD_ZERO(&writeSet);
+                FD_SET(s, &writeSet);
+                timeval timeout = {0, 250000};
+                if (select(0, nullptr, &writeSet, nullptr, &timeout) > 0) {
+                    int err = 0;
+                    int errLen = sizeof(err);
+                    accepted = getsockopt(s, SOL_SOCKET, SO_ERROR, (char*)&err, &errLen) == 0 && err == 0;
+                }
+            }
+            closesocket(s);
+        }
+        WSACleanup();
+        return accepted;
+    }
+
+    static bool HttpGet(int port, PCWSTR path, std::string& out) {
+        // A failed connect can be delayed for seconds by firewall filters, so
+        // probe the port with a short timeout before handing off to WinHTTP.
+        if (!PortAccepts(port)) return false;
+
+        HINTERNET hSession = WinHttpOpen(L"TaskbarLiveHUD/" WH_MOD_VERSION, WINHTTP_ACCESS_TYPE_NO_PROXY,
+                                         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        if (!hSession) return false;
+        WinHttpSetTimeouts(hSession, 100, 100, 300, 300);
+
+        bool ok = false;
+        HINTERNET hConnect = WinHttpConnect(hSession, L"127.0.0.1", (INTERNET_PORT)port, 0);
+        if (hConnect) {
+            HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path, NULL,
+                                                    WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, 0);
+            if (hRequest) {
+                DWORD status = 0;
+                DWORD statusSize = sizeof(status);
+                if (WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                                       WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+                    WinHttpReceiveResponse(hRequest, NULL) &&
+                    WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                        WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize,
+                                        WINHTTP_NO_HEADER_INDEX)) {
+                    if (status == 200) {
+                        ok = true;
+                        DWORD avail = 0;
+                        while (ok && WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
+                            if (out.size() + avail > 1024 * 1024) {
+                                ok = false;
+                                break;
+                            }
+                            size_t oldSize = out.size();
+                            out.resize(oldSize + avail);
+                            DWORD read = 0;
+                            if (!WinHttpReadData(hRequest, &out[oldSize], avail, &read) || read == 0) {
+                                ok = false;
+                                break;
+                            }
+                            out.resize(oldSize + read);
+                        }
+                    } else {
+                        static ULONGLONG lastStatusLog = 0;
+                        ULONGLONG now = GetTickCount64();
+                        if (lastStatusLog == 0 || now - lastStatusLog >= 300000) {
+                            lastStatusLog = now;
+                            Wh_Log(L"LibreHardwareMonitor web server on port %d returned HTTP %u", port, status);
+                        }
+                    }
+                }
+                WinHttpCloseHandle(hRequest);
+            }
+            WinHttpCloseHandle(hConnect);
+        }
+        WinHttpCloseHandle(hSession);
+        return ok;
+    }
+
+    static std::string LowerAscii(std::string s) {
+        for (char& c : s) {
+            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        }
+        return s;
+    }
+
+    static bool ExtractSensorName(const std::string& line, std::string& name) {
+        size_t p = line.find("sensorName");
+        if (p == std::string::npos) return false;
+        size_t eq = line.find('=', p + 10);
+        if (eq == std::string::npos) return false;
+
+        size_t i = eq + 1;
+        while (i < line.size() && (line[i] == ' ' || line[i] == '\t' || line[i] == '"')) i++;
+        size_t start = i;
+        while (i < line.size() && line[i] != '"' && line[i] != ',' && line[i] != '}') i++;
+        size_t end = i;
+        while (end > start && (line[end - 1] == ' ' || line[end - 1] == '\t')) end--;
+        name.assign(line, start, end - start);
+        return end > start;
+    }
+
+    void ParseMetrics(const std::string& body) {
+        int bestCpuScore = -1, bestGpuScore = -1;
+        double bestCpuVal = 0.0, bestGpuVal = 0.0;
+
+        size_t pos = 0;
+        while (pos < body.size()) {
+            size_t eol = body.find('\n', pos);
+            if (eol == std::string::npos) eol = body.size();
+            std::string line = body.substr(pos, eol - pos);
+            pos = eol + 1;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty() || line[0] == '#') continue;
+
+            size_t nameEnd = line.find_first_of(" {");
+            if (nameEnd == std::string::npos) continue;
+            std::string metric = line.substr(0, nameEnd);
+
+            static const char kTempSuffix[] = "_temperature_celsius";
+            const size_t suffixLen = sizeof(kTempSuffix) - 1;
+            if (metric.size() < suffixLen ||
+                metric.compare(metric.size() - suffixLen, suffixLen, kTempSuffix) != 0) {
+                continue;
+            }
+
+            bool isCpu = metric.find("_cpu_") != std::string::npos;
+            bool isGpu = !isCpu && metric.find("_gpu") != std::string::npos;
+            if (!isCpu && !isGpu) continue;
+
+            std::string sensor;
+            ExtractSensorName(line, sensor);
+            sensor = LowerAscii(sensor);
+
+            int score = 0;
+            if (isCpu) {
+                if (sensor.find("package") != std::string::npos) score = 4;
+                else if (sensor.find("tctl") != std::string::npos || sensor.find("tdie") != std::string::npos) score = 3;
+                else if (sensor.find("core max") != std::string::npos) score = 2;
+                else if (sensor.find("core") != std::string::npos) score = 1;
+            } else {
+                if (sensor.find("core") != std::string::npos) score = 3;
+                else if (sensor.find("hot") != std::string::npos) score = 1;
+            }
+
+            size_t last = line.find_last_not_of(" \t\r");
+            if (last == std::string::npos) continue;
+            size_t sp = line.find_last_of(" \t", last);
+            const char* num = line.c_str() + (sp == std::string::npos ? 0 : sp + 1);
+            char* endp = nullptr;
+            double val = strtod(num, &endp);
+            if (endp == num || !std::isfinite(val) || val <= 0.0 || val >= 150.0) continue;
+
+            if (isCpu) {
+                if (score > bestCpuScore || (score == bestCpuScore && val > bestCpuVal)) {
+                    bestCpuScore = score;
+                    bestCpuVal = val;
+                }
+            } else if (score > bestGpuScore || (score == bestGpuScore && val > bestGpuVal)) {
+                bestGpuScore = score;
+                bestGpuVal = val;
+            }
+        }
+
+        if (bestCpuScore >= 0) m_cachedCpu = (int)std::lround(bestCpuVal);
+        if (bestGpuScore >= 0) m_cachedGpu = (int)std::lround(bestGpuVal);
+    }
+
+    ULONGLONG m_lastAttempt = 0;
+    ULONGLONG m_lastSuccess = 0;
+    DWORD m_retryDelayMs = 3000;
+    int m_lastPort = -1;
+    int m_cachedCpu = TEMP_UNAVAILABLE;
+    int m_cachedGpu = TEMP_UNAVAILABLE;
+};
+
 int MeasurePing(unsigned long ip) {
     if (ip == 0 || ip == 0xFFFFFFFF) return PING_ERROR;
 
@@ -1567,7 +1842,8 @@ void FormatDiskString(DiskSpeedMode mode, ULONGLONG readBps, ULONGLONG writeBps,
     }
 }
 
-void FormatStrings(wchar_t* cpuVal, wchar_t* ramVal, wchar_t* gpuVal, wchar_t* pingVal, wchar_t* netVal) {
+void FormatStrings(wchar_t* cpuVal, wchar_t* ramVal, wchar_t* gpuVal, wchar_t* pingVal, wchar_t* netVal,
+                   NetSpeedUnit netUnit) {
     wsprintfW(cpuVal, L"%d%%", g_cpuUsage.load());
     wsprintfW(ramVal, L"%d%%", g_ramUsage.load());
     wsprintfW(gpuVal, L"%d%%", g_gpuUsage.load());
@@ -1582,7 +1858,18 @@ void FormatStrings(wchar_t* cpuVal, wchar_t* ramVal, wchar_t* gpuVal, wchar_t* p
     DWORD activeKb = (downKb >= upKb) ? downKb : upKb;
     const wchar_t* arrow = (downKb >= upKb) ? L"\u2193" : L"\u2191";
 
-    if (activeKb >= 1000) {
+    if (netUnit == NetSpeedUnit::Bytes) {
+        // activeKb is kilobits per second; bytes/s = kbps * 1000 / 8 = kbps * 125.
+        ULONGLONG bytesPerSec = (ULONGLONG)activeKb * 125ULL;
+        if (bytesPerSec >= 1024ULL * 1024ULL) {
+            ULONGLONG tenths = (bytesPerSec * 10ULL) / (1024ULL * 1024ULL);
+            swprintf_s(netVal, 32, L"%s%llu.%llu MB/s", arrow, tenths / 10ULL, tenths % 10ULL);
+        } else if (bytesPerSec >= 1024ULL) {
+            swprintf_s(netVal, 32, L"%s%llu KB/s", arrow, bytesPerSec / 1024ULL);
+        } else {
+            swprintf_s(netVal, 32, L"%s%llu B/s", arrow, bytesPerSec);
+        }
+    } else if (activeKb >= 1000) {
         DWORD mb = activeKb / 1000;
         DWORD rem = (activeKb % 1000) / 100;
         wsprintfW(netVal, L"%s%u.%u Mbps", arrow, mb, rem);
@@ -2074,7 +2361,7 @@ void SyncWindowGeometry() {
     }
 
     wchar_t cpuVal[16], ramVal[16], gpuVal[16], pingVal[24], netVal[32];
-    FormatStrings(cpuVal, ramVal, gpuVal, pingVal, netVal);
+    FormatStrings(cpuVal, ramVal, gpuVal, pingVal, netVal, s.netSpeedUnit);
 
     wchar_t cpuTempVal[16], gpuTempVal[16], diskVal[48];
     FormatTempString(g_cpuTempC.load(), s.tempUnit, cpuTempVal, 16);
@@ -2087,7 +2374,9 @@ void SyncWindowGeometry() {
     const wchar_t* measureTempMax = (s.tempUnit == TempUnit::Fahrenheit) ? L"212\u00B0F" : L"100\u00B0C";
     const wchar_t* measureCpuTemp = s.stationaryWidth ? measureTempMax : cpuTempVal;
     const wchar_t* measureGpuTemp = s.stationaryWidth ? measureTempMax : gpuTempVal;
-    const wchar_t* measureNet = s.stationaryWidth ? L"\u21939999.9 Mbps" : netVal;
+    const wchar_t* measureNet = s.stationaryWidth
+        ? (s.netSpeedUnit == NetSpeedUnit::Bytes ? L"\u21939999.9 MB/s" : L"\u21939999.9 Mbps")
+        : netVal;
     const wchar_t* measurePing = s.stationaryWidth ? L"999ms" : pingVal;
     const wchar_t* measureDisk = diskVal;
     if (s.stationaryWidth && showDisk) {
@@ -2671,6 +2960,7 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
     NvApiMonitor nvapi;
     AdlMonitor adl;
     WmiThermalMonitor wmi;
+    LhmHttpMonitor lhm;
 
     ULONGLONG lastTick = GetTickCount64();
 
@@ -2681,6 +2971,7 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
 
         int interval;
         bool needNet, needGpu, needGpuTemp, needCpuTemp, needDisk;
+        int lhmPort;
         {
             std::lock_guard<std::mutex> lock(g_settingsMutex);
             interval = settings.updateInterval;
@@ -2689,6 +2980,7 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
             needGpuTemp = settings.showGpuTemp;
             needCpuTemp = settings.showCpuTemp;
             needDisk = (settings.diskSpeedMode != DiskSpeedMode::Off);
+            lhmPort = settings.lhmHttpPort;
         }
 
         int cpu = GetCpuUsage();
@@ -2711,6 +3003,13 @@ DWORD WINAPI StatsWorkerThread(LPVOID) {
         }
         if (needCpuTemp || (needGpuTemp && gpuTemp == TEMP_UNAVAILABLE)) {
             wmi.QueryTemps(needCpuTemp, needGpuTemp && (gpuTemp == TEMP_UNAVAILABLE), cpuTemp, gpuTemp);
+        }
+        if ((needCpuTemp && cpuTemp == TEMP_UNAVAILABLE) ||
+            (needGpuTemp && gpuTemp == TEMP_UNAVAILABLE)) {
+            lhm.QueryTemps(lhmPort,
+                           needCpuTemp && cpuTemp == TEMP_UNAVAILABLE,
+                           needGpuTemp && gpuTemp == TEMP_UNAVAILABLE,
+                           cpuTemp, gpuTemp);
         }
 
         ULONGLONG diskReadBps = 0, diskWriteBps = 0;
