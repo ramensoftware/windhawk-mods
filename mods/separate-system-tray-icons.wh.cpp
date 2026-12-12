@@ -2,7 +2,7 @@
 // @id              separate-system-tray-icons
 // @name            Separate System Tray Icons
 // @description     Separates Windows 11 tray controls and adds optional Project and Cast buttons.
-// @version         1.3.0
+// @version         1.4.0
 // @author          Asteski
 // @license         GPL-3.0
 // @github          https://github.com/Asteski
@@ -10,7 +10,7 @@
 // @include         ShellHost.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lshell32 -lole32 -loleaut32 -lruntimeobject -luuid -liphlpapi -lwlanapi -lbthprops -ldwmapi -lshlwapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -36,6 +36,20 @@ Buttons:
 - Project -> Windows projection panel
 - Cast -> Windows wireless display panel
 
+Supported menu, tooltip and accessibility labels use Windows' own localized
+resources for the display language. Device names, network names and media
+titles are kept as supplied by Windows and apps. Labels without a matching
+resource fall back to English. Language resources load in the background;
+labels, including the Control Center and Cast tooltips, refresh automatically
+when they are available. Windhawk settings descriptions and this
+README are written in English.
+
+Bluetooth and Network also have configurable global **Flyout hotkey** settings:
+both are disabled by default. Set a shortcut, such as **Ctrl+Win+B**, to opt in.
+Press again to dismiss the active flyout. Leave a hotkey empty to disable it.
+No keyboard hook runs while both fields are empty. Ctrl+Win+N replaces Windows'
+Narrator settings shortcut; extra modifiers and held-key repeats are ignored.
+
 Project and Cast are disabled by default. Enable Project
 separately if Control Center previously used the Open Project action.
 Project's tooltip shows the current Windows projection mode below its title,
@@ -60,7 +74,7 @@ them. Add their entries to the order list to position them between other buttons
 **Show legacy Bluetooth menu items** controls Send a File and Receive a File.
 When the Bluetooth option is off, Connect a new device opens Bluetooth settings
 and attempts to invoke its Add device button through UI Automation. This
-currently matches English button labels. If the control is unavailable,
+tries the localized button label first, then English labels. If the control is unavailable,
 Bluetooth settings stays open.
 
 In the Sound context menu, **Volume percentage**, below **Open volume mixer**,
@@ -122,8 +136,13 @@ own preference. The Battery percentage context-menu item changes the Windows
 preference only when clicked; Follow Windows setting reflects that choice.
 
 Battery percentage appears beside the icon on horizontal taskbars and below
-it on vertical taskbars. **Use small battery icon** switches between 12- and
-16-pixel glyphs without changing the percentage text size.
+it on vertical taskbars. **Appearance > System tray icon size** controls all
+separated icons: Dynamic follows the native taskbar glyph size, Small
+uses 12-pixel glyphs, Default uses 16-pixel glyphs, and Small battery
+icon only uses a 12-pixel battery with the other icons at 16 pixels.
+Default is selected initially. Native glyph-size detection runs only in Dynamic
+mode; the fixed modes keep their selected size as the taskbar changes.
+Percentage text keeps its normal size.
 
 **Show leaf icon in Energy saver** is enabled by default. It overlays a green
 vector leaf at the battery's bottom-left instead of replacing the battery.
@@ -136,41 +155,6 @@ horizontal scrolling does not change volume. Reach the buttons through Windows'
 taskbar keyboard navigation, then use Enter or Space to activate, or Shift+F10
 or the Menu key to open a context menu. Buttons expose their current tooltip
 information as accessible names and use system keyboard-focus visuals.
-
-## Changes in 1.3.0
-
-- Added Open context menu as a Battery click action.
-- Added toggles for legacy Sound and Bluetooth context-menu entries.
-- Added a Settings-based Add device action when legacy Bluetooth items are hidden.
-- Separated Project from Control Center and added an optional Cast button.
-- Cache supported Bluetooth and Sound output URI routes at initialization,
-  including the older Windows routes.
-- Cache the native network glyph source until Windows replaces it, revoking
-  old subscriptions when the source changes.
-- Start flyout focus tracking before shell activation returns, including
-  Bluetooth device discovery, and cancel tracking from superseded clicks.
-- Track the network CoreWindow host and dismiss a visible popup even when
-  the taskbar is already focused and its initial focus-handoff timer expired.
-
-## Changes in 1.2.2
-
-- Refresh native network glyph sources when Windows replaces their models,
-  including Ethernet/Wi-Fi transitions. The manual fallback now prefers
-  connected physical Ethernet over Wi-Fi.
-- Wait for a confirmed XAML taskbar before loading taskbar components,
-  avoiding changes to legacy Win32 taskbars during Explorer startup.
-
-## Changes in 1.2.0
-
-- Added the Sound output master-volume slider and mute button.
-- Added Volume percentage to the Sound menu and optional constant button width.
-- Added optional middle-click toggles for Bluetooth, Wi-Fi, and Energy saver.
-  These default to Custom action, preserving existing commands and leaving
-  empty commands inactive; Sound continues to default to Toggle mute.
-- Added the optional 16 px chevron size setting.
-- Open Project replaces Taskbar settings with Display settings in its menu;
-  recommended glyphs are E7F4 and EBC6.
-- Made menu-triggered button rebuilding use the unload-safe refresh window.
 
 ## Action formats
 
@@ -303,6 +287,16 @@ SOFTWARE.
 
 // ==WindhawkModSettings==
 /*
+- appearance:
+    - iconSize: default
+      $name: System tray icon size
+      $description: "Dynamic follows Windows' native tray glyph size as the taskbar changes. Fixed modes affect this mod's icons, including their glyph layers. Small battery icon only keeps the other icons at default size."
+      $options:
+      - default: Default
+      - small: Small
+      - dynamic: Dynamic
+      - small_battery: Small battery icon only
+  $name: Appearance
 - sound:
     - volumeWheelStep: "0"
       $name: Volume scroll step
@@ -344,6 +338,9 @@ SOFTWARE.
   $name: Sound
   $description: Scroll to change volume and unmute. Configure click and middle-click actions below.
 - bluetooth:
+    - hotkey: ""
+      $name: Flyout hotkey
+      $description: "Global shortcut to open or dismiss the Bluetooth flyout. Leave empty to disable. Use modifiers such as Ctrl+Win+B."
     - showConnectedDevicesInTooltip: true
       $name: Show connected devices in tooltip
       $description: Includes each device's battery percentage when Windows provides it.
@@ -363,6 +360,9 @@ SOFTWARE.
       $description: "Used when Middle-click action is Custom action. Supports the same action formats as Control Center custom actions."
   $name: Bluetooth
 - network:
+    - hotkey: ""
+      $name: Flyout hotkey
+      $description: "Global shortcut to open or dismiss the Network flyout. Leave empty to disable. Ctrl+Win+N replaces the Windows Narrator settings shortcut."
     - showSignalStrengthInTooltip: true
       $name: Show signal strength in tooltip
     - speedTestUrl: "https://www.speedtest.net/run"
@@ -402,9 +402,6 @@ SOFTWARE.
       - follow: Follow Windows setting
       - always: Always show
       - never: Always hide
-    - smallGlyph: false
-      $name: Use small battery icon
-      $description: Use a smaller battery icon. Turn off for the default size. Percentage text keeps its normal size.
     - energySaverLeafGlyph: true
       $name: Show leaf icon in Energy saver
       $description: Overlay a green leaf at the bottom-left of the battery icon while Energy saver is active. Battery and percentage remain visible.
@@ -498,6 +495,7 @@ SOFTWARE.
 #include <windows.h>
 #include <inspectable.h>
 #include <shellapi.h>
+#include <shlwapi.h>
 #include <dwmapi.h>
 #include <shlobj.h>
 #include <uiautomationclient.h>
@@ -598,7 +596,7 @@ struct Settings {
     bool showSoundButton = true;
     bool showControlCenterButton = true;
     bool showBatteryButton = true;
-    bool smallBatteryGlyph = false;
+    std::wstring trayIconSizeMode = L"default";
     std::wstring batteryShowPercentage = L"always";
     bool batteryMatchOtherButtonSize = false;
     bool energySaverLeafGlyph = true;
@@ -705,6 +703,8 @@ static HWND g_taskbarWnd = nullptr;
 [[clang::no_destroy]] static wux::FrameworkElement g_compactGroupedButton{nullptr};
 [[clang::no_destroy]] static wux::FrameworkElement g_extraButtons[2]{nullptr, nullptr};
 static std::wstring g_projectTooltipCache;
+static std::wstring g_controlCenterTooltipCache;
+static std::wstring g_castTooltipCache;
 struct IconLayers {
     wuc::Grid host{nullptr};
     wuc::FontIcon underlay{nullptr};
@@ -892,7 +892,243 @@ static std::wstring LoadButtonOrderSetting() {
     return order;
 }
 
+
+// Use Windows' own MUI/PRI strings, never an online translation service.
+// This also supplies languages that aren't installed on the developer's PC.
+enum class NativeTextSource { Core, Shell, Settings, Module, Menu };
+struct NativeTextBinding {
+    PCWSTR english;
+    NativeTextSource source;
+    PCWSTR resource;
+    UINT id;
+};
+static const NativeTextBinding kNativeTextBindings[]{
+    {L"{0}: Muted", NativeTextSource::Module, L"SndVolSSO.dll", 2000},
+    {L"Bluetooth", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/UnpairedDeviceDiscoveryBluetoothLabel", 0},
+    {L"Network", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/AutomationName_NetworkStateButton", 0},
+    {L"Sound", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SettingsPageAudio/DisplayName", 0},
+    {L"Control Center", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/QuickActions/Resources/ControlCenterTitle/Text", 0},
+    {L"Project", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/ChangeDisplayTopologyTitle/Text", 0},
+    {L"Cast", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/CastTitle", 0},
+    {L"Battery", NativeTextSource::Module, L"powrprof.dll", 201},
+    {L"Internet access", NativeTextSource::Module, L"netshell.dll", 1160},
+    {L"No internet access", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/NetworkUX/Resources/LimitedConnectivityErrorMessage", 0},
+    {L"Ethernet", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SettingsPageNetworkEthernet/DisplayName", 0},
+    {L"Connecting", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/Pairing", 0},
+    {L"Wi-Fi is turned off", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/NetworkUX/Resources/WiFiIsOff", 0},
+    {L"Not connected", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/Disconnected", 0},
+    {L"Currently playing", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/Taskbar/Resources/BadgeAccessibility_Playing", 0},
+    {L"Paused", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SettingsPage_Devices_YourPhone_Paused", 0},
+    {L"Source", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Connections_Network_Profile_ListSort_Origin", 0},
+    {L"Connected device", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_DevicesPrinters_ConnectedDevice", 0},
+    {L"Connected devices", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SettingsPagePCSystemDevices/DisplayName", 0},
+    {L"No devices connected", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/ActionCenter/Resources/NoDevicesConnected/Text", 0},
+    {L"Bluetooth is turned off", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/BluetoothOff/Text", 0},
+    {L"Volume", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/AutomationName_VolumeStateButton", 0},
+    {L"Muted", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/MicrophoneMutedPrefix", 0},
+    {L"No audio output device", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/VolumeToolTipAudioUnavailable", 0},
+    {L"Troubleshoot bluetooth problems", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/BluetoothDevicesNotFoundPrompt/Content", 0},
+    {L"Bluetooth settings", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SearchResources/SettingsPagePCSystemBluetooth/Description", 0},
+    {L"Connect a new device", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Device_Phone_AddDevice/DisplayName", 0},
+    {L"Troubleshoot sound problems", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/VolumeContextMenuTroubleshooter", 0},
+    {L"Sound settings", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/VolumeContextMenuSoundSettings", 0},
+    {L"Open volume mixer", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/VolumeContextMenuVolumeMixer", 0},
+    {L"Sounds", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Personalize_Themes_Sounds", 0},
+    {L"Volume percentage", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/AutomationName_VolumeStateButton", 0},
+    {L"Output device", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/QuickActions/Resources/QuickActionAudioOutputTitle/Text", 0},
+    {L"No output devices", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/VolumeToolTipAudioUnavailable", 0},
+    {L"Troubleshoot network problems", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Firewall_Troubleshooter/DisplayName", 0},
+    {L"Network and Internet settings", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/NetworkContextMenuSettings", 0},
+    {L"Firewall protection", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Connections_WindowsFirewall_Link/DisplayName", 0},
+    {L"Perform speed test", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/NetworkContextMenuSpeedTest", 0},
+    {L"Task Manager", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/Taskbar/Resources/TaskManagerContextMenuItemText", 0},
+    {L"System settings", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/ImeIndicatorContextMenuSettings", 0},
+    {L"Display settings", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/WirelessDisplayContextMenuDisplaySettings", 0},
+    {L"Battery percentage", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_BatteryPercentageToggle/DisplayName", 0},
+    {L"Power and sleep settings", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryContextMenuPowerSettings", 0},
+    {L"Best power efficiency", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/PowerOverlaySliderMostBatteryLifeLabel/Text", 0},
+    {L"Balanced", NativeTextSource::Module, L"powrprof.dll", 15},
+    {L"Best performance", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/PowerOverlaySliderMostPerformanceLabel/Text", 0},
+    {L"Mute", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/MtcUvc/Resources/MuteToggle/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip", 0},
+    {L"Unmute", NativeTextSource::Module, L"sndvol.exe", 508},
+    {L"Master volume", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/AutomationName_VolumeStateButton", 0},
+    {L"Charging", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_BatterySaver_BatteryGraphIconTooltip_Charging", 0},
+    {L"On battery", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SettingsGroup_PowerAndBattery_DC/DisplayName", 0},
+    {L"Unknown display mode", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Devices_Bluetooth_Narrator_Generic_Unknown", 0},
+    {L"PC screen only", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/DisplayTopologyInternal", 0},
+    {L"Duplicate", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/DisplayTopologyClone", 0},
+    {L"Extend", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/DisplayTopologyExtend", 0},
+    {L"Second screen only", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/DisplayTopologyExternal", 0},
+    {L"Checked", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/VoiceAccessUserInterface/Resources/Checked", 0},
+    {L"Unchecked", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/VoiceAccessUserInterface/Resources/Unchecked", 0},
+    {L"Add device", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Device_Phone_AddDevice/DisplayName", 0},
+    {L"On", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/ImeIndicatorContextMenuOn", 0},
+    {L"Off", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/ImeIndicatorContextMenuOff", 0},
+    {L"Enable", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Audio_DeviceEnable/Text", 0},
+    {L"Disable", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Audio_DeviceDisable/Text", 0},
+    {L"Energy saver", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_EnergySaver_OverrideControl2/DisplayName", 0},
+    {L"Airplane mode", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SearchResources/SystemSettings_Radio_IsAirplaneModeEnabled_SettingsApp-2/Description", 0},
+    {L"Unknown", NativeTextSource::Settings, L"ms-resource://Windows.UI.SettingsAppThreshold/SystemSettings/Resources/SystemSettings_Devices_Bluetooth_Narrator_Generic_Unknown", 0},
+    {L"Signal strength: {0}", NativeTextSource::Module, L"netshell.dll", 2232},
+    {L"Send a File", NativeTextSource::Menu, L"bthprops.cpl", 2144},
+    {L"Receive a File", NativeTextSource::Menu, L"bthprops.cpl", 2145},
+    {L"Plugged in", NativeTextSource::Module, L"powercfg.cpl", 313},
+    {L"Battery: {0}% ({2} h {1} m remaining)", NativeTextSource::Module, L"batmeter.dll", 150},
+    {L"Battery: {0}% (Charging)", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipCharging", 0},
+    {L"Battery: {0}% (Plugged in)", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipCharging", 0},
+    {L"Battery: {0}% (Fully charged)", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/BatteryStateToolTipFullyCharged", 0},
+    {L"Energy saver is enabled", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/EnergySaverToolTipOn", 0},
+    {L"Connecting to {0}", NativeTextSource::Shell, L"ms-resource://Windows.UI.ShellCommon/DevicesFlowUI/Resources/ConnectingToDevice", 0},
+    {L"Power mode", NativeTextSource::Core, L"ms-resource://MicrosoftWindows.Client.Core/SystemTray/Resources/AutomationName_PowerStateButton", 0},
+};
+using TrayLocalizedStrings = std::unordered_map<std::wstring, std::wstring>;
+[[clang::no_destroy]] static std::shared_ptr<const TrayLocalizedStrings> g_trayLocalizedStrings;
+static std::mutex g_trayLocalizationLock;
+static LANGID g_trayLocalizationLanguage = 0;
+static std::atomic<ULONGLONG> g_trayLocalizationGeneration{0};
+
+static std::wstring NormalizeNativeText(std::wstring text) {
+    // Menu accelerators aren't part of the displayed label in our XAML menus.
+    std::wstring result;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == L'&') {
+            if (i + 1 < text.size() && text[i + 1] == L'&') ++i;
+            else continue;
+        }
+        result += text[i];
+    }
+    // Convert numbered Windows resource inserts into our non-printf format.
+    // Never pass device names/media titles as a printf or FormatMessage format.
+    for (int n = 1; n <= 3; ++n) {
+        const std::wstring marker = L"%" + std::to_wstring(n);
+        size_t at = 0;
+        while ((at = result.find(marker, at)) != std::wstring::npos) {
+            size_t end = at + marker.size();
+            if (end < result.size() && result[end] == L'!') {
+                auto close = result.find(L'!', end + 1);
+                if (close == std::wstring::npos) break;
+                end = close + 1;
+            }
+            const auto replacement = L"{" + std::to_wstring(n - 1) + L"}";
+            result.replace(at, end - at, replacement);
+            at += replacement.size();
+        }
+    }
+    for (size_t at = 0; (at = result.find(L"%%", at)) != std::wstring::npos; ++at)
+        result.replace(at, 2, L"%");
+    while (!result.empty() && (iswspace(result.back()) || result.back() == L':'))
+        result.pop_back();
+    return result;
+}
+
+static std::wstring LoadNativeTrayText(NativeTextBinding const& binding) {
+    wchar_t windows[MAX_PATH]{}, buffer[4096]{};
+    if (!GetWindowsDirectoryW(windows, ARRAYSIZE(windows))) return {};
+    const std::wstring system = std::wstring(windows) + L"\\System32\\";
+    if (binding.source == NativeTextSource::Menu) {
+        auto module = LoadLibraryExW((system + binding.resource).c_str(), nullptr,
+                                      LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (!module) return {};
+        HMENU menu = LoadMenuW(module, MAKEINTRESOURCEW(2140));
+        if (menu) {
+            GetMenuStringW(menu, binding.id, buffer, ARRAYSIZE(buffer), MF_BYCOMMAND);
+            DestroyMenu(menu);
+        }
+        FreeLibrary(module);
+        return NormalizeNativeText(buffer);
+    }
+    std::wstring reference;
+    if (binding.source == NativeTextSource::Module) {
+        reference = L"@" + system + binding.resource + L",-" + std::to_wstring(binding.id);
+    } else {
+        PCWSTR relative = binding.source == NativeTextSource::Core
+            ? L"\\SystemApps\\MicrosoftWindows.Client.Core_cw5n1h2txyewy\\resources.pri"
+            : binding.source == NativeTextSource::Shell
+                ? L"\\SystemResources\\Windows.UI.ShellCommon\\Windows.UI.ShellCommon.pri"
+                : L"\\SystemResources\\Windows.UI.SettingsAppThreshold\\Windows.UI.SettingsAppThreshold.pri";
+        reference = L"@{" + std::wstring(windows) + relative + L"?" + binding.resource + L"}";
+    }
+    if (FAILED(SHLoadIndirectString(reference.c_str(), buffer, ARRAYSIZE(buffer), nullptr))) return {};
+    return NormalizeNativeText(buffer);
+}
+
+static void RefreshTrayLocalization() {
+    const LANGID language = GetUserDefaultUILanguage();
+    std::lock_guard lock(g_trayLocalizationLock);
+    if (g_unloading) return;
+    if (g_trayLocalizationLanguage == language && std::atomic_load(&g_trayLocalizedStrings)) return;
+    auto strings = std::make_shared<TrayLocalizedStrings>();
+    // Preserve this mod's established English phrasing. Other display
+    // languages use the same resource translations as Windows' own controls.
+    if (PRIMARYLANGID(language) != LANG_ENGLISH) {
+        for (auto const& binding : kNativeTextBindings) {
+            auto value = LoadNativeTrayText(binding);
+            if (!value.empty()) strings->insert_or_assign(binding.english, std::move(value));
+        }
+        auto value = [&](PCWSTR key) {
+            auto found = strings->find(key);
+            return found == strings->end() ? std::wstring(key) : found->second;
+        };
+        // These are mod-specific actions. Use localized native nouns and
+        // verbs, with a neutral label/action separator instead of assuming
+        // English word order (e.g. "Energy saver: Enable").
+        for (auto noun : {L"Airplane mode", L"Energy saver"}) {
+            (*strings)[L"Enable " + std::wstring(noun)] = value(noun) + L": " + value(L"Enable");
+            (*strings)[L"Disable " + std::wstring(noun)] = value(noun) + L": " + value(L"Disable");
+        }
+        (*strings)[L"No connections available"] = value(L"Not connected");
+        (*strings)[L"Volume percentage"] = value(L"Volume") + L" (%)";
+        (*strings)[L"Media app"] = value(L"Source");
+        auto unmute = value(L"Unmute");
+        if (auto at = unmute.find(L"{0}"); at != std::wstring::npos)
+            unmute.replace(at, 3, value(L"Volume"));
+        (*strings)[L"Unmute"] = std::move(unmute);
+    }
+    std::atomic_store(&g_trayLocalizedStrings, std::shared_ptr<const TrayLocalizedStrings>(strings));
+    ++g_trayLocalizationGeneration;
+    g_trayLocalizationLanguage = language;
+}
+
+static std::wstring LocalizedText(PCWSTR english) {
+    auto strings = std::atomic_load(&g_trayLocalizedStrings);
+    if (strings) {
+        auto found = strings->find(english);
+        if (found != strings->end()) return found->second;
+    }
+    return english;
+}
+
+static void ClearTrayLocalization() {
+    std::lock_guard lock(g_trayLocalizationLock);
+    std::atomic_store(&g_trayLocalizedStrings, std::shared_ptr<const TrayLocalizedStrings>{});
+    g_trayLocalizationLanguage = 0;
+}
+
+static std::wstring LocalizedFormat(PCWSTR english,
+                                     std::initializer_list<std::wstring> values) {
+    const auto format = LocalizedText(english);
+    // Single pass: inserted data containing {0}, %1, ampersands or braces
+    // remains data, even when the translation reorders the arguments.
+    std::wstring result;
+    for (size_t i = 0; i < format.size();) {
+        if (i + 2 < format.size() && format[i] == L'{' &&
+            format[i + 1] >= L'0' && format[i + 1] <= L'9' && format[i + 2] == L'}') {
+            const size_t index = format[i + 1] - L'0';
+            if (index < values.size()) {
+                result += *(values.begin() + index);
+                i += 3;
+                continue;
+            }
+        }
+        result += format[i++];
+    }
+    return result;
+}
+
+static void LoadTrayHotkeys();
+
 static void LoadSettings() {
+    LoadTrayHotkeys();
     g_settings.increaseChevronSize = Wh_GetIntSetting(L"increaseChevronSize") != 0;
     g_settings.soundMiddleClickToggleMute =
         GetStringSettingWithDefault(L"sound.middleClickAction", L"toggle_mute") != L"custom";
@@ -945,7 +1181,7 @@ static void LoadSettings() {
     g_settings.showBatteryButton =
         Wh_GetIntSetting(L"visibility.showBatteryButton") != 0;
     // Preserve the existing stored toggle when upgrading from battery-only sizing.
-    g_settings.smallBatteryGlyph = Wh_GetIntSetting(L"battery.smallGlyph") != 0;
+    g_settings.trayIconSizeMode = GetStringSettingWithDefault(L"appearance.iconSize", L"default");
     g_settings.batteryShowPercentage = GetStringSettingWithDefault(L"battery.showPercentage", L"always");
     g_settings.batteryMatchOtherButtonSize = Wh_GetIntSetting(L"battery.matchOtherButtonSize") != 0;
     g_settings.energySaverLeafGlyph = Wh_GetIntSetting(L"battery.energySaverLeafGlyph") != 0;
@@ -993,9 +1229,72 @@ static wuxm::Brush MakeIconBrush() {
 
 [[clang::no_destroy]] static wuxm::Brush g_underlayFallback{nullptr};
 
+static wux::FrameworkElement FindChildByName(wux::DependencyObject const& root,
+                                             PCWSTR name);
+
+static winrt::weak_ref<wux::FrameworkElement> g_underlaySourceRoot;
+static winrt::weak_ref<wux::FrameworkElement> g_underlaySource;
+static winrt::weak_ref<wux::FrameworkElement> g_underlayObservedText;
+
+static wux::FrameworkElement NativeTrayUnderlay() {
+    // Keep only weak references: native templates are replaced on rebuilds.
+    try {
+        if (!g_originalGroupedButton) return nullptr;
+        if (g_underlaySourceRoot.get() == g_originalGroupedButton) {
+            if (auto element = g_underlaySource.get()) {
+                // A detached template can stay alive through other Windows
+                // references. Weak-reference liveness alone isn't freshness.
+                auto parent = element.as<wux::DependencyObject>();
+                while (parent) {
+                    if (parent == g_originalGroupedButton) return element;
+                    parent = wuxm::VisualTreeHelper::GetParent(parent);
+                }
+            }
+        }
+        auto element = FindChildByName(g_originalGroupedButton, L"Underlay");
+        g_underlaySourceRoot = winrt::make_weak(g_originalGroupedButton);
+        g_underlaySource = element ? winrt::make_weak(element)
+                           : winrt::weak_ref<wux::FrameworkElement>{};
+        auto text = element ? FindChildByName(element, L"InnerTextBlock")
+                            : wux::FrameworkElement{nullptr};
+        if (!text) text = element;
+        if (text && g_underlayObservedText.get() != text) {
+            g_underlayObservedText = winrt::make_weak(text);
+            // Native adaptive text finishes resizing after the outer taskbar
+            // arrange. Refresh when that glyph itself commits its new size.
+            auto token = text.SizeChanged([](auto const&, auto const&) {
+                if (!g_unloading) PostTrayRefresh(false);
+            });
+            g_uiEventRevokers.push_back([weak = winrt::make_weak(text), token] {
+                if (auto source = weak.get()) source.SizeChanged(token);
+            });
+        }
+        return element;
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+static double NativeTrayUnderlayOpacity() {
+    if (auto element = NativeTrayUnderlay()) return element.Opacity();
+    return 0.2;
+}
+
 static wuxm::Brush MakeUnderlayBrush() {
-    // Share the native foreground without changing its opacity: the glyph
-    // applies the native 20% underlay opacity independently.
+    // Mirror the actual underlay brush; keep brush alpha and element opacity
+    // separate so transparency is applied exactly once, as in the template.
+    if (auto underlay = NativeTrayUnderlay()) {
+        if (auto text = underlay.try_as<wuc::TextBlock>()) {
+            if (auto brush = text.Foreground()) return brush;
+        }
+        if (auto control = underlay.try_as<wuc::Control>()) {
+            if (auto brush = control.Foreground()) return brush;
+        }
+        if (auto text = FindChildByName(underlay, L"InnerTextBlock")
+                            .try_as<wuc::TextBlock>()) {
+            if (auto brush = text.Foreground()) return brush;
+        }
+    }
     if (auto native = g_originalGroupedButton.try_as<wuc::Control>()) {
         if (auto brush = native.Foreground()) return brush;
     }
@@ -1232,6 +1531,33 @@ static bool TryParseShortcut(std::wstring_view shortcut,
     *modifiersOut = modifiers;
     *vkOut = vk;
     return true;
+}
+
+static std::atomic<DWORD> g_trayHotkeys[2]{};
+
+static bool HasTrayHotkeys() {
+    return g_trayHotkeys[0].load() || g_trayHotkeys[1].load();
+}
+
+static void LoadTrayHotkeys() {
+    const PCWSTR names[]{L"bluetooth.hotkey", L"network.hotkey"};
+    DWORD bindings[2]{};
+    for (size_t i = 0; i < ARRAYSIZE(names); ++i) {
+        PCWSTR value = Wh_GetStringSetting(names[i]);
+        UINT modifiers = 0, vk = 0;
+        if (*value) {
+            if (TryParseShortcut(value, &modifiers, &vk) && modifiers && vk < 256)
+                bindings[i] = (modifiers << 16) | vk;
+            else
+                Wh_Log(L"Invalid flyout hotkey for %s: %s", names[i], value);
+        }
+        Wh_FreeStringSetting(value);
+    }
+    if (bindings[0] && bindings[0] == bindings[1]) {
+        Wh_Log(L"Duplicate flyout hotkeys: Bluetooth takes precedence.");
+        bindings[1] = 0;
+    }
+    for (size_t i = 0; i < ARRAYSIZE(bindings); ++i) g_trayHotkeys[i] = bindings[i];
 }
 
 static bool SendShortcut(UINT modifiers, UINT vk) {
@@ -1575,6 +1901,8 @@ static void InvokeSettingsAddDevice() {
             if (settings) {
                 // Invoke a real Settings control, never screen coordinates or
                 // keyboard tab counts. Labels are a best-effort English fallback.
+                const auto localizedAddDevice = LocalizedText(L"Add device");
+                if (InvokeNamedButton(automation.get(), settings.get(), localizedAddDevice.c_str())) return;
                 for (auto label : {L"Add device", L"Add a device"}) {
                     if (InvokeNamedButton(automation.get(), settings.get(), label)) return;
                 }
@@ -2643,14 +2971,14 @@ static std::optional<DISPLAYCONFIG_TOPOLOGY_ID> GetProjectTopology() {
     return std::nullopt;
 }
 
-static PCWSTR ProjectModeName(std::optional<DISPLAYCONFIG_TOPOLOGY_ID> topology) {
-    if (!topology) return L"Unknown display mode";
+static std::wstring ProjectModeName(std::optional<DISPLAYCONFIG_TOPOLOGY_ID> topology) {
+    if (!topology) return LocalizedText(L"Unknown display mode");
     switch (*topology) {
-        case DISPLAYCONFIG_TOPOLOGY_INTERNAL: return L"PC screen only";
-        case DISPLAYCONFIG_TOPOLOGY_CLONE: return L"Duplicate";
-        case DISPLAYCONFIG_TOPOLOGY_EXTEND: return L"Extend";
-        case DISPLAYCONFIG_TOPOLOGY_EXTERNAL: return L"Second screen only";
-        default: return L"Unknown display mode";
+        case DISPLAYCONFIG_TOPOLOGY_INTERNAL: return LocalizedText(L"PC screen only");
+        case DISPLAYCONFIG_TOPOLOGY_CLONE: return LocalizedText(L"Duplicate");
+        case DISPLAYCONFIG_TOPOLOGY_EXTEND: return LocalizedText(L"Extend");
+        case DISPLAYCONFIG_TOPOLOGY_EXTERNAL: return LocalizedText(L"Second screen only");
+        default: return LocalizedText(L"Unknown display mode");
     }
 }
 
@@ -2662,6 +2990,7 @@ static StatusSnapshot GetStatusSnapshot() {
 }
 
 static void RefreshStatusSnapshot(unsigned reasons) {
+    RefreshTrayLocalization();
     // Preserve domains that didn't change, including their last good value if
     // an individual service query fails. Only the status thread publishes.
     StatusSnapshot snapshot = GetStatusSnapshot();
@@ -2859,6 +3188,79 @@ static wux::FrameworkElement FindChildByName(wux::DependencyObject const& root,
     }
 
     return nullptr;
+}
+
+static bool IsInjectedElement(wux::FrameworkElement const& element);
+
+static double ReadVisibleNativeTrayGlyphSize() {
+    try {
+        // The usual injection path already retains SystemTrayFrameGrid.
+        // Avoid visiting every task button to find it again on each refresh.
+        auto tray = g_trayPanel.try_as<wux::FrameworkElement>();
+        if (!tray) {
+            if (!g_originalGroupedButton || !g_originalGroupedButton.XamlRoot()) return 0;
+            auto root = g_originalGroupedButton.XamlRoot().Content();
+            tray = FindChildByName(root, L"SystemTrayFrameGrid");
+        }
+        if (!tray) return 0;
+        std::vector<wux::DependencyObject> stack{tray};
+        while (!stack.empty()) {
+            auto object = stack.back();
+            stack.pop_back();
+            auto element = object.try_as<wux::FrameworkElement>();
+            if (element && (IsInjectedElement(element) || element == g_originalGroupedButton ||
+                            element.Visibility() != wux::Visibility::Visible)) continue;
+            double size = 0;
+            if (auto text = object.try_as<wuc::TextBlock>()) {
+                auto glyph = text.Text();
+                if (glyph.size() == 1 && glyph[0] >= 0xE000 && glyph[0] <= 0xF8FF)
+                    size = text.FontSize();
+            } else if (auto icon = object.try_as<wuc::FontIcon>()) {
+                if (!icon.Glyph().empty()) size = icon.FontSize();
+            }
+            if (element && size > 0 && element.ActualWidth() > 0 && element.ActualHeight() > 0) {
+                // Compact templates can scale a 16-DIP text element rather
+                // than change its FontSize. Measure its rendered scale too.
+                auto transform = element.TransformToVisual(tray);
+                auto origin = transform.TransformPoint({0, 0});
+                auto unit = transform.TransformPoint({1, 0});
+                const double scale = std::hypot(unit.X - origin.X, unit.Y - origin.Y);
+                const double rendered = size * scale;
+                if (std::isfinite(rendered) && rendered >= 8 && rendered <= 24)
+                    return rendered < 14 ? 12 : 16;
+            }
+            for (int i = wuxm::VisualTreeHelper::GetChildrenCount(object) - 1; i >= 0; --i)
+                stack.push_back(wuxm::VisualTreeHelper::GetChild(object, i));
+        }
+    } catch (...) {}
+    return 0;
+}
+
+static double g_liveNativeTrayGlyphSize = 0;
+
+static double TrayGlyphSize(bool battery = false) {
+    auto const& mode = g_settings.trayIconSizeMode;
+    if (mode == L"small" || (battery && mode == L"small_battery")) return 12;
+    if (mode == L"default" || mode == L"small_battery") return 16;
+    if (g_liveNativeTrayGlyphSize > 0) return g_liveNativeTrayGlyphSize;
+    // Read the native rendered glyph, rather than estimating compact mode
+    // from taskbar height (which is unreliable on vertical/custom taskbars).
+    try {
+        if (auto native = NativeTrayUnderlay()) {
+            double size = 0;
+            if (auto text = native.try_as<wuc::TextBlock>()) size = text.FontSize();
+            else if (auto icon = native.try_as<wuc::FontIcon>()) size = icon.FontSize();
+            else if (auto text = FindChildByName(native, L"InnerTextBlock")
+                                     .try_as<wuc::TextBlock>()) size = text.FontSize();
+            else if (auto control = native.try_as<wuc::Control>()) size = control.FontSize();
+            if (std::isfinite(size) && size >= 8 && size <= 64) return size;
+        }
+    } catch (...) {}
+    return 16;
+}
+
+static bool UseSmallBatteryGlyph() {
+    return TrayGlyphSize(true) < 16;
 }
 
 static void DumpXamlTree(wux::DependencyObject const& root,
@@ -3096,6 +3498,23 @@ static bool IsTrayLayoutHorizontal() {
     return horizontal;
 }
 
+static bool UseSmallTraySpacing() {
+    return g_settings.trayIconSizeMode == L"small" ||
+        (g_settings.trayIconSizeMode == L"dynamic" && TrayGlyphSize() < 16);
+}
+
+static double TrayButtonWidth() {
+    // Along the tray's stacking axis, a compact glyph gets 12 DIP between
+    // it and the next glyph. Keep native dimensions on the cross axis.
+    return UseSmallTraySpacing() && IsTrayLayoutHorizontal()
+        ? TrayGlyphSize() + 12 : g_trayButtonWidth;
+}
+
+static double TrayButtonHeight() {
+    return UseSmallTraySpacing() && !IsTrayLayoutHorizontal()
+        ? TrayGlyphSize() + 12 : g_trayButtonHeight;
+}
+
 static bool ShouldShowBatteryPercentage() {
     if (g_settings.batteryShowPercentage == L"always") return true;
     if (g_settings.batteryShowPercentage == L"never") return false;
@@ -3103,8 +3522,8 @@ static bool ShouldShowBatteryPercentage() {
 }
 
 static double GetBatteryLeafOffsetX() {
-    const double base = g_settings.smallBatteryGlyph ? -4 : -5;
-    const bool shiftRight = !g_settings.smallBatteryGlyph &&
+    const double base = UseSmallBatteryGlyph() ? -4 : -5;
+    const bool shiftRight = !UseSmallBatteryGlyph() &&
         g_settings.energySaverLeafGlyph && g_settings.batteryMatchOtherButtonSize &&
         IsTrayLayoutHorizontal();
     return base + (shiftRight ? 2 : 0);
@@ -3292,6 +3711,12 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     }
 
     RevokeEvents(g_uiEventRevokers);
+
+    g_underlaySourceRoot = {};
+
+    g_underlaySource = {};
+
+    g_underlayObservedText = {};
     RevokeEvents(g_nativeNetworkEventRevokers);
     g_nativeNetworkSourceDirty = true;
     g_nativeNetworkViewModel = nullptr;
@@ -3341,6 +3766,8 @@ static void RemoveInjectedControls(wuc::Panel const& parent) {
     g_networkTooltipCache.clear();
     g_soundTooltipCache.clear();
     g_projectTooltipCache.clear();
+    g_controlCenterTooltipCache.clear();
+    g_castTooltipCache.clear();
 }
 
 struct GridTrayMutation {
@@ -3575,17 +4002,17 @@ static void ApplyTrayButtonMetrics(wux::FrameworkElement const& element) {
                winrt::to_hresult());
     }
 
-    element.Width(g_trayButtonWidth);
-    element.Height(g_trayButtonHeight);
+    element.Width(TrayButtonWidth());
+    element.Height(TrayButtonHeight());
     element.MinWidth(0);
-    element.MaxWidth(g_trayButtonWidth);
+    element.MaxWidth(TrayButtonWidth());
     if (element.Name() == L"SeparateQuickSettingsXamlSound" && g_settings.showVolumePercentage) {
         const bool horizontal = IsTrayLayoutHorizontal();
-        element.Width(horizontal ? NAN : g_trayButtonWidth);
-        element.MaxWidth(horizontal ? INFINITY : g_trayButtonWidth);
+        element.Width(horizontal ? NAN : TrayButtonWidth());
+        element.MaxWidth(horizontal ? INFINITY : TrayButtonWidth());
         if (!horizontal) {
             element.Height(NAN);
-            element.MinHeight(g_trayButtonHeight);
+            element.MinHeight(TrayButtonHeight());
             element.MaxHeight(INFINITY);
             element.HorizontalAlignment(wux::HorizontalAlignment::Center);
             element.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -3597,13 +4024,13 @@ static void ApplyTrayButtonMetrics(wux::FrameworkElement const& element) {
         const bool percentage = ShouldShowBatteryPercentage();
         // Icon-only layout must not depend on repeated glyph measurements.
         const double iconWidth = horizontal && !g_settings.batteryMatchOtherButtonSize
-            ? (g_settings.smallBatteryGlyph ? 31.0 : 36.0) : g_trayButtonWidth;
+            ? (UseSmallBatteryGlyph() ? 31.0 : 36.0) : TrayButtonWidth();
         element.Width(horizontal && percentage ? NAN : iconWidth);
         element.MinWidth(0);
         element.MaxWidth(percentage ? INFINITY : iconWidth);
         if (!horizontal && percentage) {
             element.Height(NAN);
-            element.MinHeight(g_trayButtonHeight);
+            element.MinHeight(TrayButtonHeight());
             element.MaxHeight(INFINITY);
             element.HorizontalAlignment(wux::HorizontalAlignment::Center);
             element.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -3611,7 +4038,7 @@ static void ApplyTrayButtonMetrics(wux::FrameworkElement const& element) {
         }
     }
     element.MinHeight(0);
-    element.MaxHeight(g_trayButtonHeight);
+    element.MaxHeight(TrayButtonHeight());
     element.HorizontalAlignment(wux::HorizontalAlignment::Center);
     element.VerticalAlignment(wux::VerticalAlignment::Center);
 
@@ -3711,6 +4138,10 @@ static void AttachTaskbarSizeRefreshHandlers(
         // Queue cached-state rendering after this arrange pass, including
         // when hit-target metrics are unchanged. Relocation can otherwise
         // leave the battery horizontal until the next power-status update.
+        // The grouped container can survive while its adaptive glyph template
+        // is replaced. Reacquire the new part in both size directions.
+        g_underlaySourceRoot = {};
+        g_underlaySource = {};
         PostTrayRefresh(false);
 
         const bool horizontal = IsTrayLayoutHorizontal();
@@ -3931,33 +4362,24 @@ static winrt::hstring GetSoundGlyph(SoundState const& state) {
 }
 
 static std::wstring GetNetworkTooltip(NetworkState const& state) {
-    auto accessLine = [&state]() {
-        return state.internetAccess ? L"Internet access" : L"No internet access";
-    };
-
+    const auto access = LocalizedText(state.internetAccess ? L"Internet access" : L"No internet access");
     switch (state.kind) {
         case NetworkKind::Ethernet:
-            return std::wstring(L"Ethernet\n") + accessLine();
+            return LocalizedText(L"Ethernet") + L"\n" + access;
         case NetworkKind::Wifi: {
-            std::wstring name = state.name.empty() ? L"Wi-Fi" : state.name;
-            if (!g_settings.showSignalStrengthInTooltip) return name + L"\n" + accessLine();
-            return name + L"\n" + accessLine() + L"\n\nSignal strength: " +
-                   std::to_wstring(state.signal) + L"%";
+            const auto name = state.name.empty() ? std::wstring(L"Wi-Fi") : state.name;
+            if (!g_settings.showSignalStrengthInTooltip) return name + L"\n" + access;
+            return name + L"\n" + access + L"\n\n" +
+                LocalizedFormat(L"Signal strength: {0}", {std::to_wstring(state.signal) + L"%"});
         }
-        case NetworkKind::WifiConnecting: {
-            if (!state.name.empty()) {
-                return std::wstring(L"Connecting to ") + state.name + L"\n" +
-                       accessLine();
-            }
-            return std::wstring(L"Connecting to Wi-Fi\n") + accessLine();
-        }
+        case NetworkKind::WifiConnecting:
+            return LocalizedFormat(L"Connecting to {0}",
+                {state.name.empty() ? L"Wi-Fi" : state.name}) + L"\n" + access;
         case NetworkKind::WifiDisconnected:
-            return L"No internet access\nNo connections available";
         case NetworkKind::WifiDisabled:
-            return L"No internet access\nNo connections available";
-        case NetworkKind::Disconnected:
+            return LocalizedText(L"No internet access") + L"\n" + LocalizedText(L"No connections available");
         default:
-            return L"No internet access";
+            return LocalizedText(L"No internet access");
     }
 }
 
@@ -4001,7 +4423,8 @@ static std::wstring GetBluetoothTooltip(bool available) {
         g_btConnectedCount = 0;
         g_btQueryTick = 0;
         g_btQueryRequested = false;
-        return available ? L"Bluetooth" : L"Bluetooth is off";
+        return available ? LocalizedText(L"Bluetooth")
+                         : LocalizedText(L"Bluetooth") + L": " + LocalizedText(L"Off");
     }
     try {
         if (g_btQueries[0] && g_btQueries[1] && g_btQueries[2] &&
@@ -4099,11 +4522,11 @@ static std::wstring GetBluetoothTooltip(bool available) {
         Wh_Log(L"Bluetooth tooltip query failed: 0x%08X", winrt::to_hresult());
     }
     if (g_btConnectedNames.empty()) {
-        return L"Bluetooth\n\nNo devices connected";
+        return LocalizedText(L"Bluetooth") + L"\n\n" + LocalizedText(L"No devices connected");
     }
     return g_btConnectedCount == 1
-               ? L"Bluetooth\n\nConnected device:" + g_btConnectedNames
-               : L"Bluetooth\n\nConnected devices (" +
+               ? LocalizedText(L"Bluetooth") + L"\n\n" + LocalizedText(L"Connected device") + L":" + g_btConnectedNames
+               : LocalizedText(L"Bluetooth") + L"\n\n" + LocalizedText(L"Connected devices") + L" (" +
                      std::to_wstring(g_btConnectedCount) + L"):" +
                      g_btConnectedNames;
 }
@@ -4111,7 +4534,7 @@ static std::wstring GetBluetoothTooltip(bool available) {
 static std::wstring GetFriendlyMediaAppName(std::wstring appId) {
     appId = Trim(appId);
     if (appId.empty()) {
-        return L"Media app";
+        return LocalizedText(L"Media app");
     }
 
     std::wstring lower = ToLower(appId);
@@ -4267,7 +4690,7 @@ static std::wstring GetMediaTooltipTrackText(MediaTooltipInfo const& media) {
 
 static std::wstring GetSoundTooltip(SoundState const& state) {
     if (!state.available) {
-        return L"No audio output device";
+        return LocalizedText(L"No audio output device");
     }
 
     int percent = static_cast<int>(state.volume * 100.0f + 0.5f);
@@ -4278,16 +4701,16 @@ static std::wstring GetSoundTooltip(SoundState const& state) {
     }
 
     std::wstring name =
-        state.outputName.empty() ? L"Volume" : state.outputName;
-    std::wstring tooltip = state.muted ? name + L": Muted"
+        state.outputName.empty() ? LocalizedText(L"Volume") : state.outputName;
+    std::wstring tooltip = state.muted ? LocalizedFormat(L"{0}: Muted", {name})
                                        : name + L": " + std::to_wstring(percent) + L"%";
 
     MediaTooltipInfo media = LoadMediaTooltipInfo();
     if (media.hasMedia) {
-        tooltip += L"\n\nCurrently playing:\n";
+        tooltip += L"\n\n" + LocalizedText(media.paused ? L"Paused" : L"Currently playing") + L":\n";
         tooltip += GetMediaTooltipTrackText(media);
         if (!media.appName.empty()) {
-            tooltip += L"\n\nSource: ";
+            tooltip += L"\n\n" + LocalizedText(L"Source") + L": ";
             tooltip += media.appName;
         }
     }
@@ -4367,7 +4790,7 @@ static void UpdateTrayPercentageLayout(
     const bool stackedPercentage = showPercent && !horizontal;
     // Measure only our own stack. Do not change native template ancestors:
     // those participate in the tray's shared layout and visual states.
-    double buttonHeight = g_trayButtonHeight;
+    double buttonHeight = TrayButtonHeight();
     if (stackedPercentage && contentPanel) {
         contentPanel.Measure({static_cast<float>(buttonWidth), INFINITY});
         double padding = 0;
@@ -4381,8 +4804,8 @@ static void UpdateTrayPercentageLayout(
         const double extraRow = std::max(0.0,
             static_cast<double>(contentPanel.DesiredSize().Height) -
             static_cast<double>(iconHost.DesiredSize().Height));
-        buttonHeight = std::max(g_trayButtonHeight,
-            std::max(g_trayButtonHeight + extraRow,
+        buttonHeight = std::max(TrayButtonHeight(),
+            std::max(TrayButtonHeight() + extraRow,
                 static_cast<double>(contentPanel.DesiredSize().Height) + padding));
     }
     if (button.MinHeight() != 0) button.MinHeight(0);
@@ -4418,7 +4841,7 @@ static void UpdateSoundPercentage(SoundState const& state) {
         ? wux::TextAlignment::Right : wux::TextAlignment::Center);
 
     UpdateTrayPercentageLayout(g_soundButton, g_soundContent,
-        g_soundPercentageText, g_soundIcon.host, showPercent, horizontal, g_trayButtonWidth);
+        g_soundPercentageText, g_soundIcon.host, showPercent, horizontal, TrayButtonWidth());
     ApplyHoverBackgroundMetrics(g_soundButton);
 }
 
@@ -4513,7 +4936,7 @@ static void UpdateSeparateBatteryButton() {
     SetTrayVisibility(g_batteryPercentageText, showPercent ? wux::Visibility::Visible : wux::Visibility::Collapsed);
     const bool horizontal = IsTrayLayoutHorizontal();
     const double iconWidth = horizontal && !g_settings.batteryMatchOtherButtonSize
-        ? (g_settings.smallBatteryGlyph ? 31.0 : 36.0) : g_trayButtonWidth;
+        ? (UseSmallBatteryGlyph() ? 31.0 : 36.0) : TrayButtonWidth();
     UpdateTrayPercentageLayout(g_batteryButton, g_batteryContent,
         g_batteryPercentageText, g_batteryIcon.host, showPercent, horizontal, iconWidth);
     // Center the visible SysBatt outline, whose ink is offset in its font box.
@@ -4527,20 +4950,23 @@ static void UpdateSeparateBatteryButton() {
         if (offset.X() != x) offset.X(x);
     }
     SetTrayForeground(g_batteryPercentageText, foreground);
-    std::wstring tooltip = percentKnown ? L"Battery: " + label : L"Battery";
-    tooltip += charging ? L" (Charging)" :
-        status.ACLineStatus == 1 ? (percentKnown && percent == 100
-            ? L" (Fully charged, plugged in)" : L" (Plugged in, not charging)")
-        : L" (On battery)";
-    if (status.ACLineStatus == 0 && status.BatteryLifeTime != DWORD(-1)) {
-        const auto minutes = status.BatteryLifeTime / 60;
-        tooltip += L"\n" + std::to_wstring(minutes / 60) + L" h " +
-                   std::to_wstring(minutes % 60) + L" m remaining";
+    std::wstring tooltip = LocalizedText(L"Battery");
+    if (percentKnown) {
+        if (charging)
+            tooltip = LocalizedFormat(L"Battery: {0}% (Charging)", {std::to_wstring(percent)});
+        else if (status.ACLineStatus == 1)
+            tooltip = LocalizedFormat(percent == 100 ? L"Battery: {0}% (Fully charged)"
+                                                    : L"Battery: {0}% (Plugged in)", {std::to_wstring(percent)});
+        else if (status.BatteryLifeTime != DWORD(-1)) {
+            const auto minutes = status.BatteryLifeTime / 60;
+            tooltip = LocalizedFormat(L"Battery: {0}% ({2} h {1} m remaining)",
+                {std::to_wstring(percent), std::to_wstring(minutes % 60), std::to_wstring(minutes / 60)});
+        } else {
+            tooltip += L": " + label + L" (" + LocalizedText(L"On battery") + L")";
+        }
     }
-    // Match the menu's AlwaysOn toggle. The legacy power-status flag can remain
-    // on (for example, automatic low-battery saving) after that toggle is off.
     if (saver && !charging)
-        tooltip += L"\n\nEnergy saver is enabled";
+        tooltip += L"\n\n" + LocalizedText(L"Energy saver is enabled");
     SetCachedTrayToolTip(g_batteryButton, g_batteryTooltipCache, tooltip);
     ApplyHoverBackgroundMetrics(g_batteryButton);
 }
@@ -4875,14 +5301,14 @@ static void ApplyNativeBatteryFont() {
         for (auto const& glyph : {g_batteryIcon.primary, g_batteryIcon.underlay, g_batteryIcon.overlay})
             if (glyph) {
                 glyph.FontFamily(g_nativeBatteryFont);
-                const double size = g_settings.smallBatteryGlyph ? 12 : 16;
+                const double size = TrayGlyphSize(true);
                 if (glyph.FontSize() != size) glyph.FontSize(size);
             }
         // FontIcon's natural advance can differ from the native TextBlock's
         // layout box. Reserve that native box so glyph ink cannot overlap %.
         if (g_batteryIcon.host && g_nativeBatteryGlyphFontSize > 0 &&
             std::isfinite(g_nativeBatteryGlyphWidth) && std::isfinite(g_nativeBatteryGlyphHeight)) {
-            const double ratio = (g_settings.smallBatteryGlyph ? 12.0 : 16.0) /
+            const double ratio = TrayGlyphSize(true) /
                 g_nativeBatteryGlyphFontSize;
             const double width = g_nativeBatteryGlyphWidth * ratio;
             const double height = g_nativeBatteryGlyphHeight * ratio;
@@ -4987,6 +5413,40 @@ static bool TryApplyNativeBatteryGlyphs(wuxm::Brush const& fill) {
     return false;
 }
 
+static void ApplyTrayGlyphSizes() {
+    const double size = TrayGlyphSize();
+    static double previousWidth = 0, previousHeight = 0;
+    const double width = TrayButtonWidth(), height = TrayButtonHeight();
+    if (previousWidth != width || previousHeight != height) {
+        previousWidth = width;
+        previousHeight = height;
+        for (auto const& button : {g_bluetoothButton, g_networkButton, g_soundButton,
+                                    g_batteryButton, g_compactGroupedButton}) {
+            ApplyTrayButtonMetrics(button);
+            ApplyHoverBackgroundMetrics(button);
+        }
+        for (auto const& button : g_extraButtons) {
+            ApplyTrayButtonMetrics(button);
+            ApplyHoverBackgroundMetrics(button);
+        }
+    }
+    const auto apply = [size](IconLayers const& icon) {
+        for (auto const& glyph : {icon.primary, icon.underlay, icon.overlay})
+            if (glyph && glyph.FontSize() != size) glyph.FontSize(size);
+        if (icon.host) {
+            if (icon.host.Width() != size) icon.host.Width(size);
+            if (icon.host.Height() != size) icon.host.Height(size);
+        }
+    };
+    for (auto const& icon : {g_bluetoothIcon, g_networkIcon, g_soundIcon,
+                             g_compactGroupedIcon}) apply(icon);
+    for (auto const& icon : g_extraIcons) apply(icon);
+    const double batterySize = TrayGlyphSize(true);
+    for (auto const& glyph : {g_batteryIcon.primary, g_batteryIcon.underlay,
+                              g_batteryIcon.overlay})
+        if (glyph && glyph.FontSize() != batterySize) glyph.FontSize(batterySize);
+}
+
 static void UpdateDynamicXamlIcons() {
     static bool updating = false;
     // COM calls can pump a queued refresh while the taskbar ASTA is busy.
@@ -4996,10 +5456,17 @@ static void UpdateDynamicXamlIcons() {
     updating = true;
     try {
         RefreshEnergySaverStateAsync();
+        g_liveNativeTrayGlyphSize = g_settings.trayIconSizeMode == L"dynamic"
+            ? ReadVisibleNativeTrayGlyphSize() : 0;
+        ApplyTrayGlyphSizes();
         UpdateSeparateBatteryButton();
         RefreshBatteryMenuItems();
         auto primaryBrush = MakeIconBrush();
         auto underlayBrush = MakeUnderlayBrush();
+        const double underlayOpacity = NativeTrayUnderlayOpacity();
+        for (auto const& icon : {g_networkIcon, g_soundIcon, g_batteryIcon,
+                                 g_compactGroupedIcon})
+            SetTrayOpacity(icon.underlay, underlayOpacity);
         if (g_compactGroupedIcon.primary)
             SetTrayForeground(g_compactGroupedIcon.primary, primaryBrush);
         if (g_compactGroupedIcon.underlay)
@@ -5011,7 +5478,12 @@ static void UpdateDynamicXamlIcons() {
         const StatusSnapshot snapshot = GetStatusSnapshot();
         if (g_extraButtons[0])
             SetCachedTrayToolTip(g_extraButtons[0], g_projectTooltipCache,
-                std::wstring(L"Project\n\n") + ProjectModeName(snapshot.projectTopology));
+                LocalizedText(L"Project") + L"\n\n" + ProjectModeName(snapshot.projectTopology));
+        if (g_compactGroupedButton)
+            SetCachedTrayToolTip(g_compactGroupedButton, g_controlCenterTooltipCache,
+                                 LocalizedText(L"Control Center"));
+        if (g_extraButtons[1])
+            SetCachedTrayToolTip(g_extraButtons[1], g_castTooltipCache, LocalizedText(L"Cast"));
 
         if (g_bluetoothIcon.primary) {
             const bool bluetoothAvailable = snapshot.bluetoothAvailable;
@@ -5021,7 +5493,7 @@ static void UpdateDynamicXamlIcons() {
             }
             SetTrayVisibility(g_bluetoothIcon.primary, wux::Visibility::Visible);
             SetTrayOpacity(g_bluetoothIcon.primary,
-                (bluetoothAvailable || !g_settings.changeBluetoothGlyphWhenDisabled) ? 1.0 : 0.2);
+                (bluetoothAvailable || !g_settings.changeBluetoothGlyphWhenDisabled) ? 1.0 : underlayOpacity);
             // Keep the Bluetooth glyph visible when disabled; the overlay is
             // responsible for marking the unavailable state.
             SetTrayGlyph(g_bluetoothIcon.primary, L"\xE702");
@@ -5038,7 +5510,7 @@ static void UpdateDynamicXamlIcons() {
                 SetTrayGlyph(g_bluetoothIcon.overlay, L"\xE871");
                 g_bluetoothIcon.overlay.FontFamily(
                     wuxm::FontFamily(L"Segoe Fluent Icons"));
-                g_bluetoothIcon.overlay.FontSize(16);
+                g_bluetoothIcon.overlay.FontSize(TrayGlyphSize());
                 g_bluetoothIcon.overlay.FontWeight({400});
                 SetTrayForeground(g_bluetoothIcon.overlay, primaryBrush);
                 SetTrayVisibility(g_bluetoothIcon.overlay,
@@ -5122,6 +5594,10 @@ static std::atomic<unsigned> g_statusRefreshReasons{0};
 static constexpr UINT kRefreshMessage = WM_APP + 164;
 static constexpr UINT kDestroyRefreshWindowMessage = kRefreshMessage + 2;
 static constexpr UINT kRebuildButtonsMessage = kRefreshMessage + 3;
+static constexpr UINT kTrayHotkeyMessage = kRefreshMessage + 4;
+static void ActivateTrayHotkey(size_t index);
+static void StartTrayHotkeys();
+static void StopTrayHotkeys();
 static constexpr PCWSTR kRefreshWindowClass = L"SeparateSystemTrayIcons.Refresh";
 
 static void PostTrayRefresh(bool radiosChanged) {
@@ -5166,6 +5642,10 @@ static void RequestBluetoothTooltipRefresh() {
 
 static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
                                              WPARAM wp, LPARAM lp) {
+    if (message == kTrayHotkeyMessage) {
+        if (!g_unloading && wp < 2) ActivateTrayHotkey(static_cast<size_t>(wp));
+        return 0;
+    }
     if (message == kRebuildButtonsMessage) {
         if (!g_unloading) ApplyXamlButtons();
         return 0;
@@ -5219,6 +5699,10 @@ static LRESULT CALLBACK TrayRefreshWindowProc(HWND hwnd, UINT message,
         }
         RequestTrayRefresh(RefreshPower);
         return TRUE;
+    }
+    if (message == WM_SETTINGCHANGE) {
+        RequestTrayRefresh(RefreshAll);
+        return 0;
     }
     if (message == WM_DEVICECHANGE) {
         RequestTrayRefresh(RefreshRadios | RefreshNetwork | RefreshAudio | RefreshAudioDevices | RefreshDisplay);
@@ -5316,6 +5800,7 @@ static void EnsureTrayRefreshWindow() {
     AcquireSRWLockExclusive(&g_refreshLock);
     g_refreshWindow = hwnd;
     ReleaseSRWLockExclusive(&g_refreshLock);
+    if (HasTrayHotkeys()) StartTrayHotkeys();
     g_foregroundEventHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
         TrayFlyoutForegroundChanged, 0, 0,
@@ -5804,7 +6289,7 @@ static void AppendWinUiContextItem(
     wfc::IVector<wuc::MenuFlyoutItemBase> const& items, PCWSTR text,
     TrayContextCommand command, PCWSTR glyph = nullptr) {
     wuc::MenuFlyoutItem item;
-    item.Text(text);
+    item.Text(LocalizedText(text));
     if (glyph && *glyph) {
         wuc::FontIcon icon;
         icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
@@ -5839,8 +6324,8 @@ static void MoveWinUiItemToIndex(
     for (uint32_t i = 0; i < items.Size(); ++i) {
         auto item = items.GetAt(i).try_as<wuc::MenuFlyoutItem>();
         auto subItem = items.GetAt(i).try_as<wuc::MenuFlyoutSubItem>();
-        if ((!item || item.Text() != text) &&
-            (!subItem || subItem.Text() != text)) continue;
+        if ((!item || item.Text() != LocalizedText(text)) &&
+            (!subItem || subItem.Text() != LocalizedText(text))) continue;
         auto value = items.GetAt(i);
         items.RemoveAt(i);
         if (targetIndex > items.Size()) targetIndex = items.Size();
@@ -5854,7 +6339,7 @@ static void MoveWinUiTroubleshootToBottom(
     PCWSTR text) {
     for (uint32_t i = 0; i < items.Size(); ++i) {
         auto item = items.GetAt(i).try_as<wuc::MenuFlyoutItem>();
-        if (!item || item.Text() != text) continue;
+        if (!item || item.Text() != LocalizedText(text)) continue;
         auto value = items.GetAt(i);
         items.RemoveAt(i);
         items.Append(value);
@@ -5916,7 +6401,7 @@ static void AppendSoundPercentageMenuItem(wuc::MenuFlyout const& flyout) {
         if (auto source = weak.get()) source.Closed(closed);
     });
     wuc::MenuFlyoutItem item;
-    item.Text(L"Volume percentage");
+    item.Text(LocalizedText(L"Volume percentage"));
     SetPercentageMenuCheck(item, g_settings.showVolumePercentage);
     const auto clicked = item.Click([pending, weak = winrt::make_weak(flyout)](auto const&, auto const&) {
         if (g_unloading) return;
@@ -5949,7 +6434,7 @@ static void AppendWinUiSoundContextMenu(wuc::MenuFlyout const& flyout) {
     AppendWinUiSeparator(items);
 
     wuc::MenuFlyoutSubItem outputSubmenu;
-    outputSubmenu.Text(L"Output device");
+    outputSubmenu.Text(LocalizedText(L"Output device"));
     {
         wuc::FontIcon icon;
         icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
@@ -5964,7 +6449,7 @@ static void AppendWinUiSoundContextMenu(wuc::MenuFlyout const& flyout) {
     auto outputs = GetStatusSnapshot().audioOutputs;
     if (outputs.empty()) {
         wuc::MenuFlyoutItem noOutput;
-        noOutput.Text(L"No output devices");
+        noOutput.Text(LocalizedText(L"No output devices"));
         noOutput.IsEnabled(false);
         outputSubmenu.Items().Append(noOutput);
     } else {
@@ -6007,8 +6492,8 @@ static void AppendWinUiNetworkContextMenu(wuc::MenuFlyout const& flyout) {
 
     auto appendAirplane = [&]() {
         wuc::MenuFlyoutItem airplaneItem;
-        airplaneItem.Text(airplaneEnabled ? L"Disable Airplane mode"
-                                          : L"Enable Airplane mode");
+        airplaneItem.Text(LocalizedText(airplaneEnabled ? L"Disable Airplane mode"
+                                          : L"Enable Airplane mode"));
         {
             wuc::FontIcon icon;
             icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
@@ -6227,7 +6712,7 @@ static void RefreshEnergySaverStateAsync() {
 
 static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
     wuc::MenuFlyoutItem item;
-    item.Text(L"Enable Energy saver");
+    item.Text(LocalizedText(L"Enable Energy saver"));
     wuc::FontIcon icon;
     icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
     icon.Glyph(L"\xE8BE");
@@ -6236,7 +6721,7 @@ static void AppendWinUiEnergySaverItem(wuc::MenuFlyout const& flyout) {
     icon.FontSize(16);
     item.Icon(icon);
     const int state = GetEnergySaverDisplayState();
-    item.Text(state == 1 ? L"Disable Energy saver" : L"Enable Energy saver");
+    item.Text(LocalizedText(state == 1 ? L"Disable Energy saver" : L"Enable Energy saver"));
     item.IsEnabled(state >= 0);
     g_energySaverMenuItem = winrt::make_weak(item);
     {
@@ -6261,13 +6746,13 @@ static void SetPercentageMenuCheck(wuc::MenuFlyoutItem const& item, bool enabled
     icon.Height(16);
     icon.FontSize(12);
     item.Icon(icon);
-    winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetItemStatus(item, enabled ? L"Checked" : L"Unchecked");
+    winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetItemStatus(item, LocalizedText(enabled ? L"Checked" : L"Unchecked"));
 }
 
 static void RefreshBatteryMenuItems() {
     if (auto item = g_energySaverMenuItem.get()) {
         const int state = GetEnergySaverDisplayState();
-        const winrt::hstring text = state == 1 ? L"Disable Energy saver" : L"Enable Energy saver";
+        const winrt::hstring text{LocalizedText(state == 1 ? L"Disable Energy saver" : L"Enable Energy saver")};
         if (item.Text() != text) item.Text(text);
         if (item.IsEnabled() != (state >= 0)) item.IsEnabled(state >= 0);
     }
@@ -6292,7 +6777,7 @@ static void AppendWinUiBatteryPercentageItem(wuc::MenuFlyout const& flyout) {
         if (auto source = weak.get()) source.Closed(closedToken);
     });
     wuc::MenuFlyoutItem item;
-    item.Text(L"Battery percentage");
+    item.Text(LocalizedText(L"Battery percentage"));
     const int state = g_batteryPercentageEnabled.load();
     SetPercentageMenuCheck(item, state == 1);
     item.IsEnabled(state >= 0);
@@ -6327,7 +6812,7 @@ static void AppendWinUiBatteryContextMenu(wuc::MenuFlyout const& flyout) {
     };
     const PCWSTR labels[] = {L"Best power efficiency", L"Balanced", L"Best performance"};
     wuc::MenuFlyoutSubItem powerMode;
-    powerMode.Text(L"Power mode");
+    powerMode.Text(LocalizedText(L"Power mode"));
     wuc::FontIcon powerIcon;
     powerIcon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
     powerIcon.Glyph(L"\xEC48");
@@ -6350,7 +6835,7 @@ static void AppendWinUiBatteryContextMenu(wuc::MenuFlyout const& flyout) {
         powerMode.IsEnabled(supplyKnown && readable && setMode);
         for (int i = 0; i < 3; ++i) {
             wuc::ToggleMenuFlyoutItem item;
-            item.Text(labels[i]);
+            item.Text(LocalizedText(labels[i]));
             item.IsChecked(readable && IsEqualGUID(current, modes[i]));
             const GUID mode = modes[i];
             {
@@ -6986,6 +7471,116 @@ static bool HandleTrayButtonClick(ButtonKind kind) {
     return true;
 }
 
+static void ActivateTrayHotkey(size_t index) {
+    HandleTrayButtonClick(index == 0 ? ButtonKind::Bluetooth : ButtonKind::Network);
+}
+
+static HANDLE g_trayHotkeyThread = nullptr;
+static HANDLE g_trayHotkeyReady = nullptr;
+static DWORD g_trayHotkeyThreadId = 0;
+static SRWLOCK g_trayHotkeyThreadLock = SRWLOCK_INIT;
+// Used only on the dedicated keyboard-hook thread.
+static bool g_trayHotkeyDown[256]{};
+static bool g_trayHotkeySuppressed[256]{};
+
+static LRESULT CALLBACK TrayHotkeyHook(int code, WPARAM message, LPARAM param) {
+    if (code != HC_ACTION || g_unloading)
+        return CallNextHookEx(nullptr, code, message, param);
+    auto const& key = *reinterpret_cast<KBDLLHOOKSTRUCT const*>(param);
+    if ((key.flags & LLKHF_INJECTED) || key.vkCode >= 256)
+        return CallNextHookEx(nullptr, code, message, param);
+    const UINT vk = key.vkCode;
+    const bool up = message == WM_KEYUP || message == WM_SYSKEYUP;
+    const bool down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+    if (up) {
+        const bool suppressed = g_trayHotkeySuppressed[vk];
+        g_trayHotkeyDown[vk] = g_trayHotkeySuppressed[vk] = false;
+        if (suppressed) return 1;
+    } else if (down) {
+        const bool first = !g_trayHotkeyDown[vk];
+        g_trayHotkeyDown[vk] = true;
+        if (g_trayHotkeySuppressed[vk]) return 1;
+        if (first) {
+            const auto held = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
+            const UINT modifiers = (held(VK_CONTROL) ? MOD_CONTROL : 0) |
+                (held(VK_MENU) ? MOD_ALT : 0) | (held(VK_SHIFT) ? MOD_SHIFT : 0) |
+                ((held(VK_LWIN) || held(VK_RWIN)) ? MOD_WIN : 0);
+            const DWORD binding = (modifiers << 16) | vk;
+            for (size_t i = 0; i < ARRAYSIZE(g_trayHotkeys); ++i) {
+                if (g_trayHotkeys[i].load() != binding) continue;
+                // Post only: URI activation and XAML work never run in a
+                // low-level keyboard hook or block its message pump.
+                AcquireSRWLockShared(&g_refreshLock);
+                const bool posted = !g_unloading && g_refreshWindow &&
+                    PostMessageW(g_refreshWindow, kTrayHotkeyMessage, i, 0);
+                ReleaseSRWLockShared(&g_refreshLock);
+                if (!posted) break;
+                g_trayHotkeySuppressed[vk] = true;
+                // Mark Win as used so releasing a consumed shortcut doesn't
+                // open Start. This injected key is ignored by our own hook.
+                INPUT input[2]{};
+                input[0].type = input[1].type = INPUT_KEYBOARD;
+                input[0].ki.wVk = input[1].ki.wVk = 0xFF;
+                input[1].ki.dwFlags = KEYEVENTF_KEYUP;
+                SendInput(ARRAYSIZE(input), input, sizeof(INPUT));
+                return 1;
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, message, param);
+}
+
+static DWORD WINAPI TrayHotkeyThread(void*) {
+    std::fill(std::begin(g_trayHotkeyDown), std::end(g_trayHotkeyDown), false);
+    std::fill(std::begin(g_trayHotkeySuppressed), std::end(g_trayHotkeySuppressed), false);
+    MSG message{};
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                          GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                      reinterpret_cast<PCWSTR>(&TrayHotkeyHook), &module);
+    HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, TrayHotkeyHook, module, 0);
+    if (!hook) Wh_Log(L"Flyout keyboard hook failed: %lu", GetLastError());
+    SetEvent(g_trayHotkeyReady);
+    if (!hook) return 0;
+    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+    }
+    UnhookWindowsHookEx(hook);
+    return 0;
+}
+
+static void StartTrayHotkeys() {
+    AcquireSRWLockExclusive(&g_trayHotkeyThreadLock);
+    if (g_unloading || g_trayHotkeyThread || !HasTrayHotkeys()) {
+        ReleaseSRWLockExclusive(&g_trayHotkeyThreadLock);
+        return;
+    }
+    g_trayHotkeyReady = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_trayHotkeyReady) {
+        ReleaseSRWLockExclusive(&g_trayHotkeyThreadLock);
+        return;
+    }
+    g_trayHotkeyThread = CreateThread(nullptr, 0, TrayHotkeyThread, nullptr, 0,
+                                    &g_trayHotkeyThreadId);
+    if (g_trayHotkeyThread) WaitForSingleObject(g_trayHotkeyReady, INFINITE);
+    CloseHandle(g_trayHotkeyReady);
+    g_trayHotkeyReady = nullptr;
+    ReleaseSRWLockExclusive(&g_trayHotkeyThreadLock);
+}
+
+static void StopTrayHotkeys() {
+    AcquireSRWLockExclusive(&g_trayHotkeyThreadLock);
+    if (g_trayHotkeyThread) {
+        PostThreadMessageW(g_trayHotkeyThreadId, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_trayHotkeyThread, INFINITE);
+        CloseHandle(g_trayHotkeyThread);
+        g_trayHotkeyThread = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_trayHotkeyThreadLock);
+}
+
 // PointerPressed is handled for a middle click, but the private tray control
 // can still raise Tapped afterwards. Keep a short per-button suppression
 // window so middle-click never falls through to the normal click action.
@@ -7011,7 +7606,7 @@ static bool ConsumeSuppressedTap(ButtonKind kind) {
 static wuc::FontIcon CreateTrayFontIcon(PCWSTR glyph, wuxm::Brush const& brush) {
     wuc::FontIcon icon;
     icon.FontFamily(wuxm::FontFamily(L"Segoe Fluent Icons"));
-    icon.FontSize(16);
+    icon.FontSize(TrayGlyphSize());
     icon.Glyph(glyph);
     icon.Foreground(brush);
     icon.HorizontalAlignment(wux::HorizontalAlignment::Center);
@@ -7026,12 +7621,12 @@ static IconLayers CreateTrayIconLayers(PCWSTR primaryGlyph) {
     host.Name(L"SeparateTrayIconLayers");
     host.HorizontalAlignment(wux::HorizontalAlignment::Center);
     host.VerticalAlignment(wux::VerticalAlignment::Center);
-    host.Width(16);
-    host.Height(16);
+    host.Width(TrayGlyphSize());
+    host.Height(TrayGlyphSize());
 
     layers.host = host;
     layers.underlay = CreateTrayFontIcon(L"", MakeUnderlayBrush());
-    layers.underlay.Opacity(0.2);
+    layers.underlay.Opacity(NativeTrayUnderlayOpacity());
     layers.primary = CreateTrayFontIcon(primaryGlyph, MakeIconBrush());
     layers.overlay = CreateTrayFontIcon(L"", MakeIconBrush());
     layers.underlay.Name(L"SeparateTrayIconUnderlay");
@@ -7451,7 +8046,7 @@ static wux::FrameworkElement CreateTrayButton(ButtonKind kind,
         element = CreateFallbackButton(name);
     }
 
-    SetTrayToolTip(element, tooltip);
+    SetTrayToolTip(element, LocalizedText(tooltip));
 
     IconLayers icon = CreateTrayIconLayers(glyph);
     bool iconSet = SetElementIcon(element, icon.host);
@@ -7463,7 +8058,7 @@ static wux::FrameworkElement CreateTrayButton(ButtonKind kind,
             icon = CreateTrayIconLayers(glyph);
             iconSet = SetElementIcon(element, icon.host);
         }
-        SetTrayToolTip(element, tooltip);
+        SetTrayToolTip(element, LocalizedText(tooltip));
     }
 
     if (kind == ButtonKind::Bluetooth) {
@@ -7592,7 +8187,7 @@ static OrderedTrayButtons CreateTrayButtons() {
         for (auto const& glyph : {g_batteryIcon.primary, g_batteryIcon.overlay, g_batteryIcon.underlay}) {
             glyph.FontFamily(g_nativeBatteryFont ? g_nativeBatteryFont :
                 wuxm::FontFamily(L"SysBatt Fluent Icons"));
-            glyph.FontSize(g_settings.smallBatteryGlyph ? 12 : 16);
+            glyph.FontSize(TrayGlyphSize(true));
             glyph.Width(NAN);
             glyph.Height(NAN);
         }
@@ -7615,8 +8210,8 @@ static OrderedTrayButtons CreateTrayButtons() {
                 </Canvas>
             </Viewbox>)").as<wux::FrameworkElement>();
         g_batteryLeafIcon.Name(L"SeparateTrayBatteryEnergySaverOverlay");
-        g_batteryLeafIcon.Width(g_settings.smallBatteryGlyph ? 9 : 12);
-        g_batteryLeafIcon.Height(g_settings.smallBatteryGlyph ? 9 : 12);
+        g_batteryLeafIcon.Width(UseSmallBatteryGlyph() ? 9 : 12);
+        g_batteryLeafIcon.Height(UseSmallBatteryGlyph() ? 9 : 12);
         wuxm::TranslateTransform leafOffset;
         leafOffset.X(GetBatteryLeafOffsetX());
         g_batteryLeafIcon.RenderTransform(leafOffset);
@@ -8073,6 +8668,9 @@ static void RemoveXamlButtons() {
         RevokeEvents(g_timerEventRevokers);
         RevokeEvents(g_contextMenuEventRevokers);
         RevokeEvents(g_uiEventRevokers);
+        g_underlaySourceRoot = {};
+        g_underlaySource = {};
+        g_underlayObservedText = {};
         RevokeEvents(g_nativeNetworkEventRevokers);
         g_nativeNetworkSourceDirty = true;
     }
@@ -8186,7 +8784,12 @@ static void WINAPI RemoveXamlButtonsProc(PVOID) {
 }
 
 static void WINAPI ReloadSettingsAndReapplyProc(PVOID) {
-    try { LoadSettings(); RemoveXamlButtons(); ApplyXamlButtonsWithRetry(); }
+    try {
+        LoadSettings();
+        if (HasTrayHotkeys()) StartTrayHotkeys(); else StopTrayHotkeys();
+        RemoveXamlButtons();
+        ApplyXamlButtonsWithRetry();
+    }
     catch (...) { Wh_Log(L"ReloadSettingsAndReapplyProc error: 0x%08X", winrt::to_hresult()); }
 }
 
@@ -8371,6 +8974,9 @@ static DWORD WINAPI AudioServiceThread(void*) {
         Wh_Log(L"Master volume MTA initialization failed: %08X", apartment);
         return 0;
     }
+    // This worker starts only for an enabled, instantiated master-volume row.
+    // PRI/MUI file loading must not delay sound-host process initialization.
+    RefreshTrayLocalization();
     {
         winrt::com_ptr<IMMDeviceEnumerator> enumerator;
         winrt::com_ptr<IAudioEndpointVolume> volume;
@@ -8514,6 +9120,7 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
     int oldRow{}, oldColumn{}, oldRowSpan{}, oldColumnSpan{};
     bool updating = false;
     bool hasMuteState = false, lastMuted = false;
+    ULONGLONG localizationGeneration = 0;
     bool hovering = false;
 
 
@@ -8533,6 +9140,9 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         try {
             const int size = kGlyphSize;
             if (glyph.FontSize() != size) glyph.FontSize(size);
+            const auto generation = g_trayLocalizationGeneration.load();
+            if (localizationGeneration != generation)
+                automation::AutomationProperties::SetName(slider, LocalizedText(L"Master volume"));
             const auto snapshot = ReadAudioSnapshot();
             if (!snapshot.available) throw winrt::hresult_error(E_NOTFOUND);
             const float level = snapshot.level;
@@ -8545,13 +9155,15 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
             glyph.Glyph(muted ? L"\xE74F" : level == 0 ? L"\xE992" :
                         level <= 0.33f ? L"\xE993" :
                         level <= 0.66f ? L"\xE994" : L"\xE995");
-            if (!hasMuteState || lastMuted != (muted != FALSE)) {
+            if (!hasMuteState || lastMuted != (muted != FALSE) ||
+                localizationGeneration != generation) {
                 automation::AutomationProperties::SetName(mute,
-                                                         muted ? L"Unmute" : L"Mute");
+                                                         LocalizedText(muted ? L"Unmute" : L"Mute"));
                 controls::ToolTipService::SetToolTip(mute,
-                    winrt::box_value(muted ? L"Unmute" : L"Mute"));
+                    winrt::box_value(winrt::hstring(LocalizedText(muted ? L"Unmute" : L"Mute"))));
                 lastMuted = muted != FALSE;
                 hasMuteState = true;
+                localizationGeneration = generation;
             }
         } catch (...) {
             updating = false;
@@ -8616,7 +9228,7 @@ struct MasterRow : std::enable_shared_from_this<MasterRow> {
         slider.LargeChange(10);
         slider.Margin({6, 0, 16, 0});
         slider.VerticalAlignment(xaml::VerticalAlignment::Center);
-        automation::AutomationProperties::SetName(slider, L"Master volume");
+        automation::AutomationProperties::SetName(slider, LocalizedText(L"Master volume"));
         controls::Grid::SetColumn(slider, 1);
         row.Children().Append(mute);
         row.Children().Append(slider);
@@ -9198,12 +9810,19 @@ BOOL Wh_ModSettingsChanged(BOOL* reload) {
     // Explorer can briefly have no taskbar during a rebuild. Preserve the new
     // values so the next TrayUI::StartTaskbar injection uses them.
     LoadSettings();
+    if (HasTrayHotkeys()) StartTrayHotkeys(); else StopTrayHotkeys();
     return TRUE;
 }
 
 void Wh_ModUninit() {
-    if (g_isSoundOutputHost) { SoundOutputMasterVolume::Uninit(); return; }
+    if (g_isSoundOutputHost) {
+        SoundOutputMasterVolume::Uninit();
+        ClearTrayLocalization();
+        return;
+    }
     g_unloading = true;
+    ClearTrayLocalization();
+    StopTrayHotkeys();
     StopTaskbarStartupWatcher();
     if (!g_explorerInitialized) return;
     // This can wait for network/audio RPC, so do it on Windhawk's unload
