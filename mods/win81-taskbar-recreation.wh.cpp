@@ -115,13 +115,12 @@ buttons. Search uses the mod's app-search engine in a light pane inspired by
 the Technical Preview, without trending content. Task View and notifications
 open the corresponding features of the running Windows version. The three
 buttons are available on horizontal bars; notifications require the integrated
-tray and the Action Center button option. Search and Task View use the original
-PNG images supplied as extracted from build 9879, choosing a matching DPI
-resource. The notification button uses the supplied normal IconGroup20101
-artwork (losslessly decoded from its ICO). These are embedded, loaded only on
-first use and do not require a runtime download. The supplied notification badge
-variants are not used to invent unread counts. Vector drawing remains a fallback
-if an embedded image cannot be loaded; other skins keep their existing icons.
+tray and the Action Center button option. The extracted Microsoft artwork
+previously embedded for these three buttons has been removed and replaced by
+procedural vector replicas with similar styling. The earlier vector drawings
+remain as a fallback if the new renderer reports a drawing failure. No original
+Windows button image resources are embedded for these buttons. These replicas
+are not claimed to be pixel-perfect. Other skins retain their existing icons.
 
 ### Windows 10 skin
 
@@ -10408,7 +10407,7 @@ void ExcludeFromPeek(HWND h) {
         return;
     BOOL exclude = TRUE;
     HRESULT hr = DwmSetWindowAttribute(
-        h, (DWMWINDOWATTRIBUTE)12 /* DWMWA_EXCLUDED_FROM_PEEK */, &exclude,
+        h, DWMWA_EXCLUDED_FROM_PEEK, &exclude,
         sizeof(exclude));
     static HRESULT lastFailure = S_OK;
     if (FAILED(hr) && hr != lastFailure) {
@@ -10539,6 +10538,17 @@ static void ToggleDesktopPeekPreference() {
 }
 void SendWin(WORD key);
 static void ToggleDesktop() {
+    // All callers (horizontal/vertical, context menu and drag) must leave
+    // Peek before the real Shell toggle. A pending hover timer must not
+    // reactivate Peek while Shell is minimizing/restoring desktop windows.
+    // DWMWA_EXCLUDED_FROM_PEEK protects against Peek fading only; it is not
+    // a documented exemption from ToggleDesktop or a reason to force-show
+    // a bar intentionally hidden for fullscreen/auto-hide.
+    if (s && s->bar) {
+        KillTimer(s->bar, TIMER_DESKTOP_PEEK);
+        PeekOff(false);
+        ExcludeFromPeek(s->bar);
+    }
     IShellDispatch4* raw = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_Shell, nullptr,
                                   CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
@@ -15564,7 +15574,7 @@ static void T81AlphaQuarantine(HWND h) {
         bool usable = g_t81AlphaAddedLayered || GetLayeredWindowAttributes(
             h, &g_t81AlphaKey, &g_t81AlphaValue, &g_t81AlphaFlags);
         if (!usable)
-            Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-04-tp81 hwnd=%p "
+            Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-08-blur hwnd=%p "
                    L"skipped=unreadable-existing-layered-attributes error=%lu",
                    h, GetLastError());
         if (usable) {
@@ -15580,7 +15590,7 @@ static void T81AlphaQuarantine(HWND h) {
                 BOOL applied = SetLayeredWindowAttributes(h, g_t81AlphaKey, 0,
                         (g_t81AlphaFlags & LWA_COLORKEY) | LWA_ALPHA);
                 DWORD error = applied ? ERROR_SUCCESS : GetLastError();
-                Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-04-tp81 hwnd=%p "
+                Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-08-blur hwnd=%p "
                        L"alpha=0 applied=%d error=%lu added-layered=%d duration=3000",
                        h, applied ? 1 : 0, error,
                        g_t81AlphaAddedLayered ? 1 : 0);
@@ -33588,6 +33598,23 @@ static void T81ApplyRoundedPopupCorners(HWND h,
         SetWindowRgn(h, nullptr, TRUE);
     }
 }
+// UI-thread-only retry budget for a settings transition, not a refresh loop.
+static unsigned t81BlurTransitionRetries = 0;
+static void T81ResetExperimentalBlurPolicy(HWND h) {
+    if (!h || !IsWindow(h)) return;
+    // Reset our policy only. No global DWM settings or other windows.
+    if (!GetPropW(h,L"WH_Taskbar81_OwnBlurEnabled") &&
+        !(experimentalLiveBlur.load() && T81SkinWantsLiveBlur(taskbarSkin.load())))
+        return;
+    using Fn = BOOL(WINAPI*)(HWND,const T81CompositionAttributeData*);
+    static Fn set = reinterpret_cast<Fn>(GetProcAddress(
+        GetModuleHandleW(L"user32.dll"),"SetWindowCompositionAttribute"));
+    if (!set) return;
+    T81AccentPolicy reset{0,0,0,0};
+    T81CompositionAttributeData data{19,&reset,sizeof(reset)};
+    if (set(h,&data)) RemovePropW(h,L"WH_Taskbar81_OwnBlurEnabled");
+    else Wh_Log(L"[T81-BLUR] transition reset rejected hwnd=%p error=%lu",h,GetLastError());
+}
 // Reference: glass blur follows theme/composition state and skips High Contrast.
 static void T81SetExperimentalBlur(HWND h) {
     if (!h || !IsWindow(h))
@@ -34946,441 +34973,8 @@ static void DrawFlatPinnedHover(Graphics& g,
     DrawTrayHoverTile(g, cell, true, fade, dpi, true);
     g.Restore(saved);
 }
-// Original build 9879 artwork supplied by the user (Microsoft resources).
-// Embedded PNG bytes are unchanged; the normal notification ICO is decoded
-// losslessly to RGBA PNG. No network or executable resource loading here.
-static const char kT81Tp9879_0[] =
-    "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6NDY3OTBFOUMyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6NDY3OTBFOUIy"
-    "RDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+lPZiWgAAAvBJ"
-    "REFUeNrsVz1MWlEUPvwYo8QQE6qRn1Ix2kXSQaPCRLsQijCoMWlaSF2asNTUtjt7f6e6WQIDZegiNoahwTIowUQ6OLSE1hgFUkKC"
-    "BCUFDPScm8fUJzbyiEnjSb68827Ofee793733PtEbrcbLtPEcMl2ReCKgBAEhhAvEd8QFUQVkUS8Rdw8r7O0xeSvenp6lgwGA4yM"
-    "jEBvby9rLBQKQ4lEYnFra2sR/TfYtHTWByQmk+miyd/p9frHTqcTtFotdHd3g0gkYujq6gK1Wg3j4+NwcnJiyGQy/Rj/ScgZeDE6"
-    "OuqamZlhL/v7+7C5uQmpVArq9ToolUowGo0wODgINpuNQlw7Ozu/+WbiIhpQyWSyZ3a7nb1Eo1HweDyAU34PR9tfKpWuJZPJOa/X"
-    "C5FIhMVYLBaQy+VP+DRxEQKuyclJ6OjogIODAwiFQsB9+AMii8ghPiKU4XAY9vb2QCqVAumE+gpBYJoE1xg9mgOR4InLIOZoaci4"
-    "PtNCENA11E5rjhZpEvslnU4zB5eAHlohCIhJ6WTcU/wvsZzVhSDwPZfLMYe2GtrtJrF3VCoVc/L5PD1+CkFgDRXPHBIWjnAF3Vs8"
-    "cbToftqOZFyfNSEILG9vb0O5XGb73Wq1Eomv2L6AuIG4jnhAM2U2m1mROj09BayKrG+rhYgqj0sikVC5hb6+PhgbG4OBgQFKsHJ4"
-    "eMgKEU371NQUaDQa1ml1dRWKxeJrdH+0QuBhZ2fn+/n5edDpdKwhm80yddNMzM7O/tWhWq2y5Lu7uzTyp62UYpbc4XBAQ1Rkfr8f"
-    "KpUKTExMsH2uUCjYDJDgaM1jsRgcHx/TSfm8ldOQNzlVuKOjo8/o3t/Y2HAhbFxFrHFqX+PWPNXKccybnApQIBBoiOoXws1B0AvJ"
-    "3bOS+3w+2gULXM1v242IHbdNknvafSWzDA8PtzX5eQRW4vE41Go1puh2JD9PhMvBYBAQlHSdE9y60LfiZgTiiEccrv4L/l8CfwQY"
-    "ACgAHMjOm10sAAAAAElFTkSuQmCC";
-static const char kT81Tp9879_1[] =
-    "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAYAAACM/rhtAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6NDY3OTBFOTgyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6NDY3OTBFOTcy"
-    "RDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+40I6yQAABAhJ"
-    "REFUeNrsWFtIU3EY/zbnDZ1MQyfhJS8TDHXOC+pDYE+i4ossBUN8qKyJBOVLbxN7KZGgBC0hhJJAjQRDHXtSQkx0qBgpTGZeyBs4"
-    "dVt5S/u+49kQme6I57igffDx/5//zv9/fuf7fbczUW1tLbhTtFrtmb+L4R8XD0APQA9AD0DnokRtQP2G+gv1EHUFVYdaiRrI9SDR"
-    "RRP18f04T8dBI5fL7yiVSoiPj4fg4GCQSCRgs9lgeXkZpqamYHJyEnZ3d7V4f93h4eGZ53vl5uZeCGB/f78d3D0fH5/PhYWFaUVF"
-    "RRAZGQkBAQEgFh+RhL9BSEgIJCQkgEqlArPZfDMpKUk+MDCgRwwHp50v4YNPBKf28/NrqaiogPDwcMf66uoqLC4uwt7eHgQFBUFs"
-    "bCz4+vpCYGAglJaWgk6n0wwPD9OtVYJRTH4sEon+lJeXQ0xMDLOwsrICPT09sLCwMImXX1k/jESqi3NycoBYs1u2vb0dpqensSRr"
-    "64QC+CgtLe0F0UoyPz8PbW1tZDUNnv36hKWDaYiLi3tYVlbGgLRardDY2Eg+KUWQVt59EOWdWq2+4u/vDzs7O9Da2grb29u3EUyr"
-    "E3/dRtVhAIVgcGSRxck3Nzc3YWlpaQ6xGPhOM9dDQ0MV5PwkIyMjFK3PENwHV247NDTEvBBJYmIiDcVC5MHU40FhNBpp6OEQVOb9"
-    "/f1PJpOJuWbPUAkB8KpUKnVcbGxs0PCD496Fra0tZkLpCCVMCIA2dG7HBfkTipTj3gBvb29mgtak4bcQAGdZqzESERFBQxbHvVns"
-    "/ZS0aTAJAfDL3Nyc3QKQnk6VDu6jj4lc+OADrDTJYWFHrM7MzABbp/mnGPNdy8TEhMOCmZmZ2Th9dRpIXC9DapuxJDrW2P3vhUrU"
-    "qVi6xqqrq5kyRsW/r6+PUg5VkDeoVMssqNdQCzEgnpSUlEBUVBSzeWxsDLq7u99ikr4rRC1u8PLyqrFTxbyxSAQFBQWQkpKSbTAY"
-    "sqkWUyDJZDJQKBRkYeZFSKi7wXpM02YhmoUm7Eo0+fn5YI9Ge+IlAES3PQicRtfsLHR2dhL4SrSegW+ATRkZGZrjfkTS0dHBdDBU"
-    "PqkfpD7wpKyvr8Pg4CBDLbrDLQT3ke+G1Sk4aqnq6+spoqkiaNCqldHR0Qy1lB8tFgtD6drampGl9CU++8BVwyrhAxxJb28vgWvA"
-    "h46zqeYxpo8bOKcejErFT9RxXP9+ngeex4KngqPeb3R0tBnPqjovHa4sKHYnOL6+6rTJycluAccVoCYvL88t4LgClOEHkVNwZ33s"
-    "XCbAZr1ezzQE9P3Q1dV1aeC4RjGloudENfWkbA57yhcAV/+wcsmD1EvVsOr588gD8L8D+FeAAQCVQbOZpi8UlAAAAABJRU5ErkJg"
-    "gg==";
-static const char kT81Tp9879_2[] =
-    "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6MzU3RjVGODcyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6MzU3RjVGODYy"
-    "RDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+xGZueQAABGtJ"
-    "REFUeNrsWVtIHFcY/ndVRBFRV0S8CyrxXiXQatKAb0atF9SlTfMgosLSkj6YQtM+ZNOH+hDTpzZCRBGatFClKsWtT8aWkragKF5B"
-    "98G7QtRV6wVdL/3+YXZwk9Rxks3sCvPDz5kzs3P8vjn/+c/3H3Vms5kusunpgptGQCOgEdAIaAQuBIFc+PfwMfgB/ARuh0/CH8Hz"
-    "Xndg7zdFdtZOjmeVaEzR0dF56enpFBcXRwaDgfR6PR0fH3uvr69fmpubuzQ6Olo7MzPzF37bBP9BVQJngG8MDQ2tLywsFIC/NPUg"
-    "geeCZ2dn08LCQo7FYslZXl6+jMefuTWEAP671NTU+rq6uleCf5VFRUVRTU0NZWVl3UL3odtmAODvp6SkfFJeXk46nU66Pz09TSMj"
-    "I7S4uEg7Ozvk7+9PERERlJaWRsnJydKsFBcX86VpaGjIfp6Z8HYx+A8Q47dLS0sl8Ay2o6ODEOM96D6B/wN/fnBwYNjY2Lg8MTHx"
-    "Ib5+eWVlJQUGBgrvFBUV0crKyi2E04DcmnD1DJjy8/PJx8dH6Ozu7lJLSwvZbLZ75pdX+7/wGdzuQPzfaW5u/qa2tlYgwTNRUFDA"
-    "75rkCOhd+PXfCQ8Pv56QkCDd6+zsZPBfm+WLjobt7e0v29vbndYE1k+OXIp15SK+wanSYQgZslqtT4H97jnfb8BM/DI5OSndEMf7"
-    "SC0CV2NiYqQOcjs3Pyoc46exsTGpI473vloEEkNCQqTO0tISNwMKxxgQ3xNMHC9BLQI+Xl5eUmdvb48bm8IxbOJ7UlqVSzSuJLC1"
-    "v78vdTjPwwwKxzCI7wkGuUGiZlKFgBXaximLwN5TOMa7kZGRUmdtbY2bKbUI/DE7O/tiBvlY4Rg3MzIynDIZ7He1CDxmqeAwKFCW"
-    "CLlIow3n3Uri4+MLEhMTX8xkT9TayDiEfh4fH5fulZSUUFhY2BfnIHEvODj4Luun019/fn7+KS6fqSklmnp7e41JSUmCnPD19aXq"
-    "6mrq7u5mEtfEr/k3hzc8GM7S+QZ277yysjLHwqfDw0Pq6ekhsT54+2IO4DjWTUFBQVcyMzMlLcTGJIxGI3/NXIRELnZbQSP5+fkJ"
-    "atRR6Djs5OSEurq6aHV19Vt02+X+ts4FZ6P1EGCNFRUVQtyfNrvd7kRGzvj3DB4KlcvPT9WoBwTwVVVVhBh2etDf30+Dg4PE6hTF"
-    "jXwOtloJ4cepsxHdz9UoaP4XPNvw8DBBYeahFjD19fUZOT3GxsYK8oDD6ujoiHjfQE0sZBvo/9/EmP9VjZr4TPCId9rc3HyG8Ozn"
-    "yUD7FWbkJq6vidomUNxhp+F/iqJvWK1TiTPBQ/8LFdjpDMIplhulpxpvo6iXBd/W1kZbW1u3Aeyxpx1sKQH/wNNO5vIDAgI8DrwS"
-    "AiY+KfA08EoIXD8tsjwFvBICz/l8x9PAKyHQBEHGYAWtMjU1Ra2trW4Hr1QL3eG1AOeSySLmeQu52ZRsZA2ie5Rp/6HRCGgENALu"
-    "tf8EGACEUuJVcQg70AAAAABJRU5ErkJggg==";
-static const char kT81Tp9879_3[] =
-    "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6MTZGNEFBRjQyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6REIxODEyM0My"
-    "RDU1MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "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";
-static const char kT81Tp9879_4[] =
-    "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6REIxODEyMzkyRDU1MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6REIxODEyMzgy"
-    "RDU1MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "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";
-static const char kT81Tp9879_5[] =
-    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6QUY1QTdCNTAyRDU1MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6QUY1QTdCNEYy"
-    "RDU1MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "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"
-    "EAQJ/xVgANeijHZde2cTAAAAAElFTkSuQmCC";
-static const char kT81Tp9879_6[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6N0E0NjNENjYyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6NjAzNkUzRDAy"
-    "RDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+4aEmZgAAAWVJ"
-    "REFUeNpi/P//PwMlgHHwG9DY2FgKpDKBWBGIHwHx9Pr6+g64ApAByBgZNDQ01J0/f/7/379//4MAiL5w4cJ/oHg1XD0uA4CKCs+e"
-    "Pfv/379///fv3/+/v7///969e8F8qCEVIPVMeFyfqa+vz3D48GGGgwcP1n/8+FEQyK4BGsagq6vLAPUWXgNUmZmZGS5evAhiTwXa"
-    "+AFEX7p0iYGJCaxNjpABN4F+ZjAwMACx84AGCINoEB/oDZDYfRDBgk0nULErkLr2/PlzdRsbG5BQHdDfdSAv2drawlw1HWssADV7"
-    "trW1/f/06RM45B8/fvz/z58/YDaIBgUsKHZg6lHSATDOndnY2Pbk5eUxcHNzM3z+/Jmhr69vPVBKC4jVgfg2yGagAf1wfWi2r4HZ"
-    "/OXLl/8gl0C9gwFgetDDwJaHh4cBaAjD1KlTGX79+uUFNGA30UkZ6IUGaPwegibZfTTPTAABBgAh9RPRo/+p5wAAAABJRU5ErkJg"
-    "gg==";
-static const char kT81Tp9879_7[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6NjAzNkUzQ0QyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6NjAzNkUzQ0My"
-    "RDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+qhltlAAAAghJ"
-    "REFUeNrclL2LGkEYxp+Na0TFYFS0SJV0QW0SrCy00CL/glgYLOS6hBQpDKjBay6EQIIcCKKFOcjfoKCCSkBTBBXLNCmM+EVExS/M"
-    "+y53EBcvbj6qDDy778y+89uZeWZGiMfj+JsSi8X26jfwj8v/BbxPekv6RtqRvpLOEonE3Z+TBIWmPNFqtW+8Xi/sdjv0ej2m0yla"
-    "rRYqlQpWq1WEzEkrBT4kWDMcDkOn06HRaGAwGMBms8HlcmE0GiGbzTL0HkG/KJnyid/vB0GRTqdRKpVOaWTBYrF4lslkYDKZ4PF4"
-    "pDwla6gSBCHscDhQq9UwmUxeUtsL0nvS836//6rZbMLpdHJuQAnwNo9MrVaDOnP9o+z7516vB4PBwPEdJcDvy+USm80GZrOZ6w/k"
-    "zlssFsxmM477SoCr7XZ70e124Xa72d0ktUVJj0gJo9EYZWM6nQ7nfuCHeAQYpSkHeIvwtCKRCK9lcjgcwmq1Sj+Zz+col8uce34M"
-    "GCUHk6FQSILV63Xp7fP5IIoi1us12u02CoUCFovFU9oy3V8B92A8wmq1yh0vVCpVQKPRcIzdbpfhkRHs01XHQ8Bnclgul2MAb5dT"
-    "WtPHNM1bFI9JW/n1dQh4EgwG92B0GiTYlVGkwXXrJF7jLMbjMfL5vBx2tBwCnqdSKT5GNy+de/0719ch4LtL/VH5IcAAdl3YOEO7"
-    "S04AAAAASUVORK5CYII=";
-static const char kT81Tp9879_8[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA3hp"
-    "VFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlk"
-    "Ij8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDUuNS1jMDIxIDc5"
-    "LjE1NTc3MiwgMjAxNC8wMS8xMy0xOTo0NDowMCAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9y"
-    "Zy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0"
-    "dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5"
-    "cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9j"
-    "dW1lbnRJRD0ieG1wLmRpZDoxMzAzNWUzOS0wYTkyLTQxMmYtOGRkNC04NGE4MmU2ZThjNGEiIHhtcE1NOkRvY3VtZW50SUQ9Inht"
-    "cC5kaWQ6NjAzNkUzQzkyRDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6NjAzNkUzQzgy"
-    "RDU2MTFFNEI5Q0JGM0NFMTVCQzM4QkQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIENDIDIwMTQgKE1hY2ludG9z"
-    "aCkiPiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDpkYTU1ZjAwNC1hZDI4LTQ1M2QtODkzMC1h"
-    "ZjhjMWFmYTNlNGYiIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6MTMwMzVlMzktMGE5Mi00MTJmLThkZDQtODRhODJlNmU4YzRh"
-    "Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+pL8x6gAAAmdJ"
-    "REFUeNrsVUuIklEUPor4JEhUEvHBhCiCSJso1Fq4kFmFYo6byIUro2YW0W5CXbRrM0m4cRHRxhdaq8mFYOlMtAoRRZN8IRqTSAS+"
-    "kc4VgxyGyd+ZoEUXDudy7vH7/L9zzr00r9cLZ1kej+fUczr85fWf4I+LscZvLqG50e6gXfb5fEP079ACWPDXx5NpFLvoPpPJ9Ov1"
-    "etDpdMDn82E6nUK9XodMJgO1Wi2AOQ+RaLDOF9zi8Xh+p9MJIpEIWq0WlMtlYLPZoFargcSTyaT78PCQ5N5bh8BtsVhAKBRCLBaD"
-    "fD7/EWMf0C5yOJy7drsdzGYztNttN8r29pdcqxb5ilgs3lQqlZDNZgn4c4xdQ9tBIOdgMLgdiURgOByC0WiERY0oddENuVw+3+Ry"
-    "OeICx6Y5hiQvS6USKBQKErpJleACi8Wab/r9PnHfTsj5PhqNgMGYq86mSlDudrvzjUwmI85+Qs51qVQKvV6P7L9QLfJ+pVKZa2wy"
-    "maBarfrJv8UVwYIKieZarfaqRCKBdDpN4q+oEjyezWYEGDQaDbhcLkilUv5ms+nncrnzmTAYDHB0dAQHBwdLNVqFYE+lUm3bbDbA"
-    "IYNisQgbGxvgcDiWksgXJhIJGI/HD7DoX1cl2MMh2t7a2gI6nQ6TyQTi8TjQaDQgLSsQCIBI1Wg0oNPp7C+uizer3kVL4ESiaDRK"
-    "SJ7ima9QKGyiV6H9QHuPwJ+oXHZPiCy/g4fDYXI1PMOzR4uc6FleNLfVal0CxyEi4Dvn9R58Jn2P0wmhUGht8NMkCgSDQeKVi5bb"
-    "Pe8H58XC/v0n86cAAwArZvMfKOtvTAAAAABJRU5ErkJggg==";
-static const char kT81Tp9879_9[] =
-    "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAMAAABEpIrGAAAAQlBMVEUAAAD///+fn5+jo6Ofn5+hoaGgoKChoaGkpKSfn5+hoaHz"
-    "8/P5+fnh4eHn5+fs7OycnJzY2Nj////29vbm5ubi4uJLRAZ7AAAAC3RSTlMAANff5uz6+vz+/rgOgcgAAABYSURBVHhe5dNJEoAg"
-    "DAXRCMQpYVTvf1Vd8qEKD0Cv37Zp+WkqQEQmdSGwXjFpQY51UrQGjnk7of0CkELE8iEItGD3LOAJY7AyuyGwRFQDUcy3oMt8YKYv"
-    "XjR+F8To1Ik8AAAAAElFTkSuQmCC";
-static const char kT81Tp9879_10[] =
-    "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAMAAAC7IEhfAAAAS1BMVEUAAAD///+cnJydnZ2enp6enp6cnJzGxsbPz8/T09PU1NTg"
-    "4ODm5ub////Ozs6enp6goKC4uLja2trd3d3e3t6dnZ3JycnNzc3s7OzP+cYNAAAABnRSTlMAACDy9fZFwU3AAAAAZUlEQVR4Xu3T"
-    "NwKAIBAFUQQlY073P6lrifsLKmmY+rUjusLqwAYFpTSOwd5EkAXQJ1DIoaSG5fq2MaipY2ZNO4PuBp16ZTAkkP8bNjjergxSRXCQ"
-    "VAnsBZVDG0EGQJx6YZWvG3wAnvIe040ttf0AAAAASUVORK5CYII=";
-static const char kT81Tp9879_11[] =
-    "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAAAM1BMVEUAAAD///+cnJycnJycnJzHx8evr6+0tLS3t7e7u7udnZ3U"
-    "1NTa2tq/v7/////Dw8Otra2110fWAAAABHRSTlMAADBXmdqUPgAAAGhJREFUeF7t1DkOgDAMRNHg2FkXuP9psZTWBkWhw79/xTTj"
-    "jsUMvGXAcYAPySCRUlBAG0q0D4DzGLJQF8FcVqTwFEGsSr1kEdBQap8BAwauWuMSQG4FoAduBYDj9kEgpaQAvQl+dvcGbsouKM16"
-    "QRHNAAAAAElFTkSuQmCC";
-static const char kT81Tp9879_12[] =
-    "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAOVBMVEUAAAD///+cnJycnJycnJzNzc35+fnNzc3a2trz8/PKysqc"
-    "nJzW1tb///+7u7u+vr739/fg4ODm5uZ205vtAAAABnRSTlMAAKCw4vw+0M/dAAAAc0lEQVR4Xu3WTQ5AMBRF4aL6X8r+Fyt5EyO9"
-    "ommI3LOAb3zU0NgfAQIECChpjHfqCwQD8gCwGWR6A+tWqVSASdKx2lyugXirvQYkB1oAYDLIngABAgQIBOdSCyC1AHqSngOjkj4L"
-    "eAMKAMB1A95/JAIECByeLksbzo2+iAAAAABJRU5ErkJggg==";
-static const char kT81Tp9879_13[] =
-    "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAP1BMVEUAAAD///+cnJycnJycnJycnJzt7e2zs7O0tLTCwsLHx8em"
-    "pqbz8/P5+fn////X19fa2tq3t7eoqKiurq7Nzc2/ORonAAAABXRSTlMAAGCAsHpe5lYAAACHSURBVHhe7dhBFkQwFAXRNAKg0b3/"
-    "tTL587wccYSqDdx5uU/iMgUAAAAAAAAAAJxV+MheBTSTWq0B7aw2ngwAbP/gvsFAaVVe6RcM+NiWGwFdrzZowDirtdcBAAAAAAAA"
-    "AAAAa3/UJQOsjIGqtBIBhbNyAADqSa1RgKieBbzzOgIAAAAAAADs9lKlO/hBhKgAAAAASUVORK5CYII=";
-static const char kT81Tp9879_14[] =
-    "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAAARVBMVEUAAAD///+cnJycnJycnJycnJydnZ2enp6hoaGioqKoqKis"
-    "rKyxsbG0tLTBwcHNzc3U1NTg4ODk5OTt7e3z8/P5+fn///8n9JkzAAAABXRSTlMAADBgfjRA1L0AAADLSURBVHhe7M4xAQAADAKg"
-    "rX9pY+gBCbgv2wwICAgICAgICAgICAgICAiE3TlJARAGoiAqapzn6f5HFV311vxADFQdoHiZKXfhShcAoDnldgnQXnJH2gAAAOrJ"
-    "t80PUJhKp7T4AVyw+mnVAHpzsoBhlKskwHHJtc8HAAAAAAAAAAAAAAAAAAAAAAAAQDe+DXEAplgAAGVhigHIM9MnAAAAAPZTrhEA"
-    "YfodAMDdrh0IAAAAAAjyt15ghCYIYBfNBQAAAAAAAAAAAAAAABD0ZqAke3ylFwAAAABJRU5ErkJggg==";
-static const char kT81Tp9879_15[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAaVBMVEUAAAD///+cnJycnJycnJycnJygoKCjo6Ofn5+fn5+hoaGe"
-    "np6fn5+fn5+hoaGfn5+enp7CwsKkpKScnJzi4uKfn5+goKChoaHS0tLU1NSenp7l5eXn5+fo6Ojp6ens7Ozz8/P5+fn///8Py4zg"
-    "AAAAE3RSTlMAAAQUHiCnrNnm7PT3+fn6/P3+w74L6wAAAFpJREFUeF6FzVcOgCAQRdGxYAUr9u7+F2nkwYfEhPt58jJDntUfEAXM"
-    "5AOiSqCWAeLpRkJBmhVD81ZraNdFvo29gQv7zQ3dWX5gn3ke4uihkpyI8FaXAKzc8ADuAQsldz+7lgAAAABJRU5ErkJggg==";
-static const char kT81Tp9879_16[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAMAAAC6V+0/AAAARVBMVEUAAAD///+cnJycnJycnJykpKSxsbGioqKtra2fn5+np6ep"
-    "qamenp6cnJykpKSlpaX///+cnJzU1NTe3t7s7Ozu7u6hoaH4ZE+IAAAAEHRSTlMAABBATPPz9fb4+vv8/f39MY6ywgAAAEdJREFU"
-    "eF5jYMQCaCXIwMDMywkDglBBJiYWDhEwEBUQgAkKsrLz8YOBmDBCUAAGuIWoL8jFw4kpyMbMwAAT5IQBXpggnYIOAAGlCH0u5G3F"
-    "AAAAAElFTkSuQmCC";
-static const char kT81Tp9879_17[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAMAAADXqc3KAAAAS1BMVEUAAAD///+cnJycnJycnJy0tLSurq68vLympqa3t7fHx8fB"
-    "wcGfn5+hoaGzs7OwsLCxsbG1tbW2trampqb////r6+vs7Ozu7u7m5uan0oPhAAAAFHRSTlMAACBAWOfr7fDw8fT19fX5+fn5/fvb"
-    "maUAAABNSURBVHhezdA3FoAwDATRRY6ATRTh/iel8ZMocG2m/d2gq9QeABOdlgSI7HiWLmYvkEM/L6X9eIFnbbsbwjqF/AmDJRJI"
-    "TosGqL76Lzxs6gvqsyCQSAAAAABJRU5ErkJggg==";
-static const char kT81Tp9879_18[] =
-    "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAY0lEQVR4nGNgGGjAyMDAYMzAwOBLpv7NLAwMDL7////3gRpECjjL"
-    "yMjIwATlkKoZrocFWYSRkXEWMTr///+fBmOz4JIgFhDtAlyG088FuCyh2AWwaDxLqkaYHopTIpn6BhMAAMF/H0ulfOc0AAAAAElF"
-    "TkSuQmCC";
-struct T81Tp9879Resource { int kind, size; const char* png; };
-static const T81Tp9879Resource kT81Tp9879Resources[] = {
-    {0, 32, kT81Tp9879_0},
-    {0, 40, kT81Tp9879_1},
-    {0, 48, kT81Tp9879_2},
-    {0, 64, kT81Tp9879_3},
-    {0, 96, kT81Tp9879_4},
-    {0, 128, kT81Tp9879_5},
-    {0, 16, kT81Tp9879_6},
-    {0, 20, kT81Tp9879_7},
-    {0, 24, kT81Tp9879_8},
-    {1, 32, kT81Tp9879_9},
-    {1, 40, kT81Tp9879_10},
-    {1, 48, kT81Tp9879_11},
-    {1, 64, kT81Tp9879_12},
-    {1, 96, kT81Tp9879_13},
-    {1, 128, kT81Tp9879_14},
-    {1, 16, kT81Tp9879_15},
-    {1, 20, kT81Tp9879_16},
-    {1, 24, kT81Tp9879_17},
-    {2, 16, kT81Tp9879_18},
-};
-struct T81Tp9879Slot {
-    Image* image = nullptr;
-    IStream* stream = nullptr;
-    int resource = -1;
-    void clear() {
-        delete image; image = nullptr;
-        if (stream) stream->Release();
-        stream = nullptr; resource = -1;
-    }
-};
-// At most one decoded image per button, not one per old DPI or paint.
-static T81Tp9879Slot t81Tp9879Slots[3];
-static void T81TpFreeOriginalArtwork() {
-    for (auto& slot : t81Tp9879Slots) slot.clear();
-}
-static int T81TpSelect9879Resource(int kind, int target) {
-    int selected = -1;
-    for (int i = 0; i < (int)std::size(kT81Tp9879Resources); ++i) {
-        const auto& item = kT81Tp9879Resources[i];
-        if (item.kind != kind) continue;
-        if (selected < 0 ||
-            (kT81Tp9879Resources[selected].size < target
-                ? item.size > kT81Tp9879Resources[selected].size
-                : item.size >= target && item.size < kT81Tp9879Resources[selected].size))
-            selected = i;
-    }
-    return selected;
-}
-static bool T81TpDrawOriginalIcon(Graphics& g, const RECT& cell, int kind) {
-    if (!T81IsTechPreview(taskbarSkin.load()) || kind < 0 || kind >= 3 ||
-        IsRectEmpty(&cell)) return false;
-    const int target = std::max(1, MulDiv(kind == 2 ? 16 : 32, Dpi(), 96));
-    const int resource = T81TpSelect9879Resource(kind, target);
-    if (resource < 0) return false;
-    auto& slot = t81Tp9879Slots[kind];
-    if (slot.resource != resource) {
-        slot.clear(); slot.resource = resource;
-        const auto& item = kT81Tp9879Resources[resource];
-        const auto bytes = DecodeBase64(item.png);
-        if (!bytes.empty()) slot.stream = SHCreateMemStream(bytes.data(), (UINT)bytes.size());
-        if (slot.stream) slot.image = Image::FromStream(slot.stream, FALSE);
-        if (slot.image && (slot.image->GetLastStatus() != Ok ||
-            slot.image->GetWidth() != (UINT)item.size ||
-            slot.image->GetHeight() != (UINT)item.size)) {
-            delete slot.image; slot.image = nullptr;
-        }
-    }
-    if (!slot.image) return false;
-    const auto& item = kT81Tp9879Resources[resource];
-    const int x = cell.left + (cell.right - cell.left - target) / 2;
-    const int y = cell.top + (cell.bottom - cell.top - target) / 2;
-    auto saved = g.Save();
-    g.SetClip(Rect(cell.left, cell.top, cell.right-cell.left, cell.bottom-cell.top),
-              CombineModeIntersect);
-    g.SetInterpolationMode(item.size == target ? InterpolationModeNearestNeighbor
-                                               : InterpolationModeHighQualityBicubic);
-    g.SetPixelOffsetMode(PixelOffsetModeHalf);
-    ImageAttributes attributes;
-    attributes.SetWrapMode(WrapModeTileFlipXY);
-    Status result = g.DrawImage(slot.image, Rect(x,y,target,target), 0,0,
-                                item.size,item.size,UnitPixel,&attributes);
-    g.Restore(saved);
-    return result == Ok;
-}
-// Vector fallback only if an embedded original resource cannot be loaded.
-static void T81TpIcon(Graphics& g, const RECT& cell, int kind) {
+static void T81TpLegacyVectorIcon(Graphics& g, const RECT& cell, int kind) {
     if (IsRectEmpty(&cell)) return;
-    if (T81TpDrawOriginalIcon(g, cell, kind)) return;
     const float u = Dpi() / 96.0f;
     const float w = (kind == 0 ? 22.f : kind == 1 ? 22.f : 16.f) * u;
     const float h = (kind == 0 ? 22.f : kind == 1 ? 17.f : 11.f) * u;
@@ -35410,6 +35004,67 @@ static void T81TpIcon(Graphics& g, const RECT& cell, int kind) {
         g.DrawLine(&dark,x+3*u,y+6*u,x+11*u,y+6*u);
     }
     g.Restore(save);
+}
+// Procedural TP-style replicas, not extracted Windows image resources.
+// The earlier vector renderer is retained only for a GDI+ drawing failure.
+static bool T81TpDrawReplica(Graphics& g, const RECT& cell, int kind) {
+    if (kind < 0 || kind > 2 || IsRectEmpty(&cell)) return false;
+    const float u = Dpi() / 96.f;
+    const float extent = (kind == 2 ? 16.f : 32.f) * u;
+    const float x = cell.left + (cell.right-cell.left-extent)/2.f;
+    const float y = cell.top + (cell.bottom-cell.top-extent)/2.f;
+    auto saved = g.Save();
+    g.SetClip(Rect(cell.left,cell.top,cell.right-cell.left,cell.bottom-cell.top), CombineModeIntersect);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    Status result = Ok;
+    auto check = [&](Status value) { if (value != Ok) result = value; };
+    if (kind == 0) {
+        // 20-DIP footprint: circular lens, diagonal round-ended handle.
+        const float ox = cell.left + ((cell.right-cell.left)-20.f*u)/2.f;
+        const float oy = cell.top + ((cell.bottom-cell.top)-20.f*u)/2.f;
+        Pen rim(Color(135,125,125,125),3.4f*u);
+        Pen light(Color(255,255,255,255),2.3f*u);
+        Pen handleRim(Color(135,125,125,125),4.2f*u);
+        Pen handle(Color(255,255,255,255),3.1f*u);
+        handleRim.SetStartCap(LineCapRound); handleRim.SetEndCap(LineCapRound);
+        handle.SetStartCap(LineCapRound); handle.SetEndCap(LineCapRound);
+        check(g.DrawLine(&handleRim,ox+2*u,oy+18*u,ox+8*u,oy+12*u));
+        check(g.DrawLine(&handle,ox+2*u,oy+18*u,ox+8*u,oy+12*u));
+        check(g.DrawEllipse(&rim,ox+7*u,oy+1*u,11*u,11*u));
+        check(g.DrawEllipse(&light,ox+7*u,oy+1*u,11*u,11*u));
+    } else if (kind == 1) {
+        // Two overlapping window silhouettes, 22 x 17 DIP; no header line.
+        const float ox = cell.left + ((cell.right-cell.left)-22.f*u)/2.f;
+        const float oy = cell.top + ((cell.bottom-cell.top)-17.f*u)/2.f;
+        g.SetSmoothingMode(SmoothingModeNone);
+        SolidBrush rim(Color(255,156,156,156));
+        SolidBrush white(Color(255,255,255,255));
+        SolidBrush topLight(Color(255,236,236,236));
+        SolidBrush sideLight(Color(255,249,249,249));
+        SolidBrush bottomLight(Color(255,249,249,249));
+        auto window = [&](float left, float top) {
+            check(g.FillRectangle(&rim,RectF(left,top,19*u,14*u)));
+            check(g.FillRectangle(&white,RectF(left+u,top+u,17*u,12*u)));
+            check(g.FillRectangle(&topLight,RectF(left+u,top+u,17*u,u)));
+            check(g.FillRectangle(&sideLight,RectF(left+u,top+2*u,u,10*u)));
+            check(g.FillRectangle(&bottomLight,RectF(left+u,top+12*u,17*u,u)));
+        };
+        window(ox+3*u,oy);
+        window(ox,oy+3*u);
+    } else {
+        g.SetSmoothingMode(SmoothingModeNone);
+        SolidBrush paper(Color(255,245,245,245));
+        Pen edge(Color(255,55,55,55),std::max(1.f,u));
+        check(g.FillRectangle(&paper,RectF(x+1*u,y+3*u,14*u,10*u)));
+        check(g.DrawRectangle(&edge,x+1*u,y+3*u,14*u,10*u));
+        check(g.DrawLine(&edge,x+3*u,y+6*u,x+12*u,y+6*u));
+        check(g.DrawLine(&edge,x+3*u,y+9*u,x+10*u,y+9*u));
+    }
+    g.Restore(saved);
+    return result == Ok;
+}
+static void T81TpIcon(Graphics& g, const RECT& cell, int kind) {
+    if (!T81TpDrawReplica(g,cell,kind)) T81TpLegacyVectorIcon(g,cell,kind);
 }
 static void T81TpPaintShell(Graphics& g, const Layout& L) {
     const RECT cells[] = {L.search, L.taskView, L.action};
@@ -41082,12 +40737,22 @@ static bool T81SameEdgeWorkRect(const RECT& screen, const RECT& work,
     else return false;
     return out.left < out.right && out.top < out.bottom;
 }
-static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
+static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
-        autoHideIntegratedBar.load() || s->barDragCandidate ||
+        autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
         s->appbarRegistered || t81ChangingWorkArea || !T81RecoveryReady() ||
         !s->autoHideLiveKnown || !s->nativeHiddenByUs ||
-        !IsExpectedNativeTray(s->native) || IsWindowVisible(s->native)) return;
+        !IsExpectedNativeTray(s->native) || IsWindowVisible(s->native)) return false;
+    RECT native{};
+    if (!GetWindowRect(s->native,&native)) return false;
+    return native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
+        bar.left == mi.rcMonitor.left && bar.right == mi.rcMonitor.right &&
+        bar.top < bar.bottom &&
+        ((native.top == mi.rcMonitor.top && bar.top == mi.rcMonitor.top) ||
+         (native.bottom == mi.rcMonitor.bottom && bar.bottom == mi.rcMonitor.bottom));
+}
+static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
+    if (!T81SameEdgeAlignmentAllowed(mi, bar)) return;
     MONITORINFO current = mi;
     if (t81WorkAreaAdjustment.active &&
         EqualRect(&current.rcWork, &t81WorkAreaAdjustment.applied) &&
@@ -41810,10 +41475,6 @@ void UpdatePlacement() {
             }
         }
     }
-    if (t81WorkAreaAdjustment.active &&
-        (autoHideIntegratedBar.load() || s->barEdgeOverride ||
-         taskbarPlacementMode.load() != 0))
-        RestoreNativeWorkArea();
     const int sourceHeight=full.bottom-full.top;
     const int automaticHeight=T81LegacyAutomaticHeight(
         sourceHeight,Dpi(),taskbarSkin.load(),
@@ -41898,6 +41559,12 @@ void UpdatePlacement() {
     s->verticalSide = vertical ? requested : 0;
     if (groupingEdgeChanged)
         BuildGroups();
+    if (t81WorkAreaAdjustment.active && !T81SameEdgeAlignmentAllowed(mi, full)) {
+        RestoreNativeWorkArea();
+        mi.cbSize = sizeof(mi);
+        if (!GetMonitorInfoW(MonitorFromRect(&full, MONITOR_DEFAULTTONEAREST), &mi))
+            return;
+    }
     ULONGLONG t81ReserveStart = GetTickCount64();
     if (s->privateActive && autoHideIntegratedBar.load())
         RemoveWorkAreaAppBar();
@@ -42215,7 +41882,7 @@ static void DiagStartAllBackVersion() {
 static void LogTaskbarDiagnostics(const wchar_t* reason) {
     if (!s)
         return;
-    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=1.4.0 build=alpha-8656-perf-04-tp81 pid=%lu", reason,
+    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=1.4.0 build=alpha-8656-perf-08-blur pid=%lu", reason,
            GetCurrentProcessId());
     Wh_Log(L"[T81-DIAG] work-area reservation setting=%d appbar-registered=%d",
            reserveWorkArea.load() ? 1 : 0, s && s->appbarRegistered ? 1 : 0);
@@ -49638,10 +49305,14 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 KillTimer(h, TIMER_T81_BLUR_REAPPLY);
                 if (s->barDragBlurSuspended && !s->barDragCandidate)
                     s->barDragBlurSuspended = false;
+                const bool transitionPass = t81BlurTransitionRetries != 0;
+                if (transitionPass) T81ResetExperimentalBlurPolicy(h);
                 T81SetExperimentalBlur(h);
                 for (const auto& mirror : t81Mirrors)
-                    if (mirror.window && IsWindow(mirror.window))
+                    if (mirror.window && IsWindow(mirror.window)) {
+                        if (transitionPass) T81ResetExperimentalBlurPolicy(mirror.window);
                         T81SetExperimentalBlur(mirror.window);
+                    }
                 if (s->preview && IsWindow(s->preview) &&
                     IsWindowVisible(s->preview))
                     T81SetExperimentalBlur(s->preview);
@@ -49654,6 +49325,11 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                     s->perPixelBar, s->barDragBlurSuspended,
                     s->perPixelFrame, (unsigned)EffectiveBarBackgroundOpacity(),
                     taskbarOpacity.load(), T81OsBuild());
+                if (t81BlurTransitionRetries) {
+                    --t81BlurTransitionRetries;
+                    if (t81BlurTransitionRetries)
+                        SetTimer(h, TIMER_T81_BLUR_REAPPLY, 700, nullptr);
+                }
                 return 0;
             }
             if (wp == TIMER_T81_START_RECONCILE) {
@@ -50337,7 +50013,6 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                 InvalidateRect(s->overflowPanel, nullptr, FALSE);
             return 0;
         case WM_UPDATE_SETTINGS:
-            if (!T81IsTechPreview(taskbarSkin.load())) T81TpFreeOriginalArtwork();
             // Tear down the search and join its workers when the current skin
             // does not provide it. Also discard TP-specific catalog/worker
             // state when switching from TP to an ordinary Windows 10 skin.
@@ -50385,16 +50060,24 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             }
             if (!aeroPeek.load())
                 PeekOff(false);
+            // Discard the previous skin's accent policy before configuring
+            // alpha. Reapply after placement and after queued paints settle.
+            t81BlurTransitionRetries = experimentalLiveBlur.load() &&
+                T81SkinWantsLiveBlur(taskbarSkin.load()) && taskbarSkin.load()!=6 ? 2u : 0u;
+            T81ResetExperimentalBlurPolicy(h);
             ConfigureBarAlpha(h, perPixelTaskbar.load());
             for (auto& mirror : t81Mirrors)
                 if (mirror.window && IsWindow(mirror.window)) {
                     mirror.alphaConfigured = false;
                     mirror.alphaFailed = false;
                     mirror.pixelFrame = false;
+                    T81ResetExperimentalBlurPolicy(mirror.window);
                     T81SetExperimentalBlur(mirror.window);
                     InvalidateRect(mirror.window, nullptr, FALSE);
                 }
             UpdatePlacement();
+            T81SetExperimentalBlur(h);
+            SetTimer(h, TIMER_T81_BLUR_REAPPLY, 300, nullptr);
             InvalidateRect(h, nullptr, FALSE);
             return 0;
         case WM_THEMECHANGED:
@@ -51482,117 +51165,15 @@ LRESULT CALLBACK BarProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     }
     return T81BarExceptionFallback(h, m);
 }
-// Diagnostic only: first-chance VEH must never swallow an exception or edit
-// its context. No SEH, heap allocation, symbol lookup, loader calls, UI or
-// Windhawk logging in the handler. A pre-opened append-only file survives a
-// worker exit and avoids depending on Windhawk's logger during a fault.
-static PVOID t81DiagnosticVeh = nullptr;
-static HANDLE t81DiagnosticFile = INVALID_HANDLE_VALUE;
-static ULONG_PTR t81DiagnosticBase = 0, t81DiagnosticEnd = 0;
-static std::atomic<DWORD> t81DiagnosticUiTid{0};
-static volatile LONG t81DiagnosticEnabled = 0, t81DiagnosticInFlight = 0;
-static volatile LONG t81DiagnosticBusy = 0, t81DiagnosticCount = 0;
-static LONG CALLBACK T81DiagnosticException(PEXCEPTION_POINTERS info) {
-    InterlockedIncrement(&t81DiagnosticInFlight);
-    if (!InterlockedCompareExchange(&t81DiagnosticEnabled, 0, 0) ||
-        !info || !info->ExceptionRecord) {
-        InterlockedDecrement(&t81DiagnosticInFlight);
-        return EXCEPTION_CONTINUE_SEARCH;
-    }
-    const EXCEPTION_RECORD* e = info->ExceptionRecord;
-    DWORD code = e->ExceptionCode;
-    ULONG_PTR pc = reinterpret_cast<ULONG_PTR>(e->ExceptionAddress);
-    DWORD tid = GetCurrentThreadId();
-    bool own = pc >= t81DiagnosticBase && pc < t81DiagnosticEnd;
-    bool ui = tid == t81DiagnosticUiTid.load(std::memory_order_relaxed);
-    // Other mods' faults on unrelated threads are out of scope. These are
-    // first-chance observations, not proof that the exception was unhandled.
-    if ((own || ui) && (code == EXCEPTION_ACCESS_VIOLATION ||
-                       code == EXCEPTION_IN_PAGE_ERROR ||
-                       code == EXCEPTION_ILLEGAL_INSTRUCTION ||
-                       code == EXCEPTION_INT_DIVIDE_BY_ZERO) &&
-        InterlockedCompareExchange(&t81DiagnosticBusy, 1, 0) == 0) {
-        if (InterlockedIncrement(&t81DiagnosticCount) <= 8) {
-            char line[320]; unsigned n = 0;
-            auto text = [&](const char* v) { while (*v) line[n++] = *v++; };
-            auto hex = [&](ULONG_PTR v) {
-                text("0x");
-                for (int shift = (int)(sizeof(v) * 8) - 4; shift >= 0; shift -= 4)
-                    line[n++] = "0123456789ABCDEF"[(v >> shift) & 15];
-            };
-            text("T81 FIRST_CHANCE code="); hex(code);
-            text(" pid="); hex(GetCurrentProcessId());
-            text(" tid="); hex(tid);
-            text(" pc="); hex(pc);
-            text(" mod-base="); hex(t81DiagnosticBase);
-            text(" own="); hex(own ? 1 : 0);
-            text(" ui="); hex(ui ? 1 : 0);
-            if ((code == EXCEPTION_ACCESS_VIOLATION ||
-                 code == EXCEPTION_IN_PAGE_ERROR) && e->NumberParameters >= 2) {
-                text(" access="); hex(e->ExceptionInformation[0]);
-                text(" address="); hex(e->ExceptionInformation[1]);
-            }
-            text("\r\n");
-            DWORD written = 0;
-            WriteFile(t81DiagnosticFile, line, n, &written, nullptr);
-        }
-        InterlockedExchange(&t81DiagnosticBusy, 0);
-    }
-    InterlockedDecrement(&t81DiagnosticInFlight);
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-static void T81StartDiagnosticVeh() {
-    if (t81DiagnosticVeh) return;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(reinterpret_cast<void*>(&T81DiagnosticException),
-                      &mbi, sizeof(mbi))) return;
-    auto base = reinterpret_cast<BYTE*>(mbi.AllocationBase);
-    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    auto nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    t81DiagnosticBase = reinterpret_cast<ULONG_PTR>(base);
-    t81DiagnosticEnd = t81DiagnosticBase + nt->OptionalHeader.SizeOfImage;
-    wchar_t folder[MAX_PATH]{}, path[MAX_PATH]{};
-    DWORD length = GetTempPathW((DWORD)std::size(folder), folder);
-    if (!length || length >= std::size(folder)) return;
-    int count = swprintf_s(path, L"%lst81-taskbar-diag-%lu.log", folder,
-                           GetCurrentProcessId());
-    if (count < 0) return;
-    t81DiagnosticFile = CreateFileW(path, FILE_APPEND_DATA,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (t81DiagnosticFile == INVALID_HANDLE_VALUE) return;
-    InterlockedExchange(&t81DiagnosticCount, 0);
-    InterlockedExchange(&t81DiagnosticEnabled, 1);
-    t81DiagnosticVeh = AddVectoredExceptionHandler(0, T81DiagnosticException);
-    if (!t81DiagnosticVeh) {
-        InterlockedExchange(&t81DiagnosticEnabled, 0);
-        CloseHandle(t81DiagnosticFile);
-        t81DiagnosticFile = INVALID_HANDLE_VALUE;
-        return;
-    }
-    Wh_Log(L"[T81-VEH] diagnostic only; first-chance file=%ls base=%p", path, base);
-}
-static void T81StopDiagnosticVeh() {
-    InterlockedExchange(&t81DiagnosticEnabled, 0);
-    if (t81DiagnosticVeh) {
-        RemoveVectoredExceptionHandler(t81DiagnosticVeh);
-        t81DiagnosticVeh = nullptr;
-    }
-    while (InterlockedCompareExchange(&t81DiagnosticInFlight, 0, 0)) Sleep(1);
-    if (t81DiagnosticFile != INVALID_HANDLE_VALUE) {
-        CloseHandle(t81DiagnosticFile);
-        t81DiagnosticFile = INVALID_HANDLE_VALUE;
-    }
-}
 struct T81UiExitDiagnostic {
     T81UiExitDiagnostic() {
-        t81DiagnosticUiTid.store(GetCurrentThreadId());
+
         Wh_Log(L"[T81-WORKER] UI thread entered tid=%lu", GetCurrentThreadId());
     }
     ~T81UiExitDiagnostic() {
         Wh_Log(L"[T81-WORKER] UI thread returned tid=%lu stop-requested=%d",
                GetCurrentThreadId(), quitting.load() ? 1 : 0);
-        t81DiagnosticUiTid.store(0);
+
     }
 };
 DWORD WINAPI UIThread(LPVOID) {
@@ -52020,7 +51601,7 @@ DWORD WINAPI UIThread(LPVOID) {
         RoUninitialize();
     if (SUCCEEDED(com))
         OleUninitialize();
-    T81TpFreeOriginalArtwork();
+
     GdiplusShutdown(token);
     if (setDpi && previousDpi)
         setDpi(previousDpi);
@@ -53572,7 +53153,7 @@ BOOL Wh_ModInit() {
         if (!WhTool_ModInit()) {
             ExitProcess(1);
         }
-        T81StartDiagnosticVeh();
+
         T81InstallClockFrameHook();
 
         IMAGE_DOS_HEADER* dosHeader =
@@ -53597,7 +53178,7 @@ BOOL Wh_ModInit() {
     }
 
     g_isToolModProcessLauncher = true;
-    T81StartDiagnosticVeh();
+
     T81InstallNativeShowHooks();
     T81InstallShellStartHook();
     // Limited CPL redirects run in Explorer. Taskbar state and server remain
@@ -53699,7 +53280,7 @@ void Wh_ModBeforeUninit() {
 void Wh_ModUninit() {
     T81JoinTaskManagerThreads();
     // No diagnostic callback may point into an unloaded mod DLL.
-    T81StopDiagnosticVeh();
+
     if (g_isToolModProcessLauncher)
         return;
     if (t81ClockModule) {
