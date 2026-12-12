@@ -14,13 +14,13 @@
 // @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
 // @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
 // @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
-// @version         1.9
+// @version         2.0
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
 // @homepage        https://www.instagram.com/bitsyflicks/
 // @include         explorer.exe
-// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lgdi32 -lole32 -luuid
+// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lgdi32 -lole32 -lshell32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -151,6 +151,36 @@
   $description:de-DE: Steuert die Weichheit des Leuchteffekts; null deaktiviert ihn.
   $description:it-IT: Controlla la morbidezza del bagliore; zero lo disattiva.
   $description:es-ES: Controla la suavidad del resplandor; cero lo desactiva.
+- glowPulse: false
+  $name: Pulsing Glow
+  $name:pt-PT: Brilho pulsante
+  $name:pt-BR: Brilho pulsante
+  $name:fr-FR: Lueur pulsante
+  $name:de-DE: Pulsierender Leuchteffekt
+  $name:it-IT: Bagliore pulsante
+  $name:es-ES: Resplandor pulsante
+  $description: Makes the glow of the active window softly breathe. Requires Glow Blur above zero.
+  $description:pt-PT: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho superior a zero.
+  $description:pt-BR: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho maior que zero.
+  $description:fr-FR: Fait pulser doucement la lueur de la fenêtre active. Nécessite un flou de la lueur supérieur à zéro.
+  $description:de-DE: Lässt den Leuchteffekt des aktiven Fensters sanft pulsieren. Erfordert eine Weichzeichnung größer als null.
+  $description:it-IT: Fa pulsare dolcemente il bagliore della finestra attiva. Richiede una sfocatura del bagliore maggiore di zero.
+  $description:es-ES: Hace que el resplandor de la ventana activa pulse suavemente. Requiere un desenfoque del resplandor mayor que cero.
+- glowPulseSpeedMs: 3000
+  $name: Pulse Period (ms)
+  $name:pt-PT: Período do pulso (ms)
+  $name:pt-BR: Período do pulso (ms)
+  $name:fr-FR: Période de pulsation (ms)
+  $name:de-DE: Pulsdauer (ms)
+  $name:it-IT: Periodo della pulsazione (ms)
+  $name:es-ES: Periodo del pulso (ms)
+  $description: Duration of one full pulse cycle.
+  $description:pt-PT: Duração de um ciclo completo de pulsação.
+  $description:pt-BR: Duração de um ciclo completo de pulsação.
+  $description:fr-FR: Durée d'un cycle de pulsation complet.
+  $description:de-DE: Dauer eines vollständigen Pulszyklus.
+  $description:it-IT: Durata di un ciclo completo di pulsazione.
+  $description:es-ES: Duración de un ciclo completo de pulsación.
 - gradientStyle: rainbow
   $name: Active Window Color Style
   $name:pt-PT: Estilo de cor da janela ativa
@@ -163,10 +193,32 @@
   - rainbow: Rainbow
   - custom: Custom colors
   - solid: Solid color
+  - sunset: Sunset
+  - ocean: Ocean
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fire
+  - candy: Candy
+  $options:pt-PT:
+  - rainbow: Degradé arco-íris
+  - custom: Degradé com cores personalizadas
+  - solid: Cor sólida
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Néon
+  - fire: Fogo
+  - candy: Algodão doce
   $options:pt-BR:
   - rainbow: Gradiente arco-íris
   - custom: Gradiente com cores personalizadas
   - solid: Cor sólida
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fogo
+  - candy: Algodão-doce
   $description: Choose a rainbow gradient, your own three-color gradient, or a solid color.
   $description:pt-PT: Escolhe um degradé arco-íris, um degradé com três cores personalizadas ou uma cor sólida.
   $description:pt-BR: Escolha um gradiente arco-íris, um gradiente com três cores personalizadas ou uma cor sólida.
@@ -199,10 +251,32 @@
   - solid: Solid color
   - rainbow: Rainbow gradient
   - custom: Custom gradient
+  - sunset: Sunset
+  - ocean: Ocean
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fire
+  - candy: Candy
+  $options:pt-PT:
+  - solid: Cor sólida
+  - rainbow: Degradé arco-íris
+  - custom: Degradé personalizado
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Néon
+  - fire: Fogo
+  - candy: Algodão doce
   $options:pt-BR:
   - solid: Cor sólida
   - rainbow: Gradiente arco-íris
   - custom: Gradiente personalizado
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fogo
+  - candy: Algodão-doce
   $description: Choose a solid color, rainbow gradient, or custom three-color gradient for inactive windows.
   $description:pt-PT: Escolhe uma cor sólida, um degradé arco-íris ou um degradé com três cores personalizadas para janelas inativas.
   $description:pt-BR: Escolha uma cor sólida, um gradiente arco-íris ou um gradiente com três cores personalizadas para janelas inativas.
@@ -227,6 +301,96 @@
   $name:pt-PT: Cor personalizada 3 da janela inativa
   $name:pt-BR: Cor personalizada 3 da janela inativa
   #! $format: colorRgb
+- activeOpacity: 100
+  $name: Active Border Opacity (%)
+  $name:pt-PT: Opacidade do contorno ativo (%)
+  $name:pt-BR: Opacidade da borda ativa (%)
+  $name:fr-FR: Opacité du contour actif (%)
+  $name:de-DE: Deckkraft des aktiven Rahmens (%)
+  $name:it-IT: Opacità del bordo attivo (%)
+  $name:es-ES: Opacidad del borde activo (%)
+  $description: From 0 (invisible) to 100 (fully opaque).
+  $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
+  $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
+  $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
+  $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
+  $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
+  $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
+- inactiveOpacity: 100
+  $name: Inactive Border Opacity (%)
+  $name:pt-PT: Opacidade do contorno inativo (%)
+  $name:pt-BR: Opacidade da borda inativa (%)
+  $name:fr-FR: Opacité du contour inactif (%)
+  $name:de-DE: Deckkraft des inaktiven Rahmens (%)
+  $name:it-IT: Opacità del bordo inattivo (%)
+  $name:es-ES: Opacidad del borde inactivo (%)
+  $description: From 0 (invisible) to 100 (fully opaque).
+  $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
+  $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
+  $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
+  $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
+  $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
+  $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
+- animationReverse: false
+  $name: Reverse Animation Direction
+  $name:pt-PT: Inverter direção da animação
+  $name:pt-BR: Inverter direção da animação
+  $name:fr-FR: Inverser le sens de l'animation
+  $name:de-DE: Animationsrichtung umkehren
+  $name:it-IT: Inverti direzione animazione
+  $name:es-ES: Invertir dirección de la animación
+  $description: Makes the gradient rotate in the opposite direction.
+  $description:pt-PT: Faz o degradé rodar no sentido oposto.
+  $description:pt-BR: Faz o gradiente girar no sentido oposto.
+  $description:fr-FR: Fait tourner le dégradé dans le sens opposé.
+  $description:de-DE: Lässt den Farbverlauf in die entgegengesetzte Richtung rotieren.
+  $description:it-IT: Fa ruotare la sfumatura nella direzione opposta.
+  $description:es-ES: Hace que el degradado gire en sentido contrario.
+- animateInactive: true
+  $name: Animate Inactive Windows
+  $name:pt-PT: Animar janelas inativas
+  $name:pt-BR: Animar janelas inativas
+  $name:fr-FR: Animer les fenêtres inactives
+  $name:de-DE: Inaktive Fenster animieren
+  $name:it-IT: Anima finestre inattive
+  $name:es-ES: Animar ventanas inactivas
+  $description: Turn off to freeze inactive borders and save GPU usage.
+  $description:pt-PT: Desativa para congelar os contornos inativos e poupar GPU.
+  $description:pt-BR: Desative para congelar as bordas inativas e economizar GPU.
+  $description:fr-FR: Désactivez pour figer les contours inactifs et économiser le GPU.
+  $description:de-DE: Ausschalten, um inaktive Rahmen einzufrieren und GPU-Last zu sparen.
+  $description:it-IT: Disattiva per bloccare i bordi inattivi e risparmiare GPU.
+  $description:es-ES: Desactívalo para congelar los bordes inactivos y ahorrar GPU.
+- fadeIn: true
+  $name: Fade-in Effect
+  $name:pt-PT: Efeito de desvanecimento ao aparecer
+  $name:pt-BR: Efeito de surgimento gradual
+  $name:fr-FR: Effet d'apparition en fondu
+  $name:de-DE: Einblendeffekt
+  $name:it-IT: Effetto dissolvenza in entrata
+  $name:es-ES: Efecto de aparición gradual
+  $description: Borders appear smoothly when a window opens or returns.
+  $description:pt-PT: Os contornos surgem suavemente quando uma janela abre ou regressa.
+  $description:pt-BR: As bordas surgem suavemente quando uma janela abre ou volta.
+  $description:fr-FR: Les contours apparaissent en douceur à l'ouverture ou au retour d'une fenêtre.
+  $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
+  $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
+  $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
+- excludedProcesses: [example.exe]
+  $name: Excluded Programs
+  $name:pt-PT: Programas excluídos
+  $name:pt-BR: Programas excluídos
+  $name:fr-FR: Programmes exclus
+  $name:de-DE: Ausgeschlossene Programme
+  $name:it-IT: Programmi esclusi
+  $name:es-ES: Programas excluidos
+  $description: Executable names, for example notepad.exe, that never receive a border.
+  $description:pt-PT: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem contorno.
+  $description:pt-BR: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem borda.
+  $description:fr-FR: Noms d'exécutables, par exemple notepad.exe, qui n'ont jamais de contour.
+  $description:de-DE: Namen von ausführbaren Dateien, zum Beispiel notepad.exe, die nie einen Rahmen erhalten.
+  $description:it-IT: Nomi di eseguibili, ad esempio notepad.exe, che non ricevono mai un bordo.
+  $description:es-ES: Nombres de ejecutables, por ejemplo notepad.exe, que nunca reciben borde.
 */
 // ==/WindhawkModSettings==
 
@@ -242,6 +406,9 @@ transient popup windows remain excluded.
 Use Settings to adjust border thickness, corner radius, gradient speed, frame
 rate, offset, glow, stroke alignment, and line style. Exclusive fullscreen modes
 may bypass desktop overlays.
+Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
+glow, border opacity, a fade-in effect, reversible animation, and a per-program
+exclusion list.
 
 ## Português
 
@@ -258,6 +425,9 @@ das janelas ativas e inativas. Também podes escolher o alinhamento do contorno
 e entre linhas sólidas, tracejadas, pontilhadas, duplas, deslocadas ou de
 largura variável. Os modos de ecrã inteiro exclusivos podem ignorar as
 sobreposições do ambiente de trabalho.
+Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
+Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, animação
+inversível e lista de programas excluídos.
 
 ## Português (Brasil)
 
@@ -271,6 +441,9 @@ espessura, o raio dos cantos, a velocidade do gradiente, a taxa de quadros, o
 deslocamento e o brilho.
 Escolha também o alinhamento, o estilo da linha e as cores sólidas ou em
 gradiente das janelas ativas e inativas.
+Há também predefinições de cor (Pôr do sol, Oceano, Aurora, Neon, Fogo e
+Algodão-doce), brilho pulsante, opacidade, efeito de surgimento gradual,
+animação reversível e lista de programas excluídos.
 
 ## Français
 
@@ -283,6 +456,9 @@ contextuels et les fenêtres utilitaires restent exclus. Les modes plein écran
 exclusifs peuvent contourner les superpositions du bureau.
 Dans les paramètres, réglez l'épaisseur, le rayon des coins, la vitesse du
 dégradé, la fréquence d'images, le décalage et la lueur.
+Sont aussi disponibles : préréglages de couleurs (Coucher de soleil, Océan,
+Aurore, Néon, Feu, Bonbon), lueur pulsante, opacité, apparition en fondu,
+animation inversable et liste de programmes exclus.
 
 ## Deutsch
 
@@ -294,6 +470,9 @@ normal maximierte Fenster, Menüs, Kontextmenüs und Hilfsfenster bleiben
 ausgeschlossen. Exklusive Vollbildmodi können Desktop-Overlays umgehen.
 In den Einstellungen lassen sich Rahmenstärke, Eckenradius, Verlaufsgeschwindigkeit,
 Bildrate, Versatz und Leuchteffekt anpassen.
+Außerdem enthalten: Farbvorgaben (Sonnenuntergang, Ozean, Aurora, Neon, Feuer,
+Zuckerwatte), pulsierender Leuchteffekt, Deckkraft, Einblendeffekt, umkehrbare
+Animation und eine Ausschlussliste für Programme.
 
 ## Italiano
 
@@ -306,6 +485,9 @@ restano esclusi. Le modalità a schermo intero esclusivo possono ignorare le
 sovrapposizioni del desktop.
 Nelle impostazioni puoi regolare spessore, raggio degli angoli, velocità della
 sfumatura, frequenza dei fotogrammi, scostamento e bagliore.
+Sono inclusi anche preset di colore (Tramonto, Oceano, Aurora, Neon, Fuoco,
+Caramella), bagliore pulsante, opacità, dissolvenza in entrata, animazione
+invertibile ed elenco dei programmi esclusi.
 
 ## Español
 
@@ -319,12 +501,16 @@ pueden omitir las superposiciones del escritorio.
 En la configuración puedes ajustar el grosor, el radio de las esquinas, la
 velocidad del degradado, la frecuencia de fotogramas, el desplazamiento y el
 resplandor.
+Incluye además preajustes de color (Atardecer, Océano, Aurora, Neón, Fuego,
+Algodón de azúcar), resplandor pulsante, opacidad, aparición gradual, animación
+invertible y lista de programas excluidos.
 */
 // ==/WindhawkModReadme==
 
 #include <windows.h>
 #include <initguid.h>
 #include <dwmapi.h>
+#include <shellapi.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <d2d1_1.h>
@@ -360,6 +546,14 @@ struct {
     uint32_t inactiveColor1;
     uint32_t inactiveColor2;
     uint32_t inactiveColor3;
+    bool glowPulse;
+    int glowPulseSpeedMs;
+    int activeOpacity;
+    int inactiveOpacity;
+    bool animationReverse;
+    bool animateInactive;
+    bool fadeIn;
+    std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
 std::atomic<HWND> g_overlayWnd{ nullptr };
@@ -381,6 +575,7 @@ struct OverlayWindow {
     HWND zOrderAnchor = nullptr;
     RECT bounds = {};
     bool hasBounds = false;
+    ULONGLONG fadeStart = 0;
     ComPtr<IDXGISwapChain1> swapChain;
     ComPtr<IDCompositionTarget> dcompTarget;
     ComPtr<IDCompositionVisual> dcompVisual;
@@ -415,6 +610,36 @@ D2D1_COLOR_F ColorFromRgb(uint32_t rgb) {
         ((rgb >> 8) & 255) / 255.0f,
         (rgb & 255) / 255.0f,
         1.0f);
+}
+
+// Ready-made palettes. The last color repeats the first so the rotating
+// gradient loops without a visible seam.
+struct ColorPreset {
+    const wchar_t* name;
+    int count;
+    uint32_t colors[6];
+};
+
+const ColorPreset g_colorPresets[] = {
+    {L"sunset", 5, {0xff5f6d, 0xffc371, 0xff3d81, 0x8e2de2, 0xff5f6d}},
+    {L"ocean",  5, {0x00c6ff, 0x0072ff, 0x00e5c3, 0x4a00e0, 0x00c6ff}},
+    {L"aurora", 5, {0x00ff87, 0x00d4ff, 0x7b2ff7, 0xff2fb3, 0x00ff87}},
+    {L"neon",   4, {0xff00ff, 0x00ffff, 0xfff200, 0xff00ff}},
+    {L"fire",   4, {0xff0000, 0xff7a00, 0xffd000, 0xff0000}},
+    {L"candy",  5, {0xff9ad5, 0xc4a1ff, 0x8fe3ff, 0xffd6a5, 0xff9ad5}},
+};
+
+bool GetPresetColors(const std::wstring& name, D2D1_COLOR_F* out, int& count) {
+    for (const auto& preset : g_colorPresets) {
+        if (name == preset.name) {
+            count = preset.count;
+            for (int i = 0; i < preset.count; ++i) {
+                out[i] = ColorFromRgb(preset.colors[i]);
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 uint32_t ParseHexColor(PCWSTR text, uint32_t fallback) {
@@ -541,6 +766,18 @@ bool IsWindowIgnored(HWND hwnd) {
             DWORD size = MAX_PATH;
             if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
                 procPath.resize(size);
+                if (!g_settings.excludedProcesses.empty()) {
+                    size_t slash = procPath.find_last_of(L"\\/");
+                    std::wstring exeName = slash == std::wstring::npos
+                        ? procPath : procPath.substr(slash + 1);
+                    CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
+                    if (std::find(g_settings.excludedProcesses.begin(),
+                                  g_settings.excludedProcesses.end(),
+                                  exeName) != g_settings.excludedProcesses.end()) {
+                        CloseHandle(hProc);
+                        return true;
+                    }
+                }
                 if (procPath.find(L"seelen-ui") != std::wstring::npos ||
                     procPath.find(L"zebar") != std::wstring::npos) {
                     CloseHandle(hProc);
@@ -702,11 +939,42 @@ void DestroyOverlayWindow(OverlayWindow& overlay) {
     }
 }
 
+// When the taskbar is set to auto-hide and the target is a fullscreen window,
+// the overlay (which extends past the monitor edges) must not cover the
+// taskbar's reveal zone, otherwise Windows never shows the taskbar.
+// Returns true while the cursor is on/near the (hidden or visible) taskbar.
+bool ShouldYieldToAutoHideTaskbar(HWND targetWnd) {
+    APPBARDATA abd{sizeof(abd)};
+    if (!(SHAppBarMessage(ABM_GETSTATE, &abd) & ABS_AUTOHIDE)) return false;
+    if (!IsFullscreenWindow(targetWnd)) return false;
+
+    POINT pt;
+    if (!GetCursorPos(&pt)) return false;
+
+    HMONITOR targetMonitor = MonitorFromWindow(targetWnd, MONITOR_DEFAULTTONEAREST);
+    constexpr LONG hotZone = 6;  // px around the taskbar, incl. its hidden sliver
+
+    for (const wchar_t* cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        HWND taskbar = nullptr;
+        while ((taskbar = FindWindowExW(nullptr, taskbar, cls, nullptr)) != nullptr) {
+            if (MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST) != targetMonitor) {
+                continue;
+            }
+            RECT tr;
+            if (!GetWindowRect(taskbar, &tr)) continue;
+            InflateRect(&tr, hotZone, hotZone);
+            if (PtInRect(&tr, pt)) return true;
+        }
+    }
+    return false;
+}
+
 void UpdateOverlayPosition(OverlayWindow& overlay) {
     HWND targetWnd = overlay.targetWnd;
     if (!IsWindow(targetWnd) || !IsWindowVisible(targetWnd) || IsIconic(targetWnd)) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
         overlay.hasBounds = false;
+        overlay.fadeStart = 0;
         return;
     }
 
@@ -715,6 +983,14 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
             targetWnd, DWMWA_CLOAKED, &isCloaked, sizeof(isCloaked))) && isCloaked) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
         overlay.hasBounds = false;
+        overlay.fadeStart = 0;
+        return;
+    }
+
+    if (ShouldYieldToAutoHideTaskbar(targetWnd)) {
+        ShowWindow(overlay.overlayWnd, SW_HIDE);
+        overlay.hasBounds = false;
+        overlay.fadeStart = 0;
         return;
     }
 
@@ -733,6 +1009,7 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
     if (w <= 0 || h <= 0) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
         overlay.hasBounds = false;
+        overlay.fadeStart = 0;
         return;
     }
 
@@ -996,6 +1273,8 @@ void RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     int numColors = ARRAYSIZE(g_activeColors);
     D2D1_COLOR_F customActiveColors[4] = {};
     D2D1_COLOR_F customInactiveColors[4] = {};
+    D2D1_COLOR_F presetColors[6] = {};
+    int presetCount = 0;
 
     if (isActive) {
         if (g_settings.gradientStyle == L"solid") {
@@ -1010,6 +1289,9 @@ void RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
             customActiveColors[3] = customActiveColors[0];
             colors = customActiveColors;
             numColors = ARRAYSIZE(customActiveColors);
+        } else if (GetPresetColors(g_settings.gradientStyle, presetColors, presetCount)) {
+            colors = presetColors;
+            numColors = presetCount;
         }
     } else if (g_settings.inactiveStyle == L"solid") {
         customInactiveColors[0] =
@@ -1024,6 +1306,9 @@ void RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
         customInactiveColors[3] = customInactiveColors[0];
         colors = customInactiveColors;
         numColors = ARRAYSIZE(customInactiveColors);
+    } else if (GetPresetColors(g_settings.inactiveStyle, presetColors, presetCount)) {
+        colors = presetColors;
+        numColors = presetCount;
     }
     std::vector<D2D1_GRADIENT_STOP> stops(numColors);
     for (int i = 0; i < numColors; i++) {
@@ -1046,6 +1331,24 @@ void RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     )) || !brush) {
         g_d2dContext->SetTarget(nullptr);
         return;
+    }
+
+    ULONGLONG nowTick = GetTickCount64();
+    if (!overlay.fadeStart) overlay.fadeStart = nowTick;
+    float fade = 1.0f;
+    if (g_settings.fadeIn) {
+        float t = std::min(1.0f, (float)(nowTick - overlay.fadeStart) / 250.0f);
+        fade = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+    }
+    int opacityPercent = isActive ? g_settings.activeOpacity : g_settings.inactiveOpacity;
+    opacityPercent = std::max(0, std::min(100, opacityPercent));
+    brush->SetOpacity((opacityPercent / 100.0f) * fade);
+
+    float pulseFactor = 1.0f;
+    if (isActive && g_settings.glowPulse && g_settings.glowPulseSpeedMs > 0) {
+        float phase = (float)(nowTick % (ULONGLONG)g_settings.glowPulseSpeedMs) /
+                      (float)g_settings.glowPulseSpeedMs;
+        pulseFactor = 0.35f + 0.65f * (0.5f + 0.5f * sinf(phase * 6.2831853f));
     }
 
     float glowMargin = (g_settings.glowBlur * 2.0f) + 2.0f +
@@ -1084,7 +1387,24 @@ void RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
                         if (SUCCEEDED(blurEffect->SetValue(
                                 D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
                                 g_settings.glowBlur / 2.0f))) {
-                            g_d2dContext->DrawImage(blurEffect.Get());
+                            ComPtr<ID2D1Effect> pulseEffect;
+                            if (pulseFactor < 0.999f &&
+                                SUCCEEDED(g_d2dContext->CreateEffect(
+                                    CLSID_D2D1ColorMatrix, &pulseEffect)) &&
+                                pulseEffect) {
+                                // Identity matrix with the alpha channel scaled.
+                                D2D1_MATRIX_5X4_F matrix = {};
+                                matrix._11 = 1.0f;
+                                matrix._22 = 1.0f;
+                                matrix._33 = 1.0f;
+                                matrix._44 = pulseFactor;
+                                pulseEffect->SetInputEffect(0, blurEffect.Get());
+                                pulseEffect->SetValue(
+                                    D2D1_COLORMATRIX_PROP_COLOR_MATRIX, matrix);
+                                g_d2dContext->DrawImage(pulseEffect.Get());
+                            } else {
+                                g_d2dContext->DrawImage(blurEffect.Get());
+                            }
                         }
                     }
                 }
@@ -1127,7 +1447,8 @@ void RenderAllOverlays() {
     if (g_lastTick > 0 && g_settings.animationDurationMs > 0) {
         float deltaMs = (float)(now - g_lastTick);
         float degreesPerMs = 360.0f / (float)g_settings.animationDurationMs;
-        g_currentAngle -= degreesPerMs * deltaMs;
+        float direction = g_settings.animationReverse ? 1.0f : -1.0f;
+        g_currentAngle += direction * degreesPerMs * deltaMs;
         while (g_currentAngle < 0.0f) g_currentAngle += 360.0f;
         while (g_currentAngle >= 360.0f) g_currentAngle -= 360.0f;
     }
@@ -1137,7 +1458,9 @@ void RenderAllOverlays() {
     for (auto& overlay : g_overlays) {
         if (!g_running) return;
         UpdateOverlayPosition(overlay);
-        RenderFrame(overlay, g_currentAngle, overlay.targetWnd == foregroundWnd);
+        bool isActive = overlay.targetWnd == foregroundWnd;
+        float angle = (isActive || g_settings.animateInactive) ? g_currentAngle : 45.0f;
+        RenderFrame(overlay, angle, isActive);
     }
     if (g_running && g_dcompDevice) {
         g_dcompDevice->Commit();
@@ -1407,6 +1730,26 @@ g_settings.inactiveBorderColor = ParseHexColor(GetStringSetting(L"inactiveBorder
 g_settings.inactiveColor1 = ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xff0000);
 g_settings.inactiveColor2 = ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x00ff00);
 g_settings.inactiveColor3 = ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x0000ff);
+g_settings.glowPulse = Wh_GetIntSetting(L"glowPulse") != 0;
+g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"glowPulseSpeedMs");
+g_settings.activeOpacity = Wh_GetIntSetting(L"activeOpacity");
+g_settings.inactiveOpacity = Wh_GetIntSetting(L"inactiveOpacity");
+g_settings.animationReverse = Wh_GetIntSetting(L"animationReverse") != 0;
+g_settings.animateInactive = Wh_GetIntSetting(L"animateInactive") != 0;
+g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
+g_settings.excludedProcesses.clear();
+for (int i = 0; i < 256; i++) {
+    PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
+    std::wstring name = rawName ? rawName : L"";
+    if (rawName) Wh_FreeStringSetting(rawName);
+    if (name.empty()) break;
+    size_t first = name.find_first_not_of(L" \t\"");
+    size_t last = name.find_last_not_of(L" \t\"");
+    if (first == std::wstring::npos) continue;
+    name = name.substr(first, last - first + 1);
+    CharLowerBuffW(name.data(), (DWORD)name.size());
+    g_settings.excludedProcesses.push_back(name);
+}
 }
 BOOL Wh_ModInit() {
 LoadSettings();
