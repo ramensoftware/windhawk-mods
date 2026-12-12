@@ -1765,7 +1765,8 @@ inline bool Init() {
         return true;
     }
 
-    WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
+    // explorer.exe
+    WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
         {
             {LR"(protected: void __cdecl CTray::_RaiseDesktop(enum RAISEDESKTOPFLAGS))"},
             &RaiseDesktop_Original,
@@ -1774,7 +1775,7 @@ inline bool Init() {
         },
     };
 
-    if (!WindhawkUtils::HookSymbols(hExplorer, symbolHooks, ARRAYSIZE(symbolHooks))) {
+    if (!WindhawkUtils::HookSymbols(hExplorer, explorerExeHooks, ARRAYSIZE(explorerExeHooks))) {
         Wh_Log(L"[win_d] HookSymbols for CTray::_RaiseDesktop failed; hotkey hook inactive");
     } else {
         Wh_Log(L"[win_d] CTray::_RaiseDesktop hook=%p",
@@ -5194,7 +5195,8 @@ inline void HookWin10TraySymbols() {
     HMODULE hExplorer = GetModuleHandleW(nullptr);
     if (!hExplorer) return;
 
-    WindhawkUtils::SYMBOL_HOOK trayHooks[] = {
+    // explorer.exe
+    WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
         {
             {
                 LR"(private: void __cdecl CSecondaryTray::_ResizeAndPositionChildControls(struct tagWINDOWPOS *))",
@@ -5287,7 +5289,7 @@ inline void HookWin10TraySymbols() {
         },
     };
 
-    WindhawkUtils::HookSymbols(hExplorer, trayHooks, ARRAYSIZE(trayHooks));
+    WindhawkUtils::HookSymbols(hExplorer, explorerExeHooks, ARRAYSIZE(explorerExeHooks));
     Wh_Log(L"[sec_tray] Explorer hooks: resize=%p vWndProc=%p toolbarMouse=%p handleMouse=%p calcAnchor=%p getItemRect=%p overflowPos=%p",
            reinterpret_cast<void*>(CSecondaryTray_ResizeChildControls_Orig),
            reinterpret_cast<void*>(CTrayNotify_v_WndProc_Orig),
@@ -6138,7 +6140,8 @@ inline bool HookTwinUiPcShell(HMODULE mod, bool applyNow) {
     }
 
     if (g_os.isWin10) {
-        WindhawkUtils::SYMBOL_HOOK hooks10[] = {
+        // twinui.pcshell.dll
+        WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
             {
                 {LR"(public: bool __cdecl ImmersiveMonitorHelper::ConnectToMonitor(struct IImmersiveMonitor *))"},
                 &ImmersiveMonitorHelper_ConnectToMonitor_Win10_Original,
@@ -6167,12 +6170,13 @@ inline bool HookTwinUiPcShell(HMODULE mod, bool applyNow) {
                 true,
             },
         };
-        if (!WindhawkUtils::HookSymbols(mod, hooks10, ARRAYSIZE(hooks10))) {
+        if (!WindhawkUtils::HookSymbols(mod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks))) {
             Wh_Log(L"HookSymbols (Win10) failed for twinui.pcshell.dll");
             return false;
         }
     } else {
-        WindhawkUtils::SYMBOL_HOOK hooks11[] = {
+        // twinui.pcshell.dll
+        WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
             {
                 {LR"(public: bool __cdecl ImmersiveMonitorHelper::ConnectToMonitor(struct HWND__ *,struct tagPOINT))"},
                 &ImmersiveMonitorHelper_ConnectToMonitor_Win11_Original,
@@ -6201,7 +6205,7 @@ inline bool HookTwinUiPcShell(HMODULE mod, bool applyNow) {
                 true,
             },
         };
-        if (!WindhawkUtils::HookSymbols(mod, hooks11, ARRAYSIZE(hooks11))) {
+        if (!WindhawkUtils::HookSymbols(mod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks))) {
             Wh_Log(L"HookSymbols (Win11) failed for twinui.pcshell.dll");
             return false;
         }
@@ -7529,7 +7533,8 @@ inline bool TryHookTwinuiPcshell(HMODULE twinuiMod, bool applyImmediately) {
 
     bool ok = false;
     if (edm::g_os.isWin11) {
-        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        // twinui.pcshell.dll
+        WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
             {
                 {LR"(public: virtual long __cdecl CVirtualDesktop::IsViewVisible(struct IApplicationView *,int *))"},
                 &CVirtualDesktop_IsViewVisible_Original,
@@ -7592,9 +7597,10 @@ inline bool TryHookTwinuiPcshell(HMODULE twinuiMod, bool applyImmediately) {
                 true,
             },
         };
-        ok = WindhawkUtils::HookSymbols(twinuiMod, hooks, ARRAYSIZE(hooks));
+        ok = WindhawkUtils::HookSymbols(twinuiMod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks));
     } else if (edm::g_os.isWin10) {
-        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        // twinui.pcshell.dll
+        WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
             {
                 {LR"(public: virtual long __cdecl CVirtualDesktop::IsViewVisible(struct IApplicationView *,int *))"},
                 &CVirtualDesktop_IsViewVisible_Original,
@@ -7644,7 +7650,7 @@ inline bool TryHookTwinuiPcshell(HMODULE twinuiMod, bool applyImmediately) {
                 true,
             },
         };
-        ok = WindhawkUtils::HookSymbols(twinuiMod, hooks, ARRAYSIZE(hooks));
+        ok = WindhawkUtils::HookSymbols(twinuiMod, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks));
     }
 
     if (!ok) {
@@ -11417,6 +11423,7 @@ inline std::atomic<bool> g_pinListHooked{false};
 inline bool InitAnimationHooks() {
     HMODULE tv = TaskbarViewModule();
     if (!tv || g_taskbarViewHooked.exchange(true)) return false;
+    // Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK taskbarViewHooks[] = {
         {{L"public: void __cdecl winrt::Taskbar::implementation::TaskListButton::PlayEntranceAnimation(enum winrt::Taskbar::implementation::TaskListButtonEntranceAnimationKind,double,struct winrt::Windows::Foundation::Numerics::float3,class std::chrono::duration<__int64,struct std::ratio<1,10000000> >,bool)"},
          &Entrance_orig, Entrance_hook, true},
@@ -11445,20 +11452,22 @@ inline bool InitPinListHooks() {
     if (g_win10) {
         HMODULE sh = GetModuleHandleW(L"shell32.dll");
         if (!sh || g_pinListHooked.exchange(true)) return false;
-        WindhawkUtils::SYMBOL_HOOK shell32Hooks[] = {
+        // shell32.dll
+        WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
             {{L"public: virtual long __cdecl CPinnedList::GetAppIDForPinnedItem(struct _ITEMIDLIST_ABSOLUTE const *,unsigned short * *)"},
              &pGetAppIDForPinned, nullptr, true},
             {{L"protected: long __cdecl CPinnedList::InternalModify(struct _ITEMIDLIST_ABSOLUTE const *,struct _ITEMIDLIST_ABSOLUTE const *,enum PINNEDLISTMODIFYCALLER,enum PinnedListModifyFlags)"},
              &PinModify_orig, PinModify_hook, true},
         };
-        WindhawkUtils::HookSymbols(sh, shell32Hooks, ARRAYSIZE(shell32Hooks));
+        WindhawkUtils::HookSymbols(sh, shell32DllHooks, ARRAYSIZE(shell32DllHooks));
         Wh_Log(L"-> Pin list (%ls, shell32) %ls",
                FileName(GetCommandLineW()).c_str(), PinModify_orig ? L"monitored" : L"NOT found");
         return PinModify_orig != nullptr;
     }
     HMODULE tw = GetModuleHandleW(L"twinui.pcshell.dll");
     if (!tw || g_pinListHooked.exchange(true)) return false;
-    WindhawkUtils::SYMBOL_HOOK pinListHooks[] = {
+    // twinui.pcshell.dll
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
         {{L"public: virtual long __cdecl CPinnedList::GetAppIDForPinnedItem(struct _ITEMIDLIST const __unaligned *,unsigned short * *)"},
          &pGetAppIDForPinned, nullptr, true},
         {{L"public: virtual long __cdecl CPinnedList::Modify(struct _ITEMIDLIST const __unaligned *,struct _ITEMIDLIST const __unaligned *,enum PINNEDLISTMODIFYCALLER)"},
@@ -11466,7 +11475,7 @@ inline bool InitPinListHooks() {
         {{L"public: virtual long __cdecl winrt::Windows::Internal::Shell::implementation::PinManager::PinItemFromTrustedCaller(struct _ITEMIDLIST const __unaligned *,enum PINNEDLISTMODIFYCALLER)"},
          &PinTrusted_orig, PinTrusted_hook, true},
     };
-    WindhawkUtils::HookSymbols(tw, pinListHooks, ARRAYSIZE(pinListHooks));
+    WindhawkUtils::HookSymbols(tw, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks));
     Wh_Log(L"-> Pin list (%ls) %ls, PinManager %ls",
            FileName(GetCommandLineW()).c_str(),
            PinModify_orig ? L"monitored" : L"NOT found",
@@ -11583,7 +11592,8 @@ inline bool HookWin11(HMODULE tb) {
 }
 
 inline bool HookWin10(HMODULE tb) {
-    WindhawkUtils::SYMBOL_HOOK explorerHooks[] = {
+    // explorer.exe
+    WindhawkUtils::SYMBOL_HOOK explorerExeHooks[] = {
         // required
         {{L"public: virtual unsigned short const * __cdecl CTaskGroup::GetAppID(void)"},
          &pGroupGetAppID},
@@ -11674,7 +11684,7 @@ inline bool HookWin10(HMODULE tb) {
         {{L"public: virtual void __cdecl CTaskListWnd::HandleTaskGroupUnpinned(struct ITaskGroup *,enum HandleTaskGroupUnpinnedFlags)"},
          &UnpinnedEvt_orig, UnpinnedEvt_hook, true},
     };
-    if (!WindhawkUtils::HookSymbols(tb, explorerHooks, ARRAYSIZE(explorerHooks))) return false;
+    if (!WindhawkUtils::HookSymbols(tb, explorerExeHooks, ARRAYSIZE(explorerExeHooks))) return false;
     bool ok = false;
 #if defined(__x86_64__)
     const unsigned char* p = reinterpret_cast<const unsigned char*>(pTaskIndexHitTest);
