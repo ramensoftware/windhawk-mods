@@ -6,7 +6,7 @@
 // @description:es-ES Discos, audio, papelera, red y rendimiento en un panel movible
 // @author          Seryoi
 // @github          https://github.com/Seryoi
-// @version         0.38
+// @version         0.39
 // @include         windhawk.exe
 // @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -luuid -lshell32 -lcomctl32 -lgdi32 -lpdh -lpsapi -loleaut32 -lwbemuuid -lwinmm -liphlpapi -lruntimeobject -lpowrprof
 // ==/WindhawkMod==
@@ -1940,6 +1940,10 @@ DWORD WINAPI MeasureTemperatures(void*) {
         CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER,
                          IID_IWbemLocator, reinterpret_cast<void**>(&locator));
     WindowsCpuClock cpuClock;
+#ifndef _WIN64
+    std::optional<int> cachedGpuTemperature;
+    ULONGLONG nextGpuProbe = 0;
+#endif
     do {
         Temperatures next;
         const auto provider = temperatureProvider.load();
@@ -1983,8 +1987,14 @@ DWORD WINAPI MeasureTemperatures(void*) {
         }
         ReadNvidiaTelemetry(next, provider != TemperatureProvider::off);
 #ifndef _WIN64
-        if (provider != TemperatureProvider::off && !next.gpu)
-            next.gpu = ReadNativeNvidiaTemperature();
+        if (provider != TemperatureProvider::off && !next.gpu) {
+            if (GetTickCount64() >= nextGpuProbe) {
+                cachedGpuTemperature = ReadNativeNvidiaTemperature();
+                nextGpuProbe = GetTickCount64() +
+                               (cachedGpuTemperature ? 60000 : 300000);
+            }
+            next.gpu = cachedGpuTemperature;
+        }
 #endif
         std::lock_guard lock(temperatureMutex);
         if (temperatureProvider.load() == provider)
@@ -3932,14 +3942,18 @@ LRESULT CALLBACK NetworkDetailsProc(HWND hwnd,
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{};
         const auto target = BeginPaint(hwnd, &paint);
-        RECT bounds{};
-        GetClientRect(hwnd, &bounds);
+        RECT physical{};
+        GetClientRect(hwnd, &physical);
+        const RECT bounds{0, 0, 400, 300};
         auto buffer = CreateCompatibleDC(target);
         auto bitmap =
-            buffer ? CreateCompatibleBitmap(target, bounds.right, bounds.bottom)
+            buffer ? CreateCompatibleBitmap(target, physical.right, physical.bottom)
                    : nullptr;
         auto oldBitmap = bitmap ? SelectObject(buffer, bitmap) : nullptr;
         auto dc = bitmap ? buffer : target;
+        const int saved = SaveDC(dc);
+        if (saved)
+            MapPanelDrawing(dc, physical, bounds.right, bounds.bottom);
         FillRect(dc, &bounds, solidBrush);
         auto oldFont = SelectObject(dc, gaugeFont ? gaugeFont : font);
         SetBkMode(dc, TRANSPARENT);
@@ -3950,6 +3964,8 @@ LRESULT CALLBACK NetworkDetailsProc(HWND hwnd,
         SelectObject(dc, oldFont);
         DrawNetwork(dc, bounds);
         DrawNetworkHistory(dc, bounds);
+        if (saved)
+            RestoreDC(dc, saved);
         if (bitmap) {
             BitBlt(target, 0, 0, bounds.right, bounds.bottom, buffer, 0, 0,
                    SRCCOPY);
@@ -3979,8 +3995,8 @@ void ToggleNetworkDetails(HWND source) {
                          &info))
         return;
     const auto work = info.rcWork;
-    const int width = std::min(400, static_cast<int>(work.right - work.left));
-    const int height = std::min(300, static_cast<int>(work.bottom - work.top));
+    const int width = std::min(MulDiv(400, panelDpi, 96), static_cast<int>(work.right - work.left));
+    const int height = std::min(MulDiv(300, panelDpi, 96), static_cast<int>(work.bottom - work.top));
     const int x =
         std::clamp(static_cast<int>(button.left), static_cast<int>(work.left),
                    static_cast<int>(work.right) - width);
@@ -4274,12 +4290,12 @@ void DrawDashboard(HDC dc, const RECT& bounds) {
                   DT_SINGLELINE);
         SelectObject(dc, oldFont);
         POINT previous{};
-        SetViewportOrgEx(
+        OffsetWindowOrgEx(
             dc,
-            std::max(0, static_cast<int>(bounds.right - performanceWidth) / 2),
-            -105, &previous);
+            -std::max(0, static_cast<int>(bounds.right - performanceWidth) / 2),
+            105, &previous);
         DrawProcesses(dc);
-        SetViewportOrgEx(dc, previous.x, previous.y, nullptr);
+        SetWindowOrgEx(dc, previous.x, previous.y, nullptr);
         return;
     }
     if (skin >= Skin::core) {
@@ -5159,9 +5175,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                                        345 + offset};
                 if (showProcesses && PaintTouches(logical, processArea)) {
                     POINT previous{};
-                    SetViewportOrgEx(dc, 0, offset, &previous);
+                    OffsetWindowOrgEx(dc, 0, -offset, &previous);
                     DrawProcesses(dc);
-                    SetViewportOrgEx(dc, previous.x, previous.y, nullptr);
+                    SetWindowOrgEx(dc, previous.x, previous.y, nullptr);
                 }
             }
             if (card == &cards[1] && !card->folded && !allFolded && showWave &&
