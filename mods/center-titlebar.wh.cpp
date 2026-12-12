@@ -37,17 +37,13 @@ The mod downloads the symbols of `uDWM.dll` once to find out which path the
 current build uses. When the mod is enabled, disabled or its settings change,
 it asks DWM to lay out all windows again, so open windows update right away.
 
-# ⚠ Important usage note ⚠ 
+  ## ⚠ Important usage note ⚠ 
   
- In order to use this mod, you must enable Windhawk to inject into system processes in its advanced settings. 
- If you do not do this, it will silently fail to inject. **Changing the Windhawk advanced settings will also 
- affect any other mod you have installed, and may cause instability as any other mod that injects into all 
- processes will now inject into system processes too.** 
+ This mod needs to hook into `dwm.exe` to work. Please navigate to Windhawk's 
+ Settings > Advanced settings > More advanced settings > Process inclusion list, 
+ and make sure that `dwm.exe` is in the list. 
   
- This mod will not work on portable versions of Windhawk because DWM is a protected process and can only be 
- modified by a system account. Since the portable version of Windhawk only runs as administrator under your 
- own user account, it will not have the privilege required to inject into DWM. (You may not be so lucky with 
- forcing the portable version to run as `NT AUTHORITY\SYSTEM` either, as this didn't work in my testing.) 
+ ![Advanced settings screenshot](https://i.imgur.com/LRhREtJ.png) 
 */
 // ==/WindhawkModReadme==
 
@@ -424,7 +420,21 @@ bool HookUdwm() {
 
 BOOL Wh_ModInit() {
     Wh_Log(L">");
-
+  
+    // Skip the event log query unless the previous init is recent. 
+    FILETIME nowFt; 
+    GetSystemTimeAsFileTime(&nowFt); 
+    ULONGLONG now = ((ULONGLONG)nowFt.dwHighDateTime << 32) | nowFt.dwLowDateTime; 
+    ULONGLONG lastInitTime = 0; 
+    Wh_GetBinaryValue(L"lastInitTime", &lastInitTime, sizeof(lastInitTime)); 
+    Wh_SetBinaryValue(L"lastInitTime", &now, sizeof(now)); 
+  
+    constexpr ULONGLONG kOneMinute = 60 * 10000000ULL; 
+    if (now - lastInitTime <= kOneMinute && 
+       HasMultipleDwminitWarningsInLastMinute()) { 
+       Wh_Log(L"Refusing to load: multiple recent Dwminit warnings"); 
+       return FALSE; 
+    } 
     LoadSettings();
 
     // hook DrawTextW
