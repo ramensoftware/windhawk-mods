@@ -6,7 +6,7 @@
 // @description:es-ES Discos, audio, papelera, red y rendimiento en un panel movible
 // @author          Seryoi
 // @github          https://github.com/Seryoi
-// @version         0.34
+// @version         0.36
 // @include         windhawk.exe
 // @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -luuid -lshell32 -lcomctl32 -lgdi32 -lpdh -lpsapi -loleaut32 -lwbemuuid -lwinmm -liphlpapi -lruntimeobject -lpowrprof
 // ==/WindhawkMod==
@@ -1428,6 +1428,66 @@ struct WindowsCpuClock {
     }
 };
 
+#ifndef _WIN64
+std::optional<int> ReadNativeNvidiaTemperature() {
+    wchar_t windows[MAX_PATH];
+    const UINT length = GetWindowsDirectoryW(windows, ARRAYSIZE(windows));
+    if (!length || length >= ARRAYSIZE(windows))
+        return {};
+    const auto executable = std::wstring(windows, length) +
+                            L"\\Sysnative\\nvidia-smi.exe";
+    auto command = L"\"" + executable +
+                   L"\" -i 0 --query-gpu=temperature.gpu --format=csv,noheader,nounits";
+
+    SECURITY_ATTRIBUTES security{sizeof(security), nullptr, TRUE};
+    HANDLE readPipe{}, writePipe{};
+    if (!CreatePipe(&readPipe, &writePipe, &security, 4096))
+        return {};
+    if (!SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0)) {
+        CloseHandle(writePipe);
+        CloseHandle(readPipe);
+        return {};
+    }
+
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    startup.hStdOutput = writePipe;
+    startup.hStdError = writePipe;
+    PROCESS_INFORMATION process{};
+    const BOOL created = CreateProcessW(
+        executable.c_str(), command.data(), nullptr, nullptr, TRUE,
+        CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+    CloseHandle(writePipe);
+
+    std::optional<int> result;
+    if (created) {
+        const HANDLE waits[]{temperatureStop, process.hProcess};
+        if (WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, 1500) ==
+            WAIT_OBJECT_0 + 1) {
+            DWORD exitCode{}, bytes{};
+            char output[128]{};
+            if (GetExitCodeProcess(process.hProcess, &exitCode) &&
+                exitCode == 0 &&
+                ReadFile(readPipe, output, sizeof(output) - 1, &bytes, nullptr)) {
+                std::istringstream input(std::string(output, bytes));
+                input.imbue(std::locale::classic());
+                double temperature{};
+                if (input >> temperature && std::isfinite(temperature) &&
+                    temperature >= 0 && temperature <= 150)
+                    result = static_cast<int>(std::lround(temperature));
+            }
+        } else {
+            TerminateProcess(process.hProcess, 1);
+        }
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+    }
+    CloseHandle(readPipe);
+    return result;
+}
+#endif
 void ReadNvidiaTelemetry(Temperatures& next, bool readTemperature) {
     auto module =
         LoadLibraryExW(L"nvml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -1561,6 +1621,7 @@ void ReadLibreTemperatures(IWbemLocator* locator, Temperatures& next) {
                 }
                 if (needGpu &&
                     (id.starts_with(L"/nvidiagpu/") ||
+                     id.starts_with(L"/gpu-nvidia/") ||
                      id.starts_with(L"/amdgpu/") ||
                      id.starts_with(L"/intelgpu/")) &&
                     name == L"gpu core")
@@ -1709,6 +1770,7 @@ bool ParseLibreLogRows(std::string_view first,
         const bool cpu =
             id.starts_with("/intelcpu/") || id.starts_with("/amdcpu/");
         const bool gpu = id.starts_with("/nvidiagpu/") ||
+                         id.starts_with("/gpu-nvidia/") ||
                          id.starts_with("/amdgpu/") ||
                          id.starts_with("/intelgpu/");
         const bool board = id.starts_with("/lpc/") ||
@@ -1904,6 +1966,10 @@ DWORD WINAPI MeasureTemperatures(void*) {
                                       {L"CPU (Windows)", *mhz});
         }
         ReadNvidiaTelemetry(next, provider != TemperatureProvider::off);
+#ifndef _WIN64
+        if (provider != TemperatureProvider::off && !next.gpu)
+            next.gpu = ReadNativeNvidiaTemperature();
+#endif
         std::lock_guard lock(temperatureMutex);
         if (temperatureProvider.load() == provider)
             measuredTemperatures = std::move(next);
@@ -1950,7 +2016,7 @@ void RefreshDrives(Card& card) {
                     total.QuadPart - std::min(total.QuadPart, free.QuadPart);
                 row.fraction =
                     std::round(100.0 * occupied / total.QuadPart) / 100.0;
-                row.usage = Size(occupied) + L" de " + Size(total.QuadPart);
+                row.usage = Size(occupied) + UiText(L" de ", L" of ") + Size(total.QuadPart);
             }
         }
         if (type == DRIVE_FIXED &&
@@ -3386,7 +3452,7 @@ void RefreshBin(Card& card) {
         return;
     }
     if (UpdateLabel(card.label, (std::to_wstring(info.i64NumItems) +
-                                 L" elementos   ·   " + Size(info.i64Size))
+                                 UiText(L" elementos   ·   ", L" items   ·   ") + Size(info.i64Size))
                                     .c_str()))
         InvalidateCard(card.window, binStatusArea);
     EnableWindow(GetDlgItem(card.window, 32), info.i64NumItems > 0);
@@ -5534,10 +5600,10 @@ bool BeginStartup(HINSTANCE module) {
     return true;
 }
 DWORD WINAPI Run(void*) {
-    cards[0].name = L"Discos";
-    cards[2].name = L"Papelera";
-    cards[3].name = L"Rendimiento";
-    cards[4].name = L"Red";
+    cards[0].name = UiText(L"Discos", L"Drives");
+    cards[2].name = UiText(L"Papelera", L"Recycle Bin");
+    cards[3].name = UiText(L"Rendimiento", L"Performance");
+    cards[4].name = UiText(L"Red", L"Network");
     MSG message{};
     PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
     const bool com =
