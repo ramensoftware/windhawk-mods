@@ -1,0 +1,1852 @@
+// ==WindhawkMod==
+// @id              animated-gradient-borders
+// @name            Animated Gradient Window Borders
+// @name:pt-PT      Contornos Animados de Janelas com Degradé
+// @name:pt-BR      Bordas Animadas com Gradiente para Janelas
+// @name:fr-FR      Bordures animées en dégradé pour fenêtres
+// @name:de-DE      Animierte Farbverlaufsrahmen für Fenster
+// @name:it-IT      Bordi animati con sfumatura per finestre
+// @name:es-ES      Bordes animados con degradado para ventanas
+// @description     Adds animated rainbow-gradient borders to application windows, including fullscreen windows.
+// @description:pt-PT Adiciona contornos animados em degradé arco-íris às janelas de aplicações, incluindo janelas em ecrã inteiro.
+// @description:pt-BR Adiciona bordas animadas com gradiente arco-íris às janelas de aplicativos, incluindo janelas em tela cheia.
+// @description:fr-FR Ajoute des bordures animées en dégradé arc-en-ciel aux fenêtres d'applications, y compris en plein écran.
+// @description:de-DE Fügt animierte Regenbogen-Farbverlaufsrahmen für Anwendungsfenster hinzu, auch im Vollbildmodus.
+// @description:it-IT Aggiunge bordi animati con sfumatura arcobaleno alle finestre delle applicazioni, anche a schermo intero.
+// @description:es-ES Añade bordes animados con degradado arcoíris a las ventanas de las aplicaciones, incluidas las de pantalla completa.
+// @version         2.0
+// @license         MIT
+// @author          amix4all
+// @github          https://github.com/amix4all
+// @homepage        https://www.instagram.com/bitsyflicks/
+// @include         explorer.exe
+// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lgdi32 -lole32 -lshell32 -luuid
+// ==/WindhawkMod==
+
+// ==WindhawkModSettings==
+/*
+- borderWidth: 5
+  $name: Border Width (px)
+  $name:pt-PT: Largura do contorno (px)
+  $name:pt-BR: Largura da borda (px)
+  $name:fr-FR: Largeur du contour (px)
+  $name:de-DE: Rahmenbreite (px)
+  $name:it-IT: Spessore del bordo (px)
+  $name:es-ES: Ancho del borde (px)
+  $description: Sets the thickness of the animated border.
+  $description:pt-PT: Define a espessura do contorno animado.
+  $description:pt-BR: Define a espessura da borda animada.
+  $description:fr-FR: Définit l'épaisseur de la bordure animée.
+  $description:de-DE: Legt die Stärke des animierten Rahmens fest.
+  $description:it-IT: Imposta lo spessore del bordo animato.
+  $description:es-ES: Define el grosor del borde animado.
+- borderOffset: -2
+  $name: Border Offset (px)
+  $name:pt-PT: Deslocamento do contorno (px)
+  $name:pt-BR: Deslocamento da borda (px)
+  $name:fr-FR: Décalage du contour (px)
+  $name:de-DE: Rahmenversatz (px)
+  $name:it-IT: Scostamento del bordo (px)
+  $name:es-ES: Desplazamiento del borde (px)
+  $description: Positive values move the border inward; negative values move it outward.
+  $description:pt-PT: Valores positivos deslocam o contorno para dentro; valores negativos deslocam-no para fora.
+  $description:pt-BR: Valores positivos deslocam a borda para dentro; valores negativos deslocam para fora.
+  $description:fr-FR: Les valeurs positives déplacent la bordure vers l'intérieur ; les valeurs négatives vers l'extérieur.
+  $description:de-DE: Positive Werte verschieben den Rahmen nach innen, negative Werte nach außen.
+  $description:it-IT: I valori positivi spostano il bordo verso l'interno, quelli negativi verso l'esterno.
+  $description:es-ES: Los valores positivos desplazan el borde hacia dentro; los negativos, hacia fuera.
+- borderRadius: 8
+  $name: Corner Radius (px)
+  $name:pt-PT: Raio dos cantos (px)
+  $name:pt-BR: Raio dos cantos (px)
+  $name:fr-FR: Rayon des coins (px)
+  $name:de-DE: Eckenradius (px)
+  $name:it-IT: Raggio degli angoli (px)
+  $name:es-ES: Radio de las esquinas (px)
+  $description: Sets the roundness of the border corners.
+  $description:pt-PT: Define o arredondamento dos cantos do contorno.
+  $description:pt-BR: Define o arredondamento dos cantos da borda.
+  $description:fr-FR: Définit l'arrondi des coins de la bordure.
+  $description:de-DE: Legt die Rundung der Rahmenecken fest.
+  $description:it-IT: Definisce l'arrotondamento degli angoli del bordo.
+  $description:es-ES: Define el redondeo de las esquinas del borde.
+- strokeAlignment: inside
+  $name: Stroke Alignment
+  $name:pt-PT: Alinhamento do contorno
+  $name:pt-BR: Alinhamento da borda
+  $options:
+  - center: Center
+  - inside: Inside
+  - outside: Outside
+  $options:pt-BR:
+  - center: Centralizado
+  - inside: Interno
+  - outside: Externo
+  $description: Choose whether the stroke is centered on, inside, or outside the window outline.
+  $description:pt-PT: Define se o contorno fica centrado, para dentro ou para fora do limite da janela.
+  $description:pt-BR: Define se a borda fica centralizada, para dentro ou para fora do limite da janela.
+- lineStyle: solid
+  $name: Line Style
+  $name:pt-PT: Estilo da linha
+  $name:pt-BR: Estilo da linha
+  $options:
+  - solid: Solid
+  - dashed: Dashed
+  - dotted: Dotted
+  - double: Double
+  - offset: Offset Path
+  - variable: Variable Width
+  $options:pt-BR:
+  - solid: Sólida
+  - dashed: Tracejada
+  - dotted: Pontilhada
+  - double: Dupla
+  - offset: Deslocada
+  - variable: Largura variável
+  $description: Choose a solid, dashed, dotted, double, offset, or variable-width outline.
+  $description:pt-PT: Escolhe uma linha sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
+  $description:pt-BR: Escolha uma borda sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
+- animationDurationMs: 20000
+  $name: Gradient Rotation Duration (ms)
+  $name:pt-PT: Duração da rotação do degradé (ms)
+  $name:pt-BR: Duração da rotação do gradiente (ms)
+  $name:fr-FR: Durée de rotation du dégradé (ms)
+  $name:de-DE: Dauer der Farbverlaufsrotation (ms)
+  $name:it-IT: Durata della rotazione della sfumatura (ms)
+  $name:es-ES: Duración de rotación del degradado (ms)
+  $description: Sets the time for one complete gradient rotation.
+  $description:pt-PT: Define o tempo de uma rotação completa do degradé.
+  $description:pt-BR: Define o tempo de uma rotação completa do gradiente.
+  $description:fr-FR: Définit la durée d'une rotation complète du dégradé.
+  $description:de-DE: Legt die Dauer einer vollständigen Farbverlaufsrotation fest.
+  $description:it-IT: Imposta il tempo necessario per una rotazione completa della sfumatura.
+  $description:es-ES: Define el tiempo que tarda el degradado en completar una rotación.
+- fps: 60
+  $name: Frame Rate (FPS)
+  $name:pt-PT: Taxa de fotogramas (FPS)
+  $name:pt-BR: Taxa de quadros (FPS)
+  $name:fr-FR: Fréquence d'images (FPS)
+  $name:de-DE: Bildrate (FPS)
+  $name:it-IT: Frequenza dei fotogrammi (FPS)
+  $name:es-ES: Frecuencia de fotogramas (FPS)
+  $description: Sets how often the border is redrawn.
+  $description:pt-PT: Define a frequência com que o contorno é redesenhado.
+  $description:pt-BR: Define a frequência com que a borda é redesenhada.
+  $description:fr-FR: Définit la fréquence de redessin de la bordure.
+  $description:de-DE: Legt fest, wie oft der Rahmen neu gezeichnet wird.
+  $description:it-IT: Definisce la frequenza con cui il bordo viene ridisegnato.
+  $description:es-ES: Define la frecuencia con la que se vuelve a dibujar el borde.
+- glowBlur: 6
+  $name: Glow Blur
+  $name:pt-PT: Desfoque do brilho
+  $name:pt-BR: Desfoque do brilho
+  $name:fr-FR: Flou de la lueur
+  $name:de-DE: Weichzeichnung des Leuchteffekts
+  $name:it-IT: Sfocatura del bagliore
+  $name:es-ES: Desenfoque del resplandor
+  $description: Controls the softness of the glow; zero disables it.
+  $description:pt-PT: Controla a suavidade do brilho; zero desativa-o.
+  $description:pt-BR: Controla a suavidade do brilho; zero desativa o efeito.
+  $description:fr-FR: Contrôle la douceur de la lueur ; zéro la désactive.
+  $description:de-DE: Steuert die Weichheit des Leuchteffekts; null deaktiviert ihn.
+  $description:it-IT: Controlla la morbidezza del bagliore; zero lo disattiva.
+  $description:es-ES: Controla la suavidad del resplandor; cero lo desactiva.
+- glowPulse: false
+  $name: Pulsing Glow
+  $name:pt-PT: Brilho pulsante
+  $name:pt-BR: Brilho pulsante
+  $name:fr-FR: Lueur pulsante
+  $name:de-DE: Pulsierender Leuchteffekt
+  $name:it-IT: Bagliore pulsante
+  $name:es-ES: Resplandor pulsante
+  $description: Makes the glow of the active window softly breathe. Requires Glow Blur above zero.
+  $description:pt-PT: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho superior a zero.
+  $description:pt-BR: Faz o brilho da janela ativa pulsar suavemente. Requer desfoque do brilho maior que zero.
+  $description:fr-FR: Fait pulser doucement la lueur de la fenêtre active. Nécessite un flou de la lueur supérieur à zéro.
+  $description:de-DE: Lässt den Leuchteffekt des aktiven Fensters sanft pulsieren. Erfordert eine Weichzeichnung größer als null.
+  $description:it-IT: Fa pulsare dolcemente il bagliore della finestra attiva. Richiede una sfocatura del bagliore maggiore di zero.
+  $description:es-ES: Hace que el resplandor de la ventana activa pulse suavemente. Requiere un desenfoque del resplandor mayor que cero.
+- glowPulseSpeedMs: 3000
+  $name: Pulse Period (ms)
+  $name:pt-PT: Período do pulso (ms)
+  $name:pt-BR: Período do pulso (ms)
+  $name:fr-FR: Période de pulsation (ms)
+  $name:de-DE: Pulsdauer (ms)
+  $name:it-IT: Periodo della pulsazione (ms)
+  $name:es-ES: Periodo del pulso (ms)
+  $description: Duration of one full pulse cycle.
+  $description:pt-PT: Duração de um ciclo completo de pulsação.
+  $description:pt-BR: Duração de um ciclo completo de pulsação.
+  $description:fr-FR: Durée d'un cycle de pulsation complet.
+  $description:de-DE: Dauer eines vollständigen Pulszyklus.
+  $description:it-IT: Durata di un ciclo completo di pulsazione.
+  $description:es-ES: Duración de un ciclo completo de pulsación.
+- gradientStyle: rainbow
+  $name: Active Window Color Style
+  $name:pt-PT: Estilo de cor da janela ativa
+  $name:pt-BR: Estilo de cor da janela ativa
+  $name:fr-FR: Style de couleur de la fenêtre active
+  $name:de-DE: Farbstil für aktives Fenster
+  $name:it-IT: Stile colore della finestra attiva
+  $name:es-ES: Estilo de color de la ventana activa
+  $options:
+  - rainbow: Rainbow
+  - custom: Custom colors
+  - solid: Solid color
+  - sunset: Sunset
+  - ocean: Ocean
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fire
+  - candy: Candy
+  $options:pt-PT:
+  - rainbow: Degradé arco-íris
+  - custom: Degradé com cores personalizadas
+  - solid: Cor sólida
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Néon
+  - fire: Fogo
+  - candy: Algodão doce
+  $options:pt-BR:
+  - rainbow: Gradiente arco-íris
+  - custom: Gradiente com cores personalizadas
+  - solid: Cor sólida
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fogo
+  - candy: Algodão-doce
+  $description: Choose a rainbow gradient, your own three-color gradient, or a solid color.
+  $description:pt-PT: Escolhe um degradé arco-íris, um degradé com três cores personalizadas ou uma cor sólida.
+  $description:pt-BR: Escolha um gradiente arco-íris, um gradiente com três cores personalizadas ou uma cor sólida.
+- activeSolidColor: "#ff0000"
+  $name: Active Window Solid Color
+  $name:pt-PT: Cor sólida da janela ativa
+  $name:pt-BR: Cor sólida da janela ativa
+  $description:pt-BR: Cor usada na janela ativa quando o estilo estiver definido como cor sólida.
+  #! $format: colorRgb
+- activeColor1: "#ff0000"
+  $name: Custom Color 1
+  $name:pt-PT: Cor personalizada 1
+  $name:pt-BR: Cor personalizada 1
+  #! $format: colorRgb
+- activeColor2: "#00ff00"
+  $name: Custom Color 2
+  $name:pt-PT: Cor personalizada 2
+  $name:pt-BR: Cor personalizada 2
+  #! $format: colorRgb
+- activeColor3: "#0000ff"
+  $name: Custom Color 3
+  $name:pt-PT: Cor personalizada 3
+  $name:pt-BR: Cor personalizada 3
+  #! $format: colorRgb
+- inactiveStyle: solid
+  $name: Inactive Window Color Style
+  $name:pt-PT: Estilo de cor da janela inativa
+  $name:pt-BR: Estilo de cor da janela inativa
+  $options:
+  - solid: Solid color
+  - rainbow: Rainbow gradient
+  - custom: Custom gradient
+  - sunset: Sunset
+  - ocean: Ocean
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fire
+  - candy: Candy
+  $options:pt-PT:
+  - solid: Cor sólida
+  - rainbow: Degradé arco-íris
+  - custom: Degradé personalizado
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Néon
+  - fire: Fogo
+  - candy: Algodão doce
+  $options:pt-BR:
+  - solid: Cor sólida
+  - rainbow: Gradiente arco-íris
+  - custom: Gradiente personalizado
+  - sunset: Pôr do sol
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fogo
+  - candy: Algodão-doce
+  $description: Choose a solid color, rainbow gradient, or custom three-color gradient for inactive windows.
+  $description:pt-PT: Escolhe uma cor sólida, um degradé arco-íris ou um degradé com três cores personalizadas para janelas inativas.
+  $description:pt-BR: Escolha uma cor sólida, um gradiente arco-íris ou um gradiente com três cores personalizadas para janelas inativas.
+- inactiveBorderColor: "#6e6e6e"
+  $name: Inactive Window Solid Color
+  $name:pt-PT: Cor sólida da janela inativa
+  $name:pt-BR: Cor sólida da janela inativa
+  $description:pt-BR: Cor usada na janela inativa quando o estilo estiver definido como cor sólida.
+  #! $format: colorRgb
+- inactiveColor1: "#ff0000"
+  $name: Inactive Custom Color 1
+  $name:pt-PT: Cor personalizada 1 da janela inativa
+  $name:pt-BR: Cor personalizada 1 da janela inativa
+  #! $format: colorRgb
+- inactiveColor2: "#00ff00"
+  $name: Inactive Custom Color 2
+  $name:pt-PT: Cor personalizada 2 da janela inativa
+  $name:pt-BR: Cor personalizada 2 da janela inativa
+  #! $format: colorRgb
+- inactiveColor3: "#0000ff"
+  $name: Inactive Custom Color 3
+  $name:pt-PT: Cor personalizada 3 da janela inativa
+  $name:pt-BR: Cor personalizada 3 da janela inativa
+  #! $format: colorRgb
+- activeOpacity: 100
+  $name: Active Border Opacity (%)
+  $name:pt-PT: Opacidade do contorno ativo (%)
+  $name:pt-BR: Opacidade da borda ativa (%)
+  $name:fr-FR: Opacité du contour actif (%)
+  $name:de-DE: Deckkraft des aktiven Rahmens (%)
+  $name:it-IT: Opacità del bordo attivo (%)
+  $name:es-ES: Opacidad del borde activo (%)
+  $description: From 0 (invisible) to 100 (fully opaque).
+  $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
+  $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
+  $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
+  $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
+  $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
+  $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
+- inactiveOpacity: 100
+  $name: Inactive Border Opacity (%)
+  $name:pt-PT: Opacidade do contorno inativo (%)
+  $name:pt-BR: Opacidade da borda inativa (%)
+  $name:fr-FR: Opacité du contour inactif (%)
+  $name:de-DE: Deckkraft des inaktiven Rahmens (%)
+  $name:it-IT: Opacità del bordo inattivo (%)
+  $name:es-ES: Opacidad del borde inactivo (%)
+  $description: From 0 (invisible) to 100 (fully opaque).
+  $description:pt-PT: De 0 (invisível) a 100 (totalmente opaco).
+  $description:pt-BR: De 0 (invisível) a 100 (totalmente opaco).
+  $description:fr-FR: De 0 (invisible) à 100 (totalement opaque).
+  $description:de-DE: Von 0 (unsichtbar) bis 100 (vollständig deckend).
+  $description:it-IT: Da 0 (invisibile) a 100 (completamente opaco).
+  $description:es-ES: De 0 (invisible) a 100 (totalmente opaco).
+- animationReverse: false
+  $name: Reverse Animation Direction
+  $name:pt-PT: Inverter direção da animação
+  $name:pt-BR: Inverter direção da animação
+  $name:fr-FR: Inverser le sens de l'animation
+  $name:de-DE: Animationsrichtung umkehren
+  $name:it-IT: Inverti direzione animazione
+  $name:es-ES: Invertir dirección de la animación
+  $description: Makes the gradient rotate in the opposite direction.
+  $description:pt-PT: Faz o degradé rodar no sentido oposto.
+  $description:pt-BR: Faz o gradiente girar no sentido oposto.
+  $description:fr-FR: Fait tourner le dégradé dans le sens opposé.
+  $description:de-DE: Lässt den Farbverlauf in die entgegengesetzte Richtung rotieren.
+  $description:it-IT: Fa ruotare la sfumatura nella direzione opposta.
+  $description:es-ES: Hace que el degradado gire en sentido contrario.
+- animateInactive: true
+  $name: Animate Inactive Windows
+  $name:pt-PT: Animar janelas inativas
+  $name:pt-BR: Animar janelas inativas
+  $name:fr-FR: Animer les fenêtres inactives
+  $name:de-DE: Inaktive Fenster animieren
+  $name:it-IT: Anima finestre inattive
+  $name:es-ES: Animar ventanas inactivas
+  $description: Turn off to freeze inactive borders and save GPU usage.
+  $description:pt-PT: Desativa para congelar os contornos inativos e poupar GPU.
+  $description:pt-BR: Desative para congelar as bordas inativas e economizar GPU.
+  $description:fr-FR: Désactivez pour figer les contours inactifs et économiser le GPU.
+  $description:de-DE: Ausschalten, um inaktive Rahmen einzufrieren und GPU-Last zu sparen.
+  $description:it-IT: Disattiva per bloccare i bordi inattivi e risparmiare GPU.
+  $description:es-ES: Desactívalo para congelar los bordes inactivos y ahorrar GPU.
+- fadeIn: true
+  $name: Fade-in Effect
+  $name:pt-PT: Efeito de desvanecimento ao aparecer
+  $name:pt-BR: Efeito de surgimento gradual
+  $name:fr-FR: Effet d'apparition en fondu
+  $name:de-DE: Einblendeffekt
+  $name:it-IT: Effetto dissolvenza in entrata
+  $name:es-ES: Efecto de aparición gradual
+  $description: Borders appear smoothly when a window opens or returns.
+  $description:pt-PT: Os contornos surgem suavemente quando uma janela abre ou regressa.
+  $description:pt-BR: As bordas surgem suavemente quando uma janela abre ou volta.
+  $description:fr-FR: Les contours apparaissent en douceur à l'ouverture ou au retour d'une fenêtre.
+  $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
+  $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
+  $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
+- excludedProcesses: [example.exe]
+  $name: Excluded Programs
+  $name:pt-PT: Programas excluídos
+  $name:pt-BR: Programas excluídos
+  $name:fr-FR: Programmes exclus
+  $name:de-DE: Ausgeschlossene Programme
+  $name:it-IT: Programmi esclusi
+  $name:es-ES: Programas excluidos
+  $description: Executable names, for example notepad.exe, that never receive a border.
+  $description:pt-PT: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem contorno.
+  $description:pt-BR: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem borda.
+  $description:fr-FR: Noms d'exécutables, par exemple notepad.exe, qui n'ont jamais de contour.
+  $description:de-DE: Namen von ausführbaren Dateien, zum Beispiel notepad.exe, die nie einen Rahmen erhalten.
+  $description:it-IT: Nomi di eseguibili, ad esempio notepad.exe, che non ricevono mai un bordo.
+  $description:es-ES: Nombres de ejecutables, por ejemplo notepad.exe, que nunca reciben borde.
+*/
+// ==/WindhawkModSettings==
+
+// ==WindhawkModReadme==
+/*
+# Animated Gradient Window Borders
+
+Adds a rounded, animated border around eligible application windows, with
+configurable rainbow, custom-gradient, or solid colors for active and inactive
+windows. Full-monitor and borderless fullscreen windows are supported; ordinary
+maximized windows, menus, context menus, suggestions, tooltips, and other
+transient popup windows remain excluded.
+Use Settings to adjust border thickness, corner radius, gradient speed, frame
+rate, offset, glow, stroke alignment, and line style. Exclusive fullscreen modes
+may bypass desktop overlays.
+Also included: color presets (Sunset, Ocean, Aurora, Neon, Fire, Candy), a pulsing
+glow, border opacity, a fade-in effect, reversible animation, and a per-program
+exclusion list.
+
+## Português
+
+# Contornos Animados de Janelas com Degradé
+
+Adiciona um contorno arredondado com degradé arco-íris animado às janelas de
+aplicações elegíveis. São suportadas janelas que ocupam o monitor inteiro,
+incluindo janelas em ecrã inteiro sem margens; janelas maximizadas normais,
+menus, menus de contexto, sugestões, dicas e outras janelas pop-up transitórias
+continuam excluídos.
+Nas definições, ajusta a espessura, o raio dos cantos, a velocidade do degradé,
+a taxa de fotogramas, o deslocamento, o brilho e as cores sólidas ou em degradé
+das janelas ativas e inativas. Também podes escolher o alinhamento do contorno
+e entre linhas sólidas, tracejadas, pontilhadas, duplas, deslocadas ou de
+largura variável. Os modos de ecrã inteiro exclusivos podem ignorar as
+sobreposições do ambiente de trabalho.
+Inclui ainda predefinições de cor (Pôr do sol, Oceano, Aurora, Néon, Fogo e
+Algodão doce), brilho pulsante, opacidade, efeito de desvanecimento, animação
+inversível e lista de programas excluídos.
+
+## Português (Brasil)
+
+# Bordas Animadas com Gradiente para Janelas
+
+Adiciona bordas arredondadas com gradiente arco-íris animado às janelas de
+aplicativos compatíveis. Janelas sem bordas em tela cheia são compatíveis;
+janelas maximizadas comuns, menus, menus de contexto, sugestões, dicas e outras
+janelas pop-up temporárias continuam excluídas. Nas configurações, ajuste a
+espessura, o raio dos cantos, a velocidade do gradiente, a taxa de quadros, o
+deslocamento e o brilho.
+Escolha também o alinhamento, o estilo da linha e as cores sólidas ou em
+gradiente das janelas ativas e inativas.
+Há também predefinições de cor (Pôr do sol, Oceano, Aurora, Neon, Fogo e
+Algodão-doce), brilho pulsante, opacidade, efeito de surgimento gradual,
+animação reversível e lista de programas excluídos.
+
+## Français
+
+# Bordures animées en dégradé pour fenêtres
+
+Ajoute une bordure arrondie animée en dégradé arc-en-ciel autour des fenêtres
+d'applications prises en charge. Les fenêtres sans bordure occupant tout l'écran
+sont prises en charge ; les fenêtres maximisées ordinaires, les menus, les menus
+contextuels et les fenêtres utilitaires restent exclus. Les modes plein écran
+exclusifs peuvent contourner les superpositions du bureau.
+Dans les paramètres, réglez l'épaisseur, le rayon des coins, la vitesse du
+dégradé, la fréquence d'images, le décalage et la lueur.
+Sont aussi disponibles : préréglages de couleurs (Coucher de soleil, Océan,
+Aurore, Néon, Feu, Bonbon), lueur pulsante, opacité, apparition en fondu,
+animation inversable et liste de programmes exclus.
+
+## Deutsch
+
+# Animierte Farbverlaufsrahmen für Fenster
+
+Fügt einen abgerundeten, animierten Regenbogen-Farbverlaufsrahmen um unterstützte
+Anwendungsfenster hinzu. Randlose Fenster im Vollbildmodus werden unterstützt;
+normal maximierte Fenster, Menüs, Kontextmenüs und Hilfsfenster bleiben
+ausgeschlossen. Exklusive Vollbildmodi können Desktop-Overlays umgehen.
+In den Einstellungen lassen sich Rahmenstärke, Eckenradius, Verlaufsgeschwindigkeit,
+Bildrate, Versatz und Leuchteffekt anpassen.
+Außerdem enthalten: Farbvorgaben (Sonnenuntergang, Ozean, Aurora, Neon, Feuer,
+Zuckerwatte), pulsierender Leuchteffekt, Deckkraft, Einblendeffekt, umkehrbare
+Animation und eine Ausschlussliste für Programme.
+
+## Italiano
+
+# Bordi animati con sfumatura per finestre
+
+Aggiunge un bordo arrotondato animato con sfumatura arcobaleno alle finestre
+supportate. Sono supportate le finestre senza bordi a schermo intero; le normali
+finestre massimizzate, i menu, i menu contestuali e le finestre di utilità
+restano esclusi. Le modalità a schermo intero esclusivo possono ignorare le
+sovrapposizioni del desktop.
+Nelle impostazioni puoi regolare spessore, raggio degli angoli, velocità della
+sfumatura, frequenza dei fotogrammi, scostamento e bagliore.
+Sono inclusi anche preset di colore (Tramonto, Oceano, Aurora, Neon, Fuoco,
+Caramella), bagliore pulsante, opacità, dissolvenza in entrata, animazione
+invertibile ed elenco dei programmi esclusi.
+
+## Español
+
+# Bordes animados con degradado para ventanas
+
+Añade un borde redondeado animado con degradado arcoíris a las ventanas de
+aplicaciones compatibles. Se admiten ventanas sin bordes a pantalla completa;
+las ventanas maximizadas normales, los menús, los menús contextuales y las
+ventanas auxiliares siguen excluidos. Los modos de pantalla completa exclusiva
+pueden omitir las superposiciones del escritorio.
+En la configuración puedes ajustar el grosor, el radio de las esquinas, la
+velocidad del degradado, la frecuencia de fotogramas, el desplazamiento y el
+resplandor.
+Incluye además preajustes de color (Atardecer, Océano, Aurora, Neón, Fuego,
+Algodón de azúcar), resplandor pulsante, opacidad, aparición gradual, animación
+invertible y lista de programas excluidos.
+*/
+// ==/WindhawkModReadme==
+
+#include <windows.h>
+#include <initguid.h>
+#include <dwmapi.h>
+#include <shellapi.h>
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <d2d1_1.h>
+#include <d2d1effects.h>
+#include <dcomp.h>
+#include <wrl/client.h>
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <utility>
+#include <vector>
+#include <string>
+#include <cstdint>
+
+using Microsoft::WRL::ComPtr;
+
+struct {
+    int borderWidth;
+    int borderOffset;
+    int borderRadius;
+    std::wstring strokeAlignment;
+    std::wstring lineStyle;
+    int animationDurationMs;
+    int fps;
+    float glowBlur;
+    std::wstring gradientStyle;
+    uint32_t activeSolidColor;
+    uint32_t activeColor1;
+    uint32_t activeColor2;
+    uint32_t activeColor3;
+    std::wstring inactiveStyle;
+    uint32_t inactiveBorderColor;
+    uint32_t inactiveColor1;
+    uint32_t inactiveColor2;
+    uint32_t inactiveColor3;
+    bool glowPulse;
+    int glowPulseSpeedMs;
+    int activeOpacity;
+    int inactiveOpacity;
+    bool animationReverse;
+    bool animateInactive;
+    bool fadeIn;
+    std::vector<std::wstring> excludedProcesses;
+} g_settings;
+
+std::atomic<HWND> g_overlayWnd{ nullptr };
+std::atomic<bool> g_syncMessageQueued{ false };
+std::atomic<ULONGLONG> g_lastLocationSync{ 0 };
+HWINEVENTHOOK g_winEventHooks[4] = {};
+HANDLE g_workerThread = nullptr;
+DWORD g_workerThreadId = 0;
+HANDLE g_lifecycleEvent = nullptr;
+HANDLE g_workerLifecycleEvent = nullptr;
+HMODULE g_workerModulePin = nullptr;
+std::atomic<bool> g_running{ false };
+float g_currentAngle = 45.0f;
+ULONGLONG g_lastTick = 0;
+
+struct OverlayWindow {
+    HWND targetWnd = nullptr;
+    HWND overlayWnd = nullptr;
+    HWND zOrderAnchor = nullptr;
+    RECT bounds = {};
+    bool hasBounds = false;
+    ULONGLONG fadeStart = 0;
+    ComPtr<IDXGISwapChain1> swapChain;
+    ComPtr<IDCompositionTarget> dcompTarget;
+    ComPtr<IDCompositionVisual> dcompVisual;
+};
+
+std::vector<OverlayWindow> g_overlays;
+
+ComPtr<ID3D11Device> g_d3dDevice;
+ComPtr<IDXGIDevice> g_dxgiDevice;
+ComPtr<ID2D1Factory1> g_d2dFactory;
+ComPtr<ID2D1StrokeStyle> g_dashedStrokeStyle;
+ComPtr<ID2D1StrokeStyle> g_dottedStrokeStyle;
+ComPtr<ID2D1Device> g_d2dDevice;
+ComPtr<ID2D1DeviceContext> g_d2dContext;
+ComPtr<IDXGIFactory2> g_dxgiFactory;
+ComPtr<IDCompositionDevice> g_dcompDevice;
+
+const D2D1_COLOR_F g_activeColors[] = {
+    {1.0f, 0.0f, 0.0f, 1.0f},   // #ff0000
+    {1.0f, 0.5f, 0.0f, 1.0f},   // #ff8000
+    {1.0f, 1.0f, 0.0f, 1.0f},   // #ffff00
+    {0.0f, 1.0f, 0.0f, 1.0f},   // #00ff00
+    {0.0f, 1.0f, 1.0f, 1.0f},   // #00ffff
+    {0.0f, 0.0f, 1.0f, 1.0f},   // #0000ff
+    {0.5f, 0.0f, 1.0f, 1.0f},   // #8000ff
+    {1.0f, 0.0f, 0.0f, 1.0f}    // #ff0000
+};
+
+D2D1_COLOR_F ColorFromRgb(uint32_t rgb) {
+    return D2D1::ColorF(
+        ((rgb >> 16) & 255) / 255.0f,
+        ((rgb >> 8) & 255) / 255.0f,
+        (rgb & 255) / 255.0f,
+        1.0f);
+}
+
+// Ready-made palettes. The last color repeats the first so the rotating
+// gradient loops without a visible seam.
+struct ColorPreset {
+    const wchar_t* name;
+    int count;
+    uint32_t colors[6];
+};
+
+const ColorPreset g_colorPresets[] = {
+    {L"sunset", 5, {0xff5f6d, 0xffc371, 0xff3d81, 0x8e2de2, 0xff5f6d}},
+    {L"ocean",  5, {0x00c6ff, 0x0072ff, 0x00e5c3, 0x4a00e0, 0x00c6ff}},
+    {L"aurora", 5, {0x00ff87, 0x00d4ff, 0x7b2ff7, 0xff2fb3, 0x00ff87}},
+    {L"neon",   4, {0xff00ff, 0x00ffff, 0xfff200, 0xff00ff}},
+    {L"fire",   4, {0xff0000, 0xff7a00, 0xffd000, 0xff0000}},
+    {L"candy",  5, {0xff9ad5, 0xc4a1ff, 0x8fe3ff, 0xffd6a5, 0xff9ad5}},
+};
+
+bool GetPresetColors(const std::wstring& name, D2D1_COLOR_F* out, int& count) {
+    for (const auto& preset : g_colorPresets) {
+        if (name == preset.name) {
+            count = preset.count;
+            for (int i = 0; i < preset.count; ++i) {
+                out[i] = ColorFromRgb(preset.colors[i]);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+uint32_t ParseHexColor(PCWSTR text, uint32_t fallback) {
+    if (!text) return fallback;
+    if (*text == L'#') ++text;
+    if (lstrlenW(text) != 6) return fallback;
+
+    uint32_t value = 0;
+    for (int i = 0; i < 6; ++i) {
+        wchar_t ch = text[i];
+        unsigned digit;
+        if (ch >= L'0' && ch <= L'9') digit = ch - L'0';
+        else if (ch >= L'a' && ch <= L'f') digit = ch - L'a' + 10;
+        else if (ch >= L'A' && ch <= L'F') digit = ch - L'A' + 10;
+        else return fallback;
+        value = (value << 4) | digit;
+    }
+    return value;
+}
+
+std::wstring GetStringSetting(PCWSTR name) {
+    PCWSTR value = Wh_GetStringSetting(name);
+    std::wstring result = value ? value : L"";
+    if (value) Wh_FreeStringSetting(value);
+    return result;
+}
+
+bool IsFullscreenWindow(HWND hwnd) {
+    RECT windowRect{};
+    if (FAILED(DwmGetWindowAttribute(
+            hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &windowRect, sizeof(windowRect))) &&
+        !GetWindowRect(hwnd, &windowRect)) {
+        return false;
+    }
+
+    HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO monitorInfo{sizeof(monitorInfo)};
+    if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo)) {
+        return false;
+    }
+
+    constexpr LONG tolerance = 2;
+    return windowRect.left <= monitorInfo.rcMonitor.left + tolerance &&
+           windowRect.top <= monitorInfo.rcMonitor.top + tolerance &&
+           windowRect.right >= monitorInfo.rcMonitor.right - tolerance &&
+           windowRect.bottom >= monitorInfo.rcMonitor.bottom - tolerance;
+}
+
+bool IsWindowIgnored(HWND hwnd) {
+    if (!hwnd || hwnd == g_overlayWnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
+
+    bool fullscreenChecked = false;
+    bool fullscreen = false;
+    auto isFullscreen = [&]() {
+        if (!fullscreenChecked) {
+            fullscreen = IsFullscreenWindow(hwnd);
+            fullscreenChecked = true;
+        }
+        return fullscreen;
+    };
+
+    WINDOWPLACEMENT wp = { sizeof(WINDOWPLACEMENT) };
+    if (GetWindowPlacement(hwnd, &wp) && wp.showCmd == SW_SHOWMAXIMIZED &&
+        !isFullscreen()) {
+        return true;
+    }
+
+    BOOL isCloaked = FALSE;
+    DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &isCloaked, sizeof(isCloaked));
+    if (isCloaked) return true;
+
+    LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+    LONG exStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
+    if ((exStyle & WS_EX_TOOLWINDOW) || (style & WS_CHILD)) {
+        return true;
+    }
+
+    // Ignore transient owned popups while retaining borderless fullscreen apps.
+    if (GetWindow(hwnd, GW_OWNER) && !isFullscreen()) {
+        return true;
+    }
+
+    if ((exStyle & WS_EX_NOACTIVATE) && !isFullscreen()) {
+        return true;
+    }
+
+    if ((style & WS_POPUP) && !(exStyle & WS_EX_APPWINDOW) &&
+        !isFullscreen()) {
+        return true;
+    }
+
+    std::wstring className(256, L'\0');
+    int classLen = GetClassNameW(hwnd, className.data(), 256);
+    className.resize(classLen);
+
+    if (className == L"Windows.UI.Core.CoreWindow" ||
+        className == L"XamlExplorerHostIslandWindow" ||
+        className == L"Xaml_WindowedPopupClass" ||
+        className == L"#32768" ||
+        className == L"Progman" ||
+        className == L"WorkerW" ||
+        className == L"Shell_TrayWnd" ||
+        className == L"Shell_SecondaryTrayWnd" ||
+        className == L"TopLevelWindowForOverflowXamlIsland") {
+        return true;
+    }
+
+    std::wstring title(256, L'\0');
+    int titleLen = GetWindowTextW(hwnd, title.data(), 256);
+    title.resize(titleLen);
+
+    if (title.find(L"komorebi-bar") != std::wstring::npos ||
+        title.find(L"keyviz") != std::wstring::npos ||
+        title.find(L"Picture-in-Picture") != std::wstring::npos) {
+        return true;
+    }
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != 0) {
+        HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (hProc) {
+            std::wstring procPath(MAX_PATH, L'\0');
+            DWORD size = MAX_PATH;
+            if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
+                procPath.resize(size);
+                if (!g_settings.excludedProcesses.empty()) {
+                    size_t slash = procPath.find_last_of(L"\\/");
+                    std::wstring exeName = slash == std::wstring::npos
+                        ? procPath : procPath.substr(slash + 1);
+                    CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
+                    if (std::find(g_settings.excludedProcesses.begin(),
+                                  g_settings.excludedProcesses.end(),
+                                  exeName) != g_settings.excludedProcesses.end()) {
+                        CloseHandle(hProc);
+                        return true;
+                    }
+                }
+                if (procPath.find(L"seelen-ui") != std::wstring::npos ||
+                    procPath.find(L"zebar") != std::wstring::npos) {
+                    CloseHandle(hProc);
+                    return true;
+                }
+            }
+            CloseHandle(hProc);
+        }
+    }
+
+    return false;
+}
+
+const wchar_t g_overlayProperty[] = L"AnimatedGradientBordersOverlay";
+std::wstring g_overlayClassName;
+HMODULE g_modInstance = nullptr;
+
+bool IsOverlayWindow(HWND hwnd) {
+    return hwnd && GetPropW(hwnd, g_overlayProperty) != nullptr;
+}
+
+float GetStrokeExteriorMargin() {
+    float width = (float)std::max(0, g_settings.borderWidth);
+    if (g_settings.lineStyle == L"offset" ||
+        g_settings.strokeAlignment == L"inside") {
+        return 0.0f;
+    }
+
+    float extent = g_settings.strokeAlignment == L"outside"
+        ? width
+        : width / 2.0f;
+    if (g_settings.lineStyle == L"variable") {
+        extent *= 1.35f;
+    }
+    return extent;
+}
+
+HRESULT InitDirect2D() {
+    D3D_FEATURE_LEVEL featureLevels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
+    HRESULT hr = D3D11CreateDevice(
+        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+        D3D11_CREATE_DEVICE_BGRA_SUPPORT, featureLevels, ARRAYSIZE(featureLevels),
+        D3D11_SDK_VERSION, &g_d3dDevice, nullptr, nullptr
+    );
+    if (FAILED(hr)) return hr;
+
+    hr = g_d3dDevice.As(&g_dxgiDevice);
+    if (FAILED(hr)) return hr;
+
+    hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), nullptr, &g_d2dFactory);
+    if (FAILED(hr)) return hr;
+
+    D2D1_STROKE_STYLE_PROPERTIES strokeProperties = {};
+    strokeProperties.startCap = D2D1_CAP_STYLE_ROUND;
+    strokeProperties.endCap = D2D1_CAP_STYLE_ROUND;
+    strokeProperties.dashCap = D2D1_CAP_STYLE_ROUND;
+    strokeProperties.lineJoin = D2D1_LINE_JOIN_ROUND;
+    strokeProperties.miterLimit = 10.0f;
+    strokeProperties.dashStyle = D2D1_DASH_STYLE_DASH;
+    hr = g_d2dFactory->CreateStrokeStyle(
+        strokeProperties, nullptr, 0, &g_dashedStrokeStyle);
+    if (FAILED(hr)) return hr;
+    strokeProperties.dashStyle = D2D1_DASH_STYLE_DOT;
+    hr = g_d2dFactory->CreateStrokeStyle(
+        strokeProperties, nullptr, 0, &g_dottedStrokeStyle);
+    if (FAILED(hr)) return hr;
+
+    hr = g_d2dFactory->CreateDevice(g_dxgiDevice.Get(), &g_d2dDevice);
+    if (FAILED(hr)) return hr;
+
+    hr = g_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &g_d2dContext);
+    if (FAILED(hr)) return hr;
+
+    g_d2dContext->SetUnitMode(D2D1_UNIT_MODE_PIXELS);
+
+    ComPtr<IDXGIAdapter> dxgiAdapter;
+    hr = g_dxgiDevice->GetAdapter(&dxgiAdapter);
+    if (FAILED(hr)) return hr;
+
+    hr = dxgiAdapter->GetParent(__uuidof(IDXGIFactory2), &g_dxgiFactory);
+    if (FAILED(hr)) return hr;
+
+    hr = DCompositionCreateDevice(g_dxgiDevice.Get(), __uuidof(IDCompositionDevice), &g_dcompDevice);
+    if (FAILED(hr)) return hr;
+
+    return S_OK;
+}
+
+HRESULT CreateOverlayWindow(HWND targetWnd, OverlayWindow& overlay) {
+    overlay.targetWnd = targetWnd;
+    overlay.overlayWnd = CreateWindowExW(
+        WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        g_overlayClassName.c_str(), L"", WS_POPUP,
+        0, 0, 100, 100, nullptr, nullptr, g_modInstance, nullptr
+    );
+    if (!overlay.overlayWnd) {
+        return HRESULT_FROM_WIN32(GetLastError());
+    }
+
+    if (!SetPropW(overlay.overlayWnd, g_overlayProperty, overlay.overlayWnd)) {
+        HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
+        DestroyWindow(overlay.overlayWnd);
+        overlay.overlayWnd = nullptr;
+        return hr;
+    }
+
+    DXGI_SWAP_CHAIN_DESC1 scDesc = {};
+    scDesc.Width = 100;
+    scDesc.Height = 100;
+    scDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    scDesc.SampleDesc.Count = 1;
+    scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    scDesc.BufferCount = 2;
+    scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    scDesc.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
+
+    HRESULT hr = g_dxgiFactory->CreateSwapChainForComposition(
+        g_d3dDevice.Get(), &scDesc, nullptr, &overlay.swapChain
+    );
+    if (SUCCEEDED(hr)) {
+        hr = g_dcompDevice->CreateTargetForHwnd(overlay.overlayWnd, TRUE, &overlay.dcompTarget);
+    }
+    if (SUCCEEDED(hr)) {
+        hr = g_dcompDevice->CreateVisual(&overlay.dcompVisual);
+    }
+    if (SUCCEEDED(hr)) {
+        hr = overlay.dcompVisual->SetContent(overlay.swapChain.Get());
+    }
+    if (SUCCEEDED(hr)) {
+        hr = overlay.dcompTarget->SetRoot(overlay.dcompVisual.Get());
+    }
+    if (SUCCEEDED(hr)) {
+        hr = g_dcompDevice->Commit();
+    }
+
+    if (FAILED(hr)) {
+        overlay.dcompTarget.Reset();
+        overlay.dcompVisual.Reset();
+        overlay.swapChain.Reset();
+        RemovePropW(overlay.overlayWnd, g_overlayProperty);
+        DestroyWindow(overlay.overlayWnd);
+        overlay.overlayWnd = nullptr;
+    }
+
+    return hr;
+}
+
+void DestroyOverlayWindow(OverlayWindow& overlay) {
+    if (overlay.overlayWnd) {
+        ShowWindow(overlay.overlayWnd, SW_HIDE);
+        RemovePropW(overlay.overlayWnd, g_overlayProperty);
+    }
+    overlay.dcompTarget.Reset();
+    overlay.dcompVisual.Reset();
+    overlay.swapChain.Reset();
+    if (overlay.overlayWnd) {
+        DestroyWindow(overlay.overlayWnd);
+        overlay.overlayWnd = nullptr;
+    }
+}
+
+// When the taskbar is set to auto-hide and the target is a fullscreen window,
+// the overlay (which extends past the monitor edges) must not cover the
+// taskbar's reveal zone, otherwise Windows never shows the taskbar.
+// Returns true while the cursor is on/near the (hidden or visible) taskbar.
+bool ShouldYieldToAutoHideTaskbar(HWND targetWnd) {
+    APPBARDATA abd{sizeof(abd)};
+    if (!(SHAppBarMessage(ABM_GETSTATE, &abd) & ABS_AUTOHIDE)) return false;
+    if (!IsFullscreenWindow(targetWnd)) return false;
+
+    POINT pt;
+    if (!GetCursorPos(&pt)) return false;
+
+    HMONITOR targetMonitor = MonitorFromWindow(targetWnd, MONITOR_DEFAULTTONEAREST);
+    constexpr LONG hotZone = 6;  // px around the taskbar, incl. its hidden sliver
+
+    for (const wchar_t* cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        HWND taskbar = nullptr;
+        while ((taskbar = FindWindowExW(nullptr, taskbar, cls, nullptr)) != nullptr) {
+            if (MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST) != targetMonitor) {
+                continue;
+            }
+            RECT tr;
+            if (!GetWindowRect(taskbar, &tr)) continue;
+            InflateRect(&tr, hotZone, hotZone);
+            if (PtInRect(&tr, pt)) return true;
+        }
+    }
+    return false;
+}
+
+void UpdateOverlayPosition(OverlayWindow& overlay) {
+    HWND targetWnd = overlay.targetWnd;
+    if (!IsWindow(targetWnd) || !IsWindowVisible(targetWnd) || IsIconic(targetWnd)) {
+        ShowWindow(overlay.overlayWnd, SW_HIDE);
+        overlay.hasBounds = false;
+        overlay.fadeStart = 0;
+        return;
+    }
+
+    BOOL isCloaked = FALSE;
+    if (SUCCEEDED(DwmGetWindowAttribute(
+            targetWnd, DWMWA_CLOAKED, &isCloaked, sizeof(isCloaked))) && isCloaked) {
+        ShowWindow(overlay.overlayWnd, SW_HIDE);
+        overlay.hasBounds = false;
+        overlay.fadeStart = 0;
+        return;
+    }
+
+    if (ShouldYieldToAutoHideTaskbar(targetWnd)) {
+        ShowWindow(overlay.overlayWnd, SW_HIDE);
+        overlay.hasBounds = false;
+        overlay.fadeStart = 0;
+        return;
+    }
+
+    RECT rect;
+    if (FAILED(DwmGetWindowAttribute(targetWnd, DWMWA_EXTENDED_FRAME_BOUNDS, &rect, sizeof(rect)))) {
+        GetWindowRect(targetWnd, &rect);
+    }
+
+    int glowMargin = (int)(g_settings.glowBlur * 2.0f) + 2 +
+        (int)ceilf(GetStrokeExteriorMargin());
+    int offset = g_settings.borderOffset;
+    int x = rect.left - offset - glowMargin;
+    int y = rect.top - offset - glowMargin;
+    int w = (rect.right - rect.left) + (offset * 2) + (glowMargin * 2);
+    int h = (rect.bottom - rect.top) + (offset * 2) + (glowMargin * 2);
+    if (w <= 0 || h <= 0) {
+        ShowWindow(overlay.overlayWnd, SW_HIDE);
+        overlay.hasBounds = false;
+        overlay.fadeStart = 0;
+        return;
+    }
+
+    HWND insertAfter = GetWindow(targetWnd, GW_HWNDPREV);
+    while (IsOverlayWindow(insertAfter)) {
+        insertAfter = GetWindow(insertAfter, GW_HWNDPREV);
+    }
+    if (!insertAfter) {
+        insertAfter = (GetWindowLongPtrW(targetWnd, GWL_EXSTYLE) & WS_EX_TOPMOST)
+                          ? HWND_TOPMOST
+                          : HWND_TOP;
+    }
+
+    HWND windowAboveTarget = GetWindow(targetWnd, GW_HWNDPREV);
+    bool overlayAboveTarget = false;
+    while (IsOverlayWindow(windowAboveTarget)) {
+        if (windowAboveTarget == overlay.overlayWnd) {
+            overlayAboveTarget = true;
+            break;
+        }
+        windowAboveTarget = GetWindow(windowAboveTarget, GW_HWNDPREV);
+    }
+
+    RECT desiredBounds = { x, y, x + w, y + h };
+    bool boundsChanged = !overlay.hasBounds ||
+        overlay.bounds.left != desiredBounds.left ||
+        overlay.bounds.top != desiredBounds.top ||
+        overlay.bounds.right != desiredBounds.right ||
+        overlay.bounds.bottom != desiredBounds.bottom;
+    bool needsUpdate = boundsChanged || overlay.zOrderAnchor != insertAfter ||
+        !overlayAboveTarget ||
+        !IsWindowVisible(overlay.overlayWnd);
+
+    if (needsUpdate) {
+        if (SetWindowPos(overlay.overlayWnd, insertAfter, x, y, w, h,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW)) {
+            overlay.bounds = desiredBounds;
+            overlay.zOrderAnchor = insertAfter;
+            overlay.hasBounds = true;
+        }
+    }
+}
+
+void AddStrokeLinePoints(
+    std::vector<std::pair<D2D1_POINT_2F, D2D1_POINT_2F>>& points,
+    D2D1_POINT_2F start,
+    D2D1_POINT_2F end,
+    D2D1_POINT_2F normal) {
+    float dx = end.x - start.x;
+    float dy = end.y - start.y;
+    int steps = std::max(1, (int)ceilf(sqrtf(dx * dx + dy * dy) / 8.0f));
+    for (int i = 0; i < steps; ++i) {
+        float t = (float)i / (float)steps;
+        points.push_back({
+            { start.x + dx * t, start.y + dy * t },
+            normal
+        });
+    }
+}
+
+void AddStrokeArcPoints(
+    std::vector<std::pair<D2D1_POINT_2F, D2D1_POINT_2F>>& points,
+    D2D1_POINT_2F center,
+    float radius,
+    float startAngle,
+    float endAngle) {
+    if (radius <= 0.0f) return;
+    float arcLength = radius * (endAngle - startAngle);
+    int steps = std::max(1, (int)ceilf(arcLength / 8.0f));
+    for (int i = 0; i < steps; ++i) {
+        float angle = startAngle +
+            (endAngle - startAngle) * (float)i / (float)steps;
+        D2D1_POINT_2F normal = { cosf(angle), sinf(angle) };
+        points.push_back({
+            { center.x + normal.x * radius, center.y + normal.y * radius },
+            normal
+        });
+    }
+}
+
+D2D1_ROUNDED_RECT OffsetRoundedRect(
+    const D2D1_ROUNDED_RECT& rect, float inwardOffset) {
+    return D2D1::RoundedRect(
+        D2D1::RectF(
+            rect.rect.left + inwardOffset,
+            rect.rect.top + inwardOffset,
+            rect.rect.right - inwardOffset,
+            rect.rect.bottom - inwardOffset),
+        rect.radiusX,
+        rect.radiusY);
+}
+
+HRESULT DrawVariableWidthBorder(
+    ID2D1RenderTarget* renderTarget,
+    ID2D1Brush* brush,
+    const D2D1_ROUNDED_RECT& boundary,
+    float width) {
+    const D2D1_RECT_F& rect = boundary.rect;
+    float radius = std::max(0.0f, std::min(
+        boundary.radiusX,
+        std::min((rect.right - rect.left) / 2.0f,
+                 (rect.bottom - rect.top) / 2.0f)));
+    std::vector<std::pair<D2D1_POINT_2F, D2D1_POINT_2F>> points;
+    points.reserve(256);
+
+    AddStrokeLinePoints(points, { rect.left + radius, rect.top },
+                        { rect.right - radius, rect.top }, { 0.0f, -1.0f });
+    AddStrokeArcPoints(points, { rect.right - radius, rect.top + radius },
+                       radius, -1.57079633f, 0.0f);
+    AddStrokeLinePoints(points, { rect.right, rect.top + radius },
+                        { rect.right, rect.bottom - radius }, { 1.0f, 0.0f });
+    AddStrokeArcPoints(points, { rect.right - radius, rect.bottom - radius },
+                       radius, 0.0f, 1.57079633f);
+    AddStrokeLinePoints(points, { rect.right - radius, rect.bottom },
+                        { rect.left + radius, rect.bottom }, { 0.0f, 1.0f });
+    AddStrokeArcPoints(points, { rect.left + radius, rect.bottom - radius },
+                       radius, 1.57079633f, 3.14159265f);
+    AddStrokeLinePoints(points, { rect.left, rect.bottom - radius },
+                        { rect.left, rect.top + radius }, { -1.0f, 0.0f });
+    AddStrokeArcPoints(points, { rect.left + radius, rect.top + radius },
+                       radius, 3.14159265f, 4.71238898f);
+    if (points.size() < 3) return E_INVALIDARG;
+
+    float alignmentOuter = 0.0f;
+    float alignmentInner = width;
+    if (g_settings.strokeAlignment == L"center") {
+        alignmentOuter = width / 2.0f;
+        alignmentInner = width / 2.0f;
+    } else if (g_settings.strokeAlignment == L"outside") {
+        alignmentOuter = width;
+        alignmentInner = 0.0f;
+    }
+
+    std::vector<D2D1_POINT_2F> outerPoints(points.size());
+    std::vector<D2D1_POINT_2F> innerPoints(points.size());
+    for (size_t i = 0; i < points.size(); ++i) {
+        float phase = (float)i / (float)points.size() * 6.28318531f;
+        float localWidth = width * (1.0f + 0.35f * sinf(phase));
+        float outerOffset = alignmentOuter * (localWidth / width);
+        float innerOffset = alignmentInner * (localWidth / width);
+        const D2D1_POINT_2F& point = points[i].first;
+        const D2D1_POINT_2F& normal = points[i].second;
+        outerPoints[i] = {
+            point.x + normal.x * outerOffset,
+            point.y + normal.y * outerOffset
+        };
+        innerPoints[i] = {
+            point.x - normal.x * innerOffset,
+            point.y - normal.y * innerOffset
+        };
+    }
+
+    ComPtr<ID2D1PathGeometry> geometry;
+    HRESULT hr = g_d2dFactory->CreatePathGeometry(&geometry);
+    if (FAILED(hr)) return hr;
+    ComPtr<ID2D1GeometrySink> sink;
+    hr = geometry->Open(&sink);
+    if (FAILED(hr)) return hr;
+    sink->BeginFigure(outerPoints[0], D2D1_FIGURE_BEGIN_FILLED);
+    for (size_t i = 1; i < outerPoints.size(); ++i) {
+        sink->AddLine(outerPoints[i]);
+    }
+    for (size_t i = innerPoints.size(); i-- > 0;) {
+        sink->AddLine(innerPoints[i]);
+    }
+    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    hr = sink->Close();
+    if (FAILED(hr)) return hr;
+    renderTarget->FillGeometry(geometry.Get(), brush);
+    return S_OK;
+}
+
+HRESULT DrawStyledBorder(
+    ID2D1RenderTarget* renderTarget,
+    ID2D1Brush* brush,
+    const D2D1_ROUNDED_RECT& boundary) {
+    float width = (float)g_settings.borderWidth;
+    if (width <= 0.0f) return S_OK;
+
+    if (g_settings.lineStyle == L"variable") {
+        return DrawVariableWidthBorder(renderTarget, brush, boundary, width);
+    }
+
+    float inwardOffset = 0.0f;
+    if (g_settings.strokeAlignment == L"inside") {
+        inwardOffset = width / 2.0f;
+    } else if (g_settings.strokeAlignment == L"outside") {
+        inwardOffset = -width / 2.0f;
+    }
+
+    if (g_settings.lineStyle == L"offset") {
+        inwardOffset += width * 1.5f;
+        D2D1_ROUNDED_RECT offsetRect =
+            OffsetRoundedRect(boundary, inwardOffset);
+        renderTarget->DrawRoundedRectangle(
+            offsetRect, brush, width, nullptr);
+    } else if (g_settings.lineStyle == L"double") {
+        float lineWidth = width / 3.0f;
+        float lineOffset = width / 3.0f;
+        renderTarget->DrawRoundedRectangle(
+            OffsetRoundedRect(boundary, inwardOffset - lineOffset),
+            brush, lineWidth, nullptr);
+        renderTarget->DrawRoundedRectangle(
+            OffsetRoundedRect(boundary, inwardOffset + lineOffset),
+            brush, lineWidth, nullptr);
+    } else {
+        ID2D1StrokeStyle* strokeStyle = nullptr;
+        if (g_settings.lineStyle == L"dashed") {
+            strokeStyle = g_dashedStrokeStyle.Get();
+        } else if (g_settings.lineStyle == L"dotted") {
+            strokeStyle = g_dottedStrokeStyle.Get();
+        }
+        renderTarget->DrawRoundedRectangle(
+            OffsetRoundedRect(boundary, inwardOffset),
+            brush, width, strokeStyle);
+    }
+    return S_OK;
+}
+
+void RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
+    if (!overlay.overlayWnd || !IsWindowVisible(overlay.overlayWnd) ||
+        !g_d2dContext || !overlay.swapChain) return;
+
+    RECT rc;
+    GetClientRect(overlay.overlayWnd, &rc);
+    UINT width = rc.right - rc.left;
+    UINT height = rc.bottom - rc.top;
+    if (width <= 0 || height <= 0) return;
+
+    DXGI_SWAP_CHAIN_DESC1 desc = {};
+    if (FAILED(overlay.swapChain->GetDesc1(&desc))) return;
+    if (desc.Width != width || desc.Height != height) {
+        g_d2dContext->SetTarget(nullptr);
+        if (FAILED(overlay.swapChain->ResizeBuffers(
+                2, width, height, DXGI_FORMAT_B8G8R8A8_UNORM, 0))) {
+            return;
+        }
+    }
+
+    ComPtr<IDXGISurface> dxgiBackBuffer;
+    if (FAILED(overlay.swapChain->GetBuffer(0, __uuidof(IDXGISurface), &dxgiBackBuffer))) return;
+
+    D2D1_BITMAP_PROPERTIES1 bp = D2D1::BitmapProperties1(
+        D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
+    );
+    ComPtr<ID2D1Bitmap1> targetBitmap;
+    if (FAILED(g_d2dContext->CreateBitmapFromDxgiSurface(
+            dxgiBackBuffer.Get(), &bp, &targetBitmap)) || !targetBitmap) return;
+    g_d2dContext->SetTarget(targetBitmap.Get());
+
+    float rad = angle * (3.14159265f / 180.0f);
+    float cx = width / 2.0f;
+    float cy = height / 2.0f;
+    float r = sqrtf(cx * cx + cy * cy);
+
+    D2D1_POINT_2F startPt = { cx - cosf(rad) * r, cy - sinf(rad) * r };
+    D2D1_POINT_2F endPt   = { cx + cosf(rad) * r, cy + sinf(rad) * r };
+
+    const D2D1_COLOR_F* colors = g_activeColors;
+    int numColors = ARRAYSIZE(g_activeColors);
+    D2D1_COLOR_F customActiveColors[4] = {};
+    D2D1_COLOR_F customInactiveColors[4] = {};
+    D2D1_COLOR_F presetColors[6] = {};
+    int presetCount = 0;
+
+    if (isActive) {
+        if (g_settings.gradientStyle == L"solid") {
+            customActiveColors[0] = ColorFromRgb(g_settings.activeSolidColor);
+            customActiveColors[1] = customActiveColors[0];
+            colors = customActiveColors;
+            numColors = 2;
+        } else if (g_settings.gradientStyle == L"custom") {
+            customActiveColors[0] = ColorFromRgb(g_settings.activeColor1);
+            customActiveColors[1] = ColorFromRgb(g_settings.activeColor2);
+            customActiveColors[2] = ColorFromRgb(g_settings.activeColor3);
+            customActiveColors[3] = customActiveColors[0];
+            colors = customActiveColors;
+            numColors = ARRAYSIZE(customActiveColors);
+        } else if (GetPresetColors(g_settings.gradientStyle, presetColors, presetCount)) {
+            colors = presetColors;
+            numColors = presetCount;
+        }
+    } else if (g_settings.inactiveStyle == L"solid") {
+        customInactiveColors[0] =
+            ColorFromRgb(g_settings.inactiveBorderColor);
+        customInactiveColors[1] = customInactiveColors[0];
+        colors = customInactiveColors;
+        numColors = 2;
+    } else if (g_settings.inactiveStyle == L"custom") {
+        customInactiveColors[0] = ColorFromRgb(g_settings.inactiveColor1);
+        customInactiveColors[1] = ColorFromRgb(g_settings.inactiveColor2);
+        customInactiveColors[2] = ColorFromRgb(g_settings.inactiveColor3);
+        customInactiveColors[3] = customInactiveColors[0];
+        colors = customInactiveColors;
+        numColors = ARRAYSIZE(customInactiveColors);
+    } else if (GetPresetColors(g_settings.inactiveStyle, presetColors, presetCount)) {
+        colors = presetColors;
+        numColors = presetCount;
+    }
+    std::vector<D2D1_GRADIENT_STOP> stops(numColors);
+    for (int i = 0; i < numColors; i++) {
+        stops[i].position = (float)i / (float)(numColors - 1);
+        stops[i].color = colors[i];
+    }
+
+    ComPtr<ID2D1GradientStopCollection> stopCollection;
+    if (FAILED(g_d2dContext->CreateGradientStopCollection(
+            stops.data(), numColors, &stopCollection)) || !stopCollection) {
+        g_d2dContext->SetTarget(nullptr);
+        return;
+    }
+
+    ComPtr<ID2D1LinearGradientBrush> brush;
+    if (FAILED(g_d2dContext->CreateLinearGradientBrush(
+        D2D1::LinearGradientBrushProperties(startPt, endPt),
+        stopCollection.Get(),
+        &brush
+    )) || !brush) {
+        g_d2dContext->SetTarget(nullptr);
+        return;
+    }
+
+    ULONGLONG nowTick = GetTickCount64();
+    if (!overlay.fadeStart) overlay.fadeStart = nowTick;
+    float fade = 1.0f;
+    if (g_settings.fadeIn) {
+        float t = std::min(1.0f, (float)(nowTick - overlay.fadeStart) / 250.0f);
+        fade = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+    }
+    int opacityPercent = isActive ? g_settings.activeOpacity : g_settings.inactiveOpacity;
+    opacityPercent = std::max(0, std::min(100, opacityPercent));
+    brush->SetOpacity((opacityPercent / 100.0f) * fade);
+
+    float pulseFactor = 1.0f;
+    if (isActive && g_settings.glowPulse && g_settings.glowPulseSpeedMs > 0) {
+        float phase = (float)(nowTick % (ULONGLONG)g_settings.glowPulseSpeedMs) /
+                      (float)g_settings.glowPulseSpeedMs;
+        pulseFactor = 0.35f + 0.65f * (0.5f + 0.5f * sinf(phase * 6.2831853f));
+    }
+
+    float glowMargin = (g_settings.glowBlur * 2.0f) + 2.0f +
+        GetStrokeExteriorMargin();
+    D2D1_ROUNDED_RECT roundedRect = D2D1::RoundedRect(
+        D2D1::RectF(
+            glowMargin, glowMargin,
+            (float)width - glowMargin, (float)height - glowMargin),
+        (float)g_settings.borderRadius,
+        (float)g_settings.borderRadius
+    );
+
+    g_d2dContext->BeginDraw();
+    g_d2dContext->Clear(D2D1::ColorF(0, 0, 0, 0));
+    if (g_settings.glowBlur > 0.0f) {
+        ComPtr<ID2D1BitmapRenderTarget> compatTarget;
+        if (SUCCEEDED(g_d2dContext->CreateCompatibleRenderTarget(
+                D2D1::SizeF((float)width, (float)height), &compatTarget)) &&
+            compatTarget) {
+            compatTarget->BeginDraw();
+            compatTarget->Clear(D2D1::ColorF(0, 0, 0, 0));
+            HRESULT borderResult =
+                DrawStyledBorder(compatTarget.Get(), brush.Get(), roundedRect);
+            if (FAILED(borderResult)) {
+                Wh_Log(L"Failed to draw styled border glow (HRESULT 0x%08X)",
+                       (unsigned int)borderResult);
+            }
+            if (SUCCEEDED(compatTarget->EndDraw())) {
+                ComPtr<ID2D1Bitmap> borderBmp;
+                if (SUCCEEDED(compatTarget->GetBitmap(&borderBmp)) && borderBmp) {
+                    ComPtr<ID2D1Effect> blurEffect;
+                    if (SUCCEEDED(g_d2dContext->CreateEffect(
+                            CLSID_D2D1GaussianBlur, &blurEffect)) &&
+                        blurEffect) {
+                        blurEffect->SetInput(0, borderBmp.Get());
+                        if (SUCCEEDED(blurEffect->SetValue(
+                                D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
+                                g_settings.glowBlur / 2.0f))) {
+                            ComPtr<ID2D1Effect> pulseEffect;
+                            if (pulseFactor < 0.999f &&
+                                SUCCEEDED(g_d2dContext->CreateEffect(
+                                    CLSID_D2D1ColorMatrix, &pulseEffect)) &&
+                                pulseEffect) {
+                                // Identity matrix with the alpha channel scaled.
+                                D2D1_MATRIX_5X4_F matrix = {};
+                                matrix._11 = 1.0f;
+                                matrix._22 = 1.0f;
+                                matrix._33 = 1.0f;
+                                matrix._44 = pulseFactor;
+                                pulseEffect->SetInputEffect(0, blurEffect.Get());
+                                pulseEffect->SetValue(
+                                    D2D1_COLORMATRIX_PROP_COLOR_MATRIX, matrix);
+                                g_d2dContext->DrawImage(pulseEffect.Get());
+                            } else {
+                                g_d2dContext->DrawImage(blurEffect.Get());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    HRESULT borderResult =
+        DrawStyledBorder(g_d2dContext.Get(), brush.Get(), roundedRect);
+    if (FAILED(borderResult)) {
+        Wh_Log(L"Failed to draw styled border (HRESULT 0x%08X)",
+               (unsigned int)borderResult);
+    }
+    HRESULT drawResult = g_d2dContext->EndDraw();
+    g_d2dContext->SetTarget(nullptr);
+    if (SUCCEEDED(drawResult)) {
+        // The worker timer controls frame pacing; avoid a per-overlay VSync wait.
+        overlay.swapChain->Present(0, 0);
+    }
+}
+
+struct EnumerateWindowsData {
+    std::vector<HWND>* windows;
+};
+
+BOOL CALLBACK EnumerateEligibleWindows(HWND hwnd, LPARAM lParam) {
+    auto* data = reinterpret_cast<EnumerateWindowsData*>(lParam);
+    if (!g_running) {
+        return FALSE;
+    }
+    if (!IsWindowIgnored(hwnd)) {
+        data->windows->push_back(hwnd);
+    }
+    return TRUE;
+}
+
+void RenderAllOverlays() {
+    if (!g_running) return;
+
+    ULONGLONG now = GetTickCount64();
+    if (g_lastTick > 0 && g_settings.animationDurationMs > 0) {
+        float deltaMs = (float)(now - g_lastTick);
+        float degreesPerMs = 360.0f / (float)g_settings.animationDurationMs;
+        float direction = g_settings.animationReverse ? 1.0f : -1.0f;
+        g_currentAngle += direction * degreesPerMs * deltaMs;
+        while (g_currentAngle < 0.0f) g_currentAngle += 360.0f;
+        while (g_currentAngle >= 360.0f) g_currentAngle -= 360.0f;
+    }
+    g_lastTick = now;
+
+    HWND foregroundWnd = GetForegroundWindow();
+    for (auto& overlay : g_overlays) {
+        if (!g_running) return;
+        UpdateOverlayPosition(overlay);
+        bool isActive = overlay.targetWnd == foregroundWnd;
+        float angle = (isActive || g_settings.animateInactive) ? g_currentAngle : 45.0f;
+        RenderFrame(overlay, angle, isActive);
+    }
+    if (g_running && g_dcompDevice) {
+        g_dcompDevice->Commit();
+    }
+}
+
+void SyncOverlays() {
+    if (!g_running) return;
+
+    std::vector<HWND> eligibleWindows;
+    EnumerateWindowsData data = { &eligibleWindows };
+    EnumWindows(EnumerateEligibleWindows, reinterpret_cast<LPARAM>(&data));
+    if (!g_running) return;
+
+    for (size_t i = 0; i < g_overlays.size();) {
+        if (!g_running) return;
+        HWND targetWnd = g_overlays[i].targetWnd;
+        if (std::find(eligibleWindows.begin(), eligibleWindows.end(), targetWnd) ==
+            eligibleWindows.end()) {
+            DestroyOverlayWindow(g_overlays[i]);
+            g_overlays.erase(g_overlays.begin() + i);
+        } else {
+            ++i;
+        }
+    }
+
+    for (HWND targetWnd : eligibleWindows) {
+        if (!g_running) return;
+        auto existing = std::find_if(
+            g_overlays.begin(), g_overlays.end(),
+            [targetWnd](const OverlayWindow& overlay) {
+                return overlay.targetWnd == targetWnd;
+            }
+        );
+        if (existing != g_overlays.end()) continue;
+
+        OverlayWindow overlay;
+        HRESULT hr = CreateOverlayWindow(targetWnd, overlay);
+        if (FAILED(hr)) {
+            Wh_Log(L"Failed to create border overlay for window %p (HRESULT 0x%08X)",
+                   targetWnd, (unsigned int)hr);
+            continue;
+        }
+        g_overlays.push_back(std::move(overlay));
+    }
+
+    RenderAllOverlays();
+}
+void CALLBACK WinEventProc(
+    HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, LONG, DWORD, DWORD) {
+    if (!g_running || IsOverlayWindow(hwnd) || idObject != OBJID_WINDOW) return;
+
+    const bool shouldSync =
+        event == EVENT_SYSTEM_FOREGROUND ||
+        event == EVENT_SYSTEM_MINIMIZESTART ||
+        event == EVENT_SYSTEM_MINIMIZEEND ||
+        event == EVENT_OBJECT_CREATE ||
+        event == EVENT_OBJECT_DESTROY ||
+        event == EVENT_OBJECT_LOCATIONCHANGE;
+    if (!shouldSync) return;
+
+    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
+        const ULONGLONG now = GetTickCount64();
+        ULONGLONG last = g_lastLocationSync.load();
+        if (now - last < 100 ||
+            !g_lastLocationSync.compare_exchange_strong(last, now)) {
+            return;
+        }
+    }
+
+    HWND overlayWnd = g_overlayWnd.load();
+    if (overlayWnd && !g_syncMessageQueued.exchange(true)) {
+        if (!PostMessageW(overlayWnd, WM_APP + 1, 0, 0)) {
+            g_syncMessageQueued = false;
+        }
+    }
+}
+void LoadSettings();
+LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+switch (msg) {
+case WM_APP + 1:
+g_syncMessageQueued = false;
+if (!g_running) return 0;
+SyncOverlays();
+return 0;
+case WM_APP + 2: {
+if (!g_running) return 0;
+LoadSettings();
+UINT interval = (g_settings.fps > 0) ? (1000 / g_settings.fps) : 16;
+SetTimer(hwnd, 1, interval, nullptr);
+SyncOverlays();
+return 0;
+}
+case WM_TIMER:
+RenderAllOverlays();
+return 0;
+case WM_CLOSE:
+if (hwnd == g_overlayWnd) {
+DestroyWindow(hwnd);
+}
+return 0;
+case WM_DESTROY:
+if (hwnd == g_overlayWnd) {
+PostQuitMessage(0);
+}
+return 0;
+}
+return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+DWORD OverlayThreadProcImpl() {
+HRESULT coInitHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+if (!GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&OverlayWndProc), &g_modInstance)) {
+Wh_Log(L"Failed to get the mod module handle (error %lu)", GetLastError());
+g_running = false;
+if (SUCCEEDED(coInitHr)) CoUninitialize();
+return 1;
+}
+g_overlayClassName = L"WindhawkAnimatedBorderOverlay_" +
+                     std::to_wstring(GetCurrentProcessId()) + L"_" +
+                     std::to_wstring(GetTickCount64());
+WNDCLASSEXW wc = { sizeof(WNDCLASSEXW) };
+wc.lpfnWndProc = OverlayWndProc;
+wc.hInstance = g_modInstance;
+wc.lpszClassName = g_overlayClassName.c_str();
+if (!RegisterClassExW(&wc)) {
+Wh_Log(L"Failed to register overlay window class (error %lu)", GetLastError());
+g_running = false;
+g_overlayClassName.clear();
+g_modInstance = nullptr;
+if (SUCCEEDED(coInitHr)) CoUninitialize();
+return 1;
+}
+g_overlayWnd = CreateWindowExW(0, wc.lpszClassName, L"", 0,
+                               0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                               wc.hInstance, nullptr);
+if (!g_overlayWnd) {
+Wh_Log(L"Failed to create overlay message window (error %lu)", GetLastError());
+g_running = false;
+UnregisterClassW(g_overlayClassName.c_str(), wc.hInstance);
+g_overlayClassName.clear();
+g_modInstance = nullptr;
+if (SUCCEEDED(coInitHr)) CoUninitialize();
+return 1;
+}
+if (!g_running) {
+DestroyWindow(g_overlayWnd);
+g_overlayWnd = nullptr;
+UnregisterClassW(g_overlayClassName.c_str(), wc.hInstance);
+g_overlayClassName.clear();
+g_modInstance = nullptr;
+if (SUCCEEDED(coInitHr)) CoUninitialize();
+return 0;
+}
+HRESULT initHr = InitDirect2D();
+if (FAILED(initHr)) {
+Wh_Log(L"Failed to initialize Direct2D (HRESULT 0x%08X)",
+       (unsigned int)initHr);
+g_running = false;
+DestroyWindow(g_overlayWnd);
+g_overlayWnd = nullptr;
+UnregisterClassW(g_overlayClassName.c_str(), wc.hInstance);
+g_overlayClassName.clear();
+g_modInstance = nullptr;
+if (SUCCEEDED(coInitHr)) CoUninitialize();
+return 1;
+}
+g_winEventHooks[0] = SetWinEventHook(
+EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEventProc,
+0, 0, WINEVENT_OUTOFCONTEXT
+);
+g_winEventHooks[1] = SetWinEventHook(
+EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, WinEventProc,
+0, 0, WINEVENT_OUTOFCONTEXT
+);
+g_winEventHooks[2] = SetWinEventHook(
+EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, nullptr, WinEventProc,
+0, 0, WINEVENT_OUTOFCONTEXT
+);
+g_winEventHooks[3] = SetWinEventHook(
+EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, WinEventProc,
+0, 0, WINEVENT_OUTOFCONTEXT
+);
+for (size_t i = 0; i < ARRAYSIZE(g_winEventHooks); i++) {
+if (!g_winEventHooks[i]) {
+Wh_Log(L"Failed to install window event hook %d (error %lu)",
+       static_cast<int>(i), GetLastError());
+}
+}
+SyncOverlays();
+UINT interval = (g_settings.fps > 0) ? (1000 / g_settings.fps) : 16;
+SetTimer(g_overlayWnd, 1, interval, nullptr);
+MSG msg;
+while (g_running) {
+int messageResult = GetMessageW(&msg, nullptr, 0, 0);
+if (messageResult <= 0) {
+if (messageResult == -1) {
+Wh_Log(L"Overlay message loop failed (error %lu)", GetLastError());
+}
+break;
+}
+TranslateMessage(&msg);
+DispatchMessageW(&msg);
+}
+g_running = false;
+KillTimer(g_overlayWnd, 1);
+for (auto hook : g_winEventHooks) {
+if (hook) UnhookWinEvent(hook);
+}
+for (auto& overlay : g_overlays) {
+DestroyOverlayWindow(overlay);
+}
+g_overlays.clear();
+if (g_overlayWnd && IsWindow(g_overlayWnd)) DestroyWindow(g_overlayWnd);
+g_overlayWnd = nullptr;
+g_d2dContext.Reset();
+g_dcompDevice.Reset();
+g_d2dDevice.Reset();
+g_dashedStrokeStyle.Reset();
+g_dottedStrokeStyle.Reset();
+g_d2dFactory.Reset();
+g_dxgiFactory.Reset();
+g_dxgiDevice.Reset();
+g_d3dDevice.Reset();
+if (!UnregisterClassW(g_overlayClassName.c_str(), wc.hInstance)) {
+Wh_Log(L"Failed to unregister overlay window class (error %lu)", GetLastError());
+}
+g_overlayClassName.clear();
+g_modInstance = nullptr;
+if (SUCCEEDED(coInitHr)) CoUninitialize();
+return 0;
+}
+DWORD WINAPI OverlayThreadProc(LPVOID) {
+    DWORD exitCode = OverlayThreadProcImpl();
+    HANDLE lifecycleEvent = g_workerLifecycleEvent;
+    HMODULE modulePin = g_workerModulePin;
+    g_workerLifecycleEvent = nullptr;
+    g_workerModulePin = nullptr;
+    if (lifecycleEvent) {
+        ResetEvent(lifecycleEvent);
+        CloseHandle(lifecycleEvent);
+    }
+    if (modulePin) {
+        FreeLibraryAndExitThread(modulePin, exitCode);
+    }
+    return exitCode;
+}
+void LoadSettings() {
+g_settings.borderWidth = Wh_GetIntSetting(L"borderWidth");
+g_settings.borderOffset = Wh_GetIntSetting(L"borderOffset");
+g_settings.borderRadius = Wh_GetIntSetting(L"borderRadius");
+g_settings.strokeAlignment = GetStringSetting(L"strokeAlignment");
+g_settings.lineStyle = GetStringSetting(L"lineStyle");
+g_settings.animationDurationMs = Wh_GetIntSetting(L"animationDurationMs");
+g_settings.fps = Wh_GetIntSetting(L"fps");
+g_settings.glowBlur = (float)Wh_GetIntSetting(L"glowBlur");
+g_settings.gradientStyle = GetStringSetting(L"gradientStyle");
+g_settings.activeSolidColor = ParseHexColor(
+    GetStringSetting(L"activeSolidColor").c_str(), 0xff0000);
+g_settings.activeColor1 = ParseHexColor(GetStringSetting(L"activeColor1").c_str(), 0xff0000);
+g_settings.activeColor2 = ParseHexColor(GetStringSetting(L"activeColor2").c_str(), 0x00ff00);
+g_settings.activeColor3 = ParseHexColor(GetStringSetting(L"activeColor3").c_str(), 0x0000ff);
+g_settings.inactiveStyle = GetStringSetting(L"inactiveStyle");
+g_settings.inactiveBorderColor = ParseHexColor(GetStringSetting(L"inactiveBorderColor").c_str(), 0x6e6e6e);
+g_settings.inactiveColor1 = ParseHexColor(GetStringSetting(L"inactiveColor1").c_str(), 0xff0000);
+g_settings.inactiveColor2 = ParseHexColor(GetStringSetting(L"inactiveColor2").c_str(), 0x00ff00);
+g_settings.inactiveColor3 = ParseHexColor(GetStringSetting(L"inactiveColor3").c_str(), 0x0000ff);
+g_settings.glowPulse = Wh_GetIntSetting(L"glowPulse") != 0;
+g_settings.glowPulseSpeedMs = Wh_GetIntSetting(L"glowPulseSpeedMs");
+g_settings.activeOpacity = Wh_GetIntSetting(L"activeOpacity");
+g_settings.inactiveOpacity = Wh_GetIntSetting(L"inactiveOpacity");
+g_settings.animationReverse = Wh_GetIntSetting(L"animationReverse") != 0;
+g_settings.animateInactive = Wh_GetIntSetting(L"animateInactive") != 0;
+g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
+g_settings.excludedProcesses.clear();
+for (int i = 0; i < 256; i++) {
+    PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
+    std::wstring name = rawName ? rawName : L"";
+    if (rawName) Wh_FreeStringSetting(rawName);
+    if (name.empty()) break;
+    size_t first = name.find_first_not_of(L" \t\"");
+    size_t last = name.find_last_not_of(L" \t\"");
+    if (first == std::wstring::npos) continue;
+    name = name.substr(first, last - first + 1);
+    CharLowerBuffW(name.data(), (DWORD)name.size());
+    g_settings.excludedProcesses.push_back(name);
+}
+}
+BOOL Wh_ModInit() {
+LoadSettings();
+g_syncMessageQueued = false;
+g_lastLocationSync = 0;
+g_lastTick = 0;
+std::wstring eventName = L"Local\\WindhawkAnimatedGradientBorders_" +
+                         std::to_wstring(GetCurrentProcessId());
+SetLastError(ERROR_SUCCESS);
+g_lifecycleEvent = CreateEventW(nullptr, TRUE, TRUE, eventName.c_str());
+if (!g_lifecycleEvent) {
+Wh_Log(L"Failed to create mod lifecycle event (error %lu)", GetLastError());
+return FALSE;
+}
+DWORD eventError = GetLastError();
+if (eventError == ERROR_ALREADY_EXISTS &&
+    WaitForSingleObject(g_lifecycleEvent, 0) == WAIT_OBJECT_0) {
+Wh_Log(L"Previous overlay worker is still stopping");
+CloseHandle(g_lifecycleEvent);
+g_lifecycleEvent = nullptr;
+return FALSE;
+}
+if (!SetEvent(g_lifecycleEvent)) {
+Wh_Log(L"Failed to signal mod lifecycle event (error %lu)", GetLastError());
+CloseHandle(g_lifecycleEvent);
+g_lifecycleEvent = nullptr;
+return FALSE;
+}
+if (!DuplicateHandle(GetCurrentProcess(), g_lifecycleEvent,
+                     GetCurrentProcess(), &g_workerLifecycleEvent,
+                     0, FALSE, DUPLICATE_SAME_ACCESS)) {
+Wh_Log(L"Failed to duplicate mod lifecycle event (error %lu)", GetLastError());
+ResetEvent(g_lifecycleEvent);
+CloseHandle(g_lifecycleEvent);
+g_lifecycleEvent = nullptr;
+return FALSE;
+}
+// Keep the module loaded until the worker has completed its cleanup.
+if (!GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        reinterpret_cast<LPCWSTR>(&Wh_ModInit), &g_workerModulePin)) {
+Wh_Log(L"Failed to pin mod module for worker (error %lu)", GetLastError());
+ResetEvent(g_workerLifecycleEvent);
+CloseHandle(g_workerLifecycleEvent);
+g_workerLifecycleEvent = nullptr;
+CloseHandle(g_lifecycleEvent);
+g_lifecycleEvent = nullptr;
+return FALSE;
+}
+g_running = true;
+g_workerThread = CreateThread(
+   nullptr, 0, OverlayThreadProc, nullptr, 0, &g_workerThreadId);
+if (!g_workerThread) {
+DWORD error = GetLastError();
+g_running = false;
+Wh_Log(L"Failed to create overlay worker thread (error %lu)", error);
+ResetEvent(g_workerLifecycleEvent);
+CloseHandle(g_workerLifecycleEvent);
+g_workerLifecycleEvent = nullptr;
+FreeLibrary(g_workerModulePin);
+g_workerModulePin = nullptr;
+CloseHandle(g_lifecycleEvent);
+g_lifecycleEvent = nullptr;
+return FALSE;
+}
+return TRUE;
+}
+void Wh_ModUninit() {
+g_running = false;
+if (g_lifecycleEvent) {
+SetEvent(g_lifecycleEvent);
+}
+if (g_workerThread) {
+if (!PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0)) {
+DWORD error = GetLastError();
+HWND overlayWnd = g_overlayWnd.load();
+if (!overlayWnd || !PostMessageW(overlayWnd, WM_CLOSE, 0, 0)) {
+Wh_Log(L"Failed to signal overlay worker shutdown (error %lu)", error);
+}
+}
+DWORD waitResult = WaitForSingleObject(g_workerThread, 2000);
+if (waitResult == WAIT_TIMEOUT) {
+Wh_Log(L"Overlay worker is still stopping; unloading asynchronously");
+} else if (waitResult == WAIT_FAILED) {
+Wh_Log(L"Failed waiting for overlay worker shutdown (error %lu)", GetLastError());
+}
+CloseHandle(g_workerThread);
+g_workerThread = nullptr;
+}
+g_workerThreadId = 0;
+if (g_lifecycleEvent) {
+CloseHandle(g_lifecycleEvent);
+g_lifecycleEvent = nullptr;
+}
+}
+void Wh_ModSettingsChanged() {
+if (g_overlayWnd) {
+PostMessage(g_overlayWnd, WM_APP + 2, 0, 0);
+}
+}
