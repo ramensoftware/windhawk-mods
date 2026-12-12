@@ -6,7 +6,7 @@
 // @author          Undisputed00x
 // @github          https://github.com/Undisputed00x
 // @include         *
-// @compilerOptions -ldwmapi -luxtheme -lcomctl32 -lgdi32 -ld2d1 -lmsimg32 -lshcore -lversion -ffp-exception-behavior=maytrap
+// @compilerOptions -ldwmapi -luxtheme -lgdi32 -lmsimg32 -ffp-exception-behavior=maytrap
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -173,11 +173,44 @@ This is caused by default by the AccentBlur API.❕
 #include <vssym32.h>
 #include <uxtheme.h>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <array>
 #include <d2d1.h>
-#include <wrl.h>
-#include <ShellScalingApi.h>
+
+template <typename T>
+class ComPtr
+{
+public:
+    ComPtr() = default;
+    ComPtr(std::nullptr_t) {}
+    ~ComPtr() { Reset(); }
+    ComPtr(const ComPtr&) = delete;
+    ComPtr& operator=(const ComPtr&) = delete;
+    ComPtr& operator=(std::nullptr_t) { Reset(); return *this; }
+    T* Get() const { return ptr_; }
+    T* operator->() const { return ptr_; }
+    T** operator&() { Reset(); return &ptr_; }
+    explicit operator bool() const { return ptr_ != nullptr; }
+    void Reset()
+    {
+        if (ptr_) {
+            ptr_->Release();
+            ptr_ = nullptr;
+        }
+    }
+private:
+    T* ptr_ = nullptr;
+};
+
+template <typename T>
+T ResolveSystemProc(LPCWSTR dllName, LPCSTR procName)
+{
+    HMODULE hMod = GetModuleHandleW(dllName);
+    if (!hMod)
+        hMod = LoadLibraryExW(dllName, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    return hMod ? reinterpret_cast<T>(GetProcAddress(hMod, procName)) : nullptr;
+}
 
 #define RECTWIDTH(lprc)     ((lprc)->right - (lprc)->left)
 #define RECTHEIGHT(lprc)    ((lprc)->bottom - (lprc)->top)
@@ -209,24 +242,31 @@ static constexpr UINT TABBEDWINDOW = 4; // DWMSBT_TABBEDWINDOW
 // TODO: Get DPI per window monitor
 UINT GetDpiFromMonitor()
 {
+    using GetDpiForMonitor_t = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static const auto pGetDpiForMonitor =
+        ResolveSystemProc<GetDpiForMonitor_t>(L"shcore.dll", "GetDpiForMonitor");
+    if (!pGetDpiForMonitor)
+        return USER_DEFAULT_SCREEN_DPI;
+
+    constexpr int kMdtEffectiveDpi = 0;
     // Get monitor handle without the need of a window handle
     HMONITOR hPrimary = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
     UINT dpiX = USER_DEFAULT_SCREEN_DPI, dpiY = USER_DEFAULT_SCREEN_DPI;
-    if (SUCCEEDED(GetDpiForMonitor(hPrimary, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)))
+    if (SUCCEEDED(pGetDpiForMonitor(hPrimary, kMdtEffectiveDpi, &dpiX, &dpiY)))
         return dpiY;
     return USER_DEFAULT_SCREEN_DPI;
 }
-UINT g_Dpi = GetDpiFromMonitor();
+UINT g_Dpi = USER_DEFAULT_SCREEN_DPI;
 
 typedef HRESULT(WINAPI* pDrawTextWithGlow)(HDC hdcMem, LPWSTR pszText, UINT cch, RECT* pRect, DWORD dwFlags, COLORREF crText,
                                           COLORREF crGlow, UINT nGlowRadius, UINT nGlowIntensity, BOOL fPreMultiply,
                                           DTT_CALLBACK_PROC pfnDrawTextCallback, LPARAM lParam);
-static auto DrawTextWithGlow = (pDrawTextWithGlow)GetProcAddress(GetModuleHandle(L"uxtheme.dll"), MAKEINTRESOURCEA(126));
+static pDrawTextWithGlow DrawTextWithGlow = nullptr;
 
 // Detects system dark/light theme mode
 typedef BOOL(WINAPI* pShouldSystemUseDarkMode)();
-static auto ShouldSystemUseDarkMode = (pShouldSystemUseDarkMode)GetProcAddress(GetModuleHandle(L"uxtheme.dll"), MAKEINTRESOURCEA(138));
-BOOL g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
+static pShouldSystemUseDarkMode ShouldSystemUseDarkMode = nullptr;
+BOOL g_IsSysThemeDarkMode = FALSE;
 
 // Redirect per ruled program the system colors to hardcoded default ones 
 // when custom system colors are applied in global settings.
@@ -240,7 +280,7 @@ SRWLOCK g_SysColorsLock = SRWLOCK_INIT;
 std::wstring GetCurrentWindowsThemePath();
 // Lock in order to safely reset theme cache and attributes on theme change
 SRWLOCK g_ThemeChangeLock = SRWLOCK_INIT;
-std::wstring g_LastThemePath = GetCurrentWindowsThemePath();
+std::wstring g_LastThemePath;
 
 // Flag to prevent customizing text colors of Task Manager
 BOOL g_InsideTaskMgrProc = FALSE;
@@ -257,7 +297,6 @@ struct Settings{
     BOOL FillBg = FALSE;
     BOOL AccentColorize = FALSE;
     COLORREF AccentColor = 0xFFFFFFFF;
-    BOOL TextAlphaBlend = FALSE;
     BOOL SetSystemColors = FALSE;
     COLORREF AccentBlurBehindClr = 0x00000000;
     BOOL FlyoutsEffects = FALSE;
@@ -351,39 +390,78 @@ enum WINDOWCOMPOSITIONATTRIB
 };
 
 typedef BOOL(WINAPI* pSetWindowCompositionAttribute)(HWND, WINCOMPATTRDATA*);
-auto SetWindowCompositionAttribute = (pSetWindowCompositionAttribute) GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute");
+pSetWindowCompositionAttribute SetWindowCompositionAttribute = nullptr;
 
 ID2D1Factory* g_d2dFactory = nullptr;
+SRWLOCK g_d2dRenderLock = SRWLOCK_INIT;
+ID2D1DCRenderTarget* g_d2dRenderTarget = nullptr;
+ID2D1SolidColorBrush* g_d2dBrush = nullptr;
 
 VOID InitDirect2D()
 {
     if (!g_d2dFactory)
     {
-        D2D1_FACTORY_OPTIONS options = {};
-        D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, options, &g_d2dFactory);
+        using D2D1CreateFactory_t = HRESULT(WINAPI*)(D2D1_FACTORY_TYPE, REFIID, const D2D1_FACTORY_OPTIONS*, void**);
+        static const auto pD2D1CreateFactory =
+            ResolveSystemProc<D2D1CreateFactory_t>(L"d2d1.dll", "D2D1CreateFactory");
+        if (pD2D1CreateFactory)
+        {
+            D2D1_FACTORY_OPTIONS options = {};
+            pD2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, __uuidof(ID2D1Factory),
+                               &options, reinterpret_cast<void**>(&g_d2dFactory));
+        }
     }
+}
+
+VOID ReleaseD2DRenderTarget()
+{
+    if (g_d2dBrush) {
+        g_d2dBrush->Release();
+        g_d2dBrush = nullptr;
+    }
+    if (g_d2dRenderTarget) {
+        g_d2dRenderTarget->Release();
+        g_d2dRenderTarget = nullptr;
+    }
+}
+
+VOID ReleaseDirect2D()
+{
+    AcquireSRWLockExclusive(&g_d2dRenderLock);
+    ReleaseD2DRenderTarget();
+    if (g_d2dFactory) {
+        g_d2dFactory->Release();
+        g_d2dFactory = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_d2dRenderLock);
 }
 
 VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT *puPtrLen)
 {
+    using VerQueryValueW_t = BOOL(WINAPI*)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
+    static const auto pVerQueryValueW =
+        ResolveSystemProc<VerQueryValueW_t>(L"version.dll", "VerQueryValueW");
     void *pFixedFileInfo = nullptr;
     UINT uPtrLen = 0;
 
-    HRSRC hResource =
-        FindResourceW(hModule, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
-    if (hResource)
+    if (pVerQueryValueW)
     {
-        HGLOBAL hGlobal = LoadResource(hModule, hResource);
-        if (hGlobal)
+        HRSRC hResource =
+            FindResourceW(hModule, MAKEINTRESOURCEW(VS_VERSION_INFO), RT_VERSION);
+        if (hResource)
         {
-            void *pData = LockResource(hGlobal);
-            if (pData)
+            HGLOBAL hGlobal = LoadResource(hModule, hResource);
+            if (hGlobal)
             {
-                if (!VerQueryValueW(pData, L"\\", &pFixedFileInfo, &uPtrLen)
-                || uPtrLen == 0)
+                void *pData = LockResource(hGlobal);
+                if (pData)
                 {
-                    pFixedFileInfo = nullptr;
-                    uPtrLen = 0;
+                    if (!pVerQueryValueW(pData, L"\\", &pFixedFileInfo, &uPtrLen)
+                    || uPtrLen == 0)
+                    {
+                        pFixedFileInfo = nullptr;
+                        uPtrLen = 0;
+                    }
                 }
             }
         }
@@ -407,25 +485,38 @@ VS_FIXEDFILEINFO* GetModuleVersionInfo(HMODULE hModule, UINT *puPtrLen)
 HMODULE LoadComCtlModule(void)
 {
     HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
+    if (!hShell32)
+        return nullptr;
+
     ACTCTXW actCtx = { sizeof(actCtx) };
     actCtx.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID | ACTCTX_FLAG_HMODULE_VALID;
     actCtx.lpResourceName = MAKEINTRESOURCEW(124);
     actCtx.hModule = hShell32;
     HANDLE hActCtx = CreateActCtxW(&actCtx);
-    ULONG_PTR ulCookie;
-    ActivateActCtx(hActCtx, &ulCookie);
+    if (hActCtx == INVALID_HANDLE_VALUE)
+    {
+        FreeLibrary(hShell32);
+        return nullptr;
+    }
+
+    ULONG_PTR ulCookie = 0;
+    BOOL activated = ActivateActCtx(hActCtx, &ulCookie);
     HMODULE hComCtl = LoadLibraryExW(L"comctl32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     /**
       * Certain processes will ignore the activation context and load
       * comctl32.dll 5.82 anyway. If that occurs, just reject it.
       */
-    VS_FIXEDFILEINFO *pVerInfo = GetModuleVersionInfo(hComCtl, nullptr);
-    if (!pVerInfo || HIWORD(pVerInfo->dwFileVersionMS) < 6)
+    if (hComCtl)
     {
-        FreeLibrary(hComCtl);
-        hComCtl = NULL;
+        VS_FIXEDFILEINFO *pVerInfo = GetModuleVersionInfo(hComCtl, nullptr);
+        if (!pVerInfo || HIWORD(pVerInfo->dwFileVersionMS) < 6)
+        {
+            FreeLibrary(hComCtl);
+            hComCtl = NULL;
+        }
     }
-    DeactivateActCtx(0, ulCookie);
+    if (activated)
+        DeactivateActCtx(0, ulCookie);
     ReleaseActCtx(hActCtx);
     FreeLibrary(hShell32);
     return hComCtl;
@@ -457,20 +548,24 @@ static decltype(&DefWindowProcW) DefWindowProc_orig = nullptr;
 VOID NewWindowShown(HWND);
 VOID HandleEffects(HWND hWnd);
 
-std::wstring GetWindowClass(HWND hWnd)
+inline int GetWindowClassBuf(HWND hWnd, WCHAR (&buffer)[256])
 {
-    if (!hWnd)
-        return L"";
-    WCHAR buffer[MAX_PATH];
-    GetClassNameW(hWnd, buffer, MAX_PATH);
-    return buffer;
+    if (!hWnd) {
+        buffer[0] = L'\0';
+        return 0;
+    }
+    int len = GetClassNameW(hWnd, buffer, ARRAYSIZE(buffer));
+    if (len <= 0) {
+        buffer[0] = L'\0';
+        return 0;
+    }
+    return len;
 }
 
 BOOL IsWindowClass(HWND hWnd, LPCWSTR className)
 {
-    if (!hWnd)
-        return FALSE;
-    return GetWindowClass(hWnd) == className;
+    WCHAR buffer[256];
+    return GetWindowClassBuf(hWnd, buffer) > 0 && wcscmp(buffer, className) == 0;
 }
 
 BOOL IsWindowCloaked(HWND hwnd) {
@@ -480,15 +575,28 @@ BOOL IsWindowCloaked(HWND hwnd) {
            isCloaked;
 }
 
+BOOL IsFlyoutClassName(LPCWSTR cls)
+{
+    return wcscmp(cls, TOOLTIPS_CLASS) == 0
+        || wcscmp(cls, L"DropDown") == 0
+        || wcscmp(cls, L"ViewControlClass") == 0
+        || wcscmp(cls, MENUPOPUP_CLASS) == 0
+        || wcscmp(cls, L"MicrosoftWindowsTooltip") == 0
+        || wcscmp(cls, L"BaseBar") == 0; // Support m417z Folder Hover Menu mod
+}
+
 BOOL isWindowFlyout(HWND hWnd)
 {
-    return IsWindowClass(hWnd, TOOLTIPS_CLASS) || IsWindowClass(hWnd, L"DropDown") || IsWindowClass(hWnd, L"ViewControlClass") 
-           || IsWindowClass(hWnd, MENUPOPUP_CLASS) || IsWindowClass(hWnd, L"MicrosoftWindowsTooltip") ||IsWindowClass(hWnd, L"BaseBar"); // Support m417z Folder Hover Menu mod
+    WCHAR cls[256];
+    return GetWindowClassBuf(hWnd, cls) > 0 && IsFlyoutClassName(cls);
 }
 
 BOOL IsWindowEligible(HWND hWnd) 
 {       
-    if (isWindowFlyout(hWnd) && g_settings.FlyoutsEffects)
+    WCHAR cls[256];
+    int clsLen = GetWindowClassBuf(hWnd, cls);
+
+    if (g_settings.FlyoutsEffects && clsLen > 0 && IsFlyoutClassName(cls))
         return TRUE;
     
     LONG_PTR styleEx = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
@@ -502,12 +610,12 @@ BOOL IsWindowEligible(HWND hWnd)
     BOOL hasCaptionButtons = (style & (WS_MINIMIZEBOX | WS_MAXIMIZEBOX)) != 0;
     BOOL hasSystemMenu = (style & WS_SYSMENU) != 0;
     BOOL hasThickFrame = (style & WS_THICKFRAME) == WS_THICKFRAME;
-    BOOL isWindowCEF = (IsWindowClass(hWnd, L"Chrome_WidgetWin_1") || IsWindowClass(hWnd, L"Chrome_WidgetWin_0"));
+    BOOL isWindowCEF = clsLen > 0 && (wcscmp(cls, L"Chrome_WidgetWin_1") == 0 || wcscmp(cls, L"Chrome_WidgetWin_0") == 0);
 
     // https://devblogs.microsoft.com/oldnewthing/20200302-00/?p=103507
     // Allow containers of Windows Store apps (WinStore.exe, Settings.exe, etc.)
     // Allow also Chromium Embedded Framework (Brave.exe) created as cloaked.
-    if (IsWindowCloaked(hWnd) && !IsWindowClass(hWnd, L"ApplicationFrameWindow") && !isWindowCEF)
+    if (IsWindowCloaked(hWnd) && !isWindowCEF && (clsLen == 0 || wcscmp(cls, L"ApplicationFrameWindow") != 0))
         return FALSE;
 
     // Windows become disabled even when they are displayed (e.g. Recycle Bin) when a pop-up window opens in front.
@@ -581,41 +689,6 @@ std::wstring GetCurrentWindowsThemePath()
     return themePath;
 }
 
-std::wstring GetProcStrFromPath(std::wstring path) {
-    size_t pos = path.find_last_of(L"\\/");
-    if (pos != std::wstring::npos && pos + 1 < path.length()) {
-        path = path.substr(pos + 1);
-    }
-
-    if (!path.empty()) 
-    {
-        LCMapStringEx(
-            LOCALE_NAME_USER_DEFAULT, 
-            LCMAP_LOWERCASE,
-            path.c_str(),
-            path.length(),
-            &path[0],
-            path.length(),
-            nullptr, nullptr, 0);
-    }
-    return path;
-}
-
-std::wstring GetCurrProcStr() {
-    WCHAR modulePath[MAX_PATH];
-    GetModuleFileNameW(NULL, modulePath, MAX_PATH);
-
-    return GetProcStrFromPath(modulePath);
-}
-
-BOOL CheckExplorerProcess() {
-    return GetCurrProcStr() == L"explorer.exe";
-}
-
-BOOL InTaskManagerProcess() {
-    return GetCurrProcStr() == L"taskmgr.exe";
-}
-
 enum AccentColorShade
 {
     SystemAccentColorLight3,
@@ -634,7 +707,7 @@ class AccentPalette
 public:
     std::array<COLORREF, AccentColorCount> Colors{};
     BOOL LoadAccentPalette();
-    AccentPalette()
+    void Init()
     {
         if (!LoadAccentPalette())
             Colors.fill(GetSysColor(COLOR_HIGHLIGHT));
@@ -685,9 +758,10 @@ COLORREF GetAccentColor()
     
     if (s_GetImmersiveColorFromColorSetEx && s_GetImmersiveColorTypeFromName && s_GetImmersiveUserColorSetPreference) 
     {
+        static const DWORD s_colorType = s_GetImmersiveColorTypeFromName(L"ImmersiveStartHoverBackground");
         AccentClr = s_GetImmersiveColorFromColorSetEx(
             s_GetImmersiveUserColorSetPreference(FALSE, FALSE),
-            s_GetImmersiveColorTypeFromName(L"ImmersiveStartHoverBackground"),
+            s_colorType,
             TRUE,
             0
         );
@@ -753,13 +827,18 @@ D2D1_COLOR_F IsAccentColorPossibleD2D(BYTE R, BYTE G, BYTE B, AccentColorShade A
 }
 
 HRESULT WINAPI HookedDwmSetWindowAttribute(HWND hWnd, DWORD dwAttribute, LPCVOID pvAttribute, DWORD cbAttribute)
-{    
+{
+    if (dwAttribute != DWMWA_WINDOW_CORNER_PREFERENCE
+        && dwAttribute != DWMWA_SYSTEMBACKDROP_TYPE
+        && dwAttribute != DWMWA_USE_HOSTBACKDROPBRUSH)
+        return DwmSetWindowAttribute_orig(hWnd, dwAttribute, pvAttribute, cbAttribute);
+
     if(!IsWindowEligible(hWnd))
         return DwmSetWindowAttribute_orig(hWnd, dwAttribute, pvAttribute, cbAttribute);
     
     // Popup menus (#32768) pass here by default to paint 
     // handle by the internal uxtheme function CThemeMenuPopup::EnableRoundedCorners()
-    if (IsWindowClass(hWnd, MENUPOPUP_CLASS) && g_settings.FlyoutsEffects && dwAttribute == DWMWA_WINDOW_CORNER_PREFERENCE) {
+    if (dwAttribute == DWMWA_WINDOW_CORNER_PREFERENCE && g_settings.FlyoutsEffects && IsWindowClass(hWnd, MENUPOPUP_CLASS)) {
         UINT menuCornerRadius = DWMWCP_ROUND;
         return DwmSetWindowAttribute_orig(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &menuCornerRadius, sizeof(menuCornerRadius));
     }
@@ -821,19 +900,112 @@ HWND WINAPI HookedNtUserCreateWindowEx(DWORD dwExStyle,
     return hWnd;
 }
 
-std::wstring GetThemeClass(HTHEME hTheme) 
+enum class ThemeClass : uint8_t
+{
+    Unknown = 0,
+    AddressBand,
+    AeroWizard,
+    AeroWizardStyle,
+    Button,
+    ChartView,
+    ComboBox,
+    Combobox,
+    CommandModule,
+    CommonItemsDialog,
+    ControlPanel,
+    ControlPanelStyle,
+    DragDrop,
+    Edit,
+    Header,
+    ItemsView,
+    ListView,
+    Listbox,
+    Menu,
+    MonthCal,
+    Navigation,
+    PreviewPane,
+    Progress,
+    Rebar,
+    ScrollBar,
+    ScrollbarStyle,
+    SearchBox,
+    SearchEditBox,
+    Spin,
+    Static,
+    Status,
+    Tab,
+    TaskDialog,
+    TaskDialogStyle,
+    TaskManager,
+    Toolbar,
+    Tooltip,
+    TrackBar,
+    TreeView,
+};
+
+constexpr uint32_t ThemeClassHash(LPCWSTR s)
+{
+    uint32_t h = 2166136261u;
+    while (*s) {
+        h ^= static_cast<uint32_t>(*s++);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+ThemeClass GetThemeClassId(HTHEME hTheme)
 {
     typedef HRESULT(WINAPI* pGetThemeClass)(HTHEME, LPCTSTR, INT);
     static auto GetClassName = (pGetThemeClass)GetProcAddress(GetModuleHandleW(L"uxtheme"), MAKEINTRESOURCEA(74));
+    if (!hTheme || !GetClassName)
+        return ThemeClass::Unknown;
 
-    std::wstring ret;
-    if (GetClassName)
+    WCHAR buffer[256];
+    if (FAILED(GetClassName(hTheme, buffer, ARRAYSIZE(buffer))))
+        return ThemeClass::Unknown;
+
+    switch (ThemeClassHash(buffer))
     {
-        WCHAR buffer[255] = { 0 };
-        HRESULT hr = GetClassName(hTheme, buffer, 255);
-        return SUCCEEDED(hr) ? buffer : L"";
+        case ThemeClassHash(L"AddressBand"):       return wcscmp(buffer, L"AddressBand") == 0 ? ThemeClass::AddressBand : ThemeClass::Unknown;
+        case ThemeClassHash(L"AeroWizard"):        return wcscmp(buffer, L"AeroWizard") == 0 ? ThemeClass::AeroWizard : ThemeClass::Unknown;
+        case ThemeClassHash(L"AeroWizardStyle"):   return wcscmp(buffer, L"AeroWizardStyle") == 0 ? ThemeClass::AeroWizardStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"Button"):            return wcscmp(buffer, L"Button") == 0 ? ThemeClass::Button : ThemeClass::Unknown;
+        case ThemeClassHash(L"ChartView"):         return wcscmp(buffer, L"ChartView") == 0 ? ThemeClass::ChartView : ThemeClass::Unknown;
+        case ThemeClassHash(L"ComboBox"):          return wcscmp(buffer, L"ComboBox") == 0 ? ThemeClass::ComboBox : ThemeClass::Unknown;
+        case ThemeClassHash(L"Combobox"):          return wcscmp(buffer, L"Combobox") == 0 ? ThemeClass::Combobox : ThemeClass::Unknown;
+        case ThemeClassHash(L"CommandModule"):     return wcscmp(buffer, L"CommandModule") == 0 ? ThemeClass::CommandModule : ThemeClass::Unknown;
+        case ThemeClassHash(L"CommonItemsDialog"): return wcscmp(buffer, L"CommonItemsDialog") == 0 ? ThemeClass::CommonItemsDialog : ThemeClass::Unknown;
+        case ThemeClassHash(L"ControlPanel"):      return wcscmp(buffer, L"ControlPanel") == 0 ? ThemeClass::ControlPanel : ThemeClass::Unknown;
+        case ThemeClassHash(L"ControlPanelStyle"): return wcscmp(buffer, L"ControlPanelStyle") == 0 ? ThemeClass::ControlPanelStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"DragDrop"):          return wcscmp(buffer, L"DragDrop") == 0 ? ThemeClass::DragDrop : ThemeClass::Unknown;
+        case ThemeClassHash(L"Edit"):              return wcscmp(buffer, L"Edit") == 0 ? ThemeClass::Edit : ThemeClass::Unknown;
+        case ThemeClassHash(L"Header"):            return wcscmp(buffer, L"Header") == 0 ? ThemeClass::Header : ThemeClass::Unknown;
+        case ThemeClassHash(L"ItemsView"):         return wcscmp(buffer, L"ItemsView") == 0 ? ThemeClass::ItemsView : ThemeClass::Unknown;
+        case ThemeClassHash(L"ListView"):          return wcscmp(buffer, L"ListView") == 0 ? ThemeClass::ListView : ThemeClass::Unknown;
+        case ThemeClassHash(L"Listbox"):           return wcscmp(buffer, L"Listbox") == 0 ? ThemeClass::Listbox : ThemeClass::Unknown;
+        case ThemeClassHash(L"Menu"):              return wcscmp(buffer, L"Menu") == 0 ? ThemeClass::Menu : ThemeClass::Unknown;
+        case ThemeClassHash(L"MonthCal"):          return wcscmp(buffer, L"MonthCal") == 0 ? ThemeClass::MonthCal : ThemeClass::Unknown;
+        case ThemeClassHash(L"Navigation"):        return wcscmp(buffer, L"Navigation") == 0 ? ThemeClass::Navigation : ThemeClass::Unknown;
+        case ThemeClassHash(L"PreviewPane"):       return wcscmp(buffer, L"PreviewPane") == 0 ? ThemeClass::PreviewPane : ThemeClass::Unknown;
+        case ThemeClassHash(L"Progress"):          return wcscmp(buffer, L"Progress") == 0 ? ThemeClass::Progress : ThemeClass::Unknown;
+        case ThemeClassHash(L"Rebar"):             return wcscmp(buffer, L"Rebar") == 0 ? ThemeClass::Rebar : ThemeClass::Unknown;
+        case ThemeClassHash(L"ScrollBar"):         return wcscmp(buffer, L"ScrollBar") == 0 ? ThemeClass::ScrollBar : ThemeClass::Unknown;
+        case ThemeClassHash(L"ScrollbarStyle"):    return wcscmp(buffer, L"ScrollbarStyle") == 0 ? ThemeClass::ScrollbarStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"SearchBox"):         return wcscmp(buffer, L"SearchBox") == 0 ? ThemeClass::SearchBox : ThemeClass::Unknown;
+        case ThemeClassHash(L"SearchEditBox"):     return wcscmp(buffer, L"SearchEditBox") == 0 ? ThemeClass::SearchEditBox : ThemeClass::Unknown;
+        case ThemeClassHash(L"Spin"):              return wcscmp(buffer, L"Spin") == 0 ? ThemeClass::Spin : ThemeClass::Unknown;
+        case ThemeClassHash(L"Static"):            return wcscmp(buffer, L"Static") == 0 ? ThemeClass::Static : ThemeClass::Unknown;
+        case ThemeClassHash(L"Status"):            return wcscmp(buffer, L"Status") == 0 ? ThemeClass::Status : ThemeClass::Unknown;
+        case ThemeClassHash(L"Tab"):               return wcscmp(buffer, L"Tab") == 0 ? ThemeClass::Tab : ThemeClass::Unknown;
+        case ThemeClassHash(L"TaskDialog"):        return wcscmp(buffer, L"TaskDialog") == 0 ? ThemeClass::TaskDialog : ThemeClass::Unknown;
+        case ThemeClassHash(L"TaskDialogStyle"):   return wcscmp(buffer, L"TaskDialogStyle") == 0 ? ThemeClass::TaskDialogStyle : ThemeClass::Unknown;
+        case ThemeClassHash(L"TaskManager"):       return wcscmp(buffer, L"TaskManager") == 0 ? ThemeClass::TaskManager : ThemeClass::Unknown;
+        case ThemeClassHash(L"Toolbar"):           return wcscmp(buffer, L"Toolbar") == 0 ? ThemeClass::Toolbar : ThemeClass::Unknown;
+        case ThemeClassHash(L"Tooltip"):           return wcscmp(buffer, L"Tooltip") == 0 ? ThemeClass::Tooltip : ThemeClass::Unknown;
+        case ThemeClassHash(L"TrackBar"):          return wcscmp(buffer, L"TrackBar") == 0 ? ThemeClass::TrackBar : ThemeClass::Unknown;
+        case ThemeClassHash(L"TreeView"):          return wcscmp(buffer, L"TreeView") == 0 ? ThemeClass::TreeView : ThemeClass::Unknown;
+        default:                                  return ThemeClass::Unknown;
     }
-    return ret;
 }
 
 // Alpha gamma correction LUT — built once at process startup.
@@ -881,9 +1053,7 @@ BOOL ExtTextOutBkPaint(HDC hdc, LPCRECT lprect, UINT options)
         }
     }
     else {
-        HBRUSH brush = CreateSolidBrush(GetBkColor(hdc));
-        FillRect(hdc, lprect, brush);
-        DeleteObject(brush);
+        ExtTextOutW_orig(hdc, 0, 0, ETO_OPAQUE, lprect, nullptr, 0, nullptr);
     }
     return TRUE;
 }
@@ -901,9 +1071,10 @@ BOOL ExtTextOutComposition(HDC hdc, HPAINTBUFFER hpb, LPCRECT pTextRect)
     INT txtRcHeight = RECTHEIGHT(pTextRect);
     INT txtRcWidth = RECTWIDTH(pTextRect);
     
-    BYTE pxBlue = GetBValue(GetTextColor(hdc));
-    BYTE pxGreen = GetGValue(GetTextColor(hdc));
-    BYTE pxRed = GetRValue(GetTextColor(hdc));
+    COLORREF textColor = GetTextColor(hdc);
+    BYTE pxBlue = GetBValue(textColor);
+    BYTE pxGreen = GetGValue(textColor);
+    BYTE pxRed = GetRValue(textColor);
     
     // Alpha composition
     for (INT cy = 0; cy < txtRcHeight; ++cy) {
@@ -911,7 +1082,7 @@ BOOL ExtTextOutComposition(HDC hdc, HPAINTBUFFER hpb, LPCRECT pTextRect)
         for (INT cx = 0; cx < txtRcWidth; ++cx) {
             RGBQUAD& px = row[cx];
             // Avoid background pixels
-            if ((px.rgbBlue | px.rgbGreen | px.rgbRed) == 0)
+            if (((*reinterpret_cast<const DWORD*>(&px)) & 0x00FFFFFF) == 0)
                 continue;
             
             // Greyscale alpha
@@ -974,10 +1145,9 @@ VOID ExtTextOutDxWidth(UINT options, const INT* lpDx, UINT c, SIZE& textSize)
 
 // Calculate text boundaries
 BOOL ExtTextOutCalcRect(HDC hdc, POINT point, UINT options, RECT& textRect,
-                        LPCRECT lprect, LPCWSTR lpString, UINT c, const INT* lpDx)
+                        LPCRECT lprect, LPCWSTR lpString, UINT c, const INT* lpDx, UINT ta)
 {
     SIZE textSize = {0};
-    UINT ta = GetTextAlign(hdc);
 
     BOOL res = (options & ETO_GLYPH_INDEX)
         ? GetTextExtentPointI(hdc, (WORD*)lpString, c, &textSize)
@@ -1002,17 +1172,6 @@ BOOL ExtTextOutCalcRect(HDC hdc, POINT point, UINT options, RECT& textRect,
     return !IsRectEmpty(&textRect);
 }
 
-BOOL ExtTextOutShouldSkip(HDC hdc, UINT options, LPCRECT lprect, LPCWSTR lpString, INT c)
-{
-    if (!hdc || !lpString || !c || !options || GetTextAlign(hdc) & TA_UPDATECP)
-        return TRUE;
-    
-    if (options & (ETO_OPAQUE | ETO_CLIPPED) && (!lprect || IsRectEmpty(lprect)))
-        return TRUE;
-    
-    return FALSE;
-}
-
 BOOL WINAPI HookedExtTextOutW(
     HDC hdc,
     INT x,
@@ -1023,11 +1182,18 @@ BOOL WINAPI HookedExtTextOutW(
     UINT c,
     const INT* lpDx)
 {   
-    if (ExtTextOutShouldSkip(hdc, options, lprect, lpString, c))
+    if (!hdc || !lpString || !c || !options)
+        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+
+    if ((options & (ETO_OPAQUE | ETO_CLIPPED)) && (!lprect || IsRectEmpty(lprect)))
+        return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
+
+    UINT ta = GetTextAlign(hdc);
+    if (ta & TA_UPDATECP)
         return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
 
     RECT textRect {0};
-    if (!ExtTextOutCalcRect(hdc, {x, y}, options, textRect, lprect, lpString, c, lpDx))
+    if (!ExtTextOutCalcRect(hdc, {x, y}, options, textRect, lprect, lpString, c, lpDx, ta))
         return ExtTextOutW_orig(hdc, x, y, options, lprect, lpString, c, lpDx);
 
     if (!ExtTextOutBkPaint(hdc, lprect, options))
@@ -1047,7 +1213,7 @@ BOOL WINAPI HookedExtTextOutW(
     }
 
     SelectObject(memDC, GetCurrentObject(hdc, OBJ_FONT));
-    SetTextAlign(memDC, GetTextAlign(hdc));
+    SetTextAlign(memDC, ta);
     SetLayout(memDC, GetLayout(hdc));
     SetBkMode(memDC, TRANSPARENT);
     SetTextColor(memDC, RGB(255, 255, 255)); // White text mask
@@ -1118,7 +1284,7 @@ INT WINAPI HookedDrawTextW(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, 
         return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
     
     HWND hWnd = WindowFromDC(hdc);
-    if (GetWindowClass(hWnd) == L"SysLink")
+    if (IsWindowClass(hWnd, L"SysLink"))
         SetTextColor(hdc, RGB(255, 255, 255));
 
     return DrawTextW_orig(hdc, lpchText, cchText, lprc, format);
@@ -1127,7 +1293,6 @@ INT WINAPI HookedDrawTextW(HDC hdc, LPCWSTR lpchText, INT cchText, LPRECT lprc, 
 HRESULT WINAPI HookedDrawThemeTextEx(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, LPCWSTR pszText,
     INT cchText, DWORD dwTextFlags, LPRECT pRect, const DTTOPTS* pOptions)
 {
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
     if (pOptions == nullptr) {
         DTTOPTS Options = { sizeof(DTTOPTS) };
         GetThemeColor(hTheme, iPartId, iStateId, TMT_TEXTCOLOR, &Options.crText);
@@ -1234,15 +1399,28 @@ constexpr INT SysColorElements[] = {
     COLOR_HOTLIGHT
 };
 
-HTHEME SetThemeHandle(HWND hWnd, HTHEME& hTheme, LPCWSTR themeclass)
+class ScopedTheme
 {
-    return hTheme = OpenThemeData(hWnd, themeclass);
-}
+public:
+    explicit ScopedTheme(HWND hWnd, LPCWSTR pszClassList)
+        : m_hTheme(OpenThemeData(hWnd, pszClassList)) {}
+    ~ScopedTheme()
+    {
+        if (m_hTheme)
+            CloseThemeData(m_hTheme);
+    }
+    ScopedTheme(const ScopedTheme&) = delete;
+    ScopedTheme& operator=(const ScopedTheme&) = delete;
+    operator HTHEME() const { return m_hTheme; }
+    explicit operator bool() const { return m_hTheme != nullptr; }
+private:
+    HTHEME m_hTheme = nullptr;
+};
 
 VOID RevertSysColors()
 {
-    HTHEME hThemeSysMetrics = nullptr;
-    if (!SetThemeHandle(nullptr, hThemeSysMetrics, L"sysmetrics"))
+    ScopedTheme hThemeSysMetrics(nullptr, L"sysmetrics");
+    if (!hThemeSysMetrics)
         return;
     
     COLORREF aNewColors[ARRAYSIZE(SysColorElements)];
@@ -1250,94 +1428,103 @@ VOID RevertSysColors()
     for (UINT i = 0; i < ARRAYSIZE(SysColorElements); i++) 
         aNewColors[i] = GetThemeSysColor(hThemeSysMetrics, i); 
     SetSysColors(ARRAYSIZE(SysColorElements), SysColorElements, aNewColors); 
-
-    CloseThemeData(hThemeSysMetrics);
-    hThemeSysMetrics = nullptr;
 }
 
 static COLORREF GetDefaultSysColor(INT nIndex)
 {
-    if (nIndex == COLOR_SCROLLBAR)
-        return RGB(200, 200, 200);
-    else if (nIndex == COLOR_BACKGROUND || nIndex == COLOR_MENUTEXT || nIndex == COLOR_WINDOWTEXT || nIndex == COLOR_CAPTIONTEXT
-            || nIndex == COLOR_BTNTEXT || nIndex == COLOR_INACTIVECAPTIONTEXT || nIndex == COLOR_INFOTEXT)
-                return RGB(0, 0, 0);
-    else if (nIndex == COLOR_ACTIVECAPTION)
-        return RGB(153, 180, 209);
-    else if (nIndex == COLOR_INACTIVECAPTION)
-        return RGB (191, 205, 219);
-    else if (nIndex == COLOR_MENU || nIndex == COLOR_BTNFACE || nIndex == COLOR_MENUBAR)  
-        return RGB(240, 240, 240);
-    else if (nIndex == COLOR_WINDOW || nIndex == COLOR_BTNHIGHLIGHT || nIndex == COLOR_INFOBK || nIndex == COLOR_HIGHLIGHTTEXT)
-        return RGB(255, 255, 255);
-    else if (nIndex == COLOR_WINDOWFRAME)
-        return RGB(100, 100, 100);
-    else if (nIndex == COLOR_ACTIVEBORDER)
-        return RGB(180, 180, 180);
-    else if (nIndex == COLOR_INACTIVEBORDER)
-        return RGB(244, 247, 252);
-    else if (nIndex == COLOR_APPWORKSPACE)
-        return RGB(171, 171, 171);
-    else if (nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT)
-        return RGB(0, 120, 212);
-    else if (nIndex == COLOR_BTNSHADOW)
-        return RGB(160, 160, 160);
-    else if (nIndex == COLOR_GRAYTEXT)
-        return RGB(109, 109, 109);
-    else if (nIndex == COLOR_3DDKSHADOW)
-        return RGB(105, 105, 105);
-    else if (nIndex == COLOR_3DLIGHT)
-        return RGB(227, 227, 227);
-    else if (nIndex == COLOR_HOTLIGHT)
-        return RGB(0, 102, 204);
-    else if (nIndex == COLOR_GRADIENTACTIVECAPTION)
-        return RGB(185, 209, 234);
-    else if (nIndex == COLOR_GRADIENTINACTIVECAPTION)
-        return RGB(215, 228, 242);
-    
+    static constexpr COLORREF kUnset = 0xFFFFFFFFu;
+    constexpr auto kTable = []() {
+        std::array<COLORREF, COLOR_MENUBAR + 1> t{};
+        t.fill(kUnset);
+        t[COLOR_SCROLLBAR]               = RGB(200, 200, 200);
+        t[COLOR_BACKGROUND]              = RGB(0, 0, 0);
+        t[COLOR_ACTIVECAPTION]           = RGB(153, 180, 209);
+        t[COLOR_INACTIVECAPTION]         = RGB(191, 205, 219);
+        t[COLOR_MENU]                    = RGB(240, 240, 240);
+        t[COLOR_WINDOW]                  = RGB(255, 255, 255);
+        t[COLOR_WINDOWFRAME]             = RGB(100, 100, 100);
+        t[COLOR_MENUTEXT]                = RGB(0, 0, 0);
+        t[COLOR_WINDOWTEXT]              = RGB(0, 0, 0);
+        t[COLOR_CAPTIONTEXT]             = RGB(0, 0, 0);
+        t[COLOR_ACTIVEBORDER]            = RGB(180, 180, 180);
+        t[COLOR_INACTIVEBORDER]          = RGB(244, 247, 252);
+        t[COLOR_APPWORKSPACE]            = RGB(171, 171, 171);
+        t[COLOR_HIGHLIGHT]               = RGB(0, 120, 212);
+        t[COLOR_HIGHLIGHTTEXT]           = RGB(255, 255, 255);
+        t[COLOR_BTNFACE]                 = RGB(240, 240, 240);
+        t[COLOR_BTNSHADOW]               = RGB(160, 160, 160);
+        t[COLOR_GRAYTEXT]                = RGB(109, 109, 109);
+        t[COLOR_BTNTEXT]                 = RGB(0, 0, 0);
+        t[COLOR_INACTIVECAPTIONTEXT]     = RGB(0, 0, 0);
+        t[COLOR_BTNHIGHLIGHT]            = RGB(255, 255, 255);
+        t[COLOR_3DDKSHADOW]              = RGB(105, 105, 105);
+        t[COLOR_3DLIGHT]                 = RGB(227, 227, 227);
+        t[COLOR_INFOTEXT]                = RGB(0, 0, 0);
+        t[COLOR_INFOBK]                  = RGB(255, 255, 255);
+        t[COLOR_HOTLIGHT]                = RGB(0, 102, 204);
+        t[COLOR_GRADIENTACTIVECAPTION]   = RGB(185, 209, 234);
+        t[COLOR_GRADIENTINACTIVECAPTION] = RGB(215, 228, 242);
+        t[COLOR_MENUHILIGHT]             = RGB(0, 120, 212);
+        t[COLOR_MENUBAR]                 = RGB(240, 240, 240);
+        return t;
+    }();
+    if (nIndex >= 0 && nIndex <= COLOR_MENUBAR && kTable[nIndex] != kUnset)
+        return kTable[nIndex];
     return GetSysColor_orig(nIndex);
 }
 
 static COLORREF GetCustomSysColor(INT nIndex)
 {
-    if (nIndex == COLOR_SCROLLBAR || nIndex == COLOR_BACKGROUND || nIndex == COLOR_MENU || nIndex == COLOR_WINDOW || nIndex == COLOR_INACTIVEBORDER || nIndex == COLOR_INFOBK ||
-        nIndex == COLOR_MENUBAR)
-        return RGB(0, 0, 0);
-    else if (nIndex == COLOR_GRADIENTACTIVECAPTION || nIndex == COLOR_INACTIVECAPTION)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(0, 0, 0);
-    else if (nIndex == COLOR_ACTIVECAPTION || nIndex == COLOR_GRADIENTINACTIVECAPTION)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(32, 32, 32);
-    else if (nIndex == COLOR_ACTIVEBORDER)
-        return RGB(32, 32, 32);
-    else if (nIndex == COLOR_BTNSHADOW)
-        return RGB(32, 32, 32);
-    else if (nIndex == COLOR_WINDOWFRAME)
-        return RGB(96, 96, 96);
-    else if (nIndex == COLOR_BTNHIGHLIGHT)
-        return RGB(64, 64, 64);
-    else if (nIndex == COLOR_WINDOWTEXT)
-        return RGB(240, 240, 240);
-    else if (nIndex == COLOR_MENUTEXT || nIndex == COLOR_CAPTIONTEXT ||
-             nIndex == COLOR_BTNTEXT || nIndex == COLOR_INFOTEXT || nIndex == COLOR_HIGHLIGHTTEXT)
-        return RGB(255, 255, 255);
-    else if (nIndex == COLOR_APPWORKSPACE)
-        return RGB(8, 8, 8);
-    else if (nIndex == COLOR_HIGHLIGHT || nIndex == COLOR_MENUHILIGHT)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(0, 120, 215);
-    else if (nIndex == COLOR_BTNFACE)
-        return RGB(0, 0, 0);
-    else if (nIndex == COLOR_GRAYTEXT)
-        return RGB(128, 128, 128);
-    else if (nIndex == COLOR_INACTIVECAPTIONTEXT)
-        return RGB(160, 160, 160);
-    else if (nIndex == COLOR_3DDKSHADOW)
-        return RGB(16, 16, 16);
-    else if (nIndex == COLOR_3DLIGHT)
-        return RGB(4, 4, 4);
-    else if (nIndex == COLOR_HOTLIGHT)
-        return (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(0, 148, 251);
+    static constexpr COLORREF kUnset = 0xFFFFFFFFu;
+    constexpr uint32_t kAccentMask =
+        (1u << COLOR_ACTIVECAPTION) |
+        (1u << COLOR_INACTIVECAPTION) |
+        (1u << COLOR_HIGHLIGHT) |
+        (1u << COLOR_HOTLIGHT) |
+        (1u << COLOR_GRADIENTACTIVECAPTION) |
+        (1u << COLOR_GRADIENTINACTIVECAPTION) |
+        (1u << COLOR_MENUHILIGHT);
 
-    return GetSysColor_orig(nIndex);
+    constexpr auto kTable = []() {
+        std::array<COLORREF, COLOR_MENUBAR + 1> t{};
+        t.fill(kUnset);
+        t[COLOR_SCROLLBAR]               = RGB(0, 0, 0);
+        t[COLOR_BACKGROUND]              = RGB(0, 0, 0);
+        t[COLOR_ACTIVECAPTION]           = RGB(32, 32, 32);
+        t[COLOR_INACTIVECAPTION]         = RGB(0, 0, 0);
+        t[COLOR_MENU]                    = RGB(0, 0, 0);
+        t[COLOR_WINDOW]                  = RGB(0, 0, 0);
+        t[COLOR_WINDOWFRAME]             = RGB(96, 96, 96);
+        t[COLOR_MENUTEXT]                = RGB(255, 255, 255);
+        t[COLOR_WINDOWTEXT]              = RGB(240, 240, 240);
+        t[COLOR_CAPTIONTEXT]             = RGB(255, 255, 255);
+        t[COLOR_ACTIVEBORDER]            = RGB(32, 32, 32);
+        t[COLOR_INACTIVEBORDER]          = RGB(0, 0, 0);
+        t[COLOR_APPWORKSPACE]            = RGB(8, 8, 8);
+        t[COLOR_HIGHLIGHT]               = RGB(0, 120, 215);
+        t[COLOR_HIGHLIGHTTEXT]           = RGB(255, 255, 255);
+        t[COLOR_BTNFACE]                 = RGB(0, 0, 0);
+        t[COLOR_BTNSHADOW]               = RGB(32, 32, 32);
+        t[COLOR_GRAYTEXT]                = RGB(128, 128, 128);
+        t[COLOR_BTNTEXT]                 = RGB(255, 255, 255);
+        t[COLOR_INACTIVECAPTIONTEXT]     = RGB(160, 160, 160);
+        t[COLOR_BTNHIGHLIGHT]            = RGB(64, 64, 64);
+        t[COLOR_3DDKSHADOW]              = RGB(16, 16, 16);
+        t[COLOR_3DLIGHT]                 = RGB(4, 4, 4);
+        t[COLOR_INFOTEXT]                = RGB(255, 255, 255);
+        t[COLOR_INFOBK]                  = RGB(0, 0, 0);
+        t[COLOR_HOTLIGHT]                = RGB(0, 148, 251);
+        t[COLOR_GRADIENTACTIVECAPTION]   = RGB(0, 0, 0);
+        t[COLOR_GRADIENTINACTIVECAPTION] = RGB(32, 32, 32);
+        t[COLOR_MENUHILIGHT]             = RGB(0, 120, 215);
+        t[COLOR_MENUBAR]                 = RGB(0, 0, 0);
+        return t;
+    }();
+    if (nIndex < 0 || nIndex > COLOR_MENUBAR || kTable[nIndex] == kUnset)
+        return GetSysColor_orig(nIndex);
+    if (g_settings.AccentColorize && (kAccentMask & (1u << nIndex)))
+        return g_settings.AccentColor;
+    return kTable[nIndex];
 }
 
 COLORREF WINAPI HookedGetSysColor(INT nIndex) 
@@ -1400,388 +1587,447 @@ VOID ColorizeSysColors()
 HRESULT WINAPI HookedGetColorTheme(HTHEME hTheme, INT iPartId, INT iStateId, INT iPropId, COLORREF *pColor) 
 {
     HRESULT hr = GetThemeColor_orig(hTheme, iPartId, iStateId, iPropId, pColor);
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
+    switch (GetThemeClassId(hTheme))
+    {
+        case ThemeClass::ItemsView:
+            if (iPropId == TMT_TEXTCOLOR && ((iPartId == 4 && iStateId == 1) || iPartId == 5)) {
+                *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
+                return S_OK;
+            }
+            break;
 
-    if (ThemeClassName == L"ItemsView" && iPropId == TMT_TEXTCOLOR && ((iPartId == 4 && iStateId == 1) || iPartId == 5))
-    {
-        *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
-        return S_OK;
-    }
-    if (ThemeClassName == L"ListView" && iPropId == TMT_TEXTCOLOR && iPartId == LVP_LISTITEM)
-    {
-        *pColor = (g_IsSysThemeDarkMode && (iStateId == THEMECLS_COMMONPROPS_PART || iStateId == LISS_SELECTED)) ? RGB(255, 255, 255) : *pColor;
-        *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"ListView" && iPartId == LVP_GROUPHEADER)
-    {
-        *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"PreviewPane" && (iPartId == 5 || iPartId == 7 || iPartId == 6) && iPropId == TMT_FILLCOLOR) {
-        *pColor = (iPartId == 6) ? RGB(192, 192, 192) : RGB(255, 255, 255);
-        return S_OK;
-    }
-    else if (ThemeClassName == L"PreviewPane" && iPropId == TMT_TEXTCOLOR) {
-        *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (iPropId == TMT_TEXTCOLOR && ThemeClassName == L"ControlPanel" && iPartId == CPANEL_HELPLINK) {
-        *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
-        return S_OK;
-    }  
-    else if (ThemeClassName == L"ControlPanelStyle" && iPropId == TMT_TEXTCOLOR)
-    {
-        if ((iPartId == CPANEL_BODYTITLE || iPartId == CPANEL_GROUPTEXT || iPartId == CPANEL_MESSAGETEXT 
-            || iPartId == CPANEL_BODYTEXT || iPartId == CPANEL_TITLE || iPartId == CPANEL_CONTENTPANELABEL) && iStateId == 0)
-        {
-            *pColor =  (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId == CPANEL_SECTIONTITLELINK && (iStateId == CPCL_NORMAL || iStateId == CPCL_HOT))
-        {
-            *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPCL_NORMAL) ? RGB(240, 255, 240) : RGB(224, 255, 224)) : *pColor;
-            return S_OK;                   
-        }
-        else if (iPartId == CPANEL_CONTENTLINK || iPartId == CPANEL_HELPLINK)
-        {
-            *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPHL_NORMAL) ? RGB(96, 205, 255) : (iStateId == CPHL_HOT) ? RGB(153, 236, 255) : 
-                      (iStateId == CPHL_PRESSED) ? RGB(0, 148, 251) : RGB(96, 96, 96)) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId == CPANEL_TASKLINK) 
-        {
-            *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPTL_NORMAL) ? RGB(190, 190, 190): (iStateId == CPTL_HOT) ? RGB(255, 255, 255) : 
-                      (iStateId == CPTL_PRESSED) ? RGB(160, 160, 160) : (iStateId == CPTL_DISABLED) ? RGB(96, 96, 96) : RGB(255, 255, 255)) : *pColor;
-            return S_OK;
-        }
-    }     
-    else if (ThemeClassName == L"ControlPanelStyle" && iPropId == TMT_FILLCOLORHINT && (iPartId == CPANEL_CONTENTPANELINE && iStateId == 0))
-    {
-        *pColor = RGB(64, 64, 64);
-        return S_OK;
-    }
-    else if (ThemeClassName == L"CommandModule" && iPropId == TMT_TEXTCOLOR)
-    {
-        // TASKBUTTON
-        if(iPartId == 3 && iStateId == 1)
-        {
-            *pColor = *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        // LYBRARYPANETOPVIEW
-        else if (iPartId == 9)
-        {
-            *pColor = (iStateId == 1) ? RGB(96, 205, 255) : (iStateId == 2) ? RGB(153, 236, 255) : (iStateId == 3) ? RGB(0, 148, 251) : RGB(96, 96, 96);
-            return S_OK;
-        }  
-    }
-    else if (ThemeClassName == L"TaskDialogStyle" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == TDLG_MAININSTRUCTIONPANE) {
-            *pColor = RGB(96, 205, 255);
-            return S_OK;
-        }
-        else if (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_VERIFICATIONTEXT) {
-            *pColor =  (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Button" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == BP_PUSHBUTTON && iStateId != PBS_DISABLED)
-        {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId != BP_PUSHBUTTON)
-        {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
-            return S_OK;
-        }   
-    }
-    else if (ThemeClassName == L"Static")
-    {
-        *pColor = (g_IsSysThemeDarkMode && *pColor < RGB(16, 16, 16)) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"TreeView" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"Tab" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iStateId == CSTB_HOT)
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(224, 224, 224) : *pColor;
-        else if (iStateId == CSTB_SELECTED)
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-        else
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"Edit" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == 1) {
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        else if (iPartId == THEMECLS_COMMONPROPS_PART) {
-            *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Header" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"SearchEditBox" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (*pColor == 0x006d6d6d) ? ((g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0)) : *pColor;
-        return S_OK;
-    }
-    else if (ThemeClassName == L"Combobox" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iStateId != CBXS_DISABLED)
-            *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-        return S_OK;
-    }
-    
-    else if (ThemeClassName == L"Menu" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == MENU_BARITEM && (iStateId != MBI_DISABLED && iStateId != MBI_DISABLEDPUSHED)) {
-            *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-        else if ((iPartId == MENU_POPUPITEM || iPartId == 27) && (iStateId != 3 && iStateId != 4)) {
-            *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Menu" && (iPropId == TMT_FILLCOLOR || iPropId == TMT_FILLCOLORHINT))
-    {
-        *pColor = (g_settings.FlyoutsEffects) ? RGB(0, 0, 0) : (g_settings.FillBg) ? RGB(32, 32, 32) : *pColor;
-        return S_OK;
-    }
-    else if ((ThemeClassName == L"Toolbar") && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId == THEMECLS_COMMONPROPS_PART && iStateId != TS_DISABLED) {
-            *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-        if (iStateId == TS_DISABLED) {
-            *pColor = RGB(128,128,128);
-            return S_OK;
-        }
-    }
-    else if (ThemeClassName == L"Tooltip" && iPropId == TMT_TEXTCOLOR)
-    {
-        if (iPartId== TTP_STANDARD || iPartId == TTP_BALLOON) {
-            *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
-            return S_OK;
-        }
-        else if (iPartId == TTP_BALLOONTITLE) {
-            *pColor = (g_IsSysThemeDarkMode) ? RGB(96, 205, 255) : *pColor;
-            return hr;        
-        }        
-    }
-    else if (ThemeClassName == L"DragDrop" && iPropId == TMT_TEXTCOLOR)
-    {
-        *pColor = (iStateId == 1) ? ((g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96, 205, 255)) : RGB(255, 255, 255);
-        return S_OK;
-    }
-    else if (ThemeClassName == L"ChartView")
-    {
-        if ((iPartId == 29 || iPartId == 31 || iPartId == 32 || iPartId == 33) && iStateId == 1) {
-            if (iPropId == TMT_FILLCOLOR)
+        case ThemeClass::ListView:
+            if (iPropId == TMT_TEXTCOLOR && iPartId == LVP_LISTITEM) {
+                *pColor = (g_IsSysThemeDarkMode && (iStateId == THEMECLS_COMMONPROPS_PART || iStateId == LISS_SELECTED)) ? RGB(255, 255, 255) : *pColor;
+                *pColor = (!g_IsSysThemeDarkMode && *pColor == 0x006D6D6D) ? RGB(0, 0, 0) : *pColor;
+                return S_OK;
+            }
+            if (iPartId == LVP_GROUPHEADER) {
+                *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::PreviewPane:
+            if ((iPartId == 5 || iPartId == 7 || iPartId == 6) && iPropId == TMT_FILLCOLOR) {
+                *pColor = (iPartId == 6) ? RGB(192, 192, 192) : RGB(255, 255, 255);
+                return S_OK;
+            }
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ControlPanel:
+            if (iPropId == TMT_TEXTCOLOR && iPartId == CPANEL_HELPLINK) {
                 *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
-            // Instead of the 1st byte of the DWORD/COLORREF variable, the last byte is used as the alpha of the fill color
-            else if (iPropId == TMT_ALPHALEVEL)
-                *pColor = RGB(255, 0, 0);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ControlPanelStyle:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if ((iPartId == CPANEL_BODYTITLE || iPartId == CPANEL_GROUPTEXT || iPartId == CPANEL_MESSAGETEXT 
+                    || iPartId == CPANEL_BODYTEXT || iPartId == CPANEL_TITLE || iPartId == CPANEL_CONTENTPANELABEL) && iStateId == 0)
+                {
+                    *pColor =  (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == CPANEL_SECTIONTITLELINK && (iStateId == CPCL_NORMAL || iStateId == CPCL_HOT))
+                {
+                    *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPCL_NORMAL) ? RGB(240, 255, 240) : RGB(224, 255, 224)) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == CPANEL_CONTENTLINK || iPartId == CPANEL_HELPLINK)
+                {
+                    *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPHL_NORMAL) ? RGB(96, 205, 255) : (iStateId == CPHL_HOT) ? RGB(153, 236, 255) : 
+                              (iStateId == CPHL_PRESSED) ? RGB(0, 148, 251) : RGB(96, 96, 96)) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == CPANEL_TASKLINK) 
+                {
+                    *pColor = (g_IsSysThemeDarkMode) ? ((iStateId == CPTL_NORMAL) ? RGB(190, 190, 190): (iStateId == CPTL_HOT) ? RGB(255, 255, 255) : 
+                              (iStateId == CPTL_PRESSED) ? RGB(160, 160, 160) : (iStateId == CPTL_DISABLED) ? RGB(96, 96, 96) : RGB(255, 255, 255)) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            if (iPropId == TMT_FILLCOLORHINT && (iPartId == CPANEL_CONTENTPANELINE && iStateId == 0)) {
+                *pColor = RGB(64, 64, 64);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::CommandModule:
+            if (iPropId == TMT_TEXTCOLOR) {
+                // TASKBUTTON
+                if(iPartId == 3 && iStateId == 1)
+                {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                // LYBRARYPANETOPVIEW
+                if (iPartId == 9)
+                {
+                    *pColor = (iStateId == 1) ? RGB(96, 205, 255) : (iStateId == 2) ? RGB(153, 236, 255) : (iStateId == 3) ? RGB(0, 148, 251) : RGB(96, 96, 96);
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::TaskDialogStyle:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == TDLG_MAININSTRUCTIONPANE) {
+                    *pColor = RGB(96, 205, 255);
+                    return S_OK;
+                }
+                if (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_VERIFICATIONTEXT) {
+                    *pColor =  (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Button:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == BP_PUSHBUTTON && iStateId != PBS_DISABLED)
+                {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId != BP_PUSHBUTTON)
+                {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Static:
+            *pColor = (g_IsSysThemeDarkMode && *pColor < RGB(16, 16, 16)) ? RGB(255, 255, 255) : *pColor;
+            return S_OK;
+
+        case ThemeClass::TreeView:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Tab:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iStateId == CSTB_HOT)
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(224, 224, 224) : *pColor;
+                else if (iStateId == CSTB_SELECTED)
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                else
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(192, 192, 192) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Edit:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == 1) {
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                if (iPartId == THEMECLS_COMMONPROPS_PART) {
+                    *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Header:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::SearchEditBox:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (*pColor == 0x006d6d6d) ? ((g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0)) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Combobox:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iStateId != CBXS_DISABLED)
+                    *pColor = (g_IsSysThemeDarkMode && *pColor == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Menu:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == MENU_BARITEM && (iStateId != MBI_DISABLED && iStateId != MBI_DISABLEDPUSHED)) {
+                    *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                if ((iPartId == MENU_POPUPITEM || iPartId == 27) && (iStateId != 3 && iStateId != 4)) {
+                    *pColor = g_IsSysThemeDarkMode ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                return hr;
+            }
+            if (iPropId == TMT_FILLCOLOR || iPropId == TMT_FILLCOLORHINT) {
+                *pColor = (g_settings.FlyoutsEffects) ? RGB(0, 0, 0) : (g_settings.FillBg) ? RGB(32, 32, 32) : *pColor;
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::Toolbar:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == THEMECLS_COMMONPROPS_PART && iStateId != TS_DISABLED) {
+                    *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                if (iStateId == TS_DISABLED) {
+                    *pColor = RGB(128,128,128);
+                    return S_OK;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::Tooltip:
+            if (iPropId == TMT_TEXTCOLOR) {
+                if (iPartId == TTP_STANDARD || iPartId == TTP_BALLOON) {
+                    *pColor = (g_IsSysThemeDarkMode) ? RGB(255, 255, 255) : RGB(0, 0, 0);
+                    return S_OK;
+                }
+                if (iPartId == TTP_BALLOONTITLE) {
+                    *pColor = (g_IsSysThemeDarkMode) ? RGB(96, 205, 255) : *pColor;
+                    return hr;
+                }
+                return hr;
+            }
+            break;
+
+        case ThemeClass::DragDrop:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = (iStateId == 1) ? ((g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96, 205, 255)) : RGB(255, 255, 255);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ChartView:
+            if ((iPartId == 29 || iPartId == 31 || iPartId == 32 || iPartId == 33) && iStateId == 1) {
+                if (iPropId == TMT_FILLCOLOR)
+                    *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
+                // Instead of the 1st byte of the DWORD/COLORREF variable, the last byte is used as the alpha of the fill color
+                else if (iPropId == TMT_ALPHALEVEL)
+                    *pColor = RGB(255, 0, 0);
+                return S_OK;
+            }
+            if ((iPartId == 34) && iStateId == 1) {
+                if (iPropId == TMT_FILLCOLOR)
+                    *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
+                else if (iPropId == TMT_ALPHALEVEL)
+                    *pColor = RGB(96, 0, 0);
+                return S_OK;
+            }
+            return hr;
+
+        case ThemeClass::MonthCal:
+            return hr;
+
+        case ThemeClass::AeroWizardStyle:
+            if (iPropId == TMT_TEXTCOLOR) {
+                *pColor = RGB(255, 255, 255);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::ScrollbarStyle:
+            if (iPropId == TMT_FILLCOLORHINT) {
+                *pColor = RGB(96, 96, 96);
+                return S_OK;
+            }
+            break;
+
+        case ThemeClass::TaskManager:
+        {
+            static constexpr COLORREF kUnset = 0xFFFFFFFFu;
+            struct TaskMgrPartColors { COLORREF fill; COLORREF text; };
+            constexpr auto kTaskMgrTable = []() {
+                std::array<TaskMgrPartColors, 43> t{};
+                t.fill({kUnset, kUnset});
+                t[2]  = t[41] = t[42] = {RGB(21, 21, 21), kUnset};
+                t[3]  = t[20] = t[26] = {RGB(0, 0, 0), kUnset};
+                t[4]  = {RGB(8, 4, 0), kUnset};
+                t[5]  = {RGB(20, 8, 0), RGB(0, 0, 0)};
+                t[6]  = {RGB(36, 12, 0), RGB(12, 0, 0)};
+                t[7]  = {RGB(56, 16, 0), RGB(24, 0, 0)};
+                t[8]  = {RGB(80, 20, 0), RGB(40, 0, 0)};
+                t[9]  = {RGB(108, 24, 0), RGB(60, 0, 0)};
+                t[10] = {RGB(140, 24, 0), RGB(84, 0, 0)};
+                t[11] = {RGB(176, 32, 0), RGB(112, 0, 0)};
+                t[12] = {RGB(252, 104, 42), RGB(140, 0, 0)};
+                t[13] = {RGB(241, 112, 122), kUnset};
+                t[14] = t[15] = t[16] = t[17] = t[18] = t[19] = t[24] = t[25] = {RGB(255, 255, 255), kUnset};
+                t[21] = {RGB(97, 113, 186), kUnset};
+                t[22] = {RGB(68, 79, 125), kUnset};
+                t[23] = {RGB(64, 64, 64), kUnset};
+                t[27] = {RGB(32, 36, 44), kUnset};
+                t[28] = {RGB(32, 40, 56), kUnset};
+                t[29] = {RGB(32, 44, 68), kUnset};
+                t[30] = {RGB(32, 48, 80), kUnset};
+                t[31] = {RGB(32, 52, 92), kUnset};
+                t[32] = {RGB(32, 52, 104), kUnset};
+                t[33] = {RGB(32, 60, 116), kUnset};
+                t[34] = {RGB(32, 64, 128), kUnset};
+                t[35] = {RGB(32, 68, 140), kUnset};
+                t[36] = {RGB(32, 72, 152), kUnset};
+                t[37] = {RGB(32, 76, 164), kUnset};
+                t[38] = {RGB(17, 125, 187), kUnset};
+                t[39] = {RGB(34, 38, 55), kUnset};
+                t[40] = {RGB(35, 45, 71), kUnset};
+                return t;
+            }();
+            if (iPartId >= 0 && static_cast<size_t>(iPartId) < kTaskMgrTable.size()) {
+                const auto& entry = kTaskMgrTable[iPartId];
+                if (iPropId == TMT_FILLCOLOR && entry.fill != kUnset)
+                    *pColor = entry.fill;
+                else if (iPropId == TMT_TEXTCOLOR && entry.text != kUnset)
+                    *pColor = entry.text;
+            }
             return S_OK;
         }
-        if ((iPartId == 34) && iStateId == 1) {
-            if (iPropId == TMT_FILLCOLOR)
-                *pColor = (g_settings.AccentColorize) ? g_settings.AccentColor : RGB(96,205,255);
-            else if (iPropId == TMT_ALPHALEVEL)
-                *pColor = RGB(96, 0, 0);
-            return S_OK;
-        }
+
+        default:
+            break;
     }
-    else if (ThemeClassName == L"MonthCal") {
-        return hr;
-    }
-    else if (ThemeClassName == L"AeroWizardStyle" && iPropId == TMT_TEXTCOLOR)
+
+    if (iPropId == TMT_TEXTCOLOR)
     {
-        *pColor = RGB(255, 255, 255);
+        *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
         return S_OK;
     }
-    else if (ThemeClassName == L"ScrollbarStyle" && iPropId == TMT_FILLCOLORHINT)
+    if (iPropId == TMT_FILLCOLOR || iPropId == TMT_FILLCOLORHINT)
     {
-        *pColor = RGB(96, 96, 96);
+        *pColor = RGB(0,0,0);
         return S_OK;
     }
-    else if (ThemeClassName == L"TaskManager")
-    {
-        switch (iPartId)
-        {
-            case 2: case 41:
-            case 42:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(21, 21, 21) : *pColor;
-                break;
-            case 3: case 20:
-            case 26:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(0, 0, 0) : *pColor;
-                break;
-            case 4:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(8, 4, 0) : *pColor;
-                break;
-            case 5:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(20, 8, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(0, 0, 0);
-                break;
-            case 6:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(36, 12, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(12, 0, 0);
-                break;
-            case 7:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(56, 16, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(24, 0, 0);
-                break;
-            case 8:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(80, 20, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(40, 0, 0);
-                break;
-            case 9:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(108, 24, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(60, 0, 0);
-                break;
-            case 10:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(140, 24, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(84, 0, 0);
-                break;
-            case 11:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(176, 32, 0);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(112, 0, 0);
-                break;
-            case 12:
-                if (iPropId == TMT_FILLCOLOR) *pColor = RGB(252, 104, 42);
-                else if (iPropId == TMT_TEXTCOLOR) *pColor = RGB(140, 0, 0);
-                break;
-            case 13:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(241, 112, 122) : *pColor;
-                break;
-            case 14: case 15:
-            case 16: case 17:
-            case 18: case 19:
-            case 24: case 25:
-                *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(255, 255, 255) : *pColor;
-                break;
-            case 21: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(97, 113, 186) : *pColor; break;
-            case 22: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(68, 79, 125) : *pColor; break;
-            case 23: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(64, 64, 64) : *pColor; break;
-            case 27: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 36, 44) : *pColor; break;
-            case 28: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 40, 56) : *pColor; break;
-            case 29: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 44, 68) : *pColor; break;
-            case 30: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 48, 80) : *pColor; break;
-            case 31: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 92) : *pColor; break;
-            case 32: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 52, 104) : *pColor; break;
-            case 33: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 60, 116) : *pColor; break;
-            case 34: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 64, 128) : *pColor; break;
-            case 35: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 68, 140) : *pColor; break;
-            case 36: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 72, 152) : *pColor; break;
-            case 37: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(32, 76, 164) : *pColor; break;
-            case 38: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(17, 125, 187) : *pColor; break;
-            case 39: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(34, 38, 55) : *pColor; break;
-            case 40: *pColor = (iPropId == TMT_FILLCOLOR) ? RGB(35, 45, 71) : *pColor; break;
-        }
-        return S_OK;
-    }
-    else
-    {
-        if (iPropId == TMT_TEXTCOLOR)
-        {
-            *pColor = (g_IsSysThemeDarkMode && (*pColor & 0xff000000) == RGB(0, 0, 0)) ? RGB(255, 255, 255) : *pColor;
-            return S_OK;
-        }
-        if (iPropId == TMT_FILLCOLOR)
-        {
-            *pColor = RGB(0,0,0);
-            return S_OK;
-        }
-        else if (iPropId == TMT_FILLCOLORHINT)
-        {
-            *pColor = RGB(0,0,0);
-            return S_OK;
-        }
-    }
-    
+
     return hr;
 }
 
-HRESULT CreateBoundD2DRenderTarget(HDC hdc, LPCRECT pRect, ID2D1Factory* pFactory, ID2D1DCRenderTarget** ppRenderTarget)
+BOOL DrawWithD2DImpl(HDC hdc, LPCRECT pRect,
+                     void (*drawFn)(ID2D1DCRenderTarget*, ID2D1SolidColorBrush*, void*),
+                     void* ctx)
 {
-    if (!pFactory || !ppRenderTarget)
+    if (!g_d2dFactory || !hdc || !pRect)
         return FALSE;
 
-    D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_SOFTWARE,
-        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-        NULL,
-        NULL,
-        D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
-        D2D1_FEATURE_LEVEL_DEFAULT
-    );
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> renderTarget;
-    HRESULT hr = pFactory->CreateDCRenderTarget(&rtProps, &renderTarget);
-    if (FAILED(hr)) {
-        Wh_Log(L"Failed to create DC target [ERROR]: 0x%08X\n", hr);
-        return hr;
+    AcquireSRWLockExclusive(&g_d2dRenderLock);
+    if (!g_d2dRenderTarget)
+    {
+        D2D1_RENDER_TARGET_PROPERTIES rtProps = D2D1::RenderTargetProperties(
+            D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            0.0f, 0.0f,
+            D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
+            D2D1_FEATURE_LEVEL_DEFAULT
+        );
+        HRESULT hr = g_d2dFactory->CreateDCRenderTarget(&rtProps, &g_d2dRenderTarget);
+        if (FAILED(hr)) {
+            Wh_Log(L"Failed to create DC target [ERROR]: 0x%08X\n", hr);
+            ReleaseSRWLockExclusive(&g_d2dRenderLock);
+            return FALSE;
+        }
+        hr = g_d2dRenderTarget->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &g_d2dBrush);
+        if (FAILED(hr)) {
+            ReleaseD2DRenderTarget();
+            ReleaseSRWLockExclusive(&g_d2dRenderLock);
+            return FALSE;
+        }
     }
 
-    hr = renderTarget->BindDC(hdc, pRect);
+    HRESULT hr = g_d2dRenderTarget->BindDC(hdc, pRect);
     if (FAILED(hr)) {
         Wh_Log(L"Failed to Bind DC target [ERROR]: 0x%08X\n", hr);
-        return hr;
+        if (hr == D2DERR_RECREATE_TARGET)
+            ReleaseD2DRenderTarget();
+        ReleaseSRWLockExclusive(&g_d2dRenderLock);
+        return FALSE;
     }
-    *ppRenderTarget = renderTarget.Detach();
-    return S_OK;
+
+    g_d2dRenderTarget->BeginDraw();
+    drawFn(g_d2dRenderTarget, g_d2dBrush, ctx);
+    hr = g_d2dRenderTarget->EndDraw();
+    if (FAILED(hr)) {
+        Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr);
+        if (hr == D2DERR_RECREATE_TARGET)
+            ReleaseD2DRenderTarget();
+        ReleaseSRWLockExclusive(&g_d2dRenderLock);
+        return FALSE;
+    }
+
+    ReleaseSRWLockExclusive(&g_d2dRenderLock);
+    return TRUE;
 }
+
+template <typename DrawFn>
+__forceinline BOOL DrawWithD2D(HDC hdc, LPCRECT pRect, DrawFn&& drawFn)
+{
+    return DrawWithD2DImpl(
+        hdc, pRect,
+        [](ID2D1DCRenderTarget* rt, ID2D1SolidColorBrush* brush, void* p) {
+            (*static_cast<DrawFn*>(p))(rt, brush);
+        },
+        &drawFn);
+}
+
+struct CachedBitmap
+{
+    HDC hdc = nullptr;
+    INT w = 0;
+    INT h = 0;
+    explicit operator bool() const { return hdc != nullptr; }
+};
 
 class CThemeCache
 {
 public:
-    std::array<HDC, 4> pushbutton;
-    std::array<HDC, 8> radiobutton;
-    std::array<HDC, 20> checkbutton;
-    std::array<HDC, 4> commandlinkbutton;
-    std::array<HDC, 3> commandlinkglyph;
-    std::array<HDC, 14> listview;
-    std::array<HDC, 4> scrollbar;
-    std::array<HDC, 4> tab;
-    std::array<HDC, 8> combobox;
-    std::array<HDC, 4> editbox;
-    std::array<HDC, 5> treeview;
-    std::array<HDC, 8> treeviewglyph;
-    std::array<HDC, 6> itemsview;
-    std::array<HDC, 10> progressbar;
-    std::array<HDC, 2> indeterminatebar;
-    std::array<HDC, 2> trackbar;
-    std::array<HDC, 24> trackbarthumb;
-    std::array<HDC, 2> header;
-    std::array<HDC, 1> previewseparator;
-    std::array<HDC, 4> modulebutton;
-    std::array<HDC, 4> modulelocationbutton;
-    std::array<HDC, 8> modulesplitbutton;
-    std::array<HDC, 12> navigationbutton;
-    std::array<HDC, 1> navigationdivider;
-    std::array<HDC, 5> toolbarbutton;
-    std::array<HDC, 4> addressband;
-    std::array<HDC, 4> menuitem;
-    std::array<HDC, 1> dragdrop;
-    std::array<HDC, 8> spin;
+    SRWLOCK lock = SRWLOCK_INIT;
+    std::array<CachedBitmap, 4> pushbutton{};
+    std::array<CachedBitmap, 8> radiobutton{};
+    std::array<CachedBitmap, 20> checkbutton{};
+    std::array<CachedBitmap, 4> commandlinkbutton{};
+    std::array<CachedBitmap, 4> commandlinkglyph{};
+    std::array<CachedBitmap, 14> listview{};
+    std::array<CachedBitmap, 4> scrollbar{};
+    std::array<CachedBitmap, 4> tab{};
+    std::array<CachedBitmap, 8> combobox{};
+    std::array<CachedBitmap, 4> editbox{};
+    std::array<CachedBitmap, 5> treeview{};
+    std::array<CachedBitmap, 8> treeviewglyph{};
+    std::array<CachedBitmap, 6> itemsview{};
+    std::array<CachedBitmap, 10> progressbar{};
+    std::array<CachedBitmap, 2> indeterminatebar{};
+    std::array<CachedBitmap, 2> trackbar{};
+    std::array<CachedBitmap, 24> trackbarthumb{};
+    std::array<CachedBitmap, 2> header{};
+    std::array<CachedBitmap, 1> previewseparator{};
+    std::array<CachedBitmap, 4> modulebutton{};
+    std::array<CachedBitmap, 4> modulelocationbutton{};
+    std::array<CachedBitmap, 8> modulesplitbutton{};
+    std::array<CachedBitmap, 12> navigationbutton{};
+    std::array<CachedBitmap, 1> navigationdivider{};
+    std::array<CachedBitmap, 5> toolbarbutton{};
+    std::array<CachedBitmap, 4> addressband{};
+    std::array<CachedBitmap, 4> menuitem{};
+    std::array<CachedBitmap, 1> dragdrop{};
+    std::array<CachedBitmap, 8> spin{};
 
     BOOL CachePushButton(INT, INT);
     BOOL CacheRadioButton(LPCRECT, INT, INT);
@@ -1791,7 +2037,6 @@ public:
     BOOL CacheListItem(INT, INT, INT);
     BOOL CacheListGroupHeader(INT, INT, INT);
     BOOL CacheScrollbar(INT, INT, INT);
-    BOOL CacheScrollArrow(INT, INT);
     BOOL CacheTab(INT, INT);
     BOOL CacheCombobox(INT, INT, INT);
     BOOL CacheEditBox(INT, INT, INT);
@@ -1816,15 +2061,33 @@ public:
     BOOL CacheDragDrop();
     BOOL CacheSpinButton(INT, INT, INT);
 
-    BOOL CreateDIB(HDC& elementHdc, INT Width, INT Height)
-    {
-        if (elementHdc)
-            DeleteHDC(elementHdc);
+    BOOL DrawCachedImpl(CachedBitmap* slots, size_t count, INT index,
+                        BOOL (*cacheFn)(void*), void* ctx,
+                        HDC hdc, LPCRECT pRect,
+                        INT left, INT top, INT right, INT bottom,
+                        BOOL clearBlack);
 
-        if (!(elementHdc = CreateCompatibleDC(NULL)))
+    template <size_t N, typename CacheFn>
+    __forceinline BOOL DrawCached(std::array<CachedBitmap, N>& slots, INT index, CacheFn&& cacheFn,
+                                  HDC hdc, LPCRECT pRect,
+                                  INT left = 0, INT top = 0, INT right = 0, INT bottom = 0,
+                                  BOOL clearBlack = FALSE)
+    {
+        return DrawCachedImpl(
+            slots.data(), N, index,
+            [](void* p) -> BOOL { return (*static_cast<CacheFn*>(p))(); },
+            &cacheFn, hdc, pRect, left, top, right, bottom, clearBlack);
+    }
+
+    BOOL CreateDIB(CachedBitmap& slot, INT Width, INT Height)
+    {
+        if (slot.hdc)
+            DeleteHDC(slot);
+
+        if (!(slot.hdc = CreateCompatibleDC(NULL)))
             return FALSE;
 
-        BITMAPINFO bmi;
+        BITMAPINFO bmi = {};
         bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         bmi.bmiHeader.biWidth = Width;
         bmi.bmiHeader.biHeight = -Height;
@@ -1833,84 +2096,63 @@ public:
         bmi.bmiHeader.biCompression = BI_RGB;
         
         VOID* pvBits;
-        HBITMAP hBitmap = CreateDIBSection(elementHdc, &bmi, DIB_RGB_COLORS, &pvBits, nullptr, 0);
-        if (!hBitmap)
+        HBITMAP hBitmap = CreateDIBSection(slot.hdc, &bmi, DIB_RGB_COLORS, &pvBits, nullptr, 0);
+        if (!hBitmap) {
+            DeleteDC(std::exchange(slot.hdc, nullptr));
             return FALSE;
+        }
         
-        SelectObject(elementHdc, hBitmap);
+        SelectObject(slot.hdc, hBitmap);
+        slot.w = Width;
+        slot.h = Height;
         return TRUE;
     }
 
     VOID ClearCache()
     {
-        for (HDC& hDC : pushbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : radiobutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : checkbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : commandlinkbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : commandlinkglyph)
-            DeleteHDC(hDC);
-        for (HDC& hDC : listview)
-            DeleteHDC(hDC);
-        for (HDC& hDC : scrollbar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : tab)
-            DeleteHDC(hDC);
-        for (HDC& hDC : combobox)
-            DeleteHDC(hDC);
-        for (HDC& hDC : editbox)
-            DeleteHDC(hDC);
-        for (HDC& hDC : treeview)
-            DeleteHDC(hDC);
-        for (HDC& hDC : treeviewglyph)
-            DeleteHDC(hDC);
-        for (HDC& hDC : itemsview)
-            DeleteHDC(hDC);
-        for (HDC& hDC : progressbar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : indeterminatebar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : trackbar)
-            DeleteHDC(hDC);
-        for (HDC& hDC : trackbarthumb)
-            DeleteHDC(hDC);
-        for (HDC& hDC : header)
-            DeleteHDC(hDC);
-        for (HDC& hDC : previewseparator)
-            DeleteHDC(hDC);
-        for (HDC& hDC : modulebutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : modulelocationbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : modulesplitbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : navigationbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : navigationdivider)
-            DeleteHDC(hDC);
-        for (HDC& hDC : toolbarbutton)
-            DeleteHDC(hDC);
-        for (HDC& hDC : addressband)
-            DeleteHDC(hDC);
-        for (HDC& hDC : menuitem)
-            DeleteHDC(hDC);
-        for (HDC& hDC : dragdrop)
-            DeleteHDC(hDC);
-        for (HDC& hDC : spin)
-            DeleteHDC(hDC);
+        AcquireSRWLockExclusive(&lock);
+        for (auto& s : pushbutton) DeleteHDC(s);
+        for (auto& s : radiobutton) DeleteHDC(s);
+        for (auto& s : checkbutton) DeleteHDC(s);
+        for (auto& s : commandlinkbutton) DeleteHDC(s);
+        for (auto& s : commandlinkglyph) DeleteHDC(s);
+        for (auto& s : listview) DeleteHDC(s);
+        for (auto& s : scrollbar) DeleteHDC(s);
+        for (auto& s : tab) DeleteHDC(s);
+        for (auto& s : combobox) DeleteHDC(s);
+        for (auto& s : editbox) DeleteHDC(s);
+        for (auto& s : treeview) DeleteHDC(s);
+        for (auto& s : treeviewglyph) DeleteHDC(s);
+        for (auto& s : itemsview) DeleteHDC(s);
+        for (auto& s : progressbar) DeleteHDC(s);
+        for (auto& s : indeterminatebar) DeleteHDC(s);
+        for (auto& s : trackbar) DeleteHDC(s);
+        for (auto& s : trackbarthumb) DeleteHDC(s);
+        for (auto& s : header) DeleteHDC(s);
+        for (auto& s : previewseparator) DeleteHDC(s);
+        for (auto& s : modulebutton) DeleteHDC(s);
+        for (auto& s : modulelocationbutton) DeleteHDC(s);
+        for (auto& s : modulesplitbutton) DeleteHDC(s);
+        for (auto& s : navigationbutton) DeleteHDC(s);
+        for (auto& s : navigationdivider) DeleteHDC(s);
+        for (auto& s : toolbarbutton) DeleteHDC(s);
+        for (auto& s : addressband) DeleteHDC(s);
+        for (auto& s : menuitem) DeleteHDC(s);
+        for (auto& s : dragdrop) DeleteHDC(s);
+        for (auto& s : spin) DeleteHDC(s);
+        ReleaseSRWLockExclusive(&lock);
     }
 
-    VOID DeleteHDC(HDC& hDC)
-{
-    if (hDC) {
-        HBITMAP hBmp = (HBITMAP)GetCurrentObject(hDC, OBJ_BITMAP);
-        DeleteDC(std::exchange(hDC, nullptr));
-        DeleteObject(hBmp);
+    VOID DeleteHDC(CachedBitmap& slot)
+    {
+        if (slot.hdc) {
+            HBITMAP hBmp = (HBITMAP)GetCurrentObject(slot.hdc, OBJ_BITMAP);
+            DeleteDC(std::exchange(slot.hdc, nullptr));
+            DeleteObject(hBmp);
+            slot.w = 0;
+            slot.h = 0;
+        }
     }
-}
 
     ~CThemeCache()
     {
@@ -1919,17 +2161,14 @@ public:
 };
 CThemeCache g_themeCache;
 
-VOID DrawNineGridStretch(HDC hdc, HDC& srcDC, LPCRECT dstRect, INT left = 0, INT top = 0, INT right = 0, INT bottom = 0)
+VOID DrawNineGridStretch(HDC hdc, const CachedBitmap& src, LPCRECT dstRect, INT left = 0, INT top = 0, INT right = 0, INT bottom = 0)
 {
-    if (!hdc || !srcDC)
+    if (!hdc || !src.hdc)
         return;
-    
-    HBITMAP hBmp = (HBITMAP)GetCurrentObject(srcDC, OBJ_BITMAP);
-    BITMAP bmp = {};
-    GetObject(hBmp, sizeof(bmp), &bmp);
 
-    INT srcW = bmp.bmWidth;
-    INT srcH = bmp.bmHeight;
+    HDC srcDC = src.hdc;
+    INT srcW = src.w;
+    INT srcH = src.h;
     INT dstW = dstRect->right - dstRect->left;
     INT dstH = dstRect->bottom - dstRect->top;
 
@@ -2016,6 +2255,38 @@ VOID DrawNineGridStretch(HDC hdc, HDC& srcDC, LPCRECT dstRect, INT left = 0, INT
     }
 }
 
+BOOL CThemeCache::DrawCachedImpl(CachedBitmap* slots, size_t count, INT index,
+                                 BOOL (*cacheFn)(void*), void* ctx,
+                                 HDC hdc, LPCRECT pRect,
+                                 INT left, INT top, INT right, INT bottom,
+                                 BOOL clearBlack)
+{
+    if (index < 0 || static_cast<size_t>(index) >= count)
+        return FALSE;
+
+    AcquireSRWLockShared(&lock);
+    if (slots[index])
+    {
+        if (clearBlack)
+            FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        DrawNineGridStretch(hdc, slots[index], pRect, left, top, right, bottom);
+        ReleaseSRWLockShared(&lock);
+        return TRUE;
+    }
+    ReleaseSRWLockShared(&lock);
+
+    AcquireSRWLockExclusive(&lock);
+    BOOL ok = slots[index].hdc != nullptr || cacheFn(ctx);
+    if (ok)
+    {
+        if (clearBlack)
+            FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        DrawNineGridStretch(hdc, slots[index], pRect, left, top, right, bottom);
+    }
+    ReleaseSRWLockExclusive(&lock);
+    return ok;
+}
+
 BOOL PaintScroll(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 {
     if ((iPartId == SBP_UPPERTRACKVERT || iPartId == SBP_LOWERTRACKVERT
@@ -2027,13 +2298,10 @@ BOOL PaintScroll(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == SCRBS_NORMAL) ? 0 : 1;
     if (iPartId == SBP_THUMBBTNHORZ) index += 2;
 
-    if (!g_themeCache.scrollbar[index])
-        if (!g_themeCache.CacheScrollbar(iPartId, iStateId, index))
-            return FALSE;
-
-    FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
-    DrawNineGridStretch(hdc, g_themeCache.scrollbar[index], pRect, 8, 5, 8, 5);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.scrollbar, index,
+        [&]() { return g_themeCache.CacheScrollbar(iPartId, iStateId, index); },
+        hdc, pRect, 8, 5, 8, 5, TRUE);
 }
 
 BOOL CThemeCache::CacheScrollbar(INT iPartId, INT iStateId, INT stateIndex)
@@ -2044,12 +2312,7 @@ BOOL CThemeCache::CacheScrollbar(INT iPartId, INT iStateId, INT stateIndex)
         width = 20 * scale, height = 17 * scale;
     FLOAT cornerRadius = 4.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.scrollbar[stateIndex], width, height))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.scrollbar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(scrollbar[stateIndex], width, height))
         return FALSE;
 
     D2D1_RECT_F Rect;
@@ -2061,27 +2324,24 @@ BOOL CThemeCache::CacheScrollbar(INT iPartId, INT iStateId, INT stateIndex)
         Rect = D2D1::RectF(width*0.25, 0, width-width*0.25, height);
     else if (iPartId == SBP_THUMBBTNHORZ)
         Rect = D2D1::RectF(0, height*0.25, width, height-height*0.25);
-    
+
     D2D1_COLOR_F Color = (iStateId == SCRBS_NORMAL) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(160, 224, 224, 224);
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(Color, &brush);
     D2D1_ROUNDED_RECT rr = {Rect, cornerRadius, cornerRadius};
+    RECT rc = { 0, 0, width, height};
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&rr, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    if (!DrawWithD2D(scrollbar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(Color);
+        pRenderTarget->FillRoundedRectangle(&rr, brush);
+    })) {
+        DeleteHDC(scrollbar[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
 BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 {
     if (iPartId != SBP_ARROWBTN || !g_d2dFactory)
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> dcRenderTarget = nullptr;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &dcRenderTarget)))
         return FALSE;
 
     FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
@@ -2093,7 +2353,7 @@ BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     FLOAT centerX = width / 2.0f;
     FLOAT centerY = height / 2.0f;
 
-    D2D1_COLOR_F arrowColor;
+    D2D1_COLOR_F arrowColor = {};
     if (iStateId == 2 || iStateId == 6 || iStateId == 10 || iStateId == 14) {
         triangleBaseWidth = 8.0f * scale;
         triangleHeight = 5.5f * scale;
@@ -2104,8 +2364,6 @@ BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else 
         arrowColor = MyD2D1Color(128, 160, 160, 160);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush = nullptr;
-    dcRenderTarget->CreateSolidColorBrush(arrowColor, &brush);
     D2D1_POINT_2F points[6] = {};
     if ((iStateId > ABS_UPNORMAL && iStateId <= ABS_UPDISABLED) || iStateId == ABS_UPHOVER)
     {
@@ -2146,29 +2404,27 @@ BOOL PaintScrollBarArrows(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
     FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
 
-    dcRenderTarget->BeginDraw();
-
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> triangleGeo = nullptr;
-    if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&triangleGeo)))
-    {
-        Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink = nullptr;
-        if (SUCCEEDED(triangleGeo->Open(&sink)))
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* dcRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(arrowColor);
+        ComPtr<ID2D1PathGeometry> triangleGeo = nullptr;
+        if (SUCCEEDED(g_d2dFactory->CreatePathGeometry(&triangleGeo)))
         {
-            sink->BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
-            sink->AddLine(points[1]);
-            sink->AddLine(points[2]);
-            sink->AddLine(points[3]);
-            sink->AddLine(points[4]);
-            sink->AddLine(points[5]);
-            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-            sink->Close();
+            ComPtr<ID2D1GeometrySink> sink = nullptr;
+            if (SUCCEEDED(triangleGeo->Open(&sink)))
+            {
+                sink->BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
+                sink->AddLine(points[1]);
+                sink->AddLine(points[2]);
+                sink->AddLine(points[3]);
+                sink->AddLine(points[4]);
+                sink->AddLine(points[5]);
+                sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+                sink->Close();
 
-            dcRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
+                dcRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+            }
         }
-    }
-    auto hr = dcRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+    });
 }
 
 BOOL PaintPushButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, LPCRECT pClipRect)
@@ -2183,11 +2439,10 @@ BOOL PaintPushButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, LPCRECT 
     INT index = (iStateId == PBS_HOT) ? 1 : (iStateId == PBS_PRESSED) ? 2
     : (iStateId == PBS_DISABLED) ? 3 : 0;
 
-    if (!g_themeCache.pushbutton[index])
-        if (!g_themeCache.CachePushButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.pushbutton[index], &clipRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.pushbutton, index,
+        [&]() { return g_themeCache.CachePushButton(iStateId, index); },
+        hdc, &clipRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CachePushButton(INT iStateId, INT stateIndex)
@@ -2196,12 +2451,7 @@ BOOL CThemeCache::CachePushButton(INT iStateId, INT stateIndex)
     INT width = 18, height = 18;
     FLOAT cornerRadius = 3.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.pushbutton[stateIndex], width, height))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.pushbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(pushbutton[stateIndex], width, height))
         return FALSE;
 
     D2D1_ROUNDED_RECT rr = {
@@ -2215,16 +2465,16 @@ BOOL CThemeCache::CachePushButton(INT iStateId, INT stateIndex)
         (iStateId == PBS_DISABLED) ? MyD2D1Color(64, 64, 64, 64)  :
                                      MyD2D1Color(96, 80, 80, 80);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 112, 112, 112), &borderBrush);
-    
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&rr, fillBrush.Get());
-    pRenderTarget->DrawRoundedRectangle(&rr, borderBrush.Get(), scale);
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(pushbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&rr, brush);
+        brush->SetColor(MyD2D1Color(96, 112, 112, 112));
+        pRenderTarget->DrawRoundedRectangle(&rr, brush, scale);
+    })) {
+        DeleteHDC(pushbutton[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -2235,24 +2485,17 @@ BOOL PaintRadioButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = iStateId - 1;
 
-    if (!g_themeCache.radiobutton[index])
-        if (!g_themeCache.CacheRadioButton(pRect, iStateId, index))
-            return FALSE;
-    // Some theme parts are always fixed size so no stretching is needed
-    DrawNineGridStretch(hdc, g_themeCache.radiobutton[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.radiobutton, index,
+        [&]() { return g_themeCache.CacheRadioButton(pRect, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
 {
     FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
     FLOAT width = RECTWIDTH(pRect), height = RECTHEIGHT(pRect);
-    if (!g_themeCache.CreateDIB(g_themeCache.radiobutton[stateIndex], width, height))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, (INT)width, (INT)height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.radiobutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(radiobutton[stateIndex], width, height))
         return FALSE;
 
     FLOAT diameter = width - 1.f;
@@ -2263,7 +2506,7 @@ BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
         diameter / 2.f, diameter / 2.f
     );
 
-    D2D1_COLOR_F borderColor, radioColor;
+    D2D1_COLOR_F borderColor = {}, radioColor = {};
     D2D1_COLOR_F innerColor = MyD2D1Color(0, 0, 0);
     FLOAT innerRatio = 0.0f;
 
@@ -2302,27 +2545,28 @@ BOOL CThemeCache::CacheRadioButton(LPCRECT pRect,  INT iStateId, INT stateIndex)
             break;
     }
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(radioColor, &brush);
+    RECT rc = { 0, 0, (INT)width, (INT)height};
+    if (!DrawWithD2D(radiobutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(radioColor);
+        pRenderTarget->FillEllipse(outerEllipse, brush);
+        brush->SetColor(borderColor);
+        pRenderTarget->DrawEllipse(outerEllipse, brush, scale);
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillEllipse(outerEllipse, brush.Get());
-    brush->SetColor(borderColor);
-    pRenderTarget->DrawEllipse(outerEllipse, brush.Get(), scale);
+        if (innerRatio > 0.f)
+        {
+            FLOAT innerDiameter = diameter * innerRatio;
+            D2D1_ELLIPSE innerEllipse = D2D1::Ellipse(
+                D2D1::Point2F(x + diameter / 2.f, y + diameter / 2.f),
+                innerDiameter / 2.f, innerDiameter / 2.f
+            );
 
-    if (innerRatio > 0.f)
-    {
-        FLOAT innerDiameter = diameter * innerRatio;
-        D2D1_ELLIPSE innerEllipse = D2D1::Ellipse(
-            D2D1::Point2F(x + diameter / 2.f, y + diameter / 2.f),
-            innerDiameter / 2.f, innerDiameter / 2.f
-        );
-
-        pRenderTarget->CreateSolidColorBrush(innerColor, &brush);
-        pRenderTarget->FillEllipse(innerEllipse, brush.Get());
+            brush->SetColor(innerColor);
+            pRenderTarget->FillEllipse(innerEllipse, brush);
+        }
+    })) {
+        DeleteHDC(radiobutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2333,11 +2577,10 @@ BOOL PaintCheckBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = iStateId - 1;
 
-    if (!g_themeCache.checkbutton[index])
-        if (!g_themeCache.CacheCheckButton(pRect, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.checkbutton[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.checkbutton, index,
+        [&]() { return g_themeCache.CacheCheckButton(pRect, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
@@ -2346,20 +2589,15 @@ BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
     FLOAT width = RECTWIDTH(pRect), height = RECTHEIGHT(pRect);
     FLOAT cornerRadius = 3.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.checkbutton[stateIndex], width, height))
+    if (!CreateDIB(checkbutton[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, (INT)width, (INT)height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.checkbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = {
         D2D1::RectF(0, 0, width, height),
         cornerRadius, cornerRadius
     };
 
-    D2D1_COLOR_F fillColor, borderColor;
+    D2D1_COLOR_F fillColor = {}, borderColor = {};
     switch (iStateId) 
     {
         case CBS_UNCHECKEDNORMAL:
@@ -2394,53 +2632,53 @@ BOOL CThemeCache::CacheCheckButton(LPCRECT pRect, INT iStateId, INT stateIndex)
         case CBS_IMPLICITDISABLED: case CBS_EXCLUDEDDISABLED:
             fillColor = MyD2D1Color(96, 96, 96);
     }
-    pRenderTarget->BeginDraw();
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &Brush);
-    pRenderTarget->FillRoundedRectangle(&roundedRect, Brush.Get());
+    RECT rc = { 0, 0, (INT)width, (INT)height};
+    if (!DrawWithD2D(checkbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> glyphBrush = nullptr;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(0, 0, 0), &glyphBrush);
-
-    if (iStateId >= CBS_UNCHECKEDNORMAL && iStateId <= CBS_UNCHECKEDDISABLED)
-    {
-        Brush->SetColor(borderColor);
-        pRenderTarget->DrawRoundedRectangle
-        (D2D1_ROUNDED_RECT(D2D1::RectF(.5f, .5f, width - .5f, height - .5f), cornerRadius, cornerRadius), Brush.Get(), scale);
-    }
-    if (iStateId > CBS_UNCHECKEDDISABLED)
-    {       
-        if ((iStateId >= CBS_CHECKEDNORMAL && iStateId <= CBS_CHECKEDDISABLED) ||
-            (iStateId >= CBS_IMPLICITNORMAL && iStateId <= CBS_IMPLICITDISABLED)) // Checkmark
+        if (iStateId >= CBS_UNCHECKEDNORMAL && iStateId <= CBS_UNCHECKEDDISABLED)
         {
-            FLOAT centerX = width/2.f - 2*scale;
-            FLOAT centerY = height/2.f + 2.5*scale;
-            FLOAT rightLen = width *.65f ;
-            FLOAT leftLen  = width *.3f;
-
-            DOUBLE dxyR = rightLen * 0.7071067;
-
-            DOUBLE dxL = leftLen * 0.5;
-            DOUBLE dyL = leftLen * 0.8660254;
-
-            D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY);
-            D2D1_POINT_2F ptLeft  = D2D1::Point2F(ptTip.x - dxL, ptTip.y - dyL);
-            D2D1_POINT_2F ptRight = D2D1::Point2F(ptTip.x + dxyR, ptTip.y - dxyR);
-
-            pRenderTarget->DrawLine(ptLeft, ptTip, glyphBrush.Get(), scale * 1.2f);
-            pRenderTarget->DrawLine(ptTip, ptRight, glyphBrush.Get(), scale * 1.2f);
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle
+            (D2D1_ROUNDED_RECT(D2D1::RectF(.5f, .5f, width - .5f, height - .5f), cornerRadius, cornerRadius), brush, scale);
         }
-        if (iStateId >= CBS_EXCLUDEDNORMAL && iStateId <= CBS_EXCLUDEDDISABLED) // X
-        {
-            pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/3.f)), (D2D1::Point2F(width *.7f, height/1.5f)), glyphBrush.Get());
-            pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/1.5f)), (D2D1::Point2F(width *.7f, height/3.f)), glyphBrush.Get()); 
+        if (iStateId > CBS_UNCHECKEDDISABLED)
+        {       
+            brush->SetColor(MyD2D1Color(0, 0, 0));
+            if ((iStateId >= CBS_CHECKEDNORMAL && iStateId <= CBS_CHECKEDDISABLED) ||
+                (iStateId >= CBS_IMPLICITNORMAL && iStateId <= CBS_IMPLICITDISABLED)) // Checkmark
+            {
+                FLOAT centerX = width/2.f - 2*scale;
+                FLOAT centerY = height/2.f + 2.5*scale;
+                FLOAT rightLen = width *.65f ;
+                FLOAT leftLen  = width *.3f;
+
+                DOUBLE dxyR = rightLen * 0.7071067;
+
+                DOUBLE dxL = leftLen * 0.5;
+                DOUBLE dyL = leftLen * 0.8660254;
+
+                D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY);
+                D2D1_POINT_2F ptLeft  = D2D1::Point2F(ptTip.x - dxL, ptTip.y - dyL);
+                D2D1_POINT_2F ptRight = D2D1::Point2F(ptTip.x + dxyR, ptTip.y - dxyR);
+
+                pRenderTarget->DrawLine(ptLeft, ptTip, brush, scale * 1.2f);
+                pRenderTarget->DrawLine(ptTip, ptRight, brush, scale * 1.2f);
+            }
+            if (iStateId >= CBS_EXCLUDEDNORMAL && iStateId <= CBS_EXCLUDEDDISABLED) // X
+            {
+                pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/3.f)), (D2D1::Point2F(width *.7f, height/1.5f)), brush);
+                pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/1.5f)), (D2D1::Point2F(width *.7f, height/3.f)), brush); 
+            }
+            if (iStateId >= CBS_MIXEDNORMAL && iStateId <= CBS_MIXEDDISABLED) // Minus
+                pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/2.f)), (D2D1::Point2F(width *.7f, height/2.f)), brush);        
         }
-        if (iStateId >= CBS_MIXEDNORMAL && iStateId <= CBS_MIXEDDISABLED) // Minus
-            pRenderTarget->DrawLine((D2D1::Point2F(width *.3f, height/2.f)), (D2D1::Point2F(width *.7f, height/2.f)), glyphBrush.Get());        
+    })) {
+        DeleteHDC(checkbutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2449,60 +2687,51 @@ BOOL PaintGroupBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, LPCRECT pC
     if (!g_d2dFactory)
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     const FLOAT radius = 4.0f;
     const FLOAT x = 0.5f;
     const FLOAT y = 0.5f;
     const FLOAT width = static_cast<FLOAT>RECTWIDTH(pRect) - 0.5f;
     const FLOAT h = static_cast<FLOAT>RECTHEIGHT(pRect) - 0.5f;
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(MyD2D1Color(96, 96, 96));
 
-    pRenderTarget->BeginDraw();
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        g_d2dFactory->CreatePathGeometry(&geometry);
+        geometry->Open(&sink);
+        
+        if (!pClippedRect) // Top line if label does clip it
+        {
+            sink->BeginFigure(D2D1::Point2F(radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddLine(D2D1::Point2F(width - radius, y));
+        }
+        else
+            sink->BeginFigure(D2D1::Point2F(width - radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
 
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> geometry;
-    Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-    g_d2dFactory->CreatePathGeometry(&geometry);
-    geometry->Open(&sink);
-    
-    if (!pClippedRect) // Top line if label does clip it
-    {
-        sink->BeginFigure(D2D1::Point2F(radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
-        sink->AddLine(D2D1::Point2F(width - radius, y));
-    }
-    else
-        sink->BeginFigure(D2D1::Point2F(width - radius, y), D2D1_FIGURE_BEGIN_HOLLOW);
-
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(width, h - radius));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - radius, h), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(radius, h));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, h - radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(x, radius));
-    sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(radius + 1.f, y), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->EndFigure(D2D1_FIGURE_END_OPEN);
-    if (pClippedRect && (FLOAT)(pClippedRect->top) == (FLOAT)pRect->top) 
-    {
-        // Clipped rect sides
-        const FLOAT cx = static_cast<FLOAT>(pClippedRect->left) + radius - .5f;
-        const FLOAT cx2 = static_cast<FLOAT>(pClippedRect->right) - radius;
-        // Top line right side of the label
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(cx, .5f),
-            D2D1::Point2F(cx2, .5f),
-            brush.Get()
-        );
-    }
-    sink->Close();
-    pRenderTarget->DrawGeometry(geometry.Get(), brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-
-    return TRUE;
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(width, h - radius));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - radius, h), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(radius, h));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, h - radius), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(x, radius));
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(radius + 1.f, y), D2D1::SizeF(radius, radius), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->EndFigure(D2D1_FIGURE_END_OPEN);
+        if (pClippedRect && (FLOAT)(pClippedRect->top) == (FLOAT)pRect->top) 
+        {
+            // Clipped rect sides
+            const FLOAT cx = static_cast<FLOAT>(pClippedRect->left) + radius - .5f;
+            const FLOAT cx2 = static_cast<FLOAT>(pClippedRect->right) - radius;
+            // Top line right side of the label
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(cx, .5f),
+                D2D1::Point2F(cx2, .5f),
+                brush
+            );
+        }
+        sink->Close();
+        pRenderTarget->DrawGeometry(geometry.Get(), brush);
+    });
 }
 
 BOOL PaintCommandLink(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2513,11 +2742,10 @@ BOOL PaintCommandLink(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == CMDLS_NORMAL || iStateId == CMDLS_DISABLED) ? 0 : (iStateId == CMDLS_HOT) ? 1
     : (iStateId == CMDLS_PRESSED) ? 2 : 3;
 
-    if (!g_themeCache.commandlinkbutton[index])
-        if (!g_themeCache.CacheCommandlinkButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.commandlinkbutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.commandlinkbutton, index,
+        [&]() { return g_themeCache.CacheCommandlinkButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheCommandlinkButton(INT iStateId, INT stateIndex)
@@ -2526,41 +2754,38 @@ BOOL CThemeCache::CacheCommandlinkButton(INT iStateId, INT stateIndex)
     INT width = 18, height = 18;
     FLOAT cornerRadius = 4.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.commandlinkbutton[stateIndex], width, height))
+    if (!CreateDIB(commandlinkbutton[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.commandlinkbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = { D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius};
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->BeginDraw();
-    switch (iStateId)
-    {
-        case CMDLS_NORMAL:
-        case CMDLS_DISABLED:
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(0, 0, 0, 0), &brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-            break;
-        case CMDLS_HOT:
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 144, 144, 144), &brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-            break;
-        case CMDLS_PRESSED:
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(64, 144, 144, 144), &brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-            break;
-        case CMDLS_DEFAULTED:
-        case CMDLS_DEFAULTED_ANIMATING:
-            roundedRect = {D2D1::RectF(1.f * scale, 1.f * scale, width - 1.f * scale, height - 1.f * scale), cornerRadius - 1.f, cornerRadius - 1.f};
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &brush);
-            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush.Get(), 2.f * scale);
-            break;
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(commandlinkbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        switch (iStateId)
+        {
+            case CMDLS_NORMAL:
+            case CMDLS_DISABLED:
+                brush->SetColor(MyD2D1Color(0, 0, 0, 0));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+                break;
+            case CMDLS_HOT:
+                brush->SetColor(MyD2D1Color(96, 144, 144, 144));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+                break;
+            case CMDLS_PRESSED:
+                brush->SetColor(MyD2D1Color(64, 144, 144, 144));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+                break;
+            case CMDLS_DEFAULTED:
+            case CMDLS_DEFAULTED_ANIMATING:
+                roundedRect = {D2D1::RectF(1.f * scale, 1.f * scale, width - 1.f * scale, height - 1.f * scale), cornerRadius - 1.f, cornerRadius - 1.f};
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, 2.f * scale);
+                break;
+        }
+    })) {
+        DeleteHDC(commandlinkbutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2572,11 +2797,10 @@ BOOL PaintCommandLinkGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == CMDLGS_HOT) ? 1 : (iStateId == CMDLGS_PRESSED) ? 2
     : (iStateId == CMDLGS_DISABLED) ? 3 : 0;
 
-    if (!g_themeCache.commandlinkglyph[index])
-        if (!g_themeCache.CacheCommandlinkGlyph(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.commandlinkglyph[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.commandlinkglyph, index,
+        [&]() { return g_themeCache.CacheCommandlinkGlyph(iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
@@ -2584,14 +2808,9 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
     FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
     INT x = 0;
     INT width = 20 * scale, height = 20 * scale;
-    if (!g_themeCache.CreateDIB(g_themeCache.commandlinkglyph[stateIndex], width, height))
+    if (!CreateDIB(commandlinkglyph[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.commandlinkglyph[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     FLOAT tailScale = 1.f;
     D2D1_COLOR_F arrowColor = MyD2D1Color(192, 192, 192);
     if (iStateId == CMDLGS_HOT || iStateId == CMDLGS_PRESSED) {
@@ -2602,9 +2821,6 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
     else if (iStateId == CMDLGS_DISABLED)
         arrowColor = MyD2D1Color(160, 160, 160);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &brush);
-
     FLOAT centerY = height / 2.f;
     FLOAT tailLength = width * tailScale;
     FLOAT tailStartX = x;
@@ -2613,37 +2829,38 @@ BOOL CThemeCache::CacheCommandlinkGlyph(INT iStateId, INT stateIndex)
     FLOAT headSpan = tailLength * 0.4f;
     FLOAT headOffset = headSpan * 0.7071f; // 45 degrees
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->DrawLine(
-    D2D1::Point2F(x, centerY),
-    D2D1::Point2F(tailLength, centerY),
-    brush.Get(), 1.f
-    );
-    pRenderTarget->DrawLine(
-        D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
-        D2D1::Point2F(tailEndX, centerY),
-        brush.Get(), 1.f
-    );
-    pRenderTarget->DrawLine(
-        D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
-        D2D1::Point2F(tailEndX, centerY),
-        brush.Get()
-    );  
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(commandlinkglyph[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(
+            D2D1::Point2F(x, centerY),
+            D2D1::Point2F(tailLength, centerY),
+            brush, 1.f
+        );
+        pRenderTarget->DrawLine(
+            D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
+            D2D1::Point2F(tailEndX, centerY),
+            brush, 1.f
+        );
+        pRenderTarget->DrawLine(
+            D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
+            D2D1::Point2F(tailEndX, centerY),
+            brush
+        );
+    })) {
+        DeleteHDC(commandlinkglyph[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
 BOOL SanitizeAddressCombobox(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId)
 {
-    HTHEME hThemeAddressCB = nullptr;
-    if (SetThemeHandle(WindowFromDC(hdc), hThemeAddressCB, L"AddressComposited::ComboBox")
-    && (iPartId == CP_BORDER || iPartId == CP_TRANSPARENTBACKGROUND))
-    {
-        CloseThemeData(hThemeAddressCB);
-        return TRUE;
-    }
-    return FALSE;
+    if (iPartId != CP_BORDER && iPartId != CP_TRANSPARENTBACKGROUND)
+        return FALSE;
+
+    ScopedTheme hThemeAddressCB(WindowFromDC(hdc), L"AddressComposited::ComboBox");
+    return hThemeAddressCB != nullptr;
 }
 
 BOOL PaintCombobox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2653,11 +2870,10 @@ BOOL PaintCombobox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = (iPartId == CP_READONLY) ? iStateId - 1 : iStateId + 3;
     
-    if (!g_themeCache.combobox[index])
-        if (!g_themeCache.CacheCombobox(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.combobox[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.combobox, index,
+        [&]() { return g_themeCache.CacheCombobox(iPartId, iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheCombobox(INT iPartId, INT iStateId, INT stateIndex)
@@ -2666,73 +2882,64 @@ BOOL CThemeCache::CacheCombobox(INT iPartId, INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 3.f * scale;
     INT width = 18, height = 18;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.combobox[stateIndex], width, height))
-        return FALSE;
-    
-    // Direct2D render target
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.combobox[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!CreateDIB(combobox[stateIndex], width, height))
         return FALSE;
 
     D2D1_ROUNDED_RECT roundedRect = {D2D1::RectF(0.5, 0.5, width - .5f, height - .5f), cornerRadius, cornerRadius};
-
-    pRenderTarget->BeginDraw();
-    if (iPartId == CP_READONLY)
-    {
-        D2D1_COLOR_F fillColor = (iStateId == PBS_HOT)      ? MyD2D1Color(128, 96, 96, 96) : 
-                                 (iStateId == PBS_PRESSED)  ? MyD2D1Color(180, 60, 60, 60) :
-                                 (iStateId == PBS_DISABLED) ? MyD2D1Color(64, 64, 64, 64) :
-                                                              MyD2D1Color(96, 80, 80, 80);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &Brush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, Brush.Get());
-
-        Brush->SetColor(MyD2D1Color(96, 112, 112, 112));
-        pRenderTarget->DrawRoundedRectangle(&roundedRect, Brush.Get(), scale);
-    }
-    else if (iPartId == CP_BORDER)
-    {
-        D2D1_COLOR_F borderColor = (iStateId == CBXS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 128, 128, 128);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-        pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-        pRenderTarget->DrawRoundedRectangle(&roundedRect, borderBrush.Get(), scale);
-
-        if (iStateId == CBXS_PRESSED) 
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(combobox[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == CP_READONLY)
         {
-            borderBrush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
-            pRenderTarget->DrawLine(
-                D2D1::Point2F(cornerRadius/2 - 1.f * scale, height - 1.5f),
-                D2D1::Point2F(width - cornerRadius/2 + 1.f *scale, height - 1.5f),
-                borderBrush.Get()
-            );
-            pRenderTarget->DrawLine(
-                D2D1::Point2F(2.f * scale, height - .5f),
-                D2D1::Point2F(width - 2.f * scale, height - .5f),
-                borderBrush.Get()
-            );
+            D2D1_COLOR_F fillColor = (iStateId == PBS_HOT)      ? MyD2D1Color(128, 96, 96, 96) : 
+                                     (iStateId == PBS_PRESSED)  ? MyD2D1Color(180, 60, 60, 60) :
+                                     (iStateId == PBS_DISABLED) ? MyD2D1Color(64, 64, 64, 64) :
+                                                                  MyD2D1Color(96, 80, 80, 80);
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+
+            brush->SetColor(MyD2D1Color(96, 112, 112, 112));
+            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, scale);
         }
-        else if (iStateId == CBXS_DISABLED)
+        else if (iPartId == CP_BORDER)
         {
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush;
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 80, 80, 80), &Brush);
-            pRenderTarget->FillRoundedRectangle(&roundedRect, Brush.Get());
+            D2D1_COLOR_F borderColor = (iStateId == CBXS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 128, 128, 128);
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, scale);
+
+            if (iStateId == CBXS_PRESSED) 
+            {
+                brush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
+                pRenderTarget->DrawLine(
+                    D2D1::Point2F(cornerRadius/2 - 1.f * scale, height - 1.5f),
+                    D2D1::Point2F(width - cornerRadius/2 + 1.f *scale, height - 1.5f),
+                    brush
+                );
+                pRenderTarget->DrawLine(
+                    D2D1::Point2F(2.f * scale, height - .5f),
+                    D2D1::Point2F(width - 2.f * scale, height - .5f),
+                    brush
+                );
+            }
+            else if (iStateId == CBXS_DISABLED)
+            {
+                brush->SetColor(MyD2D1Color(96, 80, 80, 80));
+                pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+            }
         }
+    })) {
+        DeleteHDC(combobox[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
 BOOL IsAddressInnerBackground(HTHEME hTheme, HDC hdc, INT iPartId)
 {
-    HTHEME hThemeAddress = NULL;
-    if (SetThemeHandle(WindowFromDC(hdc), hThemeAddress, L"AddressComposited::Edit") && iPartId == EP_BACKGROUNDWITHBORDER)
-    {
-        CloseThemeData(hThemeAddress);
-        return TRUE;
-    }
-    return FALSE;
+    if (iPartId != EP_BACKGROUNDWITHBORDER)
+        return FALSE;
+
+    ScopedTheme hThemeAddress(WindowFromDC(hdc), L"AddressComposited::Edit");
+    return hThemeAddress != nullptr;
 }
 
 BOOL PaintEditBox(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2750,13 +2957,12 @@ BOOL PaintEditBox(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, LPCRECT pRe
     }
     INT index = (iPartId == EP_BACKGROUNDWITHBORDER) ? 3 : (iStateId == 1) ? 0 : iStateId - 2;
 
-    if (!g_themeCache.editbox[index])
-        if (!g_themeCache.CacheEditBox(iPartId, iStateId, index))
-            return FALSE;
     // hide the borders of the inner black background of EP_BACKGROUNDWITHBORDER theme class by expanding the black drawing.
     RECT rc = (iPartId == EP_BACKGROUNDWITHBORDER) ? RECT{pRect->left-1, pRect->top-1, pRect->right+3,pRect->bottom+1} : *pRect;
-    DrawNineGridStretch(hdc, g_themeCache.editbox[index], &rc, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.editbox, index,
+        [&]() { return g_themeCache.CacheEditBox(iPartId, iStateId, index); },
+        hdc, &rc, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheEditBox(INT iPartId, INT iStateId, INT stateIndex)
@@ -2765,51 +2971,44 @@ BOOL CThemeCache::CacheEditBox(INT iPartId, INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 3.f * scale;
     INT x = 0, y = 0;
     INT width = 18, height = 18;
-    if(!g_themeCache.CreateDIB(g_themeCache.editbox[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.editbox[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(editbox[stateIndex], width, height))
         return FALSE;
 
     D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x + .5f, y + .5f, width - .5f, height - .5f), cornerRadius, cornerRadius);
-    pRenderTarget->BeginDraw();  
-    if (iPartId == EP_BACKGROUNDWITHBORDER)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(g_IsSysThemeDarkMode ? MyD2D1Color(0, 0, 0) : MyD2D1Color(255, 255, 255), &brush);
-        D2D1_RECT_F rc (0, 0, (FLOAT)width, (FLOAT)height);
-        pRenderTarget->FillRectangle(&rc, brush.Get());
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(editbox[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == EP_BACKGROUNDWITHBORDER)
+        {
+            brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(0, 0, 0) : MyD2D1Color(255, 255, 255));
+            D2D1_RECT_F fillRc(0, 0, (FLOAT)width, (FLOAT)height);
+            pRenderTarget->FillRectangle(&fillRc, brush);
+        }
+        if (iStateId == ETS_NORMAL || iStateId == ETS_HOT)
+        {
+            D2D1_COLOR_F borderColor = (iStateId == ETS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 112, 112, 112);
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle(rect, brush, scale);
+        }
+        else if (iStateId == ETS_SELECTED)
+        {
+            FLOAT X = .5f;
+            FLOAT Width = static_cast<FLOAT>(width) - .5f, Height = static_cast<FLOAT>(height) - .5f;
+            brush->SetColor(MyD2D1Color(96, 112, 112, 112));
+            pRenderTarget->DrawRoundedRectangle(rect, brush, scale);
+            brush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
+            pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.f * scale, Height - 1.f), D2D1::Point2F(width - cornerRadius/2 + 1.f * scale, Height - 1.f), brush);
+            pRenderTarget->DrawLine(D2D1::Point2F(X + 2.f * scale, Height), D2D1::Point2F(Width - 2.f * scale , Height), brush);
+        }
+        else if (iStateId == ETS_DISABLED)
+        {
+            D2D1_ROUNDED_RECT disabledRect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRoundedRectangle(disabledRect, brush);
+        }
+    })) {
+        DeleteHDC(editbox[stateIndex]);
+        return FALSE;
     }
-    if (iStateId == ETS_NORMAL || iStateId == ETS_HOT)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        D2D1_COLOR_F borderColor = (iStateId == ETS_HOT) ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(96, 112, 112, 112);
-        pRenderTarget->CreateSolidColorBrush(borderColor, &brush);
-        pRenderTarget->DrawRoundedRectangle(rect, brush.Get(), scale);
-    }
-    else if (iStateId == ETS_SELECTED)
-    {
-        FLOAT X = .5f;
-        FLOAT Width = static_cast<FLOAT>(width) - .5f, Height = static_cast<FLOAT>(height) - .5f;
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 112, 112, 112), &brush);
-        pRenderTarget->DrawRoundedRectangle(rect, brush.Get(), scale);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> linebrush;
-        pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2), &linebrush);
-        pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.f * scale, Height - 1.f), D2D1::Point2F(width - cornerRadius/2 + 1.f * scale, Height - 1.f), linebrush.Get());
-        pRenderTarget->DrawLine(D2D1::Point2F(X + 2.f * scale, Height), D2D1::Point2F(Width - 2.f * scale , Height), linebrush.Get());
-    }
-    else if (iStateId == ETS_DISABLED)
-    {
-        D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush); 
-        pRenderTarget->FillRoundedRectangle(rect, brush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2818,46 +3017,37 @@ BOOL PaintListBox(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (!g_d2dFactory)
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_RECT_F rect((FLOAT)pRect->left, (FLOAT)pRect->top, (FLOAT)RECTWIDTH(pRect), (FLOAT)RECTHEIGHT(pRect));
 
-    pRenderTarget->BeginDraw();
-
-    if (iPartId == THEMECLS_COMMONPROPS_PART)
-    {   
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> Brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &Brush);
-        pRenderTarget->FillRectangle(&rect, Brush.Get());
-    }
-    else
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush = nullptr;
-        D2D1_COLOR_F borderColor;
-        switch (iStateId)
-        {
-        case LBPSH_NORMAL:
-            borderColor = MyD2D1Color(160, 160, 160);
-            break;
-        case LBPSH_HOT:
-        case LBPSH_FOCUSED:
-            borderColor = IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2);
-            break;
-        case LBPSH_DISABLED:
-            borderColor = MyD2D1Color(96, 96, 96);
-            break;
-        default:
-            borderColor = MyD2D1Color(160, 160, 160);
-            break;
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == THEMECLS_COMMONPROPS_PART)
+        {   
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRectangle(&rect, brush);
         }
-        pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-        pRenderTarget->FillRectangle(&rect, borderBrush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+        else
+        {
+            D2D1_COLOR_F borderColor = {};
+            switch (iStateId)
+            {
+            case LBPSH_NORMAL:
+                borderColor = MyD2D1Color(160, 160, 160);
+                break;
+            case LBPSH_HOT:
+            case LBPSH_FOCUSED:
+                borderColor = IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2);
+                break;
+            case LBPSH_DISABLED:
+                borderColor = MyD2D1Color(96, 96, 96);
+                break;
+            default:
+                borderColor = MyD2D1Color(160, 160, 160);
+                break;
+            }
+            brush->SetColor(borderColor);
+            pRenderTarget->FillRectangle(&rect, brush);
+        }
+    });
 }
 
 BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL addressPart)
@@ -2866,12 +3056,7 @@ BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL 
         && iPartId != CP_DROPDOWNBUTTONLEFT))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    D2D1_COLOR_F arrowColor;
+    D2D1_COLOR_F arrowColor = {};
     switch (iStateId)
     {
     case CBXSL_NORMAL:
@@ -2903,14 +3088,11 @@ BOOL PaintDropDownArrow(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect, BOOL 
     D2D1_POINT_2F ptLeft  = D2D1::Point2F(centerX - dx, centerY - dy);
     D2D1_POINT_2F ptRight = D2D1::Point2F(centerX + dx, centerY - dy);
 
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &brush);
-
-    pRenderTarget->BeginDraw();
-    pRenderTarget->DrawLine(ptLeft, ptTip, brush.Get(), scale*1.2f);
-    pRenderTarget->DrawLine(ptRight, ptTip, brush.Get(), scale*1.2f);
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(ptLeft, ptTip, brush, scale*1.2f);
+        pRenderTarget->DrawLine(ptRight, ptTip, brush, scale*1.2f);
+    });
 }
 
 BOOL PaintTab(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -2921,12 +3103,10 @@ BOOL PaintTab(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iStateId == TIS_NORMAL) ? 0 
               : (iStateId == TIS_HOT) ? 1 : (iStateId == TIS_DISABLED) ? 2 : 3;
 
-    if (!g_themeCache.tab[index])
-        if (!g_themeCache.CacheTab(iStateId, index))
-            return FALSE;
-
-    DrawNineGridStretch(hdc, g_themeCache.tab[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.tab, index,
+        [&]() { return g_themeCache.CacheTab(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheTab(INT iStateId, INT stateIndex)
@@ -2935,51 +3115,45 @@ BOOL CThemeCache::CacheTab(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 4.f * scale;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.tab[stateIndex], width, height))
+    if(!CreateDIB(tab[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
     RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.tab[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(tab[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iStateId == TIS_NORMAL)
+        {
+            D2D1_RECT_F rect{0, 0, (FLOAT)width, (FLOAT)height};
+            brush->SetColor(MyD2D1Color(0, 0, 0, 0));
+            pRenderTarget->FillRectangle(rect, brush);
+        }
+        else if (iStateId == TIS_HOT || iStateId == TIS_DISABLED)
+        {
+            D2D1_COLOR_F fillColor = (iStateId == TIS_HOT) ? MyD2D1Color(128, 96, 96, 96) : MyD2D1Color(96, 96, 96);
+            brush->SetColor(fillColor);
+            D2D1_ROUNDED_RECT tabRect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+            pRenderTarget->FillRoundedRectangle(tabRect, brush);
+        }
+        else if (iStateId == TIS_SELECTED || iStateId == TIS_FOCUSED)
+        {
+            const FLOAT desiredHeight = 2.0f + round(scale);       
+            const FLOAT widthPadding  = 5.0f;
+            const FLOAT verticalOffset = 1.0f;      
+        
+            FLOAT pillLeft   = widthPadding;
+            FLOAT pillRight  = width - widthPadding;
+            FLOAT pillBottom = height - verticalOffset;
+            FLOAT pillTop    = pillBottom - desiredHeight;
+            FLOAT pillRadius = 1.f + round(scale);
+
+            D2D1_ROUNDED_RECT pillRect = D2D1::RoundedRect(D2D1::RectF(pillLeft, pillTop, pillRight, pillBottom),pillRadius, pillRadius);
+
+            brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+            pRenderTarget->FillRoundedRectangle(pillRect, brush);
+        }
+    })) {
+        DeleteHDC(tab[stateIndex]);
         return FALSE;
-
-    pRenderTarget->BeginDraw();
-    if (iStateId == TIS_NORMAL)
-    {
-        D2D1_RECT_F rect{0, 0, (FLOAT)width, (FLOAT)height};
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(0, 0, 0, 0), &brush);
-        pRenderTarget->FillRectangle(rect, brush.Get());
     }
-    else if (iStateId == TIS_HOT || iStateId == TIS_DISABLED)
-    {
-        D2D1_COLOR_F fillColor = (iStateId == TIS_HOT) ? MyD2D1Color(128, 96, 96, 96) : MyD2D1Color(96, 96, 96);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-        D2D1_ROUNDED_RECT tabRect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-        pRenderTarget->FillRoundedRectangle(tabRect, brush.Get());
-    }
-    else if (iStateId == TIS_SELECTED || iStateId == TIS_FOCUSED)
-    {
-        const FLOAT desiredHeight = 2.0f + round(scale);       
-        const FLOAT widthPadding  = 5.0f;
-        const FLOAT verticalOffset = 1.0f;      
-    
-        FLOAT pillLeft   = widthPadding;
-        FLOAT pillRight  = width - widthPadding;
-        FLOAT pillBottom = height - verticalOffset;
-        FLOAT pillTop    = pillBottom - desiredHeight;
-        FLOAT pillRadius = 1.f + round(scale);
-
-        D2D1_ROUNDED_RECT pillRect = D2D1::RoundedRect(D2D1::RectF(pillLeft, pillTop, pillRight, pillBottom),pillRadius, pillRadius);
-
-        D2D1_COLOR_F pillColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(pillColor, &brush);
-        pRenderTarget->FillRoundedRectangle(pillRect, brush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -2990,31 +3164,27 @@ BOOL PaintTrackbar(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     
     INT index = (iPartId == TKP_TRACK) ? 0 : 1;
 
-    if (!g_themeCache.trackbar[index])
-        if (!g_themeCache.CacheTrackBar(iPartId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.trackbar[index], pRect, 2, 2, 2, 2);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.trackbar, index,
+        [&]() { return g_themeCache.CacheTrackBar(iPartId, index); },
+        hdc, pRect, 2, 2, 2, 2);
 }
 
 BOOL CThemeCache::CacheTrackBar(INT iPartId, INT stateIndex)
 {
     INT width = 6, height = 6;
-    if(!g_themeCache.CreateDIB(g_themeCache.trackbar[stateIndex], width, height))
+    if(!CreateDIB(trackbar[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.trackbar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
-    pRenderTarget->BeginDraw();
+
     D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), 2.f, 2.f);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
-    pRenderTarget->FillRoundedRectangle(&body, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(trackbar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(MyD2D1Color(96, 96, 96));
+        pRenderTarget->FillRoundedRectangle(&body, brush);
+    })) {
+        DeleteHDC(trackbar[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3027,11 +3197,10 @@ BOOL PaintTrackbarThumb(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else if (iStateId == TUBS_DISABLED) iStateId = 4;
     INT index = (iPartId == TKP_THUMB) ? iStateId - 1 : iStateId + 3;
 
-    if (!g_themeCache.trackbarthumb[index])
-        if (!g_themeCache.CacheTrackBarThumb(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.trackbarthumb[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.trackbarthumb, index,
+        [&]() { return g_themeCache.CacheTrackBarThumb(iPartId, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheTrackBarThumb(INT iPartId, INT iStateId, INT stateIndex)
@@ -3043,24 +3212,21 @@ BOOL CThemeCache::CacheTrackBarThumb(INT iPartId, INT iStateId, INT stateIndex)
     if (iPartId == TKP_THUMBVERT)
         width = std::exchange(height, width);
     
-    if(!g_themeCache.CreateDIB(g_themeCache.trackbarthumb[stateIndex], width, height))
+    if(!CreateDIB(trackbarthumb[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.trackbarthumb[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_COLOR_F fillColor = (iStateId == TUBS_HOT) ? IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight3) : 
                              (iStateId == TUBS_PRESSED) ? IsAccentColorPossibleD2D(60, 110, 180, SystemAccentColorLight1) :
                              (iStateId == TUBS_DISABLED) ? MyD2D1Color(96, 96, 96) : MyD2D1Color(64, 64, 64);
     D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&body, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(trackbarthumb[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&body, brush);
+    })) {
+        DeleteHDC(trackbarthumb[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3075,11 +3241,10 @@ BOOL PaintTrackBarPointedThumb(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect
     INT index = (iPartId == TKP_THUMBBOTTOM) ? iStateId + 7 : (iPartId == TKP_THUMBTOP) ? iStateId + 11 :
                 (iPartId == TKP_THUMBLEFT) ? iStateId + 15 : iStateId + 19;
 
-    if (!g_themeCache.trackbarthumb[index])
-        if (!g_themeCache.CacheTrackBarPointedThumb(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.trackbarthumb[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.trackbarthumb, index,
+        [&]() { return g_themeCache.CacheTrackBarPointedThumb(iPartId, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheTrackBarPointedThumb(INT iPartId, INT iStateId, INT stateIndex)
@@ -3090,118 +3255,114 @@ BOOL CThemeCache::CacheTrackBarPointedThumb(INT iPartId, INT iStateId, INT state
     if (iPartId == TKP_THUMBLEFT || iPartId == TKP_THUMBRIGHT)
         width = std::exchange(height, width);
     
-    if(!g_themeCache.CreateDIB(g_themeCache.trackbarthumb[stateIndex], width, height))
+    if(!CreateDIB(trackbarthumb[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.trackbarthumb[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_COLOR_F fillColor = (iStateId == TUBS_HOT) ? IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight3) : 
                              (iStateId == TUBS_PRESSED) ? IsAccentColorPossibleD2D(60, 110, 180, SystemAccentColorLight1) :
                              (iStateId == TUBS_DISABLED) ? MyD2D1Color(96, 96, 96) : MyD2D1Color(64, 64, 64);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-
     FLOAT cx = width * 0.5f;
     FLOAT cy = height * 0.5f;
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> triangleGeo;
-    Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(trackbarthumb[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        ComPtr<ID2D1PathGeometry> triangleGeo;
+        ComPtr<ID2D1GeometrySink> sink;
 
-    pRenderTarget->BeginDraw();
-    if (iPartId == TKP_THUMBBOTTOM)
-    {
-        FLOAT tipHeight = height * 0.3f;
-        FLOAT bodyHeight = height - tipHeight;
-        FLOAT bodyRadius = 2.f * scale;
+        if (iPartId == TKP_THUMBBOTTOM)
+        {
+            FLOAT tipHeight = height * 0.3f;
+            FLOAT bodyHeight = height - tipHeight;
+            FLOAT bodyRadius = 2.f * scale;
 
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, bodyHeight), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, width, bodyHeight), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
 
-        D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, bodyHeight - 1.f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, bodyHeight - 1.f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(cx, height);
+            D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, bodyHeight - 1.f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, bodyHeight - 1.f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(cx, height);
 
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+        else if (iPartId == TKP_THUMBTOP)
+        {
+            FLOAT tipHeight = height * 0.3f;
+            FLOAT bodyY = tipHeight;
+            FLOAT bodyRadius = 2.f * scale;
+
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, bodyY, width, height), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
+
+            D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, tipHeight + 1.f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, tipHeight + 1.f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(cx, 0);
+
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+        else if (iPartId == TKP_THUMBLEFT)
+        {
+            FLOAT tipWidth = width * 0.3f;
+            FLOAT bodyRadius = 2.f * scale;
+
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(tipWidth, 0, width, height), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
+
+            D2D1_POINT_2F p1 = D2D1::Point2F(tipWidth + 1.f, cy - height * 0.5f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(tipWidth + 1.f, cy + height * 0.5f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(0, cy);
+
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+        else if (iPartId == TKP_THUMBRIGHT)
+        {
+            FLOAT tipWidth = width * 0.3f;
+            FLOAT bodyWidth = width - tipWidth;
+            FLOAT bodyRadius = 2.f * scale;
+
+            D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, bodyWidth, height), bodyRadius, bodyRadius);
+            pRenderTarget->FillRoundedRectangle(body, brush);
+
+            D2D1_POINT_2F p1 = D2D1::Point2F(bodyWidth - 1.f, cy - height * 0.5f);
+            D2D1_POINT_2F p2 = D2D1::Point2F(bodyWidth - 1.f, cy + height * 0.5f);
+            D2D1_POINT_2F p3 = D2D1::Point2F(width, cy);
+
+            g_d2dFactory->CreatePathGeometry(&triangleGeo);
+            triangleGeo->Open(&sink);
+            sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(p2);
+            sink->AddLine(p3);
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+
+            pRenderTarget->FillGeometry(triangleGeo.Get(), brush);
+        }
+    })) {
+        DeleteHDC(trackbarthumb[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == TKP_THUMBTOP)
-    {
-        FLOAT tipHeight = height * 0.3f;
-        FLOAT bodyY = tipHeight;
-        FLOAT bodyRadius = 2.f * scale;
-
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, bodyY, width, height), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
-
-        D2D1_POINT_2F p1 = D2D1::Point2F(cx - width * 0.5f, tipHeight + 1.f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(cx + width * 0.5f, tipHeight + 1.f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(cx, 0);
-
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
-    }
-    else if (iPartId == TKP_THUMBLEFT)
-    {
-        FLOAT tipWidth = width * 0.3f;
-        FLOAT bodyRadius = 2.f * scale;
-
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(tipWidth, 0, width, height), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
-
-        D2D1_POINT_2F p1 = D2D1::Point2F(tipWidth + 1.f, cy - height * 0.5f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(tipWidth + 1.f, cy + height * 0.5f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(0, cy);
-
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
-    }
-    else if (iPartId == TKP_THUMBRIGHT)
-    {
-        FLOAT tipWidth = width * 0.3f;
-        FLOAT bodyWidth = width - tipWidth;
-        FLOAT bodyRadius = 2.f * scale;
-
-        D2D1_ROUNDED_RECT body = D2D1::RoundedRect(D2D1::RectF(0, 0, bodyWidth, height), bodyRadius, bodyRadius);
-        pRenderTarget->FillRoundedRectangle(body, brush.Get());
-
-        D2D1_POINT_2F p1 = D2D1::Point2F(bodyWidth - 1.f, cy - height * 0.5f);
-        D2D1_POINT_2F p2 = D2D1::Point2F(bodyWidth - 1.f, cy + height * 0.5f);
-        D2D1_POINT_2F p3 = D2D1::Point2F(width, cy);
-
-        g_d2dFactory->CreatePathGeometry(&triangleGeo);
-        triangleGeo->Open(&sink);
-        sink->BeginFigure(p1, D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(p2);
-        sink->AddLine(p3);
-        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-        sink->Close();
-
-        pRenderTarget->FillGeometry(triangleGeo.Get(), brush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3215,16 +3376,14 @@ BOOL PaintProgressBar(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iPartId == PP_FILL) ? iStateId - 1 : (iPartId == PP_FILLVERT) ? iStateId + 3 
               : (iPartId == PP_CHUNK || iPartId == PP_CHUNKVERT) ? 8 : 9;
     
-    if (!g_themeCache.progressbar[index])
-        if (!g_themeCache.CacheProgressBar(iPartId, iStateId, index))
-            return FALSE;
-    if (iPartId == PP_FILL)
-        DrawNineGridStretch(hdc, g_themeCache.progressbar[index], pRect, 8, 10, 8, 10);
-    else if (iPartId == PP_FILLVERT)
-        DrawNineGridStretch(hdc, g_themeCache.progressbar[index], pRect, 10, 8, 10, 8);
-    else
-        DrawNineGridStretch(hdc, g_themeCache.progressbar[index], pRect, 8, 8, 9, 9);
-    return TRUE;
+    INT mH = (iPartId == PP_FILL) ? 8 : (iPartId == PP_FILLVERT) ? 10 : 8;
+    INT mV = (iPartId == PP_FILL) ? 10 : (iPartId == PP_FILLVERT) ? 8 : 8;
+    INT mR = (iPartId == PP_FILL || iPartId == PP_FILLVERT) ? mH : 9;
+    INT mB = (iPartId == PP_FILL || iPartId == PP_FILLVERT) ? mV : 9;
+    return g_themeCache.DrawCached(
+        g_themeCache.progressbar, index,
+        [&]() { return g_themeCache.CacheProgressBar(iPartId, iStateId, index); },
+        hdc, pRect, mH, mV, mR, mB);
 }
 
 BOOL CThemeCache::CacheProgressBar(INT iPartId, INT iStateId, INT stateIndex)
@@ -3239,88 +3398,82 @@ BOOL CThemeCache::CacheProgressBar(INT iPartId, INT iStateId, INT stateIndex)
     else if (iPartId == PP_FILLVERT)
         width = 23, height = 50;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.progressbar[stateIndex], width, height))
+    if(!CreateDIB(progressbar[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.progressbar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
+
     D2D1_RECT_F rect = D2D1::RectF(0, 0, width, height);
     D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(rect, cornerRadius, cornerRadius);
-
-    pRenderTarget->BeginDraw();
-    if (iPartId == PP_BAR || iPartId == PP_BARVERT ||
-        iPartId == PP_TRANSPARENTBAR || iPartId == PP_TRANSPARENTBARVERT)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
-        pRenderTarget->FillRoundedRectangle(rounded, brush.Get());
-    }
-    else if (iPartId == PP_CHUNK || iPartId == PP_CHUNKVERT)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2), &brush);
-        pRenderTarget->FillRoundedRectangle(rounded, brush.Get());
-    }
-    else if (iPartId == PP_FILL || iPartId == PP_FILLVERT)
-    {
-        BOOL isVertical = (iPartId == PP_FILLVERT);
-        D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES props = {};
-        props.startPoint = isVertical ? D2D1::Point2F(rect.right/2, rect.bottom)
-                                      : D2D1::Point2F(rect.left, rect.bottom/2);
-        props.endPoint   = isVertical ? D2D1::Point2F(rect.right/2, rect.top)
-                                      : D2D1::Point2F(rect.right, rect.bottom/2);
-        D2D1_GRADIENT_STOP stops[2];
-
-        switch (iStateId)
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(progressbar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == PP_BAR || iPartId == PP_BARVERT ||
+            iPartId == PP_TRANSPARENTBAR || iPartId == PP_TRANSPARENTBARVERT)
         {
-            case PBFS_NORMAL:
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRoundedRectangle(rounded, brush);
+        }
+        else if (iPartId == PP_CHUNK || iPartId == PP_CHUNKVERT)
+        {
+            brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+            pRenderTarget->FillRoundedRectangle(rounded, brush);
+        }
+        else if (iPartId == PP_FILL || iPartId == PP_FILLVERT)
+        {
+            BOOL isVertical = (iPartId == PP_FILLVERT);
+            D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES props = {};
+            props.startPoint = isVertical ? D2D1::Point2F(rect.right/2, rect.bottom)
+                                          : D2D1::Point2F(rect.left, rect.bottom/2);
+            props.endPoint   = isVertical ? D2D1::Point2F(rect.right/2, rect.top)
+                                          : D2D1::Point2F(rect.right, rect.bottom/2);
+            D2D1_GRADIENT_STOP stops[2] = {};
+
+            switch (iStateId)
             {
-                Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> solidBrush;
-                pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2), &solidBrush);
-                pRenderTarget->FillRoundedRectangle(rounded, solidBrush.Get());
-                break;
+                case PBFS_NORMAL:
+                {
+                    brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+                    pRenderTarget->FillRoundedRectangle(rounded, brush);
+                    break;
+                }
+                case PBFS_ERROR:
+                {
+                    stops[0].color = MyD2D1Color(228, 48, 96);
+                    stops[0].position = 0.0f;
+                    stops[1].color = MyD2D1Color(255, 96, 81);
+                    stops[1].position = 1.0f;
+                    break;
+                }
+                case PBFS_PAUSED:
+                {
+                    stops[0].color = MyD2D1Color(228, 128, 48);
+                    stops[0].position = 0.0f;
+                    stops[1].color = MyD2D1Color(237, 206, 80);
+                    stops[1].position = 1.0f;
+                    break;
+                }
+                case PBFS_PARTIAL:
+                {
+                    stops[0].color = IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorBase);
+                    stops[0].position = 0.0f;
+                    stops[1].color = IsAccentColorPossibleD2D(64, 160, 255, SystemAccentColorLight2);
+                    stops[1].position = 1.0f;
+                    break;
+                }
             }
-            case PBFS_ERROR:
+            if (iStateId != PBFS_NORMAL)
             {
-                stops[0].color = MyD2D1Color(228, 48, 96);
-                stops[0].position = 0.0f;
-                stops[1].color = MyD2D1Color(255, 96, 81);
-                stops[1].position = 1.0f;
-                break;
-            }
-            case PBFS_PAUSED:
-            {
-                stops[0].color = MyD2D1Color(228, 128, 48);
-                stops[0].position = 0.0f;
-                stops[1].color = MyD2D1Color(237, 206, 80);
-                stops[1].position = 1.0f;
-                break;
-            }
-            case PBFS_PARTIAL:
-            {
-                stops[0].color = IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorBase);
-                stops[0].position = 0.0f;
-                stops[1].color = IsAccentColorPossibleD2D(64, 160, 255, SystemAccentColorLight2);
-                stops[1].position = 1.0f;
-                break;
+                ComPtr<ID2D1GradientStopCollection> gradientStops;
+                pRenderTarget->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &gradientStops);
+
+                ComPtr<ID2D1LinearGradientBrush> gradientBrush;
+                pRenderTarget->CreateLinearGradientBrush(props, gradientStops.Get(), &gradientBrush);
+
+                pRenderTarget->FillRoundedRectangle(rounded, gradientBrush.Get());
             }
         }
-        if (iStateId != PBFS_NORMAL)
-        {
-            Microsoft::WRL::ComPtr<ID2D1GradientStopCollection> gradientStops;
-            pRenderTarget->CreateGradientStopCollection(stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, &gradientStops);
-
-            Microsoft::WRL::ComPtr<ID2D1LinearGradientBrush> gradientBrush;
-            pRenderTarget->CreateLinearGradientBrush(props, gradientStops.Get(), &gradientBrush);
-
-            pRenderTarget->FillRoundedRectangle(rounded, gradientBrush.Get());
-        }
+    })) {
+        DeleteHDC(progressbar[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3348,11 +3501,10 @@ BOOL PaintIndeterminateProgressBar(HDC hdc, INT iPartId, INT iStateId, LPCRECT p
         overlayRect = RECT(overlayX, pRect->top, overlayX + overlayWidth, pRect->bottom);
     }
     
-    if (!g_themeCache.indeterminatebar[index])
-        if (!g_themeCache.CacheIndeterminateBar(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.indeterminatebar[index], &overlayRect, 6, 6, 5, 5);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.indeterminatebar, index,
+        [&]() { return g_themeCache.CacheIndeterminateBar(iStateId, index); },
+        hdc, &overlayRect, 6, 6, 5, 5);
 }
 
 BOOL CThemeCache::CacheIndeterminateBar(INT iPartId, INT stateIndex)
@@ -3364,22 +3516,18 @@ BOOL CThemeCache::CacheIndeterminateBar(INT iPartId, INT stateIndex)
     if (iPartId == PP_MOVEOVERLAYVERT)
         width = std::exchange(height, width);
 
-    if(!g_themeCache.CreateDIB(g_themeCache.indeterminatebar[stateIndex], width, height))
+    if(!CreateDIB(indeterminatebar[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = {0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.indeterminatebar[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
-    D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2), &brush);
 
-    pRenderTarget->BeginDraw();
-    pRenderTarget->FillRoundedRectangle(&rounded, brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+    RECT rc = {0, 0, width, height};
+    if (!DrawWithD2D(indeterminatebar[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+        pRenderTarget->FillRoundedRectangle(&rounded, brush);
+    })) {
+        DeleteHDC(indeterminatebar[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3406,19 +3554,14 @@ BOOL PaintListView(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     else if (iPartId == LVP_COLUMNDETAIL) index = 13;
     else return FALSE;
 
-    if (!g_themeCache.listview[index])
-    {
-        if (index <= 6)
-        {
-            if (!g_themeCache.CacheListItem(iPartId, iStateId, index))
-                return FALSE;
-        }
-        else
-            if (!g_themeCache.CacheListGroupHeader(iPartId, iStateId, index))
-                return FALSE;
-    }
-    DrawNineGridStretch(hdc, g_themeCache.listview[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.listview, index,
+        [&]() {
+            return (index <= 6)
+                ? g_themeCache.CacheListItem(iPartId, iStateId, index)
+                : g_themeCache.CacheListGroupHeader(iPartId, iStateId, index);
+        },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheListItem(INT iPartId, INT iStateId, INT stateIndex)
@@ -3431,67 +3574,61 @@ BOOL CThemeCache::CacheListItem(INT iPartId, INT iStateId, INT stateIndex)
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.listview[stateIndex], width, height))
+    if(!CreateDIB(listview[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
+
     RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.listview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(listview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == THEMECLS_COMMONPROPS_PART)
+        {
+            D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRectangle(&rect, brush);
+        }
+        else
+        {
+            D2D1_COLOR_F fillColor = {}, borderColor = {};
+            switch (iStateId)
+            {
+                case LISS_NORMAL:
+                    fillColor = MyD2D1Color(96, 144, 144, 144);
+                    borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
+                    break;
+                case LISS_HOT:
+                    fillColor = MyD2D1Color(96, 144, 144, 144);
+                    break;
+                case LISS_SELECTED:
+                    fillColor = MyD2D1Color(64, 144, 144, 144);
+                    break;
+                case LISS_DISABLED:
+                    fillColor = MyD2D1Color(96, 144, 144, 144);
+                    borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
+                    break;
+                case LISS_SELECTEDNOTFOCUS:
+                    fillColor = MyD2D1Color(32, 144, 144, 144);
+                    break;
+                case LISS_HOTSELECTED:
+                    fillColor = MyD2D1Color(64, 144, 144, 144);
+                    borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
+                    break;
+            }
+            
+            D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&rounded, brush);
+
+            if (iStateId == LISS_HOTSELECTED || iStateId == LISS_NORMAL || iStateId == LISS_DISABLED)
+            {
+                x = y = 1.f;
+                width = height -= 1.f;
+                rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
+                brush->SetColor(borderColor);
+                pRenderTarget->DrawRoundedRectangle(&rounded, brush, 2.f * scale);
+            }
+        }
+    })) {
+        DeleteHDC(listview[stateIndex]);
         return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    if (iPartId == THEMECLS_COMMONPROPS_PART)
-    {
-        D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &brush);
-        pRenderTarget->BeginDraw();
-        pRenderTarget->FillRectangle(&rect, brush.Get());
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    }
-    else
-    {
-        D2D1_COLOR_F fillColor, borderColor;
-        switch (iStateId)
-        {
-            case LISS_NORMAL:
-                fillColor = MyD2D1Color(96, 144, 144, 144);
-                borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-                break;
-            case LISS_HOT:
-                fillColor = MyD2D1Color(96, 144, 144, 144);
-                break;
-            case LISS_SELECTED:
-                fillColor = MyD2D1Color(64, 144, 144, 144);
-                break;
-            case LISS_DISABLED:
-                fillColor = MyD2D1Color(96, 144, 144, 144);
-                borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-                break;
-            case LISS_SELECTEDNOTFOCUS:
-                fillColor = MyD2D1Color(32, 144, 144, 144);
-                break;
-            case LISS_HOTSELECTED:
-                fillColor = MyD2D1Color(64, 144, 144, 144);
-                borderColor = IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2);
-                break;
-        }
-        
-        D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
-        pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-        pRenderTarget->BeginDraw();
-        pRenderTarget->FillRoundedRectangle(&rounded, brush.Get());
-
-        if (iStateId == LISS_HOTSELECTED || iStateId == LISS_NORMAL || iStateId == LISS_DISABLED)
-        {
-            x = y = 1.f;
-            width = height -= 1.f;
-            rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
-            brush->SetColor(borderColor);
-            pRenderTarget->DrawRoundedRectangle(&rounded, brush.Get(), 2.f * scale);
-        }
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     }
     return TRUE;
 }
@@ -3501,35 +3638,10 @@ BOOL CThemeCache::CacheListGroupHeader(INT iPartId, INT iStateId, INT stateIndex
     if (iPartId != LVP_GROUPHEADER && iPartId != LVP_GROUPHEADERLINE && iPartId != LVP_COLUMNDETAIL)
         return FALSE;
 
-    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
-    FLOAT cornerRadius = 4.f * scale;
-    INT x = 0, y = 0;
-    INT width = (iPartId == LVP_COLUMNDETAIL) ? 2 : 18, height = (iPartId == LVP_COLUMNDETAIL) ? 1 : 18;
-
-    if (!g_themeCache.CreateDIB(g_themeCache.listview[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.listview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    if (iPartId == LVP_COLUMNDETAIL)
+    D2D1_COLOR_F fillColor = {};
+    D2D1_COLOR_F borderColor = {};
+    if (iPartId == LVP_GROUPHEADER)
     {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(128, 160, 160, 160), &brush);
-
-        pRenderTarget->BeginDraw();
-        pRenderTarget->DrawLine(D2D1_POINT_2F(width, y), D2D1_POINT_2F(width, height), brush.Get());
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    }
-    else if (iPartId == LVP_GROUPHEADER)
-    {
-        D2D1_COLOR_F fillColor = {};
-        D2D1_COLOR_F borderColor = {};
-
         switch (iStateId)
         {
             case LVGH_OPENHOT: case LVGH_OPENSELECTEDHOT:
@@ -3555,33 +3667,50 @@ BOOL CThemeCache::CacheListGroupHeader(INT iPartId, INT iStateId, INT stateIndex
             default:
                 return FALSE;
         }
-        D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
-        pRenderTarget->BeginDraw();
-        if (iStateId != LVGHL_CLOSESELECTEDNOTFOCUSED)
-        {
-            pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-            pRenderTarget->FillRoundedRectangle(&rounded, brush.Get());
-        }
-
-        if (iStateId == LVGHL_CLOSESELECTEDNOTFOCUSED || iStateId == LVGHL_CLOSESELECTEDNOTFOCUSEDHOT)
-        {
-            x = y = 1.f;
-            width = height -= 1.f;
-            rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
-            pRenderTarget->CreateSolidColorBrush(borderColor, &brush);
-            pRenderTarget->DrawRoundedRectangle(&rounded, brush.Get(), 2.f * scale);
-        }
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     }
-    else
-    {
-        D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 160, 160, 160), &brush);
-        pRenderTarget->BeginDraw();
-        pRenderTarget->FillRectangle(&rect, brush.Get());
-        auto hr = pRenderTarget->EndDraw();
-        if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+
+    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
+    FLOAT cornerRadius = 4.f * scale;
+    INT x = 0, y = 0;
+    INT width = (iPartId == LVP_COLUMNDETAIL) ? 2 : 18, height = (iPartId == LVP_COLUMNDETAIL) ? 1 : 18;
+
+    if (!CreateDIB(listview[stateIndex], width, height))
+        return FALSE;
+
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(listview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == LVP_COLUMNDETAIL)
+        {
+            brush->SetColor(MyD2D1Color(128, 160, 160, 160));
+            pRenderTarget->DrawLine(D2D1_POINT_2F(width, y), D2D1_POINT_2F(width, height), brush);
+        }
+        else if (iPartId == LVP_GROUPHEADER)
+        {
+            D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius, cornerRadius);
+            if (iStateId != LVGHL_CLOSESELECTEDNOTFOCUSED)
+            {
+                brush->SetColor(fillColor);
+                pRenderTarget->FillRoundedRectangle(&rounded, brush);
+            }
+
+            if (iStateId == LVGHL_CLOSESELECTEDNOTFOCUSED || iStateId == LVGHL_CLOSESELECTEDNOTFOCUSEDHOT)
+            {
+                x = y = 1.f;
+                width = height -= 1.f;
+                rounded = D2D1::RoundedRect(D2D1::RectF(x, y, width , height), cornerRadius - 1.f, cornerRadius - 1.f);
+                brush->SetColor(borderColor);
+                pRenderTarget->DrawRoundedRectangle(&rounded, brush, 2.f * scale);
+            }
+        }
+        else
+        {
+            D2D1_RECT_F rect = D2D1::RectF(x, y, width, height);
+            brush->SetColor(MyD2D1Color(96, 160, 160, 160));
+            pRenderTarget->FillRectangle(&rect, brush);
+        }
+    })) {
+        DeleteHDC(listview[stateIndex]);
+        return FALSE;
     }
     return TRUE;
 }
@@ -3594,11 +3723,10 @@ BOOL PaintTreeViewButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT index = (iPartId == THEMECLS_COMMONPROPS_PART) ? 0 : (iStateId == TREIS_HOT) ? 1 : (iStateId == TREIS_SELECTED) ? 2 :
                 (iStateId == TREIS_SELECTEDNOTFOCUS) ? 3 : 4;
 
-    if (!g_themeCache.treeview[index])
-        if (!g_themeCache.CacheTreeViewButton(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.treeview[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.treeview, index,
+        [&]() { return g_themeCache.CacheTreeViewButton(iPartId, iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheTreeViewButton(INT iPartId, INT iStateId, INT stateIndex)
@@ -3608,43 +3736,39 @@ BOOL CThemeCache::CacheTreeViewButton(INT iPartId, INT iStateId, INT stateIndex)
     FLOAT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.treeview[stateIndex], width, height))
+    if (!CreateDIB(treeview[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.treeview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-    pRenderTarget->BeginDraw();
-    if (iPartId == THEMECLS_COMMONPROPS_PART)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-        pRenderTarget->CreateSolidColorBrush(MyD2D1Color(96, 96, 96), &borderBrush);
-        pRenderTarget->FillRectangle(D2D1::RectF(x, y, width, height), borderBrush.Get());
-    }
-    else if (iPartId == TVP_TREEITEM)
-    {
-        D2D1_COLOR_F fillColor = (iStateId == TREIS_HOT)              ? MyD2D1Color(96, 144, 144, 144) : 
-                                 (iStateId == TREIS_SELECTED)         ? MyD2D1Color(64, 144, 144, 144) :
-                                 (iStateId == TREIS_SELECTEDNOTFOCUS) ? MyD2D1Color(32, 144, 144, 144) :
-                                                                        //TREIS_HOTSELECTED
-                                                                        MyD2D1Color(64, 144, 144, 144); 
-
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-
-        if (iStateId == TREIS_SELECTED || iStateId == TREIS_SELECTEDNOTFOCUS || iStateId == TREIS_HOTSELECTED)
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(treeview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == THEMECLS_COMMONPROPS_PART)
         {
-            FLOAT pillOffsetY = 7, pillWidth = round(3.4f + scale), pillRadius = round(1.4f + scale);
-            brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
-            pRenderTarget->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, y + pillOffsetY, x + pillWidth, height - pillOffsetY), pillRadius, pillRadius),brush.Get());
+            brush->SetColor(MyD2D1Color(96, 96, 96));
+            pRenderTarget->FillRectangle(D2D1::RectF(x, y, width, height), brush);
         }
+        else if (iPartId == TVP_TREEITEM)
+        {
+            D2D1_COLOR_F fillColor = (iStateId == TREIS_HOT)              ? MyD2D1Color(96, 144, 144, 144) : 
+                                     (iStateId == TREIS_SELECTED)         ? MyD2D1Color(64, 144, 144, 144) :
+                                     (iStateId == TREIS_SELECTEDNOTFOCUS) ? MyD2D1Color(32, 144, 144, 144) :
+                                                                            //TREIS_HOTSELECTED
+                                                                            MyD2D1Color(64, 144, 144, 144); 
+
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+
+            if (iStateId == TREIS_SELECTED || iStateId == TREIS_SELECTEDNOTFOCUS || iStateId == TREIS_HOTSELECTED)
+            {
+                FLOAT pillOffsetY = 7, pillWidth = round(3.4f + scale), pillRadius = round(1.4f + scale);
+                brush->SetColor(IsAccentColorPossibleD2D(102, 206, 255, SystemAccentColorLight2));
+                pRenderTarget->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x, y + pillOffsetY, x + pillWidth, height - pillOffsetY), pillRadius, pillRadius), brush);
+            }
+        }
+    })) {
+        DeleteHDC(treeview[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3663,14 +3787,13 @@ BOOL PaintTreeViewGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (width / (16 * scale) == 1)
         ExplorerTreeView = TRUE;
 
-    INT index = (iPartId == TVP_GLYPH) ? index = iStateId - 1 : index = iStateId + 1;
+    INT index = (iPartId == TVP_GLYPH) ? (iStateId - 1) : (iStateId + 1);
     index = (ExplorerTreeView) ? index + 4 : index;
 
-    if (!g_themeCache.treeviewglyph[index])
-        if (!g_themeCache.CacheTreeViewGlyph(iPartId, iStateId, index, ExplorerTreeView))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.treeviewglyph[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.treeviewglyph, index,
+        [&]() { return g_themeCache.CacheTreeViewGlyph(iPartId, iStateId, index, ExplorerTreeView); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, BOOL ExplorerTreeView)
@@ -3682,15 +3805,10 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
     if (ExplorerTreeView)
         width = height = 16 * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.treeviewglyph[stateIndex], width, height))
+    if (!CreateDIB(treeviewglyph[stateIndex], width, height))
         return FALSE;
 
-    RECT rc {0, 0, width, height};
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.treeviewglyph[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
-    D2D1_COLOR_F arrowColor;
+    D2D1_COLOR_F arrowColor = {};
     if (iPartId == TVP_HOTGLYPH) {
         if (iStateId == HGLPS_CLOSED) arrowColor =  MyD2D1Color(255, 255, 255);
         else if (iStateId == HGLPS_OPENED) arrowColor = (g_IsSysThemeDarkMode) ? MyD2D1Color(192, 192, 192) : MyD2D1Color(128, 128, 128);
@@ -3700,9 +3818,6 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
         else if (iStateId == GLPS_OPENED) arrowColor = MyD2D1Color(255, 255, 255);
     }
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> arrowBrush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &arrowBrush);
-
     FLOAT centerX = width / 2.f;
     FLOAT centerY = height / 2.f;
     FLOAT arrowLength = (ExplorerTreeView) ? width * 0.3f : width * 0.55f;
@@ -3710,7 +3825,7 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
     FLOAT dx = arrowLength * 0.866f;
     FLOAT dy = arrowLength * 0.5f;
 
-    D2D1_POINT_2F ptTip, ptLeft, ptRight;
+    D2D1_POINT_2F ptTip{}, ptLeft{}, ptRight{};
 
     if (iStateId == GLPS_OPENED)
     {
@@ -3725,36 +3840,39 @@ BOOL CThemeCache::CacheTreeViewGlyph(INT iPartId, INT iStateId, INT stateIndex, 
         ptRight = { centerX - dy, centerY + dx };
     }
 
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush.Get(), 1.5f * scale);
-    pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush.Get(), 1.5f * scale);
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc {0, 0, width, height};
+    if (!DrawWithD2D(treeviewglyph[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* arrowBrush) {
+        arrowBrush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush, 1.5f * scale);
+        pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush, 1.5f * scale);
+    })) {
+        DeleteHDC(treeviewglyph[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
 BOOL PaintItemsView(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 {
-    if (!g_d2dFactory || (iPartId != 1 && iPartId != 3 && iPartId != 6
-        && (iPartId != 4 && (iStateId == 11 || iStateId == 12))))
+    if (!g_d2dFactory)
         return FALSE;
 
-    INT index = (iPartId == 1 && (iStateId % 2 == 1)) ? 0 :
-                (iPartId == 1 && (iStateId % 2 == 0)) ? 1 : (iPartId == 6) ? iStateId + 1 : iStateId + 3;
-    
     // New DarkTheme file conflict dialog buttons
     if (iPartId == 4 && iStateId == 11)
         return PaintListView(hdc, 1, 6, pRect);
     else if (iPartId == 4 && iStateId == 12)
         return PaintListView(hdc, 1, 2, pRect);
+
+    if (iPartId != 1 && iPartId != 3 && iPartId != 6)
+        return FALSE;
+
+    INT index = (iPartId == 1 && (iStateId % 2 == 1)) ? 0 :
+                (iPartId == 1 && (iStateId % 2 == 0)) ? 1 : (iPartId == 6) ? iStateId + 1 : iStateId + 3;
     
-    if (!g_themeCache.itemsview[index])
-        if (!g_themeCache.CacheItemsView(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.itemsview[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.itemsview, index,
+        [&]() { return g_themeCache.CacheItemsView(iPartId, iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheItemsView(INT iPartId, INT iStateId, INT stateIndex)
@@ -3764,59 +3882,52 @@ BOOL CThemeCache::CacheItemsView(INT iPartId, INT iStateId, INT stateIndex)
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.itemsview[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.itemsview[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(itemsview[stateIndex], width, height))
         return FALSE;
 
+    RECT rc = { x, y, width, height};
     x = y += 1;
     width = height -= 1;
 
-    pRenderTarget->BeginDraw();
-    if (iPartId == 1)
-    {
-        if (iStateId == 1 || iStateId == 3)
+    if (!DrawWithD2D(itemsview[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == 1)
         {
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-            pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2), &brush);
-            pRenderTarget->FillRoundedRectangle(rect, brush.Get());
+            if (iStateId == 1 || iStateId == 3)
+            {
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
+                brush->SetColor(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2));
+                pRenderTarget->FillRoundedRectangle(rect, brush);
 
-            brush->SetColor(IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorLight2));
-            pRenderTarget->DrawRoundedRectangle(rect, brush.Get(), 2.0f * scale);
+                brush->SetColor(IsAccentColorPossibleD2D(0, 120, 215, SystemAccentColorLight2));
+                pRenderTarget->DrawRoundedRectangle(rect, brush, 2.0f * scale);
+            }
+            else if (iStateId == 2 || iStateId == 4)
+            {
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
+                brush->SetColor(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2));
+                pRenderTarget->FillRoundedRectangle(rect, brush);
+            }
         }
-        else if (iStateId == 2 || iStateId == 4)
+        else if (iPartId == 3 || iPartId == 6)
         {
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), cornerRadius, cornerRadius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-            pRenderTarget->CreateSolidColorBrush(IsAccentColorPossibleD2D(0, 96, 188, SystemAccentColorLight2), &fillBrush);
-            pRenderTarget->FillRoundedRectangle(rect, fillBrush.Get());
+            if (iStateId == 1)
+            {
+                FLOAT radius = (iPartId == 6) ? 2.f * scale : 3.f * scale;
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), radius, radius);
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawRoundedRectangle(rect, brush, 2.0f * scale);
+            }
+            else if (iStateId == 2)
+            {
+                D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x-1, y-1, width+1, height+1), cornerRadius, cornerRadius);
+                brush->SetColor(MyD2D1Color(128, 144, 144, 144));
+                pRenderTarget->FillRoundedRectangle(rect, brush);
+            }
         }
+    })) {
+        DeleteHDC(itemsview[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == 3 || iPartId == 6)
-    {
-        if (iStateId == 1)
-        {
-            FLOAT radius = (iPartId == 6) ? 2.f * scale : 3.f * scale;
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x, y, width, height), radius, radius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &borderBrush);
-            pRenderTarget->DrawRoundedRectangle(rect, borderBrush.Get(), 2.0f * scale);
-        }
-        else if (iStateId == 2)
-        {
-            D2D1_ROUNDED_RECT rect = D2D1::RoundedRect(D2D1::RectF(x-1, y-1, width+1, height+1), cornerRadius, cornerRadius);
-            Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(128, 144, 144, 144), &fillBrush);
-            pRenderTarget->FillRoundedRectangle(rect, fillBrush.Get());
-        }
-    }
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -3828,29 +3939,15 @@ BOOL PaintHeader(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId % 3 == 1) return TRUE;
     INT index = (iStateId % 3 == 2) ? 0 : 1;
     
-    if (!g_themeCache.header[index])
-        if (!g_themeCache.CacheHeader(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.header[index], pRect, 12, 0, 11, 12);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.header, index,
+        [&]() { return g_themeCache.CacheHeader(iStateId, index); },
+        hdc, pRect, 12, 0, 11, 12);
 }
 
 BOOL CThemeCache::CacheHeader(INT iStateId, INT stateIndex)
 {
-    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
-    FLOAT cornerRadius = 6.f * scale;
-    INT x = 0, y = 0;
-    INT width = 24, height = 24;
-
-    if(!g_themeCache.CreateDIB(g_themeCache.header[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.header[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     switch (iStateId)
     {
         case HIS_HOT: case HIS_SORTEDHOT:
@@ -3865,31 +3962,40 @@ BOOL CThemeCache::CacheHeader(INT iStateId, INT stateIndex)
         case HIS_ICONNORMAL: case HIS_ICONSORTEDNORMAL:
             return TRUE;
     }
-    Microsoft::WRL::ComPtr<ID2D1PathGeometry> geometry;
-    Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-    pRenderTarget->BeginDraw();
 
-    g_d2dFactory->CreatePathGeometry(&geometry);
-    geometry->Open(&sink);
-    sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
-    sink->AddLine(D2D1::Point2F(width, y));
-    sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
-    sink->AddArc(D2D1::ArcSegment(
-        D2D1::Point2F(width - cornerRadius, height),
-        D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(cornerRadius, height));
-    sink->AddArc(D2D1::ArcSegment(
-        D2D1::Point2F(x, height - cornerRadius),
-        D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
-    sink->AddLine(D2D1::Point2F(x, y));
-    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
-    sink->Close();
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-    pRenderTarget->FillGeometry(geometry.Get(), brush.Get());
+    FLOAT scale = (FLOAT)g_Dpi / USER_DEFAULT_SCREEN_DPI;
+    FLOAT cornerRadius = 6.f * scale;
+    INT x = 0, y = 0;
+    INT width = 24, height = 24;
 
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    if(!CreateDIB(header[stateIndex], width, height))
+        return FALSE;
+
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(header[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        ComPtr<ID2D1PathGeometry> geometry;
+        ComPtr<ID2D1GeometrySink> sink;
+        g_d2dFactory->CreatePathGeometry(&geometry);
+        geometry->Open(&sink);
+        sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
+        sink->AddLine(D2D1::Point2F(width, y));
+        sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
+        sink->AddArc(D2D1::ArcSegment(
+            D2D1::Point2F(width - cornerRadius, height),
+            D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(cornerRadius, height));
+        sink->AddArc(D2D1::ArcSegment(
+            D2D1::Point2F(x, height - cornerRadius),
+            D2D1::SizeF(cornerRadius, cornerRadius), 0.0f, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        sink->AddLine(D2D1::Point2F(x, y));
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink->Close();
+        brush->SetColor(fillColor);
+        pRenderTarget->FillGeometry(geometry.Get(), brush);
+    })) {
+        DeleteHDC(header[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -3898,35 +4004,28 @@ BOOL PaintPreviewPaneSeparator(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect
     if (!g_d2dFactory || (iPartId != 3 && iPartId != 4))
         return FALSE;
 
-    if (!g_themeCache.previewseparator[0])
-        if (!g_themeCache.CachePreviewPaneSeparator())
-            return FALSE;
-    
     RECT rc{pRect->left+1, pRect->top, pRect->right, pRect->bottom};
-    DrawNineGridStretch(hdc, g_themeCache.previewseparator[0], &rc, 1, 0, 0, 0);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.previewseparator, 0,
+        []() { return g_themeCache.CachePreviewPaneSeparator(); },
+        hdc, &rc, 1, 0, 0, 0);
 }
 
 BOOL CThemeCache::CachePreviewPaneSeparator()
 {
     INT x = 0, y = 0;
     INT width = 3, height = 3;
-    if(!g_themeCache.CreateDIB(g_themeCache.previewseparator[0], width, height))
+    if(!CreateDIB(previewseparator[0], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
+
     RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.previewseparator[0], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(previewseparator[0].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(128, 0, 0, 0));
+        pRenderTarget->DrawLine(D2D1_POINT_2F(x, y), D2D1_POINT_2F(x, height), brush);
+    })) {
+        DeleteHDC(previewseparator[0]);
         return FALSE;
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(g_IsSysThemeDarkMode ? MyD2D1Color(128, 160, 160, 160) : MyD2D1Color(128, 0, 0, 0), &brush);
-
-    pRenderTarget->BeginDraw();
-    pRenderTarget->DrawLine(D2D1_POINT_2F(x, y), D2D1_POINT_2F(x, height), brush.Get());
-    auto hr = pRenderTarget->EndDraw();
-
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    }
     return TRUE;
 }
 
@@ -3938,11 +4037,10 @@ BOOL PaintModuleButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId == 1 || iStateId == 6) return FALSE;
     INT index = iStateId - 2; 
 
-    if (!g_themeCache.modulebutton[index])
-        if (!g_themeCache.CacheModuleButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.modulebutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.modulebutton, index,
+        [&]() { return g_themeCache.CacheModuleButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
@@ -3952,15 +4050,10 @@ BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.modulebutton[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulebutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(modulebutton[stateIndex], width, height))
         return FALSE;
 
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     D2D1_COLOR_F borderColor = MyD2D1Color(255, 255, 255);
     FLOAT Border2pxOffset = 0.f;
     switch (iStateId) 
@@ -3983,22 +4076,23 @@ BOOL CThemeCache::CacheModuleButton(INT iStateId, INT stateIndex)
         cornerRadius, cornerRadius
     };
 
-    pRenderTarget->BeginDraw();
-    if (iStateId != 4)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush.Get());
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(modulebutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iStateId != 4)
+        {
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+        }
+        if (iStateId == 4 || iStateId == 5)
+        {
+            Border2pxOffset += 1.f;
+            brush->SetColor(borderColor);
+            pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, Border2pxOffset);
+        }
+    })) {
+        DeleteHDC(modulebutton[stateIndex]);
+        return FALSE;
     }
-    if (iStateId == 4 || iStateId == 5)
-    {
-        Border2pxOffset += 1.f;
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-        pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-        pRenderTarget->DrawRoundedRectangle(&roundedRect, borderBrush.Get(), Border2pxOffset);
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4009,11 +4103,10 @@ BOOL PaintModuleLocation(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId == 6) return FALSE;
     INT index = iStateId - 1; 
 
-    if (!g_themeCache.modulelocationbutton[index])
-        if (!g_themeCache.CacheModuleLocationButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.modulelocationbutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.modulelocationbutton, index,
+        [&]() { return g_themeCache.CacheModuleLocationButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
@@ -4022,15 +4115,10 @@ BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 4.f * scale;
     INT x = 0, y = 0;
     INT width = 18, height = 18;
-    if(!g_themeCache.CreateDIB(g_themeCache.modulelocationbutton[stateIndex], width, height))
+    if(!CreateDIB(modulelocationbutton[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulelocationbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
-    D2D1_COLOR_F fillColor;
+
+    D2D1_COLOR_F fillColor = {};
     D2D1_COLOR_F borderColor = MyD2D1Color(255, 255, 255);
     FLOAT Border2pxOffset = 0.f;
     switch (iStateId) 
@@ -4059,21 +4147,21 @@ BOOL CThemeCache::CacheModuleLocationButton(INT iStateId, INT stateIndex)
         cornerRadius, cornerRadius
     };
 
-    pRenderTarget->BeginDraw();
-    if (iStateId != 4)
-    {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush.Get());
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(modulelocationbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iStateId != 4)
+        {
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+        }
+
+        Border2pxOffset += 1.f;
+        brush->SetColor(borderColor);
+        pRenderTarget->DrawRoundedRectangle(&roundedRect, brush, Border2pxOffset);
+    })) {
+        DeleteHDC(modulelocationbutton[stateIndex]);
+        return FALSE;
     }
-
-    Border2pxOffset += 1.f;
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> borderBrush;
-    pRenderTarget->CreateSolidColorBrush(borderColor, &borderBrush);
-    pRenderTarget->DrawRoundedRectangle(&roundedRect, borderBrush.Get(), Border2pxOffset);
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4084,12 +4172,11 @@ BOOL PaintModuleSplitButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (iStateId == 1 || iStateId == 6) return FALSE;
     INT index = (iPartId == 4) ? iStateId - 2 : iStateId + 2; 
 
-    if (!g_themeCache.modulesplitbutton[index])
-        if (!g_themeCache.CacheModuleSplitButton(iPartId, iStateId, index))
-            return FALSE;
     RECT newRc = (iPartId == 4 && iStateId == 4) ? RECT{pRect->left, pRect->top, pRect->right+2, pRect->bottom} : *pRect;
-    DrawNineGridStretch(hdc, g_themeCache.modulesplitbutton[index], &newRc, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.modulesplitbutton, index,
+        [&]() { return g_themeCache.CacheModuleSplitButton(iPartId, iStateId, index); },
+        hdc, &newRc, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheModuleSplitButton(INT iPartId, INT iStateId, INT stateIndex)
@@ -4099,97 +4186,94 @@ BOOL CThemeCache::CacheModuleSplitButton(INT iPartId, INT iStateId, INT stateInd
     INT x = 0, y = 0;
     INT width = 18, height = 18;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.modulesplitbutton[stateIndex], width, height))
-        return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.modulesplitbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
+    if(!CreateDIB(modulesplitbutton[stateIndex], width, height))
         return FALSE;
 
-    D2D1_COLOR_F fillColor;
+    D2D1_COLOR_F fillColor = {};
     if (iStateId == 2) fillColor = MyD2D1Color(96, 144, 144, 144);
     else if (iStateId == 3 || iStateId == 5) fillColor = MyD2D1Color(64, 144, 144, 144);
+
+    RECT rc = { x, y, width, height};
     if (iStateId == 4) {
         y = x += 1.f;
         width = height -= 1;
     }
 
-    pRenderTarget->BeginDraw();
-    if (iPartId == 4)
-    {
-        Microsoft::WRL::ComPtr<ID2D1PathGeometry> path;
-        Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-        g_d2dFactory->CreatePathGeometry(&path);
-        path->Open(&sink);
-
-        sink->BeginFigure(D2D1::Point2F(width, y), D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(D2D1::Point2F(x + cornerRadius, y));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, cornerRadius + y), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(x, height - cornerRadius));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x + cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(width, height));
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-        sink->Close();
-
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (iStateId == 2 || iStateId == 3 || iStateId == 5)
+    if (!DrawWithD2D(modulesplitbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == 4)
         {
-            pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-            pRenderTarget->FillGeometry(path.Get(), brush.Get());
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
+            g_d2dFactory->CreatePathGeometry(&path);
+            path->Open(&sink);
+
+            sink->BeginFigure(D2D1::Point2F(width, y), D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(D2D1::Point2F(x + cornerRadius, y));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x, cornerRadius + y), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(x, height - cornerRadius));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(x + cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(width, height));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+
+            if (iStateId == 2 || iStateId == 3 || iStateId == 5)
+            {
+                brush->SetColor(fillColor);
+                pRenderTarget->FillGeometry(path.Get(), brush);
+            }
+            else if (iStateId == 4)
+            {
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawGeometry(path.Get(), brush, 2.f * scale);
+            }
         }
-        else if (iStateId == 4)
+        else if (iPartId == 5)
         {
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &brush);
-            pRenderTarget->DrawGeometry(path.Get(), brush.Get(), 2.f * scale);
+            ComPtr<ID2D1PathGeometry> path;
+            ComPtr<ID2D1GeometrySink> sink;
+            g_d2dFactory->CreatePathGeometry(&path);
+            path->Open(&sink);
+
+            sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(D2D1::Point2F(width - cornerRadius, y));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, y + cornerRadius), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
+                0.f,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL
+            ));
+            sink->AddLine(D2D1::Point2F(x, height));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+
+            if (iStateId == 2 || iStateId == 3 || iStateId == 5)
+            {
+                brush->SetColor(fillColor);
+                pRenderTarget->FillGeometry(path.Get(), brush);
+            }
+            else if (iStateId == 4)
+            {
+                brush->SetColor(MyD2D1Color(255, 255, 255));
+                pRenderTarget->DrawGeometry(path.Get(), brush, 2.f * scale);
+            }
         }
+    })) {
+        DeleteHDC(modulesplitbutton[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == 5)
-    {
-        Microsoft::WRL::ComPtr<ID2D1PathGeometry> path;
-        Microsoft::WRL::ComPtr<ID2D1GeometrySink> sink;
-        g_d2dFactory->CreatePathGeometry(&path);
-        path->Open(&sink);
-
-        sink->BeginFigure(D2D1::Point2F(x, y), D2D1_FIGURE_BEGIN_FILLED);
-        sink->AddLine(D2D1::Point2F(width - cornerRadius, y));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width, y + cornerRadius), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(width, height - cornerRadius));
-        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(width - cornerRadius, height), D2D1::SizeF(cornerRadius, cornerRadius),
-            0.f,
-            D2D1_SWEEP_DIRECTION_CLOCKWISE,
-            D2D1_ARC_SIZE_SMALL
-        ));
-        sink->AddLine(D2D1::Point2F(x, height));
-        sink->EndFigure(D2D1_FIGURE_END_OPEN);
-        sink->Close();
-
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (iStateId == 2 || iStateId == 3 || iStateId == 5)
-        {
-            pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-            pRenderTarget->FillGeometry(path.Get(), brush.Get());
-        }
-        else if (iStateId == 4)
-        {
-            pRenderTarget->CreateSolidColorBrush(MyD2D1Color(255, 255, 255), &brush);
-            pRenderTarget->DrawGeometry(path.Get(), brush.Get(), 2.f * scale);
-        }
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4199,11 +4283,10 @@ BOOL PaintNavigationButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
         return FALSE;
     INT index = (iPartId == NAV_BACKBUTTON) ? iStateId - 1 : (iPartId == NAV_FORWARDBUTTON) ? iStateId + 3 : iStateId + 7;
 
-    if (!g_themeCache.navigationbutton[index])
-        if (!g_themeCache.CacheNavigationButton(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.navigationbutton[index], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.navigationbutton, index,
+        [&]() { return g_themeCache.CacheNavigationButton(iPartId, iStateId, index); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateIndex)
@@ -4216,14 +4299,10 @@ BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateInde
     if (iPartId == NAV_MENUBUTTON)
         width = 13 * scale, height = 27 * scale;
     
-    if(!g_themeCache.CreateDIB(g_themeCache.navigationbutton[stateIndex], width, height))
+    if(!CreateDIB(navigationbutton[stateIndex], width, height))
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { x, y, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.navigationbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    D2D1_COLOR_F fillColor, arrowColor;
+
+    D2D1_COLOR_F fillColor = {}, arrowColor = {};
     switch (iStateId) 
     {
         case NAV_BB_NORMAL:
@@ -4245,90 +4324,89 @@ BOOL CThemeCache::CacheNavigationButton(INT iPartId, INT iStateId, INT stateInde
     }
 
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    pRenderTarget->BeginDraw();
+    RECT rc = { x, y, width, height};
+    if (!DrawWithD2D(navigationbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, brush);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-    pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
+        brush->SetColor(arrowColor);
+        if (iPartId == NAV_BACKBUTTON)
+        {
+            FLOAT centerY = height / 2.f;
+            FLOAT tailLength = width / 2.5f;
+            FLOAT tailStartX = width - (tailLength / 1.5f);
+            FLOAT tailEndX = tailStartX - tailLength;
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> arrowBrush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &arrowBrush);
+            FLOAT headSpand = tailLength * .5f;
+            FLOAT headOffset = headSpand * 0.866f;
 
-    if (iPartId == NAV_BACKBUTTON)
-    {
-        FLOAT centerY = height / 2.f;
-        FLOAT tailLength = width / 2.5f;
-        FLOAT tailStartX = width - (tailLength / 1.5f);
-        FLOAT tailEndX = tailStartX - tailLength;
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailStartX, centerY),
+                D2D1::Point2F(tailEndX+1.5f, centerY),
+                brush, 1.5f
+            );
+            
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX + headOffset, centerY + headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 1.5f
+            );
 
-        FLOAT headSpand = tailLength * .5f;
-        FLOAT headOffset = headSpand * 0.866f;
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX + headOffset, centerY - headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 1.5f
+            );  
+        }
+        else if (iPartId == NAV_FORWARDBUTTON)
+        {
+            FLOAT centerY = height / 2.f;
+            FLOAT tailLength = width / 2.5f;
+            FLOAT tailStartX = tailLength / 1.5f;
+            FLOAT tailEndX = tailStartX + tailLength;
 
-        pRenderTarget->DrawLine(
-        D2D1::Point2F(tailStartX, centerY),
-        D2D1::Point2F(tailEndX+1.5f, centerY),
-        arrowBrush.Get(), 1.5f
-        );
-        
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX + headOffset, centerY + headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 1.5f
-        );
+            FLOAT headSpand = tailLength * .5f;
+            FLOAT headOffset = headSpand * 0.866f;
 
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX + headOffset, centerY - headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 1.5f
-        );  
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailStartX, centerY),
+                D2D1::Point2F(tailEndX-1.5f, centerY),
+                brush, 1.5f
+            );
+            
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 1.5f
+            );
+
+            pRenderTarget->DrawLine(
+                D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
+                D2D1::Point2F(tailEndX, centerY),
+                brush, 2.f
+            );  
+        }
+        else if (iPartId == NAV_MENUBUTTON)
+        {
+            FLOAT centerX = width / 2.f;
+            FLOAT centerY = height / 2.f;
+
+            FLOAT arrowLength = std::min(width, height) * 0.33f;
+            // 60 degree angle
+            FLOAT dx = arrowLength * 0.866f;
+            FLOAT dy = arrowLength * 0.5f;
+
+            D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY + dy);
+            D2D1_POINT_2F ptLeft  = D2D1::Point2F(centerX - dx, centerY - dy);
+            D2D1_POINT_2F ptRight = D2D1::Point2F(centerX + dx, centerY - dy);
+
+            pRenderTarget->DrawLine(ptLeft, ptTip, brush, 2.f);
+            pRenderTarget->DrawLine(ptRight, ptTip, brush, 2.f);
+        }
+    })) {
+        DeleteHDC(navigationbutton[stateIndex]);
+        return FALSE;
     }
-    else if (iPartId == NAV_FORWARDBUTTON)
-    {
-        FLOAT centerY = height / 2.f;
-        FLOAT tailLength = width / 2.5f;
-        FLOAT tailStartX = tailLength / 1.5f;
-        FLOAT tailEndX = tailStartX + tailLength;
-
-        FLOAT headSpand = tailLength * .5f;
-        FLOAT headOffset = headSpand * 0.866f;
-
-        pRenderTarget->DrawLine(
-        D2D1::Point2F(tailStartX, centerY),
-        D2D1::Point2F(tailEndX-1.5f, centerY),
-        arrowBrush.Get(), 1.5f
-        );
-        
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX - headOffset, centerY - headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 1.5f
-        );
-
-        pRenderTarget->DrawLine(
-            D2D1::Point2F(tailEndX - headOffset, centerY + headOffset),
-            D2D1::Point2F(tailEndX, centerY),
-            arrowBrush.Get(), 2.f
-        );  
-    }
-    else if (iPartId == NAV_MENUBUTTON)
-    {
-        FLOAT centerX = width / 2.f;
-        FLOAT centerY = height / 2.f;
-
-        FLOAT arrowLength = std::min(width, height) * 0.33f;
-        // 60 degree angle
-        FLOAT dx = arrowLength * 0.866f;
-        FLOAT dy = arrowLength * 0.5f;
-
-        D2D1_POINT_2F ptTip   = D2D1::Point2F(centerX, centerY + dy);
-        D2D1_POINT_2F ptLeft  = D2D1::Point2F(centerX - dx, centerY - dy);
-        D2D1_POINT_2F ptRight = D2D1::Point2F(centerX + dx, centerY - dy);
-
-        pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush.Get(), 2.f);
-        pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush.Get(), 2.f);
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4340,11 +4418,10 @@ BOOL PaintToolbarButton(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
     INT index = (iStateId == TS_HOTCHECKED) ? 0 : (iStateId == TS_PRESSED) ? 1 : (iStateId == TS_CHECKED) ? 2 : 3;
 
-    if (!g_themeCache.toolbarbutton[index])
-        if (!g_themeCache.CacheToolbarButton(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.toolbarbutton[index], pRect, 9, 9, 8, 8);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.toolbarbutton, index,
+        [&]() { return g_themeCache.CacheToolbarButton(iStateId, index); },
+        hdc, pRect, 9, 9, 8, 8);
 }
 
 BOOL CThemeCache::CacheToolbarButton(INT iStateId, INT stateIndex)
@@ -4353,32 +4430,28 @@ BOOL CThemeCache::CacheToolbarButton(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 4.f * scale;
     INT width = 18, height = 18;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.toolbarbutton[stateIndex], width, height))
+    if (!CreateDIB(toolbarbutton[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.toolbarbutton[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
     D2D1_COLOR_F fillColor = (iStateId == TS_HOT || iStateId == TS_OTHERSIDEHOT) ? MyD2D1Color(96, 144, 144, 144) :
                              (iStateId == TS_PRESSED || iStateId == TS_CHECKED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(80, 144, 144, 144);
-
-    pRenderTarget->BeginDraw();
-
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-    pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
+    RECT rc = { 0, 0, width, height};
 
-    if (iStateId == TS_HOTCHECKED || iStateId == TS_CHECKED)
-    {
-        FLOAT pillOffset = width * 0.2f;
-        D2D1_COLOR_F pillColor = IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2);
-        fillBrush->SetColor(pillColor);
-        pRenderTarget->DrawLine(D2D1::Point2F(pillOffset, height-1), D2D1::Point2F(width - pillOffset, height-1), fillBrush.Get(), 2.0f);
+    if (!DrawWithD2D(toolbarbutton[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* fillBrush) {
+        fillBrush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush);
+
+        if (iStateId == TS_HOTCHECKED || iStateId == TS_CHECKED)
+        {
+            FLOAT pillOffset = width * 0.2f;
+            fillBrush->SetColor(IsAccentColorPossibleD2D(105, 205, 255, SystemAccentColorLight2));
+            pRenderTarget->DrawLine(D2D1::Point2F(pillOffset, height-1), D2D1::Point2F(width - pillOffset, height-1), fillBrush, 2.0f);
+        }
+    })) {
+        DeleteHDC(toolbarbutton[stateIndex]);
+        return FALSE;
     }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4391,16 +4464,9 @@ BOOL PaintToolbarSplitDropDown(HDC hdc, INT iPartId,  INT iStateId, LPCRECT pRec
     FLOAT cornerRadius = 4.f * scale;
     INT width = RECTWIDTH(pRect), height = RECTHEIGHT(pRect);
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_COLOR_F fillColor = (iStateId == TS_HOT || iStateId == TS_HOTCHECKED || iStateId == TS_OTHERSIDEHOT) ? MyD2D1Color(96, 144, 144, 144) : 
                              (iStateId == TS_PRESSED || iStateId == TS_CHECKED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(0, 0, 0, 0);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &brush);
-    
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(1.f, 0.f, (FLOAT)width, (FLOAT)height),cornerRadius, cornerRadius);
     FLOAT centerX = width/2.f + 1;
     FLOAT centerY = height/2.f;
@@ -4408,26 +4474,23 @@ BOOL PaintToolbarSplitDropDown(HDC hdc, INT iPartId,  INT iStateId, LPCRECT pRec
     FLOAT arrowLen = width * .25f;
     FLOAT dx = arrowLen * 0.707f;
 
-    pRenderTarget->BeginDraw();
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, brush);
+        if (iStateId == TS_DISABLED) 
+            brush->SetColor(MyD2D1Color(64, 64, 64));
+        else
+            brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(255, 255, 255) : MyD2D1Color(0, 0, 0));
 
-    pRenderTarget->FillRoundedRectangle(&Rect, brush.Get());
-    if (iStateId == TS_DISABLED) 
-        brush->SetColor(MyD2D1Color(64, 64, 64));
-    else
-        brush->SetColor( g_IsSysThemeDarkMode ?  MyD2D1Color(255, 255, 255) : MyD2D1Color(0, 0, 0));
-
-    if (iStateId == TS_PRESSED) {
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX - dx , centerY - arrowLen/2.f), brush.Get(), scale * 1.5f);
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX + dx, centerY - arrowLen/2.f), brush.Get(), scale * 1.5f);
-    }
-    else {
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY - dx), brush.Get(), scale * 1.5f);
-        pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY + dx), brush.Get(), scale * 1.5f);
-    }
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+        if (iStateId == TS_PRESSED) {
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX - dx , centerY - arrowLen/2.f), brush, scale * 1.5f);
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX , centerY + arrowLen/2.f), D2D1::Point2F(centerX + dx, centerY - arrowLen/2.f), brush, scale * 1.5f);
+        }
+        else {
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY - dx), brush, scale * 1.5f);
+            pRenderTarget->DrawLine(D2D1::Point2F(centerX + arrowLen/2.f, centerY), D2D1::Point2F(centerX - arrowLen/2.f, centerY + dx), brush, scale * 1.5f);
+        }
+    });
 }
 
 BOOL PaintAddressBand(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -4436,11 +4499,10 @@ BOOL PaintAddressBand(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
         return FALSE;
     INT index = iStateId - 1;
 
-    if (!g_themeCache.addressband[index])
-        if (!g_themeCache.CacheAddressBand(iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.addressband[index], pRect, 12, 12, 11, 11);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.addressband, index,
+        [&]() { return g_themeCache.CacheAddressBand(iStateId, index); },
+        hdc, pRect, 12, 12, 11, 11);
 }
 
 BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
@@ -4449,14 +4511,10 @@ BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
     FLOAT cornerRadius = 5.f * scale;
     INT width = 24, height = 24;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.addressband[stateIndex], width, height))
+    if (!CreateDIB(addressband[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.addressband[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    D2D1_COLOR_F fillColor, borderColor;
+    D2D1_COLOR_F fillColor = {}, borderColor = {};
     switch (iStateId) 
     {
         case 1:
@@ -4477,18 +4535,17 @@ BOOL CThemeCache::CacheAddressBand(INT iStateId, INT stateIndex)
             break;
     }
     D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
-    fillBrush->SetColor(borderColor);
-    pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2, height-.5f), D2D1::Point2F(width-cornerRadius/2, height-.5f), fillBrush.Get());
-    pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.5f, height-1.5f), D2D1::Point2F(width - cornerRadius/2 + 1.5f, height-1.5f), fillBrush.Get());
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(addressband[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* fillBrush) {
+        fillBrush->SetColor(fillColor);
+        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush);
+        fillBrush->SetColor(borderColor);
+        pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2, height-.5f), D2D1::Point2F(width-cornerRadius/2, height-.5f), fillBrush);
+        pRenderTarget->DrawLine(D2D1::Point2F(cornerRadius/2 - 1.5f, height-1.5f), D2D1::Point2F(width - cornerRadius/2 + 1.5f, height-1.5f), fillBrush);
+    })) {
+        DeleteHDC(addressband[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -4503,14 +4560,15 @@ BOOL PaintMenu(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
 
     INT index = (iPartId == MENU_POPUPSEPARATOR) ? 0 : (iPartId == 27 || iPartId == MENU_POPUPITEM) ? 1 : (iPartId == MENU_BARITEM && iStateId == MBI_PUSHED) ?  3 : 2;
 
-    if (!g_themeCache.menuitem[index])
-        if (!g_themeCache.CacheMenuItem(iPartId, iStateId, index))
-            return FALSE;
     if (iPartId != MENU_POPUPSEPARATOR)
-        DrawNineGridStretch(hdc, g_themeCache.menuitem[index], pRect, 9, 9, 8, 8);
-    else
-        DrawNineGridStretch(hdc, g_themeCache.menuitem[index], pRect, 1, 5, 0, 0);
-    return TRUE;
+        return g_themeCache.DrawCached(
+            g_themeCache.menuitem, index,
+            [&]() { return g_themeCache.CacheMenuItem(iPartId, iStateId, index); },
+            hdc, pRect, 9, 9, 8, 8);
+    return g_themeCache.DrawCached(
+        g_themeCache.menuitem, index,
+        [&]() { return g_themeCache.CacheMenuItem(iPartId, iStateId, index); },
+        hdc, pRect, 1, 5, 0, 0);
 }
 
 BOOL CThemeCache::CacheMenuItem(INT iPartId, INT iStateId, INT indexState)
@@ -4524,40 +4582,31 @@ BOOL CThemeCache::CacheMenuItem(INT iPartId, INT iStateId, INT indexState)
         height = 5;
     }
 
-    if (!g_themeCache.CreateDIB(g_themeCache.menuitem[indexState], width, height))
+    if (!CreateDIB(menuitem[indexState], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
     RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.menuitem[indexState], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(menuitem[indexState].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        if (iPartId == MENU_POPUPITEM || iPartId == 27)
+        {
+            D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+            brush->SetColor(IsAccentColorPossibleD2D(0, 160, 255, SystemAccentColorLight1));
+            pRenderTarget->FillRoundedRectangle(&Rect, brush);
+        }
+        else if (iPartId == MENU_POPUPSEPARATOR) {
+            brush->SetColor((g_IsSysThemeDarkMode) ? MyD2D1Color(96, 255, 255, 255) : MyD2D1Color(64, 0, 0, 0));
+            pRenderTarget->DrawLine({0, (FLOAT)height/2}, {(FLOAT)width, (FLOAT)height/2}, brush);
+        }
+        else {
+            D2D1_COLOR_F fillColor = (iStateId == MBI_PUSHED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(128, 96, 96, 96);
+            D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
+            brush->SetColor(fillColor);
+            pRenderTarget->FillRoundedRectangle(&Rect, brush);
+        }
+    })) {
+        DeleteHDC(menuitem[indexState]);
         return FALSE;
-    
-    pRenderTarget->BeginDraw();
-    
-    if (iPartId == MENU_POPUPITEM || iPartId == 27)
-    {
-        D2D1_COLOR_F fillColor = IsAccentColorPossibleD2D(0, 160, 255, SystemAccentColorLight1);
-        D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
     }
-    else if (iPartId == MENU_POPUPSEPARATOR) {
-        D2D1_COLOR_F lineColor = (g_IsSysThemeDarkMode) ? MyD2D1Color(96, 255, 255, 255) : MyD2D1Color(64, 0, 0, 0);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> lineBrush;
-        pRenderTarget->CreateSolidColorBrush(lineColor, &lineBrush);
-
-        pRenderTarget->DrawLine({0, (FLOAT)height/2}, {(FLOAT)width, (FLOAT)height/2}, lineBrush.Get());
-    }
-    else {
-        D2D1_COLOR_F fillColor = (iStateId == MBI_PUSHED) ? MyD2D1Color(64, 144, 144, 144) : MyD2D1Color(128, 96, 96, 96);
-        D2D1_ROUNDED_RECT Rect = D2D1::RoundedRect(D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius);
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-        pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-        pRenderTarget->FillRoundedRectangle(&Rect, fillBrush.Get());
-    }
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
     return TRUE;
 }
 
@@ -4566,11 +4615,10 @@ BOOL PaintDragDrop(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     if (!g_d2dFactory || iPartId != DD_IMAGEBG)
         return FALSE;
 
-    if (!g_themeCache.dragdrop[0])
-        if (!g_themeCache.CacheDragDrop())
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.dragdrop[0], pRect);
-    return TRUE;
+    return g_themeCache.DrawCached(
+        g_themeCache.dragdrop, 0,
+        []() { return g_themeCache.CacheDragDrop(); },
+        hdc, pRect);
 }
 
 BOOL CThemeCache::CacheDragDrop()
@@ -4579,23 +4627,18 @@ BOOL CThemeCache::CacheDragDrop()
     INT width = 108, height = 108;
     FLOAT cornerRadius = 4.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.dragdrop[0], width, height))
+    if (!CreateDIB(dragdrop[0], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.dragdrop[0], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = { D2D1::RectF(0, 0, width, height), cornerRadius, cornerRadius};
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->CreateSolidColorBrush(MyD2D1Color(128, 96, 96, 96), &brush);
-    pRenderTarget->FillRoundedRectangle(&roundedRect, brush.Get());
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(dragdrop[0].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(MyD2D1Color(128, 96, 96, 96));
+        pRenderTarget->FillRoundedRectangle(&roundedRect, brush);
+    })) {
+        DeleteHDC(dragdrop[0]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -4607,18 +4650,11 @@ BOOL PaintSpinArrowGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     INT width = RECTWIDTH(pRect);
     INT height = RECTHEIGHT(pRect);
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(hdc, pRect, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-
     D2D1_COLOR_F arrowColor =
         (iStateId == UPS_HOT)      ? MyD2D1Color(255, 255, 255) :
         (iStateId == UPS_PRESSED)  ? MyD2D1Color(128, 128, 128)  :
         (iStateId == UPS_DISABLED) ? MyD2D1Color(64, 64, 64)  :
                                      MyD2D1Color(192, 192, 192);
-
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> arrowBrush;
-    pRenderTarget->CreateSolidColorBrush(arrowColor, &arrowBrush);
 
     FLOAT centerX = width / 2.f;
     FLOAT centerY = height / 2.f;
@@ -4627,7 +4663,7 @@ BOOL PaintSpinArrowGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     FLOAT dx = arrowLength * 0.866f;
     FLOAT dy = arrowLength * .5f;
 
-    D2D1_POINT_2F ptTip, ptLeft, ptRight;
+    D2D1_POINT_2F ptTip{}, ptLeft{}, ptRight{};
 
     if (iPartId == SPNP_UP) {
         ptTip   = { centerX,      centerY - dy };
@@ -4652,14 +4688,11 @@ BOOL PaintSpinArrowGlyph(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
         ptRight = { centerX - dy, centerY + dx };
     }
 
-    pRenderTarget->BeginDraw();
-
-    pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush.Get(), 1.5f);
-    pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush.Get(), 1.5f);
-    
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
-    return TRUE;
+    return DrawWithD2D(hdc, pRect, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* arrowBrush) {
+        arrowBrush->SetColor(arrowColor);
+        pRenderTarget->DrawLine(ptLeft, ptTip, arrowBrush, 1.5f);
+        pRenderTarget->DrawLine(ptRight, ptTip, arrowBrush, 1.5f);
+    });
 }
 
 BOOL PaintSpin(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
@@ -4675,10 +4708,11 @@ BOOL PaintSpin(HDC hdc, INT iPartId, INT iStateId, LPCRECT pRect)
     // Clean previous paintings
     PatBlt(hdc, pRect->left, pRect->top, RECTWIDTH(pRect), RECTHEIGHT(pRect), BLACKNESS);
 
-    if (!g_themeCache.spin[index])
-        if (!g_themeCache.CacheSpinButton(iPartId, iStateId, index))
-            return FALSE;
-    DrawNineGridStretch(hdc, g_themeCache.spin[index], pRect, 6, 5, 6, 5);
+    if (!g_themeCache.DrawCached(
+            g_themeCache.spin, index,
+            [&]() { return g_themeCache.CacheSpinButton(iPartId, iStateId, index); },
+            hdc, pRect, 6, 5, 6, 5))
+        return FALSE;
 
     // Custom glyphs aren't cached due to no image stretching, draw them at runtime
     if (PaintSpinArrowGlyph(hdc, iPartId, iStateId, pRect))
@@ -4696,14 +4730,9 @@ BOOL CThemeCache::CacheSpinButton(INT iPartId, INT iStateId, INT stateIndex)
     INT width = 12, height = 12;
     FLOAT cornerRadius = 2.f * scale;
 
-    if (!g_themeCache.CreateDIB(g_themeCache.spin[stateIndex], width, height))
+    if (!CreateDIB(spin[stateIndex], width, height))
         return FALSE;
 
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    RECT rc = { 0, 0, width, height};
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.spin[stateIndex], &rc, g_d2dFactory, &pRenderTarget)))
-        return FALSE;
-    
     D2D1_ROUNDED_RECT roundedRect = {{0.f, 0.f, (FLOAT)width, (FLOAT)height}, cornerRadius, cornerRadius};
     D2D1_RECT_F Rect = {0.f, 0.f, (FLOAT)width, (FLOAT)height};
 
@@ -4713,18 +4742,17 @@ BOOL CThemeCache::CacheSpinButton(INT iPartId, INT iStateId, INT stateIndex)
         (iStateId == UPS_DISABLED) ? MyD2D1Color(160, 0, 0, 0)  :
                                      MyD2D1Color(96, 80, 80, 80);
 
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> fillBrush;
-    pRenderTarget->CreateSolidColorBrush(fillColor, &fillBrush);
-
-    pRenderTarget->BeginDraw();
-
-    if (iPartId == SPNP_UP || iPartId == SPNP_DOWN)
-        pRenderTarget->FillRectangle(&Rect, fillBrush.Get());
-    else
-        pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush.Get());
-
-    auto hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    RECT rc = { 0, 0, width, height};
+    if (!DrawWithD2D(spin[stateIndex].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* fillBrush) {
+        fillBrush->SetColor(fillColor);
+        if (iPartId == SPNP_UP || iPartId == SPNP_DOWN)
+            pRenderTarget->FillRectangle(&Rect, fillBrush);
+        else
+            pRenderTarget->FillRoundedRectangle(&roundedRect, fillBrush);
+    })) {
+        DeleteHDC(spin[stateIndex]);
+        return FALSE;
+    }
     return TRUE;
 }
 
@@ -4736,183 +4764,171 @@ HRESULT WINAPI HookedDrawThemeBackground(
     LPCRECT pRect,
     LPCRECT pClipRect)
 {       
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
+    ThemeClass themeClass = GetThemeClassId(hTheme);
 
-    if (ThemeClassName == L"ScrollBar")
+    switch (themeClass)
     {
-        if (PaintScroll(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Button")
-    {
-        if (PaintPushButton(hdc, iPartId, iStateId, pRect, pClipRect))
-            return S_OK;
-        else if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (iPartId == BP_GROUPBOX)
-        {
-            HTHEME hThemeGroupBox = nullptr;
-            if (hTheme == SetThemeHandle(WindowFromDC(hdc), hThemeGroupBox, L"Button"))
+        case ThemeClass::ScrollBar:
+            if (PaintScroll(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Button:
+            if (PaintPushButton(hdc, iPartId, iStateId, pRect, pClipRect))
+                return S_OK;
+            if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (iPartId == BP_GROUPBOX)
             {
-                if (PaintGroupBox(hdc, iPartId, iStateId, pRect, pClipRect)) {
-                    CloseThemeData(hThemeGroupBox);
+                ScopedTheme hThemeGroupBox(WindowFromDC(hdc), L"Button");
+                if (hTheme == hThemeGroupBox && PaintGroupBox(hdc, iPartId, iStateId, pRect, pClipRect))
                     return S_OK;
-                }
             }
-            
-            if (hThemeGroupBox)
-                CloseThemeData(hThemeGroupBox);
-        }
-    }
-    else if (ThemeClassName == L"Tab")
-    {
-        if (PaintTab(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"ComboBox")
-    {
-        // The Win32 address bar uses both the "Combobox" and "ComboBox" theme classes along with other classes
-        // ComboBox is used when the address bar is selected, while combobox is used when the drop-down window is open
-        if (SanitizeAddressCombobox(hTheme, hdc, iPartId, iStateId))
-            return S_OK;
-        else if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, TRUE))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Combobox")
-    {
-        if (PaintCombobox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, FALSE))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Listbox")
-    {
-        if (PaintListBox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Edit")
-    {
-        if (PaintEditBox(hTheme, hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"TrackBar")
-    {
-        if (PaintTrackbar(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        if (PaintTrackbarThumb(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintTrackBarPointedThumb(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Progress")
-    {
-        // The exported GetThemeClass function does not provide
-        // full string of theme class names of derived theme classes
-        // Use the OpenThemeData API instead.
-        HTHEME hThemeProgress = NULL;
-        if (hTheme == SetThemeHandle(WindowFromDC(hdc), hThemeProgress, L"Indeterminate::Progress"))
+            break;
+
+        case ThemeClass::Tab:
+            if (PaintTab(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::ComboBox:
+            // The Win32 address bar uses both the "Combobox" and "ComboBox" theme classes along with other classes
+            // ComboBox is used when the address bar is selected, while combobox is used when the drop-down window is open
+            if (SanitizeAddressCombobox(hTheme, hdc, iPartId, iStateId))
+                return S_OK;
+            if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, TRUE))
+                return S_OK;
+            break;
+
+        case ThemeClass::Combobox:
+            if (PaintCombobox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintDropDownArrow(hdc, iPartId, iStateId, pRect, FALSE))
+                return S_OK;
+            break;
+
+        case ThemeClass::Listbox:
+            if (PaintListBox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Edit:
+            if (PaintEditBox(hTheme, hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::TrackBar:
+            if (PaintTrackbar(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintTrackbarThumb(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintTrackBarPointedThumb(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Progress:
         {
-            if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+            // The exported GetThemeClass function does not provide
+            // full string of theme class names of derived theme classes
+            // Use the OpenThemeData API instead.
+            ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
+            if (hTheme == hThemeProgress)
             {
-                CloseThemeData(hThemeProgress);
+                if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+                    return S_OK;
+            }
+            else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
+            {
                 return S_OK;
             }
-            CloseThemeData(hThemeProgress);
+            break;
         }
-        else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
-        {
-            CloseThemeData(hThemeProgress);
-            return S_OK;
-        }
-        if (hThemeProgress)
-            CloseThemeData(hThemeProgress);
-    } 
-    else if (ThemeClassName == L"ListView")
-    {
-        if (PaintListView(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"TreeView")
-    {
-        if (PaintTreeViewButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        if (PaintTreeViewGlyph(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Header")
-    {
-        if (PaintHeader(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Navigation")
-    {
-        if (PaintNavigationButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Toolbar")
-    {
-        HTHEME hThemeToolbar = NULL;
-        if (SetThemeHandle(WindowFromDC(hdc), hThemeToolbar, L"BB::Toolbar"))
-        {
-            if (PaintToolbarSplitDropDown(hdc, iPartId, iStateId, pRect)) {
-                CloseThemeData(hThemeToolbar);
+
+        case ThemeClass::ListView:
+            if (PaintListView(hdc, iPartId, iStateId, pRect))
                 return S_OK;
+            break;
+
+        case ThemeClass::TreeView:
+            if (PaintTreeViewButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintTreeViewGlyph(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Header:
+            if (PaintHeader(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Navigation:
+            if (PaintNavigationButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Toolbar:
+            if (iPartId == TP_SPLITBUTTONDROPDOWN)
+            {
+                ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"BB::Toolbar");
+                if (hThemeToolbar && PaintToolbarSplitDropDown(hdc, iPartId, iStateId, pRect))
+                    return S_OK;
             }
-        }
-        if (PaintToolbarButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"AddressBand" || ThemeClassName == L"SearchBox")
-    {
-        if (PaintAddressBand(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Menu")
-    {
-        if (PaintMenu(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        // Force menu white glyphs
-        else if (iPartId <= MENU_SYSTEMRESTORE && iPartId >= MENU_SYSTEMCLOSE && g_IsSysThemeDarkMode) {
-            HTHEME hThemeMenu = NULL;
-            if (SetThemeHandle(WindowFromDC(hdc), hThemeMenu, L"DarkMode::Menu")) {
-                auto hr = DrawThemeBackground_orig(hThemeMenu, hdc, iPartId, iStateId, pRect, pClipRect);
-                CloseThemeData(hThemeMenu);
-                return hr;
+            if (PaintToolbarButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::AddressBand:
+        case ThemeClass::SearchBox:
+            if (PaintAddressBand(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Menu:
+            if (PaintMenu(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            // Force menu white glyphs
+            if (iPartId <= MENU_SYSTEMRESTORE && iPartId >= MENU_SYSTEMCLOSE && g_IsSysThemeDarkMode) {
+                ScopedTheme hThemeMenu(WindowFromDC(hdc), L"DarkMode::Menu");
+                if (hThemeMenu)
+                    return DrawThemeBackground_orig(hThemeMenu, hdc, iPartId, iStateId, pRect, pClipRect);
             }
-        }
-    }
-    else if (ThemeClassName == L"DragDrop")
-    {
-        if (PaintDragDrop(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Spin")
-    {
-        if (PaintSpin(hdc, iPartId, iStateId, pRect))
-            return S_OK;
+            break;
+
+        case ThemeClass::DragDrop:
+            if (PaintDragDrop(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Spin:
+            if (PaintSpin(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        default:
+            break;
     }
 
     HRESULT hr = DrawThemeBackground_orig(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
     
-    if((ThemeClassName == L"Rebar" && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0)
-        || (ThemeClassName == L"Header" && (iPartId == THEMECLS_COMMONPROPS_PART || (iPartId == HP_HEADERITEM && (iStateId == HIS_NORMAL || iStateId == HIS_SORTEDNORMAL || iStateId == HIS_ICONNORMAL))))
-        || (ThemeClassName == L"TaskDialog" && iPartId == TDLG_FOOTNOTEPANE && iStateId == 0)
-        || (ThemeClassName == L"Tab" && iPartId == TABP_PANE)
-        || (ThemeClassName == L"Status" && iPartId == THEMECLS_COMMONPROPS_PART)
-        || (ThemeClassName == L"Tooltip" && (iPartId == TTP_STANDARD || iPartId == TTP_BALLOON || iPartId == TTP_BALLOONSTEM)))
+    if ((themeClass == ThemeClass::Rebar && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0)
+        || (themeClass == ThemeClass::Header && (iPartId == THEMECLS_COMMONPROPS_PART || (iPartId == HP_HEADERITEM && (iStateId == HIS_NORMAL || iStateId == HIS_SORTEDNORMAL || iStateId == HIS_ICONNORMAL))))
+        || (themeClass == ThemeClass::TaskDialog && iPartId == TDLG_FOOTNOTEPANE && iStateId == 0)
+        || (themeClass == ThemeClass::Tab && iPartId == TABP_PANE)
+        || (themeClass == ThemeClass::Status && iPartId == THEMECLS_COMMONPROPS_PART)
+        || (themeClass == ThemeClass::Tooltip && (iPartId == TTP_STANDARD || iPartId == TTP_BALLOON || iPartId == TTP_BALLOONSTEM)))
     {
         FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
     }
-    else if (ThemeClassName == L"Menu" && (iPartId == MENU_BARBACKGROUND || iPartId == MENU_BARITEM))
+    if (themeClass == ThemeClass::Menu && (iPartId == MENU_BARBACKGROUND || iPartId == MENU_BARITEM))
     {
         RECT clipRect{*pRect};
         if (pClipRect)
@@ -4920,7 +4936,7 @@ HRESULT WINAPI HookedDrawThemeBackground(
         FillRect(hdc, &clipRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
     }
-    else if (ThemeClassName == L"Menu" && (iPartId == MENU_POPUPBACKGROUND || iPartId == MENU_POPUPBORDERS || iPartId == MENU_POPUPGUTTER || 
+    if (themeClass == ThemeClass::Menu && (iPartId == MENU_POPUPBACKGROUND || iPartId == MENU_POPUPBORDERS || iPartId == MENU_POPUPGUTTER || 
         iPartId == MENU_POPUPCHECKBACKGROUND || ((iPartId == MENU_POPUPITEM || iPartId == 27) && iStateId != MPI_HOT)))
     {
         RECT clipRect{*pRect};
@@ -4929,17 +4945,16 @@ HRESULT WINAPI HookedDrawThemeBackground(
         if (g_settings.FlyoutsEffects)
             FillRect(hdc, &clipRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         else if (g_settings.FillBg) {
-            HBRUSH brush = CreateSolidBrush(RGB(32, 32, 32));
-            FillRect(hdc, &clipRect, brush);
-            DeleteObject(brush);
+            COLORREF prevClr = SetDCBrushColor(hdc, RGB(32, 32, 32));
+            FillRect(hdc, &clipRect, (HBRUSH)GetStockObject(DC_BRUSH));
+            SetDCBrushColor(hdc, prevClr);
         }
         return S_OK;
     }
-    else if (ThemeClassName == L"Toolbar" && iPartId == THEMECLS_COMMONPROPS_PART) {
-        HTHEME hThemeToolbar = nullptr;
-        if ((SetThemeHandle(WindowFromDC(hdc), hThemeToolbar, L"Placesbar::Toolbar"))) {
+    if (themeClass == ThemeClass::Toolbar && iPartId == THEMECLS_COMMONPROPS_PART) {
+        ScopedTheme hThemeToolbar(WindowFromDC(hdc), L"Placesbar::Toolbar");
+        if (hThemeToolbar) {
             FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
-            CloseThemeData(hThemeToolbar);
             return S_OK;
         }
     }
@@ -4954,101 +4969,103 @@ HRESULT WINAPI HookedDrawThemeBackgroundEx(
     LPCRECT pRect,
     const DTBGOPTS* pOptions)
 {    
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
+    ThemeClass themeClass = GetThemeClassId(hTheme);
 
-    if (ThemeClassName == L"ScrollBar")
+    switch (themeClass)
     {
-        if (PaintScroll(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"ListView")
-    {
-        if (PaintListView(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Edit")
-    {
-        if (PaintEditBox(hTheme ,hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Button")
-    {
-        RECT rcClip = *pRect;
-        if(pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
-            rcClip = pOptions->rcClip;
-        if (PaintPushButton(hdc, iPartId, iStateId, pRect, &rcClip))
-            return S_OK;
-        else if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"ItemsView")
-    {
-        if (PaintItemsView(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Header")
-    {
-        if (PaintHeader(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"PreviewPane")
-    {
-        if (PaintPreviewPaneSeparator(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-    }
-    else if (ThemeClassName == L"Progress")
-    {
-        HTHEME hThemeProgress = NULL;
-        if (hTheme == SetThemeHandle(WindowFromDC(hdc), hThemeProgress, L"Indeterminate::Progress"))
+        case ThemeClass::ScrollBar:
+            if (PaintScroll(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintScrollBarArrows(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::ListView:
+            if (PaintListView(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Edit:
+            if (PaintEditBox(hTheme, hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Button:
         {
-            if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+            RECT rcClip = *pRect;
+            if(pOptions && pOptions->dwFlags & DTBG_CLIPRECT)
+                rcClip = pOptions->rcClip;
+            if (PaintPushButton(hdc, iPartId, iStateId, pRect, &rcClip))
+                return S_OK;
+            if (PaintRadioButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCheckBox(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLink(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintCommandLinkGlyph(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+        }
+
+        case ThemeClass::ItemsView:
+            if (PaintItemsView(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Header:
+            if (PaintHeader(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::PreviewPane:
+            if (PaintPreviewPaneSeparator(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        case ThemeClass::Progress:
+        {
+            ScopedTheme hThemeProgress(WindowFromDC(hdc), L"Indeterminate::Progress");
+            if (hTheme == hThemeProgress)
             {
-                CloseThemeData(hThemeProgress);
+                if (PaintIndeterminateProgressBar(hdc, iPartId, iStateId, pRect))
+                    return S_OK;
+            }
+            else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
+            {
                 return S_OK;
             }
-        }
-        else if (PaintProgressBar(hdc, iPartId, iStateId, pRect)) 
-        {
-            CloseThemeData(hThemeProgress);
-            return S_OK;
+            break;
         }
 
-        if (hThemeProgress)
-            CloseThemeData(hThemeProgress);
-    } 
-    else if (ThemeClassName == L"CommandModule")
-    {
-        if (PaintModuleButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintModuleSplitButton(hdc, iPartId, iStateId, pRect))
-            return S_OK;
-        else if (PaintModuleLocation(hdc, iPartId, iStateId, pRect))
-            return S_OK;
+        case ThemeClass::CommandModule:
+            if (PaintModuleButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintModuleSplitButton(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            if (PaintModuleLocation(hdc, iPartId, iStateId, pRect))
+                return S_OK;
+            break;
+
+        default:
+            break;
     }
 
     HRESULT hr = DrawThemeBackgroundEx_orig(hTheme, hdc, iPartId, iStateId, pRect, pOptions);
 
-    if ((ThemeClassName == L"Rebar" && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0) 
-        || (ThemeClassName == L"TreeView" && iPartId == THEMECLS_COMMONPROPS_PART))
+    if ((themeClass == ThemeClass::Rebar && (iPartId == RP_BAND || iPartId == RP_BACKGROUND) && iStateId == 0) 
+        || (themeClass == ThemeClass::TreeView && iPartId == THEMECLS_COMMONPROPS_PART))
     {
         return S_OK;    
     }
-    else if ((ThemeClassName == L"PreviewPane" && iPartId == 1)
-        || (ThemeClassName == L"Header" && iPartId == THEMECLS_COMMONPROPS_PART)
-        || (ThemeClassName == L"CommandModule" && iPartId == 1 && iStateId == 0)
-        || (ThemeClassName == L"TaskDialog" && (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_FOOTNOTESEPARATOR ||  iPartId == TDLG_FOOTNOTEPANE || iPartId == TDLG_SECONDARYPANEL) && iStateId == 0)
-        || (ThemeClassName == L"TaskDialog" && iPartId == TDLG_PRIMARYPANEL)
-        || (ThemeClassName == L"AeroWizard" && (iPartId == AW_TITLEBAR || iPartId == AW_HEADERAREA || iPartId == AW_CONTENTAREA || iPartId == AW_COMMANDAREA))
-        || (ThemeClassName == L"CommonItemsDialog" && iPartId == 1)
-        || (ThemeClassName == L"ControlPanel" && (iPartId == CPANEL_CONTENTPANE || iPartId == CPANEL_CONTENTPANELINE || iPartId == CPANEL_BANNERAREA || iPartId == CPANEL_LARGECOMMANDAREA || iPartId == CPANEL_SMALLCOMMANDAREA)))
+    if ((themeClass == ThemeClass::PreviewPane && iPartId == 1)
+        || (themeClass == ThemeClass::Header && iPartId == THEMECLS_COMMONPROPS_PART)
+        || (themeClass == ThemeClass::CommandModule && iPartId == 1 && iStateId == 0)
+        || (themeClass == ThemeClass::TaskDialog && (iPartId == TDLG_CONTENTPANE || iPartId == TDLG_FOOTNOTESEPARATOR ||  iPartId == TDLG_FOOTNOTEPANE || iPartId == TDLG_SECONDARYPANEL) && iStateId == 0)
+        || (themeClass == ThemeClass::TaskDialog && iPartId == TDLG_PRIMARYPANEL)
+        || (themeClass == ThemeClass::AeroWizard && (iPartId == AW_TITLEBAR || iPartId == AW_HEADERAREA || iPartId == AW_CONTENTAREA || iPartId == AW_COMMANDAREA))
+        || (themeClass == ThemeClass::CommonItemsDialog && iPartId == 1)
+        || (themeClass == ThemeClass::ControlPanel && (iPartId == CPANEL_CONTENTPANE || iPartId == CPANEL_CONTENTPANELINE || iPartId == CPANEL_BANNERAREA || iPartId == CPANEL_LARGECOMMANDAREA || iPartId == CPANEL_SMALLCOMMANDAREA)))
     {
         FillRect(hdc, pRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
@@ -5059,9 +5076,7 @@ HRESULT WINAPI HookedDrawThemeBackgroundEx(
 // Remove white rect below menubar (e.g. seen in mmc.exe)
 HRESULT WINAPI HookedDrawThemeEdge(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, const RECT *pDestRect, UINT uEdge, UINT uFlags, RECT *pContentRect)
 {
-    std::wstring ThemeClass = GetThemeClass(hTheme);
-
-    if (ThemeClass == L"Rebar" && iPartId == RP_BAND) {
+    if (iPartId == RP_BAND && GetThemeClassId(hTheme) == ThemeClass::Rebar) {
         FillRect(hdc, pContentRect, (HBRUSH)GetStockObject(BLACK_BRUSH));
         return S_OK;
     }
@@ -5071,37 +5086,45 @@ HRESULT WINAPI HookedDrawThemeEdge(HTHEME hTheme, HDC hdc, INT iPartId, INT iSta
 
 HRESULT WINAPI HookedGetThemeMargins(HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, INT iPropId, RECT* prc, MARGINS *pMargins)
 {
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
-
     auto ret = GetThemeMargins_orig(hTheme, hdc, iPartId, iStateId, iPropId, prc, pMargins);
 
-    if (ThemeClassName == L"Tooltip" && iPartId == TTP_STANDARD) {
-        if (iPropId == TMT_CONTENTMARGINS)
-            *pMargins = {8, 8, 8, 8};
-        else if (iPropId == TMT_CAPTIONMARGINS)
-            *pMargins = {10, 10, 10, 10};
-    }
-    else if (ThemeClassName == L"Menu")
+    if (iPropId != TMT_CONTENTMARGINS && iPropId != TMT_CAPTIONMARGINS && iPropId != TMT_SIZINGMARGINS && iPropId != 10000)
+        return ret;
+
+    switch (GetThemeClassId(hTheme))
     {
-        if (iPartId == MENU_POPUPITEM || iPartId == 27 || iPartId == 26) 
-        {
-            if (iPropId == TMT_CONTENTMARGINS)
-                *pMargins = {2, 2, 4, 4};
-            else if (iPropId == TMT_SIZINGMARGINS)
-                *pMargins = {10, 10, 10, 10};
-            else if (iPropId == 10000)
-                *pMargins = {0, 0, 4, 4};
-        }
-        else if (iPartId == MENU_BARITEM) {
-            if (iPropId == 10000)
+        case ThemeClass::Tooltip:
+            if (iPartId == TTP_STANDARD) {
+                if (iPropId == TMT_CONTENTMARGINS)
+                    *pMargins = {8, 8, 8, 8};
+                else if (iPropId == TMT_CAPTIONMARGINS)
+                    *pMargins = {10, 10, 10, 10};
+            }
+            break;
+
+        case ThemeClass::Menu:
+            if (iPartId == MENU_POPUPITEM || iPartId == 27 || iPartId == 26) 
+            {
+                if (iPropId == TMT_CONTENTMARGINS)
+                    *pMargins = {2, 2, 4, 4};
+                else if (iPropId == TMT_SIZINGMARGINS)
+                    *pMargins = {10, 10, 10, 10};
+                else if (iPropId == 10000)
+                    *pMargins = {0, 0, 4, 4};
+            }
+            else if (iPartId == MENU_BARITEM && iPropId == 10000) {
                 *pMargins = {9, 9, 3, 3};
-        }
+            }
+            break;
+
+        case ThemeClass::Edit:
+            if (iPropId == TMT_SIZINGMARGINS)
+                *pMargins = {8, 8, 8, 8};
+            break;
+
+        default:
+            break;
     }
-    else if (ThemeClassName == L"Edit")
-    {
-        if (iPropId == TMT_SIZINGMARGINS)
-            *pMargins = {8, 8, 8, 8};
-    }   
     
     return ret;
 }
@@ -5109,22 +5132,31 @@ HRESULT WINAPI HookedGetThemeMargins(HTHEME hTheme, HDC hdc, INT iPartId, INT iS
 HRESULT WINAPI HookedGetThemeFont (HTHEME hTheme, HDC hdc, INT iPartId, INT iStateId, INT iPropId, LOGFONTW* pFont)
 {
     auto hr = GetThemeFont_orig(hTheme, hdc, iPartId, iStateId, iPropId, pFont);
-    std::wstring ThemeClassName = GetThemeClass(hTheme);
-    
-    if (ThemeClassName == L"Menu" && iPropId == TMT_FONT) 
+    if (iPropId != TMT_FONT)
+        return hr;
+
+    switch (GetThemeClassId(hTheme))
     {
-        // Return if it's not the original font
-        if (wcscmp(pFont->lfFaceName, L"Segoe UI"))
-            return hr;
-        wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Small");
-        pFont->lfHeight = -13;
-        pFont->lfWeight = 400;
-        pFont->lfQuality = CLEARTYPE_QUALITY;
-        pFont->lfPitchAndFamily = DEFAULT_PITCH;
-    }
-    else if (ThemeClassName == L"ControlPanelStyle" && iPartId == CPANEL_TITLE && iPropId == TMT_FONT) {
-        wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Display Semib");
-        pFont->lfHeight = -24;
+        case ThemeClass::Menu:
+            // Return if it's not the original font
+            if (wcscmp(pFont->lfFaceName, L"Segoe UI") != 0)
+                return hr;
+            wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Small");
+            pFont->lfHeight = -13;
+            pFont->lfWeight = 400;
+            pFont->lfQuality = CLEARTYPE_QUALITY;
+            pFont->lfPitchAndFamily = DEFAULT_PITCH;
+            break;
+
+        case ThemeClass::ControlPanelStyle:
+            if (iPartId == CPANEL_TITLE) {
+                wcscpy_s(pFont->lfFaceName, LF_FACESIZE, L"Segoe UI Variable Display Semib");
+                pFont->lfHeight = -24;
+            }
+            break;
+
+        default:
+            break;
     }
     return hr;
 }
@@ -5148,7 +5180,9 @@ VOID DwmMakeWindowTransparent(HWND hwnd)
 VOID EnableBlurBehind(HWND hWnd)
 {
     // Does not interfere with the Windows Terminal, GameBar overlay
-    if(!(IsWindowClass(hWnd, L"CASCADIA_HOSTING_WINDOW_CLASS") || IsWindowClass(hWnd, L"ApplicationFrameWindow")))
+    WCHAR cls[256];
+    int clsLen = GetWindowClassBuf(hWnd, cls);
+    if (clsLen == 0 || (wcscmp(cls, L"CASCADIA_HOSTING_WINDOW_CLASS") != 0 && wcscmp(cls, L"ApplicationFrameWindow") != 0))
     {
         ACCENT_POLICY accentPolicy = {};
         WINCOMPATTRDATA winCompositionAttrib = {};
@@ -5196,7 +5230,8 @@ static LRESULT WINAPI HookedDefWindowProcW(HWND hWnd, UINT msg, WPARAM wParam, L
 
                 // Process the theme change
                 g_themeCache.ClearCache();
-                g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
+                if (ShouldSystemUseDarkMode)
+                    g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
                 g_AccentPalette.LoadAccentPalette();
                 
                 if (g_settings.AccentColorize)
@@ -5218,7 +5253,7 @@ static LRESULT WINAPI HookedDefWindowProcW(HWND hWnd, UINT msg, WPARAM wParam, L
         }
     }   
 
-    if (IsWindowClass(hWnd, L"ViewControlClass") && msg == WM_NCPAINT) {
+    if (msg == WM_NCPAINT && IsWindowClass(hWnd, L"ViewControlClass")) {
         UINT borderType = DWMWCP_ROUND;
         DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, &borderType, sizeof(UINT));
     }
@@ -5276,12 +5311,12 @@ VOID DwmSetWindowAttributeHook() {
 HRESULT WINAPI HookedGetThemeTransitionDuration(HTHEME hTheme, INT iPartId, INT iStateIdFrom, INT iStateIdTo, INT iPropId, DWORD *pdwDuration)
 {
     auto hr = GetThemeTransitionDuration_orig(hTheme, iPartId, iStateIdFrom, iStateIdTo, iPropId, pdwDuration);
-    std::wstring ThemeClassStr = GetThemeClass(hTheme);
-    
-    if (ThemeClassStr == L"ScrollBar" && (iPartId == SBP_ARROWBTN || iPartId == SBP_THUMBBTNHORZ || iPartId == SBP_THUMBBTNVERT) && iStateIdTo == SCRBS_NORMAL)
+    if ((((iPartId == SBP_ARROWBTN || iPartId == SBP_THUMBBTNHORZ || iPartId == SBP_THUMBBTNVERT) && iStateIdTo == SCRBS_NORMAL)
+         || (iPartId == SBP_ARROWBTN && iStateIdFrom == SCRBS_HOT && iStateIdTo == SCRBS_HOVER))
+        && GetThemeClassId(hTheme) == ThemeClass::ScrollBar)
+    {
         *pdwDuration = 40;
-    else if (ThemeClassStr == L"ScrollBar" && (iPartId == SBP_ARROWBTN && iStateIdFrom == SCRBS_HOT && iStateIdTo == SCRBS_HOVER))
-        *pdwDuration = 40;
+    }
     
     return hr;
 }
@@ -5300,7 +5335,7 @@ LRESULT STDCALL HookedCThemeMenu_MenuKeyboardMsgProc_orig(INT code, WPARAM wPara
     UINT msg = *reinterpret_cast<DWORD*>(lParam + 16 / archOffset);
     HWND hWnd = *reinterpret_cast<HWND*>(lParam + 24 / archOffset);
 
-    if (IsWindowClass(hWnd, MENUPOPUP_CLASS) && (msg == WM_NCPAINT || msg == WM_PRINT))
+    if ((msg == WM_NCPAINT || msg == WM_PRINT) && IsWindowClass(hWnd, MENUPOPUP_CLASS))
         HandleEffects(hWnd);
 
     return res;
@@ -5309,9 +5344,7 @@ LRESULT STDCALL HookedCThemeMenu_MenuKeyboardMsgProc_orig(INT code, WPARAM wPara
 HRESULT (__fastcall *_GetBrushesForPart_orig)(HTHEME, INT, COLORREF, HBITMAP*, HBRUSH*);
 HRESULT __fastcall Hooked_GetBrushesForPart(HTHEME hTheme, INT iPartId, COLORREF Color, HBITMAP *phBitmap, HBRUSH *phBrush)
 {
-   std::wstring ThemeClass = GetThemeClass(hTheme);
-    
-    if (ThemeClass == L"Tab" && (iPartId == TABP_BODY || iPartId == TABP_AEROWIZARDBODY)) {
+    if ((iPartId == TABP_BODY || iPartId == TABP_AEROWIZARDBODY) && GetThemeClassId(hTheme) == ThemeClass::Tab) {
         if (!*phBrush || *phBrush != GetSysColorBrush(COLOR_WINDOW)) {
             *phBrush = GetSysColorBrush(COLOR_WINDOW);
             return S_OK;
@@ -5455,7 +5488,7 @@ VOID RestoreWindowCustomizations(HWND hWnd)
     DwmSetWindowAttribute(hWnd, DWMWA_SYSTEMBACKDROP_TYPE , &backdrop, sizeof(UINT));
 
     // Manually restore frame extension
-    if(!(IsWindowClass(hWnd,  L"TaskManagerWindow") && g_settings.BgType != g_settings.Default))
+    if(!(g_settings.BgType != g_settings.Default && IsWindowClass(hWnd, L"TaskManagerWindow")))
     {
         MARGINS margins = { 0, 0, 0, 0 };
         DwmExtendFrameIntoClientArea(hWnd, &margins);
@@ -5682,20 +5715,7 @@ void THISCALL Hooked_DrawCommandRectangle(HWND hWnd)
     GetClientRect(hWnd, &rc);
 
     // Match USER behavior
-    HBRUSH hBrush = CreateSolidBrush(GetSysColor(COLOR_WINDOW)); // Default: gpsi + 4736 (COLOR_WINDOW)
-    HGDIOBJ oldBrush = SelectObject(hdc, hBrush);
-
-    HPEN hPen = CreatePen(PS_NULL, 0, 0);
-    HGDIOBJ oldPen = SelectObject(hdc, hPen);
-
-    Rectangle(hdc, rc.left, rc.top, rc.right, rc.bottom);
-
-    // Restore
-    SelectObject(hdc, oldPen);
-    DeleteObject(hPen);
-
-    SelectObject(hdc, oldBrush);
-    DeleteObject(hBrush);
+    FillRect(hdc, &rc, GetSysColorBrush(COLOR_WINDOW));
 
     EndPaint(hWnd, &ps);
 }
@@ -6038,25 +6058,18 @@ BOOL CThemeCache::CacheNavigationDivider()
     FLOAT x = 0, y = 0;
     FLOAT width = 2, height = 2;
 
-    if(!g_themeCache.CreateDIB(g_themeCache.navigationdivider[0], width, height))
+    if(!CreateDIB(navigationdivider[0], width, height))
         return FALSE;
 
     RECT rc = {(INT)x, (INT)y, (INT)width, (INT)height};
-    
-    Microsoft::WRL::ComPtr<ID2D1DCRenderTarget> pRenderTarget;
-    if (FAILED(CreateBoundD2DRenderTarget(g_themeCache.navigationdivider[0], &rc, g_d2dFactory, &pRenderTarget)))
+    if (!DrawWithD2D(navigationdivider[0].hdc, &rc, [&](ID2D1DCRenderTarget* pRenderTarget, ID2D1SolidColorBrush* brush) {
+        brush->SetColor(g_IsSysThemeDarkMode ? MyD2D1Color(96, 160, 160, 160) : MyD2D1Color(96, 0, 0, 0));
+        // 0.5f makes stroke height 1px
+        pRenderTarget->DrawLine(D2D1_POINT_2F(x, y + .5f), D2D1_POINT_2F(width, y + .5f), brush);
+    })) {
+        DeleteHDC(navigationdivider[0]);
         return FALSE;
-    
-    Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    pRenderTarget->CreateSolidColorBrush(g_IsSysThemeDarkMode ? MyD2D1Color(96, 160, 160, 160) : MyD2D1Color(96, 0, 0, 0), &brush);
-
-    pRenderTarget->BeginDraw();
-
-    // 0.5f makes stroke height 1px
-    pRenderTarget->DrawLine(D2D1_POINT_2F(x, y + .5f), D2D1_POINT_2F(width, y + .5f), brush.Get());
-
-    HRESULT hr = pRenderTarget->EndDraw();
-    if (FAILED(hr)) {Wh_Log(L"Failed D2D drawing [ERROR]: 0x%08X\n", hr); return FALSE;}
+    }
     return TRUE;
 }
 
@@ -6088,9 +6101,6 @@ void THISCALL Hooked_CNscTree_DrawDivider(CNscTree *__this, HDC hdc, struct _TRE
     if (!g_d2dFactory)
         return Fallback();
 
-    if (!g_themeCache.navigationdivider[0] && !g_themeCache.CacheNavigationDivider())
-        return Fallback();
-    
     RECT lineRc = treeItemRect;
     INT middlePoint = RECTHEIGHT(&treeItemRect) / 4.f;
     lineRc.top = treeItemRect.top + middlePoint - 1;
@@ -6098,7 +6108,11 @@ void THISCALL Hooked_CNscTree_DrawDivider(CNscTree *__this, HDC hdc, struct _TRE
     lineRc.left = treeItemRect.left + RECTWIDTH(&treeItemRect) * 0.05f; // default horizontal bounds offset
     lineRc.right = treeItemRect.right - lineRc.left;
 
-    DrawNineGridStretch(hdc, g_themeCache.navigationdivider[0], &lineRc, 1, 1, 0, 0);
+    if (!g_themeCache.DrawCached(
+            g_themeCache.navigationdivider, 0,
+            []() { return g_themeCache.CacheNavigationDivider(); },
+            hdc, &lineRc, 1, 1, 0, 0))
+        return Fallback();
     return;
 }
 
@@ -6378,7 +6392,8 @@ VOID CustomRenderingHooks()
         WindhawkUtils::SetFunctionHook(GetSysColor, HookedGetSysColor, &GetSysColor_orig);
         WindhawkUtils::SetFunctionHook(GetSysColorBrush, HookedGetSysColorBrush, &GetSysColorBrush_orig);
     }
-    WindhawkUtils::SetFunctionHook(DrawTextWithGlow, HookedDrawTextWithGlow, &DrawTextWithGlow);
+    if (DrawTextWithGlow)
+        WindhawkUtils::SetFunctionHook(DrawTextWithGlow, HookedDrawTextWithGlow, &DrawTextWithGlow);
     WindhawkUtils::SetFunctionHook(DrawTextW, HookedDrawTextW, &DrawTextW_orig);
     WindhawkUtils::SetFunctionHook(ExtTextOutW, HookedExtTextOutW, &ExtTextOutW_orig);
     WindhawkUtils::SetFunctionHook(DrawThemeText, HookedDrawThemeText, &DrawThemeText_orig);
@@ -6490,9 +6505,8 @@ bool MatchesProcessRule(const std::wstring& rawEntry, const CurrentProcessInfo& 
     return false;
 }
 
-VOID LoadWindowProcessRules()
+VOID LoadWindowProcessRules(const CurrentProcessInfo& currProc)
 {
-    CurrentProcessInfo currProc = GetCurrentProcessInfo();
 
     for (INT i = 0;; i++) 
     {
@@ -6546,7 +6560,7 @@ VOID LoadWindowProcessRules()
     }
 }
 
-VOID LoadSettings()
+VOID LoadSettings(const CurrentProcessInfo& currProc)
 {
     g_settings.AccentColorize = Wh_GetIntSetting(L"RenderingMod.AccentColorControls");
     if (g_settings.AccentColorize)
@@ -6577,20 +6591,33 @@ VOID LoadSettings()
 
     g_settings.FlyoutsEffects = Wh_GetIntSetting(L"FlyoutsEffects");
         
-    LoadWindowProcessRules();
+    LoadWindowProcessRules(currProc);
     
     ApplyHooks();
 }
 
 BOOL Wh_ModInit(VOID) 
 {
-    g_InsideExplorerProc = CheckExplorerProcess();
+    g_Dpi = GetDpiFromMonitor();
+    if (HMODULE hUxTheme = GetModuleHandleW(L"uxtheme.dll")) {
+        DrawTextWithGlow = (pDrawTextWithGlow)GetProcAddress(hUxTheme, MAKEINTRESOURCEA(126));
+        ShouldSystemUseDarkMode = (pShouldSystemUseDarkMode)GetProcAddress(hUxTheme, MAKEINTRESOURCEA(138));
+    }
+    if (ShouldSystemUseDarkMode)
+        g_IsSysThemeDarkMode = ShouldSystemUseDarkMode();
+    if (HMODULE hUser32 = GetModuleHandleW(L"user32.dll")) {
+        SetWindowCompositionAttribute = (pSetWindowCompositionAttribute)GetProcAddress(hUser32, "SetWindowCompositionAttribute");
+    }
+    g_LastThemePath = GetCurrentWindowsThemePath();
+    g_AccentPalette.Init();
+
+    CurrentProcessInfo currProc = GetCurrentProcessInfo();
+    g_InsideExplorerProc = (currProc.fileName == L"explorer.exe");
     if (g_InsideExplorerProc)
         g_explorerStylerNoBackgroundEffectAtom = AddAtom(L"WindhawkFileExplorerStylerNoBackgroundEffect");
-    if (InTaskManagerProcess())
-        g_InsideTaskMgrProc = TRUE;
+    g_InsideTaskMgrProc = (currProc.fileName == L"taskmgr.exe");
 
-    LoadSettings();
+    LoadSettings(currProc);
 
     HMODULE hModule = GetModuleHandle(L"win32u.dll");
     if (!hModule) 
@@ -6623,12 +6650,13 @@ VOID Wh_ModUninit(VOID)
         DeleteAtom(g_explorerStylerNoBackgroundEffectAtom);
      
     g_settings.Unload = TRUE;
-    if (g_settings.FillBg && g_d2dFactory)
-        g_d2dFactory->Release();
+    g_themeCache.ClearCache();
+    ReleaseDirect2D();
     
     if (g_settings.SetSystemColors)
         RevertSysColors();
 
+    AcquireSRWLockExclusive(&g_SysColorsLock);
     for (size_t i = 0; i < g_themeCachedDefaultSysColorBrushes.size(); i++) {
         HBRUSH& brushCustom = g_themeCachedCustomSysColorBrushes[i];
         HBRUSH& brushDefault = g_themeCachedDefaultSysColorBrushes[i];
@@ -6641,6 +6669,7 @@ VOID Wh_ModUninit(VOID)
             brushDefault = nullptr; 
         }
     }
+    ReleaseSRWLockExclusive(&g_SysColorsLock);
 
     ApplyForExistingWindows();
 }
