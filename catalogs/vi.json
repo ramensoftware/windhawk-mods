@@ -26939,7 +26939,7 @@
         "ratingUsers": 36,
         "reviews": 0,
         "trendingSorting": 4.252168629095943,
-        "updated": 1795471490000,
+        "updated": 1797066217000,
         "users": 281
       },
       "metadata": {
@@ -26954,8 +26954,8 @@
           "explorer.exe"
         ],
         "license": "GPL-3.0-or-later",
-        "name": "Windows 7/8/8.1 Taskbar Recreation",
-        "version": "1.1.0"
+        "name": "Windows 7/8/8.1/10 Taskbar Recreation",
+        "version": "1.3.0"
       }
     },
     "win95-nt4-menubars": {

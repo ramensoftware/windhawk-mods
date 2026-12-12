@@ -2,12 +2,33 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-12T00:00:29.000Z</updated>
+    <updated>2026-12-12T09:03:37.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 7/8/8.1/10 Taskbar Recreation 1.3.0]]></title>
+        <id>https://windhawk.net/mods/win81-taskbar-recreation#0c406512991ea81e3cd0a45c3c58f219b5d83714</id>
+        <link href="https://windhawk.net/mods/win81-taskbar-recreation"/>
+        <updated>2026-12-12T09:03:37.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added new settings for thumbnail previews</li>
+<li>Added new translations</li>
+<li>Improved the toolbars</li>
+<li>Improved visual accuracy and animations</li>
+<li>Improved vertical taskbar behavior</li>
+<li>Improved notifications and tooltips</li>
+<li>Improved compatibility with other mods</li>
+<li>Fixed various issues</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Minimize to tray 1.2.1]]></title>
         <id>https://windhawk.net/mods/minimize-to-tray#aa24747e7c2155aa62eaac26f6331df83c012327</id>
@@ -339,60 +360,6 @@ window drag or toast.</li>
         <author>
             <name>rick</name>
             <uri>https://github.com/rycalvo</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Everything in File Explorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/everything-in-explorer#a0abfec81a1cc1cd408ce0fd036d89a01ba27e74</id>
-        <link href="https://windhawk.net/mods/everything-in-explorer"/>
-        <updated>2026-12-10T17:01:34.000Z</updated>
-        <content type="html"><![CDATA[<h1>Everything in File Explorer</h1>
-<p>Type in File Explorer's normal search box and get instant results from
-<a href="https://www.voidtools.com/">Everything</a> instead of waiting for Windows Search.</p>
-<p><img src="https://i.imgur.com/SYFKSR3.gif" alt="Everything in File Explorer demo"></p>
-<h2>How to install</h2>
-<ol>
-<li>Download and install <strong>Everything</strong> (version 1.4 or 1.5a) from the official
-<a href="https://www.voidtools.com/downloads/">voidtools download page</a>.</li>
-<li>Make sure Everything is running in the background (system tray or service).</li>
-<li>Enable this mod in Windhawk.</li>
-</ol>
-<h2>Features</h2>
-<ul>
-<li><strong>Instant search in any folder</strong>: Search inside the current folder, only its direct files, or across all indexed drives.</li>
-<li><strong>Works just like normal files</strong>: Icons, right-click menu, properties, and drag-and-drop work as expected.</li>
-<li><strong>Automatic fallback</strong>: Unsupported or virtual folders automatically fall back to normal Windows Search.</li>
-<li><strong>Multiple tabs</strong>: Simultaneous searches across multiple tabs are supported independently.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Windows 11 (22H2, 23H2, 24H2 and newer)</li>
-<li>Works on 64-bit (x64) and ARM64 systems</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Search scope</strong>: Search the current folder and subfolders, the current folder only, or all indexed drives.</li>
-<li><strong>Maximum results</strong>: Maximum number of results to show (<code>0</code> for unlimited, or a custom limit).</li>
-<li><strong>Include folders</strong>: Show matching folders alongside files.</li>
-<li><strong>Include hidden &amp; system files</strong>: Show hidden and system files in results.</li>
-<li><strong>Enable debug logging</strong>: Record diagnostic details in Windhawk logs for troubleshooting.</li>
-</ul>
-<h2>Support</h2>
-<p>If you find this mod useful, you can support its development and maintenance:</p>
-<ul>
-<li><a href="https://buymeacoffee.com/gilnett">Support on Buy Me a Coffee</a></li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Built with the official Windhawk API.</li>
-<li>Search engine powered by <a href="https://www.voidtools.com/">Voidtools Everything</a>.</li>
-<li>Inspired by the original <a href="https://github.com/Alessandro-Vecchio/everything-search-explorer">everything-search-explorer</a> project by Alessandro Vecchio.</li>
-<li>Thanks to Alpha VectorOP for testing and fixing hidden/system file filtering under Everything 1.5.</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
         </author>
     </entry>
 </feed>

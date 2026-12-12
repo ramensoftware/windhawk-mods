@@ -1,3 +1,14 @@
+## 1.3.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0c406512991ea81e3cd0a45c3c58f219b5d83714/mods/win81-taskbar-recreation.wh.cpp))
+
+- Added new settings for thumbnail previews
+- Added new translations
+- Improved the toolbars
+- Improved visual accuracy and animations
+- Improved vertical taskbar behavior
+- Improved notifications and tooltips
+- Improved compatibility with other mods
+- Fixed various issues
+
 ## 1.1.0 ([Nov 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c86494e9b9ffc0213556e43966e47f34be4f6837/mods/win81-taskbar-recreation.wh.cpp))
 
 - Improved the appearance of the main skins

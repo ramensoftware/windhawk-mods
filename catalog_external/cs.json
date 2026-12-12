@@ -1158,6 +1158,38 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d3442873abe8947521785de2fd942d67a80570c3/mods/glide-smooth-scrolling.wh.cpp"
       }
     },
+    "hide-tray-app-icons": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797066482122,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797066482122,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "devKAI",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lwinmm",
+        "description": "Lively animated pets that roam your taskbar, plus one switch to clear the tray area. Eight pets, moods, hats, games and more",
+        "github": "https://github.com/kai-lab527",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Taskbar Pets",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8633",
+      "source": {
+        "sha256": "f911dfbe3ae7b7e7b23207e1e42835c84647b408afdd175e37c07626200d9368",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/87f25a75b290b1ce292cd6370d9bf60b510a17a1/mods/hide-tray-app-icons.wh.cpp"
+      }
+    },
     "icloud-reminders-notification-center": {
       "details": {
         "defaultSorting": 0,
@@ -2482,7 +2514,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796917297700,
+        "updated": 1797066482122,
         "users": 2
       },
       "metadata": {
@@ -2500,12 +2532,12 @@
         ],
         "license": "MIT",
         "name": "Taskbar Tray Side",
-        "version": "1.3.3"
+        "version": "1.3.4"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8257",
       "source": {
-        "sha256": "86e3b18d82358219002b8ce3ff8123a074efde390336e39f379a87b32c4ed048",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b8bbf25ea24d121d391a5a44ed837ed28e42df57/mods/taskbar-tray-side.wh.cpp"
+        "sha256": "077f5c11b302278929631232954487c8ca094199cb16642678ea87bd9aafd97a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e6ab27a51b29a3986f880330de17bb356d8f1a7a/mods/taskbar-tray-side.wh.cpp"
       }
     },
     "taskbar-weather-open-meteo": {
