@@ -9,7 +9,7 @@
 // @github          https://github.com/brideinflame-rgb
 // @donateUrl       https://livepix.gg/kurokobr
 // @include         windhawk.exe
-// @compilerOptions -ldwmapi -luser32 -lgdi32 -lshell32 -lshcore -lgdiplus -ld2d1 -ldwrite -lcomdlg32 -ladvapi32 -lole32 -loleaut32
+// @compilerOptions -ldwmapi -luser32 -lgdi32 -lshell32 -lshcore -lgdiplus -ld2d1 -ldwrite -lcomdlg32 -ladvapi32 -lole32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -113,8 +113,6 @@ change one of them if you use both.
 ### Good to know
 
 - Six animation styles (Fluid, Smooth, Quick, Glide, Soft bounce, none); only Soft bounce goes past the spot.
-- **Windhawk 2.0:** if the mod is installed or updated while the Windhawk window is open, it moves itself
-  to Windhawk's own mod process, so closing the window doesn't stop it.
 - Works with **MacOS Minimize Animation** and **Windows Animations**: the genie lands right where the
   window will be.
 - Each app's minimum size is respected; if a layout doesn't fit, the automatic one is used.
@@ -220,8 +218,6 @@ PowerToys; troque um deles se usar os dois.
 ### Bom saber
 
 - Seis estilos de animação (Fluida, Suave, Rápida, Deslizar, Quique suave, sem animação); só o Quique suave passa do ponto.
-- **Windhawk 2.0:** se o mod for instalado ou atualizado com a janela do Windhawk aberta, ele passa sozinho
-  para o processo de mods do próprio Windhawk, e fechar a janela não o encerra.
 - Funciona com o **MacOS Minimize Animation** e o **Windows Animations**: o genie termina exatamente
   onde a janela vai ficar.
 - O tamanho mínimo de cada app é respeitado; se um layout não couber, o automático é usado.
@@ -684,8 +680,6 @@ using std::min;
 #include <commdlg.h>
 #include <propsys.h>
 #include <shobjidl.h>
-#include <exdisp.h>
-#include <shldisp.h>
 
 // The mod's own module: window classes and hooks are registered with it (not with windhawk.exe's handle), so
 // they can be unregistered cleanly when the mod unloads.
@@ -11971,124 +11965,6 @@ void RequestOpen() {
 
 }  // namespace panel
 
-// ---------------------------------------------------------------------------
-// Windhawk 2.0 runs tool mods in its own host, windhawk-mod.exe. The launcher snippet below (kept verbatim)
-// still starts a "windhawk.exe -tool-mod" copy from every windhawk.exe the mod loads in, and the Windhawk
-// window is one of them: when the mod is installed or updated with the window open, that copy can take the
-// single-instance mutex first, the real host then exits, and closing the window later ends the copy too
-// (the mod stops and its tray icon is left dead). So a copy started this way gives its place to a real host:
-// it frees the mutex, starts windhawk-mod.exe through Explorer (outside the window's process tree) and exits.
-// On Windhawk 1.x there is no windhawk-mod.exe and nothing changes.
-extern HANDLE g_toolModProcessMutex;
-
-static bool ShellLaunch(const wchar_t* file, const wchar_t* args, const wchar_t* dir) {
-    // asks Explorer to start the program, so it is not a child of this process
-    bool ok = false;
-    const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    static const CLSID kShellWindows = {0x9BA05972, 0xF6A8, 0x11CF, {0xA4, 0x42, 0x00, 0xA0, 0xC9, 0x0A, 0x8F, 0x39}};
-    static const GUID kTopLevelBrowser = {0x4C96BE40, 0x915C, 0x11CF, {0x99, 0xD3, 0x00, 0xAA, 0x00, 0x4A, 0xE8, 0x37}};
-    IShellWindows* sw = nullptr;
-    if (SUCCEEDED(CoCreateInstance(kShellWindows, nullptr, CLSCTX_LOCAL_SERVER, __uuidof(IShellWindows), (void**)&sw)) && sw) {
-        VARIANT loc, empty;
-        VariantInit(&loc);
-        VariantInit(&empty);
-        loc.vt = VT_I4;
-        loc.lVal = 0;  // CSIDL_DESKTOP
-        long hw = 0;
-        IDispatch* disp = nullptr;
-        if (SUCCEEDED(sw->FindWindowSW(&loc, &empty, SWC_DESKTOP, &hw, SWFO_NEEDDISPATCH, &disp)) && disp) {
-            IServiceProvider* sp = nullptr;
-            if (SUCCEEDED(disp->QueryInterface(__uuidof(IServiceProvider), (void**)&sp)) && sp) {
-                IShellBrowser* sb = nullptr;
-                if (SUCCEEDED(sp->QueryService(kTopLevelBrowser, __uuidof(IShellBrowser), (void**)&sb)) && sb) {
-                    IShellView* sv = nullptr;
-                    if (SUCCEEDED(sb->QueryActiveShellView(&sv)) && sv) {
-                        IDispatch* bg = nullptr;
-                        if (SUCCEEDED(sv->GetItemObject(SVGIO_BACKGROUND, __uuidof(IDispatch), (void**)&bg)) && bg) {
-                            IShellFolderViewDual* fv = nullptr;
-                            if (SUCCEEDED(bg->QueryInterface(__uuidof(IShellFolderViewDual), (void**)&fv)) && fv) {
-                                IDispatch* app = nullptr;
-                                if (SUCCEEDED(fv->get_Application(&app)) && app) {
-                                    IShellDispatch2* sd = nullptr;
-                                    if (SUCCEEDED(app->QueryInterface(__uuidof(IShellDispatch2), (void**)&sd)) && sd) {
-                                        BSTR bf = SysAllocString(file);
-                                        VARIANT va, vd, vo, vs;
-                                        VariantInit(&va);
-                                        VariantInit(&vd);
-                                        VariantInit(&vo);
-                                        VariantInit(&vs);
-                                        va.vt = VT_BSTR;
-                                        va.bstrVal = SysAllocString(args);
-                                        vd.vt = VT_BSTR;
-                                        vd.bstrVal = SysAllocString(dir);
-                                        vo.vt = VT_BSTR;
-                                        vo.bstrVal = SysAllocString(L"open");
-                                        vs.vt = VT_I4;
-                                        vs.lVal = SW_SHOWNORMAL;
-                                        ok = SUCCEEDED(sd->ShellExecute(bf, va, vd, vo, vs));
-                                        SysFreeString(bf);
-                                        VariantClear(&va);
-                                        VariantClear(&vd);
-                                        VariantClear(&vo);
-                                        sd->Release();
-                                    }
-                                    app->Release();
-                                }
-                                fv->Release();
-                            }
-                            bg->Release();
-                        }
-                        sv->Release();
-                    }
-                    sb->Release();
-                }
-                sp->Release();
-            }
-            disp->Release();
-        }
-        sw->Release();
-    }
-    if (SUCCEEDED(co)) CoUninitialize();
-    return ok;
-}
-
-// true: this copy handed its place to a real Windhawk 2.0 host and must exit
-static bool HandOverToHost() {
-    wchar_t exe[MAX_PATH];
-    const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    if (!n || n >= MAX_PATH) return false;
-    const wchar_t* name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    if (_wcsicmp(name, L"windhawk.exe") != 0) return false;  // already a Windhawk 2.0 host (windhawk-mod*.exe)
-    std::wstring dir(exe, name - exe);
-    const std::wstring host = dir + L"windhawk-mod.exe";
-    if (GetFileAttributesW(host.c_str()) == INVALID_FILE_ATTRIBUTES) return false;  // Windhawk 1.x: this is the host
-    Wh_Log(L"Started by the launcher inside a windhawk.exe on Windhawk 2.0: handing over to windhawk-mod.exe");
-    // free the single-instance mutex first, so the real host can take it
-    if (g_toolModProcessMutex) {
-        ReleaseMutex(g_toolModProcessMutex);
-        CloseHandle(g_toolModProcessMutex);
-        g_toolModProcessMutex = nullptr;
-    }
-    const std::wstring args = L"-tool-mod \"" WH_MOD_ID L"\"";
-    const bool started = ShellLaunch(host.c_str(), args.c_str(), dir.c_str());
-    if (!started) Wh_Log(L"Explorer did not start windhawk-mod.exe");
-    if (started) {
-        // wait for the host to take the mutex (the mod loaded there); if it never does, run here after all
-        // (a busy PC can take a while to load the mod, so this waits up to 15 s)
-        for (int i = 0; i < 150; i++) {
-            if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"windhawk-tool-mod_" WH_MOD_ID)) {
-                CloseHandle(m);
-                return true;
-            }
-            Sleep(100);
-        }
-    }
-    // the host did not start: keep running here rather than not at all
-    Wh_Log(L"windhawk-mod.exe did not start the mod: running in this process (it stops when the Windhawk window closes)");
-    g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-    return !g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS;  // a host got there first
-}
 
 // The last run ended with windows moved off every screen (a crash or a killed process): they are put back on
 // the primary monitor. Only when the endless desktop will not bring them back itself, which it does when it is on
@@ -12124,7 +12000,6 @@ static void RescueParkedWindows() {
 }
 
 BOOL WhTool_ModInit() {
-    if (HandOverToHost()) return FALSE;
     Wh_Log(L"Endless Desktop " WH_MOD_VERSION L" loaded");
     CfgReload();
     RescueParkedWindows();
