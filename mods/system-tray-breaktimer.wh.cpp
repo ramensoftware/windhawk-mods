@@ -2,7 +2,7 @@
 // @id              system-tray-breaktimer
 // @name            System Tray BreakTimer
 // @description     Reminds you to take breaks with a tray countdown, a large circular break timer, and optional wind chimes.
-// @version         0.2.1
+// @version         0.2.2
 // @author          hyobd
 // @github          https://github.com/hyobd
 // @include         windhawk.exe
@@ -102,7 +102,10 @@ unpause to use the new duration for the upcoming interval.
 * **Idle time (minutes)** sets how long you can be inactive before the timer
   pauses. The default is 5 minutes. Use at least 1 minute and less than
   **Break every**. If the value is too high, the timer uses one minute less
-  than the work interval. This field is ignored when idle monitoring is off.
+  than the work interval. The time is measured from your last keyboard or
+  mouse input, with checks at least once per second while monitoring is active.
+  The whole-minute setting only affects the fresh work interval that starts
+  after you return. This field is ignored when idle monitoring is off.
 * **Require a double-click to pause or unpause** is off by default. Turn it on
   to use two left-clicks on the tray icon. Keyboard activation still takes
   one press, and menu commands work as usual.
@@ -191,7 +194,7 @@ Inspired by [Stretchly](https://github.com/hovancik/stretchly). Functionality in
     $description: Pause during work or Standby after the selected time without keyboard or mouse input. Returning starts a fresh work interval. Ordinary inactivity during a break lets it finish.
   - idleMinutes: 5
     $name: Idle time (minutes)
-    $description: Time without keyboard or mouse input before an idle pause. Ignored when Monitor idle time is off. Must be below Break every. If it is too high, the timer uses one minute less than the effective work interval.
+    $description: Time since the last keyboard or mouse input before an idle pause, checked independently of whole-minute alignment. Ignored when Monitor idle time is off. Must be below Break every. If it is too high, the timer uses one minute less than the effective work interval.
     #! $min: 1
     #! $max: 299
   - doubleClick: false
@@ -1177,18 +1180,16 @@ static bool FullscreenAppVisible() {
     return found;
 }
 
-static DWORD IdleMilliseconds() {
+static bool IdleMilliseconds(DWORD& elapsed) {
     // Both values come from the same 32-bit Windows tick clock.
-    static DWORD lastKnownIdle = 0;
     LASTINPUTINFO input = {sizeof(input), 0};
-    if (GetLastInputInfo(&input)) {
-        lastKnownIdle = GetTickCount() - input.dwTime;
-        // Some input sources stamp events slightly ahead of the sampled clock.
-        if (lastKnownIdle > MAXDWORD - 10000) {
-            lastKnownIdle = 0;
-        }
+    if (!GetLastInputInfo(&input)) return false;
+    elapsed = GetTickCount() - input.dwTime;
+    // Some input sources stamp events slightly ahead of the sampled clock.
+    if (elapsed > MAXDWORD - 10000) {
+        elapsed = 0;
     }
-    return lastKnownIdle;
+    return true;
 }
 
 // The standard 44-byte PCM header is rebuilt for both embedded and custom audio.
@@ -1714,11 +1715,23 @@ class BreakTimer {
         if (prefs.idle && (idleCanPause || overrideCurrentEpisode || ignoredIdle)) {
             if (now.tick >= nextIdleProbe || overrideCurrentEpisode) {
                 const Millis threshold = prefs.idleMinutes * Timing::minute;
-                const Millis elapsed = BreakEnvironment::IdleMilliseconds();
-                const bool away = elapsed >= threshold;
-                ignoredIdle = away && (ignoredIdle || overrideCurrentEpisode);
-                idle = away && !ignoredIdle && idleCanPause;
-                nextIdleProbe = now.tick + (away ? 1000 : threshold - elapsed);
+                Millis delay = 1000;
+                DWORD elapsed{};
+                if (BreakEnvironment::IdleMilliseconds(elapsed)) {
+                    const bool away = elapsed >= threshold;
+                    ignoredIdle = away && (ignoredIdle || overrideCurrentEpisode);
+                    idle = away && !ignoredIdle && idleCanPause;
+                    if (!away) delay = std::min<Millis>(delay, threshold - elapsed);
+                } else if (overrideCurrentEpisode) {
+                    // An explicit Unpause can override an established idle hold
+                    // even when this particular Windows input query fails.
+                    ignoredIdle = ignoredIdle || idle;
+                    idle = false;
+                }
+                // Retry a failed reading without reusing stale input time.
+                // Keep existing holds until input is known, and never tie idle
+                // checks to the tray's minute updates or optional Standby.
+                nextIdleProbe = now.tick + delay;
             }
             nextProbe = std::min(nextProbe, nextIdleProbe);
         } else {
