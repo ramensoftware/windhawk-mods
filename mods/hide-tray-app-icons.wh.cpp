@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              taskbar-pets
+// @id hide-tray-app-icons
 // @name            Taskbar Pets
 // @description     Lively animated pets that roam your taskbar, plus one switch to clear the tray area. Eight pets, moods, hats, games and more
 // @version         1.0
