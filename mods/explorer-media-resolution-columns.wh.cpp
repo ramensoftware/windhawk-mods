@@ -71,28 +71,32 @@ folder opens in icon view, switch to Details (Ctrl+Shift+6) to see the
 columns.
 
 Explorer saves these columns with the folder's view, like any column you add
-yourself, so they stay after you disable the mod: Length keeps working (it's a
-Windows column), and the Resolution / Aspect ratio entries show nothing until
-you remove them or reset the folder's view (Folder Options > View > **Reset
-Folders** resets all folders).
+yourself. After you disable the mod, Resolution and Aspect ratio disappear
+from those folders when they're next opened, but **Length stays** (it's a
+Windows column). Remove it by hand, or reset the folder views (Folder Options >
+View > **Reset Folders** resets all folders).
 
 ## Speed and network shares
 
 Values are read in the background and appear a moment after the folder opens,
-so Explorer never waits for them. Each file is read once and remembered until
-it changes.
+so showing the columns never makes Explorer wait. Each file is read once and
+remembered until it changes.
 
 On network shares, reading metadata can be slow, so sorting by these columns
 never reads files: it uses the values loaded so far, and files that haven't
 loaded yet sort to the end. Showing or sorting a column in a network folder
 starts loading every image and video in that folder in the background, so
 sorting again a little later gives the complete order. On local drives,
-sorting is always complete.
+sorting is always complete: values that haven't loaded yet are read first, so
+the first sort of a large folder on a slow drive can take a moment.
 
 ## Limitations
 
-* The columns are available in regular file system folders (local drives and
-  network shares), not in Libraries, search results or the Gallery.
+* The columns are meant for regular file system folders (local drives and
+  network shares). In Libraries, search results or the Gallery they may be
+  listed under **More...**, but may not show values.
+* Images wider or taller than 65,535 pixels show an aspect ratio but no
+  resolution.
 */
 // ==/WindhawkModReadme==
 
@@ -129,7 +133,6 @@ sorting is always complete.
 
 #include <windhawk_utils.h>
 
-#include <propkey.h>
 #include <propsys.h>
 #include <propvarutil.h>
 #include <shlobj.h>
@@ -149,7 +152,8 @@ sorting is always complete.
 
 // BEGIN FORMAT
 ////////////////////////////////////////////////////////////////////////////////
-// Formatting. Pure functions, no Windows calls (unit-tested separately).
+// Formatting. Pure functions, no Windows calls. The BEGIN/END FORMAT markers
+// let the author's unit tests extract this section.
 
 struct NamedRatio {
     double value;
@@ -260,14 +264,21 @@ std::wstring FormatEncodedAspectRatio(uint64_t value, bool named) {
 ////////////////////////////////////////////////////////////////////////////////
 // Settings and constants
 
+// Read from Explorer's threads and the read pool while Wh_ModSettingsChanged
+// writes them, hence atomic.
 struct {
-    bool timesSign;
-    bool namedRatios;
-    bool videos;
-    bool images;
-    bool autoColumns;
-    bool autoLength;
+    std::atomic<bool> timesSign;
+    std::atomic<bool> namedRatios;
+    std::atomic<bool> videos;
+    std::atomic<bool> images;
+    std::atomic<bool> autoColumns;
+    std::atomic<bool> autoLength;
 } g_settings;
+
+// Bumped when settings change: a background read that started before the
+// change doesn't store its result (it may depend on the videos/images
+// toggles).
+std::atomic<uint32_t> g_settingsGeneration;
 
 // The columns use two properties Windows registers but hides (no label, not
 // offered as columns): VT_UI8 numbers that only Windows' activity history
@@ -665,6 +676,7 @@ void CALLBACK ReadJob(PTP_CALLBACK_INSTANCE, void* parameter) {
     std::unique_ptr<ItemIdentity> id(static_cast<ItemIdentity*>(parameter));
 
     try {
+        uint32_t generation = g_settingsGeneration;
         if (!g_stopping) {
             HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
             bool background = SetThreadPriority(GetCurrentThread(),
@@ -680,7 +692,7 @@ void CALLBACK ReadJob(PTP_CALLBACK_INSTANCE, void* parameter) {
                 CoUninitialize();
             }
 
-            if (!g_stopping) {
+            if (!g_stopping && generation == g_settingsGeneration) {
                 StoreCache(*id, dims);
                 // Explorer already shows an empty cell, so only redraw items
                 // that now have a value.
@@ -1736,11 +1748,8 @@ void StopAutoColumns() {
 }
 
 bool HookCreateWindow() {
-    HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    void* target =
-        user32 ? (void*)GetProcAddress(user32, "CreateWindowExW") : nullptr;
-    return target && Wh_SetFunctionHook(target, (void*)CreateWindowExW_Hook,
-                                        (void**)&CreateWindowExW_Original);
+    return WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
+                                          &CreateWindowExW_Original);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1850,12 +1859,33 @@ HRESULT STDMETHODCALLTYPE DescGetTypeFlags_Hook(IPropertyDescription* pThis,
     return hr;
 }
 
-// Hooks the GetDisplayName / GetTypeFlags implementations behind the system
-// descriptions of our keys.
+using DescFormatForDisplay_t =
+    HRESULT(STDMETHODCALLTYPE*)(IPropertyDescription*,
+                                REFPROPVARIANT,
+                                PROPDESC_FORMAT_FLAGS,
+                                LPWSTR*);
+DescFormatForDisplay_t DescFormatForDisplay_Original;
+HRESULT STDMETHODCALLTYPE
+DescFormatForDisplay_Hook(IPropertyDescription* pThis,
+                          REFPROPVARIANT value,
+                          PROPDESC_FORMAT_FLAGS flags,
+                          LPWSTR* display) {
+    auto scope = HookRefCountScope();
+
+    Column column = ColumnFromDescription(pThis);
+    if (column == Column::None || !display) {
+        return DescFormatForDisplay_Original(pThis, value, flags, display);
+    }
+    return SHStrDupW(FormatValue(column, value).c_str(), display);
+}
+
+// Hooks the GetDisplayName / GetTypeFlags / FormatForDisplay implementations
+// behind the system descriptions of our keys.
 bool HookPropertyDescriptions() {
     void* vtables[2] = {};
     void* displayNameTargets[2] = {};
     void* typeFlagsTargets[2] = {};
+    void* formatTargets[2] = {};
     const PROPERTYKEY* keys[] = {&kPKEY_Resolution, &kPKEY_AspectRatio};
     for (int i = 0; i < 2; i++) {
         IPropertyDescription* description = nullptr;
@@ -1868,9 +1898,11 @@ bool HookPropertyDescriptions() {
         void** vtable = *reinterpret_cast<void***>(description);
         vtables[i] = vtable;
         // IUnknown (3), GetPropertyKey, GetCanonicalName, GetPropertyType,
-        // GetDisplayName (6), GetEditInvitation, GetTypeFlags (8).
+        // GetDisplayName (6), GetEditInvitation, GetTypeFlags (8), ...,
+        // CoerceToCanonicalValue (21), FormatForDisplay (22).
         displayNameTargets[i] = vtable[6];
         typeFlagsTargets[i] = vtable[8];
+        formatTargets[i] = vtable[22];
         description->Release();
     }
 
@@ -1887,18 +1919,23 @@ bool HookPropertyDescriptions() {
     if (vtables[0] != vtables[1] ||
         displayNameTargets[0] != displayNameTargets[1] ||
         typeFlagsTargets[0] != typeFlagsTargets[1] ||
-        !inPropsys(displayNameTargets[0]) || !inPropsys(typeFlagsTargets[0])) {
+        formatTargets[0] != formatTargets[1] ||
+        !inPropsys(displayNameTargets[0]) || !inPropsys(typeFlagsTargets[0]) ||
+        !inPropsys(formatTargets[0])) {
         Wh_Log(L"Unexpected property description implementation");
         return false;
     }
     g_descriptionVtable = vtables[0];
 
-    return Wh_SetFunctionHook(displayNameTargets[0],
-                              (void*)DescGetDisplayName_Hook,
-                              (void**)&DescGetDisplayName_Original) &&
-           Wh_SetFunctionHook(typeFlagsTargets[0],
-                              (void*)DescGetTypeFlags_Hook,
-                              (void**)&DescGetTypeFlags_Original);
+    return WindhawkUtils::SetFunctionHook(
+               (DescGetDisplayName_t)displayNameTargets[0],
+               DescGetDisplayName_Hook, &DescGetDisplayName_Original) &&
+           WindhawkUtils::SetFunctionHook(
+               (DescGetTypeFlags_t)typeFlagsTargets[0], DescGetTypeFlags_Hook,
+               &DescGetTypeFlags_Original) &&
+           WindhawkUtils::SetFunctionHook(
+               (DescFormatForDisplay_t)formatTargets[0],
+               DescFormatForDisplay_Hook, &DescFormatForDisplay_Original);
 }
 
 bool HookPropsys() {
@@ -1909,39 +1946,28 @@ bool HookPropsys() {
         return false;
     }
 
-    auto hook = [&](const char* name, void* hookFn, void** original) {
-        void* target = (void*)GetProcAddress(propsys, name);
-        if (!target) {
-            Wh_Log(L"Missing propsys export %S", name);
-            return false;
-        }
-        return (bool)Wh_SetFunctionHook(target, hookFn, original);
-    };
-
     if (!HookPropertyDescriptions()) {
         return false;
     }
 
-    return hook("PSFormatForDisplayAlloc", (void*)PSFormatForDisplayAlloc_Hook,
-                (void**)&PSFormatForDisplayAlloc_Original) &&
-           hook("PSFormatForDisplay", (void*)PSFormatForDisplay_Hook,
-                (void**)&PSFormatForDisplay_Original);
-
+    return WindhawkUtils::SetFunctionHook(PSFormatForDisplayAlloc,
+                                          PSFormatForDisplayAlloc_Hook,
+                                          &PSFormatForDisplayAlloc_Original) &&
+           WindhawkUtils::SetFunctionHook(PSFormatForDisplay,
+                                          PSFormatForDisplay_Hook,
+                                          &PSFormatForDisplay_Original);
 }
 
 void LoadSettings() {
-    PCWSTR separator = Wh_GetStringSetting(L"separator");
-    g_settings.timesSign = wcscmp(separator, L"x") != 0;
-    Wh_FreeStringSetting(separator);
-
-    PCWSTR ratioStyle = Wh_GetStringSetting(L"ratioStyle");
-    g_settings.namedRatios = wcscmp(ratioStyle, L"decimal") != 0;
-    Wh_FreeStringSetting(ratioStyle);
-
-    g_settings.videos = Wh_GetIntSetting(L"videos");
-    g_settings.images = Wh_GetIntSetting(L"images");
-    g_settings.autoColumns = Wh_GetIntSetting(L"autoColumns");
-    g_settings.autoLength = Wh_GetIntSetting(L"autoLength");
+    g_settings.timesSign =
+        wcscmp(WindhawkUtils::StringSetting::make(L"separator"), L"x") != 0;
+    g_settings.namedRatios =
+        wcscmp(WindhawkUtils::StringSetting::make(L"ratioStyle"),
+               L"decimal") != 0;
+    g_settings.videos = Wh_GetIntSetting(L"videos") != 0;
+    g_settings.images = Wh_GetIntSetting(L"images") != 0;
+    g_settings.autoColumns = Wh_GetIntSetting(L"autoColumns") != 0;
+    g_settings.autoLength = Wh_GetIntSetting(L"autoLength") != 0;
 }
 
 BOOL Wh_ModInit() {
@@ -1995,6 +2021,7 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L">");
     LoadSettings();
     // The video/image toggles change which dimensions are found.
+    g_settingsGeneration++;
     ClearCache();
     std::lock_guard lock(g_extMutex);
     g_mediaExtCache.clear();
