@@ -4,7 +4,7 @@
 // @description     Lively animated pets that roam your taskbar, plus one switch to clear the tray area. Eight pets, moods, hats, games and more
 // @version         1.0
 // @license         GPL-3.0-or-later
-// @github          kai-lab527
+// @github          https://github.com/kai-lab527
 // @author          devKAI
 // @include         explorer.exe
 // @architecture    x86-64
