@@ -204,11 +204,11 @@ This is an independent, unofficial project. It is not affiliated with, endorsed,
 The mod is provided "as is", without warranty of any kind, under the GPL-3.0-or-later license. To the maximum extent permitted by law, the author is not responsible for data loss, system instability, blocked updates, or any other damage or consequence arising from the use or misuse of this mod.
 
 Use at your own risk. You are responsible for how you use the mod and for complying with the licenses and terms of any software or resources it interacts with, including Microsoft's terms for any resources downloaded on first use. Keep a way to disable the mod or restart Explorer.
-*/
 ### Technical Preview DWM previews
 
 The Technical Preview skin shares the Windows 8.1 preview renderer and layout: flat squared frame, adaptive titles, flat close button, native-style spacing, aspect-preserving live DWM thumbnails and source-frame cropping. Existing thumbnail title-bar options still apply. This reuses the mod's Windows 8.1 reconstruction; pixel-perfect equivalence to an original Windows installation has not been verified.
 
+*/
 // ==/WindhawkModReadme==
 // clang-format on
 // clang-format off
