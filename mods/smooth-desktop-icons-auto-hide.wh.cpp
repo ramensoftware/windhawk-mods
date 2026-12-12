@@ -19,6 +19,10 @@ Automatically hides desktop icons when you're not using the desktop and smoothly
 
 Requires Windows 10 version 1607 or newer on x64, including Windows 11.
 
+![Drag-stack animation](https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/268b34cd51db8678c7a801d44c8436ef77455f79/assets/drag-stack-demo.gif)
+
+*Selected icons gather into a stack while dragging and spread into their new positions after dropping.*
+
 ![Demo](https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/ce57ace13075e6360b75959a301553bb6703e25b/assets/ripple-demo-short.gif)
 
 *Ripple appearance and hiding from the top-left and bottom-right corners of a desktop filled with neutral Windows icons.*
@@ -61,7 +65,8 @@ The desktop icon list remains the native Explorer control and handles clicks, se
 - **Ripple minimum scale (%)** - smallest icon scale (10-100, default 55).
 - **Left clicks to show** - single or double, default single.
 - **Reveal on desktop activation** - reveal on Win+D, the taskbar Show desktop button, and minimizing the last window (default enabled).
-- **Dragging and sorting animation** - lift, gather and spread selected icons during dragging; fade and shrink icons out and back in when sorting (default disabled). Uses **Animation duration** and **Ripple spread**.
+- **Use native Refresh layout** - let Explorer choose icon positions during Refresh (default disabled). With this off, the mod preserves manually arranged positions and gaps when the same unchanged items are present.
+- **Animate icon dragging and sorting** - lift, gather and spread selected icons during dragging; fade and shrink icons out and back in when sorting (default disabled). Uses **Animation duration** and **Ripple spread**.
 
 ## Credits
 
@@ -103,6 +108,9 @@ The desktop icon list remains the native Explorer control and handles clicks, se
 - showOnDesktopActivation: true
   $name: Reveal on desktop activation
   $description: "Reveal icons on Win+D, the taskbar Show desktop button, or minimizing the last window. Windows actions still work when disabled. Click, drag and keyboard reveal remain independent."
+- nativeRefreshLayout: false
+  $name: Use native Refresh layout
+  $description: "Let Explorer choose icon positions during Refresh instead of preserving manually arranged positions and gaps."
 - dragStackAnimation: false
   $name: Animate icon dragging and sorting
   $description: "Selected groups gather on press. One icon gathers after a 150 ms hold; dragging any icon starts immediately. Desktop sorting fades labels and shrinks icons, then restores them in their native new places. Short clicks and opening stay native. Uses the animation duration and Ripple spread."
@@ -1189,7 +1197,6 @@ static constexpr UINT_PTR kTimerAnimation = 0x53444902;
 static constexpr UINT_PTR kTimerCompositionRecovery = 0x53444904;
 static constexpr UINT_PTR kTimerDragStack = 0x53444905;
 static constexpr UINT_PTR kTimerDragHandoff = 0x53444906;
-static constexpr UINT_PTR kTimerNativeThemeRefresh = 0x53444907;
 static constexpr UINT_PTR kTimerSingleDragHold = 0x53444908;
 static constexpr UINT_PTR kTimerSortAnimation = 0x53444909;
 static constexpr UINT_PTR kTimerRefreshLayout = 0x5344490B;
@@ -1234,7 +1241,6 @@ static UINT g_msgWarmComposition = 0;
 static UINT g_msgMouseActivationOrigin = 0;
 static UINT g_msgWarmDragStack = 0;
 static UINT g_msgCheckDragHandoff = 0;
-static UINT g_msgRefreshNativeThemeHooks = 0;
 
 struct Settings {
     std::atomic<bool> autoHideEnabled{true};
@@ -1246,6 +1252,7 @@ struct Settings {
     std::atomic<unsigned> effectRevision{0};
     std::atomic<bool> doubleClickToShow{false};
     std::atomic<bool> showOnDesktopActivation{true};
+    std::atomic<bool> preserveRefreshLayout{true};
     std::atomic<bool> dragStackAnimation{false};
 } g_settings;
 
@@ -1257,6 +1264,52 @@ enum class IconState {
 };
 
 #include <memory>
+// Internal implementation: mod-lifetime.h
+#include <windows.h>
+#include <atomic>
+
+// Hooks can remain on a caller's stack across an OLE or Shell modal loop.
+// The host first closes registration, removes hooks, detaches callbacks, and
+// only then waits for their complete unwind, including owner-thread cleanup.
+namespace ModLifetime {
+inline std::atomic<unsigned> calls{0};
+inline std::atomic<bool> stopping{false};
+inline SRWLOCK registrationLock = SRWLOCK_INIT;
+
+class CallScope final {
+public:
+    CallScope() noexcept { calls.fetch_add(1, std::memory_order_acq_rel); }
+    ~CallScope() { calls.fetch_sub(1, std::memory_order_acq_rel); }
+    CallScope(const CallScope&) = delete;
+    CallScope& operator=(const CallScope&) = delete;
+};
+
+inline bool IsStopping() noexcept { return stopping.load(std::memory_order_acquire); }
+
+// Hold only around the hook registration/application transaction itself.
+// Never hold this lock over COM, callbacks, a native original, or SendMessage.
+class Registration final {
+public:
+    Registration() noexcept { AcquireSRWLockExclusive(&registrationLock); }
+    ~Registration() { ReleaseSRWLockExclusive(&registrationLock); }
+    bool Allowed() const noexcept { return !IsStopping(); }
+    Registration(const Registration&) = delete;
+    Registration& operator=(const Registration&) = delete;
+};
+
+inline void StopRegistration() noexcept {
+    Registration registration;
+    stopping.store(true, std::memory_order_release);
+}
+
+// Call after all external callbacks/subclasses are detached and function
+// hooks are removed. UI threads never wait here or on the unloading thread.
+inline void WaitForCalls() noexcept {
+    while (calls.load(std::memory_order_acquire)) Sleep(10);
+}
+} // namespace ModLifetime
+// End internal implementation: mod-lifetime.h
+
 // Internal implementation: desktop-item-identity.h
 #include <windows.h>
 #include <commctrl.h>
@@ -1682,8 +1735,8 @@ public:
     }
 
     // Restore an authenticated complete layout, preserving native selection,
-    // focused item, view focus and sort. This is a positional write, not a
-    // persistence operation. The owner must cancel on new user input/view changes.
+    // focused item, view focus and sort. Explorer can persist these positional
+    // writes just like a user's move. Cancel on new user input/view changes.
     HRESULT RestoreSavedPositions(HWND list, const std::vector<Saved>& saved,
             const std::vector<Resolved>& resolved,
             bool (*stillCurrent)(void*) noexcept, void* context,
@@ -2654,6 +2707,7 @@ public:
     }
     bool Installed() const noexcept { return m_installed.load(std::memory_order_acquire); }
     HRESULT Install(const Callbacks& callbacks, const Hooks& hooks, bool applyNow = true) noexcept {
+        if (ModLifetime::IsStopping()) return E_ABORT;
         if (!callbacks.sessionActive || !callbacks.begin || !callbacks.feedback || !callbacks.end ||
             !hooks.set || !hooks.apply) return E_INVALIDARG;
         const DWORD thread = GetCurrentThreadId();
@@ -2670,6 +2724,8 @@ public:
         const HMODULE ole = GetModuleHandleW(L"ole32.dll");
         const auto target = ole ? GetProcAddress(ole, "DoDragDrop") : nullptr;
         if (!target) return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
+        ModLifetime::Registration registration;
+        if (!registration.Allowed()) return E_ABORT;
         m_thread = thread;
         m_callbacks = callbacks;
         m_hooks = hooks;
@@ -2704,6 +2760,7 @@ public:
     }
 private:
     static Controller* Active() noexcept {
+        if (ModLifetime::IsStopping()) return nullptr;
         if (s_thread.load(std::memory_order_acquire) != GetCurrentThreadId()) return nullptr;
         Controller* owner = s_owner.load(std::memory_order_acquire);
         if (!owner || owner->m_thread != GetCurrentThreadId() || !owner->Installed() ||
@@ -2711,7 +2768,7 @@ private:
         return owner;
     }
     static bool Current(const Frame& frame) noexcept {
-        return frame.observing && frame.owner && s_owner.load(std::memory_order_acquire) == frame.owner &&
+        return !ModLifetime::IsStopping() && frame.observing && frame.owner && s_owner.load(std::memory_order_acquire) == frame.owner &&
             frame.owner->m_enabled.load(std::memory_order_acquire);
     }
     static bool Session(Frame& frame) noexcept {
@@ -2744,6 +2801,8 @@ private:
         ++diagnostics.methodHookAttempts;
         bool queued = false;
         try {
+            ModLifetime::Registration registration;
+            if (!registration.Allowed()) { slot.state = SlotState::Failed; return false; }
             queued = m_hooks.set(target, s_detours[index], reinterpret_cast<void**>(&slot.original));
             if (queued && slot.original) {
                 ++diagnostics.applyCount;
@@ -2756,6 +2815,7 @@ private:
     }
     static HRESULT WINAPI HookDoDragDrop(IDataObject* data, IDropSource* source,
                                          DWORD allowed, DWORD* effect) {
+        ModLifetime::CallScope call;
         // Even an unrelated/reentrant native drag shadows the enclosing frame.
         // No active frame or callback is published while hook application runs.
         Frame frame{};
@@ -2808,6 +2868,7 @@ private:
     }
     template<size_t Index>
     static HRESULT STDMETHODCALLTYPE HookGiveFeedback(IDropSource* source, DWORD effect) {
+        ModLifetime::CallScope call;
         // Read the engine-managed output afresh: another mod can refresh the
         // hook chain after our initial Apply. Storage lasts until host unhook.
         const Feedback original = s_slots[Index].original;
@@ -2931,6 +2992,7 @@ public:
     bool Installed() const noexcept { return m_installed.load(std::memory_order_acquire); }
     UINT DragImageMessage() const noexcept { return m_message; }
     HRESULT Install(const Callbacks& callbacks, const Hooks& hooks, bool applyNow = true) noexcept {
+        if (ModLifetime::IsStopping()) return E_ABORT;
         if (!callbacks.eligible || !callbacks.initialized || !hooks.set || (applyNow && !hooks.apply)) return E_INVALIDARG;
         const DWORD thread = GetCurrentThreadId();
         if (m_thread && m_thread != thread) return RPC_E_WRONG_THREAD;
@@ -2948,6 +3010,8 @@ public:
         if (!bitmap || !window || bitmap == window) return E_UNEXPECTED;
         m_message = RegisterWindowMessageW(DI_GETDRAGIMAGE);
         if (!m_message) return E_FAIL;
+        ModLifetime::Registration registration;
+        if (!registration.Allowed()) return E_ABORT;
         m_thread = thread; m_callbacks = callbacks; m_attempted = true;
         s_thread.store(thread, std::memory_order_release);
         s_owner.store(this, std::memory_order_release);
@@ -2966,6 +3030,7 @@ public:
     // the actual original image, not a recapture, through its original helper.
     HRESULT RestoreForThread() noexcept {
         if (m_thread != GetCurrentThreadId()) return m_thread ? RPC_E_WRONG_THREAD : E_UNEXPECTED;
+        if (ModLifetime::IsStopping()) return ForgetForThread();
         Invalidate(Cleanup::Restore);
         return Restore(Take(m_rollback));
     }
@@ -2980,6 +3045,14 @@ public:
         if (m_thread != GetCurrentThreadId()) return;
         RestoreForThread();
         m_enabled.store(false, std::memory_order_release);
+    }
+    // Called on the owner thread during unload. Active native initializer
+    // frames can return after Windhawk removes their original trampolines.
+    // Their retained rollback must be discarded, never restored on unwind.
+    void BeginShutdownForThread() noexcept {
+        if (m_thread != GetCurrentThreadId()) return;
+        m_enabled.store(false, std::memory_order_release);
+        ForgetForThread();
     }
 private:
     void Invalidate(Cleanup cleanup) noexcept {
@@ -3011,6 +3084,7 @@ private:
     }
     static HRESULT Restore(Rollback saved) noexcept {
         if (!saved.image.hbmpDragImage) return S_FALSE;
+        if (ModLifetime::IsStopping()) return Discard(saved);
         Guard guard;
         ++diagnostics.restores;
         // State was cleared before native code can reenter. The same native
@@ -3047,13 +3121,14 @@ public:
     }
 private:
     static Controller* Active() noexcept {
+        if (ModLifetime::IsStopping()) return nullptr;
         if (s_thread.load(std::memory_order_acquire) != GetCurrentThreadId()) return nullptr;
         Controller* owner = s_owner.load(std::memory_order_acquire);
         if (!owner || !owner->Installed() || !owner->m_enabled.load(std::memory_order_acquire)) return nullptr;
         return owner;
     }
     static bool Current(const Frame& frame) noexcept {
-        return frame.eligible && frame.owner && s_owner.load(std::memory_order_acquire) == frame.owner &&
+        return !ModLifetime::IsStopping() && frame.eligible && frame.owner && s_owner.load(std::memory_order_acquire) == frame.owner &&
             frame.owner->m_epoch == frame.epoch && frame.owner->m_enabled.load(std::memory_order_acquire);
     }
     static void Authenticate(Frame& frame) noexcept {
@@ -3121,7 +3196,7 @@ private:
             retained.dsBm.bmHeight == frame.transparentSize.cy && retained.dsBm.bmPlanes == 1 && retained.dsBm.bmBitsPixel == 32)
             DeleteObject(frame.transparent);
         Rollback saved = Take(frame.held);
-        if (frame.cleanup == Cleanup::Forget) Discard(saved);
+        if (ModLifetime::IsStopping() || frame.cleanup == Cleanup::Forget) Discard(saved);
         else if (frame.cleanup == Cleanup::Restore || !Current(frame)) Restore(saved);
         else frame.owner->m_rollback = saved;
     }
@@ -3138,6 +3213,7 @@ private:
         ++diagnostics.sequence;
     }
     static HRESULT STDMETHODCALLTYPE HookBitmap(IDragSourceHelper* helper, SHDRAGIMAGE* image, IDataObject* data) {
+        ModLifetime::CallScope call;
         Frame frame{}; frame.helper = helper; frame.data = data;
         FrameScope scope(frame);
         const DWORD error = GetLastError();
@@ -3157,6 +3233,7 @@ private:
         return result;
     }
     static HRESULT STDMETHODCALLTYPE HookWindow(IDragSourceHelper* helper, HWND window, POINT* point, IDataObject* data) {
+        ModLifetime::CallScope call;
         Frame frame{}; frame.helper = helper; frame.window = window; frame.data = data;
         FrameScope scope(frame);
         const DWORD error = GetLastError();
@@ -3420,6 +3497,13 @@ inline void Observe(UINT kind, HDC dc, int part, int state, const RECT* rect) {
     if (kind == 1) ++d.rawTheme;
     else if (kind == 2) ++d.rawThemeEx;
     else ++d.rawFocus;
+#ifndef SMOOTH_DESKTOP_TESTING
+    // These counts are evidence for EmptySelection, rather than telemetry.
+    // The full call log and its GDI queries are only needed by test builds.
+    (void)dc; (void)part; (void)state; (void)rect;
+    SetLastError(error);
+    return;
+#else
     Call call;
     call.kind = kind; call.part = static_cast<UINT>(part); call.state = static_cast<UINT>(state);
     call.dc = reinterpret_cast<ULONG_PTR>(dc); call.objectType = GetObjectType(dc);
@@ -3449,6 +3533,7 @@ inline void Observe(UINT kind, HDC dc, int part, int state, const RECT* rect) {
     else ++d.overflow;
     d.last = call;
     SetLastError(error);
+#endif
 }
 inline void ObserveItem(int index, UINT state, const RECT& rect) {
     if (!current.target) return;
@@ -3513,6 +3598,121 @@ template<class Draw> auto Redirect(HDC source, Draw&& draw) {
 }
 } // namespace NativeSelectionCapture
 // End internal implementation: native-selection-capture.h
+// Internal implementation: native-selection-theme.h
+#include <windows.h>
+#include <array>
+#include <cstring>
+#include <utility>
+
+// The native ListView theme helper is upstream of the complete public theme
+// hook chain. Unlike hooking only DrawThemeBackground, this boundary also
+// covers a later hook which completely handles that API without forwarding it.
+// This adapter never modifies the item selection or another mod's state.
+namespace NativeSelectionTheme {
+inline bool Read(const void* source, void* destination, SIZE_T length) {
+    SIZE_T read = 0;
+    return source && ReadProcessMemory(GetCurrentProcess(), source, destination,
+                                      length, &read) && read == length;
+}
+
+// Before installing the symbol hook, require the x64 ABI used by this adapter.
+// Resolve CLVThemesManager::DrawCustomTheme(LVDRAWITEM*) by its exact symbol,
+// never by scanning a module for this byte sequence. Unsupported layouts keep
+// the normal theme hooks and simply cannot use this additional capture path.
+inline bool ValidateLayout(void* address) {
+#ifdef _WIN64
+    DWORD64 image = 0;
+    const auto* entry = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(address),
+                                              &image, nullptr);
+    if (!entry || image + entry->BeginAddress != reinterpret_cast<DWORD64>(address))
+        return false;
+    const SIZE_T length = entry->EndAddress - entry->BeginAddress;
+    std::array<BYTE, 1024> code{};
+    if (length < 64 || length > code.size() || !Read(address, code.data(), length))
+        return false;
+    // RDI receives the LVDRAWITEM pointer; the theme helper subsequently loads
+    // its rectangle at +0x60 and its HDC at +0x58 before its imported theme call.
+    constexpr BYTE argument[] = {0x48, 0x8B, 0xFA}; // mov rdi,rdx
+    constexpr BYTE bounds[] = {0x48, 0x8D, 0x57, 0x60}; // lea rdx,[rdi+60h]
+    constexpr BYTE draw[] = {0x48, 0x8B, 0x57, 0x58, 0x48, 0xFF, 0x15};
+    const auto locate = [&](const auto& pattern) {
+        SIZE_T result = code.size();
+        for (SIZE_T i = 0; i + sizeof(pattern) <= length; ++i) {
+            if (std::memcmp(code.data() + i, pattern, sizeof(pattern)) != 0) continue;
+            if (result != code.size()) return code.size(); // ambiguous body
+            result = i;
+        }
+        return result;
+    };
+    const auto argumentAt = locate(argument), boundsAt = locate(bounds), drawAt = locate(draw);
+    return argumentAt < 40 && argumentAt < boundsAt && boundsAt < drawAt &&
+        drawAt < length && drawAt - boundsAt < 64;
+#else
+    (void)address;
+    return false;
+#endif
+}
+
+struct ItemFields {
+    HDC dc = nullptr;
+    RECT bounds{};
+    int item = -1;
+};
+inline bool Authenticate(void* record, ItemFields& fields) {
+    const auto& context = NativeSelectionCapture::current;
+    if (!context.target || context.redirecting || !context.target->nativeSelectedItem ||
+        context.itemIndex < 0 || context.itemIndex != context.target->requestedItem ||
+        !context.itemDC || !record) return false;
+    std::array<BYTE, 0x78> snapshot{};
+    if (!Read(record, snapshot.data(), snapshot.size())) return false;
+    std::memcpy(&fields.dc, snapshot.data() + 0x58, sizeof(fields.dc));
+    std::memcpy(&fields.bounds, snapshot.data() + 0x60, sizeof(fields.bounds));
+    std::memcpy(&fields.item, snapshot.data() + 0x70, sizeof(fields.item));
+    if (fields.dc != context.itemDC || fields.item != context.itemIndex ||
+        !NativeSelectionCapture::Bounded(fields.dc, &fields.bounds)) return false;
+    // Only the native helper's stack-owned, writable paint record is changed.
+    // Reject guarded/read-only/multi-region memory before accessing its field.
+    MEMORY_BASIC_INFORMATION memory{};
+    if (VirtualQuery(record, &memory, sizeof(memory)) != sizeof(memory) ||
+        memory.State != MEM_COMMIT || (memory.Protect & (PAGE_GUARD | PAGE_NOACCESS)) ||
+        !(memory.Protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+        return false;
+    const auto start = reinterpret_cast<ULONG_PTR>(record);
+    const auto region = reinterpret_cast<ULONG_PTR>(memory.BaseAddress);
+    return start >= region && start - region <= memory.RegionSize &&
+        snapshot.size() <= memory.RegionSize - (start - region) &&
+        (start + 0x58) % alignof(HDC) == 0;
+}
+
+// The caller must only invoke this adapter from the successfully validated
+// native helper hook, and pass an original callback which calls that helper
+// exactly once with its original this pointer and original paint-record pointer.
+template<class Draw> int Capture(void* record, Draw&& original) {
+    const DWORD incomingError = GetLastError();
+    ItemFields fields;
+    if (!Authenticate(record, fields)) {
+        SetLastError(incomingError);
+        return original();
+    }
+    auto* const target = NativeSelectionCapture::current.target;
+    SetLastError(incomingError);
+    return NativeSelectionCapture::Redirect(fields.dc, [&](HDC destination) {
+        // Change only HDC. In particular, keep the helper's output flags in
+        // LVDRAWITEM intact; copying the full opaque record would lose them.
+        auto* const slot = reinterpret_cast<HDC*>(static_cast<BYTE*>(record) + 0x58);
+        struct Restore {
+            HDC* slot;
+            HDC previous;
+            ~Restore() { *slot = previous; }
+        } restore{slot, fields.dc};
+        *slot = destination;
+        const int painted = original();
+        if (painted && destination == target->atlas) ++target->themePaints;
+        return painted;
+    });
+}
+} // namespace NativeSelectionTheme
+// End internal implementation: native-selection-theme.h
 
 struct DragStackSession {
     DragStackOverlay overlay;
@@ -3557,8 +3757,8 @@ struct DragStackSession {
     HRESULT lastError = S_OK;
 #endif
 };
-static NativeDragSource::Controller g_nativeDragSource;
-static NativeDragImageInit::Controller g_nativeDragImageInit;
+[[clang::no_destroy]] static NativeDragSource::Controller g_nativeDragSource;
+[[clang::no_destroy]] static NativeDragImageInit::Controller g_nativeDragImageInit;
 
 // Internal implementation: native-sort-observer.h
 #include <windows.h>
@@ -3668,6 +3868,7 @@ public:
     // returns normally; Main validates the resulting identity/layout itself.
     template<class Original>
     LRESULT ObserveCommand(IUnknown* view, Original&& original) {
+        ModLifetime::CallScope call;
         ++diagnostics.rawCommand;
         Frame frame{};
         FrameScope scope(frame);
@@ -3699,6 +3900,7 @@ private:
     }
     HRESULT InstallAlias(IUnknown* view, size_t method, Route route, const Callbacks& callbacks,
                          const Hooks& hooks, bool applyNow) noexcept {
+        if (ModLifetime::IsStopping()) return E_ABORT;
         if (!view || !callbacks.owns || !callbacks.before || !callbacks.after || !hooks.set ||
             (applyNow && !hooks.apply)) return E_INVALIDARG;
         const DWORD thread = GetCurrentThreadId();
@@ -3713,6 +3915,8 @@ private:
         for (const auto& slot : s_slots) if (slot.target == target && slot.route != route) {
             ++diagnostics.crossABIRejected; return E_NOINTERFACE;
         }
+        ModLifetime::Registration registration;
+        if (!registration.Allowed()) return E_ABORT;
         m_thread = thread; m_callbacks = callbacks;
         s_thread.store(thread, std::memory_order_release); s_owner.store(this, std::memory_order_release);
         for (const auto& slot : s_slots) if (slot.target == target) {
@@ -3741,12 +3945,13 @@ private:
         return result;
     }
     static Controller* Active() noexcept {
+        if (ModLifetime::IsStopping()) return nullptr;
         if (s_thread.load(std::memory_order_acquire) != GetCurrentThreadId()) return nullptr;
         Controller* owner = s_owner.load(std::memory_order_acquire);
         return owner && owner->m_enabled.load(std::memory_order_acquire) ? owner : nullptr;
     }
     static bool Current(const Frame& frame) noexcept {
-        return frame.owner && !frame.canceled && s_owner.load(std::memory_order_acquire) == frame.owner &&
+        return !ModLifetime::IsStopping() && frame.owner && !frame.canceled && s_owner.load(std::memory_order_acquire) == frame.owner &&
             frame.owner->m_epoch == frame.epoch && frame.owner->m_enabled.load(std::memory_order_acquire);
     }
     static bool Owns(const Callbacks& callbacks, IUnknown* view) noexcept {
@@ -3793,6 +3998,7 @@ private:
     }
     template<size_t Index>
     static HRESULT STDMETHODCALLTYPE HookSort(IFolderView2* view, const SORTCOLUMN* columns, int count) {
+        ModLifetime::CallScope call;
         ++diagnostics.rawModern;
         Frame frame{};
         FrameScope scope(frame); // every nested/foreign call shadows outer observation
@@ -3808,6 +4014,7 @@ private:
     }
     template<size_t Index>
     static HRESULT STDMETHODCALLTYPE HookRearrange(IShellFolderView* view, LPARAM parameter) {
+        ModLifetime::CallScope call;
         ++diagnostics.rawLegacy;
         Frame frame{};
         FrameScope scope(frame);
@@ -3840,7 +4047,7 @@ private:
 };
 } // namespace NativeSortObserver
 // End internal implementation: native-sort-observer.h
-static NativeSortObserver::Controller g_nativeSortObserver;
+[[clang::no_destroy]] static NativeSortObserver::Controller g_nativeSortObserver;
 // Internal implementation: native-sort-menu.h
 #include <windows.h>
 #include <shlobj.h>
@@ -4058,6 +4265,11 @@ enum RefreshRepairBlock : UINT {
 };
 
 struct DesktopState {
+    DWORD ownerThreadId = 0;
+    // A native call can pump uninit inside an outer subclass callback. Keep
+    // the slot and all owning members until its last owner-thread frame exits.
+    UINT callbackDepth = 0;
+    bool uninitPending = false, uninitFinalizing = false;
     UINT sortNativeCallDepth = 0;
     Microsoft::WRL::ComPtr<IShellFolderView> sortLegacyView;
     HRESULT sortLegacyQueryResult = E_PENDING;
@@ -4227,8 +4439,23 @@ struct DesktopState {
 
 // All DesktopState entries are created, changed and read on the desktop
 // window's own thread. Only the desktop SHELLDLL_DefView is ever subclassed.
-static DesktopState g_states[4]{};
+[[clang::no_destroy]] static DesktopState g_states[4]{};
 static int g_stateCount = 0;
+static void FinishPendingDesktopUninit(DesktopState* state);
+class DesktopCallbackScope final {
+    DesktopState* state;
+public:
+    explicit DesktopCallbackScope(DesktopState* value) : state(value) {
+        if (state) ++state->callbackDepth;
+    }
+    ~DesktopCallbackScope() {
+        if (!state) return;
+        const DWORD error = GetLastError();
+        --state->callbackDepth;
+        FinishPendingDesktopUninit(state);
+        SetLastError(error);
+    }
+};
 static std::atomic<ULONGLONG> g_refreshLayoutInputSerial{0};
 // Foreign input-root threads read only this mask, never DesktopState.
 static std::atomic<UINT> g_refreshInputGuardMask{0};
@@ -4254,8 +4481,12 @@ struct RootRefreshNativePermit {
     HWND root, shell;
     WPARAM command;
     bool available = true;
+    bool publicFallback = false;
 };
 static thread_local RootRefreshNativePermit* tl_rootRefreshNativePermit = nullptr;
+// Monotonic revocation prevents nested input/native calls from borrowing an
+// outer fresh-press repair permission, even after those calls have returned.
+static thread_local ULONGLONG tl_refreshPressRepairGeneration = 0;
 static bool IsRefreshLayoutInput(UINT message) {
     return message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ||
         message == WM_RBUTTONDOWN || message == WM_RBUTTONDBLCLK ||
@@ -4378,13 +4609,15 @@ static DesktopState* FindStateByList(HWND list) {
 }
 
 static DesktopState* GetOrCreateState(HWND shell) {
+    if (ModLifetime::IsStopping()) return nullptr;
     if (auto* existing = FindStateByShell(shell))
         return existing;
 
     // Reuse a slot whose DefView has been destroyed.
     DesktopState* state = nullptr;
     for (int i = 0; i < g_stateCount; ++i) {
-        if (!g_states[i].shell && !g_states[i].sortNativeCallDepth &&
+        if (!g_states[i].shell && !g_states[i].callbackDepth && !g_states[i].uninitPending &&
+            !g_states[i].sortNativeCallDepth &&
             (!g_states[i].dragStack || !g_states[i].dragStack->nativeDepth)) {
             state = &g_states[i];
             break;
@@ -4399,6 +4632,7 @@ static DesktopState* GetOrCreateState(HWND shell) {
 
     *state = {};
     state->shell = shell;
+    state->ownerThreadId = GetCurrentThreadId();
     return state;
 }
 
@@ -4479,17 +4713,18 @@ static void LoadSettings() {
     const int oldSpread = g_settings.rippleSpread;
     const int oldScale = g_settings.minScale;
     const int oldDuration = g_settings.animationDuration;
-    const wchar_t* effect = Wh_GetStringSetting(L"effect");
-    g_settings.ripple = effect && wcscmp(effect, L"ripple") == 0;
-    Wh_FreeStringSetting(effect);
+    const auto effect = WindhawkUtils::StringSetting::make(L"effect");
+    g_settings.ripple = wcscmp(effect, L"ripple") == 0;
     int spread = Wh_GetIntSetting(L"rippleSpread");
     int scale = Wh_GetIntSetting(L"minScale");
     g_settings.rippleSpread = spread < 0 ? 0 : spread > 1500 ? 1500 : spread;
     g_settings.minScale = scale < 10 ? 10 : scale > 100 ? 100 : scale;
-    const wchar_t* clicks = Wh_GetStringSetting(L"clicksToShow");
-    g_settings.doubleClickToShow = clicks && wcscmp(clicks, L"double") == 0;
-    Wh_FreeStringSetting(clicks);
+    const auto clicks = WindhawkUtils::StringSetting::make(L"clicksToShow");
+    g_settings.doubleClickToShow = wcscmp(clicks, L"double") == 0;
     g_settings.showOnDesktopActivation = Wh_GetIntSetting(L"showOnDesktopActivation") != 0;
+    // Missing new setting is zero on an existing installation. Keep its
+    // established protection enabled without adding or rewriting saved values.
+    g_settings.preserveRefreshLayout = Wh_GetIntSetting(L"nativeRefreshLayout") == 0;
     g_settings.dragStackAnimation = Wh_GetIntSetting(L"dragStackAnimation") != 0;
     g_settings.autoHideEnabled =
         Wh_GetIntSetting(L"autoHideEnabled") != 0;
@@ -4748,9 +4983,6 @@ static DrawThemeBackground_t g_DrawThemeBackground = nullptr;
 using DrawThemeBackgroundEx_t = decltype(&DrawThemeBackgroundEx);
 static DrawThemeBackgroundEx_t g_DrawThemeBackgroundEx = nullptr;
 static bool g_themeBackgroundHookRegistered = false, g_themeBackgroundExHookRegistered = false;
-static std::atomic<bool> g_nativeThemeRefreshPending{false}, g_nativeThemeRefreshRunning{false};
-static std::atomic<bool> g_nativeThemeRefreshFailed{false};
-static UINT g_themeHookRefreshCount = 0;
 using DrawFocusRect_t = decltype(&DrawFocusRect);
 static DrawFocusRect_t g_DrawFocusRect = nullptr;
 
@@ -5075,6 +5307,40 @@ static BOOL WINAPI HookDrawFocusRect(HDC hdc, const RECT* rect) {
     return g_DrawFocusRect(hdc, rect);
 }
 
+using NativeSelectionTheme_t = int(__fastcall*)(void*, void*);
+static NativeSelectionTheme_t g_NativeSelectionTheme = nullptr;
+static HMODULE g_selectionThemeModule = nullptr;
+static int __fastcall HookNativeSelectionTheme(void* self, void* item) {
+    ModLifetime::CallScope call;
+    if (g_unloading) return g_NativeSelectionTheme(self, item);
+    return NativeSelectionTheme::Capture(item, [&] { return g_NativeSelectionTheme(self, item); });
+}
+static bool InstallNativeSelectionTheme(HMODULE module) {
+    if (!module || g_unloading) return false;
+    if (g_selectionThemeModule == module) return g_NativeSelectionTheme != nullptr;
+    g_selectionThemeModule = module; // Optional lookup once per owning comctl32.
+    const DWORD error = GetLastError();
+    NativeSelectionTheme_t resolved = nullptr;
+    const WindhawkUtils::SYMBOL_HOOK comctl32DllHooks[] = {{
+        {L"?DrawCustomTheme@CLVThemesManager@@QEAAHPEAULVDRAWITEM@@@Z"}, &resolved, nullptr, true}};
+    // The decorated x64 signature is deliberate: this optional adapter needs
+    // that exact opaque-record ABI and avoids undecorating unrelated symbols.
+    const WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options), nullptr, TRUE, nullptr};
+    // Resolve only: validate the opaque native layout before registering any
+    // detour, then use permanent original-function storage for that detour.
+    WindhawkUtils::HookSymbols(module, comctl32DllHooks, ARRAYSIZE(comctl32DllHooks), &options);
+    void* address = reinterpret_cast<void*>(resolved);
+    bool hooked = false;
+    if (address && NativeSelectionTheme::ValidateLayout(address)) {
+        ModLifetime::Registration registration;
+        if (registration.Allowed()) hooked = WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<NativeSelectionTheme_t>(address), HookNativeSelectionTheme, &g_NativeSelectionTheme);
+    }
+    Wh_Log(L"Native ListView selection capture: %s", hooked ? L"validated" : L"public-theme path only");
+    SetLastError(error);
+    return hooked;
+}
+
 // Hook the comctl32 that actually owns SysListView32 (the v6 side-by-side
 // copy), not whichever comctl32 this DLL happens to be linked against.
 static bool HookComctl32For(HWND list, bool applyNow) {
@@ -5098,6 +5364,9 @@ static bool HookComctl32For(HWND list, bool applyNow) {
     auto drawShadow = reinterpret_cast<DrawShadowText_t>(
         GetProcAddress(comctl, "DrawShadowText"));
 
+    InstallNativeSelectionTheme(comctl);
+    ModLifetime::Registration registration;
+    if (!registration.Allowed()) return false;
     bool any = false;
     if (drawIndirect &&
         WindhawkUtils::SetFunctionHook(
@@ -5195,7 +5464,7 @@ static void ArmCompositionRecovery(DesktopState* state) {
 }
 
 static void StopComposition(DesktopState* state, bool preserveRecovery = false) {
-    CancelDeferredRefresh(state);
+    if (g_unloading) CancelDeferredRefresh(state);
     CancelRefreshLayout(state, E_ABORT, false, false);
     if (state->shell) KillTimer(state->shell, kTimerNativeFullCapture);
     state->nativeFullCaptureUntil = 0;
@@ -6200,6 +6469,7 @@ static void CALLBACK ForegroundWinEventProc(
     LONG idChild,
     DWORD,
     DWORD) {
+    ModLifetime::CallScope call;
 
     if (g_unloading || event != EVENT_SYSTEM_FOREGROUND)
         return;
@@ -6208,6 +6478,7 @@ static void CALLBACK ForegroundWinEventProc(
     // hook, which is the desktop thread.
     for (int i = 0; i < g_stateCount; ++i) {
         if (g_states[i].shell && g_states[i].foregroundHook == hook) {
+            DesktopCallbackScope desktop(&g_states[i]);
             OnForegroundChanged(&g_states[i], hwnd);
             break;
         }
@@ -6297,6 +6568,7 @@ static void ProbeClassicDragImage(IDropTarget* self, UINT type) {
 #endif
 static HRESULT STDMETHODCALLTYPE HookDropTargetDragOver(IDropTarget* self, DWORD keys,
         POINTL point, DWORD* effect) {
+    ModLifetime::CallScope call;
     const HRESULT result = g_DropTargetDragOver(self, keys, point, effect);
     if (SUCCEEDED(result) && !g_unloading && self == g_desktopDropTarget.load())
         DragStackMoveCallback(nullptr, POINT{point.x, point.y});
@@ -6318,6 +6590,7 @@ static void NotifyDesktopDrag(IDropTarget* self, UINT msg) {
 static HRESULT STDMETHODCALLTYPE HookDropTargetDragEnter(
     IDropTarget* self, IDataObject* data, DWORD keys, POINTL pt,
     DWORD* effect) {
+    ModLifetime::CallScope call;
     NotifyDesktopDrag(self, g_msgDragEnter);
     const HRESULT result = g_DropTargetDragEnter(self, data, keys, pt, effect);
     if (SUCCEEDED(result) && !g_unloading && self == g_desktopDropTarget.load()) {
@@ -6330,8 +6603,10 @@ static HRESULT STDMETHODCALLTYPE HookDropTargetDragEnter(
 }
 
 static HRESULT STDMETHODCALLTYPE HookDropTargetDragLeave(IDropTarget* self) {
+    ModLifetime::CallScope call;
     NotifyDesktopDrag(self, g_msgDragLeave);
     DesktopState* sourceState = !g_unloading && self == g_desktopDropTarget.load() ? DragStackTransaction() : nullptr;
+    DesktopCallbackScope desktop(sourceState);
     DragStackSession* source = sourceState ? sourceState->dragStack.get() : nullptr;
     if (source) {
         source->nativeDropInProgress = true;
@@ -6347,8 +6622,10 @@ static HRESULT STDMETHODCALLTYPE HookDropTargetDragLeave(IDropTarget* self) {
 static HRESULT STDMETHODCALLTYPE HookDropTargetDrop(
     IDropTarget* self, IDataObject* data, DWORD keys, POINTL pt,
     DWORD* effect) {
+    ModLifetime::CallScope call;
     NotifyDesktopDrag(self, g_msgDragLeave);
     DesktopState* sourceState = !g_unloading && self == g_desktopDropTarget.load() ? DragStackTransaction() : nullptr;
+    DesktopCallbackScope desktop(sourceState);
     DragStackSession* source = sourceState ? sourceState->dragStack.get() : nullptr;
     if (source) {
         source->nativeDropInProgress = true;
@@ -6426,6 +6703,8 @@ static void EnsureDropTargetHook(DesktopState* state, bool applyNow) {
     // DragOver, DragLeave, Drop.
     void** vtbl = *reinterpret_cast<void***>(target);
 
+    ModLifetime::Registration registration;
+    if (!registration.Allowed()) return;
     const bool ok =
         WindhawkUtils::SetFunctionHook(
             reinterpret_cast<DropTargetDragEnter_t>(vtbl[3]),
@@ -6453,60 +6732,9 @@ static void EnsureDropTargetHook(DesktopState* state, bool applyNow) {
     Wh_Log(L"Drop target hooks set");
 }
 
-static bool NativeThemeRefreshSafe() {
-    if (!g_initDone || tl_pendingDesktopPaintJob || tl_runningDesktopPaintJob) return false;
-    for (int i = 0; i < g_stateCount; ++i) {
-        const auto& state = g_states[i];
-        if (state.compositionPainting || state.sortNativeCallDepth || (state.dragStack &&
-            (state.dragStack->nativeDepth || state.dragStack->scene || state.dragStack->phase)) ||
-            (state.sortAnimation && (state.sortAnimation->sortCallDepth || state.sortAnimation->scene))) return false;
-    }
-    return true;
-}
 
-static void RefreshNativeThemeHooks(DesktopState* state) {
-    if (!state || !state->shell || !IsWindow(state->shell) || g_unloading ||
-        !g_nativeThemeRefreshPending || g_nativeThemeRefreshFailed) return;
-    bool expected = false;
-    if (!NativeThemeRefreshSafe() || !g_nativeThemeRefreshRunning.compare_exchange_strong(expected, true)) {
-        if (!SetTimer(state->shell, kTimerNativeThemeRefresh, 100, nullptr))
-            Wh_Log(L"Native theme hook refresh defer timer failed; request remains pending");
-        return;
-    }
-    struct Scope { ~Scope() { g_nativeThemeRefreshRunning = false; } } refresh;
-    KillTimer(state->shell, kTimerNativeThemeRefresh);
-    g_nativeThemeRefreshPending = false;
 
-    // Remove only this mod's two hooks. Preserve their original-function
-    // outputs, and reinstall only registrations whose removal was committed.
-    const bool removed = g_themeBackgroundHookRegistered &&
-        Wh_RemoveFunctionHook(reinterpret_cast<void*>(DrawThemeBackground));
-    const bool removedEx = g_themeBackgroundExHookRegistered &&
-        Wh_RemoveFunctionHook(reinterpret_cast<void*>(DrawThemeBackgroundEx));
-    if (!Wh_ApplyHookOperations()) {
-        g_nativeThemeRefreshFailed = true;
-        Wh_Log(L"Native theme hook refresh failed applying removals; automatic refresh stopped");
-        return;
-    }
-    if (removed) g_themeBackgroundHookRegistered = false;
-    if (removedEx) g_themeBackgroundExHookRegistered = false;
-    if (removed) g_themeBackgroundHookRegistered = WindhawkUtils::SetFunctionHook(
-        DrawThemeBackground, HookDrawThemeBackground, &g_DrawThemeBackground);
-    if (removedEx) g_themeBackgroundExHookRegistered = WindhawkUtils::SetFunctionHook(
-        DrawThemeBackgroundEx, HookDrawThemeBackgroundEx, &g_DrawThemeBackgroundEx);
-    const bool applied = Wh_ApplyHookOperations() != FALSE;
-    if (!removed || !removedEx || !g_themeBackgroundHookRegistered ||
-        !g_themeBackgroundExHookRegistered || !applied) {
-        g_nativeThemeRefreshFailed = true;
-        Wh_Log(L"Native theme hook refresh incomplete (remove=%d/%d set=%d/%d apply=%d); automatic refresh stopped",
-            removed, removedEx, g_themeBackgroundHookRegistered, g_themeBackgroundExHookRegistered, applied);
-        return;
-    }
-    ++g_themeHookRefreshCount;
-    Wh_Log(L"Native theme hooks refreshed after renderer initialization (count=%u)", g_themeHookRefreshCount);
-    if (g_nativeThemeRefreshPending)
-        PostMessageW(state->shell, g_msgRefreshNativeThemeHooks, 0, 0);
-}
+
 
 static void HandleTimer(
     DesktopState* state,
@@ -6520,11 +6748,7 @@ static void HandleTimer(
     if (timerId == kTimerRefreshLayout) { HandleRefreshLayoutTimer(state); return; }
     if (timerId == kTimerDeferredRefresh) { HandleDeferredRefreshTimer(state); return; }
     if (timerId == kTimerNativeFullCapture) { HandleNativeFullCaptureTimer(state); return; }
-    if (timerId == kTimerNativeThemeRefresh) {
-        KillTimer(state->shell, kTimerNativeThemeRefresh);
-        RefreshNativeThemeHooks(state);
-        return;
-    }
+
     if (timerId == kTimerDragStack) { HandleDragStackTimer(state); return; }
     if (timerId == kTimerDragHandoff) {
         KillTimer(state->shell, kTimerDragHandoff);
@@ -6636,9 +6860,22 @@ static void RecordLeftMouseActivation(DesktopState* state) {
 // foreign-root input observation uses the existing numeric/atomic guard only.
 static LRESULT CALLBACK DesktopInputRootSubclassProc(HWND hwnd, UINT message,
         WPARAM wParam, LPARAM lParam, DWORD_PTR reference) {
+    ModLifetime::CallScope call;
     if (g_unloading) return DefSubclassProc(hwnd, message, wParam, lParam);
     const bool escape = (message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && wParam == VK_ESCAPE;
     const HWND guardedShell = reinterpret_cast<HWND>(reference);
+    DesktopCallbackScope desktop(GetWindowThreadProcessId(guardedShell, nullptr) == GetCurrentThreadId()
+        ? FindStateByShell(guardedShell) : nullptr);
+    // A one-shot fallback stays on the original authenticated root route.
+    // It never reenters preservation or normalizes the original WM_COMMAND.
+    if (message == WM_COMMAND) {
+        auto* permit = tl_rootRefreshNativePermit;
+        if (permit && permit->available && permit->publicFallback && permit->root == hwnd &&
+                permit->shell == guardedShell && permit->command == wParam && !lParam) {
+            permit->available = false;
+            return DefSubclassProc(hwnd, message, wParam, lParam);
+        }
+    }
     if (message == g_msgExecuteNativeRootRefresh) {
         auto* permit = tl_rootRefreshNativePermit;
         if (!permit || !permit->available || permit->root != hwnd || permit->shell != guardedShell ||
@@ -7558,9 +7795,12 @@ static HRESULT BuildDragStackScene(DesktopState* state,
                 diagnostics.chromeCaptureItem = indices[i]; diagnostics.chromeCaptureNativeState = nativeState;
                 diagnostics.chromeCaptureBounds = item.bounds;
                 diagnostics.chromeCaptureStyle = nativeStyle;
+                diagnostics.chromeCaptureFocus = nativeFocus;
+#ifdef SMOOTH_DESKTOP_TESTING
                 diagnostics.chromeCaptureExtendedStyle = static_cast<UINT>(SendMessageW(state->list,
                     LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0));
-                diagnostics.chromeCaptureFocus = nativeFocus; diagnostics.chromeCaptureForeground = GetForegroundWindow();
+                diagnostics.chromeCaptureForeground = GetForegroundWindow();
+#endif
             }
             if (FAILED(hr)) return hr;
             const bool emptySelection = NativeSelectionCapture::EmptySelection(chrome, state->list, nativeFocus,
@@ -7933,7 +8173,10 @@ static bool ArmSortTimer(DesktopState* state, UINT delay) {
 struct SortNativeCallPin {
     DesktopState* state;
     explicit SortNativeCallPin(DesktopState* value) : state(value) { ++state->sortNativeCallDepth; }
-    ~SortNativeCallPin() { --state->sortNativeCallDepth; }
+    ~SortNativeCallPin() {
+        --state->sortNativeCallDepth;
+        FinishPendingDesktopUninit(state);
+    }
 };
 
 static void HandleNativeFullCaptureTimer(DesktopState* state) {
@@ -7954,6 +8197,7 @@ static void HandleNativeFullCaptureTimer(DesktopState* state) {
 
 static LRESULT ForwardNativeFullCaptureCommand(DesktopState* state, HWND shell, UINT message,
         WPARAM wParam, LPARAM lParam, HWND nativeRoot) {
+    ++tl_refreshPressRepairGeneration;
     SortNativeCallPin statePin(state);
     const HWND list = state->list;
     const DWORD incomingError = GetLastError();
@@ -7985,9 +8229,20 @@ static LRESULT ForwardNativeFullCaptureCommand(DesktopState* state, HWND shell, 
             explicit PermitScope(RootRefreshNativePermit& value) : permit(value) { tl_rootRefreshNativePermit = &permit; }
             ~PermitScope() { tl_rootRefreshNativePermit = permit.previous; }
         } permitScope(permit);
-        const LRESULT result = SendMessageW(nativeRoot, g_msgExecuteNativeRootRefresh, wParam, lParam);
-        const DWORD nativeError = GetLastError();
-        if (permit.available) CancelRefreshLayout(state, E_ABORT); // Ownership changed; no native command was authorized.
+        LRESULT result = SendMessageW(nativeRoot, g_msgExecuteNativeRootRefresh, wParam, lParam);
+        DWORD nativeError = GetLastError();
+        if (permit.available) {
+            CancelRefreshLayout(state, E_ABORT);
+            // The private permit was not consumed, so no native command ran.
+            // Retry the public route once while that exact root is still ours;
+            // the subclass consumes this permit before calling native code.
+            if (!g_unloading && RefreshNativeRootCurrent(state, nativeRoot)) {
+                permit.publicFallback = true;
+                SetLastError(incomingError);
+                result = SendMessageW(nativeRoot, WM_COMMAND, wParam, lParam);
+                nativeError = GetLastError();
+            }
+        }
         SetLastError(nativeError);
         return result;
     }
@@ -8154,6 +8409,7 @@ static bool IsActualRefreshMenuOpen(DesktopState* state) {
     return search.found != nullptr;
 }
 static void UpdateRefreshMenuPause(DesktopState* state, const std::shared_ptr<RefreshLayoutSession>& session) {
+    if (!state || !session || session->cancelled || state->refreshLayoutSession != session) return;
     const ULONGLONG now = GetTickCount64();
     if (IsActualRefreshMenuOpen(state)) {
         if (!session->menuPauseStarted) {
@@ -8198,7 +8454,42 @@ static UINT RefreshPhysicalButtons() {
             std::pair{VK_MBUTTON, MK_MBUTTON}, std::pair{VK_XBUTTON1, MK_XBUTTON1},
             std::pair{VK_XBUTTON2, MK_XBUTTON2}})
         if (GetAsyncKeyState(pair.first) & 0x8000) result |= pair.second;
+    // GetAsyncKeyState reports physical switches; WM_*BUTTON/MK_* use the
+    // logical roles. Keep drains in the same domain as the blocked messages.
+    if (GetSystemMetrics(SM_SWAPBUTTON)) {
+        const UINT primary = result & MK_LBUTTON, secondary = result & MK_RBUTTON;
+        result &= ~(MK_LBUTTON | MK_RBUTTON);
+        if (primary) result |= MK_RBUTTON;
+        if (secondary) result |= MK_LBUTTON;
+    }
     return result;
+}
+struct RefreshPressRepairPermit {
+    DesktopState* state;
+    const RefreshLayoutSession* session;
+    HWND shell, list;
+    ULONGLONG inputSerial, generation;
+    UINT button, expectedNativeDepth;
+};
+static thread_local const RefreshPressRepairPermit* tl_refreshPressRepairPermit = nullptr;
+static bool RefreshPressRepairCurrent(DesktopState* state,
+        const std::shared_ptr<RefreshLayoutSession>& session) {
+    const auto* permit = tl_refreshPressRepairPermit;
+    if (!permit || permit->state != state || permit->session != session.get() ||
+        permit->generation != tl_refreshPressRepairGeneration || permit->shell != state->shell ||
+        permit->list != state->list || state->refreshLayoutSession != session || session->cancelled ||
+        permit->inputSerial != session->inputSerial ||
+        permit->inputSerial != g_refreshLayoutInputSerial.load(std::memory_order_relaxed) ||
+        state->sortNativeCallDepth != permit->expectedNativeDepth ||
+        GetWindowThreadProcessId(state->shell, nullptr) != GetCurrentThreadId() ||
+        GetWindowThreadProcessId(state->list, nullptr) != GetCurrentThreadId() ||
+        state->ownedPress.active || state->nativePressReplay || state->nativeMarqueeHook ||
+        state->dragActive || state->nativeFullCaptureDepth || state->fullRefreshCommandDepth ||
+        (state->dragStack && state->dragStack->nativeDepth) || IsNativePressActive(state->list) ||
+        !permit->button || (permit->button & (permit->button-1)) ||
+        RefreshPhysicalButtons() != permit->button) return false;
+    const DWORD sendState = InSendMessageEx(nullptr);
+    return !(sendState & ISMEX_SEND) || (sendState & ISMEX_REPLIED);
 }
 static void RecordForeignRefreshDrop(HWND shell, UINT message, WPARAM wParam) {
     auto* input = FindForeignRefreshInput(shell);
@@ -8320,11 +8611,16 @@ static bool VerifiedRefreshLayoutWithoutCom(DesktopState* state,
 }
 static bool ObserveRefreshLayoutInput(DesktopState* state, UINT message, WPARAM wParam, LPARAM lParam,
         bool rootProbe, bool* rootOwnDrain) {
+    if (tl_refreshPressRepairPermit && (IsRefreshLayoutInput(message) ||
+        RefreshButtonForMessage(message, wParam) ||
+        (message == WM_MOUSEMOVE && (wParam & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2)))))
+        ++tl_refreshPressRepairGeneration;
     if (g_unloading) return false;
     if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && wParam == VK_ESCAPE) {
         // Escape must reach Windows even if a previous guarded sequence is
         // still draining locally or on the root window's other UI thread.
-        CancelDeferredRefresh(state);
+        // Escape cancels the stale preservation/input transaction, not the
+        // already authorized native Refresh waiting behind a sort/refill.
         CancelRefreshLayout(state, E_ABORT);
         ResetRefreshInputSuppression(state);
         return false;
@@ -8412,18 +8708,43 @@ static bool ObserveRefreshLayoutInput(DesktopState* state, UINT message, WPARAM 
     if (action && session && session->visualHold && !g_unloading) {
         SortNativeCallPin pin(state);
         bool verified = VerifiedRefreshLayoutWithoutCom(state, session);
-        bool retiredChangedLayout = false;
+        bool retiredHold = false;
+        UpdateRefreshMenuPause(state, session);
         if (!verified) {
-            const HRESULT result = TryRepairRefreshLayout(state, session, false);
+            HRESULT result;
+            {
+                const DWORD sendState = InSendMessageEx(nullptr);
+                const bool freshPress = (down || doubleClick) && button && !(button & (button-1)) &&
+                    RefreshPhysicalButtons() == button &&
+                    GetWindowThreadProcessId(state->shell, nullptr) == GetCurrentThreadId() &&
+                    GetWindowThreadProcessId(state->list, nullptr) == GetCurrentThreadId() &&
+                    (!rootProbe || GetWindowThreadProcessId(state->inputRoot, nullptr) == GetCurrentThreadId()) &&
+                    !((sendState & ISMEX_SEND) && !(sendState & ISMEX_REPLIED)) &&
+                    !state->ownedPress.active && !state->nativePressReplay && !state->nativeMarqueeHook &&
+                    !state->dragActive && !state->nativeFullCaptureDepth && !state->fullRefreshCommandDepth &&
+                    (!state->dragStack || !state->dragStack->nativeDepth) && !IsNativePressActive(state->list);
+                RefreshPressRepairPermit permit{state, session.get(), state->shell, state->list,
+                    g_refreshLayoutInputSerial.load(std::memory_order_relaxed),
+                    ++tl_refreshPressRepairGeneration, button, state->sortNativeCallDepth+1};
+                struct PermitScope {
+                    const RefreshPressRepairPermit* previous = tl_refreshPressRepairPermit;
+                    explicit PermitScope(const RefreshPressRepairPermit* value) {
+                        if (value) tl_refreshPressRepairPermit = value;
+                    }
+                    ~PermitScope() { tl_refreshPressRepairPermit = previous; }
+                } permission(freshPress ? &permit : nullptr);
+                result = TryRepairRefreshLayout(state, session, false);
+            }
             verified = result == S_OK && state->refreshLayoutSession == session;
-            if (!verified && !RefreshLayoutDeferred(result) && state->refreshLayoutSession == session) {
-                CancelRefreshLayout(state, result, FAILED(result) && result != E_ABORT);
+            if (!verified && !RefreshLayoutDeferred(result)) {
+                if (state->refreshLayoutSession == session)
+                    CancelRefreshLayout(state, result, FAILED(result) && result != E_ABORT);
                 // The old baseline no longer applies. Once this exact hold is
                 // retired, let Windows hit-test its current layout immediately.
-                retiredChangedLayout = result == S_FALSE && session->cancelled && !state->refreshLayoutSession;
+                retiredHold = session->cancelled && !state->refreshLayoutSession;
             }
         }
-        if (!verified && !retiredChangedLayout) {
+        if (!verified && !retiredHold) {
             if (!rootProbe && (down || doubleClick)) {
                 if (auto* foreign = FindForeignRefreshInput(state->shell)) foreign->releasedButtons.fetch_and(~button);
                 state->refreshBlockedButtons |= button;
@@ -8477,12 +8798,13 @@ static bool ObserveRefreshLayoutInput(DesktopState* state, UINT message, WPARAM 
     }
     if (IsRefreshLayoutInput(message)) {
         g_refreshLayoutInputSerial.fetch_add(1, std::memory_order_relaxed);
-        CancelDeferredRefresh(state);
+        // Retire only the old coordinate baseline. The queued native Refresh
+        // remains authorized and will take a fresh snapshot after input ends.
         if (state->refreshLayoutSession) REFRESH_DIAGNOSTIC(state->refreshLayoutReason = 2);
         CancelRefreshLayout(state);
     } else if (message == WM_SIZE || message == WM_DPICHANGED || message == WM_THEMECHANGED ||
         message == WM_DISPLAYCHANGE || message == WM_NCDESTROY) {
-        CancelDeferredRefresh(state);
+        if (message == WM_NCDESTROY) CancelDeferredRefresh(state);
         CancelRefreshLayout(state);
         ResetRefreshInputSuppression(state);
     }
@@ -8492,10 +8814,10 @@ static bool ObserveRefreshLayoutInput(DesktopState* state, UINT message, WPARAM 
 static bool RefreshLayoutCurrent(DesktopState* state, const std::shared_ptr<RefreshLayoutSession>& session,
         UINT* currentMask) {
     if (!session) return false;
-    if (state->refreshLayoutSession == session && !session->cancelled) UpdateRefreshMenuPause(state, session);
     RECT client{};
     UINT mask = 0;
     if (state->refreshLayoutSession != session || session->cancelled) mask |= 1;
+    if (tl_refreshPressRepairPermit && !RefreshPressRepairCurrent(state, session)) mask |= 1024;
     if (g_unloading) mask |= 2;
     if (state->shell != session->shell || state->list != session->list) mask |= 8;
     if (!session->identity.Ready()) mask |= 16;
@@ -8512,7 +8834,8 @@ static bool RefreshLayoutCurrent(DesktopState* state, const std::shared_ptr<Refr
 static bool CanWriteRefreshLayout(DesktopState* state, const std::shared_ptr<RefreshLayoutSession>& session) {
     return RefreshLayoutCurrent(state, session) && state->nativeRedrawEnabled &&
         !state->nativeFullCaptureDepth && !state->compositionPainting && !state->rippleRunning &&
-        !IsActualRefreshMenuOpen(state) && !state->dragActive && !RefreshPhysicalButtons() &&
+        !state->refreshMenuPauseActive && !state->dragActive &&
+        (!RefreshPhysicalButtons() || RefreshPressRepairCurrent(state, session)) &&
         !IsNativePressActive(state->list);
 }
 static HRESULT ReadRefreshMetadata(IFolderView2* view, DWORD& flags, std::vector<SORTCOLUMN>& sort) {
@@ -8553,6 +8876,8 @@ static HRESULT ReadRefreshLayout(DesktopState* state, const std::shared_ptr<Refr
         std::vector<DesktopItemIdentityView::Resolved>& resolved) {
     REFRESH_DIAGNOSTIC(++state->refreshLayoutReads);
     REFRESH_DIAGNOSTIC(state->refreshLayoutReason = 0);
+    // Menu enumeration belongs to pass boundaries, never per-item callbacks.
+    if (state->refreshLayoutSession == session && !session->cancelled) UpdateRefreshMenuPause(state, session);
     if (!RefreshLayoutCurrent(state, session)) { REFRESH_DIAGNOSTIC(state->refreshLayoutReason = 2); return E_ABORT; }
     // Keep mismatch evidence within one uninterrupted read/redraw epoch.
     const ULONGLONG readRevision = state->nativeItemsRevision;
@@ -8636,6 +8961,7 @@ static HRESULT TryRepairRefreshLayout(DesktopState* state,
     }
     REFRESH_DIAGNOSTIC(state->refreshRepairStage = 2);
     UINT currentMask = 0;
+    if (state->refreshLayoutSession == session && !session->cancelled) UpdateRefreshMenuPause(state, session);
     if (!RefreshLayoutCurrent(state, session, &currentMask)) {
         REFRESH_DIAGNOSTIC(state->refreshRepairBlockers = RefreshBlockOwnership);
         REFRESH_DIAGNOSTIC(state->refreshLayoutReason = (currentMask & 128) ? 7 : 2);
@@ -8716,6 +9042,7 @@ static HRESULT TryRepairRefreshLayout(DesktopState* state,
             };
             const auto validateCommit = [](void* value) noexcept {
                 auto& c = *static_cast<Context*>(value);
+                UpdateRefreshMenuPause(c.state, c.session);
                 if (c.revision != c.state->nativeItemsRevision || c.redrawGeneration != c.state->refreshRedrawGeneration ||
                     !CanWriteRefreshLayout(c.state, c.session)) { c.validationResult = E_ABORT; return false; }
                 try {
@@ -8731,6 +9058,9 @@ static HRESULT TryRepairRefreshLayout(DesktopState* state,
                             c.validationResult = S_FALSE;
                     }
                 } catch (const std::bad_alloc&) { c.validationResult = E_OUTOFMEMORY; }
+                // Shell property/metadata calls can pump a newly opened menu.
+                // Recheck immediately before the single native position write.
+                UpdateRefreshMenuPause(c.state, c.session);
                 return c.validationResult == S_OK && c.revision == c.state->nativeItemsRevision &&
                     c.redrawGeneration == c.state->refreshRedrawGeneration && CanWriteRefreshLayout(c.state, c.session);
             };
@@ -8829,6 +9159,7 @@ static void HandleRefreshLayoutTimer(DesktopState* state) {
     const auto session = state->refreshLayoutSession;
     if (!session) return;
     UINT currentMask = 0;
+    if (state->refreshLayoutSession == session && !session->cancelled) UpdateRefreshMenuPause(state, session);
     if (!RefreshLayoutCurrent(state, session, &currentMask)) {
         REFRESH_DIAGNOSTIC(state->refreshLayoutReason = (currentMask & 128) ? 7 : 2);
         const bool timeout = (currentMask & 128) != 0;
@@ -8885,6 +9216,7 @@ static bool TryRetireSortForRefresh(DesktopState* state) {
 }
 static LRESULT ForwardNativeRefreshCommand(DesktopState* state, HWND shell, UINT message, WPARAM wParam, LPARAM lParam,
         bool allowDefer, HWND nativeRoot) {
+    ++tl_refreshPressRepairGeneration;
     SortNativeCallPin pin(state); // Own the slot before Open/Snapshot/COM can reenter.
     struct FullCommandScope {
         DesktopState* state;
@@ -8927,7 +9259,8 @@ static LRESULT ForwardNativeRefreshCommand(DesktopState* state, HWND shell, UINT
     CancelDeferredRefresh(state);
     std::shared_ptr<RefreshLayoutSession> session;
     const auto previous = state->refreshLayoutSession;
-    const bool reuse = previous && previous->sortValuesCaptured && RefreshLayoutCurrent(state, previous);
+    if (previous && !previous->cancelled) UpdateRefreshMenuPause(state, previous);
+    const bool reuse = g_settings.preserveRefreshLayout && previous && previous->sortValuesCaptured && RefreshLayoutCurrent(state, previous);
     if (reuse) {
         session = previous;
         session->command = wParam;
@@ -8946,7 +9279,7 @@ static LRESULT ForwardNativeRefreshCommand(DesktopState* state, HWND shell, UINT
         REFRESH_DIAGNOSTIC(++state->refreshLayoutStarts);
         REFRESH_DIAGNOSTIC(state->refreshLayoutResult = E_PENDING);
     } else if (previous) CancelRefreshLayout(state, E_ABORT);
-    const bool eligible = !session && !g_unloading && !preparationBusy &&
+    const bool eligible = g_settings.preserveRefreshLayout && state->compositor && !session && !g_unloading && !preparationBusy &&
         state->list && state->nativeRedrawEnabled &&
         !state->compositionPainting && !state->nativeFullCaptureDepth &&
         !state->sortAnimation && !state->ownedPress.active && !state->nativePressReplay &&
@@ -9011,6 +9344,7 @@ static LRESULT ForwardNativeRefreshCommand(DesktopState* state, HWND shell, UINT
     }
     const DWORD nativeError = GetLastError();
     if (session) {
+        if (state->refreshLayoutSession == session && !session->cancelled) UpdateRefreshMenuPause(state, session);
         const bool current = RefreshLayoutCurrent(state, session);
         REFRESH_DIAGNOSTIC(state->refreshLayoutAfterNativeMask = state->refreshLayoutCurrentMask);
         REFRESH_DIAGNOSTIC(state->refreshLayoutSerialAfter = g_refreshLayoutInputSerial.load(std::memory_order_relaxed));
@@ -9057,11 +9391,14 @@ static void HandleDeferredRefreshTimer(DesktopState* state) {
     const HWND nativeRoot = state->deferredRefreshNativeRoot;
     const ULONGLONG generation = state->deferredRefreshGeneration;
     if (!command) return;
-    if (g_unloading || state->list != state->deferredRefreshList || !state->list ||
-        g_refreshLayoutInputSerial.load(std::memory_order_relaxed) != state->deferredRefreshSerial) {
+    if (g_unloading || state->list != state->deferredRefreshList || !state->list) {
         CancelDeferredRefresh(state); return;
     }
     if (nativeRoot && !RefreshNativeRootCurrent(state, nativeRoot)) { CancelDeferredRefresh(state); return; }
+    // A user-owned menu can outlive the nominal sort wait. Keep its command
+    // token without advancing the desktop beneath the open menu.
+    if (IsActualRefreshMenuOpen(state) && SetTimer(state->shell, kTimerDeferredRefresh, kMenuCheckMs, nullptr))
+        return;
     const bool sortReady = !state->fullRefreshCommandDepth && TryRetireSortForRefresh(state);
     // The retired sort's layoutReady flag can never advance after cancellation
     // killed its timer. Retry its full native upload as soon as redraw resumes.
@@ -9079,14 +9416,19 @@ static void HandleDeferredRefreshTimer(DesktopState* state) {
         }
         return;
     }
-    if (state->list != state->deferredRefreshList ||
-        g_refreshLayoutInputSerial.load(std::memory_order_relaxed) != state->deferredRefreshSerial) {
+    if (state->list != state->deferredRefreshList) {
         CancelDeferredRefresh(state); return;
     }
-    if (waiting && GetTickCount64() < state->deferredRefreshDeadline &&
+    // User input invalidates old coordinates, never the requested command.
+    // Do not run even the native Refresh in the middle of a physical gesture;
+    // after release ForwardNativeRefreshCommand snapshots current intent.
+    const bool physicalGesture = RefreshPhysicalButtons() || state->ownedPress.active ||
+        state->nativePressReplay || state->nativeMarqueeHook || IsNativePressActive(state->list) ||
+        (state->dragStack && state->dragStack->nativeDepth);
+    if ((physicalGesture || (waiting && GetTickCount64() < state->deferredRefreshDeadline)) &&
         SetTimer(state->shell, kTimerDeferredRefresh, 16, nullptr)) return;
-    // The timer is the ownership token: new commands/input cancel it before
-    // any delayed command can run. At the bound, still honor native Refresh.
+    // The generation owns exactly one delayed native command; a newer joined
+    // request can replace its route, while current geometry is captured afresh.
     CancelDeferredRefresh(state);
     ForwardNativeRefreshCommand(state, state->shell, WM_COMMAND, command, 0, false, nativeRoot);
 }
@@ -9223,9 +9565,10 @@ struct SortCallCookie {
     }
     ~SortCallCookie() {
         if (session->sortCallDepth) --session->sortCallDepth;
+        legacyView.Reset();
+        session.reset();
         --state->sortNativeCallDepth;
-        // Member destruction releases the final session/COM references only
-        // AFTER the last raw state write; that release may dispatch messages.
+        FinishPendingDesktopUninit(state);
     }
 };
 
@@ -9250,6 +9593,7 @@ static bool CanAnimateNativeSort(DesktopState* state) noexcept {
         (!state->sortAnimation || !state->sortAnimation->sortCallDepth);
 }
 static void* BeforeNativeSort(void*, IUnknown* view) noexcept {
+    ++tl_refreshPressRepairGeneration;
     auto* state = SortStateForView(view);
     // Refresh cleanup and our public position restore can themselves call a
     // native sort method. A new user sort command already invalidated the
@@ -9378,7 +9722,7 @@ static void WarmSortAnimation(DesktopState* state) {
     const NativeSortObserver::Hooks hooks{
         [](void* target, void* hook, void** original) { return Wh_SetFunctionHook(target, hook, original) != FALSE; },
         [] { return Wh_ApplyHookOperations() != FALSE; }};
-    const HRESULT hr = g_nativeSortObserver.Install(view.Get(), callbacks, hooks);
+    const HRESULT hr = g_nativeSortObserver.Install(view.Get(), callbacks, hooks, false);
     if (FAILED(hr)) Wh_Log(L"Desktop sort observer unavailable: %08X", hr);
     if (!current()) return;
     Microsoft::WRL::ComPtr<IShellFolderView> legacy;
@@ -9392,7 +9736,7 @@ static void WarmSortAnimation(DesktopState* state) {
     else state->sortLegacyView.Reset();
     if (!current()) return; // Assigning/releasing the cached alias can dispatch.
     if (query == S_OK && legacy && state->sortLegacyView.Get() == legacy.Get()) {
-        const HRESULT installed = g_nativeSortObserver.InstallLegacy(legacy.Get(), callbacks, hooks);
+        const HRESULT installed = g_nativeSortObserver.InstallLegacy(legacy.Get(), callbacks, hooks, false);
         if (!current() || state->sortLegacyView.Get() != legacy.Get()) return;
         state->sortLegacyReady = installed == S_OK && g_nativeSortObserver.InstalledForLegacy(legacy.Get());
         if (FAILED(installed)) Wh_Log(L"Desktop legacy sort observer unavailable: %08X", installed);
@@ -9802,12 +10146,16 @@ static void WarmDragStack(DesktopState* state) {
     if (SUCCEEDED(hr) && !session->releaseWhenReturned && !g_unloading) {
         const NativeDragSource::Callbacks callbacks{nullptr, DragStackSourceActive,
             DragStackSourceBegin, DragStackSourceFeedback, DragStackSourceEnd};
-        hr = g_nativeDragSource.Install(callbacks, hooks);
+        hr = g_nativeDragSource.Install(callbacks, hooks, false);
     }
     if (SUCCEEDED(hr) && !session->releaseWhenReturned && !g_unloading) {
         const NativeDragImageInit::Callbacks callbacks{nullptr, DragStackImageInitEligible, DragStackImageInitialized};
         const NativeDragImageInit::Hooks initHooks{hooks.set, hooks.apply};
-        hr = g_nativeDragImageInit.Install(callbacks, initHooks);
+        hr = g_nativeDragImageInit.Install(callbacks, initHooks, false);
+    }
+    if (SUCCEEDED(hr)) {
+        ModLifetime::Registration registration;
+        if (!registration.Allowed() || !Wh_ApplyHookOperations()) hr = E_ABORT;
     }
     if (SUCCEEDED(hr) && !session->releaseWhenReturned && !g_unloading && state->compositor)
         hr = session->overlay.Initialize(state->compositor->DeviceForScene(), state->list);
@@ -10123,6 +10471,7 @@ static void HandleSingleDragHoldTimer(DesktopState* state) {
 
 static LRESULT ForwardNativeListMessage(DesktopState* state, HWND hwnd, UINT message,
         WPARAM wParam, LPARAM lParam) {
+    ++tl_refreshPressRepairGeneration;
     const DWORD pressMessageTime = message == WM_LBUTTONDOWN ? static_cast<DWORD>(GetMessageTime()) : 0;
     if (message != WM_LBUTTONDOWN && message != WM_LBUTTONDBLCLK)
         return FORWARD_NATIVE_PRESS(state, hwnd, message, wParam, lParam);
@@ -10388,6 +10737,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
     WPARAM wParam,
     LPARAM lParam,
     DWORD_PTR) {
+    ModLifetime::CallScope call;
 
     if (g_nativeDragImageInit.WantsNativeDragImageMessage(hWnd, uMsg)) {
         const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -10397,6 +10747,9 @@ LRESULT CALLBACK DesktopListSubclassProc(
 
     DesktopState* state = FindStateByList(hWnd);
     if (!state)
+        return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    DesktopCallbackScope desktop(state);
+    if (g_unloading && uMsg != g_msgUninit && uMsg != WM_NCDESTROY)
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     RecordSortCommand(state, hWnd, uMsg, wParam, lParam, 1);
     if (ObserveRefreshLayoutInput(state, uMsg, wParam, lParam)) return 0;
@@ -10886,6 +11239,7 @@ LRESULT CALLBACK DesktopListSubclassProc(
         break;
 
     case WM_NCDESTROY:
+        if (g_unloading) state->uninitPending = true;
         // The ListView is going away; forget it so nothing touches a dead
         // HWND. A new one is picked up through CreateWindowExW.
         StopComposition(state);
@@ -10903,6 +11257,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     WPARAM wParam,
     LPARAM lParam,
     DWORD_PTR) {
+    ModLifetime::CallScope call;
 
     if (g_nativeDragImageInit.WantsNativeDragImageMessage(hWnd, uMsg)) {
         const LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -10936,6 +11291,9 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         }
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     }
+    DesktopCallbackScope desktop(state);
+    if (g_unloading && uMsg != g_msgUninit && uMsg != WM_NCDESTROY)
+        return DefSubclassProc(hWnd, uMsg, wParam, lParam);
     RecordSortCommand(state, hWnd, uMsg, wParam, lParam, 2);
     if (ObserveRefreshLayoutInput(state, uMsg, wParam, lParam)) return 0;
 
@@ -10970,7 +11328,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     if (uMsg == WM_NOTIFY && lParam) {
         const NMHDR* notification = reinterpret_cast<const NMHDR*>(lParam);
         if (notification->hwndFrom == state->list && notification->code == LVN_BEGINRDRAG) {
-            CancelDeferredRefresh(state);
+
             CancelRefreshLayout(state, E_ABORT);
         }
         if (notification->hwndFrom == state->list && notification->code == LVN_BEGINDRAG) {
@@ -11147,15 +11505,11 @@ LRESULT CALLBACK DesktopShellSubclassProc(
 #endif
 
     if (uMsg == g_msgWarmComposition) {
-        RefreshNativeThemeHooks(state);
         if (InitializeComposition(state) && !state->retained.ready) RepaintList(state);
         return 0;
     }
 
-    if (uMsg == g_msgRefreshNativeThemeHooks) {
-        RefreshNativeThemeHooks(state);
-        return 0;
-    }
+
 
     if (uMsg == g_msgWarmDragStack) { WarmDragStack(state); return 0; }
     if (uMsg == g_msgCheckDragHandoff) {
@@ -11332,42 +11686,14 @@ LRESULT CALLBACK DesktopShellSubclassProc(
     }
 
     if (uMsg == g_msgUninit) {
-        // Runs on the desktop thread, so timers and GDI objects created here
-        // can be released reliably.
+        state->uninitPending = true;
+        g_nativeDragImageInit.BeginShutdownForThread();
+        g_nativeDragSource.ShutdownForThread();
+        g_nativeSortObserver.ShutdownForThread();
         CancelSortAnimation(state, true);
         CancelDragStack(state, true);
-        g_nativeSortObserver.ShutdownForThread();
-        state->sortMenu.ResetForThread();
-        ResetSortLegacyView(state);
-        g_nativeDragImageInit.ShutdownForThread();
-        g_nativeDragSource.ShutdownForThread();
         CancelNativePressesForUnload();
-        KillTimer(hWnd, kTimerAutoHide);
-        KillTimer(hWnd, kTimerAnimation);
-        KillTimer(hWnd, kTimerMenuCheck);
-        KillTimer(hWnd, kTimerNativeThemeRefresh);
-        KillTimer(hWnd, kTimerSingleDragHold);
-        RemoveForegroundHook(state);
-        RemoveMouseOriginObserver(state);
-        g_desktopDropTarget = nullptr;
-        g_desktopShell = nullptr;
-
-        state->state = IconState::Visible;
-        state->alpha = 255;
-
-        if (state->list && IsWindow(state->list)) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                state->list, DesktopListSubclassProc);
-            InvalidateRect(state->list, nullptr, TRUE);
-        }
-
-        StopComposition(state);
-        FreeOffscreen();
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-            hWnd, DesktopShellSubclassProc);
-        state->shell = nullptr;
-        state->list = nullptr;
-        return 1;
+        return 1; // DesktopCallbackScope finalizes after the last outer frame.
     }
 
     switch (uMsg) {
@@ -11458,7 +11784,7 @@ LRESULT CALLBACK DesktopShellSubclassProc(
             wParam == kTimerAutoHide ||
             wParam == kTimerMenuCheck ||
             wParam == kTimerCompositionRecovery || wParam == kTimerDragStack || wParam == kTimerDragHandoff ||
-            wParam == kTimerNativeThemeRefresh || wParam == kTimerSingleDragHold || wParam == kTimerSortAnimation ||
+            wParam == kTimerSingleDragHold || wParam == kTimerSortAnimation ||
             wParam == kTimerNativeFullCapture || wParam == kTimerRefreshLayout || wParam == kTimerDeferredRefresh)
             return 0;
         break;
@@ -11470,12 +11796,12 @@ LRESULT CALLBACK DesktopShellSubclassProc(
         break;
 
     case WM_NCDESTROY:
+        state->uninitPending = true;
         StopComposition(state);
         RemoveMouseOriginObserver(state);
         KillTimer(hWnd, kTimerAnimation);
         KillTimer(hWnd, kTimerAutoHide);
         KillTimer(hWnd, kTimerMenuCheck);
-        KillTimer(hWnd, kTimerNativeThemeRefresh);
         KillTimer(hWnd, kTimerSingleDragHold);
         RemoveForegroundHook(state);
         if (g_desktopShell.load() == hWnd) {
@@ -11570,6 +11896,7 @@ static HWND WINAPI HookCreateWindowExW(
     HMENU menu,
     HINSTANCE instance,
     LPVOID param) {
+    ModLifetime::CallScope call;
 
     HWND hWnd =
         g_CreateWindowExW(
@@ -11586,17 +11913,7 @@ static HWND WINAPI HookCreateWindowExW(
             instance,
             param);
 
-    if (hWnd && !g_unloading) {
-        wchar_t actualClass[64]{};
-        if (GetClassNameW(hWnd, actualClass, ARRAYSIZE(actualClass)) &&
-            wcscmp(actualClass, L"W32MThemeMsgWnd") == 0) {
-            // This renderer creates its fresh message window after committing
-            // its global paint hooks. Only our hook ordering needs refreshing.
-            g_nativeThemeRefreshPending = true;
-            HWND shell = g_desktopShell.load();
-            if (shell && IsWindow(shell)) PostMessageW(shell, g_msgRefreshNativeThemeHooks, 0, 0);
-        }
-    }
+
 
     if (g_unloading || !hWnd ||
         !className ||
@@ -11631,6 +11948,46 @@ static HWND WINAPI HookCreateWindowExW(
     return hWnd;
 }
 
+static void FinishPendingDesktopUninit(DesktopState* state) {
+    if (!state || !state->uninitPending || state->uninitFinalizing || state->callbackDepth ||
+        state->sortNativeCallDepth || state->nativeFullCaptureDepth || state->compositionPainting ||
+        (state->dragStack && state->dragStack->nativeDepth)) return;
+    const HWND shell = state->shell;
+    if (state->ownerThreadId != GetCurrentThreadId()) return;
+    state->uninitFinalizing = true;
+        CancelSortAnimation(state, true);
+        CancelDragStack(state, true);
+        g_nativeSortObserver.ShutdownForThread();
+        state->sortMenu.ResetForThread();
+        ResetSortLegacyView(state);
+        g_nativeDragImageInit.BeginShutdownForThread();
+        g_nativeDragSource.ShutdownForThread();
+        CancelNativePressesForUnload();
+        KillTimer(shell, kTimerAutoHide);
+        KillTimer(shell, kTimerAnimation);
+        KillTimer(shell, kTimerMenuCheck);
+        KillTimer(shell, kTimerSingleDragHold);
+        RemoveForegroundHook(state);
+        RemoveMouseOriginObserver(state);
+        g_desktopDropTarget = nullptr;
+        g_desktopShell = nullptr;
+
+        state->state = IconState::Visible;
+        state->alpha = 255;
+
+        if (state->list && IsWindow(state->list)) {
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+                state->list, DesktopListSubclassProc);
+            InvalidateRect(state->list, nullptr, TRUE);
+        }
+
+        StopComposition(state);
+        FreeOffscreen();
+        if (shell && IsWindow(shell)) WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            shell, DesktopShellSubclassProc);
+        *state = {}; // All owning COM members are released on their UI thread.
+}
+
 static BOOL CALLBACK CleanupOrphanDesktopProc(HWND host, LPARAM) {
     if (!IsDesktopHostWindow(host)) return TRUE;
     for (HWND shell = nullptr; (shell = FindWindowExW(host, shell,
@@ -11663,7 +12020,8 @@ static void Cleanup() {
     // A canceled native sort may still be unwinding its before/after callback.
     // Preserve the slot high-water mark until those raw state pins are gone.
     bool sortPinned = false;
-    for (int i = 0; i < g_stateCount; ++i) if (g_states[i].sortNativeCallDepth) sortPinned = true;
+    for (int i = 0; i < g_stateCount; ++i)
+        if (g_states[i].sortNativeCallDepth || g_states[i].callbackDepth || g_states[i].uninitPending) sortPinned = true;
     if (!sortPinned) g_stateCount = 0;
 }
 
@@ -11727,7 +12085,6 @@ BOOL Wh_ModInit() {
     g_msgMouseActivationOrigin = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.MouseActivationOrigin");
     g_msgRefreshInputGuard = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.RefreshInputGuard");
     g_msgExecuteNativeRootRefresh = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.ExecuteNativeRootRefresh");
-    g_msgRefreshNativeThemeHooks = RegisterWindowMessageW(L"Windhawk.SmoothDesktop.RefreshNativeThemeHooks");
 
     if (!g_msgRefresh ||
         !g_msgShow ||
@@ -11735,7 +12092,7 @@ BOOL Wh_ModInit() {
         !g_msgUninit ||
         !g_msgDragEnter ||
         !g_msgDragLeave || !g_msgWarmComposition || !g_msgMouseActivationOrigin || !g_msgRefreshInputGuard || !g_msgWarmDragStack ||
-        !g_msgCheckDragHandoff || !g_msgRefreshNativeThemeHooks || !g_msgExecuteNativeRootRefresh) {
+        !g_msgCheckDragHandoff || !g_msgExecuteNativeRootRefresh) {
 
         Wh_Log(
             L"Failed to register messages");
@@ -11761,6 +12118,9 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    if (const HWND list = FindExistingDesktopList()) {
+        InstallNativeSelectionTheme(reinterpret_cast<HMODULE>(GetClassLongPtrW(list, GCLP_HMODULE)));
+    }
     DiscoverExistingDesktop();
 
     Wh_Log(
@@ -11778,8 +12138,6 @@ void Wh_ModAfterInit() {
     HWND list = FindExistingDesktopList();
     if (list) {
         PostMessageW(GetParent(list), g_msgRefresh, 2, 0);
-        if (g_nativeThemeRefreshPending)
-            PostMessageW(GetParent(list), g_msgRefreshNativeThemeHooks, 0, 0);
     }
 }
 
@@ -11787,7 +12145,9 @@ void Wh_ModBeforeUninit() {
     // Windhawk removes the mod's hooks after this returns. Stop installing
     // new hooks and make the paint hooks, subclasses and WinEvent handler
     // inert from this point on.
+    ModLifetime::StopRegistration();
     g_unloading = true;
+    Cleanup(); // Invalidate owner-thread callbacks before host hook removal.
 }
 
 void Wh_ModUninit() {
@@ -11798,6 +12158,11 @@ void Wh_ModUninit() {
     g_unloading = true;
 
     Cleanup();
+    ModLifetime::WaitForCalls(); // Includes foreign Explorer drags and final UI cleanup.
+    // An already entered CreateWindowExW may finish discovery after the first
+    // enumeration. Hooks are disabled now, so no new discovery can follow this.
+    Cleanup();
+    ModLifetime::WaitForCalls();
 }
 
 static BOOL CALLBACK NotifyDesktopSettingsProc(HWND host, LPARAM) {
