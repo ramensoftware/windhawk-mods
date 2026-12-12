@@ -13,12 +13,13 @@
 /*
 # ShadowGuard - Custom Privacy Shield
 
-- Choose a JPG, PNG, BMP, or GIF wallpaper from Guard Settings.
+- Choose a JPG, PNG, BMP, or GIF wallpaper from the tray menu.
 - Set/change a 4-12 digit PIN while the guard is off.
 - Normal disable requires the PIN. Ctrl+Alt+Down opens the PIN unlock prompt.
 - Ctrl+Alt+Up is an emergency override and releases the shield without the PIN.
 - While the guard is active, the tray menu does not show Exit.
-- Settings are stored in the current Windows user's AppData folder.
+- Wallpaper and PIN settings use Windhawk storage and are shared by all users
+  of the PC.
 
 This is a manual screen cover, not webcam/AI anti-peeping detection.
 The PIN is a convenience lock, not a tamper-proof security boundary. The
@@ -46,8 +47,6 @@ static constexpr UINT MENU_PIN = 40003;
 static constexpr UINT MENU_WALLPAPER = 40004;
 static constexpr UINT MENU_EXIT = 40005;
 static constexpr int ID_PIN_EDIT = 41001;
-static constexpr int ID_PIN_OK = 41002;
-static constexpr int ID_PIN_CANCEL = 41003;
 
 static const wchar_t* kMainClass = L"ShadowGuardTrayMainWindow";
 static const wchar_t* kShieldClass = L"ShadowGuardPrivacyOverlay";
@@ -62,15 +61,17 @@ static NOTIFYICONDATAW g_nid = {};
 static UINT g_taskbarCreated = 0;
 static bool g_guardEnabled = false;
 static bool g_trayAdded = false;
-static bool g_pinAccepted = false;
 static bool g_pinDialogDone = false;
 static bool g_pinDialogCancelled = false;
 static bool g_pinDialogSetting = false;
+static bool g_emergencyHotkeyRegistered = false;
+static bool g_unlockHotkeyRegistered = false;
 static ULONG_PTR g_gdiplusToken = 0;
 static wchar_t g_wallpaper[MAX_PATH] = {};
 static wchar_t g_pinHash[32] = {};
-static wchar_t g_settingsPath[MAX_PATH] = {};
 static wchar_t g_pinInput[64] = {};
+static HFONT g_pinFont = nullptr;
+static bool g_pinFontOwned = false;
 
 static uint64_t HashPin(const wchar_t* s) {
     // FNV-1a hash: local deterrence only, not cryptographic password storage.
@@ -87,29 +88,15 @@ static void HashToText(const wchar_t* pin, wchar_t* out, size_t cch) {
 }
 
 static void LoadSettings() {
-    wchar_t appData[MAX_PATH] = {};
-    DWORD n = GetEnvironmentVariableW(L"APPDATA", appData, ARRAYSIZE(appData));
-    if (!n || n >= ARRAYSIZE(appData))
-        return;
-    StringCchPrintfW(g_settingsPath, ARRAYSIZE(g_settingsPath),
-                     L"%s\\ShadowGuard", appData);
-    CreateDirectoryW(g_settingsPath, nullptr);
-    StringCchCatW(g_settingsPath, ARRAYSIZE(g_settingsPath), L"\\settings.ini");
-    GetPrivateProfileStringW(L"Guard", L"Wallpaper", L"", g_wallpaper,
-                             ARRAYSIZE(g_wallpaper), g_settingsPath);
-    GetPrivateProfileStringW(L"Guard", L"PinHash", L"", g_pinHash,
-                             ARRAYSIZE(g_pinHash), g_settingsPath);
+    Wh_GetStringValue(L"Wallpaper", g_wallpaper, ARRAYSIZE(g_wallpaper));
+    Wh_GetStringValue(L"PinHash", g_pinHash, ARRAYSIZE(g_pinHash));
 }
 
-static void SaveWallpaper() {
-    if (g_settingsPath[0])
-        WritePrivateProfileStringW(L"Guard", L"Wallpaper", g_wallpaper,
-                                   g_settingsPath);
+static bool SaveWallpaper() {
+    return Wh_SetStringValue(L"Wallpaper", g_wallpaper) != FALSE;
 }
-static void SavePinHash() {
-    if (g_settingsPath[0])
-        WritePrivateProfileStringW(L"Guard", L"PinHash", g_pinHash,
-                                   g_settingsPath);
+static bool SavePinHash() {
+    return Wh_SetStringValue(L"PinHash", g_pinHash) != FALSE;
 }
 
 static void UpdateTrayIcon() {
@@ -204,13 +191,15 @@ static void PaintShield(HWND hwnd) {
     RECT h = panel;
     h.top = b.bottom + 10;
     h.bottom = h.top + 62;
-    DrawTextW(hdc, L"Ctrl + Alt + Down: enter PIN to unlock\nHello Locked", -1,
+    DrawTextW(hdc, L"Click anywhere or press Ctrl + Alt + Down to unlock", -1,
               &h, DT_CENTER | DT_VCENTER | DT_WORDBREAK);
     DeleteObject(title);
     DeleteObject(body);
     DeleteObject(hint);
     EndPaint(hwnd, &ps);
 }
+
+static bool AskForUnlock();
 
 static LRESULT CALLBACK ShieldProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_PAINT) {
@@ -219,14 +208,30 @@ static LRESULT CALLBACK ShieldProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     if (msg == WM_ERASEBKGND)
         return 1;
+    if (msg == WM_LBUTTONUP) {
+        PostMessageW(g_mainWnd, WM_COMMAND, MAKEWPARAM(MENU_DISABLE, 0), 0);
+        return 0;
+    }
     if (msg == WM_CLOSE)
         return 0;
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+static void UnregisterShieldHotkeys() {
+    if (g_emergencyHotkeyRegistered) {
+        UnregisterHotKey(g_mainWnd, HOTKEY_EMERGENCY);
+        g_emergencyHotkeyRegistered = false;
+    }
+    if (g_unlockHotkeyRegistered) {
+        UnregisterHotKey(g_mainWnd, HOTKEY_UNLOCK);
+        g_unlockHotkeyRegistered = false;
+    }
+}
+
 static void ShowShield(bool show) {
-    g_guardEnabled = show;
     if (show) {
+        if (g_guardEnabled)
+            return;
         if (!g_shieldWnd) {
             WNDCLASSW wc = {};
             wc.lpfnWndProc = ShieldProc;
@@ -243,54 +248,117 @@ static void ShowShield(bool show) {
                                 GetSystemMetrics(SM_CYVIRTUALSCREEN), nullptr,
                                 nullptr, GetModuleHandleW(nullptr), nullptr);
         }
-        if (g_shieldWnd) {
-            ShowWindow(g_shieldWnd, SW_SHOW);
-            SetWindowPos(g_shieldWnd, HWND_TOPMOST,
-                         GetSystemMetrics(SM_XVIRTUALSCREEN),
-                         GetSystemMetrics(SM_YVIRTUALSCREEN),
-                         GetSystemMetrics(SM_CXVIRTUALSCREEN),
-                         GetSystemMetrics(SM_CYVIRTUALSCREEN),
-                         SWP_SHOWWINDOW | SWP_NOACTIVATE);
-            InvalidateRect(g_shieldWnd, nullptr, TRUE);
+        if (!g_shieldWnd) {
+            MessageBoxW(g_mainWnd, L"Could not create the privacy shield.",
+                        L"ShadowGuard", MB_ICONERROR | MB_TOPMOST);
+            return;
         }
-    } else if (g_shieldWnd)
-        ShowWindow(g_shieldWnd, SW_HIDE);
+
+        if (!RegisterHotKey(g_mainWnd, HOTKEY_EMERGENCY, MOD_CONTROL | MOD_ALT,
+                            VK_UP)) {
+            DWORD error = GetLastError();
+            wchar_t message[160] = {};
+            StringCchPrintfW(
+                message, ARRAYSIZE(message),
+                L"Could not register Ctrl+Alt+Up (error %lu). The shield "
+                L"was not enabled.",
+                error);
+            MessageBoxW(g_mainWnd, message, L"ShadowGuard",
+                        MB_ICONWARNING | MB_TOPMOST);
+            return;
+        }
+        g_emergencyHotkeyRegistered = true;
+        if (!RegisterHotKey(g_mainWnd, HOTKEY_UNLOCK, MOD_CONTROL | MOD_ALT,
+                            VK_DOWN)) {
+            DWORD error = GetLastError();
+            UnregisterShieldHotkeys();
+            wchar_t message[160] = {};
+            StringCchPrintfW(
+                message, ARRAYSIZE(message),
+                L"Could not register Ctrl+Alt+Down (error %lu). The shield "
+                L"was not enabled.",
+                error);
+            MessageBoxW(g_mainWnd, message, L"ShadowGuard",
+                        MB_ICONWARNING | MB_TOPMOST);
+            return;
+        }
+        g_unlockHotkeyRegistered = true;
+        g_guardEnabled = true;
+        ShowWindow(g_shieldWnd, SW_SHOW);
+        SetWindowPos(g_shieldWnd, HWND_TOPMOST,
+                     GetSystemMetrics(SM_XVIRTUALSCREEN),
+                     GetSystemMetrics(SM_YVIRTUALSCREEN),
+                     GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                     GetSystemMetrics(SM_CYVIRTUALSCREEN),
+                     SWP_SHOWWINDOW | SWP_NOACTIVATE);
+        InvalidateRect(g_shieldWnd, nullptr, TRUE);
+    } else {
+        g_guardEnabled = false;
+        UnregisterShieldHotkeys();
+        if (g_shieldWnd)
+            ShowWindow(g_shieldWnd, SW_HIDE);
+    }
     UpdateTrayIcon();
+}
+
+static int ScaleForDpi(int value, UINT dpi) {
+    return MulDiv(value, static_cast<int>(dpi), 96);
 }
 
 static LRESULT CALLBACK PinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_CREATE: {
+            UINT dpi = GetDpiForWindow(hwnd);
+            NONCLIENTMETRICSW metrics = {};
+            metrics.cbSize = sizeof(metrics);
+            if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS,
+                                           sizeof(metrics), &metrics, 0, dpi)) {
+                g_pinFont = CreateFontIndirectW(&metrics.lfMessageFont);
+                g_pinFontOwned = g_pinFont != nullptr;
+            }
+            if (!g_pinFont)
+                g_pinFont = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+
             CreateWindowW(L"STATIC",
                           g_pinDialogSetting ? L"Create a new 4-12 digit PIN"
                                              : L"Enter your PIN to unlock",
-                          WS_CHILD | WS_VISIBLE | SS_CENTER, 20, 18, 340, 30,
-                          hwnd, nullptr, nullptr, nullptr);
-            g_pinEdit =
-                CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
-                                WS_CHILD | WS_VISIBLE | ES_PASSWORD |
-                                    ES_AUTOHSCROLL | ES_NUMBER,
-                                55, 58, 270, 32, hwnd,
-                                (HMENU)(INT_PTR)ID_PIN_EDIT, nullptr, nullptr);
+                          WS_CHILD | WS_VISIBLE | SS_CENTER,
+                          ScaleForDpi(20, dpi), ScaleForDpi(18, dpi),
+                          ScaleForDpi(340, dpi), ScaleForDpi(30, dpi), hwnd,
+                          nullptr, nullptr, nullptr);
+            g_pinEdit = CreateWindowExW(
+                WS_EX_CLIENTEDGE, L"EDIT", L"",
+                WS_CHILD | WS_VISIBLE | ES_PASSWORD | ES_AUTOHSCROLL |
+                    ES_NUMBER | WS_TABSTOP,
+                ScaleForDpi(55, dpi), ScaleForDpi(58, dpi),
+                ScaleForDpi(270, dpi), ScaleForDpi(32, dpi), hwnd,
+                (HMENU)(INT_PTR)ID_PIN_EDIT, nullptr, nullptr);
             CreateWindowW(L"BUTTON", L"Continue",
-                          WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 85, 108,
-                          110, 34, hwnd, (HMENU)(INT_PTR)ID_PIN_OK, nullptr,
-                          nullptr);
-            CreateWindowW(L"BUTTON", L"Cancel", WS_CHILD | WS_VISIBLE, 205, 108,
-                          90, 34, hwnd, (HMENU)(INT_PTR)ID_PIN_CANCEL, nullptr,
-                          nullptr);
+                          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                          ScaleForDpi(85, dpi), ScaleForDpi(108, dpi),
+                          ScaleForDpi(110, dpi), ScaleForDpi(34, dpi), hwnd,
+                          (HMENU)(INT_PTR)IDOK, nullptr, nullptr);
+            CreateWindowW(L"BUTTON", L"Cancel",
+                          WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                          ScaleForDpi(205, dpi), ScaleForDpi(108, dpi),
+                          ScaleForDpi(90, dpi), ScaleForDpi(34, dpi), hwnd,
+                          (HMENU)(INT_PTR)IDCANCEL, nullptr, nullptr);
+            for (HWND child = GetWindow(hwnd, GW_CHILD); child;
+                 child = GetWindow(child, GW_HWNDNEXT)) {
+                SendMessageW(child, WM_SETFONT, (WPARAM)g_pinFont, TRUE);
+            }
             SetFocus(g_pinEdit);
             return 0;
         }
         case WM_COMMAND:
-            if (LOWORD(wp) == ID_PIN_OK) {
+            if (LOWORD(wp) == IDOK) {
                 GetWindowTextW(g_pinEdit, g_pinInput, ARRAYSIZE(g_pinInput));
                 g_pinDialogDone = true;
                 g_pinDialogCancelled = false;
                 DestroyWindow(hwnd);
                 return 0;
             }
-            if (LOWORD(wp) == ID_PIN_CANCEL) {
+            if (LOWORD(wp) == IDCANCEL) {
                 g_pinDialogDone = true;
                 g_pinDialogCancelled = true;
                 DestroyWindow(hwnd);
@@ -303,8 +371,13 @@ static LRESULT CALLBACK PinProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
+            g_pinDialogDone = true;
             g_pinWnd = nullptr;
             g_pinEdit = nullptr;
+            if (g_pinFontOwned)
+                DeleteObject(g_pinFont);
+            g_pinFont = nullptr;
+            g_pinFontOwned = false;
             return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -314,6 +387,10 @@ static bool PromptCode(const wchar_t* title,
                        bool setting,
                        wchar_t* out,
                        size_t outCount) {
+    if (g_pinWnd) {
+        SetForegroundWindow(g_pinWnd);
+        return false;
+    }
     static bool registered = false;
     if (!registered) {
         WNDCLASSW wc = {};
@@ -336,14 +413,29 @@ static bool PromptCode(const wchar_t* title,
         GetModuleHandleW(nullptr), nullptr);
     if (!g_pinWnd)
         return false;
+    UINT dpi = GetDpiForWindow(g_pinWnd);
+    RECT windowRect = {0, 0, ScaleForDpi(380, dpi), ScaleForDpi(190, dpi)};
+    DWORD style = (DWORD)GetWindowLongPtrW(g_pinWnd, GWL_STYLE);
+    DWORD exStyle = (DWORD)GetWindowLongPtrW(g_pinWnd, GWL_EXSTYLE);
+    AdjustWindowRectExForDpi(&windowRect, style, FALSE, exStyle, dpi);
+    int windowWidth = windowRect.right - windowRect.left;
+    int windowHeight = windowRect.bottom - windowRect.top;
+    SetWindowPos(g_pinWnd, HWND_TOPMOST, 0, 0, windowWidth, windowHeight,
+                 SWP_NOMOVE | SWP_NOACTIVATE);
     RECT r;
     GetWindowRect(g_pinWnd, &r);
     int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
     SetWindowPos(g_pinWnd, HWND_TOPMOST, (sw - (r.right - r.left)) / 2,
                  (sh - (r.bottom - r.top)) / 2, 0, 0,
                  SWP_NOSIZE | SWP_SHOWWINDOW);
-    MSG msg;
-    while (!g_pinDialogDone && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    MSG msg = {};
+    while (!g_pinDialogDone) {
+        BOOL result = GetMessageW(&msg, nullptr, 0, 0);
+        if (result <= 0) {
+            if (result == 0)
+                PostQuitMessage((int)msg.wParam);
+            break;
+        }
         if (!IsDialogMessageW(g_pinWnd, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
@@ -407,8 +499,15 @@ static void SetOrChangePin() {
         return;
     }
     HashToText(entered, hash, ARRAYSIZE(hash));
+    wchar_t previousHash[ARRAYSIZE(g_pinHash)] = {};
+    StringCchCopyW(previousHash, ARRAYSIZE(previousHash), g_pinHash);
     StringCchCopyW(g_pinHash, ARRAYSIZE(g_pinHash), hash);
-    SavePinHash();
+    if (!SavePinHash()) {
+        StringCchCopyW(g_pinHash, ARRAYSIZE(g_pinHash), previousHash);
+        MessageBoxW(g_mainWnd, L"Could not save the ShadowGuard PIN.",
+                    L"ShadowGuard", MB_ICONERROR | MB_TOPMOST);
+        return;
+    }
     MessageBoxW(g_mainWnd, L"Your ShadowGuard PIN has been saved.",
                 L"ShadowGuard", MB_ICONINFORMATION | MB_TOPMOST);
 }
@@ -427,8 +526,16 @@ static void ChooseWallpaper() {
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
     ofn.lpstrTitle = L"Choose ShadowGuard wallpaper";
     if (GetOpenFileNameW(&ofn)) {
+        wchar_t previousWallpaper[ARRAYSIZE(g_wallpaper)] = {};
+        StringCchCopyW(previousWallpaper, ARRAYSIZE(previousWallpaper),
+                       g_wallpaper);
         StringCchCopyW(g_wallpaper, ARRAYSIZE(g_wallpaper), path);
-        SaveWallpaper();
+        if (!SaveWallpaper()) {
+            StringCchCopyW(g_wallpaper, ARRAYSIZE(g_wallpaper),
+                           previousWallpaper);
+            MessageBoxW(g_mainWnd, L"Could not save the ShadowGuard wallpaper.",
+                        L"ShadowGuard", MB_ICONERROR | MB_TOPMOST);
+        }
         if (g_shieldWnd)
             InvalidateRect(g_shieldWnd, nullptr, TRUE);
     }
@@ -513,6 +620,7 @@ static LRESULT CALLBACK MainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         case WM_DESTROY:
+            UnregisterShieldHotkeys();
             if (g_trayAdded) {
                 Shell_NotifyIconW(NIM_DELETE, &g_nid);
                 g_trayAdded = false;
@@ -547,19 +655,12 @@ static DWORD WINAPI TrayThread(LPVOID) {
         return 1;
     }
     UpdateTrayIcon();
-    RegisterHotKey(g_mainWnd, HOTKEY_EMERGENCY, MOD_CONTROL | MOD_ALT, VK_UP);
-    RegisterHotKey(g_mainWnd, HOTKEY_UNLOCK, MOD_CONTROL | MOD_ALT, VK_DOWN);
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-    UnregisterHotKey(g_mainWnd, HOTKEY_EMERGENCY);
-    UnregisterHotKey(g_mainWnd, HOTKEY_UNLOCK);
-    if (g_trayIcon) {
-        DestroyIcon(g_trayIcon);
-        g_trayIcon = nullptr;
-    }
+    UnregisterShieldHotkeys();
     g_mainWnd = nullptr;
     if (g_gdiplusToken)
         GdiplusShutdown(g_gdiplusToken);
@@ -583,23 +684,46 @@ void WhTool_ModUninit() {
     }
 }
 
-// Windhawk dedicated tool-mod launcher boilerplate.
+// clang-format off
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
+
 void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
+
 BOOL Wh_ModInit() {
     DWORD sessionId;
     if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-        sessionId == 0)
+        sessionId == 0) {
         return FALSE;
-    bool isExcluded = false, isToolModProcess = false,
-         isCurrentToolModProcess = false;
-    int argc = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv)
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
         return FALSE;
+    }
+
     for (int i = 1; i < argc; i++) {
         if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
@@ -608,83 +732,135 @@ BOOL Wh_ModInit() {
             break;
         }
     }
+
     for (int i = 1; i < argc - 1; i++) {
         if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
-            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0)
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
                 isCurrentToolModProcess = true;
+            }
             break;
         }
     }
+
     LocalFree(argv);
-    if (isExcluded)
+
+    if (isExcluded) {
         return FALSE;
+    }
+
     if (isCurrentToolModProcess) {
         g_toolModProcessMutex =
-            CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex)
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
-        if (GetLastError() == ERROR_ALREADY_EXISTS)
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
-        if (!WhTool_ModInit())
+        }
+
+        if (!WhTool_ModInit()) {
             ExitProcess(1);
-        IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
-        IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)((BYTE*)dos + dos->e_lfanew);
-        void* entryPoint = (BYTE*)dos + nt->OptionalHeader.AddressOfEntryPoint;
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
         Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
-    if (isToolModProcess)
+
+    if (isToolModProcess) {
         return FALSE;
+    }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
+
 void Wh_ModAfterInit() {
-    if (!g_isToolModProcessLauncher)
-        return;
-    WCHAR exePath[MAX_PATH];
-    if (!GetModuleFileNameW(nullptr, exePath, ARRAYSIZE(exePath)) ||
-        wcslen(exePath) >= ARRAYSIZE(exePath) - 1) {
-        Wh_Log(L"ShadowGuard: GetModuleFileName failed");
+    if (!g_isToolModProcessLauncher) {
         return;
     }
-    WCHAR commandLine[MAX_PATH + 128];
-    StringCchPrintfW(commandLine, ARRAYSIZE(commandLine),
-                     L"\"%s\" -tool-mod \"" WH_MOD_ID L"\"", exePath);
-    HMODULE kernel = GetModuleHandleW(L"kernelbase.dll");
-    if (!kernel)
-        kernel = GetModuleHandleW(L"kernel32.dll");
-    if (!kernel)
-        return;
-    using CreateProcessInternalW_t =
-        BOOL(WINAPI*)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES,
-                      LPSECURITY_ATTRIBUTES, WINBOOL, DWORD, LPVOID, LPCWSTR,
-                      LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto createProcessInternal = (CreateProcessInternalW_t)GetProcAddress(
-        kernel, "CreateProcessInternalW");
-    if (!createProcessInternal) {
-        Wh_Log(L"ShadowGuard: CreateProcessInternalW unavailable");
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
         return;
     }
-    STARTUPINFOW si = {};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_FORCEOFFFEEDBACK;
-    PROCESS_INFORMATION pi = {};
-    if (createProcessInternal(nullptr, exePath, commandLine, nullptr, nullptr,
-                              FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr,
-                              &si, &pi, nullptr)) {
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-    } else
-        Wh_Log(L"ShadowGuard: tool process launch failed: %u", GetLastError());
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
 }
+
 void Wh_ModSettingsChanged() {
-    if (!g_isToolModProcessLauncher)
-        WhTool_ModSettingsChanged();
-}
-void Wh_ModUninit() {
-    if (g_isToolModProcessLauncher)
+    if (g_isToolModProcessLauncher) {
         return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
     WhTool_ModUninit();
     ExitProcess(0);
 }
+// clang-format on
