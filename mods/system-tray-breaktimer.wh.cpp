@@ -2,7 +2,7 @@
 // @id              system-tray-breaktimer
 // @name            System Tray BreakTimer
 // @description     Reminds you to take breaks with a tray countdown, a large circular break timer, and optional wind chimes.
-// @version         0.2.2
+// @version         0.2.3
 // @author          hyobd
 // @github          https://github.com/hyobd
 // @include         windhawk.exe
@@ -90,8 +90,9 @@ color pickers, and a sound-file browser. Windhawk 1.x uses plain input fields.
   new mode when it resumes.
 
 **Break for** changes apply to the next break. **Break every** changes apply
-to the next fresh work cycle. If you change it during Standby, pause and
-unpause to use the new duration for the upcoming interval.
+to the next work interval. If the tray shows **S**, saving a new duration
+updates the interval waiting to start at the next whole minute. An interval
+already counting down keeps its current end time.
 
 ### Behavior
 
@@ -103,7 +104,7 @@ unpause to use the new duration for the upcoming interval.
   pauses. The default is 5 minutes. Use at least 1 minute and less than
   **Break every**. If the value is too high, the timer uses one minute less
   than the work interval. The time is measured from your last keyboard or
-  mouse input, with checks at least once per second while monitoring is active.
+  mouse input.
   The whole-minute setting only affects the fresh work interval that starts
   after you return. This field is ignored when idle monitoring is off.
 * **Require a double-click to pause or unpause** is off by default. Turn it on
@@ -180,7 +181,7 @@ Inspired by [Stretchly](https://github.com/hovancik/stretchly). Functionality in
     #! $format: slider
   - breakEvery: 15
     $name: Break every (minutes)
-    $description: Work time between breaks, in minutes. If you choose less than twice Break for, the timer uses twice the break length.
+    $description: Work time between breaks, in minutes. Changes apply to the next work interval, including one waiting in Standby. If you choose less than twice Break for, the timer uses twice the break length.
     #! $min: 10
     #! $max: 300
     #! $format: slider
@@ -1721,7 +1722,8 @@ class BreakTimer {
                     const bool away = elapsed >= threshold;
                     ignoredIdle = away && (ignoredIdle || overrideCurrentEpisode);
                     idle = away && !ignoredIdle && idleCanPause;
-                    if (!away) delay = std::min<Millis>(delay, threshold - elapsed);
+                    // Recheck when the idle limit can next be reached.
+                    if (!away) delay = threshold - elapsed;
                 } else if (overrideCurrentEpisode) {
                     // An explicit Unpause can override an established idle hold
                     // even when this particular Windows input query fails.
@@ -2022,6 +2024,7 @@ class BreakTimer {
         prefs = std::move(next);
         if (alignmentChanged && (timer.phase == Phase::Work || timer.phase == Phase::Standby))
             timer.startWork(Now(), workMs(), prefs.alignToMinute);
+        if (timer.phase == Phase::Standby) timer.workLength = workMs();
         windows.setVisuals(prefs.gauge, prefs.clock, prefs.bg, prefs.windowOpacity);
         refreshWindows = true; nextProbe = nextIdleProbe = 0;
     }
