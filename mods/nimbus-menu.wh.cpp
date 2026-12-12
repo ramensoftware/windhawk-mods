@@ -66,7 +66,7 @@ Replaces the Windows taskbar with a light dock, one per monitor, with its own St
 * Follows Windows' high contrast and "Animation effects" off.
 * Auto-hide always, or only while a window covers the dock (it stays out on the desktop).
 * Per-monitor settings: format, auto-hide, what shows, only that monitor's windows. Each monitor keeps its own, even when the monitors change order.
-* The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets a few small hooks (the Windows key, Win+N, and passing the tray icons, the apps' progress and their preview buttons on to the dock; it never waits on the dock) and a guard. Apps opened from the dock and Start are started by Explorer, as from the taskbar. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
+* The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets a few small hooks (the Windows key, Win+N, and passing the tray icons, the apps' progress and their preview buttons on to the dock; it never waits on the dock) and a guard. Apps, folders and the Recycle Bin opened from the dock and Start are started by Explorer, as from the taskbar (only "Run as administrator", and a fallback when Explorer doesn't answer, start from Nimbus' own process). The apps' progress and preview buttons need Windows 11's taskbar; on Windows 10 the dock goes without them. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
 * The text is in English, or in Portuguese when Windows is in Portuguese.
 
 ### How to use
@@ -114,6 +114,9 @@ Nimbus replaces part of Windows, so a few of its actions are Windows settings. H
 | The default sound output (and the one for calls), and an app's own output (complete sound panel only, off by default) | Only when you drag an app or click Default or Calls on an output. These use the same parts of Windows its Sound settings use, which Microsoft doesn't document | Windows keeps them, as when set in Settings › Sound › Volume mixer (its "Reset" puts every app back on the default). An app on a second output is a copy Nimbus plays: it stops with ×, when the app closes, or when Nimbus stops. An app that picks its own outputs (TeamSpeak, Discord) is muted on the one you take it off. Those mutes are undone when Nimbus stops and done again when it starts. Going back to the simple panel puts back what Nimbus changed (each app's output as it was, copies off, those mutes undone), also later for an app that wasn't running; an output chosen in Windows' own mixer stays. A copy plays slightly behind, so two outputs in the same room sound doubled. |
 | An app's **volume on one output** (complete and Grid sound panels: click the app's dot on an output) | Only when you move that slider | On the app's own output it is the app's volume in Windows' Volume mixer: Windows keeps it for that app, as when set there, and it stays when the mod stops. On a second output it's the volume of Nimbus' copy, kept by Nimbus. |
 | **Screen layouts**: which monitors are on, the main one, each one's position and resolution | Only when you apply a layout you saved (Settings, the dock, the control center or Start) | The layout is applied without being saved, and Nimbus asks to keep it, for 15 seconds. Windows saves it only after OK. With Cancel or no answer, Windows goes back to the layout it had saved. If Nimbus closes before the answer, nothing was saved: Windows returns to its saved layout at the next restart or monitor change. A layout you kept stays, like one set in Windows' Display settings. |
+| **Scenes** (Game, Work, Call): the power plan and mode, and the default sound output, when the scene is set to change them (by default they only change do not disturb) | When you click a scene in the control center, or when an app you gave the scene comes to the front | Leaving the scene (a second click, the app closing, Nimbus stopping, signing out) puts back the exact plan, mode and output, unless you changed them yourself meanwhile. They are noted before the change, so after a crash Nimbus puts them back the next time it starts |
+
+**Reads that stay on this PC.** "Copied" on the shelf (off by default) reads Windows' clipboard history, the last 6 texts, kept in memory only and never saved. To find where the browsers save, the Downloads tab in Start reads the download-folder setting from Chrome, Edge, Brave, Vivaldi, Opera and Chromium's `Preferences` and Firefox's `prefs.js`; only that folder is kept.
 
 Nimbus adds nothing to Windows' boot menu or boot configuration: "Restart to advanced options" is Windows' own restart (`shutdown /r /o`).
 
@@ -167,7 +170,7 @@ Troca a barra de tarefas do Windows por uma dock leve, uma por monitor, com Inic
 * Segue o alto contraste do Windows e os "Efeitos de animação" desligados.
 * Esconder sozinha sempre, ou só enquanto uma janela cobre a dock (na área de trabalho ela fica à mostra).
 * Ajustes por monitor: formato, esconder sozinha, o que aparece, só as janelas daquele monitor. Cada monitor guarda os seus, mesmo se a ordem dos monitores mudar.
-* A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram alguns ganchos pequenos (o da tecla Windows, o do Win+N e os que passam para a dock os ícones da bandeja, o progresso dos apps e os botões da prévia deles; ele nunca espera a dock) e um vigia. Os apps abertos pela dock e pelo Iniciar são abertos pelo Explorador, como pela barra do Windows. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
+* A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram alguns ganchos pequenos (o da tecla Windows, o do Win+N e os que passam para a dock os ícones da bandeja, o progresso dos apps e os botões da prévia deles; ele nunca espera a dock) e um vigia. Apps, pastas e a Lixeira abertos pela dock e pelo Iniciar são abertos pelo Explorador, como pela barra do Windows (só "Executar como administrador", e uma alternativa quando o Explorador não responde, abrem pelo processo do próprio Nimbus). O progresso dos apps e os botões da prévia precisam da barra do Windows 11; no Windows 10 a dock fica sem eles. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
 * Os textos ficam em inglês, ou em português quando o Windows está em português.
 
 ### Como usar
@@ -214,6 +217,9 @@ O Nimbus substitui uma parte do Windows, então algumas ações dele são config
 | A saída de som padrão (e a das chamadas), e a saída de cada app (só no painel de som completo, desligado por padrão) | Só quando você arrasta um app ou clica em Padrão ou Chamadas numa saída. Usam as mesmas partes do Windows que as Configurações de som usam, que a Microsoft não documenta | O Windows guarda, como em Configurações › Som › Mixer de volume (o "Redefinir" de lá volta todos os apps para a padrão). Um app numa segunda saída é uma cópia que o Nimbus toca: para no ×, quando o app fecha ou quando o Nimbus para. Um app que escolhe as próprias saídas (TeamSpeak, Discord) fica mudo na saída de onde você tira ele. Esses mudos saem quando o Nimbus para e voltam quando ele liga. Voltar para o painel simples desfaz o que o Nimbus mudou (a saída de cada app como era, sem cópias e sem esses mudos), também depois para um app que estava fechado; a saída escolhida no mixer do próprio Windows fica. A cópia toca um pouco atrasada, então duas saídas na mesma sala soam dobradas. |
 | O **volume de um app numa saída** (painéis de som completo e Grade: clique na bolinha do app numa saída) | Só quando você mexe nesse controle | Na saída do próprio app, é o volume dele no Mixer de volume do Windows: o Windows guarda para aquele app, como quando se muda por lá, e fica quando o mod para. Numa segunda saída, é o volume da cópia do Nimbus, guardado pelo Nimbus. |
 | **Arranjos de telas**: quais monitores ligam, o principal, a posição e a resolução de cada um | Só quando você aplica um arranjo que salvou (nos Ajustes, na dock, na Central ou no Iniciar) | O arranjo é aplicado sem ser salvo, e o Nimbus pergunta se é para manter, por 15 segundos. O Windows só salva depois do OK. Com Cancelar ou sem resposta, o Windows volta ao arranjo que tinha salvo. Se o Nimbus fechar antes da resposta, nada foi salvo: o Windows volta ao arranjo salvo na próxima vez que o PC reiniciar ou os monitores mudarem. Um arranjo mantido fica, como um feito nas Configurações de vídeo do Windows. |
+| **Cenas** (Jogo, Trabalho, Call): o plano e o modo de energia, e a saída de som padrão, quando a cena está ajustada pra trocar (por padrão elas só trocam o não incomodar) | Quando você clica numa cena na Central, ou quando um app que você deu à cena vem pra frente | Sair da cena (segundo clique, o app fechando, o Nimbus parando, saindo da conta) volta o plano, o modo e a saída exatos, a não ser que você mesmo tenha mudado no meio. Eles ficam anotados antes da troca, então depois de uma queda o Nimbus volta na próxima vez que abrir |
+
+**Leituras que ficam no PC.** "Copiados" na prateleira (desligado por padrão) lê o histórico da área de transferência do Windows, os 6 últimos textos, só na memória e nunca salvos. Para achar onde os navegadores salvam, a aba Downloads do Iniciar lê a pasta de download no `Preferences` do Chrome, Edge, Brave, Vivaldi, Opera e Chromium e no `prefs.js` do Firefox; só essa pasta é guardada.
 
 O Nimbus não põe nada no menu de inicialização nem na configuração de inicialização do Windows: "Reiniciar nas opções avançadas" é o reinício do próprio Windows (`shutdown /r /o`).
 
@@ -521,8 +527,8 @@ static const std::pair<const wchar_t*, const wchar_t*> kOwnKeys[] = {
     {L"notifWinN", L"0"}, {L"notesPlace", L"dock"}, {L"notifDnd", L"0"}, {L"dndPlace", L"central"}, {L"btPlace", L"central"}, {L"playerPlace", L"dock"}, {L"devPlace", L"dock"}, {L"privPlace", L"dock"}, {L"devAlerts", L"1"}, {L"playerDock", L"ambos"}, {L"playerHide", L"0"},
     {L"nightPlace", L"central"}, {L"shortPlace", L"central"}, {L"lightPlace", L"central"}, {L"powerPlace", L"central"}, {L"telasPlace", L"off"},
     {L"pinCarousel", L"0"}, {L"pinCarouselN", L"5"}, {L"clockZones", L""}, {L"awakeCentral", L"1"}, {L"quickNotices", L"1"}, {L"usbNotices", L"1"}, {L"clipHistory", L"0"}, {L"nowSlot", L"1"}, {L"classicSettings", L"0"}, {L"timerMin", L"20"}, {L"pomoFocus", L"25"}, {L"pomoRest", L"5"},
-    {L"scenesCentral", L"1"}, {L"sceneJogoDnd", L"on"}, {L"sceneJogoPower", L"2"}, {L"sceneJogoOut", L""}, {L"sceneJogoOutName", L""},
-    {L"sceneJogoApp", L""}, {L"sceneTrabDnd", L"manter"}, {L"sceneTrabPower", L"1"}, {L"sceneTrabOut", L""}, {L"sceneTrabOutName", L""},
+    {L"scenesCentral", L"1"}, {L"sceneJogoDnd", L"on"}, {L"sceneJogoPower", L"manter"}, {L"sceneJogoOut", L""}, {L"sceneJogoOutName", L""},
+    {L"sceneJogoApp", L""}, {L"sceneTrabDnd", L"on"}, {L"sceneTrabPower", L"manter"}, {L"sceneTrabOut", L""}, {L"sceneTrabOutName", L""},
     {L"sceneTrabApp", L""}, {L"sceneCallDnd", L"on"}, {L"sceneCallPower", L"manter"}, {L"sceneCallOut", L""}, {L"sceneCallOutName", L""},
     {L"sceneCallApp", L""},
     {L"soundPanel", L"simples"}, {L"shelfSites", L"0"}, {L"shelfCookies", L"off"}, {L"shelfQuality", L"1080"}, {L"dockBadges", L"1"}, {L"dockProgress", L"1"},
@@ -1043,6 +1049,9 @@ static bool ExplorerOpen(std::wstring file, const wchar_t* verb) {
     }
     show.vt = VT_I4;
     show.lVal = SW_SHOWNORMAL;
+    // (Explorer gets this process' right to bring a window to the front, so the app doesn't open behind)
+    DWORD exPid = 0;
+    if (GetWindowThreadProcessId(GetShellWindow(), &exPid) && exPid) AllowSetForegroundWindow(exPid);
     HRESULT hr = sd->ShellExecute(f, args, dir, op, show);
     SysFreeString(f);
     VariantClear(&op);
@@ -6811,7 +6820,7 @@ static bool WakeFromTray(const App& a) {
 // woken from there; "New window" and the middle click always start it.
 static void Launch(const App& a, bool plain = false) {
     if (!a.folder.empty()) {  // (in File Explorer; no window of its own to wait for)
-        ShellExecuteW(nullptr, L"open", a.bin ? L"shell:RecycleBinFolder" : a.folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        OpenNative(a.bin ? L"shell:RecycleBinFolder" : a.folder);  // (through Explorer, off this thread: a sleeping drive)
         return;
     }
     g_launch[a.key] = GetTickCount();
@@ -6870,6 +6879,7 @@ static void FolderOpen(Dock& d, const App& a);
 static void FolderMenu(Dock& d, int elem, POINT screen);
 static bool FolderShows(const std::wstring& key);
 static void FolderPick(Dock& d);
+static bool DockAlive(const Dock* d) { return std::find(g_docks.begin(), g_docks.end(), d) != g_docks.end(); }
 static bool BinPinned();
 static void BinToggle();
 static void ClickApp(Dock& d, App& a) {
@@ -7155,6 +7165,7 @@ static void ShowDockMenu(Dock& d, POINT screen) {
         MessageBoxW(nullptr, L2(L"Não deu para salvar. Até 10 arranjos.", L"Couldn't save. Up to 10 layouts."), L"Nimbus Menu", MB_OK | MB_ICONWARNING | MB_TOPMOST);
     if (cmd >= 100 && cmd - 100 < (int)telas.size()) TelaApply(telas[cmd - 100].dados);
     if (cmd >= 200 && cmd - 200 < (int)usb.size()) UsbEject(usb[cmd - 200]);
+    if (!DockAlive(&d)) return;
     d.outsideSince = GetTickCount();
     Invalidate(d);
 }
@@ -7352,15 +7363,17 @@ static void ForgetAppIcon(const std::wstring& key) {
     }
 }
 
-static void SetCustomIcon(const std::wstring& key, bool pick) {
+// (key by value: a reference into g_apps may be gone once the dialog returns)
+static void SetCustomIcon(std::wstring key, bool pick, HWND owner) {
     std::wstring store = CustomIconKey(key);
     if (pick) {
         wchar_t file[MAX_PATH] = {};
         wchar_t pics[MAX_PATH] = {};
         SHGetFolderPathW(nullptr, CSIDL_MYPICTURES, nullptr, 0, pics);
         OPENFILENAMEW o = {sizeof(o)};
-        o.lpstrFilter = L2(L"Imagens, ícones e programas\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.webp;*.exe;*.dll;*.lnk\0",
-                           L"Images, icons and programs\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.webp;*.exe;*.dll;*.lnk\0");
+        o.hwndOwner = owner;
+        o.lpstrFilter = L2(L"Imagens, ícones e programas\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.webp;*.exe;*.lnk\0",
+                           L"Images, icons and programs\0*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.webp;*.exe;*.lnk\0");
         o.lpstrFile = file;
         o.nMaxFile = MAX_PATH;
         o.lpstrInitialDir = pics;
@@ -7406,7 +7419,8 @@ static void ShowMenu(Dock& d, int elem, POINT screen) {
         break;
     }
     if (cmd == 2) TogglePin(key);
-    if (cmd == 6 || cmd == 7) SetCustomIcon(key, cmd == 6);
+    if (cmd == 6 || cmd == 7) SetCustomIcon(key, cmd == 6, d.content);
+    if (!DockAlive(&d)) return;  // (a dialog or a message box pumps messages: the docks may have been rebuilt)
     d.outsideSince = GetTickCount();
     Invalidate(d);
 }
@@ -7503,7 +7517,10 @@ static void ThumbApply(const ThumbWire& w) {
         b.tip.assign(w.b[i].tip, wcsnlen(w.b[i].tip, 64));
         v.push_back(std::move(b));
     }
-    if (v.empty()) g_thumbBtns.erase(h);
+    if (v.empty()) {
+        g_thumbBtns.erase(h);
+        return;
+    }
     // (for the log: what came for each window, again when its count of pictures changes)
     static std::vector<std::pair<HWND, int>> told;
     int pics = (int)std::count_if(v.begin(), v.end(), [](const ThumbBtn& b) { return b.icon != nullptr; });
@@ -8628,8 +8645,10 @@ static bool AskEverythingRecent(DWORD offset) {
     DWORD_PTR result = 0;
     g_recentOffset = offset;
     g_recentAskedAt = GetTickCount();
+    g_recentWaiting = true;  // (before: the answer, a WM_COPYDATA, can come while this is still sending)
     if (SendMessageTimeoutW(ev, WM_COPYDATA, (WPARAM)g_start.hwnd, (LPARAM)&cds, SMTO_ABORTIFHUNG, 500, &result) && result)
-        return g_recentWaiting = true;  // the answer comes as WM_COPYDATA (OnEverythingRecentReply)
+        return true;  // the answer comes as WM_COPYDATA (OnEverythingRecentReply)
+    g_recentWaiting = false;
     Wh_Log(L"downloads: Everything didn't take the query");
     return false;
 }
@@ -13639,8 +13658,7 @@ class ShelfDrop final : public IDropTarget {
         eff_ = !ok_ ? DROPEFFECT_NONE
                : link_ ? ((*e & DROPEFFECT_COPY) ? DROPEFFECT_COPY : (*e & DROPEFFECT_LINK) ? DROPEFFECT_LINK : DROPEFFECT_NONE)
                : (*e & DROPEFFECT_LINK) ? DROPEFFECT_LINK : (*e & DROPEFFECT_COPY) ? DROPEFFECT_COPY : DROPEFFECT_NONE;
-        if (bin_) eff_ = BinEffect(*e);
-        *e = eff_;
+        *e = bin_ ? BinEffect(*e) : eff_;  // (eff_ stays the shelf's: off the bin, a drop there never says "moved")
         POINT p = {pt.x, pt.y};
         if (helper_) helper_->DragEnter(hwnd_, o, &p, *e);
         if (ok_ && !bin_) {
@@ -13953,25 +13971,37 @@ struct FolderUi {
     std::wstring key, path, name;
     std::vector<ShelfItem> items;
     size_t more = 0;   // items past the ones shown
+    bool loading = false, exists = true;  // (from the last listing: never checked while drawing)
     float anchor = 0;  // its icon's middle along the dock (dock space)
 } g_folderUi;
 
 static bool FolderShows(const std::wstring& key) { return g_fly.open && g_fly.kind == StFolder && g_folderUi.key == key; }
 
-static void FolderLoad() {
-    auto& u = g_folderUi;
-    u.items.clear();
-    u.more = 0;
+// Listed on a worker thread (a folder on a sleeping or network drive would stall the bar): the result is
+// posted back and kept only if the panel still shows that folder (FolderLoaded).
+struct FolderJob {
+    std::wstring key, path;
+    unsigned gen = 0;
+    bool exists = false;
+    std::vector<ShelfItem> items;
+    size_t more = 0;
+};
+constexpr UINT WM_APP_FOLDER = WM_APP + 28;  // lParam = FolderJob* (the receiver deletes it)
+extern volatile LONG g_binWork;
+static DWORD WINAPI FolderThread(LPVOID param) {
+    auto* j = (FolderJob*)param;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     struct Found {
         std::wstring path;
         ULONGLONG t;
     };
     std::vector<Found> all;
-    std::wstring base = u.path;
+    std::wstring base = j->path;
     if (!base.empty() && base.back() != L'\\') base += L'\\';
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileExW((base + L"*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
     if (h != INVALID_HANDLE_VALUE) {
+        j->exists = true;
         do {
             if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
             if (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
@@ -13981,6 +14011,8 @@ static void FolderLoad() {
             all.push_back({base + fd.cFileName, std::max(c, w)});
         } while (FindNextFileW(h, &fd));
         FindClose(h);
+    } else {
+        j->exists = PathExists(j->path);
     }
     std::sort(all.begin(), all.end(), [](const Found& a, const Found& b) { return a.t > b.t; });
     size_t n = std::min(all.size(), kFolderMax);
@@ -13988,13 +14020,49 @@ static void FolderLoad() {
         ShelfItem it;
         it.path = all[i].path;
         ShelfFill(it);
-        u.items.push_back(std::move(it));
+        j->items.push_back(std::move(it));
     }
-    u.more = all.size() - n;
+    j->more = all.size() - n;
+    if (!PostPtr(g_msgWnd, WM_APP_FOLDER, j)) delete j;
+    if (SUCCEEDED(co)) CoUninitialize();
+    InterlockedDecrement(&g_binWork);
+    return 0;
+}
+static unsigned g_folderGen = 0;
+static void FolderLoad() {
+    auto& u = g_folderUi;
+    auto* j = new FolderJob();
+    j->key = u.key;
+    j->path = u.path;
+    j->gen = ++g_folderGen;
+    u.loading = true;
+    InterlockedIncrement(&g_binWork);  // (the mod waits for it when it stops, as for the bin's workers)
+    if (HANDLE t = CreateThread(nullptr, 0, FolderThread, j, 0, nullptr)) {
+        CloseHandle(t);
+        return;
+    }
+    InterlockedDecrement(&g_binWork);
+    delete j;
+    u.loading = false;
+}
+static void FolderLoaded(FolderJob* raw) {
+    std::unique_ptr<FolderJob> j(raw);
+    auto& u = g_folderUi;
+    if (j->gen != g_folderGen || j->key != u.key) return;  // (a newer listing is on its way, or another folder)
+    u.items = std::move(j->items);
+    u.more = j->more;
+    u.exists = j->exists;
+    u.loading = false;
+    if (g_fly.open && g_fly.kind == StFolder) FlyRender();
 }
 
 static void FolderOpen(Dock& d, const App& a) {
     auto& u = g_folderUi;
+    if (u.key != a.key) {  // (another folder: nothing of the last one shows while this one is listed)
+        u.items.clear();
+        u.more = 0;
+        u.exists = true;
+    }
     u.key = a.key;
     u.path = a.folder;
     u.name = a.label.empty() ? std::wstring(PathFindFileNameW(a.folder.c_str())) : a.label;
@@ -14049,7 +14117,7 @@ static float PanelFolder(float y) {
     std::wstring path = u.path;
     auto openAll = [path] {
         CloseFlyout();
-        ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        OpenNative(path);  // (on its own thread, through Explorer: a drive that sleeps doesn't stall the bar)
     };
     const wchar_t* openLabel = L2(L"Abrir no Explorador", L"Open in File Explorer");
     float lw = TextSize(openLabel, g_fly.fSmall.Get()).width + 16;
@@ -14061,7 +14129,7 @@ static float PanelFolder(float y) {
     FHitAdd(lr, openAll);
     y += 22 + 12;
     if (u.items.empty()) {
-        FText(PathExists(u.path) ? L2(L"Pasta vazia", L"Empty folder") : L2(L"A pasta não está aqui agora", L"The folder isn't here right now"),
+        FText(u.loading ? L2(L"Abrindo…", L"Opening…") : u.exists ? L2(L"Pasta vazia", L"Empty folder") : L2(L"A pasta não está aqui agora", L"The folder isn't here right now"),
               g_fly.fSmall.Get(), kFlyPad, y, kFlyW - kFlyPad * 2, 60, FSub(), DWRITE_TEXT_ALIGNMENT_CENTER);
         return y + 60;
     }
@@ -14416,8 +14484,10 @@ static void FolderMenu(Dock& d, int elem, POINT screen) {
         AppendMenuW(c, MF_STRING, 2, L2(L"Cancelar", L"Cancel"));
         if (TrackDockMenu(d, c, screen) == 1) BinEmpty();
     }
-    if (cmd == 6 || cmd == 7) SetCustomIcon(a.key, cmd == 6);
-    if (cmd == 2) TogglePin(a.key);
+    std::wstring key = a.key;
+    if (cmd == 2) TogglePin(key);
+    if (cmd == 6 || cmd == 7) SetCustomIcon(key, cmd == 6, d.content);
+    if (!DockAlive(&d)) return;
     d.outsideSince = GetTickCount();
     Invalidate(d);
 }
@@ -14572,6 +14642,7 @@ static void ParseToast(const std::wstring& x, NotifItem& n) {
         std::wstring tag = x.substr(t, x.find(L'>', t) - t);
         n.launch = XmlAttr(tag, L"launch");
         n.launchType = XmlAttr(tag, L"activationType");
+        if (!n.launchType.compare(0, 6, L"nimbus")) n.launchType.clear();  // (Nimbus' own markers: never from an app)
         std::wstring sc = XmlAttr(tag, L"scenario");
         n.sticky = sc == L"alarm" || sc == L"reminder" || sc == L"incomingCall" || sc == L"urgent";
     }
@@ -14613,7 +14684,7 @@ static void ParseToast(const std::wstring& x, NotifItem& n) {
             a.label = XmlAttr(tag, L"content");
             a.args = XmlAttr(tag, L"arguments");
             a.type = XmlAttr(tag, L"activationType");
-            if (!a.label.empty()) n.actions.push_back(a);
+            if (!a.label.empty() && a.type.compare(0, 6, L"nimbus")) n.actions.push_back(a);
         }
         p = te;
     }
@@ -14837,6 +14908,7 @@ static bool NotifPoll(bool first) {
         g_notifLast = std::max(g_notifLast, n.id);
         if (NotifIsCleared(n.id)) continue;
         if (auto a = (const wchar_t*)g_sql.colText16(st, 1)) n.aumid = a;
+        if (n.aumid == L"#nimbus") continue;  // (that name is Nimbus' own: never an app's from Windows' list)
         const char* blob = (const char*)g_sql.colBlob(st, 2);
         int bytes = g_sql.colBytes(st, 2);
         if (blob && bytes > 0) {
@@ -19052,6 +19124,7 @@ static std::vector<DevBattery> HubDevices() {
 // running without the channel and Nimbus' tray is off (nothing to read from), 1 running without the channel or its
 // icons (an older one with the option off), 0 installed and closed, -1 not installed. (the process is looked for
 // at most every 5 s)
+static std::wstring HubExe();
 static int HubState() {
     if (g_hubLink.got) return g_hubLink.devs.empty() ? 3 : 2;
     if (TrayOn() && std::any_of(g_tray.begin(), g_tray.end(), [](const TrayIcon& t) { return IsHubIcon(t); }))
@@ -19073,16 +19146,15 @@ static int HubState() {
         CloseHandle(snap);
     }
     if (last < 0) {
-        wchar_t buf[MAX_PATH];
-        if (ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Programs\\BatteryHub\\Taskbar\\batteryhub-taskbar.exe", buf, MAX_PATH) &&
-            GetFileAttributesW(buf) != INVALID_FILE_ATTRIBUTES)
-            last = 0;
+        std::wstring exe = HubExe();
+        if (!exe.empty() && GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES) last = 0;
     }
     return last == 1 && !TrayOn() ? 4 : last;
 }
 static std::wstring HubExe() {
     wchar_t buf[MAX_PATH];
-    return ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Programs\\BatteryHub\\Taskbar\\batteryhub-taskbar.exe", buf, MAX_PATH) ? buf : L"";
+    DWORD n = ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Programs\\BatteryHub\\Taskbar\\batteryhub-taskbar.exe", buf, MAX_PATH);
+    return n && n <= MAX_PATH ? buf : L"";  // (longer than the buffer: counted as done, but nothing written)
 }
 // One sentence per state, the same in the Devices panel and in Settings › Items.
 static const wchar_t* HubHint(int hs) {
@@ -20074,12 +20146,17 @@ static float SecSound(float y) {
 int g_scene = -1;           // the scene on (0..2), -1 none
 DWORD g_scenePid = 0;       // came on by its app: that process (it ends, the scene ends)
 DWORD g_sceneSkipPid = 0;   // turned off by hand while its app runs: that process doesn't bring it back
+// What a scene changed, as it was before (plan, mode and output exactly) and as the scene left it: given back
+// only while it is still the scene's (a plan or output the user picked meanwhile stays). The power and output
+// part is also kept in storage (<SID>_scene.was) until given back, so a sign-out, a crash or the guard ending
+// the bar doesn't leave them changed: WM_ENDSESSION and the next start give them back (SceneLeftovers).
 struct SceneWas {
     bool setDnd = false, dnd = false;
     bool setPower = false;
-    int power = 1;
+    GUID plan = {}, overlay = {};      // before
+    GUID planSet = {}, overlaySet = {};  // as the scene left them
     bool setOut = false;
-    std::wstring out;
+    std::wstring out, outSet;
 } g_sceneWas;
 static const wchar_t* const kSceneKey[3] = {L"Jogo", L"Trab", L"Call"};
 static std::wstring SceneName(int i) {
@@ -20100,16 +20177,68 @@ static std::wstring DefaultOutId() {
 }
 static void SetDnd(bool on);
 static void QuickShow(const std::wstring& t);
+static bool ActiveOverlay(GUID& out) {
+    using Fn = DWORD(WINAPI*)(GUID*);
+    static Fn get = (Fn)GetProcAddress(LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "PowerGetEffectiveOverlayScheme");
+    return get && get(&out) == ERROR_SUCCESS;
+}
+static void SetOverlay(const GUID& g) {
+    using Fn = DWORD(WINAPI*)(REFGUID);
+    static Fn set = (Fn)GetProcAddress(LoadLibraryExW(L"powrprof.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "PowerSetActiveOverlayScheme");
+    if (set) set(g);
+}
+static std::wstring GuidStr(const GUID& g) {
+    wchar_t b[40] = {};
+    StringFromGUID2(g, b, ARRAYSIZE(b));
+    return b;
+}
+// The record: "plan|overlay|planSet|overlaySet|out|outSet" (empty parts: not changed).
+static void SceneRecordSave(const SceneWas& w) {
+    std::wstring r;
+    if (w.setPower) r = GuidStr(w.plan) + L"|" + GuidStr(w.overlay) + L"|" + GuidStr(w.planSet) + L"|" + GuidStr(w.overlaySet);
+    else r = L"|||";
+    r += L"|" + (w.setOut ? w.out : L"") + L"|" + (w.setOut ? w.outSet : L"");
+    if (w.setPower || w.setOut) Wh_SetStringValue(UKey(L"scene.was").c_str(), r.c_str());
+}
+// Gives back what is still the scene's, and forgets the record.
+static void SceneGiveBack(const SceneWas& w) {
+    if (w.setPower) {
+        GUID now = {}, nowO = {};
+        if (ActivePlan(now) && (IsEqualGUID(w.planSet, GUID_NULL) || IsEqualGUID(now, w.planSet))) SetPlan(w.plan);
+        if (ActiveOverlay(nowO) && (IsEqualGUID(w.overlaySet, GUID_NULL) || IsEqualGUID(nowO, w.overlaySet))) SetOverlay(w.overlay);
+        g_powerA = PowerMode();
+        g_ccClickAt = GetTickCount();
+    }
+    if (w.setOut && !w.out.empty() && DefaultOutId() == w.outSet) SndSetDefault(w.out, false);
+    Wh_DeleteValue(UKey(L"scene.was").c_str());
+}
+// A scene's changes left by a sign-out or a crash (the record still there): given back at the start.
+static void SceneLeftovers() {
+    wchar_t b[1024] = {};
+    if (!Wh_GetStringValue(UKey(L"scene.was").c_str(), b, ARRAYSIZE(b)) || !b[0]) return;
+    std::vector<std::wstring> f;
+    for (std::wstring all = b;;) {
+        size_t bar = all.find(L'|');
+        f.push_back(all.substr(0, bar));
+        if (bar == std::wstring::npos) break;
+        all = all.substr(bar + 1);
+    }
+    SceneWas w;
+    if (f.size() >= 6) {
+        w.setPower = !f[0].empty() && SUCCEEDED(CLSIDFromString(f[0].c_str(), &w.plan)) && SUCCEEDED(CLSIDFromString(f[1].c_str(), &w.overlay)) &&
+                     SUCCEEDED(CLSIDFromString(f[2].c_str(), &w.planSet)) && SUCCEEDED(CLSIDFromString(f[3].c_str(), &w.overlaySet));
+        w.setOut = !f[4].empty();
+        w.out = f[4];
+        w.outSet = f[5];
+    }
+    Wh_Log(L"scene: giving back what a scene left on (power %d, output %d)", w.setPower, w.setOut);
+    SceneGiveBack(w);
+}
 static void SceneLeave(bool quiet = false) {
     if (g_scene < 0) return;
     auto& w = g_sceneWas;
     if (w.setDnd) SetDnd(w.dnd);
-    if (w.setPower) {
-        SetPowerMode(w.power);
-        g_powerA = w.power;
-        g_ccClickAt = GetTickCount();
-    }
-    if (w.setOut && !w.out.empty()) SndSetDefault(w.out, false);
+    SceneGiveBack(w);
     if (!quiet) QuickShow(SceneName(g_scene) + L2(L": cena desligada", L": scene off"));
     Wh_Log(L"scene: %s off", kSceneKey[g_scene]);
     if (g_scenePid) g_sceneSkipPid = g_scenePid;
@@ -20133,18 +20262,26 @@ static void SceneEnter(int i, DWORD pid = 0) {
         w.dnd = g_set.notifDnd;
         SetDnd(dnd == L"on");
     }
-    if (power == L"0" || power == L"1" || power == L"2") {
+    if ((power == L"0" || power == L"1" || power == L"2") && ActivePlan(w.plan) && ActiveOverlay(w.overlay)) {
         w.setPower = true;
-        w.power = PowerMode();
+        w.planSet = w.overlaySet = GUID_NULL;  // (not known yet: given back whatever it is)
+        SceneRecordSave(w);  // (before changing: a crash in between still gives it back)
         SetPowerMode(_wtoi(power.c_str()));
+        ActivePlan(w.planSet);
+        ActiveOverlay(w.overlaySet);
         g_powerA = _wtoi(power.c_str());
         g_ccClickAt = GetTickCount();
     }
     if (!out.empty()) {
         w.out = DefaultOutId();
         w.setOut = !w.out.empty() && w.out != out;
-        if (w.setOut) SndSetDefault(out, false);
+        if (w.setOut) {
+            w.outSet = out;
+            SceneRecordSave(w);
+            SndSetDefault(out, false);
+        }
     }
+    SceneRecordSave(w);
     g_sceneWas = w;
     g_scene = i;
     g_scenePid = pid;
@@ -20154,6 +20291,10 @@ static void SceneEnter(int i, DWORD pid = 0) {
 }
 // Once a second: a scene's app came to the front (it comes on), or the app that brought it ended (it goes off).
 static void SceneTick() {
+    if (!CfgInt(L"scenesCentral")) {  // (turned off in Settings: one on goes off, and apps don't start them)
+        SceneLeave();
+        return;
+    }
     if (g_scene >= 0 && g_scenePid) {
         HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, g_scenePid);
         bool alive = h && WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
@@ -21498,6 +21639,7 @@ static void FlyEnter(int kind) {
     if (!f.open) return;
     KillTimer(f.hwnd, TIMER_FLY_WIFI);
     NoteEditHideAll();
+    if (g_tmUi.typing) TimerTypedDone();  // (left the clock panel while typing the minutes)
     g_notesUi.editing = -1;
     g_notesUi.autoOpened = false;
     g_notesUi.creating = false;
@@ -22069,18 +22211,18 @@ static void QuickTick(bool second) {
 
 // Virtual desktops: the dock shows only the windows of the current one (Windows cloaks the others'). A switch is
 // seen within a second, by the desktop of the window in front, and the dock follows at once.
+ComPtr<IVirtualDesktopManager> g_vdm;  // (released with the UI thread's other COM objects)
 static void DesktopWatch() {
-    static ComPtr<IVirtualDesktopManager> vdm;
-    static bool tried = false;
+    static DWORD triedAt = 0;
     static GUID last = {};
-    if (!tried) {
-        tried = true;
+    if (!g_vdm && (!triedAt || GetTickCount() - triedAt > 60000)) {  // (tried again each minute: Explorer may have been away)
+        triedAt = GetTickCount() | 1;
         static const CLSID kVdm = {0xaa509086, 0x5ca9, 0x4c25, {0x8f, 0x95, 0x58, 0x9d, 0x3c, 0x07, 0xb4, 0x8a}};
-        CoCreateInstance(kVdm, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&vdm));
+        CoCreateInstance(kVdm, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&g_vdm));
     }
     HWND fg = GetForegroundWindow();
     GUID id = {};
-    if (!vdm || !fg || FAILED(vdm->GetWindowDesktopId(fg, &id)) || id == GUID_NULL || id == last) return;
+    if (!g_vdm || !fg || FAILED(g_vdm->GetWindowDesktopId(fg, &id)) || id == GUID_NULL || id == last) return;
     bool first = last == GUID_NULL;
     last = id;
     if (!first) ScheduleRebuild();
@@ -22112,6 +22254,7 @@ static void StatusTick(bool second) {
         RemTick();
         TimerTick();
         AwakeTick();
+        if (g_awakeMode && !CfgInt(L"awakeCentral")) AwakeSet(0);  // (its only switch went from the Center)
         DesktopWatch();
         UsbTick();
         SceneTick();
@@ -22853,8 +22996,11 @@ static void HotCorners(POINT pt, DWORD now) {
         done = false;
     }
     if (c < 0 || done || g_set.hot[c] == L"nada") return;
-    if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON)) & 0x8000) {
-        since = now;  // (a drag into the corner: it counts from when the button is let go)
+    // A button held (a drag: a window snapped or a file dropped there) or a modifier (Ctrl + Win+D would make a
+    // virtual desktop) uses up this visit: the corner works again only after the mouse leaves it.
+    if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON) | GetAsyncKeyState(VK_MBUTTON) | GetAsyncKeyState(VK_CONTROL) |
+         GetAsyncKeyState(VK_SHIFT) | GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) {
+        done = true;
         return;
     }
     if (now - since < 300) return;
@@ -27619,7 +27765,7 @@ static void PageTelas(float& y, float x, float w) {
 //   pairs (SaveList, kBackupPairs): pinCount, pin<i>A, pin<i>B (SavePins), and the same for startPin
 //   telas.<i>.nome, .info, .dados (TelasSave)
 //   never in a file (BackupLocal): the lists notif.banners, sound.routed, sound.muted and sound.copyVol, and
-//     autoHideOrig, backup.lastImport, guard.exe, wizard.at, wizard.round
+//     autoHideOrig, backup.lastImport, guard.exe, wizard.at, wizard.q, wizard.round, scene.was, and the scenes' outputs
 //   without the user's prefix, only ever deleted (1.0's leftovers): pins, pinsInit, startPinsInit
 // CfgSet and MonSet, where the name comes from the caller, say so in Windhawk's log when it isn't known here.
 // "Ajustes" is the look and the settings (no pinned apps, notes, reminders); "tudo" is a
@@ -27640,8 +27786,10 @@ static bool BackupLocal(const std::wstring& n) {
         size_t len = wcslen(list);
         if (!n.compare(0, len, list) && (n.size() == len || n[len] == L'.')) return true;
     }
-    for (const wchar_t* one : {L"autoHideOrig", L"backup.lastImport", L"guard.exe", L"wizard.at", L"wizard.round"})
+    for (const wchar_t* one : {L"autoHideOrig", L"backup.lastImport", L"guard.exe", L"wizard.at", L"wizard.q", L"wizard.round", L"scene.was"})
         if (n == one) return true;
+    // (a scene's output: this PC's output id)
+    if (!n.compare(0, 9, L"cfg.scene") && (n.ends_with(L"Out") || n.ends_with(L"OutName"))) return true;
     return false;
 }
 static const CfgKey kBackupSingles[] = {
@@ -29422,6 +29570,22 @@ static std::wstring WizNewSpan() {
     return v(first) + (last - first == 1 ? L2(L" e ", L" and ") : L2(L" a ", L" to ")) + v(last);
 }
 
+static std::vector<int> WizListFor(int mode);
+// The new round's questions by name ("Screen corners and quick notices."), from the list itself.
+static std::wstring WizNewTopics() {
+    auto list = WizListFor(-2);
+    std::wstring t;
+    for (size_t i = 0; i < list.size(); i++) {
+        const WizQ& q = WizQuestions()[list[i]];
+        std::wstring name = L2(q.kpt, q.ken);
+        if (i) {
+            name[0] = towlower(name[0]);
+            t += i + 1 == list.size() ? L2(L" e ", L" and ") : L", ";
+        }
+        t += name;
+    }
+    return t.empty() ? t : t + L".";
+}
 // A round of questions: all (-1), the ones new since the last round (-2), or one page's (100 + its SwPage).
 static std::vector<int> WizListFor(int mode) {
     if (g_sw.mons.empty()) LoadSwMonitors();
@@ -29431,10 +29595,11 @@ static std::vector<int> WizListFor(int mode) {
     static const int order[] = {WzVisual, WzDock, WzAlign, WzHide, WzAnim, WzPinned, WzCorners, WzWinKey, WzSearch, WzStatus, WzTray, WzPlayer,
                                 WzNotes, WzDevices, WzPrivacy, WzNotif, WzBadges, WzQuick, WzSound, WzShelf, WzOtherMons};
     static_assert((int)ARRAYSIZE(order) == (int)WzCount, "every question has its place");
+    int since = mode == -2 ? WizSince() : 0;
     for (int k : order) {
         if (k == WzOtherMons && g_sw.mons.size() < 2) continue;
         if (k == WzPinned) continue;  // (the pinned carousel is put aside for now)
-        if (mode == -2 && qs[k].ver <= WizSince()) continue;
+        if (mode == -2 && qs[k].ver <= since) continue;
         if (mode >= 100 && WizPageOf(k) != mode - 100) continue;
         list.push_back(k);
     }
@@ -29442,41 +29607,61 @@ static std::vector<int> WizListFor(int mode) {
 }
 
 // A round left halfway, kept so it can go on another day. Only the home's two rounds (every question, or the new
-// ones): "wizard.at" is the question it stopped at (1-based), "wizard.round" says "new" for the new ones' round.
-// Both go when a round gets to its summary.
+// ones): "wizard.q" is the question it stopped at (its WizId + 1: a new version may add questions in between),
+// "wizard.round" says "new" for the new ones' round. They go when a round gets to its summary. ("wizard.at", its
+// place in the list, is how 2.1 kept it: read once, against 2.1's list, then replaced.)
 struct WizHalf {
     bool loaded = false;
-    int mode = -1, at = 0;  // (at 0: none)
+    int mode = -1, q = -1;  // (q -1: none)
 } g_wizHalf;
 static const WizHalf& WizHalfGet() {
     if (!g_wizHalf.loaded) {
         wchar_t b[16] = {};
         g_wizHalf.loaded = true;
-        g_wizHalf.at = Wh_GetIntValue((UserPrefix() + L"wizard.at").c_str(), 0);
         g_wizHalf.mode = Wh_GetStringValue((UserPrefix() + L"wizard.round").c_str(), b, ARRAYSIZE(b)) && !wcscmp(b, L"new") ? -2 : -1;
+        g_wizHalf.q = Wh_GetIntValue((UserPrefix() + L"wizard.q").c_str(), 0) - 1;
+        std::wstring ka = UserPrefix() + L"wizard.at";
+        if (int at = Wh_GetIntValue(ka.c_str(), 0); at > 0) {
+            if (g_wizHalf.q < 0) {
+                std::vector<int> old;
+                for (int k : WizListFor(g_wizHalf.mode))
+                    if (WizQuestions()[k].ver < 22) old.push_back(k);  // (2.1's list: without 2.2's questions)
+                if (at <= (int)old.size()) {
+                    g_wizHalf.q = old[at - 1];
+                    Wh_SetIntValue((UserPrefix() + L"wizard.q").c_str(), g_wizHalf.q + 1);
+                }
+            }
+            Wh_DeleteValue(ka.c_str());
+        }
     }
     return g_wizHalf;
 }
+// at: the question's place in g_sw.wizList (1-based); 0 when the round needs no picking up.
 static void WizHalfSet(int mode, int at) {
-    if (g_wizHalf.loaded && g_wizHalf.mode == mode && g_wizHalf.at == at) return;
-    g_wizHalf = {true, mode, at};
-    std::wstring ka = UserPrefix() + L"wizard.at", kr = UserPrefix() + L"wizard.round";
-    if (at <= 0) {
-        Wh_DeleteValue(ka.c_str());
+    int q = at > 0 && at <= (int)g_sw.wizList.size() ? g_sw.wizList[at - 1] : -1;
+    WizHalfGet();
+    if (g_wizHalf.mode == mode && g_wizHalf.q == q) return;
+    g_wizHalf = {true, mode, q};
+    std::wstring kq = UserPrefix() + L"wizard.q", kr = UserPrefix() + L"wizard.round";
+    if (q < 0) {
+        Wh_DeleteValue(kq.c_str());
         Wh_DeleteValue(kr.c_str());
         return;
     }
-    Wh_SetIntValue(ka.c_str(), at);
+    Wh_SetIntValue(kq.c_str(), q + 1);
     if (mode == -2) Wh_SetStringValue(kr.c_str(), L"new");
     else Wh_DeleteValue(kr.c_str());
 }
-// The question a halfway round stopped at, and of how many (false: there is none).
+// The question a halfway round stopped at (its place, 1-based), and of how many (false: there is none).
 static bool WizHalfAt(int& at, int& of) {
     const WizHalf& h = WizHalfGet();
-    if (h.at <= 0) return false;
-    at = h.at;
-    of = (int)WizListFor(h.mode).size();
-    return at <= of;
+    if (h.q < 0) return false;
+    auto list = WizListFor(h.mode);
+    auto it = std::find(list.begin(), list.end(), h.q);
+    if (it == list.end()) return false;  // (a question that isn't asked here any more: nothing to pick up)
+    at = (int)(it - list.begin()) + 1;
+    of = (int)list.size();
+    return true;
 }
 
 // The two questions about the monitors: they show the strip of monitors and light the numbers up on arriving.
@@ -29522,11 +29707,13 @@ static void WizStart(int mode) {
 // "Continue": the halfway round again, at the question it stopped at. What was answered before is as it is now.
 static void WizResume() {
     WizHalf h = WizHalfGet();
+    int at = 1, of = 0;
+    WizHalfAt(at, of);
     g_sw.wizList = WizListFor(h.mode);
     int n = (int)g_sw.wizList.size();
     if (!n) return;
     g_sw.wizMode = h.mode;
-    g_sw.wizStep = std::clamp(h.at - 1, 0, n - 1);
+    g_sw.wizStep = std::clamp(at - 1, 0, n - 1);
     g_sw.wizFrom = -1;
     g_sw.wizBack = false;
     if (g_sw.wizAns.size() != WzCount) g_sw.wizAns.assign(WzCount, -1);
@@ -29665,9 +29852,7 @@ static void ComecarHome(float& y, float x, float w) {
                     std::wstring(L2(L"Começar (", L"Start (")) + std::to_wstring(WizListFor(-1).size()) + L")", -1});
     if (WizUpdated())  // (someone setting Nimbus up for the first time has nothing "new" to tell apart)
         ways.push_back({std::wstring(L2(L"Só o que é novo (", L"Only what's new (")) + WizNewSpan() + L")",
-                        WizSince() >= 21 ? L2(L"Cantos da tela e avisos rápidos.", L"Screen corners and quick notices.")
-                                         : L2(L"Esconder, Central, bandeja, notas, aparelhos, som, prateleira, monitores, cantos da tela e avisos rápidos.",
-                                              L"Auto-hide, Center, tray, notes, devices, sound, shelf, monitors, screen corners and quick notices."),
+                        WizNewTopics(),
                         L"", std::wstring(L2(L"Responder (", L"Answer (")) + std::to_wstring(WizListFor(-2).size()) + L")", -2});
     int nw = (int)ways.size();
     float gap = 12, cw = (w - gap * (nw - 1)) / nw, ch = nw > 1 ? 160.0f : 0.0f;
@@ -31358,6 +31543,9 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP_BIN_DONE:
             if (TakePtr((void*)lp)) BinDone((BinBatch*)lp);
             return 0;
+        case WM_APP_FOLDER:
+            if (TakePtr((void*)lp)) FolderLoaded((FolderJob*)lp);
+            return 0;
         case WM_APP_BIN_STATE:
             BinState(wp != 0);
             return 0;
@@ -31411,6 +31599,7 @@ LRESULT CALLBACK MsgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_ENDSESSION:
             if (wp) {
+                SceneLeave(true);
                 RestoreBanners();
                 RestoreTaskbarAutoHide();
             }
@@ -31452,7 +31641,7 @@ DWORD WINAPI UiThread(LPVOID) {
     // Windows' own menus (right click on the dock, Start, settings) dark like the rest of Nimbus (issue #6).
     // uxtheme's SetPreferredAppMode(ForceDark) and FlushMenuThemes have no names, only numbers (Windows 10 1903+).
     // Only this process: the dock's own, never Explorer.
-    if (HMODULE ux = GetModuleHandleW(L"uxtheme.dll") ? GetModuleHandleW(L"uxtheme.dll") : LoadLibraryW(L"uxtheme.dll")) {
+    if (HMODULE ux = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
         using SetMode = int(WINAPI*)(int);
         using Flush = void(WINAPI*)();
         auto setMode = (SetMode)GetProcAddress(ux, MAKEINTRESOURCEA(135));
@@ -31550,8 +31739,6 @@ DWORD WINAPI UiThread(LPVOID) {
     }
     g_msgWnd = CreateWindowExW(WS_EX_TOOLWINDOW, L"NimbusMenu_Msg", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
                                g_module, nullptr);
-    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr))  // (progress already on the taskbar: see ExProgReplay)
-        PostMessageW(tray, RegisterWindowMessageW(L"NimbusMenu_ProgReplay"), 0, 0);
     HubLinkStart();
     NimbusLogLoad(true);  // (the only regular trim of the log: see NimbusLogLoad)
     {
@@ -31577,10 +31764,15 @@ DWORD WINAPI UiThread(LPVOID) {
         ShowTaskbarWindows();
     }
     StatusInit();
+    SceneLeftovers();  // (a scene's power plan and output left by a crash or a sign-out)
     CreateDocks();
     SetTimer(g_msgWnd, TIMER_POLL, 100, nullptr);
     RegisterStartHotkey();
     PublishWinKeyChoice();
+    // Progress and preview buttons already on the taskbar (see ExProgReplay), asked only now that this thread
+    // answers: Explorer sends them from its own queue, but no sooner than needed.
+    if (HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr))
+        PostMessageW(tray, RegisterWindowMessageW(L"NimbusMenu_ProgReplay"), 0, 0);
 
     MSG m;
     while (GetMessageW(&m, nullptr, 0, 0) > 0) {
@@ -31589,6 +31781,8 @@ DWORD WINAPI UiThread(LPVOID) {
     }
 
     // Release every COM/D2D object here, on this thread, before CoUninitialize (not at ExitProcess).
+    g_vdm.Reset();
+    g_folderUi.items.clear();
     g_apps.clear();
     g_allApps.clear();
     g_startIcons.clear();
@@ -31792,30 +31986,6 @@ static void ExProgReplay() {
         if (p.hasValue) ExProgPost(w, WM_APP_PROG_VALUE, p.value);
     }
 }
-static void ExProgHook() {
-    g_exProgReplayMsg = RegisterWindowMessageW(L"NimbusMenu_ProgReplay");
-    HMODULE tb = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    void* st = nullptr;
-    void* val = nullptr;
-    if (tb) {
-        // taskbar.dll
-        WindhawkUtils::SYMBOL_HOOK hooks[] = {
-            {{L"protected: void __cdecl CTaskBand::_OnSetProgressState(struct HWND__ * const,enum TBPFLAG)",
-              L"protected: void __cdecl CTaskBand::_OnSetProgressState(struct HWND__ *,enum TBPFLAG)"},
-             &st, nullptr, true},
-            {{L"protected: void __cdecl CTaskBand::_OnSetProgressValue(struct HWND__ * const,unsigned long)",
-              L"protected: void __cdecl CTaskBand::_OnSetProgressValue(struct HWND__ *,unsigned long)"},
-             &val, nullptr, true},
-        };
-        WindhawkUtils::HookSymbols(tb, hooks, ARRAYSIZE(hooks));
-    }
-    if (st && val) {
-        WindhawkUtils::SetFunctionHook((OnSetProgressState_t)st, OnSetProgressState_hook, &OnSetProgressState_orig);
-        WindhawkUtils::SetFunctionHook((OnSetProgressValue_t)val, OnSetProgressValue_hook, &OnSetProgressValue_orig);
-    } else {
-        NimbusLog("explorer | progresso da barra não encontrado: a dock fica sem as barrinhas de progresso");
-    }
-}
 
 // Buttons under a window's preview (ITaskbarList3::ThumbBarAddButtons/UpdateButton/SetImageList: play/pause, mute):
 // Explorer's taskbar handles them in CTaskBand::_HandleThumbBar, for one window, through its CTaskItem. Each change
@@ -31841,8 +32011,16 @@ ThumbSetList_t ThumbSetList_orig;
 thread_local HWND t_thumbWnd = nullptr;  // the window whose buttons are being handled now
 struct ExThumbWin {
     std::vector<ThumbBtn32> btns;
+    std::vector<HICON> own;  // copies of the buttons' icons (the app may destroy its own right after the call)
     HIMAGELIST list = nullptr;
 };
+static void ExThumbFree(ExThumbWin& e) {
+    for (HICON h : e.own)
+        if (h) DestroyIcon(h);
+    e.own.clear();
+    if (e.list) ImageList_Destroy(e.list);
+    e.list = nullptr;
+}
 std::unordered_map<HWND, ExThumbWin> g_exThumb;
 // The taskbar's item of each window, and a picture list that came for an item before its window was known
 // (the list doesn't always come through _HandleThumbBar, so without a window).
@@ -31850,38 +32028,94 @@ std::unordered_map<void*, HWND> g_exThumbItem;
 std::unordered_map<void*, HIMAGELIST> g_exThumbListWait;
 SRWLOCK g_exThumbLock = SRWLOCK_INIT;
 
-static bool ExThumbGone(const std::pair<const HWND, ExThumbWin>& e) {  // (a closed window's, and its list with it)
+static bool ExThumbGone(std::pair<const HWND, ExThumbWin>& e) {  // (a closed window's, and its pictures with it)
     if (IsWindow(e.first)) return false;
-    if (e.second.list) ImageList_Destroy(e.second.list);
+    ExThumbFree(e.second);
     return true;
 }
+// What goes to the bar waits here, as the tray's does (g_exOut): the taskbar's thread only queues, and
+// ExTrayThread sends (ExThumbFlush). One pending per window, with the icons made for it.
+struct ExThumbOut {
+    ThumbWire wire;
+    std::vector<HICON> icons;
+};
+std::vector<ExThumbOut> g_exThumbOut;  // (under g_exThumbLock)
+std::unordered_map<HWND, std::vector<HICON>> g_exThumbSent;  // the last sent icons, kept until replaced (ExTrayThread only)
+extern HANDLE g_exOutEvent;
 static void ExThumbSend(HWND w) {
-    ThumbWire wire = {};
-    std::vector<HICON> made;
+    ExThumbOut out = {};
     AcquireSRWLockExclusive(&g_exThumbLock);
     auto it = g_exThumb.find(w);
     if (it != g_exThumb.end()) {
-        for (auto& b : it->second.btns) {
-            if (wire.count >= 7) break;
-            ThumbWireBtn& o = wire.b[wire.count++];
+        auto& e = it->second;
+        for (size_t i = 0; i < e.btns.size() && out.wire.count < 7; i++) {
+            auto& b = e.btns[i];
+            ThumbWireBtn& o = out.wire.b[out.wire.count++];
             o.id = b.id;
             o.flags = b.flags;
             HICON ic = nullptr;
-            if ((b.mask & 2) && b.icon) ic = CopyIcon(WireIcon(b.icon));
-            else if ((b.mask & 1) && it->second.list) ic = ImageList_GetIcon(it->second.list, (int)b.bitmap, ILD_TRANSPARENT);
-            if (ic) made.push_back(ic);
+            if ((b.mask & 2) && i < e.own.size() && e.own[i]) ic = CopyIcon(e.own[i]);
+            else if ((b.mask & 1) && e.list) ic = ImageList_GetIcon(e.list, (int)b.bitmap, ILD_TRANSPARENT);
+            if (ic) out.icons.push_back(ic);
             o.icon = (ULONGLONG)(ULONG_PTR)ic;
             if (b.mask & 4) wcsncpy_s(o.tip, b.tip, _TRUNCATE);
         }
     }
+    out.wire.hwnd = (ULONGLONG)(ULONG_PTR)w;
+    for (auto q = g_exThumbOut.begin(); q != g_exThumbOut.end(); ++q)
+        if (q->wire.hwnd == out.wire.hwnd) {
+            for (HICON h : q->icons) DestroyIcon(h);
+            g_exThumbOut.erase(q);
+            break;
+        }
+    g_exThumbOut.push_back(std::move(out));
     ReleaseSRWLockExclusive(&g_exThumbLock);
-    wire.hwnd = (ULONGLONG)(ULONG_PTR)w;
-    if (HWND bar = FindWindowW(L"NimbusMenu_Msg", nullptr)) {
-        COPYDATASTRUCT cds = {kThumbCopy, sizeof(wire), &wire};
-        DWORD_PTR r = 0;
-        SendMessageTimeoutW(bar, WM_COPYDATA, 0, (LPARAM)&cds, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &r);
+    if (g_exOutEvent) SetEvent(g_exOutEvent);
+}
+// On ExTrayThread: sends what is queued. The icons of each window's last send stay until its next one,
+// so a send that timed out still finds them when the bar gets to it.
+static void ExThumbFlush(HANDLE stop) {
+    for (;;) {
+        std::vector<ExThumbOut> batch;
+        AcquireSRWLockExclusive(&g_exThumbLock);
+        batch.swap(g_exThumbOut);
+        ReleaseSRWLockExclusive(&g_exThumbLock);
+        if (batch.empty()) return;
+        HWND bar = FindWindowW(L"NimbusMenu_Msg", nullptr);
+        for (auto& o : batch) {
+            if (bar && WaitForSingleObject(stop, 0) != WAIT_OBJECT_0) {
+                COPYDATASTRUCT cds = {kThumbCopy, sizeof(o.wire), &o.wire};
+                DWORD_PTR r = 0;
+                SendMessageTimeoutW(bar, WM_COPYDATA, 0, (LPARAM)&cds, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &r);
+            }
+            HWND w = (HWND)(ULONG_PTR)o.wire.hwnd;
+            if (g_exThumbSent.size() > 64) std::erase_if(g_exThumbSent, [](auto& e) {
+                if (IsWindow(e.first)) return false;
+                for (HICON h : e.second) DestroyIcon(h);
+                return true;
+            });
+            for (HICON h : g_exThumbSent[w]) DestroyIcon(h);
+            g_exThumbSent[w] = std::move(o.icons);
+        }
     }
-    for (HICON h : made) DestroyIcon(h);
+}
+// Everything the preview buttons hold in Explorer, freed when the part goes (the hooks are gone by then,
+// and so is ExTrayThread).
+static void ExThumbFreeAll() {
+    AcquireSRWLockExclusive(&g_exThumbLock);
+    for (auto& [w, e] : g_exThumb) ExThumbFree(e);
+    for (auto& [it, l] : g_exThumbListWait)
+        if (l) ImageList_Destroy(l);
+    for (auto& o : g_exThumbOut)
+        for (HICON h : o.icons) DestroyIcon(h);
+    g_exThumb.clear();
+    g_exThumbListWait.clear();
+    g_exThumbItem.clear();
+    g_exThumbOut.clear();
+    ReleaseSRWLockExclusive(&g_exThumbLock);
+    for (auto& [w, icons] : g_exThumbSent)
+        for (HICON h : icons) DestroyIcon(h);
+    g_exThumbSent.clear();
 }
 void __cdecl HandleThumbBar_hook(void* self, UINT op, HWND w, void* data) {
     HWND was = t_thumbWnd;
@@ -31897,6 +32131,11 @@ HRESULT __cdecl ThumbAdd_hook(void* self, ThumbBtn32* b, ULONG n, UINT x) {
         if (g_exThumb.size() > 64) std::erase_if(g_exThumb, ExThumbGone);
         auto& e = g_exThumb[w];
         e.btns.assign(b, b + std::min<ULONG>(n, 7));
+        for (HICON h : e.own)
+            if (h) DestroyIcon(h);
+        e.own.assign(e.btns.size(), nullptr);
+        for (size_t i = 0; i < e.btns.size(); i++)
+            if ((e.btns[i].mask & 2) && e.btns[i].icon) e.own[i] = CopyIcon(WireIcon(e.btns[i].icon));
         if (g_exThumbItem.size() > 64) std::erase_if(g_exThumbItem, [](const auto& i) { return !IsWindow(i.second); });
         g_exThumbItem[self] = w;
         if (auto l = g_exThumbListWait.find(self); l != g_exThumbListWait.end()) {
@@ -31917,11 +32156,17 @@ HRESULT __cdecl ThumbUpdate_hook(void* self, ThumbBtn32* b) {
         AcquireSRWLockExclusive(&g_exThumbLock);
         auto it = g_exThumb.find(w);
         if (it != g_exThumb.end())
-            for (auto& o : it->second.btns)
-                if (o.id == b->id) {  // (only what its mask says changes)
+            for (size_t j = 0; j < it->second.btns.size(); j++)
+                if (auto& o = it->second.btns[j]; o.id == b->id) {  // (only what its mask says changes)
                     known = true;
                     if (b->mask & 1) o.bitmap = b->bitmap, o.mask |= 1;
-                    if (b->mask & 2) o.icon = b->icon, o.mask |= 2;
+                    if (b->mask & 2) {
+                        o.icon = b->icon, o.mask |= 2;
+                        auto& own = it->second.own;
+                        if (own.size() < it->second.btns.size()) own.resize(it->second.btns.size(), nullptr);
+                        if (own[j]) DestroyIcon(own[j]);
+                        own[j] = b->icon ? CopyIcon(WireIcon(b->icon)) : nullptr;
+                    }
                     if (b->mask & 4) memcpy(o.tip, b->tip, sizeof(o.tip)), o.mask |= 4;
                     if (b->mask & 8) o.flags = b->flags;
                 }
@@ -31949,8 +32194,8 @@ HRESULT __cdecl ThumbSetList_hook(void* self, HIMAGELIST il, UINT x) {
     if (FAILED(hr) && il) ImageList_Destroy(il);
     if (SUCCEEDED(hr)) {
         AcquireSRWLockExclusive(&g_exThumbLock);
-        if (!w)
-            if (auto i = g_exThumbItem.find(self); i != g_exThumbItem.end()) w = i->second;
+        if (!w)  // (an item's address can be reused: only a window still there)
+            if (auto i = g_exThumbItem.find(self); i != g_exThumbItem.end() && IsWindow(i->second)) w = i->second;
         if (!w) {  // (its buttons come later: kept for them)
             if (g_exThumbListWait.size() > 64) {
                 for (auto& l : g_exThumbListWait)
@@ -31979,18 +32224,33 @@ static void ExThumbReplay() {
     ReleaseSRWLockExclusive(&g_exThumbLock);
     for (HWND w : all) ExThumbSend(w);
 }
-static void ExThumbHook() {
+// The progress and preview-button hooks: all of taskbar.dll's symbols in one lookup (each lookup of the same
+// module reads its symbols again, at every Explorer start).
+static void ExTaskbarHooks() {
+    g_exProgReplayMsg = RegisterWindowMessageW(L"NimbusMenu_ProgReplay");
     HMODULE tb = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    void *handle = nullptr, *add = nullptr, *upd = nullptr, *list = nullptr;
+    void *st = nullptr, *val = nullptr, *handle = nullptr, *add = nullptr, *upd = nullptr, *list = nullptr;
     if (tb) {
         // taskbar.dll
         WindhawkUtils::SYMBOL_HOOK hooks[] = {
+            {{L"protected: void __cdecl CTaskBand::_OnSetProgressState(struct HWND__ * const,enum TBPFLAG)",
+              L"protected: void __cdecl CTaskBand::_OnSetProgressState(struct HWND__ *,enum TBPFLAG)"},
+             &st, nullptr, true},
+            {{L"protected: void __cdecl CTaskBand::_OnSetProgressValue(struct HWND__ * const,unsigned long)",
+              L"protected: void __cdecl CTaskBand::_OnSetProgressValue(struct HWND__ *,unsigned long)"},
+             &val, nullptr, true},
             {{L"protected: void __cdecl CTaskBand::_HandleThumbBar(unsigned int,struct HWND__ *,void *)"}, &handle, nullptr, true},
             {{L"public: virtual long __cdecl CTaskItem::ThumbBarAddButtons(struct tagTHUMBBUTTON32 *,unsigned long,unsigned int)"}, &add, nullptr, true},
             {{L"public: virtual long __cdecl CTaskItem::ThumbBarUpdateButton(struct tagTHUMBBUTTON32 *)"}, &upd, nullptr, true},
             {{L"public: virtual long __cdecl CTaskItem::ThumbBarSetImageList(struct _IMAGELIST *,unsigned int)"}, &list, nullptr, true},
         };
         WindhawkUtils::HookSymbols(tb, hooks, ARRAYSIZE(hooks));
+    }
+    if (st && val) {
+        WindhawkUtils::SetFunctionHook((OnSetProgressState_t)st, OnSetProgressState_hook, &OnSetProgressState_orig);
+        WindhawkUtils::SetFunctionHook((OnSetProgressValue_t)val, OnSetProgressValue_hook, &OnSetProgressValue_orig);
+    } else {
+        NimbusLog("explorer | progresso da barra não encontrado: a dock fica sem as barrinhas de progresso");
     }
     if (handle && add && upd) {
         WindhawkUtils::SetFunctionHook((HandleThumbBar_t)handle, HandleThumbBar_hook, &HandleThumbBar_orig);
@@ -32276,6 +32536,7 @@ static DWORD WINAPI ExTrayThread(void*) {
                 if (o.icon) DestroyIcon(o.icon);
             }
         }
+        ExThumbFlush(g_exTrayStop);  // (the preview buttons share this thread and its event)
     }
     return 0;
 }
@@ -32557,8 +32818,7 @@ static BOOL ExplorerInit() {
     }
     ExTrayStart();
     ExGuardStart();
-    ExProgHook();
-    ExThumbHook();
+    ExTaskbarHooks();
     // Stays loaded even when the hook can't be set, so that ExplorerUninit always runs and can give the
     // taskbar back (see RestoreTaskbarAutoHide).
     HMODULE twinui = LoadLibraryExW(L"twinui.pcshell.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -32602,6 +32862,7 @@ static void ExplorerUninit() {
     NimbusLog("explorer | parte do Nimbus saiu do Explorer (mod desligado, atualizado ou saindo da conta)");
     ExGuardEnd();
     ExTrayStop();
+    ExThumbFreeAll();
     // The tool process holds its mutex until it exits: wait for that (it restores everything itself),
     // at most 10 s.
     bool gone = true;
