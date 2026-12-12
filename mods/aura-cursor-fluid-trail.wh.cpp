@@ -3979,6 +3979,9 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
         return 0;
     case WM_DESTROY:
         KillTimer(hwnd, kTimerId);
+        // The band window lives in Explorer and outlives this window; hide it
+        // so the last frame does not stay on screen after Exit.
+        SetWindowShown(g_bandWindow, false);
         Shell_NotifyIconW(NIM_DELETE, &g_tray);
         g_overlay = nullptr;
         PostQuitMessage(0);
