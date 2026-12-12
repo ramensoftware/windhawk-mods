@@ -24,7 +24,7 @@ Extension onboarding pages, options pages and toolbar popup UIs function normall
 
 Manifest v2 extensions (such as the original uBlock Origin) are fully supported.
 
-![Paprika built-in browser running with extensions enabled](https://raw.githubusercontent.com/sjain882/windhawk-mods/refs/heads/main/paprika-webview-extensions/preview.png)
+![Paprika built-in browser running with extensions enabled](https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/preview.png)
 
 ---
 
@@ -40,7 +40,7 @@ Extension onboarding pages (that usually open in new tabs in normal web browsers
 
 **Note:** If you see popups like this that look like they're coming from Microsoft Edge:
 
-![Edge WebView2 Extension Permission Request Dialog](https://raw.githubusercontent.com/sjain882/windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png)
+![Edge WebView2 Extension Permission Request Dialog](https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png)
 
 You can safely click allow.
 
