@@ -3967,7 +3967,7 @@ LRESULT CALLBACK NetworkDetailsProc(HWND hwnd,
         if (saved)
             RestoreDC(dc, saved);
         if (bitmap) {
-            BitBlt(target, 0, 0, bounds.right, bounds.bottom, buffer, 0, 0,
+            BitBlt(target, 0, 0, physical.right, physical.bottom, buffer, 0, 0,
                    SRCCOPY);
             SelectObject(buffer, oldBitmap);
             DeleteObject(bitmap);
