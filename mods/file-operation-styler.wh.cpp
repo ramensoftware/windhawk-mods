@@ -2,7 +2,7 @@
 // @id              file-operation-styler
 // @name            File Operation Styler
 // @description     Portable custom presentation for native Explorer file operations with a skin-safe unified presentation.
-// @version         1.4.0
+// @version         1.5.0
 // @author          digART
 // @github          https://github.com/digart11
 // @license         GPL-3.0
@@ -16,17 +16,34 @@
 
 # File Operation Styler
 
-A modern replacement for the standard Windows 11 file operation window.
+A modern, customizable replacement for the standard Windows 11 file operation window.
 
-File Operation Styler gives copy, move, delete, and recycle operations a cleaner modern layout while keeping the normal Windows file operation behavior.
+Redesigned copy, move, delete, and recycle dialogs with circular progress indicators, interactive controls, customizable themes, glass effects, and detailed transfer information — while preserving native Windows file operation behavior.
 
-![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler.png)
+![File Operation Styler](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-v1.5.0.png)
+
+## What's new in 1.5.0
+
+**New feature**
+
+- Customizable inner circle border with Solid, Dashed, and Animated styles.
+- Adjustable thickness, spacing, segment count, gap, opacity, and rotation speed.
+
+  Available under **Settings > Customization > Progress style > Inner circle border**.
+
+**Improvements**
+
+- Added a compatibility fallback for affected Windows 11 LTSC 24H2 builds.
+- Independent animation for simultaneous file operations.
+- Improved rendering and animation lifecycle testing.
+
+See the [complete changelog](https://github.com/digart11/File-Operation-Styler/blob/master/CHANGELOG.md) for the full release history.
 
 ### Interactive Controls
 
 ![File Operation Styler interactive controls](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-controls.png)
 
-The large progress circle can pause and resume operations, while optional settings can hide the smaller controls and title-bar percentage for a cleaner layout.
+Click the large progress circle to pause or resume an operation. Optional settings allow you to hide the smaller control buttons and title-bar percentage for a cleaner appearance.
 
 ### Default vs File Operation Styler
 
@@ -36,60 +53,90 @@ The large progress circle can pause and resume operations, while optional settin
 
 ![File Operation Styler Themes](https://raw.githubusercontent.com/digart11/File-Operation-Styler/master/images/file-operation-styler-themes-1.2.png)
 
-## What's new in 1.4.0
-
-- Added experimental support for third-party file managers that use compatible native Windows copy dialogs.
-- Improved Common Controls compatibility so the mod can also work in other application processes.
-- Third-party file managers can be enabled manually through Windhawk's custom process inclusion list.
-- Preserved the existing Windows Explorer functionality and appearance.
-
-See the [complete changelog](https://github.com/digart11/File-Operation-Styler/blob/master/CHANGELOG.md) for the full release history.
-
 ## Features
 
-- Modern copy, move, delete, and recycle operation window
+- Modern copy, move, delete, and recycle operation dialogs
 - Circular overall progress indicator
-- Current-file progress bar
+- Customizable inner circular border with optional animation
+- Individual current-file progress bar
 - Transferred size, remaining items, speed, and estimated time
-- Progress graph in More Details view
-- Multiple file operations in one window, with automatic vertical scrolling when needed
-- Pause, resume, and cancel controls
+- Transfer speed graph in More Details view
+- Multiple simultaneous operations with automatic vertical scrolling
 - Interactive Pause / Resume control in the large progress circle
-- Option to hide the small Pause / Resume and Cancel buttons
-- Option to hide the percentage from the window title
-- Works with normal Windows conflict and error dialogs
-- Several built-in themes, including Frosted Glass
-- Windows Acrylic and Custom Blur glass styles
+- Optional small control buttons and title-bar percentage
+- Native Windows conflict and error dialogs
+- Built-in themes, including Frosted Glass
+- Windows Acrylic and Custom Blur glass effects
 - Custom colors, fonts, text sizes, and progress thickness
+- Experimental support for compatible third-party file managers
+
+## Customization
+
+Choose one of the built-in themes or customize the appearance to match your desktop.
+
+Available customization options include:
+
+- Background and accent colors
+- Text colors, fonts, and sizes
+- Circular and horizontal progress thickness
+- Footer appearance
+- Glass effects, tint, and opacity
+- Inner circular border appearance and animation
+
+### Inner circle border
+
+Available under **Customization > Progress style**.
+
+Choose from four border styles:
+
+- **Off** — original progress circle appearance.
+- **Solid** — a continuous inner circular border.
+- **Dashed** — evenly spaced curved segments.
+- **Animated dashed** — smoothly rotating curved segments.
+
+Adjust the number of segments, gap between segments, distance from the main ring, thickness, opacity, and rotation period.
+
+Each active file operation has its own animation. Rotation pauses when the operation is paused or hidden and resumes from its previous position.
+
+The inner border is disabled by default.
 
 ## Using another file manager?
 
-File Operation Styler works automatically with Windows Explorer, but it can also work with some other file managers.
+File Operation Styler works automatically with Windows Explorer and can also work with some third-party file managers that use compatible native Windows file operation dialogs.
 
-To try it:
+To enable experimental support:
 
 1. Open **File Operation Styler > Advanced** in Windhawk.
 2. Find **Custom process inclusion list**.
 3. Add your file manager's actual EXE filename, one per line.
 4. Save and completely restart the file manager.
 
-For example, we tested **OneCommander** with `OneCommander.exe` and **File Pilot 0.8.5** with `FPilot.exe`.
+Tested examples:
 
-These are examples, not universal executable names. Compatibility depends on the file manager and its version.
+- **OneCommander** — `OneCommander.exe`
+- **File Pilot 0.8.5 standalone** — `FPilot.exe`
 
-## Customization
+Executable names and compatibility may vary by application and version.
 
-Choose one of the included themes or adjust the available colors, typography, progress styling, and other presentation options to create your own look.
+## Compatibility and notes
 
-The Frosted Glass theme supports both Windows Acrylic and Custom Blur, including adjustable tint and opacity.
+File Operation Styler changes the presentation of native Windows file operations. It does not replace the Windows file transfer engine.
 
-## Notes
+Windows continues to handle copying, moving, deleting, conflicts, errors, pause, resume, and cancellation.
 
-File Operation Styler changes the appearance of the normal Windows file operation window only. Windows continues to handle the actual copy, move, delete, conflicts, errors, pause, resume, and cancel operations.
+Tested on Windows 11 25H2 and 26H2 x64, including build 26300.9818.
 
-Settings changes apply to new file-operation windows; operations already in progress may use the native Windows presentation until they complete.
+Version 1.5.0 introduces a compatibility fallback for an affected Windows 11 LTSC 24H2 Shell32 build. The fallback has passed simulated runtime testing, but confirmation on the affected LTSC installation is still pending.
 
-File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including build 26300.9818. It relies on private Explorer and Shell presentation interfaces, so compatibility may vary between Windows builds. Unsupported presentations fall back to the native Windows UI.
+The mod relies on private Windows Shell presentation interfaces, so compatibility may vary between Windows builds. Unsupported presentations fall back to the native Windows UI.
+
+Settings changes apply to new file operation windows. Operations already in progress may temporarily return to the native Windows presentation.
+
+## Project
+
+[GitHub repository](https://github.com/digart11/File-Operation-Styler) |
+[Report an issue](https://github.com/digart11/File-Operation-Styler/issues) |
+[Changelog](https://github.com/digart11/File-Operation-Styler/blob/master/CHANGELOG.md)
 
 */
 // ==/WindhawkModReadme==
@@ -196,6 +243,51 @@ File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including
       $name: Circle thickness
     - progressThickness: 8
       $name: Progress bar thickness
+    - innerCircleBorder:
+      - style: "off"
+        $name: Border style
+        $options:
+        - "off": "Off"
+        - solid: Solid
+        - dashed: Dashed
+        - animatedDashed: Animated dashed
+      - segments: 5
+        $name: Number of segments
+        $description: Dashed styles only (1–8).
+        #! $min: 1
+        #! $max: 8
+        #! $showIf: {style: [dashed, animatedDashed]}
+      - gap: 14
+        $name: Gap between segments
+        $description: Dashed styles only (0–30 DIP).
+        #! $min: 0
+        #! $max: 30
+        #! $showIf: {style: [dashed, animatedDashed]}
+      - spacing: 6
+        $name: Distance from main ring
+        $description: Space between the edges of the rings (1–15 DIP).
+        #! $min: 1
+        #! $max: 15
+        #! $hideIf: {style: "off"}
+      - rotationPeriod: 12
+        $name: Rotation period
+        $description: Animated dashed only (2–30 seconds per revolution).
+        #! $min: 2
+        #! $max: 30
+        #! $showIf: {style: animatedDashed}
+      - thickness: 2
+        $name: Border thickness
+        $description: Thickness in DIP (1–5).
+        #! $min: 1
+        #! $max: 5
+        #! $hideIf: {style: "off"}
+      - opacity: 70
+        $name: Border opacity
+        $description: Accent opacity (10–100%).
+        #! $min: 10
+        #! $max: 100
+        #! $hideIf: {style: "off"}
+      $name: Inner circle border
     $name: Progress style
   - text:
     - fontPreset: default
@@ -239,6 +331,7 @@ File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
+#include <psapi.h>
 #include <shlwapi.h>
 #include <windows.h>
 
@@ -249,6 +342,7 @@ File Operation Styler has been tested on Windows 11 25H2 and 26H2 x64, including
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
 #include <cwchar>
 #include <limits>
 #include <mutex>
@@ -658,6 +752,11 @@ namespace
     using OperationTileElement_Destructor_t = void(__cdecl *)(
         OperationTileElement *thisPtr);
     OperationTileElement_Destructor_t OperationTileElement_Destructor_Original;
+
+    using OperationTileElement_DeletingDestructor_t = void *(__cdecl *)(
+        OperationTileElement *thisPtr, unsigned int flags);
+    OperationTileElement_DeletingDestructor_t
+        OperationTileElement_DeletingDestructor_Original;
 
     using COperationStatusTile_UpdateRemainingItemsAndSize_t =
         HRESULT(__cdecl *)(COperationStatusTile *thisPtr,
@@ -1119,6 +1218,25 @@ namespace
         bool showCancel = true;
     };
 
+    enum class InnerCircleBorderStyle
+    {
+        Off,
+        Solid,
+        Dashed,
+        AnimatedDashed,
+    };
+
+    struct InnerCircleBorderSettings
+    {
+        InnerCircleBorderStyle style = InnerCircleBorderStyle::Off;
+        int segments = 5;
+        int gap = 14;
+        int spacing = 6;
+        int rotationPeriod = 12;
+        int thickness = 2;
+        int opacity = 70;
+    };
+
     struct ModSettings
     {
         bool customizationEnabled = false;
@@ -1138,6 +1256,7 @@ namespace
         std::wstring footerColorPreset = L"theme";
         COLORREF footerColor = RGB(0, 0, 0);
         bool customFooterColor = false;
+        InnerCircleBorderSettings innerCircleBorder{};
     };
 
     const LayoutConfig kDefaultLayout{};
@@ -1615,8 +1734,6 @@ namespace
             g_settings.customizationEnabled &&
             (g_settings.preset != L"system" || anyColorOverride);
 
-        // Only two geometry controls are public: the two thicknesses people
-        // can meaningfully tune without destabilizing the layout.
         auto &layout = g_settings.layout;
         layout.circleStroke =
             GetClampedIntSetting(
@@ -1628,6 +1745,41 @@ namespace
         layout.circleStroke =
             std::min(layout.circleStroke,
                      std::max(layout.circleDiameter / 3, 1));
+
+        if (g_settings.customizationEnabled)
+        {
+            auto &border = g_settings.innerCircleBorder;
+            auto style = GetStringSettingValue(L"customization.style.innerCircleBorder.style");
+            if (style == L"solid")
+                border.style = InnerCircleBorderStyle::Solid;
+            else if (style == L"dashed")
+                border.style = InnerCircleBorderStyle::Dashed;
+            else if (style == L"animatedDashed")
+                border.style = InnerCircleBorderStyle::AnimatedDashed;
+
+            if (border.style != InnerCircleBorderStyle::Off)
+            {
+                border.spacing = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.spacing", 1, 15);
+                border.thickness = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.thickness", 1, 5);
+                border.opacity = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.opacity", 10, 100);
+            }
+            if (border.style == InnerCircleBorderStyle::Dashed ||
+                border.style == InnerCircleBorderStyle::AnimatedDashed)
+            {
+                border.segments = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.segments", 1, 8);
+                border.gap = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.gap", 0, 30);
+            }
+            if (border.style == InnerCircleBorderStyle::AnimatedDashed)
+            {
+                border.rotationPeriod = GetClampedIntSetting(
+                    L"customization.style.innerCircleBorder.rotationPeriod", 2, 30);
+            }
+        }
 
         // Typography is grouped: one font and one normal-text size, with only
         // the two visually important large sizes exposed separately.
@@ -2305,6 +2457,7 @@ namespace
     constexpr UINT kCurrentFileAnimationMessage = WM_APP + 0x51;
     constexpr UINT_PTR kCurrentFileAnimationTimer = 0xF0510020;
     constexpr UINT_PTR kCircleHoverAnimationTimer = 0xF0510021;
+    constexpr UINT_PTR kInnerCircleAnimationTimer = 0xF0510022;
     constexpr UINT kCircleHoverAnimationIntervalMs = 16;
     constexpr UINT kPausedBreathingIntervalMs = 66;
 
@@ -2320,6 +2473,32 @@ namespace
         bool identityValid = false;
         bool overallInitialized = false;
         bool timerRunning = false;
+    };
+
+    struct InnerCircleAnimation
+    {
+        RECT visibleBounds{};
+        ULONGLONG elapsed = 0;
+        ULONGLONG activeSince = 0;
+        bool running = false;
+
+        ULONGLONG ElapsedAt(ULONGLONG now) const
+        {
+            return elapsed + (running ? now - activeSince : 0);
+        }
+
+        void SetRunning(bool active, ULONGLONG now)
+        {
+            elapsed = ElapsedAt(now);
+            activeSince = now;
+            running = active;
+        }
+
+        Gdiplus::REAL AngleAt(ULONGLONG now, ULONGLONG period) const
+        {
+            return static_cast<Gdiplus::REAL>(ElapsedAt(now) % period) *
+                   360.0f / static_cast<Gdiplus::REAL>(period);
+        }
     };
 
     struct CircleState
@@ -2346,6 +2525,7 @@ namespace
         bool circleHovered = false;
         RECT infoClip{};
         bool infoClipValid = false;
+        InnerCircleAnimation innerCircleAnimation{};
     };
 
     struct HostPositionRequest
@@ -2819,6 +2999,11 @@ namespace
         HWND hostWindow,
         int *slotTop,
         int *slotBottom);
+    bool GetMultiTileSlotBounds(
+        OperationTileElement *tile,
+        TransferViewport const &viewport,
+        int *slotTop,
+        int *slotBottom);
     void RefreshDeleteLikeOperationKind(
         COperationStatusTile *owner,
         TransferSummaryState const &state);
@@ -3111,6 +3296,7 @@ namespace
         bool deleteLike = false;
         bool paused = false;
         bool circleHovered = false;
+        Gdiplus::REAL innerCircleAngle = 0.0f;
         std::wstring description;
         std::wstring descriptionStart;
         std::wstring firstLocation;
@@ -3124,7 +3310,8 @@ namespace
     };
 
     bool GetInfoPanelSnapshot(HWND infoWindow,
-                              InfoPanelSnapshot *snapshot)
+                              InfoPanelSnapshot *snapshot,
+                              bool circleOnly = false)
     {
         OperationTileElement *tile = nullptr;
         bool storedPaused = false;
@@ -3145,6 +3332,12 @@ namespace
             storedPaused = it->paused;
             storedPausedKnown = it->pausedStateKnown;
             snapshot->circleHovered = it->circleHovered;
+            if (g_settings.innerCircleBorder.style ==
+                InnerCircleBorderStyle::AnimatedDashed)
+            {
+                snapshot->innerCircleAngle = it->innerCircleAnimation.AngleAt(
+                    GetTickCount64(), g_settings.innerCircleBorder.rotationPeriod * 1000ULL);
+            }
             animation = it->currentFileAnimation;
 
             snapshot->displayedOverallPercent =
@@ -3159,6 +3352,10 @@ namespace
         // Pause/Resume action succeeds. New tiles start running; never infer a
         // tile state from Explorer's localized or aggregate host caption.
         snapshot->paused = storedPausedKnown && storedPaused;
+        if (circleOnly)
+        {
+            return true;
+        }
 
         TransferSummaryState stateCopy{};
         {
@@ -3511,13 +3708,133 @@ namespace
         }
     }
 
+    Gdiplus::RectF GetEmbeddedCircleBounds(UINT dpi)
+    {
+        auto diameter = static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleDiameter, dpi));
+        auto columnWidth = static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleColumnWidth, dpi));
+        return {(columnWidth - diameter) / 2.0f + ScaleForDpi(ActiveLayout().circleXOffset, dpi),
+                static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleHostY + kCircleTop, dpi)),
+                diameter, diameter};
+    }
+
+    RECT GetEmbeddedCirclePaintBounds(UINT dpi)
+    {
+        auto bounds = GetEmbeddedCircleBounds(dpi);
+        // Include antialias coverage at the edge of the circle.
+        return {static_cast<LONG>(std::floor(bounds.X)) - 1,
+                static_cast<LONG>(std::floor(bounds.Y)) - 1,
+                static_cast<LONG>(std::ceil(bounds.GetRight())) + 1,
+                static_cast<LONG>(std::ceil(bounds.GetBottom())) + 1};
+    }
+
+    bool IsInnerCircleAnimationEnabled()
+    {
+        auto const &border = g_settings.innerCircleBorder;
+        return border.style == InnerCircleBorderStyle::AnimatedDashed &&
+               border.gap > 0 && ActiveElements().showCircle;
+    }
+
+    bool IsEmbeddedCircleOnlyPaint(RECT const &dirty, UINT dpi)
+    {
+        if (IsRectEmpty(&dirty))
+            return false;
+
+        RECT bounds = GetEmbeddedCirclePaintBounds(dpi);
+        // The body begins to the right of the ring and the graph below it.
+        return dirty.left >= bounds.left && dirty.top >= bounds.top &&
+               dirty.right <= bounds.right && dirty.bottom <= bounds.bottom &&
+               dirty.right < ScaleForDpi(kReservedLeftWidth + ActiveLayout().infoXOffset, dpi) &&
+               dirty.bottom < ScaleForDpi(kInfoPanelTop, dpi) + ScaleForDpi(kInfoPanelChartTop, dpi);
+    }
+
+    Gdiplus::REAL InnerCircleArcSweep(Gdiplus::REAL radius,
+                                      Gdiplus::REAL gap,
+                                      int segments,
+                                      Gdiplus::REAL minimumArcLength)
+    {
+        constexpr Gdiplus::REAL radiansToDegrees = 57.29577951308232f;
+        Gdiplus::REAL pitch = 360.0f / segments;
+        // Preserve at least one DIP of arc, or half the pitch for tiny rings.
+        Gdiplus::REAL minimumSweep = std::min(
+            pitch / 2.0f, minimumArcLength * radiansToDegrees / radius);
+        return pitch - std::min(gap * radiansToDegrees / radius, pitch - minimumSweep);
+    }
+
+    bool CircleTextFits(Gdiplus::Graphics &graphics, PCWSTR text,
+                        Gdiplus::Font const *font, Gdiplus::RectF const &layout,
+                        Gdiplus::REAL centerX, Gdiplus::REAL centerY,
+                        Gdiplus::REAL clearRadius)
+    {
+        Gdiplus::RectF measured{};
+        if (graphics.MeasureString(text, -1, font, Gdiplus::PointF(), &measured) !=
+            Gdiplus::Ok)
+        {
+            return false;
+        }
+        auto x = std::abs(layout.X + layout.Width / 2.0f - centerX) + measured.Width / 2.0f;
+        auto y = std::abs(layout.Y + layout.Height / 2.0f - centerY) + measured.Height / 2.0f;
+        return x * x + y * y <= clearRadius * clearRadius;
+    }
+
+    void DrawInnerCircleBorder(Gdiplus::Graphics &graphics, UINT dpi,
+                               ThemePalette const &theme, Gdiplus::RectF const &ringBounds,
+                               Gdiplus::REAL strokeWidth, Gdiplus::REAL angle,
+                               PCWSTR percentageText, Gdiplus::Font const *percentageFont,
+                               Gdiplus::RectF const &percentageBounds,
+                               Gdiplus::Font const *labelFont, Gdiplus::RectF const &labelBounds)
+    {
+        auto const &border = g_settings.innerCircleBorder;
+        Gdiplus::REAL scale = static_cast<Gdiplus::REAL>(dpi) / USER_DEFAULT_SCREEN_DPI;
+        Gdiplus::REAL thickness = border.thickness * scale;
+        Gdiplus::REAL radius = ringBounds.Width / 2.0f - strokeWidth / 2.0f -
+                               border.spacing * scale - thickness / 2.0f;
+        Gdiplus::REAL clearRadius = radius - thickness / 2.0f - scale;
+        Gdiplus::REAL centerX = ringBounds.X + ringBounds.Width / 2.0f;
+        Gdiplus::REAL centerY = ringBounds.Y + ringBounds.Height / 2.0f;
+        // Large fonts or tightly spaced rings can leave too little room.
+        // Keep the existing text and the requested ring geometry intact.
+        if (clearRadius <= 0.0f ||
+            !CircleTextFits(graphics, percentageText, percentageFont, percentageBounds,
+                            centerX, centerY, clearRadius) ||
+            (ActiveElements().showCompleteLabel &&
+             !CircleTextFits(graphics, L"Complete", labelFont, labelBounds,
+                             centerX, centerY, clearRadius)))
+        {
+            return;
+        }
+
+        Gdiplus::RectF bounds(centerX - radius, centerY - radius,
+                              2.0f * radius, 2.0f * radius);
+        BYTE alpha = static_cast<BYTE>(MulDiv(border.opacity, 255, 100));
+        Gdiplus::Pen pen(Gdiplus::Color(alpha, GetRValue(theme.accent),
+                                        GetGValue(theme.accent), GetBValue(theme.accent)),
+                         thickness);
+        if (border.style == InnerCircleBorderStyle::Solid || border.gap == 0)
+        {
+            graphics.DrawEllipse(&pen, bounds);
+            return;
+        }
+
+        pen.SetStartCap(Gdiplus::LineCapFlat);
+        pen.SetEndCap(Gdiplus::LineCapFlat);
+        Gdiplus::REAL pitch = 360.0f / border.segments;
+        Gdiplus::REAL sweep = InnerCircleArcSweep(radius, border.gap * scale,
+                                                  border.segments, scale);
+        Gdiplus::REAL start = -90.0f + (pitch - sweep) / 2.0f + angle;
+        for (int segment = 0; segment < border.segments; ++segment)
+        {
+            graphics.DrawArc(&pen, bounds, start + segment * pitch, sweep);
+        }
+    }
+
     void DrawEmbeddedProgressCircle(Gdiplus::Graphics &graphics,
                                     UINT dpi,
                                     double displayProgress,
                                     ThemePalette const &theme,
                                     TypographyConfig const &type,
                                     bool paused = false,
-                                    bool hovered = false)
+                                    bool hovered = false,
+                                    Gdiplus::REAL innerCircleAngle = 0.0f)
     {
         if (!ActiveElements().showCircle)
         {
@@ -3530,16 +3847,10 @@ namespace
         // Explorer could restack OperationTileHost between the siblings while
         // moving or transitioning More/Fewer, making the ring flicker or
         // disappear. One surface means one Z-order owner and one paint pass.
-        Gdiplus::REAL diameter =
-            static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleDiameter, dpi));
-        Gdiplus::REAL columnWidth =
-            static_cast<Gdiplus::REAL>(ScaleForDpi(kCircleColumnWidth, dpi));
-        Gdiplus::REAL ringLeft =
-            (columnWidth - diameter) / 2.0f +
-            static_cast<Gdiplus::REAL>(
-                ScaleForDpi(ActiveLayout().circleXOffset, dpi));
-        Gdiplus::REAL ringTop = static_cast<Gdiplus::REAL>(
-            ScaleForDpi(kCircleHostY + kCircleTop, dpi));
+        auto circleBounds = GetEmbeddedCircleBounds(dpi);
+        Gdiplus::REAL diameter = circleBounds.Width;
+        Gdiplus::REAL ringLeft = circleBounds.X;
+        Gdiplus::REAL ringTop = circleBounds.Y;
         Gdiplus::REAL strokeWidth = static_cast<Gdiplus::REAL>(
             ScaleForDpi(kCircleStrokeWidth, dpi));
         Gdiplus::RectF ringBounds(
@@ -3622,6 +3933,13 @@ namespace
         Gdiplus::RectF labelBounds(
             ringLeft, ringTop + diameter * 0.59f, diameter,
             static_cast<Gdiplus::REAL>(ScaleForDpi(24, dpi)));
+        if (g_settings.innerCircleBorder.style != InnerCircleBorderStyle::Off)
+        {
+            DrawInnerCircleBorder(graphics, dpi, theme, ringBounds, strokeWidth,
+                                  innerCircleAngle, percentageText,
+                                  selectedPercentageFont, percentageBounds,
+                                  selectedLabelFont, labelBounds);
+        }
         // ------------------------------------------------------------
         // INTERACTIVE CIRCLE CENTER
         // ------------------------------------------------------------
@@ -4062,7 +4380,9 @@ namespace
     void DrawInfoPanelFrame(HWND infoWindow,
                             HDC deviceContext,
                             RECT const &clientRect,
-                            RECT const *hostClip = nullptr)
+                            RECT const *hostClip = nullptr,
+                            bool circleOnly = false,
+                            POINT bufferOrigin = {})
     {
         int width = clientRect.right - clientRect.left;
         int height = clientRect.bottom - clientRect.top;
@@ -4078,7 +4398,7 @@ namespace
         }
 
         InfoPanelSnapshot snapshot{};
-        GetInfoPanelSnapshot(infoWindow, &snapshot);
+        GetInfoPanelSnapshot(infoWindow, &snapshot, circleOnly);
         ThemePalette theme = GetDrawingTheme(infoWindow);
         TypographyConfig const &type = ActiveTypography();
         ElementConfig const &elements = ActiveElements();
@@ -4089,8 +4409,8 @@ namespace
         // several operation tiles, so render each logical panel at the origin
         // supplied by its host slot and keep its drawing inside that slot.
         graphics.TranslateTransform(
-            static_cast<Gdiplus::REAL>(clientRect.left),
-            static_cast<Gdiplus::REAL>(clientRect.top));
+            static_cast<Gdiplus::REAL>(clientRect.left - bufferOrigin.x),
+            static_cast<Gdiplus::REAL>(clientRect.top - bufferOrigin.y));
 
         graphics.SetClip(
             Gdiplus::RectF(
@@ -4136,7 +4456,11 @@ namespace
             theme,
             type,
             snapshot.paused,
-            snapshot.circleHovered);
+            snapshot.circleHovered,
+            snapshot.innerCircleAngle);
+
+        if (circleOnly)
+            return;
 
         int effectiveBodySize =
             type.bodySize +
@@ -4891,8 +5215,12 @@ namespace
             return;
         }
 
-        int width = clientRect.right - clientRect.left;
-        int height = clientRect.bottom - clientRect.top;
+        bool circleOnly = IsInnerCircleAnimationEnabled() &&
+                          IsEmbeddedCircleOnlyPaint(paint.rcPaint, GetDpiForWindow(infoWindow));
+        RECT bufferRect = circleOnly ? paint.rcPaint : clientRect;
+        int width = bufferRect.right - bufferRect.left;
+        int height = bufferRect.bottom - bufferRect.top;
+        RECT const *clip = circleOnly ? &bufferRect : nullptr;
         HDC memoryDeviceContext =
             width > 0 && height > 0
                 ? CreateCompatibleDC(paintDeviceContext)
@@ -4909,14 +5237,15 @@ namespace
         if (memoryDeviceContext && backBuffer && previousBitmap &&
             previousBitmap != HGDI_ERROR)
         {
-            DrawInfoPanelFrame(infoWindow, memoryDeviceContext, clientRect);
-            BitBlt(paintDeviceContext, 0, 0, width, height,
+            DrawInfoPanelFrame(infoWindow, memoryDeviceContext, clientRect, clip,
+                               circleOnly, {bufferRect.left, bufferRect.top});
+            BitBlt(paintDeviceContext, bufferRect.left, bufferRect.top, width, height,
                    memoryDeviceContext, 0, 0, SRCCOPY);
             SelectObject(memoryDeviceContext, previousBitmap);
         }
         else
         {
-            DrawInfoPanelFrame(infoWindow, paintDeviceContext, clientRect);
+            DrawInfoPanelFrame(infoWindow, paintDeviceContext, clientRect, clip, circleOnly);
         }
 
         if (backBuffer)
@@ -5236,6 +5565,73 @@ namespace
         return InvokeDirectUiButtonDefaultAction(actionElement, actionName);
     }
 
+    void StopInnerCircleAnimation(CircleState &circle, ULONGLONG now)
+    {
+        if (circle.innerCircleAnimation.running)
+        {
+            KillTimer(circle.infoWindow, kInnerCircleAnimationTimer);
+            circle.innerCircleAnimation.SetRunning(false, now);
+        }
+    }
+
+    void UpdateInnerCircleAnimation(HWND infoWindow, bool timerTick = false,
+                                    RECT const *visibleBounds = nullptr)
+    {
+        if (!IsInnerCircleAnimationEnabled() ||
+            GetWindowThreadProcessId(infoWindow, nullptr) != GetCurrentThreadId())
+        {
+            return;
+        }
+
+        HWND host = GetParent(infoWindow);
+        bool glass = IsGlassTheme();
+        bool visible = host && IsWindowVisible(host) && !IsIconic(host) &&
+                       !IsHostInSpecialOperationState(host) &&
+                       (glass || IsWindowVisible(infoWindow));
+        ULONGLONG now = GetTickCount64();
+        std::lock_guard<std::mutex> lock(g_circleMutex);
+        for (CircleState &circle : g_circles)
+        {
+            if (circle.infoWindow != infoWindow || circle.hostWindow != host || !circle.tile)
+                continue;
+
+            auto &animation = circle.innerCircleAnimation;
+            if (visibleBounds)
+                animation.visibleBounds = *visibleBounds;
+            if (g_unloading.load(std::memory_order_acquire) || !visible ||
+                IsRectEmpty(&animation.visibleBounds) || circle.paused ||
+                circle.progressPercent >= 100)
+            {
+                StopInnerCircleAnimation(circle, now);
+            }
+            else if (!animation.running && !timerTick &&
+                     SetTimer(infoWindow, kInnerCircleAnimationTimer,
+                              kCircleHoverAnimationIntervalMs, nullptr))
+            {
+                animation.SetRunning(true, now);
+            }
+
+            if (timerTick && animation.running)
+                InvalidateRect(glass ? host : infoWindow, &animation.visibleBounds, FALSE);
+            return;
+        }
+
+        KillTimer(infoWindow, kInnerCircleAnimationTimer);
+    }
+
+    void SetInnerCircleClip(HWND infoWindow, UINT dpi, RECT const &clip, int offsetY = 0)
+    {
+        if (!IsInnerCircleAnimationEnabled())
+            return;
+
+        RECT bounds = GetEmbeddedCirclePaintBounds(dpi);
+        RECT visible{};
+        IntersectRect(&visible, &bounds, &clip);
+        if (!IsRectEmpty(&visible))
+            OffsetRect(&visible, 0, offsetY);
+        UpdateInnerCircleAnimation(infoWindow, false, &visible);
+    }
+
     void SetTilePausedPresentationState(
         OperationTileElement *tile,
         bool paused)
@@ -5262,6 +5658,7 @@ namespace
 
         if (infoWindow && IsWindow(infoWindow))
         {
+            UpdateInnerCircleAnimation(infoWindow);
             if (paused)
             {
                 StopCurrentFileAnimation(infoWindow);
@@ -5690,6 +6087,8 @@ namespace
         {
             StopCurrentFileAnimation(window);
             KillTimer(window, kCircleHoverAnimationTimer);
+            if (IsInnerCircleAnimationEnabled())
+                KillTimer(window, kInnerCircleAnimationTimer);
         }
         if (g_removeHostSubclassMessage &&
             message == g_removeHostSubclassMessage)
@@ -5705,9 +6104,16 @@ namespace
         switch (message)
         {
         case kCurrentFileAnimationMessage:
+            UpdateInnerCircleAnimation(window);
             UpdateCurrentFileAnimation(window, false);
             return 0;
         case WM_TIMER:
+            if (wParam == kInnerCircleAnimationTimer)
+            {
+                UpdateInnerCircleAnimation(window, true);
+                return 0;
+            }
+
             if (wParam == kCurrentFileAnimationTimer)
             {
                 UpdateCurrentFileAnimation(window, true);
@@ -7339,6 +7745,8 @@ namespace
             if (child && IsWindow(child))
             {
                 StopCurrentFileAnimation(child);
+                RECT empty{};
+                UpdateInnerCircleAnimation(child, false, &empty);
                 KillTimer(
                     child,
                     kCircleHoverAnimationTimer);
@@ -8263,6 +8671,7 @@ namespace
                                 client.right, viewport.bounds.bottom);
             }
 
+            bool clipToUpdate = IsInnerCircleAnimationEnabled() && !IsRectEmpty(&paint.rcPaint);
             GlassBufferedPaintApi *bp =
                 GetGlassBufferedPaintApi();
 
@@ -8384,12 +8793,11 @@ namespace
                             GetGValue(g_settings.glassTint),
                             GetBValue(g_settings.glassTint)));
 
+                    RECT const &tintRect = clipToUpdate ? paint.rcPaint : client;
                     glassGraphics.FillRectangle(
-                        &tintBrush,
-                        0,
-                        0,
-                        client.right - client.left,
-                        client.bottom - client.top);
+                        &tintBrush, static_cast<int>(tintRect.left), static_cast<int>(tintRect.top),
+                        static_cast<int>(tintRect.right - tintRect.left),
+                        static_cast<int>(tintRect.bottom - tintRect.top));
                 }
 
                 struct GlassInfoPanelPaintEntry
@@ -8434,7 +8842,7 @@ namespace
                             int slotTop = 0;
                             int slotBottom = 0;
                             if (!GetMultiTileSlotBounds(
-                                    entry.tile, window, &slotTop, &slotBottom))
+                                    entry.tile, viewport, &slotTop, &slotBottom))
                             {
                                 frameReady = false;
                                 break;
@@ -8444,6 +8852,19 @@ namespace
                             RECT visible{};
                             if (!IntersectRect(&visible, &panelRect, &viewport.bounds))
                                 continue;
+
+                            drewInfoPanel = true;
+                            bool circleOnly = false;
+                            if (clipToUpdate)
+                            {
+                                RECT dirty{};
+                                if (!IntersectRect(&dirty, &visible, &paint.rcPaint))
+                                    continue;
+                                visible = dirty;
+                                RECT rowPaint = dirty;
+                                OffsetRect(&rowPaint, -panelRect.left, -panelRect.top);
+                                circleOnly = IsEmbeddedCircleOnlyPaint(rowPaint, viewport.dpi);
+                            }
 
                             int savedDc = SaveDC(bufferDc);
 
@@ -8462,10 +8883,9 @@ namespace
                                 DrawInfoPanelFrame(
                                     entry.infoWindow,
                                     bufferDc,
-                                    panelRect, &viewport.bounds);
+                                    panelRect, &visible, circleOnly);
 
                                 RestoreDC(bufferDc, savedDc);
-                                drewInfoPanel = true;
                             }
                             else
                             {
@@ -8494,7 +8914,8 @@ namespace
                         bufferDc);
                 }
 
-                DrawGlassHostFooter(window, bufferDc);
+                if (!clipToUpdate || paint.rcPaint.bottom > viewport.bounds.bottom)
+                    DrawGlassHostFooter(window, bufferDc);
 
                 HRESULT commitResult =
                     bp->end(buffer, TRUE);
@@ -8618,6 +9039,23 @@ namespace
                 }
             }
         }
+        if (IsInnerCircleAnimationEnabled() &&
+            ((message == WM_SHOWWINDOW && !wParam) ||
+             (message == WM_SIZE && wParam == SIZE_MINIMIZED)))
+        {
+            ULONGLONG now = GetTickCount64();
+            std::lock_guard<std::mutex> lock(g_circleMutex);
+            for (CircleState &circle : g_circles)
+            {
+                if (circle.hostWindow == window)
+                    StopInnerCircleAnimation(circle, now);
+            }
+        }
+        if (message == WM_SHOWWINDOW && wParam && IsInnerCircleAnimationEnabled())
+        {
+            ScheduleProgressCirclePosition(window, L"host-show");
+        }
+
         if (message == WM_SIZE)
         {
             // Explorer can restore its cached/native width after a
@@ -8924,20 +9362,22 @@ namespace
             return;
         }
 
-        if (IsGlassTheme())
+        bool glass = IsGlassTheme();
+        if (glass)
         {
-            if (infoWindow &&
-                IsWindow(infoWindow) &&
-                IsWindowVisible(infoWindow))
+            if (IsWindowVisible(infoWindow))
             {
                 ShowWindow(infoWindow, SW_HIDE);
             }
 
-            return;
+            if (!IsInnerCircleAnimationEnabled())
+                return;
         }
 
         if (IsHostInSpecialOperationState(hostWindow))
         {
+            RECT empty{};
+            UpdateInnerCircleAnimation(infoWindow, false, &empty);
             if (IsWindowVisible(infoWindow))
             {
                 ShowWindow(infoWindow, SW_HIDE);
@@ -8949,9 +9389,17 @@ namespace
         int slotTop = 0;
         int slotBottom = 0;
         if (!GetTransferViewport(hostWindow, &viewport) ||
-            !GetMultiTileSlotBounds(tile, hostWindow, &slotTop, &slotBottom))
+            !GetMultiTileSlotBounds(tile, viewport, &slotTop, &slotBottom))
         {
-            FailHostTransferViewport(hostWindow, L"panel-mapping");
+            if (glass)
+            {
+                RECT empty{};
+                UpdateInnerCircleAnimation(infoWindow, false, &empty);
+            }
+            else
+            {
+                FailHostTransferViewport(hostWindow, L"panel-mapping");
+            }
             return;
         }
         // Only mod-owned child panels move. Native DirectUI and progress
@@ -8962,8 +9410,16 @@ namespace
         int height = viewport.rowHeight;
         RECT clip{0, std::max(-y, 0), width,
                   std::min(height, static_cast<int>(viewport.bounds.bottom) - y)};
+        if (glass)
+        {
+            // The hidden panel owns the timer, but the host paints the row.
+            SetInnerCircleClip(infoWindow, viewport.dpi, clip, y);
+            return;
+        }
         if (clip.bottom <= clip.top)
         {
+            RECT empty{};
+            UpdateInnerCircleAnimation(infoWindow, false, &empty);
             ShowWindow(infoWindow, SW_HIDE);
             return;
         }
@@ -9032,6 +9488,8 @@ namespace
             FailHostTransferViewport(hostWindow, L"panel-position");
             return;
         }
+
+        SetInnerCircleClip(infoWindow, viewport.dpi, clip);
 
         // Geometry/mode/show changes need one repaint. A pure Z-order repair
         // keeps the existing pixels and avoids drag-time flashing.
@@ -9573,8 +10031,14 @@ namespace
                                 int *slotTop, int *slotBottom)
     {
         TransferViewport viewport{};
-        if (!tile || !slotTop || !slotBottom ||
-            !GetTransferViewport(hostWindow, &viewport))
+        return GetTransferViewport(hostWindow, &viewport) &&
+               GetMultiTileSlotBounds(tile, viewport, slotTop, slotBottom);
+    }
+
+    bool GetMultiTileSlotBounds(OperationTileElement *tile, TransferViewport const &viewport,
+                                int *slotTop, int *slotBottom)
+    {
+        if (!tile || !slotTop || !slotBottom)
         {
             return false;
         }
@@ -12739,13 +13203,25 @@ namespace
         return result;
     }
 
+    void CleanupOperationTile(OperationTileElement *tile)
+    {
+        CancelDeferredDisplaySnapshotsForTile(tile);
+        RemoveTransferSummary(tile);
+        DestroyProgressCircle(tile);
+    }
+
     void __cdecl OperationTileElement_Destructor_Hook(
         OperationTileElement *thisPtr)
     {
-        CancelDeferredDisplaySnapshotsForTile(thisPtr);
-        RemoveTransferSummary(thisPtr);
-        DestroyProgressCircle(thisPtr);
+        CleanupOperationTile(thisPtr);
         OperationTileElement_Destructor_Original(thisPtr);
+    }
+
+    void *__cdecl OperationTileElement_DeletingDestructor_Hook(
+        OperationTileElement *thisPtr, unsigned int flags)
+    {
+        CleanupOperationTile(thisPtr);
+        return OperationTileElement_DeletingDestructor_Original(thisPtr, flags);
     }
 
     // Exact verified x64 ABI encoded by the Microsoft public symbol:
@@ -12867,6 +13343,7 @@ namespace
         OperationTileElement_GetProgressHWND_t getProgressHWND;
         OperationTileElement_OnPropertyChanged_t onPropertyChanged;
         OperationTileElement_Destructor_t operationTileDestructor;
+        OperationTileElement_DeletingDestructor_t operationTileDeletingDestructor;
         COperationStatusTile_UpdateRemainingItemsAndSize_t
             updateRemainingItemsAndSize;
         COperationDataProvider_WriteCurrentItem_t writeCurrentItem;
@@ -12894,6 +13371,80 @@ namespace
             g_ownedDui70Module = nullptr;
         }
     }
+    bool HasShellCodeViewId(HMODULE module, const GUID &guid)
+    {
+        MODULEINFO info{};
+        if (!K32GetModuleInformation(GetCurrentProcess(), module, &info,
+                                     sizeof(info)) ||
+            !info.lpBaseOfDll || info.SizeOfImage < sizeof(IMAGE_DOS_HEADER))
+        {
+            return false;
+        }
+
+        auto *image = static_cast<const BYTE *>(info.lpBaseOfDll);
+        auto inImage = [&info](size_t offset, size_t length)
+        {
+            return offset <= info.SizeOfImage &&
+                   length <= info.SizeOfImage - offset;
+        };
+
+        auto *dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(image);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+            !inImage(dos->e_lfanew, sizeof(IMAGE_NT_HEADERS64)))
+        {
+            return false;
+        }
+        IMAGE_NT_HEADERS64 nt{};
+        std::memcpy(&nt, image + dos->e_lfanew, sizeof(nt));
+        if (nt.Signature != IMAGE_NT_SIGNATURE ||
+            nt.FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+            nt.FileHeader.SizeOfOptionalHeader < sizeof(IMAGE_OPTIONAL_HEADER64) ||
+            nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+            nt.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG)
+        {
+            return false;
+        }
+
+        const auto &directory =
+            nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+        if (!directory.VirtualAddress ||
+            !inImage(directory.VirtualAddress, directory.Size) ||
+            directory.Size % sizeof(IMAGE_DEBUG_DIRECTORY) != 0)
+        {
+            return false;
+        }
+
+        struct CodeViewRecord
+        {
+            char signature[4];
+            GUID guid;
+            DWORD age;
+        };
+        static_assert(sizeof(CodeViewRecord) == 24);
+        for (size_t offset = 0; offset < directory.Size;
+             offset += sizeof(IMAGE_DEBUG_DIRECTORY))
+        {
+            IMAGE_DEBUG_DIRECTORY entry{};
+            std::memcpy(&entry, image + directory.VirtualAddress + offset,
+                        sizeof(entry));
+            if (entry.Type == IMAGE_DEBUG_TYPE_CODEVIEW &&
+                entry.AddressOfRawData &&
+                entry.SizeOfData >= sizeof(CodeViewRecord) &&
+                inImage(entry.AddressOfRawData, entry.SizeOfData))
+            {
+                CodeViewRecord record{};
+                std::memcpy(&record, image + entry.AddressOfRawData,
+                            sizeof(record));
+                if (std::memcmp(record.signature, "RSDS", 4) == 0 &&
+                    IsEqualGUID(record.guid, guid) && record.age == 1)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     bool ResolveSkinTargets(SkinTargets *targets)
     {
         HMODULE dui70 = GetModuleHandleW(L"dui70.dll");
@@ -12994,6 +13545,18 @@ namespace
             return false;
         }
 
+        // Only these analyzed x64 images may use the deleting-destructor ABI.
+        constexpr GUID ltscShellPdb{0x4B8D8830, 0x2375, 0xB713,
+                                   {0xCA, 0x86, 0xE9, 0x9F, 0xD3, 0xC7, 0xA0, 0x3D}};
+        bool allowDeletingDestructor = HasShellCodeViewId(shell32, ltscShellPdb);
+#ifdef FOS_DEV_FORCE_DELETING_DESTRUCTOR
+        // Local diagnostic build for the verified 10.0.26100.9549 image.
+        constexpr GUID developmentShellPdb{0x617696AE, 0x77CA, 0x0846,
+                                          {0x74, 0x3E, 0x0C, 0x34, 0x54, 0xE1, 0x7C, 0x05}};
+        bool forceDeletingDestructor = HasShellCodeViewId(shell32, developmentShellPdb);
+        allowDeletingDestructor |= forceDeletingDestructor;
+#endif
+
         WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
             {
                 {LR"(private: long __cdecl COperationStatusTile::_CreateTileElement(unsigned long,unsigned long,class DirectUI::Element *))"},
@@ -13023,7 +13586,13 @@ namespace
                 {LR"(public: virtual __cdecl OperationTileElement::~OperationTileElement(void))"},
                 &targets->operationTileDestructor,
                 nullptr,
-                false,
+                allowDeletingDestructor,
+            },
+            {
+                {LR"(public: virtual void * __cdecl OperationTileElement::`scalar deleting destructor'(unsigned int))"},
+                &targets->operationTileDeletingDestructor,
+                nullptr,
+                true,
             },
             {
                 {LR"(private: void __cdecl COperationStatusTile::_RefreshDisplayProgress(unsigned __int64,unsigned __int64))"},
@@ -13074,7 +13643,7 @@ namespace
                                         ARRAYSIZE(shell32DllHooks)) ||
             !targets->createTileElement || !targets->progressPositionProp ||
             !targets->getProgressHWND || !targets->onPropertyChanged ||
-            !targets->operationTileDestructor ||
+            (!targets->operationTileDestructor && !allowDeletingDestructor) ||
             !targets->writeCurrentItem ||
             !targets->writeProgressValues ||
             !targets->refreshDisplayProgress ||
@@ -13089,6 +13658,20 @@ namespace
                    reinterpret_cast<void *>(targets->getProgressHWND),
                    reinterpret_cast<void *>(targets->onPropertyChanged),
                    reinterpret_cast<void *>(targets->operationTileDestructor));
+            return false;
+        }
+
+#ifdef FOS_DEV_FORCE_DELETING_DESTRUCTOR
+        if (forceDeletingDestructor)
+        {
+            Wh_Log(L"Development simulation: ignoring the ordinary tile destructor");
+            targets->operationTileDestructor = nullptr;
+        }
+#endif
+        if (!targets->operationTileDestructor &&
+            (!allowDeletingDestructor || !targets->operationTileDeletingDestructor))
+        {
+            Wh_Log(L"Skin setup failed: verified tile deleting destructor unresolved");
             return false;
         }
 
@@ -13137,14 +13720,30 @@ namespace
             return false;
         }
 
-        if (!WindhawkUtils::SetFunctionHook(
-                targets.operationTileDestructor,
-                OperationTileElement_Destructor_Hook,
-                &OperationTileElement_Destructor_Original))
+        if (targets.operationTileDestructor)
         {
-            Wh_Log(L"Skin setup failed: unable to hook "
-                   L"shell32!OperationTileElement destructor");
-            return false;
+            if (!WindhawkUtils::SetFunctionHook(
+                    targets.operationTileDestructor,
+                    OperationTileElement_Destructor_Hook,
+                    &OperationTileElement_Destructor_Original))
+            {
+                Wh_Log(L"Skin setup failed: unable to hook "
+                       L"shell32!OperationTileElement destructor");
+                return false;
+            }
+        }
+        else
+        {
+            if (!WindhawkUtils::SetFunctionHook(
+                    targets.operationTileDeletingDestructor,
+                    OperationTileElement_DeletingDestructor_Hook,
+                    &OperationTileElement_DeletingDestructor_Original))
+            {
+                Wh_Log(L"Skin setup failed: unable to hook "
+                       L"shell32!OperationTileElement deleting destructor");
+                return false;
+            }
+            Wh_Log(L"Using the verified OperationTileElement deleting destructor");
         }
 
         if (!WindhawkUtils::SetFunctionHook(

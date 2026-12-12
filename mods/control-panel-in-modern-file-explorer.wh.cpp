@@ -6,9 +6,9 @@
 // @description     Opens Control Panel in the modern Windows 11 File Explorer and groups it with Explorer on the taskbar
 // @description:pt  Abre o Painel de Controle no Explorador de Arquivos moderno do Windows 11 e o agrupa com o Explorer na barra de tarefas
 // @description:es  Abre el Panel de control en el Explorador de archivos moderno de Windows 11 y lo agrupa con Explorer en la barra de tareas
-// @version         1.0
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @include         control.exe
 // @architecture    x86-64
@@ -23,7 +23,7 @@ Windows 11 normally routes the Control Panel namespace to a dedicated legacy
 Explorer window. This mod disables only that special host-selection rule, so
 Control Panel opens in the regular modern File Explorer.
 
-![Control Panel in modern File Explorer](https://raw.githubusercontent.com/crazyboyybs/assets/main/Painel%20de%20Controle.jpg)
+![Control Panel in modern File Explorer](https://raw.githubusercontent.com/DanIsOnGit/assets/main/Painel%20de%20Controle.jpg)
 
 The Control Panel contents remain unchanged, but they are hosted by the modern
 Explorer frame with its current address bar, command bar, and tab interface.

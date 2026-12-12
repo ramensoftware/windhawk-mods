@@ -2,7 +2,7 @@
 // @id              taskbar-centered-start-split-icons
 // @name            Taskbar Start Button Centered Origin
 // @description     Pins the Start button to true screen-center and splits running-app taskbar buttons into two groups flanking it by which side of the screen each window is on (Windows 11 only; incompatible with "Start button always on the left")
-// @version         1.0.0
+// @version         1.0.1
 // @author          rick
 // @github          https://github.com/rycalvo
 // @include         explorer.exe
@@ -286,6 +286,7 @@ community.
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -1671,7 +1672,24 @@ SystemButton IdentifySystemButton(FrameworkElement element) {
             return SystemButton::Widgets;
         }
     } else if (className == L"Taskbar.TaskbarExtensionElement") {
-        return SystemButton::Search;
+        // The class alone is NOT enough: as of Windows 11 build 26300 the
+        // system tray is an extension element too, and it sits inside the
+        // repeater rather than beside the taskbar frame the way it used
+        // to. Treating it as Search moved the whole tray to the far left,
+        // counted its width into systemClusterWidth, and then fed its
+        // relocated left edge back in as the right-hand group's bound -
+        // which collapsed that group's available space and stacked the
+        // app buttons on top of each other. Checking the hosted content's
+        // own class keeps this to the real Search button; anything else
+        // falls through to None and so to native positioning, untouched.
+        // Matches taskbar-start-button-position.wh.cpp.
+        auto contentControl = element.try_as<Controls::ContentControl>();
+        auto hostedContent = contentControl ? contentControl.Content() : nullptr;
+        if (hostedContent &&
+            winrt::get_class_name(hostedContent) ==
+                L"SearchUx.SearchUI.SearchButtonControl") {
+            return SystemButton::Search;
+        }
     }
 
     return SystemButton::None;
@@ -2109,8 +2127,17 @@ HWND EnsureTaskbarWnd() {
 
 FrameworkElement FindTaskbarFrameRepeater(FrameworkElement anyDescendant) {
     FrameworkElement child = anyDescendant;
-    if (child && (child = FindChildByClassName(child, L"Taskbar.TaskbarFrame")) &&
-        (child = FindChildByName(child, L"RootGrid")) &&
+    // Taskbar.TaskbarFrame has to be accepted either as the passed-in
+    // element or as a child of it. Up to Windows 11 build 26200 the
+    // XamlRoot's content was a container Grid holding the frame; 26300
+    // removed that container, making the frame the content element
+    // itself, so an immediate-child-only lookup finds nothing and the
+    // whole walk dead-ends at step one. taskbar-start-button-position.wh.cpp
+    // carries the same two-shape check.
+    if (child && winrt::get_class_name(child) != L"Taskbar.TaskbarFrame") {
+        child = FindChildByClassName(child, L"Taskbar.TaskbarFrame");
+    }
+    if (child && (child = FindChildByName(child, L"RootGrid")) &&
         (child = FindChildByName(child, L"TaskbarFrameRepeater"))) {
         return child;
     }
@@ -2619,8 +2646,43 @@ void RecomputeLayoutPlan() {
         // unlike the taskbar's outer edge (the tray only occupies the
         // last portion of the taskbar's width). Falls back to the
         // taskbar's own width if it can't be resolved this pass.
+        //
+        // Two shapes, both looked up directly rather than by searching the
+        // tree. Up to build 26200 the tray frame was a sibling of
+        // Taskbar.TaskbarFrame under the container Grid that was then the
+        // XamlRoot's content, so it is an immediate child of content.
+        // 26300 removed that container and made the tray a repeater item,
+        // hosted by a Taskbar.TaskbarExtensionElement whose Content() is
+        // the tray frame itself (the ContentPresenter between them in the
+        // visual tree is skipped, since Content() is the logical child) -
+        // so it is found among this pass's own childInfos, which are
+        // already built by this point. Same approach as
+        // ResolveSystemTrayFrame in taskbar-multi-tray.wh.cpp, and the
+        // same ContentControl test the Search button uses in
+        // IdentifySystemButton.
+        //
+        // Deliberately NOT a recursive descendant search: on 26300 the
+        // tray sits five levels below content, the tray is the LAST
+        // repeater item, and this runs on every plan recompute - several
+        // times a second during a drag - so such a walk would grind
+        // through every preceding TaskListButton's entire subtree first,
+        // and any future build adding one more wrapper would silently
+        // push the tray out of reach and let the right-hand group run
+        // under it.
         FrameworkElement systemTrayFrame =
             FindChildByClassName(content, L"SystemTray.SystemTrayFrame");
+        if (!systemTrayFrame) {
+            for (auto& info : childInfos) {
+                auto slot = info.element.try_as<Controls::ContentControl>();
+                auto hosted =
+                    slot ? slot.Content().try_as<FrameworkElement>() : nullptr;
+                if (hosted && winrt::get_class_name(hosted) ==
+                                  L"SystemTray.SystemTrayFrame") {
+                    systemTrayFrame = hosted;
+                    break;
+                }
+            }
+        }
         double rightBoundLocal =
             systemTrayFrame
                 ? (GetElementLeftXLocal(systemTrayFrame, content) -
@@ -2680,6 +2742,27 @@ HRESULT WINAPI TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Hook(
         return true;
     }();
 
+    // Arrange can be nested - confirmed by the same guard in
+    // taskbar-start-button-position.wh.cpp ("Arrange can be nested") and
+    // taskbar-split.wh.cpp. Build 26300 makes it reachable here in
+    // particular, since it moved the system tray inside the repeater, so a
+    // tray-side layout can now run inside this taskbar's own arrange pass.
+    //
+    // A nested call must leave the outer pass entirely alone. Everything
+    // below is per-pass work that is wrong to repeat mid-arrange: it would
+    // reset g_passStats, re-run EnsureTaskbarWnd, and - the dangerous one -
+    // let RecomputeLayoutPlan walk the repeater's realized children while
+    // the outer arrange of that very repeater is still in progress, which
+    // is the STATUS_STOWED_EXCEPTION this file warns about at
+    // g_inTaskbarArrangeOverride and ResolveAndCacheButtonHwnd. Returning
+    // early also keeps the flag set (the outer pass owns it), so the inner
+    // layout's own children still pass through IUIElement_Arrange_Hook,
+    // miss g_lastArrangedX and keep their native position.
+    if (g_inTaskbarArrangeOverride) {
+        return TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Original(
+            pThis, context, size, resultSize);
+    }
+
     static bool loggedFirstCall;
     if (!loggedFirstCall) {
         loggedFirstCall = true;
@@ -2709,7 +2792,10 @@ HRESULT WINAPI TaskbarCollapsibleLayoutXamlTraits_ArrangeOverride_Hook(
     }
 
     // RAII: a non-local exit from the original call would otherwise leave
-    // this stuck true.
+    // this stuck true. Clearing outright (rather than restoring a saved
+    // previous value) is correct only because of the nested-call guard
+    // above - that makes this the outermost pass by construction, where the
+    // previous value is always false.
     struct ScopedArrangeOverrideFlag {
         ScopedArrangeOverrideFlag() { g_inTaskbarArrangeOverride = true; }
         ~ScopedArrangeOverrideFlag() { g_inTaskbarArrangeOverride = false; }

@@ -25,6 +25,7 @@ const allowedAuthorGithubPairs = [
     ['https://github.com/sharexza', 'https://github.com/raviadityasetiawan-oss'],
     ['https://github.com/its-lemon', 'https://github.com/lemon-web-stack'],
     ['https://github.com/nottstalgic', 'https://github.com/nghtwre-crypto'],
+    ['https://github.com/danisongit', 'https://github.com/crazyboyybs'],
 ];
 
 type ModAuthorData = {

@@ -2,7 +2,7 @@
 // @id              chrome-acrylic-titlebar
 // @name            Chrome Acrylic Titlebar
 // @description     Show the Windows Acrylic backdrop behind Chrome's tab strip and toolbar
-// @version         1.0.0
+// @version         1.1.0
 // @author          shiinamachi
 // @github          https://github.com/kentakang
 // @homepage        https://github.com/shiinamachi
@@ -30,33 +30,58 @@ Incognito windows get a darker tint, so you can still tell them apart:
 
 - Windows 11 22H2 or later, with **Transparency effects** turned on
   (Settings > Personalization > Colors).
-- Google Chrome, 64-bit. Tested with Chrome 158.
+- Google Chrome, 64-bit. The symbol cache covers the Stable and Beta
+  channels; for other channels, see "If the effect doesn't appear" below.
+  Tested with Chrome 158.
 
 ## Getting started
 
-To find the parts of Chrome it changes, the mod needs Chrome's debug symbols.
-The first time, Windhawk downloads them from Google's symbol server,
-`chromium-browser-symsrv.commondatastorage.googleapis.com`, which takes a
-while. The request tells the server which Chrome version is installed. You can
-turn this off with the **Download symbols from Google** setting.
+1. Enable the mod.
+2. Fully exit Chrome, including any instance running in the background, and
+   start it again. The effect is applied.
 
-1. Enable the mod and start Chrome. Chrome opens normally, without the
-   effect, while the symbols download in the background (about 1.1 GB).
-2. Wait a few minutes for the download to finish.
-3. Fully exit Chrome, including any instance running in the background, and
-   start it again. The effect is now applied.
+To find the parts of Chrome it changes, the mod needs to know where they are in
+your exact Chrome build. When Chrome starts, or when you enable the mod while
+Chrome is running, Windhawk downloads a small file (a few KB) with these
+locations from the mod's
+[symbol cache](https://github.com/shiinamachi/wh-chrome-acrylic-titlebar/tree/symbol-cache)
+on GitHub, once for each Chrome build. The cache is run by the mod's author,
+not by Windhawk or Google. It is made from Google's official Chrome installers
+and debug symbols, and new Chrome releases are usually added within an hour.
 
-Later starts apply the effect right away. After each Chrome update, the
-symbols for the new version are downloaded once more, so repeat these steps.
+If the download takes more than 4 seconds, Chrome starts without the effect;
+it's applied the next time you start Chrome.
 
-The symbols take about 6 GB on disk for each Chrome version and are kept in
-Windhawk's Symbols folder (`C:\ProgramData\Windhawk\Engine\Symbols` for a
-regular install). Symbols for old Chrome versions aren't removed
-automatically; delete their folders to free disk space.
+### If the effect doesn't appear
 
-While the symbols for your Chrome version aren't downloaded yet, Chrome may
-take up to 4 extra seconds to start. If you turn the mod off or update it
-during that first download, Windhawk waits until the download finishes.
+Chrome then works as usual, just without the effect. This happens when your
+Chrome build isn't in the cache:
+
+- for a short time after a Chrome update;
+- for the Extended Stable, Dev and Canary channels;
+- for some Stable builds that Google gives only to part of its users.
+
+To use the mod with these builds, turn on **Download symbols from Google as a
+fallback**. Windhawk then downloads Chrome's full debug symbols from Google
+when the cache doesn't have your build: about 1.1 GB, taking about 6 GB on
+disk for each Chrome version. Chrome starts without the effect until the
+download is done, which can take several minutes; the effect is applied the
+next time you start Chrome after that.
+
+After a failed attempt, Windhawk waits up to 4 hours before trying again. To
+try again right away, disable and enable the mod in Windhawk, then restart
+Chrome.
+
+### Upgrading from version 1.0
+
+Version 1.0 downloaded Chrome's debug symbols instead, about 6 GB on disk for
+each Chrome version. Unless you turn on the fallback above, they're no
+longer needed: you can delete the
+`chrome.dll.pdb` folder in Windhawk's Symbols folder
+(`C:\ProgramData\Windhawk\Engine\Symbols` for a regular install).
+
+If you turned off "Download symbols from Google" in version 1.0, the new "Use
+the online symbol cache" setting stays off. Turn it on to use the cache.
 
 ## Settings
 
@@ -117,13 +142,31 @@ Once the tab strip is see-through, Windows' own minimize, maximize and close
 buttons would show up behind Chrome's. This hides them. As a side effect, the
 Alt+Space window menu may not open in Chrome windows.
 
-### Download symbols from Google
+### Use the online symbol cache
 
 Default: on
 
-Lets Windhawk download Chrome's symbols when they aren't on your PC yet. If you
-turn it off, the mod only works with symbols that were already downloaded.
-Restart Chrome to apply.
+Lets Windhawk download the file for your Chrome build from the mod's symbol
+cache on GitHub (`raw.githubusercontent.com`). GitHub sees your IP address and
+which Chrome build you use. If you turn it off, the mod only works with Chrome
+builds it already worked with, unless the fallback below is on. Restart Chrome
+to apply.
+
+### Download symbols from Google as a fallback
+
+Default: off
+
+When your Chrome build isn't in the symbol cache, or the cache is turned off,
+lets Windhawk download Chrome's full debug symbols from Google's symbol server
+(`chromium-browser-symsrv.commondatastorage.googleapis.com`) instead: about
+1.1 GB, taking about 6 GB on disk for each Chrome version. Google sees your IP
+address and which Chrome build you use. Restart Chrome to apply.
+
+The symbols are kept in Windhawk's Symbols folder
+(`C:\ProgramData\Windhawk\Engine\Symbols` for a regular install). Symbols for
+old Chrome versions aren't removed automatically; delete their folders to free
+disk space. If you turn the mod off or update it during a download, Windhawk
+waits until the download finishes.
 
 ## Good to know
 
@@ -139,7 +182,7 @@ Restart Chrome to apply.
 
 Hiding the duplicate caption buttons and loading symbols in the background are
 adapted from [Brave Acrylic](https://windhawk.net/mods/brave-acrylic) by
-bardelyne (MIT).
+bardelyne (MIT), which also showed the way for an author-hosted symbol cache.
 */
 // ==/WindhawkModReadme==
 
@@ -168,8 +211,11 @@ bardelyne (MIT).
   $name: Hide duplicate Windows caption buttons
   $description: Hide the Windows minimize, maximize and close buttons that would show behind Chrome's own. The Alt+Space window menu may not open in Chrome windows.
 - downloadSymbols: true
-  $name: Download symbols from Google
-  $description: Let Windhawk download Chrome's symbols (about 1.1 GB) when they aren't on your PC yet. When off, only symbols downloaded earlier are used. Restart Chrome to apply.
+  $name: Use the online symbol cache
+  $description: Download the small file that tells the mod where to find what it changes in your Chrome build, from the mod's symbol cache on GitHub. GitHub sees your IP address and which Chrome build you use. When off, the mod only works with Chrome builds it already worked with, unless the fallback below is on. Restart Chrome to apply.
+- googleSymbolsFallback: false
+  $name: Download symbols from Google as a fallback
+  $description: When your Chrome build isn't in the symbol cache, or the cache is off, let Windhawk download Chrome's full debug symbols from Google instead (about 1.1 GB to download and 6 GB on disk for each Chrome version). Google sees your IP address and which Chrome build you use. Chrome starts without the effect while they download; restart Chrome when it's done. Restart Chrome to apply.
 */
 // ==/WindhawkModSettings==
 
@@ -196,6 +242,14 @@ constexpr UINT kBackdropMicaAlt = 4;          // DWMSBT_TABBEDWINDOW
 
 // Chrome continues without the effect if symbols take longer than this.
 constexpr DWORD kSymbolWaitMs = 4000;
+// The author-hosted symbol cache: one small file per chrome.dll build, made from
+// Chrome's official installers and Chromium's symbol server by the workflow in
+// this mod's repository. The last path part is the version of the symbol list in
+// ResolveAddresses; a new list gets a new one, so older mod versions keep theirs.
+constexpr wchar_t kSymbolCacheUrl[] =
+    L"https://raw.githubusercontent.com/shiinamachi/wh-chrome-acrylic-titlebar/"
+    L"symbol-cache/s1";
+// Chromium's symbol server, used only when the fallback setting is on.
 constexpr wchar_t kChromeSymbolServer[] =
     L"https://chromium-browser-symsrv.commondatastorage.googleapis.com";
 
@@ -261,7 +315,8 @@ std::atomic<bool> g_toolbar{true};
 std::atomic<bool> g_translucentControls{true};
 std::atomic<bool> g_incognitoTint{true};
 std::atomic<bool> g_hideCaptions{true};
-std::atomic<bool> g_downloadSymbols{true};
+std::atomic<bool> g_symbolCache{true};
+std::atomic<bool> g_googleSymbolsFallback{false};
 
 // Set once the chrome.dll hooks are applied, before any browser window exists.
 std::atomic<bool> g_active{false};
@@ -324,21 +379,23 @@ decltype(&LoadLibraryExW) g_origLoadLibraryExW = nullptr;
 // Settings
 
 void LoadSettings() {
-    PCWSTR backdrop = Wh_GetStringSetting(L"backdrop");
+    const auto backdrop = WindhawkUtils::StringSetting::make(L"backdrop");
     UINT type = kBackdropAcrylic;
-    if (backdrop && !wcscmp(backdrop, L"mica")) {
+    if (!wcscmp(backdrop, L"mica")) {
         type = kBackdropMica;
-    } else if (backdrop && !wcscmp(backdrop, L"tabbed")) {
+    } else if (!wcscmp(backdrop, L"tabbed")) {
         type = kBackdropMicaAlt;
     }
-    Wh_FreeStringSetting(backdrop);
     g_backdrop.store(type);
     g_inactiveTabs.store(Wh_GetIntSetting(L"inactiveTabs") != 0);
     g_toolbar.store(Wh_GetIntSetting(L"toolbar") != 0);
     g_translucentControls.store(Wh_GetIntSetting(L"translucentControls") != 0);
     g_incognitoTint.store(Wh_GetIntSetting(L"incognitoTint") != 0);
     g_hideCaptions.store(Wh_GetIntSetting(L"hideNativeCaptionButtons") != 0);
-    g_downloadSymbols.store(Wh_GetIntSetting(L"downloadSymbols") != 0);
+    // Version 1.0 used this key for downloading Chrome's symbols. Keeping it
+    // keeps the network access off for users who turned that off.
+    g_symbolCache.store(Wh_GetIntSetting(L"downloadSymbols") != 0);
+    g_googleSymbolsFallback.store(Wh_GetIntSetting(L"googleSymbolsFallback") != 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -837,7 +894,9 @@ void SyncCaptions() {
 }
 
 BOOL CALLBACK UpdateBackdropWindow(HWND window, LPARAM) {
-    if (IsBrowserFrameWindow(window)) {
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    if (process == GetCurrentProcessId() && IsBrowserFrameWindow(window)) {
         const UINT backdrop = g_backdrop.load();
         g_origDwmSetWindowAttribute(window, kBackdropTypeAttribute, &backdrop,
                                     sizeof(backdrop));
@@ -859,6 +918,28 @@ struct {
     bool succeeded;
     void* address[kSlotCount];
 } g_lookup{};
+
+// Whether `address` is in one of the module's executable sections. The online
+// cache is data from outside this PC, and every address is called or hooked.
+bool IsInModuleCode(HMODULE module, const void* address) {
+    const auto* base = reinterpret_cast<const BYTE*>(module);
+    const auto* p = static_cast<const BYTE*>(address);
+    if (p < base) {
+        return false;
+    }
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const ULONG_PTR rva = static_cast<ULONG_PTR>(p - base);
+    const IMAGE_SECTION_HEADER* section = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
+        if ((section->Characteristics & IMAGE_SCN_MEM_EXECUTE) &&
+            rva >= section->VirtualAddress &&
+            rva < section->VirtualAddress + section->Misc.VirtualSize) {
+            return true;
+        }
+    }
+    return false;
+}
 
 bool ResolveAddresses(HMODULE module, void** result) {
     void* address[kSlotCount]{};
@@ -935,13 +1016,25 @@ bool ResolveAddresses(HMODULE module, void** result) {
     static_assert(std::size(chromeDllHooks) == kSlotCount);
     WH_HOOK_SYMBOLS_OPTIONS options{};
     options.optionsSize = sizeof(options);
-    options.symbolServer = g_downloadSymbols.load() ? kChromeSymbolServer : L"";
-    // The Chrome PDB is about 5.8 GB with millions of symbols. Undecorating all
-    // of them is very slow, so match the decorated names only.
+    // Windhawk checks its local cache first, then the online cache, then the
+    // Chrome PDB. The PDB (about 1.1 GB to download, 5.8 GB on disk) is only
+    // downloaded when the fallback is on; an empty server leaves only a PDB
+    // already in Windhawk's Symbols folder.
+    options.onlineCacheUrl = g_symbolCache.load() ? kSymbolCacheUrl : L"";
+    options.symbolServer = g_googleSymbolsFallback.load() ? kChromeSymbolServer : L"";
+    // A Chrome PDB has millions of symbols. Undecorating all of them is very
+    // slow, so match the decorated names only.
     options.noUndecoratedSymbols = TRUE;
     if (!WindhawkUtils::HookSymbols(module, chromeDllHooks, std::size(chromeDllHooks),
                                     &options)) {
         return false;
+    }
+    for (void* resolved : address) {
+        if (resolved && !IsInModuleCode(module, resolved)) {
+            Wh_Log(L"A symbol address is outside chrome.dll's code; Chrome stays "
+                   L"unmodified");
+            return false;
+        }
     }
     std::memcpy(result, address, sizeof(address));
     // Without HWNDForView no window could be marked, which would leave windows

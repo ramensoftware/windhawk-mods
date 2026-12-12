@@ -2,7 +2,7 @@
 // @id              remove-shortcut-arrows
 // @name            Remove Shortcut Arrow Icons
 // @description     Removes shortcut arrow icons from desktop and File Explorer cleanly in memory.
-// @version         2.0.2
+// @version         2.1.0
 // @author          Dev-StudioCode
 // @github          https://github.com/Dev-StudioCode
 // @include         explorer.exe
@@ -24,19 +24,20 @@ Removes shortcut arrow icons from desktop and File Explorer cleanly in memory wi
 ### Features
 * **Zero Registry Modifications**: Operates purely in-memory, leaving your registry keys untouched.
 * **No Black Squares or Artifacts**: Immune to the black box glitches caused by legacy Shell Icons registry hacks.
+* **Explorer Toggle**: Choose whether to hide shortcut arrows in both File Explorer and the Desktop, or only on the Desktop.
 * **Instant Toggle**: Applies immediately on load and restores original shortcut arrows when unloaded.
 * **Custom Badge Support**: Optional setting to supply your own custom icon badge instead of a transparent icon.
-
-### Credits
-* Credit to the **Hide Desktop Icon Text and Shortcut Arrows** mod (`hide-desktop-icon-text`) by kivsak for the transparent GDI icon generation and desktop hook structure.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- hide_in_explorer: true
+  $name: Hide Shortcut Arrows in File Explorer
+  $description: 'When enabled (default), shortcut arrows are hidden on both the Desktop and in File Explorer. When disabled, shortcut arrows are hidden only on the Desktop and remain visible in File Explorer.'
 - custom_icon_path: ""
   $name: Custom Shortcut Icon Path (Optional)
-  $description: Leave empty for fully transparent arrows. To use a custom badge, specify the path to a .ico file with artwork in the bottom-left corner and the rest transparent.
+  $description: 'Leave empty for fully transparent arrows. To use a custom badge, specify the path to a 32-bit .ico file with an alpha channel (artwork in the bottom-left corner and the rest transparent).'
 */
 // ==/WindhawkModSettings==
 
@@ -84,6 +85,26 @@ static UINT g_msgShellNotify =
 static UINT g_msgCleanup =
     RegisterWindowMessageW(L"RemoveShortcutArrows_Cleanup");
 static WindhawkUtils::StringSetting g_customIconPath;
+static bool g_hideInExplorer = true;
+static std::atomic<int> g_linkOverlayIndex{0};
+static thread_local bool g_isDrawingDesktop = false;
+
+struct CachedCustomIcon {
+  int cx;
+  int cy;
+  HICON hIcon;
+};
+
+struct JumboDrawState {
+  IImageList *target = nullptr;
+  IImageList *replacement = nullptr;
+  int overlayImageIndex = -1;
+};
+
+static std::mutex g_customIconMutex;
+static std::vector<CachedCustomIcon> g_customIconCache;
+static std::mutex g_jumboMutex;
+static JumboDrawState g_jumboState;
 
 // ---------------------------------------------------------------------------
 // Transparent Icon Synthesis (In-Memory, 32-bit ARGB)
@@ -114,13 +135,18 @@ static HICON CreateTransparentIcon(int cx, int cy) {
     return nullptr;
 
   if (bits) {
-    memset(bits, 0, (size_t)cx * cy * 4);
+    // Fill every pixel with alpha=1 (premultiplied black, visually invisible)
+    // and pair with an opaque 0x00 AND mask so 32-bit ARGB alpha survives even
+    // when File Explorer downscales Jumbo (256x256) overlays in Large views.
+    uint32_t *pixels = static_cast<uint32_t *>(bits);
+    const size_t count = static_cast<size_t>(cx) * cy;
+    for (size_t i = 0; i < count; ++i) {
+      pixels[i] = 0x01000000;
+    }
   }
 
-  // 1-bit monochrome AND mask: set all bits to 1 (transparent background for
-  // Win32 icons)
   int rowBytes = ((cx + 15) / 16) * 2;
-  std::vector<BYTE> maskBits((size_t)rowBytes * cy, 0xFF);
+  std::vector<BYTE> maskBits((size_t)rowBytes * cy, 0x00);
   HBITMAP hMask = CreateBitmap(cx, cy, 1, 1, maskBits.data());
 
   ICONINFO ii = {};
@@ -145,6 +171,44 @@ static HICON GetReplacementIcon(int cx, int cy) {
     }
   }
   return CreateTransparentIcon(cx, cy);
+}
+
+static HICON GetOrLoadCustomIconLocked(PCWSTR customPath, int cx, int cy) {
+  for (const auto &entry : g_customIconCache) {
+    if (entry.cx == cx && entry.cy == cy) {
+      return entry.hIcon;
+    }
+  }
+  HICON hLoaded = (HICON)LoadImageW(nullptr, customPath, IMAGE_ICON, cx, cy,
+                                    LR_LOADFROMFILE);
+  g_customIconCache.push_back({cx, cy, hLoaded});
+  return hLoaded;
+}
+
+static void ClearCustomIconCache() {
+  std::lock_guard<std::mutex> lock(g_customIconMutex);
+  for (const auto &entry : g_customIconCache) {
+    if (entry.hIcon) {
+      DestroyIcon(entry.hIcon);
+    }
+  }
+  g_customIconCache.clear();
+}
+
+static int RefreshLinkOverlayIndex() {
+  int linkOverlay = SHGetIconOverlayIndexW(nullptr, IDO_SHGIOI_LINK);
+  if (linkOverlay > 0) {
+    g_linkOverlayIndex.store(linkOverlay);
+  }
+  return linkOverlay;
+}
+
+static int GetLinkOverlayIndex() {
+  int linkOverlay = g_linkOverlayIndex.load();
+  if (linkOverlay > 0) {
+    return linkOverlay;
+  }
+  return RefreshLinkOverlayIndex();
 }
 
 // ---------------------------------------------------------------------------
@@ -218,14 +282,109 @@ static uint64_t ReadOverlayIconHash(IImageList *piml, int imageIndex) {
   return hash;
 }
 
+static bool IsReadableMemory(const void *ptr, size_t size) {
+  if (!ptr)
+    return false;
+  MEMORY_BASIC_INFORMATION mbi = {};
+  if (!VirtualQuery(ptr, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT)
+    return false;
+  if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
+    return false;
+  DWORD prot = mbi.Protect & ~(DWORD)(PAGE_NOCACHE | PAGE_WRITECOMBINE);
+  if (prot != PAGE_READONLY && prot != PAGE_READWRITE &&
+      prot != PAGE_WRITECOPY && prot != PAGE_EXECUTE_READ &&
+      prot != PAGE_EXECUTE_READWRITE && prot != PAGE_EXECUTE_WRITECOPY) {
+    return false;
+  }
+  uintptr_t start = reinterpret_cast<uintptr_t>(ptr);
+  uintptr_t base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+  uintptr_t end = base + mbi.RegionSize;
+  return start >= base && start <= end && size <= end - start;
+}
+
+static void ClearJumboDrawState() {
+  IImageList *oldTarget = nullptr;
+  IImageList *oldReplacement = nullptr;
+  {
+    std::lock_guard<std::mutex> lock(g_jumboMutex);
+    oldTarget = g_jumboState.target;
+    oldReplacement = g_jumboState.replacement;
+    g_jumboState.target = nullptr;
+    g_jumboState.replacement = nullptr;
+    g_jumboState.overlayImageIndex = -1;
+  }
+  if (oldReplacement)
+    oldReplacement->Release();
+  if (oldTarget)
+    oldTarget->Release();
+}
+
+static bool EnsureJumboDrawReplacement(IImageList *pExtra, IImageList *pJumbo,
+                                       int imageIndex, int cx, int cy) {
+  if (!pExtra || !pJumbo || imageIndex < 0 || cx <= 0 || cy <= 0)
+    return false;
+
+  {
+    std::lock_guard<std::mutex> lock(g_jumboMutex);
+    if (g_jumboState.target == pJumbo && g_jumboState.replacement &&
+        g_jumboState.overlayImageIndex == imageIndex) {
+      return false;
+    }
+  }
+
+  IImageList *pClone = nullptr;
+  if (FAILED(pExtra->Clone(g_iidImageList, (void **)&pClone)) || !pClone) {
+    return false;
+  }
+
+  bool ok = false;
+  if (SUCCEEDED(pClone->SetIconSize(cx, cy)) &&
+      SUCCEEDED(pClone->SetImageCount(1))) {
+    if (HICON replacement = GetReplacementIcon(cx, cy)) {
+      int replaced = -1;
+      if (SUCCEEDED(pClone->ReplaceIcon(0, replacement, &replaced))) {
+        ok = true;
+      }
+      DestroyIcon(replacement);
+    }
+  }
+  if (!ok) {
+    pClone->Release();
+    return false;
+  }
+
+  IImageList *oldTarget = nullptr;
+  IImageList *oldReplacement = nullptr;
+  pJumbo->AddRef();
+  {
+    std::lock_guard<std::mutex> lock(g_jumboMutex);
+    oldTarget = g_jumboState.target;
+    oldReplacement = g_jumboState.replacement;
+    g_jumboState.target = pJumbo;
+    g_jumboState.replacement = pClone;
+    g_jumboState.overlayImageIndex = imageIndex;
+  }
+  if (oldReplacement)
+    oldReplacement->Release();
+  if (oldTarget)
+    oldTarget->Release();
+  return true;
+}
+
 static bool HideShortcutOverlay() {
   int linkOverlay = SHGetIconOverlayIndexW(nullptr, IDO_SHGIOI_LINK);
   if (linkOverlay <= 0)
     return false;
 
+  g_linkOverlayIndex.store(linkOverlay);
+
   const int sizes[] = {SHIL_LARGE, SHIL_SMALL, SHIL_EXTRALARGE, SHIL_SYSSMALL,
                        SHIL_JUMBO};
   bool anyReplaced = false;
+  bool jumboReplacedInPlace = false;
+  IImageList *pExtraForClone = nullptr;
+  IImageList *pJumboForDraw = nullptr;
+  int jumboImageIndex = -1, jumboCx = 0, jumboCy = 0;
 
   std::lock_guard<std::mutex> lock(g_overlayMutex);
 
@@ -235,11 +394,24 @@ static bool HideShortcutOverlay() {
       continue;
     }
 
+    if (shil == SHIL_EXTRALARGE) {
+      pExtraForClone = piml;
+      pExtraForClone->AddRef();
+    }
+
     int imageIndex = -1, cx = 0, cy = 0;
     HICON original = nullptr;
     if (SUCCEEDED(piml->GetOverlayImage(linkOverlay, &imageIndex)) &&
         imageIndex >= 0 && SUCCEEDED(piml->GetIconSize(&cx, &cy))) {
       g_overlayImageIndex.store(imageIndex);
+
+      if (shil == SHIL_JUMBO) {
+        pJumboForDraw = piml;
+        pJumboForDraw->AddRef();
+        jumboImageIndex = imageIndex;
+        jumboCx = cx;
+        jumboCy = cy;
+      }
 
       OverlayBackup *existing = nullptr;
       for (auto &b : g_backupOverlays) {
@@ -259,6 +431,9 @@ static bool HideShortcutOverlay() {
                   {shil, imageIndex, original, expectedHash});
               original = nullptr;
               anyReplaced = true;
+              if (shil == SHIL_JUMBO) {
+                jumboReplacedInPlace = true;
+              }
             }
             DestroyIcon(replacement);
           }
@@ -286,16 +461,38 @@ static bool HideShortcutOverlay() {
             DestroyIcon(replacement);
           }
         }
+        if (shil == SHIL_JUMBO) {
+          jumboReplacedInPlace = true;
+        }
       }
     }
     piml->Release();
   }
+
+  // SHIL_JUMBO is typically a CGangImageList wrapper whose ReplaceIcon returns
+  // E_NOTIMPL. Cache a cloned 256x256 CImageList for CGangImageList::Draw so
+  // Large and Extra large icon views also hide arrows without scanning internals.
+  if (jumboReplacedInPlace) {
+    ClearJumboDrawState();
+  } else if (pExtraForClone && pJumboForDraw) {
+    if (EnsureJumboDrawReplacement(pExtraForClone, pJumboForDraw,
+                                   jumboImageIndex, jumboCx, jumboCy)) {
+      anyReplaced = true;
+    }
+  }
+
+  if (pExtraForClone)
+    pExtraForClone->Release();
+  if (pJumboForDraw)
+    pJumboForDraw->Release();
 
   return anyReplaced;
 }
 
 static void RestoreShortcutOverlay() {
   std::lock_guard<std::mutex> lock(g_overlayMutex);
+
+  ClearJumboDrawState();
 
   // Restore in reverse order so lists returned for multiple SHIL sizes restore
   // properly
@@ -364,6 +561,10 @@ static void RefreshDesktopAndExplorer() {
 }
 
 static bool EnsureShortcutOverlayHidden() {
+  if (!g_hideInExplorer) {
+    RefreshLinkOverlayIndex();
+    return false;
+  }
   if (HideShortcutOverlay()) {
     RefreshDesktopAndExplorer();
     return true;
@@ -430,11 +631,17 @@ static void CleanupSubclassState(HWND hWnd) {
 }
 
 static void ScheduleOverlayRecheck(HWND hWnd) {
-  if (g_uninitializing.load())
+  if (g_uninitializing.load() || !g_hideInExplorer)
     return;
   SetTimer(hWnd, kTimerOverlayCheckShort, 200, nullptr);
   SetTimer(hWnd, kTimerOverlayCheckLate, 1200, nullptr);
 }
+
+struct DesktopDrawScope {
+  bool prev;
+  DesktopDrawScope() : prev(g_isDrawingDesktop) { g_isDrawingDesktop = true; }
+  ~DesktopDrawScope() { g_isDrawingDesktop = prev; }
+};
 
 static LRESULT CALLBACK DesktopSubclassProc(
     HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
@@ -452,7 +659,12 @@ static LRESULT CALLBACK DesktopSubclassProc(
   }
   if (g_msgDeferredRefresh && uMsg == g_msgDeferredRefresh) {
     RegisterShellNotifications(hWnd);
-    EnsureShortcutOverlayHidden();
+    if (!g_hideInExplorer) {
+      RefreshLinkOverlayIndex();
+      RefreshDesktop();
+    } else {
+      EnsureShortcutOverlayHidden();
+    }
     return 0;
   }
   if (g_msgShellNotify && uMsg == g_msgShellNotify) {
@@ -464,10 +676,18 @@ static LRESULT CALLBACK DesktopSubclassProc(
       SHChangeNotification_Unlock(hLock);
     }
     if (lEvent & SHCNE_ASSOCCHANGED) {
-      EnsureShortcutOverlayHidden();
-      ScheduleOverlayRecheck(hWnd);
+      if (!g_hideInExplorer) {
+        RefreshLinkOverlayIndex();
+        RefreshDesktop();
+      } else {
+        EnsureShortcutOverlayHidden();
+        ScheduleOverlayRecheck(hWnd);
+      }
     } else if (lEvent & SHCNE_UPDATEIMAGE) {
-      if (EnsureShortcutOverlayHidden()) {
+      if (!g_hideInExplorer) {
+        RefreshLinkOverlayIndex();
+        RefreshDesktop();
+      } else if (EnsureShortcutOverlayHidden()) {
         ScheduleOverlayRecheck(hWnd);
       }
     }
@@ -476,6 +696,13 @@ static LRESULT CALLBACK DesktopSubclassProc(
   switch (uMsg) {
     case WM_NCDESTROY:
       CleanupSubclassState(hWnd);
+      break;
+    case WM_PAINT:
+    case WM_PRINTCLIENT:
+      if (!g_hideInExplorer) {
+        DesktopDrawScope drawScope;
+        return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+      }
       break;
     case WM_TIMER:
       if (wParam == kTimerOverlayCheckShort ||
@@ -506,6 +733,149 @@ static LRESULT CALLBACK DesktopSubclassProc(
   return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
+using IImageList_Draw_t = HRESULT(STDMETHODCALLTYPE *)(
+    IImageList *This, IMAGELISTDRAWPARAMS *pimldp);
+static IImageList_Draw_t CImageList_Draw_Original = nullptr;
+static IImageList_Draw_t CGangImageList_Draw_Original = nullptr;
+
+static void DrawCustomOverlay(IImageList *piml,
+                              const IMAGELISTDRAWPARAMS *pimldp) {
+  PCWSTR customPath = g_customIconPath.get();
+  if (!customPath || !*customPath)
+    return;
+
+  int listCx = 0, listCy = 0;
+  if (FAILED(piml->GetIconSize(&listCx, &listCy)) || listCx <= 0 ||
+      listCy <= 0) {
+    return;
+  }
+
+  int drawCx = pimldp->cx > 0
+                   ? pimldp->cx
+                   : ((pimldp->fStyle & ILD_SCALE) && pimldp->cy > 0
+                          ? (pimldp->cy * listCx) / listCy
+                          : listCx);
+  int drawCy = pimldp->cy > 0
+                   ? pimldp->cy
+                   : ((pimldp->fStyle & ILD_SCALE) && pimldp->cx > 0
+                          ? (pimldp->cx * listCy) / listCx
+                          : listCy);
+  if (drawCx <= 0 || drawCy <= 0)
+    return;
+
+  std::lock_guard<std::mutex> lock(g_customIconMutex);
+  if (g_uninitializing.load())
+    return;
+  if (HICON hIcon = GetOrLoadCustomIconLocked(customPath, drawCx, drawCy)) {
+    DrawIconEx(pimldp->hdcDst, pimldp->x, pimldp->y, hIcon, drawCx, drawCy, 0,
+               nullptr, DI_NORMAL);
+  }
+}
+
+static HRESULT HandleDesktopDrawHook(IImageList *This,
+                                     IMAGELISTDRAWPARAMS *pimldp,
+                                     IImageList_Draw_t original) {
+  if (!original)
+    return E_FAIL;
+  if (g_isDrawingDesktop && !g_uninitializing.load() && !g_hideInExplorer &&
+      This && pimldp) {
+    UINT overlayIdx = (pimldp->fStyle & ILD_OVERLAYMASK) >> 8;
+    int linkOverlay = GetLinkOverlayIndex();
+    if (linkOverlay > 0 && overlayIdx == static_cast<UINT>(linkOverlay)) {
+      IMAGELISTDRAWPARAMS params = *pimldp;
+      params.fStyle &= ~ILD_OVERLAYMASK;
+      HRESULT hr = original(This, &params);
+      if (SUCCEEDED(hr) && params.hdcDst) {
+        DrawCustomOverlay(This, &params);
+      }
+      return hr;
+    }
+  }
+  return original(This, pimldp);
+}
+
+static HRESULT STDMETHODCALLTYPE CImageList_Draw_Hook(
+    IImageList *This, IMAGELISTDRAWPARAMS *pimldp) {
+  return HandleDesktopDrawHook(This, pimldp, CImageList_Draw_Original);
+}
+
+static HRESULT STDMETHODCALLTYPE CGangImageList_Draw_Hook(
+    IImageList *This, IMAGELISTDRAWPARAMS *pimldp) {
+  if (!CGangImageList_Draw_Original)
+    return E_FAIL;
+  if (!g_uninitializing.load() && This && pimldp) {
+    if (g_hideInExplorer) {
+      UINT overlayIdx = (pimldp->fStyle & ILD_OVERLAYMASK) >> 8;
+      int linkOverlay = GetLinkOverlayIndex();
+      if (linkOverlay > 0 && overlayIdx == static_cast<UINT>(linkOverlay)) {
+        IMAGELISTDRAWPARAMS params = *pimldp;
+        params.fStyle &= ~ILD_OVERLAYMASK;
+        HRESULT hr = CGangImageList_Draw_Original(This, &params);
+        if (SUCCEEDED(hr) && params.hdcDst) {
+          DrawCustomOverlay(This, &params);
+        }
+        return hr;
+      }
+      IImageList *repl = nullptr;
+      {
+        std::lock_guard<std::mutex> lock(g_jumboMutex);
+        if (g_jumboState.target == This && g_jumboState.replacement &&
+            pimldp->i == g_jumboState.overlayImageIndex) {
+          repl = g_jumboState.replacement;
+          repl->AddRef();
+        }
+      }
+      if (repl) {
+        IMAGELISTDRAWPARAMS params = *pimldp;
+        params.himl = reinterpret_cast<HIMAGELIST>(repl);
+        params.i = 0;
+        HRESULT hr = repl->Draw(&params);
+        repl->Release();
+        return hr;
+      }
+    } else if (g_isDrawingDesktop) {
+      return HandleDesktopDrawHook(This, pimldp, CGangImageList_Draw_Original);
+    }
+  }
+  return CGangImageList_Draw_Original(This, pimldp);
+}
+
+static IImageList_Draw_t ReadImageListDrawMethod(IImageList *piml) {
+  if (!IsReadableMemory(piml, sizeof(void *)))
+    return nullptr;
+  void **vtbl = *reinterpret_cast<void ***>(piml);
+  if (!IsReadableMemory(vtbl, 9 * sizeof(void *)))
+    return nullptr;
+  return reinterpret_cast<IImageList_Draw_t>(vtbl[8]);
+}
+
+static void InstallDrawHooks(bool includeExtra) {
+  IImageList *pExtra = nullptr;
+  IImageList *pJumbo = nullptr;
+  IImageList_Draw_t drawExtra = nullptr;
+
+  if (SUCCEEDED(SHGetImageList(SHIL_EXTRALARGE, g_iidImageList,
+                               (void **)&pExtra)) &&
+      pExtra) {
+    drawExtra = ReadImageListDrawMethod(pExtra);
+    if (includeExtra && drawExtra) {
+      WindhawkUtils::SetFunctionHook(drawExtra, CImageList_Draw_Hook,
+                                     &CImageList_Draw_Original);
+    }
+    pExtra->Release();
+  }
+
+  if (SUCCEEDED(SHGetImageList(SHIL_JUMBO, g_iidImageList, (void **)&pJumbo)) &&
+      pJumbo) {
+    IImageList_Draw_t drawJumbo = ReadImageListDrawMethod(pJumbo);
+    if (drawJumbo && drawJumbo != drawExtra) {
+      WindhawkUtils::SetFunctionHook(drawJumbo, CGangImageList_Draw_Hook,
+                                     &CGangImageList_Draw_Original);
+    }
+    pJumbo->Release();
+  }
+}
+
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 static CreateWindowExW_t CreateWindowExW_Original;
 static HWND WINAPI CreateWindowExW_Hook(
@@ -527,18 +897,26 @@ static HWND WINAPI CreateWindowExW_Hook(
 // ---------------------------------------------------------------------------
 
 static void LoadSettings() {
+  g_hideInExplorer = Wh_GetIntSetting(L"hide_in_explorer") != 0;
   g_customIconPath = WindhawkUtils::StringSetting::make(L"custom_icon_path");
 }
 
 BOOL Wh_ModInit() {
   Wh_Log(L"Initializing Remove Shortcut Arrow Icons mod");
   g_uninitializing.store(false);
+  CImageList_Draw_Original = nullptr;
+  CGangImageList_Draw_Original = nullptr;
   LoadSettings();
 
   WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                  &CreateWindowExW_Original);
 
-  EnsureShortcutOverlayHidden();
+  InstallDrawHooks(!g_hideInExplorer);
+  if (g_hideInExplorer) {
+    EnsureShortcutOverlayHidden();
+  } else {
+    RefreshLinkOverlayIndex();
+  }
   return TRUE;
 }
 
@@ -562,7 +940,9 @@ void Wh_ModUninit() {
 
   RestoreShortcutOverlay();
   RefreshDesktopAndExplorer();
+  ClearCustomIconCache();
   g_overlayImageIndex.store(-1);
+  g_linkOverlayIndex.store(0);
 }
 
 BOOL Wh_ModSettingsChanged(BOOL *bReload) {
