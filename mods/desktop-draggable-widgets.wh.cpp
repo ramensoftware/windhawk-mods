@@ -2,7 +2,7 @@
 // @id              desktop-draggable-widgets
 // @name            JonaOS Draggable Desktop Widgets
 // @description     Interactive desktop widgets with shortcuts to Wi-Fi, Hotspot and Bluetooth quick settings, music playback controls, live state indicators, and a one-click system-wide light/dark mode toggle.
-// @version         7.7
+// @version         7.8
 // @author          Jona like it, code it
 // @github          https://github.com/Stunning-dev
 // @include         windhawk.exe
@@ -96,7 +96,7 @@ View your Date and Time easily, Battery and Volume level, access your custom Mus
 
 // ==WindhawkModSettings==
 /*
-- appearanceTheme: iwinLight
+- appearanceTheme: liquidGlass
   $name: Appearance theme
   $description: Choose the desktop widget appearance. White tint keeps the original glass look.
   $options:
@@ -185,6 +185,24 @@ View your Date and Time easily, Battery and Volume level, access your custom Mus
 - materialCustomColor: ""
   $name: Liquid Glass custom color
   $description: Optional custom color for Liquid Glass accents, icons, sliders, and controls. Use #RRGGBB, RRGGBB, 0xRRGGBB, or #AARRGGBB. This setting applies only to Liquid Glass. Acrylic keeps its built-in colors.
+- liquidGlassBlur: 80
+  $name: Liquid Glass blur
+  $description: Blur applied to the live desktop behind Liquid Glass widgets (0-100).
+- liquidGlassRefraction: 0
+  $name: Liquid Glass refraction
+  $description: How strongly Liquid Glass bends the desktop image at widget edges (0-100).
+- liquidGlassUpdateRate: 20
+  $name: Liquid Glass update rate
+  $description: Maximum live-background refresh rate in frames per second (1-20).
+- calendarCornerRoundness: 34
+  $name: Calendar corner roundness
+  $description: Corner radius for the Calendar widget in every appearance theme (0-80).
+- clockCornerRoundness: 34
+  $name: Clock corner roundness
+  $description: Corner radius for the Clock widget in every appearance theme (0-80).
+- musicCornerRoundness: 34
+  $name: Music corner roundness
+  $description: Corner radius for the Music widget in every appearance theme (0-80).
 - musicFolderPath: ""
   $name: Music folder path
   $description: Paste a folder path here (e.g. D:\Music). Keep this folder open in File Explorer. Previous and Next identify the active file and directly launch the adjacent supported audio or video file in exactly the order currently displayed by Explorer (including its sort and grouping). Leave empty to use the default Music folder.
@@ -258,6 +276,7 @@ constexpr int kDesignH = 620;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT_PTR kVisualizerTimer = 2;
 constexpr UINT_PTR kShortcutStateTimer = 3;
+constexpr UINT_PTR kLiquidGlassTimer = 4;
 constexpr DWORD kTimerMs = 1000;
 // 120 ms is smooth enough for the small bar animation while reducing wakeups.
 constexpr DWORD kVisualizerTimerMs = 120;
@@ -595,6 +614,13 @@ float g_batteryLevel = 1.0f;
 bool g_onBatteryCapable = false;
 bool g_batteryCharging = false;
 bool g_batteryFull = false;
+int g_liquidGlassBlur = 80;
+int g_liquidGlassRefraction = 0;
+int g_liquidGlassUpdateRate = 20;
+int g_calendarCornerRoundness = 34;
+int g_clockCornerRoundness = 34;
+int g_musicCornerRoundness = 34;
+bool g_liquidGlassCaptureAvailable = false;
 AppearanceTheme _appearanceTheme = AppearanceTheme::LiquidGlass;
 SliderOrientation g_volumeWidgetOrientation = SliderOrientation::Horizontal;
 SliderOrientation g_batteryWidgetOrientation = SliderOrientation::Horizontal;
@@ -657,6 +683,18 @@ struct RenderSurface {
 RenderSurface g_renderSurface;
 RECT g_lastWindowRect = {};
 bool g_hasLastWindowRect = false;
+
+// Every widget keeps only the pixels it needs: the widget itself plus a border
+// from which the edge refraction can pull colour. This is deliberately a
+// clean-room CPU implementation so the mod remains MIT licensed and continues
+// to render through its existing GDI+/layered-window surface.
+struct LiquidGlassFrame {
+    std::vector<UINT32> pixels;
+    int width = 0;
+    int height = 0;
+    bool valid = false;
+};
+LiquidGlassFrame g_liquidGlassFrames[WidgetCount];
 
 // ── Math helpers ─────────────────────────────────────────────────────────────
 
@@ -878,6 +916,14 @@ bool ReadBoolSetting(const wchar_t* name, bool defaultValue = true) {
     return result;
 }
 
+int ReadBoundedIntSetting(const wchar_t* name, int defaultValue, int minimum, int maximum) {
+    // Integer defaults declared in the Windhawk settings block are supplied by
+    // Wh_GetIntSetting. Zero remains a deliberate value for blur/refraction.
+    const int value = Wh_GetIntSetting(name);
+    if (value == 0 && minimum > 0) return defaultValue;
+    return std::max(minimum, std::min(maximum, value));
+}
+
 bool IsWidgetEnabled(int widgetId) {
     return widgetId >= 0 && widgetId < WidgetCount && g_widgetEnabled[widgetId];
 }
@@ -895,6 +941,20 @@ bool IsWidgetRoundMeter(int widgetId) {
 bool IsPillShortcut(int widgetId) {
     return widgetId == WidgetWifi || widgetId == WidgetHotspot ||
            widgetId == WidgetBluetooth || widgetId == WidgetMode;
+}
+
+float WidgetCornerRadius(const Widget& widget) {
+    if (widget.round) return std::min(widget.rc.Width, widget.rc.Height) / 2.0f;
+    if (IsPillShortcut(widget.id)) return widget.rc.Height / 2.0f;
+    int requested = 18;
+    switch (widget.id) {
+        case WidgetCalendar: requested = g_calendarCornerRoundness; break;
+        case WidgetClock:    requested = g_clockCornerRoundness; break;
+        case WidgetMusic:    requested = g_musicCornerRoundness; break;
+        default: break;
+    }
+    return std::max(0.0f, std::min(static_cast<float>(requested),
+                                   std::min(widget.rc.Width, widget.rc.Height) / 2.0f));
 }
 
 bool IsWidgetVertical(int widgetId) {
@@ -1162,6 +1222,12 @@ void LoadSettings() {
     for (int i = 0; i < WidgetCount; ++i) g_widgetEnabled[i] = true;
     ResetMaterialAccentColor();
     g_musicFolderPath[0] = L'\0';
+    g_liquidGlassBlur = 80;
+    g_liquidGlassRefraction = 0;
+    g_liquidGlassUpdateRate = 20;
+    g_calendarCornerRoundness = 34;
+    g_clockCornerRoundness = 34;
+    g_musicCornerRoundness = 34;
 
     PCWSTR theme = Wh_GetStringSetting(L"appearanceTheme");
     if (theme) {
@@ -1214,6 +1280,13 @@ void LoadSettings() {
         }
         Wh_FreeStringSetting(theme);
     }
+
+    g_liquidGlassBlur = ReadBoundedIntSetting(L"liquidGlassBlur", 80, 0, 100);
+    g_liquidGlassRefraction = ReadBoundedIntSetting(L"liquidGlassRefraction", 0, 0, 100);
+    g_liquidGlassUpdateRate = ReadBoundedIntSetting(L"liquidGlassUpdateRate", 20, 1, 20);
+    g_calendarCornerRoundness = ReadBoundedIntSetting(L"calendarCornerRoundness", 34, 0, 80);
+    g_clockCornerRoundness = ReadBoundedIntSetting(L"clockCornerRoundness", 34, 0, 80);
+    g_musicCornerRoundness = ReadBoundedIntSetting(L"musicCornerRoundness", 34, 0, 80);
 
     g_volumeWidgetOrientation     = ReadSliderOrientationSetting(L"volumeWidgetOrientation");
     g_batteryWidgetOrientation    = ReadSliderOrientationSetting(L"batteryWidgetOrientation");
@@ -2319,6 +2392,12 @@ void OpenWindowsSearch() {
 
 void DrawRoundedRectangle(Graphics& g, const RectF& rc, float radius,
                            const Brush& brush, const Pen* pen = nullptr) {
+    radius = std::max(0.0f, std::min(radius, std::min(rc.Width, rc.Height) / 2.0f));
+    if (radius <= 0.0f) {
+        g.FillRectangle(&brush, rc);
+        if (pen) g.DrawRectangle(pen, rc);
+        return;
+    }
     GraphicsPath path;
     const float d = radius * 2.0f;
     path.AddArc(rc.X, rc.Y, d, d, 180, 90);
@@ -2349,7 +2428,158 @@ void DrawArcF(Graphics& g, Pen* pen, float x, float y, float w, float h,
 
 // ── Glass / theme backgrounds ─────────────────────────────────────────────────
 
+#ifndef WDA_EXCLUDEFROMCAPTURE
+#define WDA_EXCLUDEFROMCAPTURE 0x00000011
+#endif
+
+static UINT32 LiquidPixelAt(const std::vector<UINT32>& pixels, int width, int height, int x, int y) {
+    x = std::max(0, std::min(width - 1, x));
+    y = std::max(0, std::min(height - 1, y));
+    return pixels[static_cast<size_t>(y) * width + x];
+}
+
+static void BoxBlurLiquidPixels(std::vector<UINT32>& pixels, int width, int height, int radius) {
+    if (radius <= 0 || width < 2 || height < 2) return;
+    radius = std::min(radius, 16);
+    std::vector<UINT32> temp(pixels.size());
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            int b = 0, g = 0, r = 0, a = 0, n = 0;
+            for (int k = -radius; k <= radius; ++k) {
+                UINT32 p = LiquidPixelAt(pixels, width, height, x + k, y);
+                b += p & 0xff; g += (p >> 8) & 0xff; r += (p >> 16) & 0xff; a += (p >> 24) & 0xff; ++n;
+            }
+            temp[static_cast<size_t>(y) * width + x] = (UINT32(a / n) << 24) | (UINT32(r / n) << 16) |
+                                                        (UINT32(g / n) << 8) | UINT32(b / n);
+        }
+    }
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            int b = 0, g = 0, r = 0, a = 0, n = 0;
+            for (int k = -radius; k <= radius; ++k) {
+                UINT32 p = LiquidPixelAt(temp, width, height, x, y + k);
+                b += p & 0xff; g += (p >> 8) & 0xff; r += (p >> 16) & 0xff; a += (p >> 24) & 0xff; ++n;
+            }
+            pixels[static_cast<size_t>(y) * width + x] = (UINT32(a / n) << 24) | (UINT32(r / n) << 16) |
+                                                           (UINT32(g / n) << 8) | UINT32(b / n);
+        }
+    }
+}
+
+static void BuildLiquidGlassFrame(const Widget& widget, const std::vector<UINT32>& captured,
+                                  int captureWidth, int captureHeight, int padding,
+                                  int widgetWidth, int widgetHeight, LiquidGlassFrame& out) {
+    std::vector<UINT32> softened = captured;
+    BoxBlurLiquidPixels(softened, captureWidth, captureHeight, g_liquidGlassBlur * 12 / 100);
+    out.pixels.assign(static_cast<size_t>(widgetWidth) * widgetHeight, 0);
+    const float band = std::max(2.0f, std::min(widgetWidth, widgetHeight) * 0.42f);
+    const float strength = std::min(48.0f, band * g_liquidGlassRefraction / 100.0f * 1.35f);
+    for (int y = 0; y < widgetHeight; ++y) {
+        for (int x = 0; x < widgetWidth; ++x) {
+            float nx = 0.0f, ny = 0.0f, edgeDistance = 0.0f;
+            if (widget.round) {
+                float dx = x + 0.5f - widgetWidth * 0.5f;
+                float dy = y + 0.5f - widgetHeight * 0.5f;
+                float len = std::sqrt(dx * dx + dy * dy);
+                nx = len > 0.01f ? dx / len : 0.0f;
+                ny = len > 0.01f ? dy / len : -1.0f;
+                edgeDistance = std::min(widgetWidth, widgetHeight) * 0.5f - len;
+            } else {
+                float left = static_cast<float>(x), right = static_cast<float>(widgetWidth - 1 - x);
+                float top = static_cast<float>(y), bottom = static_cast<float>(widgetHeight - 1 - y);
+                edgeDistance = std::min(std::min(left, right), std::min(top, bottom));
+                if (edgeDistance == left) nx = -1.0f;
+                else if (edgeDistance == right) nx = 1.0f;
+                else if (edgeDistance == top) ny = -1.0f;
+                else ny = 1.0f;
+            }
+            float t = std::max(0.0f, std::min(1.0f, 1.0f - edgeDistance / band));
+            float offset = strength * t * t;
+            int sx = static_cast<int>(std::lround(padding + x + nx * offset));
+            int sy = static_cast<int>(std::lround(padding + y + ny * offset));
+            out.pixels[static_cast<size_t>(y) * widgetWidth + x] = LiquidPixelAt(softened, captureWidth, captureHeight, sx, sy);
+        }
+    }
+    out.width = widgetWidth;
+    out.height = widgetHeight;
+    out.valid = true;
+}
+
+static void CaptureLiquidGlassFrame() {
+    if (!g_hwnd || !IsLiquidGlassTheme()) return;
+    // This prevents the layered overlay from appearing in its own BitBlt. It
+    // is available on current Windows 10/11; failure intentionally leaves the
+    // prior transparent Liquid Glass fallback in place.
+    if (!SetWindowDisplayAffinity(g_hwnd, WDA_EXCLUDEFROMCAPTURE)) {
+        g_liquidGlassCaptureAvailable = false;
+        for (auto& frame : g_liquidGlassFrames) frame.valid = false;
+        return;
+    }
+    HDC screen = GetDC(nullptr);
+    if (!screen) return;
+    RECT work = DesktopWorkArea();
+    const float scale = RenderScale();
+    bool any = false;
+    for (const Widget& widget : g_widgets) {
+        if (!IsWidgetEnabled(widget.id)) continue;
+        int ww = std::max(1, static_cast<int>(std::ceil(widget.rc.Width * scale)));
+        int wh = std::max(1, static_cast<int>(std::ceil(widget.rc.Height * scale)));
+        int pad = std::max(12, std::min(64, static_cast<int>(std::ceil((18.0f + g_liquidGlassRefraction * 0.45f) * scale))));
+        int cw = ww + pad * 2, ch = wh + pad * 2;
+        BITMAPINFO bi = {};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = cw; bi.bmiHeader.biHeight = -ch;
+        bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+        HDC dc = CreateCompatibleDC(screen);
+        void* bits = nullptr;
+        HBITMAP bitmap = dc ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+        if (!bitmap) { if (dc) DeleteDC(dc); continue; }
+        HGDIOBJ old = SelectObject(dc, bitmap);
+        int sx = work.left + static_cast<int>(std::floor(widget.rc.X * scale)) - pad;
+        int sy = work.top + static_cast<int>(std::floor(widget.rc.Y * scale)) - pad;
+        if (BitBlt(dc, 0, 0, cw, ch, screen, sx, sy, SRCCOPY)) {
+            const UINT32* first = static_cast<const UINT32*>(bits);
+            std::vector<UINT32> captured(first, first + static_cast<size_t>(cw) * ch);
+            // Screen BitBlt does not promise a useful alpha channel. The
+            // layered surface needs opaque source pixels for the glass body.
+            for (UINT32& pixel : captured) pixel |= 0xff000000u;
+            BuildLiquidGlassFrame(widget, captured, cw, ch, pad, ww, wh, g_liquidGlassFrames[widget.id]);
+            any = true;
+        }
+        SelectObject(dc, old); DeleteObject(bitmap); DeleteDC(dc);
+    }
+    ReleaseDC(nullptr, screen);
+    SetWindowDisplayAffinity(g_hwnd, WDA_NONE);
+    g_liquidGlassCaptureAvailable = any;
+}
+
+static void DrawLiquidGlassBackdrop(Graphics& g, const Widget& widget) {
+    const LiquidGlassFrame& frame = g_liquidGlassFrames[widget.id];
+    if (!g_liquidGlassCaptureAvailable || !frame.valid || frame.width < 1 || frame.height < 1) return;
+    Bitmap image(frame.width, frame.height, frame.width * 4, PixelFormat32bppPARGB,
+                 reinterpret_cast<BYTE*>(const_cast<UINT32*>(frame.pixels.data())));
+    GraphicsPath clip;
+    if (widget.round) clip.AddEllipse(widget.rc);
+    else {
+        float radius = WidgetCornerRadius(widget);
+        if (radius <= 0.0f) {
+            clip.AddRectangle(widget.rc);
+        } else {
+            float d = radius * 2.0f;
+            clip.AddArc(widget.rc.X, widget.rc.Y, d, d, 180, 90);
+            clip.AddArc(widget.rc.X + widget.rc.Width - d, widget.rc.Y, d, d, 270, 90);
+            clip.AddArc(widget.rc.X + widget.rc.Width - d, widget.rc.Y + widget.rc.Height - d, d, d, 0, 90);
+            clip.AddArc(widget.rc.X, widget.rc.Y + widget.rc.Height - d, d, d, 90, 90);
+        }
+        clip.CloseFigure();
+    }
+    GraphicsState state = g.Save();
+    g.SetClip(&clip);
+    g.DrawImage(&image, widget.rc);
+    g.Restore(state);
+}
+
 void DrawLiquidGlass(Graphics& g, const Widget& widget) {
+    DrawLiquidGlassBackdrop(g, widget);
     SolidBrush noBackdrop(Color(1, 255, 255, 255));
     SolidBrush topSheen(Color(18, 255, 255, 255));
     Pen outerEdge(Color(170, 255, 255, 255), 1.25f);
@@ -2367,9 +2597,9 @@ void DrawLiquidGlass(Graphics& g, const Widget& widget) {
         DrawArcF(g, &coolEdge, glintRc.X, glintRc.Y, glintRc.Width, glintRc.Height,  35.0f, 105.0f);
         return;
     }
-    const float cornerRadius = IsPillShortcut(widget.id) ? widget.rc.Height / 2.0f : 18.0f;
+    const float cornerRadius = WidgetCornerRadius(widget);
     DrawRoundedRectangle(g, widget.rc, cornerRadius, noBackdrop, &outerEdge);
-    DrawRoundedRectangle(g, Deflate(widget.rc, 3, 3), std::max(2.0f, cornerRadius - 3.0f), noBackdrop, &innerEdge);
+    DrawRoundedRectangle(g, Deflate(widget.rc, 3, 3), std::max(0.0f, cornerRadius - 3.0f), noBackdrop, &innerEdge);
     RectF sheenRc = Deflate(widget.rc, 5, 5);
     sheenRc.Height = std::min(28.0f, sheenRc.Height * 0.45f);
     DrawRoundedRectangle(g, sheenRc, std::min(14.0f, sheenRc.Height / 2.0f), topSheen);
@@ -2403,7 +2633,7 @@ void DrawGlass(Graphics& g, const Widget& widget) {
                 default:                    frameColor = Color(255,0xE5,0xE5,0xEA); break;
             }
             SolidBrush fill(frameColor);
-            const float cornerRadius = IsPillShortcut(widget.id) ? widget.rc.Height / 2.0f : 18.0f;
+            const float cornerRadius = WidgetCornerRadius(widget);
             if (widget.round) {
                 g.FillEllipse(&fill, widget.rc);
             } else {
@@ -2413,9 +2643,10 @@ void DrawGlass(Graphics& g, const Widget& widget) {
             if (widget.id == WidgetCalendar) {
                 SolidBrush ribbon(jp->calHeader);
                 RectF ribbonRc(widget.rc.X, widget.rc.Y, widget.rc.Width, 40.0f);
-                DrawRoundedRectangle(g, ribbonRc, 18, ribbon);
-                g.FillRectangle(&ribbon, ribbonRc.X, ribbonRc.Y + 18.0f,
-                                ribbonRc.Width, ribbonRc.Height - 18.0f);
+                const float headerRadius = std::min(WidgetCornerRadius(widget), ribbonRc.Height / 2.0f);
+                DrawRoundedRectangle(g, ribbonRc, headerRadius, ribbon);
+                g.FillRectangle(&ribbon, ribbonRc.X, ribbonRc.Y + headerRadius,
+                                ribbonRc.Width, ribbonRc.Height - headerRadius);
             }
             return;
         }
@@ -2426,14 +2657,15 @@ void DrawGlass(Graphics& g, const Widget& widget) {
         SolidBrush fill(widget.id == WidgetCalendar ? theme->body : theme->accent);
         if (widget.round) g.FillEllipse(&fill, widget.rc);
         else DrawRoundedRectangle(g, widget.rc,
-                                  IsPillShortcut(widget.id) ? widget.rc.Height / 2.0f : 18.0f,
+                                  WidgetCornerRadius(widget),
                                   fill);
         if (widget.id == WidgetCalendar) {
             SolidBrush ribbon(MaterialThemeHeaderColor(theme));
             RectF ribbonRc(widget.rc.X, widget.rc.Y, widget.rc.Width, 40.0f);
-            DrawRoundedRectangle(g, ribbonRc, 18, ribbon);
-            g.FillRectangle(&ribbon, ribbonRc.X, ribbonRc.Y + 18.0f,
-                            ribbonRc.Width, ribbonRc.Height - 18.0f);
+            const float headerRadius = std::min(WidgetCornerRadius(widget), ribbonRc.Height / 2.0f);
+            DrawRoundedRectangle(g, ribbonRc, headerRadius, ribbon);
+            g.FillRectangle(&ribbon, ribbonRc.X, ribbonRc.Y + headerRadius,
+                            ribbonRc.Width, ribbonRc.Height - headerRadius);
         }
         return;
     }
@@ -2447,10 +2679,10 @@ void DrawGlass(Graphics& g, const Widget& widget) {
         RectF innerRc = Deflate(widget.rc, 3, 3);
         g.DrawEllipse(&inner, innerRc);
     } else {
-        const float cornerRadius = IsPillShortcut(widget.id) ? widget.rc.Height / 2.0f : 18.0f;
+        const float cornerRadius = WidgetCornerRadius(widget);
         DrawRoundedRectangle(g, widget.rc, cornerRadius, glass, &edge);
         SolidBrush sheen(Color(20, 255, 255, 255));
-        DrawRoundedRectangle(g, Deflate(widget.rc, 3, 3), std::max(2.0f, cornerRadius - 3.0f), sheen, &inner);
+        DrawRoundedRectangle(g, Deflate(widget.rc, 3, 3), std::max(0.0f, cornerRadius - 3.0f), sheen, &inner);
     }
 }
 
@@ -3421,6 +3653,18 @@ void UpdateVisualizerTimer(HWND hwnd) {
         KillTimer(hwnd, kVisualizerTimer);
 }
 
+void UpdateLiquidGlassTimer(HWND hwnd) {
+    if (IsLiquidGlassTheme()) {
+        const UINT intervalMs = static_cast<UINT>(1000 / std::max(1, g_liquidGlassUpdateRate));
+        SetTimer(hwnd, kLiquidGlassTimer, intervalMs, nullptr);
+        CaptureLiquidGlassFrame();
+    } else {
+        KillTimer(hwnd, kLiquidGlassTimer);
+        g_liquidGlassCaptureAvailable = false;
+        for (auto& frame : g_liquidGlassFrames) frame.valid = false;
+    }
+}
+
 // ── WndProc ───────────────────────────────────────────────────────────────────
 
 LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -3447,6 +3691,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             if (IsWidgetEnabled(WidgetBattery)) RefreshBattery();
             RefreshSlowSystemStates();
             if (IsWidgetEnabled(WidgetMode)) g_darkModeState = QueryDarkModeState();
+            UpdateLiquidGlassTimer(hwnd);
             Render();
             return 0;
         }
@@ -3467,6 +3712,9 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 if (RefreshSlowSystemStates()) {
                     Render();
                 }
+            } else if (wParam == kLiquidGlassTimer) {
+                CaptureLiquidGlassFrame();
+                Render();
             }
             return 0;
         }
@@ -3476,6 +3724,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             UpdateScale();
             ApplyDefaultWidgetLayout();
             LoadWidgetPositions();
+            CaptureLiquidGlassFrame();
             Render();
             return 0;
 
@@ -3515,6 +3764,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             g_musicCurrentPath.clear();
             g_musicCurrentIndex = -1;
             UpdateVisualizerTimer(hwnd);
+            UpdateLiquidGlassTimer(hwnd);
             const bool hasAudioWidgets = IsWidgetEnabled(WidgetMusic) ||
                                          IsWidgetEnabled(WidgetVolume);
             if (hasAudioWidgets && !hadAudioWidgets) {
@@ -3592,6 +3842,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 const float maxY = std::max(0.0f, desktop.Height - widget.rc.Height);
                 widget.rc.X = Clamp(pt.X - g_dragDelta.X, 0.0f, maxX);
                 widget.rc.Y = Clamp(pt.Y - g_dragDelta.Y, 0.0f, maxY);
+                CaptureLiquidGlassFrame();
                 Render();
             }
             return 0;
@@ -3655,6 +3906,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             KillTimer(hwnd, kTickTimer);
             KillTimer(hwnd, kVisualizerTimer);
             KillTimer(hwnd, kShortcutStateTimer);
+            KillTimer(hwnd, kLiquidGlassTimer);
             ShutdownAudio();
             ShutdownMediaSessionManager();
             DestroyRenderSurface();
