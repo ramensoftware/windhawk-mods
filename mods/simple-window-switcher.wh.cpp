@@ -23181,7 +23181,7 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPA
             if (DockLayoutActive() && DockShowPreview() && PtInRect(&g_rcCentralPreview, pt) &&
                 g_selectedIndex >= 0 && g_selectedIndex < (int)g_windows.size() &&
                 g_windows[g_selectedIndex].hWnd == pressedWindow) {
-                SwitchToSelected();
+                if (!ReturnFromSelectedBackEntry()) SwitchToSelected();
             }
             return 0;
         }
@@ -26402,10 +26402,9 @@ void WhTool_ModSettingsChanged() {
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
-// Set by the running tool host when it starts unloading. A new host waits for
-// the previous one only during such a handover (recompile or update); a copy
-// started while the host keeps running (Windhawk does this on every settings
-// change) exits at once.
+// The old host signals when unloading. A replacement can start before that
+// signal during a recompile or update, so allow a short grace period before
+// treating a settings-save launch as a duplicate.
 HANDLE g_toolModExitingEvent;
 #define SWS_TOOL_EXITING_EVENT_NAME L"windhawk-tool-mod-exiting_" WH_MOD_ID
 
@@ -26544,7 +26543,12 @@ BOOL Wh_ModInit() {
             // arrive). A host without the event predates it, so wait for it.
             HANDLE exitingEvent =
                 OpenEventW(SYNCHRONIZE, FALSE, SWS_TOOL_EXITING_EVENT_NAME);
-            // Windhawk can wait inside CreateMutex on a legacy tool host.
+            // Drop our reference before waiting. Otherwise OpenMutexW can
+            // find our own handle after the old host exits without signaling.
+            CloseHandle(g_toolModProcessMutex);
+            g_toolModProcessMutex = nullptr;
+
+            // Windhawk's legacy tool host hook can retry inside CreateMutex.
             // Give the incumbent its handover grace without another mutex
             // retry that could repeat that wait on every settings save.
             constexpr DWORD handoverGraceMs = 500;
@@ -26562,11 +26566,10 @@ BOOL Wh_ModInit() {
             ULONGLONG waitStart = GetTickCount64();
             bool previousExited = false;
             while (!incumbentRunning && GetTickCount64() - waitStart < 5000) {
-                if (exitingEvent && GetTickCount64() - waitStart >= 500 &&
+                if (exitingEvent && GetTickCount64() - waitStart >= handoverGraceMs &&
                     WaitForSingleObject(exitingEvent, 0) != WAIT_OBJECT_0) {
                     break;
                 }
-                CloseHandle(g_toolModProcessMutex);
                 Sleep(50);
                 g_toolModProcessMutex =
                     CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
@@ -26578,6 +26581,8 @@ BOOL Wh_ModInit() {
                     previousExited = true;
                     break;
                 }
+                CloseHandle(g_toolModProcessMutex);
+                g_toolModProcessMutex = nullptr;
             }
             if (exitingEvent) CloseHandle(exitingEvent);
             if (!previousExited) {
