@@ -36,36 +36,20 @@ dialog's folder view permanently expanded:
 * **Enforce minimum height:** Raises the Save dialog's minimum height to match
   the Open dialog's minimum folder view height.
 
-On Windows 10, turn on **Windows 10 compatibility** in the mod settings to
-disable these additional tweaks and only remove the "Hide Folders" button.
-
-**Note:** With **Windows 10 compatibility** on, if the folder view was
-previously hidden, the "Browse Folders" button is also removed. Resize the
-dialog window vertically to expand it again.
+On Windows 10, these additional tweaks are automatically disabled so only the
+"Hide Folders" button is removed. If the folder view was previously hidden,
+resize the dialog window vertically to expand it again.
 */
 // ==/WindhawkModReadme==
-
-// ==WindhawkModSettings==
-/*
-- windows10Compatibility: false
-  $name: Windows 10 compatibility
-  $description: >-
-    Disables the additional tweaks and only removes the "Hide Folders" button
-*/
-// ==/WindhawkModSettings==
 
 #include <windhawk_utils.h>
 #include <windows.h>
 #include <algorithm>
 #include <atomic>
 
-struct
-{
-    bool windows10Compatibility;
-} settings;
-
 std::atomic<bool> g_isComDlg32DllLoaded = false;
 std::atomic<HMODULE> g_hComDlg32 = nullptr;
+bool g_keepFolderViewExpanded = false;
 
 // Hook for CFileOpenSave::_SetToggleBar (comdlg32.dll)
 using SetToggleBar_t = void(__thiscall*)(void*);
@@ -86,7 +70,7 @@ using CheckForMiniMode_t = void(__thiscall*)(void*);
 CheckForMiniMode_t CheckForMiniMode_Original;
 void __thiscall CheckForMiniMode_Hook(void* pThis)
 {
-    if (settings.windows10Compatibility)
+    if (!g_keepFolderViewExpanded)
     {
         CheckForMiniMode_Original(pThis);
     }
@@ -97,7 +81,7 @@ using OnMiniModeChanging_t = void(__thiscall*)(void*);
 OnMiniModeChanging_t OnMiniModeChanging_Original;
 void __thiscall OnMiniModeChanging_Hook(void* pThis)
 {
-    if (settings.windows10Compatibility)
+    if (!g_keepFolderViewExpanded)
     {
         OnMiniModeChanging_Original(pThis);
     }
@@ -108,7 +92,7 @@ using OnMiniModeChanged_t = void(__thiscall*)(void*);
 OnMiniModeChanged_t OnMiniModeChanged_Original;
 void __thiscall OnMiniModeChanged_Hook(void* pThis)
 {
-    if (settings.windows10Compatibility)
+    if (!g_keepFolderViewExpanded)
     {
         OnMiniModeChanged_Original(pThis);
     }
@@ -119,7 +103,7 @@ using PrepareAndChangeMode_t = void(__thiscall*)(void*);
 PrepareAndChangeMode_t PrepareAndChangeMode_Original;
 void __thiscall PrepareAndChangeMode_Hook(void* pThis)
 {
-    if (settings.windows10Compatibility)
+    if (!g_keepFolderViewExpanded)
     {
         PrepareAndChangeMode_Original(pThis);
     }
@@ -141,7 +125,7 @@ INT_PTR CALLBACK OpenSaveDlgProc_Hook(HWND hDlg, UINT uMsg, WPARAM wParam,
 {
     INT_PTR result = OpenSaveDlgProc_Original(hDlg, uMsg, wParam, lParam);
 
-    if (settings.windows10Compatibility || uMsg != WM_GETMINMAXINFO)
+    if (!g_keepFolderViewExpanded || uMsg != WM_GETMINMAXINFO)
     {
         return result;
     }
@@ -276,6 +260,14 @@ bool HookComDlg32DllSymbols(HMODULE hComDlg32)
         return false;
     }
 
+    // Keep the folder view expanded only if all required hooks resolve,
+    // since _CheckForMiniMode is inlined on Windows 10
+    g_keepFolderViewExpanded =
+        CheckForMiniMode_Original &&
+        OnMiniModeChanging_Original &&
+        OnMiniModeChanged_Original &&
+        PrepareAndChangeMode_Original;
+
     return true;
 }
 
@@ -356,19 +348,10 @@ PVOID WINAPI ResolveDelayLoadedAPI_Hook(
     return pResolvedProc;
 }
 
-// Load settings
-void LoadSettings()
-{
-    settings.windows10Compatibility =
-        Wh_GetIntSetting(L"windows10Compatibility");
-}
-
 // Mod initialization
 BOOL Wh_ModInit()
 {
     Wh_Log(L"Init");
-
-    LoadSettings();
 
     HMODULE hComDlg32 = nullptr;
     if (GetModuleHandleExW(0, L"comdlg32.dll", &hComDlg32))
@@ -439,10 +422,4 @@ void Wh_ModUninit()
     {
         FreeLibrary(hComDlg32);
     }
-}
-
-// Reload settings
-void Wh_ModSettingsChanged()
-{
-    LoadSettings();
 }
