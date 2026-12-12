@@ -29,7 +29,7 @@ survives Explorer restarts.
 ### Features
 - **Real-time monitoring:** CPU load, RAM usage, GPU usage & temperature, CPU temperature, disk R/W/total speed, and active network speed (selectable bits or bytes per second).
 - **Temperature sources:** CPU/GPU temperatures from NVIDIA NVAPI, AMD ADL, LibreHardwareMonitor, or Windows PDH thermal counters.
-- **LibreHardwareMonitor web server (temperature fallback):** when a temperature display is enabled and no other source provides a value, the mod sends an HTTP `GET /metrics` request to `127.0.0.1` on the configured port (default 8085): every 3 seconds while temperatures are returned, every 30 seconds otherwise. No other host is contacted and no data is sent. Set the port to 0 to turn this off.
+- **LibreHardwareMonitor web server (opt-in, off by default):** when enabled in the settings and a temperature display is on but no other source provides a value, the mod sends an HTTP `GET /metrics` request to `127.0.0.1` on the configured port (default 8085): every 3 seconds while temperatures are returned, every 30 seconds otherwise. No other host is contacted and no data is sent.
 - **Temperature units:** Choose between Celsius (°C) and Fahrenheit (°F).
 - **Windows 10 & 11 look:** blends with the taskbar, configurable corner style, custom/auto background, border, and metric colors with full RGBA / HEX opacity support.
 - **Configurable sizes & font:** customize font size, widget min/max width, widget height, stationary width mode, border thickness, and mini-graph popup dimensions.
@@ -159,9 +159,12 @@ survives Explorer restarts.
 - showGpuTemp: false
   $name: "Show GPU Temperature"
   $description: "Display GPU temperature (NVIDIA NVAPI, AMD ADL, or LibreHardwareMonitor)"
+- lhmHttpEnabled: false
+  $name: "Enable LibreHardwareMonitor Web Server (Opt-in)"
+  $description: "Use LibreHardwareMonitor's Remote Web Server as a temperature fallback when WMI is unavailable. Only 127.0.0.1 is contacted."
 - lhmHttpPort: 8085
   $name: "LibreHardwareMonitor Web Server Port"
-  $description: "Local port of LibreHardwareMonitor's Remote Web Server, used when WMI is unavailable. Only 127.0.0.1 is contacted; 0 disables this source."
+  $description: "Local port of LibreHardwareMonitor's Remote Web Server, used only when the option above is enabled"
 - tempUnit: celsius
   $name: "Temperature Unit"
   $description: "Unit for CPU and GPU temperatures"
@@ -499,6 +502,7 @@ struct ModSettings {
     NetSpeedUnit netSpeedUnit;
     bool enableRamClean;
     bool showPing;
+    bool lhmHttpEnabled;
     int lhmHttpPort;
 
     bool customBgEnabled;
@@ -773,8 +777,9 @@ void LoadSettings(bool fromSettingsChanged = false) {
     s.enableRamClean = (Wh_GetIntSetting(L"enableRamClean") != 0);
     s.showPing = (Wh_GetIntSetting(L"showPing") != 0);
 
+    s.lhmHttpEnabled = (Wh_GetIntSetting(L"lhmHttpEnabled") != 0);
     int rawLhmPort = Wh_GetIntSetting(L"lhmHttpPort");
-    s.lhmHttpPort = (rawLhmPort > 0 && rawLhmPort <= 65535) ? rawLhmPort : 0;
+    s.lhmHttpPort = (s.lhmHttpEnabled && rawLhmPort > 0 && rawLhmPort <= 65535) ? rawLhmPort : 0;
 
     s.leftClickAction = ParseHudAction(WindhawkUtils::StringSetting::make(L"leftClickAction").get(), HudAction::None);
     s.ctrlLeftClickAction = ParseHudAction(WindhawkUtils::StringSetting::make(L"ctrlLeftClickAction").get(), HudAction::TrimRam);
