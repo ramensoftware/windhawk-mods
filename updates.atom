@@ -2,12 +2,45 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-11T10:01:15.000Z</updated>
+    <updated>2026-12-12T00:00:29.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Minimize to tray 1.2.1]]></title>
+        <id>https://windhawk.net/mods/minimize-to-tray#aa24747e7c2155aa62eaac26f6331df83c012327</id>
+        <link href="https://windhawk.net/mods/minimize-to-tray"/>
+        <updated>2026-12-12T00:00:29.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a &quot;Show icons in the notification area&quot; option, off by default, which puts tray icons next to the clock instead of in the overflow (^) menu. Turning it off undoes this. Some Windows builds ignore it. Thanks to <a href="https://github.com/zlyfer">zlyfer</a>!</li>
+<li>Windows now remembers where you put each app's tray icon after a restart. Icons from older versions may need to be moved once.</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.7.3]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#dfcce2ddb431a3c7290247743ec0e59b8ea840af</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2026-12-12T00:00:24.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Filter map badges no longer blink when you first hover them on a page. A badge whose content has not changed now stays as it is, and one whose content changed is redrawn at once.</li>
+<li>Moving from a held card to another badge shows that badge's card and outlines, such as the slicer behind a filter. Closing a card with Esc, or opening another tool, no longer opens the next badge's card.</li>
+<li>Opening the Drawings list in Model view no longer leaves a black band above the panel; that space takes the diagram's own background color.</li>
+<li>The small tab that joined each badge row to its visual is gone; hovering a badge still outlines its visual.</li>
+<li>A Filter map card opened right after the page redraws keeps its slicer and cross-filter sources (numbered pins and &quot;from&quot; text).</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[MultiWM 1.18.2]]></title>
         <id>https://windhawk.net/mods/multiwm#bff281f60053e7e24c90fe72825037066ab238e4</id>
@@ -360,78 +393,6 @@ window drag or toast.</li>
         <author>
             <name>gilnett</name>
             <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM Companion 0.5.1]]></title>
-        <id>https://windhawk.net/mods/multiwm-companion#c52fab26f8cbd62f50e7996de9fe385b5ec2edcb</id>
-        <link href="https://windhawk.net/mods/multiwm-companion"/>
-        <updated>2026-12-10T16:04:43.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
-<ul>
-<li><strong>Requires MultiWM 1.18.1.</strong> Update both mods together; Companion 0.4.0
-works only with MultiWM 1.17.0. See the version chart in the mod's readme.</li>
-</ul>
-<p><strong>New</strong></p>
-<ul>
-<li><strong>Disable Minimum Size for Windows</strong> lets chosen windows shrink below their
-app's minimum.</li>
-<li>Apps can't replace MultiWM's border colors.</li>
-</ul>
-<p><strong>Changes</strong></p>
-<ul>
-<li>New windows stay where MultiWM puts them, also when the app restores its
-saved position late.</li>
-</ul>
-<p><strong>Fixes</strong></p>
-<ul>
-<li>Minor bug fixes and improvements.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM 1.18.1]]></title>
-        <id>https://windhawk.net/mods/multiwm#76072a38ecd798633866c3d6fc1e99898af751e8</id>
-        <link href="https://windhawk.net/mods/multiwm"/>
-        <updated>2026-12-10T16:04:37.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Compatibility note</strong></p>
-<ul>
-<li><strong>Update MultiWM Companion to 0.5.1 together with this version.</strong> The two mods
-share data in a new format; an older companion gives no placement hints.</li>
-<li><strong>Window rules moved to a new Window Rules section.</strong> Old rules still work
-until 1.19; the tray menu's Convert Old Window Rules saves them in the new
-format.</li>
-</ul>
-<p><strong>New</strong></p>
-<ul>
-<li><strong>Window Rules</strong> match by app, class or title (regex too), and can float,
-tile, move, maximize, minimize or close windows, or keep them on top.</li>
-<li><strong>Border colors</strong> for the focused window and pinned windows.</li>
-<li><strong>Pause tiling</strong> per workspace with Alt+U.</li>
-<li><strong>Arrow key shortcuts</strong> (off by default) and <strong>Close Focused Window</strong>.</li>
-<li>Pinned windows float, and stay on top.</li>
-<li>The tray icon can be hidden.</li>
-</ul>
-<p><strong>Changes</strong></p>
-<ul>
-<li>Floating windows are held in place and retried when the app is busy, as
-tiled windows are.</li>
-<li>A window floated at its own size keeps the size the app gives it.</li>
-<li>Switching to Floating leaves windows without a saved spot where they are.</li>
-</ul>
-<p><strong>Fixes and improvements</strong></p>
-<ul>
-<li>Rule actions on a minimized window take effect when it is restored.</li>
-<li>Minor bug fixes and improvements.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
         </author>
     </entry>
 </feed>

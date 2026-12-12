@@ -31,14 +31,14 @@
     },
     "adaptive-taskbar-color": {
       "details": {
-        "defaultSorting": 32,
+        "defaultSorting": 40,
         "published": 1796566010135,
         "rating": 8,
         "ratingBreakdown": [0, 0, 1, 0, 1],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796566010135,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "author": "Eurycake",
@@ -175,14 +175,14 @@
     },
     "app-groups": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 36,
         "published": 1796900175407,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -269,14 +269,14 @@
     },
     "center-all-windows": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 18,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "akilluminati47",
@@ -298,18 +298,18 @@
     },
     "classic-charging-animation": {
       "details": {
-        "defaultSorting": 63,
+        "defaultSorting": 72,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795929209212,
-        "users": 7
+        "updated": 1797033841786,
+        "users": 8
       },
       "metadata": {
         "author": "mamt104",
-        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -ladvapi32 -ldwmapi -lshell32 -lwtsapi32",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -ladvapi32 -ldwmapi -lshell32 -lwtsapi32 -ld3d11 -luuid -lruntimeobject -lole32 -loleaut32",
         "description": "Shows the battery level when you plug in, in the style of the Windows 11 volume and brightness indicators.",
         "github": "https://github.com/mamt104",
         "include": [
@@ -317,12 +317,12 @@
         ],
         "license": "MIT",
         "name": "Classic Charging Animation",
-        "version": "1.4.3"
+        "version": "1.6.4"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8077",
       "source": {
-        "sha256": "ea67f0f35f3d885b37c1e90804300b6a7d9845b8cdef0d6d3cbef31c9b057624",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3b4f3934f28e586d4c28f0d7c4bad77330ffc2f9/mods/classic-charging-animation.wh.cpp"
+        "sha256": "0970b81136c22c1a3f28e204977a5f3d6f6ab6a3b37fe6e911b2abc362350006",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ba81df05a6871767e7e63b5d3b65d6f1379ce502/mods/classic-charging-animation.wh.cpp"
       }
     },
     "claude-code-usage": {
@@ -486,14 +486,14 @@
     },
     "desktop-icon-accent-tint": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1796900175407,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "author": "emocry",
@@ -694,14 +694,14 @@
     },
     "dwm-center-titlebar-text": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 63,
         "published": 1796202726426,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796202726426,
-        "users": 8
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -847,14 +847,14 @@
     },
     "enhanced-alt-f4": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 60,
         "published": 1796729781875,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796729781875,
-        "users": 5
+        "users": 6
       },
       "metadata": {
         "author": "Ashix",
@@ -911,14 +911,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 81,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 8
+        "users": 9
       },
       "metadata": {
         "architecture": [
@@ -1040,14 +1040,14 @@
     },
     "explorer-navigation-pane-filter": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1796825530862,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796980087594,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -1127,6 +1127,35 @@
       "source": {
         "sha256": "005beabe5cce0b37982e272c4fde096c193554303263b545100b7aba603dbf21",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
+      }
+    },
+    "glide-smooth-scrolling": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797033841786,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797033841786,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Asteski",
+        "compilerOptions": "-ldwmapi -ladvapi32 -luser32 -lgdi32 -lshell32",
+        "description": "Adaptive scroll smoothing with macOS momentum.",
+        "github": "https://github.com/Asteski",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "Apache-2.0",
+        "name": "Glide Smooth Scrolling",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8612",
+      "source": {
+        "sha256": "daf9716ae4e10e5fbc2fad998690c04dc2c501716a6d54304e1e900dc37d8b08",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d3442873abe8947521785de2fd942d67a80570c3/mods/glide-smooth-scrolling.wh.cpp"
       }
     },
     "icloud-reminders-notification-center": {
@@ -1471,14 +1500,14 @@
     },
     "modern-copy-dialog": {
       "details": {
-        "defaultSorting": 80,
+        "defaultSorting": 70,
         "published": 1796424511856,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796749749362,
-        "users": 8
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -1503,14 +1532,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 110,
+        "defaultSorting": 100,
         "published": 1796418421629,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 11
+        "users": 10
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1532,14 +1561,14 @@
     },
     "monochrome-tray-icons": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 27,
         "published": 1796807568242,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796807568242,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "DoubleCrunch",
@@ -1590,14 +1619,14 @@
     },
     "native-context-uninstaller": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 45,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 3
+        "users": 5
       },
       "metadata": {
         "architecture": [
@@ -1684,14 +1713,14 @@
     },
     "og-fonts-cpl": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 20,
         "published": 1796922391840,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796922391840,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -1743,14 +1772,14 @@
     },
     "peek-desktop": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1796995332342,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796995332342,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "author": "Daboor",
@@ -2176,14 +2205,14 @@
     },
     "taskbar-extra-scroll-actions": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1795414058697,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795414058697,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -2215,7 +2244,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796307087463,
+        "updated": 1797033841786,
         "users": 3
       },
       "metadata": {
@@ -2234,7 +2263,7 @@
         ],
         "license": "MIT",
         "name": "Taskbar Stacks – App-Ordner",
-        "version": "1.0.16"
+        "version": "1.0.36"
       },
       "metadataEnglish": {
         "description": "Keep apps together in a folder on your Windows 11 taskbar. Drag the folder between app buttons or keep your folders beside Start.",
@@ -2242,8 +2271,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7969",
       "source": {
-        "sha256": "0665d6eb76e86025053da657a9ab3a319787fe9528cb67a9f979c937a16ca54f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/935f23a259503f3dd3e70e725dcad115ab307629/mods/taskbar-folders-xaml.wh.cpp"
+        "sha256": "bee4519cabc98fbaa8ec07e386b0df5c42b8b21d26272a6f06ebaf96b9b374dd",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/86ebe1077c33206a585ecdfc6eb6e477db944c15/mods/taskbar-folders-xaml.wh.cpp"
       }
     },
     "taskbar-iphone-duo-status": {
@@ -2280,14 +2309,14 @@
     },
     "taskbar-live-hud-radar-fork": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "MightyPotato22",
@@ -2309,14 +2338,14 @@
     },
     "taskbar-news-ticker": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796033227983,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796033227983,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "DineroOne",
@@ -2366,14 +2395,14 @@
     },
     "taskbar-quick-snip": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 9,
         "published": 1796458111654,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796458111654,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "author": "Ali Al-Ojeely",
@@ -2395,14 +2424,14 @@
     },
     "taskbar-resize-rows-nosymbols": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795986232245,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2459,14 +2488,14 @@
     },
     "taskbar-tray-side": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1796917297700,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796917297700,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2521,14 +2550,14 @@
     },
     "taskbar-win10-tray-spacing": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796941258537,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796941258537,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Jäkubix",
@@ -2610,14 +2639,14 @@
     },
     "three-zones-taskbar": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796087729009,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2671,14 +2700,14 @@
     },
     "traffic-monitor-taskbar": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795568877367,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795568877367,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2732,14 +2761,14 @@
     },
     "usagi-taskbar-island": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 20,
         "published": 1796906544627,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2764,14 +2793,14 @@
     },
     "virtual-desktop-wallpaper-sync": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 36,
         "published": 1796922391840,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796922391840,
-        "users": 0
+        "users": 4
       },
       "metadata": {
         "author": "Asteski",
@@ -2827,14 +2856,14 @@
     },
     "wave-desktop-clock": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 20,
         "published": 1796900175407,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "author": "rockinggreninja-bot",
@@ -2856,14 +2885,14 @@
     },
     "win10vd-in-win11vd": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 40,
         "published": 1795990015705,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795990015705,
-        "users": 5
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -2882,6 +2911,44 @@
       "source": {
         "sha256": "8aca7f86121a6844747d442a1459f71ea6a230726a453e6eaa0eef176fb26b51",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
+      }
+    },
+    "win7-style-task-manager-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797033841786,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797033841786,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "babamohammed",
+        "compilerOptions": "-lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32 -lole32 -lgdi32 -lcomctl32",
+        "description": "This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11",
+        "exclude": [
+          "winlogon.exe"
+        ],
+        "github": "https://github.com/babamohammed2022",
+        "include": [
+          "explorer.exe",
+          "launchtm.exe",
+          "cmd.exe",
+          "powershell.exe",
+          "taskmgr.exe"
+        ],
+        "name": "Windows 7 Task Manager Restorer",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8620",
+      "source": {
+        "sha256": "3a54c57fdc475392bcfb1d710ea546ee08802cbe1912144766922d2594941dc7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fea8c743bd62a8e702b09d793c081dbaa8bc6cce/mods/win7-style-task-manager-restorer.wh.cpp"
       }
     },
     "windows-11-lock-screen-styler": {
@@ -2917,14 +2984,14 @@
     },
     "windows-anytime-upgrade-restorer": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1795964762295,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796336089337,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "RandomGuy5747",
@@ -2977,14 +3044,14 @@
     },
     "windowstack": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 27,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "author": "rockinggreninja-bot",
