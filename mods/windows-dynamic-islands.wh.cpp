@@ -1068,16 +1068,14 @@ struct Theme {
 
 // Unused inherited Taskbar Styler theme presets removed.
 
-
 std::atomic<bool> g_initialized;
-std::atomic<bool> g_modUnloading{false},g_modReconfiguring{false};
+std::atomic<bool> g_modUnloading{false}, g_modReconfiguring{false};
 thread_local bool g_initializedForThread;
 
 HANDLE g_restartExplorerPromptThread;
 std::atomic<HWND> g_restartExplorerPromptWindow;
 
-constexpr WCHAR kRestartExplorerPromptTitle[] =
-    L"Windows Dynamic Islands - Windhawk";
+constexpr WCHAR kRestartExplorerPromptTitle[] = L"Windows Dynamic Islands - Windhawk";
 constexpr WCHAR kRestartExplorerPromptTextFormat[] =
     L"Restarting Explorer is required for the mod to activate.\n\nDo you want "
     L"to restart Explorer now?\n\nStatus code: 0x%08X";
@@ -1090,10 +1088,10 @@ constexpr WCHAR kRestartExplorerCommand[] =
     LR"( & timeout /t 3 /nobreak >nul")";
 
 void PromptToRestartExplorer(HRESULT statusCode) {
-    if(g_modUnloading.load()) return;
+    if (g_modUnloading.load())
+        return;
     if (g_restartExplorerPromptThread) {
-        if (WaitForSingleObject(g_restartExplorerPromptThread, 0) !=
-            WAIT_OBJECT_0) {
+        if (WaitForSingleObject(g_restartExplorerPromptThread, 0) != WAIT_OBJECT_0) {
             return;
         }
 
@@ -1103,12 +1101,10 @@ void PromptToRestartExplorer(HRESULT statusCode) {
     g_restartExplorerPromptThread = CreateThread(
         nullptr, 0,
         [](LPVOID lpParameter) -> DWORD {
-            HRESULT statusCode =
-                static_cast<HRESULT>(reinterpret_cast<ULONG_PTR>(lpParameter));
+            HRESULT statusCode = static_cast<HRESULT>(reinterpret_cast<ULONG_PTR>(lpParameter));
 
             WCHAR promptText[256];
-            _snwprintf_s(promptText, _TRUNCATE,
-                         kRestartExplorerPromptTextFormat, statusCode);
+            _snwprintf_s(promptText, _TRUNCATE, kRestartExplorerPromptTextFormat, statusCode);
 
             TASKDIALOGCONFIG taskDialogConfig{
                 .cbSize = sizeof(taskDialogConfig),
@@ -1117,14 +1113,14 @@ void PromptToRestartExplorer(HRESULT statusCode) {
                 .pszWindowTitle = kRestartExplorerPromptTitle,
                 .pszMainIcon = TD_INFORMATION_ICON,
                 .pszContent = promptText,
-                .pfCallback = [](HWND hwnd, UINT msg, WPARAM wParam,
-                                 LPARAM lParam, LONG_PTR lpRefData) -> HRESULT {
+                .pfCallback = [](HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
+                                 LONG_PTR lpRefData) -> HRESULT {
                     switch (msg) {
                         case TDN_CREATED:
                             g_restartExplorerPromptWindow = hwnd;
-                            if(g_modUnloading.load()) PostMessage(hwnd,WM_CLOSE,0,0);
-                            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                                         SWP_NOMOVE | SWP_NOSIZE);
+                            if (g_modUnloading.load())
+                                PostMessage(hwnd, WM_CLOSE, 0, 0);
+                            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
                             break;
 
                         case TDN_DESTROYED:
@@ -1137,18 +1133,16 @@ void PromptToRestartExplorer(HRESULT statusCode) {
             };
 
             int button;
-            if (SUCCEEDED(TaskDialogIndirect(&taskDialogConfig, &button,
-                                             nullptr, nullptr)) &&
+            if (SUCCEEDED(TaskDialogIndirect(&taskDialogConfig, &button, nullptr, nullptr)) &&
                 button == IDYES) {
                 WCHAR commandLine[ARRAYSIZE(kRestartExplorerCommand)];
-                memcpy(commandLine, kRestartExplorerCommand,
-                       sizeof(kRestartExplorerCommand));
+                memcpy(commandLine, kRestartExplorerCommand, sizeof(kRestartExplorerCommand));
                 STARTUPINFO si = {
                     .cb = sizeof(si),
                 };
                 PROCESS_INFORMATION pi{};
-                if (CreateProcess(nullptr, commandLine, nullptr, nullptr, FALSE,
-                                  0, nullptr, nullptr, &si, &pi)) {
+                if (CreateProcess(nullptr, commandLine, nullptr, nullptr, FALSE, 0, nullptr,
+                                  nullptr, &si, &pi)) {
                     CloseHandle(pi.hThread);
                     CloseHandle(pi.hProcess);
                 }
@@ -1156,8 +1150,7 @@ void PromptToRestartExplorer(HRESULT statusCode) {
 
             return 0;
         },
-        reinterpret_cast<LPVOID>(static_cast<ULONG_PTR>(statusCode)), 0,
-        nullptr);
+        reinterpret_cast<LPVOID>(static_cast<ULONG_PTR>(statusCode)), 0, nullptr);
 }
 
 // An InstanceHandle is the address of an interface on the element, so it names
@@ -1167,26 +1160,23 @@ void PromptToRestartExplorer(HRESULT statusCode) {
 // reused, rather than by the handle itself.
 enum class ElementId : uint64_t { None = 0 };
 
-ElementId GetOrCreateElementId(
-    InstanceHandle handle,
-    winrt::Windows::Foundation::IInspectable const& element);
+ElementId GetOrCreateElementId(InstanceHandle handle,
+                               winrt::Windows::Foundation::IInspectable const& element);
 ElementId FindElementId(InstanceHandle handle);
 void ForgetElementId(InstanceHandle handle);
 
-void ApplyCustomizations(ElementId elementId,
-                         winrt::Windows::UI::Xaml::FrameworkElement element,
+void ApplyCustomizations(ElementId elementId, winrt::Windows::UI::Xaml::FrameworkElement element,
                          PCWSTR fallbackClassName);
 void CleanupCustomizations(ElementId elementId);
 void QueueDiagnosticsRelease(InstanceHandle handle);
 
-void HandleClickThroughIslandRoot(
-    winrt::Windows::Foundation::IInspectable const& inspectable);
+void HandleClickThroughIslandRoot(winrt::Windows::Foundation::IInspectable const& inspectable);
 
 HMODULE GetCurrentModuleHandle() {
     HMODULE module;
-    if (!GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           L"", &module)) {
+    if (!GetModuleHandleEx(
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            L"", &module)) {
         return nullptr;
     }
 
@@ -1215,11 +1205,11 @@ thread_local bool g_reportCompositionDiagAsDisabled;
 
 // forward declare namespaces we alias
 namespace winrt {
-    namespace Windows {
-        namespace Foundation {}
-        namespace UI::Xaml {}
-    }
-}
+namespace Windows {
+namespace Foundation {}
+namespace UI::Xaml {}
+}  // namespace Windows
+}  // namespace winrt
 
 // alias some long namespaces for convenience
 namespace wf = winrt::Windows::Foundation;
@@ -1230,10 +1220,8 @@ namespace wux = winrt::Windows::UI::Xaml;
 // pointer for an object without that support instead of reporting it. Throws,
 // as make_weak does, when the object supports weak references but one can't be
 // made.
-winrt::weak_ref<wf::IInspectable> TryMakeWeak(wf::IInspectable const& object)
-{
-    if (!object.try_as<::IWeakReferenceSource>())
-    {
+winrt::weak_ref<wf::IInspectable> TryMakeWeak(wf::IInspectable const& object) {
+    if (!object.try_as<::IWeakReferenceSource>()) {
         return nullptr;
     }
 
@@ -1249,13 +1237,13 @@ winrt::weak_ref<wf::IInspectable> TryMakeWeak(wf::IInspectable const& object)
 // XamlDiagnostics implements this interface too, and xamlom.h does not declare
 // it. UnregisterInstance closes the runtime object cached for a handle, the
 // only reference the diagnostics keep to an element once it was reported.
-static constexpr GUID IID_IXamlDiagnosticsTestHooks =
-    {0x735941a2, 0x3ee3, 0x495a, {0x8d, 0xa9, 0x97, 0x26, 0x27, 0x00, 0x30, 0x75}};
+static constexpr GUID IID_IXamlDiagnosticsTestHooks = {
+    0x735941a2, 0x3ee3, 0x495a, {0x8d, 0xa9, 0x97, 0x26, 0x27, 0x00, 0x30, 0x75}};
 
-struct IXamlDiagnosticsTestHooks : IUnknown
-{
+struct IXamlDiagnosticsTestHooks : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE UnregisterInstance(InstanceHandle handle) = 0;
-    virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(InstanceHandle handle, void** dispatcherQueue) = 0;
+    virtual HRESULT STDMETHODCALLTYPE TryGetDispatcherQueueForObject(InstanceHandle handle,
+                                                                     void** dispatcherQueue) = 0;
 };
 
 // The handle a mutation callback would report for an element, for elements
@@ -1264,16 +1252,17 @@ struct IXamlDiagnosticsTestHooks : IUnknown
 // pointer, and not through GetHandleFromIInspectable: that one creates the
 // runtime object when none is cached, so asking it about an element whose
 // reference was released would take a new reference and pin it again.
-InstanceHandle HandleFromInspectable(wf::IInspectable const& instance)
-{
+InstanceHandle HandleFromInspectable(wf::IInspectable const& instance) {
     winrt::com_ptr<::IInspectable> inspectable;
-    winrt::check_hresult(reinterpret_cast<::IUnknown*>(winrt::get_abi(instance))->QueryInterface(winrt::guid_of<wf::IInspectable>(), inspectable.put_void()));
+    winrt::check_hresult(
+        reinterpret_cast<::IUnknown*>(winrt::get_abi(instance))
+            ->QueryInterface(winrt::guid_of<wf::IInspectable>(), inspectable.put_void()));
     return reinterpret_cast<InstanceHandle>(inspectable.get());
 }
 
-class VisualTreeWatcher : public winrt::implements<VisualTreeWatcher, IVisualTreeServiceCallback2, winrt::non_agile>
-{
-public:
+class VisualTreeWatcher
+    : public winrt::implements<VisualTreeWatcher, IVisualTreeServiceCallback2, winrt::non_agile> {
+   public:
     VisualTreeWatcher(winrt::com_ptr<IUnknown> site);
 
     VisualTreeWatcher(const VisualTreeWatcher&) = delete;
@@ -1292,23 +1281,27 @@ public:
 
     std::vector<DWORD> GetCallbackThreadIds();
 
-private:
-    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType mutationType) override;
-    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle element, VisualElementState elementState, LPCWSTR context) noexcept override;
+   private:
+    HRESULT STDMETHODCALLTYPE OnVisualTreeChange(ParentChildRelation relation,
+                                                 VisualElement element,
+                                                 VisualMutationType mutationType) override;
+    HRESULT STDMETHODCALLTYPE OnElementStateChanged(InstanceHandle element,
+                                                    VisualElementState elementState,
+                                                    LPCWSTR context) noexcept override;
 
     void RecordCallbackThread();
 
-    wf::IInspectable FromHandle(InstanceHandle handle)
-    {
+    wf::IInspectable FromHandle(InstanceHandle handle) {
         wf::IInspectable obj;
-        winrt::check_hresult(m_XamlDiagnostics->GetIInspectableFromHandle(handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(obj))));
+        winrt::check_hresult(m_XamlDiagnostics->GetIInspectableFromHandle(
+            handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(obj))));
         return obj;
     }
 
     winrt::com_ptr<IXamlDiagnostics> m_XamlDiagnostics = nullptr;
     winrt::com_ptr<IXamlDiagnosticsTestHooks> m_XamlDiagnosticsTestHooks = nullptr;
 
-    HANDLE m_adviseThread=nullptr;
+    HANDLE m_adviseThread = nullptr;
     std::atomic<bool> m_stopping{false};
     std::atomic<bool> m_advised{false};
     winrt::slim_mutex m_callbackThreadIdsLock;
@@ -1319,64 +1312,80 @@ private:
 
 #pragma region visualtreewatcher_cpp
 
-VisualTreeWatcher::VisualTreeWatcher(winrt::com_ptr<IUnknown> site) :
-    m_XamlDiagnostics(site.as<IXamlDiagnostics>())
-{
+VisualTreeWatcher::VisualTreeWatcher(winrt::com_ptr<IUnknown> site)
+    : m_XamlDiagnostics(site.as<IXamlDiagnostics>()) {
     Wh_Log(L"Constructing VisualTreeWatcher");
 
-    HRESULT hr = m_XamlDiagnostics->QueryInterface(IID_IXamlDiagnosticsTestHooks, m_XamlDiagnosticsTestHooks.put_void());
+    HRESULT hr = m_XamlDiagnostics->QueryInterface(IID_IXamlDiagnosticsTestHooks,
+                                                   m_XamlDiagnosticsTestHooks.put_void());
     if (FAILED(hr)) {
         Wh_Log(L"IXamlDiagnosticsTestHooks is unavailable, elements will be leaked: %08X", hr);
     }
 
     // Retain before starting: the old AddRef-after-CreateThread sequence could race Release.
     AddRef();
-    m_adviseThread=CreateThread(nullptr,0,[](LPVOID value)->DWORD {
-        auto watcher=static_cast<VisualTreeWatcher*>(value);
-        HRESULT initialized=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
-        HRESULT hr=E_FAIL;
-        try {
-            // Advise belongs to the base interface; do not require service v3 on older builds.
-            auto service=watcher->m_XamlDiagnostics.as<IVisualTreeService>();
-            g_reportCompositionDiagAsDisabled=true;
-            hr=service->AdviseVisualTreeChange(watcher);
-            watcher->m_advised=SUCCEEDED(hr);
-        } catch(...) { hr=winrt::to_hresult(); }
-        g_reportCompositionDiagAsDisabled=false;
-        if(FAILED(hr) && !watcher->m_stopping.load()) {
-            Wh_Log(L"AdviseVisualTreeChange failed: %08X",hr);
-            PromptToRestartExplorer(hr);
-        }
-        if(SUCCEEDED(initialized)) CoUninitialize();
-        watcher->Release();
-        return 0;
-    },this,0,nullptr);
-    if(!m_adviseThread) { Release(); Wh_Log(L"Cannot start XAML diagnostics subscription"); }
+    m_adviseThread = CreateThread(
+        nullptr, 0,
+        [](LPVOID value) -> DWORD {
+            auto watcher = static_cast<VisualTreeWatcher*>(value);
+            HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            HRESULT hr = E_FAIL;
+            try {
+                // Advise belongs to the base interface; do not require service v3 on older builds.
+                auto service = watcher->m_XamlDiagnostics.as<IVisualTreeService>();
+                g_reportCompositionDiagAsDisabled = true;
+                hr = service->AdviseVisualTreeChange(watcher);
+                watcher->m_advised = SUCCEEDED(hr);
+            } catch (...) {
+                hr = winrt::to_hresult();
+            }
+            g_reportCompositionDiagAsDisabled = false;
+            if (FAILED(hr) && !watcher->m_stopping.load()) {
+                Wh_Log(L"AdviseVisualTreeChange failed: %08X", hr);
+                PromptToRestartExplorer(hr);
+            }
+            if (SUCCEEDED(initialized))
+                CoUninitialize();
+            watcher->Release();
+            return 0;
+        },
+        this, 0, nullptr);
+    if (!m_adviseThread) {
+        Release();
+        Wh_Log(L"Cannot start XAML diagnostics subscription");
+    }
 }
 
 VisualTreeWatcher::~VisualTreeWatcher() {
-    if(m_adviseThread) CloseHandle(m_adviseThread);
+    if (m_adviseThread)
+        CloseHandle(m_adviseThread);
     Wh_Log(L"Destructing VisualTreeWatcher");
 }
 
 void VisualTreeWatcher::UnadviseVisualTreeChange() {
-    m_stopping=true;
+    m_stopping = true;
     // Join the subscription before unadvising; otherwise a late Advise resurrects callbacks.
-    if(m_adviseThread) {
-        DWORD index=0;
-        HRESULT hr=CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS|COWAIT_DISPATCH_WINDOW_MESSAGES,INFINITE,1,&m_adviseThread,&index);
-        if(FAILED(hr)) WaitForSingleObject(m_adviseThread,INFINITE);
+    if (m_adviseThread) {
+        DWORD index = 0;
+        HRESULT hr =
+            CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS | COWAIT_DISPATCH_WINDOW_MESSAGES,
+                                     INFINITE, 1, &m_adviseThread, &index);
+        if (FAILED(hr))
+            WaitForSingleObject(m_adviseThread, INFINITE);
     }
-    if(!m_advised.exchange(false)) return;
+    if (!m_advised.exchange(false))
+        return;
     try {
-        auto service=m_XamlDiagnostics.as<IVisualTreeService>();
-        HRESULT hr=service->UnadviseVisualTreeChange(this);
-        if(FAILED(hr)) Wh_Log(L"UnadviseVisualTreeChange failed: %08X",hr);
-    } catch(...) { Wh_Log(L"XAML diagnostics teardown failed: %08X",winrt::to_hresult()); }
+        auto service = m_XamlDiagnostics.as<IVisualTreeService>();
+        HRESULT hr = service->UnadviseVisualTreeChange(this);
+        if (FAILED(hr))
+            Wh_Log(L"UnadviseVisualTreeChange failed: %08X", hr);
+    } catch (...) {
+        Wh_Log(L"XAML diagnostics teardown failed: %08X", winrt::to_hresult());
+    }
 }
 
-void VisualTreeWatcher::ReleaseDiagnosticsReference(InstanceHandle handle)
-{
+void VisualTreeWatcher::ReleaseDiagnosticsReference(InstanceHandle handle) {
     if (!m_XamlDiagnosticsTestHooks) {
         return;
     }
@@ -1389,10 +1398,10 @@ void VisualTreeWatcher::ReleaseDiagnosticsReference(InstanceHandle handle)
 
 // GetHandleFromIInspectable creates the runtime object of an element which has
 // none cached, and that object holds the element until its removal is reported.
-bool VisualTreeWatcher::TakeDiagnosticsReference(wf::IInspectable const& element)
-{
+bool VisualTreeWatcher::TakeDiagnosticsReference(wf::IInspectable const& element) {
     InstanceHandle handle;
-    HRESULT hr = m_XamlDiagnostics->GetHandleFromIInspectable(reinterpret_cast<::IInspectable*>(winrt::get_abi(element)), &handle);
+    HRESULT hr = m_XamlDiagnostics->GetHandleFromIInspectable(
+        reinterpret_cast<::IInspectable*>(winrt::get_abi(element)), &handle);
     if (FAILED(hr)) {
         Wh_Log(L"GetHandleFromIInspectable failed with error %08X", hr);
         return false;
@@ -1401,50 +1410,53 @@ bool VisualTreeWatcher::TakeDiagnosticsReference(wf::IInspectable const& element
     return true;
 }
 
-std::vector<DWORD> VisualTreeWatcher::GetCallbackThreadIds()
-{
+std::vector<DWORD> VisualTreeWatcher::GetCallbackThreadIds() {
     winrt::slim_lock_guard lock(m_callbackThreadIdsLock);
     return m_callbackThreadIds;
 }
 
-void VisualTreeWatcher::RecordCallbackThread()
-{
+void VisualTreeWatcher::RecordCallbackThread() {
     DWORD threadId = GetCurrentThreadId();
 
     winrt::slim_lock_guard lock(m_callbackThreadIdsLock);
-    if (std::find(m_callbackThreadIds.begin(), m_callbackThreadIds.end(), threadId) == m_callbackThreadIds.end()) {
+    if (std::find(m_callbackThreadIds.begin(), m_callbackThreadIds.end(), threadId) ==
+        m_callbackThreadIds.end()) {
         m_callbackThreadIds.push_back(threadId);
     }
 }
 
 static bool IslandDebugLoggingEnabled();
 
-HRESULT VisualTreeWatcher::OnVisualTreeChange(ParentChildRelation relation, VisualElement element, VisualMutationType mutationType) try
-{
+HRESULT VisualTreeWatcher::OnVisualTreeChange(ParentChildRelation relation, VisualElement element,
+                                              VisualMutationType mutationType) try {
     RecordCallbackThread();
-    if(m_stopping.load()) return S_OK;
+    if (m_stopping.load())
+        return S_OK;
 
-    if(IslandDebugLoggingEnabled()) Wh_Log(L"========================================");
+    if (IslandDebugLoggingEnabled())
+        Wh_Log(L"========================================");
 
-    switch (mutationType)
-    {
-    case Add:
-        if(IslandDebugLoggingEnabled()) Wh_Log(L"Mutation type: Add %llu", element.Handle);
-        break;
+    switch (mutationType) {
+        case Add:
+            if (IslandDebugLoggingEnabled())
+                Wh_Log(L"Mutation type: Add %llu", element.Handle);
+            break;
 
-    case Remove:
-        if(IslandDebugLoggingEnabled()) Wh_Log(L"Mutation type: Remove %llu", element.Handle);
-        break;
+        case Remove:
+            if (IslandDebugLoggingEnabled())
+                Wh_Log(L"Mutation type: Remove %llu", element.Handle);
+            break;
 
-    default:
-        if(IslandDebugLoggingEnabled()) Wh_Log(L"Mutation type: %d %llu", static_cast<int>(mutationType), element.Handle);
-        break;
+        default:
+            if (IslandDebugLoggingEnabled())
+                Wh_Log(L"Mutation type: %d %llu", static_cast<int>(mutationType), element.Handle);
+            break;
     }
 
-    if(IslandDebugLoggingEnabled()) Wh_Log(L"Element type: %s", element.Type);
+    if (IslandDebugLoggingEnabled())
+        Wh_Log(L"Element type: %s", element.Type);
 
-    if (!g_initializedForThread)
-    {
+    if (!g_initializedForThread) {
         Wh_Log(L"Not initialized for thread %u", GetCurrentThreadId());
         return S_OK;
     }
@@ -1452,48 +1464,35 @@ HRESULT VisualTreeWatcher::OnVisualTreeChange(ParentChildRelation relation, Visu
     // Caught here rather than by the handler below, so that the bookkeeping
     // which hands the element's reference back still runs when the styling work
     // throws. Otherwise a single failed element would be held for good.
-    try
-    {
-        if (mutationType == Add)
-        {
+    try {
+        if (mutationType == Add) {
             const auto inspectable = FromHandle(element.Handle);
             auto elementId = GetOrCreateElementId(element.Handle, inspectable);
             auto frameworkElement = inspectable.try_as<wux::FrameworkElement>();
-            if (frameworkElement)
-            {
-                if(IslandDebugLoggingEnabled()) Wh_Log(L"FrameworkElement name: %s", frameworkElement.Name().c_str());
-                if (elementId == ElementId::None)
-                {
+            if (frameworkElement) {
+                if (IslandDebugLoggingEnabled())
+                    Wh_Log(L"FrameworkElement name: %s", frameworkElement.Name().c_str());
+                if (elementId == ElementId::None) {
                     Wh_Log(L"Skipping element which can't be given an id");
-                }
-                else
-                {
+                } else {
                     ApplyCustomizations(elementId, frameworkElement, element.Type);
                 }
-            }
-            else
-            {
-                if(IslandDebugLoggingEnabled()) Wh_Log(L"Skipping non-FrameworkElement");
+            } else {
+                if (IslandDebugLoggingEnabled())
+                    Wh_Log(L"Skipping non-FrameworkElement");
                 HandleClickThroughIslandRoot(inspectable);
             }
-        }
-        else if (mutationType == Remove)
-        {
+        } else if (mutationType == Remove) {
             CleanupCustomizations(FindElementId(element.Handle));
         }
-    }
-    catch (...)
-    {
+    } catch (...) {
         Wh_Log(L"Error %08X", winrt::to_hresult());
     }
 
-    if (mutationType == Add)
-    {
+    if (mutationType == Add) {
         QueueDiagnosticsRelease(element.Handle);
         QueueDiagnosticsRelease(relation.Parent);
-    }
-    else if (mutationType == Remove)
-    {
+    } else if (mutationType == Remove) {
         // Queued rather than released outright: this report arrives from inside
         // the Leave walk which is still visiting the subtree being removed.
         QueueDiagnosticsRelease(element.Handle);
@@ -1501,9 +1500,7 @@ HRESULT VisualTreeWatcher::OnVisualTreeChange(ParentChildRelation relation, Visu
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     HRESULT hr = winrt::to_hresult();
     Wh_Log(L"Error %08X", hr);
 
@@ -1513,8 +1510,8 @@ catch (...)
     return S_OK;
 }
 
-HRESULT VisualTreeWatcher::OnElementStateChanged(InstanceHandle, VisualElementState, LPCWSTR) noexcept
-{
+HRESULT VisualTreeWatcher::OnElementStateChanged(InstanceHandle, VisualElementState,
+                                                 LPCWSTR) noexcept {
     return S_OK;
 }
 
@@ -1530,15 +1527,15 @@ HRESULT VisualTreeWatcher::OnElementStateChanged(InstanceHandle, VisualElementSt
 SRWLOCK g_visualTreeWatcherLock = SRWLOCK_INIT;
 
 // {C85D8CC7-5463-40E8-A432-F5916B6427E5}
-static constexpr CLSID CLSID_WindhawkTAP = { 0xc85d8cc7, 0x5463, 0x40e8, { 0xa4, 0x32, 0xf5, 0x91, 0x6b, 0x64, 0x27, 0xe5 } };
+static constexpr CLSID CLSID_WindhawkTAP = {
+    0xc85d8cc7, 0x5463, 0x40e8, {0xa4, 0x32, 0xf5, 0x91, 0x6b, 0x64, 0x27, 0xe5}};
 
-class WindhawkTAP : public winrt::implements<WindhawkTAP, IObjectWithSite, winrt::non_agile>
-{
-public:
-    HRESULT STDMETHODCALLTYPE SetSite(IUnknown *pUnkSite) override;
-    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void **ppvSite) noexcept override;
+class WindhawkTAP : public winrt::implements<WindhawkTAP, IObjectWithSite, winrt::non_agile> {
+   public:
+    HRESULT STDMETHODCALLTYPE SetSite(IUnknown* pUnkSite) override;
+    HRESULT STDMETHODCALLTYPE GetSite(REFIID riid, void** ppvSite) noexcept override;
 
-private:
+   private:
     winrt::com_ptr<IUnknown> site;
 };
 
@@ -1546,8 +1543,7 @@ private:
 
 #pragma region tap_cpp
 
-winrt::com_ptr<VisualTreeWatcher> GetVisualTreeWatcher()
-{
+winrt::com_ptr<VisualTreeWatcher> GetVisualTreeWatcher() {
     AcquireSRWLockShared(&g_visualTreeWatcherLock);
     auto watcher = g_visualTreeWatcher;
     ReleaseSRWLockShared(&g_visualTreeWatcherLock);
@@ -1556,26 +1552,23 @@ winrt::com_ptr<VisualTreeWatcher> GetVisualTreeWatcher()
 
 // Hands the previous watcher back to be unadvised and released outside the
 // lock: both can wait on the UI threads, which take it.
-winrt::com_ptr<VisualTreeWatcher> ExchangeVisualTreeWatcher(winrt::com_ptr<VisualTreeWatcher> watcher)
-{
+winrt::com_ptr<VisualTreeWatcher> ExchangeVisualTreeWatcher(
+    winrt::com_ptr<VisualTreeWatcher> watcher) {
     AcquireSRWLockExclusive(&g_visualTreeWatcherLock);
     std::swap(g_visualTreeWatcher, watcher);
     ReleaseSRWLockExclusive(&g_visualTreeWatcherLock);
     return watcher;
 }
 
-HRESULT WindhawkTAP::SetSite(IUnknown *pUnkSite) try
-{
+HRESULT WindhawkTAP::SetSite(IUnknown* pUnkSite) try {
     // Only ever 1 VTW at once.
-    if (auto previous = ExchangeVisualTreeWatcher(nullptr))
-    {
+    if (auto previous = ExchangeVisualTreeWatcher(nullptr)) {
         previous->UnadviseVisualTreeChange();
     }
 
     site.copy_from(pUnkSite);
 
-    if (site)
-    {
+    if (site) {
         // Decrease refcount increased by InitializeXamlDiagnosticsEx.
         FreeLibrary(GetCurrentModuleHandle());
 
@@ -1583,16 +1576,13 @@ HRESULT WindhawkTAP::SetSite(IUnknown *pUnkSite) try
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     HRESULT hr = winrt::to_hresult();
     Wh_Log(L"Error %08X", hr);
     return hr;
 }
 
-HRESULT WindhawkTAP::GetSite(REFIID riid, void **ppvSite) noexcept
-{
+HRESULT WindhawkTAP::GetSite(REFIID riid, void** ppvSite) noexcept {
     return site.as(riid, ppvSite);
 }
 
@@ -1602,30 +1592,23 @@ HRESULT WindhawkTAP::GetSite(REFIID riid, void **ppvSite) noexcept
 
 #include <Unknwn.h>
 
-template<class T>
-struct SimpleFactory : winrt::implements<SimpleFactory<T>, IClassFactory, winrt::non_agile>
-{
-    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* pUnkOuter, REFIID riid, void** ppvObject) override try
-    {
-        if (!pUnkOuter)
-        {
+template <class T>
+struct SimpleFactory : winrt::implements<SimpleFactory<T>, IClassFactory, winrt::non_agile> {
+    HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* pUnkOuter, REFIID riid,
+                                             void** ppvObject) override try {
+        if (!pUnkOuter) {
             *ppvObject = nullptr;
             return winrt::make<T>().as(riid, ppvObject);
-        }
-        else
-        {
+        } else {
             return CLASS_E_NOAGGREGATION;
         }
-    }
-    catch (...)
-    {
+    } catch (...) {
         HRESULT hr = winrt::to_hresult();
         Wh_Log(L"Error %08X", hr);
         return hr;
     }
 
-    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override
-    {
+    HRESULT STDMETHODCALLTYPE LockServer(BOOL) noexcept override {
         return S_OK;
     }
 };
@@ -1639,35 +1622,24 @@ struct SimpleFactory : winrt::implements<SimpleFactory<T>, IClassFactory, winrt:
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"
 
-__declspec(dllexport)
-_Use_decl_annotations_ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, LPVOID* ppv) try
-{
-    if (rclsid == CLSID_WindhawkTAP)
-    {
+__declspec(dllexport) _Use_decl_annotations_ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid,
+                                                                      LPVOID* ppv) try {
+    if (rclsid == CLSID_WindhawkTAP) {
         *ppv = nullptr;
         return winrt::make<SimpleFactory<WindhawkTAP>>().as(riid, ppv);
-    }
-    else
-    {
+    } else {
         return CLASS_E_CLASSNOTAVAILABLE;
     }
-}
-catch (...)
-{
+} catch (...) {
     HRESULT hr = winrt::to_hresult();
     Wh_Log(L"Error %08X", hr);
     return hr;
 }
 
-__declspec(dllexport)
-_Use_decl_annotations_ STDAPI DllCanUnloadNow()
-{
-    if (winrt::get_module_lock())
-    {
+__declspec(dllexport) _Use_decl_annotations_ STDAPI DllCanUnloadNow() {
+    if (winrt::get_module_lock()) {
         return S_FALSE;
-    }
-    else
-    {
+    } else {
         return S_OK;
     }
 }
@@ -1682,31 +1654,27 @@ bool g_inInjectWindhawkTAP = false;
 
 using PFN_INITIALIZE_XAML_DIAGNOSTICS_EX = decltype(&InitializeXamlDiagnosticsEx);
 
-HRESULT InjectWindhawkTAP() noexcept
-{
+HRESULT InjectWindhawkTAP() noexcept {
     HMODULE module = GetCurrentModuleHandle();
-    if (!module)
-    {
+    if (!module) {
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
     WCHAR location[MAX_PATH];
-    switch (GetModuleFileName(module, location, ARRAYSIZE(location)))
-    {
-    case 0:
-    case ARRAYSIZE(location):
-        return HRESULT_FROM_WIN32(GetLastError());
+    switch (GetModuleFileName(module, location, ARRAYSIZE(location))) {
+        case 0:
+        case ARRAYSIZE(location):
+            return HRESULT_FROM_WIN32(GetLastError());
     }
 
     const HMODULE wux(LoadLibraryEx(L"Windows.UI.Xaml.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32));
-    if (!wux) [[unlikely]]
-    {
+    if (!wux) [[unlikely]] {
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
-    const auto ixde = reinterpret_cast<PFN_INITIALIZE_XAML_DIAGNOSTICS_EX>(GetProcAddress(wux, "InitializeXamlDiagnosticsEx"));
-    if (!ixde) [[unlikely]]
-    {
+    const auto ixde = reinterpret_cast<PFN_INITIALIZE_XAML_DIAGNOSTICS_EX>(
+        GetProcAddress(wux, "InitializeXamlDiagnosticsEx"));
+    if (!ixde) [[unlikely]] {
         return HRESULT_FROM_WIN32(GetLastError());
     }
 
@@ -1716,14 +1684,12 @@ HRESULT InjectWindhawkTAP() noexcept
     g_inInjectWindhawkTAP = true;
 
     HRESULT hr;
-    for (int i = 0; i < 10000; i++)
-    {
+    for (int i = 0; i < 10000; i++) {
         WCHAR connectionName[256];
         wsprintf(connectionName, L"VisualDiagConnection%d", i + 1);
 
         hr = ixde(connectionName, GetCurrentProcessId(), L"", location, CLSID_WindhawkTAP, nullptr);
-        if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND))
-        {
+        if (hr != HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) {
             break;
         }
     }
@@ -1826,11 +1792,13 @@ struct {
     int idleOpacity, hoverOpacity, sweepMs, intervalMs;
     bool clickThroughTaskbar;
     std::wstring mediaMonitor, mediaMonitorId, trayPrimary, traySecondary;
-    std::vector<std::pair<std::wstring,std::wstring>> trayOverrides;
+    std::vector<std::pair<std::wstring, std::wstring>> trayOverrides;
     XamlDiagnosticsHandling xamlDiagnosticsHandling;
 } g_settings;
 
-static bool IslandDebugLoggingEnabled() { return g_settings.debugLogging; }
+static bool IslandDebugLoggingEnabled() {
+    return g_settings.debugLogging;
+}
 
 // https://stackoverflow.com/a/51274008
 template <auto fn>
@@ -1843,11 +1811,9 @@ struct deleter_from_fn {
 using string_setting_unique_ptr =
     std::unique_ptr<const WCHAR[], deleter_from_fn<Wh_FreeStringSetting>>;
 
-using PropertyKeyValue =
-    std::pair<DependencyProperty, winrt::Windows::Foundation::IInspectable>;
+using PropertyKeyValue = std::pair<DependencyProperty, winrt::Windows::Foundation::IInspectable>;
 
-using PropertyValuesUnresolved =
-    std::vector<std::pair<std::wstring, std::wstring>>;
+using PropertyValuesUnresolved = std::vector<std::pair<std::wstring, std::wstring>>;
 using PropertyValues = std::vector<PropertyKeyValue>;
 // Nullopt once resolving has failed, which no element matches.
 using PropertyValuesMaybeUnresolved =
@@ -1876,7 +1842,9 @@ struct ValueRule {
     std::wstring value;
     bool isXamlValue = false;
 
-    bool isDynamic() const { return value.find(L"{{") != std::wstring::npos; }
+    bool isDynamic() const {
+        return value.find(L"{{") != std::wstring::npos;
+    }
 };
 
 // A `Property=>VarName` rule that observes a control property and writes its
@@ -1932,15 +1900,12 @@ struct DynamicStyleTemplate {
 //                         PropertyOverrides cells; it is never stored in
 //                         ElementPropertyCustomizationState::customValue (see
 //                         notes there).
-using PropertyOverrideValue =
-    std::variant<winrt::Windows::Foundation::IInspectable,
-                 XamlBlurBrushParams,
-                 DynamicStyleTemplate>;
+using PropertyOverrideValue = std::variant<winrt::Windows::Foundation::IInspectable,
+                                           XamlBlurBrushParams, DynamicStyleTemplate>;
 
 // Property -> visual state -> value.
 using PropertyOverrides =
-    std::unordered_map<DependencyProperty,
-                       std::unordered_map<std::wstring, PropertyOverrideValue>>;
+    std::unordered_map<DependencyProperty, std::unordered_map<std::wstring, PropertyOverrideValue>>;
 
 // Resolved counterpart to CaptureRule: the property name string has been turned
 // into an actual DependencyProperty by the XAML parser, so the apply path can
@@ -1953,8 +1918,7 @@ struct CaptureSpec {
 
 // Property -> visual state -> setter XAML.
 using PropertyOverrideSetters =
-    std::unordered_map<DependencyProperty,
-                       std::unordered_map<std::wstring, std::wstring>>;
+    std::unordered_map<DependencyProperty, std::unordered_map<std::wstring, std::wstring>>;
 
 struct ResolvedRules {
     PropertyOverrides propertyOverrides;
@@ -1969,8 +1933,7 @@ struct ResolvedRules {
     bool hasDynamicValues = false;
 };
 
-using PropertyOverridesMaybeUnresolved =
-    std::variant<UnresolvedRules, ResolvedRules>;
+using PropertyOverridesMaybeUnresolved = std::variant<UnresolvedRules, ResolvedRules>;
 
 // A `{{Var}}` reference resolved for one consuming property. The owner lets a
 // value change on some other capture of the same name be skipped.
@@ -2001,8 +1964,7 @@ struct ElementTreeNode {
 // Keyed by the object's IUnknown pointer: COM only guarantees a stable pointer
 // for that interface, and the same element is reached both as a
 // FrameworkElement and as a VisualTreeHelper::GetParent result.
-thread_local std::unordered_map<void*, std::weak_ptr<ElementTreeNode>>
-    g_elementTreeNodes;
+thread_local std::unordered_map<void*, std::weak_ptr<ElementTreeNode>> g_elementTreeNodes;
 
 // Expired pool entries are reaped once the map grows past this, which is then
 // set to twice the surviving size, making the sweep amortized O(1).
@@ -2026,8 +1988,7 @@ bool IsStaleSpine(ElementTreeNode const& node) {
 // VisualTreeHelper::GetParent rather than Parent(), same reason as in
 // FindElementPropertyOverrides. Returns nullptr if a node can't be built,
 // leaving callers with no proximity information rather than a wrong answer.
-std::shared_ptr<ElementTreeNode> GetOrCreateElementTreeNode(
-    DependencyObject object) {
+std::shared_ptr<ElementTreeNode> GetOrCreateElementTreeNode(DependencyObject object) {
     if (!object) {
         return nullptr;
     }
@@ -2040,12 +2001,10 @@ std::shared_ptr<ElementTreeNode> GetOrCreateElementTreeNode(
     std::vector<DependencyObject> missing;
 
     try {
-        for (auto iter = object; iter;
-             iter = Media::VisualTreeHelper::GetParent(iter)) {
+        for (auto iter = object; iter; iter = Media::VisualTreeHelper::GetParent(iter)) {
             auto key = ElementIdentityKey(iter);
 
-            if (auto it = g_elementTreeNodes.find(key);
-                it != g_elementTreeNodes.end()) {
+            if (auto it = g_elementTreeNodes.find(key); it != g_elementTreeNodes.end()) {
                 auto existing = it->second.lock();
                 // A weak_ref never resolves to an object other than its own, so
                 // a live ref proves this address hasn't been recycled since.
@@ -2092,10 +2051,8 @@ void ReapElementTreeNodesIfNeeded() {
         return;
     }
 
-    std::erase_if(g_elementTreeNodes,
-                  [](const auto& item) { return item.second.expired(); });
-    g_elementTreeNodesReapThreshold =
-        std::max<size_t>(64, g_elementTreeNodes.size() * 2);
+    std::erase_if(g_elementTreeNodes, [](const auto& item) { return item.second.expired(); });
+    g_elementTreeNodesReapThreshold = std::max<size_t>(64, g_elementTreeNodes.size() * 2);
 }
 
 // Depth of the lowest common ancestor of two spine nodes, or -1 when they have
@@ -2131,8 +2088,7 @@ struct ElementCustomizationRules {
     PropertyOverridesMaybeUnresolved propertyOverrides;
 };
 
-thread_local std::vector<ElementCustomizationRules>
-    g_elementsCustomizationRules;
+thread_local std::vector<ElementCustomizationRules> g_elementsCustomizationRules;
 
 // A property's pre-style value, and how it was set when that was through a
 // binding, which writing the value back would replace for good.
@@ -2215,14 +2171,12 @@ struct ElementCustomizationState {
     // The group is null for rules without one. The callbacks registered for a
     // group find its state gone if they outlive it, and keep it alive while
     // they run, since applying a value can tear it down.
-    std::list<std::pair<
-        VisualStateGroup,
-        std::shared_ptr<ElementCustomizationStateForVisualStateGroup>>>
+    std::list<
+        std::pair<VisualStateGroup, std::shared_ptr<ElementCustomizationStateForVisualStateGroup>>>
         perVisualStateGroup;
 };
 
-thread_local std::unordered_map<ElementId, ElementCustomizationState>
-    g_elementsCustomizationState;
+thread_local std::unordered_map<ElementId, ElementCustomizationState> g_elementsCustomizationState;
 
 // Empties a thread local container and frees its storage, which clear() keeps.
 // A thread local isn't destroyed when the module is unloaded while its thread
@@ -2249,14 +2203,11 @@ struct ElementIdEntry {
 thread_local std::unordered_map<InstanceHandle, ElementIdEntry> g_elementIds;
 thread_local uint64_t g_lastElementId;
 
-bool ElementIdEntryNames(ElementIdEntry const& entry,
-                         wf::IInspectable const& element) {
-    return entry.element ? entry.element == element
-                         : entry.weakElement.get() == element;
+bool ElementIdEntryNames(ElementIdEntry const& entry, wf::IInspectable const& element) {
+    return entry.element ? entry.element == element : entry.weakElement.get() == element;
 }
 
-ElementId GetOrCreateElementId(InstanceHandle handle,
-                               wf::IInspectable const& element) {
+ElementId GetOrCreateElementId(InstanceHandle handle, wf::IInspectable const& element) {
     if (!handle || !element) {
         return ElementId::None;
     }
@@ -2331,13 +2282,11 @@ void EnsureElementHeld(wf::IInspectable const& element) {
     }
 
     auto visualTreeWatcher = GetVisualTreeWatcher();
-    if (!visualTreeWatcher ||
-        !visualTreeWatcher->TakeDiagnosticsReference(element)) {
+    if (!visualTreeWatcher || !visualTreeWatcher->TakeDiagnosticsReference(element)) {
         return;
     }
 
-    Wh_Log(L"Holding released element %llu",
-           static_cast<uint64_t>(it->second.id));
+    Wh_Log(L"Holding released element %llu", static_cast<uint64_t>(it->second.id));
     it->second.element = element;
 }
 
@@ -2365,8 +2314,7 @@ void ReapDeadElementIdsIfNeeded() {
     }
 
     if (!dead.empty()) {
-        Wh_Log(L"Reaping %zu of %zu element ids", dead.size(),
-               g_elementIds.size());
+        Wh_Log(L"Reaping %zu of %zu element ids", dead.size(), g_elementIds.size());
     }
 
     for (const auto& [handle, elementId] : dead) {
@@ -2381,10 +2329,8 @@ void ReapDeadElementIdsIfNeeded() {
 // attached, in which case the eager build in ApplyCustomizations interns a
 // spine that stops at a placeholder root; re-checked on every use so it's
 // rebuilt once the subtree is actually in the tree.
-ElementTreeNode* EnsureElementTreeNode(
-    ElementCustomizationState& elementCustomizationState) {
-    if (!elementCustomizationState.treeNode ||
-        IsStaleSpine(*elementCustomizationState.treeNode)) {
+ElementTreeNode* EnsureElementTreeNode(ElementCustomizationState& elementCustomizationState) {
+    if (!elementCustomizationState.treeNode || IsStaleSpine(*elementCustomizationState.treeNode)) {
         elementCustomizationState.treeNode =
             GetOrCreateElementTreeNode(elementCustomizationState.element);
     }
@@ -2434,10 +2380,8 @@ struct StyleVariableState : std::enable_shared_from_this<StyleVariableState> {
     // Weak: the last reference to a XamlRoot can shut down the XAML core, which
     // mustn't happen from TLS destructors, under the loader lock.
     winrt::weak_ref<XamlRoot> xamlRoot;
-    std::unordered_map<std::wstring, std::vector<StyleVariableCapture>>
-        variables;
-    std::unordered_map<std::wstring, std::vector<StyleVariableConsumer>>
-        consumers;
+    std::unordered_map<std::wstring, std::vector<StyleVariableCapture>> variables;
+    std::unordered_map<std::wstring, std::vector<StyleVariableConsumer>> consumers;
     // How many entries the two maps above hold for each element. They're keyed
     // by variable name, so without this, asking whether an element appears in
     // either of them means walking every name.
@@ -2447,14 +2391,11 @@ struct StyleVariableState : std::enable_shared_from_this<StyleVariableState> {
     std::unordered_set<ElementId> withdrawnCaptureOwners;
 };
 
-void AddStyleVariableElementRef(StyleVariableState* state,
-                                ElementId elementId) {
+void AddStyleVariableElementRef(StyleVariableState* state, ElementId elementId) {
     state->elementRefs[elementId]++;
 }
 
-void ReleaseStyleVariableElementRefs(StyleVariableState* state,
-                                     ElementId elementId,
-                                     size_t count) {
+void ReleaseStyleVariableElementRefs(StyleVariableState* state, ElementId elementId, size_t count) {
     if (!count) {
         return;
     }
@@ -2471,8 +2412,7 @@ void ReleaseStyleVariableElementRefs(StyleVariableState* state,
     }
 }
 
-thread_local std::list<std::shared_ptr<StyleVariableState>>
-    g_styleVariableState;
+thread_local std::list<std::shared_ptr<StyleVariableState>> g_styleVariableState;
 
 // Non-zero while a frame is holding a StyleVariableState*. Suppresses reaping,
 // which would otherwise free the entry out from under that frame: applying or
@@ -2480,8 +2420,12 @@ thread_local std::list<std::shared_ptr<StyleVariableState>>
 thread_local int g_styleVariableStatePinDepth;
 
 struct StyleVariableStatePin {
-    StyleVariableStatePin() { g_styleVariableStatePinDepth++; }
-    ~StyleVariableStatePin() { g_styleVariableStatePinDepth--; }
+    StyleVariableStatePin() {
+        g_styleVariableStatePinDepth++;
+    }
+    ~StyleVariableStatePin() {
+        g_styleVariableStatePinDepth--;
+    }
     StyleVariableStatePin(const StyleVariableStatePin&) = delete;
     StyleVariableStatePin& operator=(const StyleVariableStatePin&) = delete;
 };
@@ -2504,16 +2448,14 @@ struct PendingStyleVariablePropagation {
 // PropagateStyleVariableChange frame. Not kept per-StyleVariableState: a nested
 // propagation can target a different XamlRoot than the outer frame's, and that
 // queue still has to be drained.
-thread_local std::vector<PendingStyleVariablePropagation>
-    g_pendingStyleVariablePropagations;
+thread_local std::vector<PendingStyleVariablePropagation> g_pendingStyleVariablePropagations;
 
 // Drops the entries nothing but the list refers to.
 void ReapStyleVariableStates() {
     if (g_styleVariableStatePinDepth == 0) {
-        g_styleVariableState.remove_if(
-            [](std::shared_ptr<StyleVariableState> const& entry) {
-                return entry.use_count() == 1;
-            });
+        g_styleVariableState.remove_if([](std::shared_ptr<StyleVariableState> const& entry) {
+            return entry.use_count() == 1;
+        });
     }
 }
 
@@ -2527,8 +2469,7 @@ StyleVariableState* GetStyleVariableState(XamlRoot const& xamlRoot) {
             return entry.get();
         }
     }
-    auto& fresh = g_styleVariableState.emplace_back(
-        std::make_shared<StyleVariableState>());
+    auto& fresh = g_styleVariableState.emplace_back(std::make_shared<StyleVariableState>());
     fresh->xamlRoot = xamlRoot;
     return fresh.get();
 }
@@ -2551,8 +2492,7 @@ StyleVariableState* GetStyleVariableState(FrameworkElement const& element) {
 thread_local bool g_elementPropertyModifying;
 
 thread_local std::list<
-    std::pair<winrt::weak_ref<DependencyObject>,
-              winrt::Windows::Foundation::IAsyncOperation<bool>>>
+    std::pair<winrt::weak_ref<DependencyObject>, winrt::Windows::Foundation::IAsyncOperation<bool>>>
     g_delayedBackgroundFillSet;
 
 // An image with a remote source fails to load when the process starts before
@@ -2580,10 +2520,8 @@ struct TrackedImage {
     // BitmapImage a retry creates.
     int32_t decodePixelWidth = 0;
     int32_t decodePixelHeight = 0;
-    Media::Imaging::DecodePixelType decodePixelType =
-        Media::Imaging::DecodePixelType::Physical;
-    Media::Imaging::BitmapCreateOptions createOptions =
-        Media::Imaging::BitmapCreateOptions::None;
+    Media::Imaging::DecodePixelType decodePixelType = Media::Imaging::DecodePixelType::Physical;
+    Media::Imaging::BitmapCreateOptions createOptions = Media::Imaging::BitmapCreateOptions::None;
     bool autoPlay = true;
 
     Media::ImageBrush::ImageFailed_revoker brushImageFailedRevoker;
@@ -2612,8 +2550,7 @@ struct TrackedImagesForThread {
     std::list<std::shared_ptr<TrackedImage>> images;
     winrt::Windows::System::DispatcherQueue dispatcher{nullptr};
     winrt::Windows::System::DispatcherQueueTimer retryTimer{nullptr};
-    winrt::Windows::System::DispatcherQueueTimer::Tick_revoker
-        retryTimerTickRevoker;
+    winrt::Windows::System::DispatcherQueueTimer::Tick_revoker retryTimerTickRevoker;
     // Tick the scheduled retry round is due at, zero if none is scheduled.
     ULONGLONG retryDueTick = 0;
 };
@@ -2636,8 +2573,7 @@ constexpr DWORD kNetworkChangeDebounceMs = 2000;
 // previous one is still loading.
 constexpr ULONGLONG kImageRetryBaseDelayMs = 5000;
 constexpr int kImageRetryMaxBackoffShift = 6;
-constexpr ULONGLONG kImageRetryMaxDelayMs = kImageRetryBaseDelayMs
-                                            << kImageRetryMaxBackoffShift;
+constexpr ULONGLONG kImageRetryMaxDelayMs = kImageRetryBaseDelayMs << kImageRetryMaxBackoffShift;
 
 // Caps the attempts of an image, bounding the series of retries which a failure
 // starts. The count starts over once the image has been idle for the maximum
@@ -2655,8 +2591,7 @@ bool g_imageRetryActive;
 bool g_imageRetryStopping;
 // The dispatcher of each UI thread which has tracked images, used to run a
 // retry on the thread that owns the image.
-std::vector<winrt::weak_ref<winrt::Windows::System::DispatcherQueue>>
-    g_imageRetryDispatchers;
+std::vector<winrt::weak_ref<winrt::Windows::System::DispatcherQueue>> g_imageRetryDispatchers;
 winrt::event_token g_networkStatusChangedToken;
 // Set while a thread is registering the handler outside the mutex, so that a
 // concurrent or re-entrant call doesn't register a second one.
@@ -2717,8 +2652,7 @@ thread_local std::vector<ResourceVariableEntry> g_resourceVariables;
 
 // Track original resource values for restoration (per-thread since
 // Application::Current().Resources() is per-thread).
-thread_local std::unordered_map<std::wstring,
-                                winrt::Windows::Foundation::IInspectable>
+thread_local std::unordered_map<std::wstring, winrt::Windows::Foundation::IInspectable>
     g_originalResourceValues;
 
 // Track our merged theme dictionary for cleanup (per-thread).
@@ -2730,8 +2664,7 @@ thread_local bool g_resourceVariablesThemeDictMerged;
 thread_local ResourceDictionary g_resourceVariablesTargetResources{nullptr};
 
 // For listening to theme color changes (per-thread).
-thread_local winrt::Windows::UI::ViewManagement::UISettings g_uiSettings{
-    nullptr};
+thread_local winrt::Windows::UI::ViewManagement::UISettings g_uiSettings{nullptr};
 thread_local winrt::event_token g_colorValuesChangedToken;
 
 // Per-XamlRoot state for the click-through taskbar option. Each taskbar
@@ -2772,9 +2705,7 @@ ClickThroughTaskbarState* GetClickThroughState(XamlRoot const& xamlRoot) {
         return nullptr;
     }
     g_clickThroughTaskbarState.remove_if(
-        [](ClickThroughTaskbarState const& entry) {
-            return !entry.xamlRoot.get();
-        });
+        [](ClickThroughTaskbarState const& entry) { return !entry.xamlRoot.get(); });
     for (auto& entry : g_clickThroughTaskbarState) {
         if (entry.xamlRoot.get() == xamlRoot) {
             return &entry;
@@ -2811,9 +2742,7 @@ thread_local bool g_applyingClickThroughRegion = false;
 // yet (the island's content may not be attached at the time of the call).
 HWND ResolveClickThroughIslandHwnd(XamlRoot const& xamlRoot) {
     g_clickThroughIslandRoots.remove_if(
-        [](ClickThroughIslandRoot const& entry) {
-            return !entry.source.get();
-        });
+        [](ClickThroughIslandRoot const& entry) { return !entry.source.get(); });
     for (auto& entry : g_clickThroughIslandRoots) {
         auto source = entry.source.get();
         if (!source) {
@@ -2837,10 +2766,9 @@ HWND ResolveClickThroughIslandHwnd(XamlRoot const& xamlRoot) {
 
 // `bound` is set when the value is read through a binding or a TemplateBinding,
 // or is an explicit null.
-winrt::Windows::Foundation::IInspectable ReadLocalValueWithWorkaround(
-    DependencyObject elementDo,
-    DependencyProperty property,
-    bool* bound = nullptr) {
+winrt::Windows::Foundation::IInspectable ReadLocalValueWithWorkaround(DependencyObject elementDo,
+                                                                      DependencyProperty property,
+                                                                      bool* bound = nullptr) {
     if (bound) {
         *bound = false;
     }
@@ -2872,27 +2800,23 @@ winrt::Windows::Foundation::IInspectable ReadLocalValueWithWorkaround(
         }
     }
 
-    Wh_Log(L"Read property value %s",
-           value ? (value == DependencyProperty::UnsetValue()
-                        ? L"(unset)"
-                        : winrt::get_class_name(value).c_str())
-                 : L"(null)");
+    Wh_Log(L"Read property value %s", value ? (value == DependencyProperty::UnsetValue()
+                                                   ? L"(unset)"
+                                                   : winrt::get_class_name(value).c_str())
+                                            : L"(null)");
 
     return value;
 }
 
-OriginalValue ReadOriginalValue(DependencyObject elementDo,
-                                DependencyProperty property) {
+OriginalValue ReadOriginalValue(DependencyObject elementDo, DependencyProperty property) {
     bool bound = false;
-    OriginalValue original{
-        ReadLocalValueWithWorkaround(elementDo, property, &bound)};
+    OriginalValue original{ReadLocalValueWithWorkaround(elementDo, property, &bound)};
     if (!bound) {
         return original;
     }
 
     auto element = elementDo.try_as<FrameworkElement>();
-    if (auto expression =
-            element ? element.GetBindingExpression(property) : nullptr) {
+    if (auto expression = element ? element.GetBindingExpression(property) : nullptr) {
         original.binding = expression.ParentBinding();
     } else {
         // A null is taken to be an explicit one, which a binding mustn't
@@ -2909,8 +2833,7 @@ OriginalValue ReadOriginalValue(DependencyObject elementDo,
 std::unordered_map<void*, std::wstring> g_propertyNames;
 SRWLOCK g_propertyNamesLock = SRWLOCK_INIT;
 
-void RecordPropertyName(DependencyProperty const& property,
-                        std::wstring_view name) {
+void RecordPropertyName(DependencyProperty const& property, std::wstring_view name) {
     // Only names a binding path takes as they are, which an attached
     // property's isn't.
     if (name.empty() || name.find_first_of(L".:(") != name.npos) {
@@ -2925,8 +2848,7 @@ void RecordPropertyName(DependencyProperty const& property,
 std::wstring GetPropertyName(DependencyProperty const& property) {
     std::wstring name;
     AcquireSRWLockShared(&g_propertyNamesLock);
-    if (auto it = g_propertyNames.find(winrt::get_abi(property));
-        it != g_propertyNames.end()) {
+    if (auto it = g_propertyNames.find(winrt::get_abi(property)); it != g_propertyNames.end()) {
         name = it->second;
     }
     ReleaseSRWLockShared(&g_propertyNamesLock);
@@ -2943,13 +2865,10 @@ std::wstring GetPropertyName(DependencyProperty const& property) {
 // The last stream generated, cached to avoid regenerating when density hasn't
 // changed. The cached stream is never read directly; callers get independent
 // clones via CloneStream() so they don't share a seek cursor.
-thread_local float g_noiseStreamDensity =
-    std::numeric_limits<float>::quiet_NaN();
-thread_local winrt::Windows::Storage::Streams::InMemoryRandomAccessStream
-    g_noiseStream{nullptr};
+thread_local float g_noiseStreamDensity = std::numeric_limits<float>::quiet_NaN();
+thread_local winrt::Windows::Storage::Streams::InMemoryRandomAccessStream g_noiseStream{nullptr};
 
-winrt::Windows::Storage::Streams::IRandomAccessStream CreateNoiseStream(
-    float density) {
+winrt::Windows::Storage::Streams::IRandomAccessStream CreateNoiseStream(float density) {
     if (density == g_noiseStreamDensity && g_noiseStream) {
         return g_noiseStream.CloneStream();
     }
@@ -2962,8 +2881,7 @@ winrt::Windows::Storage::Streams::IRandomAccessStream CreateNoiseStream(
 
     BITMAPFILEHEADER fileHeader{
         .bfType = 0x4D42,  // "BM"
-        .bfSize =
-            sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + dataSize,
+        .bfSize = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + dataSize,
         .bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER),
     };
 
@@ -3020,12 +2938,12 @@ winrt::Windows::Storage::Streams::IRandomAccessStream CreateNoiseStream(
 // Blur background implementation, copied from TranslucentTB.
 ////////////////////////////////////////////////////////////////////////////////
 // clang-format off
-template <> inline constexpr winrt::guid winrt::impl::guid_v<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>{
-    winrt::impl::guid_v<winrt::Windows::Foundation::IPropertyValue>
-};
+template <>
+inline constexpr winrt::guid
+    winrt::impl::guid_v<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>{
+        winrt::impl::guid_v<winrt::Windows::Foundation::IPropertyValue>};
 
-typedef enum MY_D2D1_GAUSSIANBLUR_OPTIMIZATION
-{
+typedef enum MY_D2D1_GAUSSIANBLUR_OPTIMIZATION {
     MY_D2D1_GAUSSIANBLUR_OPTIMIZATION_SPEED = 0,
     MY_D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED = 1,
     MY_D2D1_GAUSSIANBLUR_OPTIMIZATION_QUALITY = 2,
@@ -3035,18 +2953,12 @@ typedef enum MY_D2D1_GAUSSIANBLUR_OPTIMIZATION
 
 ////////////////////////////////////////////////////////////////////////////////
 // XamlBlurBrush.h
-class XamlBlurBrush : public Media::XamlCompositionBrushBaseT<XamlBlurBrush>
-{
-public:
-    XamlBlurBrush(UIElement element,
-                  float blurAmount,
-                  winrt::Windows::UI::Color tint,
-                  std::optional<uint8_t> tintOpacity,
-                  winrt::hstring tintThemeResourceKey,
-                  std::optional<float> tintLuminosityOpacity,
-                  std::optional<float> tintSaturation,
-                  std::optional<float> noiseOpacity,
-                  std::optional<float> noiseDensity,
+class XamlBlurBrush : public Media::XamlCompositionBrushBaseT<XamlBlurBrush> {
+   public:
+    XamlBlurBrush(UIElement element, float blurAmount, winrt::Windows::UI::Color tint,
+                  std::optional<uint8_t> tintOpacity, winrt::hstring tintThemeResourceKey,
+                  std::optional<float> tintLuminosityOpacity, std::optional<float> tintSaturation,
+                  std::optional<float> noiseOpacity, std::optional<float> noiseDensity,
                   std::optional<winrt::Windows::UI::Color> fallbackColor,
                   winrt::hstring fallbackThemeResourceKey);
     ~XamlBlurBrush();
@@ -3054,7 +2966,7 @@ public:
     void OnConnected();
     void OnDisconnected();
 
-private:
+   private:
     void RefreshThemeTint();
     void RefreshFallbackColor();
     bool ShouldUseFallback() const;
@@ -3086,8 +2998,7 @@ private:
     HANDLE m_regNotifyEvent{nullptr};
     HANDLE m_regWaitHandle{nullptr};
 
-    static void CALLBACK OnEnergySaverRegistryChanged(PVOID context,
-                                                      BOOLEAN timerOrWaitFired);
+    static void CALLBACK OnEnergySaverRegistryChanged(PVOID context, BOOLEAN timerOrWaitFired);
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -3099,12 +3010,10 @@ namespace Windows {
 namespace Graphics {
 namespace Effects {
 
-typedef interface IGraphicsEffectSource                         IGraphicsEffectSource;
-typedef interface IGraphicsEffectD2D1Interop                    IGraphicsEffectD2D1Interop;
+typedef interface IGraphicsEffectSource IGraphicsEffectSource;
+typedef interface IGraphicsEffectD2D1Interop IGraphicsEffectD2D1Interop;
 
-
-typedef enum GRAPHICS_EFFECT_PROPERTY_MAPPING
-{
+typedef enum GRAPHICS_EFFECT_PROPERTY_MAPPING {
     GRAPHICS_EFFECT_PROPERTY_MAPPING_UNKNOWN,
     GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT,
     GRAPHICS_EFFECT_PROPERTY_MAPPING_VECTORX,
@@ -3131,61 +3040,53 @@ typedef enum GRAPHICS_EFFECT_PROPERTY_MAPPING
 
 #undef INTERFACE
 #define INTERFACE IGraphicsEffectD2D1Interop
-DECLARE_INTERFACE_IID_(IGraphicsEffectD2D1Interop, IUnknown, "2FC57384-A068-44D7-A331-30982FCF7177")
-{
-    STDMETHOD(GetEffectId)(
-        _Out_ GUID * id
-        ) PURE;
+DECLARE_INTERFACE_IID_(IGraphicsEffectD2D1Interop, IUnknown,
+                       "2FC57384-A068-44D7-A331-30982FCF7177") {
+    STDMETHOD(GetEffectId)(_Out_ GUID * id) PURE;
 
-    STDMETHOD(GetNamedPropertyMapping)(
-        LPCWSTR name,
-        _Out_ UINT * index,
-        _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING * mapping
-        ) PURE;
+    STDMETHOD(GetNamedPropertyMapping)(LPCWSTR name, _Out_ UINT * index,
+                                       _Out_ GRAPHICS_EFFECT_PROPERTY_MAPPING * mapping) PURE;
 
-    STDMETHOD(GetPropertyCount)(
-        _Out_ UINT * count
-        ) PURE;
+    STDMETHOD(GetPropertyCount)(_Out_ UINT * count) PURE;
 
     STDMETHOD(GetProperty)(
         UINT index,
-        _Outptr_ winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue> ** value
-        ) PURE;
+        _Outptr_ winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue> * *value) PURE;
 
-    STDMETHOD(GetSource)(
-        UINT index,
-        _Outptr_ IGraphicsEffectSource ** source
-        ) PURE;
+    STDMETHOD(GetSource)(UINT index, _Outptr_ IGraphicsEffectSource * *source) PURE;
 
-    STDMETHOD(GetSourceCount)(
-        _Out_ UINT * count
-        ) PURE;
+    STDMETHOD(GetSourceCount)(_Out_ UINT * count) PURE;
 };
 
-
-} // namespace Effects
-} // namespace Graphics
-} // namespace Windows
+}  // namespace Effects
+}  // namespace Graphics
+}  // namespace Windows
 #ifndef BUILD_WINDOWS
-} // namespace ABI
+}  // namespace ABI
 #endif
 
-template <> inline constexpr winrt::guid winrt::impl::guid_v<ABI::Windows::Graphics::Effects::IGraphicsEffectD2D1Interop>{
-    0x2FC57384, 0xA068, 0x44D7, { 0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77 }
-};
-
+template <>
+inline constexpr winrt::guid
+    winrt::impl::guid_v<ABI::Windows::Graphics::Effects::IGraphicsEffectD2D1Interop>{
+        0x2FC57384, 0xA068, 0x44D7, {0xA3, 0x31, 0x30, 0x98, 0x2F, 0xCF, 0x71, 0x77}};
 
 ////////////////////////////////////////////////////////////////////////////////
 // CompositeEffect.h
-struct CompositeEffect : winrt::implements<CompositeEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource, awge::IGraphicsEffectD2D1Interop>
-{
-public:
+struct CompositeEffect
+    : winrt::implements<CompositeEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+   public:
     // IGraphicsEffectD2D1Interop
     HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
+    HRESULT STDMETHODCALLTYPE
+    GetNamedPropertyMapping(LPCWSTR name, UINT* index,
+                            awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
     HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index,
+                                        awge::IGraphicsEffectSource** source) noexcept override;
     HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override;
 
     // IGraphicsEffect
@@ -3194,16 +3095,15 @@ public:
 
     std::vector<wge::IGraphicsEffectSource> Sources;
     D2D1_COMPOSITE_MODE Mode = D2D1_COMPOSITE_MODE_SOURCE_OVER;
-private:
+
+   private:
     winrt::hstring m_name = L"CompositeEffect";
 };
 
 ////////////////////////////////////////////////////////////////////////////////
 // CompositeEffect.cpp
-HRESULT CompositeEffect::GetEffectId(GUID* id) noexcept
-{
-    if (id == nullptr) [[unlikely]]
-    {
+HRESULT CompositeEffect::GetEffectId(GUID* id) noexcept {
+    if (id == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3211,16 +3111,14 @@ HRESULT CompositeEffect::GetEffectId(GUID* id) noexcept
     return S_OK;
 }
 
-HRESULT CompositeEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept
-{
-    if (index == nullptr || mapping == nullptr) [[unlikely]]
-    {
+HRESULT CompositeEffect::GetNamedPropertyMapping(
+    LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept {
+    if (index == nullptr || mapping == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
     const std::wstring_view nameView(name);
-    if (nameView == L"Mode")
-    {
+    if (nameView == L"Mode") {
         *index = D2D1_COMPOSITE_PROP_MODE;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
@@ -3230,10 +3128,8 @@ HRESULT CompositeEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge
     return E_INVALIDARG;
 }
 
-HRESULT CompositeEffect::GetPropertyCount(UINT* count) noexcept
-{
-    if (count == nullptr) [[unlikely]]
-    {
+HRESULT CompositeEffect::GetPropertyCount(UINT* count) noexcept {
+    if (count == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3241,17 +3137,18 @@ HRESULT CompositeEffect::GetPropertyCount(UINT* count) noexcept
     return S_OK;
 }
 
-HRESULT CompositeEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept try
-{
-    if (value == nullptr) [[unlikely]]
-    {
+HRESULT CompositeEffect::GetProperty(
+    UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept
+    try {
+    if (value == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
-    switch (index)
-    {
+    switch (index) {
         case D2D1_COMPOSITE_PROP_MODE:
-            *value = wf::PropertyValue::CreateUInt32((UINT32)Mode).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateUInt32((UINT32)Mode)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         default:
@@ -3259,31 +3156,23 @@ HRESULT CompositeEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windo
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     return winrt::to_hresult();
 }
 
-HRESULT CompositeEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept try
-{
-    if (source == nullptr) [[unlikely]]
-    {
+HRESULT CompositeEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept try {
+    if (source == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
     winrt::copy_to_abi(Sources.at(index), *reinterpret_cast<void**>(source));
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     return winrt::to_hresult();
 }
 
-HRESULT CompositeEffect::GetSourceCount(UINT* count) noexcept
-{
-    if (count == nullptr) [[unlikely]]
-    {
+HRESULT CompositeEffect::GetSourceCount(UINT* count) noexcept {
+    if (count == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3291,27 +3180,31 @@ HRESULT CompositeEffect::GetSourceCount(UINT* count) noexcept
     return S_OK;
 }
 
-winrt::hstring CompositeEffect::Name()
-{
+winrt::hstring CompositeEffect::Name() {
     return m_name;
 }
 
-void CompositeEffect::Name(winrt::hstring name)
-{
+void CompositeEffect::Name(winrt::hstring name) {
     m_name = name;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // FloodEffect.h
-struct FloodEffect : winrt::implements<FloodEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource, awge::IGraphicsEffectD2D1Interop>
-{
-public:
+struct FloodEffect
+    : winrt::implements<FloodEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+   public:
     // IGraphicsEffectD2D1Interop
     HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
+    HRESULT STDMETHODCALLTYPE
+    GetNamedPropertyMapping(LPCWSTR name, UINT* index,
+                            awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
     HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index,
+                                        awge::IGraphicsEffectSource** source) noexcept override;
     HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override;
 
     // IGraphicsEffect
@@ -3319,16 +3212,15 @@ public:
     void Name(winrt::hstring name);
 
     winrt::Windows::UI::Color Color{};
-private:
+
+   private:
     winrt::hstring m_name = L"FloodEffect";
 };
 
 ////////////////////////////////////////////////////////////////////////////////
 // FloodEffect.cpp
-HRESULT FloodEffect::GetEffectId(GUID* id) noexcept
-{
-    if (id == nullptr) [[unlikely]]
-    {
+HRESULT FloodEffect::GetEffectId(GUID* id) noexcept {
+    if (id == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3336,16 +3228,14 @@ HRESULT FloodEffect::GetEffectId(GUID* id) noexcept
     return S_OK;
 }
 
-HRESULT FloodEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept
-{
-    if (index == nullptr || mapping == nullptr) [[unlikely]]
-    {
+HRESULT FloodEffect::GetNamedPropertyMapping(
+    LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept {
+    if (index == nullptr || mapping == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
     const std::wstring_view nameView(name);
-    if (nameView == L"Color")
-    {
+    if (nameView == L"Color") {
         *index = D2D1_FLOOD_PROP_COLOR;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
@@ -3355,10 +3245,8 @@ HRESULT FloodEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GR
     return E_INVALIDARG;
 }
 
-HRESULT FloodEffect::GetPropertyCount(UINT* count) noexcept
-{
-    if (count == nullptr) [[unlikely]]
-    {
+HRESULT FloodEffect::GetPropertyCount(UINT* count) noexcept {
+    if (count == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3366,22 +3254,23 @@ HRESULT FloodEffect::GetPropertyCount(UINT* count) noexcept
     return S_OK;
 }
 
-HRESULT FloodEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept try
-{
-    if (value == nullptr) [[unlikely]]
-    {
+HRESULT FloodEffect::GetProperty(
+    UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept
+    try {
+    if (value == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
-    switch (index)
-    {
+    switch (index) {
         case D2D1_FLOOD_PROP_COLOR:
             *value = wf::PropertyValue::CreateSingleArray({
-                Color.R / 255.0f,
-                Color.G / 255.0f,
-                Color.B / 255.0f,
-                Color.A / 255.0f,
-            }).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+                                                              Color.R / 255.0f,
+                                                              Color.G / 255.0f,
+                                                              Color.B / 255.0f,
+                                                              Color.A / 255.0f,
+                                                          })
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         default:
@@ -3389,26 +3278,20 @@ HRESULT FloodEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     return winrt::to_hresult();
 }
 
-HRESULT FloodEffect::GetSource(UINT, awge::IGraphicsEffectSource** source) noexcept
-{
-    if (source == nullptr) [[unlikely]]
-    {
+HRESULT FloodEffect::GetSource(UINT, awge::IGraphicsEffectSource** source) noexcept {
+    if (source == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
     return E_BOUNDS;
 }
 
-HRESULT FloodEffect::GetSourceCount(UINT* count) noexcept
-{
-    if (count == nullptr) [[unlikely]]
-    {
+HRESULT FloodEffect::GetSourceCount(UINT* count) noexcept {
+    if (count == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3416,27 +3299,31 @@ HRESULT FloodEffect::GetSourceCount(UINT* count) noexcept
     return S_OK;
 }
 
-winrt::hstring FloodEffect::Name()
-{
+winrt::hstring FloodEffect::Name() {
     return m_name;
 }
 
-void FloodEffect::Name(winrt::hstring name)
-{
+void FloodEffect::Name(winrt::hstring name) {
     m_name = name;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // BorderEffect.h
-struct BorderEffect : winrt::implements<BorderEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource, awge::IGraphicsEffectD2D1Interop>
-{
-public:
+struct BorderEffect
+    : winrt::implements<BorderEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+   public:
     // IGraphicsEffectD2D1Interop
     HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
+    HRESULT STDMETHODCALLTYPE
+    GetNamedPropertyMapping(LPCWSTR name, UINT* index,
+                            awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
     HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index,
+                                        awge::IGraphicsEffectSource** source) noexcept override;
     HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override;
 
     // IGraphicsEffect
@@ -3446,16 +3333,15 @@ public:
     wge::IGraphicsEffectSource Source{nullptr};
     D2D1_BORDER_EDGE_MODE ExtendX = D2D1_BORDER_EDGE_MODE_WRAP;
     D2D1_BORDER_EDGE_MODE ExtendY = D2D1_BORDER_EDGE_MODE_WRAP;
-private:
+
+   private:
     winrt::hstring m_name = L"BorderEffect";
 };
 
 ////////////////////////////////////////////////////////////////////////////////
 // BorderEffect.cpp
-HRESULT BorderEffect::GetEffectId(GUID* id) noexcept
-{
-    if (!id)
-    {
+HRESULT BorderEffect::GetEffectId(GUID* id) noexcept {
+    if (!id) {
         return E_INVALIDARG;
     }
 
@@ -3463,24 +3349,21 @@ HRESULT BorderEffect::GetEffectId(GUID* id) noexcept
     return S_OK;
 }
 
-HRESULT BorderEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept
-{
-    if (!index || !mapping)
-    {
+HRESULT BorderEffect::GetNamedPropertyMapping(
+    LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept {
+    if (!index || !mapping) {
         return E_INVALIDARG;
     }
 
     const std::wstring_view nameView(name);
-    if (nameView == L"ExtendX")
-    {
+    if (nameView == L"ExtendX") {
         *index = D2D1_BORDER_PROP_EDGE_MODE_X;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
         return S_OK;
     }
 
-    if (nameView == L"ExtendY")
-    {
+    if (nameView == L"ExtendY") {
         *index = D2D1_BORDER_PROP_EDGE_MODE_Y;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
@@ -3490,10 +3373,8 @@ HRESULT BorderEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::G
     return E_INVALIDARG;
 }
 
-HRESULT BorderEffect::GetPropertyCount(UINT* count) noexcept
-{
-    if (!count)
-    {
+HRESULT BorderEffect::GetPropertyCount(UINT* count) noexcept {
+    if (!count) {
         return E_INVALIDARG;
     }
 
@@ -3501,21 +3382,24 @@ HRESULT BorderEffect::GetPropertyCount(UINT* count) noexcept
     return S_OK;
 }
 
-HRESULT BorderEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept try
-{
-    if (!value)
-    {
+HRESULT BorderEffect::GetProperty(
+    UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept
+    try {
+    if (!value) {
         return E_INVALIDARG;
     }
 
-    switch (index)
-    {
+    switch (index) {
         case D2D1_BORDER_PROP_EDGE_MODE_X:
-            *value = wf::PropertyValue::CreateUInt32((UINT32)ExtendX).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateUInt32((UINT32)ExtendX)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         case D2D1_BORDER_PROP_EDGE_MODE_Y:
-            *value = wf::PropertyValue::CreateUInt32((UINT32)ExtendY).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateUInt32((UINT32)ExtendY)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         default:
@@ -3523,21 +3407,16 @@ HRESULT BorderEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows:
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     return winrt::to_hresult();
 }
 
-HRESULT BorderEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept
-{
-    if (!source)
-    {
+HRESULT BorderEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept {
+    if (!source) {
         return E_INVALIDARG;
     }
 
-    if (index == 0 && Source)
-    {
+    if (index == 0 && Source) {
         winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
         return S_OK;
     }
@@ -3545,10 +3424,8 @@ HRESULT BorderEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source
     return E_BOUNDS;
 }
 
-HRESULT BorderEffect::GetSourceCount(UINT* count) noexcept
-{
-    if (!count)
-    {
+HRESULT BorderEffect::GetSourceCount(UINT* count) noexcept {
+    if (!count) {
         return E_INVALIDARG;
     }
 
@@ -3556,27 +3433,31 @@ HRESULT BorderEffect::GetSourceCount(UINT* count) noexcept
     return S_OK;
 }
 
-winrt::hstring BorderEffect::Name()
-{
+winrt::hstring BorderEffect::Name() {
     return m_name;
 }
 
-void BorderEffect::Name(winrt::hstring name)
-{
+void BorderEffect::Name(winrt::hstring name) {
     m_name = name;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // GaussianBlurEffect.h
-struct GaussianBlurEffect : winrt::implements<GaussianBlurEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource, awge::IGraphicsEffectD2D1Interop>
-{
-public:
+struct GaussianBlurEffect
+    : winrt::implements<GaussianBlurEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+   public:
     // IGraphicsEffectD2D1Interop
     HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
+    HRESULT STDMETHODCALLTYPE
+    GetNamedPropertyMapping(LPCWSTR name, UINT* index,
+                            awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
     HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index,
+                                        awge::IGraphicsEffectSource** source) noexcept override;
     HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override;
 
     // IGraphicsEffect
@@ -3588,16 +3469,15 @@ public:
     float BlurAmount = 3.0f;
     MY_D2D1_GAUSSIANBLUR_OPTIMIZATION Optimization = MY_D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED;
     D2D1_BORDER_MODE BorderMode = D2D1_BORDER_MODE_SOFT;
-private:
+
+   private:
     winrt::hstring m_name = L"GaussianBlurEffect";
 };
 
 ////////////////////////////////////////////////////////////////////////////////
 // GaussianBlurEffect.cpp
-HRESULT GaussianBlurEffect::GetEffectId(GUID* id) noexcept
-{
-    if (id == nullptr) [[unlikely]]
-    {
+HRESULT GaussianBlurEffect::GetEffectId(GUID* id) noexcept {
+    if (id == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3605,30 +3485,24 @@ HRESULT GaussianBlurEffect::GetEffectId(GUID* id) noexcept
     return S_OK;
 }
 
-HRESULT GaussianBlurEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept
-{
-    if (index == nullptr || mapping == nullptr) [[unlikely]]
-    {
+HRESULT GaussianBlurEffect::GetNamedPropertyMapping(
+    LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept {
+    if (index == nullptr || mapping == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
     const std::wstring_view nameView(name);
-    if (nameView == L"BlurAmount")
-    {
+    if (nameView == L"BlurAmount") {
         *index = D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
         return S_OK;
-    }
-    else if (nameView == L"Optimization")
-    {
+    } else if (nameView == L"Optimization") {
         *index = D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
         return S_OK;
-    }
-    else if (nameView == L"BorderMode")
-    {
+    } else if (nameView == L"BorderMode") {
         *index = D2D1_GAUSSIANBLUR_PROP_BORDER_MODE;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
@@ -3638,10 +3512,8 @@ HRESULT GaussianBlurEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, a
     return E_INVALIDARG;
 }
 
-HRESULT GaussianBlurEffect::GetPropertyCount(UINT* count) noexcept
-{
-    if (count == nullptr) [[unlikely]]
-    {
+HRESULT GaussianBlurEffect::GetPropertyCount(UINT* count) noexcept {
+    if (count == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3649,25 +3521,30 @@ HRESULT GaussianBlurEffect::GetPropertyCount(UINT* count) noexcept
     return S_OK;
 }
 
-HRESULT GaussianBlurEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept try
-{
-    if (value == nullptr) [[unlikely]]
-    {
+HRESULT GaussianBlurEffect::GetProperty(
+    UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept
+    try {
+    if (value == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
-    switch (index)
-    {
+    switch (index) {
         case D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION:
-            *value = wf::PropertyValue::CreateSingle(BlurAmount).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateSingle(BlurAmount)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         case D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION:
-            *value = wf::PropertyValue::CreateUInt32((UINT32)Optimization).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateUInt32((UINT32)Optimization)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         case D2D1_GAUSSIANBLUR_PROP_BORDER_MODE:
-            *value = wf::PropertyValue::CreateUInt32((UINT32)BorderMode).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateUInt32((UINT32)BorderMode)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         default:
@@ -3675,34 +3552,25 @@ HRESULT GaussianBlurEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Wi
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     return winrt::to_hresult();
 }
 
-HRESULT GaussianBlurEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept
-{
-    if (source == nullptr) [[unlikely]]
-    {
+HRESULT GaussianBlurEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept {
+    if (source == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
-    if (index == 0)
-    {
+    if (index == 0) {
         winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
         return S_OK;
-    }
-    else
-    {
+    } else {
         return E_BOUNDS;
     }
 }
 
-HRESULT GaussianBlurEffect::GetSourceCount(UINT* count) noexcept
-{
-    if (count == nullptr) [[unlikely]]
-    {
+HRESULT GaussianBlurEffect::GetSourceCount(UINT* count) noexcept {
+    if (count == nullptr) [[unlikely]] {
         return E_INVALIDARG;
     }
 
@@ -3710,27 +3578,31 @@ HRESULT GaussianBlurEffect::GetSourceCount(UINT* count) noexcept
     return S_OK;
 }
 
-winrt::hstring GaussianBlurEffect::Name()
-{
+winrt::hstring GaussianBlurEffect::Name() {
     return m_name;
 }
 
-void GaussianBlurEffect::Name(winrt::hstring name)
-{
+void GaussianBlurEffect::Name(winrt::hstring name) {
     m_name = name;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // ColorMatrixEffect.h
-struct ColorMatrixEffect : winrt::implements<ColorMatrixEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource, awge::IGraphicsEffectD2D1Interop>
-{
-public:
+struct ColorMatrixEffect
+    : winrt::implements<ColorMatrixEffect, wge::IGraphicsEffect, wge::IGraphicsEffectSource,
+                        awge::IGraphicsEffectD2D1Interop> {
+   public:
     // IGraphicsEffectD2D1Interop
     HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
+    HRESULT STDMETHODCALLTYPE
+    GetNamedPropertyMapping(LPCWSTR name, UINT* index,
+                            awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept override;
     HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
-    HRESULT STDMETHODCALLTYPE GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetProperty(
+        UINT index,
+        winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept override;
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index,
+                                        awge::IGraphicsEffectSource** source) noexcept override;
     HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) noexcept override;
 
     // IGraphicsEffect
@@ -3741,25 +3613,20 @@ public:
 
     // D2D1_MATRIX_5X4_F: 5 rows x 4 columns (20 floats), initialized to identity.
     float Matrix[20] = {
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1,
-        0, 0, 0, 0,
+        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0,
     };
 
     uint32_t AlphaMode = D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED;
     bool ClampOutput = false;
-private:
+
+   private:
     winrt::hstring m_name = L"ColorMatrixEffect";
 };
 
 ////////////////////////////////////////////////////////////////////////////////
 // ColorMatrixEffect.cpp
-HRESULT ColorMatrixEffect::GetEffectId(GUID* id) noexcept
-{
-    if (!id)
-    {
+HRESULT ColorMatrixEffect::GetEffectId(GUID* id) noexcept {
+    if (!id) {
         return E_INVALIDARG;
     }
 
@@ -3767,32 +3634,28 @@ HRESULT ColorMatrixEffect::GetEffectId(GUID* id) noexcept
     return S_OK;
 }
 
-HRESULT ColorMatrixEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept
-{
-    if (!index || !mapping)
-    {
+HRESULT ColorMatrixEffect::GetNamedPropertyMapping(
+    LPCWSTR name, UINT* index, awge::GRAPHICS_EFFECT_PROPERTY_MAPPING* mapping) noexcept {
+    if (!index || !mapping) {
         return E_INVALIDARG;
     }
 
     const std::wstring_view nameView(name);
-    if (nameView == L"ColorMatrix")
-    {
+    if (nameView == L"ColorMatrix") {
         *index = D2D1_COLORMATRIX_PROP_COLOR_MATRIX;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
         return S_OK;
     }
 
-    if (nameView == L"AlphaMode")
-    {
+    if (nameView == L"AlphaMode") {
         *index = D2D1_COLORMATRIX_PROP_ALPHA_MODE;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
         return S_OK;
     }
 
-    if (nameView == L"ClampOutput")
-    {
+    if (nameView == L"ClampOutput") {
         *index = D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT;
         *mapping = awge::GRAPHICS_EFFECT_PROPERTY_MAPPING_DIRECT;
 
@@ -3802,10 +3665,8 @@ HRESULT ColorMatrixEffect::GetNamedPropertyMapping(LPCWSTR name, UINT* index, aw
     return E_INVALIDARG;
 }
 
-HRESULT ColorMatrixEffect::GetPropertyCount(UINT* count) noexcept
-{
-    if (!count)
-    {
+HRESULT ColorMatrixEffect::GetPropertyCount(UINT* count) noexcept {
+    if (!count) {
         return E_INVALIDARG;
     }
 
@@ -3813,27 +3674,31 @@ HRESULT ColorMatrixEffect::GetPropertyCount(UINT* count) noexcept
     return S_OK;
 }
 
-HRESULT ColorMatrixEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept try
-{
-    if (!value)
-    {
+HRESULT ColorMatrixEffect::GetProperty(
+    UINT index, winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>** value) noexcept
+    try {
+    if (!value) {
         return E_INVALIDARG;
     }
 
-    switch (index)
-    {
+    switch (index) {
         case D2D1_COLORMATRIX_PROP_COLOR_MATRIX:
             *value = wf::PropertyValue::CreateSingleArray(
-                winrt::array_view<const float>(Matrix, Matrix + 20)
-            ).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+                         winrt::array_view<const float>(Matrix, Matrix + 20))
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         case D2D1_COLORMATRIX_PROP_ALPHA_MODE:
-            *value = wf::PropertyValue::CreateUInt32(AlphaMode).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateUInt32(AlphaMode)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         case D2D1_COLORMATRIX_PROP_CLAMP_OUTPUT:
-            *value = wf::PropertyValue::CreateBoolean(ClampOutput).as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>().detach();
+            *value = wf::PropertyValue::CreateBoolean(ClampOutput)
+                         .as<winrt::impl::abi_t<winrt::Windows::Foundation::IPropertyValue>>()
+                         .detach();
             break;
 
         default:
@@ -3841,21 +3706,16 @@ HRESULT ColorMatrixEffect::GetProperty(UINT index, winrt::impl::abi_t<winrt::Win
     }
 
     return S_OK;
-}
-catch (...)
-{
+} catch (...) {
     return winrt::to_hresult();
 }
 
-HRESULT ColorMatrixEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept
-{
-    if (!source)
-    {
+HRESULT ColorMatrixEffect::GetSource(UINT index, awge::IGraphicsEffectSource** source) noexcept {
+    if (!source) {
         return E_INVALIDARG;
     }
 
-    if (index == 0 && Source)
-    {
+    if (index == 0 && Source) {
         winrt::copy_to_abi(Source, *reinterpret_cast<void**>(source));
         return S_OK;
     }
@@ -3863,10 +3723,8 @@ HRESULT ColorMatrixEffect::GetSource(UINT index, awge::IGraphicsEffectSource** s
     return E_BOUNDS;
 }
 
-HRESULT ColorMatrixEffect::GetSourceCount(UINT* count) noexcept
-{
-    if (!count)
-    {
+HRESULT ColorMatrixEffect::GetSourceCount(UINT* count) noexcept {
+    if (!count) {
         return E_INVALIDARG;
     }
 
@@ -3874,49 +3732,39 @@ HRESULT ColorMatrixEffect::GetSourceCount(UINT* count) noexcept
     return S_OK;
 }
 
-winrt::hstring ColorMatrixEffect::Name()
-{
+winrt::hstring ColorMatrixEffect::Name() {
     return m_name;
 }
 
-void ColorMatrixEffect::Name(winrt::hstring name)
-{
+void ColorMatrixEffect::Name(winrt::hstring name) {
     m_name = name;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // XamlBlurBrush.cpp
-XamlBlurBrush::XamlBlurBrush(UIElement element,
-                             float blurAmount,
-                             winrt::Windows::UI::Color tint,
+XamlBlurBrush::XamlBlurBrush(UIElement element, float blurAmount, winrt::Windows::UI::Color tint,
                              std::optional<uint8_t> tintOpacity,
                              winrt::hstring tintThemeResourceKey,
                              std::optional<float> tintLuminosityOpacity,
-                             std::optional<float> tintSaturation,
-                             std::optional<float> noiseOpacity,
+                             std::optional<float> tintSaturation, std::optional<float> noiseOpacity,
                              std::optional<float> noiseDensity,
                              std::optional<winrt::Windows::UI::Color> fallbackColor,
-                             winrt::hstring fallbackThemeResourceKey) :
-    m_compositor(wuxh::ElementCompositionPreview::GetElementVisual(element)
-                     .Compositor()),
-    m_blurAmount(blurAmount),
-    m_tint(tint),
-    m_tintOpacity(tintOpacity),
-    m_tintThemeResourceKey(std::move(tintThemeResourceKey)),
-    m_tintLuminosityOpacity(tintLuminosityOpacity),
-    m_tintSaturation(tintSaturation),
-    m_noiseOpacity(noiseOpacity),
-    m_noiseDensity(noiseDensity),
-    m_fallbackColor(fallbackColor),
-    m_fallbackThemeResourceKey(std::move(fallbackThemeResourceKey))
-{
+                             winrt::hstring fallbackThemeResourceKey)
+    : m_compositor(wuxh::ElementCompositionPreview::GetElementVisual(element).Compositor()),
+      m_blurAmount(blurAmount),
+      m_tint(tint),
+      m_tintOpacity(tintOpacity),
+      m_tintThemeResourceKey(std::move(tintThemeResourceKey)),
+      m_tintLuminosityOpacity(tintLuminosityOpacity),
+      m_tintSaturation(tintSaturation),
+      m_noiseOpacity(noiseOpacity),
+      m_noiseDensity(noiseDensity),
+      m_fallbackColor(fallbackColor),
+      m_fallbackThemeResourceKey(std::move(fallbackThemeResourceKey)) {
     auto fe = element.try_as<FrameworkElement>();
 
-    auto createProxy = [&](winrt::hstring const& themeResourceKey)
-        -> Media::SolidColorBrush
-    {
-        if (!fe)
-        {
+    auto createProxy = [&](winrt::hstring const& themeResourceKey) -> Media::SolidColorBrush {
+        if (!fe) {
             return nullptr;
         }
         std::wstring xaml =
@@ -3925,13 +3773,9 @@ XamlBlurBrush::XamlBlurBrush(UIElement element,
             L"presentation\""
             L" Color=\"{ThemeResource " +
             std::wstring(themeResourceKey) + L"}\"/>";
-        try
-        {
-            return Markup::XamlReader::Load(winrt::hstring(xaml))
-                .try_as<Media::SolidColorBrush>();
-        }
-        catch (winrt::hresult_error const& ex)
-        {
+        try {
+            return Markup::XamlReader::Load(winrt::hstring(xaml)).try_as<Media::SolidColorBrush>();
+        } catch (winrt::hresult_error const& ex) {
             Wh_Log(L"Failed to create proxy brush: %08X", ex.code());
             return nullptr;
         }
@@ -3939,31 +3783,21 @@ XamlBlurBrush::XamlBlurBrush(UIElement element,
 
     static std::atomic<uint64_t> s_proxyCounter{0};
 
-    if (!m_tintThemeResourceKey.empty())
-    {
-        if (auto proxyBrush = createProxy(m_tintThemeResourceKey))
-        {
-            auto proxyKey = winrt::hstring(
-                L"__WhBlurProxy_" +
-                std::to_wstring(++s_proxyCounter));
-            fe.Resources().Insert(
-                winrt::box_value(proxyKey), proxyBrush);
+    if (!m_tintThemeResourceKey.empty()) {
+        if (auto proxyBrush = createProxy(m_tintThemeResourceKey)) {
+            auto proxyKey = winrt::hstring(L"__WhBlurProxy_" + std::to_wstring(++s_proxyCounter));
+            fe.Resources().Insert(winrt::box_value(proxyKey), proxyBrush);
             m_proxyBrush = proxyBrush;
             m_weakProxyElement = winrt::make_weak(fe);
             m_proxyKey = proxyKey;
-            Wh_Log(L"Tint proxy brush for %s inserted with key %s",
-                   m_tintThemeResourceKey.c_str(),
+            Wh_Log(L"Tint proxy brush for %s inserted with key %s", m_tintThemeResourceKey.c_str(),
                    proxyKey.c_str());
         }
 
-        if (m_proxyBrush)
-        {
+        if (m_proxyBrush) {
             m_proxyBrush.RegisterPropertyChangedCallback(
-                Media::SolidColorBrush::ColorProperty(),
-                [weakThis = get_weak()](auto&&, auto&&)
-                {
-                    if (auto self = weakThis.get())
-                    {
+                Media::SolidColorBrush::ColorProperty(), [weakThis = get_weak()](auto&&, auto&&) {
+                    if (auto self = weakThis.get()) {
                         Wh_Log(L"Tint theme color changed");
                         self->RefreshBrush();
                     }
@@ -3971,34 +3805,24 @@ XamlBlurBrush::XamlBlurBrush(UIElement element,
         }
     }
 
-    if (!m_fallbackThemeResourceKey.empty())
-    {
-        if (auto proxyBrush = createProxy(m_fallbackThemeResourceKey))
-        {
-            auto proxyKey = winrt::hstring(
-                L"__WhBlurFallbackProxy_" +
-                std::to_wstring(++s_proxyCounter));
-            fe.Resources().Insert(
-                winrt::box_value(proxyKey), proxyBrush);
+    if (!m_fallbackThemeResourceKey.empty()) {
+        if (auto proxyBrush = createProxy(m_fallbackThemeResourceKey)) {
+            auto proxyKey =
+                winrt::hstring(L"__WhBlurFallbackProxy_" + std::to_wstring(++s_proxyCounter));
+            fe.Resources().Insert(winrt::box_value(proxyKey), proxyBrush);
             m_fallbackProxyBrush = proxyBrush;
-            if (!m_weakProxyElement.get())
-            {
+            if (!m_weakProxyElement.get()) {
                 m_weakProxyElement = winrt::make_weak(fe);
             }
             m_fallbackProxyKey = proxyKey;
             Wh_Log(L"Fallback proxy brush for %s inserted with key %s",
-                   m_fallbackThemeResourceKey.c_str(),
-                   proxyKey.c_str());
+                   m_fallbackThemeResourceKey.c_str(), proxyKey.c_str());
         }
 
-        if (m_fallbackProxyBrush)
-        {
+        if (m_fallbackProxyBrush) {
             m_fallbackProxyBrush.RegisterPropertyChangedCallback(
-                Media::SolidColorBrush::ColorProperty(),
-                [weakThis = get_weak()](auto&&, auto&&)
-                {
-                    if (auto self = weakThis.get())
-                    {
+                Media::SolidColorBrush::ColorProperty(), [weakThis = get_weak()](auto&&, auto&&) {
+                    if (auto self = weakThis.get()) {
                         Wh_Log(L"Fallback theme color changed");
                         self->RefreshBrush();
                     }
@@ -4006,47 +3830,33 @@ XamlBlurBrush::XamlBlurBrush(UIElement element,
         }
     }
 
-    if (m_fallbackColor || !m_fallbackThemeResourceKey.empty())
-    {
-        m_dispatcher =
-            winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+    if (m_fallbackColor || !m_fallbackThemeResourceKey.empty()) {
+        m_dispatcher = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
 
-        try
-        {
+        try {
             m_uiSettings = winrt::Windows::UI::ViewManagement::UISettings();
             auto dispatcher = m_dispatcher;
-            m_advancedEffectsEnabledChangedToken =
-                m_uiSettings.AdvancedEffectsEnabledChanged(
-                    [weakThis = get_weak(), dispatcher](auto&&, auto&&)
-                    {
-                        dispatcher.TryEnqueue([weakThis]
-                        {
-                            if (auto self = weakThis.get())
-                            {
-                                Wh_Log(L"AdvancedEffectsEnabled changed");
+            m_advancedEffectsEnabledChangedToken = m_uiSettings.AdvancedEffectsEnabledChanged(
+                [weakThis = get_weak(), dispatcher](auto&&, auto&&) {
+                    dispatcher.TryEnqueue([weakThis] {
+                        if (auto self = weakThis.get()) {
+                            Wh_Log(L"AdvancedEffectsEnabled changed");
+                            self->RefreshBrush();
+                        }
+                    });
+                });
+            m_energySaverStatusChangedToken =
+                winrt::Windows::System::Power::PowerManager::EnergySaverStatusChanged(
+                    [weakThis = get_weak(), dispatcher](auto&&, auto&&) {
+                        dispatcher.TryEnqueue([weakThis] {
+                            if (auto self = weakThis.get()) {
+                                Wh_Log(L"EnergySaverStatus changed");
                                 self->RefreshBrush();
                             }
                         });
                     });
-            m_energySaverStatusChangedToken =
-                winrt::Windows::System::Power::PowerManager::
-                    EnergySaverStatusChanged(
-                        [weakThis = get_weak(), dispatcher](auto&&, auto&&)
-                        {
-                            dispatcher.TryEnqueue([weakThis]
-                            {
-                                if (auto self = weakThis.get())
-                                {
-                                    Wh_Log(L"EnergySaverStatus changed");
-                                    self->RefreshBrush();
-                                }
-                            });
-                        });
-        }
-        catch (winrt::hresult_error const& ex)
-        {
-            Wh_Log(L"Failed to register fallback state listeners: %08X",
-                   ex.code());
+        } catch (winrt::hresult_error const& ex) {
+            Wh_Log(L"Failed to register fallback state listeners: %08X", ex.code());
         }
 
         // Watch HKLM\SYSTEM\CurrentControlSet\Control\Power for changes to
@@ -4056,73 +3866,52 @@ XamlBlurBrush::XamlBlurBrush(UIElement element,
         // "Always use energy saver" setting; the registry value is the only
         // signal that updates in that case. The wait callback re-arms the
         // notification and posts a brush refresh on the UI thread.
-        LONG regStatus = RegOpenKeyExW(
-            HKEY_LOCAL_MACHINE,
-            L"SYSTEM\\CurrentControlSet\\Control\\Power", 0, KEY_NOTIFY,
-            &m_powerKey);
-        if (regStatus == ERROR_SUCCESS)
-        {
+        LONG regStatus =
+            RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Power", 0,
+                          KEY_NOTIFY, &m_powerKey);
+        if (regStatus == ERROR_SUCCESS) {
             m_regNotifyEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            if (m_regNotifyEvent)
-            {
-                regStatus = RegNotifyChangeKeyValue(m_powerKey, FALSE,
-                                                   REG_NOTIFY_CHANGE_LAST_SET,
-                                                   m_regNotifyEvent, TRUE);
-                if (regStatus == ERROR_SUCCESS)
-                {
-                    if (!RegisterWaitForSingleObject(
-                            &m_regWaitHandle, m_regNotifyEvent,
-                            OnEnergySaverRegistryChanged, this, INFINITE,
-                            WT_EXECUTEINWAITTHREAD))
-                    {
-                        Wh_Log(L"RegisterWaitForSingleObject failed: %lu",
-                               GetLastError());
+            if (m_regNotifyEvent) {
+                regStatus = RegNotifyChangeKeyValue(m_powerKey, FALSE, REG_NOTIFY_CHANGE_LAST_SET,
+                                                    m_regNotifyEvent, TRUE);
+                if (regStatus == ERROR_SUCCESS) {
+                    if (!RegisterWaitForSingleObject(&m_regWaitHandle, m_regNotifyEvent,
+                                                     OnEnergySaverRegistryChanged, this, INFINITE,
+                                                     WT_EXECUTEINWAITTHREAD)) {
+                        Wh_Log(L"RegisterWaitForSingleObject failed: %lu", GetLastError());
                         m_regWaitHandle = nullptr;
                     }
-                }
-                else
-                {
+                } else {
                     Wh_Log(L"RegNotifyChangeKeyValue failed: %ld", regStatus);
                     CloseHandle(m_regNotifyEvent);
                     m_regNotifyEvent = nullptr;
                     RegCloseKey(m_powerKey);
                     m_powerKey = nullptr;
                 }
-            }
-            else
-            {
+            } else {
                 Wh_Log(L"CreateEvent failed: %lu", GetLastError());
                 RegCloseKey(m_powerKey);
                 m_powerKey = nullptr;
             }
-        }
-        else
-        {
+        } else {
             Wh_Log(L"RegOpenKeyEx for Power key failed: %ld", regStatus);
         }
     }
 }
 
-void CALLBACK XamlBlurBrush::OnEnergySaverRegistryChanged(PVOID context,
-                                                          BOOLEAN)
-{
+void CALLBACK XamlBlurBrush::OnEnergySaverRegistryChanged(PVOID context, BOOLEAN) {
     auto* self = static_cast<XamlBlurBrush*>(context);
 
     // Re-arm before dispatching so a rapid second change isn't dropped.
-    if (self->m_powerKey && self->m_regNotifyEvent)
-    {
-        RegNotifyChangeKeyValue(self->m_powerKey, FALSE,
-                                REG_NOTIFY_CHANGE_LAST_SET,
+    if (self->m_powerKey && self->m_regNotifyEvent) {
+        RegNotifyChangeKeyValue(self->m_powerKey, FALSE, REG_NOTIFY_CHANGE_LAST_SET,
                                 self->m_regNotifyEvent, TRUE);
     }
 
-    if (self->m_dispatcher)
-    {
+    if (self->m_dispatcher) {
         auto weakThis = self->get_weak();
-        self->m_dispatcher.TryEnqueue([weakThis]
-        {
-            if (auto strongThis = weakThis.get())
-            {
+        self->m_dispatcher.TryEnqueue([weakThis] {
+            if (auto strongThis = weakThis.get()) {
                 Wh_Log(L"Power registry key changed, refreshing brush");
                 strongThis->RefreshBrush();
             }
@@ -4130,93 +3919,68 @@ void CALLBACK XamlBlurBrush::OnEnergySaverRegistryChanged(PVOID context,
     }
 }
 
-XamlBlurBrush::~XamlBlurBrush()
-{
+XamlBlurBrush::~XamlBlurBrush() {
     // Tear down the registry watch first so no more callbacks can fire while
     // we close the underlying handles.
-    if (m_regWaitHandle)
-    {
+    if (m_regWaitHandle) {
         UnregisterWaitEx(m_regWaitHandle, INVALID_HANDLE_VALUE);
         m_regWaitHandle = nullptr;
     }
-    if (m_regNotifyEvent)
-    {
+    if (m_regNotifyEvent) {
         CloseHandle(m_regNotifyEvent);
         m_regNotifyEvent = nullptr;
     }
-    if (m_powerKey)
-    {
+    if (m_powerKey) {
         RegCloseKey(m_powerKey);
         m_powerKey = nullptr;
     }
 
-    if (m_uiSettings && m_advancedEffectsEnabledChangedToken.value)
-    {
-        try
-        {
-            m_uiSettings.AdvancedEffectsEnabledChanged(
-                m_advancedEffectsEnabledChangedToken);
-        }
-        catch (...)
-        {
+    if (m_uiSettings && m_advancedEffectsEnabledChangedToken.value) {
+        try {
+            m_uiSettings.AdvancedEffectsEnabledChanged(m_advancedEffectsEnabledChangedToken);
+        } catch (...) {
             Wh_Log(L"Error %08X", winrt::to_hresult());
         }
     }
 
-    if (m_energySaverStatusChangedToken.value)
-    {
-        try
-        {
-            winrt::Windows::System::Power::PowerManager::
-                EnergySaverStatusChanged(m_energySaverStatusChangedToken);
-        }
-        catch (...)
-        {
+    if (m_energySaverStatusChangedToken.value) {
+        try {
+            winrt::Windows::System::Power::PowerManager::EnergySaverStatusChanged(
+                m_energySaverStatusChangedToken);
+        } catch (...) {
             Wh_Log(L"Error %08X", winrt::to_hresult());
         }
     }
 
-    if (auto element = m_weakProxyElement.get())
-    {
-        try
-        {
-            if (!m_proxyKey.empty())
-            {
+    if (auto element = m_weakProxyElement.get()) {
+        try {
+            if (!m_proxyKey.empty()) {
                 element.Resources().Remove(winrt::box_value(m_proxyKey));
             }
-            if (!m_fallbackProxyKey.empty())
-            {
-                element.Resources().Remove(
-                    winrt::box_value(m_fallbackProxyKey));
+            if (!m_fallbackProxyKey.empty()) {
+                element.Resources().Remove(winrt::box_value(m_fallbackProxyKey));
             }
-        }
-        catch (...)
-        {
+        } catch (...) {
             HRESULT hr = winrt::to_hresult();
             Wh_Log(L"Error %08X", hr);
         }
     }
 }
 
-void XamlBlurBrush::OnConnected()
-{
-    if (!CompositionBrush())
-    {
+void XamlBlurBrush::OnConnected() {
+    if (!CompositionBrush()) {
         RefreshThemeTint();
         RefreshFallbackColor();
 
-        CompositionBrush(ShouldUseFallback() ? CreateFallbackBrush()
-                                             : CreateEffectBrush());
+        CompositionBrush(ShouldUseFallback() ? CreateFallbackBrush() : CreateEffectBrush());
     }
 }
 
-wuc::CompositionBrush XamlBlurBrush::CreateFallbackBrush()
-{
+wuc::CompositionBrush XamlBlurBrush::CreateFallbackBrush() {
     return m_compositor.CreateColorBrush(m_fallbackColor.value_or(m_tint));
 }
 
-wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush()
-{
+wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush() {
     auto backdropBrush = m_compositor.CreateBackdropBrush();
 
     // Rec. 709 luma coefficients, used for saturation and luminosity.
@@ -4233,8 +3997,7 @@ wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush()
     wge::IGraphicsEffectSource topOfStack = *blurEffect;
 
     // 2. Saturation (optional)
-    if (m_tintSaturation && *m_tintSaturation != 1.0f)
-    {
+    if (m_tintSaturation && *m_tintSaturation != 1.0f) {
         float s = std::max(*m_tintSaturation, 0.0f);
         float invS = 1.0f - s;
 
@@ -4243,10 +4006,22 @@ wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush()
 
         // Standard saturation matrix: lerp between luminance and identity.
         auto& m = satMatrix->Matrix;
-        m[0]  = invS * kLumaR + s; m[1]  = invS * kLumaR;     m[2]  = invS * kLumaR;     m[3]  = 0.0f;
-        m[4]  = invS * kLumaG;     m[5]  = invS * kLumaG + s; m[6]  = invS * kLumaG;     m[7]  = 0.0f;
-        m[8]  = invS * kLumaB;     m[9]  = invS * kLumaB;     m[10] = invS * kLumaB + s; m[11] = 0.0f;
-        m[12] = 0.0f;              m[13] = 0.0f;              m[14] = 0.0f;              m[15] = 1.0f;
+        m[0] = invS * kLumaR + s;
+        m[1] = invS * kLumaR;
+        m[2] = invS * kLumaR;
+        m[3] = 0.0f;
+        m[4] = invS * kLumaG;
+        m[5] = invS * kLumaG + s;
+        m[6] = invS * kLumaG;
+        m[7] = 0.0f;
+        m[8] = invS * kLumaB;
+        m[9] = invS * kLumaB;
+        m[10] = invS * kLumaB + s;
+        m[11] = 0.0f;
+        m[12] = 0.0f;
+        m[13] = 0.0f;
+        m[14] = 0.0f;
+        m[15] = 1.0f;
 
         satMatrix->Name(L"SaturationEffect");
         topOfStack = *satMatrix;
@@ -4254,23 +4029,36 @@ wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush()
 
     // 3. Luminosity (optional) - shifts pixel luminance towards the tint's
     // luminance, blended by the opacity factor.
-    if (m_tintLuminosityOpacity && *m_tintLuminosityOpacity > 0.0f)
-    {
+    if (m_tintLuminosityOpacity && *m_tintLuminosityOpacity > 0.0f) {
         float op = std::clamp(*m_tintLuminosityOpacity, 0.0f, 1.0f);
 
-        float tintLum = (m_tint.R / 255.0f) * kLumaR +
-                        (m_tint.G / 255.0f) * kLumaG +
+        float tintLum = (m_tint.R / 255.0f) * kLumaR + (m_tint.G / 255.0f) * kLumaG +
                         (m_tint.B / 255.0f) * kLumaB;
 
         auto lumMatrix = winrt::make_self<ColorMatrixEffect>();
         lumMatrix->Source = topOfStack;
 
         auto& m = lumMatrix->Matrix;
-        m[0]  = 1.0f - (kLumaR * op); m[1]  = -(kLumaR * op);       m[2]  = -(kLumaR * op);       m[3]  = 0.0f;
-        m[4]  = -(kLumaG * op);       m[5]  = 1.0f - (kLumaG * op); m[6]  = -(kLumaG * op);       m[7]  = 0.0f;
-        m[8]  = -(kLumaB * op);       m[9]  = -(kLumaB * op);       m[10] = 1.0f - (kLumaB * op); m[11] = 0.0f;
-        m[12] = 0.0f;                 m[13] = 0.0f;                 m[14] = 0.0f;                 m[15] = 1.0f;
-        m[16] = tintLum * op;         m[17] = tintLum * op;         m[18] = tintLum * op;         m[19] = 0.0f;
+        m[0] = 1.0f - (kLumaR * op);
+        m[1] = -(kLumaR * op);
+        m[2] = -(kLumaR * op);
+        m[3] = 0.0f;
+        m[4] = -(kLumaG * op);
+        m[5] = 1.0f - (kLumaG * op);
+        m[6] = -(kLumaG * op);
+        m[7] = 0.0f;
+        m[8] = -(kLumaB * op);
+        m[9] = -(kLumaB * op);
+        m[10] = 1.0f - (kLumaB * op);
+        m[11] = 0.0f;
+        m[12] = 0.0f;
+        m[13] = 0.0f;
+        m[14] = 0.0f;
+        m[15] = 1.0f;
+        m[16] = tintLum * op;
+        m[17] = tintLum * op;
+        m[18] = tintLum * op;
+        m[19] = 0.0f;
 
         lumMatrix->Name(L"LuminosityBlend");
         topOfStack = *lumMatrix;
@@ -4279,20 +4067,17 @@ wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush()
     // 4. Noise overlay (optional) - procedural tiled noise with adjustable
     // density and opacity.
     wuc::CompositionSurfaceBrush noiseBrush{nullptr};
-    if (m_noiseOpacity && *m_noiseOpacity > 0.0f)
-    {
+    if (m_noiseOpacity && *m_noiseOpacity > 0.0f) {
         float density = m_noiseDensity.value_or(1.0f);
 
         auto stream = CreateNoiseStream(density);
-        auto surface =
-            Media::LoadedImageSurface::StartLoadFromStream(stream);
+        auto surface = Media::LoadedImageSurface::StartLoadFromStream(stream);
         noiseBrush = m_compositor.CreateSurfaceBrush(surface);
         noiseBrush.Stretch(wuc::CompositionStretch::None);
 
         // Tile via border effect (wrap mode).
         auto borderEffect = winrt::make_self<BorderEffect>();
-        borderEffect->Source =
-            wuc::CompositionEffectSourceParameter(L"NoiseSource");
+        borderEffect->Source = wuc::CompositionEffectSourceParameter(L"NoiseSource");
 
         // Scale all channels by opacity for premultiplied blending.
         float nOp = std::clamp(*m_noiseOpacity, 0.0f, 1.0f);
@@ -4331,51 +4116,41 @@ wuc::CompositionBrush XamlBlurBrush::CreateEffectBrush()
     brush.SetSourceParameter(L"backdrop", backdropBrush);
 
     // Bind the noise brush if we created one.
-    if (noiseBrush)
-    {
+    if (noiseBrush) {
         brush.SetSourceParameter(L"NoiseSource", noiseBrush);
     }
 
     return brush;
 }
 
-void XamlBlurBrush::OnDisconnected()
-{
-    if (const auto brush = CompositionBrush())
-    {
+void XamlBlurBrush::OnDisconnected() {
+    if (const auto brush = CompositionBrush()) {
         brush.Close();
         CompositionBrush(nullptr);
     }
 }
 
-void XamlBlurBrush::RefreshThemeTint()
-{
-    if (!m_proxyBrush)
-    {
+void XamlBlurBrush::RefreshThemeTint() {
+    if (!m_proxyBrush) {
         return;
     }
 
     m_tint = m_proxyBrush.Color();
-    if (m_tintOpacity)
-    {
+    if (m_tintOpacity) {
         m_tint.A = *m_tintOpacity;
     }
 }
 
-void XamlBlurBrush::RefreshFallbackColor()
-{
-    if (!m_fallbackProxyBrush)
-    {
+void XamlBlurBrush::RefreshFallbackColor() {
+    if (!m_fallbackProxyBrush) {
         return;
     }
 
     m_fallbackColor = m_fallbackProxyBrush.Color();
 }
 
-bool XamlBlurBrush::ShouldUseFallback() const
-{
-    if (!m_fallbackColor && m_fallbackThemeResourceKey.empty())
-    {
+bool XamlBlurBrush::ShouldUseFallback() const {
+    if (!m_fallbackColor && m_fallbackThemeResourceKey.empty()) {
         return false;
     }
 
@@ -4385,55 +4160,41 @@ bool XamlBlurBrush::ShouldUseFallback() const
     // stuck in the off state on those builds. 1 = enabled, 2 = disabled.
     bool energySaverActive = false;
     HKEY key{};
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-                      L"SYSTEM\\CurrentControlSet\\Control\\Power", 0,
-                      KEY_QUERY_VALUE, &key) == ERROR_SUCCESS)
-    {
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Power", 0,
+                      KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
         DWORD value = 0;
         DWORD type = 0;
         DWORD size = sizeof(value);
         if (RegQueryValueExW(key, L"EnergySaverState", nullptr, &type,
-                             reinterpret_cast<LPBYTE>(&value),
-                             &size) == ERROR_SUCCESS &&
-            type == REG_DWORD)
-        {
+                             reinterpret_cast<LPBYTE>(&value), &size) == ERROR_SUCCESS &&
+            type == REG_DWORD) {
             energySaverActive = (value == 1);
         }
         RegCloseKey(key);
     }
 
     // Backup for older Windows where the registry value above isn't populated.
-    if (!energySaverActive)
-    {
+    if (!energySaverActive) {
         SYSTEM_POWER_STATUS powerStatus{};
-        if (GetSystemPowerStatus(&powerStatus) &&
-            powerStatus.SystemStatusFlag != 0)
-        {
+        if (GetSystemPowerStatus(&powerStatus) && powerStatus.SystemStatusFlag != 0) {
             energySaverActive = true;
         }
     }
 
     bool advancedEffectsOff = false;
-    if (m_uiSettings)
-    {
-        try
-        {
+    if (m_uiSettings) {
+        try {
             advancedEffectsOff = !m_uiSettings.AdvancedEffectsEnabled();
-        }
-        catch (...)
-        {
-            Wh_Log(L"AdvancedEffectsEnabled query failed: %08X",
-                   winrt::to_hresult());
+        } catch (...) {
+            Wh_Log(L"AdvancedEffectsEnabled query failed: %08X", winrt::to_hresult());
         }
     }
 
     return energySaverActive || advancedEffectsOff;
 }
 
-void XamlBlurBrush::RefreshBrush()
-{
-    if (const auto brush = CompositionBrush())
-    {
+void XamlBlurBrush::RefreshBrush() {
+    if (const auto brush = CompositionBrush()) {
         brush.Close();
         CompositionBrush(nullptr);
         OnConnected();
@@ -4449,11 +4210,11 @@ void XamlBlurBrush::RefreshBrush()
 // pointless is harmless, while skipping a necessary one leaves images missing.
 bool HasInternetAccess() {
     try {
-        auto profile = winrt::Windows::Networking::Connectivity::
-            NetworkInformation::GetInternetConnectionProfile();
+        auto profile = winrt::Windows::Networking::Connectivity::NetworkInformation::
+            GetInternetConnectionProfile();
         return profile && profile.GetNetworkConnectivityLevel() ==
-                              winrt::Windows::Networking::Connectivity::
-                                  NetworkConnectivityLevel::InternetAccess;
+                              winrt::Windows::Networking::Connectivity::NetworkConnectivityLevel::
+                                  InternetAccess;
     } catch (winrt::hresult_error const& ex) {
         Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
         return true;
@@ -4465,8 +4226,7 @@ bool HasInternetAccess() {
 const std::filesystem::path& GetImageCacheDir() {
     static const std::filesystem::path dir = []() -> std::filesystem::path {
         WCHAR storagePathBuffer[MAX_PATH];
-        if (!Wh_GetModStoragePath(storagePathBuffer,
-                                  ARRAYSIZE(storagePathBuffer))) {
+        if (!Wh_GetModStoragePath(storagePathBuffer, ARRAYSIZE(storagePathBuffer))) {
             Wh_Log(L"Wh_GetModStoragePath failed");
             return std::filesystem::path();
         }
@@ -4511,8 +4271,7 @@ std::filesystem::path ImageCachePath(std::wstring_view url) {
     auto extension = std::filesystem::path(urlPath).extension().native();
     if (extension.length() >= 2 && extension.length() <= 5 &&
         std::all_of(extension.begin() + 1, extension.end(), [](wchar_t c) {
-            return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
-                   (c >= L'0' && c <= L'9');
+            return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9');
         })) {
         name += extension;
     }
@@ -4521,8 +4280,7 @@ std::filesystem::path ImageCachePath(std::wstring_view url) {
 }
 
 // XAML loads a local image through a file URI.
-winrt::Windows::Foundation::Uri ImageCacheFileUri(
-    const std::filesystem::path& path) {
+winrt::Windows::Foundation::Uri ImageCacheFileUri(const std::filesystem::path& path) {
     // Room for every character to be escaped, plus the scheme.
     std::wstring uri(path.native().size() * 3 + 16, L'\0');
 
@@ -4568,8 +4326,7 @@ std::optional<ULONGLONG> FileAgeMs(const std::filesystem::path& path) {
 
 void TouchFile(const std::filesystem::path& path) {
     std::error_code ec;
-    std::filesystem::last_write_time(
-        path, std::filesystem::file_time_type::clock::now(), ec);
+    std::filesystem::last_write_time(path, std::filesystem::file_time_type::clock::now(), ec);
 }
 
 // Removes the files which haven't been stamped for a long time, which is what
@@ -4585,8 +4342,7 @@ void SweepImageCache() {
 
     try {
         std::error_code ec;
-        for (const auto& entry :
-             std::filesystem::directory_iterator(cacheDir, ec)) {
+        for (const auto& entry : std::filesystem::directory_iterator(cacheDir, ec)) {
             if (!entry.is_regular_file(ec)) {
                 continue;
             }
@@ -4596,8 +4352,7 @@ void SweepImageCache() {
                 continue;
             }
 
-            Wh_Log(L"Removing unused cached image: %s",
-                   entry.path().filename().c_str());
+            Wh_Log(L"Removing unused cached image: %s", entry.path().filename().c_str());
             std::filesystem::remove(entry.path(), ec);
         }
     } catch (const std::exception& ex) {
@@ -4623,8 +4378,7 @@ void DownloadImage(const std::wstring& url) {
         .targetFilePath = tempPath.c_str(),
     };
 
-    if (const WH_URL_CONTENT* urlContent =
-            Wh_GetUrlContent(url.c_str(), &options)) {
+    if (const WH_URL_CONTENT* urlContent = Wh_GetUrlContent(url.c_str(), &options)) {
         if (urlContent->statusCode == 200) {
             succeeded = true;
         } else {
@@ -4694,10 +4448,9 @@ void SubmitImageDownloadWork() {
     }
 
     if (!g_imageDownloadWork) {
-        g_imageDownloadWork =
-            CreateThreadpoolWork([](PTP_CALLBACK_INSTANCE, PVOID,
-                                    PTP_WORK) { ProcessImageDownloads(); },
-                                 nullptr, nullptr);
+        g_imageDownloadWork = CreateThreadpoolWork(
+            [](PTP_CALLBACK_INSTANCE, PVOID, PTP_WORK) { ProcessImageDownloads(); }, nullptr,
+            nullptr);
         if (!g_imageDownloadWork) {
             Wh_Log(L"Failed to create the image download work item");
             g_imageDownloadQueue.clear();
@@ -4785,8 +4538,7 @@ void StopImageDownloads() {
 
 // The address an entry should load from: the cached file when there is one, the
 // remote address otherwise. Asks for the download the answer implies.
-winrt::Windows::Foundation::Uri ImageSourceUri(
-    const std::shared_ptr<TrackedImage>& tracked) {
+winrt::Windows::Foundation::Uri ImageSourceUri(const std::shared_ptr<TrackedImage>& tracked) {
     if (!tracked->cachePath.empty() && !IsImageCacheRejected(tracked->url)) {
         if (auto age = FileAgeMs(tracked->cachePath)) {
             if (*age >= kImageCacheRefreshIntervalMs) {
@@ -4811,12 +4563,10 @@ winrt::Windows::Foundation::Uri ImageSourceUri(
 // rejected, so that reapplying the value doesn't put the file which failed back
 // on the target. Nothing is showing from that file, so this is the one case
 // where a source is replaced without regard for what the target holds.
-void RestoreRejectedImageSource(
-    const std::shared_ptr<TrackedImage>& tracked,
-    Media::Imaging::BitmapImage const& bitmapImage) {
+void RestoreRejectedImageSource(const std::shared_ptr<TrackedImage>& tracked,
+                                Media::Imaging::BitmapImage const& bitmapImage) {
     try {
-        if (bitmapImage.UriSource().Equals(tracked->uri) ||
-            !IsImageCacheRejected(tracked->url)) {
+        if (bitmapImage.UriSource().Equals(tracked->uri) || !IsImageCacheRejected(tracked->url)) {
             return;
         }
 
@@ -4853,9 +4603,8 @@ void StartImageRetry(const std::shared_ptr<TrackedImage>& tracked) {
         Media::Imaging::BitmapImage retryImage;
         // Bypass the XAML image cache: a retry is only needed when what the
         // cache holds for the URI is a failed or missing image.
-        retryImage.CreateOptions(
-            tracked->createOptions |
-            Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
+        retryImage.CreateOptions(tracked->createOptions |
+                                 Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
         retryImage.DecodePixelType(tracked->decodePixelType);
         retryImage.DecodePixelWidth(tracked->decodePixelWidth);
         retryImage.DecodePixelHeight(tracked->decodePixelHeight);
@@ -4885,8 +4634,7 @@ void StartImageRetry(const std::shared_ptr<TrackedImage>& tracked) {
 // The wait before the next attempt of an image which has been retried
 // `retryCount` times.
 ULONGLONG ImageRetryDelayMs(int retryCount) {
-    return kImageRetryBaseDelayMs
-           << std::clamp(retryCount - 1, 0, kImageRetryMaxBackoffShift);
+    return kImageRetryBaseDelayMs << std::clamp(retryCount - 1, 0, kImageRetryMaxBackoffShift);
 }
 
 void ScheduleImageLoadRetryOnCurrentThread(ULONGLONG delayMs, bool reschedule);
@@ -4903,13 +4651,11 @@ void RetryFailedImageLoadsOnCurrentThread() {
 
     auto& images = g_trackedImagesForThread.images;
 
-    std::erase_if(images,
-                  [](const auto& tracked) { return !tracked->target.get(); });
+    std::erase_if(images, [](const auto& tracked) { return !tracked->target.get(); });
 
     // Copy the entries before iterating: a retry can raise image events, and
     // their handlers modify the entries.
-    std::vector<std::shared_ptr<TrackedImage>> snapshot(images.begin(),
-                                                        images.end());
+    std::vector<std::shared_ptr<TrackedImage>> snapshot(images.begin(), images.end());
 
     ULONGLONG tick = GetTickCount64();
 
@@ -4987,9 +4733,8 @@ void ScheduleImageLoadRetryOnCurrentThread(ULONGLONG delayMs, bool reschedule) {
             state.retryTimer = state.dispatcher.CreateTimer();
             state.retryTimer.IsRepeating(false);
             state.retryTimerTickRevoker = state.retryTimer.Tick(
-                winrt::auto_revoke,
-                [](winrt::Windows::System::DispatcherQueueTimer const&,
-                   winrt::Windows::Foundation::IInspectable const&) {
+                winrt::auto_revoke, [](winrt::Windows::System::DispatcherQueueTimer const&,
+                                       winrt::Windows::Foundation::IInspectable const&) {
                     g_trackedImagesForThread.retryDueTick = 0;
                     RetryFailedImageLoadsOnCurrentThread();
                 });
@@ -5055,9 +4800,8 @@ void ScheduleImageLoadRetryOnAllUiThreads() {
             }
         }
 
-        std::erase_if(g_imageRetryDispatchers, [](const auto& weakDispatcher) {
-            return !weakDispatcher.get();
-        });
+        std::erase_if(g_imageRetryDispatchers,
+                      [](const auto& weakDispatcher) { return !weakDispatcher.get(); });
     }
 
     for (auto& dispatcher : dispatchers) {
@@ -5078,8 +4822,7 @@ void ScheduleImageLoadRetryOnAllUiThreads() {
     }
 }
 
-void OnNetworkStatusChanged(
-    winrt::Windows::Foundation::IInspectable const& sender) {
+void OnNetworkStatusChanged(winrt::Windows::Foundation::IInspectable const& sender) {
     Wh_Log(L">");
 
     // Runs on a Windows Runtime thread pool thread, where the connectivity
@@ -5099,10 +4842,9 @@ winrt::event_token RegisterNetworkStatusChangedHandler() {
     }
 
     try {
-        auto token = winrt::Windows::Networking::Connectivity::
-            NetworkInformation::NetworkStatusChanged(
-                [callbackRef](
-                    winrt::Windows::Foundation::IInspectable const& sender) {
+        auto token =
+            winrt::Windows::Networking::Connectivity::NetworkInformation::NetworkStatusChanged(
+                [callbackRef](winrt::Windows::Foundation::IInspectable const& sender) {
                     OnNetworkStatusChanged(sender);
                 });
         Wh_Log(L"Registered global network status change handler");
@@ -5117,12 +4859,11 @@ winrt::event_token RegisterNetworkStatusChangedHandler() {
 // Must not be called with g_imageRetryMutex held.
 void UnregisterNetworkStatusChangedHandler(winrt::event_token token) {
     try {
-        winrt::Windows::Networking::Connectivity::NetworkInformation::
-            NetworkStatusChanged(token);
+        winrt::Windows::Networking::Connectivity::NetworkInformation::NetworkStatusChanged(token);
         Wh_Log(L"Unregistered global network status change handler");
     } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error unregistering network status handler %08X: %s",
-               ex.code(), ex.message().c_str());
+        Wh_Log(L"Error unregistering network status handler %08X: %s", ex.code(),
+               ex.message().c_str());
     }
 }
 
@@ -5155,8 +4896,7 @@ void StopImageLoadRetries() {
     // A callback still returns through mod code after dropping its reference,
     // which the rest of the uninitialization is left to outlast.
     std::unique_lock<std::mutex> lock(g_imageRetryMutex);
-    g_imageRetryPendingCallbacksCv.wait(
-        lock, [] { return g_imageRetryPendingCallbacks == 0; });
+    g_imageRetryPendingCallbacksCv.wait(lock, [] { return g_imageRetryPendingCallbacks == 0; });
 }
 
 // Drops the calling thread from the dispatcher registry, and stops the retries
@@ -5174,8 +4914,7 @@ void StopImageLoadRetriesForCurrentThread() {
     {
         std::lock_guard<std::mutex> lock(g_imageRetryMutex);
 
-        std::erase_if(g_imageRetryDispatchers, [&dispatcher](
-                                                   const auto& weakDispatcher) {
+        std::erase_if(g_imageRetryDispatchers, [&dispatcher](const auto& weakDispatcher) {
             auto registeredDispatcher = weakDispatcher.get();
             return !registeredDispatcher || registeredDispatcher == dispatcher;
         });
@@ -5198,11 +4937,10 @@ void StopImageLoadRetriesForCurrentThread() {
     }
 }
 
-Media::Imaging::BitmapImage SetupImageTracking(
-    DependencyObject const& target,
-    DependencyProperty const& sourceProperty,
-    Media::Imaging::BitmapImage const& bitmapImage,
-    winrt::Windows::Foundation::Uri const& uri) {
+Media::Imaging::BitmapImage SetupImageTracking(DependencyObject const& target,
+                                               DependencyProperty const& sourceProperty,
+                                               Media::Imaging::BitmapImage const& bitmapImage,
+                                               winrt::Windows::Foundation::Uri const& uri) {
     {
         std::lock_guard<std::mutex> lock(g_imageRetryMutex);
 
@@ -5213,16 +4951,14 @@ Media::Imaging::BitmapImage SetupImageTracking(
 
     auto& images = g_trackedImagesForThread.images;
 
-    std::erase_if(images,
-                  [](const auto& tracked) { return !tracked->target.get(); });
+    std::erase_if(images, [](const auto& tracked) { return !tracked->target.get(); });
 
-    auto it = std::find_if(images.begin(), images.end(),
-                           [&target](const auto& tracked) {
-                               if (auto trackedTarget = tracked->target.get()) {
-                                   return trackedTarget == target;
-                               }
-                               return false;
-                           });
+    auto it = std::find_if(images.begin(), images.end(), [&target](const auto& tracked) {
+        if (auto trackedTarget = tracked->target.get()) {
+            return trackedTarget == target;
+        }
+        return false;
+    });
 
     if (it != images.end()) {
         // Resolved style values are cached, so the same source object is
@@ -5262,8 +4998,8 @@ Media::Imaging::BitmapImage SetupImageTracking(
         images.erase(it);
     }
 
-    Wh_Log(L"Tracking %s with remote image source: %s",
-           winrt::get_class_name(target).c_str(), uri.RawUri().c_str());
+    Wh_Log(L"Tracking %s with remote image source: %s", winrt::get_class_name(target).c_str(),
+           uri.RawUri().c_str());
 
     auto tracked = std::make_shared<TrackedImage>();
     tracked->target = winrt::make_weak(target);
@@ -5300,15 +5036,14 @@ Media::Imaging::BitmapImage SetupImageTracking(
         // there for the next process either way.
         if (!tracked->loaded && !sourceUri.Equals(bitmapImage.UriSource())) {
             bool fromCache = !sourceUri.Equals(uri);
-            Wh_Log(L"Loading %s image for: %s",
-                   fromCache ? L"cached" : L"remote", tracked->url.c_str());
+            Wh_Log(L"Loading %s image for: %s", fromCache ? L"cached" : L"remote",
+                   tracked->url.c_str());
 
             // Recorded before the substitution, so that a source which was
             // pointed at a cached file is never one no entry can be recovered
             // from.
             if (fromCache) {
-                g_imageCacheUriRemotes.insert_or_assign(
-                    std::wstring(sourceUri.RawUri()), uri);
+                g_imageCacheUriRemotes.insert_or_assign(std::wstring(sourceUri.RawUri()), uri);
             }
 
             bitmapImage.UriSource(sourceUri);
@@ -5321,9 +5056,8 @@ Media::Imaging::BitmapImage SetupImageTracking(
 
     std::weak_ptr<TrackedImage> trackedWeak = tracked;
 
-    auto onImageFailed = [trackedWeak](
-                             winrt::Windows::Foundation::IInspectable const&,
-                             ExceptionRoutedEventArgs const& e) {
+    auto onImageFailed = [trackedWeak](winrt::Windows::Foundation::IInspectable const&,
+                                       ExceptionRoutedEventArgs const& e) {
         auto tracked = trackedWeak.lock();
         if (!tracked) {
             return;
@@ -5359,9 +5093,8 @@ Media::Imaging::BitmapImage SetupImageTracking(
                                               /*reschedule=*/false);
     };
 
-    auto onImageOpened = [trackedWeak](
-                             winrt::Windows::Foundation::IInspectable const&,
-                             RoutedEventArgs const&) {
+    auto onImageOpened = [trackedWeak](winrt::Windows::Foundation::IInspectable const&,
+                                       RoutedEventArgs const&) {
         auto tracked = trackedWeak.lock();
         if (!tracked) {
             return;
@@ -5375,15 +5108,11 @@ Media::Imaging::BitmapImage SetupImageTracking(
     };
 
     if (auto brush = target.try_as<Media::ImageBrush>()) {
-        tracked->brushImageFailedRevoker =
-            brush.ImageFailed(winrt::auto_revoke, onImageFailed);
-        tracked->brushImageOpenedRevoker =
-            brush.ImageOpened(winrt::auto_revoke, onImageOpened);
+        tracked->brushImageFailedRevoker = brush.ImageFailed(winrt::auto_revoke, onImageFailed);
+        tracked->brushImageOpenedRevoker = brush.ImageOpened(winrt::auto_revoke, onImageOpened);
     } else if (auto image = target.try_as<Controls::Image>()) {
-        tracked->elementImageFailedRevoker =
-            image.ImageFailed(winrt::auto_revoke, onImageFailed);
-        tracked->elementImageOpenedRevoker =
-            image.ImageOpened(winrt::auto_revoke, onImageOpened);
+        tracked->elementImageFailedRevoker = image.ImageFailed(winrt::auto_revoke, onImageFailed);
+        tracked->elementImageOpenedRevoker = image.ImageOpened(winrt::auto_revoke, onImageOpened);
     }
 
     images.push_back(std::move(tracked));
@@ -5402,23 +5131,19 @@ Media::Imaging::BitmapImage SetupImageTracking(
 
         if (!g_trackedImagesForThread.dispatcher) {
             try {
-                auto dispatcher = winrt::Windows::System::DispatcherQueue::
-                    GetForCurrentThread();
+                auto dispatcher = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
                 if (dispatcher) {
                     g_trackedImagesForThread.dispatcher = dispatcher;
-                    g_imageRetryDispatchers.push_back(
-                        winrt::make_weak(dispatcher));
-                    Wh_Log(
-                        L"Registered UI thread dispatcher for network retry");
+                    g_imageRetryDispatchers.push_back(winrt::make_weak(dispatcher));
+                    Wh_Log(L"Registered UI thread dispatcher for network retry");
                 }
             } catch (winrt::hresult_error const& ex) {
-                Wh_Log(L"Error getting dispatcher for current thread %08X: %s",
-                       ex.code(), ex.message().c_str());
+                Wh_Log(L"Error getting dispatcher for current thread %08X: %s", ex.code(),
+                       ex.message().c_str());
             }
         }
 
-        if (!g_networkStatusChangedToken &&
-            !g_networkStatusChangedRegistering) {
+        if (!g_networkStatusChangedToken && !g_networkStatusChangedRegistering) {
             g_networkStatusChangedRegistering = true;
             registerHandler = true;
         }
@@ -5456,8 +5181,7 @@ Media::Imaging::BitmapImage SetupImageTracking(
 // load and is worth caching. Returns the image to apply in place of
 // `imageSource`, null if it's `imageSource` itself.
 Media::Imaging::BitmapImage TrackIfRemoteImageSource(
-    DependencyObject const& target,
-    DependencyProperty const& sourceProperty,
+    DependencyObject const& target, DependencyProperty const& sourceProperty,
     winrt::Windows::Foundation::IInspectable const& imageSource) {
     auto bitmapImage = imageSource.try_as<Media::Imaging::BitmapImage>();
     if (!bitmapImage) {
@@ -5489,18 +5213,15 @@ Media::Imaging::BitmapImage TrackIfRemoteImageSource(
 }
 
 // Stops tracking the image which the target shows through `sourceProperty`.
-void UntrackImageTarget(DependencyObject const& target,
-                        DependencyProperty const& sourceProperty) {
+void UntrackImageTarget(DependencyObject const& target, DependencyProperty const& sourceProperty) {
     std::erase_if(g_trackedImagesForThread.images, [&](const auto& tracked) {
-        return tracked->sourceProperty == sourceProperty &&
-               tracked->target.get() == target;
+        return tracked->sourceProperty == sourceProperty && tracked->target.get() == target;
     });
 }
 
 // Whether `value` is the image a retry assigned to the target's
 // `sourceProperty`.
-bool IsImageRetryValue(DependencyObject const& target,
-                       DependencyProperty const& sourceProperty,
+bool IsImageRetryValue(DependencyObject const& target, DependencyProperty const& sourceProperty,
                        winrt::Windows::Foundation::IInspectable const& value) {
     if (!value) {
         return false;
@@ -5508,8 +5229,7 @@ bool IsImageRetryValue(DependencyObject const& target,
 
     const auto& images = g_trackedImagesForThread.images;
     return std::any_of(images.begin(), images.end(), [&](const auto& tracked) {
-        return tracked->sourceProperty == sourceProperty &&
-               tracked->retryImage.get() == value &&
+        return tracked->sourceProperty == sourceProperty && tracked->retryImage.get() == value &&
                tracked->target.get() == target;
     });
 }
@@ -5518,27 +5238,22 @@ bool IsImageRetryValue(DependencyObject const& target,
 // record what they applied. Reading it back is not an option: while a visual
 // state has a setter on the property, ReadLocalValue keeps reporting the value
 // from before that state rather than the one written.
-winrt::Windows::Foundation::IInspectable SetOrClearValue(
-    DependencyObject elementDo,
-    DependencyProperty property,
-    const PropertyOverrideValue& overrideValue,
-    bool initialApply = false,
-    bool styleValue = true) {
+winrt::Windows::Foundation::IInspectable SetOrClearValue(DependencyObject elementDo,
+                                                         DependencyProperty property,
+                                                         const PropertyOverrideValue& overrideValue,
+                                                         bool initialApply = false,
+                                                         bool styleValue = true) {
     winrt::Windows::Foundation::IInspectable value;
-    if (auto* inspectable =
-            std::get_if<winrt::Windows::Foundation::IInspectable>(
-                &overrideValue)) {
+    if (auto* inspectable = std::get_if<winrt::Windows::Foundation::IInspectable>(&overrideValue)) {
         value = *inspectable;
-    } else if (auto* blurBrushParams =
-                   std::get_if<XamlBlurBrushParams>(&overrideValue)) {
+    } else if (auto* blurBrushParams = std::get_if<XamlBlurBrushParams>(&overrideValue)) {
         if (auto uiElement = elementDo.try_as<UIElement>()) {
             value = winrt::make<XamlBlurBrush>(
                 uiElement, blurBrushParams->blurAmount, blurBrushParams->tint,
-                blurBrushParams->tintOpacity,
-                winrt::hstring(blurBrushParams->tintThemeResourceKey),
-                blurBrushParams->tintLuminosityOpacity,
-                blurBrushParams->tintSaturation, blurBrushParams->noiseOpacity,
-                blurBrushParams->noiseDensity, blurBrushParams->fallbackColor,
+                blurBrushParams->tintOpacity, winrt::hstring(blurBrushParams->tintThemeResourceKey),
+                blurBrushParams->tintLuminosityOpacity, blurBrushParams->tintSaturation,
+                blurBrushParams->noiseOpacity, blurBrushParams->noiseDensity,
+                blurBrushParams->fallbackColor,
                 winrt::hstring(blurBrushParams->fallbackThemeResourceKey));
         } else {
             Wh_Log(L"Can't get UIElement for blur brush");
@@ -5554,12 +5269,10 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
     // executed, it can lead to a crash, or the customization may be overridden.
     // See:
     // https://github.com/ramensoftware/windows-11-taskbar-styling-guide/issues/4
-    if (winrt::get_class_name(elementDo) ==
-            L"Windows.UI.Xaml.Shapes.Rectangle" &&
+    if (winrt::get_class_name(elementDo) == L"Windows.UI.Xaml.Shapes.Rectangle" &&
         elementDo.as<FrameworkElement>().Name() == L"BackgroundFill" &&
         property == Shapes::Shape::FillProperty()) {
-        auto it = std::find_if(g_delayedBackgroundFillSet.begin(),
-                               g_delayedBackgroundFillSet.end(),
+        auto it = std::find_if(g_delayedBackgroundFillSet.begin(), g_delayedBackgroundFillSet.end(),
                                [&elementDo](const auto& it) {
                                    if (auto elementDoIter = it.first.get()) {
                                        return elementDoIter == elementDo;
@@ -5578,20 +5291,17 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
                     try {
                         elementDo.SetValue(property, value);
                     } catch (winrt::hresult_error const& ex) {
-                        Wh_Log(L"Error %08X: %s", ex.code(),
-                               ex.message().c_str());
+                        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
                     }
                     g_elementPropertyModifying = false;
-                    std::erase_if(g_delayedBackgroundFillSet,
-                                  [&elementDo](const auto& it) {
-                                      if (auto elementDoIter = it.first.get()) {
-                                          return elementDoIter == elementDo;
-                                      }
-                                      return false;
-                                  });
+                    std::erase_if(g_delayedBackgroundFillSet, [&elementDo](const auto& it) {
+                        if (auto elementDoIter = it.first.get()) {
+                            return elementDoIter == elementDo;
+                        }
+                        return false;
+                    });
                 });
-            g_delayedBackgroundFillSet.emplace_back(elementDo,
-                                                    std::move(asyncOp));
+            g_delayedBackgroundFillSet.emplace_back(elementDo, std::move(asyncOp));
             return value;
         } else if (it != g_delayedBackgroundFillSet.end()) {
             Wh_Log(L"Canceling delayed SetValue for BackgroundFill");
@@ -5610,8 +5320,7 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
         return value;
     }
 
-    Wh_Log(L"Setting property value %s",
-           value ? winrt::get_class_name(value).c_str() : L"(null)");
+    Wh_Log(L"Setting property value %s", value ? winrt::get_class_name(value).c_str() : L"(null)");
 
     // Track a remote image source for retry on network reconnection. A style
     // can declare one as the ImageBrush a property is set to (e.g. Background),
@@ -5621,20 +5330,17 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
     // outlive the mod.
     if (styleValue) {
         if (auto imageBrush = value.try_as<Media::ImageBrush>()) {
-            TrackIfRemoteImageSource(imageBrush,
-                                     Media::ImageBrush::ImageSourceProperty(),
+            TrackIfRemoteImageSource(imageBrush, Media::ImageBrush::ImageSourceProperty(),
                                      imageBrush.ImageSource());
         } else if (auto imageBrush = elementDo.try_as<Media::ImageBrush>()) {
             if (property == Media::ImageBrush::ImageSourceProperty()) {
-                if (auto retryImage =
-                        TrackIfRemoteImageSource(imageBrush, property, value)) {
+                if (auto retryImage = TrackIfRemoteImageSource(imageBrush, property, value)) {
                     value = retryImage;
                 }
             }
         } else if (auto image = elementDo.try_as<Controls::Image>()) {
             if (property == Controls::Image::SourceProperty()) {
-                if (auto retryImage =
-                        TrackIfRemoteImageSource(image, property, value)) {
+                if (auto retryImage = TrackIfRemoteImageSource(image, property, value)) {
                     value = retryImage;
                 }
             }
@@ -5657,8 +5363,8 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
             auto valueInt = value.try_as<int>();
             if (valueInt && *valueInt >= std::numeric_limits<uint16_t>::min() &&
                 *valueInt <= std::numeric_limits<uint16_t>::max()) {
-                value = winrt::box_value(winrt::Windows::UI::Text::FontWeight{
-                    static_cast<uint16_t>(*valueInt)});
+                value = winrt::box_value(
+                    winrt::Windows::UI::Text::FontWeight{static_cast<uint16_t>(*valueInt)});
             }
         }
 
@@ -5671,8 +5377,7 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
         // A collection being restored is the Grid's own and goes back as is.
         Controls::Grid definitionsCloneOwner{nullptr};
         if (styleValue) {
-            if (auto sourceColumns =
-                    value.try_as<Controls::ColumnDefinitionCollection>()) {
+            if (auto sourceColumns = value.try_as<Controls::ColumnDefinitionCollection>()) {
                 definitionsCloneOwner = Controls::Grid{};
                 auto clonedColumns = definitionsCloneOwner.ColumnDefinitions();
                 for (auto const& column : sourceColumns) {
@@ -5683,8 +5388,7 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
                     clonedColumns.Append(clonedColumn);
                 }
                 value = clonedColumns;
-            } else if (auto sourceRows =
-                           value.try_as<Controls::RowDefinitionCollection>()) {
+            } else if (auto sourceRows = value.try_as<Controls::RowDefinitionCollection>()) {
                 definitionsCloneOwner = Controls::Grid{};
                 auto clonedRows = definitionsCloneOwner.RowDefinitions();
                 for (auto const& row : sourceRows) {
@@ -5739,20 +5443,17 @@ std::wstring EscapeXmlAttribute(std::wstring_view data) {
 // https://stackoverflow.com/a/54364173
 std::wstring_view TrimStringView(std::wstring_view s) {
     s.remove_prefix(std::min(s.find_first_not_of(L" \t\r\v\n"), s.size()));
-    s.remove_suffix(
-        std::min(s.size() - s.find_last_not_of(L" \t\r\v\n") - 1, s.size()));
+    s.remove_suffix(std::min(s.size() - s.find_last_not_of(L" \t\r\v\n") - 1, s.size()));
     return s;
 }
 
 // https://stackoverflow.com/a/46931770
-std::vector<std::wstring_view> SplitStringView(std::wstring_view s,
-                                               std::wstring_view delimiter) {
+std::vector<std::wstring_view> SplitStringView(std::wstring_view s, std::wstring_view delimiter) {
     size_t pos_start = 0, pos_end, delim_len = delimiter.length();
     std::wstring_view token;
     std::vector<std::wstring_view> res;
 
-    while ((pos_end = s.find(delimiter, pos_start)) !=
-           std::wstring_view::npos) {
+    while ((pos_end = s.find(delimiter, pos_start)) != std::wstring_view::npos) {
         token = s.substr(pos_start, pos_end - pos_start);
         pos_start = pos_end + delim_len;
         res.push_back(token);
@@ -5780,8 +5481,7 @@ float ParseFloatInvariant(std::wstring_view sv) {
     }
 
     float result = 0;
-    auto [ptr, ec] =
-        std::from_chars(narrow.data(), narrow.data() + narrow.size(), result);
+    auto [ptr, ec] = std::from_chars(narrow.data(), narrow.data() + narrow.size(), result);
     if (ec != std::errc{}) {
         throw std::runtime_error("Invalid float value");
     }
@@ -5821,8 +5521,7 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
     float noiseDensity = std::numeric_limits<float>::quiet_NaN();
     float blurAmount = 0;
 
-    constexpr auto kTintColorThemeResourcePrefix =
-        L"TintColor=\"{ThemeResource"sv;
+    constexpr auto kTintColorThemeResourcePrefix = L"TintColor=\"{ThemeResource"sv;
     constexpr auto kTintColorThemeResourceSuffix = L"}\""sv;
     constexpr auto kTintColorPrefix = L"TintColor=\"#"sv;
     constexpr auto kTintOpacityPrefix = L"TintOpacity=\""sv;
@@ -5831,8 +5530,7 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
     constexpr auto kNoiseOpacityPrefix = L"NoiseOpacity=\""sv;
     constexpr auto kNoiseDensityPrefix = L"NoiseDensity=\""sv;
     constexpr auto kBlurAmountPrefix = L"BlurAmount=\""sv;
-    constexpr auto kFallbackColorThemeResourcePrefix =
-        L"FallbackColor=\"{ThemeResource"sv;
+    constexpr auto kFallbackColorThemeResourcePrefix = L"FallbackColor=\"{ThemeResource"sv;
     constexpr auto kFallbackColorThemeResourceSuffix = L"}\""sv;
     constexpr auto kFallbackColorPrefix = L"FallbackColor=\"#"sv;
     for (const auto prop : SplitStringView(substr, L" ")) {
@@ -5841,20 +5539,17 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
             continue;
         }
 
-        Wh_Log(L"  %.*s", static_cast<int>(propSubstr.length()),
-               propSubstr.data());
+        Wh_Log(L"  %.*s", static_cast<int>(propSubstr.length()), propSubstr.data());
 
         if (pendingTintColorThemeResource) {
             if (!propSubstr.ends_with(kTintColorThemeResourceSuffix)) {
-                throw std::runtime_error(
-                    "WindhawkBlur: Invalid TintColor theme resource syntax");
+                throw std::runtime_error("WindhawkBlur: Invalid TintColor theme resource syntax");
             }
 
             pendingTintColorThemeResource = false;
 
-            tintThemeResourceKey = propSubstr.substr(
-                0,
-                propSubstr.size() - std::size(kTintColorThemeResourceSuffix));
+            tintThemeResourceKey =
+                propSubstr.substr(0, propSubstr.size() - std::size(kTintColorThemeResourceSuffix));
 
             continue;
         }
@@ -5869,8 +5564,7 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
             pendingFallbackColorThemeResource = false;
 
             fallbackThemeResourceKey = propSubstr.substr(
-                0, propSubstr.size() -
-                       std::size(kFallbackColorThemeResourceSuffix));
+                0, propSubstr.size() - std::size(kFallbackColorThemeResourceSuffix));
 
             continue;
         }
@@ -5885,11 +5579,9 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
             continue;
         }
 
-        if (propSubstr.starts_with(kTintColorPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kTintColorPrefix),
-                propSubstr.size() - std::size(kTintColorPrefix) - 1);
+        if (propSubstr.starts_with(kTintColorPrefix) && propSubstr.back() == L'\"') {
+            auto valStr = propSubstr.substr(std::size(kTintColorPrefix),
+                                            propSubstr.size() - std::size(kTintColorPrefix) - 1);
 
             bool hasAlpha;
             switch (valStr.size()) {
@@ -5900,8 +5592,7 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
                     hasAlpha = true;
                     break;
                 default:
-                    throw std::runtime_error(
-                        "WindhawkBlur: Unsupported TintColor value");
+                    throw std::runtime_error("WindhawkBlur: Unsupported TintColor value");
             }
 
             auto valNum = std::stoul(std::wstring(valStr), nullptr, 16);
@@ -5913,11 +5604,10 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
             continue;
         }
 
-        if (propSubstr.starts_with(kFallbackColorPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kFallbackColorPrefix),
-                propSubstr.size() - std::size(kFallbackColorPrefix) - 1);
+        if (propSubstr.starts_with(kFallbackColorPrefix) && propSubstr.back() == L'\"') {
+            auto valStr =
+                propSubstr.substr(std::size(kFallbackColorPrefix),
+                                  propSubstr.size() - std::size(kFallbackColorPrefix) - 1);
 
             bool hasAlpha;
             switch (valStr.size()) {
@@ -5928,8 +5618,7 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
                     hasAlpha = true;
                     break;
                 default:
-                    throw std::runtime_error(
-                        "WindhawkBlur: Unsupported FallbackColor value");
+                    throw std::runtime_error("WindhawkBlur: Unsupported FallbackColor value");
             }
 
             auto valNum = std::stoul(std::wstring(valStr), nullptr, 16);
@@ -5941,57 +5630,46 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
             continue;
         }
 
-        if (propSubstr.starts_with(kTintOpacityPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kTintOpacityPrefix),
-                propSubstr.size() - std::size(kTintOpacityPrefix) - 1);
+        if (propSubstr.starts_with(kTintOpacityPrefix) && propSubstr.back() == L'\"') {
+            auto valStr = propSubstr.substr(std::size(kTintOpacityPrefix),
+                                            propSubstr.size() - std::size(kTintOpacityPrefix) - 1);
             tintOpacity = ParseFloatInvariant(valStr);
             continue;
         }
 
-        if (propSubstr.starts_with(kTintLuminosityOpacityPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kTintLuminosityOpacityPrefix),
-                propSubstr.size() - std::size(kTintLuminosityOpacityPrefix) -
-                    1);
+        if (propSubstr.starts_with(kTintLuminosityOpacityPrefix) && propSubstr.back() == L'\"') {
+            auto valStr =
+                propSubstr.substr(std::size(kTintLuminosityOpacityPrefix),
+                                  propSubstr.size() - std::size(kTintLuminosityOpacityPrefix) - 1);
             tintLuminosityOpacity = ParseFloatInvariant(valStr);
             continue;
         }
 
-        if (propSubstr.starts_with(kTintSaturationPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kTintSaturationPrefix),
-                propSubstr.size() - std::size(kTintSaturationPrefix) - 1);
+        if (propSubstr.starts_with(kTintSaturationPrefix) && propSubstr.back() == L'\"') {
+            auto valStr =
+                propSubstr.substr(std::size(kTintSaturationPrefix),
+                                  propSubstr.size() - std::size(kTintSaturationPrefix) - 1);
             tintSaturation = ParseFloatInvariant(valStr);
             continue;
         }
 
-        if (propSubstr.starts_with(kNoiseOpacityPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kNoiseOpacityPrefix),
-                propSubstr.size() - std::size(kNoiseOpacityPrefix) - 1);
+        if (propSubstr.starts_with(kNoiseOpacityPrefix) && propSubstr.back() == L'\"') {
+            auto valStr = propSubstr.substr(std::size(kNoiseOpacityPrefix),
+                                            propSubstr.size() - std::size(kNoiseOpacityPrefix) - 1);
             noiseOpacity = ParseFloatInvariant(valStr);
             continue;
         }
 
-        if (propSubstr.starts_with(kNoiseDensityPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kNoiseDensityPrefix),
-                propSubstr.size() - std::size(kNoiseDensityPrefix) - 1);
+        if (propSubstr.starts_with(kNoiseDensityPrefix) && propSubstr.back() == L'\"') {
+            auto valStr = propSubstr.substr(std::size(kNoiseDensityPrefix),
+                                            propSubstr.size() - std::size(kNoiseDensityPrefix) - 1);
             noiseDensity = ParseFloatInvariant(valStr);
             continue;
         }
 
-        if (propSubstr.starts_with(kBlurAmountPrefix) &&
-            propSubstr.back() == L'\"') {
-            auto valStr = propSubstr.substr(
-                std::size(kBlurAmountPrefix),
-                propSubstr.size() - std::size(kBlurAmountPrefix) - 1);
+        if (propSubstr.starts_with(kBlurAmountPrefix) && propSubstr.back() == L'\"') {
+            auto valStr = propSubstr.substr(std::size(kBlurAmountPrefix),
+                                            propSubstr.size() - std::size(kBlurAmountPrefix) - 1);
             blurAmount = ParseFloatInvariant(valStr);
             continue;
         }
@@ -6000,13 +5678,11 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
     }
 
     if (pendingTintColorThemeResource) {
-        throw std::runtime_error(
-            "WindhawkBlur: Unterminated TintColor theme resource");
+        throw std::runtime_error("WindhawkBlur: Unterminated TintColor theme resource");
     }
 
     if (pendingFallbackColorThemeResource) {
-        throw std::runtime_error(
-            "WindhawkBlur: Unterminated FallbackColor theme resource");
+        throw std::runtime_error("WindhawkBlur: Unterminated FallbackColor theme resource");
     }
 
     if (!std::isnan(tintOpacity)) {
@@ -6022,19 +5698,15 @@ std::optional<PropertyOverrideValue> ParseNonXamlPropertyOverrideValue(
     return XamlBlurBrushParams{
         .blurAmount = blurAmount,
         .tint = tint,
-        .tintOpacity =
-            !std::isnan(tintOpacity) ? std::optional(tint.A) : std::nullopt,
+        .tintOpacity = !std::isnan(tintOpacity) ? std::optional(tint.A) : std::nullopt,
         .tintThemeResourceKey = std::move(tintThemeResourceKey),
         .tintLuminosityOpacity = !std::isnan(tintLuminosityOpacity)
                                      ? std::optional(tintLuminosityOpacity)
                                      : std::nullopt,
-        .tintSaturation = !std::isnan(tintSaturation)
-                              ? std::optional(tintSaturation)
-                              : std::nullopt,
-        .noiseOpacity = !std::isnan(noiseOpacity) ? std::optional(noiseOpacity)
-                                                  : std::nullopt,
-        .noiseDensity = !std::isnan(noiseDensity) ? std::optional(noiseDensity)
-                                                  : std::nullopt,
+        .tintSaturation =
+            !std::isnan(tintSaturation) ? std::optional(tintSaturation) : std::nullopt,
+        .noiseOpacity = !std::isnan(noiseOpacity) ? std::optional(noiseOpacity) : std::nullopt,
+        .noiseDensity = !std::isnan(noiseDensity) ? std::optional(noiseDensity) : std::nullopt,
         .fallbackColor = fallbackColor,
         .fallbackThemeResourceKey = std::move(fallbackThemeResourceKey),
     };
@@ -6081,25 +5753,23 @@ Style GetStyleFromXamlSetters(const std::wstring_view type,
     while (std::getline(ss, line, L'\n')) {
         Wh_Log(L"%s", line.c_str());
     }
-    if(g_settings.debugLogging) Wh_Log(L"========================================");
+    if (g_settings.debugLogging)
+        Wh_Log(L"========================================");
 
-    auto resourceDictionary =
-        Markup::XamlReader::Load(xaml).as<ResourceDictionary>();
+    auto resourceDictionary = Markup::XamlReader::Load(xaml).as<ResourceDictionary>();
 
     auto [styleKey, styleInspectable] = resourceDictionary.First().Current();
     return styleInspectable.as<Style>();
 }
 
-Style GetStyleFromXamlSettersWithFallbackType(
-    const std::wstring_view type,
-    const std::wstring_view fallbackType,
-    const std::wstring_view xamlStyleSetters) {
+Style GetStyleFromXamlSettersWithFallbackType(const std::wstring_view type,
+                                              const std::wstring_view fallbackType,
+                                              const std::wstring_view xamlStyleSetters) {
     try {
         return GetStyleFromXamlSetters(type, xamlStyleSetters);
     } catch (winrt::hresult_error const& ex) {
         constexpr HRESULT kStowedException = 0x802B000A;
-        if (ex.code() != kStowedException || fallbackType.empty() ||
-            fallbackType == type) {
+        if (ex.code() != kStowedException || fallbackType.empty() || fallbackType == type) {
             throw;
         }
 
@@ -6111,8 +5781,8 @@ Style GetStyleFromXamlSettersWithFallbackType(
         //
         // Retry with a fallback type, which will allow to at least use the
         // basic properties.
-        Wh_Log(L"Retrying with fallback type type due to error %08X: %s",
-               ex.code(), ex.message().c_str());
+        Wh_Log(L"Retrying with fallback type type due to error %08X: %s", ex.code(),
+               ex.message().c_str());
         return GetStyleFromXamlSetters(fallbackType, xamlStyleSetters);
     }
 }
@@ -6123,11 +5793,8 @@ Style GetStyleFromXamlSettersWithFallbackType(
 // once in use. A later setter for the same property and visual state replaces
 // an earlier one.
 PropertyOverrideSetters GetElementInstanceSetters(
-    std::wstring_view type,
-    std::wstring_view fallbackType,
-    std::wstring const& xaml,
-    Style const& style,
-    std::vector<ValueRule> const& valueRules,
+    std::wstring_view type, std::wstring_view fallbackType, std::wstring const& xaml,
+    Style const& style, std::vector<ValueRule> const& valueRules,
     std::vector<std::wstring> const& valueRuleSetterXamls) {
     PropertyOverrideSetters result;
 
@@ -6139,24 +5806,21 @@ PropertyOverrideSetters GetElementInstanceSetters(
     try {
         bool hasObjectValues = false;
         for (size_t i = 0; i < valueRules.size() && !hasObjectValues; i++) {
-            hasObjectValues =
-                isObject(style.Setters().GetAt(i).as<Setter>().Value());
+            hasObjectValues = isObject(style.Setters().GetAt(i).as<Setter>().Value());
         }
 
         if (!hasObjectValues) {
             return result;
         }
 
-        auto styleAgain =
-            GetStyleFromXamlSettersWithFallbackType(type, fallbackType, xaml);
+        auto styleAgain = GetStyleFromXamlSettersWithFallbackType(type, fallbackType, xaml);
 
         for (size_t i = 0; i < valueRules.size(); i++) {
             const auto setter = style.Setters().GetAt(i).as<Setter>();
             const auto value = setter.Value();
             const auto& visualState = valueRules[i].visualState;
             auto& setters = result[setter.Property()];
-            if (isObject(value) &&
-                styleAgain.Setters().GetAt(i).as<Setter>().Value() != value) {
+            if (isObject(value) && styleAgain.Setters().GetAt(i).as<Setter>().Value() != value) {
                 setters[visualState] = valueRuleSetterXamls[i];
             } else {
                 setters.erase(visualState);
@@ -6173,19 +5837,16 @@ PropertyOverrideSetters GetElementInstanceSetters(
 }
 
 const ResolvedRules& GetResolvedPropertyOverrides(
-    const std::wstring_view type,
-    const std::wstring_view fallbackType,
+    const std::wstring_view type, const std::wstring_view fallbackType,
     PropertyOverridesMaybeUnresolved* propertyOverridesMaybeUnresolved) {
-    if (const auto* resolved =
-            std::get_if<ResolvedRules>(propertyOverridesMaybeUnresolved)) {
+    if (const auto* resolved = std::get_if<ResolvedRules>(propertyOverridesMaybeUnresolved)) {
         return *resolved;
     }
 
     ResolvedRules resolved;
 
     try {
-        const auto& unresolved =
-            std::get<UnresolvedRules>(*propertyOverridesMaybeUnresolved);
+        const auto& unresolved = std::get<UnresolvedRules>(*propertyOverridesMaybeUnresolved);
         const auto& valueRules = unresolved.valueRules;
         const auto& captureRules = unresolved.captureRules;
 
@@ -6198,8 +5859,7 @@ const ResolvedRules& GetResolvedPropertyOverrides(
             // captures).
             std::wstring xaml;
 
-            std::vector<std::optional<PropertyOverrideValue>>
-                propertyOverrideValues;
+            std::vector<std::optional<PropertyOverrideValue>> propertyOverrideValues;
             propertyOverrideValues.reserve(valueRules.size());
 
             std::vector<std::wstring> valueRuleSetterXamls;
@@ -6209,10 +5869,9 @@ const ResolvedRules& GetResolvedPropertyOverrides(
                 const bool isDynamic = rule.isDynamic();
                 const size_t setterStart = xaml.size();
 
-                propertyOverrideValues.push_back(
-                    !isDynamic && rule.isXamlValue
-                        ? ParseNonXamlPropertyOverrideValue(rule.value)
-                        : std::nullopt);
+                propertyOverrideValues.push_back(!isDynamic && rule.isXamlValue
+                                                     ? ParseNonXamlPropertyOverrideValue(rule.value)
+                                                     : std::nullopt);
 
                 xaml += L"        <Setter Property=\"";
                 xaml += EscapeXmlAttribute(rule.propertyName);
@@ -6244,44 +5903,37 @@ const ResolvedRules& GetResolvedPropertyOverrides(
                 xaml += L"\" Value=\"{x:Null}\" />\n";
             }
 
-            auto style = GetStyleFromXamlSettersWithFallbackType(
-                type, fallbackType, xaml);
+            auto style = GetStyleFromXamlSettersWithFallbackType(type, fallbackType, xaml);
 
             uint32_t setterIndex = 0;
             for (size_t i = 0; i < valueRules.size(); i++, setterIndex++) {
                 const auto& rule = valueRules[i];
-                const auto setter =
-                    style.Setters().GetAt(setterIndex).as<Setter>();
+                const auto setter = style.Setters().GetAt(setterIndex).as<Setter>();
                 auto property = setter.Property();
                 RecordPropertyName(property, rule.propertyName);
                 if (rule.isDynamic()) {
                     resolved.propertyOverrides[property][rule.visualState] =
-                        DynamicStyleTemplate{rule.propertyName, rule.value,
-                                             rule.isXamlValue};
+                        DynamicStyleTemplate{rule.propertyName, rule.value, rule.isXamlValue};
                     resolved.hasDynamicValues = true;
                 } else {
                     resolved.propertyOverrides[property][rule.visualState] =
-                        propertyOverrideValues[i].value_or(
-                            rule.isXamlValue && rule.value.empty()
-                                ? DependencyProperty::UnsetValue()
-                                : setter.Value());
+                        propertyOverrideValues[i].value_or(rule.isXamlValue && rule.value.empty()
+                                                               ? DependencyProperty::UnsetValue()
+                                                               : setter.Value());
                 }
             }
 
             for (const auto& rule : captureRules) {
-                const auto setter =
-                    style.Setters().GetAt(setterIndex++).as<Setter>();
+                const auto setter = style.Setters().GetAt(setterIndex++).as<Setter>();
                 resolved.captures.push_back({setter.Property(), rule.varName});
             }
 
-            resolved.elementInstanceSetters =
-                GetElementInstanceSetters(type, fallbackType, xaml, style,
-                                          valueRules, valueRuleSetterXamls);
+            resolved.elementInstanceSetters = GetElementInstanceSetters(
+                type, fallbackType, xaml, style, valueRules, valueRuleSetterXamls);
         }
 
-        Wh_Log(L"%.*s: %zu override styles, %zu captures",
-               static_cast<int>(type.length()), type.data(),
-               resolved.propertyOverrides.size(), resolved.captures.size());
+        Wh_Log(L"%.*s: %zu override styles, %zu captures", static_cast<int>(type.length()),
+               type.data(), resolved.propertyOverrides.size(), resolved.captures.size());
     } catch (winrt::hresult_error const& ex) {
         Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
     } catch (std::exception const& ex) {
@@ -6298,11 +5950,8 @@ const ResolvedRules& GetResolvedPropertyOverrides(
 // the bulk resolver above. propertyName is the property whose XAML name should
 // appear on the synthetic Setter (already known at apply time).
 std::optional<PropertyOverrideValue> ResolveExpandedSinglePropertyValue(
-    std::wstring_view type,
-    std::wstring_view fallbackType,
-    std::wstring_view propertyName,
-    std::wstring_view expandedValue,
-    bool isXamlValue) {
+    std::wstring_view type, std::wstring_view fallbackType, std::wstring_view propertyName,
+    std::wstring_view expandedValue, bool isXamlValue) {
     if (isXamlValue) {
         if (auto blur = ParseNonXamlPropertyOverrideValue(expandedValue)) {
             return *blur;
@@ -6332,8 +5981,7 @@ std::optional<PropertyOverrideValue> ResolveExpandedSinglePropertyValue(
     }
 
     try {
-        auto style =
-            GetStyleFromXamlSettersWithFallbackType(type, fallbackType, xaml);
+        auto style = GetStyleFromXamlSettersWithFallbackType(type, fallbackType, xaml);
         const auto setter = style.Setters().GetAt(0).as<Setter>();
         return PropertyOverrideValue{setter.Value()};
     } catch (winrt::hresult_error const& ex) {
@@ -6346,11 +5994,10 @@ std::optional<PropertyOverrideValue> ResolveExpandedSinglePropertyValue(
 }
 
 const std::optional<PropertyValues>& GetResolvedPropertyValues(
-    const std::wstring_view type,
-    const std::wstring_view fallbackType,
+    const std::wstring_view type, const std::wstring_view fallbackType,
     PropertyValuesMaybeUnresolved* propertyValuesMaybeUnresolved) {
-    if (const auto* resolved = std::get_if<std::optional<PropertyValues>>(
-            propertyValuesMaybeUnresolved)) {
+    if (const auto* resolved =
+            std::get_if<std::optional<PropertyValues>>(propertyValuesMaybeUnresolved)) {
         return *resolved;
     }
 
@@ -6370,8 +6017,7 @@ const std::optional<PropertyValues>& GetResolvedPropertyValues(
                 xaml += L"\" />\n";
             }
 
-            auto style = GetStyleFromXamlSettersWithFallbackType(
-                type, fallbackType, xaml);
+            auto style = GetStyleFromXamlSettersWithFallbackType(type, fallbackType, xaml);
 
             for (size_t i = 0; i < propertyValuesStr.size(); i++) {
                 const auto setter = style.Setters().GetAt(i).as<Setter>();
@@ -6382,8 +6028,9 @@ const std::optional<PropertyValues>& GetResolvedPropertyValues(
             }
         }
 
-        if(g_settings.debugLogging) Wh_Log(L"%.*s: %zu matcher styles", static_cast<int>(type.length()),
-               type.data(), propertyValues->size());
+        if (g_settings.debugLogging)
+            Wh_Log(L"%.*s: %zu matcher styles", static_cast<int>(type.length()), type.data(),
+                   propertyValues->size());
     } catch (winrt::hresult_error const& ex) {
         Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
         propertyValues.reset();
@@ -6393,8 +6040,7 @@ const std::optional<PropertyValues>& GetResolvedPropertyValues(
     }
 
     *propertyValuesMaybeUnresolved = std::move(propertyValues);
-    return std::get<std::optional<PropertyValues>>(
-        *propertyValuesMaybeUnresolved);
+    return std::get<std::optional<PropertyValues>>(*propertyValuesMaybeUnresolved);
 }
 
 // https://stackoverflow.com/a/12835139
@@ -6404,21 +6050,16 @@ VisualStateGroup GetVisualStateGroup(FrameworkElement element,
     // label" configuration) returns a list of size 1, but accessing the first
     // item leads to a null dereference crash. Skip this element.
     if (winrt::get_class_name(element) == L"Taskbar.TaskListButtonPanel") {
-        auto parent = Media::VisualTreeHelper::GetParent(element)
-                          .try_as<FrameworkElement>();
-        if (parent && winrt::get_class_name(parent) ==
-                          L"Taskbar.SearchBoxLaunchListButton") {
+        auto parent = Media::VisualTreeHelper::GetParent(element).try_as<FrameworkElement>();
+        if (parent && winrt::get_class_name(parent) == L"Taskbar.SearchBoxLaunchListButton") {
             return nullptr;
         }
     }
 
     // Same as above for an updated element layout (around Jun 2025).
-    if (winrt::get_class_name(element) ==
-        L"SearchUx.SearchUI.SearchButtonRootGrid") {
-        auto parent = Media::VisualTreeHelper::GetParent(element)
-                          .try_as<FrameworkElement>();
-        if (parent && winrt::get_class_name(parent) ==
-                          L"SearchUx.SearchUI.SearchPillButton") {
+    if (winrt::get_class_name(element) == L"SearchUx.SearchUI.SearchButtonRootGrid") {
+        auto parent = Media::VisualTreeHelper::GetParent(element).try_as<FrameworkElement>();
+        if (parent && winrt::get_class_name(parent) == L"SearchUx.SearchUI.SearchPillButton") {
             return nullptr;
         }
     }
@@ -6475,18 +6116,8 @@ std::optional<double> ParseDoubleInvariant(std::wstring_view sv) {
     return result;
 }
 
-using UnboxedPropertyValue = std::variant<std::wstring,
-                                          bool,
-                                          char16_t,
-                                          uint8_t,
-                                          int16_t,
-                                          uint16_t,
-                                          int32_t,
-                                          uint32_t,
-                                          int64_t,
-                                          uint64_t,
-                                          float,
-                                          double>;
+using UnboxedPropertyValue = std::variant<std::wstring, bool, char16_t, uint8_t, int16_t, uint16_t,
+                                          int32_t, uint32_t, int64_t, uint64_t, float, double>;
 
 // Unwraps a boxed primitive into a typed primitive variant. Dispatches on
 // IPropertyValue::Type(). Returns std::nullopt for non-primitive (opaque)
@@ -6564,8 +6195,7 @@ std::wstring FormatUnboxedPropertyValue(UnboxedPropertyValue const& v) {
 
 // Numeric-as-double form, or std::nullopt if the value isn't numeric (i.e.
 // holds a string).
-std::optional<double> UnboxedPropertyValueAsNumeric(
-    UnboxedPropertyValue const& v) {
+std::optional<double> UnboxedPropertyValueAsNumeric(UnboxedPropertyValue const& v) {
     return std::visit(
         [](auto const& x) -> std::optional<double> {
             using T = std::decay_t<decltype(x)>;
@@ -6578,12 +6208,9 @@ std::optional<double> UnboxedPropertyValueAsNumeric(
         v);
 }
 
-bool TestElementMatcher(FrameworkElement element,
-                        ElementMatcher& matcher,
-                        VisualStateGroup* visualStateGroup,
-                        PCWSTR fallbackClassName) {
-    if (!matcher.type.empty() &&
-        matcher.type != winrt::get_class_name(element) &&
+bool TestElementMatcher(FrameworkElement element, ElementMatcher& matcher,
+                        VisualStateGroup* visualStateGroup, PCWSTR fallbackClassName) {
+    if (!matcher.type.empty() && matcher.type != winrt::get_class_name(element) &&
         (!fallbackClassName || matcher.type != fallbackClassName)) {
         return false;
     }
@@ -6599,8 +6226,7 @@ bool TestElementMatcher(FrameworkElement element,
         }
 
         int index = matcher.oneBasedIndex - 1;
-        if (index < 0 ||
-            index >= Media::VisualTreeHelper::GetChildrenCount(parent) ||
+        if (index < 0 || index >= Media::VisualTreeHelper::GetChildrenCount(parent) ||
             Media::VisualTreeHelper::GetChild(parent, index) != element) {
             return false;
         }
@@ -6609,17 +6235,14 @@ bool TestElementMatcher(FrameworkElement element,
     auto elementDo = element.as<DependencyObject>();
 
     const auto& propertyValues = GetResolvedPropertyValues(
-        matcher.type,
-        fallbackClassName ? fallbackClassName
-                          : winrt::name_of<FrameworkElement>(),
+        matcher.type, fallbackClassName ? fallbackClassName : winrt::name_of<FrameworkElement>(),
         &matcher.propertyValues);
     if (!propertyValues) {
         return false;
     }
 
     for (const auto& propertyValue : *propertyValues) {
-        const auto value =
-            ReadLocalValueWithWorkaround(elementDo, propertyValue.first);
+        const auto value = ReadLocalValueWithWorkaround(elementDo, propertyValue.first);
         if (!value) {
             Wh_Log(L"Null property value");
             return false;
@@ -6630,8 +6253,7 @@ bool TestElementMatcher(FrameworkElement element,
         auto expectedUnboxed = TryUnboxPropertyValue(propertyValue.second);
         auto valueUnboxed = TryUnboxPropertyValue(value);
         if (!expectedUnboxed || !valueUnboxed) {
-            Wh_Log(L"Unsupported property class: %s",
-                   winrt::get_class_name(value).c_str());
+            Wh_Log(L"Unsupported property class: %s", winrt::get_class_name(value).c_str());
             return false;
         }
 
@@ -6641,8 +6263,7 @@ bool TestElementMatcher(FrameworkElement element,
     }
 
     if (matcher.visualStateGroupName && visualStateGroup) {
-        *visualStateGroup =
-            GetVisualStateGroup(element, *matcher.visualStateGroupName);
+        *visualStateGroup = GetVisualStateGroup(element, *matcher.visualStateGroupName);
     }
 
     return true;
@@ -6664,14 +6285,14 @@ ElementResolvedRules FindElementPropertyOverrides(FrameworkElement element,
     std::unordered_set<DependencyProperty> propertiesAdded;
     std::unordered_set<std::wstring> capturesAdded;
 
-    for (auto it = g_elementsCustomizationRules.rbegin();
-         it != g_elementsCustomizationRules.rend(); ++it) {
+    for (auto it = g_elementsCustomizationRules.rbegin(); it != g_elementsCustomizationRules.rend();
+         ++it) {
         auto& override = *it;
 
         VisualStateGroup visualStateGroup = nullptr;
 
-        if (!TestElementMatcher(element, override.elementMatcher,
-                                &visualStateGroup, fallbackClassName)) {
+        if (!TestElementMatcher(element, override.elementMatcher, &visualStateGroup,
+                                fallbackClassName)) {
             continue;
         }
 
@@ -6682,8 +6303,7 @@ ElementResolvedRules FindElementPropertyOverrides(FrameworkElement element,
         // for the wildcard's next matcher leads to a failure further up the
         // chain, retry with a farther ancestor.
         auto& parentMatchers = override.parentElementMatchers;
-        auto matchParents = [&](auto& self, FrameworkElement iter,
-                                size_t mi) -> bool {
+        auto matchParents = [&](auto& self, FrameworkElement iter, size_t mi) -> bool {
             if (mi >= parentMatchers.size()) {
                 return true;
             }
@@ -6705,29 +6325,26 @@ ElementResolvedRules FindElementPropertyOverrides(FrameworkElement element,
                 auto& nextMatcher = parentMatchers[mi + 1];
                 auto cur = iter;
                 while (true) {
-                    auto parent = Media::VisualTreeHelper::GetParent(cur)
-                                      .try_as<FrameworkElement>();
+                    auto parent =
+                        Media::VisualTreeHelper::GetParent(cur).try_as<FrameworkElement>();
                     if (!parent) {
                         return false;
                     }
 
                     cur = parent;
-                    if (TestElementMatcher(cur, nextMatcher, &visualStateGroup,
-                                           nullptr) &&
+                    if (TestElementMatcher(cur, nextMatcher, &visualStateGroup, nullptr) &&
                         self(self, cur, mi + 2)) {
                         return true;
                     }
                 }
             }
 
-            auto parent = Media::VisualTreeHelper::GetParent(iter)
-                              .try_as<FrameworkElement>();
+            auto parent = Media::VisualTreeHelper::GetParent(iter).try_as<FrameworkElement>();
             if (!parent) {
                 return false;
             }
 
-            if (!TestElementMatcher(parent, matcher, &visualStateGroup,
-                                    nullptr)) {
+            if (!TestElementMatcher(parent, matcher, &visualStateGroup, nullptr)) {
                 return false;
             }
 
@@ -6739,21 +6356,16 @@ ElementResolvedRules FindElementPropertyOverrides(FrameworkElement element,
         }
 
         std::wstring_view fallbackType =
-            fallbackClassName ? fallbackClassName
-                              : winrt::name_of<FrameworkElement>();
+            fallbackClassName ? fallbackClassName : winrt::name_of<FrameworkElement>();
         const auto& resolvedRules = GetResolvedPropertyOverrides(
-            override.elementMatcher.type, fallbackType,
-            &override.propertyOverrides);
+            override.elementMatcher.type, fallbackType, &override.propertyOverrides);
 
         result.hasDynamicValues |= resolvedRules.hasDynamicValues;
 
-        auto& propertyOverridesForVSG =
-            result.overridesPerVSG[visualStateGroup];
+        auto& propertyOverridesForVSG = result.overridesPerVSG[visualStateGroup];
         std::wstring elementInstanceXaml;
-        std::vector<std::pair<DependencyProperty, std::wstring>>
-            elementInstanceCells;
-        for (const auto& [property, valuesPerVisualState] :
-             resolvedRules.propertyOverrides) {
+        std::vector<std::pair<DependencyProperty, std::wstring>> elementInstanceCells;
+        for (const auto& [property, valuesPerVisualState] : resolvedRules.propertyOverrides) {
             bool propertyInserted = propertiesAdded.insert(property).second;
             if (!propertyInserted) {
                 continue;
@@ -6777,11 +6389,9 @@ ElementResolvedRules FindElementPropertyOverrides(FrameworkElement element,
         if (!elementInstanceCells.empty()) {
             try {
                 auto style = GetStyleFromXamlSettersWithFallbackType(
-                    override.elementMatcher.type, fallbackType,
-                    elementInstanceXaml);
+                    override.elementMatcher.type, fallbackType, elementInstanceXaml);
                 for (size_t i = 0; i < elementInstanceCells.size(); i++) {
-                    const auto& [property, visualState] =
-                        elementInstanceCells[i];
+                    const auto& [property, visualState] = elementInstanceCells[i];
                     propertyOverridesForVSG[property][visualState] =
                         style.Setters().GetAt(i).as<Setter>().Value();
                 }
@@ -6799,8 +6409,7 @@ ElementResolvedRules FindElementPropertyOverrides(FrameworkElement element,
         }
     }
 
-    std::erase_if(result.overridesPerVSG,
-                  [](const auto& item) { return item.second.empty(); });
+    std::erase_if(result.overridesPerVSG, [](const auto& item) { return item.second.empty(); });
 
     return result;
 }
@@ -6828,20 +6437,17 @@ struct StyleVariableResolution {
 // The closest capture wins even when its value is opaque, in which case the
 // consuming style is skipped rather than falling through to a farther capture
 // that happens to be usable.
-std::pair<int, int> StyleVariableCaptureRank(
-    ElementTreeNode const* consumerNode,
-    ElementTreeNode const* captureNode) {
+std::pair<int, int> StyleVariableCaptureRank(ElementTreeNode const* consumerNode,
+                                             ElementTreeNode const* captureNode) {
     int lcaDepth = ElementTreeLcaDepth(consumerNode, captureNode);
-    int captureDepth = captureNode ? static_cast<int>(captureNode->depth)
-                                   : std::numeric_limits<int>::max();
+    int captureDepth =
+        captureNode ? static_cast<int>(captureNode->depth) : std::numeric_limits<int>::max();
     return {-lcaDepth, captureDepth};
 }
 
 // Pick the capture of `varName` that `consumerNode` should read.
-StyleVariableResolution FindWinningCapture(
-    StyleVariableState* state,
-    const std::wstring& varName,
-    ElementTreeNode const* consumerNode) {
+StyleVariableResolution FindWinningCapture(StyleVariableState* state, const std::wstring& varName,
+                                           ElementTreeNode const* consumerNode) {
     StyleVariableResolution result;
 
     auto it = state->variables.find(varName);
@@ -6859,8 +6465,7 @@ StyleVariableResolution FindWinningCapture(
     std::pair<int, int> bestRank;
     for (const auto& capture : captures) {
         ElementTreeNode const* captureNode = nullptr;
-        if (auto elementIt =
-                g_elementsCustomizationState.find(capture.elementId);
+        if (auto elementIt = g_elementsCustomizationState.find(capture.elementId);
             elementIt != g_elementsCustomizationState.end()) {
             captureNode = EnsureElementTreeNode(elementIt->second);
         }
@@ -6894,8 +6499,7 @@ std::vector<StyleVariableCandidate> SnapshotStyleVariableCaptures(
     for (const auto& capture : captures) {
         StyleVariableCandidate candidate;
         candidate.owner = capture.elementId;
-        if (auto elementIt =
-                g_elementsCustomizationState.find(capture.elementId);
+        if (auto elementIt = g_elementsCustomizationState.find(capture.elementId);
             elementIt != g_elementsCustomizationState.end()) {
             auto& elementCustomizationState = elementIt->second;
             EnsureElementTreeNode(elementCustomizationState);
@@ -6912,16 +6516,14 @@ std::vector<StyleVariableCandidate> SnapshotStyleVariableCaptures(
 // taken before a re-entrant capture change can go stale, which at worst skips a
 // consumer that needed redoing -- the change that invalidated it queues its own
 // propagation, and that pass re-snapshots and picks the consumer up.
-ElementId PickWinningCaptureOwner(
-    const std::vector<StyleVariableCandidate>& candidates,
-    ElementTreeNode const* consumerNode) {
+ElementId PickWinningCaptureOwner(const std::vector<StyleVariableCandidate>& candidates,
+                                  ElementTreeNode const* consumerNode) {
     ElementId owner = ElementId::None;
     bool haveBest = false;
     std::pair<int, int> bestRank;
 
     for (const auto& candidate : candidates) {
-        auto rank =
-            StyleVariableCaptureRank(consumerNode, candidate.node.get());
+        auto rank = StyleVariableCaptureRank(consumerNode, candidate.node.get());
         if (!haveBest || rank <= bestRank) {
             haveBest = true;
             bestRank = rank;
@@ -6945,12 +6547,9 @@ bool IsValidStyleVariableIdentifier(std::wstring_view sv) {
         return false;
     }
     auto isStart = [](wchar_t c) {
-        return (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') ||
-               c == L'_';
+        return (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'_';
     };
-    auto isCont = [&](wchar_t c) {
-        return isStart(c) || (c >= L'0' && c <= L'9');
-    };
+    auto isCont = [&](wchar_t c) { return isStart(c) || (c >= L'0' && c <= L'9'); };
     if (!isStart(sv[0])) {
         return false;
     }
@@ -6970,12 +6569,16 @@ struct StyleExpressionValue {
     std::optional<double> number;
     std::wstring text;
 
-    static StyleExpressionValue Number(double d) { return {d, std::wstring()}; }
+    static StyleExpressionValue Number(double d) {
+        return {d, std::wstring()};
+    }
     static StyleExpressionValue String(std::wstring s) {
         return {std::nullopt, std::move(s)};
     }
 
-    bool IsNumber() const { return number.has_value(); }
+    bool IsNumber() const {
+        return number.has_value();
+    }
 };
 
 // Thrown by a live skip() call to unwind the evaluator. Not a std::exception,
@@ -7000,7 +6603,8 @@ class StyleVariableExpressionEvaluator {
    public:
     StyleVariableExpressionEvaluator(std::wstring_view text,
                                      const StyleVariableLookupContext* context)
-        : m_text(text), m_context(context) {}
+        : m_text(text), m_context(context) {
+    }
 
     // Returns the text form of the result: numeric results are formatted with
     // FormatDoubleInvariant, string results are returned verbatim. Throws
@@ -7012,8 +6616,7 @@ class StyleVariableExpressionEvaluator {
         StyleExpressionValue v = ParseExpression();
         SkipWhitespace();
         if (m_pos != m_text.size()) {
-            throw std::runtime_error(
-                "Unexpected trailing characters in style variable expression");
+            throw std::runtime_error("Unexpected trailing characters in style variable expression");
         }
         if (v.IsNumber()) {
             return FormatDoubleInvariant(*v.number);
@@ -7023,9 +6626,8 @@ class StyleVariableExpressionEvaluator {
 
    private:
     void SkipWhitespace() {
-        while (m_pos < m_text.size() &&
-               (m_text[m_pos] == L' ' || m_text[m_pos] == L'\t' ||
-                m_text[m_pos] == L'\r' || m_text[m_pos] == L'\n')) {
+        while (m_pos < m_text.size() && (m_text[m_pos] == L' ' || m_text[m_pos] == L'\t' ||
+                                         m_text[m_pos] == L'\r' || m_text[m_pos] == L'\n')) {
             m_pos++;
         }
     }
@@ -7044,8 +6646,7 @@ class StyleVariableExpressionEvaluator {
     // no embedded whitespace; advances past it and returns true on success.
     bool ConsumeOperator(std::wstring_view op) {
         SkipWhitespace();
-        if (m_text.size() - m_pos >= op.size() &&
-            m_text.compare(m_pos, op.size(), op) == 0) {
+        if (m_text.size() - m_pos >= op.size() && m_text.compare(m_pos, op.size(), op) == 0) {
             m_pos += op.size();
             return true;
         }
@@ -7072,8 +6673,7 @@ class StyleVariableExpressionEvaluator {
     // than an error, so `{{var == `` ? default : var}}` can supply a fallback
     // for an undefined variable (which reads as the empty string) without
     // failing when the variable is instead a captured number.
-    bool ValuesEqual(const StyleExpressionValue& a,
-                     const StyleExpressionValue& b) {
+    bool ValuesEqual(const StyleExpressionValue& a, const StyleExpressionValue& b) {
         if (a.IsNumber() && b.IsNumber()) {
             return *a.number == *b.number;
         }
@@ -7083,7 +6683,9 @@ class StyleVariableExpressionEvaluator {
         return false;
     }
 
-    StyleExpressionValue ParseExpression() { return ParseTernary(); }
+    StyleExpressionValue ParseExpression() {
+        return ParseTernary();
+    }
 
     // Conditional operator `cond ? thenVal : elseVal`, right-associative.
     // Short-circuit: only the taken branch is evaluated. The untaken branch is
@@ -7104,8 +6706,7 @@ class StyleVariableExpressionEvaluator {
         m_live = prevLive;
 
         if (!ConsumeChar(L':')) {
-            throw std::runtime_error(
-                "Missing ':' for '?' in style variable expression");
+            throw std::runtime_error("Missing ':' for '?' in style variable expression");
         }
 
         m_live = prevLive && !condTrue;
@@ -7119,11 +6720,9 @@ class StyleVariableExpressionEvaluator {
         StyleExpressionValue v = ParseRelational();
         while (true) {
             if (ConsumeOperator(L"==")) {
-                v = StyleExpressionValue::Number(
-                    ValuesEqual(v, ParseRelational()) ? 1.0 : 0.0);
+                v = StyleExpressionValue::Number(ValuesEqual(v, ParseRelational()) ? 1.0 : 0.0);
             } else if (ConsumeOperator(L"!=")) {
-                v = StyleExpressionValue::Number(
-                    ValuesEqual(v, ParseRelational()) ? 0.0 : 1.0);
+                v = StyleExpressionValue::Number(ValuesEqual(v, ParseRelational()) ? 0.0 : 1.0);
             } else {
                 break;
             }
@@ -7137,20 +6736,16 @@ class StyleVariableExpressionEvaluator {
             // Match the two-char operators before their single-char prefixes.
             if (ConsumeOperator(L"<=")) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(
-                    lhs <= RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
+                v = StyleExpressionValue::Number(lhs <= RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
             } else if (ConsumeOperator(L">=")) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(
-                    lhs >= RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
+                v = StyleExpressionValue::Number(lhs >= RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
             } else if (ConsumeOperator(L"<")) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(
-                    lhs < RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
+                v = StyleExpressionValue::Number(lhs < RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
             } else if (ConsumeOperator(L">")) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(
-                    lhs > RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
+                v = StyleExpressionValue::Number(lhs > RequireNumber(ParseAdditive()) ? 1.0 : 0.0);
             } else {
                 break;
             }
@@ -7164,12 +6759,10 @@ class StyleVariableExpressionEvaluator {
             SkipWhitespace();
             if (ConsumeChar(L'+')) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(lhs +
-                                                 RequireNumber(ParseTerm()));
+                v = StyleExpressionValue::Number(lhs + RequireNumber(ParseTerm()));
             } else if (ConsumeChar(L'-')) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(lhs -
-                                                 RequireNumber(ParseTerm()));
+                v = StyleExpressionValue::Number(lhs - RequireNumber(ParseTerm()));
             } else {
                 break;
             }
@@ -7183,15 +6776,13 @@ class StyleVariableExpressionEvaluator {
             SkipWhitespace();
             if (ConsumeChar(L'*')) {
                 double lhs = RequireNumber(v);
-                v = StyleExpressionValue::Number(lhs *
-                                                 RequireNumber(ParseFactor()));
+                v = StyleExpressionValue::Number(lhs * RequireNumber(ParseFactor()));
             } else if (ConsumeChar(L'/')) {
                 double lhs = RequireNumber(v);
                 double rhs = RequireNumber(ParseFactor());
                 if (rhs == 0.0) {
                     if (m_live) {
-                        throw std::runtime_error(
-                            "Division by zero in style variable expression");
+                        throw std::runtime_error("Division by zero in style variable expression");
                     }
                     // Dead ternary branch: the result is discarded, so skip the
                     // divide instead of throwing or producing inf/nan.
@@ -7220,8 +6811,7 @@ class StyleVariableExpressionEvaluator {
     StyleExpressionValue ParsePrimary() {
         SkipWhitespace();
         if (m_pos >= m_text.size()) {
-            throw std::runtime_error(
-                "Unexpected end of style variable expression");
+            throw std::runtime_error("Unexpected end of style variable expression");
         }
 
         wchar_t c = m_text[m_pos];
@@ -7230,8 +6820,7 @@ class StyleVariableExpressionEvaluator {
             StyleExpressionValue v = ParseExpression();
             SkipWhitespace();
             if (!ConsumeChar(L')')) {
-                throw std::runtime_error(
-                    "Missing ')' in style variable expression");
+                throw std::runtime_error("Missing ')' in style variable expression");
             }
             return v;
         }
@@ -7248,8 +6837,7 @@ class StyleVariableExpressionEvaluator {
             return ParseIdentifierOrCall();
         }
 
-        throw std::runtime_error(
-            "Unexpected character in style variable expression");
+        throw std::runtime_error("Unexpected character in style variable expression");
     }
 
     // Backtick-delimited string literal. A doubled backtick encodes one literal
@@ -7275,8 +6863,7 @@ class StyleVariableExpressionEvaluator {
             out.push_back(c);
             m_pos++;
         }
-        throw std::runtime_error(
-            "Unterminated string literal in style variable expression");
+        throw std::runtime_error("Unterminated string literal in style variable expression");
     }
 
     double ParseNumberLiteral() {
@@ -7295,26 +6882,21 @@ class StyleVariableExpressionEvaluator {
                 break;
             }
         }
-        if (m_pos < m_text.size() &&
-            (m_text[m_pos] == L'e' || m_text[m_pos] == L'E')) {
+        if (m_pos < m_text.size() && (m_text[m_pos] == L'e' || m_text[m_pos] == L'E')) {
             m_pos++;
-            if (m_pos < m_text.size() &&
-                (m_text[m_pos] == L'+' || m_text[m_pos] == L'-')) {
+            if (m_pos < m_text.size() && (m_text[m_pos] == L'+' || m_text[m_pos] == L'-')) {
                 m_pos++;
             }
-            while (m_pos < m_text.size() && m_text[m_pos] >= L'0' &&
-                   m_text[m_pos] <= L'9') {
+            while (m_pos < m_text.size() && m_text[m_pos] >= L'0' && m_text[m_pos] <= L'9') {
                 m_pos++;
             }
         }
         if (!sawDigit) {
-            throw std::runtime_error(
-                "Bad number literal in style variable expression");
+            throw std::runtime_error("Bad number literal in style variable expression");
         }
         auto parsed = ParseDoubleInvariant(m_text.substr(start, m_pos - start));
         if (!parsed) {
-            throw std::runtime_error(
-                "Bad number literal in style variable expression");
+            throw std::runtime_error("Bad number literal in style variable expression");
         }
         return *parsed;
     }
@@ -7323,8 +6905,8 @@ class StyleVariableExpressionEvaluator {
         size_t start = m_pos;
         while (m_pos < m_text.size()) {
             wchar_t c = m_text[m_pos];
-            if ((c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') ||
-                (c >= L'0' && c <= L'9') || c == L'_') {
+            if ((c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') ||
+                c == L'_') {
                 m_pos++;
             } else {
                 break;
@@ -7348,13 +6930,11 @@ class StyleVariableExpressionEvaluator {
             }
             double a = RequireNumber(ParseExpression());
             if (!ConsumeChar(L',')) {
-                throw std::runtime_error(
-                    "Expected ',' in min/max style variable call");
+                throw std::runtime_error("Expected ',' in min/max style variable call");
             }
             double b = RequireNumber(ParseExpression());
             if (!ConsumeChar(L')')) {
-                throw std::runtime_error(
-                    "Missing ')' after min/max style variable call");
+                throw std::runtime_error("Missing ')' after min/max style variable call");
             }
             if (ident == L"min") {
                 return StyleExpressionValue::Number((a < b) ? a : b);
@@ -7363,8 +6943,7 @@ class StyleVariableExpressionEvaluator {
                 return StyleExpressionValue::Number((a > b) ? a : b);
             }
             if (m_live) {
-                throw std::runtime_error(
-                    "Unknown function in style variable expression");
+                throw std::runtime_error("Unknown function in style variable expression");
             }
             // Dead ternary branch: value discarded, don't fail on the name.
             return StyleExpressionValue::Number(0.0);
@@ -7381,15 +6960,13 @@ class StyleVariableExpressionEvaluator {
             return StyleExpressionValue::String(L"");
         }
 
-        auto resolution =
-            FindWinningCapture(m_context->state, name, m_context->consumerNode);
+        auto resolution = FindWinningCapture(m_context->state, name, m_context->consumerNode);
 
         if (m_context->outDeps) {
             m_context->outDeps->push_back({name, resolution.owner});
         }
         if (!resolution.value) {
-            Wh_Log(L"Style variable '%s' not defined; treating as empty string",
-                   name.c_str());
+            Wh_Log(L"Style variable '%s' not defined; treating as empty string", name.c_str());
             // Undefined reads as the empty string sentinel, so `{{var == `` ?
             // default : var}}` can detect the undefined state and substitute a
             // fallback. Arithmetic on an undefined variable then fails
@@ -7406,8 +6983,7 @@ class StyleVariableExpressionEvaluator {
         }
         // Opaque capture (brush, thickness, etc.): no value form usable in an
         // expression.
-        throw std::runtime_error(
-            "Style variable used in expression is not a primitive value");
+        throw std::runtime_error("Style variable used in expression is not a primitive value");
     }
 
     std::wstring_view m_text;
@@ -7428,8 +7004,7 @@ class StyleVariableExpressionEvaluator {
 // rather than substituting a value that won't parse. A live skip() call unwinds
 // through here as StyleVariableSkipRequested.
 std::optional<std::wstring> EvaluateStyleVariableExpression(
-    std::wstring_view exprText,
-    const StyleVariableLookupContext* context) {
+    std::wstring_view exprText, const StyleVariableLookupContext* context) {
     auto trimmed = TrimStringView(exprText);
     if (trimmed.empty()) {
         Wh_Log(L"Empty style variable expression");
@@ -7438,14 +7013,12 @@ std::optional<std::wstring> EvaluateStyleVariableExpression(
 
     if (IsValidStyleVariableIdentifier(trimmed)) {
         std::wstring name(trimmed);
-        auto resolution =
-            FindWinningCapture(context->state, name, context->consumerNode);
+        auto resolution = FindWinningCapture(context->state, name, context->consumerNode);
         if (context->outDeps) {
             context->outDeps->push_back({name, resolution.owner});
         }
         if (!resolution.value) {
-            Wh_Log(L"Style variable '%s' not yet defined; skipping style",
-                   name.c_str());
+            Wh_Log(L"Style variable '%s' not yet defined; skipping style", name.c_str());
             return std::nullopt;
         }
         if (!resolution.value->substitutable) {
@@ -7481,9 +7054,8 @@ std::optional<std::wstring> EvaluateStyleVariableExpression(
 //
 // Substituted text is treated as literal (no further `{{...}}` expansion of the
 // substituted output) to keep behavior predictable.
-std::optional<std::wstring> ExpandStyleVariables(
-    std::wstring_view input,
-    const StyleVariableLookupContext* context) {
+std::optional<std::wstring> ExpandStyleVariables(std::wstring_view input,
+                                                 const StyleVariableLookupContext* context) {
     std::wstring result(input);
     size_t scanFrom = 0;
 
@@ -7519,8 +7091,7 @@ std::optional<std::wstring> ExpandStyleVariables(
             return std::nullopt;
         }
 
-        std::wstring_view exprText(result.data() + openPos + 2,
-                                   closePos - openPos - 2);
+        std::wstring_view exprText(result.data() + openPos + 2, closePos - openPos - 2);
         auto expanded = EvaluateStyleVariableExpression(exprText, context);
         if (!expanded) {
             return std::nullopt;
@@ -7585,13 +7156,10 @@ StyleVariableValue ReadCapturedStyleVariableValue(FrameworkElement element,
 // `fallbackClassName` is stored on each newly-added consumer entry so the
 // per-consumer context is preserved across propagations; it is irrelevant when
 // newDeps is empty (pure-removal calls from the cleanup paths).
-void UpdateStyleVariableConsumers(
-    StyleVariableState* state,
-    ElementId elementId,
-    DependencyProperty property,
-    PCWSTR fallbackClassName,
-    const std::vector<StyleVariableDependency>& oldDeps,
-    const std::vector<StyleVariableDependency>& newDeps) {
+void UpdateStyleVariableConsumers(StyleVariableState* state, ElementId elementId,
+                                  DependencyProperty property, PCWSTR fallbackClassName,
+                                  const std::vector<StyleVariableDependency>& oldDeps,
+                                  const std::vector<StyleVariableDependency>& newDeps) {
     if (!state) {
         // Without a registry there is nothing to clean up, and nowhere to
         // route propagations for new registrations (newDeps).
@@ -7605,8 +7173,7 @@ void UpdateStyleVariableConsumers(
         }
         auto& consumers = it->second;
         ReleaseStyleVariableElementRefs(
-            state, elementId,
-            std::erase_if(consumers, [&](const StyleVariableConsumer& c) {
+            state, elementId, std::erase_if(consumers, [&](const StyleVariableConsumer& c) {
                 return c.elementId == elementId && c.property == property;
             }));
         if (consumers.empty()) {
@@ -7614,15 +7181,13 @@ void UpdateStyleVariableConsumers(
         }
     }
 
-    std::wstring fallbackClassNameStr =
-        fallbackClassName ? fallbackClassName : L"";
+    std::wstring fallbackClassNameStr = fallbackClassName ? fallbackClassName : L"";
     for (const auto& dep : newDeps) {
         auto& consumers = state->consumers[dep.name];
-        bool already = std::any_of(consumers.begin(), consumers.end(),
-                                   [&](const StyleVariableConsumer& c) {
-                                       return c.elementId == elementId &&
-                                              c.property == property;
-                                   });
+        bool already =
+            std::any_of(consumers.begin(), consumers.end(), [&](const StyleVariableConsumer& c) {
+                return c.elementId == elementId && c.property == property;
+            });
         if (!already) {
             consumers.push_back({elementId, property, fallbackClassNameStr});
             AddStyleVariableElementRef(state, elementId);
@@ -7633,9 +7198,8 @@ void UpdateStyleVariableConsumers(
 // Value comparison of `a` and `b` as boxes of the first struct type in
 // T, Ts... that `a` is a box of; nullopt when it is none of them.
 template <typename T, typename... Ts>
-std::optional<bool> SameBoxedStruct(
-    winrt::Windows::Foundation::IInspectable const& a,
-    winrt::Windows::Foundation::IInspectable const& b) {
+std::optional<bool> SameBoxedStruct(winrt::Windows::Foundation::IInspectable const& a,
+                                    winrt::Windows::Foundation::IInspectable const& b) {
     if (auto ra = a.try_as<winrt::Windows::Foundation::IReference<T>>()) {
         auto rb = b.try_as<winrt::Windows::Foundation::IReference<T>>();
         return rb && ra.Value() == rb.Value();
@@ -7671,8 +7235,7 @@ bool SameLocalValue(winrt::Windows::Foundation::IInspectable const& a,
                std::visit(
                    [](auto const& x, auto const& y) -> bool {
                        using X = std::decay_t<decltype(x)>;
-                       if constexpr (!std::is_same_v<
-                                         X, std::decay_t<decltype(y)>>) {
+                       if constexpr (!std::is_same_v<X, std::decay_t<decltype(y)>>) {
                            return false;
                        } else if constexpr (std::is_floating_point_v<X>) {
                            return x == y || (std::isnan(x) && std::isnan(y));
@@ -7683,17 +7246,16 @@ bool SameLocalValue(winrt::Windows::Foundation::IInspectable const& a,
                    *ua, *ub);
     }
 
-    if (auto same = SameBoxedStruct<
-            Thickness, CornerRadius, GridLength,
-            winrt::Windows::Foundation::Point, winrt::Windows::Foundation::Size,
-            winrt::Windows::Foundation::Rect, winrt::Windows::UI::Color,
-            winrt::Windows::UI::Text::FontWeight>(a, b)) {
+    if (auto same =
+            SameBoxedStruct<Thickness, CornerRadius, GridLength, winrt::Windows::Foundation::Point,
+                            winrt::Windows::Foundation::Size, winrt::Windows::Foundation::Rect,
+                            winrt::Windows::UI::Color, winrt::Windows::UI::Text::FontWeight>(a,
+                                                                                             b)) {
         return *same;
     }
 
     auto isBoxedValue = [](winrt::Windows::Foundation::IInspectable const& v) {
-        return v.try_as<winrt::Windows::Foundation::IPropertyValue>() !=
-                   nullptr ||
+        return v.try_as<winrt::Windows::Foundation::IPropertyValue>() != nullptr ||
                std::wstring_view(winrt::get_class_name(v))
                    .starts_with(L"Windows.Foundation.IReference`1<");
     };
@@ -7704,8 +7266,7 @@ bool SameLocalValue(winrt::Windows::Foundation::IInspectable const& a,
 // TemplateBinding to a property of another name, such as a ScrollBar's
 // Visibility to ComputedVerticalScrollBarVisibility. Tallied from the control
 // templates of the Windows SDK's generic.xaml and of WinUI.
-bool IsTemplateBoundToOtherName(FrameworkElement const& element,
-                                std::wstring_view name) {
+bool IsTemplateBoundToOtherName(FrameworkElement const& element, std::wstring_view name) {
     // Bound to a property of another name in about a quarter of the templates
     // or more.
     static constexpr std::wstring_view kOftenOtherName[] = {
@@ -7752,23 +7313,21 @@ bool IsTemplateBoundToOtherName(FrameworkElement const& element,
 
     // Bound to a property of another name only in the templates of these
     // controls, by property.
-    static constexpr std::pair<std::wstring_view, std::wstring_view>
-        kOtherNameByControl[] = {
-            {L"Background", L"CalendarView"},
-            {L"Background", L"SplitView"},
-            {L"ContentTemplateSelector", L"Expander"},
-            {L"FontSize", L"TreeViewItem"},
-            {L"Foreground", L"CalendarView"},
-            {L"Foreground", L"TreeViewItem"},
-            {L"Height", L"Button"},
-            {L"Height", L"ProgressBar"},
-            {L"Width", L"Button"},
-            {L"Width", L"NavigationView"},
-            {L"Width", L"TextBox"},
-        };
-    if (std::ranges::find(
-            kOtherNameByControl, name,
-            &std::pair<std::wstring_view, std::wstring_view>::first) ==
+    static constexpr std::pair<std::wstring_view, std::wstring_view> kOtherNameByControl[] = {
+        {L"Background", L"CalendarView"},
+        {L"Background", L"SplitView"},
+        {L"ContentTemplateSelector", L"Expander"},
+        {L"FontSize", L"TreeViewItem"},
+        {L"Foreground", L"CalendarView"},
+        {L"Foreground", L"TreeViewItem"},
+        {L"Height", L"Button"},
+        {L"Height", L"ProgressBar"},
+        {L"Width", L"Button"},
+        {L"Width", L"NavigationView"},
+        {L"Width", L"TextBox"},
+    };
+    if (std::ranges::find(kOtherNameByControl, name,
+                          &std::pair<std::wstring_view, std::wstring_view>::first) ==
         std::end(kOtherNameByControl)) {
         return false;
     }
@@ -7783,10 +7342,9 @@ bool IsTemplateBoundToOtherName(FrameworkElement const& element,
         auto fullClassName = winrt::get_class_name(parent);
         std::wstring_view className = fullClassName;
         className = className.substr(className.rfind(L'.') + 1);
-        return std::ranges::find(
-                   kOtherNameByControl,
-                   std::pair<std::wstring_view, std::wstring_view>{
-                       name, className}) != std::end(kOtherNameByControl);
+        return std::ranges::find(kOtherNameByControl,
+                                 std::pair<std::wstring_view, std::wstring_view>{
+                                     name, className}) != std::end(kOtherNameByControl);
     }
 
     return false;
@@ -7796,10 +7354,8 @@ bool IsTemplateBoundToOtherName(FrameworkElement const& element,
 // property of the same name stands in for one. It's kept only if it gives back
 // the value the property had, which also rules out most bindings to a property
 // of another name that IsTemplateBoundToOtherName doesn't know of.
-bool BindToTemplatedParent(
-    FrameworkElement const& element,
-    DependencyProperty const& property,
-    winrt::Windows::Foundation::IInspectable const& value) {
+bool BindToTemplatedParent(FrameworkElement const& element, DependencyProperty const& property,
+                           winrt::Windows::Foundation::IInspectable const& value) {
     auto name = GetPropertyName(property);
     if (name.empty() || IsTemplateBoundToOtherName(element, name)) {
         return false;
@@ -7821,16 +7377,14 @@ bool BindToTemplatedParent(
         Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
     }
 
-    Wh_Log(L"Binding %s to the templated parent didn't give back its value",
-           name.c_str());
+    Wh_Log(L"Binding %s to the templated parent didn't give back its value", name.c_str());
     return false;
 }
 
 // Puts back the value the property had before the style. The target's image
 // entry goes with the style's value: a retry would put that image back, and the
 // restored image's load events would be taken for it.
-void RestoreOriginalValue(DependencyObject elementDo,
-                          DependencyProperty property,
+void RestoreOriginalValue(DependencyObject elementDo, DependencyProperty property,
                           OriginalValue const& originalValue) {
     UntrackImageTarget(elementDo, property);
 
@@ -7857,13 +7411,11 @@ void RestoreOriginalValue(DependencyObject elementDo,
 // ProgressBar's paused state, XAML replaces the value with a copy of it, unless
 // the value is such a copy itself. Whether `value` is one shows in whether a
 // storyboard that targets it through a holder replaces the holder's value.
-bool IsXamlAnimationCopy(
-    winrt::Windows::Foundation::IInspectable const& value) {
+bool IsXamlAnimationCopy(winrt::Windows::Foundation::IInspectable const& value) {
     DependencyObject holder{nullptr};
     DependencyProperty property{nullptr};
     PCWSTR path = nullptr;
-    if (value.try_as<Media::SolidColorBrush>() ||
-        value.try_as<Media::LinearGradientBrush>()) {
+    if (value.try_as<Media::SolidColorBrush>() || value.try_as<Media::LinearGradientBrush>()) {
         holder = Controls::Border();
         property = Controls::Border::BackgroundProperty();
         path = L"(Border.Background).(Brush.Opacity)";
@@ -7923,8 +7475,7 @@ bool IsAnimationCopy(winrt::Windows::Foundation::IInspectable const& value,
 // XAML's animation copy of a XamlCompositionBrushBase is an instance of that
 // base class itself, which nothing else creates. It lacks the original's
 // composition brush, so it renders nothing.
-bool IsCompositionBrushCopy(
-    winrt::Windows::Foundation::IInspectable const& value) {
+bool IsCompositionBrushCopy(winrt::Windows::Foundation::IInspectable const& value) {
     return value && std::wstring_view(winrt::get_class_name(value)) ==
                         winrt::name_of<Media::XamlCompositionBrushBase>();
 }
@@ -7933,13 +7484,10 @@ bool IsCompositionBrushCopy(
 // value again would make the running animation change it in place, for every
 // element that shares it. A composition brush's copy renders nothing, so it
 // isn't taken.
-bool TakeAnimationCopyAsApplied(
-    FrameworkElement element,
-    DependencyProperty property,
-    ElementPropertyCustomizationState* propertyCustomizationState) {
+bool TakeAnimationCopyAsApplied(FrameworkElement element, DependencyProperty property,
+                                ElementPropertyCustomizationState* propertyCustomizationState) {
     auto localValue = element.ReadLocalValue(property);
-    if (!IsAnimationCopy(localValue,
-                         propertyCustomizationState->lastAppliedValue)) {
+    if (!IsAnimationCopy(localValue, propertyCustomizationState->lastAppliedValue)) {
         return false;
     }
 
@@ -7954,21 +7502,16 @@ bool TakeAnimationCopyAsApplied(
 // and adopting the mod's own brush would make it survive cleanup and crash when
 // the DLL is unloaded. An image which a retry assigned is the mod's too, and so
 // is XAML's animation copy of the applied value.
-void AdoptExternalValueAsOriginal(
-    FrameworkElement element,
-    DependencyProperty property,
-    ElementPropertyCustomizationState* propertyCustomizationState) {
+void AdoptExternalValueAsOriginal(FrameworkElement element, DependencyProperty property,
+                                  ElementPropertyCustomizationState* propertyCustomizationState) {
     if (!propertyCustomizationState->customValue) {
         return;
     }
     auto original = ReadOriginalValue(element, property);
     auto const& localValue = original.value;
-    if (!SameLocalValue(localValue,
-                        propertyCustomizationState->lastAppliedValue) &&
-        !IsImageRetryValue(element, property, localValue) &&
-        !IsCompositionBrushCopy(localValue) &&
-        !IsAnimationCopy(localValue,
-                         propertyCustomizationState->lastAppliedValue)) {
+    if (!SameLocalValue(localValue, propertyCustomizationState->lastAppliedValue) &&
+        !IsImageRetryValue(element, property, localValue) && !IsCompositionBrushCopy(localValue) &&
+        !IsAnimationCopy(localValue, propertyCustomizationState->lastAppliedValue)) {
         propertyCustomizationState->originalValue = std::move(original);
     }
 }
@@ -7976,16 +7519,13 @@ void AdoptExternalValueAsOriginal(
 // Put the property back to its pre-style value and forget what was applied.
 // Leaves the dynamic template alone, so a later variable change can apply the
 // style again.
-void UnapplyStyleValue(
-    FrameworkElement element,
-    DependencyProperty property,
-    ElementPropertyCustomizationState* propertyCustomizationState) {
+void UnapplyStyleValue(FrameworkElement element, DependencyProperty property,
+                       ElementPropertyCustomizationState* propertyCustomizationState) {
     AdoptExternalValueAsOriginal(element, property, propertyCustomizationState);
     if (propertyCustomizationState->originalValue) {
         bool wasModifying = g_elementPropertyModifying;
         g_elementPropertyModifying = true;
-        RestoreOriginalValue(element, property,
-                             *propertyCustomizationState->originalValue);
+        RestoreOriginalValue(element, property, *propertyCustomizationState->originalValue);
         g_elementPropertyModifying = wasModifying;
         propertyCustomizationState->originalValue.reset();
     }
@@ -8021,11 +7561,8 @@ void UnapplyStyleValue(
 // resolution failed. A skip() in the rule body also yields std::nullopt, after
 // putting the property back to its original value.
 std::optional<PropertyOverrideValue> ResolveDynamicStyleValue(
-    StyleVariableState* state,
-    ElementId elementId,
-    FrameworkElement element,
-    DependencyProperty property,
-    PCWSTR fallbackClassName,
+    StyleVariableState* state, ElementId elementId, FrameworkElement element,
+    DependencyProperty property, PCWSTR fallbackClassName,
     ElementPropertyCustomizationState* propertyCustomizationState,
     ElementCustomizationState* elementCustomizationState) {
     if (!propertyCustomizationState->dynamicTemplate) {
@@ -8042,9 +7579,7 @@ std::optional<PropertyOverrideValue> ResolveDynamicStyleValue(
     }
 
     ElementTreeNode const* consumerNode =
-        elementCustomizationState
-            ? EnsureElementTreeNode(*elementCustomizationState)
-            : nullptr;
+        elementCustomizationState ? EnsureElementTreeNode(*elementCustomizationState) : nullptr;
 
     std::vector<StyleVariableDependency> newDeps;
     StyleVariableLookupContext context{state, consumerNode, &newDeps};
@@ -8056,9 +7591,8 @@ std::optional<PropertyOverrideValue> ResolveDynamicStyleValue(
         skipped = true;
     }
 
-    UpdateStyleVariableConsumers(
-        state, elementId, property, fallbackClassName,
-        propertyCustomizationState->variableDependencies, newDeps);
+    UpdateStyleVariableConsumers(state, elementId, property, fallbackClassName,
+                                 propertyCustomizationState->variableDependencies, newDeps);
     propertyCustomizationState->variableDependencies = std::move(newDeps);
 
     if (skipped) {
@@ -8075,11 +7609,11 @@ std::optional<PropertyOverrideValue> ResolveDynamicStyleValue(
     }
 
     auto typeName = winrt::get_class_name(element);
-    auto resolved = ResolveExpandedSinglePropertyValue(
-        std::wstring_view(typeName),
-        fallbackClassName ? std::wstring_view(fallbackClassName)
-                          : winrt::name_of<FrameworkElement>(),
-        tmpl.propertyName, *expanded, tmpl.isXamlValue);
+    auto resolved =
+        ResolveExpandedSinglePropertyValue(std::wstring_view(typeName),
+                                           fallbackClassName ? std::wstring_view(fallbackClassName)
+                                                             : winrt::name_of<FrameworkElement>(),
+                                           tmpl.propertyName, *expanded, tmpl.isXamlValue);
     if (!resolved) {
         Wh_Log(
             L"Dynamic style resolution failed for '%s' on %s; keeping "
@@ -8098,9 +7632,7 @@ std::optional<PropertyOverrideValue> ResolveDynamicStyleValue(
 // redoing.
 bool StyleVariableChangeAffectsConsumer(
     const ElementPropertyCustomizationState& propertyCustomizationState,
-    const std::wstring& varName,
-    std::optional<ElementId> changedOwner,
-    ElementId winningOwner) {
+    const std::wstring& varName, std::optional<ElementId> changedOwner, ElementId winningOwner) {
     if (propertyCustomizationState.lastResolveFailed) {
         return true;
     }
@@ -8110,8 +7642,7 @@ bool StyleVariableChangeAffectsConsumer(
             continue;
         }
 
-        return changedOwner ? dep.owner == *changedOwner
-                            : dep.owner != winningOwner;
+        return changedOwner ? dep.owner == *changedOwner : dep.owner != winningOwner;
     }
 
     return false;
@@ -8122,8 +7653,7 @@ bool StyleVariableChangeAffectsConsumer(
 // was registered), so propagation uses the consumer's own match-site context to
 // re-parse the rule body, even when the capturer was matched against a
 // different type/fallback class.
-void PropagateStyleVariableChangeCore(StyleVariableState* state,
-                                      const std::wstring& varName,
+void PropagateStyleVariableChangeCore(StyleVariableState* state, const std::wstring& varName,
                                       std::optional<ElementId> changedOwner) {
     auto consumersIt = state->consumers.find(varName);
     if (consumersIt == state->consumers.end()) {
@@ -8135,8 +7665,7 @@ void PropagateStyleVariableChangeCore(StyleVariableState* state,
     // changed; a value change routes by the recorded owner instead.
     std::vector<StyleVariableCandidate> candidates;
     if (!changedOwner) {
-        if (auto varIt = state->variables.find(varName);
-            varIt != state->variables.end()) {
+        if (auto varIt = state->variables.find(varName); varIt != state->variables.end()) {
             candidates = SnapshotStyleVariableCaptures(varIt->second);
         }
     }
@@ -8161,17 +7690,13 @@ void PropagateStyleVariableChangeCore(StyleVariableState* state,
         // cheaper than the re-parse it avoids.
         ElementId winningOwner =
             changedOwner ? ElementId::None
-                         : PickWinningCaptureOwner(
-                               candidates, EnsureElementTreeNode(elementState));
+                         : PickWinningCaptureOwner(candidates, EnsureElementTreeNode(elementState));
 
         PCWSTR consumerFallbackClassName =
-            consumer.fallbackClassName.empty()
-                ? nullptr
-                : consumer.fallbackClassName.c_str();
+            consumer.fallbackClassName.empty() ? nullptr : consumer.fallbackClassName.c_str();
 
         for (auto& [vsg, vsgState] : elementState.perVisualStateGroup) {
-            auto propIt =
-                vsgState->propertyCustomizationStates.find(consumer.property);
+            auto propIt = vsgState->propertyCustomizationStates.find(consumer.property);
             if (propIt == vsgState->propertyCustomizationStates.end()) {
                 continue;
             }
@@ -8180,29 +7705,26 @@ void PropagateStyleVariableChangeCore(StyleVariableState* state,
                 continue;
             }
 
-            if (!StyleVariableChangeAffectsConsumer(
-                    propState, varName, changedOwner, winningOwner)) {
+            if (!StyleVariableChangeAffectsConsumer(propState, varName, changedOwner,
+                                                    winningOwner)) {
                 continue;
             }
 
-            auto resolved = ResolveDynamicStyleValue(
-                state, consumer.elementId, element, consumer.property,
-                consumerFallbackClassName, &propState, &elementState);
+            auto resolved =
+                ResolveDynamicStyleValue(state, consumer.elementId, element, consumer.property,
+                                         consumerFallbackClassName, &propState, &elementState);
             if (!resolved) {
                 continue;
             }
-            AdoptExternalValueAsOriginal(element, consumer.property,
-                                         &propState);
+            AdoptExternalValueAsOriginal(element, consumer.property, &propState);
             if (!propState.originalValue) {
-                propState.originalValue =
-                    ReadOriginalValue(element, consumer.property);
+                propState.originalValue = ReadOriginalValue(element, consumer.property);
             }
             propState.customValue = *resolved;
 
             bool wasModifying = g_elementPropertyModifying;
             g_elementPropertyModifying = true;
-            propState.lastAppliedValue =
-                SetOrClearValue(element, consumer.property, *resolved);
+            propState.lastAppliedValue = SetOrClearValue(element, consumer.property, *resolved);
             g_elementPropertyModifying = wasModifying;
         }
     }
@@ -8216,15 +7738,13 @@ void PropagateStyleVariableChangeCore(StyleVariableState* state,
 // which g_elementPropertyModifying deliberately does not suppress), so this
 // re-enters. Nested calls queue instead of running, and the outermost frame
 // drains the queue, which also coalesces a burst into one pass.
-void PropagateStyleVariableChange(StyleVariableState* state,
-                                  const std::wstring& varName,
+void PropagateStyleVariableChange(StyleVariableState* state, const std::wstring& varName,
                                   std::optional<ElementId> changedOwner) {
     PendingStyleVariablePropagation propagation{state, varName, changedOwner};
 
     if (g_styleVariablePropagationDepth > 0) {
         auto& pending = g_pendingStyleVariablePropagations;
-        if (std::find(pending.begin(), pending.end(), propagation) ==
-            pending.end()) {
+        if (std::find(pending.begin(), pending.end(), propagation) == pending.end()) {
             pending.push_back(std::move(propagation));
         }
         return;
@@ -8233,8 +7753,12 @@ void PropagateStyleVariableChange(StyleVariableState* state,
     StyleVariableStatePin statePin;
 
     struct DepthScope {
-        DepthScope() { g_styleVariablePropagationDepth++; }
-        ~DepthScope() { g_styleVariablePropagationDepth--; }
+        DepthScope() {
+            g_styleVariablePropagationDepth++;
+        }
+        ~DepthScope() {
+            g_styleVariablePropagationDepth--;
+        }
     } depthScope;
 
     PropagateStyleVariableChangeCore(state, varName, changedOwner);
@@ -8258,8 +7782,7 @@ void PropagateStyleVariableChange(StyleVariableState* state,
         auto pending = std::move(g_pendingStyleVariablePropagations);
         g_pendingStyleVariablePropagations.clear();
         for (const auto& pendingPropagation : pending) {
-            PropagateStyleVariableChangeCore(pendingPropagation.state,
-                                             pendingPropagation.varName,
+            PropagateStyleVariableChangeCore(pendingPropagation.state, pendingPropagation.varName,
                                              pendingPropagation.changedOwner);
         }
     }
@@ -8267,8 +7790,7 @@ void PropagateStyleVariableChange(StyleVariableState* state,
 
 // std::optional<double>'s operator== follows IEEE (NaN != NaN), which would
 // report a NaN capture such as Height=Auto as changed on every re-read.
-bool SameNumericValue(const std::optional<double>& a,
-                      const std::optional<double>& b) {
+bool SameNumericValue(const std::optional<double>& a, const std::optional<double>& b) {
     if (a.has_value() != b.has_value()) {
         return false;
     }
@@ -8281,20 +7803,17 @@ bool SameNumericValue(const std::optional<double>& a,
 // capturer's change whenever it happened to match. Used by every path that
 // publishes a captured value -- the per-property capture callback and the
 // SizeChanged catch-all -- so the no-op fast path applies uniformly.
-void SetStyleVariableIfChangedAndPropagate(StyleVariableState* state,
-                                           const std::wstring& varName,
-                                           ElementId owner,
-                                           StyleVariableValue value) {
+void SetStyleVariableIfChangedAndPropagate(StyleVariableState* state, const std::wstring& varName,
+                                           ElementId owner, StyleVariableValue value) {
     auto varIt = state->variables.find(varName);
     if (varIt == state->variables.end()) {
         return;
     }
 
     auto& captures = varIt->second;
-    auto it = std::find_if(captures.begin(), captures.end(),
-                           [owner](const StyleVariableCapture& capture) {
-                               return capture.elementId == owner;
-                           });
+    auto it = std::find_if(
+        captures.begin(), captures.end(),
+        [owner](const StyleVariableCapture& capture) { return capture.elementId == owner; });
     if (it == captures.end()) {
         // The capture was torn down between the notification and here.
         return;
@@ -8303,8 +7822,7 @@ void SetStyleVariableIfChangedAndPropagate(StyleVariableState* state,
     if (it->value.stringForm == value.stringForm &&
         SameNumericValue(it->value.numeric, value.numeric) &&
         it->value.substitutable == value.substitutable) {
-        Wh_Log(L"Style variable '%s' unchanged at '%s'", varName.c_str(),
-               value.stringForm.c_str());
+        Wh_Log(L"Style variable '%s' unchanged at '%s'", varName.c_str(), value.stringForm.c_str());
         return;
     }
 
@@ -8338,10 +7856,8 @@ bool IsLayoutDrivenSizeProperty(DependencyProperty property) {
 // capturer's fallbackClassName: each StyleVariableConsumer entry already
 // carries its own consumer-side fallback, so propagation routes through the
 // right context per consumer.
-void SetUpCapturesForElement(StyleVariableState* state,
-                             ElementId elementId,
-                             FrameworkElement element,
-                             const std::vector<CaptureSpec>& captures,
+void SetUpCapturesForElement(StyleVariableState* state, ElementId elementId,
+                             FrameworkElement element, const std::vector<CaptureSpec>& captures,
                              ElementCustomizationState* elementState) {
     if (captures.empty()) {
         return;
@@ -8358,13 +7874,11 @@ void SetUpCapturesForElement(StyleVariableState* state,
     // Captures whose source DP is layout-driven (ActualWidth/ActualHeight) need
     // a SizeChanged subscription as their notification source. Collect them so
     // we only subscribe once and only when needed.
-    std::vector<std::pair<DependencyProperty, std::wstring>>
-        sizeChangedCaptures;
+    std::vector<std::pair<DependencyProperty, std::wstring>> sizeChangedCaptures;
 
     for (const auto& capture : captures) {
         const auto [it, inserted] =
-            elementState->captureCustomizationStates.insert(
-                {capture.property, {}});
+            elementState->captureCustomizationStates.insert({capture.property, {}});
         if (!inserted) {
             // Same DP captured twice on this element (different rules with the
             // same property); keep the first and warn so the dropped second is
@@ -8404,30 +7918,26 @@ void SetUpCapturesForElement(StyleVariableState* state,
         }
 
         std::wstring varName = capture.varName;
-        captureState.propertyChangedToken =
-            elementDo.RegisterPropertyChangedCallback(
-                capture.property,
-                [weakState, varName, elementId](DependencyObject sender,
-                                                DependencyProperty property) {
-                    auto state = weakState.lock();
-                    if (!state) {
-                        return;
-                    }
-                    auto element = sender.try_as<FrameworkElement>();
-                    if (!element) {
-                        return;
-                    }
-                    auto value =
-                        ReadCapturedStyleVariableValue(element, property);
-                    SetStyleVariableIfChangedAndPropagate(
-                        state.get(), varName, elementId, std::move(value));
-                });
+        captureState.propertyChangedToken = elementDo.RegisterPropertyChangedCallback(
+            capture.property,
+            [weakState, varName, elementId](DependencyObject sender, DependencyProperty property) {
+                auto state = weakState.lock();
+                if (!state) {
+                    return;
+                }
+                auto element = sender.try_as<FrameworkElement>();
+                if (!element) {
+                    return;
+                }
+                auto value = ReadCapturedStyleVariableValue(element, property);
+                SetStyleVariableIfChangedAndPropagate(state.get(), varName, elementId,
+                                                      std::move(value));
+            });
     }
 
     if (!sizeChangedCaptures.empty()) {
         elementState->captureSizeChangedToken = element.SizeChanged(
-            [weakState, elementId,
-             sizeChangedCaptures = std::move(sizeChangedCaptures)](
+            [weakState, elementId, sizeChangedCaptures = std::move(sizeChangedCaptures)](
                 winrt::Windows::Foundation::IInspectable const& sender,
                 SizeChangedEventArgs const& e) {
                 auto state = weakState.lock();
@@ -8438,14 +7948,12 @@ void SetUpCapturesForElement(StyleVariableState* state,
                 if (!element) {
                     return;
                 }
-                Wh_Log(L"SizeChanged on %s: %.3fx%.3f",
-                       winrt::get_class_name(element).c_str(),
+                Wh_Log(L"SizeChanged on %s: %.3fx%.3f", winrt::get_class_name(element).c_str(),
                        e.NewSize().Width, e.NewSize().Height);
                 for (const auto& [property, varName] : sizeChangedCaptures) {
-                    auto value =
-                        ReadCapturedStyleVariableValue(element, property);
-                    SetStyleVariableIfChangedAndPropagate(
-                        state.get(), varName, elementId, std::move(value));
+                    auto value = ReadCapturedStyleVariableValue(element, property);
+                    SetStyleVariableIfChangedAndPropagate(state.get(), varName, elementId,
+                                                          std::move(value));
                 }
             });
     }
@@ -8462,14 +7970,12 @@ void SetUpCapturesForElement(StyleVariableState* state,
 // ElementCustomizationState entry is erased.
 void RestoreCapturesForElement(FrameworkElement element,
                                const ElementCustomizationState& elementState) {
-    for (const auto& [property, captureState] :
-         elementState.captureCustomizationStates) {
+    for (const auto& [property, captureState] : elementState.captureCustomizationStates) {
         if (!captureState.propertyChangedToken) {
             continue;
         }
         try {
-            element.UnregisterPropertyChangedCallback(
-                property, captureState.propertyChangedToken);
+            element.UnregisterPropertyChangedCallback(property, captureState.propertyChangedToken);
         } catch (winrt::hresult_error const& ex) {
             Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
         }
@@ -8488,13 +7994,10 @@ void RestoreCapturesForElement(FrameworkElement element,
 // under. Other elements may still capture the same names, so a name only
 // becomes undefined once its last capture is gone.
 std::vector<std::wstring> WithdrawCapturesForElement(
-    StyleVariableState* state,
-    ElementId elementId,
-    const ElementCustomizationState& elementState) {
+    StyleVariableState* state, ElementId elementId, const ElementCustomizationState& elementState) {
     std::vector<std::wstring> varNames;
 
-    for (const auto& [property, captureState] :
-         elementState.captureCustomizationStates) {
+    for (const auto& [property, captureState] : elementState.captureCustomizationStates) {
         if (captureState.varName.empty()) {
             continue;
         }
@@ -8504,8 +8007,8 @@ std::vector<std::wstring> WithdrawCapturesForElement(
             continue;
         }
 
-        size_t removed = std::erase_if(
-            varIt->second, [elementId](const StyleVariableCapture& capture) {
+        size_t removed =
+            std::erase_if(varIt->second, [elementId](const StyleVariableCapture& capture) {
                 return capture.elementId == elementId;
             });
         if (!removed) {
@@ -8527,14 +8030,11 @@ std::vector<std::wstring> WithdrawCapturesForElement(
 // names they're under. Values are read afresh: the capture callbacks drop
 // changes for a capture that isn't in the registry.
 std::vector<std::wstring> RepublishCapturesForElement(
-    StyleVariableState* state,
-    ElementId elementId,
-    FrameworkElement element,
+    StyleVariableState* state, ElementId elementId, FrameworkElement element,
     const ElementCustomizationState& elementState) {
     std::vector<std::wstring> varNames;
 
-    for (const auto& [property, captureState] :
-         elementState.captureCustomizationStates) {
+    for (const auto& [property, captureState] : elementState.captureCustomizationStates) {
         if (captureState.varName.empty()) {
             continue;
         }
@@ -8547,8 +8047,7 @@ std::vector<std::wstring> RepublishCapturesForElement(
             continue;
         }
 
-        captures.push_back(
-            {elementId, ReadCapturedStyleVariableValue(element, property)});
+        captures.push_back({elementId, ReadCapturedStyleVariableValue(element, property)});
         AddStyleVariableElementRef(state, elementId);
 
         varNames.push_back(captureState.varName);
@@ -8558,36 +8057,29 @@ std::vector<std::wstring> RepublishCapturesForElement(
 }
 
 void ApplyCustomizationsForVisualStateGroup(
-    StyleVariableState* state,
-    ElementId elementId,
-    FrameworkElement element,
-    VisualStateGroup visualStateGroup,
-    PCWSTR fallbackClassName,
+    StyleVariableState* state, ElementId elementId, FrameworkElement element,
+    VisualStateGroup visualStateGroup, PCWSTR fallbackClassName,
     PropertyOverrides propertyOverrides,
     std::shared_ptr<ElementCustomizationStateForVisualStateGroup>
         elementCustomizationStateForVisualStateGroup) {
     auto elementDo = element.as<DependencyObject>();
 
-    VisualState currentVisualState(
-        visualStateGroup ? visualStateGroup.CurrentState() : nullptr);
+    VisualState currentVisualState(visualStateGroup ? visualStateGroup.CurrentState() : nullptr);
 
-    std::wstring currentVisualStateName(
-        currentVisualState ? currentVisualState.Name() : L"");
+    std::wstring currentVisualStateName(currentVisualState ? currentVisualState.Name() : L"");
 
     for (const auto& [property, valuesPerVisualState] : propertyOverrides) {
         const auto [propertyCustomizationStatesIt, inserted] =
-            elementCustomizationStateForVisualStateGroup
-                ->propertyCustomizationStates.insert({property, {}});
+            elementCustomizationStateForVisualStateGroup->propertyCustomizationStates.insert(
+                {property, {}});
         if (!inserted) {
             continue;
         }
 
-        auto& propertyCustomizationState =
-            propertyCustomizationStatesIt->second;
+        auto& propertyCustomizationState = propertyCustomizationStatesIt->second;
 
         auto it = valuesPerVisualState.find(currentVisualStateName);
-        if (it == valuesPerVisualState.end() &&
-            !currentVisualStateName.empty()) {
+        if (it == valuesPerVisualState.end() && !currentVisualStateName.empty()) {
             it = valuesPerVisualState.find(L"");
         }
 
@@ -8595,85 +8087,71 @@ void ApplyCustomizationsForVisualStateGroup(
             std::optional<PropertyOverrideValue> resolved;
             if (auto* tmpl = std::get_if<DynamicStyleTemplate>(&it->second)) {
                 propertyCustomizationState.dynamicTemplate = *tmpl;
-                resolved = ResolveDynamicStyleValue(
-                    state, elementId, element, property, fallbackClassName,
-                    &propertyCustomizationState,
-                    /*elementCustomizationState=*/nullptr);
+                resolved = ResolveDynamicStyleValue(state, elementId, element, property,
+                                                    fallbackClassName, &propertyCustomizationState,
+                                                    /*elementCustomizationState=*/nullptr);
             } else {
                 resolved = it->second;
             }
 
             if (resolved) {
-                propertyCustomizationState.originalValue =
-                    ReadOriginalValue(element, property);
+                propertyCustomizationState.originalValue = ReadOriginalValue(element, property);
                 propertyCustomizationState.customValue = *resolved;
-                propertyCustomizationState.lastAppliedValue = SetOrClearValue(
-                    element, property, *resolved, /*initialApply=*/true);
+                propertyCustomizationState.lastAppliedValue =
+                    SetOrClearValue(element, property, *resolved, /*initialApply=*/true);
             }
         }
 
         // Shares ownership of the group, which keeps its entries for as long
         // as it lives.
-        std::weak_ptr<ElementPropertyCustomizationState>
-            weakPropertyCustomizationState =
-                std::shared_ptr<ElementPropertyCustomizationState>(
-                    elementCustomizationStateForVisualStateGroup,
-                    &propertyCustomizationState);
+        std::weak_ptr<ElementPropertyCustomizationState> weakPropertyCustomizationState =
+            std::shared_ptr<ElementPropertyCustomizationState>(
+                elementCustomizationStateForVisualStateGroup, &propertyCustomizationState);
 
-        propertyCustomizationState.propertyChangedToken =
-            elementDo.RegisterPropertyChangedCallback(
-                property,
-                [weakPropertyCustomizationState](DependencyObject sender,
-                                                 DependencyProperty property) {
-                    if (g_elementPropertyModifying) {
-                        return;
-                    }
+        propertyCustomizationState.propertyChangedToken = elementDo.RegisterPropertyChangedCallback(
+            property,
+            [weakPropertyCustomizationState](DependencyObject sender, DependencyProperty property) {
+                if (g_elementPropertyModifying) {
+                    return;
+                }
 
-                    auto propertyCustomizationState =
-                        weakPropertyCustomizationState.lock();
-                    if (!propertyCustomizationState) {
-                        return;
-                    }
+                auto propertyCustomizationState = weakPropertyCustomizationState.lock();
+                if (!propertyCustomizationState) {
+                    return;
+                }
 
-                    auto element = sender.try_as<FrameworkElement>();
-                    if (!element) {
-                        return;
-                    }
+                auto element = sender.try_as<FrameworkElement>();
+                if (!element) {
+                    return;
+                }
 
-                    if (!propertyCustomizationState->customValue) {
-                        return;
-                    }
+                if (!propertyCustomizationState->customValue) {
+                    return;
+                }
 
-                    if (TakeAnimationCopyAsApplied(
-                            element, property,
-                            propertyCustomizationState.get())) {
-                        return;
-                    }
+                if (TakeAnimationCopyAsApplied(element, property,
+                                               propertyCustomizationState.get())) {
+                    return;
+                }
 
-                    AdoptExternalValueAsOriginal(
-                        element, property, propertyCustomizationState.get());
+                AdoptExternalValueAsOriginal(element, property, propertyCustomizationState.get());
 
-                    Wh_Log(L"Re-applying style for %s",
-                           winrt::get_class_name(element).c_str());
+                Wh_Log(L"Re-applying style for %s", winrt::get_class_name(element).c_str());
 
-                    g_elementPropertyModifying = true;
-                    propertyCustomizationState->lastAppliedValue =
-                        SetOrClearValue(
-                            element, property,
-                            *propertyCustomizationState->customValue);
-                    g_elementPropertyModifying = false;
-                });
+                g_elementPropertyModifying = true;
+                propertyCustomizationState->lastAppliedValue =
+                    SetOrClearValue(element, property, *propertyCustomizationState->customValue);
+                g_elementPropertyModifying = false;
+            });
     }
 
     if (visualStateGroup) {
-        std::wstring fallbackClassNameStr =
-            fallbackClassName ? fallbackClassName : L"";
+        std::wstring fallbackClassNameStr = fallbackClassName ? fallbackClassName : L"";
         std::weak_ptr<StyleVariableState> weakState = state->weak_from_this();
         std::weak_ptr<ElementCustomizationStateForVisualStateGroup>
             weakElementCustomizationStateForVisualStateGroup =
                 elementCustomizationStateForVisualStateGroup;
-        elementCustomizationStateForVisualStateGroup
-            ->visualStateGroupCurrentStateChangedToken =
+        elementCustomizationStateForVisualStateGroup->visualStateGroupCurrentStateChangedToken =
             visualStateGroup.CurrentStateChanged(
                 [weakState, propertyOverrides, elementId, fallbackClassNameStr,
                  weakElementCustomizationStateForVisualStateGroup](
@@ -8682,13 +8160,11 @@ void ApplyCustomizationsForVisualStateGroup(
                     auto state = weakState.lock();
                     auto elementCustomizationStateForVisualStateGroup =
                         weakElementCustomizationStateForVisualStateGroup.lock();
-                    if (!state ||
-                        !elementCustomizationStateForVisualStateGroup) {
+                    if (!state || !elementCustomizationStateForVisualStateGroup) {
                         return;
                     }
 
-                    auto elementStateIt =
-                        g_elementsCustomizationState.find(elementId);
+                    auto elementStateIt = g_elementsCustomizationState.find(elementId);
                     if (elementStateIt == g_elementsCustomizationState.end()) {
                         return;
                     }
@@ -8701,31 +8177,23 @@ void ApplyCustomizationsForVisualStateGroup(
                     g_elementPropertyModifying = true;
 
                     auto& propertyCustomizationStates =
-                        elementCustomizationStateForVisualStateGroup
-                            ->propertyCustomizationStates;
+                        elementCustomizationStateForVisualStateGroup->propertyCustomizationStates;
 
                     PCWSTR fallbackClassNamePtr =
-                        fallbackClassNameStr.empty()
-                            ? nullptr
-                            : fallbackClassNameStr.c_str();
+                        fallbackClassNameStr.empty() ? nullptr : fallbackClassNameStr.c_str();
 
-                    for (const auto& [property, valuesPerVisualState] :
-                         propertyOverrides) {
-                        auto& propertyCustomizationState =
-                            propertyCustomizationStates.at(property);
+                    for (const auto& [property, valuesPerVisualState] : propertyOverrides) {
+                        auto& propertyCustomizationState = propertyCustomizationStates.at(property);
 
                         auto newState = e.NewState();
-                        auto newStateName =
-                            std::wstring{newState ? newState.Name() : L""};
+                        auto newStateName = std::wstring{newState ? newState.Name() : L""};
                         auto it = valuesPerVisualState.find(newStateName);
                         if (it == valuesPerVisualState.end()) {
                             it = valuesPerVisualState.find(L"");
                             if (it != valuesPerVisualState.end()) {
                                 auto oldState = e.OldState();
-                                auto oldStateName = std::wstring{
-                                    oldState ? oldState.Name() : L""};
-                                if (!valuesPerVisualState.contains(
-                                        oldStateName)) {
+                                auto oldStateName = std::wstring{oldState ? oldState.Name() : L""};
+                                if (!valuesPerVisualState.contains(oldStateName)) {
                                     continue;
                                 }
                             }
@@ -8733,66 +8201,50 @@ void ApplyCustomizationsForVisualStateGroup(
 
                         if (it != valuesPerVisualState.end()) {
                             std::optional<PropertyOverrideValue> resolved;
-                            if (auto* tmpl = std::get_if<DynamicStyleTemplate>(
-                                    &it->second)) {
-                                propertyCustomizationState.dynamicTemplate =
-                                    *tmpl;
+                            if (auto* tmpl = std::get_if<DynamicStyleTemplate>(&it->second)) {
+                                propertyCustomizationState.dynamicTemplate = *tmpl;
                                 resolved = ResolveDynamicStyleValue(
-                                    state.get(), elementId, element, property,
-                                    fallbackClassNamePtr,
+                                    state.get(), elementId, element, property, fallbackClassNamePtr,
                                     &propertyCustomizationState,
                                     /*elementCustomizationState=*/nullptr);
                             } else {
                                 // Transitioning from dynamic to static for this
                                 // visual state: clear template metadata and
                                 // unregister consumer entries.
-                                if (propertyCustomizationState
-                                        .dynamicTemplate) {
+                                if (propertyCustomizationState.dynamicTemplate) {
                                     UpdateStyleVariableConsumers(
                                         state.get(), elementId, property,
                                         /*fallbackClassName=*/nullptr,
-                                        propertyCustomizationState
-                                            .variableDependencies,
-                                        {});
-                                    propertyCustomizationState
-                                        .variableDependencies.clear();
-                                    propertyCustomizationState.dynamicTemplate
-                                        .reset();
+                                        propertyCustomizationState.variableDependencies, {});
+                                    propertyCustomizationState.variableDependencies.clear();
+                                    propertyCustomizationState.dynamicTemplate.reset();
                                 }
 
                                 resolved = it->second;
                             }
 
                             if (resolved) {
-                                AdoptExternalValueAsOriginal(
-                                    element, property,
-                                    &propertyCustomizationState);
+                                AdoptExternalValueAsOriginal(element, property,
+                                                             &propertyCustomizationState);
                                 if (!propertyCustomizationState.originalValue) {
                                     propertyCustomizationState.originalValue =
                                         ReadOriginalValue(element, property);
                                 }
 
-                                propertyCustomizationState.customValue =
-                                    *resolved;
+                                propertyCustomizationState.customValue = *resolved;
                                 propertyCustomizationState.lastAppliedValue =
-                                    SetOrClearValue(element, property,
-                                                    *resolved);
+                                    SetOrClearValue(element, property, *resolved);
                             }
                         } else {
                             if (propertyCustomizationState.dynamicTemplate) {
                                 UpdateStyleVariableConsumers(
                                     state.get(), elementId, property,
                                     /*fallbackClassName=*/nullptr,
-                                    propertyCustomizationState
-                                        .variableDependencies,
-                                    {});
-                                propertyCustomizationState.variableDependencies
-                                    .clear();
-                                propertyCustomizationState.dynamicTemplate
-                                    .reset();
+                                    propertyCustomizationState.variableDependencies, {});
+                                propertyCustomizationState.variableDependencies.clear();
+                                propertyCustomizationState.dynamicTemplate.reset();
                             }
-                            UnapplyStyleValue(element, property,
-                                              &propertyCustomizationState);
+                            UnapplyStyleValue(element, property, &propertyCustomizationState);
                         }
                     }
 
@@ -8801,32 +8253,27 @@ void ApplyCustomizationsForVisualStateGroup(
     }
 }
 
-void RestoreCustomizationsForVisualStateGroup(
-    StyleVariableState* state,
-    ElementId elementId,
-    FrameworkElement element,
-    VisualStateGroup visualStateGroup,
-    const ElementCustomizationStateForVisualStateGroup&
-        elementCustomizationStateForVisualStateGroup) {
+void RestoreCustomizationsForVisualStateGroup(StyleVariableState* state, ElementId elementId,
+                                              FrameworkElement element,
+                                              VisualStateGroup visualStateGroup,
+                                              const ElementCustomizationStateForVisualStateGroup&
+                                                  elementCustomizationStateForVisualStateGroup) {
     // Before the properties are restored, so that a visual state change which
     // restoring one causes can't apply the style again.
-    if (visualStateGroup && elementCustomizationStateForVisualStateGroup
-                                .visualStateGroupCurrentStateChangedToken) {
+    if (visualStateGroup &&
+        elementCustomizationStateForVisualStateGroup.visualStateGroupCurrentStateChangedToken) {
         try {
-            visualStateGroup.CurrentStateChanged(
-                elementCustomizationStateForVisualStateGroup
-                    .visualStateGroupCurrentStateChangedToken);
+            visualStateGroup.CurrentStateChanged(elementCustomizationStateForVisualStateGroup
+                                                     .visualStateGroupCurrentStateChangedToken);
         } catch (winrt::hresult_error const& ex) {
             Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
         }
     }
 
     for (const auto& [property, propState] :
-         elementCustomizationStateForVisualStateGroup
-             .propertyCustomizationStates) {
+         elementCustomizationStateForVisualStateGroup.propertyCustomizationStates) {
         try {
-            element.UnregisterPropertyChangedCallback(
-                property, propState.propertyChangedToken);
+            element.UnregisterPropertyChangedCallback(property, propState.propertyChangedToken);
         } catch (winrt::hresult_error const& ex) {
             Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
         }
@@ -8865,9 +8312,8 @@ bool IsTaskbarTopLevelWindow(HWND hWnd) {
 // The repeater item that holds the system tray. On some builds, the tray is an
 // item of a repeater inside the taskbar frame. Null when the tray isn't inside
 // the frame.
-FrameworkElement SystemTrayItemInTaskbarFrame(
-    FrameworkElement const& systemTrayFrame,
-    FrameworkElement const& taskbarFrame) {
+FrameworkElement SystemTrayItemInTaskbarFrame(FrameworkElement const& systemTrayFrame,
+                                              FrameworkElement const& taskbarFrame) {
     try {
         FrameworkElement item{nullptr};
         DependencyObject child = systemTrayFrame;
@@ -8896,20 +8342,16 @@ FrameworkElement SystemTrayItemInTaskbarFrame(
 // The element that draws the background of the taskbar frame: the content of
 // the root grid's BackgroundControl, which a style can move or resize apart
 // from the frame.
-FrameworkElement FindTaskbarFrameBackground(
-    FrameworkElement const& taskbarFrame) {
+FrameworkElement FindTaskbarFrameBackground(FrameworkElement const& taskbarFrame) {
     try {
         int count = Media::VisualTreeHelper::GetChildrenCount(taskbarFrame);
         for (int i = 0; i < count; i++) {
             auto rootGrid = Media::VisualTreeHelper::GetChild(taskbarFrame, i);
-            int rootGridCount =
-                Media::VisualTreeHelper::GetChildrenCount(rootGrid);
+            int rootGridCount = Media::VisualTreeHelper::GetChildrenCount(rootGrid);
             for (int j = 0; j < rootGridCount; j++) {
-                auto child = Media::VisualTreeHelper::GetChild(rootGrid, j)
-                                 .try_as<FrameworkElement>();
-                if (!child ||
-                    winrt::get_class_name(child) !=
-                        L"Taskbar.TaskbarBackground" ||
+                auto child =
+                    Media::VisualTreeHelper::GetChild(rootGrid, j).try_as<FrameworkElement>();
+                if (!child || winrt::get_class_name(child) != L"Taskbar.TaskbarBackground" ||
                     child.Name() != L"BackgroundControl") {
                     continue;
                 }
@@ -8946,8 +8388,7 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
     try {
         xamlRoot = taskbarFrame.XamlRoot();
     } catch (...) {
-        Wh_Log(L"Error %08X: %s", winrt::to_hresult(),
-               winrt::to_message().c_str());
+        Wh_Log(L"Error %08X: %s", winrt::to_hresult(), winrt::to_message().c_str());
     }
     if (!xamlRoot) {
         Wh_Log(L"No XamlRoot for TaskbarFrame");
@@ -8986,14 +8427,14 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
 
     HWND topLevelWnd = GetAncestor(state.islandHwnd, GA_ROOT);
     if (!topLevelWnd || !IsTaskbarTopLevelWindow(topLevelWnd)) {
-        Wh_Log(L"Island %08X is not under a taskbar window",
-               (DWORD)(ULONG_PTR)state.islandHwnd);
+        Wh_Log(L"Island %08X is not under a taskbar window", (DWORD)(ULONG_PTR)state.islandHwnd);
         return;
     }
 
     // Bounds of a frame relative to the island root, in DIPs.
-    auto frameRect = [&content](FrameworkElement const& frame)
-        -> std::optional<winrt::Windows::Foundation::Rect> {
+    auto frameRect =
+        [&content](
+            FrameworkElement const& frame) -> std::optional<winrt::Windows::Foundation::Rect> {
         if (!frame) {
             return std::nullopt;
         }
@@ -9024,23 +8465,20 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
     std::vector<winrt::Windows::Foundation::Rect> contentRects;
     FrameworkElement systemTrayItem{nullptr};
     if (systemTrayFrame) {
-        systemTrayItem =
-            SystemTrayItemInTaskbarFrame(systemTrayFrame, taskbarFrame);
+        systemTrayItem = SystemTrayItemInTaskbarFrame(systemTrayFrame, taskbarFrame);
     }
     if (systemTrayItem) {
         try {
-            if (auto rect =
-                    frameRect(FindTaskbarFrameBackground(taskbarFrame))) {
+            if (auto rect = frameRect(FindTaskbarFrameBackground(taskbarFrame))) {
                 contentRects.push_back(*rect);
             }
 
             auto repeater = Media::VisualTreeHelper::GetParent(systemTrayItem);
             int count = Media::VisualTreeHelper::GetChildrenCount(repeater);
             for (int i = 0; i < count; i++) {
-                auto item = Media::VisualTreeHelper::GetChild(repeater, i)
-                                .try_as<FrameworkElement>();
-                if (!item || item == systemTrayItem ||
-                    item.Visibility() != Visibility::Visible) {
+                auto item =
+                    Media::VisualTreeHelper::GetChild(repeater, i).try_as<FrameworkElement>();
+                if (!item || item == systemTrayItem || item.Visibility() != Visibility::Visible) {
                     continue;
                 }
 
@@ -9056,18 +8494,17 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
 
     // LayoutUpdated is frequent; only re-apply when the result actually
     // changes.
-    auto appendRect =
-        [](std::vector<long long>& sig,
-           std::optional<winrt::Windows::Foundation::Rect> const& rect) {
-            if (rect) {
-                sig.push_back(QuantizeLayoutSize(rect->X));
-                sig.push_back(QuantizeLayoutSize(rect->Y));
-                sig.push_back(QuantizeLayoutSize(rect->Width));
-                sig.push_back(QuantizeLayoutSize(rect->Height));
-            } else {
-                sig.push_back(-1);
-            }
-        };
+    auto appendRect = [](std::vector<long long>& sig,
+                         std::optional<winrt::Windows::Foundation::Rect> const& rect) {
+        if (rect) {
+            sig.push_back(QuantizeLayoutSize(rect->X));
+            sig.push_back(QuantizeLayoutSize(rect->Y));
+            sig.push_back(QuantizeLayoutSize(rect->Width));
+            sig.push_back(QuantizeLayoutSize(rect->Height));
+        } else {
+            sig.push_back(-1);
+        }
+    };
 
     std::vector<long long> signature;
     signature.push_back(reinterpret_cast<long long>(topLevelWnd));
@@ -9090,8 +8527,7 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
     RECT currentRgnBox;
     bool hasRgn = GetWindowRgnBox(topLevelWnd, &currentRgnBox) != ERROR;
     auto appliedRgnBoxIt = g_clickThroughAppliedRgnBoxes.find(topLevelWnd);
-    bool rgnIsOurs = hasRgn &&
-                     appliedRgnBoxIt != g_clickThroughAppliedRgnBoxes.end() &&
+    bool rgnIsOurs = hasRgn && appliedRgnBoxIt != g_clickThroughAppliedRgnBoxes.end() &&
                      EqualRect(&currentRgnBox, &appliedRgnBoxIt->second);
 
     // Explorer clips the taskbar window through the very same window region:
@@ -9106,8 +8542,7 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
     if (hasRgn && !rgnIsOurs) {
         RECT fullRgnBox = {0, 0, tlWidth, tlHeight};
         if (!EqualRect(&currentRgnBox, &fullRgnBox)) {
-            Wh_Log(L"Leaving the region of %08X to its owner",
-                   (DWORD)(ULONG_PTR)topLevelWnd);
+            Wh_Log(L"Leaving the region of %08X to its owner", (DWORD)(ULONG_PTR)topLevelWnd);
             return;
         }
     }
@@ -9128,15 +8563,13 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
     POINT islandOrigin = {0, 0};
     ClientToScreen(state.islandHwnd, &islandOrigin);
 
-    auto toWindowRect =
-        [&](winrt::Windows::Foundation::Rect const& dip) -> RECT {
+    auto toWindowRect = [&](winrt::Windows::Foundation::Rect const& dip) -> RECT {
         int left = (islandOrigin.x - tlRect.left) + std::lround(dip.X * scale);
         int top = (islandOrigin.y - tlRect.top) + std::lround(dip.Y * scale);
         int right = left + std::lround(dip.Width * scale);
         int bottom = top + std::lround(dip.Height * scale);
         return RECT{std::clamp(left, 0, tlWidth), std::clamp(top, 0, tlHeight),
-                    std::clamp(right, 0, tlWidth),
-                    std::clamp(bottom, 0, tlHeight)};
+                    std::clamp(right, 0, tlWidth), std::clamp(bottom, 0, tlHeight)};
     };
 
     HRGN rgn = CreateRectRgn(0, 0, 0, 0);
@@ -9147,8 +8580,7 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
 
     auto addRect = [&](winrt::Windows::Foundation::Rect const& dip) {
         RECT rect = toWindowRect(dip);
-        if (HRGN rectRgn =
-                CreateRectRgn(rect.left, rect.top, rect.right, rect.bottom)) {
+        if (HRGN rectRgn = CreateRectRgn(rect.left, rect.top, rect.right, rect.bottom)) {
             CombineRgn(rgn, rgn, rectRgn, RGN_OR);
             DeleteObject(rectRgn);
         }
@@ -9196,17 +8628,13 @@ void UpdateClickThroughRegion(ClickThroughTaskbarState& state) {
 // is cheap to call on every window move.
 void ReapplyClickThroughForTopLevel(HWND topLevelWnd) {
     for (auto& entry : g_clickThroughTaskbarState) {
-        if (entry.islandHwnd &&
-            GetAncestor(entry.islandHwnd, GA_ROOT) == topLevelWnd) {
+        if (entry.islandHwnd && GetAncestor(entry.islandHwnd, GA_ROOT) == topLevelWnd) {
             UpdateClickThroughRegion(entry);
         }
     }
 }
 
-LRESULT CALLBACK ClickThroughTaskbarSubclassProc(HWND hWnd,
-                                                 UINT uMsg,
-                                                 WPARAM wParam,
-                                                 LPARAM lParam,
+LRESULT CALLBACK ClickThroughTaskbarSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
                                                  DWORD_PTR) {
     switch (uMsg) {
         case WM_WINDOWPOSCHANGED: {
@@ -9250,8 +8678,8 @@ void EnsureClickThroughSubclass(ClickThroughTaskbarState& state) {
         return;
     }
 
-    if (WindhawkUtils::SetWindowSubclassFromAnyThread(
-            topLevelWnd, ClickThroughTaskbarSubclassProc, 0)) {
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(topLevelWnd, ClickThroughTaskbarSubclassProc,
+                                                      0)) {
         g_clickThroughSubclassedWindows.insert(topLevelWnd);
     }
 }
@@ -9269,8 +8697,7 @@ void HandleClickThroughElement(FrameworkElement element) {
     try {
         xamlRoot = element.XamlRoot();
     } catch (...) {
-        Wh_Log(L"Error %08X: %s", winrt::to_hresult(),
-               winrt::to_message().c_str());
+        Wh_Log(L"Error %08X: %s", winrt::to_hresult(), winrt::to_message().c_str());
     }
     if (!xamlRoot) {
         Wh_Log(L"No XamlRoot for %s", className.c_str());
@@ -9295,9 +8722,8 @@ void HandleClickThroughElement(FrameworkElement element) {
     if (isTaskbarFrame && !state->layoutUpdatedRevoker) {
         auto weakXamlRoot = winrt::make_weak(xamlRoot);
         state->layoutUpdatedRevoker = element.LayoutUpdated(
-            winrt::auto_revoke,
-            [weakXamlRoot](winrt::Windows::Foundation::IInspectable const&,
-                           winrt::Windows::Foundation::IInspectable const&) {
+            winrt::auto_revoke, [weakXamlRoot](winrt::Windows::Foundation::IInspectable const&,
+                                               winrt::Windows::Foundation::IInspectable const&) {
                 auto strongXamlRoot = weakXamlRoot.get();
                 if (!strongXamlRoot) {
                     return;
@@ -9318,9 +8744,7 @@ void HandleClickThroughElement(FrameworkElement element) {
 // native window can be matched to a taskbar's XamlRoot once the frames lay out
 // (see ResolveClickThroughIslandHwnd). Resolving the HWND from the root is how
 // UWPSpy handles system XAML islands.
-void HandleClickThroughIslandRoot(
-    winrt::Windows::Foundation::IInspectable const& inspectable) {
-
+void HandleClickThroughIslandRoot(winrt::Windows::Foundation::IInspectable const& inspectable) {
     auto source = inspectable.try_as<wuxh::DesktopWindowXamlSource>();
     if (!source) {
         return;
@@ -9337,18 +8761,16 @@ void HandleClickThroughIslandRoot(
 
     // Reap dead entries and replace any with this same window, then track the
     // island.
-    g_clickThroughIslandRoots.remove_if(
-        [&](ClickThroughIslandRoot const& entry) {
-            return !entry.source.get() || entry.islandHwnd == islandHwnd;
-        });
+    g_clickThroughIslandRoots.remove_if([&](ClickThroughIslandRoot const& entry) {
+        return !entry.source.get() || entry.islandHwnd == islandHwnd;
+    });
     try {
         auto weakSource = winrt::make_weak(source);
         auto& entry = g_clickThroughIslandRoots.emplace_back();
         entry.source = std::move(weakSource);
         entry.islandHwnd = islandHwnd;
     } catch (...) {
-        Wh_Log(L"Error %08X: %s", winrt::to_hresult(),
-               winrt::to_message().c_str());
+        Wh_Log(L"Error %08X: %s", winrt::to_hresult(), winrt::to_message().c_str());
     }
 }
 
@@ -9357,8 +8779,7 @@ void HandleClickThroughIslandRoot(
 // other than the one recorded as applied is Explorer's own clip (see
 // UpdateClickThroughRegion) and is left in place.
 void ClearClickThroughRegions() {
-    for (const auto& [topLevelWnd, appliedRgnBox] :
-         g_clickThroughAppliedRgnBoxes) {
+    for (const auto& [topLevelWnd, appliedRgnBox] : g_clickThroughAppliedRgnBoxes) {
         // Stale if the window was destroyed with no subclass attached to drop
         // the record; the handle may have been reused since.
         if (!IsTaskbarTopLevelWindow(topLevelWnd)) {
@@ -9409,7 +8830,9 @@ void ResetTaskbarWindowSurface(HWND hWnd) {
     ReleaseDC(hWnd, hdc);
 }
 
-namespace IslandDisplays { void Invalidate(); }
+namespace IslandDisplays {
+void Invalidate();
+}
 void RestackIslandSurfaces(HWND taskbar);
 thread_local std::unordered_set<HWND> g_taskbarSurfaceSubclassedWindows;
 
@@ -9417,16 +8840,14 @@ thread_local std::unordered_set<HWND> g_taskbarSurfaceSubclassedWindows;
 // follows it. The fill can't be left to that paint: every DC it hands out is
 // clipped to what the child windows leave uncovered, and the XAML island
 // leaves nothing.
-LRESULT CALLBACK TaskbarSurfaceSubclassProc(HWND hWnd,
-                                            UINT uMsg,
-                                            WPARAM wParam,
-                                            LPARAM lParam,
+LRESULT CALLBACK TaskbarSurfaceSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
                                             DWORD_PTR) {
     switch (uMsg) {
         case WM_WINDOWPOSCHANGED: {
-            LRESULT result=DefSubclassProc(hWnd,uMsg,wParam,lParam);
-            auto position=reinterpret_cast<WINDOWPOS const*>(lParam);
-            if(position && !(position->flags&SWP_NOZORDER)) RestackIslandSurfaces(hWnd);
+            LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+            auto position = reinterpret_cast<WINDOWPOS const*>(lParam);
+            if (position && !(position->flags & SWP_NOZORDER))
+                RestackIslandSurfaces(hWnd);
             return result;
         }
         case WM_DISPLAYCHANGE:
@@ -9452,8 +8873,7 @@ void EnsureTaskbarSurfaceSubclass(HWND hWnd) {
         return;
     }
 
-    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
-            hWnd, TaskbarSurfaceSubclassProc, 0)) {
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hWnd, TaskbarSurfaceSubclassProc, 0)) {
         return;
     }
 
@@ -9497,8 +8917,7 @@ thread_local std::unordered_set<ElementId> g_recycledElements;
 // read. Anything else is recorded by a weak reference, so that a destroyed item
 // can't be mistaken for a successor at the same address, which would leave an
 // element wearing the styles matched for its predecessor.
-using RepeaterItem =
-    std::variant<winrt::weak_ref<wf::IInspectable>, UnboxedPropertyValue>;
+using RepeaterItem = std::variant<winrt::weak_ref<wf::IInspectable>, UnboxedPropertyValue>;
 
 thread_local std::unordered_map<ElementId, RepeaterItem> g_elementMatchedItems;
 
@@ -9507,8 +8926,7 @@ struct VirtualizingRepeaterState {
     muxc::ItemsRepeater::ElementPrepared_revoker elementPreparedRevoker;
 };
 
-thread_local std::unordered_map<ElementId, VirtualizingRepeaterState>
-    g_virtualizingRepeaters;
+thread_local std::unordered_map<ElementId, VirtualizingRepeaterState> g_virtualizingRepeaters;
 
 // The id of an element which was reached some other way, e.g. by walking the
 // visual tree. None for an element the mutation callbacks never reported, which
@@ -9520,8 +8938,7 @@ ElementId ElementIdFromElement(FrameworkElement const& element) {
 
     try {
         auto it = g_elementIds.find(HandleFromInspectable(element));
-        if (it == g_elementIds.end() ||
-            !ElementIdEntryNames(it->second, element)) {
+        if (it == g_elementIds.end() || !ElementIdEntryNames(it->second, element)) {
             return ElementId::None;
         }
 
@@ -9541,8 +8958,7 @@ void ReapplyCustomizationsForSubtree(FrameworkElement element) {
     // can't fail, and so that one element's failure doesn't skip the rest of
     // the subtree.
     try {
-        if (auto elementId = ElementIdFromElement(element);
-            elementId != ElementId::None) {
+        if (auto elementId = ElementIdFromElement(element); elementId != ElementId::None) {
             CleanupCustomizations(elementId);
             auto className = winrt::get_class_name(element);
             ApplyCustomizations(elementId, element, className.c_str());
@@ -9557,8 +8973,8 @@ void ReapplyCustomizationsForSubtree(FrameworkElement element) {
     try {
         int count = Media::VisualTreeHelper::GetChildrenCount(element);
         for (int i = 0; i < count; i++) {
-            if (auto child = Media::VisualTreeHelper::GetChild(element, i)
-                                 .try_as<FrameworkElement>()) {
+            if (auto child =
+                    Media::VisualTreeHelper::GetChild(element, i).try_as<FrameworkElement>()) {
                 children.push_back(std::move(child));
             }
         }
@@ -9574,8 +8990,7 @@ void ReapplyCustomizationsForSubtree(FrameworkElement element) {
 
 // The item a repeater realized an element for, nullopt when there is no such
 // item or it is neither a boxed value nor supports a weak reference.
-std::optional<RepeaterItem> RepeaterItemAt(muxc::ItemsRepeater const& repeater,
-                                           int index) {
+std::optional<RepeaterItem> RepeaterItemAt(muxc::ItemsRepeater const& repeater, int index) {
     try {
         auto itemsSourceView = repeater.ItemsSourceView();
         if (!itemsSourceView || index < 0 || index >= itemsSourceView.Count()) {
@@ -9634,8 +9049,8 @@ bool IsInRecycledRepeaterItem(FrameworkElement element) {
 }
 
 thread_local bool g_recycledItemCapturesRefreshQueued;
-thread_local winrt::Windows::System::DispatcherQueueTimer
-    g_recycledItemCapturesRefreshTimer{nullptr};
+thread_local winrt::Windows::System::DispatcherQueueTimer g_recycledItemCapturesRefreshTimer{
+    nullptr};
 thread_local winrt::Windows::System::DispatcherQueueTimer::Tick_revoker
     g_recycledItemCapturesRefreshTimerTickRevoker;
 
@@ -9681,27 +9096,21 @@ void RefreshRecycledItemCaptures() {
 
             std::vector<std::wstring> varNames;
             if (withdrawn) {
-                Wh_Log(L"Republishing captures of %llu",
-                       static_cast<uint64_t>(owner));
-                varNames = RepublishCapturesForElement(&state, owner, element,
-                                                       elementState);
+                Wh_Log(L"Republishing captures of %llu", static_cast<uint64_t>(owner));
+                varNames = RepublishCapturesForElement(&state, owner, element, elementState);
                 state.withdrawnCaptureOwners.erase(owner);
             } else {
-                Wh_Log(L"Withdrawing captures of %llu",
-                       static_cast<uint64_t>(owner));
-                varNames =
-                    WithdrawCapturesForElement(&state, owner, elementState);
+                Wh_Log(L"Withdrawing captures of %llu", static_cast<uint64_t>(owner));
+                varNames = WithdrawCapturesForElement(&state, owner, elementState);
                 state.withdrawnCaptureOwners.insert(owner);
             }
 
-            changedVarNames.insert(changedVarNames.end(), varNames.begin(),
-                                   varNames.end());
+            changedVarNames.insert(changedVarNames.end(), varNames.begin(), varNames.end());
         }
 
         std::sort(changedVarNames.begin(), changedVarNames.end());
-        changedVarNames.erase(
-            std::unique(changedVarNames.begin(), changedVarNames.end()),
-            changedVarNames.end());
+        changedVarNames.erase(std::unique(changedVarNames.begin(), changedVarNames.end()),
+                              changedVarNames.end());
 
         for (const auto& varName : changedVarNames) {
             PropagateStyleVariableChange(&state, varName, std::nullopt);
@@ -9717,16 +9126,14 @@ void QueueRecycledItemCapturesRefresh() {
 
     if (std::none_of(g_styleVariableState.begin(), g_styleVariableState.end(),
                      [](const std::shared_ptr<StyleVariableState>& state) {
-                         return !state->variables.empty() ||
-                                !state->withdrawnCaptureOwners.empty();
+                         return !state->variables.empty() || !state->withdrawnCaptureOwners.empty();
                      })) {
         return;
     }
 
     try {
         if (!g_recycledItemCapturesRefreshTimer) {
-            auto dispatcherQueue =
-                winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+            auto dispatcherQueue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
             if (!dispatcherQueue) {
                 Wh_Log(L"No dispatcher queue, recycled item captures stay");
                 return;
@@ -9734,15 +9141,12 @@ void QueueRecycledItemCapturesRefresh() {
 
             g_recycledItemCapturesRefreshTimer = dispatcherQueue.CreateTimer();
             g_recycledItemCapturesRefreshTimer.IsRepeating(false);
-            g_recycledItemCapturesRefreshTimer.Interval(
-                std::chrono::milliseconds{1});
-            g_recycledItemCapturesRefreshTimerTickRevoker =
-                g_recycledItemCapturesRefreshTimer.Tick(
-                    winrt::auto_revoke,
-                    [](winrt::Windows::System::DispatcherQueueTimer const&,
-                       winrt::Windows::Foundation::IInspectable const&) {
-                        RefreshRecycledItemCaptures();
-                    });
+            g_recycledItemCapturesRefreshTimer.Interval(std::chrono::milliseconds{1});
+            g_recycledItemCapturesRefreshTimerTickRevoker = g_recycledItemCapturesRefreshTimer.Tick(
+                winrt::auto_revoke, [](winrt::Windows::System::DispatcherQueueTimer const&,
+                                       winrt::Windows::Foundation::IInspectable const&) {
+                    RefreshRecycledItemCaptures();
+                });
         }
 
         g_recycledItemCapturesRefreshTimer.Start();
@@ -9783,8 +9187,7 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
 
     state.elementClearingRevoker = repeater.ElementClearing(
         winrt::auto_revoke,
-        [](muxc::ItemsRepeater const&,
-           muxc::ItemsRepeaterElementClearingEventArgs const& args) {
+        [](muxc::ItemsRepeater const&, muxc::ItemsRepeaterElementClearingEventArgs const& args) {
             // Ahead of the early returns: the item's descendants can hold
             // captures even when the item itself has no id.
             QueueRecycledItemCapturesRefresh();
@@ -9799,7 +9202,8 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
                 return;
             }
 
-            if(g_settings.debugLogging) Wh_Log(L"Element cleared: %llu", static_cast<uint64_t>(elementId));
+            if (g_settings.debugLogging)
+                Wh_Log(L"Element cleared: %llu", static_cast<uint64_t>(elementId));
 
             // Nothing is restored here. Whether the styles still apply depends
             // on the item the element is handed back for, which only the
@@ -9809,9 +9213,8 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
         });
 
     state.elementPreparedRevoker = repeater.ElementPrepared(
-        winrt::auto_revoke,
-        [](muxc::ItemsRepeater const& sender,
-           muxc::ItemsRepeaterElementPreparedEventArgs const& args) {
+        winrt::auto_revoke, [](muxc::ItemsRepeater const& sender,
+                               muxc::ItemsRepeaterElementPreparedEventArgs const& args) {
             QueueRecycledItemCapturesRefresh();
 
             auto element = args.Element().try_as<FrameworkElement>();
@@ -9831,9 +9234,7 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
             // read, is never recorded: such an entry could match nothing.
             wf::IInspectable strongItem;
             if (item) {
-                if (auto* weakItem =
-                        std::get_if<winrt::weak_ref<wf::IInspectable>>(
-                            &*item)) {
+                if (auto* weakItem = std::get_if<winrt::weak_ref<wf::IInspectable>>(&*item)) {
                     strongItem = weakItem->get();
                     if (!strongItem) {
                         item.reset();
@@ -9852,8 +9253,7 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
 
             if (item) {
                 auto it = g_elementMatchedItems.find(elementId);
-                if (it != g_elementMatchedItems.end() &&
-                    SameRepeaterItem(it->second, *item)) {
+                if (it != g_elementMatchedItems.end() && SameRepeaterItem(it->second, *item)) {
                     Wh_Log(L"Element reused for the same item: %llu",
                            static_cast<uint64_t>(elementId));
                     return;
@@ -9877,8 +9277,7 @@ void HandleVirtualizingRepeater(ElementId elementId, FrameworkElement element) {
 // its index ahead of adding it.
 void MarkIfInRecyclePool(ElementId elementId, FrameworkElement element) {
     try {
-        auto repeater = Media::VisualTreeHelper::GetParent(element)
-                            .try_as<muxc::ItemsRepeater>();
+        auto repeater = Media::VisualTreeHelper::GetParent(element).try_as<muxc::ItemsRepeater>();
         if (repeater && repeater.GetElementIndex(element) < 0) {
             g_recycledElements.insert(elementId);
         }
@@ -9890,109 +9289,186 @@ void MarkIfInRecyclePool(ElementId elementId, FrameworkElement element) {
 void MergeResourceVariables();
 void EnsureResourceVariablesMerged();
 
-
 // Independent idle indicators; native controls are never scaled.
 
 // Native monitor identities and cross-thread collision rectangles. No XAML crosses threads.
 namespace IslandDisplays {
-struct Display { HMONITOR handle; RECT rect; std::wstring name, id; bool primary; };
+struct Display {
+    HMONITOR handle;
+    RECT rect;
+    std::wstring name, id;
+    bool primary;
+};
 std::mutex mutex;
 std::vector<Display> displays;
-struct Occupied { HMONITOR monitor; RECT rect; };
-std::unordered_map<HWND,Occupied> occupied;
+struct Occupied {
+    HMONITOR monitor;
+    RECT rect;
+};
+std::unordered_map<HWND, Occupied> occupied;
 std::atomic<bool> invalid{true};
-ULONGLONG refreshed=0;
-void Invalidate() { invalid=true; }
+ULONGLONG refreshed = 0;
+void Invalidate() {
+    invalid = true;
+}
 std::vector<Display> Get() {
     std::lock_guard guard(mutex);
-    auto now=GetTickCount64();
+    auto now = GetTickCount64();
     // WM_DISPLAYCHANGE is the fast path; the slow fallback covers missed notifications.
-    if(invalid.exchange(false) || displays.empty() || now-refreshed>=5000) {
-        refreshed=now; displays.clear();
-        EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR hm,HDC,LPRECT,LPARAM p)->BOOL {
-            auto& list=*reinterpret_cast<std::vector<Display>*>(p);
-            MONITORINFOEXW mi{}; mi.cbSize=sizeof(mi);
-            if(GetMonitorInfoW(hm,&mi)) list.push_back({hm,mi.rcMonitor,mi.szDevice,mi.szDevice,(mi.dwFlags&MONITORINFOF_PRIMARY)!=0});
-            return TRUE;
-        },reinterpret_cast<LPARAM>(&displays));
-        UINT32 np=0,nm=0;
-        if(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&np,&nm)==ERROR_SUCCESS) {
+    if (invalid.exchange(false) || displays.empty() || now - refreshed >= 5000) {
+        refreshed = now;
+        displays.clear();
+        EnumDisplayMonitors(
+            nullptr, nullptr,
+            [](HMONITOR hm, HDC, LPRECT, LPARAM p) -> BOOL {
+                auto& list = *reinterpret_cast<std::vector<Display>*>(p);
+                MONITORINFOEXW mi{};
+                mi.cbSize = sizeof(mi);
+                if (GetMonitorInfoW(hm, &mi))
+                    list.push_back({hm, mi.rcMonitor, mi.szDevice, mi.szDevice,
+                                    (mi.dwFlags & MONITORINFOF_PRIMARY) != 0});
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&displays));
+        UINT32 np = 0, nm = 0;
+        if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &np, &nm) == ERROR_SUCCESS) {
             std::vector<DISPLAYCONFIG_PATH_INFO> paths(np);
             std::vector<DISPLAYCONFIG_MODE_INFO> modes(nm);
-            if(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS,&np,paths.data(),&nm,modes.data(),nullptr)==ERROR_SUCCESS) {
-                for(UINT32 i=0;i<np;i++) {
+            if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &np, paths.data(), &nm, modes.data(),
+                                   nullptr) == ERROR_SUCCESS) {
+                for (UINT32 i = 0; i < np; i++) {
                     DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
-                    source.header={DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,sizeof(source),paths[i].sourceInfo.adapterId,paths[i].sourceInfo.id};
+                    source.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source),
+                                     paths[i].sourceInfo.adapterId, paths[i].sourceInfo.id};
                     DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
-                    target.header={DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,sizeof(target),paths[i].targetInfo.adapterId,paths[i].targetInfo.id};
-                    if(DisplayConfigGetDeviceInfo(&source.header)==ERROR_SUCCESS && DisplayConfigGetDeviceInfo(&target.header)==ERROR_SUCCESS && *target.monitorDevicePath)
-                        for(auto& d:displays) if(!_wcsicmp(d.name.c_str(),source.viewGdiDeviceName)) d.id=target.monitorDevicePath;
+                    target.header = {DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(target),
+                                     paths[i].targetInfo.adapterId, paths[i].targetInfo.id};
+                    if (DisplayConfigGetDeviceInfo(&source.header) == ERROR_SUCCESS &&
+                        DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS &&
+                        *target.monitorDevicePath)
+                        for (auto& d : displays)
+                            if (!_wcsicmp(d.name.c_str(), source.viewGdiDeviceName))
+                                d.id = target.monitorDevicePath;
                 }
             }
         }
-        std::sort(displays.begin(),displays.end(),[](auto const& a,auto const& b){ if(a.primary!=b.primary) return a.primary; return a.id<b.id; });
-        if(g_settings.debugLogging) for(auto const& d:displays) Wh_Log(L"Island monitor: %s | %s%s",d.name.c_str(),d.id.c_str(),d.primary?L" (primary)":L"");
+        std::sort(displays.begin(), displays.end(), [](auto const& a, auto const& b) {
+            if (a.primary != b.primary)
+                return a.primary;
+            return a.id < b.id;
+        });
+        if (g_settings.debugLogging)
+            for (auto const& d : displays)
+                Wh_Log(L"Island monitor: %s | %s%s", d.name.c_str(), d.id.c_str(),
+                       d.primary ? L" (primary)" : L"");
     }
     return displays;
 }
-bool Match(Display const& d,std::wstring const& id) { return !id.empty() && (!_wcsicmp(d.id.c_str(),id.c_str()) || !_wcsicmp(d.name.c_str(),id.c_str())); }
+bool Match(Display const& d, std::wstring const& id) {
+    return !id.empty() &&
+           (!_wcsicmp(d.id.c_str(), id.c_str()) || !_wcsicmp(d.name.c_str(), id.c_str()));
+}
 bool MediaOn(HMONITOR hm) {
-    auto list=Get(); if(list.empty()) return false;
-    if(g_settings.mediaMonitor==L"all") return true;
-    HMONITOR selected=list.front().handle;
-    if(g_settings.mediaMonitor==L"secondary" && list.size()>1) selected=list[1].handle;
-    if(g_settings.mediaMonitor==L"specific") for(auto const& d:list) if(Match(d,g_settings.mediaMonitorId)) { selected=d.handle; break; }
-    return hm==selected;
+    auto list = Get();
+    if (list.empty())
+        return false;
+    if (g_settings.mediaMonitor == L"all")
+        return true;
+    HMONITOR selected = list.front().handle;
+    if (g_settings.mediaMonitor == L"secondary" && list.size() > 1)
+        selected = list[1].handle;
+    if (g_settings.mediaMonitor == L"specific")
+        for (auto const& d : list)
+            if (Match(d, g_settings.mediaMonitorId)) {
+                selected = d.handle;
+                break;
+            }
+    return hm == selected;
 }
 std::wstring TrayMode(HMONITOR hm) {
-    for(auto const& d:Get()) if(d.handle==hm) {
-        for(auto const& rule:g_settings.trayOverrides) if(Match(d,rule.first)) return rule.second;
-        return d.primary?g_settings.trayPrimary:g_settings.traySecondary;
-    }
+    for (auto const& d : Get())
+        if (d.handle == hm) {
+            for (auto const& rule : g_settings.trayOverrides)
+                if (Match(d, rule.first))
+                    return rule.second;
+            return d.primary ? g_settings.trayPrimary : g_settings.traySecondary;
+        }
     return L"dynamic";
 }
-void Publish(HWND hwnd,HMONITOR hm,RECT rect,bool visible) {
-    if(!hwnd) return;
+void Publish(HWND hwnd, HMONITOR hm, RECT rect, bool visible) {
+    if (!hwnd)
+        return;
     std::lock_guard guard(mutex);
-    if(visible) occupied[hwnd]={hm,rect}; else occupied.erase(hwnd);
+    if (visible)
+        occupied[hwnd] = {hm, rect};
+    else
+        occupied.erase(hwnd);
 }
-void Forget(HWND hwnd) { std::lock_guard guard(mutex); occupied.erase(hwnd); }
+void Forget(HWND hwnd) {
+    std::lock_guard guard(mutex);
+    occupied.erase(hwnd);
+}
 // Use only blockers on this monitor, including those owned by other XAML threads.
-std::optional<RECT> Place(HMONITOR hm,RECT screen,int desired,int minimum,int height,int gap) {
+std::optional<RECT> Place(HMONITOR hm, RECT screen, int desired, int minimum, int height, int gap) {
     std::vector<RECT> blocks;
-    { std::lock_guard guard(mutex); for(auto const& [hwnd,b]:occupied)
-        if(b.monitor==hm && IsWindow(hwnd) && b.rect.bottom>screen.bottom-height && b.rect.top<screen.bottom) blocks.push_back(b.rect); }
-    std::sort(blocks.begin(),blocks.end(),[](RECT a,RECT b){return a.left<b.left;});
-    std::vector<std::pair<int,int>> spaces;
-    int left=screen.left;
-    for(auto b:blocks) { int right=std::clamp(int(b.left)-gap,int(screen.left),int(screen.right)); if(right>left) spaces.emplace_back(left,right); left=std::max(left,int(b.right)+gap); }
-    if(left<screen.right) spaces.emplace_back(left,screen.right);
-    for(auto i=spaces.rbegin();i!=spaces.rend();++i) if(i->second-i->first>=desired) return RECT{i->second-desired,screen.bottom-height,i->second,screen.bottom};
-    auto best=std::max_element(spaces.begin(),spaces.end(),[](auto a,auto b){return a.second-a.first<b.second-b.first;});
-    if(best==spaces.end() || best->second-best->first<minimum) return std::nullopt;
-    return RECT{best->first,screen.bottom-height,best->second,screen.bottom};
+    {
+        std::lock_guard guard(mutex);
+        for (auto const& [hwnd, b] : occupied)
+            if (b.monitor == hm && IsWindow(hwnd) && b.rect.bottom > screen.bottom - height &&
+                b.rect.top < screen.bottom)
+                blocks.push_back(b.rect);
+    }
+    std::sort(blocks.begin(), blocks.end(), [](RECT a, RECT b) { return a.left < b.left; });
+    std::vector<std::pair<int, int>> spaces;
+    int left = screen.left;
+    for (auto b : blocks) {
+        int right = std::clamp(int(b.left) - gap, int(screen.left), int(screen.right));
+        if (right > left)
+            spaces.emplace_back(left, right);
+        left = std::max(left, int(b.right) + gap);
+    }
+    if (left < screen.right)
+        spaces.emplace_back(left, screen.right);
+    for (auto i = spaces.rbegin(); i != spaces.rend(); ++i)
+        if (i->second - i->first >= desired)
+            return RECT{i->second - desired, screen.bottom - height, i->second, screen.bottom};
+    auto best = std::max_element(spaces.begin(), spaces.end(), [](auto a, auto b) {
+        return a.second - a.first < b.second - b.first;
+    });
+    if (best == spaces.end() || best->second - best->first < minimum)
+        return std::nullopt;
+    return RECT{best->first, screen.bottom - height, best->second, screen.bottom};
 }
-}
+}  // namespace IslandDisplays
 
 // Media metadata is event-driven on a separate MTA. Audio is system-wide output.
 COLORREF ReadIslandHex(PCWSTR key, COLORREF fallback);
 namespace IslandMedia {
-std::atomic<COLORREF> accent{RGB(183,148,246)};
+std::atomic<COLORREF> accent{RGB(183, 148, 246)};
 std::atomic<bool> autoAccent{true};
 std::atomic<int> intensity{80};
-int SafeInset(int w,int h) { return int(std::ceil(std::min(w/5.0,h*.85)+std::min(h*.35,18.0)))+4; }
-int ButtonWidth(int h) { return std::max(22,int(h*.55)); }
-int FontHeight(int h) { return std::max(10,int(std::lround(14.0*h/48.0))); }
-int ArtSize(int h) { return std::max(0,std::min(int(std::lround(40.0*h/48.0)),h-std::max(4,int(std::lround(10.0*h/48.0))))); }
+int SafeInset(int w, int h) {
+    return int(std::ceil(std::min(w / 5.0, h * .85) + std::min(h * .35, 18.0))) + 4;
+}
+int ButtonWidth(int h) {
+    return std::max(22, int(h * .55));
+}
+int FontHeight(int h) {
+    return std::max(10, int(std::lround(14.0 * h / 48.0)));
+}
+int ArtSize(int h) {
+    return std::max(0, std::min(int(std::lround(40.0 * h / 48.0)),
+                                h - std::max(4, int(std::lround(10.0 * h / 48.0)))));
+}
 using namespace winrt::Windows::Media::Control;
 struct Snapshot {
     std::wstring title, artist, source;
-    bool playing=false, paused=false;
-    double position=0, duration=0, rate=1;
-    ULONGLONG sampled=0;
-    uint64_t version=0;
-    int artWidth=0,artHeight=0;
-    float peak=0;
+    bool playing = false, paused = false;
+    double position = 0, duration = 0, rate = 1;
+    ULONGLONG sampled = 0;
+    uint64_t version = 0;
+    int artWidth = 0, artHeight = 0;
+    float peak = 0;
     std::vector<uint8_t> art;
 };
 std::mutex lock;
@@ -10005,230 +9481,393 @@ struct MediaIslandAudioMeter : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE QueryHardwareSupport(DWORD* mask) = 0;
 };
 static constexpr GUID kMediaIslandAudioMeterId = {
-    0xc02216f6, 0x8c67, 0x4b5b, {0x9d, 0x00, 0xd0, 0x08, 0xe7, 0x3e, 0x00, 0x64}
-};
+    0xc02216f6, 0x8c67, 0x4b5b, {0x9d, 0x00, 0xd0, 0x08, 0xe7, 0x3e, 0x00, 0x64}};
 std::atomic<int> command{0};
 std::atomic<bool> enabled{true}, keepPaused{false}, mini{false};
 std::atomic<ULONGLONG> visibleUntil{0};
-HANDLE stop=nullptr, wake=nullptr, worker=nullptr;
+HANDLE stop = nullptr, wake = nullptr, worker = nullptr;
 std::mutex lifecycle;
 struct Signals {
-    HANDLE event=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+    HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     std::atomic<unsigned> dirty{7};
-    ~Signals() { if(event) CloseHandle(event); }
-    void Notify(unsigned mask) { dirty.fetch_or(mask); if(event) SetEvent(event); }
+    ~Signals() {
+        if (event)
+            CloseHandle(event);
+    }
+    void Notify(unsigned mask) {
+        dirty.fetch_or(mask);
+        if (event)
+            SetEvent(event);
+    }
 };
 // Never block indefinitely in .get(): cancel in-flight WinRT operations on stop or timeout.
-template<class T> auto Await(T const& op) {
-    auto deadline=GetTickCount64()+2500;
+template <class T>
+auto Await(T const& op) {
+    auto deadline = GetTickCount64() + 2500;
     // Status polling here is bounded and only while an operation is pending.
     // Repeated wait_for() would illegally assign Completed more than once in C++/WinRT.
-    while(op.Status()==winrt::Windows::Foundation::AsyncStatus::Started) {
-        if(WaitForSingleObject(stop,25)==WAIT_OBJECT_0 || GetTickCount64()>=deadline) {
-            op.Cancel(); throw winrt::hresult_canceled();
+    while (op.Status() == winrt::Windows::Foundation::AsyncStatus::Started) {
+        if (WaitForSingleObject(stop, 25) == WAIT_OBJECT_0 || GetTickCount64() >= deadline) {
+            op.Cancel();
+            throw winrt::hresult_canceled();
         }
     }
     return op.GetResults();
 }
 double Position(Snapshot const& s) {
-    double elapsed=s.playing && s.sampled?double(GetTickCount64()-s.sampled)/1000.0*s.rate:0;
-    return std::clamp(s.position+elapsed,0.0,std::max(0.0,s.duration));
+    double elapsed =
+        s.playing && s.sampled ? double(GetTickCount64() - s.sampled) / 1000.0 * s.rate : 0;
+    return std::clamp(s.position + elapsed, 0.0, std::max(0.0, s.duration));
 }
 DWORD WINAPI Run(void*) {
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
-        struct ApartmentExit { ~ApartmentExit() { winrt::uninit_apartment(); } } apartmentExit;
+        struct ApartmentExit {
+            ~ApartmentExit() {
+                winrt::uninit_apartment();
+            }
+        } apartmentExit;
         {
-            auto signals=std::make_shared<Signals>();
-            if(!signals->event) winrt::throw_last_error();
-            auto manager=Await(GlobalSystemMediaTransportControlsSessionManager::RequestAsync());
-            auto currentChanged=manager.CurrentSessionChanged(winrt::auto_revoke,[signals](auto const&,auto const&){signals->Notify(7);});
-            auto sessionsChanged=manager.SessionsChanged(winrt::auto_revoke,[signals](auto const&,auto const&){signals->Notify(7);});
+            auto signals = std::make_shared<Signals>();
+            if (!signals->event)
+                winrt::throw_last_error();
+            auto manager = Await(GlobalSystemMediaTransportControlsSessionManager::RequestAsync());
+            auto currentChanged = manager.CurrentSessionChanged(
+                winrt::auto_revoke, [signals](auto const&, auto const&) { signals->Notify(7); });
+            auto sessionsChanged = manager.SessionsChanged(
+                winrt::auto_revoke, [signals](auto const&, auto const&) { signals->Notify(7); });
             GlobalSystemMediaTransportControlsSession previous{nullptr};
-            GlobalSystemMediaTransportControlsSession::MediaPropertiesChanged_revoker metadataChanged;
+            GlobalSystemMediaTransportControlsSession::MediaPropertiesChanged_revoker
+                metadataChanged;
             GlobalSystemMediaTransportControlsSession::PlaybackInfoChanged_revoker playbackChanged;
-            GlobalSystemMediaTransportControlsSession::TimelinePropertiesChanged_revoker timelineChanged;
+            GlobalSystemMediaTransportControlsSession::TimelinePropertiesChanged_revoker
+                timelineChanged;
             Snapshot next;
-            uint64_t version=0;
+            uint64_t version = 0;
             winrt::com_ptr<IMMDeviceEnumerator> enumerator;
             winrt::com_ptr<IMMDevice> endpoint;
             winrt::com_ptr<MediaIslandAudioMeter> meter;
-            ULONGLONG refreshAt=0,meterRetry=0;
-            HANDLE handles[]={stop,wake,signals->event};
-            while(WaitForSingleObject(stop,0)!=WAIT_OBJECT_0) {
-                auto now=GetTickCount64();
-                bool active=enabled.load();
-                bool visual=active && !mini.load() && next.playing && now<visibleUntil.load();
+            ULONGLONG refreshAt = 0, meterRetry = 0;
+            HANDLE handles[] = {stop, wake, signals->event};
+            while (WaitForSingleObject(stop, 0) != WAIT_OBJECT_0) {
+                auto now = GetTickCount64();
+                bool active = enabled.load();
+                bool visual = active && !mini.load() && next.playing && now < visibleUntil.load();
                 // Bounded watchdog covers non-conforming players; no repeated metadata work.
-                DWORD delay=visual?66:1000;
-                auto result=WaitForMultipleObjects(3,handles,FALSE,delay);
-                if(result==WAIT_OBJECT_0 || result==WAIT_FAILED) break;
-                now=GetTickCount64();
-                if(!active) {
-                    metadataChanged.revoke(); playbackChanged.revoke(); timelineChanged.revoke();
-                    previous=nullptr; meter=nullptr; endpoint=nullptr; next={};
-                    { std::lock_guard guard(lock); if(!data.title.empty() || data.playing || data.paused) {data={};data.version=++version;} }
-                    signals->dirty=7; continue;
+                DWORD delay = visual ? 66 : 1000;
+                auto result = WaitForMultipleObjects(3, handles, FALSE, delay);
+                if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
+                    break;
+                now = GetTickCount64();
+                if (!active) {
+                    metadataChanged.revoke();
+                    playbackChanged.revoke();
+                    timelineChanged.revoke();
+                    previous = nullptr;
+                    meter = nullptr;
+                    endpoint = nullptr;
+                    next = {};
+                    {
+                        std::lock_guard guard(lock);
+                        if (!data.title.empty() || data.playing || data.paused) {
+                            data = {};
+                            data.version = ++version;
+                        }
+                    }
+                    signals->dirty = 7;
+                    continue;
                 }
-                unsigned dirty=signals->dirty.exchange(0);
-                bool watchdog=now>=refreshAt;
-                if(watchdog) refreshAt=now+5000;
+                unsigned dirty = signals->dirty.exchange(0);
+                bool watchdog = now >= refreshAt;
+                if (watchdog)
+                    refreshAt = now + 5000;
                 try {
-                    if(dirty || watchdog || !previous) {
-                        auto session=manager.GetCurrentSession();
-                        if(!session || session.GetPlaybackInfo().PlaybackStatus()!=GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
-                            for(auto candidate:manager.GetSessions()) if(candidate.GetPlaybackInfo().PlaybackStatus()==GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) {session=candidate; break;}
-                        if(session!=previous) {
-                            metadataChanged.revoke(); playbackChanged.revoke(); timelineChanged.revoke();
-                            previous=session; next={}; dirty=7;
-                            if(previous) {
-                                metadataChanged=previous.MediaPropertiesChanged(winrt::auto_revoke,[signals](auto const&,auto const&){signals->Notify(1);});
-                                playbackChanged=previous.PlaybackInfoChanged(winrt::auto_revoke,[signals](auto const&,auto const&){signals->Notify(6);});
-                                timelineChanged=previous.TimelinePropertiesChanged(winrt::auto_revoke,[signals](auto const&,auto const&){signals->Notify(4);});
+                    if (dirty || watchdog || !previous) {
+                        auto session = manager.GetCurrentSession();
+                        if (!session ||
+                            session.GetPlaybackInfo().PlaybackStatus() !=
+                                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing)
+                            for (auto candidate : manager.GetSessions())
+                                if (candidate.GetPlaybackInfo().PlaybackStatus() ==
+                                    GlobalSystemMediaTransportControlsSessionPlaybackStatus::
+                                        Playing) {
+                                    session = candidate;
+                                    break;
+                                }
+                        if (session != previous) {
+                            metadataChanged.revoke();
+                            playbackChanged.revoke();
+                            timelineChanged.revoke();
+                            previous = session;
+                            next = {};
+                            dirty = 7;
+                            if (previous) {
+                                metadataChanged = previous.MediaPropertiesChanged(
+                                    winrt::auto_revoke,
+                                    [signals](auto const&, auto const&) { signals->Notify(1); });
+                                playbackChanged = previous.PlaybackInfoChanged(
+                                    winrt::auto_revoke,
+                                    [signals](auto const&, auto const&) { signals->Notify(6); });
+                                timelineChanged = previous.TimelinePropertiesChanged(
+                                    winrt::auto_revoke,
+                                    [signals](auto const&, auto const&) { signals->Notify(4); });
                             }
                         }
-                        if(previous) {
-                            auto playback=previous.GetPlaybackInfo();
-                            auto status=playback.PlaybackStatus();
-                            next.playing=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
-                            next.paused=status==GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused;
-                            auto rate=playback.PlaybackRate(); next.rate=rate?rate.Value():1.0;
-                            if(dirty&1) {
-                                auto props=Await(previous.TryGetMediaPropertiesAsync());
-                                next.title=std::wstring(props.Title()); next.artist=std::wstring(props.Artist());
-                                next.source=std::wstring(previous.SourceAppUserModelId());
-                                next.art.clear(); next.artWidth=next.artHeight=0;
+                        if (previous) {
+                            auto playback = previous.GetPlaybackInfo();
+                            auto status = playback.PlaybackStatus();
+                            next.playing =
+                                status ==
+                                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                            next.paused =
+                                status ==
+                                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused;
+                            auto rate = playback.PlaybackRate();
+                            next.rate = rate ? rate.Value() : 1.0;
+                            if (dirty & 1) {
+                                auto props = Await(previous.TryGetMediaPropertiesAsync());
+                                next.title = std::wstring(props.Title());
+                                next.artist = std::wstring(props.Artist());
+                                next.source = std::wstring(previous.SourceAppUserModelId());
+                                next.art.clear();
+                                next.artWidth = next.artHeight = 0;
                                 try {
-                                    auto thumb=props.Thumbnail();
-                                    if(thumb) {
-                                        auto stream=Await(thumb.OpenReadAsync());
-                                        auto decoder=Await(winrt::Windows::Graphics::Imaging::BitmapDecoder::CreateAsync(stream));
-                                        auto width=decoder.OrientedPixelWidth(),height=decoder.OrientedPixelHeight();
-                                        if(width && height) {
-                                            double scale=48.0/std::max(width,height);
-                                            winrt::Windows::Graphics::Imaging::BitmapTransform transform;
-                                            next.artWidth=std::max(1,int(std::round(width*scale)));
-                                            next.artHeight=std::max(1,int(std::round(height*scale)));
-                                            transform.ScaledWidth(std::max(1,int(std::round(decoder.PixelWidth()*scale)))); transform.ScaledHeight(std::max(1,int(std::round(decoder.PixelHeight()*scale))));
-                                            auto provider=Await(decoder.GetPixelDataAsync(winrt::Windows::Graphics::Imaging::BitmapPixelFormat::Bgra8,winrt::Windows::Graphics::Imaging::BitmapAlphaMode::Premultiplied,transform,winrt::Windows::Graphics::Imaging::ExifOrientationMode::RespectExifOrientation,winrt::Windows::Graphics::Imaging::ColorManagementMode::DoNotColorManage));
-                                            auto pixels=provider.DetachPixelData(); next.art.assign(pixels.begin(),pixels.end());
+                                    auto thumb = props.Thumbnail();
+                                    if (thumb) {
+                                        auto stream = Await(thumb.OpenReadAsync());
+                                        auto decoder =
+                                            Await(winrt::Windows::Graphics::Imaging::BitmapDecoder::
+                                                      CreateAsync(stream));
+                                        auto width = decoder.OrientedPixelWidth(),
+                                             height = decoder.OrientedPixelHeight();
+                                        if (width && height) {
+                                            double scale = 48.0 / std::max(width, height);
+                                            winrt::Windows::Graphics::Imaging::BitmapTransform
+                                                transform;
+                                            next.artWidth =
+                                                std::max(1, int(std::round(width * scale)));
+                                            next.artHeight =
+                                                std::max(1, int(std::round(height * scale)));
+                                            transform.ScaledWidth(std::max(
+                                                1, int(std::round(decoder.PixelWidth() * scale))));
+                                            transform.ScaledHeight(std::max(
+                                                1, int(std::round(decoder.PixelHeight() * scale))));
+                                            auto provider = Await(decoder.GetPixelDataAsync(
+                                                winrt::Windows::Graphics::Imaging::
+                                                    BitmapPixelFormat::Bgra8,
+                                                winrt::Windows::Graphics::Imaging::BitmapAlphaMode::
+                                                    Premultiplied,
+                                                transform,
+                                                winrt::Windows::Graphics::Imaging::
+                                                    ExifOrientationMode::RespectExifOrientation,
+                                                winrt::Windows::Graphics::Imaging::
+                                                    ColorManagementMode::DoNotColorManage));
+                                            auto pixels = provider.DetachPixelData();
+                                            next.art.assign(pixels.begin(), pixels.end());
                                         }
                                     }
-                                } catch(...) {next.art.clear();next.artWidth=next.artHeight=0;}
+                                } catch (...) {
+                                    next.art.clear();
+                                    next.artWidth = next.artHeight = 0;
+                                }
                             }
-                            auto timeline=previous.GetTimelineProperties();
-                            next.duration=std::max(0.0,std::chrono::duration<double>(timeline.EndTime()-timeline.StartTime()).count());
-                            next.position=std::chrono::duration<double>(timeline.Position()-timeline.StartTime()).count();
+                            auto timeline = previous.GetTimelineProperties();
+                            next.duration =
+                                std::max(0.0, std::chrono::duration<double>(timeline.EndTime() -
+                                                                            timeline.StartTime())
+                                                  .count());
+                            next.position = std::chrono::duration<double>(timeline.Position() -
+                                                                          timeline.StartTime())
+                                                .count();
                             // LastUpdatedTime is UTC; use monotonic time only after anchoring this sample.
-                            if(next.playing) {
-                                auto elapsed=std::chrono::duration<double>(winrt::clock::now()-timeline.LastUpdatedTime()).count();
-                                if(elapsed>=0 && elapsed<86400) next.position+=elapsed*next.rate;
+                            if (next.playing) {
+                                auto elapsed = std::chrono::duration<double>(
+                                                   winrt::clock::now() - timeline.LastUpdatedTime())
+                                                   .count();
+                                if (elapsed >= 0 && elapsed < 86400)
+                                    next.position += elapsed * next.rate;
                             }
-                            next.position=std::clamp(next.position,0.0,next.duration); next.sampled=now;
+                            next.position = std::clamp(next.position, 0.0, next.duration);
+                            next.sampled = now;
                         }
-                        next.version=++version;
+                        next.version = ++version;
                     }
-                    int action=command.exchange(0);
-                    if(previous && action && !mini.load()) {
-                        bool ok=action==1?Await(previous.TrySkipPreviousAsync()):action==2?Await(previous.TryTogglePlayPauseAsync()):Await(previous.TrySkipNextAsync());
-                        if(!ok) Wh_Log(L"Media command %d rejected",action);
+                    int action = command.exchange(0);
+                    if (previous && action && !mini.load()) {
+                        bool ok = action == 1   ? Await(previous.TrySkipPreviousAsync())
+                                  : action == 2 ? Await(previous.TryTogglePlayPauseAsync())
+                                                : Await(previous.TrySkipNextAsync());
+                        if (!ok)
+                            Wh_Log(L"Media command %d rejected", action);
                         signals->Notify(7);
                     }
-                    visual=enabled.load() && !mini.load() && next.playing && now<visibleUntil.load();
-                    if(visual && now-meterRetry>=2000) {
-                        meterRetry=now; meter=nullptr; endpoint=nullptr;
-                        if(!enumerator) CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,__uuidof(IMMDeviceEnumerator),enumerator.put_void());
-                        if(enumerator && SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender,eMultimedia,endpoint.put()))) endpoint->Activate(kMediaIslandAudioMeterId,CLSCTX_ALL,nullptr,meter.put_void());
+                    visual =
+                        enabled.load() && !mini.load() && next.playing && now < visibleUntil.load();
+                    if (visual && now - meterRetry >= 2000) {
+                        meterRetry = now;
+                        meter = nullptr;
+                        endpoint = nullptr;
+                        if (!enumerator)
+                            CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
+                                             __uuidof(IMMDeviceEnumerator), enumerator.put_void());
+                        if (enumerator && SUCCEEDED(enumerator->GetDefaultAudioEndpoint(
+                                              eRender, eMultimedia, endpoint.put())))
+                            endpoint->Activate(kMediaIslandAudioMeterId, CLSCTX_ALL, nullptr,
+                                               meter.put_void());
                     }
-                    float peak=0; if(visual && meter) meter->GetPeakValue(&peak);
-                    next.peak=visual?next.peak*.65f+peak*.35f:0;
-                    if(visual) next.version=++version;
-                    { std::lock_guard guard(lock); data=next; }
-                } catch(...) {
-                    if(WaitForSingleObject(stop,0)==WAIT_OBJECT_0) break;
-                    metadataChanged.revoke(); playbackChanged.revoke(); timelineChanged.revoke();
-                    previous=nullptr; next={}; next.version=++version;
-                    signals->dirty=7;
-                    std::lock_guard guard(lock); data=next;
+                    float peak = 0;
+                    if (visual && meter)
+                        meter->GetPeakValue(&peak);
+                    next.peak = visual ? next.peak * .65f + peak * .35f : 0;
+                    if (visual)
+                        next.version = ++version;
+                    {
+                        std::lock_guard guard(lock);
+                        data = next;
+                    }
+                } catch (...) {
+                    if (WaitForSingleObject(stop, 0) == WAIT_OBJECT_0)
+                        break;
+                    metadataChanged.revoke();
+                    playbackChanged.revoke();
+                    timelineChanged.revoke();
+                    previous = nullptr;
+                    next = {};
+                    next.version = ++version;
+                    signals->dirty = 7;
+                    std::lock_guard guard(lock);
+                    data = next;
                 }
             }
             // Revokers and all apartment-bound objects die before uninitialization.
         }
-    } catch(...) { Wh_Log(L"Media worker stopped: %08X",winrt::to_hresult()); }
+    } catch (...) {
+        Wh_Log(L"Media worker stopped: %08X", winrt::to_hresult());
+    }
     return 0;
 }
 void Settings() {
-    auto value=Wh_GetStringSetting(L"mediaIsland.mediaColour"); std::wstring mode=value?value:L"auto"; if(value) Wh_FreeStringSetting(value);
-    autoAccent=mode==L"auto";
-    accent=mode==L"custom"?ReadIslandHex(L"mediaIsland.mediaColourHex",RGB(183,148,246)):mode==L"red"?RGB(255,32,32):mode==L"cyan"?RGB(0,217,255):mode==L"green"?RGB(30,215,96):mode==L"amber"?RGB(255,179,71):mode==L"pink"?RGB(255,105,180):mode==L"blue"?RGB(64,128,255):RGB(183,148,246);
-    intensity=std::clamp(Wh_GetIntSetting(L"mediaIsland.mediaColourIntensity"),0,100);
-    enabled=Wh_GetIntSetting(L"mediaIsland.enabled")!=0; keepPaused=Wh_GetIntSetting(L"mediaIsland.mediaKeepPaused")!=0;
-    value=Wh_GetStringSetting(L"mediaIsland.displayMode"); mini=value && !wcscmp(value,L"mini"); if(value) Wh_FreeStringSetting(value);
-    std::lock_guard guard(lifecycle); if(wake) SetEvent(wake);
+    auto value = Wh_GetStringSetting(L"mediaIsland.mediaColour");
+    std::wstring mode = value ? value : L"auto";
+    if (value)
+        Wh_FreeStringSetting(value);
+    autoAccent = mode == L"auto";
+    accent = mode == L"custom"  ? ReadIslandHex(L"mediaIsland.mediaColourHex", RGB(183, 148, 246))
+             : mode == L"red"   ? RGB(255, 32, 32)
+             : mode == L"cyan"  ? RGB(0, 217, 255)
+             : mode == L"green" ? RGB(30, 215, 96)
+             : mode == L"amber" ? RGB(255, 179, 71)
+             : mode == L"pink"  ? RGB(255, 105, 180)
+             : mode == L"blue"  ? RGB(64, 128, 255)
+                                : RGB(183, 148, 246);
+    intensity = std::clamp(Wh_GetIntSetting(L"mediaIsland.mediaColourIntensity"), 0, 100);
+    enabled = Wh_GetIntSetting(L"mediaIsland.enabled") != 0;
+    keepPaused = Wh_GetIntSetting(L"mediaIsland.mediaKeepPaused") != 0;
+    value = Wh_GetStringSetting(L"mediaIsland.displayMode");
+    mini = value && !wcscmp(value, L"mini");
+    if (value)
+        Wh_FreeStringSetting(value);
+    std::lock_guard guard(lifecycle);
+    if (wake)
+        SetEvent(wake);
 }
 void Start() {
-    Settings(); std::lock_guard guard(lifecycle);
-    if(worker) return;
-    stop=CreateEventW(nullptr,TRUE,FALSE,nullptr); wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-    if(stop && wake) worker=CreateThread(nullptr,0,Run,nullptr,0,nullptr);
-    if(!worker) { if(stop) CloseHandle(stop); if(wake) CloseHandle(wake); stop=wake=nullptr; }
+    Settings();
+    std::lock_guard guard(lifecycle);
+    if (worker)
+        return;
+    stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (stop && wake)
+        worker = CreateThread(nullptr, 0, Run, nullptr, 0, nullptr);
+    if (!worker) {
+        if (stop)
+            CloseHandle(stop);
+        if (wake)
+            CloseHandle(wake);
+        stop = wake = nullptr;
+    }
 }
 void Stop() {
     std::lock_guard guard(lifecycle);
-    if(stop) SetEvent(stop);
-    if(worker) {
+    if (stop)
+        SetEvent(stop);
+    if (worker) {
         // Pump COM calls if unload was initiated on an STA: do not deadlock Explorer.
-        DWORD index=0;
-        HRESULT hr=CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS,INFINITE,1,&worker,&index);
-        if(FAILED(hr)) WaitForSingleObject(worker,INFINITE);
-        CloseHandle(worker); worker=nullptr;
+        DWORD index = 0;
+        HRESULT hr = CoWaitForMultipleHandles(COWAIT_DISPATCH_CALLS, INFINITE, 1, &worker, &index);
+        if (FAILED(hr))
+            WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
+        worker = nullptr;
     }
-    if(stop) CloseHandle(stop); if(wake) CloseHandle(wake); stop=wake=nullptr;
-    std::lock_guard guardData(lock); data={}; command=0; visibleUntil=0;
+    if (stop)
+        CloseHandle(stop);
+    if (wake)
+        CloseHandle(wake);
+    stop = wake = nullptr;
+    std::lock_guard guardData(lock);
+    data = {};
+    command = 0;
+    visibleUntil = 0;
 }
-LRESULT CALLBACK Click(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR) {
-    if(msg==WM_NCHITTEST) {
-        if(mini.load()) return HTTRANSPARENT;
-        RECT r{}; GetClientRect(hwnd,&r); POINT p{short(LOWORD(lp)),short(HIWORD(lp))}; ScreenToClient(hwnd,&p);
-        int end=r.right-SafeInset(r.right,r.bottom),start=end-3*ButtonWidth(r.bottom);
-        return p.x>=start && p.x<end && p.y>=0 && p.y<r.bottom?HTCLIENT:HTTRANSPARENT;
-    }
-    if(msg==WM_MOUSEACTIVATE) return MA_NOACTIVATE;
-    if(msg==WM_LBUTTONDOWN && !mini.load()) { SetCapture(hwnd); return 0; }
-    if(msg==WM_LBUTTONUP) {
-        if(GetCapture()==hwnd) ReleaseCapture();
+LRESULT CALLBACK Click(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR) {
+    if (msg == WM_NCHITTEST) {
+        if (mini.load())
+            return HTTRANSPARENT;
         RECT r{};
-        GetClientRect(hwnd,&r);
-        int x=short(LOWORD(lp));
-        int bw=ButtonWidth(r.bottom), end=r.right-SafeInset(r.right,r.bottom), start=end-3*bw;
-        int y=short(HIWORD(lp));
-        if(!mini.load() && x>=start && x<end && y>=0 && y<r.bottom) {
-            command=1+(x-start)/bw;
-            std::lock_guard guard(lifecycle); if(wake) SetEvent(wake);
+        GetClientRect(hwnd, &r);
+        POINT p{short(LOWORD(lp)), short(HIWORD(lp))};
+        ScreenToClient(hwnd, &p);
+        int end = r.right - SafeInset(r.right, r.bottom), start = end - 3 * ButtonWidth(r.bottom);
+        return p.x >= start && p.x < end && p.y >= 0 && p.y < r.bottom ? HTCLIENT : HTTRANSPARENT;
+    }
+    if (msg == WM_MOUSEACTIVATE)
+        return MA_NOACTIVATE;
+    if (msg == WM_LBUTTONDOWN && !mini.load()) {
+        SetCapture(hwnd);
+        return 0;
+    }
+    if (msg == WM_LBUTTONUP) {
+        if (GetCapture() == hwnd)
+            ReleaseCapture();
+        RECT r{};
+        GetClientRect(hwnd, &r);
+        int x = short(LOWORD(lp));
+        int bw = ButtonWidth(r.bottom), end = r.right - SafeInset(r.right, r.bottom),
+            start = end - 3 * bw;
+        int y = short(HIWORD(lp));
+        if (!mini.load() && x >= start && x < end && y >= 0 && y < r.bottom) {
+            command = 1 + (x - start) / bw;
+            std::lock_guard guard(lifecycle);
+            if (wake)
+                SetEvent(wake);
         }
         return 0;
     }
-    if(msg==WM_NCDESTROY) RemoveWindowSubclass(hwnd,Click,id);
-    return DefSubclassProc(hwnd,msg,wp,lp);
+    if (msg == WM_NCDESTROY)
+        RemoveWindowSubclass(hwnd, Click, id);
+    return DefSubclassProc(hwnd, msg, wp, lp);
 }
-}
+}  // namespace IslandMedia
 
 struct IslandMotion {
-    HWND media=nullptr;
-    ULONGLONG mediaPaint=0;
-    HMONITOR monitor=nullptr;
-    HWND owner=nullptr;
-    uint64_t mediaVersion=0;
-    int mediaX=0, mediaY=0, mediaW=0, mediaH=0, mediaLight=-1, mediaGlare=-2;
-    bool mediaVisible=false;
-    int timerMs=100;
-    std::wstring measuredTitle,measuredArtist;
-    int measuredHeight=0,measuredWidth=0;
+    HWND media = nullptr;
+    ULONGLONG mediaPaint = 0;
+    HMONITOR monitor = nullptr;
+    HWND owner = nullptr;
+    uint64_t mediaVersion = 0;
+    int mediaX = 0, mediaY = 0, mediaW = 0, mediaH = 0, mediaLight = -1, mediaGlare = -2;
+    bool mediaVisible = false;
+    int timerMs = 100;
+    std::wstring measuredTitle, measuredArtist;
+    int measuredHeight = 0, measuredWidth = 0;
     FrameworkElement element{nullptr};
     DispatcherTimer timer{nullptr};
     Media::RectangleGeometry clip{nullptr};
     winrt::event_token tick{};
-    winrt::Windows::Foundation::IInspectable oldClip{nullptr}, oldOpacity{nullptr}, oldHitTest{nullptr};
+    winrt::Windows::Foundation::IInspectable oldClip{nullptr}, oldOpacity{nullptr},
+        oldHitTest{nullptr};
     HWND idle = nullptr;
     bool tray = false;
     bool active = false;
@@ -10244,416 +9883,724 @@ struct IslandMotion {
 thread_local std::unordered_map<ElementId, std::shared_ptr<IslandMotion>> g_islandMotion;
 void RestackIslandSurfaces(HWND taskbar) {
     // Owner thread only, following a native z-order change; no per-frame promotions.
-    for(auto const& [id,m]:g_islandMotion) if(m->owner==taskbar) {
-        for(HWND hwnd:{m->idle,m->media}) if(hwnd && IsWindowVisible(hwnd))
-            SetWindowPos(hwnd,taskbar,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
-    }
+    for (auto const& [id, m] : g_islandMotion)
+        if (m->owner == taskbar) {
+            for (HWND hwnd : {m->idle, m->media})
+                if (hwnd && IsWindowVisible(hwnd))
+                    SetWindowPos(hwnd, taskbar, 0, 0, 0, 0,
+                                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
 }
 
 bool IslandFullscreen(HWND taskbar, HMONITOR monitor) {
     HWND fg = GetForegroundWindow();
-    if (!fg || fg == taskbar || IsIconic(fg) || IsZoomed(fg)) return false;
-    wchar_t cls[128]{}; GetClassNameW(fg, cls, 128);
-    if (!wcscmp(cls,L"Progman") || !wcscmp(cls,L"WorkerW") ||
-        !wcscmp(cls,L"Shell_TrayWnd") || !wcscmp(cls,L"Shell_SecondaryTrayWnd")) return false;
-    MONITORINFO mi{sizeof(mi)}; RECT r{};
-    if (!GetMonitorInfoW(monitor,&mi) || !GetWindowRect(fg,&r)) return false;
-    return r.left <= mi.rcMonitor.left+2 && r.top <= mi.rcMonitor.top+2 &&
-           r.right >= mi.rcMonitor.right-2 && r.bottom >= mi.rcMonitor.bottom-2;
+    if (!fg || fg == taskbar || IsIconic(fg) || IsZoomed(fg))
+        return false;
+    wchar_t cls[128]{};
+    GetClassNameW(fg, cls, 128);
+    if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd") ||
+        !wcscmp(cls, L"Shell_SecondaryTrayWnd"))
+        return false;
+    MONITORINFO mi{sizeof(mi)};
+    RECT r{};
+    if (!GetMonitorInfoW(monitor, &mi) || !GetWindowRect(fg, &r))
+        return false;
+    return r.left <= mi.rcMonitor.left + 2 && r.top <= mi.rcMonitor.top + 2 &&
+           r.right >= mi.rcMonitor.right - 2 && r.bottom >= mi.rcMonitor.bottom - 2;
 }
 // One premultiplied glass silhouette; native controls have no separate background.
-bool PaintIslandShape(HWND hwnd, HWND taskbar, int x, int y, int w, int h, double t, bool light, bool tray, int glare, const IslandMedia::Snapshot* media=nullptr) {
-    if (w <= 0 || h <= 0) return false;
-    BITMAPINFO bi{}; bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth=w; bi.bmiHeader.biHeight=-h;
-    bi.bmiHeader.biPlanes=1; bi.bmiHeader.biBitCount=32; bi.bmiHeader.biCompression=BI_RGB;
-    void* bits=nullptr; HDC dc=CreateCompatibleDC(nullptr);
-    if (!dc) return false;
-    HBITMAP bmp=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
-    if (!bmp || !bits) { if(bmp) DeleteObject(bmp); DeleteDC(dc); return false; }
-    auto old=SelectObject(dc,bmp);
-    auto pixels=static_cast<DWORD*>(bits);
-    double shoulder=std::min(w/5.0,h*(tray?0.35:0.85)), radius=std::min(h*(tray?0.25:0.35),tray?12.0:18.0);
+bool PaintIslandShape(HWND hwnd, HWND taskbar, int x, int y, int w, int h, double t, bool light,
+                      bool tray, int glare, const IslandMedia::Snapshot* media = nullptr) {
+    if (w <= 0 || h <= 0)
+        return false;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    if (!dc)
+        return false;
+    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp || !bits) {
+        if (bmp)
+            DeleteObject(bmp);
+        DeleteDC(dc);
+        return false;
+    }
+    auto old = SelectObject(dc, bmp);
+    auto pixels = static_cast<DWORD*>(bits);
+    double shoulder = std::min(w / 5.0, h * (tray ? 0.35 : 0.85)),
+           radius = std::min(h * (tray ? 0.25 : 0.35), tray ? 12.0 : 18.0);
     // Sample the original v0.0.2 cubic shoulder path, mirrored on the right.
-    std::vector<double> edge(h*4+1, double(w));
-    auto curve=[&](double x0,double y0,double x1,double y1,double x2,double y2,double x3,double y3){
-        for(int i=0;i<=1024;i++) { double u=i/1024.0,v=1-u;
-            double xx=v*v*v*x0+3*v*v*u*x1+3*v*u*u*x2+u*u*u*x3;
-            double yy=v*v*v*y0+3*v*v*u*y1+3*v*u*u*y2+u*u*u*y3;
-            int k=std::clamp(int(yy*4),0,h*4); edge[k]=std::min(edge[k],xx);
+    std::vector<double> edge(h * 4 + 1, double(w));
+    auto curve = [&](double x0, double y0, double x1, double y1, double x2, double y2, double x3,
+                     double y3) {
+        for (int i = 0; i <= 1024; i++) {
+            double u = i / 1024.0, v = 1 - u;
+            double xx = v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * x3;
+            double yy = v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * y3;
+            int k = std::clamp(int(yy * 4), 0, h * 4);
+            edge[k] = std::min(edge[k], xx);
         }
     };
-    curve(0,h,shoulder*.65,h,shoulder*.70,h*.65,shoulder,radius);
-    curve(shoulder,radius,shoulder+radius*.25,0,shoulder+radius*.65,0,shoulder+radius,0);
-    for(int k=1;k<=h*4;k++) if(edge[k]==w) edge[k]=edge[k-1];
+    curve(0, h, shoulder * .65, h, shoulder * .70, h * .65, shoulder, radius);
+    curve(shoulder, radius, shoulder + radius * .25, 0, shoulder + radius * .65, 0,
+          shoulder + radius, 0);
+    for (int k = 1; k <= h * 4; k++)
+        if (edge[k] == w)
+            edge[k] = edge[k - 1];
     // Build the antialiased silhouette once per frame, then derive its inner edge.
-    std::vector<unsigned char> mask(size_t(w)*h);
-    for(int yy=0;yy<h;yy++) for(int xx=0;xx<w;xx++) {
-        int covered=0;
-        for(int sy=0;sy<4;sy++) { double fy=yy+(sy+.5)/4;
-            double r=h/2.0, dy=fy-r;
-            double pill=r-std::sqrt(std::max(0.0,r*r-dy*dy));
-            double inset=pill*(1-t)+edge[yy*4+sy]*t;
-            for(int sx=0;sx<4;sx++) { double fx=xx+(sx+.5)/4; if(fx>=inset && fx<=w-(tray ? pill*(1-t) : inset)) covered++; }
+    std::vector<unsigned char> mask(size_t(w) * h);
+    for (int yy = 0; yy < h; yy++)
+        for (int xx = 0; xx < w; xx++) {
+            int covered = 0;
+            for (int sy = 0; sy < 4; sy++) {
+                double fy = yy + (sy + .5) / 4;
+                double r = h / 2.0, dy = fy - r;
+                double pill = r - std::sqrt(std::max(0.0, r * r - dy * dy));
+                double inset = pill * (1 - t) + edge[yy * 4 + sy] * t;
+                for (int sx = 0; sx < 4; sx++) {
+                    double fx = xx + (sx + .5) / 4;
+                    if (fx >= inset && fx <= w - (tray ? pill * (1 - t) : inset))
+                        covered++;
+                }
+            }
+            mask[size_t(yy) * w + xx] = static_cast<unsigned char>(covered);
         }
-        mask[size_t(yy)*w+xx]=static_cast<unsigned char>(covered);
-    }
-    auto coverage=[&](int xx,int yy)->int {
-        return xx<0 || xx>=w || yy<0 || yy>=h ? 0 : mask[size_t(yy)*w+xx];
+    auto coverage = [&](int xx, int yy) -> int {
+        return xx < 0 || xx >= w || yy < 0 || yy >= h ? 0 : mask[size_t(yy) * w + xx];
     };
-    for(int yy=0;yy<h;yy++) for(int xx=0;xx<w;xx++) {
-        int covered=coverage(xx,yy);
-        int inner=std::min({covered,coverage(xx-1,yy),coverage(xx+1,yy),coverage(xx,yy-1),coverage(xx,yy+1)});
-        double rim=(covered-inner)/16.0;
-        double shine=0;
-        if(glare>=0 && rim>0) {
-            double phase=glare/240.0, pos=double(xx)/std::max(1,w-1);
-            double center=g_settings.scanner ? w*glare/60.0 : (w+80.0)*glare/60.0-40.0;
-            double d=(xx-center)/std::max(12.0,w*.075);
-            shine=(g_settings.scanner ? .95 : .30)*std::exp(-d*d*2.0);
-            switch(g_settings.pattern) {
-            case 2: shine=.5+.5*std::cos(phase*6.283185307); break;
-            case 3: shine=.85; break;
-            case 4: { double lag=std::fmod(phase-pos+1.0,1.0); shine=std::max(0.0,1-lag/(g_settings.trailLength/100.0)); break; }
-            case 5: { double d2=(xx-(w-center))/std::max(12.0,w*.075); shine=std::max(shine,.95*std::exp(-d2*d2*2)); break; }
-            case 6: shine=.45+.4*std::sin((pos-phase)*6.283185307); break;
-            case 7: {
-                // Parameterise the actual sampled silhouette, starting at bottom left.
-                double perimeter=2.0*w+2.0*h;
-                double along;
-                if(yy==h-1) along=perimeter-xx;
-                else if(yy==0) along=h+xx;
-                else if(xx<w/2) along=h-yy;
-                else along=h+w+yy;
-                double lag=std::fmod(phase-along/perimeter+2.0,1.0);
-                shine=std::max(0.0,1-lag/(g_settings.trailLength/100.0)); break;
+    for (int yy = 0; yy < h; yy++)
+        for (int xx = 0; xx < w; xx++) {
+            int covered = coverage(xx, yy);
+            int inner = std::min({covered, coverage(xx - 1, yy), coverage(xx + 1, yy),
+                                  coverage(xx, yy - 1), coverage(xx, yy + 1)});
+            double rim = (covered - inner) / 16.0;
+            double shine = 0;
+            if (glare >= 0 && rim > 0) {
+                double phase = glare / 240.0, pos = double(xx) / std::max(1, w - 1);
+                double center =
+                    g_settings.scanner ? w * glare / 60.0 : (w + 80.0) * glare / 60.0 - 40.0;
+                double d = (xx - center) / std::max(12.0, w * .075);
+                shine = (g_settings.scanner ? .95 : .30) * std::exp(-d * d * 2.0);
+                switch (g_settings.pattern) {
+                    case 2:
+                        shine = .5 + .5 * std::cos(phase * 6.283185307);
+                        break;
+                    case 3:
+                        shine = .85;
+                        break;
+                    case 4: {
+                        double lag = std::fmod(phase - pos + 1.0, 1.0);
+                        shine = std::max(0.0, 1 - lag / (g_settings.trailLength / 100.0));
+                        break;
+                    }
+                    case 5: {
+                        double d2 = (xx - (w - center)) / std::max(12.0, w * .075);
+                        shine = std::max(shine, .95 * std::exp(-d2 * d2 * 2));
+                        break;
+                    }
+                    case 6:
+                        shine = .45 + .4 * std::sin((pos - phase) * 6.283185307);
+                        break;
+                    case 7: {
+                        // Parameterise the actual sampled silhouette, starting at bottom left.
+                        double perimeter = 2.0 * w + 2.0 * h;
+                        double along;
+                        if (yy == h - 1)
+                            along = perimeter - xx;
+                        else if (yy == 0)
+                            along = h + xx;
+                        else if (xx < w / 2)
+                            along = h - yy;
+                        else
+                            along = h + w + yy;
+                        double lag = std::fmod(phase - along / perimeter + 2.0, 1.0);
+                        shine = std::max(0.0, 1 - lag / (g_settings.trailLength / 100.0));
+                        break;
+                    }
+                }
+                shine *= g_settings.animationIntensity / 100.0;
             }
+            double outline =
+                (g_settings.idleOpacity + (g_settings.hoverOpacity - g_settings.idleOpacity) * t) /
+                100.0;
+            double stroke = rim * std::clamp(outline, 0.0, 1.0);
+            double highlight = rim * shine;
+            COLORREF edgeColor = g_settings.customOutline
+                                     ? g_settings.outlineColor
+                                     : (light ? RGB(15, 15, 15) : RGB(255, 255, 255));
+            COLORREF glareColor =
+                g_settings.scanner ? g_settings.scannerColor : g_settings.glareColor;
+            if (glare >= 0 && (g_settings.pattern == 3 || g_settings.pattern == 6)) {
+                double hue = (double(xx) / std::max(1, w - 1) - glare / 240.0) * 6.283185307;
+                auto wave = [&](double offset) {
+                    return int(127.5 + 127.5 * std::cos(hue + offset));
+                };
+                glareColor = RGB(wave(0), wave(2.094395102), wave(4.188790205));
             }
-            shine*=g_settings.animationIntensity/100.0;
+            double baseAlpha =
+                (g_settings.glassStyle == 3
+                     ? 1.0
+                     : (g_settings.glassStyle == 1 ? g_settings.liquidOpacity / 100.0
+                                                   : g_settings.glassOpacity / 100.0)) *
+                covered / 16.0;
+            double baseTone = light ? 225 : 28;
+            if (g_settings.glassStyle == 1) {
+                double bevel = std::exp(-yy / 3.0) + .35 * std::exp(-(h - 1 - yy) / 3.0);
+                baseTone = std::clamp(baseTone + bevel * (light ? 18 : 70), 0.0, 255.0);
+                stroke = std::max(stroke, rim * .45);
+            } else if (g_settings.glassStyle == 2)
+                baseTone = light ? 240 : 65;
+            unsigned a = unsigned(
+                255 * (highlight + (stroke + baseAlpha * (1 - stroke)) * (1 - highlight)) + .5);
+            auto channel = [&](unsigned edge, unsigned glareChannel) {
+                return unsigned(
+                    glareChannel * highlight +
+                    (edge * stroke + baseTone * baseAlpha * (1 - stroke)) * (1 - highlight) + .5);
+            };
+            pixels[yy * w + xx] = (a << 24) |
+                                  (channel(GetRValue(edgeColor), GetRValue(glareColor)) << 16) |
+                                  (channel(GetGValue(edgeColor), GetGValue(glareColor)) << 8) |
+                                  channel(GetBValue(edgeColor), GetBValue(glareColor));
         }
-        double outline=(g_settings.idleOpacity+(g_settings.hoverOpacity-g_settings.idleOpacity)*t)/100.0;
-        double stroke=rim*std::clamp(outline,0.0,1.0);
-        double highlight=rim*shine;
-        COLORREF edgeColor=g_settings.customOutline ? g_settings.outlineColor : (light ? RGB(15,15,15) : RGB(255,255,255));
-        COLORREF glareColor=g_settings.scanner ? g_settings.scannerColor : g_settings.glareColor;
-        if(glare>=0 && (g_settings.pattern==3 || g_settings.pattern==6)) {
-            double hue=(double(xx)/std::max(1,w-1)-glare/240.0)*6.283185307;
-            auto wave=[&](double offset){return int(127.5+127.5*std::cos(hue+offset));};
-            glareColor=RGB(wave(0),wave(2.094395102),wave(4.188790205));
-        }
-        double baseAlpha=(g_settings.glassStyle==3 ? 1.0 : (g_settings.glassStyle==1 ? g_settings.liquidOpacity/100.0 : g_settings.glassOpacity/100.0))*covered/16.0;
-        double baseTone=light?225:28;
-        if(g_settings.glassStyle==1) {
-            double bevel=std::exp(-yy/3.0)+.35*std::exp(-(h-1-yy)/3.0);
-            baseTone=std::clamp(baseTone+bevel*(light?18:70),0.0,255.0);
-            stroke=std::max(stroke,rim*.45);
-        } else if(g_settings.glassStyle==2) baseTone=light?240:65;
-        unsigned a=unsigned(255*(highlight+(stroke+baseAlpha*(1-stroke))*(1-highlight))+.5);
-        auto channel=[&](unsigned edge, unsigned glareChannel) {
-            return unsigned(glareChannel*highlight+(edge*stroke+baseTone*baseAlpha*(1-stroke))*(1-highlight)+.5);
-        };
-        pixels[yy*w+xx]=(a<<24)|(channel(GetRValue(edgeColor),GetRValue(glareColor))<<16)|
-            (channel(GetGValue(edgeColor),GetGValue(glareColor))<<8)|channel(GetBValue(edgeColor),GetBValue(glareColor));
-    }
 
-    if(media) {
+    if (media) {
         // Artwork and live level bars use the same premultiplied surface as the glass.
-        auto put=[&](int xx,int yy,DWORD color){ if(xx>=0&&xx<w&&yy>=0&&yy<h&&coverage(xx,yy)>8) pixels[yy*w+xx]=color; };
-        bool mini=IslandMedia::mini.load();
-        int ax=IslandMedia::SafeInset(w,h), bw=IslandMedia::ButtonWidth(h), controlEnd=w-ax, controlStart=controlEnd-3*bw;
-        int artSize=IslandMedia::ArtSize(h), ay=(h-artSize)/2;
-        if(artSize>0 && media->artWidth>0 && media->artHeight>0 && media->art.size()==size_t(media->artWidth)*media->artHeight*4) {
-            double fit=double(artSize)/std::max(media->artWidth,media->artHeight);
-            int aw=std::max(1,int(media->artWidth*fit)),ah=std::max(1,int(media->artHeight*fit));
-            for(int yy=0;yy<ah;yy++) for(int xx=0;xx<aw;xx++) {
-                auto i=4*((yy*media->artHeight/ah)*media->artWidth+xx*media->artWidth/aw);
-                int px=ax+(artSize-aw)/2+xx,py=ay+(artSize-ah)/2+yy;
-                DWORD base=pixels[py*w+px]; unsigned a=media->art[i+3];
-                auto mix=[&](int c,int shift){return std::min<DWORD>(255,unsigned(c)+(((base>>shift)&255)*(255-a)+127)/255);};
-                put(px,py,(mix(a,24)<<24)|(mix(media->art[i+2],16)<<16)|(mix(media->art[i+1],8)<<8)|mix(media->art[i],0));
-            }
+        auto put = [&](int xx, int yy, DWORD color) {
+            if (xx >= 0 && xx < w && yy >= 0 && yy < h && coverage(xx, yy) > 8)
+                pixels[yy * w + xx] = color;
+        };
+        bool mini = IslandMedia::mini.load();
+        int ax = IslandMedia::SafeInset(w, h), bw = IslandMedia::ButtonWidth(h),
+            controlEnd = w - ax, controlStart = controlEnd - 3 * bw;
+        int artSize = IslandMedia::ArtSize(h), ay = (h - artSize) / 2;
+        if (artSize > 0 && media->artWidth > 0 && media->artHeight > 0 &&
+            media->art.size() == size_t(media->artWidth) * media->artHeight * 4) {
+            double fit = double(artSize) / std::max(media->artWidth, media->artHeight);
+            int aw = std::max(1, int(media->artWidth * fit)),
+                ah = std::max(1, int(media->artHeight * fit));
+            for (int yy = 0; yy < ah; yy++)
+                for (int xx = 0; xx < aw; xx++) {
+                    auto i = 4 * ((yy * media->artHeight / ah) * media->artWidth +
+                                  xx * media->artWidth / aw);
+                    int px = ax + (artSize - aw) / 2 + xx, py = ay + (artSize - ah) / 2 + yy;
+                    DWORD base = pixels[py * w + px];
+                    unsigned a = media->art[i + 3];
+                    auto mix = [&](int c, int shift) {
+                        return std::min<DWORD>(
+                            255, unsigned(c) + (((base >> shift) & 255) * (255 - a) + 127) / 255);
+                    };
+                    put(px, py,
+                        (mix(a, 24) << 24) | (mix(media->art[i + 2], 16) << 16) |
+                            (mix(media->art[i + 1], 8) << 8) | mix(media->art[i], 0));
+                }
         }
-        DWORD fg=light?0xff202020u:0xffeeeeeeu;
-        COLORREF ac=IslandMedia::autoAccent.load()?(light?RGB(32,32,32):RGB(238,238,238)):IslandMedia::accent.load();
-        unsigned strength=IslandMedia::intensity.load();
-        auto blendAccent=[&](unsigned c,int shift){return (c*strength+((fg>>shift)&255)*(100-strength))/100;};
-        DWORD accentPixel=0xff000000u|(blendAccent(GetRValue(ac),16)<<16)|(blendAccent(GetGValue(ac),8)<<8)|blendAccent(GetBValue(ac),0);
-        int barsX=mini?w-ax:controlStart-28;
-        if(!mini) for(int b=0;b<7;b++) { int bh=2+int(std::clamp(double(media->peak)*2.5,0.0,1.0)*(h-10)*(.45+.55*std::abs(std::sin(b*1.7+GetTickCount64()/180.0))));
-            for(int yy=(h-bh)/2;yy<(h+bh)/2;yy++) for(int xx=barsX+b*3;xx<barsX+b*3+2;xx++) put(xx,yy,accentPixel); }
-        if(media->duration>0) { int length=int(std::clamp(IslandMedia::Position(*media)/media->duration,0.0,1.0)*(w-2*ax)); for(int xx=ax;xx<ax+length;xx++) put(xx,h-3,accentPixel); }
-        DWORD textFg=mini?accentPixel:fg;
+        DWORD fg = light ? 0xff202020u : 0xffeeeeeeu;
+        COLORREF ac = IslandMedia::autoAccent.load()
+                          ? (light ? RGB(32, 32, 32) : RGB(238, 238, 238))
+                          : IslandMedia::accent.load();
+        unsigned strength = IslandMedia::intensity.load();
+        auto blendAccent = [&](unsigned c, int shift) {
+            return (c * strength + ((fg >> shift) & 255) * (100 - strength)) / 100;
+        };
+        DWORD accentPixel = 0xff000000u | (blendAccent(GetRValue(ac), 16) << 16) |
+                            (blendAccent(GetGValue(ac), 8) << 8) | blendAccent(GetBValue(ac), 0);
+        int barsX = mini ? w - ax : controlStart - 28;
+        if (!mini)
+            for (int b = 0; b < 7; b++) {
+                int bh =
+                    2 + int(std::clamp(double(media->peak) * 2.5, 0.0, 1.0) * (h - 10) *
+                            (.45 + .55 * std::abs(std::sin(b * 1.7 + GetTickCount64() / 180.0))));
+                for (int yy = (h - bh) / 2; yy < (h + bh) / 2; yy++)
+                    for (int xx = barsX + b * 3; xx < barsX + b * 3 + 2; xx++)
+                        put(xx, yy, accentPixel);
+            }
+        if (media->duration > 0) {
+            int length = int(std::clamp(IslandMedia::Position(*media) / media->duration, 0.0, 1.0) *
+                             (w - 2 * ax));
+            for (int xx = ax; xx < ax + length; xx++)
+                put(xx, h - 3, accentPixel);
+        }
+        DWORD textFg = mini ? accentPixel : fg;
         // Render text to a monochrome coverage mask to preserve layered-window alpha.
-        void* textBits=nullptr; HDC td=CreateCompatibleDC(nullptr);
-        HBITMAP tb=td?CreateDIBSection(td,&bi,DIB_RGB_COLORS,&textBits,nullptr,0):nullptr;
-        if(tb && textBits) {
-            auto oldText=SelectObject(td,tb); memset(textBits,0,size_t(w)*h*4);
-            SetBkMode(td,TRANSPARENT); SetTextColor(td,RGB(255,255,255));
-            HFONT font=CreateFontW(-IslandMedia::FontHeight(h),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
-            auto oldFont=SelectObject(td,font);
-            RECT tr{ax+std::max(0,artSize)+6,3,barsX-4,h/2+3};
-            DrawTextW(td,media->title.c_str(),-1,&tr,DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX|DT_VCENTER);
-            tr.top=h/2; tr.bottom=h-3; DrawTextW(td,media->artist.c_str(),-1,&tr,DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX|DT_VCENTER);
+        void* textBits = nullptr;
+        HDC td = CreateCompatibleDC(nullptr);
+        HBITMAP tb =
+            td ? CreateDIBSection(td, &bi, DIB_RGB_COLORS, &textBits, nullptr, 0) : nullptr;
+        if (tb && textBits) {
+            auto oldText = SelectObject(td, tb);
+            memset(textBits, 0, size_t(w) * h * 4);
+            SetBkMode(td, TRANSPARENT);
+            SetTextColor(td, RGB(255, 255, 255));
+            HFONT font =
+                CreateFontW(-IslandMedia::FontHeight(h), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                            DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+            auto oldFont = SelectObject(td, font);
+            RECT tr{ax + std::max(0, artSize) + 6, 3, barsX - 4, h / 2 + 3};
+            DrawTextW(td, media->title.c_str(), -1, &tr,
+                      DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_VCENTER);
+            tr.top = h / 2;
+            tr.bottom = h - 3;
+            DrawTextW(td, media->artist.c_str(), -1, &tr,
+                      DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX | DT_VCENTER);
             // Graphical transport controls: no font-dependent ASCII playback symbols.
-            if(!mini) {
-                HPEN pen=CreatePen(PS_SOLID,1,RGB(255,255,255)); HBRUSH brush=CreateSolidBrush(RGB(255,255,255));
-                auto oldPen=SelectObject(td,pen),oldBrush=SelectObject(td,brush);
-                int cy=h/2,sz=std::max(4,std::min(7,h/6));
-                for(int b=0;b<3;b++) {
-                    int cx=controlStart+b*bw+bw/2;
-                    if(b==1 && media->playing) { Rectangle(td,cx-sz,cy-sz,cx-2,cy+sz+1); Rectangle(td,cx+2,cy-sz,cx+sz,cy+sz+1); }
-                    else {
-                        int direction=b==0?-1:1;
-                        POINT triangle[]={{cx+direction*sz,cy},{cx-direction*sz,cy-sz},{cx-direction*sz,cy+sz}};
-                        Polygon(td,triangle,3);
-                        if(b!=1) Rectangle(td,cx+direction*(sz+2)-1,cy-sz,cx+direction*(sz+2)+1,cy+sz+1);
+            if (!mini) {
+                HPEN pen = CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
+                HBRUSH brush = CreateSolidBrush(RGB(255, 255, 255));
+                auto oldPen = SelectObject(td, pen), oldBrush = SelectObject(td, brush);
+                int cy = h / 2, sz = std::max(4, std::min(7, h / 6));
+                for (int b = 0; b < 3; b++) {
+                    int cx = controlStart + b * bw + bw / 2;
+                    if (b == 1 && media->playing) {
+                        Rectangle(td, cx - sz, cy - sz, cx - 2, cy + sz + 1);
+                        Rectangle(td, cx + 2, cy - sz, cx + sz, cy + sz + 1);
+                    } else {
+                        int direction = b == 0 ? -1 : 1;
+                        POINT triangle[] = {{cx + direction * sz, cy},
+                                            {cx - direction * sz, cy - sz},
+                                            {cx - direction * sz, cy + sz}};
+                        Polygon(td, triangle, 3);
+                        if (b != 1)
+                            Rectangle(td, cx + direction * (sz + 2) - 1, cy - sz,
+                                      cx + direction * (sz + 2) + 1, cy + sz + 1);
                     }
                 }
-                SelectObject(td,oldBrush); SelectObject(td,oldPen); DeleteObject(brush); DeleteObject(pen);
+                SelectObject(td, oldBrush);
+                SelectObject(td, oldPen);
+                DeleteObject(brush);
+                DeleteObject(pen);
             }
-            auto maskText=static_cast<DWORD*>(textBits);
-            for(int yy=0;yy<h;yy++)
-                for(int xx=0;xx<w;xx++) {
-                    unsigned a=maskText[yy*w+xx]&255;
-                    if(a && coverage(xx,yy)>8) {
-                        DWORD base=pixels[yy*w+xx];
-                        auto mix=[&](int shift){
-                            return (((textFg>>shift)&255)*a+((base>>shift)&255)*(255-a))/255;
+            auto maskText = static_cast<DWORD*>(textBits);
+            for (int yy = 0; yy < h; yy++)
+                for (int xx = 0; xx < w; xx++) {
+                    unsigned a = maskText[yy * w + xx] & 255;
+                    if (a && coverage(xx, yy) > 8) {
+                        DWORD base = pixels[yy * w + xx];
+                        auto mix = [&](int shift) {
+                            return (((textFg >> shift) & 255) * a +
+                                    ((base >> shift) & 255) * (255 - a)) /
+                                   255;
                         };
-                        pixels[yy*w+xx]=(mix(24)<<24)|(mix(16)<<16)|(mix(8)<<8)|mix(0);
+                        pixels[yy * w + xx] =
+                            (mix(24) << 24) | (mix(16) << 16) | (mix(8) << 8) | mix(0);
                     }
                 }
-            SelectObject(td,oldFont); DeleteObject(font); SelectObject(td,oldText);
+            SelectObject(td, oldFont);
+            DeleteObject(font);
+            SelectObject(td, oldText);
         }
-        if(tb) DeleteObject(tb); if(td) DeleteDC(td);
+        if (tb)
+            DeleteObject(tb);
+        if (td)
+            DeleteDC(td);
     }
 
-    POINT dst{x,y}, src{}; SIZE size{w,h}; BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
-    BOOL ok=UpdateLayeredWindow(hwnd,nullptr,&dst,&size,dc,&src,0,&blend,ULW_ALPHA);
-    SelectObject(dc,old); DeleteObject(bmp); DeleteDC(dc);
-    if(ok && !IsWindowVisible(hwnd)) {
+    POINT dst{x, y}, src{};
+    SIZE size{w, h};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BOOL ok = UpdateLayeredWindow(hwnd, nullptr, &dst, &size, dc, &src, 0, &blend, ULW_ALPHA);
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    if (ok && !IsWindowVisible(hwnd)) {
         // Glass must sit below native tray text/icons; order once on reveal, not every frame.
-        if(taskbar) SetWindowPos(hwnd,taskbar,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_SHOWWINDOW);
-        else ShowWindow(hwnd,SW_SHOWNOACTIVATE);
+        if (taskbar)
+            SetWindowPos(hwnd, taskbar, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        else
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
-    return ok!=FALSE;
+    return ok != FALSE;
 }
 bool IslandMotionPaint(IslandMotion& m) {
-    auto root = m.element.XamlRoot(); if (!root) return false;
+    auto root = m.element.XamlRoot();
+    if (!root)
+        return false;
     HWND host = ResolveClickThroughIslandHwnd(root);
-    if (!host) return false;
+    if (!host)
+        return false;
     HWND taskbar = GetAncestor(host, GA_ROOT);
-    if (!taskbar) return false;
+    if (!taskbar)
+        return false;
     HMONITOR monitor = MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST);
-    m.monitor=monitor; m.owner=taskbar;
-    MONITORINFO mi{sizeof(mi)}; if (!GetMonitorInfoW(monitor,&mi)) return false;
-    double scale = GetDpiForWindow(host)/96.0; if (scale <= 0) scale = 1;
+    m.monitor = monitor;
+    m.owner = taskbar;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(monitor, &mi))
+        return false;
+    double scale = GetDpiForWindow(host) / 96.0;
+    if (scale <= 0)
+        scale = 1;
     double w = m.element.ActualWidth(), h = m.element.ActualHeight();
-    if (w < 10 || h < 6) return false;
-    auto bounds = m.element.TransformToVisual(root.Content()).TransformBounds({0,0,float(w),float(h)});
-    POINT origin{}; ClientToScreen(host,&origin);
-    int left = origin.x + int(bounds.X*scale), width = int(w*scale);
+    if (w < 10 || h < 6)
+        return false;
+    auto bounds =
+        m.element.TransformToVisual(root.Content()).TransformBounds({0, 0, float(w), float(h)});
+    POINT origin{};
+    ClientToScreen(host, &origin);
+    int left = origin.x + int(bounds.X * scale), width = int(w * scale);
     int bottom = mi.rcMonitor.bottom;
-    int barH = std::max(3,int(6*scale));
-    int barW = std::max(barH,int(width*0.65));
-    int barX = m.tray ? mi.rcMonitor.right-barW : left+(width-barW)/2;
-    RECT taskbarRect{}; GetWindowRect(taskbar, &taskbarRect);
-    bool nativeShown = taskbarRect.top <= bottom-int(h*scale)*0.65;
-    POINT pt{}; GetCursorPos(&pt);
+    int barH = std::max(3, int(6 * scale));
+    int barW = std::max(barH, int(width * 0.65));
+    int barX = m.tray ? mi.rcMonitor.right - barW : left + (width - barW) / 2;
+    RECT taskbarRect{};
+    GetWindowRect(taskbar, &taskbarRect);
+    bool nativeShown = taskbarRect.top <= bottom - int(h * scale) * 0.65;
+    POINT pt{};
+    GetCursorPos(&pt);
     auto now = GetTickCount64();
-    bool full = IslandFullscreen(taskbar,monitor);
+    bool full = IslandFullscreen(taskbar, monitor);
     bool over = pt.x >= (m.progress > 0.01 ? left : barX) &&
-                pt.x < (m.progress > 0.01 ? left+width : barX+barW) &&
-                pt.y >= bottom-(m.progress > 0.01 ? int(h*scale)+4 : barH+2) && pt.y < bottom;
-    if (over) m.leave = now;
-    auto trayMode=m.tray?IslandDisplays::TrayMode(monitor):L"dynamic";
-    bool hidden=m.tray && trayMode==L"hidden";
-    bool pinned=m.tray && trayMode==L"expanded";
-    bool expand = !full && !hidden && (pinned || over || (m.progress > 0 && now-m.leave < static_cast<ULONGLONG>(m.tray ? g_settings.trayHoverDelayMs : g_settings.hoverDelayMs)));
+                pt.x < (m.progress > 0.01 ? left + width : barX + barW) &&
+                pt.y >= bottom - (m.progress > 0.01 ? int(h * scale) + 4 : barH + 2) &&
+                pt.y < bottom;
+    if (over)
+        m.leave = now;
+    auto trayMode = m.tray ? IslandDisplays::TrayMode(monitor) : L"dynamic";
+    bool hidden = m.tray && trayMode == L"hidden";
+    bool pinned = m.tray && trayMode == L"expanded";
+    bool expand = !full && !hidden &&
+                  (pinned || over ||
+                   (m.progress > 0 &&
+                    now - m.leave < static_cast<ULONGLONG>(m.tray ? g_settings.trayHoverDelayMs
+                                                                  : g_settings.hoverDelayMs)));
     // Do not show an empty expanded silhouette while Explorer is sliding in.
     bool reveal = expand && nativeShown;
-    double step = std::min(1.0,double(now-m.last)/(m.tray ? g_settings.trayMotionMs : g_settings.motionMs)); m.last = now;
-    m.progress = std::clamp(m.progress+(reveal?step:-step),0.0,1.0);
-    double t = m.progress*m.progress*(3-2*m.progress);
+    double step = std::min(
+        1.0, double(now - m.last) / (m.tray ? g_settings.trayMotionMs : g_settings.motionMs));
+    m.last = now;
+    m.progress = std::clamp(m.progress + (reveal ? step : -step), 0.0, 1.0);
+    double t = m.progress * m.progress * (3 - 2 * m.progress);
     if (!m.idle) {
-        m.idle = CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,
-            L"STATIC",L"",WS_POPUP|SS_GRAYRECT,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+        m.idle = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            L"STATIC", L"", WS_POPUP | SS_GRAYRECT, 0, 0, 1, 1, nullptr, nullptr,
+            GetModuleHandleW(nullptr), nullptr);
     }
-    if (!m.idle) return false;
-    if (full || hidden) { if (m.shapeVisible) ShowWindow(m.idle,SW_HIDE); m.shapeVisible=false; }
-    else {
-        DWORD light=0, bytes=sizeof(light);
-        RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"SystemUsesLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
-        int shapeH=std::max(barH,int(barH+(h*scale-barH)*t));
-        int shoulder=int(shapeH*(m.tray?0.35:0.85)*t);
-        int shapeW=std::max(barH,int(barW+(width-barW)*t)+2*shoulder);
-        int shapeX=m.tray ? mi.rcMonitor.right-shapeW : left+(width-shapeW)/2;
-        shapeX=std::clamp(shapeX,int(mi.rcMonitor.left),std::max(int(mi.rcMonitor.left),int(mi.rcMonitor.right)-shapeW));
-        auto duration=static_cast<ULONGLONG>(g_settings.pattern==1 ? g_settings.scannerSpeed : g_settings.pattern==0 ? g_settings.sweepMs : g_settings.animationSpeed);
-        auto period=static_cast<ULONGLONG>(g_settings.pattern==0 ? g_settings.intervalMs : g_settings.pattern==1 || g_settings.pattern==5 ? 2*duration : duration);
-        auto phase=(now+(m.tray && !g_settings.syncAnimation ? period/2:0))%period;
-        int glare=-1;
-        if(g_settings.glassGlare && g_settings.pattern!=8) {
-            if(g_settings.pattern==0) { if(phase<duration) glare=int(phase*60/duration); }
-            else if(g_settings.pattern==1 || g_settings.pattern==5) glare=int((phase<=duration?phase:2*duration-phase)*60/duration);
-            else glare=int(phase*240/duration);
-            if(glare>=0 && g_settings.reverseAnimation) glare=(g_settings.pattern==0 || g_settings.pattern==1 || g_settings.pattern==5 ? 60:240)-glare;
+    if (!m.idle)
+        return false;
+    if (full || hidden) {
+        if (m.shapeVisible)
+            ShowWindow(m.idle, SW_HIDE);
+        m.shapeVisible = false;
+    } else {
+        DWORD light = 0, bytes = sizeof(light);
+        RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes);
+        int shapeH = std::max(barH, int(barH + (h * scale - barH) * t));
+        int shoulder = int(shapeH * (m.tray ? 0.35 : 0.85) * t);
+        int shapeW = std::max(barH, int(barW + (width - barW) * t) + 2 * shoulder);
+        int shapeX = m.tray ? mi.rcMonitor.right - shapeW : left + (width - shapeW) / 2;
+        shapeX = std::clamp(shapeX, int(mi.rcMonitor.left),
+                            std::max(int(mi.rcMonitor.left), int(mi.rcMonitor.right) - shapeW));
+        auto duration =
+            static_cast<ULONGLONG>(g_settings.pattern == 1   ? g_settings.scannerSpeed
+                                   : g_settings.pattern == 0 ? g_settings.sweepMs
+                                                             : g_settings.animationSpeed);
+        auto period = static_cast<ULONGLONG>(g_settings.pattern == 0 ? g_settings.intervalMs
+                                             : g_settings.pattern == 1 || g_settings.pattern == 5
+                                                 ? 2 * duration
+                                                 : duration);
+        auto phase = (now + (m.tray && !g_settings.syncAnimation ? period / 2 : 0)) % period;
+        int glare = -1;
+        if (g_settings.glassGlare && g_settings.pattern != 8) {
+            if (g_settings.pattern == 0) {
+                if (phase < duration)
+                    glare = int(phase * 60 / duration);
+            } else if (g_settings.pattern == 1 || g_settings.pattern == 5)
+                glare = int((phase <= duration ? phase : 2 * duration - phase) * 60 / duration);
+            else
+                glare = int(phase * 240 / duration);
+            if (glare >= 0 && g_settings.reverseAnimation)
+                glare =
+                    (g_settings.pattern == 0 || g_settings.pattern == 1 || g_settings.pattern == 5
+                         ? 60
+                         : 240) -
+                    glare;
         }
         // Avoid rebuilding the DIB on every idle timer tick.
-        if (!m.shapeVisible || m.paintedX!=shapeX || m.paintedY!=bottom-shapeH ||
-            m.paintedW!=shapeW || m.paintedH!=shapeH || m.paintedLight!=int(light) || m.paintedT!=t || m.paintedGlare!=glare) {
-            if (!PaintIslandShape(m.idle,taskbar,shapeX,bottom-shapeH,shapeW,shapeH,t,light!=0,m.tray,glare)) return false;
-            m.paintedX=shapeX; m.paintedY=bottom-shapeH; m.paintedW=shapeW; m.paintedH=shapeH;
-            m.paintedLight=int(light); m.paintedT=t; m.paintedGlare=glare; m.shapeVisible=true;
+        if (!m.shapeVisible || m.paintedX != shapeX || m.paintedY != bottom - shapeH ||
+            m.paintedW != shapeW || m.paintedH != shapeH || m.paintedLight != int(light) ||
+            m.paintedT != t || m.paintedGlare != glare) {
+            if (!PaintIslandShape(m.idle, taskbar, shapeX, bottom - shapeH, shapeW, shapeH, t,
+                                  light != 0, m.tray, glare))
+                return false;
+            m.paintedX = shapeX;
+            m.paintedY = bottom - shapeH;
+            m.paintedW = shapeW;
+            m.paintedH = shapeH;
+            m.paintedLight = int(light);
+            m.paintedT = t;
+            m.paintedGlare = glare;
+            m.shapeVisible = true;
         }
     }
 
-    IslandDisplays::Publish(m.idle,monitor,{m.paintedX,m.paintedY,m.paintedX+m.paintedW,m.paintedY+m.paintedH},m.shapeVisible);
+    IslandDisplays::Publish(
+        m.idle, monitor, {m.paintedX, m.paintedY, m.paintedX + m.paintedW, m.paintedY + m.paintedH},
+        m.shapeVisible);
     // One media owner per native taskbar RootGrid; secondary trays need not contain notification icons.
-    bool mediaAnimating=false;
-    if(!m.tray) {
+    bool mediaAnimating = false;
+    if (!m.tray) {
         IslandMedia::Snapshot media;
-        { std::lock_guard guard(IslandMedia::lock); media=IslandMedia::data; }
-        bool mini=IslandMedia::mini.load();
-        bool visible=IslandMedia::enabled.load() && !full && IslandDisplays::MediaOn(monitor) && (media.playing || (media.paused && IslandMedia::keepPaused.load()));
-        int mh=std::max(36,int(h*scale));
-        int inset=IslandMedia::SafeInset(int(380*scale),mh),art=IslandMedia::ArtSize(mh);
-        int textWidth=int(105*scale);
-        if(mini && visible && (m.measuredTitle!=media.title || m.measuredArtist!=media.artist || m.measuredHeight!=mh)) {
-            HDC dc=GetDC(nullptr);
-            if(dc) {
-                HFONT font=CreateFontW(-IslandMedia::FontHeight(mh),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Segoe UI");
-                auto old=SelectObject(dc,font); SIZE title{},artist{};
+        {
+            std::lock_guard guard(IslandMedia::lock);
+            media = IslandMedia::data;
+        }
+        bool mini = IslandMedia::mini.load();
+        bool visible = IslandMedia::enabled.load() && !full && IslandDisplays::MediaOn(monitor) &&
+                       (media.playing || (media.paused && IslandMedia::keepPaused.load()));
+        int mh = std::max(36, int(h * scale));
+        int inset = IslandMedia::SafeInset(int(380 * scale), mh), art = IslandMedia::ArtSize(mh);
+        int textWidth = int(105 * scale);
+        if (mini && visible &&
+            (m.measuredTitle != media.title || m.measuredArtist != media.artist ||
+             m.measuredHeight != mh)) {
+            HDC dc = GetDC(nullptr);
+            if (dc) {
+                HFONT font =
+                    CreateFontW(-IslandMedia::FontHeight(mh), 0, 0, 0, FW_NORMAL, FALSE, FALSE,
+                                FALSE, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+                auto old = SelectObject(dc, font);
+                SIZE title{}, artist{};
                 // Bound provider-supplied strings before passing lengths to GDI.
-                GetTextExtentPoint32W(dc,media.title.c_str(),int(std::min<size_t>(media.title.size(),4096)),&title);
-                GetTextExtentPoint32W(dc,media.artist.c_str(),int(std::min<size_t>(media.artist.size(),4096)),&artist);
-                m.measuredWidth=std::clamp(int(std::max(title.cx,artist.cx)),int(40*scale),int(420*scale));
-                m.measuredTitle=media.title;m.measuredArtist=media.artist;m.measuredHeight=mh;
-                SelectObject(dc,old); DeleteObject(font); ReleaseDC(nullptr,dc);
+                GetTextExtentPoint32W(dc, media.title.c_str(),
+                                      int(std::min<size_t>(media.title.size(), 4096)), &title);
+                GetTextExtentPoint32W(dc, media.artist.c_str(),
+                                      int(std::min<size_t>(media.artist.size(), 4096)), &artist);
+                m.measuredWidth = std::clamp(int(std::max(title.cx, artist.cx)), int(40 * scale),
+                                             int(420 * scale));
+                m.measuredTitle = media.title;
+                m.measuredArtist = media.artist;
+                m.measuredHeight = mh;
+                SelectObject(dc, old);
+                DeleteObject(font);
+                ReleaseDC(nullptr, dc);
             }
         }
-        if(mini && m.measuredWidth>0) textWidth=m.measuredWidth;
-        int controls=mini?0:3*IslandMedia::ButtonWidth(mh)+28;
-        int minimum=2*inset+art+6+controls+int(40*scale);
-        int mw=mini?2*inset+art+10+textWidth:std::max(int(380*scale),minimum+int(65*scale));
-        auto placement=visible?IslandDisplays::Place(monitor,mi.rcMonitor,mw,minimum,mh,int(12*scale)):std::nullopt;
-        visible=visible && placement.has_value();
-        int mediaGlare=-1;
-        if(visible && g_settings.glassGlare && g_settings.pattern!=8) {
-            auto duration=static_cast<ULONGLONG>(g_settings.pattern==1?g_settings.scannerSpeed:g_settings.pattern==0?g_settings.sweepMs:g_settings.animationSpeed);
-            auto period=static_cast<ULONGLONG>(g_settings.pattern==0?g_settings.intervalMs:g_settings.pattern==1 || g_settings.pattern==5?2*duration:duration);
-            auto phase=now%period;
-            if(g_settings.pattern==0) { if(phase<duration) mediaGlare=int(phase*60/duration); }
-            else if(g_settings.pattern==1 || g_settings.pattern==5) mediaGlare=int((phase<=duration?phase:2*duration-phase)*60/duration);
-            else mediaGlare=int(phase*240/duration);
-            if(mediaGlare>=0 && g_settings.reverseAnimation) mediaGlare=(g_settings.pattern==0 || g_settings.pattern==1 || g_settings.pattern==5?60:240)-mediaGlare;
-            mediaAnimating=mediaGlare>=0;
+        if (mini && m.measuredWidth > 0)
+            textWidth = m.measuredWidth;
+        int controls = mini ? 0 : 3 * IslandMedia::ButtonWidth(mh) + 28;
+        int minimum = 2 * inset + art + 6 + controls + int(40 * scale);
+        int mw = mini ? 2 * inset + art + 10 + textWidth
+                      : std::max(int(380 * scale), minimum + int(65 * scale));
+        auto placement =
+            visible ? IslandDisplays::Place(monitor, mi.rcMonitor, mw, minimum, mh, int(12 * scale))
+                    : std::nullopt;
+        visible = visible && placement.has_value();
+        int mediaGlare = -1;
+        if (visible && g_settings.glassGlare && g_settings.pattern != 8) {
+            auto duration =
+                static_cast<ULONGLONG>(g_settings.pattern == 1   ? g_settings.scannerSpeed
+                                       : g_settings.pattern == 0 ? g_settings.sweepMs
+                                                                 : g_settings.animationSpeed);
+            auto period = static_cast<ULONGLONG>(
+                g_settings.pattern == 0                              ? g_settings.intervalMs
+                : g_settings.pattern == 1 || g_settings.pattern == 5 ? 2 * duration
+                                                                     : duration);
+            auto phase = now % period;
+            if (g_settings.pattern == 0) {
+                if (phase < duration)
+                    mediaGlare = int(phase * 60 / duration);
+            } else if (g_settings.pattern == 1 || g_settings.pattern == 5)
+                mediaGlare =
+                    int((phase <= duration ? phase : 2 * duration - phase) * 60 / duration);
+            else
+                mediaGlare = int(phase * 240 / duration);
+            if (mediaGlare >= 0 && g_settings.reverseAnimation)
+                mediaGlare =
+                    (g_settings.pattern == 0 || g_settings.pattern == 1 || g_settings.pattern == 5
+                         ? 60
+                         : 240) -
+                    mediaGlare;
+            mediaAnimating = mediaGlare >= 0;
         }
-        if(visible) {
-            if(!mini) IslandMedia::visibleUntil=now+500;
-            if(!m.media) {
-                m.media=CreateWindowExW(WS_EX_LAYERED|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TOPMOST,L"STATIC",L"",WS_POPUP|SS_NOTIFY,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-                if(m.media && !SetWindowSubclass(m.media,IslandMedia::Click,1,0)) {DestroyWindow(m.media);m.media=nullptr;}
+        if (visible) {
+            if (!mini)
+                IslandMedia::visibleUntil = now + 500;
+            if (!m.media) {
+                m.media = CreateWindowExW(
+                    WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"STATIC",
+                    L"", WS_POPUP | SS_NOTIFY, 0, 0, 1, 1, nullptr, nullptr,
+                    GetModuleHandleW(nullptr), nullptr);
+                if (m.media && !SetWindowSubclass(m.media, IslandMedia::Click, 1, 0)) {
+                    DestroyWindow(m.media);
+                    m.media = nullptr;
+                }
             }
-            DWORD light=0,bytes=sizeof(light); RegGetValueW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",L"SystemUsesLightTheme",RRF_RT_REG_DWORD,nullptr,&light,&bytes);
-            auto r=*placement;
-            bool changed=!m.mediaVisible || m.mediaVersion!=media.version || m.mediaX!=r.left || m.mediaY!=r.top || m.mediaW!=r.right-r.left || m.mediaH!=mh || m.mediaLight!=int(light) || m.mediaGlare!=mediaGlare;
-            bool progressDue=media.playing && now-m.mediaPaint>=200;
-            bool audioDue=!mini && media.playing && now-m.mediaPaint>=66;
-            if(m.media && (changed || progressDue || audioDue) && now-m.mediaPaint>=(mini?16:66)) {
-                if(PaintIslandShape(m.media,taskbar,r.left,r.top,r.right-r.left,mh,1.0,light!=0,false,mediaGlare,&media)) {
-                    m.mediaPaint=now;m.mediaVersion=media.version;m.mediaX=r.left;m.mediaY=r.top;m.mediaW=r.right-r.left;m.mediaH=mh;m.mediaLight=light;m.mediaGlare=mediaGlare;m.mediaVisible=true;
+            DWORD light = 0, bytes = sizeof(light);
+            RegGetValueW(HKEY_CURRENT_USER,
+                         L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                         L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &bytes);
+            auto r = *placement;
+            bool changed = !m.mediaVisible || m.mediaVersion != media.version ||
+                           m.mediaX != r.left || m.mediaY != r.top ||
+                           m.mediaW != r.right - r.left || m.mediaH != mh ||
+                           m.mediaLight != int(light) || m.mediaGlare != mediaGlare;
+            bool progressDue = media.playing && now - m.mediaPaint >= 200;
+            bool audioDue = !mini && media.playing && now - m.mediaPaint >= 66;
+            if (m.media && (changed || progressDue || audioDue) &&
+                now - m.mediaPaint >= (mini ? 16 : 66)) {
+                if (PaintIslandShape(m.media, taskbar, r.left, r.top, r.right - r.left, mh, 1.0,
+                                     light != 0, false, mediaGlare, &media)) {
+                    m.mediaPaint = now;
+                    m.mediaVersion = media.version;
+                    m.mediaX = r.left;
+                    m.mediaY = r.top;
+                    m.mediaW = r.right - r.left;
+                    m.mediaH = mh;
+                    m.mediaLight = light;
+                    m.mediaGlare = mediaGlare;
+                    m.mediaVisible = true;
                 }
             }
         } else {
-            if(m.mediaVisible && m.media) ShowWindow(m.media,SW_HIDE);
-            m.mediaVisible=false;
+            if (m.mediaVisible && m.media)
+                ShowWindow(m.media, SW_HIDE);
+            m.mediaVisible = false;
         }
     }
-    bool animating=(m.progress>0 && m.progress<1) || (!full && !hidden && g_settings.glassGlare && g_settings.pattern!=8 && (g_settings.pattern!=0 || now%static_cast<ULONGLONG>(g_settings.intervalMs)<static_cast<ULONGLONG>(g_settings.sweepMs))) || mediaAnimating;
+    bool animating =
+        (m.progress > 0 && m.progress < 1) ||
+        (!full && !hidden && g_settings.glassGlare && g_settings.pattern != 8 &&
+         (g_settings.pattern != 0 || now % static_cast<ULONGLONG>(g_settings.intervalMs) <
+                                         static_cast<ULONGLONG>(g_settings.sweepMs))) ||
+        mediaAnimating;
     // Hover detection needs a lightweight fallback; smooth frames run only during actual animation.
-    int interval=animating?16:full || hidden?250:100;
-    if(m.timerMs!=interval) {m.timerMs=interval;m.timer.Interval(std::chrono::milliseconds(interval));}
+    int interval = animating ? 16 : full || hidden ? 250 : 100;
+    if (m.timerMs != interval) {
+        m.timerMs = interval;
+        m.timer.Interval(std::chrono::milliseconds(interval));
+    }
 
-    if (!m.active) { m.element.Clip(m.clip); m.active = true; }
+    if (!m.active) {
+        m.element.Clip(m.clip);
+        m.active = true;
+    }
     // Reveal at natural size from the bottom, never compress icons.
-    m.clip.Rect({0,0,float(w),float(h)});
+    m.clip.Rect({0, 0, float(w), float(h)});
     double opacity = (full || hidden) ? 0.0 : ((expand || m.progress > 0.0) ? 1.0 : 0.0);
-    if (m.element.Opacity()!=opacity) m.element.Opacity(opacity);
-    bool hitTest=opacity>0 && reveal;
-    if(m.element.IsHitTestVisible()!=hitTest) m.element.IsHitTestVisible(hitTest);
+    if (m.element.Opacity() != opacity)
+        m.element.Opacity(opacity);
+    bool hitTest = opacity > 0 && reveal;
+    if (m.element.IsHitTestVisible() != hitTest)
+        m.element.IsHitTestVisible(hitTest);
     return true;
 }
 void IslandMotionFailOpen(IslandMotion& m) {
-    if (m.media) ShowWindow(m.media, SW_HIDE);
-    if (m.idle) ShowWindow(m.idle, SW_HIDE);
-    m.shapeVisible=false;
-    if (!m.active) return;
+    if (m.media)
+        ShowWindow(m.media, SW_HIDE);
+    if (m.idle)
+        ShowWindow(m.idle, SW_HIDE);
+    m.shapeVisible = false;
+    if (!m.active)
+        return;
     auto restore = [&](DependencyProperty const& prop, auto const& value) {
-        if (value == DependencyProperty::UnsetValue()) m.element.ClearValue(prop);
-        else m.element.SetValue(prop, value);
+        if (value == DependencyProperty::UnsetValue())
+            m.element.ClearValue(prop);
+        else
+            m.element.SetValue(prop, value);
     };
     restore(UIElement::ClipProperty(), m.oldClip);
     restore(UIElement::OpacityProperty(), m.oldOpacity);
     restore(UIElement::IsHitTestVisibleProperty(), m.oldHitTest);
     IslandDisplays::Forget(m.idle);
-    m.mediaVisible=false;
+    m.mediaVisible = false;
     m.active = false;
     m.progress = 0;
 }
 void RemoveIslandMotion(ElementId id) {
-    auto it=g_islandMotion.find(id); if(it==g_islandMotion.end()) return;
-    auto m=it->second; g_islandMotion.erase(it);
-    if(m->media) DestroyWindow(m->media);
-    if(m->idle) { IslandDisplays::Forget(m->idle); DestroyWindow(m->idle); }
+    auto it = g_islandMotion.find(id);
+    if (it == g_islandMotion.end())
+        return;
+    auto m = it->second;
+    g_islandMotion.erase(it);
+    if (m->media)
+        DestroyWindow(m->media);
+    if (m->idle) {
+        IslandDisplays::Forget(m->idle);
+        DestroyWindow(m->idle);
+    }
     try {
-        m->timer.Stop(); m->timer.Tick(m->tick);
-        auto restore=[&](DependencyProperty const& prop, auto const& value){
-            if(value==DependencyProperty::UnsetValue()) m->element.ClearValue(prop);
-            else m->element.SetValue(prop,value);
+        m->timer.Stop();
+        m->timer.Tick(m->tick);
+        auto restore = [&](DependencyProperty const& prop, auto const& value) {
+            if (value == DependencyProperty::UnsetValue())
+                m->element.ClearValue(prop);
+            else
+                m->element.SetValue(prop, value);
         };
-        restore(UIElement::ClipProperty(),m->oldClip);
-        restore(UIElement::OpacityProperty(),m->oldOpacity);
-        restore(UIElement::IsHitTestVisibleProperty(),m->oldHitTest);
-    } catch (...) { Wh_Log(L"Island cleanup failed"); }
+        restore(UIElement::ClipProperty(), m->oldClip);
+        restore(UIElement::OpacityProperty(), m->oldOpacity);
+        restore(UIElement::IsHitTestVisibleProperty(), m->oldHitTest);
+    } catch (...) {
+        Wh_Log(L"Island cleanup failed");
+    }
 }
 void AttachIslandMotion(ElementId id, FrameworkElement const& element) {
-    if(g_islandMotion.count(id)) return;
-    auto name=element.Name(); bool tray=name==L"SystemTrayFrameGrid";
-    if(!tray) {
-        if(name!=L"RootGrid") return;
-        auto parent=Media::VisualTreeHelper::GetParent(element);
-        if(!parent || winrt::get_class_name(parent)!=L"Taskbar.TaskbarFrame") return;
+    if (g_islandMotion.count(id))
+        return;
+    auto name = element.Name();
+    bool tray = name == L"SystemTrayFrameGrid";
+    if (!tray) {
+        if (name != L"RootGrid")
+            return;
+        auto parent = Media::VisualTreeHelper::GetParent(element);
+        if (!parent || winrt::get_class_name(parent) != L"Taskbar.TaskbarFrame")
+            return;
     }
-    auto m=std::make_shared<IslandMotion>(); m->element=element; m->tray=tray;
-    m->oldClip=element.ReadLocalValue(UIElement::ClipProperty());
-    m->oldOpacity=element.ReadLocalValue(UIElement::OpacityProperty());
-    m->oldHitTest=element.ReadLocalValue(UIElement::IsHitTestVisibleProperty());
-    m->clip=Media::RectangleGeometry(); m->timer=DispatcherTimer();
+    auto m = std::make_shared<IslandMotion>();
+    m->element = element;
+    m->tray = tray;
+    m->oldClip = element.ReadLocalValue(UIElement::ClipProperty());
+    m->oldOpacity = element.ReadLocalValue(UIElement::OpacityProperty());
+    m->oldHitTest = element.ReadLocalValue(UIElement::IsHitTestVisibleProperty());
+    m->clip = Media::RectangleGeometry();
+    m->timer = DispatcherTimer();
     m->timer.Interval(std::chrono::milliseconds(m->timerMs));
-    g_islandMotion.emplace(id,m); std::weak_ptr<IslandMotion> weak=m;
+    g_islandMotion.emplace(id, m);
+    std::weak_ptr<IslandMotion> weak = m;
     try {
-        m->last=GetTickCount64();
-        m->tick=m->timer.Tick([weak](auto const&,auto const&){
+        m->last = GetTickCount64();
+        m->tick = m->timer.Tick([weak](auto const&, auto const&) {
             if (auto p = weak.lock()) {
                 try {
-                    if (IslandMotionPaint(*p)) { p->loggedFailure = false; return; }
-                    if (!p->loggedFailure) Wh_Log(L"Island motion waiting for native host or layout");
+                    if (IslandMotionPaint(*p)) {
+                        p->loggedFailure = false;
+                        return;
+                    }
+                    if (!p->loggedFailure)
+                        Wh_Log(L"Island motion waiting for native host or layout");
                 } catch (...) {
-                    if (!p->loggedFailure) Wh_Log(L"Island motion failed: %08X", winrt::to_hresult());
+                    if (!p->loggedFailure)
+                        Wh_Log(L"Island motion failed: %08X", winrt::to_hresult());
                 }
                 p->loggedFailure = true;
-                try { IslandMotionFailOpen(*p); } catch (...) { Wh_Log(L"Island visibility restore failed"); }
+                try {
+                    IslandMotionFailOpen(*p);
+                } catch (...) {
+                    Wh_Log(L"Island visibility restore failed");
+                }
             }
         });
         m->timer.Start();
-    } catch (...) { RemoveIslandMotion(id); }
+    } catch (...) {
+        RemoveIslandMotion(id);
+    }
 }
 
-void ApplyCustomizations(ElementId elementId,
-                         FrameworkElement element,
-                         PCWSTR fallbackClassName) {
-    try { AttachIslandMotion(elementId, element); } catch (...) { Wh_Log(L"Island animation attach failed"); }
+void ApplyCustomizations(ElementId elementId, FrameworkElement element, PCWSTR fallbackClassName) {
+    try {
+        AttachIslandMotion(elementId, element);
+    } catch (...) {
+        Wh_Log(L"Island animation attach failed");
+    }
     // The app's resources can be reset during initialization, even after the
     // first element is added, so the resource variables are merged on the
     // first element add and verified on subsequent ones.
@@ -10682,8 +10629,7 @@ void ApplyCustomizations(ElementId elementId,
 
     auto* state = GetStyleVariableState(element);
     if (!state) {
-        Wh_Log(L"No XamlRoot for %s, skipping",
-               winrt::get_class_name(element).c_str());
+        Wh_Log(L"No XamlRoot for %s, skipping", winrt::get_class_name(element).c_str());
         return;
     }
 
@@ -10700,8 +10646,8 @@ void ApplyCustomizations(ElementId elementId,
 
     for (const auto& [visualStateGroup, stateIter] :
          elementCustomizationState.perVisualStateGroup) {
-        RestoreCustomizationsForVisualStateGroup(
-            state, elementId, element, visualStateGroup, *stateIter);
+        RestoreCustomizationsForVisualStateGroup(state, elementId, element, visualStateGroup,
+                                                 *stateIter);
     }
 
     elementCustomizationState.element = element;
@@ -10716,8 +10662,7 @@ void ApplyCustomizations(ElementId elementId,
     // variable use cannot leave a stale node behind.
     elementCustomizationState.treeNode = nullptr;
     if (!resolved.captures.empty() || resolved.hasDynamicValues) {
-        elementCustomizationState.treeNode =
-            GetOrCreateElementTreeNode(element);
+        elementCustomizationState.treeNode = GetOrCreateElementTreeNode(element);
     }
 
     // Wire up captures first so any variables they define are visible to
@@ -10733,8 +10678,7 @@ void ApplyCustomizations(ElementId elementId,
         QueueRecycledItemCapturesRefresh();
     }
 
-    for (auto& [visualStateGroup, overridesForVisualStateGroup] :
-         resolved.overridesPerVSG) {
+    for (auto& [visualStateGroup, overridesForVisualStateGroup] : resolved.overridesPerVSG) {
         auto elementCustomizationStateForVisualStateGroup =
             std::make_shared<ElementCustomizationStateForVisualStateGroup>();
         elementCustomizationState.perVisualStateGroup.push_back(
@@ -10742,8 +10686,7 @@ void ApplyCustomizations(ElementId elementId,
 
         ApplyCustomizationsForVisualStateGroup(
             state, elementId, element, visualStateGroup, fallbackClassName,
-            std::move(overridesForVisualStateGroup),
-            elementCustomizationStateForVisualStateGroup);
+            std::move(overridesForVisualStateGroup), elementCustomizationStateForVisualStateGroup);
     }
 }
 
@@ -10763,8 +10706,7 @@ void ApplyCustomizations(ElementId elementId,
 thread_local std::vector<InstanceHandle> g_pendingDiagnosticsRelease;
 thread_local ULONGLONG g_lastDiagnosticsReleaseQueueTick;
 thread_local bool g_diagnosticsReleaseDrainQueued;
-thread_local winrt::Windows::System::DispatcherQueueTimer
-    g_diagnosticsReleaseDrainTimer{nullptr};
+thread_local winrt::Windows::System::DispatcherQueueTimer g_diagnosticsReleaseDrainTimer{nullptr};
 thread_local winrt::Windows::System::DispatcherQueueTimer::Tick_revoker
     g_diagnosticsReleaseDrainTimerTickRevoker;
 
@@ -10857,8 +10799,7 @@ void DrainDiagnosticsReleases();
 void ArmDiagnosticsReleaseDrain(ULONGLONG delay) {
     try {
         if (!g_diagnosticsReleaseDrainTimer) {
-            auto dispatcherQueue =
-                winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+            auto dispatcherQueue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
             if (!dispatcherQueue) {
                 // Releasing from here is the one thing that isn't safe, so the
                 // elements stay held instead.
@@ -10868,17 +10809,14 @@ void ArmDiagnosticsReleaseDrain(ULONGLONG delay) {
 
             g_diagnosticsReleaseDrainTimer = dispatcherQueue.CreateTimer();
             g_diagnosticsReleaseDrainTimer.IsRepeating(false);
-            g_diagnosticsReleaseDrainTimerTickRevoker =
-                g_diagnosticsReleaseDrainTimer.Tick(
-                    winrt::auto_revoke,
-                    [](winrt::Windows::System::DispatcherQueueTimer const&,
-                       winrt::Windows::Foundation::IInspectable const&) {
-                        DrainDiagnosticsReleases();
-                    });
+            g_diagnosticsReleaseDrainTimerTickRevoker = g_diagnosticsReleaseDrainTimer.Tick(
+                winrt::auto_revoke, [](winrt::Windows::System::DispatcherQueueTimer const&,
+                                       winrt::Windows::Foundation::IInspectable const&) {
+                    DrainDiagnosticsReleases();
+                });
         }
 
-        g_diagnosticsReleaseDrainTimer.Interval(
-            std::chrono::milliseconds{delay});
+        g_diagnosticsReleaseDrainTimer.Interval(std::chrono::milliseconds{delay});
         g_diagnosticsReleaseDrainTimer.Start();
         g_diagnosticsReleaseDrainQueued = true;
     } catch (winrt::hresult_error const& ex) {
@@ -10960,14 +10898,13 @@ void CleanupCustomizations(ElementId elementId) {
 
     // After RestoreCapturesForElement so the just-unregistered capture
     // callbacks can't re-seed a variable mid-teardown.
-    auto removedVarNames =
-        WithdrawCapturesForElement(state, elementId, elementCustomizationState);
+    auto removedVarNames = WithdrawCapturesForElement(state, elementId, elementCustomizationState);
     state->withdrawnCaptureOwners.erase(elementId);
 
     for (const auto& [visualStateGroup, stateIter] :
          elementCustomizationState.perVisualStateGroup) {
-        RestoreCustomizationsForVisualStateGroup(
-            state, elementId, element, visualStateGroup, *stateIter);
+        RestoreCustomizationsForVisualStateGroup(state, elementId, element, visualStateGroup,
+                                                 *stateIter);
     }
 
     // By elementId, not by `it`: a re-entrant apply above may have rehashed the
@@ -10990,8 +10927,7 @@ void CleanupCustomizations(ElementId elementId) {
 using StyleConstant = std::pair<std::wstring, std::wstring>;
 using StyleConstants = std::vector<StyleConstant>;
 
-std::wstring ApplyStyleConstants(std::wstring_view style,
-                                 const StyleConstants& styleConstants) {
+std::wstring ApplyStyleConstants(std::wstring_view style, const StyleConstants& styleConstants) {
     std::wstring result;
 
     size_t lastPos = 0;
@@ -11023,9 +10959,8 @@ std::wstring ApplyStyleConstants(std::wstring_view style,
     return result;
 }
 
-std::optional<StyleConstant> ParseStyleConstant(
-    std::wstring_view constant,
-    const StyleConstants& styleConstants) {
+std::optional<StyleConstant> ParseStyleConstant(std::wstring_view constant,
+                                                const StyleConstants& styleConstants) {
     // Skip if commented.
     if (constant.starts_with(L"//")) {
         return std::nullopt;
@@ -11033,8 +10968,8 @@ std::optional<StyleConstant> ParseStyleConstant(
 
     auto eqPos = constant.find(L'=');
     if (eqPos == constant.npos) {
-        Wh_Log(L"Skipping entry with no '=': %.*s",
-               static_cast<int>(constant.length()), constant.data());
+        Wh_Log(L"Skipping entry with no '=': %.*s", static_cast<int>(constant.length()),
+               constant.data());
         return std::nullopt;
     }
 
@@ -11045,18 +10980,16 @@ std::optional<StyleConstant> ParseStyleConstant(
     return StyleConstant{std::wstring(key), std::move(value)};
 }
 
-StyleConstants LoadStyleConstants(
-    const std::vector<PCWSTR>& themeStyleConstants) {
+StyleConstants LoadStyleConstants(const std::vector<PCWSTR>& themeStyleConstants) {
     StyleConstants result;
 
     auto addToResult = [&result](StyleConstant sc) {
         // Keep sorted by name length to replace long names first. Reverse the
         // order to allow overriding definitions with the same name.
-        auto insertIndex = std::lower_bound(
-            result.begin(), result.end(), sc,
-            [](const StyleConstant& a, const StyleConstant& b) {
-                return a.first.size() > b.first.size();
-            });
+        auto insertIndex = std::lower_bound(result.begin(), result.end(), sc,
+                                            [](const StyleConstant& a, const StyleConstant& b) {
+                                                return a.first.size() > b.first.size();
+                                            });
 
         result.insert(insertIndex, std::move(sc));
     };
@@ -11068,8 +11001,7 @@ StyleConstants LoadStyleConstants(
     }
 
     for (int i = 0;; i++) {
-        string_setting_unique_ptr constantSetting(
-            Wh_GetStringSetting(L"styleConstants[%d]", i));
+        string_setting_unique_ptr constantSetting(Wh_GetStringSetting(L"styleConstants[%d]", i));
         if (!*constantSetting.get()) {
             break;
         }
@@ -11104,14 +11036,12 @@ ElementMatcher ElementMatcherFromString(std::wstring_view str) {
 
     while (i != str.npos) {
         auto iNext = str.find_first_of(L"#@[", i + 1);
-        auto nextPart =
-            str.substr(i + 1, iNext == str.npos ? str.npos : iNext - (i + 1));
+        auto nextPart = str.substr(i + 1, iNext == str.npos ? str.npos : iNext - (i + 1));
 
         switch (str[i]) {
             case L'#':
                 if (!result.name.empty()) {
-                    throw std::runtime_error(
-                        "Bad target syntax, more than one name");
+                    throw std::runtime_error("Bad target syntax, more than one name");
                 }
 
                 result.name = TrimStringView(nextPart);
@@ -11122,8 +11052,7 @@ ElementMatcher ElementMatcherFromString(std::wstring_view str) {
 
             case L'@':
                 if (result.visualStateGroupName) {
-                    throw std::runtime_error(
-                        "Bad target syntax, more than one visual state group");
+                    throw std::runtime_error("Bad target syntax, more than one visual state group");
                 }
 
                 result.visualStateGroupName = TrimStringView(nextPart);
@@ -11137,8 +11066,7 @@ ElementMatcher ElementMatcherFromString(std::wstring_view str) {
 
                 rule = TrimStringView(rule.substr(0, rule.length() - 1));
                 if (rule.length() == 0) {
-                    throw std::runtime_error(
-                        "Bad target syntax, empty property");
+                    throw std::runtime_error("Bad target syntax, empty property");
                 }
 
                 if (rule.find_first_not_of(L"0123456789") == rule.npos) {
@@ -11148,20 +11076,17 @@ ElementMatcher ElementMatcherFromString(std::wstring_view str) {
 
                 auto ruleEqPos = rule.find(L'=');
                 if (ruleEqPos == rule.npos) {
-                    throw std::runtime_error(
-                        "Bad target syntax, missing '=' in property");
+                    throw std::runtime_error("Bad target syntax, missing '=' in property");
                 }
 
                 auto ruleKey = TrimStringView(rule.substr(0, ruleEqPos));
                 auto ruleVal = TrimStringView(rule.substr(ruleEqPos + 1));
 
                 if (ruleKey.length() == 0) {
-                    throw std::runtime_error(
-                        "Bad target syntax, empty property name");
+                    throw std::runtime_error("Bad target syntax, empty property name");
                 }
 
-                propertyValuesUnresolved.push_back(
-                    {std::wstring(ruleKey), std::wstring(ruleVal)});
+                propertyValuesUnresolved.push_back({std::wstring(ruleKey), std::wstring(ruleVal)});
                 break;
             }
 
@@ -11215,16 +11140,13 @@ std::variant<ValueRule, CaptureRule> ParseRule(std::wstring_view str) {
 
         auto trimmedVarName = TrimStringView(value);
         if (trimmedVarName.empty()) {
-            throw std::runtime_error(
-                "Bad style syntax, empty capture variable name");
+            throw std::runtime_error("Bad style syntax, empty capture variable name");
         }
         if (!IsValidStyleVariableIdentifier(trimmedVarName)) {
-            throw std::runtime_error(
-                "Bad style syntax, invalid capture variable name");
+            throw std::runtime_error("Bad style syntax, invalid capture variable name");
         }
 
-        return CaptureRule{std::wstring(trimmedPropertyName),
-                           std::wstring(trimmedVarName)};
+        return CaptureRule{std::wstring(trimmedPropertyName), std::wstring(trimmedVarName)};
     }
 
     ValueRule result;
@@ -11258,12 +11180,11 @@ std::wstring AdjustTypeName(std::wstring_view type) {
         return L"Windows.UI.Xaml.Controls." + std::wstring{type};
     }
 
-    static const std::vector<std::pair<std::wstring_view, std::wstring_view>>
-        adjustments = {
-            {L"taskbar:", L"Taskbar."},
-            {L"systemtray:", L"SystemTray."},
-            {L"udk:", L"WindowsUdk.UI.Shell."},
-            {L"muxc:", L"Microsoft.UI.Xaml.Controls."},
+    static const std::vector<std::pair<std::wstring_view, std::wstring_view>> adjustments = {
+        {L"taskbar:", L"Taskbar."},
+        {L"systemtray:", L"SystemTray."},
+        {L"udk:", L"WindowsUdk.UI.Shell."},
+        {L"muxc:", L"Microsoft.UI.Xaml.Controls."},
     };
 
     for (const auto& adjustment : adjustments) {
@@ -11308,9 +11229,8 @@ std::vector<std::wstring_view> SplitTargetString(std::wstring_view target) {
     return result;
 }
 
-void AddElementCustomizationRulesForSingleTarget(
-    std::wstring_view target,
-    const std::vector<std::wstring>& styles) {
+void AddElementCustomizationRulesForSingleTarget(std::wstring_view target,
+                                                 const std::vector<std::wstring>& styles) {
     ElementCustomizationRules elementCustomizationRules;
 
     auto targetParts = SplitStringView(target, L" > ");
@@ -11323,11 +11243,9 @@ void AddElementCustomizationRulesForSingleTarget(
 
         auto matcher = ElementMatcherFromString(targetPart);
 
-        const auto& prevParents =
-            elementCustomizationRules.parentElementMatchers;
+        const auto& prevParents = elementCustomizationRules.parentElementMatchers;
         const bool prevIsWildcard =
-            !prevParents.empty() &&
-            prevParents.back().kind == ElementMatcher::Kind::Wildcard;
+            !prevParents.empty() && prevParents.back().kind == ElementMatcher::Kind::Wildcard;
 
         switch (matcher.kind) {
             case ElementMatcher::Kind::Element:
@@ -11336,8 +11254,7 @@ void AddElementCustomizationRulesForSingleTarget(
 
             case ElementMatcher::Kind::Wildcard:
                 if (first) {
-                    throw std::runtime_error(
-                        "Bad target syntax, '*' can't be the matched element");
+                    throw std::runtime_error("Bad target syntax, '*' can't be the matched element");
                 }
                 if (isLeftmost) {
                     throw std::runtime_error(
@@ -11392,18 +11309,15 @@ void AddElementCustomizationRulesForSingleTarget(
             }
 
             elementCustomizationRules.elementMatcher = std::move(matcher);
-            elementCustomizationRules.propertyOverrides =
-                std::move(unresolvedRules);
+            elementCustomizationRules.propertyOverrides = std::move(unresolvedRules);
         } else {
-            elementCustomizationRules.parentElementMatchers.push_back(
-                std::move(matcher));
+            elementCustomizationRules.parentElementMatchers.push_back(std::move(matcher));
         }
 
         first = false;
     }
 
-    g_elementsCustomizationRules.push_back(
-        std::move(elementCustomizationRules));
+    g_elementsCustomizationRules.push_back(std::move(elementCustomizationRules));
 }
 
 void AddElementCustomizationRules(std::wstring_view target,
@@ -11415,19 +11329,15 @@ void AddElementCustomizationRules(std::wstring_view target,
             AddElementCustomizationRulesForSingleTarget(singleTarget, styles);
         } catch (winrt::hresult_error const& ex) {
             Wh_Log(L"Error %08X for target %.*s", ex.code(),
-                   static_cast<int>(singleTarget.length()),
-                   singleTarget.data());
+                   static_cast<int>(singleTarget.length()), singleTarget.data());
         } catch (std::exception const& ex) {
-            Wh_Log(L"Error for target %.*s: %S",
-                   static_cast<int>(singleTarget.length()), singleTarget.data(),
-                   ex.what());
+            Wh_Log(L"Error for target %.*s: %S", static_cast<int>(singleTarget.length()),
+                   singleTarget.data(), ex.what());
         }
     }
 }
 
-bool ProcessSingleTargetStylesFromSettings(
-    int index,
-    const StyleConstants& styleConstants) {
+bool ProcessSingleTargetStylesFromSettings(int index, const StyleConstants& styleConstants) {
     string_setting_unique_ptr targetStringSetting(
         Wh_GetStringSetting(L"controlStyles[%d].target", index));
     if (!*targetStringSetting.get()) {
@@ -11444,8 +11354,8 @@ bool ProcessSingleTargetStylesFromSettings(
     std::vector<std::wstring> styles;
 
     for (int styleIndex = 0;; styleIndex++) {
-        string_setting_unique_ptr styleSetting(Wh_GetStringSetting(
-            L"controlStyles[%d].styles[%d]", index, styleIndex));
+        string_setting_unique_ptr styleSetting(
+            Wh_GetStringSetting(L"controlStyles[%d].styles[%d]", index, styleIndex));
         if (!*styleSetting.get()) {
             break;
         }
@@ -11455,8 +11365,7 @@ bool ProcessSingleTargetStylesFromSettings(
             continue;
         }
 
-        styles.push_back(
-            ApplyStyleConstants(styleSetting.get(), styleConstants));
+        styles.push_back(ApplyStyleConstants(styleSetting.get(), styleConstants));
     }
 
     if (styles.size() > 0) {
@@ -11466,9 +11375,8 @@ bool ProcessSingleTargetStylesFromSettings(
     return true;
 }
 
-std::optional<ResourceVariableEntry> ParseResourceVariable(
-    std::wstring_view entry,
-    const StyleConstants& styleConstants) {
+std::optional<ResourceVariableEntry> ParseResourceVariable(std::wstring_view entry,
+                                                           const StyleConstants& styleConstants) {
     // Skip if commented.
     if (entry.starts_with(L"//")) {
         return std::nullopt;
@@ -11477,8 +11385,7 @@ std::optional<ResourceVariableEntry> ParseResourceVariable(
     // Find the first '=' to split key and value.
     auto eqPos = entry.find(L'=');
     if (eqPos == entry.npos) {
-        Wh_Log(L"Skipping entry with no '=': %.*s",
-               static_cast<int>(entry.length()), entry.data());
+        Wh_Log(L"Skipping entry with no '=': %.*s", static_cast<int>(entry.length()), entry.data());
         return std::nullopt;
     }
 
@@ -11493,12 +11400,10 @@ std::optional<ResourceVariableEntry> ParseResourceVariable(
         type = ResourceVariableType::Xaml;
         keyPart = keyPart.substr(0, keyPart.size() - 1);
         keyPart = TrimStringView(keyPart);
-    } else if (value.starts_with(kThemeResourcePrefix) &&
-               value.ends_with(L"}")) {
+    } else if (value.starts_with(kThemeResourcePrefix) && value.ends_with(L"}")) {
         type = ResourceVariableType::ThemeResourceReference;
-        value = TrimStringView(
-            value.substr(kThemeResourcePrefix.size(),
-                         value.size() - kThemeResourcePrefix.size() - 1));
+        value = TrimStringView(value.substr(kThemeResourcePrefix.size(),
+                                            value.size() - kThemeResourcePrefix.size() - 1));
     }
 
     ResourceVariableTheme theme = ResourceVariableTheme::None;
@@ -11525,8 +11430,7 @@ std::optional<ResourceVariableEntry> ParseResourceVariable(
     return ResourceVariableEntry{std::move(key), std::move(value), theme, type};
 }
 
-winrt::Windows::Foundation::IInspectable ParseXamlValue(
-    std::wstring_view xamlValue) {
+winrt::Windows::Foundation::IInspectable ParseXamlValue(std::wstring_view xamlValue) {
     std::wstring xaml;
     xaml += L"        <Setter Property=\"Tag\">\n";
     xaml += L"            <Setter.Value>\n";
@@ -11539,10 +11443,8 @@ winrt::Windows::Foundation::IInspectable ParseXamlValue(
     return style.Setters().GetAt(0).as<Setter>().Value();
 }
 
-bool ProcessResourceVariable(ResourceDictionary resources,
-                             ResourceDictionary darkDict,
-                             ResourceDictionary lightDict,
-                             const ResourceVariableEntry& entry) {
+bool ProcessResourceVariable(ResourceDictionary resources, ResourceDictionary darkDict,
+                             ResourceDictionary lightDict, const ResourceVariableEntry& entry) {
     auto boxedKey = winrt::box_value(entry.key);
 
     if (entry.theme != ResourceVariableTheme::None) {
@@ -11553,9 +11455,7 @@ bool ProcessResourceVariable(ResourceDictionary resources,
             Wh_Log(
                 L"Resource variable key '%s' already exists in theme '%s', "
                 L"skipping",
-                entry.key.c_str(),
-                entry.theme == ResourceVariableTheme::Dark ? L"Dark"
-                                                           : L"Light");
+                entry.key.c_str(), entry.theme == ResourceVariableTheme::Dark ? L"Dark" : L"Light");
             return false;
         }
 
@@ -11565,8 +11465,7 @@ bool ProcessResourceVariable(ResourceDictionary resources,
                 value = winrt::box_value(entry.value);
                 break;
             case ResourceVariableType::Xaml:
-                value =
-                    entry.value.empty() ? nullptr : ParseXamlValue(entry.value);
+                value = entry.value.empty() ? nullptr : ParseXamlValue(entry.value);
                 break;
             case ResourceVariableType::ThemeResourceReference:
                 value = resources.Lookup(winrt::box_value(entry.value));
@@ -11581,16 +11480,13 @@ bool ProcessResourceVariable(ResourceDictionary resources,
     // key= - convert using existing resource type.
     auto existingResource = resources.TryLookup(boxedKey);
     if (!existingResource) {
-        Wh_Log(L"Resource variable key '%s' not found, skipping",
-               entry.key.c_str());
+        Wh_Log(L"Resource variable key '%s' not found, skipping", entry.key.c_str());
         return false;
     }
 
-    auto [it, inserted] =
-        g_originalResourceValues.try_emplace(entry.key, existingResource);
+    auto [it, inserted] = g_originalResourceValues.try_emplace(entry.key, existingResource);
     if (!inserted) {
-        Wh_Log(L"Resource variable key '%s' already modified, skipping",
-               entry.key.c_str());
+        Wh_Log(L"Resource variable key '%s' already modified, skipping", entry.key.c_str());
         return false;
     }
 
@@ -11600,19 +11496,15 @@ bool ProcessResourceVariable(ResourceDictionary resources,
             auto resourceClassName = winrt::get_class_name(existingResource);
 
             // Unwrap IReference<T> to get inner type name.
-            if (resourceClassName.starts_with(
-                    L"Windows.Foundation.IReference`1<") &&
+            if (resourceClassName.starts_with(L"Windows.Foundation.IReference`1<") &&
                 resourceClassName.ends_with(L'>')) {
-                size_t prefixSize =
-                    sizeof("Windows.Foundation.IReference`1<") - 1;
-                resourceClassName =
-                    winrt::hstring(resourceClassName.data() + prefixSize,
-                                   resourceClassName.size() - prefixSize - 1);
+                size_t prefixSize = sizeof("Windows.Foundation.IReference`1<") - 1;
+                resourceClassName = winrt::hstring(resourceClassName.data() + prefixSize,
+                                                   resourceClassName.size() - prefixSize - 1);
             }
 
-            value = Markup::XamlBindingHelper::ConvertValue(
-                Interop::TypeName{resourceClassName},
-                winrt::box_value(entry.value));
+            value = Markup::XamlBindingHelper::ConvertValue(Interop::TypeName{resourceClassName},
+                                                            winrt::box_value(entry.value));
             break;
         }
 
@@ -11657,37 +11549,32 @@ void RefreshThemeResourceEntries() {
 
             if (entry.theme == ResourceVariableTheme::Dark && darkDict) {
                 darkDict.Insert(boxedKey, value);
-            } else if (entry.theme == ResourceVariableTheme::Light &&
-                       lightDict) {
+            } else if (entry.theme == ResourceVariableTheme::Light && lightDict) {
                 lightDict.Insert(boxedKey, value);
             } else {
                 resources.Insert(boxedKey, value);
             }
         } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error refreshing '%s': %08X", entry.key.c_str(),
-                   ex.code());
+            Wh_Log(L"Error refreshing '%s': %08X", entry.key.c_str(), ex.code());
         }
     }
 }
 
 std::vector<ResourceVariableEntry> ProcessResourceVariablesFromSettings(
-    const StyleConstants& styleConstants,
-    const std::vector<PCWSTR>& themeResourceVariables) {
+    const StyleConstants& styleConstants, const std::vector<PCWSTR>& themeResourceVariables) {
     std::vector<ResourceVariableEntry> resourceVariables;
 
     for (const auto& themeResourceVariable : themeResourceVariables) {
         Wh_Log(L"Processing theme resource variable %s", themeResourceVariable);
 
-        auto parsed =
-            ParseResourceVariable(themeResourceVariable, styleConstants);
+        auto parsed = ParseResourceVariable(themeResourceVariable, styleConstants);
         if (parsed) {
             resourceVariables.push_back(std::move(*parsed));
         }
     }
 
     for (int i = 0;; i++) {
-        string_setting_unique_ptr setting(
-            Wh_GetStringSetting(L"themeResourceVariables[%d]", i));
+        string_setting_unique_ptr setting(Wh_GetStringSetting(L"themeResourceVariables[%d]", i));
         if (!*setting.get()) {
             break;
         }
@@ -11713,8 +11600,7 @@ void MergeResourceVariables() {
     bool hasThemeResources = false;
     bool hasThemeResourceReferences = false;
 
-    for (auto it = g_resourceVariables.rbegin();
-         it != g_resourceVariables.rend(); ++it) {
+    for (auto it = g_resourceVariables.rbegin(); it != g_resourceVariables.rend(); ++it) {
         Wh_Log(L"Processing resource variable %s", it->key.c_str());
 
         try {
@@ -11735,10 +11621,10 @@ void MergeResourceVariables() {
     }
 
     if (hasThemeResources) {
-        g_resourceVariablesThemeDict.ThemeDictionaries().Insert(
-            winrt::box_value(L"Dark"), darkDict);
-        g_resourceVariablesThemeDict.ThemeDictionaries().Insert(
-            winrt::box_value(L"Light"), lightDict);
+        g_resourceVariablesThemeDict.ThemeDictionaries().Insert(winrt::box_value(L"Dark"),
+                                                                darkDict);
+        g_resourceVariablesThemeDict.ThemeDictionaries().Insert(winrt::box_value(L"Light"),
+                                                                lightDict);
 
         resources.MergedDictionaries().Append(g_resourceVariablesThemeDict);
     }
@@ -11749,13 +11635,14 @@ void MergeResourceVariables() {
     // Register for color changes to refresh theme resource references.
     if (hasThemeResourceReferences && !g_colorValuesChangedToken) {
         g_uiSettings = winrt::Windows::UI::ViewManagement::UISettings();
-        auto dispatcherQueue =
-            winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+        auto dispatcherQueue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
         g_colorValuesChangedToken =
             g_uiSettings.ColorValuesChanged([dispatcherQueue](auto&&, auto&&) {
-                if(dispatcherQueue) dispatcherQueue.TryEnqueue([] {
-                    if(g_initializedForThread && g_resourceVariablesThemeDict) RefreshThemeResourceEntries();
-                });
+                if (dispatcherQueue)
+                    dispatcherQueue.TryEnqueue([] {
+                        if (g_initializedForThread && g_resourceVariablesThemeDict)
+                            RefreshThemeResourceEntries();
+                    });
             });
     }
 }
@@ -11788,20 +11675,24 @@ void EnsureResourceVariablesMerged() {
     }
 }
 
-
-const Theme g_dynamicIslands = {{
-    {L"Taskbar.TaskbarFrame", {L"Width=Auto", L"HorizontalAlignment=Center"}},
-    {L"Taskbar.TaskbarFrame > Grid#RootGrid", {L"CornerRadius=0", L"Padding=16,0,16,0", L"Background=Transparent"}},
-    {L"Rectangle#BackgroundFill", {L"Fill=Transparent"}},
-    {L"Rectangle#BackgroundStroke", {L"Fill=Transparent"}},
-    {L"SystemTray.SystemTrayFrame", {L"Width=Auto", L"HorizontalAlignment=Right"}},
-    {L"StackPanel#SystemTrayFrameGrid, Grid#SystemTrayFrameGrid", {L"CornerRadius=0", L"Padding=12,0,2,0", L"Background=Transparent"}},
-}, {L"IslandBrush=<AcrylicBrush TintColor=\"{ThemeResource SystemBaseLowColor}\" TintOpacity=\"0.25\" FallbackColor=\"#CC303030\"/>"}};
+const Theme g_dynamicIslands = {
+    {
+        {L"Taskbar.TaskbarFrame", {L"Width=Auto", L"HorizontalAlignment=Center"}},
+        {L"Taskbar.TaskbarFrame > Grid#RootGrid",
+         {L"CornerRadius=0", L"Padding=16,0,16,0", L"Background=Transparent"}},
+        {L"Rectangle#BackgroundFill", {L"Fill=Transparent"}},
+        {L"Rectangle#BackgroundStroke", {L"Fill=Transparent"}},
+        {L"SystemTray.SystemTrayFrame", {L"Width=Auto", L"HorizontalAlignment=Right"}},
+        {L"StackPanel#SystemTrayFrameGrid, Grid#SystemTrayFrameGrid",
+         {L"CornerRadius=0", L"Padding=12,0,2,0", L"Background=Transparent"}},
+    },
+    {L"IslandBrush=<AcrylicBrush TintColor=\"{ThemeResource SystemBaseLowColor}\" "
+     L"TintOpacity=\"0.25\" FallbackColor=\"#CC303030\"/>"}};
 
 void ProcessAllStylesFromSettings() {
     const Theme* theme = &g_dynamicIslands;
-    StyleConstants styleConstants = LoadStyleConstants(
-        theme ? theme->styleConstants : std::vector<PCWSTR>{});
+    StyleConstants styleConstants =
+        LoadStyleConstants(theme ? theme->styleConstants : std::vector<PCWSTR>{});
 
     if (theme) {
         for (const auto& themeTargetStyle : theme->targetStyles) {
@@ -11834,8 +11725,7 @@ void ProcessAllStylesFromSettings() {
     }
 
     g_resourceVariables = ProcessResourceVariablesFromSettings(
-        styleConstants,
-        theme ? theme->themeResourceVariables : std::vector<PCWSTR>{});
+        styleConstants, theme ? theme->themeResourceVariables : std::vector<PCWSTR>{});
 }
 
 void UninitializeResourceVariables() {
@@ -11873,20 +11763,19 @@ void UninitializeResourceVariables() {
 }
 
 void UninitializeForCurrentThread() {
-    while (!g_islandMotion.empty()) RemoveIslandMotion(g_islandMotion.begin()->first);
+    while (!g_islandMotion.empty())
+        RemoveIslandMotion(g_islandMotion.begin()->first);
     // Drop the click-through subclasses before restoring the windows below.
     // ClearClickThroughRegions calls SetWindowRgn, which sends
     // WM_WINDOWPOSCHANGED synchronously, and a still-attached subclass would
     // reapply the very region being cleared.
     for (HWND hWnd : g_clickThroughSubclassedWindows) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-            hWnd, ClickThroughTaskbarSubclassProc);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, ClickThroughTaskbarSubclassProc);
     }
     ResetThreadLocal(g_clickThroughSubclassedWindows);
 
     for (HWND hWnd : g_taskbarSurfaceSubclassedWindows) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-            hWnd, TaskbarSurfaceSubclassProc);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hWnd, TaskbarSurfaceSubclassProc);
     }
     ResetThreadLocal(g_taskbarSurfaceSubclassedWindows);
 
@@ -11935,8 +11824,7 @@ void UninitializeForCurrentThread() {
     auto elementsCustomizationState = std::move(g_elementsCustomizationState);
     g_elementsCustomizationState.clear();
 
-    for (const auto& [elementId, elementCustomizationState] :
-         elementsCustomizationState) {
+    for (const auto& [elementId, elementCustomizationState] : elementsCustomizationState) {
         auto element = elementCustomizationState.element;
         auto* state = elementCustomizationState.styleVariableState.get();
 
@@ -11944,8 +11832,8 @@ void UninitializeForCurrentThread() {
 
         for (const auto& [visualStateGroup, stateIter] :
              elementCustomizationState.perVisualStateGroup) {
-            RestoreCustomizationsForVisualStateGroup(
-                state, elementId, element, visualStateGroup, *stateIter);
+            RestoreCustomizationsForVisualStateGroup(state, elementId, element, visualStateGroup,
+                                                     *stateIter);
         }
     }
 
@@ -12017,8 +11905,7 @@ HWND FindThreadWindow(DWORD threadId) {
 // The watcher can hold the last reference to the diagnostics, whose destruction
 // stops XAML from reporting mutations to any diagnostics created before it, so
 // this has to come before the TAP is injected again.
-void ReleaseUnadvisedVisualTreeWatcher(
-    winrt::com_ptr<VisualTreeWatcher> watcher) {
+void ReleaseUnadvisedVisualTreeWatcher(winrt::com_ptr<VisualTreeWatcher> watcher) {
     if (!watcher) {
         return;
     }
@@ -12064,9 +11951,7 @@ void InitializeSettingsAndTap() {
 
 using RunFromWindowThreadProc_t = void(WINAPI*)(PVOID parameter);
 
-bool RunFromWindowThread(HWND hWnd,
-                         RunFromWindowThreadProc_t proc,
-                         PVOID procParam) {
+bool RunFromWindowThread(HWND hWnd, RunFromWindowThreadProc_t proc, PVOID procParam) {
     static const UINT runFromWindowThreadRegisteredMsg =
         RegisterWindowMessage(L"Windhawk_RunFromWindowThread_" WH_MOD_ID);
 
@@ -12114,11 +11999,9 @@ bool RunFromWindowThread(HWND hWnd,
     return true;
 }
 
-void OnWindowCreated(HWND hWnd,
-                     HWND hWndParent,
-                     LPCWSTR lpClassName,
-                     PCSTR funcName) {
-    if(g_modUnloading.load() || g_modReconfiguring.load()) return;
+void OnWindowCreated(HWND hWnd, HWND hWndParent, LPCWSTR lpClassName, PCSTR funcName) {
+    if (g_modUnloading.load() || g_modReconfiguring.load())
+        return;
     BOOL bTextualClassName = ((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0;
 
     // Only on an initialized thread, since teardown only visits those and a
@@ -12130,21 +12013,20 @@ void OnWindowCreated(HWND hWnd,
 
     WCHAR className[64];
     if (hWndParent && GetClassName(hWnd, className, ARRAYSIZE(className)) &&
-        _wcsicmp(className,
-                 L"Windows.UI.Composition.DesktopWindowContentBridge") == 0 &&
+        _wcsicmp(className, L"Windows.UI.Composition.DesktopWindowContentBridge") == 0 &&
         GetClassName(hWndParent, className, ARRAYSIZE(className)) &&
-        (_wcsicmp(className, L"Shell_TrayWnd") == 0 || _wcsicmp(className, L"Shell_SecondaryTrayWnd") == 0)) {
+        (_wcsicmp(className, L"Shell_TrayWnd") == 0 ||
+         _wcsicmp(className, L"Shell_SecondaryTrayWnd") == 0)) {
         Wh_Log(L"Initializing - Created DesktopWindowContentBridge window");
         InitializeForCurrentThread();
         InitializeSettingsAndTap();
         return;
     }
 
-    if (bTextualClassName &&
-        (_wcsicmp(lpClassName, L"XamlExplorerHostIslandWindow") == 0 ||
-         _wcsicmp(lpClassName, L"Shell_InputSwitchTopLevelWindow") == 0)) {
-        Wh_Log(L"Initializing - Created XAML host window: %08X via %S",
-               (DWORD)(ULONG_PTR)hWnd, funcName);
+    if (bTextualClassName && (_wcsicmp(lpClassName, L"XamlExplorerHostIslandWindow") == 0 ||
+                              _wcsicmp(lpClassName, L"Shell_InputSwitchTopLevelWindow") == 0)) {
+        Wh_Log(L"Initializing - Created XAML host window: %08X via %S", (DWORD)(ULONG_PTR)hWnd,
+               funcName);
         InitializeForCurrentThread();
         InitializeSettingsAndTap();
         return;
@@ -12153,21 +12035,11 @@ void OnWindowCreated(HWND hWnd,
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
-HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
-                                 LPCWSTR lpClassName,
-                                 LPCWSTR lpWindowName,
-                                 DWORD dwStyle,
-                                 int X,
-                                 int Y,
-                                 int nWidth,
-                                 int nHeight,
-                                 HWND hWndParent,
-                                 HMENU hMenu,
-                                 HINSTANCE hInstance,
-                                 PVOID lpParam) {
-    HWND hWnd = CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName,
-                                         dwStyle, X, Y, nWidth, nHeight,
-                                         hWndParent, hMenu, hInstance, lpParam);
+HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName,
+                                 DWORD dwStyle, int X, int Y, int nWidth, int nHeight,
+                                 HWND hWndParent, HMENU hMenu, HINSTANCE hInstance, PVOID lpParam) {
+    HWND hWnd = CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y,
+                                         nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
     if (!hWnd) {
         return hWnd;
     }
@@ -12177,36 +12049,18 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
     return hWnd;
 }
 
-using CreateWindowInBand_t = HWND(WINAPI*)(DWORD dwExStyle,
-                                           LPCWSTR lpClassName,
-                                           LPCWSTR lpWindowName,
-                                           DWORD dwStyle,
-                                           int X,
-                                           int Y,
-                                           int nWidth,
-                                           int nHeight,
-                                           HWND hWndParent,
-                                           HMENU hMenu,
-                                           HINSTANCE hInstance,
-                                           PVOID lpParam,
-                                           DWORD dwBand);
+using CreateWindowInBand_t = HWND(WINAPI*)(DWORD dwExStyle, LPCWSTR lpClassName,
+                                           LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y,
+                                           int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
+                                           HINSTANCE hInstance, PVOID lpParam, DWORD dwBand);
 CreateWindowInBand_t CreateWindowInBand_Original;
-HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
-                                    LPCWSTR lpClassName,
-                                    LPCWSTR lpWindowName,
-                                    DWORD dwStyle,
-                                    int X,
-                                    int Y,
-                                    int nWidth,
-                                    int nHeight,
-                                    HWND hWndParent,
-                                    HMENU hMenu,
-                                    HINSTANCE hInstance,
-                                    PVOID lpParam,
-                                    DWORD dwBand) {
-    HWND hWnd = CreateWindowInBand_Original(
-        dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight,
-        hWndParent, hMenu, hInstance, lpParam, dwBand);
+HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName,
+                                    DWORD dwStyle, int X, int Y, int nWidth, int nHeight,
+                                    HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,
+                                    PVOID lpParam, DWORD dwBand) {
+    HWND hWnd =
+        CreateWindowInBand_Original(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth,
+                                    nHeight, hWndParent, hMenu, hInstance, lpParam, dwBand);
     if (!hWnd) {
         return hWnd;
     }
@@ -12216,38 +12070,19 @@ HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
     return hWnd;
 }
 
-using CreateWindowInBandEx_t = HWND(WINAPI*)(DWORD dwExStyle,
-                                             LPCWSTR lpClassName,
-                                             LPCWSTR lpWindowName,
-                                             DWORD dwStyle,
-                                             int X,
-                                             int Y,
-                                             int nWidth,
-                                             int nHeight,
-                                             HWND hWndParent,
-                                             HMENU hMenu,
-                                             HINSTANCE hInstance,
-                                             PVOID lpParam,
-                                             DWORD dwBand,
+using CreateWindowInBandEx_t = HWND(WINAPI*)(DWORD dwExStyle, LPCWSTR lpClassName,
+                                             LPCWSTR lpWindowName, DWORD dwStyle, int X, int Y,
+                                             int nWidth, int nHeight, HWND hWndParent, HMENU hMenu,
+                                             HINSTANCE hInstance, PVOID lpParam, DWORD dwBand,
                                              DWORD dwTypeFlags);
 CreateWindowInBandEx_t CreateWindowInBandEx_Original;
-HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
-                                      LPCWSTR lpClassName,
-                                      LPCWSTR lpWindowName,
-                                      DWORD dwStyle,
-                                      int X,
-                                      int Y,
-                                      int nWidth,
-                                      int nHeight,
-                                      HWND hWndParent,
-                                      HMENU hMenu,
-                                      HINSTANCE hInstance,
-                                      PVOID lpParam,
-                                      DWORD dwBand,
-                                      DWORD dwTypeFlags) {
-    HWND hWnd = CreateWindowInBandEx_Original(
-        dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight,
-        hWndParent, hMenu, hInstance, lpParam, dwBand, dwTypeFlags);
+HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName,
+                                      DWORD dwStyle, int X, int Y, int nWidth, int nHeight,
+                                      HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,
+                                      PVOID lpParam, DWORD dwBand, DWORD dwTypeFlags) {
+    HWND hWnd = CreateWindowInBandEx_Original(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y,
+                                              nWidth, nHeight, hWndParent, hMenu, hInstance,
+                                              lpParam, dwBand, dwTypeFlags);
     if (!hWnd) {
         return hWnd;
     }
@@ -12258,17 +12093,13 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
 }
 
 PFN_INITIALIZE_XAML_DIAGNOSTICS_EX InitializeXamlDiagnosticsEx_Original;
-HRESULT WINAPI
-InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
-                                 _In_ DWORD pid,
-                                 _In_ PCWSTR wszDllXamlDiagnostics,
-                                 _In_ PCWSTR wszTAPDllName,
-                                 _In_ CLSID tapClsid,
-                                 _In_opt_ PCWSTR wszInitializationData) {
+HRESULT WINAPI InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName, _In_ DWORD pid,
+                                                _In_ PCWSTR wszDllXamlDiagnostics,
+                                                _In_ PCWSTR wszTAPDllName, _In_ CLSID tapClsid,
+                                                _In_opt_ PCWSTR wszInitializationData) {
     if (g_inInjectWindhawkTAP) {
-        return InitializeXamlDiagnosticsEx_Original(
-            endPointName, pid, wszDllXamlDiagnostics, wszTAPDllName, tapClsid,
-            wszInitializationData);
+        return InitializeXamlDiagnosticsEx_Original(endPointName, pid, wszDllXamlDiagnostics,
+                                                    wszTAPDllName, tapClsid, wszInitializationData);
     }
 
     bool blockCall = false;
@@ -12280,12 +12111,10 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
             WCHAR modulePath[MAX_PATH];
             PCWSTR modulePathStr = L"<unknown>";
             HMODULE module;
-            if (GetModuleHandleEx(
-                    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                    reinterpret_cast<LPCWSTR>(retAddress), &module)) {
-                switch (GetModuleFileName(module, modulePath,
-                                          ARRAYSIZE(modulePath))) {
+            if (GetModuleHandleEx(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                      GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                  reinterpret_cast<LPCWSTR>(retAddress), &module)) {
+                switch (GetModuleFileName(module, modulePath, ARRAYSIZE(modulePath))) {
                     case 0:
                     case ARRAYSIZE(modulePath):
                         break;
@@ -12297,17 +12126,15 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
             }
 
             WCHAR message[1024];
-            _snwprintf_s(
-                message, _TRUNCATE,
-                L"The following module is trying to use XAML diagnostics:\n\n"
-                L"%s\n\n"
-                L"There can only be one consumer at a time. Blocking it might "
-                L"break that module, but allowing it might break this mod.\n\n"
-                L"Do you want to block it?\n\n"
-                L"Note: You can change this behavior in the mod settings.",
-                modulePathStr);
-            int result = MessageBox(nullptr, message,
-                                    L"Windows Dynamic Islands - Windhawk",
+            _snwprintf_s(message, _TRUNCATE,
+                         L"The following module is trying to use XAML diagnostics:\n\n"
+                         L"%s\n\n"
+                         L"There can only be one consumer at a time. Blocking it might "
+                         L"break that module, but allowing it might break this mod.\n\n"
+                         L"Do you want to block it?\n\n"
+                         L"Note: You can change this behavior in the mod settings.",
+                         modulePathStr);
+            int result = MessageBox(nullptr, message, L"Windows Dynamic Islands - Windhawk",
                                     MB_YESNO | MB_ICONQUESTION | MB_TOPMOST);
             blockCall = (result == IDYES);
             break;
@@ -12329,9 +12156,8 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
     }
 
     Wh_Log(L"Allowing InitializeXamlDiagnosticsEx call");
-    return InitializeXamlDiagnosticsEx_Original(
-        endPointName, pid, wszDllXamlDiagnostics, wszTAPDllName, tapClsid,
-        wszInitializationData);
+    return InitializeXamlDiagnosticsEx_Original(endPointName, pid, wszDllXamlDiagnostics,
+                                                wszTAPDllName, tapClsid, wszInitializationData);
 }
 
 bool HookInitializeXamlDiagnosticsExIfNeeded() {
@@ -12351,16 +12177,13 @@ bool HookInitializeXamlDiagnosticsExIfNeeded() {
     }
 
     Wh_Log(L"Hooking InitializeXamlDiagnosticsEx to handle other consumers");
-    return WindhawkUtils::SetFunctionHook(
-        ixde, InitializeXamlDiagnosticsEx_Hook,
-        &InitializeXamlDiagnosticsEx_Original);
+    return WindhawkUtils::SetFunctionHook(ixde, InitializeXamlDiagnosticsEx_Hook,
+                                          &InitializeXamlDiagnosticsEx_Original);
 }
 
 using LoadLibraryExW_t = decltype(&LoadLibraryExW);
 LoadLibraryExW_t LoadLibraryExW_Original;
-HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
-                                   HANDLE hFile,
-                                   DWORD dwFlags) {
+HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
     HMODULE module = LoadLibraryExW_Original(lpLibFileName, hFile, dwFlags);
 
     if (module && !InitializeXamlDiagnosticsEx_Original && lpLibFileName) {
@@ -12377,13 +12200,9 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName,
 
 using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
 RegOpenKeyExW_t RegOpenKeyExW_Original;
-LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey,
-                                  LPCWSTR lpSubKey,
-                                  DWORD ulOptions,
-                                  REGSAM samDesired,
+LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions, REGSAM samDesired,
                                   PHKEY phkResult) {
-    LSTATUS result = RegOpenKeyExW_Original(hKey, lpSubKey, ulOptions,
-                                            samDesired, phkResult);
+    LSTATUS result = RegOpenKeyExW_Original(hKey, lpSubKey, ulOptions, samDesired, phkResult);
     if (result == ERROR_SUCCESS || !g_reportCompositionDiagAsDisabled ||
         hKey != HKEY_LOCAL_MACHINE || !lpSubKey ||
         _wcsicmp(lpSubKey, L"Software\\Microsoft\\XAML\\Debug") != 0) {
@@ -12393,22 +12212,17 @@ LSTATUS WINAPI RegOpenKeyExW_Hook(HKEY hKey,
     // The key usually doesn't exist, and the value isn't queried unless the key
     // could be opened, so hand out a key which does exist.
     Wh_Log(L"Substituting the XAML debug key");
-    return RegOpenKeyExW_Original(HKEY_LOCAL_MACHINE, L"Software\\Microsoft",
-                                  ulOptions, samDesired, phkResult);
+    return RegOpenKeyExW_Original(HKEY_LOCAL_MACHINE, L"Software\\Microsoft", ulOptions, samDesired,
+                                  phkResult);
 }
 
 using RegQueryValueExW_t = decltype(&RegQueryValueExW);
 RegQueryValueExW_t RegQueryValueExW_Original;
-LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey,
-                                     LPCWSTR lpValueName,
-                                     LPDWORD lpReserved,
-                                     LPDWORD lpType,
-                                     LPBYTE lpData,
-                                     LPDWORD lpcbData) {
+LSTATUS WINAPI RegQueryValueExW_Hook(HKEY hKey, LPCWSTR lpValueName, LPDWORD lpReserved,
+                                     LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData) {
     if (!g_reportCompositionDiagAsDisabled || !lpValueName ||
         _wcsicmp(lpValueName, L"DisableCompositionDiag") != 0) {
-        return RegQueryValueExW_Original(hKey, lpValueName, lpReserved, lpType,
-                                         lpData, lpcbData);
+        return RegQueryValueExW_Original(hKey, lpValueName, lpReserved, lpType, lpData, lpcbData);
     }
 
     Wh_Log(L"Reporting DisableCompositionDiag as set");
@@ -12458,11 +12272,13 @@ std::vector<HWND> GetXamlHostWnds() {
             }
 
             if (_wcsicmp(szClassName, L"Shell_SecondaryTrayWnd") == 0) {
-                if(auto bridge=FindWindowEx(hWnd,nullptr,L"Windows.UI.Composition.DesktopWindowContentBridge",nullptr)) param.hWnds->push_back(bridge);
+                if (auto bridge =
+                        FindWindowEx(hWnd, nullptr,
+                                     L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr))
+                    param.hWnds->push_back(bridge);
             }
             if (_wcsicmp(szClassName, L"XamlExplorerHostIslandWindow") == 0 ||
-                _wcsicmp(szClassName, L"Shell_InputSwitchTopLevelWindow") ==
-                    0) {
+                _wcsicmp(szClassName, L"Shell_InputSwitchTopLevelWindow") == 0) {
                 param.hWnds->push_back(hWnd);
             }
 
@@ -12500,76 +12316,98 @@ HWND GetTaskbarUiWnd() {
         return nullptr;
     }
 
-    return FindWindowEx(hTaskbarWnd, nullptr,
-                        L"Windows.UI.Composition.DesktopWindowContentBridge",
+    return FindWindowEx(hTaskbarWnd, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge",
                         nullptr);
 }
 
-
 COLORREF ReadIslandHex(PCWSTR key, COLORREF fallback) {
     string_setting_unique_ptr value(Wh_GetStringSetting(key));
-    if (!value) return fallback;
-    PCWSTR p=value.get();
-    if (*p==L'#') ++p;
-    if (wcslen(p)!=6) return fallback;
-    unsigned rgb=0;
-    for (int i=0;i<6;++i) {
-        wchar_t c=p[i];
-        int n=c>=L'0' && c<=L'9' ? c-L'0' : c>=L'a' && c<=L'f' ? c-L'a'+10 : c>=L'A' && c<=L'F' ? c-L'A'+10 : -1;
-        if (n<0) return fallback;
-        rgb=(rgb<<4)|unsigned(n);
+    if (!value)
+        return fallback;
+    PCWSTR p = value.get();
+    if (*p == L'#')
+        ++p;
+    if (wcslen(p) != 6)
+        return fallback;
+    unsigned rgb = 0;
+    for (int i = 0; i < 6; ++i) {
+        wchar_t c = p[i];
+        int n = c >= L'0' && c <= L'9'   ? c - L'0'
+                : c >= L'a' && c <= L'f' ? c - L'a' + 10
+                : c >= L'A' && c <= L'F' ? c - L'A' + 10
+                                         : -1;
+        if (n < 0)
+            return fallback;
+        rgb = (rgb << 4) | unsigned(n);
     }
-    return RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255);
+    return RGB((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 }
 
 void LoadSettings() {
-    auto readString=[](PCWSTR key) { string_setting_unique_ptr v(Wh_GetStringSetting(key)); return std::wstring(v?v.get():L""); };
-    g_settings.mediaMonitor=readString(L"mediaIsland.monitor");
-    g_settings.mediaMonitorId=readString(L"mediaIsland.monitorId");
-    g_settings.trayPrimary=readString(L"tasktrayIsland.primaryBehaviour");
-    g_settings.traySecondary=readString(L"tasktrayIsland.secondaryBehaviour");
+    auto readString = [](PCWSTR key) {
+        string_setting_unique_ptr v(Wh_GetStringSetting(key));
+        return std::wstring(v ? v.get() : L"");
+    };
+    g_settings.mediaMonitor = readString(L"mediaIsland.monitor");
+    g_settings.mediaMonitorId = readString(L"mediaIsland.monitorId");
+    g_settings.trayPrimary = readString(L"tasktrayIsland.primaryBehaviour");
+    g_settings.traySecondary = readString(L"tasktrayIsland.secondaryBehaviour");
     g_settings.trayOverrides.clear();
-    for(int i=0;i<64;i++) {
-        string_setting_unique_ptr id(Wh_GetStringSetting(L"tasktrayIsland.monitorOverrides[%d].displayId",i));
-        if(!id || !*id.get()) break;
-        string_setting_unique_ptr behaviour(Wh_GetStringSetting(L"tasktrayIsland.monitorOverrides[%d].behaviour",i));
-        g_settings.trayOverrides.emplace_back(id.get(),behaviour?behaviour.get():L"dynamic");
+    for (int i = 0; i < 64; i++) {
+        string_setting_unique_ptr id(
+            Wh_GetStringSetting(L"tasktrayIsland.monitorOverrides[%d].displayId", i));
+        if (!id || !*id.get())
+            break;
+        string_setting_unique_ptr behaviour(
+            Wh_GetStringSetting(L"tasktrayIsland.monitorOverrides[%d].behaviour", i));
+        g_settings.trayOverrides.emplace_back(id.get(), behaviour ? behaviour.get() : L"dynamic");
     }
     IslandDisplays::Invalidate();
     string_setting_unique_ptr mode(Wh_GetStringSetting(L"appearance.outlineMode"));
-    g_settings.customOutline=mode && wcscmp(mode.get(),L"custom")==0;
-    g_settings.outlineColor=ReadIslandHex(L"appearance.outlineHex",RGB(255,255,255));
-    g_settings.glareColor=ReadIslandHex(L"animations.glareHex",RGB(255,255,255));
-    g_settings.idleOpacity=std::clamp(Wh_GetIntSetting(L"appearance.outlineIdleOpacity"),0,100);
-    g_settings.hoverOpacity=std::clamp(Wh_GetIntSetting(L"appearance.outlineHoverOpacity"),0,100);
-    g_settings.sweepMs=std::clamp(Wh_GetIntSetting(L"animations.glareSweepMs"),250,60000);
-    g_settings.intervalMs=std::max(g_settings.sweepMs,std::clamp(Wh_GetIntSetting(L"animations.glareIntervalMs"),250,120000));
+    g_settings.customOutline = mode && wcscmp(mode.get(), L"custom") == 0;
+    g_settings.outlineColor = ReadIslandHex(L"appearance.outlineHex", RGB(255, 255, 255));
+    g_settings.glareColor = ReadIslandHex(L"animations.glareHex", RGB(255, 255, 255));
+    g_settings.idleOpacity = std::clamp(Wh_GetIntSetting(L"appearance.outlineIdleOpacity"), 0, 100);
+    g_settings.hoverOpacity =
+        std::clamp(Wh_GetIntSetting(L"appearance.outlineHoverOpacity"), 0, 100);
+    g_settings.sweepMs = std::clamp(Wh_GetIntSetting(L"animations.glareSweepMs"), 250, 60000);
+    g_settings.intervalMs =
+        std::max(g_settings.sweepMs,
+                 std::clamp(Wh_GetIntSetting(L"animations.glareIntervalMs"), 250, 120000));
     g_settings.glassGlare = Wh_GetIntSetting(L"animations.glassGlare") != 0;
     string_setting_unique_ptr style(Wh_GetStringSetting(L"appearance.glassStyle"));
-    g_settings.glassStyle=style && wcscmp(style.get(),L"liquid")==0 ? 1 : style && wcscmp(style.get(),L"frosted")==0 ? 2 : style && wcscmp(style.get(),L"solid")==0 ? 3 : 0;
-    g_settings.glassOpacity=std::clamp(Wh_GetIntSetting(L"appearance.glassOpacity"),0,100);
+    g_settings.glassStyle = style && wcscmp(style.get(), L"liquid") == 0    ? 1
+                            : style && wcscmp(style.get(), L"frosted") == 0 ? 2
+                            : style && wcscmp(style.get(), L"solid") == 0   ? 3
+                                                                            : 0;
+    g_settings.glassOpacity = std::clamp(Wh_GetIntSetting(L"appearance.glassOpacity"), 0, 100);
     string_setting_unique_ptr pattern(Wh_GetStringSetting(L"animations.glarePattern"));
-    g_settings.pattern=0;
-    const wchar_t* patterns[]={L"sweep",L"scanner",L"pulse",L"rainbow",L"comet",L"dual",L"aurora",L"edge",L"none"};
-    for(int i=0;i<9;i++) if(pattern && !wcscmp(pattern.get(),patterns[i])) g_settings.pattern=i;
-    g_settings.scanner=g_settings.pattern==1;
-    g_settings.scannerSpeed=std::clamp(Wh_GetIntSetting(L"animations.scannerSpeed"),100,60000);
-    g_settings.animationSpeed=std::clamp(Wh_GetIntSetting(L"animations.animationSpeed"),100,60000);
-    g_settings.trailLength=std::clamp(Wh_GetIntSetting(L"animations.trailLength"),1,100);
-    g_settings.animationIntensity=std::clamp(Wh_GetIntSetting(L"animations.animationIntensity"),0,100);
-    g_settings.liquidOpacity=std::clamp(Wh_GetIntSetting(L"appearance.liquidOpacity"),0,100);
-    g_settings.reverseAnimation=Wh_GetIntSetting(L"animations.reverseAnimation")!=0;
-    g_settings.syncAnimation=Wh_GetIntSetting(L"general.syncAnimation")!=0;
-    g_settings.debugLogging=Wh_GetIntSetting(L"advanced.debugLogging")!=0;
-    g_settings.scannerColor=ReadIslandHex(L"animations.scannerHex",RGB(255,32,32));
-    g_settings.hoverDelayMs=std::clamp(Wh_GetIntSetting(L"taskbarIsland.hoverDelayMs"),0,5000);
-    g_settings.motionMs=std::clamp(Wh_GetIntSetting(L"taskbarIsland.motionMs"),50,2000);
-    g_settings.trayHoverDelayMs=std::clamp(Wh_GetIntSetting(L"tasktrayIsland.hoverDelayMs"),0,5000);
-    g_settings.trayMotionMs=std::clamp(Wh_GetIntSetting(L"tasktrayIsland.motionMs"),50,2000);
+    g_settings.pattern = 0;
+    const wchar_t* patterns[] = {L"sweep", L"scanner", L"pulse", L"rainbow", L"comet",
+                                 L"dual",  L"aurora",  L"edge",  L"none"};
+    for (int i = 0; i < 9; i++)
+        if (pattern && !wcscmp(pattern.get(), patterns[i]))
+            g_settings.pattern = i;
+    g_settings.scanner = g_settings.pattern == 1;
+    g_settings.scannerSpeed = std::clamp(Wh_GetIntSetting(L"animations.scannerSpeed"), 100, 60000);
+    g_settings.animationSpeed =
+        std::clamp(Wh_GetIntSetting(L"animations.animationSpeed"), 100, 60000);
+    g_settings.trailLength = std::clamp(Wh_GetIntSetting(L"animations.trailLength"), 1, 100);
+    g_settings.animationIntensity =
+        std::clamp(Wh_GetIntSetting(L"animations.animationIntensity"), 0, 100);
+    g_settings.liquidOpacity = std::clamp(Wh_GetIntSetting(L"appearance.liquidOpacity"), 0, 100);
+    g_settings.reverseAnimation = Wh_GetIntSetting(L"animations.reverseAnimation") != 0;
+    g_settings.syncAnimation = Wh_GetIntSetting(L"general.syncAnimation") != 0;
+    g_settings.debugLogging = Wh_GetIntSetting(L"advanced.debugLogging") != 0;
+    g_settings.scannerColor = ReadIslandHex(L"animations.scannerHex", RGB(255, 32, 32));
+    g_settings.hoverDelayMs = std::clamp(Wh_GetIntSetting(L"taskbarIsland.hoverDelayMs"), 0, 5000);
+    g_settings.motionMs = std::clamp(Wh_GetIntSetting(L"taskbarIsland.motionMs"), 50, 2000);
+    g_settings.trayHoverDelayMs =
+        std::clamp(Wh_GetIntSetting(L"tasktrayIsland.hoverDelayMs"), 0, 5000);
+    g_settings.trayMotionMs = std::clamp(Wh_GetIntSetting(L"tasktrayIsland.motionMs"), 50, 2000);
     g_settings.clickThroughTaskbar = Wh_GetIntSetting(L"advanced.clickThroughTaskbar");
 
-    PCWSTR xamlDiagnosticsHandling =
-        Wh_GetStringSetting(L"advanced.xamlDiagnosticsHandling");
+    PCWSTR xamlDiagnosticsHandling = Wh_GetStringSetting(L"advanced.xamlDiagnosticsHandling");
     g_settings.xamlDiagnosticsHandling = XamlDiagnosticsHandling::kAlert;
     if (xamlDiagnosticsHandling && wcscmp(xamlDiagnosticsHandling, L"block") == 0) {
         g_settings.xamlDiagnosticsHandling = XamlDiagnosticsHandling::kBlock;
@@ -12587,31 +12425,27 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
 
-    HMODULE user32Module =
-        LoadLibraryEx(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE user32Module = LoadLibraryEx(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (user32Module) {
-        auto pCreateWindowInBand = (CreateWindowInBand_t)GetProcAddress(
-            user32Module, "CreateWindowInBand");
+        auto pCreateWindowInBand =
+            (CreateWindowInBand_t)GetProcAddress(user32Module, "CreateWindowInBand");
         if (pCreateWindowInBand) {
-            WindhawkUtils::SetFunctionHook(pCreateWindowInBand,
-                                           CreateWindowInBand_Hook,
+            WindhawkUtils::SetFunctionHook(pCreateWindowInBand, CreateWindowInBand_Hook,
                                            &CreateWindowInBand_Original);
         }
 
-        auto pCreateWindowInBandEx = (CreateWindowInBandEx_t)GetProcAddress(
-            user32Module, "CreateWindowInBandEx");
+        auto pCreateWindowInBandEx =
+            (CreateWindowInBandEx_t)GetProcAddress(user32Module, "CreateWindowInBandEx");
         if (pCreateWindowInBandEx) {
-            WindhawkUtils::SetFunctionHook(pCreateWindowInBandEx,
-                                           CreateWindowInBandEx_Hook,
+            WindhawkUtils::SetFunctionHook(pCreateWindowInBandEx, CreateWindowInBandEx_Hook,
                                            &CreateWindowInBandEx_Original);
         }
     }
 
     HMODULE kernelBaseModule = GetModuleHandle(L"kernelbase.dll");
-    auto pKernelBaseLoadLibraryExW = (decltype(&LoadLibraryExW))GetProcAddress(
-        kernelBaseModule, "LoadLibraryExW");
-    WindhawkUtils::SetFunctionHook(pKernelBaseLoadLibraryExW,
-                                   LoadLibraryExW_Hook,
+    auto pKernelBaseLoadLibraryExW =
+        (decltype(&LoadLibraryExW))GetProcAddress(kernelBaseModule, "LoadLibraryExW");
+    WindhawkUtils::SetFunctionHook(pKernelBaseLoadLibraryExW, LoadLibraryExW_Hook,
                                    &LoadLibraryExW_Original);
 
     auto pKernelBaseRegOpenKeyExW =
@@ -12619,10 +12453,9 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(pKernelBaseRegOpenKeyExW, RegOpenKeyExW_Hook,
                                    &RegOpenKeyExW_Original);
 
-    auto pKernelBaseRegQueryValueExW = (RegQueryValueExW_t)GetProcAddress(
-        kernelBaseModule, "RegQueryValueExW");
-    WindhawkUtils::SetFunctionHook(pKernelBaseRegQueryValueExW,
-                                   RegQueryValueExW_Hook,
+    auto pKernelBaseRegQueryValueExW =
+        (RegQueryValueExW_t)GetProcAddress(kernelBaseModule, "RegQueryValueExW");
+    WindhawkUtils::SetFunctionHook(pKernelBaseRegQueryValueExW, RegQueryValueExW_Hook,
                                    &RegQueryValueExW_Original);
 
     // Hook immediately if DLL is already loaded.
@@ -12642,16 +12475,13 @@ void Wh_ModAfterInit() {
     HWND hTaskbarUiWnd = GetTaskbarUiWnd();
     if (hTaskbarUiWnd) {
         Wh_Log(L"Initializing - Found DesktopWindowContentBridge window");
-        RunFromWindowThread(
-            hTaskbarUiWnd, [](PVOID) { InitializeForCurrentThread(); },
-            nullptr);
+        RunFromWindowThread(hTaskbarUiWnd, [](PVOID) { InitializeForCurrentThread(); }, nullptr);
         initialize = true;
     }
 
     for (auto hXamlHostWnd : GetXamlHostWnds()) {
         Wh_Log(L"Initializing for %08X", (DWORD)(ULONG_PTR)hXamlHostWnd);
-        RunFromWindowThread(
-            hXamlHostWnd, [](PVOID) { InitializeForCurrentThread(); }, nullptr);
+        RunFromWindowThread(hXamlHostWnd, [](PVOID) { InitializeForCurrentThread(); }, nullptr);
         initialize = true;
     }
 
@@ -12661,7 +12491,7 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModUninit() {
-    g_modUnloading=true;
+    g_modUnloading = true;
     IslandMedia::Stop();
     Wh_Log(L">");
 
@@ -12687,39 +12517,41 @@ void Wh_ModUninit() {
     HWND hTaskbarUiWnd = GetTaskbarUiWnd();
     if (hTaskbarUiWnd) {
         Wh_Log(L"Uninitializing - Found DesktopWindowContentBridge window");
-        RunFromWindowThread(
-            hTaskbarUiWnd, [](PVOID) { UninitializeForCurrentThread(); },
-            nullptr);
+        RunFromWindowThread(hTaskbarUiWnd, [](PVOID) { UninitializeForCurrentThread(); }, nullptr);
     }
 
     for (auto hXamlHostWnd : GetXamlHostWnds()) {
         Wh_Log(L"Uninitializing for %08X", (DWORD)(ULONG_PTR)hXamlHostWnd);
-        RunFromWindowThread(
-            hXamlHostWnd, [](PVOID) { UninitializeForCurrentThread(); },
-            nullptr);
+        RunFromWindowThread(hXamlHostWnd, [](PVOID) { UninitializeForCurrentThread(); }, nullptr);
     }
 
     ReleaseUnadvisedVisualTreeWatcher(std::move(unadvisedWatcher));
 }
 
 void Wh_ModSettingsChanged() {
-    g_modReconfiguring=true;
-    auto unadvisedWatcher=UninitializeSettingsAndTap();
-    auto hosts=GetXamlHostWnds();
-    if(auto primary=GetTaskbarUiWnd()) hosts.push_back(primary);
+    g_modReconfiguring = true;
+    auto unadvisedWatcher = UninitializeSettingsAndTap();
+    auto hosts = GetXamlHostWnds();
+    if (auto primary = GetTaskbarUiWnd())
+        hosts.push_back(primary);
     std::vector<HWND> threads;
     std::unordered_set<DWORD> seen;
-    for(auto hwnd:hosts) {
-        DWORD id=GetWindowThreadProcessId(hwnd,nullptr);
-        if(id && seen.insert(id).second) threads.push_back(hwnd);
+    for (auto hwnd : hosts) {
+        DWORD id = GetWindowThreadProcessId(hwnd, nullptr);
+        if (id && seen.insert(id).second)
+            threads.push_back(hwnd);
     }
     // Stop ALL XAML timers before writing shared configuration, then rebuild on their owners.
-    for(auto hwnd:threads) RunFromWindowThread(hwnd,[](PVOID){UninitializeForCurrentThread();},nullptr);
+    for (auto hwnd : threads)
+        RunFromWindowThread(hwnd, [](PVOID) { UninitializeForCurrentThread(); }, nullptr);
     ReleaseUnadvisedVisualTreeWatcher(std::move(unadvisedWatcher));
     LoadSettings();
     IslandMedia::Settings();
-    bool initialized=false;
-    for(auto hwnd:threads) if(RunFromWindowThread(hwnd,[](PVOID){InitializeForCurrentThread();},nullptr)) initialized=true;
-    g_modReconfiguring=false;
-    if(initialized) InitializeSettingsAndTap();
+    bool initialized = false;
+    for (auto hwnd : threads)
+        if (RunFromWindowThread(hwnd, [](PVOID) { InitializeForCurrentThread(); }, nullptr))
+            initialized = true;
+    g_modReconfiguring = false;
+    if (initialized)
+        InitializeSettingsAndTap();
 }
