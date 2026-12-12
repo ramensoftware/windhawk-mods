@@ -49,7 +49,7 @@ survives Explorer restarts.
 ### Known limitations
 - Only the primary taskbar is supported (no secondary monitors).
 - Network speed is the sum of all active hardware adapters.
-- CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, LibreHardwareMonitor 0.9.5+ with its Remote Web Server enabled, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
+- CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, LibreHardwareMonitor 0.9.5+ with its Remote Web Server enabled and the mod's LibreHardwareMonitor web server option turned on, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
 - The LibreHardwareMonitor web-server fallback expects its listening interface to be the default or `127.0.0.1`, with authentication disabled.
 */
 // ==/WindhawkModReadme==
@@ -160,8 +160,8 @@ survives Explorer restarts.
   $name: "Show GPU Temperature"
   $description: "Display GPU temperature (NVIDIA NVAPI, AMD ADL, or LibreHardwareMonitor)"
 - lhmHttpEnabled: false
-  $name: "Enable LibreHardwareMonitor Web Server (Opt-in)"
-  $description: "Use LibreHardwareMonitor's Remote Web Server as a temperature fallback when WMI is unavailable. Only 127.0.0.1 is contacted."
+  $name: "Read Temperatures from LibreHardwareMonitor Web Server (Opt-in)"
+  $description: "Read CPU/GPU temperatures from LibreHardwareMonitor's Remote Web Server as a fallback when WMI is unavailable. Only 127.0.0.1 is contacted."
 - lhmHttpPort: 8085
   $name: "LibreHardwareMonitor Web Server Port"
   $description: "Local port of LibreHardwareMonitor's Remote Web Server, used only when the option above is enabled"
