@@ -26,6 +26,8 @@ Windows 10 let Tab walk through the users one by one.
 
 This mod brings that back: Tab (and Shift+Tab) stop on every user tile again.
 
+![Tab moving between user tiles on the sign-in screen](https://raw.githubusercontent.com/ToxesFoxes/logonui-user-list-tab/main/demo.gif)
+
 It works everywhere `LogonUI.exe` is shown: the first sign-in after boot,
 **Switch user**, and the lock screen (Win+L).
 
