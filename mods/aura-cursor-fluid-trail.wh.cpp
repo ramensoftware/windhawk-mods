@@ -14,14 +14,14 @@
 // @description:de-DE Fügt anpassbare Cursor-Spuren, Klickeffekte und einen eigenen animierten Neonzeiger hinzu.
 // @description:it-IT Aggiunge scie personalizzabili, effetti di clic e un puntatore neon animato originale.
 // @description:es-ES Añade rastros personalizables, efectos de clic y un puntero de neón animado original.
-// @version         2.13
+// @version         2.14
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
 // @homepage        https://www.instagram.com/bitsyflicks/
-// @include          *
+// @include          explorer.exe
 // @architecture     x86-64
-// @compilerOptions  -lgdi32 -lshell32 -ladvapi32
+// @compilerOptions  -lgdi32 -lshell32
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -829,8 +829,7 @@ mark, icon selection, or link hand. The general size cursor and the four-way
 move cursor have distinct animations. Neon color flows along each outline,
 with optional orbiting accents. It replaces supported Windows system cursor
 IDs while active; the current Windows cursor scheme is reloaded when disabled.
-It also hides cursors set through SetCursor in applications where the mod is
-loaded.
+Cursors that an application draws itself stay under that application's control.
 
 The Galaxy design (default) keeps animated, role-specific pointer shapes:
 comet sweeps, spinners, breathing crosshairs, nudging resize arrows and more.
@@ -852,6 +851,17 @@ The mod runs inside the shell's Explorer process and uses a higher shell window
 band when Windows permits it, so the pointer can appear above the Start menu.
 It falls back to a normal topmost overlay if that band is unavailable. If the
 tray icon does not appear, restart Explorer or sign out and back in.
+
+How it differs from similar mods: Mouse Trail and Simple Cursor Trail draw
+trails behind the system cursor, and Mouse Cursor Themes replaces the cursor
+artwork. Aura Cursor combines a continuously animated, role-aware neon pointer
+with trails, click effects and ready-made color palettes in one mod, so the
+pointer and the effects always share the same colors.
+
+New in 2.14: the mod now loads only in explorer.exe and no longer hooks
+SetCursor in other processes; custom cursors drawn by applications stay as they
+are. Exiting from the tray or restarting Explorer always restores your real
+cursors, and the tray icon returns after an Explorer restart.
 
 New in 2.13: Color Preset setting with ready-made neon palettes
 (Darkwave, Synthwave, Cyberpunk, Vaporwave, Aurora, Neon Fire, Ghost Ice);
@@ -887,8 +897,8 @@ cores neon percorrem os contornos, incluindo cursores próprios para seleção d
 ícones e redimensionamento em várias direções. Os cursores de movimento e de
 redimensionamento têm animações distintas, com efeitos orbitais opcionais.
 Substitui os cursores de sistema suportados enquanto está ativo; ao desativá-lo,
-o esquema atual do Windows é recarregado. Também oculta os cursores definidos
-através de SetCursor nas aplicações onde o mod está carregado.
+o esquema atual do Windows é recarregado. Os cursores que uma aplicação
+desenha por si mesma continuam sob o controlo dessa aplicação.
 
 Referência visual para o conceito geral de cursores animados: Galaxy Cursor,
 de Sebastian Heder. Este mod usa arte procedural original e não inclui ficheiros
@@ -902,6 +912,17 @@ superior quando o Windows o permite, para mostrar o ponteiro por cima do menu
 Iniciar. Se essa banda não estiver disponível, recorre a uma sobreposição
 normal sempre no topo. Se o ícone não aparecer, reinicia o Explorer ou termina
 e inicia sessão.
+
+Diferença para mods semelhantes: o Mouse Trail e o Simple Cursor Trail desenham
+rastos atrás do cursor do sistema, e o Mouse Cursor Themes troca a imagem do
+cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
+conforme a função, com rastos, efeitos de clique e paletas de cores prontas,
+por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
+
+Novo na 2.14: o mod carrega apenas no explorer.exe e já não interceta o
+SetCursor noutros processos; os cursores próprios das aplicações ficam como
+estão. Sair pela bandeja ou reiniciar o Explorer devolve sempre os teus
+cursores, e o ícone da bandeja volta depois de reiniciar o Explorer.
 
 Novo na 2.13: opção "Paleta de cores" com paletas neon prontas (Darkwave,
 Synthwave, Cyberpunk, Vaporwave, Aurora, Fogo neon, Gelo fantasma); escolhe
@@ -939,6 +960,17 @@ Use o ícone da bandeja para pausar ou retomar os efeitos, ou abra o menu de
 contexto e escolha Sair para fechar o mod. O mod é executado no processo Explorer
 da área de trabalho e usa uma faixa de janela superior quando o Windows permite,
 para mostrar o ponteiro acima do menu Iniciar.
+
+Diferença para mods semelhantes: o Mouse Trail e o Simple Cursor Trail desenham
+rastros atrás do cursor do sistema, e o Mouse Cursor Themes troca a imagem do
+cursor. O Aura Cursor junta num só mod um ponteiro neon animado, que muda
+conforme a função, com rastros, efeitos de clique e paletas de cores prontas,
+por isso o ponteiro e os efeitos partilham sempre as mesmas cores.
+
+Novo na 2.14: o mod carrega apenas no explorer.exe e já não interceta o
+SetCursor em outros processos; os cursores próprios das aplicações ficam como
+estão. Sair pela bandeja ou reiniciar o Explorer devolve sempre os seus
+cursores, e o ícone da bandeja volta depois de reiniciar o Explorer.
 
 Novo na 2.13: opção "Paleta de cores" com paletas neon prontas (Darkwave,
 Synthwave, Cyberpunk, Vaporwave, Aurora, Fogo neon, Gelo fantasma); escolha
@@ -982,6 +1014,14 @@ Le mod s'exécute dans Explorer afin de créer une superposition sur tout le
 bureau. Si l'icône n'apparaît pas, redémarrez Explorer ou fermez puis rouvrez
 votre session.
 
+Différence avec des mods similaires : Aura Cursor réunit dans un seul mod un
+pointeur néon animé, adapté à chaque rôle, avec des traînées, des effets de
+clic et des palettes prêtes à l'emploi.
+
+Nouveautés 2.14 : le mod ne se charge plus que dans explorer.exe et ne
+hooke plus SetCursor ailleurs ; quitter depuis la barre ou redémarrer Explorer
+restaure toujours vos curseurs.
+
 Nouveautés 2.13 : option « Palette de couleurs » avec des palettes néon prêtes
 à l'emploi ; choisissez Personnalisée pour garder vos trois couleurs.
 
@@ -1020,6 +1060,14 @@ https://github.com/sebastianheder01/Galaxy-Cursor
 Das Mod läuft in Explorer, um ein Desktop-weites Overlay zu erstellen. Wenn das
 Symbol nicht erscheint, starte Explorer oder melde dich ab und wieder an.
 
+Unterschied zu ähnlichen Mods: Aura Cursor vereint einen animierten, an die
+jeweilige Rolle angepassten Neonzeiger mit Spuren, Klickeffekten und fertigen
+Farbpaletten in einem Mod.
+
+Neu in 2.14: Der Mod wird nur noch in explorer.exe geladen und hookt
+SetCursor nicht mehr in anderen Prozessen; Beenden über das Tray-Symbol oder
+ein Explorer-Neustart stellt immer deine Cursor wieder her.
+
 Neu in 2.13: Option "Farbvorlage" mit fertigen Neon-Paletten; mit
 Benutzerdefiniert bleiben deine drei Farben erhalten.
 
@@ -1056,6 +1104,14 @@ Apri il menu contestuale dell'icona e scegli Esci per chiudere la mod.
 
 La mod viene eseguita in Explorer per creare una sovrapposizione su tutto il
 desktop. Se l'icona non appare, riavvia Explorer oppure esci e accedi di nuovo.
+
+Differenza rispetto a mod simili: Aura Cursor riunisce in un solo mod un
+puntatore neon animato, adatto a ogni ruolo, con scie, effetti di clic e
+tavolozze pronte.
+
+Novità 2.14: il mod si carica solo in explorer.exe e non intercetta più
+SetCursor negli altri processi; uscire dalla barra o riavviare Explorer
+ripristina sempre i tuoi cursori.
 
 Novità 2.13: opzione "Tavolozza colori" con tavolozze neon pronte; con
 Personalizzata mantieni i tuoi tre colori.
@@ -1095,6 +1151,14 @@ su menú contextual y elige Salir para cerrar el mod.
 El mod se ejecuta en Explorer para crear una superposición en todo el escritorio.
 Si el icono no aparece, reinicia Explorer o cierra y vuelve a iniciar sesión.
 
+Diferencia con mods similares: Aura Cursor reúne en un solo mod un puntero de
+neón animado, adaptado a cada rol, con rastros, efectos de clic y paletas
+listas para usar.
+
+Novedades 2.14: el mod solo se carga en explorer.exe y ya no intercepta
+SetCursor en otros procesos; salir desde la bandeja o reiniciar Explorer
+restaura siempre tus cursores.
+
 Novedades 2.13: opción "Paleta de colores" con paletas neón listas; con
 Personalizada conservas tus tres colores.
 
@@ -1109,7 +1173,6 @@ automática a pantalla completa.
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
-#include <sddl.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1118,8 +1181,6 @@ automática a pantalla completa.
 
 namespace {
 constexpr wchar_t kWindowClass[] = L"WindhawkAuraCursorFluidTrail";
-constexpr wchar_t kCursorEnabledEventName[] =
-    L"Local\\Windhawk_AuraCursorFluidTrail_Enabled_v2";
 constexpr UINT kTrayMessage = WM_APP + 1;
 constexpr UINT kRefreshCursorRolesMessage = WM_APP + 2;
 constexpr UINT_PTR kTimerId = 1;
@@ -1272,7 +1333,6 @@ HWND g_overlay = nullptr;
 HANDLE g_workerThread = nullptr;
 HANDLE g_readyEvent = nullptr;
 HANDLE g_singleInstanceMutex = nullptr;
-HANDLE g_cursorEnabledEvent = nullptr;
 DWORD g_workerThreadId = 0;
 NOTIFYICONDATAW g_tray{};
 POINT g_lastPoint{};
@@ -1282,7 +1342,7 @@ std::array<CursorRoleHandle, 20> g_cursorRoleHandles{};
 CursorRole g_cursorRole = kCursorUnknown;
 bool g_nativeCursorHidden = false;
 bool g_cursorVisible = false;
-HCURSOR g_hookTransparentCursor = nullptr;
+UINT g_taskbarCreatedMessage = 0;
 // Copies of the user's real system cursors, taken just before they are hidden,
 // so they can be handed back temporarily (taskbar previews, fullscreen games).
 std::array<HCURSOR, ARRAYSIZE(kSystemCursorIds)> g_savedSystemCursors{};
@@ -1460,11 +1520,6 @@ CursorRole GetCurrentCursorRole() {
         g_cursorVisible = true;
         return kCursorArrow;
     }
-    if (g_hookTransparentCursor && cursorInfo.hCursor == g_hookTransparentCursor) {
-        g_cursorVisible = true;
-        return g_cursorRole == kCursorUnknown ? kCursorArrow : g_cursorRole;
-    }
-
     for (const CursorRoleHandle& entry : g_cursorRoleHandles) {
         if (entry.cursor && cursorInfo.hCursor == entry.cursor) {
             g_cursorVisible = true;
@@ -1718,51 +1773,10 @@ void SetTemporaryNativeCursors(bool native) {
     ReleaseSRWLockExclusive(&g_cursorSchemeLock);
 }
 
-using SetCursor_t = decltype(&SetCursor);
-SetCursor_t SetCursor_original = nullptr;
-
 Settings SnapshotSettings();
-
-bool IsCursorReplacementEnabled() {
-    return g_cursorEnabledEvent &&
-           WaitForSingleObject(g_cursorEnabledEvent, 0) == WAIT_OBJECT_0;
-}
-
-bool SetCursorHookEnabled(bool enabled) {
-    if (!g_cursorEnabledEvent) return false;
-    const BOOL updated = enabled
-        ? SetEvent(g_cursorEnabledEvent)
-        : ResetEvent(g_cursorEnabledEvent);
-    if (!updated) {
-        Wh_Log(L"Failed to update the shared cursor state (error %lu)",
-               GetLastError());
-    }
-    return updated != FALSE;
-}
-
-HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
-    const Settings settings = SnapshotSettings();
-    if (cursor) {
-        CursorRole role = kCursorUnknown;
-        for (const CursorRoleHandle& entry : g_cursorRoleHandles) {
-            if (entry.cursor && cursor == entry.cursor) {
-                role = entry.role;
-                break;
-            }
-        }
-        g_cursorRole = role == kCursorUnknown ? kCursorArrow : role;
-    }
-    HCURSOR cursorToSet =
-        cursor && IsCursorReplacementEnabled() && settings.useAnimatedCursors &&
-                g_hookTransparentCursor
-            ? g_hookTransparentCursor
-            : cursor;
-    return SetCursor_original(cursorToSet);
-}
 
 bool IsSupportedSystemCursorRole(CursorRole role) {
     switch (role) {
-    case kCursorUnknown:
     case kCursorArrow:
     case kCursorBusy:
     case kCursorWorking:
@@ -1807,10 +1821,7 @@ bool ApplyCustomPointer(const Settings& settings) {
         ReleaseSRWLockExclusive(&g_cursorSchemeLock);
         return true;
     }
-    if (SetCursor_original && g_hookTransparentCursor) {
-        HideNativeSystemCursors();
-        SetCursor_original(g_hookTransparentCursor);
-    }
+    HideNativeSystemCursors();
     PostCursorRoleRefresh();
     ReleaseSRWLockExclusive(&g_cursorSchemeLock);
     return true;
@@ -3530,11 +3541,7 @@ void ToggleEnabled() {
     if (g_enabled) {
         ApplyCustomPointer(settings);
         g_nativeModeActive = false;
-        if (settings.useAnimatedCursors) {
-            SetCursorHookEnabled(true);
-        }
     } else {
-        SetCursorHookEnabled(false);
         RestoreCustomPointer();
     }
     UpdateTrayTip();
@@ -3573,7 +3580,8 @@ void KeepOverlayAboveShell() {
     }
 }
 
-// Fullscreen D3D games, borderless fullscreen apps and presentations.
+// Exclusive-fullscreen (Direct3D) games and presentation mode only. Ordinary
+// fullscreen windows such as F11 in a browser keep the animated pointer.
 bool IsFullscreenAppRunning() {
     static DWORD lastCheck = 0;
     static bool cached = false;
@@ -3582,14 +3590,14 @@ bool IsFullscreenAppRunning() {
     lastCheck = now;
     QUERY_USER_NOTIFICATION_STATE state{};
     cached = SUCCEEDED(SHQueryUserNotificationState(&state)) &&
-             (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN ||
+             (state == QUNS_RUNNING_D3D_FULL_SCREEN ||
               state == QUNS_PRESENTATION_MODE);
     return cached;
 }
 
 // Decides whether the real Windows cursor must be visible right now (hovering
 // a taskbar / Alt+Tab preview, or a fullscreen app is running) and switches
-// the cursor scheme and the cross-process SetCursor hook accordingly.
+// the cursor scheme accordingly.
 void UpdateNativeCursorMode(const Settings& settings, POINT point) {
     g_fullscreenPaused =
         g_enabled && settings.pauseInFullscreen && IsFullscreenAppRunning();
@@ -3607,7 +3615,6 @@ void UpdateNativeCursorMode(const Settings& settings, POINT point) {
 
     g_nativeModeActive = target;
     SetTemporaryNativeCursors(target);
-    SetCursorHookEnabled(!target && g_enabled && settings.useAnimatedCursors);
 }
 
 void Tick() {
@@ -3618,10 +3625,6 @@ void Tick() {
     if (g_fullscreenPaused) {
         g_trail.clear();
         g_clickAnimations.clear();
-    }
-    if (g_enabled && settings.useAnimatedCursors && !g_nativeModeActive &&
-        SetCursor_original && g_hookTransparentCursor) {
-        SetCursor_original(g_hookTransparentCursor);
     }
     g_cursorRole = GetCurrentCursorRole();
     if (!g_haveLastPoint) {
@@ -3805,6 +3808,11 @@ void Tick() {
 }
 
 LRESULT CALLBACK OverlayProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (g_taskbarCreatedMessage && message == g_taskbarCreatedMessage) {
+        // Explorer (re)created the taskbar: add the tray icon again.
+        Shell_NotifyIconW(NIM_ADD, &g_tray);
+        return 0;
+    }
     switch (message) {
     case WM_TIMER:
         Tick();
@@ -3824,10 +3832,17 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
         case kMenuToggle:
             ToggleEnabled();
             break;
-        case kMenuExit: DestroyWindow(hwnd); return 0;
+        case kMenuExit:
+            // Exit from the tray: hand the user's cursors back first.
+            g_enabled = false;
+            RestoreCustomPointer();
+            DestroyWindow(hwnd);
+            return 0;
         }
         return 0;
     case WM_CLOSE:
+        g_enabled = false;
+        RestoreCustomPointer();
         DestroyWindow(hwnd);
         return 0;
     case WM_DESTROY:
@@ -3893,6 +3908,7 @@ DWORD WINAPI OverlayThread(void*) {
             }
             FreeLibrary(dwmapi);
         }
+        g_taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
         g_tray.cbSize = sizeof(g_tray);
         g_tray.hWnd = g_overlay;
         g_tray.uID = kTrayIconId;
@@ -3944,11 +3960,7 @@ bool IsExplorerProcess() {
            wcsstr(commandLine, L"-embedding") == nullptr;
 }
 
-void ReleaseCursorHookResources() {
-    if (g_cursorEnabledEvent) {
-        CloseHandle(g_cursorEnabledEvent);
-        g_cursorEnabledEvent = nullptr;
-    }
+void ReleaseCursorResources() {
     g_isOverlayOwner = false;
     for (HCURSOR& saved : g_savedSystemCursors) {
         if (saved) {
@@ -3956,69 +3968,19 @@ void ReleaseCursorHookResources() {
             saved = nullptr;
         }
     }
-    if (g_hookTransparentCursor) {
-        DestroyCursor(g_hookTransparentCursor);
-        g_hookTransparentCursor = nullptr;
-    }
 }
 
-HANDLE CreateCursorEnabledEvent() {
-    PSECURITY_DESCRIPTOR securityDescriptor = nullptr;
-    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            L"D:(A;;0x00100000;;;WD)(A;;0x00100000;;;AC)"
-            L"(A;;0x00100002;;;IU)",
-            SDDL_REVISION_1, &securityDescriptor, nullptr)) {
-        Wh_Log(L"Failed to create cursor event security descriptor (error %lu)",
-               GetLastError());
-        return nullptr;
-    }
-
-    SECURITY_ATTRIBUTES securityAttributes{
-        sizeof(securityAttributes), securityDescriptor, FALSE
-    };
-    const DWORD desiredAccess =
-        SYNCHRONIZE | (g_isExplorerProcess ? EVENT_MODIFY_STATE : 0);
-    HANDLE event = CreateEventExW(
-        &securityAttributes, kCursorEnabledEventName,
-        CREATE_EVENT_MANUAL_RESET, desiredAccess);
-    const DWORD error = GetLastError();
-    LocalFree(securityDescriptor);
-    if (!event) {
-        Wh_Log(L"Failed to create the shared cursor state event (error %lu)",
-               error);
-    }
-    return event;
-}
 } // namespace
 
 BOOL Wh_ModInit() {
     RefreshSettings();
     g_isExplorerProcess = IsExplorerProcess();
-    g_cursorEnabledEvent = CreateCursorEnabledEvent();
-    if (!g_cursorEnabledEvent) {
-        return FALSE;
-    }
-
-    g_hookTransparentCursor = CreateTransparentCursor();
-    if (!g_hookTransparentCursor) {
-        Wh_Log(L"Failed to create an application-cursor transparency cursor (error %lu)",
-               GetLastError());
-        CloseHandle(g_cursorEnabledEvent);
-        g_cursorEnabledEvent = nullptr;
-        return FALSE;
-    }
-    if (!Wh_SetFunctionHook((void*)SetCursor, (void*)SetCursorHook,
-                            (void**)&SetCursor_original)) {
-        Wh_Log(L"Failed to hook SetCursor");
-        ReleaseCursorHookResources();
-        return FALSE;
-    }
     if (!g_isExplorerProcess) return TRUE;
 
     g_singleInstanceMutex = CreateMutexW(nullptr, FALSE,
         L"Local\\Windhawk_AuraCursorFluidTrail");
     if (!g_singleInstanceMutex) {
-        ReleaseCursorHookResources();
+        ReleaseCursorResources();
         return FALSE;
     }
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -4032,7 +3994,7 @@ BOOL Wh_ModInit() {
     if (!g_readyEvent) {
         CloseHandle(g_singleInstanceMutex);
         g_singleInstanceMutex = nullptr;
-        ReleaseCursorHookResources();
+        ReleaseCursorResources();
         return FALSE;
     }
     g_workerThread = CreateThread(nullptr, 0, OverlayThread, nullptr, 0, nullptr);
@@ -4041,7 +4003,7 @@ BOOL Wh_ModInit() {
         g_readyEvent = nullptr;
         CloseHandle(g_singleInstanceMutex);
         g_singleInstanceMutex = nullptr;
-        ReleaseCursorHookResources();
+        ReleaseCursorResources();
         return FALSE;
     }
     if (WaitForSingleObject(g_readyEvent, 5000) != WAIT_OBJECT_0 || !g_overlay) {
@@ -4053,14 +4015,16 @@ BOOL Wh_ModInit() {
         g_readyEvent = nullptr;
         CloseHandle(g_singleInstanceMutex);
         g_singleInstanceMutex = nullptr;
-        ReleaseCursorHookResources();
+        ReleaseCursorResources();
         return FALSE;
     }
     const Settings settings = SnapshotSettings();
+    // After an Explorer restart or crash the system cursors may still be the
+    // invisible ones from the previous run. Reload the user's real scheme
+    // before the copies used for previews and fullscreen apps are taken.
+    SystemParametersInfoW(SPI_SETCURSORS, 0, nullptr, 0);
+    g_nativeCursorHidden = false;
     ApplyCustomPointer(settings);
-    if (settings.useAnimatedCursors) {
-        SetCursorHookEnabled(true);
-    }
     CloseHandle(g_readyEvent);
     g_readyEvent = nullptr;
     return TRUE;
@@ -4072,18 +4036,13 @@ void Wh_ModSettingsChanged() {
     const Settings current = SnapshotSettings();
     if (g_isOverlayOwner &&
         previous.useAnimatedCursors != current.useAnimatedCursors) {
-        if (!current.useAnimatedCursors) SetCursorHookEnabled(false);
         ApplyCustomPointer(current);
-        if (g_enabled && current.useAnimatedCursors) {
-            SetCursorHookEnabled(true);
-        }
     }
 }
 
 void Wh_ModUninit() {
     if (g_isOverlayOwner) {
         g_enabled = false;
-        SetCursorHookEnabled(false);
     }
     if (g_overlay) PostMessageW(g_overlay, WM_CLOSE, 0, 0);
     else if (g_workerThreadId) PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
@@ -4101,5 +4060,5 @@ void Wh_ModUninit() {
         CloseHandle(g_singleInstanceMutex);
         g_singleInstanceMutex = nullptr;
     }
-    ReleaseCursorHookResources();
+    ReleaseCursorResources();
 }
