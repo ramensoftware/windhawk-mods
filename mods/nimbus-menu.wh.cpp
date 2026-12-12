@@ -66,7 +66,7 @@ Replaces the Windows taskbar with a light dock, one per monitor, with its own St
 * Follows Windows' high contrast and "Animation effects" off.
 * Auto-hide always, or only while a window covers the dock (it stays out on the desktop).
 * Per-monitor settings: format, auto-hide, what shows, only that monitor's windows. Each monitor keeps its own, even when the monitors change order.
-* The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets a few small hooks (the Windows key, Win+N, and passing the tray icons, the apps' progress and their preview buttons on to the dock; it never waits on the dock) and a guard. Apps, folders and the Recycle Bin opened from the dock and Start are started by Explorer, as from the taskbar (only "Run as administrator", and a fallback when Explorer doesn't answer, start from Nimbus' own process). The apps' progress and preview buttons need Windows 11's taskbar; on Windows 10 the dock goes without them. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
+* The dock runs in its own Windhawk process and hides when a game or video is in full screen. Explorer gets a few small hooks (the Windows key, Win+N, and passing the tray icons, the apps' progress and their preview buttons on to the dock; it never waits on the dock) and a guard. Apps, folders and the Recycle Bin opened from the dock and Start are started by Explorer, as from the taskbar (only "Run as administrator", Control Panel items from Start when Windhawk runs as a 32-bit program, and a fallback when Explorer doesn't answer, start from Nimbus' own process). The apps' progress and preview buttons need Windows 11's taskbar; on Windows 10 the dock goes without them. The guard checks every few seconds that the bar's process is alive, answers and still has its docks. If it crashed, or froze or lost its docks for about 25 seconds, the guard ends that process, gives Windows' taskbar (and the notification banners) back and starts Nimbus again. It ends and starts only Windhawk's own program, the one the bar noted when it started. After three times in 5 minutes it leaves Windows' taskbar and starts nothing for 10 minutes.
 * The text is in English, or in Portuguese when Windows is in Portuguese.
 
 ### How to use
@@ -114,7 +114,7 @@ Nimbus replaces part of Windows, so a few of its actions are Windows settings. H
 | The default sound output (and the one for calls), and an app's own output (complete sound panel only, off by default) | Only when you drag an app or click Default or Calls on an output. These use the same parts of Windows its Sound settings use, which Microsoft doesn't document | Windows keeps them, as when set in Settings › Sound › Volume mixer (its "Reset" puts every app back on the default). An app on a second output is a copy Nimbus plays: it stops with ×, when the app closes, or when Nimbus stops. An app that picks its own outputs (TeamSpeak, Discord) is muted on the one you take it off. Those mutes are undone when Nimbus stops and done again when it starts. Going back to the simple panel puts back what Nimbus changed (each app's output as it was, copies off, those mutes undone), also later for an app that wasn't running; an output chosen in Windows' own mixer stays. A copy plays slightly behind, so two outputs in the same room sound doubled. |
 | An app's **volume on one output** (complete and Grid sound panels: click the app's dot on an output) | Only when you move that slider | On the app's own output it is the app's volume in Windows' Volume mixer: Windows keeps it for that app, as when set there, and it stays when the mod stops. On a second output it's the volume of Nimbus' copy, kept by Nimbus. |
 | **Screen layouts**: which monitors are on, the main one, each one's position and resolution | Only when you apply a layout you saved (Settings, the dock, the control center or Start) | The layout is applied without being saved, and Nimbus asks to keep it, for 15 seconds. Windows saves it only after OK. With Cancel or no answer, Windows goes back to the layout it had saved. If Nimbus closes before the answer, nothing was saved: Windows returns to its saved layout at the next restart or monitor change. A layout you kept stays, like one set in Windows' Display settings. |
-| **Scenes** (Game, Work, Call): the power plan and mode, and the default sound output, when the scene is set to change them (by default they only change do not disturb) | When you click a scene in the control center, or when an app you gave the scene comes to the front | Leaving the scene (a second click, the app closing, Nimbus stopping, signing out) puts back the exact plan, mode and output, unless you changed them yourself meanwhile. They are noted before the change, so after a crash Nimbus puts them back the next time it starts |
+| **Scenes** (Game, Work, Call): the power plan and mode, and the default sound output, when the scene is set to change them (by default they only change do not disturb) | When you click a scene in the control center, or when an app you gave the scene comes to the front | Leaving the scene (a second click, the app closing, Nimbus stopping, signing out) puts back the exact plan, mode and output, unless you changed them yourself meanwhile. They are noted before the change, so after a crash Nimbus puts them back the next time it starts, or when the mod is turned off |
 
 **Reads that stay on this PC.** "Copied" on the shelf (off by default) reads Windows' clipboard history, the last 6 texts, kept in memory only and never saved. To find where the browsers save, the Downloads tab in Start reads the download-folder setting from Chrome, Edge, Brave, Vivaldi, Opera and Chromium's `Preferences` and Firefox's `prefs.js`; only that folder is kept.
 
@@ -170,7 +170,7 @@ Troca a barra de tarefas do Windows por uma dock leve, uma por monitor, com Inic
 * Segue o alto contraste do Windows e os "Efeitos de animação" desligados.
 * Esconder sozinha sempre, ou só enquanto uma janela cobre a dock (na área de trabalho ela fica à mostra).
 * Ajustes por monitor: formato, esconder sozinha, o que aparece, só as janelas daquele monitor. Cada monitor guarda os seus, mesmo se a ordem dos monitores mudar.
-* A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram alguns ganchos pequenos (o da tecla Windows, o do Win+N e os que passam para a dock os ícones da bandeja, o progresso dos apps e os botões da prévia deles; ele nunca espera a dock) e um vigia. Apps, pastas e a Lixeira abertos pela dock e pelo Iniciar são abertos pelo Explorador, como pela barra do Windows (só "Executar como administrador", e uma alternativa quando o Explorador não responde, abrem pelo processo do próprio Nimbus). O progresso dos apps e os botões da prévia precisam da barra do Windows 11; no Windows 10 a dock fica sem eles. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
+* A dock roda num processo próprio do Windhawk e some quando um jogo ou vídeo está em tela cheia. No Explorador entram alguns ganchos pequenos (o da tecla Windows, o do Win+N e os que passam para a dock os ícones da bandeja, o progresso dos apps e os botões da prévia deles; ele nunca espera a dock) e um vigia. Apps, pastas e a Lixeira abertos pela dock e pelo Iniciar são abertos pelo Explorador, como pela barra do Windows (só "Executar como administrador", itens do Painel de Controle no Iniciar quando o Windhawk roda como programa de 32 bits, e uma alternativa quando o Explorador não responde, abrem pelo processo do próprio Nimbus). O progresso dos apps e os botões da prévia precisam da barra do Windows 11; no Windows 10 a dock fica sem eles. O vigia confere a cada poucos segundos se o processo da barra está vivo, respondendo e com as docks. Se ele caiu, ou travou ou ficou sem dock por uns 25 segundos, o vigia encerra esse processo, devolve a barra do Windows (e as faixas de notificação) e abre o Nimbus de novo. Ele só encerra e abre o programa do próprio Windhawk, o que a barra anotou quando abriu. Depois de três vezes em 5 minutos, deixa a barra do Windows e não abre nada por 10 minutos.
 * Os textos ficam em inglês, ou em português quando o Windows está em português.
 
 ### Como usar
@@ -217,7 +217,7 @@ O Nimbus substitui uma parte do Windows, então algumas ações dele são config
 | A saída de som padrão (e a das chamadas), e a saída de cada app (só no painel de som completo, desligado por padrão) | Só quando você arrasta um app ou clica em Padrão ou Chamadas numa saída. Usam as mesmas partes do Windows que as Configurações de som usam, que a Microsoft não documenta | O Windows guarda, como em Configurações › Som › Mixer de volume (o "Redefinir" de lá volta todos os apps para a padrão). Um app numa segunda saída é uma cópia que o Nimbus toca: para no ×, quando o app fecha ou quando o Nimbus para. Um app que escolhe as próprias saídas (TeamSpeak, Discord) fica mudo na saída de onde você tira ele. Esses mudos saem quando o Nimbus para e voltam quando ele liga. Voltar para o painel simples desfaz o que o Nimbus mudou (a saída de cada app como era, sem cópias e sem esses mudos), também depois para um app que estava fechado; a saída escolhida no mixer do próprio Windows fica. A cópia toca um pouco atrasada, então duas saídas na mesma sala soam dobradas. |
 | O **volume de um app numa saída** (painéis de som completo e Grade: clique na bolinha do app numa saída) | Só quando você mexe nesse controle | Na saída do próprio app, é o volume dele no Mixer de volume do Windows: o Windows guarda para aquele app, como quando se muda por lá, e fica quando o mod para. Numa segunda saída, é o volume da cópia do Nimbus, guardado pelo Nimbus. |
 | **Arranjos de telas**: quais monitores ligam, o principal, a posição e a resolução de cada um | Só quando você aplica um arranjo que salvou (nos Ajustes, na dock, na Central ou no Iniciar) | O arranjo é aplicado sem ser salvo, e o Nimbus pergunta se é para manter, por 15 segundos. O Windows só salva depois do OK. Com Cancelar ou sem resposta, o Windows volta ao arranjo que tinha salvo. Se o Nimbus fechar antes da resposta, nada foi salvo: o Windows volta ao arranjo salvo na próxima vez que o PC reiniciar ou os monitores mudarem. Um arranjo mantido fica, como um feito nas Configurações de vídeo do Windows. |
-| **Cenas** (Jogo, Trabalho, Call): o plano e o modo de energia, e a saída de som padrão, quando a cena está ajustada pra trocar (por padrão elas só trocam o não incomodar) | Quando você clica numa cena na Central, ou quando um app que você deu à cena vem pra frente | Sair da cena (segundo clique, o app fechando, o Nimbus parando, saindo da conta) volta o plano, o modo e a saída exatos, a não ser que você mesmo tenha mudado no meio. Eles ficam anotados antes da troca, então depois de uma queda o Nimbus volta na próxima vez que abrir |
+| **Cenas** (Jogo, Trabalho, Call): o plano e o modo de energia, e a saída de som padrão, quando a cena está ajustada pra trocar (por padrão elas só trocam o não incomodar) | Quando você clica numa cena na Central, ou quando um app que você deu à cena vem pra frente | Sair da cena (segundo clique, o app fechando, o Nimbus parando, saindo da conta) volta o plano, o modo e a saída exatos, a não ser que você mesmo tenha mudado no meio. Eles ficam anotados antes da troca, então depois de uma queda o Nimbus volta na próxima vez que abrir, ou quando o mod é desligado |
 
 **Leituras que ficam no PC.** "Copiados" na prateleira (desligado por padrão) lê o histórico da área de transferência do Windows, os 6 últimos textos, só na memória e nunca salvos. Para achar onde os navegadores salvam, a aba Downloads do Iniciar lê a pasta de download no `Preferences` do Chrome, Edge, Brave, Vivaldi, Opera e Chromium e no `prefs.js` do Firefox; só essa pasta é guardada.
 
@@ -8115,22 +8115,25 @@ constexpr UINT_PTR TIMER_CARET = 20;
 constexpr UINT_PTR TIMER_SEARCH = 21;
 constexpr ULONG_PTR kEverythingReply = 0x4E455641;  // our id for Everything's answers
 
-static ComPtr<IWICBitmapSource> IconFromItem(IShellItem* item, int size) {
+// wic: a factory of the caller's own on a worker thread (g_wic is the UI thread's, and goes when it does).
+static ComPtr<IWICBitmapSource> IconFromItem(IShellItem* item, int size, IWICImagingFactory* wic = nullptr) {
+    if (!wic) wic = g_wic.Get();
+    if (!wic) return {};
     ComPtr<IShellItemImageFactory> factory;
     if (FAILED(item->QueryInterface(IID_PPV_ARGS(&factory)))) return {};
     HBITMAP hbm = nullptr;
     SIZE sz = {size, size};
     if (FAILED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) || !hbm) return {};
     ComPtr<IWICBitmap> wb;
-    HRESULT hr = g_wic->CreateBitmapFromHBITMAP(hbm, nullptr, WICBitmapUseAlpha, &wb);
+    HRESULT hr = wic->CreateBitmapFromHBITMAP(hbm, nullptr, WICBitmapUseAlpha, &wb);
     DeleteObject(hbm);
     if (FAILED(hr)) return {};
     ComPtr<IWICFormatConverter> conv;
-    if (FAILED(g_wic->CreateFormatConverter(&conv))) return {};
+    if (FAILED(wic->CreateFormatConverter(&conv))) return {};
     if (FAILED(conv->Initialize(wb.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0,
                                 WICBitmapPaletteTypeCustom))) return {};
     ComPtr<IWICBitmap> out;
-    if (FAILED(g_wic->CreateBitmapFromSource(conv.Get(), WICBitmapCacheOnLoad, &out))) return {};
+    if (FAILED(wic->CreateBitmapFromSource(conv.Get(), WICBitmapCacheOnLoad, &out))) return {};
     return out;
 }
 
@@ -12220,7 +12223,7 @@ static bool InShelfDir(const std::wstring& path) {
     return f.size() > dir.size() && _wcsnicmp(f.c_str(), dir.c_str(), dir.size()) == 0 && f.find(L"\\..\\") == std::wstring::npos;
 }
 
-static void ShelfFill(ShelfItem& it) {
+static void ShelfFill(ShelfItem& it, IWICImagingFactory* wic = nullptr) {
     size_t a = it.path.find_last_of(L'\\');
     it.name = a == std::wstring::npos ? it.path : it.path.substr(a + 1);
     WIN32_FILE_ATTRIBUTE_DATA fa = {};
@@ -12235,7 +12238,7 @@ static void ShelfFill(ShelfItem& it) {
     }
     if (it.gen) it.sub = L2(L"colado · ", L"pasted · ") + it.sub;
     ComPtr<IShellItem> si;
-    if (SUCCEEDED(SHCreateItemFromParsingName(it.path.c_str(), nullptr, IID_PPV_ARGS(&si)))) it.icon = IconFromItem(si.Get(), 64);
+    if (SUCCEEDED(SHCreateItemFromParsingName(it.path.c_str(), nullptr, IID_PPV_ARGS(&si)))) it.icon = IconFromItem(si.Get(), 64, wic);
 }
 
 static void SaveShelf() {
@@ -14016,11 +14019,15 @@ static DWORD WINAPI FolderThread(LPVOID param) {
     }
     std::sort(all.begin(), all.end(), [](const Found& a, const Found& b) { return a.t > b.t; });
     size_t n = std::min(all.size(), kFolderMax);
-    for (size_t i = 0; i < n; i++) {
-        ShelfItem it;
-        it.path = all[i].path;
-        ShelfFill(it);
-        j->items.push_back(std::move(it));
+    {
+        ComPtr<IWICImagingFactory> wic;  // (its own: the UI thread's may be gone before a slow drive answers)
+        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+        for (size_t i = 0; i < n && wic; i++) {
+            ShelfItem it;
+            it.path = all[i].path;
+            ShelfFill(it, wic.Get());
+            j->items.push_back(std::move(it));
+        }
     }
     j->more = all.size() - n;
     if (!PostPtr(g_msgWnd, WM_APP_FOLDER, j)) delete j;
@@ -20169,7 +20176,9 @@ static std::wstring DefaultOutId() {
     std::wstring id;
     ComPtr<IMMDevice> dev;
     LPWSTR s = nullptr;
-    if (g_stat.mmde && SUCCEEDED(g_stat.mmde->GetDefaultAudioEndpoint(eRender, eMultimedia, &dev)) && dev && SUCCEEDED(dev->GetId(&s)) && s) {
+    ComPtr<IMMDeviceEnumerator> mmde = g_stat.mmde;  // (none in Explorer: SceneLeftovers there makes its own)
+    if (!mmde) CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&mmde));
+    if (mmde && SUCCEEDED(mmde->GetDefaultAudioEndpoint(eRender, eMultimedia, &dev)) && dev && SUCCEEDED(dev->GetId(&s)) && s) {
         id = s;
         CoTaskMemFree(s);
     }
@@ -20212,10 +20221,12 @@ static void SceneGiveBack(const SceneWas& w) {
     if (w.setOut && !w.out.empty() && DefaultOutId() == w.outSet) SndSetDefault(w.out, false);
     Wh_DeleteValue(UKey(L"scene.was").c_str());
 }
-// A scene's changes left by a sign-out or a crash (the record still there): given back at the start.
+// A scene's changes left by a sign-out or a crash (the record still there): given back at the start, and from
+// Explorer when the mod is turned off, or the guard gives up, with no bar to do it.
 static void SceneLeftovers() {
     wchar_t b[1024] = {};
     if (!Wh_GetStringValue(UKey(L"scene.was").c_str(), b, ARRAYSIZE(b)) || !b[0]) return;
+    HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // (S_FALSE or a thread's own mode: used as it is)
     std::vector<std::wstring> f;
     for (std::wstring all = b;;) {
         size_t bar = all.find(L'|');
@@ -20233,6 +20244,7 @@ static void SceneLeftovers() {
     }
     Wh_Log(L"scene: giving back what a scene left on (power %d, output %d)", w.setPower, w.setOut);
     SceneGiveBack(w);
+    if (SUCCEEDED(co)) CoUninitialize();
 }
 static void SceneLeave(bool quiet = false) {
     if (g_scene < 0) return;
@@ -32650,6 +32662,7 @@ static bool ExGuardGiveBack() {
     if (ExGuardStopped()) return false;
     ShowTaskbarWindows();
     RestoreBanners();
+    SceneLeftovers();
     return !ExGuardStopped();
 }
 
@@ -32876,6 +32889,7 @@ static void ExplorerUninit() {
     RestoreTaskbarAutoHide();
     ShowTaskbarWindows();
     RestoreBanners();  // (what a crashed or ended bar left off; nothing when it restored them itself)
+    SceneLeftovers();
 }
 
 // ---------------------------------------------------------------------------
