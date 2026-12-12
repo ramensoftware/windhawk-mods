@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id hide-tray-app-icons
+// @id              taskbar-pets
 // @name            Taskbar Pets
 // @description     Lively animated pets that roam your taskbar, plus one switch to clear the tray area. Eight pets, moods, hats, games and more
 // @version         1.0
@@ -1642,6 +1642,12 @@ void DrawEmote(PetWindow& state,
     }
 }
 
+// Position 0..1 within a repeating period. Driven by the clock instead of the
+// tick count, so animations stay smooth at both the frame and idle timer rates
+double Phase(DWORD periodMs) {
+    return (GetTickCount() % periodMs) / static_cast<double>(periodMs);
+}
+
 void DrawEmotes(PetWindow& state,
                 const Walker& w,
                 double scale,
@@ -1665,7 +1671,7 @@ void DrawEmotes(PetWindow& state,
             (w.age / 30) % 2) {
             DrawEmote(state, kHeart, middle, top, cell, 0xFFE8406A);
         } else {
-            double rise = w.age % 40 / 40.0;
+            double rise = Phase(2000);  // About 2 seconds per cycle
             DrawEmote(state, kZ, middle + rise * 8 * scale,
                       top + (4 - rise * 12) * scale, cell * (0.6 + rise / 2),
                       0xFF5A7DE0);
@@ -1769,7 +1775,7 @@ void DrawHouse(PetWindow& state, double scale, double ground) {
     }
     for (const auto& w : state.walkers) {
         if (w.inside) {  // Snoring from indoors
-            double rise = state.ticks % 40 / 40.0;
+            double rise = Phase(2000);
             DrawEmote(state, kZ, left + kHouseWidth * scale / 2,
                       ground - (kHouseWidth + 8 + rise * 14) * scale,
                       2 * scale, 0xFF5A7DE0);
@@ -2140,12 +2146,11 @@ bool RegisterPetClass() {
     wc.hInstance = ModInstance();
     wc.hCursor = LoadCursor(nullptr, IDC_HAND);  // Hints that pets can be dragged
     wc.lpszClassName = kPetClass;
+    // An already-registered class may be a leftover whose window procedure
+    // points into an unloaded build, so any failure counts as a failure
     if (!RegisterClass(&wc)) {
-        DWORD error = GetLastError();
-        if (error != ERROR_CLASS_ALREADY_EXISTS) {
-            Wh_Log(L"RegisterClass failed: %u", error);
-            return false;
-        }
+        Wh_Log(L"RegisterClass failed: %u", GetLastError());
+        return false;
     }
     return true;
 }
@@ -2775,9 +2780,6 @@ BOOL Wh_ModInit() {
     LoadSettings();
     LoadMoods();
 
-    // Window classes are per-process, so register once for all taskbars
-    g_classRegistered = RegisterPetClass();
-
     if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
         g_systemTrayModuleHooked = true;
         if (!HookSystemTraySymbols(systemTrayModule)) {
@@ -2798,6 +2800,11 @@ BOOL Wh_ModInit() {
     if (!HookTaskbarDllSymbols()) {
         return FALSE;
     }
+
+    // Last, so that no FALSE return above leaves the class registered. Window
+    // classes are per-process, so one registration serves all taskbars. Pet
+    // windows are only created after this returns.
+    g_classRegistered = RegisterPetClass();
 
     return TRUE;
 }
