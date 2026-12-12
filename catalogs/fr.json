@@ -6744,7 +6744,7 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1793138471000,
+        "updated": 1797069908000,
         "users": 96
       },
       "metadata": {
@@ -6759,7 +6759,7 @@
           "explorer.exe"
         ],
         "name": "DynamicDock",
-        "version": "1.0.1"
+        "version": "1.0.2"
       }
     },
     "edge-doubleclick-resize": {
@@ -15364,7 +15364,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795201348000,
+        "updated": 1797069903000,
         "users": 65
       },
       "metadata": {
@@ -15373,14 +15373,14 @@
         ],
         "author": "Analytic Endeavors",
         "compilerOptions": "-lole32 -loleaut32 -lurlmon -lbcrypt",
-        "description": "Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, and a print layout",
+        "description": "Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout",
         "github": "https://github.com/ae-reid-havens",
         "include": [
           "olk.exe"
         ],
         "license": "MIT",
         "name": "Outlook Refined",
-        "version": "0.7.0"
+        "version": "0.9.1"
       }
     },
     "overhaulded-alt-tab": {

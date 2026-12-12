@@ -1,3 +1,10 @@
+## 0.9.1 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/61116a2f1ce703ae72ab03ef000620b80f366572/mods/outlook-refined.wh.cpp))
+
+* Snooze choices: Outlook's snooze menus (the right-click Snooze flyout and the ribbon's Snooze button) now offer Later today, Tomorrow AM (9:00 AM), Tomorrow PM (1:00 PM), This weekend (Saturday 9:00 AM), Next Monday and Next Tuesday (9:00 AM), and Choose a date. "Next" means the next one after today. The new Snooze choices setting turns it off. Times follow Outlook's 12 or 24-hour clock, a choice a week out shows its date, and late in the day, when Outlook leaves out Later today, the choices take the presets' place. A message open in a window of its own keeps Outlook's presets.
+* The whole mod now works in any Outlook display language and with a 24-hour clock: the folder pane, Favorites groups and counts, compose buttons, the Other inbox card, the agenda, the reading pane and print layout, and every calendar tweak (account rows, compact time zones, event times, overlap cascading and merging). It used to rely on English labels.
+* Still English only: the compact blocked-content bar (Outlook's English notice), print's handling of quoted-reply headers and the "+2 others" recipient chip, "Hide 'Add account'" on its own, and hiding the agenda's "Microsoft Teams meeting" location.
+* The calendar's month name is no longer covered by the new date selector arrow when the calendar pane is narrowed, and the longest month names still fit, with the month expanded or collapsed.
+
 ## 0.7.0 ([Nov 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ed8c3d55fbc5176147fbf0dcd155757337628d73/mods/outlook-refined.wh.cpp))
 
 * Shift+right-click any folder, then Color..., to give it one of Outlook's own 15 folder colors. This works in Favorites and in the account trees, including shared mailboxes, where Outlook offers no color. Each color uses its light or dark shade to match the theme, and Automatic gives back Outlook's color.

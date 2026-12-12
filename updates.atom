@@ -2,12 +2,44 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-12T09:03:37.000Z</updated>
+    <updated>2026-12-12T10:05:08.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[DynamicDock 1.0.2]]></title>
+        <id>https://windhawk.net/mods/dynamicdock#18a0a6653e645b06c69a8675265e486922a8a27f</id>
+        <link href="https://windhawk.net/mods/dynamicdock"/>
+        <updated>2026-12-12T10:05:08.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the bar opening far to the right of the mouse with Windows 11 Taskbar Styler 1.11.2 on newer Windows 11 builds, where the tray and clock are part of the taskbar frame. DynamicDock now measures where the icons and tray are actually drawn, so it works with older and newer Windows and Styler versions alike.</li>
+<li>New &quot;Fine-tune position (pixels)&quot; setting to nudge the bar left or right for themes that draw the icons slightly off-center.</li>
+</ul>
+]]></content>
+        <author>
+            <name>IIKiiNGsLYII</name>
+            <uri>https://github.com/IIKiiNGsLYII</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Outlook Refined 0.9.1]]></title>
+        <id>https://windhawk.net/mods/outlook-refined#61116a2f1ce703ae72ab03ef000620b80f366572</id>
+        <link href="https://windhawk.net/mods/outlook-refined"/>
+        <updated>2026-12-12T10:05:03.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Snooze choices: Outlook's snooze menus (the right-click Snooze flyout and the ribbon's Snooze button) now offer Later today, Tomorrow AM (9:00 AM), Tomorrow PM (1:00 PM), This weekend (Saturday 9:00 AM), Next Monday and Next Tuesday (9:00 AM), and Choose a date. &quot;Next&quot; means the next one after today. The new Snooze choices setting turns it off. Times follow Outlook's 12 or 24-hour clock, a choice a week out shows its date, and late in the day, when Outlook leaves out Later today, the choices take the presets' place. A message open in a window of its own keeps Outlook's presets.</li>
+<li>The whole mod now works in any Outlook display language and with a 24-hour clock: the folder pane, Favorites groups and counts, compose buttons, the Other inbox card, the agenda, the reading pane and print layout, and every calendar tweak (account rows, compact time zones, event times, overlap cascading and merging). It used to rely on English labels.</li>
+<li>Still English only: the compact blocked-content bar (Outlook's English notice), print's handling of quoted-reply headers and the &quot;+2 others&quot; recipient chip, &quot;Hide 'Add account'&quot; on its own, and hiding the agenda's &quot;Microsoft Teams meeting&quot; location.</li>
+<li>The calendar's month name is no longer covered by the new date selector arrow when the calendar pane is narrowed, and the longest month names still fit, with the month expanded or collapsed.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7/8/8.1/10 Taskbar Recreation 1.3.0]]></title>
         <id>https://windhawk.net/mods/win81-taskbar-recreation#0c406512991ea81e3cd0a45c3c58f219b5d83714</id>
@@ -320,46 +352,6 @@ window drag or toast.</li>
         <author>
             <name>DanIsOnGit</name>
             <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Win32 Modernizer 1.0.5.1]]></title>
-        <id>https://windhawk.net/mods/win32-ui-modernizer#c32042fac75d8e2f3d0e2be6df8e9f02d031fa27</id>
-        <link href="https://windhawk.net/mods/win32-ui-modernizer"/>
-        <updated>2026-12-10T19:04:57.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>
-<p><strong>ARM64 is back.</strong> Thanks to m417z for pointing me to Winbindex's ARM64 index; the symbols and offsets the mod uses match x64 on 24H2 and 26H1.</p>
-</li>
-<li>
-<p><strong>GitHub account renamed</strong> from <code>crazyboyybs</code> to <code>DanIsOnGit</code> (same account, id 138876147).</p>
-</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>In dark mode, a window opened maximized lost its controls' drawing when it later opened a dialog (Audacity's Open dialog)</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Start Button Centered Origin 1.0.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-centered-start-split-icons#faede64670dd348c0c1ff75882b0cd52dab8dbcc</id>
-        <link href="https://windhawk.net/mods/taskbar-centered-start-split-icons"/>
-        <updated>2026-12-10T17:01:41.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the mod having no effect on Windows 11 build 26300, which made <code>Taskbar.TaskbarFrame</code> the taskbar XamlRoot's content element instead of placing it below a container element. The taskbar button repeater could no longer be found, so no icon was ever repositioned.</li>
-<li>Fixed the system tray being moved to the far-left system-button slot on build 26300, where the tray is now hosted by the same element class as the Search button.</li>
-<li>Fixed right-side app icons stacking on top of one another and overlapping pinned apps on build 26300, a consequence of the relocated tray's edge being used as the right-hand group's boundary.</li>
-<li>Fixed the right-hand group's boundary not being found on build 26300, where the system tray frame sits deeper in the taskbar's visual tree than before.</li>
-</ul>
-]]></content>
-        <author>
-            <name>rick</name>
-            <uri>https://github.com/rycalvo</uri>
         </author>
     </entry>
 </feed>
