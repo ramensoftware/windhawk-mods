@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.9.1
+// @version         1.9.2
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -447,29 +447,53 @@ HWND GetWindowFromThumbnail(IUnknown* thumbnail) {
 // Taskbar.View.dll: thumbnail view -> view model -> WindowsUdk thumbnail
 // ===========================================================================
 
-using TryGetItemFromContainer_TaskItemThumbnailViewModel_t =
-    void*(WINAPI*)(void** output, UIElement* container);
-TryGetItemFromContainer_TaskItemThumbnailViewModel_t
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original;
-
 using TaskItemThumbnailViewModel_get_TaskItemThumbnail_t =
     int(WINAPI*)(void* pThis, void** taskItemThumbnail);
 TaskItemThumbnailViewModel_get_TaskItemThumbnail_t
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original;
 
-HWND GetWindowFromThumbnailView(UIElement element) {
-    if (!TryGetItemFromContainer_TaskItemThumbnailViewModel_Original ||
-        !TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original) {
+// The view model of a thumbnail view is read from its DataContext, never
+// through the list of thumbnails (TryGetItemFromContainer): while windows
+// close, the list can be out of sync with its views, and querying it throws
+// an MSVC exception inside Taskbar.View.dll that the mod can't catch.
+//
+// The ITaskItemThumbnailViewModel IID and the vtable of its implementation
+// come from the symbols of Taskbar.View.dll. The interface is used only if its
+// vtable is exactly that one, so get_TaskItemThumbnail is always called with
+// the right "this".
+GUID* g_viewModelIid;
+void* g_viewModelVftable;
+
+winrt::com_ptr<IUnknown> QueryThumbnailViewModel(
+    winrt::Windows::Foundation::IInspectable const& dataContext) {
+    winrt::com_ptr<IUnknown> result;
+    if (!g_viewModelIid || !g_viewModelVftable) {
+        return result;
+    }
+    ((IUnknown*)winrt::get_abi(dataContext))
+        ->QueryInterface(*g_viewModelIid, result.put_void());
+    if (result && *(void**)result.get() != g_viewModelVftable) {
+        result = nullptr;
+    }
+    return result;
+}
+
+HWND GetWindowFromThumbnailView(FrameworkElement const& element) {
+    if (!TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original) {
         return nullptr;
     }
 
-    winrt::com_ptr<IUnknown> viewModel;
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original(
-        viewModel.put_void(), &element);
+    auto dataContext = element.DataContext();
+    if (!dataContext) {
+        return nullptr;
+    }
+
+    auto viewModel = QueryThumbnailViewModel(dataContext);
     if (!viewModel) {
         return nullptr;
     }
 
+    // An ABI call: errors come back as an HRESULT, never as an exception.
     winrt::com_ptr<IUnknown> thumbnail;
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original(
         viewModel.get(), thumbnail.put_void());
@@ -2677,12 +2701,20 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             TaskItemThumbnailView_OnApplyTemplate_Hook,
         },
         {
-            {LR"(struct winrt::Taskbar::TaskItemThumbnailViewModel __cdecl TryGetItemFromContainer<struct winrt::Taskbar::TaskItemThumbnailViewModel>(struct winrt::Windows::UI::Xaml::UIElement const &))"},
-            &TryGetItemFromContainer_TaskItemThumbnailViewModel_Original,
-        },
-        {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::get_TaskItemThumbnail(void * *))"},
             &TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original,
+        },
+        {
+            {LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::Taskbar::ITaskItemThumbnailViewModel>)"},
+            &g_viewModelIid,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::`vftable')"},
+            &g_viewModelVftable,
+            nullptr,
+            true,
         },
     };
 
@@ -2690,6 +2722,13 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
                                     ARRAYSIZE(symbolHooks))) {
         Wh_Log(L"HookSymbols (Taskbar.View.dll) failed");
         return false;
+    }
+
+    if (!g_viewModelIid || !g_viewModelVftable) {
+        // Without them the window of a thumbnail can't be found safely: the
+        // line is not shown.
+        Wh_Log(L"Thumbnail view model symbols not found (IID=%d, vtable=%d)",
+               !!g_viewModelIid, !!g_viewModelVftable);
     }
 
     return true;
