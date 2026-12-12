@@ -2,7 +2,7 @@
 // @id              taskbar-tray-side
 // @name            Taskbar Tray Side
 // @description     Move the whole Windows 11 notification area to the left, with optional mirroring, while keeping centered taskbar apps in place.
-// @version         1.3.3
+// @version         1.3.4
 // @author          sev
 // @github          https://github.com/espensev
 // @license         MIT
@@ -32,6 +32,10 @@ On newer taskbars, the tray stays on the right if the app buttons occupy the
 left end. **Move shell flyouts with the tray** places Quick Settings and
 Notification Center beside the tray on displays where Windows exposes its
 native tray position. On other displays Windows chooses the flyout position.
+
+On supported left-to-right layouts, Notification Center (Win+N) slides in
+from the left when placed there and returns to that edge when dismissed.
+This works with either tray icon order and respects disabled animations.
 
 [Taskbar Clock to Left](https://windhawk.net/mods/taskbar-clock-to-left) moves
 the clock on its own. Use Taskbar Tray Side to move the whole notification
@@ -79,7 +83,9 @@ The mod has not been tested with right-to-left display languages.
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -95,6 +101,7 @@ The mod has not been tested with right-to-left display languages.
 #include <cstdlib>
 #include <cwchar>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -1233,13 +1240,159 @@ namespace {
         return flags;
     }
 
+    bool UseLeftSlide(RECT const& panel, MONITORINFO const& mi, bool follow, bool animations) {
+        return follow && animations && panel.left == mi.rcWork.left &&
+            panel.right > panel.left && panel.right < mi.rcWork.right &&
+            IsNotificationCenterHeight(panel.bottom - panel.top, mi);
+    }
+
+    struct SlidePath {
+        FrameworkElement presenter{nullptr}, page{nullptr}, grid{nullptr}, content{nullptr};
+    };
+
+    // Match only the Win+N tree. The same host also creates toast windows.
+    SlidePath NotificationSlidePath(Controls::Frame const& frame) {
+        auto first = [](FrameworkElement const& parent) -> FrameworkElement {
+            if (!parent || !Media::VisualTreeHelper::GetChildrenCount(parent)) return nullptr;
+            return Media::VisualTreeHelper::GetChild(parent, 0).try_as<FrameworkElement>();
+        };
+        auto presenter = first(frame);
+        auto page = first(presenter);
+        if (!page || winrt::get_class_name(page) != L"ActionCenter.NotificationCenterPage" ||
+            page.FlowDirection() != FlowDirection::LeftToRight) return {};
+        auto grid = first(page);
+        auto content = first(grid);
+        if (!content || grid.Name() != L"RootGrid" || content.Name() != L"RootContent") return {};
+        return {presenter, page, grid, content};
+    }
+
+    struct NotificationSlide {
+        winrt::weak_ref<Controls::Frame> frame;
+        winrt::weak_ref<FrameworkElement> presenter, page, grid, content;
+        winrt::Windows::UI::Composition::ExpressionAnimation animation{nullptr};
+
+        bool updating = false;
+        bool retired = false;
+
+        void Update(Controls::Frame const& next, SlidePath const& path) {
+            bool eligible = next && path.content && next.FlowDirection() == FlowDirection::LeftToRight;
+            if (animation) {
+                auto old = frame.get();
+                if (eligible && old == next && presenter.get() == path.presenter &&
+                    page.get() == path.page && grid.get() == path.grid && content.get() == path.content) return;
+                if (old) {
+                    old.StopAnimation(animation);
+                    // Stopping while hidden leaves the last negative offset on
+                    // the frame. Even a zero readback can precede the composition
+                    // commit, so explicitly restore the original zero in that case.
+                    auto translation = old.Translation();
+                    if (translation.x <= 0) {
+                        translation.x = 0;
+                        old.Translation(translation);
+                    }
+                }
+                animation = nullptr;
+            }
+            if (!eligible || next.Translation().x != 0) return;
+
+            // The shell animates content inside a stationary HWND. If the
+            // inner elements slide by +x, moving the frame by -2x gives -x.
+            // Keep the native timing, cancellation and zero resting position.
+            auto compositor = Hosting::ElementCompositionPreview::GetElementVisual(next).Compositor();
+            auto expr = compositor.CreateExpressionAnimation(
+                L"-2.0f * Max(0.0f, presenter.Translation.X + page.Translation.X + "
+                L"grid.Translation.X + content.Translation.X)");
+            expr.Target(L"Translation.X");
+            expr.SetExpressionReferenceParameter(L"presenter", path.presenter);
+            expr.SetExpressionReferenceParameter(L"page", path.page);
+            expr.SetExpressionReferenceParameter(L"grid", path.grid);
+            expr.SetExpressionReferenceParameter(L"content", path.content);
+            frame = winrt::make_weak(next);
+            presenter = winrt::make_weak(path.presenter);
+            page = winrt::make_weak(path.page);
+            grid = winrt::make_weak(path.grid);
+            content = winrt::make_weak(path.content);
+            next.StartAnimation(expr);
+            animation = expr;
+        }
+    };
+
+    // The map is shared across UI threads. Only the owner of a window may
+    // touch its entry. Never destroy a composition object during process exit.
+    using SlideMap = std::map<HWND, std::shared_ptr<NotificationSlide>>;
+    std::mutex g_slidesLock;
+    [[clang::no_destroy]] std::optional<SlideMap> g_slides;
+
+    std::shared_ptr<NotificationSlide> AcquireSlide(HWND wnd, bool enable) {
+        std::lock_guard lock(g_slidesLock);
+        if (!g_slides) {
+            if (!enable) return {};
+            g_slides.emplace();
+        }
+        auto it = g_slides->find(wnd);
+        if (it == g_slides->end()) {
+            if (!enable) return {};
+            auto slide = std::make_shared<NotificationSlide>();
+            g_slides->emplace(wnd, slide);
+            return slide;
+        }
+        auto slide = it->second;
+        if (!enable) {
+            slide->retired = true;
+            g_slides->erase(it);
+        }
+        return slide;
+    }
+
+    void SyncNotificationSlide(HWND wnd, bool follow) noexcept {
+        try {
+            RECT rect{};
+            MONITORINFO mi{};
+            BOOL animations = FALSE;
+            bool left = follow && !g_unloading.load() && GetWindowRect(wnd, &rect) &&
+                GetMonitorInfoForRect(rect, &mi) &&
+                SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0) &&
+                UseLeftSlide(rect, mi, follow, animations);
+            auto slide = AcquireSlide(wnd, left);
+            if (!slide || slide->updating) return;
+
+            // XAML can pump a nested destroy or unload message. It retires
+            // the entry immediately and lets this outer call detach it.
+            slide->updating = true;
+            try {
+                if (left) {
+                    auto window = Window::Current();
+                    auto frame = window ? window.Content().try_as<Controls::Frame>() : nullptr;
+                    slide->Update(frame, frame ? NotificationSlidePath(frame) : SlidePath{});
+                }
+            } catch (...) {
+                slide->updating = false;
+                slide->Update(nullptr, {});
+                throw;
+            }
+            slide->updating = false;
+            if (slide->retired || g_unloading.load()) slide->Update(nullptr, {});
+        } catch (...) {
+            Wh_Log(L"Notification Center slide unavailable");
+        }
+    }
+
+    bool ExplorerFollowsTray() {
+        HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+        return taskbar && GetPropW(taskbar, kFollowNotificationCenter);
+    }
+
     LRESULT CALLBACK NotificationCenterProc(HWND wnd, UINT message, WPARAM wParam,
         LPARAM lParam, DWORD_PTR) {
         HookScope scope;
+        // Windhawk delivers subclass removal on this window's owner thread.
+        if (g_unloading.load() || message == WM_NCDESTROY) {
+            SyncNotificationSlide(wnd, false);
+        }
         if (message && message == NotificationCenterRevealMessage()) {
-            HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-            bool follow = taskbar && GetPropW(taskbar, kFollowNotificationCenter);
+            bool follow = ExplorerFollowsTray();
             RepositionManagedWindowIfNeeded(wnd, 0, follow);
+            SyncNotificationSlide(wnd, follow);
             return 1;
         }
         bool external = !g_inWindowPos && !g_unloading.load();
@@ -1263,6 +1416,10 @@ namespace {
         } else if (external && message == WM_WINDOWPOSCHANGED &&
                    !(reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_NOMOVE)) {
             RepositionManagedWindowIfNeeded(wnd);
+        }
+        if (!g_unloading.load() && (message == WM_WINDOWPOSCHANGED || message == WM_ACTIVATE ||
+            message == WM_SETTINGCHANGE || message == WM_DISPLAYCHANGE || message == WM_SHOWWINDOW)) {
+            SyncNotificationSlide(wnd, ExplorerFollowsTray());
         }
         return result;
     }
@@ -4506,4 +4663,7 @@ void Wh_ModUninit() {
         g_states.clear();
         g_frameTrays.clear();
     }
+    // Subclass removal has released each animation on its UI thread and
+    // the last callback has returned. Now release the empty container.
+    g_slides.reset();
 }
