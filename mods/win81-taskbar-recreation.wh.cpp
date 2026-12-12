@@ -15574,7 +15574,7 @@ static void T81AlphaQuarantine(HWND h) {
         bool usable = g_t81AlphaAddedLayered || GetLayeredWindowAttributes(
             h, &g_t81AlphaKey, &g_t81AlphaValue, &g_t81AlphaFlags);
         if (!usable)
-            Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-08-blur hwnd=%p "
+            Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-09-workarea hwnd=%p "
                    L"skipped=unreadable-existing-layered-attributes error=%lu",
                    h, GetLastError());
         if (usable) {
@@ -15590,7 +15590,7 @@ static void T81AlphaQuarantine(HWND h) {
                 BOOL applied = SetLayeredWindowAttributes(h, g_t81AlphaKey, 0,
                         (g_t81AlphaFlags & LWA_COLORKEY) | LWA_ALPHA);
                 DWORD error = applied ? ERROR_SUCCESS : GetLastError();
-                Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-08-blur hwnd=%p "
+                Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-09-workarea hwnd=%p "
                        L"alpha=0 applied=%d error=%lu added-layered=%d duration=3000",
                        h, applied ? 1 : 0, error,
                        g_t81AlphaAddedLayered ? 1 : 0);
@@ -40622,6 +40622,7 @@ static bool ShouldHideForFullScreen() {
 // restore only if no other component has subsequently changed the work area.
 struct NativeWorkAreaAdjustment {
     bool active = false;
+    bool sameEdge = false;  // True only for same-edge alignment, not AppBar release.
     RECT monitor{}, before{}, applied{};
 };
 static NativeWorkAreaAdjustment t81WorkAreaAdjustment;
@@ -40681,7 +40682,7 @@ static void ReleaseHiddenNativeWorkArea(const MONITORINFO& mi) {
     if (work.left >= work.right || work.top >= work.bottom ||
         EqualRect(&work, &mi.rcWork))
         return;
-    t81WorkAreaAdjustment = {true, mi.rcMonitor, mi.rcWork, work};
+    t81WorkAreaAdjustment = {true, false, mi.rcMonitor, mi.rcWork, work};
     if (g_t81Recovery) {
         RECT afterCrash = mi.rcWork, bar = s->appbarApproved;
         // Remove our own bar from the saved recovery rectangle, while keeping
@@ -40778,7 +40779,7 @@ static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
     t81ChangingWorkArea = true;
     BOOL ok = SystemParametersInfoW(SPI_SETWORKAREA, 0, &work, SPIF_SENDCHANGE);
     t81ChangingWorkArea = false;
-    if (ok) t81WorkAreaAdjustment = {true, current.rcMonitor, before, work};
+    if (ok) t81WorkAreaAdjustment = {true, true, current.rcMonitor, before, work};
     else InterlockedExchange(&g_t81Recovery->workActive, 0);
     Wh_Log(L"[T81-8656] same-edge work alignment applied=%d", ok ? 1 : 0);
 }
@@ -41559,7 +41560,8 @@ void UpdatePlacement() {
     s->verticalSide = vertical ? requested : 0;
     if (groupingEdgeChanged)
         BuildGroups();
-    if (t81WorkAreaAdjustment.active && !T81SameEdgeAlignmentAllowed(mi, full)) {
+    if (t81WorkAreaAdjustment.active && t81WorkAreaAdjustment.sameEdge &&
+        !T81SameEdgeAlignmentAllowed(mi, full)) {
         RestoreNativeWorkArea();
         mi.cbSize = sizeof(mi);
         if (!GetMonitorInfoW(MonitorFromRect(&full, MONITOR_DEFAULTTONEAREST), &mi))
@@ -41882,7 +41884,7 @@ static void DiagStartAllBackVersion() {
 static void LogTaskbarDiagnostics(const wchar_t* reason) {
     if (!s)
         return;
-    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=1.4.0 build=alpha-8656-perf-08-blur pid=%lu", reason,
+    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=1.4.0 build=alpha-8656-perf-09-workarea pid=%lu", reason,
            GetCurrentProcessId());
     Wh_Log(L"[T81-DIAG] work-area reservation setting=%d appbar-registered=%d",
            reserveWorkArea.load() ? 1 : 0, s && s->appbarRegistered ? 1 : 0);
