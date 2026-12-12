@@ -19,7 +19,8 @@ a break, a large circular timer shows how long you have left.
 
 The mod starts paused whenever you enable it. Click **P** in the tray to begin.
 The default schedule is **15 minutes of work, then a 1-minute break**. If the
-icon is hidden, look in the tray's overflow menu.
+icon is hidden, look in the tray's overflow menu. I recommend the
+[Always show all taskbar tray icons](https://windhawk.net/mods/taskbar-notification-icons-show-all) mod.
 
 ![Break window preview and tray countdown states, including optional Standby](https://raw.githubusercontent.com/hyobd/windhawk-mods/system-tray-breaktimer-media/system-tray-breaktimer-0.2.png)
 
