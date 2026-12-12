@@ -18,7 +18,9 @@
 
 *(Português do Brasil logo abaixo / Brazilian Portuguese below)*
 
-![Endless Desktop demo](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/overview.gif)
+![The endless desktop: windows in an endless row, and the overview](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/endless-desktop.gif)
+
+![The settings panel](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/settings-panel.gif)
 
 ## English
 
@@ -30,6 +32,8 @@ Four tools in one mod. Each one works on its own and can be turned on or off:
 | **Endless desktop** | niri | The primary monitor becomes a window into a huge ultrawide desktop made of screen-sized segments |
 | **Focus border** | Tacky Borders | A colored, optionally animated border around the active window |
 | **Mouse** | AltSnap | Alt + drag to move or resize any window, plus a radial menu for the grid |
+
+![The automatic grid and the focus border](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/overview.gif)
 
 It runs in its own `windhawk.exe` process (a Windhawk tool mod), not inside Explorer, so a problem in
 it cannot take down the taskbar.
