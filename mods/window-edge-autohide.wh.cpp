@@ -2,7 +2,7 @@
 // @id              window-edge-autohide
 // @name            Window Edge Auto-Hide
 // @description     Dock the focused window to a screen edge, where it hides until you hover the thin strip it leaves
-// @version         1.0.1
+// @version         1.1.0
 // @author          Molko
 // @github          https://github.com/roeseth
 // @include         windhawk.exe
@@ -22,7 +22,8 @@ windows. Drag a docked window by its title bar to slide it along its edge.
 ## Default hotkeys
 - Win+Ctrl+Alt+Left / Right / Up / Down: dock the focused window to that edge
 - Win+Ctrl+Delete: stop auto-hiding the focused window
-- Win+Ctrl+Shift+Delete: stop auto-hiding every docked window
+- Win+Ctrl+Shift+Delete: stop auto-hiding every docked window, and bring back
+  any other window that lies mostly off screen
 
 Each hotkey is a set of modifier keys plus one key, picked in the settings.
 
@@ -527,7 +528,8 @@ the group, and it doesn't dock to the top.
   $name: Release all hotkey
   $description: >-
     Stops auto-hiding every docked window and leaves each one shown at its edge.
-    Pick None as the key to turn it off.
+    It also brings back any other window that lies mostly off screen. Pick None
+    as the key to turn it off.
 - keepFocusedShown: true
   $name: Keep a focused window shown
   $description: >-
@@ -935,6 +937,16 @@ void SendMaskKey() {
   SendInput(2, inputs, sizeof(INPUT));
 }
 
+// `frame` moved the least that puts it within `work`. One larger than `work`
+// keeps its top left corner in.
+RECT Within(const RECT& frame, const RECT& work) {
+  LONG width = frame.right - frame.left;
+  LONG height = frame.bottom - frame.top;
+  LONG x = std::max(work.left, std::min(frame.left, work.right - width));
+  LONG y = std::max(work.top, std::min(frame.top, work.bottom - height));
+  return {x, y, x + width, y + height};
+}
+
 // Hidden keeps `strip` px inside the monitor rect rather than the work area, so
 // the hidden part never covers a taskbar on that edge. Shown rests `gap` px
 // inside the work area.
@@ -944,8 +956,9 @@ RECT DesiredFrame(const RECT& frame, const RECT& monitor, const RECT& work, Edge
 
   LONG width = frame.right - frame.left;
   LONG height = frame.bottom - frame.top;
-  LONG x = std::max(work.left, std::min(frame.left, work.right - width));
-  LONG y = std::max(work.top, std::min(frame.top, work.bottom - height));
+  RECT within = Within(frame, work);
+  LONG x = within.left;
+  LONG y = within.top;
   bool shown = phase != Phase::Hidden;
   switch (edge) {
     case Edge::Left:
@@ -981,6 +994,19 @@ RECT GrownToward(RECT frame, Edge edge, int by) {
       break;
   }
   return frame;
+}
+
+// Whether a pointer at `pt` keeps a shown window out. The strip counts: with a
+// taskbar on the docked edge it lies outside the shown frame, and a pointer
+// resting there would flicker. So does the gap between the window and its
+// edge. With a mouse button held, so does all that lies between the strip and
+// the window: a drag crosses a taskbar there more slowly than the hide delay
+// allows (measured: 0.5 s over a top taskbar, and the window was gone).
+bool Holds(const RECT& frame, const RECT& strip, Edge edge, int gap, POINT pt, bool buttonHeld) {
+  RECT reach = GrownToward(frame, edge, gap);
+  RECT lane;
+  UnionRect(&lane, &strip, &frame);
+  return PtInRect(&reach, pt) || PtInRect(&strip, pt) || (buttonHeld && PtInRect(&lane, pt));
 }
 
 struct Placement {
@@ -1537,12 +1563,14 @@ void SetCovered(Docked& d, bool covered) {
   if (d.phase == Phase::Hidden) d.motion.reset();
 }
 
+// GetAsyncKeyState reads physical buttons, so both cover swapped buttons.
+bool ButtonHeld() { return GetAsyncKeyState(VK_LBUTTON) < 0 || GetAsyncKeyState(VK_RBUTTON) < 0; }
+
 // Returns whether the pointer just revealed the window.
 bool Step(Docked& d, POINT pt, HWND foreground, DWORD now, bool recheck) {
   // MOVESIZEEND never comes while the app is stuck in its move loop; the
   // pointer must not stay on the slide line after the button is up.
-  // GetAsyncKeyState reads physical buttons, so both cover swapped buttons.
-  if (d.clipping && GetAsyncKeyState(VK_LBUTTON) >= 0 && GetAsyncKeyState(VK_RBUTTON) >= 0) Unclip(d);
+  if (d.clipping && !ButtonHeld()) Unclip(d);
 
   std::optional<Placement> p = Measure(d);
   if (!p) return false;
@@ -1568,11 +1596,8 @@ bool Step(Docked& d, POINT pt, HWND foreground, DWORD now, bool recheck) {
       return true;
 
     case Phase::Shown: {
-      // The strip counts as inside: with a taskbar on the docked edge it lies
-      // outside the shown frame, and a pointer resting there would flicker.
-      // So does the gap between the window and its edge.
-      RECT reach = GrownToward(p->frame, d.edge, p->gap);
-      bool inside = PtInRect(&reach, pt) || PtInRect(&strip, pt) || FindOwning(WindowFromPoint(pt)) == &d;
+      bool inside =
+          Holds(p->frame, strip, d.edge, p->gap, pt, ButtonHeld()) || FindOwning(WindowFromPoint(pt)) == &d;
       if (inside || (g_settings.keepFocusedShown && FindOwning(foreground) == &d)) {
         d.leftAt = 0;
       } else if (!d.leftAt) {
@@ -1928,10 +1953,35 @@ void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject, L
   if (AnySliding()) PostThreadMessage(GetCurrentThreadId(), WM_NULL, 0, 0);
 }
 
+// Brings back a window that lies mostly off every screen and is not docked,
+// such as one that a lost dock left at its hidden spot. It jumps onto the
+// nearest monitor: there is no edge of its own to slide it from.
+BOOL CALLBACK RescueIfOffScreen(HWND hwnd, LPARAM) {
+  if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || Cloaked(hwnd) || !Framed(hwnd) || DesktopOrTaskbar(hwnd) ||
+      Find(hwnd)) {
+    return TRUE;
+  }
+  RECT window, frame;
+  MONITORINFO info = {sizeof(info)};
+  if (!GetWindowRect(hwnd, &window)) return TRUE;
+  if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame)))) frame = window;
+  if (IsRectEmpty(&frame) || OnScreenArea(frame) * 2 >= Area(frame) ||
+      !GetMonitorInfo(MonitorFromRect(&frame, MONITOR_DEFAULTTONEAREST), &info)) {
+    return TRUE;
+  }
+  RECT to = Within(frame, info.rcWork);
+  if (!SetWindowPos(hwnd, nullptr, to.left + window.left - frame.left, to.top + window.top - frame.top, 0, 0,
+                    kMoveFlags)) {
+    Wh_Log(L"SetWindowPos(%p) failed: %lu", hwnd, GetLastError());
+  }
+  return TRUE;
+}
+
 void OnAction(WPARAM action) {
   if (g_settings.hotkeys[action].modifiers & (MOD_WIN | MOD_ALT)) SendMaskKey();
   if (action == kReleaseAllAction) {
     for (Docked& d : g_docked) Release(d);
+    EnumWindows(RescueIfOffScreen, 0);
   } else if (action == kReleaseAction) {
     if (Docked* d = FindOwning(GetForegroundWindow())) Release(*d);
   } else {
