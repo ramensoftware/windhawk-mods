@@ -28,7 +28,8 @@ survives Explorer restarts.
 
 ### Features
 - **Real-time monitoring:** CPU load, RAM usage, GPU usage & temperature, CPU temperature, disk R/W/total speed, and active network speed (selectable bits or bytes per second).
-- **Temperature sources:** CPU/GPU temperatures from NVIDIA NVAPI, AMD ADL, LibreHardwareMonitor (WMI on older versions, or its local web server on 0.9.5+, port configurable), or Windows PDH thermal counters. LibreHardwareMonitor's web server is only queried at `127.0.0.1` and only while a temperature display is enabled.
+- **Temperature sources:** CPU/GPU temperatures from NVIDIA NVAPI, AMD ADL, LibreHardwareMonitor, or Windows PDH thermal counters.
+- **LibreHardwareMonitor web server (temperature fallback):** when a temperature display is enabled and no other source provides a value, the mod sends an HTTP `GET /metrics` request to `127.0.0.1` on the configured port (default 8085): every 3 seconds while temperatures are returned, every 30 seconds otherwise. No other host is contacted and no data is sent. Set the port to 0 to turn this off.
 - **Temperature units:** Choose between Celsius (°C) and Fahrenheit (°F).
 - **Windows 10 & 11 look:** blends with the taskbar, configurable corner style, custom/auto background, border, and metric colors with full RGBA / HEX opacity support.
 - **Configurable sizes & font:** customize font size, widget min/max width, widget height, stationary width mode, border thickness, and mini-graph popup dimensions.
@@ -49,6 +50,7 @@ survives Explorer restarts.
 - Only the primary taskbar is supported (no secondary monitors).
 - Network speed is the sum of all active hardware adapters.
 - CPU temperature on Windows without a kernel driver relies on LibreHardwareMonitor/OpenHardwareMonitor WMI if running, LibreHardwareMonitor 0.9.5+ with its Remote Web Server enabled, or Windows PDH Thermal Zone counters (which on some desktops report a motherboard/ambient sensor or a static value); displays `N/A` if no sensor is exposed.
+- The LibreHardwareMonitor web-server fallback expects its listening interface to be the default or `127.0.0.1`, with authentication disabled.
 */
 // ==/WindhawkModReadme==
 
@@ -1335,6 +1337,16 @@ public:
     void QueryTemps(int port, bool needCpu, bool needGpu, int& outCpuTempC, int& outGpuTempC) {
         if (port <= 0 || (!needCpu && !needGpu)) return;
 
+        if (port != m_lastPort) {
+            // Apply a port change immediately instead of waiting out the retry timer.
+            m_lastPort = port;
+            m_lastAttempt = 0;
+            m_lastSuccess = 0;
+            m_retryDelayMs = 3000;
+            m_cachedCpu = TEMP_UNAVAILABLE;
+            m_cachedGpu = TEMP_UNAVAILABLE;
+        }
+
         ULONGLONG now = GetTickCount64();
         if (m_lastAttempt != 0 && now - m_lastAttempt < m_retryDelayMs) {
             ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
@@ -1359,8 +1371,12 @@ public:
 
         m_retryDelayMs = 3000;
         ParseMetrics(body);
-        if (m_cachedCpu != TEMP_UNAVAILABLE || m_cachedGpu != TEMP_UNAVAILABLE) {
+        bool gotTemp = (m_cachedCpu != TEMP_UNAVAILABLE || m_cachedGpu != TEMP_UNAVAILABLE);
+        if (gotTemp) {
             m_lastSuccess = now;
+        } else {
+            // The server is up but isn't returning LHM temperatures; don't poll it every 3 s.
+            m_retryDelayMs = 30000;
         }
         ApplyCached(needCpu, needGpu, outCpuTempC, outGpuTempC, now);
     }
@@ -1412,7 +1428,7 @@ private:
         // probe the port with a short timeout before handing off to WinHTTP.
         if (!PortAccepts(port)) return false;
 
-        HINTERNET hSession = WinHttpOpen(L"TaskbarLiveHUD/1.2.5", WINHTTP_ACCESS_TYPE_NO_PROXY,
+        HINTERNET hSession = WinHttpOpen(L"TaskbarLiveHUD/" WH_MOD_VERSION, WINHTTP_ACCESS_TYPE_NO_PROXY,
                                          WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
         if (!hSession) return false;
         WinHttpSetTimeouts(hSession, 100, 100, 300, 300);
@@ -1430,23 +1446,31 @@ private:
                     WinHttpReceiveResponse(hRequest, NULL) &&
                     WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                         WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize,
-                                        WINHTTP_NO_HEADER_INDEX) &&
-                    status == 200) {
-                    ok = true;
-                    DWORD avail = 0;
-                    while (ok && WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
-                        if (out.size() + avail > 1024 * 1024) {
-                            ok = false;
-                            break;
+                                        WINHTTP_NO_HEADER_INDEX)) {
+                    if (status == 200) {
+                        ok = true;
+                        DWORD avail = 0;
+                        while (ok && WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
+                            if (out.size() + avail > 1024 * 1024) {
+                                ok = false;
+                                break;
+                            }
+                            size_t oldSize = out.size();
+                            out.resize(oldSize + avail);
+                            DWORD read = 0;
+                            if (!WinHttpReadData(hRequest, &out[oldSize], avail, &read) || read == 0) {
+                                ok = false;
+                                break;
+                            }
+                            out.resize(oldSize + read);
                         }
-                        size_t oldSize = out.size();
-                        out.resize(oldSize + avail);
-                        DWORD read = 0;
-                        if (!WinHttpReadData(hRequest, &out[oldSize], avail, &read) || read == 0) {
-                            ok = false;
-                            break;
+                    } else {
+                        static ULONGLONG lastStatusLog = 0;
+                        ULONGLONG now = GetTickCount64();
+                        if (lastStatusLog == 0 || now - lastStatusLog >= 300000) {
+                            lastStatusLog = now;
+                            Wh_Log(L"LibreHardwareMonitor web server on port %d returned HTTP %u", port, status);
                         }
-                        out.resize(oldSize + read);
                     }
                 }
                 WinHttpCloseHandle(hRequest);
@@ -1549,6 +1573,7 @@ private:
     ULONGLONG m_lastAttempt = 0;
     ULONGLONG m_lastSuccess = 0;
     DWORD m_retryDelayMs = 3000;
+    int m_lastPort = -1;
     int m_cachedCpu = TEMP_UNAVAILABLE;
     int m_cachedGpu = TEMP_UNAVAILABLE;
 };
