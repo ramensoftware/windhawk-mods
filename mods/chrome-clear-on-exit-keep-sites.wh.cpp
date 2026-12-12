@@ -1,10 +1,10 @@
 // ==WindhawkMod==
 // @id              chrome-clear-on-exit-keep-sites
 // @name            Chrome clear on exit with keep sites
-// @description     Clears Chrome browsing data on exit while keeping selected website logins.
-// @version         0.4.1
-// @author          haniobaid
-// @github          https://github.com/haniobaid
+// @description     Clear Chrome browsing data on exit while keeping cookies for the sites you choose.
+// @version         0.5
+// @author          hyobd
+// @github          https://github.com/hyobd
 // @include         chrome.exe
 // @compilerOptions -ladvapi32 -lshell32 -lole32 -luserenv
 // @license         MIT
@@ -14,82 +14,95 @@
 /*
 # Chrome clear on exit with keep sites
 
-Clear Chrome's browsing data when its last window closes normally, while keeping
-login cookies and ordinary site storage for domains you choose. Chrome performs
-the deletion. The mod supplies its settings through Chrome's native policy reader.
+Clear Chrome's browsing data when you close all its windows normally, while keeping cookies and website storage for the sites you choose. These are the data that help a website remember your sign-in and preferences.
 
-**Cleanup is off by default.** Review the keep list, then turn on **Enable automatic
-cleanup** in the mod's Settings tab. The list starts empty: enabling cleanup with
-no exceptions signs you out of most websites. Deleted data cannot be recovered.
-Enter domains such as `example.com`; subdomains are included. Full HTTP/HTTPS URLs
-are accepted, with their paths and ports ignored. Use ASCII/punycode domain names.
+**Cleanup starts off, and the keep list starts empty.** Add the sites you want to keep before turning cleanup on. An empty list can leave you signed out of most websites. Deleted browsing data cannot be recovered.
 
-## Check your configuration
+## What gets cleared?
 
-Restart Chrome after installing the mod. At `chrome://policy`, select **Reload
-policies** and check these three entries:
+| Data | What the mod asks Chrome to do |
+| --- | --- |
+| Browsing history, download history, cached images and files, autofill, website settings and permissions, and data from older Chrome apps | Clear these for all time, including for sites on your keep list. |
+| Cookies and normal website storage | Keep these for listed sites and their subdomains. Treat other sites' data as temporary for the browsing session. |
+| Downloaded files, bookmarks, and saved passwords | Leave these out of the cleanup. |
 
-- `ClearBrowsingDataOnExitList`: browsing history, download history, cached images
-  and files, autofill, site settings, and hosted-app data, for all time.
-- `DefaultCookiesSetting`: `4`, making ordinary site storage session-only.
-- `CookiesAllowedForUrls`: your keep list, preserving cookies and ordinary storage.
+Keeping a site's cookies does not guarantee that you will stay signed in. The website can still expire your session or ask you to sign in again.
 
-The keep list does not preserve history, cache, permissions, or legacy hosted-app
-storage. Downloaded files, bookmarks, and saved passwords are not selected for
-deletion. Websites can still expire their own sessions or require a new login.
+## Settings
 
-Chrome already exposes the cookie/storage controls at
-`chrome://settings/content/siteData`. This mod sets those controls and their
-**Allowed to save data on your device** exceptions from one Windhawk keep list,
-and adds the broader exit cleanup policy which has no equivalent Chrome setting.
-Another clearing extension or an existing Chrome cleanup rule can still remove
-the data you intended to keep.
+### Enable automatic cleanup
 
-## Changes and removal
+**Default: Off**
 
-After changing settings, use **Reload policies** to verify the result. The mod
-also requests a refresh when it has observed Chrome registering its policy events.
-Chrome processes these requests asynchronously; the mod cannot acknowledge when
-Chrome has finished applying them.
+Turn this on after reviewing your keep list. Chrome will then use the cleanup rules above when its last window closes normally.
 
-To stop cleanup, turn the setting off or disable the mod, then **Reload policies
-before closing Chrome** and confirm that the supplied entries have disappeared.
-Chrome can otherwise retain its cached policies for the remainder of that session.
-The next Chrome start with the mod disabled receives no policies from this mod.
-No administrator prompt, PowerShell helper, or policy-removal permission is needed.
+To turn it off while Chrome is open, follow **Stopping cleanup** below.
 
-The mod runs only in Chrome's browser process and does not change its real policy
-registry keys or profile files. It uses private temporary storage within
-Windhawk's mod storage while cleanup is enabled. Inactive files can remain after
-Chrome exits; a later enabled start attempts to remove verified leftovers when
-they are no longer in use. These files are never reused as configuration or
-needed for backup.
+### Keep signed in on these sites
 
-## Scope and limitations
+**Default: Empty**
 
-- Applies to all profiles in each Chrome browser process that loads the mod.
-  Chrome must be allowed to load Windhawk mods.
-- Intended for personal installations. Conflicting existing local Chrome policies
-  prevent injection; they are never replaced. Chrome's normal cloud-policy
-  precedence still applies. Check Windhawk's mod log if the entries do not appear.
-- If a policy view cannot be prepared, Chrome uses its genuine policies for that
-  load. The mod logs the reason; check the policy page to confirm cleanup is active.
-  If private storage could not be initialized, save the mod's settings again to
-  retry. Once storage is ready, reloading Chrome policies retries a failed read.
-- Chrome can show **Managed by your organization** while these policies are active.
-  Chrome also disables synchronization of affected data categories.
-- Normal last-window close is the supported cleanup path. Crashes, forced
-  termination, Windows shutdown, and some restart/quit paths can
-  prevent completion or defer selective site-data deletion until the next start.
-- Disabling the mod cannot restore browsing data Chrome has already deleted.
+Enter one domain per row, such as `example.com`. This also includes its subdomains, such as `accounts.example.com` and `shop.example.com`.
 
-Back up the source and your Windhawk settings to reproduce the configuration on a
-fresh Windows installation. The source's defaults do not contain your saved list.
+- Add a row to keep another site's cookies and storage; remove a row to stop keeping it.
+- You can use up to **256 rows**. Blank rows are ignored and duplicate domains are combined.
+- A full HTTP/HTTPS address also works: `https://example.com/account` becomes `example.com`. The path and any valid port are ignored.
+- Entering only `accounts.example.com` does not include the rest of `example.com`.
+- Use ASCII domains or the punycode form (`xn--...`) of international names. IP addresses and `localhost` are not supported.
+
+**Example:** Enter `example.com` and `example.org` in separate rows. The illustration below shows this setup with cleanup enabled.
+
+![Settings example showing automatic cleanup enabled and example.com and example.org in the keep list](https://raw.githubusercontent.com/hyobd/windhawk-mods/e671c2da84a3e717ea002ffda9210c35fdf9404e/images/chrome-clear-on-exit-keep-sites/v0.5/settings-example.png)
+
+## Set it up and optionally check the result
+
+1. In Windhawk, fill in your keep list, enable cleanup, and save. Restart Chrome after installing the mod.
+2. Optionally open `chrome://policy`, select **Reload policies**, and check that these three entries show **OK**.
+
+| Policy | What you should see |
+| --- | --- |
+| `ClearBrowsingDataOnExitList` | The six cleanup categories: browsing history, download history, cached images and files, autofill, site settings, and hosted-app data. |
+| `DefaultCookiesSetting` | `4`, making cookies and website storage temporary by default. |
+| `CookiesAllowedForUrls` | Your chosen domains, displayed as patterns such as `[*.]example.com`. The prefix includes subdomains. |
+
+![Chrome policy page showing the three cleanup policies with OK status](https://raw.githubusercontent.com/hyobd/windhawk-mods/e671c2da84a3e717ea002ffda9210c35fdf9404e/images/chrome-clear-on-exit-keep-sites/v0.5/chrome-policy-screenshot.webp)
+
+After changing either setting, save and reload policies again. The mod requests a refresh when it can, but Chrome applies changes in the background; this page lets you check what has actually taken effect.
+
+## Stopping cleanup
+
+Turn off **Enable automatic cleanup**, save, then **reload policies before closing Chrome**. Check that this mod's three entries have disappeared.
+
+Also do this when disabling the mod itself in Windhawk: Chrome may otherwise keep using its old rules for that session. On its next start with the mod disabled, Chrome receives none of these rules from the mod.
+
+Turning cleanup off cannot restore data that has already been deleted.
+
+## Useful to know
+
+- **Profiles:** The rules cover all profiles in each Chrome browser process that loads the mod. Chrome must be allowed to load Windhawk mods.
+- **Unexpected exits:** A crash, forced close, Windows shutdown, or some restart/quit paths can interrupt cleanup or postpone removal of some site data until the next start.
+- **Other rules:** This mod is designed for personal installations. Existing local policies can prevent its rules from loading, and company or cloud policies may take priority. Existing policies are never overwritten. Other cleanup tools can still delete data you chose to keep.
+- **Chrome messages:** Chrome may show **Managed by your organization** because these policies are active. It also disables synchronization of affected data categories.
+- **Chrome's own settings:** Cookie/storage controls already exist at `chrome://settings/content/siteData`. This mod manages their exceptions from one keep list and adds broader cleanup on exit.
+
+## If something is not working
+
+Check Windhawk's mod log. An invalid site entry or an existing policy conflict may explain missing entries. Correct the problem, save, and reload policies.
+
+If temporary storage could not be prepared, save the settings again or toggle cleanup off and on. Once storage is ready, **Reload policies** can retry a failed read. If the mod cannot supply its rules, Chrome reads its existing policies.
+
+## How it works and backups
+
+Chrome performs the cleanup. The mod does not write Chrome's real policy registry keys or directly edit its profile files, and it needs no administrator prompt or PowerShell helper.
+
+Private temporary files stay in Windhawk's mod storage. A later enabled start attempts to remove verified leftovers that are no longer in use. They are not reused as settings and need no backup.
+
+To keep your setup for a new Windows installation, back up the mod source **and your Windhawk settings**. Your personal keep list is saved in the settings, not in the source's defaults.
 
 ## References
 
-- [Chrome exit cleanup policy](https://chromeenterprise.google/policies/clear-browsing-data-on-exit-list/)
-- [Chromium Windows policy loader](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/policy/core/common/policy_loader_win.cc)
+- [Chrome cleanup-on-exit policy](https://chromeenterprise.google/policies/clear-browsing-data-on-exit-list/)
+- [Chrome's Windows policy reader](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/policy/core/common/policy_loader_win.cc)
 - [Chromium registry policy conversion](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/policy/core/common/registry_dict.cc)
 - [Windows application hives](https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regloadappkeyw)
 */
