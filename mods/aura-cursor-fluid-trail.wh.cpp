@@ -14,7 +14,7 @@
 // @description:de-DE Fügt anpassbare Cursor-Spuren, Klickeffekte und einen eigenen animierten Neonzeiger hinzu.
 // @description:it-IT Aggiunge scie personalizzabili, effetti di clic e un puntatore neon animato originale.
 // @description:es-ES Añade rastros personalizables, efectos de clic y un puntero de neón animado original.
-// @version         2.11
+// @version         2.13
 // @license         MIT
 // @author          amix4all
 // @github          https://github.com/amix4all
@@ -26,7 +26,85 @@
 
 // ==WindhawkModSettings==
 /*
-- PrimaryColor: "#FF2396"
+- ColorPreset: custom
+  $name: Color Preset
+  $name:pt-PT: Paleta de cores
+  $name:pt-BR: Paleta de cores
+  $name:fr-FR: Palette de couleurs
+  $name:de-DE: Farbvorlage
+  $name:it-IT: Tavolozza colori
+  $name:es-ES: Paleta de colores
+  $description: Pick a ready-made neon palette, or choose Custom to use your own three colors below. Presets override the three color pickers without erasing the colors you saved.
+  $description:pt-PT: Escolhe uma paleta neon pronta, ou Personalizada para usares as tuas três cores abaixo. As paletas substituem os três seletores sem apagar as cores que guardaste.
+  $description:pt-BR: Escolha uma paleta neon pronta, ou Personalizada para usar suas três cores abaixo. As paletas substituem os três seletores sem apagar as cores que você salvou.
+  $description:fr-FR: Choisissez une palette néon prête à l'emploi, ou Personnalisée pour utiliser vos trois couleurs ci-dessous. Les palettes remplacent les trois sélecteurs sans effacer vos couleurs enregistrées.
+  $description:de-DE: Wähle eine fertige Neon-Palette oder Benutzerdefiniert, um die drei Farben unten zu verwenden. Vorlagen ersetzen die drei Farbwähler, ohne deine gespeicherten Farben zu löschen.
+  $description:it-IT: Scegli una tavolozza neon pronta, oppure Personalizzata per usare i tre colori qui sotto. Le tavolozze sostituiscono i tre selettori senza cancellare i colori salvati.
+  $description:es-ES: Elige una paleta neón lista para usar, o Personalizada para usar tus tres colores de abajo. Las paletas sustituyen los tres selectores sin borrar los colores guardados.
+  $options:
+  - custom: Custom (colors below)
+  - darkwave: Darkwave Neon
+  - synthwave: Synthwave Sunset
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurora
+  - fire: Neon Fire
+  - ice: Ghost Ice
+  $options:pt-PT:
+  - custom: Personalizada (cores abaixo)
+  - darkwave: Neon Darkwave
+  - synthwave: Synthwave pôr do sol
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurora
+  - fire: Fogo neon
+  - ice: Gelo fantasma
+  $options:pt-BR:
+  - custom: Personalizada (cores abaixo)
+  - darkwave: Neon Darkwave
+  - synthwave: Synthwave pôr do sol
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurora
+  - fire: Fogo neon
+  - ice: Gelo fantasma
+  $options:fr-FR:
+  - custom: Personnalisée (couleurs ci-dessous)
+  - darkwave: Néon Darkwave
+  - synthwave: Synthwave coucher de soleil
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurore
+  - fire: Feu néon
+  - ice: Glace fantôme
+  $options:de-DE:
+  - custom: Benutzerdefiniert (Farben unten)
+  - darkwave: Darkwave-Neon
+  - synthwave: Synthwave-Sonnenuntergang
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurora
+  - fire: Neon-Feuer
+  - ice: Geister-Eis
+  $options:it-IT:
+  - custom: Personalizzata (colori sotto)
+  - darkwave: Neon Darkwave
+  - synthwave: Synthwave tramonto
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurora
+  - fire: Fuoco neon
+  - ice: Ghiaccio spettrale
+  $options:es-ES:
+  - custom: Personalizada (colores abajo)
+  - darkwave: Neón Darkwave
+  - synthwave: Synthwave atardecer
+  - cyberpunk: Cyberpunk
+  - vaporwave: Vaporwave
+  - aurora: Aurora
+  - fire: Fuego neón
+  - ice: Hielo fantasma
+- PrimaryColor: "#FF2BD6"
   $name: Primary Color
   $name:pt-PT: Cor principal
   $name:pt-BR: Cor principal
@@ -42,7 +120,7 @@
   $description:it-IT: Imposta il colore più luminoso della scia.
   $description:es-ES: Define el color más brillante del rastro.
   #! $format: colorRgb
-- SecondaryColor: "#822DFF"
+- SecondaryColor: "#7B2FFF"
   $name: Secondary Color
   $name:pt-PT: Cor secundária
   $name:pt-BR: Cor secundária
@@ -58,7 +136,7 @@
   $description:it-IT: Imposta il colore secondario usato nelle curve e nel bagliore esterno.
   $description:es-ES: Define el color secundario usado en las curvas y el resplandor exterior.
   #! $format: colorRgb
-- TertiaryColor: "#FF40BF"
+- TertiaryColor: "#00E5FF"
   $name: Tertiary Color
   $name:pt-PT: Cor terciária
   $name:pt-BR: Cor terciária
@@ -639,6 +717,49 @@
   - galaxy: Contorno + degradé rotativo
   - orbital: Orbital (partículas em órbita)
   - pulse: Pulse (anéis de energia expansivos)
+- PointerFill: clear
+  $name: Pointer Fill
+  $name:pt-PT: Preenchimento do ponteiro
+  $name:pt-BR: Preenchimento do ponteiro
+  $name:fr-FR: Remplissage du pointeur
+  $name:de-DE: Zeigerfüllung
+  $name:it-IT: Riempimento del puntatore
+  $name:es-ES: Relleno del puntero
+  $description: Fill inside the pointer when "Outline + rotating gradient" is active. Transparent keeps the pointer see-through like all the other designs.
+  $description:pt-PT: Preenchimento interior do ponteiro quando "Contorno + degradé rotativo" está ativo. Transparente mantém o ponteiro translúcido como os outros designs.
+  $description:pt-BR: Preenchimento interno do ponteiro quando "Contorno + degradé rotativo" está ativo. Transparente mantém o ponteiro translúcido como os outros designs.
+  $description:fr-FR: Remplissage intérieur du pointeur quand "Contour + dégradé rotatif" est actif. Transparent garde le pointeur translucide comme les autres designs.
+  $description:de-DE: Füllung im Inneren des Zeigers, wenn "Kontur + rotierender Verlauf" aktiv ist. Transparent lässt den Zeiger wie alle anderen Designs durchsichtig.
+  $description:it-IT: Riempimento interno del puntatore quando "Contorno + sfumatura rotante" è attivo. Trasparente mantiene il puntatore semitrasparente come gli altri design.
+  $description:es-ES: Relleno interior del puntero cuando "Contorno + degradado rotativo" está activo. Transparente mantiene el puntero translúcido como los demás diseños.
+  $options:
+  - clear: Transparent
+  - tint: Soft color tint
+  - dark: Dark glass
+  $options:pt-PT:
+  - clear: Transparente
+  - tint: Tom de cor suave
+  - dark: Vidro escuro
+  $options:pt-BR:
+  - clear: Transparente
+  - tint: Tom de cor suave
+  - dark: Vidro escuro
+  $options:fr-FR:
+  - clear: Transparent
+  - tint: Teinte douce
+  - dark: Verre sombre
+  $options:de-DE:
+  - clear: Transparent
+  - tint: Sanfte Farbtönung
+  - dark: Dunkles Glas
+  $options:it-IT:
+  - clear: Trasparente
+  - tint: Tinta leggera
+  - dark: Vetro scuro
+  $options:es-ES:
+  - clear: Transparente
+  - tint: Tinte suave
+  - dark: Cristal oscuro
 - CursorSize: 100
   $name: Animated Pointer Size
   $name:pt-PT: Tamanho do ponteiro animado
@@ -656,6 +777,36 @@
   $description: How fast the colors rotate around the pointer (0 = frozen, 100 = default, 300 = fast).
   $description:pt-PT: Velocidade a que as cores rodam à volta do ponteiro (0 = parado, 100 = normal, 300 = rápido).
   $description:pt-BR: Velocidade a que as cores rodam à volta do ponteiro (0 = parado, 100 = normal, 300 = rápido).
+- NativeCursorOnPreviews: true
+  $name: Native Cursor on Taskbar Previews
+  $name:pt-PT: Cursor nativo nas pré-visualizações da barra de tarefas
+  $name:pt-BR: Cursor nativo nas pré-visualizações da barra de tarefas
+  $name:fr-FR: Curseur natif sur les aperçus de la barre des tâches
+  $name:de-DE: Standardcursor bei Taskleisten-Vorschauen
+  $name:it-IT: Cursore nativo sulle anteprime della barra delle applicazioni
+  $name:es-ES: Cursor nativo en las vistas previas de la barra de tareas
+  $description: Shows the regular Windows cursor while hovering taskbar and Alt+Tab previews, so the pointer never disappears there. The animated pointer returns as soon as you leave the preview.
+  $description:pt-PT: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização.
+  $description:pt-BR: Mostra o cursor normal do Windows ao passar sobre as pré-visualizações da barra de tarefas e do Alt+Tab, para que o ponteiro nunca desapareça. O ponteiro animado volta ao sair da pré-visualização.
+  $description:fr-FR: Affiche le curseur Windows normal au survol des aperçus de la barre des tâches et d'Alt+Tab, pour que le pointeur ne disparaisse jamais. Le pointeur animé revient dès que vous quittez l'aperçu.
+  $description:de-DE: Zeigt den normalen Windows-Cursor über Vorschauen der Taskleiste und von Alt+Tab, damit der Zeiger dort nie verschwindet. Der animierte Zeiger kehrt zurück, sobald die Vorschau verlassen wird.
+  $description:it-IT: Mostra il cursore normale di Windows sopra le anteprime della barra delle applicazioni e di Alt+Tab, così il puntatore non scompare mai. Il puntatore animato torna appena esci dall'anteprima.
+  $description:es-ES: Muestra el cursor normal de Windows sobre las vistas previas de la barra de tareas y de Alt+Tab, para que el puntero nunca desaparezca. El puntero animado vuelve al salir de la vista previa.
+- PauseInFullscreen: true
+  $name: Pause in Fullscreen Apps and Games
+  $name:pt-PT: Pausar em jogos e aplicações em ecrã inteiro
+  $name:pt-BR: Pausar em jogos e aplicativos em tela cheia
+  $name:fr-FR: Pause dans les jeux et applications plein écran
+  $name:de-DE: Bei Vollbild-Apps und Spielen pausieren
+  $name:it-IT: Pausa nelle app e nei giochi a schermo intero
+  $name:es-ES: Pausar en juegos y apps a pantalla completa
+  $description: Hides trails and effects and gives the normal Windows cursor back while a fullscreen game or presentation is running. Saves performance and avoids conflicts with games.
+  $description:pt-PT: Oculta rastos e efeitos e devolve o cursor normal do Windows enquanto um jogo ou apresentação em ecrã inteiro está a decorrer. Poupa desempenho e evita conflitos com jogos.
+  $description:pt-BR: Oculta rastros e efeitos e devolve o cursor normal do Windows enquanto um jogo ou apresentação em tela cheia está em execução. Economiza desempenho e evita conflitos com jogos.
+  $description:fr-FR: Masque les traînées et effets et rend le curseur Windows normal pendant un jeu ou une présentation en plein écran. Économise des ressources et évite les conflits avec les jeux.
+  $description:de-DE: Blendet Spuren und Effekte aus und gibt den normalen Windows-Cursor zurück, solange ein Vollbildspiel oder eine Präsentation läuft. Spart Leistung und vermeidet Konflikte mit Spielen.
+  $description:it-IT: Nasconde scie ed effetti e restituisce il cursore normale di Windows mentre è in esecuzione un gioco o una presentazione a schermo intero. Risparmia prestazioni ed evita conflitti con i giochi.
+  $description:es-ES: Oculta rastros y efectos y devuelve el cursor normal de Windows mientras se ejecuta un juego o una presentación a pantalla completa. Ahorra rendimiento y evita conflictos con los juegos.
 */
 // ==/WindhawkModSettings==
 
@@ -684,8 +835,9 @@ loaded.
 The Galaxy design (default) keeps animated, role-specific pointer shapes:
 comet sweeps, spinners, breathing crosshairs, nudging resize arrows and more.
 The optional "Outline + rotating gradient" supplement adds a hollow neon
-contour, dark glass fill and flowing gradient made from your three selected
-colors. The Classic design keeps the original Aura treatment. Orbital adds
+contour and flowing gradient made from your three selected colors. The
+pointer stays transparent by default; "Pointer Fill" can add a soft tint or
+the old dark glass. The Classic design keeps the original Aura treatment. Orbital adds
 moving particles around either design, while Pulse draws expanding energy
 rings.
 
@@ -700,6 +852,16 @@ The mod runs inside the shell's Explorer process and uses a higher shell window
 band when Windows permits it, so the pointer can appear above the Start menu.
 It falls back to a normal topmost overlay if that band is unavailable. If the
 tray icon does not appear, restart Explorer or sign out and back in.
+
+New in 2.13: Color Preset setting with ready-made neon palettes
+(Darkwave, Synthwave, Cyberpunk, Vaporwave, Aurora, Neon Fire, Ghost Ice);
+choose Custom to keep using your own three colors.
+
+New in 2.12: darkwave neon default colors (magenta, ultraviolet, cyan); the
+outlined pointer is transparent again (new "Pointer Fill" setting); the normal
+Windows cursor is shown over taskbar and Alt+Tab previews so the pointer no
+longer vanishes there; trails pause automatically in fullscreen games and
+presentations.
 
 ## Português (Portugal)
 
@@ -741,6 +903,16 @@ Iniciar. Se essa banda não estiver disponível, recorre a uma sobreposição
 normal sempre no topo. Se o ícone não aparecer, reinicia o Explorer ou termina
 e inicia sessão.
 
+Novo na 2.13: opção "Paleta de cores" com paletas neon prontas (Darkwave,
+Synthwave, Cyberpunk, Vaporwave, Aurora, Fogo neon, Gelo fantasma); escolhe
+Personalizada para continuares a usar as tuas três cores.
+
+Novo na 2.12: cores predefinidas neon darkwave (magenta, ultravioleta, ciano);
+o ponteiro com contorno volta a ser transparente (nova opção "Preenchimento do
+ponteiro"); o cursor normal do Windows aparece nas pré-visualizações da barra de
+tarefas e do Alt+Tab, por isso o ponteiro deixa de desaparecer; os efeitos
+pausam automaticamente em jogos e apresentações em ecrã inteiro.
+
 ## Português (Brasil)
 
 # Aura Cursor - Rastros e Efeitos de Clique
@@ -758,7 +930,8 @@ indicador ocupado, barra de texto, mira de precisão, setas de movimento
 e redimensionamento, símbolo de indisponível, seleção de ícones e mão de link.
 O design Galaxy (padrão) mantém formas animadas específicas para cada função.
 O complemento opcional "Contorno + gradiente rotativo" adiciona um contorno neon
-oco, preenchimento vidro escuro e um gradiente com as três cores selecionadas.
+oco e um gradiente com as três cores selecionadas. O ponteiro fica transparente
+por padrão; o "Preenchimento do ponteiro" permite um tom suave ou o vidro escuro.
 Orbital adiciona partículas ao redor de ambos os designs, e Pulse desenha anéis
 de energia expansivos.
 
@@ -766,6 +939,16 @@ Use o ícone da bandeja para pausar ou retomar os efeitos, ou abra o menu de
 contexto e escolha Sair para fechar o mod. O mod é executado no processo Explorer
 da área de trabalho e usa uma faixa de janela superior quando o Windows permite,
 para mostrar o ponteiro acima do menu Iniciar.
+
+Novo na 2.13: opção "Paleta de cores" com paletas neon prontas (Darkwave,
+Synthwave, Cyberpunk, Vaporwave, Aurora, Fogo neon, Gelo fantasma); escolha
+Personalizada para continuar usando suas três cores.
+
+Novo na 2.12: cores predefinidas neon darkwave (magenta, ultravioleta, ciano);
+o ponteiro com contorno volta a ser transparente (nova opção "Preenchimento do
+ponteiro"); o cursor normal do Windows aparece nas pré-visualizações da barra de
+tarefas e do Alt+Tab, por isso o ponteiro deixa de sumir; os efeitos
+pausam automaticamente em jogos e apresentações em tela cheia.
 
 ## Français
 
@@ -799,6 +982,14 @@ Le mod s'exécute dans Explorer afin de créer une superposition sur tout le
 bureau. Si l'icône n'apparaît pas, redémarrez Explorer ou fermez puis rouvrez
 votre session.
 
+Nouveautés 2.13 : option « Palette de couleurs » avec des palettes néon prêtes
+à l'emploi ; choisissez Personnalisée pour garder vos trois couleurs.
+
+Nouveautés 2.12 : couleurs néon darkwave par défaut ; le pointeur à contour est
+de nouveau transparent (option « Remplissage du pointeur ») ; le curseur Windows
+normal s'affiche sur les aperçus de la barre des tâches et d'Alt+Tab ; pause
+automatique en plein écran.
+
 ## Deutsch
 
 # Aura Cursor - Cursor-Spuren und Klickeffekte
@@ -828,6 +1019,13 @@ https://github.com/sebastianheder01/Galaxy-Cursor
 
 Das Mod läuft in Explorer, um ein Desktop-weites Overlay zu erstellen. Wenn das
 Symbol nicht erscheint, starte Explorer oder melde dich ab und wieder an.
+
+Neu in 2.13: Option "Farbvorlage" mit fertigen Neon-Paletten; mit
+Benutzerdefiniert bleiben deine drei Farben erhalten.
+
+Neu in 2.12: Darkwave-Neon-Standardfarben; der Zeiger mit Kontur ist wieder
+transparent (Option "Zeigerfüllung"); über Vorschauen der Taskleiste und von
+Alt+Tab erscheint der normale Windows-Cursor; automatische Pause im Vollbild.
 
 ## Italiano
 
@@ -859,6 +1057,14 @@ Apri il menu contestuale dell'icona e scegli Esci per chiudere la mod.
 La mod viene eseguita in Explorer per creare una sovrapposizione su tutto il
 desktop. Se l'icona non appare, riavvia Explorer oppure esci e accedi di nuovo.
 
+Novità 2.13: opzione "Tavolozza colori" con tavolozze neon pronte; con
+Personalizzata mantieni i tuoi tre colori.
+
+Novità 2.12: colori neon darkwave predefiniti; il puntatore con contorno è di
+nuovo trasparente (opzione "Riempimento del puntatore"); il cursore normale di
+Windows appare sulle anteprime della barra e di Alt+Tab; pausa automatica a
+schermo intero.
+
 ## Español
 
 # Aura Cursor - Rastros y efectos de clic
@@ -888,6 +1094,14 @@ su menú contextual y elige Salir para cerrar el mod.
 
 El mod se ejecuta en Explorer para crear una superposición en todo el escritorio.
 Si el icono no aparece, reinicia Explorer o cierra y vuelve a iniciar sesión.
+
+Novedades 2.13: opción "Paleta de colores" con paletas neón listas; con
+Personalizada conservas tus tres colores.
+
+Novedades 2.12: colores neón darkwave por defecto; el puntero con contorno vuelve
+a ser transparente (opción "Relleno del puntero"); el cursor normal de Windows
+aparece en las vistas previas de la barra de tareas y de Alt+Tab; pausa
+automática a pantalla completa.
 */
 // ==/WindhawkModReadme==
 
@@ -945,6 +1159,12 @@ enum CursorDesign {
     kCursorDesignClassic,
 };
 
+enum PointerFill {
+    kPointerFillClear,
+    kPointerFillTint,
+    kPointerFillDark,
+};
+
 enum CursorAddon {
     kCursorAddonNone,
     kCursorAddonGalaxy,
@@ -977,9 +1197,10 @@ enum CursorRole {
 
 struct Color { BYTE r, g, b; };
 struct Settings {
-    Color primary{43, 76, 255};
-    Color secondary{184, 34, 255};
-    Color tertiary{255, 64, 191};
+    // Darkwave neon defaults: hot magenta, ultraviolet and electric cyan.
+    Color primary{255, 43, 214};
+    Color secondary{123, 47, 255};
+    Color tertiary{0, 229, 255};
     int trailStyle = kTrailNeon;
     int trailDensity = 100;
     int size = 100;
@@ -1001,6 +1222,10 @@ struct Settings {
     int cursorDesign = kCursorDesignGalaxy;
     int cursorAddon = kCursorAddonNone;
     int cursorSize = 100;
+    int pointerFill = kPointerFillClear;
+    int colorPreset = 0;  // 0 = custom colors
+    bool nativeCursorOnPreviews = true;
+    bool pauseInFullscreen = true;
 
     int colorSpeed = 100;
 };
@@ -1021,7 +1246,6 @@ constexpr UINT kSystemCursorSizeNesw = 32643;
 constexpr UINT kSystemCursorSizeWe = 32644;
 constexpr UINT kSystemCursorSizeNs = 32645;
 constexpr UINT kSystemCursorSizeAll = 32646;
-constexpr UINT kSystemCursorIcoCur = 32647;
 constexpr UINT kSystemCursorUnavailable = 32648;
 constexpr UINT kSystemCursorHand = 32649;
 constexpr UINT kSystemCursorAppStarting = 32650;
@@ -1044,12 +1268,6 @@ constexpr UINT kSystemCursorIds[] = {
     kSystemCursorAppStarting,
 };
 
-// Extra system cursors. Windows may refuse some, so SetCursorHook also hides
-// them when applications select them.
-constexpr UINT kOptionalSystemCursorIds[] = {
-    32651, 32631, 32671, 32672, kSystemCursorIcoCur
-};
-
 HWND g_overlay = nullptr;
 HANDLE g_workerThread = nullptr;
 HANDLE g_readyEvent = nullptr;
@@ -1065,6 +1283,12 @@ CursorRole g_cursorRole = kCursorUnknown;
 bool g_nativeCursorHidden = false;
 bool g_cursorVisible = false;
 HCURSOR g_hookTransparentCursor = nullptr;
+// Copies of the user's real system cursors, taken just before they are hidden,
+// so they can be handed back temporarily (taskbar previews, fullscreen games).
+std::array<HCURSOR, ARRAYSIZE(kSystemCursorIds)> g_savedSystemCursors{};
+bool g_nativeModeActive = false;     // real cursors are currently restored
+bool g_fullscreenPaused = false;     // effects paused for a fullscreen app
+DWORD g_nativeWantTick = 0;
 bool g_isExplorerProcess = false;
 bool g_isOverlayOwner = false;
 bool g_haveLastPoint = false;
@@ -1144,6 +1368,37 @@ int ParseCursorAddon(PCWSTR value) {
     return kCursorAddonNone;
 }
 
+constexpr PCWSTR kColorPresetNames[] = {
+    L"custom", L"darkwave", L"synthwave", L"cyberpunk",
+    L"vaporwave", L"aurora", L"fire", L"ice"
+};
+// {primary, secondary, tertiary} for every preset except "custom".
+constexpr Color kColorPresets[][3] = {
+    {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}},            // custom (unused)
+    {{255, 43, 214}, {123, 47, 255}, {0, 229, 255}},   // darkwave
+    {{255, 43, 214}, {255, 138, 0}, {0, 229, 255}},    // synthwave
+    {{252, 238, 10}, {255, 42, 109}, {5, 217, 232}},   // cyberpunk
+    {{255, 113, 206}, {185, 103, 255}, {1, 205, 254}}, // vaporwave
+    {{57, 255, 20}, {0, 229, 255}, {123, 47, 255}},    // aurora
+    {{255, 59, 48}, {255, 43, 214}, {255, 196, 0}},    // fire
+    {{224, 251, 255}, {0, 184, 255}, {123, 47, 255}},  // ice
+};
+
+int ParseColorPreset(PCWSTR value) {
+    for (size_t i = 0; value && i < ARRAYSIZE(kColorPresetNames); ++i) {
+        if (lstrcmpiW(value, kColorPresetNames[i]) == 0) return static_cast<int>(i);
+    }
+    return 0;
+}
+
+int ParsePointerFill(PCWSTR value) {
+    constexpr PCWSTR values[] = {L"clear", L"tint", L"dark"};
+    for (size_t i = 0; value && i < ARRAYSIZE(values); ++i) {
+        if (lstrcmpiW(value, values[i]) == 0) return static_cast<int>(i);
+    }
+    return kPointerFillClear;
+}
+
 int ParseClickEffect(PCWSTR value, int fallback = kClickEffectImpulse,
                      bool allowInherit = false) {
     if (allowInherit && value && lstrcmpiW(value, L"inherit") == 0) {
@@ -1185,29 +1440,117 @@ void InitializeCursorRoleHandles() {
     }};
 }
 
+bool IsShellCursorContextAtPoint(POINT point);
+
 CursorRole GetCurrentCursorRole() {
+    POINT cursorPoint{};
+    const bool haveCursorPoint = GetCursorPos(&cursorPoint);
+    const bool isShellCursorContext =
+        haveCursorPoint && IsShellCursorContextAtPoint(cursorPoint);
+
     CURSORINFO cursorInfo{};
     cursorInfo.cbSize = sizeof(cursorInfo);
     if (!GetCursorInfo(&cursorInfo)) {
-        g_cursorVisible = false;
-        return kCursorUnknown;
+        g_cursorVisible = isShellCursorContext;
+        return isShellCursorContext ? kCursorArrow : kCursorUnknown;
     }
 
     g_cursorVisible = (cursorInfo.flags & CURSOR_SHOWING) != 0;
-    if (!g_cursorVisible) {
-        return kCursorUnknown;
+    if (isShellCursorContext) {
+        g_cursorVisible = true;
+        return kCursorArrow;
     }
-
     if (g_hookTransparentCursor && cursorInfo.hCursor == g_hookTransparentCursor) {
+        g_cursorVisible = true;
         return g_cursorRole == kCursorUnknown ? kCursorArrow : g_cursorRole;
     }
 
     for (const CursorRoleHandle& entry : g_cursorRoleHandles) {
         if (entry.cursor && cursorInfo.hCursor == entry.cursor) {
+            g_cursorVisible = true;
             return entry.role;
         }
     }
+    if (!g_cursorVisible) {
+        return kCursorUnknown;
+    }
+
     return kCursorUnknown;
+}
+
+bool IsPreviewWindowClass(HWND window) {
+    WCHAR className[128]{};
+    if (!window || !GetClassNameW(window, className, ARRAYSIZE(className))) {
+        return false;
+    }
+    constexpr PCWSTR previewClasses[] = {
+        L"TaskListThumbnailWnd",
+        L"TaskListOverlayWnd",
+        L"TaskSwitcherWnd",
+        L"MultitaskingViewFrame",
+    };
+    for (PCWSTR previewClass : previewClasses) {
+        if (lstrcmpiW(className, previewClass) == 0) return true;
+    }
+    return false;
+}
+
+// True while the pointer is over a taskbar thumbnail or an Alt+Tab / Task View
+// preview. Those previews are drawn by Explorer above the cursor overlay, and
+// Windows Peek can hide the overlay entirely, so the pointer would vanish.
+bool IsPreviewContextAtPoint(POINT point) {
+    HWND window = WindowFromPoint(point);
+    if (!window) return false;
+    for (HWND current = window; current; current = GetParent(current)) {
+        if (IsPreviewWindowClass(current)) return true;
+    }
+    return IsPreviewWindowClass(GetAncestor(window, GA_ROOT));
+}
+
+bool IsShellCursorContextAtPoint(POINT point) {
+    HWND window = WindowFromPoint(point);
+    while (window) {
+        WCHAR className[128]{};
+        if (GetClassNameW(window, className, ARRAYSIZE(className)) &&
+            (lstrcmpiW(className, L"TaskListThumbnailWnd") == 0 ||
+             lstrcmpiW(className, L"TaskListOverlayWnd") == 0)) {
+            return true;
+        }
+        window = GetParent(window);
+    }
+
+    window = GetAncestor(WindowFromPoint(point), GA_ROOT);
+    DWORD processId = 0;
+    GetWindowThreadProcessId(window, &processId);
+    if (!processId) return false;
+
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE,
+                                 processId);
+    if (!process) return false;
+
+    WCHAR processPath[MAX_PATH]{};
+    DWORD processPathLength = ARRAYSIZE(processPath);
+    const BOOL queried = QueryFullProcessImageNameW(
+        process, 0, processPath, &processPathLength);
+    CloseHandle(process);
+    if (!queried) return false;
+
+    PCWSTR processName = processPath;
+    for (PCWSTR current = processPath; *current; ++current) {
+        if (*current == L'\\') processName = current + 1;
+    }
+    constexpr PCWSTR shellProcessNames[] = {
+        L"explorer.exe",
+        L"ShellExperienceHost.exe",
+        L"StartMenuExperienceHost.exe",
+        L"SearchHost.exe",
+        L"TextInputHost.exe",
+        L"ApplicationFrameHost.exe",
+    };
+    for (PCWSTR shellProcessName : shellProcessNames) {
+        if (lstrcmpiW(processName, shellProcessName) == 0) return true;
+    }
+    return false;
 }
 
 Settings ReadSettings() {
@@ -1221,6 +1564,14 @@ Settings ReadSettings() {
     Wh_FreeStringSetting(primary);
     Wh_FreeStringSetting(secondary);
     Wh_FreeStringSetting(tertiary);
+    PCWSTR colorPreset = Wh_GetStringSetting(L"ColorPreset");
+    settings.colorPreset = ParseColorPreset(colorPreset);
+    Wh_FreeStringSetting(colorPreset);
+    if (settings.colorPreset > 0) {
+        settings.primary = kColorPresets[settings.colorPreset][0];
+        settings.secondary = kColorPresets[settings.colorPreset][1];
+        settings.tertiary = kColorPresets[settings.colorPreset][2];
+    }
 
     PCWSTR trailStyle = Wh_GetStringSetting(L"TrailStyle");
     PCWSTR clickEffect = Wh_GetStringSetting(L"ClickEffect");
@@ -1266,6 +1617,12 @@ Settings ReadSettings() {
     PCWSTR cursorAddon = Wh_GetStringSetting(L"CursorAddon");
     settings.cursorAddon = ParseCursorAddon(cursorAddon);
     Wh_FreeStringSetting(cursorAddon);
+    PCWSTR pointerFill = Wh_GetStringSetting(L"PointerFill");
+    settings.pointerFill = ParsePointerFill(pointerFill);
+    Wh_FreeStringSetting(pointerFill);
+    settings.nativeCursorOnPreviews =
+        Wh_GetIntSetting(L"NativeCursorOnPreviews") != 0;
+    settings.pauseInFullscreen = Wh_GetIntSetting(L"PauseInFullscreen") != 0;
     settings.colorSpeed = std::clamp(Wh_GetIntSetting(L"ColorSpeed"), 0, 300);
     return settings;
 }
@@ -1285,8 +1642,47 @@ bool ReloadWindowsCursorScheme(bool overridden) {
     }
 
     g_nativeCursorHidden = false;
+    g_nativeModeActive = false;
     PostCursorRoleRefresh();
     return true;
+}
+
+HCURSOR CreateTransparentCursor();
+
+bool HideNativeSystemCursors() {
+    bool changed = false;
+    if (!g_nativeCursorHidden) {
+        // The scheme is intact right now: keep a private copy of every cursor.
+        for (size_t i = 0; i < g_savedSystemCursors.size(); ++i) {
+            if (g_savedSystemCursors[i]) {
+                DestroyCursor(g_savedSystemCursors[i]);
+                g_savedSystemCursors[i] = nullptr;
+            }
+            HCURSOR original = LoadCursorW(
+                nullptr, MAKEINTRESOURCEW(kSystemCursorIds[i]));
+            if (original) g_savedSystemCursors[i] = CopyCursor(original);
+        }
+    }
+    for (UINT cursorId : kSystemCursorIds) {
+        HCURSOR transparentCursor = CreateTransparentCursor();
+        if (!transparentCursor) {
+            Wh_Log(L"Failed to create transparent cursor for system cursor %u "
+                   L"(error %lu)", cursorId, GetLastError());
+            continue;
+        }
+        if (SetSystemCursor(transparentCursor, cursorId)) {
+            changed = true;
+        } else {
+            Wh_Log(L"Failed to hide system cursor %u (error %lu)",
+                   cursorId, GetLastError());
+            DestroyCursor(transparentCursor);
+        }
+    }
+    if (changed) {
+        g_nativeCursorHidden = true;
+        PostCursorRoleRefresh();
+    }
+    return changed;
 }
 
 HCURSOR CreateTransparentCursor() {
@@ -1297,6 +1693,29 @@ HCURSOR CreateTransparentCursor() {
     andMask.fill(0xFF);
     return CreateCursor(GetModuleHandleW(nullptr), 0, 0, width, height,
                         andMask.data(), xorMask.data());
+}
+
+// Swaps between the user's real cursors and the invisible ones without
+// reloading the whole Windows cursor scheme (cheap, no flicker).
+void SetTemporaryNativeCursors(bool native) {
+    AcquireSRWLockExclusive(&g_cursorSchemeLock);
+    if (g_nativeCursorHidden) {
+        bool changed = false;
+        for (size_t i = 0; i < g_savedSystemCursors.size(); ++i) {
+            HCURSOR replacement = native
+                ? (g_savedSystemCursors[i] ? CopyCursor(g_savedSystemCursors[i])
+                                           : nullptr)
+                : CreateTransparentCursor();
+            if (!replacement) continue;
+            if (SetSystemCursor(replacement, kSystemCursorIds[i])) {
+                changed = true;
+            } else {
+                DestroyCursor(replacement);
+            }
+        }
+        if (changed) PostCursorRoleRefresh();
+    }
+    ReleaseSRWLockExclusive(&g_cursorSchemeLock);
 }
 
 using SetCursor_t = decltype(&SetCursor);
@@ -1389,6 +1808,7 @@ bool ApplyCustomPointer(const Settings& settings) {
         return true;
     }
     if (SetCursor_original && g_hookTransparentCursor) {
+        HideNativeSystemCursors();
         SetCursor_original(g_hookTransparentCursor);
     }
     PostCursorRoleRefresh();
@@ -2046,11 +2466,18 @@ void DrawCursorStateGalaxy(std::uint32_t* pixels, int width, int height,
             float B = static_cast<float>(dst & 0xff);
 
             if (rotatingGradient && !overlayOnly && f > 0.004f) {
-                const float fa = f * 0.93f;
-                R = R * (1.0f - fa) + 4.0f * fa;
-                G = G * (1.0f - fa) + 6.0f * fa;
-                B = B * (1.0f - fa) + 16.0f * fa;
-                A = A * (1.0f - fa) + 255.0f * fa;
+                if (settings.pointerFill == kPointerFillDark) {
+                    const float fa = f * 0.93f;
+                    R = R * (1.0f - fa) + 4.0f * fa;
+                    G = G * (1.0f - fa) + 6.0f * fa;
+                    B = B * (1.0f - fa) + 16.0f * fa;
+                    A = A * (1.0f - fa) + 255.0f * fa;
+                } else if (settings.pointerFill == kPointerFillTint) {
+                    // Faint premultiplied tint that still lets the screen show through.
+                    const float fa = f * 0.14f;
+                    R += pal.r * fa; G += pal.g * fa; B += pal.b * fa;
+                    A += 255.0f * fa;
+                }
             }
             if (gl > 0.004f) {  // additive neon glow
                 const float ga = std::min(1.0f, gl) * glowStrength;
@@ -2688,6 +3115,7 @@ void KeepOverlayAboveShell();
 void DrawTrail() {
     const Settings settings = SnapshotSettings();
     const bool drawCursorPointer = settings.useAnimatedCursors &&
+        !g_nativeModeActive &&
         g_cursorVisible && IsSupportedSystemCursorRole(g_cursorRole);
     if (g_trail.empty() && g_clickAnimations.empty() &&
         !drawCursorPointer) {
@@ -3101,6 +3529,7 @@ void ToggleEnabled() {
     const Settings settings = SnapshotSettings();
     if (g_enabled) {
         ApplyCustomPointer(settings);
+        g_nativeModeActive = false;
         if (settings.useAnimatedCursors) {
             SetCursorHookEnabled(true);
         }
@@ -3144,11 +3573,53 @@ void KeepOverlayAboveShell() {
     }
 }
 
+// Fullscreen D3D games, borderless fullscreen apps and presentations.
+bool IsFullscreenAppRunning() {
+    static DWORD lastCheck = 0;
+    static bool cached = false;
+    const DWORD now = GetTickCount();
+    if (lastCheck && now - lastCheck < 500) return cached;
+    lastCheck = now;
+    QUERY_USER_NOTIFICATION_STATE state{};
+    cached = SUCCEEDED(SHQueryUserNotificationState(&state)) &&
+             (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN ||
+              state == QUNS_PRESENTATION_MODE);
+    return cached;
+}
+
+// Decides whether the real Windows cursor must be visible right now (hovering
+// a taskbar / Alt+Tab preview, or a fullscreen app is running) and switches
+// the cursor scheme and the cross-process SetCursor hook accordingly.
+void UpdateNativeCursorMode(const Settings& settings, POINT point) {
+    g_fullscreenPaused =
+        g_enabled && settings.pauseInFullscreen && IsFullscreenAppRunning();
+    const bool overPreview = g_enabled && settings.useAnimatedCursors &&
+        settings.nativeCursorOnPreviews && IsPreviewContextAtPoint(point);
+    const bool wantNative = overPreview ||
+        (g_fullscreenPaused && settings.useAnimatedCursors);
+
+    const DWORD now = GetTickCount();
+    if (wantNative) g_nativeWantTick = now;
+    // Short linger on the way out so the cursor does not flicker at the edges.
+    const bool target = wantNative ||
+        (g_nativeModeActive && now - g_nativeWantTick < 250);
+    if (target == g_nativeModeActive) return;
+
+    g_nativeModeActive = target;
+    SetTemporaryNativeCursors(target);
+    SetCursorHookEnabled(!target && g_enabled && settings.useAnimatedCursors);
+}
+
 void Tick() {
     const Settings settings = SnapshotSettings();
     POINT point{};
     if (!GetCursorPos(&point)) return;
-    if (g_enabled && settings.useAnimatedCursors &&
+    UpdateNativeCursorMode(settings, point);
+    if (g_fullscreenPaused) {
+        g_trail.clear();
+        g_clickAnimations.clear();
+    }
+    if (g_enabled && settings.useAnimatedCursors && !g_nativeModeActive &&
         SetCursor_original && g_hookTransparentCursor) {
         SetCursor_original(g_hookTransparentCursor);
     }
@@ -3194,7 +3665,7 @@ void Tick() {
     g_rightWasDown = rightDown;
     g_middleWasDown = middleDown;
     auto addClickAnimation = [&](bool clicked, int configuredEffect) {
-        if (!clicked || !g_enabled) return false;
+        if (!clicked || !g_enabled || g_fullscreenPaused) return false;
 
         const int effect = configuredEffect == kClickEffectInherit
             ? settings.clickEffect
@@ -3231,7 +3702,7 @@ void Tick() {
         }
     }
 
-    if (distance > 1.0f && g_enabled) {
+    if (distance > 1.0f && g_enabled && !g_fullscreenPaused) {
         const int steps = std::max(
             1, static_cast<int>(std::ceil(distance / GetTrailSpacing(settings))));
         const float speed = std::min(distance, 60.0f);
@@ -3320,8 +3791,9 @@ void Tick() {
     }
 
     const bool drawCursorPointer = settings.useAnimatedCursors &&
+        !g_nativeModeActive &&
         g_cursorVisible && IsSupportedSystemCursorRole(g_cursorRole);
-    if (g_enabled &&
+    if (g_enabled && !g_fullscreenPaused &&
         (!g_trail.empty() || !g_clickAnimations.empty() ||
          drawCursorPointer)) {
         if (!IsWindowVisible(g_overlay)) ShowWindow(g_overlay, SW_SHOWNOACTIVATE);
@@ -3387,7 +3859,7 @@ DWORD WINAPI OverlayThread(void*) {
         HINSTANCE, LPVOID, DWORD);
     auto createWindowInBand = reinterpret_cast<CreateWindowInBand_t>(
         GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
-    constexpr DWORD windowBands[] = {2, 16};
+    constexpr DWORD windowBands[] = {15, 16, 2};
     for (DWORD band : windowBands) {
         if (!createWindowInBand) break;
         g_overlay = createWindowInBand(
@@ -3407,6 +3879,20 @@ DWORD WINAPI OverlayThread(void*) {
             0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
     }
     if (g_overlay) {
+        // Keep the overlay visible while Windows Peek previews a window.
+        if (HMODULE dwmapi = LoadLibraryW(L"dwmapi.dll")) {
+            using DwmSetWindowAttribute_t =
+                HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+            auto setAttribute = reinterpret_cast<DwmSetWindowAttribute_t>(
+                GetProcAddress(dwmapi, "DwmSetWindowAttribute"));
+            if (setAttribute) {
+                constexpr DWORD kExcludedFromPeek = 12;
+                const BOOL excluded = TRUE;
+                setAttribute(g_overlay, kExcludedFromPeek, &excluded,
+                             sizeof(excluded));
+            }
+            FreeLibrary(dwmapi);
+        }
         g_tray.cbSize = sizeof(g_tray);
         g_tray.hWnd = g_overlay;
         g_tray.uID = kTrayIconId;
@@ -3464,6 +3950,12 @@ void ReleaseCursorHookResources() {
         g_cursorEnabledEvent = nullptr;
     }
     g_isOverlayOwner = false;
+    for (HCURSOR& saved : g_savedSystemCursors) {
+        if (saved) {
+            DestroyCursor(saved);
+            saved = nullptr;
+        }
+    }
     if (g_hookTransparentCursor) {
         DestroyCursor(g_hookTransparentCursor);
         g_hookTransparentCursor = nullptr;
