@@ -653,6 +653,9 @@ struct Docked {
   std::vector<HWND> members;  // the group's tabs last tick; one that leaves is released
   POINT lastAt;               // hwnd's window rect top-left last time it was measured
   int refused;                // slides in a row that ended with the window somewhere else
+  RECT monitorSeen;           // the monitor and work area last measured, and
+  RECT workSeen;              // when misses count again after they changed
+  Clock::time_point missesCountFrom;
   // The app in front keeps this window hidden, by full screen or by the app
   // list. Hidden, it then leaves no strip, so nothing lies on top of that app.
   bool covered;
@@ -794,6 +797,11 @@ constexpr std::chrono::seconds kResendAfter{1};
 // slides. A hung app isn't: it stops being moved after 5 s (Movable), which
 // comes first with a second between slides.
 constexpr int kMaxRefusals = 5;
+// Windows moves windows on its own for a while after a display change
+// (measured: a monitor that restarted went and came back eight times in 21 s,
+// at most 9 s apart, and a docked window was released after five misses). A
+// miss counts only once the window's screen has stayed the same this long.
+constexpr std::chrono::seconds kScreenSettle{30};
 // One move in flight per window: the next goes once the window shows the last,
 // or after this long when an app clamps the position itself. Posting every
 // frame let a browser window playing video fall behind and replay the slide.
@@ -1248,6 +1256,20 @@ void EndFetch(Docked& d) {
   RemoveProp(d.hwnd, kFetchProp);
 }
 
+// Whether the monitor and work area have stayed the same for kScreenSettle.
+// The first look is no change. A change also clears the misses so far.
+bool ScreenSettled(Docked& d, const RECT& monitor, const RECT& work, Clock::time_point now) {
+  if (!EqualRect(&monitor, &d.monitorSeen) || !EqualRect(&work, &d.workSeen)) {
+    if (!IsRectEmpty(&d.monitorSeen)) {
+      d.missesCountFrom = now + kScreenSettle;
+      d.refused = 0;
+    }
+    d.monitorSeen = monitor;
+    d.workSeen = work;
+  }
+  return now >= d.missesCountFrom;
+}
+
 void Converge(Docked& d) {
   std::optional<Placement> p = Measure(d);
   if (!p) {
@@ -1280,6 +1302,7 @@ void Converge(Docked& d) {
   bool landed = Near(at, to, p->slack);
 
   Clock::time_point now = Clock::now();
+  bool settled = ScreenSettled(d, p->monitor, p->work, now);
   if (landed) d.refused = 0;
   if (d.motion && !MotionStands(*d.motion, d.phase, d.edge, landed, now)) {
     // Its slide ended and the window is somewhere else: the app moved it.
@@ -1294,7 +1317,7 @@ void Converge(Docked& d) {
       d.keepsStrip = true;
       return;  // The next tick aims at the spot with the strip.
     }
-    if (moved) d.refused++;
+    if (moved && settled) d.refused++;
   }
   // A hop starts at its target: one jump, still guarded by MotionStands.
   if (!d.motion && !landed) {
