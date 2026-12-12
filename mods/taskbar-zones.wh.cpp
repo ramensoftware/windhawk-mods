@@ -2,7 +2,7 @@
 // @id              taskbar-zones
 // @name            Taskbar Zones
 // @description     Organize Windows 11 taskbar apps into fixed left and right zones. Drag icons between sides and keep their positions when apps open or close.
-// @version         1.0.4
+// @version         1.0.5
 // @author          Luiz Bizzio
 // @github          https://github.com/luizbizzio
 // @homepage        https://github.com/luizbizzio/taskbar-zones
@@ -998,7 +998,13 @@ void PollBoundaryGeometry(HWND window) {
         if (!changed) {
             watch.pending = false;
             watch.pendingSpans.clear();
-            if (!ui.layoutValid && now - ui.lastCrowdingRetry > 1000) {
+            // Arrange can use a smaller live tray edge before the watcher
+            // accepts it. If the tray has since returned to the accepted
+            // edge, the last layout still needs to release that space.
+            if (ui.layoutValid && ui.lastTrayX + 1.0 < watch.trayX) {
+                ++ui.geometryEpoch;
+                RequestRefreshFor(window);
+            } else if (!ui.layoutValid && now - ui.lastCrowdingRetry > 1000) {
                 ui.lastCrowdingRetry = now;
                 RequestRefreshFor(window);
             }
