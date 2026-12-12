@@ -3620,7 +3620,7 @@ inline bool Read(const void* source, void* destination, SIZE_T length) {
 // never by scanning a module for this byte sequence. Unsupported layouts keep
 // the normal theme hooks and simply cannot use this additional capture path.
 inline bool ValidateLayout(void* address) {
-#ifdef _WIN64
+#if defined(_M_X64) || defined(__x86_64__)
     DWORD64 image = 0;
     const auto* entry = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(address),
                                               &image, nullptr);
