@@ -2,13 +2,13 @@
 // @id              minimize-to-tray
 // @name            Minimize to tray
 // @description     Right-click a window's minimize button to hide it in the system tray.
-// @version         1.1.1
+// @version         1.2.1
 // @author          0Allu
 // @github          https://github.com/0Allu
 // @homepage        https://github.com/0Allu/minimize-to-tray
 // @donateUrl       https://ko-fi.com/0allu
 // @include         windhawk.exe
-// @compilerOptions -lshell32 -lshcore
+// @compilerOptions -lshell32 -lshcore -lole32 -luuid -lbcrypt
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -27,6 +27,29 @@ Right-click a window's minimize button to hide the window in the system tray.
 - Right-click its tray icon to restore or close the window.
 
 The application continues running while its window is hidden.
+
+Windows remembers where you put each app's tray icon, since the same
+executable gets the same icon identity after a restart. If you hide several of
+its windows, each gets a separate slot, and slots are reused when windows are
+restored. Icons from older versions, or from before the Windhawk folder moved,
+may need to be moved once.
+
+## Showing icons next to the clock
+
+Enable **Show icons in the notification area** (Windows 11 only) to show the
+mod's icons next to the clock instead of in the overflow (^) menu. The mod
+does this by setting `IsPromoted` under
+`HKCU\Control Panel\NotifyIconSettings` for its own icons, the same value the
+per-app toggles in Settings use. Icons you've already placed keep their
+position. If an icon stays in the overflow menu on your Windows build, drag it
+next to the clock.
+
+Turning the option off, or disabling the mod while it's on, unpins the mod's
+icons again, including ones you pinned yourself while the option was on. Icons
+you moved to the overflow menu stay there. If the mod's process is killed and
+the mod is then removed before it runs again, its pins stay behind. You can
+turn those icons off in Settings > Personalization > Taskbar > Other system
+tray icons.
 
 ## Custom title bars
 
@@ -102,16 +125,28 @@ the affected application may need to be restarted manually.
     Executable names (for example notepad.exe) for which right-clicking the
     minimize button keeps its normal behavior. Matching is case-insensitive
     and uses the file name only.
+
+- showIconsInNotificationArea: false
+  $name: Show icons in the notification area
+  $description: >-
+    Windows 11 only. Shows this mod's tray icons next to the clock instead of
+    in the overflow (^) menu by setting IsPromoted under HKCU\Control
+    Panel\NotifyIconSettings. Icons you've already placed keep their position.
+    Turning this off unpins them again.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <bcrypt.h>
+#include <sddl.h>
 #include <shellapi.h>
 #include <shellscalingapi.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <string>
 #include <utility>
@@ -125,6 +160,9 @@ constexpr UINT WM_RELOAD_SETTINGS = WM_APP + 102;
 constexpr UINT WM_PROBE_POINT = WM_APP + 103;
 
 constexpr UINT_PTR TIMER_CLEANUP = 1;
+constexpr UINT_PTR TIMER_TRAY_PLACEMENT = 2;
+constexpr UINT PLACEMENT_RETRY_MS = 100;
+constexpr UINT PLACEMENT_ATTEMPTS = 15;
 
 constexpr UINT MENU_RESTORE = 1;
 constexpr UINT MENU_CLOSE = 2;
@@ -136,18 +174,29 @@ constexpr int PROBE_MOVE_THRESHOLD_DIP = 6;
 constexpr int GENERIC_CUSTOM_TITLE_HEIGHT_DIP = 48;
 constexpr int GENERIC_CUSTOM_BUTTON_WIDTH_DIP = 46;
 
+// uID routes clicks to a live window; guidItem identifies the icon to Explorer.
+constexpr UINT TRAY_ID_BASE = 0x0A110000;
+
 constexpr wchar_t HIDDEN_WINDOW_PROPERTY[] =
     L"Windhawk.MinimizeToTray.HiddenWindow.v1";
 constexpr wchar_t CONTROLLER_CLASS[] = L"WindhawkMinimizeToTrayController";
+constexpr wchar_t NOTIFY_ICON_SETTINGS_KEY[] =
+    L"Control Panel\\NotifyIconSettings";
+// Bounded by the number of (app, slot) pairs ever pinned. Portable Windhawk
+// reads back binary values only up to 16383 bytes.
+constexpr size_t MAX_PROMOTED_ICONS = 512;
 
 struct TrayItem {
     HWND hwnd = nullptr;
     DWORD processId = 0;
     UINT id = 0;
+    GUID guid = {};
     HICON icon = nullptr;
     bool ownsIcon = false;
     bool iconAdded = false;
+    bool registeredOnce = false;
     bool observedHidden = false;
+    UINT placementAttemptsLeft = 0;
     std::wstring title;
 };
 
@@ -195,6 +244,9 @@ bool g_hookStartedSuccessfully = false;
 
 UINT g_taskbarCreatedMessage = 0;
 UINT g_nextTrayId = 1;
+// Tray placement, like g_trayItems, belongs to the controller thread.
+bool g_showIconsInNotificationArea = false;
+bool g_placementTimerRunning = false;
 
 HWND g_rightClickWindow = nullptr;
 DWORD g_rightClickProcessId = 0;
@@ -220,6 +272,8 @@ std::atomic<bool> g_probeMessagePending{false};
 
 std::vector<CachedWindowIdentity> g_windowIdentityCache;
 std::vector<TrayItem> g_trayItems;
+// Only retry deletion of registrations actually made by this controller.
+std::vector<NOTIFYICONIDENTIFIER> g_retiredIcons;
 
 DWORD GetWindowProcessId(HWND hwnd) {
     DWORD processId = 0;
@@ -377,31 +431,28 @@ bool IsCustomRuleWindowEligible(HWND hwnd) {
     return GetWindow(hwnd, GW_OWNER) == nullptr;
 }
 
-bool GetProcessImageName(HWND hwnd, std::wstring* fileName) {
-    DWORD processId = GetWindowProcessId(hwnd);
-    if (!processId || !fileName) {
-        return false;
-    }
-
+std::wstring GetProcessImagePath(DWORD processId) {
     HANDLE process =
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
     if (!process) {
-        return false;
+        return {};
     }
 
-    wchar_t imagePath[1024] = {};
-    DWORD imagePathLength = ARRAYSIZE(imagePath);
-    bool success = false;
-
-    if (QueryFullProcessImageNameW(process, 0, imagePath, &imagePathLength)) {
-        const wchar_t* imageFileName = wcsrchr(imagePath, L'\\');
-        imageFileName = imageFileName ? imageFileName + 1 : imagePath;
-        *fileName = imageFileName;
-        success = true;
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD length = static_cast<DWORD>(path.size());
+        if (QueryFullProcessImageNameW(process, 0, path.data(), &length)) {
+            path.resize(length);
+            break;
+        }
+        if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || path.size() >= 32768) {
+            path.clear();
+            break;
+        }
+        path.resize(std::min<size_t>(path.size() * 2, 32768));
     }
-
     CloseHandle(process);
-    return success;
+    return path;
 }
 
 bool ResolveCachedWindowIdentity(HWND hwnd, CachedWindowIdentity* identity) {
@@ -437,15 +488,15 @@ bool ResolveCachedWindowIdentity(HWND hwnd, CachedWindowIdentity* identity) {
         return false;
     }
 
-    std::wstring executable;
-    if (!GetProcessImageName(hwnd, &executable)) {
+    std::wstring imagePath = GetProcessImagePath(processId);
+    if (imagePath.empty()) {
         return false;
     }
 
     CachedWindowIdentity entry;
     entry.hwnd = hwnd;
     entry.processId = processId;
-    entry.executable = std::move(executable);
+    entry.executable = imagePath.substr(imagePath.find_last_of(L'\\') + 1);
     entry.windowClass = className;
     entry.lastUsedTick = now;
 
@@ -539,6 +590,8 @@ bool ParseCustomRule(const std::wstring& text, CustomTitleBarRule* rule) {
 void LoadSettings() {
     bool enableCustomTitleBarRules =
         Wh_GetIntSetting(L"enableCustomTitleBarRules") != 0;
+    g_showIconsInNotificationArea =
+        Wh_GetIntSetting(L"showIconsInNotificationArea") != 0;
 
     std::vector<CustomTitleBarRule> customTitleBarRules;
     std::vector<std::wstring> excludedProcesses;
@@ -591,7 +644,7 @@ void LoadSettings() {
     g_maxCustomRuleHeightDip = maxCustomRuleHeightDip;
     g_maxCustomRuleRightDip = maxCustomRuleRightDip;
     g_customTitleBarRules = std::move(customTitleBarRules);
-    g_excludedProcesses = std::move(excludedProcesses); 
+    g_excludedProcesses = std::move(excludedProcesses);
     ReleaseSRWLockExclusive(&g_detectionLock);
 
     AcquireSRWLockExclusive(&g_probeLock);
@@ -1083,27 +1136,409 @@ bool IsRightClickReleaseValid(POINT downPoint,
            deltaY >= -tolerance && deltaY <= tolerance;
 }
 
+TrayItem* FindTrayItemByGuid(const GUID& guid) {
+    for (auto& item : g_trayItems) {
+        if (IsEqualGUID(item.guid, guid)) {
+            return &item;
+        }
+    }
+    return nullptr;
+}
+
+std::wstring NormalizeTrayPath(const std::wstring& imagePath) {
+    if (imagePath.empty()) {
+        return {};
+    }
+    int chars = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
+                              imagePath.c_str(), -1, nullptr, 0, nullptr, nullptr, 0);
+    std::wstring path(chars, L'\0');
+    if (!chars || !LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
+            imagePath.c_str(), -1, path.data(), chars, nullptr, nullptr, 0)) {
+        return {};
+    }
+    path.pop_back(); // Remove the terminator included by LCMapStringEx.
+    return path;
+}
+
+std::wstring GetHostPath() {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD length = GetModuleFileNameW(nullptr, path.data(), path.size());
+        if (length < path.size()) {
+            path.resize(length);
+            return path;
+        }
+        path.resize(path.size() * 2);
+    }
+}
+
+bool SelectTrayGuid(const std::wstring& imagePath, UINT& slot, GUID& guid) {
+    // Explorer ties an icon GUID to the exe that registered it, so a new host
+    // path (e.g. a moved portable Windhawk) must start with fresh GUIDs.
+    static const std::wstring host = NormalizeTrayPath(GetHostPath());
+    std::wstring path = NormalizeTrayPath(imagePath);
+    if (path.empty()) {
+        path = L"?"; // Unreadable apps share one identity per slot.
+    }
+    // This encoding is part of the persisted identity. Never include a PID,
+    // title or HWND. Slot zero is the usual, single-window case.
+    for (;; ++slot) {
+        std::wstring name = L"Windhawk.MinimizeToTray/v1:" + host + L":" +
+                            std::to_wstring(slot) + L":" + path;
+        UCHAR digest[32];
+        if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
+                reinterpret_cast<PUCHAR>(name.data()),
+                static_cast<ULONG>(name.size() * sizeof(wchar_t)), digest,
+                sizeof(digest)))) {
+            break;
+        }
+        GUID candidate;
+        std::memcpy(&candidate, digest, sizeof(candidate));
+        candidate.Data3 = (candidate.Data3 & 0x0fff) | 0x8000;  // UUIDv8
+        candidate.Data4[0] = (candidate.Data4[0] & 0x3f) | 0x80;
+        if (!FindTrayItemByGuid(candidate)) {
+            guid = candidate;
+            return true;
+        }
+    }
+    // Hashing failed: keep the window restorable with a one-off identity.
+    return SUCCEEDED(CoCreateGuid(&guid));
+}
+
 void FillNotificationIconData(const TrayItem& item, NOTIFYICONDATAW* nid) {
     *nid = {};
     nid->cbSize = sizeof(*nid);
     nid->hWnd = g_controllerWindow;
     nid->uID = item.id;
-    nid->uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    nid->guidItem = item.guid;
+    nid->uFlags = NIF_GUID | NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid->uCallbackMessage = WM_TRAY_ICON;
     nid->hIcon = item.icon;
     wcsncpy_s(nid->szTip, ARRAYSIZE(nid->szTip), item.title.c_str(), _TRUNCATE);
 }
 
+std::wstring ReadRegistryPath(HKEY key, PCWSTR subKey, PCWSTR name,
+                              DWORD flags = RRF_RT_REG_SZ) {
+    DWORD bytes = 0;
+    if (RegGetValueW(key, subKey, name, flags, nullptr, nullptr, &bytes) !=
+            ERROR_SUCCESS || !bytes || bytes > 32768 * sizeof(wchar_t) ||
+        bytes % sizeof(wchar_t) != 0) {
+        return {};
+    }
+    std::wstring path(bytes / sizeof(wchar_t), L'\0');
+    if (RegGetValueW(key, subKey, name, flags, nullptr, path.data(), &bytes) !=
+        ERROR_SUCCESS) {
+        return {};
+    }
+    if (bytes < sizeof(wchar_t) || bytes % sizeof(wchar_t) != 0 ||
+        path.find(L'\0') != bytes / sizeof(wchar_t) - 1) {
+        return {}; // Reject a truncated or multi-string "path".
+    }
+    path.resize(bytes / sizeof(wchar_t) - 1);
+    return path;
+}
+
+bool MatchesHostPath(std::wstring path, const std::wstring& host) {
+    if (path.empty() || host.empty()) {
+        return false;
+    }
+    if (path.front() == L'{') {
+        // Explorer can replace a directory prefix (e.g. Program Files) with
+        // its known-folder ID. Never fall back to matching only the filename.
+        if (path.size() <= 39 || path[37] != L'}' || path[38] != L'\\') {
+            return false;
+        }
+        GUID id;
+        if (FAILED(IIDFromString(path.substr(0, 38).c_str(), &id))) {
+            return false;
+        }
+        PWSTR folder = nullptr;
+        std::wstring prefix;
+        if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, nullptr,
+                                           &folder))) {
+            prefix = folder;
+        } else if (IsEqualGUID(id, FOLDERID_ProgramFilesX64)) {
+            // SHGetKnownFolderPath doesn't expose ProgramFilesX64 to WOW64
+            // callers, but 64-bit Explorer can still use it in the tray key.
+            prefix = ReadRegistryPath(HKEY_LOCAL_MACHINE,
+                L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion", L"ProgramFilesDir",
+                RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY);
+        }
+        CoTaskMemFree(folder);
+        if (prefix.empty()) {
+            return false;
+        }
+        path.replace(0, 38, prefix);
+    }
+    return CompareStringOrdinal(path.c_str(), -1, host.c_str(), -1, TRUE) ==
+           CSTR_EQUAL;
+}
+
+LSTATUS ReadDword(HKEY key, PCWSTR name, DWORD* value) {
+    DWORD size = sizeof(*value);
+    LSTATUS status = RegGetValueW(key, nullptr, name, RRF_RT_REG_DWORD,
+                                  nullptr, value, &size);
+    return status == ERROR_SUCCESS && size != sizeof(*value)
+        ? ERROR_INVALID_DATA : status;
+}
+
+template <typename Callback>
+void ForEachTrayEntry(Callback visit) {
+    HKEY root;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, NOTIFY_ICON_SETTINGS_KEY, 0,
+                      KEY_ENUMERATE_SUB_KEYS, &root) != ERROR_SUCCESS) {
+        return;
+    }
+    for (DWORD index = 0;; ++index) {
+        wchar_t name[256];
+        DWORD length = ARRAYSIZE(name);
+        LSTATUS status = RegEnumKeyExW(root, index, name, &length,
+                                      nullptr, nullptr, nullptr, nullptr);
+        if (status == ERROR_MORE_DATA) {
+            continue;
+        }
+        if (status != ERROR_SUCCESS) {
+            break;
+        }
+        HKEY entry;
+        if (RegOpenKeyExW(root, name, 0, KEY_QUERY_VALUE, &entry) == ERROR_SUCCESS) {
+            visit(entry);
+            RegCloseKey(entry);
+        }
+    }
+    RegCloseKey(root);
+}
+
+LSTATUS ReadIconGuid(HKEY entry, GUID* guid) {
+    wchar_t text[39] = {};
+    DWORD size = sizeof(text);
+    LSTATUS status = RegGetValueW(entry, nullptr, L"IconGuid", RRF_RT_REG_SZ,
+                                  nullptr, text, &size);
+    if (status != ERROR_SUCCESS) {
+        return status;
+    }
+    return size == sizeof(text) && text[0] == L'{' && text[37] == L'}' &&
+           SUCCEEDED(IIDFromString(text, guid)) ? ERROR_SUCCESS : ERROR_INVALID_DATA;
+}
+
+// Windhawk storage is shared by every user of the machine, but pins live in
+// each user's HKCU, so the list of pinned icons is kept per user SID.
+const std::wstring& PromotedIconsValueName() {
+    static const std::wstring name = [] {
+        std::wstring result;
+        HANDLE token;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+            return result;
+        }
+        alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+        DWORD size;
+        PWSTR sid = nullptr;
+        if (GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size) &&
+            ConvertSidToStringSidW(
+                reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &sid)) {
+            result = std::wstring(L"promotedIcons-") + sid;
+            LocalFree(sid);
+        }
+        CloseHandle(token);
+        return result;
+    }();
+    return name;
+}
+
+std::vector<GUID> LoadPromotedIcons() {
+    const std::wstring& name = PromotedIconsValueName();
+    std::vector<GUID> icons(MAX_PROMOTED_ICONS);
+    size_t bytes = name.empty() ? 0 : Wh_GetBinaryValue(name.c_str(), icons.data(),
+                                                        icons.size() * sizeof(GUID));
+    icons.resize(bytes / sizeof(GUID));
+    return icons;
+}
+
+bool SavePromotedIcons(const std::vector<GUID>& icons) {
+    const std::wstring& name = PromotedIconsValueName();
+    if (name.empty()) {
+        return false;
+    }
+    if (icons.empty()) {
+        Wh_DeleteValue(name.c_str());
+        return true;
+    }
+    return Wh_SetBinaryValue(name.c_str(), icons.data(), icons.size() * sizeof(GUID));
+}
+
+bool RecordPromotedIcon(const GUID& guid) {
+    std::vector<GUID> icons = LoadPromotedIcons();
+    if (std::find(icons.begin(), icons.end(), guid) != icons.end()) {
+        return true;
+    }
+    if (icons.size() >= MAX_PROMOTED_ICONS) {
+        return false;
+    }
+    icons.push_back(guid);
+    return SavePromotedIcons(icons);
+}
+
+// Unpins every icon of this mod that is still pinned, including icons the user
+// pinned by hand while the option was on. IsPromoted = 0 (moved to overflow)
+// is the user's choice and stays.
+void RemoveOwnedPromotions() {
+    std::vector<GUID> icons = LoadPromotedIcons();
+    if (icons.empty()) {
+        return;
+    }
+    // Only icons that couldn't be unpinned stay listed for the next cleanup.
+    std::vector<GUID> failed;
+    ForEachTrayEntry([&](HKEY entry) {
+        GUID guid;
+        DWORD promoted;
+        if (ReadIconGuid(entry, &guid) != ERROR_SUCCESS ||
+            std::find(icons.begin(), icons.end(), guid) == icons.end() ||
+            ReadDword(entry, L"IsPromoted", &promoted) != ERROR_SUCCESS ||
+            promoted != 1) {
+            return;
+        }
+        HKEY writable;
+        bool removed = RegOpenKeyExW(entry, nullptr, 0, KEY_SET_VALUE,
+                                     &writable) == ERROR_SUCCESS;
+        if (removed) {
+            removed = RegDeleteValueW(writable, L"IsPromoted") == ERROR_SUCCESS;
+            RegCloseKey(writable);
+        }
+        if (!removed &&
+            std::find(failed.begin(), failed.end(), guid) == failed.end()) {
+            failed.push_back(guid);
+        }
+    });
+    SavePromotedIcons(failed);
+}
+
+void TryApplyNotificationAreaVisibility(HKEY entry, TrayItem& item) {
+    LSTATUS status = RegQueryValueExW(entry, L"IsPromoted", nullptr, nullptr, nullptr, nullptr);
+    if (status == ERROR_SUCCESS) {
+        item.placementAttemptsLeft = 0; // Existing preference (of any type) wins.
+        return;
+    }
+    if (status != ERROR_FILE_NOT_FOUND) {
+        return; // On failure keep the remaining, bounded retries.
+    }
+    // Record the icon before pinning it, so cleanup always knows about a pin.
+    HKEY writable;
+    if (!RecordPromotedIcon(item.guid) ||
+        RegOpenKeyExW(entry, nullptr, 0, KEY_SET_VALUE, &writable) != ERROR_SUCCESS) {
+        return;
+    }
+    const DWORD promoted = 1;
+    if (RegSetValueExW(writable, L"IsPromoted", 0, REG_DWORD,
+                       reinterpret_cast<const BYTE*>(&promoted),
+                       sizeof(promoted)) == ERROR_SUCCESS) {
+        item.placementAttemptsLeft = 0;
+    }
+    RegCloseKey(writable);
+}
+
+void QueueTrayPlacement(TrayItem& item) {
+    item.placementAttemptsLeft = 0;
+    if (g_showIconsInNotificationArea && item.iconAdded) {
+        if (!g_placementTimerRunning) {
+            g_placementTimerRunning = SetTimer(g_controllerWindow,
+                TIMER_TRAY_PLACEMENT, PLACEMENT_RETRY_MS, nullptr) != 0;
+        }
+        if (g_placementTimerRunning) {
+            item.placementAttemptsLeft = PLACEMENT_ATTEMPTS;
+        }
+    }
+}
+
+void StopPlacementTimer() {
+    KillTimer(g_controllerWindow, TIMER_TRAY_PLACEMENT);
+    g_placementTimerRunning = false;
+}
+
+void ProcessTrayPlacement() {
+    if (!g_placementTimerRunning) {
+        return;  // A WM_TIMER can already be queued when the timer is killed.
+    }
+    static const std::wstring host = GetHostPath();
+    // One scan per tick, even if Explorer recreated every icon together.
+    ForEachTrayEntry([](HKEY entry) {
+        GUID guid;
+        if (ReadIconGuid(entry, &guid) != ERROR_SUCCESS) {
+            return;
+        }
+        TrayItem* item = FindTrayItemByGuid(guid);
+        if (item && item->placementAttemptsLeft &&
+            MatchesHostPath(ReadRegistryPath(entry, nullptr, L"ExecutablePath"), host)) {
+            TryApplyNotificationAreaVisibility(entry, *item);
+        }
+    });
+    bool pending = false;
+    for (auto& item : g_trayItems) {
+        if (item.placementAttemptsLeft) {
+            if (--item.placementAttemptsLeft) {
+                pending = true;
+            } else {
+                Wh_Log(L"Placement retry budget exhausted for tray ID %u", item.id);
+            }
+        }
+    }
+    if (!pending) {
+        StopPlacementTimer();
+    }
+}
+
+bool DeleteRegistration(const NOTIFYICONIDENTIFIER& ident) {
+    NOTIFYICONDATAW nid{};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = ident.hWnd;
+    nid.uID = ident.uID;
+    nid.uFlags = NIF_GUID;
+    nid.guidItem = ident.guidItem;
+    return Shell_NotifyIconW(NIM_DELETE, &nid) != FALSE;
+}
+
 bool AddNotificationIcon(TrayItem& item) {
+    if (IsEqualGUID(item.guid, GUID_NULL)) {
+        // Store slot + 1 in the existing recovery marker (old markers were 1).
+        // This keeps simultaneous windows in their original slots even when
+        // EnumWindows visits them in a different order after a tool restart.
+        UINT marker = static_cast<UINT>(reinterpret_cast<UINT_PTR>(
+            GetPropW(item.hwnd, HIDDEN_WINDOW_PROPERTY)));
+        UINT slot = marker ? marker - 1 : 0;
+        GUID guid{};
+        if (!SelectTrayGuid(GetProcessImagePath(item.processId), slot, guid) ||
+            slot == UINT_MAX) {
+            return false;
+        }
+        if (slot + 1 != marker &&
+            !SetPropW(item.hwnd, HIDDEN_WINDOW_PROPERTY,
+                      reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(slot) + 1))) {
+            return false; // No hide, or retry recovery with a fresh slot selection.
+        }
+        item.guid = guid;
+    }
+
     NOTIFYICONDATAW nid = {};
     FillNotificationIconData(item, &nid);
 
+    auto stale = std::find_if(g_retiredIcons.begin(), g_retiredIcons.end(),
+        [&](const auto& ident) { return IsEqualGUID(ident.guidItem, item.guid); });
+    if (stale != g_retiredIcons.end()) {
+        DeleteRegistration(*stale);
+    }
     item.iconAdded = Shell_NotifyIconW(NIM_ADD, &nid) != FALSE;
+    if (item.iconAdded) {
+        item.registeredOnce = true;
+        if (stale != g_retiredIcons.end()) {
+            g_retiredIcons.erase(stale);
+        }
+    }
+    QueueTrayPlacement(item);
+
     return item.iconAdded;
 }
 
 bool VerifyNotificationIcon(TrayItem& item) {
-    if (!item.iconAdded) {
+    if (!item.registeredOnce) {
         return false;
     }
 
@@ -1111,6 +1546,7 @@ bool VerifyNotificationIcon(TrayItem& item) {
     FillNotificationIconData(item, &nid);
 
     if (Shell_NotifyIconW(NIM_MODIFY, &nid)) {
+        item.iconAdded = true;
         return true;
     }
 
@@ -1119,23 +1555,25 @@ bool VerifyNotificationIcon(TrayItem& item) {
 }
 
 void DeleteNotificationIcon(TrayItem& item) {
-    if (!item.iconAdded) {
+    if (!item.registeredOnce) {
         return;
     }
 
-    NOTIFYICONDATAW nid = {};
-    nid.cbSize = sizeof(nid);
-    nid.hWnd = g_controllerWindow;
-    nid.uID = item.id;
-
-    Shell_NotifyIconW(NIM_DELETE, &nid);
+    NOTIFYICONIDENTIFIER ident{sizeof(ident), g_controllerWindow, item.id, item.guid};
+    if (!DeleteRegistration(ident)) {
+        g_retiredIcons.push_back(ident);
+    }
+    item.registeredOnce = false;
     item.iconAdded = false;
 }
 
 void RecreateNotificationIcons() {
     for (auto& item : g_trayItems) {
-        item.iconAdded = false;
-        AddNotificationIcon(item);
+        // A taskbar refresh doesn't necessarily discard the registration.
+        // NIM_ADD on a surviving GUID fails even though the icon is usable.
+        if (!VerifyNotificationIcon(item)) {
+            AddNotificationIcon(item);
+        }
     }
 }
 
@@ -1159,21 +1597,10 @@ void AddTrayItem(HWND hwnd, bool hideWindow) {
     TrayItem item;
     item.hwnd = hwnd;
     item.processId = GetWindowProcessId(hwnd);
-    item.id = g_nextTrayId++;
+    item.id = TRAY_ID_BASE + g_nextTrayId++;
     item.title = GetWindowTitleSafe(hwnd);
     item.icon = CopyWindowIcon(hwnd, &item.ownsIcon);
     item.observedHidden = !IsWindowVisible(hwnd);
-
-    if (hideWindow) {
-        // Never hide a new window unless recovery is marked first.
-        if (!SetPropW(hwnd, HIDDEN_WINDOW_PROPERTY,
-                      reinterpret_cast<HANDLE>(static_cast<INT_PTR>(1)))) {
-            if (item.icon && item.ownsIcon) {
-                DestroyIcon(item.icon);
-            }
-            return;
-        }
-    }
 
     g_trayItems.push_back(item);
     TrayItem& addedItem = g_trayItems.back();
@@ -1181,7 +1608,9 @@ void AddTrayItem(HWND hwnd, bool hideWindow) {
     if (!AddNotificationIcon(addedItem)) {
         if (hideWindow) {
             // A new hide request is cancelled if there is no restore path.
-            RemovePropW(hwnd, HIDDEN_WINDOW_PROPERTY);
+            if (!IsEqualGUID(addedItem.guid, GUID_NULL) && IsTrayItemWindowValid(addedItem)) {
+                RemovePropW(hwnd, HIDDEN_WINDOW_PROPERTY);
+            }
 
             if (addedItem.icon && addedItem.ownsIcon) {
                 DestroyIcon(addedItem.icon);
@@ -1277,6 +1706,10 @@ void RestoreAllWindows() {
 
 void CleanupTrayItems() {
     PruneWindowIdentityCache();
+    std::erase_if(g_retiredIcons, [](const auto& ident) {
+        RECT rect;
+        return DeleteRegistration(ident) || FAILED(Shell_NotifyIconGetRect(&ident, &rect));
+    });
 
     for (size_t i = g_trayItems.size(); i > 0; i--) {
         size_t index = i - 1;
@@ -1487,9 +1920,20 @@ LRESULT CALLBACK ControllerWindowProc(HWND hwnd,
             return 0;
         }
 
-        case WM_RELOAD_SETTINGS:
+        case WM_RELOAD_SETTINGS: {
+            bool wasEnabled = g_showIconsInNotificationArea;
             LoadSettings();
+            if (wasEnabled != g_showIconsInNotificationArea) {
+                if (!g_showIconsInNotificationArea) {
+                    StopPlacementTimer();
+                    RemoveOwnedPromotions();
+                }
+                for (auto& item : g_trayItems) {
+                    QueueTrayPlacement(item);
+                }
+            }
             return 0;
+        }
 
         case WM_PROBE_POINT:
             HandleDetectionProbe();
@@ -1514,6 +1958,8 @@ LRESULT CALLBACK ControllerWindowProc(HWND hwnd,
         case WM_TIMER:
             if (wParam == TIMER_CLEANUP) {
                 CleanupTrayItems();
+            } else if (wParam == TIMER_TRAY_PLACEMENT) {
+                ProcessTrayPlacement();
             }
             return 0;
 
@@ -1569,6 +2015,9 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     }
 
     SetTimer(g_controllerWindow, TIMER_CLEANUP, 2000, nullptr);
+    if (!g_showIconsInNotificationArea) {
+        RemoveOwnedPromotions();
+    }
 
     // Do all startup recovery work before the low-level hook exists. Shell and
     // cross-process operations on this controller thread can therefore never
@@ -1646,7 +2095,11 @@ Cleanup:
     }
 
     if (g_controllerWindow) {
+        StopPlacementTimer();
         RestoreAllWindows();
+        if (g_showIconsInNotificationArea) {
+            RemoveOwnedPromotions();
+        }
         DestroyWindow(g_controllerWindow);
         g_controllerWindow = nullptr;
     } else if (!g_trayItems.empty()) {

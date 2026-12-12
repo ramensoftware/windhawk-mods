@@ -6,9 +6,9 @@
 // @description     Rounded selection rectangles with a gentle fade-out
 // @description:pt  Retângulos de seleção arredondados com um desaparecimento suave
 // @description:es  Rectángulos de selección redondeados con un desvanecimiento suave
-// @version         1.0
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         *
 // @compilerOptions -ld2d1 -lgdi32 -lcomctl32
 // @license         MIT
@@ -16,7 +16,7 @@
 
 // ==WindhawkModReadme==
 /*
-![Rounded Selection Rectangle / Retângulo de Seleção Arredondado](https://raw.githubusercontent.com/crazyboyybs/assets/main/rounded-selection-rectangle.gif)
+![Rounded Selection Rectangle / Retângulo de Seleção Arredondado](https://raw.githubusercontent.com/DanIsOnGit/assets/main/rounded-selection-rectangle.gif)
 
 ## English
 
