@@ -15574,7 +15574,7 @@ static void T81AlphaQuarantine(HWND h) {
         bool usable = g_t81AlphaAddedLayered || GetLayeredWindowAttributes(
             h, &g_t81AlphaKey, &g_t81AlphaValue, &g_t81AlphaFlags);
         if (!usable)
-            Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-09-workarea hwnd=%p "
+            Wh_Log(L"[T81-NATIVE-ALPHA] hwnd=%p "
                    L"skipped=unreadable-existing-layered-attributes error=%lu",
                    h, GetLastError());
         if (usable) {
@@ -15590,7 +15590,7 @@ static void T81AlphaQuarantine(HWND h) {
                 BOOL applied = SetLayeredWindowAttributes(h, g_t81AlphaKey, 0,
                         (g_t81AlphaFlags & LWA_COLORKEY) | LWA_ALPHA);
                 DWORD error = applied ? ERROR_SUCCESS : GetLastError();
-                Wh_Log(L"[T81-NATIVE-ALPHA] build=alpha-8656-perf-09-workarea hwnd=%p "
+                Wh_Log(L"[T81-NATIVE-ALPHA] hwnd=%p "
                        L"alpha=0 applied=%d error=%lu added-layered=%d duration=3000",
                        h, applied ? 1 : 0, error,
                        g_t81AlphaAddedLayered ? 1 : 0);
@@ -33016,13 +33016,6 @@ static std::vector<int> AnimatedGroupPositions(const Layout& layout) {
     return positions;
 }
 
-// Regression scope for this candidate: 13 extracted/mock hover scenarios and
-// 6 extracted/mock native launcher reconciliation scenarios passed locally;
-// full C++23 MinGW syntax check passed with fixture Windhawk declarations.
-// This is not a Windows 11 25H2 visual/runtime test. Blur/alpha rendering and
-// artwork are intentionally unchanged: the new T81-BLUR alpha diagnostics
-// distinguish a layered-render fallback from an accepted-but-opaque backdrop.
-// Do not present the transparency complaint as fixed before an on-device test.
 // WM_MOUSELEAVE cancels tracking; explicitly re-arm it after HWND handoff:
 // https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mouseleave
 // An orb popup and its owner have independent mouse-leave tracking. Repair
@@ -40570,21 +40563,14 @@ static void LogFullscreenObservation(bool fullscreen) {
 }
 static bool T81HasAnimationOverlay() {
     if (!s || !s->bar || !IsWindow(s->bar)) return false;
-    bool found = false;
-    EnumWindows([](HWND h, LPARAM param) -> BOOL {
-        if (!IsWindowVisible(h) ||
-            MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) !=
-                MonitorFromWindow(s->bar, MONITOR_DEFAULTTONEAREST))
-            return TRUE;
-        wchar_t cls[80]{};
-        if (GetClassNameW(h, cls, (int)std::size(cls)) &&
-            !_wcsicmp(cls, L"Windhawk_Win7AeroAnim")) {
-            *reinterpret_cast<bool*>(param) = true;
-            return FALSE;
-        }
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&found));
-    return found;
+    const HMONITOR barMonitor = MonitorFromWindow(s->bar, MONITOR_DEFAULTTONEAREST);
+    HWND overlay = nullptr;
+    while ((overlay = FindWindowExW(nullptr, overlay, L"Windhawk_Win7AeroAnim", nullptr))) {
+        if (IsWindowVisible(overlay) &&
+            MonitorFromWindow(overlay, MONITOR_DEFAULTTONEAREST) == barMonitor)
+            return true;
+    }
+    return false;
 }
 static bool ShouldHideForFullScreen() {
     // The companion overlay can temporarily change the global notification
@@ -40738,6 +40724,44 @@ static bool T81SameEdgeWorkRect(const RECT& screen, const RECT& work,
     else return false;
     return out.left < out.right && out.top < out.bottom;
 }
+struct T81NativeAlignmentSnapshot {
+    T81RecoveryWindow identity{};
+    RECT monitor{}, native{};
+};
+static T81NativeAlignmentSnapshot t81NativeAlignmentSnapshot;
+static bool T81NativeHorizontalEdge(const RECT& native, const RECT& screen) {
+    return native.left == screen.left && native.right == screen.right &&
+        native.top < native.bottom && native.bottom-native.top < screen.bottom-screen.top &&
+        ((native.top == screen.top && native.bottom < screen.bottom) ||
+         (native.bottom == screen.bottom && native.top > screen.top));
+}
+static void T81RememberNativeAlignmentGeometry(const MONITORINFO& mi, const RECT& native) {
+    if (!s || !IsExpectedNativeTray(s->native) ||
+        !T81NativeHorizontalEdge(native,mi.rcMonitor)) return;
+    t81NativeAlignmentSnapshot = {T81RecoveryIdentity(s->native),mi.rcMonitor,native};
+}
+static bool T81ResolveNativeAlignmentGeometry(const MONITORINFO& mi, RECT& native) {
+    if (!s || !IsExpectedNativeTray(s->native)) return false;
+    RECT current{};
+    if (!GetWindowRect(s->native,&current)) return false;
+    if (T81NativeHorizontalEdge(current,mi.rcMonitor)) {
+        T81RememberNativeAlignmentGeometry(mi,current);
+        native=current;
+        return true;
+    }
+    // A live on-screen move is authoritative. Only recover a wholly off-screen
+    // hidden HWND; never substitute an old edge for a new monitor/edge layout.
+    if (MonitorFromRect(&current,MONITOR_DEFAULTTONULL)) return false;
+    const auto identity = T81RecoveryIdentity(s->native);
+    const auto& saved = t81NativeAlignmentSnapshot;
+    if (!s->nativeHiddenByUs || IsWindowVisible(s->native) ||
+        identity.hwnd != saved.identity.hwnd || identity.pid != saved.identity.pid ||
+        identity.tid != saved.identity.tid || identity.atom != saved.identity.atom ||
+        !EqualRect(&mi.rcMonitor,&saved.monitor) ||
+        !T81NativeHorizontalEdge(saved.native,mi.rcMonitor)) return false;
+    native=saved.native;
+    return true;
+}
 static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
         autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
@@ -40745,7 +40769,7 @@ static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) 
         !s->autoHideLiveKnown || !s->nativeHiddenByUs ||
         !IsExpectedNativeTray(s->native) || IsWindowVisible(s->native)) return false;
     RECT native{};
-    if (!GetWindowRect(s->native,&native)) return false;
+    if (!T81ResolveNativeAlignmentGeometry(mi,native)) return false;
     return native.left == mi.rcMonitor.left && native.right == mi.rcMonitor.right &&
         bar.left == mi.rcMonitor.left && bar.right == mi.rcMonitor.right &&
         bar.top < bar.bottom &&
@@ -40763,7 +40787,7 @@ static void T81AlignSameEdgeWorkArea(const MONITORINFO& mi, const RECT& bar) {
         if (!GetMonitorInfoW(MonitorFromRect(&bar, MONITOR_DEFAULTTONULL), &current)) return;
     }
     RECT native{}, work{};
-    if (!GetWindowRect(s->native, &native) ||
+    if (!T81ResolveNativeAlignmentGeometry(current, native) ||
         !T81SameEdgeWorkRect(current.rcMonitor, current.rcWork, native, bar, work)) return;
     if (t81WorkAreaAdjustment.active &&
         (!EqualRect(&current.rcMonitor, &t81WorkAreaAdjustment.monitor) ||
@@ -41356,6 +41380,7 @@ void UpdatePlacement() {
             visible.right - visible.left >= (full.right - full.left) / 2 &&
             visible.bottom - visible.top >= (full.bottom - full.top) / 2;
         if (onMonitor) {
+            T81RememberNativeAlignmentGeometry(detected, full);
             BarEdge edge = EdgeForRect(full, detected.rcMonitor);
             UINT value = edge == BarEdge::Top     ? ABE_TOP
                          : edge == BarEdge::Left  ? ABE_LEFT
@@ -41884,7 +41909,7 @@ static void DiagStartAllBackVersion() {
 static void LogTaskbarDiagnostics(const wchar_t* reason) {
     if (!s)
         return;
-    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=1.4.0 build=alpha-8656-perf-09-workarea pid=%lu", reason,
+    Wh_Log(L"[T81-DIAG] BEGIN reason=%ls mod=%ls pid=%lu", reason, WH_MOD_VERSION,
            GetCurrentProcessId());
     Wh_Log(L"[T81-DIAG] work-area reservation setting=%d appbar-registered=%d",
            reserveWorkArea.load() ? 1 : 0, s && s->appbarRegistered ? 1 : 0);
@@ -51169,13 +51194,11 @@ LRESULT CALLBACK BarProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
 }
 struct T81UiExitDiagnostic {
     T81UiExitDiagnostic() {
-
         Wh_Log(L"[T81-WORKER] UI thread entered tid=%lu", GetCurrentThreadId());
     }
     ~T81UiExitDiagnostic() {
         Wh_Log(L"[T81-WORKER] UI thread returned tid=%lu stop-requested=%d",
                GetCurrentThreadId(), quitting.load() ? 1 : 0);
-
     }
 };
 DWORD WINAPI UIThread(LPVOID) {
@@ -53157,7 +53180,6 @@ BOOL Wh_ModInit() {
         }
 
         T81InstallClockFrameHook();
-
         IMAGE_DOS_HEADER* dosHeader =
             (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
         IMAGE_NT_HEADERS* ntHeaders =
@@ -53180,7 +53202,6 @@ BOOL Wh_ModInit() {
     }
 
     g_isToolModProcessLauncher = true;
-
     T81InstallNativeShowHooks();
     T81InstallShellStartHook();
     // Limited CPL redirects run in Explorer. Taskbar state and server remain
@@ -53281,8 +53302,6 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     T81JoinTaskManagerThreads();
-    // No diagnostic callback may point into an unloaded mod DLL.
-
     if (g_isToolModProcessLauncher)
         return;
     if (t81ClockModule) {
