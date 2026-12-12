@@ -456,6 +456,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d64b441522b0f92946783548b4bdd9b2dcd56a7d/mods/command-palette-logo.wh.cpp"
       }
     },
+    "cursor-click-swap": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797098846048,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797098846048,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Anqarium",
+        "compilerOptions": "-lgdi32 -luser32",
+        "description": "Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down",
+        "github": "https://github.com/Anqarium",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Cursor Click Swap",
+        "version": "0.5.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8570",
+      "source": {
+        "sha256": "d4daf5e8d2c49613deda288b113c99848c36f2c8ccd778d261b2af041f8b0a01",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eab2cc8255ab672c95e4c4f978b396110edf344e/mods/cursor-click-swap.wh.cpp"
+      }
+    },
     "desktop-column-anchor": {
       "details": {
         "defaultSorting": 0,
@@ -1970,7 +1999,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796722453827,
+        "updated": 1797098846048,
         "users": 2
       },
       "metadata": {
@@ -1985,8 +2014,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8426",
       "source": {
-        "sha256": "d63b9141e0da75bf42d4cc8036c803d6e73cb4d0604aec44d8c2500b14739b7c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/24d3260d885112cbe65b504ffe8968934f397ec1/mods/remove-hide-folders-button-from-save-dialog.wh.cpp"
+        "sha256": "e550762b36f2abf1b9c17e9e955c664883a31f933f8bffeb1a69a94f86c00e4c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/05e514c0b51921425f60516acffb989c6a20c580/mods/remove-hide-folders-button-from-save-dialog.wh.cpp"
       }
     },
     "ryjs-launchpad": {
@@ -3074,6 +3103,38 @@
       "source": {
         "sha256": "830fc48d8e96b92cb1b6a560c0bdba407db32375595952c90981b050acf82d8f",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4e9458f98c7cb86ddcf47d9bd504e32aad0215b7/mods/windows-anytime-upgrade-restorer.wh.cpp"
+      }
+    },
+    "windows-dynamic-islands": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797098846048,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797098846048,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "N0M4Dcode",
+        "compilerOptions": "-lcomctl32 -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshlwapi",
+        "description": "Native dynamic taskbar, tray and media islands (GPLv3 fork of Taskbar Styler 1.11.2)",
+        "github": "https://github.com/N0M4Dcode",
+        "homepage": "https://github.com/N0M4Dcode/Windows-Dynamic-Islands",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Windows Dynamic Islands",
+        "version": "0.0.11.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8591",
+      "source": {
+        "sha256": "cfc404c476073d7f79e17b7410f36ac73158b94051541c6d1615bf589e30239a",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/823628cf3f22610dd4222f3fd17f24274d086e65/mods/windows-dynamic-islands.wh.cpp"
       }
     },
     "windows11-app-specific-taskbar-hider": {

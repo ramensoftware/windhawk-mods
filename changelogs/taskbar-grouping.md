@@ -1,3 +1,13 @@
+## 1.3.13 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b95a7e9118d2ba52d424e9bebf707c5676d7b402/mods/taskbar-grouping.wh.cpp))
+
+* The "Place ungrouped items together" option also applies to windows moved from another monitor, including when a monitor is disconnected.
+* With the "Place ungrouped items together" option set to "On", new items on secondary taskbars follow the order of the primary taskbar instead of being added at the end.
+* Fixed a pinned item moving to the end of the taskbar when a window replaces it in some cases, such as when the window is moved from another monitor or when switching virtual desktops.
+* Fixed the "Pinned items remain in place" options creating a broken pin when an app is unpinned and then pinned again from its window button. After the app restarted, the pin no longer belonged to it. For packaged apps, the jump list didn't offer pinning.
+* Fixed the "Pinned items remain in place, group running instances" option not grouping the first window of an unpinned app with the app's other windows.
+* Fixed handling of windows that change their app ID. Pinning such a window could create a broken pin. With the "Pinned items remain in place, group running instances" option, the window could also end up grouped under another app's pinned item.
+* Fixed the "Customize the old taskbar on Windows 11" option on Windows 11 24H2 builds before 26100.1301, which still include the old taskbar.
+
 ## 1.3.12 ([Oct 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/3b7ea07a8027c893b0744f6a9356a4ccc0623110/mods/taskbar-grouping.wh.cpp))
 
 * Fixed compatibility with the latest Windows 11 update.
