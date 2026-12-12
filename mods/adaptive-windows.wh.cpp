@@ -124,10 +124,10 @@ change one of them if you use both.
   organized in a new way, so after updating from Adaptive Windows 1.0 they start from the defaults.
 - Apps can be kept out of the grid (*Grid*) or pinned to the screen (*Endless desktop*).
 - Windows running as administrator may refuse to move; they float after a few tries.
-- **Files it creates:** when it starts (if they are missing), the mod saves its icon to
-  `%LOCALAPPDATA%\Endless Desktop\icon.ico` and adds an *Endless Desktop* shortcut to the Start menu, so the
-  taskbar and docks show a sharp icon for the panel (the shortcut opens Windhawk). Delete both if you
-  remove the mod. Backups are only written where you save them. The mod does not go online.
+- **Files it creates:** the panel's icon, once, in the mod's own storage folder (Windhawk removes it with
+  the mod). Only if you turn on *Start menu shortcut* (*General*), an *Endless Desktop* shortcut that opens
+  Windhawk, so docks and the taskbar show the panel's icon sharp; it is removed when you turn that off or
+  turn the mod off. Backups are only written where you save them. The mod does not go online.
 
 ---
 
@@ -233,10 +233,11 @@ PowerToys; troque um deles se usar os dois.
 - Apps podem ficar fora da grade (*Grade*) ou fixos na tela (*Área sem fim*).
 - Janelas rodando como administrador podem se recusar a mover; elas ficam soltas depois de algumas
   tentativas.
-- **Arquivos que ele cria:** ao iniciar (se ainda não existirem), o mod salva o ícone dele em
-  `%LOCALAPPDATA%\Endless Desktop\icon.ico` e põe um atalho *Endless Desktop* no menu Iniciar, para a barra
-  de tarefas e as docks mostrarem o ícone do painel nítido (o atalho abre o Windhawk). Apague os dois se
-  remover o mod. Backups só são gravados onde você salvar. O mod não acessa a internet.
+- **Arquivos que ele cria:** o ícone do painel, uma vez, na pasta de armazenamento do próprio mod (o
+  Windhawk apaga junto com o mod). Só se você ligar *Atalho no menu Iniciar* (*Geral*), um atalho
+  *Endless Desktop* que abre o Windhawk, para docks e a barra de tarefas mostrarem o ícone do painel nítido;
+  ele sai quando você desliga isso ou desliga o mod. Backups só são gravados onde você salvar. O mod não
+  acessa a internet.
 */
 // ==/WindhawkModReadme==
 
@@ -291,6 +292,11 @@ PowerToys; troque um deles se usar os dois.
     $name:pt-BR: "Ícone na bandeja"
     $description: "Click it to open the settings panel; right-click to turn parts on or off."
     $description:pt-BR: "Clique para abrir o painel de configurações; com o botão direito, liga ou desliga as partes."
+  - startShortcut: false
+    $name: "Start menu shortcut"
+    $name:pt-BR: "Atalho no menu Iniciar"
+    $description: "So docks and the taskbar show the panel's icon sharp. Removed when this is off or the mod is turned off."
+    $description:pt-BR: "Para docks e a barra de tarefas mostrarem o ícone do painel nítido. Sai quando isto é desligado ou o mod é desligado."
   $name: "General"
   $name:pt-BR: "Geral"
   $description: "Turn each part of the mod on or off. Everything here is also in the mod's own settings panel: tray icon, Win+Ctrl+Alt+S or the gear in the overview. What you change in the panel sits on top of these settings; changing a setting here later makes this value count again."
@@ -831,6 +837,10 @@ static const CfgDef kCfg[] = {
     {SEC_GENERAL, CK_BOOL, L"general.trayIcon", L"1", L"Icon in the tray", L"Ícone na bandeja",
      L"Click it to open the settings panel; right-click to turn parts on or off.", L"Clique para abrir o painel de configurações; com o botão direito, liga ou desliga as partes.",
      0, 0, nullptr, nullptr, 0, DEP_NONE},
+    {SEC_GENERAL, CK_BOOL, L"general.startShortcut", L"0", L"Start menu shortcut", L"Atalho no menu Iniciar",
+     L"So docks and the taskbar show the panel's icon sharp. Removed when this is off or the mod is turned off.",
+     L"Para docks e a barra de tarefas mostrarem o ícone do painel nítido. Sai quando isto é desligado ou o mod é desligado.",
+     0, 0, nullptr, nullptr, 0, DEP_NONE},
 
     // Grade
     {SEC_GRID, CK_CHOICE, L"grid.layout", L"auto", L"Layout", L"Layout", L"How the windows of a screen are arranged. With smooth scrolling: how many windows each column of the row stacks.",
@@ -990,13 +1000,20 @@ static std::wstring CfgStoreName(PCWSTR prefix, PCWSTR key) {
     return n;
 }
 
+// The longest value kept (a stored value that doesn't fit the buffer would read back as missing).
+static const size_t kCfgMaxStored = 8000;
+
+// Held across CfgReload and CfgSet, so a reload can't run between the two writes of a change and drop it.
+static std::recursive_mutex g_cfgStoreLock;
+
 static bool CfgGetStored(const std::wstring& name, std::wstring* out) {
-    wchar_t buf[1024] = L"\x01";
-    Wh_GetStringValue(name.c_str(), buf, 1024);
+    std::vector<wchar_t> buf(kCfgMaxStored + 8, L'\0');
+    buf[0] = L'\x01';
+    Wh_GetStringValue(name.c_str(), buf.data(), buf.size());
     if (buf[0] == L'\x01') return false;  // não existe
     // o Windhawk devolve "" para um valor que não existe: por isso todo valor guardado começa com '='
     if (buf[0] != L'=') return false;
-    *out = buf + 1;
+    *out = buf.data() + 1;
     return true;
 }
 
@@ -1010,6 +1027,7 @@ static std::wstring CfgWindhawk(const CfgDef& d) {
 
 // Relê tudo (no início, quando as configurações do Windhawk mudam e depois de uma mudança no painel).
 static void CfgReload() {
+    std::lock_guard<std::recursive_mutex> storeLock(g_cfgStoreLock);
     std::unordered_map<std::wstring, std::wstring> vals;
     for (int i = 0; i < kCfgCount; i++) {
         const CfgDef& d = kCfg[i];
@@ -1055,9 +1073,11 @@ static int CfgCutPct() {
 }
 
 // Mudança feita no painel: guarda o valor e o do Windhawk que ele substitui.
-static void CfgSet(PCWSTR key, const std::wstring& value) {
+static void CfgSet(PCWSTR key, const std::wstring& valueIn) {
+    std::lock_guard<std::recursive_mutex> storeLock(g_cfgStoreLock);
     const CfgDef* d = CfgFind(key);
     if (!d || !CfgHasValue(*d)) return;
+    const std::wstring value = valueIn.substr(0, kCfgMaxStored - 1);
     const std::wstring wh = CfgWindhawk(*d);
     Wh_SetStringValue(CfgStoreName(L"v_", key).c_str(), (L"=" + value).c_str());
     Wh_SetStringValue(CfgStoreName(L"b_", key).c_str(), (L"=" + wh).c_str());
@@ -1066,6 +1086,7 @@ static void CfgSet(PCWSTR key, const std::wstring& value) {
 }
 
 static void CfgResetAll() {
+    std::lock_guard<std::recursive_mutex> storeLock(g_cfgStoreLock);
     for (int i = 0; i < kCfgCount; i++) {
         if (!CfgHasValue(kCfg[i])) continue;
         Wh_DeleteValue(CfgStoreName(L"v_", kCfg[i].key).c_str());
@@ -1098,6 +1119,8 @@ static const TrRow kTrRows[] = {
     {L"Of the settings panel and the tray menu.", {L"Del panel de configuración y del menú de la bandeja.", L"Du panneau de réglages et du menu de la zone de notification.", L"Des Einstellungsfensters und des Infobereich-Menüs.", L"Del pannello delle impostazioni e del menu dell’area di notifica.", L"设置面板和托盘菜单的语言。"}},
     {L"Icon in the tray", {L"Icono en la bandeja", L"Icône dans la zone de notification", L"Symbol im Infobereich", L"Icona nell’area di notifica", L"托盘图标"}},
     {L"Click it to open the settings panel; right-click to turn parts on or off.", {L"Haz clic para abrir el panel; clic derecho para activar o desactivar partes.", L"Cliquez pour ouvrir le panneau ; clic droit pour activer ou désactiver des parties.", L"Klicken öffnet das Einstellungsfenster; Rechtsklick schaltet Teile ein oder aus.", L"Fai clic per aprire il pannello; clic destro per attivare o disattivare le parti.", L"单击打开设置面板；右键单击开启或关闭各部分。"}},
+    {L"Start menu shortcut", {L"Acceso directo en el menú Inicio", L"Raccourci dans le menu Démarrer", L"Verknüpfung im Startmenü", L"Collegamento nel menu Start", L"“开始”菜单快捷方式"}},
+    {L"So docks and the taskbar show the panel's icon sharp. Removed when this is off or the mod is turned off.", {L"Para que los docks y la barra de tareas muestren nítido el icono del panel. Se quita al desactivar esto o el mod.", L"Pour que les docks et la barre des tâches affichent net l’icône du panneau. Supprimé quand ceci ou le mod est désactivé.", L"Damit Docks und die Taskleiste das Symbol des Panels scharf zeigen. Wird entfernt, wenn dies oder der Mod ausgeschaltet wird.", L"Perché i dock e la barra delle applicazioni mostrino nitida l’icona del pannello. Viene rimosso quando questo o il mod viene disattivato.", L"让程序坞和任务栏清晰地显示面板图标。关闭此项或关闭模组时会删除。"}},
     {L"Layout", {L"Diseño", L"Disposition", L"Layout", L"Layout", L"布局"}},
     {L"How the windows of a screen are arranged. With smooth scrolling: how many windows each column of the row stacks.", {L"Cómo se ordenan las ventanas de una pantalla. Con desplazamiento continuo: cuántas ventanas apila cada columna de la fila.", L"Comment les fenêtres d’un écran sont disposées. En défilement continu : combien de fenêtres chaque colonne de la rangée empile.", L"Wie die Fenster eines Bildschirms angeordnet werden. Bei fließendem Scrollen: wie viele Fenster jede Spalte der Reihe stapelt.", L"Come sono disposte le finestre di uno schermo. Con lo scorrimento continuo: quante finestre impila ogni colonna della fila.", L"一个屏幕上窗口的排列方式。连续滚动时：每列堆叠多少个窗口。"}},
     {L"New windows open", {L"Las ventanas nuevas se abren", L"Les nouvelles fenêtres s’ouvrent", L"Neue Fenster öffnen sich", L"Le nuove finestre si aprono", L"新窗口打开位置"}},
@@ -1318,6 +1341,7 @@ static const HelpRow kHelpRows[] = {
     {L"general.mouseOn", {L"Lets you move a window by holding Alt and dragging with the left button anywhere inside it, not only by the title bar, and resize it by holding Alt and dragging with the right button. It also enables the radial menu. Off by default because some apps and games use Alt + mouse themselves.", L"Permite mover uma janela segurando Alt e arrastando com o botão esquerdo em qualquer ponto dela, não só pela barra de título, e redimensionar segurando Alt e arrastando com o botão direito. Também ativa o menu radial. Vem desligado porque alguns apps e jogos usam Alt + mouse para outras coisas.", L"Te permite mover una ventana manteniendo Alt y arrastrando con el botón izquierdo desde cualquier punto de ella, no solo desde la barra de título, y cambiar su tamaño manteniendo Alt y arrastrando con el botón derecho. También activa el menú radial. Viene desactivado porque algunas aplicaciones y juegos usan Alt + ratón para otras cosas.", L"Permet de déplacer une fenêtre en maintenant Alt et en faisant glisser avec le bouton gauche depuis n’importe quel point, pas seulement la barre de titre, et de la redimensionner avec Alt + bouton droit. Active aussi le menu radial. Désactivé par défaut car certaines applications et certains jeux utilisent déjà Alt + souris.", L"Damit verschieben Sie ein Fenster, indem Sie Alt halten und mit der linken Taste an beliebiger Stelle ziehen, nicht nur an der Titelleiste, und ändern die Größe mit Alt + rechter Taste. Aktiviert auch das Radialmenü. Standardmäßig aus, weil manche Apps und Spiele Alt + Maus selbst verwenden.", L"Permette di spostare una finestra tenendo premuto Alt e trascinando con il tasto sinistro da qualsiasi punto, non solo dalla barra del titolo, e di ridimensionarla con Alt + tasto destro. Attiva anche il menu radiale. È disattivato per impostazione predefinita perché alcune app e giochi usano già Alt + mouse.", L"按住 Alt 并用鼠标左键在窗口任意位置拖动即可移动窗口（不只是标题栏），按住 Alt 并用右键拖动即可调整大小。同时还会启用环形菜单。默认关闭，因为有些应用和游戏自己会用到 Alt + 鼠标。"}},
     {L"general.language", {L"The language of this panel and of the tray icon menu. \"Same as Windows\" follows the language of your system.", L"O idioma deste painel e do menu do ícone na bandeja. \"Igual ao Windows\" segue o idioma do seu sistema.", L"El idioma de este panel y del menú del icono de la bandeja. «Igual que Windows» sigue el idioma de tu sistema.", L"La langue de ce panneau et du menu de l’icône de la barre d’état. « Comme Windows » suit la langue de votre système.", L"Die Sprache dieses Fensters und des Menüs des Infobereichssymbols. „Wie Windows“ folgt der Sprache Ihres Systems.", L"La lingua di questo pannello e del menu dell’icona nell’area di notifica. «Come Windows» segue la lingua del sistema.", L"此面板和托盘图标菜单使用的语言。“跟随 Windows”会跟随系统语言。"}},
     {L"general.trayIcon", {L"Shows the mod's icon next to the clock. Click it to open this panel; right-click it to turn each part on or off quickly. If you hide it, open the panel with its shortcut (Win+Ctrl+Alt+S by default).", L"Mostra o ícone do mod ao lado do relógio. Clique nele para abrir este painel; com o botão direito, liga ou desliga cada parte rapidinho. Se esconder o ícone, abra o painel pelo atalho (Win+Ctrl+Alt+S, se você não mudou).", L"Muestra el icono del mod junto al reloj. Haz clic para abrir este panel; con el botón derecho activas o desactivas cada parte rápidamente. Si lo ocultas, abre el panel con su atajo (Win+Ctrl+Alt+S por defecto).", L"Affiche l’icône du mod à côté de l’horloge. Cliquez dessus pour ouvrir ce panneau ; clic droit pour activer ou désactiver chaque partie rapidement. Si vous la masquez, ouvrez le panneau avec son raccourci (Win+Ctrl+Alt+S par défaut).", L"Zeigt das Symbol des Mods neben der Uhr. Ein Klick öffnet dieses Fenster; mit Rechtsklick schalten Sie jeden Teil schnell ein oder aus. Wenn Sie es ausblenden, öffnen Sie das Fenster mit seinem Tastenkürzel (standardmäßig Win+Strg+Alt+S).", L"Mostra l’icona del mod accanto all’orologio. Fai clic per aprire questo pannello; con il tasto destro attivi o disattivi rapidamente ogni parte. Se la nascondi, apri il pannello con la sua scorciatoia (Win+Ctrl+Alt+S per impostazione predefinita).", L"在时钟旁显示模组图标。单击图标打开此面板；右键单击可快速打开或关闭各个部分。如果隐藏了图标，可以用快捷键打开面板（默认 Win+Ctrl+Alt+S）。"}},
+    {L"general.startShortcut", {L"Adds an Endless Desktop shortcut to the Start menu. Docks (like MacOS Style Dock) and the taskbar look up an app's large icon through such a shortcut; without it they only find the small icon of the window, which looks blurry when enlarged. The shortcut opens Windhawk. It is removed when you turn this off or turn the mod off, and made again when the mod starts with this on.", L"Coloca um atalho do Endless Desktop no menu Iniciar. Docks (como o MacOS Style Dock) e a barra de tarefas procuram o ícone grande de um app por esse atalho; sem ele, só acham o ícone pequeno da janela, que fica borrado ampliado. O atalho abre o Windhawk. Ele sai quando você desliga isto ou desliga o mod, e volta quando o mod inicia com isto ligado.", L"Añade un acceso directo de Endless Desktop al menú Inicio. Los docks (como MacOS Style Dock) y la barra de tareas buscan el icono grande de una app a través de ese acceso directo; sin él, solo encuentran el icono pequeño de la ventana, que se ve borroso al ampliarlo. El acceso directo abre Windhawk. Se quita al desactivar esto o el mod, y vuelve cuando el mod se inicia con esto activado.", L"Ajoute un raccourci Endless Desktop au menu Démarrer. Les docks (comme MacOS Style Dock) et la barre des tâches cherchent la grande icône d’une app via ce raccourci ; sans lui, ils ne trouvent que la petite icône de la fenêtre, floue une fois agrandie. Le raccourci ouvre Windhawk. Il est supprimé quand vous désactivez ceci ou le mod, et recréé quand le mod démarre avec ceci activé.", L"Fügt dem Startmenü eine Endless-Desktop-Verknüpfung hinzu. Docks (wie MacOS Style Dock) und die Taskleiste suchen das große Symbol einer App über eine solche Verknüpfung; ohne sie finden sie nur das kleine Fenstersymbol, das vergrößert unscharf aussieht. Die Verknüpfung öffnet Windhawk. Sie wird entfernt, wenn Sie dies oder den Mod ausschalten, und neu angelegt, wenn der Mod mit dieser Option startet.", L"Aggiunge un collegamento di Endless Desktop al menu Start. I dock (come MacOS Style Dock) e la barra delle applicazioni cercano l’icona grande di un’app tramite questo collegamento; senza, trovano solo l’icona piccola della finestra, che ingrandita appare sfocata. Il collegamento apre Windhawk. Viene rimosso quando disattivi questa opzione o il mod, e ricreato quando il mod si avvia con questa opzione attiva.", L"在“开始”菜单中添加 Endless Desktop 快捷方式。程序坞（如 MacOS Style Dock）和任务栏通过这种快捷方式查找应用的大图标；没有它，只能找到窗口的小图标，放大后会模糊。该快捷方式会打开 Windhawk。关闭此项或关闭模组时会删除它，模组在此项开启时启动会重新创建。"}},
     {L"grid.layout", {L"How the windows on a screen are arranged. Automatic: one window fills the screen, two or three sit side by side in columns, and from four on they form a grid. Two or Three columns: always that many columns side by side. Stacked rows: one window above the other. Square grid: equal boxes. Main on the left or on top: one big window and the others small next to it. With smooth scrolling, the layout says how wide each column is and how many windows stack in it. You can also switch layouts with Win+Ctrl+G.", L"Como as janelas de uma tela ficam organizadas. Automático: uma janela ocupa a tela, duas ou três ficam lado a lado em colunas, e a partir de quatro viram uma grade. Duas ou Três colunas: sempre essa quantidade de colunas lado a lado. Linhas empilhadas: uma janela em cima da outra. Grade quadrada: caixas iguais. Principal à esquerda ou em cima: uma janela grande e as outras pequenas ao lado. Na rolagem contínua, o layout diz a largura de cada coluna e quantas janelas se empilham nela. Você também troca o layout com Win+Ctrl+G.", L"Cómo se organizan las ventanas de una pantalla. Automático: una ventana ocupa la pantalla, dos o tres van lado a lado en columnas y a partir de cuatro forman una cuadrícula. Dos o Tres columnas: siempre esas columnas lado a lado. Filas apiladas: una ventana encima de otra. Cuadrícula cuadrada: cajas iguales. Principal a la izquierda o arriba: una ventana grande y las demás pequeñas al lado. En el desplazamiento continuo, el diseño indica el ancho de cada columna y cuántas ventanas se apilan en ella. También cambias el diseño con Win+Ctrl+G.", L"Comment les fenêtres d’un écran sont disposées. Automatique : une fenêtre remplit l’écran, deux ou trois se placent côte à côte en colonnes, et à partir de quatre elles forment une grille. Deux ou Trois colonnes : toujours ce nombre de colonnes côte à côte. Lignes empilées : une fenêtre au-dessus de l’autre. Grille carrée : des cases égales. Principale à gauche ou en haut : une grande fenêtre et les autres petites à côté. En défilement continu, la disposition fixe la largeur de chaque colonne et le nombre de fenêtres qui s’y empilent. Vous pouvez aussi changer de disposition avec Win+Ctrl+G.", L"Wie die Fenster eines Bildschirms angeordnet werden. Automatisch: ein Fenster füllt den Bildschirm, zwei oder drei stehen in Spalten nebeneinander, ab vier bilden sie ein Raster. Zwei oder Drei Spalten: immer so viele Spalten nebeneinander. Gestapelte Zeilen: ein Fenster über dem anderen. Quadratisches Raster: gleich große Felder. Hauptfenster links oder oben: ein großes Fenster und die anderen klein daneben. Beim fließenden Scrollen bestimmt das Layout, wie breit jede Spalte ist und wie viele Fenster sich darin stapeln. Sie können das Layout auch mit Win+Strg+G wechseln.", L"Come vengono disposte le finestre di uno schermo. Automatico: una finestra riempie lo schermo, due o tre stanno affiancate in colonne e da quattro in su formano una griglia. Due o Tre colonne: sempre quel numero di colonne affiancate. Righe impilate: una finestra sopra l’altra. Griglia quadrata: riquadri uguali. Principale a sinistra o in alto: una finestra grande e le altre piccole accanto. Nello scorrimento continuo, il layout stabilisce la larghezza di ogni colonna e quante finestre vi si impilano. Puoi cambiare layout anche con Win+Ctrl+G.", L"屏幕上窗口的排列方式。自动：一个窗口占满屏幕，两三个窗口按列并排，四个及以上则排成网格。两列或三列：始终并排这么多列。堆叠行：窗口上下排列。方形网格：大小相同的格子。主窗口在左或在上：一个大窗口，其余小窗口排在旁边。在连续滚动中，布局决定每列的宽度以及每列堆叠几个窗口。也可以用 Win+Ctrl+G 切换布局。"}},
     {L"grid.newWindows", {L"For computers with more than one monitor: where a newly opened window goes. On the monitor with the mouse: where your pointer is. Always on the primary monitor: on the main one. Where the app opens them: the mod doesn't interfere (Chrome, for example, opens new windows next to its last one).", L"Para quem tem mais de um monitor: para onde vai uma janela que acabou de abrir. No monitor do mouse: onde o ponteiro estiver. Sempre no monitor principal: no principal. Onde o app abrir: o mod não interfere (o Chrome, por exemplo, abre janelas novas perto da última).", L"Para quien tiene más de un monitor: adónde va una ventana recién abierta. En el monitor del ratón: donde esté el puntero. Siempre en el monitor principal: en el principal. Donde la abra la aplicación: el mod no interviene (Chrome, por ejemplo, abre las ventanas nuevas junto a la última).", L"Pour plusieurs écrans : où va une fenêtre qui vient de s’ouvrir. Sur l’écran de la souris : là où se trouve le pointeur. Toujours sur l’écran principal : sur le principal. Là où l’application l’ouvre : le mod n’intervient pas (Chrome, par exemple, ouvre les nouvelles fenêtres près de la dernière).", L"Für mehrere Monitore: wohin ein neu geöffnetes Fenster kommt. Auf dem Monitor mit der Maus: dorthin, wo der Zeiger ist. Immer auf dem Hauptmonitor: auf den Hauptmonitor. Wo die App es öffnet: Der Mod greift nicht ein (Chrome zum Beispiel öffnet neue Fenster neben dem letzten).", L"Per chi ha più monitor: dove va una finestra appena aperta. Sul monitor del mouse: dove si trova il puntatore. Sempre sul monitor principale: su quello principale. Dove la apre l’app: il mod non interviene (Chrome, ad esempio, apre le nuove finestre vicino all’ultima).", L"适用于多显示器：新打开的窗口放到哪里。在鼠标所在的显示器：放到指针所在的屏幕。始终在主显示器：放到主显示器。由应用决定：模组不干预（例如 Chrome 会把新窗口开在上一个窗口旁边）。"}},
     {L"grid.gap", {L"The empty space, in pixels, between one window and the next. 0 makes the windows touch.", L"O espaço vazio, em pixels, entre uma janela e outra. 0 deixa as janelas encostadas.", L"El espacio vacío, en píxeles, entre una ventana y otra. Con 0 las ventanas quedan pegadas.", L"L’espace vide, en pixels, entre deux fenêtres. 0 colle les fenêtres l’une à l’autre.", L"Der leere Abstand in Pixeln zwischen zwei Fenstern. Bei 0 berühren sich die Fenster.", L"Lo spazio vuoto, in pixel, tra una finestra e l’altra. Con 0 le finestre si toccano.", L"窗口之间的空隙，单位为像素。设为 0 时窗口彼此紧贴。"}},
@@ -1529,7 +1553,9 @@ static bool ParseHexColor(const std::wstring& text, COLORREF* out) {
     size_t k = 0;
     while (k < text.size() && (text[k] == L'#' || iswspace(text[k]))) k++;
     if (text.size() - k < 6) return false;
-    unsigned long v = wcstoul(text.c_str() + k, nullptr, 16);
+    for (size_t i = k; i < k + 6; i++)
+        if (!iswxdigit(text[i])) return false;  // exactly six hex digits ("7B8CFZ" is not a color)
+    unsigned long v = wcstoul(text.substr(k, 6).c_str(), nullptr, 16);
     *out = RGB((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
     return true;
 }
@@ -1537,16 +1563,18 @@ static bool ParseHexColor(const std::wstring& text, COLORREF* out) {
 static void LoadSettings() {
     LoadIgnoreList();
     Config c;
-    c.gap = std::max(0, CfgInt(L"grid.gap"));
-    c.padding = std::max(0, CfgInt(L"grid.padding"));
-    c.mBottom = std::max(0, CfgInt(L"grid.marginBottom"));
+    // the same limits as the panel (a huge value typed in Windhawk would push windows off the monitor)
+    c.gap = std::clamp(CfgInt(L"grid.gap"), 0, 60);
+    c.padding = std::clamp(CfgInt(L"grid.padding"), 0, 80);
+    c.mBottom = std::clamp(CfgInt(L"grid.marginBottom"), 0, 200);
 
     {
         std::wstring l = GetStr(L"grid.layout");
         c.layout = l == L"columns" ? 1 : l == L"rows" ? 2 : l == L"grid" ? 3 : l == L"mainleft" ? 4 : l == L"maintop" ? 5 :
                    l == L"columns3" ? 7 : 0;  // 6 = tudo maximizado (só pelo atalho)
-        g_layoutRt = -1;
         static int s_lastLayout = -1;
+        // only a new layout in the settings drops the one picked with the shortcut (not any other change)
+        if (s_lastLayout != c.layout) g_layoutRt = -1;
         if (s_lastLayout >= 0 && s_lastLayout != c.layout) g_stripRegroup = true;  // layout trocado no painel
         s_lastLayout = c.layout;
     }
@@ -2150,7 +2178,8 @@ static void TickBorder() {
 }
 
 static void UpdateBorder(HWND focus) {
-    if (g_borderHwnd && g_borderHwnd != focus) SetBorder(g_borderHwnd, false);
+    // the old window loses its color also when the border was turned off or became the drawn (overlay) style
+    if (g_borderHwnd && (g_borderHwnd != focus || !g_cfg.borderOn || UseOverlay())) SetBorder(g_borderHwnd, false);
     g_borderHwnd = nullptr;
     if (g_ov) HideOverlay();
     // como o Tacky Borders: qualquer janela comum em foco, esteja ela na grade ou não
@@ -3669,6 +3698,7 @@ static void StripAction(int a, HWND target = nullptr) {
         Retile();
         return;
     }
+    if (a != 4 && a != 5) return;  // an action meant for smooth scrolling, posted just before the mode changed
     HWND h = GetForegroundWindow();
     int i = FindItem(h);
     if (i < 0 || !g_items[i].strip || g_items[i].floating) return;
@@ -4143,8 +4173,10 @@ static void MoveToMonitor(HWND h, HMONITOR mon, RECT* cur) {
     RECT to{w.left + ((w.right - w.left) - ww) / 2, w.top + ((w.bottom - w.top) - hh) / 2, 0, 0};
     to.right = to.left + ww;
     to.bottom = to.top + hh;
-    SetWindowPos(h, nullptr, to.left, to.top, ww, hh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-    if (!GetWindowRect(h, cur)) *cur = to;
+    // async, and never on a hung window: a busy app must not hold up the grid's thread
+    if (!IsHungAppWindow(h))
+        SetWindowPos(h, nullptr, to.left, to.top, ww, hh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+    *cur = to;
 }
 
 static bool OnAdd(HWND h) {
@@ -4922,6 +4954,7 @@ struct Radial {
     HWND prev = nullptr;
     HDC dc = nullptr;
     HBITMAP bmp = nullptr;
+    HGDIOBJ dcOrig = nullptr;  // the DC's own bitmap, put back before ours is deleted
     uint32_t* bits = nullptr;
     int size = 0;
     int drawnDir = -2;
@@ -5016,8 +5049,12 @@ static bool RadialEnsureWindows() {
 static void RadialDestroyWindows() {
     if (g_radial.ring) DestroyWindow(g_radial.ring);
     if (g_radial.prev) DestroyWindow(g_radial.prev);
+    // a bitmap still selected into a DC can't be deleted: the DC goes first
+    if (g_radial.dc) {
+        if (g_radial.dcOrig) SelectObject(g_radial.dc, g_radial.dcOrig);
+        DeleteDC(g_radial.dc);
+    }
     if (g_radial.bmp) DeleteObject(g_radial.bmp);
-    if (g_radial.dc) DeleteDC(g_radial.dc);
     g_radial = Radial{};
 }
 
@@ -5248,7 +5285,11 @@ static void RadialDrawRing(int dir, bool ok) {
     const int S = RadialSize(R.scale);
     if (!R.dc) R.dc = CreateCompatibleDC(nullptr);
     if (!R.bmp || R.size != S) {
-        if (R.bmp) DeleteObject(R.bmp);
+        if (R.bmp) {
+            if (R.dcOrig) SelectObject(R.dc, R.dcOrig);  // deselect it first, or DeleteObject fails and it leaks
+            DeleteObject(R.bmp);
+            R.bmp = nullptr;
+        }
         BITMAPINFO bi{};
         bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         bi.bmiHeader.biWidth = S;
@@ -5261,7 +5302,8 @@ static void RadialDrawRing(int dir, bool ok) {
         if (!R.bmp || !bits) return;
         R.bits = (uint32_t*)bits;
         R.size = S;
-        SelectObject(R.dc, R.bmp);
+        HGDIOBJ prev = SelectObject(R.dc, R.bmp);
+        if (!R.dcOrig) R.dcOrig = prev;
     }
     const double c = S / 2.0;
     // ângulo central de cada direção (atan2 com y para baixo): cima, esquerda, direita, baixo
@@ -6084,8 +6126,8 @@ static void RunDisplayRetile() {
 }
 
 // Atalhos que o RegisterHotKey recusou (erro 1409: o Windows ou outro programa já os registrou, como o
-// Win+Alt+Seta para cima). Quando a opção está ligada, um gancho de teclado de baixo nível os captura
-// antes do sistema e avisa a thread de trabalho.
+// Win+Alt+Seta para cima). Um gancho de teclado de baixo nível os captura antes do sistema e avisa a thread
+// de trabalho (sempre que há um atalho recusado; o README explica).
 // O gancho roda numa thread própria que só bombeia mensagens: cada tecla do sistema espera o retorno do
 // callback, e a thread de trabalho passa longos trechos sem bombear (animação, SendMessageTimeout...).
 static const UINT WM_APP_LLHK = WM_APP + 2;
@@ -6220,6 +6262,11 @@ static LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wp, LPARAM lp) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, wp, lp);
     const MSLLHOOKSTRUCT* m = (const MSLLHOOKSTRUCT*)lp;
     if (m->flags & LLMHF_INJECTED) return CallNextHookEx(nullptr, code, wp, lp);
+    // the release of the radial button can be lost (secure desktop, a restart): with no button held, the
+    // gesture is over and the wheel is the wheel again
+    if (g_ringNav && !g_ringOpen && GetAsyncKeyState(VK_LBUTTON) >= 0 && GetAsyncKeyState(VK_RBUTTON) >= 0 &&
+        GetAsyncKeyState(VK_MBUTTON) >= 0)
+        g_ringNav = false;
     if ((wp == WM_MOUSEWHEEL || wp == WM_MOUSEHWHEEL) && g_canvasActive && (g_ringOpen || g_ringNav)) {
         int d = (short)HIWORD(m->mouseData);
         if (wp == WM_MOUSEWHEEL) d = -d;  // roda para baixo = próxima tela; inclinar para a direita também
@@ -6320,6 +6367,7 @@ static void StopMouseHook() {
     g_mhMode = 0;
     g_mhResize = false;
     g_mhMove = false;
+    g_ringNav = false;
     g_mhPassUp = false;
 }
 
@@ -6424,6 +6472,9 @@ static DWORD WINAPI Worker(LPVOID) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // cria a fila de mensagens
+    // a gesture cut short by a restart of this thread doesn't carry over (the window would keep following the cursor)
+    g_mres = MouseResize{};
+    g_mmove = MouseMove{};
 
     HWINEVENTHOOK hooks[6] = {};
     hooks[0] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
@@ -6599,6 +6650,8 @@ static DWORD WINAPI Worker(LPVOID) {
     if (g_frameTimer) { CloseHandle(g_frameTimer); g_frameTimer = nullptr; }
     UnregisterHotkeys();
     for (auto h : hooks) if (h) UnhookWinEvent(h);
+    if (g_borderHwnd) SetBorder(g_borderHwnd, false);  // a focused window outside the grid too
+    g_borderHwnd = nullptr;
     for (auto& it : g_items) {
         SetBorder(it.h, false);
         if (it.cornerApplied >= 0 && it.cornerApplied != it.origCorner) {
@@ -6742,6 +6795,7 @@ const ULONGLONG kSettleMs = 300;
 HANDLE g_thread = nullptr;
 HANDLE g_stopEvent = nullptr;
 std::atomic<HWND> g_msgWnd{nullptr};
+DWORD g_threadIdCanvas = 0;
 HWND g_indWnd = nullptr;
 HHOOK g_mouseHook = nullptr;
 HWINEVENTHOOK g_fgHook = nullptr;
@@ -6944,6 +6998,13 @@ bool IsEligible(HWND h) {
     return true;
 }
 
+// A flag in the mod's storage that says some windows were moved off every screen. It's cleared once they have
+// all been put back (RestoreAll); if the process ends without that, the next start puts them back.
+std::atomic<bool> g_parkedNoted{false};
+void NoteParked() {
+    if (!g_parkedNoted.exchange(true)) Wh_SetIntValue(L"parked", 1);
+}
+
 void MoveWin(HWND h, int x, int y) {
     if (IsHungAppWindow(h)) return;
     SetWindowPos(h, nullptr, x, y, 0, 0,
@@ -7078,6 +7139,7 @@ void ApplyOffset(int off, bool fixAway = false) {
         if (!SameRect(target, w.lastSet) || away) MoveWin(h, x, a.top);
         w.lastSet = target;
         w.parked = park;
+        if (park) NoteParked();
         ++it;
     }
 
@@ -7109,6 +7171,7 @@ void MoveFreeBySegments(HWND h, int segs, bool follow) {
     MoveWin(h, x, a.top);
     w.lastSet = RECT{x, a.top, x + RW(a), a.bottom};
     w.parked = park;
+    if (park) NoteParked();
 }
 
 // Minimized windows: shift where they will reappear when restored.
@@ -7822,21 +7885,32 @@ void RestoreAll() {
     RefreshMonitors();
     if (!g_animating && !g_dragging) Sync();
     g_animating = g_dragging = false;
-    ApplyOffset(0);
     ApplyIconicPending();
+    // Every window goes to its place at the start of the desktop, and nothing is parked: a window that would
+    // be on another monitor or outside every screen there comes to the primary monitor instead (before, the
+    // ones in front of a monitor to the right were parked and then forgotten).
+    int cascade = 0;
     for (auto& [h, w] : g_wins) {
-        if (w.iconic || !w.hasCanvas || !IsWindow(h)) continue;
-        if (!HitsAnyMonitor(w.canvas)) {
-            int x = g_primaryWork.left + 48;
-            int y = w.canvas.top;
-            if (y < g_primaryWork.top || y > g_primaryWork.bottom - 80)
-                y = g_primaryWork.top + 48;
-            MoveWin(h, x, y);
+        if (w.iconic || !w.hasCanvas || !IsWindow(h) || IsIconic(h)) continue;
+        RECT a = w.canvas;  // where it is with the view at the start (offset 0)
+        if (w.strip) StripCanvas(h, &a);
+        if (CenterOnPrimary(a) && !HitsOtherMonitor(a)) {
+            MoveWin(h, a.left, a.top);
+            continue;
         }
+        const int step = (cascade++ % 8) * 40;
+        int x = g_primaryWork.left + 48 + step, y = g_primaryWork.top + 48 + step;
+        if (x + RW(a) > g_primaryWork.right) x = std::max<int>(g_primaryWork.left, g_primaryWork.right - RW(a));
+        if (y + RH(a) > g_primaryWork.bottom) y = std::max<int>(g_primaryWork.top, g_primaryWork.bottom - RH(a));
+        MoveWin(h, x, y);
     }
     g_wins.clear();
+    g_offset = 0;
+    ::g_canvasOffset = 0;
     g_current = g_target = 0;
     Wh_SetIntValue(L"offset", 0);
+    Wh_SetIntValue(L"parked", 0);
+    g_parkedNoted = false;
 }
 
 // ---------------------------------------------------------------- input
@@ -7850,6 +7924,17 @@ bool IsOverDesktop(POINT pt) {
     // a barra de tarefas (ou o dock desenhado sobre ela) nunca fica coberta pelas janelas
     return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !wcscmp(cls, L"Shell_TrayWnd") ||
            !wcscmp(cls, L"Shell_SecondaryTrayWnd");
+}
+
+// Only the desktop itself, not the taskbar: a middle click on a taskbar button keeps doing what it does there
+// (a new instance of the app, or closing it).
+bool IsOverDesktopOnly(POINT pt) {
+    HWND h = WindowFromPoint(pt);
+    if (!h) return false;
+    HWND root = GetAncestor(h, GA_ROOT);
+    wchar_t cls[32] = {};
+    GetClassNameW(root ? root : h, cls, 32);
+    return !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW");
 }
 
 void Post(UINT msg, int v = 0) {
@@ -7877,7 +7962,7 @@ LRESULT CALLBACK MouseProc(int code, WPARAM wp, LPARAM lp) {
                 }
                 break;
             case WM_MBUTTONDOWN:
-                if (g_set.middleDrag && IsOverDesktop(m->pt)) {
+                if (g_set.middleDrag && IsOverDesktopOnly(m->pt)) {
                     g_hookDragging = true;
                     g_hookDragX = m->pt.x;
                     Post(WM_APP_DRAG_BEGIN, m->pt.x);
@@ -8997,7 +9082,8 @@ void OvClose(int seg, HWND focus) {
 
 // While open: windows may change (the grid lays out a segment after a drag, a window closes...).
 void OvRefresh() {
-    if (!g_ovw.open || g_ovw.phase != 2 || g_ovw.dragging) return;
+    // also not while the button is held on a window: the drag keeps an index into g_ovw.wins
+    if (!g_ovw.open || g_ovw.phase != 2 || g_ovw.dragging || g_ovw.dragIdx >= 0) return;
     Sync();
     // skip when nothing changed (this runs a few times per second while the overview is open)
     std::vector<std::pair<HWND, RECT>> sig;
@@ -9154,7 +9240,7 @@ LRESULT CALLBACK OvWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_MOUSEMOVE: {
-            if (g_ovw.dragIdx < 0 || !(wp & MK_LBUTTON)) return 0;
+            if (g_ovw.dragIdx < 0 || g_ovw.dragIdx >= (int)g_ovw.wins.size() || !(wp & MK_LBUTTON)) return 0;
             POINT pt{(short)LOWORD(lp), (short)HIWORD(lp)};
             int dx = pt.x - g_ovw.dragStart.x, dy = pt.y - g_ovw.dragStart.y;
             if (!g_ovw.dragging && dx * dx + dy * dy < 36) return 0;
@@ -9378,9 +9464,8 @@ LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                     break;
             }
             return 0;
-        case WM_DISPLAYCHANGE:
-            RefreshMonitors();
-            return 0;
+        // (no WM_DISPLAYCHANGE here: a message-only window gets no broadcasts; the monitors are re-read
+        // before every use instead)
         case WM_APP_EXIT:
             DestroyWindow(h);
             return 0;
@@ -9559,7 +9644,7 @@ void Start() {
     LoadSettings();
     if (!g_set.enabled || g_thread) return;
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, nullptr);
+    g_thread = CreateThread(nullptr, 0, ThreadProc, nullptr, 0, &g_threadIdCanvas);
 }
 
 void RequestShiftView(int dx) {
@@ -9592,6 +9677,7 @@ void Stop() {
         while (WaitForSingleObject(g_thread, 100) == WAIT_TIMEOUT) {
             HWND w2 = g_msgWnd.load();
             if (w2) PostMessageW(w2, WM_APP_EXIT, 0, 0);
+            else if (g_threadIdCanvas) PostThreadMessageW(g_threadIdCanvas, WM_QUIT, 0, 0);  // its window was never made
         }
         CloseHandle(g_thread);
         g_thread = nullptr;
@@ -9954,12 +10040,15 @@ static bool g_help = false;         // a página de ajuda (Backup e padrões > A
 static int g_jumpTo = -1;           // opção que a ajuda mandou mostrar (fica destacada um instante)
 static bool g_confirm = false;      // pergunta "restaurar todos os padrões?" aberta (desenhada no próprio painel)
 
+// Read once and again on WM_SETTINGCHANGE (it used to be read from the registry several times per paint).
+static int g_darkCache = -1;
 static bool Dark() {
+    if (g_darkCache >= 0) return g_darkCache != 0;
     DWORD v = 0, sz = sizeof(v);
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
-                     RRF_RT_REG_DWORD, nullptr, &v, &sz) != ERROR_SUCCESS)
-        return true;
-    return v == 0;
+    const bool dark = RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                                   L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &sz) != ERROR_SUCCESS || v == 0;
+    g_darkCache = dark ? 1 : 0;
+    return dark;
 }
 
 static D2D1_COLOR_F Rgba(UINT32 rgb, float a) {
@@ -10766,6 +10855,60 @@ static void SaveBackup() {
     Status(ok ? Tr(L"Backup saved.", L"Backup salvo.") : Tr(L"Could not save the backup.", L"Não foi possível salvar o backup."));
 }
 
+// A value read from a backup file, checked like the panel checks what is typed: false = not usable.
+static bool CfgSanitize(const CfgDef& d, std::wstring v, std::wstring* out) {
+    switch (d.k) {
+        case CK_BOOL:
+            if (v != L"0" && v != L"1") return false;
+            break;
+        case CK_INT: {
+            if (v.empty() || v.size() > 9) return false;
+            for (size_t i = 0; i < v.size(); i++)
+                if (!iswdigit(v[i]) && !(i == 0 && v[i] == L'-')) return false;
+            v = std::to_wstring(std::clamp(_wtoi(v.c_str()), d.mn, d.mx));
+            break;
+        }
+        case CK_CHOICE: {
+            bool ok = false;
+            for (int i = 0; i < d.no; i++) ok = ok || v == d.o[i].v;
+            if (!ok) return false;
+            break;
+        }
+        case CK_COLOR: {
+            COLORREF c;
+            if (v.size() != 6 || !ParseHexColor(v, &c)) return false;
+            break;
+        }
+        case CK_HOTKEY: {
+            UINT m, k;
+            if (!v.empty() && !ParseHotkey(v, &m, &k)) return false;
+            break;
+        }
+        case CK_ARROWS: {  // only modifiers, like "Win+Alt"
+            size_t i = 0;
+            while (i <= v.size()) {
+                size_t j = v.find(L'+', i);
+                if (j == std::wstring::npos) j = v.size();
+                const std::wstring t = v.substr(i, j - i);
+                if (t != L"Win" && t != L"Ctrl" && t != L"Alt" && t != L"Shift" && !(t.empty() && v.empty())) return false;
+                i = j + 1;
+            }
+            break;
+        }
+        case CK_TEXT: {
+            std::wstring t;
+            for (wchar_t c : v)
+                if (c >= 32) t += c;  // no control characters (a lone \r included)
+            v = t.substr(0, 400);    // the same limit as typing in the panel
+            break;
+        }
+        default:
+            return false;
+    }
+    *out = v;
+    return true;
+}
+
 static void LoadBackup() {
     wchar_t path[MAX_PATH] = L"";
     OPENFILENAMEW of{sizeof(of)};
@@ -10796,9 +10939,12 @@ static void LoadBackup() {
         if (eq != std::wstring::npos && line[0] != L'#') {
             const std::wstring key = line.substr(0, eq);
             const CfgDef* d = CfgFind(key.c_str());
-            if (d && CfgHasValue(*d)) {
-                CfgSet(d->key, line.substr(eq + 1));
+            std::wstring v;
+            if (d && CfgHasValue(*d) && CfgSanitize(*d, line.substr(eq + 1), &v)) {
+                CfgSet(d->key, v);
                 count++;
+            } else if (d) {
+                Wh_Log(L"Backup: the value of %s is not valid and was skipped", d->key);
             }
         }
         i = j + 1;
@@ -10854,9 +11000,18 @@ static void EndCaptureHook() {
 
 static LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, wp, lp);
+    // only keys typed into the panel are recorded (and held back); with another window in front they go to it
+    if (GetForegroundWindow() != g_wnd) {
+        if (g_capDone) PostMessageW(g_msg, WM_P_CAPTURED, 2, 0);
+        return CallNextHookEx(nullptr, code, wp, lp);
+    }
     const KBDLLHOOKSTRUCT* k = (const KBDLLHOOKSTRUCT*)lp;
     const bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN;
     const int mi = ModIndex(k->vkCode);
+    // a key-up that never came (Win+L, Ctrl+Alt+Del): what the keyboard really has pressed decides
+    if (g_capDone && (GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN) | GetAsyncKeyState(VK_CONTROL) |
+                      GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_SHIFT)) >= 0)
+        PostMessageW(g_msg, WM_P_CAPTURED, 2, 0);
     if (mi >= 0) {
         g_modDown[mi] = down;
         // depois de gravar, espera soltar os modificadores (engolidos também, para o Iniciar não abrir)
@@ -10993,7 +11148,10 @@ static void Click(float x, float y) {
             g_jumpTo = -1;
             g_sec = h.idx;
             g_search.clear();
-            if (g_edit == -2) g_edit = -1;
+            if (g_edit == -2) {
+                g_edit = -1;
+                KillTimer(g_wnd, TIMER_CARET);
+            }
             g_scroll = 0;
             break;
         case HK_SEARCH:
@@ -11061,6 +11219,7 @@ static void OnChar(wchar_t c) {
     } else if (c == 27) {
         if (g_edit == -2) g_search.clear();  // Esc na pesquisa: volta para a seção
         g_edit = -1;
+        KillTimer(g_wnd, TIMER_CARET);  // no caret left blinking (and repainting) after Esc
         Redraw();
         return;
     } else if (c >= 32 && g_editBuf.size() < 400) {
@@ -11274,6 +11433,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_SETTINGCHANGE: {
+            g_darkCache = -1;
             BOOL dark = Dark();  // tema claro/escuro
             DwmSetWindowAttribute(h, 20, &dark, sizeof(dark));
             COLORREF border = dark ? RGB(0x3A, 0x3A, 0x3A) : RGB(0xD0, 0xD0, 0xD0);
@@ -11283,6 +11443,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE && g_drop >= 0) g_drop = -1;
+            if (LOWORD(wp) == WA_INACTIVE) {
+                // another window came to the front: recording a shortcut stops, and the keyboard is let go
+                if (g_capture >= 0 && !g_capDone) CancelCapture();
+                else if (g_capDone) EndCaptureHook();
+            }
             Redraw();  // símbolos dos botões acesos/apagados
             break;
         case WM_NCACTIVATE:
@@ -11406,13 +11571,13 @@ static HICON MakeIcon(int S = 32) {
 
 // Grava o ícone num arquivo .ico (uma imagem PNG de 256 px dentro), para a barra de tarefas e docks que
 // mostram o ícone pelo "ID do app" da janela.
+// It lives in the mod's own storage folder (Windhawk removes it with the mod) and is written only once.
 static std::wstring WriteIconFile() {
-    wchar_t dir[MAX_PATH];
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH);
-    if (!n || n >= MAX_PATH) return L"";
-    std::wstring folder = std::wstring(dir) + L"\\Endless Desktop";
-    CreateDirectoryW(folder.c_str(), nullptr);
-    const std::wstring path = folder + L"\\icon.ico";
+    wchar_t dir[MAX_PATH] = L"";
+    if (!Wh_GetModStoragePath(dir, MAX_PATH) || !dir[0]) return L"";
+    CreateDirectoryW(dir, nullptr);
+    const std::wstring path = std::wstring(dir) + L"\\icon.ico";
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return path;
     Gdiplus::Bitmap* bmp = DrawIconBitmap(256);
     IStream* st = nullptr;
     std::string png;
@@ -11469,10 +11634,18 @@ static const wchar_t kPanelAppId[] = L"ThiagoSilva.EndlessDesktop.Settings";
 // Um atalho no menu Iniciar com o mesmo "ID do app" do painel e o ícone do mod. A barra de tarefas e docks
 // como o MacOS Style Dock procuram o ícone grande do app pelo ID (shell:AppsFolder\<ID>); sem o atalho só
 // acham o ícone pequeno da janela, que fica borrado ampliado. O atalho abre o Windhawk.
+static std::wstring StartShortcutPath() {
+    wchar_t appdata[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
+    if (!n || n >= MAX_PATH) return L"";
+    return std::wstring(appdata) + L"\\Microsoft\\Windows\\Start Menu\\Programs\\Endless Desktop.lnk";
+}
+
+static bool IsOurShortcut(const std::wstring& lnk);
+
+// Only with "Start menu shortcut" on; RemoveStartShortcut takes it away again.
 static void EnsureStartShortcut(const std::wstring& ico) {
-    static bool done = false;
-    if (done || ico.empty()) return;
-    done = true;
+    if (ico.empty() || !CfgBool(L"general.startShortcut")) return;
     wchar_t appdata[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
     if (!n || n >= MAX_PATH) return;
@@ -11528,6 +11701,42 @@ static void EnsureStartShortcut(const std::wstring& ico) {
 }
 
 // O painel vira um "app" próprio na barra de tarefas (separado do Windhawk), com o ícone do mod.
+static bool IsOurShortcut(const std::wstring& lnk) {
+    static const CLSID kShellLink = {0x00021401, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+    static const IID kIShellLinkW = {0x000214F9, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+    static const IID kIPersistFile = {0x0000010B, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+    static const IID kIPropertyStore = {0x886D8EEB, 0x8CF2, 0x4446, {0x8D, 0x02, 0xCD, 0xBA, 0x1D, 0xBD, 0xCF, 0x99}};
+    static const PROPERTYKEY kAppId = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
+    bool ours = false;
+    IShellLinkW* link = nullptr;
+    if (FAILED(CoCreateInstance(kShellLink, nullptr, CLSCTX_INPROC_SERVER, kIShellLinkW, (void**)&link)) || !link) return false;
+    IPersistFile* pf = nullptr;
+    IPropertyStore* ps = nullptr;
+    if (SUCCEEDED(link->QueryInterface(kIPersistFile, (void**)&pf)) && pf && SUCCEEDED(pf->Load(lnk.c_str(), STGM_READ)) &&
+        SUCCEEDED(link->QueryInterface(kIPropertyStore, (void**)&ps)) && ps) {
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        if (SUCCEEDED(ps->GetValue(kAppId, &v)) && v.vt == VT_LPWSTR && v.pwszVal && wcscmp(v.pwszVal, kPanelAppId) == 0) ours = true;
+        PropVariantClear(&v);
+    }
+    if (ps) ps->Release();
+    if (pf) pf->Release();
+    link->Release();
+    return ours;
+}
+
+// The shortcut goes away when the option is off and when the mod stops; only ours (by its app id) is deleted.
+static void RemoveStartShortcut() {
+    const std::wstring lnk = StartShortcutPath();
+    if (lnk.empty() || GetFileAttributesW(lnk.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    if (IsOurShortcut(lnk) && DeleteFileW(lnk.c_str())) Wh_Log(L"Start menu shortcut removed");
+}
+
+static void SyncStartShortcut() {
+    if (CfgBool(L"general.startShortcut")) EnsureStartShortcut(WriteIconFile());
+    else RemoveStartShortcut();
+}
+
 static void SetTaskbarIdentity(HWND w) {
     static const PROPERTYKEY kAppId = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 5};
     static const PROPERTYKEY kRelaunchCmd = {{0x9F4C2855, 0x9F79, 0x4B39, {0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3}}, 2};
@@ -11538,7 +11747,6 @@ static void SetTaskbarIdentity(HWND w) {
     if (FAILED(SHGetPropertyStoreForWindow(w, kIIDPropertyStore, (void**)&ps)) || !ps) return;
     SetProp(ps, kAppId, kPanelAppId);
     const std::wstring ico = WriteIconFile();
-    EnsureStartShortcut(ico);
     if (!ico.empty()) {
         wchar_t exe[MAX_PATH] = L"";
         GetModuleFileNameW(nullptr, exe, MAX_PATH);  // windhawk.exe: fixar o painel na barra abre o Windhawk
@@ -11618,6 +11826,7 @@ static LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_P_SETTINGS:
             TrayUpdate();
+            SyncStartShortcut();
             HotkeyUpdate();
             Redraw();
             return 0;
@@ -11668,10 +11877,9 @@ static DWORD WINAPI ThreadProc(LPVOID) {
     if (g_dw) PickFonts();
     g_icon = MakeIcon(GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()) >= 24 ? 32 : 16);
     g_iconBig = MakeIcon(256);  // grande e nítido: a barra de tarefas e as docks reduzem sem borrar
-    // The icon file and the Start menu shortcut are written when the mod starts (if missing): Windows takes a
-    // few seconds to index a new shortcut, and docks only show the sharp icon once it is indexed, so making
-    // them only when the panel opens left the first opening with a blurry icon. The README lists both files.
-    EnsureStartShortcut(WriteIconFile());
+    // The Start menu shortcut (only with its option on) is made when the mod starts: Windows takes a few seconds
+    // to index a new shortcut, and docks only show the sharp icon once it is indexed.
+    SyncStartShortcut();
 
     HINSTANCE hi = THIS_INSTANCE;
     WNDCLASSW wc{};
@@ -11720,6 +11928,7 @@ static DWORD WINAPI ThreadProc(LPVOID) {
     if (g_d2d) { g_d2d->Release(); g_d2d = nullptr; }
     if (g_icon) { DestroyIcon(g_icon); g_icon = nullptr; }
     if (g_iconBig) { DestroyIcon(g_iconBig); g_iconBig = nullptr; }
+    RemoveStartShortcut();  // the mod stops: nothing of it stays in the Start menu
     Gdiplus::GdiplusShutdown(gdipToken);
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
@@ -11874,10 +12083,44 @@ static bool HandOverToHost() {
     return !g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS;  // a host got there first
 }
 
+// The last run ended with windows moved off every screen (a crash or a killed process): they are put back on
+// the primary monitor. Only when the endless desktop will not bring them back itself, which it does when it is on
+// and the view was away from the start.
+static BOOL CALLBACK RescueProc(HWND h, LPARAM lp) {
+    if (!IsWindowVisible(h) || IsIconic(h) || GetWindow(h, GW_OWNER)) return TRUE;
+    const LONG_PTR st = GetWindowLongPtrW(h, GWL_STYLE), ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+    if (!(st & WS_CAPTION) || (ex & WS_EX_TOOLWINDOW)) return TRUE;
+    BOOL cloaked = FALSE;
+    DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
+    if (cloaked) return TRUE;
+    RECT r{};
+    if (!GetWindowRect(h, &r) || MonitorFromRect(&r, MONITOR_DEFAULTTONULL) || IsHungAppWindow(h)) return TRUE;
+    int& n = *(int*)lp;
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
+    const RECT& wa = mi.rcWork;
+    const int step = (n++ % 8) * 40;
+    int x = wa.left + 48 + step, y = wa.top + 48 + step;
+    if (x + (r.right - r.left) > wa.right) x = std::max<int>(wa.left, wa.right - (r.right - r.left));
+    if (y + (r.bottom - r.top) > wa.bottom) y = std::max<int>(wa.top, wa.bottom - (r.bottom - r.top));
+    SetWindowPos(h, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    return TRUE;
+}
+
+static void RescueParkedWindows() {
+    if (!Wh_GetIntValue(L"parked", 0)) return;
+    if (CfgInt(L"general.canvasOn") && Wh_GetIntValue(L"offset", 0) != 0) return;  // the endless desktop adopts them
+    int n = 0;
+    EnumWindows(RescueProc, (LPARAM)&n);
+    Wh_Log(L"The last run did not end cleanly: %d window(s) outside every screen put back on the primary monitor", n);
+    Wh_SetIntValue(L"parked", 0);
+}
+
 BOOL WhTool_ModInit() {
     if (HandOverToHost()) return FALSE;
     Wh_Log(L"Endless Desktop " WH_MOD_VERSION L" loaded");
     CfgReload();
+    RescueParkedWindows();
     if (!CoreStart()) return FALSE;
     panel::Start();
     return TRUE;
