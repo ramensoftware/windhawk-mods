@@ -814,6 +814,8 @@
 /*
 # Aura Cursor - Trails & Click FX
 
+![Aura Cursor demo: neon trail, click effects and animated pointer](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+
 Adds a translucent, click-through desktop overlay that draws a customizable
 cursor trail and procedural click animations. Choose a trail style, match it
 to three colors, and adjust its density, size, lifetime, glow, brightness and
@@ -877,6 +879,8 @@ presentations.
 
 # Aura Cursor - Rastros e Efeitos de Clique
 
+![Demonstração do Aura Cursor: rastro neon, efeitos de clique e ponteiro animado](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+
 Cria uma sobreposição translúcida no ambiente de trabalho que não bloqueia o
 cursor e desenha rastos personalizáveis e animações procedurais de clique.
 Escolhe um estilo de rasto, combina três cores e ajusta a densidade, o tamanho,
@@ -938,6 +942,8 @@ pausam automaticamente em jogos e apresentações em ecrã inteiro.
 
 # Aura Cursor - Rastros e Efeitos de Clique
 
+![Demonstração do Aura Cursor: rastro neon, efeitos de clique e ponteiro animado](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+
 Cria uma sobreposição translúcida na área de trabalho que não bloqueia o
 cursor e desenha rastros personalizáveis e animações procedurais de clique.
 Escolha um estilo de rastro, combine três cores e ajuste a densidade, o tamanho,
@@ -985,6 +991,8 @@ pausam automaticamente em jogos e apresentações em tela cheia.
 ## Français
 
 # Aura Cursor - Traînées et effets de clic
+
+![Démo d'Aura Cursor : traînée néon, effets de clic et pointeur animé](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
 
 Crée une superposition translucide sur le bureau, traversable par les clics,
 qui dessine une traînée de curseur personnalisable et des animations de clic
@@ -1034,6 +1042,8 @@ automatique en plein écran.
 
 # Aura Cursor - Cursor-Spuren und Klickeffekte
 
+![Aura-Cursor-Demo: Neon-Spur, Klickeffekte und animierter Zeiger](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
+
 Erstellt ein durchklickbares, durchsichtiges Desktop-Overlay mit anpassbaren
 Cursor-Spuren und prozeduralen Klickanimationen. Wähle einen Spurstil, kombiniere
 drei Farben und passe Dichte, Größe, Lebensdauer, Leuchteffekt, Helligkeit und
@@ -1078,6 +1088,8 @@ Alt+Tab erscheint der normale Windows-Cursor; automatische Pause im Vollbild.
 ## Italiano
 
 # Aura Cursor - Scie del cursore ed effetti di clic
+
+![Demo di Aura Cursor: scia neon, effetti di clic e puntatore animato](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
 
 Crea una sovrapposizione traslucida sul desktop, che lascia passare i clic, e
 disegna scie del cursore personalizzabili e animazioni procedurali al clic.
@@ -1124,6 +1136,8 @@ schermo intero.
 ## Español
 
 # Aura Cursor - Rastros y efectos de clic
+
+![Demostración de Aura Cursor: rastro de neón, efectos de clic y puntero animado](https://raw.githubusercontent.com/amix4all/aura-cursor-fluid-trail/master/aura-cursor-fluid-trail/demo_cursor.gif)
 
 Crea una superposición translúcida en el escritorio que permite hacer clic a
 través de ella y dibuja rastros personalizables del cursor y animaciones
