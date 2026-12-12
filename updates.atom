@@ -2,12 +2,71 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-12T10:05:08.000Z</updated>
+    <updated>2026-12-12T13:04:32.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Task View Customizer 1.0.1]]></title>
+        <id>https://windhawk.net/mods/task-view-customizer#0f7555107427d5e90a2dbe361ebfea3b9f863939</id>
+        <link href="https://windhawk.net/mods/task-view-customizer"/>
+        <updated>2026-12-12T13:04:32.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added Landscape, Portrait, and Both selection for <em>New desktop button width</em> option.</li>
+<li>Fixed window thumbnails being cut off above the desktop list, particularly with an auto-hidden taskbar. <a href="https://github.com/ramensoftware/windhawk-mods/issues/8588">#8588</a></li>
+</ul>
+]]></content>
+        <author>
+            <name>Asteski</name>
+            <uri>https://github.com/Asteski</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Peek Desktop 1.1]]></title>
+        <id>https://windhawk.net/mods/peek-desktop#048dbbe0279cd75af8a0b85f37cf01442035278a</id>
+        <link href="https://windhawk.net/mods/peek-desktop"/>
+        <updated>2026-12-12T13:04:27.000Z</updated>
+        <content type="html"><![CDATA[<h1>Peek Desktop</h1>
+<p>Click empty desktop wallpaper to reveal your desktop — just like macOS
+Sonoma. Click or drag desktop icons normally without triggering peek.
+When you're done, click any window or the wallpaper again and
+everything comes right back where it was.</p>
+<p>This is a Windhawk port of <a href="https://github.com/shanselman/PeekDesktop">PeekDesktop</a>
+by Scott Hanselman (MIT). It implements the default &quot;Show Desktop
+(Explorer)&quot; mode: the mod runs inside <code>explorer.exe</code>, subclasses the
+desktop windows to detect clicks on empty wallpaper, and triggers
+Explorer's native Show Desktop toggle. The experimental &quot;Fly Away&quot;
+style, the tray icon, and the auto-updater from the original app are
+not included — Windhawk itself is the on/off switch.</p>
+<p>For peeking from empty taskbar space, see the
+<a href="https://windhawk.net/mods/taskbar-empty-space-clicks">Click on empty taskbar space</a>
+mod, which has a &quot;Show desktop&quot; action.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Require double-click</strong> — require a double-click on the desktop
+instead of a single click to peek. A single click still ends an
+active peek.</li>
+<li><strong>Pause while full-screen app is active</strong> — don't peek while a
+full-screen game, video or presentation is in front.</li>
+<li><strong>Restore all windows on app switch</strong> — when you click an app while
+peeking, restore the other hidden windows behind it too.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Runs inside <code>explorer.exe</code>. If Explorer restarts, Windhawk reinjects
+the mod automatically.</li>
+<li>Ctrl/Shift/Alt+click on the desktop is left alone, so selection
+gestures keep working.</li>
+<li>Works whether desktop icons are shown or hidden.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Daboor</name>
+            <uri>https://github.com/Daboor-14</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[DynamicDock 1.0.2]]></title>
         <id>https://windhawk.net/mods/dynamicdock#18a0a6653e645b06c69a8675265e486922a8a27f</id>
@@ -314,39 +373,6 @@ window drag or toast.</li>
         <content type="html"><![CDATA[<ul>
 <li>Scroll Task Manager and Control Panel pages about one row per configured wheel line, instead of the native step of about 10 px per line, which moved less than one row per notch.</li>
 <li>The author's GitHub account was renamed from crazyboyybs to DanIsOnGit (same user id, 138876147), so the author, GitHub link and README images use the new name.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[WinUI Context Menu Animation 1.0.2.1]]></title>
-        <id>https://windhawk.net/mods/winui-context-menu-animation#49e74984d192a7ee4ef171cdbb4d6b8db5e5b9ba</id>
-        <link href="https://windhawk.net/mods/winui-context-menu-animation"/>
-        <updated>2026-12-10T19:05:08.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li><strong>GitHub account renamed</strong> from <code>crazyboyybs</code> to <code>DanIsOnGit</code> (same account, id 138876147).</li>
-<li>The readme says that the first start after updating from 1.0.1 turns menu animation back on in the profile once.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Task Manager Modernizer 1.1]]></title>
-        <id>https://windhawk.net/mods/task-manager-modernizer#6457792ee1dd91e77328f65fa9119dadabb6eab5</id>
-        <link href="https://windhawk.net/mods/task-manager-modernizer"/>
-        <updated>2026-12-10T19:05:03.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Translucent Mica content pane, with the Performance charts on a WinUI card and animated device switches.</li>
-<li>Summary views float on Mica, or optionally on acrylic, and stay rounded when the window is maximized.</li>
-<li>Page transitions, native navigation pane animation (experimental) and an adaptive navigation pane.</li>
-<li>Fixed sizes on monitors with a different scale.</li>
-<li>The author's GitHub account was renamed from crazyboyybs to DanIsOnGit (same account).</li>
 </ul>
 ]]></content>
         <author>

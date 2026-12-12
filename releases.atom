@@ -2,12 +2,56 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-10T17:01:34.000Z</updated>
+    <updated>2026-12-12T13:04:27.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Peek Desktop 1.1]]></title>
+        <id>https://windhawk.net/mods/peek-desktop#048dbbe0279cd75af8a0b85f37cf01442035278a</id>
+        <link href="https://windhawk.net/mods/peek-desktop"/>
+        <updated>2026-12-12T13:04:27.000Z</updated>
+        <content type="html"><![CDATA[<h1>Peek Desktop</h1>
+<p>Click empty desktop wallpaper to reveal your desktop — just like macOS
+Sonoma. Click or drag desktop icons normally without triggering peek.
+When you're done, click any window or the wallpaper again and
+everything comes right back where it was.</p>
+<p>This is a Windhawk port of <a href="https://github.com/shanselman/PeekDesktop">PeekDesktop</a>
+by Scott Hanselman (MIT). It implements the default &quot;Show Desktop
+(Explorer)&quot; mode: the mod runs inside <code>explorer.exe</code>, subclasses the
+desktop windows to detect clicks on empty wallpaper, and triggers
+Explorer's native Show Desktop toggle. The experimental &quot;Fly Away&quot;
+style, the tray icon, and the auto-updater from the original app are
+not included — Windhawk itself is the on/off switch.</p>
+<p>For peeking from empty taskbar space, see the
+<a href="https://windhawk.net/mods/taskbar-empty-space-clicks">Click on empty taskbar space</a>
+mod, which has a &quot;Show desktop&quot; action.</p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Require double-click</strong> — require a double-click on the desktop
+instead of a single click to peek. A single click still ends an
+active peek.</li>
+<li><strong>Pause while full-screen app is active</strong> — don't peek while a
+full-screen game, video or presentation is in front.</li>
+<li><strong>Restore all windows on app switch</strong> — when you click an app while
+peeking, restore the other hidden windows behind it too.</li>
+</ul>
+<h2>Notes</h2>
+<ul>
+<li>Runs inside <code>explorer.exe</code>. If Explorer restarts, Windhawk reinjects
+the mod automatically.</li>
+<li>Ctrl/Shift/Alt+click on the desktop is left alone, so selection
+gestures keep working.</li>
+<li>Works whether desktop icons are shown or hidden.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Daboor</name>
+            <uri>https://github.com/Daboor-14</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Everything in File Explorer 1.0.0]]></title>
         <id>https://windhawk.net/mods/everything-in-explorer#a0abfec81a1cc1cd408ce0fd036d89a01ba27e74</id>
@@ -966,51 +1010,6 @@ buttons to keep in place, so its buttons can be rearranged freely.</p>
         <author>
             <name>grable</name>
             <uri>https://github.com/grable0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Registry Editor Modernizer 1.0]]></title>
-        <id>https://windhawk.net/mods/registry-editor-modernizer#d38d8c44c4b4dfb90e18b2ae46e10cc800407081</id>
-        <link href="https://windhawk.net/mods/registry-editor-modernizer"/>
-        <updated>2026-12-06T19:01:31.000Z</updated>
-        <content type="html"><![CDATA[<h1>Registry Editor Modernizer</h1>
-<p>Modernizes the main Registry Editor window in the style of WinUI 3: the key
-tree, values, scrollbars, address bar and menu bar. It follows Windows' light
-or dark mode and can use Mica and Fluent icons.</p>
-<table>
-<thead>
-<tr>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Escuro.png" alt="Registry Editor with Mica, dark mode"></th>
-<th style="text-align:center"><img src="https://raw.githubusercontent.com/crazyboyybs/assets/main/Modernizer/Novas%20Imagens/Editor%20de%20Registro%20Mica%20Modo%20Claro.png" alt="Registry Editor with Mica, light mode"></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:center">Mica, dark mode</td>
-<td style="text-align:center">Mica, light mode</td>
-</tr>
-</tbody>
-</table>
-<p>It does not require Win32 Modernizer. When both are installed, Win32 Modernizer
-1.0.5 or newer leaves the main window to this mod and keeps styling the dialogs
-Registry Editor opens (Find, Export, the About dialog and the Open/Save
-dialogs). Older Win32 UI Modernizer versions have their own Registry Editor
-section, so update it before using both.</p>
-<p>Mica requires Windows 11 22H2 or newer. Reopen Registry Editor after changing
-the icon option to refresh icons it already loaded.</p>
-<h3>Recommended mods</h3>
-<p>For a complete modern, WinUI-style experience these mods are recommended,
-though none of them is required:</p>
-<ul>
-<li><strong><a href="https://windhawk.net/mods/win32-ui-modernizer">Win32 Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/task-manager-modernizer">Task Manager Modernizer</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a></strong> by crazyboyybs</li>
-<li><strong><a href="https://windhawk.net/mods/winui-context-menu-animation">WinUI Context Menu Animation</a></strong> by crazyboyybs</li>
-</ul>
-]]></content>
-        <author>
-            <name>crazyboyybs</name>
-            <uri>https://github.com/crazyboyybs</uri>
         </author>
     </entry>
 </feed>

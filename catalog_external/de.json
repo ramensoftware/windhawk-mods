@@ -1802,35 +1802,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
-    "peek-desktop": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1796995332342,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796995332342,
-        "users": 2
-      },
-      "metadata": {
-        "author": "Daboor",
-        "compilerOptions": "-lcomctl32 -lshell32 -ldwmapi",
-        "description": "Click empty desktop wallpaper to reveal your desktop, macOS Sonoma style. Icon clicks and drags don't trigger peek. A Windhawk port of Scott Hanselman's PeekDesktop.",
-        "github": "https://github.com/Daboor-14",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Peek Desktop",
-        "version": "1.1"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8569",
-      "source": {
-        "sha256": "d177c822a9fac23831301b8f171ab8e07f1c39bdf83e5561c8e51c74a9d7683f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c8ad126cf23a23a1439146ae30bb609dfb2bbd34/mods/peek-desktop.wh.cpp"
-      }
-    },
     "pinyin-default-chinese-on-switch": {
       "details": {
         "defaultSorting": 0,
