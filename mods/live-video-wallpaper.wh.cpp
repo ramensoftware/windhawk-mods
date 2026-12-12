@@ -75,7 +75,7 @@ Enable `Ctrl + Alt + D` in Settings to inspect live **Video FPS**, **Frame Pace 
 | **🖥️ Display & Scaling** | `Fill` / `Cover` / `Fit` + `Span` / `Clone` | Per-monitor aspect scaling in `Clone`, or one continuous video in `Span` |
 | **🔊 Audio** | Mute toggle, Volume (`0%`–`100%`) | Automatically restores mute/volume state when unpausing |
 | **⚡ Power & Performance** | Target FPS (`Monitor` / `60` / `30` / `15`), Battery mode, Occlusion rate | Pauses on fullscreen apps, battery (optional), and lock/RDP |
-| **⌨️ Shortcuts & Menu** | Hotkey toggles + Explorer right-click menu | Optional *"Set as live wallpaper"* context menu item (`HKCU`, cleaned up on unload) |
+| **⌨️ Shortcuts & Menu** | Hotkey toggles + Explorer right-click menu | Optional *"Set as live wallpaper"* context menu item (virtualized in Explorer, no registry writes) |
 
 ---
 &nbsp;
@@ -241,12 +241,17 @@ Enable `Ctrl + Alt + D` in Settings to inspect live **Video FPS**, **Frame Pace 
 #include <mfapi.h>
 #include <mferror.h>
 #include <mfmediaengine.h>
+#include <mutex>
+#include <optional>
 #include <psapi.h>
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <stdio.h>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
+#include <windhawk_utils.h>
 #include <windows.h>
 #include <wtsapi32.h>
 
@@ -274,7 +279,6 @@ Enable `Ctrl + Alt + D` in Settings to inspect live **Video FPS**, **Frame Pace 
 //    buffers and lock-free atomic counters to eliminate heap churn.
 // ============================================================================
 
-// #pragma once (header guard handled by build engine)
 
 
 // ---------------------------------------------------------------------------
@@ -342,9 +346,8 @@ template <typename T> struct ComPtr {
 // Profiler Operating Modes
 // ----------------------------------------------------------------------------
 enum class ProfilerMode {
-  Disabled = 0,          // Absolutely zero overhead (single relaxed branch check)
-  Overlay = 1,           // Live on-screen statistics and bottleneck analysis
-  OverlayAndLogging = 2  // Live overlay plus detailed 5-second periodic logs
+  Disabled = 0, // Zero overhead (single relaxed atomic check)
+  Overlay = 1   // Live on-screen statistics and bottleneck analysis
 };
 
 // ----------------------------------------------------------------------------
@@ -400,26 +403,6 @@ public:
         m = values[i];
     }
     return m;
-  }
-
-  // Computes statistical percentile (0.0 to 1.0, e.g. 0.95 for 95th percentile).
-  // Computes statistical percentile (0.0 to 1.0, e.g. 0.95 for 95th percentile).
-  // Uses a stack-allocated buffer when count > 0 to avoid heap allocations.
-  float GetPercentile(float p) const {
-    if (count == 0)
-      return 0.0f;
-    if (count == 1)
-      return values[0];
-
-    float temp[Capacity];
-    for (size_t i = 0; i < count; ++i) {
-      temp[i] = values[i];
-    }
-    size_t idx = static_cast<size_t>(p * (count - 1));
-    if (idx >= count)
-      idx = count - 1;
-    std::nth_element(temp, temp + idx, temp + count);
-    return temp[idx];
   }
 
   // Computes two statistical percentiles in a single sorting pass to avoid
@@ -502,23 +485,6 @@ struct SectionTimer {
 };
 
 // ----------------------------------------------------------------------------
-// Frame Breakdown Record
-// Captures exact timing split for each individual rendered frame.
-// ----------------------------------------------------------------------------
-struct FrameRecord {
-  DWORD frameNumber = 0;
-  float totalFrameTimeMs = 0.0f;
-  float decodeMs = 0.0f;
-  float transferMs = 0.0f;
-  float gpuCopyMs = 0.0f;
-  float presentMs = 0.0f;
-  float occlusionMs = 0.0f;
-  float windowEnumMs = 0.0f;
-  float batteryMs = 0.0f;
-  float miscMs = 0.0f;
-};
-
-// ----------------------------------------------------------------------------
 // Comprehensive Diagnostic State Structs
 // ----------------------------------------------------------------------------
 
@@ -527,19 +493,11 @@ struct CPUStats {
   float wallpaperThreadPct = 0.0f;
   float averagePct = 0.0f;
   float peakPct = 0.0f;
-  float minPct = 0.0f;
-  float pct5s = 0.0f;
-  float pct60s = 0.0f;
 };
 
 struct GPUStats {
-  float engineUtilizationPct = 0.0f;
-  float decodePct = 0.0f;
-  float processingPct = 0.0f;
-  float copyPct = 0.0f;
   UINT64 dedicatedVRAMBytes = 0;
   UINT64 sharedGPUBytes = 0;
-  UINT64 committedBytes = 0;
   float frameTimeMs = 0.0f;
   float presentLatencyMs = 0.0f;
   bool idle = false;
@@ -550,13 +508,9 @@ struct GPUStats {
 
 struct MemoryStats {
   UINT64 workingSetBytes = 0;
-  UINT64 privateBytes = 0;
   UINT64 commitSizeBytes = 0;
-  UINT64 pagedPoolBytes = 0;
-  UINT64 nonPagedPoolBytes = 0;
   UINT64 peakWorkingSetBytes = 0;
   UINT64 peakCommitBytes = 0;
-  float allocationRateKbps = 0.0f;
   bool continuousGrowthWarning = false;
 };
 
@@ -565,28 +519,18 @@ struct VideoStats {
   int height = 0;
   float fps = 0.0f;
   wchar_t codec[32] = L"Unknown";
-  float playbackSpeed = 1.0f;
-  UINT64 framesDecoded = 0;
-  UINT64 framesRendered = 0;
-  UINT64 framesDropped = 0;
-  UINT64 decodeFailures = 0;
-  UINT64 transferFailures = 0;
 };
 
 struct RenderingStats {
   float targetFPS = 60.0f;
   float actualFPS = 0.0f;
   float averageFPS = 0.0f;
-  float minFPS = 0.0f;
-  float maxFPS = 0.0f;
   float avgFrameTimeMs = 0.0f;
   float worstFrameTimeMs = 0.0f;
   float bestFrameTimeMs = 0.0f;
   float p99FrameTimeMs = 0.0f;
   float p95FrameTimeMs = 0.0f;
-  float frameJitterMs = 0.0f;
   UINT64 missedFrames = 0;
-  UINT64 skippedFrames = 0;
   UINT64 successfulPresent = 0;
   UINT64 failedPresent = 0;
   UINT64 successfulTransfer = 0;
@@ -601,16 +545,12 @@ struct DeviceHealth {
   UINT32 mfErrorCount = 0;
   UINT32 recoveryCount = 0;
   UINT32 reloadCount = 0;
-  UINT32 swapChainRecreationCount = 0;
   UINT32 resizeCount = 0;
-  UINT32 powerStateChangeCount = 0;
   UINT32 displayChangeCount = 0;
-  UINT32 videoReloadCount = 0;
 };
 
 struct WindowsState {
   int batteryPct = -1; // -1 if on desktop / no battery
-  bool isCharging = true;
   bool fullscreenPauseActive = false;
   bool batteryPauseActive = false;
   bool sessionPauseActive = false;
@@ -618,8 +558,6 @@ struct WindowsState {
   int refreshRate = 60;
   int screenWidth = 0;
   int screenHeight = 0;
-  int virtualDesktopWidth = 0;
-  int virtualDesktopHeight = 0;
   int numMonitors = 1;
 };
 
@@ -691,10 +629,10 @@ public:
     RecordPresentImpl(hr, durationMs);
   }
 
-  static inline void RecordTransfer(HRESULT hr, double durationMs) {
+  static inline void RecordTransfer(HRESULT hr) {
     if (!IsEnabled())
       return;
-    RecordTransferImpl(hr, durationMs);
+    RecordTransferImpl(hr);
   }
 
   static inline void RecordEvent(const wchar_t *eventName) {
@@ -736,7 +674,6 @@ public:
   // Diagnostics Rendering & Output
   // --------------------------------------------------------------------------
   static void DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture);
-  static void LogStatistics(bool force = false);
 
 private:
   static std::atomic<ProfilerMode> g_mode;
@@ -746,7 +683,7 @@ private:
   static void BeginSectionImpl(const char *name);
   static void EndSectionImpl(const char *name);
   static void RecordPresentImpl(HRESULT hr, double durationMs);
-  static void RecordTransferImpl(HRESULT hr, double durationMs);
+  static void RecordTransferImpl(HRESULT hr);
   static void RecordEventImpl(const wchar_t *eventName);
   static void RecordVideoMetadataImpl(int w, int h, const wchar_t *codecStr,
                                       float fps);
@@ -775,7 +712,6 @@ private:
 // periodic 5-second logging, and live on-screen overlay rendering.
 // ============================================================================
 
-// [Deduplicated] #include "PerformanceProfiler.h" (already included)
 
 // ----------------------------------------------------------------------------
 // Static Profiler State
@@ -809,7 +745,6 @@ int s_stackDepth = 0;
 // Frame timing state
 LONGLONG s_frameStartTicks = 0;
 DWORD s_currentFrameNum = 0;
-LONGLONG s_lastLogTicks = 0;
 LONGLONG s_lastCPUCheckTicks = 0;
 LONGLONG s_lastTickRateWindowTicks = 0;
 UINT32 s_tickCallCountInWindow = 0;
@@ -968,7 +903,6 @@ void Profiler::Initialize(ID3D11Device *device, IDXGISwapChain *swapChain) {
 
   LARGE_INTEGER now;
   QueryPerformanceCounter(&now);
-  s_lastLogTicks = now.QuadPart;
   s_lastCPUCheckTicks = now.QuadPart;
 
   FILETIME ftCreation, ftExit, ftKernel, ftUser;
@@ -1091,14 +1025,6 @@ void Profiler::EndFrameImpl() {
                           !s_gpuStats.presentationLimited);
   s_gpuStats.idle = (!s_gpuStats.decodeLimited && !s_gpuStats.presentationLimited &&
                      !s_gpuStats.saturated);
-
-  // Periodic 5-second logging trigger
-  if (GetMode() == ProfilerMode::OverlayAndLogging &&
-      now.QuadPart - s_lastLogTicks >=
-          static_cast<LONGLONG>(s_qpcFreq.QuadPart * 5)) {
-    LogStatistics(false);
-    s_lastLogTicks = now.QuadPart;
-  }
 }
 
 void Profiler::BeginSectionImpl(const char *name) {
@@ -1183,7 +1109,7 @@ void Profiler::RecordPresentImpl(HRESULT hr, double durationMs) {
   s_gpuStats.presentLatencyMs = static_cast<float>(durationMs);
 }
 
-void Profiler::RecordTransferImpl(HRESULT hr, double durationMs) {
+void Profiler::RecordTransferImpl(HRESULT hr) {
   if (SUCCEEDED(hr)) {
     s_renderStats.successfulTransfer++;
   } else {
@@ -1682,81 +1608,6 @@ void Profiler::DrawOverlay(HWND hwnd, ID3D11Texture2D *targetTexture) {
     s_lastHudDrawMs = static_cast<float>((hudEnd.QuadPart - hudStart.QuadPart) / s_ticksPerMs);
   }
 }
-
-void Profiler::LogStatistics(bool force) {
-  if (!force && GetMode() != ProfilerMode::OverlayAndLogging)
-    return;
-
-  const wchar_t *cpuStatus =
-      s_cpuStats.explorerProcessPct < 1.0f
-          ? L"Excellent"
-          : (s_cpuStats.explorerProcessPct < 3.0f
-                 ? L"Good"
-                 : (s_cpuStats.explorerProcessPct < 5.0f ? L"Warning"
-                                                         : L"Poor/Alert"));
-  const wchar_t *frameStatus =
-      s_renderStats.cpuRenderTimeMs < 4.0f
-          ? L"Excellent"
-          : (s_renderStats.cpuRenderTimeMs < 10.0f
-                 ? L"Good"
-                 : (s_renderStats.cpuRenderTimeMs < 16.67f ? L"Warning"
-                                                           : L"Poor/Alert"));
-  const wchar_t *memStatus =
-      (s_memStats.workingSetBytes / (1024 * 1024)) < 120
-          ? L"Excellent"
-          : ((s_memStats.workingSetBytes / (1024 * 1024)) < 200
-                 ? L"Good"
-                 : ((s_memStats.workingSetBytes / (1024 * 1024)) < 350
-                        ? L"Warning"
-                        : L"Poor/Alert"));
-
-  float minFps = (s_history60.GetMax() > 0.0f) ? (1000.0f / s_history60.GetMax()) : 0.0f;
-  float maxFps = (s_history60.GetMin() > 0.0f) ? (1000.0f / s_history60.GetMin()) : 0.0f;
-
-  Wh_Log(L"=== [PERFORMANCE PROFILER 5-SECOND SUMMARY] ===");
-  Wh_Log(L"FPS: Live %.1f | Avg %.1f | Min %.1f | Max %.1f | Target %.0f",
-         s_renderStats.actualFPS, s_renderStats.averageFPS, minFps, maxFps,
-         s_renderStats.targetFPS);
-  Wh_Log(L"Pipeline: %.2f ms [%s] | Frame Pace Avg %.2f ms (P95 %.2f | P99 %.2f)",
-         s_renderStats.cpuRenderTimeMs, frameStatus,
-         s_renderStats.avgFrameTimeMs, s_renderStats.p95FrameTimeMs,
-         s_renderStats.p99FrameTimeMs);
-  Wh_Log(L"CPU Utilization: Explorer %.2f %% [%s] | Wallpaper Thread %.2f %% | "
-         L"Peak %.2f %%",
-         s_cpuStats.explorerProcessPct, cpuStatus,
-         s_cpuStats.wallpaperThreadPct, s_cpuStats.peakPct);
-  Wh_Log(
-      L"Memory: Explorer WS %llu MB [%s] | Commit %llu MB | Dedicated VRAM "
-      L"%llu MB | Shared GPU %llu MB",
-      s_memStats.workingSetBytes / (1024 * 1024), memStatus,
-      s_memStats.commitSizeBytes / (1024 * 1024),
-      s_gpuStats.dedicatedVRAMBytes / (1024 * 1024),
-      s_gpuStats.sharedGPUBytes / (1024 * 1024));
-  Wh_Log(
-      L"Health & Errors: Device Lost %u | Resets %u | MF Errors %u | Reloads "
-      L"%u | Over-budget %llu",
-      s_deviceHealth.dxgiDeviceLostCount, s_deviceHealth.dxgiResetCount,
-      s_deviceHealth.mfErrorCount, s_deviceHealth.reloadCount,
-      s_renderStats.missedFrames);
-
-  if (s_renderStats.cpuRenderTimeMs > 16.67f) {
-    Wh_Log(L"[ALERT] Pipeline time exceeds 16.67 ms budget (%.2f ms)!",
-           s_renderStats.cpuRenderTimeMs);
-  }
-  if (s_cpuStats.explorerProcessPct > 5.0f) {
-    Wh_Log(L"[ALERT] Explorer CPU utilization exceeds 5.0 %% (%.2f %%)!",
-           s_cpuStats.explorerProcessPct);
-  }
-  if (s_memStats.continuousGrowthWarning) {
-    Wh_Log(L"[ALERT] Continuous memory growth detected! Check for resource "
-           L"leaks.");
-  }
-  if (s_deviceHealth.dxgiDeviceLostCount > 0) {
-    Wh_Log(L"[ALERT] DXGI device loss events occurred (%u total).",
-           s_deviceHealth.dxgiDeviceLostCount);
-  }
-  Wh_Log(L"===============================================");
-}
 // ============================================================================
 // Main Translation Unit (LiveVideoWallpaper.cpp)
 // ============================================================================
@@ -1776,7 +1627,6 @@ void Profiler::LogStatistics(bool force) {
 #define MOD_NOREPEAT 0x4000
 #endif
 
-// [Deduplicated] #include "PerformanceProfiler.h" (already included)
 
 
 // ---------------------------------------------------------------------------
@@ -1789,10 +1639,9 @@ const UINT_PTR kRenderTimerId = 1;
 const UINT_PTR kZOrderTimerId = 2;
 const UINT_PTR kOcclusionTimerId = 3;
 const UINT_PTR kSourceRetryTimerId = 4;
-const UINT_PTR kWatchdogTimerId = 5;
 const UINT_PTR kAutoCycleTimerId = 6;
+UINT_PTR g_watchdogTimerId = 0;
 const UINT kWatchdogIntervalMs = 2000;
-const UINT kSourceRetryIntervalMs = 10000;
 const int kHotkeyId = 1;
 const int kVisibilityHotkeyId = 2;
 const int kProfilerHotkeyId = 3;
@@ -1804,6 +1653,7 @@ const wchar_t kContextMenuVerbName[] = L"LiveVideoWallpaper";
 const UINT kMsgReloadSource = WM_APP + 1;
 const UINT kMsgMediaEngineEvent = WM_APP + 2;
 const UINT kMsgUpdateSettings = WM_APP + 3;
+constexpr ULONG_PTR kCopyDataSetWallpaperMagic = 0x574C5750u; // 'WLWP'
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -1840,15 +1690,7 @@ std::atomic<bool> g_profilerHotkey{false};
 std::atomic<bool> g_contextMenuEnabled{false};
 std::atomic<bool> g_ownsDesktop{false};
 
-std::wstring SerializePlaylist(const std::vector<std::wstring> &paths) {
-  std::wstring out;
-  for (size_t i = 0; i < paths.size(); ++i) {
-    if (i > 0)
-      out += L'|';
-    out += paths[i];
-  }
-  return out;
-}
+std::wstring ReadStoredPath(PCWSTR name);
 
 std::vector<std::wstring> DeserializePlaylist(const std::wstring &raw) {
   std::vector<std::wstring> result;
@@ -1863,6 +1705,41 @@ std::vector<std::wstring> DeserializePlaylist(const std::wstring &raw) {
     start = sep + 1;
   }
   return result;
+}
+
+void SaveStoredPlaylist(const std::vector<std::wstring> &paths) {
+  int prevCount = Wh_GetIntValue(L"LastPickedPlaylistCount", 0);
+  int newCount = static_cast<int>(paths.size());
+  Wh_SetIntValue(L"LastPickedPlaylistCount", newCount);
+  for (int i = 0; i < newCount; ++i) {
+    wchar_t key[48];
+    swprintf_s(key, L"LastPickedPlaylistItem%d", i);
+    Wh_SetStringValue(key, paths[i].c_str());
+  }
+  for (int i = newCount; i < prevCount; ++i) {
+    wchar_t key[48];
+    swprintf_s(key, L"LastPickedPlaylistItem%d", i);
+    Wh_SetStringValue(key, L"");
+  }
+  Wh_SetStringValue(L"LastPickedPlaylist", L"");
+}
+
+std::vector<std::wstring> LoadStoredPlaylist() {
+  int count = Wh_GetIntValue(L"LastPickedPlaylistCount", 0);
+  if (count > 0) {
+    std::vector<std::wstring> result;
+    result.reserve(static_cast<size_t>(count));
+    for (int i = 0; i < count; ++i) {
+      wchar_t key[48];
+      swprintf_s(key, L"LastPickedPlaylistItem%d", i);
+      std::wstring item = ReadStoredPath(key);
+      if (!item.empty()) {
+        result.push_back(std::move(item));
+      }
+    }
+    return result;
+  }
+  return DeserializePlaylist(ReadStoredPath(L"LastPickedPlaylist"));
 }
 
 std::wstring GetVideoPathSetting() {
@@ -1921,7 +1798,7 @@ std::wstring LoadSettings() {
     g_videoPath = settingPath;
     g_playlistPaths.clear();
     Wh_SetStringValue(L"LastPickedVideoPath", settingPath.c_str());
-    Wh_SetStringValue(L"LastPickedPlaylist", L"");
+    SaveStoredPlaylist({});
   }
 
   // Restore the last picker choice if the settings path is empty on startup.
@@ -1929,7 +1806,7 @@ std::wstring LoadSettings() {
     g_videoPath = ReadStoredPath(L"LastPickedVideoPath");
   }
   if (g_playlistPaths.empty() && settingPath.empty()) {
-    g_playlistPaths = DeserializePlaylist(ReadStoredPath(L"LastPickedPlaylist"));
+    g_playlistPaths = LoadStoredPlaylist();
   }
 
   PCWSTR fitModeStr = Wh_GetStringSetting(L"display.fitMode");
@@ -2044,12 +1921,24 @@ bool g_topLevelMode = false;
 bool g_wtsRegistered = false;
 int g_sourceRetryAttempts = 0;
 std::atomic<int> g_mfErrorRecoveryCount{0};
+int g_consecutiveSourceFailures = 0;
 bool g_wallpaperHidden = false;
 bool g_isOnBattery = false;
 
 bool ResolveVideoSource(std::wstring &outPath);
 bool ShouldAutoCycleOnEnd();
 void UpdateAutoCycleState();
+bool TryAdvanceAfterSourceFailure();
+
+UINT ComputeBackoffDelayMs(int attempt) {
+  static constexpr UINT kDelays[] = {2000, 5000, 10000, 30000, 60000, 120000, 300000};
+  if (attempt <= 1)
+    return kDelays[0];
+  size_t idx = static_cast<size_t>(attempt - 1);
+  if (idx >= ARRAYSIZE(kDelays))
+    idx = ARRAYSIZE(kDelays) - 1;
+  return kDelays[idx];
+}
 
 // ---------------------------------------------------------------------------
 // Media Foundation notify callback
@@ -2089,9 +1978,7 @@ public:
 
   STDMETHODIMP EventNotify(DWORD event, DWORD_PTR param1,
                            DWORD param2) override {
-    Profiler::BeginSection("MediaEngineNotify");
     PostMessageW(wnd, kMsgMediaEngineEvent, (WPARAM)event, (LPARAM)param1);
-    Profiler::EndSection("MediaEngineNotify");
     return S_OK;
   }
 
@@ -2488,8 +2375,9 @@ struct VideoPlayer {
       return;
 
     DWORD now = GetTickCount();
-    if (loadTimeoutRetryCount >= 3 && lastLoadRetryTickMs != 0 &&
-        now - lastLoadRetryTickMs < kSourceRetryIntervalMs) {
+    UINT delayMs = ComputeBackoffDelayMs(loadTimeoutRetryCount + 1);
+    if (loadTimeoutRetryCount >= 2 && lastLoadRetryTickMs != 0 &&
+        now - lastLoadRetryTickMs < delayMs) {
       return;
     }
 
@@ -2501,6 +2389,11 @@ struct VideoPlayer {
     Wh_Log(L"VideoPlayer: video did not become playable within 8s of Load() "
            L"(attempt %d) -- reloading",
            loadTimeoutRetryCount);
+    if (loadTimeoutRetryCount >= 2 && TryAdvanceAfterSourceFailure()) {
+      loadTimeoutRetryCount = 0;
+      lastLoadRetryTickMs = 0;
+      return;
+    }
     if (boundHwnd) {
       OnDeviceLost();
     }
@@ -2581,6 +2474,8 @@ struct VideoPlayer {
     loadTimeoutRetryCount = 0;
     lastLoadRetryTickMs = 0;
     g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
+    g_consecutiveSourceFailures = 0;
+    g_sourceRetryAttempts = 0;
     if (canPlayTickMs == 0) {
       canPlayTickMs = GetTickCount();
     }
@@ -2976,7 +2871,6 @@ struct VideoPlayer {
 
     LARGE_INTEGER tStart = {}, tEnd = {};
     if (profilerOn) {
-      QueryPerformanceCounter(&tStart);
       Profiler::BeginSection("TransferVideoFrame");
     }
     bool usedDirectBackBuffer = false;
@@ -3007,12 +2901,7 @@ struct VideoPlayer {
     }
     if (profilerOn) {
       Profiler::EndSection("TransferVideoFrame");
-      QueryPerformanceCounter(&tEnd);
-      double transferMs = (s_qpcFreq.QuadPart > 0)
-                              ? (static_cast<double>(tEnd.QuadPart - tStart.QuadPart) * 1000.0 /
-                                 static_cast<double>(s_qpcFreq.QuadPart))
-                              : 0.0;
-      Profiler::RecordTransfer(hr, transferMs);
+      Profiler::RecordTransfer(hr);
     }
     if (FAILED(hr)) {
 #ifdef DEBUG
@@ -3127,7 +3016,7 @@ struct VideoPlayer {
   }
 };
 
-[[clang::no_destroy]] VideoPlayer g_player;
+[[clang::no_destroy]] std::optional<VideoPlayer> g_player;
 
 // ---------------------------------------------------------------------------
 // Window finding (unchanged from the working GIF build)
@@ -3343,15 +3232,15 @@ void PinBehindTargetWindow() {
         w = GetSystemMetrics(SM_CXVIRTUALSCREEN);
         h = GetSystemMetrics(SM_CYVIRTUALSCREEN);
       }
-      sizeChanged = (w > 0 && h > 0 && (w != g_player.width || h != g_player.height));
+      sizeChanged = (w > 0 && h > 0 && g_player && (w != g_player->width || h != g_player->height));
       if (w > 0 && h > 0 && (reparented || sizeChanged)) {
         if (sizeChanged) {
           Wh_Log(L"PinBehindTargetWindow: host dimensions changed to %dx%d, resizing", w, h);
         }
         UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | (reparented ? SWP_FRAMECHANGED : 0);
         SetWindowPos(g_wallpaperWnd, nullptr, 0, 0, w, h, flags);
-        if (sizeChanged) {
-          g_player.Resize(w, h);
+        if (sizeChanged && g_player) {
+          g_player->Resize(w, h);
         }
       }
     }
@@ -3384,23 +3273,25 @@ void PinBehindTargetWindow() {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW);
   }
   if (reparented || sizeChanged) {
-    g_player.RefreshDisplayRects();
+    if (g_player)
+      g_player->RefreshDisplayRects();
   }
 
   // If rendering is active and initial frame is ready, ensure our window hasn't
   // been hidden or minimized by Show Desktop / Explorer during theme transitions.
-  if (g_player.canPlay && !g_player.needsInitialFrame && !g_wallpaperHidden &&
+  if (g_player && g_player->canPlay && !g_player->needsInitialFrame &&
+      !g_wallpaperHidden &&
       (!IsWindowVisible(g_wallpaperWnd) || IsIconic(g_wallpaperWnd))) {
     ShowWindow(g_wallpaperWnd, SW_SHOWNOACTIVATE);
   }
 
   // Flip-model swap chains created while top-level can stall or go black after
   // reparenting into WorkerW (or vice versa); rebuild once on mode transition.
-  if (wasTopLevel != g_topLevelMode && g_player.swapChain.Get() &&
-      !g_player.deviceLost) {
+  if (wasTopLevel != g_topLevelMode && g_player && g_player->swapChain.Get() &&
+      !g_player->deviceLost) {
     Wh_Log(L"PinBehindTargetWindow: window mode transitioned (topLevel %d -> %d); rebuilding swap chain",
            wasTopLevel ? 1 : 0, g_topLevelMode ? 1 : 0);
-    g_player.OnDeviceLost();
+    g_player->OnDeviceLost();
   }
 }
 
@@ -3701,10 +3592,12 @@ bool IsDesktopFullyCovered(bool forceCheck = false) {
 // ---------------------------------------------------------------------------
 
 void CheckBatteryState() {
+  if (!g_player)
+    return;
   BatteryMode mode = g_batteryMode.load(std::memory_order_relaxed);
   if (mode == BatteryMode::Normal) {
     g_isOnBattery = false;
-    g_player.SetPausedForBattery(false);
+    g_player->SetPausedForBattery(false);
     return;
   }
 
@@ -3728,9 +3621,9 @@ void CheckBatteryState() {
   }
 
   if (mode == BatteryMode::Pause) {
-    g_player.SetPausedForBattery(g_isOnBattery);
+    g_player->SetPausedForBattery(g_isOnBattery);
   } else {
-    g_player.SetPausedForBattery(false);
+    g_player->SetPausedForBattery(false);
   }
 }
 
@@ -3751,13 +3644,13 @@ HWINEVENTHOOK g_hWinEventHook = nullptr;
 VOID CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook, DWORD event, HWND hwnd,
                            LONG idObject, LONG idChild, DWORD dwEventThread,
                            DWORD dwmsEventTime) {
-  if (!g_wallpaperWnd || g_wallpaperHidden || g_player.pausedForSession)
+  if (!g_wallpaperWnd || !g_player || g_wallpaperHidden || g_player->pausedForSession)
     return;
   if (event == EVENT_SYSTEM_FOREGROUND || event == EVENT_SYSTEM_MINIMIZEEND || event == EVENT_SYSTEM_MINIMIZESTART) {
     PinBehindTargetWindow();
-    if (!g_player.pausedForBattery) {
+    if (!g_player->pausedForBattery) {
       bool covered = IsDesktopFullyCovered(true);
-      g_player.SetPausedForFullscreen(covered);
+      g_player->SetPausedForFullscreen(covered);
     }
   }
 }
@@ -3786,18 +3679,20 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     return 0;
   }
   case WM_TIMER: {
+    if (!g_player)
+      return 0;
     if (wParam == kRenderTimerId) {
-      g_player.Tick(g_fitMode.load(std::memory_order_relaxed), g_isOnBattery);
+      g_player->Tick(g_fitMode.load(std::memory_order_relaxed), g_isOnBattery);
     } else if (wParam == kOcclusionTimerId) {
-      g_player.CheckLoadTimeout();
+      g_player->CheckLoadTimeout();
       CheckBatteryState();
-      if (!g_wallpaperHidden && !g_player.pausedForBattery &&
-          !g_player.pausedForSession) {
+      if (!g_wallpaperHidden && !g_player->pausedForBattery &&
+          !g_player->pausedForSession) {
         bool covered = IsDesktopFullyCovered();
-        g_player.SetPausedForFullscreen(covered);
+        g_player->SetPausedForFullscreen(covered);
       }
     } else if (wParam == kZOrderTimerId) {
-      if (!g_wallpaperHidden && !g_player.pausedForSession) {
+      if (!g_wallpaperHidden && !g_player->pausedForSession) {
         PinBehindTargetWindow();
       }
     } else if (wParam == kSourceRetryTimerId) {
@@ -3805,16 +3700,18 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       ReloadWallpaperSource();
     } else if (wParam == kAutoCycleTimerId) {
       if (g_autoCycleWallpapers.load() && g_autoCycleTimingSec.load() > 0 &&
-          !g_player.IsEffectivePaused() && g_player.canPlay) {
+          !g_player->IsEffectivePaused() && g_player->canPlay) {
         CycleWallpaperVideo(1, true);
       }
     }
     return 0;
   }
   case kMsgMediaEngineEvent: {
+    if (!g_player)
+      return 0;
     DWORD event = (DWORD)wParam;
     if (event == MF_MEDIA_ENGINE_EVENT_CANPLAY) {
-      g_player.OnCanPlay();
+      g_player->OnCanPlay();
     } else if (event == MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA) {
       // Some containers/codecs reliably fire LOADEDMETADATA but
       // are flaky about CANPLAY specifically -- treat both as
@@ -3822,7 +3719,7 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       // is idempotent (just sets canPlay=true again and re-checks
       // wantsPlay), so it's safe to call from both events.
       Wh_Log(L"WallpaperWndProc: MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA");
-      g_player.OnCanPlay();
+      g_player->OnCanPlay();
     } else if (event == MF_MEDIA_ENGINE_EVENT_ENDED) {
       if (ShouldAutoCycleOnEnd()) {
         Wh_Log(L"WallpaperWndProc: MF_MEDIA_ENGINE_EVENT_ENDED -- auto-cycling");
@@ -3832,14 +3729,18 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       Profiler::RecordEvent(L"MFError");
       Wh_Log(L"WallpaperWndProc: MF_MEDIA_ENGINE_EVENT_ERROR, param1=%ld",
              (long)lParam);
-      if (g_player.loaded && !g_player.deviceLost) {
-        g_player.deviceLost = true;
-        if (g_player.engine.Get()) {
-          g_player.engine->Shutdown();
+      if (g_player->loaded && !g_player->deviceLost) {
+        g_player->deviceLost = true;
+        if (g_player->engine.Get()) {
+          g_player->engine->Shutdown();
         }
         int errCount =
             g_mfErrorRecoveryCount.fetch_add(1, std::memory_order_relaxed) + 1;
-        UINT delayMs = (errCount <= 3) ? 2000 : kSourceRetryIntervalMs;
+        if (errCount >= 2 && TryAdvanceAfterSourceFailure()) {
+          g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
+          return 0;
+        }
+        UINT delayMs = ComputeBackoffDelayMs(errCount);
         Wh_Log(L"WallpaperWndProc: scheduling recovery #%d in %u ms after MF error",
                errCount, (unsigned)delayMs);
         SetTimer(hwnd, kSourceRetryTimerId, delayMs, nullptr);
@@ -3859,7 +3760,8 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       PickAndLoadVideoViaDialogAsync(hwnd);
     } else if (wParam == kVisibilityHotkeyId) {
       g_wallpaperHidden = !g_wallpaperHidden;
-      g_player.UpdatePlaybackState();
+      if (g_player)
+        g_player->UpdatePlaybackState();
       ShowWindow(hwnd, g_wallpaperHidden ? SW_HIDE : SW_SHOWNOACTIVATE);
       if (!g_wallpaperHidden) {
         PinBehindTargetWindow();
@@ -3874,19 +3776,53 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     }
     return 0;
   }
+  case WM_COPYDATA: {
+    const auto *cds = reinterpret_cast<const COPYDATASTRUCT *>(lParam);
+    if (cds && cds->dwData == kCopyDataSetWallpaperMagic && cds->lpData &&
+        cds->cbData >= sizeof(wchar_t) &&
+        (cds->cbData % sizeof(wchar_t)) == 0) {
+      const wchar_t *raw = static_cast<const wchar_t *>(cds->lpData);
+      size_t maxChars = cds->cbData / sizeof(wchar_t);
+      size_t len = wcsnlen(raw, maxChars);
+      if (len > 0 && len < maxChars) {
+        std::wstring pickedPath(raw, len);
+        DWORD attrs = GetFileAttributesW(pickedPath.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES &&
+            !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+          Wh_Log(L"WallpaperWndProc: forwarded context menu video: %s",
+                 pickedPath.c_str());
+          EnterCriticalSection(&g_pathLock);
+          g_videoPath = pickedPath;
+          g_playlistPaths.clear();
+          LeaveCriticalSection(&g_pathLock);
+          Wh_SetStringValue(L"LastPickedVideoPath", pickedPath.c_str());
+          SaveStoredPlaylist({});
+          Wh_SetStringValue(L"LastCycledVideoPath", pickedPath.c_str());
+          g_consecutiveSourceFailures = 0;
+          g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
+          g_sourceRetryAttempts = 0;
+          ReloadWallpaperSource();
+          return TRUE;
+        }
+      }
+    }
+    return FALSE;
+  }
   case WM_POWERBROADCAST: {
     if (wParam == PBT_APMRESUMEAUTOMATIC || wParam == PBT_APMRESUMESUSPEND ||
         wParam == PBT_APMPOWERSTATUSCHANGE) {
       Wh_Log(L"WallpaperWndProc: WM_POWERBROADCAST (wParam=0x%04lX)",
              (unsigned long)wParam);
       CheckBatteryState();
-      g_player.OnSystemResume();
+      if (g_player)
+        g_player->OnSystemResume();
     }
     return TRUE;
   }
   case WM_DISPLAYCHANGE: {
     Wh_Log(L"WallpaperWndProc: WM_DISPLAYCHANGE");
-    g_player.destRectValid = false;
+    if (g_player)
+      g_player->destRectValid = false;
     g_occlusionMonitorsDirty.store(true, std::memory_order_relaxed);
 
     // A monitor being added/removed/resized changes the bounds we need
@@ -3901,7 +3837,8 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
       int h = vr.bottom - vr.top;
       SetWindowPos(hwnd, nullptr, vr.left, vr.top, w, h,
                    SWP_NOZORDER | SWP_NOACTIVATE);
-      g_player.Resize(w, h);
+      if (g_player)
+        g_player->Resize(w, h);
       PinBehindTargetWindow();
     } else {
       HWND parent = GetParent(hwnd);
@@ -3913,21 +3850,26 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         if (w > 0 && h > 0) {
           SetWindowPos(hwnd, nullptr, 0, 0, w, h,
                        SWP_NOZORDER | SWP_NOACTIVATE);
-          g_player.Resize(w, h);
+          if (g_player)
+            g_player->Resize(w, h);
         }
       }
     }
 
-    g_player.RefreshDisplayRects();
-    g_player.OnSystemResume();
+    if (g_player) {
+      g_player->RefreshDisplayRects();
+      g_player->OnSystemResume();
+    }
     return 0;
   }
   case WM_WTSSESSION_CHANGE: {
     Wh_Log(L"WallpaperWndProc: WM_WTSSESSION_CHANGE wParam=%lu", (unsigned long)wParam);
-    if (wParam == WTS_SESSION_LOCK || wParam == WTS_REMOTE_CONNECT) {
-      g_player.SetPausedForSession(true);
-    } else if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_REMOTE_DISCONNECT) {
-      g_player.SetPausedForSession(false);
+    if (g_player) {
+      if (wParam == WTS_SESSION_LOCK || wParam == WTS_REMOTE_CONNECT) {
+        g_player->SetPausedForSession(true);
+      } else if (wParam == WTS_SESSION_UNLOCK || wParam == WTS_REMOTE_DISCONNECT) {
+        g_player->SetPausedForSession(false);
+      }
     }
     return 0;
   }
@@ -3946,8 +3888,8 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
     UnregisterHotKey(hwnd, kProfilerHotkeyId);
     UnregisterHotKey(hwnd, kNextWallpaperHotkeyId);
     UnregisterHotKey(hwnd, kPrevWallpaperHotkeyId);
-    if (hwnd == g_wallpaperWnd)
-      g_player.Shutdown();
+    if (hwnd == g_wallpaperWnd && g_player)
+      g_player->Shutdown();
     return 0;
   case WM_NCDESTROY: {
     LRESULT result = DefWindowProcW(hwnd, msg, wParam, lParam);
@@ -4113,8 +4055,8 @@ bool ShouldAutoCycleOnEnd() {
 
 void UpdateAutoCycleState() {
   bool cycleOnEnd = ShouldAutoCycleOnEnd();
-  if (g_player.engine.Get()) {
-    g_player.engine->SetLoop(cycleOnEnd ? FALSE : TRUE);
+  if (g_player && g_player->engine.Get()) {
+    g_player->engine->SetLoop(cycleOnEnd ? FALSE : TRUE);
   }
   if (g_wallpaperWnd) {
     int timingSec = g_autoCycleTimingSec.load();
@@ -4239,8 +4181,30 @@ void CycleWallpaperVideo(int delta, bool useConfiguredOrder) {
   }
   Wh_SetStringValue(L"LastCycledVideoPath", nextPath.c_str());
 
+  if (!useConfiguredOrder) {
+    g_consecutiveSourceFailures = 0;
+    g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
+  }
   g_sourceRetryAttempts = 0;
   ReloadWallpaperSource();
+}
+
+bool TryAdvanceAfterSourceFailure() {
+  std::vector<std::wstring> videos;
+  std::wstring currentFile;
+  bool isMultiSource = false;
+  if (!GetActiveWallpaperList(videos, currentFile, isMultiSource, false) ||
+      !isMultiSource || videos.size() <= 1) {
+    return false;
+  }
+  if (g_consecutiveSourceFailures >= static_cast<int>(videos.size())) {
+    return false;
+  }
+  g_consecutiveSourceFailures++;
+  Wh_Log(L"TryAdvanceAfterSourceFailure: skipping unplayable item (%d/%zu)",
+         g_consecutiveSourceFailures, videos.size());
+  CycleWallpaperVideo(1, true);
+  return true;
 }
 
 HANDLE g_pickerThread = nullptr;
@@ -4494,7 +4458,7 @@ DWORD WINAPI FilePickerThreadProc(LPVOID param) {
       LeaveCriticalSection(&g_pathLock);
 
       Wh_SetStringValue(L"LastPickedVideoPath", pickedFolder.c_str());
-      Wh_SetStringValue(L"LastPickedPlaylist", L"");
+      SaveStoredPlaylist({});
       Wh_SetStringValue(L"LastCycledVideoPath", L"");
     } else if (pickedFiles.size() == 1) {
       Wh_Log(L"FilePickerThreadProc: picked file %s", pickedFiles[0].c_str());
@@ -4504,21 +4468,22 @@ DWORD WINAPI FilePickerThreadProc(LPVOID param) {
       LeaveCriticalSection(&g_pathLock);
 
       Wh_SetStringValue(L"LastPickedVideoPath", pickedFiles[0].c_str());
-      Wh_SetStringValue(L"LastPickedPlaylist", L"");
+      SaveStoredPlaylist({});
       Wh_SetStringValue(L"LastCycledVideoPath", pickedFiles[0].c_str());
     } else {
       Wh_Log(L"FilePickerThreadProc: picked %zu files (first=%s)",
              pickedFiles.size(), pickedFiles[0].c_str());
-      std::wstring serialized = SerializePlaylist(pickedFiles);
       EnterCriticalSection(&g_pathLock);
       g_videoPath = pickedFiles[0];
       g_playlistPaths = pickedFiles;
       LeaveCriticalSection(&g_pathLock);
 
       Wh_SetStringValue(L"LastPickedVideoPath", pickedFiles[0].c_str());
-      Wh_SetStringValue(L"LastPickedPlaylist", serialized.c_str());
+      SaveStoredPlaylist(pickedFiles);
       Wh_SetStringValue(L"LastCycledVideoPath", pickedFiles[0].c_str());
     }
+    g_consecutiveSourceFailures = 0;
+    g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
 
     if (ownerWnd && IsWindow(ownerWnd) &&
         WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
@@ -4552,27 +4517,32 @@ BOOL CALLBACK ClosePickerDialog(HWND hwnd, LPARAM) {
 }
 
 void ReloadWallpaperSource() {
+  if (!g_player)
+    return;
   Profiler::RecordEvent(L"Reload");
   std::wstring path;
   if (!ResolveVideoSource(path)) {
     g_sourceRetryAttempts++;
-    Wh_Log(L"ReloadWallpaperSource: could not resolve a video source (attempt %d)",
-           g_sourceRetryAttempts);
+    UINT delayMs = ComputeBackoffDelayMs(g_sourceRetryAttempts);
+    Wh_Log(L"ReloadWallpaperSource: could not resolve a video source (attempt %d, retry in %u ms)",
+           g_sourceRetryAttempts, (unsigned)delayMs);
     if (g_wallpaperWnd && IsWindowVisible(g_wallpaperWnd)) {
       ShowWindow(g_wallpaperWnd, SW_HIDE);
     }
     if (g_wallpaperWnd)
-      SetTimer(g_wallpaperWnd, kSourceRetryTimerId, kSourceRetryIntervalMs, nullptr);
+      SetTimer(g_wallpaperWnd, kSourceRetryTimerId, delayMs, nullptr);
     return;
   }
-  if (!g_player.Load(path)) {
+  if (!g_player->Load(path)) {
     g_sourceRetryAttempts++;
-    Wh_Log(L"ReloadWallpaperSource: player load/recover failed (attempt %d)", g_sourceRetryAttempts);
+    UINT delayMs = ComputeBackoffDelayMs(g_sourceRetryAttempts);
+    Wh_Log(L"ReloadWallpaperSource: player load/recover failed (attempt %d, retry in %u ms)",
+           g_sourceRetryAttempts, (unsigned)delayMs);
     if (g_wallpaperWnd && IsWindowVisible(g_wallpaperWnd)) {
       ShowWindow(g_wallpaperWnd, SW_HIDE);
     }
     if (g_wallpaperWnd)
-      SetTimer(g_wallpaperWnd, kSourceRetryTimerId, kSourceRetryIntervalMs, nullptr);
+      SetTimer(g_wallpaperWnd, kSourceRetryTimerId, delayMs, nullptr);
     return;
   }
   g_sourceRetryAttempts = 0;
@@ -4593,67 +4563,536 @@ HMODULE g_modInstance = nullptr;
 bool g_mfStarted = false;
 bool g_comInitialized = false;
 
-void ApplyContextMenuRegistration(bool enable) {
-  static bool s_lastApplied = false;
-  static bool s_hasAppliedOnce = false;
-  if (s_hasAppliedOnce && s_lastApplied == enable)
-    return;
+std::mutex g_vfsMutex;
+std::unordered_map<HKEY, std::wstring> g_vfsKeyPaths;
+std::unordered_set<HKEY> g_vfsFakeHandles;
 
-  wchar_t sysDir[MAX_PATH] = {};
-  UINT sysLen = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
-  std::wstring commandLine =
-      (sysLen > 0 && sysLen < ARRAYSIZE(sysDir))
-          ? (std::wstring(L"\"") + sysDir +
-             L"\\rundll32.exe\" user32.dll,GetDesktopWindow " +
-             kContextMenuMarker + L" \"%1\"")
-          : (std::wstring(L"\"C:\\Windows\\System32\\rundll32.exe\" user32.dll,GetDesktopWindow ") +
-             kContextMenuMarker + L" \"%1\"");
-
-  const wchar_t *verbLabel = L"Set as live wallpaper";
-  for (const wchar_t *ext : kSupportedVideoExts) {
-    std::wstring verbSubkey = std::wstring(L"Software\\Classes\\SystemFileAssociations\\") +
-                              ext + L"\\shell\\" + kContextMenuVerbName;
-    if (enable) {
-      HKEY hVerbKey = nullptr;
-      LONG rc = RegCreateKeyExW(HKEY_CURRENT_USER, verbSubkey.c_str(), 0,
-                                nullptr, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE,
-                                nullptr, &hVerbKey, nullptr);
-      if (rc == ERROR_SUCCESS) {
-        RegSetValueExW(
-            hVerbKey, L"MUIVerb", 0, REG_SZ,
-            reinterpret_cast<const BYTE *>(verbLabel),
-            static_cast<DWORD>((wcslen(verbLabel) + 1) * sizeof(wchar_t)));
-        RegCloseKey(hVerbKey);
-
-        std::wstring cmdSubkey = verbSubkey + L"\\command";
-        HKEY hCmdKey = nullptr;
-        rc = RegCreateKeyExW(HKEY_CURRENT_USER, cmdSubkey.c_str(), 0, nullptr,
-                             REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr,
-                             &hCmdKey, nullptr);
-        if (rc == ERROR_SUCCESS) {
-          RegSetValueExW(
-              hCmdKey, nullptr, 0, REG_SZ,
-              reinterpret_cast<const BYTE *>(commandLine.c_str()),
-              static_cast<DWORD>((commandLine.size() + 1) * sizeof(wchar_t)));
-          RegCloseKey(hCmdKey);
-        }
-      }
-    } else {
-      RegDeleteTreeW(HKEY_CURRENT_USER, verbSubkey.c_str());
+std::wstring ToLowerASCII(std::wstring_view sv) {
+  std::wstring out(sv);
+  for (wchar_t &ch : out) {
+    if (ch >= L'A' && ch <= L'Z') {
+      ch = static_cast<wchar_t>(ch - L'A' + L'a');
     }
   }
-  s_lastApplied = enable;
-  s_hasAppliedOnce = true;
-  Wh_Log(L"ApplyContextMenuRegistration: %s", enable ? L"enabled" : L"disabled");
+  return out;
+}
+
+void TrimTrailingBackslashes(std::wstring &s) {
+  while (!s.empty() && s.back() == L'\\') {
+    s.pop_back();
+  }
+}
+
+bool ContainsRelevantVfsKeyword(const std::wstring &lower) {
+  return lower == L"hkey_current_user\\software" ||
+         lower == L"hkey_current_user\\software\\classes" ||
+         lower.find(L"systemfileassociations") != std::wstring::npos;
+}
+
+enum class VfsNode { None, ExtRoot, ShellParent, Verb, Command };
+
+VfsNode ClassifyVfsPath(std::wstring path) {
+  TrimTrailingBackslashes(path);
+  std::wstring lower = ToLowerASCII(path);
+
+  constexpr const wchar_t *kPrefixes[] = {
+      L"hkey_classes_root\\systemfileassociations\\",
+      L"hkey_current_user\\software\\classes\\systemfileassociations\\",
+  };
+  std::wstring rel;
+  bool matchedPrefix = false;
+  for (const wchar_t *prefix : kPrefixes) {
+    size_t plen = wcslen(prefix);
+    if (lower.size() > plen && lower.compare(0, plen, prefix) == 0) {
+      rel = lower.substr(plen);
+      matchedPrefix = true;
+      break;
+    }
+  }
+  if (!matchedPrefix)
+    return VfsNode::None;
+
+  for (const wchar_t *ext : kSupportedVideoExts) {
+    if (rel == ext)
+      return VfsNode::ExtRoot;
+    std::wstring extShell = std::wstring(ext) + L"\\shell";
+    if (rel == extShell)
+      return VfsNode::ShellParent;
+    std::wstring extVerb = extShell + L"\\livevideowallpaper";
+    if (rel == extVerb)
+      return VfsNode::Verb;
+    if (rel == extVerb + L"\\command")
+      return VfsNode::Command;
+  }
+  return VfsNode::None;
+}
+
+std::wstring BuildContextMenuPrefix(bool quoted) {
+  wchar_t sysDir[MAX_PATH] = {};
+  UINT sysLen = GetSystemDirectoryW(sysDir, ARRAYSIZE(sysDir));
+  std::wstring exe = (sysLen > 0 && sysLen < ARRAYSIZE(sysDir))
+                         ? (std::wstring(sysDir) + L"\\rundll32.exe")
+                         : L"C:\\Windows\\System32\\rundll32.exe";
+  std::wstring out;
+  if (quoted) {
+    out = L"\"" + exe + L"\"";
+  } else {
+    out = exe;
+  }
+  out += L" user32.dll,GetDesktopWindow ";
+  out += kContextMenuMarker;
+  return out;
+}
+
+std::wstring GetTrackedVfsPath(HKEY hKey) {
+  if (!hKey)
+    return L"";
+  if (hKey == HKEY_CLASSES_ROOT)
+    return L"HKEY_CLASSES_ROOT";
+  if (hKey == HKEY_CURRENT_USER)
+    return L"HKEY_CURRENT_USER";
+  if (hKey == HKEY_LOCAL_MACHINE)
+    return L"HKEY_LOCAL_MACHINE";
+  if (hKey == HKEY_USERS)
+    return L"HKEY_USERS";
+  if (hKey == HKEY_CURRENT_CONFIG)
+    return L"HKEY_CURRENT_CONFIG";
+
+  std::lock_guard<std::mutex> lock(g_vfsMutex);
+  auto it = g_vfsKeyPaths.find(hKey);
+  return (it != g_vfsKeyPaths.end()) ? it->second : L"";
+}
+
+bool IsPredefinedHKey(HKEY hKey) {
+  uintptr_t v = reinterpret_cast<uintptr_t>(hKey);
+  return v >= 0x80000000u && v <= 0x80000007u;
+}
+
+void TrackVfsKey(HKEY hKey, std::wstring path) {
+  if (!hKey || IsPredefinedHKey(hKey))
+    return;
+  TrimTrailingBackslashes(path);
+  if (!ContainsRelevantVfsKeyword(ToLowerASCII(path)))
+    return;
+  std::lock_guard<std::mutex> lock(g_vfsMutex);
+  g_vfsKeyPaths[hKey] = std::move(path);
+}
+
+void UntrackVfsKey(HKEY hKey) {
+  if (!hKey || IsPredefinedHKey(hKey))
+    return;
+  std::lock_guard<std::mutex> lock(g_vfsMutex);
+  g_vfsKeyPaths.erase(hKey);
+}
+
+HKEY CreateFakeVfsHandle(std::wstring path) {
+  TrimTrailingBackslashes(path);
+  int *dummy = new int(1);
+  HKEY fake = reinterpret_cast<HKEY>(dummy);
+  std::lock_guard<std::mutex> lock(g_vfsMutex);
+  g_vfsKeyPaths[fake] = std::move(path);
+  g_vfsFakeHandles.insert(fake);
+  return fake;
+}
+
+bool IsFakeVfsHandle(HKEY hKey) {
+  if (!hKey || IsPredefinedHKey(hKey))
+    return false;
+  std::lock_guard<std::mutex> lock(g_vfsMutex);
+  return g_vfsFakeHandles.count(hKey) > 0;
+}
+
+void FreeFakeVfsHandle(HKEY hKey) {
+  std::lock_guard<std::mutex> lock(g_vfsMutex);
+  if (g_vfsFakeHandles.erase(hKey) > 0) {
+    g_vfsKeyPaths.erase(hKey);
+    delete reinterpret_cast<int *>(hKey);
+  }
+}
+
+bool GetVfsChildSubKeyName(VfsNode node, DWORD index, std::wstring &outName) {
+  if (index != 0)
+    return false;
+  switch (node) {
+  case VfsNode::ExtRoot:
+    outName = L"shell";
+    return true;
+  case VfsNode::ShellParent:
+    outName = kContextMenuVerbName;
+    return true;
+  case VfsNode::Verb:
+    outName = L"command";
+    return true;
+  default:
+    return false;
+  }
+}
+
+LSTATUS ProvideVfsStringValue(LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData,
+                              const std::wstring &str) {
+  if (lpType)
+    *lpType = REG_SZ;
+  DWORD requiredBytes = static_cast<DWORD>((str.size() + 1) * sizeof(wchar_t));
+  if (!lpData) {
+    if (lpcbData)
+      *lpcbData = requiredBytes;
+    return ERROR_SUCCESS;
+  }
+  if (!lpcbData)
+    return ERROR_INVALID_PARAMETER;
+  if (*lpcbData < requiredBytes) {
+    *lpcbData = requiredBytes;
+    return ERROR_MORE_DATA;
+  }
+  memcpy(lpData, str.c_str(), requiredBytes);
+  *lpcbData = requiredBytes;
+  return ERROR_SUCCESS;
+}
+
+bool TryProvideVfsValue(const std::wstring &path, LPCWSTR lpValueName,
+                        LPDWORD lpType, LPBYTE lpData, LPDWORD lpcbData,
+                        LSTATUS &outStatus) {
+  if (!g_contextMenuEnabled.load(std::memory_order_relaxed))
+    return false;
+  VfsNode node = ClassifyVfsPath(path);
+  if (node != VfsNode::Verb && node != VfsNode::Command)
+    return false;
+
+  std::wstring valName = lpValueName ? lpValueName : L"";
+  if (node == VfsNode::Verb) {
+    if (valName.empty() || _wcsicmp(valName.c_str(), L"MUIVerb") == 0) {
+      outStatus = ProvideVfsStringValue(lpType, lpData, lpcbData,
+                                        L"Set as live wallpaper");
+      return true;
+    }
+    return false;
+  }
+  if (valName.empty()) {
+    std::wstring cmd = BuildContextMenuPrefix(true) + L" \"%1\"";
+    outStatus = ProvideVfsStringValue(lpType, lpData, lpcbData, cmd);
+    return true;
+  }
+  return false;
+}
+
+using RegOpenKeyExW_t = decltype(&RegOpenKeyExW);
+using RegOpenKeyW_t = decltype(&RegOpenKeyW);
+using RegCloseKey_t = decltype(&RegCloseKey);
+using RegQueryValueExW_t = decltype(&RegQueryValueExW);
+using RegGetValueW_t = decltype(&RegGetValueW);
+using RegEnumKeyExW_t = decltype(&RegEnumKeyExW);
+using RegEnumKeyW_t = decltype(&RegEnumKeyW);
+using RegQueryInfoKeyW_t = decltype(&RegQueryInfoKeyW);
+
+RegOpenKeyExW_t RegOpenKeyExWOriginal = nullptr;
+RegOpenKeyW_t RegOpenKeyWOriginal = nullptr;
+RegCloseKey_t RegCloseKeyOriginal = nullptr;
+RegQueryValueExW_t RegQueryValueExWOriginal = nullptr;
+RegGetValueW_t RegGetValueWOriginal = nullptr;
+RegEnumKeyExW_t RegEnumKeyExWOriginal = nullptr;
+RegEnumKeyW_t RegEnumKeyWOriginal = nullptr;
+RegQueryInfoKeyW_t RegQueryInfoKeyWOriginal = nullptr;
+
+LSTATUS WINAPI RegOpenKeyExWHook(HKEY hKey, LPCWSTR lpSubKey, DWORD ulOptions,
+                                 REGSAM samDesired, PHKEY phkResult) {
+  std::wstring parentPath;
+  bool parentIsFake = false;
+  {
+    std::lock_guard<std::mutex> lock(g_vfsMutex);
+    parentIsFake = !IsPredefinedHKey(hKey) && g_vfsFakeHandles.count(hKey) > 0;
+    if (parentIsFake) {
+      auto it = g_vfsKeyPaths.find(hKey);
+      if (it != g_vfsKeyPaths.end())
+        parentPath = it->second;
+    }
+  }
+
+  if (parentIsFake) {
+    std::wstring fullPath = parentPath;
+    if (lpSubKey && *lpSubKey) {
+      if (!fullPath.empty())
+        fullPath += L"\\";
+      fullPath += lpSubKey;
+    }
+    if (g_contextMenuEnabled.load(std::memory_order_relaxed) &&
+        ClassifyVfsPath(fullPath) != VfsNode::None) {
+      if (phkResult)
+        *phkResult = CreateFakeVfsHandle(fullPath);
+      return ERROR_SUCCESS;
+    }
+    return ERROR_FILE_NOT_FOUND;
+  }
+
+  LSTATUS status =
+      RegOpenKeyExWOriginal(hKey, lpSubKey, ulOptions, samDesired, phkResult);
+  std::wstring basePath = GetTrackedVfsPath(hKey);
+  if (!basePath.empty()) {
+    std::wstring fullPath = basePath;
+    if (lpSubKey && *lpSubKey) {
+      if (!fullPath.empty())
+        fullPath += L"\\";
+      fullPath += lpSubKey;
+    }
+    if (status == ERROR_SUCCESS && phkResult && *phkResult) {
+      TrackVfsKey(*phkResult, fullPath);
+    } else if ((status == ERROR_FILE_NOT_FOUND ||
+                status == ERROR_PATH_NOT_FOUND) &&
+               phkResult &&
+               g_contextMenuEnabled.load(std::memory_order_relaxed) &&
+               ClassifyVfsPath(fullPath) != VfsNode::None) {
+      *phkResult = CreateFakeVfsHandle(fullPath);
+      return ERROR_SUCCESS;
+    }
+  }
+  return status;
+}
+
+LSTATUS WINAPI RegOpenKeyWHook(HKEY hKey, LPCWSTR lpSubKey, PHKEY phkResult) {
+  return RegOpenKeyExWHook(hKey, lpSubKey, 0, MAXIMUM_ALLOWED, phkResult);
+}
+
+LSTATUS WINAPI RegCloseKeyHook(HKEY hKey) {
+  if (IsFakeVfsHandle(hKey)) {
+    FreeFakeVfsHandle(hKey);
+    return ERROR_SUCCESS;
+  }
+  LSTATUS status = RegCloseKeyOriginal(hKey);
+  UntrackVfsKey(hKey);
+  return status;
+}
+
+LSTATUS WINAPI RegQueryValueExWHook(HKEY hKey, LPCWSTR lpValueName,
+                                    LPDWORD lpReserved, LPDWORD lpType,
+                                    LPBYTE lpData, LPDWORD lpcbData) {
+  std::wstring path = GetTrackedVfsPath(hKey);
+  if (!path.empty()) {
+    LSTATUS outStatus = ERROR_FILE_NOT_FOUND;
+    if (TryProvideVfsValue(path, lpValueName, lpType, lpData, lpcbData,
+                           outStatus)) {
+      return outStatus;
+    }
+  }
+  if (IsFakeVfsHandle(hKey))
+    return ERROR_FILE_NOT_FOUND;
+  return RegQueryValueExWOriginal(hKey, lpValueName, lpReserved, lpType, lpData,
+                                  lpcbData);
+}
+
+LSTATUS WINAPI RegGetValueWHook(HKEY hkey, LPCWSTR lpSubKey, LPCWSTR lpValue,
+                                DWORD dwFlags, LPDWORD pdwType, PVOID pvData,
+                                LPDWORD pcbData) {
+  bool isFake = IsFakeVfsHandle(hkey);
+  std::wstring path = GetTrackedVfsPath(hkey);
+  if (!path.empty()) {
+    if (lpSubKey && *lpSubKey) {
+      path += L"\\";
+      path += lpSubKey;
+    }
+    LSTATUS outStatus = ERROR_FILE_NOT_FOUND;
+    if (TryProvideVfsValue(path, lpValue, pdwType,
+                           static_cast<LPBYTE>(pvData), pcbData, outStatus)) {
+      DWORD typeMask = dwFlags & 0xFFFFu;
+      if (typeMask != 0 && !(typeMask & (RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ))) {
+        return ERROR_UNSUPPORTED_TYPE;
+      }
+      return outStatus;
+    }
+  }
+  if (isFake)
+    return ERROR_FILE_NOT_FOUND;
+  return RegGetValueWOriginal(hkey, lpSubKey, lpValue, dwFlags, pdwType,
+                              pvData, pcbData);
+}
+
+LSTATUS WriteVfsEnumName(LPCWSTR name, LPWSTR lpName, LPDWORD lpcchName,
+                         PFILETIME lpftLastWriteTime) {
+  size_t len = wcslen(name);
+  if (lpcchName) {
+    if (lpName && *lpcchName < len + 1) {
+      *lpcchName = static_cast<DWORD>(len + 1);
+      return ERROR_MORE_DATA;
+    }
+    if (lpName)
+      wcscpy_s(lpName, *lpcchName, name);
+    *lpcchName = static_cast<DWORD>(len);
+  } else if (lpName) {
+    return ERROR_INVALID_PARAMETER;
+  }
+  if (lpftLastWriteTime)
+    GetSystemTimeAsFileTime(lpftLastWriteTime);
+  return ERROR_SUCCESS;
+}
+
+void InspectRealSubKeys(HKEY hKey, LPCWSTR targetName, DWORD &outRealCount,
+                        bool &outHasTarget) {
+  outRealCount = 0;
+  outHasTarget = false;
+  wchar_t tmpBuf[256];
+  while (true) {
+    DWORD tmpCch = ARRAYSIZE(tmpBuf);
+    LSTATUS rc = RegEnumKeyExWOriginal(hKey, outRealCount, tmpBuf, &tmpCch,
+                                       nullptr, nullptr, nullptr, nullptr);
+    if (rc != ERROR_SUCCESS)
+      break;
+    if (targetName && _wcsicmp(tmpBuf, targetName) == 0)
+      outHasTarget = true;
+    outRealCount++;
+  }
+}
+
+LSTATUS WINAPI RegEnumKeyExWHook(HKEY hKey, DWORD dwIndex, LPWSTR lpName,
+                                 LPDWORD lpcchName, LPDWORD lpReserved,
+                                 LPWSTR lpClass, LPDWORD lpcchClass,
+                                 PFILETIME lpftLastWriteTime) {
+  if (IsFakeVfsHandle(hKey)) {
+    VfsNode node = ClassifyVfsPath(GetTrackedVfsPath(hKey));
+    std::wstring subName;
+    if (!g_contextMenuEnabled.load(std::memory_order_relaxed) ||
+        !GetVfsChildSubKeyName(node, dwIndex, subName)) {
+      return ERROR_NO_MORE_ITEMS;
+    }
+    return WriteVfsEnumName(subName.c_str(), lpName, lpcchName,
+                            lpftLastWriteTime);
+  }
+
+  LSTATUS status = RegEnumKeyExWOriginal(hKey, dwIndex, lpName, lpcchName,
+                                         lpReserved, lpClass, lpcchClass,
+                                         lpftLastWriteTime);
+  if (status == ERROR_NO_MORE_ITEMS &&
+      g_contextMenuEnabled.load(std::memory_order_relaxed)) {
+    std::wstring path = GetTrackedVfsPath(hKey);
+    VfsNode node = ClassifyVfsPath(path);
+    std::wstring targetSubKey;
+    if (GetVfsChildSubKeyName(node, 0, targetSubKey)) {
+      DWORD realCount = 0;
+      bool alreadyExists = false;
+      InspectRealSubKeys(hKey, targetSubKey.c_str(), realCount, alreadyExists);
+      if (!alreadyExists && dwIndex == realCount) {
+        return WriteVfsEnumName(targetSubKey.c_str(), lpName, lpcchName,
+                                lpftLastWriteTime);
+      }
+    }
+  }
+  return status;
+}
+
+LSTATUS WINAPI RegEnumKeyWHook(HKEY hKey, DWORD dwIndex, LPWSTR lpName,
+                               DWORD cchName) {
+  if (IsFakeVfsHandle(hKey)) {
+    VfsNode node = ClassifyVfsPath(GetTrackedVfsPath(hKey));
+    std::wstring subName;
+    if (!g_contextMenuEnabled.load(std::memory_order_relaxed) ||
+        !GetVfsChildSubKeyName(node, dwIndex, subName)) {
+      return ERROR_NO_MORE_ITEMS;
+    }
+    if (!lpName || cchName <= subName.size())
+      return ERROR_MORE_DATA;
+    wcscpy_s(lpName, cchName, subName.c_str());
+    return ERROR_SUCCESS;
+  }
+
+  LSTATUS status = RegEnumKeyWOriginal(hKey, dwIndex, lpName, cchName);
+  if (status == ERROR_NO_MORE_ITEMS &&
+      g_contextMenuEnabled.load(std::memory_order_relaxed)) {
+    VfsNode node = ClassifyVfsPath(GetTrackedVfsPath(hKey));
+    std::wstring targetSubKey;
+    if (GetVfsChildSubKeyName(node, 0, targetSubKey)) {
+      DWORD realCount = 0;
+      bool alreadyExists = false;
+      InspectRealSubKeys(hKey, targetSubKey.c_str(), realCount, alreadyExists);
+      if (!alreadyExists && dwIndex == realCount) {
+        if (!lpName || cchName <= targetSubKey.size())
+          return ERROR_MORE_DATA;
+        wcscpy_s(lpName, cchName, targetSubKey.c_str());
+        return ERROR_SUCCESS;
+      }
+    }
+  }
+  return status;
+}
+
+LSTATUS WINAPI RegQueryInfoKeyWHook(
+    HKEY hKey, LPWSTR lpClass, LPDWORD lpcchClass, LPDWORD lpReserved,
+    LPDWORD lpcSubKeys, LPDWORD lpcbMaxSubKeyLen, LPDWORD lpcbMaxClassLen,
+    LPDWORD lpcValues, LPDWORD lpcbMaxValueNameLen, LPDWORD lpcbMaxValueLen,
+    LPDWORD lpcbSecurityDescriptor, PFILETIME lpftLastWriteTime) {
+  if (IsFakeVfsHandle(hKey)) {
+    VfsNode node = ClassifyVfsPath(GetTrackedVfsPath(hKey));
+    if (!g_contextMenuEnabled.load(std::memory_order_relaxed) ||
+        node == VfsNode::None) {
+      return ERROR_FILE_NOT_FOUND;
+    }
+    std::wstring child;
+    bool hasSub = GetVfsChildSubKeyName(node, 0, child);
+    if (lpcchClass)
+      *lpcchClass = 0;
+    if (lpClass && lpcchClass)
+      lpClass[0] = L'\0';
+    if (lpcSubKeys)
+      *lpcSubKeys = hasSub ? 1u : 0u;
+    if (lpcbMaxSubKeyLen)
+      *lpcbMaxSubKeyLen = hasSub ? static_cast<DWORD>(child.size()) : 0u;
+    if (lpcbMaxClassLen)
+      *lpcbMaxClassLen = 0;
+    bool hasVal = (node == VfsNode::Verb || node == VfsNode::Command);
+    if (lpcValues)
+      *lpcValues = hasVal ? 1u : 0u;
+    if (lpcbMaxValueNameLen)
+      *lpcbMaxValueNameLen = (node == VfsNode::Verb) ? 7u : 0u;
+    if (lpcbMaxValueLen)
+      *lpcbMaxValueLen =
+          hasVal ? static_cast<DWORD>((MAX_PATH + 128) * sizeof(wchar_t)) : 0u;
+    if (lpcbSecurityDescriptor)
+      *lpcbSecurityDescriptor = 0;
+    if (lpftLastWriteTime)
+      GetSystemTimeAsFileTime(lpftLastWriteTime);
+    return ERROR_SUCCESS;
+  }
+
+  LSTATUS status = RegQueryInfoKeyWOriginal(
+      hKey, lpClass, lpcchClass, lpReserved, lpcSubKeys, lpcbMaxSubKeyLen,
+      lpcbMaxClassLen, lpcValues, lpcbMaxValueNameLen, lpcbMaxValueLen,
+      lpcbSecurityDescriptor, lpftLastWriteTime);
+  if (status == ERROR_SUCCESS &&
+      g_contextMenuEnabled.load(std::memory_order_relaxed)) {
+    VfsNode node = ClassifyVfsPath(GetTrackedVfsPath(hKey));
+    std::wstring targetSubKey;
+    if (GetVfsChildSubKeyName(node, 0, targetSubKey)) {
+      DWORD realCount = 0;
+      bool alreadyExists = false;
+      InspectRealSubKeys(hKey, targetSubKey.c_str(), realCount, alreadyExists);
+      if (!alreadyExists) {
+        if (lpcSubKeys)
+          *lpcSubKeys = realCount + 1;
+        if (lpcbMaxSubKeyLen && *lpcbMaxSubKeyLen < targetSubKey.size())
+          *lpcbMaxSubKeyLen = static_cast<DWORD>(targetSubKey.size());
+      }
+    }
+  }
+  return status;
 }
 
 bool ExtractPathFromContextMenuCommand(LPCWSTR cmdLine, std::wstring &outPath) {
   if (!cmdLine)
     return false;
-  const wchar_t *marker = wcsstr(cmdLine, kContextMenuMarker);
-  if (!marker)
+  while (*cmdLine == L' ' || *cmdLine == L'\t')
+    ++cmdLine;
+
+  std::wstring quotedPrefix = BuildContextMenuPrefix(true);
+  std::wstring unquotedPrefix = BuildContextMenuPrefix(false);
+  const wchar_t *afterMarker = nullptr;
+  if (_wcsnicmp(cmdLine, quotedPrefix.c_str(), quotedPrefix.size()) == 0) {
+    afterMarker = cmdLine + quotedPrefix.size();
+  } else if (_wcsnicmp(cmdLine, unquotedPrefix.c_str(), unquotedPrefix.size()) ==
+             0) {
+    afterMarker = cmdLine + unquotedPrefix.size();
+  } else {
     return false;
-  const wchar_t *p = marker + wcslen(kContextMenuMarker);
+  }
+  if (*afterMarker != L' ' && *afterMarker != L'\t')
+    return false;
+
+  const wchar_t *p = afterMarker;
   while (*p == L' ' || *p == L'\t')
     ++p;
   if (*p == L'\0')
@@ -4678,7 +5117,6 @@ using CreateProcessW_t = BOOL(WINAPI *)(
     LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
     LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
 CreateProcessW_t pOriginalCreateProcessW = nullptr;
-CreateProcessW_t pOriginalKernel32CreateProcessW = nullptr;
 
 bool HandleContextMenuCreateProcess(LPCWSTR lpCommandLine) {
   if (!g_contextMenuEnabled.load(std::memory_order_relaxed) || !lpCommandLine)
@@ -4686,6 +5124,24 @@ bool HandleContextMenuCreateProcess(LPCWSTR lpCommandLine) {
   std::wstring pickedPath;
   if (!ExtractPathFromContextMenuCommand(lpCommandLine, pickedPath))
     return false;
+
+  if (!g_ownsDesktop.load(std::memory_order_relaxed)) {
+    HWND targetWnd = FindWindowW(kWindowClassName, nullptr);
+    if (targetWnd) {
+      COPYDATASTRUCT cds = {};
+      cds.dwData = kCopyDataSetWallpaperMagic;
+      cds.cbData = static_cast<DWORD>((pickedPath.size() + 1) * sizeof(wchar_t));
+      cds.lpData = const_cast<wchar_t *>(pickedPath.c_str());
+      SendMessageTimeoutW(targetWnd, WM_COPYDATA, 0,
+                          reinterpret_cast<LPARAM>(&cds),
+                          SMTO_ABORTIFHUNG | SMTO_NORMAL, 2000, nullptr);
+      Wh_Log(L"Explorer context menu forwarded video to desktop window: %s",
+             pickedPath.c_str());
+    } else {
+      Wh_Log(L"Explorer context menu could not locate active wallpaper window");
+    }
+    return true;
+  }
 
   DWORD attrs = GetFileAttributesW(pickedPath.c_str());
   if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
@@ -4695,8 +5151,10 @@ bool HandleContextMenuCreateProcess(LPCWSTR lpCommandLine) {
     g_playlistPaths.clear();
     LeaveCriticalSection(&g_pathLock);
     Wh_SetStringValue(L"LastPickedVideoPath", pickedPath.c_str());
-    Wh_SetStringValue(L"LastPickedPlaylist", L"");
+    SaveStoredPlaylist({});
     Wh_SetStringValue(L"LastCycledVideoPath", pickedPath.c_str());
+    g_consecutiveSourceFailures = 0;
+    g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
     if (g_threadId) {
       PostThreadMessageW(g_threadId, kMsgReloadSource, 0, 0);
     }
@@ -4722,27 +5180,6 @@ BOOL WINAPI CreateProcessW_Hook(LPCWSTR lpApplicationName,
     return FALSE;
   }
   return pOriginalCreateProcessW(
-      lpApplicationName, lpCommandLine, lpProcessAttributes, lpThreadAttributes,
-      bInheritHandles, dwCreationFlags, lpEnvironment, lpCurrentDirectory,
-      lpStartupInfo, lpProcessInformation);
-}
-
-BOOL WINAPI Kernel32CreateProcessW_Hook(
-    LPCWSTR lpApplicationName,
-    LPWSTR lpCommandLine,
-    LPSECURITY_ATTRIBUTES lpProcessAttributes,
-    LPSECURITY_ATTRIBUTES lpThreadAttributes,
-    BOOL bInheritHandles,
-    DWORD dwCreationFlags,
-    LPVOID lpEnvironment,
-    LPCWSTR lpCurrentDirectory,
-    LPSTARTUPINFOW lpStartupInfo,
-    LPPROCESS_INFORMATION lpProcessInformation) {
-  if (HandleContextMenuCreateProcess(lpCommandLine)) {
-    SetLastError(ERROR_CANCELLED);
-    return FALSE;
-  }
-  return pOriginalKernel32CreateProcessW(
       lpApplicationName, lpCommandLine, lpProcessAttributes, lpThreadAttributes,
       bInheritHandles, dwCreationFlags, lpEnvironment, lpCurrentDirectory,
       lpStartupInfo, lpProcessInformation);
@@ -4854,10 +5291,11 @@ bool CreateWallpaperWindow() {
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
   }
 
-  if (!g_player.InitD3DAndSwapChain(g_wallpaperWnd, width, height) ||
-      !g_player.InitMediaEngine(g_wallpaperWnd)) {
+  if (!g_player || !g_player->InitD3DAndSwapChain(g_wallpaperWnd, width, height) ||
+      !g_player->InitMediaEngine(g_wallpaperWnd)) {
     Wh_Log(L"CreateWallpaperWindow: video player initialization failed");
-    g_player.Shutdown();
+    if (g_player)
+      g_player->Shutdown();
     HWND failedWnd = g_wallpaperWnd;
     DestroyWindow(failedWnd);
     if (g_wallpaperWnd == failedWnd)
@@ -4896,38 +5334,6 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   PeekMessageW(&startupMsg, nullptr, 0, 0, PM_NOREMOVE);
   SetEvent(g_messageQueueReadyEvent);
 
-  while (WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
-    HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    g_comInitialized = SUCCEEDED(comHr);
-    if (g_comInitialized)
-      break;
-    Wh_Log(L"WallpaperThreadProc: CoInitializeEx failed, retrying in 5s, hr=0x%08lX",
-           (unsigned long)comHr);
-    if (WaitForSingleObject(g_shutdownEvent, 5000) == WAIT_OBJECT_0)
-      return 0;
-  }
-  if (!g_comInitialized)
-    return 0;
-
-  while (WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
-    HRESULT mfHr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
-    g_mfStarted = SUCCEEDED(mfHr);
-    if (g_mfStarted)
-      break;
-    Wh_Log(L"WallpaperThreadProc: MFStartup failed, retrying in 5s, hr=0x%08lX",
-           (unsigned long)mfHr);
-    if (WaitForSingleObject(g_shutdownEvent, 5000) == WAIT_OBJECT_0) {
-      CoUninitialize();
-      g_comInitialized = false;
-      return 0;
-    }
-  }
-  if (!g_mfStarted) {
-    CoUninitialize();
-    g_comInitialized = false;
-    return 0;
-  }
-
   HWND progman = nullptr;
   DWORD currentPid = GetCurrentProcessId();
   int foreignShellChecks = 0;
@@ -4965,9 +5371,6 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   }
   if (!progman) {
     Wh_Log(L"WallpaperThreadProc: desktop is unavailable or owned by another Explorer process");
-    MFShutdown();
-    if (g_comInitialized)
-      CoUninitialize();
     return 0;
   }
 
@@ -4975,17 +5378,42 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   // SHELLDLL_DefView. Give it up to 5s so WorkerW spawning attaches cleanly
   // instead of prematurely falling back to top-level mode.
   for (int i = 0; i < 10 && !HasDesktopDefView(progman); ++i) {
-    if (WaitForSingleObject(g_shutdownEvent, 500) == WAIT_OBJECT_0) {
-      MFShutdown();
-      if (g_comInitialized)
-        CoUninitialize();
+    if (WaitForSingleObject(g_shutdownEvent, 500) == WAIT_OBJECT_0)
       return 0;
-    }
   }
 
   g_ownsDesktop = true;
-  if (g_contextMenuEnabled.load()) {
-    ApplyContextMenuRegistration(true);
+
+  while (WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
+    HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    g_comInitialized = SUCCEEDED(comHr);
+    if (g_comInitialized)
+      break;
+    Wh_Log(L"WallpaperThreadProc: CoInitializeEx failed, retrying in 5s, hr=0x%08lX",
+           (unsigned long)comHr);
+    if (WaitForSingleObject(g_shutdownEvent, 5000) == WAIT_OBJECT_0)
+      return 0;
+  }
+  if (!g_comInitialized)
+    return 0;
+
+  while (WaitForSingleObject(g_shutdownEvent, 0) != WAIT_OBJECT_0) {
+    HRESULT mfHr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
+    g_mfStarted = SUCCEEDED(mfHr);
+    if (g_mfStarted)
+      break;
+    Wh_Log(L"WallpaperThreadProc: MFStartup failed, retrying in 5s, hr=0x%08lX",
+           (unsigned long)mfHr);
+    if (WaitForSingleObject(g_shutdownEvent, 5000) == WAIT_OBJECT_0) {
+      CoUninitialize();
+      g_comInitialized = false;
+      return 0;
+    }
+  }
+  if (!g_mfStarted) {
+    CoUninitialize();
+    g_comInitialized = false;
+    return 0;
   }
 
   WNDCLASSW wc = {};
@@ -4993,14 +5421,16 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   wc.hInstance = g_modInstance;
   wc.lpszClassName = kWindowClassName;
   wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-  if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+  if (!RegisterClassW(&wc)) {
     Wh_Log(L"WallpaperThreadProc: failed to register window class, error=%lu",
            GetLastError());
     MFShutdown();
     if (g_comInitialized) CoUninitialize();
     return 1;
   }
-  SetTimer(nullptr, kWatchdogTimerId, kWatchdogIntervalMs, nullptr);
+
+  g_player.emplace();
+  g_watchdogTimerId = SetTimer(nullptr, 0, kWatchdogIntervalMs, nullptr);
   CreateWallpaperWindow();
 
   if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0)
@@ -5009,13 +5439,14 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
     if (msg.message == WM_TIMER && !msg.hwnd &&
-        msg.wParam == kWatchdogTimerId) {
+        g_watchdogTimerId != 0 && msg.wParam == g_watchdogTimerId) {
       if (!g_wallpaperWnd || !IsWindow(g_wallpaperWnd)) {
         if (g_wallpaperWnd)
           g_wallpaperWnd = nullptr;
         g_wtsRegistered = false;
         Wh_Log(L"WallpaperThreadProc: watchdog rebuilding missing wallpaper window");
-        g_player.Shutdown();
+        if (g_player)
+          g_player->Shutdown();
         CreateWallpaperWindow();
       } else {
         if (!g_wtsRegistered) {
@@ -5034,20 +5465,21 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
             Wh_Log(L"WallpaperThreadProc: SetWinEventHook succeeded on retry");
           }
         }
-        if (!g_player.deviceLost && g_player.d3dDevice.Get()) {
-          HRESULT removedReason = g_player.d3dDevice->GetDeviceRemovedReason();
+        if (g_player && !g_player->deviceLost && g_player->d3dDevice.Get()) {
+          HRESULT removedReason = g_player->d3dDevice->GetDeviceRemovedReason();
           if (FAILED(removedReason)) {
             Wh_Log(L"WallpaperThreadProc: watchdog detected removed D3D device (hr=0x%08lX)",
                    (unsigned long)removedReason);
-            g_player.OnDeviceLost();
+            g_player->OnDeviceLost();
           }
         }
-        if (!g_player.deviceLost && g_player.canPlay && g_player.wantsPlay &&
-            !g_player.ShouldPauseNow() && g_player.lastSuccessTickMs != 0 &&
-            (GetTickCount() - g_player.lastSuccessTickMs > 6000)) {
+        if (g_player && !g_player->deviceLost && g_player->canPlay &&
+            g_player->wantsPlay && !g_player->ShouldPauseNow() &&
+            g_player->lastSuccessTickMs != 0 &&
+            (GetTickCount() - g_player->lastSuccessTickMs > 6000)) {
           Wh_Log(L"WallpaperThreadProc: watchdog restarting stalled render loop");
-          g_player.UpdatePlaybackState();
-          g_player.lastSuccessTickMs = GetTickCount();
+          g_player->UpdatePlaybackState();
+          g_player->lastSuccessTickMs = GetTickCount();
         }
       }
       continue;
@@ -5058,19 +5490,18 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
       continue;
     }
     if (msg.message == kMsgUpdateSettings) {
-      if (g_ownsDesktop.load()) {
-        ApplyContextMenuRegistration(g_contextMenuEnabled.load());
-      }
       RegisterConfiguredHotkeys();
-      g_player.RefreshDisplayRects();
-      if (g_wallpaperWnd) {
-        SetTimer(g_wallpaperWnd, kOcclusionTimerId, g_occlusionIntervalMs.load(), nullptr);
+      if (g_player) {
+        g_player->RefreshDisplayRects();
+        if (g_wallpaperWnd) {
+          SetTimer(g_wallpaperWnd, kOcclusionTimerId, g_occlusionIntervalMs.load(), nullptr);
+        }
+        if (g_player->engine.Get()) {
+          g_player->engine->SetMuted(g_audioMuted.load() ? TRUE : FALSE);
+          g_player->engine->SetVolume(static_cast<double>(g_audioVolume.load()) / 100.0);
+        }
+        g_player->UpdatePlaybackState();
       }
-      if (g_player.engine.Get()) {
-        g_player.engine->SetMuted(g_audioMuted.load() ? TRUE : FALSE);
-        g_player.engine->SetVolume(static_cast<double>(g_audioVolume.load()) / 100.0);
-      }
-      g_player.UpdatePlaybackState();
       UpdateAutoCycleState();
       continue;
     }
@@ -5080,9 +5511,12 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
 
   Wh_Log(L"WallpaperThreadProc: message loop exiting");
 
-  KillTimer(nullptr, kWatchdogTimerId);
-  g_player.Shutdown();
-
+  if (g_watchdogTimerId) {
+    KillTimer(nullptr, g_watchdogTimerId);
+    g_watchdogTimerId = 0;
+  }
+  if (g_player)
+    g_player->Shutdown();
 
   if (g_hWinEventHook) {
     UnhookWinEvent(g_hWinEventHook);
@@ -5099,6 +5533,7 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
     DestroyWindow(g_wallpaperWnd);
     g_wallpaperWnd = nullptr;
   }
+  g_player.reset();
   UnregisterClassW(kWindowClassName, g_modInstance);
 
   if (g_mfStarted)
@@ -5107,6 +5542,22 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
     CoUninitialize();
 
   return 0;
+}
+
+void *FindSysApiFunc(const char *name) {
+  HMODULE hKb = GetModuleHandleW(L"kernelbase.dll");
+  if (hKb) {
+    void *p = reinterpret_cast<void *>(GetProcAddress(hKb, name));
+    if (p)
+      return p;
+  }
+  HMODULE hAdv = GetModuleHandleW(L"advapi32.dll");
+  if (!hAdv)
+    hAdv = LoadLibraryW(L"advapi32.dll");
+  if (hAdv) {
+    return reinterpret_cast<void *>(GetProcAddress(hAdv, name));
+  }
+  return nullptr;
 }
 
 BOOL Wh_ModInit() {
@@ -5120,27 +5571,31 @@ BOOL Wh_ModInit() {
   InitializeCriticalSection(&g_pathLock);
   LoadSettings();
 
-  HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
-  HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
-  void *kbCreateProcess =
-      kernelBase
-          ? reinterpret_cast<void *>(GetProcAddress(kernelBase, "CreateProcessW"))
-          : nullptr;
-  void *k32CreateProcess =
-      kernel32
-          ? reinterpret_cast<void *>(GetProcAddress(kernel32, "CreateProcessW"))
-          : nullptr;
-  if (kbCreateProcess) {
-    Wh_SetFunctionHook(kbCreateProcess,
-                       reinterpret_cast<void *>(CreateProcessW_Hook),
-                       reinterpret_cast<void **>(&pOriginalCreateProcessW));
+  if (auto *pCreateProcessW =
+          reinterpret_cast<CreateProcessW_t>(FindSysApiFunc("CreateProcessW"))) {
+    WindhawkUtils::SetFunctionHook(pCreateProcessW, CreateProcessW_Hook,
+                                   &pOriginalCreateProcessW);
   }
-  if (k32CreateProcess && k32CreateProcess != kbCreateProcess) {
-    Wh_SetFunctionHook(
-        k32CreateProcess,
-        reinterpret_cast<void *>(Kernel32CreateProcessW_Hook),
-        reinterpret_cast<void **>(&pOriginalKernel32CreateProcessW));
+
+  auto hookReg = [](const char *name, auto hookFn, auto **origFn) -> bool {
+    void *target = FindSysApiFunc(name);
+    if (!target)
+      return false;
+    return WindhawkUtils::SetFunctionHook(
+               reinterpret_cast<decltype(hookFn)>(target), hookFn, origFn) != FALSE;
+  };
+  bool regOk =
+      hookReg("RegOpenKeyExW", RegOpenKeyExWHook, &RegOpenKeyExWOriginal) &&
+      hookReg("RegCloseKey", RegCloseKeyHook, &RegCloseKeyOriginal) &&
+      hookReg("RegQueryValueExW", RegQueryValueExWHook, &RegQueryValueExWOriginal) &&
+      hookReg("RegGetValueW", RegGetValueWHook, &RegGetValueWOriginal) &&
+      hookReg("RegEnumKeyExW", RegEnumKeyExWHook, &RegEnumKeyExWOriginal);
+  if (!regOk) {
+    Wh_Log(L"Wh_ModInit: warning — core virtual registry hooks failed to attach");
   }
+  hookReg("RegOpenKeyW", RegOpenKeyWHook, &RegOpenKeyWOriginal);
+  hookReg("RegEnumKeyW", RegEnumKeyWHook, &RegEnumKeyWOriginal);
+  hookReg("RegQueryInfoKeyW", RegQueryInfoKeyWHook, &RegQueryInfoKeyWOriginal);
 
   g_shutdownEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   g_messageQueueReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -5179,8 +5634,13 @@ void Wh_ModUninit() {
     CloseHandle(g_pickerThread);
     g_pickerThread = nullptr;
   }
-  if (g_ownsDesktop.load() && g_contextMenuEnabled.load()) {
-    ApplyContextMenuRegistration(false);
+  {
+    std::lock_guard<std::mutex> lock(g_vfsMutex);
+    for (HKEY fake : g_vfsFakeHandles) {
+      delete reinterpret_cast<int *>(fake);
+    }
+    g_vfsFakeHandles.clear();
+    g_vfsKeyPaths.clear();
   }
   CloseHandle(g_messageQueueReadyEvent);
   CloseHandle(g_shutdownEvent);
@@ -5191,6 +5651,10 @@ void Wh_ModSettingsChanged() {
   Wh_Log(L"SettingsChanged");
   std::wstring oldPath = LoadSettings();
   std::wstring newPath = GetVideoPathSetting();
+  if (newPath != oldPath) {
+    g_consecutiveSourceFailures = 0;
+    g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
+  }
   if (g_threadId) {
     if (newPath != oldPath) {
       PostThreadMessageW(g_threadId, kMsgReloadSource, 0, 0);
