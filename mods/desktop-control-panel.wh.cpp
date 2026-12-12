@@ -6,7 +6,7 @@
 // @description:es-ES Discos, audio, papelera, red y rendimiento en un panel movible
 // @author          Seryoi
 // @github          https://github.com/Seryoi
-// @version         0.36
+// @version         0.38
 // @include         windhawk.exe
 // @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -luuid -lshell32 -lcomctl32 -lgdi32 -lpdh -lpsapi -loleaut32 -lwbemuuid -lwinmm -liphlpapi -lruntimeobject -lpowrprof
 // ==/WindhawkMod==
@@ -472,20 +472,32 @@ Skin skin = Skin::custom;
 bool resizable = true;
 int extraWidth = 0, extraHeight = 0;
 int widthScale = 100, heightScale = 100;
+int panelDpi = 96;
+bool movingPanel = false;
+HFONT controlFont{};
+constexpr UINT refreshPanelDpi = WM_APP + 40;
+
+void MapPanelDrawing(HDC dc, const RECT& physical, int width, int height) {
+    SetMapMode(dc, MM_ANISOTROPIC);
+    SetWindowExtEx(dc, width, height, nullptr);
+    SetViewportExtEx(dc, physical.right - physical.left,
+                     physical.bottom - physical.top, nullptr);
+    SetViewportOrgEx(dc, physical.left, physical.top, nullptr);
+}
 enum class ResizeAxis { both, width, height };
 ResizeAxis resizeAxis = ResizeAxis::both;
 constexpr int minWidthAdjustment = -320, minHeightAdjustment = -360;
 int ScaleX(int value) {
-    return MulDiv(value, widthScale, 100);
+    return MulDiv(value, widthScale * panelDpi, 9600);
 }
 int ScaleY(int value) {
-    return MulDiv(value, heightScale, 100);
+    return MulDiv(value, heightScale * panelDpi, 9600);
 }
 int LogicalX(int value) {
-    return MulDiv(value, 100, widthScale);
+    return MulDiv(value, 9600, widthScale * panelDpi);
 }
 int LogicalY(int value) {
-    return MulDiv(value, 100, heightScale);
+    return MulDiv(value, 9600, heightScale * panelDpi);
 }
 RECT PixelRect(RECT rect) {
     return {ScaleX(rect.left), ScaleY(rect.top), ScaleX(rect.right),
@@ -2463,32 +2475,23 @@ void DrawCompactItem(const DRAWITEMSTRUCT& item,
               height = item.rcItem.bottom - item.rcItem.top;
     if (width <= 0 || height <= 0)
         return;
-    if (widthScale == 100 && heightScale == 100) {
+    if (widthScale == 100 && heightScale == 100 && panelDpi == 96) {
         draw(item);
         return;
     }
     const int logicalWidth = LogicalX(width), logicalHeight = LogicalY(height);
-    auto dc = CreateCompatibleDC(item.hDC);
-    auto bitmap =
-        dc ? CreateCompatibleBitmap(item.hDC, logicalWidth, logicalHeight)
-           : nullptr;
-    if (!bitmap) {
-        if (dc)
-            DeleteDC(dc);
+    if (logicalWidth <= 0 || logicalHeight <= 0)
+        return;
+    const int saved = SaveDC(item.hDC);
+    if (!saved) {
         draw(item);
         return;
     }
-    auto oldBitmap = SelectObject(dc, bitmap);
+    MapPanelDrawing(item.hDC, item.rcItem, logicalWidth, logicalHeight);
     auto model = item;
-    model.hDC = dc;
     model.rcItem = {0, 0, logicalWidth, logicalHeight};
     draw(model);
-    SetStretchBltMode(item.hDC, COLORONCOLOR);
-    StretchBlt(item.hDC, item.rcItem.left, item.rcItem.top, width, height, dc,
-               0, 0, logicalWidth, logicalHeight, SRCCOPY);
-    SelectObject(dc, oldBitmap);
-    DeleteObject(bitmap);
-    DeleteDC(dc);
+    RestoreDC(item.hDC, saved);
 }
 void DrawSectionOutline(HDC dc, const RECT& bounds, COLORREF color) {
     auto oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
@@ -4759,7 +4762,12 @@ void ApplyLayout() {
         }
         InvalidateRect(card.window, nullptr, FALSE);
     }
-    PositionPanel(ScaleX(width), ScaleY(height), panelAnchor);
+    if (movingPanel) {
+        SetWindowPos(panelHost, nullptr, 0, 0, ScaleX(width), ScaleY(height),
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    } else {
+        PositionPanel(ScaleX(width), ScaleY(height), panelAnchor);
+    }
     auto region = SkinRegion({0, 0, ScaleX(width) + 1, ScaleY(height) + 1}, 26);
     if (region && !SetWindowRgn(panelHost, region, TRUE))
         DeleteObject(region);
@@ -4838,7 +4846,37 @@ void UpdateBackdrop() {
     InvalidateRect(panelBackdrop, nullptr, FALSE);
 }
 
+void RefreshPanelControlFont() {
+    LOGFONTW spec{};
+    if (!GetObjectW(font, sizeof(spec), &spec))
+        return;
+    spec.lfHeight = MulDiv(spec.lfHeight, panelDpi, 96);
+    auto updated = CreateFontIndirectW(&spec);
+    if (!updated)
+        return;
+    if (auto combo = cards[1].list)
+        SendMessageW(combo, WM_SETFONT, reinterpret_cast<WPARAM>(updated),
+                     TRUE);
+    if (controlFont)
+        DeleteObject(controlFont);
+    controlFont = updated;
+}
+
 LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_DPICHANGED) {
+        panelDpi = LOWORD(wp);
+        const auto& area = *reinterpret_cast<const RECT*>(lp);
+        SetWindowPos(hwnd, nullptr, area.left, area.top, area.right - area.left,
+                     area.bottom - area.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        PostMessageW(hwnd, refreshPanelDpi, 0, 0);
+        return 0;
+    }
+    if (message == refreshPanelDpi) {
+        RefreshPanelControlFont();
+        ApplyLayout();
+        RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+        return 0;
+    }
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{};
         const auto dc = BeginPaint(hwnd, &paint);
@@ -4926,7 +4964,10 @@ LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
         SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
         return 0;
     }
+    if (message == WM_ENTERSIZEMOVE)
+        movingPanel = true;
     if (message == WM_EXITSIZEMOVE && draggable) {
+        movingPanel = false;
         panelAnchor = 5;
         RememberPanelPlacement();
         return 0;
@@ -5013,15 +5054,18 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
             auto target = BeginPaint(hwnd, &paint);
             RECT physical{};
             GetClientRect(hwnd, &physical);
-            const bool compact = widthScale != 100 || heightScale != 100;
+            const bool compact = widthScale != 100 || heightScale != 100 || panelDpi != 96;
             RECT bounds{0, 0, LogicalX(physical.right),
                         LogicalY(physical.bottom)};
             auto buffer = CreateCompatibleDC(target);
-            auto bitmap = buffer ? CreateCompatibleBitmap(target, bounds.right,
-                                                          bounds.bottom)
+            auto bitmap = buffer ? CreateCompatibleBitmap(target, physical.right,
+                                                          physical.bottom)
                                  : nullptr;
             auto oldBitmap = bitmap ? SelectObject(buffer, bitmap) : nullptr;
             auto dc = bitmap ? buffer : target;
+            const int savedDc = compact ? SaveDC(dc) : 0;
+            if (savedDc && bounds.right > 0 && bounds.bottom > 0)
+                MapPanelDrawing(dc, physical, bounds.right, bounds.bottom);
             PAINTSTRUCT logical = paint;
             if (compact) {
                 logical.rcPaint = {LogicalX(paint.rcPaint.left),
@@ -5146,16 +5190,12 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                           -1, &label, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
                 SelectObject(dc, oldFont);
             }
+            if (savedDc)
+                RestoreDC(dc, savedDc);
             if (bitmap) {
                 const auto& r = paint.rcPaint;
-                if (compact) {
-                    SetStretchBltMode(target, COLORONCOLOR);
-                    StretchBlt(target, 0, 0, physical.right, physical.bottom,
-                               buffer, 0, 0, bounds.right, bounds.bottom,
-                               SRCCOPY);
-                } else
-                    BitBlt(target, r.left, r.top, r.right - r.left,
-                           r.bottom - r.top, buffer, r.left, r.top, SRCCOPY);
+                BitBlt(target, r.left, r.top, r.right - r.left,
+                       r.bottom - r.top, buffer, r.left, r.top, SRCCOPY);
                 SelectObject(buffer, oldBitmap);
                 DeleteObject(bitmap);
             }
@@ -5194,7 +5234,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                 return TRUE;
             }
             if (wp == 10) {
-                if (widthScale == 100 && heightScale == 100)
+                if (widthScale == 100 && heightScale == 100 && panelDpi == 96)
                     DrawDrive(item);
                 else
                     DrawCompactItem(item, RenderDrive);
@@ -5600,6 +5640,33 @@ bool BeginStartup(HINSTANCE module) {
     return true;
 }
 DWORD WINAPI Run(void*) {
+    const auto user32 = GetModuleHandleW(L"user32.dll");
+    using SetThreadDpiContext = DPI_AWARENESS_CONTEXT(WINAPI*)(
+        DPI_AWARENESS_CONTEXT);
+    const auto setThreadDpiContext = reinterpret_cast<SetThreadDpiContext>(
+        GetProcAddress(user32, "SetThreadDpiAwarenessContext"));
+    if (setThreadDpiContext)
+        setThreadDpiContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    using WindowDpi = UINT(WINAPI*)(HWND);
+    const auto windowDpi = reinterpret_cast<WindowDpi>(
+        GetProcAddress(user32, "GetDpiForWindow"));
+    const auto shcore = LoadLibraryExW(L"shcore.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+    using MonitorScale = HRESULT(WINAPI*)(HMONITOR, DEVICE_SCALE_FACTOR*);
+    const auto monitorScale = shcore ? reinterpret_cast<MonitorScale>(
+        GetProcAddress(shcore, "GetScaleFactorForMonitor")) : nullptr;
+    const auto readPanelDpi = [&]() {
+        DEVICE_SCALE_FACTOR scale{};
+        if (monitorScale &&
+            SUCCEEDED(monitorScale(
+                MonitorFromWindow(panelHost, MONITOR_DEFAULTTONEAREST),
+                &scale)) &&
+            static_cast<int>(scale) >= 100) {
+            return MulDiv(static_cast<int>(scale), 96, 100);
+        }
+        return windowDpi ? std::max(96, static_cast<int>(windowDpi(panelHost)))
+                         : 96;
+    };
     cards[0].name = UiText(L"Discos", L"Drives");
     cards[2].name = UiText(L"Papelera", L"Recycle Bin");
     cards[3].name = UiText(L"Rendimiento", L"Performance");
@@ -5692,6 +5759,8 @@ DWORD WINAPI Run(void*) {
                                    LWA_COLORKEY);
         for (int i = 0; i < static_cast<int>(ARRAYSIZE(cards)); i++)
             BuildCard(cards[i], i, module);
+        panelDpi = readPanelDpi();
+        RefreshPanelControlFont();
         allFolded = Wh_GetIntValue(L"GlobalFold", 0);
         extraWidth = std::clamp(Wh_GetIntValue(L"PanelExtraWidth", 0),
                                 minWidthAdjustment, 480);
@@ -5727,9 +5796,14 @@ DWORD WINAPI Run(void*) {
         }
         while (!stopping && GetMessageW(&message, nullptr, 0, 0) > 0) {
             if (message.message == WM_TIMER && !message.hwnd &&
-                message.wParam == timer)
+                message.wParam == timer) {
+                const int dpi = readPanelDpi();
+                if (dpi != panelDpi) {
+                    panelDpi = dpi;
+                    SendMessageW(panelHost, refreshPanelDpi, 0, 0);
+                }
                 Refresh();
-            else if (message.message == WM_TIMER && !message.hwnd &&
+            } else if (message.message == WM_TIMER && !message.hwnd &&
                      message.wParam == animateTimer)
                 AnimatePanel();
             else if (message.message == WM_TIMER && !message.hwnd &&
@@ -5810,6 +5884,8 @@ DWORD WINAPI Run(void*) {
         networkManager->Release();
     if (audio)
         audio->Release();
+    if (controlFont)
+        DeleteObject(controlFont);
     if (captionFont)
         DeleteObject(captionFont);
     if (overlayFont)
@@ -5826,6 +5902,8 @@ DWORD WINAPI Run(void*) {
         DeleteObject(solidBrush);
     if (brush)
         DeleteObject(brush);
+    if (shcore)
+        FreeLibrary(shcore);
     if (com)
         CoUninitialize();
     return 0;
