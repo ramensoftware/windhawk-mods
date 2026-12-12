@@ -9558,6 +9558,9 @@ DWORD WINAPI ThreadProc(LPVOID) {
                                THIS_INSTANCE, nullptr);
     g_msgWnd = mw;
 
+    // From here on, windows can be moved off every screen (parked, or simply on a segment out of view): the
+    // flag is set for the whole run and cleared by a clean RestoreAll, so a crash can never skip the rescue.
+    NoteParked();
     RefreshMonitors();
     g_offset = Wh_GetIntValue(L"offset", 0);
     g_current = g_target = g_offset;
@@ -10874,7 +10877,11 @@ static bool CfgSanitize(const CfgDef& d, std::wstring v, std::wstring* out) {
             if (!ok) return false;
             break;
         }
-        case CK_COLOR: {
+        case CK_COLOR: {  // "#7B8CFF" (as Windhawk accepts it) is stored as the six digits
+            size_t k = 0;
+            while (k < v.size() && (v[k] == L'#' || iswspace(v[k]))) k++;
+            v = v.substr(k);
+            while (!v.empty() && iswspace(v.back())) v.pop_back();
             COLORREF c;
             if (v.size() != 6 || !ParseHexColor(v, &c)) return false;
             break;
