@@ -1,11 +1,11 @@
 // ==WindhawkMod==
-// @id              hide-tray-app-icons
+// @id              taskbar-pets
 // @name            Taskbar Pets
 // @description     Lively animated pets that roam your taskbar, plus one switch to clear the tray area. Eight pets, moods, hats, games and more
 // @version         1.0
 // @license         GPL-3.0-or-later
-// @github          https://github.com/kai-lab527
 // @author          devKAI
+// @github          https://github.com/kai-lab527
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lwinmm
@@ -25,13 +25,14 @@ taskbar.
 
 ## Features
 
-- **Pet only mode:** one switch hides the arrow, app tray icons, volume,
-  network, battery, bell, time and date. Your taskbar apps stay.
 - **Eight pets:** Sprout, Cat, Ghost, Chick, Frog, Bunny, Dragon and Robot. Use
   any mix. Each faces the way it moves and has its own habits.
 - **Hats:** Santa, party or crown, or automatic Santa hats until December 26.
 - **Moods:** pets get hungry and bored over time and remember it between
   sessions.
+- **Pet only mode (optional, off by default):** one switch hides the arrow,
+  app tray icons, volume, network, battery, bell, time and date. Your taskbar
+  apps stay.
 
 ## Things to try
 
@@ -58,7 +59,7 @@ taskbar.
 
 ## Credits
 
-Created by **2ez4KAI**. Taskbar access and hooking code is based on
+Created by **devKAI**. Taskbar access and hooking code is based on
 *Taskbar tray system icon tweaks* by **m417z**, licensed under GPL v3.
 */
 // ==/WindhawkModReadme==
@@ -66,7 +67,7 @@ Created by **2ez4KAI**. Taskbar access and hooking code is based on
 // ==WindhawkModSettings==
 /*
 - Taskbar:
-  - petOnly: true
+  - petOnly: false
     $name: Pet only mode
     $description: Hides everything in the tray area except the pets
   - position: top
@@ -210,7 +211,6 @@ Created by **2ez4KAI**. Taskbar access and hooking code is based on
 #include <mmsystem.h>
 
 #include <atomic>
-#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -224,10 +224,8 @@ Created by **2ez4KAI**. Taskbar access and hooking code is based on
 
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
-#include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/base.h>
@@ -259,6 +257,7 @@ struct {
 
 std::atomic<bool> g_systemTrayModuleHooked;
 std::atomic<bool> g_unloading;
+std::atomic<bool> g_classRegistered;
 
 using FrameworkElementLoadedEventRevoker = winrt::impl::event_revoker<
     IFrameworkElement,
@@ -287,44 +286,6 @@ HWND FindCurrentProcessTaskbarWnd() {
         reinterpret_cast<LPARAM>(&hTaskbarWnd));
 
     return hTaskbarWnd;
-}
-
-FrameworkElement EnumParentElements(
-    FrameworkElement element,
-    std::function<bool(FrameworkElement)> enumCallback) {
-    auto parent = element;
-    while (true) {
-        parent = Media::VisualTreeHelper::GetParent(parent)
-                     .try_as<FrameworkElement>();
-        if (!parent) {
-            return nullptr;
-        }
-
-        if (enumCallback(parent)) {
-            return parent;
-        }
-    }
-}
-
-FrameworkElement GetParentElementByName(FrameworkElement element, PCWSTR name) {
-    return EnumParentElements(element, [name](FrameworkElement parent) {
-        return parent.Name() == name;
-    });
-}
-
-bool IsChildOfElementByName(FrameworkElement element, PCWSTR name) {
-    return !!GetParentElementByName(element, name);
-}
-
-FrameworkElement GetParentElementByClassName(FrameworkElement element,
-                                             PCWSTR className) {
-    return EnumParentElements(element, [className](FrameworkElement parent) {
-        return winrt::get_class_name(parent) == className;
-    });
-}
-
-bool IsChildOfElementByClassName(FrameworkElement element, PCWSTR className) {
-    return !!GetParentElementByClassName(element, className);
 }
 
 FrameworkElement EnumChildElements(
@@ -358,12 +319,6 @@ FrameworkElement FindChildByClassName(FrameworkElement element,
                                       PCWSTR className) {
     return EnumChildElements(element, [className](FrameworkElement child) {
         return winrt::get_class_name(child) == className;
-    });
-}
-
-FrameworkElement FindChildPanel(FrameworkElement element) {
-    return EnumChildElements(element, [](FrameworkElement child) {
-        return !!child.try_as<Controls::Panel>();
     });
 }
 
@@ -429,6 +384,7 @@ constexpr double kPetWidth = 12 * kCell;
 constexpr double kPetHeight = 8 * kCell;
 constexpr double kStripHeight = 150;  // Room for the giant and its throw
 constexpr double kGiantSize = 3;
+constexpr UINT kIdleInterval = 500;  // Timer period while hidden or asleep
 constexpr WCHAR kPetClass[] = L"Windhawk_TaskbarPets_" WH_MOD_ID;
 
 // ============================================================
@@ -491,6 +447,13 @@ struct PetWindow {
     DWORD* pixels = nullptr;
     int width = 0;
     int height = 0;
+
+    // The name label font, kept between frames
+    HFONT font = nullptr;
+    int fontHeight = 0;
+
+    // Timer rate: false = normal frame rate, true = slow idle polling
+    bool slow = false;
 
     // The giant moment
     Event event = Event::none;
@@ -1736,11 +1699,21 @@ void DrawName(PetWindow& state,
     }
     std::wstring label =
         g_settings.moods ? name + L" - " + MoodWord(w.kind) : name;
-    HFONT font = CreateFont(-static_cast<int>(13 * scale), 0, 0, 0,
-                            FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                            ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    HGDIOBJ old = SelectObject(state.dc, font);
+
+    // One font per window, recreated only when the DPI changes
+    int fontPixels = static_cast<int>(13 * scale);
+    if (!state.font || state.fontHeight != fontPixels) {
+        if (state.font) {
+            DeleteObject(state.font);
+        }
+        state.font = CreateFont(-fontPixels, 0, 0, 0, FW_SEMIBOLD, FALSE,
+                                FALSE, FALSE, DEFAULT_CHARSET,
+                                OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                ANTIALIASED_QUALITY, DEFAULT_PITCH,
+                                L"Segoe UI");
+        state.fontHeight = fontPixels;
+    }
+    HGDIOBJ old = SelectObject(state.dc, state.font);
     SIZE size{};
     GetTextExtentPoint32(state.dc, label.c_str(),
                          static_cast<int>(label.size()), &size);
@@ -1767,7 +1740,6 @@ void DrawName(PetWindow& state,
     }
 
     SelectObject(state.dc, old);
-    DeleteObject(font);
 }
 
 // 14 x 12 blocks: R = roof, W = wall, D = door
@@ -1974,12 +1946,23 @@ bool FlyoutOpen() {
     return false;
 }
 
+// Switches between the normal frame rate and slow idle polling. A timer with
+// the same id is replaced, so this is safe to call every frame.
+void SetRate(HWND hWnd, PetWindow& state, bool slow) {
+    if (state.slow == slow) {
+        return;
+    }
+    state.slow = slow;
+    SetTimer(hWnd, 1, slow ? kIdleInterval : g_settings.interval, nullptr);
+}
+
 void HidePets(HWND hWnd, PetWindow& state) {
     if (state.shown) {
         ShowWindow(hWnd, SW_HIDE);
         state.shown = false;
     }
     state.refresh = true;
+    SetRate(hWnd, state, true);  // Hidden: only poll for the unhide
 }
 
 // Erases only the part that was drawn last frame
@@ -2036,6 +2019,17 @@ void UpdatePets(HWND hWnd, PetWindow& state) {
     ClearBounds(state, state.last);
     state.drawn = {INT_MAX, INT_MAX, INT_MIN, INT_MIN};
     DrawScene(state, scale, state.inside ? height : strip, strip);
+
+    // When every pet is asleep, there is nothing to animate quickly
+    bool allAsleep = state.sleeping && state.event == Event::none &&
+                     state.held < 0 && !state.walkers.empty();
+    for (const auto& w : state.walkers) {
+        if (w.mode != Mode::sleep) {
+            allAsleep = false;
+            break;
+        }
+    }
+    SetRate(hWnd, state, allAsleep);
 
     bool grabbable =
         g_settings.drag &&
@@ -2122,6 +2116,10 @@ LRESULT CALLBACK PetWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         SetWindowLongPtr(hWnd, GWLP_USERDATA, 0);
         std::erase(g_petWindows, hWnd);
         FreeSurface(*state);
+        if (state->font) {
+            DeleteObject(state->font);
+            state->font = nullptr;
+        }
         delete state;
     }
     return DefWindowProc(hWnd, msg, wParam, lParam);
@@ -2135,7 +2133,28 @@ HINSTANCE ModInstance() {
     return module;
 }
 
+// Window classes are per-process, so this runs once from Wh_ModInit
+bool RegisterPetClass() {
+    WNDCLASS wc{};
+    wc.lpfnWndProc = PetWndProc;
+    wc.hInstance = ModInstance();
+    wc.hCursor = LoadCursor(nullptr, IDC_HAND);  // Hints that pets can be dragged
+    wc.lpszClassName = kPetClass;
+    if (!RegisterClass(&wc)) {
+        DWORD error = GetLastError();
+        if (error != ERROR_CLASS_ALREADY_EXISTS) {
+            Wh_Log(L"RegisterClass failed: %u", error);
+            return false;
+        }
+    }
+    return true;
+}
+
 void CreatePetWindow(HWND taskbar) {
+    if (!g_classRegistered) {
+        return;
+    }
+
     for (HWND existing : g_petWindows) {
         auto state = reinterpret_cast<PetWindow*>(
             GetWindowLongPtr(existing, GWLP_USERDATA));
@@ -2155,18 +2174,12 @@ void CreatePetWindow(HWND taskbar) {
         return;
     }
 
-    WNDCLASS wc{};
-    wc.lpfnWndProc = PetWndProc;
-    wc.hInstance = ModInstance();
-    wc.lpszClassName = kPetClass;
-    RegisterClass(&wc);  // Fails harmlessly if already registered
-
     // Click-through, never focused, owned by the taskbar
     HWND hWnd = CreateWindowEx(
         WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW |
             WS_EX_NOACTIVATE | WS_EX_TOPMOST,
         kPetClass, L"", WS_POPUP, 0, 0, 0, 0, taskbar, nullptr,
-        wc.hInstance, nullptr);
+        ModInstance(), nullptr);
     if (!hWnd) {
         Wh_Log(L"CreateWindowEx failed: %u", GetLastError());
         delete state;
@@ -2192,12 +2205,12 @@ void EnsurePetWindows() {
         0);
 }
 
+// The window class is unregistered separately, in Wh_ModUninit
 void DestroyPetWindows() {
     auto windows = g_petWindows;  // The list changes while destroying
     for (HWND hWnd : windows) {
         DestroyWindow(hWnd);
     }
-    UnregisterClass(kPetClass, ModInstance());
 }
 
 // Zero size instead of Visibility, which Windows may switch back on
@@ -2483,10 +2496,8 @@ bool RunFromWindowThread(HWND hWnd,
 
 void LoadSettings() {
     auto text = [](const std::wstring& key) {
-        PCWSTR value = Wh_GetStringSetting(key.c_str());
-        std::wstring result = value;
-        Wh_FreeStringSetting(value);
-        return result;
+        return std::wstring(
+            WindhawkUtils::StringSetting::make(key.c_str()).get());
     };
     auto flag = [](const wchar_t* key) { return Wh_GetIntSetting(key) != 0; };
     // The index of the chosen option, or 0 when it is not recognised
@@ -2551,58 +2562,82 @@ void LoadSettings() {
     }
 }
 
-void ApplySettings() {
+// Flags for ApplySettings. LoadSettings and SaveMoods touch data that the pet
+// timers use, so they must run on the taskbar thread, not Windhawk's.
+enum ApplyFlags : UINT_PTR {
+    kApplyReloadSettings = 1,
+    kApplySaveMoods = 2,
+};
+
+void ApplySettings(UINT_PTR flags = 0) {
     HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
-    if (!hTaskbarWnd) {
-        return;
-    }
 
-    RunFromWindowThread(
-        hTaskbarWnd,
-        [](void*) {
-            // Remove old pets so a new choice takes effect
-            DestroyPetWindows();
-            if (g_unloading) {
-                g_autoRevokerList->clear();
-            }
+    auto work = [](void* param) {
+        UINT_PTR flags = reinterpret_cast<UINT_PTR>(param);
 
-            // Secondary taskbars are on the primary taskbar's thread
-            EnumThreadWindows(
-                GetCurrentThreadId(),
-                [](HWND hWnd, LPARAM) -> BOOL {
-                    WCHAR className[32];
-                    if (!GetClassName(hWnd, className, ARRAYSIZE(className))) {
-                        return TRUE;
-                    }
+        // The pet timers run on this thread, so nothing reads the settings or
+        // writes the moods while this code runs
+        if (flags & kApplySaveMoods) {
+            SaveMoods();
+        }
+        if (flags & kApplyReloadSettings) {
+            LoadSettings();
+        }
 
-                    XamlRoot xamlRoot = nullptr;
-                    if (_wcsicmp(className, L"Shell_TrayWnd") == 0) {
-                        xamlRoot = GetTaskbarXamlRoot(hWnd);
-                    } else if (_wcsicmp(className,
-                                        L"Shell_SecondaryTrayWnd") == 0) {
-                        xamlRoot = GetSecondaryTaskbarXamlRoot(hWnd);
-                    } else {
-                        return TRUE;
-                    }
+        // Remove old pets so a new choice takes effect
+        DestroyPetWindows();
+        if (g_unloading) {
+            g_autoRevokerList->clear();
+        }
 
-                    if (!xamlRoot || !ApplyStyle(xamlRoot)) {
-                        Wh_Log(L"Applying to taskbar failed");
-                    }
+        // Secondary taskbars are on the primary taskbar's thread
+        EnumThreadWindows(
+            GetCurrentThreadId(),
+            [](HWND hWnd, LPARAM) -> BOOL {
+                WCHAR className[32];
+                if (!GetClassName(hWnd, className, ARRAYSIZE(className))) {
                     return TRUE;
-                },
-                0);
+                }
 
-            if (g_unloading) {
-                g_autoRevokerList.reset();
-            } else {
-                EnsurePetWindows();
-            }
-        },
-        nullptr);
+                XamlRoot xamlRoot = nullptr;
+                if (_wcsicmp(className, L"Shell_TrayWnd") == 0) {
+                    xamlRoot = GetTaskbarXamlRoot(hWnd);
+                } else if (_wcsicmp(className, L"Shell_SecondaryTrayWnd") ==
+                           0) {
+                    xamlRoot = GetSecondaryTaskbarXamlRoot(hWnd);
+                } else {
+                    return TRUE;
+                }
+
+                if (!xamlRoot || !ApplyStyle(xamlRoot)) {
+                    Wh_Log(L"Applying to taskbar failed");
+                }
+                return TRUE;
+            },
+            0);
+
+        if (g_unloading) {
+            g_autoRevokerList.reset();
+        } else {
+            EnsurePetWindows();
+        }
+    };
+
+    if (!hTaskbarWnd ||
+        !RunFromWindowThread(hTaskbarWnd, work,
+                             reinterpret_cast<void*>(flags))) {
+        // No taskbar thread to hop to, so no pet timers are running either
+        if (flags & kApplySaveMoods) {
+            SaveMoods();
+        }
+        if (flags & kApplyReloadSettings) {
+            LoadSettings();
+        }
+    }
 }
 
 bool HookSystemTraySymbols(HMODULE module) {
-    // SystemTray.dll, Taskbar.View.dll
+    // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
     WindhawkUtils::SYMBOL_HOOK symbolHooks[] = {
         {
             {LR"(public: __cdecl winrt::SystemTray::implementation::IconView::IconView(void))"},
@@ -2736,8 +2771,12 @@ bool HookTaskbarDllSymbols() {
 BOOL Wh_ModInit() {
     Wh_Log(L">");
 
+    // Nothing else is running yet, so loading settings here is safe
     LoadSettings();
     LoadMoods();
+
+    // Window classes are per-process, so register once for all taskbars
+    g_classRegistered = RegisterPetClass();
 
     if (HMODULE systemTrayModule = GetSystemTrayModuleHandle()) {
         g_systemTrayModuleHooked = true;
@@ -2782,22 +2821,29 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModBeforeUninit() {
-    SaveMoods();
     Wh_Log(L">");
 
     g_unloading = true;
 
-    ApplySettings();
+    // Saves the moods on the taskbar thread, then destroys the pet windows
+    ApplySettings(kApplySaveMoods);
 }
 
 void Wh_ModUninit() {
     Wh_Log(L">");
+
+    // Async tones play from static buffers that are freed with the module
+    PlaySound(nullptr, nullptr, 0);
+
+    // The pet windows were destroyed in Wh_ModBeforeUninit
+    if (g_classRegistered.exchange(false)) {
+        UnregisterClass(kPetClass, ModInstance());
+    }
 }
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
 
-    LoadSettings();
-
-    ApplySettings();
+    // Loads the settings on the taskbar thread, then rebuilds the pets
+    ApplySettings(kApplyReloadSettings);
 }
