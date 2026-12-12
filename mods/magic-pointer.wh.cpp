@@ -32,11 +32,12 @@
 // @description:vi  Lắc con trỏ chuột để gọi Magic Pointer kiểu Googlebook, sau đó trỏ vào hoặc chọn bất kỳ thứ gì trên màn hình rồi hỏi Gemini, ChatGPT hoặc Claude về nó
 // @description:zh-CN 摇动鼠标指针，唤出 Googlebook 风格的 Magic Pointer，然后指向或选择屏幕上的任意内容，并向 Gemini、ChatGPT 或 Claude 提问
 // @description:zh-TW 搖動滑鼠游標，叫出 Googlebook 風格的 Magic Pointer，然後指向或選取螢幕上的任何內容，並向 Gemini、ChatGPT 或 Claude 提問
-// @version         1.0.5
+// @version         1.0.6
 // @author          Rono
 // @github          https://github.com/rono-zeroseven
 // @include         windhawk.exe
 // @compilerOptions -luser32 -lgdi32 -lshell32 -ladvapi32 -lole32 -loleaut32 -lwinhttp -limm32
+// @license         GPL-3.0-only
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -48,7 +49,7 @@ Wiggle the mouse, then point at anything on screen, select it, and ask Gemini,
 ChatGPT or Claude about it, search it with Google Lens, copy its text or
 translate it.
 
-[GitHub](https://github.com/rono-zeroseven) · Discord: **rono007**
+[GitHub](https://github.com/rono-zeroseven)
 
 ![Magic Pointer in action](https://raw.githubusercontent.com/rono-zeroseven/magic-pointer/v1.0.2/assets/magic-pointer/preview.gif)
 
@@ -113,8 +114,9 @@ your selections there as PNG files. It waits for the new Gemini page to finish
 loading, never uses a Gemini tab that was already open, and never presses
 Enter: review the draft and send it when ready. If something couldn't be
 added, the card comes back and says what to do, usually to click Gemini's
-message box and press Ctrl+V. You can also search with Google Lens or copy the
-image and its recognized text.
+message box and press Ctrl+V. You can also search with Google Lens, which adds
+whatever you have typed in the card to the search, or copy the image and its
+recognized text.
 
 With a key, the **Ask in Gemini** button in the card's top row (the arrow
 leaving a window) carries on in Gemini's own app instead of in the card: it
@@ -158,8 +160,10 @@ Google, OpenAI or Anthropic when you use these features:
   a new draft. Attaching files can upload them before you send the draft; the
   mod leaves sending the message to you.
 * **Search with Google Lens** opens a temporary local HTML page containing
-  your selection as a PNG (up to 1000 pixels on the longest side). That page
-  immediately uploads the image to `lens.google.com/v3/upload` when it opens.
+  your selection as a PNG (up to 1000 pixels on the longest side) and the text
+  you have typed in the card, if any (up to 500 characters). That page
+  immediately uploads the image to `lens.google.com/v3/upload`, with that text
+  as the search text, when it opens.
 
 Under Google's [Gemini API terms](https://ai.google.dev/gemini-api/terms),
 free-tier submissions and responses, including images, may be used to improve
@@ -4404,6 +4408,16 @@ void DrawImageRounded(Surface& s,
 ////////////////////////////////////////////////////////////////////////////////
 // Text
 
+constexpr int kTextOversample = 4;
+constexpr size_t kMaxSmoothBlock = 1000;
+
+bool HasCjk(const wchar_t* text, size_t length) {
+    return std::any_of(text, text + length, [](wchar_t c) {
+        return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xD840 && c <= 0xD87F) ||
+               (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF);
+    });
+}
+
 class FontCache {
   public:
     void Init() {
@@ -4414,6 +4428,9 @@ class FontCache {
         static const PCWSTR kIconFaces[] = {L"Segoe Fluent Icons",
                                             L"Segoe MDL2 Assets"};
         face_ = PickFace(kUiFaces, ARRAYSIZE(kUiFaces), true);
+        const std::wstring semibold = face_ + L" Semibold";
+        const PCWSTR kSemiboldFaces[] = {semibold.c_str()};
+        semiboldFace_ = PickFace(kSemiboldFaces, ARRAYSIZE(kSemiboldFaces), false);
         monoFace_ = PickFace(kMonoFaces, ARRAYSIZE(kMonoFaces), true);
         iconFace_ = PickFace(kIconFaces, ARRAYSIZE(kIconFaces), false);
         iconGlyphs_.clear();
@@ -4450,18 +4467,62 @@ class FontCache {
         return has;
     }
 
+    HFONT Hinted(HFONT font) {
+        for (const Entry& entry : entries_) {
+            if (entry.font == font && entry.kind == 0) {
+                return Find(entry.px, entry.weight, 3, entry.italic);
+            }
+        }
+        return font;
+    }
+
+    HFONT Fine(HFONT font) {
+        for (const auto& known : fine_) {
+            if (known.first == font) {
+                return known.second;
+            }
+        }
+        LOGFONTW lf{};
+        HFONT fine = nullptr;
+        const bool hinted = std::any_of(entries_.begin(), entries_.end(), [font](const Entry& e) {
+            return e.font == font && e.kind != 0;
+        });
+        if (!hinted && GetObjectW(font, sizeof(lf), &lf)) {
+            TEXTMETRICW metrics{};
+            if (HDC dc = CreateCompatibleDC(nullptr)) {
+                HGDIOBJ old = SelectObject(dc, font);
+                GetTextMetricsW(dc, &metrics);
+                SelectObject(dc, old);
+                DeleteDC(dc);
+            }
+            if (metrics.tmHeight > 0) {
+                lf.lfHeight = metrics.tmHeight * kTextOversample;
+                lf.lfWidth = 0;
+                fine = CreateFontIndirectW(&lf);
+            }
+        }
+        fine_.push_back({font, fine});
+        return fine;
+    }
+
     void Clear() {
         for (const Entry& entry : entries_) {
             DeleteObject(entry.font);
         }
         entries_.clear();
+        for (const auto& known : fine_) {
+            if (known.second) {
+                DeleteObject(known.second);
+            }
+        }
+        fine_.clear();
     }
 
   private:
     struct Entry {
         int px;
         int weight;
-        int kind;  // 0 = text, 1 = monospace, 2 = icons.
+        int kind;  // 0 = text, 1 = monospace, 2 = icons, 3 = hinted text.
         HFONT font;
         bool italic;
     };
@@ -4474,7 +4535,11 @@ class FontCache {
                 return entry.font;
             }
         }
-        const std::wstring& face = kind == 2 ? iconFace_ : kind == 1 ? monoFace_ : face_;
+        const std::wstring& face =
+            kind == 2   ? iconFace_
+            : kind == 1 ? monoFace_
+            : kind == 0 && weight == FW_SEMIBOLD && !semiboldFace_.empty() ? semiboldFace_
+                                                                           : face_;
         HFONT font = CreateFontW(-px, 0, 0, 0, weight, italic, FALSE, FALSE,
                                  DEFAULT_CHARSET, OUT_TT_PRECIS,
                                  CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
@@ -4513,7 +4578,9 @@ class FontCache {
 
     std::vector<Entry> entries_;
     std::vector<std::pair<wchar_t, bool>> iconGlyphs_;  // Which glyphs exist.
+    std::vector<std::pair<HFONT, HFONT>> fine_;
     std::wstring face_ = L"Segoe UI";
+    std::wstring semiboldFace_;
     std::wstring monoFace_ = L"Consolas";
     std::wstring iconFace_;
 };
@@ -4530,13 +4597,14 @@ class TextPainter {
   public:
     SIZE Measure(HFONT font, const std::wstring& text, int maxWidth, UINT flags) {
         EnsureMeasureDc();
+        const int k = Oversample(font, text.c_str(), text.size(), flags);
         HGDIOBJ old = SelectObject(measureDc_, font);
-        RECT rc{0, 0, std::max(maxWidth, 1), 0};
+        RECT rc{0, 0, std::max(maxWidth, 1) * k, 0};
         DrawTextW(measureDc_, text.empty() ? L" " : text.c_str(),
                   text.empty() ? 1 : static_cast<int>(text.size()), &rc,
                   flags | DT_CALCRECT | DT_NOPREFIX | ReadingOrder(text));
         SelectObject(measureDc_, old);
-        return {rc.right - rc.left, rc.bottom - rc.top};
+        return {(rc.right - rc.left + k - 1) / k, (rc.bottom - rc.top) / k};
     }
 
     int Width(HFONT font, const wchar_t* text, int length) {
@@ -4544,11 +4612,12 @@ class TextPainter {
             return 0;
         }
         EnsureMeasureDc();
+        const int k = Oversample(font, text, length);
         HGDIOBJ old = SelectObject(measureDc_, font);
         SIZE size{};
         GetTextExtentPoint32W(measureDc_, text, length, &size);
         SelectObject(measureDc_, old);
-        return size.cx;
+        return (size.cx + k - 1) / k;
     }
 
     void Extents(HFONT font, const std::wstring& text, std::vector<int>& out) {
@@ -4557,12 +4626,16 @@ class TextPainter {
             return;
         }
         EnsureMeasureDc();
+        const int k = Oversample(font, text.c_str(), text.size());
         HGDIOBJ old = SelectObject(measureDc_, font);
         SIZE size{};
         GetTextExtentExPointW(measureDc_, text.c_str(),
                               static_cast<int>(text.size()), 0, nullptr,
                               out.data(), &size);
         SelectObject(measureDc_, old);
+        for (int& extent : out) {
+            extent = (extent + k - 1) / k;
+        }
     }
 
     std::vector<WrappedTextLine> Wrap(HFONT font, const std::wstring& text, int width) {
@@ -4616,39 +4689,71 @@ class TextPainter {
               RECT layout,
               RECT clip,
               UINT flags,
-              Color color) {
+              Color color,
+              bool subpixel = true) {
         RECT bounds{0, 0, dst.Width(), dst.Height()};
         IntersectRect(&clip, &clip, &bounds);
+        IntersectRect(&clip, &clip, &layout);
         const int w = clip.right - clip.left;
         const int h = clip.bottom - clip.top;
-        if (w <= 0 || h <= 0 || text.empty() || !mask_.Resize(w, h)) {
+        HFONT chosen = font;
+        const int k = subpixel ? Oversample(chosen, text.c_str(), text.size(), flags) : 1;
+        if (w <= 0 || h <= 0 || text.empty() || !mask_.Resize(w * k, h * k)) {
             return;
         }
         HDC dc = mask_.Dc();
         HGDIOBJ old = SelectObject(dc, font);
+        TEXTMETRICW one{};
+        GetTextMetricsW(dc, &one);
+        SelectObject(dc, chosen);
         SetTextColor(dc, RGB(255, 255, 255));
         SetBkMode(dc, TRANSPARENT);
         OffsetRect(&layout, -clip.left, -clip.top);
+        if (k > 1) {
+            TEXTMETRICW used{};
+            GetTextMetricsW(dc, &used);
+            LONG top = layout.top;
+            if (flags & DT_VCENTER) {
+                top += (layout.bottom - layout.top - one.tmHeight) / 2;
+                flags &= ~static_cast<UINT>(DT_VCENTER);
+            }
+            const LONG y = (top + one.tmAscent) * k - used.tmAscent;
+            layout = {layout.left * k, y, layout.right * k, y + (layout.bottom - top) * k};
+            flags |= DT_NOCLIP;
+        }
         DrawTextW(dc, text.c_str(), static_cast<int>(text.size()), &layout,
                   flags | DT_NOPREFIX | ReadingOrder(text));
         SelectObject(dc, old);
         GdiFlush();
 
         const float luminance = color.r * 0.3f + color.g * 0.59f + color.b * 0.11f;
-        const float gamma = luminance < 0.5f ? 0.8f : 1.0f;
+        const float gamma = k > 1 ? (luminance < 0.5f ? 0.62f : 0.72f)
+                                  : (luminance < 0.5f ? 0.8f : 1.0f);
         float lut[256];
         for (int i = 0; i < 256; i++) {
             lut[i] = powf(i / 255.0f, gamma);
         }
         for (int y = 0; y < h; y++) {
-            const uint32_t* src = mask_.Row(y);
+            const uint32_t* src[kTextOversample];
+            for (int j = 0; j < k; j++) {
+                src[j] = mask_.Row(y * k + j);
+            }
             uint32_t* row = dst.Row(clip.top + y) + clip.left;
             for (int x = 0; x < w; x++) {
-                const uint32_t m = src[x] & 0xFF;
+                uint32_t m = 0;
+                for (int j = 0; j < k; j++) {
+                    for (int i = 0; i < k; i++) {
+                        m += src[j][x * k + i] & 0xFF;
+                    }
+                }
+                m = (m + k * k / 2) / (k * k);
                 if (m) {
                     BlendColor(row[x], color, lut[m]);
                 }
             }
+        }
+        if (w * h * k * k > 1 << 20) {
+            mask_.Reset();
         }
     }
 
@@ -4668,6 +4773,16 @@ class TextPainter {
     }
 
   private:
+    static int Oversample(HFONT& font, const wchar_t* text, size_t length, UINT flags = 0) {
+        if (HasCjk(text, length) || (flags & DT_WORDBREAK && length > kMaxSmoothBlock)) {
+            font = g_fonts.Hinted(font);
+        } else if (const HFONT fine = g_fonts.Fine(font)) {
+            font = fine;
+            return kTextOversample;
+        }
+        return 1;
+    }
+
     static UINT ReadingOrder(const std::wstring& text) {
         return UiIsRtl() && StartsWithRtl(text) ? DT_RTLREADING : 0;
     }
@@ -10940,6 +11055,7 @@ void DeleteOldLensPages(bool all) {
 struct LensJob {
     std::shared_ptr<const Image> image;
     std::wstring language;
+    std::wstring query;
     BrowserTarget browser;
     HWND notify = nullptr;
 };
@@ -10982,7 +11098,8 @@ std::string ScriptString(const std::wstring& text) {
 }
 
 std::string BuildLensPage(const std::vector<uint8_t>& png,
-                          const std::wstring& language) {
+                          const std::wstring& language,
+                          const std::wstring& query) {
     std::string page = "<!DOCTYPE html>\n<html lang=\"" + HtmlEscape(language) + "\"";
     if (UiIsRtl()) {
         page += " dir=\"rtl\"";
@@ -11018,6 +11135,11 @@ std::string BuildLensPage(const std::vector<uint8_t>& png,
         "\";\n"
         "document.getElementById('p').src='data:image/png;base64,'+data;\n"
         "const button=document.getElementById('b');\n"
+        "const query=";
+    page += ScriptString(query);
+    page +=
+        ";\n"
+        "if(query)document.getElementById('f').action+='&q='+encodeURIComponent(query);\n"
         "function go(){try{\n"
         "const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));\n"
         "const transfer=new DataTransfer();\n"
@@ -11046,7 +11168,7 @@ DWORD WINAPI LensThreadProc(LPVOID param) {
         CoUninitialize();
     }
     if (encoded && !g_storageDir.empty() && !g_stopping) {
-        const std::string page = BuildLensPage(png, job->language);
+        const std::string page = BuildLensPage(png, job->language, job->query);
         static std::atomic<unsigned> sequence{0};
         const std::wstring path = g_storageDir + L"\\lens-" +
             std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()) +
@@ -11074,8 +11196,10 @@ DWORD WINAPI LensThreadProc(LPVOID param) {
     return 0;
 }
 
-void SearchWithLens(std::shared_ptr<const Image> image, const BrowserTarget& browser) {
-    auto* job = new LensJob{std::move(image), GoogleLanguage(), browser, g_messageWindow};
+void SearchWithLens(std::shared_ptr<const Image> image,
+                    const std::wstring& query,
+                    const BrowserTarget& browser) {
+    auto* job = new LensJob{std::move(image), GoogleLanguage(), query, browser, g_messageWindow};
     g_helperThreads++;
     HANDLE thread = CreateThread(nullptr, 0, LensThreadProc, job, 0, nullptr);
     if (thread) {
@@ -13819,7 +13943,10 @@ class AskCard {
     HFONT HeadingFont() { return g_fonts.Get(SI(15), FW_SEMIBOLD); }
     HFONT SmallFont() { return g_fonts.Get(SI(12), FW_NORMAL); }
     HFONT CodeFont() { return g_fonts.Get(SI(13), FW_NORMAL, true); }
-    HFONT InputFont() { return g_fonts.Get(SI(14), FW_NORMAL); }
+    HFONT InputFont() {
+        const HFONT font = g_fonts.Get(SI(14), FW_NORMAL);
+        return HasCjk(input_.c_str(), input_.size()) ? g_fonts.Hinted(font) : font;
+    }
     HFONT ChipFont() { return g_fonts.Get(SI(14), FW_NORMAL); }
 
     void Restyle() {
@@ -13929,7 +14056,8 @@ class AskCard {
     void OpenLens(double now) {
         if (const Attachment* a = MainAttachment()) {
             CopyImageToClipboard(panel_.Hwnd(), *a->image);
-            SearchWithLens(a->image, SelectedBrowser());
+            SearchWithLens(a->image, BrowserDraftText(Trim(input_)).substr(0, 500),
+                           SelectedBrowser());
             SetStatus(Tr(Str::OpeningLens), now);
         }
     }
@@ -14636,7 +14764,7 @@ class AskCard {
         LOGFONTW info{};
         GetObjectW(base, sizeof(info), &info);
         return g_fonts.Get(std::max(6, static_cast<int>(std::abs(info.lfHeight))),
-                           style & InlineBold ? FW_SEMIBOLD : info.lfWeight,
+                           style & InlineBold ? FW_BOLD : info.lfWeight,
                            code || (style & InlineCode), style & InlineItalic);
     }
 
@@ -14710,6 +14838,7 @@ class AskCard {
         for (size_t spanIndex = 0; spanIndex < spans.size(); spanIndex++) {
             const InlineSpan& span = spans[spanIndex];
             HFONT font = SpanFont(item.font, span.style, item.code);
+            if (HasCjk(span.text.c_str(), span.text.size())) font = g_fonts.Hinted(font);
             const Color color = span.link.empty() ? item.color : palette_.accent;
             if (span.formula) {
                 units.push_back({offset, span.text.size(), spanIndex, span.formula->width,
@@ -14918,7 +15047,7 @@ class AskCard {
                             for (size_t c = 0; c < columns; c++) {
                                 ConvoItem cell = RichItem(block.rows[row][c],
                                     {edges[c] + SI(6), y + SI(5), edges[c + 1] - SI(6), y},
-                                    row == 0 ? g_fonts.Get(SI(13), FW_SEMIBOLD) : g_fonts.Get(SI(13), FW_NORMAL),
+                                    row == 0 ? g_fonts.Get(SI(13), FW_BOLD) : g_fonts.Get(SI(13), FW_NORMAL),
                                     palette_.text, turnIndex);
                                 cell.kind = ConvoItem::Kind::TableCell;
                                 cell.align = block.align[c];
@@ -15100,8 +15229,13 @@ class AskCard {
             } else if (run.math) {
                 DrawMath(target, text_, *run.math, x, top, run.color, visible);
             } else {
-                text_.Draw(target, run.font, answerText_.substr(line.start + run.offset, run.length),
-                    rc, visible, DT_SINGLELINE | DT_LEFT, run.color);
+                RECT room = rc;
+                std::wstring text = answerText_.substr(line.start + run.offset, run.length);
+                if (run.style & InlineItalic) {
+                    room.right += SI(3);
+                    if (!StartsWithRtl(text)) text += L' ';
+                }
+                text_.Draw(target, run.font, text, room, lineClip, DT_SINGLELINE | DT_LEFT, run.color);
             }
             if ((run.style & InlineStrike) || !run.link.empty()) {
                 const float y = static_cast<float>(run.style & InlineStrike ?
@@ -15629,7 +15763,7 @@ class AskCard {
                         if (retry) {
                             const RECT icon{rc.left + SI(7), rc.top, rc.left + SI(29), rc.bottom};
                             text_.Draw(surface_, BodyFont(), L"\x21BB", icon, convoRect_,
-                                       DT_SINGLELINE | DT_VCENTER | DT_CENTER, color);
+                                       DT_SINGLELINE | DT_VCENTER | DT_CENTER, color, false);
                         } else {
                             DrawGlyph(surface_, text_, Glyph::Copy, rc.left + S(16), cy,
                                       scale_ * 0.875f, color);
@@ -16349,6 +16483,7 @@ HMONITOR g_shakeMonitor;
 float g_shakeDpiScale = 1.0f;
 HWINEVENTHOOK g_foregroundHook;
 HWND g_shakePollingWindow;
+HWND g_middleClickWindow;
 std::wstring g_windhawkExecutable;
 std::wstring g_windhawkUiDirectory;
 constexpr UINT_PTR kShakePollingTimer = 1;
@@ -16540,6 +16675,30 @@ void UpdateTypingCapture() {
     }
 }
 
+void TrackMiddleClick(USHORT buttons) {
+    if (buttons & RI_MOUSE_MIDDLE_BUTTON_DOWN) {
+        POINT pt;
+        g_middleClickWindow =
+            GetCursorPos(&pt) ? GetAncestor(WindowFromPoint(pt), GA_ROOT) : nullptr;
+    } else if (buttons & (RI_MOUSE_LEFT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_DOWN)) {
+        g_middleClickWindow = nullptr;
+    }
+}
+
+void StopAutoscroll() {
+    const HWND window = std::exchange(g_middleClickWindow, nullptr);
+    const DWORD thread = window ? GetWindowThreadProcessId(window, nullptr) : 0;
+    if (!thread) {
+        return;
+    }
+    GUITHREADINFO info{sizeof(info)};
+    const HWND target =
+        GetGUIThreadInfo(thread, &info) && info.hwndFocus ? info.hwndFocus : window;
+    constexpr WPARAM kUnassignedKey = 0xE8;
+    PostMessageW(target, WM_KEYDOWN, kUnassignedKey, 1);
+    PostMessageW(target, WM_KEYUP, kUnassignedKey, 0xC0000001);
+}
+
 void ActivatePointer(POINT pt, double now) {
     if (g_state != PointerState::Off) {
         g_cursors.StartPop(now);
@@ -16554,6 +16713,7 @@ void ActivatePointer(POINT pt, double now) {
         g_card.Close();
     }
     g_frame.HideNow();
+    StopAutoscroll();
     g_pointerScale = PointerScaleAt(pt);
     g_pointerMonitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
     g_cursors.SetScale(g_pointerScale);
@@ -17167,9 +17327,16 @@ void Shutdown() {
 
 LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
-        case WM_INPUT:
+        case WM_INPUT: {
+            RAWINPUT input;
+            UINT size = sizeof(input);
+            if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &input,
+                                &size, sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1)) {
+                TrackMiddleClick(input.data.mouse.usButtonFlags);
+            }
             OnRawMouseInput();
             break;  // DefWindowProc still has to clean up the input.
+        }
 
         case WM_HOTKEY:
             OnHotkey(static_cast<int>(wParam), lParam);
