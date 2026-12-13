@@ -1581,11 +1581,11 @@ bool TryPrepareReadyWindows() {
     if (process != GetCurrentProcessId()) return true;  // not the shell process
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, PrepareHookProc, nullptr, thread);
     if (!hook) return false;
-    DWORD_PTR result = 0;
-    const bool sent = SendMessageTimeoutW(shell, g_prepareMessage, kPrepareMagic, 0,
-                                          SMTO_ABORTIFHUNG, 5000, &result) != 0;
+    // Returns only after the hook procedure has finished, so no mod code is
+    // left running on that thread once the hook is removed.
+    SendMessageW(shell, g_prepareMessage, kPrepareMagic, 0);
     UnhookWindowsHookEx(hook);
-    return sent;
+    return true;
 }
 
 void ArmPrepareTimer(LONGLONG delayMs) {
@@ -1596,7 +1596,7 @@ void ArmPrepareTimer(LONGLONG delayMs) {
 }
 
 void CALLBACK PrepareTimerCallback(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER) {
-    if (g_stopping || TryPrepareReadyWindows()) return;
+    if (g_stopping || TryPrepareReadyWindows() || g_stopping) return;
     if (++g_prepareAttemptsMade < kPrepareAttempts) ArmPrepareTimer(1000);
     else Wh_Log(L"Ready swipe windows will be made after the first swipe");
 }
@@ -1611,8 +1611,12 @@ void StartPreparingReadyWindows() {
 
 void StopPreparingReadyWindows() {
     if (!g_prepareTimer) return;
-    SetThreadpoolTimer(g_prepareTimer, nullptr, 0, 0);
-    WaitForThreadpoolTimerCallbacks(g_prepareTimer, TRUE);
+    // g_stopping is already set, so callbacks that start from now on don't
+    // re-arm; the second round cancels a re-arm that raced with the first.
+    for (int i = 0; i < 2; ++i) {
+        SetThreadpoolTimer(g_prepareTimer, nullptr, 0, 0);
+        WaitForThreadpoolTimerCallbacks(g_prepareTimer, TRUE);
+    }
     CloseThreadpoolTimer(g_prepareTimer);
     g_prepareTimer = nullptr;
 }
