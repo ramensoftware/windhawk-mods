@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              always-on-top-for-windows
 // @name            Always on top for Windows
-// @description     A Linux-like Always on Top window menu feature which allows you to pin any window above others from its right-click title bar or Alt+Space menu on Windows 10 & 11. Keeps TGIsland above pinned windows when TGIsland is installed and in Always on Top mode.
+// @description     A Linux-like Always on Top option in the window right-click and Alt+Space menu to pin any window on Windows 10 & 11. Keeps TGIsland above pinned windows when TGIsland is in Always on Top mode.
 // @version         1.0.0
 // @author          Tejash
 // @github          https://github.com/Tejash2649
