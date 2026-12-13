@@ -1927,14 +1927,14 @@ void SetUpGpuWallpaperScaling(void* helper) {
         return;
     }
     void *createCustomPaint = nullptr, *setRect = nullptr;
-    WindhawkUtils::SYMBOL_HOOK twinuiDllSymbolHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK twinuiDllHooks[] = {
         {{L"public: virtual long __cdecl CSwitchThumbnailFactory::CreateCustomPaintThumbnail(struct IDCompThumbnail *,struct tagSIZE,enum CustomPaintThumbnailFlags,struct _GUID const &,void * *)"},
          &createCustomPaint, nullptr, true},
         {{L"protected: virtual long __cdecl CDCompAbstractThumbnail::SetRect(struct tagRECT const &,enum DCompThumbnailAnimation,struct IUIAnimationStoryboardEventHandler2 *)"},
          &setRect, nullptr, true},
     };
-    if (!WindhawkUtils::HookSymbols(g_twinui, twinuiDllSymbolHooks,
-                                    ARRAYSIZE(twinuiDllSymbolHooks))) {
+    if (!WindhawkUtils::HookSymbols(g_twinui, twinuiDllHooks,
+                                    ARRAYSIZE(twinuiDllHooks))) {
         Wh_Log(L"GPU wallpaper scaling: symbols not found");
     }
     bool layoutOk = false;
@@ -1970,9 +1970,9 @@ void ResolveVirtualDesktopSymbols() {
     void *switchByHotkey = nullptr, *switchWithAnimation = nullptr,
          *initializeContext = nullptr, *cleanup = nullptr, *registerWindow = nullptr,
          *windowInitialize = nullptr, *windowProcBase = nullptr, *windowProc = nullptr;
-    // twinui.pcshell.dll. Every address is resolved first; hooks are set below,
-    // after the code checks.
-    WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllSymbolHooks[] = {
+    // Every address is resolved first; hooks are set below, after the code checks.
+    // twinui.pcshell.dll
+    WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
         {
             {
                 L"protected: long __cdecl VirtualDesktopGestureWindow::MakeBackgroundThumbnailFromThumbnailCache(struct IDCompThumbnail *,struct IVirtualDesktop *,struct HSTRING__ *,struct tagRECT,struct IDCompThumbnail * *)",
@@ -2009,8 +2009,8 @@ void ResolveVirtualDesktopSymbols() {
 
     // Windhawk stores one symbol cache entry per module for the mod.
     if (!WindhawkUtils::HookSymbols(
-            g_twinuiPcShell, twinuiPcshellDllSymbolHooks,
-            ARRAYSIZE(twinuiPcshellDllSymbolHooks))) {
+            g_twinuiPcShell, twinuiPcshellHooks,
+            ARRAYSIZE(twinuiPcshellHooks))) {
         Wh_Log(L"Failed to resolve one or more virtual desktop symbols");
     }
 
