@@ -9,6 +9,15 @@
       "parentId": null,
       "timestamp": 1796138430,
       "votes": 3
+    },
+    {
+      "authorName": "mahdy",
+      "content": "I'm using this mod to delay the tooltip popup when hovering over them because it  cover the icons layout buttons on top of clock.",
+      "id": 242,
+      "modVersion": "1.4.1",
+      "parentId": null,
+      "timestamp": 1797184822,
+      "votes": 0
     }
   ]
 }

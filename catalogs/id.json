@@ -2328,20 +2328,20 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1794600097000,
+        "updated": 1797195869000,
         "users": 18
       },
       "metadata": {
-        "author": "haniobaid",
+        "author": "hyobd",
         "compilerOptions": "-ladvapi32 -lshell32 -lole32 -luserenv",
-        "description": "Clears Chrome browsing data on exit while keeping selected website logins.",
-        "github": "https://github.com/haniobaid",
+        "description": "Clear Chrome browsing data on exit while keeping cookies for the sites you choose.",
+        "github": "https://github.com/hyobd",
         "include": [
           "chrome.exe"
         ],
         "license": "MIT",
         "name": "Chrome clear on exit with keep sites",
-        "version": "0.4.1"
+        "version": "0.5"
       }
     },
     "chrome-context-menu-items": {
@@ -11011,7 +11011,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 1, 2, 21],
         "ratingUsers": 24,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 0.7322152441812019,
         "updated": 1796281444000,
         "users": 299
@@ -18400,7 +18400,7 @@
         "rating": 9,
         "ratingBreakdown": [3, 1, 0, 1, 24],
         "ratingUsers": 29,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 19.6,
         "updated": 1796644978000,
         "users": 196
@@ -18558,7 +18558,7 @@
         "rating": 9,
         "ratingBreakdown": [2, 4, 5, 15, 127],
         "ratingUsers": 153,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 7.381281423542702,
         "updated": 1796929514000,
         "users": 8130
@@ -19442,20 +19442,20 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795370556000,
+        "updated": 1797195874000,
         "users": 11
       },
       "metadata": {
-        "author": "haniobaid",
+        "author": "hyobd",
         "compilerOptions": "-luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lwtsapi32",
-        "description": "Count down to windowed breaks in the notification area with a circular break timer and optional wind chimes.",
-        "github": "https://github.com/haniobaid",
+        "description": "Reminds you to take breaks with a tray countdown, a large circular break timer, and optional wind chimes.",
+        "github": "https://github.com/hyobd",
         "include": [
           "windhawk.exe"
         ],
         "license": "MIT",
         "name": "System Tray BreakTimer",
-        "version": "0.1.8"
+        "version": "0.2.3"
       }
     },
     "system-tray-folders": {
@@ -23194,7 +23194,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 1, 0, 9],
         "ratingUsers": 10,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -0.09890830304201631,
         "updated": 1779711603000,
         "users": 217
