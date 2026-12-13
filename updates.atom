@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-13T15:00:08.000Z</updated>
+    <updated>2026-12-13T18:05:05.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Center Titlebar 1.1]]></title>
+        <id>https://windhawk.net/mods/center-titlebar#1b6a5e2cd6eb89cafd8d5be93b60e954324630b4</id>
+        <link href="https://windhawk.net/mods/center-titlebar"/>
+        <updated>2026-12-13T18:05:05.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Support Windows 11 builds where DWM draws the title text with DirectWrite (e.g. 26H1, build 28000). The DrawTextW path for older builds is unchanged.</li>
+<li>New &quot;Centering mode&quot; setting for those builds: center relative to the whole window, or between the icon and the caption buttons.</li>
+<li>Open windows update right away when the mod is enabled, disabled or its settings change.</li>
+</ul>
+]]></content>
+        <author>
+            <name>rounk-ctrl</name>
+            <uri>https://github.com/rounk-ctrl</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Nimbus Menu 2.2.0]]></title>
         <id>https://windhawk.net/mods/nimbus-menu#09d7ec67b6978d409913fd58d201d57e3a60d956</id>
@@ -640,26 +656,6 @@ checked on the target Windows installation.</li>
         <updated>2026-12-12T21:02:25.000Z</updated>
         <content type="html"><![CDATA[<ul>
 <li>Added support for the <a href="https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/">new Windows Search experience</a> taskbar elements when the &quot;Move other system buttons to the left&quot; option is enabled.</li>
-</ul>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Disable grouping on the taskbar 1.3.13]]></title>
-        <id>https://windhawk.net/mods/taskbar-grouping#b95a7e9118d2ba52d424e9bebf707c5676d7b402</id>
-        <link href="https://windhawk.net/mods/taskbar-grouping"/>
-        <updated>2026-12-12T18:03:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The &quot;Place ungrouped items together&quot; option also applies to windows moved from another monitor, including when a monitor is disconnected.</li>
-<li>With the &quot;Place ungrouped items together&quot; option set to &quot;On&quot;, new items on secondary taskbars follow the order of the primary taskbar instead of being added at the end.</li>
-<li>Fixed a pinned item moving to the end of the taskbar when a window replaces it in some cases, such as when the window is moved from another monitor or when switching virtual desktops.</li>
-<li>Fixed the &quot;Pinned items remain in place&quot; options creating a broken pin when an app is unpinned and then pinned again from its window button. After the app restarted, the pin no longer belonged to it. For packaged apps, the jump list didn't offer pinning.</li>
-<li>Fixed the &quot;Pinned items remain in place, group running instances&quot; option not grouping the first window of an unpinned app with the app's other windows.</li>
-<li>Fixed handling of windows that change their app ID. Pinning such a window could create a broken pin. With the &quot;Pinned items remain in place, group running instances&quot; option, the window could also end up grouped under another app's pinned item.</li>
-<li>Fixed the &quot;Customize the old taskbar on Windows 11&quot; option on Windows 11 24H2 builds before 26100.1301, which still include the old taskbar.</li>
 </ul>
 ]]></content>
         <author>

@@ -781,6 +781,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f89a7697ef80ccc4e5c17ad8a20368655b466469/mods/double-tap-drag.wh.cpp"
       }
     },
+    "drag-window-across-desktops": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797185286378,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797185286378,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Satyamkush901",
+        "compilerOptions": "-lole32 -loleaut32 -luuid",
+        "description": "Switch virtual desktops with the wheel while dragging a title bar",
+        "github": "https://github.com/Satyamkush901",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Drag Window Across Virtual Desktops",
+        "version": "0.1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8621",
+      "source": {
+        "sha256": "c82f7a13386ad5b524f22de7da4534ce6bea5e5e757d785931950232b4c29b14",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/377422560e8caf15307cd14891f2d27d58e75417/mods/drag-window-across-desktops.wh.cpp"
+      }
+    },
     "dwm-center-titlebar-text": {
       "details": {
         "defaultSorting": 54,
@@ -1648,34 +1677,6 @@
       "source": {
         "sha256": "fff218c0649659942d17bec6586d55ba3a30d59e0fc8097f72f54449e8d2d6c2",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/28a4a815a1a2657c3bcf5bd93b49d2fb81b64a3c/mods/modern-pill-run-dialog.wh.cpp"
-      }
-    },
-    "modernize-legacy-cursors": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797161155820,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797161155820,
-        "users": 0
-      },
-      "metadata": {
-        "author": "alkali210",
-        "compilerOptions": "-lgdi32",
-        "description": "Use your pointer scheme for legacy cursors such as OLE drag, supports custom mappings",
-        "github": "https://github.com/alkali210",
-        "include": [
-          "*"
-        ],
-        "name": "Modernize Legacy Cursors",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8692",
-      "source": {
-        "sha256": "f41532f7ec1d347ffe2e8c3f908c31f68e01681bbbf9074d544207eda23351e3",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c033d2cefbdc8026bfa43cab98c50fdab7191ed/mods/modernize-legacy-cursors.wh.cpp"
       }
     },
     "monochrome-tray-icons": {
