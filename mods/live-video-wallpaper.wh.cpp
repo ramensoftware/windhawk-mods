@@ -3148,18 +3148,24 @@ void PinBehindTargetWindow() {
 
   static HWND s_cachedWorkerW = nullptr;
   static DWORD s_lastSpawnWorkerTickMs = 0;
+  static DWORD s_lastWorkerVerifyTickMs = 0;
   HWND activeWorkerW = nullptr;
   HWND currentParent = GetParent(g_wallpaperWnd);
   bool wasTopLevel = g_topLevelMode;
   bool reparented = false;
   bool sizeChanged = false;
 
-  // Fast path: already pinned to our valid cached WorkerW host -- avoid
-  // enumerating every top-level window on the desktop every second.
+  // Fast path: already pinned to our valid cached WorkerW host -- re-verify
+  // periodically (every 5s) or if hidden so cold-boot/theme WorkerW recreation
+  // never leaves the wallpaper window trapped inside a stale WorkerW.
+  DWORD nowTick = GetTickCount();
   if (!g_topLevelMode && currentParent && currentParent == s_cachedWorkerW &&
-      IsWindow(currentParent)) {
+      IsWindow(currentParent) && IsWindowVisible(currentParent) &&
+      s_lastWorkerVerifyTickMs != 0 &&
+      (nowTick - s_lastWorkerVerifyTickMs < 5000)) {
     activeWorkerW = currentParent;
   } else {
+    s_lastWorkerVerifyTickMs = nowTick;
     HWND progman = FindWindowW(L"Progman", nullptr);
     if (progman) {
       HWND childWorker = FindChildWorkerW(progman, false);
@@ -4618,6 +4624,12 @@ std::wstring BuildContextMenuPrefix(bool quoted) {
   return out;
 }
 
+bool IsPredefinedHKey(HKEY hKey) {
+  ULONG_PTR v = reinterpret_cast<ULONG_PTR>(hKey);
+  ULONG_PTR base = reinterpret_cast<ULONG_PTR>(HKEY_CLASSES_ROOT);
+  return v >= base && v <= base + 0xFFu;
+}
+
 std::wstring GetTrackedVfsPath(HKEY hKey) {
   if (!hKey)
     return L"";
@@ -4625,24 +4637,14 @@ std::wstring GetTrackedVfsPath(HKEY hKey) {
     return L"HKEY_CLASSES_ROOT";
   if (hKey == HKEY_CURRENT_USER)
     return L"HKEY_CURRENT_USER";
-  if (hKey == HKEY_LOCAL_MACHINE)
-    return L"HKEY_LOCAL_MACHINE";
-  if (hKey == HKEY_USERS)
-    return L"HKEY_USERS";
-  if (hKey == HKEY_CURRENT_CONFIG)
-    return L"HKEY_CURRENT_CONFIG";
+  if (IsPredefinedHKey(hKey))
+    return L"";
 
   std::lock_guard<std::mutex> lock(g_vfsMutex);
   if (!g_vfsKeyPaths)
     return L"";
   auto it = g_vfsKeyPaths->find(hKey);
   return (it != g_vfsKeyPaths->end()) ? it->second : L"";
-}
-
-bool IsPredefinedHKey(HKEY hKey) {
-  ULONG_PTR v = reinterpret_cast<ULONG_PTR>(hKey);
-  ULONG_PTR base = reinterpret_cast<ULONG_PTR>(HKEY_CLASSES_ROOT);
-  return v >= base && v <= base + 0xFFu;
 }
 
 void TrackVfsKey(HKEY hKey, std::wstring path) {
@@ -5148,7 +5150,6 @@ bool ApplyPickedContextMenuVideo(const std::wstring &pickedPath) {
     Wh_SetStringValue(L"LastCycledVideoPath", pickedPath.c_str());
     g_consecutiveSourceFailures.store(0, std::memory_order_relaxed);
     g_mfErrorRecoveryCount.store(0, std::memory_order_relaxed);
-    g_sourceRetryAttempts = 0;
     if (g_threadId) {
       PostThreadMessageW(g_threadId, kMsgReloadSource, 0, 0);
     }
@@ -5514,6 +5515,25 @@ DWORD WINAPI WallpaperThreadProc(LPVOID) {
               WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
           if (g_hWinEventHook) {
             Wh_Log(L"WallpaperThreadProc: SetWinEventHook succeeded on retry");
+          }
+        }
+        if (g_player && g_player->pausedForSession) {
+          LPWSTR wtsBuf = nullptr;
+          DWORD wtsBytes = 0;
+          if (WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE,
+                                          WTS_CURRENT_SESSION, WTSSessionInfoEx,
+                                          &wtsBuf, &wtsBytes) &&
+              wtsBuf) {
+            if (wtsBytes >= sizeof(WTSINFOEXW)) {
+              const auto *info = reinterpret_cast<const WTSINFOEXW *>(wtsBuf);
+              if (info->Level == 1 &&
+                  info->Data.WTSInfoExLevel1.SessionFlags ==
+                      WTS_SESSIONSTATE_UNLOCK) {
+                Wh_Log(L"WallpaperThreadProc: watchdog detected unlocked session while pausedForSession=1; resuming");
+                g_player->SetPausedForSession(false);
+              }
+            }
+            WTSFreeMemory(wtsBuf);
           }
         }
         if (g_player && !g_player->deviceLost && g_player->d3dDevice.Get()) {
