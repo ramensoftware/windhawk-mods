@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              faster-virtual-desktop-switching
 // @name            Faster Virtual Desktop Switching
-// @description     Makes virtual desktop switches and touchpad swipes start faster: caches wallpaper images, skips hidden windows, and requests a short performance boost.
-// @version         1.5.0
+// @description     Makes virtual desktop switches, especially touchpad swipes, start faster
+// @version         1.6.0
 // @author          meteoni
 // @github          https://github.com/Meteoni
 // @include         explorer.exe
@@ -14,61 +14,41 @@
 /*
 # Faster Virtual Desktop Switching
 
-Makes virtual desktop switches, especially touchpad swipes, start faster and
-stutter less.
+Makes virtual desktop switches start faster, especially four-finger touchpad
+swipes. The animation looks the same as without the mod.
 
-## What it does
+- Wallpapers of nearby desktops are prepared in the background, so a switch
+  doesn't wait for Windows to load them.
+- A swipe reuses a window kept ready instead of creating a new one, and
+  Windows' search for the desktop window is shortened.
+- The next desktop's wallpaper is scaled up by the GPU instead of the CPU.
+- Windows is asked for a short performance boost when a switch starts.
 
-- **Wallpaper cache:** the wallpaper images Windows shows during a switch are
-  prepared in the background and kept in memory, so a switch doesn't wait for
-  Windows to load them. Nearby desktops are prepared ahead of time, including
-  right after Explorer starts.
-- **Smaller wallpaper images:** limits their size (1024 px by default), so they
-  load and copy faster.
-- **Faster swipe start:** when a swipe starts, Windows checks every window on
-  the system, most of them hidden. The mod skips the hidden ones, which Windows
-  would ignore anyway. The animation looks the same.
-- **Performance boost:** asks Windows for a short burst of performance (Low
-  Latency Profile) when a switch starts.
+Together, a swipe's first frame comes about 10 ms sooner on a typical laptop.
 
-## Settings tips
+Tested on Windows 11, version 24H2. On other versions, and after Windows
+updates, any part whose Windows code differs from what the mod expects turns
+itself off, and Windows behaves as usual.
 
-- With **Maximum thumbnail size** set to 0 on a high-resolution display, each
-  wallpaper image can take 20-40 MiB. Raise **Cache memory limit** to match;
-  with logging on, the log states the value needed.
-- To prepare every desktop, set **Neighboring desktops to prepare** to half
-  your desktop count or more.
-
-## Notes
-
-- Only wallpapers stored on local drives are cached. Changed files are
-  detected automatically.
-- If a Windows update changes the parts this mod relies on, the affected
-  feature turns itself off and Windows behaves as usual.
-- Turn on logging (Advanced tab) to see cache hits and timings.
+If swipes ever look wrong, turn off **Faster swipe start** in the settings.
+Only wallpapers on local drives are prepared ahead.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- maximumThumbnailSize: 1024
-  $name: Maximum thumbnail size
-  $description: Size limit for wallpaper images used during switches (64-1024 px). 0 means no limit.
+- fasterSwipeStart: true
+  $name: Faster swipe start
+  $description: Reuse a ready window, shorten the desktop window search and scale the wallpaper on the GPU when a swipe starts. Turn off if swipes look wrong.
 - neighborsEachDirection: 2
-  $name: Neighboring desktops to prepare
-  $description: Desktops prepared ahead on each side. Half your desktop count or more prepares all of them. 0 turns this off.
+  $name: Desktops to prepare on each side
+  $description: Half your desktop count or more prepares all of them. 0 prepares none ahead.
+- maximumThumbnailSize: 1024
+  $name: Wallpaper image size (px)
+  $description: Largest size of the wallpaper images shown during a switch (64-1024). 0 uses full size, which is sharper but needs more memory.
 - cacheMemoryMb: 64
-  $name: Cache memory limit (MiB)
-  $description: Memory for cached wallpaper images (16-1024 MiB).
-- prefetchQuietMs: 100
-  $name: Background quiet period (ms)
-  $description: How long to wait after a switch before preparing images in the background (0-1000 ms).
-- disableLowLatencyBoost: false
-  $name: Disable performance boost
-  $description: Don't request the short performance boost when a switch starts.
-- disableHiddenWindowFilter: false
-  $name: Disable hidden window filter
-  $description: Let Windows check hidden windows too when a swipe starts.
+  $name: Memory for wallpaper images (MiB)
+  $description: 16-1024. At full size, each image can take 20-40 MiB.
 */
 // ==/WindhawkModSettings==
 
@@ -85,7 +65,7 @@ stutter less.
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -100,21 +80,22 @@ using ThumbnailCacheGetThumbnail = HRESULT(STDMETHODCALLTYPE*)(
 
 ThumbnailCacheGetThumbnail g_getThumbnailOriginal = nullptr;
 HMODULE g_twinuiPcShell = nullptr;
+HMODULE g_twinui = nullptr;  // GPU wallpaper scaling only
 HMODULE g_thumbnailCacheServer = nullptr;
 uintptr_t g_targetFunctionStart = 0;
 uintptr_t g_targetFunctionEnd = 0;
 std::atomic<bool> g_stopping{false}, g_suspended{false}, g_workerReady{false};
-std::atomic<bool> g_lowLatencyBoostEnabled{true};
-// 0 disables the size limit, neighbor prefetching, or the respective wait.
+// 0 disables the size limit or neighbor prefetching.
 std::atomic<UINT> g_maximumThumbnailSize{1024};
 std::atomic<int> g_neighbors{2};
+// The swipe-start changes: ready window, desktop window search, GPU scaling.
+std::atomic<bool> g_fasterSwipeStart{true};
 // Background extraction starts only this long after the last transition
 // request or desktop change. This absorbs the burst of registry writes and
 // hook calls of one switch, so the plan reflects the new desktop, and keeps
 // prefetching from competing with the switch's own extraction.
-std::atomic<ULONGLONG> g_quietMs{100};
+constexpr ULONGLONG kQuietMs = 100;
 std::atomic<ULONGLONG> g_sequence{0}, g_epoch{0}, g_lastActivity{0};
-std::atomic<ULONGLONG> g_hits{0}, g_misses{0}, g_prepared{0}, g_spareHits{0};
 HANDLE g_stopEvent = nullptr, g_workEvent = nullptr, g_worker = nullptr;
 SRWLOCK g_cacheLock = SRWLOCK_INIT, g_queueLock = SRWLOCK_INIT;
 
@@ -174,7 +155,7 @@ struct CachedBitmap {
     ULONGLONG epoch{};
     std::atomic<ULONGLONG> lastUsed{0};
     // Set when the budget had room for a ready copy. Large images skip it and
-    // copy on each hit instead, so they stay cacheable within the 1.4 limit.
+    // copy on each hit instead, so they still fit in half the budget.
     bool keepsSpare{};
     // A ready, independent copy that the next hit hands to Windows. Taken and
     // replaced atomically; any thread may own it once exchanged out.
@@ -214,8 +195,45 @@ using EnumWindowsFunction = BOOL(WINAPI*)(WNDENUMPROC, LPARAM);
 EnumWindowsFunction g_enumWindowsOriginal = nullptr;
 uintptr_t g_backgroundFunctionStart = 0;
 uintptr_t g_backgroundFunctionEnd = 0;
-std::atomic<bool> g_hiddenWindowFilterEnabled{true};
-std::atomic<ULONGLONG> g_windowWalks{0}, g_windowsSkipped{0};
+
+// Desktop window search. The walk looks for windows carrying this property;
+// in practice only Explorer's own desktop window (Progman) has it. A full scan
+// remembers them, and later walks visit only those while they keep it.
+constexpr wchar_t kDesktopWindowProperty[] = L"DesktopWindow";
+constexpr ULONGLONG kDesktopWindowRescanMs = 30000;
+bool g_desktopShortcutSupported = false;  // set at load when Windows' walk checks out
+SRWLOCK g_desktopWindowsLock = SRWLOCK_INIT;
+std::array<HWND, 8> g_desktopWindows{};
+size_t g_desktopWindowCount = 0;  // 0 = unknown; the full walk is used
+std::atomic<ULONGLONG> g_desktopWindowsScanned{0};
+
+// The ready swipe window itself is further below.
+void CloseFreeReadyWindows();
+
+// Set on the gesture thread while Windows sets up a swipe.
+bool g_swipeStarting = false;
+
+// GPU wallpaper scaling. Windows' wallpaper helper creates a surface the size
+// of the screen and stretches the cached image onto it with GDI. Its thumbnail
+// scales content to its rectangle, so a surface at the image's own size shows
+// the same picture, scaled by the GPU. The state is used only by the thread
+// that is inside the helper; g_paintThread names it (0 = none).
+bool g_gpuWallpaperScalingSupported = false;  // set at load when the checks pass
+std::atomic<DWORD> g_paintThread{0};
+struct WallpaperPaint {
+    bool allowed{};
+    SIZE bitmap{};      // the image Windows got for this call
+    bool smaller{};     // the surface was made smaller than the screen
+    double scale{};     // set by a smaller surface; cleared by the one draw
+};
+WallpaperPaint g_paint;
+
+// From the thumbnail-cache hook: the image the helper will draw.
+void NoteWallpaperBitmap(ISharedBitmap* bitmap) {
+    if (!bitmap || g_paintThread.load() != GetCurrentThreadId()) return;
+    SIZE size{};
+    if (SUCCEEDED(bitmap->GetSize(&size))) g_paint.bitmap = size;
+}
 
 // Restrict speculative work to local fixed-drive files and retain a file
 // version in each cache key so an overwritten wallpaper cannot hit stale data.
@@ -265,11 +283,9 @@ void RememberTooLarge(const Request& request, const FileStamp& stamp,
     g_tooLargeNext = (g_tooLargeNext + 1) % kTooLargeEntries;
     ReleaseSRWLockExclusive(&g_cacheLock);
     const size_t limit = g_cacheLimitBytes.load();
-    Wh_Log(L"Not cached: %.1f MiB image (size=%u) exceeds half the cache memory "
-           L"limit (%zu MiB). Set Cache memory limit to at least %zu MiB to cache "
-           L"it, or %zu MiB to also keep a ready copy.",
-           imageBytes / 1048576.0, request.size, limit >> 20,
-           ((imageBytes * 2) >> 20) + 1, ((imageBytes * 4) >> 20) + 1);
+    Wh_Log(L"A %.1f MiB wallpaper image doesn't fit in %zu MiB. Set \"Memory for "
+           L"wallpaper images\" to at least %zu MiB to prepare it ahead.",
+           imageBytes / 1048576.0, limit >> 20, ((imageBytes * 2) >> 20) + 1);
 }
 
 bool IsTooLarge(const Request& request, const FileStamp& stamp) {
@@ -303,7 +319,7 @@ void NoteActivity() {
 // Background work may start at this tick: after the quiet period, after a
 // swipe in progress has finished (bounded), and after the startup delay.
 ULONGLONG QuietUntil() {
-    ULONGLONG until = g_lastActivity.load() + g_quietMs.load();
+    ULONGLONG until = g_lastActivity.load() + kQuietMs;
     if (g_transitionActive.load())
         until = std::max(until, g_transitionStart.load() + kTransitionTimeoutMs);
     return std::max(until, g_workerStartTick.load() + kStartupDelayMs);
@@ -317,7 +333,6 @@ void RequestSpareRefill() {
 struct WalkContext {
     WNDENUMPROC callback;
     LPARAM param;
-    UINT total, skipped;
 };
 
 // Windows' own callback rejects a window that is not visible, after reading
@@ -325,35 +340,75 @@ struct WalkContext {
 // windows; every visible window goes to Windows' callback unchanged.
 BOOL CALLBACK FilterWindow(HWND window, LPARAM param) {
     auto* context = reinterpret_cast<WalkContext*>(param);
-    ++context->total;
-    if (!IsWindowVisible(window)) {
-        ++context->skipped;
-        return TRUE;
-    }
+    if (!IsWindowVisible(window)) return TRUE;
     return context->callback(window, context->param);
 }
 
-// Filter only the transition background's walk; every other EnumWindows
-// caller in Explorer goes straight to Windows.
+// Scan every top-level window for the desktop window property. This is the
+// slow part, so it runs outside a swipe's start: at load and after a swipe ends.
+void ScanDesktopWindows() {
+    // Without a scan nothing is remembered, and walks use the filter.
+    if (!g_enumWindowsOriginal || !g_desktopShortcutSupported) return;
+    struct Found {
+        std::array<HWND, 8> windows{};
+        size_t count{};
+    } found;
+    g_enumWindowsOriginal([](HWND window, LPARAM param) -> BOOL {
+        auto* found = reinterpret_cast<Found*>(param);
+        if (GetPropW(window, kDesktopWindowProperty) &&
+            found->count < found->windows.size()) {
+            found->windows[found->count++] = window;
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&found));
+    AcquireSRWLockExclusive(&g_desktopWindowsLock);
+    g_desktopWindows = found.windows;
+    g_desktopWindowCount = found.count;
+    ReleaseSRWLockExclusive(&g_desktopWindowsLock);
+    g_desktopWindowsScanned = GetTickCount64();
+}
+
+// Visit only the remembered desktop windows, in the order the scan found them
+// (top to bottom, as EnumWindows would). Returns false, without calling the
+// callback, when any of them no longer exists or carries the property.
+bool WalkDesktopWindows(WNDENUMPROC callback, LPARAM param, BOOL& result) {
+    std::array<HWND, 8> windows{};
+    AcquireSRWLockShared(&g_desktopWindowsLock);
+    windows = g_desktopWindows;
+    const size_t count = g_desktopWindowCount;
+    ReleaseSRWLockShared(&g_desktopWindowsLock);
+    if (!count) return false;
+    for (size_t i = 0; i < count; ++i)
+        if (!IsWindow(windows[i]) || !GetPropW(windows[i], kDesktopWindowProperty))
+            return false;
+    result = TRUE;
+    for (size_t i = 0; i < count; ++i) {
+        if (!callback(windows[i], param)) {
+            result = FALSE;
+            break;
+        }
+    }
+    return true;
+}
+
+// Shorten only the transition background's walk; every other EnumWindows
+// caller in Explorer goes straight to Windows. The remembered desktop window
+// is tried first, then a walk that skips hidden windows.
 __attribute__((noinline))
 BOOL WINAPI EnumWindowsHook(WNDENUMPROC callback, LPARAM param) {
     const uintptr_t caller =
         reinterpret_cast<uintptr_t>(__builtin_return_address(0));
     if (caller < g_backgroundFunctionStart || caller >= g_backgroundFunctionEnd ||
-        !callback || g_stopping || !g_hiddenWindowFilterEnabled) {
+        !callback || g_stopping || !g_fasterSwipeStart) {
         return g_enumWindowsOriginal(callback, param);
     }
     NoteActivity();
-    WalkContext context{callback, param, 0, 0};
-    const auto start = std::chrono::steady_clock::now();
-    const BOOL result =
-        g_enumWindowsOriginal(FilterWindow, reinterpret_cast<LPARAM>(&context));
-    ++g_windowWalks;
-    g_windowsSkipped += context.skipped;
-    Wh_Log(L"Window walk: %u windows, %u hidden skipped, %.3f ms",
-           context.total, context.skipped,
-           std::chrono::duration<double, std::milli>(
-               std::chrono::steady_clock::now() - start).count());
+    BOOL result = TRUE;
+    if (WalkDesktopWindows(callback, param, result)) return result;
+    WalkContext context{callback, param};
+    result = g_enumWindowsOriginal(FilterWindow, reinterpret_cast<LPARAM>(&context));
+    // Remember the desktop window again after this switch.
+    g_desktopWindowsScanned = 0;
     return result;
 }
 
@@ -483,8 +538,8 @@ bool StoreBitmap(const Request& request, const FileStamp& stamp,
     if (!copy) return false;
     // Own the copy before any further check so every early return frees it.
     entry->bitmap = copy;
-    // An image may use up to half the budget, as before ready copies existed.
-    // A ready copy is reserved only when image and copy fit in that half.
+    // An image may use up to half the budget. A ready copy is reserved only
+    // when image and copy fit in that half.
     const size_t limit = g_cacheLimitBytes.load();
     if (bytes > limit / 2) {
         RememberTooLarge(request, stamp, bytes);
@@ -542,15 +597,14 @@ bool StoreBitmap(const Request& request, const FileStamp& stamp,
 // Return an independent Windows-owned bitmap. Its vtable and lifetime do not
 // depend on this mod, even if Explorer retains it across a mod reload. The
 // entry's ready copy is handed over when present; otherwise a copy is made
-// here, as before. Either way the worker is asked to prepare the next one.
+// here. Either way the worker is asked to prepare the next one.
 HRESULT MakeSharedBitmap(CachedBitmap& entry, ISharedBitmap** output) {
     ISharedBitmap* shared = nullptr;
     HRESULT hr = CoCreateInstance(__uuidof(SharedBitmap), nullptr,
                                  CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&shared));
     if (FAILED(hr)) return hr;
     HBITMAP copy = entry.keepsSpare ? entry.spare.exchange(nullptr) : nullptr;
-    if (copy) ++g_spareHits;
-    else copy = CopyOwnDib(entry.bitmap);
+    if (!copy) copy = CopyOwnDib(entry.bitmap);
     if (entry.keepsSpare) RequestSpareRefill();
     if (!copy) {
         shared->Release();
@@ -631,7 +685,6 @@ HRESULT STDMETHODCALLTYPE GetThumbnailHook(
     const bool cacheable = g_workerReady && !g_suspended && shellItem &&
         sharedBitmap && !(static_cast<DWORD>(flags) &
             (WTS_FORCEEXTRACTION | WTS_EXTRACTDONOTCACHE | ~knownFlags));
-    const auto start = std::chrono::steady_clock::now();
     const ULONGLONG epoch = g_epoch.load();
     Request request;
     FileStamp before{};
@@ -652,11 +705,7 @@ HRESULT STDMETHODCALLTYPE GetThumbnailHook(
                         cached->outFlags | WTS_CACHED);
                     if (thumbnailId) *thumbnailId = cached->thumbnailId;
                     try { QueueRequest(request); } catch (...) {}
-                    ++g_hits;
-                    Wh_Log(L"Cache hit: %.3f ms, size=%u flags=0x%X",
-                            std::chrono::duration<double, std::milli>(
-                                std::chrono::steady_clock::now() - start).count(),
-                            requestedSize, flags);
+                    NoteWallpaperBitmap(*sharedBitmap);
                     return S_OK;
                 }
             }
@@ -674,8 +723,8 @@ HRESULT STDMETHODCALLTYPE GetThumbnailHook(
         thumbnailId ? thumbnailId : &actualId);
     // Measure the quiet period from the end of the foreground extraction.
     NoteActivity();
+    if (SUCCEEDED(hr) && sharedBitmap) NoteWallpaperBitmap(*sharedBitmap);
     if (haveRequest) {
-        ++g_misses;
         try {
             FileStamp after{};
             if (SUCCEEDED(hr) && sharedBitmap && *sharedBitmap &&
@@ -688,11 +737,6 @@ HRESULT STDMETHODCALLTYPE GetThumbnailHook(
             // rather than racing a second extraction against its cold miss.
             QueueRequest(request);
         } catch (...) {}
-        Wh_Log(L"Cache miss: %.3f ms, size=%u flags=0x%X hr=0x%08lX",
-                   std::chrono::duration<double, std::milli>(
-                       std::chrono::steady_clock::now() - start).count(),
-                   requestedSize, flags,
-                   static_cast<unsigned long>(hr));
     }
     return hr;
 }
@@ -852,12 +896,10 @@ std::wstring LoadPersistedVariants() {
         variants.push_back({static_cast<UINT>(size), static_cast<WTS_FLAGS>(flags)});
     }
     if (variants.empty()) return L"";
-    const size_t count = variants.size();
+    // The worker's first pass plans with these.
     AcquireSRWLockExclusive(&g_queueLock);
     g_persistedVariants.swap(variants);
     ReleaseSRWLockExclusive(&g_queueLock);
-    // The worker's first pass plans with these.
-    Wh_Log(L"Restored %zu request contract(s) for startup warm-up: %ls", count, stored);
     return stored;
 }
 
@@ -929,7 +971,7 @@ DWORD WINAPI CacheWorker(void*) {
         className, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
         module, nullptr) : nullptr;
     if (!window) {
-        Wh_Log(L"Cache notification window unavailable; using the size fix only");
+        Wh_Log(L"Wallpapers won't be prepared ahead: worker window creation failed");
         if (atom) UnregisterClassW(className, module);
         CoUninitialize();
         return 0;
@@ -1079,7 +1121,6 @@ DWORD WINAPI CacheWorker(void*) {
                 ISharedBitmap* bitmap = nullptr;
                 WTS_CACHEFLAGS outFlags{};
                 WTS_THUMBNAILID id{};
-                const auto start = std::chrono::steady_clock::now();
                 const HRESULT hr = g_getThumbnailOriginal(cache, item, request.size,
                     request.flags, &bitmap, &outFlags, &id);
                 item->Release();
@@ -1089,14 +1130,7 @@ DWORD WINAPI CacheWorker(void*) {
                     if (SUCCEEDED(hr) && bitmap &&
                         epoch == g_epoch && ReadFileStamp(request.path, after) &&
                         before == after) {
-                        const bool stored =
-                            StoreBitmap(request, before, bitmap, outFlags, id, epoch);
-                        if (stored) ++g_prepared;
-                        Wh_Log(L"%ls thumbnail: %.3f ms, size=%u flags=0x%X",
-                                stored ? L"Prepared" : L"Extracted but not cached",
-                                std::chrono::duration<double, std::milli>(
-                                    std::chrono::steady_clock::now() - start).count(),
-                                request.size, request.flags);
+                        StoreBitmap(request, before, bitmap, outFlags, id, epoch);
                     }
                 } catch (...) {
                     if (bitmap) bitmap->Release();
@@ -1109,7 +1143,7 @@ DWORD WINAPI CacheWorker(void*) {
             }
         }
     } catch (...) {
-        Wh_Log(L"Cache worker stopped after an allocation failure");
+        Wh_Log(L"Wallpaper preparation stopped after an allocation failure");
     }
     g_workerReady = false;
     if (cache) cache->Release();
@@ -1137,10 +1171,8 @@ void LoadSettings(bool initial) {
     // No artificial cap: the planner stops at half the desktop count, which
     // already covers every desktop, and the memory limit bounds the cache.
     g_neighbors = std::clamp(Wh_GetIntSetting(L"neighborsEachDirection"), 0, 1024);
-    g_quietMs = static_cast<ULONGLONG>(
-        std::clamp(Wh_GetIntSetting(L"prefetchQuietMs"), 0, 1000));
-    g_lowLatencyBoostEnabled = !Wh_GetIntSetting(L"disableLowLatencyBoost");
-    g_hiddenWindowFilterEnabled = !Wh_GetIntSetting(L"disableHiddenWindowFilter");
+    g_fasterSwipeStart = Wh_GetIntSetting(L"fasterSwipeStart") != 0;
+    if (!initial && !g_fasterSwipeStart) CloseFreeReadyWindows();
     const size_t limitBytes = static_cast<size_t>(
         std::clamp(Wh_GetIntSetting(L"cacheMemoryMb"), 16, 1024)) * 1024 * 1024;
     const bool limitChanged = limitBytes != g_cacheLimitBytes.load();
@@ -1166,9 +1198,7 @@ void LoadSettings(bool initial) {
 // Use the same private WinRT interface and boost type as Explorer's screen
 // clipping experience. These interfaces are an optional feature on Windows 11.
 void RequestLowLatencyBoost() {
-    if (!g_lowLatencyBoostEnabled || g_stopping) {
-        return;
-    }
+    if (g_stopping) return;
 
     // Some paths can nest or enter twice across monitors during one switch.
     constexpr ULONGLONG kMinimumRequestIntervalMs = 250;
@@ -1200,40 +1230,389 @@ void RequestLowLatencyBoost() {
         return;
     }
 
-    // Time each step: this runs on Explorer's UI thread at transition start.
-    using Clock = std::chrono::steady_clock;
-    auto elapsedMs = [](Clock::time_point from, Clock::time_point to) {
-        return std::chrono::duration<double, std::milli>(to - from).count();
-    };
-    const auto start = Clock::now();
-    auto factoryDone = start, createDone = start;
     LowLatencyActionStatics* factory = nullptr;
-    HRESULT result = RoGetActivationFactory(className, kLowLatencyActionStaticsId,
-                                            reinterpret_cast<void**>(&factory));
-    factoryDone = Clock::now();
-    createDone = factoryDone;
-    if (SUCCEEDED(result) && factory) {
-        LowLatencyAction* action = nullptr;
-        result = factory->Create(actionName, &action);
-        factory->Release();
-        createDone = Clock::now();
-        if (SUCCEEDED(result) && action) {
-            result = action->TriggerBoost(kScreenClippingBoostType);
-            action->Release();
+    if (FAILED(RoGetActivationFactory(className, kLowLatencyActionStaticsId,
+                                      reinterpret_cast<void**>(&factory))) || !factory) {
+        return;
+    }
+    LowLatencyAction* action = nullptr;
+    if (SUCCEEDED(factory->Create(actionName, &action)) && action) {
+        action->TriggerBoost(kScreenClippingBoostType);
+        action->Release();
+    }
+    factory->Release();
+}
+
+// Ready swipe window. Windows creates one full-screen window per monitor for
+// every swipe and destroys it at the end. Its window procedure only sets one
+// attribute when the window is created; everything else goes to
+// DefWindowProcW. The mod's windows use DefWindowProcW directly with that
+// attribute set, so no mod code ever runs inside them and they stay safe after
+// the mod unloads. They live on the gesture thread like Windows' own, and use
+// the same class name, which other mods use to recognize the swipe window.
+//
+// Layout of Explorer's objects, checked against the code at load:
+//   VirtualDesktopGestureWindow: +0x8 window handle, +0xb8 monitor RECT.
+//   VirtualDesktopGestureHandler: +0x48 the gesture context.
+//   VirtualDesktopGestureContext: +0x50 window objects, +0x58 their count,
+//   +0xbc the id that Cleanup compares with its argument.
+constexpr size_t kWindowHandleOffset = 0x8, kWindowRectOffset = 0xb8;
+constexpr size_t kHandlerContextOffset = 0x48;
+constexpr size_t kContextWindowsOffset = 0x50, kContextCountOffset = 0x58,
+                 kContextIdOffset = 0xbc;
+constexpr wchar_t kSwipeWindowClass[] = L"VirtualDesktopGestureSwitcher";
+constexpr DWORD kSwipeWindowExStyle = 0x08200080;  // NOACTIVATE|NOREDIRECTIONBITMAP|TOOLWINDOW
+constexpr DWORD kSwipeWindowBand = 2;
+constexpr size_t kReadyWindowsPerMonitor = 2;
+constexpr int kMaxReadyWindowFailures = 2;
+
+using CreateWindowInBandFunction = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD,
+    int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID, DWORD);
+struct CompositionAttributeData {
+    DWORD attribute;
+    PVOID data;
+    SIZE_T size;
+};
+using SetWindowCompositionAttributeFunction =
+    BOOL(WINAPI*)(HWND, CompositionAttributeData*);
+CreateWindowInBandFunction g_createWindowInBand = nullptr;
+SetWindowCompositionAttributeFunction g_setWindowCompositionAttribute = nullptr;
+
+struct ReadyWindow {
+    HWND window{};
+    RECT rect{};
+    void* owner{};  // Explorer's window object while in use
+    ULONGLONG released{};
+};
+// Changed on the gesture thread only; the lock covers reads from the unload
+// and settings threads.
+SRWLOCK g_readyLock = SRWLOCK_INIT;
+std::vector<ReadyWindow> g_readyWindows;
+std::atomic<DWORD> g_gestureThread{0};
+std::atomic<bool> g_readyWindowBroken{false};
+bool g_readyWindowSupported = false;  // set at load when the layout checks pass
+int g_readyWindowFailures = 0;
+std::array<RECT, 8> g_swipeRects{};  // monitors used by the latest swipe
+size_t g_swipeRectCount = 0;
+wchar_t g_swipeWindowTitle[64] = L"Virtual desktop switching preview";
+
+template <typename T>
+T& At(void* object, size_t offset) {
+    return *reinterpret_cast<T*>(static_cast<BYTE*>(object) + offset);
+}
+
+bool ReadyWindowUsable() {
+    return g_readyWindowSupported && g_fasterSwipeStart && !g_readyWindowBroken &&
+        !g_stopping;
+}
+
+void NoteSwipeRect(const RECT& rect) {
+    for (size_t i = 0; i < g_swipeRectCount; ++i)
+        if (EqualRect(&g_swipeRects[i], &rect)) return;
+    if (g_swipeRectCount < g_swipeRects.size()) g_swipeRects[g_swipeRectCount++] = rect;
+}
+
+// Hand a ready window to Explorer's window object in place of creating one.
+bool HandOutReadyWindow(void* self) {
+    if (!g_readyWindowSupported) return false;  // the offsets are unverified
+    const RECT rect = At<RECT>(self, kWindowRectOffset);
+    NoteSwipeRect(rect);
+    if (!ReadyWindowUsable() || g_gestureThread != GetCurrentThreadId()) return false;
+    HWND window = nullptr;
+    AcquireSRWLockExclusive(&g_readyLock);
+    ReadyWindow* best = nullptr;
+    for (auto& ready : g_readyWindows) {
+        if (ready.owner || !EqualRect(&ready.rect, &rect) || !IsWindow(ready.window) ||
+            IsWindowVisible(ready.window)) continue;
+        // The one released longest ago, so Windows has finished with it.
+        if (!best || ready.released < best->released) best = &ready;
+    }
+    if (best) {
+        best->owner = self;
+        window = best->window;
+        At<HWND>(self, kWindowHandleOffset) = window;
+    }
+    ReleaseSRWLockExclusive(&g_readyLock);
+    if (!window) return false;
+    // Like a new window: on top of its band, shown, not activated.
+    SetWindowPos(window, HWND_TOP, rect.left, rect.top, rect.right - rect.left,
+                 rect.bottom - rect.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    return true;
+}
+
+// Before Windows' cleanup destroys the swipe windows: take ready windows back.
+// Their handle is cleared in Explorer's object, so its DestroyWindow call gets
+// NULL and does nothing. Mirrors Cleanup's own condition for acting.
+void ReclaimReadyWindows(void* handler, unsigned int id) {
+    if (!g_readyWindowSupported || g_gestureThread != GetCurrentThreadId()) return;
+    void* context = At<void*>(handler, kHandlerContextOffset);
+    if (!context || (id && id != At<unsigned int>(context, kContextIdOffset))) return;
+    void** objects = At<void**>(context, kContextWindowsOffset);
+    const size_t count = At<size_t>(context, kContextCountOffset);
+    if (!objects || count > 16) return;
+    std::array<HWND, 16> hide{};
+    size_t hideCount = 0;
+    AcquireSRWLockExclusive(&g_readyLock);
+    for (size_t i = 0; i < count; ++i) {
+        void* object = objects[i];
+        if (!object) continue;
+        for (auto& ready : g_readyWindows) {
+            if (ready.owner == object &&
+                At<HWND>(object, kWindowHandleOffset) == ready.window) {
+                At<HWND>(object, kWindowHandleOffset) = nullptr;
+                ready.owner = nullptr;
+                ready.released = GetTickCount64();
+                hide[hideCount++] = ready.window;
+            }
         }
     }
-    const auto end = Clock::now();
-    Wh_Log(L"Desktop switch Low Latency Profile request: 0x%08lX, %.3f ms "
-           L"(factory %.3f, create %.3f, trigger %.3f)",
-           static_cast<unsigned long>(result), elapsedMs(start, end),
-           elapsedMs(start, factoryDone), elapsedMs(factoryDone, createDone),
-           elapsedMs(createDone, end));
+    ReleaseSRWLockExclusive(&g_readyLock);
+    for (size_t i = 0; i < hideCount; ++i) {
+        SetWindowPos(hide[i], nullptr, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE |
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+// Windows' window setup failed. Its failure path destroys the window; clear the
+// stale handle so a later cleanup cannot destroy an unrelated window that
+// reuses it, and stop using ready windows if this keeps happening.
+void ReadyWindowSetupFailed(void* self, HRESULT hr) {
+    bool wasReady = false;
+    HWND hide = nullptr;
+    AcquireSRWLockExclusive(&g_readyLock);
+    for (auto it = g_readyWindows.begin(); it != g_readyWindows.end(); ++it) {
+        if (it->owner != self) continue;
+        wasReady = true;
+        if (At<HWND>(self, kWindowHandleOffset) == it->window)
+            At<HWND>(self, kWindowHandleOffset) = nullptr;
+        if (IsWindow(it->window)) {
+            it->owner = nullptr;
+            it->released = GetTickCount64();
+            hide = it->window;
+        } else {
+            g_readyWindows.erase(it);
+        }
+        break;
+    }
+    ReleaseSRWLockExclusive(&g_readyLock);
+    if (hide) {
+        SetWindowPos(hide, nullptr, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE |
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if (!wasReady) return;
+    Wh_Log(L"Swipe window setup failed on a ready window: 0x%08lX",
+           static_cast<unsigned long>(hr));
+    if (++g_readyWindowFailures >= kMaxReadyWindowFailures) {
+        g_readyWindowBroken = true;
+        Wh_Log(L"Ready swipe window turned off after %d failures",
+               g_readyWindowFailures);
+    }
+}
+
+bool EnsureSwipeWindowClass() {
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.cbWndExtra = sizeof(void*);  // as Windows' class
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kSwipeWindowClass;
+    // Registered for explorer.exe, apart from Windows' class (twinui.pcshell),
+    // and kept after unload: it holds no mod code, and a reload reuses it.
+    return RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+}
+
+HWND CreateReadyWindow(const RECT& rect) {
+    if (!EnsureSwipeWindowClass()) return nullptr;
+    // Hidden until handed out; otherwise as Windows creates it.
+    HWND window = g_createWindowInBand(kSwipeWindowExStyle, kSwipeWindowClass,
+        g_swipeWindowTitle, WS_POPUP, rect.left, rect.top, rect.right - rect.left,
+        rect.bottom - rect.top, nullptr, nullptr, GetModuleHandleW(nullptr),
+        nullptr, kSwipeWindowBand);
+    if (!window) return nullptr;
+    // What Windows' window procedure does on WM_CREATE: no live preview.
+    int excluded = 1;
+    CompositionAttributeData data{0xD, &excluded, sizeof(excluded)};
+    g_setWindowCompositionAttribute(window, &data);
+    return window;
+}
+
+// After a swipe ends: drop windows for monitors no longer used and create at
+// most one missing window, so each swipe end costs at most one creation.
+void RefillReadyWindows() {
+    if (!ReadyWindowUsable() || g_gestureThread != GetCurrentThreadId() ||
+        !g_swipeRectCount) return;
+    std::array<HWND, 16> destroy{};
+    size_t destroyCount = 0;
+    const RECT* missing = nullptr;
+    AcquireSRWLockExclusive(&g_readyLock);
+    for (auto it = g_readyWindows.begin(); it != g_readyWindows.end();) {
+        bool used = false;
+        for (size_t i = 0; i < g_swipeRectCount; ++i)
+            used = used || EqualRect(&it->rect, &g_swipeRects[i]);
+        // A destroyed window goes even if it was never given back.
+        if (!IsWindow(it->window) || (!it->owner && !used)) {
+            if (IsWindow(it->window) && destroyCount < destroy.size())
+                destroy[destroyCount++] = it->window;
+            it = g_readyWindows.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (size_t i = 0; i < g_swipeRectCount && !missing; ++i) {
+        size_t have = 0;
+        for (const auto& ready : g_readyWindows)
+            if (EqualRect(&ready.rect, &g_swipeRects[i])) ++have;
+        if (have < kReadyWindowsPerMonitor) missing = &g_swipeRects[i];
+    }
+    ReleaseSRWLockExclusive(&g_readyLock);
+    for (size_t i = 0; i < destroyCount; ++i) DestroyWindow(destroy[i]);
+    if (!missing) return;
+    const RECT rect = *missing;
+    HWND window = CreateReadyWindow(rect);
+    if (!window) {
+        Wh_Log(L"Ready swipe window creation failed: %lu", GetLastError());
+        return;
+    }
+    bool kept = false;
+    AcquireSRWLockExclusive(&g_readyLock);
+    try {
+        g_readyWindows.push_back({window, rect, nullptr, 0});
+        kept = true;
+    } catch (...) {}
+    ReleaseSRWLockExclusive(&g_readyLock);
+    if (!kept) DestroyWindow(window);
+}
+
+// Unload or setting change, on any thread: close the windows not in use. A
+// window Explorer is using stays with it; Windows' own cleanup destroys it.
+void CloseFreeReadyWindows() {
+    AcquireSRWLockExclusive(&g_readyLock);
+    for (auto it = g_readyWindows.begin(); it != g_readyWindows.end();) {
+        if (!it->owner) {
+            // DefWindowProcW destroys the window on its own thread.
+            PostMessageW(it->window, WM_CLOSE, 0, 0);
+            it = g_readyWindows.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    ReleaseSRWLockExclusive(&g_readyLock);
 }
 
 HRESULT (*g_switchByHotkeyOriginal)(void*, int);
 HRESULT (*g_switchWithAnimationOriginal)(void*, void*);
 HRESULT (*g_initializeGestureOriginal)(void*, unsigned int);
 void (*g_gestureCleanupOriginal)(void*, unsigned int);
+HRESULT (*g_registerWindowOriginal)(void*, const wchar_t*, const wchar_t*);
+HRESULT (*g_windowInitializeOriginal)(void*, unsigned long);
+
+// Called once per monitor at a swipe's start, inside Windows' window setup.
+HRESULT RegisterWindowHook(void* self, const wchar_t* className,
+                           const wchar_t* title) {
+    DWORD expected = 0;
+    g_gestureThread.compare_exchange_strong(expected, GetCurrentThreadId());
+    if (title && wcslen(title) < ARRAYSIZE(g_swipeWindowTitle))
+        wcscpy_s(g_swipeWindowTitle, title);
+    // Keyboard and animated switches create their windows here too, but
+    // destroy them in their own cleanup; ready windows are for swipes only.
+    const bool swipe = g_swipeStarting && className &&
+        wcscmp(className, kSwipeWindowClass) == 0;
+    if (swipe && HandOutReadyWindow(self)) return S_OK;
+    return g_registerWindowOriginal(self, className, title);
+}
+
+HRESULT WindowInitializeHook(void* self, unsigned long id) {
+    const HRESULT hr = g_windowInitializeOriginal(self, id);
+    if (FAILED(hr)) ReadyWindowSetupFailed(self, hr);
+    return hr;
+}
+
+// GPU wallpaper scaling; see WallpaperPaint. For swipes (operation 5) Windows
+// also clips the thumbnail to the same rectangle it scales the content to, so
+// the clip cuts nothing more with a smaller surface than with a full one.
+using WallpaperHelperFunction = HRESULT(*)(void*, void*, void*, void*, void*, void**);
+using CreateCustomPaintFunction = HRESULT(*)(void*, void*, SIZE, int, REFIID, void**);
+using StretchBltFunction = BOOL(WINAPI*)(HDC, int, int, int, int, HDC, int, int, int,
+                                         int, DWORD);
+WallpaperHelperFunction g_wallpaperHelperOriginal = nullptr;
+CreateCustomPaintFunction g_createCustomPaintOriginal = nullptr;
+StretchBltFunction g_stretchBltOriginal = nullptr;
+
+HRESULT WallpaperHelperHook(void* self, void* parent, void* desktop, void* path,
+                            void* rect, void** result) {
+    g_paint = WallpaperPaint{};
+    g_paint.allowed = g_gpuWallpaperScalingSupported && g_fasterSwipeStart && !g_stopping;
+    g_paintThread = GetCurrentThreadId();
+    const HRESULT hr = g_wallpaperHelperOriginal(self, parent, desktop, path, rect, result);
+    g_paintThread = 0;
+    if (g_paint.smaller && g_paint.scale) {
+        // The surface was made smaller but the draw wasn't scaled to it, so
+        // this preview showed only part of the wallpaper. Don't do it again.
+        g_gpuWallpaperScalingSupported = false;
+        Wh_Log(L"GPU wallpaper scaling turned off: Windows drew the wallpaper differently");
+    }
+    return hr;
+}
+
+// Windows asks for a surface the size of the screen. When the image is
+// smaller, ask for one at the image's resolution with the screen's aspect
+// ratio; the thumbnail scales it to the same rectangle.
+HRESULT CreateCustomPaintHook(void* self, void* parent, SIZE size, int flags,
+                              REFIID riid, void** result) {
+    const uintptr_t caller = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    if (caller >= g_targetFunctionStart && caller < g_targetFunctionEnd &&
+        g_paintThread.load() == GetCurrentThreadId() && g_paint.allowed &&
+        g_paint.bitmap.cx > 0 && g_paint.bitmap.cy > 0 && size.cx > 0 && size.cy > 0) {
+        const double scale = std::max(
+            static_cast<double>(g_paint.bitmap.cx) / size.cx,
+            static_cast<double>(g_paint.bitmap.cy) / size.cy);
+        if (scale < 0.9) {
+            // Keep the screen's aspect ratio: the width sets the scale, and
+            // the height rounds up so the picture always reaches the bottom.
+            SIZE surface{std::max(1L, std::lround(size.cx * scale)), 0};
+            const double exact = static_cast<double>(surface.cx) / size.cx;
+            surface.cy = std::max(1L, static_cast<LONG>(std::ceil(size.cy * exact - 1e-6)));
+            const HRESULT hr = g_createCustomPaintOriginal(self, parent, surface, flags,
+                                                           riid, result);
+            if (SUCCEEDED(hr)) {
+                g_paint.smaller = true;
+                g_paint.scale = exact;
+                return hr;
+            }
+            Wh_Log(L"Smaller wallpaper surface failed: 0x%08lX",
+                   static_cast<unsigned long>(hr));
+        }
+    }
+    return g_createCustomPaintOriginal(self, parent, size, flags, riid, result);
+}
+
+// The helper's one draw: the whole image (from 0,0) into the screen-sized
+// rectangle that Windows computed. Scale that rectangle to the surface.
+BOOL WINAPI StretchBltHook(HDC target, int x, int y, int width, int height, HDC source,
+                           int sourceX, int sourceY, int sourceWidth, int sourceHeight,
+                           DWORD rop) {
+    if (g_paintThread.load(std::memory_order_relaxed) != GetCurrentThreadId() ||
+        !g_paint.scale || rop != SRCCOPY || sourceX || sourceY ||
+        sourceWidth != g_paint.bitmap.cx || sourceHeight != g_paint.bitmap.cy) {
+        return g_stretchBltOriginal(target, x, y, width, height, source, sourceX,
+                                    sourceY, sourceWidth, sourceHeight, rop);
+    }
+    const double s = g_paint.scale;
+    g_paint.scale = 0;
+    const int left = static_cast<int>(std::floor(x * s));
+    const int top = static_cast<int>(std::floor(y * s));
+    const int right = static_cast<int>(std::ceil((static_cast<double>(x) + width) * s));
+    const int bottom = static_cast<int>(std::ceil((static_cast<double>(y) + height) * s));
+    return g_stretchBltOriginal(target, left, top, right - left, bottom - top, source,
+                                sourceX, sourceY, sourceWidth, sourceHeight, rop);
+}
+
+// Right after Explorer starts, the desktop window may not exist yet when the
+// mod loads, so walks fall back until the next scan. Keyboard and animated
+// switches have no end-of-swipe cleanup, so they rescan after a fallback.
+void RescanDesktopWindowsAfterFallback() {
+    if (g_fasterSwipeStart && g_desktopWindowsScanned.load() == 0) ScanDesktopWindows();
+}
 
 // A transition start also counts as activity, so background extraction stays
 // out of the way of the switch that is beginning. Keyboard and animated
@@ -1244,6 +1623,7 @@ HRESULT SwitchByHotkeyHook(void* self, int direction) {
     RequestLowLatencyBoost();
     const HRESULT hr = g_switchByHotkeyOriginal(self, direction);
     NoteActivity();
+    RescanDesktopWindowsAfterFallback();
     return hr;
 }
 
@@ -1252,6 +1632,7 @@ HRESULT SwitchWithAnimationHook(void* self, void* desktop) {
     RequestLowLatencyBoost();
     const HRESULT hr = g_switchWithAnimationOriginal(self, desktop);
     NoteActivity();
+    RescanDesktopWindowsAfterFallback();
     return hr;
 }
 
@@ -1266,7 +1647,10 @@ HRESULT InitializeGestureHook(void* self, unsigned int operation) {
         g_transitionActive = true;
     }
     g_initializingThread = GetCurrentThreadId();
+    g_swipeStarting = true;
+    g_swipeRectCount = 0;
     const HRESULT hr = g_initializeGestureOriginal(self, operation);
+    g_swipeStarting = false;
     g_initializingThread = 0;
     if (track && FAILED(hr)) g_transitionActive = false;
     return hr;
@@ -1275,12 +1659,19 @@ HRESULT InitializeGestureHook(void* self, unsigned int operation) {
 // Windows also calls this at the start of a gesture to discard the previous
 // one; only a cleanup outside gesture initialization ends the transition.
 void GestureCleanupHook(void* self, unsigned int reason) {
+    ReclaimReadyWindows(self, reason);
     g_gestureCleanupOriginal(self, reason);
     if (g_initializingThread.load() == GetCurrentThreadId()) return;
     g_transitionActive = false;
     // The quiet period now counts from the end of the animation.
     NoteActivity();
     if (g_workEvent) SetEvent(g_workEvent);
+    // The swipe is over; prepare for the next one.
+    RefillReadyWindows();
+    if (g_fasterSwipeStart &&
+        GetTickCount64() - g_desktopWindowsScanned.load() >= kDesktopWindowRescanMs) {
+        ScanDesktopWindows();
+    }
 }
 
 // Return true for the shell process, including early Explorer startup before
@@ -1335,10 +1726,252 @@ bool GetFunctionRange(void* function, uintptr_t& start, uintptr_t& end) {
     return true;
 }
 
+// Whether a function's code contains every byte sequence (hex text).
+bool FunctionContains(void* function, std::initializer_list<const char*> patterns) {
+    uintptr_t start = 0, end = 0;
+    if (!function || !GetFunctionRange(function, start, end)) return false;
+    const auto* code = reinterpret_cast<const BYTE*>(start);
+    const size_t size = end - start;
+    for (const char* hex : patterns) {
+        BYTE bytes[32];
+        size_t count = 0;
+        for (; hex[0] && hex[1] && count < sizeof(bytes); hex += 2)
+            bytes[count++] = static_cast<BYTE>(std::stoi(std::string(hex, 2), nullptr, 16));
+        if (!count || std::search(code, code + size, bytes, bytes + count) == code + size)
+            return false;
+    }
+    return true;
+}
+
+size_t FunctionSize(void* function) {
+    uintptr_t start = 0, end = 0;
+    return function && GetFunctionRange(function, start, end) ? end - start : 0;
+}
+
+// Following Windows' code from a function to what it calls, for the checks
+// below. Every read stays inside the module's image.
+struct ModuleImage {
+    const BYTE* base{};
+    size_t size{};
+    bool Contains(const void* p, size_t n) const {
+        const auto* b = static_cast<const BYTE*>(p);
+        return b >= base && n <= size && b - base <= static_cast<ptrdiff_t>(size - n);
+    }
+};
+
+ModuleImage ImageOf(HMODULE module) {
+    const auto* base = reinterpret_cast<const BYTE*>(module);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    return {base, nt->OptionalHeader.SizeOfImage};
+}
+
+// The target of a rip-relative displacement that ends its instruction.
+const BYTE* RipTarget(const BYTE* displacement) {
+    int32_t offset;
+    memcpy(&offset, displacement, sizeof(offset));
+    return displacement + sizeof(offset) + offset;
+}
+
+// The name of the function imported through an import address table slot,
+// from the regular or the delay-load import table.
+const char* ImportName(const ModuleImage& image, const BYTE* slot) {
+    // One DLL's slots and their names, given as image offsets.
+    auto find = [&](DWORD slotsOffset, DWORD namesOffset) -> const char* {
+        if (!slotsOffset || !namesOffset) return nullptr;
+        const auto* slots = reinterpret_cast<const IMAGE_THUNK_DATA*>(image.base + slotsOffset);
+        const auto* names = reinterpret_cast<const IMAGE_THUNK_DATA*>(image.base + namesOffset);
+        for (size_t i = 0; image.Contains(&names[i], sizeof(names[i])) &&
+                           names[i].u1.AddressOfData; ++i) {
+            if (reinterpret_cast<const BYTE*>(&slots[i]) != slot) continue;
+            if (IMAGE_SNAP_BY_ORDINAL(names[i].u1.Ordinal)) return "";
+            const auto* byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(
+                image.base + names[i].u1.AddressOfData);
+            return image.Contains(byName, sizeof(*byName)) ? byName->Name : "";
+        }
+        return nullptr;
+    };
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+        image.base + reinterpret_cast<const IMAGE_DOS_HEADER*>(image.base)->e_lfanew);
+    const auto* directories = nt->OptionalHeader.DataDirectory;
+    if (const DWORD offset = directories[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress) {
+        for (const auto* d = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(image.base + offset);
+             image.Contains(d, sizeof(*d)) && d->Name; ++d) {
+            if (const char* name = find(d->FirstThunk, d->OriginalFirstThunk)) return name;
+        }
+    }
+    if (const DWORD offset = directories[IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT].VirtualAddress) {
+        for (const auto* d = reinterpret_cast<const IMAGE_DELAYLOAD_DESCRIPTOR*>(image.base + offset);
+             image.Contains(d, sizeof(*d)) && d->DllNameRVA; ++d) {
+            if (!d->Attributes.RvaBased) continue;
+            if (const char* name = find(d->ImportAddressTableRVA, d->ImportNameTableRVA))
+                return name;
+        }
+    }
+    return "";
+}
+
+// Whether the code at `p` calls the named import: call [rip+x], with or
+// without a REX.W prefix.
+bool CallsImport(const ModuleImage& image, const BYTE* p, const char* name) {
+    if (!image.Contains(p, 7)) return false;
+    if (p[0] == 0x48) ++p;
+    return p[0] == 0xFF && p[1] == 0x15 && strcmp(ImportName(image, RipTarget(p + 2)), name) == 0;
+}
+
+// A compiler thunk that only moves registers and jumps: where it jumps to.
+const BYTE* ThroughThunk(const ModuleImage& image, const BYTE* thunk) {
+    for (int i = 0; i < 4 && image.Contains(thunk, 5); ++i, thunk += 3) {
+        if (thunk[0] == 0xE9) return RipTarget(thunk + 1);
+        if ((thunk[0] != 0x48 && thunk[0] != 0x49 && thunk[0] != 0x4C) || thunk[1] != 0x8B ||
+            thunk[2] < 0xC0) return nullptr;
+    }
+    return nullptr;
+}
+
+// The desktop window shortcut remembers windows with kDesktopWindowProperty.
+// Windows' walk (lea rcx, callback; call EnumWindows) must look for exactly
+// that property: its callback reads it first (lea rdx, name; ...; call GetPropW).
+bool CheckDesktopWindowProperty(HMODULE module) {
+    if (!g_backgroundFunctionStart) return false;
+    const ModuleImage image = ImageOf(module);
+    const auto* code = reinterpret_cast<const BYTE*>(g_backgroundFunctionStart);
+    const auto* end = reinterpret_cast<const BYTE*>(g_backgroundFunctionEnd);
+    for (const BYTE* p = code; p + 14 <= end; ++p) {
+        if (p[0] != 0x48 || p[1] != 0x8D || p[2] != 0x0D || !CallsImport(image, p + 7, "EnumWindows"))
+            continue;
+        const BYTE* callback = ThroughThunk(image, RipTarget(p + 3));
+        uintptr_t start = 0, stop = 0;
+        if (!callback || !GetFunctionRange(const_cast<BYTE*>(callback), start, stop)) return false;
+        const auto* last = reinterpret_cast<const BYTE*>(std::min(stop, start + 0x100));
+        for (const BYTE* q = callback; q + 7 <= last; ++q) {
+            if (q[0] != 0x48 || q[1] != 0x8D || q[2] != 0x15) continue;
+            for (int k = 7; k <= 14; ++k) {
+                if (!CallsImport(image, q + k, "GetPropW")) continue;
+                const BYTE* name = RipTarget(q + 3);
+                return image.Contains(name, sizeof(kDesktopWindowProperty)) &&
+                    memcmp(name, kDesktopWindowProperty, sizeof(kDesktopWindowProperty)) == 0;
+            }
+        }
+        return false;
+    }
+    return false;
+}
+
+// GPU wallpaper scaling rescales the helper's one draw. The helper paints
+// through a callback (lea rdx, callback; mov rax, [rax+0x58]) that must draw
+// the image with exactly one StretchBlt.
+bool CheckWallpaperDraw(HMODULE module, void* helper) {
+    uintptr_t start = 0, end = 0;
+    if (!GetFunctionRange(helper, start, end)) return false;
+    const ModuleImage image = ImageOf(module);
+    for (auto* p = reinterpret_cast<const BYTE*>(start); p + 11 <= reinterpret_cast<const BYTE*>(end); ++p) {
+        if (memcmp(p, "\x48\x8D\x15", 3) != 0 || memcmp(p + 7, "\x48\x8B\x40\x58", 4) != 0)
+            continue;
+        const BYTE* paint = ThroughThunk(image, RipTarget(p + 3));
+        uintptr_t paintStart = 0, paintEnd = 0;
+        if (!paint || !GetFunctionRange(const_cast<BYTE*>(paint), paintStart, paintEnd))
+            return false;
+        int draws = 0;
+        for (auto* q = reinterpret_cast<const BYTE*>(paintStart);
+             q < reinterpret_cast<const BYTE*>(paintEnd); ++q) {
+            if (CallsImport(image, q, "StretchBlt")) {
+                ++draws;
+                if (q[0] == 0x48) ++q;  // count a prefixed call once
+            }
+        }
+        return draws == 1;
+    }
+    return false;
+}
+
+// The ready swipe window relies on the layout and behavior described above
+// ReadyWindow. Check them in Windows' code, so a different build turns the
+// feature off instead of misreading memory.
+bool CheckReadyWindowLayout(void* registerWindow, void* windowProcBase,
+                            void* windowProc, void* cleanup) {
+    try {
+        return
+            // RegisterWindow: rect at +0xb8..+0xc4, the window's styles, band 2.
+            // It is short enough that nothing is set up after creating the
+            // window, which a ready window would miss.
+            FunctionContains(registerWindow, {"8b8bb8000000", "448b83bc000000",
+                "8b83c0000000", "8b93c4000000", "b980002008", "c744246002000000"}) &&
+            FunctionSize(registerWindow) <= 0x140 &&
+            // Window procedure base: stores and clears the handle at +0x8.
+            FunctionContains(windowProcBase, {"48895f08", "4883670800"}) &&
+            // Window procedure: WM_CREATE sets composition attribute 0xD; the
+            // function is too short to handle anything else itself.
+            FunctionContains(windowProc, {"4183f801", "48c74424200d000000"}) &&
+            [&] {
+                uintptr_t start = 0, end = 0;
+                return GetFunctionRange(windowProc, start, end) && end - start <= 0x90;
+            }() &&
+            // Cleanup: context at +0x48, id at +0xbc, windows at +0x50/+0x58,
+            // and it destroys each object's handle at +0x8.
+            FunctionContains(cleanup, {"488d7948", "3b90bc000000", "488b5e50",
+                "488b4658", "488b0b488b4908"});
+    } catch (...) {
+        return false;
+    }
+}
+
+// GPU wallpaper scaling needs, in Windows' code: the helper asks its factory
+// (+0x38, slot 0x48) for a custom-paint surface with flags 1, paints it (slot
+// 0x58) and, for swipes, clips it to its rectangle; the factory takes the size by value;
+// and the thumbnail scales its content by rectangle size / content size.
+void SetUpGpuWallpaperScaling(void* helper) {
+    g_twinui = LoadLibraryExW(L"twinui.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!g_twinui) {
+        Wh_Log(L"GPU wallpaper scaling: unavailable (twinui.dll %lu)", GetLastError());
+        return;
+    }
+    void *createCustomPaint = nullptr, *setRect = nullptr;
+    WindhawkUtils::SYMBOL_HOOK twinuiDllSymbolHooks[] = {
+        {{L"public: virtual long __cdecl CSwitchThumbnailFactory::CreateCustomPaintThumbnail(struct IDCompThumbnail *,struct tagSIZE,enum CustomPaintThumbnailFlags,struct _GUID const &,void * *)"},
+         &createCustomPaint, nullptr, true},
+        {{L"protected: virtual long __cdecl CDCompAbstractThumbnail::SetRect(struct tagRECT const &,enum DCompThumbnailAnimation,struct IUIAnimationStoryboardEventHandler2 *)"},
+         &setRect, nullptr, true},
+    };
+    if (!WindhawkUtils::HookSymbols(g_twinui, twinuiDllSymbolHooks,
+                                    ARRAYSIZE(twinuiDllSymbolHooks))) {
+        Wh_Log(L"GPU wallpaper scaling: symbols not found");
+    }
+    bool layoutOk = false;
+    try {
+        layoutOk = createCustomPaint && setRect &&
+            FunctionContains(helper, {"498b7e38488b07488b5848", "41b901000000",
+                                      "488b4058", "4183bee400000005"}) &&
+            CheckWallpaperDraw(g_twinuiPcShell, helper) &&
+            FunctionContains(createCustomPaint, {"458bf1488bda488bf1488b7d48"}) &&
+            FunctionContains(setRect, {"660f6e4618f30fe6c0f30fe6fff20f5ef8660f6e461c"});
+    } catch (...) {
+        layoutOk = false;
+    }
+    HMODULE gdi32 = GetModuleHandleW(L"gdi32.dll");
+    void* stretchBlt = gdi32 ? reinterpret_cast<void*>(GetProcAddress(gdi32, "StretchBlt")) : nullptr;
+    if (layoutOk && stretchBlt &&
+        Wh_SetFunctionHook(helper, reinterpret_cast<void*>(WallpaperHelperHook),
+                           reinterpret_cast<void**>(&g_wallpaperHelperOriginal)) &&
+        Wh_SetFunctionHook(createCustomPaint, reinterpret_cast<void*>(CreateCustomPaintHook),
+                           reinterpret_cast<void**>(&g_createCustomPaintOriginal)) &&
+        Wh_SetFunctionHook(stretchBlt, reinterpret_cast<void*>(StretchBltHook),
+                           reinterpret_cast<void**>(&g_stretchBltOriginal))) {
+        g_gpuWallpaperScalingSupported = true;
+    }
+    // A partial set of hooks stays harmless: each passes through on its own.
+    Wh_Log(L"GPU wallpaper scaling: %ls", g_gpuWallpaperScalingSupported ? L"available" :
+           layoutOk ? L"unavailable (hooks)" : L"unavailable (Windows code differs)");
+}
+
 void ResolveVirtualDesktopSymbols() {
     void* targetFunction = nullptr;
     void* backgroundFunction = nullptr;
-    // twinui.pcshell.dll
+    void *switchByHotkey = nullptr, *switchWithAnimation = nullptr,
+         *initializeContext = nullptr, *cleanup = nullptr, *registerWindow = nullptr,
+         *windowInitialize = nullptr, *windowProcBase = nullptr, *windowProc = nullptr;
+    // twinui.pcshell.dll. Every address is resolved first; hooks are set below,
+    // after the code checks.
     WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllSymbolHooks[] = {
         {
             {
@@ -1357,34 +1990,79 @@ void ResolveVirtualDesktopSymbols() {
             true,
         },
         {{L"private: long __cdecl CVirtualDesktopHotkeyHandler::InvokeSwitchDesktopWithAnimation(enum VirtualDesktopSwitchDirection)"},
-         &g_switchByHotkeyOriginal, SwitchByHotkeyHook, true},
+         &switchByHotkey, nullptr, true},
         {{L"public: virtual long __cdecl CVirtualDesktopManager::SwitchDesktopWithAnimation(struct IVirtualDesktop *)"},
-         &g_switchWithAnimationOriginal, SwitchWithAnimationHook, true},
+         &switchWithAnimation, nullptr, true},
         {{L"private: long __cdecl VirtualDesktopGestureHandler::InitializeContext(unsigned int)"},
-         &g_initializeGestureOriginal, InitializeGestureHook, true},
+         &initializeContext, nullptr, true},
         {{L"public: virtual void __cdecl VirtualDesktopGestureHandler::Cleanup(unsigned int)"},
-         &g_gestureCleanupOriginal, GestureCleanupHook, true},
+         &cleanup, nullptr, true},
+        {{L"protected: long __cdecl VirtualDesktopGestureWindow::RegisterWindow(unsigned short const *,unsigned short const *)"},
+         &registerWindow, nullptr, true},
+        {{L"public: long __cdecl VirtualDesktopGestureWindow::Initialize(unsigned long)"},
+         &windowInitialize, nullptr, true},
+        {{L"protected: static __int64 __cdecl CWRLImpWndProc<class VirtualDesktopGestureWindow>::s_WndProcBase(struct HWND__ *,unsigned int,unsigned __int64,__int64)"},
+         &windowProcBase, nullptr, true},
+        {{L"public: virtual __int64 __cdecl VirtualDesktopGestureWindow::v_WndProc(struct HWND__ *,unsigned int,unsigned __int64,__int64)"},
+         &windowProc, nullptr, true},
     };
 
     // Windhawk stores one symbol cache entry per module for the mod.
     if (!WindhawkUtils::HookSymbols(
             g_twinuiPcShell, twinuiPcshellDllSymbolHooks,
             ARRAYSIZE(twinuiPcshellDllSymbolHooks))) {
-        Wh_Log(L"Failed to resolve or hook one or more virtual desktop symbols");
+        Wh_Log(L"Failed to resolve one or more virtual desktop symbols");
     }
+
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    g_createWindowInBand = reinterpret_cast<CreateWindowInBandFunction>(
+        GetProcAddress(user32, "CreateWindowInBand"));
+    g_setWindowCompositionAttribute = reinterpret_cast<SetWindowCompositionAttributeFunction>(
+        GetProcAddress(user32, "SetWindowCompositionAttribute"));
+    const bool layoutOk = g_createWindowInBand && g_setWindowCompositionAttribute &&
+        windowInitialize && CheckReadyWindowLayout(registerWindow, windowProcBase,
+                                                   windowProc, cleanup);
+
+    auto hook = [](void* target, void* detour, void* original) {
+        auto** slot = static_cast<void**>(original);
+        if (!target || !Wh_SetFunctionHook(target, detour, slot)) *slot = nullptr;
+    };
+    hook(switchByHotkey, reinterpret_cast<void*>(SwitchByHotkeyHook), &g_switchByHotkeyOriginal);
+    hook(switchWithAnimation, reinterpret_cast<void*>(SwitchWithAnimationHook),
+         &g_switchWithAnimationOriginal);
+    hook(initializeContext, reinterpret_cast<void*>(InitializeGestureHook),
+         &g_initializeGestureOriginal);
+    hook(cleanup, reinterpret_cast<void*>(GestureCleanupHook), &g_gestureCleanupOriginal);
+    hook(registerWindow, reinterpret_cast<void*>(RegisterWindowHook), &g_registerWindowOriginal);
+    hook(windowInitialize, reinterpret_cast<void*>(WindowInitializeHook),
+         &g_windowInitializeOriginal);
+    // The ready window needs window creation, setup and both ends of a swipe.
+    g_readyWindowSupported = layoutOk && g_registerWindowOriginal &&
+        g_windowInitializeOriginal && g_gestureCleanupOriginal && g_initializeGestureOriginal;
+    Wh_Log(L"Ready swipe window: %ls", g_readyWindowSupported ? L"available" :
+           layoutOk ? L"unavailable (hooks)" : L"unavailable (Windows code differs)");
 
     if (!backgroundFunction ||
         !GetFunctionRange(backgroundFunction, g_backgroundFunctionStart,
                           g_backgroundFunctionEnd)) {
         g_backgroundFunctionStart = g_backgroundFunctionEnd = 0;
-        Wh_Log(L"Transition background helper unavailable; hidden window filter off");
+        Wh_Log(L"Desktop window search: unavailable (Windows code differs)");
     }
+    try {
+        g_desktopShortcutSupported = CheckDesktopWindowProperty(g_twinuiPcShell);
+    } catch (...) {
+        g_desktopShortcutSupported = false;
+    }
+    Wh_Log(L"Desktop window shortcut: %ls", g_desktopShortcutSupported ? L"available" :
+           L"unavailable (Windows code differs)");
 
     if (!targetFunction) {
         Wh_Log(L"Failed to resolve the virtual desktop wallpaper helper");
     } else if (!GetFunctionRange(targetFunction, g_targetFunctionStart,
                                  g_targetFunctionEnd)) {
         Wh_Log(L"Resolved an invalid virtual desktop helper range");
+    } else {
+        SetUpGpuWallpaperScaling(targetFunction);
     }
 }
 
@@ -1398,7 +2076,100 @@ bool HookHiddenWindowFilter() {
         Wh_SetFunctionHook(enumWindows, reinterpret_cast<void*>(EnumWindowsHook),
                            reinterpret_cast<void**>(&g_enumWindowsOriginal));
     if (!hooked) g_enumWindowsOriginal = nullptr;
-    Wh_Log(L"Hidden window filter hook: %ls", hooked ? L"installed" : L"unavailable");
+    Wh_Log(L"Desktop window search hook: %ls", hooked ? L"installed" : L"unavailable");
+    return hooked;
+}
+
+// Wallpaper file lookup. On every swipe, Windows' wallpaper helper turns the
+// wallpaper's path into a Shell item, which is comparatively slow. The item only
+// names the file, so the result is kept per path and file version and the same
+// item is handed out again. Only calls from that helper are affected.
+using ParseNameFunction = HRESULT(WINAPI*)(PCWSTR, IBindCtx*, REFIID, void**);
+ParseNameFunction g_parseNameOriginal = nullptr;
+struct ParsedItem {
+    std::wstring path;
+    FileStamp stamp;
+    IShellItem* item{};
+};
+std::array<ParsedItem, 8> g_parsedItems;  // ring; guarded by g_parsedLock
+size_t g_parsedNext = 0;
+SRWLOCK g_parsedLock = SRWLOCK_INIT;
+
+__attribute__((noinline))
+HRESULT WINAPI ParseNameHook(PCWSTR name, IBindCtx* bindContext, REFIID riid,
+                             void** result) {
+    const uintptr_t caller =
+        reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    if (caller < g_targetFunctionStart || caller >= g_targetFunctionEnd ||
+        g_stopping || !name || !result) {
+        return g_parseNameOriginal(name, bindContext, riid, result);
+    }
+    std::wstring path;
+    FileStamp stamp{};
+    try {
+        path = name;
+    } catch (...) {
+        return g_parseNameOriginal(name, bindContext, riid, result);
+    }
+    if (!ReadFileStamp(path, stamp)) return g_parseNameOriginal(name, bindContext, riid, result);
+
+    IShellItem* known = nullptr;
+    AcquireSRWLockShared(&g_parsedLock);
+    for (const auto& entry : g_parsedItems) {
+        if (entry.item && entry.stamp == stamp && _wcsicmp(entry.path.c_str(), name) == 0) {
+            known = entry.item;
+            known->AddRef();
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&g_parsedLock);
+    if (known) {
+        const HRESULT hr = known->QueryInterface(riid, result);
+        known->Release();
+        if (SUCCEEDED(hr)) return hr;
+    }
+
+    const HRESULT hr = g_parseNameOriginal(name, bindContext, riid, result);
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(hr) && *result &&
+        SUCCEEDED(static_cast<IUnknown*>(*result)->QueryInterface(IID_PPV_ARGS(&item)))) {
+        IShellItem* old = nullptr;
+        AcquireSRWLockExclusive(&g_parsedLock);
+        size_t slot = g_parsedNext;
+        for (size_t i = 0; i < g_parsedItems.size(); ++i) {
+            if (g_parsedItems[i].item && _wcsicmp(g_parsedItems[i].path.c_str(), name) == 0) {
+                slot = i;  // a new version of a known file replaces its entry
+                break;
+            }
+        }
+        if (slot == g_parsedNext) g_parsedNext = (g_parsedNext + 1) % g_parsedItems.size();
+        old = g_parsedItems[slot].item;
+        g_parsedItems[slot].path.swap(path);  // never allocates
+        g_parsedItems[slot].stamp = stamp;
+        g_parsedItems[slot].item = item;
+        ReleaseSRWLockExclusive(&g_parsedLock);
+        if (old) old->Release();
+    }
+    return hr;
+}
+
+void ClearParsedItems() {
+    for (auto& entry : g_parsedItems) {
+        if (entry.item) entry.item->Release();
+        entry = ParsedItem{};
+    }
+}
+
+bool HookParseName() {
+    if (!g_targetFunctionStart) return false;
+    HMODULE storage = GetModuleHandleW(L"windows.storage.dll");
+    void* parseName = storage ?
+        reinterpret_cast<void*>(GetProcAddress(storage, "SHCreateItemFromParsingName")) : nullptr;
+    const bool hooked = parseName &&
+        Wh_SetFunctionHook(parseName, reinterpret_cast<void*>(ParseNameHook),
+                           reinterpret_cast<void**>(&g_parseNameOriginal));
+    if (!hooked) g_parseNameOriginal = nullptr;
+    Wh_Log(L"Wallpaper file lookup hook: %ls", hooked ? L"installed" : L"unavailable");
     return hooked;
 }
 
@@ -1480,6 +2251,11 @@ void ReleaseModuleReferences() {
         FreeLibrary(g_twinuiPcShell);
         g_twinuiPcShell = nullptr;
     }
+
+    if (g_twinui) {
+        FreeLibrary(g_twinui);
+        g_twinui = nullptr;
+    }
 }
 
 
@@ -1499,11 +2275,12 @@ BOOL Wh_ModInit() {
     ResolveVirtualDesktopSymbols();
     const bool thumbnailHookInstalled = g_targetFunctionStart && HookThumbnailCache();
     const bool filterHookInstalled = HookHiddenWindowFilter();
+    const bool parseHookInstalled = HookParseName();
     Wh_Log(L"Transition hooks: keyboard=%d animated=%d gesture=%d gesture-end=%d",
            g_switchByHotkeyOriginal != nullptr, g_switchWithAnimationOriginal != nullptr,
            g_initializeGestureOriginal != nullptr, g_gestureCleanupOriginal != nullptr);
     if (!thumbnailHookInstalled) {
-        if (filterHookInstalled || g_switchByHotkeyOriginal ||
+        if (filterHookInstalled || parseHookInstalled || g_switchByHotkeyOriginal ||
             g_switchWithAnimationOriginal || g_initializeGestureOriginal) {
             return TRUE;
         }
@@ -1514,15 +2291,17 @@ BOOL Wh_ModInit() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_workEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_stopEvent || !g_workEvent)
-        Wh_Log(L"Background events unavailable; using the size fix only");
+        Wh_Log(L"Wallpapers won't be prepared ahead: event creation failed");
     return TRUE;
 }
 
 // Start only after Windhawk has applied the hook and its trampoline is ready.
 void Wh_ModAfterInit() {
+    if (g_enumWindowsOriginal && g_fasterSwipeStart) ScanDesktopWindows();
     if (!g_getThumbnailOriginal || !g_stopEvent || !g_workEvent) return;
     g_worker = CreateThread(nullptr, 0, CacheWorker, nullptr, 0, nullptr);
-    if (!g_worker) Wh_Log(L"Cache worker creation failed: %lu", GetLastError());
+    if (!g_worker) Wh_Log(L"Wallpapers won't be prepared ahead: thread creation failed: %lu",
+                          GetLastError());
 }
 
 void Wh_ModSettingsChanged() {
@@ -1538,15 +2317,14 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
+    // Hooks are gone, so no window is handed out any more.
+    CloseFreeReadyWindows();
     ClearCache();
+    ClearParsedItems();
     if (g_worker) CloseHandle(g_worker);
     if (g_workEvent) CloseHandle(g_workEvent);
     if (g_stopEvent) CloseHandle(g_stopEvent);
     g_worker = g_workEvent = g_stopEvent = nullptr;
-    Wh_Log(L"Cache totals: hits=%llu (ready copy %llu) misses=%llu prepared=%llu",
-               g_hits.load(), g_spareHits.load(), g_misses.load(), g_prepared.load());
-    Wh_Log(L"Hidden window filter totals: walks=%llu skipped=%llu",
-           g_windowWalks.load(), g_windowsSkipped.load());
     ReleaseModuleReferences();
 }
 
