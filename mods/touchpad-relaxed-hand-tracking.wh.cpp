@@ -2,7 +2,7 @@
 // @id              touchpad-relaxed-hand-tracking
 // @name            Touchpad Relaxed Hand Tracking
 // @description     Enables 5-2 fingers mouse pointer tracking for improved hand ergonomics (admin windows need Windhawk 2)
-// @version         1.2.0
+// @version         1.2.2
 // @author          3DDinosaur
 // @github          https://github.com/3DDinosaur
 // @include         windhawk.exe
@@ -20,33 +20,31 @@ Move the pointer with more fingers resting on a precision touchpad, as if glidin
 
 ## How it works
 
-- **Trigger:** with 5, down to 2 fingers touching the pad. When only 1, Windows takes control. To avoid lag, activation has to be inclusive, where 4 contacts (even if deactivated) contains 3 and 2, and those will be triggered when enabled. 
+- **Trigger:** with 5, down to 2 fingers touching the pad. When only 1, Windows takes control. To avoid lag, activation has to be inclusive, where 4 contacts (even if disabled) contains 3 and 2, and those will be triggered when enabled. 
 - **Disarm:** after all fingers leave the touchpad. Lifting some keeps the tracking going.
 - **Movement:** each finger influences as much as it moves. Resting fingers fade and don't fight the others. The thumb is completely ignored (unless it is the only touching, when Windows takes control). With one or two fingers moving, the lower speed multiplier applies; with more moving together, the higher one.
 - **Click:** you only need to lift the tapping finger(s). Same as native - finger(s) (double) tap to (double) click, tap-hold to drag, tap-tap-hold to drag-select text by words, etc. **A hold lasts until another tap or the whole hand leaves the pad**. Excludes the thumb.
-- **Scrolling:** Windows touchpad scroll is ignored during more-fingers actions. You can 2-finger tap-slide to scroll while having other fingers on the pad. They will "hold" the scrolling operation until you lift all from the pad. Same in substitution for the system's, when 2-finger tracking is enabled. **Windows' scroll and mod's tracking both get activated if you start with 2 and rest more fingers on the touchpad.** Ideally you'll leave Windows' 2-finger scroll for the mod's. Pressing the **Scroll output switch hotkey** during the action swaps the output type, as the mod can't scroll hybridly like Windows does. Your last choice in each program is remembered, so the next scroll there already starts with it.
+- **Scrolling:** Windows touchpad scroll is ignored during more-fingers actions. **2-finger tap-slide to scroll** in this case. Keep scrolling with 2-finger slides by not lifting all fingers (thumb) from the pad. Same in substitution for the system's when 2-finger tracking is enabled. **Windows' scroll and mod's tracking both get activated if you start with 2 and rest more fingers on the touchpad.** Ideally you'll leave Windows' 2-finger scroll for the mod's. Pressing the **Scroll output switch hotkey** during the action swaps the output type, as the mod can't scroll hybridly like Windows does. Your last choice in each program is remembered, so the next scroll there already starts with it.
 
 ## The thumb
 
-It only adds to start tracking and for the speed multiplier: **never moves the pointer or clicks with more fingers touching the pad.** Alone, Windows takes control. Touchpads read a resting thumb poorly (it slides at its own angle and is often split in two touches), so leaving it out keeps the movement steady. It's recognized by where it lands: the farthest point inside the hand (set by the **Hand** option) on the lower third of the pad or, with five contacts down, always the farthest inside.
+It only adds to start tracking and for the speed multiplier: **never moves the pointer or clicks with more fingers touching the pad.** Alone, Windows takes control. Touchpads read a resting thumb poorly (it slides at its own angle and is often split in two touches), so leaving it out keeps the movement steady.   It's recognized by where it lands: the farthest point inside the hand (set by the **Hand** option) on the lower third of the pad or, with five contacts down, always the farthest inside. Prefer fast movements and sudden direction changes with only the opposing fingers.
 
 ## 4 and 3 finger tracking
 
-The options to start with four or three fingers conflict with the respective Windows swipes. **Disable them in Settings → Bluetooth & devices → Touchpad → Four-finger gestures (or Three) → Swipes: Nothing**. Otherwise Windows simultaneously triggers the swipe. Four and three-finger taps can keep their actions. If the Three Finger Drag mod is installed and set to the same finger count, both mods respond to the same swipe, so give them different counts.
+The options to start with four or three fingers conflict with the respective Windows swipes. **Disable them in Settings → Bluetooth & devices → Touchpad → Four-finger gestures (or Three) → Swipes: Nothing**. Otherwise Windows simultaneously triggers the swipe. Four and three-finger taps can keep their actions. If [Three Finger Drag](https://windhawk.net/mods/three-finger-drag) is installed, both mods will also respond.
 
 ## 2-finger tracking
 
-When active, two fingers do everything: glide, right click (tap) and scroll (tap-slide). Windows' own two-finger gestures have to be disabled in **Settings → Bluetooth & devices → Touchpad**: uncheck **Scroll & zoom → Drag two fingers to scroll** and **Taps → Tap with two fingers to right-click**. Otherwise both commands respond. On Windhawk 1.x, with two-finger tracking active, programs running as administrator get no two-finger scroll at all, since Windows' will be disabled and the mod can't reach them.
+When active, two fingers do everything: track, right click (tap) and scroll (tap-slide). Windows' own two-finger gestures have to be disabled in **Settings → Bluetooth & devices → Touchpad**: uncheck **Scroll & zoom → Drag two fingers to scroll** and **Taps → Tap with two fingers to right-click**. Otherwise both commands respond. On Windhawk 1.x, with two-finger tracking active, programs running as administrator get no two-finger scroll at all, since Windows' will be disabled and the mod can't reach them.
 
 ## Speed
 
-The mod learns the touchpad's native speed and acceleration by watching ordinary one-finger use: for each range of finger speed, it compares how far the finger moved with how far Windows moved the pointer. The glide reproduces that curve, and the multipliers apply on top of it: **1.0 is the same as native**, 1.5 is 50% faster. When the touchpad speed is changed in Windows settings, the curve adjusts with use.
-
-Right after installing, before anything is learned, the glide uses a default speed. Using the touchpad normally for a few minutes, with slow and fast movements, is enough for it to learn.
+Right after installing, more-fingers tracking uses a default internal curve. The mod learns the touchpad's native speed and acceleration by watching some ordinary one-finger use, and reproduces its curve. When touchpad speed is modified in Windows settings, the curve adjusts with use. Multipliers for tracking with more and less fingers can be applied. **Prefer reaching with 5-3 fingers faster speed, and adjust/click/select with precise 2-1 fingers slower speed.**
 
 ## Diagnostics overlay
 
-Off by default. Set a **Diagnostics overlay hotkey** to open a window that shows how the mod reads each finger: green steers the pointer (bigger, more weight), gray rests, dark gray is the thumb, yellow may still tap, blue scrolls, orange holds, and a red ring is a palm. Dotted lines separate the pad's safety edge band and thumb zone, both for filtering and increased precision.
+Set a **Diagnostics overlay hotkey** to open a window that shows how the mod reads each finger: green steers the pointer (bigger, more weight), gray rests, dark gray is the thumb, yellow may still tap, blue scrolls, orange holds, and a red ring is a palm. Dotted lines separate the pad's safety edge band and thumb zone, both for filtering and increased precision.
 
 ## Limitations
 
@@ -57,7 +55,7 @@ Off by default. Set a **Diagnostics overlay hotkey** to open a window that shows
 
 ## Credits
 
-Reading the touchpad follows the approach of the [Three Finger Drag](https://windhawk.net/mods/three-finger-drag) mod by RodrigoThomazi, under the GPL v3.
+Reading the touchpad follows the approach of [Three Finger Drag](https://windhawk.net/mods/three-finger-drag) mod by RodrigoThomazi, under the GPL v3.
 */
 // ==/WindhawkModReadme==
 
@@ -65,13 +63,13 @@ Reading the touchpad follows the approach of the [Three Finger Drag](https://win
 /*
 - hand: right
   $name: Hand
-  $description: The hand on the touchpad. Helps filter out the thumb's contrary movements.
+  $description: The hand on the touchpad. Helps identify the thumb to filter out its contrary movements. 
   $options:
   - right: Right
   - left: Left
 - tapToClick: high
   $name: Tap sensitivity
-  $description: Tapping with one or two fingers while others rest (three and four-finger taps belong to Windows settings). Low ignores more accidental touches, but needs firmer taps; High is the opposite.
+  $description: Tapping with one or two fingers while others rest (three and four-finger taps belong to Windows settings). Low ignores more accidental touches, but requires firmer taps; High is the opposite.
   $options:
   - "off": "Off"
   - low: Low
@@ -80,12 +78,12 @@ Reading the touchpad follows the approach of the [Three Finger Drag](https://win
 - tapFeedback: false
   $name: Tap and hold feedback
   $description: A small dot briefly appears beside the pointer when taps and holds are captured, since there's no button feedback.
-- multiplierMore: "1.5"
-  $name: 5-3 fingers speed multiplier
-  $description: When more fingers are gliding and you'd need room to travel. 1.0 is the system's touchpad speed and acceleration, 1.5 is 50% faster.
+- multiplierMore: "2.0"
+  $name: 5-3 fingers moving speed multiplier
+  $description: When more fingers move and you'd need room to travel. 1.0 is the system's touchpad speed and acceleration, 1.5 is 50% faster.
 - multiplierLess: "1.0"
-  $name: 2-1 fingers speed multiplier
-  $description: When fewer fingers move or touch-glide the pad. 1.0 is native.
+  $name: 2-1 fingers moving speed multiplier
+  $description: When fewer fingers move, even with more touching the pad. 1.0 is native.
 - armFive: true
   $name: 5-finger tracking
   $description: The mod takes over with five contacts, thumb included. Off, it only starts with the counts enabled below.
@@ -97,7 +95,7 @@ Reading the touchpad follows the approach of the [Three Finger Drag](https://win
   $description: You have to disable the three-finger swipes in Windows touchpad settings, otherwise it also responds.
 - armTwo: false
   $name: 2+ finger tracking
-  $description: You have to disable "Drag two fingers to scroll" and "Tap with two fingers to right-click" in Windows touchpad settings. TAP to RIGHT CLICK, TAP-SLIDE to SCROLL. For better control, you can stay in the scroll operation by having other finger(s) (thumb) down while two slide.
+  $description: You have to disable "Drag two fingers to scroll" and "Tap with two fingers to right-click" in Windows touchpad settings. TAP to RIGHT CLICK, TAP-SLIDE to SCROLL. Keep scrolling with 2-finger slides by not lifting all finger(s) (thumb) from the pad, and still track and click with other finger counts.
 - scrollReverse: false
   $name: Reverse scroll direction
   $description: Off, page follows the fingers, like Windows default.
@@ -160,6 +158,9 @@ constexpr int kFingers = 5;
 // one stays, so that the multiplier doesn't flap.
 constexpr double kHandMovers = 2.7;
 constexpr double kFewMovers = 2.3;
+// The lower multiplier only takes over after the count stays under kFewMovers this long of movement: the fingers
+// don't stop or start together, and their dip at every stop and start dropped the hand to the lower multiplier.
+constexpr DWORD kFewHoldMs = 100;
 // A scroll's movement is judged over kSpeedWindowSec, like the glide's: under this, it's the resting fingers'
 // jitter, which goes back and forth and cancels out. Judged frame by frame, slow scrolling, which comes as one
 // unit of the pad every few frames, was all dropped as jitter: nothing moved, then it jumped.
@@ -181,6 +182,15 @@ constexpr double kFastFrameUnits = 3;
 // that a hand at rest weighs its fingers alike.
 constexpr double kWeightWindowSec = 0.1;
 constexpr double kWeightFloorUnits = 0.5;
+// A finger shaking while the others rest stops steering: kShakeTurns reversals of its direction (steps of at
+// least kShakeStepMm) within kShakeWindowMs, with every other finger under kShakeStillMm over kWeightWindowSec. It
+// steers again once kShakeReleaseMm away from where it was stopped: moving on, alone or with the hand. A light
+// finger, resting while another crosses the pad's edge, is read trembling, and moved the pointer of a resting hand.
+constexpr int kShakeTurns = 3;
+constexpr double kShakeStepMm = 0.0;
+constexpr DWORD kShakeWindowMs = 250;
+constexpr double kShakeStillMm = 0.5;
+constexpr double kShakeReleaseMm = 3.0;
 // The speed multiplier is only chosen again when some finger went this far over kWeightWindowSec.
 constexpr double kMoversMinMm = 0.5;
 // The hand's creep after a stop (2–4 mm/s) isn't hand travel: under this, taps still see the hand as still.
@@ -218,7 +228,7 @@ constexpr double kThumbBelowMm = 15.0;
 // taken for the thumb: a contact landing within kReturnMs and kReturnMm of where one left is that finger back,
 // and keeps what it was.
 constexpr DWORD kReturnMs = 250;
-constexpr double kReturnMm = 15.0;
+constexpr double kReturnMm = 5.0;
 // A thumb lying flat can be reported as two contacts: one landing this close to the thumb, and closer to it than
 // to any finger, is part of it, above the zone too: its tip half lies there, and at half this distance it became
 // a finger which steered at the glide's start. That part comes and goes as the thumb rolls: it doesn't tap, and
@@ -250,6 +260,10 @@ constexpr double kHoldNearMm = 12.0;
 // A finger at the edge of the pad slips off it and back, and the touchpad reports a new contact each time, which
 // tapped: contacts landing this close to the edge never tap, pair or start a hold.
 constexpr double kEdgeMm = 5.0;
+// Touchpads commonly report five contacts at most: with five down and the thumb split in two, the pad takes turns
+// among them, and resting fingers vanished and came back as new contacts, which tapped. With five contacts down and
+// the thumb among them, a contact landing within this long of one vanishing is that swap: it lands as a flicker.
+constexpr DWORD kSwapMs = 100;
 // The first tap of a hold is judged looser than a click: a finger which came down after the start and lifted
 // within these, even if it didn't click, starts a hold when it comes back. A click needs the stricter profile, a
 // tap-and-hold only needs its return.
@@ -303,6 +317,13 @@ constexpr DWORD kTouchStillMs = 100;
 // The two-finger scroll follows the pair of fingers closest together, at most this far apart: a resting thumb
 // is alone, and stays out.
 constexpr double kScrollPairMm = 40.0;
+// In a scroll, only two fingers sliding scroll: a third going at least kScrollShare of the second farthest over
+// kWeightWindowSec is the hand moving, which moves the pointer, as one finger sliding alone does; resting fingers
+// hold the scroll. Judged against the others, not against a distance: at the start of a move, the pair crossed a
+// fixed distance first and scrolled the page a little. The hand moving stays so until the fingers rest, under
+// kScrollRestMm.
+constexpr double kScrollShare = 0.5;
+constexpr double kScrollRestMm = 0.3;
 
 constexpr TapProfile kTapProfiles[] = {
     {false, 0, 0, 0, 0, 0},          // off
@@ -336,7 +357,7 @@ constexpr double kPinchMm = 0.2;
 // Frames processed back to back would give a near-zero interval and spike the measured speed.
 constexpr double kMinFrameSec = 0.005;
 
-std::atomic<double> g_multMore{1.5};
+std::atomic<double> g_multMore{2.0};
 std::atomic<DWORD> g_lastReportTick;
 std::atomic<DWORD> g_pinchTick;
 std::atomic<double> g_multLess{1.0};
@@ -447,12 +468,20 @@ std::vector<Contact> g_frame;
 ULONG g_frameExpected;
 bool g_seenConfidence;
 
+struct Shake {
+    double dx = 0, dy = 0;    // its last step, mm
+    std::deque<DWORD> turns;  // when its direction reversed
+    bool stopped = false;     // it doesn't steer, see kShakeTurns
+    double x = 0, y = 0;      // where it was stopped, mm
+};
+
 struct {
     bool armed;
     DWORD armTime;
     bool anchorValid;
     std::unordered_map<ULONG, std::pair<double, double>> last;  // id -> previous position, mm
     bool fewMoving;  // the lower speed multiplier applies
+    DWORD fewSince;  // when the movers count went under kFewMovers, 0 while it isn't
     double accX, accY;
     std::unordered_map<ULONG, Track> tracks;
     bool recentClick;
@@ -473,12 +502,15 @@ struct {
     bool tapDown;        // a first tap's button is down, its release waiting for a possible hold
     int lastHand;  // contacts down which aren't the thumb
     DWORD countChangeTime;
+    DWORD lossTime;  // when a contact last vanished, see kSwapMs
     std::vector<ULONG> refIds;  // the fingers which move the pointer
     std::unordered_map<ULONG, std::deque<TrailPoint>> trails;  // every finger's last kWeightWindowSec
+    std::unordered_map<ULONG, Shake> shakes;  // see kShakeTurns
     std::deque<Step> steps;                                    // the glide's last frames, newest last
     double travel;       // mm the glide moved, cumulative; creeping under kTravelSpeed doesn't count
     bool pairScroll;     // two fingers came back after a two-finger tap and scroll while they stay
-    bool scrollSession;  // a scroll happened in this touch: until the pad empties, no taps, two fingers scroll
+    bool scrollSession;  // a scroll happened in this touch: until the pad empties, two fingers landing scroll
+    bool scrollHand;     // in a scroll, the hand is moving: the pointer moves, not the scroll (see kScrollShare)
     ULONG scrollA, scrollB;
     std::unordered_map<ULONG, std::pair<double, double>> scrollLast;
     double scrollTime;
@@ -601,7 +633,7 @@ bool ParseHotkey(PCWSTR text, UINT& mods, UINT& key) {
 }
 
 void LoadSettings() {
-    g_multMore = ReadMultiplier(L"multiplierMore", 1.5);
+    g_multMore = ReadMultiplier(L"multiplierMore", 2.0);
     g_multLess = ReadMultiplier(L"multiplierLess", 1.0);
     g_armTwo = Wh_GetIntSetting(L"armTwo");
     UINT mods = 0;
@@ -958,6 +990,7 @@ void EndGlide() {
     }
     g_state.pairScroll = false;
     g_state.scrollSession = false;
+    g_state.scrollHand = false;
     RememberScrollOutput(g_switchLatched);
     g_switchLatched = false;
     g_switchWasHeld = true;
@@ -965,6 +998,7 @@ void EndGlide() {
     g_travelLog.clear();
     g_state.refIds.clear();
     g_state.trails.clear();
+    g_state.shakes.clear();
     g_state.steps.clear();
     g_state.confDropped.clear();
     if (g_state.armed) {
@@ -2113,7 +2147,7 @@ void TwoFingerTap(DWORD now) {
     SetTimer(g_hWnd, kTwoTapTimerId, kTwoTapWaitMs, nullptr);
 }
 
-// Windows doesn't recognize taps with other fingers resting; here, while gliding, they work as on the touchpad
+// Windows doesn't recognize taps with more than one finger resting; here, while gliding, they work as on the touchpad
 // alone: one finger taps (any number of times) and taps and holds, two fingers right click and tap-slide to
 // scroll. The fingers which started the glide never tap, and nothing taps while the hand moves.
 void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<const Contact*>& tips, DWORD now,
@@ -2138,14 +2172,15 @@ void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<
         }
         Track t = it->second;
         it = g_state.tracks.erase(it);
+        g_state.lossTime = now;
         // The thumb is dead to taps: it lifting sends no owed click early and isn't a resting finger rising.
         if (t.thumb) {
             continue;
         }
+        // The pair goes on as a two-finger tap's: lifted as a tap would, without scrolling, it right clicks.
         if (g_state.pairScroll && (id == g_state.scrollA || id == g_state.scrollB)) {
             g_state.pairScroll = false;
             StartInertia();
-            continue;
         }
         // The button stays down until the whole hand leaves: the finger which started the hold can lift while
         // others keep dragging.
@@ -2181,6 +2216,10 @@ void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<
         } else if (isTap && g_state.holding) {
             ReleaseHold();
             released = true;
+        } else if (isTap && fingers.size() < 2) {
+            // With at most one other finger on the pad, resting, Windows sees a one-finger tap and clicks it itself
+            // (palms aside): the mod's click made it a double click. With two or more resting, it's the mod's.
+            FirePendingDouble(now);
         } else if (isTap) {
             FirePendingDouble(now);
             if (!(t.afterClick && OweClick(now))) {
@@ -2195,7 +2234,8 @@ void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<
         } else {
             FirePendingDouble(now);
         }
-        if (!released && !t.pressed && !t.noTap && touching > 0 && tap.on && g_state.armed &&
+        // With at most one other finger down, taps and holds are Windows' (see the one-finger tap above).
+        if (!released && !t.pressed && !t.noTap && touching > 0 && tap.on && g_state.armed && fingers.size() >= 2 &&
             (LONG)(t.born - g_state.armTime) >= (LONG)tap.settleMs && now - t.born >= tap.minMs &&
             now - t.born <= kHoldTapMaxMs && t.maxDist <= kHoldTapMaxMm && HandStill(t)) {
             g_state.looseTapTime = now;
@@ -2235,12 +2275,15 @@ void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<
             // A flicker is a contact back where one just left, not any contact leaving anywhere on the pad: a thumb
             // slipping off the edge or losing its Confidence made the fingers' taps fail.
             auto back = g_state.backAfter.find(c->id);
-            bool flicker = back != g_state.backAfter.end() && back->second <= tap.flickerMs;
+            bool swap = touching >= kFingers && now - g_state.lossTime <= kSwapMs &&
+                        std::any_of(tips.begin(), tips.end(), [](const Contact* o) { return IsThumb(o->id); });
+            bool flicker = (back != g_state.backAfter.end() && back->second <= tap.flickerMs) || swap;
             t.thumb = IsThumb(c->id);
             // The thumb, a flicker and a contact at the edge land on their own: they neither pair with a finger
             // landing at the same time nor cancel its tap, as the hand coming down does.
             bool apart = t.thumb || flicker || edge;
-            t.noTap = !tap.on || !still || !settled || flicker || g_state.scrollSession || edge || IsThumbPart(c->id);
+            // In a scroll, only two fingers sliding scroll (see kScrollShare): one finger taps and holds, as outside.
+            t.noTap = !tap.on || !still || !settled || flicker || edge || IsThumbPart(c->id);
             t.pairable = tap.on && g_state.armed && still && settled && !g_state.pairScroll && !apart;
 
             bool paired = false;
@@ -2251,20 +2294,18 @@ void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<
                     o.holdCandidate = false;
                     if (g_state.scrollSession || (g_two.tapPending && now - g_two.tapTime <= kTwoTapWaitMs)) {
                         // Two fingers back right after a two-finger tap, or anytime within a scroll: a scroll,
-                        // while both stay.
+                        // while both stay. Still partners: lifting as a tap, without scrolling, is a two-finger
+                        // tap, and a right click in a scroll.
                         g_two.tapPending = false;
                         KillTimer(g_hWnd, kTwoTapTimerId);
                         if (!g_two.scrolling) {
                             StartPairScroll(other->first, c->id);
                         }
-                        t.noTap = true;
-                        o.noTap = true;
-                    } else {
-                        t.partner = other->first;
-                        o.partner = c->id;
-                        t.noTap = false;
-                        o.noTap = false;
                     }
+                    t.partner = other->first;
+                    o.partner = c->id;
+                    t.noTap = false;
+                    o.noTap = false;
                     paired = true;
                 } else {
                     t.noTap = true;
@@ -2282,8 +2323,8 @@ void UpdateTracks(const std::vector<const Contact*>& fingers, const std::vector<
             }
 
             // The tap finger coming back is no flicker nor hand settling: it's another tap, or a hold.
-            if (!paired && !edge && !g_state.holding && !g_state.scrollSession && tap.on && g_state.armed && still &&
-                !flicker) {
+            if (!paired && !edge && !g_state.holding && tap.on && g_state.armed && still && !flicker &&
+                fingers.size() >= 3) {
                 double fromTap = std::hypot(c->x - g_state.lastTapX, c->y - g_state.lastTapY);
                 if (g_state.tapDown && fromTap <= kHoldNearMm) {
                     // Back while the first tap's button is still down: the same press goes on. Lifting completes
@@ -3305,6 +3346,7 @@ void ProcessFrame() {
         g_state.armed = true;
         g_state.armTime = now;
         g_state.fewMoving = count <= 2;
+        g_state.fewSince = 0;
         SetWheelBlock(true);
         SetTimer(g_hWnd, kStaleTimerId, kStaleFrameMs, nullptr);
         Wh_Log(L"Glide started");
@@ -3317,6 +3359,10 @@ void ProcessFrame() {
 
     // A finger which just came down stays out until it can't be a tap anymore, otherwise the tap itself would
     // drag the pointer and the click would miss its target.
+    double pairX = 0;
+    double pairY = 0;
+    double pairDt = 0;
+    bool pairMoved = false;
     if (g_state.pairScroll) {
         double sx = 0;
         double sy = 0;
@@ -3337,10 +3383,12 @@ void ProcessFrame() {
             }
             g_state.scrollLast[c->id] = {c->x, c->y};
         }
-        double st = t - g_state.scrollTime;
+        pairDt = t - g_state.scrollTime;
         g_state.scrollTime = t;
         if (n) {
-            Scroll(sx / n, sy / n, st);
+            pairX = sx / n;
+            pairY = sy / n;
+            pairMoved = true;
         }
     }
 
@@ -3362,14 +3410,23 @@ void ProcessFrame() {
         }
     }
 
-    // How far each finger went over kWeightWindowSec, for the multiplier and for its weight.
+    // How far each finger went over kWeightWindowSec, for the multiplier and for its weight, and the scrolling
+    // pair's too, for kScrollShare.
+    std::vector<const Contact*> traced = used;
+    if (g_state.pairScroll) {
+        for (const Contact* c : fingers) {
+            if (c->id == g_state.scrollA || c->id == g_state.scrollB) {
+                traced.push_back(c);
+            }
+        }
+    }
     for (auto it = g_state.trails.begin(); it != g_state.trails.end();) {
         ULONG id = it->first;
-        bool present = std::any_of(used.begin(), used.end(), [id](const Contact* c) { return c->id == id; });
+        bool present = std::any_of(traced.begin(), traced.end(), [id](const Contact* c) { return c->id == id; });
         it = present ? std::next(it) : g_state.trails.erase(it);
     }
     std::unordered_map<ULONG, double> reach;
-    for (const Contact* c : used) {
+    for (const Contact* c : traced) {
         auto& trail = g_state.trails[c->id];
         if (!trail.empty() && std::hypot(c->x - trail.back().x, c->y - trail.back().y) > kJumpMm) {
             trail.clear();
@@ -3379,6 +3436,51 @@ void ProcessFrame() {
             trail.pop_front();
         }
         reach[c->id] = std::hypot(c->x - trail.front().x, c->y - trail.front().y);
+    }
+
+    // See kShakeTurns.
+    for (auto it = g_state.shakes.begin(); it != g_state.shakes.end();) {
+        ULONG id = it->first;
+        bool present = std::any_of(traced.begin(), traced.end(), [id](const Contact* c) { return c->id == id; });
+        it = present ? std::next(it) : g_state.shakes.erase(it);
+    }
+    for (const Contact* c : traced) {
+        if (IsThumb(c->id)) {
+            continue;
+        }
+        auto& trail = g_state.trails[c->id];
+        Shake& shake = g_state.shakes[c->id];
+        if (shake.stopped) {
+            if (std::hypot(c->x - shake.x, c->y - shake.y) >= kShakeReleaseMm) {
+                shake = Shake{};
+            }
+            continue;
+        }
+        if (trail.size() < 2) {
+            continue;
+        }
+        double sx = c->x - trail[trail.size() - 2].x;
+        double sy = c->y - trail[trail.size() - 2].y;
+        if (std::hypot(sx, sy) < kShakeStepMm) {
+            continue;
+        }
+        if (sx * shake.dx + sy * shake.dy < 0) {
+            shake.turns.push_back(now);
+        }
+        shake.dx = sx;
+        shake.dy = sy;
+        while (!shake.turns.empty() && now - shake.turns.front() > kShakeWindowMs) {
+            shake.turns.pop_front();
+        }
+        bool othersStill = std::all_of(traced.begin(), traced.end(), [&](const Contact* o) {
+            return o == c || IsThumb(o->id) || reach[o->id] < kShakeStillMm;
+        });
+        if ((int)shake.turns.size() >= kShakeTurns && othersStill) {
+            shake.stopped = true;
+            shake.x = c->x;
+            shake.y = c->y;
+            shake.turns.clear();
+        }
     }
 
     // The speed multiplier counts the fingers moving, the ones which joined later too: only the pointer's
@@ -3413,11 +3515,61 @@ void ProcessFrame() {
         if (g_vizOn) {
             g_viz.movers = movers;
         }
-        if (movers >= kHandMovers) {
-            g_state.fewMoving = false;
-        } else if (movers <= kFewMovers) {
-            g_state.fewMoving = true;
+        if (movers <= kFewMovers) {
+            if (!g_state.fewSince) {
+                g_state.fewSince = now | 1;
+            }
+            // Signed: with now even, fewSince is now + 1, one ms ahead.
+            if ((LONG)(now - g_state.fewSince) >= (LONG)kFewHoldMs) {
+                g_state.fewMoving = true;
+            }
+        } else {
+            g_state.fewSince = 0;
+            if (movers >= kHandMovers) {
+                g_state.fewMoving = false;
+            }
         }
+    } else {
+        g_state.fewSince = 0;
+    }
+
+    // See kScrollShare.
+    if (g_two.scrolling || g_state.pairScroll) {
+        std::vector<double> slid;
+        for (const Contact* c : traced) {
+            if (!IsThumb(c->id)) {
+                slid.push_back(reach[c->id]);
+            }
+        }
+        std::sort(slid.rbegin(), slid.rend());
+        // With the pair known, any other finger sliding along with it, or alone, is not the scroll.
+        double pairMost = 0;
+        for (const Contact* c : traced) {
+            if (g_state.pairScroll && (c->id == g_state.scrollA || c->id == g_state.scrollB)) {
+                pairMost = std::max(pairMost, reach[c->id]);
+            }
+        }
+        if (slid.empty() || slid[0] < kScrollRestMm) {
+            g_state.scrollHand = false;
+        } else if (g_state.pairScroll ? movedMost >= kScrollRestMm && movedMost >= kScrollShare * pairMost
+                                      : slid.size() >= 3 && slid[2] >= kScrollShare * slid[1]) {
+            g_state.scrollHand = true;
+        }
+    }
+    // The hand moving ends the pair's scroll, and the pair joins the hand: kept apart for the scroll, the two
+    // fingers stayed out of the glide and of the multiplier's count. Two fingers landing scroll again.
+    if (g_state.pairScroll && g_state.scrollHand) {
+        g_state.pairScroll = false;
+        g_two.velX = 0;
+        g_two.velY = 0;
+        StartInertia();
+    }
+    bool scrollOnly = false;
+    if (g_state.pairScroll) {
+        if (pairMoved) {
+            Scroll(pairX, pairY, pairDt);
+        }
+        scrollOnly = true;
     }
 
     // Only the fingers which started the glide move the pointer, until they have all lifted: then those left
@@ -3454,6 +3606,14 @@ void ProcessFrame() {
     if (std::any_of(used.begin(), used.end(), [](const Contact* c) { return !NearPadEdge(c->x, c->y); })) {
         used.erase(std::remove_if(used.begin(), used.end(), [](const Contact* c) { return NearPadEdge(c->x, c->y); }),
                    used.end());
+    }
+    // See kShakeTurns. All stopped, they steer: the pointer isn't left without a finger.
+    auto shaking = [](const Contact* c) {
+        auto it = g_state.shakes.find(c->id);
+        return it != g_state.shakes.end() && it->second.stopped;
+    };
+    if (!std::all_of(used.begin(), used.end(), shaking)) {
+        used.erase(std::remove_if(used.begin(), used.end(), shaking), used.end());
     }
     if (g_vizOn) {
         for (const Contact* c : used) {
@@ -3582,10 +3742,22 @@ void ProcessFrame() {
         if (g_vizOn && a != b) {
             g_viz.pair = {allC[a]->id, allC[b]->id};
         }
-        // No pair: still fed, at rest, so that the touch contacts aren't canceled.
+        int down = (int)std::count_if(fingers.begin(), fingers.end(), [](const Contact* c) { return !IsThumb(c->id); });
+        // No pair, one finger alone with the thumb or the hand moving (see kScrollShare): still fed, at rest, so
+        // that the touch contacts aren't canceled. One finger is counted on the pad, not sliding: a pair starting to
+        // scroll had a finger sliding alone for a frame or two.
+        bool hand = g_state.scrollHand || down == 1;
+        bool pair = a != b && !hand;
         if (!g_two.lifted) {
-            Scroll(a != b ? (allX[a] + allX[b]) / 2 : 0, a != b ? (allY[a] + allY[b]) / 2 : 0, dt);
+            Scroll(pair ? (allX[a] + allX[b]) / 2 : 0, pair ? (allY[a] + allY[b]) / 2 : 0, dt);
         }
+        if (!hand) {
+            g_state.steps.clear();
+            return;
+        }
+    } else if (scrollOnly) {
+        g_state.accX = 0;
+        g_state.accY = 0;
         g_state.steps.clear();
         return;
     }
