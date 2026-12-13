@@ -17,13 +17,20 @@
 Use your Windows pointer scheme for classic drag-and-drop cursors and other
 cursor resources you choose. No system files or pointer settings are modified.
 
+Future versions may include built-in replacements for cursors from other Windows system DLLs.
+
+## Screenshot
+
+![drag-actions](https://raw.githubusercontent.com/alkali210/my-windhawk-mods/main/modernize-legacy-cursors/screenshots/drag-actions.png)
+
 ## Drag and drop
 
 Start a drag in an application that uses the default OLE cursors. Move shows
 a right arrow, copy a plus sign and link a diagonal arrow. Disallowed drops
 use Unavailable. Turn off action badges for a plain arrow or to preserve
-animation. Badges use a static frame. Disable an action to keep its original
-feedback. These settings only affect what the pointer looks like.
+animation. Badges use a static frame and are omitted for pointers with
+inverted pixels. Disable an action to keep its original feedback.
+These settings only affect what the pointer looks like.
 
 ## Custom cursor mappings
 
@@ -96,6 +103,7 @@ pointers and cursors created at runtime may remain unchanged.
 // clang-format on
 
 #include <windows.h>
+#include <windhawk_utils.h>
 
 #include <algorithm>
 #include <atomic>
@@ -150,9 +158,8 @@ std::atomic<unsigned> g_generation{};
 decltype(&SetCursor) g_setCursor;
 
 std::wstring ReadField(int index, PCWSTR field) {
-    PCWSTR value = Wh_GetStringSetting(L"customMappings[%d].%ls", index, field);
-    std::wstring text(value);
-    Wh_FreeStringSetting(value);
+    std::wstring text = WindhawkUtils::StringSetting::make(
+        L"customMappings[%d].%ls", index, field).get();
     const auto first = text.find_first_not_of(L" \t\r\n");
     if (first == std::wstring::npos)
         return {};
@@ -454,41 +461,55 @@ struct ArrowImage {
 // The system may update IDC_ARROW in place when the pointer scheme changes.
 struct BadgeEntry {
     unsigned action;
-    HCURSOR arrow, cursor;
-    ULONGLONG hash, checked;
+    HCURSOR cursor;
+    ULONGLONG hash;
+};
+struct RecentBadge {
+    HCURSOR arrow, result;
+    ULONGLONG checked;
 };
 SRWLOCK g_lock = SRWLOCK_INIT;
 BadgeEntry g_badges[24]{};
+RecentBadge g_recent[3]{};
 
 HCURSOR Badged(HCURSOR arrow, unsigned action) {
     AcquireSRWLockExclusive(&g_lock);
-    ULONGLONG now = GetTickCount64();
-    BadgeEntry* freeSlot = nullptr;
-    HCURSOR result = nullptr;
-    for (auto& e : g_badges) {
-        if (!e.cursor)
-            freeSlot = &e;
-        if (e.action == action && e.arrow == arrow && now - e.checked < 2000)
-            result = e.cursor;
+    // Cache failures as well as successes. Inverted schemes, for example,
+    // should not trigger two bitmap renders on every mouse movement.
+    auto& recent = g_recent[action == Move ? 0 : action == Copy ? 1 : 2];
+    const auto now = GetTickCount64();
+    if (recent.arrow == arrow && now - recent.checked < 2000) {
+        auto result = recent.result;
+        ReleaseSRWLockExclusive(&g_lock);
+        return result;
     }
-    if (!result) {
-        ArrowImage image;
-        if (image.Read(arrow) && (image.info.xHotspot < DWORD(image.left) ||
-                                  image.info.yHotspot < DWORD(image.top))) {
-            for (auto& e : g_badges) {
-                if (e.action == action && e.hash == image.hash) {
-                    e.checked = now;
-                    e.arrow = arrow;
-                    result = e.cursor;
-                    break;
+
+    HCURSOR result = nullptr;
+    bool reportFull = false;
+    ArrowImage image;
+    if (image.Read(arrow) && (image.info.xHotspot < DWORD(image.left) ||
+                              image.info.yHotspot < DWORD(image.top))) {
+        for (auto& e : g_badges) {
+            if (!e.cursor) {
+                if ((result = image.Create(action))) {
+                    e = {action, result, image.hash};
+                    reportFull = &e == &g_badges[std::size(g_badges) - 1];
                 }
+                break;
             }
-            if (!result && freeSlot && (result = image.Create(action)))
-                *freeSlot = {action, arrow, result, image.hash, now};
+            if (e.action == action && e.hash == image.hash) {
+                result = e.cursor;
+                break;
+            }
         }
     }
+    if (!result)
+        result = arrow;
+    recent = {arrow, result, now};
     ReleaseSRWLockExclusive(&g_lock);
-    return result ? result : arrow;
+    if (reportFull)
+        Wh_Log(L"Badge cache full. New pointer styles will use plain arrows until reload.");
+    return result;
 }
 
 HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
@@ -511,9 +532,7 @@ HCURSOR WINAPI SetCursorHook(HCURSOR cursor) {
 
 BOOL Wh_ModInit() {
     LoadSettings();
-    return Wh_SetFunctionHook(reinterpret_cast<void*>(SetCursor),
-                              reinterpret_cast<void*>(SetCursorHook),
-                              reinterpret_cast<void**>(&g_setCursor));
+    return WindhawkUtils::SetFunctionHook(SetCursor, SetCursorHook, &g_setCursor);
 }
 
 void Wh_ModSettingsChanged() {
@@ -522,6 +541,8 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModUninit() {
     AcquireSRWLockExclusive(&g_lock);
+    for (auto& recent : g_recent)
+        recent = {};
     for (auto& e : g_badges) {
         if (e.cursor)
             DestroyCursor(e.cursor);
