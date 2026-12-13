@@ -37,13 +37,126 @@
 This mod recreates the look of the Windows 7, 8, 8.1 and 10 taskbars on
 Windows 10 and 11. Choose a preset or customize individual Start options.
 
+## Recommended configuration — balanced across skins
+
+Use this as a starting point for normal sizing and conservative optional features.
+Windows 7 is the initial skin; change `taskbarSkin` in Settings to use another
+skin without reapplying the preset. Skin-specific controls remain available;
+this preset does not force every skin to look like Windows 7. It is not a
+pixel-perfect or universal compatibility guarantee.
+
+### How to apply
+
+1. Open this mod in Windhawk and go to **Settings**.
+2. Open the advanced settings editor (the YAML/text editor, not **Source Code**).
+3. Back up your current settings by copying them to a text file.
+4. Copy only the YAML below, without the triple-backtick fence lines. Replace
+   the editor contents with it, rather than appending duplicate keys.
+5. Save/apply the settings. If Windhawk requests a reload, reload the mod.
+6. To change the appearance later, use the skin selector in Settings.
+
+If your Windhawk version does not expose a YAML settings editor, set the same
+values through the normal Settings controls instead; do not paste YAML into
+the C++ source editor.
+
+### What this profile does
+
+- Automatic height and 100% content scale preserve the skin/row layout.
+- Work-area reservation stays enabled to reduce overlap with maximized windows.
+- Experimental SPI alignment, live blur and DWMBlurGlass compatibility are OFF.
+- Standard recovery controls stay enabled. Advanced Windows-key recovery stays
+  OFF because it is experimental; enable it only if needed.
+- Technical Preview spacing and Windows 10 flyout controls are enabled for the
+  skins that use them; they are not a request to apply that styling everywhere.
+- Custom accent/color overrides and forced 100% network artwork are OFF.
+- Saved settings are replaced only when you apply this preset. Merely reading
+  this README does not change your configuration or the mod defaults.
+
+### Copy this YAML
+
+```yaml
+taskbarSkin: win7
+taskbarHeightMode: auto
+customTaskbarHeight: 48
+taskbarContentScale: 100
+taskbarWorkAreaAlignment: 0
+experimentalLiveBlur: 0
+dwmBlurGlassAero: 0
+dwmBlurGlassAeroBalance: 13
+techPreviewTaskSpacing: 1
+win10ActionCenterButton: 1
+thumbnailTitleBars: showBoth
+win10Flyouts: 1
+win10SearchStyle: 22h2
+buttonWidthMode: native
+customTaskButtonWidth: 72
+secondaryVisualMirror: 1
+showJumpShowWindow: 1
+forceWinKeyRecovery: 0
+enablePrivateTray: 1
+reserveWorkArea: 1
+taskbarPlacement: allEdges
+reserveVerticalWorkArea: 1
+taskbarRows: 0
+taskbarOpacity: 220
+taskbarBackgroundOpacity: 155
+perPixelTaskbar: 1
+perPixelPreview: 1
+previewOpacity: 200
+startHotCorner: 0
+customStartColor: 0
+startLogoRed: 0
+startLogoGreen: 120
+startLogoBlue: 215
+customTaskbarColor: 0
+taskbarColorRed: 0
+taskbarColorGreen: 120
+taskbarColorBlue: 215
+showRecoverableErrors: 1
+useBetaStartLogo: 0
+enableAeroPeek: 1
+matchNativeTray: 1
+trayFallbackWidth: 240
+preferClassicClock: 1
+preferClassicVolume: 1
+useOriginalBatteryFlyout: 1
+networkUse100PercentArtwork: 0
+allowDragReorder: 1
+keepOverlayAbove: 1
+animateReorder: 1
+volumeWheel: 0
+useAccent: 0
+showLanguageIndicator: 1
+showLanguageIndicatorSingleLayout: 0
+languageFlyoutFollowAccent: 1
+```
+
+Keep a way to disable the mod or restart Explorer. This is a recommended starting
+profile, not a separately Windows-validated compatibility certification.
+
+## Height and language test candidate
+
+Height controls are below the skin selector. Automatic preserves the skin and rows;
+Native uses the native row height (for example 48 DIP instead of 40), without the
+experimental SPI correction. Custom overrides rows, accepts 30-120 DIP and is
+limited to already reserved space when work-area reservation is enabled: it does
+not forcibly steal a larger work area from another component. For a larger custom
+bar, first enlarge the native taskbar, or disable reservation accepting overlap.
+App-button/icon scale is separate (100-150%); it does not enlarge Start, tray or
+flyouts. No global DPI or system setting is changed by these sizing controls.
+Experimental same-edge work-area adjustment is now OFF by default, including for
+users with no saved value. Explicit height modes never invoke that correction.
+The input-language indicator polls the active input queue every 200ms, including
+legacy layout transitions, without installing a global keyboard hook. Windows
+Ctrl+Shift hotkey behavior still requires real Windows validation.
+
 ## Getting started
 
 1. Install and enable the mod in Windhawk.
 2. Choose a skin and adjust the options in the mod settings.
 3. Reload the mod when an option requires it.
 4. **Optional blur is OFF by default.** To try it, enable **Enable background
-   blur (experimental)** immediately below the skin selector. It may or may not
+   blur (experimental)** near the skin selector. It may or may not
    work on your Windows build or with other shell mods. The mod does not need
    blur to work. Disable it again if the bar disappears, glitches or becomes
    slower. Updating preserves your saved setting; switch it off manually if
@@ -150,7 +263,7 @@ shared with the Windows 10 skin.
 ## Optional background blur (OFF by default)
 
 The taskbar works without blur. To opt in, open this mod's settings and enable
-**Enable background blur (experimental)**, immediately below the skin selector.
+**Enable background blur (experimental)**, near the skin selector.
 Reload if needed. This requests a compositor effect; it is not the original
 Windows 7 glass renderer. It may work, do nothing visibly, or conflict with a
 Windows build, layered rendering, graphics driver or another mod. An API log
@@ -294,6 +407,34 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
     - win10rtm: "Windows 10 RTM (1507)"
     - win10: "Windows 10"
     - custom: "Personalizado (opções individuais)"
+- taskbarHeightMode: auto
+  $name: "Taskbar height"
+  $name:it: "Altezza della barra"
+  $description: "This setting controls the height of the horizontal integrated bar only. Automatic preserves the skin and Rows setting. Native matches Explorer's height and avoids the 40/48 DIP gap without forcing the work area. Custom uses the height below and overrides Rows. Other edges and vertical width keep their existing settings."
+  $description:it: "Questa impostazione controlla l’altezza della sola barra integrata orizzontale. Automatica conserva skin e Righe. Nativa segue Explorer ed evita il gap 40/48 DIP senza forzare l'area di lavoro. Personalizzata usa l'altezza sotto e sostituisce Righe. La larghezza verticale resta invariata."
+  $options:
+  - auto: Automatic (skin and rows)
+  - native: Match native taskbar
+  - custom: Custom height
+  $options:it:
+  - auto: Automatica (skin e righe)
+  - native: Adatta alla barra nativa
+  - custom: Altezza personalizzata
+- customTaskbarHeight: 48
+  $name: "Custom taskbar height (DIP, 30-120)"
+  $name:it: "Altezza personalizzata della barra (DIP, 30-120)"
+  $description: "This setting specifies the height used only with Custom height. Scales with Windows DPI. When work-area reservation is enabled, enlargement is limited to space safely reserved for the bar; conflicting reservations are not overwritten."
+  $description:it: "Questa impostazione specifica l’altezza usata solo con la modalità Personalizzata. Segue il DPI di Windows. Con prenotazione attiva, l'ingrandimento è limitato allo spazio riservato in sicurezza; altre prenotazioni non vengono sovrascritte."
+- taskbarContentScale: 100
+  $name: "Task buttons and app icons scale (100-150%)"
+  $name:it: "Scala pulsanti e icone delle app (100-150%)"
+  $description: "This setting scales horizontal task buttons and app icons only, not Start artwork, tray, fonts or flyouts. A taller bar may be needed: icons are clipped to the available row height. Does not change Windows display scaling."
+  $description:it: "Questa impostazione ridimensiona solo i pulsanti e le icone delle app orizzontali, non Start, tray, caratteri o flyout. Potrebbe servire una barra più alta: le icone sono limitate all'altezza della riga. Non cambia la scala di Windows."
+- taskbarWorkAreaAlignment: false
+  $name: "Adjust native work area (experimental)"
+  $name:it: "Correggi area di lavoro nativa (sperimentale)"
+  $description: "This setting enables the experimental same-edge SPI correction. OFF is conservative and does not apply it. Try Native height first for an 8-pixel gap. ON enables the previous geometry-based correction with its existing recovery guards; conflicts remain possible."
+  $description:it: "Questa impostazione abilita la correzione SPI sperimentale sullo stesso bordo. OFF è conservativo e non la applica. Per un gap di 8 pixel prova prima l'altezza Nativa. ON riattiva la correzione geometrica precedente con le protezioni esistenti; restano possibili conflitti."
 - experimentalLiveBlur: false
   $name: "Enable background blur (experimental)"
   $name:it: "Attiva sfocatura dello sfondo (sperimentale)"
@@ -308,7 +449,7 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
 - dwmBlurGlassAero: false
   $name: "DWMBlurGlass Aero compatibility"
   $name:it: "Compatibilità Aero DWMBlurGlass"
-  $description: "This optional setting is off by default and requires Enable background blur (experimental) to be on. It sends a colored accent policy only to the recreated Aero taskbar. Requires DWMBlurGlass CustomBlur, Aero effect and Override accent blur. Does not detect or change DWMBlurGlass configuration. Keeps the original artwork and opacity. Disable to restore the previous policy. Reload the mod after changing."
+  $description: "This setting is optional, is off by default and requires Enable background blur (experimental) to be on. It sends a colored accent policy only to the recreated Aero taskbar. Requires DWMBlurGlass CustomBlur, Aero effect and Override accent blur. Does not detect or change DWMBlurGlass configuration. Keeps the original artwork and opacity. Disable to restore the previous policy. Reload the mod after changing."
   $description:it: "Questa impostazione opzionale è disattivata per impostazione predefinita e richiede Attiva sfocatura dello sfondo (sperimentale). Invia una policy accent colorata solo alla barra Aero ricreata. Richiede DWMBlurGlass CustomBlur, effetto Aero e Override accent blur. Non rileva né modifica la configurazione di DWMBlurGlass. Conserva grafica e opacità originali. Disattivala per ripristinare la policy precedente. Ricarica la mod dopo la modifica."
 - dwmBlurGlassAeroBalance: 13
   $name: "DWMBlurGlass Aero color balance (0-100)"
@@ -590,8 +731,8 @@ The Technical Preview skin shares the Windows 8.1 preview renderer and layout: f
   $description:fr: "Ce paramètre est activé par défaut. Demande une AppBar Windows pour la barre verticale et la supprime si la zone de travail ne peut pas être observée. Si la demande échoue, les fenêtres agrandies peuvent s’étendre sous la barre et un espace natif peut subsister en haut ou en bas. Le mod ne force pas la zone de travail via des hooks internes d’Explorer propres à la build."
   $description:pt: "Esta configuração está ativada por padrão. Solicita uma AppBar do Windows para a barra vertical e a remove se a área de trabalho não puder ser observada. Se a solicitação falhar, as janelas maximizadas podem se estender sob a barra e o espaço nativo superior ou inferior pode permanecer. O mod não força a área de trabalho por meio de hooks internos do Explorer dependentes da build."
 - taskbarRows: 0
-  $name: "Taskbar rows (0 = follow native height, 1-4 = custom)"
-  $name:it: "Righe della barra (0 = altezza nativa, 1-4 = personalizzate)"
+  $name: "Taskbar rows (0 = automatic; ignored by Native/Custom height)"
+  $name:it: "Righe della barra (0 = automatiche; ignorate con altezza Nativa/Personalizzata)"
   $name:es: "Filas de la barra de tareas (0 = altura original, 1-4 = personalizadas)"
   $name:fr: "Rangées de la barre des tâches (0 = hauteur native, 1-4 = personnalisées)"
   $name:pt: "Linhas da barra de tarefas (0 = altura original, 1-4 = personalizadas)"
@@ -3784,6 +3925,11 @@ std::atomic<bool> experimentalLiveBlur{false};
 std::atomic<bool> dwmBlurGlassAero{false};
 std::atomic<int> dwmBlurGlassAeroBalance{13};
 std::atomic<int> taskbarRows{0};
+std::atomic<int> taskbarHeightMode{0}, customTaskbarHeight{48}, taskbarContentScale{100};
+std::atomic<bool> taskbarWorkAreaAlignment{false};
+static int T81ContentLogical(int value) {
+    return MulDiv(value, taskbarContentScale.load(), 100);
+}
 std::atomic<bool> allowDragReorder{true};
 std::atomic<bool> keepOverlayAbove{true};
 std::atomic<bool> animateReorder{true};
@@ -3869,6 +4015,17 @@ void LoadSettings() {
     dwmBlurGlassAeroBalance.store(std::clamp(
         Wh_GetIntSetting(L"dwmBlurGlassAeroBalance"), 0, 100));
     taskbarRows.store(std::clamp(Wh_GetIntSetting(L"taskbarRows"), 0, 4));
+    {
+        PCWSTR value = Wh_GetStringSetting(L"taskbarHeightMode");
+        taskbarHeightMode.store(value && !_wcsicmp(value,L"native") ? 1 :
+                                value && !_wcsicmp(value,L"custom") ? 2 : 0);
+        Wh_FreeStringSetting(value);
+        int height = Wh_GetIntSetting(L"customTaskbarHeight");
+        customTaskbarHeight.store(height ? std::clamp(height,30,120) : 48);
+        int scale = Wh_GetIntSetting(L"taskbarContentScale");
+        taskbarContentScale.store(scale ? std::clamp(scale,100,150) : 100);
+        taskbarWorkAreaAlignment.store(Wh_GetIntSetting(L"taskbarWorkAreaAlignment") != 0);
+    }
     reserveWorkArea.store(Wh_GetIntSetting(L"reserveWorkArea") != 0);
     {
         PCWSTR value = Wh_GetStringSetting(L"taskbarPlacement");
@@ -12756,16 +12913,16 @@ static bool T81WidthOverridden() {
 }
 static int T81ButtonLogicalWidth() {
     if (buttonWidthMode.load() == 1)
-        return customTaskButtonWidth.load();
+        return T81ContentLogical(customTaskButtonWidth.load());
     if (T81IsWin10Skin(taskbarSkin.load()))
-        return s && s->nativeSmallIcons ? 33 : kWin10TaskPitchLogical;
-    return s && s->nativeSmallIcons ? 40 : kTaskButtonLogical;
+        return T81ContentLogical(s && s->nativeSmallIcons ? 33 : kWin10TaskPitchLogical);
+    return T81ContentLogical(s && s->nativeSmallIcons ? 40 : kTaskButtonLogical);
 }
 // Logical size of the app icons on the horizontal bar.
 static int T81TaskIconLogical() {
     if (s && s->nativeSmallIcons)
-        return 16;
-    return T81IsWin10Skin(taskbarSkin.load()) ? 24 : 32;
+        return T81ContentLogical(16);
+    return T81ContentLogical(T81IsWin10Skin(taskbarSkin.load()) ? 24 : 32);
 }
 
 // Reference: 70 x 69 x 51 physical px at assumed 125% DPI.
@@ -13098,6 +13255,13 @@ static HWND InputLanguageTarget(bool remember = true) {
 static HKL ActiveInputLanguage() {
     HWND target = InputLanguageTarget();
     DWORD thread = target ? GetWindowThreadProcessId(target, nullptr) : 0;
+    if (thread) {
+        GUITHREADINFO gui{sizeof(gui)};
+        if (GetGUIThreadInfo(thread, &gui) && gui.hwndFocus) {
+            DWORD focusThread = GetWindowThreadProcessId(gui.hwndFocus, nullptr);
+            if (focusThread) thread = focusThread;
+        }
+    }
     HKL hkl = GetKeyboardLayout(thread);
     if (!hkl)
         hkl = GetKeyboardLayout(0);
@@ -13146,6 +13310,7 @@ static int LanguageIndicatorWidth() {
 static int LanguageIndicatorHeight() {
     return LanguageIndicatorVisible() ? Px(24) : 0;
 }
+static void T81InvalidateSecondaryMirrors();
 static void RefreshLanguageIndicator() {
     if (!s)
         return;
@@ -13179,14 +13344,22 @@ static void RefreshLanguageIndicator() {
     if (s->bar && (geometry || oldText != s->languageText ||
                    oldRegion != s->languageRegion ||
                    oldName != s->languageName || oldTag != s->languageTag ||
-                   oldHkl != active || oldCount != layouts.size()))
+                   oldHkl != active || oldCount != layouts.size())) {
         InvalidateRect(s->bar, nullptr, FALSE);
+        T81InvalidateSecondaryMirrors();
+    }
     if (s->languageFlyout && IsWindowVisible(s->languageFlyout)) {
         PopulateLanguageFlyoutItems();
         SyncLanguageFlyoutHover(s->languageFlyout);
         RedrawLanguageFlyout(s->languageFlyout);
     }
 }
+static void T81PollInputLanguage() {
+    if (!s || !s->privateActive || !showLanguageIndicator.load()) return;
+    HKL active = ActiveInputLanguage();
+    if (active && active != s->languageHkl) RefreshLanguageIndicator();
+}
+static constexpr UINT_PTR TIMER_T81_LANGUAGE_POLL = 0x8181;
 static int PrivateTrayWidth();
 // Deskband sizing is font/metrics based (GetBandInfo), not a fixed
 // character count. Keep the compact band host, sharing title geometry with
@@ -13379,11 +13552,12 @@ Layout GetLayout(int w, int h) {
     L.labels = s->labelMode;
     L.width = std::max(
         1, Px(L.labels
-                  ? 150
-                  : (taskbarSkin.load() == 7 ? 50 : T81ButtonLogicalWidth())));
+                  ? T81ContentLogical(150)
+                  : (taskbarSkin.load() == 7 ? T81ContentLogical(50) : T81ButtonLogicalWidth())));
     int rowUnit = std::max(1, Px(s->nativeSmallIcons ? 30 : 40));
     L.rows =
-        s->privateActive ? std::clamp((h + rowUnit / 2) / rowUnit, 1, 4) : 1;
+        s->privateActive && taskbarHeightMode.load() == 0
+            ? std::clamp((h + rowUnit / 2) / rowUnit, 1, 4) : 1;
     L.rowHeight = std::max(1, h / L.rows);
     if (taskbarSkin.load() == 7 && !startHotCorner.load())
         L.start.bottom = std::min(
@@ -40766,6 +40940,7 @@ static bool T81ResolveNativeAlignmentGeometry(const MONITORINFO& mi, RECT& nativ
 // This is a geometry heuristic, not proof of which component owns a reservation.
 static bool T81PrimaryDirectAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
+        !taskbarWorkAreaAlignment.load() || taskbarHeightMode.load()!=0 ||
         autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
         s->appbarRegistered || s->appbarArranging || s->appbarFullScreen ||
         t81ChangingWorkArea || !T81RecoveryReady() || !s->autoHideLiveKnown ||
@@ -40785,6 +40960,7 @@ struct T81DirectAlignmentBudget {
 static T81DirectAlignmentBudget t81DirectAlignmentBudget;
 static bool T81SameEdgeAlignmentAllowed(const MONITORINFO& mi, const RECT& bar) {
     if (!s || !s->privateActive || !reserveWorkArea.load() ||
+        !taskbarWorkAreaAlignment.load() || taskbarHeightMode.load()!=0 ||
         autoHideIntegratedBar.load() || s->verticalActive || s->barDragCandidate ||
         s->appbarRegistered || t81ChangingWorkArea || !T81RecoveryReady() ||
         !s->autoHideLiveKnown || !s->nativeHiddenByUs ||
@@ -41370,6 +41546,14 @@ static int T81LegacyAutomaticHeight(int nativeHeight, int dpi, int skin,
         return row;
     return nativeHeight;
 }
+static int T81ConfiguredHeight(int source, int automatic, int dpi, int mode,
+                                int customDip, bool small, int rows) {
+    if (source <= 0 || dpi <= 0) return source;
+    if (mode == 1) return source;
+    if (mode == 2) return std::max(1, MulDiv(std::clamp(customDip,30,120),dpi,96));
+    if (rows > 0) return std::max(1,MulDiv((small?30:40)*std::clamp(rows,1,4),dpi,96));
+    return small ? std::min(automatic,std::max(1,MulDiv(30,dpi,96))) : automatic;
+}
 void UpdatePlacement() {
     if (quitting.load() || !s || !s->bar)
         return;
@@ -41540,7 +41724,7 @@ void UpdatePlacement() {
         }
     }
     const int sourceHeight=full.bottom-full.top;
-    const int automaticHeight=T81LegacyAutomaticHeight(
+    const int automaticHeight=taskbarHeightMode.load()!=0 ? sourceHeight : T81LegacyAutomaticHeight(
         sourceHeight,Dpi(),taskbarSkin.load(),
         s->privateActive && taskbarPlacementMode.load()!=1 &&
             taskbarPlacementMode.load()!=2 && s->barEdgeOverride<3,
@@ -41558,24 +41742,12 @@ void UpdatePlacement() {
             loggedSource=sourceHeight; loggedHeight=automaticHeight; loggedDpi=Dpi();
         }
     }
-    if (s->privateActive && taskbarRows.load() > 0) {
-        int unit = std::max(1, Px(s->nativeSmallIcons ? 30 : 40));
-        int height =
-            std::min(unit * taskbarRows.load(),
-                     (int)(mi.rcMonitor.bottom - mi.rcMonitor.top) / 2);
-        if (s->nativeEdge == ABE_TOP)
-            full.bottom = full.top + height;
-        else
-            full.top = full.bottom - height;
-    }
-    if (s->nativeSmallIcons && s->privateActive && taskbarRows.load() == 0) {
-        // Compact our own bar only; never resize Explorer's native HWND.
-        int compact =
-            std::min((int)(full.bottom - full.top), std::max(1, Px(30)));
-        if (s->nativeEdge == ABE_TOP)
-            full.bottom = full.top + compact;
-        else
-            full.top = full.bottom - compact;
+    if (s->privateActive) {
+        int height = T81ConfiguredHeight(sourceHeight,automaticHeight,Dpi(),
+            taskbarHeightMode.load(),customTaskbarHeight.load(),s->nativeSmallIcons,taskbarRows.load());
+        height = std::min(height,(int)(mi.rcMonitor.bottom-mi.rcMonitor.top)/2);
+        if (s->nativeEdge == ABE_TOP) full.bottom=full.top+height;
+        else full.top=full.bottom-height;
     }
     int mode = taskbarPlacementMode.load();
     int requested = mode == 3 ? (s->barEdgeOverride == 3   ? 1
@@ -41641,6 +41813,18 @@ void UpdatePlacement() {
         RemoveWorkAreaAppBar();
     if (s->privateActive && !vertical)
         T81AlignSameEdgeWorkArea(mi, full);
+    if (s->privateActive && !vertical && taskbarHeightMode.load()!=0 &&
+        reserveWorkArea.load() && !autoHideIntegratedBar.load()) {
+        MONITORINFO safe{sizeof(safe)};
+        if (GetMonitorInfoW(MonitorFromRect(&full,MONITOR_DEFAULTTONEAREST),&safe)) {
+            int available=s->nativeEdge==ABE_TOP ? safe.rcWork.top-safe.rcMonitor.top
+                                                : safe.rcMonitor.bottom-safe.rcWork.bottom;
+            if (available>0 && full.bottom-full.top>available) {
+                if (s->nativeEdge==ABE_TOP) full.bottom=full.top+available;
+                else full.top=full.bottom-available;
+            }
+        }
+    }
     s->rectValid = true;
     s->preservingTray = !s->privateActive;
     RECT overlay = full;
@@ -49249,6 +49433,7 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_CREATE:
             SetTimer(h, TIMER_REFRESH, 1000, nullptr);
+            SetTimer(h, TIMER_T81_LANGUAGE_POLL, 200, nullptr);
             SetTimer(h, TIMER_Z_GUARD, 100, nullptr);
             return 0;
         case WM_T81_ACTION_OUTSIDE:
@@ -49362,6 +49547,10 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_TIMER:
+            if (wp == TIMER_T81_LANGUAGE_POLL) {
+                T81PollInputLanguage();
+                return 0;
+            }
             if (wp == TIMER_T81_WINDHAWK_HIDE) {
                 T81TickWindhawkAnimationHide(h);
                 return 0;
@@ -51181,6 +51370,7 @@ LRESULT BarProcImpl(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             DestroyDesktopPopup();
             DestroyAddressBand();
             CloseJumpPopup();
+            KillTimer(h, TIMER_T81_LANGUAGE_POLL);
             KillTimer(h, TIMER_REFRESH);
             KillTimer(h, TIMER_T81_OPEN_FADE);
             KillTimer(h, TIMER_T81_LAUNCH);
