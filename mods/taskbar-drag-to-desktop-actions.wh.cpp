@@ -33,15 +33,15 @@ mod runs the action you pick as soon as the pointer leaves the taskbar.
 | Disabled | Nothing (Windows behavior) |
 | New instance | Starts another instance of the app, like a middle click |
 | Close | Closes the window of the group used most recently |
-| Terminate process | Ends the processes of the group's windows |
+| Terminate process | Ends the processes of the group's windows (Store apps are skipped) |
 | Minimize / Close / Maximize / Restore all grouped windows | Applies to every window of the button |
 | Maximize / Restore | Applies only to the window used most recently |
 | Sort grouped items alphabetically | Orders the group's windows by title |
 
 ## Requirements
 
-- Windows 11, taskbar at the bottom of the screen. Tested on 25H2 (build
-  26200).
+- Windows 11, taskbar at the bottom of the screen; only the main monitor's
+  taskbar is watched. Tested on 25H2 (build 26200).
 - The "all grouped windows" actions and the alphabetical sort need combined
   taskbar buttons: Settings > Personalization > Taskbar > Taskbar behaviors >
   **Combine taskbar buttons and hide labels** > **Always**. With **Never**,
@@ -57,6 +57,11 @@ mod runs the action you pick as soon as the pointer leaves the taskbar.
   (`ITaskbarList`). Until the app sets them again, a re-added window loses its
   thumbnail toolbar buttons, progress bar and overlay icon. Store apps are
   skipped.
+- Terminate process skips Store apps (Settings, Calculator...): their window
+  frame belongs to `ApplicationFrameHost.exe`, which hosts every running Store
+  app, so ending it would close all of them.
+- A press on a window that covers the taskbar (a fullscreen video or game, a
+  topmost window) is ignored.
 - **Side tolerance** (default 24 px): how far the button may drift left or
   right during the drag and still count as the pressed button. Raise it if a
   very sensitive mouse cancels the drag.
