@@ -271,24 +271,24 @@ bool HookComDlg32DllSymbols(HMODULE hComDlg32)
     return true;
 }
 
-// Helper: Apply hooks once comdlg32.dll is loaded into the process
-void HookComDlg32DllIfLoaded()
+// Helper: Try to hook comdlg32.dll if it is loaded into the process
+bool TryHookComDlg32DllIfLoaded()
 {
     if (g_isComDlg32DllLoaded.load(std::memory_order_relaxed))
     {
-        return;
+        return false;
     }
 
     HMODULE hComDlg32 = nullptr;
     if (!GetModuleHandleExW(0, L"comdlg32.dll", &hComDlg32))
     {
-        return;
+        return false;
     }
 
     if (g_isComDlg32DllLoaded.exchange(true))
     {
         FreeLibrary(hComDlg32);
-        return;
+        return false;
     }
 
     Wh_Log(L"Loaded comdlg32.dll");
@@ -296,11 +296,20 @@ void HookComDlg32DllIfLoaded()
     if (!HookComDlg32DllSymbols(hComDlg32))
     {
         FreeLibrary(hComDlg32);
-        return;
+        return false;
     }
 
     g_hComDlg32.store(hComDlg32, std::memory_order_release);
-    Wh_ApplyHookOperations();
+    return true;
+}
+
+// Helper: Apply hooks once comdlg32.dll is loaded into the process
+void HookComDlg32DllIfLoaded()
+{
+    if (TryHookComDlg32DllIfLoaded())
+    {
+        Wh_ApplyHookOperations();
+    }
 }
 
 // Hook for LoadLibraryExW (kernelbase.dll)
@@ -353,18 +362,14 @@ BOOL Wh_ModInit()
 {
     Wh_Log(L"Init");
 
-    HMODULE hComDlg32 = nullptr;
-    if (GetModuleHandleExW(0, L"comdlg32.dll", &hComDlg32))
+    if (TryHookComDlg32DllIfLoaded())
     {
-        g_isComDlg32DllLoaded = true;
-        if (!HookComDlg32DllSymbols(hComDlg32))
-        {
-            FreeLibrary(hComDlg32);
-            return FALSE;
-        }
-
-        g_hComDlg32.store(hComDlg32, std::memory_order_release);
         return TRUE;
+    }
+
+    if (g_isComDlg32DllLoaded.load(std::memory_order_relaxed))
+    {
+        return FALSE;
     }
 
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
