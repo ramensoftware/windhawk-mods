@@ -4,7 +4,7 @@
 // @description     Shows your Claude, Codex, Antigravity and GitHub Copilot usage limits as ring tiles on the Windows 11 taskbar, with a Fluent flyout for the details
 // @description:es-ES Muestra los límites de uso de Claude, Codex, Antigravity y GitHub Copilot como mosaicos con anillos en la barra de tareas de Windows 11, con un panel flotante Fluent para los detalles
 // @description:zh-CN 在 Windows 11 任务栏上以圆环磁贴显示 Claude、Codex、Antigravity 和 GitHub Copilot 的用量上限，并通过 Fluent 浮出面板查看详情
-// @version         1.0.2
+// @version         1.0.3
 // @author          Sof2245
 // @github          https://github.com/Sof2245
 // @homepage        https://github.com/Sof2245/taskbar-ai-usage
@@ -54,6 +54,8 @@ whether you are burning through it faster than the clock.
 * **Notifications.** On by default: a notification tells you when usage crosses
   the red threshold, with the next reset time. Pick another threshold or turn
   them off in Settings > Behavior.
+* **Any taskbar position.** Bottom, top, left or right: on a side taskbar the
+  tiles stack vertically, and the flyout always opens away from the taskbar.
 * **Languages.** English, Spanish and Simplified Chinese, following your Windows
   display language.
 
@@ -99,6 +101,14 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
   `%LOCALAPPDATA%\Microsoft\WinGet\Links` or `%USERPROFILE%\.local\bin`, at most
   every 10 minutes, and stops after three failed attempts. With it off, an
   expired sign-in shows "run claude".
+* **Use the Antigravity CLI when the app isn't running** (per Antigravity
+  account) is off by default. When you turn it on and no running Antigravity
+  app answers, the mod runs `agy usage --json` hidden from
+  `%LOCALAPPDATA%\agy\bin` (never from `PATH`), at most every 5 minutes, and
+  ends it after 20 seconds. It shows the quota without starting a conversation
+  or sending anything to a model, and uses the CLI's own sign-in, which the mod
+  never reads. The CLI starts with your Antigravity CLI configuration; it has
+  no option to leave out your plugins or MCP servers.
 * Usage comes from undocumented endpoints that can change and stop working
   without notice. The author is not responsible for its accuracy.
 * Neither this mod nor its author is affiliated with Anthropic, OpenAI, Google,
@@ -139,7 +149,10 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
   * During a sign-in only (up to 3 minutes), a listener on `127.0.0.1` receives
     the browser redirect: ports 1455/1457 for OpenAI, 51121 for Google.
   * To find a running Antigravity session, the mod reads the command line of
-    the Antigravity language server process in your session.
+    the Antigravity language server process in your session and, when the
+    server's token is not on it, the discovery file the server writes under
+    `%USERPROFILE%\.gemini\antigravity\daemon`, only if the file names that
+    same process.
   * Read-only files: the Claude Code and Codex credential files (for borrowed
     sign-ins) and Claude Code's usage cache (`.claude.json`). Credential
     Manager: the GitHub CLI and Visual Studio GitHub entries. None of these is
@@ -666,6 +679,9 @@ enum class Str : int {
     EditorAllowClaudeCliRenewal,
     EditorClaudeCliNotFound,
     EditorAllowClaudeCliRenewalHelp,
+    EditorUseAntigravityCli,
+    EditorUseAntigravityCliHelp,
+    StatusAntigravityCliUsageFailed,
     SettingsGroupTaskbarTiles,
     SettingsGroupFlyout,
     SettingsGroupPreviewBackup,
@@ -1139,6 +1155,9 @@ static const PCWSTR kStringsEn[] = {
     /* EditorAllowClaudeCliRenewal */ L"Let Claude Code renew its expired sign-in",
     /* EditorClaudeCliNotFound */ L"Claude Code was not found",
     /* EditorAllowClaudeCliRenewalHelp */ L"When the Claude Code sign-in expires, starts Claude Code hidden for a moment, without your hooks, plugins or MCP servers, so it renews the sign-in itself. Nothing is sent to the model.",
+    /* EditorUseAntigravityCli */ L"Use the Antigravity CLI when the app isn't running",
+    /* EditorUseAntigravityCliHelp */ L"When no Antigravity app or CLI session can be asked, runs \"agy usage\" hidden for a few seconds, at most every 5 minutes, and shows its quota. Nothing is sent to a model. The CLI starts with your Antigravity CLI configuration; it has no option to leave out your plugins or MCP servers.",
+    /* StatusAntigravityCliUsageFailed */ L"The Antigravity CLI couldn't read the quota",
     /* SettingsGroupTaskbarTiles */ L"Taskbar",
     /* SettingsGroupFlyout */ L"Flyout",
     /* SettingsGroupPreviewBackup */ L"Tools",
@@ -1611,6 +1630,9 @@ static const PCWSTR kStringsEs[] = {
     /* EditorAllowClaudeCliRenewal */ L"Permitir que Claude Code renueve su sesión expirada",
     /* EditorClaudeCliNotFound */ L"No se encontró Claude Code",
     /* EditorAllowClaudeCliRenewalHelp */ L"Cuando la sesión de Claude Code expira, inicia Claude Code oculto unos segundos, sin tus hooks, plugins ni servidores MCP, para que renueve la sesión por sí mismo. No se envía nada al modelo.",
+    /* EditorUseAntigravityCli */ L"Usar la CLI de Antigravity cuando la app no está abierta",
+    /* EditorUseAntigravityCliHelp */ L"Cuando no hay ninguna app ni sesión de la CLI de Antigravity a la que preguntar, ejecuta \"agy usage\" oculto unos segundos, como mucho cada 5 minutos, y muestra su cuota. No se envía nada a ningún modelo. La CLI arranca con tu configuración de la CLI de Antigravity; no tiene opción para dejar fuera tus plugins o servidores MCP.",
+    /* StatusAntigravityCliUsageFailed */ L"La CLI de Antigravity no pudo leer la cuota",
     /* SettingsGroupTaskbarTiles */ L"Barra de tareas",
     /* SettingsGroupFlyout */ L"Flyout",
     /* SettingsGroupPreviewBackup */ L"Herramientas",
@@ -2083,6 +2105,9 @@ static const PCWSTR kStringsZhHans[] = {
     /* EditorAllowClaudeCliRenewal */ L"允许 Claude Code 更新其已过期的登录",
     /* EditorClaudeCliNotFound */ L"未找到 Claude Code",
     /* EditorAllowClaudeCliRenewalHelp */ L"Claude Code 登录过期时，在后台短暂启动 Claude Code（不加载你的钩子、插件或 MCP 服务器），由它自行更新登录。不会向模型发送任何内容。",
+    /* EditorUseAntigravityCli */ L"Antigravity 应用未运行时使用 Antigravity CLI",
+    /* EditorUseAntigravityCliHelp */ L"当没有可查询的 Antigravity 应用或 CLI 会话时，在后台运行 \"agy usage\" 几秒钟（最多每 5 分钟一次）并显示其配额。不会向任何模型发送内容。CLI 会使用你的 Antigravity CLI 配置启动；它没有排除插件或 MCP 服务器的选项。",
+    /* StatusAntigravityCliUsageFailed */ L"Antigravity CLI 无法读取配额",
     /* SettingsGroupTaskbarTiles */ L"任务栏",
     /* SettingsGroupFlyout */ L"浮出面板",
     /* SettingsGroupPreviewBackup */ L"工具",
@@ -2297,6 +2322,9 @@ struct AccountConfig {
     // Claude with useCliLogin only: lets Claude Code renew its expired sign-in
     // (RenewClaudeCliLogin). Off by default.
     bool allowCliRenewal = false;
+    // Antigravity only: when no Antigravity server can be asked, reads the quota by starting the
+    // Antigravity CLI hidden with `agy usage --json` (ReadAgyUsage). Off by default.
+    bool allowCliUsage = false;
     // Per-account visibility of additional data; does not change alerts or identity.
     bool showOpenAiExtraLimits = false;
     bool showFableWeekly = true;
@@ -2735,8 +2763,13 @@ struct FlyoutUi {
     winrt::event_token contentExitedToken{};
 };
 
+// The screen edge a taskbar is docked to (TaskbarEdgeOf).
+enum class TaskbarEdge { Bottom, Top, Left, Right };
+
 struct QuotaUiInstance {
     HWND hWnd = nullptr;
+    // Edge the tiles were built for: on a left or right taskbar they stack vertically.
+    TaskbarEdge builtEdge = TaskbarEdge::Bottom;
     DWORD ownerThreadId = 0;
     double rasterizationScale = 1.0;
     double tileSize = 40.0;
@@ -4333,7 +4366,7 @@ static winrt::Windows::UI::Color UsageColor(double pct, bool stale, int yellowTh
 }
 
 // Must match @version (shown in Settings > About).
-static constexpr PCWSTR kModVersion = L"1.0.2";
+static constexpr PCWSTR kModVersion = L"1.0.3";
 static constexpr PCWSTR kAboutQuotaBarsUrl = L"https://github.com/Cleroth/windhawk-taskbar-ai-quota";
 static constexpr PCWSTR kAboutMediaPlayerUrl = L"https://github.com/Salyts/Taskbar-Fluent-Media-Player";
 static constexpr PCWSTR kAboutT3CodeUrl = L"https://github.com/pingdotgg/t3code";
@@ -5359,23 +5392,34 @@ static void RevokePendingGoogleTokens() {
     }
 }
 
-// The project is obtained for the same session; a project of another user is never made up.
-static void ResolveAntigravityProject(StoredToken* token) {
-    if (g_unloading || !token->accountId.empty()) return;
+// The project is obtained for the same session; a project of another user is never made up. The
+// same answer names the plan (the paid tier, else the current one). Returns false if it failed.
+// The platform must be one of Google's ClientMetadata.Platform values: plain "WINDOWS" is refused
+// with HTTP 400, and without the project the quota summary is refused or incomplete.
+static bool LoadAntigravityCodeAssist(StoredToken* token, std::wstring* plan) {
+    if (g_unloading) return false;
     std::wstring headers = L"Authorization: Bearer " + token->accessToken +
         L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
     OAuthSecretWiper headerWiper{headers};
     HttpResult result = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com", L"/v1internal:loadCodeAssist",
         kAntigravityUserAgent, headers,
-        R"({"metadata":{"ideType":"ANTIGRAVITY","platform":"WINDOWS","pluginType":"GEMINI"}})",
+        R"({"metadata":{"ideType":"ANTIGRAVITY","platform":"WINDOWS_AMD64","pluginType":"GEMINI"}})",
         true);
     WipeBuffer(headers);
-    if (result.ok && result.status >= 200 && result.status < 300) {
-        try {
-            auto root = JsonObject::Parse(Utf8ToWide(result.body));
+    if (!result.ok || result.status < 200 || result.status >= 300) return false;
+    try {
+        auto root = JsonObject::Parse(Utf8ToWide(result.body));
+        if (token->accountId.empty()) {
             token->accountId = GetStr(root, L"cloudaicompanionProject");
             if (token->accountId.empty()) token->accountId = GetStr(GetObj(root, L"cloudaicompanionProject"), L"id");
-        } catch (...) {}
+        }
+        if (plan) {
+            *plan = GetStr(GetObj(root, L"paidTier"), L"name");
+            if (plan->empty()) *plan = GetStr(GetObj(root, L"currentTier"), L"name");
+        }
+        return true;
+    } catch (...) {
+        return false;
     }
 }
 
@@ -6046,7 +6090,7 @@ static void DoAntigravityLogin(const LoginRequest& req) {
     WipeBuffer(verifier);
     WipeBuffer(code);
     if (result == TokenEndpointResult::Success && !token.refreshToken.empty() && !g_unloading) {
-        ResolveAntigravityProject(&token);
+        LoadAntigravityCodeAssist(&token, nullptr);
         if (g_unloading) return;
         uint64_t savedIdentity = 0;
         auto saved = SaveStoredTokenIfCurrent(req.idHash, req.authEpoch, token, &savedIdentity);
@@ -7379,6 +7423,8 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
         int extensionPort = 0;
         bool cli = false;
         bool richQuotaLikely = false;
+        // Where a server started without a token on its command line publishes it.
+        std::wstring discoveryFolder;
     };
     std::vector<Candidate> candidates;
     PROCESSENTRY32W pe{};
@@ -7436,13 +7482,34 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
                  extensionCsrf.find_first_of(L"\r\n") != std::wstring::npos)) {
                 continue;
             }
-            if (!cli && mainCsrf.empty() && extensionCsrf.empty()) continue;
-
             Candidate candidate;
             candidate.pid = pe.th32ProcessID;
             candidate.mainCsrfToken = std::move(mainCsrf);
             candidate.extensionCsrfToken = std::move(extensionCsrf);
             candidate.cli = cli;
+            // Newer Antigravity builds pass the token through the environment, and the server
+            // writes it to a discovery file under <profile>\.gemini\<app data dir>\daemon.
+            if (candidate.mainCsrfToken.empty()) {
+                std::wstring appDataDir;
+                for (PCWSTR flag : std::array<PCWSTR, 2>{L"app_data_dir", L"app-data-dir"}) {
+                    appDataDir = ParseCmdLineFlag(cmdLine, flag);
+                    if (!appDataDir.empty()) break;
+                }
+                if (appDataDir.empty()) appDataDir = L"antigravity";
+                wchar_t home[MAX_PATH];
+                DWORD homeLength = GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
+                // One plain folder name only: no separators, drive or "." / "..".
+                if (homeLength > 0 && homeLength < ARRAYSIZE(home) && appDataDir.size() <= 64 &&
+                    appDataDir.find_first_of(L"\\/:*?\"<>|") == std::wstring::npos &&
+                    appDataDir.find_first_not_of(L'.') != std::wstring::npos) {
+                    candidate.discoveryFolder =
+                        std::wstring(home, homeLength) + L"\\.gemini\\" + appDataDir + L"\\daemon";
+                }
+            }
+            if (!cli && candidate.mainCsrfToken.empty() && candidate.extensionCsrfToken.empty() &&
+                candidate.discoveryFolder.empty()) {
+                continue;
+            }
             bool ide = lowerCmdLine.find(L"antigravity-ide") != std::wstring::npos ||
                        lowerCmdLine.find(L"antigravity ide") != std::wstring::npos ||
                        lowerCmdLine.find(L"\\extensions\\antigravity\\") != std::wstring::npos ||
@@ -7503,6 +7570,44 @@ static bool DiscoverAntigravityServer(AntigravityServerInfo* info, bool* foundSe
         for (int port : FindAntigravityListeningPorts(candidate.pid)) {
             if (port == candidate.extensionPort) continue;
             if (std::find(ports.begin(), ports.end(), port) == ports.end()) ports.push_back(port);
+        }
+        // The discovery file is named after the server's HTTP port and names its PID and token.
+        // Files outlive their server and a later process can reuse the port, so only a file
+        // naming this candidate's PID counts.
+        if (candidate.mainCsrfToken.empty() && !candidate.discoveryFolder.empty()) {
+            for (int port : ports) {
+                if (g_unloading) return false;
+                std::wstring path =
+                    candidate.discoveryFolder + L"\\hub_" + std::to_wstring(port) + L".json";
+                HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                          nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (file == INVALID_HANDLE_VALUE) continue;
+                std::string text(4096, '\0');
+                DWORD read = 0;
+                LARGE_INTEGER size{};
+                bool ok = GetFileSizeEx(file, &size) && size.QuadPart > 0 &&
+                          size.QuadPart < (LONGLONG)text.size() &&
+                          ReadFile(file, text.data(), (DWORD)text.size(), &read, nullptr);
+                CloseHandle(file);
+                if (!ok) continue;
+                text.resize(read);
+                std::wstring token;
+                double pid = -1;
+                try {
+                    auto discovery = JsonObject::Parse(Utf8ToWide(text));
+                    token = GetStr(discovery, L"csrfToken");
+                    pid = GetNum(discovery, L"pid");
+                } catch (...) {
+                    // Not a discovery file.
+                }
+                WipeBuffer(text);
+                if (pid == (double)candidate.pid && !token.empty() && token.size() <= 256 &&
+                    token.find_first_of(L"\r\n") == std::wstring::npos) {
+                    candidate.mainCsrfToken = std::move(token);
+                    break;
+                }
+            }
         }
         if (candidate.cli || !candidate.mainCsrfToken.empty()) {
             for (int port : ports) {
@@ -7657,6 +7762,10 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
         JsonObject summary = root;
         if (auto response = GetObj(root, L"response")) summary = response;
         else if (auto wrapped = GetObj(root, L"summary")) summary = wrapped;
+        // `agy usage --json` nests the same groups under command.data, with snake_case fields.
+        else if (auto command = GetObj(root, L"command")) {
+            if (auto data = GetObj(command, L"data")) summary = data;
+        }
         bool parsed = false;
         auto endsWith = [](const std::wstring& value, PCWSTR suffix) {
             size_t n = wcslen(suffix);
@@ -7664,6 +7773,7 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
         };
         auto parseBuckets = [&](const JsonObject& group) {
             std::wstring groupName = GetStr(group, L"displayName");
+            if (groupName.empty()) groupName = GetStr(group, L"name");
             std::wstring lowerGroup = groupName;
             std::transform(lowerGroup.begin(), lowerGroup.end(), lowerGroup.begin(), towlower);
             if (!group.HasKey(L"buckets") || group.GetNamedValue(L"buckets").ValueType() != JsonValueType::Array) return;
@@ -7673,6 +7783,7 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 auto bucket = buckets.GetAt(j).GetObject();
                 if (GetBool(bucket, L"disabled")) continue;
                 std::wstring bucketId = GetStr(bucket, L"bucketId");
+                if (bucketId.empty()) bucketId = GetStr(bucket, L"id");
                 std::wstring window = GetStr(bucket, L"window");
                 std::transform(bucketId.begin(), bucketId.end(), bucketId.begin(), towlower);
                 std::transform(window.begin(), window.end(), window.begin(), towlower);
@@ -7686,12 +7797,16 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 bool third = bucketId.rfind(L"3p-", 0) == 0 || (!gemini &&
                     (lowerGroup.find(L"claude") != std::wstring::npos || lowerGroup.find(L"gpt") != std::wstring::npos));
                 double remaining = GetNum(bucket, L"remainingFraction", -1);
+                if (remaining < 0) remaining = GetNum(bucket, L"remaining_fraction", -1);
                 std::wstring reset = GetStr(bucket, L"resetTime");
+                if (reset.empty()) reset = GetStr(bucket, L"reset_time");
                 if (auto nested = GetObj(bucket, L"remaining")) {
                     if (remaining < 0) remaining = GetNum(nested, L"remainingFraction", -1);
                     if (remaining < 0 && GetStr(nested, L"case") == L"remainingFraction") remaining = GetNum(nested, L"value", -1);
                     if (reset.empty()) reset = GetStr(nested, L"resetTime");
                 }
+                // JSON from a proto3 message omits a zero: an exhausted bucket has only its reset.
+                if (remaining < 0 && !reset.empty() && ParseIso8601Ms(reset) > 0) remaining = 0;
                 if (!std::isfinite(remaining) || remaining < 0 || remaining > 1) continue;
                 WindowUsage usage;
                 usage.pct = (1.0 - remaining) * 100.0;
@@ -7707,8 +7822,9 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                     // If Google publishes separate models, the arc keeps the limiting bucket.
                     if (target->pct < usage.pct) *target = usage;
                 } else {
-                    std::wstring name = groupName.empty() ? GetStr(bucket, L"displayName") : groupName;
                     std::wstring detail = GetStr(bucket, L"displayName");
+                    if (detail.empty()) detail = GetStr(bucket, L"name");
+                    std::wstring name = groupName.empty() ? detail : groupName;
                     if (!detail.empty() && detail != name) name += L" / " + detail;
                     if (name.empty()) name = bucketId;
                     if (weekly) name += L" / " + std::wstring(Tr(Str::CommonWeekly));
@@ -7851,7 +7967,185 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
     }
 }
 
-static void FetchAntigravityLocalAccount(AccountData* d) {
+// Known install location of the Antigravity CLI. Never the current directory or PATH; the folder
+// is user-writable, so this makes lookup deterministic, not a check of authenticity.
+static std::wstring FindAgyCli() {
+    wchar_t base[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, ARRAYSIZE(base));
+    if (n == 0 || n >= ARRAYSIZE(base)) return {};
+    std::wstring path = std::wstring(base) + L"\\agy\\bin\\agy.exe";
+    DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return {};
+    return path;
+}
+
+// Starts `exe` hidden in a kill-on-close job, inheriting only its stdout pipe and NUL for stdin and
+// stderr, and collects stdout until it exits. Gives up after `timeoutMs`, past `maxBytes`, or when
+// unload starts; closing the job then ends the process and its children. Fetch thread only.
+static bool RunHiddenForOutput(const std::wstring& exe, std::wstring commandLine, DWORD timeoutMs,
+                               size_t maxBytes, std::string* output) {
+    output->clear();
+    if (g_unloading) return false;
+    SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+    HANDLE outRead = nullptr, outWrite = nullptr;
+    if (!CreatePipe(&outRead, &outWrite, &sa, 0)) return false;
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                             &sa, OPEN_EXISTING, 0, nullptr);
+    bool handlesReady = SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0) &&
+                        nul != INVALID_HANDLE_VALUE;
+
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    bool jobReady = false;
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        jobReady = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+    }
+
+    // Only these handles are inherited, not explorer.exe's other inheritable handles.
+    HANDLE inherited[2] = {outWrite, nul};
+    SIZE_T attrSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+    std::vector<BYTE> attrBuf(attrSize);
+    auto attrs = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+    bool attrsInitialized = attrSize && InitializeProcThreadAttributeList(attrs, 1, 0, &attrSize);
+    bool attrsReady = attrsInitialized &&
+                      UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                                inherited, sizeof(inherited), nullptr, nullptr);
+
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof(si);
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = nul;
+    si.StartupInfo.hStdOutput = outWrite;
+    si.StartupInfo.hStdError = nul;
+    si.lpAttributeList = attrs;
+
+    wchar_t home[MAX_PATH];
+    DWORD homeLen = GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
+    PROCESS_INFORMATION pi{};
+    // Fails closed: without the kill-on-close job the process is never started.
+    bool started = !g_unloading && handlesReady && attrsReady && jobReady &&
+                   CreateProcessW(exe.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+                                  CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT,
+                                  nullptr, homeLen && homeLen < ARRAYSIZE(home) ? home : nullptr,
+                                  &si.StartupInfo, &pi);
+    if (attrsInitialized) DeleteProcThreadAttributeList(attrs);
+    CloseHandle(outWrite);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
+
+    bool exited = false;
+    if (started) {
+        if (!AssignProcessToJobObject(job, pi.hProcess) || ResumeThread(pi.hThread) == (DWORD)-1) {
+            TerminateProcess(pi.hProcess, 1);
+        } else {
+            ULONGLONG deadline = GetTickCount64() + timeoutMs;
+            bool overflow = false;
+            for (;;) {
+                if (g_unloading || GetTickCount64() >= deadline) break;
+                if (g_stopEvent && WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
+                DWORD available = 0;
+                if (!PeekNamedPipe(outRead, nullptr, 0, nullptr, &available, nullptr)) {
+                    // The write end closed: the process and anything it started have finished.
+                    exited = WaitForSingleObject(pi.hProcess, 1000) == WAIT_OBJECT_0;
+                    break;
+                }
+                if (available) {
+                    char chunk[4096];
+                    DWORD read = 0;
+                    if (!ReadFile(outRead, chunk, std::min<DWORD>(available, sizeof(chunk)), &read,
+                                  nullptr) || !read) {
+                        break;
+                    }
+                    if (output->size() + read > maxBytes) {
+                        overflow = true;
+                        break;
+                    }
+                    output->append(chunk, read);
+                    continue;
+                }
+                if (WaitForSingleObject(pi.hProcess, 0) == WAIT_OBJECT_0) {
+                    // Collect what is still in the pipe, then stop even if a child keeps it open.
+                    if (PeekNamedPipe(outRead, nullptr, 0, nullptr, &available, nullptr) && available) {
+                        continue;
+                    }
+                    exited = true;
+                    break;
+                }
+                if (g_stopEvent) WaitForSingleObject(g_stopEvent, 50);
+                else Sleep(50);
+            }
+            if (overflow) exited = false;
+        }
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+    // Ends the process tree if it is still running.
+    if (job) CloseHandle(job);
+    CloseHandle(outRead);
+    if (!exited) {
+        WipeBuffer(*output);
+        output->clear();
+    }
+    return exited;
+}
+
+// Throttle and last result of `agy usage` per account. Fetch thread only.
+struct AgyUsageState {
+    ULONGLONG lastAttemptMs = 0;
+    unsigned failures = 0;
+    bool haveData = false;
+    AccountData data;
+};
+static std::map<uint64_t, AgyUsageState> g_agyUsageStates;
+
+// Reads Antigravity quota with the user's Antigravity CLI (`agy usage --json`, documented since
+// CLI 1.5.22; no conversation and nothing sent to a model). Only for accounts that allow it. The
+// CLI uses its own sign-in: the mod never reads or stores its credentials. Runs at most every
+// 5 minutes (30 after three failures in a row); in between, the last reading is reused.
+static bool ReadAgyUsage(uint64_t identity, AccountData* d) {
+    AgyUsageState& state = g_agyUsageStates[identity];
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG wait = (state.failures >= 3 ? 30ULL : 5ULL) * 60 * 1000;
+    if (state.lastAttemptMs && now - state.lastAttemptMs < wait) {
+        if (!state.haveData) return false;
+        *d = state.data;
+        return true;
+    }
+    std::wstring exe = FindAgyCli();
+    if (exe.empty()) return false;
+    state.lastAttemptMs = now;
+    std::string output;
+    bool parsed = false;
+    AccountData fresh;
+    fresh.plan = d->plan;
+    if (RunHiddenForOutput(exe, L"\"" + exe + L"\" usage --json", 20000, 256 * 1024, &output)) {
+        try {
+            auto root = JsonObject::Parse(Utf8ToWide(output));
+            parsed = GetStr(root, L"status") == L"SUCCESS" &&
+                     ParseAntigravityQuotaSummary(output, &fresh, nullptr);
+        } catch (...) {
+        }
+    }
+    WipeBuffer(output);
+    if (g_unloading) return false;
+    if (!parsed) {
+        state.failures++;
+        state.haveData = false;
+        return false;
+    }
+    state.failures = 0;
+    fresh.lastSuccessMs = NowUnixMs();
+    fresh.stale = false;
+    state.data = fresh;
+    state.haveData = true;
+    *d = std::move(fresh);
+    return true;
+}
+
+static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool cliUsage,
+                                         bool* fromCli) {
+    *fromCli = false;
     d->error.clear();
     d->retryDeadlineMs = 0;
     d->needsLogin = false;
@@ -7882,6 +8176,17 @@ static void FetchAntigravityLocalAccount(AccountData* d) {
         bool foundServer = false;
         if (!DiscoverAntigravityServer(&info, &foundServer)) {
             if (g_unloading) return;
+            if (cliUsage) {
+                if (ReadAgyUsage(identity, d)) {
+                    *fromCli = true;
+                    return;
+                }
+                if (g_unloading) return;
+                d->stale = true;
+                d->error = Tr(FindAgyCli().empty() ? Str::AntigravityAntigravityNotRunning :
+                                                     Str::StatusAntigravityCliUsageFailed);
+                return;
+            }
             d->stale = true;
             d->error = foundServer ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
                                      Tr(Str::AntigravityAntigravityNotRunning);
@@ -8662,8 +8967,10 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
             data->error = Tr(Str::StatusSessionExpiredClickToSignIn);
             return;
         }
-        FetchAntigravityLocalAccount(data);
-        data->antigravityLocalRoute = true;
+        bool fromCli = false;
+        FetchAntigravityLocalAccount(data, identity, account.allowCliUsage, &fromCli);
+        // A CLI reading is refreshed on the poll interval, not every minute like a local server.
+        data->antigravityLocalRoute = !fromCli;
         if (!g_unloading && data->stale && !data->error.empty()) data->needsLogin = true;
         return;
     }
@@ -8696,7 +9003,19 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         refreshed = true;
     }
     bool missingProject = token.accountId.empty();
-    ResolveAntigravityProject(&token);
+    std::wstring cloudPlan = data->plan;
+    ULONGLONG planFetchedMs = data->planFetchedMs;
+    {
+        ULONGLONG nowMs = NowUnixMs();
+        if (missingProject || cloudPlan.empty() || !planFetchedMs ||
+            nowMs - planFetchedMs > 6ULL * 60 * 60 * 1000) {
+            std::wstring plan;
+            if (LoadAntigravityCodeAssist(&token, &plan)) {
+                if (!plan.empty()) cloudPlan = std::move(plan);
+                planFetchedMs = nowMs;
+            }
+        }
+    }
     if (g_unloading) return;
     if (missingProject && !token.accountId.empty()) {
         uint64_t savedIdentity = 0;
@@ -8720,6 +9039,7 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         }
     }
     HttpResult result;
+    bool subscriptionRefused = false;
     for (int attempt = 0; attempt < 2 && !g_unloading; ++attempt) {
         bool renew = false;
         bool authFailed = false;
@@ -8731,6 +9051,14 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                 if (g_unloading) break;
                 result = HttpRequest(L"POST", host, operation, kAntigravityUserAgent, headers, body, true);
                 if (usageHttpStatus) *usageHttpStatus = result.status;
+                if (result.status == 403 &&
+                    result.body.find("SUBSCRIPTION_REQUIRED") != std::string::npos) {
+                    // Google refuses the quota for this account (no license or project): signing in
+                    // again does not help.
+                    if (wcscmp(host, L"cloudcode-pa.googleapis.com") != 0) continue;
+                    subscriptionRefused = true;
+                    break;
+                }
                 if (result.status == 401 || result.status == 403) {
                     // The daily host may reject a session the primary one accepted; a rejection by
                     // the primary host ends this attempt.
@@ -8762,15 +9090,25 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                         }
                         fresh.lastSuccessMs = NowUnixMs();
                         fresh.stale = false;
+                        fresh.plan = cloudPlan;
+                        fresh.planFetchedMs = planFetchedMs;
                         *data = std::move(fresh);
                         return;
                     }
                 }
             }
-            if (authFailed || renew || data->needsLogin || *retryAfterSec > 0 || g_unloading) break;
+            if (authFailed || renew || subscriptionRefused || data->needsLogin || *retryAfterSec > 0 ||
+                g_unloading) {
+                break;
+            }
         }
         WipeBuffer(headers);
         if (data->needsLogin || *retryAfterSec > 0 || g_unloading) return;
+        if (subscriptionRefused) {
+            data->stale = true;
+            data->error = Tr(Str::AntigravityAntigravityQuotaUnavailable);
+            return;
+        }
         if (renew && refresh()) { refreshed = true; continue; }
         if (renew) return;
         if (authFailed) {
@@ -12591,6 +12929,27 @@ static Style MakeTransparentPresenterStyle() {
     return style;
 }
 
+// The screen edge a taskbar window is docked to, from its rectangle on its monitor. Windows 11
+// supports top, left and right taskbars; anything unclear counts as the bottom.
+static TaskbarEdge TaskbarEdgeOf(HWND taskbar) {
+    RECT rect{};
+    MONITORINFO monitor{sizeof(monitor)};
+    if (!taskbar || !GetWindowRect(taskbar, &rect) ||
+        !GetMonitorInfoW(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), &monitor)) {
+        return TaskbarEdge::Bottom;
+    }
+    const RECT& screen = monitor.rcMonitor;
+    bool vertical = rect.bottom - rect.top > rect.right - rect.left;
+    if (vertical) {
+        int toLeft = std::abs(rect.left - screen.left);
+        int toRight = std::abs(screen.right - rect.right);
+        return toLeft <= toRight ? TaskbarEdge::Left : TaskbarEdge::Right;
+    }
+    int toTop = std::abs(rect.top - screen.top);
+    int toBottom = std::abs(screen.bottom - rect.bottom);
+    return toTop < toBottom ? TaskbarEdge::Top : TaskbarEdge::Bottom;
+}
+
 static void ShowAccountFlyout(QuotaUiInstance& state, int accountIndex, bool hover) {
     if (g_unloading) return;
     // The models may be up to a minute old (paceTimer): a fresh build makes the countdowns current.
@@ -12656,14 +13015,34 @@ static void ShowAccountFlyout(QuotaUiInstance& state, int accountIndex, bool hov
 
         auto origin = tile.TransformToVisual(rootContent).TransformPoint({0.f, 0.f});
         wuxcp::FlyoutShowOptions options;
-        options.Placement(wuxcp::FlyoutPlacementMode::Top);
         // Hover does not steal focus; with a click or the keyboard it is a normal flyout.
         options.ShowMode(hover ? wuxcp::FlyoutShowMode::Transient : wuxcp::FlyoutShowMode::Standard);
-        // Anchored to the top edge of the taskbar (Y = 0 of its root), not the tile's: with the 12
-        // shadow margin it sits 12 px above the taskbar, like Windows 11 Quick Settings (measured);
-        // the tile has an inner margin that varied that gap.
-        options.Position(winrt::Windows::Foundation::Point{
-            origin.X + (float)tile.ActualWidth() / 2.f, 0.f});
+        // Anchored to the taskbar's inner edge (the edge of its root that faces the screen), not
+        // the tile's: with the 12 shadow margin it sits 12 px from the taskbar, like Windows 11
+        // Quick Settings (measured); the tile has an inner margin that varied that gap. It opens
+        // away from the edge the taskbar is docked to.
+        float centerX = origin.X + (float)tile.ActualWidth() / 2.f;
+        float centerY = origin.Y + (float)tile.ActualHeight() / 2.f;
+        switch (TaskbarEdgeOf(state.hWnd)) {
+            case TaskbarEdge::Top:
+                options.Placement(wuxcp::FlyoutPlacementMode::Bottom);
+                options.Position(winrt::Windows::Foundation::Point{
+                    centerX, (float)rootContent.ActualHeight()});
+                break;
+            case TaskbarEdge::Left:
+                options.Placement(wuxcp::FlyoutPlacementMode::Right);
+                options.Position(winrt::Windows::Foundation::Point{
+                    (float)rootContent.ActualWidth(), centerY});
+                break;
+            case TaskbarEdge::Right:
+                options.Placement(wuxcp::FlyoutPlacementMode::Left);
+                options.Position(winrt::Windows::Foundation::Point{0.f, centerY});
+                break;
+            default:
+                options.Placement(wuxcp::FlyoutPlacementMode::Top);
+                options.Position(winrt::Windows::Foundation::Point{centerX, 0.f});
+                break;
+        }
         flyout.ShowAt(rootContent, options);
         UpdatePaceTimerInterval(state);
     } catch (...) {
@@ -13050,11 +13429,16 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
 
         Grid root;
         root.Name(kRootName);
-        root.VerticalAlignment(VerticalAlignment::Center);
+        // A left or right taskbar stacks its tray vertically: the tiles follow, and the spacing
+        // that runs along the taskbar moves from left/right to top/bottom.
+        bool vertical = state.builtEdge == TaskbarEdge::Left || state.builtEdge == TaskbarEdge::Right;
+        if (vertical) root.HorizontalAlignment(HorizontalAlignment::Center);
+        else root.VerticalAlignment(VerticalAlignment::Center);
 
         StackPanel panel;
-        panel.Orientation(Orientation::Horizontal);
-        panel.Margin({4, 0, (double)rightMargin, 0});
+        panel.Orientation(vertical ? Orientation::Vertical : Orientation::Horizontal);
+        panel.Margin(vertical ? Thickness{0, 4, 0, (double)rightMargin} :
+                                Thickness{4, 0, (double)rightMargin, 0});
 
         double size = state.tileSize;
         double buttonSize = std::max(size, state.buttonSize);
@@ -13067,8 +13451,14 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
             tile.HorizontalContentAlignment(HorizontalAlignment::Center);
             tile.VerticalContentAlignment(VerticalAlignment::Center);
             tile.CornerRadius({4, 4, 4, 4});
-            tile.Margin({(double)accountMargin / 2, 0, (double)accountMargin / 2, 0});
-            tile.VerticalAlignment(VerticalAlignment::Center);
+            double half = (double)accountMargin / 2;
+            if (vertical) {
+                tile.Margin({0, half, 0, half});
+                tile.HorizontalAlignment(HorizontalAlignment::Center);
+            } else {
+                tile.Margin({half, 0, half, 0});
+                tile.VerticalAlignment(VerticalAlignment::Center);
+            }
             return tile;
         };
 
@@ -13785,6 +14175,7 @@ static bool InjectQuotaGrid(HWND hWnd) {
             settingsGeneration = g_settingsGeneration;
         }
         if (existingState->quotaGrid && !existingState->placementStale &&
+            existingState->builtEdge == TaskbarEdgeOf(hWnd) &&
             existingState->buildSettingsGeneration == settingsGeneration &&
             existingState->buildVisualTestMode ==
                 g_visualTestMode.load(std::memory_order_acquire)) {
@@ -13856,8 +14247,10 @@ static bool InjectQuotaGrid(HWND hWnd) {
         }
         state->injectionParent = trayPanel;
         // The tile takes the height of a taskbar button (40 DIP on a 48 taskbar), and shrinks with
-        // small icons.
-        double trayHeight = trayFrame.ActualHeight();
+        // small icons. On a left or right taskbar the tray's width plays that role.
+        state->builtEdge = TaskbarEdgeOf(hWnd);
+        bool vertical = state->builtEdge == TaskbarEdge::Left || state->builtEdge == TaskbarEdge::Right;
+        double trayHeight = vertical ? trayFrame.ActualWidth() : trayFrame.ActualHeight();
         int customTileSize;
         TilePosition position;
         {
@@ -13889,6 +14282,9 @@ static bool InjectQuotaGrid(HWND hWnd) {
         if (IsTaskbarTilePosition(position) && state->trackingConflict) {
             position = TilePosition::TrayFarLeft;
         }
+        // Positions next to a taskbar button track it horizontally; on a vertical taskbar the
+        // tiles go to the start of the tray instead.
+        if (IsTaskbarTilePosition(position) && vertical) position = TilePosition::TrayFarLeft;
         if (IsTaskbarTilePosition(position)) {
             auto rootGrid = FindTaskbarRootGrid(root);
             placedOnTaskbar = rootGrid &&
@@ -13995,6 +14391,12 @@ static LRESULT CALLBACK TaskbarWindowSubclassProc(HWND hWnd, UINT message, WPARA
         }
     } else if (message == WM_DISPLAYCHANGE && !g_unloading) {
         StartRetryInject(true);
+    } else if (message == WM_WINDOWPOSCHANGED && !g_unloading) {
+        // The taskbar moved to another screen edge (Settings > Taskbar position applies live).
+        auto* state = FindUiState(hWnd);
+        if (state && state->quotaGrid && state->builtEdge != TaskbarEdgeOf(hWnd)) {
+            StartRetryInject(true);
+        }
     } else if (!g_unloading &&
                (message == WM_DWMCOLORIZATIONCOLORCHANGED ||
                 (message == WM_SETTINGCHANGE && lParam &&
@@ -14288,6 +14690,7 @@ static void NormalizeSettings(Settings* s) {
         if (a.provider != L"openai") a.creditsMax = 0;
         if (a.provider == L"antigravity") a.useCliLogin = false;
         if (a.provider != L"anthropic" || !a.useCliLogin) a.allowCliRenewal = false;
+        if (a.provider != L"antigravity") a.allowCliUsage = false;
         if (a.provider == L"copilot") {
             a.useCliLogin = false;
             a.showBars.fill(false);
@@ -14398,6 +14801,9 @@ static std::wstring SerializeSettings(const Settings& s) {
             account.SetNamedValue(L"cliLogin", JsonValue::CreateBooleanValue(a.useCliLogin));
             if (a.provider == L"anthropic") {
                 account.SetNamedValue(L"cliRenewal", JsonValue::CreateBooleanValue(a.allowCliRenewal));
+            }
+            if (a.provider == L"antigravity") {
+                account.SetNamedValue(L"cliUsage", JsonValue::CreateBooleanValue(a.allowCliUsage));
             }
             if (a.provider == L"copilot") account.SetNamedValue(L"copilotLogin",
                 JsonValue::CreateStringValue(winrt::hstring(a.copilotLogin)));
@@ -14511,6 +14917,7 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
                 a.hidden = getBoolDefault(L"hidden", false);
                 a.useCliLogin = getBoolDefault(L"cliLogin", false);
                 a.allowCliRenewal = getBoolDefault(L"cliRenewal", legacyCliRenewal);
+                a.allowCliUsage = getBoolDefault(L"cliUsage", false);
                 a.copilotLogin = GetStr(obj, L"copilotLogin");
                 a.showOpenAiExtraLimits = getBoolDefault(L"openAiExtraLimits", legacyOpenAiExtras);
                 a.showFableWeekly = getBoolDefault(L"fableWeeklyRow", legacyFableWeekly);
@@ -24687,7 +25094,8 @@ static int EditorArcCheckCount(int providerIndex) {
 
 // Additional quotas per provider; the last card holds the CLI or GitHub session.
 static bool EditorHasProviderOptions(int providerIndex) { return providerIndex <= 2; }
-static bool EditorHasLoginCard(int providerIndex) { return providerIndex != 2; }
+// Every provider has one: Antigravity's holds the CLI quota option.
+static bool EditorHasLoginCard(int providerIndex) { return providerIndex >= 0; }
 
 // Claude's login card has a second row: the renewal checkbox nested under the CLI sign-in.
 static int EditorLoginCardHeight(UINT dpi, int providerIndex) {
@@ -25190,7 +25598,7 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
     ShowWindow(GetDlgItem(hWnd, kAccountOther), antigravity ? SW_SHOW : SW_HIDE);
     ShowWindow(GetDlgItem(hWnd, kAccountOtherWeekly), antigravity ? SW_SHOW : SW_HIDE);
     ShowWindow(GetDlgItem(hWnd, kAccountFableWeeklyArc), anthropic ? SW_SHOW : SW_HIDE);
-    ShowWindow(GetDlgItem(hWnd, kAccountCliLogin), anthropic || openai ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(hWnd, kAccountCliLogin), copilot ? SW_HIDE : SW_SHOW);
     ShowWindow(GetDlgItem(hWnd, kAccountCliRenewal), anthropic ? SW_SHOW : SW_HIDE);
     UpdateEditorCliRenewal(hWnd);
     for (int id : {kAccountCopilotLoginLabel, kAccountCopilotLogin}) {
@@ -25228,10 +25636,20 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
                                          Tr(Str::EditorShowMonthlyExtraUsageArc));
     InvalidateRect(extraUsage, nullptr, TRUE);
     ShowWindow(GetDlgItem(hWnd, kAccountCreditsMax), openai ? SW_SHOW : SW_HIDE);
-    // CLI session: Claude Code for Anthropic, Codex for OpenAI.
+    // CLI session: Claude Code for Anthropic, Codex for OpenAI; for Antigravity the same row asks
+    // the Antigravity CLI for the quota (allowCliUsage), and only it has help text.
     HWND cliLogin = GetDlgItem(hWnd, kAccountCliLogin);
     SetWindowTextW(cliLogin, openai ? Tr(Str::EditorUseTheCodexSignInOnThis) :
-                                      Tr(Str::EditorUseTheClaudeCodeSignInOn));
+                             antigravity ? Tr(Str::EditorUseAntigravityCli) :
+                                           Tr(Str::EditorUseTheClaudeCodeSignInOn));
+    if (state && state->toolTip) {
+        TOOLINFOW cliTool{};
+        cliTool.cbSize = sizeof(cliTool);
+        cliTool.hwnd = hWnd;
+        cliTool.uId = reinterpret_cast<UINT_PTR>(cliLogin);
+        cliTool.lpszText = const_cast<PWSTR>(antigravity ? Tr(Str::EditorUseAntigravityCliHelp) : L"");
+        SendMessageW(state->toolTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&cliTool));
+    }
     if (state) {
         SetEditorMessage(hWnd, *state, EditorMessageField::Label, L"", EditorMessageKind::Error, false);
         SetEditorMessage(hWnd, *state, EditorMessageField::Credits, L"", EditorMessageKind::Error, false);
@@ -25416,6 +25834,14 @@ static void CreateAccountEditorToolTips(HWND hWnd, AccountEditorState& state) {
         tool.lpszText = const_cast<PWSTR>(option.text);
         SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
     }
+    // The CLI row: help only for Antigravity; UpdateAccountEditorProvider sets the text.
+    TOOLINFOW cliTool{};
+    cliTool.cbSize = sizeof(cliTool);
+    cliTool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    cliTool.hwnd = hWnd;
+    cliTool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, kAccountCliLogin));
+    cliTool.lpszText = const_cast<PWSTR>(L"");
+    SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&cliTool));
     // Claude Code renewal: on the checkbox, and on its rectangle while it is disabled (the window
     // then gets the mouse). The tooltip keeps its own copy of the text.
     std::wstring renewalHelp = Tr(Str::EditorAllowClaudeCliRenewalHelp);
@@ -25633,8 +26059,9 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
                                              sc(16), sc(188), sc(340), sc(24), hWnd,
                                              reinterpret_cast<HMENU>(kAccountCliLogin),
                                              GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(cliLogin, BM_SETCHECK,
-                         state->account.useCliLogin ? BST_CHECKED : BST_UNCHECKED, 0);
+            bool cliChecked = state->account.provider == L"antigravity" ? state->account.allowCliUsage :
+                                                                         state->account.useCliLogin;
+            SendMessageW(cliLogin, BM_SETCHECK, cliChecked ? BST_CHECKED : BST_UNCHECKED, 0);
             // Claude only; UpdateAccountEditorProvider shows it and UpdateEditorCliRenewal
             // enables it with the CLI sign-in.
             HWND cliRenewal = CreateWindowExW(0, L"BUTTON", Tr(Str::EditorAllowClaudeCliRenewal),
@@ -25963,6 +26390,9 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
                 candidate.allowCliRenewal =
                     candidate.provider == L"anthropic" && candidate.useCliLogin &&
                     IsDlgButtonChecked(hWnd, kAccountCliRenewal) == BST_CHECKED;
+                candidate.allowCliUsage =
+                    candidate.provider == L"antigravity" &&
+                    IsDlgButtonChecked(hWnd, kAccountCliLogin) == BST_CHECKED;
                 {
                     wchar_t iconBuffer[kTileIconMaxUnits + 8] = {};
                     GetDlgItemTextW(hWnd, kAccountIconText, iconBuffer, ARRAYSIZE(iconBuffer));
