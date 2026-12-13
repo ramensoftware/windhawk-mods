@@ -8142,6 +8142,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+void CALLBACK DesktopWinEventProc(HWINEVENTHOOK, DWORD, HWND eventHwnd, LONG idObject,
+                                  LONG idChild, DWORD, DWORD) {
+    if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF &&
+        eventHwnd != g_hwnd && eventHwnd != g_menu.hwnd) {
+        g_desktopCheckNeeded.store(true);
+    }
+}
+
 DWORD WINAPI RenderThreadProc(void*) {
     HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
@@ -8204,12 +8212,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
     HWINEVENTHOOK desktopHook = SetWinEventHook(
         EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, nullptr,
-        [](HWINEVENTHOOK, DWORD, HWND eventHwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
-            if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF &&
-                eventHwnd != g_hwnd && eventHwnd != g_menu.hwnd) {
-                g_desktopCheckNeeded.store(true);
-            }
-        },
+        DesktopWinEventProc,
         0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
     SpringValue widthSpring;
