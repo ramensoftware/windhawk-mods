@@ -2,7 +2,7 @@
 // @id              touch-cursor-fix-tool
 // @name            Touch Cursor Fix (Touchscreen Multi-Monitor)
 // @description     Returns the mouse cursor to its previous position after touchscreen input.
-// @version         1.1.1
+// @version         1.1.2
 // @author          vinicius-caputo
 // @github          https://github.com/vinicius-caputo
 // @license         MIT
@@ -13,11 +13,25 @@
 // ==WindhawkModSettings==
 /*
 - restoreDelayMs: 30
-  $name: Atraso para retornar (milissegundos)
-  $description: Tempo após o último toque. Valores entre 15 e 1000.
+  $name: Cursor return delay (milliseconds)
+  $description: Time after the last touch before the cursor returns. Values between 15 and 1000.
+  $name:pt-BR: Atraso para retornar (milissegundos)
+  $description:pt-BR: Tempo após o último toque para o cursor voltar. Valores entre 15 e 1000.
 - restoreFocus: true
-  $name: Restaurar também o foco da janela anterior
-  $description: Ative para voltar à janela que estava em foco antes do toque.
+  $name: Restore focus to the previous window
+  $description: Return keyboard focus to the window that had it before the touch.
+  $name:pt-BR: Restaurar o foco da janela anterior
+  $description:pt-BR: Devolve o foco do teclado à janela que o tinha antes do toque.
+- releaseCursorConfinement: false
+  $name: Release cursor confinement
+  $description: Let the mod clear another app's cursor confinement when it blocks the return.
+  $name:pt-BR: Liberar o confinamento do cursor
+  $description:pt-BR: Permite liberar o cursor quando outro aplicativo impede o retorno.
+- vmwareUngrab: false
+  $name: Release VMware's mouse grab with Ctrl+Alt
+  $description: Enable only if Ctrl+Alt is still the VMware release shortcut. The guest may receive these keys.
+  $name:pt-BR: Liberar a captura do mouse do VMware com Ctrl+Alt
+  $description:pt-BR: Ative somente se Ctrl+Alt ainda for o atalho de liberação do VMware. O sistema convidado pode receber essas teclas.
 */
 // ==/WindhawkModSettings==
 
@@ -30,14 +44,22 @@ An adaptation of the original [TouchCursorFix 1.3.0](https://github.com/kylepelh
 by Kyle Pelham, preserving its Raw Input digitizer detection and cursor-jump
 detection on the touchscreen monitor.
 
-Remembers the last mouse position outside the touchscreen and returns the cursor
-there after touch input. It keeps checking for 3 seconds in case Windows or an
-application moves the cursor back. Moving the physical mouse cancels a pending
-return. As in the original, deliberately moving the mouse onto the touchscreen
-suspends restoration until the mouse leaves that screen.
+On a multi-monitor setup, the mod returns the cursor to its last mouse position
+outside the touchscreen. It retries for up to 3 seconds and can correct a delayed
+move back to the touchscreen within 6 seconds of the last detected touch. Moving
+the physical mouse cancels a pending return. Moving the mouse onto the touchscreen
+suspends restoration until it leaves that screen.
 
-Optional focus restoration returns to the previously focused window and can help
-when an application confines the cursor.
+Focus restoration is enabled by default. Turn it off if you tap a window on the
+touchscreen and want to keep typing there.
+
+Two options for apps that capture the cursor are off by default:
+
+- **Release cursor confinement** can clear another app's cursor restriction
+  when it blocks the return.
+- **Release VMware's mouse grab with Ctrl+Alt** can send VMware's default release
+  shortcut in Workstation or Player if the cursor is still confined. Keep this
+  off if you changed the shortcut, since the guest may receive those keys.
 
 Use Windhawk's logging option for this mod to see detected touch monitors and
 cursor restoration attempts.
@@ -70,17 +92,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
 #include <windows.h>
 #include <shellapi.h>
+#include <algorithm>
 #include <stdio.h>
+#include <vector>
 #include <wchar.h>
-
-#ifndef RIDEV_PAGEONLY
-#define RIDEV_PAGEONLY 0x00000020
-#endif
 
 
 #define WM_SETTINGS_CHANGED (WM_APP + 3)
@@ -88,7 +105,6 @@ SOFTWARE.
 #define TIMER_ID     1
 #define TIMER_REHOOK 2
 
-#define HIST        256     // cursor-position history (power of two)
 #define POLL_MS     10      // timer cadence while a touch is in progress
 #define RESTORE_MS  30      // snap back this long after the last touch signal
 #define SEQ_GAP_MS  300     // gap (ms) that begins a new touch "sequence"
@@ -99,110 +115,127 @@ SOFTWARE.
                             // touch point until the synthesized click is fully delivered,
                             // which takes SECONDS for slow targets (VMware)
 #define GUARD_MS    800     // undo late synthesized moves/VM warps this long after a restore
+#define LATE_PARK_MS 6000   // absolute cutoff measured from the last touch
 #define TELEPORT_PX 400     // one-event non-injected jump >= this = touch, not a mouse
 #define SEAM_PX     16      // treat this margin around the touch monitor as touch land too
 
 static const wchar_t* APP_NAME = L"TouchCursorFix";
+static constexpr ULONG_PTR FOCUS_INPUT_TAG = 0x54434658;
+static constexpr ULONG_PTR TABLET_SIGNATURE = 0xFF515700;
+static constexpr ULONG_PTR TABLET_SIGNATURE_MASK = 0xFFFFFF00;
+static constexpr ULONG_PTR TABLET_TOUCH_FLAG = 0x80;
 
 static HINSTANCE       g_hInst;
 static HWND            g_hwnd;
 static HHOOK           g_mouseHook;
 static HWINEVENTHOOK   g_winHook;
 
-// The worker thread owns the history and runs the low-level mouse hook.
-static POINT    g_hp[HIST];
-static DWORD    g_ht[HIST];
-static unsigned g_hidx;
+// The worker thread owns this state and runs the hooks and message loop.
+static POINT g_lastMousePoint;
+static DWORD g_lastMouseTime;
 
-// --- touch monitors (from GetPointerDevices), stored as inflated RECTs so the
-// --- seam column can never be misclassified as "home" ---
-static RECT g_touchRects[8];
-static int  g_touchMonCount;
+struct TouchDevice {
+    HANDLE handle;
+    RECT monitorRect;
+};
+
+static std::vector<TouchDevice> g_touchDevices;
 static BOOL g_lastOnTouch;          // previous hook event was on touch land
 
 // --- "home" = last cursor position NOT on a touch monitor ---
 static POINT g_homePos;
-static DWORD g_homeTime;
 static BOOL  g_haveHome;
 static BOOL  g_userOnTouch;         // user moved onto the touch monitor deliberately
 
 // --- touch state ---
-static volatile DWORD g_lastTouchTick;
+static DWORD          g_lastTouchTick;
 static DWORD          g_seqStart;
-static volatile LONG  g_pending;
-static volatile LONG  g_timerOn;
+static bool           g_pending;
+static bool           g_timerOn;
 static POINT          g_anchor;
 static BOOL           g_haveAnchor;
 static HWND           g_restoreFg;
-static DWORD          g_snapUntil;  // keep re-snapping until this tick (0 = idle)
+static ULONGLONG      g_snapUntil;  // keep re-snapping until this tick (0 = idle)
 static BOOL           g_snapDone;   // current snap window already succeeded
 static BOOL           g_ungrabSent; // Ctrl+Alt already sent this window
-static DWORD          g_guardUntil;
-static volatile LONG  g_warped;     // injected event yanked the cursor onto touch land mid-guard
+static ULONGLONG      g_guardUntil;
+static ULONGLONG      g_lateParkUntil;
+static bool           g_warped;     // injected move onto touch land mid-guard
 static DWORD          g_tpTime;       // teleport trigger: event time
-static volatile LONG  g_parked;       // foreign injected placement onto touch land (any time)
-static volatile DWORD g_mouseRawTick; // last RELATIVE mouse raw input = user's hand on the mouse
+static bool           g_parked;       // recent touch followed by an injected move onto touch land
+static DWORD          g_mouseRawTick; // last relative raw mouse input
 
 // --- foreground tracking (pre-touch window) ---
 static HWND            g_realForeground;
-static volatile DWORD  g_suppressFgUntil;
+static ULONGLONG       g_suppressFgUntil;
 
 // --- settings ---
 static BOOL g_restoreFocus = TRUE;
+static bool g_releaseCursorConfinement;
+static bool g_vmwareUngrab;
 static DWORD g_restoreDelayMs = RESTORE_MS;
 
 static void CancelRestoration() {
-    g_pending = 0;
+    g_pending = false;
     g_snapUntil = 0;
     g_guardUntil = 0;
-    g_warped = 0;
-    g_parked = 0;
+    g_lateParkUntil = 0;
+    g_warped = false;
+    g_parked = false;
     g_haveAnchor = FALSE;
     g_restoreFg = nullptr;
     if (g_timerOn) KillTimer(g_hwnd, TIMER_ID);
-    g_timerOn = 0;
+    g_timerOn = false;
 }
 
 static void LoadSettings();
 
 // ---------------------------------------------------------------------------
 
-// Which monitor(s) belong to integrated touch/pen digitizers. Rects (not
-// HMONITORs): handle-compares go stale on display changes and are ambiguous in
-// the seam column - a rect with a seam margin is unambiguous.
-static void RefreshTouchMonitors() {
-    int old = g_touchMonCount;
-    g_touchMonCount = 0;
-    UINT32 n = 0;
-    if (GetPointerDevices(&n, nullptr) && n) {
-        POINTER_DEVICE_INFO info[16];
-        if (n > 16) n = 16;
-        if (GetPointerDevices(&n, info)) {
-            for (UINT32 i = 0; i < n && g_touchMonCount < 8; ++i) {
-                if ((info[i].pointerDeviceType == POINTER_DEVICE_TYPE_TOUCH ||
-                     info[i].pointerDeviceType == POINTER_DEVICE_TYPE_INTEGRATED_PEN) &&
-                    info[i].monitor) {
-                    MONITORINFO mi = { sizeof(mi), {}, {}, 0 };
-                    if (GetMonitorInfoW(info[i].monitor, &mi)) {
-                        InflateRect(&mi.rcMonitor, SEAM_PX, SEAM_PX);
-                        g_touchRects[g_touchMonCount++] = mi.rcMonitor;
-                    }
+// Keep the device handle for Raw Input and inflate the monitor rect so that
+// the cursor cannot be restored to pixels along a display seam.
+static void RefreshTouchDevices() {
+    const auto oldCount = g_touchDevices.size();
+    g_touchDevices.clear();
+    UINT32 count = 0;
+    if (GetPointerDevices(&count, nullptr) && count) {
+        std::vector<POINTER_DEVICE_INFO> devices(count);
+        if (GetPointerDevices(&count, devices.data())) {
+            for (UINT32 i = 0; i < count; ++i) {
+                const auto& device = devices[i];
+                if (!device.device || !device.monitor ||
+                    (device.pointerDeviceType != POINTER_DEVICE_TYPE_TOUCH &&
+                     device.pointerDeviceType != POINTER_DEVICE_TYPE_INTEGRATED_PEN)) {
+                    continue;
+                }
+                MONITORINFO monitor{sizeof(monitor)};
+                if (GetMonitorInfoW(device.monitor, &monitor)) {
+                    InflateRect(&monitor.rcMonitor, SEAM_PX, SEAM_PX);
+                    g_touchDevices.push_back({device.device, monitor.rcMonitor});
                 }
             }
         }
     }
-    if (g_touchMonCount != old) {
-        Wh_Log(L"touch monitors: %d", g_touchMonCount);
-        for (int i = 0; i < g_touchMonCount; ++i)
-            Wh_Log(L"  touch rect: (%ld,%ld)-(%ld,%ld) incl. %dpx margin",
-                   g_touchRects[i].left, g_touchRects[i].top,
-                   g_touchRects[i].right, g_touchRects[i].bottom, SEAM_PX);
+    if (g_touchDevices.size() != oldCount) {
+        Wh_Log(L"touch devices: %u", static_cast<unsigned>(g_touchDevices.size()));
+        for (const auto& device : g_touchDevices) {
+            const auto& rect = device.monitorRect;
+            Wh_Log(L"  touch monitor: (%ld,%ld)-(%ld,%ld), including %dpx margin",
+                   rect.left, rect.top, rect.right, rect.bottom, SEAM_PX);
+        }
     }
 }
 
+static bool IsTouchDevice(HANDLE handle) {
+    for (const auto& device : g_touchDevices) {
+        if (device.handle == handle) return true;
+    }
+    return false;
+}
+
 static BOOL OnTouchMon(POINT pt) {
-    for (int i = 0; i < g_touchMonCount; ++i)
-        if (PtInRect(&g_touchRects[i], pt)) return TRUE;
+    for (const auto& device : g_touchDevices)
+        if (PtInRect(&device.monitorRect, pt)) return TRUE;
     return FALSE;
 }
 
@@ -213,14 +246,19 @@ static BOOL OnTouchMon(POINT pt) {
 static LRESULT CALLBACK MouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION) {
         const MSLLHOOKSTRUCT* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
-        unsigned prevI = (g_hidx - 1) & (HIST - 1);
-        POINT prev  = g_hp[prevI];
-        DWORD prevT = g_ht[prevI];
-        unsigned i = g_hidx++ & (HIST - 1);
-        g_hp[i] = m->pt;
-        g_ht[i] = m->time;          // event timestamp, no syscall
+        const bool injected = (m->flags & LLMHF_INJECTED) != 0;
+        const bool promotedPen = (m->dwExtraInfo & TABLET_SIGNATURE_MASK) == TABLET_SIGNATURE &&
+                                 !(m->dwExtraInfo & TABLET_TOUCH_FLAG);
+        // Only the Raw Input path can associate pen events with a built-in pen.
+        if ((injected && m->dwExtraInfo == FOCUS_INPUT_TAG) || promotedPen) {
+            return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
+        }
 
-        BOOL injected   = (m->flags & LLMHF_INJECTED) != 0;
+        POINT prev = g_lastMousePoint;
+        DWORD prevT = g_lastMouseTime;
+        g_lastMousePoint = m->pt;
+        g_lastMouseTime = m->time;
+
         BOOL onTouch    = OnTouchMon(m->pt);
         BOOL wasOnTouch = g_lastOnTouch;
         g_lastOnTouch   = onTouch;
@@ -242,7 +280,7 @@ static LRESULT CALLBACK MouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
             // desktop has dead zones next to a small touch monitor (XENEON Edge
             // is 2560x720 in a 1440-tall desktop). Teleports are never home.
             if (!jump && MonitorFromPoint(m->pt, MONITOR_DEFAULTTONULL)) {
-                g_homePos = m->pt; g_homeTime = m->time; g_haveHome = TRUE;
+                g_homePos = m->pt; g_haveHome = TRUE;
             }
             g_userOnTouch = FALSE;
         } else if (mouseDriven && !injected && d2 > 0) {
@@ -258,17 +296,14 @@ static LRESULT CALLBACK MouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
         } else if (!injected) {
             if (g_pending && (LONG)(m->time - g_seqStart) < MAX_SEQ_MS && d2 > 0)
                 g_lastTouchTick = m->time;           // finger drag keeps the sequence alive
-        } else if (!g_userOnTouch && !g_pending) {
-            // Injected event ON the touch monitor (VM warp / foreign SetCursorPos).
-            // A programmatic placement of the cursor onto touch land is NEVER
-            // legitimate unless the user walked there - whenever it happens.
-            if ((LONG)(m->time - g_guardUntil) < 0) {
-                InterlockedExchange(&g_warped, 1);       // fresh: guard re-restores focus too
-            } else if (!g_snapUntil) {
-                // Late park, after all our windows closed (VMware can take many
-                // seconds to finish digesting a tap): reopen a snap window.
-                InterlockedExchange(&g_parked, 1);
-                if (!g_timerOn) { SetTimer(g_hwnd, TIMER_ID, POLL_MS, nullptr); g_timerOn = 1; }
+        } else if (!g_userOnTouch && !g_pending && d2 > 0 && g_lateParkUntil) {
+            const ULONGLONG now = GetTickCount64();
+            if (now < g_guardUntil && now < g_lateParkUntil) {
+                g_warped = true;
+            } else if (now >= g_snapUntil && now < g_lateParkUntil) {
+                // An app may move the pointer back after the initial snap window.
+                g_parked = true;
+                if (!g_timerOn) g_timerOn = SetTimer(g_hwnd, TIMER_ID, POLL_MS, nullptr) != 0;
             }
         }
     }
@@ -277,21 +312,20 @@ static LRESULT CALLBACK MouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
 
 // Windows silently removes a LL hook whose callback ever blows the hook timeout
 // (heavy stall, debugger, ...). Once a minute: if the cursor sits somewhere the
-// ring buffer never saw AND nothing was recorded for 5s+, assume the hook is dead
+// hook never saw AND nothing was recorded for 5s+, assume the hook is dead
 // and re-install it.
 static void RehookIfDead() {
     POINT cur;
     if (!GetCursorPos(&cur)) return;
-    unsigned newest = (g_hidx - 1) & (HIST - 1);
     if (g_mouseHook) {
-        if (cur.x == g_hp[newest].x && cur.y == g_hp[newest].y) return;   // hook is current
-        if ((LONG)(GetTickCount() - g_ht[newest]) < 5000) return;         // recorded recently
+        if (cur.x == g_lastMousePoint.x && cur.y == g_lastMousePoint.y) return;
+        if (GetTickCount() - g_lastMouseTime < 5000) return;
         UnhookWindowsHookEx(g_mouseHook);
     }
     g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseProc, g_hInst, 0);  // null -> retried next minute
     Wh_Log(L"REHOOK -> %p", (void*)g_mouseHook);
-    unsigned i = g_hidx++ & (HIST - 1);                                   // reseed history
-    g_hp[i] = cur; g_ht[i] = GetTickCount();
+    g_lastMousePoint = cur;
+    g_lastMouseTime = GetTickCount();
 }
 
 // Common touch bookkeeping for both triggers (raw input + teleport fallback).
@@ -310,45 +344,34 @@ static void TouchSeen(DWORD evt, const wchar_t* src) {
                g_anchor.x, g_anchor.y, (LONG)(GetTickCount() - evt), (void*)g_restoreFg);
     }
     g_lastTouchTick = evt;
-    g_suppressFgUntil = GetTickCount() + SUPPRESS_MS;
-    InterlockedExchange(&g_pending, 1);
-    if (!g_timerOn) { SetTimer(g_hwnd, TIMER_ID, POLL_MS, nullptr); g_timerOn = 1; }
+    g_suppressFgUntil = GetTickCount64() + SUPPRESS_MS;
+    g_pending = true;
+    if (!g_timerOn) g_timerOn = SetTimer(g_hwnd, TIMER_ID, POLL_MS, nullptr) != 0;
 }
 
 // Track the foreground window, ignoring the change the touch itself causes.
 static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
                                   LONG, LONG, DWORD, DWORD) {
     if (event == EVENT_SYSTEM_FOREGROUND && hwnd && hwnd != g_hwnd) {
-        if ((LONG)(GetTickCount() - g_suppressFgUntil) >= 0)   // not during/just after a touch
+        if (GetTickCount64() >= g_suppressFgUntil)
             g_realForeground = hwnd;
     }
 }
 
-// Restore a window to the foreground reliably (no global setting changes).
 static void RestoreForeground(HWND target) {
-    if (!target || !IsWindow(target)) return;
-    HWND fg = GetForegroundWindow();
-    if (fg == target) return;
-    DWORD me  = GetCurrentThreadId();
-    DWORD fgT = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    DWORD tgT = GetWindowThreadProcessId(target, nullptr);
-    if (fgT && fgT != me) AttachThreadInput(me, fgT, TRUE);
-    if (tgT && tgT != me) AttachThreadInput(me, tgT, TRUE);
+    if (!target || !IsWindow(target) || GetForegroundWindow() == target) return;
+
+    // Use a no-op input event to allow SetForegroundWindow without attaching
+    // the worker to another application's input queue.
+    INPUT input{};
+    input.type = INPUT_MOUSE;
+    input.mi.dwExtraInfo = FOCUS_INPUT_TAG;
+    SendInput(1, &input, sizeof(input));
     SetForegroundWindow(target);
-    BringWindowToTop(target);
-    if (tgT && tgT != me) AttachThreadInput(me, tgT, FALSE);
-    if (fgT && fgT != me) AttachThreadInput(me, fgT, FALSE);
 }
 
-// Snap the cursor to `a`, defeating a foreign cursor grab if needed. If another
-// app (VMware, a game) holds a ClipCursor rect that excludes the anchor, a plain
-// SetCursorPos would clamp to the clip edge and pin the cursor there - clear the
-// clip first, and report whether the cursor actually reached the anchor's monitor
-// (so the caller can retry while the grabber asynchronously lets go).
-// Move the cursor via a REAL injected mouse event. Unlike SetCursorPos (a bare
-// position poke that the pointer stack overrides while a touch interaction is
-// unresolved), SendInput goes through the input pipeline and switches the active
-// pointing device back to the mouse - breaking the touch pin.
+// An injected move goes through the input pipeline when Windows overrides
+// SetCursorPos during a touch interaction.
 static void InjectMove(POINT a) {
     int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
     int vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -361,11 +384,12 @@ static void InjectMove(POINT a) {
     SendInput(1, &in, sizeof(in));
 }
 
-static int TrySnap(POINT a) {       // 1 = ok, 0 = overridden/pinned, -1 = clip blocked
+// Return 1 on arrival, 0 if still pinned, or -1 if a clip rect blocks the anchor.
+static int TrySnap(POINT a) {
     RECT c;
     if (GetClipCursor(&c) && !PtInRect(&c, a)) {
-        ClipCursor(nullptr);                                   // release foreign clip
-        if (GetClipCursor(&c) && !PtInRect(&c, a)) return -1;  // re-asserted / elevated owner
+        if (!g_releaseCursorConfinement || !ClipCursor(nullptr)) return -1;
+        if (GetClipCursor(&c) && !PtInRect(&c, a)) return -1;
     }
     SetCursorPos(a.x, a.y);
     POINT p;
@@ -376,10 +400,9 @@ static int TrySnap(POINT a) {       // 1 = ok, 0 = overridden/pinned, -1 = clip 
     return (p.x == a.x && p.y == a.y) ? 1 : 0;
 }
 
-// Is the foreground window owned by the given exe (basename, case-insensitive)?
-static BOOL FgIsExe(const wchar_t* name) {
+static bool IsVmwareWindow(HWND window) {
     DWORD pid = 0;
-    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    GetWindowThreadProcessId(window, &pid);
     if (!pid) return FALSE;
     HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!h) return FALSE;
@@ -389,18 +412,32 @@ static BOOL FgIsExe(const wchar_t* name) {
     if (!ok) return FALSE;
     const wchar_t* base = exe;
     for (const wchar_t* s = exe; *s; ++s) if (*s == L'\\') base = s + 1;
-    return lstrcmpiW(base, name) == 0;
+    return lstrcmpiW(base, L"vmware.exe") == 0 || lstrcmpiW(base, L"vmplayer.exe") == 0;
 }
 
-// VMware's hard mouse grab (VM without Tools) re-asserts its ClipCursor faster
-// than we can clear it - but Ctrl+Alt is VMware's own designed ungrab hotkey.
-static void SendCtrlAlt() {
-    INPUT in[4] = {};
-    in[0].type = INPUT_KEYBOARD; in[0].ki.wVk = VK_CONTROL;
-    in[1].type = INPUT_KEYBOARD; in[1].ki.wVk = VK_MENU;
-    in[2].type = INPUT_KEYBOARD; in[2].ki.wVk = VK_MENU;    in[2].ki.dwFlags = KEYEVENTF_KEYUP;
-    in[3].type = INPUT_KEYBOARD; in[3].ki.wVk = VK_CONTROL; in[3].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(4, in, sizeof(INPUT));
+static bool TryUngrabVmware() {
+    HWND foreground = GetForegroundWindow();
+    if (!foreground || !IsVmwareWindow(foreground)) return false;
+
+    // Skip while the user is holding a modifier to avoid releasing their keys.
+    for (int key : {VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN}) {
+        if (GetAsyncKeyState(key) & 0x8000) return false;
+    }
+    if (GetForegroundWindow() != foreground) return false;
+
+    INPUT input[4]{};
+    input[0].type = INPUT_KEYBOARD; input[0].ki.wVk = VK_CONTROL;
+    input[1].type = INPUT_KEYBOARD; input[1].ki.wVk = VK_MENU;
+    input[2].type = INPUT_KEYBOARD; input[2].ki.wVk = VK_MENU;    input[2].ki.dwFlags = KEYEVENTF_KEYUP;
+    input[3].type = INPUT_KEYBOARD; input[3].ki.wVk = VK_CONTROL; input[3].ki.dwFlags = KEYEVENTF_KEYUP;
+    UINT sent = SendInput(ARRAYSIZE(input), input, sizeof(INPUT));
+    if (sent > 0 && sent < ARRAYSIZE(input)) {
+        // Release only the modifiers that may still be held after a partial send.
+        UINT firstRelease = sent == 2 ? 2 : 3;
+        SendInput(ARRAYSIZE(input) - firstRelease, &input[firstRelease], sizeof(INPUT));
+    }
+    Wh_Log(L"VMware ungrab sent %u/4 key events", sent);
+    return true;
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
@@ -426,8 +463,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
                         CancelRestoration();
                     }
                 }
-            } else if (hdr.dwType == RIM_TYPEHID) {
-                TouchSeen((DWORD)GetMessageTime(), L"rawinput");    // digitizer = touch/pen
+            } else if (hdr.dwType == RIM_TYPEHID && IsTouchDevice(hdr.hDevice)) {
+                TouchSeen((DWORD)GetMessageTime(), L"rawinput");
             }
         }
         return DefWindowProcW(hwnd, msg, w, l);            // raw-input cleanup
@@ -437,29 +474,31 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         TouchSeen(g_tpTime, L"teleport");
         return 0;
 
-    case WM_TIMER:
-        if (w == TIMER_REHOOK) { RehookIfDead(); RefreshTouchMonitors(); return 0; }
-        if (g_pending && (GetTickCount() - g_lastTouchTick) >= g_restoreDelayMs) {
-            InterlockedExchange(&g_pending, 0);
+    case WM_TIMER: {
+        if (w == TIMER_REHOOK) { RehookIfDead(); RefreshTouchDevices(); return 0; }
+        if (w != TIMER_ID) break;
+        const ULONGLONG now = GetTickCount64();
+        const DWORD elapsed = static_cast<DWORD>(now) - g_lastTouchTick;
+        if (g_pending && elapsed >= g_restoreDelayMs) {
+            g_pending = false;
+            g_snapUntil = now + SNAP_WIN_MS;
+            g_snapDone = FALSE;
+            g_ungrabSent = FALSE;
+            g_guardUntil = now + GUARD_MS;
+            g_lateParkUntil = elapsed < LATE_PARK_MS ? now + LATE_PARK_MS - elapsed : 0;
+            g_warped = false;
+            g_suppressFgUntil = now + SUPPRESS_MS;
             // Focus FIRST: a VM/game that grabbed the cursor releases its grab
             // (and its ClipCursor) once it loses the foreground.
             if (g_restoreFocus) RestoreForeground(g_restoreFg);
-            g_snapUntil  = g_haveAnchor ? GetTickCount() + SNAP_WIN_MS : 0;
-            g_snapDone   = !g_haveAnchor;
-            g_ungrabSent = FALSE;
-            g_guardUntil = GetTickCount() + GUARD_MS;
-            InterlockedExchange(&g_warped, 0);
-            g_suppressFgUntil = GetTickCount() + SUPPRESS_MS;
             Wh_Log(L"RESTORE anchor=(%ld,%ld) fg=%p", g_anchor.x, g_anchor.y, (void*)g_restoreFg);
         }
         if (!g_pending) {
             if (g_parked) {
-                InterlockedExchange(&g_parked, 0);
-                if (g_haveHome && !g_userOnTouch && !OnTouchMon(g_homePos)) {
-                    g_anchor = g_homePos; g_haveAnchor = TRUE;
-                    g_snapUntil  = GetTickCount() + SNAP_WIN_MS;
-                    g_snapDone   = FALSE;
-                    g_ungrabSent = FALSE;
+                g_parked = false;
+                if (g_haveAnchor && !g_userOnTouch && now < g_lateParkUntil) {
+                    g_snapUntil = (std::min)(now + SNAP_WIN_MS, g_lateParkUntil);
+                    g_snapDone = FALSE;
                     Wh_Log(L"PARK detected -> snap window reopened anchor=(%ld,%ld)",
                            g_anchor.x, g_anchor.y);
                 }
@@ -469,14 +508,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
                 g_snapUntil = 0;
             }
             if (g_snapUntil) {
-                if ((LONG)(GetTickCount() - g_snapUntil) >= 0) {
+                if (now >= g_snapUntil) {
                     if (!g_snapDone) Wh_Log(L"SNAP window expired (cursor still held)");
                     g_snapUntil = 0;
                 } else {
                     // Windows pins the cursor to the touch point until the tap's
                     // synthesized click is fully delivered (seconds, for slow
-                    // targets like VMware). Poll: whenever the cursor sits on
-                    // touch land, snap it home again - until it finally sticks.
+                    // targets like VMware). Retry whenever the cursor is pulled away.
                     POINT p;
                     if (GetCursorPos(&p) && p.x == g_anchor.x && p.y == g_anchor.y) {
                         if (!g_snapDone) { Wh_Log(L"SNAP ok"); g_snapDone = TRUE; }
@@ -484,10 +522,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
                         if (g_snapDone) { Wh_Log(L"SNAP re-engaged (cursor pulled back)"); g_snapDone = FALSE; }
                         int r = TrySnap(g_anchor);
                         if (r == 1) { Wh_Log(L"SNAP ok"); g_snapDone = TRUE; }
-                        else if (r == -1 && !g_ungrabSent && FgIsExe(L"vmware.exe")) {
-                            Wh_Log(L"SNAP clip-blocked by VMware grab -> sending Ctrl+Alt ungrab");
-                            SendCtrlAlt();
-                            g_ungrabSent = TRUE;
+                        else if (r == -1 && g_vmwareUngrab && !g_ungrabSent) {
+                            g_ungrabSent = TryUngrabVmware();
                         }
                     }
                 }
@@ -495,27 +531,27 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             if (g_warped) {
                 // A VM warp / foreign injected move yanked the cursor onto the
                 // touch monitor right after our restore: put focus back too.
-                InterlockedExchange(&g_warped, 0);
-                Wh_Log(L"GUARD re-restore");
-                if (g_restoreFocus) RestoreForeground(g_restoreFg);
-                g_suppressFgUntil = GetTickCount() + SUPPRESS_MS;
+                g_warped = false;
+                if (g_restoreFocus && now < g_guardUntil) {
+                    g_suppressFgUntil = now + SUPPRESS_MS;
+                    Wh_Log(L"GUARD re-restore");
+                    RestoreForeground(g_restoreFg);
+                }
             }
-            if (!g_snapUntil && (LONG)(GetTickCount() - g_guardUntil) >= 0) {
+            if (!g_snapUntil && now >= g_guardUntil) {
                 g_restoreFg = nullptr;                     // all windows over - back to sleep
-                KillTimer(g_hwnd, TIMER_ID); g_timerOn = 0;
+                KillTimer(g_hwnd, TIMER_ID); g_timerOn = false;
             }
         }
         return 0;
+    }
 
     case WM_DISPLAYCHANGE:
+    case WM_POINTERDEVICECHANGE:
         CancelRestoration();
-        RefreshTouchMonitors();
+        RefreshTouchDevices();
         g_haveHome = g_haveHome && !OnTouchMon(g_homePos) &&
                      MonitorFromPoint(g_homePos, MONITOR_DEFAULTTONULL);
-        return 0;
-
-    case WM_CLOSE:
-        DestroyWindow(hwnd);
         return 0;
 
     case WM_DESTROY:
@@ -535,9 +571,12 @@ static bool g_initialized;
 static void LoadSettings() {
     CancelRestoration();
     g_restoreFocus = Wh_GetIntSetting(L"restoreFocus") != 0;
+    g_releaseCursorConfinement = Wh_GetIntSetting(L"releaseCursorConfinement") != 0;
+    g_vmwareUngrab = Wh_GetIntSetting(L"vmwareUngrab") != 0;
     int delay = Wh_GetIntSetting(L"restoreDelayMs");
     g_restoreDelayMs = delay < 15 ? 15 : delay > 1000 ? 1000 : delay;
-    Wh_Log(L"SETTINGS: focus=%d delay=%lu", g_restoreFocus, g_restoreDelayMs);
+    Wh_Log(L"SETTINGS: focus=%d delay=%lu release confinement=%d VMware ungrab=%d",
+           g_restoreFocus, g_restoreDelayMs, g_releaseCursorConfinement, g_vmwareUngrab);
 }
 
 static DWORD WINAPI WorkerThread(LPVOID) {
@@ -564,13 +603,15 @@ static DWORD WINAPI WorkerThread(LPVOID) {
                             0, 0, 0, 0, nullptr, nullptr, g_hInst, nullptr);
     if (g_hwnd) {
         LoadSettings();
-        RefreshTouchMonitors();
+        RefreshTouchDevices();
+        RegisterPointerDeviceNotifications(g_hwnd, FALSE);
 
         // seed history + home + foreground with current state
         {
             POINT p = {};
             BOOL havePosition = GetCursorPos(&p);
-            g_hp[0] = p; g_ht[0] = GetTickCount(); g_hidx = 1;
+            g_lastMousePoint = p;
+            g_lastMouseTime = GetTickCount();
             g_lastOnTouch = OnTouchMon(p);
             g_userOnTouch = g_lastOnTouch;
             if (g_lastOnTouch) {   // started with cursor on touch land: home = primary center
@@ -579,7 +620,6 @@ static DWORD WINAPI WorkerThread(LPVOID) {
             } else {
                 g_homePos = p;
             }
-            g_homeTime = GetTickCount();
             g_haveHome = havePosition && !OnTouchMon(g_homePos);
         }
         g_realForeground = GetForegroundWindow();
@@ -592,12 +632,8 @@ static DWORD WINAPI WorkerThread(LPVOID) {
             {0x0D, 0x01, RIDEV_INPUTSINK, g_hwnd}
         };
         BOOL touchInput = RegisterRawInputDevices(digitizers, ARRAYSIZE(digitizers), sizeof(digitizers[0]));
-        if (!touchInput) {
-            RAWINPUTDEVICE page = {0x0D, 0, RIDEV_PAGEONLY | RIDEV_INPUTSINK, g_hwnd};
-            touchInput = RegisterRawInputDevices(&page, 1, sizeof(page));
-        }
-        Wh_Log(L"INPUT: raw mouse=%d raw digitizer=%d touch monitors=%d",
-               mouseInput, touchInput, g_touchMonCount);
+        Wh_Log(L"INPUT: raw mouse=%d raw digitizer=%d touch devices=%u",
+               mouseInput, touchInput, static_cast<unsigned>(g_touchDevices.size()));
 
         g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseProc, g_hInst, 0);
         g_winHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
