@@ -2,7 +2,7 @@
 // @id              notepad-pro
 // @name            Notepad Pro
 // @description     A collection of useful tweaks, tools, and upgrades for Windows 11 Notepad
-// @version         1.5.0
+// @version         1.5.1
 // @author          Armaninyow
 // @github          https://github.com/armaninyow
 // @include         notepad.exe
@@ -14212,6 +14212,7 @@ struct Win {
     ULONGLONG retryAt = 0, fitAt = 0, layoutAt = 0;
     LONG fitW = -1;
     std::unordered_map<HWND, BarMargin> bars;
+    ULONGLONG menuAt = 0;
 };
 
 std::mutex g_mu;
@@ -14320,6 +14321,29 @@ void RequestStatus(HWND top, Status s, ULONGLONG now) {
     w.req = std::move(s);
     w.reqAt = now;
     Post(top, w);
+}
+
+void RequestMenu(HWND top, ULONGLONG now) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    auto it = g_wins->find(top);
+    if (it == g_wins->end()) it = g_wins->try_emplace(top).first;
+    Win& w = it->second;
+    if (now < w.menuAt) return;
+    w.menuAt = now + 3000;
+    Post(top, w);
+}
+
+void RequestMenuLayout(HWND top) {
+    static ULONGLONG lastAt = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now - lastAt < 1000) return;
+    lastAt = now;
+    RECT cr{};
+    if (!GetClientRect(top, &cr)) return;
+    std::lock_guard<std::mutex> lk(g_mu);
+    for (auto i = g_seen.begin(); i != g_seen.end();)
+        i = i->second == top ? g_seen.erase(i) : std::next(i);
+    PostMessageW(top, WM_SIZE, IsZoomed(top) ? SIZE_MAXIMIZED : SIZE_RESTORED, MAKELPARAM(cr.right, cr.bottom));
 }
 
 void RequestBarMargin(HWND island, int leftDip, int rightDip) {
@@ -15087,6 +15111,7 @@ static void XamlStatusTick(EditorCtx* c, ULONGLONG now) {
     if (!IsWindowVisible(c->edit) || !IsStatusOwner(c)) return;
     HWND top = GetAncestor(c->edit, GA_ROOT);
     if (!top) return;
+    xu::RequestMenu(top, now);
     DWORD selA = 0, selB = 0;
     SendMessageW(c->edit, EM_GETSEL, (WPARAM)&selA, (LPARAM)&selB);
     if (selA != c->selSeenS || selB != c->selSeenE) {
@@ -16580,15 +16605,12 @@ namespace mux = winrt::Microsoft::UI::Xaml;
 using XamlFlyoutItems = winrt::Windows::Foundation::Collections::IVector<mux::Controls::MenuFlyoutItemBase>;
 
 struct XamlMenuState {
-    struct ItemTap {
-        ULONGLONG closedAt = 0;
-        mux::Controls::Primitives::FlyoutBase::Closed_revoker closed;
-    };
-    ItemTap tap[2];
-
-    mux::Controls::MenuBarItem item{nullptr};
-    mux::Controls::MenuBarItem sc{nullptr};
-    mux::Controls::Panel panel{nullptr};
+    mux::Controls::Button pro{nullptr};
+    mux::Controls::Button scBtn{nullptr};
+    winrt::weak_ref<mux::Controls::Panel> panel;
+    winrt::weak_ref<mux::FrameworkElement> bar;
+    winrt::event_token barTok{};
+    winrt::event_token proTok{};
     mux::Controls::MenuFlyoutSubItem hl{nullptr};
     mux::Controls::MenuFlyoutSubItem click{nullptr};
     mux::Controls::MenuFlyoutSubItem panes{nullptr};
@@ -16704,15 +16726,43 @@ static void AddXamlSeparator(XamlFlyoutItems const& items) {
     items.Append(mux::Controls::MenuFlyoutSeparator{});
 }
 
-static void MountXamlItem(mux::Controls::Panel const& panel, mux::Controls::MenuBarItem const& item) {
-    if (!item || !panel) return;
-    try {
-        if (!item.Parent()) panel.Children().Append(item);
-    } catch (...) {
+static void PlaceMenuButtons(mux::FrameworkElement const& bar, mux::Controls::Button const& pro,
+                             mux::Controls::Button const& sc) {
+    if (!bar || !pro || !sc) return;
+    auto panel = mux::Media::VisualTreeHelper::GetParent(pro).try_as<mux::UIElement>();
+    if (!panel) return;
+    const double x = bar.TransformToVisual(panel).TransformPoint({0, 0}).X + bar.ActualWidth();
+    auto pm = pro.Margin();
+    if (pm.Left != x) {
+        pm.Left = x;
+        pro.Margin(pm);
+    }
+    const double sx = x + pro.ActualWidth() + 2;
+    auto sm = sc.Margin();
+    if (sm.Left != sx) {
+        sm.Left = sx;
+        sc.Margin(sm);
     }
 }
 
-static void FillScItems(mux::Controls::MenuBarItem const& sc) {
+static mux::Controls::Button MakeMenuButton(const wchar_t* text, mux::Controls::MenuFlyout fly) {
+    mux::Controls::Button btn;
+    btn.Content(winrt::box_value(winrt::hstring(text)));
+    btn.Height(32);
+    btn.Padding({12, 0, 12, 0});
+    btn.BorderThickness({0, 0, 0, 0});
+    btn.Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
+    btn.VerticalAlignment(mux::VerticalAlignment::Center);
+    btn.HorizontalAlignment(mux::HorizontalAlignment::Left);
+    try {
+        fly.Placement(mux::Controls::Primitives::FlyoutPlacementMode::BottomEdgeAlignedLeft);
+    } catch (...) {
+    }
+    btn.Flyout(fly);
+    return btn;
+}
+
+static void FillScItems(mux::Controls::MenuFlyout const& sc) {
     struct Cat {
         const WCHAR* name;
         std::vector<std::pair<std::wstring, std::wstring>> rows;
@@ -16748,107 +16798,75 @@ static void FillScItems(mux::Controls::MenuBarItem const& sc) {
     }
 }
 
-static void HookXamlItem(mux::Controls::MenuBarItem const& item, HWND top, bool isSc) {
-    const int slot = isSc ? 1 : 0;
-    auto weakItem = winrt::make_weak(item);
-    item.Tapped([weakItem, top, isSc, slot](auto&&, auto&&) {
-        try {
-            auto target = weakItem.get();
-            if (!target) return;
-            if (isSc) FillScItems(target);
-            else SyncXamlMenu(top);
-            auto btn = xu::FindNamed(target, L"ContentButton", 6).try_as<mux::Controls::Button>();
-            if (!btn) return;
-            auto fly = btn.ContextFlyout().try_as<mux::Controls::MenuFlyout>();
-            if (!fly) return;
-            auto* ms = MenuOf(top);
-            if (!ms) return;
-            if (!ms->tap[slot].closed) {
-                try {
-                    ms->tap[slot].closed = fly.Closed(
-                        winrt::auto_revoke, [top, slot](auto&&, auto&&) {
-                            if (auto* m = MenuOf(top)) m->tap[slot].closedAt = GetTickCount64();
-                        });
-                } catch (...) {
-                }
-            }
-            if (isSc) {
-                uint32_t have = fly.Items().Size();
-                const uint32_t want = target.Items().Size();
-                while (have > want) fly.Items().RemoveAt(--have);
-            }
-            if (fly.IsOpen()) return;
-            if (ms->tap[slot].closedAt && GetTickCount64() - ms->tap[slot].closedAt < 250) return;
-            fly.ShowAt(btn);
-        } catch (...) {
-        }
-    });
-}
-
 static void RemoveXamlMenu(HWND top) {
     auto* t = (TopCtx*)GetPropW(top, kPropTop);
     if (!t || !t->menu) return;
     XamlMenuState* ms = t->menu;
     t->menu = nullptr;
     try {
-        for (mux::Controls::MenuBarItem* item : {&ms->item, &ms->sc}) {
-            if (!*item) continue;
-            auto parent = (*item).Parent().try_as<mux::Controls::Panel>();
-            if (!parent) parent = ms->panel;
-            if (!parent) continue;
-            uint32_t i = 0;
-            if (parent.Children().IndexOf(*item, i)) parent.Children().RemoveAt(i);
+        if (ms->barTok.value) {
+            if (auto bar = ms->bar.get()) bar.SizeChanged(ms->barTok);
+        }
+        if (ms->proTok.value && ms->pro) ms->pro.SizeChanged(ms->proTok);
+        if (auto panel = ms->panel.get()) {
+            for (mux::Controls::Button* b : {&ms->pro, &ms->scBtn}) {
+                if (!*b) continue;
+                uint32_t i = 0;
+                if (panel.Children().IndexOf(*b, i)) panel.Children().RemoveAt(i);
+            }
         }
     } catch (...) {
     }
-    delete ms;  // [keep] released here on the window thread
+    delete ms;
 }
 
 static bool BuildXamlMenu(HWND top) {
     auto* t = (TopCtx*)GetPropW(top, kPropTop);
     if (!t) return false;
-    if (t->menu && t->menu->item) {
-        MountXamlItem(t->menu->panel, t->menu->item);
-        MountXamlItem(t->menu->panel, t->menu->sc);
-        try {
-            return t->menu->item.Parent() && t->menu->sc.Parent();  // [keep] true only once mounted
-        } catch (...) {
-            return false;
-        }
+    if (!xu::EnsureHooks(top)) {
+        xu::RequestMenuLayout(top);
+        return false;
     }
-    auto islands = xu::IslandWindows(top, 2);
-    mux::Controls::MenuBar bar{nullptr};
-    bool loaded = false;
-    for (HWND w : islands) {
-        mux::Controls::MenuBar b2{nullptr};
+    if (t->menu && t->menu->pro) {
+        if (auto panel = t->menu->panel.get()) {
+            uint32_t i = 0;
+            if (panel.Children().IndexOf(t->menu->pro, i) && panel.Children().IndexOf(t->menu->scBtn, i)) {
+                PlaceMenuButtons(t->menu->bar.get(), t->menu->pro, t->menu->scBtn);
+                return true;
+            }
+        }
+        RemoveXamlMenu(top);
+    }
+    mux::FrameworkElement bar{nullptr};
+    for (HWND w : xu::IslandWindows(top, 2)) {
         try {
             auto root = xu::IslandRoot(top, w, 2);
             if (!root) continue;
-            b2 = xu::FindNamed(root, L"MenuBar", 8).try_as<mux::Controls::MenuBar>();
+            auto found = xu::FindNamed(root, L"MenuBar", 8);
+            if (found) {
+                bar = found;
+                break;
+            }
         } catch (...) {
-            continue;
-        }
-        if (!b2) continue;
-        if (b2.Items().Size() == 0) continue;
-        const bool l = b2.IsLoaded();
-        if (!bar || (l && !loaded)) {
-            bar = b2;
-            loaded = l;
         }
     }
-    if (!bar) return false;
+    if (!bar) {
+        xu::RequestMenuLayout(top);
+        return false;
+    }
     mux::Controls::Panel panel{nullptr};
     try {
-        panel = mux::Media::VisualTreeHelper::GetParent(bar.Items().GetAt(0)).try_as<mux::Controls::Panel>();
+        panel = mux::Media::VisualTreeHelper::GetParent(bar).try_as<mux::Controls::Panel>();
     } catch (...) {
     }
-    if (!panel) return false;
+    if (!panel) {
+        xu::RequestMenuLayout(top);
+        return false;
+    }
 
     XamlMenuState m;
-    m.panel = panel;
-    m.item = mux::Controls::MenuBarItem{};
-    m.item.Title(L"Pro");
-    auto items = m.item.Items();
+    mux::Controls::MenuFlyout proFly;
+    auto items = proFly.Items();
 
     AddXamlAction(items, top, kMenuTextOpenFolder, kSysCmdFolderOpenId);
     AddXamlToggle(items, top, m.toggles, kMenuTextFolderTree, kSysCmdFolderTreeId);
@@ -16903,24 +16921,61 @@ static bool BuildXamlMenu(HWND top) {
     for (const SbMenuItem& sbi : kSbMenuItems) AddXamlToggle(sb.Items(), top, m.toggles, sbi.name, sbi.id);
     items.Append(sb);
 
-    m.sc = mux::Controls::MenuBarItem{};
-    m.sc.Title(L"Shortcuts");
-    FillScItems(m.sc);
+    mux::Controls::MenuFlyout scFly;
+    FillScItems(scFly);
+
+    m.pro = MakeMenuButton(L"Pro", proFly);
+    m.scBtn = MakeMenuButton(L"Shortcuts", scFly);
 
     try {
-        HookXamlItem(m.item, top, false);
-        HookXamlItem(m.sc, top, true);
+        if (auto grid = panel.try_as<mux::Controls::Grid>()) {
+            const int span = std::max<int>(1, (int)grid.ColumnDefinitions().Size());
+            const int row = mux::Controls::Grid::GetRow(bar);
+            for (mux::Controls::Button* b : {&m.pro, &m.scBtn}) {
+                mux::Controls::Grid::SetColumn(*b, 0);
+                mux::Controls::Grid::SetColumnSpan(*b, span);
+                mux::Controls::Grid::SetRow(*b, row);
+            }
+        }
     } catch (...) {
     }
-    MountXamlItem(panel, m.item);
-    MountXamlItem(panel, m.sc);
+    panel.Children().Append(m.pro);
+    panel.Children().Append(m.scBtn);
+    m.panel = winrt::make_weak(panel);
+    m.bar = winrt::make_weak(bar);
+
+    winrt::weak_ref<mux::FrameworkElement> wbar = m.bar;
+    winrt::weak_ref<mux::Controls::Button> wpro = winrt::make_weak(m.pro);
+    winrt::weak_ref<mux::Controls::Button> wsc = winrt::make_weak(m.scBtn);
+    try {
+        m.proTok = m.pro.SizeChanged([wbar, wpro, wsc](auto&&, auto&&) {
+            try {
+                PlaceMenuButtons(wbar.get(), wpro.get(), wsc.get());
+            } catch (...) {
+            }
+        });
+        m.barTok = bar.SizeChanged([wbar, wpro, wsc](auto&&, auto&&) {
+            try {
+                PlaceMenuButtons(wbar.get(), wpro.get(), wsc.get());
+            } catch (...) {
+            }
+        });
+    } catch (...) {
+    }
+    winrt::weak_ref<mux::Controls::MenuFlyout> wfly = winrt::make_weak(scFly);
+    try {
+        scFly.Opening([wfly](auto&&, auto&&) {
+            try {
+                if (auto f = wfly.get()) FillScItems(f);
+            } catch (...) {
+            }
+        });
+    } catch (...) {
+    }
+    PlaceMenuButtons(bar, m.pro, m.scBtn);
     t->menu = new XamlMenuState(std::move(m));
     SyncXamlMenu(top);
-    try {
-        return t->menu->item.Parent() && t->menu->sc.Parent();
-    } catch (...) {
-        return false;
-    }
+    return true;
 }
 
 static void WakeTop(HWND top) {
