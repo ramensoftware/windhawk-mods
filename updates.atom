@@ -2,12 +2,223 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-13T13:01:45.000Z</updated>
+    <updated>2026-12-13T14:03:29.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Zones 1.0.5]]></title>
+        <id>https://windhawk.net/mods/taskbar-zones#cd2c553491640ea89b64c2ff30529350b9ee7dcc</id>
+        <link href="https://windhawk.net/mods/taskbar-zones"/>
+        <updated>2026-12-13T14:03:29.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed an issue where right zone icons could remain shifted to the left after launching certain games or applications.</li>
+<li>Improved automatic icon repositioning when the taskbar layout changes.</li>
+</ul>
+<p>Thanks to @gaveitatry2 for reporting and testing the fix.</p>
+]]></content>
+        <author>
+            <name>Luiz Bizzio</name>
+            <uri>https://github.com/luizbizzio</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Window Edge Auto-Hide 1.1.0]]></title>
+        <id>https://windhawk.net/mods/window-edge-autohide#dc43ad865841bed0a190a35ea83346dc273d3c5e</id>
+        <link href="https://windhawk.net/mods/window-edge-autohide"/>
+        <updated>2026-12-13T14:03:23.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Release all also brings back any window that lies mostly off screen, such as one whose dock was lost.</li>
+<li>A drag carried into a docked window no longer lets the window hide while the pointer crosses the taskbar.</li>
+<li>A docked window is no longer released while its monitor restarts.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Molko</name>
+            <uri>https://github.com/roeseth</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Glide Smooth Scrolling 1.0.0]]></title>
+        <id>https://windhawk.net/mods/glide-smooth-scrolling#f308ae52939d8bc270f73632aba32ca93e4d4ef3</id>
+        <link href="https://windhawk.net/mods/glide-smooth-scrolling"/>
+        <updated>2026-12-13T14:03:18.000Z</updated>
+        <content type="html"><![CDATA[<h1>Glide Smooth Scrolling</h1>
+<p>Ports Glide's rolling-speed estimation, exact-distance easing, acceleration,
+flick momentum, independent axes, Shift+wheel and display-paced wheel replay.
+Ctrl+wheel, injected input, and (by default) high-resolution input pass through.
+Clicking, changing target windows, or entering an excluded app cancels motion.
+Apps that consume only whole wheel notches can still scroll in steps.</p>
+<p>Wheel actions on taskbars, tray icons (including the overflow panel), and
+Chromium tabs/toolbars pass through unchanged. This keeps browser tab-switching
+and tray wheel-action mods responsive. Browser page content remains smoothed;
+moving from the page onto tabs or toolbars cancels any remaining glide.
+Browser tabs/toolbars are detected only when Chromium exposes page bounds.
+If those bounds are unavailable, browser smoothing stays enabled, but the
+tab/toolbar wheel-action bypass cannot be applied reliably.</p>
+<p>WinMac Dock is excluded automatically. Glide also checks its visible window
+regions, including popups and the separate dock surface, and cancels pending
+replay there so window-switching, volume and other wheel actions receive the
+original notches. Dock windows are discovered at startup and once per second;
+their current bounds and custom regions are checked for each wheel event.</p>
+<p>Choose a Feel preset. Fine-tuning values of -1 inherit that preset; restore all
+fine-tuning values to -1 to reset. Distance and acceleration use percentages
+because Windhawk settings are integers. Coasting is the exponential time constant
+(about 500 ms for macOS), not the time until the motion completely stops.</p>
+<p><strong>Normal scrolling in these apps:</strong> enter executable names separated by semicolons,
+for example <code>chrome.exe; Code.exe; my-app.exe</code>. Matching is case-insensitive,
+ignores surrounding whitespace, and uses exact names, not paths or wildcards.
+This replaces Glide's tray &quot;Normal scrolling in &lt;appname&gt;&quot; checkbox: upstream
+remembers the last foreground process and adds/removes its executable from the
+same exclusion list. Rules apply to the window under the pointer, not just focus.
+Built-in exclusions, WPF, higher-integrity windows and fullscreen games remain.
+Explorer (explorer.exe) is also always excluded; users do not need to add it
+to the list. Its classic controls may accumulate small wheel events into steps.</p>
+<p>Exam/anti-cheat pause removes this mod's mouse hook while a matching process
+runs (checked every second). It does not disable Windhawk or its other mods.
+The optional shortcut toggles smoothing until the mod restarts. Enable/disable
+and launch at sign-in are managed by Windhawk; no extra tray icon, updater,
+Slint UI, config file, or autostart entry is installed. Windhawk provides logs.</p>
+<h2>Explorer and legacy Win32 controls</h2>
+<p>Explorer is excluded automatically, and this mod does not provide native
+smooth scrolling for classic Win32 controls. For those, use <a href="https://windhawk.net/mods/smooth-scroll-win32">Smooth Scroll for Win32</a>
+by <a href="https://github.com/crazyboyybs">crazyboyybs</a>.
+When using both mods, add any other apps handled by Smooth Scroll for Win32 to
+this mod's <strong>Exclusions</strong> list to avoid overlapping scroll processing.</p>
+<h2>Chrome and Edge</h2>
+<p>Chromium browsers add their own smooth-scrolling animation to every wheel event,
+so on top of Glide they can feel slightly rubbery. For the most direct feel,
+turn it off at <code>chrome://flags/#smooth-scrolling</code> (or <code>edge://flags/#smooth-scrolling</code>).</p>
+<h2>Feel preset defaults</h2>
+<p>Each Feel supplies the defaults below. Set a Fine-tuning value to <strong>-1</strong> to
+use the selected preset's value, and set <strong>Keep coasting after a quick flick</strong>
+to <strong>Use Feel preset</strong> to inherit its On/Off state. This option defaults to
+<strong>Off</strong>, overriding the preset's coasting state until you change it. Explicit overrides remain
+in effect when you change Feel. Times marked with ≈ are rounded for display.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>macOS Magic Mouse</th>
+<th>macOS Trackpad</th>
+<th>Subtle</th>
+<th>Snappy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Distance per notch</td>
+<td>100%</td>
+<td>100%</td>
+<td>100%</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>Glide time</td>
+<td>≈249.6 ms</td>
+<td>≈332.9 ms</td>
+<td>≈166.4 ms</td>
+<td>≈124.8 ms</td>
+</tr>
+<tr>
+<td>Keep coasting after a quick flick</td>
+<td>On</td>
+<td>On</td>
+<td>Off</td>
+<td>On</td>
+</tr>
+<tr>
+<td>Coasting</td>
+<td>≈499.5 ms</td>
+<td>≈499.5 ms</td>
+<td>≈499.5 ms (inactive while coasting is Off)</td>
+<td>≈99.5 ms</td>
+</tr>
+<tr>
+<td>Acceleration</td>
+<td>200%</td>
+<td>300%</td>
+<td>50%</td>
+<td>150%</td>
+</tr>
+<tr>
+<td>Top speed</td>
+<td>40 notches/s</td>
+<td>50 notches/s</td>
+<td>40 notches/s</td>
+<td>50 notches/s</td>
+</tr>
+<tr>
+<td>Maximum gap between flick notches</td>
+<td>45 ms</td>
+<td>60 ms</td>
+<td>45 ms</td>
+<td>40 ms</td>
+</tr>
+<tr>
+<td>Notches needed for a flick</td>
+<td>3</td>
+<td>2</td>
+<td>3</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Acceleration window</td>
+<td>120 ms</td>
+<td>150 ms</td>
+<td>100 ms</td>
+<td>100 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Natural scrolling, high-resolution wheel smoothing, exclusions and shortcuts
+are independent settings; choosing a Feel does not change them.</p>
+<h2>Credits</h2>
+<p>Based on <a href="https://github.com/Tech-Savant20/glide">Glide</a> by
+<a href="https://github.com/Tech-Savant20">Tech-Savant20</a> and the Glide contributors.
+Licensed under <a href="https://github.com/Tech-Savant20/glide/blob/6b7a54b38c327f6e7f0a92f83aa79ab41fea12ca/LICENSE-APACHE">Apache 2.0</a>.</p>
+]]></content>
+        <author>
+            <name>Asteski</name>
+            <uri>https://github.com/Asteski</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[No-Click Touchpad: Tap & Hold 1.3]]></title>
+        <id>https://windhawk.net/mods/no-click-touchpad-tap-and-hold#acd109e43e59397d194988869c6702315045a092</id>
+        <link href="https://windhawk.net/mods/no-click-touchpad-tap-and-hold"/>
+        <updated>2026-12-13T14:03:13.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>
+<p>A drag that starts on text now selects whole words.</p>
+</li>
+<li>
+<p>Hold two fingers on a selection to pick it up and drag it.</p>
+</li>
+<li>
+<p>Tap a third finger while dragging to copy instead of move. The ring turns orange.</p>
+</li>
+<li>
+<p>Fixed drags jumping to another PC with Mouse Without Borders when the pointer reached the screen edge.</p>
+</li>
+<li>
+<p>Fixed drags feeling heavy while the PC is busy, like during a video call.</p>
+</li>
+<li>
+<p>Retries turning two-finger scrolling back on if the first try fails.</p>
+</li>
+<li>
+<p>Fixed the pointer jumping when you lift and resume a drag.</p>
+</li>
+</ul>
+]]></content>
+        <author>
+            <name>mario0318</name>
+            <uri>https://github.com/mario0318</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[OverhauldedWin Alt+Tab 1.3.3]]></title>
         <id>https://windhawk.net/mods/overhaulded-alt-tab#1ed1b32f415f728138c6a77c4eb0ccf747f0de79</id>
@@ -382,103 +593,6 @@ checked on the target Windows installation.</li>
         <author>
             <name>Asteski</name>
             <uri>https://github.com/Asteski</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Peek Desktop 1.1]]></title>
-        <id>https://windhawk.net/mods/peek-desktop#048dbbe0279cd75af8a0b85f37cf01442035278a</id>
-        <link href="https://windhawk.net/mods/peek-desktop"/>
-        <updated>2026-12-12T13:04:27.000Z</updated>
-        <content type="html"><![CDATA[<h1>Peek Desktop</h1>
-<p>Click empty desktop wallpaper to reveal your desktop — just like macOS
-Sonoma. Click or drag desktop icons normally without triggering peek.
-When you're done, click any window or the wallpaper again and
-everything comes right back where it was.</p>
-<p>This is a Windhawk port of <a href="https://github.com/shanselman/PeekDesktop">PeekDesktop</a>
-by Scott Hanselman (MIT). It implements the default &quot;Show Desktop
-(Explorer)&quot; mode: the mod runs inside <code>explorer.exe</code>, subclasses the
-desktop windows to detect clicks on empty wallpaper, and triggers
-Explorer's native Show Desktop toggle. The experimental &quot;Fly Away&quot;
-style, the tray icon, and the auto-updater from the original app are
-not included — Windhawk itself is the on/off switch.</p>
-<p>For peeking from empty taskbar space, see the
-<a href="https://windhawk.net/mods/taskbar-empty-space-clicks">Click on empty taskbar space</a>
-mod, which has a &quot;Show desktop&quot; action.</p>
-<h2>Settings</h2>
-<ul>
-<li><strong>Require double-click</strong> — require a double-click on the desktop
-instead of a single click to peek. A single click still ends an
-active peek.</li>
-<li><strong>Pause while full-screen app is active</strong> — don't peek while a
-full-screen game, video or presentation is in front.</li>
-<li><strong>Restore all windows on app switch</strong> — when you click an app while
-peeking, restore the other hidden windows behind it too.</li>
-</ul>
-<h2>Notes</h2>
-<ul>
-<li>Runs inside <code>explorer.exe</code>. If Explorer restarts, Windhawk reinjects
-the mod automatically.</li>
-<li>Ctrl/Shift/Alt+click on the desktop is left alone, so selection
-gestures keep working.</li>
-<li>Works whether desktop icons are shown or hidden.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Daboor</name>
-            <uri>https://github.com/Daboor-14</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[DynamicDock 1.0.2]]></title>
-        <id>https://windhawk.net/mods/dynamicdock#18a0a6653e645b06c69a8675265e486922a8a27f</id>
-        <link href="https://windhawk.net/mods/dynamicdock"/>
-        <updated>2026-12-12T10:05:08.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the bar opening far to the right of the mouse with Windows 11 Taskbar Styler 1.11.2 on newer Windows 11 builds, where the tray and clock are part of the taskbar frame. DynamicDock now measures where the icons and tray are actually drawn, so it works with older and newer Windows and Styler versions alike.</li>
-<li>New &quot;Fine-tune position (pixels)&quot; setting to nudge the bar left or right for themes that draw the icons slightly off-center.</li>
-</ul>
-]]></content>
-        <author>
-            <name>IIKiiNGsLYII</name>
-            <uri>https://github.com/IIKiiNGsLYII</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Outlook Refined 0.9.1]]></title>
-        <id>https://windhawk.net/mods/outlook-refined#61116a2f1ce703ae72ab03ef000620b80f366572</id>
-        <link href="https://windhawk.net/mods/outlook-refined"/>
-        <updated>2026-12-12T10:05:03.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Snooze choices: Outlook's snooze menus (the right-click Snooze flyout and the ribbon's Snooze button) now offer Later today, Tomorrow AM (9:00 AM), Tomorrow PM (1:00 PM), This weekend (Saturday 9:00 AM), Next Monday and Next Tuesday (9:00 AM), and Choose a date. &quot;Next&quot; means the next one after today. The new Snooze choices setting turns it off. Times follow Outlook's 12 or 24-hour clock, a choice a week out shows its date, and late in the day, when Outlook leaves out Later today, the choices take the presets' place. A message open in a window of its own keeps Outlook's presets.</li>
-<li>The whole mod now works in any Outlook display language and with a 24-hour clock: the folder pane, Favorites groups and counts, compose buttons, the Other inbox card, the agenda, the reading pane and print layout, and every calendar tweak (account rows, compact time zones, event times, overlap cascading and merging). It used to rely on English labels.</li>
-<li>Still English only: the compact blocked-content bar (Outlook's English notice), print's handling of quoted-reply headers and the &quot;+2 others&quot; recipient chip, &quot;Hide 'Add account'&quot; on its own, and hiding the agenda's &quot;Microsoft Teams meeting&quot; location.</li>
-<li>The calendar's month name is no longer covered by the new date selector arrow when the calendar pane is narrowed, and the longest month names still fit, with the month expanded or collapsed.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8/8.1/10 Taskbar Recreation 1.3.0]]></title>
-        <id>https://windhawk.net/mods/win81-taskbar-recreation#0c406512991ea81e3cd0a45c3c58f219b5d83714</id>
-        <link href="https://windhawk.net/mods/win81-taskbar-recreation"/>
-        <updated>2026-12-12T09:03:37.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added new settings for thumbnail previews</li>
-<li>Added new translations</li>
-<li>Improved the toolbars</li>
-<li>Improved visual accuracy and animations</li>
-<li>Improved vertical taskbar behavior</li>
-<li>Improved notifications and tooltips</li>
-<li>Improved compatibility with other mods</li>
-<li>Fixed various issues</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>

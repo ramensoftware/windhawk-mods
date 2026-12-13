@@ -1,3 +1,14 @@
+## 1.3 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/acd109e43e59397d194988869c6702315045a092/mods/no-click-touchpad-tap-and-hold.wh.cpp))
+
+* A drag that starts on text now selects whole words.
+* Hold two fingers on a selection to pick it up and drag it.
+* Tap a third finger while dragging to copy instead of move. The ring turns orange.
+* Fixed drags jumping to another PC with Mouse Without Borders when the pointer reached the screen edge.
+* Fixed drags feeling heavy while the PC is busy, like during a video call.
+
+* Retries turning two-finger scrolling back on if the first try fails.
+* Fixed the pointer jumping when you lift and resume a drag.
+
 ## 1.2 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/61662b4d74706490fec5857c19b424b8fdb7b466/mods/no-click-touchpad-tap-and-hold.wh.cpp))
 
 * Fixed the pointer feeling heavy during a two-finger drag and drifting on after the fingers stopped.

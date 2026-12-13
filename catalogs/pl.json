@@ -10555,6 +10555,31 @@
         "version": "0.6.1"
       }
     },
+    "glide-smooth-scrolling": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797170598000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797170598000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Asteski",
+        "compilerOptions": "-ldwmapi -ladvapi32 -luser32 -lgdi32 -lshell32",
+        "description": "Adaptive scroll smoothing with macOS momentum.",
+        "github": "https://github.com/Asteski",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "Apache-2.0",
+        "name": "Glide Smooth Scrolling",
+        "version": "1.0.0"
+      }
+    },
     "gnome-dynamic-desktops": {
       "details": {
         "defaultSorting": 8080,
@@ -14228,7 +14253,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796284871000,
+        "updated": 1797170593000,
         "users": 30
       },
       "metadata": {
@@ -14242,7 +14267,7 @@
           "windhawk-mod-uiaccess.exe"
         ],
         "name": "No-Click Touchpad: Tap & Hold",
-        "version": "1.2"
+        "version": "1.3"
       }
     },
     "no-flash-window": {
@@ -22895,7 +22920,7 @@
         "ratingUsers": 11,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796421850000,
+        "updated": 1797170609000,
         "users": 70
       },
       "metadata": {
@@ -22913,7 +22938,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Zones",
-        "version": "1.0.4"
+        "version": "1.0.5"
       }
     },
     "taskmgr-esc": {
@@ -27284,7 +27309,7 @@
         "ratingUsers": 4,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796338916000,
+        "updated": 1797170603000,
         "users": 83
       },
       "metadata": {
@@ -27296,7 +27321,7 @@
           "windhawk.exe"
         ],
         "name": "Window Edge Auto-Hide",
-        "version": "1.0.1"
+        "version": "1.1.0"
       }
     },
     "window-geometry-memory": {

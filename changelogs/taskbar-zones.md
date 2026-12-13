@@ -1,3 +1,10 @@
+## 1.0.5 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/cd2c553491640ea89b64c2ff30529350b9ee7dcc/mods/taskbar-zones.wh.cpp))
+
+- Fixed an issue where right zone icons could remain shifted to the left after launching certain games or applications.
+- Improved automatic icon repositioning when the taskbar layout changes.
+
+Thanks to @gaveitatry2 for reporting and testing the fix.
+
 ## 1.0.4 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9d416e846d2ca25c3e4bea79d5fa6ae4a405556c/mods/taskbar-zones.wh.cpp))
 
 - Removed the **Keep system buttons on the left** setting. Taskbar Zones now follows the Windows taskbar alignment automatically.

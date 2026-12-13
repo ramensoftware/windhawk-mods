@@ -1247,35 +1247,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e866e354e81ff562b23b359bbe1557930c0f96b/mods/game-mode-toggle.wh.cpp"
       }
     },
-    "glide-smooth-scrolling": {
-      "details": {
-        "defaultSorting": 54,
-        "published": 1797033841786,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797033841786,
-        "users": 6
-      },
-      "metadata": {
-        "author": "Asteski",
-        "compilerOptions": "-ldwmapi -ladvapi32 -luser32 -lgdi32 -lshell32",
-        "description": "Adaptive scroll smoothing with macOS momentum.",
-        "github": "https://github.com/Asteski",
-        "include": [
-          "windhawk.exe"
-        ],
-        "license": "Apache-2.0",
-        "name": "Glide Smooth Scrolling",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8612",
-      "source": {
-        "sha256": "daf9716ae4e10e5fbc2fad998690c04dc2c501716a6d54304e1e900dc37d8b08",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d3442873abe8947521785de2fd942d67a80570c3/mods/glide-smooth-scrolling.wh.cpp"
-      }
-    },
     "hide-tray-app-icons": {
       "details": {
         "defaultSorting": 0,
