@@ -6,7 +6,7 @@
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         *
-// @compilerOptions -luser32 -ladvapi32
+// @compilerOptions -luser32
 // @license         Apache-2.0
 // ==/WindhawkMod==
 
@@ -30,7 +30,7 @@ A Linux-like (GNOME / KDE / XFCE) **"Always on Top"** toggle integrated directly
 - **Works on both Windows 10 & Windows 11** (light mode & dark mode, 32-bit & 64-bit apps).
 - **Works on normal and maximized windows** across classic Win32 apps, File Explorer, Notepad, Windows Terminal, Chrome/Edge/Brave, Electron/VS Code, and UWP frames.
 - **Zero background polling or overlays:** Uses lightweight native Win32 menu hooks and cleanly removes its menu entry when the mod is disabled.
-- **TGIsland compatibility:** If [TGIsland](https://github.com/Tejash2649) (`Windhawk.TGIslandHud`) is installed and running in Always on Top mode, it stays above pinned windows automatically. If TGIsland is in Desktop-only mode or not installed, it is safely ignored with no glitches.
+- **TGIsland compatibility:** If [TGIsland](https://github.com/ramensoftware/windhawk-mods/pull/8684) (`Windhawk.TGIslandHud`, when installed) is visible and topmost on the same monitor as a window pinned by this mod, it stays above that pinned window asynchronously without affecting any other topmost windows. If TGIsland is hidden (Desktop-only mode) or not installed, nothing happens.
 - **Customizable:** Change the menu label or where **"Always on Top"** appears in the menu via Mod Settings.
 
 > **Note:** Windows running as Administrator can only be pinned from their own title bar menu when Windhawk is installed normally (service mode), or from the taskbar if Windhawk/Explorer permissions match.
@@ -65,9 +65,11 @@ A Linux-like (GNOME / KDE / XFCE) **"Always on Top"** toggle integrated directly
 namespace {
 
 // Custom system menu command ID: must be < 0xF000 and have low 4 bits == 0.
-constexpr UINT kCmdAlwaysOnTop = 0xEFE0;
+// Distinct from always-on-top's 0xEFE0 to avoid command-ID collisions.
+constexpr UINT kCmdAlwaysOnTop = 0xEFA0;
 constexpr ULONG_PTR kAlwaysOnTopTag = 0x4C414F54;  // 'LAOT'
 constexpr ULONG_PTR kSeparatorTag = 0x4C414F53;    // 'LAOS'
+constexpr wchar_t kPinnedByUsProp[] = L"Windhawk_AlwaysOnTopForWindows_Pinned";
 
 enum class MenuPosition {
     BelowMaximize,
@@ -145,25 +147,15 @@ Settings GetSettingsCopy() {
 void LoadSettings() {
     Settings next;
 
-    PCWSTR rawLabel = Wh_GetStringSetting(L"menuLabel");
-    if (rawLabel && *rawLabel) {
-        next.menuLabel = rawLabel;
-    } else {
-        next.menuLabel = L"Always on &Top";
-    }
-    if (rawLabel) {
-        Wh_FreeStringSetting(rawLabel);
-    }
+    auto label = WindhawkUtils::StringSetting::make(L"menuLabel");
+    next.menuLabel = *label.get() ? label.get() : L"Always on &Top";
 
-    PCWSTR rawPos = Wh_GetStringSetting(L"menuPosition");
+    auto pos = WindhawkUtils::StringSetting::make(L"menuPosition");
     next.menuPosition = MenuPosition::BelowMaximize;
-    if (rawPos) {
-        if (wcscmp(rawPos, L"aboveClose") == 0) {
-            next.menuPosition = MenuPosition::AboveClose;
-        } else if (wcscmp(rawPos, L"top") == 0) {
-            next.menuPosition = MenuPosition::Top;
-        }
-        Wh_FreeStringSetting(rawPos);
+    if (wcscmp(pos, L"aboveClose") == 0) {
+        next.menuPosition = MenuPosition::AboveClose;
+    } else if (wcscmp(pos, L"top") == 0) {
+        next.menuPosition = MenuPosition::Top;
     }
 
     AcquireSRWLockExclusive(&g_settingsLock);
@@ -173,6 +165,9 @@ void LoadSettings() {
 
 HWND ResolveTargetWindow(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) {
+        return nullptr;
+    }
+    if (GetWindowLongPtrW(hWnd, GWL_EXSTYLE) & WS_EX_MDICHILD) {
         return nullptr;
     }
     if (GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD) {
@@ -357,10 +352,12 @@ void EnsureSystemMenuItem(HWND hWnd, HMENU hMenu) {
     }
     bool insertTrailingSep = false;
 
+    const int itemCountBefore = GetMenuItemCount(hMenu);
     const int closePos = FindMenuItemPosById(hMenu, SC_CLOSE);
     switch (s.menuPosition) {
         case MenuPosition::Top:
             insertPos = 0;
+            insertTrailingSep = (itemCountBefore > 0);
             break;
 
         case MenuPosition::AboveClose:
@@ -404,14 +401,20 @@ void EnsureSystemMenuItem(HWND hWnd, HMENU hMenu) {
     RecordTrackedMenu(hWnd, hMenu);
 }
 
-void RemoveAllInjectedMenuItems() {
+void RemoveAllInjectedMenuItems(bool clearPinnedProps) {
     std::vector<TrackedMenu> snapshot;
     AcquireSRWLockExclusive(&g_menusLock);
     snapshot.swap(g_trackedMenus);
     ReleaseSRWLockExclusive(&g_menusLock);
 
     for (const auto& entry : snapshot) {
-        if (!IsWindow(entry.hwnd) || !IsMenu(entry.hMenu)) {
+        if (!IsWindow(entry.hwnd)) {
+            continue;
+        }
+        if (clearPinnedProps) {
+            RemovePropW(entry.hwnd, kPinnedByUsProp);
+        }
+        if (!IsMenu(entry.hMenu)) {
             continue;
         }
         int pos = FindOurMenuItemPos(entry.hMenu);
@@ -424,6 +427,14 @@ void RemoveAllInjectedMenuItems() {
     }
 }
 
+bool IsOurCommandForWindow(HWND target) {
+    if (!target) {
+        return false;
+    }
+    HMENU menu = LookupTrackedMenuForWindow(target);
+    return menu && FindOurMenuItemPos(menu) >= 0;
+}
+
 bool IsTgIslandWindow(HWND hWnd) {
     if (!hWnd) {
         return false;
@@ -434,51 +445,6 @@ bool IsTgIslandWindow(HWND hWnd) {
     }
     return wcscmp(cls, L"Windhawk.TGIslandHud") == 0 ||
            wcscmp(cls, L"Windhawk.TGIslandMenu") == 0;
-}
-
-bool ReadRegDword(HKEY root, LPCWSTR subKey, LPCWSTR valueName, DWORD* outVal) {
-    DWORD size = sizeof(DWORD);
-    DWORD type = 0;
-    LSTATUS st = RegGetValueW(root, subKey, valueName, RRF_RT_REG_DWORD, &type, outVal, &size);
-    return st == ERROR_SUCCESS && size == sizeof(DWORD);
-}
-
-bool IsTgIslandInAlwaysOnTopMode(HWND tgHud) {
-    if (!tgHud || !IsWindow(tgHud) || !IsWindowVisible(tgHud)) {
-        return false;
-    }
-    if ((GetWindowLongPtrW(tgHud, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0) {
-        return false;
-    }
-
-    static constexpr LPCWSTR kTgIslandModIds[] = {
-        L"external@tgisland-dynamic-island",
-        L"local@tgisland-dynamic-island",
-        L"tgisland-dynamic-island",
-        L"local@dynamic-island-for-windows-fork",
-    };
-    const HKEY kRoots[] = {HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER};
-
-    for (HKEY root : kRoots) {
-        for (LPCWSTR modId : kTgIslandModIds) {
-            WCHAR modKey[256] = {};
-            swprintf_s(modKey, L"SOFTWARE\\Windhawk\\Engine\\Mods\\%s", modId);
-            DWORD disabled = 0;
-            if (ReadRegDword(root, modKey, L"Disabled", &disabled) && disabled == 0) {
-                WCHAR storageKey[256] = {};
-                swprintf_s(storageKey, L"SOFTWARE\\Windhawk\\Engine\\ModsWritable\\%s\\LocalStorage", modId);
-                DWORD eyeAlwaysOnTop = 1;
-                if (ReadRegDword(root, storageKey, L"EyeAlwaysOnTop", &eyeAlwaysOnTop)) {
-                    // 0 = Desktop-only mode, non-zero (-1 default or 1) = Always on Top mode.
-                    return eyeAlwaysOnTop != 0;
-                }
-                return true;
-            }
-        }
-    }
-
-    // Fallback (e.g., portable Windhawk): rely on live visible + WS_EX_TOPMOST state.
-    return true;
 }
 
 bool IsWindowAbove(HWND candidateAbove, HWND targetBelow) {
@@ -507,12 +473,21 @@ void KeepTgIslandAbovePinnedWindow(HWND pinnedHwnd) {
     }
 
     HWND tgHud = FindWindowW(L"Windhawk.TGIslandHud", L"TGIsland");
-    if (!tgHud || !IsTgIslandInAlwaysOnTopMode(tgHud)) {
+    if (!tgHud || !IsWindow(tgHud) || !IsWindowVisible(tgHud)) {
+        return;
+    }
+    if ((GetWindowLongPtrW(tgHud, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0) {
+        return;
+    }
+    // Only keep TGIsland above pinnedHwnd if TGIsland is on the same monitor
+    // (where Desktop-only mode hides TGIsland behind visible app windows).
+    if (MonitorFromWindow(tgHud, MONITOR_DEFAULTTONEAREST) !=
+        MonitorFromWindow(pinnedHwnd, MONITOR_DEFAULTTONEAREST)) {
         return;
     }
 
     constexpr UINT kRaiseFlags =
-        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
 
     if (!IsWindowAbove(tgHud, pinnedHwnd)) {
         SetWindowPos(tgHud, HWND_TOPMOST, 0, 0, 0, 0, kRaiseFlags);
@@ -536,7 +511,10 @@ bool ToggleAlwaysOnTop(HWND hWnd) {
         return false;
     }
 
-    if (!currentlyTopmost) {
+    if (currentlyTopmost) {
+        RemovePropW(hWnd, kPinnedByUsProp);
+    } else {
+        SetPropW(hWnd, kPinnedByUsProp, reinterpret_cast<HANDLE>(1));
         KeepTgIslandAbovePinnedWindow(hWnd);
     }
 
@@ -547,11 +525,6 @@ bool ToggleAlwaysOnTop(HWND hWnd) {
     return true;
 }
 
-HMENU GetSystemMenuSafe(HWND hWnd, BOOL bRevert) {
-    return GetSystemMenu_Original ? GetSystemMenu_Original(hWnd, bRevert)
-                                  : GetSystemMenu(hWnd, bRevert);
-}
-
 void PrepareSystemMenuForWindow(HWND hWnd) {
     HWND target = ResolveTargetWindow(hWnd);
     if (!IsEligibleWindow(target)) {
@@ -560,7 +533,7 @@ void PrepareSystemMenuForWindow(HWND hWnd) {
     if (!(GetWindowLongPtrW(target, GWL_STYLE) & WS_SYSMENU)) {
         return;
     }
-    HMENU hMenu = GetSystemMenuSafe(target, FALSE);
+    HMENU hMenu = GetSystemMenu_Original(target, FALSE);
     if (hMenu) {
         EnsureSystemMenuItem(target, hMenu);
     }
@@ -574,7 +547,7 @@ bool HandleSystemMenuMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
         }
     } else if (uMsg == WM_SYSCOMMAND && (wParam & 0xFFF0) == kCmdAlwaysOnTop) {
         HWND target = ResolveTargetWindow(hWnd);
-        if (IsEligibleWindow(target)) {
+        if (IsEligibleWindow(target) && IsOurCommandForWindow(target)) {
             ToggleAlwaysOnTop(target);
             *outResult = 0;
             return true;
@@ -584,6 +557,7 @@ bool HandleSystemMenuMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
                (uMsg == WM_ACTIVATE && LOWORD(wParam) != WA_INACTIVE) ||
                (uMsg == WM_NCACTIVATE && wParam == TRUE)) {
         if ((GetWindowLongPtrW(hWnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 &&
+            GetPropW(hWnd, kPinnedByUsProp) != nullptr &&
             IsEligibleWindow(hWnd)) {
             KeepTgIslandAbovePinnedWindow(hWnd);
         }
@@ -601,7 +575,7 @@ HMENU WINAPI GetSystemMenu_Hook(HWND hWnd, BOOL bRevert) {
 
     HMENU hMenu = GetSystemMenu_Original(hWnd, FALSE);
     if (hMenu && IsEligibleWindow(hWnd)) {
-        EnsureSystemMenuItem(hWnd, hMenu);
+        RecordTrackedMenu(hWnd, hMenu);
     }
     return hMenu;
 }
@@ -687,7 +661,7 @@ LRESULT WINAPI DispatchMessage_Hook(const MSG* lpMsg) {
             case WM_SYSCOMMAND:
                 if ((lpMsg->wParam & 0xFFF0) == kCmdAlwaysOnTop) {
                     HWND target = ResolveTargetWindow(lpMsg->hwnd);
-                    if (IsEligibleWindow(target)) {
+                    if (IsEligibleWindow(target) && IsOurCommandForWindow(target)) {
                         ToggleAlwaysOnTop(target);
                         return 0;
                     }
@@ -747,10 +721,10 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModUninit() {
-    RemoveAllInjectedMenuItems();
+    RemoveAllInjectedMenuItems(true);
 }
 
 void Wh_ModSettingsChanged() {
-    RemoveAllInjectedMenuItems();
     LoadSettings();
+    RemoveAllInjectedMenuItems(false);
 }
