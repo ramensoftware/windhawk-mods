@@ -7,7 +7,7 @@
 // @description:de-DE Rahmen von Fenstern und Systembereichen ausblenden oder umfärben und die Rundung der Ecken anpassen
 // @description:pt-BR Oculte as bordas ou mude sua cor e ajuste o arredondamento dos cantos de janelas e painéis do sistema
 // @description:zh-CN 隐藏窗口和系统面板的边框或更改边框颜色，并调整圆角大小
-// @version         2.1.3
+// @version         2.1.4
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -22,7 +22,7 @@
 // @architecture    x86-64
 // @compilerOptions -ldwmapi -lole32 -loleaut32 -lruntimeobject -luuid -ladvapi32
 // ==/WindhawkMod==
-// Build: 79
+// Build: 80
 
 // ==WindhawkModReadme==
 /*
@@ -141,7 +141,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
 - borders:
     - activeWindow:
         - color: ""
-          #! $format: colorRgb
           $name: "Border color"
           $name:ru-RU: "Цвет рамки"
           $name:es-ES: "Color del borde"
@@ -199,7 +198,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
       $description:zh-CN: "焦点窗口"
     - inactiveWindow:
         - color: hide
-          #! $format: colorRgb
           $name: "Border color"
           $name:ru-RU: "Цвет рамки"
           $name:es-ES: "Color del borde"
@@ -257,7 +255,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
       $description:zh-CN: "非焦点窗口"
     - dialog:
         - color: hide
-          #! $format: colorRgb
           $name: "Border color"
           $name:ru-RU: "Цвет рамки"
           $name:es-ES: "Color del borde"
@@ -316,7 +313,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
     - panels:
         - taskbar:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -337,7 +333,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "任务栏上边缘"
         - taskView:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -365,7 +360,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "虚拟桌面栏"
         - startMenu:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -393,7 +387,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "“开始”菜单及其手机连接面板"
         - search:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -421,7 +414,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "Windows 搜索面板的外边框"
         - notificationCenter:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -449,7 +441,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "通知中心、日历和桌面横幅"
         - quickSettings:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -477,7 +468,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "快速设置及其上方的媒体控件"
         - keyboardLayout:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -505,7 +495,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
           $description:zh-CN: "键盘布局选择面板的外边框"
         - widgets:
             - color: hide
-              #! $format: colorRgb
               $name: "Border color"
               $name:ru-RU: "Цвет рамки"
               $name:es-ES: "Color del borde"
@@ -587,7 +576,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
             $description:pt-BR: "Nome do executável, por exemplo steam.exe"
             $description:zh-CN: "可执行文件名，例如 steam.exe"
           - activeWindow: ""
-            #! $format: colorRgb
             $name: "Active window"
             $name:ru-RU: "Активное окно"
             $name:es-ES: "Ventana activa"
@@ -595,7 +583,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
             $name:pt-BR: "Janela ativa"
             $name:zh-CN: "活动窗口"
           - inactiveWindow: ""
-            #! $format: colorRgb
             $name: "Inactive window"
             $name:ru-RU: "Неактивное окно"
             $name:es-ES: "Ventana inactiva"
@@ -603,7 +590,6 @@ Version 2.0 introduced a new settings layout. Settings and exceptions from versi
             $name:pt-BR: "Janela inativa"
             $name:zh-CN: "非活动窗口"
           - dialog: ""
-            #! $format: colorRgb
             $name: "Dialogs"
             $name:ru-RU: "Диалоговые окна"
             $name:es-ES: "Cuadros de diálogo"
