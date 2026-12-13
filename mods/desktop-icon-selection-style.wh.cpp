@@ -23,10 +23,6 @@ own look or one shared look.
 *Formerly "Desktop Icon Selection Style". Same mod, same id; it was renamed when
 File Explorer support was added in 1.1.0.*
 
-> **Before updating from 1.0.0:** the desktop settings moved into a new
-> **Desktop** group, so any desktop values you changed reset to their defaults
-> once. Note them down first if you want them back.
-
 **Before** - two selected icons, stock highlight, touching edge to edge:
 
 ![Two selected desktop icons with the stock highlight, a pair of rectangular slabs meeting with no gap between them](https://raw.githubusercontent.com/RiteshKhandekar/my-windhawk-mods/9570a63ad341cef48f91a5b37ad3d72fd95420e5/attachments/desktop-icon-selection-style-before.png)
@@ -63,9 +59,10 @@ Explorer windows are untouched unless you turn on the folder window section.
 
 ## Settings layout
 
-Settings come in two separate groups: **Desktop** and **File Explorer folder
-windows**. Each has its own complete look, so the two never affect each other -
-unless you turn on *Use the desktop style* in the File Explorer group.
+The desktop settings come first, each with a title starting with **Desktop:**.
+Everything for File Explorer is in its own group at the bottom, **File Explorer
+folder windows**. Each has its own complete look, so the two never affect each
+other - unless you turn on *Use the desktop style* in the File Explorer group.
 
 ## File Explorer folder windows
 
@@ -131,8 +128,6 @@ set.
 
 ## Warnings
 
-- **Updating from 1.0.0 resets your desktop settings once**, because they moved
-  into the Desktop group. See the note at the top.
 - **The folder window support relies on undocumented details.** The theme class
   is read through an unnamed uxtheme function, and the focus border is matched
   by observation, not from documentation. A future Windows update could change
@@ -179,122 +174,119 @@ come through `DrawThemeBackground` and are not the desktop's.
 
 // ==WindhawkModSettings==
 /*
-- desktop:
-  - widthPercent: 75
-    $name: Plate width
-    $description: >-
-      Width of the plate as a percentage of one icon cell. The stock plate is 100%,
-      which is why adjacent selections touch. Lower values leave a gutter. Windows
-      wraps a selected file name to about the full cell width, so a narrow plate
-      can leave a long name overhanging its sides.
-  - topInset: 0
-    $name: Top inset
-    $description: >-
-      Pixels to trim from the top of the plate. Trimming enough to collapse the
-      plate entirely hides the highlight, which is a valid way to ask for no
-      highlight at all.
-  - bottomInset: 0
-    $name: Bottom inset
-    $description: >-
-      Pixels to trim from the bottom of the plate. Trimming enough to collapse the
-      plate entirely hides the highlight.
-  - cornerRadius: 8
-    $name: Corner radius
-    $description: Corner rounding in pixels. 0 gives sharp corners.
-  - shape: auto
-    $name: Shape
-    $description: >-
-      Auto follows the item, so the plate grows when a long file name wraps onto
-      extra lines. Square forces equal width and height, anchored to the top of the
-      item, and is capped at the size of the item being drawn.
-    $options:
-    - auto: Auto - follow the item
-    - square: Square
-  - squareSize: 75
-    $name: Square size
-    $description: >-
-      Side length in pixels for the square shape. 0 uses the plate width. Ignored
-      when the shape is Auto.
-  - fillColor: accent
-    $name: Fill colour
-    $description: "accent to follow the system accent colour, or a hex value like #3399FF."
-  - fillOpacity: 40
-    $name: Fill opacity
-    $description: 0 is invisible, 100 is solid.
-  - glow: true
-    $name: Fake glow (not a real blur)
-    $description: >-
-      Draws a soft edge around the plate using stacked translucent rings rather
-      than a real blur. Windows only invalidates about 10 pixels around an icon and
-      drawing is clipped to that, so a large glow gets cut off rather than drawn
-      wrong.
-  - glowColor: accent
-    $name: Glow colour
-    $description: "Black reads as a drop shadow. accent, or a hex value like #3399FF."
-  - glowOpacity: 40
-    $name: Glow opacity
-    $description: Opacity reached at the edge of the plate.
-  - glowSize: 4
-    $name: Glow size
-    $description: >-
-      How far the glow reaches beyond the plate, in pixels. Capped at 32, since
-      each unit costs one antialiased fill per selected icon per repaint and
-      anything past the invalidated area is clipped away unseen.
-  - glowOffsetY: 0
-    $name: Glow vertical offset
-    $description: >-
-      Pushes the glow downwards, which reads as a drop shadow. Negative values push
-      it up. Limited to 32 either way, since the glow is clipped a few pixels
-      beyond the icon regardless.
-  - borderStyle: dash
-    $name: Border style
-    $options:
-    - none: No border
-    - solid: Solid
-    - dash: Dashed
-    - dot: Dotted
-    - dashDot: Dash-dot
-  - borderOnSelectionOnly: true
-    $name: Border on selection only
-    $description: >-
-      Keeps the border off the hover plate, so only a real selection gets one. Has
-      no effect unless Style hover too is on, since hover is otherwise left stock.
-      The plate itself stays exactly the same size either way, so nothing shifts
-      when a hovered icon becomes selected.
-  - borderColor: "#FFFFFF"
-    $name: Border colour
-    $description: "accent to follow the system accent colour, or a hex value like #3399FF."
-  - borderOpacity: 70
-    $name: Border opacity
-    $description: 0 is invisible, 100 is solid.
-  - borderThickness: 1
-    $name: Border thickness
-    $description: Border thickness in pixels.
-  - dashLength: 2
-    $name: Dash length
-    $description: Length of one dash in pixels. Ignored by the solid and dotted styles.
-  - dashGap: 2
-    $name: Dash gap
-    $description: Gap between dashes or dots, in pixels.
-  - hideFocusRect: true
-    $name: Hide the focus rectangle
-    $description: >-
-      Windows draws a dotted rectangle around the icon that keyboard focus is on.
-      It is drawn by inverting whatever is under it, so over a coloured plate it
-      comes out as the opposite colour - orange over a blue one - which clashes
-      with any custom highlight. Turn this off to keep it, which is worth doing if
-      you move focus with the keyboard without changing the selection, since that
-      is the one case the plate alone does not show.
-  - styleHover: true
-    $name: Style hover too
-    $description: >-
-      Also restyle the plate shown when the mouse is over an unselected icon. Turn
-      it off to leave plain hover looking stock.
-  - hoverOpacity: 40
-    $name: Hover fill opacity
-    $description: Fill opacity used for hover. Only applies when Style hover too is on.
-  $name: Desktop
-  $description: How selected and hovered desktop icons look.
+- widthPercent: 75
+  $name: "Desktop: Plate width"
+  $description: >-
+    Width of the plate as a percentage of one icon cell. The stock plate is 100%,
+    which is why adjacent selections touch. Lower values leave a gutter. Windows
+    wraps a selected file name to about the full cell width, so a narrow plate
+    can leave a long name overhanging its sides.
+- topInset: 0
+  $name: "Desktop: Top inset"
+  $description: >-
+    Pixels to trim from the top of the plate. Trimming enough to collapse the
+    plate entirely hides the highlight, which is a valid way to ask for no
+    highlight at all.
+- bottomInset: 0
+  $name: "Desktop: Bottom inset"
+  $description: >-
+    Pixels to trim from the bottom of the plate. Trimming enough to collapse the
+    plate entirely hides the highlight.
+- cornerRadius: 8
+  $name: "Desktop: Corner radius"
+  $description: Corner rounding in pixels. 0 gives sharp corners.
+- shape: auto
+  $name: "Desktop: Shape"
+  $description: >-
+    Auto follows the item, so the plate grows when a long file name wraps onto
+    extra lines. Square forces equal width and height, anchored to the top of the
+    item, and is capped at the size of the item being drawn.
+  $options:
+  - auto: Auto - follow the item
+  - square: Square
+- squareSize: 75
+  $name: "Desktop: Square size"
+  $description: >-
+    Side length in pixels for the square shape. 0 uses the plate width. Ignored
+    when the shape is Auto.
+- fillColor: accent
+  $name: "Desktop: Fill colour"
+  $description: "accent to follow the system accent colour, or a hex value like #3399FF."
+- fillOpacity: 40
+  $name: "Desktop: Fill opacity"
+  $description: 0 is invisible, 100 is solid.
+- glow: true
+  $name: "Desktop: Fake glow (not a real blur)"
+  $description: >-
+    Draws a soft edge around the plate using stacked translucent rings rather
+    than a real blur. Windows only invalidates about 10 pixels around an icon and
+    drawing is clipped to that, so a large glow gets cut off rather than drawn
+    wrong.
+- glowColor: accent
+  $name: "Desktop: Glow colour"
+  $description: "Black reads as a drop shadow. accent, or a hex value like #3399FF."
+- glowOpacity: 40
+  $name: "Desktop: Glow opacity"
+  $description: Opacity reached at the edge of the plate.
+- glowSize: 4
+  $name: "Desktop: Glow size"
+  $description: >-
+    How far the glow reaches beyond the plate, in pixels. Capped at 32, since
+    each unit costs one antialiased fill per selected icon per repaint and
+    anything past the invalidated area is clipped away unseen.
+- glowOffsetY: 0
+  $name: "Desktop: Glow vertical offset"
+  $description: >-
+    Pushes the glow downwards, which reads as a drop shadow. Negative values push
+    it up. Limited to 32 either way, since the glow is clipped a few pixels
+    beyond the icon regardless.
+- borderStyle: dash
+  $name: "Desktop: Border style"
+  $options:
+  - none: No border
+  - solid: Solid
+  - dash: Dashed
+  - dot: Dotted
+  - dashDot: Dash-dot
+- borderOnSelectionOnly: true
+  $name: "Desktop: Border on selection only"
+  $description: >-
+    Keeps the border off the hover plate, so only a real selection gets one. Has
+    no effect unless Style hover too is on, since hover is otherwise left stock.
+    The plate itself stays exactly the same size either way, so nothing shifts
+    when a hovered icon becomes selected.
+- borderColor: "#FFFFFF"
+  $name: "Desktop: Border colour"
+  $description: "accent to follow the system accent colour, or a hex value like #3399FF."
+- borderOpacity: 70
+  $name: "Desktop: Border opacity"
+  $description: 0 is invisible, 100 is solid.
+- borderThickness: 1
+  $name: "Desktop: Border thickness"
+  $description: Border thickness in pixels.
+- dashLength: 2
+  $name: "Desktop: Dash length"
+  $description: Length of one dash in pixels. Ignored by the solid and dotted styles.
+- dashGap: 2
+  $name: "Desktop: Dash gap"
+  $description: Gap between dashes or dots, in pixels.
+- styleHover: true
+  $name: "Desktop: Style hover too"
+  $description: >-
+    Also restyle the plate shown when the mouse is over an unselected icon. Turn
+    it off to leave plain hover looking stock.
+- hoverOpacity: 40
+  $name: "Desktop: Hover fill opacity"
+  $description: Fill opacity used for hover. Only applies when Style hover too is on.
+- hideFocusRect: true
+  $name: "Desktop: Hide the focus rectangle"
+  $description: >-
+    Windows draws a dotted rectangle around the icon that keyboard focus is on.
+    It is drawn by inverting whatever is under it, so over a coloured plate it
+    comes out as the opposite colour - orange over a blue one - which clashes
+    with any custom highlight. Turn this off to keep it, which is worth doing if
+    you move focus with the keyboard without changing the selection, since that
+    is the one case the plate alone does not show.
 - folderWindows:
   - enabled: false
     $name: Restyle folder windows
@@ -305,7 +297,7 @@ come through `DrawThemeBackground` and are not the desktop's.
   - useDesktopStyle: false
     $name: Use the desktop style
     $description: >-
-      Use the Desktop group's look here too - fill colour and opacity, hover,
+      Use the look from the Desktop settings here too - fill colour and opacity, hover,
       corner radius, glow and border - so folder windows match the desktop and
       you only set it up once. The settings in this group for those are then
       ignored. Plate width, insets, unfocused opacity and focus border below
@@ -1431,8 +1423,9 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
 ////////////////////////////////////////////////////////////////////////////////
 // Settings
 
-// Every setting name below is looked up under its section's prefix:
-// "desktop." or "folderWindows.".
+// Every setting name below is looked up under its section's prefix: none for the
+// desktop, whose settings stay at the top level so that values saved by 1.0.0
+// keep working, or "folderWindows.".
 int GetPrefixedInt(PCWSTR prefix, PCWSTR name) {
     return Wh_GetIntSetting(L"%s%s", prefix, name);
 }
@@ -1539,8 +1532,8 @@ void LoadSettings() {
     // redraw that follows a settings change corrects it.
     decltype(g_settings) s{};
 
-    s.desktop = LoadPlateStyle(L"desktop.", true);
-    s.hideFocusRect = Wh_GetIntSetting(L"desktop.hideFocusRect");
+    s.desktop = LoadPlateStyle(L"", true);
+    s.hideFocusRect = Wh_GetIntSetting(L"hideFocusRect");
 
     s.folderEnabled = Wh_GetIntSetting(L"folderWindows.enabled");
     s.folder = LoadPlateStyle(L"folderWindows.", false);
