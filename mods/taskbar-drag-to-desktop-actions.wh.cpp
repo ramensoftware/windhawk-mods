@@ -16,8 +16,8 @@
 // towards the desktop, so this mod detects the gesture itself with a low level
 // mouse hook. The pressed button is found by position among the buttons
 // Explorer itself reported (CTaskBtnGroup::SetBounds, _SetActiveItem), so the
-// list is never enumerated (GetButtonGroupCount is 0 on the live instance and
-// enumerating the groups crossed the STL boundary and crashed Explorer in 0.5).
+// list is never enumerated (GetButtonGroupCount is 0 on the live instance, and
+// the functions that list the groups return MSVC STL types).
 
 // ==WindhawkModReadme==
 /*
@@ -116,7 +116,7 @@ mod runs the action you pick as soon as the pointer leaves the taskbar.
 namespace {
 
 enum Action {
-    kActionDisabled = 1,  // numbers kept so old logs still read the same
+    kActionDisabled = 1,
     kActionMinimize = 3,
     kActionClose,
     kActionNewInstance,
@@ -130,15 +130,16 @@ enum Action {
     kActionCloseOne,
 };
 
-Action g_action = kActionNewInstance;
-int g_sideTolerance = 24;
+// Written on the engine thread, read on the hook and taskbar threads.
+std::atomic<Action> g_action{kActionNewInstance};
+std::atomic<int> g_sideTolerance{24};
 
 // eCLICKACTION value for "launch a new instance" (middle click / Shift+click).
 constexpr int kClickActionNewInstance = 3;
 
 // Posted from the mouse hook thread to the task list window so that the action
-// runs on the taskbar's own thread.
-constexpr UINT kMsgDragToDesktop = WM_APP + 0x2d1;
+// runs on the taskbar's own thread. Registered: the window is Explorer's.
+UINT g_msgDragToDesktop;
 
 // ---------------------------------------------------------------------------
 // Symbols (all verified against the public PDB of Windows 11 25H2, 26200).
@@ -192,7 +193,7 @@ void* TaskListUI_vftable;  // CTaskListWnd's ITaskListUI part (ShowJumpView)
 // a cache of known buttons instead of enumerating the list. On 25H2 the XAML
 // view calls SetBounds on every button it lays out. _SetActiveItem is kept as
 // an extra source only: it reports the FOREGROUND app's button, not the
-// pressed one (0.8.0 launched the active app instead of the dragged one).
+// pressed one.
 using SetActiveItem_t = void(WINAPI*)(void* pThis, void* btnGroup, int index);
 SetActiveItem_t SetActiveItem_Original;
 
@@ -214,7 +215,7 @@ BtnGroupDeletingDtor_t BtnGroupVectorDeletingDtor_Original;
 // Called when a button leaves the taskbar (window closed, or its window is on
 // another virtual desktop). The object may stay alive afterwards (the
 // destructor does not run on a desktop switch), so this is where it is
-// forgotten; 0.9.1 kept those buttons and their old rects overlapped.
+// forgotten, or its old rect would overlap the buttons shown now.
 using BtnGroupShutdown_t = void(WINAPI*)(void* pThis);
 BtnGroupShutdown_t BtnGroupShutdown_Original;
 
@@ -254,7 +255,7 @@ bool IsLiveBtnGroup(void* btnGroup) {
         return true;
     }
     if (!g_loggedVtableMismatch.exchange(true)) {
-        Wh_Log(L"[diag] btnGroup %p has vtable %p, expected %p: ignored",
+        Wh_Log(L"btnGroup %p has vtable %p, expected %p: ignored",
                btnGroup, *(void**)btnGroup, BtnGroup_vftable);
     }
     return false;
@@ -341,7 +342,7 @@ void FindButtonsAt(POINT point, Candidates* found, int* known) {
         if (r.right > r.left && point.x >= r.left && point.x < r.right &&
             found->count < (int)ARRAYSIZE(found->btnGroup)) {
             found->btnGroup[found->count++] = g_buttons[i].btnGroup;
-            Wh_Log(L"[diag] match %d: btnGroup=%p rect=%d..%d", found->count,
+            Wh_Log(L"match %d: btnGroup=%p rect=%d..%d", found->count,
                    g_buttons[i].btnGroup, r.left, r.right);
         }
     }
@@ -351,7 +352,7 @@ void WINAPI SetBounds_Hook(void* pThis, const WinrtRect* rect) {
     SetBounds_Original(pThis, rect);
     RememberButton(pThis, true);
     if (!g_loggedSetBounds.exchange(true)) {
-        Wh_Log(L"[diag] SetBounds first call: btnGroup=%p bounds=%d,%d %dx%d",
+        Wh_Log(L"SetBounds first call: btnGroup=%p bounds=%d,%d %dx%d",
                pThis, (int)rect->X, (int)rect->Y, (int)rect->Width,
                (int)rect->Height);
     }
@@ -361,7 +362,7 @@ void WINAPI SetActiveItem_Hook(void* pThis, void* btnGroup, int index) {
     SetActiveItem_Original(pThis, btnGroup, index);
     RememberButton(btnGroup, false);
     if (!g_loggedSetActiveItem.exchange(true)) {
-        Wh_Log(L"[diag] _SetActiveItem first call: pThis=%p btnGroup=%p "
+        Wh_Log(L"_SetActiveItem first call: pThis=%p btnGroup=%p "
                L"index=%d",
                pThis, btnGroup, index);
     }
@@ -370,7 +371,7 @@ void WINAPI SetActiveItem_Hook(void* pThis, void* btnGroup, int index) {
 void WINAPI BtnGroupDtor_Hook(void* pThis) {
     int removed = ForgetButton(pThis);
     if (!g_loggedDtor.exchange(true)) {
-        Wh_Log(L"[diag] CTaskBtnGroup destructor first call: %p (forgot %d)",
+        Wh_Log(L"CTaskBtnGroup destructor first call: %p (forgot %d)",
                pThis, removed);
     }
     BtnGroupDtor_Original(pThis);
@@ -378,7 +379,7 @@ void WINAPI BtnGroupDtor_Hook(void* pThis) {
 
 void WINAPI BtnGroupShutdown_Hook(void* pThis) {
     int removed = ForgetButton(pThis);
-    Wh_Log(L"[diag] button removed from the taskbar: %p (forgot %d)", pThis,
+    Wh_Log(L"button removed from the taskbar: %p (forgot %d)", pThis,
            removed);
     BtnGroupShutdown_Original(pThis);
 }
@@ -397,8 +398,7 @@ void* WINAPI BtnGroupVectorDeletingDtor_Hook(void* pThis, unsigned int flags) {
 // Settings.
 
 Action ParseAction(PCWSTR value) {
-    // Removed options ("default", "switchTo") and unknown values: disabled.
-    if (!value) return kActionDisabled;
+    // Unknown values: disabled.
     if (wcscmp(value, L"minimize") == 0) return kActionMinimize;
     if (wcscmp(value, L"close") == 0) return kActionClose;
     if (wcscmp(value, L"newInstance") == 0) return kActionNewInstance;
@@ -414,9 +414,8 @@ Action ParseAction(PCWSTR value) {
 }
 
 void LoadSettings() {
-    PCWSTR value = Wh_GetStringSetting(L"leftDrag");
-    g_action = ParseAction(value);
-    Wh_FreeStringSetting(value);
+    g_action = ParseAction(
+        WindhawkUtils::StringSetting::make(L"leftDrag").get());
     int tolerance = Wh_GetIntSetting(L"sideTolerance");
     g_sideTolerance = tolerance < 0 ? 0 : tolerance;
 }
@@ -467,7 +466,7 @@ Title ButtonTitle(void* btnGroup) {
 // process or re-enters Explorer while the taskbar thread is in our hook.
 void PostToWindow(HWND hwnd, UINT msg, WPARAM wParam) {
     BOOL ok = PostMessage(hwnd, msg, wParam, 0);
-    Wh_Log(L"[diag] window %p: message %u/%u %s", hwnd, msg, (UINT)wParam,
+    Wh_Log(L"window %p: message %u/%u %s", hwnd, msg, (UINT)wParam,
            ok ? L"posted" : L"refused (elevated window?)");
 }
 
@@ -504,7 +503,7 @@ bool StartWorker(LPTHREAD_START_ROUTINE proc, void* param) {
             return slot != nullptr;
         }
     }
-    Wh_Log(L"[diag] too many actions still running: not executed");
+    Wh_Log(L"too many actions still running: not executed");
     return false;
 }
 
@@ -512,71 +511,18 @@ void WaitForWorkers() {
     std::lock_guard<std::mutex> lock(g_workersMutex);
     for (HANDLE& slot : g_workers) {
         if (slot) {
-            WaitForSingleObject(slot, 2000);
+            WaitForSingleObject(slot, INFINITE);
             CloseHandle(slot);
             slot = nullptr;
         }
     }
 }
 
-// Terminate: the process ids are collected first and killed on a separate
-// thread after the taskbar thread has left our hook, so Explorer never walks
-// its button while the app's windows are being torn down.
-struct KillList {
-    DWORD pids[16];
-    int count;
-};
-KillList g_killList;  // taskbar thread only
-
-void CollectWindowProcess(HWND hwnd) {
-    DWORD processId = 0;
-    GetWindowThreadProcessId(hwnd, &processId);
-    if (!processId || processId == GetCurrentProcessId()) {
-        return;
-    }
-    for (int i = 0; i < g_killList.count; i++) {
-        if (g_killList.pids[i] == processId) {
-            return;
-        }
-    }
-    if (g_killList.count < (int)ARRAYSIZE(g_killList.pids)) {
-        g_killList.pids[g_killList.count++] = processId;
-    }
-}
-
-DWORD WINAPI KillThread(void* param) {
-    KillList* list = (KillList*)param;
-    Sleep(100);  // let the taskbar thread return from the hook first
-    for (int i = 0; i < list->count; i++) {
-        HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, list->pids[i]);
-        BOOL ok = process && TerminateProcess(process, 0xDEAD777);
-        if (process) {
-            CloseHandle(process);
-        }
-        Wh_Log(L"[diag] process %u: %s", list->pids[i],
-               ok ? L"terminated" : L"couldn't terminate (elevated?)");
-    }
-    delete list;
-    return 0;
-}
-
-void TerminateGroupProcesses(void* btnGroup) {
-    g_killList = {};
-    ForEachGroupWindow(btnGroup, CollectWindowProcess);
-    if (!g_killList.count) {
-        Wh_Log(L"[diag] terminate: the group has no windows");
-        return;
-    }
-    KillList* list = new KillList(g_killList);
-    if (!StartWorker(KillThread, list)) {
-        delete list;
-    }
-}
-
 // Group windows, both kinds of task item. Taskbar thread only.
+constexpr int kMaxGroupWindows = 64;
 struct WindowList {
-    HWND hwnds[16];
-    bool immersive[16];
+    HWND hwnds[kMaxGroupWindows];
+    bool immersive[kMaxGroupWindows];
     int count;
 };
 
@@ -595,12 +541,70 @@ WindowList CollectGroupWindows(void* btnGroup) {
     return list;
 }
 
+// Terminate: the process ids are collected first and killed on a separate
+// thread after the taskbar thread has left our hook, so Explorer never walks
+// its button while the app's windows are being torn down. Store apps are
+// skipped: their frame belongs to ApplicationFrameHost.exe, which hosts every
+// running Store app.
+struct KillList {
+    DWORD pids[kMaxGroupWindows];
+    int count;
+};
+
+DWORD WINAPI KillThread(void* param) {
+    KillList* list = (KillList*)param;
+    Sleep(100);  // let the taskbar thread return from the hook first
+    for (int i = 0; i < list->count; i++) {
+        HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, list->pids[i]);
+        BOOL ok = process && TerminateProcess(process, 0xDEAD777);
+        if (process) {
+            CloseHandle(process);
+        }
+        Wh_Log(L"process %u: %s", list->pids[i],
+               ok ? L"terminated" : L"couldn't terminate (elevated?)");
+    }
+    delete list;
+    return 0;
+}
+
+void TerminateGroupProcesses(void* btnGroup) {
+    WindowList windows = CollectGroupWindows(btnGroup);
+    KillList* list = new KillList();
+    for (int i = 0; i < windows.count; i++) {
+        if (windows.immersive[i]) {
+            Wh_Log(L"terminate: window %p is a Store app, skipped",
+                   windows.hwnds[i]);
+            continue;
+        }
+        DWORD processId = 0;
+        GetWindowThreadProcessId(windows.hwnds[i], &processId);
+        if (!processId || processId == GetCurrentProcessId()) {
+            continue;
+        }
+        bool seen = false;
+        for (int j = 0; j < list->count && !seen; j++) {
+            seen = list->pids[j] == processId;
+        }
+        if (!seen) {
+            list->pids[list->count++] = processId;
+        }
+    }
+    if (!list->count) {
+        Wh_Log(L"terminate: no process to end");
+        delete list;
+        return;
+    }
+    if (!StartWorker(KillThread, list)) {
+        delete list;
+    }
+}
+
 // Sort: public ITaskbarList on a worker thread. A window removed with
 // DeleteTab and added back with AddTab goes to the end of its group, so
 // re-adding the windows one by one in title order leaves the group sorted.
 struct SortList {
-    HWND hwnds[16];
-    WCHAR titles[16][128];
+    HWND hwnds[kMaxGroupWindows];
+    WCHAR titles[kMaxGroupWindows][128];
     int count;
 };
 
@@ -610,7 +614,7 @@ DWORD WINAPI SortThread(void* param) {
     for (int i = 0; i < list->count; i++) {
         GetWindowTextW(list->hwnds[i], list->titles[i], 128);
     }
-    for (int i = 1; i < list->count; i++) {  // insertion sort, n <= 16
+    for (int i = 1; i < list->count; i++) {  // insertion sort, n <= 64
         for (int j = i; j > 0 && lstrcmpiW(list->titles[j - 1],
                                            list->titles[j]) > 0;
              j--) {
@@ -630,14 +634,14 @@ DWORD WINAPI SortThread(void* param) {
         hr = taskbarList->HrInit();
     }
     if (!taskbarList || FAILED(hr)) {
-        Wh_Log(L"[diag] sort: ITaskbarList not available, hr=%08X",
+        Wh_Log(L"sort: ITaskbarList not available, hr=%08X",
                (unsigned)hr);
     } else {
         for (int i = 0; i < list->count; i++) {
             HRESULT hrDelete = taskbarList->DeleteTab(list->hwnds[i]);
             // Always add back, even if the delete failed.
             HRESULT hrAdd = taskbarList->AddTab(list->hwnds[i]);
-            Wh_Log(L"[diag] sort %d: %s DeleteTab hr=%08X AddTab hr=%08X", i,
+            Wh_Log(L"sort %d: %s DeleteTab hr=%08X AddTab hr=%08X", i,
                    list->titles[i], (unsigned)hrDelete, (unsigned)hrAdd);
         }
     }
@@ -660,7 +664,7 @@ void SortGroupAlphabetically(void* btnGroup) {
         }
     }
     if (list->count < 2) {
-        Wh_Log(L"[diag] sort: fewer than 2 windows, nothing to sort");
+        Wh_Log(L"sort: fewer than 2 windows, nothing to sort");
         delete list;
         return;
     }
@@ -692,11 +696,8 @@ HWND TopGroupWindow(void* btnGroup) {
 }
 
 // ShowJumpView is virtual: it takes the ITaskListUI part of the object, not
-// the v_WndProc pThis (on 25H2 a right-click passed pThis + 0x28). It is found
-// by looking for that part's vtable inside the object, or taken from a real
-// right-click captured by the hook; otherwise the action is not executed.
-std::atomic<void*> g_jumpViewThis;
-std::atomic<bool> g_jumpViewFlag;
+// the v_WndProc pThis (on 25H2 a right-click passes pThis + 0x28). That part is
+// found by its vtable inside the live object; if it isn't, nothing is called.
 
 void* FindTaskListUI(void* pThis) {
     if (!TaskListUI_vftable) {
@@ -713,22 +714,17 @@ void* FindTaskListUI(void* pThis) {
 
 void ShowGroupJumpList(void* pThis, void* btnGroup) {
     void* jumpThis = FindTaskListUI(pThis);
-    if (!jumpThis) {
-        jumpThis = g_jumpViewThis;
-    }
-    if (!jumpThis) {
-        Wh_Log(L"[diag] jump list: ITaskListUI not found in %p: right-click "
-               L"any taskbar button once first",
-               pThis);
+    if (!jumpThis || !ShowJumpView_Original) {
+        Wh_Log(L"jump list: not available on this Windows build");
         return;
     }
     void* group = GetGroup_Original(btnGroup);
     if (!group) {
-        Wh_Log(L"[diag] jump list: the button has no group");
+        Wh_Log(L"jump list: the button has no group");
         return;
     }
-    HRESULT hr = ShowJumpView_Original(jumpThis, group, nullptr, g_jumpViewFlag);
-    Wh_Log(L"[diag] jump list: this=%p (pThis+0x%X) group=%p hr=%08X",
+    HRESULT hr = ShowJumpView_Original(jumpThis, group, nullptr, false);
+    Wh_Log(L"jump list: this=%p (pThis+0x%X) group=%p hr=%08X",
            jumpThis, (unsigned)((char*)jumpThis - (char*)pThis), group,
            (unsigned)hr);
 }
@@ -775,7 +771,7 @@ void ExecuteAction(Action action, void* pThis, void* btnGroup) {
         case kActionCloseOne: {
             HWND hwnd = TopGroupWindow(btnGroup);
             if (!hwnd) {
-                Wh_Log(L"[diag] the group has no windows");
+                Wh_Log(L"the group has no windows");
             } else if (action == kActionMaximizeOne) {
                 MaximizeWindow(hwnd);
             } else if (action == kActionRestoreOne) {
@@ -826,7 +822,7 @@ void* ResolveButton(void* pThis, const Candidates& cands, POINT press) {
     for (int i = 0; i < cands.count; i++) {
         void* c = cands.btnGroup[i];
         if (!IsKnownButton(c) || !IsLiveBtnGroup(c)) {
-            Wh_Log(L"[diag] candidate %p: gone", c);
+            Wh_Log(L"candidate %p: gone", c);
             continue;
         }
         // The cached rect may be stale: read it fresh, the objects are alive
@@ -836,7 +832,7 @@ void* ResolveButton(void* pThis, const Candidates& cands, POINT press) {
         GetLocation_Original(c, nullptr, &now);
         if (press.x < now.left - g_sideTolerance ||
             press.x >= now.right + g_sideTolerance) {
-            Wh_Log(L"[diag] candidate %p: now at %d..%d, not under x=%d", c,
+            Wh_Log(L"candidate %p: now at %d..%d, not under x=%d", c,
                    now.left, now.right, press.x);
             continue;
         }
@@ -845,7 +841,7 @@ void* ResolveButton(void* pThis, const Candidates& cands, POINT press) {
         void* mapped = group && GetTBGroupFromGroup_Original
                            ? GetTBGroupFromGroup_Original(pThis, group, &index)
                            : nullptr;
-        Wh_Log(L"[diag] candidate %p: rect=%d..%d group=%p mapped=%p index=%d "
+        Wh_Log(L"candidate %p: rect=%d..%d group=%p mapped=%p index=%d "
                L"seq=%u",
                c, now.left, now.right, group, mapped, index, GetButtonSeq(c));
         if (mapped == c) {
@@ -870,7 +866,7 @@ void* ResolveButton(void* pThis, const Candidates& cands, POINT press) {
         void* best = unmapped[0];
         for (int i = 1; i < unmappedCount; i++) {
             if (unmappedGroup[i] != unmappedGroup[0]) {
-                Wh_Log(L"[diag] %d unmapped candidates of different apps: "
+                Wh_Log(L"%d unmapped candidates of different apps: "
                        L"ambiguous, not executed",
                        unmappedCount);
                 return nullptr;
@@ -881,7 +877,7 @@ void* ResolveButton(void* pThis, const Candidates& cands, POINT press) {
         }
         return best;
     }
-    Wh_Log(L"[diag] %d current candidates: ambiguous, not executed",
+    Wh_Log(L"%d current candidates: ambiguous, not executed",
            currentCount);
     return nullptr;
 }
@@ -903,7 +899,7 @@ LRESULT WINAPI TaskListWndProc_Hook(void* pThis,
                                     UINT msg,
                                     WPARAM wParam,
                                     LPARAM lParam) {
-    if (msg == kMsgDragToDesktop) {
+    if (msg == g_msgDragToDesktop) {
         POINT pressPoint = UnpackPoint(lParam);
         Candidates cands;
         {
@@ -912,20 +908,21 @@ LRESULT WINAPI TaskListWndProc_Hook(void* pThis,
             g_pending.count = 0;
         }
 
-        Wh_Log(L"[diag] drag end: press=%d,%d pThis=%p candidates=%d",
+        Wh_Log(L"drag end: press=%d,%d pThis=%p candidates=%d",
                pressPoint.x, pressPoint.y, pThis, cands.count);
 
         void* btnGroup = ResolveButton(pThis, cands, pressPoint);
         if (!btnGroup) {
-            Wh_Log(L"[diag] no button resolved: not executed");
+            Wh_Log(L"no button resolved: not executed");
             return 0;
         }
 
-        Wh_Log(L"[diag] button %p app: %s", btnGroup,
+        Wh_Log(L"button %p app: %s", btnGroup,
                ButtonTitle(btnGroup).title);
-        Wh_Log(L"[diag] running action %d", g_action);
-        ExecuteAction(g_action, pThis, btnGroup);
-        Wh_Log(L"[diag] action %d executed", g_action);
+        Action action = g_action;
+        Wh_Log(L"running action %d", action);
+        ExecuteAction(action, pThis, btnGroup);
+        Wh_Log(L"action %d executed", action);
         return 0;
     }
 
@@ -1035,6 +1032,14 @@ void OnButtonDown(POINT point) {
         // The press is not on the taskbar.
         return;
     }
+    // A fullscreen or topmost window can cover the taskbar: the press must
+    // hit the taskbar window itself.
+    HWND hit = WindowFromPoint(point);
+    if (!hit || GetAncestor(hit, GA_ROOT) != hTaskbarWnd) {
+        Wh_Log(L"press at %d,%d: window %p covers the taskbar, ignored",
+               point.x, point.y, hit);
+        return;
+    }
 
     // The pressed button is the known button under the pointer. Buttons laid
     // out before the mod loaded become known only when this first press makes
@@ -1043,18 +1048,18 @@ void OnButtonDown(POINT point) {
     int knownCount = 0;
     FindButtonsAt(point, &g_gesture.candidates, &knownCount);
     if (!g_gesture.candidates.count) {
-        Wh_Log(L"[diag] press at %d,%d: no known button there yet (%d known), "
+        Wh_Log(L"press at %d,%d: no known button there yet (%d known), "
                L"looked up again at drag end",
                point.x, point.y, knownCount);
     } else {
-        Wh_Log(L"[diag] press at %d,%d: %d candidates (%d known)", point.x,
+        Wh_Log(L"press at %d,%d: %d candidates (%d known)", point.x,
                point.y, g_gesture.candidates.count, knownCount);
     }
 
     g_gesture.tracking = true;
     g_gesture.startPoint = point;
     StartPollTimer();
-    Wh_Log(L"[diag] drag start at %d,%d", point.x, point.y);
+    Wh_Log(L"drag start at %d,%d", point.x, point.y);
 }
 
 void PostDragEnd(const Candidates& cands, POINT press);
@@ -1067,7 +1072,7 @@ void LateLookup() {
         g_lateTries++;
         return;
     }
-    Wh_Log(L"[diag] late lookup after %d ms: %d candidates (%d known)",
+    Wh_Log(L"late lookup after %d ms: %d candidates (%d known)",
            g_lateTries * 50, cands.count, known);
     g_lateTries = 0;
     if (cands.count) {
@@ -1101,7 +1106,7 @@ void OnPoll() {
     // "up" readings ends the gesture here; leaving the taskbar is caught above.
     constexpr int kUpPollsToFinish = 20;  // 20 x 50 ms = 1 s
     if (++g_gesture.upPolls == 1) {
-        Wh_Log(L"[diag] button reads up but no button-up seen yet (elevated "
+        Wh_Log(L"button reads up but no button-up seen yet (elevated "
                L"window in front?)");
     }
     if (g_gesture.upPolls < kUpPollsToFinish) {
@@ -1109,7 +1114,7 @@ void OnPoll() {
     }
     POINT point = {};
     GetCursorPos(&point);
-    Wh_Log(L"[diag] button up missed, finished by polling at %d,%d", point.x,
+    Wh_Log(L"button up missed, finished by polling at %d,%d", point.x,
            point.y);
     FinishGesture(point);
 }
@@ -1135,7 +1140,7 @@ void OnMouseMove(POINT point) {
             return;
         }
         g_gesture.isDrag = true;
-        Wh_Log(L"[diag] drag detected");
+        Wh_Log(L"drag detected");
     }
 
     // Act as soon as the pointer leaves the taskbar: Explorer swallows the
@@ -1145,7 +1150,7 @@ void OnMouseMove(POINT point) {
     RECT taskbarRect = {};
     if (hTaskbarWnd && GetWindowRect(hTaskbarWnd, &taskbarRect) &&
         !PtInRect(&taskbarRect, point)) {
-        Wh_Log(L"[diag] pointer left the taskbar at %d,%d", point.x, point.y);
+        Wh_Log(L"pointer left the taskbar at %d,%d", point.x, point.y);
         FinishGesture(point);
     }
 }
@@ -1157,38 +1162,38 @@ void FinishGesture(POINT point) {
     g_gesture = {};
 
     if (!gesture.isDrag) {
-        Wh_Log(L"[diag] release without drag (plain click)");
+        Wh_Log(L"release without drag (plain click)");
         return;
     }
 
     HWND hTaskbarWnd = GetTaskbarWnd();
     if (!hTaskbarWnd) {
-        Wh_Log(L"[diag] taskbar window is gone");
+        Wh_Log(L"taskbar window is gone");
         return;
     }
 
     // Released back on the taskbar: keep the normal reorder behaviour.
     RECT taskbarRect = {};
     if (!GetWindowRect(hTaskbarWnd, &taskbarRect)) {
-        Wh_Log(L"[diag] couldn't get the taskbar rect");
+        Wh_Log(L"couldn't get the taskbar rect");
         return;
     }
     if (PtInRect(&taskbarRect, point)) {
-        Wh_Log(L"[diag] drag ended inside the taskbar (reorder)");
+        Wh_Log(L"drag ended inside the taskbar (reorder)");
         return;
     }
 
     HWND hListWnd = FindTaskListWnd();
     if (!hListWnd) {
-        Wh_Log(L"[diag] no task list window to post to");
+        Wh_Log(L"no task list window to post to");
         return;
     }
 
-    Wh_Log(L"[diag] drag ended outside the taskbar at %d,%d", point.x,
+    Wh_Log(L"drag ended outside the taskbar at %d,%d", point.x,
            point.y);
 
     if (!gesture.candidates.count) {
-        Wh_Log(L"[diag] no button known at %d,%d yet: looking it up again "
+        Wh_Log(L"no button known at %d,%d yet: looking it up again "
                L"every 50 ms",
                gesture.startPoint.x, gesture.startPoint.y);
         g_latePress = gesture.startPoint;
@@ -1202,18 +1207,18 @@ void FinishGesture(POINT point) {
 void PostDragEnd(const Candidates& cands, POINT press) {
     HWND hListWnd = FindTaskListWnd();
     if (!hListWnd) {
-        Wh_Log(L"[diag] no task list window to post to");
+        Wh_Log(L"no task list window to post to");
         return;
     }
     {
         std::lock_guard<std::mutex> lock(g_buttonsMutex);
         g_pending = cands;
     }
-    PostMessage(hListWnd, kMsgDragToDesktop, 0, PackPoint(press));
+    PostMessage(hListWnd, g_msgDragToDesktop, 0, PackPoint(press));
 }
 
 void OnButtonUp(POINT point) {
-    Wh_Log(L"[diag] button up at %d,%d (tracking=%d)", point.x, point.y,
+    Wh_Log(L"button up at %d,%d (tracking=%d)", point.x, point.y,
            g_gesture.tracking ? 1 : 0);
     if (g_gesture.tracking) {
         // Moves may have been missed (elevated window): check the release
@@ -1245,34 +1250,23 @@ LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-// Pass-through: remembers the `this` and flag of a real right-click so the
-// jump list action can reuse them.
-HRESULT WINAPI ShowJumpView_Hook(void* pThis,
-                                 void* taskGroup,
-                                 void* taskItem,
-                                 bool flag) {
-    if (g_jumpViewThis.exchange(pThis) != pThis) {
-        Wh_Log(L"[diag] ShowJumpView: this=%p group=%p item=%p flag=%d",
-               pThis, taskGroup, taskItem, flag ? 1 : 0);
-    }
-    g_jumpViewFlag = flag;
-    return ShowJumpView_Original(pThis, taskGroup, taskItem, flag);
-}
-
 HANDLE g_hookThread = nullptr;
 DWORD g_hookThreadId = 0;
 
-DWORD WINAPI MouseHookThread(void*) {
-    g_hookThreadId = GetCurrentThreadId();
+DWORD WINAPI MouseHookThread(void* readyEvent) {
+    // Create the message queue before Wh_ModInit returns, so the WM_QUIT
+    // posted by Wh_ModUninit always arrives.
+    MSG msg;
+    PeekMessage(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    SetEvent((HANDLE)readyEvent);
 
     HHOOK hook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, nullptr, 0);
     if (!hook) {
         Wh_Log(L"SetWindowsHookEx failed: %u", GetLastError());
         return 0;
     }
-    Wh_Log(L"[diag] mouse hook installed");
+    Wh_Log(L"mouse hook installed");
 
-    MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0) > 0) {
         if (msg.hwnd == nullptr && msg.message == WM_TIMER) {
             OnPoll();
@@ -1285,7 +1279,7 @@ DWORD WINAPI MouseHookThread(void*) {
     g_lateTries = 0;
     StopPollTimer();
     UnhookWindowsHookEx(hook);
-    Wh_Log(L"[diag] mouse hook removed");
+    Wh_Log(L"mouse hook removed");
     return 0;
 }
 
@@ -1360,7 +1354,7 @@ BOOL Wh_ModInit() {
                 LR"(?ShowJumpView@CTaskListWnd@@UEAAJPEAUITaskGroup@@PEAUITaskItem@@_N@Z)",
             },
             &ShowJumpView_Original,
-            ShowJumpView_Hook,
+            nullptr,
             true,  // optional: without it only the jump list action is lost
         },
         {
@@ -1447,7 +1441,7 @@ BOOL Wh_ModInit() {
             },
             &TaskListUI_vftable,
             nullptr,
-            true,  // optional: without it the jump list needs a right-click
+            true,  // optional: without it only the jump list action is lost
         },
     };
 
@@ -1457,8 +1451,20 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    g_hookThread = CreateThread(nullptr, 0, MouseHookThread, nullptr, 0,
-                                nullptr);
+    g_msgDragToDesktop =
+        RegisterWindowMessage(L"Windhawk_DragToDesktop_" WH_MOD_ID);
+
+    HANDLE ready = CreateEvent(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) {
+        Wh_Log(L"CreateEvent failed: %u", GetLastError());
+        return FALSE;
+    }
+    g_hookThread = CreateThread(nullptr, 0, MouseHookThread, ready, 0,
+                                &g_hookThreadId);
+    if (g_hookThread) {
+        WaitForSingleObject(ready, INFINITE);
+    }
+    CloseHandle(ready);
     if (!g_hookThread) {
         Wh_Log(L"CreateThread failed: %u", GetLastError());
         return FALSE;
@@ -1472,7 +1478,7 @@ void Wh_ModUninit() {
 
     if (g_hookThread) {
         PostThreadMessage(g_hookThreadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_hookThread, 2000);
+        WaitForSingleObject(g_hookThread, INFINITE);
         CloseHandle(g_hookThread);
         g_hookThread = nullptr;
     }
@@ -1480,9 +1486,7 @@ void Wh_ModUninit() {
     WaitForWorkers();
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
+void Wh_ModSettingsChanged() {
     Wh_Log(L">");
     LoadSettings();
-    *bReload = FALSE;
-    return TRUE;
 }
