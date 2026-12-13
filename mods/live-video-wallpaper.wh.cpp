@@ -1933,7 +1933,7 @@ void UpdateAutoCycleState();
 bool TryAdvanceAfterSourceFailure();
 
 UINT ComputeBackoffDelayMs(int attempt) {
-  static constexpr UINT kDelays[] = {2000, 5000, 10000, 30000, 60000, 120000, 300000};
+  static constexpr UINT kDelays[] = {1000, 2000, 3000, 5000, 10000, 15000, 30000, 60000};
   if (attempt <= 1)
     return kDelays[0];
   size_t idx = static_cast<size_t>(attempt - 1);
@@ -2373,7 +2373,7 @@ struct VideoPlayer {
       return;
     if (loadStartTickMs == 0)
       return;
-    if (GetTickCount() - loadStartTickMs <= 8000)
+    if (GetTickCount() - loadStartTickMs <= 12000)
       return;
 
     DWORD now = GetTickCount();
@@ -2385,10 +2385,10 @@ struct VideoPlayer {
 
     loadTimeoutRetryCount++;
     lastLoadRetryTickMs = now;
-    // Zero this out so the next attempt starts a fresh 8s readiness window.
+    // Zero this out so the next attempt starts a fresh 12s readiness window.
     loadStartTickMs = 0;
     Profiler::RecordEvent(L"LoadTimeout");
-    Wh_Log(L"VideoPlayer: video did not become playable within 8s of Load() "
+    Wh_Log(L"VideoPlayer: video did not become playable within 12s of Load() "
            L"(attempt %d) -- reloading",
            loadTimeoutRetryCount);
     if (loadTimeoutRetryCount >= 2 && TryAdvanceAfterSourceFailure()) {
@@ -2765,12 +2765,12 @@ struct VideoPlayer {
                engine->GetCurrentTime());
       }
 #endif
-      // If stalled while active and unpaused (either >4s after last frame or >5s right
-      // after boot/CANPLAY before the first frame ever presents), recover:
+      // If stalled while active and unpaused (>4s after last frame or >12s right
+      // after boot/CANPLAY for 4K decoder warmup before frame 0 presents), recover:
       if (canPlay && wantsPlay && !IsEffectivePaused()) {
         if ((lastSuccessTickMs != 0 && (now - lastSuccessTickMs > 4000)) ||
-            (lastSuccessTickMs == 0 && canPlayTickMs != 0 && (now - canPlayTickMs > 5000))) {
-          Wh_Log(L"VideoPlayer::Tick: stalled after sleep/lock/boot (>4s without "
+            (lastSuccessTickMs == 0 && canPlayTickMs != 0 && (now - canPlayTickMs > 12000))) {
+          Wh_Log(L"VideoPlayer::Tick: stalled after sleep/lock/boot (without "
                  L"ready frame), triggering recovery");
           lastSuccessTickMs = now;
           canPlayTickMs = now;
@@ -3112,23 +3112,20 @@ HWND FindChildWorkerW(HWND progman, bool verbose = true) {
 }
 
 HWND TryFindClassicWorkerWWithRetries(HWND progman) {
-  DWORD_PTR result = 0;
-  SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, SMTO_NORMAL, 1000,
-                      &result);
-
-  for (int attempt = 0; attempt < 10; attempt++) {
+  for (int attempt = 0; attempt < 8; attempt++) {
     if (WaitForSingleObject(g_shutdownEvent, 0) == WAIT_OBJECT_0)
       return nullptr;
-    HWND workerW = FindClassicTopLevelWorkerW(progman);
+    HWND workerW = FindClassicTopLevelWorkerW(progman, attempt == 0);
     if (workerW)
       return workerW;
-    HWND childWorkerW = FindChildWorkerW(progman);
+    HWND childWorkerW = FindChildWorkerW(progman, attempt == 0);
     if (childWorkerW)
       return childWorkerW;
+    DWORD_PTR result = 0;
+    SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, SMTO_ABORTIFHUNG, 300,
+                        &result);
     if (WaitForSingleObject(g_shutdownEvent, 200) == WAIT_OBJECT_0)
       return nullptr;
-    SendMessageTimeoutW(progman, WM_SPAWN_WORKER, 0, 0, SMTO_NORMAL, 1000,
-                        &result);
   }
   Wh_Log(L"TryFindClassicWorkerWWithRetries: no usable WorkerW (sibling or "
          L"child) on this build");
@@ -3712,6 +3709,11 @@ LRESULT CALLBACK WallpaperWndProc(HWND hwnd, UINT msg, WPARAM wParam,
         CycleWallpaperVideo(1, true);
       }
     }
+    return 0;
+  }
+  case kMsgReloadSource: {
+    g_sourceRetryAttempts = 0;
+    ReloadWallpaperSource();
     return 0;
   }
   case kMsgMediaEngineEvent: {
@@ -5367,6 +5369,7 @@ bool CreateWallpaperWindow() {
   }
 
   RegisterConfiguredHotkeys();
+  PinBehindTargetWindow();
   ReloadWallpaperSource();
   Wh_Log(L"CreateWallpaperWindow: wallpaper window is ready");
   return true;
