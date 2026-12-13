@@ -3,8 +3,8 @@
 // @name            Notepad Force Solid Mode
 // @description     Forces notepad.exe windows from translucent/transparent into solid opaque mode
 // @version         1.0.0
-// @author          YourName
-// @github          https://github.com/YourGitHubUsername
+// @author          Elly
+// @github          https://github.com/Mapembe2002
 // @include         notepad.exe
 // @compilerOptions -ldwmapi
 // ==/WindhawkMod==
