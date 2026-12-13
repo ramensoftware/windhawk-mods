@@ -23,8 +23,6 @@
 // @version         3.5.1
 // @author          seafashosh-design
 // @github          https://github.com/seafashosh-design
-// @homepage        https://island.caliberda.com.br
-// @donateUrl       https://github.com/sponsors/cesarkali
 // @include         windhawk.exe
 // @include         explorer.exe
 // @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -ldwmapi -lcomctl32 -lgdi32 -lmsimg32 -ld2d1 -ldwrite -lwlanapi -luuid -lversion -lbthprops -ldxva2 -lshlwapi -lwinhttp -lwinmm -liphlpapi -lshcore -lcomdlg32 -limm32 -lsetupapi -lcfgmgr32 -luserenv -lbcrypt
