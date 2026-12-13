@@ -1,3 +1,9 @@
+## 0.24.2 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a978e1990dc399da486a2f3ae4b69a04f89af09f/mods/snap-sentry.wh.cpp))
+
+* Fixed a rare case where cleanup could send a newer screenshot to the Recycle Bin.
+* Keeps the screenshot if its Recycle Bin path would be too long.
+* Clears empty recycling folders when it starts watching a folder.
+
 ## 0.24.1 ([Nov 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/63d4c4446923e66196601f466bfa7e844e93245f/mods/snap-sentry.wh.cpp))
 
 * Shorter, simpler descriptions for every setting. The details are still in the readme

@@ -1,3 +1,7 @@
+## 1.9.2 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/440c8f4000ffb01792055f1aea69008b10ecc514/mods/taskbar-thumbnail-stats.wh.cpp))
+
+- Fix explorer crashing while windows are being closed: the mod no longer queries the taskbar's list of thumbnails (which can be out of sync with the thumbnails at that moment) and reads the window of each thumbnail from the thumbnail itself)
+
 ## 1.9.1 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/30cdfabbc8470ffc5611fadaf5d844bd85233c77/mods/taskbar-thumbnail-stats.wh.cpp))
 
 Fix explorer crashing in rare cases (e.g. while windows are being closed) because of an unhandled error in the code added in v1.9

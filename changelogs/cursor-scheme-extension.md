@@ -1,3 +1,8 @@
+## 1.3.3 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/639a92fea7c275c2e3776c2677568c1f7f756202/mods/cursor-scheme-extension.wh.cpp))
+
+* Added a system-wide fix for a Windows bug that can cause the Location Select and Person Select pointers to revert to the default Aero pointers when a custom pointer scheme is reloaded.
+* Improved recovery after a cursor repair error and reduced background checks for default Aero pointers.
+
 ## 1.2.15 ([Dec 1, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0f2b500cd5fec556479e1cad177addb4e94e7c8d/mods/cursor-scheme-extension.wh.cpp))
 
 * Added separate transparency levels for active and idle pointers, with a configurable idle delay and adjustable transitions in both directions. The feature is off by default.

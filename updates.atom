@@ -2,12 +2,116 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-13T12:05:11.000Z</updated>
+    <updated>2026-12-13T13:01:45.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[OverhauldedWin Alt+Tab 1.3.3]]></title>
+        <id>https://windhawk.net/mods/overhaulded-alt-tab#1ed1b32f415f728138c6a77c4eb0ccf747f0de79</id>
+        <link href="https://windhawk.net/mods/overhaulded-alt-tab"/>
+        <updated>2026-12-13T13:01:45.000Z</updated>
+        <content type="html"><![CDATA[<h2>Added</h2>
+<h3>Frosted Glass</h3>
+<ul>
+<li>Introduced a new native Frosted Glass background mode.</li>
+<li>Implemented live desktop backdrop rendering using Windows Composition.</li>
+<li>Added GPU-accelerated Gaussian blur.</li>
+<li>Added customizable blur intensity.</li>
+<li>Added configurable background tint and opacity.</li>
+<li>Added independent corner radius for the background surface.</li>
+<li>Backdrop rendering supports live window content, including video surfaces.</li>
+<li>Background geometry now follows the selector's animated transformations.</li>
+<li>Added dedicated settings for Frosted Glass and DWM backgrounds.</li>
+<li>Added a dedicated asynchronous restoration mechanism for minimized windows.</li>
+<li>Added a fallback activation path for elevated applications when standard restoration requests are blocked by UIPI.</li>
+<li>Added temporary DWM transition suppression during window restoration and selection transitions.</li>
+<li>Added activation retry handling and restoration timeout management.</li>
+</ul>
+<h2>Improved</h2>
+<ul>
+<li>Improved the selected-window expansion transition.</li>
+<li>Improved coordination between selector animations and native DWM transitions.</li>
+<li>Improved handling of minimized windows during selection.</li>
+<li>Improved restoration and foreground activation synchronization.</li>
+<li>Improved selector positioning according to the target monitor's work area.</li>
+<li>Improved monitor-aware UI scaling.</li>
+<li>Improved selector geometry synchronization.</li>
+<li>Reorganized card navigation settings into their own section.</li>
+<li>Separated card navigation animation from background and selector opening/closing animations.</li>
+<li>Preserved independent motion styles and speed controls.</li>
+<li>Improved the internal synchronization of animated scene elements.</li>
+<li>Introduced a dedicated Frosted Glass backdrop host.</li>
+<li>Added Windows Composition integration.</li>
+<li>Improved background resource initialization and cleanup.</li>
+<li>Updated required compiler dependencies.</li>
+<li>Refined persistent selector and background lifecycle management.</li>
+</ul>
+<h2>Removed</h2>
+<ul>
+<li>Removed the previous Grid layout option.</li>
+<li>Removed the Experimental Settings section.</li>
+<li>Removed the experimental Pattern Waves background system and its associated configuration.</li>
+</ul>
+<h2>Technical</h2>
+<ul>
+<li>Expanded integration with Windows.UI.Composition and Windows Runtime APIs.</li>
+<li>Added additional Windows libraries for composition and desktop integration.</li>
+<li>Improved resource management for background rendering and selector shutdown.</li>
+</ul>
+]]></content>
+        <author>
+            <name>IMiloDev</name>
+            <uri>https://github.com/IMiloDev</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Scheme Extension 1.3.3]]></title>
+        <id>https://windhawk.net/mods/cursor-scheme-extension#639a92fea7c275c2e3776c2677568c1f7f756202</id>
+        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
+        <updated>2026-12-13T13:01:41.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a system-wide fix for a Windows bug that can cause the Location Select and Person Select pointers to revert to the default Aero pointers when a custom pointer scheme is reloaded.</li>
+<li>Improved recovery after a cursor repair error and reduced background checks for default Aero pointers.</li>
+</ul>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.2]]></title>
+        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#440c8f4000ffb01792055f1aea69008b10ecc514</id>
+        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
+        <updated>2026-12-13T13:01:36.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix explorer crashing while windows are being closed: the mod no longer queries the taskbar's list of thumbnails (which can be out of sync with the thumbnails at that moment) and reads the window of each thumbnail from the thumbnail itself)</li>
+</ul>
+]]></content>
+        <author>
+            <name>HaVeN80</name>
+            <uri>https://github.com/haven80</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[SnapSentry 0.24.2]]></title>
+        <id>https://windhawk.net/mods/snap-sentry#a978e1990dc399da486a2f3ae4b69a04f89af09f</id>
+        <link href="https://windhawk.net/mods/snap-sentry"/>
+        <updated>2026-12-13T13:01:31.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed a rare case where cleanup could send a newer screenshot to the Recycle Bin.</li>
+<li>Keeps the screenshot if its Recycle Bin path would be too long.</li>
+<li>Clears empty recycling folders when it starts watching a folder.</li>
+</ul>
+]]></content>
+        <author>
+            <name>mario0318</name>
+            <uri>https://github.com/mario0318</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7 Task Manager Restorer 1.0.0]]></title>
         <id>https://windhawk.net/mods/win7-style-task-manager-restorer#dba5085ad2463db13aadfd12316b5b47c37d74db</id>
@@ -375,71 +479,6 @@ gestures keep working.</li>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Minimize to tray 1.2.1]]></title>
-        <id>https://windhawk.net/mods/minimize-to-tray#aa24747e7c2155aa62eaac26f6331df83c012327</id>
-        <link href="https://windhawk.net/mods/minimize-to-tray"/>
-        <updated>2026-12-12T00:00:29.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a &quot;Show icons in the notification area&quot; option, off by default, which puts tray icons next to the clock instead of in the overflow (^) menu. Turning it off undoes this. Some Windows builds ignore it. Thanks to <a href="https://github.com/zlyfer">zlyfer</a>!</li>
-<li>Windows now remembers where you put each app's tray icon after a restart. Icons from older versions may need to be moved once.</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skins & Tools for Power BI 1.7.3]]></title>
-        <id>https://windhawk.net/mods/pbid-tweaks#dfcce2ddb431a3c7290247743ec0e59b8ea840af</id>
-        <link href="https://windhawk.net/mods/pbid-tweaks"/>
-        <updated>2026-12-12T00:00:24.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Filter map badges no longer blink when you first hover them on a page. A badge whose content has not changed now stays as it is, and one whose content changed is redrawn at once.</li>
-<li>Moving from a held card to another badge shows that badge's card and outlines, such as the slicer behind a filter. Closing a card with Esc, or opening another tool, no longer opens the next badge's card.</li>
-<li>Opening the Drawings list in Model view no longer leaves a black band above the panel; that space takes the diagram's own background color.</li>
-<li>The small tab that joined each badge row to its visual is gone; hovering a badge still outlines its visual.</li>
-<li>A Filter map card opened right after the page redraws keeps its slicer and cross-filter sources (numbered pins and &quot;from&quot; text).</li>
-</ul>
-]]></content>
-        <author>
-            <name>Analytic Endeavors</name>
-            <uri>https://github.com/ae-reid-havens</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[MultiWM 1.18.2]]></title>
-        <id>https://windhawk.net/mods/multiwm#bff281f60053e7e24c90fe72825037066ab238e4</id>
-        <link href="https://windhawk.net/mods/multiwm"/>
-        <updated>2026-12-11T10:01:15.000Z</updated>
-        <content type="html"><![CDATA[<p><strong>Fixes and improvements</strong></p>
-<ul>
-<li>MultiWM no longer keeps one CPU core busy from startup until the first
-window drag or toast.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Live HUD 1.2.4]]></title>
-        <id>https://windhawk.net/mods/taskbar-live-hud-radar#8c205d4ca4eacb1104ef1c02d1954d16125e2570</id>
-        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
-        <updated>2026-12-11T10:01:09.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed the widget being pushed off-screen when a third-party taskbar widget (e.g. a media player) moves or hides the notification area: the HUD is now clamped to the taskbar's monitor.</li>
-<li>The system tray rectangle is now only used while it is visible and lies inside the taskbar; otherwise the widget falls back to a position anchored to the taskbar edge.</li>
-<li>Alt+drag now also moves the widget while the notification area is hidden.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lemon</name>
-            <uri>https://github.com/its-lemon</uri>
         </author>
     </entry>
 </feed>

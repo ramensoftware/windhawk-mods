@@ -2905,6 +2905,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
+    "tray-overflow-hotkey": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797167460959,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797167460959,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Fernweh2026",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lcomctl32 -ldwmapi -lole32 -loleaut32 -luuid",
+        "description": "Toggle the Windows 11 hidden icons overflow popup (and Quick Settings side-by-side) with a global hotkey",
+        "github": "https://github.com/Fernweh2026",
+        "include": [
+          "explorer.exe",
+          "ShellHost.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "System Tray Overflow Hotkey",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8495",
+      "source": {
+        "sha256": "b2a83cad2ef4aa3d781de4957043095292d72b37e0ee18a50cc55c02e23859fb",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d221115538dc2bdcb3f4bd09d4fbf93a27e9daf0/mods/tray-overflow-hotkey.wh.cpp"
+      }
+    },
     "ultimate-minimize-animation": {
       "details": {
         "defaultSorting": 16,

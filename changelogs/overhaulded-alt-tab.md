@@ -1,3 +1,54 @@
+## 1.3.3 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1ed1b32f415f728138c6a77c4eb0ccf747f0de79/mods/overhaulded-alt-tab.wh.cpp))
+
+## Added
+
+### Frosted Glass
+
+- Introduced a new native Frosted Glass background mode.
+- Implemented live desktop backdrop rendering using Windows Composition.
+- Added GPU-accelerated Gaussian blur.
+- Added customizable blur intensity.
+- Added configurable background tint and opacity.
+- Added independent corner radius for the background surface.
+- Backdrop rendering supports live window content, including video surfaces.
+- Background geometry now follows the selector's animated transformations.
+- Added dedicated settings for Frosted Glass and DWM backgrounds.
+- Added a dedicated asynchronous restoration mechanism for minimized windows.
+- Added a fallback activation path for elevated applications when standard restoration requests are blocked by UIPI.
+- Added temporary DWM transition suppression during window restoration and selection transitions.
+- Added activation retry handling and restoration timeout management.
+
+## Improved
+
+- Improved the selected-window expansion transition.
+- Improved coordination between selector animations and native DWM transitions.
+- Improved handling of minimized windows during selection.
+- Improved restoration and foreground activation synchronization.
+- Improved selector positioning according to the target monitor's work area.
+- Improved monitor-aware UI scaling.
+- Improved selector geometry synchronization.
+- Reorganized card navigation settings into their own section.
+- Separated card navigation animation from background and selector opening/closing animations.
+- Preserved independent motion styles and speed controls.
+- Improved the internal synchronization of animated scene elements.
+- Introduced a dedicated Frosted Glass backdrop host.
+- Added Windows Composition integration.
+- Improved background resource initialization and cleanup.
+- Updated required compiler dependencies.
+- Refined persistent selector and background lifecycle management.
+
+## Removed
+
+- Removed the previous Grid layout option.
+- Removed the Experimental Settings section.
+- Removed the experimental Pattern Waves background system and its associated configuration.
+
+## Technical
+
+- Expanded integration with Windows.UI.Composition and Windows Runtime APIs.
+- Added additional Windows libraries for composition and desktop integration.
+- Improved resource management for background rendering and selector shutdown.
+
 ## 1.3.2 ([Nov 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/465432f8048ba7d081947718b405b51f479e98f3/mods/overhaulded-alt-tab.wh.cpp))
 
 ## Added
