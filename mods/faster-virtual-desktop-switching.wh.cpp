@@ -1305,9 +1305,18 @@ struct ReadyWindow {
     SwipeWindowKind kind;
     WindowStyles styles;  // when it was made
     bool inUse{};
+    LONG_PTR procedure{};  // Windows' window procedure, while in use
     ULONGLONG swipe{};  // the swipe it was handed out in
     ULONGLONG released{};
 };
+
+// A free ready window is used only as the mod made it: its own class's
+// procedure, so no other mod has subclassed it, and the same styles.
+bool Untouched(const ReadyWindow& ready) {
+    return GetWindowLongPtrW(ready.window, GWLP_WNDPROC) ==
+               GetClassLongPtrW(ready.window, GCLP_WNDPROC) &&
+        CurrentStyles(ready.window) == ready.styles;
+}
 // Windows are created, handed out and taken back on the gesture thread; the
 // unload and settings threads only close free ones. The lock covers the list.
 SRWLOCK g_readyLock = SRWLOCK_INIT;
@@ -1394,12 +1403,15 @@ HWND HandOutReadyWindow(CREATESTRUCTW cs, DWORD band, bool& refused) {
     for (auto& ready : g_readyWindows) {
         if (ready.inUse || !(ready.kind == kind) || !EqualRect(&ready.rect, &rect) ||
             !IsWindow(ready.window) ||
-            GetWindowThreadProcessId(ready.window, nullptr) != thread) continue;
+            GetWindowThreadProcessId(ready.window, nullptr) != thread ||
+            !Untouched(ready)) continue;
         // The one released longest ago, so Windows has finished with it.
         if (!best || ready.released < best->released) best = &ready;
     }
+    const WNDPROC procedure = windowsClass.lpfnWndProc;
     if (best) {
         best->inUse = true;
+        best->procedure = reinterpret_cast<LONG_PTR>(procedure);
         best->swipe = g_swipeSerial;
         window = best->window;
         ++g_readyInUse;
@@ -1408,10 +1420,10 @@ HWND HandOutReadyWindow(CREATESTRUCTW cs, DWORD band, bool& refused) {
     if (!window) return nullptr;
 
     // As user32 creates a window: Windows' procedure gets WM_NCCREATE, which
-    // also sets the title, then WM_CREATE. This is not a subclass: the window
-    // gets Windows' own procedure, so no mod code runs in it (a
-    // WindhawkUtils subclass would add some).
-    const WNDPROC procedure = windowsClass.lpfnWndProc;
+    // also sets the title, then WM_CREATE. This sets the window's base
+    // procedure, as creating it with Windows' class would have, rather than
+    // subclassing it: no mod code runs in the window, and a subclass that
+    // another mod adds on top works as on Windows' own window.
     SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(procedure));
     cs.lpszClass = kSwipeWindowClass;
     if (!CallWindowProcW(procedure, window, WM_NCCREATE, 0, reinterpret_cast<LPARAM>(&cs)) ||
@@ -1450,10 +1462,12 @@ bool TakeBackReadyWindow(HWND window) {
         // setup failed.
         failed = g_initializingThread == thread && it->swipe == g_swipeSerial;
         --g_readyInUse;
-        // Kept only while needed and as created: a window whose styles
-        // Windows changed is destroyed for real, like one that is no longer
-        // needed.
-        changed = !(CurrentStyles(window) == it->styles);
+        // Kept only while needed and unchanged: a window whose styles Windows
+        // changed, or that another mod still has subclassed, is destroyed for
+        // real (its subclasses see the usual destruction), like one that is
+        // no longer needed.
+        changed = !(CurrentStyles(window) == it->styles) ||
+            GetWindowLongPtrW(window, GWLP_WNDPROC) != it->procedure;
         keep = ReadyWindowUsable() && !changed;
         if (keep) {
             it->inUse = false;
@@ -1467,7 +1481,7 @@ bool TakeBackReadyWindow(HWND window) {
     if (failed) NoteReadyWindowFailure(L"Windows' window setup failed");
     if (changed && !g_styleChangeLogged) {
         g_styleChangeLogged = true;
-        Wh_Log(L"Ready swipe window: Windows changed a window's styles; such windows aren't reused");
+        Wh_Log(L"Ready swipe window: a window was changed during a swipe; such windows aren't reused");
     }
     if (!keep) return false;  // DestroyWindow destroys it
 
@@ -1547,7 +1561,7 @@ void RefillReadyWindows() {
             continue;
         }
         // A destroyed window goes even if it was never given back.
-        if (!IsWindow(it->window) || (!it->inUse && !used)) {
+        if (!IsWindow(it->window) || (!it->inUse && (!used || !Untouched(*it)))) {
             if (it->inUse) --g_readyInUse;
             else if (destroyCount < destroy.size()) destroy[destroyCount++] = it->window;
             it = g_readyWindows.erase(it);
