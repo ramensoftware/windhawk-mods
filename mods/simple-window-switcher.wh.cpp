@@ -26402,15 +26402,6 @@ void WhTool_ModSettingsChanged() {
 
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
-// The old host signals when unloading. A replacement can start before that
-// signal during a recompile or update, so allow a short grace period before
-// treating a settings-save launch as a duplicate.
-HANDLE g_toolModExitingEvent;
-#define SWS_TOOL_EXITING_EVENT_NAME L"windhawk-tool-mod-exiting_" WH_MOD_ID
-
-static void SignalToolHostExiting() {
-    if (g_toolModExitingEvent) SetEvent(g_toolModExitingEvent);
-}
 
 void WINAPI EntryPoint_Hook() {
     ExitThread(0);
@@ -26525,63 +26516,41 @@ BOOL Wh_ModInit() {
     }
 
     if (isCurrentToolModProcess) {
-        constexpr auto mutexName = L"windhawk-tool-mod_" WH_MOD_ID;
-        ULONGLONG retryStart = 0;
-        for (;;) {
-            g_toolModProcessMutex = CreateMutex(nullptr, TRUE, mutexName);
-            const DWORD error = GetLastError();
-            const bool previousRunning = g_toolModProcessMutex
-                                             ? error == ERROR_ALREADY_EXISTS
-                                             : error == ERROR_ACCESS_DENIED;
-            if (!previousRunning) {
+        // A previous process may still be exiting, e.g. after a mod update, so
+        // the check is retried for a while. Windhawk 2.0 retries the same way
+        // inside CreateMutex, which uses up the time on the first attempt.
+        ULONGLONG start = GetTickCount64();
+        while (true) {
+            g_toolModProcessMutex =
+                CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+            DWORD error = GetLastError();
+
+            // One created at another elevation level can't be opened, and is
+            // as much a previous process as one which can.
+            bool previousProcessRunning = g_toolModProcessMutex
+                                              ? error == ERROR_ALREADY_EXISTS
+                                              : error == ERROR_ACCESS_DENIED;
+            if (!previousProcessRunning) {
                 break;
             }
 
-            // Don't keep the previous host's mutex alive while it exits.
+            if (GetTickCount64() - start >= 3000) {
+                Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+                ExitProcess(1);
+            }
+
+            // A handle held across the wait would keep the mutex alive past
+            // the previous process.
             if (g_toolModProcessMutex) {
                 CloseHandle(g_toolModProcessMutex);
-                g_toolModProcessMutex = nullptr;
             }
 
-            // Windhawk 2.0 can already spend three seconds in CreateMutex.
-            // Retry only during handover or for older hosts without the event.
-            if (!retryStart) {
-                retryStart = GetTickCount64();
-                HANDLE exiting =
-                    OpenEventW(SYNCHRONIZE, FALSE, SWS_TOOL_EXITING_EVENT_NAME);
-                // A different elevation can deny access to both objects.
-                bool checkHost = false;
-                if (exiting) {
-                    checkHost = WaitForSingleObject(exiting, 500) == WAIT_TIMEOUT;
-                } else if (error == ERROR_ACCESS_DENIED) {
-                    Sleep(500);
-                    checkHost = true;
-                }
-                bool duplicate = false;
-                if (checkHost) {
-                    HANDLE live = OpenMutexW(SYNCHRONIZE, FALSE, mutexName);
-                    duplicate = (live || GetLastError() == ERROR_ACCESS_DENIED) &&
-                                (!exiting || WaitForSingleObject(exiting, 0) == WAIT_TIMEOUT);
-                    if (live) CloseHandle(live);
-                }
-                if (exiting) CloseHandle(exiting);
-                if (duplicate) break;
-            }
-
-            if (GetTickCount64() - retryStart >= 5000) break;
             Sleep(100);
         }
 
         if (!g_toolModProcessMutex) {
-            Wh_Log(L"Tool mod already running or mutex unavailable");
+            Wh_Log(L"CreateMutex failed");
             ExitProcess(1);
-        }
-
-        g_toolModExitingEvent =
-            CreateEventW(nullptr, TRUE, FALSE, SWS_TOOL_EXITING_EVENT_NAME);
-        if (g_toolModExitingEvent && GetLastError() == ERROR_ALREADY_EXISTS) {
-            // A late duplicate may still hold the previous host's event.
-            ResetEvent(g_toolModExitingEvent);
         }
 
         if (!WhTool_ModInit()) {
@@ -26686,7 +26655,6 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
-    SignalToolHostExiting();
     if (g_isExplorer) {
         DetachExplorerHotkeyHooks();
         s_nativeSwipeShutdownRequested.store(true);
@@ -26716,7 +26684,6 @@ void Wh_ModBeforeUninit() {
 }
 
 void Wh_ModUninit() {
-    SignalToolHostExiting();
     if (g_isExplorer) {
         for (auto& pair : g_uwpIconCache) {
             if (pair.second) DestroyIcon(pair.second);
