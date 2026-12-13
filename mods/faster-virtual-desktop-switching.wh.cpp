@@ -1283,18 +1283,23 @@ struct ReadyWindow {
     RECT rect{};
     void* owner{};  // Explorer's window object while in use
     ULONGLONG released{};
+    bool titled{};  // has Windows' own (localized) title
 };
 // Changed on the gesture thread only; the lock covers reads from the unload
 // and settings threads.
 SRWLOCK g_readyLock = SRWLOCK_INIT;
 std::vector<ReadyWindow> g_readyWindows;
 std::atomic<DWORD> g_gestureThread{0};
+// Set by the first swipe. Until then, g_gestureThread may be the load-time
+// guess, which a swipe on another thread corrects.
+std::atomic<bool> g_gestureThreadConfirmed{false};
 std::atomic<bool> g_readyWindowBroken{false};
 bool g_readyWindowSupported = false;  // set at load when the layout checks pass
 int g_readyWindowFailures = 0;
 std::array<RECT, 8> g_swipeRects{};  // monitors used by the latest swipe
 size_t g_swipeRectCount = 0;
 wchar_t g_swipeWindowTitle[64] = L"Virtual desktop switching preview";
+bool g_swipeTitleKnown = false;  // g_swipeWindowTitle came from Windows
 
 template <typename T>
 T& At(void* object, size_t offset) {
@@ -1319,11 +1324,13 @@ bool HandOutReadyWindow(void* self) {
     NoteSwipeRect(rect);
     if (!ReadyWindowUsable() || g_gestureThread != GetCurrentThreadId()) return false;
     HWND window = nullptr;
+    bool retitle = false;
     AcquireSRWLockExclusive(&g_readyLock);
     ReadyWindow* best = nullptr;
     for (auto& ready : g_readyWindows) {
         if (ready.owner || !EqualRect(&ready.rect, &rect) || !IsWindow(ready.window) ||
-            IsWindowVisible(ready.window)) continue;
+            IsWindowVisible(ready.window) ||
+            GetWindowThreadProcessId(ready.window, nullptr) != GetCurrentThreadId()) continue;
         // The one released longest ago, so Windows has finished with it.
         if (!best || ready.released < best->released) best = &ready;
     }
@@ -1331,9 +1338,13 @@ bool HandOutReadyWindow(void* self) {
         best->owner = self;
         window = best->window;
         At<HWND>(self, kWindowHandleOffset) = window;
+        retitle = !best->titled && g_swipeTitleKnown;
+        best->titled = best->titled || g_swipeTitleKnown;
     }
     ReleaseSRWLockExclusive(&g_readyLock);
     if (!window) return false;
+    // Made at load, before Windows' title was known: once only.
+    if (retitle) SetWindowTextW(window, g_swipeWindowTitle);
     // Like a new window: on top of its band, shown, not activated.
     SetWindowPos(window, HWND_TOP, rect.left, rect.top, rect.right - rect.left,
                  rect.bottom - rect.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -1436,6 +1447,23 @@ HWND CreateReadyWindow(const RECT& rect) {
     return window;
 }
 
+// On the gesture thread: create one ready window for the monitor and keep it.
+void AddReadyWindow(const RECT& rect) {
+    HWND window = CreateReadyWindow(rect);
+    if (!window) {
+        Wh_Log(L"Ready swipe window creation failed: %lu", GetLastError());
+        return;
+    }
+    bool kept = false;
+    AcquireSRWLockExclusive(&g_readyLock);
+    try {
+        g_readyWindows.push_back({window, rect, nullptr, 0, g_swipeTitleKnown});
+        kept = true;
+    } catch (...) {}
+    ReleaseSRWLockExclusive(&g_readyLock);
+    if (!kept) DestroyWindow(window);
+}
+
 // After a swipe ends: drop windows for monitors no longer used and create at
 // most one missing window, so each swipe end costs at most one creation.
 void RefillReadyWindows() {
@@ -1449,6 +1477,13 @@ void RefillReadyWindows() {
         bool used = false;
         for (size_t i = 0; i < g_swipeRectCount; ++i)
             used = used || EqualRect(&it->rect, &g_swipeRects[i]);
+        // A window made on another thread can't be used or destroyed here.
+        if (!it->owner && IsWindow(it->window) &&
+            GetWindowThreadProcessId(it->window, nullptr) != GetCurrentThreadId()) {
+            PostMessageW(it->window, WM_CLOSE, 0, 0);
+            it = g_readyWindows.erase(it);
+            continue;
+        }
         // A destroyed window goes even if it was never given back.
         if (!IsWindow(it->window) || (!it->owner && !used)) {
             if (IsWindow(it->window) && destroyCount < destroy.size())
@@ -1466,21 +1501,7 @@ void RefillReadyWindows() {
     }
     ReleaseSRWLockExclusive(&g_readyLock);
     for (size_t i = 0; i < destroyCount; ++i) DestroyWindow(destroy[i]);
-    if (!missing) return;
-    const RECT rect = *missing;
-    HWND window = CreateReadyWindow(rect);
-    if (!window) {
-        Wh_Log(L"Ready swipe window creation failed: %lu", GetLastError());
-        return;
-    }
-    bool kept = false;
-    AcquireSRWLockExclusive(&g_readyLock);
-    try {
-        g_readyWindows.push_back({window, rect, nullptr, 0});
-        kept = true;
-    } catch (...) {}
-    ReleaseSRWLockExclusive(&g_readyLock);
-    if (!kept) DestroyWindow(window);
+    if (missing) AddReadyWindow(*missing);
 }
 
 // Unload or setting change, on any thread: close the windows not in use. A
@@ -1499,6 +1520,103 @@ void CloseFreeReadyWindows() {
     ReleaseSRWLockExclusive(&g_readyLock);
 }
 
+// Ready windows at load, so that the first swipe already uses them. Windows
+// creates its swipe windows on the thread of Explorer's desktop shell window;
+// the mod runs there through a temporary message hook. While Explorer starts,
+// that window may not exist yet, so a timer retries once a second for a while.
+// If the first swipe comes from another thread, RegisterWindowHook closes
+// these windows and the usual refill after each swipe takes over.
+constexpr wchar_t kShellThreadWindowClass[] = L"ApplicationManager_DesktopShellWindow";
+constexpr WPARAM kPrepareMagic = 0x46564453;
+constexpr int kPrepareAttempts = 60;
+UINT g_prepareMessage = 0;
+PTP_TIMER g_prepareTimer = nullptr;
+int g_prepareAttemptsMade = 0;  // timer callbacks only, which never overlap
+
+// On the shell window's thread: two ready windows for each monitor.
+void PrepareReadyWindowsHere() {
+    const DWORD thread = GetCurrentThreadId();
+    DWORD expected = 0;
+    g_gestureThread.compare_exchange_strong(expected, thread);
+    if (!ReadyWindowUsable() || g_gestureThread != thread) return;
+    struct Monitors {
+        std::array<RECT, 8> rects{};
+        size_t count{};
+    } monitors;
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR monitor, HDC, LPRECT,
+                                             LPARAM param) -> BOOL {
+        auto* monitors = reinterpret_cast<Monitors*>(param);
+        MONITORINFO info{sizeof(info)};
+        if (GetMonitorInfoW(monitor, &info) && monitors->count < monitors->rects.size())
+            monitors->rects[monitors->count++] = info.rcMonitor;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&monitors));
+    for (size_t i = 0; i < monitors.count; ++i) {
+        size_t have = 0;
+        AcquireSRWLockShared(&g_readyLock);
+        for (const auto& ready : g_readyWindows)
+            if (EqualRect(&ready.rect, &monitors.rects[i])) ++have;
+        ReleaseSRWLockShared(&g_readyLock);
+        for (; have < kReadyWindowsPerMonitor; ++have) AddReadyWindow(monitors.rects[i]);
+    }
+    Wh_Log(L"Ready swipe windows prepared for %zu monitor(s)", monitors.count);
+}
+
+LRESULT CALLBACK PrepareHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    const auto* message = reinterpret_cast<const CWPSTRUCT*>(lParam);
+    if (code == HC_ACTION && message->message == g_prepareMessage &&
+        message->wParam == kPrepareMagic) {
+        PrepareReadyWindowsHere();
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+// Returns true when there is nothing more to try.
+bool TryPrepareReadyWindows() {
+    if (!ReadyWindowUsable() || g_gestureThreadConfirmed) return true;
+    HWND shell = FindWindowW(kShellThreadWindowClass, nullptr);
+    DWORD process = 0;
+    const DWORD thread = shell ? GetWindowThreadProcessId(shell, &process) : 0;
+    if (!thread) return false;
+    if (process != GetCurrentProcessId()) return true;  // not the shell process
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, PrepareHookProc, nullptr, thread);
+    if (!hook) return false;
+    DWORD_PTR result = 0;
+    const bool sent = SendMessageTimeoutW(shell, g_prepareMessage, kPrepareMagic, 0,
+                                          SMTO_ABORTIFHUNG, 5000, &result) != 0;
+    UnhookWindowsHookEx(hook);
+    return sent;
+}
+
+void ArmPrepareTimer(LONGLONG delayMs) {
+    ULARGE_INTEGER due;
+    due.QuadPart = static_cast<ULONGLONG>(-delayMs * 10000);  // relative
+    FILETIME dueTime{due.LowPart, due.HighPart};
+    SetThreadpoolTimer(g_prepareTimer, &dueTime, 0, 0);
+}
+
+void CALLBACK PrepareTimerCallback(PTP_CALLBACK_INSTANCE, void*, PTP_TIMER) {
+    if (g_stopping || TryPrepareReadyWindows()) return;
+    if (++g_prepareAttemptsMade < kPrepareAttempts) ArmPrepareTimer(1000);
+    else Wh_Log(L"Ready swipe windows will be made after the first swipe");
+}
+
+void StartPreparingReadyWindows() {
+    if (!ReadyWindowUsable()) return;
+    g_prepareMessage = RegisterWindowMessageW(L"Windhawk_FasterVirtualDesktopSwitching_Prepare");
+    if (!g_prepareMessage) return;
+    g_prepareTimer = CreateThreadpoolTimer(PrepareTimerCallback, nullptr, nullptr);
+    if (g_prepareTimer) ArmPrepareTimer(0);
+}
+
+void StopPreparingReadyWindows() {
+    if (!g_prepareTimer) return;
+    SetThreadpoolTimer(g_prepareTimer, nullptr, 0, 0);
+    WaitForThreadpoolTimerCallbacks(g_prepareTimer, TRUE);
+    CloseThreadpoolTimer(g_prepareTimer);
+    g_prepareTimer = nullptr;
+}
+
 HRESULT (*g_switchByHotkeyOriginal)(void*, int);
 HRESULT (*g_switchWithAnimationOriginal)(void*, void*);
 HRESULT (*g_initializeGestureOriginal)(void*, unsigned int);
@@ -1509,15 +1627,23 @@ HRESULT (*g_windowInitializeOriginal)(void*, unsigned long);
 // Called once per monitor at a swipe's start, inside Windows' window setup.
 HRESULT RegisterWindowHook(void* self, const wchar_t* className,
                            const wchar_t* title) {
-    DWORD expected = 0;
-    g_gestureThread.compare_exchange_strong(expected, GetCurrentThreadId());
-    if (title && wcslen(title) < ARRAYSIZE(g_swipeWindowTitle))
-        wcscpy_s(g_swipeWindowTitle, title);
     // Keyboard and animated switches create their windows here too, but
     // destroy them in their own cleanup; ready windows are for swipes only.
     const bool swipe = g_swipeStarting && className &&
         wcscmp(className, kSwipeWindowClass) == 0;
-    if (swipe && HandOutReadyWindow(self)) return S_OK;
+    if (swipe) {
+        const DWORD thread = GetCurrentThreadId();
+        if (!g_gestureThreadConfirmed.exchange(true) &&
+            g_gestureThread.exchange(thread) != thread) {
+            // Any windows prepared at load are on another thread.
+            CloseFreeReadyWindows();
+        }
+        if (title && wcslen(title) < ARRAYSIZE(g_swipeWindowTitle)) {
+            wcscpy_s(g_swipeWindowTitle, title);
+            g_swipeTitleKnown = true;
+        }
+        if (HandOutReadyWindow(self)) return S_OK;
+    }
     return g_registerWindowOriginal(self, className, title);
 }
 
@@ -2298,6 +2424,7 @@ BOOL Wh_ModInit() {
 // Start only after Windhawk has applied the hook and its trampoline is ready.
 void Wh_ModAfterInit() {
     if (g_enumWindowsOriginal && g_fasterSwipeStart) ScanDesktopWindows();
+    StartPreparingReadyWindows();
     if (!g_getThumbnailOriginal || !g_stopEvent || !g_workEvent) return;
     g_worker = CreateThread(nullptr, 0, CacheWorker, nullptr, 0, nullptr);
     if (!g_worker) Wh_Log(L"Wallpapers won't be prepared ahead: thread creation failed: %lu",
@@ -2312,6 +2439,7 @@ void Wh_ModSettingsChanged() {
 // trampoline. Do not terminate a thread while Shell/COM code owns resources.
 void Wh_ModBeforeUninit() {
     g_stopping = true;
+    StopPreparingReadyWindows();
     if (g_stopEvent) SetEvent(g_stopEvent);
     if (g_worker) WaitForSingleObject(g_worker, INFINITE);
 }
