@@ -5307,6 +5307,7 @@ static BOOL WINAPI HookDrawFocusRect(HDC hdc, const RECT* rect) {
     return g_DrawFocusRect(hdc, rect);
 }
 
+#ifdef _M_X64
 using NativeSelectionTheme_t = int(__fastcall*)(void*, void*);
 static NativeSelectionTheme_t g_NativeSelectionTheme = nullptr;
 static HMODULE g_selectionThemeModule = nullptr;
@@ -5322,13 +5323,13 @@ static bool InstallNativeSelectionTheme(HMODULE module) {
     const DWORD error = GetLastError();
     NativeSelectionTheme_t resolved = nullptr;
     const WindhawkUtils::SYMBOL_HOOK comctl32DllHooks[] = {{
-        {L"?DrawCustomTheme@CLVThemesManager@@QEAAHPEAULVDRAWITEM@@@Z"}, &resolved, nullptr, true}};
-    // The decorated x64 signature is deliberate: this optional adapter needs
-    // that exact opaque-record ABI and avoids undecorating unrelated symbols.
-    const WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options), nullptr, TRUE, nullptr};
+        {L"public: int __cdecl CLVThemesManager::DrawCustomTheme(struct LVDRAWITEM *)"},
+        &resolved, nullptr, true}};
+    // The full undecorated signature identifies the function. Its private
+    // paint-record layout is validated separately before installing the hook.
     // Resolve only: validate the opaque native layout before registering any
     // detour, then use permanent original-function storage for that detour.
-    WindhawkUtils::HookSymbols(module, comctl32DllHooks, ARRAYSIZE(comctl32DllHooks), &options);
+    WindhawkUtils::HookSymbols(module, comctl32DllHooks, ARRAYSIZE(comctl32DllHooks));
     void* address = reinterpret_cast<void*>(resolved);
     bool hooked = false;
     if (address && NativeSelectionTheme::ValidateLayout(address)) {
@@ -5340,6 +5341,11 @@ static bool InstallNativeSelectionTheme(HMODULE module) {
     SetLastError(error);
     return hooked;
 }
+#else
+static bool InstallNativeSelectionTheme(HMODULE) {
+    return false; // This optional adapter only supports the validated x64 layout.
+}
+#endif
 
 // Hook the comctl32 that actually owns SysListView32 (the v6 side-by-side
 // copy), not whichever comctl32 this DLL happens to be linked against.
