@@ -2,12 +2,28 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-13T21:04:34.000Z</updated>
+    <updated>2026-12-13T22:00:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Magic Pointer 1.0.6]]></title>
+        <id>https://windhawk.net/mods/magic-pointer#1a8361d1e61301c79853e0388137e063e767727f</id>
+        <link href="https://windhawk.net/mods/magic-pointer"/>
+        <updated>2026-12-13T22:00:48.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Stopped middle-click autoscroll when the pointer appears.</li>
+<li>Made text smoother and evenly spaced.</li>
+<li>Carried typed text over to Google Lens.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Rono</name>
+            <uri>https://github.com/rono-zeroseven</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[System Tray BreakTimer 0.2.3]]></title>
         <id>https://windhawk.net/mods/system-tray-breaktimer#56cedc6ea3a869b06fc9ee8c52685b702d5aa02f</id>
@@ -646,28 +662,6 @@ checked on the target Windows installation.</li>
         <author>
             <name>Asteski</name>
             <uri>https://github.com/Asteski</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fast Wallpaper Switcher 1.3.0]]></title>
-        <id>https://windhawk.net/mods/fast-wallpaper-switcher#1856085c7b543cbf9d829f38bce882c635b85177</id>
-        <link href="https://windhawk.net/mods/fast-wallpaper-switcher"/>
-        <updated>2026-12-12T22:04:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added 2 new picker styles: Orbit and Radial fan (with live previews for Wallpaper Engine wallpapers).</li>
-<li>Added 2 new transitions: Anime and Breathe.</li>
-<li>Added a Random transition option.</li>
-<li>Added favorites: V stars a wallpaper, Q shows only favorites.</li>
-<li>Added a setting for how the video play badge looks in the picker (center, corner, or none).</li>
-<li>All transitions now reveal the real live Wallpaper Engine / video wallpaper instead of its preview picture.</li>
-<li>The mod now respects wallpaper settings changed inside Wallpaper Engine itself.</li>
-<li>Reduced RAM usage by releasing memory after heavy transitions and when the picker closes.</li>
-<li>Fixed the old wallpaper flashing during Wallpaper Engine transitions when a normal image is chosen.</li>
-</ul>
-]]></content>
-        <author>
-            <name>sarthakaksh</name>
-            <uri>https://github.com/sarthakaksh</uri>
         </author>
     </entry>
 </feed>

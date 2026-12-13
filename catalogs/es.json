@@ -12808,7 +12808,7 @@
         "ratingUsers": 238,
         "reviews": 0,
         "trendingSorting": 4.017092165520665,
-        "updated": 1795950121000,
+        "updated": 1797199248000,
         "users": 4525
       },
       "metadata": {
@@ -12819,8 +12819,9 @@
         "include": [
           "windhawk.exe"
         ],
+        "license": "GPL-3.0-only",
         "name": "Magic Pointer",
-        "version": "1.0.5"
+        "version": "1.0.6"
       },
       "metadataEnglish": {
         "description": "Shake the mouse cursor to summon a Googlebook-style Magic Pointer, then point at or select anything on screen and ask Gemini, ChatGPT or Claude about it"

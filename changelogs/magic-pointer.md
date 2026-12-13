@@ -1,3 +1,9 @@
+## 1.0.6 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1a8361d1e61301c79853e0388137e063e767727f/mods/magic-pointer.wh.cpp))
+
+* Stopped middle-click autoscroll when the pointer appears.
+* Made text smoother and evenly spaced.
+* Carried typed text over to Google Lens.
+
 ## 1.0.5 ([Nov 29, 2026](https://github.com/ramensoftware/windhawk-mods/blob/25b7dafe8ff6f9513b381d42bbf234a4d20fdfdb/mods/magic-pointer.wh.cpp))
 
 * Added Save image beside Copy image. PNGs save to the Windows Screenshots folder by default, with a configurable folder in settings and unique filenames.
