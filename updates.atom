@@ -2,12 +2,75 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-12T22:04:10.000Z</updated>
+    <updated>2026-12-13T00:02:07.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Shell Flyout Positions 1.4]]></title>
+        <id>https://windhawk.net/mods/shell-flyout-positions#cfc4a8f79dfffd214aed9d6cc6f1f8398a405c0d</id>
+        <link href="https://windhawk.net/mods/shell-flyout-positions"/>
+        <updated>2026-12-13T00:02:07.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added separate settings for positioning the search menu. Previously, the Start menu settings affected both the Start menu and the search menu.</li>
+<li>Added support for positioning the <a href="https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/">new Windows Search experience</a>.</li>
+<li>Fixed alignment relative to the Start button when auto-hide is enabled.</li>
+<li>Fixed no mod effect when the notification center is shown for the first time after boot.</li>
+</ul>
+]]></content>
+        <author>
+            <name>m417z</name>
+            <uri>https://github.com/m417z</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Start Menu Size 1.2]]></title>
+        <id>https://windhawk.net/mods/start-menu-size#0647dde1ad4b60eba4f55af24c0dd4784d13f909</id>
+        <link href="https://windhawk.net/mods/start-menu-size"/>
+        <updated>2026-12-13T00:02:01.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added support for sizing the <a href="https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/">new Windows Search experience</a>.</li>
+<li>Fixed the Start menu shrinking when the phone companion is open.</li>
+</ul>
+]]></content>
+        <author>
+            <name>m417z</name>
+            <uri>https://github.com/m417z</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Customize Windows notifications placement 1.3]]></title>
+        <id>https://windhawk.net/mods/notifications-placement#8f7e586807ed8db41b681dc3f51fd47172a572de</id>
+        <link href="https://windhawk.net/mods/notifications-placement"/>
+        <updated>2026-12-13T00:01:55.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Improved animation direction handling. It should be more robust and less buggy now, and it's now possible to drag the notifications to the right direction to dismiss them.</li>
+<li>Added the ability to set the monitor to -1 to use the primary monitor.</li>
+<li>Fixed &quot;Notification appearance animation direction&quot; in the mod settings mixing up the top and bottom options.</li>
+<li>Fixed dismissed notifications blocking mouse clicks in the corner where they were previously visible.</li>
+</ul>
+]]></content>
+        <author>
+            <name>m417z</name>
+            <uri>https://github.com/m417z</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Multirow taskbar for Windows 11 1.3.1]]></title>
+        <id>https://windhawk.net/mods/taskbar-multirow#f9d867af3fe1b7352c8231e58705551d4b013276</id>
+        <link href="https://windhawk.net/mods/taskbar-multirow"/>
+        <updated>2026-12-13T00:01:50.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed item reordering between rows with latest Windows 11 updates.</li>
+</ul>
+]]></content>
+        <author>
+            <name>m417z</name>
+            <uri>https://github.com/m417z</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Separate System Tray Icons 1.4.0]]></title>
         <id>https://windhawk.net/mods/separate-system-tray-icons#1541bafea1960e88398097bd31b530ceaf4efa01</id>
@@ -307,81 +370,6 @@ window drag or toast.</li>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Registry Editor Modernizer 1.0.1]]></title>
-        <id>https://windhawk.net/mods/registry-editor-modernizer#db968f8d11a355a3fa90cd081b9bd716876a3b1c</id>
-        <link href="https://windhawk.net/mods/registry-editor-modernizer"/>
-        <updated>2026-12-10T19:06:04.000Z</updated>
-        <content type="html"><![CDATA[<h3>Changed</h3>
-<ul>
-<li>Author's GitHub account renamed to DanIsOnGit</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>When the mod loaded into an already open Registry Editor in dark mode, its menus could stay light until it was reopened</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Rounded Selection Rectangle 1.0.1]]></title>
-        <id>https://windhawk.net/mods/rounded-selection-rectangle#8e34852ed27b9913f534784167eebbb58f42217a</id>
-        <link href="https://windhawk.net/mods/rounded-selection-rectangle"/>
-        <updated>2026-12-10T19:05:58.000Z</updated>
-        <content type="html"><![CDATA[<h3>Changed</h3>
-<ul>
-<li>Author's GitHub account renamed to DanIsOnGit</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Devices and drives in Explorer Home 1.0.1.1]]></title>
-        <id>https://windhawk.net/mods/explorer-home-devices#72886115db90bcb45d08aa08d1b494ada412a4f9</id>
-        <link href="https://windhawk.net/mods/explorer-home-devices"/>
-        <updated>2026-12-10T19:05:53.000Z</updated>
-        <content type="html"><![CDATA[<h3>Changed</h3>
-<ul>
-<li>Author's GitHub account renamed to DanIsOnGit</li>
-<li>Improve drive icon sharpness at high display scaling.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Close context menus that appear while the mod is unloading.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer Glyphs Colorizer 1.0.1]]></title>
-        <id>https://windhawk.net/mods/explorer-glyphs-colorizer#ec4e794e80c5f1962e5573dae443c6f5799255c5</id>
-        <link href="https://windhawk.net/mods/explorer-glyphs-colorizer"/>
-        <updated>2026-12-10T19:05:47.000Z</updated>
-        <content type="html"><![CDATA[<h3>Changed</h3>
-<ul>
-<li>Author's GitHub account renamed to DanIsOnGit.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Strengthen synchronization between symbol hook setup and mod unload.</li>
-<li>Remove tracked sources and close tracking handles after their owning threads exit, reclaiming capacity during long Explorer sessions.</li>
-<li>Remove unnecessary WinRT apartment initialization from the accent watcher thread.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanIsOnGit</name>
-            <uri>https://github.com/DanIsOnGit</uri>
         </author>
     </entry>
 </feed>

@@ -1,3 +1,7 @@
+## 1.3.1 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/f9d867af3fe1b7352c8231e58705551d4b013276/mods/taskbar-multirow.wh.cpp))
+
+* Fixed item reordering between rows with latest Windows 11 updates.
+
 ## 1.3 ([Dec 10, 2026](https://github.com/ramensoftware/windhawk-mods/blob/58f32ccd162b3c7378d6049c0300fb27ba990a35/mods/taskbar-multirow.wh.cpp))
 
 * Added an option to have system buttons (search and task view) use the full taskbar height.

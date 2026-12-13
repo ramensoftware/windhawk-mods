@@ -1,3 +1,10 @@
+## 1.4 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/cfc4a8f79dfffd214aed9d6cc6f1f8398a405c0d/mods/shell-flyout-positions.wh.cpp))
+
+* Added separate settings for positioning the search menu. Previously, the Start menu settings affected both the Start menu and the search menu.
+* Added support for positioning the [new Windows Search experience](https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/).
+* Fixed alignment relative to the Start button when auto-hide is enabled.
+* Fixed no mod effect when the notification center is shown for the first time after boot.
+
 ## 1.3.1 ([Nov 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b7ae0bc02245592cf21b356fd48826df054a6685/mods/shell-flyout-positions.wh.cpp))
 
 * Fixed the "Aligned to tray area" option on newer Windows 11 versions, where the system tray is part of the taskbar frame.
