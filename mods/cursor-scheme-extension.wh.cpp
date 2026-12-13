@@ -7,7 +7,7 @@
 // @description:de-DE Ergänzt das Windows-Mauszeigerschema um fehlende Zeiger, Aktionsanzeigen und Transparenzeinstellungen
 // @description:pt-BR Amplia o esquema de ponteiros do Windows com os ponteiros que faltam, indicadores de ação e configurações de transparência
 // @description:zh-CN 为 Windows 鼠标指针方案补充缺失的指针，并添加操作指示器和透明度设置
-// @version         1.6.5
+// @version         1.6.6
 // @author          CTravkin
 // @github          https://github.com/CTravkin
 // @homepage        https://ctravkin.ru
@@ -17,7 +17,7 @@
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -ladvapi32
 // ==/WindhawkMod==
-// Build: 61
+// Build: 62
 
 // ==WindhawkModReadme==
 /*
@@ -53,7 +53,7 @@ At the start of autoscroll, the pointer indicates vertical, horizontal, or both 
 ### Additional features
 
 - **Action indicators** add a right arrow for moving, a plus for copying, or a diagonal arrow for linking to the scheme’s normal pointer during standard OLE drag and drop. Each action can be disabled separately. Thanks to [alkali210](https://github.com/alkali210) for the idea of replacing legacy OLE pointers!
-- **Indicator colors** follow the pointer’s accent, main color and outline by default. Any color field accepts `cursor` (main color), `cursorAccent` (pointer accent) or `outline` (pointer outline). A low-contrast standalone outline is adjusted even for custom colors. An explicit frame color on a square or circle is preserved.
+- **Indicator colors** follow the pointer’s accent, main color and outline by default. Each color field accepts `auto`, `cursor` (main color), `cursorAccent` (pointer accent), `outline` (pointer outline), `accent` (Windows accent), `highlight` (Windows selection color) or `#RRGGBB`. A low-contrast standalone outline is adjusted even for custom colors. An explicit frame color on a square or circle is preserved.
 - **Smoothing** softens the edges of autoscroll and selection pointers.
 - **Transparency** adjusts the visibility of recognized pointers, including the mod’s replacements, during active use and while idle.
 - **System cursor repair** restores the active scheme’s Location Select and Person Select pointers throughout the session when Windows falls back to Aero.
@@ -727,12 +727,12 @@ Under **Application exclusions**, below the family switches, add one executable 
       $name:de-DE: "Verschieben und Größe ändern"
       $name:pt-BR: "Mover e redimensionar"
       $name:zh-CN: "移动与调整大小"
-      $description: "Window and object move pointers, and horizontal, vertical, and diagonal resize pointers"
-      $description:ru-RU: "Указатели перемещения окон и объектов, изменения размеров по горизонтали, вертикали и обеим диагоналям"
-      $description:es-ES: "Punteros para mover ventanas y objetos y cambiar su tamaño en horizontal, vertical y ambas diagonales"
-      $description:de-DE: "Zeiger zum Verschieben von Fenstern und Objekten und für horizontale, vertikale und diagonale Größenänderungen"
-      $description:pt-BR: "Ponteiros de movimento de janelas e objetos e de redimensionamento horizontal, vertical e diagonal"
-      $description:zh-CN: "移动窗口和对象的指针，以及横向、纵向和对角调整大小的指针"
+      $description: "Pointers for moving windows, dragging objects and resizing in any direction"
+      $description:ru-RU: "Указатели перемещения окон, перетаскивания объектов и изменения размеров во всех направлениях"
+      $description:es-ES: "Punteros para mover ventanas, arrastrar objetos y cambiar el tamaño en cualquier dirección"
+      $description:de-DE: "Zeiger zum Verschieben von Fenstern, Ziehen von Objekten und Ändern der Größe in alle Richtungen"
+      $description:pt-BR: "Ponteiros para mover janelas, arrastar objetos e redimensionar em qualquer direção"
+      $description:zh-CN: "用于移动窗口、拖放对象和向各个方向调整大小的指针"
     - autoscroll: false
       $name: "Autoscroll"
       $name:ru-RU: "Автопрокрутка"
@@ -1034,13 +1034,6 @@ constexpr std::array kMappings = {
     CursorMapping{0, Role::Indicator, CursorType::DragLink},
 };
 
-constexpr size_t OleSlot(WORD id) {
-    // OLE has two sets of move, copy and link pointers, plus a shared no-drop pointer.
-    constexpr size_t first = kMappings.size() - 4;
-    if (id == 1) return first;
-    return id >= 2 && id <= 7 ? first + 1 + (id - 2) % 3 : kMappings.size();
-}
-
 struct ResourceMapping {
     WORD id;
     WORD systemId;
@@ -1118,6 +1111,31 @@ const std::array kRoleIds = {
 constexpr size_t kRoleCount = static_cast<size_t>(Role::Count);
 constexpr size_t kUnknownSlot = kMappings.size();
 constexpr int kMaxSourceSize = 512;
+
+consteval size_t OleTypeSlot(CursorType type) {
+    size_t slot = kUnknownSlot;
+    for (size_t i = 0; i < kMappings.size(); ++i) {
+        if (kMappings[i].type != type) continue;
+        if (slot != kUnknownSlot) return kUnknownSlot;
+        slot = i;
+    }
+    return slot;
+}
+
+constexpr std::array kOleSlots = {
+    OleTypeSlot(CursorType::Unavailable),
+    OleTypeSlot(CursorType::DragMove),
+    OleTypeSlot(CursorType::DragCopy),
+    OleTypeSlot(CursorType::DragLink),
+};
+static_assert(std::find(kOleSlots.begin(), kOleSlots.end(), kUnknownSlot) == kOleSlots.end(),
+              "Each OLE pointer type must have exactly one mapping");
+
+constexpr size_t OleSlot(WORD id) {
+    // OLE shares one no-drop pointer and repeats move, copy and link for scrolling.
+    if (id == 1) return kOleSlots[0];
+    return id >= 2 && id <= 7 ? kOleSlots[1 + (id - 2) % 3] : kUnknownSlot;
+}
 
 constexpr size_t SystemSlot(WORD id) {
     if (!id) {
