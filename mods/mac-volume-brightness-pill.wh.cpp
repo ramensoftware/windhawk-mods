@@ -149,16 +149,30 @@ An ultra-lightweight, interactive macOS-style glass pill OSD for Windows 11 **Vo
 #endif
 
 static const GUID kGuidVideoBrightness = {0xaded5e82, 0xb909, 0x4619, {0x99, 0x49, 0xf5, 0xd7, 0x1d, 0xac, 0x0b, 0xcb}};
-struct DISPLAY_BRIGHTNESS_DATA { UCHAR ucDisplayPolicy, ucACBrightness, ucDCBrightness; };
+
+struct DISPLAY_BRIGHTNESS_DATA {
+    UCHAR ucDisplayPolicy;
+    UCHAR ucACBrightness;
+    UCHAR ucDCBrightness;
+};
 
 enum class LookStyle { Liquid, Smoked, Acrylic, Mica, Window, Frosted };
 enum class OsdMode { Volume, Brightness };
 
 struct ModSettings {
     LookStyle look = LookStyle::Liquid;
-    bool suppressStockOsd = true, autoTrackTopIsland = true, trackDesktopClockPill = false;
-    bool showPercentage = true, enableVolume = true, enableBrightness = true;
-    int topDistancePx = 14, pillGapPx = 8, pillWidth = 276, pillHeight = 44, glassOpacity = 215, hideDelayMs = 1700;
+    bool suppressStockOsd = true;
+    bool autoTrackTopIsland = true;
+    bool trackDesktopClockPill = false;
+    bool showPercentage = true;
+    bool enableVolume = true;
+    bool enableBrightness = true;
+    int topDistancePx = 14;
+    int pillGapPx = 8;
+    int pillWidth = 276;
+    int pillHeight = 44;
+    int glassOpacity = 215;
+    int hideDelayMs = 1700;
     COLORREF accentColor = RGB(255, 255, 255);
     bool isDefaultWhiteAccent = true;
 };
@@ -175,19 +189,23 @@ static ULONGLONG g_modInitTick = 0;
 static ULONGLONG g_uiStartTick = 0;
 
 static std::atomic<ULONGLONG> g_lastVolumeTick{0};
-static std::atomic<bool> g_osdActive{false}, g_unloading{false};
+static std::atomic<bool> g_osdActive{false};
+static std::atomic<bool> g_unloading{false};
 static std::atomic<int> g_lastPolledBrightness{-1};
 
 static HANDLE g_wakeEvent = nullptr;
 static HANDLE g_uiThreadHandle = nullptr;
 static HANDLE g_brightnessThreadHandle = nullptr;
 
-static HWND g_hwnd = nullptr, g_nativeOsdHwnd = nullptr, g_islandHwnd = nullptr;
+static HWND g_hwnd = nullptr;
+static HWND g_nativeOsdHwnd = nullptr;
+static HWND g_islandHwnd = nullptr;
 static UINT g_wmShellHook = 0;
 static HHOOK g_kbHook = nullptr;
 static IAudioEndpointVolume* g_pVol = nullptr;
 
-static bool g_isHovering = false, g_isDragging = false;
+static bool g_isHovering = false;
+static bool g_isDragging = false;
 static float g_hoverAnim = 0.0f;
 static COLORREF g_sampledBg = RGB(36, 40, 48);
 static Gdiplus::Bitmap* g_noiseBmp = nullptr;
@@ -338,15 +356,22 @@ static void EnforceNativeOsdState(bool suppress) {
         HWND h = nullptr;
         while ((h = FindWindowExW(nullptr, h, L"NativeHWNDHost", nullptr)) != nullptr) {
             wchar_t t[16] = {};
-            if (FindWindowExW(h, nullptr, L"DirectUIHWND", nullptr) && GetWindowTextW(h, t, 16) == 0) { g_nativeOsdHwnd = h; break; }
+            if (FindWindowExW(h, nullptr, L"DirectUIHWND", nullptr) && GetWindowTextW(h, t, 16) == 0) {
+                g_nativeOsdHwnd = h;
+                break;
+            }
         }
     }
     if (!g_nativeOsdHwnd) return;
     WINDOWPLACEMENT wp = {};
     wp.length = sizeof(wp);
     if (!GetWindowPlacement(g_nativeOsdHwnd, &wp)) return;
-    if (suppress && wp.showCmd != SW_SHOWMINIMIZED) ShowWindowAsync(g_nativeOsdHwnd, SW_MINIMIZE);
-    else if (!suppress && wp.showCmd == SW_SHOWMINIMIZED) { ShowWindowAsync(g_nativeOsdHwnd, SW_RESTORE); ShowWindowAsync(g_nativeOsdHwnd, SW_HIDE); }
+    if (suppress && wp.showCmd != SW_SHOWMINIMIZED) {
+        ShowWindowAsync(g_nativeOsdHwnd, SW_MINIMIZE);
+    } else if (!suppress && wp.showCmd == SW_SHOWMINIMIZED) {
+        ShowWindowAsync(g_nativeOsdHwnd, SW_RESTORE);
+        ShowWindowAsync(g_nativeOsdHwnd, SW_HIDE);
+    }
 }
 
 // ============================================================================
@@ -507,7 +532,10 @@ static bool ProbeIslandVisualBottom(HWND hwnd, HWND selfHwnd, const RECT& monRec
     HDC sdc = GetDC(nullptr);
     if (!sdc) return false;
     HDC mdc = CreateCompatibleDC(sdc);
-    if (!mdc) { ReleaseDC(nullptr, sdc); return false; }
+    if (!mdc) {
+        ReleaseDC(nullptr, sdc);
+        return false;
+    }
 
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -519,7 +547,11 @@ static bool ProbeIslandVisualBottom(HWND hwnd, HWND selfHwnd, const RECT& monRec
 
     uint32_t* bits = nullptr;
     HBITMAP dib = CreateDIBSection(sdc, &bmi, DIB_RGB_COLORS, reinterpret_cast<void**>(&bits), nullptr, 0);
-    if (!dib) { DeleteDC(mdc); ReleaseDC(nullptr, sdc); return false; }
+    if (!dib) {
+        DeleteDC(mdc);
+        ReleaseDC(nullptr, sdc);
+        return false;
+    }
 
     HGDIOBJ old = SelectObject(mdc, dib);
     BOOL captured = PrintWindow(hwnd, mdc, PW_RENDERFULLCONTENT);
@@ -650,7 +682,8 @@ static void TriggerOsd(OsdMode mode, float level, bool muted) {
 static int QueryLaptopBrightness() {
     HANDLE h = CreateFileW(L"\\\\.\\LCD", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) return -1;
-    DISPLAY_BRIGHTNESS_DATA d = {}; DWORD ret = 0;
+    DISPLAY_BRIGHTNESS_DATA d = {};
+    DWORD ret = 0;
     BOOL ok = DeviceIoControl(h, IOCTL_VIDEO_QUERY_DISPLAY_BRIGHTNESS, nullptr, 0, &d, sizeof(d), &ret, nullptr);
     CloseHandle(h);
     if (!ok) return -1;
@@ -749,7 +782,10 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         return 0;
     }
 
-    if (msg == WM_MOUSELEAVE) { g_isHovering = false; return 0; }
+    if (msg == WM_MOUSELEAVE) {
+        g_isHovering = false;
+        return 0;
+    }
 
     if (msg == WM_LBUTTONDOWN) {
         int x = GET_X_LPARAM(lParam);
@@ -759,8 +795,10 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         ReleaseSRWLockExclusive(&g_osdLock);
 
         if (x < 40 && mode == OsdMode::Volume && g_pVol) {
-            BOOL muted = FALSE; float lvl = 0.5f;
-            g_pVol->GetMute(&muted); g_pVol->GetMasterVolumeLevelScalar(&lvl);
+            BOOL muted = FALSE;
+            float lvl = 0.5f;
+            g_pVol->GetMute(&muted);
+            g_pVol->GetMasterVolumeLevelScalar(&lvl);
             g_pVol->SetMute(!muted, nullptr);
             TriggerOsd(OsdMode::Volume, lvl, !muted);
             return 0;
@@ -772,7 +810,10 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     }
 
     if (msg == WM_LBUTTONUP || msg == WM_CAPTURECHANGED) {
-        if (g_isDragging) { g_isDragging = false; if (msg == WM_LBUTTONUP) ReleaseCapture(); }
+        if (g_isDragging) {
+            g_isDragging = false;
+            if (msg == WM_LBUTTONUP) ReleaseCapture();
+        }
         return 0;
     }
 
@@ -804,7 +845,8 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     }
 
     if (msg == WM_APP + 1 && g_pVol) {
-        float lvl = 0.0f; BOOL muted = FALSE;
+        float lvl = 0.0f;
+        BOOL muted = FALSE;
         if (SUCCEEDED(g_pVol->GetMasterVolumeLevelScalar(&lvl))) {
             g_pVol->GetMute(&muted);
             TriggerOsd(OsdMode::Volume, lvl, muted != FALSE);
@@ -823,10 +865,15 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 
     if (msg == WM_APP + 3) {
         AcquireSRWLockShared(&g_osdLock);
-        OsdMode m = g_mode; float l = g_targetLevel; bool mu = g_isMuted;
+        OsdMode m = g_mode;
+        float l = g_targetLevel;
+        bool mu = g_isMuted;
         ReleaseSRWLockShared(&g_osdLock);
         if (m == OsdMode::Volume && g_pVol) {
-            BOOL bm = FALSE; g_pVol->GetMasterVolumeLevelScalar(&l); g_pVol->GetMute(&bm); mu = bm != FALSE;
+            BOOL bm = FALSE;
+            g_pVol->GetMasterVolumeLevelScalar(&l);
+            g_pVol->GetMute(&bm);
+            mu = bm != FALSE;
         }
         TriggerOsd(m, l, mu);
         return 0;
@@ -860,10 +907,19 @@ class VolumeCallback final : public IAudioEndpointVolumeCallback {
     std::atomic<LONG> m_ref{1};
 public:
     ULONG STDMETHODCALLTYPE AddRef() override { return ++m_ref; }
-    ULONG STDMETHODCALLTYPE Release() override { ULONG r = --m_ref; if (r == 0) delete this; return r; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        ULONG r = --m_ref;
+        if (r == 0) delete this;
+        return r;
+    }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override {
-        if (riid == IID_IUnknown || riid == __uuidof(IAudioEndpointVolumeCallback)) { *ppv = static_cast<IAudioEndpointVolumeCallback*>(this); AddRef(); return S_OK; }
-        *ppv = nullptr; return E_NOINTERFACE;
+        if (riid == IID_IUnknown || riid == __uuidof(IAudioEndpointVolumeCallback)) {
+            *ppv = static_cast<IAudioEndpointVolumeCallback*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
     }
     HRESULT STDMETHODCALLTYPE OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA p) override {
         if (p && !g_unloading.load()) TriggerOsd(OsdMode::Volume, p->fMasterVolume, p->bMuted != FALSE);
@@ -879,15 +935,32 @@ static COLORREF SampleBackdropColor(int x, int y, int w, int h, const RECT& monR
     HDC sdc = GetDC(nullptr);
     if (!sdc) return RGB(36, 40, 48);
     HDC mdc = CreateCompatibleDC(sdc);
-    if (!mdc) { ReleaseDC(nullptr, sdc); return RGB(36, 40, 48); }
+    if (!mdc) {
+        ReleaseDC(nullptr, sdc);
+        return RGB(36, 40, 48);
+    }
     HBITMAP bmp = CreateCompatibleBitmap(sdc, 4, 1);
-    if (!bmp) { DeleteDC(mdc); ReleaseDC(nullptr, sdc); return RGB(36, 40, 48); }
+    if (!bmp) {
+        DeleteDC(mdc);
+        ReleaseDC(nullptr, sdc);
+        return RGB(36, 40, 48);
+    }
     HGDIOBJ old = SelectObject(mdc, bmp);
     SetStretchBltMode(mdc, HALFTONE);
     StretchBlt(mdc, 0, 0, 4, 1, sdc, x + w / 6, sy, (w * 2) / 3, std::max<int>(2, h / 3), SRCCOPY);
-    int r = 0, g = 0, b = 0;
-    for (int i = 0; i < 4; ++i) { COLORREF c = GetPixel(mdc, i, 0); r += GetRValue(c); g += GetGValue(c); b += GetBValue(c); }
-    SelectObject(mdc, old); DeleteObject(bmp); DeleteDC(mdc); ReleaseDC(nullptr, sdc);
+    int r = 0;
+    int g = 0;
+    int b = 0;
+    for (int i = 0; i < 4; ++i) {
+        COLORREF c = GetPixel(mdc, i, 0);
+        r += GetRValue(c);
+        g += GetGValue(c);
+        b += GetBValue(c);
+    }
+    SelectObject(mdc, old);
+    DeleteObject(bmp);
+    DeleteDC(mdc);
+    ReleaseDC(nullptr, sdc);
     return RGB(r / 4, g / 4, b / 4);
 }
 
@@ -900,7 +973,9 @@ static Gdiplus::Bitmap* CreateFrostGrainBitmap() {
     uint32_t seed = 0x9E3779B9u;
     for (int y = 0; y < 64; ++y) {
         for (int x = 0; x < 64; ++x) {
-            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
             BYTE v = (seed & 1) ? 255 : 0;
             bmp->SetPixel(x, y, Gdiplus::Color(static_cast<BYTE>((seed >> 8) % 16), v, v, v));
         }
@@ -910,8 +985,10 @@ static Gdiplus::Bitmap* CreateFrostGrainBitmap() {
 
 static void AddPillPath(Gdiplus::GraphicsPath& p, float x, float y, float w, float h, float r) {
     float d = std::min({r * 2.0f, w, h});
-    p.AddArc(x, y, d, d, 180.0f, 90.0f); p.AddArc(x + w - d, y, d, d, 270.0f, 90.0f);
-    p.AddArc(x + w - d, y + h - d, d, d, 0.0f, 90.0f); p.AddArc(x, y + h - d, d, d, 90.0f, 90.0f);
+    p.AddArc(x, y, d, d, 180.0f, 90.0f);
+    p.AddArc(x + w - d, y, d, d, 270.0f, 90.0f);
+    p.AddArc(x + w - d, y + h - d, d, d, 0.0f, 90.0f);
+    p.AddArc(x, y + h - d, d, d, 90.0f, 90.0f);
     p.CloseFigure();
 }
 
@@ -919,7 +996,10 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
     HDC sdc = GetDC(nullptr);
     if (!sdc) return;
     HDC mdc = CreateCompatibleDC(sdc);
-    if (!mdc) { ReleaseDC(nullptr, sdc); return; }
+    if (!mdc) {
+        ReleaseDC(nullptr, sdc);
+        return;
+    }
 
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -931,7 +1011,11 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
 
     void* bits = nullptr;
     HBITMAP dib = CreateDIBSection(sdc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!dib) { DeleteDC(mdc); ReleaseDC(nullptr, sdc); return; }
+    if (!dib) {
+        DeleteDC(mdc);
+        ReleaseDC(nullptr, sdc);
+        return;
+    }
     HGDIOBJ old = SelectObject(mdc, dib);
     {
         Gdiplus::Graphics g(mdc);
@@ -940,15 +1024,23 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
         g.Clear(Gdiplus::Color(0, 0, 0, 0));
 
         BYTE a = static_cast<BYTE>(std::clamp<float>(vis * 255.0f, 0.0f, 255.0f));
-        float pad = 1.5f, pw = w - 3.0f, ph = h - 3.0f, rad = ph * 0.5f;
-        Gdiplus::GraphicsPath bg; AddPillPath(bg, pad, pad, pw, ph, rad);
+        float pad = 1.5f;
+        float pw = w - 3.0f;
+        float ph = h - 3.0f;
+        float rad = ph * 0.5f;
+        Gdiplus::GraphicsPath bg;
+        AddPillPath(bg, pad, pad, pw, ph, rad);
 
         bool lightTheme = (s.look == LookStyle::Frosted);
-        int bgR = GetRValue(g_sampledBg), bgG = GetGValue(g_sampledBg), bgB = GetBValue(g_sampledBg);
+        int bgR = GetRValue(g_sampledBg);
+        int bgG = GetGValue(g_sampledBg);
+        int bgB = GetBValue(g_sampledBg);
 
         if (s.look == LookStyle::Liquid) {
             BYTE op = static_cast<BYTE>(vis * std::min<int>(s.glassOpacity, 152));
-            int lr = (bgR * 48 + 16 * 52) / 100, lg = (bgG * 48 + 22 * 52) / 100, lb = (bgB * 48 + 32 * 52) / 100;
+            int lr = (bgR * 48 + 16 * 52) / 100;
+            int lg = (bgG * 48 + 22 * 52) / 100;
+            int lb = (bgB * 48 + 32 * 52) / 100;
             Gdiplus::LinearGradientBrush base(Gdiplus::PointF(0, pad), Gdiplus::PointF(0, pad + ph),
                 Gdiplus::Color(op, lr, lg, lb), Gdiplus::Color(static_cast<BYTE>(std::min<float>(255.0f, op * 1.12f)), lr / 2, lg / 2, lb / 2));
             g.FillPath(&base, &bg);
@@ -962,7 +1054,8 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             g.ResetClip();
             Gdiplus::Pen outerRim(Gdiplus::Color(static_cast<BYTE>(vis * 165.0f), 255, 255, 255), 1.15f);
             g.DrawPath(&outerRim, &bg);
-            Gdiplus::GraphicsPath inner; AddPillPath(inner, pad + 1.2f, pad + 1.2f, pw - 2.4f, ph - 2.4f, rad - 1.2f);
+            Gdiplus::GraphicsPath inner;
+            AddPillPath(inner, pad + 1.2f, pad + 1.2f, pw - 2.4f, ph - 2.4f, rad - 1.2f);
             Gdiplus::Pen innerRim(Gdiplus::Color(static_cast<BYTE>(vis * 52.0f), 200, 235, 255), 1.0f);
             g.DrawPath(&innerRim, &inner);
         } else if (s.look == LookStyle::Smoked) {
@@ -972,7 +1065,8 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             g.FillPath(&base, &bg);
             Gdiplus::Pen darkOuter(Gdiplus::Color(static_cast<BYTE>(vis * 180.0f), 4, 4, 6), 1.2f);
             g.DrawPath(&darkOuter, &bg);
-            Gdiplus::GraphicsPath inner; AddPillPath(inner, pad + 1.0f, pad + 1.0f, pw - 2.0f, ph - 2.0f, rad - 1.0f);
+            Gdiplus::GraphicsPath inner;
+            AddPillPath(inner, pad + 1.0f, pad + 1.0f, pw - 2.0f, ph - 2.0f, rad - 1.0f);
             Gdiplus::Pen innerBevel(Gdiplus::Color(static_cast<BYTE>(vis * 42.0f), 255, 255, 255), 1.0f);
             g.DrawPath(&innerBevel, &inner);
         } else if (s.look == LookStyle::Acrylic) {
@@ -980,7 +1074,10 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             Gdiplus::LinearGradientBrush base(Gdiplus::PointF(0, pad), Gdiplus::PointF(0, pad + ph),
                 Gdiplus::Color(op, 48, 55, 68), Gdiplus::Color(op, 30, 35, 44));
             g.FillPath(&base, &bg);
-            if (g_noiseBmp) { Gdiplus::TextureBrush grain(g_noiseBmp); g.FillPath(&grain, &bg); }
+            if (g_noiseBmp) {
+                Gdiplus::TextureBrush grain(g_noiseBmp);
+                g.FillPath(&grain, &bg);
+            }
             Gdiplus::Pen rim(Gdiplus::Color(static_cast<BYTE>(vis * 92.0f), 225, 235, 255), 1.0f);
             g.DrawPath(&rim, &bg);
         } else if (s.look == LookStyle::Mica) {
@@ -1001,7 +1098,8 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             g.ResetClip();
             Gdiplus::Pen darkHairline(Gdiplus::Color(static_cast<BYTE>(vis * 140.0f), 8, 20, 34), 1.2f);
             g.DrawPath(&darkHairline, &bg);
-            Gdiplus::GraphicsPath inner; AddPillPath(inner, pad + 1.1f, pad + 1.1f, pw - 2.2f, ph - 2.2f, rad - 1.1f);
+            Gdiplus::GraphicsPath inner;
+            AddPillPath(inner, pad + 1.1f, pad + 1.1f, pw - 2.2f, ph - 2.2f, rad - 1.1f);
             Gdiplus::Pen icyInner(Gdiplus::Color(static_cast<BYTE>(vis * 145.0f), 200, 242, 255), 1.0f);
             g.DrawPath(&icyInner, &inner);
         } else {
@@ -1009,7 +1107,10 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             Gdiplus::LinearGradientBrush base(Gdiplus::PointF(0, pad), Gdiplus::PointF(0, pad + ph),
                 Gdiplus::Color(op, 250, 251, 254), Gdiplus::Color(op, 232, 236, 243));
             g.FillPath(&base, &bg);
-            if (g_noiseBmp) { Gdiplus::TextureBrush grain(g_noiseBmp); g.FillPath(&grain, &bg); }
+            if (g_noiseBmp) {
+                Gdiplus::TextureBrush grain(g_noiseBmp);
+                g.FillPath(&grain, &bg);
+            }
             Gdiplus::Pen lightRim(Gdiplus::Color(static_cast<BYTE>(vis * 210.0f), 255, 255, 255), 1.1f);
             g.DrawPath(&lightRim, &bg);
         }
@@ -1017,14 +1118,19 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
         float cy = h * 0.5f;
         Gdiplus::Color icCol = lightTheme ? Gdiplus::Color(a, 28, 30, 36) : Gdiplus::Color(a, 244, 245, 248);
         Gdiplus::SolidBrush icB(icCol);
-        Gdiplus::Pen icP(icCol, 1.7f); icP.SetStartCap(Gdiplus::LineCapRound); icP.SetEndCap(Gdiplus::LineCapRound);
+        Gdiplus::Pen icP(icCol, 1.7f);
+        icP.SetStartCap(Gdiplus::LineCapRound);
+        icP.SetEndCap(Gdiplus::LineCapRound);
 
         if (mode == OsdMode::Volume) {
             Gdiplus::PointF pts[6] = {{16.5f, cy - 2.5f}, {20.0f, cy - 2.5f}, {23.5f, cy - 6.0f}, {23.5f, cy + 6.0f}, {20.0f, cy + 2.5f}, {16.5f, cy + 2.5f}};
             g.FillPolygon(&icB, pts, 6);
             if (muted || lvl <= 0.005f) {
-                Gdiplus::Pen mp(Gdiplus::Color(a, 242, 75, 75), 1.8f); mp.SetStartCap(Gdiplus::LineCapRound); mp.SetEndCap(Gdiplus::LineCapRound);
-                g.DrawLine(&mp, 26.5f, cy - 3.0f, 31.5f, cy + 3.0f); g.DrawLine(&mp, 31.5f, cy - 3.0f, 26.5f, cy + 3.0f);
+                Gdiplus::Pen mp(Gdiplus::Color(a, 242, 75, 75), 1.8f);
+                mp.SetStartCap(Gdiplus::LineCapRound);
+                mp.SetEndCap(Gdiplus::LineCapRound);
+                g.DrawLine(&mp, 26.5f, cy - 3.0f, 31.5f, cy + 3.0f);
+                g.DrawLine(&mp, 31.5f, cy - 3.0f, 26.5f, cy + 3.0f);
             } else {
                 if (lvl > 0.01f) g.DrawArc(&icP, 22.0f, cy - 3.5f, 6.5f, 7.0f, -50.0f, 100.0f);
                 if (lvl > 0.45f) g.DrawArc(&icP, 20.5f, cy - 6.2f, 11.5f, 12.4f, -50.0f, 100.0f);
@@ -1037,15 +1143,22 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             }
         }
 
-        float bL = 44.0f, bR = s.showPercentage ? (w - 60.0f) : (w - 18.0f), bW = std::max<float>(20.0f, bR - bL), bH = 6.0f + hoverAnim * 2.0f, bY = cy - bH * 0.5f;
-        Gdiplus::GraphicsPath trk; AddPillPath(trk, bL, bY, bW, bH, bH * 0.5f);
+        float bL = 44.0f;
+        float bR = s.showPercentage ? (w - 60.0f) : (w - 18.0f);
+        float bW = std::max<float>(20.0f, bR - bL);
+        float bH = 6.0f + hoverAnim * 2.0f;
+        float bY = cy - bH * 0.5f;
+
+        Gdiplus::GraphicsPath trk;
+        AddPillPath(trk, bL, bY, bW, bH, bH * 0.5f);
         Gdiplus::SolidBrush trkB(lightTheme ? Gdiplus::Color(static_cast<BYTE>(vis * 42.0f), 0, 0, 0) : Gdiplus::Color(static_cast<BYTE>(vis * 58.0f), 255, 255, 255));
         g.FillPath(&trkB, &trk);
 
         float fillW = bW * ((mode == OsdMode::Volume && muted) ? 0.0f : std::clamp<float>(lvl, 0.0f, 1.0f));
         COLORREF ac = (lightTheme && s.isDefaultWhiteAccent) ? RGB(28, 30, 36) : s.accentColor;
         if (fillW >= 2.0f) {
-            Gdiplus::GraphicsPath fl; AddPillPath(fl, bL, bY, std::max<float>(bH, fillW), bH, bH * 0.5f);
+            Gdiplus::GraphicsPath fl;
+            AddPillPath(fl, bL, bY, std::max<float>(bH, fillW), bH, bH * 0.5f);
             Gdiplus::SolidBrush flB(Gdiplus::Color(a, GetRValue(ac), GetGValue(ac), GetBValue(ac)));
             g.FillPath(&flB, &fl);
             if (s.look == LookStyle::Liquid || s.look == LookStyle::Window) {
@@ -1057,7 +1170,8 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
         }
 
         if (hoverAnim > 0.05f) {
-            float knobR = 5.5f + hoverAnim * 1.5f, kx = bL + fillW;
+            float knobR = 5.5f + hoverAnim * 1.5f;
+            float kx = bL + fillW;
             BYTE ka = static_cast<BYTE>(vis * hoverAnim * 255.0f);
             Gdiplus::SolidBrush kShadow(Gdiplus::Color(static_cast<BYTE>(ka * 0.35f), 0, 0, 0));
             g.FillEllipse(&kShadow, kx - knobR - 1.0f, cy - knobR, (knobR + 1.0f) * 2.0f, (knobR + 1.0f) * 2.0f);
@@ -1074,14 +1188,21 @@ static void RenderPillFrame(HWND hwnd, int x, int y, int w, int h, OsdMode mode,
             Gdiplus::SolidBrush txtB(lightTheme ? Gdiplus::Color(static_cast<BYTE>(vis * 235.0f), 24, 26, 32) : Gdiplus::Color(static_cast<BYTE>(vis * 235.0f), 242, 243, 247));
             Gdiplus::StringFormat fmt(Gdiplus::StringFormat::GenericTypographic());
             fmt.SetFormatFlags(fmt.GetFormatFlags() | Gdiplus::StringFormatFlagsNoWrap);
-            fmt.SetAlignment(Gdiplus::StringAlignmentCenter); fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            fmt.SetAlignment(Gdiplus::StringAlignmentCenter);
+            fmt.SetLineAlignment(Gdiplus::StringAlignmentCenter);
             Gdiplus::RectF tr(bR + 2.0f, 0.0f, (w - 6.0f) - (bR + 2.0f), static_cast<float>(h));
             g.DrawString(txt, -1, &font, tr, &fmt, &txtB);
         }
     }
-    POINT dst = {x, y}, src = {0, 0}; SIZE sz = {w, h}; BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    POINT dst = {x, y};
+    POINT src = {0, 0};
+    SIZE sz = {w, h};
+    BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(hwnd, sdc, &dst, &sz, mdc, &src, 0, &bf, ULW_ALPHA);
-    SelectObject(mdc, old); DeleteObject(dib); DeleteDC(mdc); ReleaseDC(nullptr, sdc);
+    SelectObject(mdc, old);
+    DeleteObject(dib);
+    DeleteDC(mdc);
+    ReleaseDC(nullptr, sdc);
 }
 
 static DWORD WINAPI UiThreadProc(LPVOID) {
@@ -1101,7 +1222,9 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
     }
     g_noiseBmp = CreateFrostGrainBitmap();
 
-    IMMDeviceEnumerator* pEnum = nullptr; IMMDevice* pDev = nullptr; VolumeCallback* pCb = nullptr;
+    IMMDeviceEnumerator* pEnum = nullptr;
+    IMMDevice* pDev = nullptr;
+    VolumeCallback* pCb = nullptr;
     if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&pEnum))) &&
         SUCCEEDED(pEnum->GetDefaultAudioEndpoint(eRender, eConsole, &pDev)) &&
         SUCCEEDED(pDev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&g_pVol)))) {
@@ -1119,17 +1242,27 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
     }
     g_kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, LowLevelKeyboardProc, GetModuleHandleW(nullptr), 0);
 
-    float vis = 0.0f, dispLvl = 0.5f, curY = 14.0f;
+    float vis = 0.0f;
+    float dispLvl = 0.5f;
+    float curY = 14.0f;
     bool shown = false;
     EnforceNativeOsdState(GetSettingsCopy().suppressStockOsd);
 
     while (!g_unloading.load()) {
         if (!g_osdActive.load() && vis <= 0.005f && !g_isDragging) {
-            if (shown) { ShowWindow(g_hwnd, SW_HIDE); shown = false; g_isHovering = false; g_hoverAnim = 0.0f; }
+            if (shown) {
+                ShowWindow(g_hwnd, SW_HIDE);
+                shown = false;
+                g_isHovering = false;
+                g_hoverAnim = 0.0f;
+            }
             MsgWaitForMultipleObjects(1, &g_wakeEvent, FALSE, INFINITE, QS_ALLINPUT);
         }
         MSG msg;
-        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
         if (g_unloading.load()) break;
 
         AcquireSRWLockExclusive(&g_osdLock);
@@ -1164,7 +1297,8 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
         int x = mi.rcMonitor.left + (monW - s.pillWidth) / 2;
 
         if (!shown && vis > 0.01f) {
-            dispLvl = tgtLvl; curY = tgtY;
+            dispLvl = tgtLvl;
+            curY = tgtY;
             g_sampledBg = SampleBackdropColor(x, mi.rcMonitor.top + static_cast<int>(std::round(tgtY)), s.pillWidth, s.pillHeight, mi.rcMonitor);
             ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
             shown = true;
@@ -1180,14 +1314,29 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
         if (FAILED(DwmFlush())) Sleep(16);
     }
 
-    if (g_kbHook) { UnhookWindowsHookEx(g_kbHook); g_kbHook = nullptr; }
+    if (g_kbHook) {
+        UnhookWindowsHookEx(g_kbHook);
+        g_kbHook = nullptr;
+    }
     if (hPwr) UnregisterPowerSettingNotification(hPwr);
-    if (g_hwnd) { DeregisterShellHookWindow(g_hwnd); DestroyWindow(g_hwnd); g_hwnd = nullptr; }
+    if (g_hwnd) {
+        DeregisterShellHookWindow(g_hwnd);
+        DestroyWindow(g_hwnd);
+        g_hwnd = nullptr;
+    }
     EnforceNativeOsdState(false);
-    if (g_pVol && pCb) { g_pVol->UnregisterControlChangeNotify(pCb); pCb->Release(); }
-    if (g_pVol) { g_pVol->Release(); g_pVol = nullptr; }
-    if (pDev) pDev->Release(); if (pEnum) pEnum->Release();
-    delete g_noiseBmp; g_noiseBmp = nullptr;
+    if (g_pVol && pCb) {
+        g_pVol->UnregisterControlChangeNotify(pCb);
+        pCb->Release();
+    }
+    if (g_pVol) {
+        g_pVol->Release();
+        g_pVol = nullptr;
+    }
+    if (pDev) pDev->Release();
+    if (pEnum) pEnum->Release();
+    delete g_noiseBmp;
+    g_noiseBmp = nullptr;
     Gdiplus::GdiplusShutdown(tok);
     if (SUCCEEDED(hrCom)) CoUninitialize();
     return 0;
