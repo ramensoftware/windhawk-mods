@@ -27,7 +27,7 @@
 - **Scroll-Wheel Volume & Brightness:** Scroll directly on closed TGIsland to adjust system volume (with live volume HUD feedback). Scroll on the **Eye icon** to increase or decrease screen brightness on supported laptop displays.
 - **Built-in Stopwatch & Optional TG Timer Sync:** Click the inline `00:00` stopwatch next to the clock to start/pause, double-click to reset (continues past 59 minutes as `1:00:00`). Works standalone out of the box, with optional `Sync Stopwatch (TG Timer)` and `Sync Countdown (TG Timer)` settings to sync with the external [TG Timer](https://tgtimer.pages.dev/download) desktop study timer/countdown app over local named pipes.
 - **Color Emoji Support & Redesigned Alerts:** Full color emoji rendering across track titles, notifications, and clipboard previews, alongside redesigned Volume, Notification, Clipboard, Caps/Num Lock, Battery, and Device alerts.
-- **Live Animated Weather:** Displays live condition icons (**Sunny**, **Partly Cloudy**, **Cloudy**, **Rainy**, **Snowy**) with smooth animations and temperature in Celsius or Fahrenheit. Fetches current weather over HTTPS (`https://wttr.in`) in the background when enabled.
+- **Live Animated Weather:** Displays live condition icons (**Sunny**, **Partly Cloudy**, **Cloudy**, **Rainy**, **Snowy**) with smooth animations and temperature in Celsius or Fahrenheit. Enabled by default (`Weather widget`; toggleable anytime in Windhawk Settings or the right-click menu). When enabled, fetches condition and temperature over HTTPS from `https://wttr.in` once at startup and every **15 minutes** (20 s retry on failure; `wttr.in` infers location automatically from your IP address with no explicit data sent or stored).
 - **Pure Black Right-Click Menu & Interactive Seasonal Themes:** Right-click TGIsland anytime for a custom animated dark menu with collapsible section arrows, nested Weather controls (**Show icon only**, **Show temp only** -> **Celsius** / **Fahrenheit**, **Show both**), **Change with Seasons** (pre-selected by default using your PC's country/region and local date), 5 dark themes (**Black**, **Graphite**, **Abyssal Indigo**, **Crimson Velvet**, **Forest Obsidian**), and 4 interactive seasonal themes (**Winter Frost** with realistic cracked glass & frost veins, **Spring Bloom**, **Rainy Monsoon**, **Summer Sun**).
 - **Privacy Indicators & Multi-Monitor Support:** Live pulsing microphone (orange) and camera (green) dots, plus target monitor selection and Follow Mouse mode.
 
@@ -722,7 +722,6 @@ void LoadSettings(bool clearOverrides = false) {
         Wh_SetIntValue(L"W11StyleOverride", -1);
         Wh_SetIntValue(L"ExpandOnHoverOverride", -1);
         Wh_SetIntValue(L"IslandOpacityOverride", -1);
-        Wh_SetIntValue(L"EyeAlwaysOnTop", -1);
         Wh_SetIntValue(L"ShowStopwatchOverride", -1);
         Wh_SetIntValue(L"TgTimerSyncOverride", -1);
         Wh_SetIntValue(L"TgTimerCountdownOverride", -1);
@@ -938,8 +937,11 @@ void LoadSettings(bool clearOverrides = false) {
     }
 
     g_settings = next;
+    static bool s_prevWeatherWake = false;
+    const bool weatherTurnedOn = (next.weather && !s_prevWeatherWake);
+    s_prevWeatherWake = next.weather;
     g_weatherEnabled.store(next.weather);
-    if (next.weather && g_weatherWakeEvent) {
+    if (weatherTurnedOn && g_weatherWakeEvent) {
         SetEvent(g_weatherWakeEvent);
     }
     g_tgTimerSyncEnabled.store(next.tgTimerSync);
@@ -3929,8 +3931,8 @@ struct CustomMenuState {
     float weatherSubAnim = 0.0f;
     bool tempUnitSubOpen = false;
     float tempUnitSubAnim = 0.0f;
-    bool sectionCollapsed[5] = {false, false, false, false, false};
-    float sectionAnim[5] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    bool sectionCollapsed[5] = {true, false, false, false, false};
+    float sectionAnim[5] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     POINT hoverClient = {-1, -1};
     bool hoverInside = false;
     bool lButtonDownInside = false;
@@ -5215,34 +5217,6 @@ class Renderer {
         }
     }
 
-    void DrawSnowCrystal(D2D1_POINT_2F c, float arm, float alpha) {
-        if (alpha <= 0.01f || arm <= 1.0f) return;
-        ComPtr<ID2D1SolidColorBrush> ice, barb;
-        target_->CreateSolidColorBrush(D2D1::ColorF(0.90f, 0.97f, 1.0f, alpha), &ice);
-        target_->CreateSolidColorBrush(D2D1::ColorF(0.84f, 0.95f, 1.0f, alpha * 0.72f), &barb);
-        if (!ice) return;
-        for (int k = 0; k < 6; ++k) {
-            const float a = k * 3.14159265f / 3.0f;
-            const float ca = std::cos(a);
-            const float sa = std::sin(a);
-            D2D1_POINT_2F tip = D2D1::Point2F(c.x + ca * arm, c.y + sa * arm);
-            target_->DrawLine(c, tip, ice.Get(), 0.85f, roundStrokeStyle_.Get());
-            if (barb && arm >= 3.2f) {
-                const float midX = c.x + ca * (arm * 0.58f);
-                const float midY = c.y + sa * (arm * 0.58f);
-                const float bLen = arm * 0.34f;
-                const float a1 = a + 0.72f;
-                const float a2 = a - 0.72f;
-                target_->DrawLine(D2D1::Point2F(midX, midY),
-                                  D2D1::Point2F(midX + std::cos(a1) * bLen, midY + std::sin(a1) * bLen),
-                                  barb.Get(), 0.7f, roundStrokeStyle_.Get());
-                target_->DrawLine(D2D1::Point2F(midX, midY),
-                                  D2D1::Point2F(midX + std::cos(a2) * bLen, midY + std::sin(a2) * bLen),
-                                  barb.Get(), 0.7f, roundStrokeStyle_.Get());
-            }
-        }
-    }
-
     void DrawSeasonalEffects(D2D1_RECT_F rect, float radius, const Settings& settings, double now) {
         const int theme = settings.activeThemeIndex;
         if (theme < 5 || theme > 8) return;
@@ -5261,19 +5235,18 @@ class Renderer {
         target_->PushLayer(D2D1::LayerParameters(rect, mask.Get()), layer.Get());
 
         if (theme == 5) {
-            // Winter Frost: realistic frosted glass sheen, feathered radial ice haze, icy rim glow & fern crystals.
+            // Winter Frost: Antigravity-style corner frost rime, dense micro-stipple powder & criss-crossing ice cracks.
             const float frost = std::clamp(g_winterFrostAmount, 0.0f, 1.0f);
             if (frost > 0.01f) {
                 const float retreat = (1.0f - frost) * 28.0f * settings.sizeScale;
-                const float cy = (rect.top + rect.bottom) * 0.5f;
-                const float edgeW = std::min(w * 0.32f, 68.0f * settings.sizeScale) * (0.35f + 0.65f * frost);
+                const float edgeW = std::min(w * 0.34f, 84.0f * settings.sizeScale) * (0.35f + 0.65f * frost);
 
-                // 1. Subtle frosted-glass diagonal sheen across the pill
+                // 1. Subtle frosted-glass diagonal sheen
                 ComPtr<ID2D1GradientStopCollection> sheenStops;
                 D2D1_GRADIENT_STOP sStops[3] = {
-                    {0.00f, D2D1::ColorF(0.86f, 0.95f, 1.00f, 0.11f * frost * settingsOpacity_)},
-                    {0.50f, D2D1::ColorF(0.70f, 0.88f, 0.99f, 0.03f * frost * settingsOpacity_)},
-                    {1.00f, D2D1::ColorF(0.85f, 0.95f, 1.00f, 0.09f * frost * settingsOpacity_)},
+                    {0.00f, D2D1::ColorF(0.84f, 0.92f, 1.00f, 0.06f * frost * settingsOpacity_)},
+                    {0.50f, D2D1::ColorF(0.70f, 0.85f, 0.98f, 0.01f * frost * settingsOpacity_)},
+                    {1.00f, D2D1::ColorF(0.86f, 0.94f, 1.00f, 0.08f * frost * settingsOpacity_)},
                 };
                 if (SUCCEEDED(target_->CreateGradientStopCollection(sStops, 3, &sheenStops)) && sheenStops) {
                     ComPtr<ID2D1LinearGradientBrush> sheenBrush;
@@ -5285,13 +5258,13 @@ class Renderer {
                     }
                 }
 
-                // 2. Feathered radial frost condensation along left & right edges & corners (no harsh ovals)
+                // 2. Soft corner frost condensation blooms (heavier in corners, clear in center)
                 auto DrawFrostHaze = [&](D2D1_POINT_2F center, float rx, float ry, float peakAlpha) {
                     ComPtr<ID2D1GradientStopCollection> stops;
                     D2D1_GRADIENT_STOP g[3] = {
-                        {0.00f, D2D1::ColorF(0.92f, 0.98f, 1.00f, peakAlpha * frost * settingsOpacity_)},
-                        {0.48f, D2D1::ColorF(0.76f, 0.92f, 1.00f, peakAlpha * 0.45f * frost * settingsOpacity_)},
-                        {1.00f, D2D1::ColorF(0.70f, 0.88f, 0.99f, 0.0f)},
+                        {0.00f, D2D1::ColorF(0.90f, 0.96f, 1.00f, peakAlpha * frost * settingsOpacity_)},
+                        {0.45f, D2D1::ColorF(0.76f, 0.89f, 0.99f, peakAlpha * 0.42f * frost * settingsOpacity_)},
+                        {1.00f, D2D1::ColorF(0.70f, 0.85f, 0.98f, 0.0f)},
                     };
                     if (SUCCEEDED(target_->CreateGradientStopCollection(g, 3, &stops)) && stops) {
                         ComPtr<ID2D1RadialGradientBrush> rBrush;
@@ -5303,105 +5276,133 @@ class Renderer {
                     }
                 };
 
-                DrawFrostHaze(D2D1::Point2F(rect.left - retreat + 2.0f, cy), edgeW * 1.15f, h * 0.92f, 0.30f);
-                DrawFrostHaze(D2D1::Point2F(rect.right + retreat - 2.0f, cy), edgeW * 1.15f, h * 0.92f, 0.30f);
-                DrawFrostHaze(D2D1::Point2F(rect.left + 8.0f * settings.sizeScale - retreat, rect.top + h * 0.14f),
-                              edgeW * 0.80f, h * 0.55f, 0.24f);
-                DrawFrostHaze(D2D1::Point2F(rect.right - 8.0f * settings.sizeScale + retreat, rect.bottom - h * 0.14f),
-                              edgeW * 0.80f, h * 0.55f, 0.24f);
+                DrawFrostHaze(D2D1::Point2F(rect.right - 4.0f + retreat, rect.top + 4.0f),
+                              edgeW * 1.25f, h * 0.88f, 0.28f);
+                DrawFrostHaze(D2D1::Point2F(rect.left + 4.0f - retreat, rect.bottom - 4.0f),
+                              edgeW * 1.20f, h * 0.85f, 0.25f);
+                DrawFrostHaze(D2D1::Point2F(rect.right - 6.0f + retreat, rect.bottom - 6.0f),
+                              edgeW * 1.05f, h * 0.72f, 0.20f);
+                DrawFrostHaze(D2D1::Point2F(rect.left + 6.0f - retreat, rect.top + 6.0f),
+                              edgeW * 0.80f, h * 0.58f, 0.14f);
 
-                // 3. Delicate frosted micro-grain sparkles near the rim (crystalline ice texture)
-                ComPtr<ID2D1SolidColorBrush> speckBrush;
-                target_->CreateSolidColorBrush(D2D1::ColorF(0.95f, 0.99f, 1.0f, 0.28f * frost * settingsOpacity_), &speckBrush);
-                if (speckBrush) {
-                    struct FrostSpeck { float nx; float ny; float r; float a; bool rightSide; };
-                    static constexpr FrostSpeck kSpecks[] = {
-                        {0.05f, 0.24f, 1.1f, 0.32f, false}, {0.11f, 0.68f, 0.9f, 0.25f, false},
-                        {0.16f, 0.34f, 1.3f, 0.22f, false}, {0.08f, 0.52f, 0.8f, 0.34f, false},
-                        {0.21f, 0.78f, 1.0f, 0.18f, false}, {0.14f, 0.18f, 0.85f, 0.24f, false},
-                        {0.05f, 0.74f, 1.1f, 0.30f, true},  {0.11f, 0.30f, 0.9f, 0.24f, true},
-                        {0.16f, 0.64f, 1.2f, 0.20f, true},  {0.08f, 0.46f, 0.8f, 0.32f, true},
-                        {0.20f, 0.22f, 0.95f, 0.18f, true}, {0.13f, 0.82f, 0.85f, 0.22f, true},
-                    };
-                    for (const auto& sp : kSpecks) {
-                        const float sx = sp.rightSide
-                            ? (rect.right - std::min(w * sp.nx, edgeW * 0.82f) + retreat)
-                            : (rect.left + std::min(w * sp.nx, edgeW * 0.82f) - retreat);
-                        const float sy = rect.top + h * sp.ny;
-                        speckBrush->SetOpacity(sp.a * frost * settingsOpacity_);
-                        target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(sx, sy),
-                                                           sp.r * settings.sizeScale, sp.r * settings.sizeScale),
-                                             speckBrush.Get());
+                // Deterministic fast PRNG for crisp organic frost powder & intersecting ice cracks
+                uint32_t rng = 0x9E3779B9u;
+                auto NextF = [&]() -> float {
+                    rng ^= rng << 13;
+                    rng ^= rng >> 17;
+                    rng ^= rng << 5;
+                    return static_cast<float>(rng & 0x00FFFFFFu) / 16777216.0f;
+                };
+
+                // 3. Dense fine frost grain powder concentrated along corners & rims (fades inward)
+                ComPtr<ID2D1SolidColorBrush> dustBrush;
+                target_->CreateSolidColorBrush(D2D1::ColorF(0.93f, 0.97f, 1.0f, 0.3f), &dustBrush);
+                if (dustBrush) {
+                    const float zoneW = std::min(w * 0.44f, 118.0f * settings.sizeScale);
+                    for (int i = 0; i < 210; ++i) {
+                        const int corner = i % 4; // 0: TR heavy, 1: BL heavy, 2: BR med, 3: TL light
+                        if (corner == 3 && (i % 8) != 3) continue;
+                        const float d = NextF() * NextF(); // clustered tightly near corner/edge
+                        const float spreadX = d * zoneW;
+                        const float spreadY = (NextF() * NextF()) * h * 0.95f;
+                        float px = rect.left;
+                        float py = rect.top;
+                        if (corner == 0) {
+                            px = rect.right - spreadX + retreat;
+                            py = rect.top + spreadY;
+                        } else if (corner == 1) {
+                            px = rect.left + spreadX - retreat;
+                            py = rect.bottom - spreadY;
+                        } else if (corner == 2) {
+                            px = rect.right - spreadX * 0.85f + retreat;
+                            py = rect.bottom - spreadY * 0.80f;
+                        } else {
+                            px = rect.left + spreadX * 0.65f - retreat;
+                            py = rect.top + spreadY * 0.65f;
+                        }
+                        const float falloff = std::clamp(1.0f - (spreadX / std::max(1.0f, zoneW)), 0.08f, 1.0f);
+                        const float pr = (0.45f + NextF() * 0.72f) * settings.sizeScale;
+                        const float pa = (0.08f + NextF() * 0.42f) * falloff * frost * settingsOpacity_;
+                        dustBrush->SetOpacity(pa);
+                        target_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(px, py), pr, pr), dustBrush.Get());
                     }
                 }
 
-                // 4. Jagged branching ice fracture cracks creeping inward from edges (super realistic cracked frost)
-                auto DrawIceCrack = [&](const std::vector<D2D1_POINT_2F>& pts, float strokeW, float baseAlpha) {
-                    if (pts.size() < 2) return;
-                    ComPtr<ID2D1SolidColorBrush> grooveBrush, crackBrush;
-                    target_->CreateSolidColorBrush(
-                        D2D1::ColorF(0.01f, 0.04f, 0.09f, baseAlpha * 0.55f * frost * settingsOpacity_), &grooveBrush);
-                    target_->CreateSolidColorBrush(
-                        D2D1::ColorF(0.92f, 0.98f, 1.00f, baseAlpha * frost * settingsOpacity_), &crackBrush);
-                    for (size_t i = 0; i + 1 < pts.size(); ++i) {
-                        if (grooveBrush) {
-                            target_->DrawLine(D2D1::Point2F(pts[i].x + 0.55f, pts[i].y + 0.65f),
-                                              D2D1::Point2F(pts[i + 1].x + 0.55f, pts[i + 1].y + 0.65f),
-                                              grooveBrush.Get(), strokeW + 0.45f, roundStrokeStyle_.Get());
+                // 4. Intersecting crystalline ice-crack shards (criss-crossing straight glass fractures from rims/corners)
+                ComPtr<ID2D1SolidColorBrush> shardBrush;
+                target_->CreateSolidColorBrush(D2D1::ColorF(0.92f, 0.97f, 1.0f, 0.35f), &shardBrush);
+                if (shardBrush) {
+                    const float maxLen = std::min(h * 0.85f, 34.0f * settings.sizeScale) * (0.35f + 0.65f * frost);
+                    const float rimSpread = std::min(w * 0.36f, 92.0f * settings.sizeScale);
+                    for (int i = 0; i < 42; ++i) {
+                        const int zone = i % 3; // 0: top-right & upper rim, 1: bottom-left & lower rim, 2: bottom-right
+                        float sx = 0.0f, sy = 0.0f, ang = 0.0f;
+                        const float u = NextF() * NextF();
+                        if (zone == 0) {
+                            // Top-right corner & top-right edge shooting down-left & down-right across each other
+                            if (NextF() < 0.65f) {
+                                sx = rect.right - u * rimSpread + retreat;
+                                sy = rect.top + NextF() * 3.0f;
+                                ang = 1.15f + (NextF() - 0.5f) * 1.15f; // down-left/down-right crossing fan
+                            } else {
+                                sx = rect.right + 1.0f + retreat;
+                                sy = rect.top + u * h * 0.85f;
+                                ang = 2.65f + (NextF() - 0.5f) * 1.05f; // inward-left criss-cross
+                            }
+                        } else if (zone == 1) {
+                            // Bottom-left corner & bottom-left edge shooting up-right & up-left crossing each other
+                            if (NextF() < 0.65f) {
+                                sx = rect.left + u * rimSpread - retreat;
+                                sy = rect.bottom - NextF() * 3.0f;
+                                ang = -1.15f + (NextF() - 0.5f) * 1.15f;
+                            } else {
+                                sx = rect.left - 1.0f - retreat;
+                                sy = rect.bottom - u * h * 0.85f;
+                                ang = -0.50f + (NextF() - 0.5f) * 1.05f;
+                            }
+                        } else {
+                            // Bottom-right accent fractures
+                            sx = rect.right - u * rimSpread * 0.72f + retreat;
+                            sy = rect.bottom - NextF() * 2.5f;
+                            ang = -1.95f + (NextF() - 0.5f) * 1.10f;
                         }
-                        if (crackBrush) {
-                            target_->DrawLine(pts[i], pts[i + 1], crackBrush.Get(), strokeW, roundStrokeStyle_.Get());
-                        }
+                        const float len = maxLen * (0.38f + NextF() * 0.75f) * (1.0f - 0.45f * u);
+                        const float ex = sx + std::cos(ang) * len;
+                        const float ey = sy + std::sin(ang) * len;
+                        const float midT = 0.45f + NextF() * 0.25f;
+                        const float bend = (NextF() - 0.5f) * 3.2f * settings.sizeScale;
+                        const float mx = sx + (ex - sx) * midT - std::sin(ang) * bend;
+                        const float my = sy + (ey - sy) * midT + std::cos(ang) * bend;
+
+                        const float sa = (0.14f + NextF() * 0.36f) * (1.0f - 0.55f * u) * frost * settingsOpacity_;
+                        const float sw = (0.45f + NextF() * 0.42f) * settings.sizeScale;
+                        shardBrush->SetOpacity(sa);
+                        target_->DrawLine(D2D1::Point2F(sx, sy), D2D1::Point2F(mx, my),
+                                          shardBrush.Get(), sw, roundStrokeStyle_.Get());
+                        shardBrush->SetOpacity(sa * 0.65f);
+                        target_->DrawLine(D2D1::Point2F(mx, my), D2D1::Point2F(ex, ey),
+                                          shardBrush.Get(), sw * 0.82f, roundStrokeStyle_.Get());
                     }
-                };
-                const float crackReach = std::min(w * 0.30f, 64.0f * settings.sizeScale) * (0.40f + 0.60f * frost);
-                auto LP = [&](float nx, float ny) -> D2D1_POINT_2F {
-                    return D2D1::Point2F(rect.left + nx * crackReach - retreat, rect.top + ny * h);
-                };
-                auto RP = [&](float nx, float ny) -> D2D1_POINT_2F {
-                    return D2D1::Point2F(rect.right - nx * crackReach + retreat, rect.top + ny * h);
-                };
-                // Left corner & rim ice fracture veins + angular sub-cracks
-                DrawIceCrack({LP(0.00f, 0.22f), LP(0.18f, 0.31f), LP(0.36f, 0.26f), LP(0.58f, 0.40f), LP(0.76f, 0.36f)}, 0.85f, 0.58f);
-                DrawIceCrack({LP(0.18f, 0.31f), LP(0.28f, 0.14f), LP(0.45f, 0.08f)}, 0.55f, 0.46f);
-                DrawIceCrack({LP(0.36f, 0.26f), LP(0.48f, 0.48f), LP(0.66f, 0.56f)}, 0.55f, 0.42f);
-                DrawIceCrack({LP(0.02f, 0.72f), LP(0.22f, 0.64f), LP(0.42f, 0.74f), LP(0.68f, 0.67f), LP(0.84f, 0.78f)}, 0.80f, 0.54f);
-                DrawIceCrack({LP(0.22f, 0.64f), LP(0.31f, 0.86f)}, 0.55f, 0.42f);
-                DrawIceCrack({LP(0.42f, 0.74f), LP(0.55f, 0.58f)}, 0.50f, 0.36f);
-                // Right corner & rim ice fracture veins + angular sub-cracks
-                DrawIceCrack({RP(0.00f, 0.26f), RP(0.20f, 0.36f), RP(0.40f, 0.29f), RP(0.62f, 0.42f), RP(0.80f, 0.37f)}, 0.85f, 0.58f);
-                DrawIceCrack({RP(0.20f, 0.36f), RP(0.30f, 0.16f), RP(0.46f, 0.10f)}, 0.55f, 0.46f);
-                DrawIceCrack({RP(0.40f, 0.29f), RP(0.52f, 0.52f), RP(0.70f, 0.60f)}, 0.55f, 0.42f);
-                DrawIceCrack({RP(0.02f, 0.76f), RP(0.24f, 0.66f), RP(0.44f, 0.76f), RP(0.70f, 0.69f)}, 0.80f, 0.54f);
-                DrawIceCrack({RP(0.24f, 0.66f), RP(0.34f, 0.88f)}, 0.55f, 0.42f);
+                }
 
-                // 5. Feathered 6-arm snow/ice crystals tucked near the frosted corners
-                const float crystalAlpha = 0.40f * frost * settingsOpacity_;
-                DrawSnowCrystal(D2D1::Point2F(rect.left + 13.0f * settings.sizeScale - retreat, cy - h * 0.20f),
-                                4.6f * settings.sizeScale, crystalAlpha);
-                DrawSnowCrystal(D2D1::Point2F(rect.right - 13.0f * settings.sizeScale + retreat, cy + h * 0.20f),
-                                4.6f * settings.sizeScale, crystalAlpha);
-                DrawSnowCrystal(D2D1::Point2F(rect.left + 23.0f * settings.sizeScale - retreat, cy + h * 0.24f),
-                                3.3f * settings.sizeScale, crystalAlpha * 0.72f);
-
-                // 6. Crisp translucent frosted-glass rim specular highlight (like frosted glass edge)
+                // 5. Crisp translucent frosted-glass rim specular highlight (brighter on frosted corners)
                 ComPtr<ID2D1GradientStopCollection> rimStops;
                 D2D1_GRADIENT_STOP rStops[3] = {
-                    {0.00f, D2D1::ColorF(0.94f, 0.99f, 1.00f, 0.38f * frost * settingsOpacity_)},
-                    {0.50f, D2D1::ColorF(0.75f, 0.91f, 1.00f, 0.14f * frost * settingsOpacity_)},
-                    {1.00f, D2D1::ColorF(0.92f, 0.98f, 1.00f, 0.32f * frost * settingsOpacity_)},
+                    {0.00f, D2D1::ColorF(0.92f, 0.97f, 1.00f, 0.32f * frost * settingsOpacity_)},
+                    {0.50f, D2D1::ColorF(0.75f, 0.90f, 1.00f, 0.14f * frost * settingsOpacity_)},
+                    {1.00f, D2D1::ColorF(0.95f, 0.99f, 1.00f, 0.46f * frost * settingsOpacity_)},
                 };
                 if (SUCCEEDED(target_->CreateGradientStopCollection(rStops, 3, &rimStops)) && rimStops) {
                     ComPtr<ID2D1LinearGradientBrush> rimBrush;
                     if (SUCCEEDED(target_->CreateLinearGradientBrush(
-                            D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.top),
-                                                                D2D1::Point2F(rect.right, rect.bottom)),
+                            D2D1::LinearGradientBrushProperties(D2D1::Point2F(rect.left, rect.bottom),
+                                                                D2D1::Point2F(rect.right, rect.top)),
                             rimStops.Get(), &rimBrush)) && rimBrush) {
                         target_->DrawRoundedRectangle(
-                            D2D1::RoundedRect(D2D1::RectF(rect.left + 0.9f, rect.top + 0.9f,
-                                                          rect.right - 0.9f, rect.bottom - 0.9f),
-                                              std::max(1.0f, radius - 0.9f), std::max(1.0f, radius - 0.9f)),
-                            rimBrush.Get(), 1.2f);
+                            D2D1::RoundedRect(D2D1::RectF(rect.left + 0.8f, rect.top + 0.8f,
+                                                          rect.right - 0.8f, rect.bottom - 0.8f),
+                                              std::max(1.0f, radius - 0.8f), std::max(1.0f, radius - 0.8f)),
+                            rimBrush.Get(), 1.15f);
                     }
                 }
             }
@@ -8201,6 +8202,16 @@ DWORD WINAPI RenderThreadProc(void*) {
         menuRenderer.Initialize(menuHwnd);
     }
 
+    HWINEVENTHOOK desktopHook = SetWinEventHook(
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, nullptr,
+        [](HWINEVENTHOOK, DWORD, HWND eventHwnd, LONG idObject, LONG idChild, DWORD, DWORD) {
+            if (idObject == OBJID_WINDOW && idChild == CHILDID_SELF &&
+                eventHwnd != g_hwnd && eventHwnd != g_menu.hwnd) {
+                g_desktopCheckNeeded.store(true);
+            }
+        },
+        0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+
     SpringValue widthSpring;
     SpringValue heightSpring;
     SpringValue nudgeSpring;
@@ -8518,7 +8529,7 @@ DWORD WINAPI RenderThreadProc(void*) {
         if (!curAlwaysOnTop && !g_eyePendingDesktopHide.load()) {
             if (s_prevAlwaysOnTop || g_desktopCheckNeeded.exchange(false) || now >= s_nextDesktopCheck) {
                 s_cachedDesktopVisible = IsDesktopVisibleOnTargetMonitor(hwnd);
-                s_nextDesktopCheck = now + 0.032;
+                s_nextDesktopCheck = now + 0.35;
             }
             desktopHiddenNow = !s_cachedDesktopVisible;
         }
@@ -8540,7 +8551,7 @@ DWORD WINAPI RenderThreadProc(void*) {
             if (IsWindowVisible(hwnd)) {
                 ShowWindow(hwnd, SW_HIDE);
             }
-            WaitForSingleObject(g_stopEvent, 16);
+            MsgWaitForMultipleObjectsEx(1, &g_stopEvent, 120, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             continue;
         } else if (prevHidden) {
             g_layoutDirty = true;
@@ -8719,11 +8730,21 @@ DWORD WINAPI RenderThreadProc(void*) {
                 timerHash = timerHash * 1315423911ULL + static_cast<unsigned long long>(t.seconds);
             }
         }
-        const bool weatherAnimating =
+        static double s_nextIdleWeatherRender = 0.0;
+        const bool weatherActiveVisible =
             g_settings.weather &&
             (g_settings.weatherDisplay != WeatherDisplayMode::TempOnly) &&
             (primary.kind == IslandKind::Idle || secondary) &&
             !isHidden;
+        bool weatherAnimating = false;
+        if (weatherActiveVisible) {
+            if (hover || isHoverExpanded || pinned || g_menu.open) {
+                weatherAnimating = true;
+            } else if (now >= s_nextIdleWeatherRender) {
+                s_nextIdleWeatherRender = now + 0.16; // ~6 fps subtle animation when idle
+                weatherAnimating = true;
+            }
+        }
         if ((timerHash != previousStopwatchSecond || seasonalAnimating || weatherAnimating) &&
             (primary.kind == IslandKind::Idle || primary.kind == IslandKind::Media || secondary ||
              (g_settings.activeThemeIndex >= 5 && widthSpring.value >= 2.0f))) needsRender = true;
@@ -8840,6 +8861,11 @@ DWORD WINAPI RenderThreadProc(void*) {
         }
 
         WaitForSingleObject(g_stopEvent, 16);
+    }
+
+    if (desktopHook) {
+        UnhookWinEvent(desktopHook);
+        desktopHook = nullptr;
     }
 
     CloseCustomContextMenu();
