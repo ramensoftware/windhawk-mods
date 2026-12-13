@@ -143,6 +143,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f2551eb282b0f3a400f8a0dee05238cc82ac93ad/mods/alembiq-weather-desktop-overlay.wh.cpp"
       }
     },
+    "always-on-top-for-windows": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797161155820,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797161155820,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Tejash",
+        "compilerOptions": "-luser32",
+        "description": "A Linux-like Always on Top option in the window right-click and Alt+Space menu to pin any window on Windows 10 & 11. Keeps TGIsland above pinned windows when TGIsland is in Always on Top mode.",
+        "github": "https://github.com/Tejash2649",
+        "include": [
+          "*"
+        ],
+        "license": "Apache-2.0",
+        "name": "Always on top for Windows",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8684",
+      "source": {
+        "sha256": "9092a95f3ddb730a8ce5f78bc8395d425d68857dc4856bf148ed198df29ded1d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/044ff09433e7381bf2b4d2cff9a4df223ee1b622/mods/always-on-top-for-windows.wh.cpp"
+      }
+    },
     "anima-windhawk-engine": {
       "details": {
         "defaultSorting": 0,
@@ -1150,7 +1179,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796980087594,
+        "updated": 1797161155820,
         "users": 3
       },
       "metadata": {
@@ -1166,12 +1195,12 @@
         ],
         "license": "MIT",
         "name": "File Explorer Navigation Pane Customizer",
-        "version": "1.33"
+        "version": "1.34"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7702",
       "source": {
-        "sha256": "ee82d380327f48c2ca9025096b70678ccad36cc34e56d9bcf6e105743be468a9",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/203c6fa5e5719e4b6bdce99e2a24cebf89aae1c9/mods/explorer-navigation-pane-filter.wh.cpp"
+        "sha256": "3d010e2de46970022835165bdf6e069ddb4afae78d24ee8f2ebb734c7a3bf6f6",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7339daed04745547c22a3883e63f19508d084a3f/mods/explorer-navigation-pane-filter.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
@@ -1691,6 +1720,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/28a4a815a1a2657c3bcf5bd93b49d2fb81b64a3c/mods/modern-pill-run-dialog.wh.cpp"
       }
     },
+    "modernize-legacy-cursors": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797161155820,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797161155820,
+        "users": 0
+      },
+      "metadata": {
+        "author": "alkali210",
+        "compilerOptions": "-lgdi32",
+        "description": "Use your pointer scheme for legacy cursors such as OLE drag, supports custom mappings",
+        "github": "https://github.com/alkali210",
+        "include": [
+          "*"
+        ],
+        "name": "Modernize Legacy Cursors",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8692",
+      "source": {
+        "sha256": "f41532f7ec1d347ffe2e8c3f908c31f68e01681bbbf9074d544207eda23351e3",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c033d2cefbdc8026bfa43cab98c50fdab7191ed/mods/modernize-legacy-cursors.wh.cpp"
+      }
+    },
     "monochrome-tray-icons": {
       "details": {
         "defaultSorting": 36,
@@ -2032,7 +2089,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797098846048,
+        "updated": 1797161155820,
         "users": 2
       },
       "metadata": {
@@ -2047,8 +2104,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8426",
       "source": {
-        "sha256": "e550762b36f2abf1b9c17e9e955c664883a31f933f8bffeb1a69a94f86c00e4c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/05e514c0b51921425f60516acffb989c6a20c580/mods/remove-hide-folders-button-from-save-dialog.wh.cpp"
+        "sha256": "f5977bc5dd966d6c57429a1c6a1fda34c04ac352ee54a1dc06ed9e50a7eb308e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/735f5d2a8fb7c21e89b2eeafe39e6154995baec6/mods/remove-hide-folders-button-from-save-dialog.wh.cpp"
       }
     },
     "ryjs-launchpad": {
@@ -2754,12 +2811,12 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796814528598,
+        "updated": 1797161155820,
         "users": 0
       },
       "metadata": {
         "author": "Tejash",
-        "compilerOptions": "-lole32 -loleaut32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lpdh",
+        "compilerOptions": "-lole32 -loleaut32 -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lpdh -lwinhttp",
         "description": "TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.",
         "github": "https://github.com/Tejash2649",
         "include": [
@@ -2771,8 +2828,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8448",
       "source": {
-        "sha256": "006c338411b8e1624a9fcc25889a4d5c3f2d40e2870351a26cb0eae91cd33335",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e6345219b4647d1a4890d3a1f2bae4e82b0d070a/mods/tgisland-dynamic-island.wh.cpp"
+        "sha256": "8d7e03b51e9165f0af119a8b4ae1dad3d68ffc4b40066d8ea4019ca69782ee48",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/344ebc1cc4b39fee833ad32f5e97bc72e25f9ecd/mods/tgisland-dynamic-island.wh.cpp"
       }
     },
     "three-zones-taskbar": {
