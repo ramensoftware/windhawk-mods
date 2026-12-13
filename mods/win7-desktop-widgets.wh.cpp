@@ -44,6 +44,7 @@ A faithful, lightweight, and modern recreation of the beloved Windows 7 desktop 
   - 6 classic pastel paper colors (Yellow, Blue, Green, Pink, Purple, White) and toggleable **Segoe Print** / **Segoe UI** font.
   - Direct inline typing right on the note, classic `+` / `×` header controls to add/remove notes, and free bottom-right corner resizing.
   - Enable or hide directly in Windhawk mod settings (**Show Sticky Notes Widget**).
+  - Looking for advanced note features like checklists or clickable links? Check out the dedicated [Easy Notes](https://windhawk.net/mods/desktop-sticky-notes) mod in the Windhawk catalog.
 
 ---
 
@@ -59,7 +60,7 @@ A faithful, lightweight, and modern recreation of the beloved Windows 7 desktop 
 
 - 🖥️ **Per-Monitor High-DPI & Per-User Isolation**:
   - Scales cleanly across mixed DPI environments (100%, 125%, 150%, 200%+) and supports dragging across multiple monitors.
-  - Stores widget positions, appearance, and sticky notes per Windows user account (SID-isolated).
+  - Separates widget layouts and sticky notes per Windows user account (by SID); note text is stored unencrypted in Windhawk's shared mod storage, so avoid keeping passwords or sensitive secrets in notes.
 
 - 🚀 **Lightweight & High Performance**:
   - Runs in a dedicated, isolated Windhawk tool process — zero bloat and no heavy web frameworks (Electron/Chromium).
@@ -211,6 +212,7 @@ namespace {
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT_PTR kCpuPollTimer = 2;
 constexpr UINT_PTR kCpuAnimTimer = 3;
+constexpr UINT_PTR kNoteAutosaveTimer = 4;
 constexpr UINT kSettingsChangedMessage = WM_APP + 1;
 constexpr wchar_t kClockClassName[] = L"WindhawkWin7ClockWidget";
 constexpr wchar_t kCalendarClassName[] = L"WindhawkWin7CalendarWidget";
@@ -459,6 +461,10 @@ RectF GetNoteScreenBodyRect(int idx);
 void ClampNoteToVirtualScreen(int idx, bool duringDrag = false);
 void UpdateNoteScale(int idx);
 void CreateDefaultStickyNoteIfEmpty();
+void SaveWidgetStateToStorage();
+void SaveStickyNotesToStorage();
+void SaveStickyNoteTextOnly(int idx);
+bool CommitStickyNoteEditorText();
 void SaveStateToStorage();
 void OpenClockOptionsDialog();
 void ToggleCpuMeterExpanded();
@@ -1161,7 +1167,7 @@ std::wstring UnescapeNoteText(const wchar_t* escaped) {
     return out;
 }
 
-void SaveStateToStorage() {
+void SaveWidgetStateToStorage() {
     InitUserSidPrefix();
 
     wchar_t buf[128];
@@ -1184,6 +1190,10 @@ void SaveStateToStorage() {
     SetUserIntValue(L"clockTopmost", g_widgetTopmost[WidgetClock] ? 1 : 0);
     SetUserIntValue(L"calendarTopmost", g_widgetTopmost[WidgetCalendar] ? 1 : 0);
     SetUserIntValue(L"cpuTopmost", g_widgetTopmost[WidgetCpuMeter] ? 1 : 0);
+}
+
+void SaveStickyNotesToStorage() {
+    InitUserSidPrefix();
 
     int noteCount = 0;
     for (int i = 0; i < kMaxStickyNotes; ++i) {
@@ -1212,6 +1222,25 @@ void SaveStateToStorage() {
         swprintf_s(keyName, L"note%d_text", k);
         Wh_DeleteValue(MakeUserKey(keyName).c_str());
     }
+}
+
+void SaveStickyNoteTextOnly(int idx) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return;
+    InitUserSidPrefix();
+
+    int saveSlot = 0;
+    for (int i = 0; i < idx; ++i) {
+        if (g_notes[i].active) ++saveSlot;
+    }
+    wchar_t keyName[64];
+    swprintf_s(keyName, L"note%d_text", saveSlot);
+    std::wstring esc = EscapeNoteText(g_notes[idx].text);
+    SetUserStringValue(keyName, esc.c_str());
+}
+
+void SaveStateToStorage() {
+    SaveWidgetStateToStorage();
+    SaveStickyNotesToStorage();
 
     if (!g_userSidPrefix.empty()) {
         Wh_SetIntValue(MakeUserKey(L"sidMigrated").c_str(), 1);
@@ -4401,34 +4430,48 @@ void RenderAllStickyNotes() {
 LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
                                       UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
 
+bool CommitStickyNoteEditorText() {
+    int idx = g_editingNoteIdx;
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active ||
+        !g_noteEditCtrl || !IsWindow(g_noteEditCtrl)) {
+        return false;
+    }
+    int len = GetWindowTextLengthW(g_noteEditCtrl);
+    std::wstring raw;
+    if (len > 0) {
+        std::vector<wchar_t> buf(static_cast<size_t>(len) + 1);
+        GetWindowTextW(g_noteEditCtrl, buf.data(), len + 1);
+        raw = buf.data();
+    }
+    // Normalize CRLF -> LF for consistent GDI+ drawing & compact storage
+    std::wstring clean;
+    clean.reserve(raw.size());
+    for (size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == L'\r') {
+            if (i + 1 < raw.size() && raw[i + 1] == L'\n') ++i;
+            clean.push_back(L'\n');
+        } else {
+            clean.push_back(raw[i]);
+        }
+    }
+    if (g_notes[idx].text == clean) {
+        return false;
+    }
+    g_notes[idx].text = std::move(clean);
+    return true;
+}
+
 void CloseStickyNoteEditor(bool saveChanges) {
     int idx = g_editingNoteIdx;
     if (idx < 0) return;
-    g_editingNoteIdx = -1;
 
-    if (saveChanges && idx < kMaxStickyNotes && g_notes[idx].active &&
-        g_noteEditCtrl && IsWindow(g_noteEditCtrl)) {
-        int len = GetWindowTextLengthW(g_noteEditCtrl);
-        std::wstring raw;
-        if (len > 0) {
-            std::vector<wchar_t> buf(static_cast<size_t>(len) + 1);
-            GetWindowTextW(g_noteEditCtrl, buf.data(), len + 1);
-            raw = buf.data();
-        }
-        // Normalize CRLF -> LF for consistent GDI+ drawing & compact storage
-        std::wstring clean;
-        clean.reserve(raw.size());
-        for (size_t i = 0; i < raw.size(); ++i) {
-            if (raw[i] == L'\r') {
-                if (i + 1 < raw.size() && raw[i + 1] == L'\n') ++i;
-                clean.push_back(L'\n');
-            } else {
-                clean.push_back(raw[i]);
-            }
-        }
-        g_notes[idx].text = std::move(clean);
-        SaveStateToStorage();
+    if (g_noteEditorHost && IsWindow(g_noteEditorHost)) {
+        KillTimer(g_noteEditorHost, kNoteAutosaveTimer);
     }
+    if (saveChanges && CommitStickyNoteEditorText()) {
+        SaveStickyNoteTextOnly(idx);
+    }
+    g_editingNoteIdx = -1;
 
     if (g_noteEditCtrl && IsWindow(g_noteEditCtrl)) {
         RemoveWindowSubclass(g_noteEditCtrl, NoteEditSubclassProc, 1);
@@ -4503,12 +4546,45 @@ LRESULT CALLBACK NoteEditorHostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 g_noteEditBgBrush ? g_noteEditBgBrush : GetStockObject(WHITE_BRUSH));
         }
 
+        case WM_COMMAND: {
+            if (HIWORD(wParam) == EN_CHANGE &&
+                reinterpret_cast<HWND>(lParam) == g_noteEditCtrl) {
+                SetTimer(hwnd, kNoteAutosaveTimer, 1000, nullptr);
+                return 0;
+            }
+            break;
+        }
+
+        case WM_TIMER: {
+            if (wParam == kNoteAutosaveTimer) {
+                KillTimer(hwnd, kNoteAutosaveTimer);
+                int idx = g_editingNoteIdx;
+                if (CommitStickyNoteEditorText()) {
+                    SaveStickyNoteTextOnly(idx);
+                }
+                return 0;
+            }
+            break;
+        }
+
         case WM_ACTIVATE: {
             if (LOWORD(wParam) == WA_INACTIVE) {
                 CloseStickyNoteEditor(true);
             }
             return 0;
         }
+
+        case WM_QUERYENDSESSION:
+            if (CommitStickyNoteEditorText()) {
+                SaveStickyNoteTextOnly(g_editingNoteIdx);
+            }
+            return TRUE;
+
+        case WM_ENDSESSION:
+            if (wParam && CommitStickyNoteEditorText()) {
+                SaveStickyNoteTextOnly(g_editingNoteIdx);
+            }
+            break;
 
         case WM_CLOSE: {
             CloseStickyNoteEditor(true);
@@ -4669,9 +4745,8 @@ void AddNewStickyNote(int sourceIdx) {
     dst.pos = PointF(src.pos.X + offX, src.pos.Y + offY);
     ClampNoteToVirtualScreen(freeIdx);
 
-    g_showStickyNotes = true;
     SyncStickyNoteWindows();
-    SaveStateToStorage();
+    SaveStickyNotesToStorage();
     RenderAllStickyNotes();
 }
 
@@ -4707,7 +4782,7 @@ void DeleteStickyNote(int idx) {
     g_notes[idx].hwnd = nullptr;
     DestroySurfaceRef(g_notes[idx].surface);
 
-    SaveStateToStorage();
+    SaveStickyNotesToStorage();
     RenderAllStickyNotes();
 }
 
@@ -4775,20 +4850,20 @@ void ShowStickyNoteContextMenu(int idx, POINT screenPt) {
         AddNewStickyNote(idx);
     } else if (cmd >= CmdColorBase && cmd < CmdColorBase + 6) {
         g_notes[idx].colorIndex = cmd - CmdColorBase;
-        SaveStateToStorage();
+        SaveStickyNotesToStorage();
         RenderStickyNote(idx);
     } else if (cmd == CmdFontPrint) {
         g_notes[idx].useSegoeUI = false;
-        SaveStateToStorage();
+        SaveStickyNotesToStorage();
         RenderStickyNote(idx);
     } else if (cmd == CmdFontUI) {
         g_notes[idx].useSegoeUI = true;
-        SaveStateToStorage();
+        SaveStickyNotesToStorage();
         RenderStickyNote(idx);
     } else if (cmd == CmdNoteTopmost) {
         g_notes[idx].alwaysOnTop = !g_notes[idx].alwaysOnTop;
         ApplyWidgetZOrder(hwnd, g_notes[idx].alwaysOnTop);
-        SaveStateToStorage();
+        SaveStickyNotesToStorage();
     } else if (cmd == CmdClearNote) {
         if (!g_notes[idx].text.empty()) {
             int res = MessageBoxW(
@@ -4798,7 +4873,7 @@ void ShowStickyNoteContextMenu(int idx, POINT screenPt) {
                 MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST);
             if (res == IDYES) {
                 g_notes[idx].text.clear();
-                SaveStateToStorage();
+                SaveStickyNoteTextOnly(idx);
                 RenderStickyNote(idx);
             }
             ApplyWidgetZOrder(hwnd, g_notes[idx].alwaysOnTop);
@@ -5001,7 +5076,7 @@ LRESULT CALLBACK StickyNoteWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                 if (wasMoved && idx >= 0 && idx < kMaxStickyNotes) {
                     UpdateNoteScale(idx);
                     ClampNoteToVirtualScreen(idx, false);
-                    SaveStateToStorage();
+                    SaveStickyNotesToStorage();
                     RenderStickyNote(idx);
                 }
             }
@@ -5029,21 +5104,20 @@ LRESULT CALLBACK StickyNoteWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
                 if (wasMoved && idx >= 0 && idx < kMaxStickyNotes) {
                     UpdateNoteScale(idx);
                     ClampNoteToVirtualScreen(idx, false);
-                    SaveStateToStorage();
+                    SaveStickyNotesToStorage();
                     RenderStickyNote(idx);
                 }
             }
             return 0;
         }
 
-        case WM_DISPLAYCHANGE:
         case WM_DPICHANGED: {
-            CloseStickyNoteEditor(true);
-            UpdateEffectiveScale();
-            for (int i = 0; i < kMaxStickyNotes; ++i) {
-                if (g_notes[i].active) ClampNoteToVirtualScreen(i);
+            if (idx >= 0 && idx < kMaxStickyNotes && g_notes[idx].active) {
+                if (g_editingNoteIdx == idx) CloseStickyNoteEditor(true);
+                UpdateNoteScale(idx);
+                ClampNoteToVirtualScreen(idx);
+                RenderStickyNote(idx);
             }
-            RenderAllStickyNotes();
             return 0;
         }
 
@@ -5318,7 +5392,7 @@ void ToggleCpuMeterExpanded() {
     AdjustCpuPosForSizeToggle(g_cpuMeterExpanded);
     UpdateEffectiveScale();
     ClampWidgetToVirtualScreen(WidgetCpuMeter);
-    SaveStateToStorage();
+    SaveWidgetStateToStorage();
     RenderWidget(WidgetCpuMeter);
 }
 
@@ -5682,7 +5756,7 @@ LRESULT CALLBACK OptionsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (selTz >= 0 && selTz < static_cast<int>(ARRAYSIZE(kTimeZones))) {
                     g_clockTzIndex = selTz;
                 }
-                SaveStateToStorage();
+                SaveWidgetStateToStorage();
                 Render();
                 DestroyWindow(hwnd);
                 return 0;
@@ -5848,16 +5922,16 @@ void ShowGadgetContextMenu(HWND hwnd, int widgetId, POINT screenPt) {
         OpenClockOptionsDialog();
     } else if (cmd >= CmdSkinBase && cmd < CmdSkinBase + 8) {
         g_clockSkin = cmd - CmdSkinBase;
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
         RenderWidget(WidgetClock);
     } else if (cmd == CmdSecondHand) {
         g_showSeconds = !g_showSeconds;
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
         RenderWidget(WidgetClock);
     } else if (cmd == CmdToggleCalSize) {
         g_calendarExpanded = !g_calendarExpanded;
         ClampWidgetToVirtualScreen(WidgetCalendar);
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
         RenderWidget(WidgetCalendar);
     } else if (cmd == CmdToggleCpuSize) {
         ToggleCpuMeterExpanded();
@@ -5873,7 +5947,7 @@ void ShowGadgetContextMenu(HWND hwnd, int widgetId, POINT screenPt) {
     } else if (cmd == CmdAlwaysOnTop) {
         g_widgetTopmost[widgetId] = !g_widgetTopmost[widgetId];
         ApplyWidgetZOrder(hwnd, g_widgetTopmost[widgetId]);
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
     }
 }
 
@@ -5984,20 +6058,27 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             return 0;
         }
 
-        case WM_DISPLAYCHANGE:
-        case WM_DPICHANGED: {
-            CloseStickyNoteEditor(true);
-            InvalidateCpuMeterCache();
-            UpdateEffectiveScale();
-            ClampWidgetToVirtualScreen(WidgetClock);
-            ClampWidgetToVirtualScreen(WidgetCalendar);
-            ClampWidgetToVirtualScreen(WidgetCpuMeter);
-            for (int i = 0; i < kMaxStickyNotes; ++i) {
-                if (g_notes[i].active) {
-                    ClampNoteToVirtualScreen(i);
+        case WM_DISPLAYCHANGE: {
+            if (widgetId == WidgetClock) {
+                CloseStickyNoteEditor(true);
+                InvalidateCpuMeterCache();
+                UpdateEffectiveScale();
+                ClampWidgetToVirtualScreen(WidgetClock);
+                ClampWidgetToVirtualScreen(WidgetCalendar);
+                ClampWidgetToVirtualScreen(WidgetCpuMeter);
+                for (int i = 0; i < kMaxStickyNotes; ++i) {
+                    if (g_notes[i].active) ClampNoteToVirtualScreen(i);
                 }
+                Render();
             }
-            Render();
+            return 0;
+        }
+
+        case WM_DPICHANGED: {
+            if (widgetId == WidgetCpuMeter) InvalidateCpuMeterCache();
+            UpdateEffectiveScale();
+            ClampWidgetToVirtualScreen(widgetId);
+            RenderWidget(widgetId);
             return 0;
         }
 
@@ -6065,7 +6146,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 } else if (widgetId == WidgetCalendar) {
                     g_calendarExpanded = !g_calendarExpanded;
                     ClampWidgetToVirtualScreen(WidgetCalendar);
-                    SaveStateToStorage();
+                    SaveWidgetStateToStorage();
                     RenderWidget(WidgetCalendar);
                 } else if (widgetId == WidgetCpuMeter) {
                     ToggleCpuMeterExpanded();
@@ -6211,7 +6292,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 if (wasMoved) {
                     UpdateEffectiveScale();
                     ClampWidgetToVirtualScreen(widgetId, false);
-                    SaveStateToStorage();
+                    SaveWidgetStateToStorage();
                     RenderWidget(widgetId);
                 }
             }
@@ -6233,7 +6314,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 g_calSelectedDay = st.wDay;
                 g_calendarExpanded = !g_calendarExpanded;
                 ClampWidgetToVirtualScreen(WidgetCalendar);
-                SaveStateToStorage();
+                SaveWidgetStateToStorage();
                 RenderWidget(WidgetCalendar);
                 return 0;
             }
@@ -6270,7 +6351,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 if (wasMoved) {
                     UpdateEffectiveScale();
                     ClampWidgetToVirtualScreen(widgetId, false);
-                    SaveStateToStorage();
+                    SaveWidgetStateToStorage();
                     RenderWidget(widgetId);
                 }
             }
@@ -6278,16 +6359,23 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
 
         case WM_QUERYENDSESSION:
-            SaveStateToStorage();
+            if (widgetId == WidgetClock) {
+                CommitStickyNoteEditorText();
+                SaveStateToStorage();
+            }
             return TRUE;
 
         case WM_ENDSESSION:
-            if (wParam) SaveStateToStorage();
+            if (widgetId == WidgetClock && wParam) {
+                CommitStickyNoteEditorText();
+                SaveStateToStorage();
+            }
             break;
 
         case WM_DESTROY:
-            SaveStateToStorage();
             if (widgetId == WidgetClock) {
+                CommitStickyNoteEditorText();
+                SaveStateToStorage();
                 WTSUnRegisterSessionNotification(hwnd);
                 KillTimer(hwnd, kTickTimer);
                 HWND optHwnd = g_optionsHwnd.load();
@@ -6362,7 +6450,6 @@ DWORD WINAPI UiThreadProc(LPVOID) {
 
     WNDCLASSEXW wcNote = {};
     wcNote.cbSize = sizeof(wcNote);
-    wcNote.style = CS_DBLCLKS;
     wcNote.hInstance = instance;
     wcNote.lpfnWndProc = StickyNoteWndProc;
     wcNote.lpszClassName = kStickyNoteClassName;
