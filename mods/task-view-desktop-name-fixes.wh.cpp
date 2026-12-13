@@ -9,7 +9,7 @@
 // @github          https://github.com/GabriielEger
 // @license         GPL-3.0-only
 // @include         explorer.exe
-// @architecture    amd64
+// @architecture    x86-64
 // @compilerOptions -lruntimeobject -lole32 -loleaut32
 // ==/WindhawkMod==
 // SPDX-License-Identifier: GPL-3.0-only
@@ -18,16 +18,18 @@
 /*
 # Better Virtual Desktop Names
 
-![Task View with adaptive desktop names](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/Better%20Virtual%20Desktop%20Names%20Comparison%20%28official%20image%29.png)
-
-*Illustrative comparison based on screenshots, with AI-assisted visual styling. / Comparação ilustrativa baseada em capturas de tela, com tratamento visual assistido por IA.*
-
-
 **Give every virtual desktop a meaningful name — and see more of it in Task View (Win+Tab).**
 
 Organize work, study and personal projects without squeezing their names into tiny labels. This mod
 makes better use of the space Windows already provides and lets you enter longer desktop names by
 default.
+
+
+![Before and after / Antes e depois — illustrative comparison](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/Better%20Virtual%20Desktop%20Names%20Comparison%20%28official%20image%29.png)
+
+Illustrative comparison based on screenshots, with AI-assisted visual presentation; not an unmodified screenshot.
+
+Comparação ilustrativa baseada em capturas de tela, com apresentação visual assistida por IA; não é uma captura sem tratamento.
 
 ## What you get
 
@@ -42,7 +44,7 @@ default.
 
 ## Get started
 
-1. Enable the mod in Windhawk on Windows 11 (x64).
+1. Enable the mod in Windhawk on Windows 11 (x64; ARM64 build is enabled; runtime not yet tested).
 2. Open Task View with **Win+Tab**. If it was already open or the mod is still starting, close and
    reopen it once initialization finishes.
 3. Click a desktop name to rename it. Try names like `Project planning and research` or `Study —
@@ -69,14 +71,17 @@ counting).
 
 ## Good to know
 
-- Designed for native Windows 11 Task View on x64; unsupported builds may leave it inactive. No
-  separate Taskbar Styler installation is needed. Avoid competing styling rules on the same
-  desktop-name controls. CoverTabby's custom desktop gallery is not modified.
+- Designed for native Windows 11 Task View on x64; unsupported builds may leave it inactive.
+- **Related mods:** Task View Customizer changes the broader desktop-list appearance and behavior;
+  this mod focuses on per-name adaptive fitting and rename input. Taskbar Styler can apply fixed
+  styles to the same controls, but cannot express the complete adaptive fitting strategy. CoverTabby
+  provides a different switcher experience; its custom desktop gallery is not modified. Avoid
+  competing rules on the same controls. Compatibility with combinations is not guaranteed.
 - Long names may still be rejected or shortened by Windows when saved. If a name cannot fit legibly,
   it may still show an ellipsis. The full-name tooltip is conditional on the available control and
   settings.
-- Updating from an older local version? Existing saved settings can keep longer names switched off.
-  Enable **Allow longer desktop names** in Settings if desired.
+- Long names accepted and saved by Windows may remain after disabling the mod. Other Windows
+  surfaces may display them truncated.
 - Finish or cancel a long rename before reducing the limit or disabling the mod. Disable to return
   to the native appearance; if it does not fully return, save your work and restart Explorer.
 
@@ -107,7 +112,7 @@ melhor o espaço disponível no Windows e permite digitar nomes mais longos desd
 
 ### Como usar
 
-1. Ative o mod no Windhawk, no Windows 11 (x64).
+1. Ative o mod no Windhawk, no Windows 11 (x64; compilação ARM64 nativa habilitada; runtime ainda não testado).
 2. Abra a Visão de Tarefas com **Win+Tab**. Se já estiver aberta ou o mod ainda estiver
    inicializando, feche e abra novamente após a inicialização.
 3. Clique no nome de uma área de trabalho para renomeá-la. Experimente `Planejamento de projetos e
@@ -135,12 +140,17 @@ reduzido. A maioria dos caracteres ocupa uma posição; alguns, como emojis, ocu
 ### Informações úteis
 
 - Feito para a Visão de Tarefas nativa do Windows 11 x64; builds incompatíveis podem manter o mod
-  inativo. Não depende do Taskbar Styler. Evite regras concorrentes nos mesmos nomes. A galeria
-  personalizada do CoverTabby não é modificada.
+  inativo.
+- **Mods relacionados:** Task View Customizer personaliza a aparência e o comportamento geral da
+  lista de áreas de trabalho; este mod se concentra no ajuste adaptativo de cada nome e na entrada
+  de renomeação. Taskbar Styler permite estilos fixos nos mesmos controles, mas não expressa toda
+  a estratégia de ajuste adaptativo. CoverTabby oferece outra experiência de alternância; sua galeria
+  personalizada não é modificada. Evite regras concorrentes nos mesmos controles. A compatibilidade
+  entre combinações não é garantida.
 - O Windows ainda pode rejeitar ou encurtar um nome ao salvar. Quando não houver espaço suficiente,
   as reticências podem permanecer. A dica de nome completo depende do controle e das configurações.
-- Ao atualizar uma versão local anterior, as preferências salvas podem manter os nomes longos
-  desativados. Se desejar, ative **Permitir nomes mais longos** nas configurações.
+- Nomes longos aceitos e salvos pelo Windows podem permanecer após desativar o mod. Outras
+  interfaces do Windows podem exibi-los truncados.
 - Conclua ou cancele uma renomeação longa antes de reduzir o limite ou desativar o mod. Desative
   para voltar à aparência nativa; caso não retorne completamente, salve o trabalho e reinicie o
   Explorer.
@@ -334,6 +344,8 @@ Sem telemetria própria ou alterações diretas nos nomes armazenados.
 #include <array>
 #include <atomic>
 #include <cwchar>
+#include <cstdint>
+#include <cstring>
 #include <functional>
 #include <iterator>
 #include <map>
@@ -353,6 +365,457 @@ Sem telemetria própria ou alterações diretas nos nomes armazenados.
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Data.h>
+
+
+// Portable owner-thread event token ledger.
+#include <array>
+#include <atomic>
+#include <cassert>
+#include <cstdint>
+#include <optional>
+#include <utility>
+
+namespace tv3events {
+// The backend must use a live owner-thread identity (not a recycled TID alone)
+// and keep the event source alive until every subscription is revoked. A failed
+// Register must mean no registration occurred; if native success is ambiguous,
+// the backend must fail closed before the adapter can be enabled.
+enum class Event : unsigned { Loaded, SizeChanged, Text, Unloaded, Count };
+enum class Phase { Idle, Attaching, Active, Detaching, Detached };
+enum class Result { Complete, WrongThread, Stopping, Busy, Failed, Outstanding };
+using Owner = std::uint64_t;
+using Token = std::int64_t;
+
+// All operations except RequestStop are serialized on the verified owner
+// thread. Do not expose the object's lifetime to foreign-thread callers.
+// Backend: Token Register(Event); bool Revoke(Event, Token); exceptions allowed.
+// A false/throwing Revoke retains the token. No inference from weak failure.
+class ElementEvents {
+    static constexpr auto count = static_cast<unsigned>(Event::Count);
+    const Owner owner_;
+    std::array<std::optional<Token>, count> tokens_{};
+    std::atomic<bool> stop_{false};
+    Phase phase_ = Phase::Idle;
+    unsigned active_ = 0;
+
+    template<class Backend>
+    Result RevokeAll(Backend& backend) noexcept {
+        phase_ = Phase::Detaching;
+        revoking_ = true;
+        for (unsigned i = count; i > 0; --i) {
+            auto& token = tokens_[i - 1];
+            if (!token) continue;
+            try {
+                if (backend.Revoke(static_cast<Event>(i - 1), *token))
+                    token.reset();
+            } catch (...) { /* keep token for retry */ }
+        }
+        revoking_ = false;
+        if (Outstanding()) return Result::Outstanding;
+        phase_ = Phase::Detached;
+        return Result::Complete;
+    }
+public:
+    explicit ElementEvents(Owner owner) noexcept : owner_(owner) { assert(owner != 0); }
+    ElementEvents(const ElementEvents&) = delete;
+    ElementEvents& operator=(const ElementEvents&) = delete;
+    // This assertion is a diagnostic, not an unload mechanism. Production
+    // owner must enforce CanRelease and callback/dispatcher quiescence.
+    ~ElementEvents() { assert(!Outstanding() && active_ == 0); }
+    void RequestStop() noexcept { stop_.store(true); }
+    unsigned Outstanding() const noexcept {
+        unsigned n = 0;
+        for (auto const& token : tokens_) n += token.has_value();
+        return n;
+    }
+    Phase State() const noexcept { return phase_; }
+    bool CanRelease(Owner current) const noexcept {
+        return current == owner_ && active_ == 0 && Outstanding() == 0 &&
+               (phase_ == Phase::Idle || phase_ == Phase::Detached);
+    }
+    template<class Backend>
+    Result Attach(Owner current, Backend& backend) noexcept {
+        if (current != owner_) return Result::WrongThread;
+        if (stop_.load()) return Result::Stopping;
+        if (phase_ != Phase::Idle || active_) return Result::Busy;
+        phase_ = Phase::Attaching;
+        for (unsigned i = 0; i < count; ++i) {
+            if (stop_.load()) {
+                auto r = RevokeAll(backend);
+                return r == Result::Complete ? Result::Stopping : r;
+            }
+            try {
+                tokens_[i] = backend.Register(static_cast<Event>(i));
+            } catch (...) {
+                auto r = RevokeAll(backend);
+                return r == Result::Complete ? Result::Failed : r;
+            }
+        }
+        if (stop_.load()) {
+            auto r = RevokeAll(backend);
+            return r == Result::Complete ? Result::Stopping : r;
+        }
+        phase_ = Phase::Active;
+        return Result::Complete;
+    }
+    // Callback invokes only invalidation; not arbitrary XAML property writes.
+    // No mutation during registration/revocation or nested callback execution.
+    // A stop arriving after entry requires the caller's owner-thread drain.
+    template<class Invalidate>
+    bool Dispatch(Owner current, Invalidate&& invalidate) noexcept {
+        if (current != owner_ || phase_ != Phase::Active || stop_.load() || active_)
+            return false;
+        ++active_;
+        struct Exit { unsigned& n; ~Exit() { --n; } } exit{active_};
+        try { std::forward<Invalidate>(invalidate)(); return true; }
+        catch (...) { return false; }
+    }
+    template<class Backend>
+    Result Detach(Owner current, Backend& backend) noexcept {
+        if (current != owner_) return Result::WrongThread;
+        RequestStop();
+        // Includes reentrant detach from inside Register/Revoke or callback.
+        if (active_ || phase_ == Phase::Attaching || revoking_) return Result::Busy;
+        return RevokeAll(backend);
+    }
+private:
+    bool revoking_ = false;
+};
+} // namespace tv3events
+
+
+#include <cstdint>
+#include <utility>
+
+namespace tv3events {
+// Owner-thread-only invalidation coalescer. The transport must enqueue, never
+// call Drain synchronously. Failed posts preserve the reason mask for retry.
+// No timer, delegate, HWND, worker, or foreign-thread callback is owned here.
+class DeferredEvents {
+public:
+    using Mask = std::uint32_t;
+private:
+    Mask pending_ = 0;
+    bool posted_ = false, draining_ = false, stopped_ = false;
+public:
+    DeferredEvents() = default;
+    DeferredEvents(const DeferredEvents&) = delete;
+    DeferredEvents& operator=(const DeferredEvents&) = delete;
+    template<class Post>
+    bool Retry(Post&& post) noexcept {
+        if (stopped_ || !pending_) return false;
+        if (posted_ || draining_) return true;
+        // Set first to avoid duplicate posts during reentrancy. A transport
+        // that dispatches inline violates the contract; Drain rejects while
+        // the call to Post is in progress.
+        posted_ = true;
+        posting_ = true;
+        try { if (!std::forward<Post>(post)()) posted_ = false; }
+        catch (...) { posted_ = false; }
+        posting_ = false;
+        return posted_;
+    }
+    template<class Post>
+    bool Invalidate(Mask reasons, Post&& post) noexcept {
+        if (stopped_ || !reasons) return false;
+        pending_ |= reasons;
+        return Retry(std::forward<Post>(post));
+    }
+    // The owner consumes a delivered message, not an arbitrary call to Drain.
+    // Events raised during Update remain pending for one more deferred pass.
+    // If Update throws, retain the original reasons for an explicit retry.
+    template<class Update, class Post>
+    bool Drain(Update&& update, Post&& post) noexcept {
+        if (stopped_ || draining_ || posting_ || !posted_) return false;
+        posted_ = false;
+        auto reasons = std::exchange(pending_, 0);
+        if (!reasons) return false;
+        draining_ = true;
+        bool ok = true;
+        try { std::forward<Update>(update)(reasons); }
+        catch (...) { ok = false; if (!stopped_) pending_ |= reasons; }
+        draining_ = false;
+        if (ok && pending_) Retry(std::forward<Post>(post));
+        return ok;
+    }
+    // Stop deliberately does not pretend the OS removed a posted message.
+    // Host must separately drain/destroy its transport before DLL unload.
+    void Stop() noexcept { stopped_ = true; pending_ = 0; posted_ = false; }
+    Mask Pending() const noexcept { return pending_; }
+    bool Posted() const noexcept { return posted_; }
+    bool Busy() const noexcept { return posting_ || draining_; }
+    bool Stopped() const noexcept { return stopped_; }
+private:
+    bool posting_ = false;
+};
+} // namespace tv3events
+
+
+#include <array>
+#include <memory>
+#include <stdexcept>
+
+namespace tv3events {
+// Each delegate captures its own shared witness. The ledger holds weak
+// witnesses only. Even when an API reports successful revocation, a delegate
+// still retained by its source is observable and prevents local release.
+// This is a necessary condition, NOT proof of global/native quiescence.
+template<unsigned Count>
+class CallbackWitness {
+    struct Lifetime {};
+    std::array<std::weak_ptr<Lifetime>, Count> refs_{};
+public:
+    auto New(unsigned slot) {
+        if (slot >= Count || !refs_[slot].expired())
+            throw std::logic_error("delegate slot still alive or invalid");
+        auto life = std::make_shared<Lifetime>();
+        refs_[slot] = life;
+        return life;
+    }
+    unsigned Live() const noexcept {
+        unsigned n = 0;
+        for (const auto& ref : refs_) n += !ref.expired();
+        return n;
+    }
+};
+} // namespace tv3events
+
+
+// Native element-event adapter. Optional owner-only early notification; deferred fallback always retained.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+// Win32 defines GetCurrentTime; XAML animation projections use that name.
+#ifdef GetCurrentTime
+#undef GetCurrentTime
+#endif
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.Core.h>
+#include <winrt/Windows.UI.Xaml.h>
+#include <winrt/Windows.UI.Xaml.Controls.h>
+#include <array>
+#include <atomic>
+#include <memory>
+#include <stdexcept>
+
+namespace tv3events::native {
+namespace x = winrt::Windows::UI::Xaml;
+namespace c = x::Controls;
+namespace f = winrt::Windows::Foundation;
+constexpr unsigned count = static_cast<unsigned>(Event::Count);
+constexpr auto Bit(Event e) noexcept { return 1u << static_cast<unsigned>(e); }
+
+// A live handle prevents a recycled thread ID from masquerading as our owner.
+// This type is constructed on the owner thread, not inferred from an HWND.
+class OwnerThread {
+    const DWORD tid_ = GetCurrentThreadId();
+    winrt::handle thread_ {OpenThread(SYNCHRONIZE | THREAD_QUERY_LIMITED_INFORMATION,
+                                    FALSE, tid_)};
+public:
+    OwnerThread() {
+        if (!thread_) winrt::throw_last_error();
+        if (!Current()) throw std::runtime_error("invalid owner thread");
+    }
+    Owner Id() const noexcept { return tid_; }
+    bool Current() const noexcept {
+        return thread_ && GetCurrentThreadId() == tid_ &&
+            GetThreadId(thread_.get()) == tid_ &&
+            GetProcessIdOfThread(thread_.get()) == GetCurrentProcessId() &&
+            WaitForSingleObject(thread_.get(), 0) == WAIT_TIMEOUT;
+    }
+    bool Owns(HWND hwnd) const noexcept {
+        DWORD pid = 0;
+        return Current() && hwnd && GetWindowThreadProcessId(hwnd, &pid) == tid_ &&
+            pid == GetCurrentProcessId();
+    }
+};
+
+// This transport is deliberately limited to a private HWND owned by the test
+// host; no Explorer subclass or message-loop hook. Post carries no pointers.
+// The host must keep the endpoint alive through detach, then drain/destroy it.
+using EarlyNotify = void (*)(HWND, Event, void*) noexcept;
+struct State {
+    const OwnerThread owner;
+    const HWND endpoint;
+    const UINT message;
+    const EarlyNotify early;
+    void* const cookie;
+    ElementEvents ledger{owner.Id()};
+    DeferredEvents queue;
+    std::array<std::atomic<unsigned>, count> calls{};
+    std::atomic<unsigned> wrongThread{0};
+    unsigned failedPosts = 0; // owner only
+    explicit State(HWND hwnd, UINT msg, EarlyNotify notify = nullptr, void* context = nullptr)
+        : endpoint(hwnd), message(msg), early(notify), cookie(context) {
+        if (!owner.Owns(hwnd) || msg < WM_APP || msg > 0xBFFF)
+            throw std::invalid_argument("private owner HWND/message required");
+    }
+    bool Post() noexcept {
+        const bool ok = owner.Owns(endpoint) &&
+                        PostMessageW(endpoint, message, 0, 0) != FALSE;
+        if (!ok) ++failedPosts;
+        return ok;
+    }
+    void Notify(Event event) noexcept {
+        ++calls[static_cast<unsigned>(event)]; // also count rejected callbacks
+        if (!owner.Current()) { ++wrongThread; return; }
+        ledger.Dispatch(owner.Id(), [&] {
+            queue.Invalidate(Bit(event), [&] { return Post(); });
+            // Never bypass the deferred fallback or the owner/ledger gate.
+            // Host may run only a bounded, target-specific early operation.
+            if (early && event != Event::Unloaded) early(endpoint, event, cookie);
+        });
+    }
+};
+
+// Query the SDK-defined interface, not a private implementation pointer or
+// guessed slot. C++/WinRT projected event removals can be noexcept/void; the
+// generated ABI returns HRESULT. Hold the precise interfaces until verified
+// removal. The Windows SDK must compile these signatures before qualification.
+template<class Interface>
+auto Abi(Interface const& value) noexcept {
+    using AbiType = typename winrt::impl::abi<Interface>::type;
+    return reinterpret_cast<AbiType*>(winrt::get_abi(value));
+}
+
+class NativeElementEvents {
+    std::shared_ptr<State> state_;
+    x::FrameworkElement element_{nullptr};
+    x::IFrameworkElement framework_{nullptr};
+    c::ITextBox editor_{nullptr};
+    x::IDependencyObject2 dependency_{nullptr};
+    x::DependencyProperty property_{nullptr};
+    CallbackWitness<count> witnesses_;
+    std::array<HRESULT, count> removal_{};
+public:
+    NativeElementEvents(x::FrameworkElement const& element, HWND endpoint, UINT msg,
+                        EarlyNotify early = nullptr, void* cookie = nullptr)
+        : state_(std::make_shared<State>(endpoint, msg, early, cookie)), element_(element) {
+        if (!element_ || !element_.Dispatcher().HasThreadAccess())
+            throw std::invalid_argument("element must belong to the owner apartment");
+        framework_ = element_.as<x::IFrameworkElement>();
+        if (auto box = element_.try_as<c::TextBox>()) {
+            editor_ = box.as<c::ITextBox>();
+        } else if (element_.try_as<c::TextBlock>()) {
+            dependency_ = element_.as<x::IDependencyObject2>();
+            property_ = c::TextBlock::TextProperty();
+        } else {
+            throw std::invalid_argument("only TextBlock/TextBox supported");
+        }
+        removal_.fill(E_PENDING);
+    }
+    NativeElementEvents(NativeElementEvents const&) = delete;
+    NativeElementEvents& operator=(NativeElementEvents const&) = delete;
+    // Diagnostic only. The isolated test host must not destroy this adapter
+    // while CanRelease is false. Not an Explorer DLL lifetime guarantee.
+    ~NativeElementEvents() { assert(CanRelease()); }
+
+private:
+    friend class tv3events::ElementEvents;
+    // Backend for ElementEvents. Each handler retains shared callback state,
+    // never a raw pointer to this adapter. A weak lifetime witness exposes
+    // retained delegates even after reported successful token revocation.
+    Token Register(Event e) {
+        if (!state_->owner.Current()) throw std::logic_error("wrong thread");
+        auto life = witnesses_.New(static_cast<unsigned>(e));
+        auto state = state_;
+        switch (e) {
+        case Event::Loaded:
+            return element_.Loaded(x::RoutedEventHandler{
+                [state, life](f::IInspectable const&, x::RoutedEventArgs const&) noexcept {
+                    (void)life; state->Notify(Event::Loaded);
+                }}).value;
+        case Event::SizeChanged:
+            return element_.SizeChanged(x::SizeChangedEventHandler{
+                [state, life](f::IInspectable const&, x::SizeChangedEventArgs const&) noexcept {
+                    (void)life; state->Notify(Event::SizeChanged);
+                }}).value;
+        case Event::Text:
+            if (editor_) {
+                auto box = element_.as<c::TextBox>();
+                return box.TextChanged(c::TextChangedEventHandler{
+                    [state, life](f::IInspectable const&, c::TextChangedEventArgs const&) noexcept {
+                        (void)life; state->Notify(Event::Text);
+                    }}).value;
+            }
+            return element_.RegisterPropertyChangedCallback(property_,
+                x::DependencyPropertyChangedCallback{
+                    [state, life](x::DependencyObject const&, x::DependencyProperty const&) noexcept {
+                        (void)life; state->Notify(Event::Text);
+                    }});
+        case Event::Unloaded:
+            return element_.Unloaded(x::RoutedEventHandler{
+                [state, life](f::IInspectable const&, x::RoutedEventArgs const&) noexcept {
+                    (void)life; state->Notify(Event::Unloaded);
+                }}).value;
+        default: throw std::invalid_argument("event");
+        }
+    }
+    bool Revoke(Event e, Token value) noexcept {
+        if (!state_->owner.Current()) return false;
+        const winrt::event_token token{value};
+        HRESULT hr = E_INVALIDARG;
+        switch (e) {
+        case Event::Loaded: hr = Abi(framework_)->remove_Loaded(token); break;
+        case Event::SizeChanged: hr = Abi(framework_)->remove_SizeChanged(token); break;
+        case Event::Unloaded: hr = Abi(framework_)->remove_Unloaded(token); break;
+        case Event::Text:
+            if (editor_) hr = Abi(editor_)->remove_TextChanged(token);
+            else hr = Abi(dependency_)->UnregisterPropertyChangedCallback(
+                winrt::get_abi(property_), value);
+            break;
+        default: return false;
+        }
+        removal_[static_cast<unsigned>(e)] = hr;
+        return SUCCEEDED(hr); // failed removals keep the exact token for retry
+    }
+public:
+    Result Attach() noexcept {
+        if (!state_->owner.Current()) return Result::WrongThread;
+        const auto result = state_->ledger.Attach(state_->owner.Id(), *this);
+        if (result == Result::Complete && witnesses_.Live() != count) {
+            const auto rollback = Detach();
+            return rollback == Result::Complete ? Result::Failed : rollback;
+        }
+        if (result != Result::Complete && result != Result::Busy && witnesses_.Live())
+            return Result::Outstanding;
+        return result;
+    }
+    Result Detach() noexcept {
+        if (!state_->owner.Current()) return Result::WrongThread;
+        state_->ledger.RequestStop();
+        state_->queue.Stop();
+        if (state_->queue.Busy()) return Result::Busy;
+        const auto result = state_->ledger.Detach(state_->owner.Id(), *this);
+        if (result != Result::Complete) return result;
+        return witnesses_.Live() ? Result::Outstanding : Result::Complete;
+    }
+    template<class Update>
+    bool Drain(Update&& update) noexcept {
+        if (!state_->owner.Current()) return false;
+        return state_->queue.Drain(std::forward<Update>(update), [&] { return state_->Post(); });
+    }
+    bool RetryPost() noexcept {
+        return state_->owner.Current() && state_->queue.Retry([&] { return state_->Post(); });
+    }
+    bool CanRelease() const noexcept {
+        return state_->owner.Current() && !state_->queue.Busy() &&
+               !state_->queue.Posted() && !state_->queue.Pending() &&
+               state_->ledger.CanRelease(state_->owner.Id()) && !witnesses_.Live();
+    }
+    // Qualification observation only, serialized on the owner apartment.
+    bool HasPostedWork() const noexcept {
+        return state_->owner.Current() && state_->queue.Posted() &&
+               state_->queue.Pending() != 0;
+    }
+    unsigned Calls(Event e) const noexcept { return state_->calls[static_cast<unsigned>(e)].load(); }
+    unsigned WrongThread() const noexcept { return state_->wrongThread.load(); }
+    unsigned FailedPosts() const noexcept { return state_->owner.Current() ? state_->failedPosts : 0; }
+    unsigned LiveDelegates() const noexcept { return witnesses_.Live(); }
+    HRESULT Removal(Event e) const noexcept { return removal_[static_cast<unsigned>(e)]; }
+};
+} // namespace tv3events::native
 
 
 // Pure policy module. Inlined by build.py for Windhawk's single-file compiler.
@@ -579,6 +1042,10 @@ constexpr BootstrapAction DecideBootstrap(bool stopping,
         return BootstrapAction::RejectProcess;
     return xaml && host ? BootstrapAction::Resolve : BootstrapAction::Wait;
 }
+// Capped exponential backoff for the cancellable bootstrap worker only.
+constexpr unsigned NextBootstrapDelay(unsigned current) noexcept {
+    return current >= 500 ? 1000 : current * 2;
+}
 constexpr bool CanActivate(unsigned discovery, unsigned host) noexcept {
     return discovery != 0 && host != 0;
 }
@@ -721,6 +1188,70 @@ struct DiscoveryRetry {
         return true;
     }
 };
+// Cooperative limits for deferred root discovery. Pure scheduling state;
+// XAML identity and thread ownership are verified separately by the adapter.
+struct RootBudget {
+    unsigned epoch{}, admitted{}, searches{};
+    void Sync(unsigned current) noexcept {
+        if (epoch != current) { epoch = current; admitted = searches = 0; }
+    }
+    bool Admit(unsigned current, bool showThread) noexcept {
+        Sync(current);
+        if (admitted >= (showThread ? 8u : 4u)) return false;
+        ++admitted;
+        return true;
+    }
+    bool Search(unsigned current, bool showThread) noexcept {
+        Sync(current);
+        if (searches >= (showThread ? 12u : 6u)) return false;
+        ++searches;
+        return true;
+    }
+};
+struct RootSchedule {
+    unsigned attempts{}, walks{};
+    unsigned long long next{};
+    bool dirty = true;
+    void Reset() noexcept { *this = {}; }
+    bool CanSearch(unsigned long long now, bool activeSession) const noexcept {
+        return activeSession && attempts < 3 && now >= next;
+    }
+    void Searched(unsigned long long now, bool found) noexcept {
+        ++attempts;
+        next = found ? now : now + 500;
+    }
+    void Invalidate() noexcept { dirty = true; }
+    bool CanWalk(unsigned long long now, bool activeSession,
+                 bool desktopBar) const noexcept {
+        return now >= next && (activeSession || desktopBar) &&
+               (dirty || (activeSession && walks < 3));
+    }
+    void Walked(unsigned long long now) noexcept {
+        if (walks < 3) ++walks;
+        dirty = false;
+        next = now + 500;
+    }
+};
+// Distinguish a new mismatch from the same failed observation, without
+// retaining oversized names. Exact equality is used for measurable names.
+template <class Text>
+struct TextObservation {
+    std::optional<Text> last;
+    size_t length{};
+    bool mismatch = false;
+    void Reset() noexcept { last.reset(); mismatch = false; }
+    bool Changed(Text const& text, bool matchesApplied) {
+        if (matchesApplied) { Reset(); return false; }
+        const auto size = text.size();
+        if (mismatch && length == size &&
+            (size > maxText || (last && *last == text))) return false;
+        if (size <= maxText) last = text;
+        else last.reset();
+        length = size;
+        mismatch = true;
+        return true;
+    }
+};
 constexpr bool SafeRestoreLimit(int original,
                                 size_t units,
                                 bool focused) noexcept {
@@ -754,6 +1285,53 @@ constexpr bool CanCache(size_t units) noexcept {
     return units <= maxText;
 }
 }  // namespace tv3refine
+#endif
+
+
+#ifndef TV3_EVENT_RUNTIME_POLICY_HPP
+#define TV3_EVENT_RUNTIME_POLICY_HPP
+#include <cstdint>
+namespace tv3eventpolicy {
+// A posted message that was dispatched is no longer outstanding, even
+// if a nested loop made the handler unable to perform the requested work.
+constexpr bool ConsumeWake(bool update, bool blocked, bool& posted, bool& rerun) noexcept {
+    if (update) posted = false;
+    if (blocked) rerun = true;
+    return !blocked;
+}
+// A proved non-Auto native cell can be fitted on its first valid sample.
+// Ambiguous Auto geometry requires a second matching sample, separated by
+// one scheduling interval rather than a blanket delay for every control.
+constexpr bool FirstGeometryReady(bool explicitSafe, bool sameSample,
+                                  std::uint64_t elapsed) noexcept {
+    return explicitSafe || (sameSample && elapsed >= 16);
+}
+// Fast bounded initial discovery. Six attempts, no permanent polling.
+constexpr unsigned maxRootAttempts = 6;
+constexpr std::uint64_t RootRetry(unsigned attempts) noexcept {
+    return attempts == 5 ? 512 :
+           attempts >= 1 && attempts < 5 ? (16ull << (attempts - 1)) : 0;
+}
+// Broaden only a finite in-session search on the actual XAML owner; never
+// use an unbounded scan of other Explorer roots.
+constexpr unsigned CrossThreadNodes(unsigned attempt) noexcept {
+    return attempt <= 1 ? 128 : attempt <= 3 ? 256 : 512;
+}
+constexpr bool RetryMaterialization(unsigned targets, bool session, unsigned attempts) noexcept {
+    return !targets && session && attempts < 5;
+}
+// Only explicit target events may request an inline pass. Editor text work
+// that changes font metrics stays deferred to preserve the IME ordering.
+constexpr bool EarlyTargetAllowed(bool loadedEvent, bool sizeEvent, bool textEvent,
+                                  bool editor, bool editorShrink, bool haveGeometry) noexcept {
+    return loadedEvent || (sizeEvent && !haveGeometry) ||
+           (textEvent && (!editor || !editorShrink));
+}
+constexpr bool CanDisposeDeadOwner(bool alive, bool mayHaveDelegates,
+                                   bool endpointExists) noexcept {
+    return !alive && !mayHaveDelegates && !endpointExists;
+}
+} // namespace tv3eventpolicy
 #endif
 
 
@@ -1491,12 +2069,21 @@ struct Entry {
     std::optional<Key> key;
     std::optional<Result> result;
     std::optional<Geometry> native, sample;
-    ULONGLONG sampleAt{}, verifyAt{};
+    ULONGLONG sampleAt{}, verifyAt{}, firstFitStart = GetTickCount64();
+    bool geometryUnavailableLogged{}, geometryConfirmLogged{};
     tv3stable::Request request;
     unsigned lastSession{}, appliedRevision{}, verifyRevision{},
         environmentRevision{};
     std::optional<unsigned> recapturedRevision;
     tv3refine::DiscoveryRetry discoveryRetry;
+    // Observation deduplication is independent of the fit key. If a request
+    // expires without a successful fit, unchanged text must not restart it
+    // forever. Text beyond the measurement limit is tracked by length only.
+    tv3refine::TextObservation<winrt::hstring> observedText;
+    std::optional<tv3refine::Environment> observedEnvironment;
+    bool NewTextMismatch(winrt::hstring const& text) {
+        return observedText.Changed(text, MatchText(text));
+    }
     tv3refine::TrimConfirmation trimConfirmation;
     std::optional<tv3refine::Environment> environment;
     tv3refine::EnvironmentChange envChange;
@@ -1551,8 +2138,9 @@ struct Entry {
             } catch (...) { return; }
         }
         try {
-            if (ed.IsLoaded() && ed.Visibility() == x::Visibility::Visible)
-                renameLimit.Apply(ed, cfg);
+            // Caller has verified the exact native card; increasing the cap
+            // does not require visible geometry or a loaded editor.
+            renameLimit.Apply(ed, cfg);
         } catch (...) { /* safe no-op on disconnected editor */ }
     }
     bool RestoreLayout(x::FrameworkElement const& e) noexcept {
@@ -1564,10 +2152,12 @@ struct Entry {
         key.reset();
         result.reset();
         native.reset();
-        sample.reset();
-        sampleAt = 0;
+        sample.reset(); sampleAt = 0;
+        geometryUnavailableLogged = geometryConfirmLogged = false;
         environment.reset();
         envChange.pending.reset();
+        observedText.Reset();
+        observedEnvironment.reset();
         verifyAt = 0;
         ++appliedRevision;
         return true;
@@ -1691,8 +2281,13 @@ struct Entry {
         }
         if (verifyAt) {
             if (now < verifyAt || !e.IsLoaded() ||
-                e.Visibility() != x::Visibility::Visible)
-                return;
+                e.Visibility() != x::Visibility::Visible) {
+                // A changed name must not wait for the previous readback.
+                auto current = editor ? e.try_as<c::TextBox>().Text()
+                                      : e.try_as<c::TextBlock>().Text();
+                if (MatchText(current)) return;
+                verifyAt = 0;
+            }
             verifyAt = 0;
             try {
                 if (key && result && native && e.IsLoaded() &&
@@ -1792,8 +2387,10 @@ struct Entry {
             request.Complete();
             return;
         }
-        if (!e.IsLoaded() || e.Visibility() != x::Visibility::Visible)
-            return;  // keep previous fit during hide/show
+        if (!e.IsLoaded())
+            return;  // unloaded controls are rediscovered on their owner
+        // Keep valid cached geometry while hidden. A newly created/hidden control
+        // with no usable native grid budget will simply wait for layout.
         auto grid = FindGrid(e);
         if (!grid)
             return;
@@ -1853,15 +2450,34 @@ struct Entry {
             }
             auto g = GetGeometry(grid, e, cfg, originalMargin,
                                  editor ? cfg.editorExpand : cfg.expand);
-            if (!g)
-                return;
-            if (!sample || !sample->Same(*g)) {
-                sample = g;
-                sampleAt = now;
+            if (!g) {
+                if (!geometryUnavailableLogged) {
+                    geometryUnavailableLogged = true;
+                    try {
+                    auto card = m::VisualTreeHelper::GetParent(grid).try_as<x::FrameworkElement>();
+                    auto rows = grid.RowDefinitions();
+                    const int row = c::Grid::GetRow(e);
+                    const double rowHeight = row >= 0 && row < static_cast<int>(rows.Size()) ? rows.GetAt(row).ActualHeight() : -1.;
+                    Wh_Log(L"TVPRO GEOMETRY_WAIT kind=%ls reason=native-unavailable gridW=%.2f gridH=%.2f cardW=%.2f row=%d rowH=%.2f cols=%u visible=%d", editor ? L"editor" : L"label",
+                           grid.ActualWidth(), grid.ActualHeight(), card ? card.ActualWidth() : -1., row, rowHeight,
+                           static_cast<unsigned>(grid.ColumnDefinitions().Size()), e.Visibility() == x::Visibility::Visible);
+                    } catch (...) {
+                        Wh_Log(L"TVPRO GEOMETRY_WAIT reason=native-unavailable; diagnostic unavailable");
+                    }
+                }
                 return;
             }
-            if (now - sampleAt < 40)
+            // Start immediately on a validated non-Auto cell. For ambiguous
+            // Auto layout, retain a second matching sample across a layout turn.
+            const bool same = sample && sample->Same(*g);
+            if (!tv3eventpolicy::FirstGeometryReady(g->explicitSafe, same, now - sampleAt)) {
+                if (!same) { sample = g; sampleAt = now; }
+                if (!geometryConfirmLogged) {
+                    geometryConfirmLogged = true;
+                    Wh_Log(L"TVPRO GEOMETRY_WAIT kind=%ls reason=auto-confirm", editor ? L"editor" : L"label");
+                }
                 return;
+            }
             native = g;
             have = true;
             initialDpi = dpi;
@@ -1895,6 +2511,7 @@ struct Entry {
             if (!own.StillOwns(e)) {
                 RestoreLayout(e);
                 failed = true;
+                Wh_Log(L"TVPRO REUSE property contested; native/external change; stopped adjusting target");
             }
             request.Complete();
             return;
@@ -1973,8 +2590,10 @@ struct Entry {
             Wh_Log(L"TVPRO FIT skipped: owned property conflict");
             return;
         }
+        const bool firstFit = !key;
         key = std::move(next);
         ++appliedRevision;
+        if (firstFit) Wh_Log(L"TVPRO FIRST_FIT kind=%ls elapsed_ms=%llu", editor ? L"editor" : L"label", GetTickCount64() - firstFitStart);
         if (!editor && !cfg.widthOnly)
             SyncTooltip(tb, cfg, result->overflow);
         {
@@ -1996,46 +2615,20 @@ struct Entry {
 };
 
 
-// No XAML Diagnostics, no delegates registered with XAML, no asynchronous DLL callbacks.
-struct ThreadState {
-    DWORD tid = GetCurrentThreadId();
-    std::atomic<bool> cleaned{false};
-    HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, tid);
-    bool Alive() const noexcept {
-        return !thread || WaitForSingleObject(thread, 0) != WAIT_OBJECT_0;
-    }
-    void CloseThreadHandle() noexcept {
-        if (thread) {
-            CloseHandle(thread);
-            thread = nullptr;
-        }
-    }
-    ~ThreadState() { CloseThreadHandle(); }
-    unsigned generation{}, sessionSeen{};
-    Config cfg{};
-    ULONGLONG lastTick{}, lastCleanupTry{};
-    void* cursor{};
-    bool work = false, imeComposing = false;
-    unsigned restoreFailures = 0, restoreGeneration = 0, restoreEpoch = 0;
-    FitCache cache;
-    std::map<void*, std::unique_ptr<Entry>> entries;
-};
-struct Registry {
-    std::mutex mutex;
-    std::vector<ThreadState*> threads;
-    Config config{};
-};
-static Registry* registry = nullptr;
-static thread_local ThreadState* local = nullptr;
-// Entries own only value records and agile weak-reference handles. Never
-// resolve a UI object while disposing on another thread.
-static void DisposeThread(ThreadState* state) noexcept {
-    delete state;
-}
+// Event-driven candidate. Private message-only endpoint per participating UI
+// thread. Native callbacks invalidate and may fit one proven target early; no global hooks.
+using tv3events::Event;
+using NativeEvents = tv3events::native::NativeElementEvents;
+constexpr UINT kUpdate = WM_APP + 0x391;
+constexpr UINT kCleanup = WM_APP + 0x392;
+constexpr UINT kShow = WM_APP + 0x393;
+constexpr UINT_PTR kRetry = 1;
+static constexpr wchar_t endpointClass[] = L"Windhawk_BetterVirtualDesktopNames_3011";
+static HINSTANCE endpointInstance = nullptr;
+static ATOM endpointAtom = 0;
 static std::atomic<bool> stopping{false};
 static std::atomic<bool> nativeReady{false};
-static std::atomic<unsigned> generation{1}, discovered{0}, appliedErrors{0},
-    rootHits{0};
+static std::atomic<unsigned> generation{1}, discovered{0}, appliedErrors{0}, rootHits{0}, rootTraces{0}, wakeTraces{0};
 static std::atomic<ULONGLONG> sessionUntil{0};
 static std::atomic<unsigned> sessionEpoch{0};
 static std::atomic<ULONGLONG> lastBegin{0};
@@ -2044,735 +2637,960 @@ static tv3hardening::WorkGate workGate;
 struct Guard {
     bool acquired = false;
     Guard() noexcept : acquired(!inside && workGate.Enter()) {
-        if (acquired)
-            inside = true;
+        if (acquired) inside = true;
     }
-    ~Guard() {
-        if (acquired) {
-            inside = false;
-            workGate.Leave();
-        }
-    }
+    ~Guard() { if (acquired) { inside = false; workGate.Leave(); } }
     explicit operator bool() const noexcept { return acquired; }
     Guard(const Guard&) = delete;
     Guard& operator=(const Guard&) = delete;
 };
+// Root layout notifications are scoped to a proven Task View root. LayoutUpdated
+// can be raised for the whole XAML tree; coalesce and inspect only that root.
+static void TryEarlyOwnerPass(HWND hwnd, void* rootId) noexcept;
+struct RootSignal {
+    tv3events::native::OwnerThread owner;
+    HWND window;
+    void* const rootId;
+    ULONGLONG lastEarly = 0;
+    bool pending = false, urgent = false, stopped = false, unloaded = false;
+    RootSignal(HWND hwnd, void* id) : window(hwnd), rootId(id) {}
+    void Notify(int lifecycle = 0) noexcept {
+        if (!owner.Owns(window) || stopped || stopping.load()) return;
+        if (lifecycle) {
+            unloaded = lifecycle < 0;
+            if (rootTraces.fetch_add(1) < 96)
+                Wh_Log(L"TVPRO ROOT_LIFECYCLE owner=%lu event=%ls", GetCurrentThreadId(), unloaded ? L"unloaded" : L"loaded");
+        }
+        const bool fresh = !pending;
+        if (fresh) pending = PostMessageW(window, kUpdate, 0, 0) != FALSE;
+        if (lifecycle > 0) urgent = true; // never mark an undelivered post as pending
+        const auto now = GetTickCount64();
+        // A proven root's Loaded or coalesced LayoutUpdated is an early
+        // discovery opportunity for newly materialized cards. No global walk
+        // or teardown inside the callback; the private endpoint is fallback.
+        if (!unloaded && (lifecycle > 0 || (fresh && now - lastEarly >= 16))) {
+            lastEarly = now; TryEarlyOwnerPass(window, rootId);
+        }
+    }
+};
+struct RootWatch {
+    WeakTarget source;
+    bool attached = false;
+    std::shared_ptr<RootSignal> signal;
+    tv3events::CallbackWitness<3> witness;
+    std::array<std::optional<winrt::event_token>, 3> tokens{};
+    RootWatch(x::FrameworkElement const& root, HWND hwnd)
+        : source(root),
+          signal(std::make_shared<RootSignal>(hwnd, winrt::get_abi(root.as<f::IUnknown>()))) {}
+    bool Attach() noexcept {
+        try {
+            auto root = source.get();
+            if (!root) return false;
+            auto state = signal;
+            auto a = witness.New(0);
+            tokens[0] = root.LayoutUpdated(f::EventHandler<f::IInspectable>{
+                [state, a](auto const&, auto const&) noexcept { (void)a; state->Notify(); }});
+            auto b = witness.New(1);
+            tokens[1] = root.Loaded(x::RoutedEventHandler{
+                [state, b](auto const&, auto const&) noexcept { (void)b; state->Notify(1); }});
+            auto c = witness.New(2);
+            tokens[2] = root.Unloaded(x::RoutedEventHandler{
+                [state, c](auto const&, auto const&) noexcept { (void)c; state->Notify(-1); }});
+            attached = true;
+            return true;
+        } catch (...) { return false; }
+    }
+    bool Consume() noexcept { return std::exchange(signal->pending, false) || signal->urgent; }
+    bool Detach() noexcept {
+        if (!signal->owner.Current()) return false;
+        signal->stopped = true;
+        // Keep Loaded registered on hidden roots, without extending their
+        // lifetime. Resolve the source only on its owner for revocation.
+        try {
+            auto root = source.get();
+            if (!root) {
+                if (witness.Live()) return false;
+                for (auto& token : tokens) token.reset();
+                attached = false;
+                return true;
+            }
+            auto iface = root.as<x::IFrameworkElement>();
+            auto abi = tv3events::native::Abi(iface);
+            if (tokens[2] && SUCCEEDED(abi->remove_Unloaded(*tokens[2]))) tokens[2].reset();
+            if (tokens[1] && SUCCEEDED(abi->remove_Loaded(*tokens[1]))) tokens[1].reset();
+            if (tokens[0] && SUCCEEDED(abi->remove_LayoutUpdated(*tokens[0]))) tokens[0].reset();
+            attached = false;
+            return !tokens[0] && !tokens[1] && !tokens[2] && !witness.Live();
+        } catch (...) { return false; }
+    }
+    ~RootWatch() { assert(!tokens[0] && !tokens[1] && !tokens[2] && !witness.Live()); }
+};
+// Text composition is observed on the editor itself. These additional events
+// use lifetime witnesses; the four base events use the qualified ABI adapter.
+struct EditorSignal {
+    tv3events::native::OwnerThread owner;
+    HWND window;
+    bool composing = false, changed = false, stopped = false;
+    explicit EditorSignal(HWND hwnd) : window(hwnd) {}
+    void Set(bool active) noexcept {
+        if (!owner.Owns(window) || stopped || stopping.load()) return;
+        composing = active; changed = true;
+        PostMessageW(window, kUpdate, 0, 0);
+    }
+};
+struct EditorWatch {
+    c::TextBox source{nullptr};
+    std::shared_ptr<EditorSignal> signal;
+    tv3events::CallbackWitness<3> witness;
+    std::array<std::optional<winrt::event_token>, 3> tokens{};
+    EditorWatch(c::TextBox const& box, HWND hwnd)
+        : source(box), signal(std::make_shared<EditorSignal>(hwnd)) {}
+    bool Attach() noexcept {
+        try {
+            auto state = signal;
+            auto a = witness.New(0);
+            tokens[0] = source.TextCompositionStarted(f::TypedEventHandler<c::TextBox, c::TextCompositionStartedEventArgs>{
+                [state, a](auto const&, auto const&) noexcept { (void)a; state->Set(true); }});
+            auto b = witness.New(1);
+            tokens[1] = source.TextCompositionEnded(f::TypedEventHandler<c::TextBox, c::TextCompositionEndedEventArgs>{
+                [state, b](auto const&, auto const&) noexcept { (void)b; state->Set(false); }});
+            auto c = witness.New(2);
+            tokens[2] = source.LostFocus(x::RoutedEventHandler{
+                [state, c](auto const&, auto const&) noexcept { (void)c; state->Set(false); }});
+            return true;
+        } catch (...) { return false; }
+    }
+    bool Detach() noexcept {
+        if (!signal->owner.Current()) return false;
+        signal->stopped = true;
+        // Projection removals return void. Do not release until all witnesses
+        // actually expire; repeated removals are harmless if already revoked.
+        if (tokens[2]) source.LostFocus(*tokens[2]);
+        if (tokens[1]) source.TextCompositionEnded(*tokens[1]);
+        if (tokens[0]) source.TextCompositionStarted(*tokens[0]);
+        if (witness.Live()) return false;
+        for (auto& token : tokens) token.reset();
+        return true;
+    }
+    ~EditorWatch() { assert(!witness.Live()); }
+};
+struct Tracked {
+    Entry entry;
+    std::unique_ptr<NativeEvents> events;
+    std::unique_ptr<EditorWatch> ime;
+    bool attached = false;
+    bool retire = false, suspend = false, imeUnavailable = false;
+    explicit Tracked(x::FrameworkElement const& e, bool ed) : entry(e, ed) {}
+    bool Detach() noexcept {
+        bool ok = true;
+        if (ime) { if (ime->Detach()) ime.reset(); else ok = false; }
+        if (events) {
+            if (events->Detach() == tv3events::Result::Complete && events->CanRelease()) events.reset();
+            else ok = false;
+        }
+        if (ok) attached = false;
+        return ok;
+    }
+};
+struct PendingRoot {
+    WeakTarget root;
+    std::optional<WeakTarget> anchor;
+    std::unique_ptr<RootWatch> watch;
+    unsigned epoch{};
+    unsigned attempts{}, materializationAttempts{};
+    ULONGLONG next{};
+    bool dirty = true, preseed = false;
+    explicit PendingRoot(x::FrameworkElement const& element, unsigned current)
+        : root(element), epoch(current) {}
+    bool Detach() noexcept {
+        if (!watch) return true;
+        if (!watch->Detach()) return false;
+        watch.reset(); return true;
+    }
+};
+struct ThreadState {
+    DWORD tid = GetCurrentThreadId();
+    HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, tid);
+    std::atomic<HWND> endpoint{nullptr};
+    std::atomic<bool> cleaned{false};
+    std::atomic<bool> mayHaveDelegates{false};
+    bool Alive() const noexcept { return thread && WaitForSingleObject(thread, 0) == WAIT_TIMEOUT; }
+    ~ThreadState() { if (thread) CloseHandle(thread); }
+    unsigned generation{}, sessionSeen{};
+    Config cfg{};
+    bool work = false, posted = false, timer = false, inEndpoint = false, rerun = false, cleaning = false, showPending = false;
+    bool restored = true;
+    unsigned restoreFailures{}, restoreGeneration{};
+    void* cursor{};
+    tv3refine::RootBudget rootBudget;
+    FitCache cache;
+    std::map<void*, std::unique_ptr<Tracked>> entries;
+    std::map<void*, PendingRoot> pendingRoots;
+};
+struct Registry {
+    std::mutex mutex;
+    std::vector<ThreadState*> threads;
+    Config config{};
+};
+static Registry* registry = nullptr;
+static thread_local ThreadState* local = nullptr;
+static LRESULT CALLBACK EndpointProc(HWND, UINT, WPARAM, LPARAM);
+static void DisposeThread(ThreadState* state) noexcept { delete state; }
 static bool IsTarget(PCWSTR n) {
     return n && (wcscmp(n, L"VirtualDesktopNameBlock") == 0 ||
                  wcscmp(n, L"VirtualDesktopCustomNameBlock") == 0);
 }
-static bool IsTarget(winrt::hstring const& n) {
-    return IsTarget(n.c_str());
-}
-static void Arm() noexcept {
-    sessionUntil.store(GetTickCount64() + 8000);
-}
+static bool IsTarget(winrt::hstring const& n) { return IsTarget(n.c_str()); }
+static void Arm() noexcept { sessionUntil.store(GetTickCount64() + 8000); }
 static void BeginSession() noexcept {
     auto now = GetTickCount64();
     auto previous = lastBegin.load();
-    if ((!previous || now - previous >= 300) &&
-        lastBegin.compare_exchange_strong(previous, now))
-        ++sessionEpoch;
+    if ((!previous || now - previous >= 300) && lastBegin.compare_exchange_strong(previous, now)) ++sessionEpoch;
     Arm();
 }
-static bool Session() noexcept {
-    return GetTickCount64() < sessionUntil.load();
-}
-static void Track(x::FrameworkElement const& e, HSTRING changedText = nullptr,
-                  bool textEvent = false) {
-    if (stopping.load() || !nativeReady.load() || !registry || !e)
-        return;
-    auto n = e.Name();
-    if (!IsTarget(n))
-        return;
-    bool ed = n == L"VirtualDesktopCustomNameBlock";
-    if (ed ? !e.try_as<c::TextBox>() : !e.try_as<c::TextBlock>())
-        return;
-    // Early discoveries may not yet have a parent. Verify exact card in Update.
-    if (!local) {
-        auto state = std::make_unique<ThreadState>();
-        std::array<std::unique_ptr<ThreadState>, 32> retired;
-        {
-            std::lock_guard lock(registry->mutex);
-            if (stopping.load())
-                return;
-            size_t n = 0;
-            for (auto it = registry->threads.begin();
-                 it != registry->threads.end();) {
-                if (!(*it)->Alive()) {
-                    retired[n++].reset(*it);
-                    it = registry->threads.erase(it);
-                } else
-                    ++it;
-            }
-            if (registry->threads.size() >= 32 || !state->thread)
-                return;
-            state->cfg = registry->config;
-            state->generation = generation.load();
-            registry->threads.push_back(state.get());
-            local = state.release();
-        }  // retired references are released outside the registry lock
-    }
-    if (local->cleaned.load())
-        return;
-    auto id = winrt::get_abi(e.as<winrt::Windows::Foundation::IUnknown>());
-    auto it = local->entries.find(id);
-    if (it != local->entries.end()) {
-        x::FrameworkElement old{nullptr};
-        try { old = it->second->weak.get(); }
-        catch (...) { return; }  // unavailable is not proof of destruction
-        if (old && old == e) {
-            auto& entry = *it->second;
-            auto epoch = sessionEpoch.load();
-            UINT32 length = 0;
-            auto raw = textEvent ? WindowsGetStringRawBuffer(changedText, &length)
-                                 : nullptr;
-            bool textChanged = textEvent &&
-                (!entry.key || entry.key->textLength != length ||
-                 (tv3refine::CanCache(length) &&
-                  (entry.key->text.size() != length ||
-                   (length && std::wmemcmp(entry.key->text.c_str(), raw, length) != 0)))) &&
-                (!entry.editor || local->cfg.editorShrink || !entry.have);
-            if (entry.editor && local->generation == generation.load() &&
-                e.IsLoaded() && e.Visibility() == x::Visibility::Visible &&
-                FindGrid(e)) {
-                entry.ApplyRenameLimit(e.as<c::TextBox>(), local->cfg);
-            }
-            const auto now = GetTickCount64();
-            const bool late = !entry.have && !entry.request.Active(now) &&
-                              e.IsLoaded() &&
-                              e.Visibility() == x::Visibility::Visible &&
-                              entry.discoveryRetry.Allow(epoch, now);
-            if (!entry.failed &&
-                (textChanged || late ||
-                 (!entry.have && entry.lastSession != epoch))) {
-                entry.lastSession = epoch;
-                entry.request.Start(GetTickCount64());
-                local->work = true;
-            }
-            return;
+static bool Session() noexcept { return GetTickCount64() < sessionUntil.load(); }
+static bool EnsureThread() {
+    if (stopping.load() || !nativeReady.load() || !registry) return false;
+    if (local) return !local->cleaned.load() && local->endpoint.load();
+    auto state = std::make_unique<ThreadState>();
+    if (!state->thread) return false;
+    {
+        std::lock_guard lock(registry->mutex);
+        if (stopping.load()) return false;
+        // Only already cleaned, owner-detached records may be destroyed here.
+        for (auto it = registry->threads.begin(); it != registry->threads.end();) {
+            if ((*it)->cleaned.load() && !(*it)->Alive()) {
+                delete *it; it = registry->threads.erase(it);
+            } else ++it;
         }
-        local->entries.erase(it);
+        if (registry->threads.size() >= 32) return false;
+        state->cfg = registry->config;
+        state->generation = generation.load();
+        registry->threads.push_back(state.get());
+        local = state.release();
     }
-    for (auto pos = local->entries.begin(); pos != local->entries.end();) {
-        try {
-            if (!pos->second->weak.get()) {
-                pos = local->entries.erase(pos);
-                continue;
-            }
-        } catch (...) { /* unavailable is not expired */ }
-        ++pos;
+    // No foreign sends before endpoint publication. No lock across CreateWindow.
+    HWND hwnd = CreateWindowExW(0, endpointClass, L"", 0, 0, 0, 0, 0,
+                                HWND_MESSAGE, nullptr, endpointInstance, local);
+    if (!hwnd) {
+        local->cleaned.store(true);
+        local = nullptr;
+        Wh_Log(L"TVPRO ENDPOINT creation failed");
+        return false;
     }
-    if (local->entries.size() >= 256)
-        return;
-    std::unique_ptr<Entry> entry;
-    try {
-        entry = std::make_unique<Entry>(e, ed);
-    } catch (...) {
-        if (appliedErrors.fetch_add(1) < 12)
-            Wh_Log(L"TVPRO TARGET skipped: weak reference unavailable");
-        return;
-    }
-    entry->lastSession = sessionEpoch.load();
-    auto inserted = local->entries.emplace(id, std::move(entry));
-    if (ed && local->generation == generation.load() && e.IsLoaded() &&
-        e.Visibility() == x::Visibility::Visible && FindGrid(e))
-        inserted.first->second->ApplyRenameLimit(e.as<c::TextBox>(),
-                                                  local->cfg);
-    local->work = true;
-    if (discovered.fetch_add(1) < 64)
-        Wh_Log(L"TVPRO TARGET attached kind=%ls thread=%lu",
-               ed ? L"editor" : L"label", GetCurrentThreadId());
+    local->endpoint.store(hwnd);
+    Wh_Log(L"TVPRO ENDPOINT owner=%lu", GetCurrentThreadId());
+    return true;
 }
-static bool RestoreThread(ThreadState& s, bool settings = false,
-                          bool resetRename = true) noexcept {
+static void RequestWork(ThreadState& s) noexcept {
+    if (stopping.load() || s.cleaned.load() || s.posted) return;
+    s.posted = PostMessageW(s.endpoint.load(), kUpdate, 0, 0) != FALSE;
+    if (!s.posted) Wh_Log(L"TVPRO ENDPOINT post failed");
+}
+static bool Retire(Tracked& t) noexcept {
+    // Revoke first; no fitting writes can feed a stopped subscription.
+    if (!t.Detach()) { t.retire = true; return false; }
+    try { if (auto e = t.entry.weak.get()) return t.entry.Restore(e); }
+    catch (...) { return false; }
+    return true;
+}
+static void Invalidate(Tracked& t, unsigned reasons, ULONGLONG now);
+static void EarlyTarget(HWND hwnd, Event event, void* id) noexcept;
+static bool AttachTarget(Tracked& item, x::FrameworkElement const& e, ThreadState& s) {
+    // Set before registration so a dead apartment is never mistaken for
+    // a purely weak record while registration is in flight.
+    s.mayHaveDelegates.store(true);
+    try {
+        item.imeUnavailable = false;
+        auto id = winrt::get_abi(e.as<f::IUnknown>());
+        item.events = std::make_unique<NativeEvents>(e, s.endpoint.load(), kUpdate, EarlyTarget, id);
+        item.attached = item.events->Attach() == tv3events::Result::Complete;
+        if (item.entry.editor && item.attached) {
+            item.ime = std::make_unique<EditorWatch>(e.as<c::TextBox>(), s.endpoint.load());
+            if (!item.ime->Attach()) {
+                if (!item.ime->Detach()) { item.attached = false; return false; }
+                item.ime.reset(); item.imeUnavailable = true;
+                Wh_Log(L"TVPRO EVENTS IME unavailable; editor font shrink suppressed");
+            }
+        }
+    } catch (...) { item.attached = false; }
+    if (!item.attached) return false;
+    item.suspend = false;
+    item.entry.lastSession = sessionEpoch.load();
+    if (item.entry.editor) item.entry.ApplyRenameLimit(e.as<c::TextBox>(), s.cfg);
+    item.entry.request.Start(GetTickCount64()); s.work = true;
+    if (discovered.fetch_add(1) < 64)
+        Wh_Log(L"TVPRO TARGET events attached kind=%ls thread=%lu", item.entry.editor ? L"editor" : L"label", s.tid);
+    return true;
+}
+// Already on a guarded, bounded owner walk. Fit a freshly attached control
+// on that turn rather than waiting for a second dispatch. No detachment here.
+static void FitDiscovered(Tracked& t, x::FrameworkElement const& e, ThreadState& s) noexcept {
+    auto& entry = t.entry;
+    if (s.generation != generation.load() || t.retire || t.suspend || !t.attached ||
+        entry.failed || (t.ime && t.ime->signal->composing)) return;
+    try {
+        const auto now = GetTickCount64();
+        if (!e.IsLoaded() || !entry.request.Active(now)) return;
+        // Existing readback/verification belongs to the deferred endpoint.
+        if (entry.verifyAt) return;
+        auto cfg = s.cfg; if (t.imeUnavailable) cfg.editorShrink = false;
+        const auto revision = entry.appliedRevision;
+        entry.Update(e, cfg, s.cache, now);
+        if (entry.appliedRevision != revision && entry.key && !entry.failed)
+            Wh_Log(L"TVPRO EARLY_FIT route=discovery kind=%ls elapsed_ms=%llu", entry.editor ? L"editor" : L"label", GetTickCount64() - now);
+    } catch (...) {
+        // Mark for transactional rollback on the endpoint; no revoke inside
+        // a root event and no use of partially applied properties as geometry.
+        t.retire = true;
+        if (appliedErrors.fetch_add(1) < 12) Wh_Log(L"TVPRO EARLY discovery update failed; rollback pending");
+    }
+}
+static void Track(x::FrameworkElement const& e, bool earlyWalk) {
+    if (!e || !IsTarget(e.Name()) || !FindGrid(e) || !EnsureThread()) return;
+    bool ed = e.Name() == L"VirtualDesktopCustomNameBlock";
+    if (ed ? !e.try_as<c::TextBox>() : !e.try_as<c::TextBlock>()) return;
+    auto& s = *local;
+    auto id = winrt::get_abi(e.as<f::IUnknown>());
+    auto it = s.entries.find(id);
+    if (it != s.entries.end()) {
+        auto& t = *it->second;
+        auto old = t.entry.weak.get();
+        if (old && old == e && !t.retire && t.entry.editor == ed) {
+            if (t.attached && !t.suspend) { Invalidate(t, 0, GetTickCount64()); FitDiscovered(t, e, s); return; }
+            if (t.events || t.ime) {
+                if (earlyWalk) { RequestWork(s); return; }
+                if (!t.Detach()) return;
+            }
+            if (!e.IsLoaded() && !Session()) return; // only preattach in a bounded Show session
+            if (AttachTarget(t, e, s)) { FitDiscovered(t, e, s); return; }
+            t.retire = true;
+        }
+        if (earlyWalk) { t.retire = true; RequestWork(s); return; }
+        if (!Retire(t)) { t.retire = true; return; }
+        s.entries.erase(it);
+    }
+    if (s.entries.size() >= 256) return;
+    // Registry owns the target before any delegate registration, including
+    // failed or partial registration. Never destroy outstanding tokens.
+    auto t = std::make_unique<Tracked>(e, ed);
+    auto& item = *s.entries.emplace(id, std::move(t)).first->second;
+    if (!AttachTarget(item, e, s)) {
+        item.retire = true;
+        Wh_Log(L"TVPRO EVENTS attach failed; rollback pending");
+        if (!earlyWalk && Retire(item)) s.entries.erase(id);
+        else RequestWork(s);
+    } else FitDiscovered(item, e, s);
+}
+static bool RestoreThread(ThreadState& s, bool settings = false, bool resetRename = true) noexcept {
     bool complete = true;
     for (auto& item : s.entries) {
         try {
-            if (auto e = item.second->weak.get())
-                if (!(settings ? item.second->RestoreForSettings(e, resetRename)
-                               : item.second->Restore(e)))
-                    complete = false;
-        } catch (...) {
-            complete = false;
-        }
+            if (auto e = item.second->entry.weak.get())
+                if (!(settings ? item.second->entry.RestoreForSettings(e, resetRename)
+                               : item.second->entry.Restore(e))) complete = false;
+        } catch (...) { complete = false; }
     }
     return complete;
 }
-static void Tick() noexcept {
-    if (inside || !local)
-        return;
-    Guard guard;
-    if (!guard || local->cleaned.load())
-        return;
-    auto& s = *local;
-    if (stopping.load()) {
-        const auto now = GetTickCount64();
-        if (s.lastCleanupTry && now - s.lastCleanupTry < 100)
-            return;
-        s.lastCleanupTry = now;
-        if (RestoreThread(s)) {
-            s.entries.clear();
-            s.cache.items.clear();
-            s.cleaned.store(true);
-        }
+static void Invalidate(Tracked& t, unsigned reasons, ULONGLONG now) {
+    auto& entry = t.entry;
+    auto e = entry.weak.get();
+    if (!e) { t.retire = true; return; }
+    if (!e.IsLoaded()) {
+        // Drop strong event references on unload; retain only the weak fitting
+        // record and applied values for a cached native card. Reattach on the
+        // next proven root walk, without reverting it to Windows defaults.
+        if (reasons & tv3events::native::Bit(Event::Unloaded)) t.suspend = true;
         return;
     }
-    auto gen = generation.load();
-    auto epoch = sessionEpoch.load();
-    // Idle UI message traffic (including Alt+Tab) performs no XAML work.
-    if (!s.work && s.generation == gen && s.sessionSeen == epoch)
-        return;
-    if (s.restoreGeneration == gen && s.restoreEpoch == epoch &&
-        s.restoreFailures >= 3)
-        return;
-    auto now = GetTickCount64();
-    if (now - s.lastTick < 40)
-        return;
-    s.lastTick = now;
-    try {
-        if (s.generation != gen) {
-            if (s.imeComposing)
-                return;
-            if (s.restoreGeneration != gen || s.restoreEpoch != epoch) {
-                s.restoreGeneration = gen;
-                s.restoreEpoch = epoch;
-                s.restoreFailures = 0;
-            }
-            if (s.restoreFailures >= 3)
-                return;
-            Config nextConfig;
-            unsigned nextGeneration;
-            {
-                std::lock_guard lock(registry->mutex);
-                nextConfig = registry->config;
-                nextGeneration = generation.load();
-            }
-            const bool resetRename = s.cfg.extendRenameLimit != nextConfig.extendRenameLimit ||
-                                     s.cfg.renameLimit != nextConfig.renameLimit;
-            if (!RestoreThread(s, true, resetRename)) {
-                ++s.restoreFailures;
-                s.work = true;
-                return;
-            }
-            s.cfg = nextConfig;
-            s.generation = nextGeneration;
-            s.cache.items.clear();
-            for (auto& item : s.entries) {
-                item.second->failed = false;
-                item.second->request.Start(now);
-            }
-            s.work = true;
-        }
-        if (s.sessionSeen != epoch) {
-            s.sessionSeen = epoch;
-            for (auto& item : s.entries)
-                if (!item.second->failed) {
-                    item.second->lastSession = epoch;
-                    ++item.second->environmentRevision;
-                    if (!item.second->key || !item.second->editor ||
-                        s.cfg.editorExpand || s.cfg.editorShrink)
-                        item.second->request.Start(now);
+    if (!FindGrid(e) || e.Name() != (entry.editor ? L"VirtualDesktopCustomNameBlock" : L"VirtualDesktopNameBlock")) {
+        t.retire = true; return;
+    }
+    if (entry.failed) return;
+    const bool needsLayout = !entry.have && (!entry.editor || local->cfg.editorExpand || local->cfg.editorShrink);
+    bool dirty = needsLayout || (reasons & tv3events::native::Bit(Event::Loaded));
+    if (entry.editor) {
+        auto editor = e.as<c::TextBox>();
+        dirty = dirty || (entry.pendingLimitRestore &&
+            tv3refine::SafeRestoreLimit(entry.renameLimit.original, editor.Text().size(),
+                                      editor.FocusState() != x::FocusState::Unfocused) && now - entry.lastLimitRetry >= 250) ||
+            (local->cfg.extendRenameLimit && !entry.renameLimit.attempted && entry.renameLimit.attempts < 2);
+        if (local->cfg.editorExpand || local->cfg.editorShrink)
+            dirty = dirty || entry.NewTextMismatch(editor.Text());
+    } else {
+        auto label = e.as<c::TextBlock>();
+        dirty = dirty || entry.NewTextMismatch(label.Text());
+    }
+    if (entry.environment) {
+        auto root = e.XamlRoot(); auto grid = FindGrid(e);
+        if (root && grid) {
+            auto size = root.Size(); auto card = m::VisualTreeHelper::GetParent(grid);
+            tv3refine::Environment observed{winrt::get_abi(root), winrt::get_abi(grid),
+                winrt::get_abi(card), size.Width, size.Height, root.RasterizationScale()};
+            if (observed.Valid() && !entry.environment->Same(observed)) {
+                if (!entry.observedEnvironment || !entry.observedEnvironment->Same(observed)) {
+                    entry.observedEnvironment = observed; ++entry.environmentRevision; dirty = true;
                 }
-            s.work = true;
+            } else entry.observedEnvironment.reset();
         }
-        auto it = s.entries.upper_bound(s.cursor);
-        if (it == s.entries.end())
-            it = s.entries.begin();
-        const auto started = GetTickCount64();
-        const size_t limit = s.entries.size();
-        unsigned updates = 0;
-        for (size_t i = 0; i < limit && !s.entries.empty() &&
-                           GetTickCount64() - started < 12 && updates < 16;
-             ++i) {
-            if (it == s.entries.end())
-                it = s.entries.begin();
-            s.cursor = it->first;
-            if (!it->second->request.Active(now)) {
-                ++it;
-                continue;
+    }
+    if (dirty && (!entry.request.Active(now) || (reasons & tv3events::native::Bit(Event::Text)))) {
+        entry.request.Start(now); local->work = true;
+    }
+}
+// Early route never drains the ledger, detaches a delegate, scans a root or
+// fits unrelated controls from inside an event. All those operations remain
+// on the private endpoint. A guard rejects recursive layout/text events.
+static void EarlyTarget(HWND hwnd, Event event, void* id) noexcept {
+    if (stopping.load() || !local || local->endpoint.load() != hwnd ||
+        local->cleaned.load() || local->inEndpoint || inside ||
+        local->generation != generation.load()) return;
+    Guard guard;
+    if (!guard) return;
+    auto& s = *local;
+    auto it = s.entries.find(id);
+    if (it == s.entries.end()) return;
+    auto& t = *it->second;
+    auto& entry = t.entry;
+    if (!t.attached || t.suspend || t.retire || entry.failed ||
+        !tv3eventpolicy::EarlyTargetAllowed(event == Event::Loaded, event == Event::SizeChanged,
+            event == Event::Text, entry.editor, s.cfg.editorShrink, entry.have) ||
+        (t.ime && t.ime->signal->composing)) return;
+    try {
+        auto e = entry.weak.get();
+        if (!e || !e.IsLoaded() || !FindGrid(e)) return;
+        auto now = GetTickCount64();
+        if (entry.verifyAt) {
+            if (event != Event::Text) return;
+            auto current = entry.editor ? e.as<c::TextBox>().Text() : e.as<c::TextBlock>().Text();
+            if (entry.MatchText(current)) return;
+        }
+        Invalidate(t, tv3events::native::Bit(event), now);
+        if (t.retire || t.suspend || !entry.request.Active(now)) return;
+        auto cfg = s.cfg; if (t.imeUnavailable) cfg.editorShrink = false;
+        const auto revision = entry.appliedRevision;
+        entry.Update(e, cfg, s.cache, now);
+        if (entry.appliedRevision != revision && entry.key && !entry.failed)
+            Wh_Log(L"TVPRO EARLY_FIT route=event kind=%ls event=%u elapsed_ms=%llu", entry.editor ? L"editor" : L"label", static_cast<unsigned>(event), GetTickCount64() - now);
+        // Never claim first-frame presentation; report actual route only.
+        if (entry.request.Active(now)) RequestWork(s);
+    } catch (...) {
+        // Leave transactional recovery/restore to the deferred owner pass.
+        // Do not fit again using partially applied layout as native geometry.
+        t.retire = true;
+        if (appliedErrors.fetch_add(1) < 12) Wh_Log(L"TVPRO EARLY event update failed; deferred fallback");
+    }
+}
+static void Tick() noexcept {
+    if (inside || !local || stopping.load()) return;
+    Guard guard;
+    if (!guard || local->cleaned.load()) return;
+    auto& s = *local;
+    auto now = GetTickCount64(); auto gen = generation.load();
+    s.work = false;
+    try {
+        // Drain subscriptions before settings/fitting; an Unloaded or IME event
+        // cannot be delayed behind an old pending request.
+        for (auto it = s.entries.begin(); it != s.entries.end();) {
+            auto& t = *it->second; auto& entry = t.entry;
+            if (t.retire) {
+                if (Retire(t)) { it = s.entries.erase(it); continue; }
+                ++it; continue;
             }
-            x::FrameworkElement e{nullptr};
-            try {
-                e = it->second->weak.get();
-            } catch (...) {
-                if (appliedErrors.fetch_add(1) < 12)
-                    Wh_Log(L"TVPRO weak target resolve failed; retained");
-                ++it;
-                continue;
+            if (t.events && !t.suspend) {
+                t.events->Drain([&](unsigned reasons) { Invalidate(t, reasons, now); });
+                t.events->RetryPost();
             }
-            if (!e) {
-                it = s.entries.erase(it);
-                continue;
-            }
-            if (it->second->editor && s.imeComposing && s.cfg.editorShrink) {
-                ++it;
-                continue;
-            }
-            ++updates;
-            try {
-                it->second->Update(e, s.cfg, s.cache, now);
-            } catch (...) {
-                const bool restored = it->second->Restore(e);
-                it->second->failed = true;
-                it->second->request.Complete();
-                if (appliedErrors.fetch_add(1) < 12)
-                    Wh_Log(L"TVPRO target update failed; restored=%d",
-                           restored);
+            if (t.ime && std::exchange(t.ime->signal->changed, false) && !t.ime->signal->composing)
+                entry.request.Start(now);
+            if (t.retire) {
+                if (Retire(t)) { it = s.entries.erase(it); continue; }
+            } else if (t.suspend) {
+                if (t.Detach()) entry.request.Complete();
+            } else if (!t.attached) {
+                // An unloaded control is weakly retained only while it exists.
+                try { if (!entry.weak.get()) { it = s.entries.erase(it); continue; } }
+                catch (...) {}
             }
             ++it;
         }
-        s.work = false;
-        for (auto& item : s.entries)
-            if (item.second->request.Active(now)) {
-                s.work = true;
-                break;
+        if (s.generation != gen) {
+            if (s.restoreGeneration != gen) { s.restoreGeneration = gen; s.restoreFailures = 0; }
+            bool composing = false;
+            for (auto& item : s.entries) if (item.second->ime && item.second->ime->signal->composing) composing = true;
+            if (composing || s.restoreFailures >= 3) return;
+            Config nextConfig; unsigned nextGeneration;
+            { std::lock_guard lock(registry->mutex);
+              nextConfig = registry->config; nextGeneration = generation.load(); }
+            const bool resetRename = s.cfg.extendRenameLimit != nextConfig.extendRenameLimit || s.cfg.renameLimit != nextConfig.renameLimit;
+            if (!RestoreThread(s, true, resetRename)) {
+                s.work = ++s.restoreFailures < 3; return;
             }
-    } catch (...) {
-        if (appliedErrors.fetch_add(1) < 12)
-            Wh_Log(L"TVPRO thread update failed");
-    }
-}
-// Targeted input fallback for native editing paths that bypass put_Text.
-// No keyboard capture, text logging, mutation of text, timers or retained delegates.
-static void ObserveInput(bool before,
-                         bool geometryEvent,
-                         int composition = 0) noexcept {
-    if (!local || stopping.load() || !nativeReady.load() || inside)
-        return;
-    Guard guard;
-    if (!guard || local->cleaned.load())
-        return;
-    try {
-        auto& s = *local;
-        if (composition)
-            s.imeComposing = composition > 0;
-        auto now = GetTickCount64();
-        bool focusedEditor = false;
-        for (auto& item : s.entries) {
-            auto& entry = *item.second;
-            if (geometryEvent) {
-                if (!entry.failed) {
-                    ++entry.environmentRevision;
-                    entry.request.Start(now);
-                    s.work = true;
-                }
-                continue;
-            }
-            if (!entry.editor)
-                continue;
-            auto e = entry.weak.get();
-            if (!e)
-                continue;
-            auto ed = e.try_as<c::TextBox>();
-            if (!ed || !FindGrid(e))
-                continue;
-            if (!before && entry.pendingLimitRestore &&
-                s.generation == generation.load())
-                entry.ApplyRenameLimit(ed, s.cfg);
-            if (!e.IsLoaded() || e.Visibility() != x::Visibility::Visible ||
-                ed.FocusState() == x::FocusState::Unfocused)
-                continue;
-            focusedEditor = true;
-            if (before && s.generation == generation.load())
-                entry.ApplyRenameLimit(ed, s.cfg);
-            if (!before && !s.imeComposing && !entry.failed &&
-                (s.cfg.editorShrink || !entry.have) &&
-                (!entry.MatchText(ed.Text()) || !entry.have)) {
-                if (entry.have || entry.request.Active(now) ||
-                    entry.discoveryRetry.Allow(sessionEpoch.load(), now)) {
-                    entry.request.Start(now);
-                    s.work = true;
-                }
-            }
+            s.restoreFailures = 0;
+            s.cfg = nextConfig; s.generation = nextGeneration; s.cache.items.clear();
+            for (auto& item : s.entries) { item.second->entry.failed = false; item.second->entry.request.Start(now); }
+            for (auto& item : s.pendingRoots) { item.second.dirty = true; item.second.next = 0; }
+            RequestWork(s);
         }
-        // WM_KILLFOCUS may be delivered synchronously, outside DispatchMessage.
-        // Observing that no tracked editor owns focus also ends stale IME state.
-        if (!before && !geometryEvent && !focusedEditor)
-            s.imeComposing = false;
-    } catch (...) {
-        if (appliedErrors.fetch_add(1) < 12)
-            Wh_Log(L"TVPRO input observation failed");
-    }
-}
-// A root returned by the native ABI is a real IUIElement reference. No
-// implementation-object offset, no guessed vtable index is used.
-struct RootStamp {
-    void* id{};
-    ULONGLONG last{};
-    unsigned epoch{}, count{};
-};
-static thread_local std::array<RootStamp, 64> roots{};
-static thread_local unsigned rootEpoch = 0, rootScans = 0, forcedRootScans = 0;
-static bool AllowRoot(void* id, bool force) noexcept {
-    auto now = GetTickCount64();
-    RootStamp* slot = nullptr;
-    RootStamp* oldest = &roots[0];
-    for (auto& r : roots) {
-        if (r.id == id) {
-            slot = &r;
-            break;
+        // Do not reset valid fits just because Win+Tab opens. All remaining
+        // passes are driven by a real invalidation or a finite pending request.
+        s.sessionSeen = sessionEpoch.load();
+        auto it = s.entries.upper_bound(s.cursor);
+        const size_t count = s.entries.size(); unsigned updates = 0;
+        const auto started = GetTickCount64();
+        for (size_t i = 0; i < count; ++i) {
+            if (it == s.entries.end()) it = s.entries.begin();
+            auto current = it++; auto& t = *current->second; auto& entry = t.entry;
+            if (t.retire || t.suspend || !t.attached || !entry.request.Active(now)) continue;
+            if (t.ime && t.ime->signal->composing && s.cfg.editorShrink) continue;
+            if (updates >= 16 || GetTickCount64() - started >= 12) { s.work = true; break; }
+            s.cursor = current->first;
+            try {
+                auto e = entry.weak.get();
+                if (!e) { t.retire = true; continue; }
+                auto cfg = s.cfg; if (t.imeUnavailable) cfg.editorShrink = false;
+                ++updates; entry.Update(e, cfg, s.cache, now);
+            } catch (...) {
+                try { if (auto e = entry.weak.get()) entry.Restore(e); } catch (...) {}
+                entry.failed = true; entry.request.Complete();
+                if (appliedErrors.fetch_add(1) < 12) Wh_Log(L"TVPRO target update failed");
+            }
+            if (entry.request.Active(now)) s.work = true;
         }
-        if (!r.id && !slot)
-            slot = &r;
-        if (r.last < oldest->last)
-            oldest = &r;
-    }
-    if (!slot)
-        slot = oldest;
-    auto epoch = sessionEpoch.load();
-    if (rootEpoch != epoch) {
-        rootEpoch = epoch;
-        rootScans = 0;
-        forcedRootScans = 0;
-    }
-    if (force ? forcedRootScans >= 4 : rootScans >= 12)
-        return false;
-    if (slot->id == id && slot->epoch == epoch) {
-        if (slot->count >= 3 || now - slot->last < (force ? 500u : 1000u))
-            return false;
-        slot->last = now;
-        ++slot->count;
-    } else
-        *slot = {id, now, epoch, 1};
-    if (force)
-        ++forcedRootScans;
-    else
-        ++rootScans;
-    return true;
+        // Reclaim weak records for destroyed suspended controls without
+        // touching any UI object from another thread.
+        for (auto pos = s.entries.begin(); pos != s.entries.end();) {
+            if (pos->second->suspend && !pos->second->events && !pos->second->ime) {
+                try {
+                    auto e = pos->second->entry.weak.get();
+                    if (!e) { pos = s.entries.erase(pos); continue; }
+                    if (!FindGrid(e) || !IsTarget(e.Name())) {
+                        if (Retire(*pos->second)) { pos = s.entries.erase(pos); continue; }
+                    }
+                } catch (...) {}
+            }
+            ++pos;
+        }
+    } catch (...) { if (appliedErrors.fetch_add(1) < 12) Wh_Log(L"TVPRO event update failed"); }
+}
+static void RefreshDelegateFlag(ThreadState& s) noexcept {
+    bool live = false;
+    for (auto const& item : s.entries) live = live || bool(item.second->events) || bool(item.second->ime);
+    for (auto const& item : s.pendingRoots) live = live || bool(item.second.watch);
+    s.mayHaveDelegates.store(live);
 }
 struct WalkBudget {
     unsigned count{}, targets{};
+    bool earlyWalk = false;
+    unsigned maxNodes = 2000;
+    ULONGLONG maxMs = 12;
     ULONGLONG start = GetTickCount64();
+    bool Available(unsigned depth) const noexcept {
+        return depth <= 60 && count < maxNodes &&
+               GetTickCount64() - start < maxMs && !stopping.load();
+    }
 };
-static void Walk(x::DependencyObject const& node,
-                 unsigned depth,
-                 WalkBudget& b) {
-    if (!node || depth > 60 || b.count >= 4000 ||
-        GetTickCount64() - b.start >= 35 || stopping.load())
-        return;
+static void Walk(x::DependencyObject const& node, unsigned depth, WalkBudget& b) {
+    if (!node || !b.Available(depth)) return;
     ++b.count;
     if (auto fe = node.try_as<x::FrameworkElement>()) {
-        if (IsTarget(fe.Name())) {
-            Track(fe);
+        if (IsTarget(fe.Name()) && FindGrid(fe)) {
+            Track(fe, b.earlyWalk);
             ++b.targets;
         }
     }
     int n = m::VisualTreeHelper::GetChildrenCount(node);
-    for (int i = 0; i < n && b.count < 4000 && GetTickCount64() - b.start < 35;
-         ++i)
+    for (int i = 0; i < n && b.Available(depth + 1); ++i)
         Walk(m::VisualTreeHelper::GetChild(node, i), depth + 1, b);
 }
 
 
-// Native discovery. Exact symbol signatures from observed Windows build.
-// Direct setters/getters are optional: their `this` is accepted only after
-// a controlled call proves that it equals the corresponding public ABI interface.
-constexpr size_t slots = 12;
-enum class Kind {
-    RootGet,
-    RootPut,
-    NameGet,
-    NamePut,
-    LabelPut,
-    EditorPut,
-    LabelGet
-};
+// Native content hooks are discovery notifications only. They never apply
+// XAML properties; the private owner endpoint handles bounded deferred work.
+constexpr size_t slots = 5;
+enum class Kind { RootGet, RootPut, LoadedAdd };
 using RootGetFn = HRESULT(WINAPI*)(void*, void**);
 using RootPutFn = HRESULT(WINAPI*)(void*, void*);
-using NameGetFn = HRESULT(WINAPI*)(void*, HSTRING*);
-using StringPutFn = HRESULT(WINAPI*)(void*, HSTRING);
 static std::array<RootGetFn, slots> rootGet{};
 static std::array<RootPutFn, slots> rootPut{};
-static std::array<NameGetFn, slots> nameGet{};
-static std::array<StringPutFn, slots> stringPut{};
-static std::array<Kind, slots> putKind{}, getKind{};
-static std::array<PCWSTR, slots> putLabel{};
-static std::array<std::atomic<bool>, slots> getVerified{}, putVerified{};
-static std::array<std::atomic<void*>, slots> getVtLabel{}, getVtEditor{},
-    putVtLabel{}, putVtEditor{};
-static thread_local bool xamlThreadSeen = false;
+using LoadedAddFn = HRESULT(WINAPI*)(void*, void*, winrt::event_token*);
+static LoadedAddFn nativeLoadedAdd{};
+static void* nativeLoadedAddress{};
+static HMODULE switcherCallerModule{};
+static bool ExecutableInModule(HMODULE mod, void* addr);
+static thread_local unsigned showThreadEpoch = 0;
+static thread_local unsigned sourceTraceEpoch = 0, sourceTraceCount = 0;
+static void TraceContent(PCWSTR route) noexcept {
+    if (!nativeReady.load() || stopping.load() || inside || !Session()) return;
+    const auto epoch = sessionEpoch.load();
+    if (sourceTraceEpoch != epoch) { sourceTraceEpoch = epoch; sourceTraceCount = 0; }
+    if (sourceTraceCount < 12) {
+        ++sourceTraceCount;
+        Wh_Log(L"TVPRO CONTENT_SOURCE route=%ls owner=%lu epoch=%u", route, GetCurrentThreadId(), epoch);
+    }
+}
 static std::atomic<unsigned> discoveryErrors{0};
 static void DiscoveryError(PCWSTR source) noexcept {
-    if (discoveryErrors.fetch_add(1) < 12)
-        Wh_Log(L"TVPRO DISCOVERY_ERROR %ls", source);
+    if (discoveryErrors.fetch_add(1) < 12) Wh_Log(L"TVPRO DISCOVERY_ERROR %ls", source);
 }
-static void* Vtable(void* p) noexcept {
-    return p ? *static_cast<void**>(p) : nullptr;
+static void MarkShowThread() noexcept { showThreadEpoch = sessionEpoch.load(); }
+static bool ShowThread() noexcept { return showThreadEpoch && showThreadEpoch == sessionEpoch.load(); }
+// Exact desktop-list/card anchors, never an arbitrary XAML element.
+static bool DesktopBar(x::FrameworkElement const& e) {
+    return e.Name() == L"VirtualDesktopBar" || winrt::get_class_name(e) ==
+        L"WindowsInternal.ComposableShell.Experiences.Switcher.VirtualDesktopBarElement";
 }
-static bool MatchesVtable(void* self,
-                          std::atomic<void*>& a,
-                          std::atomic<void*>& b) noexcept {
-    if (!self)
-        return false;
-    auto vt = Vtable(self);
-    return vt && (vt == a.load() || vt == b.load());
+static bool TimelineRoot(x::FrameworkElement const& e) {
+    return winrt::get_class_name(e) ==
+        L"WindowsInternal.ComposableShell.Experiences.Switcher.TaskViewTimeline";
 }
-static thread_local void* expectedFE = nullptr;
-static thread_local void* expectedText = nullptr;
-static thread_local Kind expectedKind = Kind::NamePut;
-static thread_local bool calibrating = false, labelCalibrated = false,
-                         editorCalibrated = false;
-static thread_local unsigned calibrationAttempts = 0;
-static thread_local ULONGLONG lastCalibration = 0;
-static void Calibrate() noexcept {
-    if (calibrating || (labelCalibrated && editorCalibrated) || stopping.load())
-        return;
-    const auto now = GetTickCount64();
-    if (calibrationAttempts >= 3 ||
-        (calibrationAttempts && now - lastCalibration < 1000))
-        return;
-    ++calibrationAttempts;
-    lastCalibration = now;
-    calibrating = true;
-    if (!labelCalibrated)
-        try {
-            c::TextBlock tb;
-            auto fe = tb.as<x::IFrameworkElement>();
-            auto text = tb.as<c::ITextBlock>();
-            expectedFE = winrt::get_abi(fe);
-            expectedText = winrt::get_abi(text);
-            expectedKind = Kind::LabelPut;
-            tb.Name(L"TVPRODetachedCalibration");
-            (void)tb.Name();
-            tb.Text(L"TVPRODetachedCalibration");
-            (void)tb.Text();
-            expectedFE = expectedText = nullptr;
-            labelCalibrated = true;
-        } catch (...) {
-            expectedFE = expectedText = nullptr;
+// Full Task View's RootGridElement has VirtualDesktopBar as a direct child.
+// Prefer that path to walking hundreds of window-preview descendants.
+static x::FrameworkElement TimelineBar(x::FrameworkElement const& timeline) {
+    int children = m::VisualTreeHelper::GetChildrenCount(timeline);
+    for (int i = 0; i < children && i < 64; ++i) {
+        auto grid = m::VisualTreeHelper::GetChild(timeline, i).try_as<c::Grid>();
+        if (!grid || grid.Name() != L"RootGridElement") continue;
+        for (int j = 0, n = m::VisualTreeHelper::GetChildrenCount(grid); j < n && j < 64; ++j) {
+            auto child = m::VisualTreeHelper::GetChild(grid, j).try_as<x::FrameworkElement>();
+            if (child && DesktopBar(child)) return child;
         }
-    if (!editorCalibrated)
-        try {
-            c::TextBox ed;
-            auto fe = ed.as<x::IFrameworkElement>();
-            auto text = ed.as<c::ITextBox>();
-            expectedFE = winrt::get_abi(fe);
-            expectedText = winrt::get_abi(text);
-            expectedKind = Kind::EditorPut;
-            ed.Name(L"TVPRODetachedCalibration");
-            (void)ed.Name();
-            ed.Text(L"TVPRODetachedCalibration");
-            editorCalibrated = true;
-        } catch (...) {
-        }
-    expectedFE = expectedText = nullptr;
-    calibrating = false;
+    }
+    return nullptr;
 }
-static void InspectRoot(void* abi, bool force) noexcept {
-    if (!abi || inside || stopping.load() || !nativeReady.load())
-        return;
-    // Discovery is bounded to a native desktop-view session. Content setters
-    // and getters alone never start or extend a session.
-    if (!Session())
-        return;
+static bool TaskViewAnchor(x::FrameworkElement const& e) {
+    return TimelineRoot(e) || DesktopBar(e) ||
+           winrt::get_class_name(e) ==
+               L"WindowsInternal.ComposableShell.Experiences.Switcher."
+               L"VirtualDesktopElementThemed";
+}
+static x::FrameworkElement FindAnchor(x::DependencyObject const& root,
+                                      WalkBudget& budget) {
+    if (!root) return nullptr;
+    // Breadth-first: the desktop strip is often a sibling of the window
+    // overview. Do not consume the cross-thread budget descending into one
+    // large unrelated subtree before checking the shallower siblings.
+    std::vector<std::pair<x::DependencyObject, unsigned>> queue;
+    queue.emplace_back(root, 0);
+    x::FrameworkElement card{nullptr};
+    for (size_t i = 0; i < queue.size(); ++i) {
+        auto [node, depth] = queue[i];
+        if (!budget.Available(depth)) break;
+        ++budget.count;
+        if (!node) continue;
+        if (auto e = node.try_as<x::FrameworkElement>()) {
+            if (TimelineRoot(e)) { if (auto bar = TimelineBar(e)) return bar; return e; }
+            if (DesktopBar(e)) return e;
+            if (!card && TaskViewAnchor(e)) card = e;
+        }
+        int count = m::VisualTreeHelper::GetChildrenCount(node);
+        for (int j = 0; j < count && queue.size() < budget.maxNodes &&
+                            budget.Available(depth + 1); ++j)
+            queue.emplace_back(m::VisualTreeHelper::GetChild(node, j), depth + 1);
+    }
+    return card; // evidence for the bounded, in-session root fallback
+}
+// Registration/assignment can be observed before Loaded is delivered. Subscribe only on an exact proved root; never walk or fit here.
+// This breaks the dependency on the private HWND receiving its first wake.
+static void PrimeProvedWatch(PendingRoot& candidate, x::FrameworkElement const& root, ThreadState& s) {
+    if (candidate.watch || !TaskViewAnchor(root) || stopping.load()) return;
+    s.mayHaveDelegates.store(true);
+    candidate.watch = std::make_unique<RootWatch>(root, s.endpoint.load());
+    const bool attached = candidate.watch->Attach();
+    Wh_Log(L"TVPRO ROOT_WATCH_PRIMED owner=%lu attached=%d loaded=%d class=%ls", s.tid,
+           attached, root.IsLoaded(), winrt::get_class_name(root).c_str());
+    // Partial registration stays in the ledger for owner-thread rollback.
+    // Do not destroy it or change the visual tree from this hook.
+}
+static void QueueRoot(x::FrameworkElement const& root, bool force, bool nativeAssignment = false, PCWSTR route = L"content") {
+    if (!root || !root.Dispatcher().HasThreadAccess()) return;
+    auto id = winrt::get_abi(root.as<f::IUnknown>());
+    auto epoch = sessionEpoch.load();
+    // Known roots can be invalidated even when the Show session is over.
+    if (local) {
+        auto it = local->pendingRoots.find(id);
+        if (it != local->pendingRoots.end()) {
+            auto previous = it->second.root.get();
+            if (previous && previous == root) {
+                auto& candidate = it->second;
+                const bool neededWatch = !candidate.watch && TaskViewAnchor(root);
+                PrimeProvedWatch(candidate, root, *local);
+                if (neededWatch || candidate.epoch != epoch || force) {
+                    if (candidate.epoch != epoch || (force && !candidate.watch)) candidate.attempts = 0;
+                    candidate.epoch = epoch; candidate.dirty = true; candidate.next = 0;
+                    candidate.preseed = candidate.preseed || nativeAssignment;
+                    candidate.materializationAttempts = 0;
+                    RequestWork(*local);
+                }
+                return;
+            }
+            if (!it->second.Detach()) return;
+            local->pendingRoots.erase(it);
+        }
+    }
+    // A content assignment can precede Show. Admit outside the session
+    // only exact native roots or assignments directly from the switcher.
+    const bool proved = TaskViewAnchor(root);
+    if ((!Session() && !proved && !nativeAssignment) || !EnsureThread()) return;
+    auto& candidates = local->pendingRoots;
+    for (auto it = candidates.begin(); it != candidates.end();) {
+        try {
+            if ((!it->second.root.get() || (!it->second.anchor && !it->second.preseed && it->second.epoch != epoch)) &&
+                it->second.Detach()) { it = candidates.erase(it); continue; }
+        } catch (...) { /* unavailable is not expired */ }
+        ++it;
+    }
+    const size_t limit = ShowThread() ? 8 : 4;
+    if (proved && candidates.size() >= limit) {
+        // A proved root must not be starved by speculative candidates.
+        auto unused = std::find_if(candidates.begin(), candidates.end(), [](auto const& item) {
+            return !item.second.anchor && !item.second.watch;
+        });
+        if (unused != candidates.end()) candidates.erase(unused);
+    }
+    // Reserve two bounded slots for full roots/bars if earlier per-card
+    // registrations filled the normal allowance. Never evict live delegates.
+    const bool canonical = proved && (TimelineRoot(root) || DesktopBar(root));
+    if (candidates.size() >= limit + (canonical ? 2u : 0u) ||
+        (!proved && !local->rootBudget.Admit(epoch, ShowThread()))) return;
+    auto& candidate = candidates.try_emplace(id, root, epoch).first->second;
+    if (proved) candidate.anchor.emplace(root);
+    candidate.preseed = nativeAssignment && !proved;
+    PrimeProvedWatch(candidate, root, *local);
+    if (rootTraces.fetch_add(1) < 96)
+        Wh_Log(L"TVPRO ROOT_CAPTURE route=%ls owner=%lu epoch=%u force=%d proved=%d class=%ls", route, local->tid, epoch, force, proved, winrt::get_class_name(root).c_str());
+    RequestWork(*local);
+}
+static void InspectRoot(void* abi, bool force, bool nativeAssignment = false) noexcept {
+    if (!abi || inside || stopping.load() || !nativeReady.load() || (!Session() && !local && !force && !nativeAssignment)) return;
     Guard guard;
-    if (!guard)
-        return;
+    if (!guard) return;
     try {
         x::UIElement root{nullptr};
         winrt::copy_from_abi(root, abi);
-        auto dep = root.try_as<x::DependencyObject>();
-        if (!dep)
-            return;
-        auto fe = root.try_as<x::FrameworkElement>();
-        if (fe && !fe.Dispatcher().HasThreadAccess())
-            return;
-        xamlThreadSeen = true;
-        Calibrate();
-        if (!Session())
-            return;
-        auto identity = winrt::get_abi(root.as<f::IUnknown>());
-        if (!AllowRoot(identity, force))
-            return;
-        WalkBudget b;
-        Walk(dep, 0, b);
-        if (b.targets && rootHits.fetch_add(1) < 24)
-            Wh_Log(L"TVPRO ROOT targets=%u nodes=%u thread=%lu", b.targets,
-                   b.count, GetCurrentThreadId());
-    } catch (winrt::hresult_error const& error) {
-        if (discoveryErrors.fetch_add(1) < 12)
-            Wh_Log(L"TVPRO DISCOVERY_ERROR root hr=0x%08X",
-                   static_cast<unsigned>(error.code().value));
-    } catch (...) {
-        DiscoveryError(L"root");
-    }
+        QueueRoot(root.try_as<x::FrameworkElement>(), force, nativeAssignment, force ? L"put" : L"get");
+    } catch (...) { DiscoveryError(L"queue root"); }
 }
-// Additional fallback: Window.Current may be null for XAML Islands; do not
-// initialize a new XAML host or infer a root from an unrelated HWND.
-static thread_local ULONGLONG lastWindowTry = 0;
 static void TryCurrentWindow() noexcept {
-    if (inside || stopping.load() || !nativeReady.load() || !Session())
-        return;
-    auto now = GetTickCount64();
-    if (now - lastWindowTry < 1500)
-        return;
-    lastWindowTry = now;
+    if (inside || stopping.load() || !nativeReady.load() || !ShowThread()) return;
     Guard guard;
-    if (!guard)
-        return;
+    if (!guard) return;
     try {
-        auto w = x::Window::Current();
-        if (!w)
-            return;
-        auto root = w.Content();
-        if (!root)
-            return;
-        auto fe = root.try_as<x::FrameworkElement>();
-        if (!fe || !fe.Dispatcher().HasThreadAccess())
-            return;
-        Calibrate();
-        auto dep = root.try_as<x::DependencyObject>();
-        if (dep) {
-            WalkBudget b;
-            Walk(dep, 0, b);
-        }
-    } catch (...) {
-        DiscoveryError(L"window");
-    }
+        // Window::Current is not a reliable XAML Island root provider.
+        // Keep it only as a supplementary route, never as proof of discovery.
+        if (auto w = x::Window::Current()) QueueRoot(w.Content().try_as<x::FrameworkElement>(), true, false, L"window");
+        else if (rootTraces.fetch_add(1) < 96) Wh_Log(L"TVPRO WINDOW_CURRENT unavailable owner=%lu", GetCurrentThreadId());
+    } catch (...) { DiscoveryError(L"window"); }
 }
-static void CaptureDirect(void* self,
-                          Kind kind,
-                          HSTRING changedText = nullptr,
-                          bool textEvent = false) noexcept {
-    if (!self || inside || stopping.load() || !nativeReady.load())
-        return;
+// Walk only on the private endpoint or after the native Show has returned.
+// No 100/500 ms initial gate. Retries are scheduled only for pending work.
+static bool ScanRoots(bool knownOnly = false, void* onlyRoot = nullptr) noexcept {
+    if (!local || inside || stopping.load() || !nativeReady.load()) return false;
     Guard guard;
-    if (!guard)
-        return;
-    try {
-        x::FrameworkElement e{nullptr};
-        if (kind == Kind::NameGet || kind == Kind::NamePut) {
-            x::IFrameworkElement a{nullptr};
-            winrt::copy_from_abi(a, self);
-            e = a.try_as<x::FrameworkElement>();
-        } else if (kind == Kind::LabelPut || kind == Kind::LabelGet) {
-            c::ITextBlock a{nullptr};
-            winrt::copy_from_abi(a, self);
-            e = a.try_as<x::FrameworkElement>();
-        } else if (kind == Kind::EditorPut) {
-            c::ITextBox a{nullptr};
-            winrt::copy_from_abi(a, self);
-            e = a.try_as<x::FrameworkElement>();
+    if (!guard || local->cleaned.load()) return false;
+    auto& s = *local;
+    auto now = GetTickCount64(); auto epoch = sessionEpoch.load();
+    bool more = false, walked = false;
+    for (auto it = s.pendingRoots.begin(); it != s.pendingRoots.end();) {
+        auto& candidate = it->second;
+        if ((onlyRoot && it->first != onlyRoot) ||
+            (knownOnly && !candidate.anchor && !candidate.watch)) {
+            more = more || candidate.dirty; ++it; continue;
         }
-        if (e && e.Dispatcher().HasThreadAccess()) {
-            xamlThreadSeen = true;
-            Track(e, changedText, textEvent);
-        }
-    } catch (winrt::hresult_error const& error) {
-        if (discoveryErrors.fetch_add(1) < 12)
-            Wh_Log(L"TVPRO DISCOVERY_ERROR direct hr=0x%08X",
-                   static_cast<unsigned>(error.code().value));
-    } catch (...) {
-        DiscoveryError(L"direct");
+        try {
+            auto root = candidate.root.get();
+            if (!root || (!candidate.anchor && !candidate.watch && ((!Session() && !candidate.preseed) || (candidate.epoch != epoch && !candidate.preseed)))) {
+                if (!onlyRoot && candidate.Detach()) { it = s.pendingRoots.erase(it); continue; }
+                ++it; continue;
+            }
+            if (candidate.watch && candidate.watch->Consume()) {
+                candidate.dirty = true;
+                if (std::exchange(candidate.watch->signal->urgent, false)) candidate.next = 0;
+                // New layout is a real notification, not a fixed polling loop.
+                // Keep the minimum spacing between repeated layout walks.
+                // Initial Show/Content work still bypasses that spacing.
+            }
+            if (Session() && candidate.epoch != epoch) {
+                candidate.epoch = epoch; candidate.attempts = 0; candidate.materializationAttempts = 0;
+                candidate.dirty = true; candidate.next = 0;
+            }
+            if (!candidate.dirty) { ++it; continue; }
+            if (walked || now < candidate.next) { more = true; ++it; continue; }
+            auto anchor = candidate.anchor ? candidate.anchor->get() : x::FrameworkElement{nullptr};
+            if (candidate.watch && candidate.watch->signal->unloaded && !root.IsLoaded()) {
+                // Do not revoke the only notification that can tell us when
+                // the same native root reloads. RootWatch holds no strong UI ref.
+                candidate.dirty = false;
+                ++it; continue;
+            }
+            if (anchor && (!TaskViewAnchor(anchor) ||
+                (anchor.XamlRoot() && root.XamlRoot() && anchor.XamlRoot() != root.XamlRoot()))) {
+                anchor = nullptr; candidate.anchor.reset();
+            }
+            if (!anchor) {
+                // For already proven roots, a layout event permits rediscovery
+                // even after the Show session ended. Unrelated roots get a
+                // small finite search budget and never receive subscriptions.
+                if (!candidate.watch && ((!Session() && !candidate.preseed) || candidate.attempts >= tv3eventpolicy::maxRootAttempts ||
+                    !s.rootBudget.Search(epoch, ShowThread()))) {
+                    candidate.dirty = false;
+                    if (!candidate.watch && !candidate.anchor) { it = s.pendingRoots.erase(it); continue; }
+                    ++it; continue;
+                }
+                ++candidate.attempts;
+                WalkBudget budget;
+                if (!ShowThread() && !candidate.watch) {
+                    budget.maxNodes = tv3eventpolicy::CrossThreadNodes(candidate.attempts);
+                    budget.maxMs = 4;
+                }
+                anchor = FindAnchor(root, budget);
+                walked = true;
+                if (!anchor) {
+                    if (rootTraces.fetch_add(1) < 96)
+                        Wh_Log(L"TVPRO ROOT_MISS owner=%lu attempt=%u nodes=%u epoch=%u", s.tid, candidate.attempts, budget.count, epoch);
+                    candidate.dirty = !candidate.watch && candidate.attempts < tv3eventpolicy::maxRootAttempts && (Session() || candidate.preseed);
+                    // First attempt is immediate. Later bounded attempts retain
+                    // coverage for templates materialized after the animation.
+                    candidate.next = now + tv3eventpolicy::RootRetry(candidate.attempts);
+                    more = more || candidate.dirty;
+                    if (!candidate.dirty && !candidate.watch) { it = s.pendingRoots.erase(it); continue; }
+                    ++it; continue;
+                }
+                candidate.anchor.emplace(anchor);
+                candidate.preseed = false;
+            }
+            // Subscribe only after proof of the native desktop subtree, also
+            // when a known weak anchor is rediscovered before its next Loaded.
+            if (candidate.watch && !candidate.watch->attached) {
+                if (onlyRoot || !candidate.Detach()) { ++it; continue; }
+            }
+            if (!candidate.watch) {
+                s.mayHaveDelegates.store(true);
+                candidate.watch = std::make_unique<RootWatch>(root, s.endpoint.load());
+                if (!candidate.watch->Attach()) {
+                    Wh_Log(L"TVPRO ROOT layout event registration failed");
+                    if (candidate.Detach()) candidate.watch.reset();
+                }
+            }
+            candidate.dirty = false;
+            candidate.next = now + 16;
+            // A realized template can be watched before Loaded; no geometry is
+            // fabricated. Hidden roots outside a Show session are not reattached.
+            if (!anchor.IsLoaded() && !Session()) { ++it; continue; }
+            WalkBudget budget;
+            budget.earlyWalk = onlyRoot != nullptr;
+            if (TimelineRoot(anchor)) {
+                // Root may be alive before the native template is applied.
+                // Loaded/layout plus bounded retry will locate the bar.
+                if (auto bar = TimelineBar(anchor)) Walk(bar, 0, budget);
+                else Walk(anchor, 0, budget); // bounded fallback for other templates
+            } else if (DesktopBar(anchor)) Walk(anchor, 0, budget);
+            else if (onlyRoot) {
+                // A card proves the subtree, not its siblings. Keep this
+                // callback local; the endpoint scans the proved full root.
+                Walk(anchor, 0, budget);
+                candidate.dirty = true;
+                candidate.next = now;
+                more = true;
+            } else Walk(root, 0, budget); // root already proved by exact card class
+            walked = true;
+            if (budget.targets && rootHits.fetch_add(1) < 24)
+                Wh_Log(L"TVPRO ROOT targets=%u nodes=%u thread=%lu", budget.targets, budget.count, s.tid);
+            // A recognized bar may precede its generated cards. A finite
+            // materialization retry is independent of pointer/layout input.
+            if (tv3eventpolicy::RetryMaterialization(budget.targets, Session(), candidate.materializationAttempts)) {
+                ++candidate.materializationAttempts;
+                candidate.dirty = true;
+                candidate.next = now + tv3eventpolicy::RootRetry(candidate.materializationAttempts);
+                more = true;
+            }
+            if (rootTraces.fetch_add(1) < 96)
+                Wh_Log(L"TVPRO ROOT_SCAN owner=%lu targets=%u nodes=%u retry=%d epoch=%u", s.tid, budget.targets, budget.count, candidate.dirty, epoch);
+            ++it;
+        } catch (...) { candidate.dirty = false; DiscoveryError(L"scan root"); ++it; }
     }
+    return more;
 }
 template <size_t I>
 HRESULT WINAPI RootGetHook(void* self, void** out) {
     auto hr = rootGet[I](self, out);
-    if (SUCCEEDED(hr) && out && *out)
-        InspectRoot(*out, false);
+    if (SUCCEEDED(hr) && out && *out) { TraceContent(L"get"); InspectRoot(*out, false); }
     return hr;
 }
 template <size_t I>
 HRESULT WINAPI RootPutHook(void* self, void* value) {
     auto hr = rootPut[I](self, value);
-    if (SUCCEEDED(hr) && value)
-        InspectRoot(value, true);
+    if (SUCCEEDED(hr) && value && nativeReady.load()) {
+        TraceContent(L"put");
+        InspectRoot(value, true, ExecutableInModule(switcherCallerModule, __builtin_return_address(0)));
+    }
     return hr;
 }
-template <size_t I>
-HRESULT WINAPI NameGetHook(void* self, HSTRING* out) {
-    auto hr = nameGet[I](self, out);
-    if (SUCCEEDED(hr) && out) {
-        auto kind = getKind[I];
-        if (calibrating) {
-            bool ok = kind == Kind::NameGet
-                          ? (expectedFE && self == expectedFE)
-                          : (expectedKind == Kind::LabelPut && expectedText &&
-                             self == expectedText);
-            if (ok) {
-                (expectedKind == Kind::LabelPut ? getVtLabel[I]
-                                                : getVtEditor[I])
-                    .store(Vtable(self));
-                if (!getVerified[I].exchange(true))
-                    Wh_Log(L"TVPRO ABI verified getter slot=%u",
-                           static_cast<unsigned>(I));
-            }
-        } else if (!inside && !stopping.load() && nativeReady.load()) {
-            if (kind == Kind::NameGet) {
-                if (*out &&
-                    IsTarget(WindowsGetStringRawBuffer(*out, nullptr))) {
-                    if (!getVerified[I].load()) {
-                        Guard g;
-                        if (g)
-                            Calibrate();
-                    }
-                    if (getVerified[I].load() &&
-                        MatchesVtable(self, getVtLabel[I], getVtEditor[I]))
-                        CaptureDirect(self, kind);
-                }
-            } else if (Session() && getVerified[I].load() &&
-                       MatchesVtable(self, getVtLabel[I], getVtEditor[I]))
-                CaptureDirect(self, kind);
+// Read only a committed, readable native pointer slot. The registered symbol
+// must also occupy IFrameworkElement::add_Loaded's SDK ABI vtable slot (43).
+// No detached probe control or implementation-this calibration.
+static bool ReadPointerSlot(void const* address, void*& result) noexcept {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!address || !VirtualQuery(address, &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & PAGE_GUARD)) return false;
+    const auto prot = mbi.Protect & 0xff;
+    if (prot != PAGE_READONLY && prot != PAGE_READWRITE && prot != PAGE_WRITECOPY &&
+        prot != PAGE_EXECUTE_READ && prot != PAGE_EXECUTE_READWRITE && prot != PAGE_EXECUTE_WRITECOPY) return false;
+    const auto addr = reinterpret_cast<std::uintptr_t>(address);
+    const auto base = reinterpret_cast<std::uintptr_t>(mbi.BaseAddress);
+    if (addr < base || mbi.RegionSize < sizeof(void*) || addr - base > mbi.RegionSize - sizeof(void*)) return false;
+    std::memcpy(&result, address, sizeof(result));
+    return true;
+}
+static bool NativeLoadedInterface(void* self) noexcept {
+    void* table = nullptr;
+    if (!nativeLoadedAddress || !ReadPointerSlot(self, table) || !table) return false;
+    constexpr std::uintptr_t offset = 43 * sizeof(void*);
+    const auto base = reinterpret_cast<std::uintptr_t>(table);
+    if (base > UINTPTR_MAX - offset) return false;
+    void* slot = nullptr;
+    return ReadPointerSlot(reinterpret_cast<void const*>(base + offset), slot) && slot == nativeLoadedAddress;
+}
+// Optional public-interface forwarder only: never reinterpret an implementation
+// object's this. One event-registration observation, not a text/layout hook.
+// The exact PDB candidate is unverified on the target build and may not resolve.
+static HRESULT WINAPI NativeLoadedAddHook(void* self, void* handler, winrt::event_token* token) {
+    auto caller = __builtin_return_address(0);
+    auto hr = nativeLoadedAdd(self, handler, token);
+    if (FAILED(hr) || !self || !handler || !token || inside || stopping.load() ||
+        !nativeReady.load() || !ExecutableInModule(switcherCallerModule, caller)) return hr;
+    Guard guard;
+    if (!guard) return hr;
+    if (!NativeLoadedInterface(self)) { DiscoveryError(L"native Loaded ABI slot mismatch"); return hr; }
+    try {
+        x::IFrameworkElement iface{nullptr};
+        winrt::copy_from_abi(iface, self);
+        auto e = iface.as<x::FrameworkElement>();
+        if (!e.Dispatcher().HasThreadAccess()) return hr;
+        // Use only proven native Task View objects, no arbitrary XAML root.
+        auto candidate = e;
+        x::FrameworkElement proved{nullptr};
+        for (unsigned depth = 0; candidate && depth < 16; ++depth) {
+            if (TaskViewAnchor(candidate)) proved = candidate;
+            if (TimelineRoot(candidate)) break;
+            candidate = m::VisualTreeHelper::GetParent(candidate).try_as<x::FrameworkElement>();
         }
-    }
-    return hr;
-}
-template <size_t I>
-HRESULT WINAPI StringPutHook(void* self, HSTRING value) {
-    auto hr = stringPut[I](self, value);
-    if (FAILED(hr))
-        return hr;
-    auto kind = putKind[I];
-    if (calibrating) {
-        bool ok = kind == Kind::NamePut
-                      ? (expectedFE && self == expectedFE)
-                      : (expectedText && expectedKind == kind &&
-                         self == expectedText);
-        if (ok)
-            (expectedKind == Kind::LabelPut ? putVtLabel[I] : putVtEditor[I])
-                .store(Vtable(self));
-        if (ok && !putVerified[I].exchange(true))
-            Wh_Log(L"TVPRO ABI verified %ls slot=%u", putLabel[I],
-                   static_cast<unsigned>(I));
-        return hr;
-    }
-    if (inside || stopping.load() || !nativeReady.load())
-        return hr;
-    if (kind == Kind::NamePut) {
-        if (!value || !IsTarget(WindowsGetStringRawBuffer(value, nullptr)))
-            return hr;
-        if (!putVerified[I].load()) {
-            Guard g;
-            if (g)
-                Calibrate();
+        if (proved) {
+            if (rootTraces.fetch_add(1) < 96)
+                Wh_Log(L"TVPRO NATIVE_LOADED_SOURCE owner=%lu class=%ls", GetCurrentThreadId(), winrt::get_class_name(proved).c_str());
+            QueueRoot(proved, true, false, L"native-loaded-registration");
         }
-    } else if (!Session() && !local)
-        return hr;
-    if (Session() && kind == Kind::EditorPut && !editorCalibrated &&
-        !putVerified[I].load()) {
-        Guard g;
-        if (g)
-            Calibrate();
-    }
-    if (putVerified[I].load() &&
-        MatchesVtable(self, putVtLabel[I], putVtEditor[I]))
-        CaptureDirect(self, kind, kind == Kind::NamePut ? nullptr : value,
-                      kind != Kind::NamePut);
+    } catch (...) { DiscoveryError(L"native Loaded registration"); }
     return hr;
 }
-#define TVHOOKS(F) \
-    {F<0>, F<1>, F<2>, F<3>, F<4>, F<5>, F<6>, F<7>, F<8>, F<9>, F<10>, F<11>}
+#define TVHOOKS(F) {F<0>, F<1>, F<2>, F<3>, F<4>}
 constexpr std::array<RootGetFn, slots> rootGetHooks = TVHOOKS(RootGetHook);
 constexpr std::array<RootPutFn, slots> rootPutHooks = TVHOOKS(RootPutHook);
-constexpr std::array<NameGetFn, slots> nameGetHooks = TVHOOKS(NameGetHook);
-constexpr std::array<StringPutFn, slots> stringPutHooks =
-    TVHOOKS(StringPutHook);
 #undef TVHOOKS
 static bool ExecutableInModule(HMODULE mod, void* addr) {
     MEMORY_BASIC_INFORMATION mbi{};
-    if (!addr || !VirtualQuery(addr, &mbi, sizeof(mbi)) ||
+    if (!mod || !addr || !VirtualQuery(addr, &mbi, sizeof(mbi)) ||
         mbi.AllocationBase != mod || mbi.State != MEM_COMMIT ||
         (mbi.Protect & PAGE_GUARD))
         return false;
@@ -2787,17 +3605,15 @@ struct XamlCandidate {
     bool conflict = false;
 };
 static unsigned InstallXaml(HMODULE mod) {
+    switcherCallerModule = GetModuleHandleW(L"twinui.pcshell.dll");
     XamlCandidate candidates[] = {
         {nullptr, Kind::RootGet, L"Source.get_Content"},
         {nullptr, Kind::RootGet, L"Source.forward.get_Content"},
         {nullptr, Kind::RootPut, L"Source.forward.put_Content"},
         {nullptr, Kind::RootGet, L"Root.get_Content"},
         {nullptr, Kind::RootGet, L"Root.forward.get_Content"},
-        {nullptr, Kind::NamePut, L"FrameworkElement.put_Name"},
-        {nullptr, Kind::NameGet, L"FrameworkElement.get_Name"},
-        {nullptr, Kind::LabelGet, L"TextBlock.get_Text"},
-        {nullptr, Kind::LabelPut, L"TextBlock.put_Text"},
-        {nullptr, Kind::EditorPut, L"TextBox.put_Text"},
+        {nullptr, Kind::RootPut, L"Source.put_Content"},
+        {nullptr, Kind::LoadedAdd, L"FrameworkElement.forward.add_Loaded"},
     };
     // Windows.UI.Xaml.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
@@ -2834,32 +3650,13 @@ static unsigned InstallXaml(HMODULE mod) {
          &candidates[4].address,
          nullptr,
          true},
-        {{L"public: virtual long __cdecl "
-          L"DirectUI::FrameworkElementGenerated::put_Name(struct HSTRING__ *)"},
-         &candidates[5].address,
-         nullptr,
-         true},
-        {{L"public: virtual long __cdecl "
-          L"DirectUI::FrameworkElementGenerated::get_Name(struct HSTRING__ * "
-          L"*)"},
-         &candidates[6].address,
-         nullptr,
-         true},
-        {{L"public: virtual long __cdecl "
-          L"DirectUI::TextBlockGenerated::get_Text(struct HSTRING__ * *)"},
-         &candidates[7].address,
-         nullptr,
-         true},
-        {{L"public: virtual long __cdecl "
-          L"DirectUI::TextBlockGenerated::put_Text(struct HSTRING__ *)"},
-         &candidates[8].address,
-         nullptr,
-         true},
-        {{L"public: virtual long __cdecl "
-          L"DirectUI::TextBoxGenerated::put_Text(struct HSTRING__ *)"},
-         &candidates[9].address,
-         nullptr,
-         true},
+        {{L"public: long __cdecl DirectUI::DesktopWindowXamlSourceGenerated::put_Content(struct "
+          L"Windows::UI::Xaml::IUIElement *)"},
+         &candidates[5].address, nullptr, true},
+        {{L"private: virtual long __cdecl ctl::interface_forwarder<struct "
+          L"Windows::UI::Xaml::IFrameworkElement,class DirectUI::FrameworkElementGenerated>::add_Loaded(struct "
+          L"Windows::UI::Xaml::IRoutedEventHandler *,struct EventRegistrationToken *)"},
+         &candidates[6].address, nullptr, true},
     };
     if (!WindhawkUtils::HookSymbols(mod, hooks, ARRAYSIZE(hooks)))
         return 0;
@@ -2869,8 +3666,10 @@ static unsigned InstallXaml(HMODULE mod) {
     // incompatible ABI categories and never hook the same address twice.
     std::vector<XamlCandidate> found;
     for (auto a : candidates) {
-        if (!ExecutableInModule(mod, a.address))
+        if (!ExecutableInModule(mod, a.address)) {
+            Wh_Log(L"TVPRO SYMBOL %ls unavailable", a.label);
             continue;
+        }
         auto it = std::find_if(found.begin(), found.end(), [&](auto const& q) {
             return q.address == a.address;
         });
@@ -2881,8 +3680,9 @@ static unsigned InstallXaml(HMODULE mod) {
         }
         found.push_back(a);
     }
-    size_t g = 0, p = 0, n = 0, s = 0;
-    unsigned installed = 0, rootsOk = 0, namesOk = 0, textOk = 0;
+    size_t g = 0, p = 0;
+    unsigned installed = 0;
+    bool loadedInstalled = false;
     for (auto const& a : found) {
         if (a.conflict)
             continue;
@@ -2897,45 +3697,227 @@ static unsigned InstallXaml(HMODULE mod) {
                                     reinterpret_cast<void*>(rootPutHooks[p]),
                                     reinterpret_cast<void**>(&rootPut[p]));
             ++p;
-        } else if ((a.kind == Kind::NameGet || a.kind == Kind::LabelGet) &&
-                   n < slots) {
-            getKind[n] = a.kind;
-            ok = Wh_SetFunctionHook(a.address,
-                                    reinterpret_cast<void*>(nameGetHooks[n]),
-                                    reinterpret_cast<void**>(&nameGet[n]));
-            ++n;
-        } else if (a.kind != Kind::RootGet && a.kind != Kind::RootPut &&
-                   a.kind != Kind::NameGet && a.kind != Kind::LabelGet &&
-                   s < slots) {
-            putKind[s] = a.kind;
-            putLabel[s] = a.label;
-            ok = Wh_SetFunctionHook(a.address,
-                                    reinterpret_cast<void*>(stringPutHooks[s]),
-                                    reinterpret_cast<void**>(&stringPut[s]));
-            ++s;
+        } else if (a.kind == Kind::LoadedAdd) {
+            nativeLoadedAddress = a.address;
+            ok = Wh_SetFunctionHook(a.address, reinterpret_cast<void*>(&NativeLoadedAddHook),
+                                    reinterpret_cast<void**>(&nativeLoadedAdd));
+            loadedInstalled = ok != FALSE;
+            if (!ok) nativeLoadedAddress = nullptr;
         }
-        if (ok) {
-            ++installed;
-            if (a.kind == Kind::RootGet || a.kind == Kind::RootPut)
-                ++rootsOk;
-            else if (a.kind == Kind::NameGet || a.kind == Kind::NamePut)
-                ++namesOk;
-            else
-                ++textOk;
-        }
+        if (ok) ++installed;
         Wh_Log(L"TVPRO HOOK %ls %ls", a.label, ok ? L"registered" : L"skipped");
     }
-    Wh_Log(
-        L"TVPRO CAPABILITY root=%u name=%u text=%u (direct ABI still requires "
-        L"calibration)",
-        rootsOk, namesOk, textOk);
-    // No visual work is enabled unless a discovery path exists.
-    return (rootsOk || namesOk) ? installed : 0;
+    Wh_Log(L"TVPRO CAPABILITY root=%u native_loaded=%d; optional source route %ls", installed - static_cast<unsigned>(loadedInstalled), loadedInstalled, loadedInstalled ? L"registered" : L"unavailable");
+    return installed;
+}
+
+
+// A message-only window is a private owner-thread transport, not a subclass
+// or hook on Explorer's dispatch functions. All timers are callback-less and
+// only exist while a finite fit/discovery request is pending.
+static void PrepareKnownRoots(ThreadState& s) noexcept {
+    for (auto& item : s.pendingRoots) {
+        auto& candidate = item.second;
+        if (!candidate.anchor && !candidate.watch) continue;
+        candidate.dirty = true; candidate.next = 0;
+        candidate.materializationAttempts = 0;
+    }
+    for (auto& item : s.entries) {
+        auto& target = *item.second;
+        if (target.attached && !target.suspend && !target.retire && !target.entry.failed)
+            target.entry.request.Start(GetTickCount64());
+    }
+}
+static void RunOwnerWork(ThreadState& s, bool knownOnly = false) noexcept {
+    if (stopping.load() || !nativeReady.load() || s.cleaned.load() || s.inEndpoint) return;
+    s.inEndpoint = true;
+    if (std::exchange(s.showPending, false)) PrepareKnownRoots(s);
+    s.posted = false;
+    if (s.timer) { KillTimer(s.endpoint.load(), kRetry); s.timer = false; }
+    const bool rootsPending = ScanRoots(knownOnly);
+    Tick();
+    RefreshDelegateFlag(s);
+    s.inEndpoint = false;
+    if (!stopping.load() && (rootsPending || s.work)) {
+        s.timer = SetTimer(s.endpoint.load(), kRetry, 16, nullptr) != 0;
+        if (!s.timer) Wh_Log(L"TVPRO ENDPOINT retry timer unavailable");
+    }
+    if (std::exchange(s.rerun, false)) RequestWork(s);
+}
+static void TryEarlyOwnerPass(HWND hwnd, void* rootId) noexcept {
+    if (local && local->endpoint.load() == hwnd && !inside && !local->inEndpoint &&
+        local->generation == generation.load()) {
+        // Only the notifying proven root; no Tick, teardown or unrelated tree.
+        ScanRoots(true, rootId);
+        RequestWork(*local);
+    }
+}
+static bool DetachOwner(ThreadState& s) noexcept {
+    if (GetCurrentThreadId() != s.tid || s.inEndpoint) return false;
+    bool detached = true;
+    for (auto& root : s.pendingRoots) if (!root.second.Detach()) detached = false;
+    for (auto& target : s.entries) if (!target.second->Detach()) detached = false;
+    if (!detached) return false;
+    // Property restoration is separate from executable callback lifetime.
+    // Do not block safe unload on an active long rename's deferred cap.
+    s.restored = RestoreThread(s);
+    s.entries.clear(); s.pendingRoots.clear(); s.cache.items.clear();
+    s.mayHaveDelegates.store(false);
+    return true;
+}
+static void RetryBlockedWake(ThreadState& state) noexcept {
+    // A nested pump can consume the only posted update outside RunOwnerWork.
+    // Keep a callback-less owner timer armed until the guard has exited.
+    if (!stopping.load() && !state.timer) {
+        state.timer = SetTimer(state.endpoint.load(), kRetry, 32, nullptr) != 0;
+        if (!state.timer) Wh_Log(L"TVPRO WAKE retry timer unavailable owner=%lu", state.tid);
+        else if (wakeTraces.fetch_add(1) < 32) Wh_Log(L"TVPRO WAKE blocked; retry armed owner=%lu", state.tid);
+    }
+}
+static LRESULT CALLBACK EndpointProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
+    if (message == WM_NCCREATE) {
+        auto* create = reinterpret_cast<CREATESTRUCTW*>(lp);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+        return TRUE;
+    }
+    auto* state = reinterpret_cast<ThreadState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (!state || state != local) return DefWindowProcW(hwnd, message, wp, lp);
+    if (message == kShow && !stopping.load()) {
+        // Unlike an ordinary wake, this invalidates known roots even when
+        // rapid/nested Show calls share the same session epoch.
+        state->showPending = true;
+        if (!tv3eventpolicy::ConsumeWake(false, state->inEndpoint || inside, state->posted, state->rerun)) {
+            RetryBlockedWake(*state); return 0;
+        }
+        RunOwnerWork(*state); return 0;
+    }
+    if (message == kUpdate || (message == WM_TIMER && wp == kRetry)) {
+        const bool blocked = state->inEndpoint || inside;
+        if (!tv3eventpolicy::ConsumeWake(message == kUpdate, blocked, state->posted, state->rerun)) {
+            RetryBlockedWake(*state); return 0;
+        }
+        RunOwnerWork(*state); return 0;
+    }
+    if (message == kCleanup) {
+        if (!stopping.load() || state->inEndpoint || inside || state->cleaning) return 0;
+        state->cleaning = true;
+        if (!DetachOwner(*state)) { state->cleaning = false; return 0; }
+        if (state->timer) { KillTimer(hwnd, kRetry); state->timer = false; }
+        // Discard only messages addressed to this private endpoint.
+        MSG msg{};
+        // PeekMessage can retrieve WM_QUIT irrespective of filters; never
+        // remove that thread-wide message or consume another window's work.
+        while (PeekMessageW(&msg, hwnd, 0, 0, PM_NOREMOVE) && msg.hwnd == hwnd && msg.message != WM_QUIT) {
+            if (!PeekMessageW(&msg, hwnd, msg.message, msg.message, PM_REMOVE)) break;
+            if (msg.message == WM_QUIT) { PostQuitMessage(static_cast<int>(msg.wParam)); break; }
+        }
+        if (!DestroyWindow(hwnd)) { state->cleaning = false; return 0; }
+        state->cleaning = false;
+        state->endpoint.store(nullptr);
+        state->cleaned.store(true);
+        Wh_Log(L"TVPRO CLEANUP owner=%lu callbacks=revoked restored=%d", state->tid, state->restored);
+        return 1;
+    }
+    if (message == WM_NCDESTROY) {
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        // A native owner may destroy its windows while closing. Revoke on
+        // that owner if possible; otherwise keep the outstanding state.
+        if (!state->cleaning && !state->inEndpoint && !inside)
+            DetachOwner(*state);
+        // A spontaneous NCDESTROY is not a joined synchronous return.
+        // CleanupOwners may dispose the record after its owner has exited
+        // and the delegate flag is clear, not just on this notification.
+        state->endpoint.store(nullptr);
+    }
+    return DefWindowProcW(hwnd, message, wp, lp);
+}
+static bool RegisterEndpoint() noexcept {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<PCWSTR>(&EndpointProc), &module)) return false;
+    endpointInstance = module;
+    WNDCLASSW cls{}; cls.lpfnWndProc = EndpointProc;
+    cls.hInstance = endpointInstance; cls.lpszClassName = endpointClass;
+    endpointAtom = RegisterClassW(&cls);
+    return endpointAtom != 0;
+}
+static void UnregisterEndpoint() noexcept {
+    if (!endpointAtom) return;
+    // No callback-bearing class may survive mod unload. Only our private
+    // class is registered, with no windows remaining on the normal path.
+    while (!UnregisterClassW(endpointClass, endpointInstance)) {
+        if (GetLastError() == ERROR_CLASS_DOES_NOT_EXIST) break;
+        Wh_Log(L"TVPRO ENDPOINT class unregister blocked; retrying");
+        Sleep(50);
+    }
+    endpointAtom = 0;
+}
+static void WakeOwners(bool show = false) noexcept;
+static void BeforeShow() noexcept {
+    // Existing roots can be fitted before native Show presents them. Never
+    // inspect unrelated roots from this path; first creation uses Loaded.
+    if (stopping.load()) return;
+    // Show may be on a different thread than XAML. Wake known owner
+    // endpoints before the native call without a cross-thread blocking send.
+    Wh_Log(L"TVPRO SHOW_REQUEST owner=%lu epoch=%u", GetCurrentThreadId(), sessionEpoch.load());
+    WakeOwners(true);
+    TryCurrentWindow();
+    if (!local || inside || local->inEndpoint) return;
+    local->showPending = true;
+    RunOwnerWork(*local, true);
+}
+static void AfterShow() noexcept {
+    TryCurrentWindow();
+    // Earliest explicit safe owner-thread opportunity after native Show.
+    // A newly allocated control may still require its first actual layout.
+    if (local && !inside && !local->inEndpoint) RunOwnerWork(*local);
+    WakeOwners();
+}
+static void WakeOwners(bool show) noexcept {
+    if (!registry) return;
+    std::lock_guard lock(registry->mutex);
+    for (auto* s : registry->threads)
+        if (!s->cleaned.load()) if (auto hwnd = s->endpoint.load()) PostMessageW(hwnd, show ? kShow : kUpdate, 0, 0);
+}
+// Synchronous owner-thread revocation, with no registry mutex held across send.
+// A failed or unresponsive owner is NOT a successful unload. Windhawk's void
+// BeforeUninit cannot veto unload; this candidate intentionally waits rather
+// than freeing live delegates or executable WndProcs. A hung owner is an
+// explicit release blocker, not a time-limited success path.
+static void CleanupOwners() noexcept {
+    if (!registry) return;
+    for (auto* s : registry->threads) {
+        unsigned attempts = 0;
+        while (!s->cleaned.load()) {
+            auto hwnd = s->endpoint.load();
+            // A terminated thread cannot execute a WndProc. If it never had
+            // live delegates (or explicitly revoked all of them), only weak
+            // records can remain. Do not wait for a dead speculative owner.
+            if (tv3eventpolicy::CanDisposeDeadOwner(s->Alive(), s->mayHaveDelegates.load(), hwnd && IsWindow(hwnd))) {
+                s->restored = false;
+                s->cleaned.store(true);
+                break;
+            }
+            DWORD pid = 0;
+            if (hwnd && s->Alive() && GetWindowThreadProcessId(hwnd, &pid) == s->tid && pid == GetCurrentProcessId()) {
+                // No timeout-as-success; synchronous return joins the owner
+                // invocation. A nested send cannot acknowledge inEndpoint.
+                if (!attempts) Wh_Log(L"TVPRO CLEANUP begin owner=%lu", s->tid);
+                SendMessageW(hwnd, kCleanup, 0, 0);
+            }
+            if (!s->cleaned.load()) {
+                if (++attempts == 1 || attempts % 100 == 0)
+                    Wh_Log(L"TVPRO CLEANUP BLOCKED owner=%lu alive=%d endpoint=%d; callbacks not released", s->tid, s->Alive(), hwnd != nullptr);
+                Sleep(50);
+            }
+        }
+    }
 }
 
 
 // Native Show calls are only session triggers; their opaque this/parameters
-// are never interpreted as objects. The ABI is x64 and signatures are exact.
+// are never interpreted as objects. The resolved signatures are exact.
 using ShowTaskFn = HRESULT(WINAPI*)(void*, void*, void*, int);
 using ShowSwitcherFn = HRESULT(WINAPI*)(void*, void*, int);
 static ShowTaskFn showTask{}, showGaming{};
@@ -2944,13 +3926,15 @@ static HRESULT WINAPI ShowTaskHook(void* self,
                                    void* manager,
                                    void* monitor,
                                    int flags) {
-    if (!stopping.load() && nativeReady.load())
+    if (!stopping.load() && nativeReady.load()) {
         BeginSession();
+        MarkShowThread();
+        BeforeShow();
+    }
     auto hr = showTask(self, manager, monitor, flags);
     if (!stopping.load() && nativeReady.load()) {
         Arm();
-        TryCurrentWindow();
-        Tick();
+        AfterShow();
         Wh_Log(L"TVPRO SESSION TaskViewHost::Show hr=0x%08X",
                static_cast<unsigned>(hr));
     }
@@ -2960,24 +3944,28 @@ static HRESULT WINAPI ShowGamingHook(void* self,
                                      void* manager,
                                      void* monitor,
                                      int flags) {
-    if (!stopping.load() && nativeReady.load())
+    if (!stopping.load() && nativeReady.load()) {
         BeginSession();
+        MarkShowThread();
+        BeforeShow();
+    }
     auto hr = showGaming(self, manager, monitor, flags);
     if (!stopping.load() && nativeReady.load()) {
         Arm();
-        TryCurrentWindow();
-        Tick();
+        AfterShow();
     }
     return hr;
 }
 static HRESULT WINAPI ShowSwitcherHook(void* self, void* monitor, int flags) {
-    if (!stopping.load() && nativeReady.load())
+    if (!stopping.load() && nativeReady.load()) {
         BeginSession();
+        MarkShowThread();
+        BeforeShow();
+    }
     auto hr = showSwitcher(self, monitor, flags);
     if (!stopping.load() && nativeReady.load()) {
         Arm();
-        TryCurrentWindow();
-        Tick();
+        AfterShow();
     }
     return hr;
 }
@@ -3019,148 +4007,62 @@ static unsigned InstallHost(HMODULE mod) {
         stopping.load())
         return 0;
     unsigned count = 0;
+    static constexpr PCWSTR labels[] = {L"TaskViewHost::Show", L"XamlGamingTaskViewHost::Show", L"VirtualDesktopSwitcherHost::Show"};
     for (size_t i = 0; i < ARRAYSIZE(h); ++i) {
-        if (!ExecutableInModule(mod, h[i].address))
+        if (!ExecutableInModule(mod, h[i].address)) {
+            Wh_Log(L"TVPRO HOST_SYMBOL %ls unavailable", labels[i]);
             continue;
+        }
         bool duplicate = false;
         for (size_t j = 0; j < ARRAYSIZE(h); ++j)
             if (i != j && h[i].address == h[j].address)
                 duplicate = true;
-        if (!duplicate &&
-            Wh_SetFunctionHook(h[i].address, h[i].hook, h[i].original))
-            ++count;
+        const bool ok = !duplicate && Wh_SetFunctionHook(h[i].address, h[i].hook, h[i].original);
+        if (ok) ++count;
+        Wh_Log(L"TVPRO HOST_SYMBOL %ls %ls", labels[i], ok ? L"registered" : L"skipped");
     }
     return count;
 }
-// No callback registered with a XAML event or timer can survive mod unload.
-// The existing UI message pump supplies bounded, thread-affine work.
-static decltype(&DispatchMessageW) dispatchOriginal{};
-static decltype(&PeekMessageW) peekOriginal{};
-static decltype(&LoadLibraryExW) loadOriginal{};
-static HANDLE bootstrapEvent = nullptr, bootstrapStop = nullptr,
-              bootstrapThread = nullptr;
+static HANDLE bootstrapStop = nullptr, bootstrapThread = nullptr;
 static HMODULE xamlReference = nullptr, hostReference = nullptr;
-static std::atomic<bool> shellConfirmed{false}, bootstrapDone{false};
-static std::atomic<ULONGLONG> shellCheckAt{0};
+static std::atomic<bool> bootstrapDone{false};
 static DWORD ShellPid() noexcept {
     DWORD pid = 0;
-    if (auto hwnd = GetShellWindow())
-        GetWindowThreadProcessId(hwnd, &pid);
+    if (auto hwnd = GetShellWindow()) GetWindowThreadProcessId(hwnd, &pid);
     return pid;
 }
-static void SignalBootstrap() noexcept {
-    if (!stopping.load() && !bootstrapDone.load() && bootstrapEvent)
-        SetEvent(bootstrapEvent);
-}
-static void CheckShellOnMessage() noexcept {
-    if (bootstrapDone.load() || stopping.load())
-        return;
-    auto now = GetTickCount64();
-    auto prev = shellCheckAt.load();
-    if (now - prev < 250 || !shellCheckAt.compare_exchange_strong(prev, now))
-        return;
-    if (ShellPid() &&
-        (!shellConfirmed.load() ||
-         (GetModuleHandleW(L"Windows.UI.Xaml.dll") &&
-          GetModuleHandleW(L"twinui.pcshell.dll"))))
-        SignalBootstrap();
-}
-static void Pump() noexcept {
-    if (stopping.load()) {
-        if (local)
-            Tick();
-        return;
-    }
-    if (!nativeReady.load()) {
-        CheckShellOnMessage();
-        return;
-    }
-    if (local)
-        Tick();
-    else if (xamlThreadSeen && Session())
-        TryCurrentWindow();
-}
-static LRESULT WINAPI DispatchHook(const MSG* msg) {
-    const UINT message = msg ? msg->message : 0;
-    const bool input = (message >= WM_KEYFIRST && message <= WM_KEYLAST) ||
-                       message == WM_PASTE || message == WM_CUT ||
-                       message == WM_IME_STARTCOMPOSITION ||
-                       message == WM_IME_COMPOSITION ||
-                       message == WM_IME_ENDCOMPOSITION ||
-                       message == WM_LBUTTONUP || message == WM_KILLFOCUS;
-    const bool geometryEvent =
-        message == WM_DISPLAYCHANGE || message == WM_DPICHANGED;
-    if (local && input) {
-        auto error = GetLastError();
-        ObserveInput(true, false, message == WM_IME_STARTCOMPOSITION ? 1 : 0);
-        SetLastError(error);
-    }
-    auto r = dispatchOriginal(msg);
-    auto error = GetLastError();
-    if (local && (input || geometryEvent))
-        ObserveInput(false, geometryEvent,
-                     message == WM_IME_ENDCOMPOSITION || message == WM_KILLFOCUS
-                         ? -1
-                         : 0);
-    Pump();
-    SetLastError(error);
-    return r;
-}
-static BOOL WINAPI
-PeekHook(LPMSG msg, HWND hwnd, UINT min, UINT max, UINT remove) {
-    auto r = peekOriginal(msg, hwnd, min, max, remove);
-    auto error = GetLastError();
-    if (local && (stopping.load() || r))
-        Tick();
-    else if (r && !nativeReady.load())
-        CheckShellOnMessage();
-    SetLastError(error);
-    return r;
-}
-static HMODULE WINAPI LoadHook(LPCWSTR path, HANDLE file, DWORD flags) {
-    auto module = loadOriginal(path, file, flags);
-    auto error = GetLastError();
-    // A successful load can bring target modules as dependencies too. Signal
-    // only while bootstrap is pending. No symbol resolution in the loader hook.
-    if (module)
-        SignalBootstrap();
-    SetLastError(error);
-    return module;
-}
-static bool InstallInfrastructure() {
-    auto user = GetModuleHandleW(L"user32.dll");
-    auto base = GetModuleHandleW(L"kernelbase.dll");
-    if (!user || !base)
+// Only the bootstrap worker calls these helpers. On a transient module
+// disappearance, release the partial acquisition before waiting again.
+static bool AcquireBootstrapModules() noexcept {
+    HMODULE xaml = nullptr, host = nullptr;
+    if (!GetModuleHandleExW(0, L"Windows.UI.Xaml.dll", &xaml))
         return false;
-    auto dispatch = GetProcAddress(user, "DispatchMessageW");
-    auto peek = GetProcAddress(user, "PeekMessageW");
-    auto load = GetProcAddress(base, "LoadLibraryExW");
-    bool d = dispatch &&
-             Wh_SetFunctionHook(reinterpret_cast<void*>(dispatch),
-                                reinterpret_cast<void*>(DispatchHook),
-                                reinterpret_cast<void**>(&dispatchOriginal));
-    bool p =
-        peek && Wh_SetFunctionHook(reinterpret_cast<void*>(peek),
-                                   reinterpret_cast<void*>(PeekHook),
-                                   reinterpret_cast<void**>(&peekOriginal));
-    bool l =
-        load && Wh_SetFunctionHook(reinterpret_cast<void*>(load),
-                                   reinterpret_cast<void*>(LoadHook),
-                                   reinterpret_cast<void**>(&loadOriginal));
-    Wh_Log(L"TVPRO INFRASTRUCTURE dispatch=%d peek=%d loader=%d", d, p, l);
-    return (d || p) && l;
+    if (!GetModuleHandleExW(0, L"twinui.pcshell.dll", &host)) {
+        FreeLibrary(xaml);
+        return false;
+    }
+    xamlReference = xaml;
+    hostReference = host;
+    return true;
 }
-// Worker owns symbol resolution. Waits on events, not on a repeating timer.
-// No WinRT objects are accessed here. Module references keep hook targets valid
-// until Windhawk has removed the hooks; they are not references to this mod.
+static bool WaitBootstrapRetry(unsigned& delay) noexcept {
+    const auto wait = WaitForSingleObject(bootstrapStop, delay);
+    if (wait != WAIT_TIMEOUT) {
+        if (wait != WAIT_OBJECT_0)
+            Wh_Log(L"TVPRO INACTIVE bootstrap wait failed");
+        return false;
+    }
+    delay = tv3hardening::NextBootstrapDelay(delay);
+    return !stopping.load();
+}
+// Bootstrap is independent of Explorer message and loader traffic. It checks
+// only module presence and shell identity on its own worker. The stop event
+// interrupts the bounded backoff; no UI object or loader hook is involved.
+// Module references remain held until Windhawk removes the native hooks.
 static DWORD WINAPI Bootstrap(void*) noexcept {
     try {
-        HANDLE waits[] = {bootstrapStop, bootstrapEvent};
+        unsigned delay = 125;
         while (!stopping.load()) {
-            auto wait = WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE,
-                                               INFINITE);
-            if (wait != WAIT_OBJECT_0 + 1 || stopping.load())
-                break;
             auto pid = ShellPid();
             auto decision = tv3hardening::DecideBootstrap(
                 stopping.load(), pid, GetCurrentProcessId(),
@@ -3172,13 +4074,13 @@ static DWORD WINAPI Bootstrap(void*) noexcept {
             }
             if (decision == tv3hardening::BootstrapAction::Stop)
                 break;
-            if (pid == GetCurrentProcessId())
-                shellConfirmed.store(true);
-            if (decision == tv3hardening::BootstrapAction::Wait)
+            if (decision == tv3hardening::BootstrapAction::Wait ||
+                !AcquireBootstrapModules()) {
+                if (!WaitBootstrapRetry(delay))
+                    break;
                 continue;
-            if (!GetModuleHandleExW(0, L"Windows.UI.Xaml.dll",
-                                    &xamlReference) ||
-                !GetModuleHandleExW(0, L"twinui.pcshell.dll", &hostReference))
+            }
+            if (stopping.load())
                 break;
             auto start = GetTickCount64();
             auto xamlCount = InstallXaml(xamlReference);
@@ -3186,15 +4088,16 @@ static DWORD WINAPI Bootstrap(void*) noexcept {
             if (!stopping.load() &&
                 tv3hardening::CanActivate(xamlCount, hostCount)) {
                 BeginSession();
-                if (Wh_ApplyHookOperations()) {
+                if (!Wh_ApplyHookOperations()) {
+                    Wh_Log(L"TVPRO INACTIVE apply hooks failed");
+                } else if (!stopping.load()) {
                     nativeReady.store(true);
                     Wh_Log(L"TVPRO READY 3.0.11 xaml=%u host=%u resolve_ms=%llu",
                            xamlCount, hostCount, GetTickCount64() - start);
-                } else
-                    Wh_Log(L"TVPRO INACTIVE apply hooks failed");
+                }
             } else
                 Wh_Log(
-                    L"TVPRO INACTIVE unsupported or incomplete symbols xaml=%u "
+                    L"TVPRO INACTIVE unsupported symbols xaml=%u "
                     L"host=%u",
                     xamlCount, hostCount);
             break;
@@ -3205,37 +4108,10 @@ static DWORD WINAPI Bootstrap(void*) noexcept {
     bootstrapDone.store(true);
     return 0;
 }
-static BOOL CALLBACK WakeWindow(HWND hwnd, LPARAM) {
-    PostMessageW(hwnd, WM_NULL, 0, 0);
-    return TRUE;
-}
-static void WakeThreads() {
-    if (!registry)
-        return;
-    std::lock_guard lock(registry->mutex);
-    for (auto* state : registry->threads)
-        if (!state->cleaned.load() && state->Alive()) {
-            PostThreadMessageW(state->tid, WM_NULL, 0, 0);
-            EnumThreadWindows(state->tid, WakeWindow, 0);
-        }
-}
-static bool AllClean() {
-    if (!registry)
-        return true;
-    std::lock_guard lock(registry->mutex);
-    for (auto* state : registry->threads)
-        if (!state->cleaned.load() && state->Alive())
-            return false;
-    return true;
-}
 static void ReleaseBootstrap() noexcept {
     if (bootstrapThread) {
         CloseHandle(bootstrapThread);
         bootstrapThread = nullptr;
-    }
-    if (bootstrapEvent) {
-        CloseHandle(bootstrapEvent);
-        bootstrapEvent = nullptr;
     }
     if (bootstrapStop) {
         CloseHandle(bootstrapStop);
@@ -3260,10 +4136,10 @@ BOOL Wh_ModInit() {
         registry = new Registry;
         registry->config = ReadConfig();
         stopping.store(false);
-        bootstrapEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         bootstrapStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        if (!bootstrapEvent || !bootstrapStop || !InstallInfrastructure()) {
+        if (!bootstrapStop || !RegisterEndpoint()) {
             stopping.store(true);
+            UnregisterEndpoint();
             ReleaseBootstrap();
             delete registry;
             registry = nullptr;
@@ -3272,6 +4148,7 @@ BOOL Wh_ModInit() {
         return TRUE;
     } catch (...) {
         stopping.store(true);
+        UnregisterEndpoint();
         ReleaseBootstrap();
         delete registry;
         registry = nullptr;
@@ -3286,7 +4163,6 @@ void Wh_ModAfterInit() {
         Wh_Log(L"TVPRO INACTIVE worker creation failed");
         return;
     }
-    SignalBootstrap();
     Wh_Log(L"TVPRO WAITING for shell/native modules");
 }
 void Wh_ModSettingsChanged() {
@@ -3301,8 +4177,7 @@ void Wh_ModSettingsChanged() {
             registry->config = config;
             ++generation;
         }
-        BeginSession();
-        WakeThreads();
+        WakeOwners();
     } catch (...) {
         Wh_Log(L"TVPRO SETTINGS update rejected");
     }
@@ -3321,19 +4196,13 @@ void Wh_ModBeforeUninit() {
             WaitForSingleObject(bootstrapThread, INFINITE);
         }
     }
-    WakeThreads();
-    if (local)
-        Tick();
-    auto until = GetTickCount64() + 2000;
-    while (!AllClean() && GetTickCount64() < until) {
-        Sleep(40);
-        WakeThreads();
-    }
-    if (!AllClean())
-        Wh_Log(
-            L"TVPRO CLEANUP incomplete: UI thread did not restore; restart "
-            L"Explorer if necessary");
+    // A concurrent hook apply may have published READY before the worker
+    // observed stopping. Reassert inactivity after the worker is joined.
+    nativeReady.store(false);
     workGate.Close();
+    while (!workGate.Idle()) Sleep(10);
+    CleanupOwners();
+    UnregisterEndpoint();
 }
 void Wh_ModUninit() {
     using namespace tv3;
@@ -3347,7 +4216,7 @@ void Wh_ModUninit() {
     // from a foreign thread. An unresponsive/dead apartment remains a release gate.
     if (registry) {
         for (auto* state : registry->threads) {
-            if (!state->cleaned.load())
+            if (!state->cleaned.load() || !state->restored)
                 ++uncleaned;
             DisposeThread(state);
             ++disposed;
@@ -3380,35 +4249,18 @@ TV3_ASSERT_TRIVIAL_STORAGE(registry);
 TV3_ASSERT_TRIVIAL_STORAGE(local);
 TV3_ASSERT_TRIVIAL_STORAGE(workGate);
 
-// Native-hook tables and calibration state.
+// Root hook tables and deferred discovery state.
 TV3_ASSERT_TRIVIAL_STORAGE(rootGet);
 TV3_ASSERT_TRIVIAL_STORAGE(rootPut);
-TV3_ASSERT_TRIVIAL_STORAGE(nameGet);
-TV3_ASSERT_TRIVIAL_STORAGE(stringPut);
-TV3_ASSERT_TRIVIAL_STORAGE(putKind);
-TV3_ASSERT_TRIVIAL_STORAGE(getKind);
-TV3_ASSERT_TRIVIAL_STORAGE(putLabel);
-TV3_ASSERT_TRIVIAL_STORAGE(getVerified);
-TV3_ASSERT_TRIVIAL_STORAGE(putVerified);
-TV3_ASSERT_TRIVIAL_STORAGE(getVtLabel);
-TV3_ASSERT_TRIVIAL_STORAGE(getVtEditor);
-TV3_ASSERT_TRIVIAL_STORAGE(putVtLabel);
-TV3_ASSERT_TRIVIAL_STORAGE(putVtEditor);
+TV3_ASSERT_TRIVIAL_STORAGE(nativeLoadedAdd);
+TV3_ASSERT_TRIVIAL_STORAGE(nativeLoadedAddress);
+TV3_ASSERT_TRIVIAL_STORAGE(switcherCallerModule);
 TV3_ASSERT_TRIVIAL_STORAGE(rootGetHooks);
 TV3_ASSERT_TRIVIAL_STORAGE(rootPutHooks);
-TV3_ASSERT_TRIVIAL_STORAGE(nameGetHooks);
-TV3_ASSERT_TRIVIAL_STORAGE(stringPutHooks);
-TV3_ASSERT_TRIVIAL_STORAGE(xamlThreadSeen);
 TV3_ASSERT_TRIVIAL_STORAGE(discoveryErrors);
-TV3_ASSERT_TRIVIAL_STORAGE(expectedFE);
-TV3_ASSERT_TRIVIAL_STORAGE(expectedText);
-TV3_ASSERT_TRIVIAL_STORAGE(expectedKind);
-TV3_ASSERT_TRIVIAL_STORAGE(calibrating);
-TV3_ASSERT_TRIVIAL_STORAGE(labelCalibrated);
-TV3_ASSERT_TRIVIAL_STORAGE(editorCalibrated);
-TV3_ASSERT_TRIVIAL_STORAGE(calibrationAttempts);
-TV3_ASSERT_TRIVIAL_STORAGE(lastCalibration);
-TV3_ASSERT_TRIVIAL_STORAGE(lastWindowTry);
+TV3_ASSERT_TRIVIAL_STORAGE(showThreadEpoch);
+TV3_ASSERT_TRIVIAL_STORAGE(sourceTraceEpoch);
+TV3_ASSERT_TRIVIAL_STORAGE(sourceTraceCount);
 
 // Session, work and discovery state.
 TV3_ASSERT_TRIVIAL_STORAGE(stopping);
@@ -3417,31 +4269,25 @@ TV3_ASSERT_TRIVIAL_STORAGE(generation);
 TV3_ASSERT_TRIVIAL_STORAGE(discovered);
 TV3_ASSERT_TRIVIAL_STORAGE(appliedErrors);
 TV3_ASSERT_TRIVIAL_STORAGE(rootHits);
+TV3_ASSERT_TRIVIAL_STORAGE(rootTraces);
+TV3_ASSERT_TRIVIAL_STORAGE(wakeTraces);
 TV3_ASSERT_TRIVIAL_STORAGE(sessionUntil);
 TV3_ASSERT_TRIVIAL_STORAGE(sessionEpoch);
 TV3_ASSERT_TRIVIAL_STORAGE(lastBegin);
 TV3_ASSERT_TRIVIAL_STORAGE(inside);
-TV3_ASSERT_TRIVIAL_STORAGE(roots);
-TV3_ASSERT_TRIVIAL_STORAGE(rootEpoch);
-TV3_ASSERT_TRIVIAL_STORAGE(rootScans);
-TV3_ASSERT_TRIVIAL_STORAGE(forcedRootScans);
 TV3_ASSERT_TRIVIAL_STORAGE(eps);
 
 // Hook trampolines, bootstrap handles and host function pointers.
 TV3_ASSERT_TRIVIAL_STORAGE(showTask);
 TV3_ASSERT_TRIVIAL_STORAGE(showGaming);
 TV3_ASSERT_TRIVIAL_STORAGE(showSwitcher);
-TV3_ASSERT_TRIVIAL_STORAGE(dispatchOriginal);
-TV3_ASSERT_TRIVIAL_STORAGE(peekOriginal);
-TV3_ASSERT_TRIVIAL_STORAGE(loadOriginal);
-TV3_ASSERT_TRIVIAL_STORAGE(bootstrapEvent);
+TV3_ASSERT_TRIVIAL_STORAGE(endpointInstance);
+TV3_ASSERT_TRIVIAL_STORAGE(endpointAtom);
 TV3_ASSERT_TRIVIAL_STORAGE(bootstrapStop);
 TV3_ASSERT_TRIVIAL_STORAGE(bootstrapThread);
 TV3_ASSERT_TRIVIAL_STORAGE(xamlReference);
 TV3_ASSERT_TRIVIAL_STORAGE(hostReference);
-TV3_ASSERT_TRIVIAL_STORAGE(shellConfirmed);
 TV3_ASSERT_TRIVIAL_STORAGE(bootstrapDone);
-TV3_ASSERT_TRIVIAL_STORAGE(shellCheckAt);
 
 #undef TV3_ASSERT_TRIVIAL_STORAGE
 
