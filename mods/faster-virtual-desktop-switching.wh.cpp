@@ -1285,8 +1285,8 @@ struct ReadyWindow {
     ULONGLONG released{};
     bool titled{};  // has Windows' own (localized) title
 };
-// Changed on the gesture thread only; the lock covers reads from the unload
-// and settings threads.
+// Windows are created and handed out on the gesture thread; the unload and
+// settings threads only close free ones. The lock covers the list.
 SRWLOCK g_readyLock = SRWLOCK_INIT;
 std::vector<ReadyWindow> g_readyWindows;
 std::atomic<DWORD> g_gestureThread{0};
