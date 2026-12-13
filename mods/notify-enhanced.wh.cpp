@@ -1,0 +1,3345 @@
+// ==WindhawkMod==
+// @id              notify-enhanced
+// @name            Notify Enhanced
+// @description     A Dynamic Island-style notification notch for Windows 11, with fluid animations, glass themes and custom sounds.
+// @version         1.0.0
+// @author          neel0012-r
+// @github          https://github.com/neel0012-r
+// @homepage        https://github.com/neel0012-r/NotifyEnhanced
+// @include         explorer.exe
+// @include         ShellExperienceHost.exe
+// @architecture    x86-64
+// @compilerOptions -ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -luser32 -lgdi32 -lwindowscodecs -luuid
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Notify Enhanced
+
+Notify Enhanced replaces the default Windows 11 toast banner with a compact
+notification island at the top center of your screen. It stays hidden while
+idle, animates in when a notification arrives, and retracts when it is done.
+Notification Center (Win+N) keeps working as usual.
+
+## Previews
+
+![Floating pill - iOS Dynamic Island](https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-ios.webp)
+**Floating pill — iOS Dynamic Island**
+
+![Floating pill - macOS drop](https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-macos.webp)
+**Floating pill — macOS drop**
+
+![Attached notch - iOS Dynamic Island](https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-ios.webp)
+**Attached notch — iOS Dynamic Island**
+
+![Attached notch - macOS drop](https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-macos.webp)
+**Attached notch — macOS drop**
+
+## Features
+
+**Shape**
+- **Attached notch** sits flush with the top edge of the screen and blends in
+  with curved shoulders.
+- **Floating pill** sits slightly below the top edge with fully rounded corners.
+
+**Animation**
+- **iOS Dynamic Island** drops in as a small icon pill, expands into the full
+  card, then collapses back into the pill before tucking away.
+- **macOS drop** is a single smooth drop and retract, with no intermediate stage.
+
+**Appearance**
+- Follows the Windows light or dark mode automatically, or can be forced to
+  either theme.
+- Frosted glass backdrop, with a solid tint fallback when Windows transparency
+  effects are turned off.
+- Adjustable size, corner radius, shoulder curve, position and colors.
+- Ambient glow (Beta) tints the notch with the dominant color of the
+  notification icon.
+
+**Interaction**
+- Left-click opens the app or link behind the notification, or only dismisses it.
+- Right-click, or the close button shown on hover, always dismisses.
+- Auto-hide pauses while the cursor is over the notification.
+- Optionally shows on whichever monitor currently has the cursor.
+
+**Sound**
+- Keep the Windows default sound, mute notifications, or play your own file
+  (.mp3, .wav, .m4a, .aac, .wma, .flac, .ogg).
+
+## Good to know
+
+- The native banner is hidden by default. Turn off *Hide Windows toast banner*
+  if you want to see both.
+- While the sound is set to *Custom file* or *Silent*, the Windows notification
+  sound is muted. The original setting is restored when the mod is disabled.
+- Notifications are read from the local Windows notification database in
+  read-only mode.
+- Ambient glow is in Beta. Behavior and appearance may change in future versions.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- animationStyle: ios
+  $name: Animation style
+  $description: How notifications enter and leave the screen.
+  $options:
+  - ios: iOS Dynamic Island
+  - mac: macOS drop
+- notchShape: floating
+  $name: Shape
+  $description: Whether the notification is attached to the top edge or floats below it.
+  $options:
+  - floating: Floating pill
+  - hanging: Attached notch
+- themeMode: auto
+  $name: Theme
+  $description: Color scheme of the notification. Auto follows the Windows light or dark mode.
+  $options:
+  - auto: Auto - follow Windows
+  - dark: Dark
+  - light: Light
+- hideDefaultBanner: true
+  $name: Hide Windows toast banner
+  $description: Hides the native banner in the bottom-right corner so notifications only appear here. Notification Center (Win+N) is not affected.
+- clickAction: open
+  $name: Left-click action
+  $description: What happens when you left-click the notification. Right-click and the close button always dismiss.
+  $options:
+  - open: Open the app or link, then dismiss
+  - dismiss: Dismiss only
+- soundMode: default
+  $name: Notification sound
+  $description: Choose which sound plays. Custom file and Silent mute the Windows notification sound while the mod is active.
+  $options:
+  - default: Windows default
+  - custom: Custom file
+  - silent: Silent
+- customSoundPath: ""
+  $name: Custom sound file
+  $description: Full path to the audio file, used when Notification sound is set to Custom file. Supports .mp3, .wav, .m4a, .aac, .wma, .flac and .ogg.
+- customSoundVolume: 85
+  $name: Custom sound volume
+  $description: Playback volume for the custom sound, from 1 to 100.
+- durationMs: 3800
+  $name: Display time (ms)
+  $description: How long each notification stays visible before it retracts.
+- pauseOnHover: true
+  $name: Pause on hover
+  $description: Keeps the notification on screen while your cursor is over it.
+- followCursorMonitor: false
+  $name: Follow cursor across monitors
+  $description: Shows the notification on the monitor that currently has your cursor instead of the primary monitor.
+- widthDip: 380
+  $name: Width (px)
+  $description: Width of the expanded notification. Scales automatically with display DPI.
+- heightDip: 60
+  $name: Height (px)
+  $description: Height of the expanded notification. Scales automatically with display DPI.
+- cornerRadiusDip: 28
+  $name: Corner radius (px)
+  $description: Roundness of the notification. Applies to the bottom corners in Attached notch and to all four corners in Floating pill.
+- shoulderDip: 12
+  $name: Shoulder curve (px)
+  $description: Size of the concave curve where the notch meets the top edge. Attached notch only.
+- topOffsetDip: 10
+  $name: Top gap (px)
+  $description: Distance between the pill and the top of the screen. Floating pill only.
+- glassBackdrop: true
+  $name: Frosted glass
+  $description: Blurs the desktop behind the notification. Falls back to a solid tint when Windows transparency effects are off.
+- ambientMode: true
+  $name: Ambient glow (Beta)
+  $description: Experimental. Picks the dominant color of the notification icon and spreads a soft glow from it across the notch. Behavior may change in future versions.
+- customTintColor: ""
+  $name: Custom tint color (#RRGGBBAA)
+  $description: Optional. Overrides the theme tint with your own hex color, for example 1C1C1E80. Leave empty to use the theme default.
+- accentColor: "#2BE4EAFF"
+  $name: Accent color (#RRGGBBAA)
+  $description: Used for the icon tile and the fallback bell icon, and as the glow color when a notification icon has no usable color.
+*/
+// ==/WindhawkModSettings==
+
+#include <unknwn.h>
+#include <windows.h>
+#include <windowsx.h>
+#include <dwmapi.h>
+#include <d3d11.h>
+#include <dxgi1_6.h>
+#include <d2d1_1.h>
+#include <dwrite.h>
+#include <shobjidl.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+#include <shellapi.h>
+#include <knownfolders.h>
+#include <wincodec.h>
+#include <roapi.h>
+
+#include <winrt/base.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.Graphics.h>
+#include <winrt/Windows.Graphics.DirectX.h>
+#include <winrt/Windows.Media.Core.h>
+#include <winrt/Windows.Media.Playback.h>
+#include <winrt/Windows.UI.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
+#include <windows.ui.composition.interop.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace wf = winrt::Windows::Foundation;
+namespace wfn = winrt::Windows::Foundation::Numerics;
+namespace wg = winrt::Windows::Graphics;
+namespace wgd = winrt::Windows::Graphics::DirectX;
+namespace wmc = winrt::Windows::Media::Core;
+namespace wmp = winrt::Windows::Media::Playback;
+namespace wu = winrt::Windows::UI;
+namespace wuc = winrt::Windows::UI::Composition;
+namespace wucd = winrt::Windows::UI::Composition::Desktop;
+
+// ---------------------------------------------------------------------------
+// Missing MinGW WinRT COM interop interface definitions
+// ---------------------------------------------------------------------------
+
+struct ICompositorDesktopInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(
+        HWND hwndTarget,
+        BOOL isTopmost,
+        void** result) = 0;
+};
+
+struct ICompositionDrawingSurfaceInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE BeginDraw(
+        const RECT* updateRect,
+        REFIID iid,
+        void** updateObject,
+        POINT* updateOffset) = 0;
+    virtual HRESULT STDMETHODCALLTYPE EndDraw() = 0;
+    virtual HRESULT STDMETHODCALLTYPE Resize(SIZE sizePixels) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Scroll(
+        const RECT* scrollRect,
+        const RECT* clipRect,
+        int offsetX,
+        int offsetY) = 0;
+    virtual HRESULT STDMETHODCALLTYPE ResumeDraw() = 0;
+    virtual HRESULT STDMETHODCALLTYPE SuspendDraw() = 0;
+};
+
+struct IGeometrySource2DInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetGeometry(ID2D1Geometry** value) = 0;
+    virtual HRESULT STDMETHODCALLTYPE TryGetGeometryUsingFactory(
+        ID2D1Factory* factory,
+        ID2D1Geometry** value) = 0;
+};
+
+__CRT_UUID_DECL(ICompositorDesktopInterop, 0x29E691FA, 0x4567, 0x4DCA, 0xB3, 0x19, 0xD0, 0xF2, 0x07, 0xEB, 0x68, 0x07)
+__CRT_UUID_DECL(ICompositionDrawingSurfaceInterop, 0xFD04E6E3, 0xFE0C, 0x4C3C, 0xAB, 0x19, 0xA0, 0x76, 0x01, 0xA5, 0x76, 0xEE)
+__CRT_UUID_DECL(IGeometrySource2DInterop, 0x0657AF73, 0x53FD, 0x47CF, 0x84, 0xFF, 0xC8, 0x49, 0x2D, 0x2A, 0x80, 0xA3)
+
+// ---------------------------------------------------------------------------
+// Shared Settings & Theme Polarity
+// ---------------------------------------------------------------------------
+
+enum class TargetProcess {
+    Other,
+    Explorer,
+    ShellExperienceHost,
+};
+
+enum class AnimationStyle {
+    IosDynamicIsland,
+    MacSmoothDrop,
+};
+
+enum class NotchShape {
+    Hanging,
+    Floating,
+};
+
+enum class ThemeMode {
+    Auto,
+    Dark,
+    Light,
+};
+
+enum class ClickAction {
+    OpenApp,
+    DismissOnly,
+};
+
+enum class SoundMode {
+    WindowsDefault,
+    CustomFile,
+    Silent,
+};
+
+struct Rgba {
+    uint8_t r, g, b, a;
+};
+
+struct ResolvedTheme {
+    bool isLight = false;
+    bool useGlass = true;
+    Rgba tint{0x1C, 0x1C, 0x1E, 0x80};
+    Rgba text{0xFF, 0xFF, 0xFF, 0xFF};
+    Rgba subtext{0xFF, 0xFF, 0xFF, 0x99};
+    Rgba accent{0x2B, 0xE4, 0xEA, 0xFF};
+};
+
+struct ModSettings {
+    AnimationStyle animationStyle = AnimationStyle::IosDynamicIsland;
+    NotchShape notchShape = NotchShape::Floating;
+    ThemeMode themeMode = ThemeMode::Auto;
+    bool hideDefaultBanner = true;
+    ClickAction clickAction = ClickAction::OpenApp;
+    SoundMode soundMode = SoundMode::WindowsDefault;
+    std::wstring customSoundPath;
+    int customSoundVolume = 85;
+    int durationMs = 3800;
+    int widthDip = 380;
+    int heightDip = 60;
+    int cornerRadiusDip = 28;
+    int shoulderDip = 12;
+    int topOffsetDip = 10;
+    bool glassBackdrop = true;
+    bool ambientMode = true;
+    bool hasCustomTint = false;
+    Rgba customTintColor{0x1C, 0x1C, 0x1E, 0x80};
+    Rgba accentColor{0x2B, 0xE4, 0xEA, 0xFF};
+    bool followCursorMonitor = false;
+    bool pauseOnHover = true;
+};
+
+TargetProcess g_target = TargetProcess::Other;
+std::mutex g_settingsMutex;
+ModSettings g_settings;
+std::atomic<bool> g_unloading{false};
+
+bool ParseHexColor(PCWSTR str, Rgba& out) {
+    if (!str || !str[0]) return false;
+    if (str[0] == L'#') str++;
+    size_t len = wcslen(str);
+    if (len != 6 && len != 8) return false;
+
+    auto hexByte = [](WCHAR hi, WCHAR lo, uint8_t& byteOut) -> bool {
+        auto val = [](WCHAR c) -> int {
+            if (c >= L'0' && c <= L'9') return c - L'0';
+            if (c >= L'a' && c <= L'f') return 10 + (c - L'a');
+            if (c >= L'A' && c <= L'F') return 10 + (c - L'A');
+            return -1;
+        };
+        int h = val(hi), l = val(lo);
+        if (h < 0 || l < 0) return false;
+        byteOut = static_cast<uint8_t>((h << 4) | l);
+        return true;
+    };
+
+    Rgba c{};
+    if (!hexByte(str[0], str[1], c.r) ||
+        !hexByte(str[2], str[3], c.g) ||
+        !hexByte(str[4], str[5], c.b)) {
+        return false;
+    }
+    if (len == 8) {
+        if (!hexByte(str[6], str[7], c.a)) return false;
+    } else {
+        c.a = 0xFF;
+    }
+    out = c;
+    return true;
+}
+
+std::wstring TrimOuterQuotesAndSpace(std::wstring s) {
+    while (!s.empty() && (iswspace(s.front()) || s.front() == L'"')) {
+        s.erase(s.begin());
+    }
+    while (!s.empty() && (iswspace(s.back()) || s.back() == L'"')) {
+        s.pop_back();
+    }
+    return s;
+}
+
+void LoadSettings() {
+    ModSettings s;
+
+    PCWSTR animStr = Wh_GetStringSetting(L"animationStyle");
+    if (animStr && _wcsicmp(animStr, L"mac") == 0) {
+        s.animationStyle = AnimationStyle::MacSmoothDrop;
+    } else {
+        s.animationStyle = AnimationStyle::IosDynamicIsland;
+    }
+    Wh_FreeStringSetting(animStr);
+
+    PCWSTR shapeStr = Wh_GetStringSetting(L"notchShape");
+    if (shapeStr && _wcsicmp(shapeStr, L"hanging") == 0) {
+        s.notchShape = NotchShape::Hanging;
+    } else {
+        s.notchShape = NotchShape::Floating;
+    }
+    Wh_FreeStringSetting(shapeStr);
+
+    PCWSTR themeStr = Wh_GetStringSetting(L"themeMode");
+    if (themeStr && _wcsicmp(themeStr, L"light") == 0) {
+        s.themeMode = ThemeMode::Light;
+    } else if (themeStr && _wcsicmp(themeStr, L"dark") == 0) {
+        s.themeMode = ThemeMode::Dark;
+    } else {
+        s.themeMode = ThemeMode::Auto;
+    }
+    Wh_FreeStringSetting(themeStr);
+
+    s.hideDefaultBanner = Wh_GetIntSetting(L"hideDefaultBanner") != 0;
+
+    PCWSTR clickStr = Wh_GetStringSetting(L"clickAction");
+    if (clickStr && _wcsicmp(clickStr, L"dismiss") == 0) {
+        s.clickAction = ClickAction::DismissOnly;
+    } else {
+        s.clickAction = ClickAction::OpenApp;
+    }
+    Wh_FreeStringSetting(clickStr);
+
+    PCWSTR soundStr = Wh_GetStringSetting(L"soundMode");
+    if (soundStr && _wcsicmp(soundStr, L"custom") == 0) {
+        s.soundMode = SoundMode::CustomFile;
+    } else if (soundStr && _wcsicmp(soundStr, L"silent") == 0) {
+        s.soundMode = SoundMode::Silent;
+    } else {
+        s.soundMode = SoundMode::WindowsDefault;
+    }
+    Wh_FreeStringSetting(soundStr);
+
+    PCWSTR soundPathStr = Wh_GetStringSetting(L"customSoundPath");
+    if (soundPathStr) {
+        s.customSoundPath = TrimOuterQuotesAndSpace(soundPathStr);
+    }
+    Wh_FreeStringSetting(soundPathStr);
+
+    s.customSoundVolume =
+        std::clamp(Wh_GetIntSetting(L"customSoundVolume"), 1, 100);
+    s.durationMs = std::clamp(Wh_GetIntSetting(L"durationMs"), 1000, 30000);
+    s.widthDip = std::clamp(Wh_GetIntSetting(L"widthDip"), 260, 720);
+    s.heightDip = std::clamp(Wh_GetIntSetting(L"heightDip"), 46, 140);
+    s.cornerRadiusDip = std::clamp(Wh_GetIntSetting(L"cornerRadiusDip"), 8, 48);
+    s.shoulderDip = std::clamp(Wh_GetIntSetting(L"shoulderDip"), 0, 28);
+    s.topOffsetDip = std::clamp(Wh_GetIntSetting(L"topOffsetDip"), 2, 48);
+    s.glassBackdrop = Wh_GetIntSetting(L"glassBackdrop") != 0;
+    s.ambientMode = Wh_GetIntSetting(L"ambientMode") != 0;
+    s.followCursorMonitor = Wh_GetIntSetting(L"followCursorMonitor") != 0;
+    s.pauseOnHover = Wh_GetIntSetting(L"pauseOnHover") != 0;
+
+    PCWSTR tintStr = Wh_GetStringSetting(L"customTintColor");
+    if (tintStr) {
+        std::wstring trimmed = TrimOuterQuotesAndSpace(tintStr);
+        s.hasCustomTint = ParseHexColor(trimmed.c_str(), s.customTintColor);
+    }
+    Wh_FreeStringSetting(tintStr);
+
+    PCWSTR accentStr = Wh_GetStringSetting(L"accentColor");
+    ParseHexColor(accentStr, s.accentColor);
+    Wh_FreeStringSetting(accentStr);
+
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    g_settings = std::move(s);
+}
+
+ModSettings GetSettingsCopy() {
+    std::lock_guard<std::mutex> lock(g_settingsMutex);
+    return g_settings;
+}
+
+// ===========================================================================
+// PART 1: ShellExperienceHost.exe — Complete Toast Banner Suppression
+// ===========================================================================
+
+namespace ShellToastSuppressor {
+
+std::mutex g_toastWndsMutex;
+std::vector<HWND> g_toastWnds;
+
+bool IsToastWindowTitle(PCWSTR title) {
+    if (!title || !title[0]) return false;
+    return _wcsicmp(title, L"New notification") == 0;
+}
+
+bool IsTrackedOrToastWindow(HWND hWnd) {
+    if (!hWnd) return false;
+    WCHAR cls[64]{};
+    if (!GetClassNameW(hWnd, cls, ARRAYSIZE(cls))) return false;
+    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0) return false;
+
+    WCHAR title[128]{};
+    GetWindowTextW(hWnd, title, ARRAYSIZE(title));
+    if (IsToastWindowTitle(title)) {
+        std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+        if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
+            g_toastWnds.end()) {
+            g_toastWnds.push_back(hWnd);
+        }
+        return true;
+    }
+
+    std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+    return std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) !=
+           g_toastWnds.end();
+}
+
+using DwmSetWindowAttribute_t = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+DwmSetWindowAttribute_t DwmSetWindowAttribute_Original = nullptr;
+
+using CreateWindowInBand_t = HWND(WINAPI*)(DWORD,
+                                           LPCWSTR,
+                                           LPCWSTR,
+                                           DWORD,
+                                           int,
+                                           int,
+                                           int,
+                                           int,
+                                           HWND,
+                                           HMENU,
+                                           HINSTANCE,
+                                           PVOID,
+                                           DWORD);
+CreateWindowInBand_t CreateWindowInBand_Original = nullptr;
+
+using CreateWindowInBandEx_t = HWND(WINAPI*)(DWORD,
+                                             LPCWSTR,
+                                             LPCWSTR,
+                                             DWORD,
+                                             int,
+                                             int,
+                                             int,
+                                             int,
+                                             HWND,
+                                             HMENU,
+                                             HINSTANCE,
+                                             PVOID,
+                                             DWORD,
+                                             DWORD);
+CreateWindowInBandEx_t CreateWindowInBandEx_Original = nullptr;
+
+using SetWindowPos_t = BOOL(WINAPI*)(HWND, HWND, int, int, int, int, UINT);
+SetWindowPos_t SetWindowPos_Original = nullptr;
+
+using ShowWindow_t = BOOL(WINAPI*)(HWND, int);
+ShowWindow_t ShowWindow_Original = nullptr;
+
+using SetWindowTextW_t = BOOL(WINAPI*)(HWND, LPCWSTR);
+SetWindowTextW_t SetWindowTextW_Original = nullptr;
+
+void ApplyCloak(HWND hWnd, bool cloak) {
+    BOOL val = cloak ? TRUE : FALSE;
+    if (DwmSetWindowAttribute_Original) {
+        DwmSetWindowAttribute_Original(hWnd, DWMWA_CLOAK, &val, sizeof(val));
+    } else {
+        DwmSetWindowAttribute(hWnd, DWMWA_CLOAK, &val, sizeof(val));
+    }
+}
+
+void SuppressToastWindowNow(HWND hWnd) {
+    ApplyCloak(hWnd, true);
+    if (ShowWindow_Original) {
+        ShowWindow_Original(hWnd, SW_HIDE);
+    } else {
+        ShowWindow(hWnd, SW_HIDE);
+    }
+    if (SetWindowPos_Original) {
+        SetWindowPos_Original(
+            hWnd, nullptr, -32000, -32000, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
+    }
+}
+
+void RefreshTrackedToasts(bool forceUncloak = false) {
+    bool hide = !forceUncloak && GetSettingsCopy().hideDefaultBanner;
+    std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+    g_toastWnds.erase(
+        std::remove_if(g_toastWnds.begin(), g_toastWnds.end(),
+                       [](HWND h) { return !IsWindow(h); }),
+        g_toastWnds.end());
+    for (HWND h : g_toastWnds) {
+        ApplyCloak(h, hide);
+        if (hide) {
+            if (ShowWindow_Original) ShowWindow_Original(h, SW_HIDE);
+            if (SetWindowPos_Original) {
+                SetWindowPos_Original(
+                    h, nullptr, -32000, -32000, 0, 0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                        SWP_HIDEWINDOW);
+            }
+        }
+    }
+}
+
+HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hWnd,
+                                          DWORD dwAttribute,
+                                          LPCVOID pvAttribute,
+                                          DWORD cbAttribute) {
+    if (dwAttribute == DWMWA_CLOAK && GetSettingsCopy().hideDefaultBanner &&
+        IsTrackedOrToastWindow(hWnd)) {
+        BOOL cloak = TRUE;
+        return DwmSetWindowAttribute_Original(hWnd, dwAttribute, &cloak,
+                                              sizeof(cloak));
+    }
+    return DwmSetWindowAttribute_Original(hWnd, dwAttribute, pvAttribute,
+                                          cbAttribute);
+}
+
+void OnCreatedCoreWindow(HWND hWnd, LPCWSTR lpClassName, LPCWSTR lpWindowName) {
+    if (!hWnd) return;
+    bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
+                      ~static_cast<ULONG_PTR>(0xffff)) != 0;
+    if (textClass && _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
+        IsToastWindowTitle(lpWindowName)) {
+        {
+            std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+            if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
+                g_toastWnds.end()) {
+                g_toastWnds.push_back(hWnd);
+            }
+        }
+        if (GetSettingsCopy().hideDefaultBanner) {
+            SuppressToastWindowNow(hWnd);
+        }
+    }
+}
+
+HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
+                                    LPCWSTR lpClassName,
+                                    LPCWSTR lpWindowName,
+                                    DWORD dwStyle,
+                                    int X,
+                                    int Y,
+                                    int nWidth,
+                                    int nHeight,
+                                    HWND hWndParent,
+                                    HMENU hMenu,
+                                    HINSTANCE hInstance,
+                                    PVOID lpParam,
+                                    DWORD dwBand) {
+    bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
+                      ~static_cast<ULONG_PTR>(0xffff)) != 0;
+    if (GetSettingsCopy().hideDefaultBanner && textClass &&
+        _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
+        IsToastWindowTitle(lpWindowName)) {
+        dwStyle &= ~WS_VISIBLE;
+        X = -32000;
+        Y = -32000;
+    }
+    HWND hWnd = CreateWindowInBand_Original(
+        dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight,
+        hWndParent, hMenu, hInstance, lpParam, dwBand);
+    OnCreatedCoreWindow(hWnd, lpClassName, lpWindowName);
+    return hWnd;
+}
+
+HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
+                                      LPCWSTR lpClassName,
+                                      LPCWSTR lpWindowName,
+                                      DWORD dwStyle,
+                                      int X,
+                                      int Y,
+                                      int nWidth,
+                                      int nHeight,
+                                      HWND hWndParent,
+                                      HMENU hMenu,
+                                      HINSTANCE hInstance,
+                                      PVOID lpParam,
+                                      DWORD dwBand,
+                                      DWORD dwTypeFlags) {
+    bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
+                      ~static_cast<ULONG_PTR>(0xffff)) != 0;
+    if (GetSettingsCopy().hideDefaultBanner && textClass &&
+        _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
+        IsToastWindowTitle(lpWindowName)) {
+        dwStyle &= ~WS_VISIBLE;
+        X = -32000;
+        Y = -32000;
+    }
+    HWND hWnd = CreateWindowInBandEx_Original(
+        dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight,
+        hWndParent, hMenu, hInstance, lpParam, dwBand, dwTypeFlags);
+    OnCreatedCoreWindow(hWnd, lpClassName, lpWindowName);
+    return hWnd;
+}
+
+BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
+                              HWND hWndInsertAfter,
+                              int X,
+                              int Y,
+                              int cx,
+                              int cy,
+                              UINT uFlags) {
+    if (GetSettingsCopy().hideDefaultBanner && IsTrackedOrToastWindow(hWnd)) {
+        ApplyCloak(hWnd, true);
+        X = -32000;
+        Y = -32000;
+        uFlags &= ~(SWP_NOMOVE | SWP_SHOWWINDOW);
+        uFlags |= SWP_NOACTIVATE | SWP_HIDEWINDOW;
+    }
+    return SetWindowPos_Original(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+}
+
+BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
+    if (GetSettingsCopy().hideDefaultBanner && nCmdShow != SW_HIDE &&
+        IsTrackedOrToastWindow(hWnd)) {
+        ApplyCloak(hWnd, true);
+        nCmdShow = SW_HIDE;
+        if (SetWindowPos_Original) {
+            SetWindowPos_Original(
+                hWnd, nullptr, -32000, -32000, 0, 0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
+        }
+    }
+    return ShowWindow_Original(hWnd, nCmdShow);
+}
+
+BOOL WINAPI SetWindowTextW_Hook(HWND hWnd, LPCWSTR lpString) {
+    BOOL res = SetWindowTextW_Original(hWnd, lpString);
+    if (res && GetSettingsCopy().hideDefaultBanner &&
+        IsToastWindowTitle(lpString)) {
+        WCHAR cls[64]{};
+        if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) &&
+            _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
+            {
+                std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+                if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
+                    g_toastWnds.end()) {
+                    g_toastWnds.push_back(hWnd);
+                }
+            }
+            SuppressToastWindowNow(hWnd);
+        }
+    }
+    return res;
+}
+
+void TrackExistingToastWindows() {
+    DWORD myPid = GetCurrentProcessId();
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hWnd, &pid);
+            if (pid == static_cast<DWORD>(lParam) &&
+                IsTrackedOrToastWindow(hWnd)) {
+                if (GetSettingsCopy().hideDefaultBanner) {
+                    SuppressToastWindowNow(hWnd);
+                }
+            }
+            return TRUE;
+        },
+        static_cast<LPARAM>(myPid));
+}
+
+BOOL Init() {
+    HMODULE user32 =
+        LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!user32) return FALSE;
+
+    if (void* p = reinterpret_cast<void*>(
+            GetProcAddress(user32, "CreateWindowInBand"))) {
+        Wh_SetFunctionHook(p, reinterpret_cast<void*>(CreateWindowInBand_Hook),
+                           reinterpret_cast<void**>(&CreateWindowInBand_Original));
+    }
+    if (void* p = reinterpret_cast<void*>(
+            GetProcAddress(user32, "CreateWindowInBandEx"))) {
+        Wh_SetFunctionHook(
+            p, reinterpret_cast<void*>(CreateWindowInBandEx_Hook),
+            reinterpret_cast<void**>(&CreateWindowInBandEx_Original));
+    }
+    if (void* p =
+            reinterpret_cast<void*>(GetProcAddress(user32, "SetWindowPos"))) {
+        Wh_SetFunctionHook(p, reinterpret_cast<void*>(SetWindowPos_Hook),
+                           reinterpret_cast<void**>(&SetWindowPos_Original));
+    }
+    if (void* p =
+            reinterpret_cast<void*>(GetProcAddress(user32, "ShowWindow"))) {
+        Wh_SetFunctionHook(p, reinterpret_cast<void*>(ShowWindow_Hook),
+                           reinterpret_cast<void**>(&ShowWindow_Original));
+    }
+    if (void* p = reinterpret_cast<void*>(
+            GetProcAddress(user32, "SetWindowTextW"))) {
+        Wh_SetFunctionHook(p, reinterpret_cast<void*>(SetWindowTextW_Hook),
+                           reinterpret_cast<void**>(&SetWindowTextW_Original));
+    }
+
+    if (HMODULE dwmapi = LoadLibraryExW(L"dwmapi.dll", nullptr,
+                                        LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        if (void* p = reinterpret_cast<void*>(
+                GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
+            Wh_SetFunctionHook(
+                p, reinterpret_cast<void*>(DwmSetWindowAttribute_Hook),
+                reinterpret_cast<void**>(&DwmSetWindowAttribute_Original));
+        }
+    }
+
+    TrackExistingToastWindows();
+    return TRUE;
+}
+
+}  // namespace ShellToastSuppressor
+
+// ===========================================================================
+// PART 2: explorer.exe — Notify Enhanced Engine, Sound & Dynamic Island UI
+// ===========================================================================
+
+namespace NotifyIsland {
+
+constexpr UINT WM_APP_NOTIFY = WM_APP + 101;
+constexpr UINT WM_APP_ANIM_DONE = WM_APP + 102;
+constexpr UINT WM_APP_SETTINGS = WM_APP + 103;
+constexpr UINT WM_APP_PLAY_SOUND = WM_APP + 104;
+
+constexpr UINT_PTR TIMER_EXPIRE = 1;
+constexpr UINT_PTR TIMER_SETTLE_FALLBACK = 2;
+constexpr UINT_PTR TIMER_MORPH_EXPAND = 3;
+constexpr UINT_PTR TIMER_MORPH_HIDE = 4;
+constexpr UINT_PTR TIMER_CURSOR_POLL = 5;
+
+struct NotificationItem {
+    std::wstring appName;
+    std::wstring title;
+    std::wstring body;
+    std::wstring aumid;
+    std::wstring launchArgs;
+    std::wstring activationType;
+    std::vector<uint8_t> iconPixels;
+    int iconW = 0;
+    int iconH = 0;
+};
+
+std::mutex g_queueMutex;
+std::deque<NotificationItem> g_pendingNotifications;
+std::atomic<HWND> g_notchHwnd{nullptr};
+HANDLE g_uiThread = nullptr;
+HANDLE g_watcherThread = nullptr;
+HANDLE g_stopEvent = nullptr;
+HANDLE g_wakeEvent = nullptr;
+
+// ---------------------------------------------------------------------------
+// Windows Notification Sound Override Management
+// ---------------------------------------------------------------------------
+
+constexpr WCHAR kNotifSettingsSubkey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings";
+constexpr WCHAR kSoundRegValue[] = L"NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND";
+constexpr WCHAR kSavedWinSoundKey[] = L"savedWinAllowSound";
+
+void SyncWindowsSoundSetting() {
+    auto s = GetSettingsCopy();
+    bool muteWindowsSound = (s.soundMode != SoundMode::WindowsDefault);
+
+    HKEY hKey = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kNotifSettingsSubkey, 0, nullptr, 0,
+                        KEY_READ | KEY_WRITE, nullptr, &hKey,
+                        nullptr) != ERROR_SUCCESS) {
+        return;
+    }
+
+    int alreadySaved = Wh_GetIntValue(kSavedWinSoundKey, -1);
+    if (muteWindowsSound) {
+        if (alreadySaved == -1) {
+            DWORD cur = 1;
+            DWORD sz = sizeof(cur);
+            if (RegQueryValueExW(hKey, kSoundRegValue, nullptr, nullptr,
+                                 reinterpret_cast<BYTE*>(&cur),
+                                 &sz) == ERROR_SUCCESS) {
+                Wh_SetIntValue(kSavedWinSoundKey, static_cast<int>(cur));
+            } else {
+                Wh_SetIntValue(kSavedWinSoundKey, 1);
+            }
+        }
+        DWORD zero = 0;
+        RegSetValueExW(hKey, kSoundRegValue, 0, REG_DWORD,
+                       reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
+    } else if (alreadySaved != -1) {
+        DWORD restore = static_cast<DWORD>(alreadySaved);
+        RegSetValueExW(hKey, kSoundRegValue, 0, REG_DWORD,
+                       reinterpret_cast<const BYTE*>(&restore),
+                       sizeof(restore));
+        Wh_SetIntValue(kSavedWinSoundKey, -1);
+    }
+
+    RegCloseKey(hKey);
+}
+
+void RestoreWindowsSoundSettingOnUninit() {
+    int alreadySaved = Wh_GetIntValue(kSavedWinSoundKey, -1);
+    if (alreadySaved == -1) return;
+
+    HKEY hKey = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kNotifSettingsSubkey, 0, KEY_WRITE,
+                      &hKey) == ERROR_SUCCESS) {
+        DWORD restore = static_cast<DWORD>(alreadySaved);
+        RegSetValueExW(hKey, kSoundRegValue, 0, REG_DWORD,
+                       reinterpret_cast<const BYTE*>(&restore),
+                       sizeof(restore));
+        RegCloseKey(hKey);
+    }
+    Wh_SetIntValue(kSavedWinSoundKey, -1);
+}
+
+// ---------------------------------------------------------------------------
+// Custom Sound Player (WinRT MediaPlayer on UI STA thread)
+// ---------------------------------------------------------------------------
+
+struct CustomSoundPlayer {
+    wmp::MediaPlayer player{nullptr};
+
+    void EnsureInit() {
+        if (!player) {
+            player = wmp::MediaPlayer();
+            player.AutoPlay(true);
+        }
+    }
+
+    void PlayIfConfigured() {
+        auto s = GetSettingsCopy();
+        if (s.soundMode != SoundMode::CustomFile || s.customSoundPath.empty()) {
+            return;
+        }
+        DWORD attrs = GetFileAttributesW(s.customSoundPath.c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES ||
+            (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+            return;
+        }
+
+        try {
+            EnsureInit();
+            WCHAR urlBuf[2084]{};
+            DWORD urlLen = ARRAYSIZE(urlBuf);
+            if (FAILED(UrlCreateFromPathW(s.customSoundPath.c_str(), urlBuf,
+                                          &urlLen, 0))) {
+                return;
+            }
+            player.Volume(static_cast<double>(s.customSoundVolume) / 100.0);
+            auto src = wmc::MediaSource::CreateFromUri(wf::Uri(urlBuf));
+            player.Source(src);
+            player.Play();
+        } catch (const winrt::hresult_error& e) {
+            Wh_Log(L"CustomSoundPlayer error 0x%08X: %s",
+                   static_cast<unsigned>(e.code().value),
+                   e.message().c_str());
+        }
+    }
+
+    void Shutdown() {
+        if (player) {
+            try {
+                player.Pause();
+                player.Source(nullptr);
+                player.Close();
+            } catch (...) {
+            }
+            player = nullptr;
+        }
+    }
+};
+
+// ---------------------------------------------------------------------------
+// UTF-8 / XML Toast Payload Helpers
+// ---------------------------------------------------------------------------
+
+std::wstring Utf8ToWide(const char* utf8, int len = -1) {
+    if (!utf8) return {};
+    int needed = MultiByteToWideChar(CP_UTF8, 0, utf8, len, nullptr, 0);
+    if (needed <= 0) return {};
+    std::wstring out(needed, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8, len, out.data(), needed);
+    if (len == -1 && !out.empty() && out.back() == L'\0') out.pop_back();
+    return out;
+}
+
+std::string WideToUtf8(const std::wstring& w) {
+    if (w.empty()) return {};
+    int needed = WideCharToMultiByte(CP_UTF8, 0, w.data(),
+                                     static_cast<int>(w.size()), nullptr, 0,
+                                     nullptr, nullptr);
+    if (needed <= 0) return {};
+    std::string out(needed, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()),
+                        out.data(), needed, nullptr, nullptr);
+    return out;
+}
+
+std::wstring DecodeXmlEntities(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == L'&') {
+            auto semi = s.find(L';', i + 1);
+            if (semi != std::wstring::npos && semi - i <= 10) {
+                std::wstring ent = s.substr(i + 1, semi - i - 1);
+                if (ent == L"amp") {
+                    out += L'&';
+                    i = semi;
+                    continue;
+                }
+                if (ent == L"lt") {
+                    out += L'<';
+                    i = semi;
+                    continue;
+                }
+                if (ent == L"gt") {
+                    out += L'>';
+                    i = semi;
+                    continue;
+                }
+                if (ent == L"quot") {
+                    out += L'"';
+                    i = semi;
+                    continue;
+                }
+                if (ent == L"apos") {
+                    out += L'\'';
+                    i = semi;
+                    continue;
+                }
+                if (ent.size() >= 2 && ent[0] == L'#') {
+                    wchar_t* endPtr = nullptr;
+                    unsigned long cp = 0;
+                    if (ent[1] == L'x' || ent[1] == L'X') {
+                        cp = wcstoul(ent.c_str() + 2, &endPtr, 16);
+                    } else {
+                        cp = wcstoul(ent.c_str() + 1, &endPtr, 10);
+                    }
+                    if (endPtr && *endPtr == L'\0' && cp > 0 && cp <= 0xFFFF) {
+                        out += static_cast<wchar_t>(cp);
+                        i = semi;
+                        continue;
+                    }
+                }
+            }
+        }
+        out += s[i];
+    }
+    return out;
+}
+
+std::wstring Trim(const std::wstring& s) {
+    size_t start = 0;
+    while (start < s.size() && iswspace(s[start])) start++;
+    size_t end = s.size();
+    while (end > start && iswspace(s[end - 1])) end--;
+    return s.substr(start, end - start);
+}
+
+std::wstring ExtractXmlAttr(const std::wstring& tagText, const wchar_t* attr) {
+    std::wstring needle = std::wstring(attr) + L"=";
+    size_t pos = tagText.find(needle);
+    if (pos == std::wstring::npos) return {};
+    pos += needle.size();
+    if (pos >= tagText.size()) return {};
+    WCHAR q = tagText[pos];
+    if (q != L'"' && q != L'\'') return {};
+    size_t end = tagText.find(q, pos + 1);
+    if (end == std::wstring::npos) return {};
+    return DecodeXmlEntities(tagText.substr(pos + 1, end - (pos + 1)));
+}
+
+void ParseToastXml(const std::wstring& xml,
+                   std::vector<std::wstring>& outLines,
+                   std::wstring& outLaunchArgs,
+                   std::wstring& outActivationType,
+                   std::wstring& outImageSrc) {
+    if (size_t tOpen = xml.find(L"<toast"); tOpen != std::wstring::npos) {
+        if (size_t tEnd = xml.find(L'>', tOpen); tEnd != std::wstring::npos) {
+            std::wstring toastTag = xml.substr(tOpen, tEnd - tOpen + 1);
+            outLaunchArgs = ExtractXmlAttr(toastTag, L"launch");
+            outActivationType = ExtractXmlAttr(toastTag, L"activationType");
+        }
+    }
+
+    size_t imgPos = 0;
+    std::wstring fallbackImg;
+    while (imgPos < xml.size()) {
+        size_t iOpen = xml.find(L"<image", imgPos);
+        if (iOpen == std::wstring::npos) break;
+        size_t iEnd = xml.find(L'>', iOpen);
+        if (iEnd == std::wstring::npos) break;
+        std::wstring imgTag = xml.substr(iOpen, iEnd - iOpen + 1);
+        std::wstring placement = ExtractXmlAttr(imgTag, L"placement");
+        std::wstring src = ExtractXmlAttr(imgTag, L"src");
+        if (!src.empty()) {
+            if (_wcsicmp(placement.c_str(), L"appLogoOverride") == 0) {
+                outImageSrc = src;
+                break;
+            }
+            if (fallbackImg.empty()) fallbackImg = src;
+        }
+        imgPos = iEnd + 1;
+    }
+    if (outImageSrc.empty() && !fallbackImg.empty()) {
+        if (fallbackImg.find(L"://") == std::wstring::npos) {
+            outImageSrc = fallbackImg;
+        }
+    }
+
+    size_t pos = 0;
+    while (pos < xml.size()) {
+        size_t open = xml.find(L"<text", pos);
+        if (open == std::wstring::npos) break;
+        WCHAR nextCh = (open + 5 < xml.size()) ? xml[open + 5] : L'\0';
+        if (nextCh != L'>' && !iswspace(nextCh) && nextCh != L'/') {
+            pos = open + 5;
+            continue;
+        }
+        size_t gt = xml.find(L'>', open);
+        if (gt == std::wstring::npos) break;
+        if (gt > open && xml[gt - 1] == L'/') {
+            pos = gt + 1;
+            continue;
+        }
+        size_t close = xml.find(L"</text>", gt + 1);
+        if (close == std::wstring::npos) break;
+        std::wstring raw = xml.substr(gt + 1, close - (gt + 1));
+        std::wstring clean = Trim(DecodeXmlEntities(raw));
+        if (!clean.empty()) {
+            outLines.push_back(std::move(clean));
+        }
+        pos = close + 7;
+    }
+}
+
+std::wstring FriendlyNameFromAumid(const std::wstring& aumid) {
+    if (aumid.empty()) return L"Notification";
+
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0,
+                                            aumid.c_str(), IID_PPV_ARGS(&item))) &&
+        item) {
+        PWSTR name = nullptr;
+        std::wstring resolved;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) &&
+            name) {
+            resolved = name;
+            CoTaskMemFree(name);
+        }
+        item->Release();
+        if (!resolved.empty()) return resolved;
+    }
+
+    std::wstring s = aumid;
+    if (auto slash = s.find_last_of(L"\\/"); slash != std::wstring::npos) {
+        s = s.substr(slash + 1);
+    }
+    if (auto bang = s.find(L'!'); bang != std::wstring::npos) {
+        s = s.substr(0, bang);
+    }
+    if (_wcsnicmp(s.c_str(), L"NotifyIconGeneratedAumid", 24) == 0) {
+        return L"System Tray";
+    }
+    if (auto underscore = s.find(L'_'); underscore != std::wstring::npos) {
+        std::wstring prefix = s.substr(0, underscore);
+        if (auto dot = prefix.find_last_of(L'.'); dot != std::wstring::npos) {
+            s = prefix.substr(dot + 1);
+        } else {
+            s = prefix;
+        }
+    } else if (auto dot = s.find_last_of(L'.'); dot != std::wstring::npos) {
+        std::wstring tail = s.substr(dot + 1);
+        if (_wcsicmp(tail.c_str(), L"exe") == 0 && dot > 0) {
+            s = s.substr(0, dot);
+            if (auto dot2 = s.find_last_of(L'.'); dot2 != std::wstring::npos) {
+                s = s.substr(dot2 + 1);
+            }
+        } else {
+            s = tail;
+        }
+    }
+    return s.empty() ? L"Notification" : s;
+}
+
+// ---------------------------------------------------------------------------
+// Notification Activation (Open App / Link on Left-Click)
+// ---------------------------------------------------------------------------
+
+void ActivateNotificationTarget(const NotificationItem& item) {
+    if (!item.launchArgs.empty() &&
+        _wcsicmp(item.activationType.c_str(), L"protocol") == 0) {
+        ShellExecuteW(nullptr, L"open", item.launchArgs.c_str(), nullptr,
+                      nullptr, SW_SHOWNORMAL);
+        return;
+    }
+
+    if (!item.aumid.empty()) {
+        winrt::com_ptr<IApplicationActivationManager> aam;
+        if (SUCCEEDED(CoCreateInstance(CLSID_ApplicationActivationManager,
+                                       nullptr, CLSCTX_LOCAL_SERVER,
+                                       IID_PPV_ARGS(aam.put()))) &&
+            aam) {
+            DWORD pid = 0;
+            if (!item.launchArgs.empty() &&
+                SUCCEEDED(aam->ActivateApplication(
+                    item.aumid.c_str(), item.launchArgs.c_str(), AO_NONE,
+                    &pid))) {
+                return;
+            }
+            if (SUCCEEDED(aam->ActivateApplication(item.aumid.c_str(), nullptr,
+                                                   AO_NONE, &pid))) {
+                return;
+            }
+        }
+    }
+
+    if (!item.launchArgs.empty()) {
+        size_t httpPos = item.launchArgs.find(L"https://");
+        if (httpPos == std::wstring::npos) {
+            httpPos = item.launchArgs.find(L"http://");
+        }
+        if (httpPos != std::wstring::npos) {
+            size_t endPos = item.launchArgs.find(L'|', httpPos);
+            std::wstring url =
+                (endPos == std::wstring::npos)
+                    ? item.launchArgs.substr(httpPos)
+                    : item.launchArgs.substr(httpPos, endPos - httpPos);
+            if (!url.empty()) {
+                ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr,
+                              SW_SHOWNORMAL);
+                return;
+            }
+        }
+    }
+
+    if (!item.aumid.empty()) {
+        std::wstring shellTarget = L"shell:AppsFolder\\" + item.aumid;
+        HINSTANCE r = ShellExecuteW(nullptr, L"open", shellTarget.c_str(),
+                                    nullptr, nullptr, SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(r) > 32) {
+            return;
+        }
+    }
+
+    if (!item.appName.empty()) {
+        struct FindParam {
+            const std::wstring* appName;
+            HWND found = nullptr;
+        } fp{&item.appName};
+        EnumWindows(
+            [](HWND hWnd, LPARAM lParam) -> BOOL {
+                auto* p = reinterpret_cast<FindParam*>(lParam);
+                if (!IsWindowVisible(hWnd)) return TRUE;
+                WCHAR title[256]{};
+                if (GetWindowTextW(hWnd, title, ARRAYSIZE(title)) > 0) {
+                    if (wcsstr(title, p->appName->c_str())) {
+                        p->found = hWnd;
+                        return FALSE;
+                    }
+                }
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&fp));
+        if (fp.found) {
+            if (IsIconic(fp.found)) ShowWindow(fp.found, SW_RESTORE);
+            SetForegroundWindow(fp.found);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Background Icon Loaders
+// ---------------------------------------------------------------------------
+
+struct CachedIcon {
+    std::vector<uint8_t> pixels;
+    int w = 0;
+    int h = 0;
+};
+
+CachedIcon LoadIconFromImageFile(const std::wstring& path, int targetPx) {
+    CachedIcon out;
+    if (path.empty()) return out;
+
+    std::wstring cleanPath = path;
+    if (cleanPath.rfind(L"file:///", 0) == 0) {
+        cleanPath = cleanPath.substr(8);
+        std::replace(cleanPath.begin(), cleanPath.end(), L'/', L'\\');
+    }
+    if (GetFileAttributesW(cleanPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        return out;
+    }
+
+    winrt::com_ptr<IWICImagingFactory> wic;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                                CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(wic.put()))) ||
+        !wic) {
+        return out;
+    }
+
+    winrt::com_ptr<IWICBitmapDecoder> decoder;
+    if (FAILED(wic->CreateDecoderFromFilename(
+            cleanPath.c_str(), nullptr, GENERIC_READ,
+            WICDecodeMetadataCacheOnLoad, decoder.put())) ||
+        !decoder) {
+        return out;
+    }
+
+    winrt::com_ptr<IWICBitmapFrameDecode> frame;
+    if (FAILED(decoder->GetFrame(0, frame.put())) || !frame) return out;
+
+    winrt::com_ptr<IWICBitmapScaler> scaler;
+    if (FAILED(wic->CreateBitmapScaler(scaler.put())) || !scaler) return out;
+    if (FAILED(scaler->Initialize(
+            frame.get(), static_cast<UINT>(targetPx),
+            static_cast<UINT>(targetPx),
+            WICBitmapInterpolationModeFant))) {
+        return out;
+    }
+
+    winrt::com_ptr<IWICFormatConverter> conv;
+    if (FAILED(wic->CreateFormatConverter(conv.put())) || !conv) return out;
+    if (FAILED(conv->Initialize(scaler.get(), GUID_WICPixelFormat32bppPBGRA,
+                                WICBitmapDitherTypeNone, nullptr, 0.0,
+                                WICBitmapPaletteTypeCustom))) {
+        return out;
+    }
+
+    out.w = targetPx;
+    out.h = targetPx;
+    out.pixels.resize(static_cast<size_t>(targetPx) * targetPx * 4);
+    if (FAILED(conv->CopyPixels(nullptr, static_cast<UINT>(targetPx * 4),
+                                static_cast<UINT>(out.pixels.size()),
+                                out.pixels.data()))) {
+        out.pixels.clear();
+        out.w = 0;
+        out.h = 0;
+    }
+    return out;
+}
+
+CachedIcon LoadAppIconPixels(const std::wstring& aumid, int pxSize) {
+    CachedIcon out;
+    if (aumid.empty()) return out;
+
+    winrt::com_ptr<IShellItem> item;
+    if (FAILED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0,
+                                         aumid.c_str(),
+                                         IID_PPV_ARGS(item.put())))) {
+        return out;
+    }
+    winrt::com_ptr<IShellItemImageFactory> imgFactory;
+    if (FAILED(item->QueryInterface(IID_PPV_ARGS(imgFactory.put())))) {
+        return out;
+    }
+    HBITMAP hbmp = nullptr;
+    SIZE sz{pxSize, pxSize};
+    if (FAILED(imgFactory->GetImage(
+            sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbmp)) ||
+        !hbmp) {
+        return out;
+    }
+
+    BITMAP bm{};
+    GetObjectW(hbmp, sizeof(bm), &bm);
+    if (bm.bmWidth <= 0 || bm.bmHeight <= 0) {
+        DeleteObject(hbmp);
+        return out;
+    }
+
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = bm.bmWidth;
+    bi.bmiHeader.biHeight = -bm.bmHeight;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    out.pixels.resize(static_cast<size_t>(bm.bmWidth) * bm.bmHeight * 4);
+    HDC hdc = GetDC(nullptr);
+    int got = GetDIBits(hdc, hbmp, 0, bm.bmHeight, out.pixels.data(), &bi,
+                        DIB_RGB_COLORS);
+    ReleaseDC(nullptr, hdc);
+    DeleteObject(hbmp);
+    if (!got) {
+        out.pixels.clear();
+        return out;
+    }
+
+    for (size_t i = 0; i + 3 < out.pixels.size(); i += 4) {
+        uint8_t a = out.pixels[i + 3];
+        out.pixels[i + 0] =
+            static_cast<uint8_t>((out.pixels[i + 0] * a) / 255);
+        out.pixels[i + 1] =
+            static_cast<uint8_t>((out.pixels[i + 1] * a) / 255);
+        out.pixels[i + 2] =
+            static_cast<uint8_t>((out.pixels[i + 2] * a) / 255);
+    }
+    out.w = bm.bmWidth;
+    out.h = bm.bmHeight;
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// winsqlite3.dll Watcher for wpndatabase.db
+// ---------------------------------------------------------------------------
+
+struct SqliteApi {
+    HMODULE dll = nullptr;
+    int (*open_v2)(const char*, void**, int, const char*) = nullptr;
+    int (*close)(void*) = nullptr;
+    int (*busy_timeout)(void*, int) = nullptr;
+    int (*prepare_v2)(void*, const char*, int, void**, const char**) = nullptr;
+    int (*bind_int64)(void*, int, int64_t) = nullptr;
+    int (*step)(void*) = nullptr;
+    int64_t (*column_int64)(void*, int) = nullptr;
+    const unsigned char* (*column_text)(void*, int) = nullptr;
+    int (*finalize)(void*) = nullptr;
+
+    bool Load() {
+        dll = LoadLibraryExW(L"winsqlite3.dll", nullptr,
+                             LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!dll) return false;
+        open_v2 = reinterpret_cast<decltype(open_v2)>(
+            GetProcAddress(dll, "sqlite3_open_v2"));
+        close = reinterpret_cast<decltype(close)>(
+            GetProcAddress(dll, "sqlite3_close"));
+        busy_timeout = reinterpret_cast<decltype(busy_timeout)>(
+            GetProcAddress(dll, "sqlite3_busy_timeout"));
+        prepare_v2 = reinterpret_cast<decltype(prepare_v2)>(
+            GetProcAddress(dll, "sqlite3_prepare_v2"));
+        bind_int64 = reinterpret_cast<decltype(bind_int64)>(
+            GetProcAddress(dll, "sqlite3_bind_int64"));
+        step = reinterpret_cast<decltype(step)>(
+            GetProcAddress(dll, "sqlite3_step"));
+        column_int64 = reinterpret_cast<decltype(column_int64)>(
+            GetProcAddress(dll, "sqlite3_column_int64"));
+        column_text = reinterpret_cast<decltype(column_text)>(
+            GetProcAddress(dll, "sqlite3_column_text"));
+        finalize = reinterpret_cast<decltype(finalize)>(
+            GetProcAddress(dll, "sqlite3_finalize"));
+        return open_v2 && close && busy_timeout && prepare_v2 && bind_int64 &&
+               step && column_int64 && column_text && finalize;
+    }
+};
+
+constexpr int SQLITE_OK_VAL = 0;
+constexpr int SQLITE_ROW_VAL = 100;
+constexpr int SQLITE_OPEN_READONLY_VAL = 0x00000001;
+
+void QueryInitialWatermarks(const SqliteApi& sql,
+                            const std::string& dbPathUtf8,
+                            int64_t& outOrder,
+                            int64_t& outId) {
+    outOrder = 0;
+    outId = 0;
+    for (int attempt = 0; attempt < 4; attempt++) {
+        void* db = nullptr;
+        if (sql.open_v2(dbPathUtf8.c_str(), &db, SQLITE_OPEN_READONLY_VAL,
+                        nullptr) == SQLITE_OK_VAL &&
+            db) {
+            sql.busy_timeout(db, 200);
+            void* stmt = nullptr;
+            if (sql.prepare_v2(
+                    db,
+                    "SELECT COALESCE(MAX([Order]), 0), COALESCE(MAX(Id), 0) "
+                    "FROM Notification;",
+                    -1, &stmt, nullptr) == SQLITE_OK_VAL &&
+                stmt) {
+                if (sql.step(stmt) == SQLITE_ROW_VAL) {
+                    outOrder = sql.column_int64(stmt, 0);
+                    outId = sql.column_int64(stmt, 1);
+                }
+                sql.finalize(stmt);
+                sql.close(db);
+                return;
+            }
+            sql.close(db);
+        }
+        Sleep(25);
+    }
+}
+
+std::vector<NotificationItem> QueryNewToasts(
+    const SqliteApi& sql,
+    const std::string& dbPathUtf8,
+    int64_t& lastOrder,
+    int64_t& lastId,
+    std::unordered_map<std::wstring, std::wstring>& appNameCache,
+    std::unordered_map<std::wstring, CachedIcon>& iconCache) {
+    std::vector<NotificationItem> results;
+    void* db = nullptr;
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (sql.open_v2(dbPathUtf8.c_str(), &db, SQLITE_OPEN_READONLY_VAL,
+                        nullptr) == SQLITE_OK_VAL &&
+            db) {
+            break;
+        }
+        if (db) {
+            sql.close(db);
+            db = nullptr;
+        }
+        Sleep(20);
+    }
+    if (!db) return results;
+
+    sql.busy_timeout(db, 250);
+
+    const char* query =
+        "SELECT n.[Order], n.Id, COALESCE(h.PrimaryId, ''), "
+        "COALESCE(CAST(n.Payload AS TEXT), '') "
+        "FROM Notification n "
+        "LEFT JOIN NotificationHandler h ON n.HandlerId = h.RecordId "
+        "WHERE (n.[Order] > ?1 OR n.Id > ?2) "
+        "AND n.Type IN ('toast', 'toastCondensed') "
+        "ORDER BY n.[Order] ASC;";
+
+    void* stmt = nullptr;
+    if (sql.prepare_v2(db, query, -1, &stmt, nullptr) == SQLITE_OK_VAL &&
+        stmt) {
+        sql.bind_int64(stmt, 1, lastOrder);
+        sql.bind_int64(stmt, 2, lastId);
+        while (sql.step(stmt) == SQLITE_ROW_VAL) {
+            int64_t order = sql.column_int64(stmt, 0);
+            int64_t id = sql.column_int64(stmt, 1);
+            if (order > lastOrder) lastOrder = order;
+            if (id > lastId) lastId = id;
+
+            const char* primaryIdRaw =
+                reinterpret_cast<const char*>(sql.column_text(stmt, 2));
+            const char* payloadRaw =
+                reinterpret_cast<const char*>(sql.column_text(stmt, 3));
+
+            std::wstring aumid = Utf8ToWide(primaryIdRaw);
+            std::wstring xml = Utf8ToWide(payloadRaw);
+
+            std::vector<std::wstring> lines;
+            std::wstring launchArgs;
+            std::wstring activationType;
+            std::wstring imgSrc;
+            ParseToastXml(xml, lines, launchArgs, activationType, imgSrc);
+
+            std::wstring appName;
+            CachedIcon icon;
+            if (!aumid.empty()) {
+                auto it = appNameCache.find(aumid);
+                if (it != appNameCache.end()) {
+                    appName = it->second;
+                } else {
+                    appName = FriendlyNameFromAumid(aumid);
+                    appNameCache.emplace(aumid, appName);
+                }
+
+                if (!imgSrc.empty()) {
+                    icon = LoadIconFromImageFile(imgSrc, 64);
+                }
+                if (icon.pixels.empty()) {
+                    auto iconIt = iconCache.find(aumid);
+                    if (iconIt != iconCache.end()) {
+                        icon = iconIt->second;
+                    } else {
+                        icon = LoadAppIconPixels(aumid, 48);
+                        iconCache.emplace(aumid, icon);
+                    }
+                }
+            } else {
+                appName = L"Notification";
+            }
+
+            NotificationItem item;
+            item.aumid = std::move(aumid);
+            item.appName = std::move(appName);
+            item.launchArgs = std::move(launchArgs);
+            item.activationType = std::move(activationType);
+            if (!lines.empty()) {
+                item.title = std::move(lines[0]);
+                for (size_t i = 1; i < lines.size(); i++) {
+                    if (!item.body.empty()) item.body += L" · ";
+                    item.body += lines[i];
+                }
+            } else {
+                item.title = item.appName;
+                item.body = L"New notification";
+            }
+            item.iconPixels = std::move(icon.pixels);
+            item.iconW = icon.w;
+            item.iconH = icon.h;
+            results.push_back(std::move(item));
+        }
+        sql.finalize(stmt);
+    }
+    sql.close(db);
+    return results;
+}
+
+DWORD WINAPI WatcherThreadProc(LPVOID) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+
+    SqliteApi sql;
+    if (!sql.Load()) {
+        Wh_Log(L"Failed to load winsqlite3.dll");
+        CoUninitialize();
+        return 0;
+    }
+
+    WCHAR localAppData[MAX_PATH]{};
+    if (!ExpandEnvironmentStringsW(
+            L"%LOCALAPPDATA%\\Microsoft\\Windows\\Notifications",
+            localAppData, ARRAYSIZE(localAppData))) {
+        FreeLibrary(sql.dll);
+        CoUninitialize();
+        return 0;
+    }
+
+    std::wstring dbPathW = std::wstring(localAppData) + L"\\wpndatabase.db";
+    std::string dbPathUtf8 = WideToUtf8(dbPathW);
+
+    int64_t lastOrder = 0;
+    int64_t lastId = 0;
+    QueryInitialWatermarks(sql, dbPathUtf8, lastOrder, lastId);
+
+    std::unordered_map<std::wstring, std::wstring> appNameCache;
+    std::unordered_map<std::wstring, CachedIcon> iconCache;
+    Wh_Log(L"Notify Enhanced watcher started (order=%lld, id=%lld)",
+           static_cast<long long>(lastOrder), static_cast<long long>(lastId));
+
+    HANDLE handles[2] = {g_stopEvent, g_wakeEvent};
+    while (!g_unloading.load()) {
+        DWORD wait = WaitForMultipleObjects(2, handles, FALSE, 150);
+        if (wait == WAIT_OBJECT_0 || g_unloading.load()) {
+            break;
+        }
+        if (wait == WAIT_OBJECT_0 + 1) {
+            if (WaitForSingleObject(g_stopEvent, 30) == WAIT_OBJECT_0) break;
+        }
+
+        auto items = QueryNewToasts(sql, dbPathUtf8, lastOrder, lastId,
+                                    appNameCache, iconCache);
+        if (!items.empty()) {
+            {
+                std::lock_guard<std::mutex> lock(g_queueMutex);
+                for (auto& it : items) {
+                    g_pendingNotifications.push_back(std::move(it));
+                }
+            }
+            if (HWND hwnd = g_notchHwnd.load()) {
+                PostMessageW(hwnd, WM_APP_NOTIFY, 0, 0);
+                PostMessageW(hwnd, WM_APP_PLAY_SOUND, 0, 0);
+            }
+        }
+    }
+
+    FreeLibrary(sql.dll);
+    CoUninitialize();
+    return 0;
+}
+
+// ---------------------------------------------------------------------------
+// Concave Shoulders Geometry
+// ---------------------------------------------------------------------------
+
+struct ShoulderGeometrySource
+    : winrt::implements<ShoulderGeometrySource,
+                        wg::IGeometrySource2D,
+                        IGeometrySource2DInterop> {
+    winrt::com_ptr<ID2D1Geometry> geo;
+    std::vector<D2D1_POINT_2F> pts;
+
+    ShoulderGeometrySource(winrt::com_ptr<ID2D1Geometry> g,
+                           std::vector<D2D1_POINT_2F> p)
+        : geo(std::move(g)), pts(std::move(p)) {}
+
+    static HRESULT BuildPolygon(ID2D1Factory* factory,
+                                const std::vector<D2D1_POINT_2F>& points,
+                                ID2D1Geometry** out) {
+        if (!factory || points.empty()) return E_INVALIDARG;
+        winrt::com_ptr<ID2D1PathGeometry> path;
+        HRESULT hr = factory->CreatePathGeometry(path.put());
+        if (FAILED(hr)) return hr;
+        winrt::com_ptr<ID2D1GeometrySink> sink;
+        hr = path->Open(sink.put());
+        if (FAILED(hr)) return hr;
+        sink->BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
+        if (points.size() > 1) {
+            sink->AddLines(points.data() + 1,
+                           static_cast<UINT32>(points.size() - 1));
+        }
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+        hr = sink->Close();
+        if (FAILED(hr)) return hr;
+        *out = path.detach();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetGeometry(ID2D1Geometry** value) override {
+        if (!value) return E_POINTER;
+        *value = geo.get();
+        if (*value) (*value)->AddRef();
+        return S_OK;
+    }
+
+    HRESULT STDMETHODCALLTYPE
+    TryGetGeometryUsingFactory(ID2D1Factory* factory,
+                               ID2D1Geometry** value) override {
+        return BuildPolygon(factory, pts, value);
+    }
+};
+
+std::vector<D2D1_POINT_2F> BuildShoulderPoints(float s, bool left) {
+    constexpr int ARC_STEPS = 24;
+    constexpr float PI_OVER_2 = 1.57079632679f;
+    auto mirror = [s, left](float x) { return left ? x : (s - x); };
+
+    std::vector<D2D1_POINT_2F> pts;
+    pts.reserve(3 + ARC_STEPS);
+    pts.push_back({mirror(0.0f), 0.0f});
+    pts.push_back({mirror(s), 0.0f});
+    pts.push_back({mirror(s), s});
+    for (int i = 1; i < ARC_STEPS; i++) {
+        float t = -PI_OVER_2 * static_cast<float>(i) /
+                  static_cast<float>(ARC_STEPS);
+        pts.push_back({mirror(s * std::cos(t)), s + s * std::sin(t)});
+    }
+    return pts;
+}
+
+// ---------------------------------------------------------------------------
+// Notify Enhanced Composition Renderer
+// ---------------------------------------------------------------------------
+
+struct NotchRenderer {
+    HWND hwnd = nullptr;
+    winrt::com_ptr<ID3D11Device> d3d;
+    winrt::com_ptr<ID2D1Factory1> d2dFactory;
+    winrt::com_ptr<ID2D1Device> d2d;
+    winrt::com_ptr<IDWriteFactory> dwrite;
+    winrt::com_ptr<IDWriteTextFormat> titleFmt;
+    winrt::com_ptr<IDWriteTextFormat> subFmt;
+    winrt::com_ptr<IDWriteTextFormat> iconFmt;
+    winrt::com_ptr<IDWriteTextFormat> closeFmt;
+
+    wuc::Compositor compositor{nullptr};
+    wuc::CompositionGraphicsDevice graphics{nullptr};
+    wucd::DesktopWindowTarget target{nullptr};
+
+    wuc::ContainerVisual root{nullptr};
+    wuc::ContainerVisual island{nullptr};
+    wuc::CompositionRoundedRectangleGeometry islandGeo{nullptr};
+    wuc::SpriteVisual backdrop{nullptr};
+    wuc::SpriteVisual tint{nullptr};
+    wuc::SpriteVisual ambientVisual{nullptr};
+    wuc::SpriteVisual iconVisual{nullptr};
+    wuc::SpriteVisual textVisual{nullptr};
+    wuc::SpriteVisual closeVisual{nullptr};
+
+    wuc::CompositionDrawingSurface ambientSurface{nullptr};
+    wuc::CompositionDrawingSurface iconSurface{nullptr};
+    wuc::CompositionDrawingSurface textSurface{nullptr};
+    wuc::CompositionDrawingSurface closeSurface{nullptr};
+
+    wuc::ContainerVisual shoulderRoot[2]{nullptr, nullptr};
+    wuc::SpriteVisual shoulderBackdrop[2]{nullptr, nullptr};
+    wuc::SpriteVisual shoulderTint[2]{nullptr, nullptr};
+    float cachedShoulderPx = -1.0f;
+
+    enum class Phase {
+        Hidden,
+        IosIconIn,
+        Expanded,
+        IosRetractToIcon,
+        ClosingOut,
+    };
+
+    Phase phase = Phase::Hidden;
+    bool hovered = false;
+    bool closeBtnHovered = false;
+    uint64_t expireAtTick = 0;
+    uint64_t remainingMsOnPause = 0;
+    float scale = 1.0f;
+    RECT frameRect{};
+    RECT closeBtnDipRect{};
+
+    ResolvedTheme activeTheme;
+    Rgba currentAmbientColor{0x2B, 0xE4, 0xEA, 0xFF};
+    float curTotalW = 0.0f;
+    float curTotalH = 0.0f;
+    float curMarginX = 0.0f;
+    float curTopY = 0.0f;
+    float curShPx = 0.0f;
+    float curRadiusPx = 0.0f;
+    float curPillW = 0.0f;
+    float curPillH = 0.0f;
+    float curIconSizePx = 0.0f;
+    bool curFloating = false;
+
+    NotificationItem currentItem;
+    std::deque<NotificationItem> queue;
+
+    static constexpr float SPRING_DAMPING = 0.80f;
+    static constexpr int64_t SPRING_PERIOD_ICON_100NS = 1020000;  // 102 ms
+    static constexpr int64_t SPRING_PERIOD_EXPAND_100NS = 840000; // 84 ms
+    static constexpr int64_t SPRING_PERIOD_CLOSE_100NS = 920000;  // 92 ms
+
+    static wu::Color ToWinrtColor(Rgba c) {
+        return wu::Color{c.a, c.r, c.g, c.b};
+    }
+
+    static D2D1_COLOR_F ToD2DColor(Rgba c) {
+        return D2D1_COLOR_F{c.r / 255.0f, c.g / 255.0f, c.b / 255.0f,
+                            c.a / 255.0f};
+    }
+
+    static bool IsTransparencyEnabled() {
+        DWORD val = 1;
+        DWORD size = sizeof(val);
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+            L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &val, &size);
+        return val != 0;
+    }
+
+    static bool IsWindowsLightTheme() {
+        DWORD val = 0;
+        DWORD size = sizeof(val);
+        if (RegGetValueW(
+                HKEY_CURRENT_USER,
+                L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &val,
+                &size) == ERROR_SUCCESS) {
+            return val != 0;
+        }
+        return false;
+    }
+
+    ResolvedTheme ResolveTheme(const ModSettings& s) {
+        ResolvedTheme t;
+        t.useGlass = s.glassBackdrop && IsTransparencyEnabled();
+        t.accent = s.accentColor;
+
+        switch (s.themeMode) {
+            case ThemeMode::Light:
+                t.isLight = true;
+                break;
+            case ThemeMode::Dark:
+                t.isLight = false;
+                break;
+            case ThemeMode::Auto:
+            default:
+                t.isLight = IsWindowsLightTheme();
+                break;
+        }
+
+        if (t.isLight) {
+            t.tint = s.hasCustomTint ? s.customTintColor
+                                     : Rgba{0xF2, 0xF2, 0xF7, 0xB8};
+            t.text = Rgba{0x1C, 0x1C, 0x1E, 0xFF};
+            t.subtext = Rgba{0x1C, 0x1C, 0x1E, 0x9E};
+        } else {
+            t.tint = s.hasCustomTint ? s.customTintColor
+                                     : Rgba{0x1C, 0x1C, 0x1E, 0x86};
+            t.text = Rgba{0xFF, 0xFF, 0xFF, 0xFF};
+            t.subtext = Rgba{0xFF, 0xFF, 0xFF, 0x99};
+        }
+        return t;
+    }
+
+    bool InitDeviceAndVisuals(HWND hWnd) {
+        hwnd = hWnd;
+
+        winrt::com_ptr<IDXGIFactory6> dxgiFactory;
+        if (FAILED(CreateDXGIFactory2(0, IID_PPV_ARGS(dxgiFactory.put())))) {
+            return false;
+        }
+        winrt::com_ptr<IDXGIAdapter1> adapter;
+        dxgiFactory->EnumAdapterByGpuPreference(
+            0, DXGI_GPU_PREFERENCE_MINIMUM_POWER, IID_PPV_ARGS(adapter.put()));
+
+        D3D_FEATURE_LEVEL levels[] = {
+            D3D_FEATURE_LEVEL_11_1,
+            D3D_FEATURE_LEVEL_11_0,
+            D3D_FEATURE_LEVEL_10_0,
+        };
+        if (FAILED(D3D11CreateDevice(
+                adapter.get(),
+                adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE,
+                nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+                ARRAYSIZE(levels), D3D11_SDK_VERSION, d3d.put(), nullptr,
+                nullptr))) {
+            return false;
+        }
+
+        if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,
+                                     IID_PPV_ARGS(d2dFactory.put())))) {
+            return false;
+        }
+        winrt::com_ptr<IDXGIDevice> dxgiDevice = d3d.as<IDXGIDevice>();
+        if (FAILED(d2dFactory->CreateDevice(dxgiDevice.get(), d2d.put()))) {
+            return false;
+        }
+        if (FAILED(DWriteCreateFactory(
+                DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                reinterpret_cast<IUnknown**>(dwrite.put())))) {
+            return false;
+        }
+
+        auto createTextFmt = [&](float size, DWRITE_FONT_WEIGHT weight) {
+            winrt::com_ptr<IDWriteTextFormat> fmt;
+            if (FAILED(dwrite->CreateTextFormat(
+                    L"Segoe UI Variable Text", nullptr, weight,
+                    DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size,
+                    L"", fmt.put())) ||
+                !fmt) {
+                dwrite->CreateTextFormat(
+                    L"Segoe UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL, size, L"", fmt.put());
+            }
+            if (fmt) {
+                fmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                fmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                winrt::com_ptr<IDWriteInlineObject> trimSign;
+                if (SUCCEEDED(dwrite->CreateEllipsisTrimmingSign(
+                        fmt.get(), trimSign.put()))) {
+                    DWRITE_TRIMMING trim{
+                        DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+                    fmt->SetTrimming(&trim, trimSign.get());
+                }
+            }
+            return fmt;
+        };
+        titleFmt = createTextFmt(13.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        subFmt = createTextFmt(12.0f, DWRITE_FONT_WEIGHT_NORMAL);
+
+        dwrite->CreateTextFormat(
+            L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 18.0f,
+            L"en-US", iconFmt.put());
+        if (iconFmt) {
+            iconFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            iconFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        }
+
+        dwrite->CreateTextFormat(
+            L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 10.0f,
+            L"en-US", closeFmt.put());
+        if (closeFmt) {
+            closeFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            closeFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        }
+
+        compositor = wuc::Compositor();
+        auto interop =
+            compositor.as<ABI::Windows::UI::Composition::ICompositorInterop>();
+        winrt::com_ptr<ABI::Windows::UI::Composition::ICompositionGraphicsDevice>
+            rawGraphics;
+        if (FAILED(interop->CreateGraphicsDevice(d2d.get(),
+                                                 rawGraphics.put()))) {
+            return false;
+        }
+        winrt::attach_abi(graphics, rawGraphics.detach());
+
+        auto desktopInterop = compositor.as<ICompositorDesktopInterop>();
+        if (FAILED(desktopInterop->CreateDesktopWindowTarget(
+                hwnd, TRUE, winrt::put_abi(target)))) {
+            return false;
+        }
+
+        root = compositor.CreateContainerVisual();
+        root.RelativeSizeAdjustment({1.0f, 1.0f});
+        root.Opacity(0.0f);
+        target.Root(root);
+
+        island = compositor.CreateContainerVisual();
+        islandGeo = compositor.CreateRoundedRectangleGeometry();
+        island.Clip(compositor.CreateGeometricClip(islandGeo));
+        root.Children().InsertAtTop(island);
+
+        backdrop = compositor.CreateSpriteVisual();
+        backdrop.RelativeSizeAdjustment({1.0f, 1.0f});
+        tint = compositor.CreateSpriteVisual();
+        tint.RelativeSizeAdjustment({1.0f, 1.0f});
+
+        ambientVisual = compositor.CreateSpriteVisual();
+        iconVisual = compositor.CreateSpriteVisual();
+        textVisual = compositor.CreateSpriteVisual();
+        closeVisual = compositor.CreateSpriteVisual();
+        closeVisual.Opacity(0.0f);
+
+        island.Children().InsertAtTop(backdrop);
+        island.Children().InsertAtTop(tint);
+        island.Children().InsertAtTop(ambientVisual);
+        island.Children().InsertAtTop(textVisual);
+        island.Children().InsertAtTop(iconVisual);
+        island.Children().InsertAtTop(closeVisual);
+
+        auto bindSurface = [&](wuc::SpriteVisual& v,
+                               wuc::CompositionDrawingSurface& s) {
+            s = graphics.CreateDrawingSurface(
+                {1.0f, 1.0f}, wgd::DirectXPixelFormat::B8G8R8A8UIntNormalized,
+                wgd::DirectXAlphaMode::Premultiplied);
+            auto b = compositor.CreateSurfaceBrush(s);
+            b.Stretch(wuc::CompositionStretch::None);
+            b.HorizontalAlignmentRatio(0.0f);
+            b.VerticalAlignmentRatio(0.0f);
+            v.Brush(b);
+        };
+        bindSurface(ambientVisual, ambientSurface);
+        bindSurface(iconVisual, iconSurface);
+        bindSurface(textVisual, textSurface);
+        bindSurface(closeVisual, closeSurface);
+
+        // Anchor the icon center at (0.22, 0.50) of the ambient surface so the
+        // soft circular halo surrounds all 4 sides of the icon while the wider
+        // wash flows horizontally across the card.
+        auto ambExpr = compositor.CreateExpressionAnimation(
+            L"Vector3(icon.Offset.X + icon.Size.X * 0.5 - amb.Size.X * 0.22, "
+            L"icon.Offset.Y + icon.Size.Y * 0.5 - amb.Size.Y * 0.5, 0)");
+        ambExpr.SetReferenceParameter(L"icon", iconVisual);
+        ambExpr.SetReferenceParameter(L"amb", ambientVisual);
+        ambientVisual.StartAnimation(L"Offset", ambExpr);
+
+        for (int i = 0; i < 2; i++) {
+            shoulderRoot[i] = compositor.CreateContainerVisual();
+            shoulderRoot[i].IsVisible(false);
+            shoulderBackdrop[i] = compositor.CreateSpriteVisual();
+            shoulderTint[i] = compositor.CreateSpriteVisual();
+            shoulderBackdrop[i].RelativeSizeAdjustment({1.0f, 1.0f});
+            shoulderTint[i].RelativeSizeAdjustment({1.0f, 1.0f});
+            shoulderRoot[i].Children().InsertAtTop(shoulderBackdrop[i]);
+            shoulderRoot[i].Children().InsertAtTop(shoulderTint[i]);
+            root.Children().InsertAtBottom(shoulderRoot[i]);
+        }
+
+        ApplyTheme();
+        return true;
+    }
+
+    void ApplyTheme() {
+        auto s = GetSettingsCopy();
+        activeTheme = ResolveTheme(s);
+        if (activeTheme.useGlass) {
+            auto back = compositor.CreateHostBackdropBrush();
+            auto tintBrush =
+                compositor.CreateColorBrush(ToWinrtColor(activeTheme.tint));
+            backdrop.Brush(back);
+            tint.Brush(tintBrush);
+            for (int i = 0; i < 2; i++) {
+                shoulderBackdrop[i].Brush(back);
+                shoulderTint[i].Brush(tintBrush);
+            }
+        } else {
+            Rgba solid = activeTheme.tint;
+            solid.a = static_cast<uint8_t>(std::max<int>(solid.a, 0xEE));
+            auto back = compositor.CreateColorBrush(ToWinrtColor(solid));
+            backdrop.Brush(back);
+            tint.Brush(nullptr);
+            for (int i = 0; i < 2; i++) {
+                shoulderBackdrop[i].Brush(back);
+                shoulderTint[i].Brush(nullptr);
+            }
+        }
+    }
+
+    void UpdateShoulders(float shoulderPx) {
+        if (shoulderPx <= 0.5f) {
+            for (int i = 0; i < 2; i++) {
+                shoulderRoot[i].IsVisible(false);
+            }
+            cachedShoulderPx = 0.0f;
+            return;
+        }
+        if (std::abs(shoulderPx - cachedShoulderPx) > 0.25f) {
+            for (int i = 0; i < 2; i++) {
+                bool first = (i == 0);
+                shoulderRoot[i].Size({shoulderPx, shoulderPx});
+                auto pts = BuildShoulderPoints(shoulderPx, first);
+                winrt::com_ptr<ID2D1Geometry> d2dGeo;
+                if (SUCCEEDED(ShoulderGeometrySource::BuildPolygon(
+                        d2dFactory.get(), pts, d2dGeo.put()))) {
+                    auto src = winrt::make<ShoulderGeometrySource>(
+                        std::move(d2dGeo), std::move(pts));
+                    auto compPath = wuc::CompositionPath(src);
+                    auto pathGeo =
+                        compositor.CreatePathGeometry(compPath);
+                    shoulderRoot[i].Clip(
+                        compositor.CreateGeometricClip(pathGeo));
+                }
+
+                float ax = first ? 0.0f : 1.0f;
+                auto expr = compositor.CreateExpressionAnimation(
+                    L"Vector3(island.Offset.X + ax * (island.Size.X - s), "
+                    L"island.Offset.Y, 0)");
+                expr.SetReferenceParameter(L"island", island);
+                expr.SetScalarParameter(L"ax", ax);
+                expr.SetScalarParameter(L"s", shoulderPx);
+                shoulderRoot[i].StartAnimation(L"Offset", expr);
+            }
+            cachedShoulderPx = shoulderPx;
+        }
+        for (int i = 0; i < 2; i++) {
+            shoulderRoot[i].IsVisible(true);
+        }
+    }
+
+    HMONITOR PickMonitor(const ModSettings& s) {
+        if (s.followCursorMonitor) {
+            POINT pt{};
+            if (GetCursorPos(&pt)) {
+                if (HMONITOR m = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST))
+                    return m;
+            }
+        }
+        return MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    }
+
+    void ComputeMetricsAndPlacement(const ModSettings& s) {
+        HMONITOR mon = PickMonitor(s);
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(mon, &mi);
+
+        UINT dpi = GetDpiForWindow(hwnd);
+        if (dpi == 0) dpi = 96;
+        scale = static_cast<float>(dpi) / 96.0f;
+
+        curFloating = (s.notchShape == NotchShape::Floating);
+        curShPx =
+            curFloating ? 0.0f : static_cast<float>(s.shoulderDip) * scale;
+        curTopY =
+            curFloating ? static_cast<float>(s.topOffsetDip) * scale : 0.0f;
+
+        float bodyW = static_cast<float>(s.widthDip) * scale;
+        curTotalW = bodyW + 2.0f * curShPx;
+        curTotalH = static_cast<float>(s.heightDip) * scale;
+        curRadiusPx = std::min(static_cast<float>(s.cornerRadiusDip),
+                               static_cast<float>(s.heightDip) * 0.5f) *
+                      scale;
+
+        float pillBodyDip =
+            std::min(static_cast<float>(s.heightDip), 52.0f);
+        curPillW = pillBodyDip * scale + 2.0f * curShPx;
+        curPillH = std::min(curTotalH, 52.0f * scale);
+        curIconSizePx = std::round(40.0f * scale);
+
+        curMarginX = std::round(8.0f * scale);
+        float extraBottom = std::round(10.0f * scale);
+
+        int winW =
+            static_cast<int>(std::ceil(curTotalW + 2.0f * curMarginX));
+        int winH =
+            static_cast<int>(std::ceil(curTopY + curTotalH + extraBottom));
+        int winLeft = mi.rcMonitor.left +
+                      ((mi.rcMonitor.right - mi.rcMonitor.left) - winW) / 2;
+        int winTop = mi.rcMonitor.top;
+
+        frameRect = {winLeft, winTop, winLeft + winW, winTop + winH};
+        SetWindowPos(hwnd, HWND_TOPMOST, winLeft, winTop, winW, winH,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+
+    // Geometry clip helper: Hanging shifts top -radius so top is square;
+    // Floating keeps offset at {0, 0} so all 4 corners are rounded.
+    wfn::float2 ClipOffset(float shPx, float rPx) const {
+        return curFloating ? wfn::float2{0.0f, 0.0f} : wfn::float2{shPx, -rPx};
+    }
+
+    wfn::float2 ClipSize(float wPx, float hPx, float shPx, float rPx) const {
+        if (curFloating) return {std::max(1.0f, wPx), std::max(1.0f, hPx)};
+        return {std::max(1.0f, wPx - 2.0f * shPx), std::max(1.0f, hPx + rPx)};
+    }
+
+    Rgba ExtractAmbientColor(const NotificationItem& item) const {
+        if (item.iconPixels.empty() || item.iconW <= 0 || item.iconH <= 0) {
+            return activeTheme.accent;
+        }
+
+        double sumR = 0.0, sumG = 0.0, sumB = 0.0, sumW = 0.0;
+        double fallbackR = 0.0, fallbackG = 0.0, fallbackB = 0.0, fallbackW = 0.0;
+        const auto& px = item.iconPixels;
+        for (size_t i = 0; i + 3 < px.size(); i += 4) {
+            uint8_t a = px[i + 3];
+            if (a < 48) continue;
+            float af = static_cast<float>(a) / 255.0f;
+            float b = std::min(255.0f, static_cast<float>(px[i + 0]) / af);
+            float g = std::min(255.0f, static_cast<float>(px[i + 1]) / af);
+            float r = std::min(255.0f, static_cast<float>(px[i + 2]) / af);
+
+            float mx = std::max({r, g, b});
+            float mn = std::min({r, g, b});
+            float sat = (mx > 1.0f) ? ((mx - mn) / mx) : 0.0f;
+            float lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255.0f;
+
+            if (lum > 0.08f && lum < 0.94f) {
+                double fw = af * (0.2 + sat);
+                fallbackR += r * fw;
+                fallbackG += g * fw;
+                fallbackB += b * fw;
+                fallbackW += fw;
+            }
+            if (sat > 0.22f && lum > 0.12f && lum < 0.92f) {
+                double w = static_cast<double>(sat * sat * af);
+                sumR += r * w;
+                sumG += g * w;
+                sumB += b * w;
+                sumW += w;
+            }
+        }
+
+        auto toRgba = [](double r, double g, double b) -> Rgba {
+            return Rgba{
+                static_cast<uint8_t>(std::clamp(r, 0.0, 255.0)),
+                static_cast<uint8_t>(std::clamp(g, 0.0, 255.0)),
+                static_cast<uint8_t>(std::clamp(b, 0.0, 255.0)),
+                0xFF,
+            };
+        };
+        if (sumW > 0.0) {
+            return toRgba(sumR / sumW, sumG / sumW, sumB / sumW);
+        }
+        if (fallbackW > 0.0) {
+            return toRgba(fallbackR / fallbackW, fallbackG / fallbackW,
+                          fallbackB / fallbackW);
+        }
+        return activeTheme.accent;
+    }
+
+    void DrawAmbientLayer(const ModSettings& s) {
+        if (!s.ambientMode) {
+            ambientVisual.IsVisible(false);
+            return;
+        }
+        ambientVisual.IsVisible(true);
+
+        // Combined horizontal pill wash + subtle all-direction circular halo
+        // centered around the icon (anchored at x=0.22, y=0.50).
+        float ambW = std::max(300.0f, static_cast<float>(s.widthDip) * 0.88f);
+        float ambH = std::max(140.0f, static_cast<float>(s.heightDip) * 2.4f);
+        int pxW = std::max(1, static_cast<int>(std::round(ambW * scale)));
+        int pxH = std::max(1, static_cast<int>(std::round(ambH * scale)));
+
+        auto surfInterop =
+            ambientSurface.as<ICompositionDrawingSurfaceInterop>();
+        surfInterop->Resize({pxW, pxH});
+        ambientVisual.Size(
+            {static_cast<float>(pxW), static_cast<float>(pxH)});
+
+        POINT offset{};
+        winrt::com_ptr<ID2D1DeviceContext> ctx;
+        if (FAILED(surfInterop->BeginDraw(nullptr, IID_PPV_ARGS(ctx.put()),
+                                          &offset))) {
+            return;
+        }
+        ctx->SetDpi(96.0f, 96.0f);
+        ctx->SetTransform(D2D1::Matrix3x2F(scale, 0.0f, 0.0f, scale,
+                                           static_cast<float>(offset.x),
+                                           static_cast<float>(offset.y)));
+        ctx->Clear(D2D1_COLOR_F{0, 0, 0, 0});
+
+        float r = currentAmbientColor.r / 255.0f;
+        float g = currentAmbientColor.g / 255.0f;
+        float b = currentAmbientColor.b / 255.0f;
+
+        auto paintRadial = [&](float cx, float cy, float rx, float ry,
+                               float peakA, float midA) {
+            D2D1_GRADIENT_STOP stops[4] = {
+                {0.00f, D2D1::ColorF(r, g, b, peakA)},
+                {0.36f, D2D1::ColorF(r, g, b, midA)},
+                {0.72f, D2D1::ColorF(r, g, b, midA * 0.32f)},
+                {1.00f, D2D1::ColorF(r, g, b, 0.0f)},
+            };
+            winrt::com_ptr<ID2D1GradientStopCollection> stopCol;
+            if (SUCCEEDED(ctx->CreateGradientStopCollection(
+                    stops, 4, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP,
+                    stopCol.put())) &&
+                stopCol) {
+                D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES props{};
+                props.center = D2D1::Point2F(cx, cy);
+                props.radiusX = rx;
+                props.radiusY = ry;
+                winrt::com_ptr<ID2D1RadialGradientBrush> radBrush;
+                if (SUCCEEDED(ctx->CreateRadialGradientBrush(
+                        props, stopCol.get(), radBrush.put())) &&
+                    radBrush) {
+                    ctx->FillRectangle({0.0f, 0.0f, ambW, ambH},
+                                       radBrush.get());
+                }
+            }
+        };
+
+        // 1. Horizontal ambient flow spreading smoothly across the notch card
+        paintRadial(ambW * 0.28f, ambH * 0.50f, ambW * 0.68f, ambH * 0.45f,
+                    activeTheme.isLight ? 0.22f : 0.30f,
+                    activeTheme.isLight ? 0.09f : 0.13f);
+
+        // 2. Subtle equal 360-degree halo right around the icon center
+        float haloR = std::min(ambW * 0.21f, ambH * 0.48f);
+        paintRadial(ambW * 0.22f, ambH * 0.50f, haloR, haloR,
+                    activeTheme.isLight ? 0.15f : 0.22f,
+                    activeTheme.isLight ? 0.05f : 0.08f);
+        surfInterop->EndDraw();
+    }
+
+    void DrawIconLayer(const NotificationItem& item) {
+        auto surfInterop = iconSurface.as<ICompositionDrawingSurfaceInterop>();
+        int sidePx = std::max(1, static_cast<int>(std::round(curIconSizePx)));
+        surfInterop->Resize({sidePx, sidePx});
+        iconVisual.Size(
+            {static_cast<float>(sidePx), static_cast<float>(sidePx)});
+
+        POINT offset{};
+        winrt::com_ptr<ID2D1DeviceContext> ctx;
+        if (FAILED(surfInterop->BeginDraw(nullptr, IID_PPV_ARGS(ctx.put()),
+                                          &offset))) {
+            return;
+        }
+        ctx->SetDpi(96.0f, 96.0f);
+        ctx->SetTransform(D2D1::Matrix3x2F(scale, 0.0f, 0.0f, scale,
+                                           static_cast<float>(offset.x),
+                                           static_cast<float>(offset.y)));
+        ctx->Clear(D2D1_COLOR_F{0, 0, 0, 0});
+
+        winrt::com_ptr<ID2D1SolidColorBrush> brush;
+        ctx->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), brush.put());
+
+        D2D1_RECT_F tileRect{0.0f, 0.0f, 40.0f, 40.0f};
+        Rgba tileBg = GetSettingsCopy().ambientMode ? currentAmbientColor
+                                                    : activeTheme.accent;
+        tileBg.a = activeTheme.isLight ? 0x42 : 0x36;
+        brush->SetColor(ToD2DColor(tileBg));
+        ctx->FillRoundedRectangle(D2D1::RoundedRect(tileRect, 12.0f, 12.0f),
+                                  brush.get());
+
+        if (!item.iconPixels.empty() && item.iconW > 0 && item.iconH > 0) {
+            D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
+                D2D1_BITMAP_OPTIONS_NONE,
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                  D2D1_ALPHA_MODE_PREMULTIPLIED));
+            winrt::com_ptr<ID2D1Bitmap1> bmp;
+            if (SUCCEEDED(ctx->CreateBitmap(
+                    D2D1::SizeU(static_cast<UINT32>(item.iconW),
+                                static_cast<UINT32>(item.iconH)),
+                    item.iconPixels.data(),
+                    static_cast<UINT32>(item.iconW * 4), props, bmp.put())) &&
+                bmp) {
+                D2D1_RECT_F iconRect{7.0f, 7.0f, 33.0f, 33.0f};
+                ctx->DrawBitmap(bmp.get(), iconRect, 1.0f,
+                                D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
+            }
+        } else if (iconFmt) {
+            Rgba glyphCol = activeTheme.accent;
+            if (activeTheme.isLight) {
+                // Darken bright cyan slightly on light mode for crisp contrast.
+                glyphCol.r = static_cast<uint8_t>(glyphCol.r * 0.55f);
+                glyphCol.g = static_cast<uint8_t>(glyphCol.g * 0.55f);
+                glyphCol.b = static_cast<uint8_t>(glyphCol.b * 0.65f);
+            }
+            brush->SetColor(ToD2DColor(glyphCol));
+            const wchar_t bellGlyph[] = L"\uEA8F";
+            ctx->DrawTextW(bellGlyph, 1, iconFmt.get(), tileRect, brush.get());
+        }
+
+        surfInterop->EndDraw();
+    }
+
+    void DrawTextLayer(const NotificationItem& item, const ModSettings& s) {
+        float bodyW = static_cast<float>(s.widthDip);
+        float hDip = static_cast<float>(s.heightDip);
+        float textAreaDipW = std::max(40.0f, bodyW - 88.0f);
+        int pxW =
+            std::max(1, static_cast<int>(std::round(textAreaDipW * scale)));
+        int pxH = std::max(1, static_cast<int>(std::round(curTotalH)));
+
+        auto surfInterop = textSurface.as<ICompositionDrawingSurfaceInterop>();
+        surfInterop->Resize({pxW, pxH});
+        textVisual.Size({static_cast<float>(pxW), static_cast<float>(pxH)});
+
+        POINT offset{};
+        winrt::com_ptr<ID2D1DeviceContext> ctx;
+        if (FAILED(surfInterop->BeginDraw(nullptr, IID_PPV_ARGS(ctx.put()),
+                                          &offset))) {
+            return;
+        }
+        ctx->SetDpi(96.0f, 96.0f);
+        ctx->SetTransform(D2D1::Matrix3x2F(scale, 0.0f, 0.0f, scale,
+                                           static_cast<float>(offset.x),
+                                           static_cast<float>(offset.y)));
+        ctx->Clear(D2D1_COLOR_F{0, 0, 0, 0});
+
+        winrt::com_ptr<ID2D1SolidColorBrush> brush;
+        ctx->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), brush.put());
+
+        std::wstring subtitle;
+        if (!item.appName.empty() && !item.body.empty()) {
+            subtitle = item.appName + L" · " + item.body;
+        } else if (!item.body.empty()) {
+            subtitle = item.body;
+        } else {
+            subtitle = item.appName;
+        }
+
+        float titleTop = (hDip - 38.0f) * 0.5f;
+        float textW = textAreaDipW - 14.0f;
+        if (titleFmt) {
+            brush->SetColor(ToD2DColor(activeTheme.text));
+            D2D1_RECT_F rTitle{0.0f, titleTop, textW, titleTop + 20.0f};
+            ctx->DrawTextW(item.title.c_str(),
+                           static_cast<UINT32>(item.title.size()),
+                           titleFmt.get(), rTitle, brush.get(),
+                           D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
+                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+        if (subFmt && !subtitle.empty()) {
+            brush->SetColor(ToD2DColor(activeTheme.subtext));
+            D2D1_RECT_F rSub{0.0f, titleTop + 20.0f, textW, titleTop + 38.0f};
+            ctx->DrawTextW(subtitle.c_str(),
+                           static_cast<UINT32>(subtitle.size()), subFmt.get(),
+                           rSub, brush.get(),
+                           D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
+                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+
+        surfInterop->EndDraw();
+    }
+
+    void DrawCloseLayer(bool hover) {
+        int sidePx = std::max(1, static_cast<int>(std::round(22.0f * scale)));
+        auto surfInterop = closeSurface.as<ICompositionDrawingSurfaceInterop>();
+        surfInterop->Resize({sidePx, sidePx});
+        closeVisual.Size(
+            {static_cast<float>(sidePx), static_cast<float>(sidePx)});
+
+        POINT offset{};
+        winrt::com_ptr<ID2D1DeviceContext> ctx;
+        if (FAILED(surfInterop->BeginDraw(nullptr, IID_PPV_ARGS(ctx.put()),
+                                          &offset))) {
+            return;
+        }
+        ctx->SetDpi(96.0f, 96.0f);
+        ctx->SetTransform(D2D1::Matrix3x2F(scale, 0.0f, 0.0f, scale,
+                                           static_cast<float>(offset.x),
+                                           static_cast<float>(offset.y)));
+        ctx->Clear(D2D1_COLOR_F{0, 0, 0, 0});
+
+        winrt::com_ptr<ID2D1SolidColorBrush> brush;
+        float bgAlpha = hover ? 0.24f : 0.12f;
+        D2D1_COLOR_F bgCol = activeTheme.isLight
+                                 ? D2D1::ColorF(0.11f, 0.11f, 0.12f, bgAlpha)
+                                 : D2D1::ColorF(1.0f, 1.0f, 1.0f, bgAlpha);
+        ctx->CreateSolidColorBrush(bgCol, brush.put());
+        ctx->FillRoundedRectangle(
+            D2D1::RoundedRect({0.0f, 0.0f, 22.0f, 22.0f}, 11.0f, 11.0f),
+            brush.get());
+
+        if (closeFmt) {
+            Rgba fg = activeTheme.text;
+            fg.a = hover ? 0xF2 : 0xB8;
+            brush->SetColor(ToD2DColor(fg));
+            const wchar_t closeGlyph[] = L"\uE711";
+            ctx->DrawTextW(closeGlyph, 1, closeFmt.get(),
+                           {0.0f, 0.0f, 22.0f, 22.0f}, brush.get());
+        }
+        surfInterop->EndDraw();
+    }
+
+    wuc::Vector2KeyFrameAnimation AtOnce2(wfn::float2 v) {
+        auto a = compositor.CreateVector2KeyFrameAnimation();
+        a.InsertKeyFrame(0.0f, v);
+        a.InsertKeyFrame(1.0f, v);
+        a.Duration(wf::TimeSpan{10000});
+        return a;
+    }
+
+    wuc::Vector3KeyFrameAnimation AtOnce3(wfn::float3 v) {
+        auto a = compositor.CreateVector3KeyFrameAnimation();
+        a.InsertKeyFrame(0.0f, v);
+        a.InsertKeyFrame(1.0f, v);
+        a.Duration(wf::TimeSpan{10000});
+        return a;
+    }
+
+    wuc::SpringVector2NaturalMotionAnimation Spring2(wfn::float2 to,
+                                                     int64_t period100ns) {
+        auto a = compositor.CreateSpringVector2Animation();
+        a.FinalValue(to);
+        a.DampingRatio(SPRING_DAMPING);
+        a.Period(wf::TimeSpan{period100ns});
+        return a;
+    }
+
+    wuc::SpringVector3NaturalMotionAnimation Spring3(wfn::float3 to,
+                                                     int64_t period100ns) {
+        auto a = compositor.CreateSpringVector3Animation();
+        a.FinalValue(to);
+        a.DampingRatio(SPRING_DAMPING);
+        a.Period(wf::TimeSpan{period100ns});
+        return a;
+    }
+
+    wuc::ScalarKeyFrameAnimation Fade(float to,
+                                      int64_t ms,
+                                      int64_t delayMs = 0) {
+        auto a = compositor.CreateScalarKeyFrameAnimation();
+        a.InsertKeyFrame(1.0f, to);
+        a.Duration(wf::TimeSpan{ms * 10000});
+        if (delayMs > 0) a.DelayTime(wf::TimeSpan{delayMs * 10000});
+        return a;
+    }
+
+    void StopAllNotchAnimations() {
+        island.StopAnimation(L"Size");
+        island.StopAnimation(L"Offset");
+        islandGeo.StopAnimation(L"Size");
+        islandGeo.StopAnimation(L"Offset");
+        islandGeo.StopAnimation(L"CornerRadius");
+        root.StopAnimation(L"Opacity");
+        root.StopAnimation(L"Scale");
+        iconVisual.StopAnimation(L"Offset");
+        iconVisual.StopAnimation(L"Opacity");
+        textVisual.StopAnimation(L"Opacity");
+        textVisual.StopAnimation(L"Offset");
+        closeVisual.StopAnimation(L"Opacity");
+    }
+
+    // Note: never use SetWindowRgn because 1-bit HRGN clipping creates
+    // jagged edges; instead we toggle WS_EX_TRANSPARENT dynamically against
+    // IsPointInVisibleNotch so Composition keeps 100% smooth anti-aliasing.
+    void UpdateTransparentHitState(bool allowInput) {
+        LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        bool isTrans = (ex & WS_EX_TRANSPARENT) != 0;
+        if (allowInput && isTrans) {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, ex & ~WS_EX_TRANSPARENT);
+        } else if (!allowInput && !isTrans) {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
+        }
+    }
+
+    void PollCursorHitState() {
+        if (phase != Phase::Expanded && phase != Phase::IosIconIn) {
+            KillTimer(hwnd, TIMER_CURSOR_POLL);
+            UpdateTransparentHitState(false);
+            return;
+        }
+        POINT pt{};
+        if (!GetCursorPos(&pt)) return;
+        ScreenToClient(hwnd, &pt);
+        bool inside = IsPointInVisibleNotch(pt.x, pt.y);
+        UpdateTransparentHitState(inside);
+        if (inside) {
+            OnMouseMove(pt.x, pt.y);
+        } else if (hovered) {
+            OnMouseLeave();
+        }
+    }
+
+    bool IsPointInVisibleNotch(int x, int y) const {
+        float pad = 2.0f * scale;
+        float left = 0.0f, top = curTopY - pad, right = 0.0f, bottom = 0.0f,
+              r = 0.0f;
+        if (phase == Phase::Expanded) {
+            left = curMarginX + curShPx - pad;
+            right = curMarginX + curTotalW - curShPx + pad;
+            bottom = curTopY + curTotalH + pad;
+            r = curRadiusPx;
+        } else if (phase == Phase::IosIconIn) {
+            left = curMarginX + (curTotalW - curPillW) * 0.5f + curShPx - pad;
+            right = left + (curPillW - 2.0f * curShPx) + 2.0f * pad;
+            bottom = curTopY + curPillH + pad;
+            r = std::min(curPillH * 0.5f, 24.0f * scale);
+        } else {
+            return false;
+        }
+
+        float fx = static_cast<float>(x);
+        float fy = static_cast<float>(y);
+        if (fx < left || fx >= right || fy < top || fy >= bottom) return false;
+
+        if (r > 0.5f) {
+            if (fx < left + r && fy >= bottom - r) {
+                float dx = (left + r) - fx;
+                float dy = fy - (bottom - r);
+                if (dx * dx + dy * dy > r * r) return false;
+            } else if (fx >= right - r && fy >= bottom - r) {
+                float dx = fx - (right - r);
+                float dy = fy - (bottom - r);
+                if (dx * dx + dy * dy > r * r) return false;
+            } else if (curFloating && fx < left + r && fy < top + r) {
+                float dx = (left + r) - fx;
+                float dy = (top + r) - fy;
+                if (dx * dx + dy * dy > r * r) return false;
+            } else if (curFloating && fx >= right - r && fy < top + r) {
+                float dx = fx - (right - r);
+                float dy = (top + r) - fy;
+                if (dx * dx + dy * dy > r * r) return false;
+            }
+        }
+        return true;
+    }
+
+    void MakeWindowInteractive(bool interactive) {
+        if (interactive) {
+            SetWindowPos(hwnd, HWND_TOPMOST, frameRect.left, frameRect.top,
+                         frameRect.right - frameRect.left,
+                         frameRect.bottom - frameRect.top,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+            SetTimer(hwnd, TIMER_CURSOR_POLL, 35, nullptr);
+            PollCursorHitState();
+        } else {
+            KillTimer(hwnd, TIMER_CURSOR_POLL);
+            UpdateTransparentHitState(false);
+        }
+    }
+
+    void ShowNotification(const NotificationItem& item) {
+        try {
+            currentItem = item;
+            bool wasHidden =
+                (phase == Phase::Hidden || phase == Phase::ClosingOut);
+            KillTimer(hwnd, TIMER_SETTLE_FALLBACK);
+            KillTimer(hwnd, TIMER_MORPH_EXPAND);
+            KillTimer(hwnd, TIMER_MORPH_HIDE);
+            KillTimer(hwnd, TIMER_EXPIRE);
+
+            auto s = GetSettingsCopy();
+            ApplyTheme();
+            ComputeMetricsAndPlacement(s);
+            UpdateShoulders(curShPx);
+
+            currentAmbientColor = ExtractAmbientColor(item);
+            DrawAmbientLayer(s);
+            DrawIconLayer(item);
+            DrawTextLayer(item, s);
+            DrawCloseLayer(false);
+            closeBtnHovered = false;
+
+            float closeX = curTotalW - curShPx - 30.0f * scale;
+            float closeY = (curTotalH - 22.0f * scale) * 0.5f;
+            closeVisual.Offset({closeX, closeY, 0.0f});
+            closeBtnDipRect = {
+                static_cast<LONG>(
+                    std::round(curMarginX + closeX - 6.0f * scale)),
+                static_cast<LONG>(std::round(curTopY + closeY - 6.0f * scale)),
+                static_cast<LONG>(
+                    std::round(curMarginX + closeX + 28.0f * scale)),
+                static_cast<LONG>(
+                    std::round(curTopY + closeY + 28.0f * scale))};
+
+            root.CenterPoint(
+                {curMarginX + curTotalW * 0.5f, curTopY, 0.0f});
+
+            if (s.animationStyle == AnimationStyle::IosDynamicIsland &&
+                wasHidden) {
+                phase = Phase::IosIconIn;
+                float pillOffX = curMarginX + (curTotalW - curPillW) * 0.5f;
+                float pillR = std::min(curPillH * 0.5f, 24.0f * scale);
+                float iconCenterX = (curPillW - curIconSizePx) * 0.5f;
+                float iconCenterY = (curPillH - curIconSizePx) * 0.5f;
+
+                // Keep exact curPillW & pillOffX from start to end so the icon
+                // drops 100% straight vertically without any horizontal drift.
+                float startW = curPillW;
+                float startOffX = pillOffX;
+                float startH = 14.0f * scale;
+                float startY = -curPillH - 8.0f * scale;
+                float startR = pillR;
+
+                StopAllNotchAnimations();
+
+                island.Size({startW, startH});
+                island.Offset({startOffX, startY, 0.0f});
+                islandGeo.Size(ClipSize(startW, startH, curShPx, startR));
+                islandGeo.Offset(ClipOffset(curShPx, startR));
+                islandGeo.CornerRadius({startR, startR});
+                root.Opacity(0.0f);
+                root.Scale({0.76f, 0.76f, 1.0f});
+
+                iconVisual.Offset({iconCenterX, iconCenterY, 0.0f});
+                iconVisual.Opacity(1.0f);
+                textVisual.Offset({curShPx + 74.0f * scale, 0.0f, 0.0f});
+                textVisual.Opacity(0.0f);
+                closeVisual.Opacity(0.0f);
+
+                island.StartAnimation(L"Size", AtOnce2({startW, startH}));
+                island.StartAnimation(L"Offset",
+                                      AtOnce3({startOffX, startY, 0.0f}));
+                islandGeo.StartAnimation(
+                    L"Size",
+                    AtOnce2(ClipSize(startW, startH, curShPx, startR)));
+                islandGeo.StartAnimation(
+                    L"Offset", AtOnce2(ClipOffset(curShPx, startR)));
+                islandGeo.StartAnimation(L"CornerRadius",
+                                         AtOnce2({startR, startR}));
+                root.StartAnimation(L"Scale", AtOnce3({0.76f, 0.76f, 1.0f}));
+                iconVisual.StartAnimation(
+                    L"Offset", AtOnce3({iconCenterX, iconCenterY, 0.0f}));
+
+                MakeWindowInteractive(true);
+
+                // Stage 1: compact rounded icon pill drops straight to curTopY
+                island.StartAnimation(
+                    L"Size",
+                    Spring2({curPillW, curPillH}, SPRING_PERIOD_ICON_100NS));
+                island.StartAnimation(
+                    L"Offset",
+                    Spring3({pillOffX, curTopY, 0.0f},
+                            SPRING_PERIOD_ICON_100NS));
+                islandGeo.StartAnimation(
+                    L"Size",
+                    Spring2(ClipSize(curPillW, curPillH, curShPx, pillR),
+                            SPRING_PERIOD_ICON_100NS));
+                islandGeo.StartAnimation(
+                    L"Offset",
+                    Spring2(ClipOffset(curShPx, pillR),
+                            SPRING_PERIOD_ICON_100NS));
+                islandGeo.StartAnimation(
+                    L"CornerRadius",
+                    Spring2({pillR, pillR}, SPRING_PERIOD_ICON_100NS));
+                root.StartAnimation(
+                    L"Scale",
+                    Spring3({1.0f, 1.0f, 1.0f}, SPRING_PERIOD_ICON_100NS));
+                root.StartAnimation(L"Opacity", Fade(1.0f, 240));
+
+                SetTimer(hwnd, TIMER_MORPH_EXPAND, 450, nullptr);
+            } else {
+                if (wasHidden) {
+                    float startW =
+                        std::min(curTotalW, 130.0f * scale + 2.0f * curShPx);
+                    float startOffX =
+                        curMarginX + (curTotalW - startW) * 0.5f;
+                    float startR = std::min(curRadiusPx, 14.0f * scale);
+                    float startH = 12.0f * scale;
+                    float startY = -startH;
+                    float iconX = curShPx + 12.0f * scale;
+                    float iconY = (curTotalH - curIconSizePx) * 0.5f;
+
+                    StopAllNotchAnimations();
+
+                    island.Size({startW, startH});
+                    island.Offset({startOffX, startY, 0.0f});
+                    islandGeo.Size(ClipSize(startW, startH, curShPx, startR));
+                    islandGeo.Offset(ClipOffset(curShPx, startR));
+                    islandGeo.CornerRadius({startR, startR});
+                    root.Opacity(0.0f);
+                    root.Scale({0.92f, 0.85f, 1.0f});
+                    iconVisual.Offset({iconX, iconY, 0.0f});
+
+                    island.StartAnimation(L"Size", AtOnce2({startW, startH}));
+                    island.StartAnimation(L"Offset",
+                                          AtOnce3({startOffX, startY, 0.0f}));
+                    islandGeo.StartAnimation(
+                        L"Size",
+                        AtOnce2(ClipSize(startW, startH, curShPx, startR)));
+                    islandGeo.StartAnimation(
+                        L"Offset", AtOnce2(ClipOffset(curShPx, startR)));
+                    islandGeo.StartAnimation(L"CornerRadius",
+                                             AtOnce2({startR, startR}));
+                    root.StartAnimation(L"Scale",
+                                        AtOnce3({0.92f, 0.85f, 1.0f}));
+                    iconVisual.StartAnimation(
+                        L"Offset", AtOnce3({iconX, iconY, 0.0f}));
+
+                    MakeWindowInteractive(true);
+                }
+
+                ExpandToFullCard(wasHidden);
+            }
+        } catch (const winrt::hresult_error& e) {
+            Wh_Log(L"ShowNotification WinRT error 0x%08X: %s",
+                   static_cast<unsigned>(e.code().value),
+                   e.message().c_str());
+        }
+    }
+
+    void ExpandToFullCard(bool fromHiddenOrPill) {
+        KillTimer(hwnd, TIMER_MORPH_EXPAND);
+        phase = Phase::Expanded;
+        auto s = GetSettingsCopy();
+
+        float iconX = curShPx + 12.0f * scale;
+        float iconY = (curTotalH - curIconSizePx) * 0.5f;
+        float textX = curShPx + 64.0f * scale;
+
+        if (!fromHiddenOrPill) {
+            textVisual.Opacity(0.0f);
+            textVisual.Offset({textX + 12.0f * scale, 0.0f, 0.0f});
+        } else {
+            textVisual.Offset({textX + 14.0f * scale, 0.0f, 0.0f});
+        }
+
+        island.StartAnimation(
+            L"Size",
+            Spring2({curTotalW, curTotalH}, SPRING_PERIOD_EXPAND_100NS));
+        island.StartAnimation(
+            L"Offset",
+            Spring3({curMarginX, curTopY, 0.0f}, SPRING_PERIOD_EXPAND_100NS));
+        islandGeo.StartAnimation(
+            L"Size",
+            Spring2(ClipSize(curTotalW, curTotalH, curShPx, curRadiusPx),
+                    SPRING_PERIOD_EXPAND_100NS));
+        islandGeo.StartAnimation(
+            L"Offset",
+            Spring2(ClipOffset(curShPx, curRadiusPx),
+                    SPRING_PERIOD_EXPAND_100NS));
+        islandGeo.StartAnimation(
+            L"CornerRadius",
+            Spring2({curRadiusPx, curRadiusPx}, SPRING_PERIOD_EXPAND_100NS));
+
+        iconVisual.StartAnimation(
+            L"Offset",
+            Spring3({iconX, iconY, 0.0f}, SPRING_PERIOD_EXPAND_100NS));
+        iconVisual.StartAnimation(L"Opacity", Fade(1.0f, 150));
+
+        textVisual.StartAnimation(
+            L"Offset",
+            Spring3({textX, 0.0f, 0.0f}, SPRING_PERIOD_EXPAND_100NS));
+        textVisual.StartAnimation(
+            L"Opacity", Fade(1.0f, 200, fromHiddenOrPill ? 45 : 0));
+
+        root.StartAnimation(
+            L"Scale",
+            Spring3({1.0f, 1.0f, 1.0f}, SPRING_PERIOD_EXPAND_100NS));
+        root.StartAnimation(L"Opacity", Fade(1.0f, 180));
+        closeVisual.StartAnimation(L"Opacity", Fade(hovered ? 1.0f : 0.0f, 150));
+
+        remainingMsOnPause = static_cast<uint64_t>(s.durationMs);
+        expireAtTick = GetTickCount64() + remainingMsOnPause;
+        if (!(hovered && s.pauseOnHover)) {
+            SetTimer(hwnd, TIMER_EXPIRE, static_cast<UINT>(s.durationMs),
+                     nullptr);
+        } else {
+            KillTimer(hwnd, TIMER_EXPIRE);
+        }
+        SetTimer(hwnd, TIMER_CURSOR_POLL, 35, nullptr);
+        PollCursorHitState();
+    }
+
+    void StartRetract() {
+        if (phase == Phase::Hidden || phase == Phase::ClosingOut ||
+            phase == Phase::IosRetractToIcon) {
+            return;
+        }
+        hovered = false;
+        KillTimer(hwnd, TIMER_EXPIRE);
+        KillTimer(hwnd, TIMER_MORPH_EXPAND);
+        MakeWindowInteractive(false);
+
+        auto s = GetSettingsCopy();
+        if (s.animationStyle == AnimationStyle::IosDynamicIsland &&
+            phase == Phase::Expanded) {
+            // Stage 1 of iOS retract: morph smoothly back into round icon pill
+            // and let it settle cleanly before tucking upward.
+            phase = Phase::IosRetractToIcon;
+            float pillOffX = curMarginX + (curTotalW - curPillW) * 0.5f;
+            float pillR = std::min(curPillH * 0.5f, 24.0f * scale);
+            float iconCenterX = (curPillW - curIconSizePx) * 0.5f;
+            float iconCenterY = (curPillH - curIconSizePx) * 0.5f;
+
+            closeVisual.StartAnimation(L"Opacity", Fade(0.0f, 100));
+            textVisual.StartAnimation(L"Opacity", Fade(0.0f, 130));
+            island.StartAnimation(
+                L"Size",
+                Spring2({curPillW, curPillH}, SPRING_PERIOD_ICON_100NS));
+            island.StartAnimation(
+                L"Offset",
+                Spring3({pillOffX, curTopY, 0.0f}, SPRING_PERIOD_ICON_100NS));
+            islandGeo.StartAnimation(
+                L"Size",
+                Spring2(ClipSize(curPillW, curPillH, curShPx, pillR),
+                        SPRING_PERIOD_ICON_100NS));
+            islandGeo.StartAnimation(
+                L"Offset",
+                Spring2(ClipOffset(curShPx, pillR), SPRING_PERIOD_ICON_100NS));
+            islandGeo.StartAnimation(
+                L"CornerRadius",
+                Spring2({pillR, pillR}, SPRING_PERIOD_ICON_100NS));
+            iconVisual.StartAnimation(
+                L"Offset", Spring3({iconCenterX, iconCenterY, 0.0f},
+                                   SPRING_PERIOD_ICON_100NS));
+
+            SetTimer(hwnd, TIMER_MORPH_HIDE, 480, nullptr);
+        } else {
+            CompleteRetractUpward();
+        }
+    }
+
+    void CompleteRetractUpward() {
+        KillTimer(hwnd, TIMER_MORPH_HIDE);
+        phase = Phase::ClosingOut;
+
+        // Lock width to curPillW and center X on curMarginX + (curTotalW - curPillW)/2
+        // so the icon travels 100% straight vertically upward with zero left/right drift.
+        float endW = curPillW;
+        float endOffX = curMarginX + (curTotalW - endW) * 0.5f;
+        float endH = curPillH;
+        float endR = std::min(curPillH * 0.5f, 24.0f * scale);
+        float endY = -endH - 10.0f * scale;
+        float iconCenterX = (endW - curIconSizePx) * 0.5f;
+        float iconCenterY = (endH - curIconSizePx) * 0.5f;
+
+        auto batch = compositor.CreateScopedBatch(
+            wuc::CompositionBatchTypes::Animation);
+        closeVisual.StartAnimation(L"Opacity", Fade(0.0f, 100));
+        textVisual.StartAnimation(L"Opacity", Fade(0.0f, 120));
+        iconVisual.StartAnimation(
+            L"Offset",
+            Spring3({iconCenterX, iconCenterY, 0.0f}, SPRING_PERIOD_CLOSE_100NS));
+        iconVisual.StartAnimation(L"Opacity", Fade(0.0f, 250, 170));
+        island.StartAnimation(
+            L"Size", Spring2({endW, endH}, SPRING_PERIOD_CLOSE_100NS));
+        island.StartAnimation(
+            L"Offset",
+            Spring3({endOffX, endY, 0.0f}, SPRING_PERIOD_CLOSE_100NS));
+        islandGeo.StartAnimation(
+            L"Size",
+            Spring2(ClipSize(endW, endH, curShPx, endR),
+                    SPRING_PERIOD_CLOSE_100NS));
+        islandGeo.StartAnimation(
+            L"Offset",
+            Spring2(ClipOffset(curShPx, endR), SPRING_PERIOD_CLOSE_100NS));
+        islandGeo.StartAnimation(
+            L"CornerRadius",
+            Spring2({endR, endR}, SPRING_PERIOD_CLOSE_100NS));
+        root.StartAnimation(
+            L"Scale",
+            Spring3({0.74f, 0.74f, 1.0f}, SPRING_PERIOD_CLOSE_100NS));
+        root.StartAnimation(L"Opacity", Fade(0.0f, 250, 230));
+        batch.End();
+
+        HWND targetHwnd = hwnd;
+        batch.Completed([targetHwnd](auto const&, auto const&) {
+            PostMessageW(targetHwnd, WM_APP_ANIM_DONE, 0, 0);
+        });
+        SetTimer(hwnd, TIMER_SETTLE_FALLBACK, 1400, nullptr);
+    }
+
+    void FinishHide() {
+        KillTimer(hwnd, TIMER_SETTLE_FALLBACK);
+        if (phase != Phase::ClosingOut) return;
+        phase = Phase::Hidden;
+        KillTimer(hwnd, TIMER_CURSOR_POLL);
+        UpdateTransparentHitState(false);
+        ShowWindow(hwnd, SW_HIDE);
+
+        if (!queue.empty()) {
+            auto next = std::move(queue.front());
+            queue.pop_front();
+            ShowNotification(next);
+        }
+    }
+
+    void OnNotifyMessage() {
+        std::deque<NotificationItem> incoming;
+        {
+            std::lock_guard<std::mutex> lock(g_queueMutex);
+            incoming.swap(g_pendingNotifications);
+        }
+        if (incoming.empty()) return;
+
+        for (auto& item : incoming) {
+            queue.push_back(std::move(item));
+        }
+
+        auto next = std::move(queue.front());
+        queue.pop_front();
+        ShowNotification(next);
+    }
+
+    void OnExpireTimer() {
+        KillTimer(hwnd, TIMER_EXPIRE);
+        if (!queue.empty()) {
+            auto next = std::move(queue.front());
+            queue.pop_front();
+            ShowNotification(next);
+        } else {
+            StartRetract();
+        }
+    }
+
+    void OnMouseMove(int x, int y) {
+        if (phase != Phase::Expanded && phase != Phase::IosIconIn) return;
+        if (!IsPointInVisibleNotch(x, y)) {
+            OnMouseLeave();
+            return;
+        }
+        if (!hovered) {
+            hovered = true;
+            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+            TrackMouseEvent(&tme);
+
+            if (phase == Phase::Expanded) {
+                closeVisual.StartAnimation(L"Opacity", Fade(1.0f, 140));
+            }
+            auto s = GetSettingsCopy();
+            if (s.pauseOnHover) {
+                uint64_t now = GetTickCount64();
+                remainingMsOnPause =
+                    (expireAtTick > now) ? (expireAtTick - now) : 800;
+                KillTimer(hwnd, TIMER_EXPIRE);
+            }
+        }
+        if (phase == Phase::Expanded) {
+            POINT pt{x, y};
+            bool overClose = PtInRect(&closeBtnDipRect, pt) != FALSE;
+            if (overClose != closeBtnHovered) {
+                closeBtnHovered = overClose;
+                DrawCloseLayer(overClose);
+            }
+        }
+    }
+
+    void OnMouseLeave() {
+        if (!hovered) return;
+        hovered = false;
+        if (closeBtnHovered) {
+            closeBtnHovered = false;
+            DrawCloseLayer(false);
+        }
+        if (phase == Phase::Expanded) {
+            closeVisual.StartAnimation(L"Opacity", Fade(0.0f, 140));
+        }
+        if (phase == Phase::Expanded || phase == Phase::IosIconIn) {
+            auto s = GetSettingsCopy();
+            if (s.pauseOnHover) {
+                UINT waitMs = static_cast<UINT>(
+                    std::clamp<uint64_t>(remainingMsOnPause, 700, 30000));
+                expireAtTick = GetTickCount64() + waitMs;
+                SetTimer(hwnd, TIMER_EXPIRE, waitMs, nullptr);
+            }
+        }
+    }
+
+    void DismissOrAdvance() {
+        if (!queue.empty()) {
+            auto next = std::move(queue.front());
+            queue.pop_front();
+            ShowNotification(next);
+        } else {
+            StartRetract();
+        }
+    }
+
+    void OnLeftClick(int x, int y) {
+        if (phase != Phase::Expanded && phase != Phase::IosIconIn) return;
+        if (!IsPointInVisibleNotch(x, y)) return;
+        POINT pt{x, y};
+        bool clickedClose =
+            (phase == Phase::Expanded && PtInRect(&closeBtnDipRect, pt));
+        auto s = GetSettingsCopy();
+        if (!clickedClose && s.clickAction == ClickAction::OpenApp) {
+            NotificationItem itemCopy = currentItem;
+            DismissOrAdvance();
+            ActivateNotificationTarget(itemCopy);
+        } else {
+            DismissOrAdvance();
+        }
+    }
+
+    void OnRightClick(int x, int y) {
+        if (phase != Phase::Expanded && phase != Phase::IosIconIn) return;
+        if (!IsPointInVisibleNotch(x, y)) return;
+        DismissOrAdvance();
+    }
+};
+
+NotchRenderer* g_renderer = nullptr;
+CustomSoundPlayer* g_soundPlayer = nullptr;
+
+LRESULT CALLBACK NotchWndProc(HWND hWnd,
+                              UINT msg,
+                              WPARAM wParam,
+                              LPARAM lParam) {
+    switch (msg) {
+        case WM_APP_NOTIFY:
+            if (g_renderer) g_renderer->OnNotifyMessage();
+            return 0;
+        case WM_APP_PLAY_SOUND:
+            if (g_soundPlayer) g_soundPlayer->PlayIfConfigured();
+            return 0;
+        case WM_APP_ANIM_DONE:
+            if (g_renderer) g_renderer->FinishHide();
+            return 0;
+        case WM_APP_SETTINGS:
+        case WM_SETTINGCHANGE:
+            if (g_renderer) {
+                g_renderer->ApplyTheme();
+                if (g_renderer->phase != NotchRenderer::Phase::Hidden) {
+                    auto curS = GetSettingsCopy();
+                    g_renderer->currentAmbientColor =
+                        g_renderer->ExtractAmbientColor(g_renderer->currentItem);
+                    g_renderer->DrawAmbientLayer(curS);
+                    g_renderer->DrawIconLayer(g_renderer->currentItem);
+                    g_renderer->DrawTextLayer(g_renderer->currentItem, curS);
+                    g_renderer->DrawCloseLayer(g_renderer->closeBtnHovered);
+                }
+            }
+            return 0;
+        case WM_TIMER:
+            if (g_renderer) {
+                if (wParam == TIMER_EXPIRE) g_renderer->OnExpireTimer();
+                if (wParam == TIMER_SETTLE_FALLBACK) g_renderer->FinishHide();
+                if (wParam == TIMER_MORPH_EXPAND &&
+                    g_renderer->phase == NotchRenderer::Phase::IosIconIn) {
+                    g_renderer->ExpandToFullCard(true);
+                }
+                if (wParam == TIMER_MORPH_HIDE &&
+                    g_renderer->phase ==
+                        NotchRenderer::Phase::IosRetractToIcon) {
+                    g_renderer->CompleteRetractUpward();
+                }
+                if (wParam == TIMER_CURSOR_POLL) {
+                    g_renderer->PollCursorHitState();
+                }
+            }
+            return 0;
+        case WM_MOUSEMOVE:
+            if (g_renderer) {
+                g_renderer->OnMouseMove(GET_X_LPARAM(lParam),
+                                        GET_Y_LPARAM(lParam));
+            }
+            return 0;
+        case WM_MOUSELEAVE:
+            if (g_renderer) g_renderer->OnMouseLeave();
+            return 0;
+        case WM_LBUTTONUP:
+            if (g_renderer) {
+                g_renderer->OnLeftClick(GET_X_LPARAM(lParam),
+                                        GET_Y_LPARAM(lParam));
+            }
+            return 0;
+        case WM_RBUTTONUP:
+            if (g_renderer) {
+                g_renderer->OnRightClick(GET_X_LPARAM(lParam),
+                                         GET_Y_LPARAM(lParam));
+            }
+            return 0;
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_DESTROY:
+            PostQuitMessage(0);
+            return 0;
+        default:
+            return DefWindowProcW(hWnd, msg, wParam, lParam);
+    }
+}
+
+struct DispatcherQueueOptionsCompat {
+    DWORD dwSize;
+    int threadType;
+    int apartmentType;
+};
+
+using CreateDispatcherQueueController_t =
+    HRESULT(WINAPI*)(DispatcherQueueOptionsCompat options,
+                     void** dispatcherQueueController);
+
+void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
+                                 DWORD,
+                                 HWND hwnd,
+                                 LONG idObject,
+                                 LONG idChild,
+                                 DWORD,
+                                 DWORD) {
+    if (!hwnd || idObject != OBJID_WINDOW || idChild != 0) return;
+    WCHAR cls[64]{};
+    if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls))) return;
+    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0) return;
+    WCHAR title[128]{};
+    GetWindowTextW(hwnd, title, ARRAYSIZE(title));
+    if (_wcsicmp(title, L"New notification") == 0) {
+        if (g_wakeEvent) SetEvent(g_wakeEvent);
+    }
+}
+
+DWORD WINAPI UiThreadProc(LPVOID) {
+    winrt::init_apartment(winrt::apartment_type::single_threaded);
+
+    HMODULE coreMsg = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+    void* dqController = nullptr;
+    if (coreMsg) {
+        auto createDQ = reinterpret_cast<CreateDispatcherQueueController_t>(
+            GetProcAddress(coreMsg, "CreateDispatcherQueueController"));
+        if (createDQ) {
+            DispatcherQueueOptionsCompat opts{
+                sizeof(DispatcherQueueOptionsCompat),
+                2 /* DQTYPE_THREAD_CURRENT */,
+                2 /* DQTAT_COM_STA */};
+            createDQ(opts, &dqController);
+        }
+    }
+
+    const wchar_t* clsName = L"NotifyEnhancedNotchWnd";
+    WNDCLASSEXW wc{sizeof(wc)};
+    wc.lpfnWndProc = NotchWndProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = clsName;
+    RegisterClassExW(&wc);
+
+    HWND hwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+            WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+        clsName, L"Notify Enhanced", WS_POPUP, 0, 0, 100, 100, nullptr,
+        nullptr, wc.hInstance, nullptr);
+
+    if (!hwnd) {
+        Wh_Log(L"Failed to create Notify Enhanced window");
+        if (coreMsg) FreeLibrary(coreMsg);
+        winrt::uninit_apartment();
+        return 0;
+    }
+
+    SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+    BOOL hostBackdropOn = TRUE;
+    DwmSetWindowAttribute(hwnd, 17 /* DWMWA_USE_HOSTBACKDROPBRUSH */,
+                          &hostBackdropOn, sizeof(hostBackdropOn));
+
+    auto renderer = new NotchRenderer();
+    bool initOk = false;
+    try {
+        initOk = renderer->InitDeviceAndVisuals(hwnd);
+    } catch (const winrt::hresult_error& e) {
+        Wh_Log(L"InitDeviceAndVisuals WinRT error 0x%08X: %s",
+               static_cast<unsigned>(e.code().value), e.message().c_str());
+    }
+    if (!initOk) {
+        Wh_Log(L"Failed to initialize Composition/Direct2D renderer");
+        delete renderer;
+        DestroyWindow(hwnd);
+        UnregisterClassW(clsName, wc.hInstance);
+        if (coreMsg) FreeLibrary(coreMsg);
+        winrt::uninit_apartment();
+        return 0;
+    }
+
+    auto soundPlayer = new CustomSoundPlayer();
+    g_soundPlayer = soundPlayer;
+    g_renderer = renderer;
+    g_notchHwnd.store(hwnd);
+    PostMessageW(hwnd, WM_APP_NOTIFY, 0, 0);
+
+    HWINEVENTHOOK winHook = SetWinEventHook(
+        EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+        ToastWinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+
+    MSG msg{};
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    if (winHook) UnhookWinEvent(winHook);
+
+    g_notchHwnd.store(nullptr);
+    g_renderer = nullptr;
+    g_soundPlayer = nullptr;
+    soundPlayer->Shutdown();
+    delete soundPlayer;
+    delete renderer;
+    UnregisterClassW(clsName, wc.hInstance);
+    if (dqController) {
+        reinterpret_cast<IUnknown*>(dqController)->Release();
+    }
+    if (coreMsg) FreeLibrary(coreMsg);
+    winrt::uninit_apartment();
+    return 0;
+}
+
+BOOL Init() {
+    SyncWindowsSoundSetting();
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!g_stopEvent || !g_wakeEvent) return FALSE;
+
+    g_uiThread = CreateThread(nullptr, 0, UiThreadProc, nullptr, 0, nullptr);
+    g_watcherThread =
+        CreateThread(nullptr, 0, WatcherThreadProc, nullptr, 0, nullptr);
+    return g_uiThread != nullptr && g_watcherThread != nullptr;
+}
+
+void Uninit() {
+    g_unloading.store(true);
+    RestoreWindowsSoundSettingOnUninit();
+    if (g_stopEvent) SetEvent(g_stopEvent);
+
+    if (HWND hwnd = g_notchHwnd.load()) {
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    }
+    if (g_watcherThread) {
+        WaitForSingleObject(g_watcherThread, 3000);
+        CloseHandle(g_watcherThread);
+        g_watcherThread = nullptr;
+    }
+    if (g_uiThread) {
+        WaitForSingleObject(g_uiThread, 3000);
+        CloseHandle(g_uiThread);
+        g_uiThread = nullptr;
+    }
+    if (g_wakeEvent) {
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = nullptr;
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
+}
+
+}  // namespace NotifyIsland
+
+// ===========================================================================
+// Windhawk Mod Entrypoints
+// ===========================================================================
+
+TargetProcess DetectTargetProcess() {
+    WCHAR path[MAX_PATH]{};
+    if (!GetModuleFileNameW(nullptr, path, ARRAYSIZE(path))) {
+        return TargetProcess::Other;
+    }
+    PCWSTR name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    if (_wcsicmp(name, L"explorer.exe") == 0) {
+        return TargetProcess::Explorer;
+    }
+    if (_wcsicmp(name, L"ShellExperienceHost.exe") == 0) {
+        return TargetProcess::ShellExperienceHost;
+    }
+    return TargetProcess::Other;
+}
+
+BOOL Wh_ModInit() {
+    Wh_Log(L"Notify Enhanced v1.0.0 init");
+    g_target = DetectTargetProcess();
+    LoadSettings();
+
+    switch (g_target) {
+        case TargetProcess::Explorer:
+            return NotifyIsland::Init();
+        case TargetProcess::ShellExperienceHost:
+            return ShellToastSuppressor::Init();
+        default:
+            return FALSE;
+    }
+}
+
+void Wh_ModUninit() {
+    Wh_Log(L"Notify Enhanced uninit");
+    if (g_target == TargetProcess::Explorer) {
+        NotifyIsland::Uninit();
+    } else if (g_target == TargetProcess::ShellExperienceHost) {
+        ShellToastSuppressor::RefreshTrackedToasts(true);
+    }
+}
+
+void Wh_ModSettingsChanged() {
+    Wh_Log(L"Notify Enhanced settings changed");
+    LoadSettings();
+    if (g_target == TargetProcess::ShellExperienceHost) {
+        ShellToastSuppressor::RefreshTrackedToasts();
+    } else if (g_target == TargetProcess::Explorer) {
+        NotifyIsland::SyncWindowsSoundSetting();
+        if (HWND hwnd = NotifyIsland::g_notchHwnd.load()) {
+            PostMessageW(hwnd, NotifyIsland::WM_APP_SETTINGS, 0, 0);
+        }
+    }
+}
