@@ -117,10 +117,6 @@ An ultra-lightweight, interactive macOS-style glass pill OSD for Windows 11 **Vo
 */
 // ==/WindhawkModSettings==
 
-#ifndef _WIN32_WINNT
-#define _WIN32_WINNT 0x0A00
-#endif
-
 #include <windhawk_utils.h>
 #include <windows.h>
 #include <windowsx.h>
@@ -201,6 +197,7 @@ static std::atomic<ULONGLONG> g_lastVolumeTick{0};
 static std::atomic<ULONGLONG> g_lastBrightnessTick{0};
 static std::atomic<int> g_lastKnownBrightness{-1};
 static std::atomic<DWORD> g_confirmatorTid{0};
+static std::atomic<HWND> g_nativeOsdHwnd{nullptr};
 static std::atomic<bool> g_osdActive{false};
 static std::atomic<bool> g_unloading{false};
 
@@ -334,7 +331,7 @@ static bool SetLaptopBrightness(int pct) {
 static bool IsHardwareConfirmatorThread(DWORD tid) {
     if (!tid) return false;
     DWORD cached = g_confirmatorTid.load();
-    if (cached != 0) return tid == cached;
+    if (cached != 0 && tid == cached) return true;
 
     HANDLE hThread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid);
     if (!hThread) return false;
@@ -372,7 +369,10 @@ static bool IsWin11HardwareOsd(HWND hWnd, int w, int h) {
     DWORD pid = 0;
     DWORD tid = GetWindowThreadProcessId(hWnd, &pid);
     if (pid != GetCurrentProcessId()) return false;
-    return IsHardwareConfirmatorThread(tid);
+    if (!IsHardwareConfirmatorThread(tid)) return false;
+
+    g_nativeOsdHwnd.store(hWnd);
+    return true;
 }
 
 // Suppresses the native OSD only when a confirmed volume or brightness change occurred;
@@ -686,6 +686,13 @@ static void TriggerOsd(OsdMode mode, float level, bool muted) {
         g_lastBrightnessTick.store(now);
     }
 
+    if (s.suppressStockOsd) {
+        HWND nativeHwnd = g_nativeOsdHwnd.load();
+        if (nativeHwnd && IsWindow(nativeHwnd) && IsWindowVisible(nativeHwnd)) {
+            ShowWindowAsync(nativeHwnd, SW_HIDE);
+        }
+    }
+
     AcquireSRWLockExclusive(&g_osdLock);
     g_mode = mode;
     g_targetLevel = std::clamp<float>(level, 0.0f, 1.0f);
@@ -791,7 +798,7 @@ static VolumeCallback* g_pVolCb = nullptr;
 
 static void RebindDefaultAudioEndpoint(bool refreshIfActive) {
     if (g_pVol) {
-        if (g_pVolCb) g_pVolCb->UnregisterControlChangeNotify(g_pVolCb);
+        if (g_pVolCb) g_pVol->UnregisterControlChangeNotify(g_pVolCb);
         g_pVol->Release();
         g_pVol = nullptr;
     }
@@ -800,7 +807,7 @@ static void RebindDefaultAudioEndpoint(bool refreshIfActive) {
     IMMDevice* pDev = nullptr;
     if (SUCCEEDED(g_pEnum->GetDefaultAudioEndpoint(eRender, eConsole, &pDev)) && pDev) {
         if (SUCCEEDED(pDev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&g_pVol))) && g_pVol) {
-            if (g_pVolCb) g_pVolCb->RegisterControlChangeNotify(g_pVolCb);
+            if (g_pVolCb) g_pVol->RegisterControlChangeNotify(g_pVolCb);
             if (refreshIfActive && g_osdActive.load()) {
                 AcquireSRWLockShared(&g_osdLock);
                 OsdMode m = g_mode;
@@ -1400,7 +1407,7 @@ static DWORD WINAPI UiThreadProc(LPVOID) {
         g_hwnd = nullptr;
     }
     if (g_pVol) {
-        if (g_pVolCb) g_pVolCb->UnregisterControlChangeNotify(g_pVolCb);
+        if (g_pVolCb) g_pVol->UnregisterControlChangeNotify(g_pVolCb);
         g_pVol->Release();
         g_pVol = nullptr;
     }
