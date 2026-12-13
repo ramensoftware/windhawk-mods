@@ -3088,44 +3088,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/380e3914cae8d18419fb796b96682ef555f702b7/mods/win10vd-in-win11vd.wh.cpp"
       }
     },
-    "win7-style-task-manager-restorer": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797033841786,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797033841786,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "babamohammed",
-        "compilerOptions": "-lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32 -lole32 -lgdi32 -lcomctl32",
-        "description": "This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11",
-        "exclude": [
-          "winlogon.exe"
-        ],
-        "github": "https://github.com/babamohammed2022",
-        "include": [
-          "explorer.exe",
-          "launchtm.exe",
-          "cmd.exe",
-          "powershell.exe",
-          "taskmgr.exe"
-        ],
-        "name": "Windows 7 Task Manager Restorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8620",
-      "source": {
-        "sha256": "3a54c57fdc475392bcfb1d710ea546ee08802cbe1912144766922d2594941dc7",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/fea8c743bd62a8e702b09d793c081dbaa8bc6cce/mods/win7-style-task-manager-restorer.wh.cpp"
-      }
-    },
     "windows-11-lock-screen-styler": {
       "details": {
         "defaultSorting": 8,

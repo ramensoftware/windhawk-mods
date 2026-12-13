@@ -2,12 +2,96 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-12T13:04:27.000Z</updated>
+    <updated>2026-12-13T12:05:11.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 7 Task Manager Restorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/win7-style-task-manager-restorer#dba5085ad2463db13aadfd12316b5b47c37d74db</id>
+        <link href="https://windhawk.net/mods/win7-style-task-manager-restorer"/>
+        <updated>2026-12-13T12:05:11.000Z</updated>
+        <content type="html"><![CDATA[<p>This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
+symbol server, verifies its SHA-256 and generates the language files (<code>.mui</code>).
+No system file is modified.</p>
+<p>The mod has been tested on Windows 10 21H2, Windows Server 2022,
+Windows 11 24H2 and Windows Server 2025.</p>
+<h3>Windows 10 21H2</h3>
+<p><img src="https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-10-21h2.png" alt="Classic Task Manager on Windows 10 21H2"></p>
+<h3>Windows Server 2022</h3>
+<p><img src="https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2022/taskmgr-launchtm.png" alt="Classic Task Manager on Windows Server 2022"></p>
+<h3>Windows Server 2025</h3>
+<p><img src="https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2025/taskmgr-launchtm.png" alt="Classic Task Manager on Windows Server 2025"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Languages:</strong> English, Italian, Spanish, French, Portuguese, German, Polish,
+Russian, Ukrainian and Simplified Chinese. Translation coverage varies by
+language; some text may appear in English or the system language.</li>
+<li><strong>Emergency hotkey:</strong> Ctrl+Alt+Shift+T (configurable) closes classic Task
+Manager instances and opens the system Task Manager.</li>
+<li><strong>Windows XP style:</strong> optionally hides the Services tab.</li>
+<li><strong>Launch interception:</strong> handles Task Manager requests made by Explorer,
+the Windows Task Manager launcher (<code>LaunchTM.exe</code>), Command Prompt and
+Windows PowerShell. Keyboard-shortcut coverage depends on the Windows
+launch path and whether Windhawk loads the mod into the relevant process.</li>
+</ul>
+<h2>Downloads and fallback</h2>
+<ul>
+<li>The executable is downloaded from <code>msdl.microsoft.com</code> and cached in a
+private per-user folder inside Windhawk mod storage. Language resources are generated
+locally. Download is automatic; there is no setting to disable it.
+If private storage cannot be validated, Windows keeps its system Task Manager.</li>
+<li>Launch hooks never download files. Missing or invalid resources use the
+system Task Manager. Failed preparation is cached per host process until
+mod reload or completion of background setup.</li>
+<li>Download and preparation run in Explorer's background worker, with one retry
+after five seconds if setup fails. Waiting between attempts is cancellable
+during unload. After both attempts fail, reload the mod to retry setup.</li>
+<li>A failed classic launch falls back to the system Task Manager. Cancelling
+a UAC prompt does not trigger another launch.</li>
+<li>Prepared executables are revalidated before redirection; cached preparation
+does not bypass source SHA-256 or compatibility-copy checks.</li>
+</ul>
+<h2>Diagnostics</h2>
+<p>Enable Windhawk logging to inspect resource preparation and Task Manager launches.</p>
+<ul>
+<li><code>[Taskmgr][LAUNCH]</code> records the requesting host process and PID, launch API,
+selected executable, decision and result. Command-line arguments are not logged.</li>
+<li><code>classic-process-created</code> confirms that CreateProcess reported success and
+includes the child PID when available. It does not prove UI initialization.</li>
+<li><code>classic-request-accepted</code> means ShellExecute accepted the request; it does
+not by itself confirm that the classic process initialized successfully.</li>
+<li><code>[Taskmgr][INSTANCE] kind=mod-classic</code> is emitted when the mod initializes
+inside its own classic Task Manager executable, with its PID and full path.
+This is the confirmation that the mod's executable actually started, not
+just that a launch request was accepted. It does not prove the UI is ready.</li>
+<li><code>kind=non-mod-taskmgr</code> identifies a Task Manager executable outside the mod's
+two supported executable paths. No interface hooks are installed there.</li>
+<li><code>system-fallback</code>, <code>system-request-accepted</code>, <code>system-process-created</code>,
+launch failures and cancellation are logged separately. A fallback uses
+the system executable, whose interface depends on the Windows version.</li>
+<li>Instance confirmation requires Windhawk to load this mod into <code>taskmgr.exe</code>.
+Its absence alone is not proof of a failed launch.</li>
+</ul>
+<h2>Compatibility</h2>
+<ul>
+<li>Compatibility and shortcut routing vary by Windows build and Windhawk setup.
+Linux/Wine testbench results are not a substitute for Windows runtime testing.</li>
+<li>If <code>GetTempPath2W</code> is unavailable, a private compatibility copy is created.
+The original downloaded executable is kept unchanged; the patched copy's
+digital signature is no longer valid.</li>
+<li>Translated menu captions have access keys and retain the original accelerator
+table. Visual layout, access-key conflicts and keyboard navigation should be
+checked on the target Windows installation.</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Peek Desktop 1.1]]></title>
         <id>https://windhawk.net/mods/peek-desktop#048dbbe0279cd75af8a0b85f37cf01442035278a</id>
@@ -979,37 +1063,6 @@ taskbar auto-hide turned on.</p>
         <author>
             <name>MightyPotato22</name>
             <uri>https://github.com/MightyPotato22</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Lock Pinned Buttons 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskbar-lock-pinned#7d4ae239767ba251c6c20c9699e7e91d4f83be88</id>
-        <link href="https://windhawk.net/mods/taskbar-lock-pinned"/>
-        <updated>2026-12-07T11:01:04.000Z</updated>
-        <content type="html"><![CDATA[<h1>Taskbar Lock Pinned Buttons</h1>
-<p>Prevents pinned taskbar buttons from being rearranged, and keeps the other
-buttons from being moved in front of them.</p>
-<ul>
-<li>Pinned buttons can't be moved, by dragging or with Alt+Shift+arrow keys.</li>
-<li>Other buttons can be rearranged among themselves, and moved past a pinned
-button toward the end of the taskbar, but not in front of a pinned button.</li>
-<li>An app pinned by dragging it to the taskbar is placed where it's dropped.</li>
-</ul>
-<p>To rearrange the pinned buttons, disable the mod temporarily.</p>
-<p>An app pinned while other apps are running can get its button after theirs,
-for example when it's pinned from the Start menu or from its own taskbar
-button. Unpinning a running app leaves its button among the pinned ones. In
-both cases, drag the buttons of the apps that aren't pinned to the end of the
-taskbar to keep the pinned buttons together.</p>
-<p>A secondary taskbar that doesn't show the pinned apps (&quot;Show my taskbar apps
-on&quot; set to one of the &quot;taskbar where window is open&quot; options) has no pinned
-buttons to keep in place, so its buttons can be rearranged freely.</p>
-<p>Only the Windows 11 taskbar is supported.</p>
-<p>Co-authored by <strong>m417z</strong></p>
-]]></content>
-        <author>
-            <name>grable</name>
-            <uri>https://github.com/grable0</uri>
         </author>
     </entry>
 </feed>

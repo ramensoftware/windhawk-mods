@@ -26728,6 +26728,40 @@
         "version": "1.0.0"
       }
     },
+    "win7-style-task-manager-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797163511000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797163511000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "babamohammed",
+        "compilerOptions": "-lbcrypt -lshlwapi -lshell32 -luser32 -ladvapi32 -lole32 -lgdi32 -lcomctl32",
+        "description": "This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11",
+        "exclude": [
+          "winlogon.exe"
+        ],
+        "github": "https://github.com/babamohammed2022",
+        "include": [
+          "explorer.exe",
+          "launchtm.exe",
+          "cmd.exe",
+          "powershell.exe",
+          "taskmgr.exe"
+        ],
+        "name": "Windows 7 Task Manager Restorer",
+        "version": "1.0.0"
+      }
+    },
     "win7-style-uac-dim": {
       "details": {
         "defaultSorting": 27104,
