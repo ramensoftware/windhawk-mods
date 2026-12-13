@@ -1093,38 +1093,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/bf0810bdeda793f19e29b7cd6a4c61cfc13d6efe/mods/explorer-font-size-changer.wh.cpp"
       }
     },
-    "explorer-media-resolution-columns": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1797091988523,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797091988523,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Alchimistje",
-        "compilerOptions": "-lole32 -loleaut32 -lpropsys -lshlwapi -luuid",
-        "description": "Adds \"Resolution\" and \"Aspect ratio\" columns to File Explorer's details view for videos and images, optionally added automatically to media folders",
-        "github": "https://github.com/Alchimistje",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Resolution and aspect ratio columns in Explorer",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8201",
-      "source": {
-        "sha256": "69f9f57a226f6b4608f24e4e15b2cca2203adcf157d763a7a5aa254506482d01",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ed42060943acd666902ab48be66729e0a22dd303/mods/explorer-media-resolution-columns.wh.cpp"
-      }
-    },
     "explorer-mouse-actions-plus": {
       "details": {
         "defaultSorting": 0,

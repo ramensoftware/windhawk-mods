@@ -8037,6 +8037,34 @@
         "version": "1.1"
       }
     },
+    "explorer-media-resolution-columns": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797174003000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797174003000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Alchimistje",
+        "compilerOptions": "-lole32 -loleaut32 -lpropsys -lshlwapi -luuid",
+        "description": "Adds \"Resolution\" and \"Aspect ratio\" columns to File Explorer's details view for videos and images, optionally added automatically to media folders",
+        "github": "https://github.com/Alchimistje",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Resolution and aspect ratio columns in Explorer",
+        "version": "1.0.0"
+      }
+    },
     "explorer-name-windows": {
       "details": {
         "defaultSorting": 6930,
@@ -14227,7 +14255,7 @@
         "ratingUsers": 40,
         "reviews": 0,
         "trendingSorting": 4.453611905839016,
-        "updated": 1796320919000,
+        "updated": 1797174008000,
         "users": 452
       },
       "metadata": {
@@ -14241,7 +14269,7 @@
           "explorer.exe"
         ],
         "name": "Nimbus Menu",
-        "version": "2.1.0"
+        "version": "2.2.0"
       }
     },
     "no-click-touchpad-tap-and-hold": {

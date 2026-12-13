@@ -1,3 +1,18 @@
+## 2.2.0 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/09d7ec67b6978d409913fd58d201d57e3a60d956/mods/nimbus-menu.wh.cpp))
+
+* Clock panel: a timer of any length (typed or with − and +), a stopwatch and Pomodoro with its own focus and break, always the same height; up to three time zones. The dock's clock shows what's left, and the panel says when it ends.
+* Dock: progress on app icons (ITaskbarList3 progress, yellow when paused, red on an error); the app's thumbnail buttons in window previews (play/pause, next), with their pictures; the preview peeks at the window like the taskbar (thumbnails and dock stay in front, the × ends the peek) and shows minimized windows; folders and the Recycle Bin on the dock; change an app's icon.
+* Screen corners: resting the mouse in a corner opens Start, the control center, Task view or the desktop. Never in games or full screen.
+* Quick notices above the dock: charger, Caps Lock, headphones, keyboard language, USB drive (Open and Eject). "Copy code" on notifications with a verification code.
+* Control center: keep awake (30 min, 2 h, until turned off); Game, Work and Call scenes that set do not disturb, power and sound output at once and put them back. "Happening now" item for a running timer or download.
+* Shelf: "Copied", the latest texts of Windows' clipboard history (off by default). Tray icons: "All" shows every one at once.
+* Volume: right-click for Sound settings, Volume mixer, Sound (classic) and Mute.
+* Apps opened from the dock and Start are started by Explorer (IShellDispatch2::ShellExecute on the desktop's view), so they aren't children of the Windhawk process; Explorer is 64-bit, which also fixes paths on Windhawk 1.x (32-bit). Apps that update into "app-<version>" folders (Discord, Slack) start through their launcher, so "Run as administrator" set in Properties applies.
+* BatteryHub: levels come from the message BatteryHub's own device windows get; older versions are still read from its tray icons. Nimbus doesn't run it or include its code.
+* Start search leads to the Settings app's pages; "Classic Windows panels" brings back Control Panel's. A quick click on a pinned app no longer becomes a drag.
+* Guided setup: two questions for 2.2 (screen corners, quick notices); "Only what's new" asks only what came after the last round finished. What's new for 2.2.
+* Fixes on Windhawk 1.x: shortcuts such as Access's open, pinned Store apps show their icon. Windows 10: Nimbus' icons show; programs with only a small icon aren't tiny on the dock.
+
 ## 2.1.0 ([Dec 3, 2026](https://github.com/ramensoftware/windhawk-mods/blob/52c51d6c5816ace35a836a5cc8abdc4c457ce0ef/mods/nimbus-menu.wh.cpp))
 
 * Settings redone around the monitors. Each setting that can differ per monitor has `All ① ② ③` in its row: click a number to give that monitor its own value right below it, click again (or "Same as All") to undo. A mini-map of the monitors with Identify sits at the top of those pages, and hovering a monitor's number shows it big on that monitor. Status items, tray icons and the Start button use the same check grid: All, one cell per dock, Center, Start.

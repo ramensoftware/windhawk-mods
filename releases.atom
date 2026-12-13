@@ -2,12 +2,89 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-13T14:03:18.000Z</updated>
+    <updated>2026-12-13T15:00:03.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Resolution and aspect ratio columns in Explorer 1.0.0]]></title>
+        <id>https://windhawk.net/mods/explorer-media-resolution-columns#1122322a9546af054f2aae789eb39a17222d5929</id>
+        <link href="https://windhawk.net/mods/explorer-media-resolution-columns"/>
+        <updated>2026-12-13T15:00:03.000Z</updated>
+        <content type="html"><![CDATA[<h1>Resolution and aspect ratio columns in Explorer</h1>
+<p>Adds two columns to File Explorer's details view:</p>
+<ul>
+<li><strong>Resolution</strong> – for example <code>3840 × 2160</code>, <code>1080 × 1920</code>, <code>6000 × 4000</code></li>
+<li><strong>Aspect ratio</strong> – for example <code>16:9</code>, <code>2.39:1</code>, <code>9:16</code>, <code>4:5</code>, <code>1.43:1</code></li>
+</ul>
+<p><img src="https://i.imgur.com/nNX4if4.png" alt="Resolution and Aspect ratio columns in Explorer"></p>
+<h2>How to use</h2>
+<ol>
+<li>Enable the mod.</li>
+<li>Open a folder in <strong>Details</strong> view (Ctrl+Shift+6).</li>
+<li>Right-click a column header, click <strong>More...</strong> and tick <strong>Resolution</strong>
+and/or <strong>Aspect ratio</strong>.</li>
+</ol>
+<p>Or let the mod add them to video and photo folders for you (see below).</p>
+<h2>Where the values come from</h2>
+<p>The mod only uses metadata Windows already provides: frame width and height
+for videos, and image width and height for pictures. Files Windows can't read
+(for example ProRes MOV, MXF, BRAW or R3D without extra codecs) show an empty
+cell. Installing a codec / property handler pack makes more formats work.</p>
+<p>The aspect ratio is based on the stored pixel dimensions, so <strong>anamorphic</strong>
+footage shows the squeezed (storage) ratio, not the display ratio.</p>
+<h2>Aspect ratio names</h2>
+<p>The ratio is width ÷ height, so it doesn't depend on the resolution: 1280×720,
+1920×1080, 2560×1440 and 3840×2160 are all <code>16:9</code>. Ratios within 1% of a
+common ratio get its name (<code>1:1</code>, <code>5:4</code>, <code>4:3</code>, <code>3:2</code>, <code>16:10</code>, <code>16:9</code>,
+<code>1.85:1</code>, <code>17:9</code>, <code>2:1</code>), and anything from 2.33 to 2.40 shows as <code>2.39:1</code>.
+Portrait files show the flipped name (<code>9:16</code>, <code>4:5</code>, ...). Other ratios show
+as a decimal, for example <code>1.43:1</code> or <code>1:1.43</code>.</p>
+<h2>Showing the columns automatically</h2>
+<p>Off by default. With <strong>Add the columns to video and photo folders
+automatically</strong> on, the mod checks each folder you open. If at least half of
+its files are videos or images, Resolution and Aspect ratio are added to the
+folder's columns a moment after it opens, just as if you had ticked them under
+<strong>More...</strong>. This works for any folder, whatever folder type Windows picked for
+it (also <em>General items</em>). If the folder contains videos, Windows' own
+<strong>Length</strong> column is added too (setting: <strong>Also add Length in folders with
+videos</strong>).</p>
+<p>The columns are added to a folder only once. If you remove them, they stay
+removed for that folder. Folders keep their view mode and column widths: if a
+folder opens in icon view, switch to Details (Ctrl+Shift+6) to see the
+columns.</p>
+<p>Explorer saves these columns with the folder's view, like any column you add
+yourself. After you disable the mod, Resolution and Aspect ratio disappear
+from those folders when they're next opened, but <strong>Length stays</strong> (it's a
+Windows column). Remove it by hand, or reset the folder views (Folder Options &gt;
+View &gt; <strong>Reset Folders</strong> resets all folders).</p>
+<h2>Speed and network shares</h2>
+<p>Values are read in the background and appear a moment after the folder opens,
+so showing the columns never makes Explorer wait. Each file is read once and
+remembered until it changes.</p>
+<p>On network shares, reading metadata can be slow, so sorting by these columns
+never reads files: it uses the values loaded so far, and files that haven't
+loaded yet sort to the end. Showing or sorting a column in a network folder
+starts loading every image and video in that folder in the background, so
+sorting again a little later gives the complete order. On local drives,
+sorting is always complete: values that haven't loaded yet are read first, so
+the first sort of a large folder on a slow drive can take a moment.</p>
+<h2>Limitations</h2>
+<ul>
+<li>The columns are meant for regular file system folders (local drives and
+network shares). In Libraries, search results or the Gallery they may be
+listed under <strong>More...</strong>, but may not show values.</li>
+<li>Images wider or taller than 65,535 pixels show an aspect ratio but no
+resolution.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Alchimistje</name>
+            <uri>https://github.com/Alchimistje</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Glide Smooth Scrolling 1.0.0]]></title>
         <id>https://windhawk.net/mods/glide-smooth-scrolling#f308ae52939d8bc270f73632aba32ca93e4d4ef3</id>
@@ -1148,43 +1225,6 @@ make sure it finishes syncing, or keep another backup elsewhere.</p>
         <author>
             <name>EvZem</name>
             <uri>https://github.com/EvZem1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Fix Task Manager Startup App Names 1.0.0]]></title>
-        <id>https://windhawk.net/mods/taskmgr-startup-names#1964e45081d92b84e3917814435bca44f14b1133</id>
-        <link href="https://windhawk.net/mods/taskmgr-startup-names"/>
-        <updated>2026-12-07T11:01:17.000Z</updated>
-        <content type="html"><![CDATA[<h1>Fix Task Manager Startup App Names</h1>
-<p><img src="https://i.imgur.com/ussiZw7.png" alt="Before and After"></p>
-<p>Fixes a bug in Windows 11 (e.g., 26H2) Task Manager where non-Store (Win32) apps
-on the <strong>Startup apps</strong> page initially show raw <code>.exe</code> filenames (such as
-<code>OneDrive.exe</code>, <code>msedge.exe</code>, <code>steam.exe</code>) and an empty <strong>Publisher</strong> column on
-a cold launch, even though the files contain valid version metadata and
-<strong>Settings &gt; Apps &gt; Startup</strong> displays them properly.</p>
-<h2>Cause &amp; How This Mod Fixes It</h2>
-<p>Inside <code>WdcStartupMonitor::SetFileData</code>, <code>Taskmgr.exe</code> kicks off an asynchronous
-<code>FileInfoDataSource::LoadData</code> call and immediately invokes <code>GetData</code> without
-waiting for completion. On a cold cache, <code>GetData</code> returns <code>ERROR_NOT_FOUND</code>
-(<code>0x80070490</code>), falling back to the raw <code>.exe</code> filename, and
-<code>WdcStartupMonitor::DoEnumeration</code> never refreshes the name/publisher fields
-after the background read finishes.</p>
-<p>This mod hooks <code>WdcStartupMonitor::SetFileData</code> and
-<code>IAsyncDataProvider&lt;wstring, FileInfoDataUnit&gt;::GetData</code>. When <code>GetData</code> returns
-<code>ERROR_NOT_FOUND</code> while inside <code>SetFileData</code>, it briefly waits (in 5 ms steps,
-capped at 250 ms per item and 2000 ms per load) for the background read to
-complete so real app names and publishers appear immediately on the first load,
-without touching the registry or triggering a delayed UI refresh.</p>
-<p><em>Note: This mod requires symbols for <code>Taskmgr.exe</code>, which Windhawk downloads
-automatically on the first launch after installation.</em></p>
-<hr>
-<h1>修复任务管理器启动应用名称与发布者</h1>
-<p>修复 Windows 11（如 26H2）任务管理器首次打开**“启动应用”<strong>页时，非微软商店（Win32）程序全部显示为原始 <code>.exe</code> 文件名（如 <code>OneDrive.exe</code>、<code>msedge.exe</code>、<code>steam.exe</code>）且</strong>发布者**一栏空白的 Bug。</p>
-<p>本 Mod 在 <code>WdcStartupMonitor::SetFileData</code> 读取文件版本信息时短暂等待后台异步加载完成，使启动页首次打开即可直接显示正确的程序名称和发布者，无需延迟刷新，也不修改任何注册表。</p>
-]]></content>
-        <author>
-            <name>poohpiggy</name>
-            <uri>https://github.com/poohpiggy</uri>
         </author>
     </entry>
 </feed>
