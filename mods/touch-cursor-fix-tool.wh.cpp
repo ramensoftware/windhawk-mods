@@ -109,10 +109,10 @@ static HWND            g_hwnd;
 static HHOOK           g_mouseHook;
 static HWINEVENTHOOK   g_winHook;
 
-// --- cursor history (written by the mouse hook) ---
-static POINT             g_hp[HIST];
-static DWORD             g_ht[HIST];
-static volatile unsigned g_hidx;
+// The worker thread owns the history and runs the low-level mouse hook.
+static POINT    g_hp[HIST];
+static DWORD    g_ht[HIST];
+static unsigned g_hidx;
 
 // --- touch monitors (from GetPointerDevices), stored as inflated RECTs so the
 // --- seam column can never be misclassified as "home" ---
