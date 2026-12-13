@@ -1408,7 +1408,9 @@ HWND HandOutReadyWindow(CREATESTRUCTW cs, DWORD band, bool& refused) {
     if (!window) return nullptr;
 
     // As user32 creates a window: Windows' procedure gets WM_NCCREATE, which
-    // also sets the title, then WM_CREATE.
+    // also sets the title, then WM_CREATE. This is not a subclass: the window
+    // gets Windows' own procedure, so no mod code runs in it (a
+    // WindhawkUtils subclass would add some).
     const WNDPROC procedure = windowsClass.lpfnWndProc;
     SetWindowLongPtrW(window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(procedure));
     cs.lpszClass = kSwipeWindowClass;
@@ -1477,6 +1479,7 @@ bool TakeBackReadyWindow(HWND window) {
     CallWindowProcW(procedure, window, WM_DESTROY, 0, 0);
     CallWindowProcW(procedure, window, WM_NCDESTROY, 0, 0);
     SetWindowLongPtrW(window, 0, 0);
+    // Back to its class's procedure, DefWindowProcW.
     SetWindowLongPtrW(window, GWLP_WNDPROC, GetClassLongPtrW(window, GCLP_WNDPROC));
     return true;
 }
