@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              win7-desktop-widgets
 // @name            Windows 7 Desktop Widgets
-// @description     Authentic Windows 7 Clock, Calendar, CPU Meter & Sticky Notes desktop gadgets. Features 8 classic vector clock skins, expandable calendar, real-time dual CPU/RAM meters, offline Sticky Notes, Always on Top, magnetic snapping, and multi-monitor DPI support.
-// @description:ru  Аутентичные виджеты Часов, Календаря, Индикатора ЦП и Записок из Windows 7. 8 векторных скинов часов, раскрывающийся календарь, мониторинг ЦП/памяти, оффлайн-стикеры, режим «Поверх всех окон», магнитное прилипание и поддержка нескольких мониторов.
+// @description     Authentic Windows 7 Clock, Calendar, CPU Meter & Sticky Notes desktop gadgets. Features 8 vector clock skins, expandable calendar, dual CPU/RAM meters, offline Sticky Notes, Always on Top, magnetic snapping, and DPI support.
+// @description:ru  Аутентичные виджеты Часов, Календаря, Индикатора ЦП и Записок из Windows 7. 8 векторных скинов часов, раскрывающийся календарь, индикатор ЦП/памяти, оффлайн-записки, «Поверх всех окон», прилипание и поддержка DPI.
 // @version         1.2.0
 // @author          dekvas
 // @github          https://github.com/dekvas
@@ -419,7 +419,6 @@ StickyNote g_notes[kMaxStickyNotes];
 // Inline Sticky Note editor state
 HWND g_noteEditorHost = nullptr;
 HWND g_noteEditCtrl = nullptr;
-WNDPROC g_origNoteEditProc = nullptr;
 HFONT g_noteEditFont = nullptr;
 HBRUSH g_noteEditBgBrush = nullptr;
 COLORREF g_noteEditBgColor = RGB(252, 247, 165);
@@ -4399,6 +4398,9 @@ void RenderAllStickyNotes() {
     }
 }
 
+LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
+                                      UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
+
 void CloseStickyNoteEditor(bool saveChanges) {
     int idx = g_editingNoteIdx;
     if (idx < 0) return;
@@ -4428,10 +4430,9 @@ void CloseStickyNoteEditor(bool saveChanges) {
         SaveStateToStorage();
     }
 
-    if (g_noteEditCtrl && IsWindow(g_noteEditCtrl) && g_origNoteEditProc) {
-        SetWindowLongPtrW(g_noteEditCtrl, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_origNoteEditProc));
+    if (g_noteEditCtrl && IsWindow(g_noteEditCtrl)) {
+        RemoveWindowSubclass(g_noteEditCtrl, NoteEditSubclassProc, 1);
     }
-    g_origNoteEditProc = nullptr;
     g_noteEditCtrl = nullptr;
 
     if (g_noteEditorHost && IsWindow(g_noteEditorHost)) {
@@ -4455,7 +4456,10 @@ void CloseStickyNoteEditor(bool saveChanges) {
     }
 }
 
-LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
+                                      UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
+    (void)uIdSubclass;
+    (void)dwRefData;
     if (msg == WM_KEYDOWN) {
         if (wParam == VK_ESCAPE) {
             CloseStickyNoteEditor(true);
@@ -4473,8 +4477,10 @@ LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             SendMessageW(hwnd, EM_LINESCROLL, 0, -notches * 3);
         }
         return 0;
+    } else if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, NoteEditSubclassProc, 1);
     }
-    return CallWindowProcW(g_origNoteEditProc, hwnd, msg, wParam, lParam);
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
 
 LRESULT CALLBACK NoteEditorHostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -4588,8 +4594,7 @@ void OpenStickyNoteEditor(int idx) {
     }
     SetWindowTextW(g_noteEditCtrl, crlf.c_str());
 
-    g_origNoteEditProc = reinterpret_cast<WNDPROC>(
-        SetWindowLongPtrW(g_noteEditCtrl, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(NoteEditSubclassProc)));
+    SetWindowSubclass(g_noteEditCtrl, NoteEditSubclassProc, 1, 0);
 
     ShowWindow(g_noteEditorHost, SW_SHOW);
     SetForegroundWindow(g_noteEditorHost);
