@@ -30,7 +30,7 @@ A Linux-like (GNOME / KDE / XFCE) **"Always on Top"** toggle integrated directly
 - **Works on both Windows 10 & Windows 11** (light mode & dark mode, 32-bit & 64-bit apps).
 - **Works on normal and maximized windows** across classic Win32 apps, File Explorer, Notepad, Windows Terminal, Chrome/Edge/Brave, Electron/VS Code, and UWP frames.
 - **Zero background polling or overlays:** Uses lightweight native Win32 menu hooks and cleanly removes its menu entry when the mod is disabled.
-- **TGIsland compatibility:** If [TGIsland](https://github.com/ramensoftware/windhawk-mods/pull/8684) (`Windhawk.TGIslandHud`, when installed) is visible and topmost on the same monitor as a window pinned by this mod, it stays above that pinned window asynchronously without affecting any other topmost windows. If TGIsland is hidden (Desktop-only mode) or not installed, nothing happens.
+- **TGIsland compatibility:** If [TGIsland](https://github.com/ramensoftware/windhawk-mods/pull/8448) (`Windhawk.TGIslandHud`, when installed) is visible and topmost on the same monitor as a window pinned by this mod, it stays above that pinned window asynchronously without affecting any other topmost windows. If TGIsland is hidden (Desktop-only mode) or not installed, nothing happens.
 - **Customizable:** Change the menu label or where **"Always on Top"** appears in the menu via Mod Settings.
 
 > **Note:** Windows running as Administrator can only be pinned from their own title bar menu when Windhawk is installed normally (service mode), or from the taskbar if Windhawk/Explorer permissions match.
@@ -69,7 +69,6 @@ namespace {
 constexpr UINT kCmdAlwaysOnTop = 0xEFA0;
 constexpr ULONG_PTR kAlwaysOnTopTag = 0x4C414F54;  // 'LAOT'
 constexpr ULONG_PTR kSeparatorTag = 0x4C414F53;    // 'LAOS'
-constexpr wchar_t kPinnedByUsProp[] = L"Windhawk_AlwaysOnTopForWindows_Pinned";
 
 enum class MenuPosition {
     BelowMaximize,
@@ -92,6 +91,9 @@ Settings g_settings;
 
 SRWLOCK g_menusLock = SRWLOCK_INIT;
 std::vector<TrackedMenu> g_trackedMenus;
+
+SRWLOCK g_pinnedLock = SRWLOCK_INIT;
+std::vector<HWND> g_pinnedWindows;
 
 thread_local int g_trackPopupDepth = 0;
 
@@ -401,20 +403,48 @@ void EnsureSystemMenuItem(HWND hWnd, HMENU hMenu) {
     RecordTrackedMenu(hWnd, hMenu);
 }
 
-void RemoveAllInjectedMenuItems(bool clearPinnedProps) {
+void TrackPinnedWindow(HWND hWnd, bool pinned) {
+    AcquireSRWLockExclusive(&g_pinnedLock);
+    g_pinnedWindows.erase(
+        std::remove_if(g_pinnedWindows.begin(), g_pinnedWindows.end(),
+                       [hWnd](HWND w) { return w == hWnd || !IsWindow(w); }),
+        g_pinnedWindows.end());
+    if (pinned && IsWindow(hWnd)) {
+        g_pinnedWindows.push_back(hWnd);
+    }
+    ReleaseSRWLockExclusive(&g_pinnedLock);
+}
+
+bool IsPinnedByUs(HWND hWnd) {
+    if (!hWnd) {
+        return false;
+    }
+    bool found = false;
+    AcquireSRWLockShared(&g_pinnedLock);
+    for (HWND w : g_pinnedWindows) {
+        if (w == hWnd) {
+            found = true;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&g_pinnedLock);
+    return found;
+}
+
+void ClearPinnedWindows() {
+    AcquireSRWLockExclusive(&g_pinnedLock);
+    g_pinnedWindows.clear();
+    ReleaseSRWLockExclusive(&g_pinnedLock);
+}
+
+void RemoveAllInjectedMenuItems() {
     std::vector<TrackedMenu> snapshot;
     AcquireSRWLockExclusive(&g_menusLock);
     snapshot.swap(g_trackedMenus);
     ReleaseSRWLockExclusive(&g_menusLock);
 
     for (const auto& entry : snapshot) {
-        if (!IsWindow(entry.hwnd)) {
-            continue;
-        }
-        if (clearPinnedProps) {
-            RemovePropW(entry.hwnd, kPinnedByUsProp);
-        }
-        if (!IsMenu(entry.hMenu)) {
+        if (!IsWindow(entry.hwnd) || !IsMenu(entry.hMenu)) {
             continue;
         }
         int pos = FindOurMenuItemPos(entry.hMenu);
@@ -512,9 +542,9 @@ bool ToggleAlwaysOnTop(HWND hWnd) {
     }
 
     if (currentlyTopmost) {
-        RemovePropW(hWnd, kPinnedByUsProp);
+        TrackPinnedWindow(hWnd, false);
     } else {
-        SetPropW(hWnd, kPinnedByUsProp, reinterpret_cast<HANDLE>(1));
+        TrackPinnedWindow(hWnd, true);
         KeepTgIslandAbovePinnedWindow(hWnd);
     }
 
@@ -552,12 +582,15 @@ bool HandleSystemMenuMessage(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
             *outResult = 0;
             return true;
         }
+    } else if (uMsg == WM_NCDESTROY && !(GetWindowLongPtrW(hWnd, GWL_STYLE) & WS_CHILD)) {
+        TrackPinnedWindow(hWnd, false);
+        UntrackWindow(hWnd);
     } else if ((uMsg == WM_WINDOWPOSCHANGED && lParam &&
                 !(reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_NOZORDER)) ||
                (uMsg == WM_ACTIVATE && LOWORD(wParam) != WA_INACTIVE) ||
                (uMsg == WM_NCACTIVATE && wParam == TRUE)) {
         if ((GetWindowLongPtrW(hWnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 &&
-            GetPropW(hWnd, kPinnedByUsProp) != nullptr &&
+            IsPinnedByUs(hWnd) &&
             IsEligibleWindow(hWnd)) {
             KeepTgIslandAbovePinnedWindow(hWnd);
         }
@@ -721,10 +754,11 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModUninit() {
-    RemoveAllInjectedMenuItems(true);
+    RemoveAllInjectedMenuItems();
+    ClearPinnedWindows();
 }
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
-    RemoveAllInjectedMenuItems(false);
+    RemoveAllInjectedMenuItems();
 }
