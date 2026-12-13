@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.8.0
+// @version         1.8.1
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @include         PBIDesktop.exe
@@ -14,7 +14,7 @@
 /*
 # Skins & Tools for Power BI
 
-[![Visit analyticendeavors.com](https://img.shields.io/badge/Visit-analyticendeavors.com-00bac0?style=for-the-badge)](https://analyticendeavors.com/?utm_source=pbi-skins-tools&utm_medium=windhawk-readme&utm_campaign=readme-cta)
+[![Visit analyticendeavors.com](https://raw.githubusercontent.com/ae-reid-havens/skins-tools-for-power-bi/main/media/visit-analyticendeavors-v1.png)](https://analyticendeavors.com/?utm_source=pbi-skins-tools&utm_medium=windhawk-readme&utm_campaign=readme-cta)
 
 **Made by Analytic Endeavors.** We're Microsoft MVPs who help teams get more from Power BI and
 Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
