@@ -5,7 +5,7 @@
 // @version         1.0.0
 // @author          Sreejith S H
 // @github          https://github.com/DR-WRITES-ALOT
-// @include         explorer.exe
+// @include         windhawk.exe
 // @compilerOptions -ldwmapi -ld2d1 -lwindowscodecs -lshlwapi -lole32 -luuid -lgdi32 -luser32 -lshell32
 // ==/WindhawkMod==
 
@@ -14,6 +14,8 @@
 # YASB Wallpaper Gallery
 
 Browse and switch Windows 11 desktop wallpapers with a keyboard shortcut or the system tray. The gallery displays up to three tilted thumbnails. A circular reveal animates the wallpaper change when enabled.
+
+![Live demo of the swatch and circular reveal](https://raw.githubusercontent.com/DR-WRITES-ALOT/yasb-wallpaper-gallery/main/yasb-wallpaper-gallery-demo.gif)
 
 ## Getting started
 
@@ -25,7 +27,7 @@ You can change the shortcut, thumbnail size, corner radius, and circular reveal 
 
 The mod saves only your wallpaper selection through the Windows wallpaper settings when you choose an image. Windows keeps that wallpaper when you disable or uninstall the mod.
 
-The gallery is inspired by YASB's wallpaper widget and works without installing YASB, a replacement taskbar, or a dock. It provides a standalone keyboard and tray workflow for changing wallpaper while keeping the stock Windows taskbar.
+The gallery is inspired by YASB's wallpaper widget and works without installing YASB. [Fast Wallpaper Switcher](https://windhawk.net/mods/fast-wallpaper-switcher) separates its picker from its direct next/previous shortcuts. [Simple Wallpaper Switcher](https://windhawk.net/mods/simple-wallpaper-switcher) also provides separate picker and next-wallpaper commands. This gallery uses one repeatable shortcut for browsing with visual feedback and applies the highlighted wallpaper automatically when you pause. Change the shortcut if another wallpaper mod already uses it. It provides a standalone keyboard and tray workflow for changing wallpaper while keeping the stock Windows taskbar.
 */
 // ==/WindhawkModReadme==
 
@@ -80,19 +82,13 @@ The gallery is inspired by YASB's wallpaper widget and works without installing 
 #include <thread>
 #include <atomic>
 #include <mutex>
+#include <condition_variable>
+#include <future>
+#include <optional>
 #include <algorithm>
 #include <cmath>
 #include <cwctype>
 
-#pragma comment(lib, "dwmapi.lib")
-#pragma comment(lib, "d2d1.lib")
-#pragma comment(lib, "windowscodecs.lib")
-#pragma comment(lib, "shlwapi.lib")
-#pragma comment(lib, "ole32.lib")
-#pragma comment(lib, "uuid.lib")
-#pragma comment(lib, "gdi32.lib")
-#pragma comment(lib, "user32.lib")
-#pragma comment(lib, "shell32.lib")
 
 template <typename T>
 inline void SafeRelease(T** ppT) {
@@ -165,11 +161,19 @@ static constexpr float kSlideDistanceDip = 14.0f;
 
 static ModSettings g_settings;
 static std::mutex g_settingsMutex;
-static std::mutex g_wallpaperApplyMutex;
-static std::thread g_workerThread;
-static std::atomic<DWORD> g_workerThreadId{0};
+struct WallpaperRequest {
+    std::wstring path;
+    UINT transitionId;
+    int screenW;
+    int screenH;
+};
+[[clang::no_destroy]] static std::mutex g_applyMutex;
+[[clang::no_destroy]] static std::condition_variable g_applyChanged;
+[[clang::no_destroy]] static std::optional<WallpaperRequest> g_pendingWallpaper;
+[[clang::no_destroy]] static std::optional<std::thread> g_applyThread;
+[[clang::no_destroy]] static std::optional<std::thread> g_workerThread;
 static std::atomic<HWND> g_messageHwnd{nullptr};
-static std::atomic<bool> g_running{false};
+static bool g_applyStopping = true;
 static std::atomic<UINT> g_latestTransitionId{0};
 
 struct GalleryState {
@@ -434,7 +438,10 @@ static void ScanWallpaperDirectory() {
         return;
     }
 
-    for (const auto& entry : std::filesystem::directory_iterator(dirPath, std::filesystem::directory_options::skip_permission_denied, ec)) {
+    std::filesystem::directory_iterator entryIt(
+        dirPath, std::filesystem::directory_options::skip_permission_denied, ec);
+    for (; !ec && entryIt != std::filesystem::directory_iterator(); entryIt.increment(ec)) {
+        const auto& entry = *entryIt;
         if (ec) break;
         std::error_code fileEc;
         if (!entry.is_regular_file(fileEc) || fileEc) continue;
@@ -606,37 +613,59 @@ static void BeginCloseGalleryWindow() {
     }
 }
 
-static void SetWallpaperAsync(std::wstring path, UINT transitionId, int screenW, int screenH) {
-    std::thread([p = std::move(path), transitionId, screenW, screenH]() {
-        IWICBitmap* decoded = nullptr;
-        if (transitionId != 0 && screenW > 0 && screenH > 0) {
-            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            IWICImagingFactory* wic = nullptr;
-            if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) && wic) {
-                decoded = DecodeCroppedWicBitmap(wic, p, static_cast<UINT>(screenW), static_cast<UINT>(screenH));
-                SafeRelease(&wic);
-            }
-            CoUninitialize();
-        }
-
-        bool applied = false;
+static void WallpaperApplyThreadProc() {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWICImagingFactory* wic = nullptr;
+    if (SUCCEEDED(com)) {
+        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                         IID_PPV_ARGS(&wic));
+    }
+    for (;;) {
+        WallpaperRequest request;
         {
-            std::lock_guard<std::mutex> lock(g_wallpaperApplyMutex);
-            if (transitionId == 0 || transitionId == g_latestTransitionId.load()) {
-                SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, const_cast<wchar_t*>(p.c_str()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-                applied = true;
-            }
+            std::unique_lock lock(g_applyMutex);
+            g_applyChanged.wait(lock, [] { return g_applyStopping || g_pendingWallpaper; });
+            if (g_applyStopping) break;
+            request = std::move(*g_pendingWallpaper);
+            g_pendingWallpaper.reset();
         }
 
-        HWND msgHwnd = g_messageHwnd.load();
-        if (applied && msgHwnd && transitionId != 0) {
-            if (!PostMessageW(msgHwnd, WM_WALLPAPER_APPLIED, static_cast<WPARAM>(transitionId), reinterpret_cast<LPARAM>(decoded))) {
-                SafeRelease(&decoded);
-            }
-        } else {
-            SafeRelease(&decoded);
+        IWICBitmap* decoded = nullptr;
+        if (wic && request.transitionId && request.screenW > 0 && request.screenH > 0) {
+            decoded = DecodeCroppedWicBitmap(wic, request.path, request.screenW, request.screenH);
         }
-    }).detach();
+
+        bool stillCurrent;
+        {
+            std::lock_guard lock(g_applyMutex);
+            stillCurrent = !g_applyStopping && !g_pendingWallpaper;
+        }
+        if (stillCurrent && (!request.transitionId ||
+                             request.transitionId == g_latestTransitionId.load())) {
+            const BOOL applied = SystemParametersInfoW(
+                SPI_SETDESKWALLPAPER, 0, request.path.data(),
+                SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+            HWND hwnd = g_messageHwnd.load();
+            if (!applied) SafeRelease(&decoded);
+            if (hwnd && request.transitionId &&
+                PostMessageW(hwnd, WM_WALLPAPER_APPLIED, request.transitionId,
+                             reinterpret_cast<LPARAM>(decoded))) {
+                decoded = nullptr;
+            }
+        }
+        SafeRelease(&decoded);
+    }
+    SafeRelease(&wic);
+    if (SUCCEEDED(com)) CoUninitialize();
+}
+
+static void SetWallpaperAsync(std::wstring path, UINT transitionId, int screenW, int screenH) {
+    {
+        std::lock_guard lock(g_applyMutex);
+        if (g_applyStopping) return;
+        g_pendingWallpaper = WallpaperRequest{std::move(path), transitionId, screenW, screenH};
+    }
+    g_applyChanged.notify_one();
 }
 
 static LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1493,32 +1522,16 @@ static LRESULT CALLBACK MessageWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
             return 0;
         }
 
-        case WM_MOD_QUIT: {
-            g_state.closeAfterTransition = false;
-            CleanupTransition();
-            FinishHideGalleryWindow();
-            DiscardDeviceResources();
-            if (g_state.hotkeyRegistered) {
-                UnregisterHotKey(hwnd, ID_HOTKEY);
-                g_state.hotkeyRegistered = false;
-            }
-            RemoveTrayIcon(hwnd);
-            if (g_state.hwndGallery) {
-                DestroyWindow(g_state.hwndGallery);
-                g_state.hwndGallery = nullptr;
-            }
-            DestroyWindow(hwnd);
+        case WM_MOD_QUIT:
             PostQuitMessage(0);
             return 0;
-        }
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-static void WorkerThreadProc() {
+static void WorkerThreadProc(std::promise<bool> started) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-    g_workerThreadId.store(GetCurrentThreadId());
     g_state.hInstance = GetModuleHandleW(nullptr);
 
     D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &g_state.d2dFactory);
@@ -1563,13 +1576,18 @@ static void WorkerThreadProc() {
         WS_POPUP, 0, 0, 100, 100,
         nullptr, nullptr, g_state.hInstance, nullptr);
 
-    RegisterTrayIcon(g_state.hwndMessage);
-    RegisterOrUpdateHotkey(g_state.hwndMessage);
+    const bool initialized = g_state.hwndMessage && g_state.hwndGallery &&
+                             g_state.d2dFactory && g_state.wicFactory;
+    if (initialized) {
+        RegisterTrayIcon(g_state.hwndMessage);
+        RegisterOrUpdateHotkey(g_state.hwndMessage);
+    }
+    started.set_value(initialized);
 
-    UINT retryTimer = SetTimer(nullptr, 0, 3000, nullptr);
+    UINT_PTR retryTimer = initialized ? SetTimer(nullptr, 0, 3000, nullptr) : 0;
 
     MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    while (initialized && GetMessageW(&msg, nullptr, 0, 0) > 0) {
         if (msg.hwnd == nullptr && msg.message == WM_TIMER && msg.wParam == retryTimer) {
             if (!g_state.trayRegistered && g_state.hwndMessage) {
                 RegisterTrayIcon(g_state.hwndMessage);
@@ -1587,9 +1605,31 @@ static void WorkerThreadProc() {
         KillTimer(nullptr, retryTimer);
     }
 
+    g_messageHwnd.store(nullptr);
     g_state.closeAfterTransition = false;
     CleanupTransition();
+    FinishHideGalleryWindow();
     DiscardDeviceResources();
+    if (g_state.hwndMessage) {
+        if (g_state.hotkeyRegistered) {
+            UnregisterHotKey(g_state.hwndMessage, ID_HOTKEY);
+            g_state.hotkeyRegistered = false;
+        }
+        RemoveTrayIcon(g_state.hwndMessage);
+        while (PeekMessageW(&msg, g_state.hwndMessage, WM_WALLPAPER_APPLIED,
+                            WM_WALLPAPER_APPLIED, PM_REMOVE)) {
+            auto* bitmap = reinterpret_cast<IWICBitmap*>(msg.lParam);
+            SafeRelease(&bitmap);
+        }
+    }
+    if (g_state.hwndGallery) {
+        DestroyWindow(g_state.hwndGallery);
+        g_state.hwndGallery = nullptr;
+    }
+    if (g_state.hwndMessage) {
+        DestroyWindow(g_state.hwndMessage);
+        g_state.hwndMessage = nullptr;
+    }
     g_state.items.clear();
     g_state.items.shrink_to_fit();
 
@@ -1608,17 +1648,28 @@ static void WorkerThreadProc() {
     CoUninitialize();
 }
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     {
-        std::lock_guard<std::mutex> lock(g_settingsMutex);
+        std::lock_guard lock(g_settingsMutex);
         g_settings = ReadSettingsFromWindhawk();
     }
-    g_running.store(true);
-    g_workerThread = std::thread(WorkerThreadProc);
+    std::promise<bool> started;
+    auto ready = started.get_future();
+    g_workerThread.emplace(WorkerThreadProc, std::move(started));
+    if (!ready.get()) {
+        g_workerThread->join();
+        g_workerThread.reset();
+        return FALSE;
+    }
+    {
+        std::lock_guard lock(g_applyMutex);
+        g_applyStopping = false;
+    }
+    g_applyThread.emplace(WallpaperApplyThreadProc);
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
         g_settings = ReadSettingsFromWindhawk();
@@ -1629,20 +1680,198 @@ void Wh_ModSettingsChanged() {
     }
 }
 
-void Wh_ModUninit() {
-    g_running.store(false);
-    HWND hwnd = g_messageHwnd.load();
-    if (hwnd) {
+void WhTool_ModUninit() {
+    {
+        std::lock_guard lock(g_applyMutex);
+        g_applyStopping = true;
+        g_pendingWallpaper.reset();
+    }
+    g_applyChanged.notify_one();
+    g_applyThread->join();
+    g_applyThread.reset();
+
+    if (HWND hwnd = g_messageHwnd.load()) {
         PostMessageW(hwnd, WM_MOD_QUIT, 0, 0);
-    } else {
-        DWORD tid = g_workerThreadId.load();
-        if (tid != 0) {
-            PostThreadMessageW(tid, WM_QUIT, 0, 0);
+    }
+    g_workerThread->join();
+    g_workerThread.reset();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
         }
     }
-    if (g_workerThread.joinable()) {
-        g_workerThread.join();
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
     }
-    g_messageHwnd.store(nullptr);
-    g_workerThreadId.store(0);
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
