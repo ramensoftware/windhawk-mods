@@ -1,6 +1,6 @@
 // ==WindhawkMod==
-// @id              snipping-tool-60fps
-// @name            Snipping Tool 60 FPS
+// @id              snipping-tool-recording-fps
+// @name            Snipping Tool Recording Frame Rate
 // @description     Set Snipping Tool's recording frame rate (60 FPS by default)
 // @version         0.2.0
 // @author          HeyOkay
@@ -12,25 +12,30 @@
 
 // ==WindhawkModReadme==
 /*
-# Snipping Tool 60 FPS
+# Snipping Tool Recording Frame Rate
 
 Sets the frame rate of new MP4 encoding profiles created directly by Snipping
 Tool. The default is 60 FPS. Change **Target frame rate** in the mod's settings
-to an integer from 30 to 120. Higher values are capped at 120 FPS. Values below 30 use 60 FPS.
+to an integer from 30 to 120. Out-of-range values are limited to the nearest
+end of this range.
 Enable **Match monitor refresh rate** to use the current refresh rate of the
-monitor under the pointer when a new profile is created. The refresh rate is
+monitor under the pointer. The profile and capture session each query the
+monitor separately. Keep the pointer on the intended display until recording
+starts to avoid using two different rates. The refresh rate is
 rounded to the nearest integer and capped at 120 FPS. If the display query
 fails, the manual FPS value is used.
 
 Above 60 FPS the mod also shortens the minimum update interval of new Windows
 Graphics Capture sessions when supported by Windows. This allows more frames
-to reach the recorder. Older systems without `GraphicsCaptureSession.MinUpdateInterval`
-keep their original capture cadence. The encoder can repeat frames when capture
-or rendering is slower than the requested rate.
+to reach the recorder. Windhawk may download public symbols for GraphicsCapture.dll
+during initialization. If the symbol or GraphicsCaptureSession.MinUpdateInterval
+is unavailable, the MP4 setting still applies and Windows retains its original
+capture cadence. The encoder can repeat frames when capture or rendering is
+slower than the requested rate.
 
 The caller must belong to the process's main executable. Calls made by other
-DLLs are left unchanged. This check distinguishes calling modules, not recording
-from editing: MP4 export profiles created directly by the app are also affected.
+DLLs are left unchanged. MP4 exports created directly by the app may also
+use the selected frame rate.
 
 Settings apply to new profiles and sessions without restarting Snipping Tool. An ongoing
 recording keeps its original profile. Existing recordings and saved videos
@@ -38,8 +43,8 @@ are not modified in place.
 Disable the mod to restore the original behavior for subsequent operations.
 
 Compatibility depends on the app using this public CreateMp4 path. An app update
-that changes its encoding path may require adaptation. Targets x64 and ARM64;
-on-device testing has been performed on x64 only. Capture performance depends
+that changes its encoding path may require adaptation. Targets x64 and ARM64.
+On-device testing has been performed on x64 only. Capture performance depends
 on display updates, the selected area, hardware, and encoder throughput.
 
 Diagnostics use Windhawk's optional logging. No custom log files are created.
@@ -52,24 +57,26 @@ Diagnostics use Windhawk's optional logging. No custom log files are created.
   $name: Target frame rate
   $name:ru-RU: Частота кадров
   $description: >-
-    Integer from 30 to 120 FPS. Higher values use 120. Values below 30 use 60.
+    Integer from 30 to 120 FPS. Lower values use 30 and higher values use 120.
     Applies to new recordings and other new app-owned MP4 profiles.
     An ongoing recording is not changed.
   $description:ru-RU: >-
-    От 30 до 120 FPS. Значения выше 120 ограничиваются до 120, ниже 30 заменяются на 60.
+    От 30 до 120 FPS. Значения ниже 30 заменяются на 30, выше 120 — на 120.
     Применяется к новым записям и другим новым профилям MP4 приложения.
     Текущая запись не меняется.
 - matchMonitorRefreshRate: false
   $name: Match monitor refresh rate
   $name:ru-RU: Использовать частоту обновления монитора
   $description: >-
-    Use the current refresh rate of the monitor under the pointer when a new
-    profile is created, rounded to the nearest integer FPS. Limited to 120 FPS.
-    Falls back to the manual FPS if the query fails.
+    Use the refresh rate of the monitor under the pointer, rounded to the
+    nearest integer and capped at 120 FPS. The profile and capture session
+    check separately. Keep the pointer on the intended monitor until recording
+    starts. If detection fails, the manual FPS value is used.
   $description:ru-RU: >-
-    Использовать текущую герцовку монитора под указателем при создании нового
-    профиля с округлением до целого FPS. Максимум 120 FPS. При ошибке
-    определения частоты используется ручное значение FPS.
+    Использовать частоту обновления монитора под указателем с округлением
+    до целого FPS. Максимум 120 FPS. Профиль и сеанс захвата определяют
+    частоту отдельно. До начала записи держите указатель на нужном мониторе.
+    Если определить частоту не удастся, используется ручное значение FPS.
 */
 // ==/WindhawkModSettings==
 
@@ -85,7 +92,6 @@ Diagnostics use Windhawk's optional logging. No custom log files are created.
 
 namespace {
 using namespace winrt::Windows::Graphics::Capture;
-using winrt::Windows::Graphics::SizeInt32;
 using winrt::Windows::Media::MediaProperties::MediaEncodingProfile;
 using winrt::Windows::Media::MediaProperties::IMediaEncodingProfileStatics;
 
@@ -96,23 +102,18 @@ constexpr uint32_t kManualFpsMask = kMatchMonitor - 1;
 std::atomic<uint32_t> g_settings{kDefaultFps};
 HMODULE g_appModule{};
 HMODULE g_factoryModule{};
-HMODULE g_poolModules[2]{};
 HMODULE g_sessionModule{};
-SRWLOCK g_hookLock = SRWLOCK_INIT;
-bool g_unloading = false;
 
 // IInspectable's six slots, followed by CreateM4a, CreateMp3, CreateWma, CreateMp4.
 constexpr size_t kCreateMp4Slot = 9;
 using CreateMp4 = int32_t(WINAPI*)(void*, int32_t, void**) noexcept;
 CreateMp4 g_createMp4{};
-using CreatePool = int32_t(WINAPI*)(void*, void*, int32_t, int32_t, SizeInt32, void**) noexcept;
 using CreateSession = int32_t(WINAPI*)(void*, void*, void**) noexcept;
-CreatePool g_createPool{}, g_createFreePool{};
 CreateSession g_createSession{};
 
 void LoadSettings() {
     const int value = Wh_GetIntSetting(L"fps");
-    const uint32_t fps = value < 30 ? kDefaultFps : (std::min)(uint32_t(value), kMaxFps);
+    const uint32_t fps = std::clamp(value, 30, static_cast<int>(kMaxFps));
     const bool matchMonitor = Wh_GetIntSetting(L"matchMonitorRefreshRate") != 0;
     g_settings.store(fps | (matchMonitor ? kMatchMonitor : 0), std::memory_order_relaxed);
     Wh_Log(L"Target frame rate=%u (configured=%d), match monitor=%d", fps, value, matchMonitor);
@@ -217,38 +218,6 @@ int32_t WINAPI CreateSessionHook(void* self, void* item, void** result) noexcept
     return hr;
 }
 
-// CreateCaptureSession is an instance method. Resolve it from the first real
-// pool, avoiding a D3D device allocation and GPU initialization at app startup.
-void ObservePool(void* pool) noexcept {
-    AcquireSRWLockExclusive(&g_hookLock);
-    if (!g_unloading && !g_createSession) {
-        // IDirect3D11CaptureFramePool: IInspectable, Recreate, TryGetNextFrame,
-        // add_FrameArrived, remove_FrameArrived, CreateCaptureSession.
-        auto method = reinterpret_cast<CreateSession>((*reinterpret_cast<void***>(pool))[10]);
-        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                               reinterpret_cast<PCWSTR>(method), &g_sessionModule)) {
-            if (!WindhawkUtils::SetFunctionHook(method, CreateSessionHook, &g_createSession)) {
-                FreeLibrary(g_sessionModule);
-                g_sessionModule = nullptr;
-                Wh_Log(L"Cannot hook CreateCaptureSession");
-            } else if (!Wh_ApplyHookOperations()) {
-                Wh_Log(L"Cannot apply CreateCaptureSession hook");
-            }
-        }
-    }
-    ReleaseSRWLockExclusive(&g_hookLock);
-}
-
-template<CreatePool& original>
-int32_t WINAPI CreatePoolHook(void* self, void* device, int32_t format, int32_t buffers,
-                              SizeInt32 size, void** result) noexcept {
-    const int32_t hr = original(self, device, format, buffers, size, result);
-    if (SUCCEEDED(hr) && result && *result && CalledByApp(__builtin_return_address(0))) {
-        ObservePool(*result);
-    }
-    return hr;
-}
-
 int32_t WINAPI CreateMp4Hook(void* self, int32_t quality, void** result) noexcept {
     void* caller = __builtin_return_address(0);
     const bool fromApp = CalledByApp(caller);
@@ -307,23 +276,37 @@ int32_t WINAPI CreateMp4Hook(void* self, int32_t quality, void** result) noexcep
     return hr;
 }
 
-template<typename Interface, CreatePool& original>
-void HookPoolFactory(HMODULE& module) noexcept {
+// Hook the WinRT ABI entry point, not the implementation's C++ overload.
+// A missing symbol only disables the capture interval adjustment.
+void HookCaptureSession() noexcept {
+    g_sessionModule = LoadLibraryExW(L"GraphicsCapture.dll", nullptr,
+                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!g_sessionModule) {
+        Wh_Log(L"GraphicsCapture.dll unavailable: %lu", GetLastError());
+        return;
+    }
+
     try {
-        auto factory = winrt::get_activation_factory<Interface>(
-            winrt::name_of<Direct3D11CaptureFramePool>());
-        auto method = reinterpret_cast<CreatePool>((*reinterpret_cast<void***>(winrt::get_abi(factory)))[6]);
-        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                               reinterpret_cast<PCWSTR>(method), &module) &&
-            WindhawkUtils::SetFunctionHook(method, CreatePoolHook<original>, &original)) return;
+        WindhawkUtils::SYMBOL_HOOK graphicsCaptureDllHooks[] = {
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Windows::Graphics::Capture::implementation::Direct3D11CaptureFramePool,struct winrt::Windows::Graphics::Capture::IDirect3D11CaptureFramePool>::CreateCaptureSession(void *,void * *))"},
+                &g_createSession,
+                CreateSessionHook,
+                true,
+            },
+        };
+        if (WindhawkUtils::HookSymbols(g_sessionModule, graphicsCaptureDllHooks,
+                                       ARRAYSIZE(graphicsCaptureDllHooks)) && g_createSession) {
+            return;
+        }
     } catch (...) {}
-    Wh_Log(L"Capture pool factory hook unavailable");
+    Wh_Log(L"CreateCaptureSession hook unavailable, keeping system capture cadence");
 }
 
 void ReleaseModules() noexcept {
-    if (g_sessionModule) FreeLibrary(g_sessionModule);
-    for (auto module : g_poolModules) {
-        if (module) FreeLibrary(module);
+    if (g_sessionModule) {
+        FreeLibrary(g_sessionModule);
+        g_sessionModule = nullptr;
     }
     if (g_factoryModule) {
         FreeLibrary(g_factoryModule);
@@ -371,20 +354,14 @@ BOOL Wh_ModInit() {
         ReleaseModules();
         return FALSE;
     }
-    HookPoolFactory<IDirect3D11CaptureFramePoolStatics, g_createPool>(g_poolModules[0]);
-    HookPoolFactory<IDirect3D11CaptureFramePoolStatics2, g_createFreePool>(g_poolModules[1]);
     if (SUCCEEDED(apartment)) RoUninitialize();
+    HookCaptureSession();
     return TRUE;
 }
 
 void Wh_ModAfterInit() {
-    Wh_Log(L"Snipping Tool 60 FPS " WH_MOD_VERSION L" ready: public API, caller-module filtering");
-}
-
-void Wh_ModBeforeUninit() {
-    AcquireSRWLockExclusive(&g_hookLock);
-    g_unloading = true;
-    ReleaseSRWLockExclusive(&g_hookLock);
+    Wh_Log(L"Snipping Tool Recording Frame Rate " WH_MOD_VERSION L" ready, session hook=%d",
+           g_createSession != nullptr);
 }
 
 void Wh_ModUninit() {
