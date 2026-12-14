@@ -256,16 +256,16 @@ static std::atomic<bool> g_thumbDirty{false};
 static std::atomic<HWND> g_taskbarWnd{nullptr};
 static std::atomic<bool> g_workersStarted{false};
 
-[[clang::no_destroy]] static std::mutex g_stateMutex;
-[[clang::no_destroy]] static MediaState g_media;
-[[clang::no_destroy]] static std::wstring g_preferredSessionId;
-[[clang::no_destroy]] static std::wstring g_lastThumbKey;
-[[clang::no_destroy]] static std::wstring g_lastLyricKey;
-[[clang::no_destroy]] static std::wstring g_loadedLyricKey;
-[[clang::no_destroy]] static std::vector<LyricLine> g_lyrics;
-[[clang::no_destroy]] static std::wstring g_lyricStatus = L"Open popup to load lyrics";
+static std::mutex g_stateMutex;
+static MediaState g_media;
+static std::wstring g_preferredSessionId;
+static std::wstring g_lastThumbKey;
+static std::wstring g_lastLyricKey;
+static std::wstring g_loadedLyricKey;
+static std::vector<LyricLine> g_lyrics;
+static std::wstring g_lyricStatus = L"Open popup to load lyrics";
 [[clang::no_destroy]] static IRandomAccessStream g_thumbStream{nullptr};
-[[clang::no_destroy]] static std::wstring g_thumbKey;
+static std::wstring g_thumbKey;
 static bool g_thumbCleared = false;
 static std::chrono::steady_clock::time_point g_optShuffleUntil{};
 static bool g_optShuffleVal = false;
@@ -276,20 +276,20 @@ static int g_optRepeatVal = 0;
 [[clang::no_destroy]] static std::optional<std::thread> g_cmdWorker;
 [[clang::no_destroy]] static std::optional<std::thread> g_lyricWorker;
 
-[[clang::no_destroy]] static std::mutex g_smtcMutex;
-[[clang::no_destroy]] static std::condition_variable g_smtcCv;
+static std::mutex g_smtcMutex;
+static std::condition_variable g_smtcCv;
 static bool g_smtcDirty = false;
 
-[[clang::no_destroy]] static std::mutex g_cmdMutex;
-[[clang::no_destroy]] static std::condition_variable g_cmdCv;
-[[clang::no_destroy]] static std::queue<MediaCommand> g_cmdQueue;
+static std::mutex g_cmdMutex;
+static std::condition_variable g_cmdCv;
+static std::queue<MediaCommand> g_cmdQueue;
 
-[[clang::no_destroy]] static std::mutex g_lyricMutex;
-[[clang::no_destroy]] static std::condition_variable g_lyricCv;
-[[clang::no_destroy]] static LyricRequest g_pendingLyricReq;
+static std::mutex g_lyricMutex;
+static std::condition_variable g_lyricCv;
+static LyricRequest g_pendingLyricReq;
 static bool g_hasPendingLyricReq = false;
 
-[[clang::no_destroy]] static std::mutex g_httpMutex;
+static std::mutex g_httpMutex;
 static HINTERNET g_activeHttpReq = nullptr;
 
 // taskbar.dll symbol hooks (Windows 11 24H2-26H2 TaskbarFrame pattern)
@@ -752,8 +752,8 @@ static bool RunFromWindowThread(HWND hWnd, WindowThreadProc proc, void* param) {
         WindowThreadProc proc;
         void* param;
     };
-    [[clang::no_destroy]] static std::mutex s_mtx;
-    [[clang::no_destroy]] static std::set<const void*> s_live;
+    static std::mutex s_mtx;
+    static std::set<const void*> s_live;
 
     DWORD tid = GetWindowThreadProcessId(hWnd, nullptr);
     if (!tid) return false;
@@ -2091,6 +2091,8 @@ static void RefreshUiOnThread() {
     }
 }
 
+static void RemoveFromTaskbar();
+
 static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
     try {
         if (!hTaskbarWnd || g_unloading) return false;
@@ -2342,11 +2344,11 @@ static bool InjectIntoTaskbar(HWND hTaskbarWnd) {
         return true;
     } catch (winrt::hresult_error const& ex) {
         Wh_Log(L"Inject hresult_error 0x%08X: %s", ex.code().value, ex.message().c_str());
-        g_ui.reset();
+        RemoveFromTaskbar();
         return false;
     } catch (...) {
         Wh_Log(L"Inject unknown exception");
-        g_ui.reset();
+        RemoveFromTaskbar();
         return false;
     }
 }
@@ -2432,6 +2434,15 @@ static void WorkerLoop() {
                         if (!g_unloading) InjectIntoTaskbar(w);
                     },
                     hw);
+            }
+
+            if (!g_injected) {
+                std::unique_lock<std::mutex> lk(g_smtcMutex);
+                g_smtcCv.wait_for(lk, std::chrono::seconds(1), []() {
+                    return g_unloading || g_smtcDirty;
+                });
+                g_smtcDirty = false;
+                continue;
             }
 
             if (!mgr) {
