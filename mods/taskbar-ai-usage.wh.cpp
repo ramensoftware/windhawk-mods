@@ -9020,12 +9020,13 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         refreshed = true;
     }
     bool missingProject = token.accountId.empty();
-    bool checkThirdPartyModels = data->antigravityThirdPartyModels < 0;
+    // The model list is read on the plan's cadence, not on every poll.
+    bool checkThirdPartyModels = false;
+    constexpr ULONGLONG kPlanRefreshMs = 6ULL * 60 * 60 * 1000;
+    constexpr ULONGLONG kPlanRetryMs = 15ULL * 60 * 1000;
     std::wstring cloudPlan = data->plan;
     ULONGLONG planFetchedMs = data->planFetchedMs;
     {
-        constexpr ULONGLONG kPlanRefreshMs = 6ULL * 60 * 60 * 1000;
-        constexpr ULONGLONG kPlanRetryMs = 15ULL * 60 * 1000;
         ULONGLONG nowMs = NowUnixMs();
         if (missingProject || !planFetchedMs || nowMs - planFetchedMs > kPlanRefreshMs) {
             checkThirdPartyModels = true;
@@ -9067,6 +9068,8 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         std::wstring headers = L"Authorization: Bearer " + token.accessToken +
             L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
         OAuthSecretWiper headerWiper{headers};
+        bool modelsRead = false;
+        const ULONGLONG nowMsForRetry = NowUnixMs();
         HttpResult models = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com",
                                         L"/v1internal:fetchAvailableModels", kAntigravityUserAgent,
                                         headers, body, true);
@@ -9089,9 +9092,14 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                         }
                     }
                     data->antigravityThirdPartyModels = available;
+                    modelsRead = true;
                 }
             } catch (...) {
             }
+        }
+        // Without an answer the previous one is kept, and both lookups are tried again soon.
+        if (!modelsRead) {
+            planFetchedMs = data->planFetchedMs = nowMsForRetry - (kPlanRefreshMs - kPlanRetryMs);
         }
         if (g_unloading) return;
     }
@@ -13096,20 +13104,38 @@ static void ShowAccountFlyout(QuotaUiInstance& state, int accountIndex, bool hov
         // away from the edge the taskbar is docked to.
         float centerX = origin.X + (float)tile.ActualWidth() / 2.f;
         float centerY = origin.Y + (float)tile.ActualHeight() / 2.f;
-        switch (TaskbarEdgeOf(state.hWnd)) {
+        TaskbarEdge edge = TaskbarEdgeOf(state.hWnd);
+        switch (edge) {
             case TaskbarEdge::Top:
                 options.Placement(wuxcp::FlyoutPlacementMode::Bottom);
                 options.Position(winrt::Windows::Foundation::Point{
                     centerX, (float)rootContent.ActualHeight()});
                 break;
             case TaskbarEdge::Left:
+            case TaskbarEdge::Right:
+                // A side taskbar whose content is rotated keeps the tiles in a row
+                // (stackVertical is false): the edge that faces the screen is then the top or
+                // bottom of the rotated root.
+                if (!state.stackVertical) {
+                    bool left = edge == TaskbarEdge::Left;
+                    float h = (float)rootContent.ActualHeight();
+                    auto toRoot = rootContent.TransformToVisual(nullptr);
+                    float topX = toRoot.TransformPoint({centerX, 0.f}).X;
+                    float bottomX = toRoot.TransformPoint({centerX, h}).X;
+                    float y = (left == (topX > bottomX)) ? 0.f : h;
+                    options.Placement(left ? wuxcp::FlyoutPlacementMode::Right
+                                           : wuxcp::FlyoutPlacementMode::Left);
+                    options.Position(winrt::Windows::Foundation::Point{centerX, y});
+                    break;
+                }
+                if (edge == TaskbarEdge::Right) {
+                    options.Placement(wuxcp::FlyoutPlacementMode::Left);
+                    options.Position(winrt::Windows::Foundation::Point{0.f, centerY});
+                    break;
+                }
                 options.Placement(wuxcp::FlyoutPlacementMode::Right);
                 options.Position(winrt::Windows::Foundation::Point{
                     (float)rootContent.ActualWidth(), centerY});
-                break;
-            case TaskbarEdge::Right:
-                options.Placement(wuxcp::FlyoutPlacementMode::Left);
-                options.Position(winrt::Windows::Foundation::Point{0.f, centerY});
                 break;
             default:
                 options.Placement(wuxcp::FlyoutPlacementMode::Top);
