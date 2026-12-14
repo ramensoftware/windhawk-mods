@@ -331,6 +331,11 @@ struct DockAnimationContext {
 
     HostSignature lastSig;
     std::chrono::steady_clock::time_point lastDirtyCheck{};
+
+    // Effect level and pointer position of a taskbar that the pointer left
+    // for another taskbar, which fades out on its own.
+    double fadeOutIntensity = 0.0;
+    double fadeOutMouseX = 0.0;
 };
 
 // One context per monitor (keyed by XAML instance pointer)
@@ -338,7 +343,7 @@ std::map<void*, DockAnimationContext> g_contexts;
 
 // Prototypes
 void LoadSettings();
-void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec);
+void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec, bool bounce);
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame);
 void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const& args);
 void OnTaskbarPointerExited(void* pThis_key);
@@ -395,7 +400,7 @@ double CalculateScale(double distance, double radius, double maxScale) {
     return (maxScale - 1.0) * factor + 1.0;
 }
 
-void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec) {
+void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec, bool bounce) {
     const double spacingFactor = g_settings.spacingFactor;
     std::vector<double> scales(ctx.icons.size());
     std::vector<double> extraWidths(ctx.icons.size());
@@ -434,7 +439,7 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
     double bounceScaleFactor = 1.0;
     double bounceTranslateY = 0.0;
 
-    if (g_isBouncing && closestIconIndex != (size_t)-1 &&
+    if (bounce && closestIconIndex != (size_t)-1 &&
         minDistance < (g_settings.effectRadius / 2.0)) {       
         auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now() - g_bounceStartTime)
@@ -487,7 +492,7 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
         waveScale.ScaleY(ctx.icons[i].state.waveScale);
         waveTranslate.X(ctx.icons[i].state.waveTranslateX);
 
-        if (i == closestIconIndex && g_isBouncing) {
+        if (i == closestIconIndex && bounce) {
             bounceScale.ScaleX(bounceScaleFactor);
             bounceScale.ScaleY(bounceScaleFactor);
 
@@ -570,9 +575,21 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
         if (it == g_contexts.end()) return;
         auto& ctx = it->second;
         auto frame = ctx.taskbarFrame.get();
-        if (!frame) return;       
+        if (!frame) return;
         g_isMouseInside = true;
-        g_activeContextKey = pThis_key;
+        void* prevKey = g_activeContextKey.exchange(pThis_key);
+        if (prevKey != pThis_key) {
+            // The pointer came directly from another taskbar, such as one on
+            // another monitor. This taskbar continues from its own fade-out, if
+            // it's in one.
+            auto prev = g_contexts.find(prevKey);
+            if (prev != g_contexts.end()) {
+                prev->second.fadeOutIntensity = g_animationIntensity;
+                prev->second.fadeOutMouseX = g_lastMouseX;
+            }
+            g_animationIntensity = ctx.fadeOutIntensity;
+            ctx.fadeOutIntensity = 0.0;
+        }
         double mouseX = args.GetCurrentPoint(frame).Position().X;
         if (std::abs(mouseX - g_lastMouseX.load()) > MOUSE_STOP_THRESHOLD) {
             g_lastSignificantMoveTime = std::chrono::steady_clock::now();
@@ -1096,6 +1113,25 @@ void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame)
     }
 }
 
+// Returns whether any taskbar other than the active one is still fading out.
+static bool FadeOutInactiveContexts(void* activeKey, double intensityChange, double dtSec) {
+    bool fadingOut = false;
+    for (auto& [key, ctx] : g_contexts) {
+        if (key == activeKey || ctx.fadeOutIntensity <= 0.0) continue;
+
+        ctx.fadeOutIntensity = std::max(0.0, ctx.fadeOutIntensity - intensityChange);
+        if (ctx.fadeOutIntensity > 0.0) {
+            ApplyAnimation(ctx.fadeOutMouseX, ctx, ctx.fadeOutIntensity, dtSec, false);
+            fadingOut = true;
+        } else {
+            ResetAllIconScales(ctx.icons);
+            ctx.isInitialized = false;
+            ctx.icons.clear();
+        }
+    }
+    return fadingOut;
+}
+
 // Main animation loop (pulse)
 void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const&,
                                   winrt::Windows::Foundation::IInspectable const&) {
@@ -1123,8 +1159,9 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         g_animationIntensity = currentIntensity;
 
         void* pThis_key = g_activeContextKey.load();
+        bool fadingOut = FadeOutInactiveContexts(pThis_key, intensityChange, dtSec);
         if (pThis_key == nullptr) {
-            if (currentIntensity <= 0.0) {
+            if (currentIntensity <= 0.0 && !fadingOut) {
                 Media::CompositionTarget::Rendering(g_renderingToken);
                 g_isRenderingHooked = false;
                 Wh_Log(L"DockAnimation: Stopped render loop (Key=null, Intensity=0).");
@@ -1138,9 +1175,6 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         auto& ctx = it->second;
 
         if (!g_isMouseInside && currentIntensity <= 0.0) {
-            Media::CompositionTarget::Rendering(g_renderingToken);
-            g_isRenderingHooked = false;
-
             ResetAllIconScales(ctx.icons);
             ctx.isInitialized = false;
             ctx.icons.clear();
@@ -1149,7 +1183,11 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
             g_lastMouseX = -1.0;
             g_isBouncing = false;
 
-            Wh_Log(L"DockAnimation: Stopped render loop (FocusOut complete).");
+            if (!fadingOut) {
+                Media::CompositionTarget::Rendering(g_renderingToken);
+                g_isRenderingHooked = false;
+                Wh_Log(L"DockAnimation: Stopped render loop (FocusOut complete).");
+            }
             return;
         }
 
@@ -1187,7 +1225,7 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
 
                         double mx = g_lastMouseX.load();
                         if (mx == -1.0) mx = 0.0;
-                        ApplyAnimation(mx, ctx, currentIntensity, dtSec);
+                        ApplyAnimation(mx, ctx, currentIntensity, dtSec, g_isBouncing);
                     }
                 }
             }
@@ -1220,7 +1258,7 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
         double mouseX = g_lastMouseX.load();
         if (mouseX == -1.0) mouseX = 0.0;
 
-        ApplyAnimation(mouseX, ctx, currentIntensity, dtSec);
+        ApplyAnimation(mouseX, ctx, currentIntensity, dtSec, g_isBouncing);
     } catch (...) {
         if (g_isRenderingHooked.exchange(false)) {
             Media::CompositionTarget::Rendering(g_renderingToken);
