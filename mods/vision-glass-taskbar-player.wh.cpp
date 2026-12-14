@@ -1294,10 +1294,35 @@ static void BuildFlyout() {
     StackPanel meta;
     meta.HorizontalAlignment(HorizontalAlignment::Center);
     meta.Margin({0, 0, 0, 12});
-    g_fApp = TextBlock(); g_fApp.Text(L"MEDIA"); g_fApp.FontSize(9.5); g_fApp.FontWeight(FontWeights::SemiBold()); g_fApp.Foreground(BrushARGB(145, 255, 255, 255)); g_fApp.HorizontalAlignment(HorizontalAlignment::Center);
-    g_fTitle = TextBlock(); g_fTitle.Text(L"Nothing playing"); g_fTitle.FontFamily(FontFamily(L"Segoe UI Variable Display")); g_fTitle.FontSize(18); g_fTitle.FontWeight(FontWeights::SemiBold()); g_fTitle.Foreground(BrushARGB(255, 255, 255, 255)); g_fTitle.HorizontalAlignment(HorizontalAlignment::Center); g_fTitle.TextTrimming(TextTrimming::CharacterEllipsis); g_fTitle.MaxWidth(260);
-    g_fArtist = TextBlock(); g_fArtist.Text(L"Spotify, Apple Music, or browser"); g_fArtist.FontFamily(FontFamily(L"Segoe UI Variable Text")); g_fArtist.FontSize(12.5); g_fArtist.Foreground(BrushARGB(175, 255, 255, 255)); g_fArtist.HorizontalAlignment(HorizontalAlignment::Center); g_fArtist.TextTrimming(TextTrimming::CharacterEllipsis); g_fArtist.MaxWidth(260);
-    meta.Children().Append(g_fApp); meta.Children().Append(g_fTitle); meta.Children().Append(g_fArtist);
+    g_fApp = TextBlock();
+    g_fApp.Text(L"MEDIA");
+    g_fApp.FontSize(9.5);
+    g_fApp.FontWeight(FontWeights::SemiBold());
+    g_fApp.Foreground(BrushARGB(145, 255, 255, 255));
+    g_fApp.HorizontalAlignment(HorizontalAlignment::Center);
+
+    g_fTitle = TextBlock();
+    g_fTitle.Text(L"Nothing playing");
+    g_fTitle.FontFamily(FontFamily(L"Segoe UI Variable Display"));
+    g_fTitle.FontSize(18);
+    g_fTitle.FontWeight(FontWeights::SemiBold());
+    g_fTitle.Foreground(BrushARGB(255, 255, 255, 255));
+    g_fTitle.HorizontalAlignment(HorizontalAlignment::Center);
+    g_fTitle.TextTrimming(TextTrimming::CharacterEllipsis);
+    g_fTitle.MaxWidth(260);
+
+    g_fArtist = TextBlock();
+    g_fArtist.Text(L"Spotify, Apple Music, or browser");
+    g_fArtist.FontFamily(FontFamily(L"Segoe UI Variable Text"));
+    g_fArtist.FontSize(12.5);
+    g_fArtist.Foreground(BrushARGB(175, 255, 255, 255));
+    g_fArtist.HorizontalAlignment(HorizontalAlignment::Center);
+    g_fArtist.TextTrimming(TextTrimming::CharacterEllipsis);
+    g_fArtist.MaxWidth(260);
+
+    meta.Children().Append(g_fApp);
+    meta.Children().Append(g_fTitle);
+    meta.Children().Append(g_fArtist);
     Grid::SetRow(meta, 1);
     g_pageNow.Children().Append(meta);
 
@@ -1316,8 +1341,17 @@ static void BuildFlyout() {
         if (g_seeking) { g_seeking = false; SendMediaCommand(L"seek", g_fSeek.Value()); }
     });
     Grid timesRow;
-    g_fElapsed = TextBlock(); g_fElapsed.Text(L"0:00"); g_fElapsed.FontSize(10.5); g_fElapsed.Foreground(BrushARGB(160, 255, 255, 255)); g_fElapsed.HorizontalAlignment(HorizontalAlignment::Left);
-    g_fDuration = TextBlock(); g_fDuration.Text(L"0:00"); g_fDuration.FontSize(10.5); g_fDuration.Foreground(BrushARGB(160, 255, 255, 255)); g_fDuration.HorizontalAlignment(HorizontalAlignment::Right);
+    g_fElapsed = TextBlock();
+    g_fElapsed.Text(L"0:00");
+    g_fElapsed.FontSize(10.5);
+    g_fElapsed.Foreground(BrushARGB(160, 255, 255, 255));
+    g_fElapsed.HorizontalAlignment(HorizontalAlignment::Left);
+
+    g_fDuration = TextBlock();
+    g_fDuration.Text(L"0:00");
+    g_fDuration.FontSize(10.5);
+    g_fDuration.Foreground(BrushARGB(160, 255, 255, 255));
+    g_fDuration.HorizontalAlignment(HorizontalAlignment::Right);
     timesRow.Margin({0, -4, 0, 0});
     timesRow.Children().Append(g_fElapsed);
     timesRow.Children().Append(g_fDuration);
@@ -1401,7 +1435,11 @@ static void BuildFlyout() {
     repWrap.Children().Append(g_fRepeatBtn);
     repWrap.Children().Append(g_fRepeatDot);
 
-    ctrl.Children().Append(shufWrap); ctrl.Children().Append(prevB); ctrl.Children().Append(playB); ctrl.Children().Append(nextB); ctrl.Children().Append(repWrap);
+    ctrl.Children().Append(shufWrap);
+    ctrl.Children().Append(prevB);
+    ctrl.Children().Append(playB);
+    ctrl.Children().Append(nextB);
+    ctrl.Children().Append(repWrap);
     Grid::SetRow(ctrl, 3);
     g_pageNow.Children().Append(ctrl);
 
@@ -1646,9 +1684,21 @@ static void RefreshUiOnThread() {
                 item.BorderBrush(BrushARGB(s.isSelected ? 95 : 28, 255, 255, 255));
                 item.BorderThickness({1, 1, 1, 1});
                 StackPanel sp;
-                TextBlock t1; t1.Text(s.title.empty() ? s.appName : s.title); t1.Foreground(BrushARGB(255, 255, 255, 255)); t1.FontSize(12); t1.FontWeight(FontWeights::SemiBold()); t1.TextTrimming(TextTrimming::CharacterEllipsis);
-                TextBlock t2; t2.Text(s.appName + (s.artist.empty() ? L"" : (L" · " + s.artist)) + (s.isPlaying ? L"  • Playing" : L"")); t2.Foreground(BrushARGB(160, 255, 255, 255)); t2.FontSize(10.5); t2.TextTrimming(TextTrimming::CharacterEllipsis);
-                sp.Children().Append(t1); sp.Children().Append(t2);
+                TextBlock t1;
+                t1.Text(s.title.empty() ? s.appName : s.title);
+                t1.Foreground(BrushARGB(255, 255, 255, 255));
+                t1.FontSize(12);
+                t1.FontWeight(FontWeights::SemiBold());
+                t1.TextTrimming(TextTrimming::CharacterEllipsis);
+
+                TextBlock t2;
+                t2.Text(s.appName + (s.artist.empty() ? L"" : (L" · " + s.artist)) + (s.isPlaying ? L"  • Playing" : L""));
+                t2.Foreground(BrushARGB(160, 255, 255, 255));
+                t2.FontSize(10.5);
+                t2.TextTrimming(TextTrimming::CharacterEllipsis);
+
+                sp.Children().Append(t1);
+                sp.Children().Append(t2);
                 item.Content(sp);
                 std::wstring sid = s.id;
                 item.Click([sid](IInspectable const&, RoutedEventArgs const&) { SendMediaCommand(L"switch", 0, sid); });
@@ -2074,14 +2124,14 @@ static void WINAPI TrayUI_StartTaskbar_Hook(void* pThis) {
 static bool HookTaskbarDll() {
     HMODULE h = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!h) return false;
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {{LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"}, &CTaskBand_ITaskListWndSite_vftable},
         {{LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"}, &CTaskBand_GetTaskbarHost_Original},
         {{LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"}, &TaskbarHost_FrameHeight_Original},
         {{LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"}, &Std_Ref_Decref_Original},
         {{LR"(public: virtual void __cdecl TrayUI::StartTaskbar(void))"}, &TrayUI_StartTaskbar_Original, TrayUI_StartTaskbar_Hook},
     };
-    return WindhawkUtils::HookSymbols(h, hooks, ARRAYSIZE(hooks));
+    return WindhawkUtils::HookSymbols(h, taskbarDllHooks, ARRAYSIZE(taskbarDllHooks));
 }
 
 BOOL Wh_ModInit() {
