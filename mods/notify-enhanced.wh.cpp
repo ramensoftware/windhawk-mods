@@ -80,7 +80,9 @@ Notification Center (Win+N) keeps working as usual.
 - While the sound is set to *Custom file* or *Silent*, the native Windows
   banner sound is muted without changing your Windows settings.
 - Notifications are read from the local Windows notification database in
-  read-only mode and follow Windows Do Not Disturb and per-app banner settings.
+  read-only mode and follow Windows Do Not Disturb and per-app banner settings
+  (when *Compact notifications in full-screen* is enabled, notifications also
+  display while Do Not Disturb is active over full-screen apps).
 - Ambient glow is in Beta. Behavior and appearance may change in future versions.
 
 ## Why Notify Enhanced is a separate mod
@@ -149,7 +151,7 @@ Notification Center (Win+N) keeps working as usual.
   $description: Shows the notification on the monitor that currently has your cursor instead of the primary monitor.
 - showInFullscreen: false
   $name: Compact notifications in full-screen
-  $description: Shows notifications as a slim single-line island over full-screen apps and games instead of hiding them during full-screen (manual Do Not Disturb is still respected).
+  $description: Shows notifications as a slim single-line island over full-screen apps and games instead of hiding them during full-screen (also displays while Do Not Disturb is active during full-screen).
 - widthDip: 380
   $name: Width (px)
   $description: Width of the expanded notification. Scales automatically with display DPI.
@@ -849,8 +851,8 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hWnd,
                                           DWORD dwAttribute,
                                           LPCVOID pvAttribute,
                                           DWORD cbAttribute) {
-    if (dwAttribute == DWMWA_CLOAK && ShouldHideBannerNow() &&
-        IsTrackedOrToastWindow(hWnd)) {
+    if (dwAttribute == DWMWA_CLOAK && IsTrackedOrToastWindow(hWnd) &&
+        ShouldHideBannerNow()) {
         BOOL cloak = TRUE;
         return DwmSetWindowAttribute_Original(hWnd, dwAttribute, &cloak,
                                               sizeof(cloak));
@@ -893,9 +895,9 @@ HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
                                     DWORD dwBand) {
     bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
                       ~static_cast<ULONG_PTR>(0xffff)) != 0;
-    if (ShouldHideBannerNow() && textClass &&
+    if (textClass &&
         _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
-        IsToastWindowTitle(lpWindowName)) {
+        IsToastWindowTitle(lpWindowName) && ShouldHideBannerNow()) {
         dwStyle &= ~WS_VISIBLE;
         X = -32000;
         Y = -32000;
@@ -923,9 +925,9 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
                                       DWORD dwTypeFlags) {
     bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
                       ~static_cast<ULONG_PTR>(0xffff)) != 0;
-    if (ShouldHideBannerNow() && textClass &&
+    if (textClass &&
         _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
-        IsToastWindowTitle(lpWindowName)) {
+        IsToastWindowTitle(lpWindowName) && ShouldHideBannerNow()) {
         dwStyle &= ~WS_VISIBLE;
         X = -32000;
         Y = -32000;
@@ -944,7 +946,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
-    if (ShouldHideBannerNow() && IsTrackedOrToastWindow(hWnd)) {
+    if (IsTrackedOrToastWindow(hWnd) && ShouldHideBannerNow()) {
         ApplyCloak(hWnd, true);
         X = -32000;
         Y = -32000;
@@ -955,8 +957,8 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
 }
 
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    if (ShouldHideBannerNow() && nCmdShow != SW_HIDE &&
-        IsTrackedOrToastWindow(hWnd)) {
+    if (nCmdShow != SW_HIDE && IsTrackedOrToastWindow(hWnd) &&
+        ShouldHideBannerNow()) {
         ApplyCloak(hWnd, true);
         nCmdShow = SW_HIDE;
         if (SetWindowPos_Original) {
@@ -970,8 +972,8 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 
 BOOL WINAPI SetWindowTextW_Hook(HWND hWnd, LPCWSTR lpString) {
     BOOL res = SetWindowTextW_Original(hWnd, lpString);
-    if (res && ShouldHideBannerNow() && IsToastWindowTitle(lpString) &&
-        IsCoreWindowClass(hWnd)) {
+    if (res && IsToastWindowTitle(lpString) && IsCoreWindowClass(hWnd) &&
+        ShouldHideBannerNow()) {
         {
             std::lock_guard<std::mutex> lock(g_toastWndsMutex);
             if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
@@ -999,9 +1001,7 @@ HANDLE WINAPI CreateFileW_Hook(LPCWSTR lpFileName,
         return (n > 0 && n < ARRAYSIZE(dir)) ? (std::wstring(dir) + L"\\Media\\")
                                             : std::wstring{};
     }();
-    if (lpFileName && !mediaDir.empty() && g_shellSoundMode.load() != 0 &&
-        (!QuietHoursActive() ||
-         (g_showInFullscreen.load() && IsFullscreenActive()))) {
+    if (lpFileName && !mediaDir.empty() && g_shellSoundMode.load() != 0) {
         size_t len = wcslen(lpFileName);
         if (len > mediaDir.size() + 4 &&
             _wcsnicmp(lpFileName, mediaDir.c_str(), mediaDir.size()) == 0) {
@@ -1009,7 +1009,9 @@ HANDLE WINAPI CreateFileW_Hook(LPCWSTR lpFileName,
             if (_wcsicmp(lpFileName + len - 4, L".wav") == 0 &&
                 !wcschr(file, L'\\') && _wcsnicmp(file, L"Alarm", 5) != 0 &&
                 _wcsnicmp(file, L"Ring", 4) != 0 &&
-                FindWindowW(kNotchWndClass, nullptr)) {
+                FindWindowW(kNotchWndClass, nullptr) &&
+                (!QuietHoursActive() ||
+                 (g_showInFullscreen.load() && IsFullscreenActive()))) {
                 SetLastError(ERROR_FILE_NOT_FOUND);
                 return INVALID_HANDLE_VALUE;
             }
@@ -2022,7 +2024,10 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     HANDLE handles[3] = {g_stopEvent, g_wakeEvent, dirChange};
     DWORD handleCount = dirChange ? 3 : 2;
     while (!g_unloading.load()) {
-        DWORD wait = WaitForMultipleObjects(handleCount, handles, FALSE, 120);
+        DWORD timeout =
+            (g_showInFullscreen.load() && IsFullscreenActive()) ? 300 : 3000;
+        DWORD wait =
+            WaitForMultipleObjects(handleCount, handles, FALSE, timeout);
         if (wait == WAIT_OBJECT_0 || g_unloading.load()) {
             break;
         }
@@ -3821,18 +3826,20 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     using CreateWindowInBand_t =
         HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND,
                       HMENU, HINSTANCE, PVOID, DWORD);
-    constexpr DWORD kBandAboveDesktopTopmost = 16;
+    constexpr DWORD kBandSystemTools = 16;
     constexpr DWORD kExStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
                                WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP |
                                WS_EX_LAYERED | WS_EX_TRANSPARENT;
 
     HWND hwnd = nullptr;
+    int createdBand = 0;
     if (HMODULE u32 = GetModuleHandleW(L"user32.dll")) {
         if (auto createInBand = reinterpret_cast<CreateWindowInBand_t>(
                 GetProcAddress(u32, "CreateWindowInBand"))) {
             hwnd = createInBand(kExStyle, kNotchWndClass, L"Notify Enhanced",
                                 WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
-                                selfMod, nullptr, kBandAboveDesktopTopmost);
+                                selfMod, nullptr, kBandSystemTools);
+            if (hwnd) createdBand = static_cast<int>(kBandSystemTools);
         }
     }
     if (!hwnd) {
@@ -3847,6 +3854,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
         cleanupCore();
         return 0;
     }
+    Wh_Log(L"Notify Enhanced island window created (band=%d)", createdBand);
 
     SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
     BOOL hostBackdropOn = TRUE;
