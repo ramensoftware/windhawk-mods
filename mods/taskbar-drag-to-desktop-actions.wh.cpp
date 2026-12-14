@@ -27,6 +27,8 @@ Choose what happens when a taskbar button is dragged towards the desktop with
 the left mouse button. On Windows 11 that drag does nothing by default; this
 mod runs the action you pick as soon as the pointer leaves the taskbar.
 
+![Demo](https://raw.githubusercontent.com/leox23/taskbar-drag-to-desktop-actions/main/demo.gif)
+
 | Action | What it does |
 |---|---|
 | Jump list | Opens the button's jump list |
