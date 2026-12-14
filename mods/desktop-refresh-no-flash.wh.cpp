@@ -26,9 +26,10 @@ once, so the icons update in place.
 * The desktop icon window (`SysListView32` inside `SHELLDLL_DefView`) and its
   parents are subclassed.
 * When a refresh starts, their painting is held back (the last frame stays on
-  screen).
-* When the icon list stops changing for a short time ("Quiet time"), painting
-  is turned back on and the whole desktop is redrawn in one go.
+  screen). Ordinary changes such as moving, renaming or selecting icons are
+  not held back.
+* When the icon list has refilled and stops changing for a short time ("Quiet
+  time"), painting is turned back on and the desktop is redrawn in one go.
 * There is always a hard limit ("Maximum freeze"), so the desktop can never
   stay frozen.
 */
@@ -47,7 +48,7 @@ once, so the icons update in place.
   $description: Always show the desktop again after this long, even if the refresh is still running
 - freezeOnSetRedraw: true
   $name: Also catch refreshes started by Windows
-  $description: Freeze whenever Explorer turns off drawing of the icon list, not only on F5 or the Refresh command
+  $description: Also freeze when Explorer turns drawing of the icon list back on with the list emptied, not only on F5 or the Refresh command
 - debugLog: false
   $name: Debug logging
 */
@@ -95,6 +96,12 @@ bool g_lvRedrawOff;
 DWORD g_freezeStart;
 DWORD g_lastActivity;
 int g_lastCount;
+// Item count before the refresh; the freeze waits for the list to refill.
+int g_expectCount;
+// Item count when Explorer turned drawing off (-1: drawing is on).
+int g_countAtRedrawOff = -1;
+// Set inside the empty BeginPaint/EndPaint of a held-back WM_PAINT.
+bool g_inSuppressedPaint;
 
 UINT g_msgUnfreeze;
 bool g_unloading;
@@ -123,16 +130,22 @@ void EndFreeze(bool repaint) {
         GetTickCount() - g_freezeStart, repaint);
 
     if (repaint) {
-        HWND top = g_host ? g_host : g_defView ? g_defView : g_listView;
-        if (top) {
-            RedrawWindow(top, nullptr, nullptr,
-                         RDW_INVALIDATE | RDW_ERASE | RDW_FRAME |
-                             RDW_ALLCHILDREN | RDW_UPDATENOW);
+        // Redraw each window directly. Starting from the host is not enough:
+        // Progman has no redirection surface and SHELLDLL_DefView is a
+        // layered child, so a redraw of Progman does not reliably reach the
+        // icon list, which would leave stale icons on screen.
+        for (HWND hWnd : {g_host, g_defView, g_listView}) {
+            if (hWnd) {
+                RedrawWindow(hWnd, nullptr, nullptr,
+                             RDW_INVALIDATE | RDW_ERASE | RDW_FRAME |
+                                 RDW_ALLCHILDREN | RDW_UPDATENOW);
+            }
         }
     }
 }
 
-void StartFreeze(const wchar_t* reason) {
+// expectCount: item count before the refresh, or -1 to use the current one.
+void StartFreeze(const wchar_t* reason, int expectCount = -1) {
     if (!g_listView || g_unloading) {
         return;
     }
@@ -147,9 +160,11 @@ void StartFreeze(const wchar_t* reason) {
     g_freezeStart = GetTickCount();
     g_lastActivity = g_freezeStart;
     g_lastCount = (int)SendMessageW(g_listView, LVM_GETITEMCOUNT, 0, 0);
+    g_expectCount = expectCount >= 0 ? expectCount : g_lastCount;
     SetTimer(g_listView, kTimerId, kTimerIntervalMs, nullptr);
 
-    LOG(L"Freeze started: %s (items=%d)", reason, g_lastCount);
+    LOG(L"Freeze started: %s (items=%d, before=%d)", reason, g_lastCount,
+        g_expectCount);
 }
 
 void NoteActivity() {
@@ -185,7 +200,9 @@ void OnFreezeTimer() {
     } else if (!g_sawActivity) {
         done = elapsed >= (DWORD)g_settings.startTimeoutMs;
     } else {
-        done = !g_lvRedrawOff &&
+        // Don't show an empty list while Explorer is still enumerating.
+        bool refilled = g_expectCount <= 0 || g_lastCount > 0;
+        done = !g_lvRedrawOff && refilled &&
                now - g_lastActivity >= (DWORD)g_settings.quietMs;
     }
 
@@ -247,22 +264,21 @@ LRESULT CALLBACK SubclassProc(HWND hWnd,
     }
 
     // While frozen, keep the last frame on screen: validate without drawing.
-    if (g_frozen) {
-        switch (uMsg) {
-            case WM_ERASEBKGND:
-                return 1;
+    // Only the erase that comes from our own empty BeginPaint is skipped.
+    // Other erases must go through: the icon list draws its background via
+    // its parent (transparent background, double buffering), so skipping
+    // those leaves black blocks wherever it draws outside WM_PAINT.
+    if (uMsg == WM_ERASEBKGND && g_inSuppressedPaint) {
+        return 1;
+    }
 
-            case WM_PAINT: {
-                if (wParam) {
-                    // Painting into a caller-supplied DC: leave it alone.
-                    break;
-                }
-                PAINTSTRUCT ps;
-                BeginPaint(hWnd, &ps);
-                EndPaint(hWnd, &ps);
-                return 0;
-            }
-        }
+    if (g_frozen && uMsg == WM_PAINT && !wParam) {
+        PAINTSTRUCT ps;
+        g_inSuppressedPaint = true;
+        BeginPaint(hWnd, &ps);
+        g_inSuppressedPaint = false;
+        EndPaint(hWnd, &ps);
+        return 0;
     }
 
     if (role == ROLE_LISTVIEW) {
@@ -283,11 +299,29 @@ LRESULT CALLBACK SubclassProc(HWND hWnd,
             case WM_SETREDRAW:
                 if (!wParam) {
                     g_lvRedrawOff = true;
-                    if (g_settings.freezeOnSetRedraw) {
-                        StartFreeze(L"WM_SETREDRAW FALSE");
+                    if (g_countAtRedrawOff < 0) {
+                        g_countAtRedrawOff = (int)SendMessageW(
+                            hWnd, LVM_GETITEMCOUNT, 0, 0);
                     }
                 } else {
                     g_lvRedrawOff = false;
+                    // Explorer also turns drawing off around ordinary
+                    // changes such as moving an icon; those must not
+                    // freeze. Only freeze when drawing comes back with the
+                    // list emptied, i.e. a refresh is refilling it. Freeze
+                    // before the list view handles the message, so the
+                    // repaint it starts is held back too.
+                    int before = g_countAtRedrawOff;
+                    g_countAtRedrawOff = -1;
+                    if (g_settings.freezeOnSetRedraw && !g_frozen &&
+                        before > 0) {
+                        int count = (int)SendMessageW(hWnd, LVM_GETITEMCOUNT,
+                                                      0, 0);
+                        if (count == 0 || count * 2 < before) {
+                            StartFreeze(L"Drawing back on with list emptied",
+                                        before);
+                        }
+                    }
                 }
                 NoteActivity();
                 break;
@@ -373,6 +407,7 @@ void AttachToDesktop(HWND lv, bool onlyIfNone) {
     g_defView = dv;
     g_host = host;
     g_lvRedrawOff = false;
+    g_countAtRedrawOff = -1;
 
     ReleaseSRWLockExclusive(&g_attachLock);
 
