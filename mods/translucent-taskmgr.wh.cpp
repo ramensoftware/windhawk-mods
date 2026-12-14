@@ -477,16 +477,17 @@ DWORD TintPixel(DWORD background);
 
 // DWM composites the caption buttons below the extended client surface. An opaque
 // client fill hides them. Let DWM paint the solid colour behind its own glyphs.
-thread_local COLORREF g_captionColor = DWMWA_COLOR_DEFAULT;
+COLORREF g_captionColor = DWMWA_COLOR_DEFAULT;
 namespace comp = winrt::Windows::UI::Composition;
 struct DesktopInterop : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(HWND, BOOL, void**) = 0;
 };
 [[clang::no_destroy]] comp::Desktop::DesktopWindowTarget g_captionLayer{nullptr};
-thread_local HWND g_transparentBridge;
-thread_local SIZE g_captionSize;
-thread_local DWORD g_captionPixel;
-thread_local bool g_captionZoomed;
+// Caption state: main window's UI thread only, like g_captionLayer.
+HWND g_transparentBridge;
+SIZE g_captionSize;
+DWORD g_captionPixel;
+bool g_captionZoomed;
 
 // DWM keeps the caption glyphs below the client. Leave their actual theme masks
 // clear in the tint rather than drawing duplicate buttons over the system ones.
@@ -498,7 +499,7 @@ struct CaptionMasks {
     UINT dpi;
     CaptionMask close, maximize, minimize, restore;
 };
-thread_local CaptionMasks g_masks{};
+CaptionMasks g_masks{};
 
 bool ReadCaptionMask(HTHEME theme, IWICBitmapSource* image, int part, CaptionMask& mask) {
     RECT rc{};
@@ -590,6 +591,15 @@ void UncoverCaption(HWND main, ListSurface& strip) {
     auto uncover = [&](int index, const CaptionMask& mask, int adjustment) {
         RECT r = info.rgrect[index];
         MapWindowPoints(nullptr, main, reinterpret_cast<POINT*>(&r), 2);
+        if (!mask.width) {
+            // No theme masks (undocumented atlas, third-party style): keep the whole button clear.
+            for (int y = std::max(0L, r.top); y < std::min(LONG(strip.height), r.bottom); ++y) {
+                for (int x = std::max(0L, r.left); x < std::min(LONG(strip.width), r.right); ++x) {
+                    strip.bits[y * strip.width + x] = 0;
+                }
+            }
+            return;
+        }
         UncoverGlyph(strip, mask, (r.left + r.right) / 2 + adjustment, (r.bottom - r.top - mask.height) / 2);
     };
     uncover(2, g_masks.minimize, 1);
@@ -1475,6 +1485,7 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
             // Not before the window is shown: in the dark theme Task Manager sends itself
             // WM_THEMECHANGED while starting, and the frame changes that follow are the ones that
             // turn the caption into client area (dropped, the system caption stayed visible).
+            if (msg == WM_THEMECHANGED) g_masks.dpi = 0;  // Another visual style: reload the masks.
             if (!IsWindowVisible(hwnd)) {
                 return DefSubclassProc(hwnd, msg, wp, lp);
             }
@@ -2404,7 +2415,8 @@ IDWriteFontFace* WithWeight(IDWriteFontFace* face, FLOAT weight) {
 
 // Keyed by the logical font, not the HFONT: handles are deleted and reused, logical fonts are few.
 // Guarded by g_mutex; released in Wh_ModUninit.
-[[clang::no_destroy]] std::unordered_map<std::wstring, std::shared_ptr<IDWriteFontFace>> g_faces;
+using FontFaces = std::unordered_map<std::wstring, std::shared_ptr<IDWriteFontFace>>;
+[[clang::no_destroy]] std::optional<FontFaces> g_faces{std::in_place};
 
 const std::shared_ptr<IDWriteFontFace>* LookUpFontFace(HDC dc, const LOGFONTW& logFont);
 
@@ -2437,8 +2449,9 @@ std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
 const std::shared_ptr<IDWriteFontFace>* LookUpFontFace(HDC dc, const LOGFONTW& logFont) {
     std::wstring key(reinterpret_cast<const wchar_t*>(&logFont), sizeof(logFont) / sizeof(wchar_t));
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
-    auto it = g_faces.find(key);
-    if (it != g_faces.end()) {
+    if (!g_faces) return nullptr;
+    auto it = g_faces->find(key);
+    if (it != g_faces->end()) {
         return &it->second;
     }
     IDWriteFontFace* face = nullptr;
@@ -2448,7 +2461,7 @@ const std::shared_ptr<IDWriteFontFace>* LookUpFontFace(HDC dc, const LOGFONTW& l
     if (_wcsicmp(logFont.lfFaceName, kRowFace) == 0) {
         face = WithWeight(face, kRowWeight);
     }
-    auto inserted = g_faces.emplace(std::move(key), std::shared_ptr<IDWriteFontFace>(face, FaceRelease()));
+    auto inserted = g_faces->emplace(std::move(key), std::shared_ptr<IDWriteFontFace>(face, FaceRelease()));
     return &inserted.first->second;
 }
 
@@ -2707,7 +2720,7 @@ void ReleaseTextTarget() {
 void ReleaseText() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     ReleaseTextTarget();
-    decltype(g_faces)().swap(g_faces);  // Release faces and buckets before DLL unload.
+    g_faces.reset();  // Release faces before DLL unload.
     if (g_gdiInterop) g_gdiInterop->Release();
     if (g_dwrite) g_dwrite->Release();
     if (g_d2d) g_d2d->Release();
@@ -3260,7 +3273,7 @@ struct ClearedBrush {
 // at process exit.
 using Backgrounds = std::unordered_map<uintptr_t, ClearedBackground>;
 [[clang::no_destroy]] std::optional<Backgrounds> g_backgrounds{std::in_place};
-[[clang::no_destroy]] std::vector<ClearedBrush> g_brushes;  // Released by Restore().
+std::vector<ClearedBrush> g_brushes;  // Weak refs only: safe to destroy at exit.
 bool g_brushCleared = false;
 
 wux::DependencyProperty BackgroundProperty(const wux::DependencyObject& element) {
@@ -3389,13 +3402,13 @@ struct WatchedFrame {
     winrt::weak_ref<wux::Controls::Frame> frame;
     winrt::event_token navigated;
 };
-[[clang::no_destroy]] std::vector<WatchedFrame> g_frames;  // UI thread only.
+std::vector<WatchedFrame> g_frames;  // UI thread only.
 
 struct PendingLoad {
     winrt::weak_ref<wux::FrameworkElement> page;
     winrt::event_token loaded;
 };
-[[clang::no_destroy]] std::vector<PendingLoad> g_pendingLoads;  // UI thread only; revoked on unload if still pending.
+std::vector<PendingLoad> g_pendingLoads;  // UI thread only; revoked on unload if still pending.
 
 void ProcessWhenLoaded(const winrt::Windows::Foundation::IInspectable& content) {
     auto page = content.try_as<wux::FrameworkElement>();
@@ -3838,6 +3851,16 @@ void Wh_ModSettingsChanged() {
 
 void Wh_ModBeforeUninit() {
     StopRefresh();  // Sets g_unloading under the refresh lock; the refresh presents call trampolines.
+    // Barrier: a sent message is processed only between messages, so a paint redirected before
+    // g_unloading was set has reached its EndPaint/ReleaseDC while the hooks still exist.
+    std::vector<HWND> mains;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        mains.assign(g_mainWindows.begin(), g_mainWindows.end());
+    }
+    for (HWND main : mains) {
+        if (IsWindow(main)) SendMessageW(main, WM_NULL, 0, 0);
+    }
 }
 
 void Wh_ModUninit() {
