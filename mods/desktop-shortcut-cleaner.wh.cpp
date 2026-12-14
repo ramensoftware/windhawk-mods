@@ -2,7 +2,7 @@
 // @id              desktop-shortcut-cleaner
 // @name            Desktop Shortcut Cleaner
 // @description     Hide desktop shortcut labels, arrows and admin shields, and replace the hover box with an icon-shaped glow, without changing File Explorer.
-// @version         1.4.2
+// @version         1.4.3
 // @author          ELSEGuy
 // @github          https://github.com/ELSEGuy
 // @license         MIT
@@ -1723,13 +1723,21 @@ static bool IsSelectedDesktopItemAt(HWND listView, int x, int y) {
 constexpr UINT_PTR kGlowFadeTimerId = 0x57484B47;
 constexpr UINT kGlowFadeFrameMs = 15;
 constexpr DWORD kGlowFadeMs = 120;
-// Keep repainting briefly past the end so the final value gets drawn.
-constexpr DWORD kGlowFadeSettleMs = 40;
+// Stop waiting for a final frame that never gets painted (for example, an
+// icon hidden while it's being dragged).
+constexpr DWORD kGlowFadeGiveUpMs = 2000;
 
 struct GlowFade {
     float from = 0.0f;
     float to = 0.0f;
     DWORD startTick = 0;
+    // A fade is done once its end value has been painted over the whole glow
+    // area. Timer ticks can arrive late (WM_TIMER waits while mouse input
+    // keeps coming, as in a fast selection-rectangle drag), so the end time
+    // passing isn't enough: the timer queues one full repaint after the end
+    // (finalQueued), and the next paint of the item confirms it (finalDrawn).
+    bool finalQueued = false;
+    bool finalDrawn = false;
 };
 
 std::unordered_map<int, GlowFade> g_glowFades;  // Keyed by item index.
@@ -1811,16 +1819,16 @@ static BYTE GetFadedGlowAlpha(HWND listView, int item, BYTE target) {
         fade.from = GlowFadeValue(fade, now);
         fade.to = target;
         fade.startTick = now;
+        fade.finalQueued = false;
+        fade.finalDrawn = false;
         EnsureGlowFadeTimer(listView);
     }
 
-    float value = GlowFadeValue(it->second, now);
-    if (value <= 0.5f && it->second.to == 0 &&
-        now - it->second.startTick >= kGlowFadeMs) {
-        g_glowFades.erase(it);
-        return 0;
+    if (it->second.finalQueued) {
+        it->second.finalDrawn = true;
     }
 
+    float value = GlowFadeValue(it->second, now);
     return static_cast<BYTE>(value + 0.5f);
 }
 
@@ -1830,22 +1838,30 @@ static void OnGlowFadeTimer(HWND listView) {
     bool anyActive = false;
 
     for (auto it = g_glowFades.begin(); it != g_glowFades.end();) {
-        DWORD elapsed = now - it->second.startTick;
-        bool active = elapsed < kGlowFadeMs + kGlowFadeSettleMs;
+        GlowFade& fade = it->second;
+        DWORD elapsed = now - fade.startTick;
 
-        if (active) {
-            RECT rect = {};
-            if (ListView_GetItemRect(listView, it->first, &rect, LVIR_ICON)) {
-                InflateRect(&rect, 14, 14);
-                InvalidateRect(listView, &rect, FALSE);
+        bool fading = elapsed < kGlowFadeMs;
+        bool done = !fading && fade.finalQueued && fade.finalDrawn;
+        bool givenUp = elapsed >= kGlowFadeMs + kGlowFadeGiveUpMs;
+
+        RECT rect = {};
+        bool hasRect = !done && !givenUp &&
+                       ListView_GetItemRect(listView, it->first, &rect,
+                                            LVIR_ICON);
+
+        if (hasRect) {
+            InflateRect(&rect, 14, 14);
+            InvalidateRect(listView, &rect, FALSE);
+            if (!fading) {
+                fade.finalQueued = true;
             }
             anyActive = true;
-        }
-
-        if (!active && it->second.to == 0) {
-            it = g_glowFades.erase(it);
-        } else {
             ++it;
+        } else if (done && fade.to != 0) {
+            ++it;  // Settled at a visible glow; kept for the next fade.
+        } else {
+            it = g_glowFades.erase(it);  // Faded out, gone or given up.
         }
     }
 
