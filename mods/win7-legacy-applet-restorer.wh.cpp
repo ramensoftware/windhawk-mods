@@ -37,7 +37,9 @@ The mod also provides the ability to suppress obsolete or non-functional Control
 
 The optional "Restore Classic Task Links" setting restores the localized, classic task links for these sections in Category View.
 
-The optional "In-place Personalization navigation" setting keeps "Desktop Background" and "Window Color" inside the classic Control Panel window instead of opening the modern Settings app without modifying system files.
+The "In-place Personalization navigation" setting is enabled by default and keeps "Desktop Background" and "Window Color" inside the same classic Control Panel window instead of opening the modern Settings app, without modifying system files.
+
+**Compatibility note:** According to testing reported by the author and testers, in-place navigation works across multiple Windows builds, including Windows 10 version 1809, Windows 10 version 21H2, and Windows 11 version 24H2. No incompatibilities have been reported by the author or testers so far; this does not guarantee compatibility with every Windows build or combination of mods. If you encounter compatibility or navigation issues, disable "In-place Personalization navigation" and close and reopen the applet. Existing saved preferences are retained: the new default does not override a previously saved disabled setting.
 
 ## Appearance Links on the Control Panel Home Page
 
@@ -105,20 +107,20 @@ The mod does not commit to restore task links that would open the Settings app r
 - **[Windows 7/8.1 Language Switcher Restorer](https://windhawk.net/mods/win7-language-switcher-restorer)** – it restores the classic Windows 7 and Windows 8.1 language switcher on Windows 10 and 11.
 - **[Windows Vista/7/8.1 Balloon Notifications Restorer](https://windhawk.net/mods/win7-balloon-notifications-restorer)** – it converts supported Windows 10 and 11 toast notifications into classic notification-area balloons inspired by Windows Vista, 7 and 8.1.
 - **[Windows 7 Classic AutoPlay Dialog Restorer](https://windhawk.net/mods/win7-classic-autoplay-restorer)** – it restores the classic Windows 7 AutoPlay dialog for removable drives and optical media.
-- **[Windows 7 On Screen Keyboard Restorer](https://windhawk.net/mods/win7-osk-restorer)** – it redirects the Windows 10/11 On-Screen Keyboard (osk.exe) to the original Windows 7 one.
+- **[Windows 7 On Screen Keyboard Restorer](https://windhawk.net/mods/win7-on-screen-keyboard-restorer)** – it redirects the Windows 10/11 On-Screen Keyboard (osk.exe) to the original Windows 7 one.
 - **[Windows 7 User Account Page Restorer](https://windhawk.net/mods/win7-user-account-page-restorer)** – it restores the Windows 7 User Accounts Control Panel page on Windows 10 and 11.
-- **[Windows 7 Region and Language Restorer](https://windhawk.net/mods/win7-region-language-restorer)** – it restores the classic Windows 7 Region and Language Control Panel pages on Windows 10 and 11.
-- **[Windows 7 Default Programs Restorer](https://windhawk.net/mods/win7-default-programs-restorer)** – it restores the classic Default Programs Control Panel pages on Windows 10 and 11.
-- **[Windows 7/8.1 Location Settings Applet Restorer](https://windhawk.net/mods/win7-location-settings-restorer)** – it restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and 11.
-- **[Windows 10 Action Center Restorer on Windows 11 24H2+](https://windhawk.net/mods/win10-action-center-restorer)** – it restores the Windows 10 Action Center on Windows 11 with the fixed slide animation.
-- **[Windows 10 Alt+Tab Restorer on Windows 11](https://windhawk.net/mods/win10-alt-tab-restorer)** – it restores the native Windows 10 Alt+Tab switcher on Windows 11.
+- **[Windows 7 Region and Language Restorer](https://windhawk.net/mods/win7-intl-control-panel-restorer)** – it restores the classic Windows 7 Region and Language Control Panel pages on Windows 10 and 11.
+- **[Windows 7 Default Programs Restorer](https://windhawk.net/mods/win7-default-programs-applet-restorer)** – it restores the classic Default Programs Control Panel pages on Windows 10 and 11.
+- **[Windows 7/8.1 Location Settings Applet Restorer](https://windhawk.net/mods/win81-location-settings-restorer)** – it restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Action Center Restorer on Windows 11 24H2+](https://windhawk.net/mods/windows-10-action-center-restorer)** – it restores the Windows 10 Action Center on Windows 11 with the fixed slide animation.
+- **[Windows 10 Alt+Tab Restorer on Windows 11](https://windhawk.net/mods/windows-10-alt-tab-restorer)** – it restores the native Windows 10 Alt+Tab switcher on Windows 11.
 - **[Windows 7/8/8.1 Parental Controls / Family Safety Applet Restorer](https://windhawk.net/mods/win8-family-safety-applet-restorer)** – it restores the legacy Family Safety Control Panel applet on Windows 10 and 11, with an optional Windows 7 skin (Parental Controls).
-- **[Windows 10 Win+X Restorer on Win11 24H2](https://windhawk.net/mods/win10-win-x-restorer)** – it restores a Windows 10-style Win+X menu on Windows 11, with immersive or native Win32 styling and support for legacy and modern taskbars.
+- **[Windows 10 Win+X Restorer on Win11 24H2](https://windhawk.net/mods/windows-10-winx-restorer)** – it restores a Windows 10-style Win+X menu on Windows 11, with immersive or native Win32 styling and support for legacy and modern taskbars.
 - **[Windows 7 Biometric Devices Applet Restorer](https://windhawk.net/mods/win7-biometric-devices-restorer)** – it restores the Windows 7 Biometric Devices Control Panel applet on Windows 10 and 11.
-- **[Windows 10 Legacy Flyouts on Win11 24H2 Restorer](https://windhawk.net/mods/win10-legacy-flyouts-restorer)** – it restores the Windows 10 network and battery flyouts in the private Windows 10 shell running on Windows 11 24H2+.
+- **[Windows 10 Legacy Flyouts on Win11 24H2 Restorer](https://windhawk.net/mods/windows-10-legacy-flyouts-restorer)** – it restores the Windows 10 network and battery flyouts in the private Windows 10 shell running on Windows 11 24H2+.
 - **[Windows 8 Network Flyout Restorer](https://windhawk.net/mods/win8-network-flyout-restorer)** – it restores the Windows 8 Network Flyout on Windows 10 and 11 (24H2+ included).
-- **[Windows 7 Task Manager Restorer](https://windhawk.net/mods/win7-taskmgr-recreation)** – it restores the Windows 7 Task Manager on Windows 10 and 11.
-- **[Language Applet Restorer](https://windhawk.net/mods/classic-language-applet-restorer)** (by AdmXP8) – it brings back the Control Panel "Language" applet on later versions of Windows, downloading the original files from Microsoft's symbol server.
+- **[Windows 7 Task Manager Restorer](https://windhawk.net/mods/win7-style-task-manager-restorer)** – it restores the Windows 7 Task Manager on Windows 10 and 11.
+- **[Language Applet Restorer](https://windhawk.net/mods/language-applet-restorer)** (by AdmXP8) – it brings back the Control Panel "Language" applet on later versions of Windows, downloading the original files from Microsoft's symbol server.
 - **[Windows 7/8/8.1/10 Taskbar Recreation](https://windhawk.net/mods/win81-taskbar-recreation)** – it recreates Windows 7/8/8.1/10-inspired taskbars on Windows 10 and 11, with twelve skins, task buttons, previews, Jump Lists and an integrated notification area.
 
 ## Related mods and overlaps
@@ -234,9 +236,9 @@ Credits to AdministratoX for the improvements and for restoring Text to Speech i
   $name: Restore Windows 7 Category Task Links
   $description: This setting restores classic task links under all Control Panel categories (System and Security, Programs, User Accounts, Clock/Language/Region, Ease of Access) as they appeared in Windows 7
 
-- inlinePersonalizationNavigation: false
+- inlinePersonalizationNavigation: true
   $name: In-place Personalization navigation
-  $description: This setting keeps "Desktop Background" and "Window Color" inside the same Control Panel window instead of opening the Settings app. If you already use the "Settings to Control Panel" mod, ms-settings:personalization-background/colors are already redirected to these same classic pages there; the difference here is navigating to them in place, without closing and reopening the Control Panel window. Off by default, since it has not been confirmed to work on every tested build; it is recommended to close and reopen the applet after changing this setting.
+  $description: This setting keeps "Desktop Background" and "Window Color" inside the same Control Panel window instead of opening the Settings app. If you already use the "Settings to Control Panel" mod, ms-settings:personalization-background/colors are already redirected to these same classic pages there; the difference here is navigating to them in place, without closing and reopening the Control Panel window. Enabled by default because in-place navigation has been reported working in tests by the author and testers across multiple Windows builds, including Windows 10 version 1809, Windows 10 version 21H2, and Windows 11 version 24H2. No incompatibilities have been reported by the author or testers so far, but compatibility with every build and mod combination is not guaranteed. Disable this setting if you encounter compatibility or navigation issues. Close and reopen the applet after changing this setting.
 */
 // ==/WindhawkModSettings==
 
@@ -929,10 +931,17 @@ static const std::wstring kGameControllersVirtualGuid = L"{b1e6c4a9-3d27-4f58-a9
 // also passed as the "real" GUID to AddVirtualApplet: it is never registered
 // in HKCR, so the registry lookup simply fails and the hardcoded name is used.
 static const std::wstring kOfflineFilesVirtualGuid = L"{91a8a4be-b5b5-4f7d-91cf-9a5608f6b665}";
-// Bluetooth Devices shell folder. As for the other virtual entries, the icon
-// is published under our own CLSID and opens the real folder through
-// "explorer.exe shell:::{realGuid}". Microsoft's "Canonical Names of Control
-// Panel Items" page does not list this folder, so no canonical name is used.
+// Bluetooth Devices uses a virtual Control Panel entry intentionally.
+// The author reports that listing the real Bluetooth CLSID directly does not
+// make the entry appear in Control Panel on the affected Windows builds;
+// therefore the virtual CLSID is not interchangeable with a direct namespace
+// entry for the real CLSID. The real CLSID remains the navigation target.
+// Preserve navigation within the existing Control Panel window: replacing it
+// with a separate window would be a functional regression. Any future change
+// must verify both entry visibility and in-place navigation on affected builds.
+// This explains the virtual entry, not the safety of the process-launch hook.
+// Microsoft's "Canonical Names of Control Panel Items" page does not list
+// this folder, so no canonical name is used.
 static const std::wstring kBluetoothDevicesGuid    = L"{28803f59-3a75-4058-995f-4ee5503b023c}";
 static const std::wstring kBluetoothVirtualGuid    = L"{5e2b7c14-9a6d-4f03-b8e1-2c7a4d9f6b35}";
 static const std::wstring kHomeGroupGuid           = L"{67ca7650-96e6-4fdd-bb43-a8e774f73a57}";
@@ -3327,6 +3336,11 @@ void InitDisplayNames() {
                               L"control.exe joy.cpl"))
             Wh_Log(L"Could not read Game Controllers' name/icon; virtual entry not created");
     }
+    // Keep the virtual entry: direct enumeration of the real Bluetooth CLSID
+    // was reported not to expose the item on the author's affected builds.
+    // Registration of the real folder alone does not establish that Control
+    // Panel will display it as an applet. Do not replace this with a direct
+    // GetNamespaceClsids entry without verifying visibility and in-place use.
     if (IsRegisteredClsid(kBluetoothDevicesGuid) &&
         !IsListedInControlPanelNameSpace(kBluetoothDevicesGuid)) {
         // Name and icon are copied from the real folder's registration. The
@@ -4188,51 +4202,96 @@ LSTATUS WINAPI RegEnumKeyWHook(HKEY hKey, DWORD dwIndex, LPWSTR lpName, DWORD cc
     }
 }
 
-// Bluetooth Devices in the same window. The virtual entry launches a new
-// "explorer.exe" process, which always opens a separate window. That launch is
-// intercepted here and the Explorer window the user clicked in is navigated
-// instead. If no such window is found, the normal launch goes ahead.
-static bool NavigateForegroundExplorer(const wchar_t* target) {
-    const HWND foreground = GetForegroundWindow();
-    if (!foreground) return false;
+// Interim hardening only: this retains the existing in-place navigation.
+// Event handles below are NOT real process/thread handles. RAII and C++
+// catches do not repair that contract or impose a timeout on COM calls.
+namespace BluetoothNavigation {
+template <typename T> class ComOwner {
+    T* value_ = nullptr;
+public:
+    ComOwner() = default;
+    ComOwner(const ComOwner&) = delete;
+    ComOwner& operator=(const ComOwner&) = delete;
+    ~ComOwner() { if (value_) value_->Release(); }
+    T** put() { return &value_; }
+    T* get() const { return value_; }
+    T* operator->() const { return value_; }
+};
+class Apartment {
+    HRESULT result_ = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+public:
+    ~Apartment() { if (SUCCEEDED(result_)) CoUninitialize(); }
+    bool usable() const { return SUCCEEDED(result_) || result_ == RPC_E_CHANGED_MODE; }
+};
+class BstrOwner {
+    BSTR value_;
+public:
+    explicit BstrOwner(const wchar_t* text) : value_(SysAllocString(text)) {}
+    BstrOwner(const BstrOwner&) = delete;
+    BstrOwner& operator=(const BstrOwner&) = delete;
+    ~BstrOwner() { SysFreeString(value_); }
+    BSTR get() const { return value_; }
+};
+class HandleOwner {
+    HANDLE value_;
+public:
+    explicit HandleOwner(HANDLE value) : value_(value) {}
+    HandleOwner(const HandleOwner&) = delete;
+    HandleOwner& operator=(const HandleOwner&) = delete;
+    ~HandleOwner() { if (value_) CloseHandle(value_); }
+    HANDLE get() const { return value_; }
+    HANDLE release() { HANDLE result = value_; value_ = nullptr; return result; }
+};
+static constexpr wchar_t kTarget[] =
+    L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::{28803F59-3A75-4058-995F-4EE5503B023C}";
+// Keep the original substring criterion: Explorer's internal launch may
+// carry extra flags, attributes, or command-line arguments. Do not reject
+// those here merely because they differ from a synthetic test invocation.
+static bool MatchesOriginalCommand(LPCWSTR commandLine) {
+    return commandLine && StrStrIW(commandLine, kTarget + 8); // omit "shell:::"
+}
+static thread_local bool navigating = false;
+struct ReentryGuard {
+    ReentryGuard() { navigating = true; }
+    ~ReentryGuard() { navigating = false; }
+};
+} // namespace BluetoothNavigation
 
-    const HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    bool navigated = false;
-    IShellWindows* windows = nullptr;
-    if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
-                                   IID_IShellWindows, reinterpret_cast<void**>(&windows)))) {
-        long count = 0;
-        windows->get_Count(&count);
-        for (long i = 0; i < count && !navigated; i++) {
-            VARIANT index{};
-            index.vt = VT_I4;
-            index.lVal = i;
-            IDispatch* dispatch = nullptr;
-            if (windows->Item(index, &dispatch) != S_OK || !dispatch) continue;
-            IWebBrowser2* browser = nullptr;
-            if (SUCCEEDED(dispatch->QueryInterface(IID_IWebBrowser2,
-                                                   reinterpret_cast<void**>(&browser)))) {
-                SHANDLE_PTR hwnd = 0;
-                if (SUCCEEDED(browser->get_HWND(&hwnd)) &&
-                    reinterpret_cast<HWND>(hwnd) == foreground) {
-                    VARIANT url{};
-                    url.vt = VT_BSTR;
-                    url.bstrVal = SysAllocString(target);
-                    VARIANT empty{};
-                    if (url.bstrVal) {
-                        navigated = SUCCEEDED(browser->Navigate2(&url, &empty, &empty,
-                                                                 &empty, &empty));
-                        SysFreeString(url.bstrVal);
-                    }
-                }
-                browser->Release();
-            }
-            dispatch->Release();
-        }
-        windows->Release();
+static bool NavigateForegroundExplorer(const wchar_t* target) {
+    using namespace BluetoothNavigation;
+    const HWND foreground = GetForegroundWindow();
+    if (!foreground) { Wh_Log(L"Bluetooth navigation: no foreground window"); return false; }
+    Apartment apartment;
+    ComOwner<IShellWindows> windows;
+    HRESULT hr = CoCreateInstance(CLSID_ShellWindows, nullptr, CLSCTX_ALL,
+        IID_IShellWindows, reinterpret_cast<void**>(windows.put()));
+    if (FAILED(hr) || !windows.get()) { Wh_Log(L"Bluetooth navigation: ShellWindows failed hr=0x%08lX", hr); return false; }
+    long count = 0;
+    if (FAILED(windows->get_Count(&count)) || count < 0) return false;
+    for (long i = 0; i < count; ++i) {
+        VARIANT index{};
+        index.vt = VT_I4;
+        index.lVal = i;
+        ComOwner<IDispatch> dispatch;
+        if (windows->Item(index, dispatch.put()) != S_OK || !dispatch.get()) continue;
+        ComOwner<IWebBrowser2> browser;
+        if (FAILED(dispatch->QueryInterface(IID_IWebBrowser2,
+            reinterpret_cast<void**>(browser.put()))) || !browser.get()) continue;
+        SHANDLE_PTR hwnd = 0;
+        if (FAILED(browser->get_HWND(&hwnd)) || reinterpret_cast<HWND>(hwnd) != foreground) continue;
+        BstrOwner text(target);
+        if (!text.get()) return false;
+        VARIANT url{};
+        url.vt = VT_BSTR;
+        url.bstrVal = text.get();
+        VARIANT empty{};
+        hr = browser->Navigate2(&url, &empty, &empty, &empty, &empty);
+        // S_OK means the request was accepted, not that the folder has loaded.
+        Wh_Log(L"Bluetooth navigation: Navigate2 hwnd=%p hr=0x%08lX (accepted is not loaded)", foreground, hr);
+        return SUCCEEDED(hr);
     }
-    if (SUCCEEDED(init)) CoUninitialize();
-    return navigated;
+    Wh_Log(L"Bluetooth navigation: no matching ShellWindows browser for hwnd=%p count=%ld", foreground, count);
+    return false;
 }
 
 using CreateProcessInternalW_t = BOOL(WINAPI*)(
@@ -4245,21 +4304,47 @@ BOOL WINAPI CreateProcessInternalWHook(
     LPSECURITY_ATTRIBUTES processAttributes, LPSECURITY_ATTRIBUTES threadAttributes,
     BOOL inheritHandles, DWORD flags, LPVOID environment, LPCWSTR directory,
     LPSTARTUPINFOW startupInfo, LPPROCESS_INFORMATION processInfo, PHANDLE newToken) {
-    // Only this mod's own Bluetooth command matches.
-    if (commandLine && processInfo &&
-        StrStrIW(commandLine, L"{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::{28803f59-3a75-4058-995f-4ee5503b023c}")) {
-        const bool navigated = NavigateForegroundExplorer(
-            L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::{28803F59-3A75-4058-995F-4EE5503B023C}");
-        Wh_Log(L"Bluetooth Devices: in-window navigation %s", navigated ? L"done" : L"not possible");
-        if (navigated) {
-            // The caller expects handles it can wait on and close: give it
-            // two already-signaled events instead of a process and a thread.
-            *processInfo = {};
-            processInfo->hProcess = CreateEventW(nullptr, TRUE, TRUE, nullptr);
-            processInfo->hThread = CreateEventW(nullptr, TRUE, TRUE, nullptr);
-            return TRUE;
+    using namespace BluetoothNavigation;
+    const DWORD entryError = GetLastError();
+    // Compatibility restoration: use the original command match and accept
+    // the same launch parameters as the author's working implementation.
+    // This deliberately retains its process-handle contract limitation.
+    if (g_settings.enableBluetooth.load() && !navigating && processInfo &&
+        MatchesOriginalCommand(commandLine)) {
+        Wh_Log(L"Bluetooth navigation compat-r2: intercepted flags=0x%08lX inherit=%d token=%d newToken=%d processAttrs=%d threadAttrs=%d startupCb=%lu",
+            flags, inheritHandles, token != nullptr, newToken != nullptr,
+            processAttributes != nullptr, threadAttributes != nullptr,
+            startupInfo ? startupInfo->cb : 0);
+        try {
+            {
+                ReentryGuard guard;
+                // Allocate both handles BEFORE navigating: failure must not
+                // navigate and then also execute the native fallback.
+                HandleOwner processEvent(CreateEventW(nullptr, TRUE, TRUE, nullptr));
+                if (!processEvent.get()) {
+                    Wh_Log(L"Bluetooth navigation: process placeholder allocation failed: %lu", GetLastError());
+                } else {
+                    HandleOwner threadEvent(CreateEventW(nullptr, TRUE, TRUE, nullptr));
+                    if (!threadEvent.get()) {
+                        Wh_Log(L"Bluetooth navigation: thread placeholder allocation failed: %lu", GetLastError());
+                    } else if (NavigateForegroundExplorer(kTarget)) {
+                        PROCESS_INFORMATION result{};
+                        result.hProcess = processEvent.release();
+                        result.hThread = threadEvent.release();
+                        *processInfo = result;
+                        SetLastError(entryError);
+                        return TRUE;
+                    }
+                }
+            }
+        } catch (...) {
+            // C++ exceptions only; not an AV/deadlock/COM timeout handler.
+            Wh_Log(L"Bluetooth navigation: C++ exception; preserving native fallback");
         }
     }
+    if (MatchesOriginalCommand(commandLine))
+        Wh_Log(L"Bluetooth navigation compat-r2: native fallback enabled=%d reentry=%d processInfo=%d; separate window possible", g_settings.enableBluetooth.load(), navigating, processInfo != nullptr);
+    SetLastError(entryError);
     return CreateProcessInternalWOriginal(
         token, application, commandLine, processAttributes, threadAttributes,
         inheritHandles, flags, environment, directory, startupInfo, processInfo, newToken);
