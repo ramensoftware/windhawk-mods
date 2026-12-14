@@ -2,9 +2,33 @@
 // @id              skyglass-live-weather
 // @name            Skyglass — Live Weather Taskbar
 // @name:ru-RU      Skyglass — живая погода на панели задач
+// @name:de         Skyglass — Live-Wetter in der Taskleiste
+// @name:fr         Skyglass — la météo en direct dans la barre des tâches
+// @name:es         Skyglass — el tiempo en vivo en la barra de tareas
+// @name:pt         Skyglass — clima ao vivo na barra de tarefas
+// @name:it         Skyglass — meteo dal vivo sulla barra delle applicazioni
+// @name:pl         Skyglass — pogoda na żywo na pasku zadań
+// @name:tr         Skyglass — görev çubuğunda canlı hava durumu
+// @name:uk         Skyglass — жива погода на панелі завдань
+// @name:zh-CN      Skyglass — 任务栏实时天气
+// @name:ja         Skyglass — タスクバーでライブ天気
+// @name:ko         Skyglass — 작업 표시줄 실시간 날씨
+// @name:vi         Skyglass — Thời tiết trực tiếp trên thanh tác vụ
 // @description     Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click
 // @description:ru-RU Панель задач превращается в небо за окном: день и ночь, дождь, снег и гроза, а по клику прогноз
-// @version         1.0.2
+// @description:de  Verwandelt die Taskleiste in den Himmel draußen: Tag und Nacht, Regen, Schnee und Gewitter, per Klick die Vorhersage
+// @description:fr  Transforme la barre des tâches en ciel du dehors : jour et nuit, pluie, neige et orages, et les prévisions en un clic
+// @description:es  Convierte la barra de tareas en el cielo de afuera: día y noche, lluvia, nieve y tormentas, y el pronóstico con un clic
+// @description:pt  Transforma a barra de tarefas no céu lá fora: dia e noite, chuva, neve e tempestades, e a previsão com um clique
+// @description:it  Trasforma la barra delle applicazioni nel cielo là fuori: giorno e notte, pioggia, neve e temporali, e le previsioni con un clic
+// @description:pl  Zamienia pasek zadań w niebo za oknem: dzień i noc, deszcz, śnieg i burze, a po kliknięciu prognoza
+// @description:tr  Görev çubuğunu dışarıdaki gökyüzüne çevirir: gece ve gündüz, yağmur, kar ve fırtına, tıklayınca da tahmin
+// @description:uk  Панель завдань перетворюється на небо за вікном: день і ніч, дощ, сніг і гроза, а по кліку прогноз
+// @description:zh-CN 把任务栏变成窗外的天空：白天黑夜、雨雪雷暴，点击即可查看预报
+// @description:ja  タスクバーが窓の外の空になります。昼と夜、雨、雪、雷雨。クリックで予報も表示
+// @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
+// @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
+// @version         1.1.0
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -30,14 +54,14 @@ Your taskbar becomes the sky outside your window. Dawn, day, sunset and stars, w
 1. Click **Install**.
 2. Let Skyglass know where you are: turn on Settings → Privacy & security → Location → "Let desktop apps access your location". Or type your city in the mod settings.
 
-Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the settings: the weather stays, the sky goes.
+Using a taskbar theme you want to keep? Turn off "Sky behind icons" in the settings: the weather stays, the sky goes. Want the weather somewhere else on the taskbar? Change "Capsule offset from the left edge".
 
 ## Details
 
 * Windows 11, taskbar at the bottom. Tested on build 26300.
 * Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.
 * 60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.
-* English and Russian. Units follow your region.
+* 14 languages, picked from Windows: English, Russian, German, French, Spanish, Portuguese, Italian, Polish, Turkish, Ukrainian, Chinese (Simplified), Japanese, Korean and Vietnamese. Units follow your region.
 * Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.
 
 ## Privacy
@@ -46,50 +70,14 @@ No accounts or keys. Your coordinates are rounded to about 5 km before they leav
 
 * [Open-Meteo](https://open-meteo.com) forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.
 * [NOAA SWPC](https://www.swpc.noaa.gov) aurora index: sends nothing. At most once an hour.
-* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep.
-* [BigDataCloud](https://www.bigdatacloud.com) city name: the rounded coordinates and the UI language, when your location changes. Only in Automatic mode with "Show city name" on.
+* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep. Once per city it also asks for the English name of the city it found, to see whether it has one in your language.
+* [BigDataCloud](https://www.bigdatacloud.com) city name, only with "Show city name" on: the UI language and, in Automatic mode, the rounded coordinates when your location changes. In City mode it gets the coordinates of the city you typed, once per city, if Open-Meteo has no name for it in your language.
 
 The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.
 
 ## Feedback
 
 Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues)
-
----
-
-# Skyglass: живая погода на панели задач
-
-Панель задач превращается в небо за вашим окном. Рассвет, день, закат и звёзды, а ещё настоящий дождь, снег и гроза. Клик по погоде слева открывает прогноз.
-
-## Как установить
-
-1. Нажмите **Установить**.
-2. Разрешите моду узнать, где вы: Параметры → Конфиденциальность и защита → Расположение → «Разрешить классическим приложениям доступ к расположению». Или впишите город в настройках мода.
-
-Хотите оставить свою тему панели задач? Выключите в настройках «Небо за значками»: погода останется, небо уйдёт.
-
-## Подробности
-
-* Windows 11, панель задач внизу. Проверено на сборке 26300.
-* Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.
-* 60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.
-* Английский и русский. Единицы измерения по региону.
-* Taskbar Weather показывает погоду текстом, Skyglass раскрашивает саму панель задач. Их можно включить вместе.
-
-## Приватность
-
-Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.
-
-* Прогноз [Open-Meteo](https://open-meteo.com): округлённые координаты. При запуске, каждые 10 минут, после сна, при обновлении, смене настроек и открытии панели, если данным больше 5 минут. Пока запрос не проходит, повтор каждые 2 минуты.
-* Индекс северного сияния [NOAA SWPC](https://www.swpc.noaa.gov): ничего не отправляет. Не чаще раза в час.
-* Поиск города [Open-Meteo](https://open-meteo.com), только в режиме «Город»: название города и язык интерфейса. При запуске, каждые 30 минут, при обновлении, смене настроек и после сна.
-* Название города от [BigDataCloud](https://www.bigdatacloud.com): округлённые координаты и язык интерфейса, когда меняется место. Только в автоматическом режиме с включённым «Показывать название города».
-
-Прогноз и запрос к NOAA работают всегда, пока мод включён. В автоматическом режиме мод раз в 30 минут спрашивает у Windows местоположение, поэтому Windows может показывать значок геолокации. В режиме «Город» его не будет.
-
-## Обратная связь
-
-Ошибки и идеи: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/skyglass/issues)
 */
 // ==/WindhawkModReadme==
 
@@ -98,36 +86,372 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
 - language: auto
   $name: Language
   $name:ru-RU: Язык
+  $name:de: Sprache
+  $name:fr: Langue
+  $name:es: Idioma
+  $name:pt: Idioma
+  $name:it: Lingua
+  $name:pl: Język
+  $name:tr: Dil
+  $name:uk: Мова
+  $name:zh-CN: 语言
+  $name:ja: 言語
+  $name:ko: 언어
+  $name:vi: Ngôn ngữ
   $options:
   - auto: Same as Windows
   - en: English
   - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
   $options:ru-RU:
   - auto: Как в Windows
   - en: English
   - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:de:
+  - auto: Wie in Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:fr:
+  - auto: Comme Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:es:
+  - auto: Igual que Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:pt:
+  - auto: Igual ao Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:it:
+  - auto: Come Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:pl:
+  - auto: Jak w Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:tr:
+  - auto: Windows ile aynı
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:uk:
+  - auto: Як у Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:zh-CN:
+  - auto: 跟随 Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:ja:
+  - auto: Windows と同じ
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:ko:
+  - auto: Windows와 동일
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
+  $options:vi:
+  - auto: Giống Windows
+  - en: English
+  - ru: Русский
+  - de: Deutsch
+  - fr: Français
+  - es: Español
+  - pt: Português
+  - it: Italiano
+  - pl: Polski
+  - tr: Türkçe
+  - uk: Українська
+  - zh: 中文（简体）
+  - ja: 日本語
+  - ko: 한국어
+  - vi: Tiếng Việt
 - locationMode: auto
   $name: Location
   $name:ru-RU: Местоположение
+  $name:de: Standort
+  $name:fr: Emplacement
+  $name:es: Ubicación
+  $name:pt: Localização
+  $name:it: Posizione
+  $name:pl: Lokalizacja
+  $name:tr: Konum
+  $name:uk: Розташування
+  $name:zh-CN: 位置
+  $name:ja: 場所
+  $name:ko: 위치
+  $name:vi: Vị trí
   $options:
   - auto: Automatic (Windows location)
   - city: City from the setting below
   $options:ru-RU:
   - auto: Автоматически (геолокация Windows)
   - city: Город из настройки ниже
+  $options:de:
+  - auto: Automatisch (Windows-Standort)
+  - city: Stadt aus der Einstellung unten
+  $options:fr:
+  - auto: Automatique (localisation Windows)
+  - city: Ville indiquée ci-dessous
+  $options:es:
+  - auto: Automática (ubicación de Windows)
+  - city: Ciudad de la opción de abajo
+  $options:pt:
+  - auto: Automática (localização do Windows)
+  - city: Cidade da opção abaixo
+  $options:it:
+  - auto: Automatica (posizione di Windows)
+  - city: Città dall’impostazione qui sotto
+  $options:pl:
+  - auto: Automatyczna (lokalizacja Windows)
+  - city: Miasto z ustawienia poniżej
+  $options:tr:
+  - auto: Otomatik (Windows konumu)
+  - city: Aşağıdaki ayardaki şehir
+  $options:uk:
+  - auto: Автоматично (геолокація Windows)
+  - city: Місто з налаштування нижче
+  $options:zh-CN:
+  - auto: 自动（Windows 定位）
+  - city: 使用下方设置的城市
+  $options:ja:
+  - auto: 自動（Windows の位置情報）
+  - city: 下の設定の都市
+  $options:ko:
+  - auto: 자동 (Windows 위치)
+  - city: 아래 설정의 도시
+  $options:vi:
+  - auto: Tự động (vị trí của Windows)
+  - city: Thành phố trong cài đặt bên dưới
 - city: ""
   $name: City
   $name:ru-RU: Город
+  $name:de: Stadt
+  $name:fr: Ville
+  $name:es: Ciudad
+  $name:pt: Cidade
+  $name:it: Città
+  $name:pl: Miasto
+  $name:tr: Şehir
+  $name:uk: Місто
+  $name:zh-CN: 城市
+  $name:ja: 都市
+  $name:ko: 도시
+  $name:vi: Thành phố
   $description: Used when Location is set to City, e.g. "Ho Chi Minh City" or "Москва"
   $description:ru-RU: Используется, если в «Местоположении» выбран город, например «Хошимин» или «Moscow»
+  $description:de: Wird verwendet, wenn „Standort“ auf Stadt steht, z. B. „München“ oder „Tokyo“
+  $description:fr: Utilisée si « Emplacement » est réglé sur Ville, par ex. « Lyon » ou « Tokyo »
+  $description:es: Se usa si «Ubicación» está en Ciudad, p. ej. «Sevilla» o «Tokyo»
+  $description:pt: Usada quando “Localização” está em Cidade, por ex. “Recife” ou “Tokyo”
+  $description:it: Usata se «Posizione» è impostata su Città, ad es. «Bologna» o «Tokyo»
+  $description:pl: Używane, gdy „Lokalizacja” to Miasto, np. „Kraków” lub „Tokyo”
+  $description:tr: Konum Şehir olarak ayarlandığında kullanılır, örneğin “İzmir” veya “Tokyo”
+  $description:uk: Використовується, якщо в «Розташуванні» вибрано місто, наприклад «Львів» або «Tokyo»
+  $description:zh-CN: 位置设为城市时使用，例如“上海”或“Tokyo”
+  $description:ja: 場所が「都市」のときに使います。例「札幌」「Paris」
+  $description:ko: 위치가 도시로 설정된 경우 사용합니다. 예를 들어 “부산” 또는 “Tokyo”
+  $description:vi: Dùng khi Vị trí được đặt là Thành phố, ví dụ “Đà Lạt” hoặc “Tokyo”
 - showCityName: true
   $name: Show city name
   $name:ru-RU: Показывать название города
-  $description: For automatic location the name is looked up via BigDataCloud
-  $description:ru-RU: При автоматическом месте название ищется через BigDataCloud
+  $name:de: Stadtnamen anzeigen
+  $name:fr: Afficher le nom de la ville
+  $name:es: Mostrar el nombre de la ciudad
+  $name:pt: Mostrar o nome da cidade
+  $name:it: Mostra il nome della città
+  $name:pl: Pokazuj nazwę miasta
+  $name:tr: Şehir adını göster
+  $name:uk: Показувати назву міста
+  $name:zh-CN: 显示城市名称
+  $name:ja: 都市名を表示
+  $name:ko: 도시 이름 표시
+  $name:vi: Hiện tên thành phố
+  $description: City names come from Open-Meteo and BigDataCloud
+  $description:ru-RU: Названия городов берутся из Open-Meteo и BigDataCloud
+  $description:de: Stadtnamen kommen von Open-Meteo und BigDataCloud
+  $description:fr: Les noms de ville viennent d’Open-Meteo et de BigDataCloud
+  $description:es: Los nombres de ciudad vienen de Open-Meteo y BigDataCloud
+  $description:pt: Os nomes das cidades vêm do Open-Meteo e do BigDataCloud
+  $description:it: I nomi delle città arrivano da Open-Meteo e BigDataCloud
+  $description:pl: Nazwy miast pochodzą z Open-Meteo i BigDataCloud
+  $description:tr: Şehir adları Open-Meteo ve BigDataCloud’dan gelir
+  $description:uk: Назви міст беруться з Open-Meteo і BigDataCloud
+  $description:zh-CN: 城市名称来自 Open-Meteo 和 BigDataCloud
+  $description:ja: 都市名は Open-Meteo と BigDataCloud から取得します
+  $description:ko: 도시 이름은 Open-Meteo와 BigDataCloud에서 가져옵니다
+  $description:vi: Tên thành phố lấy từ Open-Meteo và BigDataCloud
 - temperatureUnit: auto
   $name: Temperature
   $name:ru-RU: Температура
+  $name:de: Temperatur
+  $name:fr: Température
+  $name:es: Temperatura
+  $name:pt: Temperatura
+  $name:it: Temperatura
+  $name:pl: Temperatura
+  $name:tr: Sıcaklık
+  $name:uk: Температура
+  $name:zh-CN: 温度
+  $name:ja: 気温
+  $name:ko: 온도
+  $name:vi: Nhiệt độ
   $options:
   - auto: By region
   - c: °C
@@ -136,9 +460,69 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - auto: По региону
   - c: °C
   - f: °F
+  $options:de:
+  - auto: Nach Region
+  - c: °C
+  - f: °F
+  $options:fr:
+  - auto: Selon la région
+  - c: °C
+  - f: °F
+  $options:es:
+  - auto: Según la región
+  - c: °C
+  - f: °F
+  $options:pt:
+  - auto: Pela região
+  - c: °C
+  - f: °F
+  $options:it:
+  - auto: In base alla regione
+  - c: °C
+  - f: °F
+  $options:pl:
+  - auto: Według regionu
+  - c: °C
+  - f: °F
+  $options:tr:
+  - auto: Bölgeye göre
+  - c: °C
+  - f: °F
+  $options:uk:
+  - auto: За регіоном
+  - c: °C
+  - f: °F
+  $options:zh-CN:
+  - auto: 按地区
+  - c: °C
+  - f: °F
+  $options:ja:
+  - auto: 地域に合わせる
+  - c: °C
+  - f: °F
+  $options:ko:
+  - auto: 지역에 따라
+  - c: °C
+  - f: °F
+  $options:vi:
+  - auto: Theo khu vực
+  - c: °C
+  - f: °F
 - windUnit: auto
   $name: Wind speed
   $name:ru-RU: Скорость ветра
+  $name:de: Windgeschwindigkeit
+  $name:fr: Vitesse du vent
+  $name:es: Velocidad del viento
+  $name:pt: Velocidade do vento
+  $name:it: Velocità del vento
+  $name:pl: Prędkość wiatru
+  $name:tr: Rüzgar hızı
+  $name:uk: Швидкість вітру
+  $name:zh-CN: 风速
+  $name:ja: 風速
+  $name:ko: 풍속
+  $name:vi: Tốc độ gió
   $options:
   - auto: By region
   - ms: m/s
@@ -149,9 +533,81 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - ms: м/с
   - kmh: км/ч
   - mph: миль/ч
+  $options:de:
+  - auto: Nach Region
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:fr:
+  - auto: Selon la région
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:es:
+  - auto: Según la región
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:pt:
+  - auto: Pela região
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:it:
+  - auto: In base alla regione
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:pl:
+  - auto: Według regionu
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:tr:
+  - auto: Bölgeye göre
+  - ms: m/s
+  - kmh: km/sa
+  - mph: mil/sa
+  $options:uk:
+  - auto: За регіоном
+  - ms: м/с
+  - kmh: км/год
+  - mph: миль/год
+  $options:zh-CN:
+  - auto: 按地区
+  - ms: 米/秒
+  - kmh: 公里/时
+  - mph: 英里/时
+  $options:ja:
+  - auto: 地域に合わせる
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:ko:
+  - auto: 지역에 따라
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
+  $options:vi:
+  - auto: Theo khu vực
+  - ms: m/s
+  - kmh: km/h
+  - mph: mph
 - pressureUnit: auto
   $name: Pressure
   $name:ru-RU: Давление
+  $name:de: Luftdruck
+  $name:fr: Pression
+  $name:es: Presión
+  $name:pt: Pressão
+  $name:it: Pressione
+  $name:pl: Ciśnienie
+  $name:tr: Basınç
+  $name:uk: Тиск
+  $name:zh-CN: 气压
+  $name:ja: 気圧
+  $name:ko: 기압
+  $name:vi: Áp suất
   $options:
   - auto: By region
   - mmhg: mmHg
@@ -162,21 +618,153 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - mmhg: мм рт. ст.
   - hpa: гПа
   - inhg: дюймы рт. ст.
+  $options:de:
+  - auto: Nach Region
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:fr:
+  - auto: Selon la région
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:es:
+  - auto: Según la región
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:pt:
+  - auto: Pela região
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:it:
+  - auto: In base alla regione
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:pl:
+  - auto: Według regionu
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:tr:
+  - auto: Bölgeye göre
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:uk:
+  - auto: За регіоном
+  - mmhg: мм рт. ст.
+  - hpa: гПа
+  - inhg: дюйми рт. ст.
+  $options:zh-CN:
+  - auto: 按地区
+  - mmhg: 毫米汞柱
+  - hpa: 百帕
+  - inhg: 英寸汞柱
+  $options:ja:
+  - auto: 地域に合わせる
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:ko:
+  - auto: 지역에 따라
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
+  $options:vi:
+  - auto: Theo khu vực
+  - mmhg: mmHg
+  - hpa: hPa
+  - inhg: inHg
 - skyBehindIcons: true
   $name: Sky behind icons
   $name:ru-RU: Небо за значками
+  $name:de: Himmel hinter den Symbolen
+  $name:fr: Ciel derrière les icônes
+  $name:es: Cielo detrás de los iconos
+  $name:pt: Céu atrás dos ícones
+  $name:it: Cielo dietro le icone
+  $name:pl: Niebo za ikonami
+  $name:tr: Simgelerin arkasında gökyüzü
+  $name:uk: Небо за значками
+  $name:zh-CN: 图标后的天空
+  $name:ja: アイコンの後ろの空
+  $name:ko: 아이콘 뒤 하늘
+  $name:vi: Bầu trời sau biểu tượng
   $description: Turn off if another mod themes the taskbar background
   $description:ru-RU: Выключите, если фон панели задач меняет другой мод
+  $description:de: Ausschalten, wenn ein anderer Mod den Hintergrund der Taskleiste gestaltet
+  $description:fr: À désactiver si un autre mod modifie le fond de la barre des tâches
+  $description:es: Desactívalo si otro mod cambia el fondo de la barra de tareas
+  $description:pt: Desative se outro mod alterar o fundo da barra de tarefas
+  $description:it: Disattivalo se un altro mod cambia lo sfondo della barra delle applicazioni
+  $description:pl: Wyłącz, jeśli inny mod zmienia tło paska zadań
+  $description:tr: Görev çubuğu arka planını başka bir mod değiştiriyorsa kapatın
+  $description:uk: Вимкніть, якщо фон панелі завдань змінює інший мод
+  $description:zh-CN: 如果有其他模组更改任务栏背景，请关闭此项
+  $description:ja: 別の Mod がタスクバーの背景を変更している場合はオフにしてください
+  $description:ko: 다른 모드가 작업 표시줄 배경을 바꾸는 경우 끄세요
+  $description:vi: Tắt nếu một mod khác thay đổi nền thanh tác vụ
 - capsuleOffset: 6
   $name: Capsule offset from the left edge (px)
   $name:ru-RU: Отступ капсулы от левого края (пикс.)
+  $name:de: Abstand der Kapsel vom linken Rand (px)
+  $name:fr: Décalage de la capsule depuis le bord gauche (px)
+  $name:es: Distancia de la cápsula al borde izquierdo (px)
+  $name:pt: Distância da cápsula até a borda esquerda (px)
+  $name:it: Distanza della capsula dal bordo sinistro (px)
+  $name:pl: Odstęp kapsuły od lewej krawędzi (px)
+  $name:tr: Kapsülün sol kenardan uzaklığı (px)
+  $name:uk: Відступ капсули від лівого краю (пікс.)
+  $name:zh-CN: 胶囊距左边缘的距离（像素）
+  $name:ja: 左端からのカプセルの位置（px）
+  $name:ko: 왼쪽 가장자리에서 캡슐까지 거리(px)
+  $name:vi: Khoảng cách viên nang tới mép trái (px)
   $description: Preferred position. If that place is taken, the capsule moves to free space next to the system tray
   $description:ru-RU: Желаемое место. Если оно занято, капсула переезжает на свободное место у области уведомлений
+  $description:de: Bevorzugte Position. Ist der Platz belegt, rückt die Kapsel in freien Raum neben dem Infobereich
+  $description:fr: Position souhaitée. Si la place est prise, la capsule se déplace vers un espace libre près de la zone de notification
+  $description:es: Posición preferida. Si está ocupada, la cápsula se mueve a un espacio libre junto al área de notificación
+  $description:pt: Posição preferida. Se o lugar estiver ocupado, a cápsula vai para um espaço livre perto da área de notificação
+  $description:it: Posizione preferita. Se è occupata, la capsula si sposta nello spazio libero vicino all’area di notifica
+  $description:pl: Preferowane miejsce. Jeśli jest zajęte, kapsuła przesuwa się na wolne miejsce obok zasobnika systemowego
+  $description:tr: Tercih edilen konum. Yer doluysa kapsül, bildirim alanının yanındaki boş alana geçer
+  $description:uk: Бажане місце. Якщо воно зайняте, капсула переїжджає на вільне місце біля області сповіщень
+  $description:zh-CN: 首选位置。如果该位置被占用，胶囊会移到通知区域旁的空位
+  $description:ja: 希望する位置。空いていない場合、カプセルは通知領域の横の空きスペースに移動します
+  $description:ko: 선호하는 위치입니다. 자리가 차 있으면 캡슐이 알림 영역 옆 빈 공간으로 이동합니다
+  $description:vi: Vị trí mong muốn. Nếu chỗ đó bị chiếm, viên nang sẽ chuyển sang chỗ trống cạnh khay hệ thống
 - frameRateMode: auto
   $name: Animation frame rate
   $name:ru-RU: Частота анимации
+  $name:de: Bildrate der Animation
+  $name:fr: Fréquence d’animation
+  $name:es: Fotogramas de la animación
+  $name:pt: Taxa de quadros da animação
+  $name:it: Frequenza dell’animazione
+  $name:pl: Płynność animacji
+  $name:tr: Animasyon kare hızı
+  $name:uk: Частота анімації
+  $name:zh-CN: 动画帧率
+  $name:ja: アニメーションのフレームレート
+  $name:ko: 애니메이션 프레임 속도
+  $name:vi: Tốc độ khung hình
   $description: In Windows energy saver mode the sky behind icons is hidden and only the capsule stays animated
   $description:ru-RU: В режиме энергосбережения Windows небо за значками скрывается, анимируется только капсула
+  $description:de: Im Energiesparmodus von Windows wird der Himmel hinter den Symbolen ausgeblendet, nur die Kapsel bleibt animiert
+  $description:fr: En mode économiseur d’énergie de Windows, le ciel derrière les icônes est masqué et seule la capsule reste animée
+  $description:es: Con el ahorro de energía de Windows, el cielo detrás de los iconos se oculta y solo la cápsula sigue animada
+  $description:pt: No modo de economia de energia do Windows, o céu atrás dos ícones some e só a cápsula continua animada
+  $description:it: Con il risparmio energia di Windows il cielo dietro le icone viene nascosto e resta animata solo la capsula
+  $description:pl: W trybie oszczędzania energii Windows niebo za ikonami jest ukryte, animuje się tylko kapsuła
+  $description:tr: Windows enerji tasarrufu modunda simgelerin arkasındaki gökyüzü gizlenir, yalnızca kapsül hareketli kalır
+  $description:uk: У режимі енергозбереження Windows небо за значками ховається, анімується лише капсула
+  $description:zh-CN: 在 Windows 节能模式下，图标后的天空会隐藏，只有胶囊保持动画
+  $description:ja: Windows の省電力モードでは、アイコンの後ろの空は非表示になり、カプセルだけがアニメーションします
+  $description:ko: Windows 에너지 절약 모드에서는 아이콘 뒤 하늘이 숨겨지고 캡슐만 움직입니다
+  $description:vi: Ở chế độ tiết kiệm năng lượng của Windows, bầu trời sau biểu tượng bị ẩn và chỉ viên nang còn chuyển động
   $options:
   - auto: 60 fps on power, 30 on battery
   - smooth: Always 60 fps
@@ -185,11 +773,83 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
   - auto: 60 к/с от сети, 30 от батареи
   - smooth: Всегда 60 к/с
   - economy: Всегда 30 к/с
+  $options:de:
+  - auto: 60 fps am Netz, 30 im Akkubetrieb
+  - smooth: Immer 60 fps
+  - economy: Immer 30 fps
+  $options:fr:
+  - auto: 60 i/s sur secteur, 30 sur batterie
+  - smooth: Toujours 60 i/s
+  - economy: Toujours 30 i/s
+  $options:es:
+  - auto: 60 fps con corriente, 30 con batería
+  - smooth: Siempre 60 fps
+  - economy: Siempre 30 fps
+  $options:pt:
+  - auto: 60 fps na tomada, 30 na bateria
+  - smooth: Sempre 60 fps
+  - economy: Sempre 30 fps
+  $options:it:
+  - auto: 60 fps con alimentatore, 30 a batteria
+  - smooth: Sempre 60 fps
+  - economy: Sempre 30 fps
+  $options:pl:
+  - auto: 60 kl./s na zasilaczu, 30 na baterii
+  - smooth: Zawsze 60 kl./s
+  - economy: Zawsze 30 kl./s
+  $options:tr:
+  - auto: Prizde 60 fps, pilde 30
+  - smooth: Her zaman 60 fps
+  - economy: Her zaman 30 fps
+  $options:uk:
+  - auto: 60 к/с від мережі, 30 від батареї
+  - smooth: Завжди 60 к/с
+  - economy: Завжди 30 к/с
+  $options:zh-CN:
+  - auto: 接通电源时 60 fps，使用电池时 30 fps
+  - smooth: 始终 60 fps
+  - economy: 始终 30 fps
+  $options:ja:
+  - auto: 電源接続時 60 fps、バッテリー時 30 fps
+  - smooth: 常に 60 fps
+  - economy: 常に 30 fps
+  $options:ko:
+  - auto: 전원 연결 시 60fps, 배터리 사용 시 30fps
+  - smooth: 항상 60fps
+  - economy: 항상 30fps
+  $options:vi:
+  - auto: 60 fps khi cắm sạc, 30 khi dùng pin
+  - smooth: Luôn 60 fps
+  - economy: Luôn 30 fps
 - debugLog: false
   $name: Debug log
   $name:ru-RU: Журнал отладки
+  $name:de: Debug-Protokoll
+  $name:fr: Journal de débogage
+  $name:es: Registro de depuración
+  $name:pt: Log de depuração
+  $name:it: Log di debug
+  $name:pl: Dziennik debugowania
+  $name:tr: Hata ayıklama günlüğü
+  $name:uk: Журнал налагодження
+  $name:zh-CN: 调试日志
+  $name:ja: デバッグログ
+  $name:ko: 디버그 로그
+  $name:vi: Nhật ký gỡ lỗi
   $description: Also writes skyglass.log to the mod storage folder, for bug reports
-  $description:ru-RU: Дополнительно пишет skyglass.log в папку хранения мода — для сообщений об ошибках
+  $description:ru-RU: Дополнительно пишет skyglass.log в папку хранения мода, для сообщений об ошибках
+  $description:de: Schreibt zusätzlich skyglass.log in den Speicherordner des Mods, für Fehlerberichte
+  $description:fr: Écrit aussi skyglass.log dans le dossier de stockage du mod, pour signaler un bug
+  $description:es: Además escribe skyglass.log en la carpeta de almacenamiento del mod, para informar de errores
+  $description:pt: Também grava skyglass.log na pasta de armazenamento do mod, para relatar bugs
+  $description:it: Scrive anche skyglass.log nella cartella di archiviazione del mod, per segnalare bug
+  $description:pl: Dodatkowo zapisuje skyglass.log w folderze danych moda, do zgłaszania błędów
+  $description:tr: Hata bildirimleri için mod depolama klasörüne ayrıca skyglass.log yazar
+  $description:uk: Додатково пише skyglass.log у папку зберігання мода, для повідомлень про помилки
+  $description:zh-CN: 另外将 skyglass.log 写入模组存储文件夹，便于报告问题
+  $description:ja: 不具合報告用に、Mod の保存フォルダーに skyglass.log も書き出します
+  $description:ko: 버그 신고용으로 모드 저장 폴더에 skyglass.log도 기록합니다
+  $description:vi: Ghi thêm skyglass.log vào thư mục lưu trữ của mod để báo lỗi
 */
 // ==/WindhawkModSettings==
 
@@ -320,7 +980,35 @@ struct Settings {
 
 static Settings g_settings;
 static std::mutex g_settingsMutex;
-static std::atomic<bool> g_russian{false};
+// UI languages. The order is the column order of every table below.
+enum Lang { L_EN, L_RU, L_DE, L_FR, L_ES, L_PT, L_IT, L_PL, L_TR, L_UK, L_ZH, L_JA, L_KO, L_VI, L_COUNT };
+// Setting values and the language code sent to the geocoding services.
+static const wchar_t* const kLangCodes[L_COUNT] = {L"en", L"ru", L"de", L"fr", L"es", L"pt", L"it", L"pl", L"tr", L"uk", L"zh", L"ja", L"ko", L"vi"};
+// For DirectWrite: picks the right CJK glyph forms from the system font fallback.
+static const wchar_t* const kLangLocales[L_COUNT] = {L"en-US", L"ru-RU", L"de-DE", L"fr-FR", L"es-ES", L"pt-BR", L"it-IT", L"pl-PL", L"tr-TR", L"uk-UA", L"zh-CN", L"ja-JP", L"ko-KR", L"vi-VN"};
+static std::atomic<int> g_lang{L_EN};
+
+// "Same as Windows": the Windows display language, English if it isn't one of ours.
+static int WindowsLang() {
+    LANGID id = GetUserDefaultUILanguage();
+    switch (PRIMARYLANGID(id)) {
+        case LANG_RUSSIAN: return L_RU;
+        case LANG_GERMAN: return L_DE;
+        case LANG_FRENCH: return L_FR;
+        case LANG_SPANISH: return L_ES;
+        case LANG_PORTUGUESE: return L_PT;
+        case LANG_ITALIAN: return L_IT;
+        case LANG_POLISH: return L_PL;
+        case LANG_TURKISH: return L_TR;
+        case LANG_UKRAINIAN: return L_UK;
+        case LANG_JAPANESE: return L_JA;
+        case LANG_KOREAN: return L_KO;
+        case LANG_VIETNAMESE: return L_VI;
+        case LANG_CHINESE:  // Simplified only; Traditional readers get English
+            return SUBLANGID(id) == SUBLANG_CHINESE_SIMPLIFIED || SUBLANGID(id) == SUBLANG_CHINESE_SINGAPORE ? L_ZH : L_EN;
+    }
+    return L_EN;
+}
 
 static std::wstring ReadStr(const wchar_t* name) {
     return WindhawkUtils::StringSetting::make(name).get();
@@ -343,7 +1031,10 @@ static void LoadSettings() {
     s.debugLog = Wh_GetIntSetting(L"debugLog") != 0;
     if (s.language.empty()) s.language = L"auto";
     if (s.locationMode.empty()) s.locationMode = L"auto";
-    g_russian = s.language == L"ru" || (s.language != L"en" && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN);
+    int lang = WindowsLang();
+    for (int i = 0; i < L_COUNT; i++)
+        if (s.language == kLangCodes[i]) lang = i;
+    g_lang = lang;
     std::lock_guard lock(g_settingsMutex);
     g_settings = s;
     g_debugLog = s.debugLog || GetFileAttributesW((g_storageDir + L"\\debug.flag").c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -368,10 +1059,10 @@ static Settings CurrentSettings() {
 // Language and units
 // ============================================================================
 
-// Computed in LoadSettings: the panel asks for every string, dozens of times
-// per frame. "Same as Windows" follows the Windows display language only;
-// anything other than Russian gets English.
-static bool IsRussian() { return g_russian; }
+// Computed in LoadSettings: the panel asks for every string, dozens of times per frame.
+static int Lang() { return g_lang; }
+static bool IsRussian() { return g_lang == L_RU; }
+static const wchar_t* LangCode() { return kLangCodes[Lang()]; }
 
 static std::wstring RegionCountry() {
     wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
@@ -415,58 +1106,97 @@ static PressUnit CurPressUnit() {
     return IsRussian() ? PressUnit::MmHg : PressUnit::HPa;
 }
 
-// UI strings: [English, Russian]
+// UI strings, one row per language (in Lang order).
 enum StrId {
     S_FEELS, S_WIND, S_HUMIDITY, S_PRESSURE, S_UV, S_VISIBILITY, S_SUN, S_HOURLY, S_WEEK,
     S_NOW, S_TODAY, S_TOMORROW, S_UPDATED, S_NO_CONNECTION, S_LOADING, S_GUSTS, S_SUNSET,
     S_VERY_HUMID, S_DRY, S_COMFORT, S_POOR, S_MEDIUM, S_EXCELLENT, S_KM, S_REFRESH,
     S_PREVIEW, S_RAINBOW, S_AURORA, S_METEORS, S_HAIL, S_BLIZZARD,
-    S_HERE, S_UV_LOW, S_UV_MOD, S_UV_HIGH, S_UV_VHIGH, S_UV_EXT, S_SETTINGS_HINT, S_SET_CITY, S_COUNT
+    S_HERE, S_UV_LOW, S_UV_MOD, S_UV_HIGH, S_UV_VHIGH, S_UV_EXT, S_SETTINGS_HINT, S_SET_CITY, S_PER_HOUR, S_COUNT
 };
 
-static const wchar_t* kStrings[S_COUNT][2] = {
-    {L"Feels like", L"Ощущается как"},
-    {L"Wind", L"Ветер"},
-    {L"Humidity", L"Влажность"},
-    {L"Pressure", L"Давление"},
-    {L"UV index", L"УФ-индекс"},
-    {L"Visibility", L"Видимость"},
-    {L"Sun", L"Солнце"},
-    {L"HOURLY FORECAST", L"ПОЧАСОВОЙ ПРОГНОЗ"},
-    {L"7-DAY FORECAST", L"НА НЕДЕЛЮ"},
-    {L"Now", L"Сейчас"},
-    {L"Today", L"Сегодня"},
-    {L"Tomorrow", L"Завтра"},
-    {L"Updated at", L"Обновлено в"},
-    {L"No connection", L"Нет связи"},
-    {L"Loading…", L"Загрузка…"},
-    {L"gusts", L"порывы"},
-    {L"sunset", L"закат"},
-    {L"Very humid", L"Очень влажно"},
-    {L"Dry", L"Сухо"},
-    {L"Comfortable", L"Комфортно"},
-    {L"Poor", L"Плохая"},
-    {L"Moderate", L"Средняя"},
-    {L"Excellent", L"Отличная"},
-    {L"km", L"км"},
-    {L"Refresh weather", L"Обновить погоду"},
-    {L"Preview", L"Показ эффекта"},
-    {L"Rainbow", L"Радуга"},
-    {L"Northern lights", L"Северное сияние"},
-    {L"Meteors", L"Метеоры"},
-    {L"Hail", L"Град"},
-    {L"Blizzard", L"Метель"},
-    {L"Here", L"Здесь"},
-    {L"low", L"низкий"},
-    {L"moderate", L"умеренный"},
-    {L"high", L"высокий"},
-    {L"very high", L"очень высокий"},
-    {L"extreme", L"экстремальный"},
-    {L"Settings: Windhawk → Skyglass", L"Настройки: Windhawk → Skyglass"},
-    {L"Set your city", L"Укажите город"},
+static const wchar_t* const kStrings[L_COUNT][S_COUNT] = {
+    {L"Feels like", L"Wind", L"Humidity", L"Pressure", L"UV index", L"Visibility", L"Sun", L"HOURLY FORECAST", L"7-DAY FORECAST",
+     L"Now", L"Today", L"Tomorrow", L"Updated at", L"No connection", L"Loading…", L"gusts", L"sunset",
+     L"Very humid", L"Dry", L"Comfortable", L"Poor", L"Moderate", L"Excellent", L"km", L"Refresh weather",
+     L"Preview", L"Rainbow", L"Northern lights", L"Meteors", L"Hail", L"Blizzard",
+     L"Here", L"low", L"moderate", L"high", L"very high", L"extreme", L"Settings: Windhawk → Skyglass", L"Set your city", L"/h"},
+    {L"Ощущается как", L"Ветер", L"Влажность", L"Давление", L"УФ-индекс", L"Видимость", L"Солнце", L"ПОЧАСОВОЙ ПРОГНОЗ", L"НА НЕДЕЛЮ",
+     L"Сейчас", L"Сегодня", L"Завтра", L"Обновлено в", L"Нет связи", L"Загрузка…", L"порывы", L"закат",
+     L"Очень влажно", L"Сухо", L"Комфортно", L"Плохая", L"Средняя", L"Отличная", L"км", L"Обновить погоду",
+     L"Показ эффекта", L"Радуга", L"Северное сияние", L"Метеоры", L"Град", L"Метель",
+     L"Здесь", L"низкий", L"умеренный", L"высокий", L"очень высокий", L"экстремальный", L"Настройки: Windhawk → Skyglass", L"Укажите город", L"/ч"},
+    {L"Gefühlt", L"Wind", L"Luftfeuchte", L"Luftdruck", L"UV-Index", L"Sichtweite", L"Sonne", L"STÜNDLICH", L"7 TAGE",
+     L"Jetzt", L"Heute", L"Morgen", L"Stand", L"Offline", L"Lädt…", L"Böen", L"Untergang",
+     L"Sehr feucht", L"Trocken", L"Angenehm", L"Schlecht", L"Mittel", L"Sehr gut", L"km", L"Wetter aktualisieren",
+     L"Vorschau", L"Regenbogen", L"Polarlicht", L"Meteore", L"Hagel", L"Schneesturm",
+     L"Hier", L"niedrig", L"mäßig", L"hoch", L"sehr hoch", L"extrem", L"Einstellungen: Windhawk → Skyglass", L"Stadt festlegen", L"/h"},
+    {L"Ressenti", L"Vent", L"Humidité", L"Pression", L"Indice UV", L"Visibilité", L"Soleil", L"HEURE PAR HEURE", L"7 JOURS",
+     L"Maint.", L"Aujourd’hui", L"Demain", L"Mis à jour à", L"Hors ligne", L"Chargement…", L"rafales", L"coucher",
+     L"Très humide", L"Sec", L"Agréable", L"Mauvaise", L"Moyenne", L"Excellente", L"km", L"Actualiser la météo",
+     L"Aperçu", L"Arc-en-ciel", L"Aurore boréale", L"Météores", L"Grêle", L"Blizzard",
+     L"Ici", L"faible", L"modéré", L"élevé", L"très élevé", L"extrême", L"Réglages : Windhawk → Skyglass", L"Choisir une ville", L"/h"},
+    {L"Sensación", L"Viento", L"Humedad", L"Presión", L"Índice UV", L"Visibilidad", L"Sol", L"POR HORAS", L"7 DÍAS",
+     L"Ahora", L"Hoy", L"Mañana", L"Actualizado a las", L"Sin conexión", L"Cargando…", L"ráfagas", L"puesta",
+     L"Muy húmedo", L"Seco", L"Agradable", L"Mala", L"Media", L"Excelente", L"km", L"Actualizar el tiempo",
+     L"Vista previa", L"Arcoíris", L"Aurora boreal", L"Meteoros", L"Granizo", L"Ventisca",
+     L"Aquí", L"bajo", L"moderado", L"alto", L"muy alto", L"extremo", L"Ajustes: Windhawk → Skyglass", L"Indica tu ciudad", L"/h"},
+    {L"Sensação", L"Vento", L"Umidade", L"Pressão", L"Índice UV", L"Visibilidade", L"Sol", L"POR HORA", L"7 DIAS",
+     L"Agora", L"Hoje", L"Amanhã", L"Atualizado às", L"Sem conexão", L"Carregando…", L"rajadas", L"pôr do sol",
+     L"Muito úmido", L"Seco", L"Agradável", L"Ruim", L"Média", L"Excelente", L"km", L"Atualizar o tempo",
+     L"Prévia", L"Arco-íris", L"Aurora boreal", L"Meteoros", L"Granizo", L"Nevasca",
+     L"Aqui", L"baixo", L"moderado", L"alto", L"muito alto", L"extremo", L"Configurações: Windhawk → Skyglass", L"Defina a cidade", L"/h"},
+    {L"Percepita", L"Vento", L"Umidità", L"Pressione", L"Indice UV", L"Visibilità", L"Sole", L"ORA PER ORA", L"7 GIORNI",
+     L"Ora", L"Oggi", L"Domani", L"Aggiornato alle", L"Non connesso", L"Caricamento…", L"raffiche", L"tramonto",
+     L"Molto umido", L"Secco", L"Gradevole", L"Scarsa", L"Media", L"Ottima", L"km", L"Aggiorna il meteo",
+     L"Anteprima", L"Arcobaleno", L"Aurora boreale", L"Meteore", L"Grandine", L"Bufera di neve",
+     L"Qui", L"basso", L"moderato", L"alto", L"molto alto", L"estremo", L"Impostazioni: Windhawk → Skyglass", L"Imposta la città", L"/h"},
+    {L"Odczuwalna", L"Wiatr", L"Wilgotność", L"Ciśnienie", L"Indeks UV", L"Widoczność", L"Słońce", L"CO GODZINĘ", L"7 DNI",
+     L"Teraz", L"Dziś", L"Jutro", L"Aktualizacja", L"Brak połączenia", L"Ładowanie…", L"porywy", L"zachód",
+     L"Bardzo wilgotno", L"Sucho", L"Komfortowo", L"Słaba", L"Średnia", L"Doskonała", L"km", L"Odśwież pogodę",
+     L"Podgląd", L"Tęcza", L"Zorza polarna", L"Meteory", L"Grad", L"Zamieć",
+     L"Tutaj", L"niski", L"umiarkowany", L"wysoki", L"bardzo wysoki", L"ekstremalny", L"Ustawienia: Windhawk → Skyglass", L"Podaj miasto", L"/h"},
+    {L"Hissedilen", L"Rüzgar", L"Nem", L"Basınç", L"UV indeksi", L"Görüş", L"Güneş", L"SAATLİK", L"7 GÜNLÜK",
+     L"Şimdi", L"Bugün", L"Yarın", L"Güncelleme", L"Bağlantı yok", L"Yükleniyor…", L"hamle", L"gün batımı",
+     L"Çok nemli", L"Kuru", L"Rahat", L"Kötü", L"Orta", L"Mükemmel", L"km", L"Hava durumunu yenile",
+     L"Önizleme", L"Gökkuşağı", L"Kuzey ışıkları", L"Meteorlar", L"Dolu", L"Tipi",
+     L"Burası", L"düşük", L"orta", L"yüksek", L"çok yüksek", L"aşırı", L"Ayarlar: Windhawk → Skyglass", L"Şehrinizi girin", L"/sa"},
+    {L"Відчувається як", L"Вітер", L"Вологість", L"Тиск", L"УФ-індекс", L"Видимість", L"Сонце", L"ПОГОДИННИЙ ПРОГНОЗ", L"НА ТИЖДЕНЬ",
+     L"Зараз", L"Сьогодні", L"Завтра", L"Оновлено о", L"Немає зв’язку", L"Завантаження…", L"пориви", L"захід",
+     L"Дуже волого", L"Сухо", L"Комфортно", L"Погана", L"Середня", L"Відмінна", L"км", L"Оновити погоду",
+     L"Показ ефекту", L"Веселка", L"Північне сяйво", L"Метеори", L"Град", L"Хуртовина",
+     L"Тут", L"низький", L"помірний", L"високий", L"дуже високий", L"екстремальний", L"Налаштування: Windhawk → Skyglass", L"Вкажіть місто", L"/год"},
+    {L"体感", L"风", L"湿度", L"气压", L"紫外线指数", L"能见度", L"太阳", L"逐小时预报", L"7 日预报",
+     L"现在", L"今天", L"明天", L"更新于", L"无网络连接", L"加载中…", L"阵风", L"日落",
+     L"非常潮湿", L"干燥", L"舒适", L"差", L"中等", L"极佳", L"公里", L"刷新天气",
+     L"预览", L"彩虹", L"极光", L"流星", L"冰雹", L"暴风雪",
+     L"当前位置", L"低", L"中等", L"高", L"很高", L"极高", L"设置：Windhawk → Skyglass", L"请设置城市", L"/小时"},
+    {L"体感", L"風", L"湿度", L"気圧", L"UV指数", L"視程", L"太陽", L"1時間ごとの予報", L"7日間の予報",
+     L"現在", L"今日", L"明日", L"更新", L"オフライン", L"読み込み中…", L"突風", L"日の入り",
+     L"多湿", L"乾燥", L"快適", L"悪い", L"普通", L"良好", L"km", L"天気を更新",
+     L"プレビュー", L"虹", L"オーロラ", L"流星", L"ひょう", L"吹雪",
+     L"現在地", L"弱い", L"中程度", L"強い", L"非常に強い", L"極端に強い", L"設定: Windhawk → Skyglass", L"都市を設定", L"/時"},
+    {L"체감", L"바람", L"습도", L"기압", L"자외선 지수", L"가시거리", L"해", L"시간별 예보", L"7일 예보",
+     L"지금", L"오늘", L"내일", L"업데이트", L"연결 없음", L"불러오는 중…", L"돌풍", L"일몰",
+     L"매우 습함", L"건조", L"쾌적", L"나쁨", L"보통", L"좋음", L"km", L"날씨 새로 고침",
+     L"미리 보기", L"무지개", L"오로라", L"유성", L"우박", L"눈보라",
+     L"현재 위치", L"낮음", L"보통", L"높음", L"매우 높음", L"위험", L"설정: Windhawk → Skyglass", L"도시 설정", L"/시"},
+    {L"Cảm giác", L"Gió", L"Độ ẩm", L"Áp suất", L"Chỉ số UV", L"Tầm nhìn", L"Mặt trời", L"THEO GIỜ", L"7 NGÀY",
+     L"Bây giờ", L"Hôm nay", L"Ngày mai", L"Cập nhật lúc", L"Mất kết nối", L"Đang tải…", L"giật", L"hoàng hôn",
+     L"Rất ẩm", L"Khô", L"Dễ chịu", L"Kém", L"Trung bình", L"Rất tốt", L"km", L"Cập nhật thời tiết",
+     L"Xem trước", L"Cầu vồng", L"Cực quang", L"Sao băng", L"Mưa đá", L"Bão tuyết",
+     L"Tại đây", L"thấp", L"trung bình", L"cao", L"rất cao", L"cực cao", L"Cài đặt: Windhawk → Skyglass", L"Chọn thành phố", L"/giờ"},
 };
 
-static const wchar_t* T(StrId id) { return kStrings[id][IsRussian() ? 1 : 0]; }
+static const wchar_t* T(StrId id) { return kStrings[Lang()][id]; }
+
+// Decimal comma where the language writes one ("1,5 km").
+static void LocalDecimal(wchar_t* s) {
+    int l = Lang();
+    if (l == L_EN || l == L_ZH || l == L_JA || l == L_KO) return;
+    for (; *s; s++)
+        if (*s == L'.') *s = L',';
+}
 
 // ============================================================================
 // Sky: sun, moon, color (port of sky-core.js from SkyWidget)
@@ -690,6 +1420,7 @@ struct DayW {
 struct Place {
     double lat = NAN, lon = NAN;
     std::wstring name;
+    std::wstring lang;  // the language the name was looked up in
     bool valid() const { return !std::isnan(lat) && !std::isnan(lon); }
 };
 
@@ -805,42 +1536,156 @@ static SkyWeather Preset(const std::wstring& name, int* code) {
     return w;
 }
 
-// WMO weather code labels: [short en, full en, short ru, full ru]
+// WMO weather code labels: a short one for the capsule and a full one for the panel.
+static const int kWmoCodes[] = {0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99};
+static constexpr int WMO_N = sizeof(kWmoCodes) / sizeof(kWmoCodes[0]);
+// [language][code index] = {short, full}, codes in kWmoCodes order.
+static const wchar_t* const kWmo[L_COUNT][WMO_N][2] = {
+    {{L"Clear", L"Clear sky"}, {L"Mostly clear", L"Mostly clear"}, {L"Partly cloudy", L"Partly cloudy"}, {L"Overcast", L"Overcast"},
+     {L"Fog", L"Fog"}, {L"Fog", L"Rime fog"},
+     {L"Drizzle", L"Light drizzle"}, {L"Drizzle", L"Drizzle"}, {L"Drizzle", L"Heavy drizzle"},
+     {L"Icy drizzle", L"Freezing drizzle"}, {L"Icy drizzle", L"Heavy freezing drizzle"},
+     {L"Light rain", L"Light rain"}, {L"Rain", L"Rain"}, {L"Heavy rain", L"Heavy rain"},
+     {L"Icy rain", L"Freezing rain"}, {L"Icy rain", L"Heavy freezing rain"},
+     {L"Light snow", L"Light snow"}, {L"Snow", L"Snow"}, {L"Heavy snow", L"Heavy snow"}, {L"Snow grains", L"Snow grains"},
+     {L"Showers", L"Light showers"}, {L"Showers", L"Showers"}, {L"Downpour", L"Violent showers"},
+     {L"Snow", L"Snow showers"}, {L"Snowstorm", L"Heavy snow showers"},
+     {L"Thunderstorm", L"Thunderstorm"}, {L"Storm, hail", L"Thunderstorm with hail"}, {L"Storm, hail", L"Severe storm with hail"}},
+    {{L"Ясно", L"Ясно"}, {L"Малооблачно", L"Преимущественно ясно"}, {L"Облачно", L"Переменная облачность"}, {L"Пасмурно", L"Пасмурно"},
+     {L"Туман", L"Туман"}, {L"Туман", L"Туман с изморозью"},
+     {L"Морось", L"Слабая морось"}, {L"Морось", L"Морось"}, {L"Морось", L"Сильная морось"},
+     {L"Гололёд", L"Ледяная морось"}, {L"Гололёд", L"Сильная ледяная морось"},
+     {L"Дождик", L"Небольшой дождь"}, {L"Дождь", L"Дождь"}, {L"Ливень", L"Сильный дождь"},
+     {L"Гололёд", L"Ледяной дождь"}, {L"Гололёд", L"Сильный ледяной дождь"},
+     {L"Снежок", L"Небольшой снег"}, {L"Снег", L"Снег"}, {L"Снегопад", L"Сильный снег"}, {L"Крупа", L"Снежная крупа"},
+     {L"Ливень", L"Небольшой ливень"}, {L"Ливень", L"Ливень"}, {L"Ливень", L"Сильный ливень"},
+     {L"Снег", L"Снежный заряд"}, {L"Снегопад", L"Сильный снегопад"},
+     {L"Гроза", L"Гроза"}, {L"Гроза, град", L"Гроза с градом"}, {L"Гроза, град", L"Сильная гроза с градом"}},
+    {{L"Klar", L"Klarer Himmel"}, {L"Heiter", L"Überwiegend klar"}, {L"Wolkig", L"Teils bewölkt"}, {L"Bedeckt", L"Bedeckt"},
+     {L"Nebel", L"Nebel"}, {L"Nebel", L"Reifnebel"},
+     {L"Niesel", L"Leichter Nieselregen"}, {L"Niesel", L"Nieselregen"}, {L"Niesel", L"Starker Nieselregen"},
+     {L"Glätte", L"Gefrierender Niesel"}, {L"Glätte", L"Starker gefrierender Niesel"},
+     {L"Etwas Regen", L"Leichter Regen"}, {L"Regen", L"Regen"}, {L"Starkregen", L"Starker Regen"},
+     {L"Glatteis", L"Gefrierender Regen"}, {L"Glatteis", L"Starker gefrierender Regen"},
+     {L"Etwas Schnee", L"Leichter Schneefall"}, {L"Schnee", L"Schneefall"}, {L"Viel Schnee", L"Starker Schneefall"}, {L"Griesel", L"Schneegriesel"},
+     {L"Schauer", L"Leichte Schauer"}, {L"Schauer", L"Regenschauer"}, {L"Wolkenbruch", L"Heftige Schauer"},
+     {L"Schnee", L"Schneeschauer"}, {L"Viel Schnee", L"Starke Schneeschauer"},
+     {L"Gewitter", L"Gewitter"}, {L"Hagelgewitter", L"Gewitter mit Hagel"}, {L"Hagelgewitter", L"Schweres Gewitter mit Hagel"}},
+    {{L"Dégagé", L"Ciel dégagé"}, {L"Peu nuageux", L"Plutôt dégagé"}, {L"Nuageux", L"Partiellement nuageux"}, {L"Couvert", L"Couvert"},
+     {L"Brouillard", L"Brouillard"}, {L"Brouillard", L"Brouillard givrant"},
+     {L"Bruine", L"Bruine légère"}, {L"Bruine", L"Bruine"}, {L"Bruine", L"Bruine forte"},
+     {L"Verglas", L"Bruine verglaçante"}, {L"Verglas", L"Forte bruine verglaçante"},
+     {L"Pluie faible", L"Pluie faible"}, {L"Pluie", L"Pluie"}, {L"Forte pluie", L"Forte pluie"},
+     {L"Verglas", L"Pluie verglaçante"}, {L"Verglas", L"Forte pluie verglaçante"},
+     {L"Peu de neige", L"Neige faible"}, {L"Neige", L"Neige"}, {L"Forte neige", L"Forte neige"}, {L"Grésil", L"Neige en grains"},
+     {L"Averses", L"Averses faibles"}, {L"Averses", L"Averses"}, {L"Déluge", L"Averses violentes"},
+     {L"Neige", L"Averses de neige"}, {L"Forte neige", L"Fortes averses de neige"},
+     {L"Orage", L"Orage"}, {L"Orage, grêle", L"Orage avec grêle"}, {L"Orage, grêle", L"Violent orage avec grêle"}},
+    {{L"Despejado", L"Cielo despejado"}, {L"Poco nuboso", L"Mayormente despejado"}, {L"Nuboso", L"Parcialmente nublado"}, {L"Cubierto", L"Cubierto"},
+     {L"Niebla", L"Niebla"}, {L"Niebla", L"Niebla helada"},
+     {L"Llovizna", L"Llovizna ligera"}, {L"Llovizna", L"Llovizna"}, {L"Llovizna", L"Llovizna intensa"},
+     {L"Hielo", L"Llovizna helada"}, {L"Hielo", L"Llovizna helada intensa"},
+     {L"Lluvia débil", L"Lluvia débil"}, {L"Lluvia", L"Lluvia"}, {L"Lluvia fuerte", L"Lluvia fuerte"},
+     {L"Hielo", L"Lluvia helada"}, {L"Hielo", L"Lluvia helada intensa"},
+     {L"Poca nieve", L"Nieve débil"}, {L"Nieve", L"Nieve"}, {L"Nevada", L"Nevada intensa"}, {L"Nieve", L"Granos de nieve"},
+     {L"Chubascos", L"Chubascos débiles"}, {L"Chubascos", L"Chubascos"}, {L"Aguacero", L"Chubascos violentos"},
+     {L"Nieve", L"Chubascos de nieve"}, {L"Nevada", L"Chubascos de nieve fuertes"},
+     {L"Tormenta", L"Tormenta"}, {L"Granizada", L"Tormenta con granizo"}, {L"Granizada", L"Tormenta fuerte con granizo"}},
+    {{L"Céu limpo", L"Céu limpo"}, {L"Pouco nublado", L"Predominantemente limpo"}, {L"Nublado", L"Parcialmente nublado"}, {L"Encoberto", L"Encoberto"},
+     {L"Neblina", L"Neblina"}, {L"Neblina", L"Neblina com geada"},
+     {L"Garoa", L"Garoa fraca"}, {L"Garoa", L"Garoa"}, {L"Garoa", L"Garoa forte"},
+     {L"Gelo", L"Garoa congelante"}, {L"Gelo", L"Garoa congelante forte"},
+     {L"Chuva fraca", L"Chuva fraca"}, {L"Chuva", L"Chuva"}, {L"Chuva forte", L"Chuva forte"},
+     {L"Gelo", L"Chuva congelante"}, {L"Gelo", L"Chuva congelante forte"},
+     {L"Pouca neve", L"Neve fraca"}, {L"Neve", L"Neve"}, {L"Nevasca", L"Neve forte"}, {L"Neve", L"Grãos de neve"},
+     {L"Pancadas", L"Pancadas fracas"}, {L"Pancadas", L"Pancadas de chuva"}, {L"Temporal", L"Pancadas fortes"},
+     {L"Neve", L"Pancadas de neve"}, {L"Nevasca", L"Pancadas de neve fortes"},
+     {L"Trovoada", L"Trovoada"}, {L"Granizo", L"Trovoada com granizo"}, {L"Granizo", L"Trovoada forte com granizo"}},
+    {{L"Sereno", L"Cielo sereno"}, {L"Poco nuvoloso", L"Prevalentemente sereno"}, {L"Nuvoloso", L"Parzialmente nuvoloso"}, {L"Coperto", L"Coperto"},
+     {L"Nebbia", L"Nebbia"}, {L"Nebbia", L"Nebbia con brina"},
+     {L"Pioviggine", L"Pioviggine debole"}, {L"Pioviggine", L"Pioviggine"}, {L"Pioviggine", L"Pioviggine forte"},
+     {L"Gelicidio", L"Pioviggine gelata"}, {L"Gelicidio", L"Pioviggine gelata forte"},
+     {L"Pioggerella", L"Pioggia debole"}, {L"Pioggia", L"Pioggia"}, {L"Pioggia forte", L"Pioggia forte"},
+     {L"Gelicidio", L"Pioggia gelata"}, {L"Gelicidio", L"Pioggia gelata forte"},
+     {L"Neve debole", L"Neve debole"}, {L"Neve", L"Neve"}, {L"Neve forte", L"Neve forte"}, {L"Neve", L"Neve granulosa"},
+     {L"Rovesci", L"Rovesci deboli"}, {L"Rovesci", L"Rovesci"}, {L"Nubifragio", L"Rovesci violenti"},
+     {L"Neve", L"Rovesci di neve"}, {L"Bufera", L"Forti rovesci di neve"},
+     {L"Temporale", L"Temporale"}, {L"Grandine", L"Temporale con grandine"}, {L"Grandine", L"Forte temporale con grandine"}},
+    {{L"Bezchmurnie", L"Bezchmurnie"}, {L"Pogodnie", L"Przeważnie pogodnie"}, {L"Zachmurzenie", L"Częściowe zachmurzenie"}, {L"Pochmurno", L"Całkowite zachmurzenie"},
+     {L"Mgła", L"Mgła"}, {L"Mgła", L"Mgła osadzająca szadź"},
+     {L"Mżawka", L"Słaba mżawka"}, {L"Mżawka", L"Mżawka"}, {L"Mżawka", L"Silna mżawka"},
+     {L"Gołoledź", L"Marznąca mżawka"}, {L"Gołoledź", L"Silna marznąca mżawka"},
+     {L"Słaby deszcz", L"Słaby deszcz"}, {L"Deszcz", L"Deszcz"}, {L"Ulewa", L"Silny deszcz"},
+     {L"Gołoledź", L"Marznący deszcz"}, {L"Gołoledź", L"Silny marznący deszcz"},
+     {L"Słaby śnieg", L"Słaby śnieg"}, {L"Śnieg", L"Śnieg"}, {L"Śnieżyca", L"Silny śnieg"}, {L"Śnieg", L"Śnieg ziarnisty"},
+     {L"Przelotny", L"Słabe przelotne opady"}, {L"Przelotny", L"Przelotne opady deszczu"}, {L"Ulewa", L"Gwałtowne ulewy"},
+     {L"Śnieg", L"Przelotny śnieg"}, {L"Śnieżyca", L"Silne przelotne opady śniegu"},
+     {L"Burza", L"Burza"}, {L"Burza, grad", L"Burza z gradem"}, {L"Burza, grad", L"Silna burza z gradem"}},
+    {{L"Açık", L"Açık"}, {L"Az bulutlu", L"Çoğunlukla açık"}, {L"Bulutlu", L"Parçalı bulutlu"}, {L"Kapalı", L"Kapalı"},
+     {L"Sis", L"Sis"}, {L"Sis", L"Kırağılı sis"},
+     {L"Çisenti", L"Hafif çisenti"}, {L"Çisenti", L"Çisenti"}, {L"Çisenti", L"Yoğun çisenti"},
+     {L"Buzlanma", L"Donan çisenti"}, {L"Buzlanma", L"Yoğun donan çisenti"},
+     {L"Hafif yağmur", L"Hafif yağmur"}, {L"Yağmur", L"Yağmur"}, {L"Sağanak", L"Kuvvetli yağmur"},
+     {L"Buzlanma", L"Donan yağmur"}, {L"Buzlanma", L"Kuvvetli donan yağmur"},
+     {L"Hafif kar", L"Hafif kar"}, {L"Kar", L"Kar"}, {L"Yoğun kar", L"Yoğun kar"}, {L"Kar", L"Kar taneleri"},
+     {L"Sağanak", L"Hafif sağanak"}, {L"Sağanak", L"Sağanak yağış"}, {L"Sağanak", L"Şiddetli sağanak"},
+     {L"Kar", L"Kar sağanağı"}, {L"Tipi", L"Yoğun kar sağanağı"},
+     {L"Fırtına", L"Gök gürültülü fırtına"}, {L"Dolu", L"Dolulu fırtına"}, {L"Dolu", L"Şiddetli dolulu fırtına"}},
+    {{L"Ясно", L"Ясно"}, {L"Малохмарно", L"Переважно ясно"}, {L"Хмарно", L"Мінлива хмарність"}, {L"Похмуро", L"Похмуро"},
+     {L"Туман", L"Туман"}, {L"Туман", L"Туман з памороззю"},
+     {L"Мряка", L"Слабка мряка"}, {L"Мряка", L"Мряка"}, {L"Мряка", L"Сильна мряка"},
+     {L"Ожеледь", L"Крижана мряка"}, {L"Ожеледь", L"Сильна крижана мряка"},
+     {L"Дощик", L"Невеликий дощ"}, {L"Дощ", L"Дощ"}, {L"Злива", L"Сильний дощ"},
+     {L"Ожеледь", L"Крижаний дощ"}, {L"Ожеледь", L"Сильний крижаний дощ"},
+     {L"Сніжок", L"Невеликий сніг"}, {L"Сніг", L"Сніг"}, {L"Снігопад", L"Сильний сніг"}, {L"Крупа", L"Снігова крупа"},
+     {L"Злива", L"Невелика злива"}, {L"Злива", L"Злива"}, {L"Злива", L"Сильна злива"},
+     {L"Сніг", L"Сніговий заряд"}, {L"Снігопад", L"Сильний снігопад"},
+     {L"Гроза", L"Гроза"}, {L"Гроза, град", L"Гроза з градом"}, {L"Гроза, град", L"Сильна гроза з градом"}},
+    {{L"晴", L"晴朗"}, {L"少云", L"大部晴朗"}, {L"多云", L"局部多云"}, {L"阴", L"阴天"},
+     {L"雾", L"雾"}, {L"雾", L"雾凇"},
+     {L"毛毛雨", L"小毛毛雨"}, {L"毛毛雨", L"毛毛雨"}, {L"毛毛雨", L"大毛毛雨"},
+     {L"冻毛毛雨", L"冻毛毛雨"}, {L"冻毛毛雨", L"强冻毛毛雨"},
+     {L"小雨", L"小雨"}, {L"中雨", L"中雨"}, {L"大雨", L"大雨"},
+     {L"冻雨", L"冻雨"}, {L"冻雨", L"强冻雨"},
+     {L"小雪", L"小雪"}, {L"中雪", L"中雪"}, {L"大雪", L"大雪"}, {L"米雪", L"米雪"},
+     {L"阵雨", L"小阵雨"}, {L"阵雨", L"阵雨"}, {L"暴雨", L"强阵雨"},
+     {L"阵雪", L"阵雪"}, {L"大阵雪", L"强阵雪"},
+     {L"雷阵雨", L"雷暴"}, {L"雷暴冰雹", L"雷暴伴冰雹"}, {L"雷暴冰雹", L"强雷暴伴冰雹"}},
+    {{L"快晴", L"快晴"}, {L"晴れ", L"おおむね晴れ"}, {L"一部曇り", L"晴れ時々曇り"}, {L"曇り", L"曇り"},
+     {L"霧", L"霧"}, {L"霧", L"着氷性の霧"},
+     {L"霧雨", L"弱い霧雨"}, {L"霧雨", L"霧雨"}, {L"霧雨", L"強い霧雨"},
+     {L"着氷性霧雨", L"着氷性の霧雨"}, {L"着氷性霧雨", L"強い着氷性の霧雨"},
+     {L"小雨", L"小雨"}, {L"雨", L"雨"}, {L"大雨", L"大雨"},
+     {L"着氷性の雨", L"着氷性の雨"}, {L"着氷性の雨", L"強い着氷性の雨"},
+     {L"小雪", L"小雪"}, {L"雪", L"雪"}, {L"大雪", L"大雪"}, {L"霧雪", L"霧雪"},
+     {L"にわか雨", L"弱いにわか雨"}, {L"にわか雨", L"にわか雨"}, {L"豪雨", L"激しいにわか雨"},
+     {L"にわか雪", L"にわか雪"}, {L"大雪", L"強いにわか雪"},
+     {L"雷雨", L"雷雨"}, {L"雷雨・ひょう", L"ひょうを伴う雷雨"}, {L"雷雨・ひょう", L"ひょうを伴う激しい雷雨"}},
+    {{L"맑음", L"맑음"}, {L"대체로 맑음", L"대체로 맑음"}, {L"구름 조금", L"구름 조금"}, {L"흐림", L"흐림"},
+     {L"안개", L"안개"}, {L"안개", L"서리 안개"},
+     {L"이슬비", L"약한 이슬비"}, {L"이슬비", L"이슬비"}, {L"이슬비", L"강한 이슬비"},
+     {L"어는 이슬비", L"어는 이슬비"}, {L"어는 이슬비", L"강한 어는 이슬비"},
+     {L"약한 비", L"약한 비"}, {L"비", L"비"}, {L"강한 비", L"강한 비"},
+     {L"어는 비", L"어는 비"}, {L"어는 비", L"강한 어는 비"},
+     {L"약한 눈", L"약한 눈"}, {L"눈", L"눈"}, {L"폭설", L"강한 눈"}, {L"싸락눈", L"싸락눈"},
+     {L"소나기", L"약한 소나기"}, {L"소나기", L"소나기"}, {L"폭우", L"강한 소나기"},
+     {L"눈", L"소낙눈"}, {L"폭설", L"강한 소낙눈"},
+     {L"뇌우", L"뇌우"}, {L"뇌우, 우박", L"우박을 동반한 뇌우"}, {L"뇌우, 우박", L"우박을 동반한 강한 뇌우"}},
+    {{L"Trời quang", L"Trời quang"}, {L"Ít mây", L"Phần lớn quang đãng"}, {L"Có mây", L"Mây rải rác"}, {L"Nhiều mây", L"U ám"},
+     {L"Sương mù", L"Sương mù"}, {L"Sương mù", L"Sương mù đóng băng"},
+     {L"Mưa phùn", L"Mưa phùn nhẹ"}, {L"Mưa phùn", L"Mưa phùn"}, {L"Mưa phùn", L"Mưa phùn dày"},
+     {L"Mưa băng", L"Mưa phùn đóng băng"}, {L"Mưa băng", L"Mưa phùn đóng băng dày"},
+     {L"Mưa nhỏ", L"Mưa nhỏ"}, {L"Mưa", L"Mưa vừa"}, {L"Mưa to", L"Mưa to"},
+     {L"Mưa băng", L"Mưa đóng băng"}, {L"Mưa băng", L"Mưa đóng băng to"},
+     {L"Tuyết nhẹ", L"Tuyết rơi nhẹ"}, {L"Tuyết", L"Tuyết rơi"}, {L"Tuyết dày", L"Tuyết rơi dày"}, {L"Tuyết hạt", L"Tuyết hạt"},
+     {L"Mưa rào", L"Mưa rào nhẹ"}, {L"Mưa rào", L"Mưa rào"}, {L"Mưa lớn", L"Mưa rào rất to"},
+     {L"Tuyết", L"Mưa tuyết rào"}, {L"Bão tuyết", L"Mưa tuyết rào dày"},
+     {L"Dông", L"Dông"}, {L"Dông, mưa đá", L"Dông kèm mưa đá"}, {L"Dông, mưa đá", L"Dông mạnh kèm mưa đá"}},
+};
+
 static const wchar_t* WmoText(int code, bool full) {
-    struct E { int c; const wchar_t* s[4]; };
-    static const E table[] = {
-        {0, {L"Clear", L"Clear sky", L"Ясно", L"Ясно"}},
-        {1, {L"Mostly clear", L"Mostly clear", L"Малооблачно", L"Преимущественно ясно"}},
-        {2, {L"Partly cloudy", L"Partly cloudy", L"Облачно", L"Переменная облачность"}},
-        {3, {L"Overcast", L"Overcast", L"Пасмурно", L"Пасмурно"}},
-        {45, {L"Fog", L"Fog", L"Туман", L"Туман"}},
-        {48, {L"Fog", L"Rime fog", L"Туман", L"Туман с изморозью"}},
-        {51, {L"Drizzle", L"Light drizzle", L"Морось", L"Слабая морось"}},
-        {53, {L"Drizzle", L"Drizzle", L"Морось", L"Морось"}},
-        {55, {L"Drizzle", L"Heavy drizzle", L"Морось", L"Сильная морось"}},
-        {56, {L"Icy drizzle", L"Freezing drizzle", L"Гололёд", L"Ледяная морось"}},
-        {57, {L"Icy drizzle", L"Heavy freezing drizzle", L"Гололёд", L"Сильная ледяная морось"}},
-        {61, {L"Light rain", L"Light rain", L"Дождик", L"Небольшой дождь"}},
-        {63, {L"Rain", L"Rain", L"Дождь", L"Дождь"}},
-        {65, {L"Heavy rain", L"Heavy rain", L"Ливень", L"Сильный дождь"}},
-        {66, {L"Icy rain", L"Freezing rain", L"Гололёд", L"Ледяной дождь"}},
-        {67, {L"Icy rain", L"Heavy freezing rain", L"Гололёд", L"Сильный ледяной дождь"}},
-        {71, {L"Light snow", L"Light snow", L"Снежок", L"Небольшой снег"}},
-        {73, {L"Snow", L"Snow", L"Снег", L"Снег"}},
-        {75, {L"Heavy snow", L"Heavy snow", L"Снегопад", L"Сильный снег"}},
-        {77, {L"Snow grains", L"Snow grains", L"Крупа", L"Снежная крупа"}},
-        {80, {L"Showers", L"Light showers", L"Ливень", L"Небольшой ливень"}},
-        {81, {L"Showers", L"Showers", L"Ливень", L"Ливень"}},
-        {82, {L"Downpour", L"Violent showers", L"Ливень", L"Сильный ливень"}},
-        {85, {L"Snow", L"Snow showers", L"Снег", L"Снежный заряд"}},
-        {86, {L"Snowstorm", L"Heavy snow showers", L"Снегопад", L"Сильный снегопад"}},
-        {95, {L"Thunderstorm", L"Thunderstorm", L"Гроза", L"Гроза"}},
-        {96, {L"Storm, hail", L"Thunderstorm with hail", L"Гроза, град", L"Гроза с градом"}},
-        {99, {L"Storm, hail", L"Severe storm with hail", L"Гроза, град", L"Сильная гроза с градом"}},
-    };
-    int idx = (IsRussian() ? 2 : 0) + (full ? 1 : 0);
-    for (auto& e : table)
-        if (e.c == code) return e.s[idx];
+    for (int i = 0; i < WMO_N; i++)
+        if (kWmoCodes[i] == code) return kWmo[Lang()][i][full ? 1 : 0];
     return L"—";
 }
 
@@ -862,10 +1707,30 @@ static Icon WmoIcon(int code, bool isDay) {
 }
 
 static std::wstring WindDir(double deg) {
-    static const wchar_t* ru[] = {L"С", L"ССВ", L"СВ", L"ВСВ", L"В", L"ВЮВ", L"ЮВ", L"ЮЮВ", L"Ю", L"ЮЮЗ", L"ЮЗ", L"ЗЮЗ", L"З", L"ЗСЗ", L"СЗ", L"ССЗ"};
-    static const wchar_t* en[] = {L"N", L"NNE", L"NE", L"ENE", L"E", L"ESE", L"SE", L"SSE", L"S", L"SSW", L"SW", L"WSW", L"W", L"WNW", L"NW", L"NNW"};
-    int i = ((int)std::lround(std::fmod(std::fmod(deg, 360) + 360, 360) / 22.5)) % 16;
-    return IsRussian() ? ru[i] : en[i];
+    static const wchar_t* const en[] = {L"N", L"NNE", L"NE", L"ENE", L"E", L"ESE", L"SE", L"SSE", L"S", L"SSW", L"SW", L"WSW", L"W", L"WNW", L"NW", L"NNW"};
+    static const wchar_t* const ru[] = {L"С", L"ССВ", L"СВ", L"ВСВ", L"В", L"ВЮВ", L"ЮВ", L"ЮЮВ", L"Ю", L"ЮЮЗ", L"ЮЗ", L"ЗЮЗ", L"З", L"ЗСЗ", L"СЗ", L"ССЗ"};
+    static const wchar_t* const de[] = {L"N", L"NNO", L"NO", L"ONO", L"O", L"OSO", L"SO", L"SSO", L"S", L"SSW", L"SW", L"WSW", L"W", L"WNW", L"NW", L"NNW"};
+    static const wchar_t* const ro[] = {L"N", L"NNE", L"NE", L"ENE", L"E", L"ESE", L"SE", L"SSE", L"S", L"SSO", L"SO", L"OSO", L"O", L"ONO", L"NO", L"NNO"};
+    static const wchar_t* const tr[] = {L"K", L"KKD", L"KD", L"DKD", L"D", L"DGD", L"GD", L"GGD", L"G", L"GGB", L"GB", L"BGB", L"B", L"BKB", L"KB", L"KKB"};
+    static const wchar_t* const ja[] = {L"北", L"北北東", L"北東", L"東北東", L"東", L"東南東", L"南東", L"南南東", L"南", L"南南西", L"南西", L"西南西", L"西", L"西北西", L"北西", L"北北西"};
+    static const wchar_t* const ko[] = {L"북", L"북북동", L"북동", L"동북동", L"동", L"동남동", L"남동", L"남남동", L"남", L"남남서", L"남서", L"서남서", L"서", L"서북서", L"북서", L"북북서"};
+    static const wchar_t* const vi[] = {L"B", L"BĐB", L"ĐB", L"ĐĐB", L"Đ", L"ĐĐN", L"ĐN", L"NĐN", L"N", L"NTN", L"TN", L"TTN", L"T", L"TTB", L"TB", L"BTB"};
+    static const wchar_t* const uk8[] = {L"Пн", L"ПнСх", L"Сх", L"ПдСх", L"Пд", L"ПдЗх", L"Зх", L"ПнЗх"};
+    static const wchar_t* const zh8[] = {L"北", L"东北", L"东", L"东南", L"南", L"西南", L"西", L"西北"};
+    double d = std::fmod(std::fmod(deg, 360) + 360, 360);
+    int l = Lang();
+    if (l == L_UK || l == L_ZH) return (l == L_UK ? uk8 : zh8)[(int)std::lround(d / 45) % 8];
+    int i = (int)std::lround(d / 22.5) % 16;
+    switch (l) {
+        case L_RU: return ru[i];
+        case L_DE: return de[i];
+        case L_FR: case L_ES: case L_PT: case L_IT: return ro[i];
+        case L_TR: return tr[i];
+        case L_JA: return ja[i];
+        case L_KO: return ko[i];
+        case L_VI: return vi[i];
+    }
+    return en[i];  // English letters: also the norm in Polish forecasts
 }
 
 static const wchar_t* UvLabel(double uv) {
@@ -887,21 +1752,38 @@ static std::wstring FmtTemp(double c) {
     return buf;
 }
 
+// 0 m/s, 1 km/h, 2 mph, 3 mmHg, 4 hPa, 5 inHg
+static const wchar_t* UnitName(int i) {
+    static const wchar_t* const en[] = {L"m/s", L"km/h", L"mph", L"mmHg", L"hPa", L"inHg"};
+    static const wchar_t* const ru[] = {L"м/с", L"км/ч", L"миль/ч", L"мм рт. ст.", L"гПа", L"дюйм рт. ст."};
+    static const wchar_t* const uk[] = {L"м/с", L"км/год", L"миль/год", L"мм рт. ст.", L"гПа", L"дюйм рт. ст."};
+    static const wchar_t* const zh[] = {L"米/秒", L"公里/时", L"英里/时", L"毫米汞柱", L"百帕", L"英寸汞柱"};
+    static const wchar_t* const tr[] = {L"m/s", L"km/sa", L"mil/sa", L"mmHg", L"hPa", L"inHg"};
+    switch (Lang()) {
+        case L_RU: return ru[i];
+        case L_UK: return uk[i];
+        case L_ZH: return zh[i];
+        case L_TR: return tr[i];
+    }
+    return en[i];
+}
+
 static std::wstring FmtWind(double ms, const wchar_t** unit) {
     auto u = CurWindUnit();
     double v = u == WindUnit::Ms ? ms : u == WindUnit::Kmh ? ms * 3.6 : ms * 2.23694;
-    if (unit) *unit = u == WindUnit::Ms ? (IsRussian() ? L"м/с" : L"m/s") : u == WindUnit::Kmh ? (IsRussian() ? L"км/ч" : L"km/h") : (IsRussian() ? L"миль/ч" : L"mph");
+    if (unit) *unit = UnitName(u == WindUnit::Ms ? 0 : u == WindUnit::Kmh ? 1 : 2);
     return std::to_wstring(std::lround(v));
 }
 
 static std::wstring FmtPressure(double hpa, const wchar_t** unit) {
     auto u = CurPressUnit();
-    if (unit) *unit = u == PressUnit::MmHg ? (IsRussian() ? L"мм рт. ст." : L"mmHg") : u == PressUnit::HPa ? (IsRussian() ? L"гПа" : L"hPa") : (IsRussian() ? L"дюйм рт. ст." : L"inHg");
+    if (unit) *unit = UnitName(u == PressUnit::MmHg ? 3 : u == PressUnit::HPa ? 4 : 5);
     if (std::isnan(hpa)) return L"—";
     if (u == PressUnit::MmHg) return std::to_wstring(std::lround(hpa * 0.750062));
     if (u == PressUnit::HPa) return std::to_wstring(std::lround(hpa));
     wchar_t b[16];
     swprintf_s(b, L"%.2f", hpa * 0.02953);
+    LocalDecimal(b);
     return b;
 }
 
@@ -928,9 +1810,23 @@ static std::wstring FmtTime(double ms, double offSec = NAN) {
 
 static const wchar_t* Weekday(double ms, double offSec) {
     tm l = LocalTm(ms, offSec);
-    static const wchar_t* ru[] = {L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб"};
-    static const wchar_t* en[] = {L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
-    return IsRussian() ? ru[l.tm_wday] : en[l.tm_wday];
+    static const wchar_t* const days[L_COUNT][7] = {
+        {L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"},
+        {L"Вс", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб"},
+        {L"So", L"Mo", L"Di", L"Mi", L"Do", L"Fr", L"Sa"},
+        {L"Dim", L"Lun", L"Mar", L"Mer", L"Jeu", L"Ven", L"Sam"},
+        {L"Dom", L"Lun", L"Mar", L"Mié", L"Jue", L"Vie", L"Sáb"},
+        {L"Dom", L"Seg", L"Ter", L"Qua", L"Qui", L"Sex", L"Sáb"},
+        {L"Dom", L"Lun", L"Mar", L"Mer", L"Gio", L"Ven", L"Sab"},
+        {L"Nd", L"Pn", L"Wt", L"Śr", L"Cz", L"Pt", L"Sb"},
+        {L"Paz", L"Pzt", L"Sal", L"Çar", L"Per", L"Cum", L"Cmt"},
+        {L"Нд", L"Пн", L"Вт", L"Ср", L"Чт", L"Пт", L"Сб"},
+        {L"周日", L"周一", L"周二", L"周三", L"周四", L"周五", L"周六"},
+        {L"日", L"月", L"火", L"水", L"木", L"金", L"土"},
+        {L"일", L"월", L"화", L"수", L"목", L"금", L"토"},
+        {L"CN", L"T2", L"T3", L"T4", L"T5", L"T6", L"T7"},
+    };
+    return days[Lang()][l.tm_wday];
 }
 
 static std::wstring DayName(double ms, int index, double offSec = NAN) {
@@ -958,7 +1854,7 @@ static std::wstring HourLabel(double ms, double offSec, bool* newDay) {
     *newDay = l.tm_hour == 0;
     if (*newDay) return Weekday(ms, offSec);
     wchar_t b[16];
-    if (!IsRussian() && Uses12h()) swprintf_s(b, L"%d %s", (l.tm_hour + 11) % 12 + 1, l.tm_hour < 12 ? L"AM" : L"PM");
+    if (Lang() == L_EN && Uses12h()) swprintf_s(b, L"%d %s", (l.tm_hour + 11) % 12 + 1, l.tm_hour < 12 ? L"AM" : L"PM");
     else swprintf_s(b, L"%02d:00", l.tm_hour);
     return b;
 }
@@ -1110,15 +2006,33 @@ static std::optional<Place> WindowsLocation() {
     return result;
 }
 
-static std::wstring ReverseName(const Place& p) {
+// geonameId != 0: only the name of that place (City mode: the city found by Open-Meteo,
+// whose ids are GeoNames ids), never a neighbouring town or district.
+static std::wstring ReverseName(double lat, double lon, int64_t geonameId = 0) {
     std::wstring name;
     Guard(L"ReverseName", [&] {
         wchar_t url[300];
-        swprintf_s(url, L"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.2f&longitude=%.2f&localityLanguage=%s",
-                   p.lat, p.lon, IsRussian() ? L"ru" : L"en");
+        swprintf_s(url, L"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.3f&longitude=%.3f&localityLanguage=%s",
+                   lat, lon, LangCode());
         auto body = FetchUrl(url);
         if (body.empty()) return;
         auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
+        if (geonameId) {
+            if (!o.HasKey(L"localityInfo")) return;
+            auto info = o.GetNamedObject(L"localityInfo");
+            for (auto list : {L"administrative", L"informative"}) {
+                if (!info.HasKey(list)) continue;
+                for (auto v : info.GetNamedArray(list)) {
+                    auto e = v.GetObject();
+                    if (e.HasKey(L"geonameId") && e.GetNamedValue(L"geonameId").ValueType() == JsonValueType::Number &&
+                        (int64_t)e.GetNamedNumber(L"geonameId") == geonameId && e.HasKey(L"name")) {
+                        name = e.GetNamedString(L"name").c_str();
+                        return;
+                    }
+                }
+            }
+            return;
+        }
         for (auto key : {L"city", L"locality", L"principalSubdivision"}) {
             if (o.HasKey(key) && o.GetNamedValue(key).ValueType() == JsonValueType::String) {
                 std::wstring v = o.GetNamedString(key).c_str();
@@ -1130,12 +2044,13 @@ static std::wstring ReverseName(const Place& p) {
 }
 
 // notFound: the service answered, but there is no such city (as opposed to a network failure).
-static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound) {
+// exactLat/exactLon/id: the city's own coordinates and GeoNames id, for looking up its name elsewhere.
+static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound, double* exactLat, double* exactLon, int64_t* id) {
     std::optional<Place> result;
     *notFound = false;
     Guard(L"GeocodeCity", [&] {
         std::wstring url = L"https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=" +
-                           std::wstring(IsRussian() ? L"ru" : L"en") + L"&name=" + UrlEncode(city);
+                           std::wstring(LangCode()) + L"&name=" + UrlEncode(city);
         int status = 0;
         auto body = FetchUrl(url, &status);
         if (status != 200 || body.empty()) return;
@@ -1145,12 +2060,29 @@ static std::optional<Place> GeocodeCity(const std::wstring& city, bool* notFound
         auto arr = o.GetNamedArray(L"results");
         auto r = arr.GetObjectAt(0);
         Place p;
-        p.lat = Round05(r.GetNamedNumber(L"latitude"));
-        p.lon = Round05(r.GetNamedNumber(L"longitude"));
+        *id = (int64_t)r.GetNamedNumber(L"id");
+        *exactLat = r.GetNamedNumber(L"latitude");
+        *exactLon = r.GetNamedNumber(L"longitude");
+        p.lat = Round05(*exactLat);
+        p.lon = Round05(*exactLon);
         p.name = r.GetNamedString(L"name").c_str();
         result = p;
     });
     return result;
+}
+
+// Open-Meteo's English name of a place found by GeocodeCity; empty on failure.
+static std::wstring EnglishCityName(int64_t id) {
+    std::wstring name;
+    Guard(L"EnglishCityName", [&] {
+        wchar_t url[160];
+        swprintf_s(url, L"https://geocoding-api.open-meteo.com/v1/get?id=%lld&language=en", (long long)id);
+        auto body = FetchUrl(url);
+        if (body.empty()) return;
+        auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
+        if (o.HasKey(L"name")) name = o.GetNamedString(L"name").c_str();
+    });
+    return name;
 }
 
 // NAN = could not be fetched.
@@ -1319,6 +2251,7 @@ static void SavePlace(const Place& p) {
     o.SetNamedValue(L"lat", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(p.lat));
     o.SetNamedValue(L"lon", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(p.lon));
     o.SetNamedValue(L"name", winrt::Windows::Data::Json::JsonValue::CreateStringValue(p.name));
+    o.SetNamedValue(L"lang", winrt::Windows::Data::Json::JsonValue::CreateStringValue(p.lang));
     WriteFileText(StoragePath(L"place.json"), WideToUtf8(o.Stringify().c_str()));
 }
 
@@ -1332,6 +2265,7 @@ static std::optional<Place> LoadPlace() {
         p.lat = Round05(o.GetNamedNumber(L"lat"));  // older versions may have saved more precise values
         p.lon = Round05(o.GetNamedNumber(L"lon"));
         p.name = o.GetNamedString(L"name").c_str();
+        p.lang = o.GetNamedString(L"lang", L"").c_str();  // absent before 1.1.0
         r = p;
     });
     return r;
@@ -1450,7 +2384,7 @@ static void DataThread() {
     double lastPlace = 0, lastWeather = 0, lastLoop = NowMs(), kp = 0, lastKp = 0;
     bool noPlace = false;
     std::wstring lastMode, lastCity;
-    int lastRu = -1;
+    int lastLang = -1;
     while (!g_dataStop) {
         // An exception escaping a thread function means std::terminate and an Explorer crash.
         Guard(L"DataThread", [&] {
@@ -1467,12 +2401,10 @@ static void DataThread() {
             bool resumed = now - lastLoop > 120000;
             auto s = CurrentSettings();
             // Language changed: request the place name again in the new language.
-            // At startup, judge by the cached name itself: Cyrillic with English
-            // selected (or vice versa) means it was saved in the other language.
-            int ru = IsRussian() ? 1 : 0;
-            bool cyr = std::any_of(place.name.begin(), place.name.end(), [](wchar_t c) { return c >= 0x400 && c <= 0x4FF; });
-            bool langChanged = lastRu != -1 ? ru != lastRu : (!place.name.empty() && cyr != (ru == 1));
-            lastRu = ru;
+            // At startup, compare with the language the cached name was saved in.
+            int lang = Lang();
+            bool langChanged = lastLang != -1 ? lang != lastLang : (!place.name.empty() && place.lang != LangCode());
+            lastLang = lang;
             if (langChanged) place.name.clear();
             bool settingsChanged = s.locationMode != lastMode || s.city != lastCity || langChanged;
             lastMode = s.locationMode;
@@ -1485,19 +2417,30 @@ static void DataThread() {
                 std::optional<Place> np;
                 bool notFound = false;
                 if (s.locationMode == L"city" && !s.city.empty()) {
-                    np = GeocodeCity(s.city, &notFound);
+                    double lat = 0, lon = 0;
+                    int64_t id = 0;
+                    np = GeocodeCity(s.city, &notFound, &lat, &lon, &id);
+                    // Open-Meteo answers in English when it has no name in the UI language:
+                    // then the same place's name comes from BigDataCloud. Once per city.
+                    if (np && id && s.showCityName && Lang() != L_EN) {
+                        bool same = place.valid() && std::abs(place.lat - np->lat) < 1e-6 && std::abs(place.lon - np->lon) < 1e-6;
+                        if (same && !place.name.empty() && place.lang == LangCode()) np->name = place.name;
+                        else if (np->name == EnglishCityName(id))
+                            if (auto n = ReverseName(lat, lon, id); !n.empty()) np->name = n;
+                    }
                 } else {
                     np = WindowsLocation();
                     if (np) {
                         bool same = place.valid() && std::abs(place.lat - np->lat) < 1e-6 && std::abs(place.lon - np->lon) < 1e-6;
                         if (same && !place.name.empty()) np->name = place.name;
-                        else if (s.showCityName) np->name = ReverseName(*np);
+                        else if (s.showCityName) np->name = ReverseName(np->lat, np->lon);
                         if (!s.showCityName) np->name.clear();
                     }
                 }
                 if (np && np->valid()) {
                     bool moved = noPlace || !place.valid() || std::abs(place.lat - np->lat) > 1e-6 || std::abs(place.lon - np->lon) > 1e-6;
                     place = *np;
+                    place.lang = LangCode();
                     noPlace = false;
                     SavePlace(place);
                     if (moved) lastWeather = 0;
@@ -1772,12 +2715,13 @@ struct Gfx {
 
     IDWriteTextFormat* Format(const wchar_t* family, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL) {
         wchar_t key[128];
-        swprintf_s(key, L"%s|%.2f|%d", family, size, (int)w);
+        const wchar_t* locale = kLangLocales[Lang()];  // picks Japanese vs Chinese glyphs in the font fallback
+        swprintf_s(key, L"%s|%.2f|%d|%s", family, size, (int)w, locale);
         auto it = formats.find(key);
         if (it != formats.end()) return it->second.get();
         com_ptr<IDWriteTextFormat> f;
-        if (FAILED(g_dwFactory->CreateTextFormat(family, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", f.put()))) {
-            g_dwFactory->CreateTextFormat(L"Segoe UI", nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", f.put());
+        if (FAILED(g_dwFactory->CreateTextFormat(family, nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, locale, f.put()))) {
+            g_dwFactory->CreateTextFormat(L"Segoe UI", nullptr, w, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, locale, f.put());
         }
         if (!f) return nullptr;  // text is skipped (CreateTextLayout fails on a null format)
         f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -5121,8 +6065,7 @@ static std::wstring VisText(double m) {
     if (m >= 10000) swprintf_s(b, L"%ld %s", std::lround(m / 1000), T(S_KM));
     else {
         swprintf_s(b, L"%.1f %s", m / 1000, T(S_KM));
-        if (IsRussian())
-            for (auto& c : b) if (c == L'.') c = L',';
+        LocalDecimal(b);
     }
     return b;
 }
@@ -5199,7 +6142,7 @@ static void PanelApplyData(double now, bool initial) {
     std::wstring ev;
     if (d.sky.rainbow && !p.sky.night) ev = T(S_RAINBOW);
     else if (d.sky.aurora > 0.05 && p.sky.night) ev = T(S_AURORA);
-    else if (d.sky.meteors > 0 && p.sky.night) ev = std::wstring(T(S_METEORS)) + L" · " + std::to_wstring(std::lround(d.sky.meteors)) + (IsRussian() ? L"/ч" : L"/h");
+    else if (d.sky.meteors > 0 && p.sky.night) ev = std::wstring(T(S_METEORS)) + L" · " + std::to_wstring(std::lround(d.sky.meteors)) + T(S_PER_HOUR);
     else if (d.sky.hail) ev = T(S_HAIL);
     else if (d.sky.blizzard) ev = T(S_BLIZZARD);
     std::wstring badge = d.demo ? std::wstring(T(S_PREVIEW)) + (ev.empty() ? L"" : L" · " + ev) : ev;
