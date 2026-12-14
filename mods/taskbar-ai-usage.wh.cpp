@@ -123,10 +123,12 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
     `chatgpt.com` (usage, credits).
   * Antigravity: `oauth2.googleapis.com` (sign-in, token refresh, revocation)
     and `cloudcode-pa.googleapis.com` / `daily-cloudcode-pa.googleapis.com`
-    (quota, polled at your poll interval). Without its own sign-in, it asks the
-    running Antigravity app's local server on `127.0.0.1` every minute. Signing
-    out, or removing the account together with its sign-in, also revokes that
-    sign-in at Google.
+    (quota and plan, polled at your poll interval). Without its own sign-in, it
+    asks the running Antigravity app's local server on `127.0.0.1` every minute.
+    With **Use the Antigravity CLI when the app isn't running** on, the
+    Antigravity CLI contacts Google itself, using its own sign-in. Signing out,
+    or removing the account together with its sign-in, also revokes that sign-in
+    at Google.
   * GitHub Copilot: `github.com` (device sign-in) and `api.github.com` (user,
     Copilot quota).
 * **Client identities.** Sign-in uses the public OAuth clients of Claude Code,
@@ -2507,6 +2509,12 @@ struct AccountData {
     std::vector<std::pair<std::wstring, WindowUsage>> antigravityOtherQuotas;
     // Last fetch route, including failed attempts; not persisted.
     bool antigravityLocalRoute = false;
+    // Antigravity only: the reading came from `agy usage` (ReadAgyUsage).
+    bool antigravityCliRoute = false;
+    // Antigravity sign-in only: whether any Claude/GPT model is enabled for the account (from
+    // fetchAvailableModels, refreshed with the plan); -1 unknown. The quota summary also lists that
+    // pool for accounts that can't use it (full, without a reset); 0 hides it, as Antigravity does.
+    int antigravityThirdPartyModels = -1;
     std::vector<AdditionalMeter> additionalMeters;
     std::wstring plan;
     std::wstring extraLines;
@@ -2768,8 +2776,10 @@ enum class TaskbarEdge { Bottom, Top, Left, Right };
 
 struct QuotaUiInstance {
     HWND hWnd = nullptr;
-    // Edge the tiles were built for: on a left or right taskbar they stack vertically.
+    // Edge the tiles were built for (from the window), and whether they stack vertically: on a
+    // left or right taskbar, unless its XAML content is rotated so that the tray still runs along X.
     TaskbarEdge builtEdge = TaskbarEdge::Bottom;
+    bool stackVertical = false;
     DWORD ownerThreadId = 0;
     double rasterizationScale = 1.0;
     double tileSize = 40.0;
@@ -7800,13 +7810,19 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 if (remaining < 0) remaining = GetNum(bucket, L"remaining_fraction", -1);
                 std::wstring reset = GetStr(bucket, L"resetTime");
                 if (reset.empty()) reset = GetStr(bucket, L"reset_time");
+                std::wstring nestedCase;
                 if (auto nested = GetObj(bucket, L"remaining")) {
+                    nestedCase = GetStr(nested, L"case");
                     if (remaining < 0) remaining = GetNum(nested, L"remainingFraction", -1);
-                    if (remaining < 0 && GetStr(nested, L"case") == L"remainingFraction") remaining = GetNum(nested, L"value", -1);
+                    if (remaining < 0 && nestedCase == L"remainingFraction") remaining = GetNum(nested, L"value", -1);
                     if (reset.empty()) reset = GetStr(nested, L"resetTime");
                 }
                 // JSON from a proto3 message omits a zero: an exhausted bucket has only its reset.
-                if (remaining < 0 && !reset.empty() && ParseIso8601Ms(reset) > 0) remaining = 0;
+                // Another `remaining` case reports what is left in a different form, not a zero.
+                if (remaining < 0 && (nestedCase.empty() || nestedCase == L"remainingFraction") &&
+                    !reset.empty() && ParseIso8601Ms(reset) > 0) {
+                    remaining = 0;
+                }
                 if (!std::isfinite(remaining) || remaining < 0 || remaining > 1) continue;
                 WindowUsage usage;
                 usage.pct = (1.0 - remaining) * 100.0;
@@ -8971,6 +8987,7 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         FetchAntigravityLocalAccount(data, identity, account.allowCliUsage, &fromCli);
         // A CLI reading is refreshed on the poll interval, not every minute like a local server.
         data->antigravityLocalRoute = !fromCli;
+        data->antigravityCliRoute = fromCli;
         if (!g_unloading && data->stale && !data->error.empty()) data->needsLogin = true;
         return;
     }
@@ -9003,17 +9020,25 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         refreshed = true;
     }
     bool missingProject = token.accountId.empty();
+    bool checkThirdPartyModels = data->antigravityThirdPartyModels < 0;
     std::wstring cloudPlan = data->plan;
     ULONGLONG planFetchedMs = data->planFetchedMs;
     {
+        constexpr ULONGLONG kPlanRefreshMs = 6ULL * 60 * 60 * 1000;
+        constexpr ULONGLONG kPlanRetryMs = 15ULL * 60 * 1000;
         ULONGLONG nowMs = NowUnixMs();
-        if (missingProject || cloudPlan.empty() || !planFetchedMs ||
-            nowMs - planFetchedMs > 6ULL * 60 * 60 * 1000) {
+        if (missingProject || !planFetchedMs || nowMs - planFetchedMs > kPlanRefreshMs) {
+            checkThirdPartyModels = true;
             std::wstring plan;
             if (LoadAntigravityCodeAssist(&token, &plan)) {
                 if (!plan.empty()) cloudPlan = std::move(plan);
                 planFetchedMs = nowMs;
+            } else {
+                // Counts as fetched so that the next try comes after kPlanRetryMs.
+                planFetchedMs = nowMs - (kPlanRefreshMs - kPlanRetryMs);
             }
+            data->plan = cloudPlan;
+            data->planFetchedMs = planFetchedMs;
         }
     }
     if (g_unloading) return;
@@ -9037,6 +9062,38 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
             data->error = Tr(Str::StatusInternalError);
             return;
         }
+    }
+    if (checkThirdPartyModels && !g_unloading) {
+        std::wstring headers = L"Authorization: Bearer " + token.accessToken +
+            L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
+        OAuthSecretWiper headerWiper{headers};
+        HttpResult models = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com",
+                                        L"/v1internal:fetchAvailableModels", kAntigravityUserAgent,
+                                        headers, body, true);
+        WipeBuffer(headers);
+        if (models.ok && models.status == 200) {
+            try {
+                auto root = JsonObject::Parse(Utf8ToWide(models.body));
+                int available = 0;
+                if (auto list = GetObj(root, L"models")) {
+                    uint32_t count = 0;
+                    for (const auto& entry : list) {
+                        if (++count > 256) break;
+                        if (entry.Value().ValueType() != JsonValueType::Object) continue;
+                        auto model = entry.Value().GetObject();
+                        std::wstring provider = GetStr(model, L"modelProvider");
+                        if (!provider.empty() && provider != L"MODEL_PROVIDER_GOOGLE" &&
+                            !GetBool(model, L"disabled")) {
+                            available = 1;
+                            break;
+                        }
+                    }
+                    data->antigravityThirdPartyModels = available;
+                }
+            } catch (...) {
+            }
+        }
+        if (g_unloading) return;
     }
     HttpResult result;
     bool subscriptionRefused = false;
@@ -9092,6 +9149,15 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                         fresh.stale = false;
                         fresh.plan = cloudPlan;
                         fresh.planFetchedMs = planFetchedMs;
+                        fresh.antigravityThirdPartyModels = data->antigravityThirdPartyModels;
+                        if (fresh.antigravityThirdPartyModels == 0) {
+                            fresh.antigravityThirdParty5h = {};
+                            fresh.antigravityThirdPartyWeek = {};
+                            auto& others = fresh.antigravityOtherQuotas;
+                            others.erase(std::remove_if(others.begin(), others.end(), [](const auto& row) {
+                                return row.first.find(L"(3p-") != std::wstring::npos;
+                            }), others.end());
+                        }
                         *data = std::move(fresh);
                         return;
                     }
@@ -11494,6 +11560,8 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     bool copilot = account.provider == L"copilot";
     ULONGLONG staleAfterMs = (antigravity && d.antigravityLocalRoute ? 1ULL :
                              (ULONGLONG)s.intervalMin) * 2 * 60000;
+    // The CLI runs at most every 5 minutes: a reading stays current for two of those runs.
+    if (antigravity && d.antigravityCliRoute) staleAfterMs = std::max(staleAfterMs, 12ULL * 60000);
     bool stale = d.stale || d.lastSuccessMs == 0 || now - d.lastSuccessMs > staleAfterMs;
     m.stale = stale;
     m.loading = d.lastSuccessMs == 0 && d.error.empty() && !m.needsLogin;
@@ -11503,6 +11571,11 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     bool planIsSpark = d.plan.find(L"Spark") != std::wstring::npos ||
                        d.plan.find(L"spark") != std::wstring::npos;
     if (!(openAi && planIsSpark && !account.showOpenAiExtraLimits)) m.plan = FormatPlanName(d.plan);
+    // Google's tier names start with the product ("Antigravity Starter Quota"), which the title
+    // already shows.
+    if (antigravity && m.plan.size() > 12 && _wcsnicmp(m.plan.c_str(), L"Antigravity ", 12) == 0) {
+        m.plan.erase(0, 12);
+    }
     if (!m.plan.empty()) {
         // The subscription's commercial name may differ from the program lending the token.
         std::wstring product = openAi ? L"ChatGPT" : copilot ? L"GitHub Copilot" :
@@ -13431,7 +13504,7 @@ static Grid BuildQuotaGrid(QuotaUiInstance& state) {
         root.Name(kRootName);
         // A left or right taskbar stacks its tray vertically: the tiles follow, and the spacing
         // that runs along the taskbar moves from left/right to top/bottom.
-        bool vertical = state.builtEdge == TaskbarEdge::Left || state.builtEdge == TaskbarEdge::Right;
+        bool vertical = state.stackVertical;
         if (vertical) root.HorizontalAlignment(HorizontalAlignment::Center);
         else root.VerticalAlignment(VerticalAlignment::Center);
 
@@ -14250,6 +14323,14 @@ static bool InjectQuotaGrid(HWND hWnd) {
         // small icons. On a left or right taskbar the tray's width plays that role.
         state->builtEdge = TaskbarEdgeOf(hWnd);
         bool vertical = state->builtEdge == TaskbarEdge::Left || state->builtEdge == TaskbarEdge::Right;
+        if (vertical) {
+            // The tray's X axis on screen: if it runs vertically, the content is rotated.
+            auto toScreen = trayFrame.TransformToVisual(nullptr);
+            auto a = toScreen.TransformPoint({0.f, 0.f});
+            auto b = toScreen.TransformPoint({100.f, 0.f});
+            if (std::abs(b.Y - a.Y) > std::abs(b.X - a.X)) vertical = false;
+        }
+        state->stackVertical = vertical;
         double trayHeight = vertical ? trayFrame.ActualWidth() : trayFrame.ActualHeight();
         int customTileSize;
         TilePosition position;
@@ -16170,6 +16251,10 @@ struct AccountEditorState {
     // provider.
     int shownProvider = -1;
     int extraCheckBeforeCopilot = -1;
+    // The CLI row's state for each meaning: a borrowed sign-in (Claude, Codex) and Antigravity's
+    // CLI option. Switching between them restores the state that belongs to the new meaning.
+    int cliCheckSignIn = BST_UNCHECKED;
+    int cliCheckAntigravity = BST_UNCHECKED;
     // Tooltip of the icon row (card, list, square and text box).
     HWND toolTip = nullptr;
     int iconKindAtDropDown = -1;
@@ -25628,6 +25713,18 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
             SendMessageW(extraUsage, BM_SETCHECK, state->extraCheckBeforeCopilot, 0);
         }
     }
+    if (state && state->shownProvider >= 0 && antigravity != (state->shownProvider == 2)) {
+        HWND cliRow = GetDlgItem(hWnd, kAccountCliLogin);
+        int current = (int)SendMessageW(cliRow, BM_GETCHECK, 0, 0);
+        if (antigravity) {
+            state->cliCheckSignIn = current;
+            SendMessageW(cliRow, BM_SETCHECK, state->cliCheckAntigravity, 0);
+        } else {
+            state->cliCheckAntigravity = current;
+            SendMessageW(cliRow, BM_SETCHECK, state->cliCheckSignIn, 0);
+        }
+        UpdateEditorCliRenewal(hWnd);
+    }
     if (state) state->shownProvider = providerIndex;
     EnableWindow(extraUsage, anthropic || openai);
     UpdateEditorArcLimit(hWnd);
@@ -26061,6 +26158,10 @@ static LRESULT CALLBACK AccountEditorWndProc(HWND hWnd, UINT message,
                                              GetModuleHandleW(nullptr), nullptr);
             bool cliChecked = state->account.provider == L"antigravity" ? state->account.allowCliUsage :
                                                                          state->account.useCliLogin;
+            state->cliCheckSignIn = state->account.provider != L"antigravity" && state->account.useCliLogin ?
+                                        BST_CHECKED : BST_UNCHECKED;
+            state->cliCheckAntigravity = state->account.provider == L"antigravity" && state->account.allowCliUsage ?
+                                             BST_CHECKED : BST_UNCHECKED;
             SendMessageW(cliLogin, BM_SETCHECK, cliChecked ? BST_CHECKED : BST_UNCHECKED, 0);
             // Claude only; UpdateAccountEditorProvider shows it and UpdateEditorCliRenewal
             // enables it with the CLI sign-in.
