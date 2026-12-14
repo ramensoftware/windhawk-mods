@@ -2,12 +2,12 @@
 // @id              paprika-webview-extensions
 // @name            Paprika 4 Browser Extensions
 // @description     Loads unpacked, .zip, and .crx browser extensions into Paprika Recipe Manager 4's embedded WebView2 browser using the official AddBrowserExtensionAsync API.
-// @version         1.1.0
+// @version         1.2.0
 // @author          sjain882
-// @github			https://github.com/sjain882
+// @github          https://github.com/sjain882
 // @include         Paprika.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -lshell32 -lshlwapi -lcomctl32
+// @compilerOptions -lole32 -lshell32 -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -16,11 +16,15 @@
 
 Use Chromium browser extensions inside [Paprika Recipe Manager 4's](https://www.paprikaapp.com/) built-in browser (without affecting other browsers on your system)
 
+> **Important:** Always close Paprika Recipe Manager 4 before disabling, updating or removing the mod.
+
+> **Note:** Paprika 4 must be restarted to reflect new mod settings.
+
 Recipe sites are notorious for large ad banners, auto-playing videos, cookie pop-ups and paywalls that get in the way of browsing and clipping recipes.
 
 This mod allows Paprika 4 to load `.zip`, `.crx`, or unpacked extensions placed in a directory of your choice.
 
-Extension onboarding pages, options pages and toolbar popup UIs function normally and are accessible via context menus.
+Extension onboarding pages, options pages and toolbar popup UIs function normally and are accessible via context menus. They open in separate windows rather than overriding your open recipes.
 
 Manifest v2 extensions (such as the original uBlock Origin) are fully supported.
 
@@ -30,23 +34,23 @@ Manifest v2 extensions (such as the original uBlock Origin) are fully supported.
 
 ## How to Use
 
-1. **Open your extensions folder** (created automatically on first launch):
-   `%LocalAppData%\Paprika Recipe Manager 3\CustomExtensions`
-   (ignore the path containing 3 instead of 4)
+1. **Open your extensions folder** (default: `%LocalAppData%\Paprika Browser Extensions`):
+   
+   In Paprika's built-in browser, use `Shift + Right-Click` (or `Ctrl + Shift + E`) → **Extensions** → **Open Extensions Folder...**.
+   
+   *(Note: if desired, you can specify a custom folder in the mod's settings)*
 2. **Drop extensions inside** as `.zip` archives, `.crx` files, or unpacked folders.
 3. **Restart Paprika** to load any newly added or removed extensions.
 
-Extension onboarding pages (that usually open in new tabs in normal web browsers) will automatically open as separate windows.
-
-**Note:** If you see popups like this that look like they're coming from Microsoft Edge:
-
-![Edge WebView2 Extension Permission Request Dialog](https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png)
-
-You can safely click allow.
-
-Everything stays completely isolated inside Paprika's own separate browser profile - your desktop Microsoft Edge extensions, cookies, and settings remain untouched.
-
-The popup only looks like it comes from Microsoft Edge as Paprika 4 uses Microsoft Edge WebView2 to power its built-in web browser.
+> **Note:** If you see popups like this that look like they're coming from Microsoft Edge:
+> 
+> ![Edge WebView2 Extension Permission Request Dialog](https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png)
+> 
+> You can safely click allow.
+> 
+> Everything stays completely isolated inside Paprika's own separate browser profile - your desktop Microsoft Edge extensions, cookies, and settings remain untouched.
+> 
+> The popup only looks like it comes from Microsoft Edge as Paprika 4 uses Microsoft Edge WebView2 to power its built-in web browser.
 
 ---
 
@@ -58,13 +62,13 @@ Paprika replaces the normal browser right-click menu with its own recipe tools (
 * **`Shift + Right-Click`:** Opens the full browser context menu with an **Extensions** submenu at the bottom to open any extension's options page (or use extension right-click tools like uBlock Origin's element picker).
 * **`Ctrl + Shift + E`:** Opens a quick popup menu anywhere in Paprika to jump straight to an extension's settings or open your extensions folder.
 
-*(You can flip the default click behavior in the mod's **Settings** tab if you prefer normal right-click to open the browser menu.)*
+*(Note: you can flip the default click behavior in the mod's settings if you prefer normal right-click to open the browser menu.)*
 
-**Note:** Currently, if you access uBlock Origin's UI from either method, you won't see the per-website popup menu with the option to disable uBO for the current page.
-
-Instead, you'll see the full uBO settings page. To exclude a site from uBO, you can add its domain to the "Trusted sites" page and click Apply changes.
-
-At this time, I felt that fixing this issue and supporting popup GUIs for problematic extensions would overcomplicate the mods internals. I might consider this in a future update if I recieve enough requests.
+> **Note:** Currently, if you try to access uBlock Origin's UI, you won't see the per-website popup menu with the power button allowing you to disable uBO for the current page. Instead, you'll only see the full uBO settings page.
+> 
+>  If you wish to exclude a site from uBO, you must add its domain to the "Trusted sites" tab on this options page, then click Apply changes.
+> 
+> At this time, I felt that resolving this issue and supporting popup GUIs for problematic extensions would overcomplicate the mods internals, as it would need to adapt to each extension's code. I might consider this in a future update if I recieve enough requests.
 
 ---
 
@@ -74,10 +78,59 @@ At this time, I felt that fixing this issue and supporting popup GUIs for proble
   * **Why:** Recipe blogs are among the heaviest ad-and-tracker pages on the web. Full uBlock Origin strips video overlays, sticky banners, and tracking scripts so pages load fast and Paprika's recipe clipper grabs clean text.
 * **[Bypass Paywalls Clean](https://gitflic.ru/project/magnolia1234/bpc_uploads/blob?file=bypass-paywalls-chrome-clean-master.zip&branch=main)** *(click the download icon on the right - downlaods the latest `.zip` Chromium release)*
   * **Why:** Unlocks recipes and food articles behind metered or soft paywalls (such as NYT Cooking, Bon Appétit, Epicurious, and The Telegraph) so you can read and download them directly inside Paprika.
-  * Recommended to 1. Go to bottom, 2. Select all sites, 3. Save then enable all custom site options and accept all permissions.
+  * Recommended to 1. Enable "Check for rule updates at startup" then 2. Go to bottom, 3. Select all sites, 4. Save.
+  * Also highly recommended to enable all custom site options and accept all permissions.
+  * There is little risk in doing so, since you won't be accessing anything other than recipe pages from within Paprika, and BPC is a well trusted extension in the community, but please do so at your own discretion.
 * **[Consent-O-Matic](https://github.com/cavi-au/Consent-O-Matic/releases/latest)** (download the `*unpacked-release-chromium.zip` file) *OR* **[I still don't care about cookies](https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies/releases/latest)** (download the `ISDCAC-chrome-source.zip` file)
   * **Why:** Automatically dismisses annoying cookie dialogs that add yet more barriers to sifting through thousands of meal prep reciepes.
   * Consent-O-Matic is known to be more lightweight than the latter extension.
+
+---
+
+## Mod settings
+
+> **Note:** Paprika 4 must be restarted to reflect new mod settings.
+
+### Extensions Folder
+
+Folder scanned for unpacked extensions, .zip, and .crx files. Defaults to `%LocalAppData%\Paprika Browser Extensions` (remains saved if the mod is uninstalled). Requires restarting Paprika.
+
+### Extra Extension Paths
+
+Optional semicolon-separated list of additional unpacked folders, .zip files, or .crx files outside Extensions Folder. Requires restarting Paprika.
+
+### Excluded Extension IDs
+
+Optional comma-separated extension IDs, folder names, archive names, or manifest names to skip and uninstall. Requires restarting Paprika.
+
+### Allow Legacy Manifest V2 Extensions
+
+Appends --disable-features=ExtensionManifestV2Disabled to AdditionalBrowserArguments so Manifest V2 extensions load alongside Manifest V3 extensions on WebView2 v158+. Requires restarting Paprika.
+
+### Default Right-Click Menu
+
+Choose which right-click menu opens normally in Paprika's browser; hold Shift while right-clicking to open the other menu. Takes effect immediately.
+
+---
+
+## Uninstallation
+
+To disable all extensions, you can simply quit Paprika and remove the mod.
+
+> **Note:** Your extension collection in `%LocalAppData%\Paprika Browser Extensions` (or your custom extensions folder) remains saved when you uninstall the mod, so you will not lose your downloaded extensions. The mod's internal extracted cache and state files in Windhawk's mod storage are removed automatically.
+
+Installed extension files will remain in Paprika's WebView2 profile directory, but no longer load at startup.
+
+If you would still like to remove all extension files from Paprika's profile (unnecessary), follow the below steps. This procedure allows the mod to perform its own cleanup.
+
+1. Ensure the mod is **enabled** (!)
+2. Open Paprika and navigate to the browser.
+3. Open your extensions folder via `Shift + Right-Click` (or `Ctrl + Shift + E`) → **Extensions** → **Open Extensions Folder...**.
+4. Quit Paprika.
+5. Empty the extensions folder you opened.
+6. Restart Paprika again and navigate to the browser.
+7. Quit Paprika.
+8. Remove the mod.
 
 ---
 
@@ -103,7 +156,7 @@ right-click menu (with an **Extensions ▸** submenu).
    - Wraps Paprika's `ICoreWebView2_11::add_ContextMenuRequested` handler in a COM proxy. When Paprika's menu is active, the event forwards untouched; when Edge's native menu is active (via setting or `Shift+Right-Click`), Paprika's handler is bypassed (`put_Handled(FALSE)`) and an **Extensions ▸** submenu is inserted via `ICoreWebView2Environment9::CreateContextMenuItem`.
    - `Ctrl+Shift+E` uses `SetWindowSubclass` on `HwndWrapper[Paprika;;...]` paired with `ICoreWebView2Controller::add_AcceleratorKeyPressed` (posting out of the WebView2 callback before calling `TrackPopupMenuEx` to avoid re-entrant modal loops), with UI-thread-safe subclass removal in `Wh_ModUninit`.
 
-### Why This Approach Holds Up Across Updates
+### Why This Approach Holds Up Across Paprika Updates
 
 - **No Paprika-specific offsets or patching:** The mod never hooks `Paprika.dll` internals, WPF visual trees, or private Chromium symbols. As long as Paprika hosts WebView2, Paprika updates will not break it.
 - **Immutable COM ABI:** Every hooked interface (`ICoreWebView2Environment*`, `ICoreWebView2_11`, `ICoreWebView2_13`, `ICoreWebView2Profile7`) is a published, versioned Microsoft COM contract whose IIDs and vtable layouts remain stable across WebView2 Runtime updates.
@@ -114,33 +167,34 @@ right-click menu (with an **Extensions ▸** submenu).
 
 // ==WindhawkModSettings==
 /*
-- ExtensionsFolder: "%LocalAppData%\\Paprika Recipe Manager 3\\CustomExtensions"
+- ExtensionsFolder: "%LocalAppData%\\Paprika Browser Extensions"
   $name: Extensions Folder
-  $description: Root folder scanned for unpacked extensions, .zip, and .crx files. Created automatically if it does not exist.
+  $description: Folder scanned for unpacked extensions, .zip, and .crx files. Defaults to %LocalAppData%\Paprika Browser Extensions (remains saved if the mod is uninstalled). Requires restarting Paprika.
 - ExtraExtensionPaths: ""
   $name: Extra Extension Paths
-  $description: Optional semicolon-separated list of additional unpacked folders, .zip files, or .crx files outside Extensions Folder.
+  $description: Optional semicolon-separated list of additional unpacked folders, .zip files, or .crx files outside Extensions Folder. Requires restarting Paprika.
 - ExcludedExtensionIds: ""
   $name: Excluded Extension IDs
-  $description: Optional comma-separated extension IDs, folder names, archive names, or manifest names to skip and uninstall.
+  $description: Optional comma-separated extension IDs, folder names, archive names, or manifest names to skip and uninstall. Requires restarting Paprika.
 - AllowLegacyMV2: true
   $name: Allow Legacy Manifest V2 Extensions
-  $description: Appends --disable-features=ExtensionManifestV2Disabled to AdditionalBrowserArguments so Manifest V2 extensions load alongside Manifest V3 extensions on WebView2 v158+.
+  $description: Appends --disable-features=ExtensionManifestV2Disabled to AdditionalBrowserArguments so Manifest V2 extensions load alongside Manifest V3 extensions on WebView2 v158+. Requires restarting Paprika.
 - DefaultRightClickMenu: paprika
   $name: Default Right-Click Menu
-  $description: Choose which right-click menu opens normally in Paprika's browser; hold Shift while right-clicking to open the other menu.
+  $description: Choose which right-click menu opens normally in Paprika's browser; hold Shift while right-clicking to open the other menu. Takes effect immediately.
   $options:
   - paprika: Paprika menu (Shift+Right-Click for Edge menu + Extensions)
   - edge: Edge menu + Extensions (Shift+Right-Click for Paprika menu)
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
+
 #include <windows.h>
 #include <commctrl.h>
 #include <objbase.h>
 #include <shellapi.h>
 #include <shlobj.h>
-#include <shlwapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -149,13 +203,13 @@ right-click menu (with an **Extensions ▸** submenu).
 #include <cstdio>
 #include <cstring>
 #include <cwctype>
-#include <fstream>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -243,6 +297,18 @@ constexpr GUID IID_ICoreWebView2CustomItemSelectedEventHandler = {
 constexpr GUID IID_ICoreWebView2AcceleratorKeyPressedEventHandler = {
     0xb29c7e28, 0xfa79, 0x41a8, {0x8e, 0x44, 0x65, 0x81, 0x1c, 0x76, 0xdc, 0xb2}};
 
+// {9adbe429-f36d-432b-9ddc-f8881fbd76e3}
+constexpr GUID IID_ICoreWebView2NavigationStartingEventHandler = {
+    0x9adbe429, 0xf36d, 0x432b, {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};
+
+// {d4c185fe-c81c-4989-97af-2d3fa7ab5651}
+constexpr GUID IID_ICoreWebView2NewWindowRequestedEventHandler = {
+    0xd4c185fe, 0xc81c, 0x4989, {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};
+
+// {5c19e9e0-092f-486b-affa-ca8231913039}
+constexpr GUID IID_ICoreWebView2WindowCloseRequestedEventHandler = {
+    0x5c19e9e0, 0x092f, 0x486b, {0xaf, 0xfa, 0xca, 0x82, 0x31, 0x91, 0x30, 0x39}};
+
 struct EventRegistrationToken {
     int64_t value;
 };
@@ -285,6 +351,11 @@ struct ICoreWebView2ContextMenuRequestedEventHandler;
 struct ICoreWebView2CustomItemSelectedEventHandler;
 struct ICoreWebView2AcceleratorKeyPressedEventArgs;
 struct ICoreWebView2AcceleratorKeyPressedEventHandler;
+struct ICoreWebView2NavigationStartingEventArgs;
+struct ICoreWebView2NavigationStartingEventHandler;
+struct ICoreWebView2NewWindowRequestedEventArgs;
+struct ICoreWebView2NewWindowRequestedEventHandler;
+struct ICoreWebView2WindowCloseRequestedEventHandler;
 struct ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler;
 struct ICoreWebView2CreateCoreWebView2ControllerCompletedHandler;
 struct ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler;
@@ -400,20 +471,37 @@ struct ICoreWebView2EnvironmentOptions6 {
     const ICoreWebView2EnvironmentOptions6Vtbl* lpVtbl;
 };
 
-// ICoreWebView2Controller (slot 19: add_AcceleratorKeyPressed, slot 25: get_CoreWebView2)
+// ICoreWebView2Controller (slot 4: put_IsVisible, slot 6: put_Bounds, slot 19: add_AcceleratorKeyPressed,
+//                          slot 20: remove_AcceleratorKeyPressed, slot 21: get_ParentWindow,
+//                          slot 24: Close, slot 25: get_CoreWebView2)
 struct ICoreWebView2ControllerVtbl {
     HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2Controller*, REFIID, void**);
     ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2Controller*);
     ULONG(STDMETHODCALLTYPE* Release)(ICoreWebView2Controller*);
-    void* _gap3_18[16];
+    void* get_IsVisible;
+    HRESULT(STDMETHODCALLTYPE* put_IsVisible)(ICoreWebView2Controller*, BOOL);
+    void* get_Bounds;
+    HRESULT(STDMETHODCALLTYPE* put_Bounds)(ICoreWebView2Controller*, RECT);
+    void* _gap7_18[12];
     HRESULT(STDMETHODCALLTYPE* add_AcceleratorKeyPressed)(
         ICoreWebView2Controller*,
         ICoreWebView2AcceleratorKeyPressedEventHandler*,
         EventRegistrationToken*);
-    void* _gap20_24[5];
+    HRESULT(STDMETHODCALLTYPE* remove_AcceleratorKeyPressed)(
+        ICoreWebView2Controller*,
+        EventRegistrationToken);
+    HRESULT(STDMETHODCALLTYPE* get_ParentWindow)(ICoreWebView2Controller*, HWND*);
+    void* put_ParentWindow;
+    void* NotifyParentWindowPositionChanged;
+    HRESULT(STDMETHODCALLTYPE* Close)(ICoreWebView2Controller*);
     HRESULT(STDMETHODCALLTYPE* get_CoreWebView2)(ICoreWebView2Controller*, ICoreWebView2**);
 };
+static_assert(offsetof(ICoreWebView2ControllerVtbl, put_IsVisible) == 4 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2ControllerVtbl, put_Bounds) == 6 * sizeof(void*));
 static_assert(offsetof(ICoreWebView2ControllerVtbl, add_AcceleratorKeyPressed) == 19 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2ControllerVtbl, remove_AcceleratorKeyPressed) == 20 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2ControllerVtbl, get_ParentWindow) == 21 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2ControllerVtbl, Close) == 24 * sizeof(void*));
 static_assert(offsetof(ICoreWebView2ControllerVtbl, get_CoreWebView2) == 25 * sizeof(void*));
 struct ICoreWebView2Controller {
     const ICoreWebView2ControllerVtbl* lpVtbl;
@@ -429,7 +517,8 @@ struct ICoreWebView2CompositionController {
     const ICoreWebView2CompositionControllerVtbl* lpVtbl;
 };
 
-// ICoreWebView2 (slot 5: Navigate)
+// ICoreWebView2 (slot 5: Navigate, slot 7/8: NavigationStarting, slot 44/45: NewWindowRequested,
+//                slot 59/60: WindowCloseRequested)
 struct ICoreWebView2Vtbl {
     HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2*, REFIID, void**);
     ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2*);
@@ -437,8 +526,38 @@ struct ICoreWebView2Vtbl {
     void* get_Settings;
     void* get_Source;
     HRESULT(STDMETHODCALLTYPE* Navigate)(ICoreWebView2*, LPCWSTR);
+    void* NavigateToString;
+    HRESULT(STDMETHODCALLTYPE* add_NavigationStarting)(
+        ICoreWebView2*,
+        ICoreWebView2NavigationStartingEventHandler*,
+        EventRegistrationToken*);
+    HRESULT(STDMETHODCALLTYPE* remove_NavigationStarting)(
+        ICoreWebView2*,
+        EventRegistrationToken);
+    void* _gap9_43[35];
+    HRESULT(STDMETHODCALLTYPE* add_NewWindowRequested)(
+        ICoreWebView2*,
+        ICoreWebView2NewWindowRequestedEventHandler*,
+        EventRegistrationToken*);
+    HRESULT(STDMETHODCALLTYPE* remove_NewWindowRequested)(
+        ICoreWebView2*,
+        EventRegistrationToken);
+    void* _gap46_58[13];
+    HRESULT(STDMETHODCALLTYPE* add_WindowCloseRequested)(
+        ICoreWebView2*,
+        ICoreWebView2WindowCloseRequestedEventHandler*,
+        EventRegistrationToken*);
+    HRESULT(STDMETHODCALLTYPE* remove_WindowCloseRequested)(
+        ICoreWebView2*,
+        EventRegistrationToken);
 };
 static_assert(offsetof(ICoreWebView2Vtbl, Navigate) == 5 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2Vtbl, add_NavigationStarting) == 7 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2Vtbl, remove_NavigationStarting) == 8 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2Vtbl, add_NewWindowRequested) == 44 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2Vtbl, remove_NewWindowRequested) == 45 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2Vtbl, add_WindowCloseRequested) == 59 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2Vtbl, remove_WindowCloseRequested) == 60 * sizeof(void*));
 struct ICoreWebView2 {
     const ICoreWebView2Vtbl* lpVtbl;
 };
@@ -771,6 +890,85 @@ struct ICoreWebView2AcceleratorKeyPressedEventHandler {
     const ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl* lpVtbl;
 };
 
+// ICoreWebView2NavigationStartingEventArgs (slot 3: get_Uri, slot 8: put_Cancel)
+struct ICoreWebView2NavigationStartingEventArgsVtbl {
+    HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2NavigationStartingEventArgs*, REFIID, void**);
+    ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2NavigationStartingEventArgs*);
+    ULONG(STDMETHODCALLTYPE* Release)(ICoreWebView2NavigationStartingEventArgs*);
+    HRESULT(STDMETHODCALLTYPE* get_Uri)(ICoreWebView2NavigationStartingEventArgs*, LPWSTR*);
+    void* get_IsUserInitiated;
+    void* get_IsRedirected;
+    void* get_RequestHeaders;
+    void* get_Cancel;
+    HRESULT(STDMETHODCALLTYPE* put_Cancel)(ICoreWebView2NavigationStartingEventArgs*, BOOL);
+};
+static_assert(offsetof(ICoreWebView2NavigationStartingEventArgsVtbl, get_Uri) == 3 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2NavigationStartingEventArgsVtbl, put_Cancel) == 8 * sizeof(void*));
+struct ICoreWebView2NavigationStartingEventArgs {
+    const ICoreWebView2NavigationStartingEventArgsVtbl* lpVtbl;
+};
+
+struct ICoreWebView2NavigationStartingEventHandlerVtbl {
+    HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2NavigationStartingEventHandler*, REFIID, void**);
+    ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2NavigationStartingEventHandler*);
+    ULONG(STDMETHODCALLTYPE* Release)(ICoreWebView2NavigationStartingEventHandler*);
+    HRESULT(STDMETHODCALLTYPE* Invoke)(
+        ICoreWebView2NavigationStartingEventHandler*,
+        ICoreWebView2*,
+        ICoreWebView2NavigationStartingEventArgs*);
+};
+static_assert(offsetof(ICoreWebView2NavigationStartingEventHandlerVtbl, Invoke) == 3 * sizeof(void*));
+struct ICoreWebView2NavigationStartingEventHandler {
+    const ICoreWebView2NavigationStartingEventHandlerVtbl* lpVtbl;
+};
+
+// ICoreWebView2NewWindowRequestedEventArgs (slot 3: get_Uri, slot 6: put_Handled, slot 8: get_IsUserInitiated)
+struct ICoreWebView2NewWindowRequestedEventArgsVtbl {
+    HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2NewWindowRequestedEventArgs*, REFIID, void**);
+    ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2NewWindowRequestedEventArgs*);
+    ULONG(STDMETHODCALLTYPE* Release)(ICoreWebView2NewWindowRequestedEventArgs*);
+    HRESULT(STDMETHODCALLTYPE* get_Uri)(ICoreWebView2NewWindowRequestedEventArgs*, LPWSTR*);
+    void* put_NewWindow;
+    void* get_NewWindow;
+    HRESULT(STDMETHODCALLTYPE* put_Handled)(ICoreWebView2NewWindowRequestedEventArgs*, BOOL);
+    void* get_Handled;
+    HRESULT(STDMETHODCALLTYPE* get_IsUserInitiated)(ICoreWebView2NewWindowRequestedEventArgs*, BOOL*);
+};
+static_assert(offsetof(ICoreWebView2NewWindowRequestedEventArgsVtbl, get_Uri) == 3 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2NewWindowRequestedEventArgsVtbl, put_Handled) == 6 * sizeof(void*));
+static_assert(offsetof(ICoreWebView2NewWindowRequestedEventArgsVtbl, get_IsUserInitiated) == 8 * sizeof(void*));
+struct ICoreWebView2NewWindowRequestedEventArgs {
+    const ICoreWebView2NewWindowRequestedEventArgsVtbl* lpVtbl;
+};
+
+struct ICoreWebView2NewWindowRequestedEventHandlerVtbl {
+    HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2NewWindowRequestedEventHandler*, REFIID, void**);
+    ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2NewWindowRequestedEventHandler*);
+    ULONG(STDMETHODCALLTYPE* Release)(ICoreWebView2NewWindowRequestedEventHandler*);
+    HRESULT(STDMETHODCALLTYPE* Invoke)(
+        ICoreWebView2NewWindowRequestedEventHandler*,
+        ICoreWebView2*,
+        ICoreWebView2NewWindowRequestedEventArgs*);
+};
+static_assert(offsetof(ICoreWebView2NewWindowRequestedEventHandlerVtbl, Invoke) == 3 * sizeof(void*));
+struct ICoreWebView2NewWindowRequestedEventHandler {
+    const ICoreWebView2NewWindowRequestedEventHandlerVtbl* lpVtbl;
+};
+
+struct ICoreWebView2WindowCloseRequestedEventHandlerVtbl {
+    HRESULT(STDMETHODCALLTYPE* QueryInterface)(ICoreWebView2WindowCloseRequestedEventHandler*, REFIID, void**);
+    ULONG(STDMETHODCALLTYPE* AddRef)(ICoreWebView2WindowCloseRequestedEventHandler*);
+    ULONG(STDMETHODCALLTYPE* Release)(ICoreWebView2WindowCloseRequestedEventHandler*);
+    HRESULT(STDMETHODCALLTYPE* Invoke)(
+        ICoreWebView2WindowCloseRequestedEventHandler*,
+        ICoreWebView2*,
+        IUnknown*);
+};
+static_assert(offsetof(ICoreWebView2WindowCloseRequestedEventHandlerVtbl, Invoke) == 3 * sizeof(void*));
+struct ICoreWebView2WindowCloseRequestedEventHandler {
+    const ICoreWebView2WindowCloseRequestedEventHandlerVtbl* lpVtbl;
+};
+
 }  // namespace wv2
 
 // ============================================================================
@@ -785,12 +983,61 @@ struct ModSettings {
     bool defaultEdgeMenu = false;
 };
 
+struct DiscoveredExtension {
+    std::wstring unpackedPath;
+    std::wstring normalizedPathKey;
+    std::wstring manifestSig;
+    std::wstring displayName;
+    std::wstring pagePath;
+};
+
+struct PreparedExtensions {
+    ModSettings settings;
+    std::wstring stateFile;
+    std::vector<DiscoveredExtension> activeExtensions;
+};
+
 struct LoadedExtensionEntry {
     std::wstring id;
     std::wstring name;
     std::wstring pagePath;
-    std::wstring unpackedPath;
 };
+
+struct AccelRegistration {
+    DWORD uiThreadId = 0;
+    HWND hostHwnd = nullptr;
+    wv2::ICoreWebView2Controller* controller = nullptr;
+    wv2::EventRegistrationToken token{};
+};
+
+struct ContextMenuRegistration {
+    DWORD uiThreadId = 0;
+    wv2::ICoreWebView2_11* webView11 = nullptr;
+    wv2::EventRegistrationToken proxyToken{};
+    wv2::ICoreWebView2ContextMenuRequestedEventHandler* paprikaHandler = nullptr;
+};
+
+struct NavStartingRegistration {
+    DWORD uiThreadId = 0;
+    HWND hostHwnd = nullptr;
+    wv2::ICoreWebView2* webView = nullptr;
+    wv2::EventRegistrationToken token{};
+};
+
+struct NewWindowRegistration {
+    DWORD uiThreadId = 0;
+    wv2::ICoreWebView2* webView = nullptr;
+    wv2::EventRegistrationToken proxyToken{};
+    wv2::ICoreWebView2NewWindowRequestedEventHandler* paprikaHandler = nullptr;
+};
+
+struct PendingProfileSync {
+    HWND hostHwnd = nullptr;
+    wv2::ICoreWebView2* webView = nullptr;
+};
+
+static std::atomic<bool> g_unloading{false};
+static std::atomic<uint64_t> g_lastExtensionAddedTickMs{0};
 
 static std::mutex g_settingsMutex;
 static ModSettings g_settings;
@@ -802,19 +1049,33 @@ static std::unordered_set<void*> g_hookedVtableTargets;
 static std::mutex g_profileMutex;
 static std::unordered_set<std::wstring> g_syncedProfiles;
 
+static std::mutex g_prepareMutex;
+static std::optional<PreparedExtensions> g_preparedExtensions;
+static std::vector<PendingProfileSync> g_pendingSyncs;
+static std::thread g_prepareThread;
+
 static std::mutex g_runtimeMutex;
+static DWORD g_envThreadId = 0;
+static wv2::ICoreWebView2Environment* g_env = nullptr;
 static wv2::ICoreWebView2Environment9* g_env9 = nullptr;
-static wv2::ICoreWebView2* g_activeWebView = nullptr;
+static std::unordered_map<HWND, wv2::ICoreWebView2*> g_windowWebViews;
 static std::vector<LoadedExtensionEntry> g_loadedExtensions;
+static std::vector<AccelRegistration> g_accelRegistrations;
+static std::vector<ContextMenuRegistration> g_menuRegistrations;
+static std::vector<NavStartingRegistration> g_navStartingRegistrations;
+static std::vector<NewWindowRegistration> g_newWindowRegistrations;
+static std::unordered_set<HWND> g_popupWindows;
+static bool g_popupClassRegistered = false;
+static constexpr wchar_t kPopupWindowClass[] = L"PaprikaWebViewExtensions_PopupWindow";
 
 static std::mutex g_subclassMutex;
 static std::unordered_set<HWND> g_subclassedHwnds;
-static constexpr UINT_PTR kPaprikaSubclassId = 0x50415058;  // "PAPX"
-static UINT g_uninitSubclassMsg = 0;
+static UINT g_uiCleanupMsg = 0;
 static UINT g_showPopupMsg = 0;
+static UINT g_syncReadyMsg = 0;
 
 // ============================================================================
-// String & Path Utilities
+// String, Path & Mod Storage Utilities
 // ============================================================================
 
 static std::wstring Trim(std::wstring_view sv) {
@@ -976,10 +1237,35 @@ static bool EnsureDirectory(const std::wstring& path) {
     return res == ERROR_SUCCESS || res == ERROR_ALREADY_EXISTS || res == ERROR_FILE_EXISTS;
 }
 
+static std::wstring GetModStorageRoot() {
+    wchar_t buf[MAX_PATH * 2]{};
+    size_t len = Wh_GetModStoragePath(buf, std::size(buf));
+    if (len > 0 && len < std::size(buf)) {
+        return NormalizePath(std::wstring_view(buf, len));
+    }
+    return NormalizePath(ExpandEnv(L"%LocalAppData%\\Windhawk\\ModStorage\\paprika-webview-extensions"));
+}
+
+// Removes a directory tree without following directory symlinks or junctions.
 static void RemoveDirectoryRecursive(const std::wstring& dir) {
-    if (!DirExists(dir)) {
+    DWORD rootAttrs = GetFileAttributesW(dir.c_str());
+    if (rootAttrs == INVALID_FILE_ATTRIBUTES) {
         return;
     }
+    if (rootAttrs & FILE_ATTRIBUTE_REPARSE_POINT) {
+        if (rootAttrs & FILE_ATTRIBUTE_DIRECTORY) {
+            RemoveDirectoryW(dir.c_str());
+        } else {
+            DeleteFileW(dir.c_str());
+        }
+        return;
+    }
+    if (!(rootAttrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        SetFileAttributesW(dir.c_str(), FILE_ATTRIBUTE_NORMAL);
+        DeleteFileW(dir.c_str());
+        return;
+    }
+
     WIN32_FIND_DATAW fd{};
     HANDLE hFind = FindFirstFileW(JoinPath(dir, L"*").c_str(), &fd);
     if (hFind != INVALID_HANDLE_VALUE) {
@@ -988,7 +1274,13 @@ static void RemoveDirectoryRecursive(const std::wstring& dir) {
                 continue;
             }
             std::wstring child = JoinPath(dir, fd.cFileName);
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                    RemoveDirectoryW(child.c_str());
+                } else {
+                    DeleteFileW(child.c_str());
+                }
+            } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 RemoveDirectoryRecursive(child);
             } else {
                 SetFileAttributesW(child.c_str(), FILE_ATTRIBUTE_NORMAL);
@@ -1023,16 +1315,22 @@ static std::wstring SanitizeCacheComponent(std::wstring_view name) {
     std::wstring out;
     out.reserve(name.size());
     for (wchar_t ch : name) {
-        if (std::iswalnum(ch) || ch == L'-' || ch == L'_' || ch == L'.') {
+        if (std::iswalnum(ch) || ch == L'-' || ch == L'_') {
             out.push_back(ch);
         } else {
             out.push_back(L'_');
         }
     }
-    while (!out.empty() && (out.back() == L'.' || out.back() == L' ')) {
+    while (!out.empty() && out.front() == L'_') {
+        out.erase(0, 1);
+    }
+    while (!out.empty() && (out.back() == L'_' || out.back() == L'.' || out.back() == L' ')) {
         out.pop_back();
     }
-    return out.empty() ? L"ext" : out;
+    if (out.size() > 64) {
+        out.resize(64);
+    }
+    return out.empty() ? L"extension" : out;
 }
 
 static std::wstring GetFileSignature(const std::wstring& path) {
@@ -1073,37 +1371,30 @@ static std::wstring TakeCoTaskString(LPWSTR p) {
 static void LoadSettings() {
     ModSettings loaded;
 
-    PCWSTR folderRaw = Wh_GetStringSetting(L"ExtensionsFolder");
-    std::wstring folder = StripQuotes(folderRaw ? folderRaw : L"");
-    Wh_FreeStringSetting(folderRaw);
+    auto folderSetting = WindhawkUtils::StringSetting::make(L"ExtensionsFolder");
+    std::wstring folder = StripQuotes(folderSetting.get());
     if (folder.empty()) {
-        folder = L"%LocalAppData%\\Paprika Recipe Manager 3\\CustomExtensions";
+        folder = L"%LocalAppData%\\Paprika Browser Extensions";
     }
     loaded.extensionsFolder = NormalizePath(ExpandEnv(folder));
 
-    PCWSTR extraRaw = Wh_GetStringSetting(L"ExtraExtensionPaths");
-    std::wstring extraStr = extraRaw ? extraRaw : L"";
-    Wh_FreeStringSetting(extraRaw);
-    for (const auto& entry : SplitList(extraStr, L';')) {
+    auto extraSetting = WindhawkUtils::StringSetting::make(L"ExtraExtensionPaths");
+    for (const auto& entry : SplitList(extraSetting.get(), L';')) {
         std::wstring expanded = NormalizePath(ExpandEnv(entry));
         if (!expanded.empty()) {
             loaded.extraExtensionPaths.push_back(std::move(expanded));
         }
     }
 
-    PCWSTR excludedRaw = Wh_GetStringSetting(L"ExcludedExtensionIds");
-    std::wstring excludedStr = excludedRaw ? excludedRaw : L"";
-    Wh_FreeStringSetting(excludedRaw);
-    for (const auto& entry : SplitList(excludedStr, L',')) {
+    auto excludedSetting = WindhawkUtils::StringSetting::make(L"ExcludedExtensionIds");
+    for (const auto& entry : SplitList(excludedSetting.get(), L',')) {
         loaded.excludedLower.insert(ToLower(entry));
     }
 
     loaded.allowLegacyMV2 = Wh_GetIntSetting(L"AllowLegacyMV2") != 0;
 
-    PCWSTR menuRaw = Wh_GetStringSetting(L"DefaultRightClickMenu");
-    std::wstring menuStr = ToLower(StripQuotes(menuRaw ? menuRaw : L""));
-    Wh_FreeStringSetting(menuRaw);
-    loaded.defaultEdgeMenu = (menuStr == L"edge");
+    auto menuSetting = WindhawkUtils::StringSetting::make(L"DefaultRightClickMenu");
+    loaded.defaultEdgeMenu = (ToLower(StripQuotes(menuSetting.get())) == L"edge");
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(loaded);
@@ -1366,37 +1657,6 @@ static std::optional<std::string> ExtractLocaleMessage(std::string_view messages
     return std::nullopt;
 }
 
-static std::wstring ReadManifestDisplayName(const std::wstring& unpackedDir, const std::wstring& fallbackName) {
-    std::string manifestJson;
-    if (!ReadFileUtf8(JoinPath(unpackedDir, L"manifest.json"), manifestJson)) {
-        return fallbackName;
-    }
-    auto nameOpt = ExtractTopLevelJsonString(manifestJson, "name");
-    if (!nameOpt || nameOpt->empty()) {
-        return fallbackName;
-    }
-    std::string rawName = *nameOpt;
-    if (rawName.size() > 8 && rawName.starts_with("__MSG_") && rawName.ends_with("__")) {
-        std::string msgKey = rawName.substr(6, rawName.size() - 8);
-        std::vector<std::wstring> locales;
-        if (auto defLoc = ExtractTopLevelJsonString(manifestJson, "default_locale"); defLoc && !defLoc->empty()) {
-            locales.push_back(Utf8ToWide(*defLoc));
-        }
-        locales.push_back(L"en");
-        locales.push_back(L"en_US");
-        for (const auto& loc : locales) {
-            std::string locJson;
-            if (ReadFileUtf8(JoinPath(JoinPath(JoinPath(unpackedDir, L"_locales"), loc), L"messages.json"), locJson)) {
-                if (auto resolved = ExtractLocaleMessage(locJson, msgKey); resolved && !resolved->empty()) {
-                    return Utf8ToWide(*resolved);
-                }
-            }
-        }
-    }
-    std::wstring wide = Utf8ToWide(rawName);
-    return wide.empty() ? fallbackName : wide;
-}
-
 static std::optional<std::string> ExtractNestedJsonString(std::string_view json,
                                                           std::string_view objectKey,
                                                           std::string_view innerKey) {
@@ -1434,6 +1694,37 @@ static std::optional<std::string> ExtractNestedJsonString(std::string_view json,
         SkipJsonValue(json, pos);
     }
     return std::nullopt;
+}
+
+static std::wstring ReadManifestDisplayName(const std::wstring& unpackedDir, const std::wstring& fallbackName) {
+    std::string manifestJson;
+    if (!ReadFileUtf8(JoinPath(unpackedDir, L"manifest.json"), manifestJson)) {
+        return fallbackName;
+    }
+    auto nameOpt = ExtractTopLevelJsonString(manifestJson, "name");
+    if (!nameOpt || nameOpt->empty()) {
+        return fallbackName;
+    }
+    std::string rawName = *nameOpt;
+    if (rawName.size() > 8 && rawName.starts_with("__MSG_") && rawName.ends_with("__")) {
+        std::string msgKey = rawName.substr(6, rawName.size() - 8);
+        std::vector<std::wstring> locales;
+        if (auto defLoc = ExtractTopLevelJsonString(manifestJson, "default_locale"); defLoc && !defLoc->empty()) {
+            locales.push_back(Utf8ToWide(*defLoc));
+        }
+        locales.push_back(L"en");
+        locales.push_back(L"en_US");
+        for (const auto& loc : locales) {
+            std::string locJson;
+            if (ReadFileUtf8(JoinPath(JoinPath(JoinPath(unpackedDir, L"_locales"), loc), L"messages.json"), locJson)) {
+                if (auto resolved = ExtractLocaleMessage(locJson, msgKey); resolved && !resolved->empty()) {
+                    return Utf8ToWide(*resolved);
+                }
+            }
+        }
+    }
+    std::wstring wide = Utf8ToWide(rawName);
+    return wide.empty() ? fallbackName : wide;
 }
 
 static std::wstring NormalizeRelativeExtensionPage(std::string_view raw) {
@@ -1476,14 +1767,13 @@ static std::wstring ReadManifestPagePath(const std::wstring& unpackedDir) {
 }
 
 // ============================================================================
-// Archive Extraction (.zip & .crx -> .unpacked_cache)
+// Archive Extraction (.zip & .crx -> Mod Storage Stable Cache via System32\tar.exe)
 // ============================================================================
 
 static std::wstring ResolveManifestDirectory(const std::wstring& rootDir) {
     if (FileExists(JoinPath(rootDir, L"manifest.json"))) {
         return rootDir;
     }
-    // Check one level deep if extracted into a single wrapper directory.
     std::vector<std::wstring> subDirs;
     WIN32_FIND_DATAW fd{};
     HANDLE hFind = FindFirstFileW(JoinPath(rootDir, L"*").c_str(), &fd);
@@ -1494,7 +1784,8 @@ static std::wstring ResolveManifestDirectory(const std::wstring& rootDir) {
         if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
             continue;
         }
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            !(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
             if (wcscmp(fd.cFileName, L"__MACOSX") == 0) {
                 continue;
             }
@@ -1514,19 +1805,55 @@ static std::wstring ResolveManifestDirectory(const std::wstring& rootDir) {
     return {};
 }
 
-static bool RunProcessHidden(std::wstring cmdLine, DWORD timeoutMs = 60000) {
+static bool ExtractZipArchiveWithSystemTar(const std::wstring& zipPath, const std::wstring& destDir) {
+    wchar_t sysDir[MAX_PATH]{};
+    DWORD sysLen = GetSystemDirectoryW(sysDir, MAX_PATH);
+    if (sysLen == 0 || sysLen >= MAX_PATH) {
+        Wh_Log(L"GetSystemDirectoryW failed; cannot locate System32\\tar.exe");
+        return false;
+    }
+    std::wstring tarExe = JoinPath(std::wstring_view(sysDir, sysLen), L"tar.exe");
+    if (!FileExists(tarExe)) {
+        Wh_Log(L"System tar.exe not found at %s", tarExe.c_str());
+        return false;
+    }
+    if (!EnsureDirectory(destDir)) {
+        return false;
+    }
+
+    std::wstring cmdLine = L"\"" + tarExe + L"\" -xf \"" + zipPath + L"\" -C \"" + destDir + L"\"";
+
     STARTUPINFOW si{};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESHOWWINDOW;
     si.wShowWindow = SW_HIDE;
 
     PROCESS_INFORMATION pi{};
-    if (!CreateProcessW(nullptr, cmdLine.data(), nullptr, nullptr, FALSE,
+    if (!CreateProcessW(tarExe.c_str(), cmdLine.data(), nullptr, nullptr, FALSE,
                         CREATE_NO_WINDOW | NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi)) {
+        Wh_Log(L"CreateProcessW failed for %s (err=%lu)", tarExe.c_str(), GetLastError());
         return false;
     }
 
-    DWORD waitRes = WaitForSingleObject(pi.hProcess, timeoutMs);
+    constexpr DWORD kTotalTimeoutMs = 60000;
+    constexpr DWORD kPollSliceMs = 200;
+    DWORD elapsed = 0;
+    DWORD waitRes = WAIT_TIMEOUT;
+    while (elapsed < kTotalTimeoutMs) {
+        waitRes = WaitForSingleObject(pi.hProcess, kPollSliceMs);
+        if (waitRes != WAIT_TIMEOUT) {
+            break;
+        }
+        if (g_unloading.load(std::memory_order_acquire)) {
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 1000);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            return false;
+        }
+        elapsed += kPollSliceMs;
+    }
+
     DWORD exitCode = 1;
     if (waitRes == WAIT_OBJECT_0) {
         GetExitCodeProcess(pi.hProcess, &exitCode);
@@ -1535,53 +1862,7 @@ static bool RunProcessHidden(std::wstring cmdLine, DWORD timeoutMs = 60000) {
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    return waitRes == WAIT_OBJECT_0 && exitCode == 0;
-}
-
-static std::wstring EscapePowerShellSingleQuoted(std::wstring_view s) {
-    std::wstring out;
-    out.reserve(s.size() + 4);
-    for (wchar_t ch : s) {
-        if (ch == L'\'') {
-            out.append(L"''");
-        } else {
-            out.push_back(ch);
-        }
-    }
-    return out;
-}
-
-static bool ExtractZipArchive(const std::wstring& zipPath, const std::wstring& destDir) {
-    if (!EnsureDirectory(destDir)) {
-        return false;
-    }
-
-    // Prefer built-in Windows tar.exe (fast, native libarchive).
-    wchar_t sysDir[MAX_PATH]{};
-    std::wstring tarExe = L"tar.exe";
-    if (GetSystemDirectoryW(sysDir, MAX_PATH) > 0) {
-        std::wstring candidate = JoinPath(sysDir, L"tar.exe");
-        if (FileExists(candidate)) {
-            tarExe = std::move(candidate);
-        }
-    }
-    std::wstring tarCmd = L"\"" + tarExe + L"\" -xf \"" + zipPath + L"\" -C \"" + destDir + L"\"";
-    if (RunProcessHidden(tarCmd) && !ResolveManifestDirectory(destDir).empty()) {
-        return true;
-    }
-
-    // Fallback to PowerShell Expand-Archive.
-    Wh_Log(L"tar.exe extraction failed or incomplete for %s; falling back to Expand-Archive", zipPath.c_str());
-    RemoveDirectoryRecursive(destDir);
-    if (!EnsureDirectory(destDir)) {
-        return false;
-    }
-    std::wstring psCmd =
-        L"powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "
-        L"\"Expand-Archive -LiteralPath '" +
-        EscapePowerShellSingleQuoted(zipPath) + L"' -DestinationPath '" +
-        EscapePowerShellSingleQuoted(destDir) + L"' -Force\"";
-    return RunProcessHidden(psCmd) && !ResolveManifestDirectory(destDir).empty();
+    return waitRes == WAIT_OBJECT_0 && exitCode == 0 && !ResolveManifestDirectory(destDir).empty();
 }
 
 static uint32_t ReadLE32(const uint8_t* p) {
@@ -1623,7 +1904,6 @@ static bool StripCrxToTempZip(const std::wstring& crxPath, const std::wstring& o
     size_t zipOffset = 0;
     bool found = false;
 
-    // Parse CRX2 / CRX3 binary header ("Cr24").
     if (data.size() >= 16 && data[0] == 'C' && data[1] == 'r' && data[2] == '2' && data[3] == '4') {
         uint32_t version = ReadLE32(data.data() + 4);
         if (version == 2) {
@@ -1644,7 +1924,6 @@ static bool StripCrxToTempZip(const std::wstring& crxPath, const std::wstring& o
         }
     }
 
-    // Fallback: locate the first PK\x03\x04 local file header signature.
     if (!found) {
         constexpr uint8_t kZipSig[4] = {0x50, 0x4B, 0x03, 0x04};
         auto it = std::search(data.begin(), data.end(), std::begin(kZipSig), std::end(kZipSig));
@@ -1684,77 +1963,19 @@ static bool StripCrxToTempZip(const std::wstring& crxPath, const std::wstring& o
     return ok;
 }
 
-static std::wstring PrepareArchiveExtension(const std::wstring& archivePath,
-                                            bool isCrx,
-                                            const std::wstring& cacheRoot,
-                                            std::unordered_set<std::wstring>& activeCacheFolderNamesLower) {
-    std::wstring sig = GetFileSignature(archivePath);
-    if (sig.empty()) {
-        return {};
-    }
-    std::wstring cacheFolderName = SanitizeCacheComponent(PathStem(archivePath)) + L"_" + sig;
-    activeCacheFolderNamesLower.insert(ToLower(cacheFolderName));
-
-    std::wstring cacheDir = JoinPath(cacheRoot, cacheFolderName);
-    if (DirExists(cacheDir)) {
-        std::wstring resolved = ResolveManifestDirectory(cacheDir);
-        if (!resolved.empty()) {
-            return resolved;
-        }
-        // Cache directory exists but is broken; re-extract.
-        RemoveDirectoryRecursive(cacheDir);
-    }
-
-    std::wstring stageDir = cacheDir + L".tmp";
-    RemoveDirectoryRecursive(stageDir);
-
-    std::wstring zipToExtract = archivePath;
-    std::wstring tempZip;
-    if (isCrx) {
-        tempZip = cacheDir + L".tmp.zip";
-        if (!StripCrxToTempZip(archivePath, tempZip)) {
-            return {};
-        }
-        zipToExtract = tempZip;
-    }
-
-    Wh_Log(L"Extracting %s -> %s", archivePath.c_str(), cacheDir.c_str());
-    bool extracted = ExtractZipArchive(zipToExtract, stageDir);
-    if (!tempZip.empty()) {
-        DeleteFileW(tempZip.c_str());
-    }
-    if (!extracted) {
-        Wh_Log(L"Failed to extract archive: %s", archivePath.c_str());
-        RemoveDirectoryRecursive(stageDir);
-        return {};
-    }
-
-    if (!MoveFileExW(stageDir.c_str(), cacheDir.c_str(), 0)) {
-        Wh_Log(L"Failed to finalize cache directory %s (err=%lu)", cacheDir.c_str(), GetLastError());
-        RemoveDirectoryRecursive(stageDir);
-        return {};
-    }
-    return ResolveManifestDirectory(cacheDir);
-}
-
 // ============================================================================
-// Extension Discovery & Persisted State Map
+// Extension Discovery, Stable Cache Map & Persisted State Map
 // ============================================================================
-
-struct DiscoveredExtension {
-    std::wstring unpackedPath;
-    std::wstring normalizedPathKey;
-    std::wstring manifestSig;
-    std::wstring displayName;
-    std::wstring pagePath;
-    std::wstring sourceName;
-    std::wstring sourceStem;
-};
 
 struct InstalledRecord {
     std::wstring id;
     std::wstring normalizedPathKey;
     std::wstring manifestSig;
+};
+
+struct ArchiveCacheEntry {
+    std::wstring archiveSig;
+    std::wstring stableFolder;
 };
 
 static bool IsExcluded(const ModSettings& settings,
@@ -1769,6 +1990,56 @@ static bool IsExcluded(const ModSettings& settings,
         return !s.empty() && settings.excludedLower.contains(ToLower(s));
     };
     return check(candidate1) || check(candidate2) || check(candidate3) || check(candidate4);
+}
+
+static std::unordered_map<std::wstring, ArchiveCacheEntry> LoadArchiveCacheMap(const std::wstring& mapFile) {
+    std::unordered_map<std::wstring, ArchiveCacheEntry> map;
+    std::string content;
+    if (!ReadFileUtf8(mapFile, content)) {
+        return map;
+    }
+    std::istringstream iss(content);
+    std::string line;
+    while (std::getline(iss, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        size_t t1 = line.find('\t');
+        if (t1 == std::string::npos) continue;
+        size_t t2 = line.find('\t', t1 + 1);
+        if (t2 == std::string::npos) continue;
+        std::wstring pathKey = Utf8ToWide(std::string_view(line).substr(0, t1));
+        ArchiveCacheEntry entry;
+        entry.archiveSig = Utf8ToWide(std::string_view(line).substr(t1 + 1, t2 - t1 - 1));
+        entry.stableFolder = Utf8ToWide(std::string_view(line).substr(t2 + 1));
+        if (!pathKey.empty() && !entry.stableFolder.empty()) {
+            map[pathKey] = std::move(entry);
+        }
+    }
+    return map;
+}
+
+static void SaveArchiveCacheMap(const std::wstring& mapFile,
+                                const std::unordered_map<std::wstring, ArchiveCacheEntry>& map) {
+    std::string out;
+    for (const auto& [pathKey, entry] : map) {
+        out.append(WideToUtf8(pathKey));
+        out.push_back('\t');
+        out.append(WideToUtf8(entry.archiveSig));
+        out.push_back('\t');
+        out.append(WideToUtf8(entry.stableFolder));
+        out.push_back('\n');
+    }
+    HANDLE h = CreateFileW(mapFile.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    if (!out.empty()) {
+        DWORD written = 0;
+        WriteFile(h, out.data(), static_cast<DWORD>(out.size()), &written, nullptr);
+    }
+    CloseHandle(h);
 }
 
 static std::unordered_map<std::wstring, InstalledRecord> LoadInstalledState(const std::wstring& stateFile) {
@@ -1821,6 +2092,88 @@ static void SaveInstalledState(const std::wstring& stateFile,
     CloseHandle(h);
 }
 
+static std::wstring PrepareArchiveExtension(
+    const std::wstring& archivePath,
+    bool isCrx,
+    const std::wstring& cacheRoot,
+    const std::unordered_map<std::wstring, ArchiveCacheEntry>& prevArchiveMap,
+    std::unordered_map<std::wstring, ArchiveCacheEntry>& nextArchiveMap,
+    std::unordered_set<std::wstring>& activeCacheFolderNamesLower) {
+    std::wstring archiveKey = NormalizePathKey(archivePath);
+    std::wstring sig = GetFileSignature(archivePath);
+    if (sig.empty()) {
+        return {};
+    }
+
+    // Fast path: unchanged archive whose stable folder already exists.
+    if (auto it = prevArchiveMap.find(archiveKey); it != prevArchiveMap.end() && it->second.archiveSig == sig) {
+        std::wstring stableLower = ToLower(it->second.stableFolder);
+        std::wstring cachedDir = JoinPath(cacheRoot, it->second.stableFolder);
+        if (!activeCacheFolderNamesLower.contains(stableLower) &&
+            FileExists(JoinPath(cachedDir, L"manifest.json"))) {
+            activeCacheFolderNamesLower.insert(stableLower);
+            nextArchiveMap[archiveKey] = it->second;
+            return cachedDir;
+        }
+    }
+
+    // Extract into a temporary staging folder first so we can derive a stable folder name from manifest.json.
+    std::wstring stageDir = JoinPath(cacheRoot, L"_stage_" + SanitizeCacheComponent(PathStem(archivePath)) + L"_" + sig);
+    RemoveDirectoryRecursive(stageDir);
+
+    std::wstring zipToExtract = archivePath;
+    std::wstring tempZip;
+    if (isCrx) {
+        tempZip = stageDir + L".tmp.zip";
+        if (!StripCrxToTempZip(archivePath, tempZip)) {
+            return {};
+        }
+        zipToExtract = tempZip;
+    }
+
+    Wh_Log(L"Extracting %s via System32\\tar.exe", archivePath.c_str());
+    bool extracted = ExtractZipArchiveWithSystemTar(zipToExtract, stageDir);
+    if (!tempZip.empty()) {
+        DeleteFileW(tempZip.c_str());
+    }
+    if (!extracted) {
+        Wh_Log(L"Failed to extract archive: %s", archivePath.c_str());
+        RemoveDirectoryRecursive(stageDir);
+        return {};
+    }
+
+    std::wstring resolvedInStage = ResolveManifestDirectory(stageDir);
+    if (resolvedInStage.empty()) {
+        RemoveDirectoryRecursive(stageDir);
+        return {};
+    }
+
+    // Derive a stable folder name from manifest display name so archive version bumps keep the same path & ID.
+    std::wstring manifestName = ReadManifestDisplayName(resolvedInStage, PathStem(archivePath));
+    std::wstring baseStable = SanitizeCacheComponent(manifestName);
+    std::wstring stableFolder = baseStable;
+    for (int suffix = 2; activeCacheFolderNamesLower.contains(ToLower(stableFolder)); ++suffix) {
+        stableFolder = baseStable + L"_" + std::to_wstring(suffix);
+    }
+
+    std::wstring finalDir = JoinPath(cacheRoot, stableFolder);
+    RemoveDirectoryRecursive(finalDir);
+
+    if (!MoveFileExW(resolvedInStage.c_str(), finalDir.c_str(), 0)) {
+        Wh_Log(L"Failed to move extracted extension into stable cache %s (err=%lu)", finalDir.c_str(), GetLastError());
+        RemoveDirectoryRecursive(stageDir);
+        return {};
+    }
+    if (NormalizePathKey(resolvedInStage) != NormalizePathKey(stageDir)) {
+        RemoveDirectoryRecursive(stageDir);
+    }
+
+    activeCacheFolderNamesLower.insert(ToLower(stableFolder));
+    nextArchiveMap[archiveKey] = ArchiveCacheEntry{sig, stableFolder};
+    Wh_Log(L"Cached [%s] at stable path %s", manifestName.c_str(), finalDir.c_str());
+    return finalDir;
+}
+
 static void PruneOrphanedCacheDirs(const std::wstring& cacheRoot,
                                    const std::unordered_set<std::wstring>& activeCacheFolderNamesLower) {
     WIN32_FIND_DATAW fd{};
@@ -1845,25 +2198,30 @@ static void PruneOrphanedCacheDirs(const std::wstring& cacheRoot,
     FindClose(hFind);
 }
 
-static std::vector<DiscoveredExtension> DiscoverAndPrepareExtensions(const ModSettings& settings,
-                                                                     std::wstring& outCacheRoot) {
-    std::vector<DiscoveredExtension> results;
+static PreparedExtensions DiscoverAndPrepareExtensions(const ModSettings& settings) {
+    PreparedExtensions prepared;
+    prepared.settings = settings;
+
+    std::wstring storageRoot = GetModStorageRoot();
+    EnsureDirectory(storageRoot);
+    std::wstring cacheRoot = JoinPath(storageRoot, L"cache");
+    EnsureDirectory(cacheRoot);
+    prepared.stateFile = JoinPath(storageRoot, L"installed.tsv");
+
+    if (!EnsureDirectory(settings.extensionsFolder)) {
+        Wh_Log(L"Warning: could not ensure ExtensionsFolder: %s", settings.extensionsFolder.c_str());
+    }
+
+    std::wstring archiveMapFile = JoinPath(storageRoot, L"archive_cache.tsv");
+    auto prevArchiveMap = LoadArchiveCacheMap(archiveMapFile);
+    std::unordered_map<std::wstring, ArchiveCacheEntry> nextArchiveMap;
     std::unordered_set<std::wstring> seenPaths;
     std::unordered_set<std::wstring> activeCacheNamesLower;
 
-    if (!EnsureDirectory(settings.extensionsFolder)) {
-        Wh_Log(L"Failed to create ExtensionsFolder: %s", settings.extensionsFolder.c_str());
-    }
-
-    outCacheRoot = JoinPath(settings.extensionsFolder, L".unpacked_cache");
-    if (EnsureDirectory(outCacheRoot)) {
-        DWORD attrs = GetFileAttributesW(outCacheRoot.c_str());
-        if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_HIDDEN)) {
-            SetFileAttributesW(outCacheRoot.c_str(), attrs | FILE_ATTRIBUTE_HIDDEN);
-        }
-    }
-
     auto processCandidate = [&](const std::wstring& candidatePath) {
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return;
+        }
         std::wstring norm = NormalizePath(candidatePath);
         if (norm.empty()) {
             return;
@@ -1891,9 +2249,11 @@ static std::vector<DiscoveredExtension> DiscoverAndPrepareExtensions(const ModSe
         } else {
             std::wstring ext = PathExtensionLower(norm);
             if (ext == L".zip") {
-                unpackedDir = PrepareArchiveExtension(norm, false, outCacheRoot, activeCacheNamesLower);
+                unpackedDir = PrepareArchiveExtension(
+                    norm, false, cacheRoot, prevArchiveMap, nextArchiveMap, activeCacheNamesLower);
             } else if (ext == L".crx") {
-                unpackedDir = PrepareArchiveExtension(norm, true, outCacheRoot, activeCacheNamesLower);
+                unpackedDir = PrepareArchiveExtension(
+                    norm, true, cacheRoot, prevArchiveMap, nextArchiveMap, activeCacheNamesLower);
             } else {
                 return;
             }
@@ -1920,16 +2280,16 @@ static std::vector<DiscoveredExtension> DiscoverAndPrepareExtensions(const ModSe
         extInfo.manifestSig = GetFileSignature(JoinPath(extInfo.unpackedPath, L"manifest.json"));
         extInfo.displayName = std::move(displayName);
         extInfo.pagePath = ReadManifestPagePath(extInfo.unpackedPath);
-        extInfo.sourceName = std::move(sourceName);
-        extInfo.sourceStem = std::move(sourceStem);
-        results.push_back(std::move(extInfo));
+        prepared.activeExtensions.push_back(std::move(extInfo));
     };
 
-    // 1. Scan ExtensionsFolder (ignoring hidden/dot-prefixed entries like .unpacked_cache).
     WIN32_FIND_DATAW fd{};
     HANDLE hFind = FindFirstFileW(JoinPath(settings.extensionsFolder, L"*").c_str(), &fd);
     if (hFind != INVALID_HANDLE_VALUE) {
         do {
+            if (g_unloading.load(std::memory_order_acquire)) {
+                break;
+            }
             if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) {
                 continue;
             }
@@ -1941,17 +2301,21 @@ static std::vector<DiscoveredExtension> DiscoverAndPrepareExtensions(const ModSe
         FindClose(hFind);
     }
 
-    // 2. Scan ExtraExtensionPaths.
     for (const auto& extra : settings.extraExtensionPaths) {
+        if (g_unloading.load(std::memory_order_acquire)) {
+            break;
+        }
         processCandidate(extra);
     }
 
-    // 3. Prune stale cache directories whose archives were removed or updated.
-    if (DirExists(outCacheRoot)) {
-        PruneOrphanedCacheDirs(outCacheRoot, activeCacheNamesLower);
+    if (!g_unloading.load(std::memory_order_acquire)) {
+        SaveArchiveCacheMap(archiveMapFile, nextArchiveMap);
+        if (DirExists(cacheRoot)) {
+            PruneOrphanedCacheDirs(cacheRoot, activeCacheNamesLower);
+        }
     }
 
-    return results;
+    return prepared;
 }
 
 // ============================================================================
@@ -2124,13 +2488,14 @@ struct MinimalEnvironmentOptions {
     static constexpr wv2::ICoreWebView2EnvironmentOptions6Vtbl kOpts6Vtbl = {
         Opts6_QI, Opts6_AddRef, Opts6_Release, Opts6_get_Ext, Opts6_put_Ext};
 
-    MinimalEnvironmentOptions(std::wstring args)
+    explicit MinimalEnvironmentOptions(std::wstring args)
         : optsIface{&kOptsVtbl},
           opts6Iface{&kOpts6Vtbl},
           additionalBrowserArguments(std::move(args)) {}
 };
 
-// Fallback wrapper if caller supplied a non-null options object lacking ICoreWebView2EnvironmentOptions6.
+// Non-mutating wrapper around Paprika's options object: provides Options6 (AreBrowserExtensionsEnabled=TRUE)
+// and merged MV2 AdditionalBrowserArguments without modifying the caller's object.
 struct EnvironmentOptionsWrapper {
     wv2::ICoreWebView2EnvironmentOptions optsIface;
     wv2::ICoreWebView2EnvironmentOptions6 opts6Iface;
@@ -2198,14 +2563,8 @@ struct EnvironmentOptionsWrapper {
         return w->inner->lpVtbl->get_AdditionalBrowserArguments(w->inner, v);
     }
     static HRESULT STDMETHODCALLTYPE Opts_put_Args(wv2::ICoreWebView2EnvironmentOptions* s, LPCWSTR v) {
-        auto* w = FromOpts(s);
-        HRESULT hr = w->inner->lpVtbl->put_AdditionalBrowserArguments(w->inner, v);
-        if (FAILED(hr)) {
-            w->overrideArgs = v ? v : L"";
-            return S_OK;
-        }
-        w->overrideArgs.reset();
-        return hr;
+        FromOpts(s)->overrideArgs = v ? v : L"";
+        return S_OK;
     }
     static HRESULT STDMETHODCALLTYPE Opts_get_Lang(wv2::ICoreWebView2EnvironmentOptions* s, LPWSTR* v) {
         auto* i = FromOpts(s)->inner;
@@ -2259,10 +2618,16 @@ struct EnvironmentOptionsWrapper {
     static constexpr wv2::ICoreWebView2EnvironmentOptions6Vtbl kOpts6Vtbl = {
         Opts6_QI, Opts6_AddRef, Opts6_Release, Opts6_get_Ext, Opts6_put_Ext};
 
-    explicit EnvironmentOptionsWrapper(wv2::ICoreWebView2EnvironmentOptions* orig)
+    EnvironmentOptionsWrapper(wv2::ICoreWebView2EnvironmentOptions* orig, bool allowLegacyMV2)
         : optsIface{&kOptsVtbl}, opts6Iface{&kOpts6Vtbl}, inner(orig) {
         if (inner) {
             inner->lpVtbl->AddRef(inner);
+            if (allowLegacyMV2) {
+                LPWSTR existingArgsRaw = nullptr;
+                inner->lpVtbl->get_AdditionalBrowserArguments(inner, &existingArgsRaw);
+                std::wstring existingArgs = TakeCoTaskString(existingArgsRaw);
+                overrideArgs = MergeDisableLegacyMV2Flag(existingArgs);
+            }
         }
     }
 };
@@ -2270,6 +2635,8 @@ struct EnvironmentOptionsWrapper {
 // ============================================================================
 // Runtime Extension Registry, Navigation & Window Subclass (Ctrl+Shift+E)
 // ============================================================================
+
+static void SyncProfileExtensions(wv2::ICoreWebView2* webView, const PreparedExtensions& prepared);
 
 static void UpsertLoadedExtension(LoadedExtensionEntry entry) {
     std::lock_guard<std::mutex> lock(g_runtimeMutex);
@@ -2295,30 +2662,51 @@ static void RemoveLoadedExtensionById(std::wstring_view id) {
     });
 }
 
-static std::vector<LoadedExtensionEntry> SnapshotLoadedExtensions() {
+static std::vector<LoadedExtensionEntry> SnapshotMenuExtensions() {
     std::lock_guard<std::mutex> lock(g_runtimeMutex);
-    return g_loadedExtensions;
+    std::vector<LoadedExtensionEntry> withPages;
+    for (const auto& ext : g_loadedExtensions) {
+        if (!ext.pagePath.empty()) {
+            withPages.push_back(ext);
+        }
+    }
+    return withPages;
 }
 
-static void SetCachedEnvironment9(wv2::ICoreWebView2Environment* env) {
-    if (!env) {
+static void SetCachedEnvironment(wv2::ICoreWebView2Environment* env) {
+    if (!env || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
+    env->lpVtbl->AddRef(env);
     wv2::ICoreWebView2Environment9* env9 = nullptr;
     if (FAILED(env->lpVtbl->QueryInterface(env, wv2::IID_ICoreWebView2Environment9,
-                                           reinterpret_cast<void**>(&env9))) ||
-        !env9) {
-        return;
+                                           reinterpret_cast<void**>(&env9)))) {
+        env9 = nullptr;
     }
-    wv2::ICoreWebView2Environment9* old = nullptr;
+    wv2::ICoreWebView2Environment* oldEnv = nullptr;
+    wv2::ICoreWebView2Environment9* oldEnv9 = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_runtimeMutex);
-        old = g_env9;
+        oldEnv = g_env;
+        g_env = env;
+        oldEnv9 = g_env9;
         g_env9 = env9;
+        g_envThreadId = GetCurrentThreadId();
     }
-    if (old) {
-        old->lpVtbl->Release(old);
+    if (oldEnv9) {
+        oldEnv9->lpVtbl->Release(oldEnv9);
     }
+    if (oldEnv) {
+        oldEnv->lpVtbl->Release(oldEnv);
+    }
+}
+
+static wv2::ICoreWebView2Environment* GetCachedEnvironmentAddRef() {
+    std::lock_guard<std::mutex> lock(g_runtimeMutex);
+    if (g_env) {
+        g_env->lpVtbl->AddRef(g_env);
+    }
+    return g_env;
 }
 
 static wv2::ICoreWebView2Environment9* GetCachedEnvironment9AddRef() {
@@ -2329,49 +2717,400 @@ static wv2::ICoreWebView2Environment9* GetCachedEnvironment9AddRef() {
     return g_env9;
 }
 
-static void SetActiveWebView(wv2::ICoreWebView2* webView) {
-    if (!webView) {
+static bool IsExtensionSchemeUri(std::wstring_view uri) {
+    std::wstring lower = ToLower(uri);
+    return lower.starts_with(L"extension://") || lower.starts_with(L"chrome-extension://");
+}
+
+static std::wstring FindExtensionNameByUri(std::wstring_view uri) {
+    std::wstring lower = ToLower(uri);
+    size_t hostStart = std::wstring::npos;
+    if (lower.starts_with(L"extension://")) {
+        hostStart = 12;
+    } else if (lower.starts_with(L"chrome-extension://")) {
+        hostStart = 19;
+    }
+    if (hostStart != std::wstring::npos) {
+        size_t slash = lower.find(L'/', hostStart);
+        std::wstring extId = (slash == std::wstring::npos) ? lower.substr(hostStart)
+                                                           : lower.substr(hostStart, slash - hostStart);
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        for (const auto& ext : g_loadedExtensions) {
+            if (ToLower(ext.id) == extId) {
+                return ext.name;
+            }
+        }
+    }
+    return L"Extension";
+}
+
+// ============================================================================
+// Standalone Extension Popup Window Host (Never Overrides Paprika's Built-in View)
+// ============================================================================
+
+using CreateController_t = HRESULT(STDMETHODCALLTYPE*)(
+    wv2::ICoreWebView2Environment*,
+    HWND,
+    wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*);
+static CreateController_t CreateController_Original = nullptr;
+
+static bool IsExtensionPopupWindow(HWND hWnd) {
+    if (!hWnd || !IsWindow(hWnd)) {
+        return false;
+    }
+    wchar_t cls[64]{};
+    int len = GetClassNameW(hWnd, cls, static_cast<int>(std::size(cls)));
+    return len > 0 && std::wstring_view(cls, static_cast<size_t>(len)) == kPopupWindowClass;
+}
+
+struct ExtensionPopupWindowState {
+    HWND hwnd = nullptr;
+    wv2::ICoreWebView2Controller* controller = nullptr;
+    wv2::ICoreWebView2* webView = nullptr;
+    wv2::EventRegistrationToken closeToken{};
+    bool hasCloseToken = false;
+};
+
+struct PopupWindowCloseRequestedHandler {
+    wv2::ICoreWebView2WindowCloseRequestedEventHandler iface;
+    std::atomic<ULONG> refCount{1};
+    HWND popupHwnd = nullptr;
+
+    static HRESULT STDMETHODCALLTYPE QI(wv2::ICoreWebView2WindowCloseRequestedEventHandler* self,
+                                        REFIID riid, void** ppv) {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (IsEqualIID(riid, wv2::IID_IUnknownLocal) ||
+            IsEqualIID(riid, wv2::IID_ICoreWebView2WindowCloseRequestedEventHandler)) {
+            *ppv = self;
+            AddRef(self);
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    static ULONG STDMETHODCALLTYPE AddRef(wv2::ICoreWebView2WindowCloseRequestedEventHandler* self) {
+        auto* h = reinterpret_cast<PopupWindowCloseRequestedHandler*>(self);
+        return h->refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    static ULONG STDMETHODCALLTYPE Release(wv2::ICoreWebView2WindowCloseRequestedEventHandler* self) {
+        auto* h = reinterpret_cast<PopupWindowCloseRequestedHandler*>(self);
+        ULONG r = h->refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (r == 0) {
+            delete h;
+        }
+        return r;
+    }
+    static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2WindowCloseRequestedEventHandler* self,
+                                            wv2::ICoreWebView2* /*sender*/,
+                                            IUnknown* /*args*/) {
+        auto* h = reinterpret_cast<PopupWindowCloseRequestedHandler*>(self);
+        if (!g_unloading.load(std::memory_order_acquire) && IsWindow(h->popupHwnd)) {
+            PostMessageW(h->popupHwnd, WM_CLOSE, 0, 0);
+        }
+        return S_OK;
+    }
+
+    static constexpr wv2::ICoreWebView2WindowCloseRequestedEventHandlerVtbl kVtbl = {
+        QI, AddRef, Release, Invoke};
+
+    explicit PopupWindowCloseRequestedHandler(HWND hwnd) : iface{&kVtbl}, popupHwnd(hwnd) {}
+};
+
+struct PopupControllerReadyHandler {
+    wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler iface;
+    std::atomic<ULONG> refCount{1};
+    HWND popupHwnd = nullptr;
+    std::wstring url;
+    std::wstring fallbackUrl;
+
+    static HRESULT STDMETHODCALLTYPE QI(wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* self,
+                                        REFIID riid, void** ppv) {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (IsEqualIID(riid, wv2::IID_IUnknownLocal) ||
+            IsEqualIID(riid, wv2::IID_ICoreWebView2CreateCoreWebView2ControllerCompletedHandler)) {
+            *ppv = self;
+            AddRef(self);
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    static ULONG STDMETHODCALLTYPE AddRef(wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* self) {
+        auto* h = reinterpret_cast<PopupControllerReadyHandler*>(self);
+        return h->refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    static ULONG STDMETHODCALLTYPE Release(wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* self) {
+        auto* h = reinterpret_cast<PopupControllerReadyHandler*>(self);
+        ULONG r = h->refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (r == 0) {
+            delete h;
+        }
+        return r;
+    }
+    static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* self,
+                                            HRESULT errorCode,
+                                            wv2::ICoreWebView2Controller* controller) {
+        auto* h = reinterpret_cast<PopupControllerReadyHandler*>(self);
+        if (FAILED(errorCode) || !controller) {
+            Wh_Log(L"Extension popup CreateCoreWebView2Controller failed (hr=0x%08X)",
+                   static_cast<unsigned int>(errorCode));
+            if (IsWindow(h->popupHwnd)) {
+                DestroyWindow(h->popupHwnd);
+            }
+            return S_OK;
+        }
+        if (g_unloading.load(std::memory_order_acquire) || !IsWindow(h->popupHwnd)) {
+            controller->lpVtbl->Close(controller);
+            return S_OK;
+        }
+
+        auto* state = reinterpret_cast<ExtensionPopupWindowState*>(GetWindowLongPtrW(h->popupHwnd, GWLP_USERDATA));
+        if (!state) {
+            controller->lpVtbl->Close(controller);
+            return S_OK;
+        }
+
+        controller->lpVtbl->AddRef(controller);
+        state->controller = controller;
+
+        RECT rc{};
+        GetClientRect(h->popupHwnd, &rc);
+        controller->lpVtbl->put_Bounds(controller, rc);
+        controller->lpVtbl->put_IsVisible(controller, TRUE);
+
+        wv2::ICoreWebView2* wv = nullptr;
+        if (SUCCEEDED(controller->lpVtbl->get_CoreWebView2(controller, &wv)) && wv) {
+            state->webView = wv;  // Transfers AddRef from get_CoreWebView2.
+            auto* closeHandler = new PopupWindowCloseRequestedHandler(h->popupHwnd);
+            if (SUCCEEDED(wv->lpVtbl->add_WindowCloseRequested(wv, &closeHandler->iface, &state->closeToken))) {
+                state->hasCloseToken = true;
+            }
+            closeHandler->iface.lpVtbl->Release(&closeHandler->iface);
+
+            HRESULT navHr = wv->lpVtbl->Navigate(wv, h->url.c_str());
+            if (FAILED(navHr) && !h->fallbackUrl.empty()) {
+                HRESULT navHr2 = wv->lpVtbl->Navigate(wv, h->fallbackUrl.c_str());
+                Wh_Log(L"Popup navigated via fallback %s (hr1=0x%08X, hr2=0x%08X)",
+                       h->fallbackUrl.c_str(), static_cast<unsigned int>(navHr), static_cast<unsigned int>(navHr2));
+            } else {
+                Wh_Log(L"Opened extension popup window -> %s (hr=0x%08X)",
+                       h->url.c_str(), static_cast<unsigned int>(navHr));
+            }
+        }
+        return S_OK;
+    }
+
+    static constexpr wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandlerVtbl kVtbl = {
+        QI, AddRef, Release, Invoke};
+
+    PopupControllerReadyHandler(HWND hwnd, std::wstring primaryUrl, std::wstring altUrl)
+        : iface{&kVtbl}, popupHwnd(hwnd), url(std::move(primaryUrl)), fallbackUrl(std::move(altUrl)) {}
+};
+
+static LRESULT CALLBACK ExtensionPopupWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    auto* state = reinterpret_cast<ExtensionPopupWindowState*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+    switch (uMsg) {
+        case WM_SIZE:
+            if (state && state->controller) {
+                RECT rc{};
+                GetClientRect(hWnd, &rc);
+                state->controller->lpVtbl->put_Bounds(state->controller, rc);
+            }
+            return 0;
+        case WM_CLOSE:
+            DestroyWindow(hWnd);
+            return 0;
+        case WM_NCDESTROY: {
+            SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
+            {
+                std::lock_guard<std::mutex> lock(g_runtimeMutex);
+                g_popupWindows.erase(hWnd);
+            }
+            if (state) {
+                if (state->webView) {
+                    if (state->hasCloseToken) {
+                        state->webView->lpVtbl->remove_WindowCloseRequested(state->webView, state->closeToken);
+                        state->hasCloseToken = false;
+                    }
+                    state->webView->lpVtbl->Release(state->webView);
+                    state->webView = nullptr;
+                }
+                if (state->controller) {
+                    state->controller->lpVtbl->Close(state->controller);
+                    state->controller->lpVtbl->Release(state->controller);
+                    state->controller = nullptr;
+                }
+                delete state;
+            }
+            return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+        }
+        default:
+            return DefWindowProcW(hWnd, uMsg, wParam, lParam);
+    }
+}
+
+static HMODULE GetCurrentModInstance() {
+    HMODULE hMod = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&ExtensionPopupWndProc), &hMod);
+    return hMod;
+}
+
+static bool EnsurePopupWindowClassRegistered() {
+    std::lock_guard<std::mutex> lock(g_runtimeMutex);
+    if (g_popupClassRegistered) {
+        return true;
+    }
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = ExtensionPopupWndProc;
+    wc.hInstance = GetCurrentModInstance();
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = kPopupWindowClass;
+    if (RegisterClassExW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
+        g_popupClassRegistered = true;
+        return true;
+    }
+    return false;
+}
+
+static void OpenUrlInNewExtensionWindow(std::wstring title, std::wstring url, std::wstring fallbackUrl = {}) {
+    if (g_unloading.load(std::memory_order_acquire) || url.empty()) {
+        return;
+    }
+    wv2::ICoreWebView2Environment* env = GetCachedEnvironmentAddRef();
+    if (!env) {
+        Wh_Log(L"Cannot open extension popup window: WebView2 environment not cached");
+        return;
+    }
+    if (!EnsurePopupWindowClassRegistered()) {
+        env->lpVtbl->Release(env);
+        return;
+    }
+
+    std::wstring windowTitle = title.empty() ? L"Extension — Paprika" : (title + L" — Paprika Extensions");
+    HWND popupHwnd = CreateWindowExW(
+        0, kPopupWindowClass, windowTitle.c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        CW_USEDEFAULT, CW_USEDEFAULT, 1000, 720, nullptr, nullptr, GetCurrentModInstance(), nullptr);
+    if (!popupHwnd) {
+        Wh_Log(L"CreateWindowExW failed for extension popup (err=%lu)", GetLastError());
+        env->lpVtbl->Release(env);
+        return;
+    }
+
+    auto* state = new ExtensionPopupWindowState{};
+    state->hwnd = popupHwnd;
+    SetWindowLongPtrW(popupHwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
+    {
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        g_popupWindows.insert(popupHwnd);
+    }
+
+    auto* readyHandler = new PopupControllerReadyHandler(popupHwnd, std::move(url), std::move(fallbackUrl));
+    HRESULT hr = CreateController_Original
+                     ? CreateController_Original(env, popupHwnd, &readyHandler->iface)
+                     : env->lpVtbl->CreateCoreWebView2Controller(env, popupHwnd, &readyHandler->iface);
+    readyHandler->iface.lpVtbl->Release(&readyHandler->iface);
+    env->lpVtbl->Release(env);
+
+    if (FAILED(hr)) {
+        Wh_Log(L"Failed to start WebView2 controller for extension popup (hr=0x%08X)",
+               static_cast<unsigned int>(hr));
+        DestroyWindow(popupHwnd);
+    }
+}
+
+static std::wstring BuildExtensionUrl(const LoadedExtensionEntry& ext, bool chromeScheme = false) {
+    return (chromeScheme ? L"chrome-extension://" : L"extension://") + ext.id + L"/" + ext.pagePath;
+}
+
+static void OpenExtensionInNewWindow(const LoadedExtensionEntry& ext) {
+    if (ext.id.empty() || ext.pagePath.empty()) {
+        return;
+    }
+    OpenUrlInNewExtensionWindow(ext.name, BuildExtensionUrl(ext, false), BuildExtensionUrl(ext, true));
+}
+
+static void SetWindowWebView(HWND hostHwnd, wv2::ICoreWebView2* webView) {
+    if (!hostHwnd || !webView || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
     webView->lpVtbl->AddRef(webView);
     wv2::ICoreWebView2* old = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_runtimeMutex);
-        old = g_activeWebView;
-        g_activeWebView = webView;
+        auto it = g_windowWebViews.find(hostHwnd);
+        if (it != g_windowWebViews.end()) {
+            old = it->second;
+            it->second = webView;
+        } else {
+            g_windowWebViews.emplace(hostHwnd, webView);
+        }
     }
     if (old) {
         old->lpVtbl->Release(old);
     }
 }
 
-static wv2::ICoreWebView2* GetActiveWebViewAddRef() {
-    std::lock_guard<std::mutex> lock(g_runtimeMutex);
-    if (g_activeWebView) {
-        g_activeWebView->lpVtbl->AddRef(g_activeWebView);
+static void CleanupWindowOnDestroy(HWND hostHwnd) {
+    wv2::ICoreWebView2* oldWv = nullptr;
+    std::vector<AccelRegistration> oldAccels;
+    std::vector<NavStartingRegistration> oldNavs;
+    {
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        if (auto it = g_windowWebViews.find(hostHwnd); it != g_windowWebViews.end()) {
+            oldWv = it->second;
+            g_windowWebViews.erase(it);
+        }
+        for (auto it = g_accelRegistrations.begin(); it != g_accelRegistrations.end();) {
+            if (it->hostHwnd == hostHwnd) {
+                oldAccels.push_back(*it);
+                it = g_accelRegistrations.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        for (auto it = g_navStartingRegistrations.begin(); it != g_navStartingRegistrations.end();) {
+            if (it->hostHwnd == hostHwnd) {
+                oldNavs.push_back(*it);
+                it = g_navStartingRegistrations.erase(it);
+            } else {
+                ++it;
+            }
+        }
     }
-    return g_activeWebView;
-}
-
-static std::wstring BuildExtensionUrl(const LoadedExtensionEntry& ext, bool chromeScheme = false) {
-    std::wstring path = ext.pagePath.empty() ? L"manifest.json" : ext.pagePath;
-    return (chromeScheme ? L"chrome-extension://" : L"extension://") + ext.id + L"/" + path;
-}
-
-static void NavigateToExtension(wv2::ICoreWebView2* webView, const LoadedExtensionEntry& ext) {
-    if (!webView || ext.id.empty()) {
-        return;
+    std::vector<wv2::ICoreWebView2*> oldPending;
+    {
+        std::lock_guard<std::mutex> lock(g_prepareMutex);
+        for (auto it = g_pendingSyncs.begin(); it != g_pendingSyncs.end();) {
+            if (it->hostHwnd == hostHwnd) {
+                oldPending.push_back(it->webView);
+                it = g_pendingSyncs.erase(it);
+            } else {
+                ++it;
+            }
+        }
     }
-    std::wstring url = BuildExtensionUrl(ext, false);
-    HRESULT hr = webView->lpVtbl->Navigate(webView, url.c_str());
-    if (FAILED(hr)) {
-        std::wstring fallbackUrl = BuildExtensionUrl(ext, true);
-        HRESULT hr2 = webView->lpVtbl->Navigate(webView, fallbackUrl.c_str());
-        Wh_Log(L"Navigated extension [%s] via fallback %s (hr1=0x%08X, hr2=0x%08X)",
-               ext.name.c_str(), fallbackUrl.c_str(),
-               static_cast<unsigned int>(hr), static_cast<unsigned int>(hr2));
-    } else {
-        Wh_Log(L"Navigated extension [%s] -> %s", ext.name.c_str(), url.c_str());
+    for (auto& r : oldNavs) {
+        if (r.webView) {
+            r.webView->lpVtbl->remove_NavigationStarting(r.webView, r.token);
+            r.webView->lpVtbl->Release(r.webView);
+        }
+    }
+    for (auto& r : oldAccels) {
+        if (r.controller) {
+            r.controller->lpVtbl->remove_AcceleratorKeyPressed(r.controller, r.token);
+            r.controller->lpVtbl->Release(r.controller);
+        }
+    }
+    for (auto* wv : oldPending) {
+        if (wv) {
+            wv->lpVtbl->Release(wv);
+        }
+    }
+    if (oldWv) {
+        oldWv->lpVtbl->Release(oldWv);
     }
 }
 
@@ -2389,10 +3128,10 @@ static void ShowNativeExtensionsPopupMenu(HWND hWnd) {
 
     constexpr UINT kFirstExtId = 1001;
     constexpr UINT kOpenFolderId = 2000;
-    std::vector<LoadedExtensionEntry> extensions = SnapshotLoadedExtensions();
+    std::vector<LoadedExtensionEntry> extensions = SnapshotMenuExtensions();
 
     if (extensions.empty()) {
-        AppendMenuW(hMenu, MF_STRING | MF_GRAYED, 0, L"(No extensions loaded)");
+        AppendMenuW(hMenu, MF_STRING | MF_GRAYED, 0, L"(No extension pages available)");
     } else {
         for (size_t i = 0; i < extensions.size(); ++i) {
             AppendMenuW(hMenu, MF_STRING, kFirstExtId + static_cast<UINT>(i), extensions[i].name.c_str());
@@ -2419,13 +3158,7 @@ static void ShowNativeExtensionsPopupMenu(HWND hWnd) {
     if (cmd == kOpenFolderId) {
         OpenExtensionsFolderInExplorer();
     } else if (cmd >= kFirstExtId && cmd < kFirstExtId + extensions.size()) {
-        wv2::ICoreWebView2* webView = GetActiveWebViewAddRef();
-        if (webView) {
-            NavigateToExtension(webView, extensions[cmd - kFirstExtId]);
-            webView->lpVtbl->Release(webView);
-        } else {
-            Wh_Log(L"Ctrl+Shift+E: no active WebView2 instance available to navigate");
-        }
+        OpenExtensionInNewWindow(extensions[cmd - kFirstExtId]);
     }
 }
 
@@ -2441,20 +3174,213 @@ static bool IsPaprikaWrapperWindow(HWND hWnd) {
     return std::wstring_view(cls, static_cast<size_t>(len)).starts_with(L"HwndWrapper[Paprika;");
 }
 
+static HWND ResolvePaprikaHostWindow(HWND anyWindow) {
+    if (!anyWindow || !IsWindow(anyWindow)) {
+        return nullptr;
+    }
+    HWND root = GetAncestor(anyWindow, GA_ROOT);
+    if (!root) {
+        root = anyWindow;
+    }
+    return IsPaprikaWrapperWindow(root) ? root : nullptr;
+}
+
+// Runs on Paprika's UI thread during Wh_ModUninit (after all vtable hooks are already removed).
+static void CleanupUiThreadWebViewObjects(HWND hWnd) {
+    DWORD tid = GetCurrentThreadId();
+
+    std::vector<HWND> popupsToClose;
+    std::vector<AccelRegistration> accelsToUndo;
+    std::vector<ContextMenuRegistration> menusToUndo;
+    std::vector<NavStartingRegistration> navsToUndo;
+    std::vector<NewWindowRegistration> newWindowsToUndo;
+    wv2::ICoreWebView2Environment* envToRelease = nullptr;
+    wv2::ICoreWebView2Environment9* env9ToRelease = nullptr;
+    wv2::ICoreWebView2* windowWebViewToRelease = nullptr;
+    bool unregisterPopupClass = false;
+
+    {
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        for (auto it = g_popupWindows.begin(); it != g_popupWindows.end();) {
+            if (GetWindowThreadProcessId(*it, nullptr) == tid) {
+                popupsToClose.push_back(*it);
+                it = g_popupWindows.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        if (g_popupClassRegistered && g_popupWindows.empty()) {
+            unregisterPopupClass = true;
+            g_popupClassRegistered = false;
+        }
+        for (auto it = g_accelRegistrations.begin(); it != g_accelRegistrations.end();) {
+            if (it->uiThreadId == tid) {
+                accelsToUndo.push_back(*it);
+                it = g_accelRegistrations.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        for (auto it = g_menuRegistrations.begin(); it != g_menuRegistrations.end();) {
+            if (it->uiThreadId == tid) {
+                menusToUndo.push_back(*it);
+                it = g_menuRegistrations.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        for (auto it = g_navStartingRegistrations.begin(); it != g_navStartingRegistrations.end();) {
+            if (it->uiThreadId == tid) {
+                navsToUndo.push_back(*it);
+                it = g_navStartingRegistrations.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        for (auto it = g_newWindowRegistrations.begin(); it != g_newWindowRegistrations.end();) {
+            if (it->uiThreadId == tid) {
+                newWindowsToUndo.push_back(*it);
+                it = g_newWindowRegistrations.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        if (g_envThreadId == tid) {
+            envToRelease = g_env;
+            g_env = nullptr;
+            env9ToRelease = g_env9;
+            g_env9 = nullptr;
+            g_envThreadId = 0;
+        }
+        if (auto it = g_windowWebViews.find(hWnd); it != g_windowWebViews.end()) {
+            windowWebViewToRelease = it->second;
+            g_windowWebViews.erase(it);
+        }
+    }
+
+    std::vector<wv2::ICoreWebView2*> pendingToRelease;
+    {
+        std::lock_guard<std::mutex> lock(g_prepareMutex);
+        for (auto it = g_pendingSyncs.begin(); it != g_pendingSyncs.end();) {
+            if (it->hostHwnd == hWnd) {
+                pendingToRelease.push_back(it->webView);
+                it = g_pendingSyncs.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+
+    for (HWND popup : popupsToClose) {
+        if (IsWindow(popup)) {
+            DestroyWindow(popup);
+        }
+    }
+    if (unregisterPopupClass) {
+        UnregisterClassW(kPopupWindowClass, GetCurrentModInstance());
+    }
+    for (auto& r : navsToUndo) {
+        if (r.webView) {
+            r.webView->lpVtbl->remove_NavigationStarting(r.webView, r.token);
+            r.webView->lpVtbl->Release(r.webView);
+        }
+    }
+    for (auto& r : newWindowsToUndo) {
+        if (r.webView) {
+            r.webView->lpVtbl->remove_NewWindowRequested(r.webView, r.proxyToken);
+            if (r.paprikaHandler) {
+                wv2::EventRegistrationToken restoredToken{};
+                r.webView->lpVtbl->add_NewWindowRequested(r.webView, r.paprikaHandler, &restoredToken);
+                r.paprikaHandler->lpVtbl->Release(r.paprikaHandler);
+            }
+            r.webView->lpVtbl->Release(r.webView);
+        } else if (r.paprikaHandler) {
+            r.paprikaHandler->lpVtbl->Release(r.paprikaHandler);
+        }
+    }
+    for (auto& r : accelsToUndo) {
+        if (r.controller) {
+            r.controller->lpVtbl->remove_AcceleratorKeyPressed(r.controller, r.token);
+            r.controller->lpVtbl->Release(r.controller);
+        }
+    }
+    for (auto& r : menusToUndo) {
+        if (r.webView11) {
+            r.webView11->lpVtbl->remove_ContextMenuRequested(r.webView11, r.proxyToken);
+            if (r.paprikaHandler) {
+                wv2::EventRegistrationToken restoredToken{};
+                r.webView11->lpVtbl->add_ContextMenuRequested(r.webView11, r.paprikaHandler, &restoredToken);
+                r.paprikaHandler->lpVtbl->Release(r.paprikaHandler);
+            }
+            r.webView11->lpVtbl->Release(r.webView11);
+        } else if (r.paprikaHandler) {
+            r.paprikaHandler->lpVtbl->Release(r.paprikaHandler);
+        }
+    }
+    for (auto* wv : pendingToRelease) {
+        if (wv) {
+            wv->lpVtbl->Release(wv);
+        }
+    }
+    if (windowWebViewToRelease) {
+        windowWebViewToRelease->lpVtbl->Release(windowWebViewToRelease);
+    }
+    if (env9ToRelease) {
+        env9ToRelease->lpVtbl->Release(env9ToRelease);
+    }
+    if (envToRelease) {
+        envToRelease->lpVtbl->Release(envToRelease);
+    }
+}
+
+static void DrainPendingProfileSyncsForWindow(HWND hWnd) {
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return;
+    }
+    std::optional<PreparedExtensions> prepared;
+    std::vector<wv2::ICoreWebView2*> webViews;
+    {
+        std::lock_guard<std::mutex> lock(g_prepareMutex);
+        if (!g_preparedExtensions.has_value()) {
+            return;
+        }
+        prepared = g_preparedExtensions;
+        for (auto it = g_pendingSyncs.begin(); it != g_pendingSyncs.end();) {
+            if (it->hostHwnd == hWnd) {
+                webViews.push_back(it->webView);
+                it = g_pendingSyncs.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    for (auto* wv : webViews) {
+        if (wv) {
+            SyncProfileExtensions(wv, *prepared);
+            wv->lpVtbl->Release(wv);
+        }
+    }
+}
+
 static LRESULT CALLBACK PaprikaWindowSubclassProc(
-    HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR /*dwRefData*/) {
-    if (g_uninitSubclassMsg != 0 && uMsg == g_uninitSubclassMsg) {
-        RemoveWindowSubclass(hWnd, PaprikaWindowSubclassProc, uIdSubclass);
-        std::lock_guard<std::mutex> lock(g_subclassMutex);
-        g_subclassedHwnds.erase(hWnd);
+    HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, DWORD_PTR /*dwRefData*/) {
+    if (g_uiCleanupMsg != 0 && uMsg == g_uiCleanupMsg) {
+        CleanupUiThreadWebViewObjects(hWnd);
         return 0;
     }
 
     if (uMsg == WM_NCDESTROY) {
-        RemoveWindowSubclass(hWnd, PaprikaWindowSubclassProc, uIdSubclass);
-        std::lock_guard<std::mutex> lock(g_subclassMutex);
-        g_subclassedHwnds.erase(hWnd);
+        CleanupWindowOnDestroy(hWnd);
+        {
+            std::lock_guard<std::mutex> lock(g_subclassMutex);
+            g_subclassedHwnds.erase(hWnd);
+        }
         return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    }
+
+    if (g_syncReadyMsg != 0 && uMsg == g_syncReadyMsg) {
+        DrainPendingProfileSyncsForWindow(hWnd);
+        return 0;
     }
 
     if (g_showPopupMsg != 0 && uMsg == g_showPopupMsg) {
@@ -2475,52 +3401,54 @@ static LRESULT CALLBACK PaprikaWindowSubclassProc(
     return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
 
-static void EnsureSubclassPaprikaWindow(HWND anyWindow) {
-    if (!anyWindow || !IsWindow(anyWindow)) {
-        return;
+static HWND EnsureSubclassPaprikaWindow(HWND anyWindow) {
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return nullptr;
     }
-    HWND root = GetAncestor(anyWindow, GA_ROOT);
+    HWND root = ResolvePaprikaHostWindow(anyWindow);
     if (!root) {
-        root = anyWindow;
-    }
-    if (!IsPaprikaWrapperWindow(root)) {
-        return;
-    }
-    if (GetWindowThreadProcessId(root, nullptr) != GetCurrentThreadId()) {
-        return;
+        return nullptr;
     }
 
     {
         std::lock_guard<std::mutex> lock(g_subclassMutex);
         if (g_subclassedHwnds.contains(root)) {
-            return;
+            return root;
         }
     }
 
-    if (SetWindowSubclass(root, PaprikaWindowSubclassProc, kPaprikaSubclassId, 0)) {
+    if (WindhawkUtils::SetWindowSubclassFromAnyThread(root, PaprikaWindowSubclassProc, 0)) {
         std::lock_guard<std::mutex> lock(g_subclassMutex);
         g_subclassedHwnds.insert(root);
         Wh_Log(L"Subclassed Paprika window %p for Ctrl+Shift+E hotkey", root);
     }
+    return root;
 }
 
-static BOOL CALLBACK EnumPaprikaWindowsProc(HWND hWnd, LPARAM /*lParam*/) {
-    DWORD pid = 0;
-    GetWindowThreadProcessId(hWnd, &pid);
-    if (pid == GetCurrentProcessId() && IsPaprikaWrapperWindow(hWnd)) {
-        EnsureSubclassPaprikaWindow(hWnd);
-    }
-    return TRUE;
-}
-
-static HWND FindSubclassedPaprikaWindow() {
-    std::lock_guard<std::mutex> lock(g_subclassMutex);
-    for (HWND hwnd : g_subclassedHwnds) {
-        if (IsWindow(hwnd)) {
-            return hwnd;
+static void StartBackgroundPrepareThread() {
+    ModSettings settings = SnapshotSettings();
+    g_prepareThread = std::thread([settings = std::move(settings)]() {
+        PreparedExtensions prepared = DiscoverAndPrepareExtensions(settings);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return;
         }
-    }
-    return nullptr;
+
+        std::unordered_set<HWND> windowsToNotify;
+        {
+            std::lock_guard<std::mutex> lock(g_prepareMutex);
+            g_preparedExtensions = std::move(prepared);
+            for (const auto& item : g_pendingSyncs) {
+                if (item.hostHwnd) {
+                    windowsToNotify.insert(item.hostHwnd);
+                }
+            }
+        }
+        for (HWND hwnd : windowsToNotify) {
+            if (IsWindow(hwnd) && g_syncReadyMsg != 0) {
+                PostMessageW(hwnd, g_syncReadyMsg, 0, 0);
+            }
+        }
+    });
 }
 
 // ============================================================================
@@ -2530,7 +3458,6 @@ static HWND FindSubclassedPaprikaWindow() {
 struct SyncSession : std::enable_shared_from_this<SyncSession> {
     wv2::ICoreWebView2Profile7* profile7 = nullptr;
     ModSettings settings;
-    std::wstring cacheRoot;
     std::wstring stateFile;
     std::vector<DiscoveredExtension> activeExtensions;
     std::unordered_map<std::wstring, InstalledRecord> previousState;
@@ -2595,6 +3522,9 @@ struct RemoveExtensionHandler {
     static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2BrowserExtensionRemoveCompletedHandler* self,
                                             HRESULT errorCode) {
         auto* h = reinterpret_cast<RemoveExtensionHandler*>(self);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return S_OK;
+        }
         Wh_Log(L"Removed stale extension [%s] (id=%s, hr=0x%08X)",
                h->extName.c_str(), h->extId.c_str(), static_cast<unsigned int>(errorCode));
         if (SUCCEEDED(errorCode)) {
@@ -2648,6 +3578,9 @@ struct AddExtensionHandler {
                                             HRESULT errorCode,
                                             wv2::ICoreWebView2BrowserExtension* extension) {
         auto* h = reinterpret_cast<AddExtensionHandler*>(self);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return S_OK;
+        }
         if (SUCCEEDED(errorCode) && extension) {
             LPWSTR idRaw = nullptr;
             LPWSTR nameRaw = nullptr;
@@ -2667,9 +3600,9 @@ struct AddExtensionHandler {
                 Wh_Log(L"Loaded extension [%s] -> id=%s (hr=0x%08X) from %s",
                        name.c_str(), id.c_str(), static_cast<unsigned int>(errorCode),
                        h->extInfo.unpackedPath.c_str());
+                g_lastExtensionAddedTickMs.store(GetTickCount64(), std::memory_order_release);
                 h->session->addedCount.fetch_add(1, std::memory_order_relaxed);
-                UpsertLoadedExtension(LoadedExtensionEntry{
-                    id, name, h->extInfo.pagePath, h->extInfo.unpackedPath});
+                UpsertLoadedExtension(LoadedExtensionEntry{id, name, h->extInfo.pagePath});
                 std::lock_guard<std::mutex> lock(h->session->stateMutex);
                 h->session->nextState[ToLower(id)] = InstalledRecord{
                     id, h->extInfo.normalizedPathKey, h->extInfo.manifestSig};
@@ -2694,9 +3627,12 @@ struct AddExtensionHandler {
 };
 
 void SyncSession::StartAdds() {
+    if (g_unloading.load(std::memory_order_acquire)) {
+        return;
+    }
+
     std::vector<DiscoveredExtension> toAdd;
     for (const auto& ext : activeExtensions) {
-        // Skip if previously recorded ID for this path is excluded.
         bool excludedByKnownId = false;
         for (const auto& [idLower, rec] : previousState) {
             if (rec.normalizedPathKey == ext.normalizedPathKey && settings.excludedLower.contains(idLower)) {
@@ -2712,8 +3648,7 @@ void SyncSession::StartAdds() {
         auto keptIt = keptByPathKey.find(ext.normalizedPathKey);
         if (keptIt != keptByPathKey.end() && keptIt->second.manifestSig == ext.manifestSig) {
             Wh_Log(L"Keeping persisted extension [%s] (id=%s)", ext.displayName.c_str(), keptIt->second.id.c_str());
-            UpsertLoadedExtension(LoadedExtensionEntry{
-                keptIt->second.id, ext.displayName, ext.pagePath, ext.unpackedPath});
+            UpsertLoadedExtension(LoadedExtensionEntry{keptIt->second.id, ext.displayName, ext.pagePath});
             std::lock_guard<std::mutex> lock(stateMutex);
             nextState[ToLower(keptIt->second.id)] = keptIt->second;
             continue;
@@ -2730,15 +3665,13 @@ void SyncSession::StartAdds() {
     for (auto& ext : toAdd) {
         auto* handler = new AddExtensionHandler(shared_from_this(), ext);
         HRESULT hr = profile7->lpVtbl->AddBrowserExtension(profile7, ext.unpackedPath.c_str(), &handler->iface);
+        handler->iface.lpVtbl->Release(&handler->iface);
         if (FAILED(hr)) {
             Wh_Log(L"AddBrowserExtension call failed immediately for [%s] (hr=0x%08X)",
                    ext.displayName.c_str(), static_cast<unsigned int>(hr));
-            handler->iface.lpVtbl->Release(&handler->iface);
             if (pendingAdds.fetch_sub(1, std::memory_order_acq_rel) == 1) {
                 Finish();
             }
-        } else {
-            handler->iface.lpVtbl->Release(&handler->iface);
         }
     }
 }
@@ -2776,6 +3709,9 @@ struct GetExtensionsHandler {
                                             HRESULT errorCode,
                                             wv2::ICoreWebView2BrowserExtensionList* extensionList) {
         auto* h = reinterpret_cast<GetExtensionsHandler*>(self);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return S_OK;
+        }
         auto session = h->session;
 
         if (FAILED(errorCode) || !extensionList) {
@@ -2831,7 +3767,6 @@ struct GetExtensionsHandler {
             if (keep) {
                 ext->lpVtbl->Release(ext);
             } else {
-                // Keep ext AddRef'd until Remove() is invoked below.
                 toRemove.push_back(PendingRemove{ext, std::move(id), std::move(name)});
             }
         }
@@ -2865,8 +3800,8 @@ struct GetExtensionsHandler {
         : iface{&kVtbl}, session(std::move(s)) {}
 };
 
-static void SyncProfileExtensions(wv2::ICoreWebView2* webView) {
-    if (!webView) {
+static void SyncProfileExtensions(wv2::ICoreWebView2* webView, const PreparedExtensions& prepared) {
+    if (!webView || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
 
@@ -2907,10 +3842,10 @@ static void SyncProfileExtensions(wv2::ICoreWebView2* webView) {
     }
 
     auto session = std::make_shared<SyncSession>();
-    session->profile7 = profile7;  // Transfers ref owned by QueryInterface.
-    session->settings = SnapshotSettings();
-    session->activeExtensions = DiscoverAndPrepareExtensions(session->settings, session->cacheRoot);
-    session->stateFile = JoinPath(session->cacheRoot, L".installed.tsv");
+    session->profile7 = profile7;
+    session->settings = prepared.settings;
+    session->stateFile = prepared.stateFile;
+    session->activeExtensions = prepared.activeExtensions;
     session->previousState = LoadInstalledState(session->stateFile);
 
     Wh_Log(L"Syncing WebView2 profile (%s): %zu active extension(s) discovered",
@@ -2926,6 +3861,26 @@ static void SyncProfileExtensions(wv2::ICoreWebView2* webView) {
     }
 }
 
+static void ScheduleProfileSync(HWND hostHwnd, wv2::ICoreWebView2* webView) {
+    if (!webView || g_unloading.load(std::memory_order_acquire)) {
+        return;
+    }
+    std::optional<PreparedExtensions> ready;
+    {
+        std::lock_guard<std::mutex> lock(g_prepareMutex);
+        if (g_preparedExtensions.has_value()) {
+            ready = g_preparedExtensions;
+        } else if (hostHwnd) {
+            webView->lpVtbl->AddRef(webView);
+            g_pendingSyncs.push_back(PendingProfileSync{hostHwnd, webView});
+            return;
+        }
+    }
+    if (ready.has_value()) {
+        SyncProfileExtensions(webView, *ready);
+    }
+}
+
 // ============================================================================
 // Context Menu Switcher (Paprika <-> Edge + Extensions Submenu) & Accelerator
 // ============================================================================
@@ -2933,7 +3888,6 @@ static void SyncProfileExtensions(wv2::ICoreWebView2* webView) {
 struct CustomItemSelectedHandler {
     wv2::ICoreWebView2CustomItemSelectedEventHandler iface;
     std::atomic<ULONG> refCount{1};
-    wv2::ICoreWebView2* webView = nullptr;
     LoadedExtensionEntry ext;
     bool openFolder = false;
 
@@ -2957,9 +3911,6 @@ struct CustomItemSelectedHandler {
         auto* h = reinterpret_cast<CustomItemSelectedHandler*>(self);
         ULONG r = h->refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
         if (r == 0) {
-            if (h->webView) {
-                h->webView->lpVtbl->Release(h->webView);
-            }
             delete h;
         }
         return r;
@@ -2967,11 +3918,14 @@ struct CustomItemSelectedHandler {
     static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2CustomItemSelectedEventHandler* self,
                                             wv2::ICoreWebView2ContextMenuItem* /*sender*/,
                                             IUnknown* /*args*/) {
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return S_OK;
+        }
         auto* h = reinterpret_cast<CustomItemSelectedHandler*>(self);
         if (h->openFolder) {
             OpenExtensionsFolderInExplorer();
         } else {
-            NavigateToExtension(h->webView, h->ext);
+            OpenExtensionInNewWindow(h->ext);
         }
         return S_OK;
     }
@@ -2979,19 +3933,14 @@ struct CustomItemSelectedHandler {
     static constexpr wv2::ICoreWebView2CustomItemSelectedEventHandlerVtbl kVtbl = {
         QI, AddRef, Release, Invoke};
 
-    CustomItemSelectedHandler(wv2::ICoreWebView2* wv, LoadedExtensionEntry entry)
-        : iface{&kVtbl}, webView(wv), ext(std::move(entry)), openFolder(false) {
-        if (webView) {
-            webView->lpVtbl->AddRef(webView);
-        }
-    }
+    explicit CustomItemSelectedHandler(LoadedExtensionEntry entry)
+        : iface{&kVtbl}, ext(std::move(entry)), openFolder(false) {}
 
     explicit CustomItemSelectedHandler(bool folderAction)
-        : iface{&kVtbl}, webView(nullptr), openFolder(folderAction) {}
+        : iface{&kVtbl}, openFolder(folderAction) {}
 };
 
-static void PopulateExtensionsSubmenu(wv2::ICoreWebView2* sender,
-                                      wv2::ICoreWebView2ContextMenuRequestedEventArgs* args) {
+static void PopulateExtensionsSubmenu(wv2::ICoreWebView2ContextMenuRequestedEventArgs* args) {
     wv2::ICoreWebView2Environment9* env9 = GetCachedEnvironment9AddRef();
     if (!env9) {
         Wh_Log(L"Cannot build Extensions submenu: ICoreWebView2Environment9 not cached");
@@ -3017,12 +3966,12 @@ static void PopulateExtensionsSubmenu(wv2::ICoreWebView2* sender,
     wv2::ICoreWebView2ContextMenuItemCollection* children = nullptr;
     if (SUCCEEDED(extSubmenu->lpVtbl->get_Children(extSubmenu, &children)) && children) {
         UINT32 childIdx = 0;
-        std::vector<LoadedExtensionEntry> extensions = SnapshotLoadedExtensions();
+        std::vector<LoadedExtensionEntry> extensions = SnapshotMenuExtensions();
 
         if (extensions.empty()) {
             wv2::ICoreWebView2ContextMenuItem* emptyItem = nullptr;
             if (SUCCEEDED(env9->lpVtbl->CreateContextMenuItem(
-                    env9, L"(No extensions loaded)", nullptr,
+                    env9, L"(No extension pages available)", nullptr,
                     wv2::COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND, &emptyItem)) &&
                 emptyItem) {
                 emptyItem->lpVtbl->put_IsEnabled(emptyItem, FALSE);
@@ -3036,7 +3985,7 @@ static void PopulateExtensionsSubmenu(wv2::ICoreWebView2* sender,
                         env9, ext.name.c_str(), nullptr,
                         wv2::COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND, &extItem)) &&
                     extItem) {
-                    auto* selHandler = new CustomItemSelectedHandler(sender, ext);
+                    auto* selHandler = new CustomItemSelectedHandler(ext);
                     wv2::EventRegistrationToken tok{};
                     extItem->lpVtbl->add_CustomItemSelected(extItem, &selHandler->iface, &tok);
                     selHandler->iface.lpVtbl->Release(&selHandler->iface);
@@ -3046,7 +3995,6 @@ static void PopulateExtensionsSubmenu(wv2::ICoreWebView2* sender,
             }
         }
 
-        // Separator + "Open Extensions Folder..."
         wv2::ICoreWebView2ContextMenuItem* subSep = nullptr;
         if (SUCCEEDED(env9->lpVtbl->CreateContextMenuItem(
                 env9, L"", nullptr, wv2::COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_SEPARATOR, &subSep)) &&
@@ -3124,8 +4072,8 @@ struct ContextMenuRequestedProxy {
                                             wv2::ICoreWebView2* sender,
                                             wv2::ICoreWebView2ContextMenuRequestedEventArgs* args) {
         auto* p = reinterpret_cast<ContextMenuRequestedProxy*>(self);
-        if (sender) {
-            SetActiveWebView(sender);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return p->orig ? p->orig->lpVtbl->Invoke(p->orig, sender, args) : S_OK;
         }
 
         bool shiftHeld = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
@@ -3136,7 +4084,7 @@ struct ContextMenuRequestedProxy {
 
         if (args) {
             args->lpVtbl->put_Handled(args, FALSE);
-            PopulateExtensionsSubmenu(sender, args);
+            PopulateExtensionsSubmenu(args);
         }
         return S_OK;
     }
@@ -3158,46 +4106,296 @@ using AddContextMenuRequested_t = HRESULT(STDMETHODCALLTYPE*)(
     wv2::EventRegistrationToken*);
 static AddContextMenuRequested_t AddContextMenuRequested_Original = nullptr;
 
+using RemoveContextMenuRequested_t = HRESULT(STDMETHODCALLTYPE*)(
+    wv2::ICoreWebView2_11*,
+    wv2::EventRegistrationToken);
+static RemoveContextMenuRequested_t RemoveContextMenuRequested_Original = nullptr;
+
 static HRESULT STDMETHODCALLTYPE AddContextMenuRequested_Hook(
     wv2::ICoreWebView2_11* self,
     wv2::ICoreWebView2ContextMenuRequestedEventHandler* eventHandler,
     wv2::EventRegistrationToken* token) {
-    if (!eventHandler) {
+    if (!eventHandler || g_unloading.load(std::memory_order_acquire)) {
         return AddContextMenuRequested_Original(self, eventHandler, token);
     }
     auto* proxy = new ContextMenuRequestedProxy(eventHandler);
-    HRESULT hr = AddContextMenuRequested_Original(self, &proxy->iface, token);
+    wv2::EventRegistrationToken localToken{};
+    wv2::EventRegistrationToken* outToken = token ? token : &localToken;
+    HRESULT hr = AddContextMenuRequested_Original(self, &proxy->iface, outToken);
     proxy->iface.lpVtbl->Release(&proxy->iface);
+
+    if (SUCCEEDED(hr)) {
+        self->lpVtbl->AddRef(self);
+        eventHandler->lpVtbl->AddRef(eventHandler);
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        g_menuRegistrations.push_back(ContextMenuRegistration{
+            GetCurrentThreadId(), self, *outToken, eventHandler});
+    }
     Wh_Log(L"Wrapped Paprika ICoreWebView2_11::add_ContextMenuRequested handler (hr=0x%08X)",
            static_cast<unsigned int>(hr));
     return hr;
 }
 
-static void HookWebViewContextMenu(wv2::ICoreWebView2* webView) {
-    if (!webView) {
-        return;
+static HRESULT STDMETHODCALLTYPE RemoveContextMenuRequested_Hook(
+    wv2::ICoreWebView2_11* self,
+    wv2::EventRegistrationToken token) {
+    ContextMenuRegistration removed{};
+    bool found = false;
+    {
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        for (auto it = g_menuRegistrations.begin(); it != g_menuRegistrations.end(); ++it) {
+            if (it->proxyToken.value == token.value) {
+                removed = *it;
+                g_menuRegistrations.erase(it);
+                found = true;
+                break;
+            }
+        }
     }
-    wv2::ICoreWebView2_11* wv11 = nullptr;
-    if (FAILED(webView->lpVtbl->QueryInterface(webView, wv2::IID_ICoreWebView2_11,
-                                               reinterpret_cast<void**>(&wv11))) ||
-        !wv11) {
+    HRESULT hr = RemoveContextMenuRequested_Original(self, token);
+    if (found) {
+        if (removed.paprikaHandler) {
+            removed.paprikaHandler->lpVtbl->Release(removed.paprikaHandler);
+        }
+        if (removed.webView11) {
+            removed.webView11->lpVtbl->Release(removed.webView11);
+        }
+    }
+    return hr;
+}
+
+struct NavigationStartingHandler {
+    wv2::ICoreWebView2NavigationStartingEventHandler iface;
+    std::atomic<ULONG> refCount{1};
+
+    static HRESULT STDMETHODCALLTYPE QI(wv2::ICoreWebView2NavigationStartingEventHandler* self,
+                                        REFIID riid, void** ppv) {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (IsEqualIID(riid, wv2::IID_IUnknownLocal) ||
+            IsEqualIID(riid, wv2::IID_ICoreWebView2NavigationStartingEventHandler)) {
+            *ppv = self;
+            AddRef(self);
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    static ULONG STDMETHODCALLTYPE AddRef(wv2::ICoreWebView2NavigationStartingEventHandler* self) {
+        auto* h = reinterpret_cast<NavigationStartingHandler*>(self);
+        return h->refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    static ULONG STDMETHODCALLTYPE Release(wv2::ICoreWebView2NavigationStartingEventHandler* self) {
+        auto* h = reinterpret_cast<NavigationStartingHandler*>(self);
+        ULONG r = h->refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (r == 0) {
+            delete h;
+        }
+        return r;
+    }
+    static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2NavigationStartingEventHandler* /*self*/,
+                                            wv2::ICoreWebView2* /*sender*/,
+                                            wv2::ICoreWebView2NavigationStartingEventArgs* args) {
+        if (!args || g_unloading.load(std::memory_order_acquire)) {
+            return S_OK;
+        }
+        LPWSTR uriRaw = nullptr;
+        args->lpVtbl->get_Uri(args, &uriRaw);
+        std::wstring uri = TakeCoTaskString(uriRaw);
+        if (IsExtensionSchemeUri(uri)) {
+            args->lpVtbl->put_Cancel(args, TRUE);
+            Wh_Log(L"Redirected built-in extension navigation to popup window: %s", uri.c_str());
+            OpenUrlInNewExtensionWindow(FindExtensionNameByUri(uri), uri);
+        }
+        return S_OK;
+    }
+
+    static constexpr wv2::ICoreWebView2NavigationStartingEventHandlerVtbl kVtbl = {
+        QI, AddRef, Release, Invoke};
+
+    NavigationStartingHandler() : iface{&kVtbl} {}
+};
+
+struct NewWindowRequestedProxy {
+    wv2::ICoreWebView2NewWindowRequestedEventHandler iface;
+    std::atomic<ULONG> refCount{1};
+    wv2::ICoreWebView2NewWindowRequestedEventHandler* orig = nullptr;
+
+    static HRESULT STDMETHODCALLTYPE QI(wv2::ICoreWebView2NewWindowRequestedEventHandler* self,
+                                        REFIID riid, void** ppv) {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (IsEqualIID(riid, wv2::IID_IUnknownLocal) ||
+            IsEqualIID(riid, wv2::IID_ICoreWebView2NewWindowRequestedEventHandler)) {
+            *ppv = self;
+            AddRef(self);
+            return S_OK;
+        }
+        return E_NOINTERFACE;
+    }
+    static ULONG STDMETHODCALLTYPE AddRef(wv2::ICoreWebView2NewWindowRequestedEventHandler* self) {
+        auto* p = reinterpret_cast<NewWindowRequestedProxy*>(self);
+        return p->refCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    }
+    static ULONG STDMETHODCALLTYPE Release(wv2::ICoreWebView2NewWindowRequestedEventHandler* self) {
+        auto* p = reinterpret_cast<NewWindowRequestedProxy*>(self);
+        ULONG r = p->refCount.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (r == 0) {
+            if (p->orig) {
+                p->orig->lpVtbl->Release(p->orig);
+            }
+            delete p;
+        }
+        return r;
+    }
+    static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2NewWindowRequestedEventHandler* self,
+                                            wv2::ICoreWebView2* sender,
+                                            wv2::ICoreWebView2NewWindowRequestedEventArgs* args) {
+        auto* p = reinterpret_cast<NewWindowRequestedProxy*>(self);
+        if (!args || g_unloading.load(std::memory_order_acquire)) {
+            return p->orig ? p->orig->lpVtbl->Invoke(p->orig, sender, args) : S_OK;
+        }
+
+        LPWSTR uriRaw = nullptr;
+        args->lpVtbl->get_Uri(args, &uriRaw);
+        std::wstring uri = TakeCoTaskString(uriRaw);
+
+        BOOL isUserInitiated = TRUE;
+        args->lpVtbl->get_IsUserInitiated(args, &isUserInitiated);
+
+        uint64_t lastAdd = g_lastExtensionAddedTickMs.load(std::memory_order_acquire);
+        bool recentExtensionOnboarding =
+            !isUserInitiated && lastAdd != 0 && (GetTickCount64() - lastAdd) < 15000ULL && !uri.empty();
+
+        if (IsExtensionSchemeUri(uri) || recentExtensionOnboarding) {
+            args->lpVtbl->put_Handled(args, TRUE);
+            Wh_Log(L"Opened extension/onboarding NewWindowRequested in popup window: %s", uri.c_str());
+            OpenUrlInNewExtensionWindow(FindExtensionNameByUri(uri), uri);
+            return S_OK;
+        }
+
+        return p->orig ? p->orig->lpVtbl->Invoke(p->orig, sender, args) : S_OK;
+    }
+
+    static constexpr wv2::ICoreWebView2NewWindowRequestedEventHandlerVtbl kVtbl = {
+        QI, AddRef, Release, Invoke};
+
+    explicit NewWindowRequestedProxy(wv2::ICoreWebView2NewWindowRequestedEventHandler* o)
+        : iface{&kVtbl}, orig(o) {
+        if (orig) {
+            orig->lpVtbl->AddRef(orig);
+        }
+    }
+};
+
+using AddNewWindowRequested_t = HRESULT(STDMETHODCALLTYPE*)(
+    wv2::ICoreWebView2*,
+    wv2::ICoreWebView2NewWindowRequestedEventHandler*,
+    wv2::EventRegistrationToken*);
+static AddNewWindowRequested_t AddNewWindowRequested_Original = nullptr;
+
+using RemoveNewWindowRequested_t = HRESULT(STDMETHODCALLTYPE*)(
+    wv2::ICoreWebView2*,
+    wv2::EventRegistrationToken);
+static RemoveNewWindowRequested_t RemoveNewWindowRequested_Original = nullptr;
+
+static HRESULT STDMETHODCALLTYPE AddNewWindowRequested_Hook(
+    wv2::ICoreWebView2* self,
+    wv2::ICoreWebView2NewWindowRequestedEventHandler* eventHandler,
+    wv2::EventRegistrationToken* token) {
+    if (!eventHandler || g_unloading.load(std::memory_order_acquire)) {
+        return AddNewWindowRequested_Original(self, eventHandler, token);
+    }
+    auto* proxy = new NewWindowRequestedProxy(eventHandler);
+    wv2::EventRegistrationToken localToken{};
+    wv2::EventRegistrationToken* outToken = token ? token : &localToken;
+    HRESULT hr = AddNewWindowRequested_Original(self, &proxy->iface, outToken);
+    proxy->iface.lpVtbl->Release(&proxy->iface);
+
+    if (SUCCEEDED(hr)) {
+        self->lpVtbl->AddRef(self);
+        eventHandler->lpVtbl->AddRef(eventHandler);
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        g_newWindowRegistrations.push_back(NewWindowRegistration{
+            GetCurrentThreadId(), self, *outToken, eventHandler});
+    }
+    return hr;
+}
+
+static HRESULT STDMETHODCALLTYPE RemoveNewWindowRequested_Hook(
+    wv2::ICoreWebView2* self,
+    wv2::EventRegistrationToken token) {
+    NewWindowRegistration removed{};
+    bool found = false;
+    {
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        for (auto it = g_newWindowRegistrations.begin(); it != g_newWindowRegistrations.end(); ++it) {
+            if (it->proxyToken.value == token.value) {
+                removed = *it;
+                g_newWindowRegistrations.erase(it);
+                found = true;
+                break;
+            }
+        }
+    }
+    HRESULT hr = RemoveNewWindowRequested_Original(self, token);
+    if (found) {
+        if (removed.paprikaHandler) {
+            removed.paprikaHandler->lpVtbl->Release(removed.paprikaHandler);
+        }
+        if (removed.webView) {
+            removed.webView->lpVtbl->Release(removed.webView);
+        }
+    }
+    return hr;
+}
+
+static void HookWebViewEvents(wv2::ICoreWebView2* webView) {
+    if (!webView || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
 
-    void* targetFn = reinterpret_cast<void*>(wv11->lpVtbl->add_ContextMenuRequested);
-    wv11->lpVtbl->Release(wv11);
+    auto addNewWinFn = webView->lpVtbl->add_NewWindowRequested;
+    auto removeNewWinFn = webView->lpVtbl->remove_NewWindowRequested;
+
+    decltype(wv2::ICoreWebView2_11Vtbl::add_ContextMenuRequested) addCtxFn = nullptr;
+    decltype(wv2::ICoreWebView2_11Vtbl::remove_ContextMenuRequested) removeCtxFn = nullptr;
+    wv2::ICoreWebView2_11* wv11 = nullptr;
+    if (SUCCEEDED(webView->lpVtbl->QueryInterface(webView, wv2::IID_ICoreWebView2_11,
+                                                  reinterpret_cast<void**>(&wv11))) &&
+        wv11) {
+        addCtxFn = wv11->lpVtbl->add_ContextMenuRequested;
+        removeCtxFn = wv11->lpVtbl->remove_ContextMenuRequested;
+        wv11->lpVtbl->Release(wv11);
+    }
 
     std::lock_guard<std::mutex> lock(g_hookMutex);
-    if (!targetFn || !g_hookedVtableTargets.insert(targetFn).second) {
-        return;
+    bool addedAny = false;
+    if (addCtxFn && g_hookedVtableTargets.insert(reinterpret_cast<void*>(addCtxFn)).second) {
+        if (WindhawkUtils::SetFunctionHook(addCtxFn, AddContextMenuRequested_Hook, &AddContextMenuRequested_Original)) {
+            Wh_Log(L"Hooked ICoreWebView2_11::add_ContextMenuRequested at %p", reinterpret_cast<void*>(addCtxFn));
+            addedAny = true;
+        }
     }
-    if (Wh_SetFunctionHook(targetFn,
-                           reinterpret_cast<void*>(AddContextMenuRequested_Hook),
-                           reinterpret_cast<void**>(&AddContextMenuRequested_Original))) {
-        Wh_Log(L"Hooked ICoreWebView2_11::add_ContextMenuRequested at %p", targetFn);
+    if (removeCtxFn && g_hookedVtableTargets.insert(reinterpret_cast<void*>(removeCtxFn)).second) {
+        if (WindhawkUtils::SetFunctionHook(removeCtxFn, RemoveContextMenuRequested_Hook, &RemoveContextMenuRequested_Original)) {
+            Wh_Log(L"Hooked ICoreWebView2_11::remove_ContextMenuRequested at %p", reinterpret_cast<void*>(removeCtxFn));
+            addedAny = true;
+        }
+    }
+    if (addNewWinFn && g_hookedVtableTargets.insert(reinterpret_cast<void*>(addNewWinFn)).second) {
+        if (WindhawkUtils::SetFunctionHook(addNewWinFn, AddNewWindowRequested_Hook, &AddNewWindowRequested_Original)) {
+            Wh_Log(L"Hooked ICoreWebView2::add_NewWindowRequested at %p", reinterpret_cast<void*>(addNewWinFn));
+            addedAny = true;
+        }
+    }
+    if (removeNewWinFn && g_hookedVtableTargets.insert(reinterpret_cast<void*>(removeNewWinFn)).second) {
+        if (WindhawkUtils::SetFunctionHook(removeNewWinFn, RemoveNewWindowRequested_Hook, &RemoveNewWindowRequested_Original)) {
+            Wh_Log(L"Hooked ICoreWebView2::remove_NewWindowRequested at %p", reinterpret_cast<void*>(removeNewWinFn));
+            addedAny = true;
+        }
+    }
+    if (addedAny) {
         Wh_ApplyHookOperations();
-    } else {
-        Wh_Log(L"Failed to hook ICoreWebView2_11::add_ContextMenuRequested at %p", targetFn);
     }
 }
 
@@ -3232,7 +4430,7 @@ struct AcceleratorKeyPressedHandler {
     static HRESULT STDMETHODCALLTYPE Invoke(wv2::ICoreWebView2AcceleratorKeyPressedEventHandler* /*self*/,
                                             wv2::ICoreWebView2Controller* sender,
                                             wv2::ICoreWebView2AcceleratorKeyPressedEventArgs* args) {
-        if (!args) {
+        if (!args || g_unloading.load(std::memory_order_acquire)) {
             return S_OK;
         }
         wv2::COREWEBVIEW2_KEY_EVENT_KIND kind = wv2::COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP;
@@ -3244,18 +4442,20 @@ struct AcceleratorKeyPressedHandler {
             bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
             bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
             bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
-            if (ctrl && shift && !alt) {
-                if (sender) {
+            if (ctrl && shift && !alt && sender) {
+                HWND parentHwnd = nullptr;
+                sender->lpVtbl->get_ParentWindow(sender, &parentHwnd);
+                HWND hostHwnd = EnsureSubclassPaprikaWindow(parentHwnd);
+                if (hostHwnd) {
                     wv2::ICoreWebView2* wv = nullptr;
                     if (SUCCEEDED(sender->lpVtbl->get_CoreWebView2(sender, &wv)) && wv) {
-                        SetActiveWebView(wv);
+                        SetWindowWebView(hostHwnd, wv);
                         wv->lpVtbl->Release(wv);
                     }
-                }
-                HWND targetHwnd = FindSubclassedPaprikaWindow();
-                if (targetHwnd && g_showPopupMsg != 0) {
-                    args->lpVtbl->put_Handled(args, TRUE);
-                    PostMessageW(targetHwnd, g_showPopupMsg, 0, 0);
+                    if (g_showPopupMsg != 0) {
+                        args->lpVtbl->put_Handled(args, TRUE);
+                        PostMessageW(hostHwnd, g_showPopupMsg, 0, 0);
+                    }
                 }
             }
         }
@@ -3269,20 +4469,43 @@ struct AcceleratorKeyPressedHandler {
 };
 
 static void OnControllerReady(wv2::ICoreWebView2Controller* controller) {
-    if (!controller) {
+    if (!controller || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
 
+    HWND parentHwnd = nullptr;
+    controller->lpVtbl->get_ParentWindow(controller, &parentHwnd);
+    HWND hostHwnd = EnsureSubclassPaprikaWindow(parentHwnd);
+
     auto* accelHandler = new AcceleratorKeyPressedHandler();
     wv2::EventRegistrationToken tok{};
-    controller->lpVtbl->add_AcceleratorKeyPressed(controller, &accelHandler->iface, &tok);
+    HRESULT accelHr = controller->lpVtbl->add_AcceleratorKeyPressed(controller, &accelHandler->iface, &tok);
     accelHandler->iface.lpVtbl->Release(&accelHandler->iface);
+    if (SUCCEEDED(accelHr)) {
+        controller->lpVtbl->AddRef(controller);
+        std::lock_guard<std::mutex> lock(g_runtimeMutex);
+        g_accelRegistrations.push_back(AccelRegistration{GetCurrentThreadId(), hostHwnd, controller, tok});
+    }
 
     wv2::ICoreWebView2* webView = nullptr;
     if (SUCCEEDED(controller->lpVtbl->get_CoreWebView2(controller, &webView)) && webView) {
-        SetActiveWebView(webView);
-        HookWebViewContextMenu(webView);
-        SyncProfileExtensions(webView);
+        if (hostHwnd) {
+            SetWindowWebView(hostHwnd, webView);
+        }
+
+        auto* navHandler = new NavigationStartingHandler();
+        wv2::EventRegistrationToken navTok{};
+        HRESULT navHr = webView->lpVtbl->add_NavigationStarting(webView, &navHandler->iface, &navTok);
+        navHandler->iface.lpVtbl->Release(&navHandler->iface);
+        if (SUCCEEDED(navHr)) {
+            webView->lpVtbl->AddRef(webView);
+            std::lock_guard<std::mutex> lock(g_runtimeMutex);
+            g_navStartingRegistrations.push_back(NavStartingRegistration{
+                GetCurrentThreadId(), hostHwnd, webView, navTok});
+        }
+
+        HookWebViewEvents(webView);
+        ScheduleProfileSync(hostHwnd, webView);
         webView->lpVtbl->Release(webView);
     }
 }
@@ -3327,7 +4550,7 @@ struct ControllerCompletedHandlerWrapper {
                                             HRESULT errorCode,
                                             wv2::ICoreWebView2Controller* controller) {
         auto* w = reinterpret_cast<ControllerCompletedHandlerWrapper*>(self);
-        if (SUCCEEDED(errorCode) && controller) {
+        if (!g_unloading.load(std::memory_order_acquire) && SUCCEEDED(errorCode) && controller) {
             OnControllerReady(controller);
         }
         return w->orig ? w->orig->lpVtbl->Invoke(w->orig, errorCode, controller) : S_OK;
@@ -3384,7 +4607,7 @@ struct CompositionControllerCompletedHandlerWrapper {
         HRESULT errorCode,
         wv2::ICoreWebView2CompositionController* compController) {
         auto* w = reinterpret_cast<CompositionControllerCompletedHandlerWrapper*>(self);
-        if (SUCCEEDED(errorCode) && compController) {
+        if (!g_unloading.load(std::memory_order_acquire) && SUCCEEDED(errorCode) && compController) {
             wv2::ICoreWebView2Controller* controller = nullptr;
             if (SUCCEEDED(compController->lpVtbl->QueryInterface(
                     compController, wv2::IID_ICoreWebView2Controller, reinterpret_cast<void**>(&controller))) &&
@@ -3407,12 +4630,6 @@ struct CompositionControllerCompletedHandlerWrapper {
         }
     }
 };
-
-using CreateController_t = HRESULT(STDMETHODCALLTYPE*)(
-    wv2::ICoreWebView2Environment*,
-    HWND,
-    wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler*);
-static CreateController_t CreateController_Original = nullptr;
 
 using CreateCompositionController_t = HRESULT(STDMETHODCALLTYPE*)(
     wv2::ICoreWebView2Environment3*,
@@ -3438,6 +4655,9 @@ static HRESULT STDMETHODCALLTYPE CreateController_Hook(
     wv2::ICoreWebView2Environment* self,
     HWND parentWindow,
     wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* handler) {
+    if (IsExtensionPopupWindow(parentWindow)) {
+        return CreateController_Original(self, parentWindow, handler);
+    }
     EnsureSubclassPaprikaWindow(parentWindow);
     auto* wrapped = new ControllerCompletedHandlerWrapper(handler);
     HRESULT hr = CreateController_Original(self, parentWindow, &wrapped->iface);
@@ -3449,6 +4669,9 @@ static HRESULT STDMETHODCALLTYPE CreateCompositionController_Hook(
     wv2::ICoreWebView2Environment3* self,
     HWND parentWindow,
     wv2::ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler* handler) {
+    if (IsExtensionPopupWindow(parentWindow)) {
+        return CreateCompositionController_Original(self, parentWindow, handler);
+    }
     EnsureSubclassPaprikaWindow(parentWindow);
     auto* wrapped = new CompositionControllerCompletedHandlerWrapper(handler);
     HRESULT hr = CreateCompositionController_Original(self, parentWindow, &wrapped->iface);
@@ -3461,6 +4684,9 @@ static HRESULT STDMETHODCALLTYPE CreateControllerWithOptions_Hook(
     HWND parentWindow,
     wv2::ICoreWebView2ControllerOptions* options,
     wv2::ICoreWebView2CreateCoreWebView2ControllerCompletedHandler* handler) {
+    if (IsExtensionPopupWindow(parentWindow)) {
+        return CreateControllerWithOptions_Original(self, parentWindow, options, handler);
+    }
     EnsureSubclassPaprikaWindow(parentWindow);
     auto* wrapped = new ControllerCompletedHandlerWrapper(handler);
     HRESULT hr = CreateControllerWithOptions_Original(self, parentWindow, options, &wrapped->iface);
@@ -3473,6 +4699,9 @@ static HRESULT STDMETHODCALLTYPE CreateCompositionControllerWithOptions_Hook(
     HWND parentWindow,
     wv2::ICoreWebView2ControllerOptions* options,
     wv2::ICoreWebView2CreateCoreWebView2CompositionControllerCompletedHandler* handler) {
+    if (IsExtensionPopupWindow(parentWindow)) {
+        return CreateCompositionControllerWithOptions_Original(self, parentWindow, options, handler);
+    }
     EnsureSubclassPaprikaWindow(parentWindow);
     auto* wrapped = new CompositionControllerCompletedHandlerWrapper(handler);
     HRESULT hr = CreateCompositionControllerWithOptions_Original(self, parentWindow, options, &wrapped->iface);
@@ -3481,37 +4710,37 @@ static HRESULT STDMETHODCALLTYPE CreateCompositionControllerWithOptions_Hook(
 }
 
 static void HookEnvironmentControllerMethods(wv2::ICoreWebView2Environment* env) {
-    if (!env) {
+    if (!env || g_unloading.load(std::memory_order_acquire)) {
         return;
     }
 
     std::lock_guard<std::mutex> lock(g_hookMutex);
     bool addedAny = false;
 
-    auto tryHook = [&](void* targetFn, void* hookFn, void** origFn, const wchar_t* label) {
-        if (!targetFn || !g_hookedVtableTargets.insert(targetFn).second) {
+    auto tryHook = [&]<typename Fn>(Fn targetFn, Fn hookFn, Fn* origFn, const wchar_t* label) {
+        if (!targetFn || !g_hookedVtableTargets.insert(reinterpret_cast<void*>(targetFn)).second) {
             return;
         }
-        if (Wh_SetFunctionHook(targetFn, hookFn, origFn)) {
-            Wh_Log(L"Hooked %s at %p", label, targetFn);
+        if (WindhawkUtils::SetFunctionHook(targetFn, hookFn, origFn)) {
+            Wh_Log(L"Hooked %s at %p", label, reinterpret_cast<void*>(targetFn));
             addedAny = true;
         } else {
-            Wh_Log(L"Failed to hook %s at %p", label, targetFn);
+            Wh_Log(L"Failed to hook %s at %p", label, reinterpret_cast<void*>(targetFn));
         }
     };
 
-    tryHook(reinterpret_cast<void*>(env->lpVtbl->CreateCoreWebView2Controller),
-            reinterpret_cast<void*>(CreateController_Hook),
-            reinterpret_cast<void**>(&CreateController_Original),
+    tryHook(env->lpVtbl->CreateCoreWebView2Controller,
+            CreateController_Hook,
+            &CreateController_Original,
             L"ICoreWebView2Environment::CreateCoreWebView2Controller");
 
     wv2::ICoreWebView2Environment3* env3 = nullptr;
     if (SUCCEEDED(env->lpVtbl->QueryInterface(env, wv2::IID_ICoreWebView2Environment3,
                                               reinterpret_cast<void**>(&env3))) &&
         env3) {
-        tryHook(reinterpret_cast<void*>(env3->lpVtbl->CreateCoreWebView2CompositionController),
-                reinterpret_cast<void*>(CreateCompositionController_Hook),
-                reinterpret_cast<void**>(&CreateCompositionController_Original),
+        tryHook(env3->lpVtbl->CreateCoreWebView2CompositionController,
+                CreateCompositionController_Hook,
+                &CreateCompositionController_Original,
                 L"ICoreWebView2Environment3::CreateCoreWebView2CompositionController");
         env3->lpVtbl->Release(env3);
     }
@@ -3520,13 +4749,13 @@ static void HookEnvironmentControllerMethods(wv2::ICoreWebView2Environment* env)
     if (SUCCEEDED(env->lpVtbl->QueryInterface(env, wv2::IID_ICoreWebView2Environment10,
                                               reinterpret_cast<void**>(&env10))) &&
         env10) {
-        tryHook(reinterpret_cast<void*>(env10->lpVtbl->CreateCoreWebView2ControllerWithOptions),
-                reinterpret_cast<void*>(CreateControllerWithOptions_Hook),
-                reinterpret_cast<void**>(&CreateControllerWithOptions_Original),
+        tryHook(env10->lpVtbl->CreateCoreWebView2ControllerWithOptions,
+                CreateControllerWithOptions_Hook,
+                &CreateControllerWithOptions_Original,
                 L"ICoreWebView2Environment10::CreateCoreWebView2ControllerWithOptions");
-        tryHook(reinterpret_cast<void*>(env10->lpVtbl->CreateCoreWebView2CompositionControllerWithOptions),
-                reinterpret_cast<void*>(CreateCompositionControllerWithOptions_Hook),
-                reinterpret_cast<void**>(&CreateCompositionControllerWithOptions_Original),
+        tryHook(env10->lpVtbl->CreateCoreWebView2CompositionControllerWithOptions,
+                CreateCompositionControllerWithOptions_Hook,
+                &CreateCompositionControllerWithOptions_Original,
                 L"ICoreWebView2Environment10::CreateCoreWebView2CompositionControllerWithOptions");
         env10->lpVtbl->Release(env10);
     }
@@ -3572,10 +4801,10 @@ struct EnvironmentCompletedHandlerWrapper {
                                             HRESULT errorCode,
                                             wv2::ICoreWebView2Environment* createdEnvironment) {
         auto* w = reinterpret_cast<EnvironmentCompletedHandlerWrapper*>(self);
-        if (SUCCEEDED(errorCode) && createdEnvironment) {
-            SetCachedEnvironment9(createdEnvironment);
+        if (!g_unloading.load(std::memory_order_acquire) && SUCCEEDED(errorCode) && createdEnvironment) {
+            SetCachedEnvironment(createdEnvironment);
             HookEnvironmentControllerMethods(createdEnvironment);
-        } else {
+        } else if (FAILED(errorCode)) {
             Wh_Log(L"CreateCoreWebView2Environment completed with hr=0x%08X", static_cast<unsigned int>(errorCode));
         }
         return w->orig ? w->orig->lpVtbl->Invoke(w->orig, errorCode, createdEnvironment) : S_OK;
@@ -3613,42 +4842,18 @@ static HRESULT STDAPICALLTYPE CreateCoreWebView2EnvironmentWithOptions_Hook(
     wv2::ICoreWebView2EnvironmentOptions* environmentOptions,
     wv2::ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler* environmentCreatedHandler) {
     ModSettings settings = SnapshotSettings();
-    wv2::ICoreWebView2EnvironmentOptions* effectiveOptions = environmentOptions;
-    wv2::ICoreWebView2EnvironmentOptions* ownedOptions = nullptr;
+    wv2::ICoreWebView2EnvironmentOptions* effectiveOptions = nullptr;
 
     if (environmentOptions) {
-        wv2::ICoreWebView2EnvironmentOptions6* opts6 = nullptr;
-        HRESULT qiHr = environmentOptions->lpVtbl->QueryInterface(
-            environmentOptions, wv2::IID_ICoreWebView2EnvironmentOptions6, reinterpret_cast<void**>(&opts6));
-        if (SUCCEEDED(qiHr) && opts6) {
-            HRESULT putHr = opts6->lpVtbl->put_AreBrowserExtensionsEnabled(opts6, TRUE);
-            Wh_Log(L"Set AreBrowserExtensionsEnabled=TRUE on caller options (hr=0x%08X)",
-                   static_cast<unsigned int>(putHr));
-            opts6->lpVtbl->Release(opts6);
-        } else {
-            auto* wrappedOpts = new EnvironmentOptionsWrapper(environmentOptions);
-            effectiveOptions = &wrappedOpts->optsIface;
-            ownedOptions = effectiveOptions;
-            Wh_Log(L"Wrapped caller environmentOptions to provide ICoreWebView2EnvironmentOptions6");
-        }
-
-        if (settings.allowLegacyMV2) {
-            LPWSTR existingArgsRaw = nullptr;
-            effectiveOptions->lpVtbl->get_AdditionalBrowserArguments(effectiveOptions, &existingArgsRaw);
-            std::wstring existingArgs = TakeCoTaskString(existingArgsRaw);
-            std::wstring mergedArgs = MergeDisableLegacyMV2Flag(existingArgs);
-            if (mergedArgs != existingArgs) {
-                HRESULT argsHr = effectiveOptions->lpVtbl->put_AdditionalBrowserArguments(
-                    effectiveOptions, mergedArgs.c_str());
-                Wh_Log(L"Updated AdditionalBrowserArguments for MV2 support (hr=0x%08X): %s",
-                       static_cast<unsigned int>(argsHr), mergedArgs.c_str());
-            }
-        }
+        // Wrap caller-owned options without mutating Paprika's COM object.
+        auto* wrappedOpts = new EnvironmentOptionsWrapper(environmentOptions, settings.allowLegacyMV2);
+        effectiveOptions = &wrappedOpts->optsIface;
+        Wh_Log(L"Wrapped caller environmentOptions (AreBrowserExtensionsEnabled=TRUE, AllowLegacyMV2=%d)",
+               settings.allowLegacyMV2 ? 1 : 0);
     } else {
         std::wstring args = settings.allowLegacyMV2 ? L"--disable-features=ExtensionManifestV2Disabled" : L"";
         auto* minimalOpts = new MinimalEnvironmentOptions(std::move(args));
         effectiveOptions = &minimalOpts->optsIface;
-        ownedOptions = effectiveOptions;
         Wh_Log(L"Created MinimalEnvironmentOptions (AreBrowserExtensionsEnabled=TRUE, AllowLegacyMV2=%d)",
                settings.allowLegacyMV2 ? 1 : 0);
     }
@@ -3658,9 +4863,7 @@ static HRESULT STDAPICALLTYPE CreateCoreWebView2EnvironmentWithOptions_Hook(
         browserExecutableFolder, userDataFolder, effectiveOptions, &wrappedHandler->iface);
 
     wrappedHandler->iface.lpVtbl->Release(&wrappedHandler->iface);
-    if (ownedOptions) {
-        ownedOptions->lpVtbl->Release(ownedOptions);
-    }
+    effectiveOptions->lpVtbl->Release(effectiveOptions);
     return hr;
 }
 
@@ -3673,7 +4876,7 @@ static HRESULT STDAPICALLTYPE CreateCoreWebView2Environment_Hook(
 }
 
 static bool TryHookWebView2Loader(HMODULE hLoader, bool applyNow) {
-    if (!hLoader) {
+    if (!hLoader || g_unloading.load(std::memory_order_acquire)) {
         return false;
     }
 
@@ -3682,9 +4885,9 @@ static bool TryHookWebView2Loader(HMODULE hLoader, bool applyNow) {
         return true;
     }
 
-    auto* fnWithOptions = reinterpret_cast<void*>(
+    auto fnWithOptions = reinterpret_cast<CreateCoreWebView2EnvironmentWithOptions_t>(
         GetProcAddress(hLoader, "CreateCoreWebView2EnvironmentWithOptions"));
-    auto* fnSimple = reinterpret_cast<void*>(
+    auto fnSimple = reinterpret_cast<CreateCoreWebView2Environment_t>(
         GetProcAddress(hLoader, "CreateCoreWebView2Environment"));
 
     if (!fnWithOptions && !fnSimple) {
@@ -3693,17 +4896,19 @@ static bool TryHookWebView2Loader(HMODULE hLoader, bool applyNow) {
 
     bool ok = false;
     if (fnWithOptions) {
-        if (Wh_SetFunctionHook(fnWithOptions,
-                               reinterpret_cast<void*>(CreateCoreWebView2EnvironmentWithOptions_Hook),
-                               reinterpret_cast<void**>(&CreateCoreWebView2EnvironmentWithOptions_Original))) {
+        if (WindhawkUtils::SetFunctionHook(
+                fnWithOptions,
+                CreateCoreWebView2EnvironmentWithOptions_Hook,
+                &CreateCoreWebView2EnvironmentWithOptions_Original)) {
             Wh_Log(L"Hooked WebView2Loader!CreateCoreWebView2EnvironmentWithOptions");
             ok = true;
         }
     }
     if (fnSimple) {
-        if (Wh_SetFunctionHook(fnSimple,
-                               reinterpret_cast<void*>(CreateCoreWebView2Environment_Hook),
-                               reinterpret_cast<void**>(&CreateCoreWebView2Environment_Original))) {
+        if (WindhawkUtils::SetFunctionHook(
+                fnSimple,
+                CreateCoreWebView2Environment_Hook,
+                &CreateCoreWebView2Environment_Original)) {
             Wh_Log(L"Hooked WebView2Loader!CreateCoreWebView2Environment");
             ok = true;
         }
@@ -3744,42 +4949,51 @@ static HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, D
 // ============================================================================
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing Paprika WebView2 Extensions mod");
-    g_uninitSubclassMsg = RegisterWindowMessageW(L"PaprikaWebViewExtensions_UninitSubclass");
+    Wh_Log(L"Initializing Paprika 4 Browser Extensions mod");
+    g_unloading.store(false, std::memory_order_release);
+    g_uiCleanupMsg = RegisterWindowMessageW(L"PaprikaWebViewExtensions_UiCleanup");
     g_showPopupMsg = RegisterWindowMessageW(L"PaprikaWebViewExtensions_ShowPopup");
+    g_syncReadyMsg = RegisterWindowMessageW(L"PaprikaWebViewExtensions_SyncReady");
     LoadSettings();
 
-    // Ensure ExtensionsFolder exists right away so users can immediately drop files into it.
-    ModSettings settings = SnapshotSettings();
-    if (!EnsureDirectory(settings.extensionsFolder)) {
-        Wh_Log(L"Warning: could not pre-create ExtensionsFolder: %s", settings.extensionsFolder.c_str());
-    }
-
-    EnumWindows(EnumPaprikaWindowsProc, 0);
+    // Run extension discovery and archive extraction off Paprika's UI thread.
+    StartBackgroundPrepareThread();
 
     if (HMODULE hLoader = GetModuleHandleW(L"WebView2Loader.dll")) {
         TryHookWebView2Loader(hLoader, false);
     }
 
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
-    void* pLoadLibraryExW = hKernelBase ? reinterpret_cast<void*>(GetProcAddress(hKernelBase, "LoadLibraryExW")) : nullptr;
+    auto pLoadLibraryExW = hKernelBase
+                               ? reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(hKernelBase, "LoadLibraryExW"))
+                               : nullptr;
     if (!pLoadLibraryExW) {
         HMODULE hKernel32 = GetModuleHandleW(L"kernel32.dll");
-        pLoadLibraryExW = hKernel32 ? reinterpret_cast<void*>(GetProcAddress(hKernel32, "LoadLibraryExW")) : nullptr;
+        pLoadLibraryExW = hKernel32
+                              ? reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(hKernel32, "LoadLibraryExW"))
+                              : nullptr;
     }
     if (pLoadLibraryExW) {
-        Wh_SetFunctionHook(pLoadLibraryExW,
-                           reinterpret_cast<void*>(LoadLibraryExW_Hook),
-                           reinterpret_cast<void**>(&LoadLibraryExW_Original));
+        WindhawkUtils::SetFunctionHook(pLoadLibraryExW, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
     }
 
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"Uninitializing Paprika WebView2 Extensions mod");
+void Wh_ModBeforeUninit() {
+    g_unloading.store(true, std::memory_order_release);
+}
 
-    // Safely remove window subclasses on their owning UI thread.
+void Wh_ModUninit() {
+    Wh_Log(L"Uninitializing Paprika 4 Browser Extensions mod");
+    g_unloading.store(true, std::memory_order_release);
+
+    if (g_prepareThread.joinable()) {
+        g_prepareThread.join();
+    }
+
+    // Unregister WebView2 callbacks, restore Paprika's ContextMenuRequested handlers,
+    // release all UI-thread WebView2 COM references, and remove window subclasses synchronously.
     std::vector<HWND> hwnds;
     {
         std::lock_guard<std::mutex> lock(g_subclassMutex);
@@ -3787,34 +5001,19 @@ void Wh_ModUninit() {
     }
     for (HWND hwnd : hwnds) {
         if (IsWindow(hwnd)) {
-            if (g_uninitSubclassMsg != 0) {
-                SendMessageTimeoutW(hwnd, g_uninitSubclassMsg, 0, 0, SMTO_ABORTIFHUNG, 1000, nullptr);
-            } else if (GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
-                RemoveWindowSubclass(hwnd, PaprikaWindowSubclassProc, kPaprikaSubclassId);
+            if (g_uiCleanupMsg != 0) {
+                SendMessageW(hwnd, g_uiCleanupMsg, 0, 0);
             }
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, PaprikaWindowSubclassProc);
         }
     }
     {
         std::lock_guard<std::mutex> lock(g_subclassMutex);
         g_subclassedHwnds.clear();
     }
-
-    // Release cached COM pointers.
-    wv2::ICoreWebView2Environment9* env9 = nullptr;
-    wv2::ICoreWebView2* wv = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_runtimeMutex);
-        env9 = g_env9;
-        g_env9 = nullptr;
-        wv = g_activeWebView;
-        g_activeWebView = nullptr;
         g_loadedExtensions.clear();
-    }
-    if (wv) {
-        wv->lpVtbl->Release(wv);
-    }
-    if (env9) {
-        env9->lpVtbl->Release(env9);
     }
 }
 
