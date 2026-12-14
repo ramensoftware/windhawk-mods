@@ -2190,7 +2190,7 @@ int ConnectToNamedPipe() {
                     &response.showframe,
                     &response.showframeonothers,
                     &response.showmenu,
-                    &response.showcontrols, 
+                    &response.showcontrols,
                     &response.transparentcontrols,
                     &response.transparentrendering,
                     &response.ignoreminsize,
