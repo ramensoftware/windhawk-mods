@@ -20,7 +20,7 @@
 // @github          https://github.com/amix4all
 // @homepage        https://www.instagram.com/bitsyflicks/
 // @include         windhawk.exe
-// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshell32 -luuid
+// @compilerOptions -ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshcore -lshell32 -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModSettings==
@@ -85,6 +85,34 @@
   $description: Choose whether the stroke is centered on, inside, or outside the window outline.
   $description:pt-PT: Define se o contorno fica centrado, para dentro ou para fora do limite da janela.
   $description:pt-BR: Define se a borda fica centralizada, para dentro ou para fora do limite da janela.
+  $name:fr-FR: Alignement du contour
+  $name:de-DE: Rahmenausrichtung
+  $name:it-IT: Allineamento del bordo
+  $name:es-ES: Alineación del borde
+  $description:fr-FR: Choisit si le contour est centré, à l'intérieur ou à l'extérieur du bord de la fenêtre.
+  $description:de-DE: Legt fest, ob der Rahmen zentriert, innen oder außen am Fensterrand liegt.
+  $description:it-IT: Sceglie se il bordo è centrato, all'interno o all'esterno del contorno della finestra.
+  $description:es-ES: Elige si el borde está centrado, por dentro o por fuera del contorno de la ventana.
+  $options:pt-PT:
+  - center: Centrado
+  - inside: Interior
+  - outside: Exterior
+  $options:fr-FR:
+  - center: Centré
+  - inside: Intérieur
+  - outside: Extérieur
+  $options:de-DE:
+  - center: Zentriert
+  - inside: Innen
+  - outside: Außen
+  $options:it-IT:
+  - center: Centrato
+  - inside: Interno
+  - outside: Esterno
+  $options:es-ES:
+  - center: Centrado
+  - inside: Interior
+  - outside: Exterior
 - lineStyle: solid
   $name: Line Style
   $name:pt-PT: Estilo da linha
@@ -106,6 +134,49 @@
   $description: Choose a solid, dashed, dotted, double, offset, or variable-width outline.
   $description:pt-PT: Escolhe uma linha sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
   $description:pt-BR: Escolha uma borda sólida, tracejada, pontilhada, dupla, deslocada ou de largura variável.
+  $name:fr-FR: Style de ligne
+  $name:de-DE: Linienstil
+  $name:it-IT: Stile della linea
+  $name:es-ES: Estilo de línea
+  $description:fr-FR: Choisit un contour plein, tireté, pointillé, double, décalé ou à largeur variable.
+  $description:de-DE: Wählt eine durchgezogene, gestrichelte, gepunktete, doppelte, versetzte oder breitenvariable Linie.
+  $description:it-IT: Scegli un contorno continuo, tratteggiato, punteggiato, doppio, spostato o a larghezza variabile.
+  $description:es-ES: Elige un contorno sólido, discontinuo, punteado, doble, desplazado o de ancho variable.
+  $options:pt-PT:
+  - solid: Sólida
+  - dashed: Tracejada
+  - dotted: Pontilhada
+  - double: Dupla
+  - offset: Deslocada
+  - variable: Largura variável
+  $options:fr-FR:
+  - solid: Pleine
+  - dashed: Tiretée
+  - dotted: Pointillée
+  - double: Double
+  - offset: Décalée
+  - variable: Largeur variable
+  $options:de-DE:
+  - solid: Durchgezogen
+  - dashed: Gestrichelt
+  - dotted: Gepunktet
+  - double: Doppelt
+  - offset: Versetzt
+  - variable: Variable Breite
+  $options:it-IT:
+  - solid: Continua
+  - dashed: Tratteggiata
+  - dotted: Punteggiata
+  - double: Doppia
+  - offset: Spostata
+  - variable: Larghezza variabile
+  $options:es-ES:
+  - solid: Sólida
+  - dashed: Discontinua
+  - dotted: Punteada
+  - double: Doble
+  - offset: Desplazada
+  - variable: Ancho variable
 - animationDurationMs: 20000
   $name: Gradient Rotation Duration (ms)
   $name:pt-PT: Duração da rotação do degradé (ms)
@@ -220,8 +291,52 @@
   - fire: Fogo
   - candy: Algodão-doce
   $description: Choose a rainbow gradient, a ready-made color preset, your own three-color gradient, or a solid color.
-  $description:pt-PT: Escolhe um degradé arco-íris, um degradé com três cores personalizadas ou uma cor sólida.
-  $description:pt-BR: Escolha um gradiente arco-íris, um gradiente com três cores personalizadas ou uma cor sólida.
+  $description:pt-PT: Escolhe um degradé arco-íris, uma predefinição de cores, um degradé com três cores personalizadas ou uma cor sólida.
+  $description:pt-BR: Escolha um gradiente arco-íris, uma predefinição de cores, um gradiente com três cores personalizadas ou uma cor sólida.
+  $options:fr-FR:
+  - rainbow: Arc-en-ciel
+  - custom: Couleurs personnalisées
+  - solid: Couleur unie
+  - sunset: Coucher de soleil
+  - ocean: Océan
+  - aurora: Aurore
+  - neon: Néon
+  - fire: Feu
+  - candy: Bonbon
+  $options:de-DE:
+  - rainbow: Regenbogen
+  - custom: Eigene Farben
+  - solid: Einfarbig
+  - sunset: Sonnenuntergang
+  - ocean: Ozean
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Feuer
+  - candy: Zuckerwatte
+  $options:it-IT:
+  - rainbow: Arcobaleno
+  - custom: Colori personalizzati
+  - solid: Colore unico
+  - sunset: Tramonto
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fuoco
+  - candy: Caramella
+  $options:es-ES:
+  - rainbow: Arcoíris
+  - custom: Colores personalizados
+  - solid: Color sólido
+  - sunset: Atardecer
+  - ocean: Océano
+  - aurora: Aurora
+  - neon: Neón
+  - fire: Fuego
+  - candy: Algodón de azúcar
+  $description:fr-FR: Choisissez un dégradé arc-en-ciel, un préréglage de couleurs, votre propre dégradé à trois couleurs ou une couleur unie.
+  $description:de-DE: Wähle einen Regenbogen-Farbverlauf, eine Farbvorgabe, einen eigenen Dreifarbverlauf oder eine einfarbige Füllung.
+  $description:it-IT: Scegli una sfumatura arcobaleno, un preset di colori, una sfumatura personalizzata a tre colori o un colore unico.
+  $description:es-ES: Elige un degradado arcoíris, un preajuste de color, tu propio degradado de tres colores o un color sólido.
 - activeSolidColor: "#ff0000"
   $description: Color used when the active window style is set to solid color.
   $name: Active Window Solid Color
@@ -229,21 +344,42 @@
   $name:pt-BR: Cor sólida da janela ativa
   $description:pt-BR: Cor usada na janela ativa quando o estilo estiver definido como cor sólida.
   #! $format: colorRgb
+  $name:fr-FR: Couleur unie de la fenêtre active
+  $name:de-DE: Einfarbe für aktives Fenster
+  $name:it-IT: Colore unico della finestra attiva
+  $name:es-ES: Color sólido de la ventana activa
+  $description:pt-PT: Cor usada quando o estilo da janela ativa é cor sólida.
+  $description:fr-FR: Couleur utilisée lorsque le style de la fenêtre active est « couleur unie ».
+  $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das aktive Fenster auf Einfarbig steht.
+  $description:it-IT: Colore usato quando lo stile della finestra attiva è impostato su colore unico.
+  $description:es-ES: Color que se usa cuando el estilo de la ventana activa es color sólido.
 - activeColor1: "#ff0000"
   $name: Custom Color 1
   $name:pt-PT: Cor personalizada 1
   $name:pt-BR: Cor personalizada 1
   #! $format: colorRgb
+  $name:fr-FR: Couleur personnalisée 1
+  $name:de-DE: Eigene Farbe 1
+  $name:it-IT: Colore personalizzato 1
+  $name:es-ES: Color personalizado 1
 - activeColor2: "#00ff00"
   $name: Custom Color 2
   $name:pt-PT: Cor personalizada 2
   $name:pt-BR: Cor personalizada 2
   #! $format: colorRgb
+  $name:fr-FR: Couleur personnalisée 2
+  $name:de-DE: Eigene Farbe 2
+  $name:it-IT: Colore personalizzato 2
+  $name:es-ES: Color personalizado 2
 - activeColor3: "#0000ff"
   $name: Custom Color 3
   $name:pt-PT: Cor personalizada 3
   $name:pt-BR: Cor personalizada 3
   #! $format: colorRgb
+  $name:fr-FR: Couleur personnalisée 3
+  $name:de-DE: Eigene Farbe 3
+  $name:it-IT: Colore personalizzato 3
+  $name:es-ES: Color personalizado 3
 - inactiveStyle: solid
   $name: Inactive Window Color Style
   $name:pt-PT: Estilo de cor da janela inativa
@@ -279,8 +415,56 @@
   - fire: Fogo
   - candy: Algodão-doce
   $description: Choose a solid color, rainbow gradient, color preset, or custom three-color gradient for inactive windows.
-  $description:pt-PT: Escolhe uma cor sólida, um degradé arco-íris ou um degradé com três cores personalizadas para janelas inativas.
-  $description:pt-BR: Escolha uma cor sólida, um gradiente arco-íris ou um gradiente com três cores personalizadas para janelas inativas.
+  $description:pt-PT: Escolhe uma cor sólida, um degradé arco-íris, uma predefinição de cores ou um degradé com três cores personalizadas para janelas inativas.
+  $description:pt-BR: Escolha uma cor sólida, um gradiente arco-íris, uma predefinição de cores ou um gradiente com três cores personalizadas para janelas inativas.
+  $options:fr-FR:
+  - solid: Couleur unie
+  - rainbow: Dégradé arc-en-ciel
+  - custom: Dégradé personnalisé
+  - sunset: Coucher de soleil
+  - ocean: Océan
+  - aurora: Aurore
+  - neon: Néon
+  - fire: Feu
+  - candy: Bonbon
+  $options:de-DE:
+  - solid: Einfarbig
+  - rainbow: Regenbogen-Farbverlauf
+  - custom: Eigener Farbverlauf
+  - sunset: Sonnenuntergang
+  - ocean: Ozean
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Feuer
+  - candy: Zuckerwatte
+  $options:it-IT:
+  - solid: Colore unico
+  - rainbow: Sfumatura arcobaleno
+  - custom: Sfumatura personalizzata
+  - sunset: Tramonto
+  - ocean: Oceano
+  - aurora: Aurora
+  - neon: Neon
+  - fire: Fuoco
+  - candy: Caramella
+  $options:es-ES:
+  - solid: Color sólido
+  - rainbow: Degradado arcoíris
+  - custom: Degradado personalizado
+  - sunset: Atardecer
+  - ocean: Océano
+  - aurora: Aurora
+  - neon: Neón
+  - fire: Fuego
+  - candy: Algodón de azúcar
+  $name:fr-FR: Style de couleur de la fenêtre inactive
+  $name:de-DE: Farbstil für inaktives Fenster
+  $name:it-IT: Stile colore della finestra inattiva
+  $name:es-ES: Estilo de color de la ventana inactiva
+  $description:fr-FR: Choisissez une couleur unie, un dégradé arc-en-ciel, un préréglage ou un dégradé personnalisé à trois couleurs pour les fenêtres inactives.
+  $description:de-DE: Wähle für inaktive Fenster eine einfarbige Füllung, einen Regenbogen-Farbverlauf, eine Farbvorgabe oder einen eigenen Dreifarbverlauf.
+  $description:it-IT: Scegli un colore unico, una sfumatura arcobaleno, un preset di colori o una sfumatura personalizzata a tre colori per le finestre inattive.
+  $description:es-ES: Elige un color sólido, un degradado arcoíris, un preajuste de color o un degradado personalizado de tres colores para las ventanas inactivas.
 - inactiveBorderColor: "#6e6e6e"
   $description: Color used when the inactive window style is set to solid color.
   $name: Inactive Window Solid Color
@@ -288,21 +472,42 @@
   $name:pt-BR: Cor sólida da janela inativa
   $description:pt-BR: Cor usada na janela inativa quando o estilo estiver definido como cor sólida.
   #! $format: colorRgb
+  $name:fr-FR: Couleur unie de la fenêtre inactive
+  $name:de-DE: Einfarbe für inaktives Fenster
+  $name:it-IT: Colore unico della finestra inattiva
+  $name:es-ES: Color sólido de la ventana inactiva
+  $description:pt-PT: Cor usada quando o estilo da janela inativa é cor sólida.
+  $description:fr-FR: Couleur utilisée lorsque le style de la fenêtre inactive est « couleur unie ».
+  $description:de-DE: Farbe, die verwendet wird, wenn der Stil für das inaktive Fenster auf Einfarbig steht.
+  $description:it-IT: Colore usato quando lo stile della finestra inattiva è impostato su colore unico.
+  $description:es-ES: Color que se usa cuando el estilo de la ventana inactiva es color sólido.
 - inactiveColor1: "#ff0000"
   $name: Inactive Custom Color 1
   $name:pt-PT: Cor personalizada 1 da janela inativa
   $name:pt-BR: Cor personalizada 1 da janela inativa
   #! $format: colorRgb
+  $name:fr-FR: Couleur personnalisée 1 de la fenêtre inactive
+  $name:de-DE: Eigene Farbe 1 (inaktives Fenster)
+  $name:it-IT: Colore personalizzato 1 della finestra inattiva
+  $name:es-ES: Color personalizado 1 de la ventana inactiva
 - inactiveColor2: "#00ff00"
   $name: Inactive Custom Color 2
   $name:pt-PT: Cor personalizada 2 da janela inativa
   $name:pt-BR: Cor personalizada 2 da janela inativa
   #! $format: colorRgb
+  $name:fr-FR: Couleur personnalisée 2 de la fenêtre inactive
+  $name:de-DE: Eigene Farbe 2 (inaktives Fenster)
+  $name:it-IT: Colore personalizzato 2 della finestra inattiva
+  $name:es-ES: Color personalizado 2 de la ventana inactiva
 - inactiveColor3: "#0000ff"
   $name: Inactive Custom Color 3
   $name:pt-PT: Cor personalizada 3 da janela inativa
   $name:pt-BR: Cor personalizada 3 da janela inativa
   #! $format: colorRgb
+  $name:fr-FR: Couleur personnalisée 3 de la fenêtre inactive
+  $name:de-DE: Eigene Farbe 3 (inaktives Fenster)
+  $name:it-IT: Colore personalizzato 3 della finestra inattiva
+  $name:es-ES: Color personalizado 3 de la ventana inactiva
 - activeOpacity: 100
   $name: Active Border Opacity (%)
   $name:pt-PT: Opacidade do contorno ativo (%)
@@ -378,7 +583,22 @@
   $description:de-DE: Rahmen erscheinen sanft, wenn ein Fenster geöffnet wird oder zurückkehrt.
   $description:it-IT: I bordi compaiono gradualmente all'apertura o al ritorno di una finestra.
   $description:es-ES: Los bordes aparecen suavemente cuando una ventana se abre o vuelve.
-- excludedProcesses: [example.exe]
+- skipFullscreen: false
+  $name: Skip Fullscreen Windows
+  $name:pt-PT: Ignorar janelas em ecrã inteiro
+  $name:pt-BR: Ignorar janelas em tela cheia
+  $name:fr-FR: Ignorer les fenêtres en plein écran
+  $name:de-DE: Vollbildfenster überspringen
+  $name:it-IT: Ignora le finestre a schermo intero
+  $name:es-ES: Omitir ventanas a pantalla completa
+  $description: Never draw a border around fullscreen windows such as games or videos, so they are not affected at all.
+  $description:pt-PT: Nunca desenha contorno em janelas em ecrã inteiro, como jogos ou vídeos, para que não sejam afetadas.
+  $description:pt-BR: Nunca desenha borda em janelas em tela cheia, como jogos ou vídeos, para que não sejam afetadas.
+  $description:fr-FR: Ne dessine jamais de contour autour des fenêtres en plein écran, comme les jeux ou les vidéos, pour ne pas les affecter.
+  $description:de-DE: Zeichnet nie einen Rahmen um Vollbildfenster wie Spiele oder Videos, damit diese nicht beeinflusst werden.
+  $description:it-IT: Non disegna mai un bordo attorno alle finestre a schermo intero, come giochi o video, per non influenzarle.
+  $description:es-ES: Nunca dibuja un borde alrededor de las ventanas a pantalla completa, como juegos o vídeos, para no afectarlas.
+- excludedProcesses: [seelen-ui.exe, zebar.exe, komorebi-bar.exe, keyviz.exe]
   $name: Excluded Programs
   $name:pt-PT: Programas excluídos
   $name:pt-BR: Programas excluídos
@@ -386,7 +606,7 @@
   $name:de-DE: Ausgeschlossene Programme
   $name:it-IT: Programmi esclusi
   $name:es-ES: Programas excluidos
-  $description: Executable names, for example notepad.exe, that never receive a border.
+  $description: Executable names, for example notepad.exe, that never receive a border. The defaults are desktop bars and overlays.
   $description:pt-PT: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem contorno.
   $description:pt-BR: Nomes de executáveis, por exemplo notepad.exe, que nunca recebem borda.
   $description:fr-FR: Noms d'exécutables, par exemple notepad.exe, qui n'ont jamais de contour.
@@ -516,6 +736,7 @@ invertible y lista de programas excluidos.
 #include <initguid.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <d2d1_1.h>
@@ -529,6 +750,8 @@ invertible y lista de programas excluidos.
 #include <vector>
 #include <string>
 #include <cstdint>
+#include <optional>
+#include <unordered_map>
 
 #ifndef EVENT_OBJECT_CLOAKED
 #define EVENT_OBJECT_CLOAKED 0x8017
@@ -565,6 +788,7 @@ struct {
     bool animationReverse;
     bool animateInactive;
     bool fadeIn;
+    bool skipFullscreen;
     std::vector<std::wstring> excludedProcesses;
 } g_settings;
 
@@ -582,6 +806,12 @@ ULONGLONG g_lastTick = 0;
 ULONGLONG g_frameTick = 0;
 // Bumped whenever settings are reloaded so cached gradients/draws are rebuilt.
 uint32_t g_settingsGeneration = 1;
+// Scale (monitor DPI / 96) of the overlay being updated or drawn. Sizes in the
+// settings are in device-independent pixels, so they follow the monitor scale.
+float g_dpiScale = 1.0f;
+// Set when the GPU device was lost; the worker then recreates its resources.
+bool g_deviceLost = false;
+ULONGLONG g_lastRecoveryAttempt = 0;
 
 // Describes everything that influences the pixels of one overlay. When the key
 // of a new frame equals the one that was last presented, drawing is skipped.
@@ -592,12 +822,13 @@ struct RenderKey {
     bool active = false;
     int opacity = 0;
     int pulse = 0;
+    int dpi = 0;
     uint32_t generation = 0;
 
     bool operator==(const RenderKey& other) const {
         return width == other.width && height == other.height && angle == other.angle &&
                active == other.active && opacity == other.opacity && pulse == other.pulse &&
-               generation == other.generation;
+               dpi == other.dpi && generation == other.generation;
     }
 };
 
@@ -608,6 +839,7 @@ struct OverlayWindow {
     RECT bounds = {};
     bool hasBounds = false;
     ULONGLONG fadeStart = 0;
+    float dpiScale = 1.0f;
     RenderKey lastKey;
     bool hasLastKey = false;
     ComPtr<IDXGISwapChain1> swapChain;
@@ -615,7 +847,7 @@ struct OverlayWindow {
     ComPtr<IDCompositionVisual> dcompVisual;
 };
 
-[[clang::no_destroy]] std::vector<OverlayWindow> g_overlays;
+[[clang::no_destroy]] std::optional<std::vector<OverlayWindow>> g_overlays;
 
 [[clang::no_destroy]] ComPtr<ID3D11Device> g_d3dDevice;
 [[clang::no_destroy]] ComPtr<IDXGIDevice> g_dxgiDevice;
@@ -637,8 +869,10 @@ struct GradientCache {
 };
 [[clang::no_destroy]] GradientCache g_gradientCache[2];  // [0] inactive, [1] active
 [[clang::no_destroy]] ComPtr<ID2D1BitmapRenderTarget> g_glowTarget;
-UINT g_glowTargetWidth = 0;
+UINT g_glowTargetWidth = 0;  // allocated size (only ever grows)
 UINT g_glowTargetHeight = 0;
+UINT g_glowDirtyWidth = 0;  // region that may hold pixels from earlier frames
+UINT g_glowDirtyHeight = 0;
 [[clang::no_destroy]] ComPtr<ID2D1Effect> g_blurEffect;
 [[clang::no_destroy]] ComPtr<ID2D1Effect> g_pulseEffect;
 
@@ -739,6 +973,49 @@ bool IsFullscreenWindow(HWND hwnd) {
            windowRect.bottom >= monitorInfo.rcMonitor.bottom - tolerance;
 }
 
+// Whether a process is on the user's exclusion list. Looking up the executable
+// name costs a few system calls, so the answer is cached per process for a while
+// (and dropped when the settings change).
+struct ProcessCacheEntry {
+    bool excluded;
+    uint32_t generation;
+    ULONGLONG checkedAt;
+};
+std::unordered_map<DWORD, ProcessCacheEntry> g_processCache;
+
+bool IsProcessExcluded(DWORD pid) {
+    const ULONGLONG now = GetTickCount64();
+    auto it = g_processCache.find(pid);
+    if (it != g_processCache.end() && it->second.generation == g_settingsGeneration &&
+        now - it->second.checkedAt < 30000) {
+        return it->second.excluded;
+    }
+
+    bool excluded = false;
+    if (!g_settings.excludedProcesses.empty()) {
+        HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (hProc) {
+            std::wstring procPath(MAX_PATH, L'\0');
+            DWORD size = MAX_PATH;
+            if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
+                procPath.resize(size);
+                size_t slash = procPath.find_last_of(L"\\/");
+                std::wstring exeName =
+                    slash == std::wstring::npos ? procPath : procPath.substr(slash + 1);
+                CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
+                excluded = std::find(g_settings.excludedProcesses.begin(),
+                                     g_settings.excludedProcesses.end(),
+                                     exeName) != g_settings.excludedProcesses.end();
+            }
+            CloseHandle(hProc);
+        }
+    }
+
+    if (g_processCache.size() > 1024) g_processCache.clear();
+    g_processCache[pid] = {excluded, g_settingsGeneration, now};
+    return excluded;
+}
+
 bool IsWindowIgnored(HWND hwnd) {
     if (!hwnd || hwnd == g_overlayWnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
 
@@ -751,6 +1028,8 @@ bool IsWindowIgnored(HWND hwnd) {
         }
         return fullscreen;
     };
+
+    if (g_settings.skipFullscreen && isFullscreen()) return true;
 
     WINDOWPLACEMENT wp = {sizeof(WINDOWPLACEMENT)};
     if (GetWindowPlacement(hwnd, &wp) && wp.showCmd == SW_SHOWMAXIMIZED && !isFullscreen()) {
@@ -801,41 +1080,16 @@ bool IsWindowIgnored(HWND hwnd) {
     int titleLen = GetWindowTextW(hwnd, title.data(), 256);
     title.resize(titleLen);
 
-    if (title.find(L"komorebi-bar") != std::wstring::npos ||
-        title.find(L"keyviz") != std::wstring::npos ||
-        title.find(L"Picture-in-Picture") != std::wstring::npos) {
+    // Picture-in-picture windows are recognised by their exact title, so that
+    // for example a page whose title merely contains these words keeps its border.
+    if (title == L"Picture-in-Picture" || title == L"Picture in picture") {
         return true;
     }
 
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
-    if (pid != 0) {
-        HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (hProc) {
-            std::wstring procPath(MAX_PATH, L'\0');
-            DWORD size = MAX_PATH;
-            if (QueryFullProcessImageNameW(hProc, 0, procPath.data(), &size)) {
-                procPath.resize(size);
-                if (!g_settings.excludedProcesses.empty()) {
-                    size_t slash = procPath.find_last_of(L"\\/");
-                    std::wstring exeName =
-                        slash == std::wstring::npos ? procPath : procPath.substr(slash + 1);
-                    CharLowerBuffW(exeName.data(), (DWORD)exeName.size());
-                    if (std::find(g_settings.excludedProcesses.begin(),
-                                  g_settings.excludedProcesses.end(),
-                                  exeName) != g_settings.excludedProcesses.end()) {
-                        CloseHandle(hProc);
-                        return true;
-                    }
-                }
-                if (procPath.find(L"seelen-ui") != std::wstring::npos ||
-                    procPath.find(L"zebar") != std::wstring::npos) {
-                    CloseHandle(hProc);
-                    return true;
-                }
-            }
-            CloseHandle(hProc);
-        }
+    if (pid != 0 && IsProcessExcluded(pid)) {
+        return true;
     }
 
     return false;
@@ -847,8 +1101,11 @@ HMODULE g_modInstance = nullptr;
 
 bool IsOverlayWindow(HWND hwnd) { return hwnd && GetPropW(hwnd, g_overlayProperty) != nullptr; }
 
+float GetStrokeExteriorMargin();
+int GetOverlayMargin();
+
 float GetStrokeExteriorMargin() {
-    float width = (float)std::max(0, g_settings.borderWidth);
+    float width = (float)std::max(0, g_settings.borderWidth) * g_dpiScale;
     if (g_settings.lineStyle == L"offset" || g_settings.strokeAlignment == L"inside") {
         return 0.0f;
     }
@@ -858,6 +1115,14 @@ float GetStrokeExteriorMargin() {
         extent *= 1.35f;
     }
     return extent;
+}
+
+// Space around the target window that the overlay needs for the glow and the
+// part of the stroke that lies outside the window outline. Used for both the
+// overlay's size and where the border is drawn, so the two always agree.
+int GetOverlayMargin() {
+    return (int)(g_settings.glowBlur * g_dpiScale * 2.0f) + 2 +
+           (int)ceilf(GetStrokeExteriorMargin());
 }
 
 HRESULT InitDirect2D() {
@@ -1040,6 +1305,16 @@ bool ShouldYieldToAutoHideTaskbar(HWND targetWnd) {
 
 void UpdateOverlayPosition(OverlayWindow& overlay) {
     HWND targetWnd = overlay.targetWnd;
+    {
+        UINT dpiX = 96, dpiY = 96;
+        HMONITOR monitor = MonitorFromWindow(targetWnd, MONITOR_DEFAULTTONEAREST);
+        if (monitor == nullptr ||
+            FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) || dpiX == 0) {
+            dpiX = 96;
+        }
+        overlay.dpiScale = dpiX / 96.0f;
+        g_dpiScale = overlay.dpiScale;
+    }
     if (!IsWindow(targetWnd) || !IsWindowVisible(targetWnd) || IsIconic(targetWnd)) {
         ShowWindow(overlay.overlayWnd, SW_HIDE);
         overlay.hasBounds = false;
@@ -1072,8 +1347,8 @@ void UpdateOverlayPosition(OverlayWindow& overlay) {
         GetWindowRect(targetWnd, &rect);
     }
 
-    int glowMargin = (int)(g_settings.glowBlur * 2.0f) + 2 + (int)ceilf(GetStrokeExteriorMargin());
-    int offset = g_settings.borderOffset;
+    int glowMargin = GetOverlayMargin();
+    int offset = (int)lroundf(g_settings.borderOffset * g_dpiScale);
     int x = rect.left - offset - glowMargin;
     int y = rect.top - offset - glowMargin;
     int w = (rect.right - rect.left) + (offset * 2) + (glowMargin * 2);
@@ -1225,7 +1500,7 @@ HRESULT DrawVariableWidthBorder(ID2D1RenderTarget* renderTarget, ID2D1Brush* bru
 
 HRESULT DrawStyledBorder(ID2D1RenderTarget* renderTarget, ID2D1Brush* brush,
                          const D2D1_ROUNDED_RECT& boundary) {
-    float width = (float)g_settings.borderWidth;
+    float width = (float)g_settings.borderWidth * g_dpiScale;
     if (width <= 0.0f) return S_OK;
 
     if (g_settings.lineStyle == L"variable") {
@@ -1330,24 +1605,41 @@ bool EnsureGradient(bool isActive, GradientCache& cache) {
 // Draws the blurred glow layer into the current target of g_d2dContext.
 void DrawGlowLayer(UINT width, UINT height, ID2D1Brush* brush, const D2D1_ROUNDED_RECT& roundedRect,
                    float pulseFactor) {
-    if (!g_glowTarget || g_glowTargetWidth != width || g_glowTargetHeight != height) {
+    // One target serves every overlay: it is allocated at the largest size seen,
+    // and only the region used by the previous and current frame is cleared.
+    if (!g_glowTarget || g_glowTargetWidth < width || g_glowTargetHeight < height) {
+        UINT newWidth = std::max(width, g_glowTargetWidth);
+        UINT newHeight = std::max(height, g_glowTargetHeight);
         g_glowTarget.Reset();
         if (FAILED(g_d2dContext->CreateCompatibleRenderTarget(
-                D2D1::SizeF((float)width, (float)height), &g_glowTarget)) ||
+                D2D1::SizeF((float)newWidth, (float)newHeight), &g_glowTarget)) ||
             !g_glowTarget) {
+            g_glowTargetWidth = g_glowTargetHeight = 0;
             return;
         }
-        g_glowTargetWidth = width;
-        g_glowTargetHeight = height;
+        g_glowTargetWidth = newWidth;
+        g_glowTargetHeight = newHeight;
+        g_glowDirtyWidth = g_glowDirtyHeight = 0;
     }
 
+    UINT clearWidth = std::max(width, g_glowDirtyWidth);
+    UINT clearHeight = std::max(height, g_glowDirtyHeight);
+    g_glowDirtyWidth = clearWidth;
+    g_glowDirtyHeight = clearHeight;
+
     g_glowTarget->BeginDraw();
+    g_glowTarget->PushAxisAlignedClip(
+        D2D1::RectF(0.0f, 0.0f, (float)clearWidth, (float)clearHeight),
+        D2D1_ANTIALIAS_MODE_ALIASED);
     g_glowTarget->Clear(D2D1::ColorF(0, 0, 0, 0));
+    g_glowTarget->PopAxisAlignedClip();
     HRESULT borderResult = DrawStyledBorder(g_glowTarget.Get(), brush, roundedRect);
     if (FAILED(borderResult)) {
         Wh_Log(L"Failed to draw styled border glow (HRESULT 0x%08X)", (unsigned int)borderResult);
     }
     if (FAILED(g_glowTarget->EndDraw())) return;
+    g_glowDirtyWidth = width;
+    g_glowDirtyHeight = height;
 
     ComPtr<ID2D1Bitmap> borderBmp;
     if (FAILED(g_glowTarget->GetBitmap(&borderBmp)) || !borderBmp) return;
@@ -1359,7 +1651,7 @@ void DrawGlowLayer(UINT width, UINT height, ID2D1Brush* brush, const D2D1_ROUNDE
     }
     g_blurEffect->SetInput(0, borderBmp.Get());
     if (FAILED(g_blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION,
-                                      g_settings.glowBlur / 2.0f))) {
+                                      g_settings.glowBlur * g_dpiScale / 2.0f))) {
         return;
     }
 
@@ -1385,7 +1677,9 @@ void DrawGlowLayer(UINT width, UINT height, ID2D1Brush* brush, const D2D1_ROUNDE
             }
         }
     }
-    g_d2dContext->DrawImage(finalEffect);
+    // Only the part of the shared target that belongs to this overlay is drawn.
+    D2D1_RECT_F crop = D2D1::RectF(0.0f, 0.0f, (float)width, (float)height);
+    g_d2dContext->DrawImage(finalEffect, nullptr, &crop);
 }
 
 // Returns true when a new frame was presented, false when nothing had to be
@@ -1402,6 +1696,7 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     UINT height = rc.bottom - rc.top;
     if (width == 0 || height == 0) return false;
 
+    g_dpiScale = overlay.dpiScale;
     GradientCache& gradient = g_gradientCache[isActive ? 1 : 0];
     if (!EnsureGradient(isActive, gradient)) return false;
 
@@ -1430,6 +1725,7 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     key.active = isActive;
     key.opacity = (int)lroundf(opacity * 255.0f);
     key.pulse = (int)lroundf(pulseFactor * 255.0f);
+    key.dpi = (int)lroundf(g_dpiScale * 100.0f);
     key.generation = g_settingsGeneration;
     if (overlay.hasLastKey && overlay.lastKey == key) return false;
     overlay.hasLastKey = false;
@@ -1469,10 +1765,10 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     brush->SetEndPoint({cx + cosf(rad) * r, cy + sinf(rad) * r});
     brush->SetOpacity(opacity);
 
-    float glowMargin = (g_settings.glowBlur * 2.0f) + 2.0f + GetStrokeExteriorMargin();
+    float glowMargin = (float)GetOverlayMargin();
     D2D1_ROUNDED_RECT roundedRect = D2D1::RoundedRect(
         D2D1::RectF(glowMargin, glowMargin, (float)width - glowMargin, (float)height - glowMargin),
-        (float)g_settings.borderRadius, (float)g_settings.borderRadius);
+        g_settings.borderRadius * g_dpiScale, g_settings.borderRadius * g_dpiScale);
 
     g_d2dContext->BeginDraw();
     g_d2dContext->Clear(D2D1::ColorF(0, 0, 0, 0));
@@ -1485,10 +1781,15 @@ bool RenderFrame(OverlayWindow& overlay, float angle, bool isActive) {
     }
     HRESULT drawResult = g_d2dContext->EndDraw();
     g_d2dContext->SetTarget(nullptr);
+    if (drawResult == (HRESULT)D2DERR_RECREATE_TARGET) g_deviceLost = true;
     if (FAILED(drawResult)) return false;
 
     // The worker timer controls frame pacing; avoid a per-overlay VSync wait.
-    if (FAILED(overlay.swapChain->Present(0, 0))) return false;
+    HRESULT presentResult = overlay.swapChain->Present(0, 0);
+    if (presentResult == DXGI_ERROR_DEVICE_REMOVED || presentResult == DXGI_ERROR_DEVICE_RESET) {
+        g_deviceLost = true;
+    }
+    if (FAILED(presentResult)) return false;
 
     overlay.lastKey = key;
     overlay.hasLastKey = true;
@@ -1508,6 +1809,54 @@ BOOL CALLBACK EnumerateEligibleWindows(HWND hwnd, LPARAM lParam) {
         data->windows->push_back(hwnd);
     }
     return TRUE;
+}
+
+// Releases every DirectX object. The overlay windows must be destroyed first.
+void ReleaseGraphicsResources() {
+    for (auto& cache : g_gradientCache) {
+        cache.stops.Reset();
+        cache.brush.Reset();
+        cache.generation = 0;
+    }
+    g_pulseEffect.Reset();
+    g_blurEffect.Reset();
+    g_glowTarget.Reset();
+    g_glowTargetWidth = 0;
+    g_glowTargetHeight = 0;
+    g_glowDirtyWidth = 0;
+    g_glowDirtyHeight = 0;
+    g_d2dContext.Reset();
+    g_dcompDevice.Reset();
+    g_d2dDevice.Reset();
+    g_dashedStrokeStyle.Reset();
+    g_dottedStrokeStyle.Reset();
+    g_d2dFactory.Reset();
+    g_dxgiFactory.Reset();
+    g_dxgiDevice.Reset();
+    g_d3dDevice.Reset();
+}
+
+void DestroyAllOverlays() {
+    for (auto& overlay : *g_overlays) {
+        DestroyOverlayWindow(overlay);
+    }
+    g_overlays->clear();
+}
+
+// After a driver update, a GPU reset or some sleep/resume cycles the DirectX
+// device is gone and every overlay stops updating. Rebuild everything.
+bool RecoverGraphicsDevice() {
+    Wh_Log(L"Graphics device lost, recreating the overlays");
+    DestroyAllOverlays();
+    ReleaseGraphicsResources();
+    HRESULT hr = InitDirect2D();
+    if (FAILED(hr)) {
+        Wh_Log(L"Failed to recreate Direct2D (HRESULT 0x%08X)", (unsigned int)hr);
+        ReleaseGraphicsResources();
+        return false;
+    }
+    g_deviceLost = false;
+    return true;
 }
 
 // Asks the worker thread (via its message window) to resync the overlays. Several
@@ -1536,9 +1885,18 @@ void RenderAllOverlays() {
     g_lastTick = now;
     g_frameTick = now;
 
+    if (g_deviceLost) {
+        // Retry at most once per second until the GPU is back.
+        if (now - g_lastRecoveryAttempt >= 1000) {
+            g_lastRecoveryAttempt = now;
+            if (RecoverGraphicsDevice()) RequestSync();
+        }
+        return;
+    }
+
     HWND foregroundWnd = GetForegroundWindow();
     bool presented = false;
-    for (auto& overlay : g_overlays) {
+    for (auto& overlay : *g_overlays) {
         if (!g_running) return;
         UpdateOverlayPosition(overlay);
         bool isActive = overlay.targetWnd == foregroundWnd;
@@ -1556,7 +1914,7 @@ void RenderAllOverlays() {
     if (foregroundWnd && now - g_lastForegroundCheck >= 1000) {
         g_lastForegroundCheck = now;
         bool hasOverlay = std::any_of(
-            g_overlays.begin(), g_overlays.end(),
+            g_overlays->begin(), g_overlays->end(),
             [foregroundWnd](const OverlayWindow& o) { return o.targetWnd == foregroundWnd; });
         if (!hasOverlay && !IsWindowIgnored(foregroundWnd)) {
             RequestSync();
@@ -1566,19 +1924,21 @@ void RenderAllOverlays() {
 
 void SyncOverlays() {
     if (!g_running) return;
+    // Without a working graphics device no overlay can be created.
+    if (!g_d3dDevice || !g_dxgiFactory || !g_dcompDevice) return;
 
     std::vector<HWND> eligibleWindows;
     EnumerateWindowsData data = {&eligibleWindows};
     EnumWindows(EnumerateEligibleWindows, reinterpret_cast<LPARAM>(&data));
     if (!g_running) return;
 
-    for (size_t i = 0; i < g_overlays.size();) {
+    for (size_t i = 0; i < g_overlays->size();) {
         if (!g_running) return;
-        HWND targetWnd = g_overlays[i].targetWnd;
+        HWND targetWnd = (*g_overlays)[i].targetWnd;
         if (std::find(eligibleWindows.begin(), eligibleWindows.end(), targetWnd) ==
             eligibleWindows.end()) {
-            DestroyOverlayWindow(g_overlays[i]);
-            g_overlays.erase(g_overlays.begin() + i);
+            DestroyOverlayWindow((*g_overlays)[i]);
+            g_overlays->erase(g_overlays->begin() + i);
         } else {
             ++i;
         }
@@ -1587,9 +1947,9 @@ void SyncOverlays() {
     for (HWND targetWnd : eligibleWindows) {
         if (!g_running) return;
         auto existing = std::find_if(
-            g_overlays.begin(), g_overlays.end(),
+            g_overlays->begin(), g_overlays->end(),
             [targetWnd](const OverlayWindow& overlay) { return overlay.targetWnd == targetWnd; });
-        if (existing != g_overlays.end()) continue;
+        if (existing != g_overlays->end()) continue;
 
         OverlayWindow overlay;
         HRESULT hr = CreateOverlayWindow(targetWnd, overlay);
@@ -1598,7 +1958,7 @@ void SyncOverlays() {
                    (unsigned int)hr);
             continue;
         }
-        g_overlays.push_back(std::move(overlay));
+        g_overlays->push_back(std::move(overlay));
     }
 
     RenderAllOverlays();
@@ -1713,9 +2073,12 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
         return finish(0);
     }
 
+    g_overlays.emplace();
     HRESULT initHr = InitDirect2D();
     if (FAILED(initHr)) {
         Wh_Log(L"Failed to initialize Direct2D (HRESULT 0x%08X)", (unsigned int)initHr);
+        ReleaseGraphicsResources();
+        g_overlays.reset();
         return finish(1);
     }
 
@@ -1759,31 +2122,9 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
         if (hook) UnhookWinEvent(hook);
         hook = nullptr;
     }
-    for (auto& overlay : g_overlays) {
-        DestroyOverlayWindow(overlay);
-    }
-    // Release the overlay list's storage as well, not just its elements.
-    std::vector<OverlayWindow>().swap(g_overlays);
-
-    for (auto& cache : g_gradientCache) {
-        cache.stops.Reset();
-        cache.brush.Reset();
-        cache.generation = 0;
-    }
-    g_pulseEffect.Reset();
-    g_blurEffect.Reset();
-    g_glowTarget.Reset();
-    g_glowTargetWidth = 0;
-    g_glowTargetHeight = 0;
-    g_d2dContext.Reset();
-    g_dcompDevice.Reset();
-    g_d2dDevice.Reset();
-    g_dashedStrokeStyle.Reset();
-    g_dottedStrokeStyle.Reset();
-    g_d2dFactory.Reset();
-    g_dxgiFactory.Reset();
-    g_dxgiDevice.Reset();
-    g_d3dDevice.Reset();
+    DestroyAllOverlays();
+    g_overlays.reset();
+    ReleaseGraphicsResources();
 
     return finish(0);
 }
@@ -1820,6 +2161,7 @@ void LoadSettings() {
     g_settings.animationReverse = Wh_GetIntSetting(L"animationReverse") != 0;
     g_settings.animateInactive = Wh_GetIntSetting(L"animateInactive") != 0;
     g_settings.fadeIn = Wh_GetIntSetting(L"fadeIn") != 0;
+    g_settings.skipFullscreen = Wh_GetIntSetting(L"skipFullscreen") != 0;
     g_settings.excludedProcesses.clear();
     for (int i = 0; i < 256; i++) {
         PCWSTR rawName = Wh_GetStringSetting(L"excludedProcesses[%d]", i);
@@ -1842,6 +2184,8 @@ BOOL WhTool_ModInit() {
     g_lastTick = 0;
     g_frameTick = 0;
     g_lastForegroundCheck = 0;
+    g_deviceLost = false;
+    g_lastRecoveryAttempt = 0;
     g_taskbarAutoHideCheckedAt = 0;
     g_taskbarZonesFrame = ~0ULL;
 
@@ -1884,7 +2228,6 @@ void WhTool_ModUninit() {
     g_workerThread = nullptr;
     g_workerThreadId = 0;
 }
-
 ////////////////////////////////////////////////////////////////////////////////
 // Windhawk tool mod implementation for mods which don't need to inject to other
 // processes or hook other functions. Context:
