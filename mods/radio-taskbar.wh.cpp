@@ -18,7 +18,7 @@
 A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.
 
 ## Preview
-![Screenshot](https://i.imgur.com/eJayZZn.png)
+![Screenshot](https://i.imgur.com/8egYwuX.png)
 
 ## Features
 * **Native Taskbar Integration:** The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.
@@ -649,6 +649,7 @@ struct PanelView {
     Slider slider{ nullptr };
     TextBlock volText{ nullptr };
     winrt::event_token playToken, itemToken, sliderToken;
+    bool light = false;  // theme the acrylic was built for
 };
 [[clang::no_destroy]] std::optional<PanelView> g_panel;
 std::wstring g_panelSig;
@@ -747,15 +748,6 @@ SolidColorBrush MakeBrush(BYTE a, BYTE r, BYTE g, BYTE b) {
     return SolidColorBrush(Color{ a, r, g, b });
 }
 
-SolidColorBrush AccentBrush() {
-    DWORD c = 0;
-    BOOL opaque = FALSE;
-    if (SUCCEEDED(DwmGetColorizationColor(&c, &opaque))) {
-        return MakeBrush(255, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF);
-    }
-    return MakeBrush(255, 0, 120, 212);
-}
-
 void ApplyButtonBrushes(const Button& button, bool light) {
     auto resources = button.Resources();
     auto put = [&](const wchar_t* key, BYTE alpha) {
@@ -850,8 +842,20 @@ Primitives::FlyoutShowOptions PanelShowOptions() {
     return options;
 }
 
-PanelView CreatePanel() {
+Media::AcrylicBrush MakeAcrylic(bool light) {
+    Media::AcrylicBrush brush;
+    brush.BackgroundSource(Media::AcrylicBackgroundSource::HostBackdrop);
+    brush.TintColor(light ? Color{ 255, 243, 243, 243 }
+                          : Color{ 255, 32, 32, 32 });
+    brush.TintOpacity(light ? 0.85 : 0.6);
+    brush.FallbackColor(light ? Color{ 255, 243, 243, 243 }
+                              : Color{ 255, 44, 44, 44 });
+    return brush;
+}
+
+PanelView CreatePanel(bool light) {
     PanelView v;
+    v.light = light;
 
     Grid header;
     header.ColumnDefinitions().Append(ColumnDefinition());
@@ -890,7 +894,7 @@ PanelView CreatePanel() {
     v.list.SelectionMode(ListViewSelectionMode::Single);
     v.list.IsItemClickEnabled(true);
     v.list.MaxHeight(240);
-    v.list.Margin({ -4, 8, -4, 0 });
+    v.list.Margin({ 0, 8, 0, 0 });
     v.itemToken = v.list.ItemClick([](auto&&, auto&& args) {
         if (g_syncing || !g_panel) return;
         uint32_t index = 0;
@@ -899,12 +903,23 @@ PanelView CreatePanel() {
         }
     });
 
-    Border separator;
-    separator.Height(1);
-    separator.Background(MakeBrush(48, 128, 128, 128));
-    separator.Margin({ 0, 8, 0, 8 });
+    // Body (title + list): semi-transparent overlay on top of the acrylic.
+    StackPanel bodyContent;
+    UIElement bodyChildren[] = { header, v.empty, v.list };
+    bodyContent.Children().ReplaceAll(bodyChildren);
 
+    Border body;
+    body.Background(light ? MakeBrush(140, 255, 255, 255)
+                          : MakeBrush(13, 255, 255, 255));
+    body.BorderBrush(MakeBrush(40, 128, 128, 128));
+    body.BorderThickness({ 1, 1, 1, 1 });
+    body.CornerRadius({ 4, 4, 4, 4 });
+    body.Padding({ 8, 8, 8, 8 });
+    body.Child(bodyContent);
+
+    // Footer (volume): directly on the acrylic, no overlay.
     Grid volume;
+    volume.Margin({ 4, 8, 4, 4 });
     ColumnDefinition c0, c2;
     c0.Width({ 1, GridUnitType::Auto });
     c2.Width({ 1, GridUnitType::Auto });
@@ -948,7 +963,7 @@ PanelView CreatePanel() {
 
     StackPanel root;
     root.Width(240);
-    UIElement children[] = { header, v.empty, v.list, separator, volume };
+    UIElement children[] = { body, volume };
     root.Children().ReplaceAll(children);
 
     winrt::Windows::UI::Xaml::Interop::TypeName presenterType{
@@ -958,9 +973,21 @@ PanelView CreatePanel() {
     Style presenterStyle(presenterType);
     presenterStyle.Setters().Append(
         Setter(Control::PaddingProperty(),
-               winrt::box_value(Thickness{ 12, 12, 12, 12 })));
+               winrt::box_value(Thickness{ 4, 4, 4, 4 })));
     presenterStyle.Setters().Append(
         Setter(FrameworkElement::MinWidthProperty(), winrt::box_value(240.0)));
+    presenterStyle.Setters().Append(
+        Setter(Control::CornerRadiusProperty(),
+               winrt::box_value(CornerRadius{ 8, 8, 8, 8 })));
+    presenterStyle.Setters().Append(
+        Setter(Control::BackgroundProperty(),
+               winrt::box_value(MakeAcrylic(light))));
+    presenterStyle.Setters().Append(
+        Setter(Control::BorderBrushProperty(),
+               winrt::box_value(MakeBrush(60, 128, 128, 128))));
+    presenterStyle.Setters().Append(
+        Setter(Control::BorderThicknessProperty(),
+               winrt::box_value(Thickness{ 1, 1, 1, 1 })));
 
     v.flyout = Flyout();
     v.flyout.Content(root);
@@ -994,7 +1021,6 @@ void UpdatePanel() {
                                     : Visibility::Visible);
         v.list.Visibility(p->count ? Visibility::Visible
                                    : Visibility::Collapsed);
-        auto accent = AccentBrush();
         for (UINT32 i = 0; i < p->count; i++) {
             bool current = (INT32)i == p->current;
             Grid row;
@@ -1007,10 +1033,10 @@ void UpdatePanel() {
             text.TextTrimming(TextTrimming::CharacterEllipsis);
             Grid::SetColumn(text, 0);
 
+            // Monochrome icon: it inherits the theme's text color.
             FontIcon mark;
             mark.FontFamily(Media::FontFamily(kIconFont));
             mark.FontSize(15);
-            mark.Foreground(accent);
             mark.VerticalAlignment(VerticalAlignment::Center);
             mark.Glyph(current ? (p->playing ? kGlyphVolume : kGlyphCheck)
                                : L"");
@@ -1040,7 +1066,15 @@ void TogglePanel() {
             g_panel->flyout.Hide();
             return;
         }
-        if (!g_panel) g_panel = CreatePanel();
+        bool light = g_root.ActualTheme() == ElementTheme::Light;
+        // The acrylic is built for one theme: rebuild when the theme changed.
+        if (g_panel && g_panel->light != light) {
+            g_panel->playBtn.Click(g_panel->playToken);
+            g_panel->list.ItemClick(g_panel->itemToken);
+            g_panel->slider.ValueChanged(g_panel->sliderToken);
+            g_panel.reset();
+        }
+        if (!g_panel) g_panel = CreatePanel(light);
         g_panelSig.clear();
         UpdatePanel();
         g_panel->flyout.ShowAt(g_root, PanelShowOptions());
