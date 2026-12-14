@@ -6,11 +6,17 @@
 // @author          neel0012-r
 // @github          https://github.com/neel0012-r
 // @homepage        https://github.com/neel0012-r/NotifyEnhanced
+// @license         GPL-3.0
 // @include         explorer.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
 // @compilerOptions -ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -luser32 -lgdi32 -lwindowscodecs -luuid
 // ==/WindhawkMod==
+
+// The localized banner title list comes from "Notifications placement" by m417z (GPL-3.0).
+// QuietHoursActive, BannerAllowed, IsAppAudioAllowed, IsShellProcessWait, and the
+// CreateFileW banner-sound muting hook are adapted from "Compact Notifications" by Wheatlay (GPL-3.0),
+// so this mod is licensed under GPL-3.0 as well.
 
 // ==WindhawkModReadme==
 /*
@@ -61,6 +67,7 @@ Notification Center (Win+N) keeps working as usual.
 - Right-click, or the close button shown on hover, always dismisses.
 - Auto-hide pauses while the cursor is over the notification.
 - Optionally shows on whichever monitor currently has the cursor.
+- Optional compact single-line pill when full-screen apps or games are active.
 
 **Sound**
 - Keep the Windows default sound, mute notifications, or play your own file
@@ -140,6 +147,9 @@ Notification Center (Win+N) keeps working as usual.
 - followCursorMonitor: false
   $name: Follow cursor across monitors
   $description: Shows the notification on the monitor that currently has your cursor instead of the primary monitor.
+- showInFullscreen: false
+  $name: Compact notifications in full-screen
+  $description: Shows notifications as a slim single-line island over full-screen apps and games instead of hiding them during full-screen (manual Do Not Disturb is still respected).
 - widthDip: 380
   $name: Width (px)
   $description: Width of the expanded notification. Scales automatically with display DPI.
@@ -331,6 +341,7 @@ struct ModSettings {
     Rgba accentColor{0x2B, 0xE4, 0xEA, 0xFF};
     bool followCursorMonitor = false;
     bool pauseOnHover = true;
+    bool showInFullscreen = false;
 };
 
 TargetProcess g_target = TargetProcess::Other;
@@ -339,6 +350,7 @@ ModSettings g_settings;
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_hideDefaultBanner{true};
 std::atomic<int> g_shellSoundMode{0};
+std::atomic<bool> g_showInFullscreen{false};
 
 bool ParseHexColor(PCWSTR str, Rgba& out) {
     if (!str || !str[0]) return false;
@@ -443,6 +455,7 @@ void LoadSettings() {
     s.ambientMode = Wh_GetIntSetting(L"ambientMode") != 0;
     s.followCursorMonitor = Wh_GetIntSetting(L"followCursorMonitor") != 0;
     s.pauseOnHover = Wh_GetIntSetting(L"pauseOnHover") != 0;
+    s.showInFullscreen = Wh_GetIntSetting(L"showInFullscreen") != 0;
 
     auto tintStr = WindhawkUtils::StringSetting::make(L"customTintColor");
     std::wstring trimmedTint = TrimOuterQuotesAndSpace(tintStr.get());
@@ -453,6 +466,7 @@ void LoadSettings() {
 
     g_hideDefaultBanner.store(s.hideDefaultBanner);
     g_shellSoundMode.store(static_cast<int>(s.soundMode));
+    g_showInFullscreen.store(s.showInFullscreen);
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(s);
@@ -613,15 +627,112 @@ DWORD FindBannerProcessPid() {
     return fp.pid;
 }
 
+constexpr wchar_t kNotchWndClass[] = L"NotifyEnhancedNotchWnd";
+
+bool QuietHoursActive() {
+    using QueryWnf_t = LONG(NTAPI*)(const ULONGLONG*, const void*, const void*,
+                                    ULONG*, void*, ULONG*);
+    static QueryWnf_t queryWnf = reinterpret_cast<QueryWnf_t>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryWnfStateData"));
+    if (!queryWnf) return false;
+    constexpr ULONGLONG kQuietHoursState = 0x0D83063EA3BF1C75ULL;
+    ULONG changeStamp = 0;
+    ULONG profile = 0;
+    ULONG size = sizeof(profile);
+    return queryWnf(&kQuietHoursState, nullptr, nullptr, &changeStamp, &profile,
+                    &size) >= 0 &&
+           size == sizeof(profile) && profile != 0;
+}
+
+bool IsWindowFullscreenOnMonitor(HWND hWnd) {
+    if (!hWnd || hWnd == GetShellWindow() || hWnd == GetDesktopWindow() ||
+        !IsWindowVisible(hWnd) || IsIconic(hWnd)) {
+        return false;
+    }
+    BOOL cloaked = FALSE;
+    if (SUCCEEDED(DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked) {
+        return false;
+    }
+    LONG_PTR exStyle = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
+    if ((exStyle & (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) != 0) {
+        return false;
+    }
+    WCHAR cls[40]{};
+    if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) &&
+        (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
+         wcscmp(cls, L"Shell_TrayWnd") == 0 ||
+         wcscmp(cls, L"SecondaryTrayWnd") == 0 ||
+         wcscmp(cls, kNotchWndClass) == 0)) {
+        return false;
+    }
+    RECT rc{};
+    if (!GetWindowRect(hWnd, &rc)) return false;
+    if ((rc.right - rc.left) < 300 || (rc.bottom - rc.top) < 200) {
+        return false;
+    }
+    HMONITOR mon = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONULL);
+    if (!mon) return false;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(mon, &mi)) return false;
+    if (rc.left > mi.rcMonitor.left + 2 || rc.top > mi.rcMonitor.top + 2 ||
+        rc.right < mi.rcMonitor.right - 2 ||
+        rc.bottom < mi.rcMonitor.bottom - 2) {
+        return false;
+    }
+
+    // With auto-hide taskbar enabled, normal maximized windows cover the full
+    // monitor rect. Reject standard desktop maximized windows (caption +
+    // zoomed, or DWM invisible border overhang beyond monitor bounds).
+    DWORD style = static_cast<DWORD>(GetWindowLongW(hWnd, GWL_STYLE));
+    bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
+    bool frameOverhang = (rc.left < mi.rcMonitor.left - 2 &&
+                          rc.top < mi.rcMonitor.top - 2 &&
+                          rc.right > mi.rcMonitor.right + 2 &&
+                          rc.bottom > mi.rcMonitor.bottom + 2);
+    if (frameOverhang || (hasCaption && IsZoomed(hWnd))) {
+        return false;
+    }
+    return true;
+}
+
+bool IsFullscreenActive(QUERY_USER_NOTIFICATION_STATE* outState = nullptr) {
+    QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
+    if (SUCCEEDED(SHQueryUserNotificationState(&state))) {
+        if (outState) *outState = state;
+        if (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN ||
+            state == QUNS_PRESENTATION_MODE) {
+            return true;
+        }
+    }
+    return IsWindowFullscreenOnMonitor(GetForegroundWindow());
+}
+
 // ===========================================================================
 // PART 1: ShellExperienceHost.exe — Complete Toast Banner Suppression
 // ===========================================================================
 
 namespace ShellToastSuppressor {
 
-constexpr wchar_t kNotchWndClass[] = L"NotifyEnhancedNotchWnd";
 std::mutex g_toastWndsMutex;
 std::vector<HWND> g_toastWnds;
+
+bool ShouldHideBannerNow() {
+    if (!g_hideDefaultBanner.load()) return false;
+    QUERY_USER_NOTIFICATION_STATE st = QUNS_ACCEPTS_NOTIFICATIONS;
+    bool fullscreen = IsFullscreenActive(&st);
+    if (st == QUNS_NOT_PRESENT || st == QUNS_PRESENTATION_MODE) {
+        return false;
+    }
+    if (QuietHoursActive()) {
+        return g_showInFullscreen.load() && fullscreen;
+    }
+    if (fullscreen && !g_showInFullscreen.load()) {
+        return false;
+    }
+    return true;
+}
 
 bool IsTrackedOrToastWindow(HWND hWnd) {
     if (!hWnd || !IsCoreWindowClass(hWnd)) return false;
@@ -710,7 +821,7 @@ void SuppressToastWindowNow(HWND hWnd) {
 }
 
 void RefreshTrackedToasts(bool forceUncloak = false) {
-    bool hide = !forceUncloak && g_hideDefaultBanner.load();
+    bool hide = !forceUncloak && ShouldHideBannerNow();
     std::vector<HWND> wnds;
     {
         std::lock_guard<std::mutex> lock(g_toastWndsMutex);
@@ -738,7 +849,7 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hWnd,
                                           DWORD dwAttribute,
                                           LPCVOID pvAttribute,
                                           DWORD cbAttribute) {
-    if (dwAttribute == DWMWA_CLOAK && g_hideDefaultBanner.load() &&
+    if (dwAttribute == DWMWA_CLOAK && ShouldHideBannerNow() &&
         IsTrackedOrToastWindow(hWnd)) {
         BOOL cloak = TRUE;
         return DwmSetWindowAttribute_Original(hWnd, dwAttribute, &cloak,
@@ -761,7 +872,7 @@ void OnCreatedCoreWindow(HWND hWnd, LPCWSTR lpClassName, LPCWSTR lpWindowName) {
                 g_toastWnds.push_back(hWnd);
             }
         }
-        if (g_hideDefaultBanner.load()) {
+        if (ShouldHideBannerNow()) {
             SuppressToastWindowNow(hWnd);
         }
     }
@@ -782,7 +893,7 @@ HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
                                     DWORD dwBand) {
     bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
                       ~static_cast<ULONG_PTR>(0xffff)) != 0;
-    if (g_hideDefaultBanner.load() && textClass &&
+    if (ShouldHideBannerNow() && textClass &&
         _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
         IsToastWindowTitle(lpWindowName)) {
         dwStyle &= ~WS_VISIBLE;
@@ -812,7 +923,7 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
                                       DWORD dwTypeFlags) {
     bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
                       ~static_cast<ULONG_PTR>(0xffff)) != 0;
-    if (g_hideDefaultBanner.load() && textClass &&
+    if (ShouldHideBannerNow() && textClass &&
         _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
         IsToastWindowTitle(lpWindowName)) {
         dwStyle &= ~WS_VISIBLE;
@@ -833,7 +944,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
-    if (g_hideDefaultBanner.load() && IsTrackedOrToastWindow(hWnd)) {
+    if (ShouldHideBannerNow() && IsTrackedOrToastWindow(hWnd)) {
         ApplyCloak(hWnd, true);
         X = -32000;
         Y = -32000;
@@ -844,7 +955,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
 }
 
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    if (g_hideDefaultBanner.load() && nCmdShow != SW_HIDE &&
+    if (ShouldHideBannerNow() && nCmdShow != SW_HIDE &&
         IsTrackedOrToastWindow(hWnd)) {
         ApplyCloak(hWnd, true);
         nCmdShow = SW_HIDE;
@@ -859,7 +970,7 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 
 BOOL WINAPI SetWindowTextW_Hook(HWND hWnd, LPCWSTR lpString) {
     BOOL res = SetWindowTextW_Original(hWnd, lpString);
-    if (res && g_hideDefaultBanner.load() && IsToastWindowTitle(lpString) &&
+    if (res && ShouldHideBannerNow() && IsToastWindowTitle(lpString) &&
         IsCoreWindowClass(hWnd)) {
         {
             std::lock_guard<std::mutex> lock(g_toastWndsMutex);
@@ -888,7 +999,9 @@ HANDLE WINAPI CreateFileW_Hook(LPCWSTR lpFileName,
         return (n > 0 && n < ARRAYSIZE(dir)) ? (std::wstring(dir) + L"\\Media\\")
                                             : std::wstring{};
     }();
-    if (lpFileName && !mediaDir.empty() && g_shellSoundMode.load() != 0) {
+    if (lpFileName && !mediaDir.empty() && g_shellSoundMode.load() != 0 &&
+        (!QuietHoursActive() ||
+         (g_showInFullscreen.load() && IsFullscreenActive()))) {
         size_t len = wcslen(lpFileName);
         if (len > mediaDir.size() + 4 &&
             _wcsnicmp(lpFileName, mediaDir.c_str(), mediaDir.size()) == 0) {
@@ -915,7 +1028,7 @@ void TrackExistingToastWindows() {
             GetWindowThreadProcessId(hWnd, &pid);
             if (pid == static_cast<DWORD>(lParam) &&
                 IsTrackedOrToastWindow(hWnd)) {
-                if (g_hideDefaultBanner.load()) {
+                if (ShouldHideBannerNow()) {
                     SuppressToastWindowNow(hWnd);
                 }
             }
@@ -975,7 +1088,6 @@ namespace NotifyIsland {
 constexpr UINT WM_APP_NOTIFY = WM_APP + 101;
 constexpr UINT WM_APP_ANIM_DONE = WM_APP + 102;
 constexpr UINT WM_APP_SETTINGS = WM_APP + 103;
-constexpr UINT WM_APP_REFRESH_HOOK = WM_APP + 104;
 
 constexpr UINT_PTR TIMER_EXPIRE = 1;
 constexpr UINT_PTR TIMER_SETTLE_FALLBACK = 2;
@@ -996,6 +1108,7 @@ struct NotificationItem {
     int iconH = 0;
     bool silentAudio = false;
     bool loopingAudio = false;
+    bool minimalFullscreen = false;
 };
 
 void PlayCustomSoundForItem(const NotificationItem& item);
@@ -1025,29 +1138,8 @@ DWORD ReadUserDword(const wchar_t* subkey,
     return defaultVal;
 }
 
-bool QuietHoursActive() {
-    using QueryWnf_t = LONG(NTAPI*)(const ULONGLONG*, const void*, const void*,
-                                    ULONG*, void*, ULONG*);
-    static QueryWnf_t queryWnf = reinterpret_cast<QueryWnf_t>(
-        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryWnfStateData"));
-    if (!queryWnf) return false;
-    constexpr ULONGLONG kQuietHoursState = 0x0D83063EA3BF1C75ULL;
-    ULONG changeStamp = 0;
-    ULONG profile = 0;
-    ULONG size = sizeof(profile);
-    return queryWnf(&kQuietHoursState, nullptr, nullptr, &changeStamp, &profile,
-                    &size) >= 0 &&
-           size == sizeof(profile) && profile != 0;
-}
-
-bool BannerAllowed(const std::wstring& aumid) {
-    QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
-    if (SUCCEEDED(SHQueryUserNotificationState(&state)) &&
-        state != QUNS_ACCEPTS_NOTIFICATIONS && state != QUNS_APP) {
-        return false;
-    }
-    if (QuietHoursActive()) return false;
-
+bool BannerAllowed(const std::wstring& aumid, bool* outFullscreen = nullptr) {
+    if (outFullscreen) *outFullscreen = false;
     constexpr wchar_t kNotifSettings[] =
         L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\"
         L"Settings";
@@ -1064,6 +1156,16 @@ bool BannerAllowed(const std::wstring& aumid) {
             !ReadUserDword(appSubkey.c_str(), L"ShowBanner", 1)) {
             return false;
         }
+    }
+
+    QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
+    bool fullscreen = IsFullscreenActive(&state);
+    if (outFullscreen) *outFullscreen = fullscreen;
+    if (state == QUNS_NOT_PRESENT || state == QUNS_PRESENTATION_MODE) {
+        return false;
+    }
+    if (QuietHoursActive() || fullscreen) {
+        return g_showInFullscreen.load() && fullscreen;
     }
     return true;
 }
@@ -1398,10 +1500,17 @@ std::wstring FriendlyNameFromAumid(const std::wstring& aumid) {
 bool IsSafeProtocolUri(const std::wstring& raw, UINT* outScheme = nullptr) {
     if (raw.empty()) return false;
     PARSEDURLW pu{sizeof(pu)};
-    if (FAILED(ParseURLW(raw.c_str(), &pu))) return false;
-    if (pu.cchProtocol <= 1 || pu.nScheme == URL_SCHEME_INVALID ||
-        pu.nScheme == URL_SCHEME_FILE) {
+    if (FAILED(ParseURLW(raw.c_str(), &pu)) || pu.cchProtocol <= 1) {
         return false;
+    }
+    switch (pu.nScheme) {
+        case URL_SCHEME_HTTP:
+        case URL_SCHEME_HTTPS:
+        case URL_SCHEME_MAILTO:
+        case URL_SCHEME_UNKNOWN:
+            break;
+        default:
+            return false;
     }
     if (outScheme) *outScheme = pu.nScheme;
     return true;
@@ -1778,7 +1887,8 @@ std::vector<NotificationItem> QueryNewToasts(
                 reinterpret_cast<const char*>(sql.column_text(stmt, 3));
 
             std::wstring aumid = Utf8ToWide(primaryIdRaw);
-            if (!BannerAllowed(aumid)) {
+            bool wasFullscreen = false;
+            if (!BannerAllowed(aumid, &wasFullscreen)) {
                 continue;
             }
             std::wstring xml = Utf8ToWide(payloadRaw);
@@ -1826,10 +1936,11 @@ std::vector<NotificationItem> QueryNewToasts(
             item.activationType = std::move(activationType);
             item.silentAudio = silentAudio;
             item.loopingAudio = loopingAudio;
+            item.minimalFullscreen = wasFullscreen;
             if (!lines.empty()) {
                 item.title = std::move(lines[0]);
                 for (size_t i = 1; i < lines.size(); i++) {
-                    if (!item.body.empty()) item.body += L" · ";
+                    if (!item.body.empty()) item.body += L" \u00B7 ";
                     item.body += lines[i];
                 }
             } else {
@@ -1848,6 +1959,7 @@ std::vector<NotificationItem> QueryNewToasts(
 }
 
 DWORD WINAPI WatcherThreadProc(LPVOID) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (!IsShellProcessWait()) return 0;
 
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -1869,6 +1981,7 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     }
 
     std::wstring dbPathW = std::wstring(localAppData) + L"\\wpndatabase.db";
+    std::wstring walPathW = dbPathW + L"-wal";
     std::string dbPathUtf8 = WideToUtf8(dbPathW);
 
     int64_t lastOrder = 0;
@@ -1880,6 +1993,27 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     Wh_Log(L"Notify Enhanced watcher started (order=%lld, id=%lld)",
            static_cast<long long>(lastOrder), static_cast<long long>(lastId));
 
+    struct FileMeta {
+        ULONGLONG writeTime = 0;
+        ULONGLONG fileSize = 0;
+    };
+    auto readMeta = [](const std::wstring& path) -> FileMeta {
+        WIN32_FILE_ATTRIBUTE_DATA fad{};
+        if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &fad)) {
+            return {};
+        }
+        FileMeta m;
+        m.writeTime =
+            (static_cast<ULONGLONG>(fad.ftLastWriteTime.dwHighDateTime) << 32) |
+            fad.ftLastWriteTime.dwLowDateTime;
+        m.fileSize = (static_cast<ULONGLONG>(fad.nFileSizeHigh) << 32) |
+                     fad.nFileSizeLow;
+        return m;
+    };
+    FileMeta lastDbMeta = readMeta(dbPathW);
+    FileMeta lastWalMeta = readMeta(walPathW);
+    ULONGLONG lastQueryTick = GetTickCount64();
+
     HANDLE dirChange = FindFirstChangeNotificationW(
         localAppData, FALSE,
         FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
@@ -1888,19 +2022,39 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     HANDLE handles[3] = {g_stopEvent, g_wakeEvent, dirChange};
     DWORD handleCount = dirChange ? 3 : 2;
     while (!g_unloading.load()) {
-        DWORD wait = WaitForMultipleObjects(handleCount, handles, FALSE, 3000);
+        DWORD wait = WaitForMultipleObjects(handleCount, handles, FALSE, 120);
         if (wait == WAIT_OBJECT_0 || g_unloading.load()) {
             break;
         }
+        bool shouldQuery = false;
         if (dirChange && wait == WAIT_OBJECT_0 + 2) {
-            // Drain coalesced directory change events before reading WAL.
             while (FindNextChangeNotification(dirChange) &&
                    WaitForSingleObject(dirChange, 0) == WAIT_OBJECT_0) {
             }
-            if (WaitForSingleObject(g_stopEvent, 35) == WAIT_OBJECT_0) break;
+            if (WaitForSingleObject(g_stopEvent, 25) == WAIT_OBJECT_0) break;
+            shouldQuery = true;
         } else if (wait == WAIT_OBJECT_0 + 1) {
-            if (WaitForSingleObject(g_stopEvent, 30) == WAIT_OBJECT_0) break;
+            if (WaitForSingleObject(g_stopEvent, 25) == WAIT_OBJECT_0) break;
+            shouldQuery = true;
+        } else {
+            FileMeta curDb = readMeta(dbPathW);
+            FileMeta curWal = readMeta(walPathW);
+            if (curDb.writeTime != lastDbMeta.writeTime ||
+                curDb.fileSize != lastDbMeta.fileSize ||
+                curWal.writeTime != lastWalMeta.writeTime ||
+                curWal.fileSize != lastWalMeta.fileSize) {
+                lastDbMeta = curDb;
+                lastWalMeta = curWal;
+                shouldQuery = true;
+            } else if (GetTickCount64() - lastQueryTick >= 3000) {
+                shouldQuery = true;
+            }
         }
+        if (!shouldQuery) continue;
+
+        lastQueryTick = GetTickCount64();
+        lastDbMeta = readMeta(dbPathW);
+        lastWalMeta = readMeta(walPathW);
 
         auto items = QueryNewToasts(sql, dbPathUtf8, lastOrder, lastId,
                                     appNameCache, iconCache);
@@ -2005,7 +2159,9 @@ struct NotchRenderer {
     winrt::com_ptr<IDWriteTextFormat> titleFmt;
     winrt::com_ptr<IDWriteTextFormat> subFmt;
     winrt::com_ptr<IDWriteTextFormat> iconFmt;
+    winrt::com_ptr<IDWriteTextFormat> slimIconFmt;
     winrt::com_ptr<IDWriteTextFormat> closeFmt;
+    winrt::com_ptr<IDWriteTextFormat> slimCloseFmt;
 
     wuc::Compositor compositor{nullptr};
     wuc::CompositionGraphicsDevice graphics{nullptr};
@@ -2059,6 +2215,14 @@ struct NotchRenderer {
     float curPillW = 0.0f;
     float curPillH = 0.0f;
     float curIconSizePx = 0.0f;
+    float curIconDip = 40.0f;
+    float curCloseDip = 22.0f;
+    float curCardWDip = 380.0f;
+    float curCardHDip = 60.0f;
+    float curIconPadPx = 12.0f;
+    float curTextLeftPx = 64.0f;
+    float curCloseRightPx = 30.0f;
+    bool curMinimal = false;
     bool curFloating = false;
 
     NotificationItem currentItem;
@@ -2211,11 +2375,31 @@ struct NotchRenderer {
 
         dwrite->CreateTextFormat(
             L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 11.5f,
+            L"en-US", slimIconFmt.put());
+        if (slimIconFmt) {
+            slimIconFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            slimIconFmt->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        }
+
+        dwrite->CreateTextFormat(
+            L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
             DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 10.0f,
             L"en-US", closeFmt.put());
         if (closeFmt) {
             closeFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
             closeFmt->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+        }
+
+        dwrite->CreateTextFormat(
+            L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, 8.5f,
+            L"en-US", slimCloseFmt.put());
+        if (slimCloseFmt) {
+            slimCloseFmt->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            slimCloseFmt->SetParagraphAlignment(
+                DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         }
 
         compositor = wuc::Compositor();
@@ -2396,24 +2580,40 @@ struct NotchRenderer {
         UINT dpi = dpiX ? dpiX : 96;
         scale = static_cast<float>(dpi) / 96.0f;
 
-        curFloating = (s.notchShape == NotchShape::Floating);
-        curShPx =
-            curFloating ? 0.0f : static_cast<float>(s.shoulderDip) * scale;
-        curTopY =
-            curFloating ? static_cast<float>(s.topOffsetDip) * scale : 0.0f;
+        curMinimal = s.showInFullscreen &&
+                     (currentItem.minimalFullscreen || IsFullscreenActive());
+        curCardWDip = curMinimal ? std::min(static_cast<float>(s.widthDip), 340.0f)
+                                 : static_cast<float>(s.widthDip);
+        curCardHDip = curMinimal ? 34.0f : static_cast<float>(s.heightDip);
+        curIconDip = curMinimal ? 22.0f : 40.0f;
+        curCloseDip = curMinimal ? 18.0f : 22.0f;
+        curIconPadPx = (curMinimal ? 7.0f : 12.0f) * scale;
+        curTextLeftPx = (curMinimal ? 36.0f : 64.0f) * scale;
+        curCloseRightPx = (curMinimal ? 25.0f : 30.0f) * scale;
 
-        float bodyW = static_cast<float>(s.widthDip) * scale;
+        curFloating = (s.notchShape == NotchShape::Floating);
+        float shDip = curMinimal ? std::min(static_cast<float>(s.shoulderDip), 10.0f)
+                                 : static_cast<float>(s.shoulderDip);
+        curShPx = curFloating ? 0.0f : shDip * scale;
+        curTopY =
+            curFloating
+                ? (curMinimal ? std::min(static_cast<float>(s.topOffsetDip), 8.0f)
+                              : static_cast<float>(s.topOffsetDip)) *
+                      scale
+                : 0.0f;
+
+        float bodyW = curCardWDip * scale;
         curTotalW = bodyW + 2.0f * curShPx;
-        curTotalH = static_cast<float>(s.heightDip) * scale;
-        curRadiusPx = std::min(static_cast<float>(s.cornerRadiusDip),
-                               static_cast<float>(s.heightDip) * 0.5f) *
-                      scale;
+        curTotalH = curCardHDip * scale;
+        curRadiusPx =
+            std::min(static_cast<float>(s.cornerRadiusDip), curCardHDip * 0.5f) *
+            scale;
 
         float pillBodyDip =
-            std::min(static_cast<float>(s.heightDip), 52.0f);
+            curMinimal ? 34.0f : std::min(static_cast<float>(s.heightDip), 52.0f);
         curPillW = pillBodyDip * scale + 2.0f * curShPx;
-        curPillH = std::min(curTotalH, 52.0f * scale);
-        curIconSizePx = std::round(40.0f * scale);
+        curPillH = std::min(curTotalH, pillBodyDip * scale);
+        curIconSizePx = std::round(curIconDip * scale);
 
         curMarginX = std::round(8.0f * scale);
         float extraBottom = std::round(10.0f * scale);
@@ -2506,8 +2706,8 @@ struct NotchRenderer {
 
         // Combined horizontal pill wash + subtle all-direction circular halo
         // centered around the icon (anchored at x=0.22, y=0.50).
-        float ambW = std::max(300.0f, static_cast<float>(s.widthDip) * 0.88f);
-        float ambH = std::max(140.0f, static_cast<float>(s.heightDip) * 2.4f);
+        float ambW = std::max(260.0f, curCardWDip * 0.88f);
+        float ambH = std::max(110.0f, curCardHDip * 2.4f);
         int pxW = std::max(1, static_cast<int>(std::round(ambW * scale)));
         int pxH = std::max(1, static_cast<int>(std::round(ambH * scale)));
 
@@ -2568,8 +2768,8 @@ struct NotchRenderer {
         // 2. Subtle equal 360-degree halo right around the icon center
         float haloR = std::min(ambW * 0.21f, ambH * 0.48f);
         paintRadial(ambW * 0.22f, ambH * 0.50f, haloR, haloR,
-                    activeTheme.isLight ? 0.15f : 0.22f,
-                    activeTheme.isLight ? 0.05f : 0.08f);
+                    activeTheme.isLight ? 0.16f : 0.24f,
+                    activeTheme.isLight ? 0.05f : 0.09f);
         surfInterop->EndDraw();
     }
 
@@ -2595,13 +2795,17 @@ struct NotchRenderer {
         winrt::com_ptr<ID2D1SolidColorBrush> brush;
         ctx->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), brush.put());
 
-        D2D1_RECT_F tileRect{0.0f, 0.0f, 40.0f, 40.0f};
+        D2D1_RECT_F tileRect{0.0f, 0.0f, curIconDip, curIconDip};
         Rgba tileBg = GetSettingsCopy().ambientMode ? currentAmbientColor
                                                     : activeTheme.accent;
         tileBg.a = activeTheme.isLight ? 0x42 : 0x36;
         brush->SetColor(ToD2DColor(tileBg));
-        ctx->FillRoundedRectangle(D2D1::RoundedRect(tileRect, 12.0f, 12.0f),
+        float tileR = curIconDip * 0.30f;
+        ctx->FillRoundedRectangle(D2D1::RoundedRect(tileRect, tileR, tileR),
                                   brush.get());
+
+        IDWriteTextFormat* activeIconFmt =
+            (curMinimal && slimIconFmt) ? slimIconFmt.get() : iconFmt.get();
 
         if (!item.iconPixels.empty() && item.iconW > 0 && item.iconH > 0) {
             D2D1_BITMAP_PROPERTIES1 props = D2D1::BitmapProperties1(
@@ -2615,11 +2819,13 @@ struct NotchRenderer {
                     item.iconPixels.data(),
                     static_cast<UINT32>(item.iconW * 4), props, bmp.put())) &&
                 bmp) {
-                D2D1_RECT_F iconRect{7.0f, 7.0f, 33.0f, 33.0f};
+                float pad = curIconDip * 0.175f;
+                D2D1_RECT_F iconRect{pad, pad, curIconDip - pad,
+                                     curIconDip - pad};
                 ctx->DrawBitmap(bmp.get(), iconRect, 1.0f,
                                 D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC);
             }
-        } else if (iconFmt) {
+        } else if (activeIconFmt) {
             Rgba glyphCol = activeTheme.accent;
             if (activeTheme.isLight) {
                 // Darken bright cyan slightly on light mode for crisp contrast.
@@ -2629,16 +2835,18 @@ struct NotchRenderer {
             }
             brush->SetColor(ToD2DColor(glyphCol));
             const wchar_t bellGlyph[] = L"\uEA8F";
-            ctx->DrawTextW(bellGlyph, 1, iconFmt.get(), tileRect, brush.get());
+            ctx->DrawTextW(bellGlyph, 1, activeIconFmt, tileRect, brush.get());
         }
 
         surfInterop->EndDraw();
     }
 
     void DrawTextLayer(const NotificationItem& item, const ModSettings& s) {
-        float bodyW = static_cast<float>(s.widthDip);
-        float hDip = static_cast<float>(s.heightDip);
-        float textAreaDipW = std::max(40.0f, bodyW - 88.0f);
+        (void)s;
+        float textLeftDip = curMinimal ? 36.0f : 64.0f;
+        float textRightReserveDip = curMinimal ? 28.0f : 34.0f;
+        float textAreaDipW =
+            std::max(40.0f, curCardWDip - textLeftDip - textRightReserveDip);
         int pxW =
             std::max(1, static_cast<int>(std::round(textAreaDipW * scale)));
         int pxH = std::max(1, static_cast<int>(std::round(curTotalH)));
@@ -2664,39 +2872,76 @@ struct NotchRenderer {
 
         std::wstring subtitle;
         if (!item.appName.empty() && !item.body.empty()) {
-            subtitle = item.appName + L" · " + item.body;
+            subtitle = item.appName + L" \u00B7 " + item.body;
         } else if (!item.body.empty()) {
             subtitle = item.body;
         } else {
             subtitle = item.appName;
         }
 
-        float titleTop = (hDip - 38.0f) * 0.5f;
-        float textW = textAreaDipW - 14.0f;
-        if (titleFmt) {
-            brush->SetColor(ToD2DColor(activeTheme.text));
-            D2D1_RECT_F rTitle{0.0f, titleTop, textW, titleTop + 20.0f};
-            ctx->DrawTextW(item.title.c_str(),
-                           static_cast<UINT32>(item.title.size()),
-                           titleFmt.get(), rTitle, brush.get(),
-                           D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
-                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
-        }
-        if (subFmt && !subtitle.empty()) {
-            brush->SetColor(ToD2DColor(activeTheme.subtext));
-            D2D1_RECT_F rSub{0.0f, titleTop + 20.0f, textW, titleTop + 38.0f};
-            ctx->DrawTextW(subtitle.c_str(),
-                           static_cast<UINT32>(subtitle.size()), subFmt.get(),
-                           rSub, brush.get(),
-                           D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
-                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        float textW = std::max(20.0f, textAreaDipW - 6.0f);
+        if (curMinimal) {
+            std::wstring single = item.title;
+            size_t titleLen = single.size();
+            if (!subtitle.empty()) {
+                single += L" \u00B7 " + subtitle;
+            }
+            winrt::com_ptr<IDWriteTextLayout> layout;
+            if (subFmt &&
+                SUCCEEDED(dwrite->CreateTextLayout(
+                    single.c_str(), static_cast<UINT32>(single.size()),
+                    subFmt.get(), textW, curCardHDip, layout.put())) &&
+                layout) {
+                DWRITE_TEXT_RANGE titleRange{0, static_cast<UINT32>(titleLen)};
+                layout->SetFontWeight(DWRITE_FONT_WEIGHT_SEMI_BOLD, titleRange);
+                brush->SetColor(ToD2DColor(activeTheme.text));
+                layout->SetDrawingEffect(brush.get(), titleRange);
+                if (single.size() > titleLen) {
+                    DWRITE_TEXT_RANGE subRange{
+                        static_cast<UINT32>(titleLen),
+                        static_cast<UINT32>(single.size() - titleLen)};
+                    winrt::com_ptr<ID2D1SolidColorBrush> subBrush;
+                    ctx->CreateSolidColorBrush(ToD2DColor(activeTheme.subtext),
+                                               subBrush.put());
+                    if (subBrush) {
+                        layout->SetDrawingEffect(subBrush.get(), subRange);
+                    }
+                }
+                ctx->DrawTextLayout({0.0f, 0.0f}, layout.get(), brush.get(),
+                                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
+                                        D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+        } else {
+            float titleTop = (curCardHDip - 38.0f) * 0.5f;
+            if (titleFmt) {
+                brush->SetColor(ToD2DColor(activeTheme.text));
+                D2D1_RECT_F rTitle{0.0f, titleTop, textW, titleTop + 20.0f};
+                ctx->DrawTextW(item.title.c_str(),
+                               static_cast<UINT32>(item.title.size()),
+                               titleFmt.get(), rTitle, brush.get(),
+                               D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
+                                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+            if (subFmt && !subtitle.empty()) {
+                brush->SetColor(ToD2DColor(activeTheme.subtext));
+                D2D1_RECT_F rSub{0.0f, titleTop + 20.0f, textW,
+                                 titleTop + 38.0f};
+                ctx->DrawTextW(subtitle.c_str(),
+                               static_cast<UINT32>(subtitle.size()),
+                               subFmt.get(), rSub, brush.get(),
+                               D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT |
+                                   D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
         }
 
         surfInterop->EndDraw();
     }
 
+    static constexpr float CLOSE_AMBIENT_PAD_DIP = 8.0f;
+
     void DrawCloseLayer(bool hover) {
-        int sidePx = std::max(1, static_cast<int>(std::round(22.0f * scale)));
+        float surfDip = curCloseDip + 2.0f * CLOSE_AMBIENT_PAD_DIP;
+        int sidePx = std::max(1, static_cast<int>(std::round(surfDip * scale)));
         auto surfInterop = closeSurface.as<ICompositionDrawingSurfaceInterop>();
         surfInterop->Resize({sidePx, sidePx});
         closeVisual.Size(
@@ -2714,23 +2959,58 @@ struct NotchRenderer {
                                            static_cast<float>(offset.y)));
         ctx->Clear(D2D1_COLOR_F{0, 0, 0, 0});
 
-        winrt::com_ptr<ID2D1SolidColorBrush> brush;
-        float bgAlpha = hover ? 0.24f : 0.12f;
-        D2D1_COLOR_F bgCol = activeTheme.isLight
-                                 ? D2D1::ColorF(0.11f, 0.11f, 0.12f, bgAlpha)
-                                 : D2D1::ColorF(1.0f, 1.0f, 1.0f, bgAlpha);
-        ctx->CreateSolidColorBrush(bgCol, brush.put());
-        ctx->FillRoundedRectangle(
-            D2D1::RoundedRect({0.0f, 0.0f, 22.0f, 22.0f}, 11.0f, 11.0f),
-            brush.get());
+        float center = surfDip * 0.5f;
+        if (hover) {
+            float rad = surfDip * 0.48f;
+            float peakA = activeTheme.isLight ? 0.44f : 0.54f;
+            float midA = activeTheme.isLight ? 0.22f : 0.28f;
+            float outerA = activeTheme.isLight ? 0.07f : 0.09f;
+            D2D1_GRADIENT_STOP stops[4] = {
+                {0.00f, D2D1::ColorF(0.98f, 0.24f, 0.28f, peakA)},
+                {0.38f, D2D1::ColorF(0.94f, 0.17f, 0.22f, midA)},
+                {0.72f, D2D1::ColorF(0.88f, 0.13f, 0.18f, outerA)},
+                {1.00f, D2D1::ColorF(0.88f, 0.13f, 0.18f, 0.0f)},
+            };
+            winrt::com_ptr<ID2D1GradientStopCollection> stopCol;
+            if (SUCCEEDED(ctx->CreateGradientStopCollection(
+                    stops, 4, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP,
+                    stopCol.put())) &&
+                stopCol) {
+                D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES props{};
+                props.center = D2D1::Point2F(center, center);
+                props.radiusX = rad;
+                props.radiusY = rad;
+                winrt::com_ptr<ID2D1RadialGradientBrush> radBrush;
+                if (SUCCEEDED(ctx->CreateRadialGradientBrush(
+                        props, stopCol.get(), radBrush.put())) &&
+                    radBrush) {
+                    ctx->FillEllipse(
+                        D2D1::Ellipse({center, center}, rad, rad),
+                        radBrush.get());
+                }
+            }
+        }
 
-        if (closeFmt) {
+        winrt::com_ptr<ID2D1SolidColorBrush> brush;
+        ctx->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), brush.put());
+        IDWriteTextFormat* activeCloseFmt =
+            (curMinimal && slimCloseFmt) ? slimCloseFmt.get() : closeFmt.get();
+        if (activeCloseFmt && brush) {
             Rgba fg = activeTheme.text;
-            fg.a = hover ? 0xF2 : 0xB8;
+            if (hover) {
+                fg = activeTheme.isLight ? Rgba{0x7F, 0x12, 0x18, 0xF2}
+                                         : Rgba{0xFF, 0xFF, 0xFF, 0xFA};
+            } else {
+                fg.a = 0xB8;
+            }
             brush->SetColor(ToD2DColor(fg));
             const wchar_t closeGlyph[] = L"\uE711";
-            ctx->DrawTextW(closeGlyph, 1, closeFmt.get(),
-                           {0.0f, 0.0f, 22.0f, 22.0f}, brush.get());
+            D2D1_RECT_F glyphRect{
+                CLOSE_AMBIENT_PAD_DIP, CLOSE_AMBIENT_PAD_DIP,
+                CLOSE_AMBIENT_PAD_DIP + curCloseDip,
+                CLOSE_AMBIENT_PAD_DIP + curCloseDip};
+            ctx->DrawTextW(closeGlyph, 1, activeCloseFmt, glyphRect,
+                           brush.get());
         }
         surfInterop->EndDraw();
     }
@@ -2906,17 +3186,19 @@ struct NotchRenderer {
             DrawCloseLayer(false);
             closeBtnHovered = false;
 
-            float closeX = curTotalW - curShPx - 30.0f * scale;
-            float closeY = (curTotalH - 22.0f * scale) * 0.5f;
-            closeVisual.Offset({closeX, closeY, 0.0f});
+            float closeX = curTotalW - curShPx - curCloseRightPx;
+            float closeSize = curCloseDip * scale;
+            float closeY = (curTotalH - closeSize) * 0.5f;
+            float ambPadPx = CLOSE_AMBIENT_PAD_DIP * scale;
+            closeVisual.Offset({closeX - ambPadPx, closeY - ambPadPx, 0.0f});
             closeBtnDipRect = {
                 static_cast<LONG>(
-                    std::round(curMarginX + closeX - 6.0f * scale)),
-                static_cast<LONG>(std::round(curTopY + closeY - 6.0f * scale)),
+                    std::round(curMarginX + closeX - 5.0f * scale)),
+                static_cast<LONG>(std::round(curTopY + closeY - 5.0f * scale)),
                 static_cast<LONG>(
-                    std::round(curMarginX + closeX + 28.0f * scale)),
-                static_cast<LONG>(
-                    std::round(curTopY + closeY + 28.0f * scale))};
+                    std::round(curMarginX + closeX + closeSize + 5.0f * scale)),
+                static_cast<LONG>(std::round(curTopY + closeY + closeSize +
+                                             5.0f * scale))};
 
             root.CenterPoint(
                 {curMarginX + curTotalW * 0.5f, curTopY, 0.0f});
@@ -2949,7 +3231,8 @@ struct NotchRenderer {
 
                 iconVisual.Offset({iconCenterX, iconCenterY, 0.0f});
                 iconVisual.Opacity(1.0f);
-                textVisual.Offset({curShPx + 74.0f * scale, 0.0f, 0.0f});
+                textVisual.Offset(
+                    {curShPx + curTextLeftPx + 10.0f * scale, 0.0f, 0.0f});
                 textVisual.Opacity(0.0f);
                 closeVisual.Opacity(0.0f);
 
@@ -3003,7 +3286,7 @@ struct NotchRenderer {
                     float startR = std::min(curRadiusPx, 14.0f * scale);
                     float startH = 12.0f * scale;
                     float startY = -startH;
-                    float iconX = curShPx + 12.0f * scale;
+                    float iconX = curShPx + curIconPadPx;
                     float iconY = (curTotalH - curIconSizePx) * 0.5f;
 
                     StopAllNotchAnimations();
@@ -3049,9 +3332,9 @@ struct NotchRenderer {
         phase = Phase::Expanded;
         auto s = GetSettingsCopy();
 
-        float iconX = curShPx + 12.0f * scale;
+        float iconX = curShPx + curIconPadPx;
         float iconY = (curTotalH - curIconSizePx) * 0.5f;
-        float textX = curShPx + 64.0f * scale;
+        float textX = curShPx + curTextLeftPx;
 
         if (!fromHiddenOrPill) {
             textVisual.Opacity(0.0f);
@@ -3105,6 +3388,9 @@ struct NotchRenderer {
         }
         SetTimer(hwnd, TIMER_CURSOR_POLL, 35, nullptr);
         PollCursorHitState();
+        if (hovered && !closeBtnHovered) {
+            closeVisual.StartAnimation(L"Opacity", Fade(1.0f, 140));
+        }
     }
 
     void StartRetract() {
@@ -3387,9 +3673,6 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
         case WM_APP_NOTIFY:
             if (g_renderer) g_renderer->OnNotifyMessage();
             return 0;
-        case WM_APP_REFRESH_HOOK:
-            RefreshBannerWinEventHook();
-            return 0;
         case WM_APP_ANIM_DONE:
             if (g_renderer) g_renderer->FinishHide();
             return 0;
@@ -3437,7 +3720,16 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
             }
             return 0;
         case WM_MOUSELEAVE:
-            if (g_renderer) g_renderer->OnMouseLeave();
+            if (g_renderer) {
+                POINT pt{};
+                if (GetCursorPos(&pt)) {
+                    ScreenToClient(hWnd, &pt);
+                    if (g_renderer->IsPointInVisibleNotch(pt.x, pt.y)) {
+                        return 0;
+                    }
+                }
+                g_renderer->OnMouseLeave();
+            }
             return 0;
         case WM_LBUTTONUP:
             if (g_renderer) {
@@ -3515,27 +3807,43 @@ DWORD WINAPI UiThreadProc(LPVOID) {
             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         reinterpret_cast<LPCWSTR>(&NotchWndProc), &selfMod);
 
-    const wchar_t* clsName = L"NotifyEnhancedNotchWnd";
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = NotchWndProc;
     wc.hInstance = selfMod;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = clsName;
+    wc.lpszClassName = kNotchWndClass;
     if (!RegisterClassExW(&wc)) {
         Wh_Log(L"RegisterClassExW failed (err=%lu)", GetLastError());
         cleanupCore();
         return 0;
     }
 
-    HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
-            WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT,
-        clsName, L"Notify Enhanced", WS_POPUP, 0, 0, 100, 100, nullptr,
-        nullptr, selfMod, nullptr);
+    using CreateWindowInBand_t =
+        HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND,
+                      HMENU, HINSTANCE, PVOID, DWORD);
+    constexpr DWORD kBandAboveDesktopTopmost = 16;
+    constexpr DWORD kExStyle = WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
+                               WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP |
+                               WS_EX_LAYERED | WS_EX_TRANSPARENT;
+
+    HWND hwnd = nullptr;
+    if (HMODULE u32 = GetModuleHandleW(L"user32.dll")) {
+        if (auto createInBand = reinterpret_cast<CreateWindowInBand_t>(
+                GetProcAddress(u32, "CreateWindowInBand"))) {
+            hwnd = createInBand(kExStyle, kNotchWndClass, L"Notify Enhanced",
+                                WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
+                                selfMod, nullptr, kBandAboveDesktopTopmost);
+        }
+    }
+    if (!hwnd) {
+        hwnd = CreateWindowExW(kExStyle, kNotchWndClass, L"Notify Enhanced",
+                               WS_POPUP, 0, 0, 100, 100, nullptr, nullptr,
+                               selfMod, nullptr);
+    }
 
     if (!hwnd) {
         Wh_Log(L"Failed to create Notify Enhanced window");
-        UnregisterClassW(clsName, selfMod);
+        UnregisterClassW(kNotchWndClass, selfMod);
         cleanupCore();
         return 0;
     }
@@ -3557,7 +3865,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
         Wh_Log(L"Failed to initialize Composition/Direct2D renderer");
         delete renderer;
         DestroyWindow(hwnd);
-        UnregisterClassW(clsName, selfMod);
+        UnregisterClassW(kNotchWndClass, selfMod);
         cleanupCore();
         return 0;
     }
@@ -3603,7 +3911,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     delete soundPlayer;
     delete renderer;
     DestroyWindow(hwnd);
-    UnregisterClassW(clsName, selfMod);
+    UnregisterClassW(kNotchWndClass, selfMod);
     cleanupCore();
     return 0;
 }
