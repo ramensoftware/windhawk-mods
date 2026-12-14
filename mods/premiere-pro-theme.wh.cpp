@@ -6131,22 +6131,26 @@ SRWLOCK g_themeLock = SRWLOCK_INIT;
 // How many slots have ever been used, which bounds every scan.
 size_t g_menuThemeHighWater = 0;
 
-// When each slot's theme was last opened, counted in openings, so the oldest
-// can be told when there is no free slot; see RememberMenuTheme.
-ULONGLONG g_menuThemeOpened[kThemeSlots]{};
-ULONGLONG g_menuThemeClock = 0;
+// When each slot's theme was last opened or drawn with, on a clock that counts
+// those, so the one longest out of use can be told when there is no free slot;
+// see RememberMenuTheme. Written under the shared lock too, hence volatile.
+volatile LONG64 g_menuThemeUsed[kThemeSlots]{};
+volatile LONG64 g_menuThemeClock = 0;
 
 /*
     uxtheme gives every theme it opens a new handle, and closes the ones it
     opened for a window itself, without the CloseThemeData this mod hooks. So
     entries are left behind as windows go, and a long session fills the list.
-    The oldest one then makes room: it is almost certainly one of those, where
-    refusing the new one would leave every menu after it unpainted.
+    The one longest out of use then makes room: it is almost certainly one of
+    those, where refusing the new one would leave every menu after it unpainted.
+    Use counts and not just opening, because a window that lives as long as
+    Premiere opens its theme once and draws with it to the end.
 */
 static void RememberMenuTheme(HTHEME theme) {
     AcquireSRWLockExclusive(&g_themeLock);
 
-    // Its own slot if it has one, else the first free one, else the oldest.
+    // Its own slot if it has one, else the first free one, else the one
+    // longest out of use.
     size_t known = kThemeSlots;
     size_t free = kThemeSlots;
     size_t oldest = 0;
@@ -6159,7 +6163,7 @@ static void RememberMenuTheme(HTHEME theme) {
 
         if (!g_menuThemes[i]) {
             free = std::min(free, i);
-        } else if (g_menuThemeOpened[i] < g_menuThemeOpened[oldest]) {
+        } else if (g_menuThemeUsed[i] < g_menuThemeUsed[oldest]) {
             oldest = i;
         }
     }
@@ -6167,12 +6171,15 @@ static void RememberMenuTheme(HTHEME theme) {
     size_t slot = known < kThemeSlots ? known : free < kThemeSlots ? free : oldest;
 
     g_menuThemes[slot] = theme;
-    g_menuThemeOpened[slot] = ++g_menuThemeClock;
+    InterlockedExchange64(&g_menuThemeUsed[slot],
+                          InterlockedIncrement64(&g_menuThemeClock));
     g_menuThemeHighWater = std::max(g_menuThemeHighWater, slot + 1);
 
     ReleaseSRWLockExclusive(&g_themeLock);
 }
 
+// Whether `theme` is a menu's. Asked before every draw, so a yes is also what
+// marks the theme as in use.
 static bool IsMenuTheme(HTHEME theme) {
     if (!g_menuThemeHighWater) {
         return false;
@@ -6184,6 +6191,8 @@ static bool IsMenuTheme(HTHEME theme) {
 
     for (size_t i = 0; i < g_menuThemeHighWater; i++) {
         if (g_menuThemes[i] == theme) {
+            InterlockedExchange64(&g_menuThemeUsed[i],
+                                  InterlockedIncrement64(&g_menuThemeClock));
             found = true;
             break;
         }
