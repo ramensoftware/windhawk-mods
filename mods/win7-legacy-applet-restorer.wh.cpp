@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              win7-legacy-applet-restorer2
+// @id              win7-legacy-applet-restorer
 // @name            Windows Vista/7/8.1 Legacy Applet Restorer
 // @description     This mod restores a series of classic Control Panel applets from Windows Vista/7/8.1 on Windows 10 and Windows 11 including optional additions
 // @version         3.3.0
