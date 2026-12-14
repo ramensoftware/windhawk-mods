@@ -315,13 +315,11 @@ BOOL Wh_ModInit()
     return TRUE;
 }
 
-BOOL Wh_ModAfterInit()
+void Wh_ModAfterInit()
 {
     Wh_Log(L"AfterInit");
 
     EnumWindows(ApplyEnumWindowsProc, 0);
-
-    return TRUE;
 }
 
 
