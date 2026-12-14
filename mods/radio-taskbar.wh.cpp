@@ -18,7 +18,7 @@
 A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.
 
 ## Preview
-![Screenshot](https://i.imgur.com/8egYwuX.png)
+![Screenshot](https://i.imgur.com/oa4jTvS.png)
 
 ## Features
 * **Native Taskbar Integration:** The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.
