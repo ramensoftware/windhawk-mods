@@ -70,8 +70,8 @@ No accounts or keys. Your coordinates are rounded to about 5 km before they leav
 
 * [Open-Meteo](https://open-meteo.com) forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.
 * [NOAA SWPC](https://www.swpc.noaa.gov) aurora index: sends nothing. At most once an hour.
-* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep. Once per city it also asks for the English name of the city it found, to see whether it has one in your language.
-* [BigDataCloud](https://www.bigdatacloud.com) city name, only with "Show city name" on: the UI language and, in Automatic mode, the rounded coordinates when your location changes. In City mode it gets the coordinates of the city you typed, once per city, if Open-Meteo has no name for it in your language.
+* [Open-Meteo](https://open-meteo.com) city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep. With "Show city name" on and a language other than English, it also asks once per city for the English name of the city it found, to compare.
+* [BigDataCloud](https://www.bigdatacloud.com) city name, only with "Show city name" on: the UI language and, in Automatic mode, the rounded coordinates when your location changes. In City mode it gets the coordinates of the city you typed, once per city, if Open-Meteo's name for it is the same as the English one.
 
 The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.
 
@@ -1060,9 +1060,9 @@ static Settings CurrentSettings() {
 // ============================================================================
 
 // Computed in LoadSettings: the panel asks for every string, dozens of times per frame.
-static int Lang() { return g_lang; }
+static int CurLang() { return g_lang; }
 static bool IsRussian() { return g_lang == L_RU; }
-static const wchar_t* LangCode() { return kLangCodes[Lang()]; }
+static const wchar_t* LangCode() { return kLangCodes[CurLang()]; }
 
 static std::wstring RegionCountry() {
     wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
@@ -1188,11 +1188,11 @@ static const wchar_t* const kStrings[L_COUNT][S_COUNT] = {
      L"Tại đây", L"thấp", L"trung bình", L"cao", L"rất cao", L"cực cao", L"Cài đặt: Windhawk → Skyglass", L"Chọn thành phố", L"/giờ"},
 };
 
-static const wchar_t* T(StrId id) { return kStrings[Lang()][id]; }
+static const wchar_t* T(StrId id) { return kStrings[CurLang()][id]; }
 
 // Decimal comma where the language writes one ("1,5 km").
 static void LocalDecimal(wchar_t* s) {
-    int l = Lang();
+    int l = CurLang();
     if (l == L_EN || l == L_ZH || l == L_JA || l == L_KO) return;
     for (; *s; s++)
         if (*s == L'.') *s = L',';
@@ -1420,7 +1420,9 @@ struct DayW {
 struct Place {
     double lat = NAN, lon = NAN;
     std::wstring name;
-    std::wstring lang;  // the language the name was looked up in
+    std::wstring lang;      // the language the name was looked up in
+    int64_t id = 0;         // City mode: the Open-Meteo (GeoNames) id of the city
+    bool resolved = false;  // City mode: the name lookup for `lang` got its answers
     bool valid() const { return !std::isnan(lat) && !std::isnan(lon); }
 };
 
@@ -1685,7 +1687,7 @@ static const wchar_t* const kWmo[L_COUNT][WMO_N][2] = {
 
 static const wchar_t* WmoText(int code, bool full) {
     for (int i = 0; i < WMO_N; i++)
-        if (kWmoCodes[i] == code) return kWmo[Lang()][i][full ? 1 : 0];
+        if (kWmoCodes[i] == code) return kWmo[CurLang()][i][full ? 1 : 0];
     return L"—";
 }
 
@@ -1718,7 +1720,7 @@ static std::wstring WindDir(double deg) {
     static const wchar_t* const uk8[] = {L"Пн", L"ПнСх", L"Сх", L"ПдСх", L"Пд", L"ПдЗх", L"Зх", L"ПнЗх"};
     static const wchar_t* const zh8[] = {L"北", L"东北", L"东", L"东南", L"南", L"西南", L"西", L"西北"};
     double d = std::fmod(std::fmod(deg, 360) + 360, 360);
-    int l = Lang();
+    int l = CurLang();
     if (l == L_UK || l == L_ZH) return (l == L_UK ? uk8 : zh8)[(int)std::lround(d / 45) % 8];
     int i = (int)std::lround(d / 22.5) % 16;
     switch (l) {
@@ -1759,7 +1761,7 @@ static const wchar_t* UnitName(int i) {
     static const wchar_t* const uk[] = {L"м/с", L"км/год", L"миль/год", L"мм рт. ст.", L"гПа", L"дюйм рт. ст."};
     static const wchar_t* const zh[] = {L"米/秒", L"公里/时", L"英里/时", L"毫米汞柱", L"百帕", L"英寸汞柱"};
     static const wchar_t* const tr[] = {L"m/s", L"km/sa", L"mil/sa", L"mmHg", L"hPa", L"inHg"};
-    switch (Lang()) {
+    switch (CurLang()) {
         case L_RU: return ru[i];
         case L_UK: return uk[i];
         case L_ZH: return zh[i];
@@ -1826,7 +1828,7 @@ static const wchar_t* Weekday(double ms, double offSec) {
         {L"일", L"월", L"화", L"수", L"목", L"금", L"토"},
         {L"CN", L"T2", L"T3", L"T4", L"T5", L"T6", L"T7"},
     };
-    return days[Lang()][l.tm_wday];
+    return days[CurLang()][l.tm_wday];
 }
 
 static std::wstring DayName(double ms, int index, double offSec = NAN) {
@@ -1854,7 +1856,7 @@ static std::wstring HourLabel(double ms, double offSec, bool* newDay) {
     *newDay = l.tm_hour == 0;
     if (*newDay) return Weekday(ms, offSec);
     wchar_t b[16];
-    if (Lang() == L_EN && Uses12h()) swprintf_s(b, L"%d %s", (l.tm_hour + 11) % 12 + 1, l.tm_hour < 12 ? L"AM" : L"PM");
+    if (CurLang() == L_EN && Uses12h()) swprintf_s(b, L"%d %s", (l.tm_hour + 11) % 12 + 1, l.tm_hour < 12 ? L"AM" : L"PM");
     else swprintf_s(b, L"%02d:00", l.tm_hour);
     return b;
 }
@@ -2008,8 +2010,10 @@ static std::optional<Place> WindowsLocation() {
 
 // geonameId != 0: only the name of that place (City mode: the city found by Open-Meteo,
 // whose ids are GeoNames ids), never a neighbouring town or district.
-static std::wstring ReverseName(double lat, double lon, int64_t geonameId = 0) {
+// answered: the service replied (as opposed to a network failure).
+static std::wstring ReverseName(double lat, double lon, int64_t geonameId = 0, bool* answered = nullptr) {
     std::wstring name;
+    if (answered) *answered = false;
     Guard(L"ReverseName", [&] {
         wchar_t url[300];
         swprintf_s(url, L"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=%.3f&longitude=%.3f&localityLanguage=%s",
@@ -2017,6 +2021,7 @@ static std::wstring ReverseName(double lat, double lon, int64_t geonameId = 0) {
         auto body = FetchUrl(url);
         if (body.empty()) return;
         auto o = JsonObject::Parse(Utf8ToWide(body.data(), body.size()));
+        if (answered) *answered = true;
         if (geonameId) {
             if (!o.HasKey(L"localityInfo")) return;
             auto info = o.GetNamedObject(L"localityInfo");
@@ -2252,6 +2257,8 @@ static void SavePlace(const Place& p) {
     o.SetNamedValue(L"lon", winrt::Windows::Data::Json::JsonValue::CreateNumberValue(p.lon));
     o.SetNamedValue(L"name", winrt::Windows::Data::Json::JsonValue::CreateStringValue(p.name));
     o.SetNamedValue(L"lang", winrt::Windows::Data::Json::JsonValue::CreateStringValue(p.lang));
+    o.SetNamedValue(L"id", winrt::Windows::Data::Json::JsonValue::CreateNumberValue((double)p.id));
+    o.SetNamedValue(L"resolved", winrt::Windows::Data::Json::JsonValue::CreateBooleanValue(p.resolved));
     WriteFileText(StoragePath(L"place.json"), WideToUtf8(o.Stringify().c_str()));
 }
 
@@ -2266,6 +2273,8 @@ static std::optional<Place> LoadPlace() {
         p.lon = Round05(o.GetNamedNumber(L"lon"));
         p.name = o.GetNamedString(L"name").c_str();
         p.lang = o.GetNamedString(L"lang", L"").c_str();  // absent before 1.1.0
+        p.id = (int64_t)o.GetNamedNumber(L"id", 0);
+        p.resolved = o.GetNamedBoolean(L"resolved", false);
         r = p;
     });
     return r;
@@ -2402,7 +2411,7 @@ static void DataThread() {
             auto s = CurrentSettings();
             // Language changed: request the place name again in the new language.
             // At startup, compare with the language the cached name was saved in.
-            int lang = Lang();
+            int lang = CurLang();
             bool langChanged = lastLang != -1 ? lang != lastLang : (!place.name.empty() && place.lang != LangCode());
             lastLang = lang;
             if (langChanged) place.name.clear();
@@ -2420,14 +2429,25 @@ static void DataThread() {
                     double lat = 0, lon = 0;
                     int64_t id = 0;
                     np = GeocodeCity(s.city, &notFound, &lat, &lon, &id);
+                    if (np) np->id = id;
                     // Open-Meteo answers in English when it has no name in the UI language:
-                    // then the same place's name comes from BigDataCloud. Once per city.
-                    if (np && id && s.showCityName && Lang() != L_EN) {
-                        bool same = place.valid() && std::abs(place.lat - np->lat) < 1e-6 && std::abs(place.lon - np->lon) < 1e-6;
-                        if (same && !place.name.empty() && place.lang == LangCode()) np->name = place.name;
-                        else if (np->name == EnglishCityName(id))
-                            if (auto n = ReverseName(lat, lon, id); !n.empty()) np->name = n;
+                    // then the same place's name comes from BigDataCloud. Once per city and
+                    // language; a failed request is retried on the next round.
+                    if (np && id && s.showCityName && CurLang() != L_EN) {
+                        if (place.id == id && place.lang == LangCode() && place.resolved && !place.name.empty()) {
+                            np->name = place.name;
+                            np->resolved = true;
+                        } else if (auto en = EnglishCityName(id); !en.empty()) {
+                            if (np->name != en) np->resolved = true;
+                            else {
+                                bool answered = false;
+                                auto n = ReverseName(lat, lon, id, &answered);
+                                if (!n.empty()) np->name = n;
+                                np->resolved = answered;
+                            }
+                        }
                     }
+                    if (np && !s.showCityName) np->name.clear();
                 } else {
                     np = WindowsLocation();
                     if (np) {
@@ -2715,7 +2735,7 @@ struct Gfx {
 
     IDWriteTextFormat* Format(const wchar_t* family, float size, DWRITE_FONT_WEIGHT w = DWRITE_FONT_WEIGHT_NORMAL) {
         wchar_t key[128];
-        const wchar_t* locale = kLangLocales[Lang()];  // picks Japanese vs Chinese glyphs in the font fallback
+        const wchar_t* locale = kLangLocales[CurLang()];  // picks Japanese vs Chinese glyphs in the font fallback
         swprintf_s(key, L"%s|%.2f|%d|%s", family, size, (int)w, locale);
         auto it = formats.find(key);
         if (it != formats.end()) return it->second.get();
@@ -6461,13 +6481,17 @@ static float DrawDaily(ID2D1DeviceContext* dc, const PanelColors& pc, float y0, 
     DrawTextAt(dc, b.Get(dc, pc.fg2), PF(11.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD), T(S_WEEK), card.left + 12, y0 + 10, pc.fg2);
     auto fN = PF(13, DWRITE_FONT_WEIGHT_SEMI_BOLD), fP = PF(11), fLo = PF(13), fHi = PF(13, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     float x0 = card.left + 12, rangeW = (kInner - 24) - 204 - 30;
+    // A long day name ("Aujourd’hui") moves the icons and rain chances right, within the gap before the temperatures.
+    float nameW = 0;
+    for (size_t i = 0; i < days.size(); i++) nameW = std::max(nameW, TW(fN, DayName(days[i].t, (int)i, p.data.utcOffset)));
+    float dx = std::clamp(nameW + 5 - 73, 0.f, 10.f);
     for (size_t i = 0; i < days.size(); i++) {
         auto& d = days[i];
         float ry = y0 + 31 + i * kDayRowH, cy = ry + kDayRowH / 2;
         if (i > 0) dc->DrawLine(D2D1::Point2F(x0, ry + 0.5f), D2D1::Point2F(x0 + kInner - 24, ry + 0.5f), b.Get(dc, pc.cardB), 1);
         DrawTextAt(dc, b.Get(dc, pc.fg), fN, DayName(d.t, (int)i, p.data.utcOffset), x0, cy - 9, pc.fg);
-        DrawWxIcon(dc, b, WmoIcon(d.code, true), x0 + 70 + 3, cy - 14, 28, now + i * 0.53, p.sky.phase);
-        if (d.pop >= 20) DrawTextAt(dc, b.Get(dc, Col(127, 178, 255)), fP, std::to_wstring(d.pop) + L"%", x0 + 110, cy - 8, Col(127, 178, 255));
+        DrawWxIcon(dc, b, WmoIcon(d.code, true), x0 + 73 + dx, cy - 14, 28, now + i * 0.53, p.sky.phase);
+        if (d.pop >= 20) DrawTextAt(dc, b.Get(dc, Col(127, 178, 255)), fP, std::to_wstring(d.pop) + L"%", x0 + 110 + dx, cy - 8, Col(127, 178, 255));
         if (i < p.dayLo.size()) {
             p.dayLo[i].Draw(dc, b.Get(dc, pc.fg2), fLo, x0 + 154, cy - 9, 18, pc.fg2, now, true, 34);
             p.dayHi[i].Draw(dc, b.Get(dc, pc.fg), fHi, x0 + 338, cy - 9, 18, pc.fg, now, true, 34);
