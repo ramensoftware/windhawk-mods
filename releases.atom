@@ -2,12 +2,178 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-13T15:00:03.000Z</updated>
+    <updated>2026-12-14T11:01:59.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Remove "Hide Folders" Button from Save Dialog 1.0]]></title>
+        <id>https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog#7a8bab6db5bc55dbd47a03b2711eaa6efd9b6bbb</id>
+        <link href="https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog"/>
+        <updated>2026-12-14T11:01:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>Remove &quot;Hide Folders&quot; Button from Save Dialog</h1>
+<p>The &quot;Hide Folders&quot; button in the Save dialog footer is a leftover from the
+Windows Vista era, originally intended to keep the dialog compact on
+low-resolution displays by hiding the folder view. On modern high-resolution
+displays, it serves little purpose and only adds clutter to the footer.</p>
+<p>This mod removes the &quot;Hide Folders&quot; button from the Save dialog footer.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Before</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_before.png" alt=""></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_after.png" alt=""></td>
+</tr>
+</tbody>
+</table>
+<h2>Additional tweaks (Windows 11 only)</h2>
+<p>In addition to removing the &quot;Hide Folders&quot; button, this mod keeps the Save
+dialog's folder view permanently expanded:</p>
+<ul>
+<li><strong>Auto-expand a hidden folder view:</strong> If the folder view was previously
+hidden, the Save dialog opens expanded automatically.</li>
+<li><strong>Prevent hiding the folder view:</strong> Stops the folder view from being hidden
+when pressing <code>Alt+B</code> or shrinking the dialog window vertically.</li>
+<li><strong>Enforce minimum height:</strong> Raises the Save dialog's minimum height so its
+folder view matches the Open dialog's minimum height.</li>
+</ul>
+<p>On Windows 10, these additional tweaks are automatically disabled, so only the
+&quot;Hide Folders&quot; button is removed. If the folder view was previously hidden,
+resize the dialog window vertically to expand it again.</p>
+]]></content>
+        <author>
+            <name>Kitsune</name>
+            <uri>https://github.com/AromaKitsune</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[File Explorer Navigation Pane Customizer 1.34]]></title>
+        <id>https://windhawk.net/mods/explorer-navigation-pane-filter#96ea50ca82bd7e1b4be0d459cde773b482a635a1</id>
+        <link href="https://windhawk.net/mods/explorer-navigation-pane-filter"/>
+        <updated>2026-12-14T11:01:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>File Explorer Navigation Pane Customizer</h1>
+<p>Customize the left-hand navigation pane in Windows 11 File Explorer.
+Choose which entries and dividers you see, organize entries within their groups,
+style the rows, and set how the pane scrolls and responds to clicks. Enable each
+option independently in <strong>Settings</strong>.</p>
+<p><img src="https://raw.githubusercontent.com/KirillShchetinnikov/windhawk-mods/fb667c43779a3fe097deac952a5884a6302f097d/navigation-pane-readme-example.png" alt="File Explorer navigation pane before and after customization"></p>
+<p>The customized pane hides Home, Gallery, the upper divider, pin icons and the
+scrollbar. The pinned folders stay visible and the mouse wheel still scrolls
+the pane.</p>
+<h2>Layout</h2>
+<ul>
+<li>Choose Home, Gallery, OneDrive, This PC, Network, Linux, Libraries or
+Recycle Bin individually. The presets use shell identities across display languages.
+For work or school accounts, <strong>Hide OneDrive</strong> can also match unpinned
+entries named <code>OneDrive - &lt;organization&gt;</code>.</li>
+<li>Use <strong>Also hide entries named</strong> for pinned folders and other entries you
+want to match by their displayed name. Separate names with semicolons.</li>
+<li>In <strong>Order by list</strong>, enter the names in the order you want, separated by
+semicolons. The listed entries exchange positions within the same group.
+For example, if Home is above Gallery, enter <code>Gallery; Home</code> to swap them.
+Entries omitted from the list keep their positions.</li>
+<li>In <strong>Exact entry positions</strong>, enter <code>This PC = 1; Network = 4</code> to move
+entries to specific positions in their own group. Numbering starts at 1.
+A number beyond the last entry means the last position. Other entries
+shift to make room. When rules share a position, the first matching rule
+takes it. <strong>Order by list</strong> applies to entries without an assigned position.</li>
+<li>Use <strong>Hide first divider from the top</strong> and <strong>Hide second divider from the
+top</strong> to control the first two lines. To target additional lines, list the
+entries immediately below them in <strong>Hide dividers before specified entries</strong>.
+Scrolling and hiding a line do not change divider numbering.</li>
+<li>Layout rules cover top-level entries and the entries directly under Desktop
+when <strong>Show all folders</strong> groups them there. Hiding a section also hides its
+branch from the pane.</li>
+</ul>
+<p>Turning off a hide option or disabling the mod refreshes the navigation tree
+when the Explorer refresh symbol is available. If Windows does not provide
+the symbol, reopen the Explorer window. Clear both ordering settings to
+restore the normal order.</p>
+<h2>Appearance</h2>
+<ul>
+<li>Use <strong>Font size (points)</strong> to change the navigation pane text size. Set it
+to 0 to use Explorer's default.</li>
+<li>Enable <strong>Use custom row effects</strong>, then choose alternating row shading,
+hover, and selection independently. <strong>Hide pin icons on the right</strong> also
+works with the native row appearance.</li>
+</ul>
+<h2>Scrolling and interaction</h2>
+<ul>
+<li>Enable <strong>Hide item name tooltips</strong> to suppress hover popups in the navigation pane.</li>
+<li>Enable <strong>Hide vertical scroll bar</strong> to hide the bar in the navigation pane.
+You can still scroll with the mouse wheel or navigate with the keyboard.</li>
+<li><strong>Start new tabs at the top of the navigation pane</strong> also applies to new
+windows. Switching tabs preserves their scroll positions.</li>
+<li><strong>Remember manual scroll position</strong> keeps the viewport steady during
+background updates and lets Explorer reveal the folder you navigate to.</li>
+<li><strong>Reuse folder icons between tabs</strong> reduces placeholder icon flicker.</li>
+<li><strong>Suppress provisional arrows on pinned folders</strong> briefly skips drawing
+arrows while Explorer checks for subfolders.</li>
+<li><strong>Open a new tab with middle-click anywhere on a row</strong> extends Explorer's
+middle-click behavior to the blank area of a navigation row.</li>
+</ul>
+<h2>How this mod differs</h2>
+<ul>
+<li><strong>Layout within Explorer's groups.</strong> Reorder entries by list or assign exact
+positions. Exact positions take priority when both rules are set. Combine
+ordering with visibility rules and keep only the dividers the layout needs.
+Visibility and ordering also cover entries directly under Desktop when
+<strong>Show all folders</strong> is on.</li>
+<li><strong>Visibility and live updates.</strong> The eight presets identify shell entries
+independently of the display language. Custom names support exact, prefix,
+and substring matching. The mod applies visibility and order when Explorer
+changes the tree and restores
+entries in open windows when their hide rules are removed. Hide Home, Gallery
+&amp; OneDrive in Explorer focuses on hiding entries by label and uses a periodic
+scan. <a href="https://windhawk.net/mods/hide-home-gallery-explorer">Hide Home, Gallery &amp; OneDrive in Explorer</a></li>
+<li><strong>Individual dividers.</strong> The first and second dividers have separate switches.
+Other dividers can be targeted by the entry immediately below them. Hiding
+a divider also removes the space it reserved. Explorer TreeLine Killer
+provides a shared line-visibility control and separate upper and lower gap
+settings. <a href="https://windhawk.net/mods/explorer-treeline-killer">Explorer TreeLine Killer</a></li>
+<li><strong>Row appearance.</strong> Alternating shading, hover highlighting, and selection
+highlighting can be enabled independently. Font size and pin visibility are
+also independent of the row effects. Explorer TreeItem Tweaker offers
+detailed settings for fonts, colors, borders, row geometry, and icons.
+<a href="https://windhawk.net/mods/explorer-treeitem-tweaker">Explorer TreeItem Tweaker</a></li>
+<li><strong>Space used by pins.</strong> Hiding pins releases their slot in the row. The
+spacing mod offers configurable pin opacity, pane padding, a thin pane-edge
+divider, separator length, and vertical positioning for expand arrows.
+<a href="https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes">File Explorer navigation pane spacing fixes</a></li>
+<li><strong>Scrolling and tooltips.</strong> Hide the vertical scroll bar while keeping wheel
+and keyboard navigation. Control the full-name popup for clipped labels
+separately. New tabs and windows can start at the top of the pane, and
+existing tabs keep their scroll positions.</li>
+<li><strong>Full-row middle-click.</strong> Middle-click the space beside a folder name to
+use Explorer's native action for opening that folder in a new tab.</li>
+<li><strong>New tab and window behavior.</strong> The mod reuses known folder icons while
+Explorer loads them, suppresses temporary expand arrows on pinned shortcuts
+while Explorer checks for children, and prevents a filtered selection from
+redirecting the tab to a different folder.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Kirill Shchetinnikov</name>
+            <uri>https://github.com/KirillShchetinnikov</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Resolution and aspect ratio columns in Explorer 1.0.0]]></title>
         <id>https://windhawk.net/mods/explorer-media-resolution-columns#1122322a9546af054f2aae789eb39a17222d5929</id>
@@ -1129,102 +1295,6 @@ geometry cannot be identified.</p>
         <author>
             <name>meteoni</name>
             <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Save BitLocker Recovery Key Anywhere 1.0]]></title>
-        <id>https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere#5b40f373d88710c97d3e78769e63e41aa41afc65</id>
-        <link href="https://windhawk.net/mods/save-bitlocker-recovery-key-anywhere"/>
-        <updated>2026-12-07T15:03:33.000Z</updated>
-        <content type="html"><![CDATA[<h1>Save BitLocker Recovery Key Anywhere</h1>
-<p>By default, the BitLocker Drive Encryption wizard prevents saving a recovery key
-as a <code>.TXT</code> file to an encrypted drive, including cloud-synced folders located
-on that drive.</p>
-<p>This mod lifts that restriction, allowing you to save the recovery key file to
-any location.</p>
-<p><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/save-bitlocker-recovery-key-anywhere.png" alt=""></p>
-<h2>⚠️ Warning: Risk of data loss</h2>
-<p>Do not keep the only copy of the recovery key on the drive it protects. If
-BitLocker prompts for the recovery key (e.g., after a firmware update or TPM
-change), you will not be able to access the file.</p>
-<p>If you save a recovery key to a BitLocker-encrypted USB drive, the pre-boot
-recovery screen cannot read it. You will need to unlock that USB drive on
-another PC first.</p>
-<p>To avoid losing access to your data, save the key to a cloud-synced folder and
-make sure it finishes syncing, or keep another backup elsewhere.</p>
-]]></content>
-        <author>
-            <name>Kitsune</name>
-            <uri>https://github.com/AromaKitsune</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.0.2]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#2dfcc1fe806a91cd4127ead5468a999f9de8091f</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-07T12:02:58.000Z</updated>
-        <content type="html"><![CDATA[<h1>Skyglass — Live Weather Taskbar</h1>
-<p>Your taskbar becomes the sky outside your window. Dawn, day, sunset and stars, with real rain, snow and thunderstorms. Click the weather on the left to see the forecast.</p>
-<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/timelapse.gif" alt="A day on the taskbar"></p>
-<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/effects.gif" alt="Thunderstorm, snow, fog, rainbow, northern lights"></p>
-<p><img src="https://raw.githubusercontent.com/EvZem1/skyglass/main/images/panel.png" alt="Forecast panel"></p>
-<h2>How to install</h2>
-<ol>
-<li>Click <strong>Install</strong>.</li>
-<li>Let Skyglass know where you are: turn on Settings → Privacy &amp; security → Location → &quot;Let desktop apps access your location&quot;. Or type your city in the mod settings.</li>
-</ol>
-<p>Using a taskbar theme you want to keep? Turn off &quot;Sky behind icons&quot; in the settings: the weather stays, the sky goes.</p>
-<h2>Details</h2>
-<ul>
-<li>Windows 11, taskbar at the bottom. Tested on build 26300.</li>
-<li>Works with Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation and Taskbar Volume Control. Does nothing with a Windows 10 style or vertical taskbar.</li>
-<li>60 fps on power, 30 on battery. Pauses under fullscreen apps and with the screen off.</li>
-<li>English and Russian. Units follow your region.</li>
-<li>Taskbar Weather shows the weather as text; Skyglass paints the taskbar itself. They can run together.</li>
-</ul>
-<h2>Privacy</h2>
-<p>No accounts or keys. Your coordinates are rounded to about 5 km before they leave the computer.</p>
-<ul>
-<li><a href="https://open-meteo.com">Open-Meteo</a> forecast: the rounded coordinates. At start, every 10 minutes, after sleep, on refresh, on a settings change and when the panel opens with data older than 5 minutes; every 2 minutes while it fails.</li>
-<li><a href="https://www.swpc.noaa.gov">NOAA SWPC</a> aurora index: sends nothing. At most once an hour.</li>
-<li><a href="https://open-meteo.com">Open-Meteo</a> city search, City mode only: the city name and the UI language. At start, every 30 minutes, on refresh, on a settings change and after sleep.</li>
-<li><a href="https://www.bigdatacloud.com">BigDataCloud</a> city name: the rounded coordinates and the UI language, when your location changes. Only in Automatic mode with &quot;Show city name&quot; on.</li>
-</ul>
-<p>The forecast and NOAA requests run whenever the mod is on. In Automatic mode the mod asks Windows for your location every 30 minutes, so Windows may show its location icon. City mode avoids that.</p>
-<h2>Feedback</h2>
-<p>Bugs and ideas: <a href="https://github.com/EvZem1/skyglass/issues">github.com/EvZem1/skyglass/issues</a></p>
-<hr>
-<h1>Skyglass: живая погода на панели задач</h1>
-<p>Панель задач превращается в небо за вашим окном. Рассвет, день, закат и звёзды, а ещё настоящий дождь, снег и гроза. Клик по погоде слева открывает прогноз.</p>
-<h2>Как установить</h2>
-<ol>
-<li>Нажмите <strong>Установить</strong>.</li>
-<li>Разрешите моду узнать, где вы: Параметры → Конфиденциальность и защита → Расположение → «Разрешить классическим приложениям доступ к расположению». Или впишите город в настройках мода.</li>
-</ol>
-<p>Хотите оставить свою тему панели задач? Выключите в настройках «Небо за значками»: погода останется, небо уйдёт.</p>
-<h2>Подробности</h2>
-<ul>
-<li>Windows 11, панель задач внизу. Проверено на сборке 26300.</li>
-<li>Работает вместе с Windows 11 Taskbar Styler, Taskbar Clock Customization, Taskbar System Info, Taskbar Dock Animation и Taskbar Volume Control. С панелью в стиле Windows 10 и вертикальной панелью ничего не делает.</li>
-<li>60 кадров в секунду от сети, 30 от батареи. Под полноэкранными приложениями и при выключенном экране замирает.</li>
-<li>Английский и русский. Единицы измерения по региону.</li>
-<li>Taskbar Weather показывает погоду текстом, Skyglass раскрашивает саму панель задач. Их можно включить вместе.</li>
-</ul>
-<h2>Приватность</h2>
-<p>Аккаунты и ключи не нужны. Координаты округляются примерно до 5 км, прежде чем уйти с компьютера.</p>
-<ul>
-<li>Прогноз <a href="https://open-meteo.com">Open-Meteo</a>: округлённые координаты. При запуске, каждые 10 минут, после сна, при обновлении, смене настроек и открытии панели, если данным больше 5 минут. Пока запрос не проходит, повтор каждые 2 минуты.</li>
-<li>Индекс северного сияния <a href="https://www.swpc.noaa.gov">NOAA SWPC</a>: ничего не отправляет. Не чаще раза в час.</li>
-<li>Поиск города <a href="https://open-meteo.com">Open-Meteo</a>, только в режиме «Город»: название города и язык интерфейса. При запуске, каждые 30 минут, при обновлении, смене настроек и после сна.</li>
-<li>Название города от <a href="https://www.bigdatacloud.com">BigDataCloud</a>: округлённые координаты и язык интерфейса, когда меняется место. Только в автоматическом режиме с включённым «Показывать название города».</li>
-</ul>
-<p>Прогноз и запрос к NOAA работают всегда, пока мод включён. В автоматическом режиме мод раз в 30 минут спрашивает у Windows местоположение, поэтому Windows может показывать значок геолокации. В режиме «Город» его не будет.</p>
-<h2>Обратная связь</h2>
-<p>Ошибки и идеи: <a href="https://github.com/EvZem1/skyglass/issues">github.com/EvZem1/skyglass/issues</a></p>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
         </author>
     </entry>
 </feed>

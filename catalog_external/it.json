@@ -1253,38 +1253,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
-    "explorer-navigation-pane-filter": {
-      "details": {
-        "defaultSorting": 50,
-        "published": 1796825530862,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1797161155820,
-        "users": 5
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Kirill Shchetinnikov",
-        "compilerOptions": "-lole32 -lshell32 -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi",
-        "description": "Customize the Windows 11 File Explorer navigation pane: layout, row appearance, scrolling and clicks. Hide or reorder entries such as Home, Gallery and OneDrive.",
-        "github": "https://github.com/KirillShchetinnikov",
-        "include": [
-          "%SystemRoot%\\explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "File Explorer Navigation Pane Customizer",
-        "version": "1.34"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7702",
-      "source": {
-        "sha256": "3d010e2de46970022835165bdf6e069ddb4afae78d24ee8f2ebb734c7a3bf6f6",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7339daed04745547c22a3883e63f19508d084a3f/mods/explorer-navigation-pane-filter.wh.cpp"
-      }
-    },
     "file-dialog-explorer-folders": {
       "details": {
         "defaultSorting": 90,
@@ -2166,33 +2134,6 @@
       "source": {
         "sha256": "bbe749c1b95a0d70abf4a66e595601873c6b1ee9da333342daba87241edd792a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62691e0d1f8865afd807afd161780930ec339680/mods/remember-apps-in-tray.wh.cpp"
-      }
-    },
-    "remove-hide-folders-button-from-save-dialog": {
-      "details": {
-        "defaultSorting": 36,
-        "published": 1796722453827,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797161155820,
-        "users": 4
-      },
-      "metadata": {
-        "author": "Kitsune",
-        "description": "Removes the \"Hide Folders\" button from the Save dialog footer",
-        "github": "https://github.com/AromaKitsune",
-        "include": [
-          "*"
-        ],
-        "name": "Remove \"Hide Folders\" Button from Save Dialog",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8426",
-      "source": {
-        "sha256": "f5977bc5dd966d6c57429a1c6a1fda34c04ac352ee54a1dc06ed9e50a7eb308e",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/735f5d2a8fb7c21e89b2eeafe39e6154995baec6/mods/remove-hide-folders-button-from-save-dialog.wh.cpp"
       }
     },
     "ryjs-launchpad": {

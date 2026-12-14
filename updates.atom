@@ -2,12 +2,178 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-14T10:05:10.000Z</updated>
+    <updated>2026-12-14T11:01:59.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Remove "Hide Folders" Button from Save Dialog 1.0]]></title>
+        <id>https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog#7a8bab6db5bc55dbd47a03b2711eaa6efd9b6bbb</id>
+        <link href="https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog"/>
+        <updated>2026-12-14T11:01:59.000Z</updated>
+        <content type="html"><![CDATA[<h1>Remove &quot;Hide Folders&quot; Button from Save Dialog</h1>
+<p>The &quot;Hide Folders&quot; button in the Save dialog footer is a leftover from the
+Windows Vista era, originally intended to keep the dialog compact on
+low-resolution displays by hiding the folder view. On modern high-resolution
+displays, it serves little purpose and only adds clutter to the footer.</p>
+<p>This mod removes the &quot;Hide Folders&quot; button from the Save dialog footer.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Before</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_before.png" alt=""></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">After</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><img src="https://raw.githubusercontent.com/AromaKitsune/My-Windhawk-Mods/main/screenshots/remove-hide-folders-button-from-save-dialog_after.png" alt=""></td>
+</tr>
+</tbody>
+</table>
+<h2>Additional tweaks (Windows 11 only)</h2>
+<p>In addition to removing the &quot;Hide Folders&quot; button, this mod keeps the Save
+dialog's folder view permanently expanded:</p>
+<ul>
+<li><strong>Auto-expand a hidden folder view:</strong> If the folder view was previously
+hidden, the Save dialog opens expanded automatically.</li>
+<li><strong>Prevent hiding the folder view:</strong> Stops the folder view from being hidden
+when pressing <code>Alt+B</code> or shrinking the dialog window vertically.</li>
+<li><strong>Enforce minimum height:</strong> Raises the Save dialog's minimum height so its
+folder view matches the Open dialog's minimum height.</li>
+</ul>
+<p>On Windows 10, these additional tweaks are automatically disabled, so only the
+&quot;Hide Folders&quot; button is removed. If the folder view was previously hidden,
+resize the dialog window vertically to expand it again.</p>
+]]></content>
+        <author>
+            <name>Kitsune</name>
+            <uri>https://github.com/AromaKitsune</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[File Explorer Navigation Pane Customizer 1.34]]></title>
+        <id>https://windhawk.net/mods/explorer-navigation-pane-filter#96ea50ca82bd7e1b4be0d459cde773b482a635a1</id>
+        <link href="https://windhawk.net/mods/explorer-navigation-pane-filter"/>
+        <updated>2026-12-14T11:01:54.000Z</updated>
+        <content type="html"><![CDATA[<h1>File Explorer Navigation Pane Customizer</h1>
+<p>Customize the left-hand navigation pane in Windows 11 File Explorer.
+Choose which entries and dividers you see, organize entries within their groups,
+style the rows, and set how the pane scrolls and responds to clicks. Enable each
+option independently in <strong>Settings</strong>.</p>
+<p><img src="https://raw.githubusercontent.com/KirillShchetinnikov/windhawk-mods/fb667c43779a3fe097deac952a5884a6302f097d/navigation-pane-readme-example.png" alt="File Explorer navigation pane before and after customization"></p>
+<p>The customized pane hides Home, Gallery, the upper divider, pin icons and the
+scrollbar. The pinned folders stay visible and the mouse wheel still scrolls
+the pane.</p>
+<h2>Layout</h2>
+<ul>
+<li>Choose Home, Gallery, OneDrive, This PC, Network, Linux, Libraries or
+Recycle Bin individually. The presets use shell identities across display languages.
+For work or school accounts, <strong>Hide OneDrive</strong> can also match unpinned
+entries named <code>OneDrive - &lt;organization&gt;</code>.</li>
+<li>Use <strong>Also hide entries named</strong> for pinned folders and other entries you
+want to match by their displayed name. Separate names with semicolons.</li>
+<li>In <strong>Order by list</strong>, enter the names in the order you want, separated by
+semicolons. The listed entries exchange positions within the same group.
+For example, if Home is above Gallery, enter <code>Gallery; Home</code> to swap them.
+Entries omitted from the list keep their positions.</li>
+<li>In <strong>Exact entry positions</strong>, enter <code>This PC = 1; Network = 4</code> to move
+entries to specific positions in their own group. Numbering starts at 1.
+A number beyond the last entry means the last position. Other entries
+shift to make room. When rules share a position, the first matching rule
+takes it. <strong>Order by list</strong> applies to entries without an assigned position.</li>
+<li>Use <strong>Hide first divider from the top</strong> and <strong>Hide second divider from the
+top</strong> to control the first two lines. To target additional lines, list the
+entries immediately below them in <strong>Hide dividers before specified entries</strong>.
+Scrolling and hiding a line do not change divider numbering.</li>
+<li>Layout rules cover top-level entries and the entries directly under Desktop
+when <strong>Show all folders</strong> groups them there. Hiding a section also hides its
+branch from the pane.</li>
+</ul>
+<p>Turning off a hide option or disabling the mod refreshes the navigation tree
+when the Explorer refresh symbol is available. If Windows does not provide
+the symbol, reopen the Explorer window. Clear both ordering settings to
+restore the normal order.</p>
+<h2>Appearance</h2>
+<ul>
+<li>Use <strong>Font size (points)</strong> to change the navigation pane text size. Set it
+to 0 to use Explorer's default.</li>
+<li>Enable <strong>Use custom row effects</strong>, then choose alternating row shading,
+hover, and selection independently. <strong>Hide pin icons on the right</strong> also
+works with the native row appearance.</li>
+</ul>
+<h2>Scrolling and interaction</h2>
+<ul>
+<li>Enable <strong>Hide item name tooltips</strong> to suppress hover popups in the navigation pane.</li>
+<li>Enable <strong>Hide vertical scroll bar</strong> to hide the bar in the navigation pane.
+You can still scroll with the mouse wheel or navigate with the keyboard.</li>
+<li><strong>Start new tabs at the top of the navigation pane</strong> also applies to new
+windows. Switching tabs preserves their scroll positions.</li>
+<li><strong>Remember manual scroll position</strong> keeps the viewport steady during
+background updates and lets Explorer reveal the folder you navigate to.</li>
+<li><strong>Reuse folder icons between tabs</strong> reduces placeholder icon flicker.</li>
+<li><strong>Suppress provisional arrows on pinned folders</strong> briefly skips drawing
+arrows while Explorer checks for subfolders.</li>
+<li><strong>Open a new tab with middle-click anywhere on a row</strong> extends Explorer's
+middle-click behavior to the blank area of a navigation row.</li>
+</ul>
+<h2>How this mod differs</h2>
+<ul>
+<li><strong>Layout within Explorer's groups.</strong> Reorder entries by list or assign exact
+positions. Exact positions take priority when both rules are set. Combine
+ordering with visibility rules and keep only the dividers the layout needs.
+Visibility and ordering also cover entries directly under Desktop when
+<strong>Show all folders</strong> is on.</li>
+<li><strong>Visibility and live updates.</strong> The eight presets identify shell entries
+independently of the display language. Custom names support exact, prefix,
+and substring matching. The mod applies visibility and order when Explorer
+changes the tree and restores
+entries in open windows when their hide rules are removed. Hide Home, Gallery
+&amp; OneDrive in Explorer focuses on hiding entries by label and uses a periodic
+scan. <a href="https://windhawk.net/mods/hide-home-gallery-explorer">Hide Home, Gallery &amp; OneDrive in Explorer</a></li>
+<li><strong>Individual dividers.</strong> The first and second dividers have separate switches.
+Other dividers can be targeted by the entry immediately below them. Hiding
+a divider also removes the space it reserved. Explorer TreeLine Killer
+provides a shared line-visibility control and separate upper and lower gap
+settings. <a href="https://windhawk.net/mods/explorer-treeline-killer">Explorer TreeLine Killer</a></li>
+<li><strong>Row appearance.</strong> Alternating shading, hover highlighting, and selection
+highlighting can be enabled independently. Font size and pin visibility are
+also independent of the row effects. Explorer TreeItem Tweaker offers
+detailed settings for fonts, colors, borders, row geometry, and icons.
+<a href="https://windhawk.net/mods/explorer-treeitem-tweaker">Explorer TreeItem Tweaker</a></li>
+<li><strong>Space used by pins.</strong> Hiding pins releases their slot in the row. The
+spacing mod offers configurable pin opacity, pane padding, a thin pane-edge
+divider, separator length, and vertical positioning for expand arrows.
+<a href="https://windhawk.net/mods/explorer-navigation-pane-spacing-fixes">File Explorer navigation pane spacing fixes</a></li>
+<li><strong>Scrolling and tooltips.</strong> Hide the vertical scroll bar while keeping wheel
+and keyboard navigation. Control the full-name popup for clipped labels
+separately. New tabs and windows can start at the top of the pane, and
+existing tabs keep their scroll positions.</li>
+<li><strong>Full-row middle-click.</strong> Middle-click the space beside a folder name to
+use Explorer's native action for opening that folder in a new tab.</li>
+<li><strong>New tab and window behavior.</strong> The mod reuses known folder icons while
+Explorer loads them, suppresses temporary expand arrows on pinned shortcuts
+while Explorer checks for children, and prevents a filtered selection from
+redirecting the tab to a different folder.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Kirill Shchetinnikov</name>
+            <uri>https://github.com/KirillShchetinnikov</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[JonaOS Draggable Desktop Widgets 7.9]]></title>
         <id>https://windhawk.net/mods/desktop-draggable-widgets#5d06f516f73c82909a52041053ffc7aaf3487a2f</id>
@@ -597,35 +763,6 @@ Licensed under <a href="https://github.com/Tech-Savant20/glide/blob/6b7a54b38c32
         <author>
             <name>IMiloDev</name>
             <uri>https://github.com/IMiloDev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Scheme Extension 1.3.3]]></title>
-        <id>https://windhawk.net/mods/cursor-scheme-extension#639a92fea7c275c2e3776c2677568c1f7f756202</id>
-        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
-        <updated>2026-12-13T13:01:41.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a system-wide fix for a Windows bug that can cause the Location Select and Person Select pointers to revert to the default Aero pointers when a custom pointer scheme is reloaded.</li>
-<li>Improved recovery after a cursor repair error and reduced background checks for default Aero pointers.</li>
-</ul>
-]]></content>
-        <author>
-            <name>CTravkin</name>
-            <uri>https://github.com/CTravkin</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.2]]></title>
-        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#440c8f4000ffb01792055f1aea69008b10ecc514</id>
-        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
-        <updated>2026-12-13T13:01:36.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix explorer crashing while windows are being closed: the mod no longer queries the taskbar's list of thumbnails (which can be out of sync with the thumbnails at that moment) and reads the window of each thumbnail from the thumbnail itself)</li>
-</ul>
-]]></content>
-        <author>
-            <name>HaVeN80</name>
-            <uri>https://github.com/haven80</uri>
         </author>
     </entry>
 </feed>
