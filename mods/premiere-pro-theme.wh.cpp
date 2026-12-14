@@ -335,11 +335,9 @@ until Premiere is restarted or the mod is disabled. That only matters if you
 are chasing a conflict with a GPU overlay or a capture tool — for that, turn
 the switch off and restart Premiere, or disable the mod.
 
-Two things about it are worth knowing. It answers to **Strength** but not to
-the **brightness ceiling**: the band is recognized by its own shape, and takes
-the **Monitor background** color directly rather than a stop on the ramp. And
-it leaves a monitor smaller than 400x300 alone, so a Source or Program panel
-squeezed very narrow keeps Premiere's own gray while the other one is themed.
+It answers to **Strength** but not to the **brightness ceiling**: the band is
+recognized by its own shape, and takes the **Monitor background** color
+directly rather than a stop on the ramp.
 
 The black *inside* the sequence frame is the rendered picture, not chrome, and
 stays black in every palette.
@@ -7503,7 +7501,7 @@ static void LoadSettings() {
 
     The rest of the test is the shape of the work: a viewport and a scissor
     that cover the whole render target, with no sub-rectangle taken out of
-    either. Anything smaller than 400x300 is not a monitor and is left alone,
+    either. Anything smaller than kBandMinWidth by kBandMinHeight is left alone,
     and "Monitor band", the layer's own switch, turns it off.
 */
 
@@ -7821,9 +7819,16 @@ static bool IsMonitorBandColor(const Settings& s,
 
 /*
     A draw that covers the whole render target, which the band does and a
-    thumbnail or a scope does not. The floor keeps the layer off surfaces far
-    too small to be a monitor.
+    draw into part of a surface does not.
+
+    The floor only keeps the layer off icon-sized surfaces. It is in pixels of
+    a panel the user is free to shrink, so it cannot say what a monitor is: at
+    400x300 a Program panel 288 pixels tall, an ordinary height with a tall
+    timeline under it, went back to Premiere's gray.
 */
+constexpr float kBandMinWidth = 64.0f;
+constexpr float kBandMinHeight = 32.0f;
+
 static bool IsFullMonitorState(const MonitorCommandState& state) {
     if (!state.hasViewport || !state.hasScissor) {
         return false;
@@ -7838,8 +7843,8 @@ static bool IsFullMonitorState(const MonitorCommandState& state) {
            state.viewport.TopLeftY == 0.0f &&
            state.scissor.left == 0 &&
            state.scissor.top == 0 &&
-           state.viewport.Width >= 400.0f &&
-           state.viewport.Height >= 300.0f &&
+           state.viewport.Width >= kBandMinWidth &&
+           state.viewport.Height >= kBandMinHeight &&
            std::fabs(state.viewport.Width - scissorWidth) <= 1.0f &&
            std::fabs(state.viewport.Height - scissorHeight) <= 1.0f;
 }
