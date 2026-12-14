@@ -5501,10 +5501,7 @@ function styleSections() {
 
     ['aero-settings-usage-resets-toggles', String.raw`
       ${glass}
-        [data-settings-panel] .rounded-2xl.ring-inset.ring-border-subtle,
-        ${glass}
-        [data-settings-panel] section:has(> [data-settings-search-entry="usage-limit-resets"])
-        [role="tabpanel"] {
+        [data-settings-panel] .rounded-2xl.ring-inset.ring-border-subtle {
         background: color-mix(in srgb,var(--color-surface,Canvas) 50%,transparent) !important;
         border-color: transparent !important;
         box-shadow: none !important;
@@ -5562,12 +5559,22 @@ function styleSections() {
       }
     `],
 
+    // Available and History share the same container. Keep both panels clear.
     ['aero-full-reset-clear', String.raw`
       ${glass}
         [data-settings-panel] section:has(> [data-settings-search-entry="usage-limit-resets"])
-        [role="tabpanel"][aria-labelledby$="-available-tab"] {
+        [role="tabpanel"] {
+        border-color: transparent !important;
+        box-shadow: none !important;
         background: transparent !important;
         backdrop-filter: none !important;
+      }
+
+      /* Nested reset rows retain the card inset even when Settings removes row padding. */
+      ${glass}
+        [data-settings-panel] section:has(> [data-settings-search-entry="usage-limit-resets"])
+        [role="tabpanel"] > :not(:last-child)::after {
+        inset-inline: 0 !important;
       }
     `],
 
