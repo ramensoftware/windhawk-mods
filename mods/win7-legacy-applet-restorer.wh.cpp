@@ -1636,7 +1636,12 @@ bool AddVirtualApplet(const std::wstring& virtualGuid, const std::wstring& realG
 // std::wstring until a path is actually relevant to this mod. Both needles
 // are checked in a single pass over the string instead of one full scan per
 // needle, halving the towlower/compare work in the common not-found case.
-bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
+// Bounded memoization of a PURE text predicate, not of registry state.
+// Microsoft documents thread_local storage here:
+// https://learn.microsoft.com/en-us/cpp/cpp/storage-classes-cpp#thread_local-c11
+// This custom cache is not a Microsoft-provided/approved registry cache.
+// No HKEYs, registry results, settings, translations or visibility are cached.
+bool ContainsRelevantKeywordInsensitiveUncached(const std::wstring& path) {
     static const wchar_t kClsid[] = L"clsid";
     static const wchar_t kControlPanel[] = L"controlpanel";
     static const size_t kClsidLen = wcslen(kClsid);
@@ -1654,6 +1659,45 @@ bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
         if (matchesAt(i, kControlPanel, kControlPanelLen)) return true;
     }
     return false;
+}
+
+bool ContainsRelevantKeywordInsensitive(const std::wstring& path) {
+    // Fixed-size POD TLS: no heap allocation, shared locks, destructors or I/O.
+    // Uppercase/non-ASCII inputs take the original path so C-locale changes
+    // cannot invalidate a cached towlower result (e.g. Turkish capital I).
+    constexpr size_t kCapacity = 8;
+    constexpr size_t kMaxChars = 256;
+    struct Entry {
+        wchar_t text[kMaxChars];
+        size_t length;
+        bool result;
+        bool valid;
+    };
+    struct Cache {
+        Entry entries[kCapacity];
+        size_t next;
+    };
+    static thread_local Cache cache{};
+    if (path.size() > kMaxChars)
+        return ContainsRelevantKeywordInsensitiveUncached(path);
+    for (wchar_t ch : path) {
+        if (static_cast<unsigned int>(ch) > 127 || (ch >= L'A' && ch <= L'Z'))
+            return ContainsRelevantKeywordInsensitiveUncached(path);
+    }
+    for (const auto& entry : cache.entries) {
+        if (entry.valid && entry.length == path.size() &&
+            std::char_traits<wchar_t>::compare(entry.text, path.data(), path.size()) == 0)
+            return entry.result;
+    }
+    const bool result = ContainsRelevantKeywordInsensitiveUncached(path);
+    auto& entry = cache.entries[cache.next];
+    entry.valid = false;
+    std::char_traits<wchar_t>::copy(entry.text, path.data(), path.size());
+    entry.length = path.size();
+    entry.result = result;
+    entry.valid = true;
+    cache.next = (cache.next + 1) % kCapacity;
+    return result;
 }
 
 // Guards g_classicTaskLinksFilePath. EnsureClassicTaskLinksFile() is called
@@ -4202,9 +4246,9 @@ LSTATUS WINAPI RegEnumKeyWHook(HKEY hKey, DWORD dwIndex, LPWSTR lpName, DWORD cc
     }
 }
 
-// Interim hardening only: this retains the existing in-place navigation.
-// Event handles below are NOT real process/thread handles. RAII and C++
-// catches do not repair that contract or impose a timeout on COM calls.
+// Retain the existing in-place navigation, but cancel the intercepted
+// process launch after Navigate2 accepts the request. No placeholder process
+// or thread handles are returned. RAII/catches do not impose a COM timeout.
 namespace BluetoothNavigation {
 template <typename T> class ComOwner {
     T* value_ = nullptr;
@@ -4231,16 +4275,6 @@ public:
     BstrOwner& operator=(const BstrOwner&) = delete;
     ~BstrOwner() { SysFreeString(value_); }
     BSTR get() const { return value_; }
-};
-class HandleOwner {
-    HANDLE value_;
-public:
-    explicit HandleOwner(HANDLE value) : value_(value) {}
-    HandleOwner(const HandleOwner&) = delete;
-    HandleOwner& operator=(const HandleOwner&) = delete;
-    ~HandleOwner() { if (value_) CloseHandle(value_); }
-    HANDLE get() const { return value_; }
-    HANDLE release() { HANDLE result = value_; value_ = nullptr; return result; }
 };
 static constexpr wchar_t kTarget[] =
     L"shell:::{26EE0668-A00A-44D7-9371-BEB064C98683}\\0\\::{28803F59-3A75-4058-995F-4EE5503B023C}";
@@ -4308,34 +4342,26 @@ BOOL WINAPI CreateProcessInternalWHook(
     const DWORD entryError = GetLastError();
     // Compatibility restoration: use the original command match and accept
     // the same launch parameters as the author's working implementation.
-    // This deliberately retains its process-handle contract limitation.
+    // Only the completion result changes: accepted navigation cancels launch.
     if (g_settings.enableBluetooth.load() && !navigating && processInfo &&
         MatchesOriginalCommand(commandLine)) {
-        Wh_Log(L"Bluetooth navigation compat-r2: intercepted flags=0x%08lX inherit=%d token=%d newToken=%d processAttrs=%d threadAttrs=%d startupCb=%lu",
+        Wh_Log(L"Bluetooth navigation cancel-r3: intercepted flags=0x%08lX inherit=%d token=%d newToken=%d processAttrs=%d threadAttrs=%d startupCb=%lu",
             flags, inheritHandles, token != nullptr, newToken != nullptr,
             processAttributes != nullptr, threadAttributes != nullptr,
             startupInfo ? startupInfo->cb : 0);
         try {
+            bool navigated = false;
             {
                 ReentryGuard guard;
-                // Allocate both handles BEFORE navigating: failure must not
-                // navigate and then also execute the native fallback.
-                HandleOwner processEvent(CreateEventW(nullptr, TRUE, TRUE, nullptr));
-                if (!processEvent.get()) {
-                    Wh_Log(L"Bluetooth navigation: process placeholder allocation failed: %lu", GetLastError());
-                } else {
-                    HandleOwner threadEvent(CreateEventW(nullptr, TRUE, TRUE, nullptr));
-                    if (!threadEvent.get()) {
-                        Wh_Log(L"Bluetooth navigation: thread placeholder allocation failed: %lu", GetLastError());
-                    } else if (NavigateForegroundExplorer(kTarget)) {
-                        PROCESS_INFORMATION result{};
-                        result.hProcess = processEvent.release();
-                        result.hThread = threadEvent.release();
-                        *processInfo = result;
-                        SetLastError(entryError);
-                        return TRUE;
-                    }
-                }
+                navigated = NavigateForegroundExplorer(kTarget);
+            }
+            if (navigated) {
+                // Navigation was accepted; no process was created. Do not
+                // fall through to a native launch or fabricate process data.
+                // Whether Explorer suppresses cancellation UI needs a native test.
+                Wh_Log(L"Bluetooth navigation cancel-r3: accepted in place; cancelling process launch with ERROR_CANCELLED");
+                SetLastError(ERROR_CANCELLED);
+                return FALSE;
             }
         } catch (...) {
             // C++ exceptions only; not an AV/deadlock/COM timeout handler.
@@ -4343,7 +4369,7 @@ BOOL WINAPI CreateProcessInternalWHook(
         }
     }
     if (MatchesOriginalCommand(commandLine))
-        Wh_Log(L"Bluetooth navigation compat-r2: native fallback enabled=%d reentry=%d processInfo=%d; separate window possible", g_settings.enableBluetooth.load(), navigating, processInfo != nullptr);
+        Wh_Log(L"Bluetooth navigation cancel-r3: native fallback enabled=%d reentry=%d processInfo=%d; separate window possible", g_settings.enableBluetooth.load(), navigating, processInfo != nullptr);
     SetLastError(entryError);
     return CreateProcessInternalWOriginal(
         token, application, commandLine, processAttributes, threadAttributes,
