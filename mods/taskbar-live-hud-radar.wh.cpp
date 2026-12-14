@@ -2,7 +2,7 @@
 // @id              taskbar-live-hud-radar
 // @name            Taskbar Live HUD
 // @description     Compact system monitoring widget for the taskbar: CPU, RAM, GPU, temperatures, disk speed, network speed, optional ping and a working set trimmer
-// @version         1.2.3
+// @version         1.2.4
 // @author          Lemon
 // @github          https://github.com/its-lemon
 // @homepage        https://github.com/its-lemon
@@ -611,7 +611,7 @@ void UpdateCachedFonts(UINT dpi, int fontSize) {
 }
 
 void SyncWindowGeometry();
-void FastRepositionOnly();
+void FastRepositionOnly(bool* outClampedX = nullptr, int* outOffsetAdjust = nullptr);
 void ShowGraphWindow(bool activate);
 void ToggleGraphWindow();
 
@@ -1922,7 +1922,10 @@ void ToggleGraphWindow() {
     ShowGraphWindow(true);
 }
 
-bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int& posY) {
+bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int& posY,
+                          bool* outClampedX = nullptr, int* outOffsetAdjust = nullptr) {
+    if (outClampedX) *outClampedX = false;
+    if (outOffsetAdjust) *outOffsetAdjust = 0;
     if (!hTray) return false;
     RECT rcTray = {};
     if (!GetWindowRect(hTray, &rcTray)) return false;
@@ -1945,23 +1948,60 @@ bool CalculateHudPosition(HWND hTray, int exactWidth, int height, int& posX, int
     } else if (anchor == AnchorMode::Left) {
         posX = rcTray.left + ScaleDpi(offsetX, dpi);
     } else {
-        posX = rcTray.right - exactWidth - ScaleDpi(200, dpi);
+        // 194 + offsetX keeps the default 200 px reserve while honoring the
+        // drag offset, so Alt+drag works even when the tray rect is unusable.
+        posX = rcTray.right - exactWidth - ScaleDpi(194 + offsetX, dpi);
         HWND hNotify = FindWindowExW(hTray, NULL, L"TrayNotifyWnd", NULL);
-        if (hNotify && IsWindowVisible(hNotify)) {
-            RECT rcNotify;
-            if (GetWindowRect(hNotify, &rcNotify) && rcNotify.right > rcNotify.left) {
-                posX = rcNotify.left - exactWidth - ScaleDpi(offsetX, dpi);
-                int notifyH = rcNotify.bottom - rcNotify.top;
-                if (notifyH > 0) {
-                    posY = rcNotify.top + (notifyH - height) / 2;
-                }
+        RECT rcNotify = {};
+        // Only trust the notification area rect while it is visible and really
+        // lies inside the taskbar. Third-party taskbar widgets (media players,
+        // etc.) can hide or temporarily move it, and following such a rect used
+        // to push the HUD off the screen.
+        if (hNotify && IsWindowVisible(hNotify) && GetWindowRect(hNotify, &rcNotify) &&
+            rcNotify.right > rcNotify.left && rcNotify.bottom > rcNotify.top &&
+            rcNotify.left >= rcTray.left && rcNotify.right <= rcTray.right &&
+            rcNotify.top >= rcTray.top && rcNotify.bottom <= rcTray.bottom) {
+            posX = rcNotify.left - exactWidth - ScaleDpi(offsetX, dpi);
+            int notifyH = rcNotify.bottom - rcNotify.top;
+            if (notifyH > 0) {
+                posY = rcNotify.top + (notifyH - height) / 2;
             }
         }
+    }
+
+    // Never let the HUD leave the taskbar's monitor. A wide third-party
+    // taskbar widget or a large custom offset could otherwise place the
+    // widget partially (or completely) off-screen.
+    HMONITOR hMon = MonitorFromWindow(hTray, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetMonitorInfoW(hMon, &mi)) {
+        int margin = ScaleDpi(2, dpi);
+        int minX = mi.rcMonitor.left + margin;
+        int maxX = mi.rcMonitor.right - exactWidth - margin;
+        if (maxX < minX) maxX = minX;  // Wider than the monitor: pin to the left edge.
+        int clampedPosX = (std::max)(minX, (std::min)(maxX, posX));
+        if (clampedPosX != posX) {
+            if (outClampedX) *outClampedX = true;
+            if (outOffsetAdjust) {
+                // Unscaled offset shift that moves the widget back to the
+                // clamped edge, so a drag can continue without a dead zone.
+                int adjust = MulDiv(clampedPosX - posX, 96, (int)dpi);
+                *outOffsetAdjust += (anchor == AnchorMode::Left) ? adjust : -adjust;
+            }
+            posX = clampedPosX;
+        }
+
+        int minY = mi.rcMonitor.top + margin;
+        int maxY = mi.rcMonitor.bottom - height - margin;
+        if (maxY < minY) maxY = minY;
+        posY = (std::max)(minY, (std::min)(maxY, posY));
     }
     return true;
 }
 
-void FastRepositionOnly() {
+void FastRepositionOnly(bool* outClampedX, int* outOffsetAdjust) {
+    if (outClampedX) *outClampedX = false;
+    if (outOffsetAdjust) *outOffsetAdjust = 0;
     HWND hWnd = g_hHudWnd.load();
     if (!hWnd) return;
 
@@ -1980,7 +2020,7 @@ void FastRepositionOnly() {
     if (exactWidth <= 0 || height <= 0) return;
 
     int posX = 0, posY = 0;
-    if (!CalculateHudPosition(hTray, exactWidth, height, posX, posY)) return;
+    if (!CalculateHudPosition(hTray, exactWidth, height, posX, posY, outClampedX, outOffsetAdjust)) return;
 
     if (IsWindowVisible(hWnd) && rcHud.left == posX && rcHud.top == posY) {
         return;
@@ -2435,7 +2475,22 @@ LRESULT CALLBACK HudWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                     std::lock_guard<std::mutex> lock(g_settingsMutex);
                     settings.offsetX = newOffset;
                 }
-                FastRepositionOnly();
+                bool clampedX = false;
+                int offsetAdjust = 0;
+                FastRepositionOnly(&clampedX, &offsetAdjust);
+                if (clampedX) {
+                    // The widget is pinned to the monitor edge. Move the offset
+                    // to the edge as well and re-anchor the drag, otherwise the
+                    // offset keeps growing and dragging back has a dead zone.
+                    newOffset = (std::max)(-400, (std::min)(1500, newOffset + offsetAdjust));
+                    {
+                        std::lock_guard<std::mutex> lock(g_settingsMutex);
+                        settings.offsetX = newOffset;
+                    }
+                    g_dragStartPt = pt;
+                    g_dragStartOffset = newOffset;
+                    FastRepositionOnly();
+                }
             }
             return 0;
         }
@@ -2845,7 +2900,8 @@ void WhTool_ModUninit() {
         SetEvent(g_hStopEvent);
     }
 
-    // Join GUI thread first so its windows and WinEvent hooks are torn down before worker threads exit.
+    // Join the GUI thread first: it's the only thread that starts trim threads
+    // and writes g_hCleanThread, so the handle is stable once it has exited.
     for (HANDLE* h : { &g_hGuiThread, &g_hPingThread, &g_hStatsThread, &g_hCleanThread }) {
         if (*h) {
             WaitForSingleObject(*h, INFINITE);

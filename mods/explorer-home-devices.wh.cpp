@@ -6,9 +6,9 @@
 // @description     Adds a native WinUI section for devices and drives after Quick access on the Windows 11 File Explorer Home page.
 // @description:pt  Adiciona uma seção WinUI nativa de dispositivos e unidades depois de Acesso rápido na Página Inicial do Explorador do Windows 11.
 // @description:es  Agrega una sección WinUI nativa de dispositivos y unidades después de Acceso rápido en la página Inicio del Explorador de Windows 11.
-// @version         1.0.1
-// @author          crazyboyybs
-// @github          https://github.com/crazyboyybs
+// @version         1.0.1.1
+// @author          DanIsOnGit
+// @github          https://github.com/DanIsOnGit
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -lcomctl32 -lwindowscodecs -luuid -lgdi32 -ladvapi32
@@ -19,7 +19,7 @@
 /*
 # Devices and drives in the File Explorer Home folder
 
-![Devices and drives in Explorer Home](https://raw.githubusercontent.com/crazyboyybs/assets/refs/heads/main/Dispositivos%20e%20unidades.png)
+![Devices and drives in Explorer Home](https://raw.githubusercontent.com/DanIsOnGit/assets/refs/heads/main/Dispositivos%20e%20unidades.png)
 
 The This PC folder in Windows File Explorer shows your drives, this mod
 brings that to the Home folder. It adds a native **Devices and drives**
@@ -1154,13 +1154,9 @@ class UniqueBitmap {
     HBITMAP bitmap_;
 };
 
-// The card renders the icon at 48 effective (DIP) pixels; 96 covers up to
-// 200% display scaling crisply without the memory cost of a full 256x256
-// jumbo bitmap for every drive. IShellItemImageFactory::GetImage scales
-// proportionally to whatever is actually available, so unlike the system
-// image list's fixed-size slots (SHIL_JUMBO included), a drive whose icon
-// has no 256px variant is never padded into an empty canvas at this size.
-constexpr int kDriveIconTargetSize = 96;
+// A 48-DIP card needs up to 192 pixels at 400% scaling. The Shell scales
+// the available icon proportionally instead of padding a jumbo-list slot.
+constexpr int kDriveIconTargetSize = 192;
 
 bool PopulateDriveIcon(DriveInfo& drive, IShellItem* shellItem,
                        IWICImagingFactory* imagingFactory) {
@@ -2010,11 +2006,13 @@ bool ShowDriveContextMenu(HWND owner,
             // DrainPendingShellInteractions's WM_CANCELMODE can actually
             // dismiss.
             OpenContextMenuScope openMenuScope;
-            command = TrackPopupMenuEx(
-                menu.get(),
-                TPM_RETURNCMD | TPM_LEFTALIGN | TPM_LEFTBUTTON |
-                    TPM_RIGHTBUTTON,
-                screenPoint.x, screenPoint.y, owner, nullptr);
+            if (!g_unloading.load()) {
+                command = TrackPopupMenuEx(
+                    menu.get(),
+                    TPM_RETURNCMD | TPM_LEFTALIGN | TPM_LEFTBUTTON |
+                        TPM_RIGHTBUTTON,
+                    screenPoint.x, screenPoint.y, owner, nullptr);
+            }
         }
 
         g_trackedContextMenu3 = nullptr;
@@ -6367,7 +6365,7 @@ void RemoveShellNotificationsForCurrentThread() {
     RemoveDriveKeyboardMessageHookForCurrentThread();
 }
 
-void DrainPendingShellInteractions() {
+void PostCancelDriveContextMenus() {
     if (g_openContextMenuCount.load() > 0) {
         std::vector<HWND> windows;
         {
@@ -6383,21 +6381,25 @@ void DrainPendingShellInteractions() {
             }
         }
     }
+}
 
+void DrainPendingShellInteractions() {
     unsigned waitIterations = 0;
     while (g_openContextMenuCount.load() > 0) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        if (++waitIterations % 20 == 0) {
+        PostCancelDriveContextMenus();
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        if (++waitIterations % 5 == 0) {
             Wh_Log(L"Waiting for %d drive context menu(s) to close",
                    g_openContextMenuCount.load());
         }
     }
 
     // InvokeCommand can be running modal Shell UI (Format, Properties, an
-    // Eject confirmation) that WM_CANCELMODE cannot dismiss. Just wait for
-    // it, without spinning a cancel attempt that can't succeed.
+    // Eject confirmation) that WM_CANCELMODE cannot dismiss. Only cancel
+    // menus if another in-flight Shell call opens one while we wait.
     unsigned logIterations = 0;
     while (g_pendingCommandInvocations.load() > 0) {
+        PostCancelDriveContextMenus();
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         if (++logIterations % 25 == 0) {
             Wh_Log(L"Waiting for %d drive command dialog(s) to close",
@@ -6412,6 +6414,8 @@ void DrainPendingShellInteractions() {
     // by whichever single call was already in flight.
     unsigned shellUiLogIterations = 0;
     while (g_pendingShellUiCalls.load() > 0) {
+        // GetUIObjectOf/QueryContextMenu can finish after unload started.
+        PostCancelDriveContextMenus();
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         if (++shellUiLogIterations % 25 == 0) {
             Wh_Log(L"Waiting for %d drive Shell UI call(s) to finish",
@@ -6429,9 +6433,7 @@ void WINAPI RemoveDevicesSectionsForCurrentThreadProc(void*) {
     ReleaseNavigationControllerForCurrentThread();
 }
 
-// Shared by Wh_ModBeforeUninit and Wh_ModUninit: Wh_ModBeforeUninit always
-// runs first in a normal unload, but every step here is idempotent, so
-// calling it from both is a harmless safety net rather than a real repeat.
+// Called by Wh_ModBeforeUninit while hooks are still active.
 void DrainModStateForUnload() {
     g_unloading.store(true);
     DrainPendingShellInteractions();

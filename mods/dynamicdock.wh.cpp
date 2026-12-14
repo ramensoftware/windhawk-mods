@@ -2,7 +2,7 @@
 // @id              dynamicdock
 // @name            DynamicDock
 // @description     For Ultrawide Monitors: Force the taskbar to follow your mouse when it touches the edge and your icons will be centered on your mouse. Works with default and modded taskbars.
-// @version         1.0.1
+// @version         1.0.2
 // @author          IIKiiNGsLYII
 // @github          https://github.com/IIKiiNGsLYII
 // @include         explorer.exe
@@ -70,6 +70,10 @@ to the Start button). DynamicDock moves the Start button with the bar, so Start 
   Explorer: open Task Manager, search for **Windows Explorer**, right-click **Windows Explorer** and choose
   **Restart**. This rebuilds the taskbar from scratch (it also closes open File
   Explorer windows). You may need to tap your windows key on the keyboard for the taskbar to reappear. Then return to windhawk and toggle your mods on/off as needed to function properly.
+- **The bar opens a little to the left or right of the mouse with your theme:** taskbar themes draw their icons at
+  slightly different spots. Use **Fine-tune position (pixels)** in the **Position and movement** settings to nudge the
+  bar: a negative number moves it left, a positive number moves it right (0 = centered on the mouse). Try steps of
+  about 20.
 - After installing or updating the mod, the first touch of the screen edge can
   take a moment while DynamicDock finds the taskbar.
 - To report a problem, turn on **Debug logging** on the mod's Advanced tab,
@@ -105,6 +109,9 @@ to the Start button). DynamicDock moves the Start button with the bar, so Start 
   - EdgePadding: 0
     $name: Distance from screen edges (pixels)
     $description: The bar always stays at least this far from the left and right edges of the screen. 0 lets it touch the edges.
+  - Offset: 0
+    $name: Fine-tune position (pixels)
+    $description: Nudges the bar left or right of the mouse, for themes that draw the icons slightly off-center. Negative moves it left, positive moves it right. 0 = centered on the mouse.
   - MaxSlide: 0
     $name: Maximum distance from center (pixels)
     $description: Limits how far the middle of the bar can move away from the middle of the screen, on both sides. 0 means no limit (the bar can go all the way to the edges).
@@ -192,6 +199,7 @@ struct Settings {
     Corners corners;
     int cornerRadius;  // screen pixels
     int edgePadding;  // screen pixels
+    int offset;       // screen pixels added to the cursor x (theme fine-tuning), may be negative
     int centerZone;   // percent of the display width around the center that keeps the stock taskbar
     int maxSlideLeft, maxSlideRight;  // screen pixels from the display center, 0 = unlimited
 };
@@ -244,6 +252,7 @@ struct Bar {
     std::atomic<bool> checkPending = false;    // a re-layout check is queued on the UI thread
     std::atomic<double> placedWidth = 0;       // icons width when last placed, DIPs
     std::atomic<bool> measureRow = false;      // placedWidth measures the icon row's buttons (not the whole frame)
+    std::atomic<bool> measureInFrame = false;  // placedWidth is the visible extent (compact bar, tray inside the frame)
     // Poll thread only:
     DWORD lastProbe = 0;
     DWORD hiddenAt = 0;                        // last time the taskbar was seen fully hidden
@@ -252,6 +261,7 @@ struct Bar {
     // UI thread only (strong XAML references are dropped there in the final reset):
     Moved icons;
     bool frameWasStretched = false;            // we switched the frame from Stretch to Center
+    TrayMode trayMode = TrayMode::withBar;     // tray mode of the last placement (with the bar in the center zone)
     winrt::weak_ref<FrameworkElement> tray;    // cached SystemTrayFrame
     winrt::weak_ref<FrameworkElement> background;
     Thickness backgroundMargin{};
@@ -331,7 +341,7 @@ FrameworkElement FindByName(DependencyObject node, std::wstring_view name, int d
 FrameworkElement FindTray(Bar& b, FrameworkElement frame) {  // UI thread; cached
     auto root = frame.XamlRoot();
     if (auto t = b.tray.get(); t && t.XamlRoot() == root) return t;
-    auto t = FindByClass(root.Content(), L"SystemTrayFrame", 8);
+    auto t = FindByClass(root.Content(), L"SystemTrayFrame", 12);  // deeper on builds with the tray in the frame
     b.tray = t ? winrt::make_weak(t) : winrt::weak_ref<FrameworkElement>{};
     return t;
 }
@@ -469,6 +479,43 @@ bool IsInside(DependencyObject e, DependencyObject ancestor) {
     for (auto p = e; p; p = Media::VisualTreeHelper::GetParent(p))
         if (p == ancestor) return true;
     return false;
+}
+
+// Newer Windows 11 builds put the tray inside the frame's icon row, and Taskbar Styler themes for them pad the
+// frame (MinWidth, button margins), so the frame's box no longer matches what is drawn. Compact bar: the extent of
+// what is actually visible (buttons, plus the tray unless it's excluded), relative to the frame's left edge, DIPs.
+Extent VisibleExtent(FrameworkElement frame, FrameworkElement tray, bool includeTray) {
+    Extent ext{INFINITY, -INFINITY};
+    bool sawTray = false;
+    auto add = [&](FrameworkElement e) {
+        double x = e.TransformToVisual(frame).TransformPoint({0, 0}).X - TranslateX(e);  // without our own shift
+        if (e == tray) {  // the tray may be mid-glide from "edge": use its layout spot, which ignores render transforms
+            if (auto parent = Media::VisualTreeHelper::GetParent(e).try_as<UIElement>())
+                x = parent.TransformToVisual(frame).TransformPoint({0, 0}).X + e.ActualOffset().x;
+        }
+        ext.left = std::min(ext.left, x);
+        ext.right = std::max(ext.right, x + e.ActualWidth());
+    };
+    if (auto row = FindByName(frame, L"TaskbarFrameRepeater", 4)) {
+        int n = Media::VisualTreeHelper::GetChildrenCount(row);
+        for (int i = 0; i < n; i++) {
+            auto child = Media::VisualTreeHelper::GetChild(row, i).try_as<FrameworkElement>();
+            if (!child || child.Visibility() != Visibility::Visible || child.ActualWidth() <= 0) continue;
+            // Recycled buttons are parked far outside. Test against the frame, not the row: Taskbar Styler 1.11.2 themes
+            // push every real button far past the row's own width with a margin (that's how they center the icons).
+            auto at = child.TransformToVisual(frame).TransformPoint({0, 0});
+            if (at.X < -1 || at.X > frame.ActualWidth() || at.Y < -frame.ActualHeight() || at.Y > frame.ActualHeight()) continue;
+            if (tray && IsInside(tray, child)) {  // the tray's host: measure the tray itself
+                sawTray = true;
+                if (includeTray) add(tray);
+                continue;
+            }
+            add(child);
+        }
+    }
+    if (tray && includeTray && !sawTray && IsInside(tray, frame)) add(tray);  // in the frame but outside the icon row
+    if (ext.right < ext.left) ext = {0, frame.ActualWidth()};  // nothing found: fall back to the frame
+    return ext;
 }
 
 // Full width: elements that should stay put (Widgets, background, tray) are shifted back by the frame's shift. While
@@ -656,7 +703,12 @@ void Apply(Bar& b, int cursorX, bool animate) {
             double moverWas = LeftEdge(mover);
 
             double scale = root.RasterizationScale();
-            bool trayWithBar = !top && trayFrame && settings.trayMode == TrayMode::withBar;
+            // The center zone shows the compact bar centered on the screen: keep the tray with it there. The other tray
+            // modes ("edge", "hidden") are for a bar that has moved off-center.
+            bool centered = std::fabs((cursorX - windowLeft) / scale - root.Size().Width / 2) < 1;
+            TrayMode trayMode = centered ? TrayMode::withBar : settings.trayMode;
+            b.trayMode = trayMode;
+            bool trayWithBar = !top && trayFrame && trayMode == TrayMode::withBar;
             // Full width: the icon row is screen-wide, so place its app buttons, not the row.
             Extent content = rowMode ? ContentExtent(row) : Extent{};
             if (rowMode) {  // make the app buttons' extent relative to the frame instead of the row
@@ -666,15 +718,17 @@ void Apply(Bar& b, int cursorX, bool animate) {
                 content.othersBefore += rowOffset;
                 content.othersAfter += rowOffset;
             }
+            bool trayInFrame = trayFrame && IsInside(trayFrame, frame);  // then it moves with the frame
+            bool compactInFrame = !top && trayInFrame;  // newer Windows 11: tray is part of the frame
+            if (compactInFrame) content = VisibleExtent(frame, trayFrame, trayMode == TrayMode::withBar);
             double contentL = content.left;
-            double iconsW = rowMode ? content.Width() : mover.ActualWidth();
-            double trayW = trayWithBar ? trayFrame.ActualWidth() : 0;
+            double iconsW = rowMode || compactInFrame ? content.Width() : mover.ActualWidth();
+            double trayW = trayWithBar && !compactInFrame ? trayFrame.ActualWidth() : 0;  // in the frame: already counted
             double total = iconsW + trayW;
             double width = root.Size().Width, mid = width / 2, pad = settings.edgePadding / scale;
             double home = LeftEdge(mover) - TranslateX(mover) - b.icons.Shift(mover);  // the mover's unshifted left edge
             // Full width keeps its tray at the right edge and Widgets in the left corner: the icons stay between them.
             double leftLimit = 0, rightLimit = width;
-            bool trayInFrame = trayFrame && IsInside(trayFrame, frame);  // then it moves with the frame and is held back
             if (top) {
                 if (trayFrame) rightLimit = std::min(rightLimit, TrayHome(trayFrame) - (trayInFrame ? b.icons.Shift(mover) : 0));
                 if (rowMode) {
@@ -682,7 +736,7 @@ void Apply(Bar& b, int cursorX, bool animate) {
                     rightLimit = std::min(rightLimit, home + content.othersAfter);
                 }
             }
-            double center = (cursorX - windowLeft) / scale;
+            double center = (cursorX - windowLeft + settings.offset) / scale;
             if (settings.maxSlideLeft) center = std::max(center, mid - settings.maxSlideLeft / scale);
             if (settings.maxSlideRight) center = std::min(center, mid + settings.maxSlideRight / scale);
             double lo = leftLimit + pad;
@@ -703,11 +757,28 @@ void Apply(Bar& b, int cursorX, bool animate) {
                 StyleTray(b, frame, trayFrame, TrayMode::withBar);  // tray and clock stay as Windows placed them
                 b.trayTarget = 0;
             } else {
-                double trayHome = trayFrame ? TrayHome(trayFrame) : 0;
-                if (trayFrame) Glide(b.trayGlide, trayFrame, trayWas, trayWithBar ? left + iconsW - trayHome : 0, animate);
-                b.trayTarget = trayWithBar ? left + iconsW : 0;
-                ExtendBackground(b, frame, b.frameWasStretched && trayWithBar ? trayW : 0);
-                StyleTray(b, frame, trayFrame, settings.trayMode, settings.corners, settings.cornerRadius / scale);
+                if (compactInFrame) {
+                    // The tray rides along with the frame, so "with the bar" needs no shift of ours. "Edge" moves it to the
+                    // screen's right edge: in this layout its own spot is next to the icons, wherever they are.
+                    double edgeShift = width - trayFrame.ActualWidth() - TrayHome(trayFrame);
+                    Glide(b.trayGlide, trayFrame, trayWas, trayMode == TrayMode::edge ? edgeShift : 0, animate);
+                    b.trayTarget = 0;
+                } else {
+                    double trayHome = trayFrame ? TrayHome(trayFrame) : 0;
+                    if (trayFrame) Glide(b.trayGlide, trayFrame, trayWas, trayWithBar ? left + iconsW - trayHome : 0, animate);
+                    b.trayTarget = trayWithBar ? left + iconsW : 0;
+                }
+                ExtendBackground(b, frame, b.frameWasStretched && trayWithBar && !compactInFrame ? trayW : 0);
+                if (compactInFrame && b.frameWasStretched && trayMode != TrayMode::withBar) {
+                    // Default taskbar, tray inside the frame but hidden or moved to the edge: end the background at the
+                    // icons, so no empty strip of taskbar is left where the tray was.
+                    frame.UpdateLayout();
+                    if (auto bg = b.background.get()) {
+                        double bgRight = bg.TransformToVisual(frame).TransformPoint({0, 0}).X + bg.ActualWidth();
+                        ExtendBackground(b, frame, std::min(0.0, content.right - bgRight));
+                    }
+                }
+                StyleTray(b, frame, trayFrame, trayMode, settings.corners, settings.cornerRadius / scale);
                 frame.UpdateLayout();  // the background's new width, for the corner clip
                 RoundCorners(frame, b.frameWasStretched ? settings.corners : Corners::none, settings.cornerRadius / scale);
             }
@@ -715,8 +786,14 @@ void Apply(Bar& b, int cursorX, bool animate) {
                    trayFrame ? L"" : L" (tray NOT found)", left, animate ? L" (glide)" : L"");
 
             b.placedWidth = iconsW;
-            b.spanLeft = windowLeft + (int)(left * scale);
-            b.spanRight = windowLeft + (int)((left + total) * scale);
+            b.measureInFrame = compactInFrame;
+            if (compactInFrame || rowMode)
+                Wh_Log(L"  extent %.0f..%.0f in frame (frame %.0f wide), tray %s", content.left, content.right, mover.ActualWidth(),
+                       trayInFrame ? L"inside the frame" : trayFrame ? L"separate" : L"not found");
+            // The follow span is where the cursor may rest without re-placing: the bar's span without the fine-tune
+            // offset, so a large offset can't leave the cursor outside it right after placement.
+            b.spanLeft = windowLeft + (int)(left * scale) - settings.offset;
+            b.spanRight = windowLeft + (int)((left + total) * scale) - settings.offset;
             b.appliedX = cursorX;
         } catch (winrt::hresult_error const& e) {
             Wh_Log(L"Apply failed: %08X %s", e.code().value, e.message().c_str());
@@ -743,13 +820,19 @@ void QueueCheck(Bar& b) {
             try {
                 auto settings = CurrentSettings();
                 bool iconsOnly = settings.topTaskbar || settings.bottomFullWidth;
-                if (auto moved = b.icons.element.get(); moved && std::fabs(MovedWidth(moved, b.measureRow) - b.placedWidth) > 1) {
+                double width = 0;
+                if (auto moved = b.icons.element.get()) {
+                    width = b.measureInFrame  // the frame may have a fixed width (theme MinWidth): compare what's drawn
+                                ? VisibleExtent(frame, FindTray(b, frame), b.trayMode == TrayMode::withBar).Width()
+                                : MovedWidth(moved, b.measureRow);
+                }
+                if (width > 0 && std::fabs(width - b.placedWidth) > 1) {
                     Apply(b, b.appliedX, settings.smoothFollow);
                     return;
                 }
-                if (iconsOnly || settings.trayMode != TrayMode::withBar) return;
+                if (iconsOnly || b.trayMode != TrayMode::withBar) return;
                 auto trayFrame = FindTray(b, frame);
-                if (!trayFrame) return;
+                if (!trayFrame || IsInside(trayFrame, frame)) return;  // a tray inside the frame moves with it
                 double shift = TranslateX(trayFrame);
                 double want = b.trayTarget - TrayHome(trayFrame);
                 if (std::fabs(want - shift) > 0.5) {
@@ -795,6 +878,8 @@ bool IsOwnWindow(HWND hwnd) {
     return pid == GetCurrentProcessId();  // other explorer.exe processes (folder windows, COM servers) have no taskbar
 }
 
+std::atomic<HWND> g_mainTaskbar;  // this process's Shell_TrayWnd, refreshed with the taskbar list
+
 // This process's taskbar windows, refreshed about once a second (poll thread only).
 std::vector<HWND> Taskbars(Settings const& s) {
     static std::vector<HWND> cached;
@@ -804,10 +889,21 @@ std::vector<HWND> Taskbars(Settings const& s) {
     refreshedAt = GetTickCount();
     allMonitors = s.allMonitors;
     cached.clear();
-    if (HWND main = FindWindow(L"Shell_TrayWnd", nullptr); main && IsOwnWindow(main)) cached.push_back(main);
-    if (s.allMonitors)
-        for (HWND h = nullptr; (h = FindWindowEx(nullptr, h, L"Shell_SecondaryTrayWnd", nullptr));)
-            if (IsOwnWindow(h)) cached.push_back(h);
+    // Enumerate this process's windows: tools such as YASB, Zebar or ManagedShell-based shells create their own
+    // Shell_TrayWnd, and FindWindow could return theirs instead of the real taskbar.
+    struct Found { HWND main = nullptr; std::vector<HWND> secondary; } found;
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        auto& f = *reinterpret_cast<Found*>(p);
+        WCHAR cls[32];
+        if (IsOwnWindow(h) && GetClassName(h, cls, ARRAYSIZE(cls))) {
+            if (_wcsicmp(cls, L"Shell_TrayWnd") == 0) f.main = h;
+            else if (_wcsicmp(cls, L"Shell_SecondaryTrayWnd") == 0) f.secondary.push_back(h);
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&found));
+    g_mainTaskbar = found.main;
+    if (found.main) cached.push_back(found.main);
+    if (s.allMonitors) cached.insert(cached.end(), found.secondary.begin(), found.secondary.end());
     for (HWND h : cached) {  // monitor rects, refreshed with the list
         MONITORINFO mi = {sizeof(mi)};
         GetMonitorInfo(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi);
@@ -912,7 +1008,7 @@ int WINAPI TaskbarFrameAutomationPeer_GetBoundingRectangleCore_Hook(void* pThis,
                 if (b->frame.get() != frame) {
                     b->frame = winrt::make_weak(frame);
                     b->appliedX = INT_MIN;  // re-place on the next edge touch
-                    Wh_Log(L"Got TaskbarFrame for %s", b->hwnd == FindWindow(L"Shell_TrayWnd", nullptr) ? L"the main taskbar" : L"a secondary taskbar");
+                    Wh_Log(L"Got TaskbarFrame for %s", b->hwnd == g_mainTaskbar ? L"the main taskbar" : L"a secondary taskbar");
                 }
             }
         } catch (...) {
@@ -980,6 +1076,7 @@ void LoadSettings() {
     std::wstring tray = WindhawkUtils::StringSetting(Wh_GetStringSetting(L"Tray.TrayPlacement")).get();
     s.trayMode = tray == L"edge" ? TrayMode::edge : tray == L"hidden" ? TrayMode::hidden : TrayMode::withBar;
     s.edgePadding = std::max(0, Wh_GetIntSetting(L"Position.EdgePadding"));
+    s.offset = std::clamp(Wh_GetIntSetting(L"Position.Offset"), -2000, 2000);
     std::wstring corners = WindhawkUtils::StringSetting(Wh_GetStringSetting(L"Appearance.Corners")).get();
     s.corners = corners == L"top" ? Corners::top : corners == L"all" ? Corners::all : Corners::none;
     s.cornerRadius = std::max(0, Wh_GetIntSetting(L"Appearance.CornerRadius"));

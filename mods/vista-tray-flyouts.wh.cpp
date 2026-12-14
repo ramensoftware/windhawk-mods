@@ -7,6 +7,12 @@
 // @github          https://github.com/notalocalmoderator
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject -ladvapi32
+// @description     Hover tooltips for system tray icons from Windows Vista
+// @version         1.0.0
+// @author          chartersamster
+// @github          https://github.com/notalocalmoderator
+// @include         explorer.exe
+// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -44,6 +50,30 @@ This mod replicates this functionality.
 * On Windows 11, the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three *icon keywords* settings so they match the accessibility names in your display language (for example `netzwerk` and `akku` on German Windows). The clock flyout does not depend on the language.
 * This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.
 * The flyouts can use the Windows Vista icons that come with the mod (the default) or the icons of your current system theme. The system icons are plain icons, so for example the battery icon doesn't show the charge level.
+In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional "text-only" ones, which were removed in Windows 7.
+This mod replicates this functionality.
+
+**Network flyout**
+
+![Network flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png)
+
+**Volume flyout**
+
+![Volume flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png)
+
+**Battery flyout (for laptops)**
+
+![Battery flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png)
+
+**Calendar flyout**
+
+![Calendar flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png)
+
+## Notes
+
+* **Display language:** On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three *icon keywords* settings so they match the accessibility names in your display language (for example `netzwerk` and `akku` on German Windows). The clock flyout does not depend on the language.
+* This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.
+* This isn't a full 1:1 recreation, so expect some inaccurate elements.
 
 ## Credits
 * Don't be mad, but some of the code is written by **Anthropic Claude** (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)
@@ -1069,6 +1099,10 @@ struct Content {
     std::wstring Key() const {
         std::wstring k = std::to_wstring((int)kind) + L"|" + l1 + L"|" + std::to_wstring(pct) +
                          (ac ? L"a" : L"b") + (muted ? L"m" : L"u") + std::to_wstring(dev) + L"|" + plan + L"|" + devIcon;
+
+    std::wstring Key() const {
+        std::wstring k = std::to_wstring((int)kind) + L"|" + l1 + L"|" + std::to_wstring(pct) +
+                         (ac ? L"a" : L"b") + (muted ? L"m" : L"u") + std::to_wstring(dev);
         for (const auto& t : sub) k += L"|" + t;
         for (const auto& n : nets) k += L"|" + n.name + L"/" + n.access;
         return k;
@@ -1491,6 +1525,13 @@ static bool BuildNetwork(Content& c) {
                 row.access = std::wstring(L"Access:  ") +
                              (internet ? L"Local and Internet" : (local ? L"Local only" : L"No network access"));
             }
+            if (cn & (NLM_CONNECTIVITY_IPV4_INTERNET | NLM_CONNECTIVITY_IPV6_INTERNET))
+                row.access = L"Local and Internet";
+            else if (cn & (NLM_CONNECTIVITY_IPV4_LOCALNETWORK | NLM_CONNECTIVITY_IPV6_LOCALNETWORK |
+                           NLM_CONNECTIVITY_IPV4_SUBNET | NLM_CONNECTIVITY_IPV6_SUBNET))
+                row.access = L"Local only";
+            else
+                row.access = L"No network access";
             c.nets.push_back(row);
 
             if (nm) SysFreeString(nm);
@@ -1653,6 +1694,26 @@ static bool BuildBattery(Content& c) {
     }
 
     c.plan = GetPowerPlanName();
+    c.l1 = L"Battery: " + std::to_wstring(c.pct) + L"%";
+
+    if (c.ac) {
+        if (charging) c.sub.push_back(L"Plugged in, charging");
+        else if (c.pct >= 100) c.sub.push_back(L"Fully charged");
+        else c.sub.push_back(L"Plugged in, not charging");
+    } else {
+        if (sps.BatteryLifeTime != (DWORD)-1) {
+            DWORD s = sps.BatteryLifeTime;
+            DWORD hh = s / 3600, mm = (s % 3600) / 60;
+            std::wstring t;
+            if (hh) t += std::to_wstring(hh) + L" hr ";
+            t += std::to_wstring(mm) + L" min remaining";
+            c.sub.push_back(t);
+        }
+        c.sub.push_back(L"On battery power");
+    }
+
+    std::wstring plan = GetPowerPlanName();
+    if (!plan.empty()) c.sub.push_back(L"Power plan: " + plan);  // always the bottom line
     return true;
 }
 
@@ -1904,6 +1965,13 @@ static void DrawVistaIcon(int kind, float x, float y, int px) {
             if (f < 0 || f > 9) f = 0;
             Blit(*b, f * 48, 0, 48, 48, x, y, (float)px, (float)px);
             if (g_content.muted) DrawMuteBadge(x, y, px);
+            if (g_content.muted) {  // red "muted" badge in the lower-right corner
+                const Bitmap* m = GetAsset(A_MUTEBADGE);
+                if (m) {
+                    float bw = 0.44f * px, bh = bw * m->h / m->w;
+                    Blit(*m, 0, 0, m->w, m->h, x + px - bw, y + px - bh, bw, bh);
+                }
+            }
             break;
         }
         case ICON_BAT: {
@@ -1912,6 +1980,8 @@ static void DrawVistaIcon(int kind, float x, float y, int px) {
             Blit(*b, BatteryFrame(g_content.pct) * 40, 0, 40, 40, x, y, (float)px, (float)px);
             if (g_content.ac)  // plug overlay (last frame of the strip), same frame as the battery
                 Blit(*b, 27 * 40, 0, 40, 40, x, y, (float)px, (float)px);
+            if (g_content.ac)  // plug overlay (last frame of the strip)
+                Blit(*b, 27 * 40, 0, 40, 40, x + 0.30f * px, y + 0.22f * px, 0.8f * px, 0.8f * px);
             break;
         }
     }
@@ -1923,6 +1993,7 @@ static void DrawIconAt(const Icon& ic, int m) {
     float x = (float)(ic.rc.left + m), y = (float)(ic.rc.top + m);
     if (g_set.sysIcons && DrawSystemIcon(ic.kind, x, y, size)) return;
     DrawVistaIcon(ic.kind, x, y, size);
+    DrawVistaIcon(ic.kind, (float)(ic.rc.left + m), (float)(ic.rc.top + m), size);
 }
 
 // ---------------------------------------------------------------------------
@@ -2022,6 +2093,7 @@ static void Measure(HDC dc, const Content& c, Layout& L) {
         int y = padTop + hs.cy + Sc(9);
         for (size_t i = 0; i < c.nets.size(); ++i) {
             const std::wstring& acc = c.nets[i].access;
+            std::wstring acc = L"Access:  " + c.nets[i].access;
             SIZE a = TextSize(dc, g_fNorm, c.nets[i].name);
             SIZE b = TextSize(dc, g_fNorm, acc);
             int rowh = Max(Sc(3) + icon, a.cy + b.cy);
@@ -2035,6 +2107,7 @@ static void Measure(HDC dc, const Content& c, Layout& L) {
         L.w = maxr + Sc(13);
         L.h = y + Sc(12);
     } else if (c.kind == K_VOL) {
+    } else if (c.kind == K_VOL || c.kind == K_BAT) {
         // Volume reference: 48px icon at x=8, text at x=66, 71px tall, 11pt blue title.
         std::vector<LineSpec> lines;
         lines.push_back({c.l1, 1, kColBlue});
@@ -2060,6 +2133,8 @@ static void Measure(HDC dc, const Content& c, Layout& L) {
         }
         L.w = right + Sc(13);
         L.h = bottom;
+        if (c.kind == K_VOL) MeasureIconLines(dc, L, ICON_VOL, Sc(48), Sc(10), Sc(10), Sc(9), Sc(13), lines);
+        else MeasureIconLines(dc, L, ICON_BAT, Sc(40), Sc(10), Sc(10), Sc(9), Sc(13), lines);
     } else if (c.kind == K_CLOCK) {
         // Clock reference: 44px tall, 32px calendar icon at x=8, black 8pt text at x=51.
         std::vector<LineSpec> lines;

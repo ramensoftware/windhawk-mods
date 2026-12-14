@@ -51,7 +51,8 @@ class FunctionLikeMacro:
 
 # A macro is either an object-like definition string, a function-like macro or
 # one of the states above.
-type Macros = dict[str, str | FunctionLikeMacro | MacroState]
+type MacroDefinition = str | FunctionLikeMacro | MacroState
+type Macros = dict[str, MacroDefinition]
 
 
 _RAW_STRING_PREFIX_PATTERN = re.compile(r'(?:u8|u|U|L)?R"([^()\\ \t\n]{0,16})\(')
@@ -633,14 +634,29 @@ class PreprocessedSource:
     # The source with the branches which aren't built blanked out. Line numbers
     # are preserved, so positions in it index into the original source.
     source: str
-    # The macros the source defines, on top of the ones the caller gave.
+    # The macros as they stand at the end of the source, the ones the caller gave
+    # included.
     macros: Macros
+    # Every change to the macros, in source order: the first line it applies to,
+    # the macro's name and its new definition. The macros the caller gave apply
+    # from line 0.
+    macro_changes: list[tuple[int, str, MacroDefinition]]
     # The lines whose presence depends on a condition which couldn't be
     # evaluated, mapped to the directive which governs them. Those directives are
     # left in place as well. A caller which reads anything from these lines is
     # reading something this module couldn't decide, and is expected to reject
     # the input.
     unresolved_lines: dict[int, str]
+
+    def macros_at(self, line: int):
+        """The macros as they stand on a line, after the directives above it."""
+        macros: Macros = {}
+        for first_line, name, definition in self.macro_changes:
+            if first_line > line:
+                break
+            macros[name] = definition
+
+        return macros
 
 
 def _lines_inside_literals(blanked_source: str):
@@ -813,9 +829,10 @@ def _body_uses_hash_operator(body: str):
 
 def _apply_definition(directive: str, text: str, active: bool | None,
                       macros: Macros):
+    """Apply a #define or #undef, returning the name of the macro it changes."""
     match = _DEFINE_PATTERN.fullmatch(text.strip())
     if not match:
-        return
+        return None
 
     name = match.group(1)
     body = match.group(3).strip()
@@ -840,6 +857,8 @@ def _apply_definition(directive: str, text: str, active: bool | None,
     else:
         macros[name] = body
 
+    return name
+
 
 @dataclass
 class _EmitState:
@@ -848,6 +867,11 @@ class _EmitState:
     # The lines governed by a condition which couldn't be evaluated, mapped to
     # the directive which governs them.
     unresolved: dict[int, str] = field(default_factory=dict)
+    # See PreprocessedSource.macro_changes.
+    macro_changes: list[tuple[int, str, MacroDefinition]] = field(default_factory=list)
+
+    def record_macro_change(self, first_line: int, name: str, macros: Macros):
+        self.macro_changes.append((first_line, name, macros[name]))
 
     def blank(self, lines: tuple[int, int]):
         for index in range(lines[0], lines[1] + 1):
@@ -873,7 +897,8 @@ def _emit_nodes(nodes: list, active: bool | None, macros: Macros,
         elif active is False:
             state.blank((node[-2], node[-1]))
         elif node[0] == 'directive' and node[1] in ('define', 'undef'):
-            _apply_definition(node[1], node[2], active, macros)
+            if name := _apply_definition(node[1], node[2], active, macros):
+                state.record_macro_change(node[-1] + 1, name, macros)
 
 
 def _emit_conditional_group(group: _ConditionalGroup, active: bool | None,
@@ -907,7 +932,10 @@ def _emit_conditional_group(group: _ConditionalGroup, active: bool | None,
         for index, branch in enumerate(group.branches):
             if index != selected:
                 for name in _get_defined_names(branch.body):
-                    macros.setdefault(name, MacroState.UNDEFINED)
+                    if name not in macros:
+                        macros[name] = MacroState.UNDEFINED
+                        state.record_macro_change(group.endif_lines[1] + 1,
+                                                  name, macros)
 
 
 def preprocess_conditionals(source: str, defined: dict[str, str],
@@ -927,12 +955,15 @@ def preprocess_conditionals(source: str, defined: dict[str, str],
 
     lines = source.split('\n')
     state = _EmitState([True] * len(lines))
+    for name in macros:
+        state.record_macro_change(0, name, macros)
     _emit_nodes(nodes, True, macros, state)
 
     return PreprocessedSource(
         '\n'.join(line if state.keep[index] else ''
                   for index, line in enumerate(lines)),
         macros,
+        state.macro_changes,
         state.unresolved)
 
 
