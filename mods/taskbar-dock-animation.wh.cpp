@@ -537,9 +537,35 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
     }
 }
 
+// The item of the taskbar frame's repeater that hosts the system tray, on
+// builds where the tray is part of the taskbar frame.
+static bool IsSystemTrayHost(FrameworkElement const& element) {
+    if (winrt::get_class_name(element) != L"Taskbar.TaskbarExtensionElement") return false;
+    auto presenter = FindChildByClassName(element, L"Windows.UI.Xaml.Controls.ContentPresenter");
+    return FindChildByClassName(presenter, L"SystemTray.SystemTrayFrame") != nullptr;
+}
+
+static bool IsPointerOverSystemTray(Input::PointerRoutedEventArgs const& args) {
+    auto element = args.OriginalSource().try_as<DependencyObject>();
+    while (element) {
+        auto className = winrt::get_class_name(element);
+        if (className == L"SystemTray.SystemTrayFrame") return true;
+        if (className == L"Taskbar.TaskbarFrame") return false;
+        element = VisualTreeHelper::GetParent(element);
+    }
+    return false;
+}
+
 // Event handlers
 void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const& args) {
     try {
+        // Moving onto a tray that's part of the taskbar frame ends the effect,
+        // like leaving the frame does.
+        if (IsPointerOverSystemTray(args)) {
+            OnTaskbarPointerExited(pThis_key);
+            return;
+        }
+
         auto it = g_contexts.find(pThis_key);
         if (it == g_contexts.end()) return;
         auto& ctx = it->second;
@@ -984,6 +1010,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             for (int i = 0; i < count; i++) {
                 auto child = VisualTreeHelper::GetChild(host, i).try_as<FrameworkElement>();
                 if (!child) continue;
+                if (IsSystemTrayHost(child)) continue;
 
                 FrameworkElement classifier = FindClassifierNode(child);
                 FrameworkElement base = classifier ? classifier : child;
@@ -1012,7 +1039,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
         } else {
             // FALLBACK: recurse and include TaskListButtonPanel too
             std::function<void(FrameworkElement)> recurse = [&](FrameworkElement element) {
-                if (!element) return;
+                if (!element || IsSystemTrayHost(element)) return;
 
                 if (IsFallbackCandidate(element)) {
                     FrameworkElement classifier = FindClassifierNode(element);
