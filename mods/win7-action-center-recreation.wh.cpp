@@ -40,7 +40,7 @@ Appearance, privacy, refresh interval and test-notification options apply to the
 
 ## Settings and languages
 
-Choose **Action Center implementation** to switch between the original component and the recreation. Use **Language** to follow Windows automatically or choose English, Italian, Spanish, French, Russian, Portuguese, German, Dutch, Polish, Romanian or Turkish. Changing settings reloads the mod.
+The default is now **Original Windows 8.1 component**. Updating from the recreation-only version switches to this mode unless you select **Custom Windows 7/8.1 recreation**. Choose that recreation explicitly to avoid downloading or running the legacy DLL. Choose **Action Center implementation** to switch between the original component and the recreation. Use **Language** to follow Windows automatically or choose English, Italian, Spanish, French, Russian, Portuguese, German, Dutch, Polish, Romanian or Turkish. Changing settings reloads the mod.
 
 The original mode generates resource-only language files locally from embedded translations. These are community, machine-assisted translations, not official Microsoft language packs. Core labels are reviewed, but wording and text wrapping can differ from the historical interface. Messages supplied by Windows or external providers may follow the system language.
 
@@ -50,17 +50,17 @@ The selected translation is stored in a private `en-US` fallback resource contai
 
 Original mode downloads `ActionCenter.dll` from `msdl.microsoft.com` over HTTPS when its verified cached copy is missing. WinHTTP follows its normal HTTPS redirect policy; the downloaded bytes must match the pinned SHA-256 hash before loading. No user documents, security results or other user data are uploaded.
 
-The DLL and generated language resources are stored in Windhawk's per-mod storage. No system files are replaced, no legacy CPL is downloaded, and the helper COM class is registered in memory without persistent registry registration. Recreation mode does not require this legacy download.
+The DLL and generated language resources are stored in Windhawk's per-mod storage. The verified DLL download cache is separate for each Windows user, but independent of the display language, generated MUI hash and mod version folder. A hash-verified cached copy is reused and copied next to each language-specific MUI; changing language does not require another download. A missing or invalid shared cache may require a new download. No system files are replaced, no legacy CPL is downloaded, and the helper COM class is registered in memory without persistent registry registration. Select **Custom Windows 7/8.1 recreation** to avoid downloading or running the legacy DLL.
 
-## Recovery mode
+## Original-mode input and launch recovery
 
-Recovery mode is enabled by default. It removes the original-mode global low-level mouse hook, so a busy legacy worker cannot hold up the system input hook chain. Mouse-button state is sampled every 25 ms alongside foreground events; very short outside clicks and pre-focus toggle samples can be missed. Standard mode retains the original input path.
+Original mode never installs a global low-level mouse hook. A process-filtered window event hook tracks when its flyout is shown or hidden. Mouse-button state is sampled every 25 ms only while the flyout is visible, alongside foreground events. Very short clicks and pre-focus toggle samples can still be missed. If window-event tracking is unavailable, sampling is disabled and dismissal falls back to native behavior and foreground events. The former standard/recovery input-path setting has been removed; old saved values no longer restore the unsafe hook path.
 
-For the exact `control.exe /name Microsoft.ActionCenter` request on the legacy worker, recovery mode creates the system control.exe process directly and does not wait for it. Success means only that the process was created, not that the page opened. Other commands and unsupported execution flags retain native behavior and may still block. Launch requests and errors are logged. This is preventive recovery, not a watchdog: it cannot interrupt an already hung component, recover a crashed Explorer or guarantee that the legacy applet works. Disable the mod in Windhawk if the shell remains unresponsive. The independent CPL and custom recreation remain available; recovery never silently switches implementations.
+For the exact `control.exe /name Microsoft.ActionCenter` request on the legacy worker, the mod creates the system control.exe process directly and does not wait for it. Success means only that the process was created, not that the page opened. Other commands and unsupported execution flags retain native behavior and may still block. This is preventive recovery, not a watchdog: it cannot interrupt an already hung component. A stop event wakes an idle worker immediately; it cannot cancel arbitrary synchronous COM calls already in progress. Outside the visible flyout, the optional modern health supplement is the only periodic worker wake-up (every 30 seconds); if it is disabled, the idle worker waits for messages or the stop event.
 
 ## Compatibility and cleanup
 
-Legacy Windows components rely on private interfaces and are not guaranteed to work on every Windows build or with every shell customization. Keep a way to disable the mod. The recreation provides an alternative when the original component is incompatible or its providers are unavailable.
+The downloaded legacy DLL is AMD64-only. In a native ARM64 or other non-AMD64 process, the mod selects the recreation instead, before installing any original-mode hooks or downloading the DLL, and logs the fallback. This guard is not a claim that the recreation has been validated on ARM64. Legacy Windows components rely on private interfaces and are not guaranteed to work on every Windows build or with every shell customization. Keep a way to disable the mod. The recreation provides an alternative when the original component is incompatible or its providers are unavailable.
 
 Disabling the mod stops its worker, removes its callbacks and releases its session. The legacy DLL and mapped language resources can remain loaded until Explorer exits because the component may retain references. The mod waits for its worker to finish rather than unloading code underneath it. If Explorer retains old resources after changing language, restart Explorer.
 
@@ -77,9 +77,6 @@ Generated by AI using Arena.ai’s Agent Mode.
 // ==/WindhawkModReadme==
 // ==WindhawkModSettings==
 /*
-- recoveryMode: true
-  $name: Recovery mode
-  $description: This setting avoids the global low-level mouse hook and launches the exact legacy Action Center command through control.exe without waiting for the applet. Outside clicks use sampled mouse state and foreground events; very short clicks may be missed. Disable this setting to retain the standard input path.
 - implementation: original
   $name: Action Center implementation
   $description: This setting chooses the original Windows 8.1 component or the independent Windows 7/8.1 recreation. The original component uses legacy interfaces and may not work on every Windows build.
@@ -13093,11 +13090,11 @@ static const Asset kAssets[] = {
 static std::atomic<bool> g_stop{false};
 static std::atomic<DWORD> g_noDelayThreadId{0};
 static HANDLE g_worker = nullptr;
+static HANDLE g_stopEvent = nullptr; // closed only after the worker has exited
 static std::atomic<bool> g_useWin7Icons{true};
 static std::atomic<DWORD> g_workerThreadId{0};
 // Recovery avoids synchronous ShellExecute extension/DDE work on the legacy
 // flyout thread for the exact Action Center command only.
-static bool g_recoveryMode = true;
 static decltype(&ShellExecuteExW) g_nativeShellExecuteEx = nullptr;
 static bool IsActionCenterLaunch(const SHELLEXECUTEINFOW *info) noexcept {
     if (!info || info->cbSize < sizeof(*info) || !info->lpFile ||
@@ -13109,7 +13106,7 @@ static bool IsActionCenterLaunch(const SHELLEXECUTEINFOW *info) noexcept {
            !_wcsicmp(info->lpParameters, L"/name Microsoft.ActionCenter");
 }
 static BOOL WINAPI RecoveryShellExecuteEx(SHELLEXECUTEINFOW *info) {
-    if (!g_recoveryMode || GetCurrentThreadId() != g_workerThreadId.load())
+    if (GetCurrentThreadId() != g_workerThreadId.load())
         return g_nativeShellExecuteEx(info);
     Wh_Log(L"Legacy launch request: file=%s parameters=%s mask=0x%08lX",
            info && info->lpFile ? info->lpFile : L"(null)",
@@ -13448,34 +13445,7 @@ static bool DownloadFromSymbolServer(const Asset &asset, std::vector<BYTE> &out)
     return HttpGet(L"msdl.microsoft.com", path, out);
 }
 
-static bool EnsureAsset(const std::wstring &dir, const Asset &asset) {
-    std::wstring fullPath = dir + L"\\" + asset.relativePath;
-    std::vector<BYTE> data;
-    if (ReadWholeFile(fullPath, data) && Sha256Hex(data) == asset.sha256)
-        return true;
-
-    data.clear();
-    bool got = DownloadFromSymbolServer(asset, data);
-    if (!got) {
-        Wh_Log(L"Could not obtain %s", asset.relativePath);
-        return false;
-    }
-    if (Sha256Hex(data) != asset.sha256) {
-        Wh_Log(L"Hash mismatch for %s, file discarded", asset.relativePath);
-        return false;
-    }
-    if (!WriteFileAtomic(fullPath, data)) {
-        Wh_Log(L"Could not write %s (error %lu)", fullPath.c_str(), GetLastError());
-        return false;
-    }
-    Wh_Log(L"Ready: %s", asset.relativePath);
-    return true;
-}
-
-static std::wstring GetDataDir() {
-    wchar_t base[32768];
-    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base)))
-        return {};
+static std::wstring GetStorageUserSid() {
     HANDLE rawToken = nullptr;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &rawToken))
         return {};
@@ -13498,12 +13468,29 @@ static std::wstring GetDataDir() {
         throw;
     }
     LocalFree(sid);
-    // Immutable resource generations: never overwrite a MUI retained by the server.
+    return sidText;
+}
+
+static std::wstring GetDataDir() {
+    wchar_t base[32768];
+    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
+    const std::wstring sid = GetStorageUserSid();
+    if (sid.empty()) return {};
+    // Immutable per-language generations may remain mapped until Explorer exits.
     auto hash = Sha256Hex(::GeneratedMui::Build(::AC3LocaleIndex()));
-    if (hash.empty())
-        return {};
-    return std::wstring(base) + L"\\restorer-3.0.0\\" + sidText + L"\\" +
-           ::AC3LanguageCode(::AC3LocaleIndex()) + L"\\" + std::wstring(hash.begin(), hash.end());
+    if (hash.empty()) return {};
+    return std::wstring(base) + L"\\restorer-3.0.0\\" + sid + L"\\" +
+        ::AC3LanguageCode(::AC3LocaleIndex()) + L"\\" + std::wstring(hash.begin(), hash.end());
+}
+
+static std::wstring GetAssetCacheDir(const Asset &asset) {
+    wchar_t base[32768];
+    if (!Wh_GetModStoragePath(base, ARRAYSIZE(base))) return {};
+    const std::wstring sid = GetStorageUserSid();
+    if (sid.empty()) return {};
+    // No mod-version, locale or generated-resource hash in this path.
+    // Per-user isolation is retained; only the pinned asset hash versions it.
+    return std::wstring(base) + L"\\assets\\" + sid + L"\\amd64\\" + asset.sha256;
 }
 
 class StorageSetupLock {
@@ -13545,6 +13532,50 @@ class StorageSetupLock {
     bool valid() const { return owned_; }
 };
 
+// All writers acquire the language lock first, then this shared asset lock.
+// Verify even an existing cache before reuse. Never execute the cache file:
+// the original loader still opens its private DLL beside the matching MUI.
+static bool EnsureAsset(const std::wstring &dir, const Asset &asset) {
+    const std::wstring cacheDir = GetAssetCacheDir(asset);
+    if (cacheDir.empty() || g_stop) return false;
+    StorageSetupLock cacheLock(cacheDir);
+    if (!cacheLock.valid() || g_stop) return false;
+    const int made = SHCreateDirectoryExW(nullptr, cacheDir.c_str(), nullptr);
+    if (made != ERROR_SUCCESS && made != ERROR_ALREADY_EXISTS) {
+        Wh_Log(L"Shared DLL cache directory failed: %d", made);
+        return false;
+    }
+    const std::wstring fullPath = dir + L"\\" + asset.relativePath;
+    const std::wstring cachePath = cacheDir + L"\\" + asset.relativePath;
+    std::vector<BYTE> data;
+    if (!ReadWholeFile(cachePath, data) || Sha256Hex(data) != asset.sha256) {
+        // Migrate an already verified per-language copy without another GET.
+        data.clear();
+        if (!ReadWholeFile(fullPath, data) || Sha256Hex(data) != asset.sha256) {
+            data.clear();
+            if (g_stop || !DownloadFromSymbolServer(asset, data)) {
+                Wh_Log(L"Could not obtain %s", asset.relativePath);
+                return false;
+            }
+        }
+        if (g_stop || Sha256Hex(data) != asset.sha256) {
+            Wh_Log(L"Shared DLL cache hash mismatch or stop requested; discarding bytes");
+            return false;
+        }
+        if (!WriteFileAtomic(cachePath, data)) {
+            Wh_Log(L"Could not write shared DLL cache: %lu", GetLastError());
+            return false;
+        }
+    }
+    // A prior generation may still be mapped: never replace an already valid DLL.
+    std::vector<BYTE> existing;
+    if (ReadWholeFile(fullPath, existing) && Sha256Hex(existing) == asset.sha256)
+        return true;
+    if (g_stop || !WriteFileAtomic(fullPath, data)) return false;
+    Wh_Log(L"Ready: %s (verified language-independent cache)", asset.relativePath);
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // Shell detection
 // ---------------------------------------------------------------------------
@@ -13572,7 +13603,7 @@ static bool WaitForShell() {
         bool mine = IsThisTheShellProcess(&exists);
         if (exists)
             return mine;
-        Sleep(250);
+        if (WaitForSingleObject(g_stopEvent, 250) != WAIT_TIMEOUT) return false;
     }
     return false;
 }
@@ -13638,7 +13669,6 @@ static const GUID kFlagGuid = {
     0x7820AE76, 0x23E3, 0x4229, {0x82, 0xC1, 0xE4, 0x1C, 0xB6, 0x7D, 0x5B, 0x9C}};
 static HWND g_trayCallbackWindow = nullptr; // worker-thread owned
 static UINT g_trayCallbackMessage = 0;
-static HHOOK g_trayMouseHook = nullptr;
 static UINT g_trayVersion = 0;
 static wchar_t g_nativeTooltip[128] = {};
 static bool g_writingHealthTooltip = false;
@@ -13744,61 +13774,94 @@ static bool PointBelongsToFlyout(POINT point) noexcept {
     return WindowBelongsToFlyout(WindowFromPoint(point));
 }
 static HWINEVENTHOOK g_foregroundDismissHook = nullptr;
-static void CALLBACK ForegroundDismissProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, LONG, DWORD,
-                                           DWORD) noexcept {
+static HWINEVENTHOOK g_visibilityHook = nullptr;
+static HWND g_visibleFlyout = nullptr; // worker-owned; never used without validation
+static bool g_previousButtons[5] = {};
+
+static bool TrackedFlyoutVisible() noexcept {
+    if (g_visibleFlyout && IsWindow(g_visibleFlyout) && IsWindowVisible(g_visibleFlyout))
+        return true;
+    g_visibleFlyout = nullptr;
+    return false;
+}
+static void ResetMouseSamples() noexcept {
+    const int keys[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
+    for (unsigned i = 0; i < ARRAYSIZE(keys); ++i)
+        g_previousButtons[i] = (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+}
+static void CALLBACK FlyoutVisibilityProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
+                                         LONG object, LONG child, DWORD, DWORD) noexcept {
+    // The legacy component can create its flyout on another Explorer thread.
+    // Process filtering belongs to SetWinEventHook; delivery stays on our worker.
+    if (g_stop || !hwnd || object != OBJID_WINDOW || child != CHILDID_SELF) return;
+    if (event == EVENT_OBJECT_SHOW && IsFlyoutWindow(hwnd) && IsWindowVisible(hwnd)) {
+        g_visibleFlyout = hwnd;
+        ResetMouseSamples(); // do not misread the held opening click as a new press
+    } else if ((event == EVENT_OBJECT_HIDE || event == EVENT_OBJECT_DESTROY) &&
+               hwnd == g_visibleFlyout) {
+        // Best-effort pre-focus close sample, even if native focus handling hid
+        // the window before the next 25 ms sample. This is not an input hook.
+        if (!g_previousButtons[0] && (GetAsyncKeyState(VK_LBUTTON) & 0x8000))
+            g_toggle.Press(true, GetTickCount64());
+        g_visibleFlyout = nullptr;
+    }
+}
+static BOOL CALLBACK SeedFlyoutVisibility(HWND hwnd, LPARAM) noexcept {
+    if (IsFlyoutWindow(hwnd) && IsWindowVisible(hwnd)) {
+        g_visibleFlyout = hwnd;
+        ResetMouseSamples();
+    }
+    return TRUE;
+}
+static void CALLBACK ForegroundDismissProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG, LONG,
+                                           DWORD, DWORD) noexcept {
     if (event != EVENT_SYSTEM_FOREGROUND || g_stop || !hwnd || !g_trayCallbackWindow ||
-        !g_outsideDismissMessage || hwnd == g_trayCallbackWindow || hwnd != GetForegroundWindow() ||
-        WindowBelongsToFlyout(hwnd) || !FlyoutVisible())
+        !g_outsideDismissMessage || hwnd == g_trayCallbackWindow ||
+        hwnd != GetForegroundWindow() || WindowBelongsToFlyout(hwnd) ||
+        !FlyoutVisible())
         return;
-    // OUTOFCONTEXT: no code injection into an elevated or foreign process.
     if (!PostMessageW(g_trayCallbackWindow, g_outsideDismissMessage, 1,
                       reinterpret_cast<LPARAM>(hwnd)))
         Wh_Log(L"Foreground dismissal post failed: %lu", GetLastError());
 }
-static LRESULT CALLBACK TrayMouseProc(int code, WPARAM message, LPARAM data) noexcept {
-    if (code == HC_ACTION && g_trayCallbackWindow && data &&
-        (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN ||
-         message == WM_XBUTTONDOWN)) {
-        const auto *mouse = reinterpret_cast<const MSLLHOOKSTRUCT *>(data);
-        bool visible = FlyoutVisible();
-        // Capture BEFORE posting dismissal, even if a replacement taskbar
-        // cannot expose its icon rectangle through Shell_NotifyIconGetRect.
-        if (message == WM_LBUTTONDOWN)
-            g_toggle.Press(visible, GetTickCount64());
-        if (visible && g_outsideDismissMessage && !PointBelongsToFlyout(mouse->pt)) {
-            NOTIFYICONIDENTIFIER id = {sizeof(id)};
-            id.hWnd = g_trayCallbackWindow;
-            id.uID = 0x7B;
-            id.guidItem = kFlagGuid;
-            RECT rect = {};
-            bool overIcon =
-                Shell_NotifyIconGetRect(&id, &rect) == S_OK && PtInRect(&rect, mouse->pt);
-            if (!overIcon) {
-                // A low-level input hook must return promptly. Do not call
-                // the legacy window procedure synchronously from this hook.
-                if (!PostMessageW(g_trayCallbackWindow, g_outsideDismissMessage, 0, 0))
-                    Wh_Log(L"Outside-click dismissal post failed: %lu", GetLastError());
-            }
-        }
+// Runs only on the worker, and only while an event-tracked flyout is visible.
+// No function in this path participates in the global mouse-input hook chain.
+static void HandleVisibleFlyoutPress(UINT message, POINT point) noexcept {
+    if (!g_trayCallbackWindow || !TrackedFlyoutVisible()) return;
+    if (message == WM_LBUTTONDOWN) g_toggle.Press(true, GetTickCount64());
+    if (g_outsideDismissMessage && !PointBelongsToFlyout(point)) {
+        NOTIFYICONIDENTIFIER id = {sizeof(id)};
+        id.hWnd = g_trayCallbackWindow;
+        id.uID = 0x7B;
+        id.guidItem = kFlagGuid;
+        RECT rect = {};
+        const bool overIcon = Shell_NotifyIconGetRect(&id, &rect) == S_OK && PtInRect(&rect, point);
+        if (!overIcon && !PostMessageW(g_trayCallbackWindow, g_outsideDismissMessage, 0, 0))
+            Wh_Log(L"Outside-click dismissal post failed: %lu", GetLastError());
     }
-    return CallNextHookEx(g_trayMouseHook, code, message, data);
 }
-
-// Recovery polling never participates in the system input hook chain.
-static void PollRecoveryMouse() noexcept {
-    static bool previous[5] = {};
+static void PollVisibleFlyoutMouse() noexcept {
+    if (!g_visibilityHook || !TrackedFlyoutVisible()) return;
     const int keys[] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
-    const UINT events[] = {WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_XBUTTONDOWN,
-                           WM_XBUTTONDOWN};
+    const UINT events[] = {WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN,
+                           WM_XBUTTONDOWN, WM_XBUTTONDOWN};
     for (unsigned i = 0; i < ARRAYSIZE(keys); ++i) {
-        bool down = (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
-        if (down && !previous[i]) {
-            MSLLHOOKSTRUCT sample = {};
-            if (GetCursorPos(&sample.pt))
-                TrayMouseProc(HC_ACTION, events[i], reinterpret_cast<LPARAM>(&sample));
+        const bool down = (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+        if (down && !g_previousButtons[i]) {
+            POINT point = {};
+            if (GetCursorPos(&point)) HandleVisibleFlyoutPress(events[i], point);
         }
-        previous[i] = down;
+        g_previousButtons[i] = down;
     }
+}
+// Pure scheduling policy, independently testable. No 25/250 ms idle wake-up.
+static DWORD WorkerWaitMilliseconds(bool visible, bool healthEnabled,
+                                     ULONGLONG now, ULONGLONG nextHealth) noexcept {
+    DWORD wait = INFINITE;
+    if (healthEnabled)
+        wait = now >= nextHealth ? 0 : static_cast<DWORD>((std::min)(
+            nextHealth - now, static_cast<ULONGLONG>(INFINITE - 1)));
+    return visible ? (std::min)(wait, static_cast<DWORD>(25)) : wait;
 }
 
 // One physical click may produce DOWN, UP and NIN_SELECT. Consume the
@@ -13908,17 +13971,15 @@ static bool InstallFlyoutLifecycleHook() noexcept {
                         ForegroundDismissProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     if (!g_foregroundDismissHook)
         Wh_Log(L"Foreground dismissal hook unavailable: %lu", GetLastError());
-    // Installed on the same thread that owns the legacy tray callback.
-    HMODULE self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(TrayMouseProc), &self);
-    if (!g_recoveryMode)
-        g_trayMouseHook = SetWindowsHookExW(WH_MOUSE_LL, TrayMouseProc, self, 0);
-    if (!g_trayMouseHook && !g_recoveryMode) {
-        Wh_Log(L"Early tray-click sampling unavailable: %lu; using callback visibility",
-               GetLastError());
-    }
+    // Watch every thread in this process, not only the legacy startup worker.
+    // WINEVENT_OUTOFCONTEXT still delivers on this message-pumping worker.
+    // Include DESTROY so cached HWNDs are invalidated without querying a dead window.
+    g_visibilityHook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr,
+        FlyoutVisibilityProc, GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+    if (!g_visibilityHook)
+        Wh_Log(L"Flyout visibility events unavailable: %lu; mouse sampling disabled", GetLastError());
+    else
+        EnumWindows(SeedFlyoutVisibility, 0); // one startup snapshot, not an idle poll
     return true;
 }
 
@@ -13927,10 +13988,11 @@ static void UninstallFlyoutLifecycleHook() noexcept {
         UnhookWinEvent(g_foregroundDismissHook);
         g_foregroundDismissHook = nullptr;
     }
-    if (g_trayMouseHook) {
-        UnhookWindowsHookEx(g_trayMouseHook);
-        g_trayMouseHook = nullptr;
+    if (g_visibilityHook) {
+        UnhookWinEvent(g_visibilityHook);
+        g_visibilityHook = nullptr;
     }
+    g_visibleFlyout = nullptr;
     if (g_trayCallbackWindow && IsWindow(g_trayCallbackWindow)) {
         RemoveWindowSubclass(g_trayCallbackWindow, TraySubclass, kTraySubclassId);
     }
@@ -14239,21 +14301,27 @@ static void RunMain() {
     }
     session.Started();
     Wh_Log(L"Original Action Center session started");
-    ULONGLONG nextHealthPoll = 0;
-
-    // The original component creates a window on this thread: keep pumping.
+    ULONGLONG nextHealthPoll = GetTickCount64();
     while (!g_stop) {
-        ULONGLONG now = GetTickCount64();
-        if (now >= nextHealthPoll && g_trayCallbackWindow) {
-            PollModernHealth();
-            nextHealthPoll = now + 30000;
+        const ULONGLONG now = GetTickCount64();
+        if (g_modernHealthStatus && now >= nextHealthPoll) {
+            if (g_trayCallbackWindow) PollModernHealth();
+            nextHealthPoll = GetTickCount64() + 30000;
         }
-        if (g_recoveryMode)
-            PollRecoveryMouse();
-        MsgWaitForMultipleObjectsEx(0, nullptr, g_recoveryMode ? 25 : 250, QS_ALLINPUT,
-                                    MWMO_INPUTAVAILABLE);
+        const bool visible = g_visibilityHook && TrackedFlyoutVisible();
+        if (visible) PollVisibleFlyoutMouse();
+        const DWORD delay = WorkerWaitMilliseconds(visible, g_modernHealthStatus,
+                                                   GetTickCount64(), nextHealthPoll);
+        const DWORD result = MsgWaitForMultipleObjectsEx(1, &g_stopEvent, delay,
+                                                         QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (result == WAIT_OBJECT_0) break;
+        if (result == WAIT_FAILED) {
+            Wh_Log(L"Original worker message wait failed: %lu", GetLastError());
+            break;
+        }
         MSG msg;
-        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        while (!g_stop && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) { g_stop = true; break; }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -14334,8 +14402,7 @@ static bool InstallLocalizedResources() {
 }
 
 BOOL Wh_ModInit() {
-    g_recoveryMode = Wh_GetIntSetting(L"recoveryMode") != 0;
-    Wh_Log(L"Recovery mode: %d (no low-level mouse hook when enabled)", g_recoveryMode);
+    Wh_Log(L"Original input: event-tracked visibility; no global low-level mouse hook");
     if (!Wh_SetFunctionHook(reinterpret_cast<void *>(ShellExecuteExW),
                             reinterpret_cast<void *>(RecoveryShellExecuteEx),
                             reinterpret_cast<void **>(&g_nativeShellExecuteEx)))
@@ -14372,6 +14439,11 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     g_stop = false;
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!g_stopEvent) {
+        Wh_Log(L"Original worker stop-event creation failed: %lu", GetLastError());
+        return;
+    }
     Wh_Log(L"Original startup: creating worker pid=%lu", GetCurrentProcessId());
     g_worker = CreateThread(nullptr, 0, WorkerProc, nullptr, 0, nullptr);
     if (!g_worker)
@@ -14385,13 +14457,38 @@ BOOL Wh_ModSettingsChanged(BOOL *bReload) {
 
 void Wh_ModUninit() {
     g_stop = true;
+    if (g_stopEvent) SetEvent(g_stopEvent);
     if (g_worker) {
         WaitForSingleObject(g_worker, INFINITE);
         CloseHandle(g_worker);
         g_worker = nullptr;
     }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
 }
 } // namespace Original
+
+// Check the PROCESS architecture: native ARM64 Explorer cannot load the
+// downloaded AMD64 DLL. Unknown detection fails closed to the recreation.
+static bool IsAmd64Machine(USHORT process, USHORT native) noexcept {
+    return process == IMAGE_FILE_MACHINE_AMD64 ||
+        (process == IMAGE_FILE_MACHINE_UNKNOWN && native == IMAGE_FILE_MACHINE_AMD64);
+}
+static bool IsRunningAsAmd64() noexcept {
+    using IsWow64Process2Fn = BOOL (WINAPI *)(HANDLE, USHORT *, USHORT *);
+    HMODULE kernel = GetModuleHandleW(L"kernel32.dll");
+    auto query = kernel ? reinterpret_cast<IsWow64Process2Fn>(
+        GetProcAddress(kernel, "IsWow64Process2")) : nullptr;
+    if (query) {
+        USHORT process = 0, native = 0;
+        return query(GetCurrentProcess(), &process, &native) && IsAmd64Machine(process, native);
+    }
+    SYSTEM_INFO info = {};
+    GetNativeSystemInfo(&info);
+    return sizeof(void *) == 8 && info.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64;
+}
 
 static bool ac3Original = true, ac3LegacyInitialized = false;
 static BOOL InitializeImplementation() {
@@ -14399,6 +14496,10 @@ static BOOL InitializeImplementation() {
     ac3Original = !mode || wcscmp(mode, L"recreation") != 0;
     if (mode)
         Wh_FreeStringSetting(mode);
+    if (ac3Original && !IsRunningAsAmd64()) {
+        ac3Original = false;
+        Wh_Log(L"Original mode requires an AMD64 process; using recreation before legacy hooks/download");
+    }
     Wh_Log(L"Action Center startup: mode=%s pid=%lu", ac3Original ? L"original" : L"recreation",
            GetCurrentProcessId());
     Recreation::CplInit();
