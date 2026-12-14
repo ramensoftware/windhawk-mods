@@ -78,18 +78,18 @@ This mod replicates this functionality.
 - clockDateFormat: "dddd, MMMM dd, yyyy"
   $name: Clock flyout date format
   $description: Windows date format pattern (Vista's en-US long date by default). Leave empty to use your system's long date format.
-- iconTheme: system
+- iconTheme: vista
   $name: Icon theme
   $description: Display the icons from Windows Vista/7 or to match the current system theme.
   $options:
-  - vista: Windows Vista/7
-  - system: Current system theme (default)
-- networkAccessText: win7
+  - vista: Windows Vista/7 (default)
+  - system: Current system theme
+- networkAccessText: vista
   $name: Network flyout "connection state" text
   $description: Select whether to use the dialogues from Windows 7 and later or from Windows Vista.
   $options:
-  - vista: "Access: [blank] (Windows Vista)"
-  - win7: "[blank] access (Windows 7+, default)"
+  - vista: "Access: [blank] (Windows Vista, default)"
+  - win7: "[blank] access (Windows 7+)"
 - networkKeywords: "network,wi-fi,wifi,ethernet,internet"
   $name: Network icon keywords
   $description: Comma separated, lowercase words found in the accessibility name of the network icon. Only used where the icon can't be recognized by its class or ID (for example on Windows 10). The words must match the accessibility names in your Windows display language, for example netzwerk on German Windows.
