@@ -2,7 +2,7 @@
 // @id              desktop-shortcut-cleaner
 // @name            Desktop Shortcut Cleaner
 // @description     Hide desktop shortcut labels, arrows and admin shields, and replace the hover box with an icon-shaped glow, without changing File Explorer.
-// @version         1.4.1
+// @version         1.4.2
 // @author          ELSEGuy
 // @github          https://github.com/ELSEGuy
 // @license         MIT
@@ -1283,7 +1283,17 @@ static ShieldRebuildResult UpdateShieldedShortcutIconCache(HWND desktopView,
 using IImageList_Draw_t =
     HRESULT(STDMETHODCALLTYPE*)(IImageList*, IMAGELISTDRAWPARAMS*);
 
+// IImageList::Draw is hooked through the desktop image list's vtable. When
+// Explorer starts, the mod loads before the desktop exists, so the hook is
+// set on the desktop's first paint instead. A second slot covers the
+// unlikely case of the desktop switching to an image list with a different
+// implementation.
 IImageList_Draw_t IImageList_Draw_Original = nullptr;
+IImageList_Draw_t IImageList_Draw_Original2 = nullptr;
+IImageList_Draw_t g_hookedDrawTargets[2] = {};
+
+// Set in Wh_ModBeforeUninit, after which hooks can't be added.
+std::atomic<bool> g_lateHooksClosed{false};
 
 // ---------------------------------------------------------------------------
 // Icon-shape glow (replaces the hover/selection box)
@@ -1904,20 +1914,20 @@ static void DrawIconGlow(HDC hdc,
 // IImageList::Draw hook (arrows, admin shields, icon glow)
 // ---------------------------------------------------------------------------
 
-HRESULT STDMETHODCALLTYPE IImageList_Draw_Hook(
-    IImageList* self,
-    IMAGELISTDRAWPARAMS* drawParams) {
+static HRESULT DrawDesktopImage(IImageList* self,
+                                IMAGELISTDRAWPARAMS* drawParams,
+                                IImageList_Draw_t original) {
 
     if (!g_isDrawingDesktop || !drawParams || g_isGeneratingGlow ||
         g_isDrawingCleanShieldIcon) {
-        return IImageList_Draw_Original(self, drawParams);
+        return original(self, drawParams);
     }
 
     // Work on a local copy so the caller's parameters are never modified.
     // Callers may pass an older, smaller IMAGELISTDRAWPARAMS, so copy only
     // what they provided.
     if (drawParams->cbSize < IMAGELISTDRAWPARAMS_V3_SIZE) {
-        return IImageList_Draw_Original(self, drawParams);
+        return original(self, drawParams);
     }
 
     IMAGELISTDRAWPARAMS local = {};
@@ -2043,76 +2053,109 @@ HRESULT STDMETHODCALLTYPE IImageList_Draw_Hook(
         return drawn ? S_OK : E_FAIL;
     }
 
-    return IImageList_Draw_Original(self, &local);
+    return original(self, &local);
 }
 
-static IImageList_Draw_t GetDesktopImageListDrawTarget() {
-    if (HWND desktop = GetDesktopFolderView()) {
-        HIMAGELIST imageListHandle =
-            ListView_GetImageList(desktop, LVSIL_NORMAL);
+HRESULT STDMETHODCALLTYPE IImageList_Draw_Hook(
+    IImageList* self,
+    IMAGELISTDRAWPARAMS* drawParams) {
+    return DrawDesktopImage(self, drawParams, IImageList_Draw_Original);
+}
 
-        if (imageListHandle) {
-            auto imageList =
-                reinterpret_cast<IImageList*>(imageListHandle);
+HRESULT STDMETHODCALLTYPE IImageList_Draw_Hook2(
+    IImageList* self,
+    IMAGELISTDRAWPARAMS* drawParams) {
+    return DrawDesktopImage(self, drawParams, IImageList_Draw_Original2);
+}
 
-            void** vtable =
-                *reinterpret_cast<void***>(imageList);
+static bool NeedsImageListDrawHook() {
+    return g_settings.hide_arrows || g_settings.hide_shields ||
+           g_settings.icon_glow || g_settings.solid_drag;
+}
 
-            if (vtable && vtable[8]) {
-                Wh_Log(
-                    L"Using the desktop ListView's IImageList::Draw target");
-                return reinterpret_cast<IImageList_Draw_t>(vtable[8]);
+// The IImageList::Draw implementation used by the desktop's icons.
+static IImageList_Draw_t GetImageListDrawFunction(HIMAGELIST imageListHandle) {
+    if (!imageListHandle) {
+        return nullptr;
+    }
+
+    void** vtable = *reinterpret_cast<void***>(imageListHandle);
+    return vtable ? reinterpret_cast<IImageList_Draw_t>(vtable[8]) : nullptr;
+}
+
+// Registers the IImageList::Draw hook for a target in a free slot. Returns
+// false if there's no free slot or the hook couldn't be registered.
+static bool RegisterImageListDrawHook(IImageList_Draw_t target) {
+    int slot = !g_hookedDrawTargets[0] ? 0 : !g_hookedDrawTargets[1] ? 1 : -1;
+    if (slot < 0) {
+        return false;
+    }
+
+    // Remember the target even if this fails: hook setup is slow, so a
+    // failing target shouldn't be retried on every paint.
+    g_hookedDrawTargets[slot] = target;
+
+    BOOL set = slot == 0
+                   ? WindhawkUtils::SetFunctionHook(target,
+                                                    IImageList_Draw_Hook,
+                                                    &IImageList_Draw_Original)
+                   : WindhawkUtils::SetFunctionHook(target,
+                                                    IImageList_Draw_Hook2,
+                                                    &IImageList_Draw_Original2);
+    if (!set) {
+        Wh_Log(L"Couldn't hook IImageList::Draw (slot %d)", slot);
+    }
+
+    return set;
+}
+
+DWORD g_lastOverlayResolveTick = 0;
+IImageList_Draw_t g_unhookableDrawTarget = nullptr;
+
+// Desktop thread only. Finishes the setup that needs the desktop to exist:
+// the shortcut-arrow overlay and the IImageList::Draw hook. When Explorer
+// starts, Wh_ModInit runs before the desktop is created, so this happens on
+// the desktop's first paint. Afterwards it's a couple of pointer checks.
+static void EnsureDesktopDrawHooks(HWND listView) {
+    if ((g_settings.hide_arrows || g_settings.hide_shields) &&
+        g_linkOverlayMask == 0) {
+        DWORD now = GetTickCount();
+        if (g_lastOverlayResolveTick == 0 ||
+            now - g_lastOverlayResolveTick >= 1000) {
+            g_lastOverlayResolveTick = now ? now : 1;
+
+            // A shield map built without the overlay would keep the arrow.
+            if (ResolveLinkOverlayMask() && g_settings.hide_shields) {
+                ClearShieldedShortcutIconCache();
             }
         }
     }
 
-    HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
-    if (!shell32) {
-        return nullptr;
+    if (!NeedsImageListDrawHook()) {
+        return;
     }
 
-    using SHGetImageList_t =
-        HRESULT(WINAPI*)(int, REFIID, void**);
+    IImageList_Draw_t target = GetImageListDrawFunction(
+        ListView_GetImageList(listView, LVSIL_NORMAL));
 
-    auto getImageList =
-        reinterpret_cast<SHGetImageList_t>(
-            GetProcAddress(shell32, "SHGetImageList"));
-
-    if (!getImageList) {
-        return nullptr;
+    if (!target || target == g_hookedDrawTargets[0] ||
+        target == g_hookedDrawTargets[1] || target == g_unhookableDrawTarget) {
+        return;
     }
 
-    static const GUID iidImageList = {
-        0x46eb5926,
-        0x582e,
-        0x4017,
-        {0x9f, 0xdf, 0xe8, 0x99, 0x8d, 0xaa, 0x09, 0x50}
-    };
-
-    IImageList* imageList = nullptr;
-
-    if (FAILED(getImageList(
-            0,
-            iidImageList,
-            reinterpret_cast<void**>(&imageList))) ||
-        !imageList) {
-        return nullptr;
+    if (!g_lateHooksClosed &&
+        InterlockedCompareExchange(&g_isUnloading, 0, 0) == 0) {
+        if (RegisterImageListDrawHook(target)) {
+            BOOL applied = Wh_ApplyHookOperations();
+            Wh_Log(L"Hooked the desktop's IImageList::Draw after startup: %d",
+                   applied);
+        } else if (g_hookedDrawTargets[0] != target &&
+                   g_hookedDrawTargets[1] != target) {
+            // Both slots are taken: don't try again on every paint.
+            g_unhookableDrawTarget = target;
+            Wh_Log(L"No free IImageList::Draw hook slot");
+        }
     }
-
-    void** vtable = *reinterpret_cast<void***>(imageList);
-    IImageList_Draw_t target = nullptr;
-
-    if (vtable && vtable[8]) {
-        target = reinterpret_cast<IImageList_Draw_t>(vtable[8]);
-    }
-
-    imageList->Release();
-
-    if (target) {
-        Wh_Log(L"Using SHGetImageList IImageList::Draw fallback target");
-    }
-
-    return target;
 }
 
 // ---------------------------------------------------------------------------
@@ -2304,6 +2347,8 @@ LRESULT CALLBACK DesktopListSubclass(
 
     if ((uMsg == WM_PAINT || uMsg == WM_PRINTCLIENT) &&
         AnyDesktopDrawingFeatureEnabled()) {
+
+        EnsureDesktopDrawHooks(hWnd);
 
         if (g_settings.hide_text && !g_settings.hide_all_text) {
             UpdateShortcutCache(hWnd);
@@ -2892,7 +2937,14 @@ BOOL Wh_ModInit() {
         }
     }
 
-    if (HMODULE uxTheme = GetModuleHandleW(L"uxtheme.dll")) {
+    // When Explorer starts, the mod may load before uxtheme.dll does.
+    HMODULE uxThemeModule = GetModuleHandleW(L"uxtheme.dll");
+    if (!uxThemeModule) {
+        uxThemeModule = LoadLibraryExW(L"uxtheme.dll", nullptr,
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
+    }
+
+    if (HMODULE uxTheme = uxThemeModule) {
         if (auto proc = reinterpret_cast<DrawThemeTextEx_t>(
                 GetProcAddress(uxTheme, "DrawThemeTextEx"))) {
             WindhawkUtils::SetFunctionHook(
@@ -2903,7 +2955,7 @@ BOOL Wh_ModInit() {
     }
 
     if (g_settings.icon_glow) {
-        if (HMODULE uxTheme = GetModuleHandleW(L"uxtheme.dll")) {
+        if (HMODULE uxTheme = uxThemeModule) {
             if (auto proc = reinterpret_cast<DrawThemeBackground_t>(
                     GetProcAddress(uxTheme, "DrawThemeBackground"))) {
                 WindhawkUtils::SetFunctionHook(
@@ -2964,27 +3016,31 @@ BOOL Wh_ModInit() {
         }
     }
 
-    if (g_settings.hide_arrows ||
-        g_settings.hide_shields) {
-        ResolveLinkOverlayMask();
-    }
-
-    if (g_settings.hide_arrows ||
-        g_settings.hide_shields ||
-        g_settings.icon_glow ||
-        g_settings.solid_drag) {
-        if (IImageList_Draw_t drawTarget =
-                GetDesktopImageListDrawTarget()) {
-            WindhawkUtils::SetFunctionHook(
-                drawTarget,
-                IImageList_Draw_Hook,
-                &IImageList_Draw_Original);
-        } else {
-            Wh_Log(L"Couldn't resolve IImageList::Draw target");
+    // If the desktop already exists (the mod was enabled while Explorer was
+    // running), finish the setup now. Otherwise Explorer is just starting:
+    // EnsureDesktopDrawHooks does it on the desktop's first paint.
+    if (HWND desktop = GetDesktopFolderView()) {
+        if (g_settings.hide_arrows || g_settings.hide_shields) {
+            ResolveLinkOverlayMask();
         }
+
+        if (NeedsImageListDrawHook()) {
+            if (IImageList_Draw_t drawTarget = GetImageListDrawFunction(
+                    ListView_GetImageList(desktop, LVSIL_NORMAL))) {
+                RegisterImageListDrawHook(drawTarget);
+            }
+        }
+    } else {
+        Wh_Log(L"Desktop not created yet; icon drawing will be hooked on its "
+               L"first paint");
     }
 
     return TRUE;
+}
+
+void Wh_ModBeforeUninit() {
+    // Wh_ApplyHookOperations can't be called after this returns.
+    g_lateHooksClosed = true;
 }
 
 void Wh_ModAfterInit() {
