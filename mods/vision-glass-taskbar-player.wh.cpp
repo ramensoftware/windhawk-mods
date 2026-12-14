@@ -18,6 +18,12 @@
 
 A frosted glass media player embedded directly inside the Windows 11 XAML taskbar (`Taskbar.TaskbarFrame`), styled to blend in with the built-in Search pill.
 
+![Compact taskbar pill](https://raw.githubusercontent.com/Aditya-0x/TaskbarMusicPlayer/main/assets/pill-collapsed.png)
+
+![Hover-expanded taskbar pill next to Search](https://raw.githubusercontent.com/Aditya-0x/TaskbarMusicPlayer/main/assets/pill-expanded.png)
+
+![Popup card tabs: Now Playing, Lyrics, and Apps](https://raw.githubusercontent.com/Aditya-0x/TaskbarMusicPlayer/main/assets/popup-showcase.png)
+
 - **Idle (compact):** Single `32px` milky-glass capsule with concentric `22×22` circular album art, song title, artist, and a hairline progress bar.
 - **On hover:** Smoothly brightens and glides open (`208px → 364px`) to reveal monochrome transport controls (`Prev / Play-Pause / Next`), `•••`, `Lyrics`, and `Apps`.
 - **Popup Card (click title/art or `•••`):** Vertical glass card with `Now Playing | Lyrics | Apps` tabs, rounded album art, monochrome seek slider, aligned Shuffle/Repeat controls (including `Repeat One`), and time-synced lyrics from [LRCLIB](https://lrclib.net).
