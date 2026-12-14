@@ -2,13 +2,13 @@
 // @id              radio-taskbar
 // @name            Radio Taskbar
 // @description     Transparent radio widget integrated into the Windows 11 taskbar.
-// @version         1.0.1
+// @version         1.0.2
 // @author          Inotox
 // @github          https://github.com/Inotox
 // @license         GPL-3.0-or-later
 // @include         explorer.exe
 // @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -lmfplay -lgdi32 -luser32 -lshell32 -ladvapi32 -ldwmapi -lcomctl32 -lruntimeobject
+// @compilerOptions -lole32 -loleaut32 -luser32 -lshell32 -ldwmapi -lcomctl32 -lruntimeobject
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -38,7 +38,7 @@ A lightweight, transparent internet radio player embedded directly into the Wind
 * **Initial volume (0-100):** Default audio volume when the mod loads.
 * **Autoplay on startup:** Automatically starts playing the selected station when the mod starts.
 * **Control the radio with media keys:** Off by default. While the radio plays, Play/Pause, Next and Previous keys control it instead of other players.
-* **Radio Stations:** Add your favorite stations using a **Station name** and a **Stream URL**.
+* **Radio Stations:** Add your favorite stations using a **Station name** and a **Stream URL**. If the name is left empty, the URL is shown instead.
 
 ### How to find compatible radio stream URLs
 This mod plays direct **MP3** or **AAC** audio streams (HTTP/HTTPS). HLS playlists (`.m3u8`) are not supported.
@@ -48,6 +48,8 @@ This mod plays direct **MP3** or **AAC** audio streams (HTTP/HTTPS). HLS playlis
 
 ### Notes
 * Requires the Windows 11 taskbar. The first time the mod is enabled, Windhawk may show a "Loading symbols" window for `taskbar.dll`; this is normal and happens only once per Windows version.
+* The widget is shown on the primary taskbar only.
+* If a stream cannot be reached or the connection drops, playback stops and the widget switches back to the paused state.
 * **Network access:** The mod connects only to the stream URLs you enter, and only while a station is playing (or at sign-in with *Autoplay on startup* enabled). Nothing is contacted while playback is stopped.
 */
 // ==/WindhawkModReadme==
@@ -144,7 +146,6 @@ struct Payload {
 
 namespace ModHost {
 HANDLE uiThread = nullptr;
-DWORD uiThreadId = 0;
 std::atomic<bool> stopRequested{false};
 std::atomic<HWND> window{nullptr};
 HMODULE module = nullptr;
@@ -164,7 +165,13 @@ struct Station {
 };
 
 constexpr UINT kReloadMsg = WM_APP + 1;
+constexpr UINT kPlayerStoppedMsg = WM_APP + 2;  // lParam = IMFPMediaPlayer*
 constexpr UINT_PTR kTimerReceiver = 1;
+
+using MFPCreateMediaPlayerFn = HRESULT(WINAPI*)(LPCWSTR, BOOL,
+                                                MFP_CREATION_OPTIONS,
+                                                IMFPMediaPlayerCallback*, HWND,
+                                                IMFPMediaPlayer**);
 
 std::vector<Station> g_st;
 int g_cur = 0;
@@ -178,9 +185,44 @@ bool g_hotkeysRegistered = false;
 bool g_useColor = false;
 COLORREF g_color = RGB(245, 245, 245);
 
+// mfplay.dll is only loaded in the audio process, never in Explorer.
+HMODULE g_mfplay = nullptr;
+MFPCreateMediaPlayerFn g_createPlayer = nullptr;
+
 IMFPMediaPlayer* g_player = nullptr;
 HWND g_hwnd = nullptr;
 HWND g_lastReceiver = nullptr;
+
+// Called by Media Foundation on its own threads: only posts a message.
+class PlayerCallback : public IMFPMediaPlayerCallback {
+   public:
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override {
+        if (!ppv) return E_POINTER;
+        if (IsEqualIID(riid, __uuidof(IUnknown)) ||
+            IsEqualIID(riid, __uuidof(IMFPMediaPlayerCallback))) {
+            *ppv = static_cast<IMFPMediaPlayerCallback*>(this);
+            return S_OK;
+        }
+        *ppv = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return 2; }
+    STDMETHODIMP_(ULONG) Release() override { return 1; }
+
+    void STDMETHODCALLTYPE OnMediaPlayerEvent(
+        MFP_EVENT_HEADER* header) override {
+        if (!header) return;
+        bool stopped = header->eEventType == MFP_EVENT_TYPE_ERROR ||
+                       header->eEventType == MFP_EVENT_TYPE_PLAYBACK_ENDED ||
+                       FAILED(header->hrEvent);
+        if (!stopped) return;
+        if (HWND window = ModHost::window.load()) {
+            PostMessageW(window, kPlayerStoppedMsg, 0,
+                         (LPARAM)header->pMediaPlayer);
+        }
+    }
+};
+PlayerCallback g_callback;
 
 // ---------------------------------------------------------------- settings
 
@@ -221,11 +263,11 @@ void LoadSettings(bool initial) {
     g_autoplay = Wh_GetIntSetting(L"autoplay") != 0;
     g_mediaKeys = Wh_GetIntSetting(L"mediaKeys") != 0;
 
-    PCWSTR colorStr = Wh_GetStringSetting(L"textColor");
+    WindhawkUtils::StringSetting colorStr =
+        WindhawkUtils::StringSetting::make(L"textColor");
     COLORREF parsed = 0;
-    g_useColor = colorStr && ParseHexColor(colorStr, parsed);
+    g_useColor = ParseHexColor(colorStr.get(), parsed);
     if (g_useColor) g_color = parsed;
-    if (colorStr) Wh_FreeStringSetting(colorStr);
 
     if (initial) {
         g_vol = std::clamp(Wh_GetIntSetting(L"volume"), 0, 100);
@@ -236,22 +278,20 @@ void LoadSettings(bool initial) {
 
     g_st.clear();
     for (int i = 0; i < kMaxStations; i++) {
-        PCWSTR nameStr = Wh_GetStringSetting(L"stations[%d].name", i);
-        PCWSTR urlStr = Wh_GetStringSetting(L"stations[%d].url", i);
+        WindhawkUtils::StringSetting nameStr =
+            WindhawkUtils::StringSetting::make(L"stations[%d].name", i);
+        WindhawkUtils::StringSetting urlStr =
+            WindhawkUtils::StringSetting::make(L"stations[%d].url", i);
 
-        bool hasName = nameStr && *nameStr;
-        bool hasUrl = urlStr && *urlStr;
+        bool hasName = *nameStr.get() != L'\0';
+        bool hasUrl = *urlStr.get() != L'\0';
 
-        if (!hasName && !hasUrl) {
-            Wh_FreeStringSetting(nameStr);
-            Wh_FreeStringSetting(urlStr);
-            break;
+        if (!hasName && !hasUrl) break;
+        if (hasUrl) {
+            // Without a name, the URL is shown instead.
+            g_st.push_back({ hasName ? nameStr.get() : urlStr.get(),
+                             urlStr.get() });
         }
-        if (hasName && hasUrl) {
-            g_st.push_back({ nameStr, urlStr });
-        }
-        Wh_FreeStringSetting(nameStr);
-        Wh_FreeStringSetting(urlStr);
     }
 
     if (initial) {
@@ -265,6 +305,7 @@ void LoadSettings(bool initial) {
         }
     }
     if (g_cur < 0 || g_cur >= (int)g_st.size()) g_cur = 0;
+    if (!initial) Wh_SetIntValue(L"LastStation", g_cur);
 }
 
 // ------------------------------------------------------------------- audio
@@ -302,10 +343,10 @@ void StopAudio() {
 
 void StartAudio() {
     StopAudio();
-    if (g_st.empty()) return;
+    if (g_st.empty() || !g_createPlayer) return;
 
-    HRESULT hr = MFPCreateMediaPlayer(g_st[g_cur].url.c_str(), TRUE, 0,
-                                      nullptr, nullptr, &g_player);
+    HRESULT hr = g_createPlayer(g_st[g_cur].url.c_str(), TRUE, 0, &g_callback,
+                                nullptr, &g_player);
     if (FAILED(hr) || !g_player) {
         Wh_Log(L"MFPCreateMediaPlayer failed: 0x%08X", (unsigned)hr);
         g_player = nullptr;
@@ -392,6 +433,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case kResend:
             Push();
             return 0;
+        case kPlayerStoppedMsg:
+            // Ignore events of a player that has already been replaced.
+            if (g_player && (IMFPMediaPlayer*)lp == g_player) {
+                Wh_Log(L"Playback stopped (stream error or end of stream)");
+                StopAudio();
+                Push();
+            }
+            return 0;
         case kReloadMsg: {
             bool wasPlaying = g_playing;
             std::wstring oldUrl = g_st.empty() ? L"" : g_st[g_cur].url;
@@ -452,6 +501,16 @@ int Run(HINSTANCE inst) {
         ChangeWindowMessageFilterEx(g_hwnd, m, MSGFLT_ALLOW, nullptr);
     }
 
+    g_mfplay = LoadLibraryExW(L"mfplay.dll", nullptr,
+                              LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (g_mfplay) {
+        g_createPlayer = (MFPCreateMediaPlayerFn)(void*)GetProcAddress(
+            g_mfplay, "MFPCreateMediaPlayer");
+    }
+    if (!g_createPlayer) {
+        Wh_Log(L"mfplay.dll is not available, playback is disabled");
+    }
+
     ModHost::window = g_hwnd;
     if (ModHost::stopRequested) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
 
@@ -467,6 +526,11 @@ int Run(HINSTANCE inst) {
     }
 
     StopAudio();
+    g_createPlayer = nullptr;
+    if (g_mfplay) {
+        FreeLibrary(g_mfplay);
+        g_mfplay = nullptr;
+    }
     g_hwnd = nullptr;
     UnregisterClassW(kToolWindowClass, inst);
     CoUninitialize();
@@ -474,7 +538,9 @@ int Run(HINSTANCE inst) {
 }
 
 void ReloadSettings() {
-    if (g_hwnd) PostMessageW(g_hwnd, kReloadMsg, 0, 0);
+    if (HWND window = ModHost::window.load()) {
+        PostMessageW(window, kReloadMsg, 0, 0);
+    }
 }
 
 }  // namespace radio_tool
@@ -499,7 +565,7 @@ BOOL WhTool_ModInit() {
     }
     ModHost::stopRequested = false;
     ModHost::uiThread =
-        CreateThread(nullptr, 0, ModHost::Run, nullptr, 0, &ModHost::uiThreadId);
+        CreateThread(nullptr, 0, ModHost::Run, nullptr, 0, nullptr);
     if (!ModHost::uiThread) return FALSE;
     Wh_Log(L"Radio Taskbar audio process started, PID=%lu",
            GetCurrentProcessId());
@@ -527,8 +593,12 @@ void WhTool_ModUninit() {
 //
 // The widget is added at the start of the notification area
 // (SystemTrayFrameGrid). The XAML is only accessed on the taskbar's thread.
-// The taskbar XAML root lookup is based on "Multirow taskbar for Windows 11"
-// by m417z (GPL-3.0).
+//
+// Credits:
+// - The taskbar XAML root lookup is based on "Multirow taskbar for Windows 11"
+//   by m417z (GPL-3.0).
+// - The Explorer widget code (IPC receiver, attach/detach, taskbar watcher) is
+//   based on "Taskbar Wireless Battery Widget" by m417z (GPL-3.0-or-later).
 ////////////////////////////////////////////////////////////////////////////////
 namespace radio_xaml {
 namespace {
@@ -588,6 +658,7 @@ HWND g_receiver;
 HWND g_tool;
 std::unique_ptr<RadioIpc::Payload> g_payload;
 ULONGLONG g_overlayUntil;
+int g_wheelAccumulator;
 UINT g_retryMs = 1000;
 UINT_PTR RetryTimerId() { return (UINT_PTR)&g_retryMs; }
 constexpr UINT_PTR kToolCheckTimer = 1;
@@ -1080,13 +1151,19 @@ void CreateWidget() {
     });
     g_wheelToken = g_root.PointerWheelChanged([](auto&&, auto&& args) {
         if (!g_payload) return;
-        int delta = args.GetCurrentPoint(g_root).Properties().MouseWheelDelta();
-        int volume = std::clamp(g_payload->volume + (delta > 0 ? 5 : -5), 0, 100);
+        args.Handled(true);
+        // 5% per notch; precision touchpads send smaller deltas that add up.
+        g_wheelAccumulator +=
+            args.GetCurrentPoint(g_root).Properties().MouseWheelDelta();
+        int steps = g_wheelAccumulator / WHEEL_DELTA;
+        if (steps == 0) return;
+        g_wheelAccumulator -= steps * WHEEL_DELTA;
+
+        int volume = std::clamp(g_payload->volume + steps * 5, 0, 100);
         g_payload->volume = volume;
         g_overlayUntil = GetTickCount64() + 1400;
         if (g_receiver) SetTimer(g_receiver, kOverlayTimer, 1400, nullptr);
         PostCmd(RadioIpc::kCmdVolume, volume);
-        args.Handled(true);
         Render();
     });
     // Explorer can recreate the taskbar's XAML: attach again when that happens.
@@ -1191,6 +1268,7 @@ void Detach() {
     }
     g_panel.reset();
     g_panelSig.clear();
+    g_wheelAccumulator = 0;
     g_nameText = nullptr;
     g_playIcon = nullptr;
     g_nameBtn = nullptr;
@@ -1614,19 +1692,13 @@ void Wh_ModAfterInit() {
     CloseHandle(pi.hThread);
 }
 
-BOOL Wh_ModSettingsChanged(BOOL* bReload) {
-    if (g_isExplorer) {
-        // Everything configurable is sent by the audio process.
-        *bReload = FALSE;
-        return TRUE;
-    }
-
-    if (g_isToolModProcessLauncher) {
-        return TRUE;
+void Wh_ModSettingsChanged() {
+    // Explorer receives everything configurable from the audio process.
+    if (g_isExplorer || g_isToolModProcessLauncher) {
+        return;
     }
 
     WhTool_ModSettingsChanged();
-    return TRUE;
 }
 
 void Wh_ModUninit() {
