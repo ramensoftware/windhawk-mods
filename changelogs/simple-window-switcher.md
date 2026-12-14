@@ -1,3 +1,19 @@
+## 3.1 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b95efad7aab1484956e6cf4c88b16f1075642c70/mods/simple-window-switcher.wh.cpp))
+
+- Added 64 px and 80 px badge icon sizes. Credits to [agsoto](https://github.com/agsoto).
+- Added adjustable backdrop blur strength for Acrylic and Wallpaper modes and improved blur performance. Credits to [agsoto](https://github.com/agsoto).
+- Synchronized backdrop and preview reveal for delayed openings and touchpad gestures while keeping zero-delay keyboard previews immediate. Credits to [agsoto](https://github.com/agsoto).
+- Made Win+Alt+Tab temporarily toggle virtual desktop scope when per-monitor filtering is disabled.
+- Added an option for quick Alt+Tab to switch across desktops and monitors while held Alt+Tab respects the configured filters.
+- Added optional per-desktop application grouping that updates when windows move between virtual desktops.
+- Added configurable keyboard dwell to automatically expand application groups.
+- Added a Back entry with a dedicated arrow icon that supports keyboard dwell, Enter, Space and mouse clicks to return to the application list.
+- Fixed premature group expansion and unintended re-expansion after returning to the application list.
+- Fixed clicking the Dock central preview while Back is selected dismissing the switcher instead of returning to the application list.
+- Fixed the original window losing focus after dismissing the switcher with Esc.
+- Fixed the Windhawk initialization popup appearing after changing mod settings on Windhawk 2.0.
+- Improved tool-process handover reliability during mod updates and recompilation.
+
 ## 3.0 ([Dec 2, 2026](https://github.com/ramensoftware/windhawk-mods/blob/86fb8af08922a4c90d9b847751f0fb63f9bed7b4/mods/simple-window-switcher.wh.cpp))
 
 Version 3.0 (from 2.1). The mod is renamed to WindowSwitcher++.
