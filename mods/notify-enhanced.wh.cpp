@@ -9,7 +9,7 @@
 // @include         explorer.exe
 // @include         ShellExperienceHost.exe
 // @architecture    x86-64
-// @compilerOptions -ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -luser32 -lgdi32 -lwindowscodecs -luuid
+// @compilerOptions -ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -luser32 -lgdi32 -lwindowscodecs -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -70,11 +70,21 @@ Notification Center (Win+N) keeps working as usual.
 
 - The native banner is hidden by default. Turn off *Hide Windows toast banner*
   if you want to see both.
-- While the sound is set to *Custom file* or *Silent*, the Windows notification
-  sound is muted. The original setting is restored when the mod is disabled.
+- While the sound is set to *Custom file* or *Silent*, the native Windows
+  banner sound is muted without changing your Windows settings.
 - Notifications are read from the local Windows notification database in
-  read-only mode.
+  read-only mode and follow Windows Do Not Disturb and per-app banner settings.
 - Ambient glow is in Beta. Behavior and appearance may change in future versions.
+
+## Why Notify Enhanced is a separate mod
+
+- **Notification-only island:** Unlike dock or persistent Dynamic Island mods,
+  nothing stays on screen when idle. The island only appears when a notification
+  arrives and retracts completely afterward.
+- **Top-center morphing & ambient flow:** Unlike corner toast stylers, Notify
+  Enhanced renders at the top center with either an attached curved-shoulder
+  notch or floating pill, iOS Dynamic Island two-stage morphing or macOS drop
+  animations, frosted glass backdrop, and an icon-colored ambient glow.
 */
 // ==/WindhawkModReadme==
 
@@ -110,7 +120,7 @@ Notification Center (Win+N) keeps working as usual.
   - dismiss: Dismiss only
 - soundMode: default
   $name: Notification sound
-  $description: Choose which sound plays. Custom file and Silent mute the Windows notification sound while the mod is active.
+  $description: Choose which sound plays. Custom file and Silent mute the native Windows banner sound cleanly without altering Windows settings.
   $options:
   - default: Windows default
   - custom: Custom file
@@ -172,9 +182,11 @@ Notification Center (Win+N) keeps working as usual.
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <knownfolders.h>
 #include <wincodec.h>
 #include <roapi.h>
+#include <windhawk_utils.h>
 
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
@@ -325,6 +337,8 @@ TargetProcess g_target = TargetProcess::Other;
 std::mutex g_settingsMutex;
 ModSettings g_settings;
 std::atomic<bool> g_unloading{false};
+std::atomic<bool> g_hideDefaultBanner{true};
+std::atomic<int> g_shellSoundMode{0};
 
 bool ParseHexColor(PCWSTR str, Rgba& out) {
     if (!str || !str[0]) return false;
@@ -373,57 +387,49 @@ std::wstring TrimOuterQuotesAndSpace(std::wstring s) {
 void LoadSettings() {
     ModSettings s;
 
-    PCWSTR animStr = Wh_GetStringSetting(L"animationStyle");
-    if (animStr && _wcsicmp(animStr, L"mac") == 0) {
+    auto animStr = WindhawkUtils::StringSetting::make(L"animationStyle");
+    if (_wcsicmp(animStr, L"mac") == 0) {
         s.animationStyle = AnimationStyle::MacSmoothDrop;
     } else {
         s.animationStyle = AnimationStyle::IosDynamicIsland;
     }
-    Wh_FreeStringSetting(animStr);
 
-    PCWSTR shapeStr = Wh_GetStringSetting(L"notchShape");
-    if (shapeStr && _wcsicmp(shapeStr, L"hanging") == 0) {
+    auto shapeStr = WindhawkUtils::StringSetting::make(L"notchShape");
+    if (_wcsicmp(shapeStr, L"hanging") == 0) {
         s.notchShape = NotchShape::Hanging;
     } else {
         s.notchShape = NotchShape::Floating;
     }
-    Wh_FreeStringSetting(shapeStr);
 
-    PCWSTR themeStr = Wh_GetStringSetting(L"themeMode");
-    if (themeStr && _wcsicmp(themeStr, L"light") == 0) {
+    auto themeStr = WindhawkUtils::StringSetting::make(L"themeMode");
+    if (_wcsicmp(themeStr, L"light") == 0) {
         s.themeMode = ThemeMode::Light;
-    } else if (themeStr && _wcsicmp(themeStr, L"dark") == 0) {
+    } else if (_wcsicmp(themeStr, L"dark") == 0) {
         s.themeMode = ThemeMode::Dark;
     } else {
         s.themeMode = ThemeMode::Auto;
     }
-    Wh_FreeStringSetting(themeStr);
 
     s.hideDefaultBanner = Wh_GetIntSetting(L"hideDefaultBanner") != 0;
 
-    PCWSTR clickStr = Wh_GetStringSetting(L"clickAction");
-    if (clickStr && _wcsicmp(clickStr, L"dismiss") == 0) {
+    auto clickStr = WindhawkUtils::StringSetting::make(L"clickAction");
+    if (_wcsicmp(clickStr, L"dismiss") == 0) {
         s.clickAction = ClickAction::DismissOnly;
     } else {
         s.clickAction = ClickAction::OpenApp;
     }
-    Wh_FreeStringSetting(clickStr);
 
-    PCWSTR soundStr = Wh_GetStringSetting(L"soundMode");
-    if (soundStr && _wcsicmp(soundStr, L"custom") == 0) {
+    auto soundStr = WindhawkUtils::StringSetting::make(L"soundMode");
+    if (_wcsicmp(soundStr, L"custom") == 0) {
         s.soundMode = SoundMode::CustomFile;
-    } else if (soundStr && _wcsicmp(soundStr, L"silent") == 0) {
+    } else if (_wcsicmp(soundStr, L"silent") == 0) {
         s.soundMode = SoundMode::Silent;
     } else {
         s.soundMode = SoundMode::WindowsDefault;
     }
-    Wh_FreeStringSetting(soundStr);
 
-    PCWSTR soundPathStr = Wh_GetStringSetting(L"customSoundPath");
-    if (soundPathStr) {
-        s.customSoundPath = TrimOuterQuotesAndSpace(soundPathStr);
-    }
-    Wh_FreeStringSetting(soundPathStr);
+    auto soundPathStr = WindhawkUtils::StringSetting::make(L"customSoundPath");
+    s.customSoundPath = TrimOuterQuotesAndSpace(soundPathStr.get());
 
     s.customSoundVolume =
         std::clamp(Wh_GetIntSetting(L"customSoundVolume"), 1, 100);
@@ -438,16 +444,15 @@ void LoadSettings() {
     s.followCursorMonitor = Wh_GetIntSetting(L"followCursorMonitor") != 0;
     s.pauseOnHover = Wh_GetIntSetting(L"pauseOnHover") != 0;
 
-    PCWSTR tintStr = Wh_GetStringSetting(L"customTintColor");
-    if (tintStr) {
-        std::wstring trimmed = TrimOuterQuotesAndSpace(tintStr);
-        s.hasCustomTint = ParseHexColor(trimmed.c_str(), s.customTintColor);
-    }
-    Wh_FreeStringSetting(tintStr);
+    auto tintStr = WindhawkUtils::StringSetting::make(L"customTintColor");
+    std::wstring trimmedTint = TrimOuterQuotesAndSpace(tintStr.get());
+    s.hasCustomTint = ParseHexColor(trimmedTint.c_str(), s.customTintColor);
 
-    PCWSTR accentStr = Wh_GetStringSetting(L"accentColor");
+    auto accentStr = WindhawkUtils::StringSetting::make(L"accentColor");
     ParseHexColor(accentStr, s.accentColor);
-    Wh_FreeStringSetting(accentStr);
+
+    g_hideDefaultBanner.store(s.hideDefaultBanner);
+    g_shellSoundMode.store(static_cast<int>(s.soundMode));
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(s);
@@ -458,29 +463,170 @@ ModSettings GetSettingsCopy() {
     return g_settings;
 }
 
+// ---------------------------------------------------------------------------
+// Localized Windows Toast Banner Identification
+// ---------------------------------------------------------------------------
+
+constexpr const wchar_t* kBannerTitles[] = {
+    L"Nuwe kennisgewing",
+    L"አዲስ ማሳወቂያ",
+    L"নতুন জাননী",
+    L"Yeni bildiriş",
+    L"Новае апавяшчэнне",
+    L"নতুন বিজ্ঞপ্তি",
+    L"Novo obavještenje",
+    L"Notificació nova",
+    L"ᎢᏤᎢ ᎧᏃᎮᏓ",
+    L"Hysbysiad newydd",
+    L"اعلان جدید",
+    L"Bagong notification",
+    L"Fógra nua",
+    L"Brath ùr",
+    L"નવી સૂચના",
+    L"नई अधिसूचना",
+    L"Նոր ծանուցում",
+    L"Ný tilkynning",
+    L"ახალი შეტყობინება",
+    L"Жаңа хабарландыру",
+    L"ការ\u200bជូន\u200bដំណឹង\u200bថ្មី",
+    L"ಹೊಸ ಪ್ರಕಟಣೆ",
+    L"नवी अधिसुचोवणी",
+    L"Nei Notifikatioun",
+    L"ການແຈ້ງເຕືອນໃໝ່",
+    L"Whakamōhiotanga hōu",
+    L"Ново известување",
+    L"പുതിയ അറിയിപ്പ്",
+    L"नवीन सूचना",
+    L"Pemberitahuan baharu",
+    L"Notifika ġdida",
+    L"नयाँ सूचना",
+    L"Nytt varsel",
+    L"ନୂତନ ବିଜ୍ଞପ୍ତି",
+    L"ਨਵੀਂ ਸੂਚਨਾ",
+    L"Musuq willana",
+    L"Njoftim i ri",
+    L"Ново обавјештење",
+    L"Ново обавештење",
+    L"புதிய அறிவிப்பு",
+    L"కొత్త నోటిఫికేషన్",
+    L"Яңа белдерү",
+    L"يېڭى ئۇقتۇرۇش",
+    L"نئی اطلاع",
+    L"Yangi xabarnoma",
+    L"\u200f\u200fإعلام جديد",
+    L"Ново известие",
+    L"Nové oznámení",
+    L"Ny meddelelse",
+    L"Neue Benachrichtigung",
+    L"Νέα ειδοποίηση",
+    L"New notification",
+    L"Notificación nueva",
+    L"Nueva notificación",
+    L"Uus teatis",
+    L"Jakinarazpen berria",
+    L"Uusi ilmoitus",
+    L"Nouvelle notification",
+    L"Nova notificación",
+    L"הודעה חדשה",
+    L"Nova obavijesti",
+    L"Új értesítés",
+    L"Pemberitahuan baru",
+    L"Nuova notifica",
+    L"新しい通知",
+    L"새 알림",
+    L"Naujas pranešimas",
+    L"Jauns paziņojums",
+    L"Ny varsling",
+    L"Nieuwe melding",
+    L"Nowe powiadomienie",
+    L"Nova notificação",
+    L"Notificare nouă",
+    L"Новое уведомление",
+    L"Nové oznámenie",
+    L"Novo obvestilo",
+    L"Novo obaveštenje",
+    L"Nytt meddelande",
+    L"การแจ้งให้ทราบใหม่",
+    L"Yeni bildirim",
+    L"Нове сповіщення",
+    L"Thông báo mới",
+    L"新通知",
+};
+
+bool IsToastWindowTitle(PCWSTR title) {
+    if (!title || !title[0]) return false;
+    for (const wchar_t* known : kBannerTitles) {
+        if (wcscmp(title, known) == 0) return true;
+    }
+    return false;
+}
+
+bool IsCoreWindowClass(HWND hWnd) {
+    WCHAR cls[40]{};
+    return GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) > 0 &&
+           wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0;
+}
+
+bool IsBannerTitleHwnd(HWND hWnd) {
+    WCHAR title[64]{};
+    if (!InternalGetWindowText(hWnd, title, ARRAYSIZE(title))) {
+        return false;
+    }
+    return IsToastWindowTitle(title);
+}
+
+bool ProcessIsShellExperienceHost(DWORD pid) {
+    if (pid == 0) return false;
+    bool result = false;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (h) {
+        WCHAR path[MAX_PATH]{};
+        DWORD size = ARRAYSIZE(path);
+        if (QueryFullProcessImageNameW(h, 0, path, &size)) {
+            const WCHAR* base = wcsrchr(path, L'\\');
+            result = _wcsicmp(base ? base + 1 : path,
+                              L"ShellExperienceHost.exe") == 0;
+        }
+        CloseHandle(h);
+    }
+    return result;
+}
+
+DWORD FindBannerProcessPid() {
+    struct FindParam {
+        DWORD pid = 0;
+    } fp;
+    EnumWindows(
+        [](HWND hWnd, LPARAM lParam) -> BOOL {
+            if (!IsCoreWindowClass(hWnd) || !IsBannerTitleHwnd(hWnd)) {
+                return TRUE;
+            }
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hWnd, &pid);
+            if (ProcessIsShellExperienceHost(pid)) {
+                reinterpret_cast<FindParam*>(lParam)->pid = pid;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&fp));
+    return fp.pid;
+}
+
 // ===========================================================================
 // PART 1: ShellExperienceHost.exe — Complete Toast Banner Suppression
 // ===========================================================================
 
 namespace ShellToastSuppressor {
 
+constexpr wchar_t kNotchWndClass[] = L"NotifyEnhancedNotchWnd";
 std::mutex g_toastWndsMutex;
 std::vector<HWND> g_toastWnds;
 
-bool IsToastWindowTitle(PCWSTR title) {
-    if (!title || !title[0]) return false;
-    return _wcsicmp(title, L"New notification") == 0;
-}
-
 bool IsTrackedOrToastWindow(HWND hWnd) {
-    if (!hWnd) return false;
-    WCHAR cls[64]{};
-    if (!GetClassNameW(hWnd, cls, ARRAYSIZE(cls))) return false;
-    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0) return false;
+    if (!hWnd || !IsCoreWindowClass(hWnd)) return false;
 
-    WCHAR title[128]{};
-    GetWindowTextW(hWnd, title, ARRAYSIZE(title));
-    if (IsToastWindowTitle(title)) {
+    if (IsBannerTitleHwnd(hWnd)) {
         std::lock_guard<std::mutex> lock(g_toastWndsMutex);
         if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
             g_toastWnds.end()) {
@@ -537,6 +683,9 @@ ShowWindow_t ShowWindow_Original = nullptr;
 using SetWindowTextW_t = BOOL(WINAPI*)(HWND, LPCWSTR);
 SetWindowTextW_t SetWindowTextW_Original = nullptr;
 
+using CreateFileW_t = decltype(&CreateFileW);
+CreateFileW_t CreateFileW_Original = nullptr;
+
 void ApplyCloak(HWND hWnd, bool cloak) {
     BOOL val = cloak ? TRUE : FALSE;
     if (DwmSetWindowAttribute_Original) {
@@ -561,13 +710,17 @@ void SuppressToastWindowNow(HWND hWnd) {
 }
 
 void RefreshTrackedToasts(bool forceUncloak = false) {
-    bool hide = !forceUncloak && GetSettingsCopy().hideDefaultBanner;
-    std::lock_guard<std::mutex> lock(g_toastWndsMutex);
-    g_toastWnds.erase(
-        std::remove_if(g_toastWnds.begin(), g_toastWnds.end(),
-                       [](HWND h) { return !IsWindow(h); }),
-        g_toastWnds.end());
-    for (HWND h : g_toastWnds) {
+    bool hide = !forceUncloak && g_hideDefaultBanner.load();
+    std::vector<HWND> wnds;
+    {
+        std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+        g_toastWnds.erase(
+            std::remove_if(g_toastWnds.begin(), g_toastWnds.end(),
+                           [](HWND h) { return !IsWindow(h); }),
+            g_toastWnds.end());
+        wnds = g_toastWnds;
+    }
+    for (HWND h : wnds) {
         ApplyCloak(h, hide);
         if (hide) {
             if (ShowWindow_Original) ShowWindow_Original(h, SW_HIDE);
@@ -585,7 +738,7 @@ HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hWnd,
                                           DWORD dwAttribute,
                                           LPCVOID pvAttribute,
                                           DWORD cbAttribute) {
-    if (dwAttribute == DWMWA_CLOAK && GetSettingsCopy().hideDefaultBanner &&
+    if (dwAttribute == DWMWA_CLOAK && g_hideDefaultBanner.load() &&
         IsTrackedOrToastWindow(hWnd)) {
         BOOL cloak = TRUE;
         return DwmSetWindowAttribute_Original(hWnd, dwAttribute, &cloak,
@@ -608,7 +761,7 @@ void OnCreatedCoreWindow(HWND hWnd, LPCWSTR lpClassName, LPCWSTR lpWindowName) {
                 g_toastWnds.push_back(hWnd);
             }
         }
-        if (GetSettingsCopy().hideDefaultBanner) {
+        if (g_hideDefaultBanner.load()) {
             SuppressToastWindowNow(hWnd);
         }
     }
@@ -629,7 +782,7 @@ HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
                                     DWORD dwBand) {
     bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
                       ~static_cast<ULONG_PTR>(0xffff)) != 0;
-    if (GetSettingsCopy().hideDefaultBanner && textClass &&
+    if (g_hideDefaultBanner.load() && textClass &&
         _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
         IsToastWindowTitle(lpWindowName)) {
         dwStyle &= ~WS_VISIBLE;
@@ -659,7 +812,7 @@ HWND WINAPI CreateWindowInBandEx_Hook(DWORD dwExStyle,
                                       DWORD dwTypeFlags) {
     bool textClass = (reinterpret_cast<ULONG_PTR>(lpClassName) &
                       ~static_cast<ULONG_PTR>(0xffff)) != 0;
-    if (GetSettingsCopy().hideDefaultBanner && textClass &&
+    if (g_hideDefaultBanner.load() && textClass &&
         _wcsicmp(lpClassName, L"Windows.UI.Core.CoreWindow") == 0 &&
         IsToastWindowTitle(lpWindowName)) {
         dwStyle &= ~WS_VISIBLE;
@@ -680,7 +833,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
                               int cx,
                               int cy,
                               UINT uFlags) {
-    if (GetSettingsCopy().hideDefaultBanner && IsTrackedOrToastWindow(hWnd)) {
+    if (g_hideDefaultBanner.load() && IsTrackedOrToastWindow(hWnd)) {
         ApplyCloak(hWnd, true);
         X = -32000;
         Y = -32000;
@@ -691,7 +844,7 @@ BOOL WINAPI SetWindowPos_Hook(HWND hWnd,
 }
 
 BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
-    if (GetSettingsCopy().hideDefaultBanner && nCmdShow != SW_HIDE &&
+    if (g_hideDefaultBanner.load() && nCmdShow != SW_HIDE &&
         IsTrackedOrToastWindow(hWnd)) {
         ApplyCloak(hWnd, true);
         nCmdShow = SW_HIDE;
@@ -706,22 +859,52 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) {
 
 BOOL WINAPI SetWindowTextW_Hook(HWND hWnd, LPCWSTR lpString) {
     BOOL res = SetWindowTextW_Original(hWnd, lpString);
-    if (res && GetSettingsCopy().hideDefaultBanner &&
-        IsToastWindowTitle(lpString)) {
-        WCHAR cls[64]{};
-        if (GetClassNameW(hWnd, cls, ARRAYSIZE(cls)) &&
-            _wcsicmp(cls, L"Windows.UI.Core.CoreWindow") == 0) {
-            {
-                std::lock_guard<std::mutex> lock(g_toastWndsMutex);
-                if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
-                    g_toastWnds.end()) {
-                    g_toastWnds.push_back(hWnd);
-                }
+    if (res && g_hideDefaultBanner.load() && IsToastWindowTitle(lpString) &&
+        IsCoreWindowClass(hWnd)) {
+        {
+            std::lock_guard<std::mutex> lock(g_toastWndsMutex);
+            if (std::find(g_toastWnds.begin(), g_toastWnds.end(), hWnd) ==
+                g_toastWnds.end()) {
+                g_toastWnds.push_back(hWnd);
             }
-            SuppressToastWindowNow(hWnd);
         }
+        SuppressToastWindowNow(hWnd);
     }
     return res;
+}
+
+// Intercept Windows toast sound opens inside ShellExperienceHost instead of
+// mutating global HKCU registry settings.
+HANDLE WINAPI CreateFileW_Hook(LPCWSTR lpFileName,
+                               DWORD dwDesiredAccess,
+                               DWORD dwShareMode,
+                               LPSECURITY_ATTRIBUTES lpSecurityAttributes,
+                               DWORD dwCreationDisposition,
+                               DWORD dwFlagsAndAttributes,
+                               HANDLE hTemplateFile) {
+    static const std::wstring mediaDir = []() {
+        WCHAR dir[MAX_PATH]{};
+        UINT n = GetWindowsDirectoryW(dir, ARRAYSIZE(dir));
+        return (n > 0 && n < ARRAYSIZE(dir)) ? (std::wstring(dir) + L"\\Media\\")
+                                            : std::wstring{};
+    }();
+    if (lpFileName && !mediaDir.empty() && g_shellSoundMode.load() != 0) {
+        size_t len = wcslen(lpFileName);
+        if (len > mediaDir.size() + 4 &&
+            _wcsnicmp(lpFileName, mediaDir.c_str(), mediaDir.size()) == 0) {
+            const wchar_t* file = lpFileName + mediaDir.size();
+            if (_wcsicmp(lpFileName + len - 4, L".wav") == 0 &&
+                !wcschr(file, L'\\') && _wcsnicmp(file, L"Alarm", 5) != 0 &&
+                _wcsnicmp(file, L"Ring", 4) != 0 &&
+                FindWindowW(kNotchWndClass, nullptr)) {
+                SetLastError(ERROR_FILE_NOT_FOUND);
+                return INVALID_HANDLE_VALUE;
+            }
+        }
+    }
+    return CreateFileW_Original(lpFileName, dwDesiredAccess, dwShareMode,
+                                lpSecurityAttributes, dwCreationDisposition,
+                                dwFlagsAndAttributes, hTemplateFile);
 }
 
 void TrackExistingToastWindows() {
@@ -732,7 +915,7 @@ void TrackExistingToastWindows() {
             GetWindowThreadProcessId(hWnd, &pid);
             if (pid == static_cast<DWORD>(lParam) &&
                 IsTrackedOrToastWindow(hWnd)) {
-                if (GetSettingsCopy().hideDefaultBanner) {
+                if (g_hideDefaultBanner.load()) {
                     SuppressToastWindowNow(hWnd);
                 }
             }
@@ -742,45 +925,39 @@ void TrackExistingToastWindows() {
 }
 
 BOOL Init() {
-    HMODULE user32 =
-        LoadLibraryExW(L"user32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE user32 = GetModuleHandleW(L"user32.dll");
     if (!user32) return FALSE;
 
-    if (void* p = reinterpret_cast<void*>(
+    if (auto* p = reinterpret_cast<CreateWindowInBand_t>(
             GetProcAddress(user32, "CreateWindowInBand"))) {
-        Wh_SetFunctionHook(p, reinterpret_cast<void*>(CreateWindowInBand_Hook),
-                           reinterpret_cast<void**>(&CreateWindowInBand_Original));
+        WindhawkUtils::SetFunctionHook(p, CreateWindowInBand_Hook,
+                                       &CreateWindowInBand_Original);
     }
-    if (void* p = reinterpret_cast<void*>(
+    if (auto* p = reinterpret_cast<CreateWindowInBandEx_t>(
             GetProcAddress(user32, "CreateWindowInBandEx"))) {
-        Wh_SetFunctionHook(
-            p, reinterpret_cast<void*>(CreateWindowInBandEx_Hook),
-            reinterpret_cast<void**>(&CreateWindowInBandEx_Original));
-    }
-    if (void* p =
-            reinterpret_cast<void*>(GetProcAddress(user32, "SetWindowPos"))) {
-        Wh_SetFunctionHook(p, reinterpret_cast<void*>(SetWindowPos_Hook),
-                           reinterpret_cast<void**>(&SetWindowPos_Original));
-    }
-    if (void* p =
-            reinterpret_cast<void*>(GetProcAddress(user32, "ShowWindow"))) {
-        Wh_SetFunctionHook(p, reinterpret_cast<void*>(ShowWindow_Hook),
-                           reinterpret_cast<void**>(&ShowWindow_Original));
-    }
-    if (void* p = reinterpret_cast<void*>(
-            GetProcAddress(user32, "SetWindowTextW"))) {
-        Wh_SetFunctionHook(p, reinterpret_cast<void*>(SetWindowTextW_Hook),
-                           reinterpret_cast<void**>(&SetWindowTextW_Original));
+        WindhawkUtils::SetFunctionHook(p, CreateWindowInBandEx_Hook,
+                                       &CreateWindowInBandEx_Original);
     }
 
-    if (HMODULE dwmapi = LoadLibraryExW(L"dwmapi.dll", nullptr,
-                                        LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        if (void* p = reinterpret_cast<void*>(
-                GetProcAddress(dwmapi, "DwmSetWindowAttribute"))) {
-            Wh_SetFunctionHook(
-                p, reinterpret_cast<void*>(DwmSetWindowAttribute_Hook),
-                reinterpret_cast<void**>(&DwmSetWindowAttribute_Original));
+    WindhawkUtils::SetFunctionHook(SetWindowPos, SetWindowPos_Hook,
+                                   &SetWindowPos_Original);
+    WindhawkUtils::SetFunctionHook(ShowWindow, ShowWindow_Hook,
+                                   &ShowWindow_Original);
+    WindhawkUtils::SetFunctionHook(SetWindowTextW, SetWindowTextW_Hook,
+                                   &SetWindowTextW_Original);
+    WindhawkUtils::SetFunctionHook(DwmSetWindowAttribute,
+                                   DwmSetWindowAttribute_Hook,
+                                   &DwmSetWindowAttribute_Original);
+
+    if (HMODULE kernelbase = GetModuleHandleW(L"kernelbase.dll")) {
+        if (auto* cf = reinterpret_cast<CreateFileW_t>(
+                GetProcAddress(kernelbase, "CreateFileW"))) {
+            WindhawkUtils::SetFunctionHook(cf, CreateFileW_Hook,
+                                           &CreateFileW_Original);
         }
+    } else {
+        WindhawkUtils::SetFunctionHook(CreateFileW, CreateFileW_Hook,
+                                       &CreateFileW_Original);
     }
 
     TrackExistingToastWindows();
@@ -798,13 +975,14 @@ namespace NotifyIsland {
 constexpr UINT WM_APP_NOTIFY = WM_APP + 101;
 constexpr UINT WM_APP_ANIM_DONE = WM_APP + 102;
 constexpr UINT WM_APP_SETTINGS = WM_APP + 103;
-constexpr UINT WM_APP_PLAY_SOUND = WM_APP + 104;
+constexpr UINT WM_APP_REFRESH_HOOK = WM_APP + 104;
 
 constexpr UINT_PTR TIMER_EXPIRE = 1;
 constexpr UINT_PTR TIMER_SETTLE_FALLBACK = 2;
 constexpr UINT_PTR TIMER_MORPH_EXPAND = 3;
 constexpr UINT_PTR TIMER_MORPH_HIDE = 4;
 constexpr UINT_PTR TIMER_CURSOR_POLL = 5;
+constexpr UINT_PTR TIMER_HOOK_REFRESH = 6;
 
 struct NotificationItem {
     std::wstring appName;
@@ -816,7 +994,11 @@ struct NotificationItem {
     std::vector<uint8_t> iconPixels;
     int iconW = 0;
     int iconH = 0;
+    bool silentAudio = false;
+    bool loopingAudio = false;
 };
+
+void PlayCustomSoundForItem(const NotificationItem& item);
 
 std::mutex g_queueMutex;
 std::deque<NotificationItem> g_pendingNotifications;
@@ -827,66 +1009,94 @@ HANDLE g_stopEvent = nullptr;
 HANDLE g_wakeEvent = nullptr;
 
 // ---------------------------------------------------------------------------
-// Windows Notification Sound Override Management
+// Windows Quiet Hours, Per-App Banner Rules & Audio Eligibility (Read-Only)
 // ---------------------------------------------------------------------------
 
-constexpr WCHAR kNotifSettingsSubkey[] =
-    L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings";
-constexpr WCHAR kSoundRegValue[] = L"NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND";
-constexpr WCHAR kSavedWinSoundKey[] = L"savedWinAllowSound";
-
-void SyncWindowsSoundSetting() {
-    auto s = GetSettingsCopy();
-    bool muteWindowsSound = (s.soundMode != SoundMode::WindowsDefault);
-
-    HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kNotifSettingsSubkey, 0, nullptr, 0,
-                        KEY_READ | KEY_WRITE, nullptr, &hKey,
-                        nullptr) != ERROR_SUCCESS) {
-        return;
+DWORD ReadUserDword(const wchar_t* subkey,
+                    const wchar_t* valueName,
+                    DWORD defaultVal) {
+    DWORD val = defaultVal;
+    DWORD sz = sizeof(val);
+    if (RegGetValueW(HKEY_CURRENT_USER, subkey, valueName, RRF_RT_REG_DWORD,
+                     nullptr, &val, &sz) == ERROR_SUCCESS &&
+        sz == sizeof(val)) {
+        return val;
     }
-
-    int alreadySaved = Wh_GetIntValue(kSavedWinSoundKey, -1);
-    if (muteWindowsSound) {
-        if (alreadySaved == -1) {
-            DWORD cur = 1;
-            DWORD sz = sizeof(cur);
-            if (RegQueryValueExW(hKey, kSoundRegValue, nullptr, nullptr,
-                                 reinterpret_cast<BYTE*>(&cur),
-                                 &sz) == ERROR_SUCCESS) {
-                Wh_SetIntValue(kSavedWinSoundKey, static_cast<int>(cur));
-            } else {
-                Wh_SetIntValue(kSavedWinSoundKey, 1);
-            }
-        }
-        DWORD zero = 0;
-        RegSetValueExW(hKey, kSoundRegValue, 0, REG_DWORD,
-                       reinterpret_cast<const BYTE*>(&zero), sizeof(zero));
-    } else if (alreadySaved != -1) {
-        DWORD restore = static_cast<DWORD>(alreadySaved);
-        RegSetValueExW(hKey, kSoundRegValue, 0, REG_DWORD,
-                       reinterpret_cast<const BYTE*>(&restore),
-                       sizeof(restore));
-        Wh_SetIntValue(kSavedWinSoundKey, -1);
-    }
-
-    RegCloseKey(hKey);
+    return defaultVal;
 }
 
-void RestoreWindowsSoundSettingOnUninit() {
-    int alreadySaved = Wh_GetIntValue(kSavedWinSoundKey, -1);
-    if (alreadySaved == -1) return;
+bool QuietHoursActive() {
+    using QueryWnf_t = LONG(NTAPI*)(const ULONGLONG*, const void*, const void*,
+                                    ULONG*, void*, ULONG*);
+    static QueryWnf_t queryWnf = reinterpret_cast<QueryWnf_t>(
+        GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryWnfStateData"));
+    if (!queryWnf) return false;
+    constexpr ULONGLONG kQuietHoursState = 0x0D83063EA3BF1C75ULL;
+    ULONG changeStamp = 0;
+    ULONG profile = 0;
+    ULONG size = sizeof(profile);
+    return queryWnf(&kQuietHoursState, nullptr, nullptr, &changeStamp, &profile,
+                    &size) >= 0 &&
+           size == sizeof(profile) && profile != 0;
+}
 
-    HKEY hKey = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kNotifSettingsSubkey, 0, KEY_WRITE,
-                      &hKey) == ERROR_SUCCESS) {
-        DWORD restore = static_cast<DWORD>(alreadySaved);
-        RegSetValueExW(hKey, kSoundRegValue, 0, REG_DWORD,
-                       reinterpret_cast<const BYTE*>(&restore),
-                       sizeof(restore));
-        RegCloseKey(hKey);
+bool BannerAllowed(const std::wstring& aumid) {
+    QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
+    if (SUCCEEDED(SHQueryUserNotificationState(&state)) &&
+        state != QUNS_ACCEPTS_NOTIFICATIONS && state != QUNS_APP) {
+        return false;
     }
-    Wh_SetIntValue(kSavedWinSoundKey, -1);
+    if (QuietHoursActive()) return false;
+
+    constexpr wchar_t kNotifSettings[] =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\"
+        L"Settings";
+    if (!ReadUserDword(
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+            L"ToastEnabled", 1) ||
+        !ReadUserDword(kNotifSettings, L"NOC_GLOBAL_SETTING_TOASTS_ENABLED",
+                       1)) {
+        return false;
+    }
+    if (!aumid.empty()) {
+        std::wstring appSubkey = std::wstring(kNotifSettings) + L"\\" + aumid;
+        if (!ReadUserDword(appSubkey.c_str(), L"Enabled", 1) ||
+            !ReadUserDword(appSubkey.c_str(), L"ShowBanner", 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool IsAppAudioAllowed(const std::wstring& aumid) {
+    constexpr wchar_t kNotifSettings[] =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\"
+        L"Settings";
+    if (!ReadUserDword(kNotifSettings,
+                       L"NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND", 1)) {
+        return false;
+    }
+    if (!aumid.empty()) {
+        std::wstring appSubkey = std::wstring(kNotifSettings) + L"\\" + aumid;
+        if (!ReadUserDword(appSubkey.c_str(), L"SoundFile", 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool IsShellProcessWait() {
+    for (;;) {
+        if (HWND shell = GetShellWindow()) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(shell, &pid);
+            return pid == GetCurrentProcessId();
+        }
+        if (!g_stopEvent ||
+            WaitForSingleObject(g_stopEvent, 500) == WAIT_OBJECT_0) {
+            return false;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -903,7 +1113,11 @@ struct CustomSoundPlayer {
         }
     }
 
-    void PlayIfConfigured() {
+    void PlayIfConfigured(const NotificationItem& item) {
+        if (item.silentAudio || item.loopingAudio ||
+            !IsAppAudioAllowed(item.aumid)) {
+            return;
+        }
         auto s = GetSettingsCopy();
         if (s.soundMode != SoundMode::CustomFile || s.customSoundPath.empty()) {
             return;
@@ -1051,12 +1265,29 @@ void ParseToastXml(const std::wstring& xml,
                    std::vector<std::wstring>& outLines,
                    std::wstring& outLaunchArgs,
                    std::wstring& outActivationType,
-                   std::wstring& outImageSrc) {
+                   std::wstring& outImageSrc,
+                   bool& outSilentAudio,
+                   bool& outLoopingAudio) {
+    outSilentAudio = false;
+    outLoopingAudio = false;
+
     if (size_t tOpen = xml.find(L"<toast"); tOpen != std::wstring::npos) {
         if (size_t tEnd = xml.find(L'>', tOpen); tEnd != std::wstring::npos) {
             std::wstring toastTag = xml.substr(tOpen, tEnd - tOpen + 1);
             outLaunchArgs = ExtractXmlAttr(toastTag, L"launch");
             outActivationType = ExtractXmlAttr(toastTag, L"activationType");
+        }
+    }
+
+    if (size_t aOpen = xml.find(L"<audio"); aOpen != std::wstring::npos) {
+        if (size_t aEnd = xml.find(L'>', aOpen); aEnd != std::wstring::npos) {
+            std::wstring audioTag = xml.substr(aOpen, aEnd - aOpen + 1);
+            std::wstring silentVal = ExtractXmlAttr(audioTag, L"silent");
+            outSilentAudio = (_wcsicmp(silentVal.c_str(), L"true") == 0);
+            std::wstring srcVal = ExtractXmlAttr(audioTag, L"src");
+            if (srcVal.find(L"Looping") != std::wstring::npos) {
+                outLoopingAudio = true;
+            }
         }
     }
 
@@ -1164,11 +1395,25 @@ std::wstring FriendlyNameFromAumid(const std::wstring& aumid) {
 // Notification Activation (Open App / Link on Left-Click)
 // ---------------------------------------------------------------------------
 
+bool IsSafeProtocolUri(const std::wstring& raw, UINT* outScheme = nullptr) {
+    if (raw.empty()) return false;
+    PARSEDURLW pu{sizeof(pu)};
+    if (FAILED(ParseURLW(raw.c_str(), &pu))) return false;
+    if (pu.cchProtocol <= 1 || pu.nScheme == URL_SCHEME_INVALID ||
+        pu.nScheme == URL_SCHEME_FILE) {
+        return false;
+    }
+    if (outScheme) *outScheme = pu.nScheme;
+    return true;
+}
+
 void ActivateNotificationTarget(const NotificationItem& item) {
     if (!item.launchArgs.empty() &&
         _wcsicmp(item.activationType.c_str(), L"protocol") == 0) {
-        ShellExecuteW(nullptr, L"open", item.launchArgs.c_str(), nullptr,
-                      nullptr, SW_SHOWNORMAL);
+        if (IsSafeProtocolUri(item.launchArgs)) {
+            ShellExecuteW(nullptr, L"open", item.launchArgs.c_str(), nullptr,
+                          nullptr, SW_SHOWNORMAL);
+        }
         return;
     }
 
@@ -1203,7 +1448,9 @@ void ActivateNotificationTarget(const NotificationItem& item) {
                 (endPos == std::wstring::npos)
                     ? item.launchArgs.substr(httpPos)
                     : item.launchArgs.substr(httpPos, endPos - httpPos);
-            if (!url.empty()) {
+            UINT scheme = URL_SCHEME_INVALID;
+            if (IsSafeProtocolUri(url, &scheme) &&
+                (scheme == URL_SCHEME_HTTP || scheme == URL_SCHEME_HTTPS)) {
                 ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr,
                               SW_SHOWNORMAL);
                 return;
@@ -1220,7 +1467,8 @@ void ActivateNotificationTarget(const NotificationItem& item) {
         }
     }
 
-    if (!item.appName.empty()) {
+    if (!item.appName.empty() &&
+        _wcsicmp(item.appName.c_str(), L"Notification") != 0) {
         struct FindParam {
             const std::wstring* appName;
             HWND found = nullptr;
@@ -1261,11 +1509,27 @@ CachedIcon LoadIconFromImageFile(const std::wstring& path, int targetPx) {
     if (path.empty()) return out;
 
     std::wstring cleanPath = path;
-    if (cleanPath.rfind(L"file:///", 0) == 0) {
-        cleanPath = cleanPath.substr(8);
-        std::replace(cleanPath.begin(), cleanPath.end(), L'/', L'\\');
+    if (UrlIsW(cleanPath.c_str(), URLIS_URL)) {
+        if (!UrlIsW(cleanPath.c_str(), URLIS_FILEURL)) {
+            return out;
+        }
+        WCHAR buf[MAX_PATH]{};
+        DWORD len = ARRAYSIZE(buf);
+        if (FAILED(PathCreateFromUrlW(cleanPath.c_str(), buf, &len, 0))) {
+            return out;
+        }
+        cleanPath = buf;
     }
-    if (GetFileAttributesW(cleanPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
+
+    // Reject UNC / network shares to prevent unintended outbound SMB connections.
+    if (cleanPath.empty() || cleanPath.rfind(L"\\\\", 0) == 0 ||
+        PathIsUNCW(cleanPath.c_str()) || PathIsNetworkPathW(cleanPath.c_str())) {
+        return out;
+    }
+
+    DWORD attrs = GetFileAttributesW(cleanPath.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES ||
+        (attrs & FILE_ATTRIBUTE_DIRECTORY)) {
         return out;
     }
 
@@ -1470,6 +1734,7 @@ std::vector<NotificationItem> QueryNewToasts(
     std::vector<NotificationItem> results;
     void* db = nullptr;
     for (int attempt = 0; attempt < 3; attempt++) {
+        if (g_unloading.load()) return results;
         if (sql.open_v2(dbPathUtf8.c_str(), &db, SQLITE_OPEN_READONLY_VAL,
                         nullptr) == SQLITE_OK_VAL &&
             db) {
@@ -1479,11 +1744,13 @@ std::vector<NotificationItem> QueryNewToasts(
             sql.close(db);
             db = nullptr;
         }
-        Sleep(20);
+        if (WaitForSingleObject(g_stopEvent, 20) == WAIT_OBJECT_0) {
+            return results;
+        }
     }
     if (!db) return results;
 
-    sql.busy_timeout(db, 250);
+    sql.busy_timeout(db, 100);
 
     const char* query =
         "SELECT n.[Order], n.Id, COALESCE(h.PrimaryId, ''), "
@@ -1499,7 +1766,7 @@ std::vector<NotificationItem> QueryNewToasts(
         stmt) {
         sql.bind_int64(stmt, 1, lastOrder);
         sql.bind_int64(stmt, 2, lastId);
-        while (sql.step(stmt) == SQLITE_ROW_VAL) {
+        while (!g_unloading.load() && sql.step(stmt) == SQLITE_ROW_VAL) {
             int64_t order = sql.column_int64(stmt, 0);
             int64_t id = sql.column_int64(stmt, 1);
             if (order > lastOrder) lastOrder = order;
@@ -1511,13 +1778,19 @@ std::vector<NotificationItem> QueryNewToasts(
                 reinterpret_cast<const char*>(sql.column_text(stmt, 3));
 
             std::wstring aumid = Utf8ToWide(primaryIdRaw);
+            if (!BannerAllowed(aumid)) {
+                continue;
+            }
             std::wstring xml = Utf8ToWide(payloadRaw);
 
             std::vector<std::wstring> lines;
             std::wstring launchArgs;
             std::wstring activationType;
             std::wstring imgSrc;
-            ParseToastXml(xml, lines, launchArgs, activationType, imgSrc);
+            bool silentAudio = false;
+            bool loopingAudio = false;
+            ParseToastXml(xml, lines, launchArgs, activationType, imgSrc,
+                          silentAudio, loopingAudio);
 
             std::wstring appName;
             CachedIcon icon;
@@ -1551,6 +1824,8 @@ std::vector<NotificationItem> QueryNewToasts(
             item.appName = std::move(appName);
             item.launchArgs = std::move(launchArgs);
             item.activationType = std::move(activationType);
+            item.silentAudio = silentAudio;
+            item.loopingAudio = loopingAudio;
             if (!lines.empty()) {
                 item.title = std::move(lines[0]);
                 for (size_t i = 1; i < lines.size(); i++) {
@@ -1573,6 +1848,8 @@ std::vector<NotificationItem> QueryNewToasts(
 }
 
 DWORD WINAPI WatcherThreadProc(LPVOID) {
+    if (!IsShellProcessWait()) return 0;
+
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     SqliteApi sql;
@@ -1603,13 +1880,25 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
     Wh_Log(L"Notify Enhanced watcher started (order=%lld, id=%lld)",
            static_cast<long long>(lastOrder), static_cast<long long>(lastId));
 
-    HANDLE handles[2] = {g_stopEvent, g_wakeEvent};
+    HANDLE dirChange = FindFirstChangeNotificationW(
+        localAppData, FALSE,
+        FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
+    if (dirChange == INVALID_HANDLE_VALUE) dirChange = nullptr;
+
+    HANDLE handles[3] = {g_stopEvent, g_wakeEvent, dirChange};
+    DWORD handleCount = dirChange ? 3 : 2;
     while (!g_unloading.load()) {
-        DWORD wait = WaitForMultipleObjects(2, handles, FALSE, 150);
+        DWORD wait = WaitForMultipleObjects(handleCount, handles, FALSE, 3000);
         if (wait == WAIT_OBJECT_0 || g_unloading.load()) {
             break;
         }
-        if (wait == WAIT_OBJECT_0 + 1) {
+        if (dirChange && wait == WAIT_OBJECT_0 + 2) {
+            // Drain coalesced directory change events before reading WAL.
+            while (FindNextChangeNotification(dirChange) &&
+                   WaitForSingleObject(dirChange, 0) == WAIT_OBJECT_0) {
+            }
+            if (WaitForSingleObject(g_stopEvent, 35) == WAIT_OBJECT_0) break;
+        } else if (wait == WAIT_OBJECT_0 + 1) {
             if (WaitForSingleObject(g_stopEvent, 30) == WAIT_OBJECT_0) break;
         }
 
@@ -1624,11 +1913,11 @@ DWORD WINAPI WatcherThreadProc(LPVOID) {
             }
             if (HWND hwnd = g_notchHwnd.load()) {
                 PostMessageW(hwnd, WM_APP_NOTIFY, 0, 0);
-                PostMessageW(hwnd, WM_APP_PLAY_SOUND, 0, 0);
             }
         }
     }
 
+    if (dirChange) FindCloseChangeNotification(dirChange);
     FreeLibrary(sql.dll);
     CoUninitialize();
     return 0;
@@ -2099,8 +2388,12 @@ struct NotchRenderer {
         MONITORINFO mi{sizeof(mi)};
         GetMonitorInfoW(mon, &mi);
 
-        UINT dpi = GetDpiForWindow(hwnd);
-        if (dpi == 0) dpi = 96;
+        UINT dpiX = 0, dpiY = 0;
+        if (FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) ||
+            dpiX == 0) {
+            dpiX = GetDpiForWindow(hwnd);
+        }
+        UINT dpi = dpiX ? dpiX : 96;
         scale = static_cast<float>(dpi) / 96.0f;
 
         curFloating = (s.notchShape == NotchShape::Floating);
@@ -2593,6 +2886,7 @@ struct NotchRenderer {
     void ShowNotification(const NotificationItem& item) {
         try {
             currentItem = item;
+            PlayCustomSoundForItem(item);
             bool wasHidden =
                 (phase == Phase::Hidden || phase == Phase::ClosingOut);
             KillTimer(hwnd, TIMER_SETTLE_FALLBACK);
@@ -2939,9 +3233,11 @@ struct NotchRenderer {
             queue.push_back(std::move(item));
         }
 
-        auto next = std::move(queue.front());
-        queue.pop_front();
-        ShowNotification(next);
+        if (phase == Phase::Hidden && !queue.empty()) {
+            auto next = std::move(queue.front());
+            queue.pop_front();
+            ShowNotification(next);
+        }
     }
 
     void OnExpireTimer() {
@@ -3043,6 +3339,45 @@ struct NotchRenderer {
 
 NotchRenderer* g_renderer = nullptr;
 CustomSoundPlayer* g_soundPlayer = nullptr;
+HWINEVENTHOOK g_winHook = nullptr;
+DWORD g_winHookPid = 0;
+
+void PlayCustomSoundForItem(const NotificationItem& item) {
+    if (g_soundPlayer) {
+        g_soundPlayer->PlayIfConfigured(item);
+    }
+}
+
+void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
+                                 DWORD,
+                                 HWND hwnd,
+                                 LONG idObject,
+                                 LONG idChild,
+                                 DWORD,
+                                 DWORD) {
+    if (!hwnd || idObject != OBJID_WINDOW || idChild != 0) return;
+    if (!IsCoreWindowClass(hwnd) || !IsBannerTitleHwnd(hwnd)) return;
+    if (g_wakeEvent) SetEvent(g_wakeEvent);
+}
+
+void RefreshBannerWinEventHook() {
+    if (g_winHook && g_winHookPid != 0 &&
+        ProcessIsShellExperienceHost(g_winHookPid)) {
+        return;
+    }
+    if (g_winHook) {
+        UnhookWinEvent(g_winHook);
+        g_winHook = nullptr;
+        g_winHookPid = 0;
+    }
+    DWORD pid = FindBannerProcessPid();
+    if (pid != 0) {
+        g_winHook = SetWinEventHook(
+            EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+            ToastWinEventProc, pid, 0, WINEVENT_OUTOFCONTEXT);
+        if (g_winHook) g_winHookPid = pid;
+    }
+}
 
 LRESULT CALLBACK NotchWndProc(HWND hWnd,
                               UINT msg,
@@ -3052,8 +3387,8 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
         case WM_APP_NOTIFY:
             if (g_renderer) g_renderer->OnNotifyMessage();
             return 0;
-        case WM_APP_PLAY_SOUND:
-            if (g_soundPlayer) g_soundPlayer->PlayIfConfigured();
+        case WM_APP_REFRESH_HOOK:
+            RefreshBannerWinEventHook();
             return 0;
         case WM_APP_ANIM_DONE:
             if (g_renderer) g_renderer->FinishHide();
@@ -3074,6 +3409,10 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
             }
             return 0;
         case WM_TIMER:
+            if (wParam == TIMER_HOOK_REFRESH) {
+                RefreshBannerWinEventHook();
+                return 0;
+            }
             if (g_renderer) {
                 if (wParam == TIMER_EXPIRE) g_renderer->OnExpireTimer();
                 if (wParam == TIMER_SETTLE_FALLBACK) g_renderer->FinishHide();
@@ -3115,7 +3454,6 @@ LRESULT CALLBACK NotchWndProc(HWND hWnd,
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
         case WM_DESTROY:
-            PostQuitMessage(0);
             return 0;
         default:
             return DefWindowProcW(hWnd, msg, wParam, lParam);
@@ -3132,25 +3470,10 @@ using CreateDispatcherQueueController_t =
     HRESULT(WINAPI*)(DispatcherQueueOptionsCompat options,
                      void** dispatcherQueueController);
 
-void CALLBACK ToastWinEventProc(HWINEVENTHOOK,
-                                 DWORD,
-                                 HWND hwnd,
-                                 LONG idObject,
-                                 LONG idChild,
-                                 DWORD,
-                                 DWORD) {
-    if (!hwnd || idObject != OBJID_WINDOW || idChild != 0) return;
-    WCHAR cls[64]{};
-    if (!GetClassNameW(hwnd, cls, ARRAYSIZE(cls))) return;
-    if (_wcsicmp(cls, L"Windows.UI.Core.CoreWindow") != 0) return;
-    WCHAR title[128]{};
-    GetWindowTextW(hwnd, title, ARRAYSIZE(title));
-    if (_wcsicmp(title, L"New notification") == 0) {
-        if (g_wakeEvent) SetEvent(g_wakeEvent);
-    }
-}
-
 DWORD WINAPI UiThreadProc(LPVOID) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (!IsShellProcessWait()) return 0;
+
     winrt::init_apartment(winrt::apartment_type::single_threaded);
 
     HMODULE coreMsg = LoadLibraryExW(L"CoreMessaging.dll", nullptr,
@@ -3168,24 +3491,52 @@ DWORD WINAPI UiThreadProc(LPVOID) {
         }
     }
 
+    auto cleanupCore = [&]() {
+        if (dqController) {
+            reinterpret_cast<IUnknown*>(dqController)->Release();
+            dqController = nullptr;
+        }
+        if (coreMsg) {
+            FreeLibrary(coreMsg);
+            coreMsg = nullptr;
+        }
+        winrt::uninit_apartment();
+    };
+
+    if (g_unloading.load() ||
+        WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) {
+        cleanupCore();
+        return 0;
+    }
+
+    HMODULE selfMod = nullptr;
+    GetModuleHandleExW(
+        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+        reinterpret_cast<LPCWSTR>(&NotchWndProc), &selfMod);
+
     const wchar_t* clsName = L"NotifyEnhancedNotchWnd";
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = NotchWndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = selfMod;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.lpszClassName = clsName;
-    RegisterClassExW(&wc);
+    if (!RegisterClassExW(&wc)) {
+        Wh_Log(L"RegisterClassExW failed (err=%lu)", GetLastError());
+        cleanupCore();
+        return 0;
+    }
 
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
             WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT,
         clsName, L"Notify Enhanced", WS_POPUP, 0, 0, 100, 100, nullptr,
-        nullptr, wc.hInstance, nullptr);
+        nullptr, selfMod, nullptr);
 
     if (!hwnd) {
         Wh_Log(L"Failed to create Notify Enhanced window");
-        if (coreMsg) FreeLibrary(coreMsg);
-        winrt::uninit_apartment();
+        UnregisterClassW(clsName, selfMod);
+        cleanupCore();
         return 0;
     }
 
@@ -3206,9 +3557,8 @@ DWORD WINAPI UiThreadProc(LPVOID) {
         Wh_Log(L"Failed to initialize Composition/Direct2D renderer");
         delete renderer;
         DestroyWindow(hwnd);
-        UnregisterClassW(clsName, wc.hInstance);
-        if (coreMsg) FreeLibrary(coreMsg);
-        winrt::uninit_apartment();
+        UnregisterClassW(clsName, selfMod);
+        cleanupCore();
         return 0;
     }
 
@@ -3218,17 +3568,33 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     g_notchHwnd.store(hwnd);
     PostMessageW(hwnd, WM_APP_NOTIFY, 0, 0);
 
-    HWINEVENTHOOK winHook = SetWinEventHook(
-        EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
-        ToastWinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+    RefreshBannerWinEventHook();
+    SetTimer(hwnd, TIMER_HOOK_REFRESH, 5000, nullptr);
 
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+    bool quit = false;
+    while (!quit && !g_unloading.load()) {
+        DWORD wait = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, INFINITE,
+                                               QS_ALLINPUT);
+        if (wait == WAIT_OBJECT_0 || g_unloading.load()) {
+            break;
+        }
+        MSG msg{};
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                quit = true;
+                break;
+            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
     }
 
-    if (winHook) UnhookWinEvent(winHook);
+    KillTimer(hwnd, TIMER_HOOK_REFRESH);
+    if (g_winHook) {
+        UnhookWinEvent(g_winHook);
+        g_winHook = nullptr;
+        g_winHookPid = 0;
+    }
 
     g_notchHwnd.store(nullptr);
     g_renderer = nullptr;
@@ -3236,17 +3602,21 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     soundPlayer->Shutdown();
     delete soundPlayer;
     delete renderer;
-    UnregisterClassW(clsName, wc.hInstance);
-    if (dqController) {
-        reinterpret_cast<IUnknown*>(dqController)->Release();
-    }
-    if (coreMsg) FreeLibrary(coreMsg);
-    winrt::uninit_apartment();
+    DestroyWindow(hwnd);
+    UnregisterClassW(clsName, selfMod);
+    cleanupCore();
     return 0;
 }
 
 BOOL Init() {
-    SyncWindowsSoundSetting();
+    if (HWND shell = GetShellWindow()) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(shell, &pid);
+        if (pid != 0 && pid != GetCurrentProcessId()) {
+            return FALSE;
+        }
+    }
+
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_wakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (!g_stopEvent || !g_wakeEvent) return FALSE;
@@ -3254,24 +3624,39 @@ BOOL Init() {
     g_uiThread = CreateThread(nullptr, 0, UiThreadProc, nullptr, 0, nullptr);
     g_watcherThread =
         CreateThread(nullptr, 0, WatcherThreadProc, nullptr, 0, nullptr);
-    return g_uiThread != nullptr && g_watcherThread != nullptr;
+    if (!g_uiThread || !g_watcherThread) {
+        g_unloading.store(true);
+        SetEvent(g_stopEvent);
+        if (g_watcherThread) {
+            WaitForSingleObject(g_watcherThread, INFINITE);
+            CloseHandle(g_watcherThread);
+            g_watcherThread = nullptr;
+        }
+        if (g_uiThread) {
+            WaitForSingleObject(g_uiThread, INFINITE);
+            CloseHandle(g_uiThread);
+            g_uiThread = nullptr;
+        }
+        CloseHandle(g_wakeEvent);
+        g_wakeEvent = nullptr;
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+        return FALSE;
+    }
+    return TRUE;
 }
 
 void Uninit() {
     g_unloading.store(true);
-    RestoreWindowsSoundSettingOnUninit();
     if (g_stopEvent) SetEvent(g_stopEvent);
 
-    if (HWND hwnd = g_notchHwnd.load()) {
-        PostMessageW(hwnd, WM_CLOSE, 0, 0);
-    }
     if (g_watcherThread) {
-        WaitForSingleObject(g_watcherThread, 3000);
+        WaitForSingleObject(g_watcherThread, INFINITE);
         CloseHandle(g_watcherThread);
         g_watcherThread = nullptr;
     }
     if (g_uiThread) {
-        WaitForSingleObject(g_uiThread, 3000);
+        WaitForSingleObject(g_uiThread, INFINITE);
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
@@ -3337,7 +3722,6 @@ void Wh_ModSettingsChanged() {
     if (g_target == TargetProcess::ShellExperienceHost) {
         ShellToastSuppressor::RefreshTrackedToasts();
     } else if (g_target == TargetProcess::Explorer) {
-        NotifyIsland::SyncWindowsSoundSetting();
         if (HWND hwnd = NotifyIsland::g_notchHwnd.load()) {
             PostMessageW(hwnd, NotifyIsland::WM_APP_SETTINGS, 0, 0);
         }
