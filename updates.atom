@@ -2,12 +2,44 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-14T18:04:48.000Z</updated>
+    <updated>2026-12-14T23:02:50.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.3]]></title>
+        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#dad80fc20f908eaf3ae5bd1aee2cc150c1467352</id>
+        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
+        <updated>2026-12-14T23:02:50.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix the stats line not showing in v1.9.2: the window of a thumbnail is now read from the thumbnail's ThumbnailSource property).</li>
+</ul>
+]]></content>
+        <author>
+            <name>HaVeN80</name>
+            <uri>https://github.com/haven80</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Scheme Extension 1.6.6]]></title>
+        <id>https://windhawk.net/mods/cursor-scheme-extension#c2bed3fe07b1dd5beded6da741c1074fcc05ddb9</id>
+        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
+        <updated>2026-12-14T23:02:44.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added separate indicators for moving, copying and creating links. Each can be turned off independently.</li>
+<li>Added a choice of no background, a circle or a square, with separate colors for the icon, background and outline. Indicators scale with the pointer and adapt to its shape.</li>
+<li>Added an option to use the scheme’s Unavailable pointer when a drop is blocked.</li>
+<li>Optimized animated cursor processing by reserving the full ANI output buffer up front, avoiding repeated allocations and data copies.</li>
+<li>Stopped redundant checks for the Location Select and Person Select pointers after switching back to Aero.</li>
+</ul>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Wireless Quick Settings 1.1.0]]></title>
         <id>https://windhawk.net/mods/wireless-quick-settings#8097e7da0e6a00f3d726e3de0f17d8207c390b58</id>
@@ -522,47 +554,6 @@ redirecting the tab to a different folder.</li>
         <author>
             <name>hyobd</name>
             <uri>https://github.com/hyobd</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Center Titlebar 1.1]]></title>
-        <id>https://windhawk.net/mods/center-titlebar#1b6a5e2cd6eb89cafd8d5be93b60e954324630b4</id>
-        <link href="https://windhawk.net/mods/center-titlebar"/>
-        <updated>2026-12-13T18:05:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Support Windows 11 builds where DWM draws the title text with DirectWrite (e.g. 26H1, build 28000). The DrawTextW path for older builds is unchanged.</li>
-<li>New &quot;Centering mode&quot; setting for those builds: center relative to the whole window, or between the icon and the caption buttons.</li>
-<li>Open windows update right away when the mod is enabled, disabled or its settings change.</li>
-</ul>
-]]></content>
-        <author>
-            <name>rounk-ctrl</name>
-            <uri>https://github.com/rounk-ctrl</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Nimbus Menu 2.2.0]]></title>
-        <id>https://windhawk.net/mods/nimbus-menu#09d7ec67b6978d409913fd58d201d57e3a60d956</id>
-        <link href="https://windhawk.net/mods/nimbus-menu"/>
-        <updated>2026-12-13T15:00:08.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Clock panel: a timer of any length (typed or with − and +), a stopwatch and Pomodoro with its own focus and break, always the same height; up to three time zones. The dock's clock shows what's left, and the panel says when it ends.</li>
-<li>Dock: progress on app icons (ITaskbarList3 progress, yellow when paused, red on an error); the app's thumbnail buttons in window previews (play/pause, next), with their pictures; the preview peeks at the window like the taskbar (thumbnails and dock stay in front, the × ends the peek) and shows minimized windows; folders and the Recycle Bin on the dock; change an app's icon.</li>
-<li>Screen corners: resting the mouse in a corner opens Start, the control center, Task view or the desktop. Never in games or full screen.</li>
-<li>Quick notices above the dock: charger, Caps Lock, headphones, keyboard language, USB drive (Open and Eject). &quot;Copy code&quot; on notifications with a verification code.</li>
-<li>Control center: keep awake (30 min, 2 h, until turned off); Game, Work and Call scenes that set do not disturb, power and sound output at once and put them back. &quot;Happening now&quot; item for a running timer or download.</li>
-<li>Shelf: &quot;Copied&quot;, the latest texts of Windows' clipboard history (off by default). Tray icons: &quot;All&quot; shows every one at once.</li>
-<li>Volume: right-click for Sound settings, Volume mixer, Sound (classic) and Mute.</li>
-<li>Apps opened from the dock and Start are started by Explorer (IShellDispatch2::ShellExecute on the desktop's view), so they aren't children of the Windhawk process; Explorer is 64-bit, which also fixes paths on Windhawk 1.x (32-bit). Apps that update into &quot;app-&lt;version&gt;&quot; folders (Discord, Slack) start through their launcher, so &quot;Run as administrator&quot; set in Properties applies.</li>
-<li>BatteryHub: levels come from the message BatteryHub's own device windows get; older versions are still read from its tray icons. Nimbus doesn't run it or include its code.</li>
-<li>Start search leads to the Settings app's pages; &quot;Classic Windows panels&quot; brings back Control Panel's. A quick click on a pinned app no longer becomes a drag.</li>
-<li>Guided setup: two questions for 2.2 (screen corners, quick notices); &quot;Only what's new&quot; asks only what came after the last round finished. What's new for 2.2.</li>
-<li>Fixes on Windhawk 1.x: shortcuts such as Access's open, pinned Store apps show their icon. Windows 10: Nimbus' icons show; programs with only a small icon aren't tiny on the dock.</li>
-</ul>
-]]></content>
-        <author>
-            <name>igoredm</name>
-            <uri>https://github.com/igoredm</uri>
         </author>
     </entry>
 </feed>

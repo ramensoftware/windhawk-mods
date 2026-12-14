@@ -2053,7 +2053,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797243055422,
+        "updated": 1797289666646,
         "users": 0
       },
       "metadata": {
@@ -2071,8 +2071,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8706",
       "source": {
-        "sha256": "871ce52c0dca7c87af288dcf5bd8d56d513fb2c6f2a26a8d8d9edd44428e044c",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3ce8ba42a9756cece400db278830971d2b7e45b7/mods/radio-taskbar.wh.cpp"
+        "sha256": "4f0415fd26e77bcfa295bf824bb4e35b9e56ddc21339c436d7759d9a7efa7cb9",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cb860988896e10f3318a83689aae6634f249c17e/mods/radio-taskbar.wh.cpp"
       }
     },
     "razer-mouse-control": {
@@ -2829,7 +2829,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1795545412441,
+        "updated": 1797289666646,
         "users": 1
       },
       "metadata": {
@@ -2837,7 +2837,7 @@
           "x86-64"
         ],
         "author": "simonzk27",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lhid -lsetupapi -lshcore -lshlwapi -lversion",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lhid -lsetupapi -lshcore -lshlwapi -lversion -lshell32",
         "description": "Shows the battery level of wireless mice and controllers (Razer, Xbox/XInput) next to the system tray",
         "github": "https://github.com/simonzk27",
         "include": [
@@ -2848,8 +2848,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7898",
       "source": {
-        "sha256": "6f00fcb659ce20b478220eb6ba2bbd44fbcd9afc3572f6ba98b93cfd09a0db67",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/29a44ab63376ca3b20410133f510ae1a10d9b38b/mods/taskbar-wireless-battery.wh.cpp"
+        "sha256": "b52e56a58a784dea440cba3db2a46b26af93bd32838410d8a37c08b2babc3042",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/684f53bcfc10b7ada8306c77b2fa58734e869055/mods/taskbar-wireless-battery.wh.cpp"
       }
     },
     "tgisland-dynamic-island": {

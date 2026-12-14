@@ -4710,7 +4710,7 @@
         "ratingUsers": 5,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797166901000,
+        "updated": 1797289364000,
         "users": 94
       },
       "metadata": {
@@ -4720,7 +4720,7 @@
         ],
         "author": "CTravkin",
         "compilerOptions": "-lgdi32 -ladvapi32",
-        "description": "Replaces built-in application pointers with those from the selected Windows scheme and lets you adjust their transparency",
+        "description": "Extends the Windows cursor scheme with missing pointers, action indicators and transparency settings",
         "github": "https://github.com/CTravkin",
         "homepage": "https://ctravkin.ru",
         "include": [
@@ -4728,7 +4728,7 @@
         ],
         "license": "MIT",
         "name": "Cursor Scheme Extension",
-        "version": "1.3.3"
+        "version": "1.6.6"
       }
     },
     "cursor-theme-sync": {
@@ -22607,7 +22607,7 @@
         "ratingUsers": 72,
         "reviews": 0,
         "trendingSorting": 1.0173053542959487,
-        "updated": 1797166896000,
+        "updated": 1797289370000,
         "users": 853
       },
       "metadata": {
@@ -22623,7 +22623,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Taskbar Thumbnail Stats",
-        "version": "1.9.2"
+        "version": "1.9.3"
       }
     },
     "taskbar-thumbnails": {
