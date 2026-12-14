@@ -2,12 +2,98 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-13T22:00:48.000Z</updated>
+    <updated>2026-12-14T01:01:14.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 7 Desktop Widgets 1.2.0]]></title>
+        <id>https://windhawk.net/mods/win7-desktop-widgets#e7a09ebf5fe30a8385441d1fa34ea4ccc77983da</id>
+        <link href="https://windhawk.net/mods/win7-desktop-widgets"/>
+        <updated>2026-12-14T01:01:14.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added classic offline Windows 7 Sticky Notes (up to 10 independent notes, 6 pastel paper colors, inline typing, free corner resizing, and Segoe Print / Segoe UI font toggle; off by default).</li>
+<li>Added per-widget and per-note &quot;Always on top&quot; option in the right-click context menu.</li>
+<li>Added magnetic snapping to monitor work area edges and neighboring widgets while dragging (configurable in settings, hold Shift to bypass).</li>
+<li>Isolated widget state, positions, and sticky notes per Windows user account (SID) with seamless migration from 1.1.0.</li>
+<li>Added automatic timer pause when the Windows session is locked (0% CPU usage on the lock screen).</li>
+<li>Unified widget visibility strictly through Windhawk settings and fixed drag flickering across monitors.</li>
+</ul>
+]]></content>
+        <author>
+            <name>dekvas</name>
+            <uri>https://github.com/dekvas</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Endless Desktop 2.0.0]]></title>
+        <id>https://windhawk.net/mods/adaptive-windows#916dec6200a4a70bc7d9a40f09315b137f350a45</id>
+        <link href="https://windhawk.net/mods/adaptive-windows"/>
+        <updated>2026-12-14T01:01:09.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Renamed to <strong>Endless Desktop</strong>: Adaptive Windows now also includes an endless sliding desktop (like niri), moving and resizing windows with Alt + mouse and a radial menu, alongside the automatic grid and the focus border. Each part can be turned on or off.</li>
+<li>New settings panel of its own (tray icon and a hotkey), in 7 languages, with a help page that explains every option, backups of the settings and test windows.</li>
+<li>Settings were reorganized into groups, so they start from the defaults after updating.</li>
+<li>Resizing a window in the endless desktop adjusts the other columns so no empty space is left, and a window cut by the screen edge is no longer hidden behind a gap.</li>
+<li>Closing the last window of the row no longer crashes the mod.</li>
+<li>Many fixes for animations, multiple monitors and window minimum sizes.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Smooth Desktop Icons Auto-Hide 0.16.0]]></title>
+        <id>https://windhawk.net/mods/smooth-desktop-icons-auto-hide#504c3238f73f157fdc685d7dafe140bac4009140</id>
+        <link href="https://windhawk.net/mods/smooth-desktop-icons-auto-hide"/>
+        <updated>2026-12-14T01:01:03.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>
+<p>Make Ripple the default effect while preserving existing saved settings and the Fade option.</p>
+</li>
+<li>
+<p>Add optional native icon drag-stack and desktop sorting animations, including quick drags and drags starting while the desktop is unfocused.</p>
+</li>
+<li>
+<p>Preserve selected icons, native drop-target feedback, DirectWrite labels and custom selection rendering during drag animations.</p>
+</li>
+<li>
+<p>Preserve manually arranged icon positions and gaps during Refresh, including early F5 after sorting.</p>
+</li>
+<li>
+<p>Route the Desktop-root F5 accelerator through the same guarded Refresh transaction; retire canceled sort scenes after a successful native atlas upload and protect deferred requests from reentrant replacement.</p>
+</li>
+<li>
+<p>Recover the selected animation after transient renderer/capture failures.</p>
+</li>
+<li>
+<p>Remove temporary Refresh tracing and keep test-only fault injection out of the ordinary build.</p>
+</li>
+<li>
+<p>Wait for active native calls before unloading and release desktop COM/composition resources on their owner thread.</p>
+</li>
+<li>
+<p>Capture native selection rendering without runtime theme-hook reordering or dependencies on another mod's private window class.</p>
+</li>
+<li>
+<p>Bound Refresh menu probes, preserve pending Refresh requests after input, and handle swapped mouse buttons and fresh-press reentry safely.</p>
+</li>
+<li>
+<p>Add an independent option for Explorer's native Refresh layout while preserving existing saved settings.</p>
+</li>
+</ul>
+<p><img src="https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/268b34cd51db8678c7a801d44c8436ef77455f79/assets/drag-stack-demo.gif" alt="Drag-stack animation"></p>
+<p><a href="https://raw.githubusercontent.com/HeyOkay/SmoothDesktopAutoHide/268b34cd51db8678c7a801d44c8436ef77455f79/assets/drag-stack-demo.gif">View the animated GIF</a></p>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Magic Pointer 1.0.6]]></title>
         <id>https://windhawk.net/mods/magic-pointer#1a8361d1e61301c79853e0388137e063e767727f</id>
@@ -611,57 +697,6 @@ checked on the target Windows installation.</li>
         <author>
             <name>m417z</name>
             <uri>https://github.com/m417z</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Customize Windows notifications placement 1.3]]></title>
-        <id>https://windhawk.net/mods/notifications-placement#8f7e586807ed8db41b681dc3f51fd47172a572de</id>
-        <link href="https://windhawk.net/mods/notifications-placement"/>
-        <updated>2026-12-13T00:01:55.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Improved animation direction handling. It should be more robust and less buggy now, and it's now possible to drag the notifications to the right direction to dismiss them.</li>
-<li>Added the ability to set the monitor to -1 to use the primary monitor.</li>
-<li>Fixed &quot;Notification appearance animation direction&quot; in the mod settings mixing up the top and bottom options.</li>
-<li>Fixed dismissed notifications blocking mouse clicks in the corner where they were previously visible.</li>
-</ul>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Multirow taskbar for Windows 11 1.3.1]]></title>
-        <id>https://windhawk.net/mods/taskbar-multirow#f9d867af3fe1b7352c8231e58705551d4b013276</id>
-        <link href="https://windhawk.net/mods/taskbar-multirow"/>
-        <updated>2026-12-13T00:01:50.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed item reordering between rows with latest Windows 11 updates.</li>
-</ul>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Separate System Tray Icons 1.4.0]]></title>
-        <id>https://windhawk.net/mods/separate-system-tray-icons#1541bafea1960e88398097bd31b530ceaf4efa01</id>
-        <link href="https://windhawk.net/mods/separate-system-tray-icons"/>
-        <updated>2026-12-12T22:04:10.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added <em>Windows display-language localization</em> for tray menus, tooltips, and accessibility labels, with English fallback. <a href="https://github.com/ramensoftware/windhawk-mods/issues/5682">#5682</a></li>
-<li>Added a <em>System tray icon size</em> option with <em>Default</em>, <em>Small</em>, <em>Dynamic</em>, and <em>Small battery icon only</em> modes.</li>
-<li>Added configurable global flyout hotkeys: <em>Ctrl+Win+B</em> for <em>Bluetooth</em> and <em>Ctrl+Win+N</em> for <em>Network</em>. Press again to dismiss.</li>
-<li>Removed the separate <em>Use small battery icon</em> option.</li>
-<li>Matched underlying glyph colors and opacity to native tray icons.</li>
-<li>Fixed repeated <em>Network</em> flyout toggling while the taskbar remains focused.</li>
-<li>Added <em>Cast</em> URI fallback routing and fixed <em>Control Center</em> activation after pending or inconclusive startup checks. Unsupported flyout URIs no longer show the app-selection dialog.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Asteski</name>
-            <uri>https://github.com/Asteski</uri>
         </author>
     </entry>
 </feed>
