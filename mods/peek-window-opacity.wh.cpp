@@ -1,9 +1,9 @@
 // ==WindhawkMod==
 // @id                peek-window-opacity
 // @name              Peek Window Opacity
-// @description       Makes windows under the cursor transparent while holding a modifier key, lets you peel through stacked windows with the mouse wheel, focus revealed windows on middle-click, or open an interactive Desktop replica
-// @description:pt-BR Torna a janela sob o cursor transparente enquanto uma tecla modificadora estiver pressionada, permitindo descascar janelas com a roda do mouse, focar a janela revelada ou abrir uma réplica idêntica do Desktop
-// @version           1.0.0
+// @description       Makes windows under the cursor transparent while holding a modifier key, lets you peel through stacked windows with the mouse wheel, focus revealed windows on middle-click or key release, or open an interactive Desktop replica
+// @description:pt-BR Torna a janela sob o cursor transparente enquanto uma tecla modificadora estiver pressionada, permitindo descascar janelas com a roda do mouse, focar a janela revelada ao clicar com o botão do meio ou ao soltar a tecla, ou abrir uma réplica idêntica do Desktop
+// @version           1.1.0
 // @author            mrebello
 // @github            https://github.com/mrebello
 // @include           *
@@ -11,25 +11,7 @@
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
-/*
-# Peek Window Opacity
-
-Hold a configurable modifier key (Right Ctrl by default) to make the window beneath your cursor semi-transparent, allowing you to inspect windows behind it without minimizing or rearranging your workspace.
-
-## Features
-
-* **Window Peeking:** Hold the modifier key to make the window under the cursor transparent; release it to restore the original state.
-* **Z-Order Layer Peeling (Mouse Wheel):** While holding the modifier key, scroll the mouse wheel to peel through stacked windows one layer at a time.
-* **Focus Revealed Window (Middle-Click):** Middle-click while holding the modifier key to bring the window immediately behind the last transparent layer to the foreground.
-* **Live Target Tooltip:** Displays a compact, non-intrusive tooltip near the cursor indicating the layer depth (`[peeled/total]`) and title of the window that will be focused.
-* **Interactive Desktop Replica:** Scroll past the bottom-most window and middle-click (or use `Win+D` / the taskbar Show Desktop button when enabled) to open a scaled, interactive replica of your real Desktop—complete with wallpaper, icon positions, and context menus—that closes automatically after launching an item.
-* **Elevated Process Support:** Uses shared-memory IPC between `explorer.exe` and elevated processes so Task Manager and administrator windows can also be made transparent.
-
-## Compatibility Notes
-
-* Standard Win32, UWP/WinUI, and elevated windows are supported.
-* Hardware-accelerated Direct3D/WPF windows that reject `WS_EX_LAYERED` at the OS level (such as Visual Studio or SSMS) cannot be made transparent via layered window attributes.
-*/
+/*...*/
 // ==/WindhawkModReadme==
 
 // ==WindhawkModReadme:pt-BR==
@@ -40,11 +22,11 @@ Segure uma tecla modificadora configurável (`Ctrl Direito` por padrão) para to
 
 ## Recursos
 
-* **Espiar janelas:** Segure a tecla modificadora para deixar transparente a janela sob o cursor; solte para restaurar o estado original.
-* **Descascar camadas na ordem Z (roda do mouse):** Enquanto segura a tecla modificadora, gire a roda do mouse para tornar transparentes, uma a uma, as janelas empilhadas atrás do cursor.
-* **Focar janela revelada (botão do meio):** Clique com o botão do meio enquanto segura a tecla modificadora para trazer para a frente a janela logo atrás da última camada transparente.
+* **Espiar janelas:** Segure a tecla modificadora para deixar transparente a janela sob o cursor, bloqueando eventos de teclado e mouse (como zoom via `Ctrl+Roda`) para a janela focada até a tecla ser solta.
+* **Descascar camadas na ordem Z (roda do mouse):** Enquanto segura a tecla modificadora, gire a roda do mouse para tornar transparentes, uma a uma, as janelas empilhadas atrás do cursor — ou role de volta até a camada `0` (nenhuma transparente) para manter a janela atual ativa.
+* **Focar janela revelada (ao soltar a tecla ou botão do meio):** Solte a tecla modificadora (ativado por padrão) ou clique com o botão do meio para trazer para a frente a janela logo atrás da última camada transparente.
 * **Tooltip dinâmico:** Exibe um pequeno balão próximo ao cursor indicando a camada atual (`[camada/total]`) e o título da janela que será focada.
-* **Réplica interativa da Área de Trabalho:** Role além da última janela e clique com o botão do meio (ou use `Win+D` / o botão Mostrar Área de Trabalho na barra de tarefas, quando habilitados) para abrir uma cópia proporcional e interativa do Desktop real — com papel de parede, posição exata dos ícones e menu de contexto — que se fecha automaticamente após abrir um atalho ou pasta.
+* **Réplica interativa da Área de Trabalho:** Role além da última janela e solte a tecla ou clique com o botão do meio (ou use `Win+D` / o botão Mostrar Área de Trabalho na barra de tarefas, quando habilitados) para abrir uma cópia proporcional e interativa do Desktop real — com papel de parede, posição exata dos ícones e menu de contexto — que se fecha automaticamente após abrir um atalho ou pasta.
 * **Suporte a processos elevados:** Utiliza IPC via memória compartilhada entre o `explorer.exe` e processos elevados para que o Gerenciador de Tarefas e janelas de administrador também fiquem transparentes.
 
 ## Notas de compatibilidade
@@ -55,90 +37,7 @@ Segure uma tecla modificadora configurável (`Ctrl Direito` por padrão) para to
 // ==/WindhawkModReadme:pt-BR==
 
 // ==WindhawkModSettings==
-/*
-- modifierKey: rctrl
-  $name: Modifier key (window peek)
-  $name:pt-BR: Tecla modificadora (espiar janelas)
-  $options:
-    - rctrl: Right Ctrl
-    - lctrl: Left Ctrl
-    - ralt: Right Alt (AltGr)
-    - lalt: Left Alt
-    - rshift: Right Shift
-- opacity: 100
-  $name: Opacity (0 = invisible, 255 = opaque)
-  $name:pt-BR: Opacidade (0 = invisível, 255 = opaco)
-- trackCursor: true
-  $name: Follow mouse cursor
-  $name:pt-BR: Acompanhar o cursor do mouse
-  $description: Updates the transparent window stack as you move the cursor while holding the modifier key
-  $description:pt-BR: Atualiza a pilha de janelas transparentes ao mover o mouse enquanto segura a tecla
-- invertWheel: false
-  $name: Invert mouse wheel direction
-  $name:pt-BR: Inverter direção da roda do mouse
-  $description: "Default: scroll down peels deeper (+1 window), scroll up steps back (-1 window)"
-  $description:pt-BR: "Padrão: rolar para baixo aprofunda (+1 janela), rolar para cima recua (-1 janela)"
-- middleClickFocus: true
-  $name: Middle-click focuses revealed window
-  $name:pt-BR: Botão do meio foca a janela revelada
-  $description: Middle-clicking while holding the modifier key brings the window behind the last transparent layer to the front
-  $description:pt-BR: Ao clicar com o botão do meio segurando a tecla modificadora, traz para a frente a janela logo atrás da última camada transparente
-- showTooltip: true
-  $name: Show target window tooltip
-  $name:pt-BR: Mostrar tooltip com o título da janela
-  $description: Displays a compact tooltip near the cursor showing the target that will be activated on middle-click
-  $description:pt-BR: Exibe um pequeno balão próximo ao cursor mostrando o alvo que será acionado ao clicar com o botão do meio
-- desktopPeelPopup: true
-  $name: Open interactive Desktop replica past the last window
-  $name:pt-BR: Abrir cópia interativa do Desktop ao ultrapassar a última janela
-  $description: Scrolling past the bottom window and middle-clicking opens an interactive Desktop replica that closes automatically after launching an item
-  $description:pt-BR: Ao chegar ao Desktop com a roda do mouse e clicar com o botão do meio, abre uma réplica da Área de Trabalho que se fecha automaticamente após disparar um atalho ou pasta
-- desktopPopupSizePercent: 90
-  $name: Desktop window size (%)
-  $name:pt-BR: Tamanho da janela do Desktop (%)
-  $description: Percentage of the work area occupied by the Desktop window (20 to 100)
-  $description:pt-BR: Percentual da área útil ocupado pela janela do Desktop (entre 20 e 100)
-- desktopPopupMultiMonitor: cursor
-  $name: Monitors shown in the Desktop window
-  $name:pt-BR: Monitores exibidos na janela do Desktop
-  $options:
-    - cursor: Monitor under the mouse cursor
-    - all: All monitors
-- desktopPopupSingleClick: false
-  $name: Single-click to open items in the Desktop window
-  $name:pt-BR: Abrir itens do Desktop com clique simples
-  $description: Opens shortcuts and folders with a single click inside the Desktop popup window instead of double-clicking
-  $description:pt-BR: Quando ativo, abre atalhos e pastas com um único clique dentro da janela popup do Desktop (em vez de duplo clique)
-- desktopShortcut: wind
-  $name: Shortcut to toggle the Desktop window
-  $name:pt-BR: Atalho para abrir/fechar a janela do Desktop
-  $description: Key or shortcut that directly toggles the Desktop replica (Windows+D by default)
-  $description:pt-BR: Tecla ou combinação que abre a cópia da Área de Trabalho diretamente (Windows+D por padrão)
-  $options:
-    - wind: Windows + D (Default)
-    - disabled: Disabled
-    - winz: Windows + Z
-    - winq: Windows + Q
-    - winesc: Windows + Esc
-    - f8: F8
-    - f9: F9
-    - f10: F10
-    - f11: F11
-    - f12: F12
-    - pause: Pause / Break
-    - scroll: Scroll Lock
-    - custom: Custom
-- desktopShortcutCustom: "win+d"
-  $name: Custom Desktop shortcut
-  $name:pt-BR: Atalho personalizado do Desktop
-  $description: "Used when 'Custom' is selected above. Examples: win+d, ctrl+alt+d, shift+f9, f8"
-  $description:pt-BR: "Usado quando 'Custom' está selecionado acima. Exemplos: win+d, ctrl+alt+d, shift+f9, f8"
-- interceptShowDesktopButton: false
-  $name: Intercept taskbar Show Desktop button
-  $name:pt-BR: Interceptar botão Mostrar Área de Trabalho na barra de tarefas
-  $description: Intercepts clicks on the far-right Show Desktop area of the taskbar to toggle the Desktop replica instead of minimizing all windows
-  $description:pt-BR: Intercepta o clique no canto direito da barra de tarefas para abrir esta cópia da Área de Trabalho em vez de minimizar todas as janelas
-*/
+/*...*/
 // ==/WindhawkModSettings==
 
 #include <windows.h>
@@ -226,13 +125,15 @@ DesktopShortcutConfig UnpackDesktopShortcut(uint64_t packed) {
 
 struct Settings {
     std::atomic<DWORD> targetVk{VK_RCONTROL};
-    std::atomic<BYTE>  opacity{100};
-    std::atomic<bool>  trackCursor{true};
+    std::atomic<BYTE>  opacity{179};
+    std::atomic<bool>  trackCursor{false};
     std::atomic<bool>  invertWheel{false};
-    std::atomic<bool>  middleClickFocus{true};
+    std::atomic<bool>  allowScrollToCurrentWindow{true};
+    std::atomic<bool>  middleClickFocus{false};
+    std::atomic<bool>  focusOnRelease{true};
     std::atomic<bool>  showTooltip{true};
     std::atomic<bool>  desktopPeelPopup{true};
-    std::atomic<int>   desktopPopupSizePercent{90};
+    std::atomic<int>   desktopPopupSizePercent{99};
     std::atomic<bool>  desktopPopupAllMonitors{false};
     std::atomic<bool>  desktopPopupSingleClick{false};
     std::atomic<bool>  interceptShowDesktopButton{false};
@@ -352,11 +253,21 @@ std::atomic<uint64_t>         g_desktopShortcutPacked{
 };
 std::vector<SavedWindowState> g_savedList;
 std::vector<HWND>             g_remoteHwnds;
+
+// Low-level hook synchronous input-suppression state (updated immediately in LL hooks)
 std::atomic<bool>             g_keyHeld{false};
 std::atomic<bool>             g_suppressUntilRelease{false};
+std::atomic<bool>             g_swallowTargetKeyUp{false};
+std::atomic<bool>             g_swallowLButtonUp{false};
+std::atomic<bool>             g_swallowRButtonUp{false};
 std::atomic<bool>             g_swallowMiddleUp{false};
+std::atomic<bool>             g_swallowXButtonUp{false};
 std::atomic<bool>             g_swallowShowDesktopUp{false};
 std::atomic<DWORD>            g_swallowShortcutUpVk{0};
+uint64_t                      g_swallowedKeysMask[4] = {};
+
+// Explorer thread peek session state
+bool                          g_sessionActive = false;
 size_t                        g_peelDepth = 1;
 UINT_PTR                      g_timerId = 0;
 
@@ -590,7 +501,9 @@ void LoadSettings() {
 
     g_settings.trackCursor.store(Wh_GetIntSetting(L"trackCursor") != 0, std::memory_order_relaxed);
     g_settings.invertWheel.store(Wh_GetIntSetting(L"invertWheel") != 0, std::memory_order_relaxed);
+    g_settings.allowScrollToCurrentWindow.store(Wh_GetIntSetting(L"allowScrollToCurrentWindow") != 0, std::memory_order_relaxed);
     g_settings.middleClickFocus.store(Wh_GetIntSetting(L"middleClickFocus") != 0, std::memory_order_relaxed);
+    g_settings.focusOnRelease.store(Wh_GetIntSetting(L"focusOnRelease") != 0, std::memory_order_relaxed);
     g_settings.showTooltip.store(Wh_GetIntSetting(L"showTooltip") != 0, std::memory_order_relaxed);
     g_settings.desktopPeelPopup.store(Wh_GetIntSetting(L"desktopPeelPopup") != 0, std::memory_order_relaxed);
 
@@ -692,6 +605,8 @@ void FocusWindow(HWND hwnd) {
 
     if (IsIconic(hwnd)) {
         ShowWindow(hwnd, SW_RESTORE);
+    } else if (GetForegroundWindow() == hwnd) {
+        return;
     }
 
     if (SetForegroundWindow(hwnd)) {
@@ -2231,21 +2146,20 @@ void UpdateStackTransparency(bool updatePeeledWindows) {
     }
 }
 
-void ActivateRevealedTarget() {
+void ActivateRevealedTarget(bool fromKeyRelease) {
     POINT pt;
-    if (!GetCursorPos(&pt)) {
-        return;
+    bool hasPt = GetCursorPos(&pt) != FALSE;
+
+    FocusTarget target = {};
+    if (hasPt) {
+        std::vector<HWND> stack = GetWindowStackAtPoint(pt);
+        size_t count = std::min(g_peelDepth, stack.size());
+        target = ResolveFocusTarget(stack, count);
     }
 
-    std::vector<HWND> stack = GetWindowStackAtPoint(pt);
-    size_t count = std::min(g_peelDepth, stack.size());
-    FocusTarget target = ResolveFocusTarget(stack, count);
-
-    if (!target.isDesktop && !target.hwnd) {
-        return;
+    if (!fromKeyRelease) {
+        g_suppressUntilRelease.store(true, std::memory_order_relaxed);
     }
-
-    g_suppressUntilRelease.store(true, std::memory_order_relaxed);
     g_peelDepth = 1;
     if (g_timerId) {
         KillTimer(nullptr, g_timerId);
@@ -2253,11 +2167,35 @@ void ActivateRevealedTarget() {
     }
     RestoreAll();
 
+    if (!hasPt || (!target.isDesktop && !target.hwnd)) {
+        return;
+    }
+
     if (target.isDesktop) {
         OpenDesktopPopup(pt);
     } else {
         FocusWindow(target.hwnd);
     }
+}
+
+void SetSwallowedKeyBit(DWORD vk, bool swallowed) {
+    if (vk >= 256) return;
+    size_t idx = vk >> 6;
+    uint64_t bit = 1ULL << (vk & 63);
+    if (swallowed) {
+        g_swallowedKeysMask[idx] |= bit;
+    } else {
+        g_swallowedKeysMask[idx] &= ~bit;
+    }
+}
+
+bool ConsumeSwallowedKeyBit(DWORD vk) {
+    if (vk >= 256) return false;
+    size_t idx = vk >> 6;
+    uint64_t bit = 1ULL << (vk & 63);
+    bool wasSet = (g_swallowedKeysMask[idx] & bit) != 0;
+    g_swallowedKeysMask[idx] &= ~bit;
+    return wasSet;
 }
 
 LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
@@ -2310,14 +2248,43 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
             }
         }
 
-        if (kb->vkCode == g_settings.targetVk.load(std::memory_order_relaxed)) {
+        DWORD targetVk = g_settings.targetVk.load(std::memory_order_relaxed);
+        if (kb->vkCode == targetVk) {
             if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-                if (!g_keyHeld.load(std::memory_order_relaxed) &&
-                    !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
-                    PostThreadMessageW(g_threadId, WM_APP_APPLY, 0, 0);
+                if (!g_keyHeld.exchange(true, std::memory_order_acq_rel)) {
+                    if (!g_suppressUntilRelease.load(std::memory_order_relaxed)) {
+                        g_swallowTargetKeyUp.store(true, std::memory_order_relaxed);
+                        PostThreadMessageW(g_threadId, WM_APP_APPLY, 0, 0);
+                    }
+                }
+                if (g_swallowTargetKeyUp.load(std::memory_order_relaxed)) {
+                    return 1;
                 }
             } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
-                PostThreadMessageW(g_threadId, WM_APP_RESTORE, 0, 0);
+                bool wasHeld = g_keyHeld.exchange(false, std::memory_order_acq_rel);
+                g_swallowedKeysMask[0] = 0;
+                g_swallowedKeysMask[1] = 0;
+                g_swallowedKeysMask[2] = 0;
+                g_swallowedKeysMask[3] = 0;
+                if (wasHeld) {
+                    PostThreadMessageW(g_threadId, WM_APP_RESTORE, 0, 0);
+                }
+                if (g_swallowTargetKeyUp.exchange(false, std::memory_order_relaxed)) {
+                    return 1;
+                }
+            }
+        } else if (!isInjected) {
+            // Block keyboard input to the focused window while the modifier key is held
+            if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
+                if (g_keyHeld.load(std::memory_order_acquire) &&
+                    !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
+                    SetSwallowedKeyBit(kb->vkCode, true);
+                    return 1;
+                }
+            } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
+                if (ConsumeSwallowedKeyBit(kb->vkCode)) {
+                    return 1;
+                }
             }
         }
     }
@@ -2346,24 +2313,61 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
             return 1;
         }
 
-        if (wParam == WM_MOUSEWHEEL &&
-            g_keyHeld.load(std::memory_order_relaxed) &&
-            !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
-            short delta = static_cast<short>(HIWORD(ms->mouseData));
-            if (delta != 0) {
-                PostThreadMessageW(g_threadId, WM_APP_WHEEL, static_cast<WPARAM>(delta), 0);
+        // Block mouse clicks and wheel events to the focused window while the modifier key is held
+        bool holding = g_keyHeld.load(std::memory_order_acquire) &&
+                       !g_suppressUntilRelease.load(std::memory_order_relaxed);
+
+        if (wParam == WM_MOUSEWHEEL) {
+            if (holding) {
+                short delta = static_cast<short>(HIWORD(ms->mouseData));
+                if (delta != 0) {
+                    PostThreadMessageW(g_threadId, WM_APP_WHEEL, static_cast<WPARAM>(delta), 0);
+                }
                 return 1;
             }
-        } else if (wParam == WM_MBUTTONDOWN &&
-                   g_keyHeld.load(std::memory_order_relaxed) &&
-                   !g_suppressUntilRelease.load(std::memory_order_relaxed) &&
-                   g_settings.middleClickFocus.load(std::memory_order_relaxed)) {
-            g_swallowMiddleUp.store(true, std::memory_order_relaxed);
-            PostThreadMessageW(g_threadId, WM_APP_MIDDLE_CLICK, 0, 0);
-            return 1;
-        } else if (wParam == WM_MBUTTONUP &&
-                   g_swallowMiddleUp.exchange(false, std::memory_order_relaxed)) {
-            return 1;
+        } else if (wParam == WM_MOUSEHWHEEL) {
+            if (holding) {
+                return 1;
+            }
+        } else if (wParam == WM_MBUTTONDOWN) {
+            if (holding) {
+                g_swallowMiddleUp.store(true, std::memory_order_relaxed);
+                if (g_settings.middleClickFocus.load(std::memory_order_relaxed)) {
+                    PostThreadMessageW(g_threadId, WM_APP_MIDDLE_CLICK, 0, 0);
+                }
+                return 1;
+            }
+        } else if (wParam == WM_MBUTTONUP) {
+            if (g_swallowMiddleUp.exchange(false, std::memory_order_relaxed)) {
+                return 1;
+            }
+        } else if (wParam == WM_LBUTTONDOWN) {
+            if (holding) {
+                g_swallowLButtonUp.store(true, std::memory_order_relaxed);
+                return 1;
+            }
+        } else if (wParam == WM_LBUTTONUP) {
+            if (g_swallowLButtonUp.exchange(false, std::memory_order_relaxed)) {
+                return 1;
+            }
+        } else if (wParam == WM_RBUTTONDOWN) {
+            if (holding) {
+                g_swallowRButtonUp.store(true, std::memory_order_relaxed);
+                return 1;
+            }
+        } else if (wParam == WM_RBUTTONUP) {
+            if (g_swallowRButtonUp.exchange(false, std::memory_order_relaxed)) {
+                return 1;
+            }
+        } else if (wParam == WM_XBUTTONDOWN) {
+            if (holding) {
+                g_swallowXButtonUp.store(true, std::memory_order_relaxed);
+                return 1;
+            }
+        } else if (wParam == WM_XBUTTONUP) {
+            if (g_swallowXButtonUp.exchange(false, std::memory_order_relaxed)) {
+                return 1;
+            }
         }
     }
     return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
@@ -2404,6 +2408,7 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
                 PostMessageW(popup, WM_CLOSE, 0, 0);
             } else {
                 g_keyHeld.store(false, std::memory_order_relaxed);
+                g_sessionActive = false;
                 g_peelDepth = 1;
                 if (g_timerId) {
                     KillTimer(nullptr, g_timerId);
@@ -2421,9 +2426,9 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
                 OpenDesktopPopup(pt);
             }
         } else if (msg.message == WM_APP_APPLY) {
-            if (!g_keyHeld.load(std::memory_order_relaxed) &&
+            if (!g_sessionActive &&
                 !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
-                g_keyHeld.store(true, std::memory_order_relaxed);
+                g_sessionActive = true;
                 g_peelDepth = 1;
                 UpdateStackTransparency(true);
                 bool needTimer = g_settings.trackCursor.load(std::memory_order_relaxed) ||
@@ -2433,13 +2438,15 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
                 }
             }
         } else if (msg.message == WM_APP_WHEEL) {
-            if (g_keyHeld.load(std::memory_order_relaxed) &&
+            if (g_sessionActive &&
                 !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
                 short delta = static_cast<short>(msg.wParam);
                 bool deeper = (delta < 0);
                 if (g_settings.invertWheel.load(std::memory_order_relaxed)) {
                     deeper = !deeper;
                 }
+
+                size_t minDepth = g_settings.allowScrollToCurrentWindow.load(std::memory_order_relaxed) ? 0 : 1;
 
                 POINT pt;
                 size_t maxAvail = kMaxPeelDepth;
@@ -2457,32 +2464,39 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
                         g_peelDepth++;
                     }
                 } else {
-                    if (g_peelDepth > 1) {
+                    if (g_peelDepth > minDepth) {
                         g_peelDepth--;
                     }
                 }
                 UpdateStackTransparency(true);
             }
         } else if (msg.message == WM_APP_MIDDLE_CLICK) {
-            if (g_keyHeld.load(std::memory_order_relaxed) &&
+            if (g_sessionActive &&
                 !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
-                ActivateRevealedTarget();
+                g_sessionActive = false;
+                ActivateRevealedTarget(false);
             }
         } else if (msg.message == WM_TIMER && msg.wParam == g_timerId) {
-            if (g_keyHeld.load(std::memory_order_relaxed) &&
+            if (g_sessionActive &&
                 !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
                 bool track = g_settings.trackCursor.load(std::memory_order_relaxed);
                 UpdateStackTransparency(track);
             }
         } else if (msg.message == WM_APP_RESTORE) {
-            g_keyHeld.store(false, std::memory_order_relaxed);
-            g_suppressUntilRelease.store(false, std::memory_order_relaxed);
-            g_peelDepth = 1;
-            if (g_timerId) {
-                KillTimer(nullptr, g_timerId);
-                g_timerId = 0;
+            bool wasActive = g_sessionActive;
+            g_sessionActive = false;
+            bool wasSuppressed = g_suppressUntilRelease.exchange(false, std::memory_order_relaxed);
+            if (wasActive && !wasSuppressed &&
+                g_settings.focusOnRelease.load(std::memory_order_relaxed)) {
+                ActivateRevealedTarget(true);
+            } else {
+                g_peelDepth = 1;
+                if (g_timerId) {
+                    KillTimer(nullptr, g_timerId);
+                    g_timerId = 0;
+                }
+                RestoreAll();
             }
-            RestoreAll();
         } else {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
@@ -2493,6 +2507,7 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
         KillTimer(nullptr, g_timerId);
         g_timerId = 0;
     }
+    g_sessionActive = false;
     g_keyHeld.store(false, std::memory_order_relaxed);
     g_suppressUntilRelease.store(false, std::memory_order_relaxed);
     RestoreAll();
