@@ -10,7 +10,7 @@
 // @license         MIT
 // @include         explorer.exe
 // @include         windhawk.exe
-// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -29,7 +29,8 @@ what is wrong and what to do about it.
 * **Wi-Fi networks**: connect, disconnect, and turn Wi-Fi on or off.
 * **Ports in use**: which app is using a port, with an option to end it.
 * **Problem history**: when a problem happened, how long it lasted, the ping and the
-  cause. It's a CSV file that can be opened in Excel.
+  cause. It's a CSV file separated by semicolons, kept
+  separately for each user of the PC.
 
 The interface is available in English and Polish.
 
@@ -38,10 +39,15 @@ The interface is available in English and Polish.
 * Windows 11 is required. Internet usage per app requires a recent version. It
   includes local traffic between programs on the same PC, and traffic of Windows
   services is shown as a single entry.
-* The mod pings the router, the first device of the ISP, the chosen address (1.1.1.1 by
-  default) and 8.8.8.8 once a second. It doesn't send any other data.
+* While the mod is enabled, it pings four addresses once a second, also when the window is
+  closed: the router, the first device of the ISP, the chosen address (1.1.1.1 by default)
+  and 8.8.8.8, or 9.9.9.9 if 8.8.8.8 is the chosen address. The second address can't be
+  changed. Only disabling the mod stops the pings. It doesn't send any other data.
 * Windows shows the list of Wi-Fi networks only when location is turned on in Settings.
-  A Wi-Fi password is saved only in the Windows network profile.
+* Connecting to a new Wi-Fi network creates a regular Windows network profile with the
+  password. Windows makes it available to all users of the PC and connects to the network
+  automatically. The profile, and Wi-Fi being turned on or off, remain after the mod is
+  disabled. Profiles can be removed in Settings > Network & internet > Wi-Fi.
 * Measuring runs in a separate `windhawk.exe` process. The button, the window and the
   per-app usage are in Explorer.
 
@@ -118,11 +124,16 @@ Player by Salyts (MIT license).
 #include <netioapi.h>
 #include <shellapi.h>
 #include <psapi.h>
+#include <sddl.h>
 #include <tlhelp32.h>
 #include <wlanapi.h>
 
+#include <windhawk_utils.h>
+
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cwctype>
 #include <deque>
 #include <map>
 #include <string>
@@ -151,15 +162,12 @@ struct Config {
 
 static Config LoadConfig() {
     Config c;
-    PCWSTR s = Wh_GetStringSetting(L"position");
-    c.atStart = wcscmp(s, L"tray") != 0;
-    Wh_FreeStringSetting(s);
-    s = Wh_GetStringSetting(L"language");
-    g_polish = !wcscmp(s, L"pl") || (wcscmp(s, L"en") && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH);
-    Wh_FreeStringSetting(s);
-    s = Wh_GetStringSetting(L"target");
-    if (*s) c.target = s;
-    Wh_FreeStringSetting(s);
+    auto position = WindhawkUtils::StringSetting::make(L"position");
+    c.atStart = wcscmp(position, L"tray") != 0;
+    auto language = WindhawkUtils::StringSetting::make(L"language");
+    g_polish = !wcscmp(language, L"pl") || (wcscmp(language, L"en") && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH);
+    auto target = WindhawkUtils::StringSetting::make(L"target");
+    if (*target.get()) c.target = target.get();
     c.showText = Wh_GetIntSetting(L"showText") != 0;
     c.greenMax = std::max(1, Wh_GetIntSetting(L"greenMax"));
     c.yellowMax = std::max(c.greenMax, Wh_GetIntSetting(L"yellowMax"));
@@ -376,15 +384,32 @@ static std::wstring FriendlyName(std::wstring const& path) {
 }
 
 #define PD_MAPPING L"Local\\PingDiagnostics_State"
-#define PD_OPENLOG L"Local\\PingDiagnostics_OpenLog"
 
+static std::wstring UserSid() {
+    std::wstring result;
+    HANDLE token;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return result;
+    alignas(TOKEN_USER) BYTE buf[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size;
+    PWSTR sid;
+    if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &size) &&
+        ConvertSidToStringSidW(((TOKEN_USER*)buf)->User.Sid, &sid)) {
+        result = sid;
+        LocalFree(sid);
+    }
+    CloseHandle(token);
+    return result;
+}
+
+// The storage folder is shared by all users of the PC, so each user has a separate file.
 static std::wstring LogPath() {
-#ifdef PD_LOG_PATH
-    return PD_LOG_PATH;
-#endif
-    WCHAR dir[MAX_PATH]{};
-    if (!Wh_GetModStoragePath(dir, ARRAYSIZE(dir))) return {};
-    return std::wstring(dir) + L"/internet-log.csv";
+    static const std::wstring path = [] {
+        WCHAR dir[MAX_PATH]{};
+        std::wstring sid = UserSid();
+        if (sid.empty() || !Wh_GetModStoragePath(dir, ARRAYSIZE(dir))) return std::wstring();
+        return std::wstring(dir) + L"\\internet-log-" + sid + L".csv";
+    }();
+    return path;
 }
 
 static std::wstring FromUtf8(std::string const& s) {
@@ -482,7 +507,7 @@ struct Probe {
         event = nullptr;
     }
     void Send(IPAddr addr, UCHAR ttl, DWORD timeoutMs) {
-        static char payload[32] = "diagnoza-pingu";
+        static char payload[32] = "ping-diagnostics";
         pending = false;
         if (!addr) return;
         IP_OPTION_INFORMATION opt{};
@@ -552,9 +577,9 @@ struct Verdict {
     bool logWorthy = false;
 };
 
-static Verdict Classify(std::deque<Sample> const& w, bool hasGateway, bool routerAnswers,
+static Verdict Classify(std::deque<Sample> const& w, bool online, bool routerAnswers,
                         int trafficKBs, Config const& cfg) {
-    if (!hasGateway) return {stNoRouter, true};
+    if (!online) return {stNoRouter, true};
     if (w.size() < 5) return {};
     Stats router = Summarize(w, &Sample::router, kWindow);
     Stats target = Summarize(w, &Sample::target, kWindow);
@@ -1074,7 +1099,8 @@ static void Run(HANDLE stop, Config const& cfg, PublishFn publish) {
     journal.Prune(cfg.logDays);
     Usage usage;
 
-    IPAddr gateway = 0;
+    IPAddr gateway = 0;  // 0 when the route has no next hop, e.g. in a VPN tunnel
+    bool online = false;
     NET_LUID luid{};
     int hopTtl = 0, hopSearch = 2, hopTries = 0;
     bool routerAnswers = false;
@@ -1094,14 +1120,15 @@ static void Run(HANDLE stop, Config const& cfg, PublishFn publish) {
         }
         lastMs = begin;
 
-        if (cycle % 5 == 0 || !gateway) {
+        if (cycle % 5 == 0 || !online) {
             SOCKADDR_INET dest{}, source{};
             dest.si_family = AF_INET;
             dest.Ipv4.sin_addr = targetAddr;
             MIB_IPFORWARD_ROW2 route{};
             IPAddr gw = 0;
             NET_LUID newLuid{};
-            if (GetBestRoute2(nullptr, 0, nullptr, &dest, 0, &route, &source) == NO_ERROR) {
+            online = GetBestRoute2(nullptr, 0, nullptr, &dest, 0, &route, &source) == NO_ERROR;
+            if (online) {
                 gw = route.NextHop.Ipv4.sin_addr.s_addr;
                 newLuid = route.InterfaceLuid;
             }
@@ -1142,13 +1169,13 @@ static void Run(HANDLE stop, Config const& cfg, PublishFn publish) {
         Sample s;
         bool searching = !hopTtl && hopSearch <= 6;
         bool probeHop = gateway && (hopTtl || searching);
-        if (gateway) {
-            pr[0].Send(gateway, 64, 900);
+        if (online) {
+            if (gateway) pr[0].Send(gateway, 64, 900);
             if (probeHop)
                 pr[1].Send(targetAddr.s_addr, (UCHAR)(hopTtl ? hopTtl : hopSearch), 900);
             pr[2].Send(targetAddr.s_addr, 128, 900);
             pr[3].Send(secondAddr.s_addr, 128, 900);
-            s.router = pr[0].Receive(false);
+            if (gateway) s.router = pr[0].Receive(false);
             if (probeHop) {
                 IPAddr from = 0;
                 int v = pr[1].Receive(true, &from);
@@ -1169,7 +1196,7 @@ static void Run(HANDLE stop, Config const& cfg, PublishFn publish) {
         window.push_back(s);
         if (window.size() > kWindow) window.pop_front();
 
-        Verdict v = Classify(window, gateway != 0, routerAnswers, avgTraffic, cfg);
+        Verdict v = Classify(window, online, routerAnswers, avgTraffic, cfg);
         Snapshot out{};
         usage.Fill(out, rxKBs, txKBs);
         journal.Update(v, s, rxKBs, txKBs, begin, out.dominant ? out.apps[0].name : L"");
@@ -1283,7 +1310,8 @@ static bool PasswordOk(Net const& n, std::wstring const& p) {
 }
 
 // A profile in the Windows format. Windows itself then encrypts the password.
-static std::wstring MakeProfile(Net const& n, std::wstring const& password) {
+static std::wstring MakeProfile(Net const& n, std::wstring const& profile,
+                                std::wstring const& password) {
     std::wstring hex;
     for (unsigned char c : n.ssid) {
         WCHAR b[3];
@@ -1299,7 +1327,7 @@ static std::wstring MakeProfile(Net const& n, std::wstring const& password) {
     PCWSTR enc = !n.secured && n.auth != 10 ? L"none" : n.cipher == 2 ? L"TKIP" : L"AES";
     std::wstring x =
         L"<?xml version=\"1.0\"?><WLANProfile "
-        L"xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>" + name +
+        L"xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>" + XmlEscape(profile) +
         L"</name><SSIDConfig><SSID><hex>" + hex + L"</hex><name>" + name +
         L"</name></SSID></SSIDConfig><connectionType>ESS</connectionType>"
         L"<connectionMode>auto</connectionMode><MSM><security><authEncryption><authentication>" +
@@ -1413,6 +1441,9 @@ class Service {
             pause_ = 2000;
             Step();
         }
+        // The mod is being unloaded during an attempt: don't leave a wrong password behind.
+        if (wlan_) CheckConnect();
+        if (wlan_ && Connecting()) Fail(L"");
         Close();
     }
     // Closing waits for a running notification, so lock_ must not be held.
@@ -1538,20 +1569,23 @@ class Service {
                     WlanFreeMemory(old);
                 }
             }
-            auto xml = MakeProfile(n, password);
+            // An existing profile keeps its name, which may differ from the network name.
+            if (profile.empty()) profile = n.name;
+            auto xml = MakeProfile(n, profile, password);
             DWORD reason = 0;
             DWORD flags = previous_.empty() ? 0 : previousFlags_;
-            DWORD e = WlanSetProfile(wlan_, &guid_, flags, xml.c_str(), nullptr, TRUE, nullptr, &reason);
+            // A new profile must not replace one that belongs to another network.
+            BOOL overwrite = !n.profile.empty();
+            DWORD e = WlanSetProfile(wlan_, &guid_, flags, xml.c_str(), nullptr, overwrite, nullptr, &reason);
             if (e == ERROR_ACCESS_DENIED && previous_.empty())
-                e = WlanSetProfile(wlan_, &guid_, WLAN_PROFILE_USER, xml.c_str(), nullptr, TRUE, nullptr,
+                e = WlanSetProfile(wlan_, &guid_, WLAN_PROFILE_USER, xml.c_str(), nullptr, overwrite, nullptr,
                                    &reason);
             Wipe(xml);
             if (e != ERROR_SUCCESS) {
                 Wh_Log(L"Wi-Fi profile not saved: %u, %08X", e, reason);
                 return Finish(Op::failed, T(L"Windows rejected the settings of this network", L"Windows nie przyjął ustawień tej sieci"));
             }
-            if (previous_.empty()) created_ = true;
-            profile = n.name;
+            created_ = n.profile.empty();
         }
         withPassword_ = !password.empty();
         AcquireSRWLockExclusive(&lock_);
@@ -1573,6 +1607,12 @@ class Service {
             Wh_Log(L"WlanConnect: %u", e);
             Fail(T(L"Couldn't connect", L"Nie udało się połączyć"));
         }
+    }
+    bool Connecting() {
+        AcquireSRWLockShared(&lock_);
+        bool connecting = !opProfile_.empty();
+        ReleaseSRWLockShared(&lock_);
+        return connecting;
     }
     void CheckConnect() {
         AcquireSRWLockShared(&lock_);
@@ -1694,8 +1734,7 @@ class Service {
 
 namespace tool {
 
-static HANDLE g_stop, g_thread, g_mapping, g_openLog, g_openThread;
-static HANDLE g_quit;
+static HANDLE g_stop, g_thread, g_mapping;
 static SharedBlock* g_block;
 static Config g_cfg;
 
@@ -1708,15 +1747,6 @@ static void Publish(Snapshot const& s) {
 
 static DWORD WINAPI MeasureThread(void*) {
     engine::Run(g_stop, g_cfg, Publish);
-    return 0;
-}
-
-static DWORD WINAPI OpenLogThread(void*) {
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    HANDLE waits[] = {g_quit, g_openLog};
-    while (WaitForMultipleObjects(2, waits, FALSE, INFINITE) == WAIT_OBJECT_0 + 1)
-        ShellExecuteW(nullptr, L"open", LogPath().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-    CoUninitialize();
     return 0;
 }
 
@@ -1746,10 +1776,7 @@ BOOL WhTool_ModInit() {
     if (!g_block) return FALSE;
     g_block->seq = 0;
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_openLog = CreateEventW(nullptr, FALSE, FALSE, PD_OPENLOG);
-    if (!g_stop || !g_quit || !g_openLog) return FALSE;
-    g_openThread = CreateThread(nullptr, 0, OpenLogThread, nullptr, 0, nullptr);
+    if (!g_stop) return FALSE;
     StartMeasure();
     Wh_Log(L"The measuring process is running, log: %s", LogPath().c_str());
     return g_thread != nullptr;
@@ -1762,8 +1789,6 @@ void WhTool_ModSettingsChanged() {
 
 void WhTool_ModUninit() {
     tool::StopMeasure();
-    SetEvent(tool::g_quit);
-    WaitForSingleObject(tool::g_openThread, 3000);
 }
 
 // ============================================================================
@@ -1775,7 +1800,6 @@ void WhTool_ModUninit() {
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.System.h>
-#include <winrt/Windows.UI.Text.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
@@ -1788,8 +1812,6 @@ void WhTool_ModUninit() {
 #include <winrt/base.h>
 
 #include <robuffer.h>
-
-#include <windhawk_utils.h>
 
 namespace ui {
 
@@ -1840,10 +1862,26 @@ static FrameworkElement TaskbarContent(HWND taskbar) {
         if (i > 20 || !Readable(p)) return nullptr;
         if (*p == g_siteVftable) break;
     }
-    // sub rsp,28 / add rcx,imm8: offset of the XAML element in TaskbarHost
+    // Offset of the XAML element in TaskbarHost, 0 when the code isn't recognized.
+    size_t offset = 0;
+#if defined(_M_X64)
+    // 48:83EC 28 | sub rsp,28
+    // 48:83C1 48 | add rcx,48
     const BYTE* b = (const BYTE*)g_frameHeight;
-    if (!(b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 && b[5] == 0x83 &&
-          b[6] == 0xC1 && b[7] <= 0x7F)) {
+    if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 && b[5] == 0x83 &&
+        b[6] == 0xC1 && b[7] <= 0x7F)
+        offset = b[7];
+#elif defined(_M_ARM64)
+    // 7f2303d5 pacibsp
+    // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+    // fd030091 mov     fp, sp
+    // 080c41f8 ldr     x8, [x0, #0x10]!
+    const DWORD* c = (const DWORD*)g_frameHeight;
+    if (c[0] == 0xD503237F && (c[1] & 0xFFC07FFF) == 0xA9807BFD && c[2] == 0x910003FD &&
+        (c[3] & 0xFFF00FE0) == 0xF8400C00)
+        offset = (c[3] >> 12) & 0xFF;
+#endif
+    if (!offset) {
         Wh_Log(L"Unknown TaskbarHost::FrameHeight version");
         return nullptr;
     }
@@ -1851,7 +1889,7 @@ static FrameworkElement TaskbarContent(HWND taskbar) {
     g_getTaskbarHost(p, host);
     if (!host[0]) return nullptr;
     FrameworkElement result{nullptr};
-    if (auto* unk = *(::IUnknown**)((BYTE*)host[0] + b[7])) {
+    if (auto* unk = *(::IUnknown**)((BYTE*)host[0] + offset)) {
         FrameworkElement e{nullptr};
         unk->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(e));
         if (e && e.XamlRoot()) result = e.XamlRoot().Content().try_as<FrameworkElement>();
@@ -2829,8 +2867,8 @@ static PCWSTR SignalGlyph(int quality) {
     return quality >= 75 ? L"\xE701" : quality >= 50 ? L"\xE874" : L"\xE873";  // the weaker glyph is a barely visible dot
 }
 
-static void OpenSettings(View& v, PCWSTR uri) {
-    ShellExecuteW(nullptr, L"open", uri, nullptr, nullptr, SW_SHOWNORMAL);
+static void OpenWithShell(View& v, PCWSTR target) {
+    ShellExecuteW(nullptr, L"open", target, nullptr, nullptr, SW_SHOWNORMAL);
     v.flyout.Hide();
 }
 
@@ -2872,7 +2910,7 @@ static void WifiConnectClicked(View& v) {
     auto const* n = SelectedNet(v);
     if (!n || v.net.op == wifi::Op::working) return;
     if (n->connected) return g_wifi.Disconnect();
-    if (n->profile.empty() && !n->Supported()) return OpenSettings(v, L"ms-settings:network-wifi");
+    if (n->profile.empty() && !n->Supported()) return OpenWithShell(v, L"ms-settings:network-wifi");
     auto box = WifiPassword(v);
     std::wstring password;
     if (box.Visibility() == Visibility::Visible) password = box.Password();
@@ -3140,7 +3178,7 @@ static void BuildPanel(View& v) {
         g_wifi.Radio(v.net.status == wifi::Status::radioOff);
     }));
     v.wifiSettings = v.Get<Button>(L"PingDiagWifiSettings").Click(winrt::auto_revoke, guard([](View& v) {
-        OpenSettings(v, v.net.status == wifi::Status::denied ? L"ms-settings:privacy-location"
+        OpenWithShell(v, v.net.status == wifi::Status::denied ? L"ms-settings:privacy-location"
                                                              : L"ms-settings:network-wifi");
     }));
     v.killClick = v.Get<Button>(L"PingDiagKill").Click(winrt::auto_revoke, guard(KillClicked));
@@ -3157,12 +3195,7 @@ static void BuildPanel(View& v) {
     v.copyClick = v.Get<Button>(L"PingDiagCopyButton")
                       .Click(winrt::auto_revoke, guard([](View& v) { CopyReport(v); }));
     v.logClick = v.Get<Button>(L"PingDiagOpenLog").Click(winrt::auto_revoke, guard([](View& v) {
-        if (HANDLE e = OpenEventW(EVENT_MODIFY_STATE, FALSE, PD_OPENLOG)) {
-            AllowSetForegroundWindow(v.snap.pid);
-            SetEvent(e);
-            CloseHandle(e);
-        }
-        v.flyout.Hide();
+        OpenWithShell(v, LogPath().c_str());
     }));
 }
 
@@ -3340,111 +3373,209 @@ static void Uninit() {
 
 }  // namespace ui
 
-// ============================================================================
-// Mod entry points. In windhawk.exe: the "Mods as tools" pattern from the Windhawk wiki.
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
-// ============================================================================
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
 
-static bool g_isExplorer;
-static bool g_isToolModProcessLauncher;
-static HANDLE g_toolModProcessMutex;
+bool g_isExplorer;
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
 
 void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
     ExitThread(0);
 }
 
-static BOOL ToolProcessInit() {
-    DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) && sessionId == 0) return FALSE;
+static bool IsExplorer() {
+    WCHAR path[MAX_PATH]{};
+    GetModuleFileName(nullptr, path, ARRAYSIZE(path));
+    PCWSTR name = wcsrchr(path, L'\\');
+    return name && _wcsicmp(name + 1, L"explorer.exe") == 0;
+}
 
-    bool isExcluded = false, isToolModProcess = false, isCurrentToolModProcess = false;
+BOOL Wh_ModInit() {
+    if (IsExplorer()) {
+        g_isExplorer = true;
+        return ui::Init();
+    }
+
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
     int argc;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!argv) return FALSE;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
     for (int i = 1; i < argc; i++) {
-        if (!wcscmp(argv[i], L"-service") || !wcscmp(argv[i], L"-service-start") ||
-            !wcscmp(argv[i], L"-service-stop")) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
             isExcluded = true;
             break;
         }
     }
+
     for (int i = 1; i < argc - 1; i++) {
-        if (!wcscmp(argv[i], L"-tool-mod")) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
             isToolModProcess = true;
-            isCurrentToolModProcess = !wcscmp(argv[i + 1], WH_MOD_ID);
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
             break;
         }
     }
+
     LocalFree(argv);
-    if (isExcluded) return FALSE;
+
+    if (isExcluded) {
+        return FALSE;
+    }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
-        if (!g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) ExitProcess(1);
-        if (!WhTool_ModInit()) ExitProcess(1);
-        auto* dos = (IMAGE_DOS_HEADER*)GetModuleHandleW(nullptr);
-        auto* nt = (IMAGE_NT_HEADERS*)((BYTE*)dos + dos->e_lfanew);
-        void* entry = (BYTE*)dos + nt->OptionalHeader.AddressOfEntryPoint;
-        Wh_SetFunctionHook(entry, (void*)EntryPoint_Hook, nullptr);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
         return TRUE;
     }
-    if (isToolModProcess) return FALSE;
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
     g_isToolModProcessLauncher = true;
     return TRUE;
 }
 
-static void LaunchToolProcess() {
-    WCHAR path[MAX_PATH];
-    DWORD n = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (!n || n == ARRAYSIZE(path)) return;
-    WCHAR cmd[MAX_PATH + 64];
-    swprintf_s(cmd, L"\"%s\" -tool-mod \"%s\"", path, WH_MOD_ID);
-
-    HMODULE kernel = GetModuleHandleW(L"kernelbase.dll");
-    using CreateProcessInternalW_t =
-        BOOL(WINAPI*)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, WINBOOL,
-                      DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION, PHANDLE);
-    auto create =
-        kernel ? (CreateProcessInternalW_t)GetProcAddress(kernel, "CreateProcessInternalW") : nullptr;
-    if (!create) return;
-    STARTUPINFOW si{.cb = sizeof(si), .dwFlags = STARTF_FORCEOFFFEEDBACK};
-    PROCESS_INFORMATION pi;
-    if (!create(nullptr, path, cmd, nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS, nullptr, nullptr,
-                &si, &pi, nullptr)) {
-        Wh_Log(L"The measuring process didn't start: %u", GetLastError());
+void Wh_ModAfterInit() {
+    if (g_isExplorer) {
+        ui::AfterInit();
         return;
     }
+
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 }
 
-BOOL Wh_ModInit() {
-    WCHAR path[MAX_PATH]{};
-    GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    PCWSTR name = wcsrchr(path, L'\\');
-    g_isExplorer = name && !_wcsicmp(name + 1, L"explorer.exe");
-    return g_isExplorer ? ui::Init() : ToolProcessInit();
-}
-
-void Wh_ModAfterInit() {
-    if (g_isExplorer)
-        ui::AfterInit();
-    else if (g_isToolModProcessLauncher)
-        LaunchToolProcess();
-}
-
 void Wh_ModSettingsChanged() {
-    if (g_isExplorer)
+    if (g_isExplorer) {
         ui::g_rebuild = true;
-    else if (!g_isToolModProcessLauncher)
-        WhTool_ModSettingsChanged();
+        return;
+    }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
     if (g_isExplorer) {
         ui::Uninit();
-    } else if (!g_isToolModProcessLauncher) {
-        WhTool_ModUninit();
-        ExitProcess(0);
+        return;
     }
+
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
