@@ -1,42 +1,49 @@
 // ==WindhawkMod==
 // @id              vista-tray-flyouts
 // @name            Windows Vista-styled Systray Tooltips
-// @description     Hover tooltips for system tray icons from Windows Vista
-// @version         1.0.0
+// @description     Pop-up flyouts for system tray icons styled as Windows Vista. 
+// @version         1.1.0
 // @author          chartersamster
 // @github          https://github.com/notalocalmoderator
 // @include         explorer.exe
-// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject
+// @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Windows Vista Taskbar Tray Tooltips
 
-In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice flyouts that displayed their corresponding icons instead of the traditional "text-only" ones, which were removed in Windows 7.
+In Windows Vista, whether you hovered over the battery, network, and volume icon or the clock, it would show you these nice pop-up tooltips that displayed their corresponding icons instead of the normal text-based ones, which were removed in Windows 7.
 This mod replicates this functionality.
 
-**Network flyout**
+## Previews 
 
-![Network flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/networkflyout.png)
+**Themed as Windows Vista**
 
-**Volume flyout**
+![Network flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/networkflyout.png)
 
-![Volume flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/volumeflyout.png)
+![Volume flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/volumeflyout.png)
 
-**Battery flyout (for laptops)**
+![Battery flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/batteryflyout.png)
 
-![Battery flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/batteryflyout.png)
+![Calendar flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/calendarflyout.png)
 
-**Calendar flyout**
 
-![Calendar flyout](https://raw.githubusercontent.com/notalocalmoderator/windhawk-mod-assets/refs/heads/main/calendarflyout.png)
+**Themed based on the system theme (will vary for different setups)**
+
+![Network flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/networkflyoutalt.png)
+
+![Volume flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/volumeflyoutalt.png)
+
+![Battery flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/batteryflyoutalt.png)
+
+![Calendar flyout](https://raw.githubusercontent.com/NotaLocalModerator/windhawk-mod-assets/refs/heads/main/vista-tray-flyouts/calendarflyoutalt.png)
 
 ## Notes
 
-* **Display language:** On Windows 11 the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three *icon keywords* settings so they match the accessibility names in your display language (for example `netzwerk` and `akku` on German Windows). The clock flyout does not depend on the language.
+* On Windows 11, the combined network/volume/battery button is recognized by its class and automation ID, so the flyouts work in any display language. On other taskbar layouts (Windows 10 and earlier, or third-party taskbars) the network, volume and battery icons are recognized by words in their accessibility names, and those names are localized. On a non-English Windows, change the three *icon keywords* settings so they match the accessibility names in your display language (for example `netzwerk` and `akku` on German Windows). The clock flyout does not depend on the language.
 * This mod is tested on Windows 11 25H2, but may work to a varying degree on Windows 10 and earlier. Feel free to try it on later versions of Windows, but this mod may not be supported by them.
-* This isn't a full 1:1 recreation, so expect some inaccurate elements.
+* The flyouts can use the Windows Vista icons that come with the mod (the default) or the icons of your current system theme. The system icons are plain icons, so for example the battery icon doesn't show the charge level.
 
 ## Credits
 * Don't be mad, but some of the code is written by **Anthropic Claude** (Yes, this AI was in this work, I don't have some knowledge of writing C++ code yet)
@@ -71,6 +78,18 @@ This mod replicates this functionality.
 - clockDateFormat: "dddd, MMMM dd, yyyy"
   $name: Clock flyout date format
   $description: Windows date format pattern (Vista's en-US long date by default). Leave empty to use your system's long date format.
+- iconTheme: system
+  $name: Icon theme
+  $description: Display the icons from Windows Vista/7 or to match the current system theme.
+  $options:
+  - vista: Windows Vista/7
+  - system: Current system theme (default)
+- networkAccessText: win7
+  $name: Network flyout "connection state" text
+  $description: Select whether to use the dialogues from Windows 7 and later or from Windows Vista.
+  $options:
+  - vista: "Access: [blank] (Windows Vista)"
+  - win7: "[blank] access (Windows 7+, default)"
 - networkKeywords: "network,wi-fi,wifi,ethernet,internet"
   $name: Network icon keywords
   $description: Comma separated, lowercase words found in the accessibility name of the network icon. Only used where the icon can't be recognized by its class or ID (for example on Windows 10). The words must match the accessibility names in your Windows display language, for example netzwerk on German Windows.
@@ -1001,6 +1020,7 @@ static const COLORREF kColBlack = RGB(0, 0, 0);
 static const COLORREF kColBlue = RGB(30, 57, 91);
 static const COLORREF kColGray = RGB(76, 76, 76);
 static const COLORREF kColBorder = RGB(118, 118, 118);
+static const COLORREF kColLink = RGB(0, 102, 165);  // plan name in the battery flyout
 
 // The message-loop timer runs fast only while the cursor is over the taskbar or a flyout is
 // visible/fading, and slowly otherwise (see UpdateTimerRate).
@@ -1043,10 +1063,12 @@ struct Content {
     bool ac = false;     // battery: plugged in
     bool muted = false;  // volume: muted
     int dev = 0;         // volume: frame of the playback device icon
+    std::wstring plan;     // battery: name of the active power plan
+    std::wstring devIcon;  // volume: icon path of the playback device (system icon theme)
 
     std::wstring Key() const {
         std::wstring k = std::to_wstring((int)kind) + L"|" + l1 + L"|" + std::to_wstring(pct) +
-                         (ac ? L"a" : L"b") + (muted ? L"m" : L"u") + std::to_wstring(dev);
+                         (ac ? L"a" : L"b") + (muted ? L"m" : L"u") + std::to_wstring(dev) + L"|" + plan + L"|" + devIcon;
         for (const auto& t : sub) k += L"|" + t;
         for (const auto& n : nets) k += L"|" + n.name + L"/" + n.access;
         return k;
@@ -1075,6 +1097,8 @@ struct Settings {
     int delay = 400;
     bool fade = true;
     bool net = true, vol = true, bat = true, clock = true, clockTime = false;
+    bool sysIcons = false;  // icon theme: the current system theme instead of the Vista icons
+    bool netWin7 = false;   // network flyout wording of Windows 7 instead of Windows Vista
     std::vector<std::wstring> netKw, volKw, batKw;
     std::wstring dateFmt;
 } g_set;
@@ -1217,6 +1241,172 @@ static const Bitmap* GetAsset(int id) {
 }
 
 // ---------------------------------------------------------------------------
+// Icons of the current system theme
+// ---------------------------------------------------------------------------
+// Used instead of the embedded Vista icons when the "system" icon theme is chosen. Every icon has
+// a list of candidate sources that are tried in order. When none of them loads, the Vista icon is
+// drawn instead.
+
+static const int kSysIconPx = 48;  // loaded at this size and scaled when drawn
+
+static Bitmap g_sysBmp[4];  // by IconKind
+static bool g_sysTried[4] = {};
+static bool g_sysOk[4] = {};
+static std::wstring g_sysVolSpec;  // playback device icon the cached volume bitmap belongs to
+
+static void FreeSystemIcons() {
+    for (int i = 0; i < 4; i++) {
+        g_sysBmp[i] = Bitmap();
+        g_sysTried[i] = false;
+        g_sysOk[i] = false;
+    }
+    g_sysVolSpec.clear();
+}
+
+// HICON to premultiplied BGRA. The icon is drawn once on black and once on white; the difference
+// is the alpha channel (also for icons that only have a mask), so nothing depends on how GDI
+// treats the alpha channel of its destination.
+static bool HiconToBitmap(HICON icon, int size, Bitmap& out) {
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = size;
+    bi.bmiHeader.biHeight = -size;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    HDC screen = GetDC(nullptr);
+    HDC dc = CreateCompatibleDC(screen);
+    ReleaseDC(nullptr, screen);
+    if (!dc) return false;
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib || !bits) {
+        if (dib) DeleteObject(dib);
+        DeleteDC(dc);
+        return false;
+    }
+    HGDIOBJ old = SelectObject(dc, dib);
+
+    const size_t n = (size_t)size * size;
+    std::vector<uint32_t> onBlack(n), onWhite(n);
+    memset(bits, 0x00, n * 4);
+    DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL);
+    GdiFlush();
+    memcpy(onBlack.data(), bits, n * 4);
+    memset(bits, 0xFF, n * 4);
+    DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL);
+    GdiFlush();
+    memcpy(onWhite.data(), bits, n * 4);
+
+    SelectObject(dc, old);
+    DeleteObject(dib);
+    DeleteDC(dc);
+
+    out.w = out.h = size;
+    out.px.assign(n, 0);
+    bool any = false;
+    for (size_t i = 0; i < n; i++) {
+        uint32_t b = onBlack[i], w = onWhite[i];
+        int diff = (((int)((w >> 16) & 255) - (int)((b >> 16) & 255)) +
+                    ((int)((w >> 8) & 255) - (int)((b >> 8) & 255)) + ((int)(w & 255) - (int)(b & 255))) / 3;
+        int a = 255 - diff;
+        if (a <= 0) continue;
+        if (a > 255) a = 255;
+        // What was drawn on black is already premultiplied.
+        uint32_t r = (uint32_t)Min((int)((b >> 16) & 255), a);
+        uint32_t g = (uint32_t)Min((int)((b >> 8) & 255), a);
+        uint32_t bl = (uint32_t)Min((int)(b & 255), a);
+        out.px[i] = ((uint32_t)a << 24) | (r << 16) | (g << 8) | bl;
+        any = true;
+    }
+    return any;
+}
+
+// Loads an icon given as "path,index" (an index below zero is a resource ID) into a bitmap.
+static bool LoadIconSpec(const std::wstring& spec, Bitmap& out) {
+    std::wstring path = spec;
+    int index = 0;
+    size_t comma = spec.rfind(L',');
+    if (comma != std::wstring::npos) {
+        path = spec.substr(0, comma);
+        index = _wtoi(spec.c_str() + comma + 1);
+    }
+    while (!path.empty() && (path.front() == L'@' || path.front() == L'"' || path.front() == L' ')) path.erase(0, 1);
+    while (!path.empty() && (path.back() == L'"' || path.back() == L' ')) path.pop_back();
+    if (path.empty()) return false;
+
+    wchar_t expanded[2 * MAX_PATH] = {};
+    DWORD len = ExpandEnvironmentStringsW(path.c_str(), expanded, ARRAYSIZE(expanded));
+    if (!len || len > ARRAYSIZE(expanded)) return false;
+
+    HICON icon = nullptr;
+    UINT got = PrivateExtractIconsW(expanded, index, kSysIconPx, kSysIconPx, &icon, nullptr, 1, 0);
+    if (got == 0 || got == (UINT)-1 || !icon) return false;
+    bool ok = HiconToBitmap(icon, kSysIconPx, out);
+    DestroyIcon(icon);
+    return ok;
+}
+
+// The default icon registered for a shell object, such as the Network folder or a Control Panel
+// item. This is where icon packs and themes put their replacements.
+static std::wstring ClsidDefaultIcon(PCWSTR clsid) {
+    std::wstring key = std::wstring(L"CLSID\\") + clsid + L"\\DefaultIcon";
+    wchar_t buf[2 * MAX_PATH] = {};
+    DWORD cb = sizeof(buf) - sizeof(wchar_t);
+    if (RegGetValueW(HKEY_CLASSES_ROOT, key.c_str(), nullptr, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, buf,
+                     &cb) != ERROR_SUCCESS)
+        return L"";
+    return buf;
+}
+
+static const Bitmap* GetSystemIcon(int kind) {
+    if (kind < 0 || kind > 3) return nullptr;
+
+    // The volume icon follows the default playback device.
+    if (kind == ICON_VOL && g_content.devIcon != g_sysVolSpec) {
+        g_sysVolSpec = g_content.devIcon;
+        g_sysTried[kind] = false;
+    }
+
+    if (!g_sysTried[kind]) {
+        g_sysTried[kind] = true;
+        g_sysOk[kind] = false;
+
+        std::vector<std::wstring> specs;
+        switch (kind) {
+            case ICON_NET:
+                specs.push_back(ClsidDefaultIcon(L"{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}"));  // Network
+                specs.push_back(ClsidDefaultIcon(L"{208D2C60-3AEA-1069-A2D7-08002B30309D}"));  // Network (legacy)
+                break;
+            case ICON_VOL:
+                specs.push_back(g_content.devIcon);
+                specs.push_back(ClsidDefaultIcon(L"{F2DDFC82-8F12-4CDD-B7DC-D4FE1425AA4D}"));  // Sound
+                specs.push_back(L"%SystemRoot%\\System32\\mmres.dll,-3010");
+                break;
+            case ICON_BAT:
+                specs.push_back(ClsidDefaultIcon(L"{025A5937-A6BE-4686-A844-36FE4BEC8B6D}"));  // Power Options
+                specs.push_back(L"%SystemRoot%\\System32\\powercpl.dll,0");
+                break;
+            case ICON_CAL:
+                specs.push_back(ClsidDefaultIcon(L"{E2E7934B-DCE5-43C4-9576-7FE4F75E7480}"));  // Date and Time
+                specs.push_back(L"%SystemRoot%\\System32\\timedate.cpl,0");
+                break;
+        }
+        for (const auto& s : specs) {
+            if (s.empty()) continue;
+            Bitmap bmp;
+            if (LoadIconSpec(s, bmp)) {
+                g_sysBmp[kind] = std::move(bmp);
+                g_sysOk[kind] = true;
+                break;
+            }
+        }
+    }
+    return g_sysOk[kind] ? &g_sysBmp[kind] : nullptr;
+}
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
@@ -1263,6 +1453,9 @@ static void LoadSettings() {
     g_set.volKw = ParseKeywords(L"volumeKeywords");
     g_set.batKw = ParseKeywords(L"batteryKeywords");
     g_set.dateFmt = GetStr(L"clockDateFormat");
+    g_set.sysIcons = GetStr(L"iconTheme") == L"system";
+    g_set.netWin7 = GetStr(L"networkAccessText") == L"win7";
+    FreeSystemIcons();  // re-read the system icons, they may have changed
     g_key.clear();  // force a re-render with the new settings
 }
 
@@ -1287,13 +1480,17 @@ static bool BuildNetwork(Content& c) {
 
             NetRow row;
             row.name = nm ? nm : L"Network";
-            if (cn & (NLM_CONNECTIVITY_IPV4_INTERNET | NLM_CONNECTIVITY_IPV6_INTERNET))
-                row.access = L"Local and Internet";
-            else if (cn & (NLM_CONNECTIVITY_IPV4_LOCALNETWORK | NLM_CONNECTIVITY_IPV6_LOCALNETWORK |
-                           NLM_CONNECTIVITY_IPV4_SUBNET | NLM_CONNECTIVITY_IPV6_SUBNET))
-                row.access = L"Local only";
-            else
-                row.access = L"No network access";
+            bool internet = (cn & (NLM_CONNECTIVITY_IPV4_INTERNET | NLM_CONNECTIVITY_IPV6_INTERNET)) != 0;
+            bool local = (cn & (NLM_CONNECTIVITY_IPV4_LOCALNETWORK | NLM_CONNECTIVITY_IPV6_LOCALNETWORK |
+                                NLM_CONNECTIVITY_IPV4_SUBNET | NLM_CONNECTIVITY_IPV6_SUBNET)) != 0;
+            if (g_set.netWin7) {
+                // Windows 7: "Internet access"
+                row.access = internet ? L"Internet access" : (local ? L"No Internet access" : L"No network access");
+            } else {
+                // Windows Vista: "Access:  Local and Internet"
+                row.access = std::wstring(L"Access:  ") +
+                             (internet ? L"Local and Internet" : (local ? L"Local only" : L"No network access"));
+            }
             c.nets.push_back(row);
 
             if (nm) SysFreeString(nm);
@@ -1383,6 +1580,7 @@ static bool BuildVolume(Content& c) {
             PropVariantClear(&pv);
             PropVariantInit(&pv);
             if (SUCCEEDED(ps->GetValue(kPKeyIconPath, &pv)) && pv.vt == VT_LPWSTR && pv.pwszVal) {
+                c.devIcon = pv.pwszVal;
                 std::wstring ip = pv.pwszVal;
                 for (auto& ch : ip) ch = (wchar_t)towlower(ch);
                 size_t comma = ip.rfind(L',');
@@ -1435,26 +1633,26 @@ static bool BuildBattery(Content& c) {
     c.pct = sps.BatteryLifePercent;
     c.ac = sps.ACLineStatus == 1;
     bool charging = (sps.BatteryFlag & 8) != 0;
-    c.l1 = L"Battery: " + std::to_wstring(c.pct) + L"%";
+    std::wstring pct = std::to_wstring(c.pct) + L"%";
 
     if (c.ac) {
-        if (charging) c.sub.push_back(L"Plugged in, charging");
-        else if (c.pct >= 100) c.sub.push_back(L"Fully charged");
-        else c.sub.push_back(L"Plugged in, not charging");
+        // "41% available (plugged in, charging)"
+        if (charging) c.l1 = pct + L" available (plugged in, charging)";
+        else if (c.pct >= 100) c.l1 = pct + L" available (plugged in)";
+        else c.l1 = pct + L" available (plugged in, not charging)";
+    } else if (sps.BatteryLifeTime != (DWORD)-1) {
+        // "2 hr 15 min (87%) remaining"
+        DWORD s = sps.BatteryLifeTime;
+        DWORD hh = s / 3600, mm = (s % 3600) / 60;
+        std::wstring t;
+        if (hh) t += std::to_wstring(hh) + L" hr ";
+        t += std::to_wstring(mm) + L" min (" + pct + L") remaining";
+        c.l1 = t;
     } else {
-        if (sps.BatteryLifeTime != (DWORD)-1) {
-            DWORD s = sps.BatteryLifeTime;
-            DWORD hh = s / 3600, mm = (s % 3600) / 60;
-            std::wstring t;
-            if (hh) t += std::to_wstring(hh) + L" hr ";
-            t += std::to_wstring(mm) + L" min remaining";
-            c.sub.push_back(t);
-        }
-        c.sub.push_back(L"On battery power");
+        c.l1 = pct + L" remaining";
     }
 
-    std::wstring plan = GetPowerPlanName();
-    if (!plan.empty()) c.sub.push_back(L"Power plan: " + plan);  // always the bottom line
+    c.plan = GetPowerPlanName();
     return true;
 }
 
@@ -1670,6 +1868,23 @@ static int BatteryFrame(int pct) {
     return pct >= 6 ? 20 : 19;
 }
 
+// Red "muted" badge in the lower-right corner of the volume icon.
+static void DrawMuteBadge(float x, float y, int px) {
+    const Bitmap* m = GetAsset(A_MUTEBADGE);
+    if (!m) return;
+    float bw = 0.44f * px, bh = bw * m->h / m->w;
+    Blit(*m, 0, 0, m->w, m->h, x + px - bw, y + px - bh, bw, bh);
+}
+
+// Draws the icon of the current system theme. Returns false when it isn't available.
+static bool DrawSystemIcon(int kind, float x, float y, int px) {
+    const Bitmap* b = GetSystemIcon(kind);
+    if (!b) return false;
+    Blit(*b, 0, 0, b->w, b->h, x, y, (float)px, (float)px);
+    if (kind == ICON_VOL && g_content.muted) DrawMuteBadge(x, y, px);  // system icons don't show it
+    return true;
+}
+
 static void DrawVistaIcon(int kind, float x, float y, int px) {
     switch (kind) {
         case ICON_NET: {
@@ -1688,21 +1903,15 @@ static void DrawVistaIcon(int kind, float x, float y, int px) {
             int f = g_content.dev;
             if (f < 0 || f > 9) f = 0;
             Blit(*b, f * 48, 0, 48, 48, x, y, (float)px, (float)px);
-            if (g_content.muted) {  // red "muted" badge in the lower-right corner
-                const Bitmap* m = GetAsset(A_MUTEBADGE);
-                if (m) {
-                    float bw = 0.44f * px, bh = bw * m->h / m->w;
-                    Blit(*m, 0, 0, m->w, m->h, x + px - bw, y + px - bh, bw, bh);
-                }
-            }
+            if (g_content.muted) DrawMuteBadge(x, y, px);
             break;
         }
         case ICON_BAT: {
             const Bitmap* b = GetAsset(A_BAT40);
             if (!b || b->w < 28 * 40) break;
             Blit(*b, BatteryFrame(g_content.pct) * 40, 0, 40, 40, x, y, (float)px, (float)px);
-            if (g_content.ac)  // plug overlay (last frame of the strip)
-                Blit(*b, 27 * 40, 0, 40, 40, x + 0.30f * px, y + 0.22f * px, 0.8f * px, 0.8f * px);
+            if (g_content.ac)  // plug overlay (last frame of the strip), same frame as the battery
+                Blit(*b, 27 * 40, 0, 40, 40, x, y, (float)px, (float)px);
             break;
         }
     }
@@ -1711,7 +1920,9 @@ static void DrawVistaIcon(int kind, float x, float y, int px) {
 static void DrawIconAt(const Icon& ic, int m) {
     int size = ic.rc.right - ic.rc.left;
     GdiFlush();  // the icons are written straight into the DIB, after GDI has drawn the background
-    DrawVistaIcon(ic.kind, (float)(ic.rc.left + m), (float)(ic.rc.top + m), size);
+    float x = (float)(ic.rc.left + m), y = (float)(ic.rc.top + m);
+    if (g_set.sysIcons && DrawSystemIcon(ic.kind, x, y, size)) return;
+    DrawVistaIcon(ic.kind, x, y, size);
 }
 
 // ---------------------------------------------------------------------------
@@ -1810,7 +2021,7 @@ static void Measure(HDC dc, const Content& c, Layout& L) {
         }
         int y = padTop + hs.cy + Sc(9);
         for (size_t i = 0; i < c.nets.size(); ++i) {
-            std::wstring acc = L"Access:  " + c.nets[i].access;
+            const std::wstring& acc = c.nets[i].access;
             SIZE a = TextSize(dc, g_fNorm, c.nets[i].name);
             SIZE b = TextSize(dc, g_fNorm, acc);
             int rowh = Max(Sc(3) + icon, a.cy + b.cy);
@@ -1823,13 +2034,32 @@ static void Measure(HDC dc, const Content& c, Layout& L) {
         }
         L.w = maxr + Sc(13);
         L.h = y + Sc(12);
-    } else if (c.kind == K_VOL || c.kind == K_BAT) {
+    } else if (c.kind == K_VOL) {
         // Volume reference: 48px icon at x=8, text at x=66, 71px tall, 11pt blue title.
         std::vector<LineSpec> lines;
         lines.push_back({c.l1, 1, kColBlue});
         for (const auto& t : c.sub) lines.push_back({t, 0, kColGray});
-        if (c.kind == K_VOL) MeasureIconLines(dc, L, ICON_VOL, Sc(48), Sc(10), Sc(10), Sc(9), Sc(13), lines);
-        else MeasureIconLines(dc, L, ICON_BAT, Sc(40), Sc(10), Sc(10), Sc(9), Sc(13), lines);
+        MeasureIconLines(dc, L, ICON_VOL, Sc(48), Sc(10), Sc(10), Sc(9), Sc(13), lines);
+    } else if (c.kind == K_BAT) {
+        // Battery reference: 71px tall, 32px icon at (10,10), status text at (50,9), and below it
+        // "Current power plan:" at (12,51) followed by the plan name in link blue.
+        int ix = Sc(10), iy = Sc(10), icon = Sc(32), tx = Sc(50), ty = Sc(9);
+        SIZE s1 = TextSize(dc, g_fNorm, c.l1);
+        AddIcon(L, ICON_BAT, ix, iy, icon);
+        AddItem(dc, L, tx, ty, c.l1, 0, kColGray);
+        int right = tx + s1.cx;
+        int bottom = iy + icon + Sc(10);
+        if (!c.plan.empty()) {
+            std::wstring label = L"Current power plan:";
+            SIZE ls = TextSize(dc, g_fNorm, label), ps = TextSize(dc, g_fNorm, c.plan);
+            int lx = Sc(12), ly = Sc(51), px = lx + ls.cx + Sc(7);
+            AddItem(dc, L, lx, ly, label, 0, kColBlack);
+            AddItem(dc, L, px, ly, c.plan, 0, kColLink);
+            right = Max(right, px + ps.cx);
+            bottom = ly + ls.cy + Sc(4);
+        }
+        L.w = right + Sc(13);
+        L.h = bottom;
     } else if (c.kind == K_CLOCK) {
         // Clock reference: 44px tall, 32px calendar icon at x=8, black 8pt text at x=51.
         std::vector<LineSpec> lines;
@@ -2324,6 +2554,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_RELOAD_SETTINGS:
             LoadSettings();
             return 0;
+        case WM_THEMECHANGED:
+        case WM_SETTINGCHANGE:
+            FreeSystemIcons();  // the system icons may have changed
+            g_key.clear();
+            break;
         case WM_NCHITTEST:
             return HTTRANSPARENT;
         case WM_MOUSEACTIVATE:
