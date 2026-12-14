@@ -1,25 +1,25 @@
 // ==WindhawkMod==
 // @id              mac-island-dock-ollama-chat
-// @name            Mac Island & Dock (Ollama Chat)
-// @name:pt-BR      Ilha e Dock estilo Mac
-// @name:vi-VN Mac Island & Dock
-// @name:fr-FR Mac Island & Dock
-// @name:tr-TR Mac Island & Dock
-// @name:ko-KR Mac Island & Dock
-// @name:id-ID Mac Island & Dock
-// @name:pl-PL Mac Island & Dock
-// @name:th-TH Mac Island & Dock
-// @name:zh-TW Mac Island & Dock
-// @description     Mac Island & Dock fork with Faísca chat connected to local Ollama
-// @description:pt-BR Uma ilha no topo da tela como a barra de menus do macOS e a Dynamic Island do iPhone (relógio, central de controle, notificações, mídia, ícones da bandeja) e uma dock como a do macOS no lugar da barra de tarefas (ou a barra do Windows, transparente ou como ela é)
-// @description:vi-VN Island ở cạnh trên kết hợp thanh menu macOS và Dynamic Island của iPhone, tích hợp đồng hồ, Trung tâm điều khiển, thông báo, trình phát nội dung và khay hệ thống. Có thể dùng Dock theo phong cách macOS để thay thanh tác vụ Windows, làm trong suốt thanh tác vụ hoặc giữ nguyên.
-// @description:fr-FR Une île en haut de l'écran comme la barre de menus de macOS et la Dynamic Island de l'iPhone (horloge, centre de contrôle, notifications, lecture en cours, icônes de la zone de notification), et un dock façon macOS à la place de la barre des tâches (ou la barre des tâches Windows, transparente ou telle quelle)
-// @description:tr-TR Ekranın üstünde macOS menü çubuğu ve iPhone'un Dynamic Island'ı gibi bir ada (saat, denetim merkezi, bildirimler, medya, sistem tepsisi simgeleri) ve görev çubuğu yerine macOS benzeri bir dock (ya da Windows görev çubuğu, saydam veya olduğu gibi)
-// @description:ko-KR macOS 메뉴 막대와 iPhone의 다이내믹 아일랜드 같은 화면 상단의 아일랜드(시계, 제어 센터, 알림, 미디어, 트레이 아이콘)와 작업 표시줄 대신 쓰는 macOS 같은 Dock(또는 투명하거나 그대로인 Windows 작업 표시줄)
-// @description:id-ID Pulau di bagian atas layar seperti bilah menu macOS dan Dynamic Island iPhone (jam, pusat kontrol, notifikasi, media, ikon tray), dan dok seperti macOS sebagai pengganti bilah tugas (atau bilah tugas Windows, transparan atau apa adanya)
-// @description:pl-PL Wyspa u góry ekranu jak pasek menu macOS i Dynamic Island z iPhone'a (zegar, centrum sterowania, powiadomienia, multimedia, ikony obszaru powiadomień) oraz dock jak w macOS zamiast paska zadań (albo pasek zadań Windows, przezroczysty lub bez zmian)
-// @description:th-TH เกาะที่ด้านบนของหน้าจอ แบบแถบเมนูของ macOS และ Dynamic Island ของ iPhone (นาฬิกา ศูนย์ควบคุม การแจ้งเตือน สื่อ ไอคอนถาดระบบ) และ Dock แบบ macOS แทนทาสก์บาร์ (หรือทาสก์บาร์ Windows แบบโปร่งใสหรือแบบเดิม)
-// @description:zh-TW 螢幕頂端的動態島，像 macOS 的選單列和 iPhone 的動態島（時鐘、控制中心、通知、媒體、系統匣圖示），以及取代工作列、像 macOS 一樣的 Dock（或 Windows 工作列，透明或維持原樣）
+// @name            Mac Island & Dock with Ollama Chat
+// @name:pt-BR      Ilha e Dock estilo Mac com chat do Ollama
+// @name:vi-VN Mac Island & Dock với trò chuyện Ollama
+// @name:fr-FR Mac Island & Dock avec chat Ollama
+// @name:tr-TR Ollama sohbetli Mac Island & Dock
+// @name:ko-KR Ollama 채팅이 있는 Mac Island & Dock
+// @name:id-ID Mac Island & Dock dengan Chat Ollama
+// @name:pl-PL Mac Island & Dock z czatem Ollama
+// @name:th-TH Mac Island & Dock พร้อมแชต Ollama
+// @name:zh-TW Mac Island & Dock Ollama 聊天版
+// @description     Mac Island & Dock fork with Faísca chat connected to Ollama at 127.0.0.1:11434.
+// @description:pt-BR Ilha e Dock estilo Mac com chat da Faísca pelo Ollama local em 127.0.0.1:11434.
+// @description:vi-VN Bản fork Mac Island & Dock có khung chat Faísca kết nối Ollama tại 127.0.0.1:11434.
+// @description:fr-FR Fork de Mac Island & Dock avec le chat de Faísca connecté à Ollama sur 127.0.0.1:11434.
+// @description:tr-TR Faísca sohbeti 127.0.0.1:11434 adresindeki Ollama'ya bağlanan Mac Island & Dock fork'u.
+// @description:ko-KR Faísca 채팅이 127.0.0.1:11434의 Ollama에 연결되는 Mac Island & Dock 포크입니다.
+// @description:id-ID Fork Mac Island & Dock dengan chat Faísca yang terhubung ke Ollama di 127.0.0.1:11434.
+// @description:pl-PL Fork Mac Island & Dock z czatem Faísca połączonym z Ollama pod adresem 127.0.0.1:11434.
+// @description:th-TH ฟอร์ก Mac Island & Dock ที่มีแชต Faísca เชื่อมต่อ Ollama ที่ 127.0.0.1:11434
+// @description:zh-TW Mac Island & Dock 分支，Faísca 聊天連接至 127.0.0.1:11434 的 Ollama。
 // @version         3.5.1
 // @author          seafashosh-design
 // @github          https://github.com/seafashosh-design
@@ -29,8 +29,11 @@
 // @license         GPL-3.0
 // ==/WindhawkMod==
 
-// Mac Island & Dock
+// Mac Island & Dock with Ollama Chat
 // Copyright (C) 2026 caliberda (https://github.com/cesarkali)
+// Modified by seafashosh-design on 2026-12-14: adds an Ollama chat panel
+// and related user interface changes. This fork is separate from the
+// original mod and cannot run alongside it.
 //
 // This program is free software: you can redistribute it and/or modify it
 // under the terms of the GNU General Public License as published by the Free
@@ -51,18 +54,15 @@
 
 // ==WindhawkModReadme==
 /*
-# Mac Island & Dock (Ollama Chat)
+# Mac Island & Dock with Ollama Chat
 
-This fork adds a chat view to Faísca. It sends chat messages only to the local Ollama service at 127.0.0.1:11434. Disable the original Mac Island & Dock mod while this fork is enabled, because both modify the same Windows processes.
+This fork adds an Ollama chat view to Faísca. Opening the chat requests the installed model list with `GET /api/tags` from Ollama at `127.0.0.1:11434`; while the chat is open, it retries every three seconds until a model is found. Sending a message uses `POST /api/chat` with the selected model and recent conversation. No Ollama request is made until you open the chat. Local models run on this PC. Ollama cloud models (model names ending in `-cloud`) may send prompts and conversation data to Ollama's cloud service. The chat button is available whenever Faísca is enabled; there is no separate chat toggle. Disable the original Mac Island & Dock mod while this fork is enabled, because both modify the same Windows processes.
 
 It also includes the upstream 3.5.0 fix for Windows' new taskbar.
 
 **English** | [Português](#português)
 
-Made in Brazil by **caliberda** · bugs: only [an issue on
-GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%5D%20&body=Mod%20author%3A%20%40cesarkali%0A%0A) · Instagram [@cesar.kali](https://www.instagram.com/cesar.kali) ·
-[caliberda.com.br](https://caliberda.com.br) · every option explained:
-[island.caliberda.com.br](https://island.caliberda.com.br)
+Maintained by **seafashosh-design** · [report a bug](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%20with%20Ollama%20Chat%5D%20&body=Mod%20author%3A%20%40seafashosh-design%0A%0A) · [GitHub profile](https://github.com/seafashosh-design)
 
 The upstream 3.5.0 release fixes the dock on Windows' new taskbar. This fork
 adds local Ollama chat for Faísca, clearer input feedback, and a quicker first
@@ -110,7 +110,7 @@ Everything the mod does, in detail, is below.
 
 ## What's new in 3.5.1
 
-* **Faísca can chat with Ollama**: choose a model installed on this PC and
+* **Faísca can chat with Ollama**: choose a model available from this PC's Ollama server and
   chat with it from her panel. The button uses her chosen name.
 * **Chat input feedback**: the message box gets a brighter outline on hover
   and the mouse changes to a text cursor over it.
@@ -175,9 +175,9 @@ code, the mod has about 7,300 fewer lines than 3.4.
 * **On Windows' new taskbar**, where the dock doesn't work yet, the island
   says so once instead of the dock just not showing up (#7792).
 
-The last two versions are in the island's settings (What's new tab), with
-a button for each earlier one; every version's list, with every fix, is on
-[island.caliberda.com.br](https://island.caliberda.com.br/#news).
+The fork's last two versions are in the island's settings (What's new tab).
+Older release notes describe the upstream base mod by caliberda: [historical
+release notes](https://island.caliberda.com.br/#news).
 
 ## Screenshots
 
@@ -750,21 +750,10 @@ Some ideas won't be in the mod, at least for now:
 
 ## Contact
 
-I'm **caliberda**, a developer from Brazil, and I keep working on this mod:
-new versions bring bug fixes only (see the top of this page). Write in
-English, Portuguese or your own language.
-
-* **Bugs: only an issue on GitHub**: [report a
-  bug](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%5D%20&body=Mod%20author%3A%20%40cesarkali%0A%0A).
-  It mentions me (@cesarkali), so I see it, and GitHub tells you when the
-  version with the fix comes out. Bugs sent anywhere else can't be followed
-  there.
-* **Instagram [@cesar.kali](https://www.instagram.com/cesar.kali)**: to follow
-  my projects.
-* **[island.caliberda.com.br](https://island.caliberda.com.br)**: the mod's
-  site, every option explained step by step, the roadmap and your votes.
-* **[caliberda.com.br](https://caliberda.com.br)**: my site, with my other
-  projects.
+This fork is maintained by **seafashosh-design**. For questions or bug reports,
+open a [GitHub issue](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%20with%20Ollama%20Chat%5D%20&body=Mod%20author%3A%20%40seafashosh-design%0A%0A)
+and mention `@seafashosh-design`. You can also visit the [maintainer's GitHub
+profile](https://github.com/seafashosh-design).
 
 ## Credits
 
@@ -935,19 +924,19 @@ and the weather's icon sets keep their own licenses (above).
 
 ## Português
 
-Feito no Brasil por **caliberda** · bugs: só por [uma issue no
-GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%5D%20&body=Mod%20author%3A%20%40cesarkali%0A%0A) · Instagram
-[@cesar.kali](https://www.instagram.com/cesar.kali) · [caliberda.com.br](https://caliberda.com.br) ·
-cada opção explicada: [island.caliberda.com.br](https://island.caliberda.com.br)
+Mantido por **seafashosh-design** · [perfil no GitHub](https://github.com/seafashosh-design)
 
-O upstream 3.5.0 corrige a dock na nova barra de tarefas do Windows. Este
-fork adiciona conversa local com Ollama para a Faísca, indicação mais clara
-do campo de mensagem e resposta mais rápida ao primeiro movimento do mouse.
+Este fork adiciona chat com Ollama à Faísca. Ao abrir o chat, o mod busca os
+modelos disponíveis com `GET /api/tags` em `127.0.0.1:11434` e tenta novamente
+a cada três segundos enquanto nenhum modelo for encontrado. Enviar uma mensagem
+usa `POST /api/chat` com o modelo selecionado e a conversa recente. Nenhuma
+solicitação ao Ollama ocorre antes de abrir o chat. Modelos locais rodam neste
+PC; modelos Ollama Cloud (nomes terminados em `-cloud`) podem enviar mensagens
+e conversas ao serviço de nuvem do Ollama. O botão de chat aparece sempre que a Faísca está ativada; não há uma opção separada para ocultá-lo. Este fork também inclui a correção 3.5.0 do upstream para a nova barra de tarefas do Windows.
 
 O topo do macOS e a Dynamic Island do iPhone no Windows 11: uma ilha no topo
-da tela com o relógio, uma central de controle, as suas notificações e o
-que está tocando; e, se quiser, uma dock como a do macOS no lugar da barra
-de tarefas.
+da tela com o relógio, uma central de controle, as notificações e o que está
+tocando; e, se quiser, uma dock como a do macOS no lugar da barra de tarefas.
 
 ![A ilha no topo da tela abrindo: uma mensagem, os apps, a central de controle, o que está tocando e a Faísca](https://i.imgur.com/stXnZQj.gif)
 
@@ -980,8 +969,7 @@ de tarefas.
 4. A aba "Settings" desta página escolhe a barra de tarefas: a dock (só no
    Windows 11), a transparente ou a do próprio Windows.
 
-Os detalhes de cada opção estão em inglês acima e, passo a passo, no site
-[island.caliberda.com.br](https://island.caliberda.com.br).
+A documentação passo a passo da versão original está no [site do mod original](https://island.caliberda.com.br).
 
 ### Novidades da 3.5.1
 
@@ -1165,21 +1153,10 @@ No Windows 10 ou no Windows de 32 bits ele ainda pode abrir, mas nada ali
 
 ### Contato
 
-Sou o **caliberda**, desenvolvedor brasileiro, e continuo melhorando este
-mod: as novas versões trazem só correções de bugs (veja o começo desta
-parte). Pode escrever em português.
-
-* **Bugs: só por uma issue no GitHub** (pode ser em português): [relatar um
-  bug](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%5D%20&body=Mod%20author%3A%20%40cesarkali%0A%0A).
-  Ela já me marca (@cesarkali), então eu vejo, e o GitHub avisa você quando
-  sair a versão com a correção. Bugs mandados em outro lugar não têm como
-  ser acompanhados lá.
-* **Instagram [@cesar.kali](https://www.instagram.com/cesar.kali)**: para
-  acompanhar meus projetos.
-* **[island.caliberda.com.br](https://island.caliberda.com.br)**: o site do
-  mod, cada opção explicada passo a passo, o roadmap e os seus votos.
-* **[caliberda.com.br](https://caliberda.com.br)**: meu site, com meus outros
-  projetos.
+Este fork é mantido por **seafashosh-design**. Para perguntas ou problemas,
+abra uma [issue no GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock%20with%20Ollama%20Chat%5D%20&body=Mod%20author%3A%20%40seafashosh-design%0A%0A)
+e mencione `@seafashosh-design`. Você também pode visitar o [perfil do
+mantenedor no GitHub](https://github.com/seafashosh-design).
 
 ### Créditos
 
@@ -16919,7 +16896,7 @@ constexpr PROPERTYKEY kPKEY_Device_FriendlyName = {
 constexpr WCHAR kChineseTexts[] =
     L" (all apps)\0" L"（所有应用）\0"
     L" (all monitors)\0" L"（所有显示器）\0"
-    L" by caliberda\0" L" 作者 caliberda\0"
+    L" by seafashosh-design\0" L" 作者 seafashosh-design\0"
     L" events\0" L" 个事件\0"
     L" files\0" L" 个文件\0"
     L" in progress\0" L" 项进行中\0"
@@ -18825,7 +18802,7 @@ constexpr WCHAR kChineseTexts[] =
 constexpr WCHAR kGermanTexts[] =
     L" (all apps)\0" L" (alle Apps)\0"
     L" (all monitors)\0" L" (alle Monitore)\0"
-    L" by caliberda\0" L" von caliberda\0"
+    L" by seafashosh-design\0" L" von seafashosh-design\0"
     L" events\0" L" Termine\0"
     L" files\0" L" Dateien\0"
     L" in progress\0" L" in Arbeit\0"
@@ -20731,7 +20708,7 @@ constexpr WCHAR kGermanTexts[] =
 constexpr WCHAR kSpanishTexts[] =
     L" (all apps)\0" L" (todas)\0"
     L" (all monitors)\0" L" (todos los monitores)\0"
-    L" by caliberda\0" L" por caliberda\0"
+    L" by seafashosh-design\0" L" por seafashosh-design\0"
     L" events\0" L" eventos\0"
     L" files\0" L" archivos\0"
     L" in progress\0" L" en curso\0"
@@ -22637,7 +22614,7 @@ constexpr WCHAR kSpanishTexts[] =
 constexpr WCHAR kRussianTexts[] =
     L" (all apps)\0" L" (все приложения)\0"
     L" (all monitors)\0" L" (все мониторы)\0"
-    L" by caliberda\0" L" от caliberda\0"
+    L" by seafashosh-design\0" L" от seafashosh-design\0"
     L" events\0" L" событ.\0"
     L" files\0" L" файлов\0"
     L" in progress\0" L" в процессе\0"
@@ -24543,7 +24520,7 @@ constexpr WCHAR kRussianTexts[] =
 constexpr WCHAR kJapaneseTexts[] =
     L" (all apps)\0" L" （すべてのアプリ）\0"
     L" (all monitors)\0" L" （すべてのモニター）\0"
-    L" by caliberda\0" L" 作者: caliberda\0"
+    L" by seafashosh-design\0" L" 作者: seafashosh-design\0"
     L" events\0" L" 件のイベント\0"
     L" files\0" L" 個のファイル\0"
     L" in progress\0" L" 件進行中\0"
@@ -26449,7 +26426,7 @@ constexpr WCHAR kJapaneseTexts[] =
 constexpr WCHAR kVietnameseTexts[] =
     L" (all apps)\0" L" (mọi ứng dụng)\0"
     L" (all monitors)\0" L" (mọi màn hình)\0"
-    L" by caliberda\0" L" của caliberda\0"
+    L" by seafashosh-design\0" L" của seafashosh-design\0"
     L" events\0" L" sự kiện\0"
     L" files\0" L" tệp\0"
     L" in progress\0" L" đang thực hiện\0"
@@ -28355,7 +28332,7 @@ constexpr WCHAR kVietnameseTexts[] =
 constexpr WCHAR kFrenchTexts[] =
     L" (all apps)\0" L" (toutes les apps)\0"
     L" (all monitors)\0" L" (tous les écrans)\0"
-    L" by caliberda\0" L" par caliberda\0"
+    L" by seafashosh-design\0" L" par seafashosh-design\0"
     L" events\0" L" événements\0"
     L" files\0" L" fichiers\0"
     L" in progress\0" L" en cours\0"
@@ -30261,7 +30238,7 @@ constexpr WCHAR kFrenchTexts[] =
 constexpr WCHAR kTurkishTexts[] =
     L" (all apps)\0" L" (tüm uygulamalar)\0"
     L" (all monitors)\0" L" (tüm monitörler)\0"
-    L" by caliberda\0" L" geliştiren: caliberda\0"
+    L" by seafashosh-design\0" L" geliştiren: seafashosh-design\0"
     L" events\0" L" etkinlik\0"
     L" files\0" L" dosya\0"
     L" in progress\0" L" devam ediyor\0"
@@ -32167,7 +32144,7 @@ constexpr WCHAR kTurkishTexts[] =
 constexpr WCHAR kKoreanTexts[] =
     L" (all apps)\0" L" (모든 앱)\0"
     L" (all monitors)\0" L" (모든 모니터)\0"
-    L" by caliberda\0" L" 제작: caliberda\0"
+    L" by seafashosh-design\0" L" 제작: seafashosh-design\0"
     L" events\0" L" 일정\0"
     L" files\0" L" 파일\0"
     L" in progress\0" L" 진행 중\0"
@@ -34073,7 +34050,7 @@ constexpr WCHAR kKoreanTexts[] =
 constexpr WCHAR kIndonesianTexts[] =
     L" (all apps)\0" L" (semua aplikasi)\0"
     L" (all monitors)\0" L" (semua monitor)\0"
-    L" by caliberda\0" L" oleh caliberda\0"
+    L" by seafashosh-design\0" L" oleh seafashosh-design\0"
     L" events\0" L" acara\0"
     L" files\0" L" file\0"
     L" in progress\0" L" sedang berlangsung\0"
@@ -35979,7 +35956,7 @@ constexpr WCHAR kIndonesianTexts[] =
 constexpr WCHAR kPolishTexts[] =
     L" (all apps)\0" L" (wszystkie aplikacje)\0"
     L" (all monitors)\0" L" (wszystkie monitory)\0"
-    L" by caliberda\0" L" autorstwa caliberda\0"
+    L" by seafashosh-design\0" L" autorstwa seafashosh-design\0"
     L" events\0" L" zdarzenia\0"
     L" files\0" L" pliki\0"
     L" in progress\0" L" w toku\0"
@@ -37885,7 +37862,7 @@ constexpr WCHAR kPolishTexts[] =
 constexpr WCHAR kThaiTexts[] =
     L" (all apps)\0" L" (ทุกแอป)\0"
     L" (all monitors)\0" L" (ทุกหน้าจอ)\0"
-    L" by caliberda\0" L" โดย caliberda\0"
+    L" by seafashosh-design\0" L" โดย seafashosh-design\0"
     L" events\0" L" กิจกรรม\0"
     L" files\0" L" ไฟล์\0"
     L" in progress\0" L" กำลังดำเนินการ\0"
@@ -39791,7 +39768,7 @@ constexpr WCHAR kThaiTexts[] =
 constexpr WCHAR kTraditionalChineseTexts[] =
     L" (all apps)\0" L"（所有應用程式）\0"
     L" (all monitors)\0" L"（所有螢幕）\0"
-    L" by caliberda\0" L" 作者 caliberda\0"
+    L" by seafashosh-design\0" L" 作者 seafashosh-design\0"
     L" events\0" L" 個行程\0"
     L" files\0" L" 個檔案\0"
     L" in progress\0" L" 項進行中\0"
@@ -41833,7 +41810,8 @@ constexpr int kReleaseNotesCount = (int)std::size(kReleaseNotes);
 // The versions before those, newest first: What's new's last card, a button
 // each that opens its notes on the mod's site (kEarlierNotesPage plus the
 // version, see ControlPanel::NotesLines).
-constexpr PCWSTR kEarlierVersions[] = {L"3.3.0", L"3.2.0", L"3.1.1", L"3.1.0",
+constexpr PCWSTR kEarlierVersions[] = {L"3.4.1", L"3.4.0", L"3.3.0", L"3.2.0",
+                                       L"3.1.1", L"3.1.0",
                                        L"3.0.0", L"2.1.0", L"2.0.6", L"2.0.1",
                                        L"2.0.0"};
 constexpr PCWSTR kEarlierNotesPage = L"https://island.caliberda.com.br/#news/";
@@ -44313,7 +44291,7 @@ constexpr UINT_PTR kPetTimerId = 95;
 constexpr UINT kPetPollMs = 100;
 // Check sooner for the first mouse movement while following is enabled. Once
 // she starts moving, UpdatePetTimer switches to kPetFrameMs as before.
-constexpr UINT kPetFollowPollMs = 33;
+constexpr UINT kPetFollowPollMs = 100;
 constexpr UINT kPetIdleMs = 250;
 constexpr UINT kPetFrameMs = 33;
 constexpr UINT kPetSleepMs = 250;
@@ -53930,11 +53908,6 @@ LRESULT Panel::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hWnd, 0};
                 m_tracking = TrackMouseEvent(&track);
             }
-            // Set the cursor from the same panel-local point used for hit
-            // testing. WM_SETCURSOR isn't reliably sent for every move on
-            // layered popup panels, so apply the text cursor here as well.
-            SetCursor(LoadCursor(nullptr, WantsTextCursor(pt) ? IDC_IBEAM
-                                                              : IDC_ARROW));
             // On a list's bar (or holding it): not the panel's.
             if (!ScrollBarMouse(inWindow, wParam, &redraw) &&
                 OnMouseMove(pt)) {
@@ -57076,27 +57049,6 @@ void RequestWeatherPictures() {
                    FindOnlineIconPack(WeatherSetOf(choice))) {
         RequestIconSource(IconSourceKind::Online, set->folder, true);
     }
-}
-
-// Instagram's logo in lines (a rounded square, a lens, a dot), the size of an
-// icon of the font, around its middle.
-void DrawInstagramLogo(ID2D1RenderTarget* target,
-                       ID2D1Brush* brush,
-                       D2D1_POINT_2F middle,
-                       float size) {
-    const float half = size / 2;
-    const float stroke = std::max(1.0f, size / 12);
-    const float inset = stroke / 2;
-    target->DrawRoundedRectangle(
-        {{middle.x - half + inset, middle.y - half + inset,
-          middle.x + half - inset, middle.y + half - inset},
-         size * 0.28f,
-         size * 0.28f},
-        brush, stroke);
-    target->DrawEllipse({middle, size * 0.22f, size * 0.22f}, brush, stroke);
-    const float dot = stroke * 0.8f;
-    target->FillEllipse(
-        {{middle.x + size * 0.25f, middle.y - size * 0.25f}, dot, dot}, brush);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -103769,8 +103721,8 @@ constexpr double kPetFlySeconds = 0.64;
 constexpr double kPetGlowSeconds = 0.6;
 constexpr double kPetPanelLively = 4;
 
-// Faísca's local Ollama chat. It only talks to Ollama's loopback API; no
-// message is sent to a remote service. A click on the model name cycles the
+// Faísca's chat connects to Ollama on loopback. Ollama cloud-backed models
+// may forward prompts beyond this PC. A click on the model name cycles the
 // models returned by /api/tags.
 constexpr UINT WM_APP_PET_CHAT = WM_APP + 176;
 struct PetChatLine {
@@ -103780,6 +103732,8 @@ struct PetChatLine {
 struct PetChatWork {
     HWND notify = nullptr;
     bool listModels = false;
+    std::shared_ptr<HttpsCancel> cancel;
+    std::wstring petName;
     std::wstring model;
     std::vector<PetChatLine> history;
 };
@@ -103811,14 +103765,24 @@ DWORD WINAPI PetChatThreadProc(void* parameter) {
                                   path, nullptr, WINHTTP_NO_REFERER,
                                   WINHTTP_DEFAULT_ACCEPT_TYPES, 0)
                             : nullptr;
+    if (request && work->cancel) {
+        AcquireSRWLockExclusive(&work->cancel->lock);
+        if (work->cancel->canceled) {
+            WinHttpCloseHandle(std::exchange(request, nullptr));
+        } else {
+            work->cancel->request = request;
+        }
+        ReleaseSRWLockExclusive(&work->cancel->lock);
+    }
     std::string body;
     if (!work->listModels) {
         std::wstring json = L"{\"model\":";
         AppendJsonString(json, work->model.c_str());
         json += L",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":";
-        AppendJsonString(
-            json,
-            L"You are Faísca, a friendly little desktop companion. Be warm, helpful, and concise.");
+        const std::wstring systemPrompt =
+            L"You are " + work->petName +
+            L", a friendly little desktop companion. Be warm, helpful, and concise.";
+        AppendJsonString(json, systemPrompt.c_str());
         json += L"}";
         for (const PetChatLine& line : work->history) {
             json += L",{\"role\":";
@@ -103908,7 +103872,20 @@ DWORD WINAPI PetChatThreadProc(void* parameter) {
         result->error = statusCode ? L"Ollama request failed (HTTP error)."
                                    : L"Ollama is not responding on this PC.";
     }
-    if (request) WinHttpCloseHandle(request);
+    if (request) {
+        bool mine = true;
+        if (work->cancel) {
+            AcquireSRWLockExclusive(&work->cancel->lock);
+            mine = work->cancel->request == request;
+            if (mine) {
+                work->cancel->request = nullptr;
+            }
+            ReleaseSRWLockExclusive(&work->cancel->lock);
+        }
+        if (mine) {
+            WinHttpCloseHandle(request);
+        }
+    }
     if (connection) WinHttpCloseHandle(connection);
     if (session) WinHttpCloseHandle(session);
     PetChatResult* posted = result.release();
@@ -103960,6 +103937,7 @@ class PetPanel : public Panel {
     void Prepare(float scale) override;
     void OnOpen() override;
     void OnClose() override;
+    void OnDestroy() override;
     // (Input drawn with the next frame: the actions animate.)
     bool DeferInputDraw() const override { return true; }
     bool OnMouseMove(POINT pt) override;
@@ -104186,6 +104164,8 @@ class PetPanel : public Panel {
     std::wstring m_chatStatus = L"Start Ollama, then check the local models.";
     std::vector<std::wstring> m_chatModels;
     std::vector<PetChatLine> m_chatHistory;
+    std::shared_ptr<HttpsCancel> m_chatCancel;
+    HANDLE m_chatThread = nullptr;
     size_t m_chatModelIndex = 0;
     bool m_chatBusy = false;
     double m_chatRetryAt = 0;
@@ -111262,19 +111242,22 @@ std::wstring ControlPanel::SettingName(const SettingEntry& entry,
         case SettingKind::About:
             switch (entry.value) {
                 case 0:
-                    return std::wstring(L"Mac Island & Dock " WH_MOD_VERSION) +
-                           Tr(L" by caliberda", L" por caliberda");
+                    return std::wstring(
+                               L"Mac Island & Dock with Ollama Chat "
+                               WH_MOD_VERSION) +
+                           Tr(L" by seafashosh-design",
+                              L" por seafashosh-design");
                 case 1:
-                    return std::wstring(Tr(L"Website", L"Site")) +
-                           L" · caliberda.com.br";
+                    return std::wstring(Tr(L"Windhawk catalog", L"Catálogo Windhawk")) +
+                           L" · windhawk.net/mods/mac-island-dock-ollama-chat";
                 case 2:
                     return std::wstring(Tr(L"Report a bug", L"Relatar um bug")) +
                            L" · GitHub";
                 case 4:
-                    return std::wstring(Tr(L"The mod's site", L"Site do mod")) +
-                           L" · island.caliberda.com.br";
+                    return std::wstring(Tr(L"The mod's page", L"Pagina do mod")) +
+                           L" · windhawk.net/mods/mac-island-dock-ollama-chat";
                 default:
-                    return L"Instagram · @cesar.kali";
+                    return L"GitHub · @seafashosh-design";
             }
         case SettingKind::Logs:
             if (entry.value == 1) {
@@ -111284,8 +111267,8 @@ std::wstring ControlPanel::SettingName(const SettingEntry& entry,
                    (m_logsStatus.empty() ? L"" : L" · " + m_logsStatus);
         case SettingKind::WhatsNew: {
             if (entry.value == kReleaseNotesCount) {
-                return Tr(L"Earlier versions, on the mod's site",
-                          L"Versões anteriores, no site do mod");
+                return Tr(L"Earlier base versions, on the original mod's site",
+                          L"Versões anteriores da base, no site do mod original");
             }
             if (entry.value < 0 || entry.value >= kReleaseNotesCount) {
                 return {};
@@ -112797,19 +112780,19 @@ std::wstring ControlPanel::SettingDescription(const SettingEntry& entry,
          L"Estilo, tamanho, esconder e animações ficam nas configurações do "
          L"mod no Windhawk"},
         {SettingKind::About, 0,
-         L"Made in Brazil, new versions bring bug fixes",
-         L"Feito no Brasil, as versões novas trazem correções de bugs"},
+         L"Fork maintained by seafashosh-design; chat uses local Ollama",
+         L"Fork mantido por seafashosh-design; chat usa o Ollama local"},
         {SettingKind::About, 4,
-         L"Every option explained step by step, the roadmap and your votes",
-         L"Cada opção explicada passo a passo, o roadmap e os seus votos"},
+         L"Project details and updates on the maintainer's GitHub profile",
+         L"Detalhes e atualizações no perfil do mantenedor no GitHub"},
         {SettingKind::About, 1,
-         L"My site, with my other projects and a Discord link",
-         L"Meu site, com meus outros projetos e um link do Discord"},
+         L"Open this mod's Windhawk catalog page",
+         L"Abra a página deste mod no catálogo do Windhawk"},
         {SettingKind::About, 2,
-         L"Open an issue on GitHub, it tells you when the fix comes out",
-         L"Abra uma issue no GitHub, ele avisa quando a correção sair"},
-        {SettingKind::About, 3, L"To talk to me and follow my projects",
-         L"Para falar comigo e acompanhar meus projetos"},
+         L"Report a bug to @seafashosh-design on GitHub",
+         L"Relate um problema a @seafashosh-design no GitHub"},
+        {SettingKind::About, 3, L"Visit @seafashosh-design on GitHub",
+         L"Visite @seafashosh-design no GitHub"},
         {SettingKind::Pref, (int)IslandPref::WhatsNewNotice,
          L"Once per version, a notice from the pill opens this page",
          L"Uma vez por versão, um aviso da pílula abre esta página"},
@@ -121523,8 +121506,7 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
                           brush);
                 right = row.right - std::round(30 * s);
             }
-            // (The mod's and Instagram's own logos are drawn, no font has
-            // them.)
+            // (The mod's own logo is drawn; no font has it.)
             static constexpr WCHAR kAboutGlyphs[] = {L' ', 0xE774, 0xEBE8,
                                                      L' ', 0xE909};
             const WCHAR glyph =
@@ -121543,13 +121525,6 @@ void ControlPanel::DrawSettingEntry(ID2D1RenderTarget* target,
                 const float x = row.left + (icon - logo) / 2;
                 const float y = std::round((row.top + row.bottom - logo) / 2);
                 DrawModLogo(target, {x, y, x + logo, y + logo});
-            }
-            if (entry.kind == SettingKind::About && entry.value == 3) {
-                brush->SetColor(Fg(0.95f));
-                DrawInstagramLogo(target, brush,
-                                  {row.left + icon / 2,
-                                   (row.top + row.bottom) / 2},
-                                  m_iconFormat->GetFontSize() * 0.86f);
             }
             for (const auto& [id, rect] : m_pageButtons) {
                 if (rect.top < row.top || rect.bottom > row.bottom) {
@@ -124059,13 +124034,14 @@ bool ControlPanel::OnMouseUp(POINT pt) {
                 StartLogsDialog();
             } else {
                 static constexpr PCWSTR kLinks[] = {
-                    L"https://windhawk.net/mods/mac-island-dock",
-                    L"https://caliberda.com.br",
+                    L"https://github.com/seafashosh-design",
+                    L"https://windhawk.net/mods/mac-island-dock-ollama-chat",
                     L"https://github.com/ramensoftware/windhawk-mods/issues/"
                     L"new?labels=mod-bug&title=%5BMac%20Island%20%26%20Dock"
-                    L"%5D%20&body=Mod%20author%3A%20%40cesarkali%0A%0A",
-                    L"https://www.instagram.com/cesar.kali",
-                    L"https://island.caliberda.com.br"};
+                    L"%20with%20Ollama%20Chat%5D%20&body=Mod%20author%3A%20"
+                    L"%40seafashosh-design%0A%0A",
+                    L"https://github.com/seafashosh-design",
+                    L"https://windhawk.net/mods/mac-island-dock-ollama-chat"};
                 const int link = hit.index - kPageLink;
                 if (link >= 0 && link < (int)std::size(kLinks)) {
                     ShellExecute(nullptr, L"open", kLinks[link], nullptr,
@@ -138503,6 +138479,22 @@ void PetPanel::OnClose() {
     PetCareSave();
 }
 
+void PetPanel::OnDestroy() {
+    if (m_chatCancel) {
+        CancelHttps(m_chatCancel.get());
+    }
+    JoinThread(m_chatThread);
+    m_chatCancel.reset();
+
+    // A completed worker can post just before the panel is destroyed. Remove
+    // and free any result that the message loop will no longer deliver.
+    MSG message{};
+    while (m_hwnd && PeekMessage(&message, m_hwnd, WM_APP_PET_CHAT,
+                                 WM_APP_PET_CHAT, PM_REMOVE)) {
+        delete (PetChatResult*)message.lParam;
+    }
+}
+
 // Her stepped to `now`: her eyes toward the mouse (islandPetFollow), the
 // island's mood, the petting (love going up slowly, her care on; petted long
 // enough she melts).
@@ -138889,6 +138881,8 @@ bool PetPanel::StartChatRequest(bool listModels) {
     auto work = std::make_unique<PetChatWork>();
     work->notify = m_hwnd;
     work->listModels = listModels;
+    work->cancel = std::make_shared<HttpsCancel>();
+    work->petName = PetName();
     if (!listModels) {
         if (m_chatModelIndex >= m_chatModels.size()) {
             return false;
@@ -138896,13 +138890,17 @@ bool PetPanel::StartChatRequest(bool listModels) {
         work->model = m_chatModels[m_chatModelIndex];
         work->history = m_chatHistory;
     }
-    HANDLE thread = CreateThread(nullptr, 0, PetChatThreadProc, work.get(), 0,
-                                 nullptr);
-    if (!thread) {
+    if (m_chatThread) {
+        return false;
+    }
+    m_chatCancel = work->cancel;
+    m_chatThread = CreateThread(nullptr, 0, PetChatThreadProc, work.get(), 0,
+                                nullptr);
+    if (!m_chatThread) {
+        m_chatCancel.reset();
         return false;
     }
     work.release();
-    CloseHandle(thread);
     m_chatBusy = true;
     return true;
 }
@@ -138949,6 +138947,8 @@ bool PetPanel::OnAppMessage(UINT msg, WPARAM, LPARAM lParam) {
         return false;
     }
     std::unique_ptr<PetChatResult> result((PetChatResult*)lParam);
+    JoinThread(m_chatThread);
+    m_chatCancel.reset();
     if (!result) {
         return true;
     }
@@ -138957,7 +138957,8 @@ bool PetPanel::OnAppMessage(UINT msg, WPARAM, LPARAM lParam) {
         m_chatModels = std::move(result->models);
         m_chatModelIndex = 0;
         if (!m_chatModels.empty()) {
-            m_chatStatus = L"Connected locally. Click the model name to switch.";
+            m_chatStatus =
+                L"Connected to Ollama. Cloud models may send chat to the cloud.";
         } else {
             m_chatStatus = result->error.empty()
                                ? L"No local models found. Install one in Ollama, then retry."
@@ -138968,7 +138969,8 @@ bool PetPanel::OnAppMessage(UINT msg, WPARAM, LPARAM lParam) {
         while (m_chatHistory.size() > 24) {
             m_chatHistory.erase(m_chatHistory.begin());
         }
-        m_chatStatus = L"Connected locally. Click the model name to switch.";
+        m_chatStatus =
+            L"Connected to Ollama. Cloud models may send chat to the cloud.";
     } else {
         if (!m_chatHistory.empty() && m_chatHistory.back().role == L"user") {
             m_chatInput = std::move(m_chatHistory.back().text);
@@ -139016,7 +139018,8 @@ void PetPanel::Press(int hit) {
     }
     if (hit == kHitChatModel && !m_chatModels.empty()) {
         m_chatModelIndex = (m_chatModelIndex + 1) % m_chatModels.size();
-        m_chatStatus = L"Using this local model. Click again to switch.";
+        m_chatStatus =
+            L"Selected. Ollama cloud models may send chat to the cloud.";
         StartPanelAnimation(m_owner);
         return;
     }
@@ -139791,8 +139794,8 @@ void PetPanel::DrawChat(ID2D1RenderTarget* target,
     target->DrawRoundedRectangle({m_chatLog, radius, radius}, brush, 1);
     if (m_chatHistory.empty()) {
         const std::wstring welcome =
-            L"Send a message to " + PetName() +
-            L". Replies are generated by Ollama on this PC.";
+            L"Local models run here. Ollama -cloud models may send chats to "
+            L"Ollama's cloud service.";
         brush->SetColor(Fg(0.55f));
         target->DrawText(welcome.c_str(), (UINT32)welcome.size(),
                          m_smallFormat.get(),
