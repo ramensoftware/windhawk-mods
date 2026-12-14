@@ -1,0 +1,7430 @@
+// ==WindhawkMod==
+// @id              translucent-chatgpt
+// @name            Translucent ChatGPT
+// @description     Adjustable glass transparency throughout the ChatGPT app
+// @version         0.1.29
+// @author          Stephen
+// @github          https://github.com/stephenrblake
+// @include         ChatGPT.exe
+// @architecture    amd64
+// @license         MIT
+// ==/WindhawkMod==
+
+// ==WindhawkModReadme==
+/*
+# Translucent ChatGPT
+
+Adjustable glass transparency throughout the ChatGPT app for Windows. Works best with [DWMBlurGlass](https://github.com/Maplespe/DWMBlurGlass).
+
+![Translucent ChatGPT in dark mode with a sunset visible through the sidebar and chat](https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt7.png)
+
+![Translucent ChatGPT in light mode with a sunlit forest visible through the sidebar and chat](https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt8.png)
+
+## Getting started
+
+1. In Windows Settings, turn on **Transparency effects**.
+2. In ChatGPT Settings, search for **Translucent sidebar** and turn it on.
+3. Under **Appearance → Visual Style**, choose how the glass looks.
+   - **Color mode** switches between light and dark.
+   - **Background** sets the color that tints the glass.
+4. In Windhawk, choose a transparency preset and save. Select **Custom** to adjust the sidebar and top bar separately from the chat pane.
+5. In ChatGPT, choose **File → New Window**. Once the new window opens, close the old one.
+
+**Repeat step 5 after changing the mod settings, updating the mod or disabling it.** You can also fully quit and reopen ChatGPT.
+
+## Appearance options
+
+- **Auto-hide scrollbars**
+- **Increase scrollbar size**
+- **Increase interface text size** Enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings.
+- **Use opaque context menus** Affects right click, more options (triple dot), and toolbar menus.
+- **Use iMessage-style Dot chat** Instead of having the Dot avatar float over the chat window, place it and it's name in a taller header bar.
+- **Enable performance tweaks** Temporarily delay hover controls and pause loading shimmer during fast scrolling. Remember the heights of completed Mermaid diagrams in this window.
+
+All of these options except opaque menus are on by default.
+
+The performance option includes the default features of ChatGPT Performance Tweaks. You can leave the separate mod disabled. Press **Ctrl+Shift+F8** to compare on and off in one window, or **Ctrl+Shift+F9** to sample frame timing for eight seconds.
+
+## Compatibility
+
+Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex). Tested on Windows 11 25H2 and 26H2.
+
+This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. Some features rely on English labels.
+*/
+// ==/WindhawkModReadme==
+
+// ==WindhawkModSettings==
+/*
+- Transparency: full
+  $name: Transparency
+  $description: After saving, choose File → New Window in ChatGPT, then close the old window.
+  $options:
+  - full: More transparent
+  - balanced: Balanced
+  - low: More opaque
+  - custom: Custom
+- ChromeTransparency: 90
+  $name: Sidebar and top bar transparency (%)
+  $description: Used in Custom. 0 is opaque and 100 adds no tint.
+  #! $min: 0
+  #! $max: 100
+  #! $format: slider
+  #! $showIf: {Transparency: custom}
+- ChatTransparency: 50
+  $name: Chat pane transparency (%)
+  $description: Used in Custom. 0 is opaque and 100 adds no tint.
+  #! $min: 0
+  #! $max: 100
+  #! $format: slider
+  #! $showIf: {Transparency: custom}
+- DisableTooltips: true
+  $name: Disable tooltips
+  $description: Hide tooltips in ChatGPT. After saving, choose File → New Window, then close the old window.
+- UseOpenAISans: true
+  $name: Use OpenAI Sans for interface text
+  $description: Sets the initial font. The font button in ChatGPT Settings changes only the current window.
+- AutoHideScrollbars: true
+  $name: Auto-hide scrollbars
+  $description: Show the thumb while scrolling or hovering over the scrollbar.
+- LargerScrollbars: true
+  $name: Increase scrollbar size
+  $description: Add 4 pixels to the width or height. Turn both scrollbar options off to use the app’s scrollbars.
+- LargerInterfaceText: true
+  $name: Increase interface text size
+  $description: Enlarge the wordmark, titles, mode buttons and menu labels, and emphasize headings. Message text keeps its original size.
+- OpaqueContextMenus: false
+  $name: Use opaque context menus
+  $description: Use solid backgrounds for right-click and three-dot menus, File, Edit, View, Help and their submenus. Keep the model picker translucent.
+- IMessageStyleDot: true
+  $name: Use iMessage-style Dot chat
+  $description: Center the avatar and name in a taller glass header. Turn this off for Dot’s original header layout. Composer and scrollbar settings are independent.
+- EnablePerformanceTweaks: true
+  $name: Enable performance tweaks
+  $description: Delay hover controls and pause shimmer during fast scrolling, remember diagram heights and enable the comparison shortcuts. The standalone mod can stay disabled.
+*/
+// ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
+#include <algorithm>
+#include <atomic>
+#include <memory>
+#include <string>
+#include <string_view>
+
+// The exported V8 entry points use the MS x64 ABI. Local handles are one
+// pointer wide. MaybeLocal return values use the caller's result buffer.
+using Handle = void*;
+using RunScript = Handle* (*)(void*, Handle*, Handle);
+using RunScriptWithOptions = Handle* (*)(void*, Handle*, Handle, Handle);
+using GetIsolate = void* (*)();
+using NewString = Handle* (*)(Handle*, void*, const char*, int, int);
+using CompileScript = Handle* (*)(Handle*, Handle, Handle, void*);
+
+using ValuePredicate = bool (*)(Handle);
+using CallFunction = Handle* (*)(void*, Handle*, void*, Handle, Handle, int, Handle*);
+struct RendererScripts {
+    std::string check;
+    std::string install;
+};
+
+ValuePredicate g_isTrue = nullptr;
+ValuePredicate g_terminating = nullptr;
+CallFunction g_callTarget = nullptr;
+CallFunction g_call = nullptr;
+std::atomic<DWORD> g_ownerThread = 0;
+// A renderer can host more than one document. Settings replacements and
+// reloads can overcount, so the unload wait is always bounded.
+std::atomic<unsigned> g_possibleOwners = 0;
+RunScript g_run = nullptr;
+RunScriptWithOptions g_runWithOptions = nullptr;
+GetIsolate g_getIsolate = nullptr;
+NewString g_newString = nullptr;
+CompileScript g_compileScript = nullptr;
+thread_local bool g_runningHook = false;
+// Windhawk can deliver settings changes while a renderer is executing.
+// Only the short pointer exchange uses this lock.
+SRWLOCK g_settingsLock = SRWLOCK_INIT;
+[[clang::no_destroy]] std::shared_ptr<const RendererScripts> g_scripts;
+std::atomic<bool> g_stopping = false;
+
+// Keep the renderer readable in this single-file mod. It has no native callback
+// pointers.
+constexpr char kApplyStyle[] = R"JS(
+// The hook can also see worker and non-UI contexts. Check before declaring DOM classes.
+if (
+  typeof window === 'undefined' ||
+  typeof document === 'undefined' ||
+  typeof window.MutationObserver !== 'function' ||
+  window.top !== window ||
+  location.origin !== 'app://-' ||
+  location.pathname !== '/index.html' ||
+  typeof CSSStyleSheet !== 'function'
+)
+  return;
+const windowSignature = '0.1.29/' + aeroSettings.join('/');
+if (document.documentElement?.getAttribute('data-aero-window-settings') === windowSignature)
+  return;
+// The two mods use the same owner and release event. A running standalone
+// copy wins, in either load order. Only dispose the instance we installed.
+function installPerformance() {
+  const owner = 'data-wh-chatgpt-performance';
+  const release = 'windhawk-chatgpt-performance-release';
+  const signature = 'aero/' + windowSignature;
+  const options = [true, true, true, false, true];
+  // BEGIN shared ChatGPT Performance Tweaks
+  const root = document.documentElement;
+  if (root.hasAttribute(owner)) return;
+  const [hover, shimmer, diagrams, dot, shortcuts] = options;
+  const scrollers = '.thread-scroll-container,.messaging-root .messages-scroll';
+  const fast = 'data-wh-fast-scroll';
+  const diagram = '[data-code-block-preview-pane="mermaid"]';
+  const waiting = '[role="status"].aspect-video.min-h-60';
+  const ready = '[data-mermaid-render-status="ready"]';
+  const reserved = 'data-wh-reserved-height';
+  const sheet = new CSSStyleSheet();
+  let enabled = false,
+    disposed = false,
+    listening = false;
+  let stopDiagrams, meter, notice, hideTimer;
+  const active = new Set();
+  let bursts = new WeakMap();
+  let hits = 0,
+    starts = 0;
+
+  // Give focus and an open action menu precedence over pointer hover.
+  const rules = [];
+  if (hover)
+    rules.push(`
+    @media (hover: hover) {
+      .thread-scroll-container[${fast}] :is([data-turn-key],[data-message-id])
+        [class~="[--actions-opacity:0]"]:not(:focus-within):not(:has([aria-expanded="true"])) {
+        --actions-opacity: 0 !important;
+      }
+    }`);
+  if (shimmer)
+    rules.push(`
+    :is(${scrollers})[${fast}] :is(.loading-shimmer,.loading-shimmer-mask,.loading-shimmer-pure-text)
+      { animation-play-state: paused !important; }`);
+  // The app subtracts its own translation when measuring direct rows. Only
+  // neutralize the extra translate on a nested bubble in an active spring list.
+  if (dot)
+    rules.push(`
+    .messaging-root .messages-scroll .message-list[data-scroll-inertia-active]
+      > :is(.message-row,.system-message)[data-message-id]
+      > .message-bubble-wrap[style*="translate:"][style*="will-change"] {
+        translate: none !important;
+      }`);
+  if (diagrams && CSS.supports('height', 'attr(data-wh-reserved-height px,0px)'))
+    rules.push(`
+      ${diagram}[${reserved}]:has(${waiting}):not(:has([data-mermaid-streaming],[data-mermaid-render-status])) {
+        height: attr(${reserved} px) !important;
+      }`);
+  sheet.replaceSync(rules.join('\n'));
+
+  function end(sc) {
+    const b = bursts.get(sc);
+    if (!b) return;
+    clearTimeout(b.timer);
+    bursts.delete(sc);
+    if (active.delete(sc)) sc.removeAttribute(fast);
+  }
+  function clearMotion() {
+    if (!active.size) return;
+    for (const sc of active) end(sc);
+    bursts = new WeakMap();
+  }
+  function pointer(e) {
+    if (active.size && (e.movementX || e.movementY)) clearMotion();
+  }
+  function scroll(e) {
+    if (!meter && (!enabled || !(hover || shimmer))) return;
+    const sc = e.target;
+    if (!sc.matches?.(scrollers)) return;
+    const now = performance.now();
+    if (meter) meter.scrolls++;
+    if (!enabled || !(hover || shimmer)) return;
+    let b = bursts.get(sc);
+    if (!b) {
+      bursts.set(sc, { time: now, y: sc.scrollTop, timer: 0 });
+      return;
+    }
+    const dt = now - b.time;
+    const y = sc.scrollTop,
+      dy = Math.abs(y - b.y);
+    b.time = now;
+    b.y = y;
+    if (dt > 90 || dy < Math.max(6, dt * 0.85)) return;
+    b.deadline = now + 130;
+    if (b.timer) return;
+    starts++;
+    active.add(sc);
+    sc.setAttribute(fast, '');
+    // Only one timeout at a time per pane, including browsers without scrollend.
+    b.timer = setTimeout(function check() {
+      const left = b.deadline - performance.now();
+      if (left > 0 && sc.isConnected) b.timer = setTimeout(check, Math.ceil(left));
+      else end(sc);
+    }, 130);
+  }
+  function finished(e) {
+    end(e.target);
+  }
+
+  function rememberDiagrams() {
+    // A bounded, document-local cache of dimensions. Passive size observations
+    // avoid forcing layout on every streamed fragment. Skip ambiguous messages.
+    const cache = new Map(),
+      watched = new Set(),
+      rearm = new Set();
+    let frame = 0;
+    // Change the placeholder before paint, but don't notify the same observer
+    // about its own layout change in this rendering cycle.
+    function reserve(pane, height) {
+      size.unobserve(pane);
+      if (height) {
+        pane.setAttribute(reserved, height);
+        hits++;
+      } else pane.removeAttribute(reserved);
+      rearm.add(pane);
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          for (const p of rearm) if (watched.has(p)) watch(p);
+          rearm.clear();
+        });
+    }
+    const size = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const pane = entry.target;
+        if (!watched.has(pane) || !pane.isConnected) continue;
+        const message = pane.closest('[data-message-id]');
+        const id = message?.getAttribute('data-message-id');
+        const box = entry.borderBoxSize?.[0];
+        const w = box?.inlineSize,
+          h = box?.blockSize;
+        let use = null;
+        if (
+          id &&
+          w > 0 &&
+          h > 0 &&
+          pane.closest('.thread-scroll-container') &&
+          !pane.closest('[contenteditable="true"],[data-is-streaming="true"]') &&
+          !pane.querySelector('[data-mermaid-streaming],[data-mermaid-render-status="error"]') &&
+          message.querySelectorAll(diagram).length === 1
+        ) {
+          const key = JSON.stringify([
+            id,
+            message.getAttribute('data-message-revision'),
+            w,
+            window.devicePixelRatio,
+            pane.currentCSSZoom || 1,
+          ]);
+          if (pane.querySelector(ready) && !pane.querySelector(waiting)) {
+            cache.delete(key);
+            if (h < 16384) cache.set(key, h);
+            if (cache.size > 64) cache.delete(cache.keys().next().value);
+          } else if (pane.querySelector(waiting)) use = cache.get(key);
+        }
+        if (
+          use &&
+          pane.getAttribute(reserved) !== String(use) &&
+          (Math.abs(use - h) > 0.5 || pane.hasAttribute(reserved))
+        )
+          reserve(pane, use);
+        else if (!use && pane.hasAttribute(reserved)) reserve(pane, null);
+      }
+    });
+    function watch(pane) {
+      if (!pane.isConnected) return;
+      if (watched.has(pane)) size.unobserve(pane);
+      watched.add(pane);
+      size.observe(pane, { box: 'border-box' });
+    }
+    const changes = new MutationObserver((records) => {
+      const pending = new Set();
+      let detached = false;
+      for (const record of records) {
+        const target = record.target;
+        if (record.removedNodes.length && watched.size) detached = true;
+        if (record.type === 'attributes' && record.attributeName !== 'data-mermaid-render-status')
+          for (const pane of target.querySelectorAll(diagram)) pending.add(pane);
+        // New status and skeleton elements can replace each other at the same size.
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement)) continue;
+          if (node.matches(diagram)) pending.add(node);
+          else if (node.childElementCount)
+            for (const pane of node.querySelectorAll(diagram)) pending.add(pane);
+        }
+        if (watched.size && target instanceof HTMLElement) {
+          const pane = target.closest(diagram);
+          if (pane) pending.add(pane);
+        }
+      }
+      let removed = false;
+      if (detached)
+        for (const pane of watched)
+          if (!pane.isConnected) {
+            size.unobserve(pane);
+            watched.delete(pane);
+            rearm.delete(pane);
+            removed = true;
+            pane.removeAttribute(reserved);
+          }
+      // A second diagram can arrive or disappear without resizing the first.
+      if (removed) for (const p of watched) pending.add(p);
+      else
+        for (const p of pending)
+          if (!watched.has(p)) {
+            const msg = p.closest('[data-message-id]');
+            if (msg) for (const sibling of msg.querySelectorAll(diagram)) pending.add(sibling);
+          }
+      for (const pane of pending) watch(pane);
+    });
+    changes.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-message-id', 'data-message-revision', 'data-mermaid-render-status'],
+    });
+    for (const pane of document.querySelectorAll(diagram)) watch(pane);
+    return () => {
+      changes.disconnect();
+      cancelAnimationFrame(frame);
+      rearm.clear();
+      size.disconnect();
+      for (const pane of watched) pane.removeAttribute(reserved);
+      watched.clear();
+      cache.clear();
+    };
+  }
+
+  // Sampling is manual. No per-frame callback, disk writes or background logs
+  // are needed during ordinary use.
+  function show(message, delay) {
+    clearTimeout(hideTimer);
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.setAttribute('role', 'status');
+      notice.style.cssText =
+        'position:fixed;inset:auto 14px 14px auto;z-index:2147483647;' +
+        'padding:9px 13px;border-radius:10px;background:#132733;color:#e2f7fc;' +
+        'font:13px/1.55 system-ui;white-space:pre-line;pointer-events:none;max-width:80vw';
+      document.body.append(notice);
+    }
+    notice.textContent = message;
+    hideTimer = setTimeout(hide, delay);
+  }
+  function hide() {
+    clearTimeout(hideTimer);
+    notice?.remove();
+    notice = null;
+  }
+  function cancel() {
+    if (meter) cancelAnimationFrame(meter.frame);
+    meter = null;
+    hide();
+  }
+  function sample() {
+    const m = (meter = { frame: 0, gaps: [], scrolls: 0, starts, hits });
+    show('Frame sample · ' + (enabled ? 'tweaks on' : 'tweaks off') + ' · scroll for 8 s', 11000);
+    function tick(t) {
+      if (m !== meter) return;
+      if (m.last !== undefined) m.gaps.push(t - m.last);
+      else m.first = t;
+      m.last = t;
+      if (t - m.first < 8000) m.frame = requestAnimationFrame(tick);
+      else report();
+    }
+    m.frame = requestAnimationFrame(tick);
+  }
+  function report() {
+    const m = meter,
+      gaps = m.gaps.sort((a, b) => a - b);
+    cancel();
+    if (gaps.length < 2) return;
+    const p = (n) => gaps[Math.ceil(gaps.length * n) - 1].toFixed(1);
+    show(
+      [
+        'Tweaks ' +
+          (enabled ? 'on' : 'off') +
+          ' · ' +
+          ((m.last - m.first) / 1000).toFixed(1) +
+          ' s · ' +
+          m.scrolls +
+          ' scroll events',
+        'Frame intervals · median ' + p(0.5) + ' · p95 ' + p(0.95) + ' · max ' + p(1) + ' ms',
+        gaps.filter((x) => x > 25).length +
+          ' over 25 ms · ' +
+          gaps.filter((x) => x > 50).length +
+          ' over 50 ms',
+        starts - m.starts + ' fast bursts · ' + (hits - m.hits) + ' diagram reservations',
+      ].join('\n'),
+      20000,
+    );
+  }
+  function setEnabled(on) {
+    if (on === enabled) return;
+    enabled = on;
+    clearMotion();
+    if (on) {
+      if (rules.length) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      if (
+        diagrams &&
+        typeof ResizeObserver === 'function' &&
+        CSS.supports('height', 'attr(data-wh-reserved-height px,0px)')
+      )
+        stopDiagrams = rememberDiagrams();
+    } else {
+      stopDiagrams?.();
+      stopDiagrams = null;
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    }
+  }
+  function shortcut(e) {
+    if (e.key === 'Escape' && notice) cancel();
+    if (
+      !e.ctrlKey ||
+      !e.shiftKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.repeat ||
+      e.defaultPrevented ||
+      e.isComposing ||
+      !e.isTrusted
+    )
+      return;
+    if (e.key === 'F8') {
+      e.preventDefault();
+      cancel();
+      setEnabled(!enabled);
+      show('Performance tweaks ' + (enabled ? 'on' : 'off') + ' · this window', 2200);
+    } else if (e.key === 'F9') {
+      e.preventDefault();
+      if (meter) report();
+      else sample();
+    }
+  }
+  function visibility() {
+    if (document.hidden) {
+      cancel();
+      clearMotion();
+    }
+  }
+  function pagehide(e) {
+    if (e.persisted) {
+      cancel();
+      clearMotion();
+    } else dispose();
+  }
+  const events = new AbortController();
+  const startup = new MutationObserver(start);
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    startup.disconnect();
+    events.abort();
+    cancel();
+    setEnabled(false);
+    if (root.getAttribute(owner) === signature) root.removeAttribute(owner);
+  }
+  function start() {
+    if (
+      disposed ||
+      listening ||
+      !document.body ||
+      root.dataset.codexOs !== 'win32' ||
+      root.dataset.codexWindowType !== 'electron'
+    )
+      return;
+    listening = true;
+    startup.disconnect();
+    try {
+      const passive = { capture: true, passive: true, signal: events.signal };
+      if (hover || shimmer || shortcuts) document.addEventListener('scroll', scroll, passive);
+      if (hover || shimmer) {
+        document.addEventListener('scrollend', finished, passive);
+        document.addEventListener('pointermove', pointer, passive);
+        document.addEventListener('pointerdown', clearMotion, passive);
+        document.addEventListener('keydown', clearMotion, passive);
+      }
+      if (shortcuts)
+        document.addEventListener('keydown', shortcut, { capture: true, signal: events.signal });
+      document.addEventListener('visibilitychange', visibility, passive);
+      setEnabled(true);
+    } catch (error) {
+      dispose();
+      console.error('ChatGPT Performance Tweaks could not start', error);
+    }
+  }
+  root.setAttribute(owner, signature);
+  document.addEventListener(release, dispose, { signal: events.signal });
+  window.addEventListener('pagehide', pagehide, { signal: events.signal });
+  startup.observe(root, {
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-codex-os', 'data-codex-window-type'],
+  });
+  start();
+  // END shared ChatGPT Performance Tweaks
+  return dispose;
+}
+
+// The renderer can run this entry in more than one V8 context.
+// One document owns the styles, observers and temporary layout changes.
+function installAero(settings) {
+  const root = document.documentElement;
+  if (!root) {
+    // Preload scripts can run before the parser creates <html>. Replace
+    // any earlier pending observer even when the scripts use different worlds.
+    const release = 'windhawk-untinted-aero-release';
+    document.dispatchEvent(new Event(release));
+    function cancel() {
+      pending.disconnect();
+      document.removeEventListener(release, cancel);
+      window.removeEventListener('pagehide', cancel);
+    }
+    const pending = new window.MutationObserver(() => {
+      if (!document.documentElement) return;
+      cancel();
+      installAero(settings);
+    });
+    document.addEventListener(release, cancel);
+    window.addEventListener('pagehide', cancel);
+    pending.observe(document, { childList: true });
+    return;
+  }
+  const owner = 'data-aero-window-settings';
+  const marker = 'data-windhawk-untinted-aero';
+  const replace = 'windhawk-untinted-aero-release';
+  if (root.getAttribute(owner) === windowSignature) return;
+  if (root.hasAttribute(owner)) document.dispatchEvent(new Event(replace));
+  // Don't stack this instance on top of a local version in the same window.
+  if (
+    root.hasAttribute(owner) ||
+    root.hasAttribute(marker) ||
+    root.hasAttribute('data-aero-development-payload-active')
+  )
+    return;
+  root.setAttribute(owner, windowSignature);
+  // Performance remains independent of the app’s translucent sidebar preference.
+  let stopPerformance;
+  if (settings[10] === true) {
+    try {
+      stopPerformance = installPerformance();
+    } catch (error) {
+      console.error("ChatGPT Performance Tweaks could not initialize", error);
+    }
+  }
+
+  const active = [],
+    styles = [],
+    adopted = [];
+  let installed = false,
+    disposed = false;
+  function clear() {
+    while (active.length) {
+      try {
+        active.pop().stop();
+      } catch (error) {
+        console.error('Aero cleanup failed', error);
+      }
+    }
+    for (const style of styles) style.remove();
+    styles.length = 0;
+    if (adopted.length) {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => !adopted.includes(sheet),
+      );
+      adopted.length = 0;
+    }
+    root.removeAttribute(marker);
+    installed = false;
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    lifecycle.disconnect();
+    window.removeEventListener('pagehide', onHide);
+    document.removeEventListener(replace, dispose);
+    stopPerformance?.();
+    clear();
+    root.removeAttribute(owner);
+  }
+  function onHide(event) {
+    if (!event.persisted) dispose();
+  }
+  function refresh() {
+    if (disposed) return;
+    const win = root.dataset.codexOs === 'win32' && root.dataset.codexWindowType === 'electron';
+    if (!win || root.classList.contains('electron-opaque')) {
+      if (installed) clear();
+      return;
+    }
+    if (installed || !document.head || !document.body) return;
+    installed = true;
+    try {
+      // Keep the source sections separate for review. Mount fixed styles as
+      // one sheet in source order. The viewer still toggles independently.
+      const options = {
+        disableTooltips: settings[3] === true,
+        openAISans: settings[4] === true,
+        autoHide: settings[5] !== false,
+        largerBars: settings[6] !== false,
+        largerText: settings[7] !== false,
+        opaqueMenus: settings[8] === true,
+        dotHeader: settings[9] !== false,
+      };
+      const { disableTooltips: hideTips, autoHide, largerBars, largerText, opaqueMenus } = options;
+      const rules = [];
+      let viewer, startup;
+      for (const [name, text] of styleSections()) {
+        if (name === 'aero-startup-handoff') {
+          startup = text;
+          continue;
+        }
+        if (name === 'aero-hover-tooltip-glass' && hideTips) continue;
+        if (name === 'aero-tool-tips-disabled' && !hideTips) continue;
+        if (name === 'aero-scrollbars' && !autoHide && !largerBars) continue;
+        if (name === 'aero-opaque-menus' && !opaqueMenus) continue;
+        if (!largerText && (name.endsWith('-heading-font') || name === 'aero-interface-size'))
+          continue;
+        if (name.startsWith('adopted-')) {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(text);
+          adopted.push(sheet);
+        } else if (name === 'aero-image-lightbox') {
+          viewer = text;
+        } else rules.push(text);
+      }
+      for (const [name, text] of [['base', rules.join('\n')], ['aero-image-lightbox', viewer]]) {
+        const style = document.createElement('style');
+        style.setAttribute('data-codex-aero-section', name);
+        if (name === 'aero-image-lightbox') style.media = 'not all';
+        style.textContent = text;
+        document.head.append(style);
+        styles.push(style);
+      }
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, ...adopted];
+      root.setAttribute(marker, '');
+      startControllers(root, active, settings, options, startup);
+    } catch (error) {
+      dispose();
+      console.error('Aero could not initialize', error);
+    }
+  }
+  const lifecycle = new window.MutationObserver(refresh);
+  lifecycle.observe(root, {
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-codex-os', 'data-codex-window-type', 'class'],
+  });
+  window.addEventListener('pagehide', onHide);
+  document.addEventListener(replace, dispose);
+  refresh();
+}
+
+const miniAdd =
+  '[data-pip-obstacle="quick-chat"] [data-composer-navigation-target="add-context"]' +
+  '[data-state="open"]';
+const fileTrigger = 'button[class*="controlSurface-"], header[data-testid="viewer-header"] button';
+const query = (doc, selector) => [...doc.querySelectorAll(selector)];
+// Only the mod's UI observers use this class. Message text changes cannot add
+// controls. Layout changes still reach ResizeObserver, and mixed batches pass.
+const jumpControl =
+  'button[class~="group/scroll-to-bottom"],button[aria-label="Scroll to bottom"]';
+function localPaintOnly(record) {
+  // The mod owns these detached paint definitions. Reconfiguring one
+  // must not make every document observer re-scan the entire interface.
+  if (
+    record.target.namespaceURI === 'http://www.w3.org/2000/svg' &&
+    record.target.closest?.('svg[data-aero-filter-defs]')
+  )
+    return true;
+  if (record.type === 'attributes') {
+    return (
+      (record.attributeName === 'aria-hidden' || record.attributeName === 'class') &&
+      record.target.matches?.(jumpControl)
+    );
+  }
+  const el = record.type === 'characterData' ? record.target.parentElement : record.target;
+  if (
+    !el?.closest?.('.thread-scroll-container [class*="transcriptContent-"]') ||
+    el.closest('button,[role="menu"],[role="dialog"],[contenteditable],aside,[role="alert"]')
+  )
+    return false;
+  return (
+    record.type === 'characterData' ||
+    (Array.from(record.addedNodes).every((node) => node.nodeType === Node.TEXT_NODE) &&
+      Array.from(record.removedNodes).every((node) => node.nodeType === Node.TEXT_NODE))
+  );
+}
+function toolbarOnly(record) {
+  const target = record.target;
+  if (
+    target.nodeType === 1 &&
+    (target.id?.startsWith('application-menu-trigger-') ||
+      target.closest('.bg-codex-application-menu'))
+  )
+    return true;
+  if (record.type !== 'childList' || target !== document.body) return false;
+  const nodes = [...record.addedNodes, ...record.removedNodes];
+  return (
+    nodes.length > 0 &&
+    nodes.every(
+      (n) =>
+        n.nodeType === 1 &&
+        (n.matches('.bg-codex-application-menu') ||
+          (n.hasAttribute('data-radix-popper-content-wrapper') &&
+            n.querySelector('.bg-codex-application-menu'))),
+    )
+  );
+}
+class SurfaceObserver extends window.MutationObserver {
+  constructor(callback, watchToolbar = false) {
+    super((records, observer) => {
+      if (records.every(localPaintOnly)) return;
+      if (!watchToolbar && records.every(toolbarOnly)) return;
+      callback(records, observer);
+    });
+  }
+}
+
+function hasQueuedAncestor(element, roots) {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement)
+    if (roots.has(parent)) return true;
+  return false;
+}
+
+function installMarkers(doc) {
+  const root = doc.documentElement;
+  const byId = (id) => (id ? doc.getElementById(id) : null);
+  let observer;
+  // Keep only the current scope. Detached menus must not accumulate in a history set.
+  let scopedElements = new Map();
+  const names = new Set();
+  function refresh() {
+    const mark = (element, name, state) => {
+      names.add(name);
+      element.toggleAttribute(name, Boolean(state));
+    };
+    mark(
+      root,
+      'data-aero-settings-view',
+      doc.title === 'Settings' && doc.querySelector('main [aria-label="Back to ChatGPT"]'),
+    );
+
+    const nextScopes = new Map();
+    const scope = (name, element) => {
+      if (!element) return;
+      if (!nextScopes.has(name)) nextScopes.set(name, new Set());
+      nextScopes.get(name).add(element);
+    };
+    const settingsShells = query(
+      doc,
+      'main.bg-surface > header [aria-label="Back to ChatGPT"]',
+    ).map((button) => button.closest('header').parentElement);
+    for (const shell of settingsShells) scope('data-aero-settings-shell', shell);
+    let createSpaceOpen = false;
+    const createSpaceDialogs = [];
+
+    const miniTrigger = doc.querySelector(miniAdd);
+    const settingsIds = new Set(
+      [
+        ...query(doc, '[data-settings-panel] [aria-controls]'),
+        ...settingsShells.flatMap((shell) => query(shell, '[aria-controls]')),
+      ]
+        .map((element) => element.getAttribute('aria-controls'))
+        .filter(Boolean),
+    );
+    for (const menu of query(doc, '[role="menu"], [data-aero-mini-add-menu]')) {
+      const label = menu.getAttribute('aria-labelledby');
+      const trigger = byId(label);
+      if (label || menu.hasAttribute('data-aero-mini-add-menu')) {
+        mark(menu, 'data-aero-mini-add-menu', miniTrigger?.id && label === miniTrigger.id);
+      }
+      if (menu.matches('[role="menu"]')) {
+        mark(menu, 'data-aero-file-control-menu', trigger?.matches(fileTrigger));
+        mark(
+          menu,
+          'data-aero-settings-popup',
+          trigger?.closest('[data-settings-panel]') ||
+            settingsShells.some((shell) => shell.contains(trigger)) ||
+            settingsIds.has(menu.id),
+        );
+      }
+    }
+
+    const notificationIds = new Set(
+      query(doc, 'button[aria-label="Notifications"][aria-controls]')
+        .map((element) => element.getAttribute('aria-controls'))
+        .filter(Boolean),
+    );
+    for (const dialog of query(
+      doc,
+      '[role="dialog"][aria-labelledby], [role="dialog"][class*="Modal-"]',
+    )) {
+      const labelId = dialog.getAttribute('aria-labelledby');
+      const title = byId(labelId)?.textContent.trim();
+      if (labelId) {
+        mark(
+          dialog,
+          'data-aero-space-notifications',
+          notificationIds.has(dialog.id) && title === 'Notifications',
+        );
+      }
+      if (dialog.matches('[class*="Modal-"]')) {
+        const isCreateSpace = title === 'Create a space';
+        mark(dialog, 'data-aero-create-space', isCreateSpace);
+        if (isCreateSpace) {
+          createSpaceDialogs.push(dialog);
+          createSpaceOpen ||= dialog.dataset.state === 'open';
+          const portal = dialog.closest('[class*="ModalPortalInner-"]');
+          for (const child of portal?.children ?? []) {
+            if (child.matches('[class*="ModalBackdrop-"]'))
+              scope('data-aero-create-space-backdrop', child);
+          }
+        }
+      }
+    }
+
+    if (createSpaceOpen) {
+      for (const frame of query(doc, '[data-app-shell-frame]')) {
+        if (!createSpaceDialogs.some((dialog) => frame.contains(dialog)))
+          scope('data-aero-create-space-frame', frame);
+      }
+    }
+    for (const [name, elements] of scopedElements) {
+      for (const element of elements) {
+        if (!nextScopes.get(name)?.has(element)) mark(element, name, false);
+      }
+    }
+    for (const [name, elements] of nextScopes) {
+      for (const element of elements) mark(element, name, true);
+    }
+    scopedElements = nextScopes;
+    for (const section of query(doc, '[data-settings-panel] section')) {
+      const title = section.firstElementChild?.querySelector('.font-medium.text-default');
+      mark(section, 'data-aero-plan-limits', title?.textContent.trim() === 'Plan limits');
+    }
+    for (const banner of query(doc, 'aside[class*="banner-"]')) {
+      const title = banner.querySelector('h3')?.textContent.trim() ?? '';
+      mark(
+        banner,
+        'data-aero-floating-work-limit',
+        /reached your 5[ -]hour work usage limit/i.test(title),
+      );
+    }
+  }
+
+  function stop() {
+    observer?.disconnect();
+    for (const name of names) {
+      root.removeAttribute(name);
+      for (const element of doc.querySelectorAll('[' + name + ']')) element.removeAttribute(name);
+    }
+    scopedElements.clear();
+  }
+  try {
+    refresh();
+    observer = new SurfaceObserver(refresh);
+    observer.observe(doc.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['aria-controls', 'aria-labelledby', 'data-state', 'id'],
+    });
+    const title = doc.querySelector('title');
+    if (title) observer.observe(title, { childList: true, characterData: true, subtree: true });
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+// Own the SVG overlap filters and transcript masks for one renderer.
+function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
+  const solidMenu = opaqueMenus && opaqueMenuSelector();
+  const jumpSelector = jumpControl;
+  const emptyMenu =
+    '#application-menu-content.bg-codex-application-menu:not(:has([role^="menuitem"]))';
+  const tracked = new Set();
+  const masks = new Map();
+  const scrollMasks = new Map(),
+    viewLayers = new Map();
+  // Keep the original scroll host and editor. In nested layouts the transcript
+  // wrapper is the viewport. Its children follow the browser's scroll timeline.
+  const pinned = new Map(),
+    fixedHosts = new Set(),
+    frosted = new Set();
+  const glassStyle = document.createElement('style');
+  glassStyle.textContent = viewportStyles();
+  document.head.append(glassStyle);
+  const canPin =
+    typeof ScrollTimeline === 'function' && CSS.supports('height', 'attr(data-aero-range px,0px)');
+  function unpin(scroll) {
+    const state = pinned.get(scroll);
+    if (!state) return;
+    const top = scroll.scrollTop;
+    pinned.delete(scroll);
+    state.extent.remove();
+    for (const anim of state.effects.values()) anim.cancel();
+    state.layer.removeAttribute('data-aero-glass-layer');
+    scroll.removeAttribute('data-aero-range');
+    if (scroll.isConnected && state.layer.isConnected) scroll.scrollTop = top;
+  }
+  function resizePin(scroll, state) {
+    const { layer, timeline, effects } = state;
+    if (!scroll.clientHeight || !layer.isConnected) return;
+    const children = Array.from(layer.children),
+      box = getComputedStyle(layer);
+    // Measure untransformed flow boxes, including the app's footer clearance.
+    // Transformed scrollHeight would cause the range to shrink as we scroll.
+    const gap = parseFloat(box.rowGap) || 0;
+    let height = (parseFloat(box.paddingTop) || 0) + (parseFloat(box.paddingBottom) || 0),
+      count = 0;
+    const flow = new Set();
+    for (const child of children) {
+      const style = getComputedStyle(child);
+      if (style.display === 'none' || /^(absolute|fixed)$/.test(style.position)) continue;
+      if (count++) height += gap;
+      height +=
+        child.offsetHeight +
+        (parseFloat(style.marginTop) || 0) +
+        (parseFloat(style.marginBottom) || 0);
+      flow.add(child);
+    }
+    for (const [child, anim] of effects)
+      if (!flow.has(child)) {
+        anim.cancel();
+        effects.delete(child);
+      }
+    const span = Math.max(0, Math.round(height - layer.clientHeight));
+    const oldTop = scroll.scrollTop;
+    const atEnd = state.limit > 0 && oldTop >= state.limit - 1;
+    if (scroll.getAttribute('data-aero-range') !== String(span))
+      scroll.setAttribute('data-aero-range', span);
+    const fullHeight = String(layer.clientHeight + span);
+    if (state.extent.getAttribute('data-aero-flow-height') !== fullHeight)
+      state.extent.setAttribute('data-aero-flow-height', fullHeight);
+    if (scroll.firstElementChild !== state.extent) scroll.prepend(state.extent);
+    const limit = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
+    const previous = state.limit;
+    state.limit = limit;
+    const frames = [
+      { transform: 'translate3d(0,0px,0)' },
+      { transform: 'translate3d(0,' + -limit + 'px,0)' },
+    ];
+    for (const child of flow) {
+      const anim = effects.get(child);
+      if (!limit) {
+        if (anim) {
+          anim.cancel();
+          effects.delete(child);
+        }
+        continue;
+      }
+      if (!anim || anim.playState === 'idle') {
+        // Blink rejects additive transform keyframes on the compositor. On a
+        // plain transcript, let the scroll timeline own transform. The app's
+        // independent translate still applies. Keep additive behavior for a
+        // child with its own transform or a running transform animation.
+        const occupied =
+          getComputedStyle(child).transform !== 'none' ||
+          child
+            .getAnimations()
+            .some(
+              (other) =>
+                other !== anim &&
+                other.effect?.getKeyframes?.().some((frame) => 'transform' in frame),
+            );
+        effects.set(
+          child,
+          child.animate(frames, {
+            timeline,
+            composite: occupied ? 'add' : 'replace',
+            fill: 'both',
+          }),
+        );
+      } else if (limit !== previous) anim.effect.setKeyframes(frames);
+    }
+    if (atEnd && limit !== previous) scroll.scrollTop = limit;
+  }
+  function pin(scroll, layer, visible) {
+    if (!canPin || !layer || !scroll.clientHeight || !layer.children.length) return false;
+    if (pinned.has(scroll) && pinned.get(scroll).layer !== layer) unpin(scroll);
+    const original = scroll.scrollTop;
+    try {
+      let state = pinned.get(scroll);
+      const starting = !state;
+      if (!state) {
+        // Do not move any React-managed children or override DOM measurement APIs.
+        const extent = document.createElement('div');
+        extent.setAttribute('aria-hidden', 'true');
+        state = {
+          layer,
+          extent,
+          timeline: new ScrollTimeline({ source: scroll, axis: 'block' }),
+          effects: new Map(),
+          width: scroll.clientWidth,
+          limit: null,
+        };
+        pinned.set(scroll, state);
+        layer.setAttribute('data-aero-glass-layer', '');
+      }
+      visible.add(layer);
+      for (const child of layer.children) visible.add(child);
+      resizePin(scroll, state);
+      if (starting) scroll.scrollTop = original;
+      return true;
+    } catch {
+      unpin(scroll);
+      scroll.scrollTop = original;
+      return false;
+    }
+  }
+  function syncGlass(active, old, attribute) {
+    for (const el of old)
+      if (!active.has(el)) {
+        el.removeAttribute(attribute);
+        old.delete(el);
+      }
+    for (const el of active)
+      if (!old.has(el)) {
+        el.setAttribute(attribute, '');
+        old.add(el);
+      }
+  }
+  const surfaceSelector = '[data-composer-surface-variant]';
+  const quickSelector = '[data-pip-obstacle="quick-chat"] [class*="floatingSurface-"]';
+  const dotComposer =
+    '.messaging-root [data-role="composer"]:not(:has([data-composer-body],' +
+    '[data-composer-surface-variant]))';
+  const editorSelector =
+    questionSelector +
+    ',' +
+    dotComposer +
+    (',[data-composer-body],[data-composer-surface-variant]:not(:has([data-composer-body]' +
+      ')),[data-codex-composer-root]:not(:has([data-composer-body],' +
+      '[data-composer-surface-variant])),') +
+    quickSelector +
+    (',[class*="PendingHomeComposer-"]:not(:has([data-composer-body])),' +
+      '[data-right-panel-composer-overlay-content]:not(:has([data-composer-body])),' +
+      '[data-thread-scroll-footer] aside.bg-surface');
+  function sameConversation(scroll, editor) {
+    const a = scroll.closest('.messaging-root'),
+      b = editor.closest('.messaging-root');
+    if (!a && !b) return true;
+    if (!a || !b) return false;
+    const left = scroll.closest('main.thread-pane'),
+      right = editor.closest('main.thread-pane');
+    if (left && right) return left === right;
+    if (a === b) return true;
+    // Embedded Dot can put the message list inside another messaging-root.
+    // Its footer stays with the outer workspace.
+    return (
+      (a.contains(b) || b.contains(a)) &&
+      scroll.closest('.workspace') === editor.closest('.workspace') &&
+      !!editor.closest('.conversation-footer,[data-role="composer"]')
+    );
+  }
+  function surfaceFor(body) {
+    if (body.matches(questionSelector)) return body;
+    const home = body.closest('[data-codex-composer-root][data-composer-placement="home"]');
+    if (home?.querySelector('[data-composer-utility-rail]')) return home;
+    return body.closest(quickSelector) ?? body.closest(surfaceSelector) ?? body;
+  }
+  function addToolbarLabels(menu, box, visible, addRegion, modeButton) {
+    const parts =
+      '.conversation-header-control,.text-conversation-title,[data-app-shell-page-header]';
+    const candidates = document.querySelectorAll(parts);
+    const covered = [];
+    for (const el of candidates) {
+      if (
+        !el.clientHeight ||
+        el.contains(menu) ||
+        menu.contains(el) ||
+        (modeButton && el.contains(modeButton)) ||
+        covered.some((parent) => parent.contains(el))
+      )
+        continue;
+      if (
+        el.closest(
+          '[role="menu"],[role="menubar"],[role="dialog"],.thread-scroll-container,.messages-scroll',
+        )
+      )
+        continue;
+      if (!overlaps(el.getBoundingClientRect(), box)) continue;
+      addRegion(el, menu);
+      visible.add(el);
+      covered.push(el);
+    }
+  }
+  function overlaps(a, b) {
+    return (
+      a.width > 0 &&
+      a.height > 0 &&
+      b.width > 0 &&
+      b.height > 0 &&
+      a.right > b.left &&
+      a.left < b.right &&
+      a.bottom > b.top &&
+      a.top < b.bottom
+    );
+  }
+  function usable(el) {
+    return (
+      el.clientHeight &&
+      el.clientWidth &&
+      !el.closest('[hidden],[inert]') &&
+      getComputedStyle(el).visibility !== 'hidden'
+    );
+  }
+  function otherSurfaces(panel, include) {
+    // Home suggestions, detached quick chat and file viewers can have an
+    // independent scrollable surface behind the editor. Only inspect siblings
+    // along its own branch, never the document or the editor's ancestors.
+    const stop =
+      panel.closest(
+        '[data-app-shell-main-surface],[data-app-shell-frame],[role="dialog"],.messaging-root',
+      ) ?? document.body;
+    const box = panel.getBoundingClientRect();
+    if (panel === stop) return;
+    for (
+      let branch = panel;
+      branch !== stop && branch.parentElement;
+      branch = branch.parentElement
+    ) {
+      for (const candidate of branch.parentElement.children) {
+        if (
+          candidate === branch ||
+          !candidate.clientHeight ||
+          candidate.matches(
+            'header,nav,aside,[data-aero-conversation-header],[data-app-shell-surface-backing],' +
+              '.thread-scroll-container,.messages-scroll',
+          )
+        )
+          continue;
+        if (!overlaps(candidate.getBoundingClientRect(), box)) continue;
+        if (
+          candidate.querySelector('.thread-scroll-container,.messages-scroll,[data-composer-body]')
+        )
+          continue;
+        const view =
+          candidate.matches(
+            '[data-page-preview-content],[data-document-preview-frame],iframe,webview,canvas,video,img',
+          ) || /^(auto|scroll)$/.test(getComputedStyle(candidate).overflowY);
+        if (view || candidate.matches('[data-home-suggestions],[data-testid*="suggestion"]')) {
+          if (sameConversation(candidate, panel)) include(candidate, panel);
+        } else {
+          for (const v of candidate.querySelectorAll(
+            '[data-page-preview-content],[data-document-preview-frame],[data-scroll-container],' +
+              '.overflow-y-auto,.overflow-auto',
+          )) {
+            if (
+              usable(v) &&
+              sameConversation(v, panel) &&
+              overlaps(v.getBoundingClientRect(), box)
+            ) {
+              include(v, panel);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // A desktop menu is normally portaled to the document body. Clip the app
+  // frame behind it once, including the fixed header and the backing. A CSS
+  // clip-path doesn't establish a new containing block for fixed children.
+  const cutout = 'data-aero-toolbar-cutout';
+  const clippedMenus = new Set(),
+    cuts = new Map(),
+    barTargets = new Set();
+  let barFrame = 0,
+    usingFallback = false;
+  const canCut =
+    typeof CSS !== 'undefined' && CSS.supports('clip-path', 'path(evenodd, "M0 0H2V2H0Z")');
+  function releaseCut(el) {
+    const prev = cuts.get(el);
+    if (!prev) return;
+    if (
+      el.style.getPropertyValue('clip-path') === prev.applied &&
+      el.style.getPropertyPriority('clip-path') === 'important'
+    ) {
+      if (prev.value) el.style.setProperty('clip-path', prev.value, prev.priority);
+      else el.style.removeProperty('clip-path');
+    }
+    cuts.delete(el);
+  }
+  function retractMenus() {
+    for (const el of cuts.keys()) releaseCut(el);
+    for (const menu of clippedMenus) menu.removeAttribute(cutout);
+    clippedMenus.clear();
+  }
+  function menuPath(host, rect, boxes) {
+    const scale = host.currentCSSZoom || Number(getComputedStyle(host).zoom) || 1;
+    const px = (n) => Math.round(n * 100) / 100;
+    const w = px(rect.width / scale + 64),
+      h = px(rect.height / scale + 64);
+    let path = 'M-64 -64H' + w + 'V' + h + 'H-64Z';
+    for (const { box: b, radius } of boxes) {
+      if (!overlaps(rect, b)) continue;
+      const x = px((b.left - rect.left) / scale),
+        y = px((b.top - rect.top) / scale);
+      const r = px((b.right - rect.left) / scale),
+        d = px((b.bottom - rect.top) / scale);
+      const a = px(Math.min(radius / scale, (r - x) / 2, (d - y) / 2));
+      path +=
+        'M' +
+        px(x + a) +
+        ' ' +
+        y +
+        'H' +
+        px(r - a) +
+        'Q' +
+        r +
+        ' ' +
+        y +
+        ' ' +
+        r +
+        ' ' +
+        px(y + a) +
+        'V' +
+        px(d - a) +
+        'Q' +
+        r +
+        ' ' +
+        d +
+        ' ' +
+        px(r - a) +
+        ' ' +
+        d +
+        'H' +
+        px(x + a) +
+        'Q' +
+        x +
+        ' ' +
+        d +
+        ' ' +
+        x +
+        ' ' +
+        px(d - a) +
+        'V' +
+        px(y + a) +
+        'Q' +
+        x +
+        ' ' +
+        y +
+        ' ' +
+        px(x + a) +
+        ' ' +
+        y +
+        'Z';
+    }
+    return 'path(evenodd, "' + path + '")';
+  }
+  // ChatGPT retargets the top-level Radix menu when the active label
+  // changes. Its new contents and the popper's new transform can arrive
+  // in different frames. After the first switch, put the wrapper at the
+  // current button before measuring the matching aperture.
+  const anchorMark = 'data-aero-menu-anchor';
+  const anchorPos = '--aero-menu-anchor-position';
+  let buttonId = '',
+    aligned = null,
+    following = false;
+  function releaseAnchor() {
+    if (!aligned) return;
+    const el = aligned.el;
+    el.removeAttribute(anchorMark);
+    el.style.removeProperty(anchorPos);
+    aligned = null;
+  }
+  function switchedMenu() {
+    if (!buttonId) return false;
+    const menu = document.getElementById('application-menu-content');
+    const id = menu?.getAttribute('aria-labelledby');
+    return !!id && id !== buttonId && id.startsWith('application-menu-trigger-');
+  }
+  function alignBar(list) {
+    const menu = list.find((m) => m.id === 'application-menu-content');
+    const id = menu?.getAttribute('aria-labelledby');
+    if (!id?.startsWith('application-menu-trigger-')) {
+      releaseAnchor();
+      buttonId = '';
+      following = false;
+      return;
+    }
+    if (buttonId && id !== buttonId) following = true;
+    buttonId = id;
+    if (!following) return;
+    const trigger = document.getElementById(id);
+    const el = menu.closest('[data-radix-popper-content-wrapper]');
+    if (!el || !trigger?.isConnected || !el.isConnected) {
+      releaseAnchor();
+      return;
+    }
+    const style = getComputedStyle(el);
+    if (style.position !== 'fixed' || style.visibility === 'hidden') {
+      releaseAnchor();
+      return;
+    }
+    const box = menu.getBoundingClientRect(),
+      label = trigger.getBoundingClientRect();
+    if (!box.width || !box.height || !label.width || !label.height) {
+      releaseAnchor();
+      return;
+    }
+    const zoom = el.currentCSSZoom || Number(style.zoom) || 1;
+    const dpr = window.devicePixelRatio || 1;
+    const at = (v, size, limit, offset) => {
+      const px = Math.max(6, Math.min(v, limit - size - 6));
+      return (Math.round(px * dpr) / dpr / zoom - (parseFloat(offset) || 0)).toFixed(3) + 'px';
+    };
+    const left = style.direction === 'rtl' ? label.right - box.width : label.left;
+    const xy =
+      'translate(' +
+      at(left, box.width, window.innerWidth, style.left) +
+      ', ' +
+      at(label.bottom, box.height, window.innerHeight, style.top) +
+      ')';
+    if (aligned?.el !== el) {
+      releaseAnchor();
+      aligned = { el, xy: null };
+    }
+    if (aligned.xy === xy) return;
+    aligned.xy = xy;
+    el.style.setProperty(anchorPos, xy);
+    if (!el.hasAttribute(anchorMark)) el.setAttribute(anchorMark, '');
+    barPositions.takeRecords?.();
+  }
+  function syncBarTargets(menus) {
+    if (menus.length === barTargets.size && menus.every((m) => barTargets.has(m))) return;
+    barPositions.disconnect();
+    barSizes.disconnect();
+    barTargets.clear();
+    for (const menu of menus) {
+      barTargets.add(menu);
+      barSizes.observe(menu);
+      const wrapper = menu.closest('[data-radix-popper-content-wrapper]');
+      for (const el of [menu, wrapper])
+        if (el)
+          barPositions.observe(el, {
+            attributes: true,
+            attributeFilter: ['style', 'data-side', 'data-align', 'aria-labelledby'],
+          });
+    }
+  }
+  function paintBar() {
+    const list = Array.from(document.getElementsByClassName('bg-codex-application-menu')).filter(
+      (m) =>
+        m.getAttribute('data-state') !== 'closed' &&
+        !m.matches(emptyMenu) &&
+        m.getAttribute('role') === 'menu',
+    );
+    syncBarTargets(list);
+    alignBar(list);
+    const fallback = () => {
+      retractMenus();
+      return false;
+    };
+    // Even solid menus need the shared anchor when moving between labels.
+    if (solidMenu || !list.length) {
+      retractMenus();
+      return true;
+    }
+    if (!canCut) return fallback();
+    const boxes = [];
+    for (const menu of list) {
+      const box = menu.getBoundingClientRect(),
+        style = getComputedStyle(menu);
+      if (!box.width || !box.height || style.visibility === 'hidden') continue;
+      // An even-odd path must never reveal the intersection of two menus.
+      if (boxes.some((other) => overlaps(other.box, box))) return fallback();
+      boxes.push({
+        box,
+        radius:
+          (parseFloat(style.borderTopLeftRadius) || 0) *
+          (menu.currentCSSZoom || Number(style.zoom) || 1),
+      });
+    }
+    if (!boxes.length) {
+      retractMenus();
+      return true;
+    }
+    const id = document
+      .getElementById('application-menu-content')
+      ?.getAttribute('aria-labelledby');
+    const trigger = id && document.getElementById(id);
+    const frame =
+      trigger?.closest('[data-app-shell-frame]') ??
+      document.querySelector('[data-app-shell-frame]');
+    if (!frame) return fallback();
+    const safe = (el) =>
+      !list.some((menu) => el.contains(menu) || menu.contains(el)) &&
+      (cuts.has(el) || getComputedStyle(el).clipPath === 'none');
+    const plan = new Map();
+    function add(el) {
+      if (!el || plan.has(el) || [...plan.keys()].some((parent) => parent.contains(el))) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height || !boxes.some((b) => overlaps(rect, b.box)) || !safe(el))
+        return;
+      plan.set(el, menuPath(el, rect, boxes));
+    }
+    add(frame);
+    if (!plan.has(frame)) {
+      for (const el of frame.querySelectorAll(
+        '[data-app-shell-workspace-row],.app-shell-left-panel,' +
+          '[data-app-shell-surface-backing],[data-app-shell-main-surface]',
+      ))
+        add(el);
+      if (!plan.size) return fallback();
+    }
+    // A separate titlebar portal may be outside the main frame.
+    for (const el of document.querySelectorAll(
+      'header[data-app-shell-titlebar],[data-app-shell-main-titlebar],' +
+        '[data-app-shell-page-header],[data-app-shell-tab-row],.text-conversation-title',
+    )) {
+      if (el.closest('[role="menu"],[role="dialog"]')) continue;
+      add(el);
+    }
+    for (const el of cuts.keys()) if (!plan.has(el)) releaseCut(el);
+    for (const [el, path] of plan) {
+      let current = cuts.get(el);
+      if (!current) {
+        current = {
+          value: el.style.getPropertyValue('clip-path'),
+          priority: el.style.getPropertyPriority('clip-path'),
+        };
+        cuts.set(el, current);
+      }
+      if (current.applied && el.style.getPropertyValue('clip-path') !== current.applied)
+        return fallback();
+      if (current.path === path) continue;
+      el.style.setProperty('clip-path', path, 'important');
+      current.applied = el.style.getPropertyValue('clip-path');
+      current.path = path;
+      if (!current.applied?.startsWith('path(')) return fallback();
+    }
+    for (const menu of clippedMenus)
+      if (!list.includes(menu)) {
+        menu.removeAttribute(cutout);
+        clippedMenus.delete(menu);
+      }
+    for (const menu of list)
+      if (!clippedMenus.has(menu)) {
+        menu.setAttribute(cutout, '');
+        clippedMenus.add(menu);
+      }
+    return true;
+  }
+  function refreshBar() {
+    if (barFrame) {
+      cancelAnimationFrame(barFrame);
+      barFrame = 0;
+    }
+    usingFallback = !paintBar();
+  }
+  function barTick() {
+    const previous = usingFallback;
+    refreshBar();
+    if (previous || usingFallback) schedule();
+  }
+  function queueBar() {
+    if (switchedMenu()) {
+      barTick();
+      return;
+    }
+    if (!barFrame && !queued) barFrame = requestAnimationFrame(barTick);
+  }
+  // Position changes from Radix and resize notifications can arrive after
+  // animation callbacks but before paint. Commit the cutout in this frame.
+  function barLayout() {
+    if (!barTargets.size) return;
+    if (following || switchedMenu()) barTick();
+    else queueBar();
+  }
+  function resizeBar() {
+    if (barTargets.size) queueBar();
+  }
+  const barPositions = new window.MutationObserver(barLayout);
+  const barSizes = new window.ResizeObserver(barLayout);
+  window.addEventListener('resize', resizeBar);
+  function disposeBar() {
+    if (barFrame) cancelAnimationFrame(barFrame);
+    window.removeEventListener('resize', resizeBar);
+    barSizes.disconnect();
+    barPositions.disconnect();
+    barTargets.clear();
+    releaseAnchor();
+    buttonId = '';
+    retractMenus();
+  }
+  const filtered = new Map();
+  let nextId = 0;
+  const styledMenus = new Set();
+  let shareOverlay = null;
+  const shareUnderlay = new Set();
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('data-aero-filter-defs', '');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  svg.style.position = 'absolute';
+  document.body.append(svg);
+  function v(tag, attrs, parent) {
+    const node = document.createElementNS(svgNS, tag);
+    for (const [k, value] of Object.entries(attrs)) node.setAttribute(k, value);
+    parent.append(node);
+    return node;
+  }
+  function removeFilter(e) {
+    const { filter, value, priority, applied, header } = filtered.get(e);
+    if (
+      e.style.getPropertyValue('filter') === applied &&
+      e.style.getPropertyPriority('filter') === 'important'
+    ) {
+      e.style.setProperty('filter', value, priority);
+    }
+    filter.remove();
+    filtered.delete(e);
+    if (header && ![...filtered.values()].some((state) => state.header === header))
+      header.removeAttribute('data-aero-direct-header-blur');
+  }
+  function syncHeader(state, layer, header) {
+    if (state.header !== header) {
+      clearShield(state);
+      state.header?.removeAttribute('data-aero-direct-header-blur');
+      for (const node of state.headerNodes ?? []) node.remove();
+      state.headerNodes = [];
+      state.header = header;
+      if (header) {
+        const add = (tag, attrs) => v(tag, attrs, state.filter);
+        const blur = add('feGaussianBlur', {
+          in: 'aeroOverlap',
+          stdDeviation: '32',
+          result: 'headerBlur',
+        });
+        const mask = add('feFlood', { 'flood-color': 'black', result: 'headerMask' });
+        state.headerNodes = [
+          blur,
+          mask,
+          add('feComposite', {
+            in: 'aeroOverlap',
+            in2: 'headerMask',
+            operator: 'out',
+            result: 'outsideHeader',
+          }),
+          add('feComposite', {
+            in: 'headerBlur',
+            in2: 'headerMask',
+            operator: 'in',
+            result: 'insideHeader',
+          }),
+          add('feComposite', {
+            in: 'outsideHeader',
+            in2: 'insideHeader',
+            operator: 'arithmetic',
+            k2: '1',
+            k3: '1',
+            result: 'withHeader',
+          }),
+        ];
+        header.setAttribute('data-aero-direct-header-blur', '');
+      }
+    }
+    if (!header) return;
+    const view = layer.getBoundingClientRect(),
+      band = header.getBoundingClientRect();
+    const zoom = layer.currentCSSZoom || Number(getComputedStyle(layer).zoom) || 1;
+    const top = Math.max(0, (band.top - view.top) / zoom);
+    const bottom = Math.min(view.height, band.bottom - view.top) / zoom;
+    const left = Math.max(0, (band.left - view.left) / zoom);
+    const right = Math.min(view.width, band.right - view.left) / zoom;
+    const width = Math.max(0, right - left);
+    const [blur, mask] = state.headerNodes;
+    const set = (node, values) => {
+      for (const [key, value] of Object.entries(values))
+        if (node.getAttribute(key) !== String(value)) node.setAttribute(key, value);
+    };
+    set(mask, { x: left, y: top, width, height: Math.max(0, bottom - top) });
+    const paddedTop = Math.max(0, top - 100);
+    const paddedLeft = Math.max(0, left - 100);
+    set(blur, {
+      x: paddedLeft,
+      y: paddedTop,
+      width: Math.max(0, Math.min(view.width / zoom, right + 100) - paddedLeft),
+      height: Math.max(0, Math.min(view.height / zoom, bottom + 100) - paddedTop),
+    });
+  }
+  function applyFilter(e, panels, header) {
+    let state = filtered.get(e);
+    if (!state) {
+      const id = 'aero-transcript-blur-' + ++nextId;
+      // The glass header can extend above the main pane into the rounded gutter.
+      const raised = e.hasAttribute('data-aero-conversation-pane');
+      const filter = v(
+        'filter',
+        {
+          id,
+          filterUnits: 'objectBoundingBox',
+          primitiveUnits: 'userSpaceOnUse',
+          x: '0%',
+          y: raised ? '-10%' : '0%',
+          width: '100%',
+          height: raised ? '110%' : '100%',
+          'color-interpolation-filters': 'sRGB',
+        },
+        svg,
+      );
+      const blur = v(
+        'feGaussianBlur',
+        { in: 'SourceGraphic', stdDeviation: '10', result: 'blurred' },
+        filter,
+      );
+      const zone = v('feImage', { preserveAspectRatio: 'none', result: 'zone' }, filter);
+      v(
+        'feComposite',
+        { in: 'SourceGraphic', in2: 'zone', operator: 'out', result: 'sharpOutside' },
+        filter,
+      );
+      const toned = v('feComponentTransfer', { in: 'blurred', result: 'tonedBlur' }, filter);
+      v('feFuncA', { type: 'gamma', amplitude: '1', exponent: '1.65', offset: '0' }, toned);
+      const inside = v(
+        'feComposite',
+        { in: 'tonedBlur', in2: 'zone', operator: 'in', result: 'blurInside' },
+        filter,
+      );
+      v(
+        'feComposite',
+        { in: 'blurInside', in2: 'sharpOutside', operator: 'over', result: 'aeroOverlap' },
+        filter,
+      );
+      state = {
+        filter,
+        blur,
+        zone,
+        inside,
+        value: e.style.getPropertyValue('filter'),
+        priority: e.style.getPropertyPriority('filter'),
+        applied: 'url("#' + id + '")',
+      };
+      filtered.set(e, state);
+      e.style.setProperty('filter', state.applied, 'important');
+    }
+    state.panels = panels;
+    syncHeader(state, e, header);
+    // Keep hidden buttons registered for the next reveal but leave no
+    // blurred spot on the conversation when their opacity returns to zero.
+    panels = panels.filter((p) => !p.matches(jumpSelector) ||
+      (p.getAttribute('aria-hidden') !== 'true' && !p.classList.contains('opacity-0')));
+    // Menus and questions should show the desktop, without any legible
+    // text or blue messages from the app below them. Cut them out last.
+    const shields = panels.filter(
+      (p) => p.matches(questionSelector) || p.hasAttribute('data-aero-toolbar-shield'),
+    );
+    if (shields.length) {
+      panels = panels.filter((p) => !shields.includes(p));
+      syncShield(state, e, shields, panels.length > 0);
+    } else clearShield(state);
+    // Let the composer pick up the actual colour and alpha of the blurred
+    // transcript. Ordinary popovers retain the previous gamma attenuation.
+    const ordinary = panels.filter((p) => !p.hasAttribute('data-aero-stationary-glass'));
+    const mixed = ordinary.length > 0 && ordinary.length < panels.length;
+    if (mixed) {
+      if (!state.mix) {
+        const nodes = document.createDocumentFragment();
+        const zone = v('feImage', { preserveAspectRatio: 'none', result: 'popupZone' }, nodes);
+        const normal = v(
+          'feComposite',
+          { in: 'blurred', in2: 'popupZone', operator: 'out', result: 'outsidePopup' },
+          nodes,
+        );
+        const toned = v(
+          'feComposite',
+          { in: 'tonedBlur', in2: 'popupZone', operator: 'in', result: 'insidePopup' },
+          nodes,
+        );
+        const joined = v(
+          'feComposite',
+          {
+            in: 'outsidePopup',
+            in2: 'insidePopup',
+            operator: 'arithmetic',
+            k2: '1',
+            k3: '1',
+            result: 'mixedBlur',
+          },
+          nodes,
+        );
+        state.filter.insertBefore(nodes, state.inside);
+        state.mix = { zone, normal, toned, joined };
+      }
+      positionZone(state.mix, e, ordinary);
+    } else if (state.mix) {
+      const { zone, normal, toned, joined } = state.mix;
+      for (const n of [zone, normal, toned, joined]) n.remove();
+      state.mix = null;
+    }
+    const sourceName = mixed ? 'mixedBlur' : ordinary.length ? 'tonedBlur' : 'blurred';
+    if (state.inside.getAttribute('in') !== sourceName)
+      state.inside.setAttribute('in', sourceName);
+    if (!panels.length) {
+      if (state.zone.getAttribute('width') !== '0') state.zone.setAttribute('width', '0');
+      if (state.zone.getAttribute('height') !== '0') state.zone.setAttribute('height', '0');
+      state.regions = [];
+      return;
+    }
+    positionZone(state, e, panels);
+  }
+  function clearShield(state) {
+    if (!state.shield) return;
+    state.shield.zone.remove();
+    state.shield.out.remove();
+    state.shield = null;
+  }
+  function syncShield(state, e, panels, hasOverlap) {
+    const input = state.header
+      ? 'withHeader'
+      : hasOverlap
+        ? 'aeroOverlap'
+        : 'SourceGraphic';
+    if (!state.shield) {
+      const zone = v('feImage', { preserveAspectRatio: 'none', result: 'shield' }, state.filter);
+      const out = v('feComposite', { in: input, in2: 'shield', operator: 'out' }, state.filter);
+      state.shield = { zone, out };
+    }
+    if (state.shield.out.getAttribute('in') !== input) state.shield.out.setAttribute('in', input);
+    positionZone(state.shield, e, panels);
+  }
+  function positionZone(state, e, panels) {
+    const r = e.getBoundingClientRect();
+    const zoom = e.currentCSSZoom || Number(getComputedStyle(e).zoom) || 1;
+    const regions = panels.map((n) => {
+      const b = n.getBoundingClientRect();
+      return [
+        (b.left - r.left) / zoom,
+        (b.top - r.top) / zoom,
+        b.width / zoom,
+        b.height / zoom,
+        parseFloat(getComputedStyle(n).borderTopLeftRadius) || 0,
+      ];
+    });
+    // Measure current geometry on each update and reuse the SVG when its inputs match.
+    const previous = state.regions;
+    if (
+      previous?.length === regions.length &&
+      regions.every((region, index) =>
+        region.every((value, field) => value === previous[index][field]),
+      )
+    ) {
+      return;
+    }
+    // A tall fallback layer needs the transparent padding for deep-scroll SVG
+    // clipping. A stationary layer can use just the actual overlap bounds.
+    const bounds =
+      !e.hasAttribute('data-aero-glass-layer') &&
+      e.parentElement?.matches('.thread-scroll-container')
+        ? e.parentElement.getBoundingClientRect()
+        : null;
+    const left = Math.floor(Math.min(...regions.map((r) => r[0]))),
+      top = Math.floor(
+        Math.min(bounds ? (bounds.top - r.top) / zoom : Infinity, ...regions.map((r) => r[1])),
+      );
+    const right = Math.ceil(Math.max(...regions.map((r) => r[0] + r[2]))),
+      bottom = Math.ceil(Math.max(...regions.map((r) => r[1] + r[3])));
+    const box = [left, top, right - left, bottom - top];
+    const shapes = regions
+      .map(
+        ([x, y, w, h, r]) =>
+          '<rect x="' +
+          (x - left) +
+          '" y="' +
+          (y - top) +
+          '" width="' +
+          w +
+          '" height="' +
+          h +
+          '" rx="' +
+          Math.min(r, w / 2, h / 2) +
+          '" fill="white"/>',
+      )
+      .join('');
+    const zoneImage =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+      box[2] +
+      '" height="' +
+      box[3] +
+      '">' +
+      shapes +
+      '</svg>';
+    const source = 'data:image/svg+xml,' + encodeURIComponent(zoneImage);
+    if (state.zone.getAttribute('href') !== source) state.zone.setAttribute('href', source);
+    for (const [i, key] of ['x', 'y', 'width', 'height'].entries()) {
+      const pad = i < 2 ? -60 : 120;
+      if (state.zone.getAttribute(key) !== String(box[i])) state.zone.setAttribute(key, box[i]);
+      if (state.blur && state.blur.getAttribute(key) !== String(box[i] + pad))
+        state.blur.setAttribute(key, box[i] + pad);
+    }
+    state.regions = regions;
+  }
+  // The selector control in the composer is separate from the open picker.
+  // Use its view marker, then climb to the outer painted menu, including its
+  // padding. Both compact and expanded layouts can present a role=group.
+  function modelPickers() {
+    const found = new Set();
+    for (const view of document.querySelectorAll(
+      '[data-model-picker-view],[data-model-picker-power-slider]',
+    )) {
+      const content = view.closest('[data-model-picker-view]') ?? view;
+      const popup =
+        content.closest('[role="menu"],[data-menu-overlay-surface]') ??
+        content.closest('[class*="ModelPickerDropdownContent-"],[data-slot="popover-content"]') ??
+        content;
+      if (popup.closest('[data-state="closed"]') || !usable(content)) continue;
+      found.add(popup);
+    }
+    return found;
+  }
+  // Popper can reveal or translate an open menu without resizing it.
+  // Watch only its own surface and positioning wrapper, never page-wide styles.
+  const contextMenu =
+    '[role="menu"][data-radix-menu-content]:not([data-state="closed"],' +
+    '[data-radix-menubar-content],.bg-codex-application-menu)';
+  const popupTargets = new Set();
+  const popupPositions = new window.MutationObserver(() => {
+    if (!popupTargets.size) return;
+    schedule();
+    onPopupMove?.();
+  });
+  function followPopups(popups) {
+    if (!popupTargets.size && !popups.size) return;
+    const targets = new Set();
+    for (const popup of popups) {
+      targets.add(popup);
+      const wrapper = popup.closest('[data-radix-popper-content-wrapper]');
+      if (wrapper) targets.add(wrapper);
+    }
+    if (targets.size === popupTargets.size && [...targets].every((e) => popupTargets.has(e)))
+      return;
+    popupPositions.disconnect();
+    popupTargets.clear();
+    for (const target of targets) {
+      popupTargets.add(target);
+      popupPositions.observe(target, {
+        attributes: true,
+        attributeFilter: ['style', 'data-side', 'data-align'],
+      });
+    }
+  }
+  function popupLayer(panel, popup, box) {
+    // Filter the resolved conversation image once. Filtering each side of
+    // a header or composer boundary separately leaves a sharp line.
+    for (let host = panel.parentElement; host && host !== document.body; host = host.parentElement) {
+      if (host.contains(popup)) break;
+      if (!host.matches(
+        '[data-aero-conversation-pane],main.thread-pane,.messaging-root,[data-app-shell-main-surface]',
+      ))
+        continue;
+      if (!filtered.has(host) && getComputedStyle(host).filter !== 'none') continue;
+      const r = host.getBoundingClientRect();
+      if (r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom)
+        return host;
+    }
+    return null;
+  }
+  // A popover can move without scrolling the conversation or resizing its
+  // contents. Keep its current layer boundaries for the opening animation.
+  const summarySelector = '[data-slot="popover-content"] [class~="group/summary-panel"]';
+  let summaries = new Map(),
+    summaryFrame = 0,
+    summaryUntil = 0;
+  const summaryTargets = new Set();
+  const summaryPositions = new window.MutationObserver(trackMotion);
+  function trackMotion() {
+    if (!summaries.size) return;
+    summaryUntil = performance.now() + 550;
+    if (!summaryFrame) summaryFrame = requestAnimationFrame(moveSummaries);
+  }
+  function followSummaries(next) {
+    summaries = next;
+    if (!next.size && !summaryTargets.size) return;
+    const targets = new Set();
+    for (const menu of next.keys()) {
+      const host = menu.closest('[data-radix-popper-content-wrapper]') ??
+        menu.closest('[data-slot="popover-content"]') ?? menu;
+      for (let e = menu; e; e = e.parentElement) {
+        targets.add(e);
+        if (e === host) break;
+      }
+    }
+    if (targets.size === summaryTargets.size && [...targets].every((e) => summaryTargets.has(e)))
+      return;
+    summaryPositions.disconnect();
+    summaryTargets.clear();
+    for (const target of targets) {
+      summaryTargets.add(target);
+      summaryPositions.observe(target, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'data-side', 'data-align'],
+      });
+    }
+    if (next.size) trackMotion();
+    else {
+      cancelAnimationFrame(summaryFrame);
+      summaryFrame = 0;
+    }
+  }
+  function summaryKey(box) {
+    return [box.left, box.top, box.width, box.height].map((x) => Math.round(x * 4)).join(',');
+  }
+  function moveSummaries() {
+    summaryFrame = 0;
+    if (!summaries.size) return;
+    if (performance.now() < summaryUntil) summaryFrame = requestAnimationFrame(moveSummaries);
+    if (queued) return; // Pending discovery will measure the current positions.
+    const changed = new Set();
+    for (const [menu, state] of summaries) {
+      const box = menu.getBoundingClientRect();
+      const visible = box.width > 0 && box.height > 0 &&
+        getComputedStyle(menu).visibility === 'visible';
+      if (!menu.isConnected || menu.closest('[data-state="closed"],[hidden],[inert]') ||
+          visible !== !!state) {
+        update();
+        return;
+      }
+      if (!state) continue;
+      const key = summaryKey(box);
+      if (key === state.key) continue;
+      for (const [target, hit] of state.bounds) {
+        if (overlaps(box, target.getBoundingClientRect()) !== hit) {
+          // Crossing into or out of a layer changes which filters we need.
+          update();
+          return;
+        }
+      }
+      state.key = key;
+      changed.add(menu);
+    }
+    refreshPanels(changed);
+  }
+  function refreshPanels(changed) {
+    if (!changed.size) return;
+    for (const [layer, state] of filtered) {
+      if (state.panels.some((panel) => changed.has(panel)))
+        applyFilter(layer, state.panels, state.header);
+    }
+  }
+
+  let queued = 0;
+  function restoreMask(transcript) {
+    const { value, priority, applied } = masks.get(transcript);
+    if (
+      transcript.style.getPropertyValue('--aero-transcript-mask') === applied &&
+      !transcript.style.getPropertyPriority('--aero-transcript-mask')
+    ) {
+      transcript.style.setProperty('--aero-transcript-mask', value, priority);
+    }
+    transcript.removeAttribute('data-aero-fallback-mask');
+    masks.delete(transcript);
+  }
+  function refreshMask({ scroll, transcript }) {
+    const viewport = scroll.getBoundingClientRect();
+    const origin = transcript.getBoundingClientRect().top;
+    const top = viewport.top - origin;
+    const edge = viewport.bottom;
+    const bottom = edge - origin;
+    if (!transcript.isConnected || bottom - top < 50) {
+      if (masks.has(transcript)) restoreMask(transcript);
+      return false;
+    }
+    const header = transcript
+      .closest('[data-aero-conversation-pane]')
+      ?.querySelector(':scope > [data-aero-conversation-header]');
+    const band = header?.getBoundingClientRect();
+    const overlaps =
+      band && origin < band.bottom && transcript.getBoundingClientRect().bottom > band.top;
+    const fadeStart = overlaps ? band.top - origin : top;
+    const fadeEnd = Math.min(overlaps ? band.bottom - origin : top + 24, bottom - 40);
+    const mask =
+      'linear-gradient(to bottom, transparent ' +
+      fadeStart +
+      'px, black ' +
+      fadeEnd +
+      'px, black ' +
+      (bottom - 40) +
+      'px, rgb(0 0 0 / 88%) ' +
+      (bottom - 18) +
+      'px, rgb(0 0 0 / 58%) ' +
+      (bottom - 8) +
+      'px, transparent ' +
+      bottom +
+      'px)';
+    if (!masks.has(transcript)) {
+      transcript.setAttribute('data-aero-fallback-mask', '');
+      masks.set(transcript, {
+        value: transcript.style.getPropertyValue('--aero-transcript-mask'),
+        priority: transcript.style.getPropertyPriority('--aero-transcript-mask'),
+      });
+    }
+    masks.get(transcript).applied = mask;
+    if (transcript.style.getPropertyValue('--aero-transcript-mask') !== mask)
+      transcript.style.setProperty('--aero-transcript-mask', mask);
+    return true;
+  }
+  // Both the dots and the down arrow use one button. Its fade changes only
+  // the stationary mask. Never scan the document on a scroll or a fade.
+  const jumpVisibility = new window.MutationObserver((records) => {
+    refreshPanels(new Set(records.map((record) => record.target)));
+  });
+  let resizeTimer = 0;
+  function update() {
+    clearTimeout(resizeTimer);
+    scrollMasks.clear();
+    viewLayers.clear();
+    queued = 0;
+    refreshBar();
+    const visible = new Set();
+    const activeMasks = new Set();
+    const regionsByLayer = new Map();
+    const headersByLayer = new Map();
+    function addHeader(
+      layer,
+      header = layer
+        .closest('[data-aero-conversation-pane]')
+        ?.querySelector(':scope > [data-aero-conversation-header]'),
+    ) {
+      if (!header) return;
+      const band = header.getBoundingClientRect(),
+        bounds = layer.getBoundingClientRect();
+      if (bounds.top >= band.bottom || bounds.bottom <= band.top) return;
+      visible.add(header);
+      headersByLayer.set(layer, header);
+    }
+    for (const header of document.querySelectorAll('[data-aero-space-sticky-header]')) {
+      const scroller = header.closest('[data-aero-space-header-scroll]');
+      if (!scroller) continue;
+      const pane = header.closest('[data-aero-space-shared-header]');
+      const glass = pane?.querySelector(':scope > [data-aero-conversation-header]') ?? header;
+      const band = glass.getBoundingClientRect();
+      const viewport = scroller.getBoundingClientRect();
+      if (band.bottom <= viewport.top || band.top >= viewport.bottom) continue;
+      const safeContent =
+        ':is(video,canvas,iframe,webview,[data-document-preview-frame],[data-page-preview-content])';
+      for (
+        let branch = header;
+        branch !== scroller && branch.parentElement;
+        branch = branch.parentElement
+      ) {
+        for (let child = branch.nextElementSibling; child; child = child.nextElementSibling) {
+          if (!child.clientHeight) continue;
+          const bounds = child.getBoundingClientRect();
+          if (
+            bounds.bottom <= band.top ||
+            bounds.top >= band.bottom ||
+            bounds.right <= band.left ||
+            bounds.left >= band.right
+          )
+            continue;
+          if (child.matches(safeContent) || child.querySelector(safeContent)) continue;
+          addHeader(child, glass);
+          visible.add(child);
+          if (!regionsByLayer.has(child)) regionsByLayer.set(child, []);
+        }
+      }
+    }
+    function addRegion(layer, panel) {
+      const regions = regionsByLayer.get(layer) ?? [];
+      if (!regions.includes(panel)) regions.push(panel);
+      regionsByLayer.set(layer, regions);
+    }
+    const activePins = new Set(),
+      activeHosts = new Set(),
+      activeGlass = new Set(),
+      paired = new Set();
+    const editors = new Set();
+    for (const body of document.querySelectorAll(editorSelector)) {
+      if (
+        body.closest('[class*="transcriptContent-"],.messages-scroll') &&
+        !body.matches(questionSelector)
+      )
+        continue;
+      const candidate = surfaceFor(body);
+      const panel = usable(candidate) ? candidate : body;
+      if (!usable(panel)) continue;
+      visible.add(panel);
+      editors.add(panel);
+      const host = panel.closest(
+        '.conversation-footer,[data-thread-scroll-footer],[data-role="composer"]',
+      );
+      if (host) visible.add(host);
+    }
+    function pair(layer, panel) {
+      if (layer.contains(panel) || panel.contains(layer)) return;
+      visible.add(layer);
+      visible.add(panel);
+      activeGlass.add(panel);
+      paired.add(panel);
+      addRegion(layer, panel);
+    }
+    // A message viewport may have a sibling composer (compact, Dot, side
+    // panels) or contain its own footer (Chat and Work). Never filter the editor.
+    for (const scroll of document.querySelectorAll(messageViewports)) {
+      if (!usable(scroll)) continue;
+      const dot = scroll.matches(dotViewport);
+      const transcript = dot
+        ? null
+        : scroll.querySelector(':scope > :has(> [class*="transcriptContent-"])');
+      const footer = dot
+        ? null
+        : [...scroll.children].find(
+            (el) =>
+              el !== transcript &&
+              (el.matches('[data-thread-scroll-footer]') ||
+                el.querySelector('[data-thread-scroll-footer],[data-composer-body]')),
+          );
+      const frame = scroll.closest('[data-app-shell-frame]');
+      const bounds = scroll.getBoundingClientRect(),
+        panels = [];
+      for (const editor of editors) {
+        if (frame && editor.closest('[data-app-shell-frame]') !== frame) continue;
+        if (editor.contains(scroll) || !overlaps(bounds, editor.getBoundingClientRect())) continue;
+        if (!sameConversation(scroll, editor)) continue;
+        panels.push(editor);
+      }
+      const nested = !!footer || panels.some((el) => scroll.contains(el));
+      if (!dot && !transcript && !panels.length) continue;
+      visible.add(scroll);
+      if (footer) visible.add(footer);
+      let layer = scroll;
+      // In Dot the viewport is stationary and the footer is a sibling.
+      // Mask the viewport when possible, never a parent of an editor.
+      if (dot && !nested) {
+        const view = scroll.parentElement;
+        if (
+          view?.matches('.conversation-viewport') &&
+          usable(view) &&
+          !panels.some((panel) => view.contains(panel))
+        )
+          layer = view;
+      }
+      if (nested) {
+        if (!transcript) continue;
+        layer = transcript;
+        if (pin(scroll, layer, visible)) {
+          activePins.add(scroll);
+        } else {
+          // Compatibility for renderers without scroll timelines.
+          const context = {
+            scroll,
+            transcript,
+            footer: footer ?? panels[0],
+            glassPanel: panels[0],
+          };
+          scrollMasks.set(scroll, context);
+          if (!refreshMask(context)) continue;
+          activeMasks.add(transcript);
+        }
+      } else if (!dot && transcript) activeHosts.add(scroll);
+      visible.add(layer);
+      viewLayers.set(scroll, layer);
+      addHeader(layer);
+      if (headersByLayer.has(layer) && !regionsByLayer.has(layer)) regionsByLayer.set(layer, []);
+      for (const panel of panels) pair(layer, panel);
+    }
+    jumpVisibility.disconnect();
+    for (const button of document.querySelectorAll(jumpSelector)) {
+      if (!usable(button)) continue;
+      const bounds = button.getBoundingClientRect();
+      for (const [scroll, layer] of viewLayers) {
+        if (layer.contains(button) || !sameConversation(scroll, button) ||
+            scroll.closest('[data-app-shell-main-surface]') !==
+              button.closest('[data-app-shell-main-surface]') ||
+            !overlaps(bounds, scroll.getBoundingClientRect())) continue;
+        pair(layer, button);
+        jumpVisibility.observe(button, {
+          attributes: true, attributeFilter: ['aria-hidden', 'class'],
+        });
+        break;
+      }
+    }
+    for (const scroll of pinned.keys()) if (!activePins.has(scroll)) unpin(scroll);
+    for (const editor of editors) {
+      if (!paired.has(editor)) otherSurfaces(editor, pair);
+    }
+    syncGlass(activeHosts, fixedHosts, 'data-aero-glass-viewport');
+    syncGlass(activeGlass, frosted, 'data-aero-stationary-glass');
+    const dialogSelector =
+      '.codex-dialog:is([role="dialog"],[role="alertdialog"]):not(.command-menu-dialog,' +
+      '.unified-search-dialog)';
+    function isGlassDialog(e) {
+      if (!e.matches(dialogSelector)) return false;
+      const labelledBy = (e.getAttribute('aria-labelledby') ?? '')
+        .split(/\s+/)
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' ');
+      const title = (
+        labelledBy.trim() ||
+        e.getAttribute('aria-label') ||
+        e.querySelector('h1,h2,h3,[role=heading]')?.textContent ||
+        ''
+      ).trim();
+      return (
+        !!title &&
+        !/^shar(e|ing)\b/i.test(title) &&
+        !e.querySelector(
+          '[data-share-dialog-suggestions-boundary], [data-controls-shared-links], iframe,' +
+            ' webview, [data-image-viewer-canvas]',
+        )
+      );
+    }
+    const nextSummaries = new Map();
+    const pickers = modelPickers();
+    const popups = new Set(pickers);
+    const menus = new Set(
+      [
+        ...pickers,
+        ...document.querySelectorAll(
+          '[role="menu"], [data-menu-overlay-surface],' +
+            ' .unified-search-dialog[role="dialog"] [cmdk-root][role="presentation"],' +
+            summarySelector + ',' +
+            ' [data-radix-popper-content-wrapper] > ' +
+            '[data-interactive]:has([data-document-preview-frame]),' +
+            ' .codex-dialog:is([role="dialog"],[role="alertdialog"]):not(.command-menu-dialog,' +
+            '.unified-search-dialog)',
+        ),
+      ].filter((menu) => {
+        if (clippedMenus.has(menu) || menu.matches(emptyMenu)) return false;
+        if (solidMenu && menu.matches(solidMenu)) return false;
+        if (menu.matches(dialogSelector) && !isGlassDialog(menu)) return false;
+        if (menu.matches(contextMenu)) popups.add(menu);
+        const summary = menu.matches(summarySelector);
+        if (summary && menu.closest('[data-state="closed"],[hidden],[inert]')) return false;
+        const r = menu.getBoundingClientRect(),
+          s = getComputedStyle(menu);
+        if (!r.width || !r.height || s.visibility !== 'visible' || s.display === 'none') {
+          // Popper can mount hidden and reveal by changing only an inline style.
+          if (summary) {
+            nextSummaries.set(menu, null);
+            visible.add(menu);
+          }
+          return false;
+        }
+        return (
+          menu.getAttribute('data-state') !== 'closed' &&
+          !menu.closest('[hidden], [inert]') &&
+          (menu.getAttribute('role') === 'menu' || !menu.querySelector('[role="menu"]')) &&
+          !menu.parentElement?.closest('[data-menu-overlay-surface][role="menu"]')
+        );
+      }),
+    );
+    followPopups(popups);
+    const popupSurfaces = popups.size
+      ? [...editors, ...document.querySelectorAll('[data-aero-conversation-header]')]
+      : [];
+    const helpOpen = [...document.querySelectorAll('[id^="application-menu-trigger-"]')].some(
+      (trigger) =>
+        (trigger.id === 'application-menu-trigger-help-menu' || trigger.textContent.trim() === 'Help') &&
+        (trigger.getAttribute('data-state') === 'open' ||
+          trigger.getAttribute('aria-expanded') === 'true'),
+    );
+    const activeModeButton = document.querySelector('[data-aero-mode-switch] button[aria-pressed="true"]');
+    const chat = helpOpen && activeModeButton?.textContent.trim() === 'Chat' &&
+      activeModeButton.getClientRects().length ? activeModeButton : undefined;
+    const modeHeader = activeModeButton?.closest('header[data-app-shell-titlebar]');
+    let fixedModeHeader;
+    for (
+      let element = modeHeader ? activeModeButton : null;
+      element && element !== modeHeader;
+      element = element.parentElement
+    ) {
+      if (getComputedStyle(element).position === 'fixed') {
+        fixedModeHeader = modeHeader;
+        break;
+      }
+    }
+    const toolbarMenuSelector =
+      '[data-radix-menubar-content][aria-labelledby^="application-menu-trigger-"]';
+    const plainComposerBodies = [
+      ...document.querySelectorAll('[data-app-shell-main-surface] [data-composer-body]'),
+    ].filter(
+      (body) =>
+        body.clientWidth && body.clientHeight && !body.closest('[data-codex-composer-root]'),
+    );
+    const chatHomeComposer = chat && plainComposerBodies[0];
+    const viewMenuSelector =
+      '[data-radix-menubar-content][aria-labelledby="application-menu-trigger-view-menu"]';
+    const layers = [
+      ...document.querySelectorAll(
+        '.app-shell-left-panel,[data-app-navigation-rail],[data-app-shell-main-surface],' +
+          '[data-app-shell-surface-backing],.sidebar-resize-handle-line,' +
+          'header[data-app-shell-titlebar],[data-codex-composer-root],' +
+          '[data-thread-scroll-footer] aside.bg-surface',
+      ),
+    ];
+    for (const old of styledMenus)
+      if (!menus.has(old)) {
+        old.removeAttribute('data-aero-glass-menu');
+        old.removeAttribute('data-aero-glass-dialog');
+        old.removeAttribute('data-aero-composer-menu');
+        old.removeAttribute('data-aero-toolbar-shield');
+        styledMenus.delete(old);
+      }
+    for (const menu of menus) {
+      if (!styledMenus.has(menu)) {
+        menu.setAttribute('data-aero-glass-menu', '');
+        styledMenus.add(menu);
+      }
+      menu.toggleAttribute('data-aero-glass-dialog', isGlassDialog(menu));
+      visible.add(menu);
+      const box = menu.getBoundingClientRect();
+      const summary = menu.matches(summarySelector) ? { key: summaryKey(box), bounds: [] } : null;
+      if (summary) nextSummaries.set(menu, summary);
+      const picker = pickers.has(menu);
+      const composers = layers.filter(
+        (e) => e.matches('[data-codex-composer-root]') && e.clientHeight,
+      );
+      const labels = (menu.getAttribute('aria-labelledby') ?? '').split(/\s+/);
+      const fromComposer =
+        labels.some((id) => document.getElementById(id)?.closest('[data-codex-composer-root]')) ||
+        composers.some((e) =>
+          [...e.querySelectorAll('[aria-controls]')].some(
+            (t) => t.getAttribute('aria-controls') === menu.id && menu.id,
+          ),
+        );
+      const overlapsComposer =
+        menu.getAttribute('role') === 'menu' &&
+        composers.some((e) => {
+          const r = e.getBoundingClientRect();
+          return (
+            box.right > r.left && box.left < r.right && box.bottom > r.top && box.top < r.bottom
+          );
+        });
+      menu.toggleAttribute('data-aero-composer-menu', !!(picker || fromComposer || overlapsComposer));
+      const helpMenu = helpOpen && menu.hasAttribute('data-radix-menubar-content');
+      const submenuTrigger = document.getElementById(menu.getAttribute('aria-labelledby') ?? '');
+      const viewMenu = menu.matches(viewMenuSelector) || submenuTrigger?.closest(viewMenuSelector);
+      const toolbarMenu =
+        menu.matches(toolbarMenuSelector) || submenuTrigger?.closest(toolbarMenuSelector);
+      menu.toggleAttribute(
+        'data-aero-toolbar-shield',
+        !!toolbarMenu || menu.matches('.bg-codex-application-menu'),
+      );
+      if (menu.hasAttribute('data-aero-toolbar-shield'))
+        addToolbarLabels(menu, box, visible, addRegion, activeModeButton);
+      if (toolbarMenu || fixedModeHeader) {
+        const target = toolbarMenu ? document : fixedModeHeader;
+        for (const trigger of target.querySelectorAll('[id^="application-menu-trigger-"]')) {
+          if (trigger.contains(menu) || !trigger.getClientRects().length) continue;
+          const label = document.createRange();
+          label.selectNodeContents(trigger);
+          const r = label.getBoundingClientRect();
+          if (summary) summary.bounds.push([label, overlaps(box, r)]);
+          if (
+            r.width &&
+            r.height &&
+            box.right > r.left &&
+            box.left < r.right &&
+            box.bottom > r.top &&
+            box.top < r.bottom
+          ) {
+            addRegion(trigger, menu);
+            visible.add(trigger);
+          }
+        }
+      }
+      // When a popup straddles the edge of the glass, blur the finished pane
+      // once. An inline popup or a menu crossing the sidebar needs separate layers.
+      let composite;
+      if (popups.has(menu) && !menu.hasAttribute('data-aero-toolbar-shield')) {
+        const behind = [];
+        for (const surface of popupSurfaces) {
+          if (surface.contains(menu) || menu.contains(surface)) continue;
+          if (!overlaps(surface.getBoundingClientRect(), box)) continue;
+          behind.push(surface);
+          composite = popupLayer(surface, menu, box);
+          if (composite) break;
+        }
+        if (composite) {
+          addRegion(composite, menu);
+          visible.add(composite);
+        } else {
+          for (const surface of behind) {
+            if (!surface.closest('[data-codex-composer-root]')) addRegion(surface, menu);
+          }
+        }
+      }
+      const composerBodies = viewMenu ? plainComposerBodies : helpMenu && chatHomeComposer
+        ? [chatHomeComposer] : [];
+      for (const body of composerBodies) {
+        if (body.contains(menu)) continue;
+        const r = body.getBoundingClientRect();
+        if (box.right > r.left && box.left < r.right && box.bottom > r.top && box.top < r.bottom) {
+          addRegion(body, menu);
+          visible.add(body);
+        }
+      }
+      for (const base of layers) {
+        // A titlebar filter would rebase the mode selector's fixed row.
+        if (base === fixedModeHeader) continue;
+        // The app can draw the title, controls and divider in a separate portal.
+        if (composite && (!base.matches('header[data-app-shell-titlebar]') || composite.contains(base)))
+          continue;
+        if (base.contains(menu) || menu.contains(base)) continue;
+        if (base.matches('[data-app-navigation-rail]') && base.closest('.app-shell-left-panel'))
+          continue;
+        const scroller = [...base.querySelectorAll('.thread-scroll-container')].find(
+          (s) => s.clientHeight,
+        );
+        const layer =
+          viewLayers.get(scroller) ??
+          scroller?.querySelector(':scope > :has(> [class*="transcriptContent-"])') ??
+          base;
+        const target = scroller ?? base;
+        const hit = overlaps(box, target.getBoundingClientRect());
+        if (summary) summary.bounds.push([target, hit]);
+        if (hit && !layer.contains(menu)) {
+          addRegion(layer, menu);
+          visible.add(layer);
+        }
+      }
+    }
+    followSummaries(nextSummaries);
+    for (const error of document.querySelectorAll(
+      '[class~="group/realtime-voice-thread"] .absolute.inset-0.z-30.bg-surface:has(> ' +
+        '.text-center h2)',
+    )) {
+      if (!error.clientHeight || getComputedStyle(error).visibility !== 'visible') continue;
+      const main = error.closest('[data-app-shell-main-surface]');
+      if (!main) continue;
+      visible.add(error);
+      const bounds = error.getBoundingClientRect();
+      for (const layer of main.querySelectorAll(
+        '.thread-scroll-container > :has(> [class*="transcriptContent-"]),[data-codex-composer-root]',
+      )) {
+        if (layer.contains(error) || error.contains(layer) || !layer.clientHeight) continue;
+        const r = layer.getBoundingClientRect();
+        if (
+          r.left < bounds.right &&
+          r.right > bounds.left &&
+          r.top < bounds.bottom &&
+          r.bottom > bounds.top
+        ) {
+          addRegion(layer, error);
+          visible.add(layer);
+        }
+      }
+    }
+    const share = [...document.querySelectorAll('.codex-dialog[role="dialog"]')].find((e) => {
+      if (!e.clientHeight || getComputedStyle(e).visibility !== 'visible') return false;
+      const title = e.querySelector('h1,h2,h3,[role=heading]')?.textContent?.trim() ?? '';
+      return (
+        /^shar(e|ing)\b/i.test(title) ||
+        !!e.querySelector('[data-share-dialog-suggestions-boundary]')
+      );
+    });
+    const overlay =
+      share && [...share.parentElement.children].find((e) => e.matches('.codex-dialog-overlay'));
+    if (shareOverlay && shareOverlay !== overlay) {
+      shareOverlay.removeAttribute('data-aero-share-overlay');
+      shareOverlay = null;
+    }
+    const underlay = new Set();
+    if (overlay) {
+      shareOverlay = overlay;
+      overlay.setAttribute('data-aero-share-overlay', '');
+      const sources = document.querySelectorAll(
+        '.app-shell-left-panel,[data-app-navigation-rail],header[data-app-shell-titlebar],' +
+          '[role="menubar"],.thread-scroll-container > :has(> [class*="transcriptContent-"]),' +
+          '[data-codex-composer-root],[data-thread-scroll-footer] aside.bg-surface,' +
+          '[data-app-shell-surface-backing],' +
+          jumpSelector,
+      );
+      const frame = [...document.querySelectorAll('[data-app-shell-frame]')].find((e) => {
+        const b = e.getBoundingClientRect();
+        return (
+          e.clientHeight &&
+          !e.contains(share) &&
+          !e.contains(overlay) &&
+          Math.abs(b.top) < 1 &&
+          Math.abs(b.left) < 1
+        );
+      });
+      const candidates = frame
+        ? [frame]
+        : [...sources].filter((e) => e.clientHeight && !e.contains(share) && !share.contains(e));
+      for (const e of candidates)
+        if (!candidates.some((parent) => parent !== e && parent.contains(e))) underlay.add(e);
+    }
+    for (const e of shareUnderlay)
+      if (!underlay.has(e)) {
+        e.removeAttribute('data-aero-share-underlay');
+        shareUnderlay.delete(e);
+      }
+    for (const e of underlay) {
+      if (!shareUnderlay.has(e)) {
+        e.setAttribute('data-aero-share-underlay', '');
+        shareUnderlay.add(e);
+      }
+      regionsByLayer.delete(e);
+    }
+    for (const transcript of masks.keys())
+      if (!activeMasks.has(transcript)) restoreMask(transcript);
+    for (const [layer, panels] of regionsByLayer)
+      applyFilter(layer, panels, headersByLayer.get(layer));
+    for (const e of filtered.keys()) if (!regionsByLayer.has(e)) removeFilter(e);
+    for (const old of tracked)
+      if (!visible.has(old)) {
+        sizes.unobserve(old);
+        tracked.delete(old);
+      }
+    for (const e of visible)
+      if (!tracked.has(e)) {
+        sizes.observe(e);
+        tracked.add(e);
+      }
+  }
+  function schedule() {
+    if (!queued) queued = requestAnimationFrame(update);
+  }
+  function onScroll(e) {
+    if (
+      !(e.target instanceof Element) ||
+      !e.target.matches(messageViewports + ',[data-aero-space-header-scroll]')
+    )
+      return;
+    if (viewLayers.has(e.target) && !scrollMasks.has(e.target)) return;
+    const context = scrollMasks.get(e.target);
+    if (context && e.isTrusted) {
+      const state = filtered.get(context.transcript);
+      if (state) applyFilter(context.transcript, state.panels, state.header);
+      refreshMask(context);
+      return;
+    }
+    if (context) refreshMask(context);
+    schedule();
+  }
+  const sizes = new ResizeObserver((entries) => {
+    if (summaries.size && entries.every(({ target }) => summaries.has(target))) {
+      trackMotion();
+      return;
+    }
+    for (const [scroll, state] of pinned) {
+      resizePin(scroll, state);
+      // A sidebar transition changes line wrapping and both glass regions.
+      // Update those before paint. Rediscover surfaces once the width settles.
+      const glass = filtered.get(state.layer);
+      const width = scroll.clientWidth;
+      const resized = width && state.width !== width;
+      state.width = width;
+      if (
+        resized && !queued && glass && scroll.clientHeight &&
+        pinned.size === 1 && filtered.size === 1 && !scrollMasks.size &&
+        !styledMenus.size && !clippedMenus.size && !popupTargets.size
+      ) {
+        applyFilter(state.layer, glass.panels, glass.header);
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(schedule, 80);
+        return;
+      }
+    }
+    for (const context of scrollMasks.values()) refreshMask(context);
+    schedule();
+  });
+  const changes = new SurfaceObserver((records) => {
+    if (records.every(toolbarOnly)) {
+      queueBar();
+      return;
+    }
+    if (switchedMenu()) barTick();
+    schedule();
+  }, true);
+  const watchedAttributes = [
+    'data-codex-composer-request-navigation',
+    'data-question-for-user',
+    'hidden',
+    'inert',
+    'data-composer-expanded',
+    'aria-expanded',
+    'data-state',
+    'data-menu-overlay-surface',
+    'data-model-picker-view',
+    'data-has-composer-surface',
+    'data-composer-surface-variant',
+  ];
+  if (!disableTooltips) watchedAttributes.push('aria-describedby');
+  changes.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: watchedAttributes,
+  });
+  function finishLayout(event) {
+    if (event.target.closest?.(jumpSelector)) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest(
+        '[data-model-picker-view],[data-aero-composer-menu],' + questionSelector +
+          (',[data-thread-scroll-footer],[data-aero-stationary-glass],.conversation-footer,' +
+            '[data-pip-obstacle="quick-chat"],[data-codex-composer-root]'),
+      )
+    )
+      schedule();
+  }
+  document.addEventListener('transitionend', finishLayout, true);
+  document.addEventListener('animationend', finishLayout, true);
+  document.addEventListener('scroll', onScroll, true);
+  function stop() {
+    clearTimeout(resizeTimer);
+    cancelAnimationFrame(queued);
+    disposeBar();
+    followSummaries(new Map());
+    popupPositions.disconnect();
+    jumpVisibility.disconnect();
+    popupTargets.clear();
+    sizes.disconnect();
+    changes.disconnect();
+    document.removeEventListener('transitionend', finishLayout, true);
+    document.removeEventListener('animationend', finishLayout, true);
+    document.removeEventListener('scroll', onScroll, true);
+    for (const scroll of pinned.keys()) unpin(scroll);
+    syncGlass(new Set(), fixedHosts, 'data-aero-glass-viewport');
+    syncGlass(new Set(), frosted, 'data-aero-stationary-glass');
+    glassStyle.remove();
+    viewLayers.clear();
+    scrollMasks.clear();
+    for (const layer of filtered.keys()) removeFilter(layer);
+    for (const transcript of masks.keys()) restoreMask(transcript);
+    for (const menu of styledMenus) {
+      menu.removeAttribute('data-aero-glass-menu');
+      menu.removeAttribute('data-aero-glass-dialog');
+      menu.removeAttribute('data-aero-composer-menu');
+      menu.removeAttribute('data-aero-toolbar-shield');
+    }
+    shareOverlay?.removeAttribute('data-aero-share-overlay');
+    for (const layer of shareUnderlay) layer.removeAttribute('data-aero-share-underlay');
+    svg.remove();
+  }
+  try {
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+// Each number is opacity in percent. Custom sliders specify transparency.
+// The stock frame covers the entire window. Its rounded surface sits on top.
+function installTransparencyPreset(root, [preset, chrome, chat]) {
+  const [edge, body] = preset === 'custom' ? [100 - chrome, 100 - chat]
+    : preset === 'low' ? [30, 92]
+    : preset === 'balanced' ? [10, 50]
+    : [0, 0];
+
+  // body = edge + (100 - edge) * backing / 100. A lighter chat needs
+  // a transparent frame and an outside-only fill around the stock surface.
+  const exterior = edge > body;
+  const backing = exterior ? body : edge === 100 ? 0 : 100 * (body - edge) / (100 - edge);
+  const props = [
+    ['--aero-chrome-tint', edge],
+    ['--aero-chat-tint', body],
+    ['--aero-backing-tint', backing],
+  ];
+  for (const [key, value] of props) root.style.setProperty(key, value + '%');
+  if (preset !== 'full') root.setAttribute('data-aero-readability', 'semi');
+  if (exterior) root.setAttribute('data-aero-exterior-tint', '');
+
+  return {
+    stop() {
+      root.removeAttribute('data-aero-readability');
+      root.removeAttribute('data-aero-exterior-tint');
+      for (const [key] of props) root.style.removeProperty(key);
+    },
+  };
+}
+
+function installSurfaceMarkers(disableTooltips) {
+  const root = document.documentElement;
+  const overlay = 'data-menu-overlay-surface';
+  const sidebar = '.app-shell-left-panel';
+  const owned = new Map();
+  const marked = new Map();
+  let frame = 0;
+
+  function register(name, elements, markExisting = false) {
+    const previous = owned.get(name) ?? new Map();
+    for (const [element, ownsOverlay] of previous) {
+      if (elements.has(element)) continue;
+      element.removeAttribute(name);
+      if (ownsOverlay) element.removeAttribute(overlay);
+      previous.delete(element);
+    }
+    for (const element of elements) {
+      if (previous.has(element)) continue;
+      const ownsOverlay = !element.hasAttribute(overlay);
+      if (!ownsOverlay && !markExisting) continue;
+      element.setAttribute(name, '');
+      if (ownsOverlay) element.setAttribute(overlay, '');
+      previous.set(element, ownsOverlay);
+    }
+    owned.set(name, previous);
+  }
+
+  function mark(name, elements) {
+    for (const element of marked.get(name) ?? []) {
+      if (!elements.has(element)) element.removeAttribute(name);
+    }
+    for (const element of elements) element.setAttribute(name, '');
+    marked.set(name, elements);
+  }
+
+  function select(selector, predicate) {
+    return new Set([...document.querySelectorAll(selector)].filter(predicate));
+  }
+
+  function update() {
+    frame = 0;
+    const glass = !root.classList.contains('electron-opaque');
+    const openGlass = (element) => glass && element.dataset.state === 'open';
+    register(
+      'data-aero-space-blur-registered',
+      select('[data-aero-space-notifications]', openGlass),
+    );
+    register('data-aero-create-space-blur', select('[data-aero-create-space]', openGlass), true);
+
+    const sidebarIds = new Set(
+      [...document.querySelectorAll(sidebar + ' :is(button,[role="button"])[aria-controls]')].map(
+        (element) => element.getAttribute('aria-controls'),
+      ),
+    );
+    const sidebarMenus = select(
+      '[role="menu"],[role="dialog"][class*="slide-from-left-"]',
+      (element) => {
+        const trigger = document.getElementById(element.getAttribute('aria-labelledby') ?? '');
+        return trigger?.closest(sidebar) || (element.id && sidebarIds.has(element.id));
+      },
+    );
+    mark('data-aero-sidebar-menu', sidebarMenus);
+    register(
+      'data-aero-sidebar-overflow',
+      new Set(
+        [...sidebarMenus].filter(
+          (element) =>
+            element.className.includes('slide-from-left-') && element.dataset.state === 'open',
+        ),
+      ),
+    );
+
+    const isShown = (element) =>
+      !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.clientHeight;
+    register(
+      'data-aero-guide-coachmark',
+      select(
+        coachmark,
+        (element) =>
+          (!disableTooltips || !element.matches('[role="tooltip"]')) && isShown(element),
+      ),
+    );
+    if (!disableTooltips) {
+      register(
+        'data-aero-hover-tooltip-owned',
+        select(tooltip, (element) => isShown(element) && !element.parentElement?.closest(tooltip)),
+      );
+    }
+
+    const usagePattern =
+      /\bout of usage\b|\bhit your usage limit\b|\breached your usage limit\b|\busage limit reached\b/i;
+    const warnings = select(
+      '[data-thread-scroll-footer] :is(aside,[role="alert"],[data-composer-rail-item]),' +
+        '[data-app-shell-main-surface] [role="alert"]',
+      (element) =>
+        element.clientHeight &&
+        getComputedStyle(element).visibility === 'visible' &&
+        usagePattern.test(element.textContent.slice(0, 420)),
+    );
+    register(
+      'data-aero-usage-overlay',
+      new Set(
+        [...warnings].map(
+          (element) =>
+            element.closest('aside') ?? element.closest('[data-composer-rail-item]') ?? element,
+        ),
+      ),
+    );
+  }
+
+  const observer = new SurfaceObserver(() => {
+    if (!frame) frame = requestAnimationFrame(update);
+  });
+  function stop() {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    for (const name of owned.keys()) register(name, new Set());
+    for (const name of marked.keys()) mark(name, new Set());
+  }
+  try {
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: [
+        'aria-controls',
+        'aria-labelledby',
+        'aria-hidden',
+        'data-state',
+        'hidden',
+        'class',
+        'data-aero-space-notifications',
+        'data-aero-create-space',
+      ],
+    });
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+function installNativeTooltipSuppression() {
+  let owner;
+  let title;
+
+  function restore() {
+    if (owner?.getAttribute('title') === '') owner.setAttribute('title', title);
+    owner = undefined;
+    title = undefined;
+  }
+
+  function onPointerOver(event) {
+    const next = event.target instanceof Element ? event.target.closest('[title]') : null;
+    if (next === owner) return;
+    restore();
+    if (!(next instanceof HTMLElement) || !next.title) return;
+    owner = next;
+    title = next.title;
+    // An empty title also suppresses titles inherited from ancestors.
+    owner.title = '';
+  }
+
+  function onPointerOut({ relatedTarget }) {
+    if (owner && !(relatedTarget instanceof Node && owner.contains(relatedTarget))) restore();
+  }
+
+  document.addEventListener('pointerover', onPointerOver, true);
+  document.addEventListener('pointerout', onPointerOut, true);
+  return {
+    stop() {
+      document.removeEventListener('pointerover', onPointerOver, true);
+      document.removeEventListener('pointerout', onPointerOut, true);
+      restore();
+    },
+  };
+}
+
+// Track overlapping submenus independently of the top-level toolbar.
+function installSubmenuOverlap() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.style.cssText = 'position:absolute;width:0;height:0;pointer-events:none';
+  document.body.append(svg);
+  const states = new Map();
+  let next = 0,
+    queued = 0;
+  function node(name, attrs, parent) {
+    const e = document.createElementNS(ns, name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    parent.append(e);
+    return e;
+  }
+  function clear(parent) {
+    const st = states.get(parent);
+    if (parent.style.getPropertyValue('filter') === st.value) {
+      if (st.original) parent.style.setProperty('filter', st.original, st.priority);
+      else parent.style.removeProperty('filter');
+    }
+    st.f.remove();
+    states.delete(parent);
+  }
+  function update() {
+    queued = 0;
+    const menus = [...document.querySelectorAll('[role="menu"][data-state="open"]')].filter(
+      (m) => m.clientHeight && getComputedStyle(m).visibility === 'visible',
+    );
+    const byParent = new Map();
+    for (const menu of menus) {
+      const id = menu.getAttribute('aria-labelledby');
+      const trigger =
+        (id && document.getElementById(id)) ||
+        [...document.querySelectorAll('[role="menuitem"][aria-controls]')].find(
+          (t) => menu.id && t.getAttribute('aria-controls') === menu.id,
+        );
+      const parent = trigger?.closest('[role="menu"]');
+      if (!parent || parent === menu || parent.contains(menu) || !menus.includes(parent)) continue;
+      const box = parent.getBoundingClientRect(),
+        m = menu.getBoundingClientRect();
+      if (
+        m.left > box.right + 20 ||
+        m.right < box.left - 20 ||
+        m.top > box.bottom + 20 ||
+        m.bottom < box.top - 20
+      )
+        continue;
+      const list = byParent.get(parent) ?? [];
+      list.push(menu);
+      byParent.set(parent, list);
+    }
+    for (const e of states.keys()) if (!byParent.has(e)) clear(e);
+    for (const [parent, children] of byParent) {
+      let st = states.get(parent);
+      if (!st) {
+        const id = 'aero-submenu-foreground-' + ++next,
+          original = parent.style.getPropertyValue('filter'),
+          priority = parent.style.getPropertyPriority('filter');
+        const f = node(
+          'filter',
+          {
+            id,
+            x: '-20%',
+            y: '-20%',
+            width: '140%',
+            height: '140%',
+            primitiveUnits: 'userSpaceOnUse',
+            'color-interpolation-filters': 'sRGB',
+          },
+          svg,
+        );
+        node('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: '20', result: 'smooth' }, f);
+        const zone = node('feImage', { result: 'zone', preserveAspectRatio: 'none' }, f);
+        node(
+          'feComposite',
+          { in: 'SourceGraphic', in2: 'zone', operator: 'out', result: 'outside' },
+          f,
+        );
+        node('feComposite', { in: 'smooth', in2: 'zone', operator: 'in', result: 'inside' }, f);
+        node('feComposite', { in: 'inside', in2: 'outside', operator: 'over' }, f);
+        st = { f, zone, value: 'url("#' + id + '")', original, priority };
+        states.set(parent, st);
+        parent.style.setProperty('filter', st.value, 'important');
+      }
+      const a = parent.getBoundingClientRect();
+      const boxes = children.map((child) => {
+        const r = child.getBoundingClientRect();
+        return [
+          r.left - a.left,
+          r.top - a.top,
+          r.width,
+          r.height,
+          parseFloat(getComputedStyle(child).borderTopLeftRadius) || 0,
+        ];
+      });
+      const x = Math.floor(Math.min(...boxes.map((b) => b[0]))),
+        y = Math.floor(Math.min(...boxes.map((b) => b[1])));
+      const w = Math.ceil(Math.max(...boxes.map((b) => b[0] + b[2]))) - x,
+        h = Math.ceil(Math.max(...boxes.map((b) => b[1] + b[3]))) - y;
+      const shapes = boxes
+        .map(
+          ([l, t, width, height, r]) =>
+            '<rect x="' +
+            (l - x) +
+            '" y="' +
+            (t - y) +
+            '" width="' +
+            width +
+            '" height="' +
+            height +
+            '" rx="' +
+            Math.min(r, width / 2, height / 2) +
+            '" fill="white"/>',
+        )
+        .join('');
+      const mask =
+        'data:image/svg+xml,' +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+            w +
+            '" height="' +
+            h +
+            '">' +
+            shapes +
+            '</svg>',
+        );
+      for (const [k, value] of Object.entries({ x, y, width: w, height: h, href: mask }))
+        if (st.zone.getAttribute(k) !== String(value)) st.zone.setAttribute(k, value);
+    }
+  }
+  function schedule(event) {
+    if (event?.target?.matches?.(messageViewports)) return;
+    if (!queued) queued = requestAnimationFrame(update);
+  }
+  const observer = new SurfaceObserver(schedule, true);
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-state', 'aria-expanded', 'aria-controls', 'aria-labelledby'],
+  });
+  window.addEventListener('resize', schedule);
+  document.addEventListener('scroll', schedule, true);
+  function stop() {
+    observer.disconnect();
+    window.removeEventListener('resize', schedule);
+    document.removeEventListener('scroll', schedule, true);
+    cancelAnimationFrame(queued);
+    for (const e of states.keys()) clear(e);
+    svg.remove();
+  }
+  try {
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop, schedule };
+}
+
+function installModeTrack() {
+  // Both are specific to the mode variant. Ignore generic segmented controls.
+  const selector =
+    '.bg-background-mode-toggle-track,button[aria-pressed].bg-background-mode-toggle-selected';
+  const id = 'aero-mode-track-under-selection';
+  const ns = 'http://www.w3.org/2000/svg';
+  const node = (name, attrs, parent) => {
+    const e = document.createElementNS(ns, name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    parent.append(e);
+    return e;
+  };
+  const svg = node('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, document.body);
+  svg.style.cssText = 'position:absolute;pointer-events:none';
+  const filter = node(
+    'filter',
+    {
+      id,
+      filterUnits: 'objectBoundingBox',
+      primitiveUnits: 'userSpaceOnUse',
+      x: '-30%',
+      y: '-70%',
+      width: '160%',
+      height: '240%',
+      'color-interpolation-filters': 'sRGB',
+    },
+    svg,
+  );
+  node('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 5, result: 'soft' }, filter);
+  const mask = node('feImage', { preserveAspectRatio: 'none', result: 'selected' }, filter);
+  node(
+    'feComposite',
+    { in: 'SourceGraphic', in2: 'selected', operator: 'out', result: 'outside' },
+    filter,
+  );
+  node('feComposite', { in: 'soft', in2: 'selected', operator: 'in', result: 'inside' }, filter);
+  node('feComposite', { in: 'inside', in2: 'outside', operator: 'over' }, filter);
+  let frame = 0;
+  let until = 0;
+  let previous = '';
+  let marked = null;
+  let observed = null;
+  const update = () => {
+    frame = 0;
+    const slider = [...document.querySelectorAll(selector)]
+      .map((anchor) => anchor.parentElement)
+      .find((e) => e?.clientHeight && e.clientWidth && e.querySelector(':scope > button[aria-pressed]'));
+    const track = slider?.querySelector(':scope > .bg-background-mode-toggle-track');
+    const indicator = slider?.querySelector(':scope > [class*="indicator-"]');
+    if (slider !== observed) {
+      observer.disconnect();
+      observed?.removeAttribute('data-aero-mode-switch');
+      observed = slider;
+      if (slider) {
+        slider.setAttribute('data-aero-mode-switch', '');
+        observer.observe(slider);
+      }
+    }
+    if (track && indicator) {
+      const a = track.getBoundingClientRect(),
+        b = indicator.getBoundingClientRect();
+      const ratio = track.offsetWidth / a.width || 1;
+      const x = (b.left - a.left) * ratio,
+        y = (b.top - a.top) * ratio,
+        w = b.width * ratio,
+        h = b.height * ratio;
+      const box = [x, y, w, h].map((n) => Math.round(n * 10) / 10);
+      const signature = box.join(',');
+      if (signature !== previous && w && h) {
+        previous = signature;
+        for (const [i, k] of ['x', 'y', 'width', 'height'].entries()) mask.setAttribute(k, box[i]);
+        mask.setAttribute(
+          'href',
+          'data:image/svg+xml,' +
+            encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+                box[2] +
+                '" height="' +
+                box[3] +
+                '"><rect width="100%" height="100%" rx="' +
+                box[3] / 2 +
+                '" fill="white"/></svg>',
+            ),
+        );
+      }
+      if (track !== marked) {
+        marked?.removeAttribute('data-aero-mode-track-blur');
+        track.setAttribute('data-aero-mode-track-blur', '');
+        marked = track;
+      }
+    } else if (marked) {
+      marked.removeAttribute('data-aero-mode-track-blur');
+      marked = null;
+    }
+    if (slider && performance.now() < until) frame = requestAnimationFrame(update);
+  };
+  const schedule = () => {
+    until = performance.now() + 400;
+    if (!frame) frame = requestAnimationFrame(update);
+  };
+  const observer = new ResizeObserver(schedule);
+  const changes = new SurfaceObserver((records) => {
+    if (
+      records.some(
+        (r) =>
+          r.target.closest?.(selector + ',[data-aero-mode-switch]') ||
+          [...r.addedNodes, ...r.removedNodes].some(
+            (n) => n.matches?.(selector) || n.querySelector?.(selector),
+          ),
+      )
+    )
+      schedule();
+  });
+  changes.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['data-state', 'aria-selected', 'aria-pressed', 'class'],
+  });
+  function stop() {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    changes.disconnect();
+    observed?.removeAttribute('data-aero-mode-switch');
+    marked?.removeAttribute('data-aero-mode-track-blur');
+    svg.remove();
+  }
+  try {
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+function installProfilePeekProxy() {
+  const proxy = document.createElement('div');
+  proxy.setAttribute('data-aero-profile-peek-proxy', '');
+  proxy.setAttribute('aria-hidden', 'true');
+  const selector = '[data-slate-sidebar-content][class*="--app-shell-sidebar-popover-background"]';
+  const watched = new Set();
+  let current = null,
+    frameId = 0;
+  const clear = () => {
+    current?.removeAttribute('data-aero-profile-peek-anchor');
+    current = null;
+    proxy.remove();
+  };
+  const ro = new ResizeObserver(() => schedule());
+  const visible = (e) =>
+    e.clientWidth &&
+    e.clientHeight &&
+    getComputedStyle(e).visibility === 'visible' &&
+    !e.closest('[hidden],[inert]');
+  function sync() {
+    frameId = 0;
+    const panels = new Set(document.querySelectorAll(selector));
+    for (const e of watched)
+      if (!panels.has(e)) {
+        ro.unobserve(e);
+        watched.delete(e);
+      }
+    for (const e of panels)
+      if (!watched.has(e)) {
+        ro.observe(e);
+        watched.add(e);
+      }
+    const panel = [...panels].find(
+      (e) =>
+        visible(e) &&
+        [
+          ...(e.closest('[data-app-shell-frame]')?.querySelectorAll('[data-profile-scroll]') ??
+            []),
+        ].some(visible),
+    );
+    const frame = panel?.closest('[data-app-shell-frame]');
+    if (!frame || document.documentElement.classList.contains('electron-opaque')) {
+      clear();
+      return;
+    }
+    if (current !== panel) {
+      clear();
+      current = panel;
+      current.setAttribute('data-aero-profile-peek-anchor', '');
+    }
+    if (proxy.parentElement !== frame) frame.append(proxy);
+    const b = panel.getBoundingClientRect();
+    for (const [k, v] of Object.entries({
+      x: b.left + 'px',
+      y: b.top + 'px',
+      w: b.width + 'px',
+      h: b.height + 'px',
+      radius: getComputedStyle(panel).borderRadius,
+    })) {
+      const n = '--aero-peek-' + k;
+      if (proxy.style.getPropertyValue(n) !== v) proxy.style.setProperty(n, v);
+    }
+  }
+  function schedule(event) {
+    if (event?.target?.matches?.(messageViewports)) return;
+    if (!frameId) frameId = requestAnimationFrame(sync);
+  }
+  const o = new SurfaceObserver((records) => {
+    if (
+      records.some(
+        (r) =>
+          r.target !== proxy &&
+          (r.type === 'childList' ||
+            r.target.matches?.('[data-slate-sidebar-peeking],' + selector)),
+      )
+    )
+      schedule();
+  });
+  o.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['style', 'class', 'data-slate-sidebar-peeking', 'hidden', 'aria-hidden'],
+  });
+  document.addEventListener('scroll', schedule, true);
+  window.addEventListener('resize', schedule);
+  function stop() {
+    cancelAnimationFrame(frameId);
+    o.disconnect();
+    ro.disconnect();
+    document.removeEventListener('scroll', schedule, true);
+    window.removeEventListener('resize', schedule);
+    clear();
+  }
+  try {
+    sync();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+function installProfilePeekBlur() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const add = (tag, attrs, parent) => {
+    const e = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    parent.append(e);
+    return e;
+  };
+  const svg = add('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, document.body);
+  svg.style.cssText = 'position:absolute;pointer-events:none';
+  const filter = add(
+    'filter',
+    {
+      id: 'aero-profile-peek-local-filter',
+      filterUnits: 'objectBoundingBox',
+      primitiveUnits: 'userSpaceOnUse',
+      x: '0%',
+      y: '0%',
+      width: '100%',
+      height: '100%',
+      'color-interpolation-filters': 'sRGB',
+    },
+    svg,
+  );
+  add('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 20, result: 'soft' }, filter);
+  const zone = add('feFlood', { 'flood-color': 'white', result: 'zone' }, filter);
+  add(
+    'feComposite',
+    { in: 'SourceGraphic', in2: 'zone', operator: 'out', result: 'outside' },
+    filter,
+  );
+  add('feComposite', { in: 'soft', in2: 'zone', operator: 'in', result: 'inside' }, filter);
+  add(
+    'feComposite',
+    { in: 'inside', in2: 'outside', operator: 'arithmetic', k2: 1, k3: 1 },
+    filter,
+  );
+  let source = null,
+    proxy = null,
+    frameId = 0;
+  const clear = () => {
+    source?.removeAttribute('data-aero-profile-peek-underlay');
+    proxy?.removeAttribute('data-aero-profile-peek-direct');
+    source = null;
+    proxy = null;
+  };
+  const intersect = (a, b) =>
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const sync = () => {
+    frameId = 0;
+    const panel = document.querySelector('[data-aero-profile-peek-anchor]');
+    const p = document.querySelector('[data-aero-profile-peek-proxy]');
+    const b = panel?.getBoundingClientRect();
+    const sc =
+      b &&
+      [...document.querySelectorAll('[data-profile-scroll]')].find(
+        (e) => e.clientHeight && e.clientWidth && intersect(e.getBoundingClientRect(), b),
+      );
+    const layer =
+      sc &&
+      [...sc.children].find((e) => e.clientHeight && intersect(e.getBoundingClientRect(), b));
+    if (!layer || !p) {
+      clear();
+      return;
+    }
+    if (layer !== source || p !== proxy) {
+      clear();
+      source = layer;
+      proxy = p;
+      source.setAttribute('data-aero-profile-peek-underlay', '');
+      proxy.setAttribute('data-aero-profile-peek-direct', '');
+    }
+    const a = source.getBoundingClientRect(),
+      v = sc.getBoundingClientRect(),
+      scale = a.width / source.offsetWidth || 1;
+    const left = Math.max(b.left, v.left),
+      top = Math.max(b.top, v.top),
+      right = Math.min(b.right, v.right),
+      bottom = Math.min(b.bottom, v.bottom);
+    const rect = [
+      (left - a.left) / scale,
+      (top - a.top) / scale,
+      Math.max(0, right - left) / scale,
+      Math.max(0, bottom - top) / scale,
+    ].map((n) => n.toFixed(2));
+    for (const [i, k] of ['x', 'y', 'width', 'height'].entries())
+      if (zone.getAttribute(k) !== rect[i]) zone.setAttribute(k, rect[i]);
+  };
+  const schedule = (event) => {
+    if (event?.target?.matches?.(messageViewports)) return;
+    if (!frameId) frameId = requestAnimationFrame(sync);
+  };
+  const observer = new SurfaceObserver((records) => {
+    if (
+      records.some(
+        (r) =>
+          !svg.contains(r.target) &&
+          (r.type === 'childList' ||
+            r.target.matches?.('[data-aero-profile-peek-proxy],[data-slate-sidebar-content]') ||
+            r.attributeName === 'data-aero-profile-peek-anchor'),
+      )
+    )
+      schedule();
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['style', 'data-aero-profile-peek-anchor'],
+  });
+  document.addEventListener('scroll', schedule, true);
+  window.addEventListener('resize', schedule);
+  function stop() {
+    cancelAnimationFrame(frameId);
+    observer.disconnect();
+    document.removeEventListener('scroll', schedule, true);
+    window.removeEventListener('resize', schedule);
+    clear();
+    svg.remove();
+  }
+  try {
+    sync();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+// A new markdown child inside a mounted message cannot replace the app title.
+// Measure real pane size changes via ResizeObserver as before.
+function inMessageContent(record) {
+  return record.type === 'childList' &&
+    !!record.target.closest?.('.thread-scroll-container [data-message-id],.messages-scroll .message-list [data-message-id]');
+}
+
+// Share the two 104px scroll fades. Measure every layer before changing any masks.
+function installPanelFades() {
+  const profile = '[data-profile-scroll]';
+  const panes = profile + ',[data-settings-panel] .scrollbar-stable.overflow-y-auto';
+  const toolbar = 'data-aero-profile-toolbar';
+  let active = new Map(), headers = new Set(), frame = 0;
+
+  function clear(e, kind) {
+    e.removeAttribute('data-aero-' + kind + '-fade');
+    e.style.removeProperty('--aero-' + kind + '-fade-start');
+    e.style.removeProperty('--aero-' + kind + '-fade-end');
+  }
+  function belowHeader(sc, pinned) {
+    if (pinned) {
+      const siblings = [...pinned.parentElement.children];
+      return siblings.slice(siblings.indexOf(pinned) + 1);
+    }
+    return [...sc.children].flatMap((e) =>
+      e.querySelector(settingsHeader)
+        ? [...e.children].filter((c) => !c.matches(settingsHeader) && !c.querySelector(settingsHeader))
+        : [e],
+    );
+  }
+  function update() {
+    frame = 0;
+    const next = new Map(), bars = new Set();
+    for (const sc of document.querySelectorAll(panes)) {
+      if (!sc.clientHeight) continue;
+      const isProfile = sc.matches(profile);
+      let header;
+      if (isProfile) {
+        header = [...sc.parentElement.children].find(
+          (e) => e !== sc && e.querySelector('[data-app-shell-header-toolbar]'),
+        );
+        if (!header) continue;
+        bars.add(header);
+      }
+      if (sc.scrollTop <= 1) continue;
+      const pane = sc.getBoundingClientRect();
+      if (!isProfile)
+        header = [...sc.querySelectorAll(settingsHeader)].find(
+          (e) => e.clientHeight && e.getBoundingClientRect().top <= pane.top + 2,
+        );
+      const bottom = header?.getBoundingClientRect().bottom ?? pane.top;
+      const start = isProfile ? Math.max(pane.top, bottom) : bottom;
+      const end = Math.min(pane.bottom, start + 104);
+      if (end <= start) continue;
+      for (const e of isProfile ? sc.children : belowHeader(sc, header)) {
+        const rect = e.getBoundingClientRect();
+        if (!rect.height || rect.top >= end || rect.bottom <= pane.top) continue;
+        const scale = rect.height / e.offsetHeight || 1;
+        const px = (y) => Math.round(10 * (y - rect.top) / scale) / 10 + 'px';
+        next.set(e, {kind: isProfile ? 'profile' : 'settings', start: px(start), end: px(end)});
+      }
+    }
+    for (const e of headers) if (!bars.has(e)) e.removeAttribute(toolbar);
+    for (const e of bars) if (!headers.has(e)) e.setAttribute(toolbar, '');
+    headers = bars;
+    for (const [e, old] of active) if (next.get(e)?.kind !== old.kind) clear(e, old.kind);
+    for (const [e, values] of next) {
+      const old = active.get(e);
+      const changed = old?.kind !== values.kind;
+      if (changed) e.setAttribute('data-aero-' + values.kind + '-fade', '');
+      for (const edge of ['start', 'end'])
+        if (changed || old[edge] !== values[edge])
+          e.style.setProperty('--aero-' + values.kind + '-fade-' + edge, values[edge]);
+    }
+    active = next;
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update);
+  }
+  const observer = new SurfaceObserver((records) => {
+    if (!records.every(inMessageContent)) schedule();
+  });
+  function onScroll(e) {
+    if (e.target.matches?.(panes)) schedule();
+  }
+  function stop() {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    document.removeEventListener('scroll', onScroll, true);
+    window.removeEventListener('resize', schedule);
+    for (const [e, {kind}] of active) clear(e, kind);
+    for (const e of headers) e.removeAttribute(toolbar);
+  }
+  try {
+    observer.observe(document.body, { subtree: true, childList: true });
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', schedule);
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+// Keep illustrated dialogs readable when their artwork fills the header.
+function installModalArtwork() {
+  const known = new RegExp(
+    [
+      'parental-controls-invitation-background',
+      'rate-limit-modal-background',
+      'referral-modal-flower-background',
+      'remote-control-authorization-dialog-artwork',
+      'dialog-artwork-',
+    ].join('|'),
+    'i',
+  );
+  const isIllustrated = (d) => {
+    if (
+      !d.clientHeight ||
+      d.dataset.state === 'closed' ||
+      d.querySelector('[data-controls-shared-links],[data-share-dialog-suggestions-boundary]')
+    )
+      return false;
+    const b = d.getBoundingClientRect();
+    if (b.width < 180) return false;
+    return [
+      ...d.querySelectorAll('img,video,svg,[aria-hidden="true"],[style*="background-image"]'),
+    ].some((e) => {
+      const asset = known.test(e.getAttribute('src') || e.getAttribute('style') || '');
+      const hidden = !!e.closest('[aria-hidden="true"]');
+      if (!asset && !hidden && !e.matches('img[alt=""].object-cover')) return false;
+      if (
+        !e.matches('img,video,svg') &&
+        !e.querySelector('img,video,svg') &&
+        getComputedStyle(e).backgroundImage === 'none'
+      )
+        return false;
+      const parent =
+        asset && e.parentElement !== d && e.parentElement.matches('[aria-hidden="true"]')
+          ? e.parentElement
+          : e;
+      const q = parent.getBoundingClientRect();
+      return (
+        q.width >= b.width * 0.62 &&
+        q.height >= 54 &&
+        q.top >= b.top - 4 &&
+        q.top <= b.top + 36 &&
+        q.bottom <= b.bottom - 32
+      );
+    });
+  };
+  let frame = 0;
+  const sync = () => {
+    frame = 0;
+    for (const e of document.querySelectorAll('[role="dialog"],[role="alertdialog"]'))
+      e.toggleAttribute('data-aero-illustrated-modal', isIllustrated(e));
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(sync);
+  };
+  const o = new SurfaceObserver(schedule);
+  o.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['src', 'data-state'],
+  });
+  window.addEventListener('resize', schedule);
+  function stop() {
+    cancelAnimationFrame(frame);
+    o.disconnect();
+    window.removeEventListener('resize', schedule);
+    for (const e of document.querySelectorAll('[data-aero-illustrated-modal]'))
+      e.removeAttribute('data-aero-illustrated-modal');
+  }
+  try {
+    sync();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+// The persistent default belongs to Windhawk. The button affects this window only.
+function installInterfaceFont(useOpenAISans) {
+  const root = document.documentElement;
+  const previous = root.getAttribute('data-aero-ui-font');
+  const buttons = new Set();
+  const excluded =
+    'script,style,template,svg,canvas,iframe,webview,pre,code,kbd,samp,' +
+    '[contenteditable]:not([contenteditable="false"]),[data-markdown-text-style],' +
+    '[data-markdown-content],[data-message-author-role],[data-message-content],' +
+    '[data-thread-message-content],[data-code-block],[class*="transcriptContent-"],' +
+    '[data-document-preview-frame],[data-page-preview-content],' +
+    '[data-markdown-preview-content],[data-file-viewer-content],[data-viewer-content],' +
+    '[data-page-image-surface],[data-message-image],.monaco-editor,.cm-editor,' +
+    '.ProseMirror,[data-sidebar-cycle-item]:not([data-settings-panel-slug],' +
+    '[data-sidebar-destination]),[data-project-name],[data-thread-title]';
+  const conversation = '.thread-scroll-container';
+  const chatChrome =
+    'header,[data-thread-scroll-footer],[data-codex-composer-root],' +
+    '[data-composer-navigation-target],[role="menu"],[role="dialog"]';
+  const allowed = (e) =>
+    !e.closest(excluded) && (!e.closest(conversation) || !!e.closest(chatChrome));
+  const textMarker = 'data-aero-ui-font-text';
+  const placeholderMarker = 'data-aero-ui-font-placeholder';
+  const field = 'input[placeholder],textarea[placeholder]';
+  const marked = new Set(),
+    branches = new Set(),
+    removed = new Set(),
+    labels = new Set();
+  let frame = 0,
+    checkHeader = false;
+  const headerSelector = 'main > header:has([aria-label="Back to ChatGPT"])';
+  function toggle() {
+    setMode(root.dataset.aeroUiFont === 'openai' ? 'system' : 'openai');
+  }
+  function removeButton(button) {
+    button.removeEventListener('click', toggle);
+    button.remove();
+    buttons.delete(button);
+  }
+  function renderButton() {
+    for (const b of buttons)
+      if (!b.isConnected || !b.parentElement?.matches(headerSelector)) removeButton(b);
+    for (const header of document.querySelectorAll(headerSelector)) {
+      let b = header.querySelector('[data-aero-ui-font-toggle]');
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.aeroUiFontToggle = '';
+        b.addEventListener('click', toggle);
+        header.append(b);
+        buttons.add(b);
+      }
+      const on = root.dataset.aeroUiFont === 'openai';
+      const label = on ? 'UI font: OpenAI Sans' : 'UI font: System';
+      if (b.textContent !== label) b.textContent = label;
+      b.setAttribute('aria-label', 'Use OpenAI Sans for interface text');
+      b.setAttribute('aria-pressed', String(on));
+    }
+  }
+  function unmark(e) {
+    if (!marked.delete(e)) return;
+    e.removeAttribute(textMarker);
+    e.removeAttribute(placeholderMarker);
+  }
+  function clearBranch(e) {
+    if (!marked.size) return;
+    unmark(e);
+    for (const child of e.querySelectorAll('[' + textMarker + '],[' + placeholderMarker + ']'))
+      unmark(child);
+  }
+  function reconcile(e) {
+    // The font applies only to direct text owners and eligible placeholders.
+    let text = false;
+    for (let n = e.firstChild; n; n = n.nextSibling)
+      if (n.nodeType === Node.TEXT_NODE && n.nodeValue.trim()) {
+        text = true;
+        break;
+      }
+    const placeholder = e.matches(field);
+    if ((!text && !placeholder) || !allowed(e)) {
+      unmark(e);
+      return;
+    }
+    if (text && e.firstElementChild && e.querySelector(excluded)) text = false;
+    if (text || placeholder) marked.add(e);
+    else marked.delete(e);
+    e.toggleAttribute(textMarker, text);
+    e.toggleAttribute(placeholderMarker, placeholder);
+  }
+  function scan(branch) {
+    if (branch.closest(excluded)) return;
+    reconcile(branch);
+    const walker = document.createTreeWalker(branch, NodeFilter.SHOW_ELEMENT, {
+      acceptNode(e) {
+        return e.matches(excluded) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    while (walker.nextNode()) reconcile(walker.currentNode);
+  }
+  function resetBatch() {
+    branches.clear();
+    removed.clear();
+    labels.clear();
+    checkHeader = false;
+  }
+  function update() {
+    frame = 0;
+    if (checkHeader) renderButton();
+    if (root.dataset.aeroUiFont === 'openai') {
+      // Clear old ownership before rescanning moves, even when the new
+      // parent is an excluded transcript or a contenteditable region.
+      for (const e of removed) if (!hasQueuedAncestor(e, removed)) clearBranch(e);
+      for (const e of branches)
+        if (e.isConnected && !hasQueuedAncestor(e, branches)) scan(e);
+      for (const e of labels)
+        if (e.isConnected && !branches.has(e) && !hasQueuedAncestor(e, branches)) reconcile(e);
+    }
+    resetBatch();
+  }
+  function setMode(mode) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    resetBatch();
+    if (mode === 'openai') root.dataset.aeroUiFont = 'openai';
+    else root.removeAttribute('data-aero-ui-font');
+    renderButton();
+    if (mode === 'openai') scan(document.body);
+    else for (const e of marked) unmark(e);
+  }
+  function queueParents(e) {
+    // An excluded descendant can change whether a label may inherit the font.
+    for (; e && e !== document.documentElement; e = e.parentElement)
+      labels.add(e);
+  }
+  const observer = new SurfaceObserver((records) => {
+    const enabled = root.dataset.aeroUiFont === 'openai';
+    for (const record of records) {
+      const target = record.type === 'characterData' ? record.target.parentElement : record.target;
+      if (!target || (records.length > 1 && localPaintOnly(record))) continue;
+      if (record.attributeName === 'contenteditable') {
+        if (enabled && !target.parentElement?.closest(excluded)) {
+          removed.add(target);
+          branches.add(target);
+          queueParents(target.parentElement);
+        }
+        continue;
+      }
+      if (target.closest(excluded)) continue;
+      if (record.type !== 'childList') {
+        if (enabled) labels.add(target);
+        continue;
+      }
+      if (target.closest('main > header')) checkHeader = true;
+      for (const node of record.removedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (enabled) removed.add(node);
+        if (buttons.size && [...buttons].some((b) => node.contains(b))) checkHeader = true;
+      }
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1 || !node.isConnected || node.matches(excluded)) continue;
+        if (enabled) branches.add(node);
+        if (!checkHeader && (node.matches('main > header') ||
+            (node.firstElementChild && node.querySelector('main > header'))))
+          checkHeader = true;
+      }
+      if (enabled) queueParents(target);
+    }
+    if (!frame && (checkHeader || labels.size || removed.size || branches.size))
+      frame = requestAnimationFrame(update);
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ['placeholder', 'contenteditable'],
+  });
+  function stop() {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    resetBatch();
+    for (const e of marked) unmark(e);
+    for (const button of buttons) removeButton(button);
+    if (previous === null) root.removeAttribute('data-aero-ui-font');
+    else root.setAttribute('data-aero-ui-font', previous);
+  }
+  try {
+    setMode(useOpenAISans ? 'openai' : 'system');
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+// Open the existing context menu from the Recents row's Actions button.
+function installRecentsActions() {
+  const rowSelector = '[data-sidebar-chatgpt-conversation-key]';
+  const buttonSelector = `.app-shell-left-panel ${rowSelector} button[aria-label="Chat actions"]`;
+  const menuSelector = '[role="menu"][data-radix-menu-content][data-state="open"]';
+  let pending;
+  let observer;
+  let frame = 0;
+  let timeout = 0;
+
+  function reset() {
+    observer?.disconnect();
+    observer = undefined;
+    cancelAnimationFrame(frame);
+    clearTimeout(timeout);
+    pending = undefined;
+  }
+
+  function trackMenu() {
+    if (!pending) return;
+    if (!pending.menu) {
+      pending.menu = [...document.querySelectorAll(menuSelector)].find(
+        (menu) => !pending.previous.has(menu),
+      );
+      return;
+    }
+    if (pending.menu.isConnected && pending.menu.matches(menuSelector)) return;
+
+    const { button, restoreFocus } = pending;
+    reset();
+    if (restoreFocus) {
+      frame = requestAnimationFrame(() => {
+        if (button.isConnected) button.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function openMenu(event) {
+    const button = event.target instanceof Element ? event.target.closest(buttonSelector) : null;
+    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+
+    const row = button.closest(rowSelector);
+    const target = row.querySelector('[data-sidebar-cycle-item]') ?? row;
+    const previous = new Set(document.querySelectorAll(menuSelector));
+    const bounds = button.getBoundingClientRect();
+    const trigger = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      clientX: Math.min(window.innerWidth - 2, bounds.left),
+      clientY: Math.min(window.innerHeight - 2, bounds.bottom),
+    });
+    // Let the original button handle the event if the row declines the context menu.
+    if (target.dispatchEvent(trigger)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    reset();
+    pending = { button, previous, menu: null, restoreFocus: false };
+    observer = new SurfaceObserver(trackMenu);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-state'],
+    });
+    frame = requestAnimationFrame(trackMenu);
+    timeout = setTimeout(() => {
+      if (!pending?.menu) reset();
+    }, 1000);
+  }
+
+  function onKeyDown(event) {
+    if (event.key === 'Escape' && pending) pending.restoreFocus = true;
+    if (
+      ['Enter', ' ', 'ArrowDown'].includes(event.key) &&
+      !event.repeat &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey
+    ) {
+      openMenu(event);
+    }
+  }
+
+  document.addEventListener('click', openMenu, true);
+  document.addEventListener('keydown', onKeyDown, true);
+  return {
+    stop() {
+      reset();
+      document.removeEventListener('click', openMenu, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+    },
+  };
+}
+
+function installConversationHeader(dotHeader) {
+  const frameSelector = '[data-app-shell-frame]';
+  const paneSelector = '[data-app-shell-main-surface]';
+  const spaceSelector = '[data-space-browse], [role="tabpanel"][data-tab-id^="spaces-"]';
+  const toolbarSelector =
+    ':is([data-app-shell-main-titlebar], [data-app-shell-page-header],' +
+    ' header[data-app-shell-titlebar])';
+  const paneProperties = [
+    '--aero-header-top',
+    '--aero-header-left',
+    '--aero-header-right',
+    '--aero-header-height',
+    '--aero-header-corner',
+    '--aero-header-radii',
+  ];
+  let state;
+  let spaceHeadings = [];
+  let spaceScrollers = new Set();
+  let spaceClip;
+  let pending = 0;
+
+  function set(element, name, value) {
+    if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
+  }
+
+  function clearSpaceScroller(scroller) {
+    scroller.removeAttribute('data-aero-space-header-scroll');
+    scroller.style.removeProperty('--aero-space-scrollbar-start');
+    scroller.removeAttribute('data-aero-space-scroll-extension');
+    for (const name of ['--aero-space-extension', '--aero-space-padding', '--aero-space-margin']) {
+      scroller.style.removeProperty(name);
+    }
+  }
+
+  function clearSpaceClip() {
+    spaceClip?.removeAttribute('data-aero-space-outer-clip');
+    spaceClip?.style.removeProperty('--aero-space-outer-clip-extension');
+    spaceClip = undefined;
+  }
+
+  function clear() {
+    clearSpaceClip();
+    for (const heading of spaceHeadings) heading.removeAttribute('data-aero-space-sticky-header');
+    for (const scroller of spaceScrollers) clearSpaceScroller(scroller);
+    spaceHeadings = [];
+    spaceScrollers = new Set();
+    if (!state) return;
+    const { pane, layer, viewport, host, portrait, transcript } = state;
+    state = undefined;
+    sizes.disconnect();
+    layer.remove();
+    pane.removeAttribute('data-aero-conversation-pane');
+    pane.removeAttribute('data-aero-space-shared-header');
+    for (const property of paneProperties) pane.style.removeProperty(property);
+    viewport?.removeAttribute('data-aero-conversation-viewport');
+    viewport?.style.removeProperty('--aero-header-scroll-extension');
+    viewport?.style.removeProperty('--aero-scrollbar-start');
+    viewport?.style.removeProperty('--aero-transcript-header-top');
+    transcript?.removeAttribute('data-aero-transcript-clearance');
+    transcript?.style.removeProperty('--aero-transcript-top-padding');
+    host?.removeAttribute('data-aero-dot-viewport-host');
+    if (!portrait || !portrait.hasAttribute('data-aero-dot-portrait')) return;
+    if (portrait.isConnected && portrait.matches(':popover-open')) portrait.hidePopover();
+    portrait.removeAttribute('popover');
+    portrait.removeAttribute('data-aero-dot-portrait');
+    for (const property of [
+      '--aero-portrait-x',
+      '--aero-portrait-y',
+      '--aero-portrait-max-width',
+    ]) {
+      portrait.style.removeProperty(property);
+    }
+  }
+
+  function update() {
+    pending = 0;
+    const frame = [...document.querySelectorAll(frameSelector)].find(
+      (element) => element.clientHeight,
+    );
+    const pane = [...(frame?.querySelectorAll(paneSelector) ?? [])].find(
+      (element) => element.clientHeight,
+    );
+    if (!pane || document.documentElement.hasAttribute('data-aero-settings-view')) {
+      clear();
+      return;
+    }
+    const dot = pane.querySelector(dotSelector);
+    // Keep the original Dot layout intact. In particular, never claim its
+    // portrait popover or extend the viewport when the merged header is off.
+    if (dot && !dotHeader) {
+      clear();
+      return;
+    }
+    const viewport =
+      dot?.querySelector('.conversation-viewport > .messages-scroll') ??
+      pane.querySelector('.thread-scroll-container');
+    const space = pane.matches(spaceSelector) ? pane : pane.querySelector(spaceSelector);
+    const transcript = dot
+      ? null
+      : viewport?.querySelector(':scope > * > [class*="transcriptContent-"]');
+    if (!dot && !transcript && !space) {
+      clear();
+      return;
+    }
+    const bounds = pane.getBoundingClientRect();
+    const toolbar = [...frame.querySelectorAll(toolbarSelector)].find((element) => {
+      const r = element.getBoundingClientRect();
+      return (
+        r.height >= 24 &&
+        r.height <= 96 &&
+        r.width >= bounds.width * 0.45 &&
+        Math.abs(r.top - bounds.top) < 30 &&
+        r.right > bounds.left && r.left < bounds.right
+      );
+    });
+    // The rail and the chat share a backing when the sidebar is collapsed.
+    // Their left edges also travel independently during a sidebar transition.
+    const workspace = pane.closest('[data-app-shell-workspace]') ?? frame;
+    const backing = workspace.querySelector('[data-app-shell-surface-backing]');
+    const portrait =
+      dot &&
+      pane.querySelector('[class~="group/orbit-profile"]:has([data-orbit-profile-trigger])');
+    // Leave an app-owned popover alone if a future layout supplies one.
+    if (
+      portrait &&
+      portrait.hasAttribute('popover') &&
+      !portrait.hasAttribute('data-aero-dot-portrait')
+    ) {
+      clear();
+      return;
+    }
+    if (!toolbar || !backing?.clientHeight || (dot && (!portrait || !viewport))) {
+      clear();
+      return;
+    }
+    const bar = toolbar.getBoundingClientRect();
+    const surface = backing.getBoundingClientRect();
+    const top = Math.max(bounds.top - 12, Math.min(bounds.top, surface.top));
+    if (
+      state?.pane !== pane ||
+      state.viewport !== viewport ||
+      state.portrait !== portrait ||
+      state.backing !== backing ||
+      state.toolbar !== toolbar ||
+      state.transcript !== transcript
+    ) {
+      clear();
+      let host;
+      for (
+        let element = dot?.parentElement;
+        element && element !== pane;
+        element = element.parentElement
+      ) {
+        const r = element.getBoundingClientRect();
+        if (
+          Math.abs(r.top - bounds.top) <= 1 &&
+          Math.abs(parseFloat(getComputedStyle(element).paddingTop) - bar.height) <= 1
+        ) {
+          host = element;
+          break;
+        }
+      }
+      const layer = document.createElement('div');
+      layer.setAttribute('data-aero-conversation-header', '');
+      layer.setAttribute('aria-hidden', 'true');
+      pane.setAttribute('data-aero-conversation-pane', '');
+      pane.prepend(layer);
+      const transcriptPadding = transcript
+        ? parseFloat(getComputedStyle(transcript).paddingBlockStart) || 0
+        : 0;
+      state = { pane, layer, viewport, host, portrait, toolbar, backing, transcript, transcriptPadding };
+      if (host) {
+        // Flex hosts grow into the negative top margin. A fixed full-height
+        // host needs that space added back to keep the footer in place.
+        const fixed = getComputedStyle(host).flexGrow === '0' &&
+          Math.abs(host.offsetHeight - host.parentElement.clientHeight) <= 1;
+        host.setAttribute('data-aero-dot-viewport-host', fixed ? 'full' : '');
+      }
+      if (viewport && !host) {
+        const extension = Math.min(78, Math.max(0, viewport.getBoundingClientRect().top - top));
+        if (extension) {
+          set(viewport, '--aero-header-scroll-extension', extension + 'px');
+          viewport.setAttribute('data-aero-conversation-viewport', '');
+        }
+      }
+      if (portrait) {
+        portrait.setAttribute('data-aero-dot-portrait', '');
+        portrait.setAttribute('popover', 'manual');
+      }
+      for (const element of [pane, toolbar, backing, viewport, portrait]) {
+        if (element) sizes.observe(element);
+      }
+    }
+
+    const corner = Math.abs(surface.left - bounds.left) < 4
+      ? getComputedStyle(backing).borderTopLeftRadius : '0px';
+    const native = getComputedStyle(pane);
+    set(pane, '--aero-header-top', top - bounds.top + 'px');
+    const dotBody =
+      dot?.querySelector(':scope > .thread-pane, :scope > .workspace > .thread-pane') ?? dot;
+    const dotBounds = dotBody?.getBoundingClientRect();
+    const bodyLeft = dotBounds?.width ? dotBounds.left - bounds.left : 0;
+    const bodyRight = dotBounds?.width
+      ? bounds.right - dotBounds.right - (parseFloat(native.borderRightWidth) || 0)
+      : 0;
+    set(pane, '--aero-header-left', bodyLeft - pane.clientLeft + 'px');
+    set(pane, '--aero-header-right', bodyRight + 'px');
+    set(pane, '--aero-header-corner', corner);
+    set(
+      pane,
+      '--aero-header-radii',
+      [
+        corner,
+        native.borderTopRightRadius,
+        native.borderBottomRightRadius,
+        native.borderBottomLeftRadius,
+      ].join(' '),
+    );
+    if (portrait) {
+      set(portrait, '--aero-portrait-x', bounds.left + bounds.width / 2 + 'px');
+      set(portrait, '--aero-portrait-max-width', Math.max(80, bounds.width - 160) + 'px');
+      if (!portrait.matches(':popover-open')) portrait.showPopover();
+    }
+    const bottom = portrait
+      ? bounds.top + Math.max(bar.height, portrait.offsetHeight + 12)
+      : bar.bottom;
+    set(pane, '--aero-header-height', Math.max(0, bottom - top) + 'px');
+    if (portrait)
+      set(portrait, '--aero-portrait-y', bounds.top + (bottom - bounds.top) / 2 + 'px');
+    if (viewport) {
+      const viewportTop = viewport.getBoundingClientRect().top;
+      const overlap = Math.max(0, bottom - viewportTop);
+      set(viewport, '--aero-scrollbar-start', overlap + 'px');
+      if (transcript) {
+        // Reserve space in the scroll flow. Keep it independent of recycled turns and pagination.
+        const clearance = Math.min(30, Math.ceil(overlap));
+        set(
+          transcript,
+          '--aero-transcript-top-padding',
+          state.transcriptPadding + clearance + 'px',
+        );
+        if (transcript.hasAttribute('data-aero-transcript-clearance') !== clearance > 0) {
+          transcript.toggleAttribute('data-aero-transcript-clearance', clearance > 0);
+        }
+      }
+      set(viewport, '--aero-transcript-header-top', top - viewportTop + 'px');
+    }
+
+    const candidates = space
+      ? [
+          ...space.querySelectorAll(
+            '[data-sticky], [class~="sticky"], [style*="position: sticky"],' +
+              ' section:has(> [data-sticky-section-content]) > :first-child',
+          ),
+        ].filter((element) => {
+          const style = getComputedStyle(element);
+          const size = element.getBoundingClientRect();
+          return (
+            element.clientHeight &&
+            size.width >= bounds.width * 0.45 &&
+            style.position === 'sticky' &&
+            !element.closest('[hidden], [inert], [data-active-section="false"]') &&
+            Number.isFinite(parseFloat(style.top)) &&
+            parseFloat(style.top) <= bar.height + 24
+          );
+        })
+      : [];
+    const nextHeadings = candidates.filter(
+      (heading) => !candidates.some((other) => other !== heading && other.contains(heading)),
+    );
+    for (const heading of spaceHeadings) {
+      if (!nextHeadings.includes(heading))
+        heading.removeAttribute('data-aero-space-sticky-header');
+    }
+    for (const heading of nextHeadings) {
+      if (!heading.hasAttribute('data-aero-space-sticky-header'))
+        heading.setAttribute('data-aero-space-sticky-header', '');
+    }
+    spaceHeadings = nextHeadings;
+    const spaceHeader =
+      space && nextHeadings.find((heading) => heading.hasAttribute('data-sticky'));
+    pane.toggleAttribute('data-aero-space-shared-header', Boolean(spaceHeader));
+    if (spaceHeader) {
+      const headerBottom = spaceHeader.getBoundingClientRect().bottom;
+      set(pane, '--aero-header-height', Math.max(0, headerBottom - top) + 'px');
+    }
+    const nextScrollers = new Map();
+    for (const heading of nextHeadings) {
+      for (
+        let parent = heading.parentElement;
+        parent && pane.contains(parent);
+        parent = parent.parentElement
+      ) {
+        if (/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY)) {
+          const bounds = parent.getBoundingClientRect();
+          const overlap = Math.max(
+            0,
+            Math.min(bounds.height, heading.getBoundingClientRect().bottom - bounds.top),
+          );
+          nextScrollers.set(parent, Math.max(nextScrollers.get(parent) ?? 0, overlap));
+          break;
+        }
+      }
+    }
+    for (const scroller of spaceScrollers) {
+      if (!nextScrollers.has(scroller)) clearSpaceScroller(scroller);
+    }
+    for (const [scroller, overlap] of nextScrollers) {
+      if (!scroller.hasAttribute('data-aero-space-header-scroll'))
+        scroller.setAttribute('data-aero-space-header-scroll', '');
+      const previous = parseFloat(scroller.style.getPropertyValue('--aero-space-extension')) || 0;
+      const gap = scroller.getBoundingClientRect().top + previous - top;
+      const extension = gap > 0 && gap <= 24 ? gap : 0;
+      if (extension && !scroller.hasAttribute('data-aero-space-scroll-extension')) {
+        const style = getComputedStyle(scroller);
+        set(scroller, '--aero-space-padding', style.paddingBlockStart);
+        set(scroller, '--aero-space-margin', style.marginBlockStart);
+        scroller.setAttribute('data-aero-space-scroll-extension', '');
+      }
+      set(scroller, '--aero-space-extension', extension + 'px');
+      set(
+        scroller,
+        '--aero-space-scrollbar-start',
+        Math.max(0, overlap + extension - previous) + 'px',
+      );
+    }
+    spaceScrollers = new Set(nextScrollers.keys());
+    let nextClip;
+    let clipExtension = 0;
+    if (spaceHeader) {
+      for (
+        let ancestor = spaceHeader.parentElement;
+        ancestor && frame.contains(ancestor);
+        ancestor = ancestor.parentElement
+      ) {
+        const extension = ancestor.getBoundingClientRect().top - top;
+        if (extension <= 0 || extension > 24) continue;
+        if (
+          ancestor !== spaceClip &&
+          !/^(hidden|clip)$/.test(getComputedStyle(ancestor).overflowY)
+        )
+          continue;
+        nextClip = ancestor;
+        clipExtension = extension;
+        break;
+      }
+    }
+    if (spaceClip !== nextClip) clearSpaceClip();
+    if (nextClip) {
+      spaceClip = nextClip;
+      set(spaceClip, '--aero-space-outer-clip-extension', clipExtension + 'px');
+      if (!spaceClip.hasAttribute('data-aero-space-outer-clip'))
+        spaceClip.setAttribute('data-aero-space-outer-clip', '');
+    }
+  }
+
+  function schedule() {
+    if (!pending) pending = requestAnimationFrame(update);
+  }
+
+  function onSpaceScroll(event) {
+    if (spaceScrollers.has(event.target)) schedule();
+  }
+
+  const sizes = new ResizeObserver(schedule);
+  const changes = new SurfaceObserver((records) => {
+    if (!records.every(inMessageContent)) schedule();
+  });
+  changes.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener('resize', schedule);
+  document.addEventListener('scroll', onSpaceScroll, { capture: true, passive: true });
+  function stop() {
+    changes.disconnect();
+    window.removeEventListener('resize', schedule);
+    document.removeEventListener('scroll', onSpaceScroll, true);
+    cancelAnimationFrame(pending);
+    clear();
+  }
+  try {
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+function installStartupReveal(css) {
+  const body = document.body;
+  const app = document.getElementById('root');
+  let splash = body.querySelector('.startup-loader:not(.desktop-switch-loader)');
+  if (!app || !splash) return { stop() {} };
+
+  // This sheet inspects the entire body. It has no work after the loader exits.
+  const style = document.createElement('style');
+  style.setAttribute('data-codex-aero-section', 'startup');
+  style.textContent = css;
+  document.head.append(style);
+  let reveal;
+  const observer = new window.MutationObserver(() => {
+    // During startup the app moves the same loader from #root to body.
+    if (splash.isConnected) return;
+    observer.disconnect();
+    style.remove();
+    const animated = splash.getAttribute('aria-hidden') === 'true';
+    splash = null;
+    if (!animated || !app.isConnected || !body.isConnected || !body.animate) return;
+
+    // Start before the next paint, with no timer or per-frame JS. Fade
+    // one group so newly mounted content shares the same opacity curve.
+    reveal = body.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 520,
+      easing: 'cubic-bezier(0.36, 0, 0.64, 1)',
+    });
+    reveal.onfinish = reveal.oncancel = () => {
+      reveal = null;
+    };
+  });
+  observer.observe(body, { childList: true });
+  if (splash.parentNode === app) observer.observe(app, { childList: true });
+  return {
+    stop() {
+      observer.disconnect();
+      style.remove();
+      splash = null;
+      reveal?.cancel();
+      reveal = null;
+    },
+  };
+}
+
+function installScrollbars(autoHide = true, larger = true) {
+  if (!autoHide && !larger) return { stop() {} };
+  const extra = larger ? 4 : 0;
+  const marker = 'data-aero-scrollbar';
+  const active = 'data-aero-scrollbar-active';
+  const hover = 'data-aero-scrollbar-hover';
+  const styleProperties = [
+    '--aero-scrollbar-width',
+    '--aero-scrollbar-height',
+    '--aero-scrollbar-color',
+  ];
+  const thumbColor = /^(rgba?\([^)]+\)|color\([^)]+\)|#[0-9a-f]+|[a-z]+)\s+/i;
+  const states = new Map();
+  let hovered;
+
+  function clear(element) {
+    clearTimeout(states.get(element)?.timer);
+    if (hovered === element) hovered = undefined;
+    states.delete(element);
+    for (const attribute of [marker, active, hover]) element.removeAttribute(attribute);
+    for (const name of styleProperties) element.style.removeProperty(name);
+  }
+
+  function measure(element) {
+    if (!(element instanceof HTMLElement) || states.has(element)) return;
+    const cw = element.clientWidth, ch = element.clientHeight;
+    if (!cw || !ch || (element.scrollHeight <= ch && element.scrollWidth <= cw)) return;
+    const style = getComputedStyle(element);
+    if (style.scrollbarWidth === 'none' || !/(auto|scroll)/.test(style.overflowX + ' ' + style.overflowY))
+      return;
+    const both = style.scrollbarGutter.includes('both-edges') ? 2 : 1;
+    const w = Math.round((element.offsetWidth - cw -
+      parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)) / both);
+    const h = Math.round(element.offsetHeight - ch -
+      parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth));
+    if (w < 1 && h < 1) return;
+    return {
+      element, cw, ch,
+      width: Math.max(1, w || h) + extra, height: Math.max(1, h || w) + extra,
+      rtl: style.direction === 'rtl',
+      color: style.scrollbarColor.match(thumbColor)?.[1] ??
+        'color-mix(in srgb, currentColor 34%, transparent)',
+    };
+  }
+
+  // Batch gutter measurement, styling and size checks in three passes.
+  function apply(batch) {
+    for (const {element, width, height, color} of batch) {
+      element.style.setProperty(styleProperties[0], width + 'px');
+      element.style.setProperty(styleProperties[1], height + 'px');
+      element.style.setProperty(styleProperties[2], color);
+      element.setAttribute(marker, autoHide ? '' : 'visible');
+    }
+    for (const {element, width, height, rtl, cw, ch} of batch) {
+      if (Math.abs(cw - element.clientWidth) > 8 || Math.abs(ch - element.clientHeight) > 8)
+        clear(element);
+      else states.set(element, {width, height, rtl, timer: 0, hideAt: 0});
+    }
+  }
+  function prepare(element) {
+    const item = measure(element);
+    if (item) apply([item]);
+  }
+
+  // Discover likely scroll hosts. Unfamiliar layouts retain native bars until
+  // the first real scroll. Pointer contact also detects known hosts on demand.
+  const hosts = '.thread-scroll-container,.messages-scroll';
+  const candidates = hosts + ',pre,textarea,[data-scroll-container],[data-profile-scroll],' +
+    '[data-sidebar-navigation-root],[data-aero-space-header-scroll],[role="listbox"],' +
+    '[class*="overflow-"],[class*="croll"],[style*="overflow"]';
+  // A wheel gesture can emit a scroll event on each displayed frame. Keep
+  // one deadline per scroll host without scheduling a new timer on each tick.
+  function show(event) {
+    const element = event.target === document ? document.scrollingElement : event.target;
+    if (!states.has(element)) prepare(element);
+    if (!autoHide) return;
+    const state = states.get(element);
+    if (!state) return;
+    state.hideAt = performance.now() + 850;
+    if (state.timer) return;
+    element.setAttribute(active, '');
+    state.timer = setTimeout(function hide() {
+      if (states.get(element) !== state) return;
+      const remaining = state.hideAt - performance.now();
+      if (remaining > 0) {
+        state.timer = setTimeout(hide, Math.ceil(remaining));
+        return;
+      }
+      state.timer = 0;
+      element.removeAttribute(active);
+    }, 850);
+  }
+
+  function setHovered(element) {
+    if (hovered === element) return;
+    hovered?.removeAttribute(hover);
+    hovered = element;
+    hovered?.setAttribute(hover, '');
+  }
+
+  let pointerFrame = 0,
+    pendingTarget,
+    x,
+    y;
+  function pointerMoved(event) {
+    pendingTarget = event.target;
+    x = event.clientX;
+    y = event.clientY;
+    if (!pointerFrame) pointerFrame = requestAnimationFrame(hitTest);
+  }
+  function hitTest() {
+    pointerFrame = 0;
+    const target = pendingTarget;
+    pendingTarget = undefined;
+    let winner;
+    for (const [element, state] of states) {
+      if (!element.isConnected) continue;
+      const r = element.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y >= r.bottom) continue;
+      const top =
+        parseFloat(
+          element.style.getPropertyValue('--aero-space-scrollbar-start') ||
+            element.style.getPropertyValue('--aero-scrollbar-start'),
+        ) || 0;
+      const distance = state.rtl ? x - r.left : r.right - x;
+      const vertical =
+        y >= r.top + top &&
+        y < r.bottom &&
+        distance >= 0 &&
+        distance <= state.width + 8 &&
+        element.scrollHeight > element.clientHeight;
+      const horizontal =
+        x >= r.left &&
+        x < r.right &&
+        y >= r.bottom - state.height - 8 &&
+        y < r.bottom &&
+        element.scrollWidth > element.clientWidth;
+      if ((vertical || horizontal) && (!winner || winner.contains(element))) winner = element;
+    }
+    if (!winner && target instanceof Element && target.isConnected)
+      prepare(target.closest(candidates));
+    setHovered(winner);
+  }
+
+  function pointerLeft() {
+    cancelAnimationFrame(pointerFrame);
+    pointerFrame = 0;
+    pendingTarget = undefined;
+    setHovered(undefined);
+  }
+
+  // Added subtrees often arrive in several batches during one sidebar update.
+  // Defer size reads until the frame and measure every candidate before writing.
+  const roots = new Set();
+  let scanFrame = 0;
+  function scan() {
+    scanFrame = 0;
+    const elements = new Set(), menus = new Set();
+    for (const root of roots) {
+      if (!root.isConnected) continue;
+      const menu = root.closest('.bg-codex-application-menu') ??
+        (root.hasAttribute('data-radix-popper-content-wrapper')
+          ? root.querySelector('.bg-codex-application-menu') : null);
+      if (menu) {
+        menus.add(menu);
+        continue;
+      }
+      elements.add(root);
+      if (root.parentElement) elements.add(root.parentElement);
+      if (hasQueuedAncestor(root, roots)) continue;
+      const host = root.closest(hosts);
+      if (host) elements.add(host);
+      for (const e of root.querySelectorAll(candidates)) elements.add(e);
+    }
+    roots.clear();
+    for (const menu of menus)
+      if (menu.querySelector('[role^="menuitem"]')) elements.add(menu);
+    const batch = [];
+    for (const element of elements) {
+      const item = measure(element);
+      if (item) batch.push(item);
+    }
+    if (batch.length) apply(batch);
+  }
+  const observer = new SurfaceObserver((records) => {
+    for (const record of records)
+      for (const node of record.addedNodes)
+        if (node instanceof HTMLElement) roots.add(node);
+    if (roots.size && !scanFrame) scanFrame = requestAnimationFrame(scan);
+    for (const element of states.keys()) if (!element.isConnected) clear(element);
+  }, true);
+  observer.observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('scroll', show, true);
+  if (autoHide) {
+    document.addEventListener('pointermove', pointerMoved, true);
+    document.addEventListener('pointerleave', pointerLeft);
+  }
+  function stop() {
+    observer.disconnect();
+    cancelAnimationFrame(scanFrame);
+    roots.clear();
+    document.removeEventListener('scroll', show, true);
+    if (autoHide) {
+      document.removeEventListener('pointermove', pointerMoved, true);
+      document.removeEventListener('pointerleave', pointerLeft);
+      pointerLeft();
+    }
+    for (const element of states.keys()) clear(element);
+  }
+  try {
+    roots.add(document.body);
+    scan();
+    prepare(document.scrollingElement);
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+function installImageLightbox() {
+  let overlay;
+  let previous;
+  let hovered;
+
+  function clearOverlay() {
+    if (!overlay) return;
+    for (const [key, value, priority] of previous) {
+      if (value) overlay.style.setProperty(key, value, priority);
+      else overlay.style.removeProperty(key);
+    }
+    overlay = undefined;
+    previous = undefined;
+  }
+
+  function update() {
+    const dialog = [...document.querySelectorAll(imageDialog)].find(
+      (element) => element.clientHeight && element.getAttribute('data-state') !== 'closed',
+    );
+    const lightbox = document.querySelector(
+      'style[data-codex-aero-section="aero-image-lightbox"]',
+    );
+    const media = dialog ? 'all' : 'not all';
+    if (lightbox && lightbox.media !== media) lightbox.media = media;
+    const surface = [...(dialog?.parentElement?.children ?? [])].find(
+      (element) =>
+        element.matches('.codex-dialog-overlay[class*="bg-black/90"]') && element.clientHeight,
+    );
+    if (hovered && !hovered.isConnected) setHovered(null);
+    if (surface === overlay) return;
+    clearOverlay();
+    if (!surface) return;
+    overlay = surface;
+    previous = [];
+    // The app's layered utility uses !important, so set the shared dim on this overlay directly.
+    for (const [property, value] of [
+      ['background-color', 'rgb(0 0 0 / 8%)'],
+      ['background-image', 'none'],
+    ]) {
+      previous.push([
+        property,
+        surface.style.getPropertyValue(property),
+        surface.style.getPropertyPriority(property),
+      ]);
+      surface.style.setProperty(property, value, 'important');
+    }
+  }
+
+  function buttonFor(target) {
+    const button = target instanceof Element ? target.closest(imageControls) : null;
+    return button?.closest(imageDialog) && !button.matches(':disabled,[aria-disabled=true]')
+      ? button
+      : null;
+  }
+
+  function setHovered(button) {
+    if (hovered === button) return;
+    hovered?.removeAttribute('data-aero-image-control-hover');
+    hovered = button;
+    hovered?.setAttribute('data-aero-image-control-hover', '');
+  }
+
+  function enter(event) {
+    setHovered(buttonFor(event.target));
+  }
+  function leave(event) {
+    if (buttonFor(event.target) === hovered) setHovered(buttonFor(event.relatedTarget));
+  }
+
+  const observer = new SurfaceObserver(update);
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-state'],
+  });
+  document.addEventListener('pointerover', enter, true);
+  document.addEventListener('pointerout', leave, true);
+  function stop() {
+    observer.disconnect();
+    document.removeEventListener('pointerover', enter, true);
+    document.removeEventListener('pointerout', leave, true);
+    clearOverlay();
+    setHovered(null);
+  }
+  try {
+    update();
+  } catch (error) {
+    stop();
+    throw error;
+  }
+  return { stop };
+}
+
+function startControllers(root, active, settings, options, startup) {
+  const { disableTooltips, openAISans, autoHide, largerBars, opaqueMenus, dotHeader } = options;
+  active.push(installTransparencyPreset(root, settings));
+  active.push(installMarkers(document));
+  active.push(installSurfaceMarkers(disableTooltips));
+  active.push(installConversationHeader(dotHeader));
+  active.push(installStartupReveal(startup));
+  active.push(installModeTrack());
+  const submenus = opaqueMenus ? null : installSubmenuOverlap();
+  if (submenus) active.push(submenus);
+  active.push(installOverlapBlur(disableTooltips, submenus?.schedule, opaqueMenus));
+  if (disableTooltips) active.push(installNativeTooltipSuppression());
+  active.push(installPanelFades());
+  active.push(installModalArtwork());
+  active.push(installProfilePeekProxy());
+  active.push(installProfilePeekBlur());
+  active.push(installInterfaceFont(openAISans));
+  active.push(installRecentsActions());
+  active.push(installScrollbars(autoHide, largerBars));
+  active.push(installImageLightbox());
+}
+
+// Styles for the scroll viewport are owned by its controller.
+function viewportStyles() {
+  return String.raw`
+    /* ChatGPT's turn measurements use firstElementChild's bottom. The first box follows the
+      real scroll offset while the glass
+      stays pinned. */
+    .thread-scroll-container > [data-aero-flow-height] {
+      display: block !important;
+      position: static !important;
+      visibility: hidden !important;
+      box-sizing: border-box !important;
+      flex: 0 0 auto !important;
+      min-height: 0 !important;
+      height: attr(data-aero-flow-height px,0px) !important;
+      margin: 0 0 calc(0px - attr(data-aero-flow-height px,0px)) !important;
+      padding: 0 !important;
+      border: 0 !important;
+      pointer-events: none;
+      overflow-anchor: none;
+      contain: strict;
+    }
+    /* Keep the text legible even during the first frame
+      of a question. */
+    :is(${questionSelector}):not(#aero-question):not(#aero-guard) {
+      background-color: light-dark(rgb(252 252 252 / 96%),rgb(28 28 28 / 96%)) !important;
+      background-image: none !important;
+    }
+
+    :is(${questionSelector})[data-aero-stationary-glass]:not(#aero-question):not(#aero-guard) {
+      background-color: light-dark(rgb(252 252 252 / 60%),rgb(28 28 28 / 60%)) !important;
+    }
+
+    .thread-scroll-container[data-aero-range]::after {
+      content: "";
+      display: block;
+      flex: 0 0 auto;
+      height: attr(data-aero-range px,0px);
+      pointer-events: none;
+    }
+
+    .thread-scroll-container > [data-aero-glass-layer] {
+      position: sticky !important;
+      top: 0 !important;
+      box-sizing: border-box !important;
+      height: 100% !important;
+      min-height: 100% !important;
+      flex: 0 0 auto !important;
+      overflow: clip !important;
+    }
+
+    .thread-scroll-container > [data-aero-glass-layer] > * {
+      flex: 0 0 auto !important;
+      will-change: transform;
+    }
+
+    [data-aero-glass-layer]:not(#aero-viewport),
+      .thread-scroll-container[data-aero-glass-viewport]:not(#aero-viewport) {
+      mask-image: linear-gradient(to bottom,transparent var(--aero-transcript-header-top,0px), black
+          min(var(--aero-scrollbar-start,0px),calc(100% - 40px)),black calc(100% - 40px),rgb(0 0 0 / 88%)
+          calc(100% - 18px),rgb(0 0 0 / 58%) calc(100% - 8px),transparent 100%) !important;
+    }
+
+    [data-aero-stationary-glass]:not(#aero-native):not(#aero-double), [data-aero-stationary-glass]
+      :is([data-composer-body],[data-composer-utility-rail]):not(#aero-native):not(#aero-double) {
+      backdrop-filter: none !important;
+    }
+  `;
+}
+
+// Shared by DOM discovery and the generated styles. Do not require translated
+// button labels just to recognize the image preview.
+const imageDialog = '.codex-dialog:has([data-testid="image-preview-dismiss-area"])';
+const imageControls =
+  ':is(button,a):is([aria-label="Close image preview"],[aria-label="Download image"],' +
+  '[aria-label="Zoom in image"],[aria-label="Zoom out image"])';
+const tooltip =
+  ':is([data-slot="tooltip-content"],[data-radix-popper-content-wrapper] > ' +
+  '[data-side]:has([role="tooltip"]),[role="tooltip"][data-side],' +
+  '[role="tooltip"].relative:not(.sr-only)):not([data-aero-guide-coachmark],' +
+  '#aero-hover-tip-priority)';
+const questionSelector =
+  '[data-codex-composer-request-navigation],' +
+  '[data-question-for-user]:not(:has([data-codex-composer-request-navigation]))';
+const dotSelector = '.messaging-root.messaging-embedded:not([data-floating])';
+const coachmark =
+  ':is([role="tooltip"],[role="dialog"]):is([class*="accentTheme-"],' +
+  '.bg-coachmark.pointer-events-auto,:has(button[aria-label="Dismiss coachmark"]))';
+const settingsHeader = '.sticky.bg-surface[class*="after:from-surface"]';
+const threadViewport = '.thread-scroll-container';
+const dotViewport = '.messaging-root .messages-scroll';
+const messageViewports = threadViewport + ',' + dotViewport;
+
+// Keep the order of the sheets. Later overrides rely on the cascade.
+function opaqueMenuSelector() {
+  const picker = '[data-model-picker-view],[data-model-picker-power-slider]';
+  return ':is([role="menu"],[data-aero-sidebar-overflow],.bg-codex-application-menu)' +
+    ':not(' + picker + ',:has(' + picker + '))';
+}
+
+function styleSections() {
+  const desktop = ':root[data-codex-os="win32"][data-codex-window-type="electron"]';
+  // These selectors start at :root. Keep panel boundaries in the selector itself
+  // so the root and active Settings tab remain visible when matching descendants.
+  const glass = desktop + ':not(.electron-opaque)';
+  const settingsShell = ':is([data-settings-panel], main.bg-surface[data-aero-settings-shell])';
+  const sidebarToggle =
+    'button:not(#aero-sidebar-toggle-specificity):is([aria-label="Hide sidebar"],' +
+    '[aria-label="Show sidebar"], [aria-label="Toggle sidebar"])';
+  const toggleGroup = '[data-control-group]:has(> ' + sidebarToggle + '):not(:has(button ~ button))';
+  // Sidebar shortcuts can opt out of keyboard cycling. Style the outer
+  // interactive row once, including New Chat and Search.
+  const navRow = '[data-sidebar-cycle-item], [data-sidebar-destination]';
+  const shortcut = '.sidebar-item:where(button, a[href], [role="button"], [role="link"])';
+  const inactiveRow =
+    ':disabled, [aria-disabled="true"], [data-disabled]:not([data-disabled="false"]),' +
+    ' .cursor-grabbing, [data-sidebar-thread-drag-overlay], [data-sidebar-row-placeholder]';
+  const sidebarHover =
+    glass + ' .app-shell-left-panel :is(' + navRow + ', ' + shortcut + '):hover' +
+    ':not(' + inactiveRow + ', :where(' + navRow + ', ' + shortcut + ', ' + inactiveRow +
+    ') *, #aero-sidebar-hover-priority)';
+  const plainTooltip =
+    '[role="tooltip"]:not([hidden], [aria-hidden="true"], .sr-only, [style*="clip:"],' +
+    ' [data-aero-guide-coachmark], #aero-tooltip-role-priority)';
+
+  // The color picker owns its rounded border and focus ring. The hex text
+  // beside the swatch needs to stay transparent, even inside a dialog.
+  const fieldExclusions =
+    ':not([role="combobox"], :where(.rounded-full > span.rounded-full[aria-hidden="true"] + ' +
+    'input.bg-transparent.uppercase.tabular-nums))';
+  const dialogFields =
+    ':is(input:not([type]), input[type="text"], input[type="search"], input[type="url"], ' +
+    'input[type="email"], input[type="tel"], input[type="password"], ' +
+    'textarea)' + fieldExclusions;
+  const formDialog =
+    '.codex-dialog:is([role="dialog"], [role="alertdialog"]):not(.unified-search-dialog, ' +
+    '.command-menu-dialog)';
+  const settingsFields =
+    ':is(textarea, input:not([type]), input:is([type="text"], [type="search"], [type="url"], ' +
+    '[type="email"], [type="tel"], [type="password"], [type="number"]))' + fieldExclusions;
+  const selectedControl =
+    ':is([id^="application-menu-trigger-"], [data-control-group] button, ' +
+    'button[class*="controlSurface-"]):is(:active, [data-state="open"], [aria-expanded="true"], ' +
+    '[aria-pressed="true"], [data-viewer-selected]):not([class*="primary-"])';
+  const fileAction =
+    'header[data-testid="viewer-header"] [data-control-group] button:is([aria-label="Download"], ' +
+    '[aria-label="Share"])[class*="controlSurface-"]';
+  const borderlessControl =
+    ':is(header[data-testid="viewer-header"] [data-control-group], ' +
+    'header[data-testid="viewer-header"] button[class*="controlSurface-"], ' +
+    '[data-aero-file-control-menu], [data-pip-obstacle="quick-chat"] ' +
+    '[class*="floatingSurface-"].bg-surface-elevated-secondary, [data-pip-obstacle="quick-chat"] ' +
+    'button[aria-label^="Restore floating chat"], [data-pip-obstacle="quick-chat"] ' +
+    '[data-composer-navigation-target="add-context"], [data-aero-mini-add-menu])';
+  const messageContent =
+    '[data-app-shell-main-surface] :is([data-markdown-text-style], [data-client-defined-widget], ' +
+    '[data-thread-navigation-content="attachment"], [data-shared-answer-widget-shell])';
+  const excludeMedia =
+    ':not(img, picture, video, canvas, iframe, webview, [data-message-image], ' +
+    '[data-image-presentation], [data-markdown-image-grid], ' +
+    '[data-page-image-surface]):not([data-message-image] *, [data-image-presentation] *, ' +
+    '[data-markdown-image-grid] *, [data-page-image-surface] *)';
+  const imageAction =
+    ':is( button[aria-label="Close image preview"], :is(button, a)[aria-label="Download image"], ' +
+    'button[aria-label="Previous image"], button[aria-label="Next image"] )';
+  const zoomButton = 'button:is([aria-label="Zoom out image"], [aria-label="Zoom in image"])';
+  const petsTab = 'button:is([data-settings-panel-slug="pets"], [aria-label="Mini & Pets"])[aria-current="page"]';
+
+  // Capture unmodified app tokens once. Resolve the same mix in each
+  // region so that sidebar and conversation can have independent tints.
+  const borderNames = [
+    'accent-outline accent-outline-hover accent-soft-alt button-outline',
+    'caution-outline caution-outline-hover caution-surface danger-outline',
+    'danger-outline-hover danger-surface disabled discovery-outline',
+    'discovery-outline-hover discovery-surface info-outline info-outline-hover',
+    'info-surface overlay primary-outline primary-outline-hover',
+    'primary-soft-alt primary-surface secondary-outline secondary-outline-hover',
+    'secondary-soft-alt strong subtle success-outline',
+    'success-outline-hover success-surface tooltip tooltip-classic',
+    'warning-outline warning-outline-hover warning-surface',
+  ].join(' ').split(' ');
+  const borders = ['--color-border', ...borderNames.map((name) => '--color-border-' + name)];
+  const baseBorders = borders.map((name) => `--aero-base${name}: var(${name});`).join('\n        ');
+  const tintedBorders = borders.map((name) => {
+    const base = `var(--aero-base${name})`;
+    return `${name}: color-mix(in srgb,${base},rgb(from ${base} r g b / 0.5) var(--aero-border-ramp));`;
+  }).join('\n        ');
+
+  // The profile heatmap supplies --profile-usage-level-0 through -4.
+  const activityLevels = Array.from({ length: 5 }, (_, level) => `
+      ${glass}
+        [data-app-shell-main-surface] [data-profile-scroll]
+        [class*="cell-"][class*="--profile-usage-level-${level})"] {
+        --aero-activity-tone: var(--profile-usage-level-${level});
+      }
+      `).join('');
+  return [
+    ['adopted-frame', String.raw`
+      /* Use the app's frame as the one continuous tint behind the toolbar,
+         sidebar, gutter and rounded chat surface. No extra strip or overlay. */
+      ${glass} [data-app-shell-frame] {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass} [data-app-shell-frame][data-app-shell-page-surface="true"] {
+        background-color: var(--aero-chrome-fill) !important;
+      }
+
+      ${glass} [data-app-shell-frame]
+        :is(.app-shell-left-panel, [data-app-navigation-rail], [data-app-shell-main-surface],
+            [data-app-shell-surface-backing]) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass} [data-app-shell-frame][data-app-shell-page-surface="true"]
+        [data-app-shell-surface-backing] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas)
+            var(--aero-backing-tint), transparent) !important;
+      }
+
+      /* Ease the background to the edge during the first half of the
+         300 ms sidebar collapse. Opening and dragging still follow the
+         live panel width without a second transition. */
+      @media (prefers-reduced-motion: no-preference) {
+        ${glass} [data-app-shell-frame][data-app-shell-page-surface="true"][data-app-shell-sidebar-open="false"]
+          [data-app-shell-workspace] > [data-app-shell-surface-backing] {
+          transition: inset-inline-start 150ms cubic-bezier(0.34, 0, 0.16, 1);
+        }
+      }
+
+      /* If the chat is clearer than the chrome, a continuous base would
+         darken it. Fill outside the real rounded surface in the workspace
+         row. Clip the top and bottom so the title bar receives tint once. */
+      ${glass}[data-aero-exterior-tint] [data-app-shell-frame][data-app-shell-page-surface="true"] {
+        background-color: transparent !important;
+      }
+
+      ${glass}[data-aero-exterior-tint] [data-app-shell-frame][data-app-shell-page-surface="true"]
+        [data-app-shell-surface-backing]::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: 0 0 0 100vmax var(--aero-chrome-fill);
+        clip-path: inset(0 -100vmax);
+        pointer-events: none;
+      }
+
+      ${glass}[data-aero-exterior-tint] [data-app-shell-frame] > :has(> [role="menubar"]),
+        ${glass} [data-app-shell-frame]:not([data-app-shell-page-surface="true"])
+        > :has(> [role="menubar"]),
+        ${glass} [data-app-shell-frame]:not([data-app-shell-page-surface="true"])
+        :is(.app-shell-left-panel, [data-app-navigation-rail]:not(.app-shell-left-panel *)) {
+        background-color: var(--aero-chrome-fill) !important;
+        background-image: none !important;
+      }
+
+      ${glass}[data-aero-readability="semi"]
+        main.bg-surface[data-aero-settings-shell]:not([data-app-shell-page-surface="true"] *) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas)
+            var(--aero-chat-tint), transparent) !important;
+      }
+    `],
+
+    ['aero-standard-modal-focus', String.raw`
+      ${glass}:has([data-aero-glass-dialog]):not(:has([data-aero-share-overlay]))
+        [data-app-shell-frame]:not(:has([data-aero-glass-dialog])) {
+        filter: blur(4px) !important;
+      }
+
+      ${glass}
+        .codex-dialog-overlay:has(~ [data-aero-glass-dialog]) {
+        background-color: rgba(0, 0, 0, 0.08) !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-modal-text-fields', String.raw`
+      ${desktop} ${formDialog} ${dialogFields},
+        ${desktop} ${formDialog}
+        :is([data-slot="input-wrapper"], [data-input-wrapper], div.border):has(> ${dialogFields}) {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${desktop} ${formDialog} ${dialogFields} {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 25%, transparent)
+            !important;
+      }
+
+      ${desktop} ${formDialog} ${dialogFields}:focus-visible {
+        outline: light-dark(rgba(90, 95, 104, 0.24), rgba(190, 194, 202, 0.24)) solid 1px !important;
+        outline-offset: -1px !important;
+        box-shadow: none !important;
+      }
+    `],
+
+    ['aero-code-header', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] [data-code-block] >
+        [data-markdown-copy]:has([data-code-block-controls]),
+        ${glass}
+        [data-app-shell-main-surface] [data-code-block] > [class*="ActionBar-"] {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    `],
+
+    ['aero-composer-focus-fill', String.raw`
+      ${glass}
+        [data-codex-composer-root][data-composer-placement="home"]:has([data-composer-utility-rail]):focus-within {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 35%, transparent)
+            !important;
+      }
+    `],
+
+    ['aero-search-scrollbar', String.raw`
+      :root:has(.unified-search-dialog[data-state="open"]) [data-app-shell-main-surface]
+        .thread-scroll-container {
+        scrollbar-color: transparent transparent !important;
+      }
+
+      :root:has(.unified-search-dialog[data-state="open"]) [data-app-shell-main-surface]
+        .thread-scroll-container::-webkit-scrollbar-thumb {
+        background: transparent !important;
+      }
+    `],
+
+    ['aero-summary-no-slide', String.raw`
+      [data-slot="popover-content"] > div:has(> [data-pip-obstacle="thread-summary-panel-popover"]) {
+        transform: none !important;
+      }
+    `],
+
+    ['aero-summary-stable-fill', String.raw`
+      ${glass}
+        [data-slot="popover-content"] [data-pip-obstacle="thread-summary-panel-popover"]
+        [class~="group/summary-panel"] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        background-image: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-slot="popover-content"] [data-pip-obstacle="thread-summary-panel-popover"]
+        [class~="group/summary-panel"] .sticky,
+        ${glass}
+        [data-slot="popover-content"] [data-pip-obstacle="thread-summary-panel-popover"]
+        [class~="group/summary-panel"] .sticky::before {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    `],
+
+    ['aero-share-dialog-fill', String.raw`
+      ${glass}
+        [data-aero-share-overlay] ~ .codex-dialog[role="dialog"] {
+        background-color: color-mix(in srgb, var(--color-surface-elevated-secondary,
+            var(--color-surface, Canvas)) 80%, transparent) !important;
+      }
+    `],
+
+    ['aero-share-preview-opacity', String.raw`
+      ${glass}
+        [data-aero-share-overlay] ~ .codex-dialog[role="dialog"]
+        [role="img"][aria-label^="Preview of the"] {
+        opacity: 0.8 !important;
+      }
+    `],
+
+    ['aero-section-headers', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] [data-sticky][data-expand-search],
+        ${glass}
+        [data-app-shell-main-surface] [data-sticky][data-expand-search]::before {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    `],
+
+    ['aero-file-viewer-mini-composer', String.raw`
+      ${glass}
+        header[data-testid="viewer-header"] [data-control-group] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+      }
+
+      ${glass}
+        header[data-testid="viewer-header"] [data-control-group]::before {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-pip-obstacle="quick-chat"] [class*="floatingSurface-"].bg-surface-elevated-secondary {
+        --aero-mini-composer-fill: 25%;
+        background-color: color-mix(in srgb, var(--color-surface, Canvas)
+            var(--aero-mini-composer-fill), transparent) !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        :is([data-pip-obstacle="quick-chat"]:focus-within,
+        :root:has([data-right-panel-composer-overlay-content]:focus-within)
+        [data-pip-obstacle="quick-chat"]) [class*="floatingSurface-"].bg-surface-elevated-secondary {
+        --aero-mini-composer-fill: 35%;
+      }
+    `],
+
+    ['aero-file-control-states', String.raw`
+      ${glass}
+        button[class*="controlSurface-"]:not([class*="primary-"]),
+        ${glass}
+        [data-aero-file-control-menu] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        background-image: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass} ${selectedControl} {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        background-image: none !important;
+      }
+
+      ${glass} ${selectedControl}::before,
+        ${glass} ${selectedControl}::after,
+        ${glass}
+        [data-aero-file-control-menu]::before,
+        ${glass}
+        [data-aero-file-control-menu]::after {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    `],
+
+    ['aero-file-actions-single-layer', String.raw`
+      ${glass} ${fileAction},
+        ${glass} ${fileAction}:is(:active, [data-state="open"],
+        [aria-expanded="true"], [aria-pressed="true"], [data-viewer-selected]) {
+        background: transparent !important;
+        backdrop-filter: none !important;
+      }
+
+      ${glass} ${fileAction}:is(:hover, :active, [data-state="open"],
+        [aria-expanded="true"], [aria-pressed="true"]):enabled:not([aria-disabled="true"])::after {
+        background-color: color-mix(in srgb, currentcolor 8%, transparent 92%) !important;
+      }
+    `],
+
+    ['aero-borderless-controls-settings-toasts', String.raw`
+      ${glass} ${borderlessControl},
+        ${glass} ${borderlessControl}::before,
+        ${glass} ${borderlessControl}::after {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass} ${borderlessControl}:focus-visible {
+        outline-offset: 2px;
+        outline: color-mix(in srgb, currentcolor 22%, transparent 78%) solid 1px !important;
+      }
+
+      ${glass}
+        [data-pip-obstacle="quick-chat"]
+        [class*="floatingSurface-"].bg-surface-elevated-secondary:not(:has([data-right-panel-composer-overlay-content])) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas)
+            var(--aero-mini-composer-fill), transparent) !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}[data-aero-settings-view]
+        main.bg-surface,
+        ${glass}[data-aero-settings-view]
+        main :is(.electron\:bg-surface, .absolute.inset-0.bg-surface) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+    `],
+
+    ['aero-space-notifications', String.raw`
+      ${glass}
+        [data-aero-space-notifications] {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 45%,transparent) !important;
+        background-image: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-aero-space-notifications][data-aero-glass-menu] {
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        [data-aero-space-notifications][data-aero-glass-menu][role="dialog"][data-state="open"] {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 45%,transparent) !important;
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-create-space-modal', String.raw`
+      ${glass}
+        [data-aero-create-space] {
+        --aero-space-modal-fill: color-mix(in srgb, var(--color-surface, Canvas) 60%, transparent);
+        background: var(--aero-space-modal-fill) padding-box !important;
+        border: 1px solid var(--aero-space-modal-fill) !important;
+      }
+
+      ${glass}
+        [data-app-shell-frame][data-aero-create-space-frame] {
+        filter: blur(4px) !important;
+      }
+
+      ${glass}
+        [data-aero-create-space-backdrop] {
+        background: rgba(0, 0, 0, 0.08) !important;
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        [data-aero-create-space] [class*="Container-"]:has(> :is(input:not([type]), input[type="text"])) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 25%, transparent)
+            !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-aero-create-space] :is(input:not([type]), input[type="text"]) {
+        border-color: transparent !important;
+        outline: none !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-aero-create-space] [class*="Container-"]:has(> :is(input:not([type]),
+        input[type="text"]):focus-visible) {
+        outline-offset: -1px;
+        outline: light-dark(rgba(90, 95, 104, 0.48), rgba(190, 194, 202, 0.48)) solid 1px !important;
+      }
+
+      ${glass}
+        [data-aero-create-space][data-aero-create-space-blur][data-aero-glass-menu][role="dialog"] {
+        background: var(--aero-space-modal-fill) padding-box !important;
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-create-space-invites', String.raw`
+      ${glass}
+        [data-aero-create-space] .bg-primary-soft:has(input[placeholder="Add emails"]) {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 25%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-aero-create-space]
+        .bg-primary-soft:has(input[placeholder="Add emails"]):has(input[placeholder="Add emails"]:focus-visible) {
+        outline-offset: -1px;
+        outline: light-dark(rgba(90, 95, 104, 0.48), rgba(190, 194, 202, 0.48)) solid 1px !important;
+      }
+    `],
+
+    ['aero-readability-preview', String.raw`
+      ${glass}
+        .bg-background-mode-toggle-track {
+        background-color: color-mix(in srgb,var(--color-background-mode-toggle-track,
+            var(--color-surface,Canvas)) 40%,transparent) !important;
+      }
+
+      ${glass}
+        .unified-search-dialog[role="dialog"] [cmdk-root][role="presentation"][data-aero-glass-menu] {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 50%,transparent) !important;
+      }
+
+      ${glass}
+        .codex-dialog-overlay:has(~ .unified-search-dialog[data-state="open"]) {
+        background-color: rgba(0, 0, 0, 0.04) !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+      }
+
+      ${glass}[data-aero-readability="semi"]
+        [data-app-shell-main-surface] [data-code-block] {
+        background-color: color-mix(in srgb,var(--color-surface-elevated-secondary,
+            var(--color-surface,Canvas)) 85%,transparent) !important;
+      }
+
+      ${glass}[data-aero-readability="semi"]
+        [data-app-shell-main-surface] [data-code-block] :is(header, [data-code-block-header]) {
+        background-color: transparent !important;
+      }
+
+      ${glass}[data-aero-readability="semi"]
+        :is([data-document-preview-frame], [data-page-preview-content], [data-markdown-preview-content]) {
+        background-color: var(--color-surface,Canvas) !important;
+      }
+
+      ${glass}
+        [data-aero-mode-switch] > [class*="indicator-"] {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 8%,transparent) !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-shared-border-ramp', String.raw`
+      :root[data-windhawk-untinted-aero] {
+        /* Menus live outside the frame. Resolve the sidebar color once for both trees.
+           The custom slider overrides the preset percentage on the root element. */
+        --aero-chrome-fill: color-mix(in srgb, var(--color-surface, Canvas)
+            var(--aero-chrome-tint), transparent);
+        --aero-border-ramp: clamp(0%,calc((var(--aero-chat-tint, 0%) - 70%) / 0.3),100%);
+        ${baseBorders}
+      }
+
+      :root[data-windhawk-untinted-aero] body {
+        ${tintedBorders}
+      }
+
+      :root[data-windhawk-untinted-aero] [data-aero-mode-switch] > [class*="indicator-"]:not(#aero-pill-priority) {
+        border-color: rgb(from var(--color-border-mode-toggle-selected) r g b /
+            calc(var(--aero-border-ramp) * 0.25)) !important;
+      }
+
+      :root[data-windhawk-untinted-aero] :is(.app-shell-left-panel,[data-app-navigation-rail]) {
+        --aero-border-ramp: clamp(0%,calc((var(--aero-chrome-tint) - 70%) / 0.3),100%);
+        ${tintedBorders}
+      }
+
+      :root[data-windhawk-untinted-aero] [data-composer-body]:not(#aero-composer-edge),
+        :root[data-windhawk-untinted-aero]
+        [class*="PendingHomeComposer-"]:not(:has([data-composer-body])):not(#aero-composer-edge) {
+        box-shadow: inset 0 0 0 1px rgb(from color-mix(in srgb,currentColor 42%,var(--color-surface,
+            Canvas)) r g b / calc(var(--aero-border-ramp) * 0.5)) !important;
+      }
+
+      @media (min-width:40rem) {
+        :root[data-windhawk-untinted-aero]
+          [data-composer-surface-variant]:has([data-responsive-home-utility-bar]
+          [data-chatgpt-project-picker]):not(#aero-composer-edge) {
+          box-shadow: inset 0 0 0 1px rgb(from color-mix(in srgb,currentColor 42%,
+              var(--color-surface,Canvas)) r g b / calc(var(--aero-border-ramp) * 0.5)) !important;
+        }
+
+        :root[data-windhawk-untinted-aero]
+          [data-composer-surface-variant]:has([data-responsive-home-utility-bar]
+          [data-chatgpt-project-picker]):not(#aero-composer-edge) [data-composer-body] {
+          box-shadow: none !important;
+        }
+      }
+    `],
+
+    ['aero-outer-track-border', String.raw`
+      [data-aero-mode-switch] > .bg-background-mode-toggle-track {
+        --aero-track-border-alpha: clamp(0%, calc((var(--aero-chat-tint, 0%) - 70%) / 0.3),100%);
+        border: 1px solid rgb(from color-mix(in srgb,currentColor 42%,var(--color-surface,Canvas)) r
+            g b / var(--aero-track-border-alpha)) !important;
+      }
+    `],
+
+    ['aero-mode-slider-track-blur', String.raw`
+      :root[data-windhawk-untinted-aero]:not(.electron-opaque) [data-aero-mode-track-blur] {
+        filter: url("#aero-mode-track-under-selection") !important;
+      }
+    `],
+
+    ['aero-plugin-install-cards', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] .rounded-xl.bg-surface:has(> [data-plugin-impression-id]) {
+        --aero-plugin-card-fill: 50%;
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) var(--aero-plugin-card-fill),
+            transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}[data-aero-readability="semi"]
+        [data-app-shell-main-surface] .rounded-xl.bg-surface:has(> [data-plugin-impression-id]) {
+        --aero-plugin-card-fill: 85%;
+      }
+    `],
+
+    ['aero-sidebar-toggle-fill', String.raw`
+      ${glass} ${toggleGroup},
+        ${glass} ${toggleGroup}::before,
+        ${glass} ${toggleGroup}::after,
+        ${glass} ${sidebarToggle},
+        ${glass} ${sidebarToggle}::before,
+        ${glass} ${sidebarToggle}::after {
+        background-color: transparent !important;
+        background-image: none !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        button:not(#aero-sidebar-toggle-specificity):is([aria-label="Hide sidebar"],
+        [aria-label="Show sidebar"],
+        [aria-label="Toggle sidebar"]):enabled:hover:not([aria-disabled="true"]) {
+        background-color: color-mix(in srgb, currentcolor 8%, transparent 92%) !important;
+      }
+
+      ${glass}
+        button:not(#aero-sidebar-toggle-specificity):is([aria-label="Hide sidebar"],
+        [aria-label="Show sidebar"],
+        [aria-label="Toggle sidebar"]):enabled:active:not([aria-disabled="true"]) {
+        background-color: color-mix(in srgb, currentcolor 14%, transparent 86%) !important;
+      }
+
+      ${glass} ${sidebarToggle}:focus-visible {
+        outline-offset: 1px;
+        outline: color-mix(in srgb, currentcolor 35%, transparent 65%) solid 1px !important;
+      }
+    `],
+
+    ['aero-chat-notice-borderless', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] [data-thread-scroll-footer] aside.bg-surface {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+    `],
+
+    ['aero-chat-card-composer-outlines', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] :is(.group.isolate.rounded-2xl.ring-border:has(> .grid >
+        button.row-start-1), [data-codex-composer-root], [data-composer-body],
+        [data-composer-surface-variant], [class*="ComposerModeSurface-"]),
+        ${glass}
+        [data-app-shell-main-surface] :is(.group.isolate.rounded-2xl.ring-border:has(> .grid >
+        button.row-start-1), [data-codex-composer-root], [data-composer-body],
+        [data-composer-surface-variant], [class*="ComposerModeSurface-"])::before,
+        ${glass}
+        [data-app-shell-main-surface] :is(.group.isolate.rounded-2xl.ring-border:has(> .grid >
+        button.row-start-1), [data-codex-composer-root], [data-composer-body],
+        [data-composer-surface-variant], [class*="ComposerModeSurface-"])::after {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        .group.isolate.rounded-2xl.ring-border:has(> .grid > .row-start-1),
+        ${glass}
+        .group.isolate.rounded-2xl.ring-border:has(> .grid > .row-start-1)::before,
+        ${glass}
+        .group.isolate.rounded-2xl.ring-border:has(> .grid > .row-start-1)::after {
+        box-shadow: none !important;
+        border-color: transparent !important;
+      }
+    `],
+
+    ['aero-sidebar-overflow', String.raw`
+      ${glass}
+        .app-shell-left-panel :is(button, a, [role="button"]):is(:active, [data-state="open"],
+        [aria-expanded="true"], :focus:not(:focus-visible)),
+        ${glass}
+        .app-shell-left-panel :is(button, a, [role="button"]):is(:active, [data-state="open"],
+        [aria-expanded="true"], :focus:not(:focus-visible))::before,
+        ${glass}
+        .app-shell-left-panel :is(button, a, [role="button"]):is(:active, [data-state="open"],
+        [aria-expanded="true"], :focus:not(:focus-visible))::after,
+        ${glass}
+        [data-aero-sidebar-menu] {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        .app-shell-left-panel :is(button, a, [role="button"]):is(:active, [data-state="open"],
+        [aria-expanded="true"], :focus:not(:focus-visible)):not(:focus-visible) {
+        outline: none !important;
+      }
+
+      ${glass}
+        [data-aero-sidebar-overflow][data-aero-glass-menu][role][data-state="open"] {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-borderless-popovers', String.raw`
+      ${glass}
+        :is([data-aero-glass-menu]:not([data-aero-glass-dialog], .codex-dialog, [cmdk-root]),
+        [data-aero-file-control-menu], [data-aero-mini-add-menu], [data-aero-sidebar-menu]),
+        ${glass}
+        :is([data-aero-glass-menu]:not([data-aero-glass-dialog], .codex-dialog, [cmdk-root]),
+        [data-aero-file-control-menu], [data-aero-mini-add-menu], [data-aero-sidebar-menu])::before,
+        ${glass}
+        :is([data-aero-glass-menu]:not([data-aero-glass-dialog], .codex-dialog, [cmdk-root]),
+        [data-aero-file-control-menu], [data-aero-mini-add-menu], [data-aero-sidebar-menu])::after {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+    `],
+
+    ['aero-browser-extension-banner', String.raw`
+      ${glass}
+        .bg-surface.border:has(button[aria-label="Dismiss browser extension installation banner"]) {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-shared-settings-shell', String.raw`
+      ${glass}
+        [data-settings-panel] :is([class~="electron:bg-surface"], .absolute.inset-0.bg-surface),
+        ${glass}
+        main.bg-surface[data-aero-settings-shell],
+        ${glass}
+        main.bg-surface[data-aero-settings-shell] :is([class~="electron:bg-surface"],
+        .absolute.inset-0.bg-surface) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+    `],
+
+    ['aero-search-apps-glass', String.raw`
+      ${glass}
+        .bg-page-search:has(> input:not([type="hidden"])) {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-settings-glass-controls', String.raw`
+      ${glass} ${settingsShell}
+        :is(aside.bg-surface.border, [role="alert"].bg-surface.border, [role="status"].bg-surface.border,
+        button.bg-background-neutral-soft-alpha[aria-haspopup],
+        [role="combobox"].bg-background-neutral-soft-alpha, select, [role="tablist"][class*="bg-surface"]
+        [role="tab"][aria-selected="true"]) {
+        background-color: color-mix(in srgb,var(--aero-settings-glass-tone,var(--color-surface,
+            Canvas)) var(--aero-settings-info-opacity,35%),transparent) !important;
+        background-image: none !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass} ${settingsShell}
+        aside.bg-surface.border:has(> [class~="bg-background-caution-solid/15"]) {
+        --aero-settings-glass-tone: var(--color-background-caution-solid,#d89026);
+      }
+
+      ${glass} ${settingsShell} aside.bg-surface.border >
+        [class~="bg-background-caution-solid/15"] {
+        background-color: transparent !important;
+      }
+
+      ${glass} ${settingsShell}
+        [role="tablist"][class*="bg-surface"] [role="tab"][aria-selected="true"] {
+        --aero-settings-glass-tone: currentColor;
+      }
+
+      ${glass} ${settingsShell}
+        :is(aside.bg-surface.border, [role="alert"].bg-surface.border, [role="status"].bg-surface.border,
+        button.bg-background-neutral-soft-alpha[aria-haspopup],
+        [role="combobox"].bg-background-neutral-soft-alpha, select, [role="tablist"][class*="bg-surface"]
+        [role="tab"][aria-selected="true"]):focus-visible {
+        outline-offset: 1px;
+        outline: color-mix(in srgb, currentcolor 32%, transparent 68%) solid 1px !important;
+      }
+    `],
+
+    ['aero-settings-text-fields', String.raw`
+      ${glass} ${settingsShell} ${settingsFields},
+        ${glass} ${settingsShell}
+        :is([data-slot="input-wrapper"], [data-input-wrapper], [class*="Container-"].border,
+        .bg-page-search):has(> ${settingsFields}) {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 35%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        outline: none !important;
+      }
+
+      ${glass} ${settingsShell} ${settingsFields}:focus,
+        ${glass} ${settingsShell}
+        :is([data-slot="input-wrapper"], [data-input-wrapper], [class*="Container-"].border,
+        .bg-page-search):has(> ${settingsFields}):focus-within {
+        outline-offset: -1px;
+        outline: light-dark(rgba(90, 95, 104, 0.48), rgba(190, 194, 202, 0.48)) solid 1px !important;
+      }
+
+      ${glass} ${settingsShell}
+        :is([data-slot="input-wrapper"], [data-input-wrapper], [class*="Container-"].border,
+        .bg-page-search):has(> ${settingsFields}) > ${settingsFields} {
+        background-color: transparent !important;
+        outline: none !important;
+      }
+    `],
+
+    ['aero-settings-glass-fill', String.raw`
+      ${glass} ${settingsShell} .bg-page-search:has(>
+        input), ${glass}
+        [data-aero-settings-popup][data-aero-glass-menu][role="menu"][data-state="open"] {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 35%,transparent) !important;
+      }
+    `],
+
+    ['aero-settings-info-fill', String.raw`
+      @property --aero-settings-info-opacity {
+        syntax: "<percentage>";
+        inherits: false;
+        initial-value: 35%;
+      }
+
+      ${glass} ${settingsShell}
+        :is(aside.bg-surface.border, [role="alert"].bg-surface.border, [role="status"].bg-surface.border) {
+        --aero-settings-info-opacity: 50%;
+      }
+    `],
+
+    ['aero-settings-headers-mini-writing', String.raw`
+      ${glass}
+        [data-settings-panel] ${settingsHeader},
+        ${glass}
+        [data-settings-panel] ${settingsHeader}::before,
+        ${glass}
+        [data-settings-panel] ${settingsHeader}::after {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-settings-panel] ${settingsHeader} :is(button,
+        .border-primary-outline:has(> input)),
+        ${glass}:has(${petsTab})
+        [data-settings-panel] :is(button:not([role="switch"], :has(> .rounded-2xl.bg-surface.border)),
+        .rounded-2xl.bg-surface.border, [data-avatar-overlay-material]) {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] ${settingsHeader} button.bg-primary-solid {
+        color: var(--color-text,CanvasText) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] ${settingsHeader}
+        .border-primary-outline:has(> input) > input {
+        background: transparent !important;
+        outline: none !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-settings-panel] ${settingsHeader}
+        .border-primary-outline:has(> input:focus) {
+        outline-offset: -1px;
+        outline: light-dark(rgba(90, 95, 104, 0.48), rgba(190, 194, 202, 0.48)) solid 1px !important;
+      }
+
+      ${glass}:has(${petsTab})
+        [data-settings-panel] .rounded-2xl.bg-surface.border-strong {
+        background-color: color-mix(in srgb,var(--color-accent,Canvas) 20%,transparent) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] ${settingsHeader} button:enabled:hover,
+        ${glass}:has(${petsTab})
+        [data-settings-panel] button:enabled:hover:not([role="switch"], :has(>
+        .rounded-2xl.bg-surface.border)) {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 28%,transparent) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] :is([data-settings-search-entry="git-commit-instructions"],
+        [data-settings-search-entry="git-pull-request-instructions"]) > section > :first-child {
+        border-bottom-color: transparent !important;
+      }
+
+      ${glass}
+        [data-settings-panel] fieldset > section >
+        :first-child:has([data-settings-search-entry="pets-create-mini"]) {
+        border-bottom-color: transparent !important;
+      }
+    `],
+
+    ['aero-plan-limits-glass', String.raw`
+      ${glass}
+        [data-aero-plan-limits] > :first-child {
+        border-bottom-color: transparent !important;
+      }
+
+      ${glass}
+        [data-aero-plan-limits] > :nth-child(2) > .rounded-2xl.ring-inset {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 50%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-settings-usage-resets-toggles', String.raw`
+      ${glass}
+        [data-settings-panel] .rounded-2xl.ring-inset.ring-border-subtle,
+        ${glass}
+        [data-settings-panel] section:has(> [data-settings-search-entry="usage-limit-resets"])
+        [role="tabpanel"] {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 50%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] [role="tablist"].flex.min-w-0.items-center > :has(> [role="tab"]) >
+        [role="tab"],
+        ${glass}
+        [data-settings-panel] section:has(> [data-settings-search-entry="usage-limit-resets"])
+        [role="tabpanel"] button.bg-text\/5 {
+        background: color-mix(in srgb,var(--aero-settings-track-tone,var(--color-surface,Canvas))
+            35%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] [role="tablist"].flex.min-w-0.items-center
+        [role="tab"][aria-selected="true"] {
+        --aero-settings-track-tone: var(--color-accent,currentColor);
+      }
+    `],
+
+    ['aero-settings-switches', String.raw`
+      ${glass}
+        [data-settings-panel] [role="switch"] > span:first-child {
+        background: color-mix(in srgb,var(--aero-settings-track-tone,var(--color-surface,Canvas))
+            35%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+        --aero-settings-track-tone: var(--color-text,CanvasText);
+      }
+
+      ${glass}
+        [data-settings-panel] [role="switch"] > span:first-child > span {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-settings-panel] [role="switch"][aria-checked] > span:first-child {
+        background-color: color(from currentcolor srgb r g b / 0.55) !important;
+        background-image: none !important;
+        border-color: transparent !important;
+      }
+
+      ${glass}
+        [data-settings-panel] [role="switch"][aria-checked="true"] > span:first-child {
+        --aero-settings-track-tone: var(--color-accent,#3a83f7);
+        background-color: color-mix(in srgb,var(--color-accent,#3a83f7) 55%,transparent) !important;
+      }
+    `],
+
+    ['aero-full-reset-clear', String.raw`
+      ${glass}
+        [data-settings-panel] section:has(> [data-settings-search-entry="usage-limit-resets"])
+        [role="tabpanel"][aria-labelledby$="-available-tab"] {
+        background: transparent !important;
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-settings-clear-tablists', String.raw`
+      ${glass} ${settingsShell} [role="tablist"] {
+        background: transparent !important;
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+        border-color: transparent !important;
+      }
+    `],
+
+    ['aero-settings-content-fade', String.raw`
+      ${glass}
+        [data-settings-panel] [data-aero-settings-fade] {
+        mask-image: linear-gradient(to bottom, transparent var(--aero-settings-fade-start), black
+            var(--aero-settings-fade-end)) !important;
+        mask-repeat: no-repeat !important;
+      }
+    `],
+
+    ['aero-illustrated-modal-fill', String.raw`
+      ${glass}
+        [data-aero-illustrated-modal]:not(#aero-illustrated-modal-style-anchor) {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 80%,transparent) !important;
+      }
+    `],
+
+    ['aero-ui-font-preview', String.raw`
+      ${desktop}[data-aero-ui-font="openai"]
+        [data-aero-ui-font-text],
+        ${desktop}[data-aero-ui-font="openai"]
+        [data-aero-ui-font-toggle],
+        ${desktop}[data-aero-ui-font="openai"]
+        [data-aero-ui-font-placeholder]::placeholder {
+        font-family: var(--font-openai-sans,"OpenAI Sans","Segoe UI",sans-serif) !important;
+      }
+
+      [data-aero-ui-font-toggle] {
+        app-region: no-drag;
+        margin-inline-start: auto;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: color-mix(in srgb, currentcolor 8%, transparent 92%);
+        white-space: nowrap;
+      }
+
+      [data-aero-ui-font-toggle]:focus-visible {
+        outline: currentcolor solid 1px;
+      }
+    `],
+
+    ['aero-semi-dialog-fill', String.raw`
+      ${glass}[data-aero-readability="semi"]
+        [data-aero-glass-dialog]:not(#aero-semi-dialog-priority) {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 80%,transparent) !important;
+      }
+
+      ${glass}[data-aero-readability="semi"]
+        [data-aero-create-space] {
+        --aero-space-modal-fill: color-mix(in srgb,var(--color-surface,Canvas) 80%,transparent);
+      }
+    `],
+
+    ['aero-large-heading-font', String.raw`
+      ${desktop} :is(h1.font-openai-sans,
+        [data-settings-panel] h1, [data-app-shell-main-surface] h1, [data-app-shell-main-surface] :is(h2,
+        [role="heading"]):is(.heading-lg, .heading-xl, .text-heading-lg, .text-heading-xl),
+        [class*="GreetingRegion-"] :is(h1, h2, [role="heading"]), [role="dialog"] :is(.heading-dialog,
+        h1.heading-lg, h2.heading-lg)):not(:is([data-markdown-text-style], [data-markdown-content],
+        [data-message-author-role], [class*="transcriptContent-"], [data-document-preview-frame],
+        [data-page-preview-content], [data-file-viewer-content], [data-code-block], [contenteditable]) *) {
+        font-weight: 700 !important;
+      }
+    `],
+
+    ['aero-sidebar-heading-font', String.raw`
+      ${desktop} .app-shell-left-panel [data-app-action-sidebar-section-toggle] > span {
+        font-weight: 700 !important;
+      }
+    `],
+
+    ['aero-dark-semi-dialog-fill', String.raw`
+      ${desktop}[data-theme="dark"]:not(.electron-opaque)[data-aero-readability="semi"]
+        [data-aero-glass-dialog]:not([data-aero-illustrated-modal], #aero-semi-dialog-priority) {
+        background-color: color-mix(in srgb,var(--color-surface,Canvas) 40%,transparent) !important;
+      }
+
+      ${desktop}[data-theme="dark"]:not(.electron-opaque)[data-aero-readability="semi"]
+        [data-aero-create-space] {
+        --aero-space-modal-fill: color-mix(in srgb,var(--color-surface,Canvas) 40%,transparent);
+      }
+    `],
+
+    ['aero-composer-rounded-focus', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] [data-codex-composer-root] [data-composer-body] {
+        border-radius: max(var(--composer-surface-border-radius,0px),var(--composer-radius,22px))
+            !important;
+        background-clip: padding-box !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-codex-composer-root][data-composer-placement="home"]
+        [data-composer-surface-variant] > [data-composer-body] {
+        border-radius: var(--composer-border-radius,22px) !important;
+        background-clip: padding-box !important;
+      }
+    `],
+
+    ['aero-floating-work-limit', String.raw`
+      ${glass}
+        [data-aero-floating-work-limit]:not(#aero-floating-work-limit-priority) {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-aero-floating-work-limit]:not(#aero-floating-work-limit-priority)::before,
+        ${glass}
+        [data-aero-floating-work-limit]:not(#aero-floating-work-limit-priority)::after {
+        background: none !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+    `],
+
+    ['aero-profile-page-backing', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] .bg-surface:has(> [data-profile-scroll]) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      /* Profile can retain the previous Settings inset after the sidebar
+         closes. Use the shell's own zero-gutter state for the backing only. */
+      ${glass} [data-app-shell-frame][data-app-shell-compact-page-gutter="false"]
+        [data-app-shell-workspace]:has([data-profile-scroll]) > [data-app-shell-surface-backing] {
+        inset-inline-start: 0 !important;
+      }
+    `],
+
+    ['aero-showcase-glass', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] [class~="group/showcase"] [class*="showcaseEmptyState-"],
+        ${glass}
+        [data-app-shell-main-surface] [data-aero-profile-toolbar] {
+        background: transparent !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-aero-profile-toolbar] {
+        border-bottom-color: transparent !important;
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-profile-scroll] [data-aero-profile-fade] {
+        mask-image: linear-gradient(to bottom,transparent var(--aero-profile-fade-start),black
+            min(var(--aero-profile-fade-end),calc(var(--aero-profile-fade-start) + 48px))) !important;
+        mask-repeat: no-repeat !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-profile-scroll]
+        [class*="grid-flow-col"]:has([class*="cell-"][class*="--profile-usage-level-"]) {
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-profile-scroll]
+        [class*="cell-"][class*="--profile-usage-level-"]:not(#aero-profile-activity-priority) {
+        background-color: color(from var(--aero-activity-tone,var(--color-surface,Canvas)) srgb r g b
+            / .6) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${activityLevels}
+    `],
+
+    ['aero-guide-callout-glass', String.raw`
+      ${glass} ${coachmark}:not(#aero-guide-callout-priority) {
+        --aero-coachmark-glass: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent);
+        background: var(--aero-coachmark-glass) !important;
+        color: var(--color-text,CanvasText) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass} ${coachmark}:not(#aero-guide-callout-priority)[data-aero-glass-menu] {
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        :is(${coachmark},
+        div.pointer-events-none:has(> :is([role="tooltip"], [role="dialog"]):is([class*="accentTheme-"],
+        .bg-coachmark.pointer-events-auto))) svg:is([fill="var(--color-background-coachmark)"],
+        [fill="var(--color-surface-elevated-secondary)"]) {
+        fill: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+      }
+    `],
+
+    ['aero-hover-tooltip-glass', String.raw`
+      ${glass} ${tooltip},
+      ${glass} ${plainTooltip} {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        color: var(--color-text,CanvasText) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass} ${tooltip}[data-aero-glass-menu],
+      ${glass} ${plainTooltip}[data-aero-glass-menu] {
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        :is(${tooltip}, div.pointer-events-none:has(> :is([data-slot="tooltip-content"],
+        [role="tooltip"][data-side],
+        [role="tooltip"].relative:not(.sr-only)):not([data-aero-guide-coachmark],
+        #aero-hover-tip-priority))) :is(svg[fill="var(--color-background-coachmark)"],
+        svg[fill="var(--color-surface-elevated-secondary)"], [data-popper-arrow] svg) {
+        fill: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        filter: none !important;
+      }
+    `],
+
+    ['aero-sidebar-row-hover-glass', String.raw`
+      ${sidebarHover} {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${sidebarHover}::before,
+      ${sidebarHover}::after {
+        background: none !important;
+        box-shadow: none !important;
+      }
+    `],
+
+    ['aero-sidebar-preview-glass', String.raw`
+      ${glass}
+        [data-anchor-positioning][data-placement][class*="surface-"][class*="card-"]:not(#aero-anchor-card-glass-priority) {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-recents-status-badges', String.raw`
+      ${glass} .app-shell-left-panel
+        .rounded-full[class~="bg-chart-green/20"].text-chart-green {
+        background-color: color(from color-mix(in srgb,color(from var(--color-surface,Canvas) srgb r
+            g b / 1) 80%,color(from var(--color-chart-green,currentColor) srgb r g b / 1) 20%) srgb r g b
+            / .8) !important;
+        color: var(--color-text,CanvasText) !important;
+      }
+    `],
+
+    ['aero-disable-recents-hover-preview', String.raw`
+      ${desktop} .app-shell-left-panel
+        [data-app-action-sidebar-thread-row] ~ [class*="anchorHost-"]:has(>
+        [data-anchor-positioning][data-placement][class*="surface-"][class*="card-"]) {
+        display: none !important;
+      }
+    `],
+
+    ['aero-profile-sidebar-peek-glass', String.raw`
+      ${glass}
+        [data-app-shell-frame]:has([data-profile-scroll])
+        [data-slate-sidebar-content][class*="--app-shell-sidebar-popover-background"] {
+        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-profile-peek-proxy-style', String.raw`
+      ${glass}
+        [data-aero-profile-peek-anchor]:not(#aero-peek-native-priority) {
+        anchor-name: --aero-profile-peek-panel;
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        [data-aero-profile-peek-proxy] {
+        position: fixed;
+        position-anchor: --aero-profile-peek-panel;
+        left: anchor(left,var(--aero-peek-x));
+        top: anchor(top,var(--aero-peek-y));
+        width: anchor-size(width,var(--aero-peek-w));
+        height: anchor-size(height,var(--aero-peek-h));
+        pointer-events: none;
+        z-index: 39;
+        backdrop-filter: blur(10px);
+        background: transparent;
+        border-radius: var(--aero-peek-radius,12px);
+      }
+    `],
+
+    ['aero-profile-peek-direct-blur', String.raw`
+      ${glass}
+        [data-profile-scroll] > [data-aero-profile-peek-underlay] {
+        filter: url("#aero-profile-peek-local-filter") !important;
+      }
+
+      ${glass}
+        [data-aero-profile-peek-proxy][data-aero-profile-peek-direct] {
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-profile-peek-semi-solid', String.raw`
+      ${glass}[data-aero-readability="semi"]
+        [data-app-shell-frame]:has([data-profile-scroll])
+        [data-slate-sidebar-content][class*="--app-shell-sidebar-popover-background"] {
+        background: color(from var(--color-surface,Canvas) srgb r g b / 1) !important;
+        backdrop-filter: none !important;
+      }
+
+      :root[data-aero-readability="semi"] [data-aero-profile-peek-proxy] {
+        display: none !important;
+      }
+
+      :root[data-aero-readability="semi"] [data-profile-scroll] >
+        [data-aero-profile-peek-underlay]:not(#aero-semi-profile-peek-priority) {
+        filter: none !important;
+      }
+    `],
+
+    ['aero-home-heading-font', String.raw`
+      ${desktop} [data-app-shell-main-surface]
+        [class*="GreetingRegion-"] :is(h1, h2, [role="heading"],
+        [class*="heading-"]):not([data-markdown-text-style] *) {
+        font-weight: 700 !important;
+      }
+    `],
+
+    ['adopted-1', String.raw`
+      ${glass}
+        [data-app-shell-main-surface] {
+        --app-shell-content-fade: none !important;
+        --thread-header-fade: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] :is([data-thread-footer-background], [data-thread-scroll-footer])
+        :is([class*="fade-"], [class*="surface-"], [class*="combined-"]),
+        ${glass}
+        [data-app-shell-main-surface] :is([class*="clearance-"], [data-thread-footer-background],
+        [data-thread-scroll-footer]) > [class*="fade-"] {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] .thread-scroll-container > [data-aero-fallback-mask] {
+        mask-image: var(--aero-transcript-mask, none) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-composer-body] {
+        background-color: color-mix(in srgb, var(--composer-layout-surface-background,
+            var(--color-background-composer-primary, Canvas)) 25%, transparent) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-user-message-bubble] {
+        background-color: rgba(51, 140, 250, 0.2) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface]
+        [class*="footer-"][class*="shiftWithTranscript-"]:has([data-composer-body]) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface]
+        [class*="footer-"][class*="shiftWithTranscript-"]:has([data-composer-body])::before,
+        ${glass}
+        [data-app-shell-main-surface]
+        [class*="footer-"][class*="shiftWithTranscript-"]:has([data-composer-body])::after {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-composer-surface-variant]:has([data-composer-body]) {
+        background-color: transparent !important;
+      }
+
+      ${glass}
+        [data-sidebar-navigation-root] section[class~="bg-surface/80"] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-thread-scroll-footer] aside.bg-surface {
+        background-color: light-dark(rgba(255, 255, 255, 0.2), rgba(18, 18, 18, 0.2)) !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-aero-glass-menu]:not([cmdk-root], [data-aero-glass-dialog]) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        background-image: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-codex-composer-root][data-composer-placement="home"]:has([data-composer-utility-rail]) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 25%, transparent);
+        border-radius: 22px;
+      }
+
+      ${glass}
+        [data-codex-composer-root][data-composer-placement="home"]:has([data-composer-utility-rail])
+        :is([data-composer-body], [data-composer-utility-rail]) {
+        background-color: transparent !important;
+        background-image: none !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        .unified-search-dialog [cmdk-root][role="presentation"][data-aero-glass-menu] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 28%, transparent)
+            !important;
+      }
+
+      ${glass}
+        [data-slot="popover-content"] [class~="group/summary-panel"][data-aero-glass-menu] .sticky,
+        ${glass}
+        [data-slot="popover-content"] [class~="group/summary-panel"][data-aero-glass-menu]
+        .sticky::before {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [class~="group/realtime-voice-thread"] .absolute.inset-0.z-30.bg-surface:has(> .text-center h2) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] :is([data-composer-surface-variant], [data-composer-body],
+        [data-composer-rail], [data-thread-scroll-footer] aside.bg-surface, [data-user-message-bubble],
+        :is(article, aside, section, div, pre):is(.rounded-xl, .rounded-2xl, .rounded-3xl):is(.border,
+        .ring-border, [class*="ring-border"])) {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-codex-composer-root][data-composer-placement="home"]:has([data-composer-utility-rail]),
+        ${glass}
+        [data-app-shell-main-surface] [data-composer-rail]::after {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-composer-surface-variant] > [data-composer-body] {
+        border-radius: inherit !important;
+      }
+
+      ${glass}
+        [data-aero-composer-menu] {
+        border-color: transparent !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] button[class~="group/scroll-to-bottom"] > .rounded-full.bg-surface {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        border: 0px !important;
+        background-clip: border-box !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-code-block]${excludeMedia} {
+        background-color: color(from var(--color-surface, var(--color-surface, Canvas)) srgb r g b /
+            0.5) !important;
+      }
+
+      ${glass} ${messageContent}
+        :is(.bg-surface, pre.bg-surface)${excludeMedia} {
+        background-color: color(from var(--color-surface, var(--color-surface, Canvas)) srgb r g b /
+            0.5) !important;
+      }
+
+      ${glass} ${messageContent}
+        :is(.bg-surface-secondary, [class~="bg-token-bg-secondary"])${excludeMedia} {
+        background-color: color(from var(--color-surface-secondary, var(--color-surface, Canvas))
+            srgb r g b / 0.5) !important;
+      }
+
+      ${glass} ${messageContent}
+        :is(.bg-surface-tertiary, [class~="bg-token-bg-tertiary"])${excludeMedia} {
+        background-color: color(from var(--color-surface-tertiary, var(--color-surface, Canvas)) srgb
+            r g b / 0.5) !important;
+      }
+
+      ${glass} ${messageContent}
+        :is(.bg-surface-elevated, .bg-surface-elevated-secondary)${excludeMedia} {
+        background-color: color(from var(--color-surface-elevated-secondary, var(--color-surface,
+            Canvas)) srgb r g b / 0.5) !important;
+      }
+
+      ${glass} ${messageContent}
+        .bg-surface-card${excludeMedia} {
+        background-color: color(from var(--color-surface-card, var(--color-surface, Canvas)) srgb r g
+            b / 0.5) !important;
+      }
+
+      ${desktop} [data-document-preview-frame]
+        :is(iframe, webview) {
+        background-color: var(--color-surface, Canvas) !important;
+      }
+
+      ${glass}
+        [data-aero-glass-dialog] {
+        --aero-dialog-fill: color-mix(in srgb, var(--color-surface, Canvas) 60%, transparent);
+        background-color: var(--aero-dialog-fill) !important;
+        background-clip: padding-box !important;
+        backdrop-filter: blur(10px) !important;
+        border: 1px solid var(--aero-dialog-fill) !important;
+        box-shadow: none !important;
+      }
+
+      ${glass}
+        [data-aero-share-overlay] {
+        background-color: rgba(0, 0, 0, 0.12) !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+      }
+
+      ${glass}
+        [data-aero-share-underlay] {
+        filter: blur(4px) !important;
+      }
+
+      ${glass}
+        [data-aero-share-underlay] [data-thread-scroll-footer] aside.bg-surface {
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-interface-size', String.raw`
+      ${glass}
+        [data-aero-mode-switch] > button {
+        font-size: 14px !important;
+        font-weight: 700 !important;
+      }
+
+      :root {
+        --aero-window-title-size: 18px;
+      }
+
+      [data-sidebar-navigation-root] [class~="@container/navigation-header"] > :is(h1, h2,
+        [role="heading"]), [data-sidebar-navigation-root] [class~="@container/navigation-header"] >
+        :is(h1, h2, [role="heading"]) > .text-heading-sm {
+        font-size: calc(var(--aero-window-title-size) + 2px) !important;
+        font-weight: 700 !important;
+      }
+      /* Scale only the wordmark. The adjacent mode chevron uses
+        its own SVG. */
+      [data-sidebar-navigation-root] .text-heading-sm > .h-lh.font-sans >
+        svg[data-no-autosize]:is([class~="h-3.5"], [class~="h-[1em]"]) {
+        height: 18px;
+      }
+
+      [data-sidebar-navigation-root] :is(nav, [role="navigation"]) :is(h2, h3, [role="heading"]) {
+        font-weight: 700 !important;
+      }
+
+      /* Conversation titles share the same treatment
+        across modes. */
+      .conversation-header-control.text-conversation-title,
+        .text-conversation-title.px-conversation-title-inline, :is([data-app-shell-tab-row],
+        [data-app-shell-main-titlebar],[data-app-shell-page-header],header[data-app-shell-titlebar])
+        .text-conversation-title {
+        font-size: var(--aero-window-title-size, 18px) !important;
+        font-weight: 700 !important;
+      }
+
+      /* The label uses the stock 12 px row's line box at the
+        larger font size. */
+      [data-radix-menubar-content].bg-codex-application-menu [role="menuitem"] > .truncate,
+        [data-radix-menubar-content].bg-codex-application-menu [role="menuitem"] > .flex > .truncate {
+        font-size: var(--text-base, 14px);
+        line-height: calc(var(--text-xs, 12px) * var(--leading-normal, 1.5));
+      }
+    `],
+
+    ['aero-page-backing', String.raw`
+      /* Keep the project picker's paint below its top edge where it meets
+        the composer. */
+      ${glass}:has([data-chatgpt-project-picker]:is([aria-expanded="true"],
+        [data-state="open"]))
+        [data-radix-popper-content-wrapper]:has(input[placeholder="Search projects"]) {
+        clip-path: inset(0 -24px -24px);
+      }
+      /* In a full-width Work composer, place the utility controls alongside the
+        input actions. */
+      @media (min-width: 56rem) {
+        ${glass}
+          [data-app-shell-main-surface] [data-composer-surface-variant]:has(
+          [data-responsive-home-utility-bar] [data-composer-utility-rail][data-composer-rail-item]
+          [data-chatgpt-project-picker] ) [data-responsive-home-utility-bar]:not([inert]) {
+          position: absolute !important;
+          inset-block: auto 0 !important;
+          inset-inline: 42px auto !important;
+          inline-size: min(22rem, max(0px, calc(100% - 16rem)));
+          max-inline-size: max(0px, calc(100% - 16rem));
+          z-index: 20;
+        }
+      }
+      /* Paint the Work composer and the attached controls as a single
+        glass surface. */
+      @media (min-width: 40rem) {
+        ${glass}
+          [data-app-shell-main-surface] [data-composer-surface-variant]:has(
+          [data-responsive-home-utility-bar] [data-composer-utility-rail][data-composer-rail-item]
+          [data-chatgpt-project-picker] ) {
+          --aero-work-combined-tint: 25%;
+          background: color-mix(in srgb, var(--composer-layout-surface-background,
+              var(--color-background-composer-primary, Canvas)) var(--aero-work-combined-tint),
+              transparent) !important;
+          border-radius: var(--composer-border-radius, 22px) !important;
+          border-color: transparent !important;
+          box-shadow: none !important;
+          backdrop-filter: blur(10px) !important;
+          &:is(:focus-within, :has([data-chatgpt-project-picker]:is([aria-expanded="true"],
+            [data-state="open"]))) {
+            --aero-work-combined-tint: 35%;
+          }
+
+          & [data-responsive-home-utility-bar] {
+            position: static !important;
+            order: 1;
+          }
+
+          & [data-responsive-home-utility-bar] [data-composer-rail] {
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+
+          & [data-composer-body], & [data-responsive-home-utility-bar] :is([data-composer-rail],
+            [data-composer-rail-item]) {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+          }
+
+          & [data-responsive-home-utility-bar] [data-composer-rail-item]::after {
+            border-color: transparent !important;
+            box-shadow: none !important;
+          }
+        }
+      }
+      /* Work Home's project, files, and plugins rail sits below
+        the composer. */
+      ${glass}
+        [data-app-shell-main-surface] [data-responsive-home-utility-bar]
+        [data-composer-utility-rail][data-composer-rail-item]:has([data-chatgpt-project-picker]) {
+        --aero-work-rail-tint: 25%;
+        background: color-mix(in srgb, var(--composer-layout-surface-background,
+            var(--color-background-composer-primary, Canvas)) var(--aero-work-rail-tint), transparent)
+            !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px);
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-composer-placement="home"]:focus-within
+        [data-responsive-home-utility-bar]
+        [data-composer-utility-rail][data-composer-rail-item]:has([data-chatgpt-project-picker]) {
+        --aero-work-rail-tint: 35%;
+      }
+      /* Give the loading composer the same glass and editor typography before the
+        editor mounts. */
+      ${glass}
+        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]:has([data-composer-body]) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]:not(:has([data-composer-body])),
+        ${glass}
+        [data-app-shell-main-surface] [class*="PendingHomeComposer-"] [data-composer-body] {
+        --aero-pending-composer-tint: 25%;
+        background-color: color-mix(in srgb, var(--composer-layout-surface-background,
+            var(--color-background-composer-primary, Canvas)) var(--aero-pending-composer-tint),
+            transparent) !important;
+        background-image: none !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface]
+        [class*="PendingHomeComposer-"]:not(:has([data-composer-body])):focus-within,
+        ${glass}
+        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]:focus-within [data-composer-body] {
+        --aero-pending-composer-tint: 35%;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]
+        :is(.composer-placeholder[aria-busy="true"], textarea) {
+        font-family: var(--composer-font-family, inherit);
+        font-size: var(--text-sm, 14px);
+        line-height: var(--composer-editor-line-height, normal);
+      }
+      /* Keep the controls and the footer layout, but clear the paint below
+        the transcript. */
+      ${glass}
+        [data-app-shell-main-surface] :is( [data-thread-footer-background],
+        [data-thread-footer-background] > *, .conversation-footer, .conversation-footer .composer-wrap,
+        .conversation-footer [class*="transcriptBackdrop-"], .conversation-footer
+        [class*="transcriptBackdrop-"] > * ) {
+        background-color: transparent !important;
+        background-image: none !important;
+        border-bottom-color: transparent !important;
+      }
+      /* Sample the moving transcript at Dot's
+        footer controls. */
+      ${glass}
+        [data-app-shell-main-surface] ${dotSelector}
+        .conversation-footer [data-composer-body] {
+        backdrop-filter: blur(10px) !important;
+      }
+      /* The fullscreen image modal uses the shared frame blur and
+        viewer controls. */
+      ${glass}
+        .codex-dialog.fixed.inset-0[data-aero-glass-dialog]:has(img[class*="ZoomableImage-"]):not(#aero-semi-dialog-priority) {
+        background-color: transparent !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+      }
+      /* Let embedded Dot conversations inherit the same backing as
+        other chats. */
+      ${glass}
+        [data-app-shell-main-surface] :is( ${dotSelector},
+        .messaging-root.messaging-embedded > .thread-pane, .messaging-root.messaging-embedded >
+        .workspace > .thread-pane ) {
+        background-color: transparent !important;
+      }
+      /* Fade the transcript behind the header and at the
+        bottom edge. */
+      ${glass}
+        [data-app-shell-main-surface] ${dotSelector}
+        .conversation-viewport > .messages-scroll {
+        mask-image: linear-gradient(to bottom, transparent var(--aero-transcript-header-top, 0px),
+            black min(var(--aero-scrollbar-start, 0px), calc(100% - 40px)), black calc(100% - 40px),
+            rgb(0 0 0 / 88%) calc(100% - 18px),rgb(0 0 0 / 58%) calc(100% - 8px),transparent 100%)
+            !important;
+      }
+      /* Remove the native footer paint while preserving its
+        border spacing. */
+      ${glass}
+        [data-app-shell-main-surface] [data-activity-open]
+        ${dotSelector} .conversation-footer .composer-wrap {
+        border-bottom-color: transparent !important;
+      }
+      /* Setup suggestions use the same glass as other
+        conversation notices. */
+      ${glass} ${dotSelector} :is(.message-surface, [role="status"],
+        [role="alert"]):has([data-orbit-setup-row]) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        background-image: none !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-activity-open]
+        ${dotSelector} [class*="transcriptBackdrop-"] >
+        [class*="combined-"][class*="background-"] {
+        background-image: none !important;
+      }
+      /* Dot's composer uses the
+        shared glass blur. */
+      ${glass}
+        [data-app-shell-main-surface] [data-activity-open]
+        ${dotSelector} .conversation-footer [data-composer-body] {
+        backdrop-filter: blur(10px) !important;
+      }
+      /* Only the body paints tint, except for the combined Home composer and its
+        utility rail. */
+      ${glass}
+        [data-app-shell-main-surface] :is( [data-composer-surface-variant]:has([data-composer-body]),
+        [data-codex-composer-root]:not([data-composer-placement="home"]:has([data-composer-utility-rail]))
+        ) {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] [data-composer-body] {
+        background-image: none !important;
+      }
+
+      ${glass}
+        [data-app-shell-main-surface] :is( [data-composer-body]:focus-within,
+        [data-codex-composer-root]:focus-within [data-composer-body]
+        ):not([data-composer-placement="home"]:has([data-composer-utility-rail])
+        :where([data-composer-body])) {
+        background-color: color-mix(in srgb, var(--composer-layout-surface-background,
+            var(--color-background-composer-primary, Canvas)) 35%, transparent) !important;
+      }
+      /* Let the existing preset backing show through Projects and
+        Set up remote. Match its artwork structure, not inline style. The
+        shell changes its style on every frame of sidebar motion. */
+      ${glass}
+        [data-app-shell-frame] .contents > .flex.h-full.min-h-0.bg-surface:is(
+        .flex-col.text-default:has([data-projects-header]), .w-full.overflow-hidden:has(> div >
+        .bg-cover > img.object-contain) ) {
+        background-color: transparent !important;
+      }
+      /* Clear the Space file preview's initial spinner shell before the file type
+        is available. */
+      ${glass}
+        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"]
+        section.relative.flex.h-full.min-h-0.flex-col.bg-surface:not([aria-label]):has(
+        [role="status"].overflow-hidden.p-6 > [data-loading-indicator] ),
+        ${glass}
+        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"] >
+        div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(
+        section.relative.flex.h-full.min-h-0.flex-col.bg-surface:not([aria-label])
+        [role="status"].overflow-hidden.p-6 > [data-loading-indicator] ) {
+        background-color: transparent !important;
+      }
+      /* Keep the PDF placeholder transparent while the document viewer is
+        getting ready. */
+      ${glass}
+        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"][aria-label$=".pdf"
+        i] :is(
+        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label]),
+        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label])
+        div.h-full.min-h-0.bg-background-artifact-preview:has(> [role="status"]) ),
+        ${glass}
+        [data-app-shell-tab-panel-controller][role="tabpanel"][data-tab-id^="spaces-file-"][aria-label$=".pdf"
+        i] > div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(
+        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview:not([aria-label]) ) {
+        background-color: transparent !important;
+      }
+      /* Keep Settings section headings and action footers on the
+        panel backdrop. */
+      ${glass}
+        [data-settings-panel] section.flex.flex-col:has(> ul) > :is(h3,
+        div:has(h3)).sticky.top-0.bg-surface {
+        background-color: transparent !important;
+        backdrop-filter: blur(10px) !important;
+      }
+
+      ${glass}
+        [data-settings-panel] > .flex.h-full.min-h-0.flex-col >
+        .flex.flex-wrap.justify-end.border-t.border-primary-outline.bg-surface:has(> button) {
+        background-color: transparent !important;
+      }
+      /* Keep the shared Copy and Expand pill readable over
+        table cells. */
+      ${glass}
+        [data-markdown-table] > [data-block-actions].bg-surface:not(#aero-table-backing-priority),
+        ${glass}
+        [data-markdown-table] > [data-block-actions] > .bg-surface:not(#aero-table-backing-priority) {
+        background-color: var(--color-surface, Canvas) !important;
+      }
+      /* Native fallback for buttons without a separate transcript layer. */
+      :is(button[class~="group/scroll-to-bottom"], button[aria-label="Scroll to bottom"]) {
+        backdrop-filter: blur(10px) !important;
+      }
+      /* Other footer variants can paint a second gradient from the halfway point of the editor.
+        Keep the fade on the
+        transcript alone. */
+      [data-app-shell-main-surface] :is([data-thread-scroll-footer],
+        [class*="footer-"]):has([data-thread-composer-backdrop] [data-composer-body])::before,
+        [data-app-shell-main-surface] :is([data-thread-scroll-footer],
+        [class*="footer-"]):has([data-thread-composer-backdrop] [data-composer-body])::after {
+        background: transparent !important;
+      }
+    `],
+
+    ['aero-active-preview-backing', String.raw`
+      /* Let the shell provide the preview backdrop around
+        the document. */
+      ${glass}
+        [data-app-shell-tab-panel-controller] :is(
+        div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has( section.bg-background-artifact-preview
+        .pdfPreviewPage, section.relative.flex.h-full.min-h-0.flex-col.bg-surface .max-w-sm
+        h2[aria-label] ), section.bg-background-artifact-preview:has(.pdfPreviewPage),
+        div.overflow-auto.bg-background-artifact-preview:has(.pdfPreviewPage),
+        section.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(.max-w-sm h2[aria-label]) ) {
+        background-color: transparent !important;
+      }
+      /* Clear the PDF shell from its first frame, including the
+        loading surface. */
+      ${glass}
+        [data-app-shell-tab-panel-controller]:has(
+        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview.outline-none[aria-label]
+        ) :is( div.relative.flex.h-full.min-h-0.flex-col.bg-surface:has(
+        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview.outline-none[aria-label]
+        ),
+        section.relative.flex.h-full.min-h-0.flex-col.bg-background-artifact-preview.outline-none[aria-label],
+        div.h-full.min-h-0.bg-background-artifact-preview,
+        div[data-testid="artifact-pdf-preview-panel"].bg-background-artifact-preview ) {
+        background-color: transparent !important;
+      }
+      /* Match the existing file toolbar glass on the unsupported preview's
+        standalone action. */
+      ${glass}
+        [data-app-shell-tab-panel-controller]
+        section.relative.flex.h-full.min-h-0.flex-col.bg-surface .max-w-sm:has(h2[aria-label])
+        button:only-of-type {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+            !important;
+        backdrop-filter: blur(10px) !important;
+      }
+    `],
+
+    ['aero-tool-tips-disabled', String.raw`
+      /* Hide visual tooltip surfaces before they participate in layout or
+        overlap blur. */
+      :is( [data-slot="tooltip-content"], [data-radix-popper-content-wrapper] >
+        [data-side]:has([role="tooltip"]), [role="tooltip"]:not(.sr-only) ) {
+        display: none !important;
+      }
+    `],
+
+    ['aero-conversation-header', String.raw`
+      /* Keep the transcript's negative top margin inside the
+        conversation layout. */
+      [class~="group/thread-scroll-layout"]:not(.flex):has(>
+        .thread-scroll-container[data-aero-conversation-viewport]) {
+        display: flow-root;
+      }
+      /* Dot uses viewer controls inside the title bar. In the compact layout
+        the call button sits beside the group. Keep the native hover layer. */
+      ${glass} :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+        [data-app-shell-page-header], [data-app-shell-header-toolbar])
+        :is([data-control-group][aria-label="Dot controls"],
+        [data-control-group]:has([data-orbit-profile-trigger]),
+        [data-viewer-density="compact"]:has(> [data-control-group][aria-label="Dot controls"])) {
+        &, &::before, & button, & button::before, & button::after {
+          border-color: transparent !important;
+          box-shadow: none !important;
+        }
+
+        &::before, & button[class*="controlSurface-"] {
+          background: transparent !important;
+          backdrop-filter: none !important;
+        }
+
+        & button:is([data-state="open"], [aria-pressed="true"], [aria-expanded="true"],
+          [data-viewer-selected]):enabled:not([aria-disabled="true"]) {
+          background-color: var(--color-background-secondary-ghost-hover) !important;
+        }
+
+        & button:enabled:active:not([aria-disabled="true"]) {
+          background-color: var(--color-background-secondary-ghost-active) !important;
+        }
+
+        & button:focus-visible {
+          outline: 1px solid var(--color-border-focus, currentColor) !important;
+          outline-offset: 2px;
+        }
+      }
+
+      /* The header paint is independent of the window controls and
+        the portrait. */
+      :root {
+        --aero-header-tint: calc(var(--aero-chat-tint, 0%) *
+            0.4);
+      }
+
+      [data-aero-conversation-pane] {
+        overflow: visible !important;
+        clip-path: inset(var(--aero-header-top) 0 0 0 round var(--aero-header-radii)) !important;
+      }
+
+      [data-aero-conversation-header] {
+        position: absolute;
+        inset: var(--aero-header-top) var(--aero-header-right, 0px) auto var(--aero-header-left);
+        height: var(--aero-header-height);
+        z-index: 2;
+        pointer-events: none;
+        background: color-mix(in srgb, var(--color-surface, Canvas) var(--aero-header-tint),
+            transparent);
+        border-top-left-radius: var(--aero-header-corner);
+      }
+
+      [data-aero-conversation-header]:not([data-aero-direct-header-blur]) {
+        backdrop-filter: blur(32px);
+      }
+
+      [data-aero-space-sticky-header] {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas) var(--aero-header-tint),
+            transparent) !important;
+      }
+
+      [data-aero-space-sticky-header][data-sticky]::before {
+        background-color: transparent !important;
+        background-image: none !important;
+      }
+
+      [data-aero-space-sticky-header]:not([data-aero-direct-header-blur]) {
+        backdrop-filter: blur(32px) !important;
+      }
+
+      [data-aero-space-shared-header] [data-aero-space-sticky-header][data-sticky] {
+        background-color: transparent !important;
+        backdrop-filter: none !important;
+      }
+
+      [data-aero-space-scroll-extension] {
+        margin-block-start: calc(var(--aero-space-margin) - var(--aero-space-extension)) !important;
+        padding-block-start: calc(var(--aero-space-padding) + var(--aero-space-extension))
+            !important;
+      }
+
+      [data-aero-space-outer-clip] {
+        overflow: visible !important;
+        clip-path: inset(calc(-1 * var(--aero-space-outer-clip-extension)) 0 0 0) !important;
+      }
+
+      [data-aero-transcript-clearance] {
+        padding-block-start: var(--aero-transcript-top-padding) !important;
+      }
+
+      [data-aero-conversation-viewport] {
+        margin-top: calc(-1 * var(--aero-header-scroll-extension)) !important;
+      }
+
+      /* Moving a full-height transcript under the header also lifts its
+         bottom edge. Add the same distance back to its height. Flex
+         layouts already account for the negative margin. */
+      [class~="group/thread-scroll-layout"]:not(.flex) >
+        .thread-scroll-container.h-full[data-aero-conversation-viewport] {
+        height: calc(100% + var(--aero-header-scroll-extension, 0px)) !important;
+      }
+
+      [data-aero-dot-viewport-host] {
+        padding-top: 0 !important;
+        margin-top: var(--aero-header-top) !important;
+      }
+
+      [data-aero-dot-viewport-host="full"] {
+        min-height: calc(100% - var(--aero-header-top, 0px)) !important;
+      }
+
+      [data-aero-dot-portrait]:popover-open {
+        position: fixed !important;
+        inset: auto !important;
+        left: var(--aero-portrait-x) !important;
+        top: var(--aero-portrait-y) !important;
+        width: max-content !important;
+        height: auto !important;
+        max-width: var(--aero-portrait-max-width) !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        overflow: visible !important;
+        translate: -50% -50% !important;
+      }
+
+      [data-aero-dot-portrait] :is([data-dot-chat-portrait], [class~="before:mask-content-safe-area"]),
+        [data-aero-dot-portrait] :is([data-dot-chat-portrait],
+        [class~="before:mask-content-safe-area"])::before, [data-aero-dot-portrait]
+        :is([data-dot-chat-portrait], [class~="before:mask-content-safe-area"])::after {
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+
+      [data-aero-dot-portrait] div.relative.isolate:has(span.truncate.font-medium) >
+        span[aria-hidden="true"].pointer-events-none {
+        opacity: 0.2 !important;
+      }
+
+      [data-aero-dot-portrait] span.truncate.text-center {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+      }
+
+      ${glass} [data-app-shell-main-surface] ${dotSelector}
+        .conversation-footer .composer-wrap {
+        pointer-events: none !important;
+      }
+
+      ${glass} [data-app-shell-main-surface] ${dotSelector}
+        .conversation-footer .composer-wrap :is([data-composer-body], [data-composer-utility-rail],
+        button, input, textarea) {
+        pointer-events: auto;
+      }
+
+      ${glass}:has([data-app-shell-main-surface] ${dotSelector})
+        .codex-dialog[data-orbit-profile]:not(#aero-dot-profile-priority) {
+        background: transparent !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+      }
+
+      ${glass}:has([data-app-shell-main-surface] ${dotSelector})
+        [class~="group/summary-panel"].rounded-2xl:has([data-orbit-profile]):not(#aero-dot-profile-priority) {
+        background: color(from var(--color-surface-elevated-secondary, Canvas) srgb r g b / 1)
+            !important;
+      }
+    `],
+
+    ['aero-startup-handoff', String.raw`
+      /* The logo fades for 300ms. ChatGPT removes its loader at 360ms, leaving a brief clear
+        interval. Keep the original
+        shimmer running. */
+      @keyframes aero-startup-dissolve {
+        from {
+          opacity: 1;
+        }
+
+        to {
+          opacity: 0;
+        }
+      }
+
+      body > .startup-loader:not(.desktop-switch-loader)[aria-hidden="true"] >
+        :is(.startup-loader__logo, .startup-loader__status) {
+        animation: aero-startup-dissolve 300ms ease-in-out both;
+      }
+      /* Only during the app's animated startup. Hide the stock root animation and any portals
+        until the loader is removed. The app still owns dismissal and the
+        reduced-motion path. */
+      body:has(> .startup-loader:not(.desktop-switch-loader)[aria-hidden="true"]) >
+        :not(.startup-loader) {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+    `],
+
+    ['aero-toolbar-menu', String.raw`
+      :root[data-aero-ui-font="openai"] [data-radix-menubar-content].bg-codex-application-menu
+        [role="menuitem"] > .truncate, :root[data-aero-ui-font="openai"]
+        [data-radix-menubar-content].bg-codex-application-menu [role="menuitem"] > .flex > .truncate {
+        font-family: var(--font-openai-sans, "OpenAI Sans", "Segoe UI", sans-serif);
+      }
+
+      #application-menu-content.bg-codex-application-menu:not(:has([role^="menuitem"])) {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+      /* Only the dropdowns and their submenus get an extra ten points of tint.
+         Use the same fill during opening, clipping and fallback blur. */
+      ${glass} :is(.bg-codex-application-menu, [data-aero-toolbar-shield]):not(#aero-menu-cut) {
+        background-color: color-mix(in srgb, var(--color-surface, Canvas)
+            min(100%, var(--aero-chrome-tint) + 10%), transparent) !important;
+        background-image: none !important;
+      }
+      /* The cutout already exposes the desktop. Keep the fallback's blur otherwise. */
+      ${glass} [data-aero-toolbar-cutout]:not(#aero-menu-cut) {
+        border-color: transparent !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+      }
+      /* Only a top-level menu that has switched labels uses this rule. Radix still owns the
+        initial position and
+        all submenus. */
+      [data-radix-popper-content-wrapper][data-aero-menu-anchor] {
+        transform: var(--aero-menu-anchor-position) !important;
+        transition: none !important;
+      }
+
+      [data-aero-menu-anchor] > #application-menu-content.bg-codex-application-menu {
+        translate: none !important;
+      }
+    `],
+
+    ['aero-opaque-menus', String.raw`
+      ${glass} ${opaqueMenuSelector()}:not(#aero-menu-cut) {
+        background: Canvas !important;
+        background: color(from var(--color-surface, Canvas) srgb r g b / 1) !important;
+        backdrop-filter: none !important;
+      }
+    `],
+
+    ['aero-scrollbars', String.raw`
+      @property --aero-scrollbar-opacity {
+        syntax: "<number>";
+        inherits: true;
+        initial-value: 0;
+      }
+
+      [data-aero-scrollbar] {
+        scrollbar-width: auto !important;
+        scrollbar-color: auto !important;
+        --aero-scrollbar-opacity: 0;
+        transition: --aero-scrollbar-opacity 180ms ease-in-out;
+      }
+      /* The thumb inherits the fade from its own scroll host. Stop the animation at the first
+        real child so it cannot propagate through the message tree. Nested scroll hosts already
+        define their own
+        independent opacity. */
+      [data-aero-scrollbar] > :where(:not([data-aero-scrollbar])) {
+        --aero-scrollbar-opacity: 0;
+      }
+
+      [data-aero-scrollbar="visible"] {
+        --aero-scrollbar-opacity: 1;
+        transition: none;
+      }
+      [data-aero-scrollbar]:is([data-aero-scrollbar-active], [data-aero-scrollbar-hover]) {
+        --aero-scrollbar-opacity: 1;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        [data-aero-scrollbar] {
+          transition: none;
+        }
+      }
+
+      [data-aero-scrollbar]::-webkit-scrollbar {
+        width: var(--aero-scrollbar-width);
+        height: var(--aero-scrollbar-height);
+        background: transparent;
+      }
+
+      [data-aero-scrollbar]::-webkit-scrollbar-track,
+        [data-aero-scrollbar]::-webkit-scrollbar-track-piece,
+        [data-aero-scrollbar]::-webkit-scrollbar-corner {
+        background: transparent !important;
+        box-shadow: none !important;
+      }
+
+      [data-aero-scrollbar]::-webkit-scrollbar-track:vertical {
+        margin-top: var(--aero-space-scrollbar-start, var(--aero-scrollbar-start, 0px));
+      }
+
+      [data-aero-scrollbar]::-webkit-scrollbar-button {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+
+      [data-aero-scrollbar]::-webkit-scrollbar-thumb {
+        background-color: color-mix(in srgb, var(--aero-scrollbar-color) calc(100% *
+            var(--aero-scrollbar-opacity)), transparent) !important;
+        background-clip: padding-box !important;
+        border: 1px solid transparent !important;
+        border-radius: 999px !important;
+      }
+      /* Show the native thumb immediately at the first tick. Only the idle fade-out animates an
+        inherited property on
+        the transcript. */
+      :is(.thread-scroll-container,.messages-scroll)[data-aero-scrollbar][data-aero-scrollbar-active] {
+        transition-duration: 0s;
+      }
+    `],
+
+    ['aero-image-lightbox', String.raw`
+      @scope (${imageDialog}) {
+        [class*="WindowActions-"], ${imageControls} {
+          -webkit-app-region: no-drag !important;
+          transition-property: transform !important;
+        }
+
+        :scope:not(#aero-semi-dialog-priority):not(#aero-tool-image-dialog-priority) {
+          background-color: transparent !important;
+          background-image: none !important;
+          backdrop-filter: none !important;
+          border-color: transparent !important;
+          box-shadow: none !important;
+        }
+
+        ${imageAction}:not(#aero-tool-image-controls-priority), div:has(> button[aria-label="Zoom out image"]):has(>
+          button[aria-label="Zoom in image"]):not(#aero-tool-image-controls-priority) {
+          background-color: color-mix(in srgb, var(--color-surface, Canvas) 20%, transparent)
+              !important;
+          border-color: transparent !important;
+          box-shadow: none !important;
+        }
+
+        ${zoomButton} {
+          background-color: color-mix(in srgb, currentColor 10%, transparent) !important;
+          border-color: transparent !important;
+          box-shadow: 0 1px 2px rgb(0 0 0 / 12%) !important;
+        }
+
+        ${imageAction}:is(:hover,
+          [data-aero-image-control-hover]):not(#aero-tool-image-controls-priority) {
+          background-color: color-mix(in srgb, var(--color-surface, Canvas) 34%, transparent)
+              !important;
+        }
+
+        ${zoomButton}:is(:hover,
+          [data-aero-image-control-hover]):not(:disabled) {
+          background-color: color-mix(in srgb, currentColor 19%, transparent) !important;
+          box-shadow: 0 1px 3px rgb(0 0 0 / 16%) !important;
+        }
+      }
+      /* The viewer controller scopes this sheet to the open
+        image dialog. */
+      ${glass}
+        [data-app-shell-frame]:not(:has(.codex-dialog [data-testid="image-preview-dismiss-area"])) {
+        filter: blur(4px) !important;
+      }
+    `],
+  ];
+}
+
+installAero(aeroSettings);
+return !document.documentElement ||
+  document.documentElement.getAttribute('data-aero-window-settings') === windowSignature;
+)JS";
+
+// A boolean result keeps the check independent of V8's internal value layout.
+// Users can open multiple windows in the same app. A thread ID is only a
+// hint for best-effort teardown, never a cache key for applying the mod.
+constexpr char kCheckPrefix[] = R"CHECK((()=>{try{
+  return typeof window !== 'undefined' && typeof document !== 'undefined' &&
+    window.top === window && location.origin === 'app://-' &&
+    location.pathname === '/index.html' &&
+    typeof window.MutationObserver === 'function' && typeof CSSStyleSheet === 'function' &&
+    document.documentElement?.getAttribute('data-aero-window-settings') !== ')CHECK";
+constexpr char kCheckSuffix[] = R"CHECK(';
+}catch{return false;}})())CHECK";
+
+constexpr char kReleaseDocument[] = R"RELEASE((()=>{try{
+  if (typeof window === 'undefined' || typeof document === 'undefined' ||
+      window.top !== window || location.origin !== 'app://-' ||
+      location.pathname !== '/index.html') return false;
+  const root = document.documentElement, key = 'data-aero-window-settings';
+  if (root && !root.getAttribute(key)?.startsWith('0.1.29/')) return false;
+  document.dispatchEvent(new Event('windhawk-untinted-aero-release'));
+  return !!root && !root.hasAttribute(key);
+}catch{return false;}})())RELEASE";
+
+void LoadRendererSettings() {
+    PCWSTR setting = Wh_GetStringSetting(L"Transparency");
+    const std::wstring_view mode = setting ? setting : L"";
+    const char* preset = mode == L"custom"     ? "custom"
+                         : mode == L"balanced" ? "balanced"
+                         : mode == L"low"      ? "low"
+                                               : "full";
+    if (setting) {
+        Wh_FreeStringSetting(setting);
+    }
+    const int chrome = std::clamp(Wh_GetIntSetting(L"ChromeTransparency"), 0, 100);
+    const int chat = std::clamp(Wh_GetIntSetting(L"ChatTransparency"), 0, 100);
+    // Build the document signature and renderer payload from the same flags.
+    const bool flags[] = {
+        Wh_GetIntSetting(L"DisableTooltips") != 0,
+        Wh_GetIntSetting(L"UseOpenAISans") != 0,
+        Wh_GetIntSetting(L"AutoHideScrollbars") != 0,
+        Wh_GetIntSetting(L"LargerScrollbars") != 0,
+        Wh_GetIntSetting(L"LargerInterfaceText") != 0,
+        Wh_GetIntSetting(L"OpaqueContextMenus") != 0,
+        Wh_GetIntSetting(L"IMessageStyleDot") != 0,
+        Wh_GetIntSetting(L"EnablePerformanceTweaks") != 0,
+    };
+    std::string signature = std::string("0.1.29/") + preset + "/" +
+                            std::to_string(chrome) + "/" + std::to_string(chat);
+    std::string payload = std::string("(() => { const aeroSettings = ['") + preset +
+                          "'," + std::to_string(chrome) + "," + std::to_string(chat);
+    for (bool enabled : flags) {
+        signature += enabled ? "/true" : "/false";
+        payload += enabled ? ",true" : ",false";
+    }
+    std::shared_ptr<const RendererScripts> next = std::make_shared<RendererScripts>(
+        RendererScripts{std::string(kCheckPrefix) + signature + kCheckSuffix,
+                        payload + "];\n" + kApplyStyle + "\n})();"});
+    AcquireSRWLockExclusive(&g_settingsLock);
+    next.swap(g_scripts);
+    ReleaseSRWLockExclusive(&g_settingsLock);
+}
+
+// Only the calling renderer owns these handles. No cross-thread V8 operations.
+bool RunInContext(void* isolate, Handle context, std::string_view text) {
+    if (!isolate || !context || g_terminating(isolate))
+        return false;
+    Handle source = nullptr;
+    g_newString(&source, isolate, text.data(), 0, static_cast<int>(text.size()));
+    if (!source)
+        return false;
+    Handle script = nullptr;
+    g_compileScript(&script, context, source, nullptr);
+    if (!script)
+        return false;
+    Handle result = nullptr;
+    if (g_run)
+        g_run(script, &result, context);
+    else
+        g_runWithOptions(script, &result, context, nullptr);
+    return result && g_isTrue(result);
+}
+
+void ReleaseDocument(Handle context) {
+    if (g_ownerThread.load() != GetCurrentThreadId())
+        return;
+    if (RunInContext(g_getIsolate(), context, kReleaseDocument) &&
+        g_possibleOwners.fetch_sub(1) == 1) {
+        g_ownerThread.store(0);
+    }
+}
+
+void ApplyStyle(Handle context) {
+    AcquireSRWLockShared(&g_settingsLock);
+    auto scripts = g_scripts;
+    ReleaseSRWLockShared(&g_settingsLock);
+    if (!scripts)
+        return;
+    void* isolate = g_getIsolate();
+    if (!RunInContext(isolate, context, scripts->check) || g_stopping.load())
+        return;
+    if (RunInContext(isolate, context, scripts->install)) {
+        g_possibleOwners.fetch_add(1);
+        g_ownerThread.store(GetCurrentThreadId());
+        if (g_stopping.load())
+            ReleaseDocument(context);
+    }
+}
+
+struct ScopedRenderCall {
+    ScopedRenderCall() { g_runningHook = true; }
+    ~ScopedRenderCall() { g_runningHook = false; }
+};
+
+// While disabling, ordinary Blink callbacks give an active document a
+// chance to release its observers and styles on its own thread. This hook
+// is only requested during shutdown. It has no steady-state callback cost.
+Handle* CallOnUnload(void* function,
+                     Handle* result,
+                     void* isolate,
+                     Handle context,
+                     Handle receiver,
+                     int argc,
+                     Handle* argv) {
+    if (g_runningHook || g_ownerThread.load() != GetCurrentThreadId())
+        return g_call(function, result, isolate, context, receiver, argc, argv);
+    ScopedRenderCall guard;
+    auto returned = g_call(function, result, isolate, context, receiver, argc, argv);
+    if (result && *result && isolate && g_getIsolate() == isolate)
+        ReleaseDocument(context);
+    return returned;
+}
+
+template <class Original, class... Args>
+Handle* RunWithStyle(Original run,
+                     void* script,
+                     Handle* result,
+                     Handle context,
+                     Args... args) {
+    if (g_runningHook) {
+        return run(script, result, context, args...);
+    }
+
+    ScopedRenderCall guard;
+    Handle* returned = run(script, result, context, args...);
+    if (result && *result) {
+        if (g_stopping.load())
+            ReleaseDocument(context);
+        else
+            ApplyStyle(context);
+    }
+    return returned;
+}
+
+Handle* RunHook(void* script, Handle* result, Handle context) {
+    return RunWithStyle(g_run, script, result, context);
+}
+
+Handle* RunWithOptionsHook(void* script,
+                           Handle* result,
+                           Handle context,
+                           Handle options) {
+    return RunWithStyle(g_runWithOptions, script, result, context, options);
+}
+
+bool InstallRendererHooks(HMODULE chrome) {
+    g_getIsolate = reinterpret_cast<GetIsolate>(
+        GetProcAddress(chrome, "?GetCurrent@Isolate@v8@@SAPEAV12@XZ"));
+    g_newString = reinterpret_cast<NewString>(
+        GetProcAddress(chrome,
+                       "?NewFromUtf8@String@v8@@SA?AV?$MaybeLocal@VString@v8@@@2@"
+                       "PEAVIsolate@2@PEBDW4NewStringType@2@H@Z"));
+    g_compileScript = reinterpret_cast<CompileScript>(GetProcAddress(
+        chrome,
+        "?Compile@Script@v8@@SA?AV?$MaybeLocal@VScript@v8@@@2@V?$Local@VContext@v8@@@2@"
+        "V?$Local@VString@v8@@@2@PEAVScriptOrigin@2@@Z"));
+    g_isTrue = reinterpret_cast<ValuePredicate>(
+        GetProcAddress(chrome, "?IsTrue@Value@v8@@QEBA_NXZ"));
+    g_terminating = reinterpret_cast<ValuePredicate>(
+        GetProcAddress(chrome, "?IsExecutionTerminating@Isolate@v8@@QEAA_NXZ"));
+    if (!g_getIsolate || !g_newString || !g_compileScript || !g_isTrue ||
+        !g_terminating) {
+        Wh_Log(L"Unsupported ChatGPT renderer, missing V8 exports");
+        return false;
+    }
+    // Optional. A changed callback ABI must never be guessed.
+    g_callTarget = reinterpret_cast<CallFunction>(GetProcAddress(
+        chrome,
+        "?Call@Function@v8@@QEAA?AV?$MaybeLocal@VValue@v8@@@2@PEAVIsolate@2@"
+        "V?$Local@VContext@v8@@@2@V?$Local@VValue@v8@@@2@HQEAV62@@Z"));
+
+    auto run = reinterpret_cast<RunScript>(
+        GetProcAddress(chrome,
+                       "?Run@Script@v8@@QEAA?AV?$MaybeLocal@VValue@v8@@@2@V?$Local@"
+                       "VContext@v8@@@2@@Z"));
+    auto runWithOptions = reinterpret_cast<RunScriptWithOptions>(
+        GetProcAddress(chrome,
+                       "?Run@Script@v8@@QEAA?AV?$MaybeLocal@VValue@v8@@@2@V?$Local@"
+                       "VContext@v8@@@2@V?$Local@VData@v8@@@2@@Z"));
+    const bool simpleHook = run && WindhawkUtils::SetFunctionHook(run, RunHook, &g_run);
+    const bool optionsHook =
+        runWithOptions && WindhawkUtils::SetFunctionHook(
+                              runWithOptions, RunWithOptionsHook, &g_runWithOptions);
+    Wh_Log(L"Codex stylesheet hooks: simple=%d options=%d", simpleHook, optionsHook);
+    return simpleHook || optionsHook;
+}
+
+using LoadLibraryExFn = decltype(&LoadLibraryExW);
+LoadLibraryExFn g_loadLibraryEx = nullptr;
+std::atomic<bool> g_attempted = false;
+
+// One thread handles late initialization. A load that races the first
+// module lookup is also checked in Wh_ModAfterInit.
+SRWLOCK g_installLock = SRWLOCK_INIT;
+
+void InstallAfterLoad(HMODULE module) {
+    AcquireSRWLockExclusive(&g_installLock);
+    if (!g_stopping.load() && InstallRendererHooks(module)) {
+        if (!Wh_ApplyHookOperations()) {
+            Wh_Log(L"Unable to apply the renderer hooks");
+        }
+    }
+    ReleaseSRWLockExclusive(&g_installLock);
+}
+
+HMODULE WINAPI LoadLibraryExHook(LPCWSTR path, HANDLE file, DWORD flags) {
+    HMODULE module = g_loadLibraryEx(path, file, flags);
+    const DWORD lastError = GetLastError();
+    constexpr DWORD nonExecutable =
+        DONT_RESOLVE_DLL_REFERENCES | LOAD_LIBRARY_AS_DATAFILE |
+        LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE;
+    if (module && !(flags & nonExecutable) && !g_stopping.load() &&
+        !g_attempted.load(std::memory_order_acquire) &&
+        module == GetModuleHandleW(L"chrome.dll") &&
+        !g_attempted.exchange(true, std::memory_order_acq_rel)) {
+        InstallAfterLoad(module);
+    }
+    SetLastError(lastError);
+    return module;
+}
+
+bool IsChatRenderer() {
+    wchar_t path[32768];
+    DWORD length = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    if (!length || length == ARRAYSIZE(path))
+        return false;
+
+    const std::wstring_view exe(path, length);
+    if (exe.find(L"\\WindowsApps\\OpenAI.Codex_") == std::wstring_view::npos ||
+        !exe.ends_with(L"__2p2nqsd0c76g0\\app\\ChatGPT.exe")) {
+        return false;
+    }
+    const std::wstring_view command(GetCommandLineW());
+    constexpr std::wstring_view type = L" --type=renderer";
+    const auto i = command.find(type);
+    if (i == std::wstring_view::npos)
+        return false;
+    const auto end = i + type.size();
+    return end == command.size() || command[end] == L' ' || command[end] == L'\t';
+}
+
+BOOL Wh_ModInit() {
+    if (!IsChatRenderer())
+        return FALSE;
+    if (auto chrome = GetModuleHandleW(L"chrome.dll")) {
+        g_attempted.store(true);
+        if (!InstallRendererHooks(chrome))
+            return FALSE;
+    } else {
+        HMODULE base = GetModuleHandleW(L"kernelbase.dll");
+        auto load = base ? reinterpret_cast<LoadLibraryExFn>(
+                               GetProcAddress(base, "LoadLibraryExW"))
+                         : nullptr;
+        if (!load || !WindhawkUtils::SetFunctionHook(load, LoadLibraryExHook,
+                                                     &g_loadLibraryEx)) {
+            return FALSE;
+        }
+    }
+    LoadRendererSettings();
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (auto chrome = GetModuleHandleW(L"chrome.dll")) {
+        if (!g_attempted.exchange(true))
+            InstallAfterLoad(chrome);
+    }
+}
+
+void Wh_ModSettingsChanged() {
+    // The engine thread must not run V8 code. A renderer picks up the new
+    // snapshot on its next eligible script, or when a window is opened.
+    LoadRendererSettings();
+}
+
+void Wh_ModBeforeUninit() {
+    g_stopping.store(true);
+    AcquireSRWLockExclusive(&g_installLock);
+    ReleaseSRWLockExclusive(&g_installLock);
+
+    // A frozen renderer may not run any more callbacks. Never wait on
+    // the UI indefinitely, keep a persistent V8 handle or queue mod code
+    // that could run after Windhawk removes the hooks.
+    const DWORD owner = g_ownerThread.load();
+    if (!owner || owner == GetCurrentThreadId())
+        return;
+    if (g_callTarget && WindhawkUtils::SetFunctionHook(g_callTarget, CallOnUnload, &g_call)) {
+        if (!Wh_ApplyHookOperations())
+            Wh_Log(L"Could not enable the temporary cleanup hook");
+    }
+    const ULONGLONG start = GetTickCount64();
+    while (g_ownerThread.load() && GetTickCount64() - start < 180)
+        Sleep(5);
+    if (g_ownerThread.load())
+        Wh_Log(L"Some documents unconfirmed. Close old ChatGPT windows if needed");
+}
+
+void Wh_ModUninit() {
+    // Any still-open document is self-contained and never calls this module.
+
+    g_scripts.reset();
+}
