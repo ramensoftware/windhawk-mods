@@ -530,6 +530,13 @@ invertible y lista de programas excluidos.
 #include <string>
 #include <cstdint>
 
+#ifndef EVENT_OBJECT_CLOAKED
+#define EVENT_OBJECT_CLOAKED 0x8017
+#endif
+#ifndef EVENT_OBJECT_UNCLOAKED
+#define EVENT_OBJECT_UNCLOAKED 0x8018
+#endif
+
 using Microsoft::WRL::ComPtr;
 
 struct {
@@ -564,7 +571,8 @@ struct {
 std::atomic<HWND> g_overlayWnd{nullptr};
 std::atomic<bool> g_syncMessageQueued{false};
 std::atomic<ULONGLONG> g_lastLocationSync{0};
-HWINEVENTHOOK g_winEventHooks[4] = {};
+HWINEVENTHOOK g_winEventHooks[5] = {};
+ULONGLONG g_lastForegroundCheck = 0;
 HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
 std::atomic<bool> g_running{false};
@@ -1497,6 +1505,17 @@ BOOL CALLBACK EnumerateEligibleWindows(HWND hwnd, LPARAM lParam) {
     return TRUE;
 }
 
+// Asks the worker thread (via its message window) to resync the overlays. Several
+// requests are coalesced into one.
+void RequestSync() {
+    HWND overlayWnd = g_overlayWnd.load();
+    if (overlayWnd && !g_syncMessageQueued.exchange(true)) {
+        if (!PostMessageW(overlayWnd, WM_APP + 1, 0, 0)) {
+            g_syncMessageQueued = false;
+        }
+    }
+}
+
 void RenderAllOverlays() {
     if (!g_running) return;
 
@@ -1524,6 +1543,19 @@ void RenderAllOverlays() {
     // Nothing changed since the last frame: skip the composition commit too.
     if (presented && g_running && g_dcompDevice) {
         g_dcompDevice->Commit();
+    }
+
+    // Safety net: a window can become eligible without an event we handle (for
+    // example a UWP window that was still cloaked when the last event arrived).
+    // If the foreground window has no overlay, resync, at most once per second.
+    if (foregroundWnd && now - g_lastForegroundCheck >= 1000) {
+        g_lastForegroundCheck = now;
+        bool hasOverlay = std::any_of(
+            g_overlays.begin(), g_overlays.end(),
+            [foregroundWnd](const OverlayWindow& o) { return o.targetWnd == foregroundWnd; });
+        if (!hasOverlay && !IsWindowIgnored(foregroundWnd)) {
+            RequestSync();
+        }
     }
 }
 
@@ -1573,8 +1605,19 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
     const bool shouldSync = event == EVENT_SYSTEM_FOREGROUND ||
                             event == EVENT_SYSTEM_MINIMIZESTART ||
                             event == EVENT_SYSTEM_MINIMIZEEND || event == EVENT_OBJECT_CREATE ||
-                            event == EVENT_OBJECT_DESTROY || event == EVENT_OBJECT_LOCATIONCHANGE;
+                            event == EVENT_OBJECT_DESTROY || event == EVENT_OBJECT_SHOW ||
+                            event == EVENT_OBJECT_CLOAKED || event == EVENT_OBJECT_UNCLOAKED ||
+                            event == EVENT_OBJECT_LOCATIONCHANGE;
     if (!shouldSync) return;
+
+    // A window is created hidden (or cloaked, for UWP apps) and becomes eligible
+    // only when it is shown or uncloaked. These events also fire for child
+    // windows, so only react to top-level windows.
+    if ((event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_CLOAKED ||
+         event == EVENT_OBJECT_UNCLOAKED) &&
+        GetAncestor(hwnd, GA_PARENT) != GetDesktopWindow()) {
+        return;
+    }
 
     if (event == EVENT_OBJECT_LOCATIONCHANGE) {
         const ULONGLONG now = GetTickCount64();
@@ -1584,13 +1627,9 @@ void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
         }
     }
 
-    HWND overlayWnd = g_overlayWnd.load();
-    if (overlayWnd && !g_syncMessageQueued.exchange(true)) {
-        if (!PostMessageW(overlayWnd, WM_APP + 1, 0, 0)) {
-            g_syncMessageQueued = false;
-        }
-    }
+    RequestSync();
 }
+
 void LoadSettings();
 
 LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1679,10 +1718,12 @@ DWORD WINAPI OverlayThreadProc(LPVOID) {
                                          WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     g_winEventHooks[1] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
                                          nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
-    g_winEventHooks[2] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, nullptr,
+    g_winEventHooks[2] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr,
                                          WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     g_winEventHooks[3] = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
                                          nullptr, WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+    g_winEventHooks[4] = SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr,
+                                         WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     for (size_t i = 0; i < ARRAYSIZE(g_winEventHooks); i++) {
         if (!g_winEventHooks[i]) {
             Wh_Log(L"Failed to install window event hook %d (error %lu)", static_cast<int>(i),
@@ -1795,6 +1836,7 @@ BOOL WhTool_ModInit() {
     g_lastLocationSync = 0;
     g_lastTick = 0;
     g_frameTick = 0;
+    g_lastForegroundCheck = 0;
     g_taskbarAutoHideCheckedAt = 0;
     g_taskbarZonesFrame = ~0ULL;
 
