@@ -1,23 +1,23 @@
 // ==WindhawkMod==
 // @id              win7-desktop-widgets
 // @name            Windows 7 Desktop Widgets
-// @description     Authentic Windows 7 Clock, Calendar & CPU Meter desktop gadgets. Features 8 classic vector clock skins, expandable calendar, real-time dual CPU/RAM meters, and full multi-monitor support.
-// @description:ru  Аутентичные виджеты Часов, Календаря и Индикатора ЦП из Windows 7. 8 векторных скинов часов, раскрывающийся календарь, мониторинг ЦП/памяти и поддержка нескольких мониторов.
-// @version         1.1.0
+// @description     Authentic Windows 7 Clock, Calendar, CPU Meter & Sticky Notes desktop gadgets. Features 8 vector clock skins, expandable calendar, dual CPU/RAM meters, offline Sticky Notes, Always on Top, magnetic snapping, and DPI support.
+// @description:ru  Аутентичные виджеты Часов, Календаря, Индикатора ЦП и Записок из Windows 7. 8 векторных скинов часов, раскрывающийся календарь, индикатор ЦП/памяти, оффлайн-записки, «Поверх всех окон», прилипание и поддержка DPI.
+// @version         1.2.0
 // @author          dekvas
 // @github          https://github.com/dekvas
 // @include         windhawk.exe
-// @compilerOptions -lgdiplus -lgdi32 -lshell32 -lcomctl32
+// @compilerOptions -lgdiplus -lgdi32 -lshell32 -lcomctl32 -lwtsapi32 -ladvapi32
 // @license         MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-![Screenshot](https://raw.githubusercontent.com/dekvas/images/main/windhawk_XU7EJ31Wg4.png) 
+![Screenshot](https://raw.githubusercontent.com/dekvas/images/main/win7-widgets-1.2.0.png)
 
 # Windows 7 Desktop Widgets
 
-A faithful, lightweight, and modern recreation of the beloved Windows 7 desktop gadgets — bringing back the classic **Clock**, **Calendar**, and **CPU & RAM Meter** directly to your desktop on Windows 10 and Windows 11.
+A faithful, lightweight, and modern recreation of the beloved Windows 7 desktop gadgets — bringing back the classic **Clock**, **Calendar**, **CPU & RAM Meter**, and **Sticky Notes** directly to your desktop on Windows 10 and Windows 11.
 
 ---
 
@@ -39,25 +39,36 @@ A faithful, lightweight, and modern recreation of the beloved Windows 7 desktop 
   - Integrated digital LCD percentage displays with crisp sub-pixel text.
   - Two authentic sizes: compact docked mode (`130×103`) and large undocked mode (`180×142`).
 
+- 📝 **Classic Windows 7 Sticky Notes (Off by default)**:
+  - Multiple independent desktop notes (up to 10), each with its own position, size, color, font, and text.
+  - 6 classic pastel paper colors (Yellow, Blue, Green, Pink, Purple, White) and toggleable **Segoe Print** / **Segoe UI** font.
+  - Direct inline typing right on the note, classic `+` / `×` header controls to add/remove notes, and free bottom-right corner resizing.
+  - Enable or hide directly in Windhawk mod settings (**Show Sticky Notes Widget**).
+  - Looking for advanced note features like checklists or clickable links? Check out the dedicated [Easy Notes](https://windhawk.net/mods/desktop-sticky-notes) mod in the Windhawk catalog.
+
 ---
 
 ### Key Features & Advantages:
 
 - 🎨 **100% Pure Vector GDI+ Rendering**:
-  - Zero raster images or low-res photos! Every bezel, gradient, dial tick, glass reflection, and silicon chip is rendered natively in code using vector paths.
+  - Zero raster images or low-res photos! Every bezel, gradient, dial tick, glass reflection, paper gradient, and silicon chip is rendered natively in code using vector paths.
   - Remains razor-sharp on any monitor without blur or scaling artifacts.
 
-- 🖥️ **Per-Monitor High-DPI & Multi-Monitor Support**:
-  - Scales cleanly across mixed DPI environments (100%, 125%, 150%, 200%+).
-  - Freely draggable across multiple monitors with automatic desktop edge clamping.
+- 🧲 **Magnetic Snapping & Always on Top**:
+  - Smoothly snaps widgets and notes to monitor work area edges and to each other while dragging (hold `Shift` to temporarily bypass snapping, or toggle in settings).
+  - Per-widget and per-note **Always on top** toggle in the right-click context menu.
+
+- 🖥️ **Per-Monitor High-DPI & Per-User Isolation**:
+  - Scales cleanly across mixed DPI environments (100%, 125%, 150%, 200%+) and supports dragging across multiple monitors.
+  - Separates widget layouts and sticky notes per Windows user account (by SID); note text is stored unencrypted in Windhawk's shared mod storage, so avoid keeping passwords or sensitive secrets in notes.
 
 - 🚀 **Lightweight & High Performance**:
   - Runs in a dedicated, isolated Windhawk tool process — zero bloat and no heavy web frameworks (Electron/Chromium).
-  - Pre-rendered static layers and optimized animation thresholds ensure negligible CPU and RAM footprint in Task Manager.
+  - Pre-rendered static layers, optimized animation thresholds, and automatic timer pause while the Windows session is locked (`0%` CPU usage on the lock screen).
 
 - 🖱️ **Authentic Windows 7 Hover UI**:
-  - Hovering reveals the original Windows 7 side toolbar with Close, Resize/Options, and Drag buttons.
-  - Rich right-click context menu to switch skins, toggle sizes, jump to today's date, or restore closed widgets.
+  - Hovering reveals the classic Windows 7 side toolbar with Resize/Options and Drag buttons (widget visibility is controlled directly in Windhawk settings).
+  - Rich right-click context menu to switch skins, toggle sizes, jump to today's date, or toggle Always on top.
 
 ---
 
@@ -86,6 +97,12 @@ If you enjoy this mod and want to support its author:
   $name:ru: Показывать виджет Индикатора ЦП
   $description: Enable or disable the Windows 7 CPU & RAM Meter widget on the desktop.
   $description:ru: Включить или скрыть виджет индикатора загрузки ЦП и памяти на рабочем столе.
+
+- showStickyNotes: false
+  $name: Show Sticky Notes Widget
+  $name:ru: Показывать виджет Записок (Sticky Notes)
+  $description: Enable or disable classic Windows 7 Sticky Notes on the desktop (off by default).
+  $description:ru: Включить или скрыть классические стикеры Записок Windows 7 на рабочем столе (выключены по умолчанию).
 
 - clockSkin: skin1
   $name: Clock Skin (1 - 8)
@@ -147,6 +164,12 @@ If you enjoy this mod and want to support its author:
   $description: Size scale in percent (e.g. 100, 125, 150).
   $description:ru: Масштаб размера в процентах (например 100, 125, 150).
 
+- magneticSnap: true
+  $name: Magnetic Snapping
+  $name:ru: Магнитное прилипание
+  $description: Snap widgets and sticky notes to monitor edges and neighboring widgets while dragging (hold Shift to temporarily bypass).
+  $description:ru: Примагничивать виджеты и записки к краям мониторов и друг к другу при перетаскивании (удерживайте Shift для временного отключения).
+
 - language: auto
   $name: Language
   $name:ru: Язык интерфейса
@@ -171,11 +194,16 @@ If you enjoy this mod and want to support its author:
 #include <commctrl.h>
 #include <gdiplus.h>
 #include <shellapi.h>
+#include <wtsapi32.h>
+#include <sddl.h>
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <cmath>
 #include <cwchar>
+#include <string>
+#include <vector>
 
 using namespace Gdiplus;
 
@@ -184,6 +212,7 @@ namespace {
 constexpr UINT_PTR kTickTimer = 1;
 constexpr UINT_PTR kCpuPollTimer = 2;
 constexpr UINT_PTR kCpuAnimTimer = 3;
+constexpr UINT_PTR kNoteAutosaveTimer = 4;
 constexpr UINT kSettingsChangedMessage = WM_APP + 1;
 constexpr wchar_t kClockClassName[] = L"WindhawkWin7ClockWidget";
 constexpr wchar_t kCalendarClassName[] = L"WindhawkWin7CalendarWidget";
@@ -202,7 +231,6 @@ enum WidgetId {
 
 enum HoverButtonId {
     HoverBtnNone = 0,
-    HoverBtnClose = 1,
     HoverBtnSizeOrOpts = 2,
     HoverBtnDrag = 3,
     CalBtnPrevMonth = 4,
@@ -295,6 +323,16 @@ float g_dispCpuPct = 0.0f;
 float g_dispRamPct = 0.0f;
 bool g_cpuAnimRunning = false;
 
+// Session & UX state
+bool g_sessionLocked = false;
+bool g_magneticSnap = true;
+bool g_widgetTopmost[WidgetCount] = {false, false, false};
+
+// Per-user SID storage prefix
+std::wstring g_userSidPrefix;
+bool g_sidInitialized = false;
+bool g_sidMigrated = false;
+
 // Interaction state
 int g_hoveredWidget = -1;
 int g_hoveredBtn = HoverBtnNone;
@@ -302,6 +340,8 @@ bool g_trackingMouse[WidgetCount] = {false, false, false};
 int g_dragWidget = -1;
 PointF g_dragOffset = PointF(0, 0);
 PointF g_dragStartScreen = PointF(0, 0);
+int g_lastDragWinX = INT_MIN;
+int g_lastDragWinY = INT_MIN;
 bool g_dragMoved = false;
 bool g_positionsInitialized = false;
 
@@ -315,6 +355,89 @@ struct RenderSurface {
 
 RenderSurface g_surfaces[WidgetCount];
 
+// Sticky Notes state & constants
+constexpr int kMaxStickyNotes = 10;
+constexpr int kMaxNoteTextChars = 4096;
+constexpr wchar_t kStickyNoteClassName[] = L"WindhawkWin7StickyNote";
+constexpr wchar_t kStickyEditorClassName[] = L"WindhawkWin7StickyNoteEditor";
+constexpr float kNoteDefaultW = 190.0f;
+constexpr float kNoteDefaultH = 190.0f;
+constexpr float kNoteMinW = 135.0f;
+constexpr float kNoteMinH = 115.0f;
+constexpr float kNoteMaxW = 480.0f;
+constexpr float kNoteMaxH = 480.0f;
+constexpr float kNoteHeaderH = 26.0f;
+constexpr float kNoteResizeGrip = 14.0f;
+constexpr float kNoteShadowPad = 8.0f;
+
+struct NoteColorTheme {
+    Color header;
+    Color bodyTop;
+    Color bodyBot;
+    Color border;
+    Color icon;
+    COLORREF editBg;
+    const wchar_t* nameRu;
+    const wchar_t* nameEn;
+};
+
+const NoteColorTheme kNoteColors[6] = {
+    {Color(255, 248, 244, 152), Color(255, 254, 251, 182), Color(255, 248, 241, 138), Color(215, 212, 198,  84), Color(220,  96,  86,  24), RGB(252, 247, 165), L"Жёлтый",     L"Yellow"},
+    {Color(255, 196, 228, 248), Color(255, 214, 238, 254), Color(255, 184, 219, 244), Color(215, 136, 180, 212), Color(220,  38,  74, 108), RGB(202, 231, 250), L"Голубой",    L"Blue"},
+    {Color(255, 198, 240, 194), Color(255, 214, 247, 210), Color(255, 184, 232, 180), Color(215, 132, 188, 130), Color(220,  36,  92,  36), RGB(202, 241, 198), L"Зелёный",    L"Green"},
+    {Color(255, 246, 200, 224), Color(255, 252, 216, 235), Color(255, 242, 184, 214), Color(215, 206, 140, 174), Color(220, 118,  42,  76), RGB(248, 204, 226), L"Розовый",    L"Pink"},
+    {Color(255, 220, 204, 248), Color(255, 232, 220, 254), Color(255, 208, 188, 242), Color(215, 164, 142, 204), Color(220,  68,  44, 114), RGB(222, 207, 249), L"Фиолетовый", L"Purple"},
+    {Color(255, 238, 240, 242), Color(255, 250, 250, 251), Color(255, 235, 237, 240), Color(215, 178, 182, 188), Color(220,  72,  76,  82), RGB(244, 245, 247), L"Белый",      L"White"}
+};
+
+enum NoteHitArea {
+    NoteHitNone = 0,
+    NoteHitAdd = 1,
+    NoteHitClose = 2,
+    NoteHitHeader = 3,
+    NoteHitResize = 4,
+    NoteHitBody = 5
+};
+
+struct StickyNote {
+    bool active = false;
+    HWND hwnd = nullptr;
+    RenderSurface surface;
+    PointF pos = PointF(0, 0);
+    float width = kNoteDefaultW;
+    float height = kNoteDefaultH;
+    float scale = 1.0f;
+    int colorIndex = 0;
+    bool useSegoeUI = false;
+    bool alwaysOnTop = false;
+    std::wstring text;
+    int hoverArea = NoteHitNone;
+    bool trackingMouse = false;
+};
+
+bool g_showStickyNotes = false;
+StickyNote g_notes[kMaxStickyNotes];
+
+// Inline Sticky Note editor state
+HWND g_noteEditorHost = nullptr;
+HWND g_noteEditCtrl = nullptr;
+HFONT g_noteEditFont = nullptr;
+HBRUSH g_noteEditBgBrush = nullptr;
+COLORREF g_noteEditBgColor = RGB(252, 247, 165);
+int g_noteWheelAccum = 0;
+int g_editingNoteIdx = -1;
+
+// Sticky Note drag/resize state
+int g_noteDragIdx = -1;
+bool g_noteResizing = false;
+PointF g_noteDragOffset = PointF(0, 0);
+PointF g_noteDragStartScreen = PointF(0, 0);
+int g_lastNoteDragWinX = INT_MIN;
+int g_lastNoteDragWinY = INT_MIN;
+float g_noteResizeStartW = 0.0f;
+float g_noteResizeStartH = 0.0f;
+bool g_noteDragMoved = false;
+
 struct CpuMeterCache {
     Bitmap* layerA = nullptr;
     Bitmap* layerB = nullptr;
@@ -327,6 +450,26 @@ struct CpuMeterCache {
 
 CpuMeterCache g_cpuCache;
 FontFamily* g_segoeFontFamily = nullptr;
+FontFamily* g_segoePrintFamily = nullptr;
+bool g_segoePrintChecked = false;
+bool g_hasSegoePrint = false;
+
+void CloseStickyNoteEditor(bool saveChanges);
+void SyncStickyNoteWindows();
+void RenderAllStickyNotes();
+RectF GetNoteScreenBodyRect(int idx);
+void ClampNoteToVirtualScreen(int idx, bool duringDrag = false);
+void UpdateNoteScale(int idx);
+void CreateDefaultStickyNoteIfEmpty();
+void SaveWidgetStateToStorage();
+void SaveStickyNotesToStorage();
+void SaveStickyNoteTextOnly(int idx);
+bool CommitStickyNoteEditorText();
+void SaveStateToStorage();
+void OpenClockOptionsDialog();
+void ToggleCpuMeterExpanded();
+void RenderWidget(int widgetId);
+void Render();
 
 void InvalidateCpuMeterCache() {
     if (g_cpuCache.layerA) { delete g_cpuCache.layerA; g_cpuCache.layerA = nullptr; }
@@ -344,6 +487,12 @@ void CleanupGdiplusCache() {
         delete g_segoeFontFamily;
         g_segoeFontFamily = nullptr;
     }
+    if (g_segoePrintFamily) {
+        delete g_segoePrintFamily;
+        g_segoePrintFamily = nullptr;
+    }
+    g_segoePrintChecked = false;
+    g_hasSegoePrint = false;
 }
 
 // ── Localization ─────────────────────────────────────────────────────────────
@@ -463,12 +612,6 @@ bool IsWidgetVisibleFlag(int widgetId) {
     return g_showCpuMeter;
 }
 
-void SetWidgetVisibleFlag(int widgetId, bool visible) {
-    if (widgetId == WidgetClock) g_showClock = visible;
-    else if (widgetId == WidgetCalendar) g_showCalendar = visible;
-    else if (widgetId == WidgetCpuMeter) g_showCpuMeter = visible;
-}
-
 PointF& GetWidgetPosRef(int widgetId) {
     if (widgetId == WidgetClock) return g_clockPos;
     if (widgetId == WidgetCalendar) return g_calendarPos;
@@ -503,6 +646,12 @@ void UpdateEffectiveScale() {
         static_cast<LONG>(std::round(g_cpuPos.Y + cpuHalfY))
     };
     g_cpuScale = g_userScale * GetMonitorDpiScaleForPoint(cpuPt, g_cpuHwnd.load());
+
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].active) {
+            UpdateNoteScale(i);
+        }
+    }
 }
 
 RECT GetFullVirtualScreenRect() {
@@ -584,7 +733,7 @@ RectF GetWidgetLocalHoverBarRect(int widgetId) {
     const float s = GetWidgetScale(widgetId);
     RectF body = GetWidgetLocalBodyRect(widgetId);
     float topOffset = (widgetId == WidgetCpuMeter) ? 5.0f * s : 4.0f * s;
-    return RectF(body.X + body.Width + 1.0f * s, body.Y + topOffset, 20.0f * s, 56.0f * s);
+    return RectF(body.X + body.Width + 1.0f * s, body.Y + topOffset, 20.0f * s, 38.0f * s);
 }
 
 RectF GetWidgetScreenBodyRect(int widgetId) {
@@ -626,6 +775,99 @@ void ClampWidgetToVirtualScreen(int widgetId, bool duringDrag = false) {
 
     pos.X = ClampF(pos.X, minX, maxX);
     pos.Y = ClampF(pos.Y, minY, maxY);
+}
+
+HWND GetZOrderInsertAfter(bool topmost) {
+    return topmost ? HWND_TOPMOST : HWND_BOTTOM;
+}
+
+void ApplyWidgetZOrder(HWND hwnd, bool topmost) {
+    if (!hwnd || !IsWindow(hwnd)) return;
+    SetWindowPos(hwnd, GetZOrderInsertAfter(topmost), 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+}
+
+void ApplyMagneticSnap(PointF& posRef, const RectF& localBody, float rightExtraExtent,
+                       float scale, int excludeWidgetId, int excludeNoteIdx) {
+    if (!g_magneticSnap || (GetKeyState(VK_SHIFT) & 0x8000) != 0) return;
+
+    const float snapDist = ClampF(std::round(12.0f * scale), 8.0f, 24.0f);
+    const float gap = std::round(6.0f * scale);
+
+    const float curL = posRef.X + localBody.X;
+    const float curT = posRef.Y + localBody.Y;
+    const float curR = curL + localBody.Width;
+    const float curB = curT + localBody.Height;
+
+    float bestDx = 0.0f;
+    float bestAbsDx = snapDist + 1.0f;
+    float bestDy = 0.0f;
+    float bestAbsDy = snapDist + 1.0f;
+
+    auto tryX = [&](float dx) {
+        float adx = std::fabs(dx);
+        if (adx < bestAbsDx) {
+            bestAbsDx = adx;
+            bestDx = dx;
+        }
+    };
+    auto tryY = [&](float dy) {
+        float ady = std::fabs(dy);
+        if (ady < bestAbsDy) {
+            bestAbsDy = ady;
+            bestDy = dy;
+        }
+    };
+
+    // Snap to current monitor's work area edges
+    POINT centerPt = {
+        static_cast<LONG>(std::round((curL + curR) * 0.5f)),
+        static_cast<LONG>(std::round((curT + curB) * 0.5f))
+    };
+    HMONITOR hMon = MonitorFromPoint(centerPt, MONITOR_DEFAULTTONEAREST);
+    if (hMon) {
+        MONITORINFO mi = {};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(hMon, &mi)) {
+            tryX(static_cast<float>(mi.rcWork.left) - curL);
+            tryX((static_cast<float>(mi.rcWork.right) - rightExtraExtent) - curR);
+            tryY(static_cast<float>(mi.rcWork.top) - curT);
+            tryY(static_cast<float>(mi.rcWork.bottom) - curB);
+        }
+    }
+
+    // Snap to neighboring visible widgets and sticky notes
+    const float margin = 80.0f * scale;
+    auto snapToNeighbor = [&](const RectF& other) {
+        if (curT < other.Y + other.Height + margin && curB > other.Y - margin) {
+            tryX(other.X - curL);
+            tryX((other.X + other.Width) - curR);
+            tryX((other.X + other.Width + gap) - curL);
+            tryX((other.X - gap) - curR);
+        }
+        if (curL < other.X + other.Width + margin && curR > other.X - margin) {
+            tryY(other.Y - curT);
+            tryY((other.Y + other.Height) - curB);
+            tryY((other.Y + other.Height + gap) - curT);
+            tryY((other.Y - gap) - curB);
+        }
+    };
+
+    for (int i = 0; i < WidgetCount; ++i) {
+        if (i != excludeWidgetId && IsWidgetVisibleFlag(i)) {
+            snapToNeighbor(GetWidgetScreenBodyRect(i));
+        }
+    }
+    if (g_showStickyNotes) {
+        for (int j = 0; j < kMaxStickyNotes; ++j) {
+            if (j != excludeNoteIdx && g_notes[j].active) {
+                snapToNeighbor(GetNoteScreenBodyRect(j));
+            }
+        }
+    }
+
+    if (bestAbsDx <= snapDist) posRef.X += bestDx;
+    if (bestAbsDy <= snapDist) posRef.Y += bestDy;
 }
 
 // ── Time & Date Calculations ─────────────────────────────────────────────────
@@ -778,7 +1020,7 @@ void SampleCpuAndRamUsage(bool snapNeedlesImmediately = false) {
     if (snapNeedlesImmediately) {
         g_dispCpuPct = g_targetCpuPct;
         g_dispRamPct = g_targetRamPct;
-    } else if (HWND cpuHwnd = g_cpuHwnd.load(); cpuHwnd && IsWindow(cpuHwnd) && g_showCpuMeter) {
+    } else if (HWND cpuHwnd = g_cpuHwnd.load(); cpuHwnd && IsWindow(cpuHwnd) && g_showCpuMeter && !g_sessionLocked) {
         if (std::fabs(g_dispCpuPct - g_targetCpuPct) >= 1.0f ||
             std::fabs(g_dispRamPct - g_targetRamPct) >= 1.0f) {
             if (!g_cpuAnimRunning) {
@@ -796,7 +1038,7 @@ void SyncCpuMeterTimers() {
     HWND cpuHwnd = g_cpuHwnd.load();
     if (!cpuHwnd || !IsWindow(cpuHwnd)) return;
 
-    if (g_showCpuMeter) {
+    if (g_showCpuMeter && !g_sessionLocked) {
         if (!g_cpuTimesInitialized) {
             SampleCpuAndRamUsage(true);
             // Quick initial delta after 250ms so CPU% populates almost immediately on launch
@@ -814,28 +1056,196 @@ void SyncCpuMeterTimers() {
     }
 }
 
-// ── Persistence & Settings ───────────────────────────────────────────────────
+// ── Per-User SID Storage & Persistence ───────────────────────────────────────
 
-void SaveStateToStorage() {
+void InitUserSidPrefix() {
+    if (g_sidInitialized) return;
+    g_sidInitialized = true;
+
+    HANDLE hToken = nullptr;
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+        DWORD len = 0;
+        GetTokenInformation(hToken, TokenUser, nullptr, 0, &len);
+        if (len > 0) {
+            std::vector<BYTE> buf(len);
+            if (GetTokenInformation(hToken, TokenUser, buf.data(), len, &len)) {
+                const TOKEN_USER* user = reinterpret_cast<const TOKEN_USER*>(buf.data());
+                LPWSTR sidStr = nullptr;
+                if (user && user->User.Sid && ConvertSidToStringSidW(user->User.Sid, &sidStr)) {
+                    g_userSidPrefix = std::wstring(sidStr) + L"_";
+                    LocalFree(sidStr);
+                }
+            }
+        }
+        CloseHandle(hToken);
+    }
+
+    if (!g_userSidPrefix.empty()) {
+        g_sidMigrated = Wh_GetIntValue((g_userSidPrefix + L"sidMigrated").c_str(), 0) != 0;
+    }
+}
+
+std::wstring MakeUserKey(const wchar_t* baseName) {
+    if (g_userSidPrefix.empty()) return baseName;
+    return g_userSidPrefix + baseName;
+}
+
+int GetUserIntValue(const wchar_t* baseName, int defaultValue) {
+    InitUserSidPrefix();
+    if (!g_userSidPrefix.empty()) {
+        int v = Wh_GetIntValue(MakeUserKey(baseName).c_str(), INT_MIN);
+        if (v != INT_MIN) return v;
+    }
+    if (!g_sidMigrated) {
+        return Wh_GetIntValue(baseName, defaultValue);
+    }
+    return defaultValue;
+}
+
+void SetUserIntValue(const wchar_t* baseName, int value) {
+    InitUserSidPrefix();
+    Wh_SetIntValue(MakeUserKey(baseName).c_str(), value);
+}
+
+size_t GetUserStringValue(const wchar_t* baseName, wchar_t* buf, size_t bufChars) {
+    InitUserSidPrefix();
+    if (!g_userSidPrefix.empty()) {
+        size_t n = Wh_GetStringValue(MakeUserKey(baseName).c_str(), buf, bufChars);
+        if (n > 0) return n;
+    }
+    if (!g_sidMigrated) {
+        return Wh_GetStringValue(baseName, buf, bufChars);
+    }
+    if (buf && bufChars > 0) buf[0] = L'\0';
+    return 0;
+}
+
+void SetUserStringValue(const wchar_t* baseName, const wchar_t* value) {
+    InitUserSidPrefix();
+    Wh_SetStringValue(MakeUserKey(baseName).c_str(), value);
+}
+
+std::wstring EscapeNoteText(const std::wstring& raw) {
+    std::wstring out;
+    out.reserve(raw.size() + 16);
+    for (wchar_t ch : raw) {
+        if (ch == L'\\') {
+            out += L"\\\\";
+        } else if (ch == L'\r') {
+            out += L"\\r";
+        } else if (ch == L'\n') {
+            out += L"\\n";
+        } else {
+            out.push_back(ch);
+        }
+    }
+    return out;
+}
+
+std::wstring UnescapeNoteText(const wchar_t* escaped) {
+    std::wstring out;
+    if (!escaped) return out;
+    for (size_t i = 0; escaped[i] != L'\0'; ++i) {
+        if (escaped[i] == L'\\' && escaped[i + 1] != L'\0') {
+            wchar_t next = escaped[i + 1];
+            if (next == L'\\') {
+                out.push_back(L'\\');
+                ++i;
+            } else if (next == L'r') {
+                out.push_back(L'\r');
+                ++i;
+            } else if (next == L'n') {
+                out.push_back(L'\n');
+                ++i;
+            } else {
+                out.push_back(escaped[i]);
+            }
+        } else {
+            out.push_back(escaped[i]);
+        }
+    }
+    return out;
+}
+
+void SaveWidgetStateToStorage() {
+    InitUserSidPrefix();
+
     wchar_t buf[128];
     swprintf_s(buf, L"%.1f,%.1f", g_clockPos.X, g_clockPos.Y);
-    Wh_SetStringValue(L"clockPos", buf);
+    SetUserStringValue(L"clockPos", buf);
 
     swprintf_s(buf, L"%.1f,%.1f", g_calendarPos.X, g_calendarPos.Y);
-    Wh_SetStringValue(L"calendarPos", buf);
+    SetUserStringValue(L"calendarPos", buf);
 
     swprintf_s(buf, L"%.1f,%.1f", g_cpuPos.X, g_cpuPos.Y);
-    Wh_SetStringValue(L"cpuPos", buf);
+    SetUserStringValue(L"cpuPos", buf);
 
-    Wh_SetIntValue(L"savedClockSkin", g_clockSkin);
-    Wh_SetIntValue(L"savedShowSeconds", g_showSeconds ? 1 : 0);
-    Wh_SetIntValue(L"savedClockTz", g_clockTzIndex);
-    Wh_SetStringValue(L"savedClockName", g_clockName);
-    Wh_SetIntValue(L"savedCalExpanded", g_calendarExpanded ? 1 : 0);
-    Wh_SetIntValue(L"savedCpuExpanded", g_cpuMeterExpanded ? 1 : 0);
-    Wh_SetIntValue(L"savedShowClock", g_showClock ? 1 : 0);
-    Wh_SetIntValue(L"savedShowCalendar", g_showCalendar ? 1 : 0);
-    Wh_SetIntValue(L"savedShowCpuMeter", g_showCpuMeter ? 1 : 0);
+    SetUserIntValue(L"savedClockSkin", g_clockSkin);
+    SetUserIntValue(L"savedShowSeconds", g_showSeconds ? 1 : 0);
+    SetUserIntValue(L"savedClockTz", g_clockTzIndex);
+    SetUserStringValue(L"savedClockName", g_clockName);
+    SetUserIntValue(L"savedCalExpanded", g_calendarExpanded ? 1 : 0);
+    SetUserIntValue(L"savedCpuExpanded", g_cpuMeterExpanded ? 1 : 0);
+
+    SetUserIntValue(L"clockTopmost", g_widgetTopmost[WidgetClock] ? 1 : 0);
+    SetUserIntValue(L"calendarTopmost", g_widgetTopmost[WidgetCalendar] ? 1 : 0);
+    SetUserIntValue(L"cpuTopmost", g_widgetTopmost[WidgetCpuMeter] ? 1 : 0);
+}
+
+void SaveStickyNotesToStorage() {
+    InitUserSidPrefix();
+
+    int noteCount = 0;
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (!g_notes[i].active) continue;
+        wchar_t keyName[64];
+        swprintf_s(keyName, L"note%d_meta", noteCount);
+        wchar_t metaBuf[160];
+        swprintf_s(metaBuf, L"%.1f,%.1f,%.1f,%.1f,%d,%d,%d",
+                   g_notes[i].pos.X, g_notes[i].pos.Y,
+                   g_notes[i].width, g_notes[i].height,
+                   g_notes[i].colorIndex,
+                   g_notes[i].useSegoeUI ? 1 : 0,
+                   g_notes[i].alwaysOnTop ? 1 : 0);
+        SetUserStringValue(keyName, metaBuf);
+
+        swprintf_s(keyName, L"note%d_text", noteCount);
+        std::wstring esc = EscapeNoteText(g_notes[i].text);
+        SetUserStringValue(keyName, esc.c_str());
+        ++noteCount;
+    }
+    SetUserIntValue(L"noteCount", noteCount);
+    for (int k = noteCount; k < kMaxStickyNotes; ++k) {
+        wchar_t keyName[64];
+        swprintf_s(keyName, L"note%d_meta", k);
+        Wh_DeleteValue(MakeUserKey(keyName).c_str());
+        swprintf_s(keyName, L"note%d_text", k);
+        Wh_DeleteValue(MakeUserKey(keyName).c_str());
+    }
+}
+
+void SaveStickyNoteTextOnly(int idx) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return;
+    InitUserSidPrefix();
+
+    int saveSlot = 0;
+    for (int i = 0; i < idx; ++i) {
+        if (g_notes[i].active) ++saveSlot;
+    }
+    wchar_t keyName[64];
+    swprintf_s(keyName, L"note%d_text", saveSlot);
+    std::wstring esc = EscapeNoteText(g_notes[idx].text);
+    SetUserStringValue(keyName, esc.c_str());
+}
+
+void SaveStateToStorage() {
+    SaveWidgetStateToStorage();
+    SaveStickyNotesToStorage();
+
+    if (!g_userSidPrefix.empty()) {
+        Wh_SetIntValue(MakeUserKey(L"sidMigrated").c_str(), 1);
+        g_sidMigrated = true;
+    }
 }
 
 void ApplyDefaultPositions() {
@@ -875,7 +1285,12 @@ void AdjustCpuPosForSizeToggle(bool nowExpanded) {
 }
 
 void LoadStateAndSettings(bool fromWindhawkSettingsChange) {
+    InitUserSidPrefix();
     DetectLanguage();
+
+    if (fromWindhawkSettingsChange) {
+        CloseStickyNoteEditor(true);
+    }
 
     int scalePct = Wh_GetIntSetting(L"widgetScale");
     if (scalePct < 50 || scalePct > 300) scalePct = 100;
@@ -885,9 +1300,13 @@ void LoadStateAndSettings(bool fromWindhawkSettingsChange) {
     if (opacityPct < 20 || opacityPct > 100) opacityPct = 100;
     g_masterOpacity = static_cast<BYTE>(std::round((opacityPct / 100.0f) * 255.0f));
 
-    bool cfgShowClock = Wh_GetIntSetting(L"showClock") != 0;
-    bool cfgShowCalendar = Wh_GetIntSetting(L"showCalendar") != 0;
-    bool cfgShowCpuMeter = Wh_GetIntSetting(L"showCpuMeter") != 0;
+    g_magneticSnap = Wh_GetIntSetting(L"magneticSnap") != 0;
+
+    // Windhawk settings are the sole source of truth for widget visibility
+    g_showClock = Wh_GetIntSetting(L"showClock") != 0;
+    g_showCalendar = Wh_GetIntSetting(L"showCalendar") != 0;
+    g_showCpuMeter = Wh_GetIntSetting(L"showCpuMeter") != 0;
+    g_showStickyNotes = Wh_GetIntSetting(L"showStickyNotes") != 0;
 
     int cfgSkin = 0;
     {
@@ -912,64 +1331,43 @@ void LoadStateAndSettings(bool fromWindhawkSettingsChange) {
 
     // Compare against the last known Windhawk settings so widget-side changes
     // survive unrelated edits in the Windhawk settings UI.
-    int prevCfgShowClock = Wh_GetIntValue(L"prevCfgShowClock", -1);
-    int prevCfgShowCal   = Wh_GetIntValue(L"prevCfgShowCalendar", -1);
-    int prevCfgShowCpu   = Wh_GetIntValue(L"prevCfgShowCpuMeter", -1);
-    int prevCfgSkin      = Wh_GetIntValue(L"prevCfgClockSkin", -1);
-    int prevCfgSec       = Wh_GetIntValue(L"prevCfgShowSeconds", -1);
-    int prevCfgExp       = Wh_GetIntValue(L"prevCfgCalExpanded", -1);
-    int prevCfgCpuExp    = Wh_GetIntValue(L"prevCfgCpuExpanded", -1);
+    int prevCfgSkin      = GetUserIntValue(L"prevCfgClockSkin", -1);
+    int prevCfgSec       = GetUserIntValue(L"prevCfgShowSeconds", -1);
+    int prevCfgExp       = GetUserIntValue(L"prevCfgCalExpanded", -1);
+    int prevCfgCpuExp    = GetUserIntValue(L"prevCfgCpuExpanded", -1);
     wchar_t prevCfgName[64] = L"";
-    bool hasPrevCfgName  = Wh_GetStringValue(L"prevCfgClockName", prevCfgName, ARRAYSIZE(prevCfgName)) > 0 ||
-                           Wh_GetIntValue(L"prevCfgNameInit", 0) != 0;
+    bool hasPrevCfgName  = GetUserStringValue(L"prevCfgClockName", prevCfgName, ARRAYSIZE(prevCfgName)) > 0 ||
+                           GetUserIntValue(L"prevCfgNameInit", 0) != 0;
 
     // Load saved runtime state first
-    int savedShowClock = Wh_GetIntValue(L"savedShowClock", -1);
-    g_showClock = (savedShowClock != -1) ? (savedShowClock != 0) : cfgShowClock;
-
-    int savedShowCal = Wh_GetIntValue(L"savedShowCalendar", -1);
-    g_showCalendar = (savedShowCal != -1) ? (savedShowCal != 0) : cfgShowCalendar;
-
-    int savedShowCpu = Wh_GetIntValue(L"savedShowCpuMeter", -1);
-    g_showCpuMeter = (savedShowCpu != -1) ? (savedShowCpu != 0) : cfgShowCpuMeter;
-
-    int savedSkin = Wh_GetIntValue(L"savedClockSkin", -1);
+    int savedSkin = GetUserIntValue(L"savedClockSkin", -1);
     g_clockSkin = (savedSkin >= 0 && savedSkin <= 7) ? savedSkin : cfgSkin;
 
-    int savedSec = Wh_GetIntValue(L"savedShowSeconds", -1);
+    int savedSec = GetUserIntValue(L"savedShowSeconds", -1);
     g_showSeconds = (savedSec != -1) ? (savedSec != 0) : cfgShowSeconds;
 
-    int savedTz = Wh_GetIntValue(L"savedClockTz", -1);
+    int savedTz = GetUserIntValue(L"savedClockTz", -1);
     if (savedTz >= 0 && savedTz < static_cast<int>(ARRAYSIZE(kTimeZones))) {
         g_clockTzIndex = savedTz;
     }
 
     wchar_t savedName[64] = {};
-    if (Wh_GetStringValue(L"savedClockName", savedName, ARRAYSIZE(savedName)) > 0 ||
-        Wh_GetIntValue(L"savedClockNameInit", 0) != 0) {
+    if (GetUserStringValue(L"savedClockName", savedName, ARRAYSIZE(savedName)) > 0 ||
+        GetUserIntValue(L"savedClockNameInit", 0) != 0) {
         wcsncpy_s(g_clockName, savedName, _TRUNCATE);
     } else {
         wcsncpy_s(g_clockName, cfgClockName, _TRUNCATE);
     }
 
-    int savedExp = Wh_GetIntValue(L"savedCalExpanded", -1);
+    int savedExp = GetUserIntValue(L"savedCalExpanded", -1);
     g_calendarExpanded = (savedExp != -1) ? (savedExp != 0) : cfgCalExpanded;
 
-    int savedCpuExp = Wh_GetIntValue(L"savedCpuExpanded", -1);
+    int savedCpuExp = GetUserIntValue(L"savedCpuExpanded", -1);
     bool prevCpuExpandedRuntime = g_cpuMeterExpanded;
     g_cpuMeterExpanded = (savedCpuExp != -1) ? (savedCpuExp != 0) : cfgCpuExpanded;
 
     // Apply any Windhawk setting whose value changed since the last load,
     // including changes made while the mod wasn't running.
-    if (prevCfgShowClock == -1 || prevCfgShowClock != (cfgShowClock ? 1 : 0)) {
-        g_showClock = cfgShowClock;
-    }
-    if (prevCfgShowCal == -1 || prevCfgShowCal != (cfgShowCalendar ? 1 : 0)) {
-        g_showCalendar = cfgShowCalendar;
-    }
-    if (prevCfgShowCpu == -1 || prevCfgShowCpu != (cfgShowCpuMeter ? 1 : 0)) {
-        g_showCpuMeter = cfgShowCpuMeter;
-    }
     if (prevCfgSkin == -1 || prevCfgSkin != cfgSkin) {
         g_clockSkin = cfgSkin;
     }
@@ -986,42 +1384,28 @@ void LoadStateAndSettings(bool fromWindhawkSettingsChange) {
         g_cpuMeterExpanded = cfgCpuExpanded;
     }
 
-    if (!fromWindhawkSettingsChange) {
-        // If all widgets were closed in the previous session, restore from settings
-        // so the user isn't left with zero visible widgets on startup.
-        if (!g_showClock && !g_showCalendar && !g_showCpuMeter &&
-            (cfgShowClock || cfgShowCalendar || cfgShowCpuMeter)) {
-            g_showClock = cfgShowClock;
-            g_showCalendar = cfgShowCalendar;
-            g_showCpuMeter = cfgShowCpuMeter;
-        }
-    }
-
     // Record current Windhawk settings snapshot & runtime state
-    Wh_SetIntValue(L"prevCfgShowClock", cfgShowClock ? 1 : 0);
-    Wh_SetIntValue(L"prevCfgShowCalendar", cfgShowCalendar ? 1 : 0);
-    Wh_SetIntValue(L"prevCfgShowCpuMeter", cfgShowCpuMeter ? 1 : 0);
-    Wh_SetIntValue(L"prevCfgClockSkin", cfgSkin);
-    Wh_SetIntValue(L"prevCfgShowSeconds", cfgShowSeconds ? 1 : 0);
-    Wh_SetIntValue(L"prevCfgCalExpanded", cfgCalExpanded ? 1 : 0);
-    Wh_SetIntValue(L"prevCfgCpuExpanded", cfgCpuExpanded ? 1 : 0);
-    Wh_SetStringValue(L"prevCfgClockName", cfgClockName);
-    Wh_SetIntValue(L"prevCfgNameInit", 1);
-    Wh_SetIntValue(L"savedClockNameInit", 1);
+    SetUserIntValue(L"prevCfgClockSkin", cfgSkin);
+    SetUserIntValue(L"prevCfgShowSeconds", cfgShowSeconds ? 1 : 0);
+    SetUserIntValue(L"prevCfgCalExpanded", cfgCalExpanded ? 1 : 0);
+    SetUserIntValue(L"prevCfgCpuExpanded", cfgCpuExpanded ? 1 : 0);
+    SetUserStringValue(L"prevCfgClockName", cfgClockName);
+    SetUserIntValue(L"prevCfgNameInit", 1);
+    SetUserIntValue(L"savedClockNameInit", 1);
 
     if (!g_positionsInitialized) {
         ApplyDefaultPositions();
         wchar_t buf[64];
         float x = 0, y = 0;
-        if (Wh_GetStringValue(L"clockPos", buf, ARRAYSIZE(buf)) > 0 &&
+        if (GetUserStringValue(L"clockPos", buf, ARRAYSIZE(buf)) > 0 &&
             swscanf_s(buf, L"%f,%f", &x, &y) == 2) {
             g_clockPos = PointF(x, y);
         }
-        if (Wh_GetStringValue(L"calendarPos", buf, ARRAYSIZE(buf)) > 0 &&
+        if (GetUserStringValue(L"calendarPos", buf, ARRAYSIZE(buf)) > 0 &&
             swscanf_s(buf, L"%f,%f", &x, &y) == 2) {
             g_calendarPos = PointF(x, y);
         }
-        if (Wh_GetStringValue(L"cpuPos", buf, ARRAYSIZE(buf)) > 0 &&
+        if (GetUserStringValue(L"cpuPos", buf, ARRAYSIZE(buf)) > 0 &&
             swscanf_s(buf, L"%f,%f", &x, &y) == 2) {
             g_cpuPos = PointF(x, y);
             if (savedCpuExp != -1 && (savedCpuExp != 0) != g_cpuMeterExpanded) {
@@ -1030,17 +1414,60 @@ void LoadStateAndSettings(bool fromWindhawkSettingsChange) {
         } else if (g_cpuMeterExpanded) {
             AdjustCpuPosForSizeToggle(true);
         }
+
+        g_widgetTopmost[WidgetClock] = GetUserIntValue(L"clockTopmost", 0) != 0;
+        g_widgetTopmost[WidgetCalendar] = GetUserIntValue(L"calendarTopmost", 0) != 0;
+        g_widgetTopmost[WidgetCpuMeter] = GetUserIntValue(L"cpuTopmost", 0) != 0;
+
+        int savedNoteCount = std::clamp(GetUserIntValue(L"noteCount", 0), 0, kMaxStickyNotes);
+        std::vector<wchar_t> textBuf(kMaxNoteTextChars * 2 + 16);
+        for (int i = 0; i < savedNoteCount; ++i) {
+            wchar_t keyName[64];
+            swprintf_s(keyName, L"note%d_meta", i);
+            wchar_t metaBuf[160] = {};
+            if (GetUserStringValue(keyName, metaBuf, ARRAYSIZE(metaBuf)) > 0) {
+                float nx = 0.0f, ny = 0.0f, nw = kNoteDefaultW, nh = kNoteDefaultH;
+                int ncol = 0, nui = 0, ntop = 0;
+                if (swscanf_s(metaBuf, L"%f,%f,%f,%f,%d,%d,%d",
+                              &nx, &ny, &nw, &nh, &ncol, &nui, &ntop) >= 4) {
+                    g_notes[i].active = true;
+                    g_notes[i].pos = PointF(nx, ny);
+                    g_notes[i].width = ClampF(nw, kNoteMinW, kNoteMaxW);
+                    g_notes[i].height = ClampF(nh, kNoteMinH, kNoteMaxH);
+                    g_notes[i].colorIndex = (ncol >= 0 && ncol < 6) ? ncol : 0;
+                    g_notes[i].useSegoeUI = (nui != 0);
+                    g_notes[i].alwaysOnTop = (ntop != 0);
+                    swprintf_s(keyName, L"note%d_text", i);
+                    textBuf[0] = L'\0';
+                    if (GetUserStringValue(keyName, textBuf.data(), textBuf.size()) > 0) {
+                        g_notes[i].text = UnescapeNoteText(textBuf.data());
+                    }
+                }
+            }
+        }
         g_positionsInitialized = true;
     } else if (fromWindhawkSettingsChange && g_cpuMeterExpanded != prevCpuExpandedRuntime) {
         AdjustCpuPosForSizeToggle(g_cpuMeterExpanded);
+    }
+
+    if (g_showStickyNotes) {
+        CreateDefaultStickyNoteIfEmpty();
     }
 
     UpdateEffectiveScale();
     ClampWidgetToVirtualScreen(WidgetClock);
     ClampWidgetToVirtualScreen(WidgetCalendar);
     ClampWidgetToVirtualScreen(WidgetCpuMeter);
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].active) {
+            ClampNoteToVirtualScreen(i);
+        }
+    }
     SyncCalendarWithTodayIfUnset();
     SyncCpuMeterTimers();
+    if (fromWindhawkSettingsChange) {
+        SyncStickyNoteWindows();
+    }
     SaveStateToStorage();
 }
 
@@ -1071,7 +1498,7 @@ void DrawRoundRect(Graphics& g, const RectF& rc, float r, const Pen& pen) {
     g.DrawPath(&pen, &path);
 }
 
-// ── Windows 7 Hover Control Bar (Close [X], Larger/Options, Drag Dots) ───────
+// ── Windows 7 Hover Control Bar (Larger/Options, Drag Dots) ──────────────────
 
 void DrawWin7HoverToolbar(Graphics& g, int widgetId) {
     if (g_hoveredWidget != widgetId || g_dragWidget >= 0) return;
@@ -1092,32 +1519,20 @@ void DrawWin7HoverToolbar(Graphics& g, int widgetId) {
     Pen innerGlass(Color(95, 255, 255, 255), 1.0f * s);
     DrawRoundRect(g, innerBorderRc, 2.5f * s, innerGlass);
 
-    // 3 zones:
-    // Top: Close [X] (height 18)
-    // Middle: Options (Clock) or Larger/Smaller (Calendar & CPU Meter) (height 18)
+    // 2 zones:
+    // Top: Options (Clock) or Larger/Smaller (Calendar & CPU Meter) (height 18)
     // Bottom: Drag grip dots (height 20)
-    RectF btnCloseRc(bar.X + 2.0f * s, bar.Y + 2.0f * s, bar.Width - 4.0f * s, 17.0f * s);
-    RectF btnMidRc(bar.X + 2.0f * s, bar.Y + 20.0f * s, bar.Width - 4.0f * s, 17.0f * s);
-    RectF gripRc(bar.X + 2.0f * s, bar.Y + 38.0f * s, bar.Width - 4.0f * s, 16.0f * s);
+    RectF btnMidRc(bar.X + 2.0f * s, bar.Y + 2.0f * s, bar.Width - 4.0f * s, 17.0f * s);
+    RectF gripRc(bar.X + 2.0f * s, bar.Y + 20.0f * s, bar.Width - 4.0f * s, 16.0f * s);
 
-    // Dividers
+    // Divider
     Pen divDark(Color(180, 12, 16, 22), 1.0f * s);
     Pen divLight(Color(65, 255, 255, 255), 1.0f * s);
     g.DrawLine(&divDark, bar.X + 2.0f * s, bar.Y + 19.5f * s, bar.X + bar.Width - 2.0f * s, bar.Y + 19.5f * s);
     g.DrawLine(&divLight, bar.X + 2.0f * s, bar.Y + 20.5f * s, bar.X + bar.Width - 2.0f * s, bar.Y + 20.5f * s);
-    g.DrawLine(&divDark, bar.X + 2.0f * s, bar.Y + 37.5f * s, bar.X + bar.Width - 2.0f * s, bar.Y + 37.5f * s);
-    g.DrawLine(&divLight, bar.X + 2.0f * s, bar.Y + 38.5f * s, bar.X + bar.Width - 2.0f * s, bar.Y + 38.5f * s);
 
-    // Hover highlights
-    if (g_hoveredBtn == HoverBtnClose) {
-        LinearGradientBrush redGlow(
-            PointF(btnCloseRc.X, btnCloseRc.Y),
-            PointF(btnCloseRc.X, btnCloseRc.Y + btnCloseRc.Height),
-            Color(235, 235, 115, 105), Color(235, 185, 30, 25));
-        FillRoundRect(g, btnCloseRc, 2.0f * s, redGlow);
-        Pen redRim(Color(220, 255, 180, 170), 1.0f * s);
-        DrawRoundRect(g, btnCloseRc, 2.0f * s, redRim);
-    } else if (g_hoveredBtn == HoverBtnSizeOrOpts) {
+    // Hover highlight
+    if (g_hoveredBtn == HoverBtnSizeOrOpts) {
         LinearGradientBrush blueGlow(
             PointF(btnMidRc.X, btnMidRc.Y),
             PointF(btnMidRc.X, btnMidRc.Y + btnMidRc.Height),
@@ -1127,25 +1542,7 @@ void DrawWin7HoverToolbar(Graphics& g, int widgetId) {
         DrawRoundRect(g, btnMidRc, 2.0f * s, blueRim);
     }
 
-    // Draw [X] icon
-    {
-        float cx = btnCloseRc.X + btnCloseRc.Width * 0.5f;
-        float cy = btnCloseRc.Y + btnCloseRc.Height * 0.5f;
-        float d = 3.6f * s;
-        Pen shadowPen(Color(160, 0, 0, 0), 2.2f * s);
-        shadowPen.SetStartCap(LineCapRound);
-        shadowPen.SetEndCap(LineCapRound);
-        g.DrawLine(&shadowPen, cx - d, cy - d + 0.8f * s, cx + d, cy + d + 0.8f * s);
-        g.DrawLine(&shadowPen, cx + d, cy - d + 0.8f * s, cx - d, cy + d + 0.8f * s);
-
-        Pen xPen(Color(245, 245, 248, 255), 1.8f * s);
-        xPen.SetStartCap(LineCapRound);
-        xPen.SetEndCap(LineCapRound);
-        g.DrawLine(&xPen, cx - d, cy - d, cx + d, cy + d);
-        g.DrawLine(&xPen, cx + d, cy - d, cx - d, cy + d);
-    }
-
-    // Draw Middle Button: Wrench (Clock) or Larger/Smaller box (Calendar & CPU Meter)
+    // Draw Top Button: Wrench (Clock) or Larger/Smaller box (Calendar & CPU Meter)
     {
         float cx = btnMidRc.X + btnMidRc.Width * 0.5f;
         float cy = btnMidRc.Y + btnMidRc.Height * 0.5f;
@@ -3651,6 +4048,1131 @@ void DrawCpuMeterGadget(Graphics& g) {
     DrawWin7HoverToolbar(g, WidgetCpuMeter);
 }
 
+// ── Classic Windows 7 Sticky Notes (Записки) ─────────────────────────────────
+
+void DestroySurfaceRef(RenderSurface& surf) {
+    if (surf.memDc) {
+        if (surf.oldBitmap)
+            SelectObject(surf.memDc, surf.oldBitmap);
+        if (surf.bitmap)
+            DeleteObject(surf.bitmap);
+        DeleteDC(surf.memDc);
+    }
+    surf = {};
+}
+
+bool EnsureSurfaceRef(RenderSurface& surf, HDC screenDc, int width, int height) {
+    if (surf.memDc && surf.bitmap &&
+        surf.width == width && surf.height == height) {
+        return true;
+    }
+    DestroySurfaceRef(surf);
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = width;
+    bi.bmiHeader.biHeight = -height;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    surf.memDc = CreateCompatibleDC(screenDc);
+    if (!surf.memDc) return false;
+    surf.bitmap = CreateDIBSection(screenDc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!surf.bitmap) {
+        DestroySurfaceRef(surf);
+        return false;
+    }
+    surf.oldBitmap = SelectObject(surf.memDc, surf.bitmap);
+    surf.width = width;
+    surf.height = height;
+    return true;
+}
+
+FontFamily* GetStickyNoteFontFamily(bool useSegoeUI) {
+    if (!useSegoeUI) {
+        if (!g_segoePrintChecked) {
+            g_segoePrintChecked = true;
+            FontFamily* pf = new FontFamily(L"Segoe Print");
+            if (pf->GetLastStatus() == Ok) {
+                g_segoePrintFamily = pf;
+                g_hasSegoePrint = true;
+            } else {
+                delete pf;
+                g_hasSegoePrint = false;
+            }
+        }
+        if (g_hasSegoePrint && g_segoePrintFamily && g_segoePrintFamily->GetLastStatus() == Ok) {
+            return g_segoePrintFamily;
+        }
+    }
+    if (!g_segoeFontFamily || g_segoeFontFamily->GetLastStatus() != Ok) {
+        delete g_segoeFontFamily;
+        g_segoeFontFamily = new FontFamily(L"Segoe UI");
+    }
+    if (g_segoeFontFamily && g_segoeFontFamily->GetLastStatus() == Ok) {
+        return g_segoeFontFamily;
+    }
+    return const_cast<FontFamily*>(FontFamily::GenericSansSerif());
+}
+
+void UpdateNoteScale(int idx) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return;
+    float prevS = (g_notes[idx].scale > 0.1f) ? g_notes[idx].scale : g_userScale;
+    POINT centerPt = {
+        static_cast<LONG>(std::round(g_notes[idx].pos.X + (kNoteShadowPad + g_notes[idx].width * 0.5f) * prevS)),
+        static_cast<LONG>(std::round(g_notes[idx].pos.Y + (kNoteShadowPad + g_notes[idx].height * 0.5f) * prevS))
+    };
+    g_notes[idx].scale = g_userScale * GetMonitorDpiScaleForPoint(centerPt, g_notes[idx].hwnd);
+}
+
+SizeF GetNoteWindowSize(int idx) {
+    const float s = g_notes[idx].scale;
+    const float pad = std::round(kNoteShadowPad * s);
+    return SizeF(std::ceil(g_notes[idx].width * s + pad * 2.0f),
+                 std::ceil(g_notes[idx].height * s + pad * 2.0f));
+}
+
+RectF GetNoteLocalBodyRect(int idx) {
+    const float s = g_notes[idx].scale;
+    const float pad = std::round(kNoteShadowPad * s);
+    return RectF(pad, pad, g_notes[idx].width * s, g_notes[idx].height * s);
+}
+
+RectF GetNoteScreenBodyRect(int idx) {
+    RectF local = GetNoteLocalBodyRect(idx);
+    return RectF(g_notes[idx].pos.X + local.X, g_notes[idx].pos.Y + local.Y, local.Width, local.Height);
+}
+
+RectF GetNoteAddBtnRect(int idx) {
+    const float s = g_notes[idx].scale;
+    RectF body = GetNoteLocalBodyRect(idx);
+    return RectF(body.X + 4.0f * s, body.Y + 3.0f * s, 20.0f * s, 20.0f * s);
+}
+
+RectF GetNoteCloseBtnRect(int idx) {
+    const float s = g_notes[idx].scale;
+    RectF body = GetNoteLocalBodyRect(idx);
+    return RectF(body.X + body.Width - 24.0f * s, body.Y + 3.0f * s, 20.0f * s, 20.0f * s);
+}
+
+RectF GetNoteResizeCornerRect(int idx) {
+    const float s = g_notes[idx].scale;
+    RectF body = GetNoteLocalBodyRect(idx);
+    float grip = kNoteResizeGrip * s;
+    return RectF(body.X + body.Width - grip, body.Y + body.Height - grip, grip, grip);
+}
+
+RectF GetNoteTextLocalRect(int idx) {
+    const float s = g_notes[idx].scale;
+    RectF body = GetNoteLocalBodyRect(idx);
+    float hdr = kNoteHeaderH * s;
+    return RectF(body.X + 10.0f * s,
+                 body.Y + hdr + 6.0f * s,
+                 std::max(24.0f, body.Width - 20.0f * s),
+                 std::max(24.0f, body.Height - hdr - 16.0f * s));
+}
+
+void ClampNoteToVirtualScreen(int idx, bool duringDrag) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return;
+    RectF body = GetNoteLocalBodyRect(idx);
+    PointF& pos = g_notes[idx].pos;
+
+    RECT targetRc = {
+        static_cast<LONG>(std::round(pos.X + body.X)),
+        static_cast<LONG>(std::round(pos.Y + body.Y)),
+        static_cast<LONG>(std::round(pos.X + body.X + body.Width)),
+        static_cast<LONG>(std::round(pos.Y + body.Y + body.Height))
+    };
+
+    RECT bounds = GetFullVirtualScreenRect();
+    if (!duringDrag) {
+        HMONITOR hMon = MonitorFromRect(&targetRc, MONITOR_DEFAULTTONEAREST);
+        if (hMon) {
+            MONITORINFO mi = {};
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(hMon, &mi)) {
+                bounds = mi.rcWork;
+            }
+        }
+    }
+
+    float minX = static_cast<float>(bounds.left) - body.X;
+    float minY = static_cast<float>(bounds.top) - body.Y;
+    float maxX = std::max(minX, static_cast<float>(bounds.right) - (body.X + body.Width));
+    float maxY = std::max(minY, static_cast<float>(bounds.bottom) - (body.Y + body.Height));
+
+    pos.X = ClampF(pos.X, minX, maxX);
+    pos.Y = ClampF(pos.Y, minY, maxY);
+}
+
+void CreateDefaultStickyNoteIfEmpty() {
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].active) return;
+    }
+
+    RECT workArea = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &workArea, 0);
+    POINT initPt = {workArea.right - 260, workArea.top + 80};
+    const float s = g_userScale * GetMonitorDpiScaleForPoint(initPt);
+
+    StickyNote& n = g_notes[0];
+    n.active = true;
+    n.width = kNoteDefaultW;
+    n.height = kNoteDefaultH;
+    n.scale = s;
+    n.colorIndex = 0;
+    n.useSegoeUI = false;
+    n.alwaysOnTop = false;
+    n.text.clear();
+
+    float x = std::max(static_cast<float>(workArea.left) + 20.0f * s,
+                       static_cast<float>(workArea.right) - (170.0f + kNoteDefaultW + 24.0f) * s);
+    float y = static_cast<float>(workArea.top) + 20.0f * s;
+    n.pos = PointF(x, y);
+    ClampNoteToVirtualScreen(0);
+}
+
+int GetActiveStickyNoteCount() {
+    int count = 0;
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].active) ++count;
+    }
+    return count;
+}
+
+void DrawStickyNote(Graphics& g, int idx) {
+    const StickyNote& note = g_notes[idx];
+    const float s = note.scale;
+    const NoteColorTheme& theme = kNoteColors[(note.colorIndex >= 0 && note.colorIndex < 6) ? note.colorIndex : 0];
+    const RectF body = GetNoteLocalBodyRect(idx);
+    const float hdrH = kNoteHeaderH * s;
+
+    // 1. Soft multi-layer desktop drop shadow behind paper sheet
+    for (int i = 4; i >= 1; --i) {
+        float ex = i * 0.95f * s;
+        float dy = i * 1.15f * s;
+        SolidBrush shBrush(Color(static_cast<BYTE>(10 * (5 - i)), 0, 0, 0));
+        g.FillRectangle(&shBrush, body.X - ex * 0.6f, body.Y + dy - ex * 0.3f,
+                        body.Width + ex * 1.2f, body.Height + ex * 0.8f);
+    }
+
+    // 2. Vertical pastel paper gradient fill
+    {
+        LinearGradientBrush paperGrad(
+            PointF(body.X, body.Y), PointF(body.X, body.Y + body.Height),
+            theme.bodyTop, theme.bodyBot);
+        g.FillRectangle(&paperGrad, body);
+    }
+
+    // 3. Classic Windows 7 top header band + highlight & divider
+    {
+        RectF hdrRc(body.X, body.Y, body.Width, hdrH);
+        SolidBrush hdrBrush(theme.header);
+        g.FillRectangle(&hdrBrush, hdrRc);
+
+        Pen topGlow(Color(80, 255, 255, 255), 1.0f);
+        g.DrawLine(&topGlow, body.X + 1.0f, body.Y + 1.0f, body.X + body.Width - 1.0f, body.Y + 1.0f);
+
+        Pen divPen(Color(28, 0, 0, 0), 1.0f);
+        g.DrawLine(&divPen, body.X + 1.0f, body.Y + hdrH, body.X + body.Width - 1.0f, body.Y + hdrH);
+    }
+
+    // 4. Outer crisp 1px paper border
+    {
+        Pen borderPen(theme.border, 1.0f);
+        g.DrawRectangle(&borderPen, body.X, body.Y, body.Width, body.Height);
+    }
+
+    // 5. Header '+' (New Note) and 'x' (Delete Note) buttons
+    {
+        bool noteActiveOrHovered = (note.hoverArea != NoteHitNone) || (g_editingNoteIdx == idx);
+        BYTE baseAlpha = noteActiveOrHovered ? 225 : 135;
+
+        auto drawBtnBg = [&](const RectF& rc, bool hovered) {
+            if (!hovered) return;
+            SolidBrush bg(Color(42, 0, 0, 0));
+            FillRoundRect(g, rc, 2.5f * s, bg);
+        };
+
+        RectF addRc = GetNoteAddBtnRect(idx);
+        drawBtnBg(addRc, note.hoverArea == NoteHitAdd);
+        Color addCol(note.hoverArea == NoteHitAdd ? 255 : baseAlpha,
+                     theme.icon.GetR(), theme.icon.GetG(), theme.icon.GetB());
+        Pen addPen(addCol, std::max(1.3f, 1.5f * s));
+        float acx = addRc.X + addRc.Width * 0.5f;
+        float acy = addRc.Y + addRc.Height * 0.5f;
+        float arm = 4.2f * s;
+        g.DrawLine(&addPen, acx - arm, acy, acx + arm, acy);
+        g.DrawLine(&addPen, acx, acy - arm, acx, acy + arm);
+
+        if (GetActiveStickyNoteCount() > 1) {
+            RectF clsRc = GetNoteCloseBtnRect(idx);
+            drawBtnBg(clsRc, note.hoverArea == NoteHitClose);
+            Color clsCol = (note.hoverArea == NoteHitClose)
+                               ? Color(255, 176, 40, 40)
+                               : Color(baseAlpha, theme.icon.GetR(), theme.icon.GetG(), theme.icon.GetB());
+            Pen clsPen(clsCol, std::max(1.3f, 1.5f * s));
+            clsPen.SetStartCap(LineCapRound);
+            clsPen.SetEndCap(LineCapRound);
+            float ccx = clsRc.X + clsRc.Width * 0.5f;
+            float ccy = clsRc.Y + clsRc.Height * 0.5f;
+            float xarm = 3.6f * s;
+            g.DrawLine(&clsPen, ccx - xarm, ccy - xarm, ccx + xarm, ccy + xarm);
+            g.DrawLine(&clsPen, ccx + xarm, ccy - xarm, ccx - xarm, ccy + xarm);
+        }
+    }
+
+    // 6. Subtle bottom-right resize grip (3 diagonal lines)
+    {
+        BYTE gripAlpha = (note.hoverArea == NoteHitResize) ? 210 : 95;
+        Pen gripPen(Color(gripAlpha, theme.icon.GetR(), theme.icon.GetG(), theme.icon.GetB()),
+                    std::max(1.0f, 1.1f * s));
+        float rx = body.X + body.Width - 3.5f * s;
+        float ry = body.Y + body.Height - 3.5f * s;
+        for (int k = 0; k < 3; ++k) {
+            float d = (3.0f + k * 3.0f) * s;
+            g.DrawLine(&gripPen, rx - d, ry, rx, ry - d);
+        }
+    }
+
+    // 7. Note text (hidden while the live native Win32 EDIT overlay is open)
+    if (g_editingNoteIdx != idx) {
+        RectF textRc = GetNoteTextLocalRect(idx);
+        GraphicsState txSt = g.Save();
+        g.SetClip(textRc);
+
+        FontFamily* fam = GetStickyNoteFontFamily(note.useSegoeUI);
+        float fontPx = SnapFontSize(13.5f * s);
+        Font noteFont(fam, fontPx, FontStyleRegular, UnitPixel);
+
+        StringFormat sf(StringFormat::GenericTypographic());
+        sf.SetAlignment(StringAlignmentNear);
+        sf.SetLineAlignment(StringAlignmentNear);
+        sf.SetFormatFlags(StringFormatFlagsLineLimit);
+
+        TextRenderingHint oldHint = g.GetTextRenderingHint();
+        g.SetTextRenderingHint(fontPx >= 10.0f ? TextRenderingHintClearTypeGridFit
+                                               : TextRenderingHintAntiAliasGridFit);
+
+        if (note.text.empty()) {
+            SolidBrush hintBrush(Color(115, theme.icon.GetR(), theme.icon.GetG(), theme.icon.GetB()));
+            const wchar_t* hint = g_isRussian
+                                      ? L"Нажмите, чтобы написать заметку..."
+                                      : L"Click to type a note...";
+            g.DrawString(hint, -1, &noteFont, textRc, &sf, &hintBrush);
+        } else {
+            SolidBrush inkBrush(Color(242, 32, 32, 32));
+            g.DrawString(note.text.c_str(), -1, &noteFont, textRc, &sf, &inkBrush);
+        }
+
+        g.SetTextRenderingHint(oldHint);
+        g.Restore(txSt);
+    }
+}
+
+void RenderStickyNote(int idx) {
+    if (idx < 0 || idx >= kMaxStickyNotes) return;
+    StickyNote& note = g_notes[idx];
+    HWND hwnd = note.hwnd;
+    if (!hwnd || !IsWindow(hwnd)) return;
+
+    if (!g_showStickyNotes || !note.active) {
+        if (IsWindowVisible(hwnd)) {
+            ShowWindow(hwnd, SW_HIDE);
+        }
+        return;
+    }
+
+    UpdateNoteScale(idx);
+    SizeF winSz = GetNoteWindowSize(idx);
+    int w = std::max(1, static_cast<int>(winSz.Width));
+    int h = std::max(1, static_cast<int>(winSz.Height));
+
+    HDC screenDc = GetDC(nullptr);
+    if (!screenDc) return;
+    if (!EnsureSurfaceRef(note.surface, screenDc, w, h)) {
+        ReleaseDC(nullptr, screenDc);
+        return;
+    }
+
+    {
+        Graphics g(note.surface.memDc);
+        g.SetSmoothingMode(SmoothingModeAntiAlias);
+        g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
+        g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        g.Clear(Color(0, 0, 0, 0));
+        DrawStickyNote(g, idx);
+    }
+
+    SIZE size = {w, h};
+    POINT src = {0, 0};
+    POINT pos = {static_cast<LONG>(std::round(note.pos.X)), static_cast<LONG>(std::round(note.pos.Y))};
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, g_masterOpacity, AC_SRC_ALPHA};
+    UpdateLayeredWindow(hwnd, screenDc, &pos, &size,
+                        note.surface.memDc, &src, 0, &blend, ULW_ALPHA);
+
+    if (!IsWindowVisible(hwnd)) {
+        SetWindowPos(hwnd, GetZOrderInsertAfter(note.alwaysOnTop), pos.x, pos.y, w, h,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    }
+
+    ReleaseDC(nullptr, screenDc);
+}
+
+void RenderAllStickyNotes() {
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].hwnd && IsWindow(g_notes[i].hwnd)) {
+            RenderStickyNote(i);
+        }
+    }
+}
+
+LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
+                                      UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
+
+bool CommitStickyNoteEditorText() {
+    int idx = g_editingNoteIdx;
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active ||
+        !g_noteEditCtrl || !IsWindow(g_noteEditCtrl)) {
+        return false;
+    }
+    int len = GetWindowTextLengthW(g_noteEditCtrl);
+    std::wstring raw;
+    if (len > 0) {
+        std::vector<wchar_t> buf(static_cast<size_t>(len) + 1);
+        GetWindowTextW(g_noteEditCtrl, buf.data(), len + 1);
+        raw = buf.data();
+    }
+    // Normalize CRLF -> LF for consistent GDI+ drawing & compact storage
+    std::wstring clean;
+    clean.reserve(raw.size());
+    for (size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == L'\r') {
+            if (i + 1 < raw.size() && raw[i + 1] == L'\n') ++i;
+            clean.push_back(L'\n');
+        } else {
+            clean.push_back(raw[i]);
+        }
+    }
+    if (g_notes[idx].text == clean) {
+        return false;
+    }
+    g_notes[idx].text = std::move(clean);
+    return true;
+}
+
+void CloseStickyNoteEditor(bool saveChanges) {
+    int idx = g_editingNoteIdx;
+    if (idx < 0) return;
+
+    if (g_noteEditorHost && IsWindow(g_noteEditorHost)) {
+        KillTimer(g_noteEditorHost, kNoteAutosaveTimer);
+    }
+    if (saveChanges && CommitStickyNoteEditorText()) {
+        SaveStickyNoteTextOnly(idx);
+    }
+    g_editingNoteIdx = -1;
+
+    if (g_noteEditCtrl && IsWindow(g_noteEditCtrl)) {
+        RemoveWindowSubclass(g_noteEditCtrl, NoteEditSubclassProc, 1);
+    }
+    g_noteEditCtrl = nullptr;
+
+    if (g_noteEditorHost && IsWindow(g_noteEditorHost)) {
+        DestroyWindow(g_noteEditorHost);
+    }
+    g_noteEditorHost = nullptr;
+
+    if (g_noteEditFont) {
+        DeleteObject(g_noteEditFont);
+        g_noteEditFont = nullptr;
+    }
+    if (g_noteEditBgBrush) {
+        DeleteObject(g_noteEditBgBrush);
+        g_noteEditBgBrush = nullptr;
+    }
+
+    if (idx >= 0 && idx < kMaxStickyNotes && g_notes[idx].active &&
+        g_notes[idx].hwnd && IsWindow(g_notes[idx].hwnd)) {
+        RenderStickyNote(idx);
+        ApplyWidgetZOrder(g_notes[idx].hwnd, g_notes[idx].alwaysOnTop);
+    }
+}
+
+LRESULT CALLBACK NoteEditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam,
+                                      UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
+    (void)uIdSubclass;
+    (void)dwRefData;
+    if (msg == WM_KEYDOWN) {
+        if (wParam == VK_ESCAPE) {
+            CloseStickyNoteEditor(true);
+            return 0;
+        }
+        if (wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
+            SendMessageW(hwnd, EM_SETSEL, 0, -1);
+            return 0;
+        }
+    } else if (msg == WM_MOUSEWHEEL) {
+        g_noteWheelAccum += GET_WHEEL_DELTA_WPARAM(wParam);
+        int notches = g_noteWheelAccum / WHEEL_DELTA;
+        if (notches != 0) {
+            g_noteWheelAccum -= notches * WHEEL_DELTA;
+            SendMessageW(hwnd, EM_LINESCROLL, 0, -notches * 3);
+        }
+        return 0;
+    } else if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, NoteEditSubclassProc, 1);
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+
+LRESULT CALLBACK NoteEditorHostProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_ERASEBKGND: {
+            if (g_noteEditBgBrush) {
+                RECT rc = {};
+                GetClientRect(hwnd, &rc);
+                FillRect(reinterpret_cast<HDC>(wParam), &rc, g_noteEditBgBrush);
+                return 1;
+            }
+            break;
+        }
+
+        case WM_CTLCOLOREDIT: {
+            HDC hdc = reinterpret_cast<HDC>(wParam);
+            SetTextColor(hdc, RGB(32, 32, 32));
+            SetBkColor(hdc, g_noteEditBgColor);
+            return reinterpret_cast<INT_PTR>(
+                g_noteEditBgBrush ? g_noteEditBgBrush : GetStockObject(WHITE_BRUSH));
+        }
+
+        case WM_COMMAND: {
+            if (HIWORD(wParam) == EN_CHANGE &&
+                reinterpret_cast<HWND>(lParam) == g_noteEditCtrl) {
+                SetTimer(hwnd, kNoteAutosaveTimer, 1000, nullptr);
+                return 0;
+            }
+            break;
+        }
+
+        case WM_TIMER: {
+            if (wParam == kNoteAutosaveTimer) {
+                KillTimer(hwnd, kNoteAutosaveTimer);
+                int idx = g_editingNoteIdx;
+                if (CommitStickyNoteEditorText()) {
+                    SaveStickyNoteTextOnly(idx);
+                }
+                return 0;
+            }
+            break;
+        }
+
+        case WM_ACTIVATE: {
+            if (LOWORD(wParam) == WA_INACTIVE) {
+                CloseStickyNoteEditor(true);
+            }
+            return 0;
+        }
+
+        case WM_QUERYENDSESSION:
+            if (CommitStickyNoteEditorText()) {
+                SaveStickyNoteTextOnly(g_editingNoteIdx);
+            }
+            return TRUE;
+
+        case WM_ENDSESSION:
+            if (wParam && CommitStickyNoteEditorText()) {
+                SaveStickyNoteTextOnly(g_editingNoteIdx);
+            }
+            break;
+
+        case WM_CLOSE: {
+            CloseStickyNoteEditor(true);
+            return 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void OpenStickyNoteEditor(int idx) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active || !g_notes[idx].hwnd) return;
+    if (g_editingNoteIdx == idx && g_noteEditorHost && IsWindow(g_noteEditorHost)) {
+        SetFocus(g_noteEditCtrl);
+        return;
+    }
+
+    CloseStickyNoteEditor(true);
+
+    StickyNote& note = g_notes[idx];
+    UpdateNoteScale(idx);
+    const float s = note.scale;
+    const NoteColorTheme& theme = kNoteColors[(note.colorIndex >= 0 && note.colorIndex < 6) ? note.colorIndex : 0];
+    RectF localText = GetNoteTextLocalRect(idx);
+
+    int ex = static_cast<int>(std::round(note.pos.X + localText.X));
+    int ey = static_cast<int>(std::round(note.pos.Y + localText.Y));
+    int ew = std::max(24, static_cast<int>(std::round(localText.Width)));
+    int eh = std::max(24, static_cast<int>(std::round(localText.Height)));
+
+    // Ensure Segoe Print probe ran before creating matching GDI HFONT
+    GetStickyNoteFontFamily(note.useSegoeUI);
+
+    g_editingNoteIdx = idx;
+    g_noteWheelAccum = 0;
+    RenderStickyNote(idx);
+
+    g_noteEditBgColor = theme.editBg;
+    g_noteEditBgBrush = CreateSolidBrush(g_noteEditBgColor);
+    const wchar_t* fontFace = (!note.useSegoeUI && g_hasSegoePrint) ? L"Segoe Print" : L"Segoe UI";
+    int fontHeight = -static_cast<int>(SnapFontSize(13.5f * s));
+    g_noteEditFont = CreateFontW(fontHeight, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, fontFace);
+
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_LAYERED | (note.alwaysOnTop ? WS_EX_TOPMOST : 0);
+    g_noteEditorHost = CreateWindowExW(
+        exStyle, kStickyEditorClassName, L"", WS_POPUP,
+        ex, ey, ew, eh,
+        note.hwnd, nullptr, inst, nullptr);
+    if (!g_noteEditorHost) {
+        CloseStickyNoteEditor(false);
+        return;
+    }
+
+    SetLayeredWindowAttributes(g_noteEditorHost, 0, g_masterOpacity, LWA_ALPHA);
+
+    g_noteEditCtrl = CreateWindowExW(
+        0, L"EDIT", L"",
+        WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN,
+        0, 0, ew, eh,
+        g_noteEditorHost, nullptr, inst, nullptr);
+    if (!g_noteEditCtrl) {
+        CloseStickyNoteEditor(false);
+        return;
+    }
+
+    SendMessageW(g_noteEditCtrl, EM_SETLIMITTEXT, kMaxNoteTextChars, 0);
+    SendMessageW(g_noteEditCtrl, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(1, 1));
+    if (g_noteEditFont) {
+        SendMessageW(g_noteEditCtrl, WM_SETFONT, reinterpret_cast<WPARAM>(g_noteEditFont), TRUE);
+    }
+
+    // Convert LF -> CRLF for Win32 EDIT control
+    std::wstring crlf;
+    crlf.reserve(note.text.size() + 16);
+    for (wchar_t ch : note.text) {
+        if (ch == L'\n') {
+            crlf += L"\r\n";
+        } else if (ch != L'\r') {
+            crlf.push_back(ch);
+        }
+    }
+    SetWindowTextW(g_noteEditCtrl, crlf.c_str());
+
+    SetWindowSubclass(g_noteEditCtrl, NoteEditSubclassProc, 1, 0);
+
+    ShowWindow(g_noteEditorHost, SW_SHOW);
+    SetForegroundWindow(g_noteEditorHost);
+    SetFocus(g_noteEditCtrl);
+    int endLen = GetWindowTextLengthW(g_noteEditCtrl);
+    SendMessageW(g_noteEditCtrl, EM_SETSEL, endLen, endLen);
+}
+
+int GetNoteIdxFromHwnd(HWND hwnd) {
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].hwnd == hwnd) return i;
+    }
+    return static_cast<int>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+}
+
+int HitTestStickyNote(int idx, PointF localPt) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active || !g_showStickyNotes) {
+        return NoteHitNone;
+    }
+    RectF body = GetNoteLocalBodyRect(idx);
+    if (!PtInRectF(body, localPt)) return NoteHitNone;
+    if (PtInRectF(GetNoteAddBtnRect(idx), localPt)) return NoteHitAdd;
+    if (GetActiveStickyNoteCount() > 1 && PtInRectF(GetNoteCloseBtnRect(idx), localPt)) return NoteHitClose;
+    if (localPt.Y <= body.Y + kNoteHeaderH * g_notes[idx].scale) return NoteHitHeader;
+    if (PtInRectF(GetNoteResizeCornerRect(idx), localPt)) return NoteHitResize;
+    return NoteHitBody;
+}
+
+void AddNewStickyNote(int sourceIdx) {
+    int freeIdx = -1;
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (!g_notes[i].active) {
+            freeIdx = i;
+            break;
+        }
+    }
+    if (freeIdx < 0) {
+        MessageBeep(MB_OK);
+        return;
+    }
+
+    const StickyNote& src = g_notes[sourceIdx];
+    const float s = src.scale > 0.1f ? src.scale : g_userScale;
+    StickyNote& dst = g_notes[freeIdx];
+    dst.active = true;
+    dst.width = kNoteDefaultW;
+    dst.height = kNoteDefaultH;
+    dst.scale = s;
+    dst.colorIndex = (src.colorIndex + 1) % 6;
+    dst.useSegoeUI = src.useSegoeUI;
+    dst.alwaysOnTop = src.alwaysOnTop;
+    dst.text.clear();
+    dst.hoverArea = NoteHitNone;
+
+    float offX = 24.0f * s;
+    float offY = 24.0f * s;
+    POINT srcCenter = {
+        static_cast<LONG>(std::round(src.pos.X + (kNoteShadowPad + src.width * 0.5f) * s)),
+        static_cast<LONG>(std::round(src.pos.Y + (kNoteShadowPad + src.height * 0.5f) * s))
+    };
+    HMONITOR hMon = MonitorFromPoint(srcCenter, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    if (hMon && GetMonitorInfoW(hMon, &mi)) {
+        if (src.pos.X + (kNoteShadowPad + kNoteDefaultW + 24.0f) * s > static_cast<float>(mi.rcWork.right)) {
+            offX = -24.0f * s;
+        }
+        if (src.pos.Y + (kNoteShadowPad + kNoteDefaultH + 24.0f) * s > static_cast<float>(mi.rcWork.bottom)) {
+            offY = -24.0f * s;
+        }
+    }
+    dst.pos = PointF(src.pos.X + offX, src.pos.Y + offY);
+    ClampNoteToVirtualScreen(freeIdx);
+
+    SyncStickyNoteWindows();
+    SaveStickyNotesToStorage();
+    RenderAllStickyNotes();
+}
+
+void DeleteStickyNote(int idx) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return;
+    if (GetActiveStickyNoteCount() <= 1) return;
+
+    static bool inConfirm = false;
+    if (inConfirm) return;
+
+    CloseStickyNoteEditor(true);
+
+    if (!g_notes[idx].text.empty()) {
+        inConfirm = true;
+        int res = MessageBoxW(
+            g_notes[idx].hwnd,
+            g_isRussian ? L"Удалить эту заметку?" : L"Delete this sticky note?",
+            g_isRussian ? L"Записки" : L"Sticky Notes",
+            MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST);
+        inConfirm = false;
+        if (res != IDYES) {
+            ApplyWidgetZOrder(g_notes[idx].hwnd, g_notes[idx].alwaysOnTop);
+            return;
+        }
+    }
+
+    g_notes[idx].active = false;
+    g_notes[idx].text.clear();
+    g_notes[idx].hoverArea = NoteHitNone;
+    if (g_notes[idx].hwnd && IsWindow(g_notes[idx].hwnd)) {
+        DestroyWindow(g_notes[idx].hwnd);
+    }
+    g_notes[idx].hwnd = nullptr;
+    DestroySurfaceRef(g_notes[idx].surface);
+
+    SaveStickyNotesToStorage();
+    RenderAllStickyNotes();
+}
+
+void ShowStickyNoteContextMenu(int idx, POINT screenPt) {
+    if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return;
+    CloseStickyNoteEditor(true);
+
+    HWND hwnd = g_notes[idx].hwnd;
+    if (!hwnd || !IsWindow(hwnd)) return;
+
+    HMENU hMenu = CreatePopupMenu();
+    if (!hMenu) return;
+
+    enum NoteMenuCmd {
+        CmdNewNote = 1,
+        CmdFontPrint,
+        CmdFontUI,
+        CmdNoteTopmost,
+        CmdClearNote,
+        CmdDeleteNote,
+        CmdColorBase = 50
+    };
+
+    int activeCount = GetActiveStickyNoteCount();
+
+    AppendMenuW(hMenu, MF_STRING | (activeCount >= kMaxStickyNotes ? MF_GRAYED : 0),
+                CmdNewNote, g_isRussian ? L"Новая заметка" : L"New Note");
+
+    HMENU hColorMenu = CreatePopupMenu();
+    for (int c = 0; c < 6; ++c) {
+        AppendMenuW(hColorMenu, MF_STRING | (g_notes[idx].colorIndex == c ? MF_CHECKED : 0),
+                    CmdColorBase + c, g_isRussian ? kNoteColors[c].nameRu : kNoteColors[c].nameEn);
+    }
+    AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hColorMenu),
+                g_isRussian ? L"Цвет" : L"Color");
+
+    HMENU hFontMenu = CreatePopupMenu();
+    AppendMenuW(hFontMenu, MF_STRING | (!g_notes[idx].useSegoeUI ? MF_CHECKED : 0),
+                CmdFontPrint, g_isRussian ? L"Рукописный (Segoe Print)" : L"Handwritten (Segoe Print)");
+    AppendMenuW(hFontMenu, MF_STRING | (g_notes[idx].useSegoeUI ? MF_CHECKED : 0),
+                CmdFontUI, g_isRussian ? L"Чёткий (Segoe UI)" : L"Clean (Segoe UI)");
+    AppendMenuW(hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(hFontMenu),
+                g_isRussian ? L"Шрифт" : L"Font");
+
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(hMenu, MF_STRING | (g_notes[idx].alwaysOnTop ? MF_CHECKED : 0),
+                CmdNoteTopmost, g_isRussian ? L"Поверх всех окон" : L"Always on top");
+    if (activeCount > 1) {
+        AppendMenuW(hMenu, MF_STRING, CmdDeleteNote,
+                    g_isRussian ? L"Удалить заметку" : L"Delete note");
+    } else {
+        AppendMenuW(hMenu, MF_STRING | (g_notes[idx].text.empty() ? MF_GRAYED : 0),
+                    CmdClearNote, g_isRussian ? L"Очистить заметку" : L"Clear note");
+    }
+
+    SetForegroundWindow(hwnd);
+    int cmd = TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                             screenPt.x, screenPt.y, 0, hwnd, nullptr);
+    DestroyMenu(hMenu);
+    if (g_notes[idx].active && g_notes[idx].hwnd == hwnd) {
+        ApplyWidgetZOrder(hwnd, g_notes[idx].alwaysOnTop);
+    }
+
+    if (cmd == CmdNewNote) {
+        AddNewStickyNote(idx);
+    } else if (cmd >= CmdColorBase && cmd < CmdColorBase + 6) {
+        g_notes[idx].colorIndex = cmd - CmdColorBase;
+        SaveStickyNotesToStorage();
+        RenderStickyNote(idx);
+    } else if (cmd == CmdFontPrint) {
+        g_notes[idx].useSegoeUI = false;
+        SaveStickyNotesToStorage();
+        RenderStickyNote(idx);
+    } else if (cmd == CmdFontUI) {
+        g_notes[idx].useSegoeUI = true;
+        SaveStickyNotesToStorage();
+        RenderStickyNote(idx);
+    } else if (cmd == CmdNoteTopmost) {
+        g_notes[idx].alwaysOnTop = !g_notes[idx].alwaysOnTop;
+        ApplyWidgetZOrder(hwnd, g_notes[idx].alwaysOnTop);
+        SaveStickyNotesToStorage();
+    } else if (cmd == CmdClearNote) {
+        if (!g_notes[idx].text.empty()) {
+            int res = MessageBoxW(
+                hwnd,
+                g_isRussian ? L"Очистить эту заметку?" : L"Clear this sticky note?",
+                g_isRussian ? L"Записки" : L"Sticky Notes",
+                MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST);
+            if (res == IDYES) {
+                g_notes[idx].text.clear();
+                SaveStickyNoteTextOnly(idx);
+                RenderStickyNote(idx);
+            }
+            ApplyWidgetZOrder(hwnd, g_notes[idx].alwaysOnTop);
+        }
+    } else if (cmd == CmdDeleteNote) {
+        DeleteStickyNote(idx);
+    }
+}
+
+LRESULT CALLBACK StickyNoteWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    int idx = GetNoteIdxFromHwnd(hwnd);
+
+    switch (msg) {
+        case WM_CREATE: {
+            CREATESTRUCTW* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+            idx = static_cast<int>(reinterpret_cast<INT_PTR>(cs->lpCreateParams));
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, idx);
+            return 0;
+        }
+
+        case WM_WINDOWPOSCHANGING: {
+            WINDOWPOS* wp = reinterpret_cast<WINDOWPOS*>(lParam);
+            bool visible = (idx >= 0 && idx < kMaxStickyNotes && g_showStickyNotes && g_notes[idx].active);
+            if (wp && visible && (wp->flags & SWP_HIDEWINDOW)) {
+                wp->flags &= ~SWP_HIDEWINDOW;
+            }
+            return DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+
+        case WM_NCHITTEST: {
+            POINT pt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            ScreenToClient(hwnd, &pt);
+            int area = HitTestStickyNote(idx, PointF(static_cast<float>(pt.x), static_cast<float>(pt.y)));
+            return (area != NoteHitNone) ? HTCLIENT : HTTRANSPARENT;
+        }
+
+        case WM_SETCURSOR: {
+            if (idx >= 0 && idx < kMaxStickyNotes) {
+                int area = g_notes[idx].hoverArea;
+                if (g_noteDragIdx == idx) {
+                    area = g_noteResizing ? NoteHitResize : NoteHitHeader;
+                }
+                if (area == NoteHitAdd || area == NoteHitClose) {
+                    SetCursor(LoadCursor(nullptr, IDC_HAND));
+                    return TRUE;
+                }
+                if (area == NoteHitHeader) {
+                    SetCursor(LoadCursor(nullptr, IDC_SIZEALL));
+                    return TRUE;
+                }
+                if (area == NoteHitResize) {
+                    SetCursor(LoadCursor(nullptr, IDC_SIZENWSE));
+                    return TRUE;
+                }
+                if (area == NoteHitBody) {
+                    SetCursor(LoadCursor(nullptr, IDC_IBEAM));
+                    return TRUE;
+                }
+            }
+            SetCursor(LoadCursor(nullptr, IDC_ARROW));
+            return TRUE;
+        }
+
+        case WM_LBUTTONDOWN: {
+            if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return 0;
+            CloseStickyNoteEditor(true);
+
+            PointF localPt(static_cast<float>(GET_X_LPARAM(lParam)),
+                           static_cast<float>(GET_Y_LPARAM(lParam)));
+            int area = HitTestStickyNote(idx, localPt);
+            if (area == NoteHitNone) return 0;
+
+            if (area == NoteHitAdd) {
+                AddNewStickyNote(idx);
+                return 0;
+            }
+            if (area == NoteHitClose) {
+                DeleteStickyNote(idx);
+                return 0;
+            }
+            if (area == NoteHitBody) {
+                OpenStickyNoteEditor(idx);
+                return 0;
+            }
+
+            POINT screenPt = {};
+            GetCursorPos(&screenPt);
+            g_noteDragIdx = idx;
+            g_noteResizing = (area == NoteHitResize);
+            g_noteDragMoved = false;
+            g_noteDragStartScreen = PointF(static_cast<float>(screenPt.x), static_cast<float>(screenPt.y));
+            g_lastNoteDragWinX = static_cast<int>(std::round(g_notes[idx].pos.X));
+            g_lastNoteDragWinY = static_cast<int>(std::round(g_notes[idx].pos.Y));
+            if (g_noteResizing) {
+                g_noteResizeStartW = g_notes[idx].width;
+                g_noteResizeStartH = g_notes[idx].height;
+            } else {
+                g_noteDragOffset = PointF(g_noteDragStartScreen.X - g_notes[idx].pos.X,
+                                          g_noteDragStartScreen.Y - g_notes[idx].pos.Y);
+            }
+            SetCapture(hwnd);
+            return 0;
+        }
+
+        case WM_MOUSEMOVE: {
+            if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return 0;
+
+            if (!g_notes[idx].trackingMouse) {
+                TRACKMOUSEEVENT tme = {};
+                tme.cbSize = sizeof(tme);
+                tme.dwFlags = TME_LEAVE;
+                tme.hwndTrack = hwnd;
+                TrackMouseEvent(&tme);
+                g_notes[idx].trackingMouse = true;
+            }
+
+            if (g_noteDragIdx == idx && (wParam & MK_LBUTTON)) {
+                POINT screenPt = {};
+                GetCursorPos(&screenPt);
+                PointF pt(static_cast<float>(screenPt.x), static_cast<float>(screenPt.y));
+                if (std::fabs(pt.X - g_noteDragStartScreen.X) > 2.0f ||
+                    std::fabs(pt.Y - g_noteDragStartScreen.Y) > 2.0f) {
+                    g_noteDragMoved = true;
+                }
+                if (!g_noteDragMoved) return 0;
+
+                if (g_noteResizing) {
+                    float s = g_notes[idx].scale > 0.1f ? g_notes[idx].scale : g_userScale;
+                    float dx = (pt.X - g_noteDragStartScreen.X) / s;
+                    float dy = (pt.Y - g_noteDragStartScreen.Y) / s;
+                    float newW = ClampF(std::round(g_noteResizeStartW + dx), kNoteMinW, kNoteMaxW);
+                    float newH = ClampF(std::round(g_noteResizeStartH + dy), kNoteMinH, kNoteMaxH);
+                    if (newW != g_notes[idx].width || newH != g_notes[idx].height) {
+                        g_notes[idx].width = newW;
+                        g_notes[idx].height = newH;
+                        RenderStickyNote(idx);
+                    }
+                } else {
+                    float oldScale = g_notes[idx].scale;
+                    RectF localBody = GetNoteLocalBodyRect(idx);
+                    g_notes[idx].pos = PointF(pt.X - g_noteDragOffset.X, pt.Y - g_noteDragOffset.Y);
+                    ApplyMagneticSnap(g_notes[idx].pos, localBody, 0.0f, oldScale, -1, idx);
+                    ClampNoteToVirtualScreen(idx, true);
+
+                    int newX = static_cast<int>(std::round(g_notes[idx].pos.X));
+                    int newY = static_cast<int>(std::round(g_notes[idx].pos.Y));
+                    if (newX != g_lastNoteDragWinX || newY != g_lastNoteDragWinY) {
+                        SetWindowPos(hwnd, nullptr, newX, newY, 0, 0,
+                                     SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                        g_lastNoteDragWinX = newX;
+                        g_lastNoteDragWinY = newY;
+                    }
+
+                    UpdateNoteScale(idx);
+                    float newScale = g_notes[idx].scale;
+                    if (std::fabs(newScale - oldScale) > 0.001f && oldScale > 0.01f) {
+                        float ratio = newScale / oldScale;
+                        g_noteDragOffset.X *= ratio;
+                        g_noteDragOffset.Y *= ratio;
+                        localBody = GetNoteLocalBodyRect(idx);
+                        g_notes[idx].pos = PointF(pt.X - g_noteDragOffset.X, pt.Y - g_noteDragOffset.Y);
+                        ApplyMagneticSnap(g_notes[idx].pos, localBody, 0.0f, newScale, -1, idx);
+                        ClampNoteToVirtualScreen(idx, true);
+                        g_lastNoteDragWinX = static_cast<int>(std::round(g_notes[idx].pos.X));
+                        g_lastNoteDragWinY = static_cast<int>(std::round(g_notes[idx].pos.Y));
+                        RenderStickyNote(idx);
+                    }
+                }
+                return 0;
+            }
+
+            PointF localPt(static_cast<float>(GET_X_LPARAM(lParam)),
+                           static_cast<float>(GET_Y_LPARAM(lParam)));
+            int area = HitTestStickyNote(idx, localPt);
+            if (area != g_notes[idx].hoverArea) {
+                g_notes[idx].hoverArea = area;
+                RenderStickyNote(idx);
+            }
+            return 0;
+        }
+
+        case WM_MOUSELEAVE: {
+            if (idx >= 0 && idx < kMaxStickyNotes) {
+                g_notes[idx].trackingMouse = false;
+                if (g_notes[idx].hoverArea != NoteHitNone) {
+                    g_notes[idx].hoverArea = NoteHitNone;
+                    RenderStickyNote(idx);
+                }
+            }
+            return 0;
+        }
+
+        case WM_LBUTTONUP: {
+            if (g_noteDragIdx == idx) {
+                bool wasMoved = g_noteDragMoved;
+                g_noteDragIdx = -1;
+                g_noteResizing = false;
+                g_noteDragMoved = false;
+                ReleaseCapture();
+                if (wasMoved && idx >= 0 && idx < kMaxStickyNotes) {
+                    UpdateNoteScale(idx);
+                    ClampNoteToVirtualScreen(idx, false);
+                    SaveStickyNotesToStorage();
+                    RenderStickyNote(idx);
+                }
+            }
+            return 0;
+        }
+
+        case WM_RBUTTONUP: {
+            if (idx < 0 || idx >= kMaxStickyNotes || !g_notes[idx].active) return 0;
+            PointF localPt(static_cast<float>(GET_X_LPARAM(lParam)),
+                           static_cast<float>(GET_Y_LPARAM(lParam)));
+            if (HitTestStickyNote(idx, localPt) != NoteHitNone) {
+                POINT menuPt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                ClientToScreen(hwnd, &menuPt);
+                ShowStickyNoteContextMenu(idx, menuPt);
+            }
+            return 0;
+        }
+
+        case WM_CAPTURECHANGED: {
+            if (g_noteDragIdx == idx) {
+                bool wasMoved = g_noteDragMoved;
+                g_noteDragIdx = -1;
+                g_noteResizing = false;
+                g_noteDragMoved = false;
+                if (wasMoved && idx >= 0 && idx < kMaxStickyNotes) {
+                    UpdateNoteScale(idx);
+                    ClampNoteToVirtualScreen(idx, false);
+                    SaveStickyNotesToStorage();
+                    RenderStickyNote(idx);
+                }
+            }
+            return 0;
+        }
+
+        case WM_DPICHANGED: {
+            if (idx >= 0 && idx < kMaxStickyNotes && g_notes[idx].active) {
+                if (g_editingNoteIdx == idx) CloseStickyNoteEditor(true);
+                UpdateNoteScale(idx);
+                ClampNoteToVirtualScreen(idx);
+                RenderStickyNote(idx);
+            }
+            return 0;
+        }
+
+        case WM_DESTROY: {
+            if (g_editingNoteIdx == idx) {
+                CloseStickyNoteEditor(false);
+            }
+            if (idx >= 0 && idx < kMaxStickyNotes) {
+                DestroySurfaceRef(g_notes[idx].surface);
+                g_notes[idx].hwnd = nullptr;
+            }
+            return 0;
+        }
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+void SyncStickyNoteWindows() {
+    if (!g_showStickyNotes) {
+        CloseStickyNoteEditor(true);
+        for (int i = 0; i < kMaxStickyNotes; ++i) {
+            if (g_notes[i].hwnd && IsWindow(g_notes[i].hwnd)) {
+                ShowWindow(g_notes[i].hwnd, SW_HIDE);
+            }
+        }
+        return;
+    }
+
+    HINSTANCE instance = GetModuleHandleW(nullptr);
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].active) {
+            UpdateNoteScale(i);
+            if (!g_notes[i].hwnd || !IsWindow(g_notes[i].hwnd)) {
+                SizeF sz = GetNoteWindowSize(i);
+                g_notes[i].hwnd = CreateWindowExW(
+                    WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                    kStickyNoteClassName,
+                    L"Windows 7 Sticky Note",
+                    WS_POPUP,
+                    static_cast<int>(std::round(g_notes[i].pos.X)),
+                    static_cast<int>(std::round(g_notes[i].pos.Y)),
+                    static_cast<int>(sz.Width),
+                    static_cast<int>(sz.Height),
+                    nullptr, nullptr, instance,
+                    reinterpret_cast<LPVOID>(static_cast<INT_PTR>(i)));
+            }
+            RenderStickyNote(i);
+        } else if (g_notes[i].hwnd && IsWindow(g_notes[i].hwnd)) {
+            DestroyWindow(g_notes[i].hwnd);
+            g_notes[i].hwnd = nullptr;
+            DestroySurfaceRef(g_notes[i].surface);
+        }
+    }
+}
+
 // ── Hit-Testing & Hover Mechanics (Per-Widget Local Coordinates) ─────────────
 
 int HitTestWidgetLocal(int widgetId, PointF localPt, int* outButtonId, int* outDayNum) {
@@ -3665,11 +5187,8 @@ int HitTestWidgetLocal(int widgetId, PointF localPt, int* outButtonId, int* outD
     // Check hover toolbar buttons first
     RectF bar = GetWidgetLocalHoverBarRect(widgetId);
     if (PtInRectF(bar, localPt)) {
-        RectF btnCloseRc(bar.X, bar.Y, bar.Width, 19.5f * s);
-        RectF btnMidRc(bar.X, bar.Y + 19.5f * s, bar.Width, 18.0f * s);
-        if (PtInRectF(btnCloseRc, localPt)) {
-            if (outButtonId) *outButtonId = HoverBtnClose;
-        } else if (PtInRectF(btnMidRc, localPt)) {
+        RectF btnTopRc(bar.X, bar.Y, bar.Width, 19.5f * s);
+        if (PtInRectF(btnTopRc, localPt)) {
             if (outButtonId) *outButtonId = HoverBtnSizeOrOpts;
         } else {
             if (outButtonId) *outButtonId = HoverBtnDrag;
@@ -3786,43 +5305,11 @@ int HitTestWidgetLocal(int widgetId, PointF localPt, int* outButtonId, int* outD
 // ── Per-Widget Layered Window Surface & Render ───────────────────────────────
 
 void DestroyRenderSurface(int widgetId) {
-    RenderSurface& surf = g_surfaces[widgetId];
-    if (surf.memDc) {
-        if (surf.oldBitmap)
-            SelectObject(surf.memDc, surf.oldBitmap);
-        if (surf.bitmap)
-            DeleteObject(surf.bitmap);
-        DeleteDC(surf.memDc);
-    }
-    surf = {};
+    DestroySurfaceRef(g_surfaces[widgetId]);
 }
 
 bool EnsureRenderSurface(int widgetId, HDC screenDc, int width, int height) {
-    RenderSurface& surf = g_surfaces[widgetId];
-    if (surf.memDc && surf.bitmap &&
-        surf.width == width && surf.height == height) {
-        return true;
-    }
-    DestroyRenderSurface(widgetId);
-    BITMAPINFO bi = {};
-    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = width;
-    bi.bmiHeader.biHeight = -height;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    bi.bmiHeader.biCompression = BI_RGB;
-    void* bits = nullptr;
-    surf.memDc = CreateCompatibleDC(screenDc);
-    if (!surf.memDc) return false;
-    surf.bitmap = CreateDIBSection(screenDc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!surf.bitmap) {
-        DestroyRenderSurface(widgetId);
-        return false;
-    }
-    surf.oldBitmap = SelectObject(surf.memDc, surf.bitmap);
-    surf.width = width;
-    surf.height = height;
-    return true;
+    return EnsureSurfaceRef(g_surfaces[widgetId], screenDc, width, height);
 }
 
 void RenderWidget(int widgetId) {
@@ -3885,7 +5372,7 @@ void RenderWidget(int widgetId) {
                         surf.memDc, &src, 0, &blend, ULW_ALPHA);
 
     if (!IsWindowVisible(hwnd)) {
-        SetWindowPos(hwnd, HWND_BOTTOM, pos.x, pos.y, w, h,
+        SetWindowPos(hwnd, GetZOrderInsertAfter(g_widgetTopmost[widgetId]), pos.x, pos.y, w, h,
                      SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     }
 
@@ -3896,6 +5383,7 @@ void Render() {
     RenderWidget(WidgetClock);
     RenderWidget(WidgetCalendar);
     RenderWidget(WidgetCpuMeter);
+    RenderAllStickyNotes();
 }
 
 void ToggleCpuMeterExpanded() {
@@ -3904,7 +5392,7 @@ void ToggleCpuMeterExpanded() {
     AdjustCpuPosForSizeToggle(g_cpuMeterExpanded);
     UpdateEffectiveScale();
     ClampWidgetToVirtualScreen(WidgetCpuMeter);
-    SaveStateToStorage();
+    SaveWidgetStateToStorage();
     RenderWidget(WidgetCpuMeter);
 }
 
@@ -3965,6 +5453,7 @@ void PaintClockOptionsDialog(HWND hwnd, HDC hdc) {
     GetClientRect(hwnd, &clientRc);
     int w = clientRc.right - clientRc.left;
     int h = clientRc.bottom - clientRc.top;
+    if (w <= 0 || h <= 0) return;
 
     HDC memDc = CreateCompatibleDC(hdc);
     HBITMAP memBmp = CreateCompatibleBitmap(hdc, w, h);
@@ -4267,7 +5756,7 @@ LRESULT CALLBACK OptionsWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 if (selTz >= 0 && selTz < static_cast<int>(ARRAYSIZE(kTimeZones))) {
                     g_clockTzIndex = selTz;
                 }
-                SaveStateToStorage();
+                SaveWidgetStateToStorage();
                 Render();
                 DestroyWindow(hwnd);
                 return 0;
@@ -4366,10 +5855,7 @@ void ShowGadgetContextMenu(HWND hwnd, int widgetId, POINT screenPt) {
         CmdToggleCalSize,
         CmdToggleCpuSize,
         CmdJumpToday,
-        CmdShowClock,
-        CmdShowCalendar,
-        CmdShowCpuMeter,
-        CmdCloseGadget,
+        CmdAlwaysOnTop,
         CmdSkinBase = 100
     };
 
@@ -4422,49 +5908,30 @@ void ShowGadgetContextMenu(HWND hwnd, int widgetId, POINT screenPt) {
                         : (g_isRussian ? L"Больший размер" : L"Larger size"));
     }
 
-    bool needRestoreSep = true;
-    auto appendRestoreItem = [&](int cmdId, const wchar_t* labelRu, const wchar_t* labelEn) {
-        if (needRestoreSep) {
-            AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-            needRestoreSep = false;
-        }
-        AppendMenuW(hMenu, MF_STRING, cmdId, g_isRussian ? labelRu : labelEn);
-    };
-
-    if (widgetId != WidgetClock && !g_showClock) {
-        appendRestoreItem(CmdShowClock, L"Показать Часы", L"Show Clock Gadget");
-    }
-    if (widgetId != WidgetCalendar && !g_showCalendar) {
-        appendRestoreItem(CmdShowCalendar, L"Показать Календарь", L"Show Calendar Gadget");
-    }
-    if (widgetId != WidgetCpuMeter && !g_showCpuMeter) {
-        appendRestoreItem(CmdShowCpuMeter, L"Показать Индикатор ЦП", L"Show CPU Meter Gadget");
-    }
-
     AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(hMenu, MF_STRING, CmdCloseGadget,
-                g_isRussian ? L"Закрыть гаджет" : L"Close gadget");
+    AppendMenuW(hMenu, MF_STRING | (g_widgetTopmost[widgetId] ? MF_CHECKED : 0), CmdAlwaysOnTop,
+                g_isRussian ? L"Поверх всех окон" : L"Always on top");
 
     SetForegroundWindow(hwnd);
     int cmd = TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                              screenPt.x, screenPt.y, 0, hwnd, nullptr);
     DestroyMenu(hMenu);
-    SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    ApplyWidgetZOrder(hwnd, g_widgetTopmost[widgetId]);
 
     if (cmd == CmdOptions) {
         OpenClockOptionsDialog();
     } else if (cmd >= CmdSkinBase && cmd < CmdSkinBase + 8) {
         g_clockSkin = cmd - CmdSkinBase;
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
         RenderWidget(WidgetClock);
     } else if (cmd == CmdSecondHand) {
         g_showSeconds = !g_showSeconds;
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
         RenderWidget(WidgetClock);
     } else if (cmd == CmdToggleCalSize) {
         g_calendarExpanded = !g_calendarExpanded;
         ClampWidgetToVirtualScreen(WidgetCalendar);
-        SaveStateToStorage();
+        SaveWidgetStateToStorage();
         RenderWidget(WidgetCalendar);
     } else if (cmd == CmdToggleCpuSize) {
         ToggleCpuMeterExpanded();
@@ -4477,34 +5944,20 @@ void ShowGadgetContextMenu(HWND hwnd, int widgetId, POINT screenPt) {
         g_calSelectedMonth = st.wMonth;
         g_calSelectedDay = st.wDay;
         RenderWidget(WidgetCalendar);
-    } else if (cmd == CmdShowClock) {
-        g_showClock = true;
-        SaveStateToStorage();
-        RenderWidget(WidgetClock);
-    } else if (cmd == CmdShowCalendar) {
-        g_showCalendar = true;
-        SaveStateToStorage();
-        RenderWidget(WidgetCalendar);
-    } else if (cmd == CmdShowCpuMeter) {
-        g_showCpuMeter = true;
-        SyncCpuMeterTimers();
-        SaveStateToStorage();
-        RenderWidget(WidgetCpuMeter);
-    } else if (cmd == CmdCloseGadget) {
-        SetWidgetVisibleFlag(widgetId, false);
-        if (widgetId == WidgetCpuMeter) {
-            SyncCpuMeterTimers();
-        }
-        g_hoveredWidget = -1;
-        g_hoveredBtn = HoverBtnNone;
-        SaveStateToStorage();
-        RenderWidget(widgetId);
+    } else if (cmd == CmdAlwaysOnTop) {
+        g_widgetTopmost[widgetId] = !g_widgetTopmost[widgetId];
+        ApplyWidgetZOrder(hwnd, g_widgetTopmost[widgetId]);
+        SaveWidgetStateToStorage();
     }
 }
 
 // ── Per-Widget Window Procedure ──────────────────────────────────────────────
 
 void ScheduleNextClockTick(HWND hwnd) {
+    if (g_sessionLocked) {
+        KillTimer(hwnd, kTickTimer);
+        return;
+    }
     SYSTEMTIME st;
     GetLocalTime(&st);
     UINT delay = 1005U - std::min<UINT>(999U, st.wMilliseconds);
@@ -4528,6 +5981,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, widgetId);
             if (widgetId == WidgetClock) {
                 g_clockHwnd.store(hwnd);
+                WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION);
                 ScheduleNextClockTick(hwnd);
             } else if (widgetId == WidgetCalendar) {
                 g_calendarHwnd.store(hwnd);
@@ -4536,6 +5990,24 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 SyncCpuMeterTimers();
             }
             RenderWidget(widgetId);
+            return 0;
+        }
+
+        case WM_WTSSESSION_CHANGE: {
+            if (widgetId == WidgetClock) {
+                if (wParam == WTS_SESSION_LOCK) {
+                    g_sessionLocked = true;
+                    CloseStickyNoteEditor(true);
+                    KillTimer(hwnd, kTickTimer);
+                    SyncCpuMeterTimers();
+                } else if (wParam == WTS_SESSION_UNLOCK) {
+                    g_sessionLocked = false;
+                    ScheduleNextClockTick(hwnd);
+                    CheckAndAdvanceMidnightRollover();
+                    SyncCpuMeterTimers();
+                    Render();
+                }
+            }
             return 0;
         }
 
@@ -4554,7 +6026,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 return 0;
             }
             if (wParam == kCpuPollTimer) {
-                if (!g_showCpuMeter) {
+                if (!g_showCpuMeter || g_sessionLocked) {
                     KillTimer(hwnd, kCpuPollTimer);
                     return 0;
                 }
@@ -4564,7 +6036,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 return 0;
             }
             if (wParam == kCpuAnimTimer) {
-                if (!g_showCpuMeter) {
+                if (!g_showCpuMeter || g_sessionLocked) {
                     KillTimer(hwnd, kCpuAnimTimer);
                     g_cpuAnimRunning = false;
                     return 0;
@@ -4586,19 +6058,35 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             return 0;
         }
 
-        case WM_DISPLAYCHANGE:
+        case WM_DISPLAYCHANGE: {
+            if (widgetId == WidgetClock) {
+                CloseStickyNoteEditor(true);
+                InvalidateCpuMeterCache();
+                UpdateEffectiveScale();
+                ClampWidgetToVirtualScreen(WidgetClock);
+                ClampWidgetToVirtualScreen(WidgetCalendar);
+                ClampWidgetToVirtualScreen(WidgetCpuMeter);
+                for (int i = 0; i < kMaxStickyNotes; ++i) {
+                    if (g_notes[i].active) ClampNoteToVirtualScreen(i);
+                }
+                Render();
+            }
+            return 0;
+        }
+
         case WM_DPICHANGED: {
-            InvalidateCpuMeterCache();
+            if (widgetId == WidgetCpuMeter) InvalidateCpuMeterCache();
             UpdateEffectiveScale();
-            ClampWidgetToVirtualScreen(WidgetClock);
-            ClampWidgetToVirtualScreen(WidgetCalendar);
-            ClampWidgetToVirtualScreen(WidgetCpuMeter);
-            Render();
+            ClampWidgetToVirtualScreen(widgetId);
+            RenderWidget(widgetId);
             return 0;
         }
 
         case kSettingsChangedMessage: {
             LoadStateAndSettings(true);
+            for (int i = 0; i < WidgetCount; ++i) {
+                ApplyWidgetZOrder(GetWidgetHwnd(i), g_widgetTopmost[i]);
+            }
             Render();
             return 0;
         }
@@ -4626,7 +6114,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
 
         case WM_SETCURSOR: {
             if (g_hoveredWidget == widgetId) {
-                if (g_hoveredBtn == HoverBtnClose || g_hoveredBtn == HoverBtnSizeOrOpts ||
+                if (g_hoveredBtn == HoverBtnSizeOrOpts ||
                     g_hoveredBtn == CalBtnPrevMonth || g_hoveredBtn == CalBtnNextMonth ||
                     g_hoveredBtn == CalBtnDayCell) {
                     SetCursor(LoadCursor(nullptr, IDC_HAND));
@@ -4642,6 +6130,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
 
         case WM_LBUTTONDOWN: {
+            CloseStickyNoteEditor(true);
             PointF localPt(static_cast<float>(GET_X_LPARAM(lParam)),
                            static_cast<float>(GET_Y_LPARAM(lParam)));
             int btn = HoverBtnNone;
@@ -4651,24 +6140,13 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             if (hit < 0) return 0;
 
             // Handle immediate button clicks
-            if (btn == HoverBtnClose) {
-                SetWidgetVisibleFlag(widgetId, false);
-                if (widgetId == WidgetCpuMeter) {
-                    SyncCpuMeterTimers();
-                }
-                g_hoveredWidget = -1;
-                g_hoveredBtn = HoverBtnNone;
-                SaveStateToStorage();
-                RenderWidget(widgetId);
-                return 0;
-            }
             if (btn == HoverBtnSizeOrOpts) {
                 if (widgetId == WidgetClock) {
                     OpenClockOptionsDialog();
                 } else if (widgetId == WidgetCalendar) {
                     g_calendarExpanded = !g_calendarExpanded;
                     ClampWidgetToVirtualScreen(WidgetCalendar);
-                    SaveStateToStorage();
+                    SaveWidgetStateToStorage();
                     RenderWidget(WidgetCalendar);
                 } else if (widgetId == WidgetCpuMeter) {
                     ToggleCpuMeterExpanded();
@@ -4700,15 +6178,16 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             }
 
             // Start dragging the widget across any monitor
-            POINT screenPt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-            ClientToScreen(hwnd, &screenPt);
+            POINT screenPt = {};
+            GetCursorPos(&screenPt);
             g_dragWidget = widgetId;
             g_dragStartScreen = PointF(static_cast<float>(screenPt.x), static_cast<float>(screenPt.y));
             g_dragMoved = false;
             PointF currentPos = GetWidgetPosRef(widgetId);
             g_dragOffset = PointF(g_dragStartScreen.X - currentPos.X, g_dragStartScreen.Y - currentPos.Y);
+            g_lastDragWinX = static_cast<int>(std::round(currentPos.X));
+            g_lastDragWinY = static_cast<int>(std::round(currentPos.Y));
             SetCapture(hwnd);
-            RenderWidget(widgetId);
             return 0;
         }
 
@@ -4723,24 +6202,33 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             }
 
             if (g_dragWidget == widgetId && (wParam & MK_LBUTTON)) {
-                POINT screenPt = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-                ClientToScreen(hwnd, &screenPt);
+                POINT screenPt = {};
+                GetCursorPos(&screenPt);
                 PointF pt(static_cast<float>(screenPt.x), static_cast<float>(screenPt.y));
                 if (std::fabs(pt.X - g_dragStartScreen.X) > 2.0f ||
                     std::fabs(pt.Y - g_dragStartScreen.Y) > 2.0f) {
                     g_dragMoved = true;
                 }
+                if (!g_dragMoved) return 0;
+
                 float oldScale = GetWidgetScale(widgetId);
                 PointF& posRef = GetWidgetPosRef(widgetId);
+                RectF localBody = GetWidgetLocalBodyRect(widgetId);
+                RectF localBar = GetWidgetLocalHoverBarRect(widgetId);
+                float rightExtra = std::max(0.0f, (localBar.X + localBar.Width) - (localBody.X + localBody.Width));
                 posRef = PointF(pt.X - g_dragOffset.X, pt.Y - g_dragOffset.Y);
+                ApplyMagneticSnap(posRef, localBody, rightExtra, oldScale, widgetId, -1);
                 ClampWidgetToVirtualScreen(widgetId, true);
 
                 // Move the window BEFORE querying DPI so GetDpiForWindow reflects the new monitor
-                SetWindowPos(hwnd, HWND_BOTTOM,
-                             static_cast<int>(std::round(posRef.X)),
-                             static_cast<int>(std::round(posRef.Y)),
-                             0, 0,
-                             SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                int newX = static_cast<int>(std::round(posRef.X));
+                int newY = static_cast<int>(std::round(posRef.Y));
+                if (newX != g_lastDragWinX || newY != g_lastDragWinY) {
+                    SetWindowPos(hwnd, nullptr, newX, newY, 0, 0,
+                                 SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                    g_lastDragWinX = newX;
+                    g_lastDragWinY = newY;
+                }
 
                 UpdateEffectiveScale();
                 float newScale = GetWidgetScale(widgetId);
@@ -4748,8 +6236,14 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                     float ratio = newScale / oldScale;
                     g_dragOffset.X *= ratio;
                     g_dragOffset.Y *= ratio;
+                    localBody = GetWidgetLocalBodyRect(widgetId);
+                    localBar = GetWidgetLocalHoverBarRect(widgetId);
+                    rightExtra = std::max(0.0f, (localBar.X + localBar.Width) - (localBody.X + localBody.Width));
                     posRef = PointF(pt.X - g_dragOffset.X, pt.Y - g_dragOffset.Y);
+                    ApplyMagneticSnap(posRef, localBody, rightExtra, newScale, widgetId, -1);
                     ClampWidgetToVirtualScreen(widgetId, true);
+                    g_lastDragWinX = static_cast<int>(std::round(posRef.X));
+                    g_lastDragWinY = static_cast<int>(std::round(posRef.Y));
                     RenderWidget(widgetId);
                 }
                 return 0;
@@ -4790,17 +6284,18 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
 
         case WM_LBUTTONUP: {
-            bool wasMoved = g_dragMoved;
-            int dragged = g_dragWidget;
-            g_dragWidget = -1;
-            g_dragMoved = false;
-            ReleaseCapture();
-            if (wasMoved && dragged >= 0) {
-                UpdateEffectiveScale();
-                ClampWidgetToVirtualScreen(dragged, false);
-                SaveStateToStorage();
+            if (g_dragWidget == widgetId) {
+                bool wasMoved = g_dragMoved;
+                g_dragWidget = -1;
+                g_dragMoved = false;
+                ReleaseCapture();
+                if (wasMoved) {
+                    UpdateEffectiveScale();
+                    ClampWidgetToVirtualScreen(widgetId, false);
+                    SaveWidgetStateToStorage();
+                    RenderWidget(widgetId);
+                }
             }
-            RenderWidget(widgetId);
             return 0;
         }
 
@@ -4819,7 +6314,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 g_calSelectedDay = st.wDay;
                 g_calendarExpanded = !g_calendarExpanded;
                 ClampWidgetToVirtualScreen(WidgetCalendar);
-                SaveStateToStorage();
+                SaveWidgetStateToStorage();
                 RenderWidget(WidgetCalendar);
                 return 0;
             }
@@ -4835,6 +6330,7 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
 
         case WM_RBUTTONUP: {
+            CloseStickyNoteEditor(true);
             PointF localPt(static_cast<float>(GET_X_LPARAM(lParam)),
                            static_cast<float>(GET_Y_LPARAM(lParam)));
             int btn = HoverBtnNone;
@@ -4848,30 +6344,39 @@ LRESULT CALLBACK WidgetWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
         }
 
         case WM_CAPTURECHANGED: {
-            int dragged = g_dragWidget;
-            bool wasMoved = g_dragMoved;
-            g_dragWidget = -1;
-            g_dragMoved = false;
-            if (wasMoved && dragged >= 0) {
-                UpdateEffectiveScale();
-                ClampWidgetToVirtualScreen(dragged, false);
-                SaveStateToStorage();
+            if (g_dragWidget == widgetId) {
+                bool wasMoved = g_dragMoved;
+                g_dragWidget = -1;
+                g_dragMoved = false;
+                if (wasMoved) {
+                    UpdateEffectiveScale();
+                    ClampWidgetToVirtualScreen(widgetId, false);
+                    SaveWidgetStateToStorage();
+                    RenderWidget(widgetId);
+                }
             }
-            RenderWidget(widgetId);
             return 0;
         }
 
         case WM_QUERYENDSESSION:
-            SaveStateToStorage();
+            if (widgetId == WidgetClock) {
+                CommitStickyNoteEditorText();
+                SaveStateToStorage();
+            }
             return TRUE;
 
         case WM_ENDSESSION:
-            if (wParam) SaveStateToStorage();
+            if (widgetId == WidgetClock && wParam) {
+                CommitStickyNoteEditorText();
+                SaveStateToStorage();
+            }
             break;
 
         case WM_DESTROY:
-            SaveStateToStorage();
             if (widgetId == WidgetClock) {
+                CommitStickyNoteEditorText();
+                SaveStateToStorage();
+                WTSUnRegisterSessionNotification(hwnd);
                 KillTimer(hwnd, kTickTimer);
                 HWND optHwnd = g_optionsHwnd.load();
                 if (optHwnd && IsWindow(optHwnd)) {
@@ -4943,6 +6448,22 @@ DWORD WINAPI UiThreadProc(LPVOID) {
     wcOpt.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
     RegisterClassExW(&wcOpt);
 
+    WNDCLASSEXW wcNote = {};
+    wcNote.cbSize = sizeof(wcNote);
+    wcNote.hInstance = instance;
+    wcNote.lpfnWndProc = StickyNoteWndProc;
+    wcNote.lpszClassName = kStickyNoteClassName;
+    wcNote.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    RegisterClassExW(&wcNote);
+
+    WNDCLASSEXW wcNoteEdit = {};
+    wcNoteEdit.cbSize = sizeof(wcNoteEdit);
+    wcNoteEdit.hInstance = instance;
+    wcNoteEdit.lpfnWndProc = NoteEditorHostProc;
+    wcNoteEdit.lpszClassName = kStickyEditorClassName;
+    wcNoteEdit.hCursor = LoadCursor(nullptr, IDC_IBEAM);
+    RegisterClassExW(&wcNoteEdit);
+
     SizeF clockSz = GetWidgetWindowSize(WidgetClock);
     HWND hClock = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -4985,6 +6506,7 @@ DWORD WINAPI UiThreadProc(LPVOID) {
         reinterpret_cast<LPVOID>(static_cast<INT_PTR>(WidgetCpuMeter)));
     g_cpuHwnd.store(hCpu);
 
+    SyncStickyNoteWindows();
     Render();
 
     MSG msg;
@@ -4997,10 +6519,19 @@ DWORD WINAPI UiThreadProc(LPVOID) {
         DispatchMessageW(&msg);
     }
 
+    CloseStickyNoteEditor(true);
+    for (int i = 0; i < kMaxStickyNotes; ++i) {
+        if (g_notes[i].hwnd && IsWindow(g_notes[i].hwnd)) {
+            DestroyWindow(g_notes[i].hwnd);
+        }
+        DestroySurfaceRef(g_notes[i].surface);
+    }
     if (HWND optHwnd = g_optionsHwnd.load(); optHwnd && IsWindow(optHwnd)) DestroyWindow(optHwnd);
     if (HWND cpuHwnd = g_cpuHwnd.load(); cpuHwnd && IsWindow(cpuHwnd)) DestroyWindow(cpuHwnd);
     if (HWND calHwnd = g_calendarHwnd.load(); calHwnd && IsWindow(calHwnd)) DestroyWindow(calHwnd);
     if (HWND clkHwnd = g_clockHwnd.load(); clkHwnd && IsWindow(clkHwnd)) DestroyWindow(clkHwnd);
+    UnregisterClassW(kStickyEditorClassName, instance);
+    UnregisterClassW(kStickyNoteClassName, instance);
     UnregisterClassW(kOptionsClassName, instance);
     UnregisterClassW(kCpuMeterClassName, instance);
     UnregisterClassW(kCalendarClassName, instance);
