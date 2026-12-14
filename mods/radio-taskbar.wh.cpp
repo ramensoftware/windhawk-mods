@@ -18,7 +18,7 @@
 A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.
 
 ## Preview
-![Screenshot](https://i.imgur.com/Bw9sb9O.png)
+![Screenshot](https://i.imgur.com/fhqyE35.png)
 
 ## Features
 * **Native Taskbar Integration:** The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.
@@ -878,6 +878,7 @@ PanelView CreatePanel(bool light) {
     v.playBtn.MinHeight(0);
     v.playBtn.BorderThickness({ 0, 0, 0, 0 });
     v.playBtn.CornerRadius({ 6, 6, 6, 6 });
+    v.playBtn.Margin({ 0, 0, 4, 0 });
     Grid::SetColumn(v.playBtn, 1);
     v.playToken = v.playBtn.Click([](auto&&, auto&&) {
         PostCmd(RadioIpc::kCmdPlayPause);
@@ -895,6 +896,7 @@ PanelView CreatePanel(bool light) {
     v.list.IsItemClickEnabled(true);
     v.list.MaxHeight(240);
     v.list.Margin({ 0, 8, -12, 0 });
+    v.list.Padding({ 0, 0, 12, 0 });
     v.itemToken = v.list.ItemClick([](auto&&, auto&& args) {
         if (g_syncing || !g_panel) return;
         uint32_t index = 0;
