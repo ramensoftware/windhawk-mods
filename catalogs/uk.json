@@ -8121,7 +8121,7 @@
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0,
         "updated": 1797246114000,
         "users": 0
@@ -11769,6 +11769,30 @@
         "license": "MIT",
         "name": "Keyboard Wheel",
         "version": "1.4.0"
+      }
+    },
+    "langbar-tray-indicator": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797267742000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797267742000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Anixx",
+        "compilerOptions": "-lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32 -lcomctl32",
+        "description": "Shows the keyboard layout as a tray icon and hides the floating language bar. Left-click on the icon shows the language bar's own language menu.",
+        "github": "https://github.com/Anixx",
+        "include": [
+          "ctfmon.exe"
+        ],
+        "name": "Dock Language Bar to tray",
+        "version": "1.0.0"
       }
     },
     "language-applet-restorer": {
@@ -27144,7 +27168,7 @@
         "ratingUsers": 37,
         "reviews": 0,
         "trendingSorting": 5.546040944525047,
-        "updated": 1797066217000,
+        "updated": 1797267748000,
         "users": 328
       },
       "metadata": {
@@ -27160,7 +27184,7 @@
         ],
         "license": "GPL-3.0-or-later",
         "name": "Windows 7/8/8.1/10 Taskbar Recreation",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "win95-nt4-menubars": {

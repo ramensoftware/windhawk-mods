@@ -1441,34 +1441,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/064486c1041de1f942b3f62f4f572ca756398435/mods/kde-style-hot-corners.wh.cpp"
       }
     },
-    "langbar-tray-indicator": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1796281734487,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796281734487,
-        "users": 2
-      },
-      "metadata": {
-        "author": "Anixx",
-        "compilerOptions": "-lgdi32 -luser32 -lshell32 -ldwmapi -ladvapi32 -lcomctl32",
-        "description": "Shows the keyboard layout as a tray icon and hides the floating language bar. Left-click on the icon shows the language bar's own language menu.",
-        "github": "https://github.com/Anixx",
-        "include": [
-          "ctfmon.exe"
-        ],
-        "name": "Dock Language Bar to tray",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8267",
-      "source": {
-        "sha256": "5a1880e1332929bc625f333cb01a51c4b34b8d97d1cc9bc858150967a5cc0500",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/5a8f16a99e8d0c027bf2bf38eec949719fd143ed/mods/langbar-tray-indicator.wh.cpp"
-      }
-    },
     "lockscreen-background": {
       "details": {
         "defaultSorting": 0,

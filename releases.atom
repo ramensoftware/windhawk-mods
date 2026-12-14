@@ -2,12 +2,29 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-14T12:03:46.000Z</updated>
+    <updated>2026-12-14T17:02:22.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Dock Language Bar to tray 1.0.0]]></title>
+        <id>https://windhawk.net/mods/langbar-tray-indicator#22f771e36cab738812718acf2ca6b937db7fc257</id>
+        <link href="https://windhawk.net/mods/langbar-tray-indicator"/>
+        <updated>2026-12-14T17:02:22.000Z</updated>
+        <content type="html"><![CDATA[<p>Shows the keyboard layout indicator in tray, with the classic Win32 layout selection menu from the Labguage Bar.
+Effectively this means docking the Language Bar interface into the tray area.</p>
+<p>Unlike other layout indicator mods this one does not go out of sync with current layout in elevated windows.
+This mod should work with any taskbar variant that shows system tray icons.
+For this mod to have effect you have to make sure the Language Bar is active in Windows settings.</p>
+<p><img src="https://i.imgur.com/JFSmEfm.png" alt="screenshot"></p>
+]]></content>
+        <author>
+            <name>Anixx</name>
+            <uri>https://github.com/Anixx</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[System Tray Overflow Hotkey 1.0.0]]></title>
         <id>https://windhawk.net/mods/tray-overflow-hotkey#819e070da8b707c4d66c1ca23afec2252604fd52</id>
@@ -1284,30 +1301,6 @@ size after a display change using an older API, usually older games and such.</p
 <li>Copy and Paste Shortcut (<code>Ctrl+C</code> ➔ Right-click ➔ &quot;Paste shortcut&quot;)</li>
 </ul>
 </li>
-</ul>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.2]]></title>
-        <id>https://windhawk.net/mods/icon-viewer-properties#742152a3d5884b26d5b8ba25a3803c78cb7a197a</id>
-        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
-        <updated>2026-12-08T16:02:20.000Z</updated>
-        <content type="html"><![CDATA[<h1>Icon Viewer Properties Tab</h1>
-<p>Adds an <strong>Icons</strong> tab to the standard Windows file Properties dialog (similar to Bot Productions IconViewer), supporting Windows 10 and Windows 11 natively.</p>
-<p><img src="https://raw.githubusercontent.com/jakubix30/mods-windhawk/main/icon_viewer.png" alt="Icon Viewer Properties Tab"></p>
-<h3>Features</h3>
-<ul>
-<li>Works with <code>.exe</code>, <code>.dll</code>, <code>.ico</code>, <code>.ocx</code>, <code>.cpl</code>, <code>.scr</code>, <code>.icl</code>, and Windows <code>.mun</code> resource files.</li>
-<li>Lists all embedded icon groups (<code>#1</code>, <code>#2</code>, or named resources) with thumbnails.</li>
-<li>Lists all device images per icon group (e.g., <code>256x256, 32-bit (PNG)</code>, <code>48x48, 32-bit</code>, <code>16x16, 4-bit</code>).</li>
-<li>Renders a live preview with alpha transparency.</li>
-<li><strong>Copy</strong>: Copies the selected icon image to the clipboard.</li>
-<li><strong>Save...</strong>: Saves the selected icon group (<code>.ico</code>), single device image (<code>.ico</code>), or PNG image (<code>.png</code>).</li>
-<li><strong>Export All...</strong>: Extracts all icon groups from the file into a chosen folder as <code>.ico</code> files.</li>
 </ul>
 ]]></content>
         <author>

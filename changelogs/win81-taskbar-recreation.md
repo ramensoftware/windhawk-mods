@@ -1,3 +1,11 @@
+## 1.4.0 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/6a8bbea6e17eef9f5ef79364931618d776c9c6e5/mods/win81-taskbar-recreation.wh.cpp))
+
+* Attempted to fix taskbar gaps, overlapping taskbars, and fullscreen behavior.
+* Improved taskbar recovery when display or visibility settings change.
+* Fixed the Windows 10 technical Preview skin so that it utilizes Windows 8.1-style live previews
+* Applied performance and stability improvements
+* Disabled experimental blur by default while preserving saved preferences
+
 ## 1.3.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0c406512991ea81e3cd0a45c3c58f219b5d83714/mods/win81-taskbar-recreation.wh.cpp))
 
 - Added new settings for thumbnail previews

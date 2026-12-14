@@ -18,6 +18,15 @@
       "parentId": null,
       "timestamp": 1797193403,
       "votes": 0
+    },
+    {
+      "authorName": "EvZem",
+      "content": "hey, thanks! both are actually already there :) in the mod settings turn off \"Sky behind icons\" and the background effect is gone. \"Capsule offset from the left edge\" moves the weather bubble. i know they're kinda hard to find, will make that clearer in the next update",
+      "id": 251,
+      "modVersion": "1.0.2",
+      "parentId": 244,
+      "timestamp": 1797263616,
+      "votes": 0
     }
   ]
 }
