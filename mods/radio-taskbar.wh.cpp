@@ -911,15 +911,15 @@ PanelView CreatePanel(bool light) {
     Border body;
     body.Background(light ? MakeBrush(140, 255, 255, 255)
                           : MakeBrush(13, 255, 255, 255));
-    body.BorderBrush(MakeBrush(40, 128, 128, 128));
-    body.BorderThickness({ 1, 1, 1, 1 });
-    body.CornerRadius({ 4, 4, 4, 4 });
-    body.Padding({ 8, 8, 8, 8 });
+    // Bottom edge only: #19000000 = ARGB (25, 0, 0, 0).
+    body.BorderBrush(MakeBrush(0x19, 0, 0, 0));
+    body.BorderThickness({ 0, 0, 0, 1 });
+    body.Padding({ 12, 12, 12, 12 });
     body.Child(bodyContent);
 
     // Footer (volume): directly on the acrylic, no overlay.
     Grid volume;
-    volume.Margin({ 4, 8, 4, 4 });
+    volume.Margin({ 8, 8, 8, 8 });
     ColumnDefinition c0, c2;
     c0.Width({ 1, GridUnitType::Auto });
     c2.Width({ 1, GridUnitType::Auto });
@@ -973,7 +973,7 @@ PanelView CreatePanel(bool light) {
     Style presenterStyle(presenterType);
     presenterStyle.Setters().Append(
         Setter(Control::PaddingProperty(),
-               winrt::box_value(Thickness{ 4, 4, 4, 4 })));
+               winrt::box_value(Thickness{ 0, 0, 0, 0 })));
     presenterStyle.Setters().Append(
         Setter(FrameworkElement::MinWidthProperty(), winrt::box_value(240.0)));
     presenterStyle.Setters().Append(
@@ -1038,6 +1038,7 @@ void UpdatePanel() {
             mark.FontFamily(Media::FontFamily(kIconFont));
             mark.FontSize(15);
             mark.VerticalAlignment(VerticalAlignment::Center);
+            mark.Margin({ 0, 0, 12, 0 });  // room for the scrollbar
             mark.Glyph(current ? (p->playing ? kGlyphVolume : kGlyphCheck)
                                : L"");
             Grid::SetColumn(mark, 1);
