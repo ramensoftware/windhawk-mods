@@ -6,7 +6,7 @@
 // @author          stephenrblake
 // @github          https://github.com/stephenrblake
 // @include         ChatGPT.exe
-// @architecture    amd64
+// @architecture    x86-64
 // @license         MIT
 // ==/WindhawkMod==
 
