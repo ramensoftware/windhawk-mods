@@ -2317,13 +2317,30 @@ bool g_dirty;
 RECT g_mon, g_preview;
 POINT g_center, g_savedPos;
 float g_ro, g_ri, g_wx, g_wy, g_jx, g_jy;
-// g_mem holds the scene without the thumbstick; it is redrawn only when the
-// items or the selection change. Each frame copies the thumbstick area from it
-// to g_frame, draws the stick there and copies that area to the screen.
-HDC g_mem, g_frame;
-HBITMAP g_bmp, g_frameBmp;
-SIZE g_bmpSize;
+// g_frame holds the scene without the thumbstick. It is drawn in full only
+// when the items change. When the selection moves, only the parts that differ
+// are drawn again (the two slices and their labels, the title, the pointer
+// and the edges of the preview's card), and only those are copied to the
+// screen: drawing and copying a whole screen takes several frames' time. Each
+// frame copies the thumbstick's area from it to g_stick, draws the stick
+// there and copies that area to the screen.
+HDC g_frame, g_stick;
+HBITMAP g_frameBmp, g_stickBmp;
+SIZE g_bmpSize, g_stickSize;
 bool g_sceneDirty;
+// What the scene in g_frame was drawn with: the selection, and the place of
+// the preview.
+int g_shown = -1;
+RECT g_shownPreview;
+// The items' titles, read when the scene is drawn in full, and the area the
+// label of each takes in either weight, measured when it is first needed.
+WCHAR g_titles[MAXWIN][TITLE_LEN];
+RECT g_labelBox[MAXWIN];
+bool g_labelBoxKnown[MAXWIN];
+// The parts of the scene that changed and aren't on the screen yet.
+constexpr int MAXDAMAGE = 16;
+RECT g_damage[MAXDAMAGE];
+int g_damageCount;
 bool g_swallowed[256], g_unhookPending;
 WPARAM g_upToSwallow;
 
@@ -2893,17 +2910,12 @@ void Refresh() {
     if (g_open)
         UpdatePreview();
     g_sceneDirty = true;
-    InvalidateRect(g_wnd, nullptr, FALSE);
 }
 
+// The selection is shown with the next frame: however often it moves in
+// between, the preview and the screen are updated once.
 void Select(int sel) {
-    if (sel == g_sel)
-        return;
     g_sel = sel;
-    if (g_open)
-        UpdatePreview();
-    g_sceneDirty = true;
-    InvalidateRect(g_wnd, nullptr, FALSE);
 }
 
 void Open() {
@@ -2930,6 +2942,7 @@ void Open() {
     g_jx = g_jy = 0;
     g_dirty = false;
     g_sceneDirty = true;
+    g_damageCount = 0;
 
     SetWindowPos(g_wnd, HWND_TOPMOST, g_mon.left, g_mon.top, w, h, SWP_NOACTIVATE);
     g_open = true;
@@ -3000,89 +3013,193 @@ const WCHAR* FontName(const WCHAR* preferred, const WCHAR* fallback) {
     return family.IsAvailable() ? preferred : fallback;
 }
 
-// For a window without any icon: the Windows logo on a light rounded tile, in
-// place of the icon, with the item's number in a small badge in its corner.
-void DrawNumberIcon(HDC dc, float x, float y, float size, int number) {
+// For a window without any icon: the Windows logo, whole, in the light blue
+// it has on a dark background. It is a little smaller than the room it is
+// given, as the icons of apps leave some room around them, too.
+// clip: the only area to draw in, if given.
+void DrawDefaultIcon(HDC dc, float x, float y, float size,
+                     const Gdiplus::Region* clip = nullptr) {
     using namespace Gdiplus;
     Graphics g(dc);
+    if (clip)
+        g.SetClip(clip);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
-    g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-    GraphicsPath tile;
-    RectF box(x + 1, y + 1, size - 2, size - 2);
-    AddRoundRect(tile, box, size * 0.16f);
-    SolidBrush paper(Color(255, 247, 247, 247));
-    g.FillPath(&paper, &tile);
-    // The four panes, in perspective: taller on the right. Their outer edges
-    // run to the tile's edges, which round them off.
-    Region inside(&tile);
-    g.SetClip(&inside);
-    auto at = [&](float u, float v) { return PointF(box.X + u * box.Width, box.Y + v * box.Height); };
-    auto top = [](float u) { return 0.10f - 0.10f * u; };
-    auto bottom = [](float u) { return 0.88f + 0.12f * u; };
-    const float gapLeft = 0.415f, gapRight = 0.455f, midTop = 0.475f, midBottom = 0.515f;
-    SolidBrush blue(Color(255, 0, 120, 212));
-    PointF panes[4][4] = {
-        {at(0, top(0)), at(gapLeft, top(gapLeft)), at(gapLeft, midTop), at(0, midTop)},
-        {at(gapRight, top(gapRight)), at(1, top(1)), at(1, midTop), at(gapRight, midTop)},
-        {at(0, midBottom), at(gapLeft, midBottom), at(gapLeft, bottom(gapLeft)), at(0, bottom(0))},
-        {at(gapRight, midBottom), at(1, midBottom), at(1, bottom(1)), at(gapRight, bottom(gapRight))},
-    };
-    for (auto& pane : panes)
-        g.FillPolygon(&blue, pane, 4);
-    g.ResetClip();
-    // The number.
-    float d = fmaxf(size * 0.46f, Sc(12));
-    RectF badge(x + size - d * 0.8f, y + size - d * 0.8f, d, d);
-    SolidBrush dark(theme::base);
-    Pen ring(theme::accent, fmaxf(1.f, d / 14));
-    g.FillEllipse(&dark, badge);
-    g.DrawEllipse(&ring, badge);
-    WCHAR text[8];
-    swprintf_s(text, L"%d", number);
-    Font font(FontName(L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold"), d * 0.55f,
-              FontStyleRegular, UnitPixel);
-    StringFormat center;
-    center.SetAlignment(StringAlignmentCenter);
-    center.SetLineAlignment(StringAlignmentCenter);
-    SolidBrush white(theme::text);
-    g.DrawString(text, -1, &font, badge, &center, &white);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
+    // Four equal panes on whole pixels, so their edges are sharp at any size.
+    float gap = fmaxf(1.f, roundf(size * 0.05f));
+    float pane = floorf((size * 0.84f - gap) / 2), side = 2 * pane + gap;
+    float left = roundf(x + (size - side) / 2), top = roundf(y + (size - side) / 2);
+    LinearGradientBrush blue(PointF(left, top), PointF(left + side, top + side),
+                             Color(255, 126, 221, 255), Color(255, 0, 126, 224));
+    blue.SetWrapMode(WrapModeTileFlipXY);
+    for (int i = 0; i < 4; i++) {
+        GraphicsPath p;
+        AddRoundRect(p, RectF(left + (i % 2) * (pane + gap), top + (i / 2) * (pane + gap), pane, pane),
+                     fmaxf(1.f, pane * 0.1f));
+        g.FillPath(&blue, &p);
+    }
 }
 
-void Paint(HDC dc, int w, int h) {
+// The sizes, fonts and text formats of the scene, for the items there are, and
+// the places of its parts. An item's place on the wheel is its slot.
+struct Look {
+    int n = g_count ? g_count : 1;
+    float span = 360.f / n, rm = (g_ri + g_ro) / 2, rh = g_ri - Sc(16);
+    float isz = IconSize(), hsz = Sc(28);
+    int fs = g_count <= 6 ? 14 : g_count <= 10 ? 12 : 11;
+    float lr = g_ro + Sc(10), lh = Sc(fs) * 2.7f;
+    float lw = fmaxf(Sc(70), fminf(2 * PI * lr / n * 0.92f, Sc(200)));
+    const WCHAR* regular = FontName(L"Segoe UI Variable Text", L"Segoe UI");
+    const WCHAR* semibold = FontName(L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold");
+    Gdiplus::Font titleFont{FontName(L"Segoe UI Variable Display Semib", L"Segoe UI Semibold"),
+                            Sc(20), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel};
+    Gdiplus::Font labelFont{regular, Sc(fs), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel};
+    Gdiplus::Font labelBold{semibold, Sc(fs), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel};
+    Gdiplus::Font numFont{regular, Sc(11), Gdiplus::FontStyleRegular, Gdiplus::UnitPixel};
+    Gdiplus::StringFormat center, wrap;
+
+    Look() {
+        center.SetAlignment(Gdiplus::StringAlignmentCenter);
+        center.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        center.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
+        center.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
+        wrap.SetAlignment(Gdiplus::StringAlignmentCenter);
+        wrap.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+        wrap.SetTrimming(Gdiplus::StringTrimmingEllipsisWord);
+    }
+
+    float Angle(int slot) const { return (-90 + slot * span) * PI / 180; }
+
+    Gdiplus::RectF TitleRect(int w) const { return {Sc(80), Sc(40), w - Sc(160), Sc(40)}; }
+
+    // An item's icons and its number are placed along the middle line of its
+    // slice, the number nearer to the hub, so both stay inside the slice at
+    // any angle, however narrow it is. size: of one icon; at: the top left
+    // corner of the icons, which are side by side.
+    void Place(int slot, int icons, float& size, Gdiplus::PointF& at,
+               Gdiplus::RectF& number) const {
+        float a = Angle(slot), c = cosf(a), sn = sinf(a), gap = Sc(4);
+        size = icons > 1 ? isz * 0.7f : isz;
+        float row = icons * size + (icons - 1) * gap;
+        // How far the icons and the digits reach along that line, from their
+        // middle.
+        float iconsHalf = (row * fabsf(c) + size * fabsf(sn)) / 2;
+        float digitsHalf = (Sc(14) * fabsf(c) + Sc(11) * fabsf(sn)) / 2;
+        float apart = Sc(6);
+        float from = fmaxf(rm - iconsHalf - digitsHalf - apart / 2, g_ri + gap);
+        float rn = from + digitsHalf, ri = from + 2 * digitsHalf + apart + iconsHalf;
+        number = {g_wx + rn * c - Sc(20), g_wy + rn * sn - Sc(8), Sc(40), Sc(16)};
+        at = {g_wx + ri * c - row / 2, g_wy + ri * sn - size / 2};
+    }
+
+    Gdiplus::RectF LabelRect(int slot) const {
+        float a = Angle(slot), c = cosf(a), sn = sinf(a);
+        float lx = g_wx + lr * c + c * lw / 2, ly = g_wy + lr * sn + sn * lh / 2;
+        return {lx - lw / 2, ly - lh / 2, lw, lh};
+    }
+
+    // The pointer in the middle of the wheel, towards a slot.
+    void Pointer(int slot, Gdiplus::PointF tri[3]) const {
+        float a = Angle(slot), c = cosf(a), sn = sinf(a);
+        float tip = g_ri - Sc(3), base = rh + Sc(3), half = Sc(7);
+        tri[0] = {g_wx + tip * c, g_wy + tip * sn};
+        tri[1] = {g_wx + base * c - half * sn, g_wy + base * sn + half * c};
+        tri[2] = {g_wx + base * c + half * sn, g_wy + base * sn - half * c};
+    }
+};
+
+// The pixels a part of the scene can reach, with some room for smoothed edges.
+RECT Around(const Gdiplus::RectF& r, float pad) {
+    return {(LONG)floorf(r.X - pad), (LONG)floorf(r.Y - pad),
+            (LONG)ceilf(r.X + r.Width + pad), (LONG)ceilf(r.Y + r.Height + pad)};
+}
+
+// The area of an item's slice, with the number in it.
+RECT SliceBox(const Look& look, int item) {
+    int slot = g_slotOf[item];
+    Gdiplus::RectF box(g_wx - g_ro, g_wy - g_ro, 2 * g_ro, 2 * g_ro);
+    if (g_count > 2) {
+        float a0 = -90 + slot * look.span - look.span / 2, a1 = a0 + look.span;
+        float l = g_wx + g_ro, t = g_wy + g_ro, r = g_wx - g_ro, b = g_wy - g_ro;
+        auto add = [&](float deg, float radius) {
+            float x = g_wx + radius * cosf(deg * PI / 180);
+            float y = g_wy + radius * sinf(deg * PI / 180);
+            l = fminf(l, x), t = fminf(t, y), r = fmaxf(r, x), b = fmaxf(b, y);
+        };
+        for (float radius : {g_ri, g_ro}) {
+            add(a0, radius);
+            add(a1, radius);
+        }
+        // Where the outer edge reaches furthest left, right, up or down.
+        for (float q = ceilf(a0 / 90) * 90; q < a1; q += 90)
+            add(q, g_ro);
+        box = {l, t, r - l, b - t};
+    }
+    float size;
+    Gdiplus::PointF at;
+    Gdiplus::RectF number;
+    look.Place(slot, g_items[item].n, size, at, number);
+    Gdiplus::RectF::Union(box, box, number);
+    return Around(box, Sc(2) + 2);
+}
+
+// Draws the scene: all of it, or only what is inside the n areas of clip.
+// Either way each thing is drawn the same and in the same order, so a part
+// that is drawn again comes out exactly as it would with the whole scene.
+void Paint(HDC dc, int w, int h, const Look& look, const RECT* clip, int n) {
     using namespace Gdiplus;
-    float span = 360.f / (g_count ? g_count : 1), rm = (g_ri + g_ro) / 2, rh = g_ri - Sc(16);
-    float isz = IconSize(), headerIconX = 0, headerIconY = 0, hsz = Sc(28);
+    RECT all{0, 0, w, h};
+    if (!clip) {
+        clip = &all;
+        n = 1;
+    }
+    // Whether something reaches into the areas. What doesn't is left out, so
+    // drawing a few parts takes little time with any number of items.
+    auto hits = [&](const RECT& r) {
+        RECT common;
+        for (int i = 0; i < n; i++)
+            if (IntersectRect(&common, &r, &clip[i]))
+                return true;
+        return false;
+    };
+    Region region;
+    region.MakeEmpty();
+    HBRUSH brush = (HBRUSH)GetStockObject(DC_BRUSH);
+    for (int i = 0; i < n; i++) {
+        const RECT& c = clip[i];
+        RECT top = c, bottom = c;
+        top.bottom = top.bottom < h / 2 ? top.bottom : h / 2;
+        bottom.top = bottom.top > h / 2 ? bottom.top : h / 2;
+        if (top.top < top.bottom) {
+            SetDCBrushColor(dc, theme::base.ToCOLORREF());
+            FillRect(dc, &top, brush);
+        }
+        if (bottom.top < bottom.bottom) {
+            SetDCBrushColor(dc, theme::baseLow.ToCOLORREF());
+            FillRect(dc, &bottom, brush);
+        }
+        region.Union(Rect(c.left, c.top, c.right - c.left, c.bottom - c.top));
+    }
+    float span = look.span, rh = look.rh, hsz = look.hsz;
+    float headerIconX = 0, headerIconY = 0;
     {
         Graphics g(dc);
+        g.SetClip(&region);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-        SolidBrush top(theme::base), bottom(theme::baseLow);
-        g.FillRectangle(&top, 0, 0, w, h / 2);
-        g.FillRectangle(&bottom, 0, h / 2, w, h - h / 2);
         Pen divider(theme::divider, Sc(1));
         g.DrawLine(&divider, 0.f, h / 2.f, (float)w, h / 2.f);
         if (!g_count || g_sel < 0 || g_sel >= g_count)
             return;
 
         SolidBrush white(theme::text), dim(theme::textSecondary), faint(theme::textTertiary);
-        const WCHAR* regular = FontName(L"Segoe UI Variable Text", L"Segoe UI");
-        const WCHAR* semibold = FontName(L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold");
-        StringFormat center;
-        center.SetAlignment(StringAlignmentCenter);
-        center.SetLineAlignment(StringAlignmentCenter);
-        center.SetTrimming(StringTrimmingEllipsisCharacter);
-        center.SetFormatFlags(StringFormatFlagsNoWrap);
-
-        WCHAR title[TITLE_LEN], text[TITLE_LEN + 20];
-        ItemTitle(g_sel, title, TITLE_LEN);
-        _snwprintf_s(text, _TRUNCATE, L"%d  \u00B7  %s", g_sel + 1, title);
-        Font titleFont(FontName(L"Segoe UI Variable Display Semib", L"Segoe UI Semibold"), Sc(20),
-                       FontStyleRegular, UnitPixel);
-        RectF titleRect(Sc(80), Sc(40), w - Sc(160), Sc(40)), measured;
-        g.MeasureString(text, -1, &titleFont, titleRect, &center, &measured);
+        WCHAR text[TITLE_LEN + 20];
+        _snwprintf_s(text, _TRUNCATE, L"%d  ·  %s", g_sel + 1, g_titles[g_sel]);
+        RectF titleRect = look.TitleRect(w), measured;
+        g.MeasureString(text, -1, &look.titleFont, titleRect, &look.center, &measured);
         headerIconX = measured.X - hsz - Sc(10);
         headerIconY = titleRect.Y + (titleRect.Height - hsz) / 2;
-        g.DrawString(text, -1, &titleFont, titleRect, &center, &white);
+        g.DrawString(text, -1, &look.titleFont, titleRect, &look.center, &white);
 
         // The preview sits on a card, like the surfaces of the Start menu.
         SolidBrush frame(theme::card);
@@ -3099,19 +3216,13 @@ void Paint(HDC dc, int w, int h) {
         SolidBrush slice(theme::card), selFill(theme::selected);
         float cr = Sc(8), gap = Sc(4), ro = g_ro - cr, ri = g_ri + cr;
         float go = (gap / 2 + cr) / ro * 180 / PI, gi = (gap / 2 + cr) / ri * 180 / PI;
-        int fs = g_count <= 6 ? 14 : g_count <= 10 ? 12 : 11;
-        Font labelFont(regular, Sc(fs), FontStyleRegular, UnitPixel);
-        Font labelBold(semibold, Sc(fs), FontStyleRegular, UnitPixel);
-        Font numFont(regular, Sc(11), FontStyleRegular, UnitPixel);
-        StringFormat wrap;
-        wrap.SetAlignment(StringAlignmentCenter);
-        wrap.SetLineAlignment(StringAlignmentCenter);
-        wrap.SetTrimming(StringTrimmingEllipsisWord);
-        float lr = g_ro + Sc(10), lh = Sc(fs) * 2.7f;
-        float lw = fmaxf(Sc(70), fminf(2 * PI * lr / g_count * 0.92f, Sc(200)));
-
         for (int k = 0; k < g_count; k++) {
             int i = g_slot[k];
+            if (hits(Around(look.LabelRect(k), Sc(3) + 2)))
+                g.DrawString(g_titles[i], -1, i == g_sel ? &look.labelBold : &look.labelFont,
+                             look.LabelRect(k), &look.wrap, i == g_sel ? &white : &dim);
+            if (!hits(SliceBox(look, i)))
+                continue;
             SolidBrush& fill = i == g_sel ? selFill : slice;
             GraphicsPath p;
             float a0 = -90 + k * span - span / 2;
@@ -3130,29 +3241,18 @@ void Paint(HDC dc, int w, int h) {
                 g.DrawPath(&round, &p);
             }
 
-            float a = (-90 + k * span) * PI / 180, c = cosf(a), sn = sinf(a);
             WCHAR num[8];
             swprintf_s(num, L"%d", i + 1);
-            g.DrawString(num, -1, &numFont,
-                         RectF(g_wx + rm * c - Sc(20), g_wy + rm * sn + isz / 2, Sc(40), Sc(16)),
-                         &center, i == g_sel ? &white : &faint);
-
-            WCHAR label[TITLE_LEN];
-            ItemTitle(i, label, TITLE_LEN);
-            float lx = g_wx + lr * c + c * lw / 2, ly = g_wy + lr * sn + sn * lh / 2;
-            g.DrawString(label, -1, i == g_sel ? &labelBold : &labelFont,
-                         RectF(lx - lw / 2, ly - lh / 2, lw, lh), &wrap,
-                         i == g_sel ? &white : &dim);
+            float size;
+            PointF at;
+            RectF number;
+            look.Place(k, g_items[i].n, size, at, number);
+            g.DrawString(num, -1, &look.numFont, number, &look.center,
+                         i == g_sel ? &white : &faint);
         }
 
-        int ks = g_slotOf[g_sel];
-        float ta = (-90 + ks * span) * PI / 180, tc = cosf(ta), ts = sinf(ta);
-        float tip = g_ri - Sc(3), base = rh + Sc(3), half = Sc(7);
-        PointF tri[3] = {
-            PointF(g_wx + tip * tc, g_wy + tip * ts),
-            PointF(g_wx + base * tc - half * ts, g_wy + base * ts + half * tc),
-            PointF(g_wx + base * tc + half * ts, g_wy + base * ts - half * tc),
-        };
+        PointF tri[3];
+        look.Pointer(g_slotOf[g_sel], tri);
         SolidBrush pointer(theme::accent);
         g.FillPolygon(&pointer, tri, 3);
 
@@ -3164,24 +3264,92 @@ void Paint(HDC dc, int w, int h) {
         g.FillEllipse(&well, g_wx - rw, g_wy - rw, 2 * rw, 2 * rw);
     }
 
+    // The icons are drawn without GDI+, which is kept to the areas this way.
+    HRGN areas = CreateRectRgn(0, 0, 0, 0);
+    for (int i = 0; i < n; i++) {
+        HRGN area = CreateRectRgnIndirect(&clip[i]);
+        CombineRgn(areas, areas, area, RGN_OR);
+        DeleteObject(area);
+    }
+    SelectClipRgn(dc, areas);
+    DeleteObject(areas);
     for (int k = 0; k < g_count; k++) {
         const Item& it = g_items[g_slot[k]];
-        float a = (-90 + k * span) * PI / 180, s = it.n > 1 ? isz * 0.7f : isz, sp = Sc(4);
-        float x = g_wx + rm * cosf(a) - (it.n * s + (it.n - 1) * sp) / 2;
-        float y = g_wy + rm * sinf(a) - s / 2 - Sc(6);
-        for (int m = 0; m < it.n; m++)
+        float s;
+        PointF at;
+        RectF number;
+        look.Place(k, it.n, s, at, number);
+        for (int m = 0; m < it.n; m++) {
+            float x = at.X + m * (s + Sc(4)), y = at.Y;
+            if (!hits(Around({x, y, s, s}, 2)))
+                continue;
             if (it.icon[m])
-                DrawIconEx(dc, (int)(x + m * (s + sp)), (int)y, it.icon[m], (int)s, (int)s, 0,
-                           nullptr, DI_NORMAL);
+                DrawIconEx(dc, (int)x, (int)y, it.icon[m], (int)s, (int)s, 0, nullptr, DI_NORMAL);
             else
-                DrawNumberIcon(dc, x + m * (s + sp), y, s, g_slot[k] + 1);
+                DrawDefaultIcon(dc, x, y, s, &region);
+        }
     }
     const Item& sel = g_items[g_sel];
     if (sel.icon[sel.primary])
         DrawIconEx(dc, (int)headerIconX, (int)headerIconY, sel.icon[sel.primary], (int)hsz,
                    (int)hsz, 0, nullptr, DI_NORMAL);
     else
-        DrawNumberIcon(dc, headerIconX, headerIconY, hsz, g_sel + 1);
+        DrawDefaultIcon(dc, headerIconX, headerIconY, hsz, &region);
+    SelectClipRgn(dc, nullptr);
+}
+
+// The area an item's label takes, in the weight of a selected item or not.
+RECT LabelBox(Gdiplus::Graphics& g, const Look& look, int item) {
+    if (!g_labelBoxKnown[item]) {
+        Gdiplus::RectF rect = look.LabelRect(g_slotOf[item]), plain, bold;
+        g.MeasureString(g_titles[item], -1, &look.labelFont, rect, &look.wrap, &plain);
+        g.MeasureString(g_titles[item], -1, &look.labelBold, rect, &look.wrap, &bold);
+        Gdiplus::RectF::Union(plain, plain, bold);
+        // Nothing measured: all the room the label has.
+        g_labelBox[item] = Around(plain.IsEmptyArea() ? rect : plain, Sc(3) + 2);
+        g_labelBoxKnown[item] = true;
+    }
+    return g_labelBox[item];
+}
+
+RECT PointerBox(const Look& look, int item) {
+    Gdiplus::PointF tri[3];
+    look.Pointer(g_slotOf[item], tri);
+    float l = tri[0].X, t = tri[0].Y, r = l, b = t;
+    for (int i = 1; i < 3; i++) {
+        l = fminf(l, tri[i].X), t = fminf(t, tri[i].Y);
+        r = fmaxf(r, tri[i].X), b = fmaxf(b, tri[i].Y);
+    }
+    return Around({l, t, r - l, b - t}, 2);
+}
+
+// The title with the icon in front of it.
+RECT TitleBox(const Look& look, int w) {
+    Gdiplus::RectF r = look.TitleRect(w);
+    float icon = look.hsz + Sc(12);
+    return Around({r.X - icon, r.Y, r.Width + icon, r.Height}, Sc(2));
+}
+
+// What differs between the card of a preview at a and the card of one at b:
+// the area of both, without the middle that is the card's in either. Returns
+// how many areas that is.
+int CardParts(const RECT& a, const RECT& b, RECT* parts) {
+    int out = (int)ceilf(Sc(5)) + 2, in = (int)ceilf(Sc(8));
+    RECT oa{a.left - out, a.top - out, a.right + out, a.bottom + out};
+    RECT ob{b.left - out, b.top - out, b.right + out, b.bottom + out};
+    RECT ia{a.left + in, a.top + in, a.right - in, a.bottom - in};
+    RECT ib{b.left + in, b.top + in, b.right - in, b.bottom - in};
+    RECT outer, hole;
+    UnionRect(&outer, &oa, &ob);
+    if (!IntersectRect(&hole, &ia, &ib)) {
+        parts[0] = outer;
+        return 1;
+    }
+    parts[0] = {outer.left, outer.top, outer.right, hole.top};
+    parts[1] = {outer.left, hole.bottom, outer.right, outer.bottom};
+    parts[2] = {outer.left, hole.top, hole.left, hole.bottom};
+    parts[3] = {hole.right, hole.top, outer.right, hole.bottom};
+    return 4;
 }
 
 // The area the thumbstick can reach, with its halo.
@@ -3190,9 +3358,11 @@ RECT StickRect() {
     return {(LONG)(g_wx - r), (LONG)(g_wy - r), (LONG)(g_wx + r) + 1, (LONG)(g_wy + r) + 1};
 }
 
-void PaintStick(HDC dc) {
+// dx, dy: where the scene's top left corner is in what is drawn to.
+void PaintStick(HDC dc, float dx, float dy) {
     using namespace Gdiplus;
     Graphics g(dc);
+    g.TranslateTransform(dx, dy);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     float rh = g_ri - Sc(16), kr = rh * 0.26f;
     float R = Sc(80), travel = rh - kr * 0.55f;
@@ -3433,6 +3603,132 @@ void CheckClosing() {
         KillTimer(g_wnd, 4);
 }
 
+// A bitmap GDI+ draws into directly, which is several times faster than into
+// a bitmap of the screen's own kind.
+HBITMAP MakeBitmap(int w, int h) {
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp) {
+        HDC screen = GetDC(nullptr);
+        bmp = CreateCompatibleBitmap(screen, w, h);
+        ReleaseDC(nullptr, screen);
+    }
+    return bmp;
+}
+
+// Gives a bitmap of another size to what is drawn to, if it has to change.
+bool Fit(HDC dc, HBITMAP& bmp, SIZE& size, int w, int h) {
+    if (size.cx == w && size.cy == h)
+        return false;
+    HBITMAP fresh = MakeBitmap(w, h);
+    SelectObject(dc, fresh);
+    if (bmp)
+        DeleteObject(bmp);
+    bmp = fresh;
+    size = {w, h};
+    return true;
+}
+
+void Damage(const RECT& r) {
+    if (g_damageCount < MAXDAMAGE) {
+        g_damage[g_damageCount++] = r;
+        return;
+    }
+    // Too many to keep apart: all of the window.
+    GetClientRect(g_wnd, &g_damage[0]);
+    g_damageCount = 1;
+}
+
+// Brings the scene in g_frame up to date, and notes which parts of it changed.
+void Compose() {
+    RECT rc;
+    GetClientRect(g_wnd, &rc);
+    int w = rc.right, h = rc.bottom;
+    if (w <= 0 || h <= 0)
+        return;
+    if (!g_frame) {
+        g_frame = CreateCompatibleDC(nullptr);
+        g_stick = CreateCompatibleDC(nullptr);
+    }
+    g_sceneDirty |= Fit(g_frame, g_frameBmp, g_bmpSize, w, h);
+    bool items = g_count && g_sel >= 0 && g_sel < g_count;
+    if (g_sceneDirty || (items && (g_shown < 0 || g_shown >= g_count))) {
+        g_sceneDirty = false;
+        for (int i = 0; i < g_count; i++) {
+            ItemTitle(i, g_titles[i], TITLE_LEN);
+            g_labelBoxKnown[i] = false;
+        }
+        Look look;
+        Paint(g_frame, w, h, look, nullptr, 0);
+        g_shown = items ? g_sel : -1;
+        g_shownPreview = g_preview;
+        g_damageCount = 0;
+        Damage(rc);
+        return;
+    }
+    if (!items || g_shown == g_sel)
+        return;
+
+    // The selection moved: the preview, and the parts that show which item is
+    // selected.
+    UpdatePreview();
+    Look look;
+    RECT parts[MAXDAMAGE];
+    int n = 0;
+    {
+        Gdiplus::Graphics g(g_frame);
+        g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
+        for (int item : {g_shown, g_sel}) {
+            parts[n++] = SliceBox(look, item);
+            parts[n++] = LabelBox(g, look, item);
+            parts[n++] = PointerBox(look, item);
+        }
+    }
+    parts[n++] = TitleBox(look, w);
+    if (!EqualRect(&g_shownPreview, &g_preview))
+        n += CardParts(g_shownPreview, g_preview, parts + n);
+    Paint(g_frame, w, h, look, parts, n);
+    for (int i = 0; i < n; i++)
+        Damage(parts[i]);
+    g_shown = g_sel;
+    g_shownPreview = g_preview;
+}
+
+// Copies parts of the scene to the window, with the thumbstick drawn over its
+// area (stick: also when no part reaches it). Every pixel is written once,
+// with what it ends up as, so nothing half-done can get on the screen.
+void Present(HDC dc, const RECT* parts, int n, bool stick) {
+    RECT sr = StickRect(), hit;
+    int sw = sr.right - sr.left, sh = sr.bottom - sr.top;
+    for (int i = 0; i < n; i++)
+        stick |= IntersectRect(&hit, &parts[i], &sr) != 0;
+    stick &= g_count && g_sel >= 0 && g_sel < g_count;
+    if (stick) {
+        Fit(g_stick, g_stickBmp, g_stickSize, sw, sh);
+        BitBlt(g_stick, 0, 0, sw, sh, g_frame, sr.left, sr.top, SRCCOPY);
+        PaintStick(g_stick, (float)-sr.left, (float)-sr.top);
+    }
+    int saved = SaveDC(dc);
+    if (stick)
+        ExcludeClipRect(dc, sr.left, sr.top, sr.right, sr.bottom);
+    for (int i = 0; i < n; i++) {
+        const RECT& p = parts[i];
+        BitBlt(dc, p.left, p.top, p.right - p.left, p.bottom - p.top, g_frame, p.left, p.top,
+               SRCCOPY);
+    }
+    RestoreDC(dc, saved);
+    if (stick)
+        BitBlt(dc, sr.left, sr.top, sw, sh, g_stick, 0, 0, SRCCOPY);
+}
+
+// One frame: the thumbstick springs back, and what changed since the last
+// frame is drawn and copied to the screen.
 void OnFrame() {
     LARGE_INTEGER now, freq;
     QueryPerformanceCounter(&now);
@@ -3448,11 +3744,14 @@ void OnFrame() {
             g_jx = g_jy = 0;
         g_dirty = true;
     }
-    if (g_dirty) {
-        g_dirty = false;
-        RECT stick = StickRect();
-        RedrawWindow(g_wnd, &stick, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
-    }
+    Compose();
+    if (!g_dirty && !g_damageCount)
+        return;
+    HDC dc = GetDC(g_wnd);
+    Present(dc, g_damage, g_damageCount, g_dirty);
+    ReleaseDC(g_wnd, dc);
+    g_dirty = false;
+    g_damageCount = 0;
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -3565,34 +3864,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             HDC dc = BeginPaint(hwnd, &ps);
             RECT rc;
             GetClientRect(hwnd, &rc);
-            if (!g_mem) {
-                g_mem = CreateCompatibleDC(dc);
-                g_frame = CreateCompatibleDC(dc);
+            Compose();
+            Present(dc, &ps.rcPaint, 1, true);
+            if (EqualRect(&ps.rcPaint, &rc)) {
+                g_damageCount = 0;
+                g_dirty = false;
             }
-            if (rc.right != g_bmpSize.cx || rc.bottom != g_bmpSize.cy) {
-                HBITMAP bmp = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
-                HBITMAP frameBmp = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
-                SelectObject(g_mem, bmp);
-                SelectObject(g_frame, frameBmp);
-                if (g_bmp)
-                    DeleteObject(g_bmp);
-                if (g_frameBmp)
-                    DeleteObject(g_frameBmp);
-                g_bmp = bmp;
-                g_frameBmp = frameBmp;
-                g_bmpSize = {rc.right, rc.bottom};
-                g_sceneDirty = true;
-            }
-            if (g_sceneDirty) {
-                g_sceneDirty = false;
-                Paint(g_mem, rc.right, rc.bottom);
-            }
-            const RECT& p = ps.rcPaint;
-            int pw = p.right - p.left, ph = p.bottom - p.top;
-            BitBlt(g_frame, p.left, p.top, pw, ph, g_mem, p.left, p.top, SRCCOPY);
-            if (g_count && g_sel >= 0 && g_sel < g_count)
-                PaintStick(g_frame);
-            BitBlt(dc, p.left, p.top, pw, ph, g_frame, p.left, p.top, SRCCOPY);
             EndPaint(hwnd, &ps);
             return 0;
         }
@@ -3630,17 +3907,17 @@ DWORD WINAPI ThreadProc(LPVOID) {
     g_closingCount = 0;
     g_count = 0;
     DestroyWindow(g_wnd);
-    if (g_mem)
-        DeleteDC(g_mem);
     if (g_frame)
         DeleteDC(g_frame);
-    if (g_bmp)
-        DeleteObject(g_bmp);
+    if (g_stick)
+        DeleteDC(g_stick);
     if (g_frameBmp)
         DeleteObject(g_frameBmp);
-    g_mem = g_frame = nullptr;
-    g_bmp = g_frameBmp = nullptr;
-    g_bmpSize = {};
+    if (g_stickBmp)
+        DeleteObject(g_stickBmp);
+    g_frame = g_stick = nullptr;
+    g_frameBmp = g_stickBmp = nullptr;
+    g_bmpSize = g_stickSize = {};
     FreeOwnIcons();
     UnregisterClass(wc.lpszClassName, g_inst);
     Gdiplus::GdiplusShutdown(gdiplusToken);
