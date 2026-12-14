@@ -339,29 +339,53 @@ bool IsDesktopListView(HWND lv) {
     return ClassIs(host, L"Progman") || ClassIs(host, L"WorkerW");
 }
 
-void AttachToDesktop(HWND lv) {
-    if (g_unloading || lv == g_listView) {
-        return;
-    }
+// AttachToDesktop runs on the init thread (Wh_ModAfterInit) and on the
+// desktop thread (CreateWindowExW hook).
+SRWLOCK g_attachLock = SRWLOCK_INIT;
 
+// onlyIfNone: attach only if nothing is attached yet (used from the init
+// thread, so it never replaces windows the desktop thread attached).
+void AttachToDesktop(HWND lv, bool onlyIfNone) {
     HWND dv = GetParent(lv);
     HWND host = GetParent(dv);
 
-    // Drop any old windows we were attached to.
-    if (g_listView && IsWindow(g_listView)) {
-        Detach(g_listView);
+    // Decide and swap the globals under the lock, but subclass after
+    // releasing it: subclassing from the init thread sends a message to the
+    // desktop thread, which may be waiting on this lock.
+    AcquireSRWLockExclusive(&g_attachLock);
+
+    if (g_unloading || lv == g_listView || (onlyIfNone && g_listView)) {
+        ReleaseSRWLockExclusive(&g_attachLock);
+        return;
     }
-    if (g_defView && g_defView != dv && IsWindow(g_defView)) {
-        Detach(g_defView);
-    }
-    if (g_host && g_host != host && IsWindow(g_host)) {
-        Detach(g_host);
-    }
+
+    // A freeze on the old list view would otherwise never end: its timer
+    // stays on a window we no longer handle. A freeze needs an attached list
+    // view, which onlyIfNone callers never replace, so this only ends one on
+    // the desktop thread, which owns the timer.
+    EndFreeze(true);
+
+    HWND oldLv = g_listView;
+    HWND oldDv = g_defView;
+    HWND oldHost = g_host;
 
     g_listView = lv;
     g_defView = dv;
     g_host = host;
     g_lvRedrawOff = false;
+
+    ReleaseSRWLockExclusive(&g_attachLock);
+
+    // Drop any old windows we were attached to.
+    if (oldLv && IsWindow(oldLv)) {
+        Detach(oldLv);
+    }
+    if (oldDv && oldDv != dv && IsWindow(oldDv)) {
+        Detach(oldDv);
+    }
+    if (oldHost && oldHost != host && IsWindow(oldHost)) {
+        Detach(oldHost);
+    }
 
     WindhawkUtils::SetWindowSubclassFromAnyThread(host, SubclassProc,
                                                   ROLE_HOST);
@@ -421,7 +445,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
                                          hWndParent, hMenu, hInstance, lpParam);
 
     if (hWnd && hWndParent && !g_unloading && IsDesktopListView(hWnd)) {
-        AttachToDesktop(hWnd);
+        AttachToDesktop(hWnd, false);
     }
 
     return hWnd;
@@ -459,7 +483,7 @@ BOOL Wh_ModInit() {
 void Wh_ModAfterInit() {
     HWND lv = FindDesktopListView();
     if (lv) {
-        AttachToDesktop(lv);
+        AttachToDesktop(lv, true);
     } else {
         LOG(L"Desktop not found yet, waiting for it to be created");
     }
