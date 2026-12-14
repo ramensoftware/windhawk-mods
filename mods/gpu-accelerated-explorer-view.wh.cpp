@@ -2,7 +2,7 @@
 // @id              gpu-accelerated-explorer-view
 // @name            GPU-accelerated explorer.exe list and grid views
 // @description     GPU-accelerated list and grid views replacement for explorer.exe. Includes smooth scrolling and interactive animations
-// @version         1.2.0
+// @version         1.2.1
 // @author          DarkionAvey
 // @include         explorer.exe
 // @architecture    x86-64
@@ -290,15 +290,12 @@ using Microsoft::WRL::ComPtr;
 // Every log line of the mod obeys the "Log verbosity" option (0: none), so no
 // line is written while it is off. Windhawk's own switch still applies.
 namespace { extern std::atomic<int> g_logVerbosity; }
-#ifndef WH_EDITING
-#undef Wh_Log
-#define Wh_Log(message, ...)                                                   \
+// A test harness may define ModLog first to capture every line.
+#ifndef ModLog
+#define ModLog(...)                                                            \
     do {                                                                       \
-        if (g_logVerbosity.load(std::memory_order_relaxed) > 0 &&              \
-            InternalWh_IsLogEnabled(InternalWhModPtr)) {                       \
-            InternalWh_Log_Wrapper(L"[%d:%S]: " message, __LINE__,             \
-                                   __FUNCTION__, ##__VA_ARGS__);               \
-        }                                                                      \
+        if (g_logVerbosity.load(std::memory_order_relaxed) > 0)                \
+            Wh_Log(__VA_ARGS__);                                               \
     } while (0)
 #endif
 
@@ -727,7 +724,7 @@ struct Parser {
         catch(const ParseError& error) {
             if(!error.recoverable) throw;
             if(auto recovered=Recover(source)) {
-                Wh_Log(L"[GPU theme] Recovered intact properties after XML error at line %u, column %u",error.line,error.column);
+                ModLog(L"[GPU theme] Recovered intact properties after XML error at line %u, column %u",error.line,error.column);
                 return recovered;
             }
             throw;
@@ -911,10 +908,10 @@ void CompileDriveScale(DriveStyle& style, const Element& element, size_t mode) {
                     try {
                         if(std::wstring_view(name)==L"background") paint=ReadPaint(value->second);
                         else {Paint solid; solid.kind=Paint::Kind::Solid; solid.color=ReadColor(value->second); paint=std::move(solid);}
-                    } catch(const std::exception&) {Wh_Log(L"[GPU theme] Invalid scale background; keeping inherited paint");}
+                    } catch(const std::exception&) {ModLog(L"[GPU theme] Invalid scale background; keeping inherited paint");}
                 }
             if(paint.kind!=Paint::Kind::Default) points.push_back({offset,std::move(paint)});
-        } catch(const std::exception&) {Wh_Log(L"[GPU theme] Invalid scale offset; skipping stop");}
+        } catch(const std::exception&) {ModLog(L"[GPU theme] Invalid scale offset; skipping stop");}
     }
     std::stable_sort(points.begin(),points.end(),[](const auto& a,const auto& b){return a.offset<b.offset;});
     style.scaled=!points.empty();
@@ -1021,7 +1018,7 @@ void CompileStyles(Document& document) {
                         }
                     }, binding.member);
                 } catch (const std::exception&) {
-                    Wh_Log(L"[GPU theme] Invalid %.*s on %.*s (%s); using inherited value",
+                    ModLog(L"[GPU theme] Invalid %.*s on %.*s (%s); using inherited value",
                         int(binding.name.size()), binding.name.data(), int(element.size()), element.data(), mode ? L"dark" : L"light");
                 }
             }
@@ -1103,7 +1100,7 @@ void CompileStyles(Document& document) {
             if(const auto* origin=document.Find(static_cast<Mode>(mode),driveNames[part],L"background-origin")) {
                 const auto value=Parser::Trim(*origin);
                 drive.trackOrigin=value==L"track-box";
-                if(value!=L"track-box" && value!=L"border-box") Wh_Log(L"[GPU theme] Invalid background-origin; using border-box");
+                if(value!=L"track-box" && value!=L"border-box") ModLog(L"[GPU theme] Invalid background-origin; using border-box");
             }
             CompileDriveScale(drive,found->second,mode);
         }
@@ -1142,9 +1139,9 @@ void CompileVariables(Document& document) {
             }
             else if (name == L"global-animation-duration-scale")
                 compiled.globalAnimationDurationScale = std::clamp(double(Number(text)), 0., 10.);
-            else Wh_Log(L"[GPU theme] Unknown variable %s; ignored", name.c_str());
+            else ModLog(L"[GPU theme] Unknown variable %s; ignored", name.c_str());
         } catch (const std::exception&) {
-            Wh_Log(L"[GPU theme] Invalid value for variable %s; using the default", name.c_str());
+            ModLog(L"[GPU theme] Invalid value for variable %s; using the default", name.c_str());
         }
     }
 }
@@ -1171,12 +1168,12 @@ void Load() {
             for(const auto& stops:element.modeScales) countStops(stops);
         }
         Publish(std::move(replacement));
-        Wh_Log(L"[GPU theme] Loaded %zu properties", count);
+        ModLog(L"[GPU theme] Loaded %zu properties", count);
     } catch (const ParseError& error) {
-        Wh_Log(L"[GPU theme] Line %u, column %u: %s (hr=%08lx); keeping last valid theme",
+        ModLog(L"[GPU theme] Line %u, column %u: %s (hr=%08lx); keeping last valid theme",
             error.line, error.column, error.message, error.result);
     } catch (const std::exception&) {
-        Wh_Log(L"[GPU theme] Unable to load theme; keeping last valid theme");
+        ModLog(L"[GPU theme] Unable to load theme; keeping last valid theme");
     }
 }
 } // namespace Theme
@@ -1586,7 +1583,7 @@ HRESULT SelectNativeItemsExact(IFolderView2* view, IShellFolder* folder, UINT co
     const HRESULT hr = view->SelectAndPositionItems(count, items, nullptr, flags);
     if (FAILED(hr) || !count || !folder || !(flags & (SVSI_SELECT | SVSI_FOCUSED))) return hr;
     if (current && !current()) return hr;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU selection] exact check: %u item(s) flags=0x%X", count, unsigned(flags));
+    if (DiagnosticsEnabled()) ModLog(L"[GPU selection] exact check: %u item(s) flags=0x%X", count, unsigned(flags));
     const auto folded =[](const std::wstring& name) {
         std::wstring key(name);
         for (auto& ch : key) ch = ch < 0x80 ? (ch >= L'A' && ch <= L'Z' ? wchar_t(ch + (L'a' - L'A')) : ch) :
@@ -1668,7 +1665,7 @@ HRESULT SelectNativeItemsExact(IFolderView2* view, IShellFolder* folder, UINT co
             apply(i, (flags & ~SVSI_DESELECTOTHERS) & (name == caret ? ~0u : ~DWORD(SVSI_FOCUSED | SVSI_SELECTIONMARK)));
     }
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU selection] case sibling corrected: wrong=%zu missing=%zu caret=%d hr=0x%08X",
+        ModLog(L"[GPU selection] case sibling corrected: wrong=%zu missing=%zu caret=%d hr=0x%08X",
             wrong.size(), missing.size(), int(!caret.empty()), unsigned(result));
     return result;
 }
@@ -2066,7 +2063,7 @@ constexpr UINT kShellGroupFoldersStringId = 9338, kShellGroupDrivesStringId = 93
 std::wstring ShellGroupCaption(UINT id) {
     std::wstring text = ShellString(id);
     if (text.empty() && DiagnosticsEnabled())
-        Wh_Log(L"[GPU groups] shell32 string %u is unavailable; the group caption stays empty", id);
+        ModLog(L"[GPU groups] shell32 string %u is unavailable; the group caption stays empty", id);
     return text;
 }
 std::atomic<unsigned> g_gpuDevices{0};
@@ -2122,7 +2119,7 @@ BOOL CALLBACK InitializeTextRuntime(PINIT_ONCE,void*,void**) {
         g_writeFactory=std::move(factory);
     }
     g_textRuntimeReady.store(true,std::memory_order_release);
-    if(g_perf.load(std::memory_order_relaxed)) Wh_Log(L"[GPU startup] TEXT_READY on cold-window observer");
+    if(g_perf.load(std::memory_order_relaxed)) ModLog(L"[GPU startup] TEXT_READY on cold-window observer");
     return TRUE;
 }
 bool PrepareTextRuntime() {
@@ -4010,17 +4007,17 @@ void DrainApiCallbacks() {
         const auto now=GetTickCount64();
         if (now>=reportAt) {
             if (windows || objects)
-                Wh_Log(L"[GPU lifetime] DRAIN wait=%llu ms window-callbacks=%u COM-objects=%u",
+                ModLog(L"[GPU lifetime] DRAIN wait=%llu ms window-callbacks=%u COM-objects=%u",
                     now-started,windows,objects);
             for (size_t i=0;i<active.size();++i) if (active[i])
-                Wh_Log(L"[GPU lifetime] DRAIN wait=%llu ms api=%s active=%u",
+                ModLog(L"[GPU lifetime] DRAIN wait=%llu ms api=%s active=%u",
                     now-started,kApiHookNames[i],active[i]);
             reportAt=now+1000;
         }
         Sleep(1);
     }
     if (g_perf.load(std::memory_order_relaxed) || GetTickCount64()!=started)
-        Wh_Log(L"[GPU lifetime] API_DRAINED wait=%llu ms",GetTickCount64()-started);
+        ModLog(L"[GPU lifetime] API_DRAINED wait=%llu ms",GetTickCount64()-started);
 }
 
 // A short independent diagnostic observer reads these *atomics*, never a
@@ -4072,7 +4069,7 @@ struct MessageProfileScope {
         if (elapsed < kStallReportMs) return;
         wchar_t cls[64]{}; GetClassNameW(hwnd,cls,ARRAYSIZE(cls));
         RECT viewport{}; GetClientRect(hwnd,&viewport);
-        Wh_Log(L"[GPU stall] %s thread=%lu target=%p class=%s message=0x%X parameter=0x%llX elapsed=%llu ms viewport=%ldx%ld suppressed=%d",
+        ModLog(L"[GPU stall] %s thread=%lu target=%p class=%s message=0x%X parameter=0x%llX elapsed=%llu ms viewport=%ldx%ld suppressed=%d",
             source,GetCurrentThreadId(),hwnd,cls,message,static_cast<unsigned long long>(parameter),elapsed,
             viewport.right,viewport.bottom,GetPropW(hwnd,kNativeViewportProperty)!=nullptr);
     }
@@ -4111,7 +4108,7 @@ struct TabTraceSlowScope {
         }
         if (reportSlow && ended - started >= 40 &&
             g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tabs] SLOW %s hwnd=%p elapsed=%llu ms tick=%llu",
+            ModLog(L"[GPU tabs] SLOW %s hwnd=%p elapsed=%llu ms tick=%llu",
                 phase, hwnd, static_cast<unsigned long long>(ended - started),
                 static_cast<unsigned long long>(ended));
     }
@@ -4445,7 +4442,7 @@ struct AuditProbe {
     ~AuditProbe() {
         if (!started) return;
         LARGE_INTEGER now{}, frequency{}; QueryPerformanceCounter(&now); QueryPerformanceFrequency(&frequency);
-        Wh_Log(L"[GPU audit] %s hwnd=%p %.3f ms a=%llu b=%llu", name, hwnd,
+        ModLog(L"[GPU audit] %s hwnd=%p %.3f ms a=%llu b=%llu", name, hwnd,
             1000. * double(now.QuadPart - started) / double(frequency.QuadPart), a, b);
     }
 };
@@ -4457,7 +4454,7 @@ void WriteFrameSummary(const FrameSummary& summary) {
     const auto percentile=[&](double q) {return p.samples ? sorted[static_cast<size_t>((p.samples-1)*q)] : 0.;};
     const double frames=static_cast<double>(std::max<size_t>(1,p.frames));
     const double rate=p.intervalTotal>0. ? 1000.*p.intervalSubmits/p.intervalTotal : 0.;
-    Wh_Log(L"[GPU frames] tab=%p thread=%lu folder=%s mode=%u rows=%d hz=%d frames=%zu submitted=%zu submitHz=%.1f "
+    ModLog(L"[GPU frames] tab=%p thread=%lu folder=%s mode=%u rows=%d hz=%d frames=%zu submitted=%zu submitHz=%.1f "
         L"interval-ms p50=%.2f p95=%.2f p99=%.2f max=%.2f late=%zu/%zu "
         L"cpu-ms avg=%.2f max=%.2f stage-ms avg/max delivery=%.2f/%.2f demand=%.2f/%.2f "
         L"upload=%.2f/%.2f draw=%.2f/%.2f present=%.2f/%.2f flush=%.2f/%.2f cleanup=%.2f/%.2f icons=%zu text-cache=%zu/%zu text-wait=%zu activity=0x%X",
@@ -4475,29 +4472,29 @@ DWORD WINAPI PipelineWriterProc(LPVOID context) {
     trace.writerThread.store(GetCurrentThreadId(),std::memory_order_release);
     std::array<PipelineRecord,128> batch;
     bool lastEnabled=true;
-    Wh_Log(L"[GPU pipe] START schema=1 gpu=%p qpcHz=%.0f capacity=%zu writer=%lu version=%s",work.hwnd,trace.frequency,trace.capacity,GetCurrentThreadId(),WH_MOD_VERSION);
+    ModLog(L"[GPU pipe] START schema=1 gpu=%p qpcHz=%.0f capacity=%zu writer=%lu version=%s",work.hwnd,trace.frequency,trace.capacity,GetCurrentThreadId(),WH_MOD_VERSION);
     for (;;) {
         const size_t n=trace.Drain(batch.data(),batch.size(),worker.wake);
         for (size_t i=0;i<n;++i) {
             const auto& e=batch[i];
             if(e.summary) WriteFrameSummary(*e.summary);
-            else Wh_Log(L"[GPU pipe] gpu=%p n=%llu qpc=%lld tid=%lu f=%llu i=%llu span=%llu op=%s phase=%lc a=0x%llX b=0x%llX v=%.4f,%.4f,%.4f,%.4f note=%s",
+            else ModLog(L"[GPU pipe] gpu=%p n=%llu qpc=%lld tid=%lu f=%llu i=%llu span=%llu op=%s phase=%lc a=0x%llX b=0x%llX v=%.4f,%.4f,%.4f,%.4f note=%s",
                 work.hwnd,e.sequence,e.qpc,e.thread,e.frame,e.input,e.span,e.operation,e.phase,e.a,e.b,
                 e.v[0],e.v[1],e.v[2],e.v[3],e.note ? e.note->c_str() : L"");
             trace.written.fetch_add(1,std::memory_order_relaxed);
         }
         if (const auto lost=trace.dropped.exchange(0,std::memory_order_relaxed))
-            Wh_Log(L"[GPU pipe] DROP gpu=%p records=%llu reason=buffer-full-or-contended",work.hwnd,lost);
+            ModLog(L"[GPU pipe] DROP gpu=%p records=%llu reason=buffer-full-or-contended",work.hwnd,lost);
         const bool enabled=trace.enabled.load(std::memory_order_relaxed);
         if (enabled!=lastEnabled) {
-            Wh_Log(L"[GPU pipe] STATE gpu=%p enabled=%d",work.hwnd,enabled);
+            ModLog(L"[GPU pipe] STATE gpu=%p enabled=%d",work.hwnd,enabled);
             lastEnabled=enabled;
         }
         if (n) continue;
         if (work.stopping.load(std::memory_order_acquire)) break;
         WaitForSingleObject(worker.wake,INFINITE);
     }
-    Wh_Log(L"[GPU pipe] STOP gpu=%p written=%llu lost=%llu",work.hwnd,
+    ModLog(L"[GPU pipe] STOP gpu=%p written=%llu lost=%llu",work.hwnd,
         trace.written.load(std::memory_order_relaxed),trace.lostTotal.load(std::memory_order_relaxed));
     return 0;
 }
@@ -7631,15 +7628,15 @@ void LogMillerPaintRecord(ViewState& state, const wchar_t* reason) {
     }
     if (frames.empty()) return;
     const unsigned long long now = GetTickCount64();
-    Wh_Log(L"[GPU miller paint] record on %s: last %zu frames, focus=%d columns=%zu", reason, frames.size(),
+    ModLog(L"[GPU miller paint] record on %s: last %zu frames, focus=%d columns=%zu", reason, frames.size(),
         state.miller.focus, state.miller.columns.size());
     for (const auto& f : frames) {
-        Wh_Log(L"[GPU miller paint]  frame age=%llu ms millerPass=%d composition=%d present=0x%08X pending=%d "
+        ModLog(L"[GPU miller paint]  frame age=%llu ms millerPass=%d composition=%d present=0x%08X pending=%d "
                L"focus=%d leaving=%zu strip=%.1f target=%.1f columns=%zu", now - f.tick, int(f.millerPass),
             int(f.composition), unsigned(f.present), int(f.presentPending), f.focus, f.leaving, f.strip, f.stripTarget,
             f.columns.size());
         for (const auto& c : f.columns)
-            Wh_Log(L"[GPU miller paint]   column rows=%d loaded=%d drawn=%d first=%d last=%d culled=%d origin=%.1f "
+            ModLog(L"[GPU miller paint]   column rows=%d loaded=%d drawn=%d first=%d last=%d culled=%d origin=%.1f "
                    L"width=%.1f offsetY=%.1f opacity=%.2f motion=%.2f scroll=%.1f target=%.1f rowTransition=%d "
                    L"rowProgress=%.2f scope=%s", c.total, int(c.loaded), c.drawn, c.first, c.last, int(c.culled),
                 c.origin, c.width, c.offsetY, c.opacity, c.progress, c.scroll, c.scrollTarget, int(c.rowTransition),
@@ -8577,7 +8574,7 @@ void EndFrameProfile(ViewState& state) {
                 static_cast<double>(state.frameProfile.textMisses>=sample.textCounts[1] ? state.frameProfile.textMisses-sample.textCounts[1] : state.frameProfile.textMisses),
                 static_cast<double>(state.frameProfile.textDeferred>=sample.textCounts[2] ? state.frameProfile.textDeferred-sample.textCounts[2] : state.frameProfile.textDeferred),static_cast<double>(state.icons.size())}});
         if(t_modelMisses && state.presentationOnly && g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU snapshot] drew %d rows without a record (%d..%d): total=%d directory=%zu items=%zu captured=%d..%d scroll=%.0f target=%.0f row=%.1f",
+            ModLog(L"[GPU snapshot] drew %d rows without a record (%d..%d): total=%d directory=%zu items=%zu captured=%d..%d scroll=%.0f target=%.0f row=%.1f",
                 t_modelMisses,t_modelMissFirst,t_modelMissLast,state.total,
                 state.presentationEntries ? state.presentationEntries->size() : size_t(0),
                 state.presentationItems ? state.presentationItems->rows.size() : size_t(0),
@@ -8725,7 +8722,7 @@ void TraceTouchDrag(const ViewState& state, PCWSTR stage, bool stack = false) {
     if (!g_perf.load(std::memory_order_relaxed)) return;
     const DWORD error = GetLastError();
     const auto& t = state.touch;
-    Wh_Log(L"[GPU touch drag] %s hwnd=%p tid=%lu generation=%llu pointer=%u active=%d down=%d hold=%d pending=%d posted=%d promoted=%d consumed=%d control=%d checkbox=%d row=%d contacts=%u gesture=%u delta=(%ld,%ld) selection=(%llu,%d,%d,%d) epoch=(%llu,%llu)",
+    ModLog(L"[GPU touch drag] %s hwnd=%p tid=%lu generation=%llu pointer=%u active=%d down=%d hold=%d pending=%d posted=%d promoted=%d consumed=%d control=%d checkbox=%d row=%d contacts=%u gesture=%u delta=(%ld,%ld) selection=(%llu,%d,%d,%d) epoch=(%llu,%llu)",
         stage,state.hwnd,GetCurrentThreadId(),t.generation,t.primary,t.active,t.down,t.holding,t.dragPending,t.dragPosted,
         t.dragPromoted,t.consumed,t.control,t.checkbox,t.row,t.contacts,unsigned(t.gesture),t.last.x-t.start.x,t.last.y-t.start.y,
         static_cast<unsigned long long>(state.pendingNativeSelection),state.nativeSelectionUnsafe,
@@ -8739,10 +8736,10 @@ void TraceTouchDrag(const ViewState& state, PCWSTR stage, bool stack = false) {
                     reinterpret_cast<LPCWSTR>(frames[i]),&module) && GetModuleFileNameW(module,path,ARRAYSIZE(path))) {
                 const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(module);
                 const auto* pe=reinterpret_cast<const IMAGE_NT_HEADERS*>(reinterpret_cast<const BYTE*>(module)+dos->e_lfanew);
-                Wh_Log(L"[GPU touch drag] stack[%u] address=%p base=%p rva=0x%llX stamp=%08lX size=%08lX module=%s",
+                ModLog(L"[GPU touch drag] stack[%u] address=%p base=%p rva=0x%llX stamp=%08lX size=%08lX module=%s",
                     i,frames[i],module,static_cast<unsigned long long>(reinterpret_cast<ULONG_PTR>(frames[i])-
                     reinterpret_cast<ULONG_PTR>(module)),pe->FileHeader.TimeDateStamp,pe->OptionalHeader.SizeOfImage,path);
-            } else Wh_Log(L"[GPU touch drag] stack[%u] address=%p",i,frames[i]);
+            } else ModLog(L"[GPU touch drag] stack[%u] address=%p",i,frames[i]);
         }
     }
     SetLastError(error);
@@ -9070,9 +9067,9 @@ static void StartTouchpad(ViewState& state) {
     }
     if (SUCCEEDED(hr)) {
         state.manipulationUpdateManager->Update(nullptr);
-        Wh_Log(L"[GPU overlay] DirectManipulation active on %p", state.hwnd);
+        ModLog(L"[GPU overlay] DirectManipulation active on %p", state.hwnd);
     } else {
-        Wh_Log(L"[GPU overlay] DirectManipulation unavailable hr=0x%08X; normal wheel retained",
+        ModLog(L"[GPU overlay] DirectManipulation unavailable hr=0x%08X; normal wheel retained",
             static_cast<unsigned>(hr));
         StopTouchpad(state);
     }
@@ -9344,7 +9341,7 @@ public:
         PipelineEvent(*work,{.operation=L"native.uia.batch[events,bulk,ms,hr]",.a=reinterpret_cast<UINT_PTR>(native),.b=attempted-events,
             .v={static_cast<double>(events),events>1 ? 1. : 0.,static_cast<double>(elapsed),static_cast<double>(hr)}});
         if(g_frameTimeLogging.load(std::memory_order_relaxed) && (events>=16 || elapsed>=25))
-            Wh_Log(L"[GPU uia] BATCH native=%p events=%u notifications=1 delivery=%llu ms queries=%u root-hits=%u lookup=%.3f ms native-scope=%.3f ms hr=0x%08X",
+            ModLog(L"[GPU uia] BATCH native=%p events=%u notifications=1 delivery=%llu ms queries=%u root-hits=%u lookup=%.3f ms native-scope=%.3f ms hr=0x%08X",
                 native,events,elapsed,lookups,rootHits,lookupMs,scopeMs,static_cast<unsigned>(hr));
     }
 };
@@ -9717,7 +9714,7 @@ bool SuppressNativeContent(ViewState& state, HWND native = nullptr) {
     }, reinterpret_cast<LPARAM>(&state));
     PreserveNativeContentLayout(state, native, host);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU host] %s host=%p native=%p owner=%p", GetPropW(host, kNativeHostHeldProperty) ? L"HELD" : L"HIDDEN",
+        ModLog(L"[GPU host] %s host=%p native=%p owner=%p", GetPropW(host, kNativeHostHeldProperty) ? L"HELD" : L"HIDDEN",
             host, native, state.hwnd);
     return GetPropW(host, kNativeHostHeldProperty) || !(GetWindowLongPtrW(host, GWL_STYLE) & WS_VISIBLE);
 }
@@ -9752,7 +9749,7 @@ void RestoreNativeContent(ViewState& state) {
         RECT actual{}; GetClientRect(viewport->hwnd, &actual);
         if (g_perf.load(std::memory_order_relaxed) || !positioned ||
             (r.right > r.left && r.bottom > r.top && (!actual.right || !actual.bottom)))
-            Wh_Log(L"[GPU host] VIEWPORT_RESTORED child=%p owner=%p bounds=%ld,%ld,%ld,%ld actual=%ldx%ld inherited=%d ok=%d error=%lu",
+            ModLog(L"[GPU host] VIEWPORT_RESTORED child=%p owner=%p bounds=%ld,%ld,%ld,%ld actual=%ldx%ld inherited=%d ok=%d error=%lu",
                 viewport->hwnd, state.hwnd, r.left, r.top, r.right-r.left, r.bottom-r.top,
                 actual.right, actual.bottom, inherited, positioned, error);
     }
@@ -9779,7 +9776,7 @@ void RestoreNativeContent(ViewState& state) {
         const DWORD error = restored ? ERROR_SUCCESS : GetLastError();
         const bool visible = (GetWindowLongPtrW(item.host, GWL_STYLE) & WS_VISIBLE) != 0;
         if (g_perf.load(std::memory_order_relaxed) || !restored || visible != requestedVisible)
-            Wh_Log(L"[GPU host] RESTORED host=%p owner=%p requested=%d visible=%d ok=%d error=%lu",
+            ModLog(L"[GPU host] RESTORED host=%p owner=%p requested=%d visible=%d ok=%d error=%lu",
                 item.host, state.hwnd, requestedVisible, visible, restored, error);
     }
     state.emptyNative = false;
@@ -9793,7 +9790,7 @@ void ReleaseHeldNativeHosts(ViewState& state) {
             GetPropW(item.host, kSuppressedHostProperty) != state.hwnd) continue;
         SetPresentationVisibility(item.host, false);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU host] HIDDEN host=%p owner=%p (first frame)", item.host, state.hwnd);
+            ModLog(L"[GPU host] HIDDEN host=%p owner=%p (first frame)", item.host, state.hwnd);
     }
 }
 
@@ -10466,7 +10463,7 @@ float MeasureInactiveSelectionScale(HTHEME theme) {
     SelectObject(dc, old); DeleteObject(dib); DeleteDC(dc);
     const float scale = focused > .01f && unfocused >= 0.f ? std::clamp(unfocused / focused, 0.f, 1.f) : -1.f;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU selection] inactive selection coverage focused=%.3f unfocused=%.3f scale=%.3f", focused, unfocused, scale);
+        ModLog(L"[GPU selection] inactive selection coverage focused=%.3f unfocused=%.3f scale=%.3f", focused, unfocused, scale);
     return scale;
 }
 
@@ -10535,7 +10532,7 @@ bool RefreshNativePalette(ViewState& state, bool refreshAppPalette = false) {
     const bool changed = text != state.nativeTextColor ||
                          headerText != state.nativeHeaderTextColor;
     if (changed && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU style] attached=%08lx items=%08lx normal=%08lx retainedText=%08lx retainedHeader=%08lx appFg=%08lx text=%08lx header=%08lx highContrast=%d",
+        ModLog(L"[GPU style] attached=%08lx items=%08lx normal=%08lx retainedText=%08lx retainedHeader=%08lx appFg=%08lx text=%08lx header=%08lx highContrast=%d",
             attachedText,itemText,normalText,state.lastThemeTextColor,state.lastThemeHeaderTextColor,
             state.nativeAppForeground,text,headerText,highContrast);
     state.nativeTextColor = text;
@@ -11068,7 +11065,7 @@ IconPixels ReplaceOpaqueFolderPreview(IconPixels&& pixels, UINT requested,
             }
         }
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU icons] black-plated folder preview at %u px %s path=%s", requested,
+        ModLog(L"[GPU icons] black-plated folder preview at %u px %s path=%s", requested,
             restored ? L"restored from the icon's alpha" : L"replaced by icon art", path.c_str());
     return restored ? std::move(pixels) : std::move(icon);
 }
@@ -11425,7 +11422,7 @@ DWORD WINAPI IconWorkerProc(LPVOID context) {
                 pixels = DecodeShellIcon(factory.Get(), icon.get(), &decodeResult, decodeSize, true);
             if (memoryReady && !pixels.Ready() && firstIcon && IconJobCurrent(work, job)) {
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU icons] image-list icon %d empty; using SHGetFileInfoW icon path=%s",
+                    ModLog(L"[GPU icons] image-list icon %d empty; using SHGetFileInfoW icon path=%s",
                         info.iIcon, job.path.c_str());
                 pixels = DecodeShellIcon(factory.Get(), firstIcon.get(), &decodeResult, job.pixelSize, true);
             }
@@ -11452,7 +11449,7 @@ DWORD WINAPI IconWorkerProc(LPVOID context) {
         }
         if (provider) work.iconProviderBusy.fetch_sub(1, std::memory_order_relaxed);
         if (g_perf.load(std::memory_order_relaxed) && GetTickCount64() - began >= 40)
-            Wh_Log(L"[GPU icons] SLOW provider=%llu ms queued=%llu ms association=%d path=%s",
+            ModLog(L"[GPU icons] SLOW provider=%llu ms queued=%llu ms association=%d path=%s",
                 GetTickCount64() - began, job.queuedAt ? began - job.queuedAt : 0,
                 job.useAttributes ? 1 : 0, job.path.c_str());
     }
@@ -12015,7 +12012,7 @@ void RefreshNativeContextMenuFeedback(ViewState& state) {
     if (DiagnosticsEnabled() && state.nativeContextMenuPopup && state.nativeContextMenuPopup != previousPopup) {
         RECT shown{}; GetWindowRect(state.nativeContextMenuPopup, &shown); wchar_t cls[64]{};
         GetClassNameW(state.nativeContextMenuPopup, cls, ARRAYSIZE(cls));
-        Wh_Log(L"[GPU menu] shown class=%s at=(%ld,%ld,%ld,%ld)", cls, shown.left, shown.top, shown.right, shown.bottom);
+        ModLog(L"[GPU menu] shown class=%s at=(%ld,%ld,%ld,%ld)", cls, shown.left, shown.top, shown.right, shown.bottom);
     }
     // Replacing a WinUI menu can return from WM_CONTEXTMENU with frame focus
     // before the new popup takes focus. Bind only when that handoff arrives.
@@ -12099,14 +12096,14 @@ void RefreshInputFocusIndicators(ViewState& state) {
                 ReturnListInputFocus(state, focus);
                 if (!IsWindow(owner) || State(owner) != &state) return;
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU focus] VIEW_RETURN control=%p before=%p after=%p native=%p mode=%u accepted=%d",
+                    ModLog(L"[GPU focus] VIEW_RETURN control=%p before=%p after=%p native=%p mode=%u accepted=%d",
                         control,focus,GetFocus(),state.nativeHwnd,state.layoutNativeMode,OverlayHasInputFocus(state));
                 RefreshHoverUnderCursor(state);
             }
         }
     }
     if (!waiting && control && state.viewControlFocusReturn && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU focus] VIEW_RETURN_CANCEL control=%p focus=%p token=%llu/%llu tab=%p/%p foreground=%p",
+        ModLog(L"[GPU focus] VIEW_RETURN_CANCEL control=%p focus=%p token=%llu/%llu tab=%p/%p foreground=%p",
             control,GetFocus(),state.viewControlFocusToken,state.token,state.viewControlFocusTab,
             state.activeTabHost,GetForegroundWindow());
     if (!waiting) state.viewControlFocusReturn = nullptr;
@@ -12194,7 +12191,7 @@ void UpdateSearchHighlightTerms(ViewState& state) {
     if (identity && SUCCEEDED(SHGetNameFromIDList(identity.get(), SIGDN_DESKTOPABSOLUTEEDITING, &address)) && address)
         state.searchHighlightTerms = SearchQueryTerms(address);
     if (g_perf.load(std::memory_order_relaxed) && address && _wcsnicmp(address, L"search-ms:", 10) == 0)
-        Wh_Log(L"[GPU search] terms=%zu address=%s", state.searchHighlightTerms.size(), address);
+        ModLog(L"[GPU search] terms=%zu address=%s", state.searchHighlightTerms.size(), address);
     CoTaskMemFree(address);
 }
 
@@ -12236,7 +12233,7 @@ void RegisterSystemShellNotifications(ViewState& state) {
         SHCNE_DRIVEREMOVED | SHCNE_MEDIAINSERTED | SHCNE_MEDIAREMOVED | SHCNE_FREESPACE,
         kMsgShellSystemChanged, 1, &global);
     if (!state.systemNotifyRegistration && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU Shell] system notification registration unavailable hwnd=%p",
+        ModLog(L"[GPU Shell] system notification registration unavailable hwnd=%p",
             state.hwnd);
 }
 
@@ -12607,7 +12604,7 @@ struct RelativeDateGroups {
             if (module && LoadStringW(module,resources[rank],label,ARRAYSIZE(label))) title=label;
             else {
                 missing[rank]=true;
-                if (DiagnosticsEnabled()) Wh_Log(L"[GPU groups] missing propsys date label %u",resources[rank]);
+                if (DiagnosticsEnabled()) ModLog(L"[GPU groups] missing propsys date label %u",resources[rank]);
             }
         }
         if (missing[rank]) {
@@ -12821,7 +12818,7 @@ bool ExplorerMovesFoldersDescending(const PROPERTYKEY& key) {
     if (SUCCEEDED(SHGetKnownFolderIDList(FOLDERID_Windows, KF_FLAG_DEFAULT, nullptr, &raw)) && raw) {
         OwnedPidl windows(raw);
         if (FAILED(SHGetDesktopFolder(&desktop)) || FAILED(desktop->BindToObject(windows.get(), nullptr, IID_PPV_ARGS(&folder))))
-            Wh_Log(L"[GPU sort] the file-system folder's columns are unavailable for folder placement");
+            ModLog(L"[GPU sort] the file-system folder's columns are unavailable for folder placement");
         else {
             definitive = true; moves = false; // A key the folder does not list keeps folders first.
             for (UINT column = 0; column < 1024; ++column) {
@@ -14509,14 +14506,14 @@ void EnumerateNativeRowsJob(TabBackground& work, NativeRowsJob& job,
         result.namespaceChanged = changed = changed || checked != expected->size() || FAILED(hr);
         PublishDirectoryResult(work, std::move(result));
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU names] CHECK token=%llu identities=%zu expected=%zu changed=%d elapsed=%llu ms hr=0x%08X",
+            ModLog(L"[GPU names] CHECK token=%llu identities=%zu expected=%zu changed=%d elapsed=%llu ms hr=0x%08X",
                 job.token, checked, expected->size(), changed,
                 GetTickCount64() - began, static_cast<unsigned>(hr));
         return;
     }
     if (rows.size() > published) PublishNativeRows(work, job, rows, false);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU names] ENUM token=%llu queue=%llu ms enumerate=%llu ms fast=%zu deferred=%zu hr=0x%08X",
+        ModLog(L"[GPU names] ENUM token=%llu queue=%llu ms enumerate=%llu ms fast=%zu deferred=%zu hr=0x%08X",
             job.token, job.requestedAt ? began - job.requestedAt : 0,
             GetTickCount64() - began, rows.size(), job.identities.size(), static_cast<unsigned>(hr));
     if (FAILED(hr) && job.presentation) {
@@ -14772,7 +14769,7 @@ bool ListInlineShellFolder(InlineTreeJob& job, TabBackground::Worker& lane, Curr
     if (SUCCEEDED(hr)) hr = shell->EnumObjects(nullptr, ShellEnumerationFlags(job.visibility), &children);
     if (FAILED(hr) || hr == S_FALSE || !children) {
         if (DiagnosticsEnabled())
-            Wh_Log(L"[GPU diag] SHELL LIST bind/enumerate hr=0x%08X flags=0x%X shell=%d: %s", static_cast<unsigned>(hr),
+            ModLog(L"[GPU diag] SHELL LIST bind/enumerate hr=0x%08X flags=0x%X shell=%d: %s", static_cast<unsigned>(hr),
                 static_cast<unsigned>(ShellEnumerationFlags(job.visibility)), shell != nullptr, job.path.c_str());
         if (FAILED(hr)) job.error = HRESULT_FACILITY(hr) == FACILITY_WIN32 ? HRESULT_CODE(hr) : ERROR_NOT_READY;
         return current(); // Failed, or nothing to list.
@@ -14802,7 +14799,7 @@ bool ListInlineShellFolder(InlineTreeJob& job, TabBackground::Worker& lane, Curr
     }
     if (FAILED(hr)) job.error = HRESULT_FACILITY(hr) == FACILITY_WIN32 ? HRESULT_CODE(hr) : ERROR_NOT_READY;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU diag] SHELL LIST rows=%zu last=0x%08X flags=0x%X parsed=%d recycle=%d: %s", job.entries.size(),
+        ModLog(L"[GPU diag] SHELL LIST rows=%zu last=0x%08X flags=0x%X parsed=%d recycle=%d: %s", job.entries.size(),
             static_cast<unsigned>(hr), static_cast<unsigned>(ShellEnumerationFlags(job.visibility)), !job.folder,
             recycleBin, job.path.c_str());
     return current();
@@ -14835,7 +14832,7 @@ void SaveQueuedArrangements(TabBackground& work) {
             work.arrangementSaves.pop_front();
         }
         if (!SortForecast::WriteSaved(save.folder.get(), save.sort, save.grouping, save.sequence))
-            Wh_Log(L"[GPU miller] the folder's view state could not be saved");
+            ModLog(L"[GPU miller] the folder's view state could not be saved");
     }
 }
 bool EnumerateInlineTreeFolder(TabBackground& work, TabBackground::Worker& lane,
@@ -15247,10 +15244,10 @@ DWORD WINAPI DirectoryWorkerProc(LPVOID context) {
                 work.statusButtonGeneration.load(std::memory_order_acquire)==statusButtons->token;};
             if(current()) ReadVirtualStatusButtons(*statusButtons,statusAutomation,current);
             if(current() && g_perf.load(std::memory_order_relaxed)) {
-                Wh_Log(L"[GPU status] measure token=%llu buttons=%zu scanned=%u offscreen=%u result=0x%08X",
+                ModLog(L"[GPU status] measure token=%llu buttons=%zu scanned=%u offscreen=%u result=0x%08X",
                     statusButtons->token,statusButtons->buttons.size(),statusButtons->scanned,statusButtons->offscreen,statusButtons->result);
                 for(const auto& sample:statusButtons->observations)
-                    Wh_Log(L"[GPU status] control type=%d offscreen=%d bounds=%ld,%ld,%ld,%ld",
+                    ModLog(L"[GPU status] control type=%d offscreen=%d bounds=%ld,%ld,%ld,%ld",
                         sample.type,sample.offscreen,sample.bounds.left,sample.bounds.top,sample.bounds.right,sample.bounds.bottom);
             }
             if(current()) {
@@ -15330,7 +15327,7 @@ DWORD WINAPI DirectoryWorkerProc(LPVOID context) {
             result.columnChoices = std::move(ordered);
             PublishDirectoryResult(work, std::move(result));
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU columns] background catalog keys=%zu elapsed=%llu ms token=%llu",
+                ModLog(L"[GPU columns] background catalog keys=%zu elapsed=%llu ms token=%llu",
                     catalog.keys.size(), GetTickCount64() - began, catalog.token);
             continue;
         }
@@ -15655,7 +15652,7 @@ DWORD WINAPI DirectoryWorkerProc(LPVOID context) {
                     // does. The provider enumerates on this worker; a native
                     // view that is still populating cannot supply the rows.
                     if (g_perf.load(std::memory_order_relaxed))
-                        Wh_Log(L"[GPU names] WIN32_INCOMPLETE token=%llu folder=%s find-error=%lu entries=%zu; listing through Shell provider",
+                        ModLog(L"[GPU names] WIN32_INCOMPLETE token=%llu folder=%s find-error=%lu entries=%zu; listing through Shell provider",
                             directory.token, directory.path.c_str(), findError, visited);
                     directory.namespaceFolder = SharedPidl(root, TaskMemDeleter{});
                     directory.captureNativeCatalog = false;
@@ -15942,7 +15939,7 @@ ViewState* State(HWND hwnd);
 // HWND-only on this STA.
 void ShowNativeAfterWorkerFailure(ViewState& state) {
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU worker] lane start failed: native view restored (%s)", state.folderPath.c_str());
+        ModLog(L"[GPU worker] lane start failed: native view restored (%s)", state.folderPath.c_str());
     state.visible = false;
     if (!state.suppressedNativeHosts.empty()) RestoreNativeContent(state);
     if (IsWindow(state.hwnd)) SetPresentationVisibility(state.hwnd, false);
@@ -16618,7 +16615,7 @@ bool RestoreCachedFolder(ViewState& state) {
         ApplyReturnedChildSelection(state, GpuRowForNativePath(state,
             JoinPath(state.folderPath, state.lastFolderToReveal)));
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU overlay] centralized folder cache hit: %s (%d rows, %u other folders)",
+        ModLog(L"[GPU overlay] centralized folder cache hit: %s (%d rows, %u other folders)",
                state.folderPath.c_str(), state.total,
                static_cast<unsigned>(cache.snapshotCount));
     // Expanded folders reopen with their remembered listings in this same
@@ -16787,7 +16784,7 @@ void QueueDirectoryRefresh(ViewState& state, bool replacePending = false,
         state.sortBlockLoggedToken!=state.token*2+sortDeferred) {
         // Record each deferral state once per navigation generation.
         state.sortBlockLoggedToken=state.token*2+sortDeferred;
-        Wh_Log(L"[GPU sort] %s folder=%s token=%llu directory=%llu loaded=%d pending=%d replace=%d "
+        ModLog(L"[GPU sort] %s folder=%s token=%llu directory=%llu loaded=%d pending=%d replace=%d "
             L"track=%d initialized=%d",
             sortDeferred ? L"REQUEST_DEFERRED" : L"REQUEST_UNSORTED",
             state.folderPath.c_str(),static_cast<unsigned long long>(state.token),
@@ -16863,7 +16860,7 @@ void QueueDirectoryRefresh(ViewState& state, bool replacePending = false,
     state.sortCheckPending = state.sortCheckOverflow = false;
     state.sortUpdatedItems.clear();
     if (IsRecycleBinLocation(state.folderPath) && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU names] REFRESH folder=%s loaded=%d pending=%d verify=%d watched=%d",
+        ModLog(L"[GPU names] REFRESH folder=%s loaded=%d pending=%d verify=%d watched=%d",
             state.folderPath.c_str(), state.loaded, state.directoryPending, verifyNamespace,
             state.watchedChangePending);
     // Capture only the viewport here. Previously visited rows were remembered
@@ -17031,7 +17028,7 @@ void ForceRefresh(ViewState& state, bool expandedFolders = true) {
 // repairs. A return shows its cached frame first and does not repaint here.
 void RefreshView(ViewState& state, const wchar_t* source, bool repaint) {
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU refresh] %s: folder=%s columns=%zu nodes=%zu focus=%d repaint=%d", source,
+        ModLog(L"[GPU refresh] %s: folder=%s columns=%zu nodes=%zu focus=%d repaint=%d", source,
             state.folderPath.c_str(), state.miller.columns.size(), state.inlineTree.size(), state.miller.focus, int(repaint));
     ForceRefresh(state);
     if (!repaint) return;
@@ -17197,7 +17194,7 @@ void TraceViewInputRoute(HWND target, UINT message, WPARAM wp, const wchar_t* st
     GetClassNameW(target,cls,ARRAYSIZE(cls));
     GetClassNameW(root,rootClass,ARRAYSIZE(rootClass));
     GetClassNameW(owner,ownerClass,ARRAYSIZE(ownerClass));
-    Wh_Log(L"[GPU view route] %s msg=0x%X wp=0x%llX target=%p class=%s target-thread=%lu current-thread=%lu root=%p/%s owner=%p/%s gpu=%p token=%llu thisPc=%d pinned=%d optimistic=%llu depth=%u layout=%u observed=%u",
+    ModLog(L"[GPU view route] %s msg=0x%X wp=0x%llX target=%p class=%s target-thread=%lu current-thread=%lu root=%p/%s owner=%p/%s gpu=%p token=%llu thisPc=%d pinned=%d optimistic=%llu depth=%u layout=%u observed=%u",
         stage,message,static_cast<unsigned long long>(wp),target,cls,GetWindowThreadProcessId(target,nullptr),
         GetCurrentThreadId(),root,rootClass,owner,ownerClass,state ? state->hwnd : nullptr,
         state ? state->token : 0,state && state->thisPcGpu,state && state->directoryModePinned,
@@ -17210,7 +17207,7 @@ void TraceViewInputRoute(HWND target, UINT message, WPARAM wp, const wchar_t* st
     GetClassNameW(hit,hitClass,ARRAYSIZE(hitClass));
     GetClassNameW(focus,focusClass,ARRAYSIZE(focusClass));
     GetWindowRect(target,&bounds);
-    Wh_Log(L"[GPU view route] pointer-focus stage=%s pointer-valid=%d screen=(%ld,%ld) hit=%p/%s focus=%p/%s target-rect=(%ld,%ld,%ld,%ld)",
+    ModLog(L"[GPU view route] pointer-focus stage=%s pointer-valid=%d screen=(%ld,%ld) hit=%p/%s focus=%p/%s target-rect=(%ld,%ld,%ld,%ld)",
         stage,hasPoint,point.x,point.y,hit,hitClass,focus,focusClass,
         bounds.left,bounds.top,bounds.right,bounds.bottom);
 }
@@ -17337,7 +17334,7 @@ void BindNativeViewInput(HWND native, HWND overlay) {
     if (!SetPropW(native, kOverlayProperty, overlay) ||
         !SetWindowSubclass(native, NativeViewSubclass, reinterpret_cast<UINT_PTR>(overlay),
                            reinterpret_cast<DWORD_PTR>(overlay)))
-        Wh_Log(L"[GPU input] native command binding failed native=%p error=%lu", native, GetLastError());
+        ModLog(L"[GPU input] native command binding failed native=%p error=%lu", native, GetLastError());
 }
 
 void UnbindNativeViewInput(HWND native, HWND overlay) {
@@ -17413,7 +17410,7 @@ void ProbeShellSortState(ViewState& state, IFolderView2* view, const wchar_t* ou
             }
         }
     }
-    Wh_Log(L"[GPU sort] VIEW_STATE outcome=%s folder=%s viewFolder=%s resolved=%d provider=%s driveType=%u token=%llu "
+    ModLog(L"[GPU sort] VIEW_STATE outcome=%s folder=%s viewFolder=%s resolved=%d provider=%s driveType=%u token=%llu "
         L"items=%d mode=%d icon=%d flags=0x%08lX groupHr=0x%08lX group=%s,%lu shellWindow=%p native=%p visible=%d "
         L"sort=[%s] sortVisible=%d columns=%u/%u visibleKeys=[%s]",
         outcome,state.folderPath.c_str(),resolved ? path.c_str() : L"-",resolved,providerText,driveType,
@@ -17462,7 +17459,7 @@ bool ReadShellSort(ViewState& state, SortSpec& out) {
             state.sortReadLogKey=key;
             wchar_t fmtid[40]=L"-";
             if (bad) StringFromGUID2(bad->propkey.fmtid,fmtid,ARRAYSIZE(fmtid));
-            Wh_Log(L"[GPU sort] READ_FAILED folder=%s token=%llu reason=%u countHr=0x%08lX count=%d columnsHr=0x%08lX "
+            ModLog(L"[GPU sort] READ_FAILED folder=%s token=%llu reason=%u countHr=0x%08lX count=%d columnsHr=0x%08lX "
                 L"key=%s,%lu pending=%d track=%d viewChanged=%d tokenChanged=%d nativeChanged=%d",
                 state.folderPath.c_str(),static_cast<unsigned long long>(token),reason,static_cast<ULONG>(countHr),count,
                 static_cast<ULONG>(columnsResult),fmtid,bad ? bad->propkey.pid : 0ul,state.nativeSortPending,
@@ -17491,7 +17488,7 @@ bool ReadShellSort(ViewState& state, SortSpec& out) {
             state.sortOkLoggedToken=token;
             wchar_t fmtid[40]=L"-";
             if (empty) StringFromGUID2(empty->propkey.fmtid,fmtid,ARRAYSIZE(fmtid));
-            Wh_Log(L"[GPU sort] READ_UNSORTED folder=%s token=%llu count=%d key=%s,%lu pending=%d",
+            ModLog(L"[GPU sort] READ_UNSORTED folder=%s token=%llu count=%d key=%s,%lu pending=%d",
                 state.folderPath.c_str(),static_cast<unsigned long long>(token),count,fmtid,
                 empty ? empty->propkey.pid : 0ul,state.nativeSortPending);
             ProbeShellSortState(state,view.Get(),L"empty-key",columns);
@@ -17789,7 +17786,7 @@ bool WriteSaved(PCIDLIST_ABSOLUTE folder, const SortSpec& sort, const ShellGroup
     if (sequence) {
         std::lock_guard newest(g_arrangementNewestMutex);
         if (const auto saved = g_arrangementNewest.find(destination); saved != g_arrangementNewest.end() && saved->second > sequence) {
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] an older arrangement choice is not saved over a newer one");
+            if (DiagnosticsEnabled()) ModLog(L"[GPU miller] an older arrangement choice is not saved over a newer one");
             return true;
         }
     }
@@ -17969,7 +17966,7 @@ bool RefreshSortFromExplorer(ViewState& state, bool queueIfChanged, bool force =
         state.trackNativeSort = true;
         read=true;
         const bool pending = std::exchange(state.nativeSortPending, false);
-        if (pending && DiagnosticsEnabled()) Wh_Log(L"[GPU sort] READ_RECOVERED folder=%s token=%llu columns=%zu",
+        if (pending && DiagnosticsEnabled()) ModLog(L"[GPU sort] READ_RECOVERED folder=%s token=%llu columns=%zu",
             state.folderPath.c_str(),static_cast<unsigned long long>(state.token),updated.secondary.size()+1);
         sortChanged = pending || !state.sortInitialized || !SameSort(updated, state.sort);
         updated.userChosen = state.sort.userChosen || acceptUntrackedSort ||
@@ -17985,7 +17982,7 @@ bool RefreshSortFromExplorer(ViewState& state, bool queueIfChanged, bool force =
     }
     if (!sortChanged && !groupingChanged) return read;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU sort] EXPLORER_SORT_CHANGED folder=%s sort=%d grouping=%d queue=%d secondary=%zu placement=%d",
+        ModLog(L"[GPU sort] EXPLORER_SORT_CHANGED folder=%s sort=%d grouping=%d queue=%d secondary=%zu placement=%d",
             state.folderPath.c_str(), sortChanged, groupingChanged, queueIfChanged,
             state.sort.secondary.size(), static_cast<int>(state.sort.placement));
     // Explorer changed this view. Without a view-mode event subscription its
@@ -18063,7 +18060,7 @@ void SortByHeader(ViewState& state, int column) {
             applied.userChosen = true;
             if (state.instantInteractionSort) state.instantInteractionSort = applied;
             if (DiagnosticsEnabled() && !SameSort(applied, sort))
-                Wh_Log(L"[GPU sort] HEADER_SORT_ADOPTED folder=%s secondary=%zu->%zu placement=%d->%d",
+                ModLog(L"[GPU sort] HEADER_SORT_ADOPTED folder=%s secondary=%zu->%zu placement=%d->%d",
                     state.folderPath.c_str(), sort.secondary.size(), applied.secondary.size(),
                     static_cast<int>(sort.placement), static_cast<int>(applied.placement));
             sort = std::move(applied);
@@ -18296,12 +18293,12 @@ void LogRowMotion(ViewState& state, const wchar_t* cause) {
     const int last = InlineTreeLastExpandedRow(state);
     // shifted: survivors that actually change place on screen; farthest: the
     // largest such move (a jump shows as a large shift of every row).
-    Wh_Log(L"[GPU diag] MOTION %s active=%d rows=%d scroll=%.1f oldScroll=%.1f moving=%zu shifted=%zu farthest=%.1f entering=%zu leaving=%zu lastExpanded=%d \"%s\"",
+    ModLog(L"[GPU diag] MOTION %s active=%d rows=%d scroll=%.1f oldScroll=%.1f moving=%zu shifted=%zu farthest=%.1f entering=%zu leaving=%zu lastExpanded=%d \"%s\"",
         cause, state.rowTransitionActive, state.total, state.scrollNow, state.rowTransitionOldScroll,
         state.rowMotion.size() - entering, shifted, farthestShift, entering,
         state.disappearingRows.size(), last, key(state.inlineTreeLastExpanded).c_str());
     if (farthest)
-        Wh_Log(L"[GPU diag]   FARTHEST row=%d from=%.1f by=%.1f \"%s\"", farthest->newIndex, farthest->oldTop, farthestShift,
+        ModLog(L"[GPU diag]   FARTHEST row=%d from=%.1f by=%.1f \"%s\"", farthest->newIndex, farthest->oldTop, farthestShift,
             state.entries[size_t(farthest->newIndex)].name.c_str());
     // Each survivor that changes place: which rows move, and how far.
     size_t moves = 0;
@@ -18311,7 +18308,7 @@ void LogRowMotion(ViewState& state, const wchar_t* cause) {
         if (std::fabs(shift) <= .5f) continue;
         ++moves;
         const Entry& e = state.entries[size_t(motion.newIndex)];
-        Wh_Log(L"[GPU diag]   MOVE row=%d depth=%u from=%.1f by=%.1f \"%s\" key=%s", motion.newIndex, e.treeDepth,
+        ModLog(L"[GPU diag]   MOVE row=%d depth=%u from=%.1f by=%.1f \"%s\" key=%s", motion.newIndex, e.treeDepth,
             motion.oldTop, shift, e.name.c_str(), key(e.path).c_str());
     }
     size_t shown = 0;
@@ -18321,13 +18318,13 @@ void LogRowMotion(ViewState& state, const wchar_t* cause) {
         const Entry& e = state.entries[size_t(motion.newIndex)];
         const auto same = std::find_if(state.disappearingRows.begin(), state.disappearingRows.end(),
             [&](const CapturedRow& old) { return old.entry.name == e.name && old.entry.treeDepth == e.treeDepth; });
-        Wh_Log(L"[GPU diag]   ENTER row=%d depth=%u from=%.1f to=%.1f \"%s\" key=%s%s%s", motion.newIndex, e.treeDepth,
+        ModLog(L"[GPU diag]   ENTER row=%d depth=%u from=%.1f to=%.1f \"%s\" key=%s%s%s", motion.newIndex, e.treeDepth,
             motion.oldTop, state.headerPx + DocumentRowTop(state, motion.newIndex) - state.scrollNow, e.name.c_str(),
             key(e.path).c_str(), same != state.disappearingRows.end() ? L" RE-KEYED from " : L"",
             same != state.disappearingRows.end() ? key(same->entry.path).c_str() : L"");
     }
     for (size_t i = 0; i < state.disappearingRows.size() && i < 4; ++i)
-        Wh_Log(L"[GPU diag]   LEAVE from=%.1f \"%s\" key=%s", state.disappearingRows[i].oldTop,
+        ModLog(L"[GPU diag]   LEAVE from=%.1f \"%s\" key=%s", state.disappearingRows[i].oldTop,
             state.disappearingRows[i].entry.name.c_str(), key(state.disappearingRows[i].entry.path).c_str());
 }
 void StartGroupingTransition(ViewState& state,
@@ -18541,7 +18538,7 @@ void ReopenInlineTree(ViewState& state, bool present = false) {
 }
 void ClearInlineTreeNodes(ViewState& state) {
     if (DiagnosticsEnabled() && !state.miller.path.empty())
-        Wh_Log(L"[GPU miller] tree cleared depth=%zu folder=%s tree=%s", state.miller.path.size(), state.folderPath.c_str(), state.inlineTreeFolder.c_str());
+        ModLog(L"[GPU miller] tree cleared depth=%zu folder=%s tree=%s", state.miller.path.size(), state.folderPath.c_str(), state.inlineTreeFolder.c_str());
     RememberInlineTreeExpansion(state);
     for (auto& node : state.inlineTree) {
         CancelInlineTreeNode(node);
@@ -18619,7 +18616,7 @@ void InlineTreeBusyTick(ViewState& state) {
 }
 bool RequestInlineTreeNode(ViewState& state, ViewState::InlineTreeNode& node, bool reorder) {
     if (DiagnosticsEnabled() && MillerLayout(state))
-        Wh_Log(L"[GPU miller] relist node=%s reorder=%d caller=%p", node.path.c_str(), int(reorder), __builtin_return_address(0));
+        ModLog(L"[GPU miller] relist node=%s reorder=%d caller=%p", node.path.c_str(), int(reorder), __builtin_return_address(0));
     // A change of order only (a re-sort) re-orders the rows already listed on
     // the layout lane: no disk listing, the rows keep their Shell identities
     // and details, and no provisional order is shown for rows already shown.
@@ -18650,7 +18647,7 @@ bool RequestInlineTreeNode(ViewState& state, ViewState::InlineTreeNode& node, bo
         // closed again by its caller (AddInlineTreeNode), so the next click
         // tries again.
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] listing lane did not start: %s", node.path.c_str());
+            ModLog(L"[GPU tree] listing lane did not start: %s", node.path.c_str());
         node.received = node.request;
         node.requestedQpc = {};
         node.spinnerQpc = {};
@@ -18718,7 +18715,7 @@ bool PrepareInlineTreeForFolder(ViewState& state) {
         if (node.ownSort != ownSort || (!ownSort && !SameSort(node.sort, state.sort)) ||
             (ownSort && node.loaded && node.sort.placement != state.sort.placement)) {
             if (DiagnosticsEnabled())
-                Wh_Log(L"[GPU tree] RESORT node=%s explicit=%d->%d key=%lu->%lu dir=%d->%d placement=%d->%d secondary=%zu->%zu",
+                ModLog(L"[GPU tree] RESORT node=%s explicit=%d->%d key=%lu->%lu dir=%d->%d placement=%d->%d secondary=%zu->%zu",
                     node.path.c_str(), node.sort.explicitOrder, state.sort.explicitOrder, node.sort.key.pid, state.sort.key.pid,
                     static_cast<int>(node.sort.direction), static_cast<int>(state.sort.direction),
                     static_cast<int>(node.sort.placement), static_cast<int>(state.sort.placement),
@@ -18812,7 +18809,11 @@ void HarvestInlineTreeRows(ViewState& state, bool consume) {
         else listed = row;
     }
     // Rows that took presented details differ from the lane's snapshot.
-    for (auto& [node, cursor] : cursors) { RetireCachedEntries(state, node->presented); RetireCachedEntries(state, node->paneRows); node->childPathIndex.reset(); }
+    for (auto& [node, cursor] : cursors) {
+        RetireCachedEntries(state, node->presented);
+        RetireCachedEntries(state, node->paneRows);
+        node->childPathIndex.reset();
+    }
     for (auto& node : state.inlineTree) node.listingFresh = false;
 }
 // Children are never grouped themselves: in a grouped folder they take their
@@ -18952,7 +18953,7 @@ void RegraftInlineTree(ViewState& state, bool present = true) {
     if (state.rename.editor) {
         state.inlineTreeRegraftDeferred = true;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] inline folder rows rebuild held while renaming: %s", state.rename.path.c_str());
+            ModLog(L"[GPU rename] inline folder rows rebuild held while renaming: %s", state.rename.path.c_str());
         return;
     }
     state.inlineTreeRegraftDeferred = false;
@@ -19306,7 +19307,7 @@ void DropMillerPathWithTree(ViewState& state) {
     auto& m = state.miller;
     if (m.path.empty() && m.owned.empty() && m.columns.size() <= 1 && m.leaving.empty()) return;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU miller] path dropped with its tree depth=%zu columns=%zu", m.path.size(), m.columns.size());
+        ModLog(L"[GPU miller] path dropped with its tree depth=%zu columns=%zu", m.path.size(), m.columns.size());
     // A column still closing belongs to the folder being left too: it does
     // not finish its exit over the destination.
     m.path.clear(); m.owned.clear(); m.leaving.clear(); m.focus = 0;
@@ -19320,7 +19321,7 @@ void ClearInlineTree(ViewState& state, bool present = true) {
 // Collapsing also forgets expanded descendants, as in Dolphin. This place
 // only: its node and the nodes whose scope continues it. The caller regrafts.
 void CloseInlineTreeScope(ViewState& state, const std::wstring& scope) {
-    if (DiagnosticsEnabled() && !state.miller.path.empty()) Wh_Log(L"[GPU miller] scope closed %s caller=%p", scope.c_str(), __builtin_return_address(0));
+    if (DiagnosticsEnabled() && !state.miller.path.empty()) ModLog(L"[GPU miller] scope closed %s caller=%p", scope.c_str(), __builtin_return_address(0));
     const std::wstring below = scope + kInlineScopeSeparator;
     // Scopes compare exactly: a case-distinct sibling's place ("Report"
     // beside "report") stays open.
@@ -19375,7 +19376,7 @@ void ToggleInlineFolder(ViewState& state, int index) {
     // Miller columns close only when the path changes upstream (OpenMillerFolder);
     // a toggle never closes the folder a column shows.
     if (!expanding && MillerLayout(state)) {
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] toggle close refused %s caller=%p", scope.c_str(), __builtin_return_address(0));
+        if (DiagnosticsEnabled()) ModLog(L"[GPU miller] toggle close refused %s caller=%p", scope.c_str(), __builtin_return_address(0));
         return;
     }
     // While its busy indicator shows, a folder ignores toggles: clicks queued
@@ -19394,12 +19395,12 @@ void ToggleInlineFolder(ViewState& state, int index) {
         // Which places turn their chevron now (scopes, separators as '|'),
         // and which rows of the same name in another case would match one.
         const auto shown = [](std::wstring text) { std::replace(text.begin(), text.end(), kInlineScopeSeparator, L'|'); return text; };
-        Wh_Log(L"[GPU diag] TOGGLE %s row=%d expanding=%d scope=%s chevrons=%zu", path.c_str(), index, int(expanding),
+        ModLog(L"[GPU diag] TOGGLE %s row=%d expanding=%d scope=%s chevrons=%zu", path.c_str(), index, int(expanding),
             shown(scope).c_str(), state.inlineTreeChevrons.size());
-        for (const auto& chevron : state.inlineTreeChevrons) Wh_Log(L"[GPU diag]   CHEVRON %s", shown(chevron.scope).c_str());
+        for (const auto& chevron : state.inlineTreeChevrons) ModLog(L"[GPU diag]   CHEVRON %s", shown(chevron.scope).c_str());
         for (int i = 0; i < state.total && size_t(i) < state.entries.size(); ++i)
             if (i != index && !_wcsicmp(state.entries[size_t(i)].path.c_str(), path.c_str()))
-                Wh_Log(L"[GPU diag]   CASE SIBLING row=%d %s turns=%d", i, state.entries[size_t(i)].path.c_str(),
+                ModLog(L"[GPU diag]   CASE SIBLING row=%d %s turns=%d", i, state.entries[size_t(i)].path.c_str(),
                     int(std::any_of(state.inlineTreeChevrons.begin(), state.inlineTreeChevrons.end(), [&](const auto& chevron) {
                         return InlineRowHasScope(state, i, state.entries[size_t(i)].path, chevron.scope); })));
     }
@@ -19691,7 +19692,7 @@ bool MillerDividerInput(ViewState& state, HWND hwnd, UINT msg, WPARAM wParam, LP
         const float band = type == PT_TOUCH ? ScrollbarBreadth(state, false, true) : 0.f;
         const int banded = d < 0 && band > 0.f ? MillerDividerAt(state, left - band, right + band) : -1;
         if (g_perf.load(std::memory_order_relaxed) && type == PT_TOUCH)
-            Wh_Log(L"[GPU miller] touch divider press x=%.0f contact=%d [%.0f,%.0f] scrollbar=%d divider=%d band=%d",
+            ModLog(L"[GPU miller] touch divider press x=%.0f contact=%d [%.0f,%.0f] scrollbar=%d divider=%d band=%d",
                 x, int(area), left, right, int(onBar), d, banded);
         if (banded >= 0) {
             POINT at{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
@@ -19740,7 +19741,7 @@ bool MillerDividerInput(ViewState& state, HWND hwnd, UINT msg, WPARAM wParam, LP
             m.dividerGrabX = float(m.dividerBandAt.x);
             m.dividerStartWidth = m.columns[size_t(d)].width;
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU miller] touch moved sideways from the edge band: divider %d takes it", d);
+                ModLog(L"[GPU miller] touch moved sideways from the edge band: divider %d takes it", d);
             resizeTo(float(at.x));
             Redraw(state);
             result = 0;
@@ -19877,7 +19878,7 @@ void FillMillerPane(ViewState& state, ListPane& pane, ViewState::InlineTreeNode&
     pane.listing = node.received; pane.listingRows = node.children.size(); pane.listingLoaded = node.loaded;
     pane.listingPending = node.orderPending;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU miller] pane refill column=%zu node=%s rows=%zu caller=%p", column, node.path.c_str(), node.children.size(), __builtin_return_address(0));
+        ModLog(L"[GPU miller] pane refill column=%zu node=%s rows=%zu caller=%p", column, node.path.c_str(), node.children.size(), __builtin_return_address(0));
     pane.folder = node.path; pane.identity = node.identity; pane.scope = node.scope;
     // Exact paths: case-distinct siblings keep their own selection.
     std::set<std::wstring> selected;
@@ -19979,10 +19980,10 @@ void FillMillerPane(ViewState& state, ListPane& pane, ViewState::InlineTreeNode&
             std::all_of(oldViewport.begin(), oldViewport.end(),
                 [](const CapturedRow& capture) { return capture.newIndex == capture.oldIndex; }) && sameHeaders();
         if (unchanged) {
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] column %zu relist unchanged in view; transition kept", column);
+            if (DiagnosticsEnabled()) ModLog(L"[GPU miller] column %zu relist unchanged in view; transition kept", column);
         } else {
         if (DiagnosticsEnabled())
-            Wh_Log(L"[GPU miller] column %zu relist transition rows=%zu headers=%zu grouped=%d->%d", column,
+            ModLog(L"[GPU miller] column %zu relist transition rows=%zu headers=%zu grouped=%d->%d", column,
                 oldViewport.size(), oldHeaders.size(), int(wasGrouped), int(state.grouping.enabled));
         StartGroupingTransition(state, std::move(oldViewport), std::move(oldHeaders), oldRowPx);
         }
@@ -20023,7 +20024,7 @@ void OpenMillerFolder(ViewState& state, size_t column, int row) {
     const bool same = path == m.path;
     if (same) return;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU miller] path column=%zu row=%d depth %zu -> %zu focus=%d", column, row, m.path.size(), path.size(), m.focus);
+        ModLog(L"[GPU miller] path column=%zu row=%d depth %zu -> %zu focus=%d", column, row, m.path.size(), path.size(), m.focus);
     m.path = std::move(path);
     m.enterOnListing = 0; // Another path: a pending Right is for a folder no longer opening.
     const auto onPath = [&](const std::wstring& s) {
@@ -20045,7 +20046,7 @@ void OpenMillerFolder(ViewState& state, size_t column, int row) {
             std::erase(m.path, scope);
         }
         if (DiagnosticsEnabled())
-            Wh_Log(L"[GPU miller ns] open column=%zu node=%d shellListed=%d identity=%d scope=%s", column,
+            ModLog(L"[GPU miller ns] open column=%zu node=%d shellListed=%d identity=%d scope=%s", column,
                 int(FindInlineTreeScope(state, scope) != nullptr), int(InlineTreeShellListed(*folder)),
                 int(folder->shellIdentity != nullptr), scope.c_str());
     }
@@ -20056,11 +20057,11 @@ void OpenMillerFolder(ViewState& state, size_t column, int row) {
 bool MillerColumnEmpty(ViewState& state, size_t column) {
     const ListPane* pane = MillerPane(state, column);
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU miller] empty? column=%zu pane=%d loaded=%d pending=%d rows=%zu", column, int(pane != nullptr),
+        ModLog(L"[GPU miller] empty? column=%zu pane=%d loaded=%d pending=%d rows=%zu", column, int(pane != nullptr),
             pane ? int(pane->listingLoaded) : -1, pane ? int(pane->listingPending) : -1, pane ? pane->listingRows : size_t(0));
     if (!pane || !pane->listingLoaded || pane->listingPending) return false;
     ColumnBinding bound(state, column, true);
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] empty? column=%zu bound=%d total=%d", column, int(bound.Active()), state.total);
+    if (DiagnosticsEnabled()) ModLog(L"[GPU miller] empty? column=%zu bound=%d total=%d", column, int(bound.Active()), state.total);
     return bound.Active() && state.total == 0;
 }
 // A selection change in column `column` that opens: one selected folder shows
@@ -20081,11 +20082,11 @@ void MillerSelectionChanged(ViewState& state, size_t column) {
         only = count == 1 ? state.selectedFlags.FindSelected(0, end) : -1;
         if (DiagnosticsEnabled() && only >= 0) {
             const Entry& e = state.entries[size_t(only)];
-            Wh_Log(L"[GPU miller ns] selection column=%zu row=%d folder=%d container=%d identity=%d attrs=0x%08lX expandable=%d root=%s path=%s",
+            ModLog(L"[GPU miller ns] selection column=%zu row=%d folder=%d container=%d identity=%d attrs=0x%08lX expandable=%d root=%s path=%s",
                 column, only, int(e.folder), int(e.shellContainer), int(e.shellIdentity != nullptr),
                 static_cast<unsigned long>(e.attributes), int(InlineTreeExpandable(e)), state.folderPath.c_str(), e.path.c_str());
         } else if (DiagnosticsEnabled())
-            Wh_Log(L"[GPU miller ns] selection column=%zu opens nothing: %zu selected", column, count);
+            ModLog(L"[GPU miller ns] selection column=%zu opens nothing: %zu selected", column, count);
         if (only >= 0 && !InlineTreeExpandable(state.entries[size_t(only)])) only = -1;
     }
     if (only >= 0) OpenMillerFolder(state, column, only);
@@ -20097,18 +20098,18 @@ void StartMillerPath(ViewState& state) {
     auto& m = state.miller;
     LogMillerPaintRecord(state, L"a path restart");
     if (DiagnosticsEnabled()) {
-        Wh_Log(L"[GPU miller] path restart from depth %zu caller=%p", m.path.size(), __builtin_return_address(0));
+        ModLog(L"[GPU miller] path restart from depth %zu caller=%p", m.path.size(), __builtin_return_address(0));
         // Which of the first column's rows can open as a column, and why not.
         size_t folders = 0, containers = 0, identities = 0, expandable = 0, synthetic = 0;
         for (const Entry& e : state.entries) {
             folders += e.folder; containers += e.shellContainer; identities += e.shellIdentity != nullptr;
             expandable += InlineTreeExpandable(e); synthetic += e.path.starts_with(L"windhawk:");
         }
-        Wh_Log(L"[GPU miller ns] root rows=%zu folder=%zu container=%zu identity=%zu synthetic=%zu expandable=%zu thisPc=%d root=%s",
+        ModLog(L"[GPU miller ns] root rows=%zu folder=%zu container=%zu identity=%zu synthetic=%zu expandable=%zu thisPc=%d root=%s",
             state.entries.size(), folders, containers, identities, synthetic, expandable, int(state.thisPcGpu),
             state.folderPath.c_str());
         if (!state.entries.empty())
-            Wh_Log(L"[GPU miller ns] first row folder=%d container=%d identity=%d path=%s", int(state.entries[0].folder),
+            ModLog(L"[GPU miller ns] first row folder=%d container=%d identity=%d path=%s", int(state.entries[0].folder),
                 int(state.entries[0].shellContainer), int(state.entries[0].shellIdentity != nullptr), state.entries[0].path.c_str());
     }
     // The strip's last path (kept through Details), else the folder expanded
@@ -20153,7 +20154,7 @@ void RebuildMillerPanes(ViewState& state, bool present) {
     if (!MillerLayout(state)) {
         if (!m.columns.empty() || !state.millerPanes.empty()) {
             if (DiagnosticsEnabled())
-                Wh_Log(L"[GPU miller] strip dropped columns=%zu path=%zu mode=%d columnsView=%d grid=%d thisPc=%d caller=%p", m.columns.size(),
+                ModLog(L"[GPU miller] strip dropped columns=%zu path=%zu mode=%d columnsView=%d grid=%d thisPc=%d caller=%p", m.columns.size(),
                     m.path.size(), int(state.layoutNativeMode), int(state.columnsView), int(state.gridView), int(state.thisPcGpu), __builtin_return_address(0));
             m.columns.clear(); m.stripWidth = m.heldEnd = 0.f; m.heldReplaceDepth = 0; m.focus = 0; m.leaving.clear();
             if (state.millerBindings) for (auto& pane : state.millerPanes) state.millerRetiredPanes.push_back(std::move(pane));
@@ -20167,7 +20168,7 @@ void RebuildMillerPanes(ViewState& state, bool present) {
     for (size_t d = 0; d < m.path.size(); ++d) {
         const auto* node = FindInlineTreeScope(state, m.path[d]);
         if (!node) {
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] path cut %zu -> %zu: %s not in the tree", m.path.size(), d, m.path[d].c_str());
+            if (DiagnosticsEnabled()) ModLog(L"[GPU miller] path cut %zu -> %zu: %s not in the tree", m.path.size(), d, m.path[d].c_str());
             m.path.resize(d); break;
         }
     }
@@ -20345,7 +20346,7 @@ void RebuildMillerPanes(ViewState& state, bool present) {
     if (state.millerBindings)
         for (auto& pane : panes) if (pane && pane.use_count() == 1) state.millerRetiredPanes.push_back(std::move(pane));
     if (DiagnosticsEnabled() && present)
-        Wh_Log(L"[GPU miller] rebuild entered=%d replaced=%d columns=%zu caller=%p", int(entered), int(replaced),
+        ModLog(L"[GPU miller] rebuild entered=%d replaced=%d columns=%zu caller=%p", int(entered), int(replaced),
             m.columns.size(), __builtin_return_address(0));
     if (entered) RevealMillerColumn(state, m.columns.size() - 1);
     // A Right that waited for this column's listing.
@@ -20364,7 +20365,7 @@ void RebuildMillerPanes(ViewState& state, bool present) {
 void UpdateColumns(ViewState& state);
 void ApplyMillerPresentation(ViewState& state) {
     if (state.presentationOnly) return;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] presentation miller=%d depth=%zu", int(MillerLayout(state)), state.miller.path.size());
+    if (DiagnosticsEnabled()) ModLog(L"[GPU miller] presentation miller=%d depth=%zu", int(MillerLayout(state)), state.miller.path.size());
     if (MillerLayout(state)) {
         ReopenInlineTree(state);
         StartMillerPath(state);
@@ -20518,14 +20519,14 @@ bool ForgetMissingInlineNodes(ViewState& state, const std::vector<std::wstring>&
     for (const auto& path : unlisted) {
         const bool missing = DiskSpellingOf(path) == DiskSpelling::Missing;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] expanded folder not in its parent's listing: missing=%d %s", int(missing), path.c_str());
+            ModLog(L"[GPU tree] expanded folder not in its parent's listing: missing=%d %s", int(missing), path.c_str());
         if (missing) removed |= ForgetInlineTreeNodes(state, path);
     }
     return removed;
 }
 void NoteInlineTreeChange(ViewState& state, const std::wstring& path, const std::wstring& renamed, bool gone) {
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU miller ns] change gone=%d nodes=%zu parentNode=%d treeFolder=%s root=%s path=%s renamed=%s",
+        ModLog(L"[GPU miller ns] change gone=%d nodes=%zu parentNode=%d treeFolder=%s root=%s path=%s renamed=%s",
             int(gone), state.inlineTree.size(), int(FindInlineTreeNode(state, InlineTreeParent(path)) != nullptr),
             state.inlineTreeFolder.c_str(), state.folderPath.c_str(), path.c_str(), renamed.c_str());
     if (state.inlineTree.empty() || state.inlineTreeFolder != state.folderPath) return;
@@ -20534,7 +20535,7 @@ void NoteInlineTreeChange(ViewState& state, const std::wstring& path, const std:
     // on this thread. An expanded parent still lists again (below).
     if (gone && !InlineTreeShowsItem(state, path)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] Shell change outside the shown items: %s", path.c_str());
+            ModLog(L"[GPU tree] Shell change outside the shown items: %s", path.c_str());
         gone = false;
     }
     // A file saved by replacing it (archivers, many editors: write a new file,
@@ -20559,7 +20560,7 @@ void NoteInlineTreeChange(ViewState& state, const std::wstring& path, const std:
         if (spelling == DiskSpelling::OtherCase || spelling == DiskSpelling::Missing ||
             DiskSpellingOf(path) == DiskSpelling::Exact) {
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU tree] Shell rename report is stale: %s -> %s", path.c_str(), renamed.c_str());
+                ModLog(L"[GPU tree] Shell rename report is stale: %s -> %s", path.c_str(), renamed.c_str());
             gone = false;
         }
     }
@@ -20579,7 +20580,7 @@ void NoteInlineTreeChange(ViewState& state, const std::wstring& path, const std:
         }
         RenameInlineTreeItem(state, path, renamed, leaf, L"");
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] Shell rename keeps expansion: %s -> %s", path.c_str(), renamed.c_str());
+            ModLog(L"[GPU tree] Shell rename keeps expansion: %s -> %s", path.c_str(), renamed.c_str());
     }
     if (gone && !renamedInPlace) removed |= ForgetInlineTreeNodes(state, path);
     // A deleted item leaves its folder's listing at once, as an open folder's
@@ -20601,7 +20602,7 @@ void NoteInlineTreeChange(ViewState& state, const std::wstring& path, const std:
             }
         }
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU tree] Shell change gone=%d removed=%d: %s", gone, removed, path.c_str());
+        ModLog(L"[GPU tree] Shell change gone=%d removed=%d: %s", gone, removed, path.c_str());
     // Each parent once: a rename in place names the same folder twice, and a
     // second request would only cancel and reissue the first.
     ViewState::InlineTreeNode* requested = nullptr;
@@ -20838,7 +20839,7 @@ void ReceiveInlineTreeResults(ViewState& state) {
             node->received = result.request;
             listedUnchanged = true;
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU tree] listing unchanged rows=%zu: %s", node->children.size(), node->path.c_str());
+                ModLog(L"[GPU tree] listing unchanged rows=%zu: %s", node->children.size(), node->path.c_str());
             discard(result);
             continue;
         }
@@ -20848,7 +20849,7 @@ void ReceiveInlineTreeResults(ViewState& state) {
         // by its parent's listing.
         if (result.error != ERROR_SUCCESS && node->loaded && !node->children.empty()) {
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU tree] relisting failed (%lu), rows kept=%zu: %s", result.error,
+                ModLog(L"[GPU tree] relisting failed (%lu), rows kept=%zu: %s", result.error,
                     node->children.size(), result.path.c_str());
             node->received = result.request;
             if (!result.provisional) node->orderPending = false;
@@ -20857,7 +20858,7 @@ void ReceiveInlineTreeResults(ViewState& state) {
         }
         if (node->instantRequest != result.request) animate = true;
         if (result.error != ERROR_SUCCESS && g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] listing failed (%lu): %s", result.error, result.path.c_str());
+            ModLog(L"[GPU tree] listing failed (%lu): %s", result.error, result.path.c_str());
         node->error = result.error;
         node->received = result.request;
         if (result.ownSort) node->sort = std::move(*result.ownSort);
@@ -20887,13 +20888,13 @@ void ReceiveInlineTreeResults(ViewState& state) {
                 InlineTreeParent(state.pendingCreatedItemPath) == node->path;
             const bool holds = waits && std::any_of(node->children.begin(), node->children.end(),
                 [&](const Entry& e) { return !_wcsicmp(e.path.c_str(), state.pendingCreatedItemPath.c_str()); });
-            Wh_Log(L"[GPU tree] listed rows=%zu request=%llu provisional=%d newItem=%s regraftHeld=%d editor=%d: %s",
+            ModLog(L"[GPU tree] listed rows=%zu request=%llu provisional=%d newItem=%s regraftHeld=%d editor=%d: %s",
                 node->children.size(), static_cast<unsigned long long>(result.request), int(result.provisional),
                 waits ? (holds ? L"listed" : L"missing") : L"none", int(state.inlineTreeRegraftDeferred),
                 int(state.rename.editor != nullptr), node->path.c_str());
         }
         if (node->children.empty() && g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] listing is empty: %s", node->path.c_str());
+            ModLog(L"[GPU tree] listing is empty: %s", node->path.c_str());
         changed = true;
     }
     if (ForgetMissingInlineNodes(state, unlisted)) changed = animate = true;
@@ -21047,7 +21048,7 @@ bool ApplyDirectoryNames(ViewState& state, std::vector<Entry>&& incoming,
             L"ui.rows.unchanged[layout,native,header,selected]");
         TraceSelectionIdentity(state, metadataChanged ? L"names.metadata" : L"names.unchanged");
         if (g_perf.load(std::memory_order_relaxed) && metadataChanged)
-            Wh_Log(L"[GPU overlay] revalidation kept row order and viewport: %s",
+            ModLog(L"[GPU overlay] revalidation kept row order and viewport: %s",
                    state.folderPath.c_str());
         return metadataChanged;
     }
@@ -21077,7 +21078,7 @@ bool ApplyDirectoryNames(ViewState& state, std::vector<Entry>&& incoming,
         RetireCachedEntries(state, incoming);
         if (!state.optimisticStartedAt) {
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU overlay] first enumeration failed (%lu), native fallback: %s",
+                ModLog(L"[GPU overlay] first enumeration failed (%lu), native fallback: %s",
                     error, state.folderPath.c_str());
             DeactivateOutsideScope(state);
         }
@@ -21111,7 +21112,7 @@ bool ApplyDirectoryNames(ViewState& state, std::vector<Entry>&& incoming,
     // (column 0's folder is listed again when an item is made deeper down).
     const bool renameHere = RenameRow(state) >= 0;
     if (renameHere && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] closing: the open folder was listed again");
+        ModLog(L"[GPU rename] closing: the open folder was listed again");
     if (renameHere) CancelRename(state);
     // A directory worker maps identities, not presentation time. Once motion
     // has reached a frame, sample its current clock for every subsequent diff,
@@ -21458,7 +21459,7 @@ bool ReceiveDirectoryResults(ViewState& state, DirectoryDelivery delivery = Dire
             // These rows own immutable Shell PIDLs. Native list readiness and
             // native row ordering are not prerequisites for publishing them.
             if (result.nativeRowsRequestedAt && g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU names] RECEIVE token=%llu since-request=%llu ms delivery=%llu ms rows=%zu complete=%d",
+                ModLog(L"[GPU names] RECEIVE token=%llu since-request=%llu ms delivery=%llu ms rows=%zu complete=%d",
                     result.token, GetTickCount64() - result.nativeRowsRequestedAt,
                     GetTickCount64() - result.nativeRowsPublishedAt,
                     result.entries.size(), result.nativeRowsComplete);
@@ -22067,7 +22068,7 @@ DisclosureChevronMetrics DisclosureChevron(const ViewState& state, float fontSiz
         state.bodyCapRatio = FormatFontFace(state.textFormat.Get(), face, metrics) && metrics.capHeight ?
             static_cast<float>(metrics.capHeight) / metrics.designUnitsPerEm : -1.f;
         if (state.bodyCapRatio < 0.f && g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU overlay] body font cap height unavailable; chevrons keep their fixed size");
+            ModLog(L"[GPU overlay] body font cap height unavailable; chevrons keep their fixed size");
     }
     const int dpi = ViewDpi(state);
     const float cap = state.bodyCapRatio > 0.f ? state.bodyCapRatio * fontSize : static_cast<float>(Scale96(8, dpi));
@@ -24863,7 +24864,7 @@ void RefreshExplorerColumns(ViewState& state, bool force = false) {
     std::vector<PROPERTYKEY> keys(count);
     if (FAILED(manager->GetColumns(CM_ENUM_VISIBLE, keys.data(), count)) || !current()) return;
     if (state.nativeColumnsDirty && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU columns] SNAPSHOT token=%llu native=%p keys=%u startup-step=%u",
+        ModLog(L"[GPU columns] SNAPSHOT token=%llu native=%p keys=%u startup-step=%u",
             token,native,count,state.featureInitializationStep);
     state.nativeColumnsDirty = false;
     bool changedKeys = count != state.columns.size();
@@ -25143,7 +25144,7 @@ void RestoreOneColumnWidthWhenIdle(ViewState& state) {
         state.pendingWidthNativeHwnd = nullptr;
     }
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU overlay] idle native width restore: %llu ms, "
+        ModLog(L"[GPU overlay] idle native width restore: %llu ms, "
                L"remaining=%u hr=0x%08X",
             static_cast<unsigned long long>(elapsed),
             static_cast<UINT>(state.pendingColumnWidths.size()),
@@ -25676,7 +25677,7 @@ void ProfileGpuMemory(ViewState& state, const wchar_t* reason, bool force=false,
     }
     // No cache walks or per-frame formatting when disabled. All category totals
     // above use existing counters; process usage includes other Explorer GPUs.
-    Wh_Log(L"[GPU memory] reason=%s hwnd=%p tab=%p lifetime=%llu devices=%u visible=%d suspended=%d "
+    ModLog(L"[GPU memory] reason=%s hwnd=%p tab=%p lifetime=%llu devices=%u visible=%d suspended=%d "
         L"queryHr=0x%08lx sharedHr=0x%08lx processLocal=%llu localBudget=%llu processShared=%llu sharedBudget=%llu "
         L"cpuOk=%d processPrivate=%llu estimateSwapchain=%zu estimateScene=%zu estimateGlyphs=%zu "
         L"estimateRetiredGlyphs=%zu retiredLayouts=%zu shapes=%zu estimateIconCpuAndGpu=%zu iconRecords=%zu sceneAttached=%d "
@@ -25789,7 +25790,7 @@ __attribute__((noinline)) void DropTarget(ViewState& state) { // noinline: RELEA
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
             static_cast<LPCWSTR>(caller),&module);
         const HRESULT removed=state.d3d ? state.d3d->GetDeviceRemovedReason() : S_OK;
-        Wh_Log(L"[GPU device] RELEASE hwnd=%p tab=%p hadDevice=%d failure=0x%08lX stage=%d removed=0x%08lX ready=%d "
+        ModLog(L"[GPU device] RELEASE hwnd=%p tab=%p hadDevice=%d failure=0x%08lX stage=%d removed=0x%08lX ready=%d "
             L"standby=%d active=%d visible=%d suspended=%d devices=%u caller=+0x%llX folder=%s",
             state.hwnd,state.activeTabHost,bool(state.d3d),static_cast<ULONG>(state.graphicsFailure),
             static_cast<int>(state.graphicsFailureStage),static_cast<ULONG>(removed),state.graphicsReady,state.graphicsStandby,
@@ -26051,7 +26052,7 @@ bool EnsureTarget(ViewState& state) {
             DXGI_ADAPTER_DESC adapterDesc{};
             ComPtr<IDXGIAdapter> adapter;
             if (state.dxgiDevice && SUCCEEDED(state.dxgiDevice->GetAdapter(&adapter))) adapter->GetDesc(&adapterDesc);
-            Wh_Log(L"[GPU device] CREATE hwnd=%p tab=%p hr=0x%08lX level=0x%X adapter=%s luid=%08lX:%08lX devices=%u visible=%d folder=%s",
+            ModLog(L"[GPU device] CREATE hwnd=%p tab=%p hr=0x%08lX level=0x%X adapter=%s luid=%08lX:%08lX devices=%u visible=%d folder=%s",
                 state.hwnd,state.activeTabHost,static_cast<ULONG>(graphicsHr),state.d3d ? state.d3d->GetFeatureLevel() : 0,
                 adapterDesc.Description,static_cast<ULONG>(adapterDesc.AdapterLuid.HighPart),adapterDesc.AdapterLuid.LowPart,
                 g_gpuDevices.load(),PresentationVisible(state),state.folderPath.c_str());
@@ -26122,11 +26123,11 @@ bool EnsureTarget(ViewState& state) {
     std::call_once(g_emptyCaptionOnce, LoadExplorerEmptyFolderCaption);
     ScheduleVisibleIconUploads(state);
     ProfileGpuMemory(state,L"target.ready",true);
-    Wh_Log(L"[GPU overlay] DirectComposition premultiplied-alpha swap chain ready");
+    ModLog(L"[GPU overlay] DirectComposition premultiplied-alpha swap chain ready");
     return true;
 failed:
     state.graphicsFailure=hr;
-    Wh_Log(L"[GPU overlay] DirectComposition initialization failed; revealing native view (hr=0x%08lx)", hr);
+    ModLog(L"[GPU overlay] DirectComposition initialization failed; revealing native view (hr=0x%08lx)", hr);
     DropTarget(state);
     return false;
 }
@@ -26163,7 +26164,7 @@ ID2D1StrokeStyle* ThemeBorderStroke(ID2D1RenderTarget* target, ThemeBorderStroke
         properties.dashStyle = slot ? D2D1_DASH_STYLE_DOT : D2D1_DASH_STYLE_DASH;
         properties.dashCap = slot ? D2D1_CAP_STYLE_ROUND : D2D1_CAP_STYLE_FLAT;
         const HRESULT hr = factory->CreateStrokeStyle(properties,nullptr,0,&cache.styles[slot]);
-        if (FAILED(hr)) Wh_Log(L"[GPU theme] Border pattern unavailable hr=%08lx; using solid border",hr);
+        if (FAILED(hr)) ModLog(L"[GPU theme] Border pattern unavailable hr=%08lx; using solid border",hr);
     }
     return cache.styles[slot].Get();
 }
@@ -26971,7 +26972,7 @@ void TrackSortChevron(ViewState& state) {
     const int direction = state.sort.explicitOrder ? (state.sort.direction == SORT_DESCENDING ? -1 : 1) : 0;
     if (direction == state.sortChevronDirection && SameKey(state.sort.key, state.sortChevronKey)) return;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU sort chevron] direction %d -> %d sameKey=%d flipShown=%.3f flipping=%d explicit=%d displayedDir=%d caller=%p",
+        ModLog(L"[GPU sort chevron] direction %d -> %d sameKey=%d flipShown=%.3f flipping=%d explicit=%d displayedDir=%d caller=%p",
             state.sortChevronDirection, direction, int(SameKey(state.sort.key, state.sortChevronKey)), SortChevronFlip(state),
             int(SortChevronFlipping(state)), int(state.sort.explicitOrder), int(state.displayedSort.direction), __builtin_return_address(0));
     if (direction && state.sortChevronDirection == -direction && SameKey(state.sort.key, state.sortChevronKey)) {
@@ -27004,7 +27005,7 @@ void DrawHeaderSortChevron(ViewState& state, float logicalColumnEnd,
         const float now[6]{cx, cy, logicalColumnEnd, halfHeight, opacity, descending ? 1.f : 0.f};
         if (memcmp(last, now, sizeof(now))) {
             memcpy(last, now, sizeof(now));
-            Wh_Log(L"[GPU sort chevron] draw x=%.2f y=%.2f end=%.2f half=%.3f flip=%.3f opacity=%.3f descending=%d presentation=%d flipping=%d",
+            ModLog(L"[GPU sort chevron] draw x=%.2f y=%.2f end=%.2f half=%.3f flip=%.3f opacity=%.3f descending=%d presentation=%d flipping=%d",
                 cx, cy, logicalColumnEnd, halfHeight, SortChevronFlip(state), opacity, int(descending), int(state.presentationOnly),
                 int(SortChevronFlipping(state)));
         }
@@ -27284,7 +27285,7 @@ bool IconRequestInFlight(ViewState& state, const std::wstring& key, IconRecord& 
     const auto found = state.pendingImages.find(key);
     if (found != state.pendingImages.end() && found->second.request == record.pendingRequestId) return true;
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU icons] ORPHAN pending request=%llu token=%llu current=%llu tracked=%d key=%s",
+        ModLog(L"[GPU icons] ORPHAN pending request=%llu token=%llu current=%llu tracked=%d key=%s",
             record.pendingRequestId, record.pendingToken, state.iconToken,
             int(found != state.pendingImages.end()), key.c_str());
     record.pending = false;
@@ -27556,7 +27557,7 @@ void RequestVisibleIcons(ViewState& state) {
             const size_t before = wanted.size();
             if (bound.Active()) RequestVisibleIcons(state);
             if (DiagnosticsEnabled())
-                Wh_Log(L"[GPU miller] icons demand column=%zu bound=%d total=%d wants+=%zu first=%d offscreen=%d keptLower=%u",
+                ModLog(L"[GPU miller] icons demand column=%zu bound=%d total=%d wants+=%zu first=%d offscreen=%d keptLower=%u",
                     column, int(bound.Active()), state.total, wanted.size() - before, state.lastIconFirst, int(offscreen),
                     t_iconPriorityKeptLower - keptBefore);
         }
@@ -27718,7 +27719,7 @@ void ReceiveIcons(ViewState& state, bool requestMore) {
             record->needsRefresh=!record->resolved;
             AccountIconCache(state, result.key, *record);
             if (!ready && g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU icons] EMPTY init=0x%08X decode=0x%08X legacy-icon=%d attempt=%u path=%s",
+                ModLog(L"[GPU icons] EMPTY init=0x%08X decode=0x%08X legacy-icon=%d attempt=%u path=%s",
                     static_cast<unsigned>(result.initializeResult), static_cast<unsigned>(result.decodeResult),
                     result.hadIcon ? 1 : 0, record->failures, result.key.c_str());
             if (ready) ++state.iconsResolved;
@@ -27777,7 +27778,7 @@ bool DrawCachedIcon(ViewState& state, IconRecord& icon, float x, float y,
     if (state.iconDemandStartedAt && (!state.iconFirstDrawLogged ||
         (!icon.association && !state.iconFirstSpecificDrawLogged))) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU icons] FIRST_DRAW after-demand=%llu ms association=%d token=%llu",
+            ModLog(L"[GPU icons] FIRST_DRAW after-demand=%llu ms association=%d token=%llu",
                 GetTickCount64() - state.iconDemandStartedAt, icon.association ? 1 : 0, state.iconToken);
         state.iconFirstDrawLogged = true;
         if (!icon.association) state.iconFirstSpecificDrawLogged = true;
@@ -28465,7 +28466,7 @@ void SetHorizontalScroll(ViewState& state, float next) {
     if (!std::isfinite(next)) return;
     StripScope strip(state); // A Miller column's bar, wheel or pan moves the strip.
     if (DiagnosticsEnabled() && MillerLayout(state))
-        Wh_Log(L"[GPU miller] strip scroll set %.1f -> %.1f (limit %.1f, lane=%d)", state.horizontalScroll, next,
+        ModLog(L"[GPU miller] strip scroll set %.1f -> %.1f (limit %.1f, lane=%d)", state.horizontalScroll, next,
             HorizontalScrollLimit(state), int(state.presentationOnly));
     StopHoverAnimation(state);
     FinishColumnTransition(state);
@@ -28488,7 +28489,7 @@ void AnimateHorizontalTrackTo(ViewState& state, float next, bool transition) {
     if (!std::isfinite(next)) return;
     StripScope strip(state);
     if (DiagnosticsEnabled() && MillerLayout(state))
-        Wh_Log(L"[GPU miller] strip scroll animate %.1f -> %.1f (limit %.1f, lane=%d)", state.horizontalScroll, next,
+        ModLog(L"[GPU miller] strip scroll animate %.1f -> %.1f (limit %.1f, lane=%d)", state.horizontalScroll, next,
             HorizontalScrollLimit(state), int(state.presentationOnly));
     StopHoverAnimation(state);
     StopKeyboardSelectionAnimation(state);
@@ -28858,7 +28859,7 @@ ComPtr<ID2D1LinearGradientBrush> NativeThemeGradient(ID2D1RenderTarget* target,c
         D2D1_GAMMA_2_2,D2D1_EXTEND_MODE_CLAMP,&collection);
     if (SUCCEEDED(hr)) hr = target->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(
         D2D1::Point2F(),D2D1::Point2F(1,0)),collection.Get(),&brush);
-    if (FAILED(hr)) Wh_Log(L"[GPU theme] Native gradient unavailable hr=%08lx; using first stop",hr);
+    if (FAILED(hr)) ModLog(L"[GPU theme] Native gradient unavailable hr=%08lx; using first stop",hr);
     return brush;
 }
 void PrepareHighlightBrushes(ViewState& state) {
@@ -28930,7 +28931,7 @@ ID2D1BitmapBrush* DitheredGradientBrush(ID2D1RenderTarget* target, ThemeGradient
             D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED),96,96),&bitmap);
         if (SUCCEEDED(hr)) hr = target->CreateBitmapBrush(bitmap.Get(),D2D1::BitmapBrushProperties(
             D2D1_EXTEND_MODE_CLAMP,D2D1_EXTEND_MODE_WRAP,D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR),&ramp.brush);
-        if (FAILED(hr)) Wh_Log(L"[GPU theme] Dithered ramp unavailable hr=%08lx; using native gradient",hr);
+        if (FAILED(hr)) ModLog(L"[GPU theme] Dithered ramp unavailable hr=%08lx; using native gradient",hr);
     }
     if (!ramp.brush) return nullptr;
     const float scale = length/width;
@@ -29461,7 +29462,7 @@ void OpenInlineTreeRow(ViewState& state, int index) {
     if (!item) return;
     if (e.folder && state.shellBrowser) {
         const HRESULT hr = state.shellBrowser->BrowseObject(item.get(), SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-        if (FAILED(hr)) Wh_Log(L"[GPU tree] browse failed hr=0x%08X", static_cast<unsigned>(hr));
+        if (FAILED(hr)) ModLog(L"[GPU tree] browse failed hr=0x%08X", static_cast<unsigned>(hr));
         return;
     }
     SHELLEXECUTEINFOW info{sizeof(info)};
@@ -29470,7 +29471,7 @@ void OpenInlineTreeRow(ViewState& state, int index) {
     info.lpIDList = item.get();
     info.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&info))
-        Wh_Log(L"[GPU tree] open failed error=%lu", GetLastError());
+        ModLog(L"[GPU tree] open failed error=%lu", GetLastError());
 }
 
 bool PointOnFilenameText(ViewState& state, int index, POINT point) {
@@ -30049,7 +30050,7 @@ const std::wstring* InlineTreeErrorCaption(DWORD error) {
     if (buffer) LocalFree(buffer);
     while (!text.empty() && iswspace(text.back())) text.pop_back();
     if (text.empty() && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU tree] no system message for listing error %lu", error);
+        ModLog(L"[GPU tree] no system message for listing error %lu", error);
     ExclusiveSrwLock lock(g_inlineTreeErrorLock);
     return &g_inlineTreeErrorCaptions.try_emplace(error, std::move(text)).first->second;
 }
@@ -33410,7 +33411,7 @@ void Paint(ViewState& state) {
     };
     if (millerPass) {
         if (DiagnosticsEnabled() && state.miller.columns.size() > 1)
-            Wh_Log(L"[GPU miller] paint lane=%d strip=%.1f target=%.1f animating=%d width=%.1f columns=%zu origin1=%.1f",
+            ModLog(L"[GPU miller] paint lane=%d strip=%.1f target=%.1f animating=%d width=%.1f columns=%zu origin1=%.1f",
                 int(state.presentationOnly), state.horizontalScroll, state.horizontalTarget, int(state.horizontalAnimating),
                 state.miller.stripWidth, state.miller.columns.size(), MillerColumnOriginX(state, size_t(1)));
         RECT full{}; FullClientRect(state, &full);
@@ -33577,7 +33578,7 @@ void Paint(ViewState& state) {
             if (SUCCEEDED(present)) {
                 if (!state.modeComposition.published && (g_perf.load(std::memory_order_relaxed) ||
                     g_frameTimeLogging.load(std::memory_order_relaxed)))
-                    Wh_Log(L"[GPU composition] %s tab=%p origin=%lld header=%.2f->%.2f duration=%u ms columns=%zu grid=%d kind=%s (DWM clock; frame summaries measure CPU submissions)",
+                    ModLog(L"[GPU composition] %s tab=%p origin=%lld header=%.2f->%.2f duration=%u ms columns=%zu grid=%d kind=%s (DWM clock; frame summaries measure CPU submissions)",
                         compositionFrame.Rows() ? L"ROWS" : L"COLUMNS",state.activeTabHost,state.modeComposition.started.QuadPart,state.columnHeaderFrom,
                         state.columnHeaderTo,static_cast<unsigned>(kUiTransitionDurationMs),state.columns.size(),state.gridView,
                     compositionFrame.Rows() ? L"rows" : state.modeComposition.widths ? L"fit" : L"mode");
@@ -33654,7 +33655,7 @@ void Paint(ViewState& state) {
                 state.firstContentSubmittedAt = GetTickCount64();
                 QueueFeatureInitialization(state);
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU startup] FIRST_CONTENT tab=%p hwnd=%p attach-to-submit=%llu ms rows=%d complete=%d",
+                    ModLog(L"[GPU startup] FIRST_CONTENT tab=%p hwnd=%p attach-to-submit=%llu ms rows=%d complete=%d",
                         state.activeTabHost, state.hwnd,
                         state.startupStartedAt ? state.firstContentSubmittedAt - state.startupStartedAt : 0,
                         state.total, state.loaded);
@@ -33736,7 +33737,7 @@ void Paint(ViewState& state) {
         ++state.paintCalls;
         if (!NeedsAnimationFrames(state)) ++state.idlePaintCalls;
         if (ms >= 40.)
-            Wh_Log(L"[GPU tabs] SLOW GPU_PAINT tick=%llu tab=%p gpu=%p draw=%.2f ms present=%.2f ms rows=%d",
+            ModLog(L"[GPU tabs] SLOW GPU_PAINT tick=%llu tab=%p gpu=%p draw=%.2f ms present=%.2f ms rows=%d",
                 static_cast<unsigned long long>(GetTickCount64()),
                 state.activeTabHost, state.hwnd, drawMs, presentMs, state.total);
     }
@@ -33999,7 +34000,7 @@ void RelistNativeForLaggingRow(ViewState& state, int row) {
     const HRESULT hr = view->Refresh();
     if (State(owner) != &state) return;
     if (FAILED(hr)) state.nativeSelectionRefreshPending = false;
-    Wh_Log(L"[GPU selection] Explorer's view re-lists its folder for an unlisted item hr=0x%08X: %s",
+    ModLog(L"[GPU selection] Explorer's view re-lists its folder for an unlisted item hr=0x%08X: %s",
         static_cast<unsigned>(hr), path.c_str());
 }
 
@@ -34431,7 +34432,7 @@ void TraceSelectionIdentity(ViewState& state, const wchar_t* point) {
     ScopedFlag tracing(state.selectionTraceRunning);
     const auto sequence=++state.selectionTraceSequence;
     const auto sample=CaptureSelectionIdentitySample(state);
-    Wh_Log(L"[GPU selection trace] seq=%llu tick=%llu done=%llu tid=%lu point=%s token=%llu directory=%llu "
+    ModLog(L"[GPU selection trace] seq=%llu tick=%llu done=%llu tid=%lu point=%s token=%llu directory=%llu "
         L"focus=%p gpu-row=%d gpu-selected=%d gpu-name=\"%s\" gpu-path=\"%s\" rows=%d "
         L"native-count=%d native-focus-row=%d native-focus-path=\"%s\" native-selected=\"%s\" "
         L"count-hr=0x%08X focus-hr=0x%08X selected-hr=0x%08X names-pending=%d restore=\"%s\" restore-path=\"%s\" "
@@ -34458,7 +34459,7 @@ void RejectNativeSelectionImport(ViewState& state, const wchar_t* reason,
     state.nativeFocusedPath.clear();
     state.nativeSelectionUnsafe = true;
     state.nativeSelectionRecoveryPending = true;
-    if (first) Wh_Log(L"[GPU selection] selection recovery queued (%s): observed=%d expected=%d; keeping GPU view",
+    if (first) ModLog(L"[GPU selection] selection recovery queued (%s): observed=%d expected=%d; keeping GPU view",
         reason, observed, expected);
     QueueNativeSelectionHint(state);
 }
@@ -34680,7 +34681,7 @@ void ApplyImportedNativeSelection(ViewState& state,
         .a=paths.size(),.b=state.token,.v={static_cast<double>(previousIndex),static_cast<double>(state.selected),
             static_cast<double>(state.restoredKeyboardRow),static_cast<double>(state.vacantKeyboardRow)}});
     if (paths.empty() && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU selection] EMPTY_IMPORT tab=%p index=%d->%d restored=%d vacant=%d pending-names=%d",
+        ModLog(L"[GPU selection] EMPTY_IMPORT tab=%p index=%d->%d restored=%d vacant=%d pending-names=%d",
             state.activeTabHost,previousIndex,state.selected,state.restoredKeyboardRow,state.vacantKeyboardRow,state.directoryPending);
     if (matched != paths.size()) {
         RejectNativeSelectionImport(state, L"selected paths missing from GPU",
@@ -35018,7 +35019,7 @@ bool ClearNativeSelection(ViewState& state) {
         int after = -1;
         view->ItemCount(SVGIO_SELECTION, &after);
         if (!current()) return false;
-        Wh_Log(L"[GPU selection] CLEAR method=%s before=%d after=%d verified=%d hr=0x%08X elapsed=%llu ms",
+        ModLog(L"[GPU selection] CLEAR method=%s before=%d after=%d verified=%d hr=0x%08X elapsed=%llu ms",
             method, before, after, verified ? 1 : 0,
             static_cast<unsigned>(hr),
             static_cast<unsigned long long>(elapsed));
@@ -35374,7 +35375,7 @@ bool SyncNativeSelection(ViewState& state, std::shared_ptr<PreparedNativeSelecti
     if (havePrepared) BorrowPreparedSelection(pidls, *prepared);
     if ((prepared && !havePrepared) || (!prepared && !CollectSelectedPidls(state, pidls))) {
         if (State(owner)!=&state || state.token!=token || state.directoryToken!=directory || state.folderView.Get()!=view.Get()) return false;
-        Wh_Log(L"[GPU selection] PIDL parsing failed: wanted=%zu rows=%d elapsed=%llu ms",
+        ModLog(L"[GPU selection] PIDL parsing failed: wanted=%zu rows=%d elapsed=%llu ms",
             desired, state.total,
             static_cast<unsigned long long>(GetTickCount64() - started));
         RestoreVerifiedSelection(state); // No native transaction has been attempted.
@@ -35384,7 +35385,7 @@ bool SyncNativeSelection(ViewState& state, std::shared_ptr<PreparedNativeSelecti
         // Explorer's view would act on what it still holds (its focused old
         // name), so nothing is confirmed. The selection stays; the next sync
         // after the view lists the item confirms it.
-        Wh_Log(L"[GPU selection] Explorer's view has not listed a selected item yet; not confirmed");
+        ModLog(L"[GPU selection] Explorer's view has not listed a selected item yet; not confirmed");
         state.nativeSelectionLagging = true;
         state.verifiedSelectionToken = 0;
         RelistNativeForLaggingRow(state, pidls.laggingRow);
@@ -35491,7 +35492,7 @@ bool SyncNativeSelection(ViewState& state, std::shared_ptr<PreparedNativeSelecti
     const ULONGLONG elapsed = GetTickCount64() - started;
     if (!verified || (g_perf.load(std::memory_order_relaxed) &&
         (desired > 1 || usedFallback || elapsed >= 80))) {
-        Wh_Log(L"[GPU selection] COMMIT wanted=%zu verified=%d fallback=%d elapsed=%llu ms rows=%d hr=0x%08X",
+        ModLog(L"[GPU selection] COMMIT wanted=%zu verified=%d fallback=%d elapsed=%llu ms rows=%d hr=0x%08X",
             desired, verified ? 1 : 0, usedFallback ? 1 : 0,
             static_cast<unsigned long long>(elapsed), state.total,
             static_cast<unsigned>(hr));
@@ -35972,7 +35973,7 @@ void NavigateKeyboardSelection(ViewState& state, UINT key,
     SuppressPointerHoverForKeyboard(state);
     if (g_perf.load(std::memory_order_relaxed) &&
         (target < 0 || !state.postDeletionFocusPath.empty()))
-        Wh_Log(L"[GPU selection] KEY_TARGET key=0x%X index=%d target=%d restored=%d vacant=%d rows=%d",
+        ModLog(L"[GPU selection] KEY_TARGET key=0x%X index=%d target=%d restored=%d vacant=%d rows=%d",
             key,state.selected,target,state.restoredKeyboardRow,state.vacantKeyboardRow,state.total);
     if (target < 0) return;
     state.keyboardSectionKey.reset();
@@ -36113,7 +36114,7 @@ void SelectAllKeyboardItems(ViewState& state) {
     key.time = GetMessageTime();
     const HRESULT hr = view->TranslateAccelerator(&key);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU selection] native Ctrl+A translation hr=0x%08X rows=%d",
+        ModLog(L"[GPU selection] native Ctrl+A translation hr=0x%08X rows=%d",
             static_cast<unsigned>(hr), state.total);
     // Do not manufacture a GPU selection if Explorer did not accept the key.
     // Import whichever selection actually belongs to the native view.
@@ -36144,7 +36145,7 @@ void SelectAllCheckboxItems(ViewState& state) {
         commands->Exec(nullptr,OLECMDID_SELECTALL,OLECMDEXECOPT_DODEFAULT,nullptr,nullptr);
     if (auto* live=State(owner); live && live->lifetimeToken==lifetime && live->token==token && live->nativeHwnd==native) {
         PostMessageW(owner,kMsgAdoptNativeSelectAll,reinterpret_cast<WPARAM>(native),static_cast<LPARAM>(token));
-        if (FAILED(hr)) Wh_Log(L"[GPU selection] checkbox Select All hr=0x%08X",static_cast<unsigned>(hr));
+        if (FAILED(hr)) ModLog(L"[GPU selection] checkbox Select All hr=0x%08X",static_cast<unsigned>(hr));
     }
 }
 
@@ -36268,7 +36269,7 @@ HRESULT InvokeNativeFileKey(ViewState& state, IShellView* native,
         constexpr UINT flags=SBSP_ABSOLUTE | SBSP_SAMEBROWSER | SBSP_OPENMODE | kNativeNewTabBrowse;
         PipelineScope invocation(live->background,L"folder.newTab.browse",viewToken,0);
         hr=browser->BrowseObject(identity.get(),flags);
-        Wh_Log(L"[GPU gestures] folder new-tab browse hwnd=%p tab=%p flags=0x%08X hr=0x%08X",
+        ModLog(L"[GPU gestures] folder new-tab browse hwnd=%p tab=%p flags=0x%08X hr=0x%08X",
             owner,tab,flags,static_cast<unsigned>(hr));
         return hr;
     }
@@ -37052,7 +37053,7 @@ bool CloseRenameEditor(ViewState& state, bool restoreFocus = false) {
         // DestroyWindow cannot destroy a child belonging to another thread.
         // Never forget its handle: ask its owner to close it, and let
         // WM_NCDESTROY finalize the session on that thread.
-        Wh_Log(L"[GPU rename] deferred foreign-thread EDIT close edit=%p editor-thread=%lu caller-thread=%lu",
+        ModLog(L"[GPU rename] deferred foreign-thread EDIT close edit=%p editor-thread=%lu caller-thread=%lu",
             edit, editorThread, GetCurrentThreadId());
         SetPresentationVisibility(edit, false, true);
         PostMessageW(edit, WM_CLOSE, 0, 0);
@@ -37064,7 +37065,7 @@ bool CloseRenameEditor(ViewState& state, bool restoreFocus = false) {
         // In 0.9.68 this branch cleared r.editor regardless of failure.
         // That stranded a FRAME-child Edit, which survives folder navigation
         // and overlay destruction. Keep the session until NCDESTROY instead.
-        Wh_Log(L"[GPU rename] EDIT destruction failed edit=%p error=%lu",
+        ModLog(L"[GPU rename] EDIT destruction failed edit=%p error=%lu",
             edit, GetLastError());
         r.finishing = false;
         SetPresentationVisibility(edit, false);
@@ -37073,7 +37074,7 @@ bool CloseRenameEditor(ViewState& state, bool restoreFocus = false) {
     }
     // WM_NCDESTROY must have finalized the current editor synchronously.
     if (r.editor == edit) {
-        Wh_Log(L"[GPU rename] EDIT destroyed without finalizer edit=%p", edit);
+        ModLog(L"[GPU rename] EDIT destroyed without finalizer edit=%p", edit);
         FinalizeDestroyedRenameEditor(state, edit);
     }
     if (restoreFocus && focused && state.visible && !state.optimisticStartedAt &&
@@ -37084,7 +37085,7 @@ bool CloseRenameEditor(ViewState& state, bool restoreFocus = false) {
     // WM_NCDESTROY already invalidated the vacated FRAME region and the
     // composited overlay using the editor's last known rectangle.
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] EDIT_CLOSED edit=%p physically-present=%d tab=%p folder=%s",
+        ModLog(L"[GPU rename] EDIT_CLOSED edit=%p physically-present=%d tab=%p folder=%s",
             edit, IsWindow(edit) != FALSE, state.activeTabHost,
             state.folderPath.c_str());
     return true;
@@ -37094,7 +37095,7 @@ void CancelRename(ViewState& state) {
     ColumnBinding renameColumn(state, size_t(state.rename.column), true);
     if (state.rename.finishing || !state.rename.editor) return;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] cancelled: %s", state.rename.path.c_str());
+        ModLog(L"[GPU rename] cancelled: %s", state.rename.path.c_str());
     CloseRenameEditor(state);
 }
 
@@ -37247,7 +37248,7 @@ void FitWrappedRenameEditor(ViewState& state, RECT& rect, const RECT& viewport) 
 // between the two layouts per character.
 bool RenameTextFallback(ViewState::RenameSession& r, const char* reason) {
     if (r.textFallback != reason && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] field keeps GDI text: %S", reason);
+        ModLog(L"[GPU rename] field keeps GDI text: %S", reason);
     r.textFallback = reason;
     r.textLines.clear(); r.textLinesText.clear();
     SetRenameTextSink(r.editor, false); // The EDIT draws its own text again.
@@ -37557,7 +37558,7 @@ LRESULT CALLBACK RenameEditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
     // The pointer addresses the displayed (list-matched) text; give the EDIT
     // the same character boundary in its own GDI coordinates.
     if (current && msg == WM_POINTERDOWN && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] pointer-message press pointer=%u at=(%d,%d)", GET_POINTERID_WPARAM(wp),
+        ModLog(L"[GPU rename] pointer-message press pointer=%u at=(%d,%d)", GET_POINTERID_WPARAM(wp),
             GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
     const bool pointer = msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP || msg == WM_LBUTTONDBLCLK ||
         msg == WM_MOUSEMOVE || msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP;
@@ -37566,7 +37567,7 @@ LRESULT CALLBACK RenameEditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
         POINT point{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         const bool mapped = RenamePointerToEdit(*state, hwnd, point);
         if (msg == WM_LBUTTONDOWN && g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] press shown=(%d,%d) edit=(%ld,%ld) mapped=%d lines=%zu text=%S",
+            ModLog(L"[GPU rename] press shown=(%d,%d) edit=(%ld,%ld) mapped=%d lines=%zu text=%S",
                 GET_X_LPARAM(lp), GET_Y_LPARAM(lp), point.x, point.y, mapped, state->rename.textLines.size(),
                 state->rename.textFallback ? state->rename.textFallback : "list");
         if (mapped) lp = MAKELPARAM(point.x, point.y);
@@ -37614,7 +37615,7 @@ LRESULT CALLBACK RenameEditProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
             DWORD start = 0, end = 0; POINT caret{};
             SendMessageW(hwnd, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
             GetCaretPos(&caret);
-            Wh_Log(L"[GPU rename] %s selection=%lu-%lu of %d caret=(%ld,%ld)",
+            ModLog(L"[GPU rename] %s selection=%lu-%lu of %d caret=(%ld,%ld)",
                 msg == WM_LBUTTONDOWN ? L"press" : L"release", start, end, GetWindowTextLengthW(hwnd), caret.x, caret.y);
         }
     }
@@ -37770,7 +37771,7 @@ void BeginRename(ViewState& state, int index, bool createdItem = false, bool mul
         if (child) CoTaskMemFree(child);
     }
     if (inlineSet && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] starting for %zu item(s) with children selected: %s", selectedCount,
+        ModLog(L"[GPU rename] starting for %zu item(s) with children selected: %s", selectedCount,
             state.entries[size_t(index)].path.c_str());
     // Create HIDDEN: never expose an uninitialized EDIT or let the GPU overlay
     // paint above it while the edit is being configured.
@@ -37786,7 +37787,7 @@ void BeginRename(ViewState& state, int index, bool createdItem = false, bool mul
         rc.right - rc.left, rc.bottom - rc.top, state.frameHwnd, nullptr,
         GetModuleHandleW(nullptr), nullptr);
     if (!edit) {
-        Wh_Log(L"[GPU rename] EDIT creation failed error=%lu", GetLastError());
+        ModLog(L"[GPU rename] EDIT creation failed error=%lu", GetLastError());
         return;
     }
     UsePhysicalClientCoordinates(edit);
@@ -37827,7 +37828,7 @@ void BeginRename(ViewState& state, int index, bool createdItem = false, bool mul
             reinterpret_cast<UINT_PTR>(RenameEditProc), reinterpret_cast<DWORD_PTR>(&state))) {
         if (RemovePropW(edit, kRenameEditorProperty) == reinterpret_cast<HANDLE>(2)) BufferedPaintUnInit();
         CloseRenameEditor(state);
-        Wh_Log(L"[GPU rename] EDIT subclass failed");
+        ModLog(L"[GPU rename] EDIT subclass failed");
         return;
     }
     LOGFONTW editFont = RenameFontDescription(state);
@@ -37892,7 +37893,7 @@ bool AdoptNativeRenameEditor(ViewState& state, HWND editor) {
             ReleaseNativeRenameHold(state);
         ReturnListInputFocus(state, editor);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] NATIVE_MULTIPLE_COMMIT native-edit=%p", editor);
+            ModLog(L"[GPU rename] NATIVE_MULTIPLE_COMMIT native-edit=%p", editor);
         return true;
     }
     // A context-menu creation may already have opened our field before Shell
@@ -37954,7 +37955,7 @@ bool AdoptNativeRenameEditor(ViewState& state, HWND editor) {
     SendMessageW(state.rename.editor, EM_SCROLLCARET, 0, 0);
     ClearInteractiveCreation(state);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] NATIVE_EDIT_HANDOFF native-edit=%p gpu-edit=%p row=%d path=%s",
+        ModLog(L"[GPU rename] NATIVE_EDIT_HANDOFF native-edit=%p gpu-edit=%p row=%d path=%s",
             editor, state.rename.editor, row, path.c_str());
     return true;
 }
@@ -37973,7 +37974,7 @@ void TryStartCreatedItemRename(ViewState& state) {
         !TabOwnsActiveView(state) || state.rename.editor ||
         !ExplorerFrameHasForeground(state.frameHwnd) || !CreationHasInputFocus(state)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] CREATED_DROPPED item=%s native=%d token=%d visible=%d scope=%d details=%d editor=%d "
+            ModLog(L"[GPU rename] CREATED_DROPPED item=%s native=%d token=%d visible=%d scope=%d details=%d editor=%d "
                    L"owns=%d foreground=%d focus=%d",
                 state.pendingCreatedItemPath.c_str(), state.pendingCreatedItemNative == state.nativeHwnd,
                 state.pendingCreatedItemToken == state.token, state.visible, state.inScope, state.detailsViewActive,
@@ -38004,7 +38005,7 @@ void TryStartCreatedItemRename(ViewState& state) {
         BeginRename(state, row, true);
         if (state.rename.editor) {
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU rename] CREATED_EDIT_OPEN path=%s row=%d column=%d latency=%llu ms",
+                ModLog(L"[GPU rename] CREATED_EDIT_OPEN path=%s row=%d column=%d latency=%llu ms",
                     state.pendingCreatedItemPath.c_str(), row, int(ListColumn(state)),
                     static_cast<unsigned long long>(now - state.pendingCreatedItemAt));
             state.pendingCreatedItemPath.clear();
@@ -38023,7 +38024,7 @@ void TryStartCreatedItemRename(ViewState& state) {
             const int columnRow = MillerListRow(state, state.pendingCreatedItemPath);
             if (columnRow >= 0) { renameCreated(columnRow); return; }
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU rename] CREATED_WAIT column=%zu rows=%d loaded=%d: not in the column's list: %s",
+                ModLog(L"[GPU rename] CREATED_WAIT column=%zu rows=%d loaded=%d: not in the column's list: %s",
                     column, state.total, int(state.loaded), state.pendingCreatedItemPath.c_str());
             break;
         }
@@ -38050,7 +38051,7 @@ void TryStartCreatedItemRename(ViewState& state) {
                 RequestInlineTreeNode(state, *node);
             }
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU rename] CREATED_WAIT node=%d loaded=%d listing=%d relisted=%d waited=%llu ms: %s",
+                ModLog(L"[GPU rename] CREATED_WAIT node=%d loaded=%d listing=%d relisted=%d waited=%llu ms: %s",
                     int(node != nullptr), node ? int(node->loaded) : 0, node ? int(node->received != node->request) : 0,
                     int(state.pendingCreatedItemRefreshQueued), now - state.pendingCreatedItemAt,
                     state.pendingCreatedItemPath.c_str());
@@ -38081,7 +38082,7 @@ void RepositionRenameEdit(ViewState& state) {
     ScopedFlag positioning(state.rename.positioning);
     if (!RenameSessionValid(state)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] field no longer valid: %s (index=%d)", RenameSessionInvalidReason(state), state.rename.index);
+            ModLog(L"[GPU rename] field no longer valid: %s (index=%d)", RenameSessionInvalidReason(state), state.rename.index);
         CancelRename(state); return;
     }
     auto& rename = state.rename;
@@ -38104,7 +38105,7 @@ void RepositionRenameEdit(ViewState& state) {
     RefreshRenameFont(state);
     if (!RenameSessionValid(state)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] field no longer valid: %s (index=%d)", RenameSessionInvalidReason(state), state.rename.index);
+            ModLog(L"[GPU rename] field no longer valid: %s (index=%d)", RenameSessionInvalidReason(state), state.rename.index);
         CancelRename(state); return;
     }
     if (!state.rename.parentSubclassInstalled) {
@@ -38188,7 +38189,7 @@ void ArmClickRename(ViewState& state, int row) {
     click.epoch = state.mouseFolderEpoch; click.input = state.inputSerial;
     click.due = GetTickCount64() + wait;
     click.armed = SetTimer(state.hwnd, kClickRenameTimerId, wait, nullptr) != 0;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU rename] click rename armed column=%zu row=%d wait=%u", click.column, row, wait);
+    if (DiagnosticsEnabled()) ModLog(L"[GPU rename] click rename armed column=%zu row=%d wait=%u", click.column, row, wait);
     if (!click.armed) state.clickRename = {};
 }
 
@@ -38218,7 +38219,7 @@ void FireClickRename(ViewState& state) {
             for (size_t i = 1; i < state.miller.columns.size() && !column; ++i)
                 if (state.miller.columns[i].scope == armed.scope) column = i;
         if (!column || !bound.emplace(state, column, true).Active()) {
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU rename] click rename dropped: its column is gone");
+            if (DiagnosticsEnabled()) ModLog(L"[GPU rename] click rename dropped: its column is gone");
             return;
         }
     }
@@ -38235,7 +38236,7 @@ void FireClickRename(ViewState& state) {
         !state.detailsViewActive || !TabOwnsActiveView(state) || !ExplorerFrameHasForeground(state.frameHwnd) ||
         !OverlayHasInputFocus(state)) {
         if (DiagnosticsEnabled())
-            Wh_Log(L"[GPU rename] click rename dropped column=%zu row=%d selected=%d input=%llu/%llu epoch=%llu/%llu details=%d focus=%d",
+            ModLog(L"[GPU rename] click rename dropped column=%zu row=%d selected=%d input=%llu/%llu epoch=%llu/%llu details=%d focus=%d",
                 armed.column, row, state.selected, armed.input, state.inputSerial, armed.epoch, state.mouseFolderEpoch,
                 int(state.detailsViewActive), int(OverlayHasInputFocus(state)));
         return;
@@ -38250,7 +38251,7 @@ void FireClickRename(ViewState& state) {
 void ReportMultipleRenameFailure(ViewState& state, const wchar_t* reason, const std::wstring& name,
                                  HRESULT hr) {
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] multiple rename not performed: %s hr=0x%08X", reason, static_cast<unsigned>(hr));
+        ModLog(L"[GPU rename] multiple rename not performed: %s hr=0x%08X", reason, static_cast<unsigned>(hr));
     if (!IsWindow(state.hwnd) || g_unloading.load(std::memory_order_acquire)) return;
     state.renameFailureName = name;
     state.renameFailureResult = hr;
@@ -38398,7 +38399,7 @@ void FinishRename(ViewState& state, bool commit) {
         if (changed && (!SameSelectionMembers(SelectedRowPaths(state), batch) ||
                 InlineSelectionDetached(state) != batchDetached)) {
             if (DiagnosticsEnabled())
-                Wh_Log(L"[GPU rename] multiple rename refused: the selection changed while the editor was open (%zu -> %zu items)",
+                ModLog(L"[GPU rename] multiple rename refused: the selection changed while the editor was open (%zu -> %zu items)",
                     batch.size(), SelectedRowPaths(state).size());
             MessageBeep(MB_OK);
             if (current() && returnInput) ReturnListInputFocus(state, editor);
@@ -38526,7 +38527,7 @@ void FinishRename(ViewState& state, bool commit) {
         actual != parent ||
         (!IsTargetPath(actual) && !ownFolder)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU rename] commit refused: open folder %s is not the item's folder", actual.c_str());
+            ModLog(L"[GPU rename] commit refused: open folder %s is not the item's folder", actual.c_str());
         complete(false, L"", L""); return;
     }
     // An inline child lives in its own folder: rename it there, with the same
@@ -38575,7 +38576,7 @@ void FinishRename(ViewState& state, bool commit) {
         complete(true, committedName, committedPath);
     } else {
         complete(false, L"", L"");
-        Wh_Log(L"[GPU rename] Shell rename failed hr=0x%08X: %s -> %s",
+        ModLog(L"[GPU rename] Shell rename failed hr=0x%08X: %s -> %s",
                static_cast<unsigned>(hr), oldPath.c_str(), newName.c_str());
         // The same notice as a failed set (shell32's localized "Cannot rename"
         // text and caption, shown from its own dispatch, never inside this
@@ -38678,7 +38679,7 @@ void DeliverInlineSelectionNotice(ViewState& state) {
     if (!selectionNotice) return;
     const auto connection = state.selectionEventConnection;
     if (!connection) {
-        if (g_perf.load(std::memory_order_relaxed)) Wh_Log(L"[GPU selection] no selection event source to notify");
+        if (g_perf.load(std::memory_order_relaxed)) ModLog(L"[GPU selection] no selection event source to notify");
         return;
     }
     ComPtr<IUnknown> own;
@@ -38703,7 +38704,7 @@ void DeliverInlineSelectionNotice(ViewState& state) {
             GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                 static_cast<LPCWSTR>((*reinterpret_cast<void***>(listener.Get()))[6]), &module);
             if (module) GetModuleFileNameW(module, name, ARRAYSIZE(name));
-            Wh_Log(L"[GPU selection] SelectionChanged delivered to a listener in %s (children selected=%d)",
+            ModLog(L"[GPU selection] SelectionChanged delivered to a listener in %s (children selected=%d)",
                 module ? PathFindFileNameW(name) : L"?", int(detached));
         }
         DISPPARAMS none{};
@@ -38775,16 +38776,16 @@ bool ShownSelectionAgrees(ViewState& state, const char* verb) {
     }
     if (agrees) return true;
     if (DiagnosticsEnabled()) {
-        Wh_Log(L"[GPU selection] command '%S' refused: column %zu shows %zu selected (native part %zu), "
+        ModLog(L"[GPU selection] command '%S' refused: column %zu shows %zu selected (native part %zu), "
                L"native view holds %d", verb ? verb : "default", MillerFocusColumn(state), shown, expected, native);
         for (size_t i = 0, n = 0; i < state.entries.size() && i < state.selectedFlags.size() && n < 8; ++i)
-            if (state.selectedFlags[i]) Wh_Log(L"[GPU selection]   shown %zu: %s", ++n, state.entries[i].path.c_str());
+            if (state.selectedFlags[i]) ModLog(L"[GPU selection]   shown %zu: %s", ++n, state.entries[i].path.c_str());
         ComPtr<IEnumIDList> items;
         if (native > 0 && SUCCEEDED(state.folderView->Items(SVGIO_SELECTION, IID_PPV_ARGS(&items))) && items) {
             PITEMID_CHILD child = nullptr;
             for (int n = 0; n < 8 && items->Next(1, &child, nullptr) == S_OK; ++n) {
                 OwnedPidl owned(child);
-                Wh_Log(L"[GPU selection]   native %d: %s", n + 1,
+                ModLog(L"[GPU selection]   native %d: %s", n + 1,
                     NativeChildName(state.folder.Get(), owned.get()).c_str());
             }
         }
@@ -38937,7 +38938,7 @@ void QueueInlineIdentities(ViewState& state, std::vector<InlineIdentityKey> keys
     if (!StartTabWorker(state.background, work.identities, InlineIdentityWorkerProc, THREAD_PRIORITY_NORMAL)) {
         // No lane: the lookup failed now, never "pending" with nothing to
         // answer it. What waited runs and reports the failure.
-        Wh_Log(L"[GPU tree] the identity lane could not start; the selection has no Shell identities");
+        ModLog(L"[GPU tree] the identity lane could not start; the selection has no Shell identities");
         cache.items.clear(); cache.keys = std::move(keys); cache.directory = state.directoryToken;
         cache.failed = true; cache.failedRevision = state.selectedFlags.Revision();
         if (IsWindow(state.hwnd)) PostMessageW(state.hwnd, kMsgInlineIdentities, 0, 0);
@@ -38991,8 +38992,8 @@ bool InstallInlineIdentities(ViewState& state) {
     if (!job) return false;
     cache.pending = 0; cache.pendingKeys.clear();
     if (g_perf.load(std::memory_order_relaxed)) {
-        if (job->failed) Wh_Log(L"[GPU tree] selected item has no Shell identity: %s", job->missing.c_str());
-        else Wh_Log(L"[GPU tree] selection identities built: %zu items in %.2f ms (identity lane)", job->items.size(), job->milliseconds);
+        if (job->failed) ModLog(L"[GPU tree] selected item has no Shell identity: %s", job->missing.c_str());
+        else ModLog(L"[GPU tree] selection identities built: %zu items in %.2f ms (identity lane)", job->items.size(), job->milliseconds);
     }
     cache.items = std::move(job->items);
     cache.keys = std::move(job->keys);
@@ -39025,7 +39026,7 @@ void ReceiveInlineIdentities(ViewState& state) {
         }
         if (!SameSelectionMembers(SelectedRowPaths(state), paths) ||
             (front && (!TabOwnsActiveView(state) || !IsWindowVisible(state.hwnd)))) {
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU tree] a waiting action was dropped: its selection changed or its tab left");
+            if (DiagnosticsEnabled()) ModLog(L"[GPU tree] a waiting action was dropped: its selection changed or its tab left");
             return;
         }
         action();
@@ -39329,7 +39330,7 @@ void BrowseNativeToInlineSelection(ViewState& state) {
     if (!state.nativeRevealFolder || !state.shellBrowser) return;
     const HRESULT hr = state.shellBrowser->BrowseObject(state.nativeRevealFolder.get(), SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
     if (FAILED(hr)) {
-        Wh_Log(L"[GPU tree] native browse to selection folder failed hr=0x%08lx", hr);
+        ModLog(L"[GPU tree] native browse to selection folder failed hr=0x%08lx", hr);
         state.nativeRevealFolder.reset();
         state.nativeRevealItems.clear();
     }
@@ -39428,7 +39429,7 @@ bool InlineSelectionMenu(ViewState& state, ComPtr<IContextMenu>& menu) {
         }
     }
     if (FAILED(hr)) hr = InlineSelectionObject(state, items, menu.ReleaseAndGetAddressOf());
-    if (FAILED(hr)) Wh_Log(L"[GPU tree] selection menu unavailable hr=0x%08X", static_cast<unsigned>(hr));
+    if (FAILED(hr)) ModLog(L"[GPU tree] selection menu unavailable hr=0x%08X", static_cast<unsigned>(hr));
     return SUCCEEDED(hr) && menu;
 }
 ComPtr<IDataObject> InlineSelectionDataObject(ViewState& state, int* count) {
@@ -39452,10 +39453,10 @@ bool InvokeInlineSelectionCommand(ViewState& state, const char* verb, DWORD modi
         for (size_t i = 0; i < state.entries.size() && i < state.selectedFlags.size(); ++i)
             if (state.selectedFlags[i]) {
                 ++count;
-                Wh_Log(L"[GPU tree] command '%S' item %zu: depth=%u folder=%d %s", verb ? verb : "default", count,
+                ModLog(L"[GPU tree] command '%S' item %zu: depth=%u folder=%d %s", verb ? verb : "default", count,
                     unsigned(state.entries[i].treeDepth), int(state.entries[i].folder), state.entries[i].path.c_str());
             }
-        Wh_Log(L"[GPU tree] command '%S' on %zu selected items (rows=%d, own rows=%d)", verb ? verb : "default",
+        ModLog(L"[GPU tree] command '%S' on %zu selected items (rows=%d, own rows=%d)", verb ? verb : "default",
             count, state.total, state.rootTotal);
     }
     // Items still resolving: the command runs when they arrive, on the same
@@ -39469,7 +39470,7 @@ bool InvokeInlineSelectionCommand(ViewState& state, const char* verb, DWORD modi
         command.column = RequestColumn(state);
         command.paths = SelectedRowPaths(state);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU tree] command '%S' waits for %zu selected item identities (%zu waiting)",
+            ModLog(L"[GPU tree] command '%S' waits for %zu selected item identities (%zu waiting)",
                 verb ? verb : "default", command.paths.size(), cache.commands.size());
         return true;
     }
@@ -39489,7 +39490,7 @@ bool InvokeShellMenuVerb(ViewState& state, IContextMenu* menu, const char* verb,
         CMF_NORMAL | ((modifiers & CMIC_MASK_SHIFT_DOWN) ? CMF_EXTENDEDVERBS : 0);
     const HRESULT queried = menu->QueryContextMenu(popup, 0, first, last, flags);
     if (FAILED(queried))
-        Wh_Log(L"[GPU tree] command %S menu query failed hr=0x%08X", verb ? verb : "default", static_cast<unsigned>(queried));
+        ModLog(L"[GPU tree] command %S menu query failed hr=0x%08X", verb ? verb : "default", static_cast<unsigned>(queried));
     if (SUCCEEDED(queried)) {
         CMINVOKECOMMANDINFOEX info{};
         info.cbSize = sizeof(info);
@@ -39515,7 +39516,7 @@ bool InvokeShellMenuVerb(ViewState& state, IContextMenu* menu, const char* verb,
             const HRESULT hr = menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
             invoked = SUCCEEDED(hr);
             if (FAILED(hr) && (hr != HRESULT_FROM_WIN32(ERROR_CANCELLED) || g_perf.load(std::memory_order_relaxed)))
-                Wh_Log(L"[GPU tree] command %S failed hr=0x%08X", verb ? verb : "default", static_cast<unsigned>(hr));
+                ModLog(L"[GPU tree] command %S failed hr=0x%08X", verb ? verb : "default", static_cast<unsigned>(hr));
         }
     }
     DestroyMenu(popup);
@@ -39589,7 +39590,7 @@ void TrackShellMenu(ViewState& state, const ComPtr<IContextMenu>& menu, POINT sc
         // rename) reads the live selection, so it must still be this one.
         const std::vector<std::wstring> menuSelection = SelectedRowPaths(state);
         state.inlineMenu = menu;
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] classic at=(%ld,%ld) keyboard=%d", screen.x, screen.y, int(keyboard));
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] classic at=(%ld,%ld) keyboard=%d", screen.x, screen.y, int(keyboard));
         const UINT chosen = static_cast<UINT>(TrackPopupMenuEx(popup,
             TPM_RETURNCMD | TPM_RIGHTBUTTON | (state.rtlLayout ? TPM_LAYOUTRTL : 0),
             screen.x, screen.y, owner, nullptr));
@@ -39605,7 +39606,7 @@ void TrackShellMenu(ViewState& state, const ComPtr<IContextMenu>& menu, POINT sc
                     BeginInlineSelectionRename(state);
                 else {
                     if (DiagnosticsEnabled())
-                        Wh_Log(L"[GPU menu] Rename refused: the view or its selection changed while the menu was open");
+                        ModLog(L"[GPU menu] Rename refused: the view or its selection changed while the menu was open");
                     MessageBeep(MB_OK);
                 }
             }
@@ -39624,7 +39625,7 @@ void TrackShellMenu(ViewState& state, const ComPtr<IContextMenu>& menu, POINT sc
                 InlineMenuInvocation invocation(state, menu.Get());
                 const HRESULT hr = menu->InvokeCommand(reinterpret_cast<CMINVOKECOMMANDINFO*>(&info));
                 if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
-                    Wh_Log(L"[GPU tree] menu command failed hr=0x%08X", static_cast<unsigned>(hr));
+                    ModLog(L"[GPU tree] menu command failed hr=0x%08X", static_cast<unsigned>(hr));
             }
         }
     }
@@ -39707,7 +39708,7 @@ void FinishEarlyOpen(ViewState& state) {
     if (!live || live->lifetimeToken != lifetime) return;
     live->openTimeline.invokeEnd = QpcNow();
     if (FAILED(hr)) {
-        Wh_Log(L"[GPU selection] default command failed hr=0x%08X", static_cast<unsigned>(hr));
+        ModLog(L"[GPU selection] default command failed hr=0x%08X", static_cast<unsigned>(hr));
         if (live->optimisticStartedAt && live->token == open.token)
             RollbackOptimisticNavigation(owner, open.destination);
     }
@@ -39755,7 +39756,7 @@ void ReportOpenTimeline(ViewState& state) {
     if (!g_perf.load(std::memory_order_relaxed)) return;
     LARGE_INTEGER frequency{}; QueryPerformanceFrequency(&frequency);
     const auto ms = [&](LONGLONG at) { return at ? double(at - t.input) * 1000.0 / double(frequency.QuadPart) : -1.0; };
-    Wh_Log(L"[GPU navigation] OPEN_TIMELINE early=%d waited-for-rows=%d selection-verified=%.1f early-display=%.1f "
+    ModLog(L"[GPU navigation] OPEN_TIMELINE early=%d waited-for-rows=%d selection-verified=%.1f early-display=%.1f "
         L"rows-ready=%.1f explorer-invoke=%.1f..%.1f first-paint=%.1f explorer-confirmed=%.1f (ms since click) folder=%s",
         t.early != 0, t.deferred, ms(t.verified), ms(t.early), ms(t.rows), ms(t.invokeStart), ms(t.invokeEnd),
         ms(t.paint), ms(t.rebind), t.destination.c_str());
@@ -39786,7 +39787,7 @@ void Open(ViewState& state, int index, bool newTab = false) {
                 static_cast<size_t>(index) >= state.entries.size() || !state.entries[size_t(index)].folder) return;
             Select(state, index);
             if (!InvokeInlineSelectionCommand(state, "opennewtab"))
-                Wh_Log(L"[GPU tree] open in new tab unavailable: %s", state.entries[size_t(index)].path.c_str());
+                ModLog(L"[GPU tree] open in new tab unavailable: %s", state.entries[size_t(index)].path.c_str());
             return;
         }
         if (!ModelSelected(state, index)) Select(state, index);
@@ -39853,7 +39854,7 @@ void Open(ViewState& state, int index, bool newTab = false) {
     state.openTimeline.invokeStart = QpcNow();
     const HRESULT hr=InvokeNativeFileKey(state,native.Get(),key);
     state.openTimeline.invokeEnd = QpcNow();
-    if (FAILED(hr)) Wh_Log(L"[GPU selection] %s command failed hr=0x%08X",
+    if (FAILED(hr)) ModLog(L"[GPU selection] %s command failed hr=0x%08X",
         newTab ? L"new-tab" : L"default",static_cast<unsigned>(hr));
 }
 
@@ -40006,12 +40007,12 @@ void ExplorerColumnMenu(ViewState& state, POINT screen) {
                 state.columnFitPendingEpoch = 0;
         }
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU overlay] Shell column toggle/refit: SetColumns=%llu ms, "
+            ModLog(L"[GPU overlay] Shell column toggle/refit: SetColumns=%llu ms, "
                    L"UI total=%llu ms",
                 static_cast<unsigned long long>(setMs),
                 static_cast<unsigned long long>(GetTickCount64() - started));
     } else if (g_perf.load(std::memory_order_relaxed)) {
-        Wh_Log(L"[GPU overlay] Shell SetColumns failed hr=0x%08X after %llu ms",
+        ModLog(L"[GPU overlay] Shell SetColumns failed hr=0x%08X after %llu ms",
             static_cast<unsigned>(updated), static_cast<unsigned long long>(setMs));
     }
 }
@@ -40023,8 +40024,8 @@ bool NativeContextMenu(ViewState& state, POINT screen, bool keyboard) {
         g_unloading.load(std::memory_order_acquire) || !IsWindow(state.hwnd) ||
         !IsWindow(state.nativeHwnd) || !state.folderView || !state.shellBrowser ||
         !TabOwnsActiveView(state) || !IsSupportedLocation(ViewFolderPath(state))) {
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] native request refused supported=%d", int(IsSupportedLocation(ViewFolderPath(state))));
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] native request refused visible=%d scope=%d optimistic=%d native=%d owns=%d",
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] native request refused supported=%d", int(IsSupportedLocation(ViewFolderPath(state))));
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] native request refused visible=%d scope=%d optimistic=%d native=%d owns=%d",
             int(state.visible), int(state.inScope), int(state.optimisticStartedAt != 0), int(IsWindow(state.nativeHwnd)),
             int(TabOwnsActiveView(state)));
         return false;
@@ -40044,19 +40045,19 @@ bool NativeContextMenu(ViewState& state, POINT screen, bool keyboard) {
     HWND activeHwnd = nullptr;
     if (FAILED(state.shellBrowser->QueryActiveShellView(&active)) || !active ||
         !current() || FAILED(active->GetWindow(&activeHwnd)) ||
-        activeHwnd != target || !current()) { if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] native request refused: active view"); return false; }
+        activeHwnd != target || !current()) { if (DiagnosticsEnabled()) ModLog(L"[GPU menu] native request refused: active view"); return false; }
     std::wstring path;
     ComPtr<IShellFolder> folder;
     if (!GetFolderPath(state.folderView.Get(), path, folder) || !current() ||
         (path != ViewFolderPath(state))) {
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] native request refused: folder path view=%s state=%s", path.c_str(), ViewFolderPath(state).c_str());
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] native request refused: folder path view=%s state=%s", path.c_str(), ViewFolderPath(state).c_str());
         return false;
     }
     // Enter the same window handler as the native list. It records mouse vs
     // keyboard origin before choosing the presenter and selected/background
     // menu. Calling its later COM callbacks skips that input setup.
     NativeViewInput input(&state);
-    if (!current()) { if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] native request refused: input"); return false; }
+    if (!current()) { if (DiagnosticsEnabled()) ModLog(L"[GPU menu] native request refused: input"); return false; }
     TabTraceSlowScope trace(L"Explorer native context menu", owner);
     state.nativeContextMenuToken = token;
     state.nativeContextMenuFocus = nullptr;
@@ -40076,7 +40077,7 @@ bool NativeContextMenu(ViewState& state, POINT screen, bool keyboard) {
             ~Request() { t_inlineMenuRequest = previous; }
         } request(InlineSelectionDetached(state) && g_inlineNativeMenu.load(std::memory_order_acquire) ?
             InlineMenuRequest{owner, lifetime} : InlineMenuRequest{});
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] native request column=%d inline=%d", int(ListColumn(state)),
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] native request column=%d inline=%d", int(ListColumn(state)),
             int(t_inlineMenuRequest.owner != nullptr));
         SendMessageW(target, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(target),
             keyboard ? static_cast<LPARAM>(-1) : MAKELPARAM(screen.x, screen.y));
@@ -40122,7 +40123,7 @@ bool MillerFolderMenu(ViewState& state, ComPtr<IContextMenu>& menu) {
     if (!identity || FAILED(FolderBackgroundObject(identity.get(), state.frameHwnd,
             IID_PPV_ARGS(menu.ReleaseAndGetAddressOf()))) || !menu) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU miller] folder menu unavailable: %s", state.boundPane->folder.c_str());
+            ModLog(L"[GPU miller] folder menu unavailable: %s", state.boundPane->folder.c_str());
         return false;
     }
     return true;
@@ -40150,7 +40151,7 @@ std::wstring Shell32Text(UINT id) {
     wchar_t text[128]{};
     const HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
     if (shell32 && LoadStringW(shell32, id, text, ARRAYSIZE(text))) return text;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] missing shell32 string %u", id);
+    if (DiagnosticsEnabled()) ModLog(L"[GPU miller] missing shell32 string %u", id);
     return {};
 }
 std::wstring PropertyLabel(const PROPERTYKEY& key) {
@@ -40214,10 +40215,10 @@ void ApplyMillerArrangement(ViewState& state, const SharedPidl& folder, const st
                 g_arrangementSequence.fetch_add(1, std::memory_order_relaxed) + 1});
         }
         SetEvent(state.background->directory.wake);
-    } else if (folder) Wh_Log(L"[GPU miller] the folder's view state could not be saved: no names lane");
+    } else if (folder) ModLog(L"[GPU miller] the folder's view state could not be saved: no names lane");
     auto* node = FindInlineTreeScope(state, scope);
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU miller] arrangement column=%s found=%d grouped=%d columns=%zu", scope.c_str(), int(node != nullptr),
+        ModLog(L"[GPU miller] arrangement column=%s found=%d grouped=%d columns=%zu", scope.c_str(), int(node != nullptr),
             int(grouping.enabled), columns.size());
     if (!node) return;
     node->chosenSort = sort;
@@ -40255,7 +40256,7 @@ void ApplyMillerSortChoice(ViewState& state, const MillerSortChoices& choices, U
 }
 bool OpenColumnNativeMenu(ViewState& state, POINT screen, bool keyboard);
 void BackgroundContextMenu(ViewState& state, POINT screen, bool keyboard = false) {
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] folder menu column=%d bound=%d", int(ListColumn(state)), int(state.boundPane != nullptr));
+    if (DiagnosticsEnabled()) ModLog(L"[GPU menu] folder menu column=%d bound=%d", int(ListColumn(state)), int(state.boundPane != nullptr));
     if (state.boundPane && OpenColumnNativeMenu(state, screen, keyboard)) return;
     if (state.boundPane) {
         MillerSortChoices choices;
@@ -40326,7 +40327,7 @@ void ClearSelectionForFolderMenu(ViewState& state) {
 // every selection size uses the same native view menu and command handling.
 void ContextMenu(ViewState& state, int index, POINT screen, bool keyboard = false) {
     if (!state.folder || !state.folderView || index < 0 || index >= state.total) {
-        Wh_Log(L"[GPU menu] item menu refused folder=%d view=%d index=%d total=%d", int(state.folder != nullptr),
+        ModLog(L"[GPU menu] item menu refused folder=%d view=%d index=%d total=%d", int(state.folder != nullptr),
             int(state.folderView != nullptr), index, state.total);
         return;
     }
@@ -40343,7 +40344,7 @@ void ContextMenu(ViewState& state, int index, POINT screen, bool keyboard = fals
         cache.menuColumn = RequestColumn(state);
         cache.menuPaths = SelectedRowPaths(state);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU menu] item menu waits for %zu selected item identities", cache.menuPaths.size());
+            ModLog(L"[GPU menu] item menu waits for %zu selected item identities", cache.menuPaths.size());
         return;
     }
     // A selection with inline children takes Explorer's own (modern) item menu
@@ -40365,7 +40366,7 @@ void ContextMenu(ViewState& state, int index, POINT screen, bool keyboard = fals
     if (!state.boundPane) {
         if (state.pendingNativeSelection) { defer(); return; }
         if (state.nativeSelectionUnsafe || state.nativeSelectionImportPending || state.nativeSelectionAwaitingRefresh) {
-            Wh_Log(L"[GPU menu] item menu skipped: native selection unsafe=%d import=%d refresh=%d",
+            ModLog(L"[GPU menu] item menu skipped: native selection unsafe=%d import=%d refresh=%d",
                 int(state.nativeSelectionUnsafe), int(state.nativeSelectionImportPending), int(state.nativeSelectionAwaitingRefresh));
             return;
         }
@@ -40607,7 +40608,7 @@ void UpdateDirectory(ViewState& state) {
     }
     if (g_perf.load() && tick - state.lastLog >= 5000) {
         state.lastLog = tick;
-        Wh_Log(L"[GPU overlay] folder=%s items=%d preview=%llu ms names-ready=%llu ms paints=%d idlePaints=%d frameRedraws=%d drawAvg=%.3f ms drawMax=%.3f ms presentAvg=%.3f ms presentMax=%.3f ms icons=%d cached=%zu",
+        ModLog(L"[GPU overlay] folder=%s items=%d preview=%llu ms names-ready=%llu ms paints=%d idlePaints=%d frameRedraws=%d drawAvg=%.3f ms drawMax=%.3f ms presentAvg=%.3f ms presentMax=%.3f ms icons=%d cached=%zu",
             state.folderPath.c_str(), state.total,
             state.namesPreviewLatencyMs, state.namesFullLatencyMs,
             state.paintCalls, state.idlePaintCalls, state.frameRedraws,
@@ -40644,7 +40645,7 @@ void QueueInputFocusUpdate(HWND overlay, HWND viewControl) {
         state->viewControlFocusToken=state->token;
         state->viewControlFocusTab=state->activeTabHost;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU focus] VIEW_COMMAND control=%p focus=%p native=%p token=%llu mode-pending=%d",
+            ModLog(L"[GPU focus] VIEW_COMMAND control=%p focus=%p native=%p token=%llu mode-pending=%d",
                 viewControl,state->viewControlFocusExpected,state->nativeHwnd,state->token,state->nativeModeSignalQueued);
     }
     if (state->inputFocusMessageQueued) return;
@@ -40774,7 +40775,7 @@ bool ApplyViewLayout(ViewState& state, FolderViewMode requested, bool animate = 
     // Entering Miller columns: a selected inline item moves to its folder's column.
     std::wstring millerSelection;
     if (DiagnosticsEnabled() && wasMiller != toMiller)
-        Wh_Log(L"[GPU miller ns] layout %d -> %d mode=%u grid=%d thisPc=%d inlineFolder=%s root=%s",
+        ModLog(L"[GPU miller ns] layout %d -> %d mode=%u grid=%d thisPc=%d inlineFolder=%s root=%s",
             int(wasMiller), int(toMiller), unsigned(mode), int(grid), int(state.thisPcGpu),
             state.inlineTreeFolder.c_str(), state.folderPath.c_str());
     if (!wasMiller && toMiller && state.selected >= 0 && state.selected < state.total &&
@@ -40994,7 +40995,7 @@ bool ApplyNativePresentation(ViewState& state) {
         StopRowTransition(state);
         StopKeyboardSelectionAnimation(state);
         RefreshViewToggleForFrame(state.frameHwnd, true);
-        Wh_Log(L"[GPU overlay] Shell view mode changed: %s",
+        ModLog(L"[GPU overlay] Shell view mode changed: %s",
                details ? (columnsMode ? L"Details (GPU)" : L"List (GPU)") : L"other (native)");
         if (!details) CancelRename(state);
         else if (state.lastFolderToReveal.empty() &&
@@ -41186,7 +41187,7 @@ void SetActive(HWND hwnd, bool on) {
             }
         }
         if (!ApplyNativePresentation(*s)) {
-            Wh_Log(L"[GPU overlay] cannot suppress native content; native fallback enabled");
+            ModLog(L"[GPU overlay] cannot suppress native content; native fallback enabled");
             s->visible = false;
             CancelAutoRefit(*s);
             s->columnFitPendingEpoch = 0;
@@ -41450,7 +41451,7 @@ void StepViewMode(ViewState& state, int steps) {
     FolderViewMode observed;
     if (state.optimisticStartedAt || !ReadNativeViewMode(state, observed)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU zoom] view step skipped: Explorer's view mode is not available (navigating=%d)",
+            ModLog(L"[GPU zoom] view step skipped: Explorer's view mode is not available (navigating=%d)",
                 int(state.optimisticStartedAt != 0));
         return;
     }
@@ -41477,7 +41478,7 @@ void StepViewMode(ViewState& state, int steps) {
     else if (UINT(kViewStepModes[target - 4]) == mode) return;
     else hr = view->SetCurrentViewMode(kViewStepModes[target - 4]);
     if (FAILED(hr) && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU zoom] Explorer refused the view step to %d hr=0x%08X", target, unsigned(hr));
+        ModLog(L"[GPU zoom] Explorer refused the view step to %d hr=0x%08X", target, unsigned(hr));
 }
 
 // The smallest zoom size (96-DPI row or icon height): Small icons in an icon
@@ -41554,7 +41555,7 @@ void RenderViewStepEdgeBand(ViewState& state) {
         if (SUCCEEDED(hr)) hr = state.compositionRoot->SetTransform(state.viewStepEdgeScale.Get());
         if (FAILED(hr)) {
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU zoom] edge band transform failed hr=0x%08X", unsigned(hr));
+                ModLog(L"[GPU zoom] edge band transform failed hr=0x%08X", unsigned(hr));
             state.viewStepEdgeScale.Reset(); state.viewStepEdgeRoot = nullptr; return;
         }
         state.viewStepEdgeRoot = state.compositionRoot.Get();
@@ -41865,7 +41866,7 @@ void NavigateCurrentShellTab(ViewState& state, UINT navigation) {
         live = current();
         if (live && live->token == previewToken && !preview.empty())
             RollbackOptimisticNavigation(overlay, preview);
-        Wh_Log(L"[GPU overlay] folder navigation failed hr=0x%08X",
+        ModLog(L"[GPU overlay] folder navigation failed hr=0x%08X",
                static_cast<unsigned>(hr));
     }
 }
@@ -41930,7 +41931,7 @@ void ApplyManipulationStatus(ViewState& state, WPARAM wParam) {
                 state.visible && !state.emptyNative &&
                 TabOwnsActiveView(state);
             if (state.swipeHorizontal)
-                Wh_Log(L"[GPU input] SWIPE_RELEASE hwnd=%p edge=%.2f threshold=%.2f y=%.2f commit=%d epoch=%llu",
+                ModLog(L"[GPU input] SWIPE_RELEASE hwnd=%p edge=%.2f threshold=%.2f y=%.2f commit=%d epoch=%llu",
                     state.hwnd,x,threshold,y,commit,state.mouseFolderEpoch);
             if (commit) {
                 PostMessageW(state.hwnd, kMsgManipulationNavigate,
@@ -42410,7 +42411,7 @@ class ShellDropBridge final : public IDropTarget {
                     if (!target && !folder && !leftFromThere && (hr == E_NOTIMPL || hr == E_NOINTERFACE))
                         parent->CreateViewObject(s.nativeHwnd, IID_PPV_ARGS(&target));
                     else if (!target && g_perf.load(std::memory_order_relaxed))
-                        Wh_Log(L"[GPU dragdrop] item drop target failed hr=0x%08X folder=%d; drop refused", unsigned(hr), int(folder));
+                        ModLog(L"[GPU dragdrop] item drop target failed hr=0x%08X folder=%d; drop refused", unsigned(hr), int(folder));
                 }
             }
             return target;
@@ -42454,7 +42455,7 @@ class ShellDropBridge final : public IDropTarget {
             if (!target && item)
                 item->BindToHandler(nullptr, BHID_SFUIObject, IID_PPV_ARGS(&target));
             if (!target && g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU dragdrop] no background target folder=%s identity=%d item=%d",
+                ModLog(L"[GPU dragdrop] no background target folder=%s identity=%d item=%d",
                     s.boundPane->folder.c_str(), int(bool(s.boundPane->identity)), int(bool(item)));
             return target;
         }
@@ -42529,7 +42530,7 @@ class ShellDropBridge final : public IDropTarget {
         // still works normally.
         const bool self = RefusedHere(s, row);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU dragdrop] target column=%d row=%d item=%s listed=%s origin=%s list=%s self=%d",
+            ModLog(L"[GPU dragdrop] target column=%d row=%d item=%s listed=%s origin=%s list=%s self=%d",
                 column_, row, currentPath_.c_str(), ListedFolderPath(s).c_str(), dragOrigin_.folder.c_str(),
                 dragOrigin_.list.c_str(), int(self));
         if (self) {
@@ -42542,7 +42543,7 @@ class ShellDropBridge final : public IDropTarget {
         }
         auto target = IntoOwnFolder(s, row) ? OwnFolderTarget(s, row) : Resolve(s, row);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU dragdrop] resolved column=%d row=%d target=%d bound=%d", column_, row, int(bool(target)), int(s.boundPane != nullptr));
+            ModLog(L"[GPU dragdrop] resolved column=%d row=%d target=%d bound=%d", column_, row, int(bool(target)), int(s.boundPane != nullptr));
         if (session != session_ || !CurrentSession()) { *effect = DROPEFFECT_NONE; return S_FALSE; }
         // Resolving binds the item through the Shell, which can pump too.
         if (!relocate()) { currentRow_ = -3; *effect = DROPEFFECT_NONE; return S_FALSE; }
@@ -42567,7 +42568,7 @@ class ShellDropBridge final : public IDropTarget {
         }
         *effect &= allowedEffects_ | DROPEFFECT_SCROLL;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU dragdrop] entered column=%d row=%d hr=0x%08X effect=%lu allowed=%lu", column_, row, unsigned(hr), *effect, allowedEffects_);
+            ModLog(L"[GPU dragdrop] entered column=%d row=%d hr=0x%08X effect=%lu allowed=%lu", column_, row, unsigned(hr), *effect, allowedEffects_);
         return hr;
     }
 public:
@@ -42604,7 +42605,7 @@ public:
         Clear(true);
         ViewState* s = CurrentView();
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU dragdrop] enter view=%d data=%d effect=%lu", int(s != nullptr), int(data != nullptr), *effect);
+            ModLog(L"[GPU dragdrop] enter view=%d data=%d effect=%lu", int(s != nullptr), int(data != nullptr), *effect);
         if (!s || !data) { *effect = DROPEFFECT_NONE; return S_OK; }
         data_ = data;
         hasDragOrigin_ = FindGpuDragOrigin(data, dragOrigin_);
@@ -42709,7 +42710,7 @@ public:
             ColumnBinding dropColumn(*s, size_t(std::max(0, column_)), true);
             if (RefusedHere(*s, HitItem(*s, point))) {
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU dragdrop] cancel same-location drop tab=%p folder=%s",
+                    ModLog(L"[GPU dragdrop] cancel same-location drop tab=%p folder=%s",
                         s->activeTabHost, s->folderPath.c_str());
                 Clear(true);
                 *effect = DROPEFFECT_NONE;
@@ -42752,7 +42753,7 @@ void InitializeShellDragDrop(ViewState& state) {
     // must not touch a live view, and an overlay should not cause global init.
     const HRESULT init = OleInitialize(nullptr);
     if (FAILED(init)) {
-        Wh_Log(L"[GPU dragdrop] OleInitialize failed hr=0x%08X", (unsigned)init);
+        ModLog(L"[GPU dragdrop] OleInitialize failed hr=0x%08X", (unsigned)init);
         return;
     }
     state.shellOleInitialized = true;
@@ -42760,7 +42761,7 @@ void InitializeShellDragDrop(ViewState& state) {
     const HRESULT hr = RegisterDragDrop(state.hwnd, state.shellDropBridge.Get());
     state.shellDropRegistered = SUCCEEDED(hr);
     if (FAILED(hr))
-        Wh_Log(L"[GPU dragdrop] RegisterDragDrop failed hr=0x%08X", (unsigned)hr);
+        ModLog(L"[GPU dragdrop] RegisterDragDrop failed hr=0x%08X", (unsigned)hr);
 }
 
 void RevokeShellDropTarget(ViewState& state) {
@@ -43119,7 +43120,7 @@ public:
         if(!trackingSource_) {
             mouseHook_=SetWindowsHookExW(WH_MOUSE,TrackMouse,nullptr,GetCurrentThreadId());
             if(!mouseHook_) {
-                Wh_Log(L"[GPU dragdrop] pointer tracking unavailable error=%lu",GetLastError());
+                ModLog(L"[GPU dragdrop] pointer tracking unavailable error=%lu",GetLastError());
                 ReleasePreview();
                 return;
             }
@@ -43132,7 +43133,7 @@ public:
         const DWORD eventError=nativeVisualHook_ ? ERROR_SUCCESS:GetLastError();
         EnumWindows(CollectExistingNativePreview,reinterpret_cast<LPARAM>(this));
         if(!nativeVisualHook_) {
-            Wh_Log(L"[GPU drag handoff] visibility observer unavailable error=%lu; using native preview",eventError);
+            ModLog(L"[GPU drag handoff] visibility observer unavailable error=%lu; using native preview",eventError);
             StopPointerTracking(); ReleasePreview(); return;
         }
     }
@@ -43197,7 +43198,7 @@ public:
         if (live && live->lifetimeToken==lifetime_ && live->touch.dragPromoted &&
             g_perf.load(std::memory_order_relaxed) && (escape || keys!=touchDragKeys_)) {
             touchDragKeys_=keys;
-            Wh_Log(L"[GPU touch drag] OLE continue pointer=%u escape=%d keys=0x%08lX unloading=%d",
+            ModLog(L"[GPU touch drag] OLE continue pointer=%u escape=%d keys=0x%08lX unloading=%d",
                 live->touch.primary,escape,keys,g_unloading.load(std::memory_order_relaxed));
             if (escape || !(keys & MK_LBUTTON)) TraceTouchDrag(*live,L"OLE release decision",true);
         }
@@ -43260,7 +43261,7 @@ ComPtr<IDataObject> ShellDragObjects(ViewState& state, int& count) {
     if (InlineSelectionDetached(state) || NativeSelectionUnconfirmed(state)) {
         objects = InlineSelectionDataObject(state, &count);
         if (!objects || count <= 0) {
-            if (g_perf.load(std::memory_order_relaxed)) Wh_Log(L"[GPU dragdrop] inline selection IDataObject unavailable");
+            if (g_perf.load(std::memory_order_relaxed)) ModLog(L"[GPU dragdrop] inline selection IDataObject unavailable");
             return nullptr;
         }
         return objects;
@@ -43274,7 +43275,7 @@ ComPtr<IDataObject> ShellDragObjects(ViewState& state, int& count) {
     const HRESULT get = native->GetItemObject(SVGIO_SELECTION, IID_PPV_ARGS(&objects));
     if (FAILED(get) || !objects) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU dragdrop] Shell selection IDataObject unavailable hr=0x%08X", (unsigned)get);
+            ModLog(L"[GPU dragdrop] Shell selection IDataObject unavailable hr=0x%08X", (unsigned)get);
         return nullptr;
     }
     return objects;
@@ -43298,7 +43299,7 @@ void StartNativeShellDrag(ViewState& state, int row, DWORD button) {
         cache.dragColumn = RequestColumn(state);
         cache.dragPaths = SelectedRowPaths(state);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU dragdrop] drag waits for %zu selected item identities", cache.dragPaths.size());
+            ModLog(L"[GPU dragdrop] drag waits for %zu selected item identities", cache.dragPaths.size());
         return;
     }
     // GUI selection has already been committed by the ordinary click/marquee
@@ -43362,7 +43363,7 @@ void StartNativeShellDrag(ViewState& state, int row, DWORD button) {
         }
     }
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU dragdrop] Shell drag finished hr=0x%08X effect=%lu items=%d ms=%llu",
+        ModLog(L"[GPU dragdrop] Shell drag finished hr=0x%08X effect=%lu items=%d ms=%llu",
             (unsigned)hr, (unsigned long)effect, nativeCount,
             (unsigned long long)(GetTickCount64() - started));
 }
@@ -43661,7 +43662,7 @@ float ItemGapLimit(const ViewState& state) {
         state.bodyInkRatio = size > 0.f && FontInkExtent(state.textFormat.Get(), above, below) ?
             std::max(above, below) / size : -1.f;
         if (state.bodyInkRatio < 0.f && g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU overlay] body font ink extent unavailable; item gaps keep the text's line height");
+            ModLog(L"[GPU overlay] body font ink extent unavailable; item gaps keep the text's line height");
     }
     float content = ContentLayout(state) ? std::max(side, ContentTextHeight(state.fontPx, dpi)) :
         std::max(side, state.bodyInkRatio > 0.f ? 2.f * state.bodyInkRatio * state.fontPx : line);
@@ -44072,7 +44073,7 @@ void DrawItemTipShadow(ItemTip& tip,SIZE full,const D2D1_ROUNDED_RECT& body,int 
             hr = cache->EndDraw();
         }
         if (SUCCEEDED(hr)) hr = cache->GetBitmap(&tip.shadowBitmap);
-        if (FAILED(hr)) Wh_Log(L"[GPU theme] Tooltip shadow unavailable hr=%08lx",hr);
+        if (FAILED(hr)) ModLog(L"[GPU theme] Tooltip shadow unavailable hr=%08lx",hr);
     }
     if (tip.shadowBitmap) tip.target->DrawBitmap(tip.shadowBitmap.Get());
 }
@@ -44563,14 +44564,14 @@ DWORD WINAPI TabVisibilityObserverProc(LPVOID context) {
                 initialHost = host;
                 nextReportAt = now + 250;
                 blankAt = 0;
-                Wh_Log(L"[GPU tabs] WATCH_INPUT tick=%llu frame=%p host=%p gpu=%p visible=%d top=%d source=%s (independent worker)",
+                ModLog(L"[GPU tabs] WATCH_INPUT tick=%llu frame=%p host=%p gpu=%p visible=%d top=%d source=%s (independent worker)",
                     static_cast<unsigned long long>(now), frame, host, gpu,
                     gpuVisible, gpuTop, keyboardTabs ? L"Ctrl+Tab" : L"tab-band input");
             }
         }
         if (host != lastHost) {
             if (trace)
-                Wh_Log(L"[GPU tabs] WATCH_HOST tick=%llu frame=%p from=%p to=%p gpu=%p visible=%d top=%d input-age=%lld ms",
+                ModLog(L"[GPU tabs] WATCH_HOST tick=%llu frame=%p from=%p to=%p gpu=%p visible=%d top=%d input-age=%lld ms",
                     static_cast<unsigned long long>(now), frame, lastHost, host,
                     gpu, gpuVisible, gpuTop, inputAt && now >= inputAt ?
                     static_cast<long long>(now - inputAt) : -1LL);
@@ -44582,14 +44583,14 @@ DWORD WINAPI TabVisibilityObserverProc(LPVOID context) {
                 const bool posted = PostMessageW(gpu, kMsgTabActivated, 2,
                     static_cast<LPARAM>(now)) != FALSE;
                 if (trace)
-                    Wh_Log(L"[GPU tabs] WATCH_WAKE_POST tick=%llu frame=%p tab=%p gpu=%p posted=%d",
+                    ModLog(L"[GPU tabs] WATCH_WAKE_POST tick=%llu frame=%p tab=%p gpu=%p posted=%d",
                         static_cast<unsigned long long>(now), frame, host, gpu, posted);
             }
             lastHost = host;
         }
         if (gpu != lastGpu || gpuVisible != lastGpuVisible) {
             if (trace)
-                Wh_Log(L"[GPU tabs] WATCH_SURFACE tick=%llu frame=%p host=%p gpu=%p visible=%d top=%d previous=%p previous-visible=%d",
+                ModLog(L"[GPU tabs] WATCH_SURFACE tick=%llu frame=%p host=%p gpu=%p visible=%d top=%d previous=%p previous-visible=%d",
                     static_cast<unsigned long long>(now), frame, host, gpu,
                     gpuVisible, gpuTop, lastGpu, lastGpuVisible);
             lastGpu = gpu;
@@ -44599,7 +44600,7 @@ DWORD WINAPI TabVisibilityObserverProc(LPVOID context) {
             if (gpu && !gpuVisible) {
                 if (!blankAt) blankAt = now;
             } else if (blankAt) {
-                Wh_Log(L"[GPU tabs] WATCH_HIDDEN_END tick=%llu frame=%p host=%p duration=%llu ms",
+                ModLog(L"[GPU tabs] WATCH_HIDDEN_END tick=%llu frame=%p host=%p duration=%llu ms",
                     static_cast<unsigned long long>(now), frame, host,
                     static_cast<unsigned long long>(now - blankAt));
                 blankAt = 0;
@@ -44619,7 +44620,7 @@ DWORD WINAPI TabVisibilityObserverProc(LPVOID context) {
                     SMTO_ABORTIFHUNG | SMTO_BLOCK, 50, &ignored) != 0;
                 const ULONGLONG responsivenessMs =
                     GetTickCount64() - responsivenessStart;
-                Wh_Log(L"[GPU tabs] WATCH_WAIT tick=%llu frame=%p elapsed=%llu ms input-host=%p current-host=%p gpu=%p visible=%d top=%d hidden-for=%llu ms ui-responsive=%d probe=%llu ms UI-stage=%s stage-hwnd=%p stage-age=%llu ms",
+                ModLog(L"[GPU tabs] WATCH_WAIT tick=%llu frame=%p elapsed=%llu ms input-host=%p current-host=%p gpu=%p visible=%d top=%d hidden-for=%llu ms ui-responsive=%d probe=%llu ms UI-stage=%s stage-hwnd=%p stage-age=%llu ms",
                     static_cast<unsigned long long>(now), frame,
                     static_cast<unsigned long long>(now - inputAt),
                     initialHost, host, gpu, gpuVisible, gpuTop,
@@ -44725,7 +44726,7 @@ void HandleColdAttach(HWND frame, HWND requestedTab = nullptr) {
         GetWindowThreadProcessId(frame, nullptr) == GetCurrentThreadId() && !IsIconic(frame) &&
         IsWindow(target) && (target==frame || GetAncestor(target,GA_ROOT)==frame) && !OverlayForTab(target)) {
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU startup] COLD_WAKE frame=%p tab=%p background=%d thread=%lu",
+            ModLog(L"[GPU startup] COLD_WAKE frame=%p tab=%p background=%d thread=%lu",
                 frame,target,target!=ActiveExplorerTab(frame),GetCurrentThreadId());
         ScanShellWindow(frame,requestedTab ? target : nullptr);
         if(target==ActiveExplorerTab(frame)) CheckOverlaySize(frame);
@@ -44788,7 +44789,7 @@ void AttachBeforeFirstNativePaint(HWND child, Scan scan = ScanFromPaint, bool sh
     const bool attached=OverlayForTab(tab)!=nullptr;
     if (showing && !attached) RemovePropW(native,kColdAttachPaintPendingProperty);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU startup] COLD_PREPAINT frame=%p tab=%p native=%p attached=%d at=%s",
+        ModLog(L"[GPU startup] COLD_PREPAINT frame=%p tab=%p native=%p attached=%d at=%s",
             frame,tab,native,attached,showing ? L"show" : L"paint");
 }
 
@@ -44856,7 +44857,7 @@ bool QueueColdAttach(HWND frame, HWND source, HWND requestedTab = nullptr) {
         subscription->hook = SetWindowsHookExW(WH_GETMESSAGE,
             ColdAttachGetMessageHook, nullptr, thread);
         if (!subscription->hook) {
-            Wh_Log(L"[GPU startup] cannot install cold wake hook thread=%lu error=%lu",
+            ModLog(L"[GPU startup] cannot install cold wake hook thread=%lu error=%lu",
                 thread, GetLastError());
             return false;
         }
@@ -44942,7 +44943,7 @@ DWORD WINAPI ColdAttachObserverProc(LPVOID) {
         EVENT_OBJECT_REORDER, nullptr, ColdAttachWinEvent,
         GetCurrentProcessId(), 0,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
-    if (!hook) Wh_Log(L"[GPU startup] cold WinEvent subscription failed error=%lu", GetLastError());
+    if (!hook) ModLog(L"[GPU startup] cold WinEvent subscription failed error=%lu", GetLastError());
     EnumWindows(BootstrapExistingFrame, 0);
     // Back off unresolved startup work, but only actual attachment, a resolved
     // unsupported folder or HWND destruction ends the request. Slow providers
@@ -45187,7 +45188,7 @@ LRESULT CALLBACK ExplorerFrameSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             if (auto state = State(overlay)) PostShellVisibilityProbe(*state, true, true);
     if ((msg == WM_QUERYOPEN && (!result || g_perf.load(std::memory_order_relaxed))) ||
         (msg == WM_ENABLE && g_perf.load(std::memory_order_relaxed)))
-        Wh_Log(L"[GPU window] frame=%p message=0x%X result=%lld iconic=%d enabled=%d focus=%p popup=%p",
+        ModLog(L"[GPU window] frame=%p message=0x%X result=%lld iconic=%d enabled=%d focus=%p popup=%p",
             hwnd, msg, static_cast<long long>(result), IsIconic(hwnd), IsWindowEnabled(hwnd),
             GetFocus(), GetWindow(hwnd, GW_ENABLEDPOPUP));
     return result;
@@ -45262,7 +45263,7 @@ void ClearFrameShellViewHooks() {
         ReleaseSRWLockShared(&g_shellHookLock);
         if (remaining) {
             if (!reported) {
-                Wh_Log(L"[GPU lifetime] FRAME_RELEASE_WAIT frame=%p receiver=%p",frame,receiver);
+                ModLog(L"[GPU lifetime] FRAME_RELEASE_WAIT frame=%p receiver=%p",frame,receiver);
                 reported=true;
             }
             // A genuinely unresponsive live installer still owns executable
@@ -45331,7 +45332,7 @@ void ProbeNativeSelectionOnIdle(ViewState& state, ULONGLONG now) {
         (previousCount != state.nativeSelectionObservedCount ||
          (state.nativeSelectionObservedCount == 1 && state.nativeSelectionObservedPaths.size() == 1 &&
           previousSingle != state.nativeSelectionObservedPaths.front()))) {
-        Wh_Log(L"[GPU selection] AUTHORITATIVE_POLL native=%p count=%d rows=%d",
+        ModLog(L"[GPU selection] AUTHORITATIVE_POLL native=%p count=%d rows=%d",
             state.nativeHwnd, state.nativeSelectionObservedCount, state.total);
     }
 }
@@ -45353,7 +45354,7 @@ void InvalidateShellIcons(ViewState& state) {
         }
         state.shellFirstLoadLossStreak = firstLoads ? state.shellFirstLoadLossStreak + 1 : 0;
         const ULONGLONG now = GetTickCount64();
-        Wh_Log(L"[GPU Shell] invalidate-all events=%u sincePrevious=%llu ms records=%zu "
+        ModLog(L"[GPU Shell] invalidate-all events=%u sincePrevious=%llu ms records=%zu "
             L"inFlight=%zu firstLoadsCancelled=%zu unresolvedNoArtwork=%zu lossStreak=%u tab=%p",
             state.shellImageEvents, state.shellIconsInvalidatedAt ? now - state.shellIconsInvalidatedAt : 0,
             state.icons.size(), inFlight, firstLoads, unresolved, state.shellFirstLoadLossStreak,
@@ -45670,7 +45671,7 @@ void FlushShellChangeHints(ViewState& state, ULONGLONG now) {
     }
     RevalidateActiveSort(state,&items,overflow);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU Shell] reconciled icons=%d associations=%d drives=%d "
+        ModLog(L"[GPU Shell] reconciled icons=%d associations=%d drives=%d "
             L"items=%zu overflow=%d tab=%p", icons ? 1 : 0, assoc ? 1 : 0,
             drives ? 1 : 0, items.size(), overflow ? 1 : 0,
             state.activeTabHost);
@@ -45742,7 +45743,7 @@ void InitializeOverlayFeatures(ViewState& state) {
     }
     if (!IsWindow(hwnd) || State(hwnd) != &state) return;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU startup] FEATURE_STEP hwnd=%p step=%u elapsed=%llu ms after-content=%llu ms",
+        ModLog(L"[GPU startup] FEATURE_STEP hwnd=%p step=%u elapsed=%llu ms after-content=%llu ms",
             hwnd, step, GetTickCount64() - started, started - state.firstContentSubmittedAt);
     QueueFeatureInitialization(state);
 }
@@ -46007,7 +46008,9 @@ std::shared_ptr<const PresentationModel> CapturePresentationModel(ViewState& sta
         state.presentationFont=NativeHeaderFont(state); state.presentationDpi=model->dpi;
     }
     model->font=state.presentationFont;
-    model->renameEditor=state.rename.zoomHidden ? nullptr : state.rename.editor; model->renameIndex=state.rename.index; model->renameColumn=state.rename.column;
+    model->renameEditor=state.rename.zoomHidden ? nullptr : state.rename.editor;
+    model->renameIndex=state.rename.index;
+    model->renameColumn=state.rename.column;
     model->observerId=state.presentObserverId; model->observerQpc=state.presentObserverQpc;
     model->observerCommitQpc=state.observerCommitQpc;
     CaptureListModel(state,*model,true);
@@ -46029,7 +46032,7 @@ std::shared_ptr<const PresentationModel> CapturePresentationModel(ViewState& sta
         pane->clipboard=model->clipboard;
         CaptureListModel(state,*pane,false); // The strip is the model's, captured once.
         if(DiagnosticsEnabled())
-            Wh_Log(L"[GPU miller] icons capture column=%zu rows=%zu images=%zu",column,
+            ModLog(L"[GPU miller] icons capture column=%zu rows=%zu images=%zu",column,
                 pane->items ? pane->items->rows.size() : size_t(0),pane->images.size());
         model->panes.push_back(std::move(pane));
     }
@@ -46209,7 +46212,7 @@ void PublishLanePointerTracking(ViewState& state) {
     const bool was = lane.pointerTracking.exchange(state.laneTracking, std::memory_order_acq_rel);
     if (state.laneTracking && !was) PulsePresentation(state.presenter, true); // It draws at each frame.
     if (was != state.laneTracking && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU input] lane pointer tracking %s tab=%p", state.laneTracking ?
+        ModLog(L"[GPU input] lane pointer tracking %s tab=%p", state.laneTracking ?
             L"on: a navigation holds Explorer's thread" : free ? L"off: Explorer's thread caught up" :
             L"off: Explorer's thread handles the pointer", state.hwnd);
 }
@@ -46738,7 +46741,7 @@ DWORD WINAPI PresentationWorkerProc(LPVOID context) {
     const auto traceAwaiting=[&](bool enter,const wchar_t* why,const PresentationModel& control) {
         if(enter==awaitingNames) return;
         const ULONGLONG now=GetTickCount64();
-        if(DiagnosticsEnabled()) Wh_Log(L"[GPU presenter] %s reason=%s folder=%s shown=%s waited=%llu ms graphicsReady=%d device=%d standby=%d",
+        if(DiagnosticsEnabled()) ModLog(L"[GPU presenter] %s reason=%s folder=%s shown=%s waited=%llu ms graphicsReady=%d device=%d standby=%d",
             enter ? L"AWAIT_NAMES" : L"AWAIT_END",why,control.folderPath.c_str(),state.folderPath.c_str(),
             enter ? 0ull : now-awaitingNamesSince,state.graphicsReady,bool(state.d3d),state.graphicsStandby);
         if(enter) awaitingNamesSince=now;
@@ -46886,7 +46889,7 @@ DWORD WINAPI PresentationWorkerProc(LPVOID context) {
         if(tracking && g_hoverTracing.load(std::memory_order_relaxed)) {
             LARGE_INTEGER now{},frequency{}; QueryPerformanceCounter(&now); QueryPerformanceFrequency(&frequency);
             static thread_local LONGLONG lastTracked=0;
-            Wh_Log(L"[GPU hover] lane frame row=%d changed=%d painted=%d anim=%d gap=%.1f ms",state.hovered,
+            ModLog(L"[GPU hover] lane frame row=%d changed=%d painted=%d anim=%d gap=%.1f ms",state.hovered,
                 int(pointerChanged),int(repaint),int(state.hoverAnimationActive),
                 lastTracked ? double(now.QuadPart-lastTracked)*1000./double(frequency.QuadPart) : -1.);
             lastTracked=now.QuadPart;
@@ -47163,24 +47166,24 @@ void TraceTouchHitTest(ViewState& state,PCWSTR stage,POINT screen,POINT client,i
     const float docX=float(LogicalX(state,client.x))-ListStartX(state);
     const float docY=client.y-state.headerPx+state.scrollNow;
     const int group=GroupAtDocument(state,docY);
-    Wh_Log(L"[GPU touch hit] %s pointer=%u screen=(%ld,%ld) client=(%ld,%ld) mapped=%d map-error=%lu hit=%d held=%d total=%d entries=%llu thisPc=%d loaded=%d names-preview=%d",
+    ModLog(L"[GPU touch hit] %s pointer=%u screen=(%ld,%ld) client=(%ld,%ld) mapped=%d map-error=%lu hit=%d held=%d total=%d entries=%llu thisPc=%d loaded=%d names-preview=%d",
         stage,state.touch.primary,screen.x,screen.y,client.x,client.y,mapped,mapError,hit,state.touch.row,state.total,
         static_cast<unsigned long long>(state.entries.size()),state.thisPcGpu,state.loaded,state.namesPreview);
-    Wh_Log(L"[GPU touch hit] geometry window=(%ld,%ld,%ld,%ld) client-size=(%ld,%ld) viewport=(%ld,%ld,%ld,%ld) dpi=%d thread-dpi=%p mode=%u grid=%d columns=%d item-width=%.3f row=%.3f header=%.3f scroll=%.3f document=(%.3f,%.3f) group=%d groups=%llu transition=%d",
+    ModLog(L"[GPU touch hit] geometry window=(%ld,%ld,%ld,%ld) client-size=(%ld,%ld) viewport=(%ld,%ld,%ld,%ld) dpi=%d thread-dpi=%p mode=%u grid=%d columns=%d item-width=%.3f row=%.3f header=%.3f scroll=%.3f document=(%.3f,%.3f) group=%d groups=%llu transition=%d",
         window.left,window.top,window.right,window.bottom,area.right,area.bottom,viewport.left,viewport.top,viewport.right,
         viewport.bottom,ViewDpi(state),GetThreadDpiAwarenessContext(),unsigned(state.cachedNativeMode),state.gridView,
         state.itemsPerRow,state.itemWidth,double(state.rowPx),state.headerPx,state.scrollNow,docX,docY,group,
         static_cast<unsigned long long>(state.sections.size()),state.rowTransitionActive);
     if(group>=0) {
         const auto& section=state.sections[size_t(group)];
-        Wh_Log(L"[GPU touch hit] group=%d rows=[%d,%d) document=[%.3f,%.3f) heading=%.3f collapsed=%d fraction=%.3f",
+        ModLog(L"[GPU touch hit] group=%d rows=[%d,%d) document=[%.3f,%.3f) heading=%.3f collapsed=%d fraction=%.3f",
             group,section.first,section.end,section.documentTop,section.documentEnd,GroupHeadingHeight(state),section.collapsed,section.fraction);
     }
     // A bounded view of cached geometry, never Shell item/provider queries.
     for(int row=0;row<std::min(state.total,3);++row) {
         const auto visual=LayoutRowVisual(state,row,CurrentRowProgress(state));
         const auto item=LayoutItem(state,visual);
-        Wh_Log(L"[GPU touch hit] row=%d displayed=%d cell=(%.3f,%.3f,%.3f,%.3f) document-top=%.3f height=%.3f",
+        ModLog(L"[GPU touch hit] row=%d displayed=%d cell=(%.3f,%.3f,%.3f,%.3f) document-top=%.3f height=%.3f",
             row,DisplayedRow(state,row),item.cell.left,item.cell.top,item.cell.right,item.cell.bottom,
             DocumentRowTop(state,row),DisplayRowHeight(state,row));
     }
@@ -47328,12 +47331,12 @@ bool StartTouchRecognizer(ViewState& state) {
     if (SUCCEEDED(hr)) hr = SetPropertyInteractionContext(session->tapContext,INTERACTION_CONTEXT_PROPERTY_INTERACTION_UI_FEEDBACK,FALSE);
     if (SUCCEEDED(hr)) hr = RegisterOutputCallbackInteractionContext2(session->tapContext,TouchRecognizer::TapOutput,session.get());
     if (FAILED(hr)) {
-        Wh_Log(L"[GPU touch] recognizer initialization failed hr=0x%08X; restoring native input", unsigned(hr));
+        ModLog(L"[GPU touch] recognizer initialization failed hr=0x%08X; restoring native input", unsigned(hr));
         return false;
     }
     state.touchRecognizer = std::move(session);
     if (DiagnosticsEnabled())
-        Wh_Log(L"[GPU touch] pointer recognizer ready hwnd=%p owner=%lu", state.hwnd, GetCurrentThreadId());
+        ModLog(L"[GPU touch] pointer recognizer ready hwnd=%p owner=%lu", state.hwnd, GetCurrentThreadId());
     return true;
 }
 
@@ -47417,7 +47420,7 @@ void BeginTouchDrag(ViewState& state) {
         return reinterpret_cast<Convert>(fn);
     }();
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU touch drag] promotion API=%p mouse-button=0x%04X",reinterpret_cast<void*>(convert),
+        ModLog(L"[GPU touch drag] promotion API=%p mouse-button=0x%04X",reinterpret_cast<void*>(convert),
             unsigned(USHORT(GetKeyState(VK_LBUTTON))));
     // Request native mouse delivery. Success does not advance this thread's
     // queued button state: OLE must start from the resulting held mouse message.
@@ -47428,10 +47431,10 @@ void BeginTouchDrag(ViewState& state) {
     const DWORD promotionError=convert ? GetLastError() : ERROR_PROC_NOT_FOUND;
     if (State(hwnd)!=&state || state.lifetimeToken!=lifetime || state.touch.generation!=generation) return;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU touch drag] promotion result=%d error=%lu mouse-button=0x%04X",promoted,
+        ModLog(L"[GPU touch drag] promotion result=%d error=%lu mouse-button=0x%04X",promoted,
             promoted ? ERROR_SUCCESS : promotionError,unsigned(USHORT(GetKeyState(VK_LBUTTON))));
     if (!promoted) {
-        Wh_Log(L"[GPU touch] native drag promotion failed pointer=%u error=%lu",state.touch.primary,promotionError);
+        ModLog(L"[GPU touch] native drag promotion failed pointer=%u error=%lu",state.touch.primary,promotionError);
         StopTouch(state);
         return;
     }
@@ -47448,7 +47451,7 @@ void BeginPromotedTouchDrag(ViewState& state) {
     const int row = state.touch.row;
     state.touch.dragPending = false;
     TraceTouchDrag(state,L"promoted held mouse accepted",true);
-    Wh_Log(L"[GPU touch] Shell drag pointer=%u row=%d",state.touch.primary,row);
+    ModLog(L"[GPU touch] Shell drag pointer=%u row=%d",state.touch.primary,row);
     StartNativeShellDrag(state, row);
     if (State(hwnd) == expected && expected->lifetimeToken==lifetime && expected->touch.generation==generation) {
         StopTouch(*expected);
@@ -47489,7 +47492,7 @@ bool StartTouchFling(ViewState& state,TouchRecognizer& session,const MANIPULATIO
     // measured velocity/system friction, so momentum can be added at the next
     // release without scaling native deltas or coupling strength to distance.
     session.Stop();
-    if(g_perf.load(std::memory_order_relaxed)) Wh_Log(L"[GPU touch] FLING velocity=%.4f carry=%.4f combined=%.4f deceleration=%.8f horizontal=%d",
+    if(g_perf.load(std::memory_order_relaxed)) ModLog(L"[GPU touch] FLING velocity=%.4f carry=%.4f combined=%.4f deceleration=%.8f horizontal=%d",
         velocity,previous,combined,deceleration,horizontal);
     return true;
 }
@@ -47504,7 +47507,7 @@ void DrainTouchOutput(ViewState& state, const std::shared_ptr<TouchRecognizer>& 
     const auto output = session->output;
     const unsigned count = std::exchange(session->outputCount, 0);
     if (std::exchange(session->overflow, false)) {
-        Wh_Log(L"[GPU touch] recognizer output overflow; canceling contact");
+        ModLog(L"[GPU touch] recognizer output overflow; canceling contact");
         StopTouch(state); return;
     }
     for (unsigned i = 0; i < count; ++i) {
@@ -47528,7 +47531,7 @@ void DrainTouchOutput(ViewState& state, const std::shared_ptr<TouchRecognizer>& 
                     event.arguments.manipulation.delta.scale : 1.}});
         if (event.interactionId == INTERACTION_ID_HOLD) {
             if (g_perf.load(std::memory_order_relaxed)) {
-                Wh_Log(L"[GPU touch drag] HOLD flags=0x%X contacts=%u current=%u",unsigned(event.interactionFlags),
+                ModLog(L"[GPU touch drag] HOLD flags=0x%X contacts=%u current=%u",unsigned(event.interactionFlags),
                     event.contactCount,event.currentContactCount);
                 TraceTouchDrag(state,L"native HOLD",true);
             }
@@ -47801,9 +47804,9 @@ void ArmTouchHold(ViewState& state, const std::shared_ptr<TouchRecognizer>& sess
         state.touch.holdDeadline = GetTickCount64() + duration;
         SetTimer(state.hwnd, kTouchHoldTimerId, duration, nullptr);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU touch drag] hold armed pointer=%u delay=%.3f duration=%u deadline=%lld packet-qpc=%llu packet-time=%lu",
+            ModLog(L"[GPU touch drag] hold armed pointer=%u delay=%.3f duration=%u deadline=%lld packet-qpc=%llu packet-time=%lu",
                 state.touch.primary,delay,duration,state.touch.holdDeadlineQpc.QuadPart,contact.PerformanceCount,contact.dwTime);
-    } else if (g_perf.load(std::memory_order_relaxed)) Wh_Log(L"[GPU touch] hold deadline unavailable hr=0x%08X delay=%.3f",unsigned(hr),delay);
+    } else if (g_perf.load(std::memory_order_relaxed)) ModLog(L"[GPU touch] hold deadline unavailable hr=0x%08X delay=%.3f",unsigned(hr),delay);
 }
 
 void TouchHoldDeadline(ViewState& state, const POINTER_INFO* next = nullptr) {
@@ -47838,10 +47841,10 @@ void TouchHoldDeadline(ViewState& state, const POINTER_INFO* next = nullptr) {
     packet.PerformanceCount = packet.PerformanceCount ? clock.QuadPart : 0;
     const HRESULT hr = ProcessPointerFramesInteractionContext(session->context, 1, 1, &packet);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU touch drag] hold clock pointer=%u hr=0x%08X outputs=%u packet-qpc=%llu packet-time=%lu",
+        ModLog(L"[GPU touch drag] hold clock pointer=%u hr=0x%08X outputs=%u packet-qpc=%llu packet-time=%lu",
             state.touch.primary,unsigned(hr),session->outputCount,packet.PerformanceCount,packet.dwTime);
     if (SUCCEEDED(hr)) DrainTouchOutput(state, session);
-    else { Wh_Log(L"[GPU touch] hold clock failed hr=0x%08X",unsigned(hr)); StopTouch(state); }
+    else { ModLog(L"[GPU touch] hold clock failed hr=0x%08X",unsigned(hr)); StopTouch(state); }
 }
 
 void AdvanceTouchInertia(ViewState& state) {
@@ -47872,7 +47875,7 @@ void AdvanceTouchInertia(ViewState& state) {
     auto session = state.touchRecognizer;
     const HRESULT hr = ProcessInertiaInteractionContext(session->context);
     if (SUCCEEDED(hr)) DrainTouchOutput(state, session);
-    else { Wh_Log(L"[GPU touch] inertia failed hr=0x%08X",unsigned(hr)); StopTouch(state); }
+    else { ModLog(L"[GPU touch] inertia failed hr=0x%08X",unsigned(hr)); StopTouch(state); }
 }
 
 // Touch jitter: a resting or rolling finger reports a few pixels of wobble,
@@ -48088,7 +48091,7 @@ void FeedTouchFrames(ViewState& state, const std::shared_ptr<TouchRecognizer>& s
             StopScrollAnimation(state); state.horizontalAnimating = false;
             state.columnMenuPending = false;
             ApplyManipulationStatus(state, 1);
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU touch] DOWN hwnd=%p pointer=%u device=%p control=%d row=%d contacts=%u history=%u",
+            if (DiagnosticsEnabled()) ModLog(L"[GPU touch] DOWN hwnd=%p pointer=%u device=%p control=%d row=%d contacts=%u history=%u",
                 hwnd,first.pointerId,first.sourceDevice,state.touch.control,state.touch.row,pointers,entries);
             TraceTouchDrag(state,L"physical DOWN");
         }
@@ -48194,7 +48197,7 @@ void FeedTouchFrames(ViewState& state, const std::shared_ptr<TouchRecognizer>& s
         } else {
             const HRESULT hr = session->Process(pointers, frame);
             if (FAILED(hr)) {
-                Wh_Log(L"[GPU touch] native packet rejected hr=0x%08X pointer=%u frame=%u",unsigned(hr),first.pointerId,first.frameId);
+                ModLog(L"[GPU touch] native packet rejected hr=0x%08X pointer=%u frame=%u",unsigned(hr),first.pointerId,first.frameId);
                 StopTouch(state); SetActive(hwnd,false); return;
             }
             DrainTouchOutput(state, session);
@@ -48230,7 +48233,7 @@ bool HandleTouchPointer(ViewState& state, UINT message, WPARAM wParam) {
     }
     if (!GetPointerType(id, &type)) {
         if (known || IsTouchMouseInput()) {
-            Wh_Log(L"[GPU touch] pointer type unavailable id=%u error=%lu",id,GetLastError());
+            ModLog(L"[GPU touch] pointer type unavailable id=%u error=%lu",id,GetLastError());
             StopTouch(state); SetActive(state.hwnd,false); return true;
         }
         return false;
@@ -48257,7 +48260,7 @@ bool HandleTouchPointer(ViewState& state, UINT message, WPARAM wParam) {
     UINT32 entries = 0, pointers = 0;
     const bool queried = GetPointerFrameInfoHistory(id, &entries, &pointers, nullptr) != FALSE;
     if ((!queried && GetLastError() != ERROR_INSUFFICIENT_BUFFER) || !entries || !pointers) {
-        Wh_Log(L"[GPU touch] frame query failed pointer=%u error=%lu",id,GetLastError());
+        ModLog(L"[GPU touch] frame query failed pointer=%u error=%lu",id,GetLastError());
         StopTouch(state); SetActive(state.hwnd,false); return true;
     }
     // Bound catch-up work while retaining the newest complete frames. USER
@@ -48268,7 +48271,7 @@ bool HandleTouchPointer(ViewState& state, UINT message, WPARAM wParam) {
     session->packets.resize(size_t(capacity) * pointers);
     entries = capacity;
     if (!GetPointerFrameInfoHistory(id, &entries, &pointers, session->packets.data())) {
-        Wh_Log(L"[GPU touch] frame read failed pointer=%u error=%lu",id,GetLastError());
+        ModLog(L"[GPU touch] frame read failed pointer=%u error=%lu",id,GetLastError());
         StopTouch(state); SetActive(state.hwnd,false); return true;
     }
     entries = std::min(entries, capacity);
@@ -48284,7 +48287,7 @@ void AcceptExpectedEdit(ViewState& s) {
     // Explorer's latest request supersedes an earlier item still waiting
     // for its row (it can wait indefinitely); there is one rename field.
     if (!s.pendingCreatedItemPath.empty() && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] CREATED_SUPERSEDED after %llu ms, never renamed: %s",
+        ModLog(L"[GPU rename] CREATED_SUPERSEDED after %llu ms, never renamed: %s",
             GetTickCount64() - s.pendingCreatedItemAt, s.pendingCreatedItemPath.c_str());
     s.pendingCreatedItemPath = std::exchange(s.expectedEditPath, std::wstring());
     s.pendingCreatedItemAt = GetTickCount64();
@@ -48294,7 +48297,7 @@ void AcceptExpectedEdit(ViewState& s) {
     s.pendingCreatedItemRefreshAt = 0;
     s.pendingCreatedItemRefreshAttempts = 0;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] EDIT_EXPECTED_MATCH item=%s", s.pendingCreatedItemPath.c_str());
+        ModLog(L"[GPU rename] EDIT_EXPECTED_MATCH item=%s", s.pendingCreatedItemPath.c_str());
     TryStartCreatedItemRename(s);
     if (!s.pendingCreatedItemPath.empty()) SetTimer(s.hwnd, kTimerId, 50, nullptr);
 }
@@ -48313,7 +48316,7 @@ void ActivateMillerColumn(ViewState& state, int column) {
     if (column < 0 || size_t(column) >= m.columns.size()) return;
     const int from = m.focus;
     if (from == column) return;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] activate %d -> %d (columns=%zu)", from, column, m.columns.size());
+    if (DiagnosticsEnabled()) ModLog(L"[GPU miller] activate %d -> %d (columns=%zu)", from, column, m.columns.size());
     if (from >= 0 && size_t(from) < m.columns.size()) {
         ColumnBinding left(state, size_t(from), true);
         if (left.Active() && state.selectedFlags.Count(0, state.selectedFlags.size())) {
@@ -48478,7 +48481,7 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
     else if (key) {
         const bool modified = (GetKeyState(VK_CONTROL) & 0x8000) || (GetKeyState(VK_MENU) & 0x8000) ||
             (GetKeyState(VK_SHIFT) & 0x8000);
-        if (DiagnosticsEnabled() && msg == WM_KEYDOWN) Wh_Log(L"[GPU miller] keydown 0x%X focus=%d columns=%zu", unsigned(wParam), m.focus, m.columns.size());
+        if (DiagnosticsEnabled() && msg == WM_KEYDOWN) ModLog(L"[GPU miller] keydown 0x%X focus=%d columns=%zu", unsigned(wParam), m.focus, m.columns.size());
         if (msg == WM_KEYDOWN && (wParam == VK_LEFT || wParam == VK_RIGHT) && !modified && !s->rename.editor)
             { MillerArrow(*s, (wParam == VK_RIGHT) != s->rtlLayout); return 0; }
         column = m.focus;
@@ -48535,7 +48538,7 @@ LRESULT CALLBACK OverlayProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         m.clickColumn = -1;
         if (click) MillerSelectionChanged(*s, size_t(column));
     } else if (selectionChanged && key) {
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU miller] key 0x%llX column=%d focus=%d opens", static_cast<unsigned long long>(wParam), column, m.focus);
+        if (DiagnosticsEnabled()) ModLog(L"[GPU miller] key 0x%llX column=%d focus=%d opens", static_cast<unsigned long long>(wParam), column, m.focus);
         MillerSelectionChanged(*s, size_t(column));
     }
     return result;
@@ -48625,7 +48628,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
         const bool touch = (mouse || msg == WM_CONTEXTMENU) && IsTouchMouseInput();
         if (mouse && s->touch.dragPromoted && s->touch.dragPending) {
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU touch drag] promoted mouse message=0x%X keys=0x%llX touch=%d button=0x%04X",
+                ModLog(L"[GPU touch drag] promoted mouse message=0x%X keys=0x%llX touch=%d button=0x%04X",
                     msg,static_cast<unsigned long long>(wParam),touch,unsigned(USHORT(GetKeyState(VK_LBUTTON))));
             if (touch && (msg==WM_LBUTTONDOWN || msg==WM_MOUSEMOVE) && (wParam & MK_LBUTTON)) {
                 BeginPromotedTouchDrag(*s);
@@ -48741,7 +48744,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
     // Refresh does not depend on row indices or a complete snapshot. Route it
     // before the preview input gate, including when a previous refresh is slow.
     if (s && msg == WM_KEYDOWN && wParam == VK_F5 && s->optimisticStartedAt && g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU refresh] F5 left to Explorer: a quick-open is pending (%llu ms)",
+        ModLog(L"[GPU refresh] F5 left to Explorer: a quick-open is pending (%llu ms)",
             GetTickCount64() - s->optimisticStartedAt);
     if (s && msg == WM_KEYDOWN && !s->optimisticStartedAt &&
         !(GetKeyState(VK_MENU) & 0x8000) &&
@@ -48894,7 +48897,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     (edited.size() == length || edited[length] == L'\\' || removed[length - 1] == L'\\');
                 if (affected) {
                     if (g_perf.load(std::memory_order_relaxed))
-                        Wh_Log(L"[GPU rename] edited item removed event=0x%08X path=%s",
+                        ModLog(L"[GPU rename] edited item removed event=0x%08X path=%s",
                             event, edited.c_str());
                     CloseRenameEditor(*s, true);
                 }
@@ -48914,7 +48917,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     (renamedIdentity && ILIsParent(folder, renamedIdentity.get(), TRUE)));
                 if (((event & (SHCNE_UPDATEDIR | SHCNE_UPDATEITEM)) && self) || child) {
                     if (g_perf.load(std::memory_order_relaxed))
-                        Wh_Log(L"[GPU tree] Shell change in expanded namespace folder event=0x%08X: %s", event, node.path.c_str());
+                        ModLog(L"[GPU tree] Shell change in expanded namespace folder event=0x%08X: %s", event, node.path.c_str());
                     RequestInlineTreeNode(*s, node);
                 }
             }
@@ -48926,7 +48929,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 (renamedIdentity && ILIsParent(root, renamedIdentity.get(), TRUE)));
             if ((structural && childHint) || ((event & SHCNE_UPDATEDIR) && rootHint)) {
                 if (g_perf.load(std::memory_order_relaxed) && !s->watchedChangePending)
-                    Wh_Log(L"[GPU names] HINT event=0x%08X verify=%d tab=%p",
+                    ModLog(L"[GPU names] HINT event=0x%08X verify=%d tab=%p",
                         event, !structural, s->activeTabHost);
                 ObserveDirectoryWatch(*s, GetTickCount64(), true, !structural);
             }
@@ -48946,7 +48949,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     ShellPathFromIDList(renamedIdentity.get(), storage->value, ARRAYSIZE(storage->value), GPFIDL_DEFAULT))
                     renamed = storage->value;
                 if (DiagnosticsEnabled())
-                    Wh_Log(L"[GPU miller ns] namespace root change event=0x%08X path=%s renamed=%s root=%s",
+                    ModLog(L"[GPU miller ns] namespace root change event=0x%08X path=%s renamed=%s root=%s",
                         event, changed.c_str(), renamed.c_str(), s->folderPath.c_str());
                 if (!changed.empty())
                     NoteInlineTreeChange(*s, changed, renamed,
@@ -48968,7 +48971,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             auto* node = !created.empty() && s->inlineTreeFolder == s->folderPath
                 ? FindInlineTreeNode(*s, created) : nullptr;
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU tree] Shell folder refresh event=0x%08X expanded=%d: %s",
+                ModLog(L"[GPU tree] Shell folder refresh event=0x%08X expanded=%d: %s",
                     event, node != nullptr, created.c_str());
             if (node) RequestInlineTreeNode(*s, *node);
         }
@@ -49172,7 +49175,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 s->nativeSelectionDirty=true; s->nativeSelectionSignalView=s->nativeHwnd;
             }
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU selection] Ctrl+A native=%d displayed=%d",
+                ModLog(L"[GPU selection] Ctrl+A native=%d displayed=%d",
                     actual, s->total);
         }
         return 0;
@@ -49238,7 +49241,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 // for a second selection event from the external application.
                 if (s->visible) s->nativeSelectionDirty = true;
             } else if (g_perf.load(std::memory_order_relaxed)) {
-                Wh_Log(L"[GPU selection] EXTERNAL_IMPORT tab=%p native=%p rows=%d selected=%d pending=%d",
+                ModLog(L"[GPU selection] EXTERNAL_IMPORT tab=%p native=%p rows=%d selected=%d pending=%d",
                     s->activeTabHost, s->nativeHwnd, s->total, s->selected,
                     s->nativeSelectionImportPending ? 1 : 0);
             }
@@ -49373,7 +49376,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             // reduced selection and decides again.
             if (prepared->reduced && !keys.empty()) {
                 if (DiagnosticsEnabled())
-                    Wh_Log(L"[GPU selection] %zu queued key(s) dropped: items left the selection before they ran (%zu remain)",
+                    ModLog(L"[GPU selection] %zu queued key(s) dropped: items left the selection before they ran (%zu remain)",
                         keys.size(), prepared->entries.size());
                 keys.clear();
             }
@@ -49405,7 +49408,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                         if (BeginEarlyOpen(*live, live->selected)) break;
                     }
                     const HRESULT hr = InvokeNativeFileKey(*live,native.Get(),key);
-                    if (FAILED(hr)) Wh_Log(L"[GPU selection] deferred %s command failed hr=0x%08X",
+                    if (FAILED(hr)) ModLog(L"[GPU selection] deferred %s command failed hr=0x%08X",
                         key.newTab ? L"new-tab" : L"native",static_cast<unsigned>(hr));
                 }
                 ViewState* live = IsWindow(hwnd) ? State(hwnd) : nullptr;
@@ -49502,7 +49505,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 if (command && IsWindow(hwnd) && State(hwnd)==s && g_perf.load(std::memory_order_relaxed)) {
                     wchar_t name[64]{};
                     const HWND focus=GetFocus(); GetClassNameW(focus,name,ARRAYSIZE(name));
-                    Wh_Log(L"[GPU focus] VIEW_COMMIT control=%p focus=%p class=%s native=%p mode=%u token=%llu",
+                    ModLog(L"[GPU focus] VIEW_COMMIT control=%p focus=%p class=%s native=%p mode=%u token=%llu",
                         s->viewControlFocusReturn,focus,name,s->nativeHwnd,s->layoutNativeMode,s->token);
                 }
             }
@@ -49562,7 +49565,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 // while the view-mode event had no subscription.
                 if (State(hwnd) == s) ReconcileNativeViewMode(*s);
             } else if (g_perf.load(std::memory_order_relaxed) && wParam == s->token && (tabResume || frameResume)) {
-                Wh_Log(L"[GPU refresh] return refresh skipped: visible=%d scope=%d details=%d quickOpen=%d minimized=%d owns=%d shellView=%d",
+                ModLog(L"[GPU refresh] return refresh skipped: visible=%d scope=%d details=%d quickOpen=%d minimized=%d owns=%d shellView=%d",
                     s->visible, s->inScope, s->detailsViewActive, s->optimisticStartedAt != 0, PresentationMinimized(*s),
                     TabOwnsActiveView(*s), !s->pendingShellView || s->pendingShellView == s->nativeHwnd);
             }
@@ -49580,7 +49583,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 const ULONGLONG tick = GetTickCount64();
                 const HWND current = ActiveExplorerTab(s->frameHwnd);
                 if (trace)
-                    Wh_Log(L"[GPU tabs] WATCH_WAKE_RUN tick=%llu frame=%p requested-tab=%p current-tab=%p gpu=%p queued=%llu ms",
+                    ModLog(L"[GPU tabs] WATCH_WAKE_RUN tick=%llu frame=%p requested-tab=%p current-tab=%p gpu=%p queued=%llu ms",
                         static_cast<unsigned long long>(tick), s->frameHwnd,
                         s->activeTabHost, current, hwnd,
                         lParam && tick >= static_cast<ULONGLONG>(lParam) ?
@@ -49591,7 +49594,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
             SynchronizeTabSurfaces(s->frameHwnd, true);
             if (wParam == 2 && trace)
-                Wh_Log(L"[GPU tabs] WATCH_WAKE_DONE tick=%llu frame=%p tab=%p gpu=%p visible=%d top=%d",
+                ModLog(L"[GPU tabs] WATCH_WAKE_DONE tick=%llu frame=%p tab=%p gpu=%p visible=%d top=%d",
                     static_cast<unsigned long long>(GetTickCount64()),
                     s->frameHwnd, s->activeTabHost, hwnd,
                     IsWindowVisible(hwnd) != FALSE,
@@ -49645,7 +49648,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 s->lastManipulationActivity = GetTickCount64();
                 if (!s->manipulationLoggedContact) {
                     s->manipulationLoggedContact = true;
-                    Wh_Log(L"[GPU overlay] DirectManipulation first touchpad contact: hwnd=%p", hwnd);
+                    ModLog(L"[GPU overlay] DirectManipulation first touchpad contact: hwnd=%p", hwnd);
                 }
                 RegisterAnimationWindow(hwnd);
                 return 0;
@@ -49992,7 +49995,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     (static_cast<unsigned long long>(lParam)&0x7fffffff)/1000.,s->scrollNow,s->scrollTarget}});
             if (wParam && g_frameTimeLogging.load(std::memory_order_relaxed)) {
                 const auto wait=GetTickCount64()-static_cast<ULONGLONG>(wParam);
-                if (wait >= 25) Wh_Log(L"[GPU stall] FRAME_QUEUE tab=%p wait=%llu ms",s->activeTabHost,wait);
+                if (wait >= 25) ModLog(L"[GPU stall] FRAME_QUEUE tab=%p wait=%llu ms",s->activeTabHost,wait);
             }
             if (IsIconic(s->frameHwnd)) {
                 s->framePaintPending = false;
@@ -50030,14 +50033,14 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     tick - s->tabSwitchProbeLastFrameAt : 0;
                 s->tabSwitchProbeLastFrameAt = tick;
                 if (frameGap >= 100 && g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU tabs] PROBE_FRAME_GAP tick=%llu frame=%p gpu=%p gap=%llu ms since-input=%llu ms",
+                    ModLog(L"[GPU tabs] PROBE_FRAME_GAP tick=%llu frame=%p gpu=%p gap=%llu ms since-input=%llu ms",
                         static_cast<unsigned long long>(tick), s->frameHwnd,
                         hwnd, static_cast<unsigned long long>(frameGap),
                         static_cast<unsigned long long>(tick - s->tabSwitchProbeStartedAt));
                 const HWND selectedTab = ActiveExplorerTab(s->frameHwnd);
                 if (selectedTab != s->tabSwitchProbeOriginalHost) {
                     if (g_perf.load(std::memory_order_relaxed))
-                        Wh_Log(L"[GPU tabs] PROBE_SWITCH tick=%llu frame=%p from=%p to=%p input-to-identity=%llu ms gpu=%p",
+                        ModLog(L"[GPU tabs] PROBE_SWITCH tick=%llu frame=%p from=%p to=%p input-to-identity=%llu ms gpu=%p",
                             static_cast<unsigned long long>(tick), s->frameHwnd,
                             s->tabSwitchProbeOriginalHost, selectedTab,
                             static_cast<unsigned long long>(tick - s->tabSwitchProbeStartedAt),
@@ -50046,7 +50049,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                     SynchronizeTabSurfaces(s->frameHwnd, true);
                 } else if (tick >= s->tabSwitchProbeUntil) {
                     if (g_perf.load(std::memory_order_relaxed))
-                        Wh_Log(L"[GPU tabs] PROBE_TIMEOUT tick=%llu frame=%p host=%p elapsed=%llu ms gpu=%p",
+                        ModLog(L"[GPU tabs] PROBE_TIMEOUT tick=%llu frame=%p host=%p elapsed=%llu ms gpu=%p",
                             static_cast<unsigned long long>(tick), s->frameHwnd,
                             selectedTab,
                             static_cast<unsigned long long>(tick - s->tabSwitchProbeStartedAt),
@@ -50055,7 +50058,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 } else if (g_perf.load(std::memory_order_relaxed) &&
                            tick - s->tabSwitchProbeLastLog >= kTabSwitchProbeLogIntervalMs) {
                     s->tabSwitchProbeLastLog = tick;
-                    Wh_Log(L"[GPU tabs] PROBE_WAIT tick=%llu frame=%p host=%p elapsed=%llu ms gpu-visible=%d native-suppressed=%zu cached-rows=%d",
+                    ModLog(L"[GPU tabs] PROBE_WAIT tick=%llu frame=%p host=%p elapsed=%llu ms gpu-visible=%d native-suppressed=%zu cached-rows=%d",
                         static_cast<unsigned long long>(tick), s->frameHwnd,
                         selectedTab,
                         static_cast<unsigned long long>(tick - s->tabSwitchProbeStartedAt),
@@ -50272,7 +50275,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             s->tabActivationPendingAt) {
             const ULONGLONG elapsed = GetTickCount64() - s->tabActivationPendingAt;
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU tabs] FIRST_PAINT tick=%llu tab=%p gpu=%p since-activation=%llu ms rows=%d loaded=%d native=%p folder=%s",
+                ModLog(L"[GPU tabs] FIRST_PAINT tick=%llu tab=%p gpu=%p since-activation=%llu ms rows=%d loaded=%d native=%p folder=%s",
                     static_cast<unsigned long long>(GetTickCount64()),
                     s->activeTabHost, hwnd, static_cast<unsigned long long>(elapsed),
                     s->total, s->loaded, s->nativeHwnd, s->folderPath.c_str());
@@ -50282,7 +50285,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             s->total > 0) {
             if (g_perf.load(std::memory_order_relaxed)) {
                 const ULONGLONG now = GetTickCount64();
-                Wh_Log(L"[GPU overlay] first populated GPU paint: since-preview=%llu ms since-click=%llu ms shell-confirmed=%d shell-to-paint=%lld ms rows=%d complete=%d folder=%s",
+                ModLog(L"[GPU overlay] first populated GPU paint: since-preview=%llu ms since-click=%llu ms shell-confirmed=%d shell-to-paint=%lld ms rows=%d complete=%d folder=%s",
                     static_cast<unsigned long long>(now - s->pendingNavigationPaint),
                     static_cast<unsigned long long>(s->navigationStartedAt &&
                         s->navigationStartedAt <= now ? now - s->navigationStartedAt : 0),
@@ -50361,7 +50364,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 const float travel = -static_cast<float>(delta) / static_cast<float>(WHEEL_DELTA) * WheelTravel(*s, lines);
                 const float target = std::clamp(s->scrollTarget + travel, 0.f, MaxScrollPx(*s));
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU scroll] wheel delta=%d from=%.1f to=%.1f view=%d row=%.1f", int(delta), s->scrollTarget, target, ViewHeight(*s), double(s->rowPx));
+                    ModLog(L"[GPU scroll] wheel delta=%d from=%.1f to=%.1f view=%d row=%.1f", int(delta), s->scrollTarget, target, ViewHeight(*s), double(s->rowPx));
                 MoveScroll(*s, target);
                 QueueVisibleDataFrame(*s);
                 Redraw(*s);
@@ -50725,7 +50728,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 // during WM_MOUSEMOVE or the animation-frame worker.
                 if (g_perf.load(std::memory_order_relaxed) &&
                     s->total > kMaxNativeIndexFallbackItems)
-                    Wh_Log(L"[GPU marquee] COMMIT_BEGIN rows=%d desired=%zu", s->total,
+                    ModLog(L"[GPU marquee] COMMIT_BEGIN rows=%d desired=%zu", s->total,
                         s->selectedFlags.Count(0,s->selectedFlags.size()));
                 s->marqueeFading = true;
                 s->marqueeEndTick = GetTickCount64() + kUiTransitionDurationMs;
@@ -50749,7 +50752,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 const ULONGLONG syncStarted = GetTickCount64();
                 const bool synced = SyncNativeSelection(*s);
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU marquee] release accepted=%d pending=%d elapsed=%llu ms rows=%d",
+                    ModLog(L"[GPU marquee] release accepted=%d pending=%d elapsed=%llu ms rows=%d",
                         synced ? 1 : 0, s->pendingNativeSelection ? 1 : 0,
                         static_cast<unsigned long long>(GetTickCount64() - syncStarted), s->total);
             }
@@ -51106,13 +51109,13 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             // in the model. Before that the surface can still show the
             // previous folder, and every point of an unloaded model is empty.
             if (up && (!s->loaded || s->namesPreview)) {
-                if (DiagnosticsEnabled()) Wh_Log(L"[GPU navigation] DOUBLE_CLICK_UP_IGNORED folder=%s token=%llu x=%d y=%d total=%d loaded=%d preview=%d",
+                if (DiagnosticsEnabled()) ModLog(L"[GPU navigation] DOUBLE_CLICK_UP_IGNORED folder=%s token=%llu x=%d y=%d total=%d loaded=%d preview=%d",
                     s->folderPath.c_str(),static_cast<unsigned long long>(s->token),x,y,s->total,s->loaded,s->namesPreview);
                 ResetMouseClickSequence(*s);
                 return 0;
             }
             if (up) {
-                if (DiagnosticsEnabled()) Wh_Log(L"[GPU navigation] DOUBLE_CLICK_UP folder=%s token=%llu x=%d y=%d row=%d total=%d loaded=%d "
+                if (DiagnosticsEnabled()) ModLog(L"[GPU navigation] DOUBLE_CLICK_UP folder=%s token=%llu x=%d y=%d row=%d total=%d loaded=%d "
                     L"pending=%d sortPending=%d sinceFirstClick=%llu ms messageAge=%lu ms folderEpoch=%llu",
                     s->folderPath.c_str(),static_cast<unsigned long long>(s->token),x,y,row,s->total,s->loaded,
                     s->directoryPending,s->nativeSortPending,GetTickCount64()-s->mouseClickTick,
@@ -51217,7 +51220,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             const bool background = OnScrollbar(*s, x, y) || OnHorizontalBar(*s, x, y) ||
                 !InsideListX(*s, x);
             const int row = background ? -1 : RowFromPoint(*s, y, x);
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] request screen=(%d,%d) list=(%d,%d) column=%d bound=%d row=%d background=%d detached=%d modernInline=%d",
+            if (DiagnosticsEnabled()) ModLog(L"[GPU menu] request screen=(%d,%d) list=(%d,%d) column=%d bound=%d row=%d background=%d detached=%d modernInline=%d",
                     screen.x, screen.y, x, y, int(ListColumn(*s)), int(s->boundPane != nullptr), row, int(background),
                     int(row >= 0 && InlineSelectionDetached(*s)), int(g_inlineNativeMenu.load(std::memory_order_relaxed)));
             // A previous WinUI menu can still own its InputSiteWindow when
@@ -51233,7 +51236,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
             }
             if (!background && s->columnsView && y < ColumnHeaderHeight(*s))
                 ExplorerColumnMenu(*s, screen);
-            else if (row >= 0) { if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] item menu row=%d", row); ContextMenu(*s, row, screen); }
+            else if (row >= 0) { if (DiagnosticsEnabled()) ModLog(L"[GPU menu] item menu row=%d", row); ContextMenu(*s, row, screen); }
             else if (background || y >= s->headerPx) {
                 ClearSelectionForFolderMenu(*s);
                 BackgroundContextMenu(*s, screen);
@@ -51459,7 +51462,7 @@ LRESULT CALLBACK OverlayListProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPar
                 // Switched when the selected items' identities arrive
                 // (ReceiveInlineIdentities), so they are revealed natively.
                 s->inlineSelectionCache.nativeToggle = true;
-                if (DiagnosticsEnabled()) Wh_Log(L"[GPU tree] switch to the native view waits for the selection's identities");
+                if (DiagnosticsEnabled()) ModLog(L"[GPU tree] switch to the native view waits for the selection's identities");
                 return 0;
             }
             if (!reveal) { s->nativeRevealFolder.reset(); s->nativeRevealItems.clear(); }
@@ -51625,7 +51628,7 @@ void RetireOverlayState(ViewState* state) {
     state->deferredDisposeNext=t_retiredViews;
     t_retiredViews=state;
     if (g_perf.load(std::memory_order_relaxed) && t_callbackDepth>1)
-        Wh_Log(L"[GPU lifetime] STATE_RETIRED hwnd=%p depth=%u",state->hwnd,t_callbackDepth);
+        ModLog(L"[GPU lifetime] STATE_RETIRED hwnd=%p depth=%u",state->hwnd,t_callbackDepth);
 }
 
 void LeaveCallbackScope() {
@@ -51759,7 +51762,7 @@ void PresentCachedTabSurface(ViewState& state) {
         !TabOwnsActiveView(state) || !IsWindow(state.nativeHwnd) ||
         !IsWindow(state.hwnd)) {
         if (trace)
-            Wh_Log(L"[GPU tabs] SKIP_ACTIVATE tick=%llu tab=%p gpu=%p enabled=%d scope=%d owns=%d native-valid=%d gpu-valid=%d",
+            ModLog(L"[GPU tabs] SKIP_ACTIVATE tick=%llu tab=%p gpu=%p enabled=%d scope=%d owns=%d native-valid=%d gpu-valid=%d",
                 static_cast<unsigned long long>(started), state.activeTabHost,
                 state.hwnd, state.visible, state.inScope,
                 TabOwnsActiveView(state), IsWindow(state.nativeHwnd),
@@ -51789,7 +51792,7 @@ void PresentCachedTabSurface(ViewState& state) {
         !state.detailsViewActive ||
         (state.pendingShellView && state.pendingShellView != state.nativeHwnd)) {
         if (trace)
-            Wh_Log(L"[GPU tabs] DEFER_ACTIVATE tick=%llu tab=%p gpu=%p details=%d thisPC=%d loaded=%d pending-view=%p native=%p rows=%d",
+            ModLog(L"[GPU tabs] DEFER_ACTIVATE tick=%llu tab=%p gpu=%p details=%d thisPC=%d loaded=%d pending-view=%p native=%p rows=%d",
                 static_cast<unsigned long long>(started), state.activeTabHost,
                 state.hwnd, state.detailsViewActive, state.thisPcGpu,
                 state.loaded, state.pendingShellView, state.nativeHwnd, state.total);
@@ -51811,7 +51814,7 @@ void PresentCachedTabSurface(ViewState& state) {
     QueueResumeRefresh(state);
     QueueFeatureInitialization(state);
     if (trace)
-        Wh_Log(L"[GPU tabs] PRESENT tick=%llu tab=%p gpu=%p native=%p was-visible=%d now-visible=%d loaded=%d rows=%d position=%llu ms show=%llu ms top=%llu ms total=%llu ms folder=%s",
+        ModLog(L"[GPU tabs] PRESENT tick=%llu tab=%p gpu=%p native=%p was-visible=%d now-visible=%d loaded=%d rows=%d position=%llu ms show=%llu ms top=%llu ms total=%llu ms folder=%s",
             static_cast<unsigned long long>(started), state.activeTabHost, state.hwnd,
             state.nativeHwnd, previouslyVisible, PresentationVisible(state),
             state.loaded, state.total,
@@ -51835,7 +51838,7 @@ void TraceTabHostSnapshot(HWND frame, const wchar_t* source) {
             onlyVisible = tab;
         }
     }
-    Wh_Log(L"[GPU tabs] HOSTS tick=%llu via=%s frame=%p selected=%p first=%p sole-visible=%p hosts=%d visible=%d ambiguous=%d",
+    ModLog(L"[GPU tabs] HOSTS tick=%llu via=%s frame=%p selected=%p first=%p sole-visible=%p hosts=%d visible=%d ambiguous=%d",
         static_cast<unsigned long long>(GetTickCount64()), source,
         frame, ActiveExplorerTab(frame), first,
         visibleCount == 1 ? onlyVisible : nullptr,
@@ -51861,7 +51864,7 @@ void SynchronizeTabSurfaces(HWND frame, bool activate) {
                 const ULONGLONG startHide = GetTickCount64();
                 SetPresentationVisibility(hwnd, false);
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU tabs] HIDE tick=%llu tab=%p gpu=%p active=%p hide=%llu ms pending-first-paint=%d rows=%d folder=%s",
+                    ModLog(L"[GPU tabs] HIDE tick=%llu tab=%p gpu=%p active=%p hide=%llu ms pending-first-paint=%d rows=%d folder=%s",
                         static_cast<unsigned long long>(startHide),
                         state->activeTabHost, hwnd, active,
                         static_cast<unsigned long long>(GetTickCount64() - startHide),
@@ -51904,7 +51907,7 @@ void ArmTabSwitchProbe(HWND frame, const wchar_t* reason) {
     state->tabSwitchProbeOriginalHost = state->activeTabHost;
     RegisterAnimationWindow(state->hwnd);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU tabs] PROBE_ARM tick=%llu frame=%p host=%p gpu=%p reason=%s rows=%d",
+        ModLog(L"[GPU tabs] PROBE_ARM tick=%llu frame=%p host=%p gpu=%p reason=%s rows=%d",
             static_cast<unsigned long long>(tick), frame,
             state->activeTabHost, state->hwnd, reason, state->total);
 }
@@ -52149,7 +52152,7 @@ void CALLBACK ShellViewEvent(HWINEVENTHOOK sourceHook, DWORD event, HWND changed
                 if (g_perf.load(std::memory_order_relaxed)) {
                     const wchar_t* kind = event == EVENT_OBJECT_SHOW ? L"SHOW" :
                         event == EVENT_OBJECT_HIDE ? L"HIDE" : L"REORDER";
-                    Wh_Log(L"[GPU tabs] TAB_HOST_EVENT tick=%llu event=%s tab=%p frame=%p visible=%d",
+                    ModLog(L"[GPU tabs] TAB_HOST_EVENT tick=%llu event=%s tab=%p frame=%p visible=%d",
                         static_cast<unsigned long long>(GetTickCount64()),
                         kind, changed, frame, IsWindowVisible(changed));
                     TraceTabHostSnapshot(frame, L"WinEvent tab host");
@@ -52484,7 +52487,7 @@ void BeginOptimisticNavigation(ViewState& state, const std::wstring& path,
     state.pendingNavigationPaint = state.optimisticStartedAt;
     state.shellViewConfirmedAt = 0;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU overlay] optimistic folder display queued: %s cached=%d",
+        ModLog(L"[GPU overlay] optimistic folder display queued: %s cached=%d",
                path.c_str(), state.loaded ? 1 : 0);
     // Cached rows are already in RAM. Submit their first frame now, before
     // native Explorer has even finished asynchronously creating the view.
@@ -52577,7 +52580,7 @@ void MaybeDisplayEarlyDestination(HWND overlay, const std::wstring& destination,
     ScheduleNavigationProbe(*state);
     BeginOptimisticNavigation(*state, destination, destinationIdentity);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU overlay] early cached navigation via %s: %s (%llu ms)",
+        ModLog(L"[GPU overlay] early cached navigation via %s: %s (%llu ms)",
             reason, destination.c_str(),
             static_cast<unsigned long long>(GetTickCount64() - started));
 }
@@ -52824,7 +52827,7 @@ public:
             enumerationQueued_->store(true, std::memory_order_release);
         if ((id == DISPID_VIEWMODECHANGED || id == DISPID_ICONSIZECHANGED) && !g_unloading.load(std::memory_order_relaxed) && IsWindow(overlay_)) {
             if (g_perf.load(std::memory_order_relaxed) || g_pipelineTracing.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU view event] id=%ld native=%p token=%llu thread=%lu",id,native_,epoch_,GetCurrentThreadId());
+                ModLog(L"[GPU view event] id=%ld native=%p token=%llu thread=%lu",id,native_,epoch_,GetCurrentThreadId());
             PostMessageW(overlay_, kMsgShellViewModeEvent, reinterpret_cast<WPARAM>(native_),
                 static_cast<LPARAM>(epoch_));
         }
@@ -52872,11 +52875,11 @@ bool AttachShellSelectionEvents(ViewState& state, IDispatch* browser) {
     // still missing keeps the retry armed (RetryShellSubscriptions).
     const auto settled=[&](const wchar_t* unbound) {
         if(current()) { state.selectionEventBindAttempts=0; state.selectionEventBindNext=0; }
-        if(unbound && DiagnosticsEnabled()) Wh_Log(L"[GPU view events] not subscribed: %s folder=%s",unbound,state.folderPath.c_str());
+        if(unbound && DiagnosticsEnabled()) ModLog(L"[GPU view events] not subscribed: %s folder=%s",unbound,state.folderPath.c_str());
         return true;
     };
     const auto later=[&](const wchar_t* why,HRESULT hr) {
-        if(DiagnosticsEnabled()) Wh_Log(L"[GPU view events] retry: %s hr=0x%08X attempt=%u folder=%s",why,static_cast<unsigned>(hr),
+        if(DiagnosticsEnabled()) ModLog(L"[GPU view events] retry: %s hr=0x%08X attempt=%u folder=%s",why,static_cast<unsigned>(hr),
             state.selectionEventBindAttempts,state.folderPath.c_str());
         return false;
     };
@@ -52953,7 +52956,7 @@ bool AttachShellSelectionEvents(ViewState& state, IDispatch* browser) {
     state.selectionEventNativeView = state.nativeHwnd;
     state.selectionEventEpoch = token;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU selection] ShellFolderView events subscribed native=%p token=%llu source=%s",
+        ModLog(L"[GPU selection] ShellFolderView events subscribed native=%p token=%llu source=%s",
             state.nativeHwnd,token,nativeSource ? L"native-view" : L"verified-browser");
     QueueNativeSelectionHint(state); // Read any selection existing before Advise.
     return settled(nullptr);
@@ -52982,7 +52985,7 @@ void AttachShellAutomationEvents(ViewState& state, IDispatch* browser) {
     if (FAILED(sourceResult) || !container) {
         state.navigationEventProbed=sourceResult==E_NOINTERFACE;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU overlay] Shell automation events not supported by browser (no connection container)");
+            ModLog(L"[GPU overlay] Shell automation events not supported by browser (no connection container)");
         return;
     }
     ComPtr<IConnectionPoint> point;
@@ -52991,7 +52994,7 @@ void AttachShellAutomationEvents(ViewState& state, IDispatch* browser) {
     if (FAILED(pointResult) || !point) {
         state.navigationEventProbed=pointResult==CONNECT_E_NOCONNECTION || pointResult==E_NOINTERFACE;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU overlay] Shell automation navigation events unavailable; native view fallback remains");
+            ModLog(L"[GPU overlay] Shell automation navigation events unavailable; native view fallback remains");
         return;
     }
     ComPtr<IDispatch> sink;
@@ -53006,7 +53009,7 @@ void AttachShellAutomationEvents(ViewState& state, IDispatch* browser) {
     state.navigationEventCookie = cookie;
     state.navigationEventProbed = true;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU overlay] Shell automation navigation events connected");
+        ModLog(L"[GPU overlay] Shell automation navigation events connected");
 }
 
 // IExplorerBrowser::Advise is a second public notification source. It is
@@ -53163,7 +53166,7 @@ void DeactivateOutsideScope(ViewState& state) {
     CancelNativeSelectionRestore(state);
     state.emptyNative = false;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU overlay] native fallback: unsupported Shell view, restoring %zu clipped host(s)",
+        ModLog(L"[GPU overlay] native fallback: unsupported Shell view, restoring %zu clipped host(s)",
                state.suppressedNativeHosts.size());
     RestoreNativeContent(state);
     SetPresentationVisibility(state.hwnd, false);
@@ -53195,7 +53198,7 @@ bool ReconcileEmptySnapshot(ViewState& state) {
         return state.directoryPending;
     }
     if (!state.emptySnapshotWitnessed) return false;
-    Wh_Log(L"[GPU overlay] native fallback: Explorer lists %d item(s) where the GPU snapshot is empty: %s",
+    ModLog(L"[GPU overlay] native fallback: Explorer lists %d item(s) where the GPU snapshot is empty: %s",
         count, state.folderPath.c_str());
     state.nativeFallbackFolder = state.folderPath;
     DeactivateOutsideScope(state);
@@ -53570,7 +53573,7 @@ void InitializeFrameShellEvents(ViewState& state) {
         candidatePresentationMessages=SetWindowsHookExW(WH_CALLWNDPROC,NativeSurfaceMessages,nullptr,
             GetWindowThreadProcessId(state.frameHwnd,nullptr));
         if(!candidatePresentationMessages)
-            Wh_Log(L"[GPU host] owner input observation unavailable error=%lu",GetLastError());
+            ModLog(L"[GPU host] owner input observation unavailable error=%lu",GetLastError());
     }
     if (!sharedHook) {
         DWORD ownerThread = GetWindowThreadProcessId(state.frameHwnd, nullptr);
@@ -53712,7 +53715,7 @@ void PrepareInitialOverlay(ViewState& state) {
     Redraw(state);
     if (PresentationVisible(state)) UpdateWindow(state.hwnd);
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU startup] CORE_READY tab=%p hwnd=%p core=%llu ms graphics=%llu ms rows=%d complete=%d",
+        ModLog(L"[GPU startup] CORE_READY tab=%p hwnd=%p core=%llu ms graphics=%llu ms rows=%d complete=%d",
             state.activeTabHost, state.hwnd, afterGraphics - state.startupStartedAt,
             afterGraphics - beforeGraphics, state.total, state.loaded);
 }
@@ -53960,7 +53963,7 @@ void AttachView(HWND native, ComPtr<IFolderView2>& view,
                     SortForecast::Learn(SortForecast::FolderType(s->directoryFolderIdentity.get()), s->sort, s->grouping);
                 ++(hit ? s->sortPredictionHits : s->sortPredictionMisses);
                 if (g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU sort] PREDICTION %s source=%s folder=%s", hit ? L"hit" : L"miss",
+                    ModLog(L"[GPU sort] PREDICTION %s source=%s folder=%s", hit ? L"hit" : L"miss",
                         SortForecast::Name(prediction), path.c_str());
             }
             s->directoryFolderIdentity.reset();
@@ -53975,7 +53978,7 @@ void AttachView(HWND native, ComPtr<IFolderView2>& view,
                 PostMessageW(overlay,kMsgLastFolderSelection,0,0);
             }
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU overlay] optimistic display confirmed: native ready after %llu ms (%s)",
+                ModLog(L"[GPU overlay] optimistic display confirmed: native ready after %llu ms (%s)",
                     static_cast<unsigned long long>(optimisticElapsed), path.c_str());
         } else if (ReplacesFolderInPlace(*s, folder.Get(), path, changedPath && !changedView && !wasOutside &&
                        !optimistic && oldTabHost == newTabHost)) {
@@ -54040,7 +54043,7 @@ void AttachView(HWND native, ComPtr<IFolderView2>& view,
             SetTimer(overlay, kTimerId, 250, nullptr);
         }
         if (changedView || changedPath || wasOutside) {
-            Wh_Log(L"[GPU overlay] rebound tab-owned surface %p to %s (native=%p)",
+            ModLog(L"[GPU overlay] rebound tab-owned surface %p to %s (native=%p)",
                    overlay, path.c_str(), native);
             auto& timeline = s->openTimeline;
             if (timeline.input && !timeline.rebind && (timeline.destination == path)) {
@@ -54062,7 +54065,7 @@ void AttachView(HWND native, ComPtr<IFolderView2>& view,
             QueueNativeSelectionHint(*s);
         }
         if ((changedView || changedPath || wasOutside) && g_perf.load())
-            Wh_Log(L"[GPU overlay] rebind STA total=%llu ms Shell navigation scans=%u",
+            ModLog(L"[GPU overlay] rebind STA total=%llu ms Shell navigation scans=%u",
                 static_cast<unsigned long long>(GetTickCount64() - rebindBegin),
                 scansDuringRebind);
         return;
@@ -54146,7 +54149,7 @@ void ScanShellWindow(HWND explorerFrame, HWND requestedTab, HWND expectedNative,
         ~ScanTimer() {
             const ULONGLONG ms = GetTickCount64() - start;
             if (ms >= 25 && g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU overlay] slow Shell view scan=%llu ms",
+                ModLog(L"[GPU overlay] slow Shell view scan=%llu ms",
                     static_cast<unsigned long long>(ms));
         }
     } scanTimer;
@@ -54158,7 +54161,7 @@ void ScanShellWindow(HWND explorerFrame, HWND requestedTab, HWND expectedNative,
             const ULONGLONG now = GetTickCount64();
             const ULONGLONG ms = now - previous;
             if (ms >= 25 && g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU tabs] SCAN_STEP tick=%llu frame=%p stage=%s elapsed=%llu ms",
+                ModLog(L"[GPU tabs] SCAN_STEP tick=%llu frame=%p stage=%s elapsed=%llu ms",
                     static_cast<unsigned long long>(now), frame, operation,
                     static_cast<unsigned long long>(ms));
             previous = now;
@@ -54466,7 +54469,7 @@ HWND OverlayKeyboardTarget(const MSG& msg, bool frameOnly = false) {
             !TabOwnsActiveView(*state))
             return nullptr;
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU selection] FRAME_KEY frame=%p gpu=%p key=0x%X index=%d restored=%d vacant=%d",
+            ModLog(L"[GPU selection] FRAME_KEY frame=%p gpu=%p key=0x%X index=%d restored=%d vacant=%d",
                 msg.hwnd, overlay, static_cast<UINT>(msg.wParam), state->selected,
                 state->restoredKeyboardRow, state->vacantKeyboardRow);
     }
@@ -54551,7 +54554,7 @@ bool RouteSelectionMenuCommand(IContextMenu* menu, LPCMINVOKECOMMANDINFO info, H
                 reinterpret_cast<LPSTR>(named), ARRAYSIZE(named)))) verb = named;
     }
     if (verb.empty()) {
-        Wh_Log(L"[GPU tree] Explorer command without a verb on a selection with children; left to Explorer");
+        ModLog(L"[GPU tree] Explorer command without a verb on a selection with children; left to Explorer");
         return false;
     }
     // Item commands only. The folder's background verbs (paste, new, view
@@ -54561,11 +54564,11 @@ bool RouteSelectionMenuCommand(IContextMenu* menu, LPCMINVOKECOMMANDINFO info, H
         L"Windows.ModernShare", L"link"};
     if (std::none_of(std::begin(kItemVerbs), std::end(kItemVerbs),
             [&](const wchar_t* known) { return !_wcsicmp(known, verb.c_str()); })) {
-        Wh_Log(L"[GPU tree] Explorer command '%s' on a selection with children left to Explorer", verb.c_str());
+        ModLog(L"[GPU tree] Explorer command '%s' on a selection with children left to Explorer", verb.c_str());
         return false;
     }
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU tree] routed Explorer command '%s' to the whole selection", verb.c_str());
+        ModLog(L"[GPU tree] routed Explorer command '%s' to the whole selection", verb.c_str());
     if (const std::string named(verb.begin(), verb.end()); !ShownSelectionAgrees(*state, named.c_str())) {
         result = E_ABORT;
         return true;
@@ -54683,11 +54686,11 @@ ComPtr<IShellItemArray> InlineSelectionItemArray(ViewState& state) {
             lastState = &state; lastRevision = revision;
             DWORD count = 0;
             if (array) array->GetCount(&count);
-            Wh_Log(L"[GPU selection] handed to Explorer: %lu items (selected rows %zu)", count, ids.size());
+            ModLog(L"[GPU selection] handed to Explorer: %lu items (selected rows %zu)", count, ids.size());
             for (DWORD i = 0; i < count; ++i) {
                 ComPtr<IShellItem> item; PWSTR name = nullptr;
                 if (SUCCEEDED(array->GetItemAt(i, &item)) && SUCCEEDED(item->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &name))) {
-                    Wh_Log(L"[GPU selection]   %lu: %s", i + 1, name);
+                    ModLog(L"[GPU selection]   %lu: %s", i + 1, name);
                     CoTaskMemFree(name);
                 }
             }
@@ -54850,7 +54853,7 @@ bool BridgeInlineRename(IUnknown* view, UINT flags, void* caller, PCUITEMID_CHIL
         if (!selected) return false;
     }
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] Explorer asked the view to rename (flags=0x%X); the mod's rename starts instead", flags);
+        ModLog(L"[GPU rename] Explorer asked the view to rename (flags=0x%X); the mod's rename starts instead", flags);
     // The request is this folder's: a navigation before delivery cancels it.
     // An unqueued request is not accepted: Explorer then handles it itself.
     return PostMessageW(state->hwnd, kMsgInlineSelectionRename, WPARAM(state->lifetimeToken), LPARAM(state->token)) != FALSE;
@@ -54941,7 +54944,7 @@ void NoteMissingSymbol(HMODULE module, const wchar_t* name) {
     wchar_t path[MAX_PATH]{};
     GetModuleFileNameW(module, path, ARRAYSIZE(path));
     std::wstring entry = std::wstring(PathFindFileNameW(path)) + L"!" + name;
-    Wh_Log(L"[GPU hooks] symbol not found: %s", entry.c_str());
+    ModLog(L"[GPU hooks] symbol not found: %s", entry.c_str());
     std::lock_guard lock(g_missingSymbolsMutex);
     g_missingSymbols.push_back(std::move(entry));
 }
@@ -55056,7 +55059,7 @@ HRESULT DefViewGetItemsHook(void* self, UINT svgio, int option, REFIID riid, voi
             const HRESULT hr = InlineSelectionViewObject(*state, riid, out);
             if (InlineSelectionAnswers(riid)) {
                 if (FAILED(hr) && g_perf.load(std::memory_order_relaxed))
-                    Wh_Log(L"[GPU menu] the selection's items were unavailable (hr=0x%08X); the request is refused",
+                    ModLog(L"[GPU menu] the selection's items were unavailable (hr=0x%08X); the request is refused",
                         static_cast<unsigned>(hr));
                 return hr;
             }
@@ -55100,7 +55103,7 @@ void InstallInlineNativeMenu() {
     g_inlineNativeMenu.store(found && g_defViewBackgroundMenuOriginal && g_defViewSelectionMenu && g_defViewGetItemsOriginal,
         std::memory_order_release);
     if (!g_inlineNativeMenu.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU menu] Explorer's item menu for expanded folders is unavailable on this Windows build "
+        ModLog(L"[GPU menu] Explorer's item menu for expanded folders is unavailable on this Windows build "
                L"(background=%d selection=%d items=%d); the classic menu is used",
             g_defViewBackgroundMenuOriginal != nullptr, g_defViewSelectionMenu != nullptr, g_defViewGetItemsOriginal != nullptr);
 }
@@ -55197,7 +55200,7 @@ public:
         for (int i = before, count = GetMenuItemCount(menu); i >= 0 && i < count; ++i)
             if (HMENU sub = GetSubMenu(menu, i)) addedMenus_.push_back(sub);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU new] combined menu filled: flags=0x%X first=%u explorer=%u new=%u newPopups=%zu items=%d",
+            ModLog(L"[GPU new] combined menu filled: flags=0x%X first=%u explorer=%u new=%u newPopups=%zu items=%d",
                 flags, first, split_, addedCount_, addedMenus_.size(), GetMenuItemCount(menu));
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, split_ + addedCount_);
     }
@@ -55206,7 +55209,7 @@ public:
         if (IS_INTRESOURCE(info->lpVerb)) {
             const UINT id = LOWORD(reinterpret_cast<UINT_PTR>(info->lpVerb));
             if (g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU new] combined menu command id=%u explorer=%u new=%u -> %s", id, split_, addedCount_,
+                ModLog(L"[GPU new] combined menu command id=%u explorer=%u new=%u -> %s", id, split_, addedCount_,
                     id < split_ || !addedCount_ ? L"Explorer's menu" : L"New menu");
             if (id < split_ || !addedCount_) return inner_->InvokeCommand(info);
             CMINVOKECOMMANDINFOEX copy{};
@@ -55217,7 +55220,7 @@ public:
         }
         const HRESULT hr = inner_->InvokeCommand(info);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU new] combined menu verb command hr=0x%08X%s", unsigned(hr),
+            ModLog(L"[GPU new] combined menu verb command hr=0x%08X%s", unsigned(hr),
                 FAILED(hr) && addedCount_ ? L"; New menu tried" : L"");
         return FAILED(hr) && addedCount_ ? added_->InvokeCommand(info) : hr;
     }
@@ -55320,7 +55323,7 @@ HRESULT DefViewPopupHook(void* self, IUnknown* menu, UINT flags, POINT point, in
         const OwnedPidl folder = menu ? ItemMenuFolder(self, menu) : OwnedPidl{};
         auto storage = std::make_unique<ShellPathStorage>();
         if (folder) ShellPathFromIDList(folder.get(), storage->value, ARRAYSIZE(storage->value), GPFIDL_DEFAULT);
-        Wh_Log(L"[GPU new] menu popup mode=%d flags=0x%X windowsMenu=%d addsNew=%d folder=%s", mode, flags,
+        ModLog(L"[GPU new] menu popup mode=%d flags=0x%X windowsMenu=%d addsNew=%d folder=%s", mode, flags,
             int(CalledFromWindowsMenu()), int(folder != nullptr), storage->value);
     }
     if (menu && !g_unloading.load(std::memory_order_relaxed))
@@ -55359,7 +55362,7 @@ void NoteViewEditRequest(void* defView, PCIDLIST_ABSOLUTE item) {
     state->expectedEditToken = state->token;
     const bool listed = GpuRowForNativePath(*state, state->expectedEditPath) >= 0;
     if (g_perf.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU rename] EDIT_EXPECTED item=%s listed=%d", state->expectedEditPath.c_str(), listed);
+        ModLog(L"[GPU rename] EDIT_EXPECTED item=%s listed=%d", state->expectedEditPath.c_str(), listed);
     // Already listed (New reports the item before asking): rename it now.
     if (listed ||
         GetFileAttributesW(LongPathForm(state->expectedEditPath).c_str()) != INVALID_FILE_ATTRIBUTES)
@@ -55378,7 +55381,7 @@ void InstallViewEditRequest() {
             &g_defViewSelectAndEditOriginal, DefViewSelectAndEditHook},
     };
     if (!HookSymbolsReported(shell32, hooks, ARRAYSIZE(hooks)) || !g_defViewSelectAndEditOriginal)
-        Wh_Log(L"[GPU rename] Explorer's rename request for new items is unavailable on this Windows build");
+        ModLog(L"[GPU rename] Explorer's rename request for new items is unavailable on this Windows build");
 }
 void InstallFolderNewMenu(void* initialize) {
     HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
@@ -55392,7 +55395,7 @@ void InstallFolderNewMenu(void* initialize) {
     // Resolved first and hooked only together: New shown without the target
     // rule would create beside the folder.
     if (!HookSymbolsReported(shell32, hooks, ARRAYSIZE(hooks)) || !g_defViewPopupOriginal || !g_newItemInvokeOriginal) {
-        Wh_Log(L"[GPU new] New in folders' menus is unavailable on this Windows build (popup=%d invoke=%d)",
+        ModLog(L"[GPU new] New in folders' menus is unavailable on this Windows build (popup=%d invoke=%d)",
             g_defViewPopupOriginal != nullptr, g_newItemInvokeOriginal != nullptr);
         return;
     }
@@ -55402,7 +55405,7 @@ void InstallFolderNewMenu(void* initialize) {
             &g_newMenuInitializeOriginal) ||
         !WindhawkUtils::SetFunctionHook(reinterpret_cast<NewItemInvoke_t>(invoke), NewItemInvokeHook, &g_newItemInvokeOriginal) ||
         !WindhawkUtils::SetFunctionHook(reinterpret_cast<DefViewPopup_t>(popup), DefViewPopupHook, &g_defViewPopupOriginal))
-        Wh_Log(L"[GPU new] New in folders' menus could not be installed");
+        ModLog(L"[GPU new] New in folders' menus could not be installed");
 }
 
 // ---- A Miller column's empty-space menu: Explorer's own ----
@@ -55517,7 +55520,7 @@ void EndColumnMenu(const wchar_t* why = L"cleanup") {
     // The record the menu published for other threads ends with it.
     if (t_columnMenu.owner && t_columnMenu.folder) ForgetMillerNewRecord(t_columnMenu.folder);
     if (t_columnMenu.owner && DiagnosticsEnabled())
-        Wh_Log(L"[GPU menu] column menu cleared (%s) shown=%d repost=%d: %s", why, int(t_columnMenu.shown),
+        ModLog(L"[GPU menu] column menu cleared (%s) shown=%d repost=%d: %s", why, int(t_columnMenu.shown),
             int(t_columnMenu.repost), t_columnMenu.scope.c_str());
     t_columnMenu = {};
 }
@@ -55557,7 +55560,7 @@ void ColumnMenuClassicRequest() {
     if ((window && IsWindowVisible(window)) || !CalledFromWindowsMenu()) return;
     // Built as the column's menu: background object, popup, then its command.
     t_columnMenu.classic = t_columnMenu.repost = true;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] classic menu of the column menu (Show more options): %s", t_columnMenu.scope.c_str());
+    if (DiagnosticsEnabled()) ModLog(L"[GPU menu] classic menu of the column menu (Show more options): %s", t_columnMenu.scope.c_str());
 }
 bool ColumnClassicPending() { return t_columnMenu.classic; }
 void EndColumnClassicRequest() {
@@ -55566,7 +55569,7 @@ void EndColumnClassicRequest() {
 void NoteColumnMenuWindow(ViewState& state, HWND popup) {
     if (!popup || t_columnMenu.window || !t_columnMenu.shown || ColumnMenuOwner() != &state) return;
     t_columnMenu.window = popup;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] column menu window=%p: %s", popup, t_columnMenu.scope.c_str());
+    if (DiagnosticsEnabled()) ModLog(L"[GPU menu] column menu window=%p: %s", popup, t_columnMenu.scope.c_str());
 }
 bool ColumnMenuOpenFor(ViewState& state) {
     if (ColumnMenuOwner() != &state || !t_columnMenu.folder) return false;
@@ -55606,7 +55609,7 @@ HRESULT ColumnMenuViewFolder(IFolderView* view, REFIID riid, void** out) {
             StringFromGUID2(riid, iid, ARRAYSIZE(iid));
             const HWND popup = t_columnMenu.window;
             if (popup) { GetClassNameW(popup, cls, ARRAYSIZE(cls)); GetWindowTextW(popup, title, ARRAYSIZE(title)); }
-            Wh_Log(L"[GPU menu] column folder given for %s build=%d invoke=%d repost=%d shown=%d window=%p class=%s title=%s: %s",
+            ModLog(L"[GPU menu] column folder given for %s build=%d invoke=%d repost=%d shown=%d window=%p class=%s title=%s: %s",
                 iid, t_columnMenuBuild, t_columnMenuInvoke, int(t_columnMenu.repost), int(t_columnMenu.shown),
                 popup, cls, title, scope.c_str());
         }
@@ -55618,7 +55621,7 @@ HRESULT ColumnMenuViewFolder(IFolderView* view, REFIID riid, void** out) {
     if (DiagnosticsEnabled()) {
         wchar_t iid[64]{};
         StringFromGUID2(riid, iid, ARRAYSIZE(iid));
-        Wh_Log(L"[GPU menu] column folder has no %s (hr=0x%08X): %s", iid, unsigned(hr), scope.c_str());
+        ModLog(L"[GPU menu] column folder has no %s (hr=0x%08X): %s", iid, unsigned(hr), scope.c_str());
     }
     return FAILED(hr) ? hr : E_NOINTERFACE;
 }
@@ -55750,7 +55753,7 @@ SharedPidl MillerNewFolderFor(PCIDLIST_ABSOLUTE folder, const wchar_t* caller, b
         if (working && SUCCEEDED(SHGetNameFromIDList(working.get(), SIGDN_DESKTOPABSOLUTEPARSING, &b)) && b)
             wcsncpy_s(passed, b, _TRUNCATE);
         CoTaskMemFree(a); CoTaskMemFree(b);
-        Wh_Log(L"[GPU menu] New %s: given=%s source=%s focus=%zu passed=%s", caller, given, source, focus, passed);
+        ModLog(L"[GPU menu] New %s: given=%s source=%s focus=%zu passed=%s", caller, given, source, focus, passed);
     }
     return working;
 }
@@ -55848,7 +55851,7 @@ HRESULT ColumnFolderPart(REFIID riid, void** out) {
     if (!state) return E_FAIL;
     const HRESULT hr = FolderBackgroundObject(t_columnMenu.folder.get(), state->frameHwnd, riid, out);
     if (FAILED(hr) && DiagnosticsEnabled())
-        Wh_Log(L"[GPU menu] column background object unavailable (hr=0x%08X): %s", unsigned(hr), t_columnMenu.scope.c_str());
+        ModLog(L"[GPU menu] column background object unavailable (hr=0x%08X): %s", unsigned(hr), t_columnMenu.scope.c_str());
     return hr;
 }
 template <size_t I>
@@ -55882,7 +55885,7 @@ HRESULT ColumnMenuBackgroundObject(IShellView* view, REFIID riid, void** out, Vi
         t_columnFolderPartWanted = t_columnFolderPartGiven = false;
         if (given) return hr;
         if (SUCCEEDED(hr) && *out) { static_cast<IUnknown*>(*out)->Release(); *out = nullptr; }
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] the view's folder part was not reached; the column's folder menu alone");
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] the view's folder part was not reached; the column's folder menu alone");
     }
     return ColumnFolderPart(riid, out);
 }
@@ -56001,7 +56004,7 @@ bool OpenColumnNativeMenu(ViewState& state, POINT screen, bool keyboard) {
     if (const auto* node = FindInlineTreeScope(state, menu.scope)) menu.grouping = node->grouping;
     menu.screen = screen;
     menu.keyboard = keyboard;
-    if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] column menu (Explorer's) column=%d", int(ListColumn(state)));
+    if (DiagnosticsEnabled()) ModLog(L"[GPU menu] column menu (Explorer's) column=%d", int(ListColumn(state)));
     ColumnBinding native(state, 0, true); // Explorer's request is column 0's view's.
     EndColumnMenu(L"new column menu");
     t_columnMenu = std::move(menu);
@@ -56013,7 +56016,7 @@ bool OpenColumnNativeMenu(ViewState& state, POINT screen, bool keyboard) {
     if (!sent) { EndColumnMenu(L"request refused"); return false; }
     if (g_invokeMenuPresenterOriginal && ColumnMenuOwner() && !t_columnMenu.shown) {
         t_columnMenu.repost = true;
-        if (DiagnosticsEnabled()) Wh_Log(L"[GPU menu] column menu deferred by Explorer; its next request is this menu");
+        if (DiagnosticsEnabled()) ModLog(L"[GPU menu] column menu deferred by Explorer; its next request is this menu");
     }
     return true;
 }
@@ -56023,7 +56026,7 @@ void InstallColumnNativeMenu() {
     // background-object hook and the menu's presenter hook.
     if (!shell32 || !g_inlineNativeMenu.load(std::memory_order_acquire) || !g_viewGetItemObjectOriginal ||
         !g_defViewPopupOriginal) {
-        Wh_Log(L"[GPU menu] Explorer's menu for Miller columns is unavailable; the classic menu is used");
+        ModLog(L"[GPU menu] Explorer's menu for Miller columns is unavailable; the classic menu is used");
         return;
     }
     // The view's (shell32) and its settings' (shell32 or windows.storage,
@@ -56067,12 +56070,12 @@ void InstallColumnNativeMenu() {
         g_defViewApplyArrangeByOriginal && g_defViewSetGroupByOriginal && g_defViewInvokeMenuOriginal,
         std::memory_order_release);
     if (!g_columnNativeMenu.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU menu] missing: sort=%d group=%d apply=%d setGroup=%d invoke=%d",
+        ModLog(L"[GPU menu] missing: sort=%d group=%d apply=%d setGroup=%d invoke=%d",
             g_viewSettingsGetSortOriginal != nullptr, g_viewSettingsGetGroupByOriginal != nullptr,
             g_defViewApplyArrangeByOriginal != nullptr, g_defViewSetGroupByOriginal != nullptr,
             g_defViewInvokeMenuOriginal != nullptr);
     if (!g_columnNativeMenu.load(std::memory_order_relaxed))
-        Wh_Log(L"[GPU menu] Explorer's menu for Miller columns is unavailable on this Windows build; the classic menu is used");
+        ModLog(L"[GPU menu] Explorer's menu for Miller columns is unavailable on this Windows build; the classic menu is used");
 }
 
 // ---- The status bar's item count for a Miller column ----
@@ -56100,7 +56103,7 @@ void InstallStatusViewCount() {
             &g_statusViewItemsOriginal, StatusViewItemsHook},
     };
     if (!HookSymbolsReported(shell32, hooks, ARRAYSIZE(hooks)) || !g_statusViewItemsOriginal)
-        Wh_Log(L"[GPU miller] the status bar's item count for columns is unavailable on this Windows build");
+        ModLog(L"[GPU miller] the status bar's item count for columns is unavailable on this Windows build");
 }
 
 // Native-owned shortcuts remain native. Frame/GPU shortcuts use the active
@@ -56169,7 +56172,7 @@ void PasteIntoListedFolder(ViewState& state, int column, DWORD modifiers) {
     ViewState::DeferredSelectionKey key;
     key.key = 'V'; key.modifiers = modifiers;
     const HRESULT hr = InvokeNativeFileKey(state, native.Get(), key);
-    if (FAILED(hr)) Wh_Log(L"[GPU selection] waiting Paste failed hr=0x%08X", static_cast<unsigned>(hr));
+    if (FAILED(hr)) ModLog(L"[GPU selection] waiting Paste failed hr=0x%08X", static_cast<unsigned>(hr));
 }
 bool HandleNativeFileKey(const MSG& msg, ViewState* owner) {
     if (g_unloading.load(std::memory_order_relaxed)) return false;
@@ -56200,7 +56203,7 @@ bool HandleNativeFileKey(const MSG& msg, ViewState* owner) {
             command.paste = true; command.column = RequestColumn(state);
             if (GetKeyState(VK_CONTROL)&0x8000) command.modifiers |= CMIC_MASK_CONTROL_DOWN;
             if (GetKeyState(VK_SHIFT)&0x8000) command.modifiers |= CMIC_MASK_SHIFT_DOWN;
-            if (DiagnosticsEnabled()) Wh_Log(L"[GPU tree] Paste waits for %zu earlier command(s)", state.inlineSelectionCache.commands.size()-1);
+            if (DiagnosticsEnabled()) ModLog(L"[GPU tree] Paste waits for %zu earlier command(s)", state.inlineSelectionCache.commands.size()-1);
         };
         if (paste && !direct && !state.boundPane && !pasteWaits) return false;
         // Inline children are outside the native selection: Delete, Copy and
@@ -56221,7 +56224,7 @@ bool HandleNativeFileKey(const MSG& msg, ViewState* owner) {
             const bool control=(GetKeyState(VK_CONTROL)&0x8000)!=0, shift=(GetKeyState(VK_SHIFT)&0x8000)!=0;
             const char* verb = msg.wParam==VK_DELETE ? "delete" : msg.wParam=='C' ? (shift ? "copyaspath" : "copy") : "cut";
             if (unconfirmed && DiagnosticsEnabled())
-                Wh_Log(L"[GPU selection] %S on the shown items: Explorer's selection is unconfirmed (lagging=%d)",
+                ModLog(L"[GPU selection] %S on the shown items: Explorer's selection is unconfirmed (lagging=%d)",
                     verb, int(state.nativeSelectionLagging));
             if (!unconfirmed && !ShownSelectionAgrees(state, verb)) return true;
             InvokeInlineSelectionCommand(state, verb,
@@ -56270,7 +56273,7 @@ bool HandleNativeFileKey(const MSG& msg, ViewState* owner) {
             if (BeginEarlyOpen(*live, live->selected)) return true;
         }
         const HRESULT hr=InvokeNativeFileKey(*live,native.Get(),key);
-        if (FAILED(hr)) Wh_Log(L"[GPU selection] file shortcut failed key=0x%X hr=0x%08X",static_cast<unsigned>(key.key),static_cast<unsigned>(hr));
+        if (FAILED(hr)) ModLog(L"[GPU selection] file shortcut failed key=0x%X hr=0x%08X",static_cast<unsigned>(key.key),static_cast<unsigned>(hr));
         return true;
     };
     if (owner) return handle(*owner,true);
@@ -56637,7 +56640,7 @@ LRESULT WINAPI DispatchHook(const MSG* msg) {
                     throttle.lastInputTarget = msg->hwnd;
                     // Includes Explorer content clicks; only a matching later
                     // DISPATCH_SWITCH establishes that it was a tab activation.
-                    Wh_Log(L"[GPU tabs] INPUT_CANDIDATE tick=%llu frame=%p target=%p message=0x%X selected-before=%p",
+                    ModLog(L"[GPU tabs] INPUT_CANDIDATE tick=%llu frame=%p target=%p message=0x%X selected-before=%p",
                         static_cast<unsigned long long>(tick), frame, msg->hwnd,
                         msg->message, ActiveExplorerTab(frame));
                 }
@@ -56727,7 +56730,7 @@ LRESULT WINAPI DispatchHook(const MSG* msg) {
     const ULONGLONG nativeDispatchStart = timeNativeDispatch ? GetTickCount64() : 0;
     const ULONGLONG beforeNative = traceTab ? GetTickCount64() : 0;
     if (traceTab && beforeNative - hookStart >= 30)
-        Wh_Log(L"[GPU tabs] SLOW_PRE_DISPATCH tick=%llu target=%p message=0x%X elapsed=%llu ms",
+        ModLog(L"[GPU tabs] SLOW_PRE_DISPATCH tick=%llu target=%p message=0x%X elapsed=%llu ms",
             static_cast<unsigned long long>(beforeNative), msg->hwnd, msg->message,
             static_cast<unsigned long long>(beforeNative - hookStart));
     LRESULT result = 0;
@@ -56757,7 +56760,7 @@ LRESULT WINAPI DispatchHook(const MSG* msg) {
     if (timeNativeDispatch) {
         const ULONGLONG nativeDispatchMs = GetTickCount64() - nativeDispatchStart;
         if (nativeDispatchMs >= 40)
-            Wh_Log(L"[GPU tabs] SLOW_NATIVE_DISPATCH tick=%llu target=%p message=0x%X elapsed=%llu ms",
+            ModLog(L"[GPU tabs] SLOW_NATIVE_DISPATCH tick=%llu target=%p message=0x%X elapsed=%llu ms",
                 static_cast<unsigned long long>(GetTickCount64()),
                 msg->hwnd, msg->message,
                 static_cast<unsigned long long>(nativeDispatchMs));
@@ -56882,7 +56885,7 @@ LRESULT WINAPI DispatchHook(const MSG* msg) {
                 now >= throttle.lastInputTick &&
                 now - throttle.lastInputTick < 1500 ?
                 static_cast<long long>(now - throttle.lastInputTick) : -1LL;
-            Wh_Log(L"[GPU tabs] DISPATCH_SWITCH tick=%llu frame=%p from=%p to=%p message=0x%X target=%p input-to-detect=%lld ms input-message=0x%X input-target=%p",
+            ModLog(L"[GPU tabs] DISPATCH_SWITCH tick=%llu frame=%p from=%p to=%p message=0x%X target=%p input-to-detect=%lld ms input-message=0x%X input-target=%p",
                 static_cast<unsigned long long>(now), frame,
                 previousTab, selectedTab, msg->message, msg->hwnd,
                 sinceInput, throttle.lastInputMessage, throttle.lastInputTarget);
@@ -56991,7 +56994,7 @@ LRESULT WINAPI DispatchHook(const MSG* msg) {
     if (traceTab) {
         const ULONGLONG elapsed = GetTickCount64() - afterNative;
         if (elapsed >= 30)
-            Wh_Log(L"[GPU tabs] SLOW_POST_DISPATCH tick=%llu frame=%p target=%p message=0x%X elapsed=%llu ms switched=%d",
+            ModLog(L"[GPU tabs] SLOW_POST_DISPATCH tick=%llu frame=%p target=%p message=0x%X elapsed=%llu ms switched=%d",
                 static_cast<unsigned long long>(GetTickCount64()), frame, msg->hwnd,
                 msg->message, static_cast<unsigned long long>(elapsed), tabSwitched);
     }
@@ -57028,7 +57031,7 @@ void RemoveAllOverlays() {
             if (SendMessageTimeoutW(hwnd, kMsgDispose, 0, 0,
                     SMTO_ABORTIFHUNG | SMTO_BLOCK, 400, &result)) break;
             if (!reported) {
-                Wh_Log(L"[GPU overlay] unload waiting for owner-thread cleanup hwnd=%p", hwnd);
+                ModLog(L"[GPU overlay] unload waiting for owner-thread cleanup hwnd=%p", hwnd);
                 reported = true;
             }
             // Returning while a host subclass still points into this DLL is
@@ -57522,7 +57525,7 @@ void RefreshViewToggleForFrame(HWND frame, bool deferred, bool invalidateGeometr
             }
             if(repaint) InvalidateRect(state->viewToggle, nullptr, FALSE);
             if(g_perf.load(std::memory_order_relaxed))
-                Wh_Log(L"[GPU status] layout source=%s root=%p neighbor=%p x=%d y=%d w=%d h=%d gap=%d pending=%d",
+                ModLog(L"[GPU status] layout source=%s root=%p neighbor=%p x=%d y=%d w=%d h=%d gap=%d pending=%d",
                     fromNative ? (state->viewToggleGeometry.accessible ? L"accessibility" : L"HWND") : L"fallback",
                     state->viewToggleGeometry.providerHost,state->viewToggleNeighbor,x,y,width,height,gap,state->viewToggleGeometryPending);
         }
@@ -57563,7 +57566,7 @@ void ReleaseOverlayClass() {
         const DWORD error=GetLastError();
         if (error==ERROR_CLASS_DOES_NOT_EXIST) break;
         if (!reported) {
-            Wh_Log(L"[GPU lifetime] CLASS_RELEASE_WAIT error=%lu overlays=%d",error,g_instances.load());
+            ModLog(L"[GPU lifetime] CLASS_RELEASE_WAIT error=%lu overlays=%d",error,g_instances.load());
             reported=true;
         }
         // A registered class also contains an executable DLL pointer. Keep
@@ -57601,7 +57604,7 @@ BOOL Wh_ModInit() {
         ReleaseTextRuntime();
         if(g_uiaModule) { FreeLibrary(g_uiaModule); g_uiaModule=nullptr; }
         g_systemRelativeTime.Reset();
-        Wh_Log(L"[GPU lifetime] INIT_FAILED core registrations released");
+        ModLog(L"[GPU lifetime] INIT_FAILED core registrations released");
         return FALSE;
     };
     if (!RegisterFrameHookReleaseMessage()) return failedInitialization();
@@ -57662,7 +57665,7 @@ BOOL Wh_ModInit() {
         GetProcAddress(g_uiaModule,"UiaRaiseStructureChangedEvent")) : nullptr;
     if(!structureEvent || !WindhawkUtils::SetFunctionHook(structureEvent,RaiseStructureEventHook,&g_raiseStructureEventOriginal))
         return failedInitialization();
-    Wh_Log(L"[GPU overlay] bootstrap initialized; text/GPU work deferred until a file-manager window needs it");
+    ModLog(L"[GPU overlay] bootstrap initialized; text/GPU work deferred until a file-manager window needs it");
     return TRUE;
 }
 void Wh_ModAfterInit() {
@@ -57683,7 +57686,7 @@ void Wh_ModSettingsChanged() {
 }
 void Wh_ModBeforeUninit() {
     CloseMissingSymbolsDialog();
-    Wh_Log(L"[GPU lifetime] QUIESCE overlays=%d window-callbacks=%u",g_instances.load(),g_windowCallbacks.load());
+    ModLog(L"[GPU lifetime] QUIESCE overlays=%d window-callbacks=%u",g_instances.load(),g_windowCallbacks.load());
     g_unloading.store(true);
     StopColdAttachObserver();
     StopTabVisibilityObserver();
@@ -57703,7 +57706,7 @@ void Wh_ModUninit() {
     {
         std::lock_guard lock(g_dispatchStateMutex);
         if (g_perf.load(std::memory_order_relaxed))
-            Wh_Log(L"[GPU lifetime] DISPATCH_STATES retired=%zu",g_dispatchStates.size());
+            ModLog(L"[GPU lifetime] DISPATCH_STATES retired=%zu",g_dispatchStates.size());
         for(const auto& state:g_dispatchStates) ReleaseDispatchThreadState(*state);
         g_dispatchStates.clear();
         t_dispatchState=nullptr;
@@ -57721,5 +57724,5 @@ void Wh_ModUninit() {
     ReleaseTextRuntime();
     ReleaseOverlayClass();
     if(g_uiaModule) { FreeLibrary(g_uiaModule); g_uiaModule=nullptr; }
-    Wh_Log(L"[GPU overlay] unloaded; remaining overlays=%d", g_instances.load());
+    ModLog(L"[GPU overlay] unloaded; remaining overlays=%d", g_instances.load());
 }
