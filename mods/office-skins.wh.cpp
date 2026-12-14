@@ -58,13 +58,11 @@ Word, Excel and PowerPoint window.
 - **Analytic Endeavors**: Our website and More free tools open analyticendeavors.com in your
   browser. Nothing is sent before you click.
 
-The tab is a small Office add-in served by the mod itself. Nothing is registered in Windows:
-while the mod runs, it answers Office's own lookups for the add-in, and the notes Office keeps
-about every add-in it loads (a load count under AddinsData, a load time under AddInLoadTimes)
-are answered or dropped the same way, so Office writes nothing about it either. Turned off in one app's COM Add-ins list, it stays off in that
-app until it is turned on there again. On PCs where an IT
-policy blocks add-ins the tab does not appear; the skin setting below still works, after
-restarting the app.
+The tab is a small Office add-in served by the mod itself. Nothing is registered in Windows,
+and Office keeps no record of the add-in. Turned off in one app's COM Add-ins list, it stays off
+in that app until it is turned on there again. Remove in that list does not take it away: untick
+it there, or turn off the mod. On PCs where an IT policy blocks add-ins the tab does not appear;
+the skin setting below still works, after restarting the app.
 
 Your picks are kept in the mod's storage in Windhawk, so they come back when the mod is turned
 on again, and go when the mod is removed.
