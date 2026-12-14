@@ -86,7 +86,7 @@ This mod replicates this functionality.
   - system: Current system theme
 - networkAccessText: vista
   $name: Network flyout "connection state" text
-  $description: Select whether to use the dialogues from Windows 7 and later or from Windows Vista.
+  $description: Select whether to use the wording from Windows 7 and later or from Windows Vista.
   $options:
   - vista: "Access: [blank] (Windows Vista, default)"
   - win7: "[blank] access (Windows 7+)"
