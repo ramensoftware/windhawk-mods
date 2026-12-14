@@ -3390,8 +3390,20 @@ struct BodyFingerprint {
 constexpr double kFingerprintAccept = 0.85;
 constexpr double kFingerprintMargin = 0.15;
 
-// The exception directory's entry that starts exactly at `rva`, or null.
-static const RUNTIME_FUNCTION* ImageFunctionAt(HMODULE module, DWORD rva) {
+/*
+    An x64 image's exception directory entry. Written out because the SDK's
+    RUNTIME_FUNCTION is the one of the architecture being compiled for, and on
+    ARM64 that is another layout.
+*/
+struct X64RuntimeFunction {
+    DWORD BeginAddress;
+    DWORD EndAddress;
+    DWORD UnwindData;
+};
+
+// The exception directory's entry that starts exactly at `rva`, or null. Null
+// for an image that is not x64, whose bodies a fingerprint says nothing about.
+static const X64RuntimeFunction* ImageFunctionAt(HMODULE module, DWORD rva) {
     auto base = reinterpret_cast<const unsigned char*>(module);
     auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
 
@@ -3402,18 +3414,19 @@ static const RUNTIME_FUNCTION* ImageFunctionAt(HMODULE module, DWORD rva) {
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
 
     if (nt->Signature != IMAGE_NT_SIGNATURE ||
+        nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
         nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_EXCEPTION) {
         return nullptr;
     }
 
     const IMAGE_DATA_DIRECTORY& directory =
         nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
-    auto table = reinterpret_cast<const RUNTIME_FUNCTION*>(base +
-                                                           directory.VirtualAddress);
-    size_t count = directory.Size / sizeof(RUNTIME_FUNCTION);
+    auto table = reinterpret_cast<const X64RuntimeFunction*>(
+        base + directory.VirtualAddress);
+    size_t count = directory.Size / sizeof(X64RuntimeFunction);
 
     if (!directory.VirtualAddress || !count ||
-        !IsImageMemory(table, count * sizeof(RUNTIME_FUNCTION), nullptr)) {
+        !IsImageMemory(table, count * sizeof(X64RuntimeFunction), nullptr)) {
         return nullptr;
     }
 
@@ -3486,7 +3499,7 @@ static bool ReadBodyFingerprint(HMODULE module, const void* proc,
         return false;
     }
 
-    const RUNTIME_FUNCTION* function =
+    const X64RuntimeFunction* function =
         ImageFunctionAt(module, static_cast<DWORD>(address - base));
 
     if (!function || function->EndAddress <= function->BeginAddress) {
