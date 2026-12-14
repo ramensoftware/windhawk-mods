@@ -607,6 +607,7 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
     const bool watchCursors = OpenWatchedKey(kCursorsKey, cursorsKey, cursorsChanged);
 
     bool watchingMouse = false;
+    bool mouseWanted = false;    // The last pass left a cursor that a reload would change.
     size_t verifyStep = 0;
     ULONGLONG applyAt = 0;       // Pass after a theme, settings or scheme change.
     ULONGLONG verifyAt = 0;      // Next check of the schedule after a pass.
@@ -627,9 +628,7 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
         inputCheckAt = 0;
         followUpAt = 0;
         g_mouseUsed = false;
-        if (window) {
-            WatchMouse(window, MouseWatchNeeded(), watchingMouse);
-        }
+        mouseWanted = window && MouseWatchNeeded();
     };
 
     // First pass, after arming: the initial theme and any change during it are covered.
@@ -651,10 +650,20 @@ DWORD WINAPI WatchThreadProc(LPVOID) {
     }
 
     while (true) {
+        // Mouse input only matters while no pass or check is pending: one input is enough to
+        // schedule a check, so the thread is not woken by every report of the mouse.
+        if (window) {
+            WatchMouse(window, mouseWanted && !applyAt && !inputCheckAt && !followUpAt,
+                       watchingMouse);
+        }
+
         // The window's thread waits only here, where it also handles its messages, so a
-        // broadcast sender (the theme change itself) is never kept waiting.
+        // broadcast sender (the theme change itself) is never kept waiting. While a pass is
+        // pending, the checks wait for it (the pass resets them), so only its time counts.
+        const ULONGLONG waitStart = GetTickCount64();
         const DWORD timeout =
-            TimeoutUntil(GetTickCount64(), {applyAt, verifyAt, inputCheckAt, followUpAt});
+            applyAt ? TimeoutUntil(waitStart, {applyAt})
+                    : TimeoutUntil(waitStart, {verifyAt, inputCheckAt, followUpAt});
         const DWORD result = MsgWaitForMultipleObjectsEx(handleCount, handles, timeout, QS_ALLINPUT,
                                                          MWMO_INPUTAVAILABLE);
         if (result == WAIT_OBJECT_0) {
