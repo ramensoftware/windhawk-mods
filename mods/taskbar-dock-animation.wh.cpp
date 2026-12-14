@@ -1457,23 +1457,19 @@ void Wh_ModBeforeUninit() {
     g_isBouncing = false;
     g_isMouseInside = false;
 
-    try {
-        if (g_isRenderingHooked.exchange(false)) {
-            Media::CompositionTarget::Rendering(g_renderingToken);
-            Wh_Log(L"DockAnimation: Unhooked CompositionTarget::Rendering.");
-        }
-    }
-    catch (winrt::hresult_error const& e) {
-        Wh_Log(L"DockAnimation: HRESULT error unhooking rendering: %s",
-               e.message().c_str());
-    }
-
     HWND hTaskbar = FindWindow(L"Shell_TrayWnd", NULL);
     if (hTaskbar) {
         RunFromWindowThread(
             hTaskbar,
             [](PVOID) {
                 try {
+                    // The handler can only be removed on the thread that
+                    // added it.
+                    if (g_isRenderingHooked.exchange(false)) {
+                        Media::CompositionTarget::Rendering(g_renderingToken);
+                        Wh_Log(L"DockAnimation: Unhooked CompositionTarget::Rendering.");
+                    }
+
                     for (auto& pair : g_contexts) {
                         auto& ctx = pair.second;
                         ResetAllIconScales(ctx.icons);
