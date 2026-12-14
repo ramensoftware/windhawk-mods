@@ -2,13 +2,14 @@
 // @id              translucent-taskmgr
 // @name            Translucent Task Manager
 // @description     Acrylic Task Manager: translucent DirectUI/GDI pages with XAML-quality text
-// @version         1.0
+// @version         1.1
 // @author          Andrey Gritsay
 // @github          https://github.com/Andreigr0
 // @homepage        https://github.com/Andreigr0/translucent-taskmgr
 // @include         taskmgr.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject
+// @compilerOptions -lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject -luxtheme -lwindowscodecs
+// @license         MIT
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -35,26 +36,39 @@ How it works:
   islands. Every GDI window inside it (DirectUI grids, list views, Performance charts) is painted into
   a 32-bit buffer instead, its alpha rebuilt (list background -> translucent tint), and copied into
   the main window, whose extended DWM frame keeps per-pixel alpha.
-- Text is not drawn by GDI: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
+- Scroll bars follow the style of Settings and keep native input handling.
+- Text normally uses DirectWrite: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
   positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the GDI text
-  Task Manager creates in Segoe UI 15 px (the rows of Processes, Details and Services) uses Segoe UI
-  Variable 17 px, weight 500 (a setting).
+  Task Manager draws in Segoe UI 15 px (the rows of Processes, Details and Services) uses Segoe UI
+  Variable 17 px, weight 500. This is a setting; the font is swapped where Task Manager selects it,
+  so a change applies at once. If captured text keeps failing to reach the page, the affected
+  control falls back to greyscale GDI text.
+- Shift+mouse wheel scrolls the lists horizontally.
+- A click on a DirectUI list (Processes, Users, ...) keeps its scroll position: DirectUI nudges it
+  by a pixel or two on selection, which shows as the rows jittering.
 - The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
   content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).
-- Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
-  created keep Segoe UI Variable until it recreates them or restarts. The page backgrounds are put
-  back as they were, but until Task Manager is restarted they no longer follow theme changes.
+- The rest of the window (navigation, header, title bar) shows the main window's own fill: the same
+  tint in the colour of the lists, so the whole window has one even background (a setting).
+- Everything is undone when the mod is disabled, except:
+  - the page backgrounds are put back as they were, but until Task Manager is restarted they no
+    longer follow theme changes;
+  - list views that were given the system colours in place of "default" (black under the mod's
+    alpha rebuild after a live theme switch) keep them until Task Manager sets their colours again.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- tintOpacity: 50
-  $name: List background opacity
-  $description: Opacity of the tint behind the lists and charts, 0 (none) to 255 (opaque)
+- backgroundOpacity: 20
+  $name: Background opacity, %
+  $description: >-
+    How much of the theme colour covers the acrylic, for the whole window (lists, charts, navigation,
+    header, title bar), 0 (none) to 100 (opaque). Text and icons stay opaque
 - rowFont: true
   $name: XAML row font
-  $description: Rows of Processes, Details and Services in Segoe UI Variable, as in the XAML parts
+  $description: >-
+    Rows of Processes, Details and Services in Segoe UI Variable, as in the XAML parts
 */
 // ==/WindhawkModSettings==
 
@@ -62,10 +76,14 @@ How it works:
 #include <windows.h>
 #include <commctrl.h>
 #include <dwmapi.h>
+#include <uxtheme.h>
+#include <wincodec.h>
 #include <d2d1.h>
 #include <dwrite_3.h>
 #undef GetCurrentTime  // Clashes with a member of the XAML animation headers.
 #include <winrt/base.h>
+#include <winrt/Windows.UI.Composition.h>
+#include <winrt/Windows.UI.Composition.Desktop.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -76,6 +94,7 @@ How it works:
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -86,6 +105,10 @@ How it works:
 #include <vector>
 
 namespace xaml {
+constexpr UINT_PTR kFindPageTimer = 0x7469;
+constexpr UINT_PTR kRestoreSizeTimer = 0x746A;
+void FindPageNow(HWND main);
+void PutSizeBack();
 void ClearPageBackgroundBrush();
 void Restore();
 void FindCurrentPage(HWND main);
@@ -107,10 +130,14 @@ constexpr UINT_PTR kSubclassId = 0x7467;  // 'tg'
 
 // Windows subclassed by the mod. A subclass can only be removed on its window's thread, so on unload
 // each is sent kUnsubclassMessage; a callback left behind would run in the unloaded module.
-std::unordered_set<HWND> g_subclassed;  // Guarded by g_mutex (declared below).
+// Disjoint sets, guarded by g_mutex. A settings change only needs the main windows.
+std::unordered_set<HWND> g_mainWindows;
+std::unordered_set<HWND> g_trackedChildren;
 UINT kUnsubclassMessage;  // Registered in Wh_ModInit, not under the loader lock.
-int g_tintAlpha = 50;   // Setting: opacity of the list background tint.
-bool g_rowFont = true;  // Setting: replace the row font.
+UINT kRelayoutMessage;    // Posted to the main window when the row font setting changes.
+// Settings: read on the engine thread (init, settings change), used on the UI thread.
+std::atomic<int> g_tintAlpha = 51;   // Opacity of the background tint, 0..255.
+std::atomic<bool> g_rowFont = true;  // Replace the row font.
 
 // Premultiplied image of one list window, drawn into the main window under its invisible host.
 struct ListSurface {
@@ -123,10 +150,34 @@ struct ListSurface {
     DWORD background = 0;
     bool hasBackground = false;
     bool inheritsBackground = false;  // A chart: background taken from its page (see PageBackground).
+    int tint = -1;                    // The tint alpha the image was last rebuilt with.
     RECT pending{};          // Drawn but not yet copied to the main window.
     int depth = 0;           // Nesting of BeginPaint/GetDC redirections.
     bool wholeDirty = false;  // GetDC drew outside the paint rect.
     HDC windowDc = nullptr;  // Real DC while a paint is redirected.
+};
+
+// One scroll bar as user32 lays it out (see the scroll bar section).
+struct BarPart {
+    RECT rect;  // In window coordinates.
+    bool vertical;
+    int thumbStart, thumbEnd;  // Along the bar from its start; equal when there is no thumb.
+    int arrow;                 // Length of each arrow button.
+};
+
+// The scroll bars of one window (a ScrollBar control, or a list view's own) as the mod draws them.
+struct ScrollBarView {
+    ListSurface image;  // The whole window; only the scroll bars are shown.
+    HWND panePage = nullptr;  // Index key for a horizontal DirectUI scroll control.
+    BarPart parts[2];
+    int count = 0;
+    bool laidOut = false;   // Read by UpdateScrollBars at least once.
+    DWORD activeUntil = 0;  // Shown until then after the list is used.
+    DWORD hoverUntil = 0;   // Expanded until then after the pointer leaves.
+    int visible = 0;        // Animated, 0..256.
+    int expanded = 0;       // Animated, 0..256.
+    bool animating = false;  // kScrollBarTimer runs.
+    DWORD lastFrame = 0;     // When it last ran.
 };
 
 // Recursive: Direct2D, drawing text under the lock, calls the hooked GetDC/ReleaseDC.
@@ -145,22 +196,38 @@ bool g_addedClipChildren = false;
 // Cleared together with the next presentation, so the old page stays until the new one is drawn.
 std::unordered_map<HWND, std::vector<RECT>> g_pendingClears;
 std::unordered_map<HWND, ListSurface> g_surfaces;
+// Scroll bars, drawn by the mod (see the scroll bar section). Guarded by g_mutex.
+std::unordered_map<HWND, ScrollBarView> g_scrollBars;
+std::unordered_map<HWND, std::unordered_set<HWND>> g_paneBars;
+// Windows whose captured text did not reach their image (copied in a way the hooks do not follow,
+// as on some Task Manager builds): GDI draws their text, so it is never lost (see LostText).
+// Guarded by g_mutex.
+std::unordered_set<HWND> g_gdiTextWindows;
+// Consecutive paints of a window that lost visible text. A single lost paint is normal: a page
+// switch or a resize step can draw a buffer that is then discarded. Guarded by g_mutex.
+std::unordered_map<HWND, int> g_lostPaints;
 
 using ReleaseDC_t = decltype(&ReleaseDC);
 ReleaseDC_t ReleaseDC_Original = ReleaseDC;  // Replaced by the hook's trampoline.
 using BitBlt_t = decltype(&BitBlt);
 BitBlt_t BitBlt_Original = BitBlt;  // Replaced by the hook's trampoline.
 
-bool HasClass(HWND hwnd, const wchar_t* className) {
-    WCHAR name[32];
-    return GetClassNameW(hwnd, name, ARRAYSIZE(name)) && wcscmp(name, className) == 0;
+template <size_t N>
+bool HasClass(HWND hwnd, const wchar_t (&className)[N]) {
+    // One extra character distinguishes a longer class with the same prefix.
+    WCHAR name[N + 1];
+    return GetClassNameW(hwnd, name, ARRAYSIZE(name)) == int(N - 1) && wcscmp(name, className) == 0;
+}
+
+bool IsHostWindow(HWND hwnd) {
+    return HasClass(hwnd, L"NativeHWNDHost");
 }
 
 // Every GDI-painted window inside a DirectUI page host: the grids, the list views of Details and
 // Services, the charts of Performance. They all paint into the invisible host.
 bool IsListWindow(HWND hwnd) {
     for (HWND parent = GetParent(hwnd); parent; parent = GetParent(parent)) {
-        if (HasClass(parent, L"NativeHWNDHost")) {
+        if (IsHostWindow(parent)) {
             return true;
         }
     }
@@ -191,31 +258,90 @@ bool EnsureSurface(ListSurface& s, HDC reference, int width, int height) {
         return false;
     }
     s.oldBitmap = SelectObject(s.dc, s.bitmap);
+    if (!s.oldBitmap || s.oldBitmap == HGDI_ERROR) {
+        Wh_Log(L"Selecting surface bitmap failed: %u", GetLastError());
+        FreeSurface(s);
+        return false;
+    }
     s.width = width;
     s.height = height;
     return true;
 }
 
-// The colour covering most of the region, sampled sparsely: the list background.
-DWORD DominantColor(const ListSurface& s, const RECT& rc) {
+int Channel(DWORD c, int shift) { return (c >> shift) & 0xFF; }
+
+// How far value v has moved from background value b towards black or white, 0..255, relative to
+// the most it could move that way (see BuildAlphaTables).
+int ChannelCoverage(int b, int v) {
+    int range = v < b ? b : 255 - b;
+    return range > 0 ? abs(v - b) * 255 / range : 0;
+}
+
+// The coverage RebuildAlpha gives `color` over background `bg`: 0 is the tint, 255 opaque.
+int Coverage(DWORD bg, DWORD color) {
+    int sum = 0;
+    for (int shift = 0; shift <= 16; shift += 8) {
+        sum += ChannelCoverage(Channel(bg, shift), Channel(color, shift));
+    }
+    return sum / 3;
+}
+
+// The colour covering most of the region, sampled sparsely (at most about 64 x 64 points, so a
+// maximized 4K list costs no more than a small one): the list background.
+DWORD DominantColor(const ListSurface& s, const RECT& rc, bool page) {
+    constexpr int kSamples = 64;
+    int stepX = std::max<int>(7, (rc.right - rc.left) / kSamples);
+    int stepY = std::max<int>(7, (rc.bottom - rc.top) / kSamples);
     std::unordered_map<DWORD, int> counts;
-    for (int y = rc.top; y < rc.bottom; y += 7) {
-        for (int x = rc.left; x < rc.right; x += 7) {
-            counts[s.bits[y * s.width + x] & 0xFFFFFF]++;
+    std::unordered_map<DWORD, int> header;
+    int headerSamples = 0;
+    for (int y = rc.top; y < rc.bottom; y += stepY) {
+        for (int x = rc.left; x < rc.right; x += stepX) {
+            DWORD color = s.bits[y * s.width + x] & 0xFFFFFF;
+            counts[color]++;
+            if (page && rc.top == 0 && y < 32) {
+                header[color]++;
+                ++headerSamples;
+            }
         }
     }
     DWORD best = 0xFFFFFF;
     int bestCount = -1;
+    DWORD neutral = 0;
+    int neutralCount = 0;
+    int samples = 0;
     for (auto& [color, count] : counts) {
+        samples += count;
+        if ((color & 0xFFFF) == (color >> 8) && count > neutralCount) {
+            neutral = color;
+            neutralCount = count;
+        }
         if (count > bestCount) {
             best = color;
             bestCount = count;
         }
     }
+    // Expanded Users rows have their own lighter fill. The fixed header
+    // still contains the page colour even when no empty rows are left.
+    // In the light theme the header is the darker one (F6 over white rows):
+    // taken as the background it would turn the rows opaque white, so it is
+    // used only when the rows stay closer to the tint than the other way round.
+    for (auto [color, count] : header) {
+        if ((color & 0xFFFF) == (color >> 8) && count * 2 > headerSamples &&
+            counts[color] * 32 >= samples && Coverage(color, best) <= Coverage(best, color)) {
+            return color;
+        }
+    }
+    if (page && rc.top > 0 && s.hasBackground) {
+        return s.background;
+    }
+    // Processes and Users can scroll the name column out of view. The
+    // coloured heat map then outnumbers the actual, neutral page fill.
+    if (neutralCount * 10 >= samples && neutralCount > 0) {
+        return neutral;
+    }
     return best;
 }
-
-int Channel(DWORD c, int shift) { return (c >> shift) & 0xFF; }
 
 // Per-background lookup tables for RebuildAlpha, so the per-pixel loop has no divisions.
 struct AlphaTables {
@@ -229,44 +355,62 @@ struct AlphaTables {
 // gets its own coverage, so anti-aliased edges are unblended consistently over any backdrop.
 // Averaged over the channels: one alpha cannot carry per-channel (subpixel) coverage, and taking
 // the strongest channel turns any colour fringe into a saturated outline.
-void BuildAlphaTables(DWORD bg, AlphaTables& t) {
+void BuildAlphaTables(DWORD bg, int tint, AlphaTables& t) {
     for (int ch = 0; ch < 3; ch++) {
         int b = Channel(bg, ch * 8);
         for (int v = 0; v < 256; v++) {
-            int range = v < b ? b : 255 - b;
-            t.coverage[ch][v] = BYTE(range > 0 ? abs(v - b) * 255 / range : 0);
+            t.coverage[ch][v] = BYTE(ChannelCoverage(b, v));
         }
         for (int c = 0; c < 256; c++) {
-            t.removed[ch][c] = BYTE((255 - c) * (255 - g_tintAlpha) * b / 65025);
+            t.removed[ch][c] = BYTE((255 - c) * (255 - tint) * b / 65025);
         }
     }
     for (int c = 0; c < 256; c++) {
-        t.alpha[c] = BYTE(g_tintAlpha + (255 - g_tintAlpha) * c / 255);
+        t.alpha[c] = BYTE(tint + (255 - tint) * c / 255);
     }
 }
 
 // Rebuilds premultiplied alpha: background -> tint alpha, far from background -> opaque.
-void RebuildAlpha(ListSurface& s, const RECT& rc) {
+void RebuildAlpha(HWND hwnd, ListSurface& s, const RECT& rc) {
     // A small repainted rect can be mostly text, so the background is taken from large repaints only
     // (the rest of the buffer already holds rebuilt pixels).
     LONG area = (rc.right - rc.left) * (rc.bottom - rc.top);
-    if (s.inheritsBackground) {
-        // Set by the caller from the page underneath.
-    } else if (!s.hasBackground || area * 2 >= s.width * s.height) {
-        s.background = DominantColor(s, rc);
+    if (!s.inheritsBackground && (!s.hasBackground || area * 2 >= s.width * s.height)) {
+        s.background = DominantColor(s, rc, HasClass(hwnd, L"DirectUIHWND"));
         s.hasBackground = true;
+    }
+    int tint = g_tintAlpha;  // One value for the whole rebuild: the setting can change meanwhile.
+    s.tint = tint;
+    if (tint == 255) {
+        // Fully opaque: RGB is unchanged. The simple loop can be vectorized.
+        for (int y = rc.top; y < rc.bottom; ++y) {
+            DWORD* row = s.bits + y * s.width;
+            for (int x = rc.left; x < rc.right; ++x) row[x] |= 0xFF000000u;
+        }
+        return;
     }
     static thread_local AlphaTables tables;
     static thread_local DWORD tablesFor = 0xFFFFFFFF;
-    if (tablesFor != s.background) {
-        BuildAlphaTables(s.background, tables);
+    static thread_local int tablesTint = -1;
+    if (tablesFor != s.background || tablesTint != tint) {
+        BuildAlphaTables(s.background, tint, tables);
         tablesFor = s.background;
+        tablesTint = tint;
     }
     const AlphaTables& t = tables;
+    // Runs of one colour (the background, row fills) are most of the pixels: the previous result is
+    // reused (a maximized 4K page is rebuilt on every scroll step).
+    DWORD lastIn = 0, lastOut = 0;
+    bool haveLast = false;
     for (int y = rc.top; y < rc.bottom; y++) {
         DWORD* row = s.bits + y * s.width;
         for (int x = rc.left; x < rc.right; x++) {
             DWORD c = row[x];
+            if (haveLast && c == lastIn) {
+                row[x] = lastOut;
+                continue;
+            }
+            lastIn = c;
             int b = c & 0xFF, g = (c >> 8) & 0xFF, r = (c >> 16) & 0xFF;
             int coverage = (t.coverage[0][b] + t.coverage[1][g] + t.coverage[2][r]) / 3;
             int a = t.alpha[coverage];
@@ -277,13 +421,10 @@ void RebuildAlpha(ListSurface& s, const RECT& rc) {
             ob = ob < 0 ? 0 : ob > a ? a : ob;
             og = og < 0 ? 0 : og > a ? a : og;
             orr = orr < 0 ? 0 : orr > a ? a : orr;
-            row[x] = DWORD(a) << 24 | DWORD(orr) << 16 | DWORD(og) << 8 | DWORD(ob);
+            row[x] = lastOut = DWORD(a) << 24 | DWORD(orr) << 16 | DWORD(og) << 8 | DWORD(ob);
+            haveLast = true;
         }
     }
-}
-
-bool IsHostWindow(HWND hwnd) {
-    return HasClass(hwnd, L"NativeHWNDHost");
 }
 
 // Task Manager makes the list host a layered child (faded in by SetWindowOpacity 0 -> 255 on a
@@ -298,11 +439,8 @@ bool IsMainWindow(HWND hwnd);
 
 // The main window is only changed while subclassed: its unsubclass message undoes the changes.
 bool IsSubclassedMain(HWND hwnd) {
-    if (!IsMainWindow(hwnd)) {
-        return false;
-    }
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
-    return g_subclassed.count(hwnd) != 0;
+    return g_mainWindows.contains(hwnd);
 }
 
 // For the windows inside it: hosts, lists and charts.
@@ -322,15 +460,330 @@ BOOL WINAPI SetLayeredWindowAttributes_Hook(HWND hwnd, COLORREF key, BYTE alpha,
 
 void ApplyBackdrop(HWND hwnd);
 
-// Transparent black: under the extended DWM frame it shows the backdrop.
+// The rest of the window (navigation, header, title bar, the XAML pages) is tinted like the lists,
+// in their colour, so the setting covers the whole window evenly. Until a list has painted, the
+// colour follows the window's theme.
+constexpr DWORD kNoColor = 0xFFFFFFFF;
+constexpr DWORD kDarkPageColor = 0x191919;
+std::atomic<DWORD> g_pageColor = kNoColor;  // Background of the last DirectUI page painted.
+std::atomic<bool> g_darkTheme = false;      // The window's dark mode (DWMWA_USE_IMMERSIVE_DARK_MODE).
+
+DWORD WindowColor() {
+    DWORD color = g_pageColor;
+    return color != kNoColor ? color : g_darkTheme ? kDarkPageColor : 0xFFFFFF;
+}
+
+DWORD TintPixel(DWORD background);
+
+// DWM composites the caption buttons below the extended client surface. An opaque
+// client fill hides them. Let DWM paint the solid colour behind its own glyphs.
+thread_local COLORREF g_captionColor = DWMWA_COLOR_DEFAULT;
+namespace comp = winrt::Windows::UI::Composition;
+struct DesktopInterop : IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE CreateDesktopWindowTarget(HWND, BOOL, void**) = 0;
+};
+[[clang::no_destroy]] comp::Desktop::DesktopWindowTarget g_captionLayer{nullptr};
+thread_local HWND g_transparentBridge;
+thread_local SIZE g_captionSize;
+thread_local DWORD g_captionPixel;
+thread_local bool g_captionZoomed;
+
+// DWM keeps the caption glyphs below the client. Leave their actual theme masks
+// clear in the tint rather than drawing duplicate buttons over the system ones.
+struct CaptionMask {
+    int width, height;
+    BYTE alpha[48 * 48];
+};
+struct CaptionMasks {
+    UINT dpi;
+    CaptionMask close, maximize, minimize, restore;
+};
+thread_local CaptionMasks g_masks{};
+
+bool ReadCaptionMask(HTHEME theme, IWICBitmapSource* image, int part, CaptionMask& mask) {
+    RECT rc{};
+    // DWMWINDOW atlas: four vertical states, each with a one-pixel gutter.
+    if (FAILED(GetThemeRect(theme, part, 0, 8002, &rc))) {
+        return false;
+    }
+    WICRect area{rc.left + 1, rc.top + 1, rc.right - rc.left - 2, (rc.bottom - rc.top) / 4 - 2};
+    if (area.Width < 1 || area.Height < 1 || area.Width > 48 || area.Height > 48) {
+        return false;
+    }
+    DWORD pixels[48 * 48];
+    if (FAILED(image->CopyPixels(&area, area.Width * 4, sizeof(pixels), reinterpret_cast<BYTE*>(pixels)))) {
+        return false;
+    }
+    mask.width = area.Width;
+    mask.height = area.Height;
+    for (int i = 0; i < area.Width * area.Height; ++i) {
+        mask.alpha[i] = BYTE(pixels[i] >> 24);
+    }
+    return true;
+}
+
+bool LoadCaptionMasks(HTHEME theme, HMODULE file, UINT dpi) {
+    void* bytes = nullptr;
+    DWORD length = 0;
+    winrt::com_ptr<IWICImagingFactory> factory;
+    winrt::com_ptr<IWICStream> stream;
+    winrt::com_ptr<IWICBitmapDecoder> decoder;
+    winrt::com_ptr<IWICBitmapFrameDecode> frame;
+    winrt::com_ptr<IWICBitmapSource> image;
+    if (FAILED(GetThemeStream(theme, 0, 0, 213, &bytes, &length, file)) ||
+        FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(factory.put()))) ||
+        FAILED(factory->CreateStream(stream.put())) ||
+        FAILED(stream->InitializeFromMemory(static_cast<BYTE*>(bytes), length)) ||
+        FAILED(factory->CreateDecoderFromStream(stream.get(), nullptr, WICDecodeMetadataCacheOnLoad, decoder.put())) ||
+        FAILED(decoder->GetFrame(0, frame.put())) ||
+        FAILED(WICConvertBitmapSource(GUID_WICPixelFormat32bppBGRA, frame.get(), image.put()))) {
+        return false;
+    }
+    // CTopLevelWindow::CreateGlyphsFromAtlas and UpdateButtonVisuals: four DPI buckets.
+    int scale = (dpi >= 120) + (dpi >= 144) + (dpi >= 192);
+    return ReadCaptionMask(theme, image.get(), 11 + scale, g_masks.close) &&
+           ReadCaptionMask(theme, image.get(), 19 + scale, g_masks.maximize) &&
+           ReadCaptionMask(theme, image.get(), 23 + scale, g_masks.minimize) &&
+           ReadCaptionMask(theme, image.get(), 27 + scale, g_masks.restore);
+}
+
+void EnsureCaptionMasks(UINT dpi) {
+    if (g_masks.dpi == dpi) {
+        return;
+    }
+    g_masks = {};
+    WCHAR path[MAX_PATH];
+    HMODULE file = SUCCEEDED(GetCurrentThemeName(path, MAX_PATH, nullptr, 0, nullptr, 0))
+                       ? LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_DATAFILE)
+                       : nullptr;
+    HTHEME theme = OpenThemeData(nullptr, L"DWMWINDOW");
+    if (!file || !theme || !LoadCaptionMasks(theme, file, dpi)) {
+        Wh_Log(L"System caption masks unavailable at %u DPI", dpi);
+    }
+    if (theme) CloseThemeData(theme);
+    if (file) FreeLibrary(file);
+    g_masks.dpi = dpi;
+}
+
+void UncoverGlyph(ListSurface& strip, const CaptionMask& mask, int center, int top) {
+    int left = center - mask.width / 2;
+    if (left < 0 || top < 0 || left + mask.width > strip.width || top + mask.height > strip.height) {
+        return;
+    }
+    for (int y = 0; y < mask.height; ++y) {
+        for (int x = 0; x < mask.width; ++x) {
+            if (mask.alpha[y * mask.width + x] > 12) {
+                strip.bits[(top + y) * strip.width + left + x] = 0;
+            }
+        }
+    }
+}
+
+void UncoverCaption(HWND main, ListSurface& strip) {
+    UINT dpi = GetDpiForWindow(main);
+    EnsureCaptionMasks(dpi);
+    TITLEBARINFOEX info{sizeof(info)};
+    if (!SendMessageW(main, WM_GETTITLEBARINFOEX, 0, reinterpret_cast<LPARAM>(&info))) {
+        return;
+    }
+    auto uncover = [&](int index, const CaptionMask& mask, int adjustment) {
+        RECT r = info.rgrect[index];
+        MapWindowPoints(nullptr, main, reinterpret_cast<POINT*>(&r), 2);
+        UncoverGlyph(strip, mask, (r.left + r.right) / 2 + adjustment, (r.bottom - r.top - mask.height) / 2);
+    };
+    uncover(2, g_masks.minimize, 1);
+    uncover(3, IsZoomed(main) ? g_masks.restore : g_masks.maximize, 0);
+    uncover(5, g_masks.close, -1);
+}
+
+constexpr wchar_t kTitleBridgeClass[] = L"Windows.UI.Composition.DesktopWindowContentBridge";
+
+void RestoreTitleBridge(HWND main) {
+    HWND bridge = std::exchange(g_transparentBridge, nullptr);
+    if (bridge && GetParent(bridge) == main && HasClass(bridge, kTitleBridgeClass)) {
+        auto style = GetWindowLongPtrW(bridge, GWL_EXSTYLE);
+        SetLastError(0);
+        if (!SetWindowLongPtrW(bridge, GWL_EXSTYLE, style & ~WS_EX_TRANSPARENT) && GetLastError()) {
+            Wh_Log(L"Restoring title bridge failed: %u", GetLastError());
+        }
+    }
+}
+
+void RemoveCaptionLayer() {
+    if (g_captionLayer) {
+        try {
+            g_captionLayer.Close();
+        } catch (...) {
+            Wh_Log(L"Caption layer removal failed: %08X", winrt::to_hresult());
+        }
+        g_captionLayer = nullptr;
+    }
+    g_captionSize = {};
+}
+
+void AttachCaptionTarget(const comp::Compositor& compositor, HWND hwnd, comp::Desktop::DesktopWindowTarget& target) {
+    if (!target) {
+        constexpr GUID iid{0x29e691fa, 0x4567, 0x4dca, {0xb3, 0x19, 0xd0, 0xf2, 0x07, 0xeb, 0x68, 0x07}};
+        winrt::com_ptr<DesktopInterop> interop;
+        winrt::check_hresult(winrt::get_unknown(compositor)->QueryInterface(iid, interop.put_void()));
+        winrt::check_hresult(interop->CreateDesktopWindowTarget(hwnd, FALSE, winrt::put_abi(target)));
+    }
+}
+
+void ComposeCaption(HWND main, ListSurface& strip, int iconArea, DWORD pixel) {
+    comp::Compositor compositor = g_captionLayer ? g_captionLayer.Compositor() : comp::Compositor();
+    AttachCaptionTarget(compositor, main, g_captionLayer);
+    auto root = compositor.CreateContainerVisual();
+    root.RelativeSizeAdjustment({1, 1});
+    DWORD color = WindowColor();
+    auto brush = compositor.CreateColorBrush({BYTE(pixel >> 24), BYTE(color >> 16), BYTE(color >> 8), BYTE(color)});
+    auto children = root.Children();
+    for (int y = 0; y < strip.height; ++y) {
+        DWORD* row = strip.bits + strip.width * y;
+        for (int x = 0; x < strip.width;) {
+            if (!row[x]) {
+                ++x;
+                continue;
+            }
+            int start = x;
+            while (x < strip.width && row[x]) ++x;
+            auto span = compositor.CreateSpriteVisual();
+            span.Brush(brush);
+            bool right = start > iconArea;
+            bool stretch = !right && x > iconArea;
+            span.RelativeOffsetAdjustment({right ? 1.f : 0.f, 0, 0});
+            span.Offset({float(start - (right ? strip.width : 0)), float(y), 0});
+            span.RelativeSizeAdjustment({stretch ? 1.f : 0.f, 0});
+            span.Size({float(x - start - (stretch ? strip.width : 0)), 1});
+            children.InsertAtTop(span);
+        }
+    }
+    g_captionLayer.Root(root);
+}
+
+HWND FindTitleBridge(HWND main, int height, RECT& r) {
+    HWND bridge = nullptr;
+    while ((bridge = FindWindowExW(main, bridge, kTitleBridgeClass, nullptr))) {
+        if (!IsWindowVisible(bridge) || !GetWindowRect(bridge, &r)) continue;
+        MapWindowPoints(nullptr, main, reinterpret_cast<POINT*>(&r), 2);
+        if (r.top < 0 || r.top >= height || r.bottom <= r.top || r.right <= r.left) continue;
+        return bridge;
+    }
+    return nullptr;
+}
+
+// Without WS_EX_TRANSPARENT the search/title island clips the bottom composition
+// visual even where its XAML is clear. Leave the input windows above it alone.
+void PrepareTitleBridge(HWND main, int height) {
+    if (g_transparentBridge && GetParent(g_transparentBridge) == main) return;
+    RECT r{};
+    HWND bridge = FindTitleBridge(main, height, r);
+    if (!bridge) return;
+    auto style = GetWindowLongPtrW(bridge, GWL_EXSTYLE);
+    if (style & WS_EX_TRANSPARENT) return;
+    SetLastError(0);
+    if (SetWindowLongPtrW(bridge, GWL_EXSTYLE, style | WS_EX_TRANSPARENT) || !GetLastError()) {
+        g_transparentBridge = bridge;
+    } else {
+        Wh_Log(L"Title bridge transparency failed: %u", GetLastError());
+    }
+}
+
+void UpdateCaptionLayer(HWND main) {
+    DWORD pixel = TintPixel(WindowColor());
+    if (!(pixel >> 24) || (pixel >> 24) == 255) {
+        RestoreTitleBridge(main);
+        RemoveCaptionLayer();
+        return;
+    }
+    RECT client{}, buttons{};
+    if (!GetClientRect(main, &client) || client.right <= 0 ||
+        FAILED(DwmGetWindowAttribute(main, DWMWA_CAPTION_BUTTON_BOUNDS, &buttons, sizeof(buttons))) ||
+        buttons.bottom <= 0) {
+        return;
+    }
+    SIZE size{client.right, buttons.bottom + 1};
+    PrepareTitleBridge(main, size.cy);
+    bool zoomed = IsZoomed(main) != FALSE;
+    if (g_captionLayer && g_captionSize.cy == size.cy && g_captionPixel == pixel &&
+        g_captionZoomed == zoomed && g_masks.dpi == GetDpiForWindow(main)) {
+        return;
+    }
+    ListSurface strip{};
+    if (!EnsureSurface(strip, nullptr, size.cx, size.cy)) {
+        return;
+    }
+    int iconArea = std::min<int>(size.cx, MulDiv(60, GetDpiForWindow(main), 96));
+    HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
+    bool copied = dc && BitBlt_Original(strip.dc, 0, 0, iconArea, size.cy, dc, 0, 0, SRCCOPY) && GdiFlush();
+    if (dc) ReleaseDC_Original(main, dc);
+    for (int y = 0; y < size.cy; ++y) {
+        DWORD* line = strip.bits + y * size.cx;
+        for (int x = 0; x < iconArea; ++x) {
+            line[x] = copied && (line[x] >> 24) && line[x] != line[iconArea - 1] ? 0 : pixel;
+        }
+        std::fill(line + iconArea, line + size.cx, pixel);
+    }
+    UncoverCaption(main, strip);
+    try {
+        ComposeCaption(main, strip, iconArea, pixel);
+        g_captionSize = size;
+        g_captionPixel = pixel;
+        g_captionZoomed = zoomed;
+    } catch (...) {
+        Wh_Log(L"Caption layer update failed: %08X", winrt::to_hresult());
+        RemoveCaptionLayer();
+    }
+    FreeSurface(strip);
+}
+
+void UpdateCaptionColor(HWND main) {
+    DWORD bg = WindowColor();
+    COLORREF color = g_tintAlpha == 255 ? RGB(Channel(bg, 16), Channel(bg, 8), Channel(bg, 0))
+                                       : DWMWA_COLOR_DEFAULT;
+    if (color == g_captionColor) {
+        return;
+    }
+    COLORREF previous = g_captionColor;
+    g_captionColor = color;  // The attribute change can itself trigger a frame paint.
+    HRESULT hr = DwmSetWindowAttribute(main, DWMWA_CAPTION_COLOR, &color, sizeof(color));
+    if (FAILED(hr)) {
+        g_captionColor = previous;
+        Wh_Log(L"Caption colour failed: %08X", hr);
+    }
+}
+
+// The window colour at the tint alpha, premultiplied. Under the extended DWM frame it is blended over
+// the backdrop; at 0 it is transparent black, the backdrop alone. GDI fills write no alpha, so the
+// pixel is copied from a 32-bit bitmap.
 void FillClear(HDC dc, const RECT& rc) {
-    FillRect(dc, &rc, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    DWORD pixel = TintPixel(WindowColor());
+    BITMAPINFO info{};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), 1, 1, 1, 32, BI_RGB};
+    if (!StretchDIBits(dc, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, 0, 0, 1, 1, &pixel, &info,
+                       DIB_RGB_COLORS, SRCCOPY)) {
+        FillRect(dc, &rc, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    }
 }
 
 // The main window fills its client area with opaque GDI colour, which under the DWM frame adds to
 // the backdrop (white turns everything white). Its paint is replaced by transparent black; it clips
 // its children so the lists are not painted over.
 void ClearMain(HWND main, HDC dc, const RECT& rc) {
+    UpdateCaptionColor(main);
+    if (g_tintAlpha) {
+        RECT buttons{};
+        if (SUCCEEDED(DwmGetWindowAttribute(main, DWMWA_CAPTION_BUTTON_BOUNDS, &buttons, sizeof(buttons))) &&
+            buttons.bottom > 0) {
+            RECT strip = rc;
+            strip.bottom = std::min(strip.bottom, buttons.bottom + 1);
+            if (strip.bottom > strip.top) {
+                FillRect(dc, &strip, (HBRUSH)GetStockObject(BLACK_BRUSH));
+                ExcludeClipRect(dc, strip.left, strip.top, strip.right, strip.bottom);
+            }
+        }
+    }
     // Layered children are not clipped out of their parent, and the list images under the hosts are
     // not repainted until Task Manager's UI thread is free again, so those areas are left alone.
     EnumChildWindows(main, [](HWND child, LPARAM param) -> BOOL {
@@ -344,6 +797,64 @@ void ClearMain(HWND main, HDC dc, const RECT& rc) {
     }, reinterpret_cast<LPARAM>(dc));
     FillClear(dc, rc);
 }
+
+// The frame paint draws the caption strip (under the extended frame, inside the client area, a pixel
+// lower than the caption buttons) in transparent black around the app icon, which wiped the tint
+// there. The tint is put back under what it drew: read back, blended under, written again. Only
+// pixels less opaque than the tint are blended, so a strip already tinted (the frame was not
+// repainted, or the rows below it) is left as it is. Rare: frame and main window paints only.
+void TintCaption(HWND main) {
+    if (g_captionLayer || g_captionColor != DWMWA_COLOR_DEFAULT || !g_tintAlpha) {
+        return;
+    }
+    RECT caption{};
+    if (FAILED(DwmGetWindowAttribute(main, DWMWA_CAPTION_BUTTON_BOUNDS, &caption, sizeof(caption)))) {
+        return;
+    }
+    RECT client;
+    if (!GetClientRect(main, &client) || caption.bottom <= 0 || client.right <= 0) {
+        return;
+    }
+    int margin = MulDiv(4, GetDpiForWindow(main), 96);
+    int width = client.right, height = std::min<int>(caption.bottom + margin, client.bottom);
+    DWORD tint = TintPixel(WindowColor());
+    int tintAlpha = Channel(tint, 24);
+    if (!tintAlpha || height <= 0) {
+        return;  // No tint: transparent black is already right.
+    }
+    ListSurface strip;
+    HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
+    if (!dc) {
+        Wh_Log(L"TintCaption: GetDCEx failed: %u", GetLastError());
+        return;
+    }
+    if (EnsureSurface(strip, dc, width, height)) {
+        if (!BitBlt_Original(strip.dc, 0, 0, width, height, dc, 0, 0, SRCCOPY) || !GdiFlush()) {
+            Wh_Log(L"TintCaption: caption read failed");
+            FreeSurface(strip);
+            ReleaseDC_Original(main, dc);
+            return;
+        }
+        for (DWORD* p = strip.bits; p < strip.bits + width * height; ++p) {
+            if (Channel(*p, 24) >= tintAlpha) {
+                continue;
+            }
+            int keep = 255 - Channel(*p, 24);
+            DWORD out = 0;
+            for (int shift = 0; shift < 32; shift += 8) {
+                out |= DWORD(std::min(255, Channel(*p, shift) + Channel(tint, shift) * keep / 255)) << shift;
+            }
+            *p = out;
+        }
+        if (!BitBlt_Original(dc, 0, 0, width, height, strip.dc, 0, 0, SRCCOPY)) {
+            Wh_Log(L"TintCaption: caption write failed");
+        }
+    }
+    FreeSurface(strip);
+    ReleaseDC_Original(main, dc);
+}
+
+SIZE g_clearedSize{};  // Client size at the last clearing of the main window. UI thread.
 
 void EnsureClipChildren(HWND main) {
     LONG_PTR style = GetWindowLongPtrW(main, GWL_STYLE);
@@ -371,19 +882,102 @@ void ClearWholeMain(HWND main) {
     }
     if (GetClientRect(main, &client)) {
         ClearMain(main, dc, client);
+        g_clearedSize = {client.right, client.bottom};
     }
     ReleaseDC_Original(main, dc);
 }
 
+// Dragging the top edge up also exposes pixels under the search/title island.
+// The composition layer ends at the caption buttons, short of the island's bottom.
+void RepairTitleBand(HWND main, HDC dc) {
+    RECT buttons{}, title{};
+    if (!g_tintAlpha || FAILED(DwmGetWindowAttribute(main, DWMWA_CAPTION_BUTTON_BOUNDS, &buttons, sizeof(buttons))) ||
+        buttons.bottom <= 0 || !FindTitleBridge(main, buttons.bottom + 1, title)) {
+        return;
+    }
+    title.top = buttons.bottom + 1;
+    if (title.bottom > title.top) {
+        FillClear(dc, title);
+    }
+}
+
+// While the frame is dragged, avoid clearing the entire client area on every paint.
+void ClearGrownArea(HWND main) {
+    RECT client;
+    if (!GetClientRect(main, &client)) {
+        return;
+    }
+    SIZE old = g_clearedSize;
+    if (client.right <= old.cx && client.bottom <= old.cy) {
+        g_clearedSize = {client.right, client.bottom};
+        return;
+    }
+    HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
+    if (!dc) {
+        Wh_Log(L"ClearGrownArea: GetDCEx failed: %u", GetLastError());
+        return;
+    }
+    if (client.bottom > old.cy) RepairTitleBand(main, dc);
+    if (client.right > old.cx) {
+        ClearMain(main, dc, {old.cx, 0, client.right, client.bottom});
+    }
+    if (client.bottom > old.cy) {
+        ClearMain(main, dc, {0, old.cy, std::min(old.cx, client.right), client.bottom});
+    }
+    g_clearedSize = {client.right, client.bottom};
+    ReleaseDC_Original(main, dc);
+}
+
+// Maintain the index on layout, not once per chart on every frame. Under g_mutex.
+void SetPanePage(HWND bar, ScrollBarView& view, HWND page) {
+    if (view.panePage == page) return;
+    if (auto old = g_paneBars.find(view.panePage); old != g_paneBars.end()) {
+        old->second.erase(bar);
+        if (old->second.empty()) g_paneBars.erase(old);
+    }
+    view.panePage = page;
+    if (page) g_paneBars[page].insert(bar);
+}
+
+// Performance has two panes in one DirectUI window. A wide chart moves
+// behind the device list; its horizontal bar marks the actual viewport.
+// Use the same bounds for painting, reserving and clearing the chart.
+void ClipChartToPane(HWND chart, RECT& screen) {
+    HWND page = GetParent(GetParent(chart));
+    auto bars = g_paneBars.find(page);
+    if (bars == g_paneBars.end()) return;
+    for (HWND bar : bars->second) {
+        if (!IsWindowVisible(bar) || GetParent(GetParent(bar)) != page) continue;
+        RECT track;
+        if (GetWindowRect(bar, &track) && screen.right > track.left && screen.left < track.right) {
+            screen.left = std::max(screen.left, track.left);
+            screen.right = std::min(screen.right, track.right);
+            screen.bottom = std::min(screen.bottom, track.top);
+            break;
+        }
+    }
+}
+
 // Child windows paint their own image (Details: list view inside the DirectUI page), so a parent's
 // image must not cover them.
-void ExcludeChildren(HDC dc, HWND list, HWND main) {
+void ExcludeChildren(HDC dc, HWND list, HWND main, std::vector<HWND>* movedCharts) {
     for (HWND child = GetWindow(list, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
         if (!IsWindowVisible(child)) {
             continue;
         }
         RECT rc;
         GetWindowRect(child, &rc);
+        if (HWND chart = GetWindow(child, GW_CHILD); chart && HasClass(chart, L"CvChartWindow")) {
+            ClipChartToPane(chart, rc);
+            if (IsRectEmpty(&rc)) {
+                continue;
+            }
+            if (movedCharts) {
+                for (; chart; chart = GetWindow(chart, GW_HWNDNEXT)) {
+                    if (HasClass(chart, L"CvChartWindow")) movedCharts->push_back(chart);
+                }
+            }
+        }
         MapWindowPoints(nullptr, main, (POINT*)&rc, 2);
         ExcludeClipRect(dc, rc.left, rc.top, rc.right, rc.bottom);
     }
@@ -396,9 +990,98 @@ DwmSetWindowAttribute_t DwmSetWindowAttribute_Original = DwmSetWindowAttribute;
 using DwmExtendFrameIntoClientArea_t = decltype(&DwmExtendFrameIntoClientArea);
 DwmExtendFrameIntoClientArea_t DwmExtendFrameIntoClientArea_Original = DwmExtendFrameIntoClientArea;
 
+// The main DC bypasses child clipping. Scrolled charts can be entirely above
+// the page even though their windows still have WS_VISIBLE.
+bool ClipToParents(HWND hwnd, HWND main, RECT& rect) {
+    for (HWND parent = GetParent(hwnd); parent && parent != main; parent = GetParent(parent)) {
+        RECT client;
+        if (!GetClientRect(parent, &client)) {
+            return false;
+        }
+        MapWindowPoints(parent, main, reinterpret_cast<POINT*>(&client), 2);
+        if (!IntersectRect(&rect, &rect, &client)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void PresentMovedCharts(const std::vector<HWND>& charts);
+
 // Copies the drawn part of a list image into the main window.
-void PresentNow(HWND hwnd, ListSurface& s, const RECT& rc) {
+void PresentNow(HWND hwnd, ListSurface& s, const RECT& rc, bool includeCharts = true) {
     // Hidden windows still draw: the Performance charts keep updating through GetDC on other pages.
+    if (!IsWindowVisible(hwnd)) {
+        return;
+    }
+    HWND main = GetAncestor(hwnd, GA_ROOT);
+    POINT offset{};
+    MapWindowPoints(hwnd, main, &offset, 1);
+    RECT dst = rc;
+    OffsetRect(&dst, offset.x, offset.y);
+    if (HasClass(hwnd, L"CvChartWindow")) {
+        RECT viewport;
+        if (!GetWindowRect(hwnd, &viewport)) {
+            return;
+        }
+        ClipChartToPane(hwnd, viewport);
+        if (IsRectEmpty(&viewport)) {
+            return;
+        }
+        MapWindowPoints(nullptr, main, reinterpret_cast<POINT*>(&viewport), 2);
+        if (!IntersectRect(&dst, &dst, &viewport)) {
+            return;
+        }
+    }
+    if (!ClipToParents(hwnd, main, dst)) {
+        return;
+    }
+    HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
+    if (!dc) {
+        Wh_Log(L"GetDCEx failed: %u", GetLastError());
+        return;
+    }
+    std::vector<HWND> charts;
+    ExcludeChildren(dc, hwnd, main, includeCharts && HasClass(hwnd, L"DirectUIHWND") ? &charts : nullptr);
+    BitBlt_Original(dc, dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top, s.dc,
+                    dst.left - offset.x, dst.top - offset.y, SRCCOPY);
+    ReleaseDC_Original(main, dc);
+    if (!charts.empty()) PresentMovedCharts(charts);
+}
+
+// DirectUI scrolls the chart containers without asking chartv to draw.
+// Fill the holes excluded above from the last completed chart images now,
+// rather than leaving slices of the old frame until the next data sample.
+void PresentMovedCharts(const std::vector<HWND>& charts) {
+    for (HWND chart : charts) {
+        auto it = g_surfaces.find(chart);
+        if (it == g_surfaces.end() || !IsWindowVisible(chart)) continue;
+        auto& image = it->second;
+        if (image.depth || !image.dc) continue;
+        RECT client;
+        if (GetClientRect(chart, &client) && client.right == image.width && client.bottom == image.height) {
+            PresentNow(chart, image, client, false);
+        }
+    }
+}
+
+// A ScrollBar control is drawn whole; a window with scroll bars only outside its client area.
+bool IsScrollBarControl(HWND hwnd) {
+    return HasClass(hwnd, L"ScrollBar");
+}
+
+// The client area of `hwnd` in its window coordinates.
+RECT ClientInWindow(HWND hwnd) {
+    RECT window, client;
+    GetWindowRect(hwnd, &window);
+    GetClientRect(hwnd, &client);
+    MapWindowPoints(hwnd, nullptr, (POINT*)&client, 2);
+    OffsetRect(&client, -window.left, -window.top);
+    return client;
+}
+
+// Copies the scroll bar image of `hwnd` into the main window. Called under g_mutex.
+void PresentScrollBarsNow(HWND hwnd, ListSurface& s) {
     if (!IsWindowVisible(hwnd)) {
         return;
     }
@@ -408,11 +1091,15 @@ void PresentNow(HWND hwnd, ListSurface& s, const RECT& rc) {
         Wh_Log(L"GetDCEx failed: %u", GetLastError());
         return;
     }
-    ExcludeChildren(dc, hwnd, main);
-    POINT offset{0, 0};
-    MapWindowPoints(hwnd, main, &offset, 1);
-    BitBlt_Original(dc, offset.x + rc.left, offset.y + rc.top, rc.right - rc.left, rc.bottom - rc.top, s.dc,
-                    rc.left, rc.top, SRCCOPY);
+    RECT window;
+    GetWindowRect(hwnd, &window);
+    MapWindowPoints(nullptr, main, (POINT*)&window, 2);
+    if (!IsScrollBarControl(hwnd)) {
+        RECT client = ClientInWindow(hwnd);
+        ExcludeClipRect(dc, window.left + client.left, window.top + client.top, window.left + client.right,
+                        window.top + client.bottom);
+    }
+    BitBlt_Original(dc, window.left, window.top, s.width, s.height, s.dc, 0, 0, SRCCOPY);
     ReleaseDC_Original(main, dc);
 }
 
@@ -422,26 +1109,32 @@ void PresentNow(HWND hwnd, ListSurface& s, const RECT& rc) {
 // after all pending WM_PAINT.
 constexpr UINT_PTR kPresentTimer = 0x7467;
 
-
 // While the user drags the frame, the modal size loop dispatches WM_TIMER only at the end, so the
 // lists would stay stale for the whole drag. Then clearings and paints are shown at once.
 std::atomic<HWND> g_sizing;
 
+// Called under g_mutex. The scroll bars are drawn again over the cleared areas: they are not
+// repainted by their windows (an old area of a moved bar can overlap the new one).
 void FlushClears(HWND main) {
     auto clears = g_pendingClears.find(main);
-    if (clears != g_pendingClears.end()) {
-        if (HDC dc = GetDCEx(main, nullptr, DCX_CACHE)) {
-            for (const RECT& rc : clears->second) {
-                FillClear(dc, rc);
-            }
-            ReleaseDC_Original(main, dc);
+    if (clears == g_pendingClears.end()) {
+        return;
+    }
+    if (HDC dc = GetDCEx(main, nullptr, DCX_CACHE)) {
+        for (const RECT& rc : clears->second) {
+            FillClear(dc, rc);
         }
-        g_pendingClears.erase(clears);
+        ReleaseDC_Original(main, dc);
+    }
+    g_pendingClears.erase(clears);
+    for (auto& [hwnd, view] : g_scrollBars) {
+        if (view.image.dc && IsWindow(hwnd) && GetAncestor(hwnd, GA_ROOT) == main) {
+            PresentScrollBarsNow(hwnd, view.image);
+        }
     }
 }
 
-void CALLBACK PresentPending(HWND main, UINT, UINT_PTR id, DWORD) {
-    KillTimer(main, id);
+void PresentPending(HWND main) {
     if (g_unloading) {
         return;
     }
@@ -472,7 +1165,13 @@ void RefreshAll(HWND main) {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     for (auto& [list, s] : g_surfaces) {
         if (s.depth == 0 && s.dc && IsWindow(list) && GetAncestor(list, GA_ROOT) == main) {
-            PresentNow(list, s, RECT{0, 0, s.width, s.height});
+            // This pass already visits every chart. Don't scan all surfaces again per page.
+            PresentNow(list, s, RECT{0, 0, s.width, s.height}, false);
+        }
+    }
+    for (auto& [hwnd, view] : g_scrollBars) {
+        if (view.image.dc && IsWindow(hwnd) && GetAncestor(hwnd, GA_ROOT) == main) {
+            PresentScrollBarsNow(hwnd, view.image);
         }
     }
 }
@@ -517,8 +1216,11 @@ void RemoveSubclasses() {
     std::vector<HWND> windows;
     {
         std::lock_guard<std::recursive_mutex> lock(g_mutex);
-        windows.assign(g_subclassed.begin(), g_subclassed.end());
-        g_subclassed.clear();
+        windows.reserve(g_trackedChildren.size() + g_mainWindows.size());
+        windows.insert(windows.end(), g_trackedChildren.begin(), g_trackedChildren.end());
+        windows.insert(windows.end(), g_mainWindows.begin(), g_mainWindows.end());
+        g_trackedChildren.clear();
+        g_mainWindows.clear();
     }
     for (HWND hwnd : windows) {
         if (IsWindow(hwnd)) {
@@ -552,22 +1254,85 @@ void SetHostsAlpha(HWND main, BYTE alpha) {
     }, alpha);
 }
 
-// The hosts are layered, so the main window's invalidation does not reach them.
-void RedrawEverything(HWND main) {
-    constexpr UINT kFlags = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW;
-    RedrawWindow(main, nullptr, nullptr, kFlags | RDW_FRAME);
-    EnumChildWindows(main, [](HWND child, LPARAM) -> BOOL {
+// The hosts are layered, so the main window's invalidation does not reach them. RDW_UPDATENOW
+// (painting before returning) only on the window's own thread; elsewhere it is only invalidated.
+void RedrawEverything(HWND main, bool now = true) {
+    UINT flags = RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | (now ? RDW_UPDATENOW : 0);
+    RedrawWindow(main, nullptr, nullptr, flags | RDW_FRAME);
+    EnumChildWindows(main, [](HWND child, LPARAM flags) -> BOOL {
         if (IsHostWindow(child)) {
-            RedrawWindow(child, nullptr, nullptr, kFlags);
+            RedrawWindow(child, nullptr, nullptr, UINT(flags));
         }
         return TRUE;
-    }, 0);
+    }, flags);
+}
+
+// DirectUI (dui70) keeps each element's measured size and measures again only when the element
+// changes, so names measured with the previous row font kept their old width and were cut off
+// with "..." until the page was rebuilt. Each DirectUI window holds its root element at window
+// extra offset 0 (HWNDElement::StaticWndProc); the exported _InvalidateCachedDSConstraints marks
+// that whole tree for measuring, and a WM_SIZE pair (the real size last) lays it out again.
+// dui70 registers the class for Task Manager (its module), so a window qualifies when its root
+// element's vtable lies in dui70 or Task Manager. UI thread of the windows.
+bool IsOwnThread(HWND hwnd);
+
+bool IsDirectUiElement(void* element) {
+    HMODULE owner = nullptr;
+    void* vtable = nullptr;
+    if (!ReadProcessMemory(GetCurrentProcess(), element, &vtable, sizeof(vtable), nullptr) || !vtable) {
+        return false;
+    }
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                              static_cast<LPCWSTR>(vtable), &owner) &&
+           (owner == GetModuleHandleW(L"dui70.dll") || owner == GetModuleHandleW(nullptr));
+}
+
+void RelayoutDirectUi(HWND main) {
+    using Invalidate_t = void(__cdecl*)(void* element);
+    HMODULE dui = GetModuleHandleW(L"dui70.dll");
+    if (!dui) {
+        return;
+    }
+    struct Exports {
+        Invalidate_t invalidate;
+        HMODULE module;
+    } exports{reinterpret_cast<Invalidate_t>(GetProcAddress(
+                  dui, "?_InvalidateCachedDSConstraints@Element@DirectUI@@KAXPEAV12@@Z")),
+              GetModuleHandleW(nullptr)};
+    if (!exports.invalidate) {
+        Wh_Log(L"dui70 layout export not found");
+        return;
+    }
+    EnumChildWindows(main, [](HWND hwnd, LPARAM param) -> BOOL {
+        auto& exports = *reinterpret_cast<Exports*>(param);
+        RECT client;
+        if (!HasClass(hwnd, L"DirectUIHWND") || !IsOwnThread(hwnd) ||
+            GetClassLongPtrW(hwnd, GCLP_HMODULE) != reinterpret_cast<ULONG_PTR>(exports.module) ||
+            !GetClientRect(hwnd, &client)) {
+            return TRUE;
+        }
+        if (void* root = reinterpret_cast<void*>(GetWindowLongPtrW(hwnd, 0)); root && IsDirectUiElement(root)) {
+            exports.invalidate(root);
+            SendMessageW(hwnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(client.right + 1, client.bottom));
+            SendMessageW(hwnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(client.right, client.bottom));
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&exports));
 }
 
 // Undoes every change to the main window. UI thread, after its subclass is removed.
 void FreeThreadText();
 
 void RestoreMain(HWND main) {
+    RestoreTitleBridge(main);
+    RemoveCaptionLayer();
+    if (g_captionColor != DWMWA_COLOR_DEFAULT) {
+        g_captionColor = DWMWA_COLOR_DEFAULT;
+        HRESULT hr = DwmSetWindowAttribute(main, DWMWA_CAPTION_COLOR, &g_captionColor, sizeof(g_captionColor));
+        if (FAILED(hr)) {
+            Wh_Log(L"Restoring caption colour failed: %08X", hr);
+        }
+    }
     xaml::StopFindingPage(main);
     xaml::Restore();
     SetHostsAlpha(main, 255);
@@ -578,20 +1343,87 @@ void RestoreMain(HWND main) {
         SetWindowLongPtrW(main, GWL_STYLE, GetWindowLongPtrW(main, GWL_STYLE) & ~WS_CLIPCHILDREN);
         g_addedClipChildren = false;
     }
+    RelayoutDirectUi(main);  // Names measured with the row font, measured again with Task Manager's.
     // Painted now; the paint hooks are already removed.
     RedrawEverything(main);
     FreeThreadText();
 }
 
+constexpr UINT_PTR kPaletteTimer = 0x746C;
+// A frame change dropped during a theme refresh (see SetWindowPos_Hook) is applied once the refresh
+// ends: some of them are the ones that turn the caption into client area, and without them the
+// system caption is drawn over Task Manager's own title (a doubled title bar).
+constexpr UINT_PTR kFrameTimer = 0x746D;
+using SetWindowPos_t = decltype(&SetWindowPos);
+extern SetWindowPos_t SetWindowPos_Original;
+bool g_frameChangeDropped = false;  // UI thread.
+
+void ApplyDroppedFrameChange(HWND main) {
+    int left = int(g_refreshUntil - GetTickCount());
+    if (left > 0) {
+        if (!SetTimer(main, kFrameTimer, left + 50, nullptr)) {
+            Wh_Log(L"Frame timer failed: %u", GetLastError());
+        }
+        return;
+    }
+    KillTimer(main, kFrameTimer);
+    if (g_frameChangeDropped) {
+        g_frameChangeDropped = false;
+        SetWindowPos_Original(main, nullptr, 0, 0, 0, 0,
+                              SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+}
+
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR) {
     if (msg == kUnsubclassMessage) {
         KillTimer(hwnd, kPresentTimer);
+        KillTimer(hwnd, kPaletteTimer);
+        KillTimer(hwnd, kFrameTimer);
         RemoveWindowSubclass(hwnd, MainSubclass, kSubclassId);
+        if (g_frameChangeDropped) {
+            // Not left for the timer just killed. Direct call: the hooks are already removed.
+            g_frameChangeDropped = false;
+            SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
         RestoreMain(hwnd);
         return 0;
     }
     if (g_unloading && msg != WM_NCDESTROY) {
         return DefSubclassProc(hwnd, msg, wp, lp);  // Until the unsubclass message arrives.
+    }
+    // KillTimer doesn't remove already queued messages. Keep DLL addresses
+    // out of WM_TIMER so queued ticks are harmless after unsubclassing.
+    if (msg == WM_TIMER && !lp) {
+        switch (wp) {
+            case kPresentTimer:
+                KillTimer(hwnd, wp);
+                PresentPending(hwnd);
+                return 0;
+            case xaml::kFindPageTimer:
+                KillTimer(hwnd, wp);
+                xaml::FindPageNow(hwnd);
+                return 0;
+            case xaml::kRestoreSizeTimer:
+                xaml::PutSizeBack();
+                return 0;
+        }
+    }
+    if (msg == WM_TIMER && wp == kPaletteTimer) {
+        KillTimer(hwnd, kPaletteTimer);
+        // DirectUI can read the previous palette while XAML is processing
+        // the broadcast. Reapply it locally once the UI queue is idle.
+        DefSubclassProc(hwnd, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"ImmersiveColorSet"));
+        return 0;
+    }
+    if (msg == kRelayoutMessage) {
+        RelayoutDirectUi(hwnd);
+        RedrawEverything(hwnd);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == kFrameTimer) {
+        ApplyDroppedFrameChange(hwnd);
+        return 0;
     }
     if (msg == WM_ERASEBKGND) {
         return 1;  // Painted in RepaintMain; erasing would wipe the list images (see there).
@@ -604,15 +1436,28 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
             // While the frame is dragged every frame repaints the whole client area, and clearing it
             // each time makes resizing lag. The white fill is only visible to GDI screen capture, so
             // the paint is skipped until WM_EXITSIZEMOVE repaints once.
+            // With a tint the uncleared area shows, so only the area the window grew by is filled
+            // then, and the caption strip the frame paint wiped is tinted again.
             if (g_sizing == hwnd) {
                 ValidateRect(hwnd, nullptr);
+                ClearGrownArea(hwnd);
+                TintCaption(hwnd);
                 return 0;
             }
             ValidateRect(hwnd, nullptr);
             ClearWholeMain(hwnd);
             // The app icon of the caption is drawn by the frame paint into the same top strip.
             DefSubclassProc(hwnd, WM_NCPAINT, 1, 0);
+            UpdateCaptionLayer(hwnd);
+            TintCaption(hwnd);
             return 0;
+        }
+        case WM_NCPAINT:
+        case WM_NCACTIVATE: {
+            // Both draw the caption strip again (see TintCaption).
+            LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+            TintCaption(hwnd);
+            return result;
         }
         case WM_ENTERSIZEMOVE:
             g_sizing = hwnd;
@@ -627,16 +1472,36 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
         case WM_DWMCOLORIZATIONCOLORCHANGED:
         case WM_DWMCOMPOSITIONCHANGED: {
             // Before Task Manager handles it: its frame change is dropped only during a refresh.
+            // Not before the window is shown: in the dark theme Task Manager sends itself
+            // WM_THEMECHANGED while starting, and the frame changes that follow are the ones that
+            // turn the caption into client area (dropped, the system caption stayed visible).
+            if (!IsWindowVisible(hwnd)) {
+                return DefSubclassProc(hwnd, msg, wp, lp);
+            }
             g_refreshUntil = GetTickCount() + kRefreshDuration;
+            bool palette = msg == WM_SETTINGCHANGE && lp &&
+                           !lstrcmpiW(reinterpret_cast<LPCWSTR>(lp), L"ImmersiveColorSet");
             LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+            if (palette && !SetTimer(hwnd, kPaletteTimer, 50, nullptr)) {
+                Wh_Log(L"Palette refresh timer failed: %u", GetLastError());
+            }
             ScheduleRefresh(hwnd);
             return result;
         }
         case WM_NCDESTROY:
+            g_transparentBridge = nullptr;
+            RemoveCaptionLayer();
+            g_captionColor = DWMWA_COLOR_DEFAULT;
             RemoveWindowSubclass(hwnd, MainSubclass, kSubclassId);
             {
                 std::lock_guard<std::recursive_mutex> lock(g_mutex);
-                g_subclassed.erase(hwnd);
+                g_mainWindows.erase(hwnd);
+                g_pendingClears.erase(hwnd);
+            }
+            // The timers die with the window; a later main window starts with no state of this one.
+            g_frameChangeDropped = false;
+            if (g_sizing == hwnd) {
+                g_sizing = nullptr;
             }
             xaml::StopFindingPage(hwnd);
             xaml::Restore();  // Revokes the handlers: the frames may outlive this window.
@@ -650,8 +1515,9 @@ void SchedulePresent(HWND main) {
     if (g_unloading || !IsSubclassedMain(main)) {
         return;  // Only the unsubclass message kills the timer.
     }
-    if (!SetTimer(main, kPresentTimer, 0, PresentPending)) {
-        PresentPending(main, 0, 0, 0);  // A list on another thread: flushed now, not held back.
+    if (!SetTimer(main, kPresentTimer, 0, nullptr)) {
+        Wh_Log(L"Present timer failed: %u", GetLastError());
+        PresentPending(main);
     }
 }
 
@@ -668,18 +1534,49 @@ void Present(HWND hwnd, ListSurface& s, const RECT& rc) {
         return;
     }
     UnionRect(&s.pending, &s.pending, &rc);
-    SchedulePresent(main);
 }
 
-// Scrolling moves pixels inside the (invisible) host instead of repainting them; the image under it
-// has to be repainted whole.
+// Scrolling moves pixels inside the (invisible) host and repaints only the area uncovered. The
+// list image is moved the same way, so it is not repainted whole on every step (a maximized 4K
+// window scrolled visibly slower).
 using ScrollWindowEx_t = decltype(&ScrollWindowEx);
 ScrollWindowEx_t ScrollWindowEx_Original;
+
+bool ScrollSurface(HWND hwnd, int dx, int dy, const RECT* scroll, const RECT* clip) {
+    RECT client;
+    GetClientRect(hwnd, &client);
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    auto it = g_surfaces.find(hwnd);
+    if (it == g_surfaces.end() || it->second.depth > 0 || !it->second.dc ||
+        it->second.width != client.right || it->second.height != client.bottom) {
+        return false;
+    }
+    ListSurface& s = it->second;
+    RECT area = client, bounds = client;
+    if (scroll) {
+        IntersectRect(&area, &area, scroll);
+    }
+    if (clip) {
+        IntersectRect(&bounds, &bounds, clip);
+    }
+    // The pixels of `area` that land inside `bounds` once moved.
+    RECT dst = area;
+    OffsetRect(&dst, dx, dy);
+    if (IntersectRect(&dst, &dst, &bounds)) {
+        RECT src = dst;
+        OffsetRect(&src, -dx, -dy);
+        BitBlt_Original(s.dc, dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top, s.dc, src.left,
+                        src.top, SRCCOPY);
+        GdiFlush();
+        Present(hwnd, s, dst);
+    }
+    return true;
+}
 
 int WINAPI ScrollWindowEx_Hook(HWND hwnd, int dx, int dy, const RECT* scroll, const RECT* clip, HRGN update,
                                LPRECT updateRect, UINT flags) {
     int result = ScrollWindowEx_Original(hwnd, dx, dy, scroll, clip, update, updateRect, flags);
-    if (!g_unloading && IsListWindow(hwnd)) {
+    if (!g_unloading && result != ERROR && IsListWindow(hwnd) && !ScrollSurface(hwnd, dx, dy, scroll, clip)) {
         InvalidateRect(hwnd, nullptr, FALSE);
     }
     return result;
@@ -696,9 +1593,14 @@ void ClearInMain(HWND hwnd, const RECT& screenRect) {
     HWND main = GetAncestor(hwnd, GA_ROOT);
     RECT rc = screenRect;
     MapWindowPoints(nullptr, main, (POINT*)&rc, 2);
+    // SetTimer resets an existing timer. During a continuous scroll, keep
+    // the first deadline instead of postponing it on each move and paint.
+    bool first;
     {
         std::lock_guard<std::recursive_mutex> lock(g_mutex);
-        g_pendingClears[main].push_back(rc);
+        auto& clears = g_pendingClears[main];
+        first = clears.empty();
+        clears.push_back(rc);
     }
     RedrawWindow(main, &rc, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
     // The list host is layered, so the main window's invalidation does not reach it: the page
@@ -711,9 +1613,10 @@ void ClearInMain(HWND hwnd, const RECT& screenRect) {
             break;
         }
     }
-    SchedulePresent(main);
+    if (first) {
+        SchedulePresent(main);
+    }
 }
-
 
 // Where the window was before a position change, if it was showing anything there. A window that
 // was hidden left nothing behind; clearing its old rect would punch holes into the page still shown
@@ -721,7 +1624,10 @@ void ClearInMain(HWND hwnd, const RECT& screenRect) {
 struct TrackedPosition {
     RECT rect;
     bool visible;
+    int wheelRemainder = 0;
 };
+
+constexpr UINT_PTR kScrollBarTimer = 0x746B;  // On a window with scroll bars: their animation.
 
 // On the window's own thread, when the window goes away or the mod unloads.
 void FreeWindowSurface(HWND hwnd) {
@@ -731,26 +1637,138 @@ void FreeWindowSurface(HWND hwnd) {
         FreeSurface(it->second);
         g_surfaces.erase(it);
     }
+    if (auto bars = g_scrollBars.find(hwnd); bars != g_scrollBars.end()) {
+        SetPanePage(hwnd, bars->second, nullptr);
+        FreeSurface(bars->second.image);
+        g_scrollBars.erase(bars);
+    }
+    g_gdiTextWindows.erase(hwnd);
+    g_lostPaints.erase(hwnd);
+}
+
+void AnimateScrollBars(HWND hwnd);
+void OnScrollBarMessage(HWND hwnd, UINT msg);
+
+struct GridBars {
+    HWND horizontal = nullptr;
+    HWND vertical = nullptr;
+};
+
+GridBars VisibleGridBars(HWND page) {
+    GridBars bars;
+    EnumChildWindows(page, [](HWND child, LPARAM data) -> BOOL {
+        if (IsScrollBarControl(child) && IsWindowVisible(child)) {
+            auto& bars = *reinterpret_cast<GridBars*>(data);
+            if (GetWindowLongPtrW(child, GWL_STYLE) & SBS_VERT) {
+                bars.vertical = child;
+            } else {
+                bars.horizontal = child;
+            }
+        }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&bars));
+    return bars;
+}
+
+bool ShiftWheel(HWND hwnd, WPARAM wp, int& remainder) {
+    HWND bar = nullptr;
+    if (HasClass(hwnd, L"DirectUIHWND")) {
+        bar = VisibleGridBars(hwnd).horizontal;
+        if (!bar) return false;
+    } else if (!(GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_HSCROLL)) {
+        return false;
+    }
+    int delta = remainder + GET_WHEEL_DELTA_WPARAM(wp);
+    remainder = delta % WHEEL_DELTA;
+    int steps = delta / WHEEL_DELTA;
+    if (bar) {
+        for (int i = 0; i < abs(steps) * 3 && IsWindow(bar); ++i) {
+            SendMessageW(GetParent(bar), WM_HSCROLL, steps > 0 ? SB_LINELEFT : SB_LINERIGHT,
+                         reinterpret_cast<LPARAM>(bar));
+        }
+    } else if (steps && HasClass(hwnd, L"SysListView32")) {
+        SendMessageW(hwnd, LVM_SCROLL, -steps * MulDiv(30, GetDpiForWindow(hwnd), 96), 0);
+    } else if (steps) {
+        return false;
+    }
+    return true;
+}
+
+// DirectUI brings an already visible row into view on button-up, shifting
+// the viewport by the focus border. Keep intentional larger movements.
+void RestoreGridPosition(HWND bar, int before, UINT message) {
+    if (!bar || !IsWindowVisible(bar)) return;
+    int drift = GetScrollPos(bar, SB_CTL) - before;
+    if (!drift || abs(drift) > 2) return;
+    SetScrollPos(bar, SB_CTL, before, TRUE);
+    SendMessageW(GetParent(bar), message, MAKEWPARAM(SB_THUMBTRACK, before), reinterpret_cast<LPARAM>(bar));
+}
+
+LRESULT SelectGridRow(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    GridBars bars = VisibleGridBars(hwnd);
+    int x = bars.horizontal ? GetScrollPos(bars.horizontal, SB_CTL) : 0;
+    int y = bars.vertical ? GetScrollPos(bars.vertical, SB_CTL) : 0;
+    LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+    RestoreGridPosition(bars.horizontal, x, WM_HSCROLL);
+    RestoreGridPosition(bars.vertical, y, WM_VSCROLL);
+    return result;
 }
 
 LRESULT CALLBACK TrackSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR data) {
     auto* old = reinterpret_cast<TrackedPosition*>(data);
+    // A cold light launch uses explicit system colours. On a live switch
+    // Task Manager sends CLR_DEFAULT instead; its RGB bits are black, which
+    // leaks into icon masks, hover brushes and separators in themed lists.
+    if (!g_unloading && (msg == LVM_SETBKCOLOR || msg == LVM_SETTEXTBKCOLOR || msg == LVM_SETTEXTCOLOR) &&
+        static_cast<COLORREF>(lp) == CLR_DEFAULT && HasClass(hwnd, L"SysListView32")) {
+        lp = GetSysColor(msg == LVM_SETTEXTCOLOR ? COLOR_WINDOWTEXT : COLOR_WINDOW);
+    }
+    if (!g_unloading && msg == WM_MOUSEWHEEL && (wp & MK_SHIFT) &&
+        ShiftWheel(hwnd, wp, old->wheelRemainder)) {
+        return 0;
+    }
+    if (!g_unloading && msg == WM_LBUTTONUP && HasClass(hwnd, L"DirectUIHWND")) {
+        return SelectGridRow(hwnd, msg, wp, lp);
+    }
     if (msg == kUnsubclassMessage) {
+        KillTimer(hwnd, kScrollBarTimer);
         RemoveWindowSubclass(hwnd, TrackSubclass, kSubclassId);
         delete old;
         FreeWindowSurface(hwnd);
+        return 0;
+    }
+    if (msg == WM_TIMER && wp == kScrollBarTimer) {
+        if (g_unloading) {
+            KillTimer(hwnd, kScrollBarTimer);
+        } else {
+            AnimateScrollBars(hwnd);
+        }
         return 0;
     }
     switch (msg) {
         case WM_WINDOWPOSCHANGING:
             GetWindowRect(hwnd, &old->rect);
             old->visible = IsWindowVisible(hwnd);
+            if (old->visible && HasClass(hwnd, L"CvChartWindow")) {
+                std::lock_guard<std::recursive_mutex> lock(g_mutex);
+                ClipChartToPane(hwnd, old->rect);
+            }
             break;
         case WM_WINDOWPOSCHANGED: {
             auto* pos = reinterpret_cast<WINDOWPOS*>(lp);
             bool changed = (pos->flags & SWP_HIDEWINDOW) || !(pos->flags & SWP_NOMOVE) || !(pos->flags & SWP_NOSIZE);
             if (changed && old->visible && !IsRectEmpty(&old->rect)) {
-                ClearInMain(hwnd, old->rect);
+                // A list-view header grows to the left as the columns scroll.
+                // Its visible area stays put; queuing a page clear on every
+                // step would defer the entire list until input stops.
+                RECT now;
+                if (HasClass(hwnd, L"SysHeader32") && IsWindowVisible(hwnd) &&
+                    GetWindowRect(hwnd, &now) && now.top == old->rect.top &&
+                    now.bottom == old->rect.bottom && now.right == old->rect.right) {
+                    InvalidateRect(hwnd, nullptr, FALSE);
+                } else {
+                    ClearInMain(hwnd, old->rect);
+                }
             }
             break;
         }
@@ -760,24 +1778,454 @@ LRESULT CALLBACK TrackSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_P
             FreeWindowSurface(hwnd);  // Not mid-paint: WM_NCDESTROY does not come inside its own paint.
             {
                 std::lock_guard<std::recursive_mutex> lock(g_mutex);
-                g_subclassed.erase(hwnd);
+                g_trackedChildren.erase(hwnd);
             }
             break;
     }
-    return DefSubclassProc(hwnd, msg, wp, lp);
+    LRESULT result = DefSubclassProc(hwnd, msg, wp, lp);
+    if (!g_unloading) {
+        OnScrollBarMessage(hwnd, msg);
+    }
+    return result;
 }
 
+// Under g_mutex, checked against g_unloading: RemoveSubclasses takes its list under the same lock
+// once g_unloading is set, so every subclass is either in that list or never installed.
 void Track(HWND hwnd) {
     DWORD_PTR existing;
-    if (!GetWindowSubclass(hwnd, TrackSubclass, kSubclassId, &existing)) {
-        auto* position = new TrackedPosition{};
-        if (!SetWindowSubclass(hwnd, TrackSubclass, kSubclassId, reinterpret_cast<DWORD_PTR>(position))) {
-            delete position;
+    if (GetWindowSubclass(hwnd, TrackSubclass, kSubclassId, &existing)) {
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (g_unloading) {
+        return;
+    }
+    auto* position = new TrackedPosition{};
+    if (!SetWindowSubclass(hwnd, TrackSubclass, kSubclassId, reinterpret_cast<DWORD_PTR>(position))) {
+        delete position;
+        return;
+    }
+    g_trackedChildren.insert(hwnd);
+}
+
+// ---- Scroll bars -------------------------------------------------------------------------------
+// user32 draws scroll bars itself, outside BeginPaint: the ScrollBar controls of the DirectUI pages
+// and the non-client scroll bars of the Details and Services list views. That drawing stays in the
+// invisible host. The mod draws its own scroll bars into the main window instead, in the style of
+// the XAML pages (Settings): a thin indicator while the list is used, a wider thumb with arrows
+// under the pointer, nothing when idle. Input still goes to user32's scroll bars; the drawing
+// follows their layout (GetScrollBarInfo).
+
+constexpr UINT kScrollBarFrame = 16;             // ms
+constexpr DWORD kScrollBarIdle = 1500;           // ms the indicator stays after the list is used
+constexpr DWORD kScrollBarCollapseDelay = 400;   // ms the bar stays expanded after the pointer leaves
+constexpr int kScrollBarStep = 48;               // Animation progress per frame, of 256 (about 90 ms).
+// Sizes at 96 DPI, as in the XAML ScrollBar.
+constexpr float kIndicatorWidth = 2;
+constexpr float kThumbWidth = 6;
+constexpr float kIndicatorInset = 3;  // From the outer edge.
+constexpr float kArrowHeight = 4;
+
+bool PageBackground(HWND chart, DWORD* background);
+
+bool HasScrollBars(HWND hwnd) {
+    return IsScrollBarControl(hwnd) || (GetWindowLongPtrW(hwnd, GWL_STYLE) & (WS_VSCROLL | WS_HSCROLL));
+}
+
+bool IsOwnThread(HWND hwnd) {
+    return GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId();
+}
+
+// Sends SBM_GETSCROLLBARINFO to a ScrollBar control: only on its own thread, outside g_mutex.
+bool ReadBarPart(HWND hwnd, LONG object, const RECT& window, BarPart* part) {
+    SCROLLBARINFO info{sizeof(info)};
+    if (!GetScrollBarInfo(hwnd, object, &info) ||
+        (info.rgstate[0] & (STATE_SYSTEM_INVISIBLE | STATE_SYSTEM_OFFSCREEN))) {
+        return false;
+    }
+    part->rect = info.rcScrollBar;
+    OffsetRect(&part->rect, -window.left, -window.top);
+    part->vertical = object == OBJID_VSCROLL ||
+                     (object == OBJID_CLIENT && (GetWindowLongPtrW(hwnd, GWL_STYLE) & SBS_VERT));
+    bool usable = !(info.rgstate[0] & STATE_SYSTEM_UNAVAILABLE) && info.xyThumbBottom > info.xyThumbTop;
+    part->thumbStart = usable ? info.xyThumbTop : 0;
+    part->thumbEnd = usable ? info.xyThumbBottom : 0;
+    part->arrow = info.dxyLineButton;
+    return !IsRectEmpty(&part->rect);
+}
+
+int ReadBars(HWND hwnd, const RECT& window, BarPart parts[2]) {
+    if (IsScrollBarControl(hwnd)) {
+        return ReadBarPart(hwnd, OBJID_CLIENT, window, &parts[0]) ? 1 : 0;
+    }
+    int count = 0;
+    count += ReadBarPart(hwnd, OBJID_VSCROLL, window, &parts[count]) ? 1 : 0;
+    count += ReadBarPart(hwnd, OBJID_HSCROLL, window, &parts[count]) ? 1 : 0;
+    return count;
+}
+
+// The background the bars sit on: a list view's own, or the page's. Called under g_mutex.
+bool BarBackground(HWND hwnd, DWORD* background) {
+    auto it = g_surfaces.find(hwnd);
+    if (it != g_surfaces.end() && it->second.hasBackground) {
+        *background = it->second.background;
+        return true;
+    }
+    return PageBackground(hwnd, background);
+}
+
+// The list background as RebuildAlpha turns it: the tint, premultiplied.
+DWORD TintPixel(DWORD background) {
+    DWORD a = DWORD(g_tintAlpha);
+    return a << 24 | DWORD(Channel(background, 16)) * a / 255 << 16 | DWORD(Channel(background, 8)) * a / 255 << 8 |
+           DWORD(Channel(background, 0)) * a / 255;
+}
+
+// Blends `ink` (an opaque colour) at `alpha` (0..255) over a premultiplied pixel.
+void BlendInk(DWORD& pixel, DWORD ink, int alpha) {
+    if (alpha <= 0) {
+        return;
+    }
+    int keep = 255 - alpha;
+    DWORD out = 0;
+    for (int shift = 0; shift < 32; shift += 8) {
+        int source = shift == 24 ? 255 : Channel(ink, shift);
+        out |= DWORD(source * alpha / 255 + Channel(pixel, shift) * keep / 255) << shift;
+    }
+    pixel = out;
+}
+
+// Draws into one bar in its own axes: `along` runs with the bar, `across` over its width.
+struct BarCanvas {
+    ListSurface& s;
+    const BarPart& part;
+    DWORD ink;
+
+    int Length() const { return part.vertical ? part.rect.bottom - part.rect.top : part.rect.right - part.rect.left; }
+    int Breadth() const { return part.vertical ? part.rect.right - part.rect.left : part.rect.bottom - part.rect.top; }
+
+    void Blend(int along, int across, int alpha) {
+        int x = part.rect.left + (part.vertical ? across : along);
+        int y = part.rect.top + (part.vertical ? along : across);
+        if (x >= 0 && y >= 0 && x < s.width && y < s.height) {
+            BlendInk(s.bits[y * s.width + x], ink, alpha);
+        }
+    }
+
+    // A capsule from `start` to `end` along the bar, `width` wide around `centre`, anti-aliased.
+    void Capsule(float start, float end, float centre, float width, int alpha) {
+        float radius = width / 2;
+        if (end - start < width) {
+            end = start + width;
+        }
+        for (int a = int(start) - 1; a <= int(end) + 1; a++) {
+            for (int c = int(centre - radius) - 1; c <= int(centre + radius) + 1; c++) {
+                float pa = a + 0.5f, pc = c + 0.5f;
+                float na = std::clamp(pa, start + radius, end - radius);
+                float distance = std::hypot(pa - na, pc - centre) - radius;
+                float coverage = std::clamp(0.5f - distance, 0.0f, 1.0f);
+                Blend(a, c, int(alpha * coverage));
+            }
+        }
+    }
+
+    // A triangle pointing to the start (or the end) of the bar, 4x4 supersampled.
+    void Arrow(float tipAlong, float centre, float height, bool towardsStart, int alpha) {
+        float direction = towardsStart ? 1.0f : -1.0f;  // From the tip to the base.
+        for (int a = int(tipAlong - height) - 1; a <= int(tipAlong + height) + 1; a++) {
+            for (int c = int(centre - height) - 1; c <= int(centre + height) + 1; c++) {
+                int inside = 0;
+                for (int sa = 0; sa < 4; sa++) {
+                    for (int sc = 0; sc < 4; sc++) {
+                        float depth = (a + (sa + 0.5f) / 4 - tipAlong) * direction;
+                        float side = std::fabs(c + (sc + 0.5f) / 4 - centre);
+                        inside += depth >= 0 && depth <= height && side <= depth ? 1 : 0;
+                    }
+                }
+                Blend(a, c, alpha * inside / 16);
+            }
+        }
+    }
+};
+
+void DrawBarPart(ListSurface& s, const BarPart& part, DWORD ink, int inkAlpha, const ScrollBarView& view,
+                 float scale) {
+    BarCanvas canvas{s, part, ink};
+    float t = view.expanded / 256.0f;
+    float width = (kIndicatorWidth + (kThumbWidth - kIndicatorWidth) * t) * scale;
+    float breadth = float(canvas.Breadth());
+    float collapsedCentre = breadth - kIndicatorInset * scale - kIndicatorWidth * scale / 2;
+    float centre = collapsedCentre + (breadth / 2 - collapsedCentre) * t;
+    int alpha = inkAlpha * view.visible / 256;
+    if (part.thumbEnd > part.thumbStart) {
+        canvas.Capsule(float(part.thumbStart), float(part.thumbEnd), centre, width, alpha);
+    }
+    int arrowAlpha = alpha * view.expanded / 256;
+    if (arrowAlpha > 0 && part.arrow > 0) {
+        float height = kArrowHeight * scale;
+        canvas.Arrow(part.arrow / 2.0f - height / 2, breadth / 2, height, true, arrowAlpha);
+        canvas.Arrow(canvas.Length() - part.arrow / 2.0f + height / 2, breadth / 2, height, false, arrowAlpha);
+    }
+}
+
+// Draws the bars from their last layout and shows them. Any thread, under g_mutex: no messages.
+void DrawScrollBars(HWND hwnd, ScrollBarView& view) {
+    DWORD background;
+    RECT window;
+    if (!view.laidOut || !BarBackground(hwnd, &background) || !GetWindowRect(hwnd, &window) ||
+        !EnsureSurface(view.image, nullptr, window.right - window.left, window.bottom - window.top)) {
+        return;  // Drawn once the page underneath has painted (see RedrawScrollBarsOf).
+    }
+    ListSurface& s = view.image;
+    // A list view's non-client bars share a window-sized bitmap. Never
+    // rewrite the millions of client pixels excluded by PresentScrollBarsNow.
+    RECT client{};
+    if (!IsScrollBarControl(hwnd)) {
+        RECT bounds{0, 0, s.width, s.height};
+        RECT area = ClientInWindow(hwnd);
+        IntersectRect(&client, &bounds, &area);
+    }
+    DWORD tint = TintPixel(background);
+    std::fill(s.bits, s.bits + client.top * s.width, tint);
+    for (int y = client.top; y < client.bottom; ++y) {
+        DWORD* row = s.bits + y * s.width;
+        std::fill(row, row + client.left, tint);
+        std::fill(row + client.right, row + s.width, tint);
+    }
+    std::fill(s.bits + client.bottom * s.width, s.bits + s.width * s.height, tint);
+    int luminance = (Channel(background, 16) * 299 + Channel(background, 8) * 587 + Channel(background, 0) * 114) / 1000;
+    bool dark = luminance < 128;
+    // The XAML thumb colour: ControlStrongFillColorDefault.
+    DWORD ink = dark ? 0xFFFFFF : 0x000000;
+    int inkAlpha = dark ? 139 : 114;
+    float scale = GetDpiForWindow(hwnd) / 96.0f;
+    for (int i = 0; i < view.count; i++) {
+        DrawBarPart(s, view.parts[i], ink, inkAlpha, view, scale > 0 ? scale : 1);
+    }
+    HWND main = GetAncestor(hwnd, GA_ROOT);
+    if (g_pendingClears.find(main) == g_pendingClears.end() || g_sizing == main) {
+        PresentScrollBarsNow(hwnd, s);
+    }  // Otherwise shown with the clearing (FlushClears).
+}
+
+void EnsureAnimation(HWND hwnd);
+
+// Lays out and draws the bars of `hwnd` again. On the window's own thread.
+void UpdateScrollBars(HWND hwnd) {
+    if (!IsOwnThread(hwnd) || !HasScrollBars(hwnd) || !RootIsSubclassedMain(hwnd)) {
+        return;
+    }
+    // Followed while still hidden too: a page shows its bars with the page, and nothing else would
+    // draw over the area under them.
+    Track(hwnd);
+    if (!IsWindowVisible(hwnd)) {
+        return;
+    }
+    RECT window;
+    GetWindowRect(hwnd, &window);
+    BarPart parts[2];
+    int count = ReadBars(hwnd, window, parts);
+    // A ScrollBar control with nothing to scroll still covers its area, which only the mod draws.
+    bool control = IsScrollBarControl(hwnd);
+    if (!count && !control) {
+        return;
+    }
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        ScrollBarView& view = g_scrollBars[hwnd];
+        bool horizontal = control && !(GetWindowLongPtrW(hwnd, GWL_STYLE) & SBS_VERT);
+        SetPanePage(hwnd, view, horizontal ? GetParent(GetParent(hwnd)) : nullptr);
+        std::copy(parts, parts + count, view.parts);
+        view.count = count;
+        view.laidOut = true;
+        DrawScrollBars(hwnd, view);
+    }
+    EnsureAnimation(hwnd);
+}
+
+// The page under some bars has painted, possibly in a new colour (theme change). Under g_mutex.
+void RedrawScrollBarsOf(HWND page) {
+    for (auto& [hwnd, view] : g_scrollBars) {
+        if ((hwnd == page || IsChild(page, hwnd)) && IsWindowVisible(hwnd)) {
+            DrawScrollBars(hwnd, view);
+        }
+    }
+}
+
+// Starts the animation if the bars are not at rest, or restarts it if its timer stopped coming
+// (it is not reset while running: pointer messages come faster than its frames). On the window's
+// own thread.
+void EnsureAnimation(HWND hwnd) {
+    constexpr DWORD kStalled = 10 * kScrollBarFrame;
+    bool start;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        auto it = g_scrollBars.find(hwnd);
+        if (it == g_scrollBars.end()) {
             return;
         }
-        std::lock_guard<std::recursive_mutex> lock(g_mutex);
-        g_subclassed.insert(hwnd);
+        ScrollBarView& view = it->second;
+        DWORD now = GetTickCount();
+        bool atRest = view.visible == 0 && int(view.activeUntil - now) <= 0;
+        start = view.animating ? now - view.lastFrame > kStalled : !atRest;
+        if (start) {
+            view.animating = true;
+            view.lastFrame = now;
+        }
     }
+    if (start && !SetTimer(hwnd, kScrollBarTimer, kScrollBarFrame, nullptr)) {
+        Wh_Log(L"Scroll bar timer failed: %u", GetLastError());
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        if (auto it = g_scrollBars.find(hwnd); it != g_scrollBars.end()) {
+            it->second.animating = false;
+        }
+    }
+}
+
+// Shows the bars of `hwnd` for a while: the list was scrolled or the pointer moved over it.
+void ActivateScrollBars(HWND hwnd) {
+    if (!IsOwnThread(hwnd)) {
+        return;  // Its timer can only be set on its thread.
+    }
+    bool known;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        auto it = g_scrollBars.find(hwnd);
+        known = it != g_scrollBars.end();
+        if (known) {
+            it->second.activeUntil = GetTickCount() + kScrollBarIdle;
+        }
+    }
+    if (!known) {
+        UpdateScrollBars(hwnd);  // Found now; activated on the next message.
+        return;
+    }
+    EnsureAnimation(hwnd);
+}
+
+// A DirectUI page gets the pointer, its ScrollBar controls do not.
+void ActivateChildScrollBars(HWND page) {
+    EnumChildWindows(page, [](HWND child, LPARAM) -> BOOL {
+        if (IsScrollBarControl(child) && IsWindowVisible(child)) {
+            ActivateScrollBars(child);
+        }
+        return TRUE;
+    }, 0);
+}
+
+bool PointerOverBars(HWND hwnd, const ScrollBarView& view) {
+    if (IsScrollBarControl(hwnd) && GetCapture() == hwnd) {
+        return true;  // Dragging the thumb.
+    }
+    POINT pointer;
+    RECT window;
+    if (!GetCursorPos(&pointer) || !GetWindowRect(hwnd, &window)) {
+        return false;
+    }
+    for (int i = 0; i < view.count; i++) {
+        RECT rc = view.parts[i].rect;
+        OffsetRect(&rc, window.left, window.top);
+        if (PtInRect(&rc, pointer)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int StepTowards(int value, int target) {
+    return value < target ? std::min(value + kScrollBarStep, target) : std::max(value - kScrollBarStep, target);
+}
+
+// kScrollBarTimer: expands under the pointer, collapses and fades out when idle.
+void AnimateScrollBars(HWND hwnd) {
+    bool done;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        auto it = g_scrollBars.find(hwnd);
+        if (it == g_scrollBars.end()) {
+            KillTimer(hwnd, kScrollBarTimer);
+            return;
+        }
+        ScrollBarView& view = it->second;
+        DWORD now = GetTickCount();
+        view.lastFrame = now;
+        if (PointerOverBars(hwnd, view)) {
+            view.hoverUntil = now + kScrollBarCollapseDelay;
+            view.activeUntil = now + kScrollBarIdle;
+        }
+        int expanded = int(view.hoverUntil - now) > 0 ? 256 : 0;
+        int visible = int(view.activeUntil - now) > 0 ? 256 : 0;
+        view.expanded = StepTowards(view.expanded, expanded);
+        view.visible = StepTowards(view.visible, visible);
+        done = view.visible == 0 && visible == 0;
+        if (done) {
+            view.expanded = 0;
+            view.animating = false;
+            KillTimer(hwnd, kScrollBarTimer);
+        }
+    }
+    UpdateScrollBars(hwnd);
+}
+
+// A page is shown by showing its host: the bars inside get no message of their own.
+void UpdateScrollBarsUnder(HWND host) {
+    EnumChildWindows(host, [](HWND child, LPARAM) -> BOOL {
+        if (HasScrollBars(child)) {
+            UpdateScrollBars(child);
+        }
+        return TRUE;
+    }, 0);
+}
+
+// After the window handled `msg`: its bars may have moved, changed or been used.
+void OnScrollBarMessage(HWND hwnd, UINT msg) {
+    if (msg == WM_WINDOWPOSCHANGED && IsHostWindow(hwnd)) {
+        UpdateScrollBarsUnder(hwnd);
+        return;
+    }
+    switch (msg) {
+        case WM_MOUSEMOVE:
+        case WM_NCMOUSEMOVE:
+        case WM_MOUSEWHEEL:
+        case WM_MOUSEHWHEEL:
+            if (HasScrollBars(hwnd)) {
+                ActivateScrollBars(hwnd);
+            } else if (HasClass(hwnd, L"DirectUIHWND")) {
+                ActivateChildScrollBars(hwnd);
+            }
+            break;
+        case WM_WINDOWPOSCHANGED:
+        case WM_NCPAINT:
+        case WM_ENABLE:
+        case WM_THEMECHANGED:
+        case WM_STYLECHANGED:
+        case SBM_SETSCROLLINFO:
+        case SBM_SETPOS:
+        case SBM_SETRANGE:
+        case SBM_SETRANGEREDRAW:
+            if (HasScrollBars(hwnd)) {
+                UpdateScrollBars(hwnd);
+            }
+            break;
+    }
+}
+
+// The lists update their scroll bars through SetScrollInfo, which is also how the bars are found.
+// Only a position change shows them: the Processes list sets its range on every refresh.
+using SetScrollInfo_t = decltype(&SetScrollInfo);
+SetScrollInfo_t SetScrollInfo_Original;
+
+int WINAPI SetScrollInfo_Hook(HWND hwnd, int bar, LPCSCROLLINFO info, BOOL redraw) {
+    bool watched = !g_unloading && hwnd && IsOwnThread(hwnd) && IsListWindow(hwnd);
+    int before = watched ? GetScrollPos(hwnd, bar) : 0;
+    int result = SetScrollInfo_Original(hwnd, bar, info, redraw);
+    if (watched) {
+        if (info && (info->fMask & SIF_POS) && GetScrollPos(hwnd, bar) != before) {
+            ActivateScrollBars(hwnd);
+        }
+        UpdateScrollBars(hwnd);
+    }
+    return result;
 }
 
 // ---- Text --------------------------------------------------------------------------------------
@@ -803,7 +2251,7 @@ struct TextOp {
     COLORREF color;
 };
 
-using TextOps = std::vector<std::shared_ptr<TextOp>>;
+using TextOps = std::vector<std::unique_ptr<TextOp>>;
 thread_local std::unordered_map<HDC, TextOps> t_text;
 
 // thread_local destructors do not run for a thread that outlives the mod: frees the buckets now.
@@ -813,6 +2261,42 @@ void FreeThreadText() {
 
 // Paints run on the thread that owns the list windows.
 thread_local int t_paintDepth = 0;
+thread_local HWND t_paintWindow;  // The outermost window being painted.
+
+// The fallback decision changes only at the end of an outer paint, under g_mutex.
+thread_local bool t_gdiText;
+
+// Runs left at the end of a paint were never copied to the surface. Only runs inside the painted
+// rect count: list views draw whole rows into their buffer and copy just the updated cells, and runs
+// clipped away entirely (measuring DCs, DirectUI cells narrowed by a resize) never showed anyway.
+bool LostText(const RECT& painted) {
+    for (auto& [dc, ops] : t_text) {
+        for (auto& op : ops) {
+            RECT ink;
+            if (IntersectRect(&ink, &op->clip, &op->bounds) && IntersectRect(&ink, &ink, &painted)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Switches a window to GDI text only when it keeps losing text: GDI text is a fallback for copies
+// the hooks do not follow, not for one discarded buffer. The caller (EndRedirect) holds g_mutex;
+// InvalidateRect of a window on this thread sends no message, so that is safe.
+void CountLostText(HWND hwnd, bool lost) {
+    constexpr int kLostPaintsForGdi = 3;
+    if (!lost) {
+        g_lostPaints.erase(hwnd);
+        return;
+    }
+    if (++g_lostPaints[hwnd] < kLostPaintsForGdi || !g_gdiTextWindows.insert(hwnd).second) return;
+    g_lostPaints.erase(hwnd);
+    WCHAR name[64] = L"";
+    GetClassNameW(hwnd, name, ARRAYSIZE(name));
+    Wh_Log(L"Text of %s did not reach its image; drawn by GDI", name);
+    InvalidateRect(hwnd, nullptr, TRUE);
+}
 // Set while Direct2D draws onto a surface: its own BitBlt calls must not move the runs.
 thread_local bool t_compositing = false;
 
@@ -857,36 +2341,31 @@ struct GlyphLine {
 bool BuildGlyphLine(HDC dc, UINT options, LPCWSTR text, UINT count, const INT* dx, GlyphLine& line) {
     line.glyphs.resize(count);
     if (options & ETO_GLYPH_INDEX) {
-        for (UINT i = 0; i < count; i++) {
-            line.glyphs[i] = text[i];
-        }
+        std::copy_n(text, count, line.glyphs.begin());
     } else {
-        std::vector<WORD> indices(count);
-        if (GetGlyphIndicesW(dc, text, count, indices.data(), GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR) {
-            return false;
-        }
-        for (UINT i = 0; i < count; i++) {
-            if (indices[i] == 0xFFFF) {
-                return false;  // Needs font fallback, which GDI does and a single face cannot.
-            }
-            line.glyphs[i] = indices[i];
+        if (GetGlyphIndicesW(dc, text, count, line.glyphs.data(), GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR ||
+            std::find(line.glyphs.begin(), line.glyphs.end(), 0xFFFF) != line.glyphs.end()) {
+            return false;  // A missing glyph needs GDI font fallback.
         }
     }
-    std::vector<INT> widths(count);
-    if (dx) {
-        int step = (options & ETO_PDY) ? 2 : 1;
-        for (UINT i = 0; i < count; i++) {
-            if (step == 2 && dx[i * 2 + 1] != 0) {
-                return false;  // Vertical offsets.
-            }
-            widths[i] = dx[i * step];
+    // Most cells already supply advances. Only GDI measurement needs scratch storage.
+    INT local[64];
+    std::vector<INT> longer;
+    bool paired = dx && (options & ETO_PDY);
+    if (!dx) {
+        INT* widths = local;
+        if (count > ARRAYSIZE(local)) {
+            longer.resize(count);
+            widths = longer.data();
         }
-    } else if (!GetCharWidthI(dc, 0, count, line.glyphs.data(), widths.data())) {
-        return false;
+        if (!GetCharWidthI(dc, 0, count, line.glyphs.data(), widths)) return false;
+        dx = widths;
     }
-    line.advances.assign(widths.begin(), widths.end());
-    for (INT w : widths) {
-        line.width += w;
+    line.advances.reserve(count);
+    for (UINT i = 0; i < count; ++i, dx += paired ? 2 : 1) {
+        if (paired && dx[1] != 0) return false;  // Vertical offsets.
+        line.advances.push_back(FLOAT(*dx));
+        line.width += *dx;
     }
     return true;
 }
@@ -925,7 +2404,15 @@ IDWriteFontFace* WithWeight(IDWriteFontFace* face, FLOAT weight) {
 
 // Keyed by the logical font, not the HFONT: handles are deleted and reused, logical fonts are few.
 // Guarded by g_mutex; released in Wh_ModUninit.
-std::unordered_map<std::wstring, std::shared_ptr<IDWriteFontFace>> g_faces;
+[[clang::no_destroy]] std::unordered_map<std::wstring, std::shared_ptr<IDWriteFontFace>> g_faces;
+
+const std::shared_ptr<IDWriteFontFace>* LookUpFontFace(HDC dc, const LOGFONTW& logFont);
+
+// The last font looked up on this thread: a paint draws most runs in one or two fonts. Plain data,
+// so nothing is released when a thread outlives the mod: an element of g_faces, whose nodes stay
+// in place until the map is cleared on unload.
+thread_local LOGFONTW t_lastFont;
+thread_local const std::shared_ptr<IDWriteFontFace>* t_lastFace;
 
 std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
     LOGFONTW logFont{};
@@ -935,11 +2422,24 @@ std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
     // Bytes after the name's terminator are not part of the font.
     size_t nameLength = wcsnlen(logFont.lfFaceName, LF_FACESIZE);
     std::fill(logFont.lfFaceName + nameLength, logFont.lfFaceName + LF_FACESIZE, L'\0');
+    if (t_lastFace && memcmp(&logFont, &t_lastFont, sizeof(logFont)) == 0) {
+        return *t_lastFace;
+    }
+    const std::shared_ptr<IDWriteFontFace>* face = LookUpFontFace(dc, logFont);
+    if (!face) {
+        return nullptr;
+    }
+    t_lastFont = logFont;
+    t_lastFace = face;
+    return *face;
+}
+
+const std::shared_ptr<IDWriteFontFace>* LookUpFontFace(HDC dc, const LOGFONTW& logFont) {
     std::wstring key(reinterpret_cast<const wchar_t*>(&logFont), sizeof(logFont) / sizeof(wchar_t));
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     auto it = g_faces.find(key);
     if (it != g_faces.end()) {
-        return it->second;
+        return &it->second;
     }
     IDWriteFontFace* face = nullptr;
     if (FAILED(g_gdiInterop->CreateFontFaceFromHdc(dc, &face))) {
@@ -948,13 +2448,12 @@ std::shared_ptr<IDWriteFontFace> FontFaceOf(HDC dc) {
     if (_wcsicmp(logFont.lfFaceName, kRowFace) == 0) {
         face = WithWeight(face, kRowWeight);
     }
-    std::shared_ptr<IDWriteFontFace> shared(face, FaceRelease());
-    g_faces[key] = shared;
-    return shared;
+    auto inserted = g_faces.emplace(std::move(key), std::shared_ptr<IDWriteFontFace>(face, FaceRelease()));
+    return &inserted.first->second;
 }
 
 // Captures one ExtTextOutW call as a glyph run. `box` receives the text cell, for opaque backgrounds.
-std::shared_ptr<TextOp> RenderText(HDC dc, int x, int y, UINT options, const RECT* rect, LPCWSTR text,
+std::unique_ptr<TextOp> RenderText(HDC dc, int x, int y, UINT options, const RECT* rect, LPCWSTR text,
                                    UINT count, const INT* dx, RECT* box) {
     UINT align = GetTextAlign(dc);
     if ((options & ETO_RTLREADING) || !HasPlainMapping(dc)) {
@@ -985,7 +2484,7 @@ std::shared_ptr<TextOp> RenderText(HDC dc, int x, int y, UINT options, const REC
     POINT origin{x, baseline};
     LPtoDP(dc, &origin, 1);
 
-    auto op = std::make_shared<TextOp>();
+    auto op = std::make_unique<TextOp>();
     op->face = std::move(face);
     op->emSize = FLOAT(tm.tmHeight - tm.tmInternalLeading);
     op->glyphs = std::move(line.glyphs);
@@ -1041,15 +2540,62 @@ bool CalledFromUxTheme() {
 using ExtTextOutW_t = BOOL(WINAPI*)(HDC, int, int, UINT, const RECT*, LPCWSTR, UINT, const INT*);
 ExtTextOutW_t ExtTextOutW_Original;
 
+// Greyscale copies of the fonts GDI still draws list text with, keyed by the logical font. Guarded
+// by g_mutex; deleted in Wh_ModUninit, after the hooks are gone.
+std::unordered_map<std::wstring, HFONT> g_greyFonts;
+
+// Text GDI still draws in a list (runs DirectWrite cannot take, or a window whose runs got lost)
+// must not use ClearType: its per-channel coverage survives the alpha rebuild as red and blue
+// fringes over the backdrop. The same font with greyscale antialiasing is selected for the call.
+BOOL GreyscaleTextOut(HDC dc, int x, int y, UINT options, const RECT* rect, LPCWSTR text, UINT count,
+                      const INT* dx) {
+    HGDIOBJ font = GetCurrentObject(dc, OBJ_FONT);
+    LOGFONTW logFont{};
+    HFONT grey = nullptr;
+    if (font && GetObjectW(font, sizeof(logFont), &logFont) && logFont.lfQuality != ANTIALIASED_QUALITY &&
+        logFont.lfQuality != NONANTIALIASED_QUALITY) {
+        std::fill(logFont.lfFaceName + wcsnlen(logFont.lfFaceName, LF_FACESIZE), logFont.lfFaceName + LF_FACESIZE,
+                  L'\0');
+        logFont.lfQuality = ANTIALIASED_QUALITY;
+        std::wstring key(reinterpret_cast<const wchar_t*>(&logFont), sizeof(logFont) / sizeof(wchar_t));
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        auto [it, inserted] = g_greyFonts.try_emplace(std::move(key), nullptr);
+        if (inserted && !(it->second = CreateFontIndirectW(&logFont))) {
+            Wh_Log(L"Greyscale font failed: %u", GetLastError());
+        }
+        grey = it->second;
+    }
+    if (!grey) {
+        return ExtTextOutW_Original(dc, x, y, options, rect, text, count, dx);
+    }
+    HGDIOBJ old = SelectObject(dc, grey);
+    BOOL ok = ExtTextOutW_Original(dc, x, y, options, rect, text, count, dx);
+    SelectObject(dc, old);
+    return ok;
+}
+
+void DeleteGreyFonts() {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    for (auto& [key, font] : g_greyFonts) {
+        if (font) {
+            DeleteObject(font);
+        }
+    }
+    g_greyFonts.clear();
+}
+
 BOOL WINAPI ExtTextOutW_Hook(HDC dc, int x, int y, UINT options, const RECT* rect, LPCWSTR text, UINT count,
                              const INT* dx) {
     if (t_paintDepth == 0 || !text || count == 0 || !g_dwrite || CalledFromUxTheme()) {
         return ExtTextOutW_Original(dc, x, y, options, rect, text, count, dx);
     }
+    if (t_gdiText) {
+        return GreyscaleTextOut(dc, x, y, options, rect, text, count, dx);
+    }
     RECT box;
     auto op = RenderText(dc, x, y, options, rect, text, count, dx, &box);
     if (!op) {
-        return ExtTextOutW_Original(dc, x, y, options, rect, text, count, dx);
+        return GreyscaleTextOut(dc, x, y, options, rect, text, count, dx);
     }
     if ((options & ETO_OPAQUE) && rect) {
         ExtTextOutW_Original(dc, 0, 0, ETO_OPAQUE, rect, nullptr, 0, nullptr);
@@ -1067,36 +2613,39 @@ RECT DeviceRect(HDC dc, int x, int y, int cx, int cy) {
 }
 
 // Moves the masks inside the copied source rect to the destination DC.
-void TransferText(HDC src, RECT from, HDC dst, RECT to) {
+void TransferText(HDC src, int sx, int sy, HDC dst, int x, int y, int cx, int cy) {
+    if (!t_paintDepth || t_compositing || !src || src == dst || t_text.empty()) return;
     auto it = t_text.find(src);
-    if (it == t_text.end()) {
+    if (it == t_text.end() || it->second.empty()) {
         return;
     }
+    RECT from = DeviceRect(src, sx, sy, cx, cy);
+    RECT to = DeviceRect(dst, x, y, cx, cy);
     int ox = to.left - from.left, oy = to.top - from.top;
     TextOps& ops = it->second;
     TextOps& out = t_text[dst];
-    for (auto op = ops.begin(); op != ops.end();) {
+    // Compact once, preserving draw order in both DCs without copying glyph arrays.
+    size_t kept = 0;
+    for (auto& op : ops) {
         RECT overlap;
-        if (!IntersectRect(&overlap, &(*op)->bounds, &from)) {
-            ++op;
+        if (!IntersectRect(&overlap, &op->bounds, &from)) {
+            if (&ops[kept] != &op) ops[kept] = std::move(op);
+            ++kept;
             continue;
         }
-        auto moved = std::make_shared<TextOp>(**op);
-        moved->origin.x += ox;
-        moved->origin.y += oy;
-        OffsetRect(&moved->bounds, ox, oy);
-        OffsetRect(&moved->clip, ox, oy);
-        IntersectRect(&moved->clip, &moved->clip, &to);
-        out.push_back(std::move(moved));
-        op = ops.erase(op);
+        op->origin.x += ox;
+        op->origin.y += oy;
+        OffsetRect(&op->bounds, ox, oy);
+        OffsetRect(&op->clip, ox, oy);
+        IntersectRect(&op->clip, &op->clip, &to);
+        out.push_back(std::move(op));
     }
+    ops.resize(kept);
 }
 
 BOOL WINAPI BitBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, DWORD rop) {
     BOOL ok = BitBlt_Original(dst, x, y, cx, cy, src, sx, sy, rop);
-    if (ok && t_paintDepth > 0 && !t_compositing && src && src != dst) {
-        TransferText(src, DeviceRect(src, sx, sy, cx, cy), dst, DeviceRect(dst, x, y, cx, cy));
-    }
+    if (ok) TransferText(src, sx, sy, dst, x, y, cx, cy);
     return ok;
 }
 
@@ -1110,9 +2659,7 @@ using GdiTransparentBlt_t = decltype(&GdiTransparentBlt);
 GdiTransparentBlt_t GdiTransparentBlt_Original;
 
 void TransferScaled(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy) {
-    if (t_paintDepth > 0 && !t_compositing && src && src != dst && cx == scx && cy == scy) {
-        TransferText(src, DeviceRect(src, sx, sy, scx, scy), dst, DeviceRect(dst, x, y, cx, cy));
-    }
+    if (cx == scx && cy == scy) TransferText(src, sx, sy, dst, x, y, cx, cy);
 }
 
 BOOL WINAPI StretchBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy,
@@ -1160,7 +2707,7 @@ void ReleaseTextTarget() {
 void ReleaseText() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     ReleaseTextTarget();
-    g_faces.clear();
+    decltype(g_faces)().swap(g_faces);  // Release faces and buckets before DLL unload.
     if (g_gdiInterop) g_gdiInterop->Release();
     if (g_dwrite) g_dwrite->Release();
     if (g_d2d) g_d2d->Release();
@@ -1201,6 +2748,7 @@ void CompositeText(ListSurface& s, const RECT& rc, TextOps& ops) {
         return;
     }
     target->BeginDraw();
+    std::optional<COLORREF> lastColor;
     for (auto& op : ops) {
         RECT clip;
         if (!IntersectRect(&clip, &op->clip, &rc)) {
@@ -1210,8 +2758,11 @@ void CompositeText(ListSurface& s, const RECT& rc, TextOps& ops) {
         target->PushAxisAlignedClip(D2D1::RectF(FLOAT(clip.left), FLOAT(clip.top), FLOAT(clip.right),
                                                 FLOAT(clip.bottom)),
                                     D2D1_ANTIALIAS_MODE_ALIASED);
-        brush->SetColor(D2D1::ColorF(GetRValue(op->color) / 255.0f, GetGValue(op->color) / 255.0f,
-                                     GetBValue(op->color) / 255.0f));
+        if (lastColor != op->color) {
+            brush->SetColor(D2D1::ColorF(GetRValue(op->color) / 255.0f, GetGValue(op->color) / 255.0f,
+                                         GetBValue(op->color) / 255.0f));
+            lastColor = op->color;
+        }
         DWRITE_GLYPH_RUN run{op->face.get(), op->emSize, UINT32(op->glyphs.size()), op->glyphs.data(),
                              op->advances.data(), nullptr, FALSE, 0};
         target->DrawGlyphRun(D2D1::Point2F(FLOAT(op->origin.x - rc.left), FLOAT(op->origin.y - rc.top)), &run,
@@ -1255,6 +2806,8 @@ HDC BeginRedirect(HWND hwnd, HDC realDc) {
     s.depth = 1;
     if (t_paintDepth++ == 0) {
         t_text.clear();
+        t_paintWindow = hwnd;
+        t_gdiText = g_gdiTextWindows.contains(hwnd);
     }
     s.wholeDirty = false;
     return s.dc;
@@ -1294,6 +2847,13 @@ HDC EndRedirect(HWND hwnd, HDC dc, RECT rc, bool* redirected) {
     }
     IntersectRect(&rc, &rc, &bounds);
     if (HasClass(hwnd, L"CvChartWindow")) {
+        // During resize chartv can acquire and release the new DC before
+        // copying any pixels. Leave that empty DIB transparent; rebuilding
+        // its alpha would turn every zero into opaque black.
+        if (!s.hasBackground && std::all_of(s.bits, s.bits + s.width * s.height,
+                                           [](DWORD pixel) { return pixel == 0; })) {
+            SetRectEmpty(&rc);
+        }
         DWORD background;
         s.inheritsBackground = PageBackground(hwnd, &background);
         if (s.inheritsBackground) {
@@ -1302,12 +2862,27 @@ HDC EndRedirect(HWND hwnd, HDC dc, RECT rc, bool* redirected) {
         }
     }
     if (!IsRectEmpty(&rc)) {
-        RebuildAlpha(s, rc);
-        CompositeText(s, rc, t_text[s.dc]);
+        bool hadBackground = s.hasBackground;
+        DWORD oldBackground = s.background;
+        int oldTint = s.tint;
+        RebuildAlpha(hwnd, s, rc);
+        if (auto text = t_text.find(s.dc); text != t_text.end()) {
+            CompositeText(s, rc, text->second);
+        }
         Present(hwnd, s, rc);
+        if (!hadBackground || s.background != oldBackground || s.tint != oldTint) {
+            RedrawScrollBarsOf(hwnd);  // Drawn on this background and tint.
+        }
+        if (!s.inheritsBackground && HasClass(hwnd, L"DirectUIHWND") && IsWindowVisible(hwnd) &&
+            g_pageColor.exchange(s.background) != s.background) {
+            // The rest of the window is tinted in this colour (FillClear): cleared again.
+            InvalidateRect(GetAncestor(hwnd, GA_ROOT), nullptr, FALSE);
+        }
     }
     t_text.erase(s.dc);
     if (--t_paintDepth == 0) {
+        CountLostText(t_paintWindow, LostText(rc));
+        t_paintWindow = nullptr;
         t_text.clear();
     }
     HDC real = s.windowDc;
@@ -1320,7 +2895,8 @@ BeginPaint_t BeginPaint_Original;
 
 HDC WINAPI BeginPaint_Hook(HWND hwnd, LPPAINTSTRUCT ps) {
     HDC dc = BeginPaint_Original(hwnd, ps);
-    if (!dc || g_unloading || !IsListWindow(hwnd) || !RootIsSubclassedMain(hwnd)) {
+    // ScrollBar controls stay in the host: the mod draws its own scroll bars (see UpdateScrollBars).
+    if (!dc || g_unloading || !IsListWindow(hwnd) || IsScrollBarControl(hwnd) || !RootIsSubclassedMain(hwnd)) {
         return dc;
     }
     HDC surface = BeginRedirect(hwnd, dc);
@@ -1403,7 +2979,6 @@ HRESULT WINAPI DwmExtendFrameIntoClientArea_Hook(HWND hwnd, const MARGINS* margi
     return DwmExtendFrameIntoClientArea_Original(hwnd, margins);
 }
 
-using SetWindowPos_t = decltype(&SetWindowPos);
 SetWindowPos_t SetWindowPos_Original;
 
 // On theme changes Task Manager re-applies its frame with SWP_FRAMECHANGED. That wipes the pages
@@ -1415,7 +2990,11 @@ BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int cx, int c
     constexpr UINT kPureFrameChange = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER;
     if (!g_unloading && (flags & SWP_FRAMECHANGED) && (flags & kPureFrameChange) == kPureFrameChange &&
         !(flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) && int(g_refreshUntil - GetTickCount()) > 0 &&
-        IsMainWindow(hwnd)) {
+        IsSubclassedMain(hwnd) && IsOwnThread(hwnd)) {
+        if (!g_frameChangeDropped) {
+            g_frameChangeDropped = true;
+            ApplyDroppedFrameChange(hwnd);  // Schedules it for the end of the refresh.
+        }
         return TRUE;
     }
     return SetWindowPos_Original(hwnd, after, x, y, cx, cy, flags);
@@ -1424,6 +3003,17 @@ BOOL WINAPI SetWindowPos_Hook(HWND hwnd, HWND after, int x, int y, int cx, int c
 // Task Manager sets Mica on the main window right before showing it, which is opaque until the mod
 // would re-apply Acrylic on the first list paint: the open animation showed a solid dark window.
 HRESULT WINAPI DwmSetWindowAttribute_Hook(HWND hwnd, DWORD attribute, LPCVOID value, DWORD size) {
+    if (attribute == DWMWA_USE_IMMERSIVE_DARK_MODE && value && size == sizeof(BOOL) && IsMainWindow(hwnd)) {
+        bool dark = *static_cast<const BOOL*>(value) != FALSE;
+        if (g_darkTheme.exchange(dark) != dark) {
+            // The page colour is of the old theme. On Settings (XAML only) no list paints to
+            // replace it, so the theme's colour is used until one does.
+            g_pageColor = kNoColor;
+            if (!g_unloading && IsSubclassedMain(hwnd)) {
+                RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
+            }
+        }
+    }
     if (!g_unloading && attribute == DWMWA_SYSTEMBACKDROP_TYPE && value && size == sizeof(int) &&
         IsMainWindow(hwnd)) {
         g_requestedBackdrop = *static_cast<const int*>(value);
@@ -1450,20 +3040,94 @@ bool IsMainWindow(HWND hwnd) {
     return hwnd && HasClass(hwnd, L"TaskManagerWindow");
 }
 
+// The row font is swapped where a font is selected into a DC, not where it is created: DirectUI
+// caches the fonts it creates for the life of the process, so a swap at creation could only change
+// after a restart. Selected in place of Task Manager's font, it is used for measuring and drawing
+// alike, so a setting change or unload takes effect with the next layout (see RelayoutDirectUi).
+// Each cached DirectUI handle needs its own replacement so SelectObject can return the exact
+// original handle even when two fonts have identical metrics. Own lock: selected
+// from any thread, also inside g_mutex.
+std::mutex g_rowFontLock;
+std::unordered_map<HGDIOBJ, HFONT> g_rowFonts;
+std::unordered_map<HGDIOBJ, HGDIOBJ> g_originalFonts;
+std::vector<HFONT> g_selectedRowFonts;  // Replacements whose original was deleted while selected.
 
-using CreateFontIndirectW_t = decltype(&CreateFontIndirectW);
-CreateFontIndirectW_t CreateFontIndirectW_Original;
-
-HFONT WINAPI CreateFontIndirectW_Hook(const LOGFONTW* font) {
-    if (g_unloading || !g_rowFont || !font || font->lfHeight != kRowFontHeight || _wcsicmp(font->lfFaceName, L"Segoe UI") != 0) {
-        return CreateFontIndirectW_Original(font);
+HFONT RowFontFor(HGDIOBJ object) {
+    LOGFONTW font{};
+    if (!GetObjectW(object, sizeof(font), &font) ||
+        font.lfHeight != kRowFontHeight || _wcsicmp(font.lfFaceName, L"Segoe UI") != 0) {
+        return nullptr;
     }
-    LOGFONTW copy = *font;
-    copy.lfHeight = kServicesFontHeight;
-    wcscpy_s(copy.lfFaceName, kRowFace);
-    return CreateFontIndirectW_Original(&copy);
+    std::lock_guard<std::mutex> lock(g_rowFontLock);
+    auto [it, inserted] = g_rowFonts.try_emplace(object, nullptr);
+    if (inserted) {
+        font.lfHeight = kServicesFontHeight;
+        wcscpy_s(font.lfFaceName, kRowFace);
+        if (!(it->second = CreateFontIndirectW(&font))) {
+            Wh_Log(L"Row font failed: %u", GetLastError());
+        } else {
+            g_originalFonts.emplace(it->second, object);
+        }
+    }
+    return it->second;
 }
 
+decltype(&DeleteObject) DeleteObject_Original;
+
+BOOL WINAPI DeleteObject_Hook(HGDIOBJ object) {
+    if (!object || GetObjectType(object) != OBJ_FONT) {
+        return DeleteObject_Original(object);
+    }
+    std::lock_guard<std::mutex> lock(g_rowFontLock);
+    BOOL result = DeleteObject_Original(object);
+    if (result) {
+        auto it = g_rowFonts.find(object);
+        if (it != g_rowFonts.end()) {
+            HFONT row = it->second;
+            g_originalFonts.erase(row);
+            g_rowFonts.erase(it);
+            if (row && !DeleteObject_Original(row)) {
+                g_selectedRowFonts.push_back(row);  // Still selected in a DC; retried on unload.
+            }
+        }
+    }
+    return result;
+}
+
+void DeleteRowFonts() {
+    std::lock_guard<std::mutex> lock(g_rowFontLock);
+    for (auto& [key, font] : g_rowFonts) {
+        // Fails only while still selected in some DC: that DC keeps it, Task Manager's next select
+        // replaces it.
+        if (font && !DeleteObject(font)) {
+            Wh_Log(L"Row font still selected, left to Task Manager");
+        }
+    }
+    for (HFONT font : g_selectedRowFonts) {
+        if (!DeleteObject(font)) Wh_Log(L"Row font still selected, left to Task Manager");
+    }
+    g_selectedRowFonts.clear();
+    g_rowFonts.clear();
+    g_originalFonts.clear();
+}
+
+using SelectObject_t = decltype(&SelectObject);
+SelectObject_t SelectObject_Original;
+
+HGDIOBJ WINAPI SelectObject_Hook(HDC dc, HGDIOBJ object) {
+    if (!object || GetObjectType(object) != OBJ_FONT) {
+        return SelectObject_Original(dc, object);
+    }
+    if (!g_unloading && g_rowFont) {
+        if (HFONT row = RowFontFor(object)) {
+            object = row;
+        }
+    }
+    HGDIOBJ previous = SelectObject_Original(dc, object);
+    std::lock_guard<std::mutex> lock(g_rowFontLock);
+    auto it = g_originalFonts.find(previous);
+    return it == g_originalFonts.end() ? previous : it->second;
+}
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 CreateWindowExW_t CreateWindowExW_Original;
@@ -1472,13 +3136,17 @@ CreateWindowExW_t CreateWindowExW_Original;
 // shows during the open animation.
 // Everything else done to the main window is undone from its unsubclass message, so nothing else is
 // done when this fails.
+// Under g_mutex for the reason given at Track.
 bool SubclassMain(HWND hwnd) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (g_unloading) {
+        return false;
+    }
     if (!SetWindowSubclass(hwnd, MainSubclass, kSubclassId, 0)) {
         Wh_Log(L"Main window subclass failed");
         return false;
     }
-    std::lock_guard<std::recursive_mutex> lock(g_mutex);
-    g_subclassed.insert(hwnd);
+    g_mainWindows.insert(hwnd);
     return true;
 }
 
@@ -1486,8 +3154,8 @@ bool SubclassMain(HWND hwnd) {
 // on a thread whose main window is subclassed: otherwise they could outlive the module.
 bool MainSubclassedOnThisThread() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
-    for (HWND hwnd : g_subclassed) {
-        if (IsMainWindow(hwnd) && GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
+    for (HWND hwnd : g_mainWindows) {
+        if (IsOwnThread(hwnd)) {
             return true;
         }
     }
@@ -1507,6 +3175,10 @@ void OnWindowCreated(HWND hwnd) {
     }
     if (IsMainWindow(hwnd) && SubclassMain(hwnd)) {
         ApplyBackdrop(hwnd);
+    }
+    // Followed from creation: a page can show its ScrollBar controls before it first sets them.
+    if (IsScrollBarControl(hwnd) && IsListWindow(hwnd) && RootIsSubclassedMain(hwnd)) {
+        Track(hwnd);
     }
     // The application resources exist once the first island bridge is created. Only the main
     // window's own islands: g_brushes belongs to its UI thread.
@@ -1586,8 +3258,9 @@ struct ClearedBrush {
 };
 // Strong XAML references: released on the UI thread by Restore(), never by the automatic destructor
 // at process exit.
-[[clang::no_destroy]] std::optional<std::vector<ClearedBackground>> g_backgrounds{std::in_place};
-std::vector<ClearedBrush> g_brushes;
+using Backgrounds = std::unordered_map<uintptr_t, ClearedBackground>;
+[[clang::no_destroy]] std::optional<Backgrounds> g_backgrounds{std::in_place};
+[[clang::no_destroy]] std::vector<ClearedBrush> g_brushes;  // Released by Restore().
 bool g_brushCleared = false;
 
 wux::DependencyProperty BackgroundProperty(const wux::DependencyObject& element) {
@@ -1598,18 +3271,20 @@ wux::DependencyProperty BackgroundProperty(const wux::DependencyObject& element)
 }
 
 void ClearBackground(const wux::DependencyObject& element) {
-    auto property = BackgroundProperty(element);
-    if (!property || !g_backgrounds) {
+    if (!g_backgrounds) return;
+    // COM identity is only a lookup key. Check the weak reference before
+    // reusing an entry, since a destroyed element's address can be recycled.
+    auto identity = element.as<IUnknown>();
+    auto key = reinterpret_cast<uintptr_t>(identity.get());
+    auto it = g_backgrounds->find(key);
+    if (it != g_backgrounds->end() && it->second.element.get() == element) {
+        element.SetValue(it->second.property, nullptr);
         return;
     }
-    std::erase_if(*g_backgrounds, [](const ClearedBackground& c) { return !c.element.get(); });
-    for (auto& cleared : *g_backgrounds) {
-        if (cleared.element.get() == element) {
-            element.SetValue(property, nullptr);  // A page loaded again: keep the first original.
-            return;
-        }
-    }
-    g_backgrounds->push_back({winrt::make_weak(element), property, element.ReadLocalValue(property)});
+    auto property = BackgroundProperty(element);
+    if (!property) return;
+    g_backgrounds->insert_or_assign(key, ClearedBackground{winrt::make_weak(element), property,
+                                                          element.ReadLocalValue(property)});
     element.SetValue(property, nullptr);
 }
 
@@ -1698,6 +3373,8 @@ void OnPageLoaded(const winrt::Windows::Foundation::IInspectable& page) {
         if (!element || !IsPageClass(ClassOf(element))) {
             return;
         }
+        if (!g_backgrounds) return;
+        std::erase_if(*g_backgrounds, [](const auto& entry) { return !entry.second.element.get(); });
         ClearBelow(element, 0);
         ClearShellAbove(element);
     } catch (...) {
@@ -1712,13 +3389,13 @@ struct WatchedFrame {
     winrt::weak_ref<wux::Controls::Frame> frame;
     winrt::event_token navigated;
 };
-std::vector<WatchedFrame> g_frames;  // UI thread only.
+[[clang::no_destroy]] std::vector<WatchedFrame> g_frames;  // UI thread only.
 
 struct PendingLoad {
     winrt::weak_ref<wux::FrameworkElement> page;
     winrt::event_token loaded;
 };
-std::vector<PendingLoad> g_pendingLoads;  // UI thread only; revoked on unload if still pending.
+[[clang::no_destroy]] std::vector<PendingLoad> g_pendingLoads;  // UI thread only; revoked on unload if still pending.
 
 void ProcessWhenLoaded(const winrt::Windows::Foundation::IInspectable& content) {
     auto page = content.try_as<wux::FrameworkElement>();
@@ -1729,6 +3406,7 @@ void ProcessWhenLoaded(const winrt::Windows::Foundation::IInspectable& content) 
         OnPageLoaded(page);
         return;
     }
+    std::erase_if(g_pendingLoads, [](const PendingLoad& p) { return !p.page.get(); });
     for (auto& pending : g_pendingLoads) {
         if (pending.page.get() == page) {
             return;
@@ -1753,6 +3431,7 @@ void ProcessWhenLoaded(const winrt::Windows::Foundation::IInspectable& content) 
 }
 
 void WatchFrame(const wux::Controls::Frame& frame) {
+    std::erase_if(g_frames, [](const WatchedFrame& f) { return !f.frame.get(); });
     for (auto& watched : g_frames) {
         if (watched.frame.get() == frame) {
             return;
@@ -1796,20 +3475,17 @@ void** WINAPI ContentFrame_Hook(void* self, void** result) {
 // ContentFrame() is not called again until the next one. The pages' MeasureOverride is (two folded
 // templates cover all of them), so the Frame is found as the ancestor of the page measured. UI thread.
 bool g_findFrame = false;
-constexpr UINT_PTR kFindPageTimer = 0x7469;
-constexpr UINT_PTR kRestoreSizeTimer = 0x746A;
 constexpr UINT kFindPageTimeout = 250;
 HWND g_resizedMain;
 RECT g_resizedFrom;
-void CALLBACK PutSizeBackNow(HWND, UINT, UINT_PTR, DWORD);
 
 void FindFrameAbove(wux::DependencyObject element) {
     for (; element; element = wux::Media::VisualTreeHelper::GetParent(element)) {
         if (auto frame = element.try_as<wux::Controls::Frame>()) {
             g_findFrame = false;
             WatchFrame(frame);
-            if (g_resizedMain) {
-                SetTimer(g_resizedMain, kRestoreSizeTimer, 0, PutSizeBackNow);  // Not inside layout.
+            if (g_resizedMain && !SetTimer(g_resizedMain, kRestoreSizeTimer, 0, nullptr)) {
+                Wh_Log(L"Early size restore timer failed: %u", GetLastError());
             }
             return;
         }
@@ -1876,12 +3552,15 @@ void PutSizeBack() {
     }
     KillTimer(main, kRestoreSizeTimer);
     g_findFrame = false;
-    SetWindowPos(main, nullptr, 0, 0, g_resizedFrom.right - g_resizedFrom.left,
-                 g_resizedFrom.bottom - g_resizedFrom.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
-void CALLBACK PutSizeBackNow(HWND, UINT, UINT_PTR, DWORD) {
-    PutSizeBack();
+    if (!SetWindowPos(main, nullptr, 0, 0, g_resizedFrom.right - g_resizedFrom.left,
+                      g_resizedFrom.bottom - g_resizedFrom.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+        Wh_Log(L"Restoring window size after page detection failed: %u", GetLastError());
+        return;
+    }
+    // The page probe resizes DirectUI after the initial font layout. Its periodic
+    // updates can skip the start of the header indefinitely. Queue one full paint
+    // of the visible hosts at the final size, outside the XAML layout callback.
+    if (!g_unloading) RedrawEverything(main, false);
 }
 
 // Snapped: a programmatic resize may drop the snap state. user32 export, not in the SDK headers.
@@ -1892,15 +3571,14 @@ bool IsSnapped(HWND hwnd) {
     return isWindowArranged && isWindowArranged(hwnd);
 }
 
-void CALLBACK FindPageNow(HWND main, UINT, UINT_PTR id, DWORD) {
-    KillTimer(main, id);
+void FindPageNow(HWND main) {
     if (g_unloading || IsIconic(main) || IsZoomed(main) || IsSnapped(main) || g_resizedMain) {
         return;  // The header turns transparent at the next page switch.
     }
-    if (!SetTimer(main, kRestoreSizeTimer, kFindPageTimeout, PutSizeBackNow)) {
+    if (!GetWindowRect(main, &g_resizedFrom) || !SetTimer(main, kRestoreSizeTimer, kFindPageTimeout, nullptr)) {
+        Wh_Log(L"Preparing page detection failed: %u", GetLastError());
         return;  // Nothing would put the size back.
     }
-    GetWindowRect(main, &g_resizedFrom);
     g_resizedMain = main;
     g_findFrame = true;
     // Wider, not taller: the pages sit in a ScrollViewer, unbounded vertically.
@@ -1914,8 +3592,8 @@ void StopFindingPage(HWND main) {
 }
 
 void FindCurrentPage(HWND main) {
-    if (MeasureProcesses_Original && MeasurePerformance_Original) {
-        SetTimer(main, kFindPageTimer, 0, FindPageNow);
+    if (MeasureProcesses_Original && MeasurePerformance_Original && !SetTimer(main, kFindPageTimer, 0, nullptr)) {
+        Wh_Log(L"Page detection timer failed: %u", GetLastError());
     }
 }
 
@@ -1931,7 +3609,7 @@ void Restore() {
         return;  // Already restored.
     }
     // Item by item: one disconnected element must not leave the rest transparent.
-    for (auto& cleared : *g_backgrounds) {
+    for (auto& [key, cleared] : *g_backgrounds) {
         try {
             if (auto element = cleared.element.get()) {
                 if (cleared.value == wux::DependencyProperty::UnsetValue()) {
@@ -1996,11 +3674,24 @@ void SetUpRunning(HWND main) {
     if (!SubclassMain(main)) {
         return;
     }
+    // Set before the mod was loaded, so the hook has not seen it.
+    BOOL dark = FALSE;
+    if (SUCCEEDED(DwmGetWindowAttribute(main, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark)))) {
+        g_darkTheme = dark != FALSE;
+    }
     ApplyBackdrop(main);
     SetHostsAlpha(main, kHostAlpha);
     xaml::ClearPageBackgroundBrush();
     xaml::FindCurrentPage(main);
+    RelayoutDirectUi(main);  // Laid out with Task Manager's font before the mod was loaded.
     RedrawEverything(main);
+    // Its ScrollBar controls exist already, so no creation or message has made them tracked.
+    EnumChildWindows(main, [](HWND child, LPARAM) -> BOOL {
+        if (IsHostWindow(child)) {
+            UpdateScrollBarsUnder(child);
+        }
+        return TRUE;
+    }, 0);
 }
 
 HWND FindMainWindow() {
@@ -2035,17 +3726,52 @@ void SetUpRunningTaskManager() {
         Wh_Log(L"Set-up hook failed: %u", GetLastError());
         return;
     }
+    // Set-up must finish on the UI thread before hooks may run there, and unload must likewise
+    // wait for the undo: a timeout would leave subclass procedures pointing into a freed DLL.
     SendMessageW(main, kSetUpMessage, 0, 0);
     UnhookWindowsHookEx(hook);
 }
 
 void FreeAllSurfaces() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
-    for (auto& [hwnd, s] : g_surfaces) {
-        FreeSurface(s);
+    // A paint still redirected into a surface keeps using its DC; leave that one rather than
+    // free it under the painting thread.
+    std::erase_if(g_surfaces, [](auto& entry) {
+        if (entry.second.depth) {
+            Wh_Log(L"Surface still painting at unload, left allocated");
+            return false;
+        }
+        FreeSurface(entry.second);
+        return true;
+    });
+    for (auto& [hwnd, view] : g_scrollBars) {
+        FreeSurface(view.image);
     }
-    g_surfaces.clear();
+    g_scrollBars.clear();
+    g_paneBars.clear();
     g_pendingClears.clear();
+}
+
+void LoadSettings() {
+    int percent = std::clamp(Wh_GetIntSetting(L"backgroundOpacity"), 0, 100);
+    g_tintAlpha = (percent * 255 + 50) / 100;
+    g_rowFont = Wh_GetIntSetting(L"rowFont") != 0;
+}
+
+// The lists are repainted with the new tint and row font.
+// Engine thread: the windows are only invalidated, their own threads repaint them.
+void ApplySettings(bool fontChanged) {
+    std::vector<HWND> mains;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        mains.assign(g_mainWindows.begin(), g_mainWindows.end());
+    }
+    for (HWND main : mains) {
+        RedrawEverything(main, false);
+        if (fontChanged && !PostMessageW(main, kRelayoutMessage, 0, 0)) {
+            Wh_Log(L"Relayout post failed: %u", GetLastError());
+        }
+    }
 }
 
 template <typename T>
@@ -2063,12 +3789,12 @@ void HookExport(HMODULE module, const char* name, T hook, T* original) {
 BOOL Wh_ModInit() {
     kUnsubclassMessage = RegisterWindowMessageW(L"translucent-taskmgr-unsubclass");
     kSetUpMessage = RegisterWindowMessageW(L"translucent-taskmgr-setup");
-    if (!kUnsubclassMessage || !kSetUpMessage) {
+    kRelayoutMessage = RegisterWindowMessageW(L"translucent-taskmgr-relayout");
+    if (!kUnsubclassMessage || !kSetUpMessage || !kRelayoutMessage) {
         Wh_Log(L"RegisterWindowMessage failed: %u", GetLastError());
         return FALSE;  // 0 would be taken for WM_NULL.
     }
-    g_tintAlpha = std::clamp(Wh_GetIntSetting(L"tintOpacity"), 0, 255);
-    g_rowFont = Wh_GetIntSetting(L"rowFont") != 0;
+    LoadSettings();
     // gdi32 forwards these to gdi32full, which every GUI process has loaded.
     HMODULE gdi = GetModuleHandleW(L"gdi32full.dll");
     if (gdi && InitDirectWrite()) {
@@ -2081,7 +3807,9 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(SetLayeredWindowAttributes, SetLayeredWindowAttributes_Hook,
                                    &SetLayeredWindowAttributes_Original);
     WindhawkUtils::SetFunctionHook(ScrollWindowEx, ScrollWindowEx_Hook, &ScrollWindowEx_Original);
-    WindhawkUtils::SetFunctionHook(CreateFontIndirectW, CreateFontIndirectW_Hook, &CreateFontIndirectW_Original);
+    WindhawkUtils::SetFunctionHook(SetScrollInfo, SetScrollInfo_Hook, &SetScrollInfo_Original);
+    WindhawkUtils::SetFunctionHook(SelectObject, SelectObject_Hook, &SelectObject_Original);
+    WindhawkUtils::SetFunctionHook(DeleteObject, DeleteObject_Hook, &DeleteObject_Original);
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook, &CreateWindowExW_Original);
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
     HookExport(user32, "CreateWindowInBand", CreateWindowInBand_Hook, &CreateWindowInBand_Original);
@@ -2102,6 +3830,12 @@ void Wh_ModAfterInit() {
     SetUpRunningTaskManager();
 }
 
+void Wh_ModSettingsChanged() {
+    bool oldFont = g_rowFont;
+    LoadSettings();
+    ApplySettings(oldFont != g_rowFont);
+}
+
 void Wh_ModBeforeUninit() {
     StopRefresh();  // Sets g_unloading under the refresh lock; the refresh presents call trampolines.
 }
@@ -2112,4 +3846,6 @@ void Wh_ModUninit() {
     RemoveSubclasses();
     FreeAllSurfaces();
     ReleaseText();
+    DeleteGreyFonts();
+    DeleteRowFonts();
 }
