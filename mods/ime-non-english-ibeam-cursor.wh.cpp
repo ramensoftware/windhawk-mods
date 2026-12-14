@@ -4,7 +4,7 @@
 // @name:zh-CN      非英文输入法文本选择指针
 // @description     Replace the text selection cursor when the language is not English, and restore the default when it is English.
 // @description:zh-CN 非英文时替换文本选择指针，英文时恢复默认。
-// @version         1.2.0
+// @version         1.3.0
 // @author          ZhanXiaoGe
 // @github          https://github.com/zhanxiaoge
 // @include         windhawk.exe
@@ -234,7 +234,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
-    bool isService = false;
+    bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
     int argc;
@@ -248,7 +248,7 @@ BOOL Wh_ModInit() {
         if (wcscmp(argv[i], L"-service") == 0 ||
             wcscmp(argv[i], L"-service-start") == 0 ||
             wcscmp(argv[i], L"-service-stop") == 0) {
-            isService = true;
+            isExcluded = true;
             break;
         }
     }
@@ -265,7 +265,7 @@ BOOL Wh_ModInit() {
 
     LocalFree(argv);
 
-    if (isService) {
+    if (isExcluded) {
         return FALSE;
     }
 
@@ -339,8 +339,8 @@ void Wh_ModAfterInit() {
         HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
         LPSECURITY_ATTRIBUTES lpProcessAttributes,
         LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
-        DWORD dwCreationFlags, LPVOID lpEnvironment,
-        LPCWSTR lpCurrentDirectory, LPSTARTUPINFOW lpStartupInfo,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
         LPPROCESS_INFORMATION lpProcessInformation,
         PHANDLE hRestrictedUserToken);
     CreateProcessInternalW_t pCreateProcessInternalW =
