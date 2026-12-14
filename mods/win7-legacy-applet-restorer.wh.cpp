@@ -55,7 +55,7 @@ The check is an ordinary registry read, so there is no coupling between the two 
 
 ## Screenshot of the Restored Applets
 
-![Restored Voices](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/restoredvoices.png)
+![Restored Voices](https://raw.githubusercontent.com/babamohammed2022/babamohammed2022/main/pannello_controllo_evidenziato.png)
 
 ## Screenshot of HomeGroup and Network Connections with Task Links
 
@@ -98,6 +98,28 @@ The mod does not commit to restore task links that would open the Settings app r
 - **[Windows 11 HomeGroup Restorer](https://windhawk.net/mods/win11-home-group-restorer)** – it restores the classic HomeGroup applet on Windows 11.
 - **[Windows Update Control Panel Restorer](https://windhawk.net/mods/windows-update-control-panel-restorer)** – it restores the classic Windows Update Control Panel page on Windows 10/11.
 - **[Performance Information and Tools Restorer](https://windhawk.net/mods/performance-info-tools-restorer)** – it restores the classic "Performance Information and Tools" applet.
+- **[Windows 7 Window Animations Restorer](https://windhawk.net/mods/win7-window-animations-restorer)** – it restores the Windows 7 Aero minimize, restore and close animations on Windows 10 and 11.
+- **[Windows 7/8.1 "Please Wait" Restorer](https://windhawk.net/mods/win7-please-wait-restorer)** – it replaces the theme-switch overlay with the classic "Please wait" box from Windows 7/8.1.
+- **[Windows Vista/7 Logoff Screen Restorer](https://windhawk.net/mods/win7-logoff-screen-restorer)** – it shows a Windows Vista/7-style full-screen confirmation listing your open programs before log off, shut down or restart.
+- **[Windows Vista/7/8.1/10 "Open with" Dialog Restorer](https://windhawk.net/mods/win7-open-with-dialog)** – it restores the classic "Open with" dialog on Windows 10 and 11.
+- **[Windows 7/8.1 Language Switcher Restorer](https://windhawk.net/mods/win7-language-switcher-restorer)** – it restores the classic Windows 7 and Windows 8.1 language switcher on Windows 10 and 11.
+- **[Windows Vista/7/8.1 Balloon Notifications Restorer](https://windhawk.net/mods/win7-balloon-notifications-restorer)** – it converts supported Windows 10 and 11 toast notifications into classic notification-area balloons inspired by Windows Vista, 7 and 8.1.
+- **[Windows 7 Classic AutoPlay Dialog Restorer](https://windhawk.net/mods/win7-classic-autoplay-restorer)** – it restores the classic Windows 7 AutoPlay dialog for removable drives and optical media.
+- **[Windows 7 On Screen Keyboard Restorer](https://windhawk.net/mods/win7-osk-restorer)** – it redirects the Windows 10/11 On-Screen Keyboard (osk.exe) to the original Windows 7 one.
+- **[Windows 7 User Account Page Restorer](https://windhawk.net/mods/win7-user-account-page-restorer)** – it restores the Windows 7 User Accounts Control Panel page on Windows 10 and 11.
+- **[Windows 7 Region and Language Restorer](https://windhawk.net/mods/win7-region-language-restorer)** – it restores the classic Windows 7 Region and Language Control Panel pages on Windows 10 and 11.
+- **[Windows 7 Default Programs Restorer](https://windhawk.net/mods/win7-default-programs-restorer)** – it restores the classic Default Programs Control Panel pages on Windows 10 and 11.
+- **[Windows 7/8.1 Location Settings Applet Restorer](https://windhawk.net/mods/win7-location-settings-restorer)** – it restores the Windows 7/8.1 Location Settings Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Action Center Restorer on Windows 11 24H2+](https://windhawk.net/mods/win10-action-center-restorer)** – it restores the Windows 10 Action Center on Windows 11 with the fixed slide animation.
+- **[Windows 10 Alt+Tab Restorer on Windows 11](https://windhawk.net/mods/win10-alt-tab-restorer)** – it restores the native Windows 10 Alt+Tab switcher on Windows 11.
+- **[Windows 7/8/8.1 Parental Controls / Family Safety Applet Restorer](https://windhawk.net/mods/win8-family-safety-applet-restorer)** – it restores the legacy Family Safety Control Panel applet on Windows 10 and 11, with an optional Windows 7 skin (Parental Controls).
+- **[Windows 10 Win+X Restorer on Win11 24H2](https://windhawk.net/mods/win10-win-x-restorer)** – it restores a Windows 10-style Win+X menu on Windows 11, with immersive or native Win32 styling and support for legacy and modern taskbars.
+- **[Windows 7 Biometric Devices Applet Restorer](https://windhawk.net/mods/win7-biometric-devices-restorer)** – it restores the Windows 7 Biometric Devices Control Panel applet on Windows 10 and 11.
+- **[Windows 10 Legacy Flyouts on Win11 24H2 Restorer](https://windhawk.net/mods/win10-legacy-flyouts-restorer)** – it restores the Windows 10 network and battery flyouts in the private Windows 10 shell running on Windows 11 24H2+.
+- **[Windows 8 Network Flyout Restorer](https://windhawk.net/mods/win8-network-flyout-restorer)** – it restores the Windows 8 Network Flyout on Windows 10 and 11 (24H2+ included).
+- **[Windows 7 Task Manager Restorer](https://windhawk.net/mods/win7-taskmgr-recreation)** – it restores the Windows 7 Task Manager on Windows 10 and 11.
+- **[Language Applet Restorer](https://windhawk.net/mods/classic-language-applet-restorer)** (by AdmXP8) – it brings back the Control Panel "Language" applet on later versions of Windows, downloading the original files from Microsoft's symbol server.
+- **[Windows 7/8/8.1/10 Taskbar Recreation](https://windhawk.net/mods/win81-taskbar-recreation)** – it recreates Windows 7/8/8.1/10-inspired taskbars on Windows 10 and 11, with twelve skins, task buttons, previews, Jump Lists and an integrated notification area.
 
 ## Related mods and overlaps
 
