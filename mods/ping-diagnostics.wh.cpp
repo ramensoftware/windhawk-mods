@@ -10,7 +10,7 @@
 // @license         MIT
 // @include         explorer.exe
 // @include         windhawk.exe
-// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi
+// @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -1687,8 +1687,6 @@ class Service {
 };
 
 }  // namespace wifi
-
-#ifndef PD_ENGINE_TEST
 
 // ============================================================================
 // Measuring process
@@ -3450,5 +3448,3 @@ void Wh_ModUninit() {
         ExitProcess(0);
     }
 }
-
-#endif  // PD_ENGINE_TEST
