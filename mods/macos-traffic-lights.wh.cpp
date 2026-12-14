@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              macos-traffic-lights
-// @name            MacOS Traffic Lights
-// @description     Replaces the minimize, maximize and close buttons with macOS-style traffic lights. Works with Win32, system and Electron/Chromium apps, with configurable size, spacing and position.
+// @name            macOS Traffic Lights
+// @description     Replaces the minimize, maximize and close buttons with macOS-style traffic lights. Works with Win32 and system apps, with experimental support for Electron/Chromium apps and configurable size, spacing and position.
 // @version         1.0.0
 // @author          EdsonATB
 // @github          https://github.com/EdsonATB
@@ -58,26 +58,36 @@
 // @exclude         OUTLOOK.EXE
 // @exclude         ONENOTE.EXE
 // @exclude         devenv.exe
-// @compilerOptions -lgdiplus -ldwmapi -lcomctl32 -lgdi32 -luser32
+// @compilerOptions -lgdiplus -ldwmapi -lcomctl32 -lgdi32 -luser32 -lshcore
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-# MacOS Traffic Lights
+# macOS Traffic Lights
 
 Replaces the minimize, maximize and close buttons with macOS-style traffic lights
 (red, yellow, green), placed on the right side of the title bar.
 
 ## How it works
 
-- **Regular windows** (Win32 apps, File Explorer, Task Manager, ...): the mod removes
-  the system caption buttons and draws the dots in a small transparent window on top of
-  the title bar, so it works over Mica, tabs and other backgrounds.
-- **Electron/Chromium apps** (Discord, Claude, ...): these draw their own buttons, so the
-  mod hides them with a patch in the title bar color (sampled from the screen) and draws
-  the dots on top.
+- **Regular windows** (Win32 apps, File Explorer, ...): the mod removes the system caption
+  buttons and draws the dots in a small transparent window on top of the title bar, so it
+  works over Mica, tabs and other backgrounds.
+- **Electron/Chromium apps** (experimental): these draw their own buttons, so the mod
+  tries to hide them with a patch in the title bar color (sampled from the screen) and
+  draws the dots on top.
 - Windows that only have a close button (many dialogs) get a single red dot.
 - The title bar height is measured automatically so the dots are vertically centered.
+- The mod is event-driven: it reacts to windows being shown, moved, activated, minimized
+  or destroyed, and does nothing while nothing changes.
+
+## Comparison with Caption Buttons Customizer
+
+[Caption Buttons Customizer](https://windhawk.net/mods/caption-buttons-customizer) also
+offers a macOS-style circles option. It works by injecting into `dwm.exe`. This mod does
+not touch `dwm.exe`: it removes the caption buttons of each app and draws its own overlay.
+It also has a cover mode for apps that draw their own buttons (Electron/Chromium) and
+measures the title bar height to center the dots.
 
 ## Notes and limitations
 
@@ -86,10 +96,13 @@ Replaces the minimize, maximize and close buttons with macOS-style traffic light
 - Cover mode is experimental. It works in the Claude desktop app, but in some Electron
   apps (Discord, for example) the native buttons may still show through the dots.
   Reports are welcome.
+- Removing the system menu style also removes the window menu and the title bar icon:
+  Alt+Space, right-clicking the title bar and Shift+right-clicking the taskbar button no
+  longer show the menu, and items that apps add to it become unreachable.
+- Snap Layouts (hovering the maximize button) is not available.
 - Browsers, Office, Teams, UWP apps (Settings, ...) and games are excluded by default:
   they draw their own title bars in ways that cannot be covered cleanly, or run anti-cheat.
   Add or remove programs in the Advanced tab of the mod.
-- Snap Layouts (hovering the maximize button) is not available.
 - Programs running as administrator are only affected if Windhawk runs as administrator.
 
 ## Settings
@@ -146,6 +159,13 @@ should always use cover mode (optionally with their title bar height, e.g.
 // well with solid-color title bars; with gradients or transparency the patch may be
 // visible.
 //
+// Event-driven: there are no polling timers. A worker thread installs WinEvent hooks
+// (window shown / hidden / destroyed, moved or resized, foreground changes, minimize,
+// cloak) and reacts only when something changes. Reading pixels from the screen (title
+// bar color and height, leftover native buttons) is debounced: it runs once, shortly
+// after a window is shown, activated or resized. A process without eligible windows
+// costs one sleeping thread.
+//
 // When the mod is disabled, WS_SYSMENU is restored on the windows.
 // The mod targets every process (@include *) except those in the @exclude list:
 // browsers (themed tab strip), Teams and Office draw their own buttons in ways that
@@ -154,9 +174,9 @@ should always use cover mode (optionally with their title bar height, e.g.
 // Games with anti-cheat: exclude them too, to avoid any risk of bans.
 
 #include <windows.h>
-#include <windowsx.h>
 #include <dwmapi.h>
 #include <commctrl.h>
+#include <shellscalingapi.h>
 #include <windhawk_utils.h>
 #include <algorithm>
 using std::min;
@@ -164,34 +184,40 @@ using std::max;
 #include <gdiplus.h>
 #include <map>
 #include <string>
+#include <vector>
 
 using namespace Gdiplus;
 
-#ifndef DWMWA_CAPTION_BUTTON_BOUNDS
-#define DWMWA_CAPTION_BUTTON_BOUNDS 5
+#ifndef CHILDID_SELF
+#define CHILDID_SELF 0
+#endif
+#ifndef EVENT_OBJECT_CLOAKED
+#define EVENT_OBJECT_CLOAKED 0x8017
+#define EVENT_OBJECT_UNCLOAKED 0x8018
 #endif
 
-static const wchar_t* kClass = L"WH_MacLightsRight";
+static const wchar_t* kClass = L"WH_MacTrafficLights";
+static const UINT_PTR kResampleTimer = 1;  // per-overlay, debounced pixel sampling
+static const UINT kResampleDelayMs = 150;
+static const DWORD kVerifyAfterMs = 700;   // wait before checking for leftover native buttons
 
 struct Info {
     HWND target = nullptr;
     HWND overlay = nullptr;
-    LONG ver = -1;  // settings version already rendered
     bool canMin = true;
     bool canMax = true;
-    bool cover = false;       // cover mode (Electron/Chromium)
+    bool cover = false;       // cover mode (Electron/Chromium, forced, or detected)
+    bool forced = false;      // the process is listed in the forceCover setting
     int count = 3;            // dots drawn (1 on windows that only have a close button)
     int centerDip = 22;       // dot center height, in DIPs from the window top
     int barDip = 0;           // measured title bar height (DIP); 0 = unknown
     int forcedBarDip = 0;     // height forced by the settings (forceCover "name=height")
-    unsigned measureTick = 0;
     bool zoomed = false;
     bool colorValid = false;  // title bar color already sampled?
     COLORREF color = 0;
-    unsigned sampleTick = 0;
-    bool stripped = false;     // we removed WS_SYSMENU and installed the subclass on this window
-    int checks = 0;            // "are the native buttons gone?" checks already done
-    unsigned lastCheck = 0;
+    bool stripped = false;    // we removed WS_SYSMENU and installed the subclass on this window
+    int checks = 0;           // "are the native buttons gone?" checks already done
+    DWORD attachTime = 0;
     bool hover = false;
     bool track = false;
     bool active = false;
@@ -201,22 +227,35 @@ struct Info {
     UINT dpi = 0;
 };
 
+// Everything below runs on the worker thread only (including LoadSettings after init),
+// so no locking is needed.
 static std::map<HWND, Info*> g_info;
 static HANDLE g_thread = nullptr;
-static DWORD g_threadId = 0;
+static HANDLE g_stopEvent = nullptr;
+static HANDLE g_settingsEvent = nullptr;
 static ULONG_PTR g_gdipToken = 0;
-static unsigned g_tick = 0;
-static UINT_PTR g_timer = 0;
-static bool g_fast = false;
 static bool g_gdipStarted = false;
 static bool g_classRegistered = false;
+static std::vector<HWINEVENTHOOK> g_hooks;
+static bool g_systemDark = false;
 
-static bool IsDark() {
+static bool ReadSystemDark() {
     DWORD v = 1, sz = sizeof(v);
     RegGetValueW(HKEY_CURRENT_USER,
                  L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &sz);
     return v == 0;
+}
+
+// Dark or light? Decided by the sampled title bar color when we have it (classic Win32
+// apps stay light even in dark mode); otherwise by the system setting.
+static bool IsDarkFor(const Info* in) {
+    if (in->colorValid) {
+        int luma = (GetRValue(in->color) * 299 + GetGValue(in->color) * 587 +
+                    GetBValue(in->color) * 114) / 1000;
+        return luma < 128;
+    }
+    return g_systemDark;
 }
 
 // Geometry (in DIPs, i.e. px at 100% scaling). Configurable in the mod settings.
@@ -228,8 +267,6 @@ static int g_coverW = 140;
 static int g_coverH = 32;
 static int g_topOffsetStd = 16;
 static std::wstring g_forceCover;
-static SRWLOCK g_lock = SRWLOCK_INIT;
-static LONG g_settingsVersion = 0;
 static const int kPadH = 6;  // horizontal padding of the overlay around the dots
 static const int kPadV = 4;  // vertical padding of the overlay around the dots
 
@@ -242,13 +279,8 @@ static void LoadSettings() {
     g_coverH = max(20, min(80, Wh_GetIntSetting(L"coverHeight")));
     g_topOffsetStd = max(8, min(80, Wh_GetIntSetting(L"topOffsetStandard")));
 
-    PCWSTR fc = Wh_GetStringSetting(L"forceCover");
-    AcquireSRWLockExclusive(&g_lock);
-    g_forceCover = fc ? fc : L"";
-    ReleaseSRWLockExclusive(&g_lock);
-    Wh_FreeStringSetting(fc);
-
-    InterlockedIncrement(&g_settingsVersion);
+    auto fc = WindhawkUtils::StringSetting::make(L"forceCover");
+    g_forceCover = fc.get();
 }
 
 static int OverlayW(int n = 3) { return 2 * kPadH + g_dotSize + (n - 1) * g_dotSpacing; }
@@ -294,10 +326,7 @@ static bool ForceCoverProcess(int* heightDip) {
     const wchar_t* name = wcsrchr(path, L'\\');
     name = name ? name + 1 : path;
 
-    AcquireSRWLockShared(&g_lock);
-    std::wstring list = g_forceCover;
-    ReleaseSRWLockShared(&g_lock);
-
+    const std::wstring& list = g_forceCover;
     size_t pos = 0;
     while (pos <= list.size()) {
         size_t end = list.find(L';', pos);
@@ -337,15 +366,28 @@ static bool Eligible(HWND h) {
     return true;
 }
 
+// DPI of the monitor the window is on. DWM reports frame bounds in physical pixels, so the
+// monitor DPI is the right scale even for DPI-unaware and system-aware apps (for which
+// GetDpiForWindow returns 96 or the system DPI).
+static UINT DpiForTarget(HWND t) {
+    UINT dx = 0, dy = 0;
+    HMONITOR mon = MonitorFromWindow(t, MONITOR_DEFAULTTONEAREST);
+    if (mon && SUCCEEDED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dx, &dy)) && dx) return dx;
+    UINT d = GetDpiForWindow(t);
+    return d ? d : 96;
+}
+
 // ---------------------------------------------------------------- subclass
 
 static LRESULT CALLBACK SubProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR) {
     switch (m) {
         case WM_STYLECHANGING:
-            if (wp == GWL_STYLE) {
-                STYLESTRUCT* ss = (STYLESTRUCT*)lp;
-                ss->styleNew &= ~WS_SYSMENU;
-                return 0;
+            if ((int)wp == GWL_STYLE) {  // compare as 32-bit: the value may or may not be sign-extended
+                // Let the app (and any other subclass) see the change first, then clear
+                // the bit, so the mod still has the last word.
+                LRESULT result = DefSubclassProc(h, m, wp, lp);
+                ((STYLESTRUCT*)lp)->styleNew &= ~WS_SYSMENU;
+                return result;
             }
             break;
         case WM_SYSKEYDOWN:
@@ -359,6 +401,15 @@ static LRESULT CALLBACK SubProc(HWND h, UINT m, WPARAM wp, LPARAM lp, DWORD_PTR)
 }
 
 // ---------------------------------------------------------------- overlay
+
+static void Resample(Info* in);
+
+// (Re)starts the debounced timer that samples the screen for this window. Every event that
+// calls this simply pushes the sampling a little further away, so dragging or resizing a
+// window never causes more than one sampling pass.
+static void ArmResample(Info* in) {
+    if (in->overlay) SetTimer(in->overlay, kResampleTimer, kResampleDelayMs, nullptr);
+}
 
 static void Render(Info* in) {
     int w = in->w, h = in->h;
@@ -387,7 +438,7 @@ static void Render(Info* in) {
         Graphics g(&bm);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         float s = in->dpi / 96.f;
-        bool dark = IsDark();
+        bool dark = IsDarkFor(in);
         if (in->cover) {
             // Cover mode: opaque rectangle in the title bar color, hiding the app's own buttons.
             COLORREF c = in->colorValid ? in->color : (dark ? RGB(31, 31, 31) : RGB(243, 243, 243));
@@ -453,6 +504,21 @@ static LRESULT CALLBACK OvProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
         case WM_MOUSEACTIVATE:
             return MA_NOACTIVATE;
+        case WM_TIMER:
+            if (in && wp == kResampleTimer) {
+                KillTimer(h, kResampleTimer);
+                Resample(in);
+                return 0;
+            }
+            break;
+        case WM_SETTINGCHANGE:
+            // Light/dark mode or accent color changed: sample again.
+            if (in && lp && wcscmp((LPCWSTR)lp, L"ImmersiveColorSet") == 0) {
+                g_systemDark = ReadSystemDark();
+                in->dirty = true;
+                ArmResample(in);
+            }
+            break;
         case WM_MOUSEMOVE:
             if (in) {
                 if (!in->track) {
@@ -482,7 +548,27 @@ static LRESULT CALLBACK OvProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_LBUTTONDOWN:
-            if (in) SetForegroundWindow(in->target);
+            if (in) {
+                SetForegroundWindow(in->target);
+                float s = in->dpi / 96.f;
+                short mx = (short)LOWORD(lp), my = (short)HIWORD(lp);
+                if (HitDot(in, mx, my, s) < 0) {
+                    // Not on a dot: behave like the title bar, so the window can be dragged.
+                    POINT p = {mx, my};
+                    ClientToScreen(h, &p);
+                    ReleaseCapture();
+                    PostMessageW(in->target, WM_NCLBUTTONDOWN, HTCAPTION,
+                                 MAKELPARAM((WORD)p.x, (WORD)p.y));
+                }
+            }
+            return 0;
+        case WM_LBUTTONDBLCLK:
+            // Double-click on the title bar area maximizes/restores, like the real title bar.
+            if (in && in->canMax) {
+                float s = in->dpi / 96.f;
+                if (HitDot(in, (short)LOWORD(lp), (short)HIWORD(lp), s) < 0)
+                    ShowWindowAsync(in->target, IsZoomed(in->target) ? SW_RESTORE : SW_MAXIMIZE);
+            }
             return 0;
         case WM_LBUTTONUP:
             if (in) {
@@ -516,6 +602,7 @@ static bool EnsureInit() {
     }
     if (!g_classRegistered) {
         WNDCLASSW wc = {};
+        wc.style = CS_DBLCLKS;
         wc.lpfnWndProc = OvProc;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
@@ -526,10 +613,13 @@ static bool EnsureInit() {
     return true;
 }
 
+static void Sync(Info* in);
+
 static void Attach(HWND h) {
     if (!EnsureInit()) return;
     Info* in = new Info();
     in->target = h;
+    in->attachTime = GetTickCount();
 
     in->overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClass, L"",
                                   WS_POPUP, 0, 0, 0, 0, nullptr, nullptr,
@@ -541,10 +631,9 @@ static void Attach(HWND h) {
     SetWindowLongPtrW(in->overlay, GWLP_USERDATA, (LONG_PTR)in);
 
     int forcedH = 0;
-    bool forced = ForceCoverProcess(&forcedH);
-    in->cover = IsChromiumWindow(h) || forced;
+    in->forced = ForceCoverProcess(&forcedH);
     in->forcedBarDip = forcedH;
-    in->lastCheck = g_tick;
+    in->cover = in->forced || IsChromiumWindow(h);
     {
         wchar_t cls[64] = L"";
         GetClassNameW(h, cls, 64);
@@ -562,6 +651,8 @@ static void Attach(HWND h) {
     }
 
     g_info[h] = in;
+    Sync(in);
+    ArmResample(in);
 }
 
 static void Detach(Info* in, bool restore) {
@@ -578,33 +669,60 @@ static void Detach(Info* in, bool restore) {
     delete in;
 }
 
+static void TryAttach(HWND h) {
+    if (!h || g_info.count(h)) return;
+    if (GetAncestor(h, GA_ROOT) != h) return;
+    if (!Eligible(h)) return;
+    Attach(h);
+}
+
+// ---------------------------------------------------------------- screen heuristics
+// These read pixels from the screen. They only run from Resample(), which is debounced and
+// triggered by events (shown, activated, resized, theme change), never by a timer loop.
+
+// Does the screen point really belong to the target window (and not to another window
+// above it, such as a tooltip)?
+static bool PointIsTarget(HWND t, int x, int y) {
+    POINT p = {x, y};
+    HWND w = WindowFromPoint(p);
+    return w && GetAncestor(w, GA_ROOT) == t;
+}
+
 // After removing WS_SYSMENU the native buttons should be gone. Some apps draw their own
 // buttons and keep showing them. This check looks at the minimize/maximize button region
 // (to the left of the dot group): on a clean bar the pixels are nearly identical; if there
 // are glyphs, several pixels stand out.
-static bool NativeButtonsVisible(const RECT& ext, float s) {
-    HDC scr = GetDC(nullptr);
-    if (!scr) return false;
+// Returns 1 = native buttons visible, 0 = gone, -1 = cannot tell (region covered by another
+// window, such as a tooltip, or unreadable).
+static int NativeButtonsVisible(HWND t, const RECT& ext, float s) {
     int x0 = ext.right - (int)(136 * s), x1 = ext.right - (int)(96 * s);
     int y0 = ext.top + (int)(6 * s), y1 = ext.top + (int)(26 * s);
+    if (!PointIsTarget(t, x0, y0) || !PointIsTarget(t, x1, y0) || !PointIsTarget(t, x0, y1) ||
+        !PointIsTarget(t, x1, y1) || !PointIsTarget(t, (x0 + x1) / 2, (y0 + y1) / 2))
+        return -1;
+
+    HDC scr = GetDC(nullptr);
+    if (!scr) return -1;
     int step = max(1, (int)(2 * s));
     COLORREF ref = GetPixel(scr, x0, y0);
+    if (ref == CLR_INVALID) {
+        ReleaseDC(nullptr, scr);
+        return -1;
+    }
     int diffs = 0;
-    if (ref != CLR_INVALID) {
-        // 1 px step vertically: the minimize button's "-" glyph is 1 px thick.
-        for (int y = y0; y <= y1; y += 1) {
-            for (int x = x0; x <= x1; x += step) {
-                COLORREF c = GetPixel(scr, x, y);
-                if (c == CLR_INVALID) continue;
-                int d = abs((int)GetRValue(c) - (int)GetRValue(ref)) +
-                        abs((int)GetGValue(c) - (int)GetGValue(ref)) +
-                        abs((int)GetBValue(c) - (int)GetBValue(ref));
-                if (d > 40) diffs++;
-            }
+    // 1 px step vertically: the minimize button's "-" glyph is 1 px thick.
+    for (int y = y0; y <= y1; y += 1) {
+        for (int x = x0; x <= x1; x += step) {
+            COLORREF c = GetPixel(scr, x, y);
+            if (c == CLR_INVALID) continue;
+            int d = abs((int)GetRValue(c) - (int)GetRValue(ref)) +
+                    abs((int)GetGValue(c) - (int)GetGValue(ref)) +
+                    abs((int)GetBValue(c) - (int)GetBValue(ref));
+            if (d > 40) diffs++;
         }
     }
     ReleaseDC(nullptr, scr);
-    return diffs >= 3;
+    return diffs >= 3 ? 1 : 0;
 }
 
 // "Standard" bar: the client area starts below the system title bar (e.g. classic Win32
@@ -616,26 +734,14 @@ static bool HasStandardCaption(HWND t, const RECT& ext, float s) {
     return (p.y - ext.top) >= (int)(24 * s);
 }
 
-// Does the screen point really belong to the target window (and not to another window
-// above it)? Allows sampling pixels without requiring the window to be in the foreground.
-static bool PointIsTarget(HWND t, int x, int y) {
-    POINT p = {x, y};
-    HWND w = WindowFromPoint(p);
-    return w && GetAncestor(w, GA_ROOT) == t;
-}
-
 // Copies the title bar color from the screen: a pixel just left of the covered area, near
 // the top (away from icons, which are usually centered in the bar).
 static void SampleColor(Info* in, const RECT& ext, float s) {
-    in->sampleTick = g_tick;
-    HDC scr = GetDC(nullptr);
-    if (!scr) return;
     int px = ext.right - (int)(g_coverW * s) - (int)(6 * s);
     int py = ext.top + (int)(4 * s);
-    if (!PointIsTarget(in->target, px, py)) {
-        ReleaseDC(nullptr, scr);
-        return;
-    }
+    if (!PointIsTarget(in->target, px, py)) return;
+    HDC scr = GetDC(nullptr);
+    if (!scr) return;
     COLORREF c = GetPixel(scr, px, py);
     ReleaseDC(nullptr, scr);
     if (c == CLR_INVALID) return;
@@ -643,6 +749,8 @@ static void SampleColor(Info* in, const RECT& ext, float s) {
         in->color = c;
         in->colorValid = true;
         in->dirty = true;
+        Wh_Log(L"Bar color %02X%02X%02X for %p", GetRValue(c), GetGValue(c), GetBValue(c),
+               in->target);
     }
 }
 
@@ -683,6 +791,10 @@ static int MeasureBarDip(const Info* in, const RECT& ext, float s) {
     return best > 0 ? (int)(best / s + 0.5f) : 0;
 }
 
+// ---------------------------------------------------------------- sync
+
+// Moves/sizes the overlay to match its window and redraws it if needed. Cheap: no pixel
+// reads. Called from the WinEvent handlers.
 static void Sync(Info* in) {
     HWND t = in->target, ov = in->overlay;
 
@@ -710,7 +822,7 @@ static void Sync(Info* in) {
     RECT ext;
     if (FAILED(DwmGetWindowAttribute(t, DWMWA_EXTENDED_FRAME_BOUNDS, &ext, sizeof(ext)))) return;
 
-    UINT dpi = GetDpiForWindow(t);
+    UINT dpi = DpiForTarget(t);
     float s = dpi / 96.f;
 
     // Title bar height: the one forced in the settings, else the one measured on screen,
@@ -723,19 +835,6 @@ static void Sync(Info* in) {
     if (centerDip != in->centerDip) {
         in->centerDip = centerDip;
         in->dirty = true;
-    }
-
-    // Up to 3 checks, with the window in the foreground: if the native buttons still
-    // show up (the app draws them itself), switch to cover mode.
-    if (!in->cover && in->checks < 3 && GetForegroundWindow() == t &&
-        (g_tick - in->lastCheck) > 60) {
-        in->checks++;
-        in->lastCheck = g_tick;
-        if (NativeButtonsVisible(ext, s)) {
-            in->cover = true;
-            in->colorValid = false;
-            in->dirty = true;
-        }
     }
 
     int w, h, x, y;
@@ -761,31 +860,16 @@ static void Sync(Info* in) {
     bool active = GetForegroundWindow() == t;
     bool zoomed = IsZoomed(t) != FALSE;
 
-    // Re-sample the bar color from time to time (only from points that really belong to
-    // the window).
-    if (!in->colorValid || (g_tick - in->sampleTick) > 30) SampleColor(in, ext, s);
-
-    // Measure the bar height from time to time (also works while the window is inactive,
-    // as long as the measured region is not covered by another window).
-    if (in->colorValid && (g_tick - in->measureTick) > 60) {
-        in->measureTick = g_tick;
-        int m = MeasureBarDip(in, ext, s);
-        if (m > 0 && m != in->barDip) {
-            in->barDip = m;
-            in->dirty = true;
-        }
-    }
-
     bool resized = (w != in->w || h != in->h || dpi != in->dpi);
-    if (resized || active != in->active || zoomed != in->zoomed || in->ver != g_settingsVersion)
-        in->dirty = true;
+    if (resized) ArmResample(in);  // new size or monitor: sample the bar again, once things settle
+    if (resized || active != in->active || zoomed != in->zoomed) in->dirty = true;
     in->zoomed = zoomed;
-    in->ver = g_settingsVersion;
     in->w = w;
     in->h = h;
     in->dpi = dpi;
     in->active = active;
 
+    // Keep the overlay directly above its window in the Z order.
     HWND prev = GetWindow(t, GW_HWNDPREV);
     bool needZ = (prev != ov);
     bool moved = (x != in->x || y != in->y);
@@ -796,6 +880,8 @@ static void Sync(Info* in) {
             f |= SWP_NOZORDER;
         else if (prev)
             after = prev;
+        else if (GetWindowLongW(t, GWL_EXSTYLE) & WS_EX_TOPMOST)
+            after = HWND_TOPMOST;  // always-on-top window in front: stay above it
         SetWindowPos(ov, after, x, y, w, h, f);
         in->x = x;
         in->y = y;
@@ -803,50 +889,192 @@ static void Sync(Info* in) {
     if (in->dirty) Render(in);
 }
 
+// Debounced pixel sampling (fires shortly after the last event that armed the timer):
+// title bar color, title bar height, and the check for leftover native buttons.
+static void Resample(Info* in) {
+    HWND t = in->target;
+    if (!IsWindow(t) || !IsWindowVisible(t) || IsIconic(t)) return;
+
+    RECT ext;
+    if (FAILED(DwmGetWindowAttribute(t, DWMWA_EXTENDED_FRAME_BOUNDS, &ext, sizeof(ext)))) return;
+    float s = DpiForTarget(t) / 96.f;
+
+    SampleColor(in, ext, s);
+    if (in->colorValid) {
+        int m = MeasureBarDip(in, ext, s);
+        if (m > 0 && m != in->barDip) {
+            in->barDip = m;
+            in->dirty = true;
+            Wh_Log(L"Measured title bar height %d DIP (scale %d%%) for %p", m, (int)(s * 100), t);
+        }
+    }
+
+    // Up to 3 checks: if the native buttons still show up after WS_SYSMENU was removed (the
+    // app draws them itself), switch to cover mode. Wait a little after attaching so DWM
+    // has redrawn the frame, and ignore the probe when something covers the region.
+    if (!in->cover && in->checks < 3) {
+        DWORD age = GetTickCount() - in->attachTime;
+        if (age < kVerifyAfterMs) {
+            SetTimer(in->overlay, kResampleTimer, kVerifyAfterMs - age + 50, nullptr);
+        } else {
+            int r = NativeButtonsVisible(t, ext, s);
+            if (r >= 0) {
+                in->checks++;
+                if (r == 1) {
+                    in->cover = true;
+                    in->colorValid = false;
+                    in->dirty = true;
+                    Wh_Log(L"Native buttons still visible, switching to cover mode for %p", t);
+                    ArmResample(in);  // sample the bar color for the new patch
+                } else {
+                    Wh_Log(L"Native buttons are gone (check %d) for %p", in->checks, t);
+                }
+            }
+        }
+    }
+
+    Sync(in);
+}
+
+// ---------------------------------------------------------------- events
+
+static Info* Find(HWND h) {
+    auto it = g_info.find(h);
+    return it == g_info.end() ? nullptr : it->second;
+}
+
+// Drops windows whose destroy event was missed (the event queue can overflow).
+static void PruneDead() {
+    for (auto it = g_info.begin(); it != g_info.end();) {
+        if (!IsWindow(it->first)) {
+            Detach(it->second, false);
+            it = g_info.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// Out-of-context WinEvent callback: runs on the worker thread, from its message loop.
+static void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
+                                LONG idChild, DWORD, DWORD) {
+    if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) return;
+
+    switch (event) {
+        case EVENT_SYSTEM_FOREGROUND: {
+            // Foreground changed (in any process): update the active state of our windows
+            // (the dots turn gray when their window deactivates) and raise the overlay again.
+            PruneDead();
+            HWND root = GetAncestor(hwnd, GA_ROOT);
+            TryAttach(root ? root : hwnd);
+            for (auto& kv : g_info) Sync(kv.second);
+            if (Info* in = Find(root)) ArmResample(in);
+            break;
+        }
+        case EVENT_OBJECT_SHOW:
+            TryAttach(hwnd);
+            if (Info* in = Find(hwnd)) Sync(in);
+            break;
+        case EVENT_OBJECT_DESTROY: {
+            auto it = g_info.find(hwnd);
+            if (it != g_info.end()) {
+                Detach(it->second, false);
+                g_info.erase(it);
+            }
+            break;
+        }
+        default:
+            // Hide, move/resize, minimize/restore, cloak/uncloak.
+            if (Info* in = Find(hwnd)) Sync(in);
+            break;
+    }
+}
+
+static void InstallHooks() {
+    const DWORD pid = GetCurrentProcessId();
+    const DWORD inProc = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD;
+    struct Range {
+        DWORD lo, hi;
+        DWORD process;
+        DWORD flags;
+    };
+    const Range ranges[] = {
+        {EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, pid, inProc},          // destroy, show, hide
+        {EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, pid, inProc},
+        {EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, pid, inProc},
+        {EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, pid, inProc},
+        // Foreground changes happen in other processes too, so this one is global.
+        {EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, WINEVENT_OUTOFCONTEXT},
+    };
+    for (const Range& r : ranges) {
+        HWINEVENTHOOK hk = SetWinEventHook(r.lo, r.hi, nullptr, OnWinEvent, r.process, 0, r.flags);
+        if (hk) g_hooks.push_back(hk);
+    }
+}
+
 static BOOL CALLBACK EnumProc(HWND h, LPARAM) {
-    if (!g_info.count(h) && Eligible(h)) Attach(h);
+    TryAttach(h);
     return TRUE;
 }
 
-static void Tick() {
-    // No decorated windows: only look for new ones (slowly). With windows: 16 ms.
-    if (g_info.empty() || g_tick % 20 == 0) EnumWindows(EnumProc, 0);
-    g_tick++;
+// Runs on the worker thread when the settings change (Wh_ModSettingsChanged only signals an
+// event, so the settings are never written while the worker is reading them).
+static void ApplySettings() {
+    LoadSettings();
 
-    for (auto it = g_info.begin(); it != g_info.end();) {
-        Info* in = it->second;
-        if (!IsWindow(in->target)) {
-            Detach(in, false);
-            it = g_info.erase(it);
-            continue;
+    std::vector<HWND> keys;
+    for (auto& kv : g_info) keys.push_back(kv.first);
+    for (HWND h : keys) {
+        Info* in = Find(h);
+        if (!in) continue;
+        int fh = 0;
+        bool forced = ForceCoverProcess(&fh);
+        if (forced != in->forced) {
+            // The forceCover list changed for this program: attach again so the window
+            // switches mode (restoring or removing WS_SYSMENU as needed).
+            Detach(in, true);
+            g_info.erase(h);
+            TryAttach(h);
+        } else {
+            in->forcedBarDip = fh;
+            in->dirty = true;
+            Sync(in);
+            ArmResample(in);
         }
-        Sync(in);
-        ++it;
-    }
-
-    bool fast = !g_info.empty();
-    if (fast != g_fast) {
-        g_fast = fast;
-        g_timer = SetTimer(nullptr, g_timer, fast ? 16 : 250, nullptr);
     }
 }
 
 static DWORD WINAPI Worker(LPVOID) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-    g_timer = SetTimer(nullptr, 0, 250, nullptr);
+    g_systemDark = ReadSystemDark();
+    InstallHooks();
+    EnumWindows(EnumProc, 0);  // windows that already exist when the mod loads
 
-    MSG msg;
-    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_TIMER && msg.hwnd == nullptr) {
-            Tick();
-        } else {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+    // Sleeps until a WinEvent/window message arrives, the settings change or the mod stops.
+    // The stop event does not depend on this thread's message queue existing yet.
+    HANDLE handles[2] = {g_stopEvent, g_settingsEvent};
+    for (;;) {
+        DWORD r = MsgWaitForMultipleObjects(2, handles, FALSE, INFINITE, QS_ALLINPUT);
+        if (r == WAIT_OBJECT_0) break;  // stop
+        if (r == WAIT_OBJECT_0 + 1) {
+            ApplySettings();
+            continue;
         }
+        if (r == WAIT_OBJECT_0 + 2) {
+            MSG msg;
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            continue;
+        }
+        break;  // failure
     }
 
-    KillTimer(nullptr, g_timer);
+    // Teardown, on this thread: stop receiving events, then restore every window.
+    for (HWINEVENTHOOK hk : g_hooks) UnhookWinEvent(hk);
+    g_hooks.clear();
     for (auto& kv : g_info) Detach(kv.second, true);
     g_info.clear();
     if (g_classRegistered) {
@@ -862,19 +1090,40 @@ static DWORD WINAPI Worker(LPVOID) {
 
 BOOL Wh_ModInit() {
     LoadSettings();
-    g_thread = CreateThread(nullptr, 0, Worker, nullptr, 0, &g_threadId);
-    return g_thread != nullptr;
+
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);      // manual-reset
+    g_settingsEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);  // auto-reset
+    if (!g_stopEvent || !g_settingsEvent) {
+        if (g_stopEvent) CloseHandle(g_stopEvent);
+        if (g_settingsEvent) CloseHandle(g_settingsEvent);
+        g_stopEvent = g_settingsEvent = nullptr;
+        return FALSE;
+    }
+
+    g_thread = CreateThread(nullptr, 0, Worker, nullptr, 0, nullptr);
+    if (!g_thread) {
+        CloseHandle(g_stopEvent);
+        CloseHandle(g_settingsEvent);
+        g_stopEvent = g_settingsEvent = nullptr;
+        return FALSE;
+    }
+    return TRUE;
 }
 
 void Wh_ModSettingsChanged() {
-    LoadSettings();
+    if (g_settingsEvent) SetEvent(g_settingsEvent);
 }
 
 void Wh_ModUninit() {
-    if (g_thread) {
-        PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_thread, 5000);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
-    }
+    if (!g_thread) return;
+    SetEvent(g_stopEvent);
+    // No timeout: Windhawk unloads the mod as soon as this returns, so the worker must be
+    // completely finished. If an app is hung, this waits until it recovers (or is killed)
+    // instead of letting the app crash later.
+    WaitForSingleObject(g_thread, INFINITE);
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+    CloseHandle(g_stopEvent);
+    CloseHandle(g_settingsEvent);
+    g_stopEvent = g_settingsEvent = nullptr;
 }
