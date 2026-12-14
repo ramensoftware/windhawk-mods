@@ -246,6 +246,8 @@ You can experiment with the **radius** value to achieve the best result for your
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Hosting.h>
+#include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Input.h>
 #include <vector>
 #include <atomic>
@@ -294,7 +296,7 @@ const double MOUSE_STOP_THRESHOLD = 0.5;
 // Bounce Animation Globals
 std::atomic<bool> g_isBouncing = false;
 std::atomic<double> g_bounceAmount = 0.0;
-std::atomic<void*> g_bounceElement = nullptr;
+winrt::weak_ref<FrameworkElement> g_bounceElement;
 std::chrono::steady_clock::time_point g_bounceStartTime;
 const double BOUNCE_PERIOD_MS = 1200.0;
 const double BOUNCE_SCALE_AMOUNT = 0.05;
@@ -400,6 +402,39 @@ double CalculateScale(double distance, double radius, double maxScale) {
     return (maxScale - 1.0) * factor + 1.0;
 }
 
+// The first panel inside a button, whose background makes the button
+// clickable.
+static Controls::Panel FindButtonRootPanel(FrameworkElement const& element) {
+    DependencyObject node = element;
+    while (VisualTreeHelper::GetChildrenCount(node) == 1) {
+        node = VisualTreeHelper::GetChild(node, 0);
+        if (auto panel = node.try_as<Controls::Panel>()) return panel;
+    }
+    return nullptr;
+}
+
+// The bounce moves what's inside the button's root panel rather than the
+// button, so that the panel stays in place and the button stays clickable
+// where it is at rest, including at the screen edge. It uses the composition
+// translation, which adds to the transforms the taskbar sets on these
+// elements.
+static void SetBounceTranslation(FrameworkElement const& element, double translateY) {
+    auto panel = FindButtonRootPanel(element);
+    if (!panel) return;
+    for (auto const& child : panel.Children()) {
+        Hosting::ElementCompositionPreview::SetIsTranslationEnabled(child, true);
+        Hosting::ElementCompositionPreview::GetElementVisual(child).Properties().InsertVector3(
+            L"Translation", {0.0f, (float)translateY, 0.0f});
+    }
+}
+
+static void ClearBounceElement() {
+    if (auto element = g_bounceElement.get()) {
+        SetBounceTranslation(element, 0.0);
+    }
+    g_bounceElement = nullptr;
+}
+
 void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce) {
     const double mouseX = ctx.mouseX;
     const double intensity = ctx.intensity;
@@ -446,12 +481,13 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
     if (canStartBounce && g_isBouncing && !g_bounceElement &&
         closestIconIndex != (size_t)-1 &&
         minDistance < (g_settings.effectRadius / 2.0)) {
-        g_bounceElement = winrt::get_abi(ctx.icons[closestIconIndex].element.get());
+        g_bounceElement = ctx.icons[closestIconIndex].element;
         g_bounceStartTime = std::chrono::steady_clock::now();
     }
 
     double bounceAmount = g_bounceAmount.load();
-    if (g_bounceElement && bounceAmount > 0.0) {
+    auto bounceElement = g_bounceElement.get();
+    if (bounceElement && bounceAmount > 0.0) {
         auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now() - g_bounceStartTime)
                             .count();
@@ -477,13 +513,12 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         auto element = ctx.icons[i].element.get();
         if (!element) continue;
         auto tg = element.RenderTransform().try_as<TransformGroup>();
-        if (!tg || tg.Children().Size() < 4) continue;
+        if (!tg || tg.Children().Size() < 3) continue;
         auto waveScale = tg.Children().GetAt(0).try_as<ScaleTransform>();
         auto waveTranslate = tg.Children().GetAt(1).try_as<TranslateTransform>();
         auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
-        auto bounceTranslate = tg.Children().GetAt(3).try_as<TranslateTransform>();
 
-        if (!waveScale || !waveTranslate || !bounceScale || !bounceTranslate) continue;
+        if (!waveScale || !waveTranslate || !bounceScale) continue;
         double selfShift = extraWidths[i] / 2.0;
         double centerOffset = totalExpansion / 2.0;
         double finalShift = cumulativeShift + selfShift - centerOffset;
@@ -503,19 +538,13 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         waveScale.ScaleY(ctx.icons[i].state.waveScale);
         waveTranslate.X(ctx.icons[i].state.waveTranslateX);
 
-        if (winrt::get_abi(element) == g_bounceElement) {
+        if (element == bounceElement) {
             bounceScale.ScaleX(bounceScaleFactor);
             bounceScale.ScaleY(bounceScaleFactor);
-
-            if (!g_settings.disableVerticalBounce) {
-                bounceTranslate.Y(bounceTranslateY);
-            } else {
-                bounceTranslate.Y(0.0);
-            }
+            SetBounceTranslation(element, g_settings.disableVerticalBounce ? 0.0 : bounceTranslateY);
         } else {
             bounceScale.ScaleX(1.0);
             bounceScale.ScaleY(1.0);
-            bounceTranslate.Y(0.0);
         }
     }
 }
@@ -523,15 +552,16 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
 void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
     if (icons.empty()) return;
     try {
+        auto bounceElement = g_bounceElement.get();
         for (auto& iconInfo : icons) {
             auto element = iconInfo.element.get();
             if (!element) continue;
+            if (element == bounceElement) ClearBounceElement();
             auto tg = element.RenderTransform().try_as<TransformGroup>();
-            if (!tg || tg.Children().Size() < 4) continue;
+            if (!tg || tg.Children().Size() < 3) continue;
             auto waveScale = tg.Children().GetAt(0).try_as<ScaleTransform>();
             auto waveTranslate = tg.Children().GetAt(1).try_as<TranslateTransform>();
             auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
-            auto bounceTranslate = tg.Children().GetAt(3).try_as<TranslateTransform>();
 
             if (waveScale) {
                 waveScale.ScaleX(1.0);
@@ -543,9 +573,6 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
             if (bounceScale) {
                 bounceScale.ScaleX(1.0);
                 bounceScale.ScaleY(1.0);
-            }
-            if (bounceTranslate) {
-                bounceTranslate.Y(0.0);
             }
         }
     } catch (winrt::hresult_error const& e) {
@@ -727,18 +754,18 @@ static bool ShouldAnimateElement(FrameworkElement const& e) {
 }
 
 static void ResetElementTransforms(FrameworkElement const& element) {
+    if (element == g_bounceElement.get()) ClearBounceElement();
+
     auto tg = element.RenderTransform().try_as<TransformGroup>();
-    if (!tg || tg.Children().Size() < 4) return;
+    if (!tg || tg.Children().Size() < 3) return;
 
     auto waveScale = tg.Children().GetAt(0).try_as<ScaleTransform>();
     auto waveTranslate = tg.Children().GetAt(1).try_as<TranslateTransform>();
     auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
-    auto bounceTranslate = tg.Children().GetAt(3).try_as<TranslateTransform>();
 
     if (waveScale) { waveScale.ScaleX(1.0); waveScale.ScaleY(1.0); }
     if (waveTranslate) { waveTranslate.X(0.0); }
     if (bounceScale) { bounceScale.ScaleX(1.0); bounceScale.ScaleY(1.0); }
-    if (bounceTranslate) { bounceTranslate.Y(0.0); }
 }
 
 static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
@@ -892,12 +919,11 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             if (!element) return;
 
             auto tg = element.RenderTransform().try_as<TransformGroup>();
-            if (!tg || tg.Children().Size() < 4) {
+            if (!tg || tg.Children().Size() < 3) {
                 tg = TransformGroup();
                 tg.Children().Append(ScaleTransform());       // 0 waveScale
                 tg.Children().Append(TranslateTransform());   // 1 waveTranslate
                 tg.Children().Append(ScaleTransform());       // 2 bounceScale
-                tg.Children().Append(TranslateTransform());   // 3 bounceTranslate
                 element.RenderTransform(tg);
             }
 
@@ -1188,7 +1214,7 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
             g_isBouncing = false;
         } else if (!g_isBouncing && g_bounceAmount.load() <= 0.0) {
             g_isBouncing = true;
-            g_bounceElement = nullptr;
+            ClearBounceElement();
         }
 
         double bounceAmount = g_bounceAmount.load();
