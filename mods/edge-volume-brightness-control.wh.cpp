@@ -5,7 +5,7 @@
 // @version         1.4
 // @author          KGXB
 // @github          https://github.com/KGXB
-// @include         explorer.exe
+// @include         windhawk.exe
 // @compilerOptions -ldxva2 -lole32 -loleaut32 -lwbemuuid
 // ==/WindhawkMod==
 
@@ -90,6 +90,7 @@ void SendVolumeKey(BYTE vk) {
     inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
     SendInput(2, inputs, sizeof(INPUT));
 }
+
 bool AdjustBrightnessWMI(int deltaStep) {
     IWbemLocator* pLoc = NULL;
     if (FAILED(CoCreateInstance(CLSID_WbemLocator, 0, CLSCTX_INPROC_SERVER, IID_IWbemLocator, (LPVOID*)&pLoc))) {
@@ -199,7 +200,6 @@ bool AdjustBrightnessWMI(int deltaStep) {
     pLoc->Release();
     return success;
 }
-
 void AdjustBrightness(int deltaStep) {
     if (AdjustBrightnessWMI(deltaStep)) return;
 
@@ -235,6 +235,8 @@ DWORD WINAPI BrightnessWorkerThread(LPVOID) {
         int delta = g_pendingBrightnessDelta.exchange(0);
         if (delta != 0) {
             AdjustBrightness(delta);
+            // Coalesce rapid scroll ticks to avoid overloading WMI/DDC
+            Sleep(40);
         }
     }
 
@@ -283,6 +285,7 @@ LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     }
     return CallNextHookEx(g_mouseHook, nCode, wParam, lParam);
 }
+
 DWORD WINAPI MouseHookThread(LPVOID) {
     MSG msg;
     PeekMessage(&msg, NULL, WM_USER, WM_USER, PM_NOREMOVE);
@@ -375,4 +378,17 @@ void Wh_ModUninit() {
 
 void Wh_ModSettingsChanged() {
     LoadSettings();
+}
+
+// Required entry points for @include windhawk.exe root mods
+BOOL WhTool_ModInit() {
+    return Wh_ModInit();
+}
+
+void WhTool_ModSettingsChanged() {
+    Wh_ModSettingsChanged();
+}
+
+void WhTool_ModUninit() {
+    Wh_ModUninit();
 }
