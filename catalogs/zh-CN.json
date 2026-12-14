@@ -5290,7 +5290,7 @@
         "ratingUsers": 47,
         "reviews": 0,
         "trendingSorting": -0.8862196804007209,
-        "updated": 1794265517000,
+        "updated": 1797242710000,
         "users": 977
       },
       "metadata": {
@@ -5303,7 +5303,7 @@
         ],
         "license": "MIT",
         "name": "JonaOS Draggable Desktop Widgets",
-        "version": "7.7"
+        "version": "7.9"
       }
     },
     "desktop-festive-lights": {
@@ -5419,20 +5419,20 @@
         "ratingUsers": 55,
         "reviews": 0,
         "trendingSorting": 2.5392590546226192,
-        "updated": 1787746892000,
+        "updated": 1797242694000,
         "users": 3679
       },
       "metadata": {
         "author": "RiteshK",
-        "compilerOptions": "-lcomctl32 -ldwmapi -lgdiplus",
-        "description": "Restyle the highlight behind selected desktop icons - size, transparency, rounded corners, glow, and a solid, dashed or dotted border",
+        "compilerOptions": "-lcomctl32 -ldwmapi -lgdiplus -lgdi32",
+        "description": "Restyle the selection and hover highlight on desktop icons and in File Explorer folder windows - width, transparency, rounded corners, glow and borders, with a separate look for each",
         "github": "https://github.com/RiteshKhandekar",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
-        "name": "Desktop Icon Selection Style",
-        "version": "1.0.0"
+        "name": "Desktop & Explorer Selection Style",
+        "version": "1.1.0"
       }
     },
     "desktop-icon-ticker": {
@@ -11425,7 +11425,7 @@
         "ratingUsers": 16,
         "reviews": 0,
         "trendingSorting": 27.5,
-        "updated": 1796914926000,
+        "updated": 1797242699000,
         "users": 275
       },
       "metadata": {
@@ -11441,7 +11441,7 @@
         ],
         "license": "MIT",
         "name": "Icon Viewer Properties Tab",
-        "version": "0.2.1"
+        "version": "0.3"
       }
     },
     "icon16bitfix": {
@@ -14744,7 +14744,7 @@
         "ratingUsers": 49,
         "reviews": 0,
         "trendingSorting": 3.9733093626335876,
-        "updated": 1797113039000,
+        "updated": 1797242704000,
         "users": 882
       },
       "metadata": {
@@ -14759,7 +14759,7 @@
           "notepad.exe"
         ],
         "name": "Notepad Pro",
-        "version": "1.5.0"
+        "version": "1.5.1"
       }
     },
     "notepad-remove-launch-new-app-banner": {
@@ -18581,7 +18581,7 @@
         "rating": 10,
         "ratingBreakdown": [8, 4, 16, 59, 823],
         "ratingUsers": 910,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": -1.1595173112540087,
         "updated": 1727762644000,
         "users": 77886
@@ -19907,7 +19907,7 @@
         "rating": 9,
         "ratingBreakdown": [0, 1, 0, 0, 6],
         "ratingUsers": 7,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 0.46053104987046023,
         "updated": 1785450553000,
         "users": 122
@@ -22894,7 +22894,7 @@
         "rating": 10,
         "ratingBreakdown": [45, 18, 25, 109, 1734],
         "ratingUsers": 1931,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": -0.14295301074786498,
         "updated": 1780762241000,
         "users": 187330
@@ -24139,7 +24139,7 @@
         "rating": 9,
         "ratingBreakdown": [1, 0, 0, 0, 13],
         "ratingUsers": 14,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 2.632208314375776,
         "updated": 1796133718000,
         "users": 200

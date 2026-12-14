@@ -205,6 +205,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8e46439a7f596862739b1ed4e32f642530cf0418/mods/anima-windhawk-engine.wh.cpp"
       }
     },
+    "animated-gradient-borders": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797243055422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797243055422,
+        "users": 0
+      },
+      "metadata": {
+        "author": "amix4all",
+        "compilerOptions": "-ld2d1 -ldcomp -ldxgi -ld3d11 -ldwmapi -lshcore -lshell32 -luuid",
+        "description": "Adds animated rainbow-gradient borders to application windows, including fullscreen windows.",
+        "github": "https://github.com/amix4all",
+        "homepage": "https://www.instagram.com/bitsyflicks/",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Animated Gradient Window Borders",
+        "version": "2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8129",
+      "source": {
+        "sha256": "b259b7d345fa53b6ca7b9b162cca3a573739eeb898d47a97b9d794c349e936b1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/02fe5cbcb9f0db54046fcf5c05b91dda98758dfb/mods/animated-gradient-borders.wh.cpp"
+      }
+    },
     "app-groups": {
       "details": {
         "defaultSorting": 45,
@@ -264,6 +294,37 @@
       "source": {
         "sha256": "7e8ac2b0df10c2a687dd0abd3f264941a5efbfbff80756c128c327af40ae9cef",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1916fcd54f51d9f9d33c503b480ddbb8b9847ed7/mods/attack-shark-x11-battery.wh.cpp"
+      }
+    },
+    "aura-cursor-fluid-trail": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797243055422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797243055422,
+        "users": 0
+      },
+      "metadata": {
+        "author": "amix4all",
+        "compilerOptions": "-lgdi32 -lshell32",
+        "description": "Adds customizable cursor trails, click effects, and an original animated neon pointer.",
+        "github": "https://github.com/amix4all",
+        "homepage": "https://www.instagram.com/bitsyflicks/",
+        "include": [
+          "windhawk.exe",
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Aura Cursor - Trails & Click FX",
+        "version": "2.15"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8130",
+      "source": {
+        "sha256": "4e6e19e83174c3b32e4c43fa7958aebef93183fb915490cc1699cee42b4a568d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8024a4f62c9fefca2cf2910d82fc4ced43ba6d32/mods/aura-cursor-fluid-trail.wh.cpp"
       }
     },
     "batteryhub-custom-taskbar-integration": {
@@ -637,7 +698,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1797210424011,
+        "updated": 1797243055422,
         "users": 2
       },
       "metadata": {
@@ -653,12 +714,12 @@
         ],
         "license": "MIT",
         "name": "Desktop Shortcut Cleaner",
-        "version": "1.4.2"
+        "version": "1.4.3"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7859",
       "source": {
-        "sha256": "5992b1e53c240c3cb33344cb8638eb64eac0f5b66a4c95aa5256de9653c9d3c4",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cac1f50bd27799892b88f946b8c2951215047904/mods/desktop-shortcut-cleaner.wh.cpp"
+        "sha256": "85501817a09bc65a41cdd5ffb3ac8d1cc76d5b6d4efdafba44233623912b1592",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cdc578a7efc7d29f1bcabdd8526debc534a8d294/mods/desktop-shortcut-cleaner.wh.cpp"
       }
     },
     "desktop-shortcut-groups": {
@@ -961,6 +1022,34 @@
       "source": {
         "sha256": "522a23f701de3c578444dfd10e0712fd2750c1e3f6bfb1ce1ddedfe136e5190a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7ac61b5f8d4662e7bde788e10116690407286c9b/mods/dynamic-taskbar.wh.cpp"
+      }
+    },
+    "edge-volume-brightness-control": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797243055422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797243055422,
+        "users": 0
+      },
+      "metadata": {
+        "author": "KGXB",
+        "compilerOptions": "-ldxva2 -lole32 -loleaut32 -lwbemuuid",
+        "description": "Scroll left screen edge for volume/mute and right screen edge for brightness (works standalone without Bloom)",
+        "github": "https://github.com/KGXB",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Edge Volume & Brightness Control",
+        "version": "1.4"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8739",
+      "source": {
+        "sha256": "f307f96a99d12e6825b96fb7d6f7340370901b9bbd1e665f7b31b182c9e6567d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7683242e4a476a5d4dd7834a023080f8c7a848fb/mods/edge-volume-brightness-control.wh.cpp"
       }
     },
     "enhanced-alt-f4": {
@@ -1310,6 +1399,34 @@
       "source": {
         "sha256": "adef220627c0be728af7cd78ce222f993980a4697036e943e5f6c799e6ad6e8d",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/7711f63429b58a6ef9adc87b9ba263c2a85f1858/mods/icloud-reminders-notification-center.wh.cpp"
+      }
+    },
+    "ime-non-english-ibeam-cursor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797243055422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797243055422,
+        "users": 0
+      },
+      "metadata": {
+        "author": "ZhanXiaoGe",
+        "compilerOptions": "-limm32 -luser32",
+        "description": "Replace the text selection cursor when the language is not English, and restore the default when it is English.",
+        "github": "https://github.com/zhanxiaoge",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "IME Non-English I-Beam Cursor",
+        "version": "1.3.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8731",
+      "source": {
+        "sha256": "46ac5e7b65540d72dc2045c5c6602ada7835c1ea47c2bdabfe99665d43f33212",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/767a70dfc9598e38470203138e63bdae13eef950/mods/ime-non-english-ibeam-cursor.wh.cpp"
       }
     },
     "kde-style-hot-corners": {
@@ -1954,6 +2071,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cd1e112ba7a15648d502674e86d460a2fe6fbe3b/mods/power-plans-tray.wh.cpp"
       }
     },
+    "radio-taskbar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797243055422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797243055422,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Inotox",
+        "compilerOptions": "-lole32 -loleaut32 -luser32 -lshell32 -ldwmapi -lcomctl32 -lruntimeobject",
+        "description": "Transparent radio widget integrated into the Windows 11 taskbar.",
+        "github": "https://github.com/Inotox",
+        "include": [
+          "explorer.exe",
+          "windhawk.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Radio Taskbar",
+        "version": "1.0.2"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8706",
+      "source": {
+        "sha256": "871ce52c0dca7c87af288dcf5bd8d56d513fb2c6f2a26a8d8d9edd44428e044c",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3ce8ba42a9756cece400db278830971d2b7e45b7/mods/radio-taskbar.wh.cpp"
+      }
+    },
     "razer-mouse-control": {
       "details": {
         "defaultSorting": 0,
@@ -2131,6 +2278,37 @@
       "source": {
         "sha256": "5ba3e1fa113cf84ebfee93f9fc039d02875db630e658647c33319f9c194e0827",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
+      }
+    },
+    "snipping-tool-recording-fps": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797243055422,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797243055422,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "HeyOkay",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -luser32",
+        "description": "Set Snipping Tool's recording frame rate (60 FPS by default)",
+        "github": "https://github.com/HeyOkay",
+        "include": [
+          "SnippingTool.exe"
+        ],
+        "name": "Snipping Tool Recording Frame Rate",
+        "version": "0.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8674",
+      "source": {
+        "sha256": "bb9e11443ae8f51d0bb9490b13a3225d1efbb2a198c0085b697826874b3c47a0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c3fc90be0c410145b8d6dab93950911d359ba8e/mods/snipping-tool-recording-fps.wh.cpp"
       }
     },
     "start-orb": {

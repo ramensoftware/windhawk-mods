@@ -2,12 +2,73 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-14T01:01:14.000Z</updated>
+    <updated>2026-12-14T10:05:10.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[JonaOS Draggable Desktop Widgets 7.9]]></title>
+        <id>https://windhawk.net/mods/desktop-draggable-widgets#5d06f516f73c82909a52041053ffc7aaf3487a2f</id>
+        <link href="https://windhawk.net/mods/desktop-draggable-widgets"/>
+        <updated>2026-12-14T10:05:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added new settings and functionality for Liquid Glass effect, including blur, refraction, and update rate. Enhanced widget rendering with corner roundness adjustments.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jona like it, code it</name>
+            <uri>https://github.com/Stunning-dev</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Notepad Pro 1.5.1]]></title>
+        <id>https://windhawk.net/mods/notepad-pro#a409bc8fe062fe692e5fbaf2b7a3090e14d78604</id>
+        <link href="https://windhawk.net/mods/notepad-pro"/>
+        <updated>2026-12-14T10:05:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed the Pro and Shortcuts menus not showing on Notepad's menu bar (thanks to <a href="https://github.com/allelimo">allelimo</a>)</li>
+</ul>
+]]></content>
+        <author>
+            <name>Armaninyow</name>
+            <uri>https://github.com/armaninyow</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Icon Viewer Properties Tab 0.3]]></title>
+        <id>https://windhawk.net/mods/icon-viewer-properties#d92748a0e87ebbad2d6e32f7d8f7d7c7a684f4ec</id>
+        <link href="https://windhawk.net/mods/icon-viewer-properties"/>
+        <updated>2026-12-14T10:04:59.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed empty space on the right side of the icon ListView by dynamically calculating column spacing to fit the available client width and enabling <code>LVS_AUTOARRANGE</code>.</li>
+<li>Fixed a <code>-Wsign-compare</code> compiler warning in <code>.ico</code> file size validation.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Jäkubix</name>
+            <uri>https://github.com/jakubix30</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Desktop & Explorer Selection Style 1.1.0]]></title>
+        <id>https://windhawk.net/mods/desktop-icon-selection-style#ad7d82c909b652ca7b30b2e1d47cb1d2cc8c8ed2</id>
+        <link href="https://windhawk.net/mods/desktop-icon-selection-style"/>
+        <updated>2026-12-14T10:04:54.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added optional File Explorer folder window support (Details, List, Tiles, Content and icon views), with its own look, hover and unfocused opacity, and a choice for the focus border.</li>
+<li>Added &quot;Use the desktop style&quot; so folder windows can share the desktop look.</li>
+<li>Added an option to hide the desktop's dotted focus rectangle.</li>
+<li>File Explorer settings are in their own group, and desktop settings are now titled &quot;Desktop: ...&quot;. Existing desktop settings are kept.</li>
+<li>Renamed to Desktop &amp; Explorer Selection Style.</li>
+</ul>
+]]></content>
+        <author>
+            <name>RiteshK</name>
+            <uri>https://github.com/RiteshKhandekar</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7 Desktop Widgets 1.2.0]]></title>
         <id>https://windhawk.net/mods/win7-desktop-widgets#e7a09ebf5fe30a8385441d1fa34ea4ccc77983da</id>
@@ -565,138 +626,6 @@ Licensed under <a href="https://github.com/Tech-Savant20/glide/blob/6b7a54b38c32
         <author>
             <name>HaVeN80</name>
             <uri>https://github.com/haven80</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[SnapSentry 0.24.2]]></title>
-        <id>https://windhawk.net/mods/snap-sentry#a978e1990dc399da486a2f3ae4b69a04f89af09f</id>
-        <link href="https://windhawk.net/mods/snap-sentry"/>
-        <updated>2026-12-13T13:01:31.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed a rare case where cleanup could send a newer screenshot to the Recycle Bin.</li>
-<li>Keeps the screenshot if its Recycle Bin path would be too long.</li>
-<li>Clears empty recycling folders when it starts watching a folder.</li>
-</ul>
-]]></content>
-        <author>
-            <name>mario0318</name>
-            <uri>https://github.com/mario0318</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7 Task Manager Restorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/win7-style-task-manager-restorer#dba5085ad2463db13aadfd12316b5b47c37d74db</id>
-        <link href="https://windhawk.net/mods/win7-style-task-manager-restorer"/>
-        <updated>2026-12-13T12:05:11.000Z</updated>
-        <content type="html"><![CDATA[<p>This mod restores the Windows 7 Task Manager on Windows 10 and Windows 11. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
-symbol server, verifies its SHA-256 and generates the language files (<code>.mui</code>).
-No system file is modified.</p>
-<p>The mod has been tested on Windows 10 21H2, Windows Server 2022,
-Windows 11 24H2 and Windows Server 2025.</p>
-<h3>Windows 10 21H2</h3>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-10-21h2.png" alt="Classic Task Manager on Windows 10 21H2"></p>
-<h3>Windows Server 2022</h3>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2022/taskmgr-launchtm.png" alt="Classic Task Manager on Windows Server 2022"></p>
-<h3>Windows Server 2025</h3>
-<p><img src="https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2025/taskmgr-launchtm.png" alt="Classic Task Manager on Windows Server 2025"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Languages:</strong> English, Italian, Spanish, French, Portuguese, German, Polish,
-Russian, Ukrainian and Simplified Chinese. Translation coverage varies by
-language; some text may appear in English or the system language.</li>
-<li><strong>Emergency hotkey:</strong> Ctrl+Alt+Shift+T (configurable) closes classic Task
-Manager instances and opens the system Task Manager.</li>
-<li><strong>Windows XP style:</strong> optionally hides the Services tab.</li>
-<li><strong>Launch interception:</strong> handles Task Manager requests made by Explorer,
-the Windows Task Manager launcher (<code>LaunchTM.exe</code>), Command Prompt and
-Windows PowerShell. Keyboard-shortcut coverage depends on the Windows
-launch path and whether Windhawk loads the mod into the relevant process.</li>
-</ul>
-<h2>Downloads and fallback</h2>
-<ul>
-<li>The executable is downloaded from <code>msdl.microsoft.com</code> and cached in a
-private per-user folder inside Windhawk mod storage. Language resources are generated
-locally. Download is automatic; there is no setting to disable it.
-If private storage cannot be validated, Windows keeps its system Task Manager.</li>
-<li>Launch hooks never download files. Missing or invalid resources use the
-system Task Manager. Failed preparation is cached per host process until
-mod reload or completion of background setup.</li>
-<li>Download and preparation run in Explorer's background worker, with one retry
-after five seconds if setup fails. Waiting between attempts is cancellable
-during unload. After both attempts fail, reload the mod to retry setup.</li>
-<li>A failed classic launch falls back to the system Task Manager. Cancelling
-a UAC prompt does not trigger another launch.</li>
-<li>Prepared executables are revalidated before redirection; cached preparation
-does not bypass source SHA-256 or compatibility-copy checks.</li>
-</ul>
-<h2>Diagnostics</h2>
-<p>Enable Windhawk logging to inspect resource preparation and Task Manager launches.</p>
-<ul>
-<li><code>[Taskmgr][LAUNCH]</code> records the requesting host process and PID, launch API,
-selected executable, decision and result. Command-line arguments are not logged.</li>
-<li><code>classic-process-created</code> confirms that CreateProcess reported success and
-includes the child PID when available. It does not prove UI initialization.</li>
-<li><code>classic-request-accepted</code> means ShellExecute accepted the request; it does
-not by itself confirm that the classic process initialized successfully.</li>
-<li><code>[Taskmgr][INSTANCE] kind=mod-classic</code> is emitted when the mod initializes
-inside its own classic Task Manager executable, with its PID and full path.
-This is the confirmation that the mod's executable actually started, not
-just that a launch request was accepted. It does not prove the UI is ready.</li>
-<li><code>kind=non-mod-taskmgr</code> identifies a Task Manager executable outside the mod's
-two supported executable paths. No interface hooks are installed there.</li>
-<li><code>system-fallback</code>, <code>system-request-accepted</code>, <code>system-process-created</code>,
-launch failures and cancellation are logged separately. A fallback uses
-the system executable, whose interface depends on the Windows version.</li>
-<li>Instance confirmation requires Windhawk to load this mod into <code>taskmgr.exe</code>.
-Its absence alone is not proof of a failed launch.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Compatibility and shortcut routing vary by Windows build and Windhawk setup.
-Linux/Wine testbench results are not a substitute for Windows runtime testing.</li>
-<li>If <code>GetTempPath2W</code> is unavailable, a private compatibility copy is created.
-The original downloaded executable is kept unchanged; the patched copy's
-digital signature is no longer valid.</li>
-<li>Translated menu captions have access keys and retain the original accelerator
-table. Visual layout, access-key conflicts and keyboard navigation should be
-checked on the target Windows installation.</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Shell Flyout Positions 1.4]]></title>
-        <id>https://windhawk.net/mods/shell-flyout-positions#cfc4a8f79dfffd214aed9d6cc6f1f8398a405c0d</id>
-        <link href="https://windhawk.net/mods/shell-flyout-positions"/>
-        <updated>2026-12-13T00:02:07.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added separate settings for positioning the search menu. Previously, the Start menu settings affected both the Start menu and the search menu.</li>
-<li>Added support for positioning the <a href="https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/">new Windows Search experience</a>.</li>
-<li>Fixed alignment relative to the Start button when auto-hide is enabled.</li>
-<li>Fixed no mod effect when the notification center is shown for the first time after boot.</li>
-</ul>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Start Menu Size 1.2]]></title>
-        <id>https://windhawk.net/mods/start-menu-size#0647dde1ad4b60eba4f55af24c0dd4784d13f909</id>
-        <link href="https://windhawk.net/mods/start-menu-size"/>
-        <updated>2026-12-13T00:02:01.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added support for sizing the <a href="https://blogs.windows.com/windows-insider/2026/10/07/from-searching-to-doing-building-a-faster-more-streamlined-windows-search/">new Windows Search experience</a>.</li>
-<li>Fixed the Start menu shrinking when the phone companion is open.</li>
-</ul>
-]]></content>
-        <author>
-            <name>m417z</name>
-            <uri>https://github.com/m417z</uri>
         </author>
     </entry>
 </feed>

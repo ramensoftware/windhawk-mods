@@ -1,3 +1,7 @@
+## 7.9 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5d06f516f73c82909a52041053ffc7aaf3487a2f/mods/desktop-draggable-widgets.wh.cpp))
+
+* Added new settings and functionality for Liquid Glass effect, including blur, refraction, and update rate. Enhanced widget rendering with corner roundness adjustments.
+
 ## 7.7 ([Nov 9, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b05e867c15812b2e80d29d6daafa19b16f1207c5/mods/desktop-draggable-widgets.wh.cpp))
 
 * The Music widget is now more interactive with buttons where user can play next or previous media file with a single click.

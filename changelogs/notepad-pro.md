@@ -1,3 +1,7 @@
+## 1.5.1 ([Dec 14, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a409bc8fe062fe692e5fbaf2b7a3090e14d78604/mods/notepad-pro.wh.cpp))
+
+* Fixed the Pro and Shortcuts menus not showing on Notepad's menu bar (thanks to [allelimo](https://github.com/allelimo))
+
 ## 1.5.0 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b392193ee4e01ca63f30e2ecbc5231d1cfba9699/mods/notepad-pro.wh.cpp))
 
 * Improved syntax highlighting

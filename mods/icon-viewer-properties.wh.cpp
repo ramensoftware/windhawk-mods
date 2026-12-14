@@ -2,7 +2,7 @@
 // @id              icon-viewer-properties
 // @name            Icon Viewer Properties Tab
 // @description     Adds an "Icons" tab to the Windows Properties dialog for EXE, DLL, ICO, MUN and other icon-containing files, allowing viewing, copying, and saving embedded icons.
-// @version         0.2.1
+// @version         0.3
 // @author          Jäkubix
 // @github          https://github.com/jakubix30
 // @include         explorer.exe
@@ -254,7 +254,7 @@ static bool LoadIconsFromIcoFile(const std::wstring& path, std::vector<IconGroup
     if (hFile == INVALID_HANDLE_VALUE) return false;
 
     LARGE_INTEGER fileSize{};
-    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart < sizeof(ICONDIR_FILE) ||
+    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart < static_cast<LONGLONG>(sizeof(ICONDIR_FILE)) ||
         fileSize.QuadPart > 64 * 1024 * 1024) {
         CloseHandle(hFile);
         return false;
@@ -680,7 +680,19 @@ static void LayoutPageControls(HWND hwndDlg) {
     int bottomAreaTop = h - pad - btnH - gap - bottomH - labelH - ScaleDpi(4, dpi);
     int listH = std::max(ScaleDpi(80, dpi), bottomAreaTop - listTop - gap);
 
-    MoveWindow(GetDlgItem(hwndDlg, IDC_ICON_LIST), pad, listTop, innerW, listH, TRUE);
+    HWND hIconList = GetDlgItem(hwndDlg, IDC_ICON_LIST);
+    MoveWindow(hIconList, pad, listTop, innerW, listH, TRUE);
+
+    if (hIconList) {
+        RECT listRc{};
+        GetClientRect(hIconList, &listRc);
+        int availW = std::max(1, static_cast<int>(listRc.right - listRc.left));
+        int minColW = ScaleDpi(66, dpi);
+        int cols = std::max(1, availW / minColW);
+        int colW = std::max(ScaleDpi(48, dpi), availW / cols);
+        ListView_SetIconSpacing(hIconList, colW, ScaleDpi(62, dpi));
+        ListView_Arrange(hIconList, LVA_DEFAULT);
+    }
 
     int secLabelY = listTop + listH + gap;
     int deviceW = ScaleDpi(175, dpi);
@@ -823,7 +835,7 @@ static INT_PTR CALLBACK IconsPropPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam
             HWND hHeader = CreateWindowExW(0, L"STATIC", headerText, WS_CHILD | WS_VISIBLE | SS_PATHELLIPSIS,
                                            0, 0, 100, 20, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_HEADER_LABEL)), nullptr, nullptr);
             HWND hList = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
-                                         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS,
+                                         WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_ICON | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS | LVS_AUTOARRANGE,
                                          0, 0, 100, 100, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_ICON_LIST)), nullptr, nullptr);
             HWND hDevLbl = CreateWindowExW(0, L"STATIC", L"Device images:", WS_CHILD | WS_VISIBLE,
                                            0, 0, 100, 20, hwndDlg, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(IDC_DEVICE_LABEL)), nullptr, nullptr);
