@@ -407,9 +407,9 @@ refused rather than guessed at — and losing the rectangle fill that way is wha
 left the panels at the stock `#1D1D1D`, because they fill from color constants
 that never pass through the theme. The Direct2D surface went from 46 slots to
 48, and `UI_Swatch` from 139 to 142 with its draw moving from slot 29 to 30.
-Both layouts of each are accepted now; a length on neither list is still
-refused, so a later build that grows a table loses that entry point and says so
-in the log, rather than hooking whatever the slot has become.
+Both layouts of each are accepted now. A length on neither list never has its
+slot guessed: the entry point is searched for by its body, as described below,
+or left alone, and the log says which.
 
 **Premiere 27.0 (2027) grew them again**, the Direct2D supplier among them (29
 to 34 slots). That one gates the whole interface layer, so on 27.0 the earlier
@@ -422,8 +422,9 @@ with its exports; `Theme` and `ThemeClient` did not change.
 **A length nobody measured is no longer the end of it.** When a table has a
 length that is on no list, the mod looks for each entry point by its body
 instead — its size, the registers it saves, which slots of other objects it
-calls through — and hooks it only when one slot is a clear match and the next
-best is well behind. The pen and the brush are found by the size of what they
+calls through — and hooks it only when one slot is a clear match, the next best
+is well behind, and the slot is no further from its last measured place than
+the table grew or shrank. The pen and the brush are found by the size of what they
 allocate. Across the 26.3 → 27.0 gap this finds the color getters, the
 rectangle fill and both popup swatches in their new slots; `UI_Swatch` and
 `V7SwatchSkin` look too much like their neighbors and stay tied to measured
@@ -2837,9 +2838,10 @@ volatile LONG g_uifHooked = FALSE;
     both. Five of the six tables are even the same length there; UI_Swatch's
     has one virtual more here, added after the slot this takes, which is why
     each length is pinned to the build it was read off. A table that is not
-    that length is a layout this was never measured against, and nothing is
-    taken from it — the hook is dropped and said so, because a slot that has
-    moved holds another method with another signature.
+    that length is a layout this was never measured against, and no slot
+    number is trusted in it, because a slot that has moved holds another
+    method with another signature: the entry point is searched for by its body
+    (see BodyFingerprint) or the hook is dropped, and the log says which.
 
     Only the virtual half is reachable: three of the color functions, the
     brush factory, and the swatch draws that keep a swatch out of it.
@@ -3074,8 +3076,10 @@ static size_t VtableLength(HMODULE module, void* const* vtable) {
     slots to 48 with the rectangle fill staying where it was, and UI_Swatch
     from 139 to 142 with UI_Draw moving from 29 to 30. 27.0 grew them again,
     and the supplier with them, which gates the whole layer. A length that is
-    not on the list is a layout nobody measured, and is still refused — and
-    logged with its length, which is what it takes to measure the next one.
+    not on the list is a layout nobody measured: its slots are never taken from
+    here, only searched by body, and it is logged with its length, which is
+    what it takes to measure the next one. Lists run from the oldest build to
+    the newest; WithinMeasuredReach counts on it.
 */
 struct VtableLayout {
     size_t slots;
@@ -3814,6 +3818,41 @@ static int SlotOfUnmeasuredBody(HMODULE module, void* const* table, size_t slots
 }
 
 /*
+    Whether a method could sit at `slot` in a table of `slots` entries, going
+    by the newest measured layout: virtuals added ahead of it move it forward
+    by at most what the table grew, and removed ones back by at most what it
+    shrank. A body that matches further away is some other method that looks
+    alike, and hooking that one can crash Premiere on every start.
+
+    A release that both adds and removes virtuals can move a method further
+    than this allows. It is then left alone, which costs its colors only.
+*/
+static bool WithinMeasuredReach(const VtableLayout* layouts, size_t slots,
+                                size_t slot) {
+    const VtableLayout* newest = nullptr;
+
+    for (size_t i = 0; i < kMostLayouts && layouts[i].slots; i++) {
+        newest = &layouts[i];
+    }
+
+    if (!newest) {
+        return false;
+    }
+
+    size_t first = newest->index;
+    size_t last = newest->index;
+
+    if (slots > newest->slots) {
+        last += slots - newest->slots;
+    } else {
+        size_t shrink = newest->slots - slots;
+        first = first > shrink ? first - shrink : 0;
+    }
+
+    return slot >= first && slot <= last;
+}
+
+/*
     One hook out of a table found by class name, with the label and the thunk
     the symbol path would have used for it.
 */
@@ -3838,6 +3877,14 @@ static void InstallHookFromVtable(HMODULE module, const char* className,
         int slot = body && unmeasured
                        ? SlotOfUnmeasuredBody(module, unmeasured, slots, *body, label)
                        : -1;
+
+        if (slot >= 0 &&
+            !WithinMeasuredReach(layouts, slots, static_cast<size_t>(slot))) {
+            Wh_Log(L"%s: slot %d is further than the table's change in length "
+                   L"could have moved it, so it is left alone",
+                   label, slot);
+            slot = -1;
+        }
 
         if (slot >= 0) {
             InstallVtableHook(module, unmeasured, static_cast<size_t>(slot), 0,
@@ -6084,8 +6131,10 @@ SRWLOCK g_themeLock = SRWLOCK_INIT;
 // How many slots have ever been used, which bounds every scan.
 size_t g_menuThemeHighWater = 0;
 
-// Which slot a new theme takes when there is none free; see RememberMenuTheme.
-size_t g_menuThemeNext = 0;
+// When each slot's theme was last opened, counted in openings, so the oldest
+// can be told when there is no free slot; see RememberMenuTheme.
+ULONGLONG g_menuThemeOpened[kThemeSlots]{};
+ULONGLONG g_menuThemeClock = 0;
 
 /*
     uxtheme gives every theme it opens a new handle, and closes the ones it
@@ -6097,27 +6146,29 @@ size_t g_menuThemeNext = 0;
 static void RememberMenuTheme(HTHEME theme) {
     AcquireSRWLockExclusive(&g_themeLock);
 
-    bool stored = false;
+    // Its own slot if it has one, else the first free one, else the oldest.
+    size_t known = kThemeSlots;
+    size_t free = kThemeSlots;
+    size_t oldest = 0;
 
-    for (size_t i = 0; i < g_menuThemeHighWater; i++) {
+    for (size_t i = 0; i < kThemeSlots; i++) {
         if (g_menuThemes[i] == theme) {
-            stored = true;
+            known = i;
             break;
         }
-    }
 
-    for (size_t i = 0; i < kThemeSlots && !stored; i++) {
         if (!g_menuThemes[i]) {
-            g_menuThemes[i] = theme;
-            g_menuThemeHighWater = std::max(g_menuThemeHighWater, i + 1);
-            stored = true;
+            free = std::min(free, i);
+        } else if (g_menuThemeOpened[i] < g_menuThemeOpened[oldest]) {
+            oldest = i;
         }
     }
 
-    if (!stored) {
-        g_menuThemes[g_menuThemeNext] = theme;
-        g_menuThemeNext = (g_menuThemeNext + 1) % kThemeSlots;
-    }
+    size_t slot = known < kThemeSlots ? known : free < kThemeSlots ? free : oldest;
+
+    g_menuThemes[slot] = theme;
+    g_menuThemeOpened[slot] = ++g_menuThemeClock;
+    g_menuThemeHighWater = std::max(g_menuThemeHighWater, slot + 1);
 
     ReleaseSRWLockExclusive(&g_themeLock);
 }
