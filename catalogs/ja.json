@@ -23981,6 +23981,35 @@
         "version": "1.0.0"
       }
     },
+    "tray-overflow-hotkey": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797249826000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797249826000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Fernweh2026",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lcomctl32 -ldwmapi -lole32 -loleaut32 -luuid",
+        "description": "Toggle the Windows 11 hidden icons overflow popup (and Quick Settings side-by-side) with a global hotkey",
+        "github": "https://github.com/Fernweh2026",
+        "include": [
+          "explorer.exe",
+          "ShellHost.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "System Tray Overflow Hotkey",
+        "version": "1.0.0"
+      }
+    },
     "tray-overflow-list": {
       "details": {
         "defaultSorting": 11088,
@@ -26897,7 +26926,7 @@
         "rating": 9,
         "ratingBreakdown": [2, 1, 2, 1, 19],
         "ratingUsers": 25,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 1.5144110517690235,
         "updated": 1796979886000,
         "users": 1155

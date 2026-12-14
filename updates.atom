@@ -2,12 +2,60 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-14T11:01:59.000Z</updated>
+    <updated>2026-12-14T12:03:46.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[System Tray Overflow Hotkey 1.0.0]]></title>
+        <id>https://windhawk.net/mods/tray-overflow-hotkey#819e070da8b707c4d66c1ca23afec2252604fd52</id>
+        <link href="https://windhawk.net/mods/tray-overflow-hotkey"/>
+        <updated>2026-12-14T12:03:46.000Z</updated>
+        <content type="html"><![CDATA[<h1>System Tray Overflow Hotkey</h1>
+<p>Press a configurable global hotkey (default: <strong>Alt + X</strong>) anywhere to open or
+close the Windows 11 system tray <strong>&quot;Show hidden icons&quot;</strong> overflow popup
+(<code>TopLevelWindowForOverflowXamlIsland</code>).</p>
+<p><img src="https://raw.githubusercontent.com/Fernweh2026/windhawk-mods/refs/heads/assets/tray-overflow-hotkey/preview.png" alt="System Tray Overflow Hotkey side-by-side
+preview"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Global overflow toggle</strong>: Opens or closes the hidden tray icons popup from
+any window without moving the mouse to the taskbar chevron.</li>
+<li><strong>Quick Settings side-by-side co-open</strong> (enabled by default): Opens Windows
+11 <strong>Quick Settings</strong> alongside the hidden icons popup, placing the smaller
+hidden icons popup to the left of Quick Settings (bottom-aligned) so both
+panels remain visible without overlapping brightness, volume, or toggle
+controls. Clicking inside either panel (or right-clicking a tray icon to use
+its context menu) will not dismiss the panels; click outside, press <code>Esc</code>, or
+press the hotkey again to close both.</li>
+<li><strong>Smart toggle</strong>: If either Quick Settings or the hidden icons popup is
+already open, pressing the hotkey closes whichever panel is open.</li>
+<li><strong>Auto-hidden taskbar support</strong>: Keeps an auto-hidden taskbar visible while
+the overflow popup is open, then restores auto-hide when closed.</li>
+</ul>
+<h2>Requirements and limitations</h2>
+<ul>
+<li>Designed for <strong>Windows 11</strong>. Side-by-side Quick Settings co-open requires
+<strong>Windows 11 24H2 or newer</strong>, where Quick Settings is hosted by
+<code>ShellHost.exe</code>.</li>
+<li>Global hotkeys registered with <code>RegisterHotKey</code> cannot trigger while an
+elevated (administrator) window has keyboard focus unless Windhawk or the
+hotkey source holds matching privileges.</li>
+</ul>
+<h2>Credits</h2>
+<ul>
+<li>Taskbar auto-hide expansion hooks are adapted from <a href="https://windhawk.net/mods/taskbar-auto-hide-when-maximized">Taskbar auto-hide when
+maximized</a> by
+<a href="https://github.com/m417z">m417z</a>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Fernweh2026</name>
+            <uri>https://github.com/Fernweh2026</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Remove "Hide Folders" Button from Save Dialog 1.0]]></title>
         <id>https://windhawk.net/mods/remove-hide-folders-button-from-save-dialog#7a8bab6db5bc55dbd47a03b2711eaa6efd9b6bbb</id>
@@ -704,65 +752,6 @@ Licensed under <a href="https://github.com/Tech-Savant20/glide/blob/6b7a54b38c32
         <author>
             <name>mario0318</name>
             <uri>https://github.com/mario0318</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[OverhauldedWin Alt+Tab 1.3.3]]></title>
-        <id>https://windhawk.net/mods/overhaulded-alt-tab#1ed1b32f415f728138c6a77c4eb0ccf747f0de79</id>
-        <link href="https://windhawk.net/mods/overhaulded-alt-tab"/>
-        <updated>2026-12-13T13:01:45.000Z</updated>
-        <content type="html"><![CDATA[<h2>Added</h2>
-<h3>Frosted Glass</h3>
-<ul>
-<li>Introduced a new native Frosted Glass background mode.</li>
-<li>Implemented live desktop backdrop rendering using Windows Composition.</li>
-<li>Added GPU-accelerated Gaussian blur.</li>
-<li>Added customizable blur intensity.</li>
-<li>Added configurable background tint and opacity.</li>
-<li>Added independent corner radius for the background surface.</li>
-<li>Backdrop rendering supports live window content, including video surfaces.</li>
-<li>Background geometry now follows the selector's animated transformations.</li>
-<li>Added dedicated settings for Frosted Glass and DWM backgrounds.</li>
-<li>Added a dedicated asynchronous restoration mechanism for minimized windows.</li>
-<li>Added a fallback activation path for elevated applications when standard restoration requests are blocked by UIPI.</li>
-<li>Added temporary DWM transition suppression during window restoration and selection transitions.</li>
-<li>Added activation retry handling and restoration timeout management.</li>
-</ul>
-<h2>Improved</h2>
-<ul>
-<li>Improved the selected-window expansion transition.</li>
-<li>Improved coordination between selector animations and native DWM transitions.</li>
-<li>Improved handling of minimized windows during selection.</li>
-<li>Improved restoration and foreground activation synchronization.</li>
-<li>Improved selector positioning according to the target monitor's work area.</li>
-<li>Improved monitor-aware UI scaling.</li>
-<li>Improved selector geometry synchronization.</li>
-<li>Reorganized card navigation settings into their own section.</li>
-<li>Separated card navigation animation from background and selector opening/closing animations.</li>
-<li>Preserved independent motion styles and speed controls.</li>
-<li>Improved the internal synchronization of animated scene elements.</li>
-<li>Introduced a dedicated Frosted Glass backdrop host.</li>
-<li>Added Windows Composition integration.</li>
-<li>Improved background resource initialization and cleanup.</li>
-<li>Updated required compiler dependencies.</li>
-<li>Refined persistent selector and background lifecycle management.</li>
-</ul>
-<h2>Removed</h2>
-<ul>
-<li>Removed the previous Grid layout option.</li>
-<li>Removed the Experimental Settings section.</li>
-<li>Removed the experimental Pattern Waves background system and its associated configuration.</li>
-</ul>
-<h2>Technical</h2>
-<ul>
-<li>Expanded integration with Windows.UI.Composition and Windows Runtime APIs.</li>
-<li>Added additional Windows libraries for composition and desktop integration.</li>
-<li>Improved resource management for background rendering and selector shutdown.</li>
-</ul>
-]]></content>
-        <author>
-            <name>IMiloDev</name>
-            <uri>https://github.com/IMiloDev</uri>
         </author>
     </entry>
 </feed>
