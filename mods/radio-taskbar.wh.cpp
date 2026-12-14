@@ -4,6 +4,7 @@
 // @description     Transparent radio widget integrated into the Windows 11 taskbar.
 // @version         1.0.1
 // @author          Inotox
+// @github          https://github.com/Inotox
 // @license         GPL-3.0-or-later
 // @include         explorer.exe
 // @include         windhawk.exe
