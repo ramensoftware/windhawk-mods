@@ -2,7 +2,7 @@
 // @id              translucent-chatgpt
 // @name            Translucent ChatGPT
 // @description     Adjustable glass transparency throughout the ChatGPT app
-// @version         0.1.29
+// @version         1.0
 // @author          Stephen
 // @github          https://github.com/stephenrblake
 // @include         ChatGPT.exe
@@ -161,7 +161,7 @@ if (
   typeof CSSStyleSheet !== 'function'
 )
   return;
-const windowSignature = '0.1.29/' + aeroSettings.join('/');
+const windowSignature = '1.0/' + aeroSettings.join('/');
 if (document.documentElement?.getAttribute('data-aero-window-settings') === windowSignature)
   return;
 // The two mods use the same owner and release event. A running standalone
@@ -7125,7 +7125,7 @@ constexpr char kReleaseDocument[] = R"RELEASE((()=>{try{
       window.top !== window || location.origin !== 'app://-' ||
       location.pathname !== '/index.html') return false;
   const root = document.documentElement, key = 'data-aero-window-settings';
-  if (root && !root.getAttribute(key)?.startsWith('0.1.29/')) return false;
+  if (root && !root.getAttribute(key)?.startsWith('1.0/')) return false;
   document.dispatchEvent(new Event('windhawk-untinted-aero-release'));
   return !!root && !root.hasAttribute(key);
 }catch{return false;}})())RELEASE";
@@ -7153,7 +7153,7 @@ void LoadRendererSettings() {
         Wh_GetIntSetting(L"IMessageStyleDot") != 0,
         Wh_GetIntSetting(L"EnablePerformanceTweaks") != 0,
     };
-    std::string signature = std::string("0.1.29/") + preset + "/" +
+    std::string signature = std::string("1.0/") + preset + "/" +
                             std::to_string(chrome) + "/" + std::to_string(chat);
     std::string payload = std::string("(() => { const aeroSettings = ['") + preset +
                           "'," + std::to_string(chrome) + "," + std::to_string(chat);
