@@ -2,7 +2,7 @@
 // @id              lock-screen-all-monitors
 // @name            Lock Screen All Monitors
 // @description     Wallpaper on every monitor at the lock and password screens: Windows' own, or your images or videos spanned or one per monitor, moving together with the mouse
-// @version         0.9.4
+// @version         0.9.5
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -48,6 +48,14 @@ moves it with the others. Your Windows lock screen picture isn't changed. While
 the lock comes on, the mod briefly covers the main monitor too (Windows shows its
 own picture, or black, for a moment there), so every monitor changes at once.
 The cover takes clicks for that moment (well under a second).
+
+When you lock, what was on your screen fades into the lock media on every
+monitor instead of cutting through black. The picture of the screen stays in
+memory for the fade only, never on disk. A secure screen saver (one that shows
+the sign-in screen when it ends) fades into the lock the same way, from its last
+frame. When you sign in, the lock media stays over the desktop until it's drawn,
+then fades out. With Parallax Wallpaper Multi-Monitor + Effects, it waits for
+that wallpaper to be drawn on every monitor.
 
 ## Windows lock picture (optional)
 
@@ -194,6 +202,7 @@ screen part off until you change a setting.
 #include <d2d1effects.h>
 #include <d3d10.h>
 #include <d3d11.h>
+#include <dxgi1_5.h>
 #include <dwmapi.h>
 #include <sddl.h>
 #include <shlobj.h>
@@ -260,6 +269,9 @@ constexpr wchar_t kBackstopClass[] = L"LockScreenBackstopFrame";
 constexpr wchar_t kOcclusionClass[] = L"LockScreenInputOcclusionFrame";
 constexpr uint32_t kRawMagic = 0x314D534C;  // "LSM1"
 constexpr UINT kManifestMessage = WM_APP + 1;
+// To the helper's controller: a screen saver's last frame, for the lock
+// that's on (see VeilCapture::Watch).
+constexpr UINT kVeilMessage = WM_APP + 2;
 constexpr int kBlurShrink = 2;  // Blurred copies are cut at half size.
 // The most the other monitors zoom with the main one (Windows zooms it a
 // little on the password screen); their pictures carry room for it.
@@ -2723,6 +2735,13 @@ bool SameLook(const SidesLook& a, const SidesLook& b) {
            std::abs(a.settle - b.settle) < 1e-4;
 }
 
+// The picture as it is, where it is: no zoom, darkening or blur.
+SidesLook PlainLook(SidesLook l) {
+    l.zoomMain = l.zoomOwn = 1;
+    l.alpha = l.blur = 0;
+    return l;
+}
+
 // The other monitors as the part drawing them shows them right now (the lock
 // screen helper, or LogonUI), written while its desktop is on screen. When
 // the other desktop comes on, its part starts from this: no jump at a switch.
@@ -2931,6 +2950,27 @@ constexpr double kSettleMs = 500;
 // the other monitors take to go from what they showed on the other desktop to
 // this one's look (Windows' sign-in timeline: same length, same ease).
 constexpr double kHandoverMs = kRevealMs;
+// The password screen coming on from the lock screen before the main
+// monitor's part has read Windows' page (it was built after the lock came
+// on): the others hold the lock screen's look until it has (a look runs as
+// the desktop comes on, then every 50 ms; seen within 52 ms), at most this.
+constexpr double kMainWaitMs = 250;
+// How long a sudden darkening may be Windows' storyboard about to start from
+// the beginning (held back meanwhile): a few frames (3 to 6 seen, up to 89 ms).
+constexpr double kJumpHoldMs = 160;
+// A held jump that stayed (Windows really is that dark: frames missed while
+// LogonUI loads, 31% to 45% seen 12-14): eased in from the held look over
+// this, not in one frame. Never darker than Windows has it meanwhile.
+constexpr double kJumpEaseMs = 250;
+// Signing in: the lock media stays over the desktop as it comes on, then
+// fades out to it (see Stage::Leave). How long it waits for the desktop's
+// wallpaper to answer (see UnlockHandoff) before fading anyway, how long it
+// holds when no wallpaper mod is there to answer, and the fade.
+constexpr double kLeaveWaitMs = 600;
+constexpr double kLeaveHoldMs = 120;
+constexpr double kLeaveFadeMs = 600;
+// The desktop never came on (signing out, another user): gone after this.
+constexpr double kLeaveOffMs = 3000;
 // How much the tint layer darkens at full strength, until the main
 // monitor's part reads it live: Windows' backdrop is solid black at 0.45
 // (read live on Windows 11 26300).
@@ -2941,6 +2981,77 @@ double CubicEaseOut(double x) {
     x = std::clamp(x, 0.0, 1.0);
     return 1 - (1 - x) * (1 - x) * (1 - x);
 }
+
+// Cubic ease in and out: slow at both ends.
+double CubicEaseInOut(double x) {
+    x = std::clamp(x, 0.0, 1.0);
+    double y = 2 - 2 * x;
+    return x < 0.5 ? 4 * x * x * x : 1 - y * y * y / 2;
+}
+
+// The handoff at sign-in with a desktop wallpaper mod (Parallax Wallpaper
+// Multi-Monitor answers it). While the lock media covers the desktop coming
+// on, the lock screen helper asks; the wallpaper mod answers once each of its
+// monitors shows a fresh frame there, and the lock media fades out over it.
+// The wallpaper mod makes both and marks itself in wallpaperPid; with none
+// there, nothing is asked (a short hold, then the fade).
+constexpr wchar_t kHandoffMap[] = L"Local\\WindhawkUnlockHandoff";
+constexpr wchar_t kHandoffAsk[] = L"Local\\WindhawkUnlockHandoffAsk";
+struct UnlockHandoff {
+    LONG version;        // 1.
+    LONG asked;          // Counted up by the lock screen side at each ask.
+    LONG answered;       // Set to `asked` by the wallpaper mod once it's drawn.
+    DWORD wallpaperPid;  // The wallpaper mod's process while it runs, else 0.
+};
+
+class HandoffAsker {
+   public:
+    ~HandoffAsker() { Close(); }
+    // False when there's no wallpaper mod to answer.
+    bool Ask() {
+        Close();
+        map_ = OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, kHandoffMap);
+        if (map_)
+            view_ = static_cast<UnlockHandoff*>(
+                MapViewOfFile(map_, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(UnlockHandoff)));
+        if (!view_ || view_->version != 1 || !Running(view_->wallpaperPid)) {
+            Close();
+            return false;
+        }
+        seq_ = InterlockedIncrement(&view_->asked);
+        if (HANDLE ask = OpenEventW(EVENT_MODIFY_STATE, FALSE, kHandoffAsk)) {
+            SetEvent(ask);
+            CloseHandle(ask);
+        }
+        return true;
+    }
+    bool Answered() const {
+        return view_ && InterlockedCompareExchange(&view_->answered, 0, 0) == seq_;
+    }
+    void Close() {
+        if (view_)
+            UnmapViewOfFile(view_);
+        if (map_)
+            CloseHandle(map_);
+        view_ = nullptr;
+        map_ = nullptr;
+    }
+
+   private:
+    static bool Running(DWORD pid) {
+        if (!pid)
+            return false;
+        HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, pid);
+        if (!process)
+            return GetLastError() == ERROR_ACCESS_DENIED;
+        bool running = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+        CloseHandle(process);
+        return running;
+    }
+    HANDLE map_ = nullptr;
+    UnlockHandoff* view_ = nullptr;
+    LONG seq_ = 0;
+};
 
 // When the password screen came on in this process (LogonUI), for the main
 // monitor's part to run the same timeline.
@@ -2955,6 +3066,10 @@ std::atomic<int> g_pagePicture{-1};
 std::atomic<double> g_pageUnknownAt{0};
 // LogonUI's picture is on screen (filled, not faded out, its desktop up).
 std::atomic<bool> g_pageShowing{false};
+// LogonUI's lock media went on screen as the lock came on with no picture of
+// the screen up: none goes up after it (no fade this lock), whenever the
+// helper's picture comes out.
+std::atomic<bool> g_lockMediaShown{false};
 bool SessionLocked();
 // When Windows' sign-in zoom started, worked out from the zoom the main
 // monitor's part reads (0 = not seen yet).
@@ -3285,6 +3400,513 @@ DWORD WindowBand(HWND window) {
     return band;
 }
 
+// ---------------------------------------------------------------------------
+std::wstring DesktopName(HDESK desktop) {
+    wchar_t name[64] = L"";
+    GetUserObjectInformationW(desktop, UOI_NAME, name, sizeof(name), nullptr);
+    return name;
+}
+
+// The lock coming on: the screen as it was fades out over the lock media on
+// every monitor (the sign-in fade, the other way). Windows switches to its
+// secure desktop at a lock, so the screen itself is gone by then: LogonUI
+// starts a moment before that switch (~60 ms) and asks, the lock screen
+// helper takes a picture of each monitor (Desktop Duplication, a few ms) into
+// memory shared by name (never on disk), and marks it for the lock when the
+// session locks right after. Each part shows it in layered windows over all
+// of its own: LogonUI's while its desktop shows, the helper's from when the
+// desktop comes back; both fade it on one clock. One shared value says how
+// it goes for this lock (fadeAtUs, changed only by compare-exchange):
+//   0   nothing yet
+//   -2  LogonUI's picture is up, the lock media not yet drawn under it
+//   > 0 fading since then (ClockMs * 1000: the same clock in every process)
+//   -1  the lock media shown with nothing over it: no fade this lock
+// Without any of it (no helper, no picture, a lock from another screen, a
+// part off), each part shows the lock media as before.
+//
+// A secure screen saver ending: its last frame is the screen as it was. Over
+// a lock already on, Windows goes from the saver's desktop through LogonUI's
+// (~70 ms) back to the lock screen, so the picture has to be up on both
+// before the saver goes. A saver can wait for that: as it ends (its frames
+// stopped, still on screen), it sets the event g_veilName + "SaverEnding"
+// (Local\LockScreenAllMonitorsVeilSaverEnding) if it's there, then waits up
+// to a moment for g_veilName + "SaverReady" before it exits. Both are there
+// only while the helper follows a saver. Before it says ready, the helper
+// holds the saver's own desktop at that frame (a saver's windows go first and
+// its process takes a moment after: that desktop is empty, black, until
+// Windows switches), and over the lock LogonUI has it up too (it says so with
+// g_veilName + "SaverHeld"). A saver that doesn't say so is followed by its
+// windows: frames count while they're up, and once they're gone it's ending
+// (its desktop held from then); over the lock, LogonUI takes it only while
+// its own desktop is still hidden, so a late one is never the old screen
+// after the lock's.
+std::wstring g_veilName = L"Local\\LockScreenAllMonitorsVeil";  // fxbench: its own.
+constexpr wchar_t kVeilClass[] = L"LockScreenAllMonitors_Veil";
+constexpr uint32_t kVeilMagic = 0x3256534C;  // "LSV2"
+constexpr int kVeilMaxMonitors = 8;
+constexpr double kVeilFadeMs = kLeaveFadeMs;
+// A picture counts for a lock that comes at most this long after it.
+constexpr double kVeilFreshMs = 400;
+// LogonUI's picture up and nothing drawn under it for this long (its part
+// went wrong): it fades anyway.
+constexpr double kVeilStallMs = 1500;
+// A picture is used for this long after it's taken at most.
+constexpr double kVeilKeepMs = 2000;
+// The helper's picture up this long and Windows never switched desktops
+// (it does ~20 ms after the lock): it fades on the desktop.
+constexpr double kVeilNoSwitchMs = 300;
+// A screen saver ending over the lock waits this long at most for LogonUI to
+// put its last frame up (it takes ~30 ms).
+constexpr DWORD kVeilSaverWaitMs = 200;
+// LogonUI as the lock comes on: its lock media waits for its picture of the
+// screen to be up (see WaitForVeil), this long from its start at most (the
+// helper takes it ~30-45 ms in; painted, it's up ~100-140 ms in, seen with
+// the machine busy). With no picture yet, this long for the helper to take
+// one; taken but not marked for a lock by then (Windows marks it ~60-70 ms
+// in), no lock is coming.
+constexpr double kVeilShowWaitMs = 300, kVeilTakeWaitMs = 120, kVeilMarkWaitMs = 150;
+// The saver's own desktop held at its last frame until Windows switches from
+// it, this long at most (uDream's process ends ~120 ms after its windows).
+constexpr double kVeilCoverMaxMs = 2000;
+constexpr LONG64 kVeilUndecided = 0, kVeilDeclined = -1, kVeilClaimed = -2;
+enum : LONG { kVeilNone = 0, kVeilTaken = 1, kVeilForLock = 2 };
+// What a picture's for: the lock coming on, or a screen saver ending over a
+// lock that's already on (its last frame, taken before it went).
+enum : LONG { kVeilAtLock = 0, kVeilSaverOverLock = 1 };
+
+struct VeilMonitor {
+    int32_t left, top, right, bottom;  // Desktop pixels.
+    uint32_t offset, pad;  // Into the picture's section: BGRA rows, width * 4 apart.
+};
+struct VeilIndex {
+    LONG magic;
+    LONG seq;    // Pictures taken; names each one's section (g_veilName.seq).
+    LONG state;  // kVeil*: written last, and cleared first.
+    DWORD pid;   // The helper's.
+    double takenAt;   // ClockMs.
+    LONG64 fadeAtUs;  // See above.
+    uint32_t count, size;
+    VeilMonitor monitors[kVeilMaxMonitors];
+    LONG kind;  // kVeilAtLock or kVeilSaverOverLock.
+};
+
+// A veil window's pixels: its monitor's part of the shared picture (mapped
+// read-only), painted straight from there.
+struct VeilPixels {
+    const uint8_t* bits = nullptr;
+    int width = 0, height = 0;
+};
+
+LRESULT CALLBACK VeilProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+        case WM_NCHITTEST:
+            return HTTRANSPARENT;
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        case WM_ERASEBKGND:
+            return 1;  // Never a blank frame: the picture covers it all.
+        case WM_PAINT: {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(window, &ps);
+            auto* p = reinterpret_cast<const VeilPixels*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+            if (dc && p && p->bits) {
+                BITMAPINFO bi{};
+                bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+                bi.bmiHeader.biWidth = p->width;
+                bi.bmiHeader.biHeight = -p->height;
+                bi.bmiHeader.biPlanes = 1;
+                bi.bmiHeader.biBitCount = 32;
+                SetDIBitsToDevice(dc, 0, 0, p->width, p->height, 0, 0, 0, p->height, p->bits, &bi,
+                                  DIB_RGB_COLORS);
+            }
+            EndPaint(window, &ps);
+            return 0;
+        }
+    }
+    return DefWindowProcW(window, msg, wp, lp);
+}
+
+// The shared index, as either side sees it.
+class VeilShare {
+   public:
+    ~VeilShare() { Close(); }
+    bool Open(bool create) {
+        if (index_)
+            return true;
+        map_ = create ? CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                           sizeof(VeilIndex), g_veilName.c_str())
+                      : OpenFileMappingW(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, g_veilName.c_str());
+        if (map_)
+            index_ = static_cast<VeilIndex*>(
+                MapViewOfFile(map_, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(VeilIndex)));
+        if (!index_) {
+            Close();
+            return false;
+        }
+        return true;
+    }
+    void Close() {
+        if (index_)
+            UnmapViewOfFile(index_);
+        if (map_)
+            CloseHandle(map_);
+        index_ = nullptr;
+        map_ = nullptr;
+    }
+    VeilIndex* Index() const { return index_; }
+    LONG State() const { return index_ ? InterlockedCompareExchange(&index_->state, 0, 0) : 0; }
+    LONG64 FadeAt() const {
+        return index_ ? InterlockedCompareExchange64(&index_->fadeAtUs, 0, 0) : kVeilDeclined;
+    }
+    // Sets the fade's value if it's still `from`; returns what it is now.
+    LONG64 Swap(LONG64 from, LONG64 to) {
+        if (!index_)
+            return kVeilDeclined;
+        LONG64 was = InterlockedCompareExchange64(&index_->fadeAtUs, to, from);
+        return was == from ? to : was;
+    }
+    LONG Seq() const { return index_ ? InterlockedCompareExchange(&index_->seq, 0, 0) : 0; }
+    // A consistent copy of the index, for a picture taken (or marked for
+    // the lock) and still fresh enough to use.
+    bool Read(VeilIndex& out) const {
+        if (!index_)
+            return false;
+        for (int i = 0; i < 8; ++i) {
+            LONG seq = Seq();
+            LONG state = State();
+            if (state != kVeilTaken && state != kVeilForLock)
+                return false;
+            out = *const_cast<const VeilIndex*>(index_);
+            MemoryBarrier();
+            if (State() == state && Seq() == seq) {
+                out.seq = seq;
+                out.state = state;
+                return out.magic == LONG(kVeilMagic) && out.count > 0 &&
+                       out.count <= kVeilMaxMonitors &&
+                       ClockMs() - out.takenAt < kVeilKeepMs;
+            }
+        }
+        return false;
+    }
+    // Still the same picture, not taken back (after copying it out).
+    bool Still(LONG seq) const {
+        LONG state = State();
+        return (state == kVeilTaken || state == kVeilForLock) && Seq() == seq;
+    }
+
+   private:
+    HANDLE map_ = nullptr;
+    VeilIndex* index_ = nullptr;
+};
+
+// The picture's windows in one process: one per monitor, layered, painted
+// once straight from the shared picture while fully transparent, then only
+// made opaque (shown) and faded; over all of this part's windows in its
+// band, clicks going through.
+class Veil {
+   public:
+    ~Veil() { Drop(); }
+
+    // LogonUI, at its start: the helper's asked to take the picture now.
+    static void Ask() {
+        std::wstring name = g_veilName + L"Ask";
+        if (HANDLE ask = OpenEventW(EVENT_MODIFY_STATE, FALSE, name.c_str())) {
+            SetEvent(ask);
+            CloseHandle(ask);
+        }
+    }
+
+    // The newest picture, ready in hidden windows (nothing on screen yet).
+    // True when one is ready (already, or now). saverOnly: only a screen
+    // saver's last frame, over the lock (see kVeilSaverOverLock).
+    bool Prepare(DWORD band, bool saverOnly = false) {
+        if (!share_.Open(false))
+            return false;
+        LONG seq = share_.Seq();
+        if (Ready() && seq == seq_ && share_.Still(seq_))
+            return true;
+        if (Ready() && !revealed_)
+            Drop();  // A newer picture (or this one taken back).
+        if (Ready())
+            return true;  // Showing: kept until it's done.
+        VeilIndex index{};
+        double start = ClockMs();
+        if (!share_.Read(index) || (saverOnly && index.kind != kVeilSaverOverLock) ||
+            !Load(index))
+            return false;
+        double loaded = ClockMs();
+        band_ = band;
+        seq_ = index.seq;
+        kind_ = index.kind;
+        takenAt_ = index.takenAt;
+        if (!MakeWindows() || !share_.Still(seq_)) {
+            Drop();
+            return false;
+        }
+        Trace(L"The screen as it was, ready: mapped in %.1f ms, painted in %.1f ms", loaded - start,
+              ClockMs() - loaded);
+        return true;
+    }
+
+    // Shows the prepared picture once it's marked for this lock and this
+    // lock still fades. claim: LogonUI, the first to show it (it sets the
+    // shared value to claimed; anything else there means no).
+    bool Reveal(bool claim) {
+        if (revealed_)
+            return true;
+        if (!Ready() || share_.State() != kVeilForLock || share_.Seq() != seq_)
+            return false;
+        double now = ClockMs();
+        LONG64 fade = claim ? share_.Swap(kVeilUndecided, kVeilClaimed) : share_.FadeAt();
+        if (claim && fade != kVeilClaimed)
+            return false;
+        if (fade == kVeilDeclined || (fade > 0 && now - fade / 1000.0 >= kVeilFadeMs))
+            return false;
+        revealed_ = true;
+        Raise();
+        SetAlpha(OpacityNow(), true);
+        under_ = windows_.front().window;
+        shownAt_ = now;
+        Trace(L"The screen as it was, over the lock: %zu monitors, taken %.0f ms ago%s%s",
+              windows_.size(), now - takenAt_, FromSaver() ? L" (the screen saver's last frame)" : L"",
+              claim ? L" (first)" : fade > 0 ? L" (already fading)" : L"");
+        return true;
+    }
+
+    // Up now and opaque, nothing claimed or started: the screen saver's own
+    // desktop held at its last frame while the saver goes (see
+    // VeilCapture::CoverThread). Dropped by its owner.
+    bool Hold() {
+        if (!Ready())
+            return false;
+        revealed_ = true;
+        Raise();
+        SetAlpha(255, true);
+        under_ = windows_.front().window;
+        shownAt_ = ClockMs();
+        return true;
+    }
+
+    bool Ready() const { return !windows_.empty(); }
+    bool Shown() const { return revealed_; }
+    // A picture marked for the lock that nobody's shown or turned down yet
+    // (checked before the work of making it ready).
+    bool Claimable() {
+        return share_.Open(false) && share_.State() == kVeilForLock &&
+               share_.FadeAt() == kVeilUndecided;
+    }
+    LONG Seq() const { return seq_; }  // The picture's number (0: none).
+    bool FromSaver() const { return kind_ == kVeilSaverOverLock; }
+    // The lowest of these windows while they show: this part's other
+    // windows go under it (HWND_TOPMOST when there's none). Read from the
+    // stage's thread too (LogonUI's veil has its own).
+    HWND Under() const {
+        HWND under = under_.load();
+        return under ? under : HWND_TOPMOST;
+    }
+    DWORD Band() const { return band_; }
+    double ShownFor() const { return revealed_ ? ClockMs() - shownAt_ : 0; }
+    LONG64 FadeAt() const { return share_.FadeAt(); }
+    VeilShare& Share() { return share_; }
+
+    // The lock media is drawn under it: the fade starts (once, for every
+    // part). Also when nothing was decided yet (the helper, when LogonUI
+    // showed nothing: Windows' black was all there was).
+    void Start() {
+        LONG64 now = LONG64(ClockMs() * 1000);
+        if (share_.Swap(kVeilClaimed, now) == now || share_.Swap(kVeilUndecided, now) == now)
+            Trace(L"Fading in the lock over the screen as it was");
+    }
+
+    // Each frame: on top, at the clock's opacity. False once it's gone
+    // (faded out, or this lock has no fade). offScreen: the helper's, while
+    // Windows' desktop shows; nothing decided yet, it waits fully
+    // transparent (if LogonUI shows nothing there, the old screen never
+    // comes back with the desktop, not even for a frame).
+    bool Step(bool offScreen = false) {
+        if (!revealed_)
+            return false;
+        LONG64 fade = share_.FadeAt();
+        if (fade == kVeilDeclined) {
+            Trace(L"The screen as it was: taken away (the lock media was already shown)");
+            Drop();
+            return false;
+        }
+        if (share_.Seq() != seq_) {
+            Trace(L"The screen as it was: taken away (a newer picture)");
+            Drop();
+            return false;
+        }
+        double t = fade > 0 ? (ClockMs() - fade / 1000.0) / kVeilFadeMs : 0;
+        if (t >= 1) {
+            Trace(L"Lock faded in");
+            Drop();
+            return false;
+        }
+        SetAlpha(offScreen && fade == kVeilUndecided ? 0 : OpacityNow(), false);
+        Raise();
+        return true;
+    }
+
+    void Raise() {
+        if (!revealed_)
+            return;
+        for (auto& w : windows_)
+            SetWindowPos(w.window, HWND_TOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+
+    // Made again in another band (LogonUI moved its own windows up).
+    void Rebuild(DWORD band) {
+        if (!Ready() || band == band_)
+            return;
+        std::vector<HWND> old;
+        for (auto& w : windows_) {
+            old.push_back(w.window);
+            w.window = nullptr;
+        }
+        band_ = band;
+        BYTE alpha = alpha_;
+        bool made = MakeWindows();
+        if (made && revealed_) {
+            Raise();
+            SetAlpha(alpha == 0 ? 0 : OpacityNow(), true);
+            under_ = windows_.front().window;
+        }
+        for (HWND w : old)
+            DestroyWindow(w);
+        if (!made)
+            Drop();
+    }
+
+    void Drop() {
+        under_ = nullptr;  // First: nothing goes under a window that's going.
+        for (auto& w : windows_)
+            if (w.window)
+                DestroyWindow(w.window);
+        windows_.clear();
+        if (view_)
+            UnmapViewOfFile(view_);
+        if (map_)
+            CloseHandle(map_);
+        view_ = nullptr;
+        map_ = nullptr;
+        revealed_ = false;
+        alpha_ = 0;
+        seq_ = 0;
+        kind_ = kVeilAtLock;
+    }
+
+   private:
+    struct Window {
+        RECT rect{};
+        VeilPixels pixels;
+        HWND window = nullptr;
+    };
+
+    // The picture mapped (read-only, kept until Drop: the windows paint from
+    // it), each monitor's part checked to lie within it.
+    bool Load(const VeilIndex& index) {
+        std::wstring name = g_veilName + L"." + std::to_wstring(index.seq);
+        map_ = OpenFileMappingW(FILE_MAP_READ, FALSE, name.c_str());
+        if (!map_)
+            return false;
+        view_ = static_cast<const uint8_t*>(MapViewOfFile(map_, FILE_MAP_READ, 0, 0, 0));
+        bool ok = view_ != nullptr;
+        // Never read past what's there (in LogonUI, a fault would cost the
+        // sign-in screen): the view must hold all the index says.
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (ok && (!VirtualQuery(view_, &mbi, sizeof(mbi)) || mbi.RegionSize < index.size))
+            ok = false;
+        for (uint32_t i = 0; ok && i < index.count; ++i) {
+            const VeilMonitor& m = index.monitors[i];
+            Window w;
+            w.rect = {m.left, m.top, m.right, m.bottom};
+            int width = m.right - m.left, height = m.bottom - m.top;
+            if (width <= 0 || height <= 0 || m.offset % 4 ||
+                m.offset + uint64_t(width) * height * 4 > index.size) {
+                ok = false;
+                break;
+            }
+            w.pixels = {view_ + m.offset, width, height};
+            windows_.push_back(w);
+        }
+        // Taken back meanwhile: not this one.
+        if (ok && !share_.Still(index.seq))
+            ok = false;
+        if (!ok)
+            Drop();
+        return ok;
+    }
+
+    // The windows on top, fully transparent, the picture painted in them
+    // now: made opaque, it's there at once.
+    bool MakeWindows() {
+        static bool registered = [] {
+            WNDCLASSEXW wc{};
+            wc.cbSize = sizeof(wc);
+            wc.lpfnWndProc = VeilProc;
+            wc.hInstance = ThisModule();
+            wc.lpszClassName = kVeilClass;
+            return RegisterClassExW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+        }();
+        if (!registered)
+            return false;
+        static auto create = reinterpret_cast<CreateWindowInBand_t>(
+            GetProcAddress(GetModuleHandleW(L"user32.dll"), "CreateWindowInBand"));
+        const DWORD ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
+                         WS_EX_NOACTIVATE;
+        for (auto& w : windows_) {
+            const RECT& r = w.rect;
+            if (band_ > 1 && create)
+                w.window = create(ex, kVeilClass, L"", WS_POPUP, r.left, r.top, Width(r),
+                                  Height(r), nullptr, nullptr, ThisModule(), nullptr, band_);
+            if (!w.window)
+                w.window = CreateWindowExW(ex, kVeilClass, L"", WS_POPUP, r.left, r.top,
+                                           Width(r), Height(r), nullptr, nullptr, ThisModule(),
+                                           nullptr);
+            if (!w.window)
+                return false;
+            SetWindowLongPtrW(w.window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&w.pixels));
+            if (!SetLayeredWindowAttributes(w.window, 0, 0, LWA_ALPHA))
+                return false;
+            SetWindowPos(w.window, HWND_TOPMOST, r.left, r.top, Width(r), Height(r),
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+            UpdateWindow(w.window);
+        }
+        alpha_ = 0;
+        return true;
+    }
+
+    BYTE OpacityNow() const {
+        LONG64 fade = share_.FadeAt();
+        if (fade <= 0)
+            return 255;
+        double t = (ClockMs() - fade / 1000.0) / kVeilFadeMs;
+        return BYTE(std::lround(255 * (1 - CubicEaseInOut(std::clamp(t, 0.0, 1.0)))));
+    }
+
+    void SetAlpha(BYTE alpha, bool force) {
+        if (alpha == alpha_ && !force)
+            return;
+        alpha_ = alpha;
+        for (auto& w : windows_)
+            SetLayeredWindowAttributes(w.window, 0, alpha, LWA_ALPHA);
+    }
+
+    VeilShare share_;
+    HANDLE map_ = nullptr;
+    const uint8_t* view_ = nullptr;
+    std::vector<Window> windows_;
+    DWORD band_ = 0;
+    LONG seq_ = 0;
+    LONG kind_ = kVeilAtLock;
+    double takenAt_ = 0, shownAt_ = 0;
+    BYTE alpha_ = 0;
+    bool revealed_ = false;
+    std::atomic<HWND> under_{nullptr};
+};
+
 bool Cloaked(HWND window) {
     BOOL cloaked = FALSE;
     return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked,
@@ -3342,6 +3964,10 @@ class Stage {
     void SetShare(MotionShare* share) { share_ = share; }
     // Where the main monitor's part reads the mouse effect.
     void SetFxShare(FxShare* fx) { fxShare_ = fx; }
+    // The screen as it was when the lock came on (see Veil): every window
+    // here goes under it while it shows.
+    void SetVeil(Veil* veil) { veil_ = veil; }
+    HWND Top() const { return veil_ ? veil_->Under() : HWND_TOPMOST; }
     // Where the part drawing the main monitor tells how it looks.
     void SetLookShare(LookShare* look, int slot) {
         look_ = look;
@@ -3437,6 +4063,12 @@ class Stage {
     bool Missing() const { return missing_; }
 
     void Show(bool show) {
+        // Locked again while fading out at the sign-in: a new lock, from
+        // the start.
+        if (show && leaving_) {
+            Trace(L"Locked again while signing in");
+            Show(false);
+        }
         if (show == visible_)
             return;
         visible_ = show;
@@ -3456,6 +4088,13 @@ class Stage {
             if (cover_)
                 DropVideo(*cover_);
             ShowCover(false, L"hidden");
+            if (veil_ && !signIn_)
+                veil_->Drop();
+            if (leaving_) {
+                leaving_ = false;
+                handoff_.Close();
+                SetLayered(false);  // Hidden first: nothing to see go.
+            }
             if (!signIn_)
                 entrance_ = kEntranceNo;
             if (!panes_.empty())
@@ -3467,6 +4106,10 @@ class Stage {
         showTick_ = GetTickCount64();
         hadInput_ = false;
         phaseStart_ = regainAt_ = onScreenAt_ = lockShownAt_ = fadingAt_ = 0;
+        handoverAt_ = waitMainAt_ = 0;
+        fromLock_ = false;
+        copyLostAt_ = copyBackAt_ = 0;
+        copyLive_ = false;
         onScreen_ = false;  // Its next frame on screen starts the cover's clock.
         hiddenRenderOff_ = false;
         // Lock screen: the main monitor covered too, until LockApp's copy
@@ -3481,7 +4124,15 @@ class Stage {
             // lock that goes straight to the password screen).
             entrance_ = cover_ && look_ && look_->Read(kLookLockApp, s) ? kEntranceDeciding
                                                                          : kEntranceNo;
+            // Already locked: the lock coming on, from the first paint (no
+            // black frame while it's decided).
+            if (entrance_ == kEntranceDeciding && !g_pageShowing && SessionLocked()) {
+                entrance_ = kEntranceOn;
+                entranceAt_ = now;
+                entranceSeen_ = false;
+            }
         }
+        veilSawOff_ = false;
         extra_ = ExtraLevel(now);
         handoverAt_ = 0;
         UpdateLook(true);
@@ -3492,19 +4143,104 @@ class Stage {
         Compose(now);
         for (auto& p : panes_) {
             PrepareGdi(*p);
-            SetWindowPos(p->window, HWND_TOPMOST, p->rect.left, p->rect.top,
+            SetWindowPos(p->window, Top(), p->rect.left, p->rect.top,
                          Width(p->rect), Height(p->rect),
                          SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
             UpdateWindow(p->window);
             p->dirty = true;
         }
         if (entrance_ == kEntranceOn)
-            ShowCover(true, L"the lock coming on");
-        if (entrance_ != kEntranceDeciding)
+            ShowCover(true, signIn_ ? L"the lock coming on (Windows shows black here)"
+                                    : L"the lock coming on");
+        // LogonUI covering the lock coming on: GDI's still picture (see Step).
+        if (entrance_ != kEntranceDeciding && !(signIn_ && entrance_ == kEntranceOn))
             RenderAll();
+        if (signIn_ && entrance_ == kEntranceOn)
+            VeilMediaDrawn();
         if (!panes_.empty())
             Trace(L"Shown, band %lu", WindowBand(panes_[0]->window));
     }
+
+    // LogonUI, its lock media just drawn as the lock comes on: with its
+    // picture of the screen claimed (up, or about to be), the fade starts
+    // now, for every part; with none, there's no fade this lock (the media
+    // is already on screen here).
+    void VeilMediaDrawn() {
+        if (!signIn_ || !veilShare_.Open(false))
+            return;
+        LONG64 was = veilShare_.Swap(kVeilUndecided, kVeilDeclined);
+        if (was == kVeilClaimed) {
+            LONG64 now = LONG64(ClockMs() * 1000);
+            if (veilShare_.Swap(kVeilClaimed, now) == now)
+                Trace(L"Fading in the lock over the screen as it was");
+        } else {
+            // Shown with none up (that was this lock's, turned down; or
+            // the last lock's, this one's not out yet): none goes up now.
+            g_lockMediaShown = true;
+        }
+    }
+
+    // The lock ending (signing in): rather than going at once, these
+    // windows and the main monitor's cover stay over the desktop as it
+    // comes on, showing what the password screen showed, until the desktop's
+    // wallpaper is drawn (see UnlockHandoff). Then they ease to the plain
+    // picture as they fade out to it. The mouse goes through them meanwhile.
+    void Leave() {
+        if (!visible_ || leaving_ || signIn_)
+            return;
+        if (panes_.empty()) {
+            Show(false);
+            return;
+        }
+        double now = ClockMs();
+        // Still fading in: the lock's own look from here. (The helper's;
+        // LogonUI's is its veil thread's alone.)
+        if (veil_ && !signIn_)
+            veil_->Drop();
+        leaving_ = true;
+        leaveAt_ = now;
+        leaveOnAt_ = leaveFadeAt_ = 0;
+        leaveAsked_ = false;
+        entrance_ = kEntranceNo;
+        handoverAt_ = 0;
+        leaveFrom_ = frame_;  // What these show now; the cover takes it too.
+        // Off screen (the password screen up), each window goes the way the
+        // cover does: hidden, made layered, shown again and painted, all
+        // unseen. A window made layered while shown on a hidden desktop can
+        // come back without its picture.
+        bool hidden = !onScreen_;
+        if (hidden)
+            for (auto& p : panes_)
+                ShowWindow(p->window, SW_HIDE);
+        SetLayered(true);
+        if (hidden)
+            for (auto& p : panes_) {
+                PrepareGdi(*p);
+                p->gdiShown = false;  // Painted again from here (see RenderHidden).
+                SetWindowPos(p->window, Top(), p->rect.left, p->rect.top,
+                             Width(p->rect), Height(p->rect),
+                             SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+                RedrawWindow(p->window, nullptr, nullptr,
+                             RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+            }
+        ShowCover(true, L"signing in");
+        // The cover's video wasn't read while it was down: its newest frame
+        // now, before it can be seen.
+        if (onScreen_) {
+            PollVideo(now, true);
+            Compose(now);
+            RenderAll();
+        } else if (cover_ && PollVideo(now, false)) {
+            PrepareGdi(*cover_);
+            RedrawWindow(cover_->window, nullptr, nullptr,
+                         RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+        }
+        Trace(L"Lock ending: held over the desktop%s",
+              onScreen_ ? L" (on screen)" : L" until it comes on");
+        if (onScreen_)
+            LeaveOnScreen(now);
+    }
+    bool Leaving() const { return leaving_; }
 
     // Before the first lock (the helper's windows still hidden): Direct2D's
     // targets and pictures made now. The first ones take a while, longer with
@@ -3531,21 +4267,96 @@ class Stage {
         if (!visible_)
             return;
         for (auto& p : panes_)
-            SetWindowPos(p->window, HWND_TOPMOST, 0, 0, 0, 0,
+            SetWindowPos(p->window, Top(), 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE |
                              SWP_NOOWNERZORDER);
         if (coverOn_)
-            SetWindowPos(cover_->window, HWND_TOPMOST, 0, 0, 0, 0,
+            SetWindowPos(cover_->window, Top(), 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 
     bool Visible() const { return visible_; }
+    // Its desktop the one showing (as of its last step).
+    bool OnScreen() const { return onScreen_; }
     bool Empty() const { return panes_.empty(); }
+
+    // Signing in: the desktop came on under these. They hold what they
+    // show (the password screen's look) and ask the wallpaper mod, if any.
+    void LeaveOnScreen(double now) {
+        leaveOnAt_ = now;
+        leaveFrom_ = otherDrawn_ ? landed_ : frame_;
+        handoverAt_ = 0;
+        leaveAsked_ = handoff_.Ask();
+        MarkDirty();
+        Trace(L"Signing in, desktop on screen: %s",
+              leaveAsked_ ? L"asked its wallpaper mod" : L"no wallpaper mod to wait for");
+    }
+
+    // Signing in, each frame: false once it's over (hidden).
+    bool StepLeave(double now) {
+        if (leaveOnAt_ <= 0) {
+            if (now - leaveAt_ < kLeaveOffMs)
+                return true;
+            Trace(L"Lock ended, the desktop not on screen in %.0f ms: hidden", now - leaveAt_);
+            Show(false);
+            return false;
+        }
+        if (leaveFadeAt_ <= 0) {
+            bool answered = leaveAsked_ && handoff_.Answered();
+            double waited = now - leaveOnAt_;
+            if (!answered && waited < (leaveAsked_ ? kLeaveWaitMs : kLeaveHoldMs))
+                return true;
+            leaveFadeAt_ = now;
+            Trace(L"Signing in: fading out %.0f ms after the desktop came on%s", waited,
+                  answered      ? L" (its wallpaper drawn)"
+                  : leaveAsked_ ? L" (no answer from its wallpaper mod)"
+                                : L"");
+        }
+        double t = (now - leaveFadeAt_) / kLeaveFadeMs;
+        if (t >= 1) {
+            Trace(L"Signing in: faded out");
+            Show(false);
+            return false;
+        }
+        SetLeaveAlpha(BYTE(std::lround(255 * (1 - CubicEaseInOut(t)))));
+        MarkDirty();
+        return true;
+    }
+
+    // Layered (see-through by alpha, the mouse going through) while
+    // fading out at the sign-in; back to plain windows once hidden.
+    void SetLayered(bool on) {
+        auto set = [on](HWND w) {
+            if (!w)
+                return;
+            LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+            LONG_PTR bits = WS_EX_LAYERED | WS_EX_TRANSPARENT;
+            LONG_PTR want = on ? ex | bits : ex & ~bits;
+            if (want != ex)
+                SetWindowLongPtrW(w, GWL_EXSTYLE, want);
+            if (on)
+                SetLayeredWindowAttributes(w, 0, 255, LWA_ALPHA);
+        };
+        for (auto& p : panes_)
+            set(p->window);
+        if (cover_)
+            set(cover_->window);
+        leaveAlpha_ = 255;
+    }
+    void SetLeaveAlpha(BYTE alpha) {
+        if (alpha == leaveAlpha_)
+            return;
+        leaveAlpha_ = alpha;
+        for (auto& p : panes_)
+            SetLayeredWindowAttributes(p->window, 0, alpha, LWA_ALPHA);
+        if (cover_)
+            SetLayeredWindowAttributes(cover_->window, 0, alpha, LWA_ALPHA);
+    }
     // Worth checking every frame: it moves, or the main monitor's part is
     // there to follow (its zoom and darkening can change any frame).
     bool Moves() const {
         return manifest_.motion.on || mainAlive_ || sim_.kind() != fx::Kind::None || hasVideo_ ||
-               coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 ||
+               coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 || leaving_ ||
                (manifest_.extra != kExtraBoth && (manifest_.blur > 0 || manifest_.dim > 0));
     }
     bool Rendered() const { return rendered_; }
@@ -3569,15 +4380,32 @@ class Stage {
             LogFrames();
         // Anything going on keeps the loop at full rate (see Quiet).
         if (input != onScreen_ || coverOn_ || entrance_ != kEntranceNo || handoverAt_ > 0 ||
-            (input && (cursor.x != lastCursor_.x || cursor.y != lastCursor_.y)))
+            leaving_ || (input && (cursor.x != lastCursor_.x || cursor.y != lastCursor_.y)))
             busyAt_ = now;
         if (input)
             lastCursor_ = cursor;
         if (input && !onScreen_) {
             onScreenAt_ = now;
-            framesLogged_ = 0;
+            framesLogged_ = lateLogs_ = 0;
         }
         onScreen_ = input;
+        // The helper's picture of the screen, up since the lock: the fade
+        // starts once this desktop is back from Windows' secure one (unless
+        // LogonUI's started it there already), or soon with no switch at
+        // all. Back from it with nothing of LogonUI's shown there (Windows'
+        // black was): no going back to the old screen, the lock media shows.
+        if (veil_ && !signIn_ && veil_->Shown()) {
+            if (veil_->Seq() != veilSeq_) {
+                veilSeq_ = veil_->Seq();  // A new picture: from its own start.
+                veilSawOff_ = false;
+            }
+            if (!input)
+                veilSawOff_ = true;
+            else if (veilSawOff_ && veil_->FadeAt() == kVeilUndecided)
+                veil_->Share().Swap(kVeilUndecided, kVeilDeclined);
+            else if (veilSawOff_ || veil_->ShownFor() > kVeilNoSwitchMs)
+                veil_->Start();
+        }
         if (cover_)
             UpdateCover(now, input);
         // The password screen just came on (LogonUI's desktop shows at the
@@ -3623,9 +4451,15 @@ class Stage {
                 MarkDirty();
             }
         }
-        if (input && !hadInput_)
-            StartHandover(now);
+        if (input && !hadInput_) {
+            if (leaving_)
+                LeaveOnScreen(now);
+            else
+                StartHandover(now);
+        }
         hadInput_ = input;
+        if (leaving_ && !StepLeave(now))
+            return false;  // Faded out: hidden.
         double level = ExtraLevel(now);
         bool extraChanged = std::abs(level - extra_) > 1e-4;
         if (extraChanged) {
@@ -3731,7 +4565,7 @@ class Stage {
         // While a video plays, every frame on screen (its frames come
         // between the monitor's).
         bool moving = input && (lookChanged || extraChanged || fxActive || revealing || handing ||
-                                videoPlaying || (canMove && (changed || StillMoving(motion_))));
+                                videoPlaying || leaving_ || (canMove && (changed || StillMoving(motion_))));
         if (moving || dirty || fxActive || revealing)
             busyAt_ = now;
         return moving;
@@ -3752,8 +4586,10 @@ class Stage {
         // LogonUI covering the lock coming on: the picture as the lock
         // screen starts (1:1, still), not Windows' black.
         bool rest = signIn_ && entrance_ == kEntranceOn;
+        // (Come on from the lock screen, the page shows its picture from
+        // the start: not read yet isn't black then.)
         bool black = !rest && signIn_ &&
-                     (page == 0 || (page < 0 && ClockMs() - unknownSince < 1500));
+                     (page == 0 || (page < 0 && !fromLock_ && ClockMs() - unknownSince < 1500));
         if (rest) {
         } else if (black) {
             dim = 1;
@@ -3873,27 +4709,39 @@ class Stage {
             frameLogs_ < 240) {
             ++framesLogged_;
             ++frameLogs_;
-            Trace(L"Frame %d, %.0f ms on: zoom %.4f, darkened %.1f%%, moved %.1f,%.1f%s",
+            wchar_t leave[48] = L"";
+            if (leaving_)
+                swprintf_s(leave, L" (signing in, shown %.0f%%)", leaveAlpha_ * 100 / 255.0);
+            Trace(L"Frame %d, %.0f ms on: zoom %.4f, darkened %.1f%%, moved %.1f,%.1f%s%s",
                   framesLogged_, ClockMs() - onScreenAt_, frame_.zoomMain, frame_.alpha * 100,
                   frame_.moveX * frame_.settle, frame_.moveY * frame_.settle,
-                  handoverAt_ > 0 ? L" (from the other desktop's)" : L"");
+                  handoverAt_ > 0 ? L" (from the other desktop's)" : L"", leave);
         }
     }
 
     // The debug log's frame count: how evenly the other monitors got frames
     // while on screen (late: a frame came over 1.5 refreshes after the last).
+    // Time off screen in between (the switch from Windows' secure desktop)
+    // isn't a gap. Each late frame is logged, with when it came.
     void CountFrame(double now, double periodMs) {
         FrameStats& s = stats_;
+        double work = stepAt_ > 0 ? now - stepAt_ : 0;  // The first frame can come before a Step.
         if (s.frames == 0)
             s.since = now;
-        else {
+        else if (s.last >= onScreenAt_) {
             double gap = now - s.last;
             s.gapMax = std::max(s.gapMax, gap);
-            if (gap > periodMs * 1.5)
+            if (gap > periodMs * 1.5) {
                 ++s.late;
+                if (lateLogs_ < 40 && lateLogsAll_ < 600) {
+                    ++lateLogs_;
+                    ++lateLogsAll_;
+                    Trace(L"Late frame: %.0f ms after the last, %.2f s on screen (work %.1f ms)",
+                          gap, (now - onScreenAt_) / 1000, work);
+                }
+            }
         }
         s.periodMs = periodMs;
-        double work = stepAt_ > 0 ? now - stepAt_ : 0;  // The first frame can come before a Step.
         s.workSum += work;
         s.workMax = std::max(s.workMax, work);
         ++s.frames;
@@ -4010,6 +4858,8 @@ class Stage {
         visible_ = false;
         rendered_ = false;
         missing_ = false;
+        leaving_ = false;
+        handoff_.Close();
     }
 
    private:
@@ -4221,7 +5071,32 @@ class Stage {
     // What to draw now (frame_): this part's own look, or, just after its
     // desktop came on, on the way there from what the other desktop showed.
     void Compose(double now) {
+        // Signing in: held, then on the fade's timeline to the plain picture.
+        if (leaving_) {
+            double t = leaveFadeAt_ > 0 ? (now - leaveFadeAt_) / kLeaveFadeMs : 0;
+            frame_ = MixLooks(leaveFrom_, PlainLook(leaveFrom_), CubicEaseInOut(t));
+            return;
+        }
         SidesLook live = LiveLook();
+        if (handoverAt_ > 0 && waitMainAt_ > 0) {
+            // Held at the lock screen's look until the main monitor's part
+            // reads Windows' page; the way on starts then, with its own.
+            double waited = now - waitMainAt_;
+            if (!mainLive_ && waited < kMainWaitMs) {
+                frame_ = from_;
+                handoverAt_ = now;
+                return;
+            }
+            waitMainAt_ = 0;
+            if (handoverLogs_ < 40) {
+                ++handoverLogs_;
+                Trace(mainLive_ ? L"The main monitor's part reads Windows' page: on from the lock "
+                                  L"screen's look together (%.0f ms)"
+                                : L"The main monitor's part hasn't read Windows' page in %.0f ms: "
+                                  L"on Windows' timeline",
+                      waited);
+            }
+        }
         if (handoverAt_ > 0) {
             double t = (now - handoverAt_) / kHandoverMs;
             if (t < 1) {
@@ -4263,23 +5138,31 @@ class Stage {
     // either way, in any setting.
     void StartHandover(double now) {
         SidesLook other;
-        handoverAt_ = 0;
+        handoverAt_ = waitMainAt_ = 0;
+        fromLock_ = false;
         if (!OtherSides(other))
             return;
+        fromLock_ = signIn_;
         // From what these windows hold (the other desktop's look, painted a
         // moment ago while hidden), so the first frame drawn here follows on.
         if (otherDrawn_)
             other = landed_;
-        if (SameLook(other, LiveLook()))
+        // The main monitor's part not reading Windows' page yet (built
+        // after the lock came on): no look of Windows' to go to yet; held
+        // (see Compose).
+        if (fromLock_ && !mainLive_)
+            waitMainAt_ = now;
+        if (!waitMainAt_ && SameLook(other, LiveLook()))
             return;
         from_ = other;
         handoverAt_ = now;
         MarkDirty();
         if (handoverLogs_ < 40) {
             ++handoverLogs_;
-            Trace(L"From the %s's look (zoom %.3f, darkened %.0f%%) to this one's",
+            Trace(L"From the %s's look (zoom %.3f, darkened %.0f%%) to this one's%s",
                   signIn_ ? L"lock screen" : L"password screen", other.zoomMain,
-                  other.alpha * 100);
+                  other.alpha * 100,
+                  waitMainAt_ ? L", held until the main monitor's part reads Windows' page" : L"");
         }
     }
 
@@ -4298,7 +5181,7 @@ class Stage {
         if (on) {
             Compose(ClockMs());
             PrepareGdi(c);
-            SetWindowPos(c.window, HWND_TOPMOST, c.rect.left, c.rect.top, Width(c.rect),
+            SetWindowPos(c.window, Top(), c.rect.left, c.rect.top, Width(c.rect),
                          Height(c.rect), SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
             UpdateWindow(c.window);
             c.dirty = true;
@@ -4320,6 +5203,8 @@ class Stage {
     // LockApp's; the picture on every monitor there instead. Always short:
     // the cover takes the clicks meant for Windows.
     void UpdateCover(double now, bool input) {
+        if (leaving_)
+            return;  // Up until the fade is done (see Leave).
         const wchar_t* why = nullptr;
         if (signIn_) {
             if (entrance_ == kEntranceDeciding) {
@@ -4341,6 +5226,7 @@ class Stage {
                                      RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
                     }
                     ShowCover(true, L"the lock coming on (Windows shows black here)");
+                    VeilMediaDrawn();
                 }
             } else if (entrance_ == kEntranceOn) {
                 entranceSeen_ = entranceSeen_ || input;
@@ -4356,7 +5242,7 @@ class Stage {
                     UpdateLook(true);
                 } else {
                     // Over LogonUI's own window, which comes up later.
-                    SetWindowPos(cover_->window, HWND_TOPMOST, 0, 0, 0, 0,
+                    SetWindowPos(cover_->window, Top(), 0, 0, 0, 0,
                                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
                 }
             }
@@ -4378,7 +5264,38 @@ class Stage {
             if (why)
                 entrance_ = kEntranceNo;
             want = entrance_ == kEntranceOn;
+        } else if (input && entranceOk_ && !lockFading_ &&
+                   (copyLostAt_ || (copyLive_ && !lockShown_))) {
+            // LockApp's copy gone while its desktop shows (its part
+            // reloading: the mod updated while LockApp slept): Windows'
+            // picture is under it, so covered until the copy's drawn again,
+            // as at the lock, 1.5 s at most. (Only a copy that goes while
+            // on screen: coming back from the password screen, LockApp
+            // draws a frame or so after its desktop shows.)
+            if (!lockShown_) {
+                if (!copyLostAt_) {
+                    copyLostAt_ = now;
+                    if (coverLogs_ < 60)
+                        Trace(L"LockApp's copy gone while the lock shows");
+                }
+                copyBackAt_ = 0;
+                want = now - copyLostAt_ < 1500;
+                if (!want) {
+                    copyLostAt_ = 0;
+                    entranceOk_ = false;  // Not again until LockApp shows one.
+                    why = L"no copy from LockApp in 1.5 s";
+                }
+            } else if (copyLostAt_) {
+                if (!copyBackAt_)
+                    copyBackAt_ = now;
+                want = now - copyBackAt_ < 40;  // A couple of frames: it's drawn.
+                if (!want) {
+                    copyLostAt_ = 0;
+                    why = L"LockApp's copy back";
+                }
+            }
         }
+        copyLive_ = input && lockShown_ && entrance_ != kEntranceOn;
         if (lockFading_ && input) {
             if (!fadingAt_)
                 fadingAt_ = now;
@@ -4388,7 +5305,8 @@ class Stage {
             fadingAt_ = 0;
         }
         if (want != coverOn_)
-            ShowCover(want, want ? L"LockApp's page fading" : why ? why : L"LockApp's page back");
+            ShowCover(want, want ? (copyLostAt_ ? L"LockApp's copy gone" : L"LockApp's page fading")
+                                 : why ? why : L"LockApp's page back");
     }
     HWND CreatePaneWindow(const RECT& r, HINSTANCE instance) {
         const DWORD ex = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
@@ -4744,8 +5662,10 @@ class Stage {
     SidesLook landed_;         // Last drawn where it shows (see RenderHidden).
     bool hiddenLogged_ = false;
     double handoverAt_ = 0;    // When this desktop came on; 0 = no handover.
+    double waitMainAt_ = 0;    // Held at from_ for the main monitor's part since.
+    bool fromLock_ = false;    // This (password screen) came on from the lock screen.
     bool otherDrawn_ = false;  // Off screen: drawn with the other part's look.
-    int handoverLogs_ = 0, framesLogged_ = 0, frameLogs_ = 0;
+    int handoverLogs_ = 0, framesLogged_ = 0, frameLogs_ = 0, lateLogs_ = 0, lateLogsAll_ = 0;
     bool mainLive_ = false, mainAlive_ = false, heldLogged_ = false, noPicture_ = false;
     double lastTick_ = 0, shownAt_ = 0, lastInputAt_ = 0;
     double regainAt_ = 0;                          // This desktop came on screen.
@@ -4761,7 +5681,22 @@ class Stage {
     int entrance_ = kEntranceNo;
     bool entranceOk_ = true, entranceStarted_ = false, entranceSeen_ = false;
     double entranceAt_ = 0, onScreenAt_ = 0, lockShownAt_ = 0, fadingAt_ = 0;
+    // LockApp's copy on screen at the last look; when it went while on
+    // screen (0: it hasn't), and when it came back.
+    bool copyLive_ = false;
+    double copyLostAt_ = 0, copyBackAt_ = 0;
     bool lockShown_ = false, lockFading_ = false;  // What LockApp tells.
+    // Signing in (see Leave): when it began, when the desktop came on under
+    // these, when the fade began; what they showed then; the alpha now.
+    bool leaving_ = false, leaveAsked_ = false;
+    double leaveAt_ = 0, leaveOnAt_ = 0, leaveFadeAt_ = 0;
+    SidesLook leaveFrom_;
+    BYTE leaveAlpha_ = 255;
+    HandoffAsker handoff_;
+    Veil* veil_ = nullptr;
+    bool veilSawOff_ = false;  // The helper: its desktop went off since the picture came up.
+    LONG veilSeq_ = 0;         // That picture.
+    VeilShare veilShare_;      // LogonUI: to start the fade (or say there's none).
     bool visible_ = false, rendered_ = false, hadInput_ = false, missing_ = false;
     bool hasVideo_ = false;    // A pane (or the cover) plays a video.
     double lastVideoAt_ = 0;   // When a new frame last came.
@@ -7210,6 +8145,1022 @@ struct HelperState {
     std::atomic<HWND> controller{nullptr};
 } g_helper;
 
+// The lock coming on (see Veil): the helper takes the picture of the screen.
+// A thread with its devices made ahead waits for LogonUI's ask (or the lock
+// itself); a picture takes a few ms. Pictures no lock came for are wiped
+// after a moment, and the one for a lock once its fade is done. A secure
+// screen saver is the other way in: Windows locks as it ends, after its
+// desktop is gone, so its frames are followed while it shows (see Watch).
+class VeilCapture {
+   public:
+    // The session's lock, as the controller hears of it.
+    void SetLocked(bool locked) { locked_ = locked; }
+
+    bool Start(HANDLE stop) {
+        if (!share_.Open(true)) {
+            Trace(L"Can't share the screen picture (%lu): the lock comes on without the fade",
+                  GetLastError());
+            return false;
+        }
+        VeilIndex* index = share_.Index();
+        InterlockedExchange(&index->state, kVeilNone);
+        index->magic = LONG(kVeilMagic);
+        index->pid = GetCurrentProcessId();
+        nextSeq_ = index->seq + 1;
+        stop_ = stop;
+        ask_ = CreateEventW(nullptr, FALSE, FALSE, (g_veilName + L"Ask").c_str());
+        lockAsk_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        // A picture published or marked for the lock: OnLock's wait, and
+        // LogonUI's (by name), with no polling.
+        published_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        changed_ = CreateEventW(nullptr, FALSE, FALSE, (g_veilName + L"Changed").c_str());
+        stale_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (!ask_ || !lockAsk_ || !stale_ || !published_ || !changed_) {
+            Stop();
+            return false;
+        }
+        thread_ = CreateThread(nullptr, 0, Thread, this, 0, nullptr);
+        return thread_ != nullptr;
+    }
+
+    // After the stop event is set.
+    void Stop() {
+        if (thread_) {
+            WaitForSingleObject(thread_, 5000);
+            CloseHandle(thread_);
+            thread_ = nullptr;
+        }
+        JoinCover();
+        Release();
+        for (HANDLE* h : {&ask_, &lockAsk_, &stale_, &published_, &changed_})
+            if (*h) {
+                CloseHandle(*h);
+                *h = nullptr;
+            }
+        share_.Close();
+    }
+
+    // Monitors changed: the outputs are found again before the next picture.
+    void Stale() {
+        if (stale_)
+            SetEvent(stale_);
+    }
+
+    // The session just locked (the controller's thread): a picture taken
+    // just before is for this lock; with none, one is taken now if the
+    // desktop still shows. Waits up to waitMs for it.
+    void OnLock(double waitMs) {
+        if (!thread_)
+            return;
+        double start = ClockMs();
+        bool asked = false;
+        for (;;) {
+            if (Promote())
+                return;
+            if (ForLockNow())
+                return;  // Taken for this lock already.
+            if (!asked) {
+                asked = true;
+                SetEvent(lockAsk_);
+            }
+            double left = waitMs - (ClockMs() - start);
+            if (left <= 0)
+                break;
+            WaitForSingleObject(published_, DWORD(left) + 1);
+        }
+        Trace(L"No picture of the screen in time: the lock comes on without the fade");
+    }
+
+    // The picture wiped and let go (its fade is done, or nobody wants it).
+    void Release() {
+        AcquireSRWLockExclusive(&lock_);
+        ReleaseLocked();
+        ReleaseSRWLockExclusive(&lock_);
+    }
+
+   private:
+    struct Output {
+        com_ptr<ID3D11Device> device;
+        com_ptr<ID3D11DeviceContext> context;
+        com_ptr<IDXGIOutput1> output;
+        RECT rect{};
+    };
+    struct Frame {
+        com_ptr<IDXGIOutputDuplication> dup;
+        com_ptr<ID3D11Texture2D> staging;
+        D3D11_TEXTURE2D_DESC desc{};
+        DXGI_MODE_ROTATION rotation = DXGI_MODE_ROTATION_IDENTITY;
+        const Output* from = nullptr;
+    };
+
+    static DWORD WINAPI Thread(void* self) {
+        return static_cast<VeilCapture*>(self)->Run();
+    }
+
+    DWORD Run() {
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        FindOutputs();
+        HANDLE waits[] = {stop_, ask_, lockAsk_, stale_};
+        bool saverSeen = false;  // This screen saver's run: watched (or not to be).
+        for (;;) {
+            // A picture nobody locked for goes after 1.5 s; one for a lock
+            // after 10 s at most (its fade lets it go long before). Twice a
+            // second: a screen saver showing?
+            DWORD timeout = 500;
+            bool expired = false;
+            AcquireSRWLockShared(&lock_);
+            LONG state = share_.State();
+            double age = ClockMs() - takenAt_;
+            if (data_ && (state == kVeilTaken || state == kVeilForLock)) {
+                double left = (state == kVeilTaken ? 1500 : 10000) - age;
+                expired = left <= 0;
+                timeout = std::min<DWORD>(timeout, left <= 0 ? 0 : DWORD(left));
+            }
+            // The screen saver's picture, and its desktop came back with no
+            // lock (dismissed in Windows' grace period): not for any lock.
+            if (data_ && fromSaver_ && age > 1000 && !locked_ &&
+                _wcsicmp(InputDesktopName().c_str(), L"Default") == 0)
+                expired = true;
+            ReleaseSRWLockShared(&lock_);
+            if (expired) {
+                Release();
+                continue;
+            }
+            DWORD result = WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, timeout);
+            if (result == WAIT_OBJECT_0 || result == WAIT_FAILED)
+                break;
+            if (result == WAIT_TIMEOUT) {
+                bool saver = _wcsicmp(InputDesktopName().c_str(), L"Screen-saver") == 0;
+                // Its windows went with no word from it, and it shows new
+                // ones (it wasn't ending after all): followed again.
+                if (saver && saverSeen && rewatch_ && SaverShowing())
+                    saverSeen = false;
+                // Over a lock already on, only LogonUI's part can show its
+                // last frame on the way back (see Watch).
+                if (saver && !saverSeen &&
+                    (!locked_ || Wh_GetIntSetting(L"passwordScreen") != 0)) {
+                    saverSeen = true;
+                    rewatch_ = false;
+                    if (!Watch())
+                        break;  // Stopped.
+                } else if (!saver) {
+                    saverSeen = false;
+                }
+                continue;
+            }
+            if (result == WAIT_OBJECT_0 + 3) {
+                outputs_.clear();
+                continue;
+            }
+            bool forLock = result == WAIT_OBJECT_0 + 2;
+            // LogonUI starting while locked: the password screen, not a
+            // lock coming on.
+            if (!forLock && locked_)
+                continue;
+            // For the lock: a fresh picture is promoted rather than taken
+            // again (it's from before the switch); one in use stays.
+            if (forLock && (Promote() || ForLockNow()))
+                continue;
+            if (!forLock && ForLockNow())
+                continue;  // In use for the lock that's coming on.
+            Take(forLock);
+        }
+        Release();
+        outputs_.clear();
+        CoUninitialize();
+        return 0;
+    }
+
+    // Marks a fresh taken picture for the lock.
+    bool Promote() {
+        AcquireSRWLockExclusive(&lock_);
+        bool fresh = data_ && share_.State() == kVeilTaken && ClockMs() - takenAt_ < kVeilFreshMs;
+        if (fresh)
+            InterlockedExchange(&share_.Index()->state, kVeilForLock);
+        if (fresh)
+            Changed();
+        ReleaseSRWLockExclusive(&lock_);
+        if (fresh)
+            Trace(L"The screen as it was, %.0f ms before the lock: kept for its fade-in",
+                  ClockMs() - takenAt_);
+        return fresh;
+    }
+
+    // A picture marked for the lock that's coming on now.
+    bool ForLockNow() {
+        AcquireSRWLockShared(&lock_);
+        bool now = data_ && share_.State() == kVeilForLock && ClockMs() - takenAt_ < kVeilKeepMs;
+        ReleaseSRWLockShared(&lock_);
+        return now;
+    }
+
+    void FindOutputs() {
+        outputs_.clear();
+        com_ptr<ID3D11Device> probe;
+        if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
+                                     D3D11_SDK_VERSION, probe.put(), nullptr, nullptr)))
+            return;
+        com_ptr<IDXGIAdapter> first;
+        com_ptr<IDXGIFactory1> factory;
+        if (FAILED(probe.as<IDXGIDevice>()->GetAdapter(first.put())) ||
+            FAILED(first->GetParent(IID_PPV_ARGS(factory.put()))))
+            return;
+        com_ptr<IDXGIAdapter1> adapter;
+        for (UINT a = 0; factory->EnumAdapters1(a, adapter.put()) != DXGI_ERROR_NOT_FOUND;
+             ++a, adapter = nullptr) {
+            com_ptr<ID3D11Device> device;
+            com_ptr<ID3D11DeviceContext> context;
+            com_ptr<IDXGIOutput> output;
+            for (UINT o = 0; adapter->EnumOutputs(o, output.put()) != DXGI_ERROR_NOT_FOUND;
+                 ++o, output = nullptr) {
+                DXGI_OUTPUT_DESC desc{};
+                if (FAILED(output->GetDesc(&desc)) || !desc.AttachedToDesktop)
+                    continue;
+                if (!device && FAILED(D3D11CreateDevice(adapter.get(), D3D_DRIVER_TYPE_UNKNOWN,
+                                                        nullptr, 0, nullptr, 0, D3D11_SDK_VERSION,
+                                                        device.put(), nullptr, context.put())))
+                    break;
+                Output out;
+                out.device = device;
+                out.context = context;
+                out.output = output.try_as<IDXGIOutput1>();
+                out.rect = desc.DesktopCoordinates;
+                if (out.output && outputs_.size() < kVeilMaxMonitors)
+                    outputs_.push_back(std::move(out));
+            }
+        }
+    }
+
+    // Each monitor's picture, right now. All or none: a lock that fades on
+    // some monitors and not others isn't one look.
+    bool Take(bool forLock) {
+        double start = ClockMs();
+        if (outputs_.empty())
+            FindOutputs();
+        if (outputs_.empty())
+            return Fail(L"no outputs", 0);
+        // Each monitor duplicated and its frame acquired at once, one thread
+        // each (the slow part); then copied on this thread (one context).
+        struct Grab {
+            const Output* o = nullptr;
+            com_ptr<IDXGIOutputDuplication> dup;
+            com_ptr<ID3D11Texture2D> texture;
+            DXGI_MODE_ROTATION rotation = DXGI_MODE_ROTATION_IDENTITY;
+            D3D11_TEXTURE2D_DESC desc{};
+            HRESULT hr = S_OK;
+            const wchar_t* what = nullptr;
+            double ms = 0;
+        };
+        std::vector<Grab> grabs(outputs_.size());
+        auto grab = [](void* p) -> DWORD {
+            Grab& g = *static_cast<Grab*>(p);
+            double at = ClockMs();
+            g.hr = Duplicate(*g.o, g.dup);
+            if (FAILED(g.hr)) {
+                g.what = L"duplicating";
+                return 0;
+            }
+            DXGI_OUTDUPL_DESC dd{};
+            g.dup->GetDesc(&dd);
+            g.rotation = dd.Rotation;
+            // The first frames of a new duplication hold no image yet (the
+            // cursor only): the one with the desktop's comes a few ms later.
+            DXGI_OUTDUPL_FRAME_INFO info{};
+            com_ptr<IDXGIResource> resource;
+            for (;;) {
+                double left = 60 - (ClockMs() - at);
+                resource = nullptr;
+                g.hr = left <= 0 ? DXGI_ERROR_WAIT_TIMEOUT
+                                 : g.dup->AcquireNextFrame(DWORD(left) + 1, &info, resource.put());
+                if (FAILED(g.hr) || info.LastPresentTime.QuadPart != 0)
+                    break;
+                g.dup->ReleaseFrame();
+            }
+            if (FAILED(g.hr)) {
+                g.what = L"its first frame";
+                return 0;
+            }
+            g.texture = resource.try_as<ID3D11Texture2D>();
+            if (!g.texture) {
+                g.dup->ReleaseFrame();
+                g.hr = E_NOINTERFACE;
+                g.what = L"its texture";
+                return 0;
+            }
+            g.texture->GetDesc(&g.desc);
+            if (g.desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM) {
+                g.texture = nullptr;
+                g.dup->ReleaseFrame();
+                g.hr = HRESULT(g.desc.Format);
+                g.what = L"its format";
+                return 0;
+            }
+            g.ms = ClockMs() - at;
+            return 0;
+        };
+        std::vector<HANDLE> helpers;
+        for (size_t i = 0; i < grabs.size(); ++i) {
+            grabs[i].o = &outputs_[i];
+            HANDLE h = i ? CreateThread(nullptr, 0, grab, &grabs[i], 0, nullptr) : nullptr;
+            if (h)
+                helpers.push_back(h);
+            else if (i)
+                grab(&grabs[i]);
+        }
+        grab(&grabs[0]);
+        for (HANDLE h : helpers) {
+            WaitForSingleObject(h, INFINITE);
+            CloseHandle(h);
+        }
+        double grabbed = ClockMs();
+        std::vector<Frame> frames;
+        for (Grab& g : grabs) {
+            if (FAILED(g.hr)) {
+                // Lost (found again next time) unless another desktop just
+                // shows, or no new frame came.
+                bool lost = g.hr != E_ACCESSDENIED && g.hr != DXGI_ERROR_ACCESS_LOST &&
+                            g.hr != DXGI_ERROR_WAIT_TIMEOUT;
+                Fail(g.what, g.hr);
+                for (Grab& other : grabs)
+                    if (other.texture)
+                        other.dup->ReleaseFrame();
+                grabs.clear();
+                if (lost)
+                    outputs_.clear();
+                return false;
+            }
+        }
+        bool ok = true;
+        for (Grab& g : grabs) {
+            Frame f;
+            f.from = g.o;
+            f.dup = g.dup;
+            f.rotation = g.rotation;
+            f.desc = g.desc;
+            D3D11_TEXTURE2D_DESC sd = g.desc;
+            sd.Usage = D3D11_USAGE_STAGING;
+            sd.BindFlags = 0;
+            sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            sd.MiscFlags = 0;
+            sd.MipLevels = sd.ArraySize = 1;
+            sd.SampleDesc = {1, 0};
+            if (ok && SUCCEEDED(g.o->device->CreateTexture2D(&sd, nullptr, f.staging.put())))
+                g.o->context->CopyResource(f.staging.get(), g.texture.get());
+            else
+                ok = false;
+            frames.push_back(std::move(f));  // Its frame released after the copy (Publish).
+        }
+        if (!ok) {
+            for (Frame& f : frames)
+                f.dup->ReleaseFrame();
+            return Fail(L"a copy", E_OUTOFMEMORY);
+        }
+        double slowest = 0;
+        for (const Grab& g : grabs)
+            slowest = std::max(slowest, g.ms);
+        Trace(L"The screen as it was: each monitor's frame in %.1f ms at most (all %.1f ms)",
+              slowest, grabbed - start);
+        return Publish(frames, forLock, forLock ? L"at the lock" : L"LogonUI starting", start,
+                       false);
+    }
+
+    // Duplicating an output: HDR desktops asked for 8-bit, which Windows
+    // converts to.
+    static HRESULT Duplicate(const Output& o, com_ptr<IDXGIOutputDuplication>& dup) {
+        HRESULT hr = E_FAIL;
+        dup = nullptr;
+        if (auto out5 = o.output.try_as<IDXGIOutput5>()) {
+            const DXGI_FORMAT formats[] = {DXGI_FORMAT_B8G8R8A8_UNORM};
+            hr = out5->DuplicateOutput1(o.device.get(), 0, 1, formats, dup.put());
+        }
+        if (FAILED(hr)) {
+            dup = nullptr;
+            hr = o.output->DuplicateOutput(o.device.get(), dup.put());
+        }
+        if (FAILED(hr))
+            dup = nullptr;
+        return hr;
+    }
+
+    static std::wstring InputDesktopName() {
+        HDESK input = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+        if (!input)
+            return L"";  // Winlogon's (or none).
+        std::wstring name = DesktopName(input);
+        CloseDesktop(input);
+        return name;
+    }
+
+    // A secure screen saver showing: this thread goes to its desktop and
+    // keeps its newest frame on each monitor (a copy on the GPU, checked for
+    // every 16 ms) while the saver's windows are up, until it ends; then
+    // that's the picture, and the saver's desktop is held at it until Windows
+    // switches (see CoverThread). With no lock on yet, it's for the lock that
+    // follows (LogonUI shows it as soon as it starts, over Windows' black).
+    // Over a lock already on: the picture goes up on LogonUI's desktop and
+    // the lock screen's before the saver goes (it waits, when it says it's
+    // ending: see g_veilName), then the saver's let go. False when stopped
+    // meanwhile.
+    bool Watch() {
+        bool overLock = locked_;
+        BOOL secure = FALSE;
+        if (!overLock && (!SystemParametersInfoW(SPI_GETSCREENSAVESECURE, 0, &secure, 0) || !secure))
+            return true;  // No lock after it.
+        HDESK saver = OpenInputDesktop(0, FALSE, GENERIC_READ);
+        if (!saver)
+            return true;
+        if (_wcsicmp(DesktopName(saver).c_str(), L"Screen-saver")) {
+            CloseDesktop(saver);
+            return true;
+        }
+        HDESK home = GetThreadDesktop(GetCurrentThreadId());
+        if (!SetThreadDesktop(saver)) {
+            Trace(L"Screen saver showing; can't follow it (%lu): the lock comes on without the "
+                  L"fade",
+                  GetLastError());
+            CloseDesktop(saver);
+            return true;
+        }
+        if (outputs_.empty())
+            FindOutputs();
+        struct Held {
+            com_ptr<IDXGIOutputDuplication> dup;
+            com_ptr<ID3D11Texture2D> last;
+            D3D11_TEXTURE2D_DESC desc{};
+            DXGI_MODE_ROTATION rotation = DXGI_MODE_ROTATION_IDENTITY;
+        };
+        std::vector<Held> held(outputs_.size());
+        bool stopped = false, ended = false, told = false, failed = outputs_.empty();
+        HRESULT why = S_OK;
+        for (size_t i = 0; i < held.size() && !failed; ++i) {
+            why = Duplicate(outputs_[i], held[i].dup);
+            failed = FAILED(why);
+            if (!failed) {
+                DXGI_OUTDUPL_DESC dd{};
+                held[i].dup->GetDesc(&dd);
+                held[i].rotation = dd.Rotation;
+            }
+        }
+        // The saver's side (see g_veilName): there only while it's followed.
+        // An old signal from a run before is cleared.
+        auto event = [&](const wchar_t* name, BOOL manual) -> HANDLE {
+            if (failed)
+                return nullptr;
+            HANDLE e = CreateEventW(nullptr, manual, FALSE, (g_veilName + name).c_str());
+            if (e)
+                ResetEvent(e);
+            return e;
+        };
+        HANDLE ending = event(L"SaverEnding", FALSE);
+        HANDLE ready = event(L"SaverReady", TRUE);
+        HANDLE logonHeld = event(L"SaverHeld", TRUE);
+        // The saver let go (it waits no longer than this) and the events gone.
+        auto letGo = [&] {
+            if (ready) {
+                SetEvent(ready);
+                CloseHandle(ready);
+                ready = nullptr;
+            }
+            for (HANDLE* e : {&ending, &logonHeld})
+                if (*e) {
+                    CloseHandle(*e);
+                    *e = nullptr;
+                }
+        };
+        if (!failed)
+            Trace(L"Screen saver showing%s: followed for the lock's fade-in",
+                  overLock ? L" over the lock" : L"");
+        // Frames count only while the saver's windows are up, once they've
+        // been seen: as it goes, its desktop shows empty (black) for a
+        // moment, and that's no picture of it. Their going is its end.
+        bool hadWindows = false, gone = false;
+        std::vector<com_ptr<ID3D11Texture2D>> fresh(held.size());
+        HANDLE waits[] = {stop_, stale_, ending};
+        DWORD waitCount = ending ? 3 : 2;
+        while (!failed && !ended) {
+            DWORD result = WaitForMultipleObjects(waitCount, waits, FALSE, 16);
+            if (result == WAIT_OBJECT_0 || result == WAIT_FAILED) {
+                stopped = true;
+                break;
+            }
+            if (result == WAIT_OBJECT_0 + 1) {
+                failed = true;
+                why = DXGI_ERROR_MODE_CHANGE_IN_PROGRESS;
+                SetEvent(stale_);  // Seen by Run too.
+                break;
+            }
+            // The saver says it's ending: its frames stopped (still on
+            // screen), so the newest one, taken below, is its last.
+            if (result == WAIT_OBJECT_0 + 2)
+                told = true;
+            // Every monitor's newest frame first (held until the copies),
+            // then the saver's windows: still up, they were in them.
+            for (size_t i = 0; i < held.size() && !failed && !ended; ++i) {
+                Held& h = held[i];
+                fresh[i] = nullptr;
+                DXGI_OUTDUPL_FRAME_INFO info{};
+                com_ptr<IDXGIResource> resource;
+                HRESULT hr = h.dup->AcquireNextFrame(0, &info, resource.put());
+                if (hr == DXGI_ERROR_WAIT_TIMEOUT)
+                    continue;
+                if (FAILED(hr)) {
+                    // Its desktop gone: the screen saver ended.
+                    if (_wcsicmp(InputDesktopName().c_str(), L"Screen-saver")) {
+                        ended = true;
+                    } else {
+                        why = hr;  // Lost for another reason: once more.
+                        failed = FAILED(Duplicate(outputs_[i], h.dup));
+                    }
+                    continue;
+                }
+                auto texture = resource.try_as<ID3D11Texture2D>();
+                D3D11_TEXTURE2D_DESC desc{};
+                if (texture)
+                    texture->GetDesc(&desc);
+                // Frames with no image in them (the first ones, the cursor
+                // moving) aren't kept.
+                if (texture && info.LastPresentTime.QuadPart != 0 &&
+                    desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM)
+                    fresh[i] = texture;
+                else
+                    h.dup->ReleaseFrame();
+            }
+            int windows = SaverWindows(saver);  // -1: can't tell (kept as before).
+            bool keep = windows != 0 || !hadWindows;
+            for (size_t i = 0; i < held.size(); ++i) {
+                if (!fresh[i])
+                    continue;
+                Held& h = held[i];
+                const Output& o = outputs_[i];
+                if (keep) {
+                    D3D11_TEXTURE2D_DESC desc{};
+                    fresh[i]->GetDesc(&desc);
+                    if (h.last && (h.desc.Width != desc.Width || h.desc.Height != desc.Height))
+                        h.last = nullptr;
+                    if (!h.last) {
+                        D3D11_TEXTURE2D_DESC k = desc;
+                        k.Usage = D3D11_USAGE_DEFAULT;
+                        k.BindFlags = 0;
+                        k.CPUAccessFlags = 0;
+                        k.MiscFlags = 0;
+                        k.MipLevels = k.ArraySize = 1;
+                        k.SampleDesc = {1, 0};
+                        o.device->CreateTexture2D(&k, nullptr, h.last.put());
+                        h.desc = k;
+                    }
+                    if (h.last)
+                        o.context->CopyResource(h.last.get(), fresh[i].get());
+                }
+                fresh[i] = nullptr;
+                h.dup->ReleaseFrame();
+            }
+            if (windows > 0) {
+                hadWindows = true;
+            } else if (windows == 0 && hadWindows && !ended) {
+                gone = true;
+                ended = true;
+            }
+            if (told)
+                ended = true;
+        }
+        double start = ClockMs();
+        fresh.clear();
+        for (auto& h : held)
+            h.dup = nullptr;
+        SetThreadDesktop(home);
+        CloseDesktop(saver);
+        if (stopped) {
+            letGo();
+            return false;
+        }
+        if (!ended) {
+            if (failed)
+                Trace(L"Screen saver showing; can't follow it (0x%08lX): the lock comes on "
+                      L"without the fade",
+                      (unsigned long)why);
+            letGo();
+            return true;
+        }
+        if (gone && !told)
+            Trace(L"Screen saver's windows gone: it's ending");
+        rewatch_ = gone && !told;
+        // The lock on since it started (or since now): over it, only while
+        // the saver's desktop still shows (told, or its windows just went),
+        // or it's the old screen after the lock's.
+        overLock = overLock || locked_;
+        if (overLock && !told && !gone) {
+            Trace(L"Screen saver ended over the lock before it could be held: no fade");
+            letGo();
+            return true;
+        }
+        // Its last frames, read back: all monitors or none.
+        std::vector<Frame> frames;
+        for (size_t i = 0; i < held.size(); ++i) {
+            Held& h = held[i];
+            const Output& o = outputs_[i];
+            Frame f;
+            f.from = &o;
+            f.rotation = h.rotation;
+            f.desc = h.desc;
+            D3D11_TEXTURE2D_DESC sd = h.desc;
+            sd.Usage = D3D11_USAGE_STAGING;
+            sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            if (!h.last || FAILED(o.device->CreateTexture2D(&sd, nullptr, f.staging.put()))) {
+                Fail(h.last ? L"the screen saver's last frame, a copy"
+                            : L"the screen saver's last frame",
+                     E_FAIL);
+                letGo();
+                return true;
+            }
+            o.context->CopyResource(f.staging.get(), h.last.get());
+            frames.push_back(std::move(f));
+        }
+        held.clear();
+        bool published =
+            Publish(frames, true,
+                    overLock ? L"the screen saver ending over the lock" : L"the screen saver ending",
+                    start, true, overLock ? kVeilSaverOverLock : kVeilAtLock);
+        // Its desktop held at that frame while it goes (still showing: told,
+        // or its windows just went).
+        HANDLE coverUp = published && (told || gone) ? StartCover() : nullptr;
+        double asked = ClockMs();
+        // Over the lock: up on the lock screen's desktop (the curtain
+        // thread) and LogonUI's (it says so) before the saver goes.
+        if (published && overLock) {
+            if (HWND controller = g_helper.controller.load())
+                PostMessageW(controller, kVeilMessage, 0, 0);
+        }
+        if (coverUp)
+            WaitForSingleObject(coverUp, 100);
+        if (published && overLock) {
+            double left = kVeilSaverWaitMs - (ClockMs() - asked);
+            bool up = logonHeld &&
+                      WaitForSingleObject(logonHeld, left > 0 ? DWORD(left) : 0) == WAIT_OBJECT_0;
+            // Not up in time: never later either (it would come up over
+            // what LogonUI shows by then). Claimed meanwhile: it's up.
+            if (!up)
+                up = share_.Swap(kVeilUndecided, kVeilDeclined) == kVeilClaimed;
+            Trace(up ? L"LogonUI has it up: the screen saver can go (%.0f ms)"
+                     : L"LogonUI didn't put it up in %.0f ms: the screen saver goes, no fade",
+                  ClockMs() - asked);
+        }
+        if (coverUp)
+            CloseHandle(coverUp);
+        letGo();
+        return true;
+    }
+
+    // The screen saver's desktop shows and has windows of the saver's on it.
+    static bool SaverShowing() {
+        HDESK d = OpenInputDesktop(0, FALSE, GENERIC_READ);
+        if (!d)
+            return false;
+        bool showing = !_wcsicmp(DesktopName(d).c_str(), L"Screen-saver") && SaverWindows(d) > 0;
+        CloseDesktop(d);
+        return showing;
+    }
+
+    // Visible top-level windows on a screen saver's desktop, the mod's own
+    // held picture not counted; -1 when they can't be listed.
+    static int SaverWindows(HDESK desk) {
+        int count = 0;
+        SetLastError(0);
+        BOOL listed = EnumDesktopWindows(
+            desk,
+            [](HWND w, LPARAM p) -> BOOL {
+                wchar_t cls[64] = L"";
+                RECT r{};
+                if (IsWindowVisible(w) && GetWindowRect(w, &r) && r.right > r.left &&
+                    r.bottom > r.top && (!GetClassNameW(w, cls, ARRAYSIZE(cls)) ||
+                                         wcscmp(cls, kVeilClass)))
+                    ++*reinterpret_cast<int*>(p);
+                return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&count));
+        if (!listed && GetLastError() != ERROR_SUCCESS && count == 0)
+            return -1;
+        return count;
+    }
+
+    // The saver's desktop held at the picture just published: a thread of
+    // its own goes there and shows it (the veil's windows, opaque, over
+    // the saver's) until Windows switches away. The event's set once it's up
+    // (or it can't be); the caller closes it.
+    HANDLE StartCover() {
+        JoinCover();
+        HANDLE up = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!up)
+            return nullptr;
+        auto* args = new CoverArgs{nullptr, stop_};
+        if (!DuplicateHandle(GetCurrentProcess(), up, GetCurrentProcess(), &args->up, 0, FALSE,
+                             DUPLICATE_SAME_ACCESS) ||
+            !(coverThread_ = CreateThread(nullptr, 0, CoverThread, args, 0, nullptr))) {
+            if (args->up)
+                CloseHandle(args->up);
+            delete args;
+            CloseHandle(up);
+            return nullptr;
+        }
+        return up;
+    }
+
+    void JoinCover() {
+        if (coverThread_) {
+            WaitForSingleObject(coverThread_, DWORD(kVeilCoverMaxMs) + 1000);
+            CloseHandle(coverThread_);
+            coverThread_ = nullptr;
+        }
+    }
+
+    struct CoverArgs {
+        HANDLE up, stop;
+    };
+
+    static DWORD WINAPI CoverThread(void* p) {
+        std::unique_ptr<CoverArgs> args(static_cast<CoverArgs*>(p));
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        HDESK original = GetThreadDesktop(GetCurrentThreadId());
+        HDESK desk = OpenInputDesktop(0, FALSE,
+                                      GENERIC_READ | DESKTOP_CREATEWINDOW | DESKTOP_WRITEOBJECTS);
+        bool there = desk && !_wcsicmp(DesktopName(desk).c_str(), L"Screen-saver") &&
+                     SetThreadDesktop(desk);
+        double start = ClockMs();
+        const wchar_t* why = L"";
+        {
+            Veil cover;
+            bool shown = there && cover.Prepare(1) && cover.Hold();
+            SetEvent(args->up);
+            if (!there)
+                Trace(L"The screen saver's desktop: already gone, or can't go there (%lu)",
+                      GetLastError());
+            else if (!shown)
+                Trace(L"The screen saver's desktop: its last frame couldn't be held there");
+            else
+                Trace(L"The screen saver's desktop held at its last frame (%.1f ms)",
+                      ClockMs() - start);
+            while (shown) {
+                if (WaitForSingleObject(args->stop, 8) == WAIT_OBJECT_0) {
+                    why = L"stopped";
+                    break;
+                }
+                MSG msg;
+                while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+                    DispatchMessageW(&msg);
+                if (_wcsicmp(InputDesktopName().c_str(), L"Screen-saver")) {
+                    why = L"Windows switched";
+                    break;
+                }
+                if (SaverWindows(desk) > 0) {
+                    why = L"the screen saver showing again";
+                    break;
+                }
+                if (ClockMs() - start > kVeilCoverMaxMs) {
+                    why = L"still there";
+                    break;
+                }
+            }
+            if (shown)
+                Trace(L"The screen saver's desktop let go after %.0f ms (%s)", ClockMs() - start,
+                      why);
+        }
+        if (there)
+            SetThreadDesktop(original);
+        if (desk)
+            CloseDesktop(desk);
+        CloseHandle(args->up);
+        return 0;
+    }
+
+    // The frames copied into a new section, upright, and made the picture:
+    // for the lock coming on (forLock), or taken in case one does.
+    bool Publish(std::vector<Frame>& frames, bool forLock, const wchar_t* why, double start,
+                 bool fromSaver, LONG kind = kVeilAtLock) {
+        double takenAt = ClockMs();
+        const uint32_t count = uint32_t(frames.size());
+        // Each monitor upright, one after another (page-aligned), in a new
+        // section named by its number.
+        uint64_t total = 0;
+        VeilMonitor monitors[kVeilMaxMonitors]{};
+        for (size_t i = 0; i < frames.size(); ++i) {
+            const RECT& r = frames[i].from->rect;
+            monitors[i] = {r.left, r.top, r.right, r.bottom, uint32_t(total), 0};
+            total += (uint64_t(Width(r)) * Height(r) * 4 + 4095) / 4096 * 4096;
+        }
+        HANDLE map = nullptr;
+        LONG seq = 0;
+        if (total > 0 && total < 0x7FFFFFFF) {
+            for (int tries = 0; tries < 4 && !map; ++tries) {
+                seq = nextSeq_++;
+                std::wstring name = g_veilName + L"." + std::to_wstring(seq);
+                map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                         DWORD(total), name.c_str());
+                if (map && GetLastError() == ERROR_ALREADY_EXISTS) {
+                    CloseHandle(map);  // Someone still holds an old one by that name.
+                    map = nullptr;
+                }
+            }
+        }
+        auto* view = map ? static_cast<uint8_t*>(MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0,
+                                                               SIZE_T(total)))
+                         : nullptr;
+        bool ok = view != nullptr;
+        double copyStart = ClockMs();
+        // Each monitor read back (one context: one at a time), then all
+        // copied at once, one thread each.
+        struct Job {
+            uint8_t* dst;
+            int w, h;
+            const uint8_t* src;
+            UINT pitch;
+            int sw, sh;
+            DXGI_MODE_ROTATION rotation;
+            int y0, y1;  // Its rows (each monitor in halves).
+        };
+        std::vector<Job> jobs;
+        std::vector<bool> mapped(frames.size(), false);
+        for (size_t i = 0; ok && i < frames.size(); ++i) {
+            Frame& f = frames[i];
+            D3D11_MAPPED_SUBRESOURCE m{};
+            if (FAILED(f.from->context->Map(f.staging.get(), 0, D3D11_MAP_READ, 0, &m))) {
+                ok = false;
+                break;
+            }
+            mapped[i] = true;
+            const RECT& r = f.from->rect;
+            int h = Height(r);
+            for (int half = 0; half < 2; ++half)
+                jobs.push_back({view + monitors[i].offset, Width(r), h,
+                                static_cast<const uint8_t*>(m.pData), m.RowPitch,
+                                int(f.desc.Width), int(f.desc.Height), f.rotation,
+                                half ? h / 2 : 0, half ? h : h / 2});
+        }
+        double readBack = ClockMs();
+        if (ok) {
+            auto run = [](void* p) -> DWORD {
+                const Job& j = *static_cast<const Job*>(p);
+                Upright(j.dst, j.w, j.h, j.src, j.pitch, j.sw, j.sh, j.rotation, j.y0, j.y1);
+                return 0;
+            };
+            std::vector<HANDLE> helpers;
+            for (size_t i = 1; i < jobs.size(); ++i) {
+                HANDLE h = CreateThread(nullptr, 0, run, &jobs[i], 0, nullptr);
+                if (h)
+                    helpers.push_back(h);
+                else
+                    run(&jobs[i]);
+            }
+            if (!jobs.empty())
+                run(&jobs[0]);
+            for (HANDLE h : helpers) {
+                WaitForSingleObject(h, INFINITE);
+                CloseHandle(h);
+            }
+        }
+        for (size_t i = 0; i < frames.size(); ++i) {
+            Frame& f = frames[i];
+            if (mapped[i])
+                f.from->context->Unmap(f.staging.get(), 0);
+            if (f.dup)
+                f.dup->ReleaseFrame();
+        }
+        frames.clear();
+        double copied = ClockMs();
+        if (!ok) {
+            if (view)
+                UnmapViewOfFile(view);
+            if (map)
+                CloseHandle(map);
+            return Fail(L"copying it", E_OUTOFMEMORY);
+        }
+        // Published: the old one wiped and let go first.
+        AcquireSRWLockExclusive(&lock_);
+        ReleaseLocked();
+        VeilIndex* index = share_.Index();
+        InterlockedExchange(&index->state, kVeilNone);
+        index->magic = LONG(kVeilMagic);
+        index->pid = GetCurrentProcessId();
+        index->takenAt = takenAt;
+        index->count = count;
+        index->size = uint32_t(total);
+        memcpy(index->monitors, monitors, sizeof(monitors));
+        index->kind = kind;
+        InterlockedExchange64(&index->fadeAtUs, kVeilUndecided);
+        InterlockedExchange(&index->seq, seq);
+        InterlockedExchange(&index->state, forLock ? kVeilForLock : kVeilTaken);
+        Changed();
+        data_ = map;
+        view_ = view;
+        size_ = size_t(total);
+        takenAt_ = takenAt;
+        fromSaver_ = fromSaver;
+        ReleaseSRWLockExclusive(&lock_);
+        Trace(L"The screen as it was: %u monitors taken in %.1f ms (%s); read back in %.1f ms, "
+              L"laid out in %.1f ms",
+              count, takenAt - start, why, readBack - copyStart, copied - readBack);
+        return true;
+    }
+
+    bool Fail(const wchar_t* what, HRESULT hr) {
+        Trace(L"No picture of the screen for the lock's fade-in (%s: 0x%08lX)", what,
+              (unsigned long)hr);
+        return false;
+    }
+
+    // A monitor's picture as it's set on the desk (the copy comes in the
+    // output's own orientation when it's turned), every pixel opaque.
+    static void Upright(uint8_t* dst, int w, int h, const uint8_t* src, UINT pitch, int sw, int sh,
+                        DXGI_MODE_ROTATION rotation, int y0, int y1) {
+        auto* out = reinterpret_cast<uint32_t*>(dst);
+        auto row = [&](int sy) {
+            return reinterpret_cast<const uint32_t*>(src + size_t(sy) * pitch);
+        };
+        bool turned = rotation == DXGI_MODE_ROTATION_ROTATE90 ||
+                      rotation == DXGI_MODE_ROTATION_ROTATE270;
+        if ((turned ? sh : sw) < w || (turned ? sw : sh) < h)
+            return;  // Never past either: left black.
+        constexpr uint32_t kOpaque = 0xFF000000;
+        y0 = std::max(y0, 0);
+        y1 = std::min(y1, h);
+        if (rotation == DXGI_MODE_ROTATION_ROTATE180) {
+            for (int y = y0; y < y1; ++y) {
+                const uint32_t* in = row(sh - 1 - y);
+                uint32_t* o = out + size_t(y) * w;
+                for (int x = 0; x < w; ++x)
+                    o[x] = in[sw - 1 - x] | kOpaque;
+            }
+            return;
+        }
+        if (!turned) {
+            for (int y = y0; y < y1; ++y) {
+                const uint32_t* in = row(y);
+                uint32_t* o = out + size_t(y) * w;
+                for (int x = 0; x < w; ++x)
+                    o[x] = in[x] | kOpaque;
+            }
+            return;
+        }
+        // Turned: tile by tile, for the cache. 90: (x, y) <- (y, sh-1-x);
+        // 270: (x, y) <- (sw-1-y, x).
+        constexpr int kTile = 32;
+        bool cw = rotation == DXGI_MODE_ROTATION_ROTATE90;
+        for (int tx = 0; tx < w; tx += kTile) {
+            int xe = std::min(w, tx + kTile);
+            for (int ty = y0; ty < y1; ty += kTile) {
+                int ye = std::min(y1, ty + kTile);
+                for (int x = tx; x < xe; ++x) {
+                    const uint32_t* in = row(cw ? sh - 1 - x : x);
+                    if (cw)
+                        for (int y = ty; y < ye; ++y)
+                            out[size_t(y) * w + x] = in[y] | kOpaque;
+                    else
+                        for (int y = ty; y < ye; ++y)
+                            out[size_t(y) * w + x] = in[sw - 1 - y] | kOpaque;
+                }
+            }
+        }
+    }
+
+    void ReleaseLocked() {
+        // The fade's clock stays: another part may still be fading on it.
+        if (share_.Index())
+            InterlockedExchange(&share_.Index()->state, kVeilNone);
+        if (view_) {
+            SecureZeroMemory(view_, size_);
+            UnmapViewOfFile(view_);
+        }
+        if (data_)
+            CloseHandle(data_);
+        view_ = nullptr;
+        data_ = nullptr;
+        size_ = 0;
+        fromSaver_ = false;
+    }
+
+    VeilShare share_;
+    void Changed() {
+        SetEvent(published_);
+        SetEvent(changed_);
+    }
+
+    HANDLE stop_ = nullptr, ask_ = nullptr, lockAsk_ = nullptr, stale_ = nullptr;
+    HANDLE published_ = nullptr, changed_ = nullptr;
+    HANDLE thread_ = nullptr;
+    HANDLE coverThread_ = nullptr;  // The saver's desktop held (see CoverThread).
+    bool rewatch_ = false;  // The last saver's windows went with no word from it.
+    std::vector<Output> outputs_;  // The capture thread's.
+    SRWLOCK lock_ = SRWLOCK_INIT;  // The picture: data_, view_, size_, takenAt_.
+    HANDLE data_ = nullptr;
+    uint8_t* view_ = nullptr;
+    size_t size_ = 0;
+    double takenAt_ = 0;
+    bool fromSaver_ = false;  // The picture's the screen saver's last frame.
+    LONG nextSeq_ = 1;
+    std::atomic<bool> locked_{false};
+};
+VeilCapture g_veilCapture;
+Veil* g_veil = nullptr;  // The helper's (the curtain thread's).
+
 Stage* g_curtain = nullptr;
 bool g_sawBackstop = false;
 bool g_lockEvent = false;  // WTS_SESSION_LOCK seen, no unlock since.
@@ -7261,7 +9212,11 @@ void Evaluate() {
     bool locked = g_lockEvent || SessionLocked();
     bool justLocked = g_lockEvent && ClockMs() - g_lockEventAt < 2000;
     bool want = locked && (backstop || justLocked);
-    g_curtain->Show(want && !g_curtain->Empty());
+    // Going: faded out over the desktop as it comes on (see Stage::Leave).
+    if (!want && g_curtain->Visible())
+        g_curtain->Leave();
+    else
+        g_curtain->Show(want && !g_curtain->Empty());
 }
 
 bool g_lockedMode = false;
@@ -7274,7 +9229,7 @@ void LoadCurtain() {
         Trace(L"No manifest yet");
         return;
     }
-    bool visible = g_curtain->Visible();
+    bool visible = g_curtain->Visible() && !g_curtain->Leaving();
     g_curtain->Build(m, g_dir, 0);
     if (visible)
         g_curtain->Show(true);
@@ -7309,10 +9264,19 @@ constexpr UINT_PTR kCheckTimer = 1, kFirstLookTimer = 2;
 HWINEVENTHOOK g_lockHook = nullptr;
 int g_unlockedTicks = 0;
 
-void EnterLocked(HWND controller) {
+// fromLock: the session just locked (not a start while locked): the screen
+// as it was fades out over the lock when its picture was taken (see Veil).
+void EnterLocked(HWND controller, bool fromLock = false) {
     if (g_lockedMode)
         return;
     g_lockedMode = true;
+    if (fromLock && g_curtain && !g_curtain->Empty() && g_veil) {
+        if (g_curtain->Leaving())
+            g_curtain->Show(false);  // Locked again while signing in: done with that.
+        g_veilCapture.OnLock(30);
+        if (g_veil->Prepare(g_curtain->Band()) && !g_veil->Reveal(false))
+            g_veil->Drop();  // Not for this lock: no windows left waiting.
+    }
     g_unlockedTicks = 0;
     g_lockHook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr,
                                  CurtainWinEvent, 0, 0,
@@ -7328,15 +9292,22 @@ void LeaveLocked(HWND controller) {
     if (!g_lockedMode)
         return;
     g_lockedMode = false;
-    StopVideo();
     KillTimer(controller, kCheckTimer);
     KillTimer(controller, kFirstLookTimer);
     if (g_lockHook) {
         UnhookWinEvent(g_lockHook);
         g_lockHook = nullptr;
     }
+    // A picture of the screen still fading in (a very quick sign-in): gone.
+    if (g_veil)
+        g_veil->Drop();
+    g_veilCapture.Release();
+    // Fading out over the desktop: the video plays on until it's done (the
+    // curtain thread stops it then).
     if (g_curtain)
-        g_curtain->Show(false);
+        g_curtain->Leave();
+    if (!g_curtain || !g_curtain->Leaving())
+        StopVideo();
 }
 
 LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
@@ -7347,10 +9318,12 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                       BackstopShown() ? L"up" : L"not up yet");
                 g_lockEvent = true;
                 g_lockEventAt = ClockMs();
-                EnterLocked(window);
+                EnterLocked(window, true);
+                g_veilCapture.SetLocked(true);
             } else if (wp == WTS_SESSION_UNLOCK) {
                 Trace(L"Session unlocked");
                 g_lockEvent = false;
+                g_veilCapture.SetLocked(false);
                 LeaveLocked(window);
             }
             return 0;
@@ -7368,12 +9341,14 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g_unlockedTicks >= 2) {
                     Trace(L"Not locked any more");
                     g_lockEvent = false;
+                    g_veilCapture.SetLocked(false);
                     LeaveLocked(window);
                 }
             }
             return 0;
         case WM_DISPLAYCHANGE:
             SetEvent(g_helper.prepWake);
+            g_veilCapture.Stale();
             return 0;
         case WM_SETTINGCHANGE:
             if (wp == SPI_SETDESKWALLPAPER)
@@ -7391,6 +9366,15 @@ LRESULT CALLBACK ControllerProc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         case kManifestMessage:
             LoadCurtain();
             Evaluate();
+            return 0;
+        case kVeilMessage:
+            // A screen saver ending over the lock (its desktop's still on):
+            // its last frame, ready here for when the lock screen's back.
+            // It fades if LogonUI's is up too (see Stage::Step).
+            if (g_lockedMode && g_veil && g_curtain && !g_curtain->Empty() &&
+                !g_veil->Shown() && g_veil->Prepare(g_curtain->Band(), true) &&
+                !g_veil->Reveal(false))
+                g_veil->Drop();
             return 0;
         case WM_QUERYENDSESSION:
             SetSignedOutPicture();
@@ -7477,6 +9461,9 @@ DWORD WINAPI CurtainThread(void*) {
     stage.SetShare(&share);
     stage.SetLookShare(&look, kLookLockApp);
     stage.SetFxShare(&fxShare);
+    Veil veil;
+    stage.SetVeil(&veil);
+    g_veil = &veil;
     g_curtain = &stage;
     LoadCurtain();
     if (SessionLocked())
@@ -7492,12 +9479,22 @@ DWORD WINAPI CurtainThread(void*) {
             SetThreadPriority(GetCurrentThread(),
                               ahead ? THREAD_PRIORITY_ABOVE_NORMAL : THREAD_PRIORITY_NORMAL);
         }
+        bool leaving = stage.Leaving();
         bool moving = stage.Step();
+        if (leaving && !stage.Leaving() && !g_lockedMode)
+            StopVideo();  // Faded out after the unlock.
+        // The screen as it was, over the lock: on its clock (also while
+        // this desktop is off screen, so it's right the moment it's back).
+        bool veiled = veil.Shown();
+        bool veiling = veil.Step(!stage.OnScreen());
+        if (veiled && !veiling)
+            g_veilCapture.Release();
         if (moving)
             WaitForFrame();
         // Hidden: no wake-ups until a message (a lock) comes. Nothing
         // changed for a second: a check every 0.1 s, full rate on a change.
         DWORD timeout = moving                            ? 0
+                        : veiling                          ? 8
                         : stage.Visible() && stage.Moves() ? (stage.Quiet() ? 100 : 16)
                         : stage.Visible()                  ? 500
                                                            : INFINITE;
@@ -7520,6 +9517,9 @@ DWORD WINAPI CurtainThread(void*) {
     if (power)
         UnregisterPowerSettingNotification(power);
     WTSUnRegisterSessionNotification(controller);
+    veil.Drop();
+    g_veil = nullptr;
+    stage.SetVeil(nullptr);
     g_curtain = nullptr;
     stage.Clear();
     g_helper.controller = nullptr;
@@ -7535,6 +9535,10 @@ BOOL HelperInit() {
         return FALSE;
     g_helper.curtainThread = CreateThread(nullptr, 0, CurtainThread, nullptr, 0, nullptr);
     g_helper.prepThread = CreateThread(nullptr, 0, PrepThread, nullptr, 0, nullptr);
+    // The lock's fade-in from the screen as it was: without it, the lock
+    // comes on as before.
+    g_veilCapture.SetLocked(SessionLocked());
+    g_veilCapture.Start(g_helper.stop);
     return g_helper.curtainThread && g_helper.prepThread;
 }
 
@@ -7546,6 +9550,8 @@ void HelperUninit() {
             WaitForSingleObject(thread, 10000);
             CloseHandle(thread);
         }
+    g_veilCapture.Stop();
+    UnregisterClassW(kVeilClass, ThisModule());
     StopVideo();  // Already told at the unlock; now gone.
     if (!ReapVideo(8000))
         Trace(L"The video hasn't stopped");
@@ -7557,13 +9563,21 @@ void HelperUninit() {
 struct SignInState {
     HANDLE stop = nullptr, settings = nullptr, thread = nullptr;
     HANDLE wake = nullptr;  // Set by LogonUI's page when its desktop comes on or goes.
+    HANDLE veilThread = nullptr;
 } g_signIn;
-
-std::wstring DesktopName(HDESK desktop) {
-    wchar_t name[64] = L"";
-    GetUserObjectInformationW(desktop, UOI_NAME, name, sizeof(name), nullptr);
-    return name;
+// LogonUI's picture of the screen as the lock comes on (see Veil), on its
+// own thread (SignInVeilThread); the stage reads only where it sits.
+Veil g_signInVeil;
+std::atomic<DWORD> g_signInBand{0};  // The stage's band, once built.
+// When LogonUI's part started (ClockMs): a lock coming on is timed from it.
+std::atomic<double> g_logonStartedAt{0};
+// Set when LogonUI's picture of the screen goes up as the lock comes on (the
+// stage's first show waits for it, see WaitForVeil).
+HANDLE VeilUpEvent() {
+    static HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    return event;
 }
+std::wstring g_signInDesktop = L"Winlogon";  // fxbench: its own.
 
 // The highest z-order band among LogonUI's own visible windows here.
 DWORD LogonUiBand(bool log) {
@@ -7575,7 +9589,7 @@ DWORD LogonUiBand(bool log) {
             continue;
         wchar_t name[64] = L"";
         GetClassNameW(w, name, ARRAYSIZE(name));
-        if (!wcscmp(name, kPaneClass))
+        if (!wcscmp(name, kPaneClass) || !wcscmp(name, kVeilClass))
             continue;
         DWORD band = WindowBand(w);
         if (log) {
@@ -7587,6 +9601,65 @@ DWORD LogonUiBand(bool log) {
         best = std::max(best, band);
     }
     return best;
+}
+
+// LogonUI just started for a lock, its picture of the screen on its way
+// (taken by the helper as LogonUI starts, then painted here by
+// SignInVeilThread): true until it's up. Not past kVeilShowWaitMs, and not at
+// all with none coming (no helper, already locked, signing out, starting up).
+bool VeilOnItsWay() {
+    double since = ClockMs() - g_logonStartedAt;
+    if (!g_signIn.veilThread || !g_logonStartedAt || since > kVeilShowWaitMs)
+        return false;  // (No veil thread: nothing would put it up.)
+    VeilShare share;
+    if (!share.Open(false))
+        return false;  // No helper.
+    // No picture yet, or the last lock's still there (its fade with it,
+    // long done): the helper's still taking this one.
+    VeilIndex index;
+    if (!share.Read(index) || index.takenAt < g_logonStartedAt - kVeilFreshMs)
+        return since < kVeilTakeWaitMs;
+    if (index.kind != kVeilAtLock)
+        return false;
+    LONG64 fade = share.FadeAt();
+    if (fade == kVeilClaimed)
+        return g_signInVeil.Under() == HWND_TOPMOST;  // Claimed: up a moment later.
+    if (fade != kVeilUndecided)
+        return false;  // Turned down, or fading already.
+    return index.state == kVeilForLock || since < kVeilMarkWaitMs;
+}
+
+// LogonUI's lock media, before it's first shown as the lock comes on: with
+// the picture of the screen on its way, it waits for it (Windows' black on
+// screen meanwhile, as it is until either's up) and goes under it, so the
+// lock fades in from the screen as it was. Shown first, the media would
+// be on screen before the picture: no fade (it's turned down then), or with
+// the picture a moment later, the old screen back over the lock.
+void WaitForVeil() {
+    double from = ClockMs();
+    bool waited = false;
+    HANDLE up = VeilUpEvent();
+    while (VeilOnItsWay()) {
+        waited = true;
+        // Woken the moment it's up; else checked again (marked for the
+        // lock, turned down, the time up).
+        HANDLE handles[] = {g_signIn.stop, up};
+        DWORD count = !g_signIn.stop ? 0 : up ? 2 : 1;
+        if (MsgWaitForMultipleObjectsEx(count, count ? handles : nullptr, 5, QS_ALLINPUT,
+                                        MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 &&
+            count)
+            break;
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    if (waited)
+        Trace(g_signInVeil.Under() != HWND_TOPMOST
+                  ? L"Lock media under the screen as it was (waited %.0f ms, %.0f ms in)"
+                  : L"The screen as it was not up after %.0f ms (%.0f ms in): lock media shown",
+              ClockMs() - from, ClockMs() - g_logonStartedAt);
 }
 
 void SignInLoop(Stage& stage) {
@@ -7631,8 +9704,11 @@ void SignInLoop(Stage& stage) {
                         confirmed = false;
                     }
                     stage.Build(m, dir, band > 1 ? band : 0);
+                    g_signInBand = stage.Band();
                     // Windows' look until it's read live from LogonUI.
                     stage.SetLook(1.0, kSignInDimPercent);
+                    if (!built)
+                        WaitForVeil();
                     stage.Show(true);
                     stamp = current;
                     built = true;
@@ -7672,7 +9748,158 @@ void SignInLoop(Stage& stage) {
     Wh_SetIntValue(stateName.c_str(), 2);
 }
 
+// LogonUI, as the lock comes on: the switch to this desktop comes ~60 ms
+// after LogonUI starts, while the stage is still being built, so the picture
+// of the screen goes up from here: claimed and shown the moment the helper
+// marks it for the lock, then faded on the shared clock until it's done or
+// the lock screen's desktop is back (the helper's carries on there). After
+// that, for as long as the lock's on: a screen saver ending over it (it
+// waits for this, see g_veilName), its last frame up here before it goes,
+// fading from when this desktop shows.
+DWORD WINAPI SignInVeilThread(void*) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HDESK original = GetThreadDesktop(GetCurrentThreadId());
+    HDESK winlogon = nullptr;
+    if (_wcsicmp(DesktopName(original).c_str(), g_signInDesktop.c_str())) {
+        winlogon = OpenDesktopW(g_signInDesktop.c_str(), 0, FALSE, GENERIC_ALL);
+        if (!winlogon || !SetThreadDesktop(winlogon)) {
+            if (winlogon)
+                CloseDesktop(winlogon);
+            return 0;
+        }
+    }
+    Veil& veil = g_signInVeil;
+    double start = ClockMs(), bandAt = -1e9;
+    DWORD band = 0;
+    bool seenOn = false;
+    // The lock coming on (LogonUI's first second); then only a screen
+    // saver's last frame.
+    bool lockPhase = true;
+    // Set by the helper as its picture comes or is marked for the lock.
+    HANDLE changed = nullptr;
+    // Done with one picture (faded, or the lock screen's desktop is back):
+    // gone, and the next one waited for.
+    auto done = [&] {
+        veil.Drop();
+        seenOn = false;
+        lockPhase = false;
+    };
+    for (;;) {
+        double now = ClockMs();
+        // The stage's band once it's built; LogonUI's own until then.
+        if (now - bandAt > 50) {
+            bandAt = now;
+            band = g_signInBand.load();
+            if (!band) {
+                DWORD own = LogonUiBand(false);
+                band = own > 1 ? own : 0;
+            }
+        }
+        if (!veil.Shown()) {
+            if (WaitForSingleObject(g_signIn.stop, 0) == WAIT_OBJECT_0)
+                break;
+            if (!changed)
+                changed = OpenEventW(SYNCHRONIZE, FALSE, (g_veilName + L"Changed").c_str());
+            // Marked for the lock within a moment of LogonUI's start, or not
+            // at all.
+            if (lockPhase && now - start > 1000)
+                lockPhase = false;
+            if (lockPhase && g_lockMediaShown) {
+                // The lock media went on screen first (see VeilMediaDrawn):
+                // this lock's picture, once it's out, is turned down for
+                // every part, so the old screen never goes up over it.
+                if (veil.Claimable() &&
+                    veil.Share().Swap(kVeilUndecided, kVeilDeclined) == kVeilDeclined) {
+                    Trace(L"The screen as it was: not used (the lock media was on screen first)");
+                    lockPhase = false;
+                    continue;
+                }
+                if (changed)
+                    WaitForSingleObject(changed, 20);
+                else
+                    Sleep(1);
+                continue;
+            }
+            if (lockPhase) {
+                if (veil.Prepare(band) && veil.Reveal(true)) {
+                    if (HANDLE up = VeilUpEvent())
+                        SetEvent(up);
+                    continue;
+                }
+                if (changed)
+                    WaitForSingleObject(changed, 20);
+                else
+                    Sleep(1);
+                continue;
+            }
+            // A screen saver ending over the lock: up here while this
+            // desktop's still hidden (once it shows, the lock media's on
+            // screen: never the old screen after it), then the helper's told.
+            POINT cursor;
+            bool hidden = GetCursorPos(&cursor) == FALSE;  // Fails off this desktop.
+            if (hidden && veil.Claimable() && veil.Prepare(band, true)) {
+                if (veil.Reveal(true)) {
+                    if (HANDLE held = OpenEventW(EVENT_MODIFY_STATE, FALSE,
+                                                 (g_veilName + L"SaverHeld").c_str())) {
+                        SetEvent(held);
+                        CloseHandle(held);
+                    }
+                    continue;
+                }
+                veil.Drop();  // Not for this lock: no windows left waiting.
+            }
+            // Until the helper says there's a new picture (with no helper
+            // yet, looked for again now and then).
+            HANDLE waits[] = {g_signIn.stop, changed};
+            WaitForMultipleObjects(changed ? 2 : 1, waits, FALSE, changed ? INFINITE : 2000);
+            continue;
+        }
+        if (WaitForSingleObject(g_signIn.stop, 0) == WAIT_OBJECT_0)
+            break;
+        veil.Rebuild(band);
+        POINT cursor;
+        bool input = GetCursorPos(&cursor) != FALSE;  // Fails off this desktop.
+        if (input) {
+            seenOn = true;
+            // The saver's gone and this desktop shows, the lock media
+            // already drawn under the picture: the fade starts.
+            if (veil.FromSaver())
+                veil.Start();
+        } else if (seenOn) {
+            Trace(L"The lock screen's desktop is back: its picture of the screen carries on");
+            done();
+            continue;
+        }
+        // Up with nothing drawn under it for too long (the stage went
+        // wrong, or the saver never went): it fades anyway.
+        if (veil.FadeAt() == kVeilClaimed && veil.ShownFor() > kVeilStallMs)
+            veil.Start();
+        if (!veil.Step()) {
+            done();
+            continue;
+        }
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        WaitForFrame();
+    }
+    veil.Drop();
+    if (changed)
+        CloseHandle(changed);
+    if (winlogon) {
+        SetThreadDesktop(original);
+        CloseDesktop(winlogon);
+    }
+    return 0;
+}
+
 DWORD WINAPI SignInThread(void*) {
+    // A lock coming on, maybe: the helper takes its picture of the screen
+    // now, before Windows switches here (it's wiped if no lock comes).
+    g_logonStartedAt = ClockMs();
+    Veil::Ask();
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::wstring& dir = g_dir;
     HDESK original = GetThreadDesktop(GetCurrentThreadId());
@@ -7713,7 +9940,17 @@ DWORD WINAPI SignInThread(void*) {
         stage.SetShare(&share);
         stage.SetLookShare(&look, kLookLogonUI);
         stage.SetFxShare(&fxShare);
+        if (Wh_GetIntSetting(L"passwordScreen") != 0) {
+            stage.SetVeil(&g_signInVeil);
+            g_signIn.veilThread = CreateThread(nullptr, 0, SignInVeilThread, nullptr, 0, nullptr);
+        }
         SignInLoop(stage);
+        if (g_signIn.veilThread) {
+            WaitForSingleObject(g_signIn.veilThread, 5000);
+            CloseHandle(g_signIn.veilThread);
+            g_signIn.veilThread = nullptr;
+        }
+        stage.SetVeil(nullptr);
     }
     if (winlogon) {
         SetThreadDesktop(original);
@@ -7741,6 +9978,7 @@ void SignInUninit() {
         g_signIn.thread = nullptr;
     }
     UnregisterClassW(kPaneClass, ThisModule());
+    UnregisterClassW(kVeilClass, ThisModule());
 }
 
 // ---------------------------------------------------------------------------
@@ -7833,15 +10071,36 @@ struct BackgroundHook {
     double hookedAt = 0;
     int frames = 0;           // Frames since hooking.
     double lastFrameAt = 0;   // Clock at the last frame (gaps = hidden).
+    int gapLogs = 0;          // Late frames logged on screen (all hooks).
     bool failLogged = false;  // A failed frame was logged.
-    // The look as last sent; a jump held back for one frame (Windows sets a
-    // layer's end value for a frame before its storyboard starts).
+    // The look as last sent; a darker jump held back while it may be Windows
+    // setting its layers' end values before its storyboard starts from the
+    // beginning (at the sign-in click: a few frames of the end darkening).
     double sentDim = -1;
-    bool jumpHeld = false;
+    double jumpSince = 0;  // Clock when a held jump began (0: none).
+    double jumpEaseAt = 0;    // Clock when a held jump began easing in (0: none).
+    double jumpEaseFrom = 0;  // The look it eases in from.
+    // Windows' dark layers shown lighter than Windows has them, the mod's
+    // brush in place of Windows' own (put back after): the main monitor
+    // eases in from the lock screen's look with the others, and a held jump
+    // isn't shown here either.
+    struct LightenedLayer {
+        winrt::weak_ref<wux::FrameworkElement> element;
+        wux::Media::Brush windows{nullptr};
+        wux::Media::SolidColorBrush ours{nullptr};
+    };
+    std::vector<LightenedLayer> lightened;
+    // LogonUI: how dark the lock screen's main monitor was (-1: unknown),
+    // when it was last seen on screen, and the handover from it.
+    double lockDim = -1, lockSeenAt = 0;
+    double handoverAt = 0, handoverFrom = 0;
+    bool wasOnScreen = false;
+    int handoverLogs = 0;
     double prevZoom = 1;        // Last frame's zoom: Windows' sign-in zoom starting.
     bool overlaysFresh = true;  // Dark layers looked for while the picture showed.
-    // LogonUI: the mod's cut in Windows' picture (and in its second one,
-    // which Windows cross-fades to), Windows' own sources kept to put back.
+    // LogonUI, and LockApp when it draws its own: the mod's cut in Windows'
+    // picture (and in its second one, which Windows cross-fades to), Windows'
+    // own sources kept to put back.
     wux::Media::ImageSource ownSource{nullptr};
     wux::Media::ImageSource windowsSource{nullptr}, windowsSwapSource{nullptr};
     winrt::weak_ref<wux::Controls::Image> swapImage;
@@ -7852,6 +10111,8 @@ struct BackgroundHook {
     int swapLogs = 0;
 };
 BackgroundHook* g_bg = nullptr;  // Created and used on the UI thread only.
+// LockApp's copy of the picture (see UseOwnPicture).
+constexpr const wchar_t* kOwnPictureName = L"LsamOwnPicture";
 std::atomic<bool> g_bgHooked{false};  // A background is being moved.
 
 // What a look saw, in tree order (parents before children, later = drawn on
@@ -7883,7 +10144,9 @@ void ReadMainMargins(BackgroundHook& h) {
 
 void DropExtras();
 void RemoveOwnPicture();
+void RestoreLayers(BackgroundHook& h);
 void LookByHandHere(bool quiet);
+double LaidOutArea(const wux::FrameworkElement& fe);
 void DropMainVideo(const Manifest& m);
 void UpdateMainVideo(BackgroundHook& h, const wux::FrameworkElement& fe, double now);
 
@@ -7913,7 +10176,7 @@ void Unhook() {
         }
     } catch (...) {
     }
-    // LogonUI: Windows' own pictures back (no more swapping first).
+    // Windows' own pictures back (no more swapping first).
     try {
         if (h->sourceToken)
             if (auto fe = h->element.get())
@@ -7946,6 +10209,12 @@ void Unhook() {
     h->swapImage = nullptr;
     h->ownGen = h->ownTriedGen = 0;
     h->ownShown = h->swapLooked = false;
+    try {
+        RestoreLayers(*h);
+    } catch (...) {
+    }
+    h->handoverAt = 0;
+    h->jumpSince = h->jumpEaseAt = 0;
     DropExtras();
     h->group = nullptr;
     h->original = nullptr;
@@ -7985,10 +10254,20 @@ wux::Media::Brush FillOf(const wux::FrameworkElement& fe) {
     return nullptr;
 }
 
+void SetFill(const wux::FrameworkElement& fe, const wux::Media::Brush& brush) {
+    if (auto shape = fe.try_as<wux::Shapes::Shape>())
+        shape.Fill(brush);
+    else if (auto panel = fe.try_as<wux::Controls::Panel>())
+        panel.Background(brush);
+    else if (auto border = fe.try_as<wux::Controls::Border>())
+        border.Background(brush);
+    else if (auto control = fe.try_as<wux::Controls::Control>())
+        control.Background(brush);
+}
+
 // A dark fill (solid, or an acrylic tint): its strength (0..1); -1 when it
 // isn't one.
-double DarkAlpha(const wux::FrameworkElement& fe) {
-    auto brush = FillOf(fe);
+double DarkAlphaOf(const wux::Media::Brush& brush) {
     if (!brush)
         return -1;
     if (auto solid = brush.try_as<wux::Media::SolidColorBrush>()) {
@@ -8006,6 +10285,33 @@ double DarkAlpha(const wux::FrameworkElement& fe) {
         return kSignInDimPercent / 100.0 * std::clamp(acrylic.Opacity(), 0.0, 1.0);
     }
     return -1;
+}
+
+double DarkAlpha(const wux::FrameworkElement& fe) {
+    return DarkAlphaOf(FillOf(fe));
+}
+
+// A layer's fill as Windows set it: Windows' own while the mod's lighter
+// one is in its place.
+wux::Media::Brush WindowsFill(const BackgroundHook& h, const wux::FrameworkElement& fe) {
+    auto fill = FillOf(fe);
+    for (const auto& l : h.lightened)
+        if (l.ours && fill == l.ours)
+            return l.windows;
+    return fill;
+}
+
+// Windows' own fills back on its dark layers (where the mod's are still in
+// place: one Windows has changed since is left alone).
+void RestoreLayers(BackgroundHook& h) {
+    for (auto& l : h.lightened) {
+        try {
+            if (auto fe = l.element.get(); fe && l.ours && FillOf(fe) == l.ours)
+                SetFill(fe, l.windows);
+        } catch (...) {
+        }
+    }
+    h.lightened.clear();
 }
 
 std::wstring BrushText(const wux::Media::Brush& brush) {
@@ -8141,14 +10447,86 @@ void MeasureLook(const BackgroundHook& h,
         auto image = fe.try_as<wux::Controls::Image>();
         if (w <= 0 || hh <= 0 || (image && !image.Source()))
             shown = 0;
+        // Windows' own darkening, also while the mod shows it lighter.
         for (const auto& weak : h.overlays)
             if (auto o = weak.get()) {
-                double a = DarkAlpha(o);
+                double a = DarkAlphaOf(WindowsFill(h, o));
                 if (a > 0)
                     shown *= 1 - std::clamp(a * ShownOpacity(o), 0.0, 1.0);
             }
         dim = std::clamp(1 - shown, 0.0, 1.0);
     } catch (...) {
+    }
+}
+
+// Shows the main monitor `target` dark where Windows has it `measured` (and
+// darker): Windows' solid dark layers get a brush of the mod's, the same
+// color a little clearer (one share k for all, so they keep their balance).
+// Only ever lighter; at Windows' own look, Windows' brushes go back.
+void LightenLayers(BackgroundHook& h, const wux::FrameworkElement& fe, double target,
+                   double measured) {
+    if (target >= measured - 0.002 || h.overlays.empty()) {
+        if (!h.lightened.empty())
+            RestoreLayers(h);
+        return;
+    }
+    struct DarkLayer {
+        wux::FrameworkElement element{nullptr};
+        wux::Media::SolidColorBrush windows{nullptr};
+        double alpha = 0;
+    };
+    std::vector<DarkLayer> layers;
+    double fixed = ShownOpacity(fe);  // What k can't change: the picture's own fade.
+    for (const auto& weak : h.overlays) {
+        auto o = weak.get();
+        if (!o)
+            continue;
+        auto fill = WindowsFill(h, o);
+        double a = DarkAlphaOf(fill) * ShownOpacity(o);
+        if (a <= 0)
+            continue;
+        auto solid = fill.try_as<wux::Media::SolidColorBrush>();
+        if (solid)
+            layers.push_back({o, solid, std::clamp(a, 0.0, 1.0)});
+        else
+            fixed *= 1 - std::clamp(a, 0.0, 1.0);
+    }
+    if (layers.empty() || fixed <= 0)
+        return;
+    // The share k (0..1) of Windows' darkening that leaves `target`.
+    double want = (1 - target) / fixed;
+    auto through = [&](double k) {
+        double p = 1;
+        for (const auto& l : layers)
+            p *= 1 - k * l.alpha;
+        return p;
+    };
+    double k = 0;
+    if (want < 1) {
+        double lo = 0, hi = 1;
+        for (int i = 0; i < 24; ++i) {
+            double mid = (lo + hi) / 2;
+            (through(mid) > want ? lo : hi) = mid;
+        }
+        k = (lo + hi) / 2;
+    }
+    for (const auto& l : layers) {
+        BackgroundHook::LightenedLayer* entry = nullptr;
+        for (auto& e : h.lightened)
+            if (e.element.get() == l.element)
+                entry = &e;
+        if (!entry) {
+            h.lightened.push_back({winrt::make_weak(l.element), l.windows, nullptr});
+            entry = &h.lightened.back();
+        }
+        entry->windows = l.windows;
+        if (!entry->ours || FillOf(l.element) != entry->ours) {
+            entry->ours = wux::Media::SolidColorBrush(l.windows.Color());
+            entry->ours.Opacity(l.windows.Opacity() * k);
+            SetFill(l.element, entry->ours);
+        } else {
+            entry->ours.Opacity(l.windows.Opacity() * k);
+        }
     }
 }
 
@@ -8764,7 +11142,7 @@ wux::FrameworkElement FindNamed(const wux::DependencyObject& node, const wchar_t
                                 int depth = 0);
 wux::DependencyObject TopOf(wux::DependencyObject d);
 
-// Windows just set one of LogonUI's pictures: the mod's cut goes in its
+// Windows just set one of its pictures: the mod's cut goes in its
 // place before it's drawn.
 void OnWindowsSource(const wux::DependencyObject& sender, const wux::DependencyProperty&) {
     BackgroundHook* h = g_bg;
@@ -8785,10 +11163,32 @@ void OnWindowsSource(const wux::DependencyObject& sender, const wux::DependencyP
     }
 }
 
-// LogonUI: Windows' picture is the user's lock picture; the mod shows its
-// own cut of the main monitor in it instead (as the lock screen's copy), once
-// Windows has filled it (a page with no picture stays black). Windows' own
-// goes back on unhook.
+// Windows' own picture on the page, which takes the mod's cut: LogonUI's
+// always; LockApp's when it draws the lock picture itself (any Image but the
+// mod's copy).
+bool SwapsWindowsPicture(const wux::FrameworkElement& fe) {
+    if (LookSlotHere() == kLookLogonUI)
+        return true;
+    return fe.try_as<wux::Controls::Image>() && fe.Name() != kOwnPictureName;
+}
+
+// The second picture Windows cross-fades to, taking the mod's cut too.
+const wchar_t* SwapPartnerName(const wux::FrameworkElement& fe) {
+    if (LookSlotHere() == kLookLogonUI)
+        return L"SwapLockLogonImage";
+    auto name = fe.Name();
+    if (name == L"BackgroundImageNoPassword")
+        return L"SwapBackgroundImageNoPassword";
+    if (name == L"SwapBackgroundImageNoPassword")
+        return L"BackgroundImageNoPassword";
+    return nullptr;
+}
+
+// Windows' picture is the user's lock picture; the mod shows its own cut of
+// the main monitor in it instead (as the lock screen's copy), once Windows
+// has filled it (a page with no picture stays black). LogonUI's always;
+// LockApp's when it draws the picture itself (0.9.5: before, it was moved as
+// Windows' still, with no video). Windows' own goes back on unhook.
 void ShowOwnSource(BackgroundHook& h, const wux::FrameworkElement& fe) {
     auto image = fe.try_as<wux::Controls::Image>();
     if (!image)
@@ -8835,7 +11235,9 @@ void ShowOwnSource(BackgroundHook& h, const wux::FrameworkElement& fe) {
     h.ownShown = true;
     if (!h.swapLooked) {
         h.swapLooked = true;
-        if (auto swap = FindNamed(TopOf(fe), L"SwapLockLogonImage").try_as<wux::Controls::Image>()) {
+        const wchar_t* partner = SwapPartnerName(fe);
+        if (auto swap = partner ? FindNamed(TopOf(fe), partner).try_as<wux::Controls::Image>()
+                                : nullptr) {
             h.swapImage = winrt::make_weak(swap);
             h.swapToken = swap.RegisterPropertyChangedCallback(
                 wux::Controls::Image::SourceProperty(), OnWindowsSource);
@@ -8898,10 +11300,17 @@ void UpdateBackground() {
             // frame back, when it isn't playing: a new lock starts there).
             g_mainVideo.checkAt = 0;
         }
+        double sinceLast = h->lastFrameAt > 0 ? now - h->lastFrameAt : 0;
         h->lastFrameAt = now;
+        POINT pointer;
+        bool onScreen = GetCursorPos(&pointer) != FALSE;  // This desktop shows.
+        // A frame of Windows' page that came late on screen (over 2.5 of a
+        // 60 Hz monitor's refreshes; a gap over a second is hidden time).
+        if (onScreen && sinceLast > 40 && sinceLast < 1000 && h->gapLogs < 300) {
+            ++h->gapLogs;
+            Trace(L"Main monitor: late frame, %.0f ms after the last", sinceLast);
+        }
         if (!logonUI) {
-            POINT pointer;
-            bool onScreen = GetCursorPos(&pointer) != FALSE;
             if (onScreen != g_lockOnScreen && g_lockScreenLogs < 40) {
                 ++g_lockScreenLogs;
                 Trace(onScreen ? L"On screen" : L"Off screen");
@@ -8911,8 +11320,6 @@ void UpdateBackground() {
             // LogonUI's desktop came on or went: the other monitors' loop
             // (which checks slowly while nothing moves) goes at once.
             static bool wasOnScreen = false;
-            POINT pointer;
-            bool onScreen = GetCursorPos(&pointer) != FALSE;
             if (onScreen != wasOnScreen && g_signIn.wake)
                 SetEvent(g_signIn.wake);
             wasOnScreen = onScreen;
@@ -8921,7 +11328,7 @@ void UpdateBackground() {
             h->nextManifestCheck = now + 2000;
             ReadMainMargins(*h);
         }
-        if (logonUI)
+        if (SwapsWindowsPicture(fe))
             ShowOwnSource(*h, fe);
         UpdateMainVideo(*h, fe, now);
         // Where the other monitors are: the shared motion. Kept as it was
@@ -9030,16 +11437,84 @@ void UpdateBackground() {
             if (g_lockOnScreen && fe.Visibility() == wux::Visibility::Visible)
                 flags |= kLookShown;
         }
-        // A big jump for one frame only is Windows setting a layer's end
-        // value just before its storyboard starts from the beginning: held
-        // back a frame. A real change holds and goes through a frame later.
-        if (h->sentDim >= 0 && std::abs(dim - h->sentDim) > 0.1 && !h->jumpHeld) {
-            h->jumpHeld = true;
-            dim = h->sentDim;
+        // Windows darkening a lot more all at once: held back (on every
+        // monitor, this one too) while it may be Windows setting its layers'
+        // end values before its storyboard starts from the beginning. At the
+        // sign-in click Windows shows its end darkening (45%) for a few
+        // frames, then fades from 20% (seen 12-13, 0.9.5). A jump that stays
+        // eases in after kJumpHoldMs (over kJumpEaseMs); lighter goes through
+        // at once (this monitor can't be shown darker than Windows has it).
+        double measured = dim;
+        if (h->jumpEaseAt > 0) {
+            double t = (now - h->jumpEaseAt) / kJumpEaseMs;
+            if (t < 1 && dim > h->jumpEaseFrom)
+                dim = h->jumpEaseFrom + (dim - h->jumpEaseFrom) * CubicEaseOut(t);
+            else
+                h->jumpEaseAt = 0;
+            h->jumpSince = 0;
+        } else if (h->sentDim >= 0 && dim > h->sentDim + 0.1) {
+            if (!h->jumpSince)
+                h->jumpSince = now;
+            if (now - h->jumpSince < kJumpHoldMs) {
+                dim = h->sentDim;
+            } else {
+                // It stayed: eased in from the held look.
+                Trace(L"Darkening held at %.0f%% stayed (%.0f%%): eased in over %.0f ms",
+                      h->sentDim * 100, dim * 100, kJumpEaseMs);
+                h->jumpSince = 0;
+                h->jumpEaseAt = now;
+                h->jumpEaseFrom = h->sentDim;
+                dim = h->sentDim;
+            }
         } else {
-            h->jumpHeld = false;
-            h->sentDim = dim;
+            h->jumpSince = 0;
         }
+        if (!h->jumpSince)
+            h->sentDim = dim;
+        // What this monitor shows: Windows' look as sent to the others.
+        double mainDim = dim;
+        if (logonUI) {
+            // The lock screen's main monitor while it's up (LockApp's look,
+            // not while Windows fades its page).
+            SharedLookSlot s{};
+            if (h->look.Open(g_xamlPart.dir) && h->look.Read(kLookLockApp, s) &&
+                (s.hooked & kLookShown) && !(s.hooked & kLookFading) && std::isfinite(s.dim) &&
+                GetTickCount64() - s.tick < 300) {
+                h->lockDim = std::clamp(s.dim, 0.0, 1.0);
+                h->lockSeenAt = now;
+            }
+            if (!onScreen) {
+                // Hidden behind the lock screen: held at its look, so the
+                // first frame when this desktop comes on is the lock screen's.
+                h->handoverAt = 0;
+                if (h->lockDim >= 0 && now - h->lockSeenAt < 300)
+                    mainDim = h->lockDim;
+            } else if (!h->wasOnScreen && h->lockDim >= 0 && now - h->lockSeenAt < 1000) {
+                // The password screen just came on from the lock screen:
+                // from its look to Windows' here, on the others' timeline
+                // (StartHandover), so every monitor goes the same way.
+                h->handoverAt = now;
+                h->handoverFrom = h->lockDim;
+                if (h->handoverLogs++ < 20)
+                    Trace(L"From the lock screen's look (darkened %.0f%%) to Windows' (%.0f%%) "
+                          L"with the others",
+                          h->handoverFrom * 100, dim * 100);
+            }
+            if (onScreen && h->handoverAt > 0) {
+                double t = (now - h->handoverAt) / kHandoverMs;
+                if (t < 1)
+                    mainDim = h->handoverFrom + (dim - h->handoverFrom) * CubicEaseOut(t);
+                else
+                    h->handoverAt = 0;
+            }
+            h->wasOnScreen = onScreen;
+        }
+        // (Not while Windows fades LockApp's page: that darkening is its
+        // opacity, and the helper covers the main monitor meanwhile.)
+        if (flags & kLookFading)
+            RestoreLayers(*h);
+        else
+            LightenLayers(*h, fe, mainDim, measured);
         // Windows' sign-in zoom starting (or already going when hooked):
         // when it began, from how far it is (cubic ease out), for blur and
         // darken on every monitor to start with it.
@@ -9150,7 +11625,7 @@ void HookBackground(const wux::FrameworkElement& fe,
     h->rawX = h->rawY = 0;
     h->loggedZoom = h->loggedDim = -1;
     h->sentDim = -1;
-    h->jumpHeld = false;
+    h->jumpSince = h->jumpEaseAt = 0;
     h->prevZoom = 1;
     h->overlaysFresh = fe.ActualWidth() > 0 && fe.ActualHeight() > 0;
     std::wstring chain;
@@ -9177,13 +11652,14 @@ void HookBackground(const wux::FrameworkElement& fe,
 // (explorer's lock backstop); LockApp's picture elements stay empty (0x0, no
 // source: its tree from the user's PC, 2026-12-01). So the mod lays a copy of
 // the same picture (the lock picture it set, g<gen>-main.png) at the bottom
-// of LockApp's page, under the clock, and moves that.
+// of LockApp's page, under the clock, and moves that. Now and then (a slow
+// start at a lock) LockApp fills BackgroundImageNoPassword itself, over a
+// black LockScreenContent: then the mod's cut goes in that (ShowOwnSource).
 constexpr GUID IID_BufferByteAccess = {
     0x905a0fef, 0xbc53, 0x11df, {0x8c, 0x49, 0x00, 0x1e, 0x4f, 0xc6, 0x86, 0xda}};
 struct IBufferByteAccessLocal : IUnknown {
     virtual HRESULT STDMETHODCALLTYPE Buffer(BYTE** value) = 0;
 };
-constexpr const wchar_t* kOwnPictureName = L"LsamOwnPicture";
 winrt::weak_ref<wux::Controls::Image> g_ownPicture;
 unsigned g_ownPictureGen = 0;
 uint64_t g_ownPictureSig = 0;  // Of the file it was loaded from.
@@ -9285,9 +11761,14 @@ wux::Media::Imaging::WriteableBitmap OwnBitmapShown(const BackgroundHook& h,
                                                     const wux::FrameworkElement& fe,
                                                     unsigned& gen) {
     using wux::Media::Imaging::WriteableBitmap;
+    // The mod's cut in Windows' picture (LogonUI's, or LockApp's own).
+    if (h.ownShown && h.ownSource) {
+        gen = h.ownGen;
+        return h.ownSource.try_as<WriteableBitmap>();
+    }
     if (LookSlotHere() == kLookLogonUI) {
         gen = h.ownGen;
-        return h.ownShown && h.ownSource ? h.ownSource.try_as<WriteableBitmap>() : nullptr;
+        return nullptr;
     }
     gen = g_ownPictureGen;
     if (fe.Name() != kOwnPictureName)
@@ -9548,6 +12029,19 @@ void EvaluateCandidates(const std::vector<Seen>& seen, bool quiet) {
             double area = w * h;
             if (area < 0.7 * sw * sh)
                 continue;
+            // LockApp drawing the lock picture itself (it does now and then,
+            // when it starts slowly at a lock): its main picture, drawn over
+            // its second one, takes the mod's media (see ShowOwnSource).
+            if (!logonUI && s.kind == kSeenImage && fe.Name() == L"BackgroundImageNoPassword") {
+                best = fe;
+                bestArea = area;
+                bestOrder = s.order;
+                bestKind = s.kind;
+                rw = sw;
+                rh = sh;
+                known = true;
+                continue;
+            }
             // An Image beats a named element; then the bigger one.
             bool better = !best || (s.kind == kSeenImage && bestKind != kSeenImage) ||
                           (s.kind == bestKind && area > bestArea);
@@ -9571,8 +12065,10 @@ void EvaluateCandidates(const std::vector<Seen>& seen, bool quiet) {
             Trace(L"Own picture: failed");
         }
         // LogonUI: a page with no picture (signing out, restarting) is
-        // black on the main monitor; the others go black too.
-        if (logonUI && !g_bgHooked)
+        // black on the main monitor; the others go black too. Only as seen
+        // on screen: behind the lock screen the page has no picture yet.
+        POINT cursor;
+        if (logonUI && !g_bgHooked && GetCursorPos(&cursor))
             g_pagePicture = 0;
         if (!quiet)
             Trace(L"No background picture found in %s", g_xamlPart.host);
@@ -9592,8 +12088,7 @@ void EvaluateCandidates(const std::vector<Seen>& seen, bool quiet) {
             auto fe = s.element.get();
             if (!fe || fe == best || fe.XamlRoot() != bestRoot)
                 continue;
-            if (fe.ActualWidth() * fe.ActualHeight() < 0.9 * rw * rh || DarkAlpha(fe) < 0 ||
-                IsInside(fe, best))
+            if (LaidOutArea(fe) < 0.9 * rw * rh || DarkAlpha(fe) < 0 || IsInside(fe, best))
                 continue;
             if (!quiet)
                 Trace(L"Dark layer over it: %s", Describe(fe).c_str());
@@ -9606,6 +12101,37 @@ void EvaluateCandidates(const std::vector<Seen>& seen, bool quiet) {
     } catch (...) {
         Trace(L"Hooking the background failed");
     }
+}
+
+// An element's area, or for one hidden and never laid out (0x0), the area it
+// takes once shown: its nearest laid-out parent's, when it and the parents up
+// to there fill what they're in (no size of their own, stretched, no
+// margin). LogonUI's LogonBackgroundBackdrop is hidden at 0x0 in a fresh
+// LogonUI until the password screen: it's a dark layer all the same.
+double LaidOutArea(const wux::FrameworkElement& fe) {
+    double area = fe.ActualWidth() * fe.ActualHeight();
+    if (area > 0 || fe.Visibility() == wux::Visibility::Visible)
+        return area;
+    auto fills = [](const wux::FrameworkElement& e) {
+        auto m = e.Margin();
+        return std::isnan(e.Width()) && std::isnan(e.Height()) &&
+               e.HorizontalAlignment() == wux::HorizontalAlignment::Stretch &&
+               e.VerticalAlignment() == wux::VerticalAlignment::Stretch && m.Left == 0 &&
+               m.Top == 0 && m.Right == 0 && m.Bottom == 0;
+    };
+    wux::FrameworkElement e = fe;
+    for (int i = 0; e && i < 8; ++i) {
+        if (!fills(e))
+            return 0;
+        auto parent = wux::Media::VisualTreeHelper::GetParent(e).try_as<wux::FrameworkElement>();
+        if (!parent)
+            return 0;
+        double a = parent.ActualWidth() * parent.ActualHeight();
+        if (a > 0)
+            return a;
+        e = parent;
+    }
+    return 0;
 }
 
 bool NamedLikeBackground(const std::wstring& name) {
@@ -9990,6 +12516,18 @@ BOOL XamlInit(const wchar_t* host, const wchar_t* windowClass) {
 
 // Everything the mod did to the page, undone on its UI thread.
 void TearDownHere() {
+    // LockApp's part unloading (the mod updated or turned off) while its
+    // copy shows on the lock: the helper hears it's going first and covers
+    // the main monitor (a frame or two) before anything here changes.
+    if (g_xamlPart.unloading && g_bg && g_bgHooked && g_lockOnScreen &&
+        LookSlotHere() == kLookLockApp) {
+        try {
+            if (g_bg->look.Open(g_xamlPart.dir))
+                g_bg->look.Write(LookSlotHere(), false, 1, 0, 0.5, 0.5, 1);
+        } catch (...) {
+        }
+        Sleep(60);
+    }
     Unhook();
     RemoveOwnPicture();
     delete g_bg;
