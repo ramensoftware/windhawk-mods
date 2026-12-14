@@ -2,14 +2,14 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.0.1
+// @version         1.0.2
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
 // @include         winword.exe
 // @include         excel.exe
 // @include         powerpnt.exe
-// @architecture    x86-64
+// @architecture    amd64
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject
 // @license         CC-BY-ND-4.0
 // ==/WindhawkMod==
@@ -18,8 +18,8 @@
 /*
 # Skins for Office
 
-Recolors the window around your document in Microsoft 365 Word, Excel and PowerPoint for
-Windows: title bar, ribbon tabs, ribbon, the area around the document, status bar, search
+Recolors the window around your document in 64-bit Microsoft 365 Word, Excel and PowerPoint
+for Windows: title bar, ribbon tabs, ribbon, the area around the document, status bar, search
 box, scroll bars and the app's accent color (Word blue, Excel green, PowerPoint orange).
 Your documents, workbooks and slides are not changed.
 
@@ -28,6 +28,10 @@ Your documents, workbooks and slides are not changed.
 **Made by Analytic Endeavors.** We're Microsoft MVPs who help teams get more from Power BI and
 Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
 our free community tools. If your team needs a hand with its data and reporting work, we'd like to hear from you.
+
+![The Skins tab in PowerPoint while the skin changes](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/hero-v1.webp)
+
+![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/office-skins/main/media/skins-tab-v1.webp)
 
 ## The Skins tab
 
@@ -54,22 +58,25 @@ Word, Excel and PowerPoint window.
 - **Analytic Endeavors**: Our website and More free tools open analyticendeavors.com in your
   browser. Nothing is sent before you click.
 
-The tab is a small Office add-in served by the mod itself. It is registered for your Windows
-account only (no administrator rights) while an Office app runs, and removed when the app
-closes or the mod is turned off. Turned off in one app's COM Add-ins list, it stays off in that
-app until it is turned on there again. On PCs where an IT policy blocks add-ins the tab does not appear; the
-skin setting below still works, after restarting the app.
+The tab is a small Office add-in served by the mod itself. Nothing is registered in Windows:
+while the mod runs, it answers Office's own lookups for the add-in. Turned off in one app's COM
+Add-ins list, it stays off in that app until it is turned on there again. On PCs where an IT
+policy blocks add-ins the tab does not appear; the skin setting below still works, after
+restarting the app.
 
-Your picks are kept in `HKCU\Software\office-skins`, so they come back when the mod is turned on
-again. Delete that key to clear them.
+Your picks are kept in the mod's storage in Windhawk, so they come back when the mod is turned
+on again, and go when the mod is removed.
 
 ## Notes
 
 - Made for Office's **Black** theme (File > Account > Office Theme). The other themes work
   but look less like the skin.
-- After turning the mod on, off, or updating it, restart the app to get or drop the tab.
-- The first start after installing takes longer while Windhawk downloads Microsoft's public
-  symbols for Office's user interface library.
+- For 64-bit Office on Intel and AMD PCs; 32-bit Office and Windows on ARM are not supported.
+- Turning the mod off or updating it takes the tab away at once and brings Office's own colors
+  back. After turning it on or updating it, restart the app to get the tab.
+- The first start after installing, and the first after each Office update, takes longer while
+  Windhawk downloads Microsoft's public symbols for Office's user interface library and the mod
+  finds what to recolor in them.
 - With Windows high contrast on, the mod leaves Office alone.
 - The see-through Mica effect behind the title bar and page is turned off so the skin color
   shows solid. None and Pause show Office's own colors, drawn solid.
@@ -407,7 +414,6 @@ inline bool Replate(uint32_t* px, int w, int h, uint32_t bg) {
 
 #include <olectl.h>
 #include <shellapi.h>
-#include <tlhelp32.h>
 
 #include <cstdarg>
 #include <type_traits>
@@ -435,9 +441,6 @@ static bool g_hooked = false;  // under g_hookMutex; cleared when the mod unload
 // Set (under g_hookMutex and g_lookMutex) from the moment the mod starts turning off until it is turned
 // on again: no hooks are put in and no skin is put in place after that point.
 static std::atomic<bool> g_unloaded{false};
-// Set once Windhawk has started this copy. Office can load the DLL on its own through the add-in
-// registration (the mod turned off while Office was closed); such a copy has no link to Windhawk.
-static std::atomic<bool> g_started{false};
 static std::mutex g_lookMutex;  // one look change at a time: SetLook and the restore at turn-off
 static std::atomic<HMODULE> g_mso{nullptr};
 
@@ -871,13 +874,22 @@ static DWORD Fnv(const std::wstring& s) {
     return h;
 }
 
+// A file in the mod's storage folder (Windhawk's, removed with the mod), or empty when there is none.
+// Files and not Windhawk's stored values: in testing, those writes did not take from the Office apps.
+static std::wstring StorageFile(const std::wstring& name) {
+    wchar_t dir[MAX_PATH] = {};
+    size_t n = Wh_GetModStoragePath(dir, MAX_PATH);
+    return n && n < MAX_PATH ? std::wstring(dir, n) + L"\\" + name : std::wstring();
+}
+
 // Cached as "v9;<module key>;<useMica>;<theme>;<t0>;<t1>;<t2>;<t3>;<clearColor>;<applyBrush>;<sysColor>;<refresh>;
 // <status>;<splashBitmap>;<rva>,<rva>,...|<fnv>", hex. An app's own swatch set carries its letter after the RVA (w Word,
 // s Excel, p PowerPoint), a set taking the plain Swatch enum a g. Parsed into a local and handed out only
 // when the checksum matches and the whole value reads cleanly.
 static bool LoadCachedTargets(const std::wstring& key, Targets& out) {
+    std::wstring file = StorageFile(L"targets.ini");
     std::vector<wchar_t> buf(16384);
-    if (!Wh_GetStringValue(L"targets", buf.data(), buf.size())) return false;
+    if (file.empty() || !GetPrivateProfileStringW(L"Cache", L"targets", L"", buf.data(), DWORD(buf.size()), file.c_str())) return false;
     std::wstring s(buf.data());
     size_t bar = s.rfind(L'|');
     if (bar == std::wstring::npos || Hex(Fnv(s.substr(0, bar))) != s.substr(bar + 1)) return false;
@@ -923,12 +935,13 @@ static void SaveCachedTargets(const std::wstring& key, const Targets& t) {
         if (t.getColor[i].plain) s += L'g';
     }
     s += L"|" + Hex(Fnv(s));
-    Wh_SetStringValue(L"targets", s.c_str());
+    std::wstring file = StorageFile(L"targets.ini");
+    if (!file.empty()) WritePrivateProfileStringW(L"Cache", L"targets", s.c_str(), file.c_str());
 }
 
 // The symbols are walked here instead of through WindhawkUtils::HookSymbols: the GetColor functions of
 // every skinned swatch set are matched by name pattern and checked for folded code, which a fixed symbol
-// list cannot express. What is found is cached in the mod's storage ("targets") for later starts.
+// list cannot express. What is found is cached in the mod's storage folder (targets.ini) for later starts.
 static bool FindTargets(HMODULE mod, Targets& t) {
     struct Sym {
         DWORD rva;
@@ -1067,7 +1080,7 @@ static HMODULE MsoIfLoaded() { return GetModuleHandleW(L"Mso40UIwin32client.dll"
 // Wh_ApplyHookOperations must not run then: in Word the first LoadLibraryExW to return after the
 // Office UI library maps is a nested load inside a DllMain (seen in a debugger, 2026-12-10).
 // No documented API tells whether the loader lock is held, so PEB.LoaderLock is read at its x64 offset;
-// the mod is x64 only (@architecture x86-64).
+// the mod is x64 only (@architecture amd64, which Windhawk loads into x64 programs alone).
 static bool LoaderLockHeld() {
     auto peb = reinterpret_cast<const BYTE*>(__readgsqword(0x60));  // TEB.ProcessEnvironmentBlock (x64)
     auto cs = *reinterpret_cast<RTL_CRITICAL_SECTION* const*>(peb + 0x110);  // PEB.LoaderLock
@@ -1096,8 +1109,9 @@ static HMODULE WINAPI HookLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags)
 }
 
 // ==== Choices
-// Everything picked on the Skins tab lives in HKCU\Software\office-skins, shared by Word, Excel and
-// PowerPoint; every app with the tab watches the key, so all open apps switch together. Values:
+// Everything picked on the Skins tab lives in the [Choices] section of choices-<SID>.ini in the mod's
+// storage folder (see StorageFile), one file for each Windows user, shared by Word, Excel and PowerPoint.
+// After a pick the app tells the other open apps (NotifyOtherApps), which read the choices again. Values:
 //   Skin                     the shared skin id, or "none"
 //   <App>Skin, <App>Own      one app's own skin while its "Just this app" box is ticked
 //                            (<App>: Word, Excel, PowerPoint)
@@ -1107,11 +1121,15 @@ static HMODULE WINAPI HookLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags)
 //   SettingSkin, SettingGradient   the Windhawk settings as last copied in (see AdoptSettings)
 //   <App>TabOff              1 while that app's tab is turned off in its COM Add-ins list
 // Unknown ids and values out of range read as the defaults.
-static std::wstring g_prefsPath = L"Software\\office-skins";
+static std::wstring g_userRoot;                       // the kernel's name of HKEY_CURRENT_USER, set at start
+static std::wstring g_prefsFile;                      // choices-<SID>.ini in the storage folder, set at start
+static std::wstring g_oldPrefsPath = L"Software\\office-skins";  // where 1.0.0 and 1.0.1 kept the choices
 static int g_envSkin = kUnknown;  // OFFICE_SKINS_SKIN=<id> in a test app's environment
 static int g_envGradient = -1;    // OFFICE_SKINS_GRADIENT=1 or 0
-[[maybe_unused]] static bool g_envTab = false;    // OFFICE_SKINS_TAB=1
-[[maybe_unused]] static bool g_debugLog = false;  // OFFICE_SKINS_LOG=1
+[[maybe_unused]] static std::wstring g_testPrefs;      // OFFICE_SKINS_PREFS=<name>
+[[maybe_unused]] static bool g_envTab = false;         // OFFICE_SKINS_TAB=1
+[[maybe_unused]] static bool g_debugLog = false;       // OFFICE_SKINS_LOG=1
+[[maybe_unused]] static bool g_envNoAddinsKey = false;  // OFFICE_SKINS_NO_ADDINS_KEY=1
 // The "Hide the Analytic Endeavors group" setting, inverted. A hide switch, off by default, because Windhawk
 // reads a missing value as 0 and the local installer writes no defaults for a settings section.
 static std::atomic<bool> g_aeGroup{true};
@@ -1132,12 +1150,13 @@ static const wchar_t* SkinId(int skin) { return skin >= 0 && skin < kSkinCount ?
 static int KnownOr(int skin, int fallback) { return skin == kUnknown ? fallback : skin; }
 
 // Test builds only (tools/install-mod.py compiles with OFFICE_SKINS_TESTING; the catalog build reads none
-// of these). Read once per process: the environment does not change, and the prefs path must not be
-// reassigned while another thread reads it.
+// of these). Read once per process: the environment does not change.
 // OFFICE_SKINS_SKIN and OFFICE_SKINS_GRADIENT override the choice in that app only;
-// OFFICE_SKINS_PREFS=<letters or digits> keeps its picks in Software\office-skins-<name>, apart from
-// the real ones; OFFICE_SKINS_LOG=1 writes %LOCALAPPDATA%\office-skins\debug.log; OFFICE_SKINS_TAB=1
-// opens the Skins tab once the ribbon has loaded, so a capture shows it with no click.
+// OFFICE_SKINS_PREFS=<letters or digits> keeps its picks in choices-<name>-<SID>.ini, apart from
+// the real ones, and moves Software\office-skins-<name> in place of the old key; OFFICE_SKINS_LOG=1 writes
+// %LOCALAPPDATA%\office-skins\debug.log; OFFICE_SKINS_TAB=1 opens the Skins tab once the ribbon has
+// loaded, so a capture shows it with no click; OFFICE_SKINS_NO_ADDINS_KEY=1 makes the app's Addins key look
+// missing, as for a user with no other add-ins.
 static void ReadEnvironment() {
 #ifdef OFFICE_SKINS_TESTING
     static bool read = false;
@@ -1151,9 +1170,10 @@ static void ReadEnvironment() {
     bool plain = !s.empty() && s.size() <= 16 && std::all_of(s.begin(), s.end(), [](wchar_t c) {
         return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9');
     });
-    g_prefsPath = plain ? L"Software\\office-skins-" + s : L"Software\\office-skins";
+    if (plain) g_testPrefs = s, g_oldPrefsPath = L"Software\\office-skins-" + s;
     g_debugLog = EnvString(L"OFFICE_SKINS_LOG") == L"1";
     g_envTab = EnvString(L"OFFICE_SKINS_TAB") == L"1";
+    g_envNoAddinsKey = EnvString(L"OFFICE_SKINS_NO_ADDINS_KEY") == L"1";
 #endif
 }
 
@@ -1186,29 +1206,34 @@ static void DebugLog(const wchar_t* fmt, ...) {
 #endif
 }
 
-static std::wstring RegStr(const std::wstring& path, const wchar_t* name) {
-    wchar_t buf[MAX_PATH];
-    DWORD size = sizeof(buf);
-    if (RegGetValueW(HKEY_CURRENT_USER, path.c_str(), name, RRF_RT_REG_SZ, nullptr, buf, &size) != ERROR_SUCCESS) return {};
-    return buf;
-}
 static DWORD RegDword(const std::wstring& path, const wchar_t* name, DWORD def) {
     DWORD v, size = sizeof(v);
     return RegGetValueW(HKEY_CURRENT_USER, path.c_str(), name, RRF_RT_REG_DWORD, nullptr, &v, &size) == ERROR_SUCCESS ? v : def;
 }
-static bool SetRegString(const std::wstring& path, const wchar_t* name, const std::wstring& value) {
-    HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr)) return false;
-    LSTATUS s = RegSetValueExW(k, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()), DWORD((value.size() + 1) * sizeof(wchar_t)));
-    RegCloseKey(k);
-    return s == ERROR_SUCCESS;
+
+// The kernel's name of an open key, such as \REGISTRY\USER\<SID>\Software, or empty when it cannot be read.
+using NtQueryKey_t = LONG(NTAPI*)(HANDLE, int, void*, ULONG, ULONG*);
+static std::wstring KeyPath(HKEY k) {
+    static const auto query = reinterpret_cast<NtQueryKey_t>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryKey"));
+    alignas(8) BYTE buf[1024];
+    ULONG len = 0;
+    if (!query || query(k, 3 /* KeyNameInformation */, buf, sizeof(buf), &len) < 0) return {};
+    ULONG n = *reinterpret_cast<const ULONG*>(buf);
+    return n <= sizeof(buf) - 4 ? std::wstring(reinterpret_cast<const wchar_t*>(buf + 4), n / 2) : std::wstring();
 }
-static bool SetRegDword(const std::wstring& path, const wchar_t* name, DWORD value) {
+
+// The user's root key and SID, read once at start: the SID names the user's choices file, and the root is
+// how the add-in hooks recognize this user's keys.
+static void ReadUserRoot() {
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr)) return false;
-    LSTATUS s = RegSetValueExW(k, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof(value));
-    RegCloseKey(k);
-    return s == ERROR_SUCCESS;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        std::wstring path = KeyPath(k);
+        RegCloseKey(k);
+        if (path.size() > 9 && _wcsicmp(path.c_str() + path.size() - 9, L"\\Software") == 0) g_userRoot = path.substr(0, path.size() - 9);
+    }
+    size_t slash = g_userRoot.rfind(L'\\');
+    std::wstring sid = slash == std::wstring::npos ? std::wstring(L"user") : g_userRoot.substr(slash + 1);
+    g_prefsFile = StorageFile(L"choices-" + (g_testPrefs.empty() ? std::wstring() : g_testPrefs + L"-") + sid + L".ini");
 }
 
 static const wchar_t* AppKeyName(uint8_t app = g_app) {
@@ -1216,11 +1241,49 @@ static const wchar_t* AppKeyName(uint8_t app = g_app) {
 }
 static std::wstring AppPref(const wchar_t* suffix) { return std::wstring(AppKeyName() ? AppKeyName() : L"Other") + suffix; }
 
-static std::wstring PrefStr(const std::wstring& name) { return RegStr(g_prefsPath, name.c_str()); }
-static DWORD PrefDword(const std::wstring& name, DWORD def) { return RegDword(g_prefsPath, name.c_str(), def); }
-static void SetPrefStr(const std::wstring& name, const std::wstring& v) { SetRegString(g_prefsPath, name.c_str(), v); }
-static void SetPrefDword(const std::wstring& name, DWORD v) { SetRegDword(g_prefsPath, name.c_str(), v); }
-static void DeletePref(const wchar_t* name) { RegDeleteKeyValueW(HKEY_CURRENT_USER, g_prefsPath.c_str(), name); }
+static std::wstring PrefStr(const std::wstring& name) {
+    wchar_t buf[64] = {};
+    if (!g_prefsFile.empty()) GetPrivateProfileStringW(L"Choices", name.c_str(), L"", buf, 64, g_prefsFile.c_str());
+    return buf;
+}
+static DWORD PrefDword(const std::wstring& name, DWORD def) {
+    std::wstring s = PrefStr(name);
+    wchar_t* end;
+    DWORD v = wcstoul(s.c_str(), &end, 10);
+    return s.empty() || *end ? def : v;
+}
+static bool WritePref(const std::wstring& name, const wchar_t* v) {  // v null removes it
+    return !g_prefsFile.empty() && WritePrivateProfileStringW(L"Choices", name.c_str(), v, g_prefsFile.c_str());
+}
+static bool SetPrefStr(const std::wstring& name, const std::wstring& v) { return WritePref(name, v.c_str()); }
+static bool SetPrefDword(const std::wstring& name, DWORD v) { return WritePref(name, std::to_wstring(v).c_str()); }
+static void DeletePref(const std::wstring& name) { WritePref(name, nullptr); }
+
+// 1.0.0 and 1.0.1 kept the choices in HKCU\Software\office-skins. They move into the choices file once,
+// and the key goes.
+static void MoveOldChoices() {
+    HKEY k;
+    if (g_prefsFile.empty() || RegOpenKeyExW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str(), 0, KEY_READ, &k) != ERROR_SUCCESS) return;
+    bool saved = true;
+    for (DWORD i = 0;; i++) {
+        wchar_t name[64];
+        alignas(8) BYTE data[256];
+        DWORD chars = 64, type = 0, size = sizeof(data) - 2;
+        LSTATUS r = RegEnumValueW(k, i, name, &chars, nullptr, &type, data, &size);
+        if (r == ERROR_MORE_DATA) continue;  // too long to be a choice
+        if (r != ERROR_SUCCESS) {            // the end, or the key went (another app moved it)
+            saved &= r == ERROR_NO_MORE_ITEMS;
+            break;
+        }
+        if (type == REG_DWORD && size == sizeof(DWORD)) saved &= SetPrefDword(name, *reinterpret_cast<const DWORD*>(data));
+        if (type == REG_SZ)
+            saved &= SetPrefStr(name, std::wstring(reinterpret_cast<const wchar_t*>(data), wcsnlen(reinterpret_cast<const wchar_t*>(data), size / 2)));
+    }
+    RegCloseKey(k);
+    if (!saved) return;  // the key stays for the next start
+    RegDeleteTreeW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str());
+    DebugLog(L"moved the choices from HKCU\\%s into %s", g_oldPrefsPath.c_str(), g_prefsFile.c_str());
+}
 
 static bool WindowsIsLight() {
     return RegDword(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 1) != 0;
@@ -1640,13 +1703,23 @@ static void OpenLink(const std::wstring& url) {
     DebugLog(L"OpenLink %s: %d", url.c_str(), r);
 }
 
-// ==== Ribbon add-in
-// Office takes new ribbon controls only from an add-in, so the mod is one: at start it registers
-// itself for the current user as the COM add-in OfficeSkins.Ribbon, its class served by this DLL, and
-// Office loads the same, already loaded copy and asks it for the Skins tab.
+// ==== Serving the add-in without registering it
+// Office takes new ribbon controls only from a COM add-in, so the mod is one, served from this copy.
+// Office finds COM add-ins in the registry: it lists HKCU\Software\Microsoft\Office\<App>\Addins, reads
+// the entry's LoadBehavior, FriendlyName and Description, looks up the ProgID's CLSID and the class key,
+// then calls CoCreateInstance (seen with a logging build in PowerPoint 16.0.20625, 2026-12-14). Hooks on
+// those registry calls answer for OfficeSkins.Ribbon as if it were registered, and the CoCreateInstance
+// hooks hand out the add-in from this copy. Nothing is written, so nothing stays behind after a crash, and
+// Office never loads the DLL by itself.
+// A made-up key is a real handle to HKCU\Software, remembered with what it stands for, so RegCloseKey and
+// calls not answered here still work. Office's writes to it (LoadBehavior, when the add-in is unticked in
+// the COM Add-ins list) are dropped; the tab's own state is kept in the choices (<App>TabOff).
 static const CLSID kAddinClsid = {0x02638278, 0xBC51, 0x4F83, {0xBE, 0x76, 0xA6, 0xF4, 0x76, 0x6C, 0x05, 0x46}};
 static const wchar_t kAddinClsidText[] = L"{02638278-BC51-4F83-BE76-A6F4766C0546}";
+static const wchar_t kAddinInprocPath[] = L"{02638278-BC51-4F83-BE76-A6F4766C0546}\\InprocServer32";
+static const wchar_t kAddinClassProgIdPath[] = L"{02638278-BC51-4F83-BE76-A6F4766C0546}\\ProgID";
 static const wchar_t kAddinProgId[] = L"OfficeSkins.Ribbon";
+static const wchar_t kAddinProgIdClsidPath[] = L"OfficeSkins.Ribbon\\CLSID";
 static const IID kIID_IDTExtensibility2 = {0xB65AD801, 0xABAF, 0x11D0, {0xBB, 0x8B, 0x00, 0xA0, 0xC9, 0x0F, 0x27, 0x44}};
 static const IID kIID_IRibbonExtensibility = {0x000C0396, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 // Spelled out here: the system's IID_* constants live in libuuid, which the mod does not link.
@@ -1667,95 +1740,397 @@ static std::wstring SelfPath() {
     DWORD n = GetModuleFileNameW(SelfModule(), dll, MAX_PATH);
     return n && n < MAX_PATH ? std::wstring(dll, n) : std::wstring();
 }
-static std::wstring ClassKey() { return std::wstring(L"Software\\Classes\\CLSID\\") + kAddinClsidText; }
-static std::wstring AddinKey(const wchar_t* app) { return std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\Addins\\" + kAddinProgId; }
 
-// One app can start while another closes. The lock keeps one from writing its entry while the other takes
-// the class away, which would leave the entry pointing at nothing. Waits at most 2 s, and not at all under
-// the loader lock, which the holder could be waiting for in this same process.
-struct RegistrationLock {
-    HANDLE m = CreateMutexW(nullptr, FALSE, L"Local\\office-skins-addin-registration");
-    bool held = false;
-    RegistrationLock() {
-        if (!m) return;
-        DWORD r = WaitForSingleObject(m, LoaderLockHeld() ? 0 : 2000);
-        held = r == WAIT_OBJECT_0 || r == WAIT_ABANDONED;
-    }
-    ~RegistrationLock() {
-        if (held) ReleaseMutex(m);
-        if (m) CloseHandle(m);
-    }
-    RegistrationLock(const RegistrationLock&) = delete;
-    RegistrationLock& operator=(const RegistrationLock&) = delete;
+// 1.0.0 and 1.0.1 registered the add-in in HKCU while an app ran. An entry left by a crash would have
+// Office load a copy that may be gone, so it is removed at start, before the hooks are in place.
+static void RemoveOldRegistration() {
+    for (const wchar_t* app : kOfficeApps)
+        RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\Addins\\" + kAddinProgId).c_str());
+    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + kAddinProgId).c_str());
+    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\CLSID\\") + kAddinClsidText).c_str());
+}
+
+enum class Key : uint8_t {
+    None,
+    RealAddins,   // a real handle to this app's Addins key, listed with the entry added
+    Addins,       // made up: this app's Addins key, for a user who has none
+    Entry,        // made up: Addins\OfficeSkins.Ribbon
+    ProgId,       // made up: Classes\OfficeSkins.Ribbon
+    ProgIdClsid,  // made up: Classes\OfficeSkins.Ribbon\CLSID
+    Class,        // made up: Classes\CLSID\{02638278-...}
+    Inproc,       // made up: Classes\CLSID\{02638278-...}\InprocServer32
+    ClassProgId   // made up: Classes\CLSID\{02638278-...}\ProgID
+};
+static bool MadeUp(Key k) { return k > Key::RealAddins; }
+
+static std::wstring g_addinsPath;  // \REGISTRY\USER\<SID>\Software\Microsoft\Office\<App>\Addins, set at start
+static std::wstring g_madeUpPath;  // the key behind a made-up handle, \REGISTRY\USER\<SID>\Software
+static SRWLOCK g_keysLock = SRWLOCK_INIT;
+static std::vector<std::pair<HKEY, Key>> g_keys;  // handles the hooks answer for, under g_keysLock
+static std::atomic<int> g_keyCount{0};            // g_keys.size(), read without the lock
+static thread_local bool t_ownCall = false;       // set while a hook runs: its own registry calls pass through
+struct OwnCall {
+    bool was = t_ownCall;
+    OwnCall() { t_ownCall = true; }
+    ~OwnCall() { t_ownCall = was; }
+    OwnCall(const OwnCall&) = delete;
+    OwnCall& operator=(const OwnCall&) = delete;
 };
 
-// Written at every start, before Office reads its add-in list, so the entry also heals itself after
-// Office marks the add-in unloaded once. One turned off in an app's COM Add-ins list stays off there
-// (<App>TabOff).
-static void RegisterAddin() {
-    std::wstring dll = SelfPath();
-    if (!AppKeyName() || dll.empty()) return;
-    RegistrationLock lock;  // written even without it: a missing tab is worse
-    std::wstring cls = ClassKey(), addin = AddinKey(AppKeyName());
-    bool ok = SetRegString(cls, nullptr, L"Skins for Office ribbon") && SetRegString(cls + L"\\InprocServer32", nullptr, dll) &&
-              SetRegString(cls + L"\\InprocServer32", L"ThreadingModel", L"Apartment") && SetRegString(cls + L"\\ProgID", nullptr, kAddinProgId) &&
-              SetRegString(std::wstring(L"Software\\Classes\\") + kAddinProgId + L"\\CLSID", nullptr, kAddinClsidText) &&
-              SetRegString(addin, L"FriendlyName", L"Skins for Office") &&
-              SetRegString(addin, L"Description", L"The Skins tab of the Skins for Office Windhawk mod") && SetRegDword(addin, L"LoadBehavior", PrefDword(AppPref(L"TabOff"), 0) ? 2 : 3);
-    if (!ok) Wh_Log(L"could not register the Skins tab add-in");
-    DebugLog(L"add-in %s for %s, module %p", ok ? L"registered" : L"NOT registered", AppKeyName(), SelfModule());
-}
+using RegOpenKeyExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, DWORD, REGSAM, PHKEY);
+using RegCreateKeyExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, DWORD, LPWSTR, DWORD, REGSAM, const LPSECURITY_ATTRIBUTES, PHKEY, LPDWORD);
+using RegCloseKey_t = LSTATUS(WINAPI*)(HKEY);
+using RegEnumKeyExW_t = LSTATUS(WINAPI*)(HKEY, DWORD, LPWSTR, LPDWORD, LPDWORD, LPWSTR, LPDWORD, PFILETIME);
+using RegQueryInfoKeyW_t = LSTATUS(WINAPI*)(HKEY, LPWSTR, LPDWORD, LPDWORD, LPDWORD, LPDWORD, LPDWORD, LPDWORD, LPDWORD, LPDWORD, LPDWORD, PFILETIME);
+using RegQueryValueExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+using RegGetValueW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, LPCWSTR, DWORD, LPDWORD, PVOID, LPDWORD);
+using RegEnumValueW_t = LSTATUS(WINAPI*)(HKEY, DWORD, LPWSTR, LPDWORD, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
+using RegSetValueExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, DWORD, DWORD, const BYTE*, DWORD);
+using RegDeleteValueW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR);
+static RegOpenKeyExW_t g_origRegOpenKeyExW;
+static RegCreateKeyExW_t g_origRegCreateKeyExW;
+static RegCloseKey_t g_origRegCloseKey;
+static RegEnumKeyExW_t g_origRegEnumKeyExW;
+static RegQueryInfoKeyW_t g_origRegQueryInfoKeyW;
+static RegQueryValueExW_t g_origRegQueryValueExW;
+static RegGetValueW_t g_origRegGetValueW;
+static RegEnumValueW_t g_origRegEnumValueW;
+static RegSetValueExW_t g_origRegSetValueExW;
+static RegDeleteValueW_t g_origRegDeleteValueW;
 
-// Taken away when the mod is turned off, but only while the class still names this copy: after an
-// update the new copy may have registered itself already.
-static void UnregisterAddin() {
-    std::wstring dll = SelfPath();
-    if (dll.empty()) return;
-    RegistrationLock lock;
-    if (_wcsicmp(RegStr(ClassKey() + L"\\InprocServer32", nullptr).c_str(), dll.c_str()) != 0) return;
-    for (const wchar_t* app : kOfficeApps) RegDeleteTreeW(HKEY_CURRENT_USER, AddinKey(app).c_str());
-    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + kAddinProgId).c_str());
-    RegDeleteTreeW(HKEY_CURRENT_USER, ClassKey().c_str());
-}
-
-// True while another process of the same app runs: it shares this app's add-in entry (Excel can run
-// several). When that cannot be told, the entry stays.
-static bool OtherCopyOfAppRuns() {
-    wchar_t path[MAX_PATH];
-    DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
-    if (!n || n >= MAX_PATH) return true;
-    const wchar_t* exe = wcsrchr(path, L'\\');
-    exe = exe ? exe + 1 : path;
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return true;
-    PROCESSENTRY32W pe{};
-    pe.dwSize = sizeof(pe);
-    bool other = false;
-    for (BOOL ok = Process32FirstW(snap, &pe); ok && !other; ok = Process32NextW(snap, &pe))
-        other = pe.th32ProcessID != GetCurrentProcessId() && _wcsicmp(pe.szExeFile, exe) == 0;
-    CloseHandle(snap);
-    return other;
-}
-
-// At a normal exit this app's entry goes, and the class with the last app's entry: Office reads them only
-// at start, and a running copy of the mod writes them again before that. So nothing is left pointing at a
-// copy that is removed while Office is closed. The entry stays while another copy of the app runs, and
-// when the lock cannot be had.
-static void ForgetAddinForApp(const wchar_t* app) {
-    std::wstring dll = SelfPath();
-    if (!app || dll.empty() || OtherCopyOfAppRuns()) return;  // the process list is read before the lock is taken
-    RegistrationLock lock;
-    if (!lock.held || _wcsicmp(RegStr(ClassKey() + L"\\InprocServer32", nullptr).c_str(), dll.c_str()) != 0) return;
-    RegDeleteTreeW(HKEY_CURRENT_USER, AddinKey(app).c_str());
-    for (const wchar_t* other : kOfficeApps) {
-        HKEY k;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, AddinKey(other).c_str(), 0, KEY_READ, &k) == ERROR_SUCCESS) {
-            RegCloseKey(k);
-            return;  // another app still has its entry
-        }
+static void Remember(HKEY h, Key k) {
+    AcquireSRWLockExclusive(&g_keysLock);
+    try {
+        g_keys.emplace_back(h, k);
+    } catch (...) {
     }
-    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + kAddinProgId).c_str());
-    RegDeleteTreeW(HKEY_CURRENT_USER, ClassKey().c_str());
+    g_keyCount.store(int(g_keys.size()), std::memory_order_release);
+    ReleaseSRWLockExclusive(&g_keysLock);
+}
+static void Forget(HKEY h) {
+    AcquireSRWLockExclusive(&g_keysLock);
+    std::erase_if(g_keys, [h](const std::pair<HKEY, Key>& e) { return e.first == h; });
+    g_keyCount.store(int(g_keys.size()), std::memory_order_release);
+    ReleaseSRWLockExclusive(&g_keysLock);
+}
+static Key Find(HKEY h) {
+    if (!g_keyCount.load(std::memory_order_acquire)) return Key::None;
+    Key k = Key::None;
+    AcquireSRWLockShared(&g_keysLock);
+    for (auto& [handle, kind] : g_keys)
+        if (handle == h) k = kind;
+    ReleaseSRWLockShared(&g_keysLock);
+    return k;
+}
+// A handle the system just gave out for a real open: one remembered under the same value was closed some
+// other way than RegCloseKey, so it is forgotten.
+static void ForgetReused(HKEY h) {
+    if (Find(h) != Key::None) Forget(h);
+}
+// What a handle stands for. A handle closed some other way than RegCloseKey can come back for another key,
+// so a remembered one must still name the key it was opened for.
+static Key KindOf(HKEY h) {
+    Key k = Find(h);
+    if (k != Key::None && _wcsicmp(KeyPath(h).c_str(), (k == Key::RealAddins ? g_addinsPath : g_madeUpPath).c_str()) != 0) {
+        Forget(h);
+        k = Key::None;
+    }
+    return k;
+}
+
+static bool EqualsI(const std::wstring& a, const std::wstring& b) { return a.size() == b.size() && _wcsicmp(a.c_str(), b.c_str()) == 0; }
+// True when the first n characters of s end with tail as whole key names ("tail" or "...\tail").
+static bool EndsWithKey(const wchar_t* s, size_t n, const wchar_t* tail) {
+    size_t t = wcslen(tail);
+    return n >= t && _wcsnicmp(s + n - t, tail, t) == 0 && (n == t || s[n - t - 1] == L'\\');
+}
+static std::wstring BaseOf(HKEY k) {
+    if (k == HKEY_CURRENT_USER) return g_userRoot;
+    if (k == HKEY_LOCAL_MACHINE) return L"\\REGISTRY\\MACHINE";
+    if (k == HKEY_CLASSES_ROOT) return L"\\REGISTRY\\MACHINE\\SOFTWARE\\Classes";
+    return KeyPath(k);
+}
+
+static Key ChildOf(Key parent, const wchar_t* sub, size_t n) {
+    if (!n) return MadeUp(parent) ? parent : Key::None;
+    auto is = [&](const wchar_t* name) { return wcslen(name) == n && _wcsnicmp(sub, name, n) == 0; };
+    switch (parent) {
+        case Key::RealAddins:
+        case Key::Addins:
+            return is(kAddinProgId) ? Key::Entry : Key::None;
+        case Key::ProgId:
+            return is(L"CLSID") ? Key::ProgIdClsid : Key::None;
+        case Key::Class:
+            return is(L"InprocServer32") ? Key::Inproc : is(L"ProgID") ? Key::ClassProgId : Key::None;
+        default:
+            return Key::None;
+    }
+}
+
+// What opening sub under parent stands for, decided before the real call. *addins is set when it names
+// this app's Addins key, which is remembered when it opens and made up when it is missing.
+static Key Wanted(HKEY parent, Key parentKind, LPCWSTR sub, bool* addins) {
+    *addins = false;
+    const wchar_t* s = sub ? sub : L"";
+    size_t n = wcslen(s);
+    while (n && s[n - 1] == L'\\') n--;
+    if (parentKind != Key::None) {
+        if (parentKind == Key::RealAddins && !n) *addins = true;
+        return ChildOf(parentKind, s, n);
+    }
+    if (EndsWithKey(s, n, kAddinProgIdClsidPath)) return Key::ProgIdClsid;
+    if (EndsWithKey(s, n, kAddinClsidText)) return Key::Class;
+    if (EndsWithKey(s, n, kAddinInprocPath)) return Key::Inproc;
+    if (EndsWithKey(s, n, kAddinClassProgIdPath)) return Key::ClassProgId;
+    bool progId = EndsWithKey(s, n, kAddinProgId), addinsKey = EndsWithKey(s, n, L"Addins");
+    if (!progId && !addinsKey) return Key::None;
+    std::wstring full = BaseOf(parent);
+    if (full.empty()) return Key::None;
+    if (n) full += L"\\" + std::wstring(s, n);
+    if (addinsKey) {
+        *addins = EqualsI(full, g_addinsPath);
+        return Key::None;
+    }
+    if (EqualsI(full, g_addinsPath + L"\\" + kAddinProgId)) return Key::Entry;
+    // Classes\OfficeSkins.Ribbon: HKCR, a user's ...\<SID>_Classes or a Software\Classes key.
+    size_t dir = full.size() - wcslen(kAddinProgId) - 1;
+    return dir >= 7 && _wcsnicmp(full.c_str() + dir - 7, L"Classes", 7) == 0 ? Key::ProgId : Key::None;
+}
+
+struct MadeUpValue {
+    const wchar_t* name;
+    DWORD type;
+    std::wstring text;
+    DWORD number;
+};
+static std::vector<MadeUpValue> ValuesOf(Key k) {
+    switch (k) {
+        case Key::Entry:
+            return {{L"LoadBehavior", REG_DWORD, {}, PrefDword(AppPref(L"TabOff"), 0) ? 2u : 3u},
+                    {L"FriendlyName", REG_SZ, L"Skins for Office", 0},
+                    {L"Description", REG_SZ, L"The Skins tab of the Skins for Office Windhawk mod", 0}};
+        case Key::ProgId:
+        case Key::Class:
+            return {{L"", REG_SZ, L"Skins for Office ribbon", 0}};
+        case Key::ProgIdClsid:
+            return {{L"", REG_SZ, kAddinClsidText, 0}};
+        case Key::Inproc:
+            return {{L"", REG_SZ, SelfPath(), 0}, {L"ThreadingModel", REG_SZ, L"Apartment", 0}};
+        case Key::ClassProgId:
+            return {{L"", REG_SZ, kAddinProgId, 0}};
+        default:
+            return {};
+    }
+}
+static std::vector<const wchar_t*> SubkeysOf(Key k) {
+    switch (k) {
+        case Key::Addins:
+            return {kAddinProgId};
+        case Key::ProgId:
+            return {L"CLSID"};
+        case Key::Class:
+            return {L"InprocServer32", L"ProgID"};
+        default:
+            return {};
+    }
+}
+
+static LSTATUS MakeUp(Key k, PHKEY out) {
+    HKEY h;
+    LSTATUS r = g_origRegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0, KEY_READ, &h);
+    if (r != ERROR_SUCCESS) return r;
+    Remember(h, k);
+    *out = h;
+    return ERROR_SUCCESS;
+}
+// Copies a made-up value as RegQueryValueExW does, or, for RegGetValueW (get), with its type filter.
+static LSTATUS ReadMadeUp(Key k, LPCWSTR name, bool get, DWORD flags, LPDWORD type, void* data, LPDWORD size) {
+    for (auto& v : ValuesOf(k)) {
+        if (_wcsicmp(v.name, name ? name : L"") != 0) continue;
+        if (get && !(flags & (v.type == REG_DWORD ? RRF_RT_REG_DWORD : RRF_RT_REG_SZ))) return ERROR_UNSUPPORTED_TYPE;
+        const void* src = v.type == REG_DWORD ? static_cast<const void*>(&v.number) : static_cast<const void*>(v.text.c_str());
+        DWORD n = v.type == REG_DWORD ? DWORD(sizeof(DWORD)) : DWORD((v.text.size() + 1) * sizeof(wchar_t));
+        if (type) *type = v.type;
+        if (!data) {
+            if (size) *size = n;
+            return ERROR_SUCCESS;
+        }
+        if (!size) return ERROR_INVALID_PARAMETER;
+        if (*size < n) {
+            *size = n;
+            return ERROR_MORE_DATA;
+        }
+        memcpy(data, src, n);
+        *size = n;
+        return ERROR_SUCCESS;
+    }
+    return ERROR_FILE_NOT_FOUND;
+}
+static LSTATUS PutName(const wchar_t* s, LPWSTR name, LPDWORD chars, LPWSTR cls, LPDWORD clsChars, PFILETIME time) {
+    DWORD n = DWORD(wcslen(s));
+    if (!name || !chars) return ERROR_INVALID_PARAMETER;
+    if (*chars <= n) return ERROR_MORE_DATA;
+    memcpy(name, s, (n + 1) * sizeof(wchar_t));
+    *chars = n;
+    if (cls && clsChars && *clsChars) cls[0] = 0;
+    if (clsChars) *clsChars = 0;
+    if (time) GetSystemTimeAsFileTime(time);
+    return ERROR_SUCCESS;
+}
+// True when this app's real Addins key already holds the entry (left by an older copy): then it is not
+// added a second time.
+static bool HasRealEntry(HKEY addins) {
+    HKEY k;
+    if (g_origRegOpenKeyExW(addins, kAddinProgId, 0, KEY_READ, &k) != ERROR_SUCCESS) return false;
+    g_origRegCloseKey(k);
+    return true;
+}
+
+// Opens or makes up a key; real() makes the real call.
+template <class Real>
+static LSTATUS OpenKeyFor(HKEY parent, LPCWSTR sub, PHKEY out, Real real) {
+    Key pk = KindOf(parent);
+    bool addins;
+    Key want = Wanted(parent, pk, sub, &addins);
+    if (MadeUp(pk)) return want == Key::None ? ERROR_FILE_NOT_FOUND : MakeUp(want, out);
+    LSTATUS r = real();
+    if (r == ERROR_SUCCESS) ForgetReused(*out);
+    if (addins) {
+#ifdef OFFICE_SKINS_TESTING
+        if (r == ERROR_SUCCESS && g_envNoAddinsKey) g_origRegCloseKey(*out), r = ERROR_FILE_NOT_FOUND;
+#endif
+        if (r == ERROR_SUCCESS) Remember(*out, Key::RealAddins);
+        if (r == ERROR_FILE_NOT_FOUND) r = MakeUp(Key::Addins, out);
+        return r;
+    }
+    return want != Key::None && r == ERROR_FILE_NOT_FOUND ? MakeUp(want, out) : r;
+}
+
+static LSTATUS WINAPI HookRegOpenKeyExW(HKEY parent, LPCWSTR sub, DWORD options, REGSAM sam, PHKEY out) {
+    if (t_ownCall || !out) return g_origRegOpenKeyExW(parent, sub, options, sam, out);
+    OwnCall own;
+    return OpenKeyFor(parent, sub, out, [&] { return g_origRegOpenKeyExW(parent, sub, options, sam, out); });
+}
+// A create of the entry or the class keys opens them as made up instead of writing them.
+static LSTATUS WINAPI HookRegCreateKeyExW(HKEY parent, LPCWSTR sub, DWORD reserved, LPWSTR cls, DWORD options, REGSAM sam,
+                                          const LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disposition) {
+    auto real = [&] { return g_origRegCreateKeyExW(parent, sub, reserved, cls, options, sam, sa, out, disposition); };
+    if (t_ownCall || !out) return real();
+    OwnCall own;
+    Key pk = KindOf(parent);
+    bool addins;
+    Key want = Wanted(parent, pk, sub, &addins);
+    if (MadeUp(pk)) {
+        if (want == Key::None) return ERROR_ACCESS_DENIED;
+    } else if (want == Key::None) {
+        LSTATUS r = real();
+        if (r == ERROR_SUCCESS) ForgetReused(*out);
+        if (r == ERROR_SUCCESS && addins) Remember(*out, Key::RealAddins);
+        return r;
+    }
+    LSTATUS r = OpenKeyFor(parent, sub, out, [&] { return g_origRegOpenKeyExW(parent, sub, 0, sam, out); });
+    if (r == ERROR_SUCCESS && disposition) *disposition = REG_OPENED_EXISTING_KEY;
+    return r;
+}
+static LSTATUS WINAPI HookRegCloseKey(HKEY h) {
+    if (Find(h) != Key::None) Forget(h);
+    return g_origRegCloseKey(h);
+}
+static LSTATUS WINAPI HookRegEnumKeyExW(HKEY h, DWORD i, LPWSTR name, LPDWORD chars, LPDWORD reserved, LPWSTR cls, LPDWORD clsChars, PFILETIME time) {
+    Key k = t_ownCall ? Key::None : KindOf(h);
+    if (k == Key::None) return g_origRegEnumKeyExW(h, i, name, chars, reserved, cls, clsChars, time);
+    OwnCall own;
+    if (MadeUp(k)) {
+        auto subkeys = SubkeysOf(k);
+        return i < subkeys.size() ? PutName(subkeys[i], name, chars, cls, clsChars, time) : ERROR_NO_MORE_ITEMS;
+    }
+    LSTATUS r = g_origRegEnumKeyExW(h, i, name, chars, reserved, cls, clsChars, time);
+    DWORD count = 0;
+    if (r != ERROR_NO_MORE_ITEMS || HasRealEntry(h) ||
+        g_origRegQueryInfoKeyW(h, nullptr, nullptr, nullptr, &count, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS ||
+        i != count)
+        return r;
+    return PutName(kAddinProgId, name, chars, cls, clsChars, time);  // the entry comes after the real ones
+}
+static LSTATUS WINAPI HookRegQueryInfoKeyW(HKEY h, LPWSTR cls, LPDWORD clsChars, LPDWORD reserved, LPDWORD subkeys, LPDWORD maxSubkey,
+                                           LPDWORD maxClass, LPDWORD values, LPDWORD maxValueName, LPDWORD maxValue, LPDWORD security, PFILETIME time) {
+    auto real = [&] { return g_origRegQueryInfoKeyW(h, cls, clsChars, reserved, subkeys, maxSubkey, maxClass, values, maxValueName, maxValue, security, time); };
+    Key k = t_ownCall ? Key::None : KindOf(h);
+    if (k == Key::None) return real();
+    OwnCall own;
+    DWORD progIdChars = DWORD(wcslen(kAddinProgId));
+    if (k == Key::RealAddins) {
+        LSTATUS r = real();
+        if (r == ERROR_SUCCESS && !HasRealEntry(h)) {
+            if (subkeys) ++*subkeys;
+            if (maxSubkey) *maxSubkey = std::max(*maxSubkey, progIdChars);
+        }
+        return r;
+    }
+    auto names = SubkeysOf(k);
+    auto vals = ValuesOf(k);
+    if (cls && clsChars && *clsChars) cls[0] = 0;
+    if (clsChars) *clsChars = 0;
+    if (subkeys) *subkeys = DWORD(names.size());
+    if (maxSubkey) {
+        *maxSubkey = 0;
+        for (const wchar_t* n : names) *maxSubkey = std::max(*maxSubkey, DWORD(wcslen(n)));
+    }
+    if (maxClass) *maxClass = 0;
+    if (values) *values = DWORD(vals.size());
+    if (maxValueName) *maxValueName = 0;
+    if (maxValue) *maxValue = 0;
+    for (auto& v : vals) {
+        if (maxValueName) *maxValueName = std::max(*maxValueName, DWORD(wcslen(v.name)));
+        if (maxValue) *maxValue = std::max(*maxValue, v.type == REG_DWORD ? DWORD(sizeof(DWORD)) : DWORD((v.text.size() + 1) * sizeof(wchar_t)));
+    }
+    if (security) *security = 0;
+    if (time) GetSystemTimeAsFileTime(time);
+    return ERROR_SUCCESS;
+}
+static LSTATUS WINAPI HookRegQueryValueExW(HKEY h, LPCWSTR name, LPDWORD reserved, LPDWORD type, LPBYTE data, LPDWORD size) {
+    Key k = t_ownCall ? Key::None : KindOf(h);
+    if (!MadeUp(k)) return g_origRegQueryValueExW(h, name, reserved, type, data, size);
+    OwnCall own;
+    return ReadMadeUp(k, name, false, 0, type, data, size);
+}
+static LSTATUS WINAPI HookRegGetValueW(HKEY h, LPCWSTR sub, LPCWSTR name, DWORD flags, LPDWORD type, PVOID data, LPDWORD size) {
+    auto real = [&] { return g_origRegGetValueW(h, sub, name, flags, type, data, size); };
+    if (t_ownCall) return real();
+    OwnCall own;
+    Key pk = KindOf(h);
+    if (!sub || !*sub) return MadeUp(pk) ? ReadMadeUp(pk, name, true, flags, type, data, size) : real();
+    bool addins;
+    Key want = Wanted(h, pk, sub, &addins);
+    if (MadeUp(pk)) return want == Key::None ? ERROR_FILE_NOT_FOUND : ReadMadeUp(want, name, true, flags, type, data, size);
+    if (want == Key::None) return real();
+    HKEY k;
+    if (g_origRegOpenKeyExW(h, sub, 0, KEY_QUERY_VALUE, &k) == ERROR_SUCCESS) {  // a real key is read as it is
+        g_origRegCloseKey(k);
+        return real();
+    }
+    return ReadMadeUp(want, name, true, flags, type, data, size);
+}
+static LSTATUS WINAPI HookRegEnumValueW(HKEY h, DWORD i, LPWSTR name, LPDWORD chars, LPDWORD reserved, LPDWORD type, LPBYTE data, LPDWORD size) {
+    Key k = t_ownCall ? Key::None : KindOf(h);
+    if (!MadeUp(k)) return g_origRegEnumValueW(h, i, name, chars, reserved, type, data, size);
+    OwnCall own;
+    auto vals = ValuesOf(k);
+    if (i >= vals.size()) return ERROR_NO_MORE_ITEMS;
+    DWORD n = DWORD(wcslen(vals[i].name));
+    if (!name || !chars) return ERROR_INVALID_PARAMETER;
+    if (*chars <= n) return ERROR_MORE_DATA;
+    memcpy(name, vals[i].name, (n + 1) * sizeof(wchar_t));
+    *chars = n;
+    return ReadMadeUp(k, vals[i].name, false, 0, type, data, size);
+}
+static LSTATUS WINAPI HookRegSetValueExW(HKEY h, LPCWSTR name, DWORD reserved, DWORD type, const BYTE* data, DWORD size) {
+    if (!t_ownCall && MadeUp(KindOf(h))) return ERROR_SUCCESS;  // dropped
+    return g_origRegSetValueExW(h, name, reserved, type, data, size);
+}
+static LSTATUS WINAPI HookRegDeleteValueW(HKEY h, LPCWSTR name) {
+    if (!t_ownCall && MadeUp(KindOf(h))) return ERROR_SUCCESS;  // dropped
+    return g_origRegDeleteValueW(h, name);
 }
 
 static bool ProcessExiting() {
@@ -1774,30 +2149,70 @@ struct OsIDTExtensibility2 : IDispatch {
 struct OsIRibbonExtensibility : IDispatch {
     virtual HRESULT STDMETHODCALLTYPE GetCustomUI(BSTR id, BSTR* xml) = 0;
 };
-// UI thread state. The add-in, its message window and the ribbon all live on Office's UI thread; the
-// window handle is also read by the watcher thread and by Windhawk's calls.
+// UI thread state. The add-in, its window, the ribbon and Office's Application object all live on Office's
+// UI thread; the window handle is also read by Windhawk's calls.
 static IDispatch* g_ribbon = nullptr;  // what onLoad hands over, used only through IDispatch
+static IDispatch* g_host = nullptr;    // Office's Application object, from OnConnection
 static Prefs g_prefs;
-static std::atomic<HWND> g_wnd{nullptr};  // message-only window, made when Office connects the add-in
+static std::atomic<HWND> g_wnd{nullptr};      // hidden window, made when Office connects the add-in
+static bool g_selfDisconnect = false;         // the mod is turning the add-in off itself (see TakeTabAway)
+static std::atomic<int> g_live{0};            // add-in objects, and references to the class factory, Office holds
+
+// Calls a method or property by name: the mod uses Office's objects only through IDispatch.
+static HRESULT DispCall(IDispatch* obj, const wchar_t* name, WORD flags, VARIANT* args, UINT count, VARIANT* result) {
+    LPOLESTR n = const_cast<LPOLESTR>(name);
+    DISPID id;
+    HRESULT hr = obj->GetIDsOfNames(kIID_NULL, &n, 1, LOCALE_USER_DEFAULT, &id);
+    if (FAILED(hr)) return hr;
+    DISPID put = DISPID_PROPERTYPUT;
+    DISPPARAMS dp = {args, nullptr, count, 0};
+    if (flags & DISPATCH_PROPERTYPUT) dp.rgdispidNamedArgs = &put, dp.cNamedArgs = 1;
+    return obj->Invoke(id, kIID_NULL, LOCALE_USER_DEFAULT, flags, &dp, result, nullptr, nullptr);
+}
 
 // Calls one of the ribbon's methods by name: onLoad promises an IDispatch, and that is all the mod uses.
 static HRESULT RibbonCall(const wchar_t* method, const wchar_t* arg = nullptr) {
     if (!g_ribbon) return E_POINTER;
-    LPOLESTR name = const_cast<LPOLESTR>(method);
-    DISPID id;
-    HRESULT hr = g_ribbon->GetIDsOfNames(kIID_NULL, &name, 1, LOCALE_USER_DEFAULT, &id);
-    if (FAILED(hr)) return hr;
     VARIANT v;
     VariantInit(&v);
-    DISPPARAMS dp = {nullptr, nullptr, 0, 0};
-    if (arg) {
-        v.vt = VT_BSTR;
-        v.bstrVal = SysAllocString(arg);
-        dp = {&v, nullptr, 1, 0};
-    }
-    hr = g_ribbon->Invoke(id, kIID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &dp, nullptr, nullptr, nullptr);
+    if (arg) v.vt = VT_BSTR, v.bstrVal = SysAllocString(arg);
+    HRESULT hr = DispCall(g_ribbon, method, DISPATCH_METHOD, arg ? &v : nullptr, arg ? 1 : 0, nullptr);
     VariantClear(&v);
     return hr;
+}
+
+// Lets go of what Office handed over and closes the window. UI thread.
+static void DropUi(bool keepWindow = false) {
+    HWND w = keepWindow ? nullptr : g_wnd.load();
+    if (w) DestroyWindow(w);
+    if (g_ribbon) g_ribbon->Release(), g_ribbon = nullptr;
+    if (g_host) g_host->Release(), g_host = nullptr;
+    if (w) g_wnd = nullptr;  // last: the turn-off waits for it (Wh_ModBeforeUninit)
+}
+
+// Turns the add-in off through Office's own COM Add-ins list, as unticking it there does: Office takes the
+// tab away, calls OnDisconnection and lets go of the add-in. UI thread.
+static void TakeTabAway() {
+    IDispatch* host = g_host;
+    if (!host) return;
+    host->AddRef();
+    g_selfDisconnect = true;
+    HRESULT hr = E_FAIL;
+    VARIANT addins, index, item, off;
+    VariantInit(&addins);
+    VariantInit(&item);
+    index.vt = VT_BSTR;
+    index.bstrVal = SysAllocString(kAddinProgId);
+    off.vt = VT_BOOL;
+    off.boolVal = VARIANT_FALSE;
+    if (SUCCEEDED(DispCall(host, L"COMAddIns", DISPATCH_PROPERTYGET, nullptr, 0, &addins)) && addins.vt == VT_DISPATCH && addins.pdispVal &&
+        SUCCEEDED(DispCall(addins.pdispVal, L"Item", DISPATCH_METHOD | DISPATCH_PROPERTYGET, &index, 1, &item)) && item.vt == VT_DISPATCH && item.pdispVal)
+        hr = DispCall(item.pdispVal, L"Connect", DISPATCH_PROPERTYPUT, &off, 1, nullptr);
+    DebugLog(L"turned the add-in off: 0x%08x", unsigned(hr));
+    VariantClear(&item);
+    VariantClear(&index);
+    VariantClear(&addins);
+    host->Release();
 }
 static bool g_toldRestart = false;
 
@@ -1844,8 +2259,8 @@ static void Repaint(bool pickedHere) {
 }
 
 // Reads the choices again and shows them: a new look is painted, and the tab is refreshed so its
-// pictures and ticks match, but only when something changed (the watcher also wakes for unrelated
-// Windows settings).
+// pictures and ticks match, but only when something changed (Windows' settings broadcasts also wake it
+// for unrelated changes).
 static void ApplyPrefs(bool pickedHere, bool repaint = false) {
     Prefs was = g_prefs;
     g_prefs = ReadPrefs();
@@ -1864,78 +2279,23 @@ static void ApplyPrefs(bool pickedHere, bool repaint = false) {
              changed ? L", repainted" : L"", aeGroup ? L"" : L", AE group hidden");
 }
 
-// ==== Watching the choices
-// A thread waits on the choices key and on Windows' light/dark setting and tells the UI thread, which
-// waits 150 ms so the several values of one pick arrive as one change.
-enum : UINT { kMsgPrefs = WM_APP + 1, kMsgUnload, kMsgReload, kMsgPicked };
-static std::mutex g_watchMutex;
-static HANDLE g_watchThread = nullptr, g_watchStop = nullptr;
+// ==== Telling the other apps
+// Every app with the tab has a hidden window of this class, made when Office connects the add-in. After a
+// pick the app posts kMsgPrefs to the others' windows, and they read the choices again. The window is a
+// top-level one (never shown), so Windows' WM_SETTINGCHANGE broadcast also reaches it when the light or
+// dark mode changes. The UI thread waits 150 ms so the several values of one pick arrive as one change.
+enum : UINT { kMsgPrefs = WM_APP + 1, kMsgUnload, kMsgPicked, kMsgTestSet };
+static const wchar_t kWndClass[] = L"OfficeSkinsChoices";
+static const int g_unloadCookie = 0;  // its address marks kMsgUnload as the mod's own
+static std::atomic<bool> g_classRegistered{false};
 
-static DWORD WINAPI WatchThread(void* stop) {
-    HKEY keys[2] = {};
-    RegCreateKeyExW(HKEY_CURRENT_USER, g_prefsPath.c_str(), 0, nullptr, 0, KEY_NOTIFY, nullptr, &keys[0], nullptr);
-    RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0, KEY_NOTIFY, &keys[1]);
-    HANDLE ev[3] = {stop, CreateEventW(nullptr, FALSE, FALSE, nullptr), CreateEventW(nullptr, FALSE, FALSE, nullptr)};
-    // Arms the watch on keys[i]. The choices key can be deleted (how the docs clear the picks); then the key
-    // that takes its place is watched. False while the choices key cannot be watched: the loop tries again.
-    auto arm = [&](int i) -> bool {
-        if (!ev[i + 1]) return true;
-        if (keys[i] && RegNotifyChangeKeyValue(keys[i], FALSE, REG_NOTIFY_CHANGE_LAST_SET, ev[i + 1], TRUE) == ERROR_SUCCESS)
-            return true;
-        if (i != 0) return true;  // Windows' light/dark key has nothing to reopen
-        if (keys[0]) RegCloseKey(keys[0]);
-        keys[0] = nullptr;
-        HKEY k = nullptr;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, g_prefsPath.c_str(), 0, nullptr, 0, KEY_NOTIFY, nullptr, &k, nullptr) != ERROR_SUCCESS)
-            return false;
-        if (RegNotifyChangeKeyValue(k, FALSE, REG_NOTIFY_CHANGE_LAST_SET, ev[1], TRUE) != ERROR_SUCCESS) {
-            RegCloseKey(k);
-            return false;
-        }
-        keys[0] = k;
-        return true;
-    };
-    bool watching = arm(0);
-    arm(1);
-    for (;;) {
-        DWORD r = WaitForMultipleObjects(3, ev, FALSE, watching ? INFINITE : 2000);
-        if (r == WAIT_TIMEOUT) {
-            if ((watching = arm(0))) PostMessageW(g_wnd, kMsgPrefs, 0, 0);  // picks made while it was not watched
-            continue;
-        }
-        if (r != WAIT_OBJECT_0 + 1 && r != WAIT_OBJECT_0 + 2) break;
-        if (r == WAIT_OBJECT_0 + 1)
-            watching = arm(0);
-        else
-            arm(1);
-        PostMessageW(g_wnd, kMsgPrefs, 0, 0);
-    }
-    for (HKEY k : keys)
-        if (k) RegCloseKey(k);
-    for (int i = 1; i < 3; i++)
-        if (ev[i]) CloseHandle(ev[i]);
-    return 0;
+static void NotifyOtherApps() {
+    HWND own = g_wnd.load();
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, kWndClass, nullptr)) != nullptr;)
+        if (w != own) PostMessageW(w, kMsgPrefs, 0, 0);
 }
 
-static void StartWatcher() {
-    std::lock_guard<std::mutex> lock(g_watchMutex);
-    if (g_watchThread || !g_wnd) return;
-    g_watchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (g_watchStop) g_watchThread = CreateThread(nullptr, 0, WatchThread, g_watchStop, 0, nullptr);
-}
-
-static void StopWatcher() {
-    std::lock_guard<std::mutex> lock(g_watchMutex);
-    if (g_watchThread) {
-        SetEvent(g_watchStop);
-        WaitForSingleObject(g_watchThread, 3000);
-        CloseHandle(g_watchThread);
-        g_watchThread = nullptr;
-    }
-    if (g_watchStop) CloseHandle(g_watchStop), g_watchStop = nullptr;
-}
-
-enum : UINT_PTR { kTimerPrefs = 1, kTimerTab = 2 };
+enum : UINT_PTR { kTimerPrefs = 1, kTimerTab = 2, kTimerTakeTab = 3 };
 #ifdef OFFICE_SKINS_TESTING
 // For tests (OFFICE_SKINS_TAB=1): opens the Skins tab through the ribbon's own ActivateTab, which takes
 // no focus.
@@ -1944,19 +2304,51 @@ static void ActivateSkinsTab() {
     HRESULT hr = RibbonCall(L"ActivateTab", L"osSkins");
     DebugLog(L"ActivateTab osSkins: 0x%08x", unsigned(hr));
 }
+
+// For tests: kMsgTestSet sets one choice as a pick on the tab would, tells the other apps and applies it.
+// wParam: 0 Skin, 1 Gradient, 2 Paused, 3 AutoLightDark, 4 LightSkin, 5 DarkSkin, 6 Accent, 7 <App>Own,
+// 8 <App>Skin, 9 TestAeGroup (stands in for the hide setting), 10 <App>TabOff, 99 every one of them
+// removed. lParam: the value, a skin index (kNoSkin for none) for the skins, or -9 to remove it.
+static void TestSet(WPARAM which, LPARAM value) {
+    static const wchar_t* const names[] = {L"Skin",   L"Gradient", L"Paused", L"AutoLightDark", L"LightSkin", L"DarkSkin",
+                                           L"Accent", L"Own",      L"Skin",   L"TestAeGroup",   L"TabOff"};
+    auto name = [](size_t i) { return i == 7 || i == 8 || i == 10 ? AppPref(names[i]) : std::wstring(names[i]); };
+    if (which == 99) {
+        for (size_t i = 0; i < std::size(names); i++) DeletePref(name(i));
+    } else if (which < std::size(names)) {
+        bool skin = which == 0 || which == 4 || which == 5 || which == 8;
+        if (int(value) == -9)
+            DeletePref(name(which));
+        else if (skin)
+            SetPrefStr(name(which), SkinId(int(value)));
+        else
+            SetPrefDword(name(which), DWORD(value));
+    }
+    DebugLog(L"test set %u = %ld, reads back %ld / %s (file %s)", unsigned(which), long(value),
+             which < std::size(names) ? long(PrefDword(name(which), 12345)) : 0L, which < std::size(names) ? PrefStr(name(which)).c_str() : L"",
+             g_prefsFile.c_str());
+    NotifyOtherApps();
+    ApplyPrefs(false);
+}
 #endif
 
 static LRESULT CALLBACK MsgWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
         case kMsgPrefs:
+        case WM_SETTINGCHANGE:  // Windows' light or dark mode, for Auto light/dark, among other settings
             SetTimer(h, kTimerPrefs, 150, nullptr);
-            return 0;
+            break;
         case kMsgPicked:  // a click on the tab, applied once the click has returned
             KillTimer(h, kTimerPrefs);
             if (!g_unloaded) ApplyPrefs(true);
             return 0;
         case WM_TIMER:
             KillTimer(h, w);
+            if (w == kTimerTakeTab) {  // the mod is turning off and Office has repainted: the tab goes
+                TakeTabAway();
+                DropUi();
+                return 0;
+            }
 #ifdef OFFICE_SKINS_TESTING
             if (w == kTimerTab) {
                 ActivateSkinsTab();
@@ -1965,30 +2357,37 @@ static LRESULT CALLBACK MsgWndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 #endif
             if (!g_unloaded) ApplyPrefs(false);
             return 0;
-        case kMsgUnload:  // the mod was turned off: Office's own colors, and the tab goes away
+        case kMsgUnload:  // the mod is turning off (Wh_ModBeforeUninit): Office's own colors, then the tab goes
+            if (l != reinterpret_cast<LPARAM>(&g_unloadCookie)) return 0;
             KillTimer(h, kTimerPrefs);
             Repaint(false);
-            RibbonCall(L"Invalidate");
+            // The tab goes only once the repaint is done: the timer comes after Office's pending messages and
+            // paints. A repaint close to Connect = False, before it in the same turn or 250 ms after it, left
+            // Word and PowerPoint laying out scroll bars that were gone, and they crashed.
+            if (!SetTimer(h, kTimerTakeTab, 250, nullptr)) TakeTabAway(), DropUi();
             return 0;
-        case kMsgReload:  // the same copy was turned on again: init set the look, so it is painted here
-            if (!g_unloaded) ApplyPrefs(false, true);
+#ifdef OFFICE_SKINS_TESTING
+        case kMsgTestSet:
+            if (!g_unloaded) TestSet(w, l);
             return 0;
+#endif
     }
     return DefWindowProcW(h, m, w, l);
 }
 
 static void StartUi() {
-    if (!g_wnd) {
-        std::wstring cls = L"OfficeSkinsMsg" + Hex(DWORD(reinterpret_cast<uintptr_t>(SelfModule()) >> 12));
+    if (g_wnd) return;
+    if (!g_classRegistered) {
         WNDCLASSEXW wc = {};
         wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = MsgWndProc;
         wc.hInstance = SelfModule();
-        wc.lpszClassName = cls.c_str();
-        RegisterClassExW(&wc);
-        g_wnd = CreateWindowExW(0, cls.c_str(), L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, SelfModule(), nullptr);
+        wc.lpszClassName = kWndClass;
+        g_classRegistered = RegisterClassExW(&wc) != 0;
     }
-    StartWatcher();
+    g_wnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kWndClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, SelfModule(), nullptr);
+    // An app run as administrator still hears about picks from the others (kMsgPrefs only re-reads them).
+    if (HWND w = g_wnd) ChangeWindowMessageFilterEx(w, kMsgPrefs, MSGFLT_ALLOW, nullptr);
 }
 
 // ==== Picks
@@ -2173,6 +2572,8 @@ enum : DISPID {
 
 struct SkinsAddin final : OsIDTExtensibility2, OsIRibbonExtensibility {
     std::atomic<ULONG> refs{1};
+    SkinsAddin() { ++g_live; }
+    ~SkinsAddin() { --g_live; }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
         if (!out) return E_POINTER;
@@ -2315,27 +2716,27 @@ struct SkinsAddin final : OsIDTExtensibility2, OsIRibbonExtensibility {
         }
         // Applied from the message loop once this click has returned: the repaint rebuilds theme objects
         // the ribbon may still be using inside its own click handling.
+        NotifyOtherApps();
         if (HWND w = g_wnd; !w || !PostMessageW(w, kMsgPicked, 0, 0)) ApplyPrefs(true);
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE OnConnection(IDispatch*, int mode, IDispatch*, SAFEARRAY**) override {
-        DeletePref(AppPref(L"TabOff").c_str());  // on, also when ticked again in this app's COM Add-ins list
+    HRESULT STDMETHODCALLTYPE OnConnection(IDispatch* app, int mode, IDispatch*, SAFEARRAY**) override {
+        if (g_unloaded) return E_FAIL;
+        DeletePref(AppPref(L"TabOff"));  // on, also when ticked again in this app's COM Add-ins list
+        if (app && !g_host) app->AddRef(), g_host = app;
         StartUi();
         g_prefs = ReadPrefs();
-        if (HWND w = g_wnd) PostMessageW(w, kMsgPrefs, 0, 0);  // a change made before the watcher ran shows too
+        if (HWND w = g_wnd) PostMessageW(w, kMsgPrefs, 0, 0);  // a pick made while no window was there shows too
         DebugLog(L"OnConnection mode %d, hooks %s, window %p", mode, g_mso.load() ? L"in place" : L"MISSING", g_wnd.load());
         return S_OK;
     }
     // mode 0 is Office closing (ext_dm_HostShutdown), 1 the add-in turned off in Office's COM Add-ins list
-    // (ext_dm_UserClosed).
+    // (ext_dm_UserClosed), or by the mod as it turns off (TakeTabAway), which is not the user's choice.
     HRESULT STDMETHODCALLTYPE OnDisconnection(int mode, SAFEARRAY**) override {
-        HWND w = g_wnd.exchange(nullptr);  // first, so a watcher started from now on finds no window
-        StopWatcher();
-        if (w) DestroyWindow(w);
-        if (g_ribbon) g_ribbon->Release(), g_ribbon = nullptr;
-        if (mode == 1) SetPrefDword(AppPref(L"TabOff"), 1);
-        if (mode == 0) ForgetAddinForApp(AppKeyName());
+        DropUi(g_selfDisconnect);  // turning off: the window goes after TakeTabAway returns (kTimerTakeTab)
+        if (mode == 1 && !g_selfDisconnect) SetPrefDword(AppPref(L"TabOff"), 1);
+        DebugLog(L"OnDisconnection mode %d", mode);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE OnAddInsUpdate(SAFEARRAY**) override { return S_OK; }
@@ -2354,20 +2755,21 @@ struct AddinFactory final : IClassFactory {
         if (!out) return E_POINTER;
         if (IsEqualIID(riid, kIID_IUnknown) || IsEqualIID(riid, kIID_IClassFactory)) {
             *out = static_cast<IClassFactory*>(this);
+            AddRef();
             return S_OK;
         }
         *out = nullptr;
         return E_NOINTERFACE;
     }
-    ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
-    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    // A static object: the count only tells the turn-off whether Office still holds it.
+    ULONG STDMETHODCALLTYPE AddRef() override { return ULONG(++g_live) + 1; }
+    ULONG STDMETHODCALLTYPE Release() override { return ULONG(--g_live) + 1; }
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;
         auto* a = new (std::nothrow) SkinsAddin();
-        if (!a) {
-            if (out) *out = nullptr;
-            return E_OUTOFMEMORY;
-        }
+        if (!a) return E_OUTOFMEMORY;
         HRESULT hr = a->QueryInterface(riid, out);
         a->Release();
         return hr;
@@ -2376,39 +2778,129 @@ struct AddinFactory final : IClassFactory {
 };
 static AddinFactory g_factory;
 
-// Exported by hand: the linker's export-all leaves out DllGetClassObject and DllCanUnloadNow by name.
-// Once Office holds the add-in, this copy is pinned: Windhawk unloading the mod (turned off, or updated)
-// must not take away code Office still calls. The pinned copy then only hides its tab.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdll-attribute-on-redeclaration"  // combaseapi.h declares them without it
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllGetClassObject(REFCLSID clsid, REFIID riid, void** out) {
-    if (!IsEqualCLSID(clsid, kAddinClsid)) return CLASS_E_CLASSNOTAVAILABLE;
-    if (!g_started) {  // Office loaded this copy itself, with the mod not running here: this app's entry goes
-        ForgetAddinForApp(AppKeyName(AppOfProcess()));  // (a copy Windhawk starts later writes it again)
-        return CLASS_E_CLASSNOTAVAILABLE;
+// COM hands out the add-in from this copy (see "Serving the add-in without registering it"), and only
+// while the mod is on.
+using CoCreateInstance_t = HRESULT(WINAPI*)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID*);
+using CoCreateInstanceEx_t = HRESULT(WINAPI*)(REFCLSID, IUnknown*, DWORD, COSERVERINFO*, DWORD, MULTI_QI*);
+using CoGetClassObject_t = HRESULT(WINAPI*)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID*);
+using CLSIDFromProgID_t = HRESULT(WINAPI*)(LPCOLESTR, LPCLSID);
+using ProgIDFromCLSID_t = HRESULT(WINAPI*)(REFCLSID, LPOLESTR*);
+static CoCreateInstance_t g_origCoCreateInstance;
+static CoCreateInstanceEx_t g_origCoCreateInstanceEx;
+static CoGetClassObject_t g_origCoGetClassObject;
+static CLSIDFromProgID_t g_origCLSIDFromProgID, g_origCLSIDFromProgIDEx;
+static ProgIDFromCLSID_t g_origProgIDFromCLSID;
+
+static bool ServesAddin(REFCLSID clsid, DWORD context) { return IsEqualCLSID(clsid, kAddinClsid) && (context & CLSCTX_INPROC_SERVER) && !g_unloaded; }
+static HRESULT WINAPI HookCoCreateInstance(REFCLSID clsid, LPUNKNOWN outer, DWORD context, REFIID riid, LPVOID* out) {
+    if (!ServesAddin(clsid, context)) return g_origCoCreateInstance(clsid, outer, context, riid, out);
+    return g_factory.CreateInstance(outer, riid, out);
+}
+static HRESULT WINAPI HookCoCreateInstanceEx(REFCLSID clsid, IUnknown* outer, DWORD context, COSERVERINFO* server, DWORD count, MULTI_QI* results) {
+    if (!ServesAddin(clsid, context) || server) return g_origCoCreateInstanceEx(clsid, outer, context, server, count, results);
+    if (!count || !results) return E_INVALIDARG;
+    IUnknown* object = nullptr;
+    HRESULT hr = g_factory.CreateInstance(outer, kIID_IUnknown, reinterpret_cast<void**>(&object));
+    DWORD got = 0;
+    for (DWORD i = 0; i < count; i++) {
+        results[i].pItf = nullptr;
+        results[i].hr = SUCCEEDED(hr) ? object->QueryInterface(*results[i].pIID, reinterpret_cast<void**>(&results[i].pItf)) : hr;
+        got += SUCCEEDED(results[i].hr);
     }
-    if (g_unloaded) return CLASS_E_CLASSNOTAVAILABLE;
-    HMODULE pinned;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&SelfModule), &pinned);
+    if (object) object->Release();
+    return FAILED(hr) ? hr : got == count ? S_OK : got ? CO_S_NOTALLINTERFACES : E_NOINTERFACE;
+}
+static HRESULT WINAPI HookCoGetClassObject(REFCLSID clsid, DWORD context, LPVOID info, REFIID riid, LPVOID* out) {
+    if (!ServesAddin(clsid, context)) return g_origCoGetClassObject(clsid, context, info, riid, out);
     return g_factory.QueryInterface(riid, out);
 }
-extern "C" __declspec(dllexport) HRESULT STDAPICALLTYPE DllCanUnloadNow() { return S_FALSE; }
-#pragma clang diagnostic pop
+static HRESULT WINAPI HookCLSIDFromProgID(LPCOLESTR progId, LPCLSID clsid) {
+    if (!progId || !clsid || _wcsicmp(progId, kAddinProgId) != 0 || g_unloaded) return g_origCLSIDFromProgID(progId, clsid);
+    *clsid = kAddinClsid;
+    return S_OK;
+}
+static HRESULT WINAPI HookCLSIDFromProgIDEx(LPCOLESTR progId, LPCLSID clsid) {
+    if (!progId || !clsid || _wcsicmp(progId, kAddinProgId) != 0 || g_unloaded) return g_origCLSIDFromProgIDEx(progId, clsid);
+    *clsid = kAddinClsid;
+    return S_OK;
+}
+static HRESULT WINAPI HookProgIDFromCLSID(REFCLSID clsid, LPOLESTR* progId) {
+    if (!progId || !IsEqualCLSID(clsid, kAddinClsid) || g_unloaded) return g_origProgIDFromCLSID(clsid, progId);
+    size_t size = sizeof(kAddinProgId);
+    *progId = static_cast<LPOLESTR>(CoTaskMemAlloc(size));
+    if (!*progId) return E_OUTOFMEMORY;
+    memcpy(*progId, kAddinProgId, size);
+    return S_OK;
+}
+
+// The add-in is served by all of these hooks or by none: with only some, Office could look for a DLL that
+// is not registered.
+static bool HookAddinServing() {
+    HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
+    HMODULE com = GetModuleHandleW(L"combase.dll");
+    if (!com) com = LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    struct Hook {
+        HMODULE module;
+        const char* name;
+        void* hook;
+        void** orig;
+        void* target;
+    } hooks[] = {
+        {kb, "RegOpenKeyExW", reinterpret_cast<void*>(HookRegOpenKeyExW), reinterpret_cast<void**>(&g_origRegOpenKeyExW), nullptr},
+        {kb, "RegCreateKeyExW", reinterpret_cast<void*>(HookRegCreateKeyExW), reinterpret_cast<void**>(&g_origRegCreateKeyExW), nullptr},
+        {kb, "RegCloseKey", reinterpret_cast<void*>(HookRegCloseKey), reinterpret_cast<void**>(&g_origRegCloseKey), nullptr},
+        {kb, "RegEnumKeyExW", reinterpret_cast<void*>(HookRegEnumKeyExW), reinterpret_cast<void**>(&g_origRegEnumKeyExW), nullptr},
+        {kb, "RegQueryInfoKeyW", reinterpret_cast<void*>(HookRegQueryInfoKeyW), reinterpret_cast<void**>(&g_origRegQueryInfoKeyW), nullptr},
+        {kb, "RegQueryValueExW", reinterpret_cast<void*>(HookRegQueryValueExW), reinterpret_cast<void**>(&g_origRegQueryValueExW), nullptr},
+        {kb, "RegGetValueW", reinterpret_cast<void*>(HookRegGetValueW), reinterpret_cast<void**>(&g_origRegGetValueW), nullptr},
+        {kb, "RegEnumValueW", reinterpret_cast<void*>(HookRegEnumValueW), reinterpret_cast<void**>(&g_origRegEnumValueW), nullptr},
+        {kb, "RegSetValueExW", reinterpret_cast<void*>(HookRegSetValueExW), reinterpret_cast<void**>(&g_origRegSetValueExW), nullptr},
+        {kb, "RegDeleteValueW", reinterpret_cast<void*>(HookRegDeleteValueW), reinterpret_cast<void**>(&g_origRegDeleteValueW), nullptr},
+        {com, "CoCreateInstance", reinterpret_cast<void*>(HookCoCreateInstance), reinterpret_cast<void**>(&g_origCoCreateInstance), nullptr},
+        {com, "CoCreateInstanceEx", reinterpret_cast<void*>(HookCoCreateInstanceEx), reinterpret_cast<void**>(&g_origCoCreateInstanceEx), nullptr},
+        {com, "CoGetClassObject", reinterpret_cast<void*>(HookCoGetClassObject), reinterpret_cast<void**>(&g_origCoGetClassObject), nullptr},
+        {com, "CLSIDFromProgID", reinterpret_cast<void*>(HookCLSIDFromProgID), reinterpret_cast<void**>(&g_origCLSIDFromProgID), nullptr},
+        {com, "CLSIDFromProgIDEx", reinterpret_cast<void*>(HookCLSIDFromProgIDEx), reinterpret_cast<void**>(&g_origCLSIDFromProgIDEx), nullptr},
+        {com, "ProgIDFromCLSID", reinterpret_cast<void*>(HookProgIDFromCLSID), reinterpret_cast<void**>(&g_origProgIDFromCLSID), nullptr},
+    };
+    for (auto& h : hooks)
+        if (!h.module || !(h.target = reinterpret_cast<void*>(GetProcAddress(h.module, h.name)))) return false;
+    size_t set = 0;
+    while (set < std::size(hooks) && Wh_SetFunctionHook(hooks[set].target, hooks[set].hook, hooks[set].orig)) set++;
+    if (set == std::size(hooks)) return true;
+    while (set--) Wh_RemoveFunctionHook(hooks[set].target);
+    return false;
+}
 
 BOOL Wh_ModInit() {
+    // A copy kept loaded at a turn-off (see Wh_ModBeforeUninit) still holds its old state, so turning the
+    // mod on again does not reuse it: the app needs a restart for that.
+    static bool initBefore = false;
+    if (initBefore) {
+        Wh_Log(L"this app kept the last copy of the mod loaded; restart the app to turn the mod on in it");
+        return FALSE;
+    }
+    initBefore = true;
     {
         std::lock_guard<std::mutex> hook(g_hookMutex);
         std::lock_guard<std::mutex> look(g_lookMutex);
         g_unloaded = false;
-        g_started = true;
     }
     g_app = AppOfProcess();
     ReadEnvironment();
+    ReadUserRoot();
+    if (AppKeyName()) g_addinsPath = g_userRoot + L"\\Software\\Microsoft\\Office\\" + AppKeyName() + L"\\Addins";
+    g_madeUpPath = g_userRoot + L"\\Software";
+    MoveOldChoices();
+    RemoveOldRegistration();
     AdoptSettings();
     Prefs p = ReadPrefs();
     SetLook(EffectiveSkin(p), p.accent, EffectiveGradient(p));
-    RegisterAddin();
-    if (g_wnd) StartWatcher();  // a pinned copy turned on again: its tab comes back (see Wh_ModAfterInit)
+    try {
+        g_keys.reserve(64);
+    } catch (...) {
+    }
+    if (g_userRoot.empty() || !AppKeyName() || !HookAddinServing()) Wh_Log(L"the Skins tab cannot be served in this app");
     if (HMODULE mso = MsoIfLoaded(); mso && !LoaderLockHeld()) {
         HookMsoOnce(mso, false);  // Windhawk applies hooks set during init by itself
         return TRUE;
@@ -2420,17 +2912,14 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
-// Windhawk has applied the hooks set during init. A pinned copy turned on again repaints now, so Office
-// rebuilds its colors through hooks that are in place.
+// The Office UI library can map between init and the LoadLibraryExW hook going in, or return to that hook
+// only under the loader lock: if it is there and nothing hooked it yet, it is hooked now.
 void Wh_ModAfterInit() {
-    // The Office UI library can map between init and the LoadLibraryExW hook going in, or return to that
-    // hook only under the loader lock: if it is there and nothing hooked it yet, it is hooked now.
     if (!g_mso.load(std::memory_order_acquire) && !LoaderLockHeld())
         if (HMODULE mso = MsoIfLoaded()) HookMsoOnce(mso, true);
-    if (HWND w = g_wnd) PostMessageW(w, kMsgReload, 0, 0);
 }
 
-// A changed setting is copied into the choices; apps with the tab see that and switch. Without the tab
+// A changed setting is copied into the choices and shown at once by an app with the tab. Without the tab
 // the new look is set for the hooks and shows fully after a restart.
 void Wh_ModSettingsChanged() {
     AdoptSettings();
@@ -2445,19 +2934,46 @@ static void StartTurningOff() {
     std::lock_guard<std::mutex> look(g_lookMutex);
     g_unloaded = true;
 }
-void Wh_ModBeforeUninit() { StartTurningOff(); }
+
+// The turn-off runs here, while the hooks still answer Office: the look goes back to Office's own, then on
+// Office's UI thread Office repaints (kMsgUnload), and a moment later takes the tab away, lets go of the
+// add-in and the window goes (kTimerTakeTab). Windhawk then removes the hooks and unloads this copy, so
+// nothing of it may stay in use. Should Office keep the add-in or the window anyway (no answer within 10 s,
+// or still there 5 s later), this copy stays loaded rather than have Office call into freed code; the log
+// says so.
+void Wh_ModBeforeUninit() {
+    StartTurningOff();
+    {
+        std::lock_guard<std::mutex> lock(g_lookMutex);
+        SetLookLocked(kNoSkin, kOwnAccent, false);
+        RecolorTables(true);
+    }
+    if (ProcessExiting()) return;
+    if (HWND w = g_wnd.load()) {
+        DWORD_PTR result;
+        if (!SendMessageTimeoutW(w, kMsgUnload, 0, reinterpret_cast<LPARAM>(&g_unloadCookie), SMTO_NORMAL, 10000, &result))
+            Wh_Log(L"Office did not answer within 10 s while the Skins tab was taken away");
+    }
+    for (int i = 0; (g_live.load() > 0 || g_wnd.load()) && i < 100; i++) Sleep(50);
+    if (int live = g_live.load(); live > 0 || g_wnd.load()) {
+        HMODULE self;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&SelfModule), &self);
+        Wh_Log(L"Office still holds the Skins tab add-in (%d) or its window; this copy stays loaded until the app closes", live);
+        DebugLog(L"turning off: add-in still held (%d) or window left (%p), copy kept", live, g_wnd.load());
+        return;
+    }
+    if (g_classRegistered && !g_wnd.load()) g_classRegistered = !UnregisterClassW(kWndClass, SelfModule());
+    DebugLog(L"turning off: add-in let go, window class %s", g_classRegistered ? L"STILL REGISTERED" : L"removed");
+}
 
 void Wh_ModUninit() {
     StartTurningOff();
-    StopWatcher();
-    if (!ProcessExiting()) UnregisterAddin();
     {
-        std::lock_guard<std::mutex> lock(g_lookMutex);  // a pick on the UI thread cannot land between these
+        std::lock_guard<std::mutex> lock(g_lookMutex);
         SetLookLocked(kNoSkin, kOwnAccent, false);
         RecolorTables(true);
         ForgetTables();
     }
-    if (HWND w = g_wnd) PostMessageW(w, kMsgUnload, 0, 0);
     std::lock_guard<std::mutex> lock(g_hookMutex);
     g_hooked = false;
     g_mso = nullptr;
