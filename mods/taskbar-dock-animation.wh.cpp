@@ -294,6 +294,8 @@ const double MOUSE_STOP_THRESHOLD = 0.5;
 // Bounce Animation Globals
 std::atomic<double> g_lastMouseX = -1.0;
 std::atomic<bool> g_isBouncing = false;
+std::atomic<double> g_bounceAmount = 0.0;
+std::atomic<void*> g_bounceElement = nullptr;
 std::chrono::steady_clock::time_point g_bounceStartTime;
 const double BOUNCE_PERIOD_MS = 1200.0;
 const double BOUNCE_SCALE_AMOUNT = 0.05;
@@ -343,7 +345,7 @@ std::map<void*, DockAnimationContext> g_contexts;
 
 // Prototypes
 void LoadSettings();
-void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec, bool bounce);
+void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec, bool canStartBounce);
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame);
 void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const& args);
 void OnTaskbarPointerExited(void* pThis_key);
@@ -400,7 +402,7 @@ double CalculateScale(double distance, double radius, double maxScale) {
     return (maxScale - 1.0) * factor + 1.0;
 }
 
-void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec, bool bounce) {
+void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, double dtSec, bool canStartBounce) {
     const double spacingFactor = g_settings.spacingFactor;
     std::vector<double> scales(ctx.icons.size());
     std::vector<double> extraWidths(ctx.icons.size());
@@ -439,13 +441,22 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
     double bounceScaleFactor = 1.0;
     double bounceTranslateY = 0.0;
 
-    if (bounce && closestIconIndex != (size_t)-1 &&
-        minDistance < (g_settings.effectRadius / 2.0)) {       
+    // A bounce starts on the button closest to the pointer and stays on it
+    // until it fades out.
+    if (canStartBounce && g_isBouncing && !g_bounceElement &&
+        closestIconIndex != (size_t)-1 &&
+        minDistance < (g_settings.effectRadius / 2.0)) {
+        g_bounceElement = winrt::get_abi(ctx.icons[closestIconIndex].element.get());
+        g_bounceStartTime = std::chrono::steady_clock::now();
+    }
+
+    double bounceAmount = g_bounceAmount.load();
+    if (g_bounceElement && bounceAmount > 0.0) {
         auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now() - g_bounceStartTime)
                             .count();
         double t = std::fmod(elapsed_ms, BOUNCE_PERIOD_MS) / BOUNCE_PERIOD_MS;
-        double normalizedWave = std::sin(t * 3.14159);
+        double normalizedWave = std::sin(t * 3.14159) * bounceAmount;
         bounceScaleFactor = 1.0 + (normalizedWave * BOUNCE_SCALE_AMOUNT);
         bounceTranslateY = normalizedWave * BOUNCE_TRANSLATE_Y;       
         if (g_settings.mirrorAnimation) {
@@ -492,7 +503,7 @@ void ApplyAnimation(double mouseX, DockAnimationContext& ctx, double intensity, 
         waveScale.ScaleY(ctx.icons[i].state.waveScale);
         waveTranslate.X(ctx.icons[i].state.waveTranslateX);
 
-        if (i == closestIconIndex && bounce) {
+        if (winrt::get_abi(element) == g_bounceElement) {
             bounceScale.ScaleX(bounceScaleFactor);
             bounceScale.ScaleY(bounceScaleFactor);
 
@@ -1158,6 +1169,23 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
 
         g_animationIntensity = currentIntensity;
 
+        // The idle bounce fades in and out like the effect, and a new bounce
+        // starts only after the previous one faded out.
+        auto elapsedSinceMove = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                    now - g_lastSignificantMoveTime)
+                                    .count();
+        if (g_settings.disableBounce || !g_isMouseInside ||
+            elapsedSinceMove <= g_settings.bounceDelay) {
+            g_isBouncing = false;
+        } else if (!g_isBouncing && g_bounceAmount.load() <= 0.0) {
+            g_isBouncing = true;
+            g_bounceElement = nullptr;
+        }
+
+        double bounceAmount = g_bounceAmount.load();
+        g_bounceAmount = g_isBouncing ? std::min(1.0, bounceAmount + intensityChange)
+                                      : std::max(0.0, bounceAmount - intensityChange);
+
         void* pThis_key = g_activeContextKey.load();
         bool fadingOut = FadeOutInactiveContexts(pThis_key, intensityChange, dtSec);
         if (pThis_key == nullptr) {
@@ -1225,7 +1253,7 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
 
                         double mx = g_lastMouseX.load();
                         if (mx == -1.0) mx = 0.0;
-                        ApplyAnimation(mx, ctx, currentIntensity, dtSec, g_isBouncing);
+                        ApplyAnimation(mx, ctx, currentIntensity, dtSec, true);
                     }
                 }
             }
@@ -1238,27 +1266,10 @@ void OnCompositionTargetRendering(winrt::Windows::Foundation::IInspectable const
             if (ctx.icons.empty()) return;
         }
 
-        if (g_settings.disableBounce) {
-            g_isBouncing = false;
-        } else {
-            auto elapsedSinceMove =
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    now - g_lastSignificantMoveTime)
-                    .count();
-
-            if (g_isMouseInside && elapsedSinceMove > g_settings.bounceDelay) {
-                if (!g_isBouncing.exchange(true)) {
-                    g_bounceStartTime = now;
-                }
-            } else {
-                g_isBouncing = false;
-            }
-        }
-
         double mouseX = g_lastMouseX.load();
         if (mouseX == -1.0) mouseX = 0.0;
 
-        ApplyAnimation(mouseX, ctx, currentIntensity, dtSec, g_isBouncing);
+        ApplyAnimation(mouseX, ctx, currentIntensity, dtSec, true);
     } catch (...) {
         if (g_isRenderingHooked.exchange(false)) {
             Media::CompositionTarget::Rendering(g_renderingToken);
@@ -1544,6 +1555,7 @@ void Wh_ModSettingsChanged() {
                         ctx.icons.clear();
                     }
                     g_isBouncing = false;
+                    g_bounceAmount = 0.0;
                 } catch (...) {}
             },
             nullptr);
