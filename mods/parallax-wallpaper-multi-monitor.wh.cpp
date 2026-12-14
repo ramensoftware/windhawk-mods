@@ -2,7 +2,7 @@
 // @id              parallax-wallpaper-multi-monitor
 // @name            Parallax Wallpaper Multi-Monitor + Effects
 // @description     Mouse-reactive parallax wallpaper with water, smoke and fire effects under the pointer; knows where each monitor sits, so a spanned wallpaper lines up and every screen moves as one
-// @version         1.4.2
+// @version         1.5
 // @author          akilluminati47
 // @github          https://github.com/akilluminati47
 // @license         MIT
@@ -54,6 +54,9 @@ fills like an image, loops without sound, and moves, tilts and takes the mouse
 effect the same way. A video across all monitors plays once, so every monitor
 shows the same frame. It pauses while a fullscreen app covers its monitor and
 while the PC is locked.
+
+With Lock Screen All Monitors, signing in fades from the lock media to this
+wallpaper once it's drawn on every monitor.
 
 ## Monitor layout
 
@@ -4852,6 +4855,96 @@ bool ArmFrameTimer(HANDLE timer, double deadline) {
     return SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE) != FALSE;
 }
 
+// ---------------------------------------------------------------------------
+// Signing in: the handoff with a lock screen mod (Lock Screen All Monitors).
+// That mod keeps its lock media over the desktop as it comes on and asks;
+// this answers once every monitor here shows a fresh frame, and the lock
+// media fades out over a finished wallpaper. Nothing asks: nothing happens.
+
+constexpr wchar_t kHandoffMap[] = L"Local\\WindhawkUnlockHandoff";
+constexpr wchar_t kHandoffAsk[] = L"Local\\WindhawkUnlockHandoffAsk";
+struct UnlockHandoff {
+    LONG version;        // 1.
+    LONG asked;          // Counted up by the lock screen side at each ask.
+    LONG answered;       // Set to `asked` here once drawn.
+    DWORD wallpaperPid;  // This process while it runs, else 0.
+};
+HANDLE g_handoffMap = nullptr, g_handoffAsk = nullptr;
+UnlockHandoff* g_handoff = nullptr;
+LONG g_handoffPending = 0;  // The ask being answered; 0: none.
+double g_handoffSince = 0;
+
+void CloseHandoff() {
+    if (g_handoff) {
+        InterlockedCompareExchange(reinterpret_cast<LONG*>(&g_handoff->wallpaperPid), 0,
+                                   LONG(GetCurrentProcessId()));
+        UnmapViewOfFile(g_handoff);
+    }
+    for (HANDLE* h : {&g_handoffMap, &g_handoffAsk})
+        if (*h) {
+            CloseHandle(*h);
+            *h = nullptr;
+        }
+    g_handoff = nullptr;
+    g_handoffPending = 0;
+}
+
+void OpenHandoff() {
+    g_handoffMap = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0,
+                                      sizeof(UnlockHandoff), kHandoffMap);
+    if (g_handoffMap)
+        g_handoff = static_cast<UnlockHandoff*>(
+            MapViewOfFile(g_handoffMap, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(UnlockHandoff)));
+    if (g_handoff)
+        g_handoffAsk = CreateEventW(nullptr, FALSE, FALSE, kHandoffAsk);
+    if (!g_handoffAsk) {
+        Wh_Log(L"Sign-in handoff unavailable, error=%lu", GetLastError());
+        CloseHandoff();
+        return;
+    }
+    // Nothing from before counts as asked.
+    InterlockedExchange(&g_handoff->answered, InterlockedCompareExchange(&g_handoff->asked, 0, 0));
+    InterlockedExchange(&g_handoff->version, 1);
+    InterlockedExchange(reinterpret_cast<LONG*>(&g_handoff->wallpaperPid),
+                        LONG(GetCurrentProcessId()));
+}
+
+// Asked: which monitors a fullscreen app covers now (the lock screen gone),
+// and every monitor drawn again.
+void TakeHandoffAsk() {
+    if (!g_handoff || !g_panes)
+        return;
+    LONG asked = InterlockedCompareExchange(&g_handoff->asked, 0, 0);
+    if (asked == InterlockedCompareExchange(&g_handoff->answered, 0, 0))
+        return;
+    g_handoffPending = asked;
+    g_handoffSince = ClockMs();
+    UpdatePause();
+    for (auto& p : *g_panes)
+        p->dirty = true;
+}
+
+// After each frame: answered once every monitor with media here, not paused,
+// has drawn since the ask, with this desktop on screen (2 s at most).
+void AnswerHandoff() {
+    if (!g_handoffPending || !g_handoff)
+        return;
+    POINT cursor;
+    bool ready = GetCursorPos(&cursor) != FALSE;  // Fails on the secure desktop.
+    if (g_panes)
+        for (auto& p : *g_panes)
+            if (ready && HasMedia(*p) && p->window && !p->paused &&
+                (p->dirty || !p->shown || (p->isVideo && !p->videoFrame)))
+                ready = false;
+    double waited = ClockMs() - g_handoffSince;
+    if (!ready && waited < 2000)
+        return;
+    InterlockedExchange(&g_handoff->answered, g_handoffPending);
+    g_handoffPending = 0;
+    Wh_Log(L"Signing in: the wallpaper %s %.0f ms after the lock screen asked",
+           ready ? L"drawn" : L"still not drawn", waited);
+}
+
 DWORD WINAPI RenderThread(void*) {
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     g_mf = SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE));
@@ -4911,8 +5004,9 @@ DWORD WINAPI RenderThread(void*) {
         if (g_controller && frameTimer &&
             ArmFrameTimer(frameTimer, nextFrame) &&
             SetTimer(g_controller, 2, 250, nullptr)) {
-            HANDLE events[]{g_stop, g_settingsEvent, frameTimer, g_loadDone};
-            constexpr DWORD kEventCount = ARRAYSIZE(events);
+            OpenHandoff();
+            HANDLE events[]{g_stop, g_settingsEvent, frameTimer, g_loadDone, g_handoffAsk};
+            const DWORD kEventCount = g_handoffAsk ? 5 : 4;
             bool running = true;
             while (running && WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT) {
                 if (g_rebuild || GetTickCount64() >= g_nextMaintenance) {
@@ -4927,8 +5021,16 @@ DWORD WINAPI RenderThread(void*) {
                     ReadSettings();
                     g_rebuild = true;
                 }
+                if (wait == WAIT_OBJECT_0 + 4) {
+                    // The lock screen mod asks (signing in): a frame now.
+                    TakeHandoffAsk();
+                    nextFrame = ClockMs();
+                    if (!ArmFrameTimer(frameTimer, nextFrame))
+                        break;
+                }
                 if (wait == WAIT_OBJECT_0 + 2) {
                     Activity activity = Tick();
+                    AnswerHandoff();
                     int fps = activity == Activity::Moving ? g_fps
                               : activity == Activity::Idle ? std::min(g_fps, 30)
                                                            : 10;
@@ -4958,6 +5060,7 @@ DWORD WINAPI RenderThread(void*) {
                    GetLastError());
         }
         g_rebuilding = true;
+        CloseHandoff();
         StopLoader();
         StopFx();
         if (frameTimer) {
