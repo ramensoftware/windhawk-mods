@@ -1955,6 +1955,36 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
+    "ping-diagnostics": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797271807951,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797271807951,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Parallax373",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi -ladvapi32",
+        "description": "A taskbar button with the current ping and a window that shows what causes connection problems: the router, the ISP or an app, plus Wi-Fi networks, ports in use and a problem log",
+        "github": "https://github.com/Parallax373",
+        "include": [
+          "explorer.exe",
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Ping Diagnostics",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8751",
+      "source": {
+        "sha256": "002ed111d7c6979b2d8c9de46c2b1cba955261c843adb42bd0bcb9c233cee3d0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2c8cd51f6239d7b616d1ae696238169776b351cb/mods/ping-diagnostics.wh.cpp"
+      }
+    },
     "pinyin-default-chinese-on-switch": {
       "details": {
         "defaultSorting": 0,
@@ -3065,6 +3095,39 @@
       "source": {
         "sha256": "f702d8470ab305cbdf1b05b12d5028e1cbbd935ab272858b138bd4d2c372aa98",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f9bb634a0a69bfcbc2a8ff84c6c5d238a1f0446c/mods/virtual-desktop-wallpaper-sync.wh.cpp"
+      }
+    },
+    "vision-glass-taskbar-player": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797271807951,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797271807951,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Aditya-0x",
+        "compilerOptions": "-lole32 -lruntimeobject -luuid -luser32 -lwindowsapp -lwinhttp",
+        "description": "Frosted glass media player mod embedded inside the Windows 11 taskbar with Search-pill styling, hover-expanding controls, album art, vertical popup card, and synced LRCLIB lyrics.",
+        "github": "https://github.com/Aditya-0x",
+        "homepage": "https://github.com/Aditya-0x/TaskbarMusicPlayer",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Vision Glass Taskbar Player",
+        "version": "3.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8750",
+      "source": {
+        "sha256": "1dd9fcfdd4f9973dce8b855e72c85012d8b2eea6189b9b17589e0c6e6616be00",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3805bb5f95d2f07baf01989cbb426286c69c0caf/mods/vision-glass-taskbar-player.wh.cpp"
       }
     },
     "wallpaper-manager": {

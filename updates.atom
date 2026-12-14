@@ -2,12 +2,50 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-14T17:02:28.000Z</updated>
+    <updated>2026-12-14T18:04:48.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Wireless Quick Settings 1.1.0]]></title>
+        <id>https://windhawk.net/mods/wireless-quick-settings#8097e7da0e6a00f3d726e3de0f17d8207c390b58</id>
+        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
+        <updated>2026-12-14T18:04:48.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added an option to use the accent color as the flyout's background when &quot;Show accent color on Start and taskbar&quot; is turned on in Windows, so the flyout matches the taskbar.</li>
+<li>Added &quot;Close on outside click&quot; (on by default) and &quot;Close on app switch&quot; (off by default). Credits to <a href="https://github.com/AliAl-ojeely">AliAl-ojeely</a>.</li>
+</ul>
+]]></content>
+        <author>
+            <name>0Allu</name>
+            <uri>https://github.com/0Allu</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows Border Switch 2.1.8]]></title>
+        <id>https://windhawk.net/mods/windows-border-switch#cba46a44c18b5e0c6ae2fd5f77304429150607f5</id>
+        <link href="https://windhawk.net/mods/windows-border-switch"/>
+        <updated>2026-12-14T18:04:42.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Add custom and Windows accent colors for window and system panel borders.</li>
+<li>Add corner rounding settings for windows and supported system panels.</li>
+<li>Allow separate border colors and corner styles for active windows, inactive windows, and dialogs.</li>
+<li>Add per-app overrides for border colors and corner styles.</li>
+<li>Make title bar accent suppression independent of window border settings.</li>
+<li>Improve detection of existing system panels and reduce unnecessary UI scans.</li>
+<li>Preserve panel layout when hiding borders.</li>
+<li>Fix title bar accent colors persisting after windows lose focus.</li>
+<li>Improve stability when applying settings and unloading the mod.</li>
+</ul>
+<p><strong>Important:</strong> Due to the new settings structure, updating from an earlier version resets all mod settings to their defaults. Please reapply any custom settings after updating.</p>
+]]></content>
+        <author>
+            <name>CTravkin</name>
+            <uri>https://github.com/CTravkin</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 7/8/8.1/10 Taskbar Recreation 1.4.0]]></title>
         <id>https://windhawk.net/mods/win81-taskbar-recreation#6a8bbea6e17eef9f5ef79364931618d776c9c6e5</id>
@@ -525,99 +563,6 @@ redirecting the tab to a different folder.</li>
         <author>
             <name>igoredm</name>
             <uri>https://github.com/igoredm</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Resolution and aspect ratio columns in Explorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/explorer-media-resolution-columns#1122322a9546af054f2aae789eb39a17222d5929</id>
-        <link href="https://windhawk.net/mods/explorer-media-resolution-columns"/>
-        <updated>2026-12-13T15:00:03.000Z</updated>
-        <content type="html"><![CDATA[<h1>Resolution and aspect ratio columns in Explorer</h1>
-<p>Adds two columns to File Explorer's details view:</p>
-<ul>
-<li><strong>Resolution</strong> – for example <code>3840 × 2160</code>, <code>1080 × 1920</code>, <code>6000 × 4000</code></li>
-<li><strong>Aspect ratio</strong> – for example <code>16:9</code>, <code>2.39:1</code>, <code>9:16</code>, <code>4:5</code>, <code>1.43:1</code></li>
-</ul>
-<p><img src="https://i.imgur.com/nNX4if4.png" alt="Resolution and Aspect ratio columns in Explorer"></p>
-<h2>How to use</h2>
-<ol>
-<li>Enable the mod.</li>
-<li>Open a folder in <strong>Details</strong> view (Ctrl+Shift+6).</li>
-<li>Right-click a column header, click <strong>More...</strong> and tick <strong>Resolution</strong>
-and/or <strong>Aspect ratio</strong>.</li>
-</ol>
-<p>Or let the mod add them to video and photo folders for you (see below).</p>
-<h2>Where the values come from</h2>
-<p>The mod only uses metadata Windows already provides: frame width and height
-for videos, and image width and height for pictures. Files Windows can't read
-(for example ProRes MOV, MXF, BRAW or R3D without extra codecs) show an empty
-cell. Installing a codec / property handler pack makes more formats work.</p>
-<p>The aspect ratio is based on the stored pixel dimensions, so <strong>anamorphic</strong>
-footage shows the squeezed (storage) ratio, not the display ratio.</p>
-<h2>Aspect ratio names</h2>
-<p>The ratio is width ÷ height, so it doesn't depend on the resolution: 1280×720,
-1920×1080, 2560×1440 and 3840×2160 are all <code>16:9</code>. Ratios within 1% of a
-common ratio get its name (<code>1:1</code>, <code>5:4</code>, <code>4:3</code>, <code>3:2</code>, <code>16:10</code>, <code>16:9</code>,
-<code>1.85:1</code>, <code>17:9</code>, <code>2:1</code>), and anything from 2.33 to 2.40 shows as <code>2.39:1</code>.
-Portrait files show the flipped name (<code>9:16</code>, <code>4:5</code>, ...). Other ratios show
-as a decimal, for example <code>1.43:1</code> or <code>1:1.43</code>.</p>
-<h2>Showing the columns automatically</h2>
-<p>Off by default. With <strong>Add the columns to video and photo folders
-automatically</strong> on, the mod checks each folder you open. If at least half of
-its files are videos or images, Resolution and Aspect ratio are added to the
-folder's columns a moment after it opens, just as if you had ticked them under
-<strong>More...</strong>. This works for any folder, whatever folder type Windows picked for
-it (also <em>General items</em>). If the folder contains videos, Windows' own
-<strong>Length</strong> column is added too (setting: <strong>Also add Length in folders with
-videos</strong>).</p>
-<p>The columns are added to a folder only once. If you remove them, they stay
-removed for that folder. Folders keep their view mode and column widths: if a
-folder opens in icon view, switch to Details (Ctrl+Shift+6) to see the
-columns.</p>
-<p>Explorer saves these columns with the folder's view, like any column you add
-yourself. After you disable the mod, Resolution and Aspect ratio disappear
-from those folders when they're next opened, but <strong>Length stays</strong> (it's a
-Windows column). Remove it by hand, or reset the folder views (Folder Options &gt;
-View &gt; <strong>Reset Folders</strong> resets all folders).</p>
-<h2>Speed and network shares</h2>
-<p>Values are read in the background and appear a moment after the folder opens,
-so showing the columns never makes Explorer wait. Each file is read once and
-remembered until it changes.</p>
-<p>On network shares, reading metadata can be slow, so sorting by these columns
-never reads files: it uses the values loaded so far, and files that haven't
-loaded yet sort to the end. Showing or sorting a column in a network folder
-starts loading every image and video in that folder in the background, so
-sorting again a little later gives the complete order. On local drives,
-sorting is always complete: values that haven't loaded yet are read first, so
-the first sort of a large folder on a slow drive can take a moment.</p>
-<h2>Limitations</h2>
-<ul>
-<li>The columns are meant for regular file system folders (local drives and
-network shares). In Libraries, search results or the Gallery they may be
-listed under <strong>More...</strong>, but may not show values.</li>
-<li>Images wider or taller than 65,535 pixels show an aspect ratio but no
-resolution.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Alchimistje</name>
-            <uri>https://github.com/Alchimistje</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Zones 1.0.5]]></title>
-        <id>https://windhawk.net/mods/taskbar-zones#cd2c553491640ea89b64c2ff30529350b9ee7dcc</id>
-        <link href="https://windhawk.net/mods/taskbar-zones"/>
-        <updated>2026-12-13T14:03:29.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed an issue where right zone icons could remain shifted to the left after launching certain games or applications.</li>
-<li>Improved automatic icon repositioning when the taskbar layout changes.</li>
-</ul>
-<p>Thanks to @gaveitatry2 for reporting and testing the fix.</p>
-]]></content>
-        <author>
-            <name>Luiz Bizzio</name>
-            <uri>https://github.com/luizbizzio</uri>
         </author>
     </entry>
 </feed>

@@ -28155,7 +28155,7 @@
         "ratingUsers": 6,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1795316500000,
+        "updated": 1797271482000,
         "users": 86
       },
       "metadata": {
@@ -28164,7 +28164,7 @@
         ],
         "author": "CTravkin",
         "compilerOptions": "-ldwmapi -lole32 -loleaut32 -lruntimeobject -luuid -ladvapi32",
-        "description": "Oculta los bordes que el sistema dibuja en las ventanas de las aplicaciones y en los elementos del shell",
+        "description": "Oculta los bordes o cambia su color y ajusta el redondeo de las esquinas de las ventanas y los paneles del sistema",
         "github": "https://github.com/CTravkin",
         "homepage": "https://ctravkin.ru",
         "include": [
@@ -28178,10 +28178,10 @@
         ],
         "license": "MIT",
         "name": "Windows Border Switch",
-        "version": "1.2.6"
+        "version": "2.1.8"
       },
       "metadataEnglish": {
-        "description": "Hide system-drawn borders on app windows and shell elements"
+        "description": "Hide or recolor borders and adjust corner rounding for windows and system panels"
       }
     },
     "windows-hello-auto-ok": {
@@ -28617,7 +28617,7 @@
         "ratingUsers": 7,
         "reviews": 0,
         "trendingSorting": 1.3206685064471353,
-        "updated": 1796115642000,
+        "updated": 1797271488000,
         "users": 105
       },
       "metadata": {
@@ -28632,7 +28632,7 @@
         ],
         "license": "MIT",
         "name": "Wireless Quick Settings",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "withered-foxy-jumpscare": {
