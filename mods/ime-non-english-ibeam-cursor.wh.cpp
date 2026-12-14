@@ -4,7 +4,7 @@
 // @name:zh-CN      非英文输入法文本选择指针
 // @description     Replace the text selection cursor when the language is not English, and restore the default when it is English.
 // @description:zh-CN 非英文时替换文本选择指针，英文时恢复默认。
-// @version         1.1.0
+// @version         1.2.0
 // @author          ZhanXiaoGe
 // @github          https://github.com/zhanxiaoge
 // @include         windhawk.exe
@@ -122,12 +122,22 @@ namespace {
     }
 
     LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
-        if (code == HC_ACTION && (wp == WM_KEYUP || wp == WM_SYSKEYUP)) {
+        if (code == HC_ACTION) {
+            bool up = wp == WM_KEYUP || wp == WM_SYSKEYUP;
             switch (reinterpret_cast<KBDLLHOOKSTRUCT*>(lp)->vkCode) {
                 case VK_LSHIFT: case VK_RSHIFT: case VK_SPACE: case VK_CAPITAL:
                 case VK_LCONTROL: case VK_RCONTROL: case VK_LMENU: case VK_RMENU:
                 case VK_LWIN: case VK_RWIN:
+                    if (up) g_timer = SetTimer(nullptr, g_timer, 50, nullptr);
+                    break;
+                // IME keys (Japanese/Korean). Some send no key-up.
+                case VK_KANA: /* = VK_HANGUL */ case VK_IME_ON: case VK_JUNJA:
+                case VK_FINAL: case VK_KANJI: /* = VK_HANJA */ case VK_IME_OFF:
+                case VK_CONVERT: case VK_NONCONVERT: case VK_MODECHANGE:
+                case VK_OEM_ATTN: case VK_OEM_FINISH: case VK_OEM_COPY:
+                case VK_OEM_AUTO: case VK_OEM_ENLW: case VK_OEM_BACKTAB:
                     g_timer = SetTimer(nullptr, g_timer, 50, nullptr);
+                    break;
             }
         }
         return CallNextHookEx(nullptr, code, wp, lp);
@@ -218,6 +228,12 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
     bool isService = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -229,7 +245,9 @@ BOOL Wh_ModInit() {
     }
 
     for (int i = 1; i < argc; i++) {
-        if (wcscmp(argv[i], L"-service") == 0) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
             isService = true;
             break;
         }
@@ -320,7 +338,7 @@ void Wh_ModAfterInit() {
     using CreateProcessInternalW_t = BOOL(WINAPI*)(
         HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
         LPSECURITY_ATTRIBUTES lpProcessAttributes,
-        LPSECURITY_ATTRIBUTES lpThreadAttributes, BOOL bInheritHandles,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
         DWORD dwCreationFlags, LPVOID lpEnvironment,
         LPCWSTR lpCurrentDirectory, LPSTARTUPINFOW lpStartupInfo,
         LPPROCESS_INFORMATION lpProcessInformation,
@@ -341,7 +359,7 @@ void Wh_ModAfterInit() {
     if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
                                  nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
                                  nullptr, nullptr, &si, &pi, nullptr)) {
-        Wh_Log(L"CreateProcessInternalW failed");
+        Wh_Log(L"CreateProcess failed");
         return;
     }
 
