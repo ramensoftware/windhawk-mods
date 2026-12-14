@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id             win7-action-center-recreation2
+// @id             win7-action-center-recreation
 // @name           Windows 7/8.1 Action Center Restorer
 // @description    This mod restores the classic Action Center flag and flyout and includes a custom Windows 7/8.1 recreation
 // @version        3.0.0
@@ -1410,7 +1410,7 @@ static const LocalizedText kStrings[] =
          {L"Your network user name or password has expired.\nBackup date: %2",
           L"Il nome utente o la password della rete sono scaduti.\nData del backup: %2",
           L"Su nombre de usuario o contraseña de red ha caducado.\nFecha de copia de seguridad:%2",
-          L"Votre nom d'utilisateur ou mot de passe réseau a expiré.\nDate de sauvegarde :%2",
+          L"Votre nom d'utilisateur ou mot de passe réseau a expiré.\nDate de sauvegarde :%2",
           L"Срок действия вашего сетевого имени пользователя или пароля истек.\nДата резервного копирования:%2",
           L"Seu nome de usuário ou senha de rede expirou.\nData de backup:%2",
           L"Ihr Netzwerkbenutzername oder Ihr Netzwerkkennwort ist abgelaufen.\nSicherungsdatum:%2",
@@ -1434,7 +1434,7 @@ static const LocalizedText kStrings[] =
          {L"The last backup did not complete successfully.\nBackup date: %2",
           L"L'ultimo backup non è stato completato con successo.\nData del backup: %2",
           L"La última copia de seguridad no se completó correctamente.\nFecha de copia de seguridad:%2",
-          L"La dernière sauvegarde ne s'est pas terminée correctement.\nDate de sauvegarde :%2",
+          L"La dernière sauvegarde ne s'est pas terminée correctement.\nDate de sauvegarde :%2",
           L"Последнее резервное копирование не завершилось успешно.\nДата резервного копирования:%2",
           L"O último backup não foi concluído com sucesso.\nData de backup:%2",
           L"Die letzte Sicherung wurde nicht erfolgreich abgeschlossen.\nSicherungsdatum:%2",
@@ -1449,7 +1449,7 @@ static const LocalizedText kStrings[] =
           L"Disk alanından tasarruf etmek için yalnızca yeni olan veya son yedeklemeden bu yana değişen dosyalar yedeklenir. Eski yedeklerinizin kaybolması veya bozulması ihtimaline karşı zaman zaman yeni, tam bir yedek oluşturmalısınız."}},
         {1036,
          {L"Backup date: %2", L"Data del backup: %2", L"Fecha de copia de seguridad:%2",
-          L"Date de sauvegarde :%2", L"Дата резервного копирования:%2", L"Data de backup:%2",
+          L"Date de sauvegarde :%2", L"Дата резервного копирования:%2", L"Data de backup:%2",
           L"Backup-Datum:%2", L"Back-updatum:%2", L"Data kopii zapasowej:%2",
           L"Data copiei de rezervă:%2", L"Yedekleme tarihi:%2"}},
         {1037,
@@ -1468,7 +1468,7 @@ static const LocalizedText kStrings[] =
          {L"The disk that your backup is saved on doesn't have enough free space.\nBackup date: %2",
           L"Il disco su cui è salvato il backup non ha abbastanza spazio libero.\nData del backup: %2",
           L"El disco en el que se guarda la copia de seguridad no tiene suficiente espacio libre.\nFecha de copia de seguridad:%2",
-          L"Le disque sur lequel votre sauvegarde est enregistrée ne dispose pas de suffisamment d'espace libre.\nDate de sauvegarde :%2",
+          L"Le disque sur lequel votre sauvegarde est enregistrée ne dispose pas de suffisamment d'espace libre.\nDate de sauvegarde :%2",
           L"На диске, на котором сохранена резервная копия, недостаточно свободного места.\nДата резервного копирования:%2",
           L"O disco onde seu backup está salvo não tem espaço livre suficiente.\nData de backup:%2",
           L"Auf der Festplatte, auf der Ihr Backup gespeichert ist, ist nicht genügend freier Speicherplatz vorhanden.\nSicherungsdatum:%2",
@@ -1480,7 +1480,7 @@ static const LocalizedText kStrings[] =
          {L"Backup completed but one of the drives was skipped.\nBackup date: %2",
           L"Backup completato ma una delle unità è stata saltata.\nData del backup: %2",
           L"La copia de seguridad se completó pero se omitió una de las unidades.\nFecha de copia de seguridad:%2",
-          L"Sauvegarde terminée mais l'un des lecteurs a été ignoré.\nDate de sauvegarde :%2",
+          L"Sauvegarde terminée mais l'un des lecteurs a été ignoré.\nDate de sauvegarde :%2",
           L"Резервное копирование завершено, но один из дисков был пропущен.\nДата резервного копирования:%2",
           L"Backup concluído, mas uma das unidades foi ignorada.\nData de backup:%2",
           L"Sicherung abgeschlossen, aber eines der Laufwerke wurde übersprungen.\nSicherungsdatum:%2",
@@ -1500,7 +1500,7 @@ static const LocalizedText kStrings[] =
          {L"The last backup was cancelled.\nBackup date: %2",
           L"L'ultimo backup è stato annullato.\nData del backup: %2",
           L"La última copia de seguridad fue cancelada.\nFecha de copia de seguridad:%2",
-          L"La dernière sauvegarde a été annulée.\nDate de sauvegarde :%2",
+          L"La dernière sauvegarde a été annulée.\nDate de sauvegarde :%2",
           L"Последнее резервное копирование было отменено.\nДата резервного копирования:%2",
           L"O último backup foi cancelado.\nData de backup:%2",
           L"Die letzte Sicherung wurde abgebrochen.\nSicherungsdatum:%2",
@@ -1521,7 +1521,7 @@ static const LocalizedText kStrings[] =
           L"Au trecut cel puțin%2zile de la ultima copie de rezervă.",
           L"Son yedeklemenizden bu yana en az%2gün geçti."}},
         {1043,
-         {L"Windows cannot find the disk or network location where your backups are being saved.\nBackup date: %2", L"Windows non riesce a trovare il disco o il percorso di rete in cui vengono salvati i backup.\nData del backup: %2", L"Windows no puede encontrar el disco o la ubicación de red donde se guardan sus copias de seguridad.\nFecha de copia de seguridad:%2", L"Windows ne parvient pas à trouver l'emplacement disque ou réseau où vos sauvegardes sont enregistrées.\nDate de sauvegarde :%2", L"Windows не может найти диск или сетевое местоположение, где сохраняются ваши резервные копии.\nДата резервного копирования:%2",
+         {L"Windows cannot find the disk or network location where your backups are being saved.\nBackup date: %2", L"Windows non riesce a trovare il disco o il percorso di rete in cui vengono salvati i backup.\nData del backup: %2", L"Windows no puede encontrar el disco o la ubicación de red donde se guardan sus copias de seguridad.\nFecha de copia de seguridad:%2", L"Windows ne parvient pas à trouver l'emplacement disque ou réseau où vos sauvegardes sont enregistrées.\nDate de sauvegarde :%2", L"Windows не может найти диск или сетевое местоположение, где сохраняются ваши резервные копии.\nДата резервного копирования:%2",
           L"O Windows não consegue encontrar o disco ou local de rede onde seus backups estão sendo salvos.\nData de backup:%2",
           L"Windows kann die Festplatte oder den Netzwerkspeicherort, auf dem Ihre Backups gespeichert werden, nicht finden.\nSicherungsdatum:%2",
           L"Windows kan de schijf of netwerklocatie niet vinden waar uw back-ups worden opgeslagen.\nBack-updatum:%2",
@@ -1532,7 +1532,7 @@ static const LocalizedText kStrings[] =
          {L"Your last backup did not complete successfully. Your files have not been backed up.\nBackup date: %2",
           L"L’ultimo backup non è stato completato correttamente. Non è stato eseguito il backup dei file.\nData del backup: %2",
           L"Su última copia de seguridad no se completó correctamente. No se ha realizado una copia de seguridad de sus archivos.\nFecha de copia de seguridad:%2",
-          L"Votre dernière sauvegarde ne s'est pas terminée avec succès. Vos fichiers n'ont pas été sauvegardés.\nDate de sauvegarde :%2",
+          L"Votre dernière sauvegarde ne s'est pas terminée avec succès. Vos fichiers n'ont pas été sauvegardés.\nDate de sauvegarde :%2",
           L"Ваше последнее резервное копирование не удалось завершить. Резервные копии ваших файлов не были сохранены.\nДата резервного копирования:%2",
           L"Seu último backup não foi concluído com sucesso. Seus arquivos não foram copiados.\nData de backup:%2",
           L"Ihre letzte Sicherung wurde nicht erfolgreich abgeschlossen. Ihre Dateien wurden nicht gesichert.\nSicherungsdatum:%2",
@@ -1603,7 +1603,7 @@ static const LocalizedText kStrings[] =
          {L"The backup completed but some files were skipped.",
           L"Il backup è stato completato ma alcuni file sono stati saltati.",
           L"La copia de seguridad se completó pero se omitieron algunos archivos.",
-          L"La ​​sauvegarde est terminée mais certains fichiers ont été ignorés.",
+          L"La sauvegarde est terminée mais certains fichiers ont été ignorés.",
           L"Резервное копирование завершено, но некоторые файлы были пропущены.",
           L"O backup foi concluído, mas alguns arquivos foram ignorados.",
           L"Die Sicherung wurde abgeschlossen, aber einige Dateien wurden übersprungen.",
@@ -1703,7 +1703,7 @@ static const LocalizedText kStrings[] =
           L"Резервное копирование ваших файлов не выполняется. Нажмите, чтобы настроить резервное копирование.",
           L"Seus arquivos não estão sendo copiados. Clique para configurar o backup.",
           L"Ihre Dateien werden nicht gesichert. Klicken Sie hier, um die Sicherung einzurichten.",
-          L"Er wordt geen back-up gemaakt van uw bestanden. Klik om een ​​back-up in te stellen.",
+          L"Er wordt geen back-up gemaakt van uw bestanden. Klik om een back-up in te stellen.",
           L"Kopia zapasowa Twoich plików nie jest tworzona. Kliknij, aby skonfigurować kopię zapasową.",
           L"Nu se face backup pentru fișierele dvs. Faceți clic pentru a configura backup.",
           L"Dosyalarınız yedeklenmiyor. Yedeklemeyi ayarlamak için tıklayın."}},
@@ -1763,7 +1763,7 @@ static const LocalizedText kStrings[] =
          {L"Troubleshooting: System Maintenance",
           L"Risoluzione dei problemi: Manutenzione del sistema",
           L"Resolución de problemas: Mantenimiento del sistema",
-          L"Dépannage : maintenance du système", L"Устранение неполадок: Обслуживание системы",
+          L"Dépannage : maintenance du système", L"Устранение неполадок: Обслуживание системы",
           L"Solução de problemas: Manutenção do sistema", L"Fehlerbehebung: Systemwartung",
           L"Probleemoplossing: Systeemonderhoud", L"Rozwiązywanie problemów: konserwacja systemu",
           L"Depanare: Întreținerea sistemului", L"Sorun Giderme: Sistem Bakımı"}},
@@ -2370,7 +2370,7 @@ static const LocalizedText kStrings[] =
           L"Вам следует запустить полное сканирование, чтобы проверить наличие остатков этой угрозы.  Пока вы не запустите полное сканирование, ваш компьютер может оказаться под угрозой.",
           L"Você deve executar uma verificação completa para verificar se há vestígios desta ameaça.  Até que você execute uma verificação completa, seu PC pode estar em risco.",
           L"Sie sollten einen vollständigen Scan durchführen, um nach Überresten dieser Bedrohung zu suchen.  Bis Sie einen vollständigen Scan durchführen, ist Ihr PC möglicherweise gefährdet.",
-          L"U moet een volledige scan uitvoeren om te controleren of er nog resten van deze dreiging zijn.  Totdat u een volledige scan uitvoert, loopt uw ​​pc mogelijk risico.",
+          L"U moet een volledige scan uitvoeren om te controleren of er nog resten van deze dreiging zijn.  Totdat u een volledige scan uitvoert, loopt uw pc mogelijk risico.",
           L"Powinieneś przeprowadzić pełne skanowanie, aby sprawdzić, czy nie ma pozostałości tego zagrożenia.  Dopóki nie uruchomisz pełnego skanowania, Twój komputer może być zagrożony.",
           L"Ar trebui să executați o scanare completă pentru a verifica dacă există rămășițe ale acestei amenințări.  Până când executați o scanare completă, computerul dumneavoastră ar putea fi în pericol.",
           L"Bu tehdidin kalıntılarını kontrol etmek için tam bir tarama yapmalısınız.  Tam tarama yapana kadar bilgisayarınız risk altında olabilir."}},
@@ -2828,7 +2828,7 @@ static const LocalizedText kStrings[] =
           L"Dosya Geçmişi sürücünüz dolu. Dosyalarınızın kopyalarını kaydetmeye devam etmek için farklı bir sürücü seçin."}},
         {1716,
          {L"Files last copied on: %2\nYour File History drive is full. Select a different drive to keep saving copies of your files.",
-          L"Ultima copia dei file in data: %2\nL'unità Cronologia file è piena. Seleziona un'unità diversa per continuare a salvare copie dei tuoi file.", L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está llena. Seleccione una unidad diferente para seguir guardando copias de sus archivos.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique des fichiers est plein. Sélectionnez un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов заполнен. Выберите другой диск, чтобы продолжать сохранять копии файлов.",
+          L"Ultima copia dei file in data: %2\nL'unità Cronologia file è piena. Seleziona un'unità diversa per continuare a salvare copie dei tuoi file.", L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está llena. Seleccione una unidad diferente para seguir guardando copias de sus archivos.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique des fichiers est plein. Sélectionnez un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов заполнен. Выберите другой диск, чтобы продолжать сохранять копии файлов.",
           L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos está cheia. Selecione uma unidade diferente para continuar salvando cópias de seus arquivos.",
           L"Zuletzt kopierte Dateien:%2\nIhr Dateiversionslaufwerk ist voll. Wählen Sie ein anderes Laufwerk aus, um weiterhin Kopien Ihrer Dateien zu speichern.",
           L"Bestanden laatst gekopieerd op:%2\nUw schijf voor bestandsgeschiedenis is vol. Selecteer een ander station om kopieën van uw bestanden te blijven opslaan.",
@@ -2861,7 +2861,7 @@ static const LocalizedText kStrings[] =
           L"Dosya Geçmişi sürücünüz neredeyse dolu. Dosyalarınızın kopyalarını kaydetmeye devam etmek için farklı bir sürücü seçin."}},
         {1720,
          {L"Files last copied on: %2\nYour File History drive is almost full. Select a different drive to keep saving copies of your files.",
-          L"Ultima copia dei file in data: %2\nL'unità Cronologia file è quasi piena. Seleziona un'unità diversa per continuare a salvare copie dei tuoi file.", L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está casi llena. Seleccione una unidad diferente para seguir guardando copias de sus archivos.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique des fichiers est presque plein. Sélectionnez un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов почти заполнен. Выберите другой диск, чтобы продолжать сохранять копии файлов.",
+          L"Ultima copia dei file in data: %2\nL'unità Cronologia file è quasi piena. Seleziona un'unità diversa per continuare a salvare copie dei tuoi file.", L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está casi llena. Seleccione una unidad diferente para seguir guardando copias de sus archivos.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique des fichiers est presque plein. Sélectionnez un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов почти заполнен. Выберите другой диск, чтобы продолжать сохранять копии файлов.",
           L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos está quase cheia. Selecione uma unidade diferente para continuar salvando cópias de seus arquivos.",
           L"Dateien zuletzt kopiert am:%2\nIhr Dateiversionslaufwerk ist fast voll. Wählen Sie ein anderes Laufwerk aus, um weiterhin Kopien Ihrer Dateien zu speichern.",
           L"Bestanden laatst gekopieerd op:%2\nUw schijf voor bestandsgeschiedenis is bijna vol. Selecteer een ander station om kopieën van uw bestanden te blijven opslaan.",
@@ -2885,7 +2885,7 @@ static const LocalizedText kStrings[] =
         {1724,
          {L"Files last copied on: %2\nYour File History drive was disconnected for too long. To keep saving copies of your files, reconnect your drive and then run a backup.",
           L"File copiati l'ultima volta il: %2\nL'unità Cronologia file è stata disconnessa per troppo tempo. Per continuare a salvare copie dei tuoi file, ricollega l'unità ed esegui un backup.",
-          L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos estuvo desconectada durante demasiado tiempo. Para seguir guardando copias de sus archivos, vuelva a conectar su disco y luego ejecute una copia de seguridad.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique de fichiers a été déconnecté trop longtemps. Pour continuer à enregistrer des copies de vos fichiers, reconnectez votre lecteur, puis exécutez une sauvegarde.", L"Последнее копирование файлов:%2\nВаш диск истории файлов был отключен слишком долго. Чтобы продолжить сохранение копий файлов, повторно подключите диск, а затем запустите резервное копирование.", L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos ficou desconectada por muito tempo. Para continuar salvando cópias de seus arquivos, reconecte sua unidade e execute um backup.",
+          L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos estuvo desconectada durante demasiado tiempo. Para seguir guardando copias de sus archivos, vuelva a conectar su disco y luego ejecute una copia de seguridad.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique de fichiers a été déconnecté trop longtemps. Pour continuer à enregistrer des copies de vos fichiers, reconnectez votre lecteur, puis exécutez une sauvegarde.", L"Последнее копирование файлов:%2\nВаш диск истории файлов был отключен слишком долго. Чтобы продолжить сохранение копий файлов, повторно подключите диск, а затем запустите резервное копирование.", L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos ficou desconectada por muito tempo. Para continuar salvando cópias de seus arquivos, reconecte sua unidade e execute um backup.",
           L"Zuletzt kopierte Dateien:%2\nIhr Dateiversionslaufwerk war zu lange nicht verbunden. Um weiterhin Kopien Ihrer Dateien zu speichern, schließen Sie Ihr Laufwerk erneut an und führen Sie dann eine Sicherung durch.",
           L"Bestanden voor het laatst gekopieerd op:%2\nDe verbinding met uw bestandsgeschiedenisstation is te lang verbroken. Om kopieën van uw bestanden te blijven opslaan, sluit u uw schijf opnieuw aan en voert u vervolgens een back-up uit.",
           L"Pliki ostatnio kopiowane:%2\nTwój dysk Historii plików został odłączony na zbyt długo. Aby nadal zapisywać kopie plików, podłącz ponownie dysk, a następnie uruchom kopię zapasową.",
@@ -2893,7 +2893,7 @@ static const LocalizedText kStrings[] =
           L"En son kopyalanan dosyalar:%2\nDosya Geçmişi sürücünüzün bağlantısı çok uzun süre kesilmiş. Dosyalarınızın kopyalarını kaydetmeye devam etmek için sürücünüzü yeniden bağlayın ve ardından bir yedekleme çalıştırın."}},
         {1726,
          {L"Files last copied on: %2", L"Ultima copia dei file su: %2",
-          L"Archivos copiados por última vez el:%2", L"Fichiers copiés pour la dernière fois :%2",
+          L"Archivos copiados por última vez el:%2", L"Fichiers copiés pour la dernière fois :%2",
           L"Файлы, скопированные в последний раз:%2", L"Últimos arquivos copiados em:%2",
           L"Zuletzt kopierte Dateien:%2", L"Bestanden laatst gekopieerd op:%2",
           L"Pliki ostatnio skopiowane:%2", L"Fișierele copiate ultima dată pe:%2",
@@ -2907,7 +2907,7 @@ static const LocalizedText kStrings[] =
           L"Unitatea dvs. Istoricul fișierelor este plină. Reduceți timpul în care Istoricul fișierelor păstrează copii ale fișierelor dvs.",
           L"Dosya Geçmişi sürücünüz dolu. Dosya Geçmişi'nin dosyalarınızın kopyalarını sakladığı süreyi azaltın."}},
         {1729,
-         {L"Files last copied on: %2\nYour File History drive is full. Reduce the time File History keeps copies of your files.", L"Ultima copia dei file in data: %2\nL'unità Cronologia file è piena. Riduci il tempo in cui Cronologia file conserva le copie dei tuoi file.", L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está llena. Reduzca el tiempo que el Historial de archivos guarda copias de sus archivos.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique des fichiers est plein. Réduisez le temps pendant lequel l'historique des fichiers conserve des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов заполнен. Сократите время, в течение которого История файлов сохраняет копии ваших файлов.", L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos está cheia. Reduza o tempo que o Histórico de Arquivos mantém cópias de seus arquivos.", L"Dateien zuletzt kopiert am:%2\nIhr Dateiversionslaufwerk ist voll. Reduzieren Sie die Zeit, die der Dateiversionsverlauf zum Speichern von Kopien Ihrer Dateien benötigt.", L"Bestanden laatst gekopieerd op:%2\nUw schijf voor bestandsgeschiedenis is vol. Verkort de tijd dat Bestandsgeschiedenis kopieën van uw bestanden bewaart.", L"Pliki ostatnio skopiowane:%2\nTwój dysk Historii plików jest pełny. Skróć czas, w którym Historia plików przechowuje kopie Twoich plików.",
+         {L"Files last copied on: %2\nYour File History drive is full. Reduce the time File History keeps copies of your files.", L"Ultima copia dei file in data: %2\nL'unità Cronologia file è piena. Riduci il tempo in cui Cronologia file conserva le copie dei tuoi file.", L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está llena. Reduzca el tiempo que el Historial de archivos guarda copias de sus archivos.", L"Fichiers copiés pour la dernière fois sur :%2\nVotre lecteur d'historique des fichiers est plein. Réduisez le temps pendant lequel l'historique des fichiers conserve des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов заполнен. Сократите время, в течение которого История файлов сохраняет копии ваших файлов.", L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos está cheia. Reduza o tempo que o Histórico de Arquivos mantém cópias de seus arquivos.", L"Dateien zuletzt kopiert am:%2\nIhr Dateiversionslaufwerk ist voll. Reduzieren Sie die Zeit, die der Dateiversionsverlauf zum Speichern von Kopien Ihrer Dateien benötigt.", L"Bestanden laatst gekopieerd op:%2\nUw schijf voor bestandsgeschiedenis is vol. Verkort de tijd dat Bestandsgeschiedenis kopieën van uw bestanden bewaart.", L"Pliki ostatnio skopiowane:%2\nTwój dysk Historii plików jest pełny. Skróć czas, w którym Historia plików przechowuje kopie Twoich plików.",
           L"Ultima copie a fișierelor pe:%2\nUnitatea dvs. Istoricul fișierelor este plină. Reduceți timpul în care Istoricul fișierelor păstrează copii ale fișierelor dvs.",
           L"En son kopyalanan dosyalar:%2\nDosya Geçmişi sürücünüz dolu. Dosya Geçmişi'nin dosyalarınızın kopyalarını sakladığı süreyi azaltın."}},
         {1730,
@@ -2925,7 +2925,7 @@ static const LocalizedText kStrings[] =
         {1732,
          {L"Files last copied on: %2\nYour File History drive is almost full. Reduce the time File History keeps copies of your files.",
           L"Ultima copia dei file in data: %2\nL'unità Cronologia file è quasi piena. Riduci il tempo in cui Cronologia file conserva le copie dei tuoi file.",
-          L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está casi llena. Reduzca el tiempo que el Historial de archivos guarda copias de sus archivos.", L"Derniers fichiers copiés sur :%2\nVotre lecteur d'historique de fichiers est presque plein. Réduisez le temps pendant lequel l'historique des fichiers conserve des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов почти заполнен. Сократите время, в течение которого История файлов сохраняет копии ваших файлов.",
+          L"Los archivos copiados por última vez en:%2\nSu unidad de Historial de archivos está casi llena. Reduzca el tiempo que el Historial de archivos guarda copias de sus archivos.", L"Derniers fichiers copiés sur :%2\nVotre lecteur d'historique de fichiers est presque plein. Réduisez le temps pendant lequel l'historique des fichiers conserve des copies de vos fichiers.", L"Последнее копирование файлов:%2\nВаш диск с историей файлов почти заполнен. Сократите время, в течение которого История файлов сохраняет копии ваших файлов.",
           L"Últimos arquivos copiados em:%2\nSua unidade de histórico de arquivos está quase cheia. Reduza o tempo que o Histórico de Arquivos mantém cópias de seus arquivos.",
           L"Zuletzt kopierte Dateien:%2\nIhr Dateiversionslaufwerk ist fast voll. Reduzieren Sie die Zeit, die der Dateiversionsverlauf zum Speichern von Kopien Ihrer Dateien benötigt.",
           L"Bestanden laatst gekopieerd op:%2\nUw schijf voor bestandsgeschiedenis is bijna vol. Verkort de tijd dat Bestandsgeschiedenis kopieën van uw bestanden bewaart.",
@@ -2956,7 +2956,7 @@ static const LocalizedText kStrings[] =
           L"Znaleźliśmy błędy na dysku Historii plików i nie możemy zapisać kopii Twoich plików. Napraw swój dysk.",
           L"Am găsit erori pe unitatea dvs. Istoricul fișierelor și nu putem salva copii ale fișierelor dvs. Reparați-vă unitatea.",
           L"Dosya Geçmişi sürücünüzde hatalar bulduk ve dosyalarınızın kopyalarını kaydedemiyoruz. Sürücünüzü onarın."}},
-        {1738, {L"Files last copied on: %2\nWe found errors on your File History drive, and can't save copies of your files. Repair your drive.", L"Ultima copia dei file in data: %2\nSono stati rilevati errori nell'unità Cronologia file e non è possibile salvare copie dei file. Ripara la tua unità.", L"Los archivos se copiaron por última vez en:%2\nEncontramos errores en su unidad de Historial de archivos y no podemos guardar copias de sus archivos. Repare su disco.", L"Derniers fichiers copiés sur :%2\nNous avons trouvé des erreurs sur votre lecteur d'historique de fichiers et nous ne pouvons pas enregistrer de copies de vos fichiers. Réparez votre disque.", L"Файлы, скопированные в последний раз:%2\nМы обнаружили ошибки на вашем диске с историей файлов и не можем сохранять копии ваших файлов. Отремонтируйте свой привод.", L"Últimos arquivos copiados em:%2\nEncontramos erros em sua unidade de histórico de arquivos e não é possível salvar cópias de seus arquivos. Repare sua unidade.", L"Zuletzt kopierte Dateien:%2\nWir haben Fehler auf Ihrem Dateiversionslaufwerk gefunden und können keine Kopien Ihrer Dateien speichern. Reparieren Sie Ihr Laufwerk.", L"Bestanden laatst gekopieerd op:%2\nWe hebben fouten gevonden op uw bestandsgeschiedenisstation en kunnen geen kopieën van uw bestanden opslaan. Repareer uw schijf.", L"Pliki ostatnio kopiowane:%2\nZnaleźliśmy błędy na dysku Historii plików i nie możemy zapisać kopii Twoich plików. Napraw swój dysk.", L"Fișierele copiate ultima dată pe:%2\nAm găsit erori pe unitatea dvs. Istoricul fișierelor și nu putem salva copii ale fișierelor dvs. Reparați-vă unitatea.", L"En son kopyalanan dosyalar:%2\nDosya Geçmişi sürücünüzde hatalar bulduk ve dosyalarınızın kopyalarını kaydedemiyoruz. Sürücünüzü onarın."}},
+        {1738, {L"Files last copied on: %2\nWe found errors on your File History drive, and can't save copies of your files. Repair your drive.", L"Ultima copia dei file in data: %2\nSono stati rilevati errori nell'unità Cronologia file e non è possibile salvare copie dei file. Ripara la tua unità.", L"Los archivos se copiaron por última vez en:%2\nEncontramos errores en su unidad de Historial de archivos y no podemos guardar copias de sus archivos. Repare su disco.", L"Derniers fichiers copiés sur :%2\nNous avons trouvé des erreurs sur votre lecteur d'historique de fichiers et nous ne pouvons pas enregistrer de copies de vos fichiers. Réparez votre disque.", L"Файлы, скопированные в последний раз:%2\nМы обнаружили ошибки на вашем диске с историей файлов и не можем сохранять копии ваших файлов. Отремонтируйте свой привод.", L"Últimos arquivos copiados em:%2\nEncontramos erros em sua unidade de histórico de arquivos e não é possível salvar cópias de seus arquivos. Repare sua unidade.", L"Zuletzt kopierte Dateien:%2\nWir haben Fehler auf Ihrem Dateiversionslaufwerk gefunden und können keine Kopien Ihrer Dateien speichern. Reparieren Sie Ihr Laufwerk.", L"Bestanden laatst gekopieerd op:%2\nWe hebben fouten gevonden op uw bestandsgeschiedenisstation en kunnen geen kopieën van uw bestanden opslaan. Repareer uw schijf.", L"Pliki ostatnio kopiowane:%2\nZnaleźliśmy błędy na dysku Historii plików i nie możemy zapisać kopii Twoich plików. Napraw swój dysk.", L"Fișierele copiate ultima dată pe:%2\nAm găsit erori pe unitatea dvs. Istoricul fișierelor și nu putem salva copii ale fișierelor dvs. Reparați-vă unitatea.", L"En son kopyalanan dosyalar:%2\nDosya Geçmişi sürücünüzde hatalar bulduk ve dosyalarınızın kopyalarını kaydedemiyoruz. Sürücünüzü onarın."}},
         {1740,
          {L"Reenter your network credentials", L"Reinserire le credenziali di rete",
           L"Vuelva a ingresar sus credenciales de red",
@@ -2982,7 +2982,7 @@ static const LocalizedText kStrings[] =
          {L"Files last copied on: %2\nThe credentials used to access your network location aren't valid, and we can't save copies of your files. Reenter your credentials.",
           L"Ultima copia dei file il: %2\nLe credenziali utilizzate per accedere al percorso di rete non sono valide e non possiamo salvare copie dei tuoi file. Reinserisci le tue credenziali.",
           L"Archivos copiados por última vez en:%2\nLas credenciales utilizadas para acceder a su ubicación de red no son válidas y no podemos guardar copias de sus archivos. Vuelva a ingresar sus credenciales.",
-          L"Derniers fichiers copiés sur :%2\nLes informations d'identification utilisées pour accéder à votre emplacement réseau ne sont pas valides et nous ne pouvons pas enregistrer de copies de vos fichiers. Entrez à nouveau vos informations d'identification.",
+          L"Derniers fichiers copiés sur :%2\nLes informations d'identification utilisées pour accéder à votre emplacement réseau ne sont pas valides et nous ne pouvons pas enregistrer de copies de vos fichiers. Entrez à nouveau vos informations d'identification.",
           L"Последнее копирование файлов:%2\nУчетные данные, используемые для доступа к вашему сетевому расположению, недействительны, и мы не можем сохранять копии ваших файлов. Повторно введите свои учетные данные.",
           L"Últimos arquivos copiados em:%2\nAs credenciais usadas para acessar seu local de rede não são válidas e não podemos salvar cópias de seus arquivos. Insira novamente suas credenciais.", L"Zuletzt kopierte Dateien am:%2\nDie für den Zugriff auf Ihren Netzwerkstandort verwendeten Anmeldeinformationen sind ungültig und wir können keine Kopien Ihrer Dateien speichern. Geben Sie Ihre Anmeldedaten erneut ein.", L"Bestanden laatst gekopieerd op:%2\nDe inloggegevens die worden gebruikt om toegang te krijgen tot uw netwerklocatie zijn niet geldig en we kunnen geen kopieën van uw bestanden opslaan. Voer uw inloggegevens opnieuw in.",
           L"Pliki skopiowane ostatnio:%2\nDane uwierzytelniające użyte do uzyskania dostępu do Twojej lokalizacji sieciowej są nieprawidłowe i nie możemy zapisać kopii Twoich plików. Wprowadź ponownie swoje dane uwierzytelniające.",
@@ -3008,7 +3008,7 @@ static const LocalizedText kStrings[] =
         {1746,
          {L"Files last copied on: %2\nFile History can't save copies of all of your files because of limitations with your File History drive's file system. We recommend you select a different drive.", L"L'ultima volta che i file sono stati copiati il: %2\nCronologia file non può salvare copie di tutti i file a causa delle limitazioni del file system dell'unità Cronologia file. Ti consigliamo di selezionare un'unità diversa.",
           L"Los archivos copiados por última vez en:%2\nEl Historial de archivos no puede guardar copias de todos sus archivos debido a limitaciones con el sistema de archivos de su unidad de Historial de archivos. Le recomendamos que seleccione una unidad diferente.",
-          L"Derniers fichiers copiés sur :%2\nL'historique des fichiers ne peut pas enregistrer des copies de tous vos fichiers en raison des limitations du système de fichiers de votre lecteur d'historique des fichiers. Nous vous recommandons de sélectionner un autre lecteur.",
+          L"Derniers fichiers copiés sur :%2\nL'historique des fichiers ne peut pas enregistrer des copies de tous vos fichiers en raison des limitations du système de fichiers de votre lecteur d'historique des fichiers. Nous vous recommandons de sélectionner un autre lecteur.",
           L"Файлы, скопированные в последний раз:%2\nИстория файлов не может сохранять копии всех ваших файлов из-за ограничений файловой системы вашего диска истории файлов. Мы рекомендуем вам выбрать другой диск.",
           L"Últimos arquivos copiados em:%2\nO Histórico de arquivos não pode salvar cópias de todos os seus arquivos devido a limitações do sistema de arquivos da unidade do Histórico de arquivos. Recomendamos que você selecione uma unidade diferente.",
           L"Zuletzt kopierte Dateien:%2\nDer Dateiversionsverlauf kann aufgrund von Einschränkungen im Dateisystem Ihres Dateiversionslaufwerks keine Kopien aller Ihrer Dateien speichern. Wir empfehlen Ihnen, ein anderes Laufwerk auszuwählen.",
@@ -3037,7 +3037,7 @@ static const LocalizedText kStrings[] =
           L"Het herstellen van uw bibliotheken en mappen is momenteel opgeschort en wordt hervat zodra uw bestandsgeschiedenisstation beschikbaar is.\n%2%% hersteld. Het herstel wordt voortgezet zodra de schijf beschikbaar komt.",
           L"Przywracanie bibliotek i folderów jest obecnie zawieszone i zostanie wznowione, gdy tylko dysk Historii plików będzie dostępny.\n%2%% przywrócono. Przywracanie będzie kontynuowane, gdy dysk stanie się dostępny.",
           L"Restaurarea bibliotecilor și folderelor dvs. este în prezent suspendată și va relua imediat ce unitatea dvs. Istoricul fișierelor este disponibilă.\n%2%% restaurat. Restaurarea va continua când unitatea devine disponibilă.",
-          L"Kitaplıklarınızı ve klasörlerinizi geri yükleme işlemi şu anda askıya alındı ​​ve Dosya Geçmişi sürücünüz kullanılabilir duruma gelir gelmez devam edecek.\n%2%% geri yüklendi. Sürücü kullanılabilir olduğunda geri yükleme devam edecek."}},
+          L"Kitaplıklarınızı ve klasörlerinizi geri yükleme işlemi şu anda askıya alındı ve Dosya Geçmişi sürücünüz kullanılabilir duruma gelir gelmez devam edecek.\n%2%% geri yüklendi. Sürücü kullanılabilir olduğunda geri yükleme devam edecek."}},
         {1749,
          {L"Connect File History", L"Collega l’unità di Cronologia file",
           L"Historial de archivos de conexión", L"Historique des fichiers de connexion",
@@ -3137,7 +3137,7 @@ static const LocalizedText kStrings[] =
          {L"Your File History drive is full. Tap or click to select a different drive to keep saving copies of your files.",
           L"L'unità Cronologia file è piena. Tocca o fai clic per selezionare un'unità diversa per continuare a salvare copie dei tuoi file.",
           L"Su unidad de Historial de archivos está llena. Toque o haga clic para seleccionar una unidad diferente y seguir guardando copias de sus archivos.",
-          L"Votre lecteur d'historique des fichiers est plein. Appuyez ou cliquez pour sélectionner un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Ваш диск с историей файлов заполнен. Коснитесь или щелкните, чтобы выбрать другой диск, чтобы продолжать сохранять копии файлов.", L"Sua unidade de Histórico de Arquivos está cheia. Toque ou clique para selecionar uma unidade diferente para continuar salvando cópias de seus arquivos.", L"Ihr Dateiversionslaufwerk ist voll. Tippen oder klicken Sie, um ein anderes Laufwerk auszuwählen und weiterhin Kopien Ihrer Dateien zu speichern.", L"Uw schijf met bestandsgeschiedenis is vol. Tik of klik om een ​​ander station te selecteren om kopieën van uw bestanden te blijven opslaan.",
+          L"Votre lecteur d'historique des fichiers est plein. Appuyez ou cliquez pour sélectionner un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Ваш диск с историей файлов заполнен. Коснитесь или щелкните, чтобы выбрать другой диск, чтобы продолжать сохранять копии файлов.", L"Sua unidade de Histórico de Arquivos está cheia. Toque ou clique para selecionar uma unidade diferente para continuar salvando cópias de seus arquivos.", L"Ihr Dateiversionslaufwerk ist voll. Tippen oder klicken Sie, um ein anderes Laufwerk auszuwählen und weiterhin Kopien Ihrer Dateien zu speichern.", L"Uw schijf met bestandsgeschiedenis is vol. Tik of klik om een ander station te selecteren om kopieën van uw bestanden te blijven opslaan.",
           L"Twój dysk Historii plików jest pełny. Stuknij lub kliknij, aby wybrać inny dysk, na którym chcesz dalej zapisywać kopie plików.",
           L"Unitatea dvs. Istoricul fișierelor este plină. Atingeți sau faceți clic pentru a selecta o altă unitate pentru a salva în continuare copii ale fișierelor dvs.",
           L"Dosya Geçmişi sürücünüz dolu. Dosyalarınızın kopyalarını kaydetmeye devam etmek amacıyla farklı bir sürücü seçmek için dokunun veya tıklayın."}},
@@ -3151,7 +3151,7 @@ static const LocalizedText kStrings[] =
           L"Dosya Geçmişi sürücünüz dolu. Dosya Geçmişi'nin dosyalarınızın kopyalarını sakladığı süreyi azaltmak için dokunun veya tıklayın."}},
         {1775,
          {L"Your File History drive is almost full. Tap or click to select a different drive to keep saving copies of your files.", L"L'unità Cronologia file è quasi piena. Tocca o fai clic per selezionare un'unità diversa per continuare a salvare copie dei tuoi file.", L"Su unidad de Historial de archivos está casi llena. Toque o haga clic para seleccionar una unidad diferente y seguir guardando copias de sus archivos.", L"Votre lecteur d'historique des fichiers est presque plein. Appuyez ou cliquez pour sélectionner un autre lecteur pour continuer à enregistrer des copies de vos fichiers.", L"Ваш диск с историей файлов почти заполнен. Коснитесь или щелкните, чтобы выбрать другой диск, чтобы продолжать сохранять копии файлов.", L"Sua unidade de Histórico de Arquivos está quase cheia. Toque ou clique para selecionar uma unidade diferente para continuar salvando cópias de seus arquivos.", L"Ihr Dateiversionslaufwerk ist fast voll. Tippen oder klicken Sie, um ein anderes Laufwerk auszuwählen und weiterhin Kopien Ihrer Dateien zu speichern.",
-          L"Uw schijf met bestandsgeschiedenis is bijna vol. Tik of klik om een ​​ander station te selecteren om kopieën van uw bestanden te blijven opslaan.",
+          L"Uw schijf met bestandsgeschiedenis is bijna vol. Tik of klik om een ander station te selecteren om kopieën van uw bestanden te blijven opslaan.",
           L"Twój dysk Historii plików jest prawie pełny. Stuknij lub kliknij, aby wybrać inny dysk, na którym chcesz dalej zapisywać kopie plików.",
           L"Unitatea dvs. Istoricul fișierelor este aproape plină. Atingeți sau faceți clic pentru a selecta o altă unitate pentru a salva în continuare copii ale fișierelor dvs.",
           L"Dosya Geçmişi sürücünüz neredeyse dolu. Dosyalarınızın kopyalarını kaydetmeye devam etmek amacıyla farklı bir sürücü seçmek için dokunun veya tıklayın."}},
@@ -3179,7 +3179,7 @@ static const LocalizedText kStrings[] =
         {1778,
          {L"File History can't save copies of all of your files because of limitations with your File History drive's file system. Tap or click to select a different drive.", L"Cronologia file non può salvare copie di tutti i file a causa delle limitazioni del file system dell'unità Cronologia file. Tocca o fai clic per selezionare un'unità diversa.", L"El Historial de archivos no puede guardar copias de todos sus archivos debido a limitaciones con el sistema de archivos de su unidad Historial de archivos. Toque o haga clic para seleccionar una unidad diferente.", L"L'Historique des fichiers ne peut pas enregistrer des copies de tous vos fichiers en raison des limitations du système de fichiers de votre lecteur Historique des fichiers. Appuyez ou cliquez pour sélectionner un autre lecteur.", L"История файлов не может сохранять копии всех ваших файлов из-за ограничений файловой системы вашего диска истории файлов. Коснитесь или щелкните, чтобы выбрать другой диск.", L"O Histórico de Arquivos não pode salvar cópias de todos os seus arquivos devido a limitações do sistema de arquivos da sua unidade de Histórico de Arquivos. Toque ou clique para selecionar uma unidade diferente.",
           L"Der Dateiversionsverlauf kann aufgrund von Einschränkungen im Dateisystem Ihres Dateiversionslaufwerks keine Kopien aller Ihrer Dateien speichern. Tippen oder klicken Sie, um ein anderes Laufwerk auszuwählen.",
-          L"Bestandsgeschiedenis kan geen kopieën van al uw bestanden opslaan vanwege beperkingen met het bestandssysteem van uw Bestandsgeschiedenis-station. Tik of klik om een ​​ander station te selecteren.",
+          L"Bestandsgeschiedenis kan geen kopieën van al uw bestanden opslaan vanwege beperkingen met het bestandssysteem van uw Bestandsgeschiedenis-station. Tik of klik om een ander station te selecteren.",
           L"Historia plików nie może zapisać kopii wszystkich plików z powodu ograniczeń systemu plików dysku Historii plików. Stuknij lub kliknij, aby wybrać inny dysk.",
           L"Istoricul fișierelor nu poate salva copii ale tuturor fișierelor dvs. din cauza limitărilor sistemului de fișiere al unității dvs. Istoricul fișierelor. Atingeți sau faceți clic pentru a selecta o altă unitate.",
           L"Dosya Geçmişi, Dosya Geçmişi sürücünüzün dosya sistemindeki sınırlamalar nedeniyle tüm dosyalarınızın kopyalarını kaydedemez. Farklı bir sürücü seçmek için dokunun veya tıklayın."}},
@@ -3198,11 +3198,11 @@ static const LocalizedText kStrings[] =
         {1780,
          {L"Restoring your libraries and folders is currently suspended and will resume as soon as your File History drive is available.",
           L"Il ripristino delle librerie e delle cartelle è attualmente sospeso e riprenderà non appena l'unità Cronologia file sarà disponibile.",
-          L"La ​​restauración de sus bibliotecas y carpetas está actualmente suspendida y se reanudará tan pronto como su unidad de Historial de archivos esté disponible.",
+          L"La restauración de sus bibliotecas y carpetas está actualmente suspendida y se reanudará tan pronto como su unidad de Historial de archivos esté disponible.",
           L"La restauration de vos bibliothèques et dossiers est actuellement suspendue et reprendra dès que votre lecteur d'historique des fichiers sera disponible.",
           L"Восстановление ваших библиотек и папок в настоящее время приостановлено и возобновится, как только ваш диск истории файлов станет доступен.", L"A restauração de suas bibliotecas e pastas está atualmente suspensa e será retomada assim que sua unidade de histórico de arquivos estiver disponível.", L"Die Wiederherstellung Ihrer Bibliotheken und Ordner ist derzeit ausgesetzt und wird fortgesetzt, sobald Ihr Dateiversionslaufwerk verfügbar ist.", L"Het herstellen van uw bibliotheken en mappen is momenteel opgeschort en wordt hervat zodra uw bestandsgeschiedenisstation beschikbaar is.", L"Przywracanie bibliotek i folderów jest obecnie zawieszone i zostanie wznowione, gdy tylko dysk Historii plików będzie dostępny.",
           L"Restaurarea bibliotecilor și folderelor este în prezent suspendată și va relua imediat ce unitatea dvs. Istoricul fișierelor este disponibilă.",
-          L"Kitaplıklarınızı ve klasörlerinizi geri yükleme işlemi şu anda askıya alındı ​​ve Dosya Geçmişi sürücünüz kullanılabilir duruma gelir gelmez devam edecek."}},
+          L"Kitaplıklarınızı ve klasörlerinizi geri yükleme işlemi şu anda askıya alındı ve Dosya Geçmişi sürücünüz kullanılabilir duruma gelir gelmez devam edecek."}},
         {1800,
          {L"Automatic Maintenance", L"Manutenzione automatica", L"Mantenimiento Automático",
           L"Entretien automatique", L"Автоматическое обслуживание", L"Manutenção Automática",
@@ -3247,7 +3247,7 @@ static const LocalizedText kStrings[] =
          {L"Last run date: Unknown\nWindows was unable to determine the last date maintenance was run.",
           L"Data dell’ultima esecuzione: sconosciuta\nWindows non è riuscito a determinare la data dell’ultima esecuzione della manutenzione.",
           L"Última fecha de ejecución: Desconocida\nWindows no pudo determinar la última fecha en que se ejecutó el mantenimiento.",
-          L"Date de la dernière exécution : Inconnue\nWindows n'a pas pu déterminer la dernière date d'exécution de la maintenance.",
+          L"Date de la dernière exécution : Inconnue\nWindows n'a pas pu déterminer la dernière date d'exécution de la maintenance.",
           L"Дата последнего запуска: Неизвестно\nWindows не удалось определить дату последнего запуска обслуживания.",
           L"Data da última execução:\ndesconhecido O Windows não conseguiu determinar a última data em que a manutenção foi executada.",
           L"Datum der letzten Ausführung: Unbekannt\nWindows konnte das letzte Datum, an dem die Wartung ausgeführt wurde, nicht ermitteln.",
@@ -3256,7 +3256,7 @@ static const LocalizedText kStrings[] =
           L"Data ultimei rulări: necunoscută\nWindows nu a putut determina ultima dată la care a fost executată întreținerea.",
           L"Son çalıştırma tarihi: Bilinmiyor\nWindows, bakımın çalıştırıldığı son tarihi belirleyemedi."}},
         {1806,
-         {L"Last run date: %2\nWindows automatically schedules maintenance activities to run on your computer.", L"Data dell'ultima esecuzione: %2\nWindows pianifica automaticamente le attività di manutenzione da eseguire sul computer.", L"Fecha de la última ejecución:%2\nWindows programa automáticamente las actividades de mantenimiento para ejecutarse en su computadora.", L"Date de la dernière exécution :%2\nWindows planifie automatiquement les activités de maintenance à exécuter sur votre ordinateur.",
+         {L"Last run date: %2\nWindows automatically schedules maintenance activities to run on your computer.", L"Data dell'ultima esecuzione: %2\nWindows pianifica automaticamente le attività di manutenzione da eseguire sul computer.", L"Fecha de la última ejecución:%2\nWindows programa automáticamente las actividades de mantenimiento para ejecutarse en su computadora.", L"Date de la dernière exécution :%2\nWindows planifie automatiquement les activités de maintenance à exécuter sur votre ordinateur.",
           L"Дата последнего запуска:%2\nWindows автоматически планирует выполнение операций по техническому обслуживанию на вашем компьютере.",
           L"Data da última execução:%2\nO Windows agenda automaticamente atividades de manutenção para serem executadas em seu computador.",
           L"Datum der letzten Ausführung:%2\nWindows plant automatisch die Ausführung von Wartungsaktivitäten auf Ihrem Computer.",
@@ -3266,7 +3266,7 @@ static const LocalizedText kStrings[] =
           L"Son çalıştırma tarihi:%2\nWindows, bakım etkinliklerini bilgisayarınızda çalışacak şekilde otomatik olarak zamanlar."}},
         {1807,
          {L"Last run date: %2", L"Data dell'ultima esecuzione: %2",
-          L"Fecha de la última ejecución:%2", L"Date de la dernière exécution :%2",
+          L"Fecha de la última ejecución:%2", L"Date de la dernière exécution :%2",
           L"Дата последнего запуска:%2", L"Data da última execução:%2",
           L"Datum der letzten Ausführung:%2", L"Datum laatste run:%2",
           L"Data ostatniego uruchomienia:%2", L"Data ultimei rulări:%2",
@@ -4492,7 +4492,7 @@ static const LocalizedText kStrings[] =
       L"Чтобы решить эту проблему, удалите некоторые файлы из рабочих папок или попросите в своей организации больше места. Откройте рабочие папки для получения дополнительной информации.",
       L"Para corrigir esse problema, remova alguns arquivos das Pastas de Trabalho ou peça mais espaço à sua organização. Abra Pastas de Trabalho para obter mais informações.",
       L"Um dieses Problem zu beheben, entfernen Sie einige Dateien aus Arbeitsordnern oder bitten Sie Ihre Organisation um mehr Speicherplatz. Weitere Informationen finden Sie in den Arbeitsordnern.",
-      L"Om dit probleem op te lossen, verwijdert u enkele bestanden uit werkmappen of vraagt ​​u uw organisatie om meer ruimte. Open Werkmappen voor meer informatie.",
+      L"Om dit probleem op te lossen, verwijdert u enkele bestanden uit werkmappen of vraagt u uw organisatie om meer ruimte. Open Werkmappen voor meer informatie.",
       L"Aby rozwiązać ten problem, usuń niektóre pliki z folderów roboczych lub poproś swoją organizację o więcej miejsca. Otwórz foldery robocze, aby uzyskać więcej informacji.",
       L"Pentru a remedia această problemă, eliminați unele fișiere din Folderele de lucru sau solicitați organizației dvs. mai mult spațiu. Deschideți Foldere de lucru pentru mai multe informații.",
       L"Bu sorunu çözmek için Çalışma Klasörlerinden bazı dosyaları kaldırın veya kuruluşunuzdan daha fazla alan isteyin. Daha fazla bilgi için Çalışma Klasörlerini açın."}},
@@ -4528,7 +4528,7 @@ static const LocalizedText kStrings[] =
           L"Некоторые типы файлов не допускаются в ваши рабочие папки и не будут синхронизироваться.",
           L"Alguns tipos de arquivos não são permitidos em suas pastas de trabalho e não serão sincronizados.",
           L"Einige Dateitypen sind in Ihren Arbeitsordnern nicht zulässig und werden nicht synchronisiert.",
-          L"Sommige bestandstypen zijn niet toegestaan ​​in uw werkmappen en worden niet gesynchroniseerd.",
+          L"Sommige bestandstypen zijn niet toegestaan in uw werkmappen en worden niet gesynchroniseerd.",
           L"Niektóre typy plików nie są dozwolone w folderach roboczych i nie będą synchronizowane.",
           L"Unele tipuri de fișiere nu sunt permise în folderele de lucru și nu vor fi sincronizate.",
           L"Çalışma Klasörlerinizde bazı dosya türlerine izin verilmez ve senkronize edilmeyecektir."}},
@@ -4838,7 +4838,7 @@ static const LocalizedText kMessages[] = {
      {L"Worker thread failure during initialization: HRESULT=%1.\r\n",
       L"Errore del thread di lavoro durante l'inizializzazione: HRESULT= %1.\r\n",
       L"Fallo del subproceso de trabajo durante la inicialización: HRESULT= %1.\r\n",
-      L"Échec du thread de travail lors de l'initialisation : HRESULT= %1.\r\n",
+      L"Échec du thread de travail lors de l'initialisation : HRESULT= %1.\r\n",
       L"Сбой рабочего потока во время инициализации: HRESULT= %1.\r\n",
       L"Falha no encadeamento de trabalho durante a inicialização: HRESULT= %1.\r\n",
       L"Worker-Thread-Fehler während der Initialisierung: HRESULT= %1.\r\n",
@@ -4850,7 +4850,7 @@ static const LocalizedText kMessages[] = {
      {L"Failed to set icon state when adding new notification: HRESULT=%1.\r\n",
       L"Impossibile impostare lo stato dell'icona quando si aggiunge una nuova notifica: HRESULT= %1.\r\n",
       L"No se pudo establecer el estado del icono al agregar una nueva notificación: HRESULT= %1.\r\n",
-      L"Échec de la définition de l'état de l'icône lors de l'ajout d'une nouvelle notification : HRESULT= %1.\r\n",
+      L"Échec de la définition de l'état de l'icône lors de l'ajout d'une nouvelle notification : HRESULT= %1.\r\n",
       L"Не удалось установить состояние значка при добавлении нового уведомления: HRESULT= %1.\r\n",
       L"Falha ao definir o estado do ícone ao adicionar nova notificação: HRESULT= %1.\r\n",
       L"Beim Hinzufügen einer neuen Benachrichtigung konnte der Symbolstatus nicht festgelegt werden: HRESULT= %1.\r\n",
@@ -4862,7 +4862,7 @@ static const LocalizedText kMessages[] = {
      {L"Icon processing of new notification failed: HRESULT=%1.\r\n",
       L"Elaborazione dell'icona della nuova notifica non riuscita: HRESULT= %1.\r\n",
       L"Falló el procesamiento del icono de nueva notificación: HRESULT= %1.\r\n",
-      L"Le traitement de l'icône d'une nouvelle notification a échoué : HRESULT= %1.\r\n",
+      L"Le traitement de l'icône d'une nouvelle notification a échoué : HRESULT= %1.\r\n",
       L"Не удалось обработать значок нового уведомления: HRESULT= %1.\r\n",
       L"Falha no processamento do ícone da nova notificação: HRESULT= %1.\r\n",
       L"Symbolverarbeitung der neuen Benachrichtigung fehlgeschlagen: HRESULT= %1.\r\n",
@@ -4874,7 +4874,7 @@ static const LocalizedText kMessages[] = {
      {L"Icon processing of notification removal failed: HRESULT=%1.\r\n",
       L"L'elaborazione dell'icona per la rimozione della notifica non è riuscita: HRESULT= %1.\r\n",
       L"Falló el procesamiento del icono de eliminación de notificación: HRESULT= %1.\r\n",
-      L"Le traitement de l'icône de suppression de notification a échoué : HRESULT= %1.\r\n",
+      L"Le traitement de l'icône de suppression de notification a échoué : HRESULT= %1.\r\n",
       L"Не удалось обработать значок удаления уведомления: HRESULT= %1.\r\n",
       L"Falha no processamento do ícone de remoção de notificação: HRESULT= %1.\r\n",
       L"Die Symbolverarbeitung zum Entfernen der Benachrichtigung ist fehlgeschlagen: HRESULT= %1.\r\n",
@@ -4910,7 +4910,7 @@ static const LocalizedText kMessages[] = {
      {L"Failed to process new crimson event from channel %1: HRESULT=%2.\r\n",
       L"Impossibile elaborare il nuovo evento dal canale %1: HRESULT= %2.\r\n",
       L"No se pudo procesar el nuevo evento carmesí del canal %1: HRESULT= %2.\r\n",
-      L"Échec du traitement du nouvel événement cramoisi du canal %1 : HRESULT= %2.\r\n",
+      L"Échec du traitement du nouvel événement cramoisi du canal %1 : HRESULT= %2.\r\n",
       L"Не удалось обработать новое событие Crimson из канала %1: HRESULT= %2.\r\n",
       L"Falha ao processar novo evento carmesim do canal %1: HRESULT= %2.\r\n",
       L"Neues Crimson-Ereignis vom Kanal %1 konnte nicht verarbeitet werden: HRESULT= %2.\r\n",
@@ -4946,7 +4946,7 @@ static const LocalizedText kMessages[] = {
      {L"Failed to process an existing event for channel %1: HRESULT=%2.\r\n",
       L"Impossibile elaborare un evento esistente per il canale %1: HRESULT= %2.\r\n",
       L"No se pudo procesar un evento existente para el canal %1: HRESULT= %2.\r\n",
-      L"Échec du traitement d'un événement existant pour le canal %1 : HRESULT= %2.\r\n",
+      L"Échec du traitement d'un événement existant pour le canal %1 : HRESULT= %2.\r\n",
       L"Не удалось обработать существующее событие для канала %1: HRESULT= %2.\r\n",
       L"Falha ao processar um evento existente para o canal %1: HRESULT= %2.\r\n",
       L"Ein vorhandenes Ereignis für Kanal %1 konnte nicht verarbeitet werden: HRESULT= %2.\r\n",
@@ -7071,7 +7071,106 @@ static const WCHAR icon_id6_b64[] =
     L"iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAARLSURBVFhHvZd/SJx1HMcf2fxRuttynid3mjk7XWLLVcoG7o/ixAVa/pFBgzCKMPr1hxQWJl00GxQIJZuEf2QQFEYkBbOkS7AoEtO2GW1e2rEs5+6cZ5qPP+/d+/Pc97HLtna3c77hxfN9Hp/7vN/P9/n+eNSoTPIYcSukLde2TJHm0fA0eZjcS4qJhcQlozCUzPMYOUJyyDXJKKL8kZ2dfUw1L6vJycmLw8PDZ7u6uvqbm5s/cjgcx8wapJrErJgChEIhrK6uYmlpCQsLC/D7/Yvt7e29SUlJr6paZVI0FsUVYG5uDrOzs/B4PCOqloypmLQpAWZmZmC1Wl9X9ZKlcLTatABmLZJKotb1CPA8ySJRaVMDNDQ0fGjWJDIr7GSjMsj2cHOTA3BWhFpbW0+ada/C/SR8ourHHWB6etpoj4+PX+T07KmsrDxuepi4XK62tLS019T59QkwPz9v3LO2tqZ++Y8CgcC08n2ObH2Ajo6OHuVbQ7Y2QDAY/NNms5nrhTFAtzRAS0vLx8rzQWLosgF0XV/s7e39vrGx8YPa2tp3qqurT5j3VlVVnaivr3+vs7PTw8EWiAxwaeQM9BY3psoPQC9wYDYnAxMHS7B49ChGPvt0TNV4kewkhv4ToK+vb1CO5t/+D6fT+UZdXd27P3Z/8sebO5K7cXchUOwADh8CDu4D7iwASouAjETMp6fgZU3rfiIz/RH+dl1GIeVvPEUEss/LR4e8KxsxJe084q6oqDj+VdtbZydvsYaQvxu4zQ7kWICiHKCQ7fwsII/XUzUDXdMwtl1b+Wm/c33XvFKAO8jV9Chxv23P6IF9J3A7n3xfLlCyRwoBWamA7YZw+y4ncE8pkKAhwPNRTXsqXOLKAaLSrUmJR1CSD6TRZD+NTZXtNZ52Xswfuk9dBFZKC+FPS8F4OITxORdXAF++owm5fPr0bcCBYmBpUVWiXngWeObxcFtd/4LmZxQ/52Y2SY24Alwo4lPnZwJ21dU5u/4dQqTOOarxLY2HyAj5ja9IasQVYMpC04xkYHcijynwW3dgRoJsCMHvNXSTczQ+TaQHThGpEVeACTGjeYjmQZr7yFzlIeiqnhlErzkc7nbiJWObFcCXx+633YhLNJ5y3AT9gQpVidr4Kp6sw680nSDnGdxr2RZ/gFEOJB8L/sIA+l5OQ5EyfoUm70sPRQapqUCQ9w/z+imnI/5BKFNpkMV+YNEphjDNuOJhgNeGePRFhOD9YgJ5dUMJ4WkoKdzLy8srcoO0FVHrNBcVGd1fEwnSxuJyLgNOutw0NY/cEPBdxEL0EnHL5nOtAc4VOMoGE7QVbnP4RgzZEzLVZMCdJxeUsfA7GUhPWRl1la8vxbLem6YmMf9z4S28ufhLLs39NOinqRzl1YjhX8RL+BkED+/xusplf1mXbIsSwugJEte/533cpBikyZuejM9pyDZ8WRbp8qaB8AYWIU37G1xt2pFGvWvBAAAAAElFTkSuQmCC"; // Tray: Bianca + X Rossa
 
 static const WCHAR icon_shield_b64[] =
-    L"iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAisUlEQVR4nL17S69k13Xet9be+zyr6r5v9+VDoijKctgOYINSBslABCwECBDAo+bM1sSWkYn+Qndrnok9kuwMHGRi9iwB5ACekIAAG7AVwTbZepEUH+rnfVWdOs/9WCuDut1qspuUpQDZQKHurVv3nL2+vR7f/tY+hI8PUlW89tpr/PLLLxMABsCLxYKapqG2bWk2m+nu7m761re+5YlI8Snjla9/feuV33r532aZ+yqz+T0QvUjEByCURGCCEkPYkBIjKUFABFGRXpXuKeQnPvp/6Pvu77/znf/xT592HwBQVbp586Z7++23LQAsFgttmkZ3d3f17OxMAcitW7f09ddfFyICgEfztp+8FhGRqsr169fp1q1b+vLLL0vTNHjmmWfozp07dPfuXX38Ak8bL730Uv7vf/d39+dZuUOG58RcEMERyIDIAGCoEBOICERQJchDYxiqTkBlHtOiqrZ3vvnNb+5/97vfPXnavS4MAoB0MbdHBh4dHen3v/99vPzyy/r666/rJ40HAML/26Br1665xWJh3n33XRPj3JyfP8gOD3d29vfnz9Rl+SXnzBVr7ZcIeJaJtkFaKIhVQACRkIECChAEUFUdoHqmIh9KklsphX/puvVP1uv1naKYRtUkRWFT25Y6m83SrVu3ws2bN9NvasAnPeDXGt/4xrX8zPt5e9bPxG7VlFO1k+/XWVXsujy/NJtVn5uVxTNVnu1YSxUz5QQ4BVEUJlEmgUMEq8BAFKqqmUiqROJO8tOz49SOQHQW02GMqQ+gMY15XxTUZ5lvn3vuuQbA8P8dgG9+85tuscA2stmhtXxYSrmfSHdJ7E5Z5Lt5Xu0WZX2wWFSH24t6p3B25iwXTGRFiYIQJThEtYiwKjBIQqoqkBRn3nc69mvmNtTRmyOJ2TlY1yzSWMPnZIsT5/j+Xkl89erVdPPmTf+b2PG0ECD8ihj/xje+URweHu7u7l46Ims+b519fpr8cwq9rCIHmXM7dVXMd7bm9e7WVrW9Nc9mZWGyzBljiEWZkoJEGQKjSRkKQhKoakoxhth3bWzXq2m1PO2b5rybxqGNITTMdMrG3s9c/guBfjiO4f2+7++8//77Z3/1V381/ivs/ZhtT/MAunr1Ku/s7HBd1/byZWv7vjLvnZyYdrUyU9+XxpRza+1eWdKzi6p8scizF1Sq5xXpmZjkkIkX7PKiKCtoVmKgEkELdZLDGgdjiJgEFhFGgzr1YCQAopLETBpztRMHp8iyDFk+F+JqEsXaWHPirL1rDO2kFGeqq6JpmllZmpM/+IP/uMqyrXF/fz8uFgvZ39+Pb731VnrhhRfirVu39ObNm/JJYz8JAL3yyismz/Msz0NljFm052Y7Uj/bZi5R1LlDVoo1MzFmK2NzeXtWPre9qJ8rHV9m4EChW2QzeMowaIYOOc4nh2G0JCaDyTIUVlGbCXMeMMM51VghxwCjnkQIIg45ZahzB13M4PItDsmUMUlprc2d5Rw6lePQVdMwbBlDR5l1Z/s7+w1ZMzhHQwg63L9/1s7n8/XJyUmT5/n4ta99bXrzzTcTPq0MXr16lQHkWZYtrC33MuZn2PKzlsx+XvB2BVMblxeFc4VzWWnzfKsoq/3txWJ3Z5YtCsuVMYxJCGcj0HbAcQvc7iMeTAY9RbCzmGWCPdfjsn2Ay/QRDug2tugMOU2AGgjNoboL6B4c76IsZijMHGQyOEeFY9kO09qQxrJ1tOes+XyeZa3WVccm6/OsakzulhA6FSnvi4R7VVWdXblyuH711WvjjRs3HoHwCIBr167xD37wg3xra2teVdWBpex5k+cvWue+QEzPkEn71rpZVMmdsbYuS2tcnsOVFfK64KLMssIRk6ifhMIUsQ4BD7qE9xvFRx3jXDKIiZi7iMtZi849AMx7KMzPUJi7cKYHOIOYPQgdQfl5EBGcrQTZHHlZSO4MGL6YQG5yqLMs2yuKakyz6LO8Gom4t1m+ZLanqukeWLeiR55lmfV+B3fv3pWrV69OD0vn4x7AOzs7ZZ7nu9ba5zjPv2it+7LL8y9kzh3V0D2VNGeoM8ZwUc80ryqeTGFOYsGTL1HBqWFJ/RRwOrGeBeUmAuuovIqMk8A0gFBxgjcjSrfEvruPyX0IZB+A8xZkM1jeh+NRhCHMuaipErGjjABHTCw+SzRwZrUuiiLV821hW0hKKRBRbw2tADlLKW4RUd2nlBORcc5J3/cRQATwcQDef/99q6qLLMsuM/OLxph/Y/P8S3k1e6Yu8r0qN4vacl5lDGMYwRQY7RytXeDBVCF6BxVSBkQjyxQYbXA6GYOsIq2ppHwsMHiLIXqsk6ATj4AOZJbI+RyVm0Al4DJRww6MHF4cJAmJNIDUpIaNAMYqUekcFovamGwBH4EUI1RCRRoKCUM9+amC6iyEUGVZRr33U1EUXdu27RM5oO97O5vNFsx8xMxfNNZ+2bn8haqebW3NZ9XuPM8OZzkWuYGCcB4NPvIFHgw1ft46HPeEfkpEMXBBiSqnKAuDLHPYLRzRrCLtS2ANDP0ECgQoYEhQOEVdKmZzgGZAyj1ZtDDhAZsRNA0dez+jqBkpWzY2B+wc1hygLg+RVbtQrgAQJA5WY1eN3TLrunURQlgYM8yIKFLCapz0eD6fHz8BQFVVlkVmAA4APG/ZfC7P3eVZXdut7S0+3FukvcqZWWZoSoplR1gHxi8mhx8vgfeXCU0XwSnSlhW6PGc8Zy0uzzMs6gIlKqQ8R9CE82SQKcMRI7MGZe5QVQXqeQS2DCTLNzx56AnpAWRokIJF9IQEC7E1KDsA8gSX15rluzBFBesKNbyIYWjQOi0AybpunDNzycxLZv0A8PNxHO3TPIDrus5FZAGiXWbaq8uiWMxrbM3nMl9sx7IuYwRMMwgdI+FeULo3Ee4NSg96oWZIcKJATrRQA7EOtshQVTkYGWbJocyAzhAcEywRnDXIXIY8r2AKA5Q5TF4j1wICgvgOOjbQMQIqiNGqpAUYkxDl6txCMt7SLJshK0u1tkiTE9Y0mBCSqarRMZ/tA9gTkQUR5cYYfgKAoggUAZOUMlUUlrmcVwW26wKzKmeTlbRCqcuR8FEb8W6T8G6b9GQCIiWUucKQUg7GbsG6NXdUlhls5iBsEBLDJyCKQnVDyZgAwwRjLdiWgC0BngFmDkMZMp2AuAanHqw9DCX4ySEqVMWBYqk8OrBRGDMhsx7W7QKWKS9qFFVCXnaw1jlACyLNmMWWZUlPALBeA8U2EEUgADGBSseY5wZV7uCVzf2e9Wcr4h+fGvr5SvCgZ/RRUWdMi8zCEaM0oFlusF1bbNUWZBhdJJwNgvM+YT0IfBAUoiCjYAKIGUQ5gByQXUB3AXawroOpFZYmODshKxRDzzRNCj8NJPEeiR81Tg2MXyLqIIQXSOwOs3VgW4JMBjCDACVNKiJqzC9L3yMAnHOqqpIUSYFgCNGRutICjglNBN1pFW8dK//wWOijRjUkxaIAHdYGB6XBIgdKx3DOwFoDYwhRBesx4aQlnK4F6z4i+QSIgJ2AGSAyUMoBrYG0A0n7UJODbQtjEpyNcBngyghbGtjOEq89pvUp+WEJ358DvgeRIbIzlaqCagEhC1GCioqqBlWJqirDMDydCaoaEdEEIDJRsKyZJSWGkE+q54Pqh6uEd88S7rQRuQXqnDHPGZcXjL2KkDmGkkEAYYqK0SuaUXDeAU3HGMcIEwSbvcBGcgIxFBaKDEABRQ1QBTYOTAGwEWwZnE0gpyCToGlE6jv4GBCnDpAMnB/C1itoHiRJpqqkAlYQeYIGQKMxKiE8xQMAABGgfCNzEZESkRpmMBFEFGMUtEG0GROCFwVtpp9ZRpkxsoxhmOCVMEag84pmEDR9QtsrhoERpwQTE4wRGFEYAEQAWAEWwCSQETAziAuAF4AGEAjOdFAeAQwQ7xHWAybyCImRwogUPJKIsiqIWIlZaaNyKaAKCCISAPM0ABZQTiQXOiCgvJmWXgh/SqQClkhGE0EjDAyYGUoEr4w+EhKAPgjaoOimhG6IWPcJw8gIE0O8gJKAVcCiIFUQEkAB4AFkWhC3ADkADpAc0DmABDIKmwdAEqQKmIqIIVPQaKDkoBufIhAroHQhNBEUDBCpEtnNOj/dA1iZiDYynSpYFSwgKDZZ27GiYEFpEjIjyDfJBUGBLgIewBQFrVe0k2D0EX4MGMaEMBrIZEBeQZLAELAIGAKiBCIPogTQEkABKENTDRGAxG2SpMlgDIMyRcoVriCYPANnJYRLqCmglIGIiBQbqVEFDxeTiEiEP6aBfKYiJABENi9AYSHIWVDy5t2QQFUwRcHaEyjSZvXHhH4SBB+hU0SYEtKogNcNABDAyGObUgEQAHioWiDlSGogKoA4kCYYAjgjEDPYMIwzMM6CnAVsDnAOsAPIfMKCzx5PB4CgClIoVC9cibApWZYUlgQGAmhESIQhAGtvAdoA0E2CaRKoD6DJQ6cE4xk2WCAqDAWwpg0QvHHWBEFMERpGJOkQkSGpgtSBFTBmgqEIQwCphWgGoQRlhrKBMm1eD9f3oXatqqpKGzv4CVMfA6CBUK1KqqpQIlX95aU2gQElJoBIISpISTB6oJsUzAlgxhAVU1CEIOAQYUOACREmMGwQaALYxI3xmwwFYUICISaFTBGBRnhtIRrBsGAA1kZYihAIoBY+ZIgxIQkgRJtMRbJJpnjkXI/eFBep7BP68ZMe8JjX0MM3IpDSplyRgYARhBAVaCdFMQhEAWLBlIDgAfUCGwTsBeQFGgAJihgJEYSkF7mFFcwCpgiWAARAxGwM0wHY3BYqCiECbbRzpIkhkQFNMEgAR7BJYJKLiRNUiXSDzEZ5f0pIfGYOuLj3L2s1GSQAXhVDYkAUS9rE5RQ3XY6QgBQV5IEsEqInkDcYR4t2yjEGRhLBEHNEZRhOKM2EmengeADUQVOCxgBRgmGFMQILArMFq4EIw3gPFz1yTRCeAPZwHGE54RNR8Jm9jycAkEe5aQMckV4UaoKQQVDCKAREA0RFFMYShBAAhiIkhUQFBSCLjCIaUGD0Y4ZmLJGihVdgNxSIYmApojY9nF0DJgBpQKkJpBEiBENpwxcIoGgBdZDI0BCQpxGFCogslCcYjrAkSKSb9b4oAqpIRJoAESHRT+EBQBLWTQYQASCq+jERWRVIShQSgERAIEAZgQk+KViBkAQSBBTT5jJJQREYIiOJBcTBS4agFgIGQ2Hpggc8ulGCFUFShkmAgWyWURMQAY0MTB4UPExSNZIIENBDznMxeRGhJAIFRYhGiCSRpFlWPkmFe+fUqQppirLhCiHJJrY32VDAGmAlIBMPSLgAx6CCwQwKA0FA2mRnirAU4EwEQEgZEGEQbUKZTSiyAGOACIs+FoCvARmA6BD8DF2oIGrAJGAjD8MaAkaKijAyxhHoJ0WMBdjmMOLAaggXpUtFSFIEkU4KeAgCgPTpewHvRQsOEJ0ENCWhFITYKQAkZPCYocEu1mhoABlFnjnsFRkWGcFAkFJEigkiESwJRgUQwpQKDLFEVIvSehyVS5R5Qi81bg+XkWBR8QSfLIZQY0w5RA2INkny4R5aQZAoiJOH70ZMvUBljpz3UMUZZikjA1ZsyrSqRgUwqWKKghBjTE8NgSkEyYQCxI7Q1AHURjVjEOuSkiH1qFJDB3QPnzf3kLsVsixhVmc4mJVYlAaOgKQRKSWICEjlYSqBqEWCQyJGxoKSR8zdhHPZxb80Dj9tP49cE6IwvDgk3TSRAd2kINWHrWQgCdLkEfsBOkW1WtCCL2Fv2gdCRXViYogwRbDGAGgvQn1QnUQ4xhjkCQCqaRJlDki2A6RJyk1U13qxdUzkSCdTyyk/Q+/D2/dwubiPygXdWeQ43Klpq8qROYJSQhKFqG4SEAikCssKYxTKAqMGXchxMtS43x/gR+sX0E45OPHm/0hgWB7rY22SsGGCIQKrQL2HDoPyOKFi0ktmQWG6RC5UZCOIEMTCR8epJ8haVNuUaPAqoVt3T4bAarXS7cp5qk1PEtcKXgW4dkzGlQJGmkyt53REv4CzP4XPf4F5OWJ/UeLSzgKLeYUsNyCjSCobOUs3Rx8MFIXxKN0E2AjEDL9o9/FPJy/gx+vP4a3mBXzY7EFDDkWEsRNK68EkUDAUDCKGMwxrGBYCBA/pe9ipx4ID2iKDm+ZYTAXNE2lpJFp4bzl1BFlH0W5IOo6TCU3TPAnAfD6XMDYRKYyaUidKbVLTB+FZSMiMeJTaYo9OUJjbUPchFvmIg2qGg1mP+WKGrHAgu+FdQoSkvMnkEGSuB7IesB7wJYQNfto8i14q3B4v4177LOArgOLme9kI+wgACzaMzG1UJwuBiEeSFhxbbNEATIRdb3EUHUIULSkmo9EbSM+qfUwYYuApxhTrun4yBE5OTnSRI2gII6CdKLqoNAQhH1MqEQM5mTCjHrnpQLbF3HrsOMbCVchcDmQPu/8KQwSDh3GcAOcBNwLGAyCUNsCwIqrFkAogzoCYbb4uFpAckWUzRbIQZoixSI7BJIjkEbwD2FBQh4UknCegj9ApJkkUIyROBtID0olq71Un7zk2Z/mTHpDnudK4jFEXo2rqVHSdRHof4+QDEolXJ4KMDKxxYJsjNwSmAkkzqGQgyTZs01yQJ2IAZrOqHADKLhhphiAGIgSGwFIETARMtpmRI8AxNnqZBdjCOgNXMGwOZWZSzwhiCGI0JgNvBZMmDFHUhxQjvNcYBkmpg8haVTvRNE4UonMnTwJw+/Zt/dx+HRBkUMFaVZsYQxv8OI6jjapRSSwsz2GyA7DxqnaCR44+zBB8CccOVhlkCWQJQoxEDKKA/FE70gM+Rx9ypEQXTHAAXLtJdpaALCLLEzJDIN7wAOsULmdwpgAlON5wkqAJdUooigTmCJEowac4iZ/Ex06iNCq6UlCDJP0UYzi5+xQP2NraEj+uvMatjkhXKcVVjGMzjl2fsQngkFhzS/aAbPkCkHKIbeFJgGjgRwuHzYthwWQgzEgEENmN8sMCqAFChjE4JCEYRJRmQuaGjaJjDcgJKifIHYOtgG2CtYAx2Ow6NSDniDIbAQTUmrCXR8yyABavkw+p94PXwXcxxnOBnirkXEjWQxBf14dP5oAfvPii/LsPfjglCo0knImEkzD2p0O/OmC1u+pkTjZ3xh4xGweHLWE6JaUlpdRDfQJRABkDawxgHVQZAgWpQIhBD5U24Q1Px2b/wCQwD/k7ACaCMQzjGCZjGAsY0o2GED04eeQS4TggL0W3LemhE97OolqMMg1jbGXqZRxWg/cnkuJ9AT1IbJcObtw+eCDA5oSZJSKoKuHmTd196aVpykxjSE80+QdDvzpmhMsyZZ1W5Uh1mWX13ObZHpgO1MhHgP8Amiao7wEiUGZgNAMrQcAwm+NgYFIwZLNnp40qTKQbZqd8oQBZiBo4vWBPhgFrAAuoRKQQQZMHh0kLTrSdJ92rSfcr0r2MZVuTFinEMPR+6Ydexu58GPz9FNNdMXo/62W5xHL8pzdfFeBNEhGwiNC1a9cIgPzvd94JPz8760zpzqdpOm3XZ+ft6sF6vVqO7eDDJIVEdwidfQE8f0m5fF6VF5AEyDRBfA+ECSQCA4IhBoPAShtVhxSWFOYh0Xm06gxRg0gGQhYwFmQ3chc5BgxBVBF9ROgmSDsiGybsasTnStIvbRl9ccF6qVItyMs0DLFZt8PJqm2a9XDSx+GYiU7b9vb6gzdf9cANvbCZ7M2bNxm/3PPJrVu3/O///u93Iu0qBF2LzyYJIi6f05SsSXabTTUXY2ugP4e05cX2dwIhwZXFxWaSwGDwhsNdvDa/0ZPK1EXBIJBj2Fzh8k3SMxkBSEheEL2H9CPM1MOUwBwWzxQWLywsFrlF7AjLPqH1ozZtG9t1NyQ/rqNOS9m9tH7zzTcj8OajW77xxhtsz8/P+cqVKx+TSqbpdwZj/r4N4zBIWUSC03LynARsXEE2n8FlJOprGmHUeyH1HsqCLKbNvoUYYAtSAWkCkQXIbFjdhUahqlDd6M7Mm36cLQl5TchrRVEasAEkClQVEiL8NMFOE9QRcmN0p2I9nFvdyhM6MdqzaIqTdF0fl007TkPfaRHb/379xoQbv7TxypUrdHx8zHznzh3z9ttvf0w1+e53vxmbZjmMox/6aZp8CCGEkCRFIY3iDJLZCPqalNUn1ikYTJER0kO56+KoMRkA9gIAu2F29EivfCTbMG9ogi0IeQUUFVDkQG6BDIAVAaUIpADVQEQBmVUtM2BeGpllJhWOoyH1KcRxHKex64ahafrhdt+MF+r+o/H222/T3bt3iZumeYpkROq9nfwUhxRlLTE1qrFRmboUOh/HtYSxpRAiJ3WUeEbJLDTRDFEdYgJCSIgxQpJsVCbZyL9PPZhIm04xGcA5Re4EGSdYDTAxgL0Hx4AMSSsrmBWqswooCiFrhVQiiUgSkVFF1kllGWM8D8E3fRiH9fEYnnJbnJ2d0RPH5DbuC12v13G7ztYp4ViUbkuSOk69Hdanu00WquCCo5CM2m2Y6lmwZWXXqUDYTwLwAA4RaiwsK8QJ2Oij+GemTfvLbBgfMW9kdxXYFGCmCFVB9ILYB9A4oqaIfGZkN8vomS2i3Rmx0ZH7bqCoY+zafpimcKYidxW4m5KchJi6rf39hIuT8E+cFo8xyq1btx59cP36NQJuYBgu+aJ4cO5S8QEYLsYgfdfo2RmzhHVWl7aYlQbOXYabG3W6E40eQ/TEjkPH3q/BhkFZgTy3yDXBMi6YB8Eww1gL4xyMsxvZXAEXElzvQTQgeo9xCEg+IteIrSzJpS2TnpsXeG6h9miu7HTA6rw1aerj0K1X6677hQ/xXVL8LKRwOw2++fDkJF67do1ee+01woU0/PAkvJ2mSV5++eVHAFy5coUA6OFhH0Lwp2NUYqbOez+ulmfwviv6dTmbzRazg4Nd7CwOUVV7UpjLEf5Dih3R0I+k0hKxwBQKKQvkKigeqtOJADVgNjDGXGxxAU2CbIpwaQDHNfzQIwwTNEVkJenhzMmXD8r40r7BQRkp155jv8Tp2Yl0Xdv3XfcgDON7o/c/Sqw/ndJ0b4lx+c78MF6/fl1v3rxJN2/eBABc2Cz26Ogo3bhx42MJ4sJV5JVXXmmOjsphschX5+dd6ttV6XK729X13tZWmnNWl1m5i2JWK+fbABFkWFOIS0TfAwiwiUAKjKSoIHAxISVCHAXidSOaioBSAocAEzwM9TCxgxtaZNMEwwk7laVnK8KLW0Ivbludu6TjusP99SlOT4770/PVWdt2tzXF98DpnXp3973xn/+52QYibt5M169f5ytXrjyy8caNG3rt2jWx3/72tzdF+7Fx/fp1AiA/+MEPAoDwve99r/+jP/ojJ6HbdUV2FPz2gSKv87rbr2qfZ8WcmSvndIcSXzaUrQmJVGRASAY8KfUYkYeIyk4YYkDbD+hXA6b1iNCPSMO00Vl5ApkemQ7I2WudR5Q58MwC9Ows2YPC84KTmNhxHJrUrlfjarU8OT5d3Vk264/Ex4+qyt7+b//1z44/64kWAPj2t78t9qIB9rEv3rp162OAiAhu3/4/Z3W2dzufbb3nTLbd571brdeSn57vqaKOW4Wb5RmcvQRTidpsO8bYagijmcKaEQIREkaM6LzirG+wOm/QnzXwqxZxaCESkOwEKntUuZdFTlJnhWxVjMM53HNbRBWNZuwm48e1LM/Pu3a9Pum64YO+H95ZN93Pm3a4Eyqc/SrjN46uT+8MPZ4THo6//dt/Hv7z1//DcVXLe6pUTsHTujlTUmAa186PW/n+To1FvY16VqXMPBuib5DWZxib2xSHAckzuSDopoizdkSzbDE1a2jfwMQ5iDzYeGR20O1F0ud2snS0VcS92mLhApU8OfUdTrolVqtlWK/X56um/cAH/2Mi/JjYvOdTPP67/9n9qx+geAKAt99+W69fv643btz45J9079mXmqqqbldV5mIM1K3OTBi6bOiqwo87e9Aja+w+8moHRWXVuIY4zKG9IEiH5FfgcUA/jOi7DGlgWJ8wkwBvJqgFFmXA9jxhf4fw7CWHF/YKHJZWOUSM7YSz5hz37j9I56tm1fX9nRj9O6L043pW/owzc3tWoPk7fO+JJuD169f1+vXrvxqAj1msSq+99hoDwOuvv65vvPHG+N57750cH6/4wYP3Tdsu87HXYprKnDQhz4vtrKgzVywsmYwYC4KNbIsB8AMgCao5ICNsKDAr93DIMyTJsG0MkDHqmcXlHaWjPTKHCzI7ZbSVTRr9YPyw1uVyGU6XzfL4rLndD+PPGfJONSvffe5w+8ODg2dPXnyRhy996UvARUvzIsF/ajh8kphtGjC06ZFfu3aN7969awDgO9/5TgRA7wPZP9z8m/n3v/+/jprzBy+p4EpRz1/e2tr/4v7hM8/uHRztX7r0TLazs42qsGBM0OkM0t8HxgfQ6QzTOGHZW5yMOzgOR7rEZRrsNpBlKMqE7VnEwUJwUBG2rMCGCX2zxPH9Y3/nwenpnQdnt4/P1++243TLGby1v6jf+cpXfvveH/7hf2mwOaiir776qgFexauvQm7cuCGPtv0Xa/tpHqC4YEwPx9fPz+UmfnloSkSm9w9KeK/kU2THhqCIPkTfrFtROnYxxoPgR+zubGFWZyiKbZg8B6V9IA7Ig4edCGUodU/mGGmu0VRE1sDYpM4GKkyA0wlT2+G8WeL85ASrZbNq2+7DGMNPiPATUv1J8Ok97/2951PZAJiYWVUVV69eVeAWgJcfevPjNn6qB3wcDVW6KIm4ceOGPP75t771nzK0Rwup3OXcFJ+PMF82hn8ny7LfKcrqi9vb2ztHly/h4GAf21tz1FWRnGVVSZxSpJSgSRkCq8oOCiI2RlRFvR94HDrTNissz05w/OAB1k1zPg7juz6Gt0KUtxLRT9KkH/Qc790Fmr/5sz/72IOc165dY2AT+59VEX6dp8YegXVxwekf//Eflz/84Xvp7t0fx9PT09T3rQwD0jQVvcp4ZDltG4PMWAtyuVpYC7VWNTNKAqJEhkSZRmxEMk6iGiSMEruWVqdnev/BiT8+OV+1XXt3HKefMeitPLc/2d/be/+3j47uv/h7v7f+yle+EujP//xXLuhvBMBF9nzqhb/61a8GEWn+8i//Eqenp9J160iSBonlqTX8bF/Xh+t1u2Pd+cwHLYxzpYILVbXQxIaELUUYikoqwkReFeM4xaFd90Pfte3QD+ddPzxYr/s73Tj93DK9u8gXHx0d1cdX//iPV8z8qQ9NXr9+/VdxgV9xQmSz0g9bdI//DGATV8wc//qv/7r13mvfr4MxrnUhP04xPTsM4/Or1eq5mPTSctXuEttNB19VGWIZAsMJhkRYJQLqoRhC1PNpDGdN293z0/ALifEXPvg7Q9/fhdX7OC6WW1tNx8zp8Xz1+Bxv3LiBi1L+mSD8ui5DDyvEJz//2te+ZqZpci+9dDSv68P9uq6P8jx/Mc/Ll6w1X2BjngF4n5hmUOTM5KBijQGgIioaVGRUUKMiD5LKbR/Ce2H073Tj+P56vb67Xq/PPvoIbZ4/CJ98+usTNv3Klf+NAbgQEx+NxzZSD4/Y4i/+4i/mH3300VHTNC8BuALV32bC54lwiQ3PAS7YUAawVSUWUFSREEUGVVmqyB1V/FwhP2LVHznn3vmt35rd/9M/vdF/cu6Pz+exFf9XA/AUefKzAbhy5Qq98cYbDIAv3p8Iiz/5kz9ZX7p06XhYr8+a5rxZrc771eosrNer2K6X0rVLaddrXTcN2rbVdbPWZdPJatWm5Wodz8/X/ny57M9Xq9Vp05zOZrPjTxj/0NCPzeXq1auEX3NR/y9b9M+RMpkKZgAAAABJRU5ErkJggg==";
+    L"iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAisUlEQVR4nL17S69k13Xet9be+zyr6r5v9+VDoijKctgOYINSBslABCwECBDAo+bM1sSWkYn+"
+    L"Qndrnok9kuwMHGRi9iwB5ACekIAAG7AVwTbZepEUH+rnfVWdOs/9WCuDut1qspuUpQDZQKHurVv3nL2+vR7f/tY+hI8PUlW89tpr/PLLLxMABsCLxYKapqG2"
+    L"bWk2m+nu7m761re+5YlI8Snjla9/feuV33r532aZ+yqz+T0QvUjEByCURGCCEkPYkBIjKUFABFGRXpXuKeQnPvp/6Pvu77/znf/xT592HwBQVbp586Z7++23"
+    L"LQAsFgttmkZ3d3f17OxMAcitW7f09ddfFyICgEfztp+8FhGRqsr169fp1q1b+vLLL0vTNHjmmWfozp07dPfuXX38Ak8bL730Uv7vf/d39+dZuUOG58RcEMER"
+    L"yIDIAGCoEBOICERQJchDYxiqTkBlHtOiqrZ3vvnNb+5/97vfPXnavS4MAoB0MbdHBh4dHen3v/99vPzyy/r666/rJ40HAML/26Br1665xWJh3n33XRPj3Jyf"
+    L"P8gOD3d29vfnz9Rl+SXnzBVr7ZcIeJaJtkFaKIhVQACRkIECChAEUFUdoHqmIh9KklsphX/puvVP1uv1naKYRtUkRWFT25Y6m83SrVu3ws2bN9NvasAnPeDX"
+    L"Gt/4xrX8zPt5e9bPxG7VlFO1k+/XWVXsujy/NJtVn5uVxTNVnu1YSxUz5QQ4BVEUJlEmgUMEq8BAFKqqmUiqROJO8tOz49SOQHQW02GMqQ+gMY15XxTUZ5lv"
+    L"n3vuuQbA8P8dgG9+85tuscA2stmhtXxYSrmfSHdJ7E5Z5Lt5Xu0WZX2wWFSH24t6p3B25iwXTGRFiYIQJThEtYiwKjBIQqoqkBRn3nc69mvmNtTRmyOJ2TlY"
+    L"1yzSWMPnZIsT5/j+Xkl89erVdPPmTf+b2PG0ECD8ihj/xje+URweHu7u7l46Ims+b519fpr8cwq9rCIHmXM7dVXMd7bm9e7WVrW9Nc9mZWGyzBljiEWZkoJE"
+    L"GQKjSRkKQhKoakoxhth3bWzXq2m1PO2b5rybxqGNITTMdMrG3s9c/guBfjiO4f2+7++8//77Z3/1V381/ivs/ZhtT/MAunr1Ku/s7HBd1/byZWv7vjLvnZyY"
+    L"drUyU9+XxpRza+1eWdKzi6p8scizF1Sq5xXpmZjkkIkX7PKiKCtoVmKgEkELdZLDGgdjiJgEFhFGgzr1YCQAopLETBpztRMHp8iyDFk+F+JqEsXaWHPirL1r"
+    L"DO2kFGeqq6JpmllZmpM/+IP/uMqyrXF/fz8uFgvZ39+Pb731VnrhhRfirVu39ObNm/JJYz8JAL3yyismz/Msz0NljFm052Y7Uj/bZi5R1LlDVoo1MzFmK2Nz"
+    L"eXtWPre9qJ8rHV9m4EChW2QzeMowaIYOOc4nh2G0JCaDyTIUVlGbCXMeMMM51VghxwCjnkQIIg45ZahzB13M4PItDsmUMUlprc2d5Rw6lePQVdMwbBlDR5l1"
+    L"Z/s7+w1ZMzhHQwg63L9/1s7n8/XJyUmT5/n4ta99bXrzzTcTPq0MXr16lQHkWZYtrC33MuZn2PKzlsx+XvB2BVMblxeFc4VzWWnzfKsoq/3txWJ3Z5YtCsuV"
+    L"MYxJCGcj0HbAcQvc7iMeTAY9RbCzmGWCPdfjsn2Ay/QRDug2tugMOU2AGgjNoboL6B4c76IsZijMHGQyOEeFY9kO09qQxrJ1tOes+XyeZa3WVccm6/Osakzu"
+    L"lhA6FSnvi4R7VVWdXblyuH711WvjjRs3HoHwCIBr167xD37wg3xra2teVdWBpex5k+cvWue+QEzPkEn71rpZVMmdsbYuS2tcnsOVFfK64KLMssIRk6ifhMIU"
+    L"sQ4BD7qE9xvFRx3jXDKIiZi7iMtZi849AMx7KMzPUJi7cKYHOIOYPQgdQfl5EBGcrQTZHHlZSO4MGL6YQG5yqLMs2yuKakyz6LO8Gom4t1m+ZLanqukeWLei"
+    L"R55lmfV+B3fv3pWrV69OD0vn4x7AOzs7ZZ7nu9ba5zjPv2it+7LL8y9kzh3V0D2VNGeoM8ZwUc80ryqeTGFOYsGTL1HBqWFJ/RRwOrGeBeUmAuuovIqMk8A0"
+    L"gFBxgjcjSrfEvruPyX0IZB+A8xZkM1jeh+NRhCHMuaipErGjjABHTCw+SzRwZrUuiiLV821hW0hKKRBRbw2tADlLKW4RUd2nlBORcc5J3/cRQATwcQDef/99"
+    L"q6qLLMsuM/OLxph/Y/P8S3k1e6Yu8r0qN4vacl5lDGMYwRQY7RytXeDBVCF6BxVSBkQjyxQYbXA6GYOsIq2ppHwsMHiLIXqsk6ATj4AOZJbI+RyVm0Al4DJR"
+    L"ww6MHF4cJAmJNIDUpIaNAMYqUekcFovamGwBH4EUI1RCRRoKCUM9+amC6iyEUGVZRr33U1EUXdu27RM5oO97O5vNFsx8xMxfNNZ+2bn8haqebW3NZ9XuPM8O"
+    L"ZzkWuYGCcB4NPvIFHgw1ft46HPeEfkpEMXBBiSqnKAuDLHPYLRzRrCLtS2ANDP0ECgQoYEhQOEVdKmZzgGZAyj1ZtDDhAZsRNA0dez+jqBkpWzY2B+wc1hyg"
+    L"Lg+RVbtQrgAQJA5WY1eN3TLrunURQlgYM8yIKFLCapz0eD6fHz8BQFVVlkVmAA4APG/ZfC7P3eVZXdut7S0+3FukvcqZWWZoSoplR1gHxi8mhx8vgfeXCU0X"
+    L"wSnSlhW6PGc8Zy0uzzMs6gIlKqQ8R9CE82SQKcMRI7MGZe5QVQXqeQS2DCTLNzx56AnpAWRokIJF9IQEC7E1KDsA8gSX15rluzBFBesKNbyIYWjQOi0Aybpu"
+    L"nDNzycxLZv0A8PNxHO3TPIDrus5FZAGiXWbaq8uiWMxrbM3nMl9sx7IuYwRMMwgdI+FeULo3Ee4NSg96oWZIcKJATrRQA7EOtshQVTkYGWbJocyAzhAcEywR"
+    L"nDXIXIY8r2AKA5Q5TF4j1wICgvgOOjbQMQIqiNGqpAUYkxDl6txCMt7SLJshK0u1tkiTE9Y0mBCSqarRMZ/tA9gTkQUR5cYYfgKAoggUAZOUMlUUlrmcVwW2"
+    L"6wKzKmeTlbRCqcuR8FEb8W6T8G6b9GQCIiWUucKQUg7GbsG6NXdUlhls5iBsEBLDJyCKQnVDyZgAwwRjLdiWgC0BngFmDkMZMp2AuAanHqw9DCX4ySEqVMWB"
+    L"Yqk8OrBRGDMhsx7W7QKWKS9qFFVCXnaw1jlACyLNmMWWZUlPALBeA8U2EEUgADGBSseY5wZV7uCVzf2e9Wcr4h+fGvr5SvCgZ/RRUWdMi8zCEaM0oFlusF1b"
+    L"bNUWZBhdJJwNgvM+YT0IfBAUoiCjYAKIGUQ5gByQXUB3AXawroOpFZYmODshKxRDzzRNCj8NJPEeiR81Tg2MXyLqIIQXSOwOs3VgW4JMBjCDACVNKiJqzC9L"
+    L"3yMAnHOqqpIUSYFgCNGRutICjglNBN1pFW8dK//wWOijRjUkxaIAHdYGB6XBIgdKx3DOwFoDYwhRBesx4aQlnK4F6z4i+QSIgJ2AGSAyUMoBrYG0A0n7UJOD"
+    L"bQtjEpyNcBngyghbGtjOEq89pvUp+WEJ358DvgeRIbIzlaqCagEhC1GCioqqBlWJqirDMDydCaoaEdEEIDJRsKyZJSWGkE+q54Pqh6uEd88S7rQRuQXqnDHP"
+    L"GZcXjL2KkDmGkkEAYYqK0SuaUXDeAU3HGMcIEwSbvcBGcgIxFBaKDEABRQ1QBTYOTAGwEWwZnE0gpyCToGlE6jv4GBCnDpAMnB/C1itoHiRJpqqkAlYQeYIG"
+    L"QKMxKiE8xQMAABGgfCNzEZESkRpmMBFEFGMUtEG0GROCFwVtpp9ZRpkxsoxhmOCVMEag84pmEDR9QtsrhoERpwQTE4wRGFEYAEQAWAEWwCSQETAziAuAF4AG"
+    L"EAjOdFAeAQwQ7xHWAybyCImRwogUPJKIsiqIWIlZaaNyKaAKCCISAPM0ABZQTiQXOiCgvJmWXgh/SqQClkhGE0EjDAyYGUoEr4w+EhKAPgjaoOimhG6IWPcJ"
+    L"w8gIE0O8gJKAVcCiIFUQEkAB4AFkWhC3ADkADpAc0DmABDIKmwdAEqQKmIqIIVPQaKDkoBufIhAroHQhNBEUDBCpEtnNOj/dA1iZiDYynSpYFSwgKDZZ27Gi"
+    L"YEFpEjIjyDfJBUGBLgIewBQFrVe0k2D0EX4MGMaEMBrIZEBeQZLAELAIGAKiBCIPogTQEkABKENTDRGAxG2SpMlgDIMyRcoVriCYPANnJYRLqCmglIGIiBQb"
+    L"qVEFDxeTiEiEP6aBfKYiJABENi9AYSHIWVDy5t2QQFUwRcHaEyjSZvXHhH4SBB+hU0SYEtKogNcNABDAyGObUgEQAHioWiDlSGogKoA4kCYYAjgjEDPYMIwz"
+    L"MM6CnAVsDnAOsAPIfMKCzx5PB4CgClIoVC9cibApWZYUlgQGAmhESIQhAGtvAdoA0E2CaRKoD6DJQ6cE4xk2WCAqDAWwpg0QvHHWBEFMERpGJOkQkSGpgtSB"
+    L"FTBmgqEIQwCphWgGoQRlhrKBMm1eD9f3oXatqqpKGzv4CVMfA6CBUK1KqqpQIlX95aU2gQElJoBIISpISTB6oJsUzAlgxhAVU1CEIOAQYUOACREmMGwQaALY"
+    L"xI3xmwwFYUICISaFTBGBRnhtIRrBsGAA1kZYihAIoBY+ZIgxIQkgRJtMRbJJpnjkXI/eFBep7BP68ZMe8JjX0MM3IpDSplyRgYARhBAVaCdFMQhEAWLBlIDg"
+    L"AfUCGwTsBeQFGgAJihgJEYSkF7mFFcwCpgiWAARAxGwM0wHY3BYqCiECbbRzpIkhkQFNMEgAR7BJYJKLiRNUiXSDzEZ5f0pIfGYOuLj3L2s1GSQAXhVDYkAU"
+    L"S9rE5RQ3XY6QgBQV5IEsEqInkDcYR4t2yjEGRhLBEHNEZRhOKM2EmengeADUQVOCxgBRgmGFMQILArMFq4EIw3gPFz1yTRCeAPZwHGE54RNR8Jm9jycAkEe5"
+    L"aQMckV4UaoKQQVDCKAREA0RFFMYShBAAhiIkhUQFBSCLjCIaUGD0Y4ZmLJGihVdgNxSIYmApojY9nF0DJgBpQKkJpBEiBENpwxcIoGgBdZDI0BCQpxGFCogs"
+    L"lCcYjrAkSKSb9b4oAqpIRJoAESHRT+EBQBLWTQYQASCq+jERWRVIShQSgERAIEAZgQk+KViBkAQSBBTT5jJJQREYIiOJBcTBS4agFgIGQ2Hpggc8ulGCFUFS"
+    L"hkmAgWyWURMQAY0MTB4UPExSNZIIENBDznMxeRGhJAIFRYhGiCSRpFlWPkmFe+fUqQppirLhCiHJJrY32VDAGmAlIBMPSLgAx6CCwQwKA0FA2mRnirAU4EwE"
+    L"QEgZEGEQbUKZTSiyAGOACIs+FoCvARmA6BD8DF2oIGrAJGAjD8MaAkaKijAyxhHoJ0WMBdjmMOLAaggXpUtFSFIEkU4KeAgCgPTpewHvRQsOEJ0ENCWhFITY"
+    L"KQAkZPCYocEu1mhoABlFnjnsFRkWGcFAkFJEigkiESwJRgUQwpQKDLFEVIvSehyVS5R5Qi81bg+XkWBR8QSfLIZQY0w5RA2INkny4R5aQZAoiJOH70ZMvUBl"
+    L"jpz3UMUZZikjA1ZsyrSqRgUwqWKKghBjTE8NgSkEyYQCxI7Q1AHURjVjEOuSkiH1qFJDB3QPnzf3kLsVsixhVmc4mJVYlAaOgKQRKSWICEjlYSqBqEWCQyJG"
+    L"xoKSR8zdhHPZxb80Dj9tP49cE6IwvDgk3TSRAd2kINWHrWQgCdLkEfsBOkW1WtCCL2Fv2gdCRXViYogwRbDGAGgvQn1QnUQ4xhjkCQCqaRJlDki2A6RJyk1U"
+    L"13qxdUzkSCdTyyk/Q+/D2/dwubiPygXdWeQ43Klpq8qROYJSQhKFqG4SEAikCssKYxTKAqMGXchxMtS43x/gR+sX0E45OPHm/0hgWB7rY22SsGGCIQKrQL2H"
+    L"DoPyOKFi0ktmQWG6RC5UZCOIEMTCR8epJ8haVNuUaPAqoVt3T4bAarXS7cp5qk1PEtcKXgW4dkzGlQJGmkyt53REv4CzP4XPf4F5OWJ/UeLSzgKLeYUsNyCj"
+    L"SCobOUs3Rx8MFIXxKN0E2AjEDL9o9/FPJy/gx+vP4a3mBXzY7EFDDkWEsRNK68EkUDAUDCKGMwxrGBYCBA/pe9ipx4ID2iKDm+ZYTAXNE2lpJFp4bzl1BFlH"
+    L"0W5IOo6TCU3TPAnAfD6XMDYRKYyaUidKbVLTB+FZSMiMeJTaYo9OUJjbUPchFvmIg2qGg1mP+WKGrHAgu+FdQoSkvMnkEGSuB7IesB7wJYQNfto8i14q3B4v"
+    L"4177LOArgOLme9kI+wgACzaMzG1UJwuBiEeSFhxbbNEATIRdb3EUHUIULSkmo9EbSM+qfUwYYuApxhTrun4yBE5OTnSRI2gII6CdKLqoNAQhH1MqEQM5mTCj"
+    L"HrnpQLbF3HrsOMbCVchcDmQPu/8KQwSDh3GcAOcBNwLGAyCUNsCwIqrFkAogzoCYbb4uFpAckWUzRbIQZoixSI7BJIjkEbwD2FBQh4UknCegj9ApJkkUIyRO"
+    L"BtID0olq71Un7zk2Z/mTHpDnudK4jFEXo2rqVHSdRHof4+QDEolXJ4KMDKxxYJsjNwSmAkkzqGQgyTZs01yQJ2IAZrOqHADKLhhphiAGIgSGwFIETARMtpmR"
+    L"I8AxNnqZBdjCOgNXMGwOZWZSzwhiCGI0JgNvBZMmDFHUhxQjvNcYBkmpg8haVTvRNE4UonMnTwJw+/Zt/dx+HRBkUMFaVZsYQxv8OI6jjapRSSwsz2GyA7Dx"
+    L"qnaCR44+zBB8CccOVhlkCWQJQoxEDKKA/FE70gM+Rx9ypEQXTHAAXLtJdpaALCLLEzJDIN7wAOsULmdwpgAlON5wkqAJdUooigTmCJEowac4iZ/Ex06iNCq6"
+    L"UlCDJP0UYzi5+xQP2NraEj+uvMatjkhXKcVVjGMzjl2fsQngkFhzS/aAbPkCkHKIbeFJgGjgRwuHzYthwWQgzEgEENmN8sMCqAFChjE4JCEYRJRmQuaGjaJj"
+    L"DcgJKifIHYOtgG2CtYAx2Ow6NSDniDIbAQTUmrCXR8yyABavkw+p94PXwXcxxnOBnirkXEjWQxBf14dP5oAfvPii/LsPfjglCo0knImEkzD2p0O/OmC1u+pk"
+    L"TjZ3xh4xGweHLWE6JaUlpdRDfQJRABkDawxgHVQZAgWpQIhBD5U24Q1Px2b/wCQwD/k7ACaCMQzjGCZjGAsY0o2GED04eeQS4TggL0W3LemhE97OolqMMg1j"
+    L"bGXqZRxWg/cnkuJ9AT1IbJcObtw+eCDA5oSZJSKoKuHmTd196aVpykxjSE80+QdDvzpmhMsyZZ1W5Uh1mWX13ObZHpgO1MhHgP8Amiao7wEiUGZgNAMrQcAw"
+    L"m+NgYFIwZLNnp40qTKQbZqd8oQBZiBo4vWBPhgFrAAuoRKQQQZMHh0kLTrSdJ92rSfcr0r2MZVuTFinEMPR+6Ydexu58GPz9FNNdMXo/62W5xHL8pzdfFeBN"
+    L"EhGwiNC1a9cIgPzvd94JPz8760zpzqdpOm3XZ+ft6sF6vVqO7eDDJIVEdwidfQE8f0m5fF6VF5AEyDRBfA+ECSQCA4IhBoPAShtVhxSWFOYh0Xm06gxRg0gG"
+    L"QhYwFmQ3chc5BgxBVBF9ROgmSDsiGybsasTnStIvbRl9ccF6qVItyMs0DLFZt8PJqm2a9XDSx+GYiU7b9vb6gzdf9cANvbCZ7M2bNxm/3PPJrVu3/O///u93"
+    L"Iu0qBF2LzyYJIi6f05SsSXabTTUXY2ugP4e05cX2dwIhwZXFxWaSwGDwhsNdvDa/0ZPK1EXBIJBj2Fzh8k3SMxkBSEheEL2H9CPM1MOUwBwWzxQWLywsFrlF"
+    L"7AjLPqH1ozZtG9t1NyQ/rqNOS9m9tH7zzTcj8OajW77xxhtsz8/P+cqVKx+TSqbpdwZj/r4N4zBIWUSC03LynARsXEE2n8FlJOprGmHUeyH1HsqCLKbNvoUY"
+    L"YAtSAWkCkQXIbFjdhUahqlDd6M7Mm36cLQl5TchrRVEasAEkClQVEiL8NMFOE9QRcmN0p2I9nFvdyhM6MdqzaIqTdF0fl007TkPfaRHb/379xoQbv7TxypUr"
+    L"dHx8zHznzh3z9ttvf0w1+e53vxmbZjmMox/6aZp8CCGEkCRFIY3iDJLZCPqalNUn1ikYTJER0kO56+KoMRkA9gIAu2F29EivfCTbMG9ogi0IeQUUFVDkQG6B"
+    L"DIAVAaUIpADVQEQBmVUtM2BeGpllJhWOoyH1KcRxHKex64ahafrhdt+MF+r+o/H222/T3bt3iZumeYpkROq9nfwUhxRlLTE1qrFRmboUOh/HtYSxpRAiJ3WU"
+    L"eEbJLDTRDFEdYgJCSIgxQpJsVCbZyL9PPZhIm04xGcA5Re4EGSdYDTAxgL0Hx4AMSSsrmBWqswooCiFrhVQiiUgSkVFF1kllGWM8D8E3fRiH9fEYnnJbnJ2d"
+    L"0RPH5DbuC12v13G7ztYp4ViUbkuSOk69Hdanu00WquCCo5CM2m2Y6lmwZWXXqUDYTwLwAA4RaiwsK8QJ2Oij+GemTfvLbBgfMW9kdxXYFGCmCFVB9ILYB9A4"
+    L"oqaIfGZkN8vomS2i3Rmx0ZH7bqCoY+zafpimcKYidxW4m5KchJi6rf39hIuT8E+cFo8xyq1btx59cP36NQJuYBgu+aJ4cO5S8QEYLsYgfdfo2RmzhHVWl7aY"
+    L"lQbOXYabG3W6E40eQ/TEjkPH3q/BhkFZgTy3yDXBMi6YB8Eww1gL4xyMsxvZXAEXElzvQTQgeo9xCEg+IteIrSzJpS2TnpsXeG6h9miu7HTA6rw1aerj0K1X"
+    L"6677hQ/xXVL8LKRwOw2++fDkJF67do1ee+01woU0/PAkvJ2mSV5++eVHAFy5coUA6OFhH0Lwp2NUYqbOez+ulmfwviv6dTmbzRazg4Nd7CwOUVV7UpjLEf5D"
+    L"ih3R0I+k0hKxwBQKKQvkKigeqtOJADVgNjDGXGxxAU2CbIpwaQDHNfzQIwwTNEVkJenhzMmXD8r40r7BQRkp155jv8Tp2Yl0Xdv3XfcgDON7o/c/Sqw/ndJ0"
+    L"b4lx+c78MF6/fl1v3rxJN2/eBABc2Cz26Ogo3bhx42MJ4sJV5JVXXmmOjsphschX5+dd6ttV6XK729X13tZWmnNWl1m5i2JWK+fbABFkWFOIS0TfAwiwiUAK"
+    L"jKSoIHAxISVCHAXidSOaioBSAocAEzwM9TCxgxtaZNMEwwk7laVnK8KLW0Ivbludu6TjusP99SlOT4770/PVWdt2tzXF98DpnXp3973xn/+52QYibt5M169f"
+    L"5ytXrjyy8caNG3rt2jWx3/72tzdF+7Fx/fp1AiA/+MEPAoDwve99r/+jP/ojJ6HbdUV2FPz2gSKv87rbr2qfZ8WcmSvndIcSXzaUrQmJVGRASAY8KfUYkYeI"
+    L"yk4YYkDbD+hXA6b1iNCPSMO00Vl5ApkemQ7I2WudR5Q58MwC9Ows2YPC84KTmNhxHJrUrlfjarU8OT5d3Vk264/Ex4+qyt7+b//1z44/64kWAPj2t78t9qIB"
+    L"9rEv3rp162OAiAhu3/4/Z3W2dzufbb3nTLbd571brdeSn57vqaKOW4Wb5RmcvQRTidpsO8bYagijmcKaEQIREkaM6LzirG+wOm/QnzXwqxZxaCESkOwEKntU"
+    L"uZdFTlJnhWxVjMM53HNbRBWNZuwm48e1LM/Pu3a9Pum64YO+H95ZN93Pm3a4Eyqc/SrjN46uT+8MPZ4THo6//dt/Hv7z1//DcVXLe6pUTsHTujlTUmAa186P"
+    L"W/n+To1FvY16VqXMPBuib5DWZxib2xSHAckzuSDopoizdkSzbDE1a2jfwMQ5iDzYeGR20O1F0ud2snS0VcS92mLhApU8OfUdTrolVqtlWK/X56um/cAH/2Mi"
+    L"/JjYvOdTPP67/9n9qx+geAKAt99+W69fv643btz45J9079mXmqqqbldV5mIM1K3OTBi6bOiqwo87e9Aja+w+8moHRWXVuIY4zKG9IEiH5FfgcUA/jOi7DGlg"
+    L"WJ8wkwBvJqgFFmXA9jxhf4fw7CWHF/YKHJZWOUSM7YSz5hz37j9I56tm1fX9nRj9O6L043pW/owzc3tWoPk7fO+JJuD169f1+vXrvxqAj1msSq+99hoDwOuv"
+    L"v65vvPHG+N57750cH6/4wYP3Tdsu87HXYprKnDQhz4vtrKgzVywsmYwYC4KNbIsB8AMgCao5ICNsKDAr93DIMyTJsG0MkDHqmcXlHaWjPTKHCzI7ZbSVTRr9"
+    L"YPyw1uVyGU6XzfL4rLndD+PPGfJONSvffe5w+8ODg2dPXnyRhy996UvARUvzIsF/ajh8kphtGjC06ZFfu3aN7969awDgO9/5TgRA7wPZP9z8m/n3v/+/jprz"
+    L"By+p4EpRz1/e2tr/4v7hM8/uHRztX7r0TLazs42qsGBM0OkM0t8HxgfQ6QzTOGHZW5yMOzgOR7rEZRrsNpBlKMqE7VnEwUJwUBG2rMCGCX2zxPH9Y3/nwenp"
+    L"nQdnt4/P1++243TLGby1v6jf+cpXfvveH/7hf2mwOaiir776qgFexauvQm7cuCGPtv0Xa/tpHqC4YEwPx9fPz+UmfnloSkSm9w9KeK/kU2THhqCIPkTfrFtR"
+    L"OnYxxoPgR+zubGFWZyiKbZg8B6V9IA7Ig4edCGUodU/mGGmu0VRE1sDYpM4GKkyA0wlT2+G8WeL85ASrZbNq2+7DGMNPiPATUv1J8Ok97/2951PZAJiYWVUV"
+    L"V69eVeAWgJcfevPjNn6qB3wcDVW6KIm4ceOGPP75t771nzK0Rwup3OXcFJ+PMF82hn8ny7LfKcrqi9vb2ztHly/h4GAf21tz1FWRnGVVSZxSpJSgSRkCq8oO"
+    L"CiI2RlRFvR94HDrTNissz05w/OAB1k1zPg7juz6Gt0KUtxLRT9KkH/Qc790Fmr/5sz/72IOc165dY2AT+59VEX6dp8YegXVxwekf//Eflz/84Xvp7t0fx9PT"
+    L"09T3rQwD0jQVvcp4ZDltG4PMWAtyuVpYC7VWNTNKAqJEhkSZRmxEMk6iGiSMEruWVqdnev/BiT8+OV+1XXt3HKefMeitPLc/2d/be/+3j47uv/h7v7f+yle+"
+    L"EujP//xXLuhvBMBF9nzqhb/61a8GEWn+8i//Eqenp9J160iSBonlqTX8bF/Xh+t1u2Pd+cwHLYxzpYILVbXQxIaELUUYikoqwkReFeM4xaFd90Pfte3QD+dd"
+    L"PzxYr/s73Tj93DK9u8gXHx0d1cdX//iPV8z8qQ9NXr9+/VdxgV9xQmSz0g9bdI//DGATV8wc//qv/7r13mvfr4MxrnUhP04xPTsM4/Or1eq5mPTSctXuEttN"
+    L"B19VGWIZAsMJhkRYJQLqoRhC1PNpDGdN293z0/ALifEXPvg7Q9/fhdX7OC6WW1tNx8zp8Xz1+Bxv3LiBi1L+mSD8ui5DDyvEJz//2te+ZqZpci+9dDSv68P9"
+    L"uq6P8jx/Mc/Ll6w1X2BjngF4n5hmUOTM5KBijQGgIioaVGRUUKMiD5LKbR/Ce2H073Tj+P56vb67Xq/PPvoIbZ4/CJ98+usTNv3Klf+NAbgQEx+NxzZSD4/Y"
+    L"4i/+4i/mH3300VHTNC8BuALV32bC54lwiQ3PAS7YUAawVSUWUFSREEUGVVmqyB1V/FwhP2LVHznn3vmt35rd/9M/vdF/cu6Pz+exFf9XA/AUefKzAbhy5Qq9"
+    L"8cYbDIAv3p8Iiz/5kz9ZX7p06XhYr8+a5rxZrc771eosrNer2K6X0rVLaddrXTcN2rbVdbPWZdPJatWm5Wodz8/X/ny57M9Xq9Vp05zOZrPjTxj/0NCPzeXq"
+    L"1auEX3NR/y9b9M+RMpkKZgAAAABJRU5ErkJggg==";
 
 // Smaller variant of the shield asset, used on lower-resolution displays
 // (e.g. ~1366x768 and similar common laptop panels) to keep the icon crisp
