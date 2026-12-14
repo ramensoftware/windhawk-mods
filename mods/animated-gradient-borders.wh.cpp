@@ -767,22 +767,27 @@ bool IsWindowIgnored(HWND hwnd) {
         return true;
     }
 
-    // Ignore transient owned popups while retaining borderless fullscreen apps.
-    if (GetWindow(hwnd, GW_OWNER) && !isFullscreen()) {
-        return true;
-    }
-
-    if ((exStyle & WS_EX_NOACTIVATE) && !isFullscreen()) {
-        return true;
-    }
-
-    if ((style & WS_POPUP) && !(exStyle & WS_EX_APPWINDOW) && !isFullscreen()) {
-        return true;
-    }
-
     std::wstring className(256, L'\0');
     int classLen = GetClassNameW(hwnd, className.data(), 256);
     className.resize(classLen);
+
+    // The frame of a UWP app is a regular application window, but its styles
+    // can look like those of a transient popup, so the popup checks below must
+    // not apply to it.
+    const bool isUwpFrame = className == L"ApplicationFrameWindow";
+
+    // Ignore transient owned popups while retaining borderless fullscreen apps.
+    if (GetWindow(hwnd, GW_OWNER) && !isFullscreen() && !isUwpFrame) {
+        return true;
+    }
+
+    if ((exStyle & WS_EX_NOACTIVATE) && !isFullscreen() && !isUwpFrame) {
+        return true;
+    }
+
+    if ((style & WS_POPUP) && !(exStyle & WS_EX_APPWINDOW) && !isFullscreen() && !isUwpFrame) {
+        return true;
+    }
 
     if (className == L"Windows.UI.Core.CoreWindow" ||
         className == L"XamlExplorerHostIslandWindow" || className == L"Xaml_WindowedPopupClass" ||
