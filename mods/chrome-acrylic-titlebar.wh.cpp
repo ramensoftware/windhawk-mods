@@ -149,6 +149,9 @@ out against that color. The effect replaces the color, so the text can become
 hard to read. When this is off, installed web apps keep their own title bar.
 Applies to web app windows opened after the change.
 
+Web apps that show tabs still get the tab changes from the settings above,
+such as the soft highlight for the current tab.
+
 ### Hide duplicate Windows caption buttons
 
 Default: on
@@ -352,7 +355,9 @@ struct NativeRect {
 struct NativeSize {
     int width, height;
 };
-// views::SizeBounds: two std::optional<int>; all zero is unbounded.
+// views::SizeBounds: two views::SizeBound, each a std::optional<int>; all zero
+// is unbounded. Checked against Chrome 160 (ui/views/layout/layout_types.h).
+// The decorated name of GetPreferredSize wouldn't change with this layout.
 struct NativeSizeBounds {
     int32_t width, widthSet, height, heightSet;
 };
@@ -1221,8 +1226,10 @@ bool IsInModuleCode(HMODULE module, const void* address) {
 
 bool ResolveAddresses(HMODULE module, void** result) {
     void* address[kSlotCount]{};
-    // Decorated names, checked against the Chrome 158.0.8127.37 PDB. None of them
-    // shares its address with another function (no identical-code folding).
+    // Decorated names, checked against the Chrome 158.0.8127.37 PDB. The symbol
+    // cache workflow checks every build: a hooked function never shares its
+    // address with another function (identical-code folding), but one the mod
+    // only calls or reads may, since folded functions have the same code.
     WindhawkUtils::SYMBOL_HOOK chromeDllHooks[] = {
         // private: virtual bool BrowserDesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent() const
         {{L"?ShouldWindowContentsBeTransparent@BrowserDesktopWindowTreeHostWin@@EEBA_NXZ"},
@@ -1280,7 +1287,7 @@ bool ResolveAddresses(HMODULE module, void** result) {
         // HWND views::HWNDForView(const views::View*)
         {{L"?HWNDForView@views@@YAPEAUHWND__@@PEBVView@1@@Z"},
          &address[kHwndForView], nullptr, true},
-        // Vertical tabs. These four were checked against the Chrome
+        // Vertical tabs. These six were checked against the Chrome
         // 158.0.8127.108 PDB.
         // protected: void CustomCorners::PaintPath(gfx::Canvas*, const SkPath&,
         //     CustomCorners::ColorChoiceWithAlpha, bool) const
