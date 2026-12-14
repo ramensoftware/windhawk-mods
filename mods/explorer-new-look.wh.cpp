@@ -183,7 +183,6 @@ The window edits the same settings as Windhawk, so both always show the same con
   - **Show hidden items** and **Show file name extensions** in the custom context menu change File Explorer's own settings.
   - The **view buttons** in the status bar change the folder's saved view (Details or Large icons).
   - Folders dropped on the **favorites** are pinned to Quick access.
-- **Touchpad swipe navigation** does the same as the [Explorer Touchpad Swipe Navigation](https://windhawk.net/mods/explorer-touchpad-swipe-nav) mod: keep only one of them on, otherwise a swipe navigates twice.
 - **Windows 11 File Explorer Styler**: themes or a translucent background effect on the *entire window* change the same parts of the window. Turn the Styler's translucent background effect off (or limit it to the File Explorer frame) while using this mod.
 
 ---
@@ -6824,6 +6823,12 @@ struct WindowState {
     WPARAM termPressKeys = 0;
     // The shell attached to the console (for the console API).
     DWORD termClientPid = 0;
+    // The cursor's DECSCUSR sequence, and the hook on conhost's console
+    // events that applies it again (ReapplyTerminalCursor).
+    PCWSTR termCursor = nullptr;
+    HWINEVENTHOOK termEventHook = nullptr;
+    // Until then, events are the mod's own write's.
+    ULONGLONG termCursorQuietUntil = 0;
     // conhost's (hidden) vertical scroll bar: its width, its state, and the
     // pane's thin scroll bar (track in client pixels) being dragged.
     int termScrollBarPx = 0;
@@ -7108,13 +7113,11 @@ void LoadFavoriteOrder() {
     std::vector<std::wstring> order;
     int count = Wh_GetIntValue(L"favoriteOrderCount", 0);
     for (int i = 0; i < count && i < 200; i++) {
-        WCHAR buffer[1024];
-        buffer[0] = 0;
-        Wh_GetStringValue(FavoriteOrderValueName(i).c_str(), buffer,
-                          ARRAYSIZE(buffer));
-        buffer[ARRAYSIZE(buffer) - 1] = 0;
-        if (*buffer)
-            order.push_back(buffer);
+        // Full parsing paths, which can be long.
+        std::wstring parsing =
+            ReadStoredString(FavoriteOrderValueName(i).c_str());
+        if (!parsing.empty())
+            order.push_back(std::move(parsing));
     }
     std::lock_guard<std::mutex> lock(g_favoriteOrderMutex);
     g_favoriteOrder = std::move(order);
@@ -15071,6 +15074,8 @@ constexpr UINT_PTR kTimerTermWatch = 2;
 constexpr UINT_PTR kTimerTermRefit = 3;
 // Follows conhost's scroll bar for the pane's own (see TerminalScrollBarPx).
 constexpr UINT_PTR kTimerTermScroll = 4;
+// Applies the cursor's shape again once the console is idle.
+constexpr UINT_PTR kTimerTermCursor = 5;
 constexpr int kTermHeaderDip = 34;
 constexpr int kTermDefaultDip = 150;
 constexpr int kTermMinDip = 80;
@@ -15691,6 +15696,120 @@ void UpdateTerminalSurface(WindowState* s) {
         SetLayeredWindowAttributes(s->termHost, 0, 255, LWA_ALPHA);
 }
 
+// While explorer.exe is attached to a shell's console (ApplyTerminalLook,
+// TerminalHasSelection): one console at a time.
+std::mutex g_consoleAttachMutex;
+
+// Ctrl+C and Ctrl+Break typed while explorer.exe is attached mustn't end it
+// (the default handler would).
+BOOL WINAPI IgnoreConsoleCtrl(DWORD type) {
+    return type == CTRL_C_EVENT || type == CTRL_BREAK_EVENT;
+}
+
+// Attaches explorer.exe to the console of `pid`; false if it couldn't.
+bool AttachShellConsole(DWORD pid,
+                        HANDLE saved[3],
+                        DWORD* error = nullptr) {
+    saved[0] = GetStdHandle(STD_INPUT_HANDLE);
+    saved[1] = GetStdHandle(STD_OUTPUT_HANDLE);
+    saved[2] = GetStdHandle(STD_ERROR_HANDLE);
+    if (!AttachConsole(pid)) {
+        if (error)
+            *error = GetLastError();
+        return false;
+    }
+    SetConsoleCtrlHandler(IgnoreConsoleCtrl, TRUE);
+    return true;
+}
+
+void DetachShellConsole(HANDLE const saved[3]) {
+    FreeConsole();
+    SetConsoleCtrlHandler(IgnoreConsoleCtrl, FALSE);
+    SetStdHandle(STD_INPUT_HANDLE, saved[0]);
+    SetStdHandle(STD_OUTPUT_HANDLE, saved[1]);
+    SetStdHandle(STD_ERROR_HANDLE, saved[2]);
+}
+
+// The cursor's shape has no console API; conhost takes the escape sequence
+// (written with virtual terminal processing on for it).
+void WriteCursorSequence(HANDLE out, PCWSTR cursor) {
+    DWORD mode = 0;
+    if (!GetConsoleMode(out, &mode))
+        return;
+    SetConsoleMode(out, mode | ENABLE_PROCESSED_OUTPUT |
+                            ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    DWORD written = 0;
+    WriteConsoleW(out, cursor, (DWORD)wcslen(cursor), &written, nullptr);
+    SetConsoleMode(out, mode);
+}
+
+// conhost turns the cursor back into its legacy underline whenever a program
+// changes the cursor's size (SetConsoleCursorInfo), e.g. Clink's visible
+// bell when there's nothing left to delete. So the shape is applied again
+// each time the console has been idle for a moment after its events.
+thread_local std::map<HWINEVENTHOOK, WindowState*> t_termEventHooks;
+
+void CALLBACK TerminalConsoleEvent(HWINEVENTHOOK hook,
+                                   DWORD,
+                                   HWND,
+                                   LONG,
+                                   LONG,
+                                   DWORD,
+                                   DWORD) {
+    auto it = t_termEventHooks.find(hook);
+    if (it == t_termEventHooks.end() || g_unloading)
+        return;
+    WindowState* s = it->second;
+    if (s->termHost && s->termCursor &&
+        GetTickCount64() >= s->termCursorQuietUntil) {
+        SetTimer(s->termHost, kTimerTermCursor, 150, nullptr);
+    }
+}
+
+void WatchTerminalCursor(WindowState* s, PCWSTR cursor) {
+    s->termCursor = cursor;
+    if (s->termEventHook || !cursor || !s->termPid)
+        return;
+    // Out of context: delivered through this thread's message loop.
+    s->termEventHook = SetWinEventHook(
+        EVENT_CONSOLE_CARET, EVENT_CONSOLE_LAYOUT, nullptr,
+        TerminalConsoleEvent, s->termPid, 0, WINEVENT_OUTOFCONTEXT);
+    if (s->termEventHook)
+        t_termEventHooks[s->termEventHook] = s;
+}
+
+void UnwatchTerminalCursor(WindowState* s) {
+    if (s->termEventHook) {
+        UnhookWinEvent(s->termEventHook);
+        t_termEventHooks.erase(s->termEventHook);
+        s->termEventHook = nullptr;
+    }
+    if (s->termHost)
+        KillTimer(s->termHost, kTimerTermCursor);
+    s->termCursor = nullptr;
+}
+
+void ReapplyTerminalCursor(WindowState* s) {
+    if (!s->termCursor || !s->termClientPid)
+        return;
+    std::lock_guard<std::mutex> lock(g_consoleAttachMutex);
+    if (GetConsoleWindow())
+        return;
+    HANDLE saved[3];
+    if (!AttachShellConsole(s->termClientPid, saved))
+        return;
+    HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                             OPEN_EXISTING, 0, nullptr);
+    if (out != INVALID_HANDLE_VALUE) {
+        WriteCursorSequence(out, s->termCursor);
+        CloseHandle(out);
+    }
+    DetachShellConsole(saved);
+    // The write's own events (the cursor redrawn) don't start it again.
+    s->termCursorQuietUntil = GetTickCount64() + 250;
+}
+
 // Gives the console the Windows Terminal profile's font and colors, and the
 // panel's background: the console API only works from a process attached to
 // the console, so the mod attaches for a moment. Returns false to be tried
@@ -15715,37 +15834,42 @@ bool ApplyTerminalLook(WindowState* s) {
     s->termBack = back;
     UpdateTerminalSurface(s);
 
-    static std::mutex s_attachMutex;
-    std::lock_guard<std::mutex> lock(s_attachMutex);
+    // The fonts are looked up before attaching, to keep the attach short.
+    bool setFont = !look.face.empty() || look.size > 0;
+    // Windows Terminal's default font when the profile has none.
+    std::wstring family = look.face.empty() ? L"Cascadia Mono" : look.face;
+    std::wstring gdiFace;
+    int cellPx = 0;
+    // The other variant (the font itself, or its Mono variant if the font
+    // was asked for by that name), if conhost doesn't take the first.
+    std::wstring otherFace;
+    int otherPx = 0;
+    if (setFont) {
+        if (!ResolveTerminalFont(family, look.size, true, &gdiFace, &cellPx)) {
+            Wh_Log(L"Terminal: font %s not found", family.c_str());
+            gdiFace.clear();
+            cellPx = static_cast<int>(std::lround(
+                (look.size > 0 ? look.size : 12) * 96 / 72 * 1.2));
+        } else if (!ResolveTerminalFont(family, look.size, false, &otherFace,
+                                        &otherPx)) {
+            otherFace.clear();
+        }
+    }
+
+    std::lock_guard<std::mutex> lock(g_consoleAttachMutex);
     if (GetConsoleWindow())
         return true;  // Explorer has a console of its own: left alone.
-    HANDLE stdIn = GetStdHandle(STD_INPUT_HANDLE);
-    HANDLE stdOut = GetStdHandle(STD_OUTPUT_HANDLE);
-    HANDLE stdErr = GetStdHandle(STD_ERROR_HANDLE);
-    if (!AttachConsole(client)) {
-        DWORD error = GetLastError();
+    HANDLE saved[3];
+    DWORD error = 0;
+    if (!AttachShellConsole(client, saved, &error)) {
         Wh_Log(L"Terminal: AttachConsole failed: %u", error);
         return error != ERROR_INVALID_HANDLE && error != ERROR_GEN_FAILURE;
     }
-    // Ctrl+C typed meanwhile mustn't end File Explorer.
-    SetConsoleCtrlHandler(nullptr, TRUE);
     HANDLE out = CreateFileW(L"CONOUT$", GENERIC_READ | GENERIC_WRITE,
                              FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                              OPEN_EXISTING, 0, nullptr);
     if (out != INVALID_HANDLE_VALUE) {
-        if (!look.face.empty() || look.size > 0) {
-            // Windows Terminal's default font when the profile has none.
-            std::wstring family =
-                look.face.empty() ? L"Cascadia Mono" : look.face;
-            std::wstring gdiFace;
-            int cellPx = 0;
-            if (!ResolveTerminalFont(family, look.size, true, &gdiFace,
-                                     &cellPx)) {
-                Wh_Log(L"Terminal: font %s not found", family.c_str());
-                gdiFace.clear();
-                cellPx = static_cast<int>(std::lround(
-                    (look.size > 0 ? look.size : 12) * 96 / 72 * 1.2));
-            }
+        if (setFont) {
             CONSOLE_FONT_INFOEX font{sizeof(font)};
             if (GetCurrentConsoleFontEx(out, FALSE, &font)) {
                 if (!gdiFace.empty()) {
@@ -15760,16 +15884,11 @@ bool ApplyTerminalLook(WindowState* s) {
                            GetLastError());
                 }
                 CONSOLE_FONT_INFOEX applied{sizeof(applied)};
-                // Not taken: the other variant (the font itself, or its
-                // Mono variant if the font was asked for by that name).
-                std::wstring otherFace;
-                int otherPx = 0;
-                if (!gdiFace.empty() &&
+                // Not taken: the other variant.
+                if (!gdiFace.empty() && !otherFace.empty() &&
+                    otherFace != gdiFace &&
                     GetCurrentConsoleFontEx(out, FALSE, &applied) &&
-                    _wcsicmp(applied.FaceName, gdiFace.c_str()) != 0 &&
-                    ResolveTerminalFont(family, look.size, false, &otherFace,
-                                        &otherPx) &&
-                    otherFace != gdiFace) {
+                    _wcsicmp(applied.FaceName, gdiFace.c_str()) != 0) {
                     Wh_Log(L"Terminal: conhost didn't take %s, trying %s",
                            gdiFace.c_str(), otherFace.c_str());
                     wcsncpy_s(font.FaceName, otherFace.c_str(), _TRUNCATE);
@@ -15786,19 +15905,8 @@ bool ApplyTerminalLook(WindowState* s) {
                 }
             }
         }
-        // The cursor's shape has no console API; conhost takes the escape
-        // sequence (written with virtual terminal processing on for it).
-        if (look.cursor) {
-            DWORD mode = 0;
-            if (GetConsoleMode(out, &mode)) {
-                SetConsoleMode(out, mode | ENABLE_PROCESSED_OUTPUT |
-                                        ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-                DWORD written = 0;
-                WriteConsoleW(out, look.cursor, (DWORD)wcslen(look.cursor),
-                              &written, nullptr);
-                SetConsoleMode(out, mode);
-            }
-        }
+        if (look.cursor)
+            WriteCursorSequence(out, look.cursor);
         CONSOLE_SCREEN_BUFFER_INFOEX info{sizeof(info)};
         if (GetConsoleScreenBufferInfoEx(out, &info)) {
             if (look.haveTable)
@@ -15816,11 +15924,9 @@ bool ApplyTerminalLook(WindowState* s) {
         }
         CloseHandle(out);
     }
-    FreeConsole();
-    SetConsoleCtrlHandler(nullptr, FALSE);
-    SetStdHandle(STD_INPUT_HANDLE, stdIn);
-    SetStdHandle(STD_OUTPUT_HANDLE, stdOut);
-    SetStdHandle(STD_ERROR_HANDLE, stdErr);
+    DetachShellConsole(saved);
+    s->termCursorQuietUntil = GetTickCount64() + 250;
+    WatchTerminalCursor(s, look.cursor);
 
     // conhost fits its window to the new font: fitted to the pane again.
     if (s->termHost) {
@@ -15896,14 +16002,17 @@ void EndTerminalSession(WindowState* s) {
         KillTimer(s->termHost, kTimerTermScroll);
     }
     s->termScroll = {};
-    if (s->termConsole && IsWindow(s->termConsole))
-        ShowWindow(s->termConsole, SW_HIDE);
+    UnwatchTerminalCursor(s);
+    // The shell ends first: conhost's window isn't touched while conhost may
+    // not respond, and then only without waiting for it.
     if (s->termJob) {
         TerminateJobObject(s->termJob, 0);
         CloseHandle(s->termJob);
     } else if (s->termProcess) {
         TerminateProcess(s->termProcess, 0);
     }
+    if (s->termConsole && IsWindow(s->termConsole))
+        ShowWindowAsync(s->termConsole, SW_HIDE);
     // The console window goes with its process; wait for that, so that the
     // pane's window isn't destroyed with another thread's window in it.
     if (s->termProcess) {
@@ -15998,12 +16107,14 @@ void FitTerminalConsole(WindowState* s, bool nudge) {
     GetClientRect(s->termHost, &client);
     s->termScrollBarPx = TerminalScrollBarPx(console);
     int width = client.right + s->termScrollBarPx;
+    // Asynchronous: conhost's window belongs to another process, which
+    // mustn't be able to block File Explorer's thread.
     if (nudge && width > 1) {
         SetWindowPos(console, nullptr, 0, 0, width - 1, client.bottom,
-                     SWP_NOZORDER | SWP_NOACTIVATE);
+                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
     SetWindowPos(console, nullptr, 0, 0, width, client.bottom,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     RedrawWindow(console, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 }
@@ -16056,7 +16167,7 @@ bool TerminalThumb(WindowState* s, LONG* top, LONG* bottom) {
 // Makes the console window a borderless child of the pane's window.
 void EmbedTerminalConsole(WindowState* s, HWND console) {
     s->termConsole = console;
-    ShowWindow(console, SW_HIDE);
+    ShowWindowAsync(console, SW_HIDE);
     LONG_PTR style = GetWindowLongPtrW(console, GWL_STYLE);
     style &= ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME | WS_SYSMENU |
                WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_BORDER | WS_DLGFRAME);
@@ -16072,7 +16183,8 @@ void EmbedTerminalConsole(WindowState* s, HWND console) {
     s->termScrollBarPx = TerminalScrollBarPx(console);
     SetWindowPos(console, HWND_TOP, 0, 0, client.right + s->termScrollBarPx,
                  client.bottom,
-                 SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE);
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE |
+                     SWP_ASYNCWINDOWPOS);
     SetTimer(s->termHost, kTimerTermScroll, 50, nullptr);
     if (s->termOpen)
         SetFocus(console);
@@ -16137,6 +16249,11 @@ LRESULT CALLBACK TerminalWndProc(HWND hWnd,
             }
             if (wParam == kTimerTermScroll) {
                 UpdateTerminalScroll(s);
+                return 0;
+            }
+            if (wParam == kTimerTermCursor) {
+                KillTimer(hWnd, kTimerTermCursor);
+                ReapplyTerminalCursor(s);
                 return 0;
             }
             if (wParam == kTimerTermRefit) {
@@ -16482,24 +16599,16 @@ bool HandleTerminalScrollMouse(WindowState* s,
 bool TerminalHasSelection(WindowState* s) {
     if (!s->termClientPid)
         return false;
-    static std::mutex s_attachMutex;
-    std::lock_guard<std::mutex> lock(s_attachMutex);
+    std::lock_guard<std::mutex> lock(g_consoleAttachMutex);
     if (GetConsoleWindow())
         return false;
-    HANDLE stdIn = GetStdHandle(STD_INPUT_HANDLE);
-    HANDLE stdOut = GetStdHandle(STD_OUTPUT_HANDLE);
-    HANDLE stdErr = GetStdHandle(STD_ERROR_HANDLE);
-    if (!AttachConsole(s->termClientPid))
+    HANDLE saved[3];
+    if (!AttachShellConsole(s->termClientPid, saved))
         return false;
-    SetConsoleCtrlHandler(nullptr, TRUE);
     CONSOLE_SELECTION_INFO info{};
     bool selecting = GetConsoleSelectionInfo(&info) &&
                      (info.dwFlags & CONSOLE_SELECTION_IN_PROGRESS);
-    FreeConsole();
-    SetConsoleCtrlHandler(nullptr, FALSE);
-    SetStdHandle(STD_INPUT_HANDLE, stdIn);
-    SetStdHandle(STD_OUTPUT_HANDLE, stdOut);
-    SetStdHandle(STD_ERROR_HANDLE, stdErr);
+    DetachShellConsole(saved);
     return selecting;
 }
 
@@ -25971,9 +26080,16 @@ void Build(Popover* pop) {
 
     // The scroll bar gets its own lane right of the rows (into the popover's
     // padding) while the list scrolls, instead of covering the rows' text.
+    // Weak references: the handlers are stored in these same elements, and
+    // strong ones would keep them alive after the popover closes.
     auto scroller = find(L"Scroller").as<muxc::ScrollViewer>();
     auto list = pop->list;
-    auto fitScrollBar = [scroller, list](auto&&, auto&&) {
+    auto fitScrollBar = [weakScroller = winrt::make_weak(scroller),
+                         weakList = winrt::make_weak(list)](auto&&, auto&&) {
+        auto scroller = weakScroller.get();
+        auto list = weakList.get();
+        if (!scroller || !list)
+            return;
         bool scrolls = scroller.ScrollableHeight() > 0.5;
         double right = scrolls ? 14.0 : 4.0;
         if (list.Margin().Right != right)
@@ -30225,6 +30341,10 @@ void HandleDoubleClickUp(const MSG* msg) {
     }
 }
 
+namespace TouchpadSwipe {
+void OnExplorerMouseInput();
+}
+
 LRESULT CALLBACK GetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code == HC_ACTION && wParam == PM_REMOVE && !g_unloading) {
         auto* msg = reinterpret_cast<MSG*>(lParam);
@@ -30236,6 +30356,12 @@ LRESULT CALLBACK GetMessageHookProc(int code, WPARAM wParam, LPARAM lParam) {
         HandleOtherPaneInput(msg);
         HandlePaneFocusClick(msg);
         HandleCaptionMouse(msg);
+        if ((msg->message >= WM_MOUSEFIRST && msg->message <= WM_MOUSELAST) ||
+            msg->message == WM_NCMOUSEMOVE ||
+            (msg->message >= WM_POINTERUPDATE &&
+             msg->message <= WM_POINTERLEAVE)) {
+            TouchpadSwipe::OnExplorerMouseInput();
+        }
         if (msg->message != WM_MOUSELEAVE)
             RedirectIslandInput(msg);
     }
@@ -32801,6 +32927,7 @@ DWORD WINAPI GetSysColor_Hook(int index) {
 namespace FileInUse {
 void Wake();
 void Uninitialize();
+void Free();
 }  // namespace FileInUse
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
@@ -33277,13 +33404,14 @@ void HookExtensionWarning() {
 // - The prompt is found with UI Automation in the operation window
 //   (OperationStatusWindow): its Try Again button has the AutomationId
 //   eltInterruptRetryBtn in every display language. A monitor thread watches
-//   these windows while any exist (CreateWindowExW_Hook wakes it up).
+//   these windows while any exist (CreateWindowExW_Hook starts it), and polls
+//   only while one is visible.
 // - The item: to name the program in the prompt, File Explorer asks the
 //   Restart Manager about the file, so RmRegisterResources is hooked to note
 //   the paths. Otherwise (folders) the name shown in the prompt is looked up
 //   in the folders open in File Explorer and in their selections.
-// - The programs: the Restart Manager, the current folders of processes and
-//   the system handle table. File Explorer processes are left out.
+// - The programs: the Restart Manager and the current folders of processes.
+//   File Explorer processes are left out.
 // - The window is a XAML island on a File Explorer window's thread, like the
 //   properties window, or on a thread of its own if no window is open.
 
@@ -33371,6 +33499,8 @@ DWORD WINAPI RmRegisterResources_Hook(DWORD session,
 void HookDirectUiPrompt();
 
 void Hook() {
+    // Before anything can wake the monitor.
+    g_monitorWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     HookDirectUiPrompt();
     HMODULE rm = LoadLibraryExW(L"rstrtmgr.dll", nullptr,
                                 LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -33669,44 +33799,99 @@ void QueryPromptOnThread(HWND operation, PromptQuery& query) {
         reinterpret_cast<LPARAM>(&ctx));
 }
 
+// A query sent to the operation window's thread. It's on the heap and shared:
+// SendMessageTimeoutW can return while the hook still runs (UIA can take
+// longer), and then only the hook's copy is used.
+struct PromptCall {
+    HWND operation;
+    bool debug;
+    PromptQuery query;
+};
+
+std::mutex g_promptCallsMutex;
+// By cookie (the message's wParam), so that each hook call runs only its
+// own query.
+std::map<WPARAM, std::shared_ptr<PromptCall>> g_promptCalls;
+std::atomic<WPARAM> g_promptCookie;
+// Hook calls running now: unloading waits for them (WaitForPromptHooks).
+std::atomic<int> g_promptHookCalls;
+
+UINT PromptMessage() {
+    static const UINT message =
+        RegisterWindowMessageW(L"ExplorerNewLookFileInUse_" WH_MOD_ID);
+    return message;
+}
+
+LRESULT CALLBACK PromptHookProc(int code, WPARAM wParam, LPARAM lParam) {
+    g_promptHookCalls++;
+    auto* cwp = reinterpret_cast<CWPSTRUCT*>(lParam);
+    if (code == HC_ACTION && cwp->message == PromptMessage()) {
+        std::shared_ptr<PromptCall> call;
+        {
+            std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+            auto it = g_promptCalls.find(cwp->wParam);
+            if (it != g_promptCalls.end()) {
+                call = std::move(it->second);
+                g_promptCalls.erase(it);
+            }
+        }
+        if (call && !g_unloading) {
+            t_debugPrompt = call->debug;
+            QueryPromptOnThread(call->operation, call->query);
+            t_debugPrompt = false;
+        }
+    }
+    LRESULT result = CallNextHookEx(nullptr, code, wParam, lParam);
+    g_promptHookCalls--;
+    return result;
+}
+
 // Like RunFromWindowThread, but gives up if the thread doesn't answer.
 bool QueryPrompt(HWND operation, PromptQuery& query) {
     if (!g_strToId || !g_findDescendent || !g_getVisible || !g_getWidth ||
-        !IsWindow(operation)) {
+        !IsWindow(operation) || g_unloading) {
         return false;
     }
-    static const UINT message =
-        RegisterWindowMessageW(L"ExplorerNewLookFileInUse_" WH_MOD_ID);
-    struct Param {
-        HWND operation;
-        PromptQuery* query;
-        bool debug;
-    } param{operation, &query, query.debug};
     DWORD thread = GetWindowThreadProcessId(operation, nullptr);
     if (!thread)
         return false;
-    HHOOK hook = SetWindowsHookExW(
-        WH_CALLWNDPROC,
-        [](int code, WPARAM wParam, LPARAM lParam) -> LRESULT {
-            auto* cwp = reinterpret_cast<CWPSTRUCT*>(lParam);
-            if (code == HC_ACTION && cwp->message == message &&
-                cwp->wParam == 0x46495521 /* "FIU!" */) {
-                auto* param = reinterpret_cast<Param*>(cwp->lParam);
-                t_debugPrompt = param->debug;
-                QueryPromptOnThread(param->operation, *param->query);
-                t_debugPrompt = false;
-            }
-            return CallNextHookEx(nullptr, code, wParam, lParam);
-        },
-        nullptr, thread);
-    if (!hook)
+    auto call = std::make_shared<PromptCall>();
+    call->operation = operation;
+    call->debug = query.debug;
+    call->query = query;
+    WPARAM cookie = ++g_promptCookie;
+    {
+        std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+        g_promptCalls[cookie] = call;
+    }
+    bool ok = false;
+    HHOOK hook =
+        SetWindowsHookExW(WH_CALLWNDPROC, PromptHookProc, nullptr, thread);
+    if (hook) {
+        DWORD_PTR result = 0;
+        ok = SendMessageTimeoutW(operation, PromptMessage(), cookie, 0,
+                                 SMTO_ABORTIFHUNG, 3000, &result) != 0;
+        UnhookWindowsHookEx(hook);
+    }
+    bool ran;
+    {
+        std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+        ran = g_promptCalls.erase(cookie) == 0;
+    }
+    // On a timeout the hook may still be running: its results aren't used.
+    if (!ok || !ran)
         return false;
-    DWORD_PTR result = 0;
-    bool ok = SendMessageTimeoutW(operation, message, 0x46495521,
-                                  reinterpret_cast<LPARAM>(&param),
-                                  SMTO_ABORTIFHUNG, 3000, &result) != 0;
-    UnhookWindowsHookEx(hook);
-    return ok;
+    query = std::move(call->query);
+    return true;
+}
+
+// Called on unload, after the monitor has stopped: waits for hook calls
+// that outlived their SendMessageTimeoutW.
+void WaitForPromptHooks() {
+    while (g_promptHookCalls > 0)
+        Sleep(10);
+    std::lock_guard<std::mutex> lock(g_promptCallsMutex);
+    g_promptCalls.clear();
 }
 
 bool IsPromptShown(HWND operation,
@@ -34065,218 +34250,6 @@ void FindByCurrentFolder(std::wstring const& root,
     CloseHandle(snapshot);
 }
 
-// The system handle table, on a thread of its own: a file handle can block
-// the calls that read its path (e.g. a synchronous pipe), and then the thread
-// is left behind. It keeps a reference to the module.
-struct HandleScan {
-    std::vector<std::wstring> roots;
-    std::set<DWORD> excluded;
-    std::vector<Blocker> found;
-    std::atomic<bool> cancel{false};
-    HANDLE done = nullptr;
-    ~HandleScan() {
-        for (auto& blocker : found) {
-            if (blocker.process)
-                CloseHandle(blocker.process);
-        }
-        if (done)
-            CloseHandle(done);
-    }
-};
-
-using NtQuerySystemInformation_t = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
-
-struct HandleEntry {
-    PVOID object;
-    ULONG_PTR pid;
-    ULONG_PTR handle;
-    ULONG access;
-    USHORT backTrace;
-    USHORT type;
-    ULONG attributes;
-    ULONG reserved;
-};
-
-void ScanHandles(HandleScan& job) {
-    auto query = reinterpret_cast<NtQuerySystemInformation_t>(GetProcAddress(
-        GetModuleHandleW(L"ntdll.dll"), "NtQuerySystemInformation"));
-    if (!query)
-        return;
-    std::map<DWORD, std::wstring> names;
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snapshot != INVALID_HANDLE_VALUE) {
-        PROCESSENTRY32W entry{sizeof(entry)};
-        for (BOOL more = Process32FirstW(snapshot, &entry); more;
-             more = Process32NextW(snapshot, &entry)) {
-            names[entry.th32ProcessID] = entry.szExeFile;
-        }
-        CloseHandle(snapshot);
-    }
-
-    // A file handle of this process, to learn the file object type's index.
-    WCHAR self[MAX_PATH];
-    GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
-    HANDLE probe = CreateFileW(
-        self, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-        nullptr, OPEN_EXISTING, 0, nullptr);
-    if (probe == INVALID_HANDLE_VALUE)
-        return;
-    std::vector<BYTE> buffer;
-    ULONG size = 1 << 20;
-    bool ok = false;
-    for (int i = 0; i < 12 && !job.cancel; i++) {
-        buffer.resize(size);
-        ULONG returned = 0;
-        LONG status = query(64 /* SystemExtendedHandleInformation */,
-                            buffer.data(), size, &returned);
-        if (status == static_cast<LONG>(0xC0000004)) {
-            size = std::max<ULONG>(size * 2, returned + (1 << 16));
-            continue;
-        }
-        ok = status >= 0;
-        break;
-    }
-    if (!ok) {
-        CloseHandle(probe);
-        return;
-    }
-    ULONG_PTR count = *reinterpret_cast<ULONG_PTR*>(buffer.data());
-    auto* entries =
-        reinterpret_cast<HandleEntry*>(buffer.data() + 2 * sizeof(ULONG_PTR));
-    DWORD selfPid = GetCurrentProcessId();
-    int fileType = -1;
-    for (ULONG_PTR i = 0; i < count; i++) {
-        if (entries[i].pid == selfPid &&
-            entries[i].handle == reinterpret_cast<ULONG_PTR>(probe)) {
-            fileType = entries[i].type;
-            break;
-        }
-    }
-    CloseHandle(probe);
-    if (fileType < 0)
-        return;
-
-    struct Opened {
-        HANDLE process;
-        bool canEnd;
-    };
-    std::map<DWORD, Opened> opened;
-    std::set<DWORD> failed;
-    std::set<DWORD> found;
-    for (ULONG_PTR i = 0; i < count && !job.cancel; i++) {
-        HandleEntry const& entry = entries[i];
-        DWORD pid = static_cast<DWORD>(entry.pid);
-        if (entry.type != fileType || pid <= 4 || job.excluded.count(pid) ||
-            found.count(pid) || failed.count(pid)) {
-            continue;
-        }
-        // Access masks of synchronous pipes, which can block.
-        if (entry.access == 0x0012019f || entry.access == 0x001a019f ||
-            entry.access == 0x00120189 || entry.access == 0x00100000) {
-            continue;
-        }
-        auto it = opened.find(pid);
-        if (it == opened.end()) {
-            bool canEnd = false;
-            HANDLE process = OpenBlocker(pid, PROCESS_DUP_HANDLE, canEnd);
-            if (!process) {
-                failed.insert(pid);
-                continue;
-            }
-            it = opened.emplace(pid, Opened{process, canEnd}).first;
-        }
-        HANDLE copy = nullptr;
-        if (!DuplicateHandle(it->second.process,
-                             reinterpret_cast<HANDLE>(entry.handle),
-                             GetCurrentProcess(), &copy, 0, FALSE,
-                             DUPLICATE_SAME_ACCESS) ||
-            !copy) {
-            continue;
-        }
-        if (GetFileType(copy) == FILE_TYPE_DISK) {
-            WCHAR path[1024];
-            DWORD length = GetFinalPathNameByHandleW(copy, path, ARRAYSIZE(path),
-                                                     VOLUME_NAME_DOS);
-            if (length > 0 && length < ARRAYSIZE(path)) {
-                std::wstring p = path;
-                if (p.starts_with(L"\\\\?\\UNC\\"))
-                    p = L"\\\\" + p.substr(8);
-                else if (p.starts_with(L"\\\\?\\"))
-                    p = p.substr(4);
-                for (auto const& root : job.roots) {
-                    if (PathStartsWith(p, root)) {
-                        auto name = names.find(pid);
-                        Blocker blocker;
-                        blocker.pid = pid;
-                        blocker.name =
-                            name != names.end() ? name->second : L"";
-                        blocker.process = it->second.process;
-                        blocker.canEnd = it->second.canEnd;
-                        blocker.held = p;
-                        job.found.push_back(std::move(blocker));
-                        opened.erase(it);
-                        found.insert(pid);
-                        break;
-                    }
-                }
-            }
-        }
-        CloseHandle(copy);
-    }
-    for (auto& [pid, process] : opened)
-        CloseHandle(process.process);
-}
-
-DWORD WINAPI HandleScanThread(LPVOID param) {
-    auto* holder = static_cast<std::shared_ptr<HandleScan>*>(param);
-    std::shared_ptr<HandleScan> job = std::move(*holder);
-    delete holder;
-    ScanHandles(*job);
-    SetEvent(job->done);
-    job.reset();
-    FreeLibraryAndExitThread(GetCurrentModuleHandle(), 0);
-}
-
-void FindByHandles(std::vector<std::wstring> const& roots,
-                   std::set<DWORD> const& excluded,
-                   std::vector<Blocker>& blockers) {
-    auto job = std::make_shared<HandleScan>();
-    job->roots = roots;
-    job->excluded = excluded;
-    job->done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    HMODULE module = nullptr;
-    if (!job->done ||
-        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                            reinterpret_cast<LPCWSTR>(&FindByHandles),
-                            &module)) {
-        return;
-    }
-    auto* holder = new std::shared_ptr<HandleScan>(job);
-    HANDLE thread =
-        CreateThread(nullptr, 0, HandleScanThread, holder, 0, nullptr);
-    if (!thread) {
-        delete holder;
-        FreeLibrary(module);
-        return;
-    }
-    CloseHandle(thread);
-    // Up to 8 seconds; unloading doesn't wait.
-    for (int i = 0; i < 80 && !g_unloading; i++) {
-        if (WaitForSingleObject(job->done, 100) == WAIT_OBJECT_0)
-            break;
-    }
-    if (WaitForSingleObject(job->done, 0) != WAIT_OBJECT_0) {
-        job->cancel = true;
-        Log(L"File in use: the handle scan timed out");
-        return;
-    }
-    for (auto& blocker : job->found) {
-        AddBlocker(blockers, blocker.pid, blocker.name, blocker.process,
-                   blocker.canEnd, blocker.held);
-        blocker.process = nullptr;
-    }
-}
-
 bool IsFileNameText(std::wstring const& text) {
     return !text.empty() && text.size() < MAX_PATH &&
            text.find_first_of(L"\\/:*?\"<>|\r\n\t") == std::wstring::npos &&
@@ -34490,8 +34463,6 @@ void FindBlockers(Session& session) {
         if (folder)
             FindByCurrentFolder(target, excluded, blockers);
     }
-    if (!session.targets.empty() && !g_unloading)
-        FindByHandles(session.targets, excluded, blockers);
     for (auto& blocker : blockers) {
         blocker.path = ProcessImagePath(blocker.process);
         // The Restart Manager gives the app's name; the others give the
@@ -35463,18 +35434,50 @@ std::vector<HWND> OperationWindows() {
     return result;
 }
 
-// Runs while operation windows exist (and a few seconds after).
+// An operation window of this process was shown (they're hidden and reused).
+void CALLBACK OnWindowShown(HWINEVENTHOOK,
+                            DWORD,
+                            HWND hWnd,
+                            LONG idObject,
+                            LONG,
+                            DWORD,
+                            DWORD) {
+    if (idObject == OBJID_WINDOW && hWnd &&
+        IsWindowClass(hWnd, kOperationClass)) {
+        SetEvent(g_monitorWake);
+    }
+}
+
+// Runs while operation windows exist. It polls only while one of them is
+// visible; otherwise it waits until one is created or shown, or File Explorer
+// asks the Restart Manager.
 DWORD WINAPI MonitorThread(LPVOID) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
         g_monitorRunning = false;
         return 0;
     }
     {
+        // Out of context: delivered through this thread's message queue.
+        HWINEVENTHOOK showHook = SetWinEventHook(
+            EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, OnWindowShown,
+            GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
         std::map<HWND, Watched> watched;
         size_t lastCount = static_cast<size_t>(-1);
+        bool cleared = false;
         Log(L"File in use: monitor started");
         while (!g_unloading && g_settings.showFileInUse) {
             auto windows = OperationWindows();
+            if (windows.empty()) {
+                // A window created meanwhile finds g_monitorRunning cleared
+                // and starts a new monitor, or this one goes on.
+                g_monitorRunning = false;
+                if (OperationWindows().empty() ||
+                    g_monitorRunning.exchange(true)) {
+                    cleared = true;
+                    break;
+                }
+                continue;
+            }
             for (auto it = watched.begin(); it != watched.end();) {
                 if (std::find(windows.begin(), windows.end(), it->first) ==
                     windows.end()) {
@@ -35489,14 +35492,26 @@ DWORD WINAPI MonitorThread(LPVOID) {
                     static_cast<int>(windows.size()));
                 lastCount = windows.size();
             }
-            for (HWND hWnd : windows)
-                Check(hWnd, watched[hWnd]);
-            WaitForSingleObject(g_monitorWake, windows.empty() ? 500 : 300);
+            // Polled while a window is visible or its prompt's window is
+            // open (to notice that the prompt went away).
+            bool visible = false;
+            for (HWND hWnd : windows) {
+                Watched& w = watched[hWnd];
+                Check(hWnd, w);
+                visible = visible || IsWindowVisible(hWnd) || w.session;
+            }
+            MsgWaitForMultipleObjects(1, &g_monitorWake, FALSE,
+                                      visible ? 300 : INFINITE, QS_ALLINPUT);
+            MSG msg;
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE))
+                DispatchMessageW(&msg);
         }
+        if (showHook)
+            UnhookWinEvent(showHook);
         for (auto& [hWnd, w] : watched)
             EndSession(w);
         Log(L"File in use: monitor stopped");
-        if (g_unloading || !g_settings.showFileInUse)
+        if (!cleared)
             g_monitorRunning = false;
     }
     CoUninitialize();
@@ -35505,14 +35520,18 @@ DWORD WINAPI MonitorThread(LPVOID) {
 
 }  // namespace FileInUse
 
+// Starts the monitor if an operation window exists, or wakes it.
 void FileInUse::Wake() {
-    if (g_unloading || !g_settings.showFileInUse)
+    if (g_unloading || !g_settings.showFileInUse || !g_monitorWake)
         return;
-    if (!g_monitorWake)
-        g_monitorWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_monitorRunning) {
+        SetEvent(g_monitorWake);
+        return;
+    }
+    if (OperationWindows().empty())
+        return;
     if (g_monitorRunning.exchange(true)) {
-        if (g_monitorWake)
-            SetEvent(g_monitorWake);
+        SetEvent(g_monitorWake);
         return;
     }
     if (!StartWorkerThread(MonitorThread, nullptr))
@@ -35536,6 +35555,15 @@ void FileInUse::Uninitialize() {
     if (g_classRegistered) {
         UnregisterClassW(kClassName, GetCurrentModuleHandle());
         g_classRegistered = false;
+    }
+}
+
+// After the worker threads (the monitor among them) have exited.
+void FileInUse::Free() {
+    WaitForPromptHooks();
+    if (g_monitorWake) {
+        CloseHandle(g_monitorWake);
+        g_monitorWake = nullptr;
     }
 }
 
@@ -35577,6 +35605,15 @@ HANDLE g_thread;
 DWORD g_threadId;
 HANDLE g_readyEvent;
 
+// The touchpad is registered for raw input only while the pointer is over a
+// File Explorer window (GetMessageHookProc sees mouse input there), so other
+// mods in explorer.exe that read the touchpad keep it the rest of the time.
+constexpr UINT kMsgHover = WM_APP + 1;
+constexpr UINT_PTR kTimerLeave = 1;
+std::atomic<HWND> g_window;
+std::atomic<bool> g_registered;
+std::atomic<bool> g_hoverPending;
+
 struct Device {
     bool valid = false;
     std::vector<BYTE> preparsed;
@@ -35602,20 +35639,28 @@ std::map<HANDLE, Device> g_devices;
 std::vector<Contact> g_frame;
 ULONG g_frameExpected;
 
-void TriggerSwipe(bool fingersMovedRight) {
-    if (g_unloading || !g_settings.touchpadSwipe)
-        return;
+// The File Explorer window of this process under the pointer, or null.
+HWND ExplorerWindowAtPointer() {
     POINT pt;
     if (!GetCursorPos(&pt))
-        return;
+        return nullptr;
     HWND hWnd = WindowFromPoint(pt);
     HWND root = hWnd ? GetAncestor(hWnd, GA_ROOT) : nullptr;
     DWORD processId = 0;
     if (!root || !IsWindowClass(root, L"CabinetWClass") ||
         !GetWindowThreadProcessId(root, &processId) ||
         processId != GetCurrentProcessId()) {
-        return;
+        return nullptr;
     }
+    return root;
+}
+
+void TriggerSwipe(bool fingersMovedRight) {
+    if (g_unloading || !g_settings.touchpadSwipe)
+        return;
+    HWND root = ExplorerWindowAtPointer();
+    if (!root)
+        return;
     bool back = fingersMovedRight;
     Wh_Log(L"Swipe: %s", back ? L"back" : L"forward");
     // Through the window's own handling (and CabinetSubclassProc's, for the
@@ -35867,6 +35912,79 @@ void OnRawInput(HRAWINPUT hRawInput) {
     }
 }
 
+// The window the process's touchpad raw input goes to: null when nothing
+// reads it, INVALID_HANDLE_VALUE (as an HWND) if it can't be read.
+HWND TouchpadTarget(bool* registered) {
+    *registered = false;
+    UINT count = 0;
+    if (GetRegisteredRawInputDevices(nullptr, &count,
+                                     sizeof(RAWINPUTDEVICE)) == (UINT)-1 &&
+        GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
+        return nullptr;
+    }
+    if (!count)
+        return nullptr;
+    std::vector<RAWINPUTDEVICE> devices(count);
+    if (GetRegisteredRawInputDevices(devices.data(), &count,
+                                     sizeof(RAWINPUTDEVICE)) == (UINT)-1) {
+        return nullptr;
+    }
+    for (UINT i = 0; i < count; i++) {
+        if (devices[i].usUsagePage == kPageDigitizer &&
+            devices[i].usUsage == kUsageTouchPad) {
+            *registered = true;
+            return devices[i].hwndTarget;
+        }
+    }
+    return nullptr;
+}
+
+void ResetFrame() {
+    g_frame.clear();
+    g_frameExpected = 0;
+}
+
+// Registers the touchpad for hWnd, unless something else in this process
+// already reads it (registering again would take it away).
+void Register(HWND hWnd) {
+    if (g_registered)
+        return;
+    bool registered;
+    TouchpadTarget(&registered);
+    if (registered) {
+        static bool logged;
+        if (!logged) {
+            logged = true;
+            Wh_Log(L"The touchpad is already read in this process");
+        }
+        return;
+    }
+    RAWINPUTDEVICE rid{kPageDigitizer, kUsageTouchPad,
+                       RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, hWnd};
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+        Wh_Log(L"RegisterRawInputDevices failed: %u", GetLastError());
+        return;
+    }
+    g_registered = true;
+    ResetFrame();
+    SetTimer(hWnd, kTimerLeave, 250, nullptr);
+}
+
+// Removes the registration only while it is still this window's: another
+// mod may have registered the touchpad since.
+void Unregister(HWND hWnd) {
+    KillTimer(hWnd, kTimerLeave);
+    if (!g_registered)
+        return;
+    g_registered = false;
+    ResetFrame();
+    bool registered;
+    if (TouchpadTarget(&registered) != hWnd || !registered)
+        return;
+    RAWINPUTDEVICE rid{kPageDigitizer, kUsageTouchPad, RIDEV_REMOVE, nullptr};
+    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+}
+
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
         case WM_INPUT:
@@ -35874,36 +35992,35 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             break;
         case WM_INPUT_DEVICE_CHANGE:
             g_devices.erase(reinterpret_cast<HANDLE>(lParam));
-            g_frame.clear();
-            g_frameExpected = 0;
+            ResetFrame();
             return 0;
+        case kMsgHover:
+            g_hoverPending = false;
+            if (!g_unloading && g_settings.touchpadSwipe &&
+                ExplorerWindowAtPointer()) {
+                Register(hWnd);
+            }
+            return 0;
+        case WM_TIMER:
+            if (wParam == kTimerLeave) {
+                // A swipe that already started finishes first.
+                if (!ExplorerWindowAtPointer() && g_frame.empty())
+                    Unregister(hWnd);
+                return 0;
+            }
+            break;
     }
     return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
-// Whether something in this process already reads the touchpad as raw
-// input: registering it again would take it away.
-bool TouchpadRegisteredElsewhere() {
-    UINT count = 0;
-    if (GetRegisteredRawInputDevices(nullptr, &count,
-                                     sizeof(RAWINPUTDEVICE)) == (UINT)-1 &&
-        GetLastError() != ERROR_INSUFFICIENT_BUFFER) {
-        return false;
-    }
-    if (!count)
-        return false;
-    std::vector<RAWINPUTDEVICE> devices(count);
-    if (GetRegisteredRawInputDevices(devices.data(), &count,
-                                     sizeof(RAWINPUTDEVICE)) == (UINT)-1) {
-        return false;
-    }
-    for (UINT i = 0; i < count; i++) {
-        if (devices[i].usUsagePage == kPageDigitizer &&
-            devices[i].usUsage == kUsageTouchPad) {
-            return true;
-        }
-    }
-    return false;
+// Called from GetMessageHookProc for mouse input on a File Explorer window's
+// thread.
+void OnExplorerMouseInput() {
+    if (g_registered)
+        return;
+    HWND hWnd = g_window;
+    if (hWnd && !g_hoverPending.exchange(true))
+        PostMessageW(hWnd, kMsgHover, 0, 0);
 }
 
 DWORD WINAPI Thread(LPVOID) {
@@ -35918,7 +36035,8 @@ DWORD WINAPI Thread(LPVOID) {
         return 1;
     }
     // A hidden top-level window: raw input in the background isn't reliably
-    // delivered to a message-only one.
+    // delivered to a message-only one. Its creation also gives the thread its
+    // message queue, which Stop posts WM_QUIT to.
     HWND hWnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                 kClassName, nullptr, WS_POPUP, 0, 0, 0, 0,
                                 nullptr, nullptr, instance, nullptr);
@@ -35929,35 +36047,29 @@ DWORD WINAPI Thread(LPVOID) {
         return 1;
     }
 
-    RAWINPUTDEVICE rid{kPageDigitizer, kUsageTouchPad,
-                       RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, hWnd};
-    if (TouchpadRegisteredElsewhere()) {
-        Wh_Log(L"The touchpad is already read in this process");
-    } else if (RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
-        MSG msg;
-        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        rid.dwFlags = RIDEV_REMOVE;
-        rid.hwndTarget = nullptr;
-        RegisterRawInputDevices(&rid, 1, sizeof(rid));
-    } else {
-        Wh_Log(L"RegisterRawInputDevices failed: %u", GetLastError());
+    g_hoverPending = false;
+    g_window = hWnd;
+    // The pointer may already be over a window.
+    PostMessageW(hWnd, kMsgHover, 0, 0);
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
     }
+    g_window = nullptr;
+    Unregister(hWnd);
 
     DestroyWindow(hWnd);
     UnregisterClassW(kClassName, instance);
     g_devices.clear();
-    g_frame.clear();
-    g_frameExpected = 0;
+    ResetFrame();
     return 0;
 }
 
 void StopLocked() {
     if (g_thread) {
         PostThreadMessageW(g_threadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_thread, 3000);
+        WaitForSingleObject(g_thread, INFINITE);
         CloseHandle(g_thread);
         g_thread = nullptr;
         g_threadId = 0;
@@ -35982,8 +36094,8 @@ void StartLocked() {
         return;
     }
     // The thread's message queue exists once its window does (Stop posts
-    // WM_QUIT to it).
-    WaitForSingleObject(g_readyEvent, 3000);
+    // WM_QUIT to it). The thread sets the event on every path.
+    WaitForSingleObject(g_readyEvent, INFINITE);
 }
 
 void Stop() {
@@ -36179,6 +36291,7 @@ void Wh_ModUninit() {
     // anything is freed. Their blocking work stops early once g_unloading is
     // set (downloads, git, the settings save).
     WaitForWorkerThreads();
+    FileInUse::Free();
 
     {
         std::lock_guard<std::mutex> lock(g_xamlSourcesMutex);
