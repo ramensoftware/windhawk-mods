@@ -2,7 +2,7 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.0.2
+// @version         1.0.3
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -59,8 +59,10 @@ Word, Excel and PowerPoint window.
   browser. Nothing is sent before you click.
 
 The tab is a small Office add-in served by the mod itself. Nothing is registered in Windows:
-while the mod runs, it answers Office's own lookups for the add-in. Turned off in one app's COM
-Add-ins list, it stays off in that app until it is turned on there again. On PCs where an IT
+while the mod runs, it answers Office's own lookups for the add-in, and the notes Office keeps
+about every add-in it loads (a load count under AddinsData, a load time under AddInLoadTimes)
+are answered or dropped the same way, so Office writes nothing about it either. Turned off in one app's COM Add-ins list, it stays off in that
+app until it is turned on there again. On PCs where an IT
 policy blocks add-ins the tab does not appear; the skin setting below still works, after
 restarting the app.
 
@@ -74,6 +76,9 @@ on again, and go when the mod is removed.
 - For 64-bit Office on Intel and AMD PCs; 32-bit Office and Windows on ARM are not supported.
 - Turning the mod off or updating it takes the tab away at once and brings Office's own colors
   back. After turning it on or updating it, restart the app to get the tab.
+- If an app has not let go of the tab within 5 seconds of a turn-off or an update, that app keeps
+  the old copy of the mod until it closes (Windhawk's log says so). The skin is gone from it, but
+  the mod comes back in that app only after it restarts.
 - The first start after installing, and the first after each Office update, takes longer while
   Windhawk downloads Microsoft's public symbols for Office's user interface library and the mod
   finds what to recolor in them.
@@ -1259,11 +1264,12 @@ static bool SetPrefStr(const std::wstring& name, const std::wstring& v) { return
 static bool SetPrefDword(const std::wstring& name, DWORD v) { return WritePref(name, std::to_wstring(v).c_str()); }
 static void DeletePref(const std::wstring& name) { WritePref(name, nullptr); }
 
-// 1.0.0 and 1.0.1 kept the choices in HKCU\Software\office-skins. They move into the choices file once,
-// and the key goes.
-static void MoveOldChoices() {
+// 1.0.0 and 1.0.1 kept the choices in HKCU\Software\office-skins. They move into the choices file, and the
+// key goes. True when there is nothing left to move.
+static bool MoveOldChoices() {
     HKEY k;
-    if (g_prefsFile.empty() || RegOpenKeyExW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str(), 0, KEY_READ, &k) != ERROR_SUCCESS) return;
+    if (g_prefsFile.empty()) return false;
+    if (LSTATUS r = RegOpenKeyExW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str(), 0, KEY_READ, &k); r != ERROR_SUCCESS) return r == ERROR_FILE_NOT_FOUND;
     bool saved = true;
     for (DWORD i = 0;; i++) {
         wchar_t name[64];
@@ -1280,9 +1286,10 @@ static void MoveOldChoices() {
             saved &= SetPrefStr(name, std::wstring(reinterpret_cast<const wchar_t*>(data), wcsnlen(reinterpret_cast<const wchar_t*>(data), size / 2)));
     }
     RegCloseKey(k);
-    if (!saved) return;  // the key stays for the next start
-    RegDeleteTreeW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str());
+    if (!saved) return false;  // the key stays for the next start
+    LSTATUS r = RegDeleteTreeW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str());
     DebugLog(L"moved the choices from HKCU\\%s into %s", g_oldPrefsPath.c_str(), g_prefsFile.c_str());
+    return r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
 }
 
 static bool WindowsIsLight() {
@@ -1709,8 +1716,11 @@ static void OpenLink(const std::wstring& url) {
 // the entry's LoadBehavior, FriendlyName and Description, looks up the ProgID's CLSID and the class key,
 // then calls CoCreateInstance (seen with a logging build in PowerPoint 16.0.20625, 2026-12-14). Hooks on
 // those registry calls answer for OfficeSkins.Ribbon as if it were registered, and the CoCreateInstance
-// hooks hand out the add-in from this copy. Nothing is written, so nothing stays behind after a crash, and
-// Office never loads the DLL by itself.
+// hooks hand out the add-in from this copy. Office also keeps notes about each add-in it loads: a LoadCount
+// under <App>\AddinsData\<ProgID>, for this one made up too, empty, with its writes dropped, and a load time
+// (see IsLoadTimesKey), whose write is dropped.
+// Nothing is written, so nothing stays behind after a crash or once the mod is removed, and Office never
+// loads the DLL by itself.
 // A made-up key is a real handle to HKCU\Software, remembered with what it stands for, so RegCloseKey and
 // calls not answered here still work. Office's writes to it (LoadBehavior, when the add-in is unticked in
 // the COM Add-ins list) are dropped; the tab's own state is kept in the choices (<App>TabOff).
@@ -1742,12 +1752,31 @@ static std::wstring SelfPath() {
 }
 
 // 1.0.0 and 1.0.1 registered the add-in in HKCU while an app ran. An entry left by a crash would have
-// Office load a copy that may be gone, so it is removed at start, before the hooks are in place.
-static void RemoveOldRegistration() {
-    for (const wchar_t* app : kOfficeApps)
-        RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\Addins\\" + kAddinProgId).c_str());
-    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\") + kAddinProgId).c_str());
-    RegDeleteTreeW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Classes\\CLSID\\") + kAddinClsidText).c_str());
+// Office load a copy that may be gone, so it goes, before the hooks are in place. So do the notes Office
+// kept about the add-in until 1.0.3, under AddinsData and AddInLoadTimes. True when none of them is left.
+static bool RemoveOldRegistration() {
+    bool gone = true;
+    auto remove = [&gone](const std::wstring& path) {
+        LSTATUS r = RegDeleteTreeW(HKEY_CURRENT_USER, path.c_str());
+        gone &= r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
+    };
+    for (const wchar_t* app : kOfficeApps) {
+        remove(std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\Addins\\" + kAddinProgId);
+        remove(std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\AddinsData\\" + kAddinProgId);
+        LSTATUS r = RegDeleteKeyValueW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Microsoft\\Office\\16.0\\") + app + L"\\AddInLoadTimes").c_str(), kAddinProgId);
+        gone &= r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
+    }
+    remove(std::wstring(L"Software\\Classes\\") + kAddinProgId);
+    remove(std::wstring(L"Software\\Classes\\CLSID\\") + kAddinClsidText);
+    return gone;
+}
+
+// What 1.0.0 to 1.0.2 left (1.0.1 was released on GitHub) is moved or removed once for each user; the
+// choices file then says so, and later starts skip it.
+static void CleanUpOldVersions() {
+    if (g_prefsFile.empty() || PrefDword(L"OldKeysRemoved", 0)) return;
+    bool moved = MoveOldChoices();
+    if (RemoveOldRegistration() && moved) SetPrefDword(L"OldKeysRemoved", 1);
 }
 
 enum class Key : uint8_t {
@@ -1758,12 +1787,14 @@ enum class Key : uint8_t {
     ProgId,       // made up: Classes\OfficeSkins.Ribbon
     ProgIdClsid,  // made up: Classes\OfficeSkins.Ribbon\CLSID
     Class,        // made up: Classes\CLSID\{02638278-...}
-    Inproc,       // made up: Classes\CLSID\{02638278-...}\InprocServer32
-    ClassProgId   // made up: Classes\CLSID\{02638278-...}\ProgID
+    Inproc,       // made up: Classes\CLSID\{02638278-...}\InprocServer32, until the turn-off
+    ClassProgId,  // made up: Classes\CLSID\{02638278-...}\ProgID
+    Data          // made up: Office's own record of the add-in, <App>\AddinsData\OfficeSkins.Ribbon, always empty
 };
 static bool MadeUp(Key k) { return k > Key::RealAddins; }
 
 static std::wstring g_addinsPath;  // \REGISTRY\USER\<SID>\Software\Microsoft\Office\<App>\Addins, set at start
+static std::wstring g_dataPath;    // \REGISTRY\USER\<SID>\Software\Microsoft\Office\<App>\AddinsData\OfficeSkins.Ribbon
 static std::wstring g_madeUpPath;  // the key behind a made-up handle, \REGISTRY\USER\<SID>\Software
 static SRWLOCK g_keysLock = SRWLOCK_INIT;
 static std::vector<std::pair<HKEY, Key>> g_keys;  // handles the hooks answer for, under g_keysLock
@@ -1787,6 +1818,11 @@ using RegGetValueW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, LPCWSTR, DWORD, LPDWORD, 
 using RegEnumValueW_t = LSTATUS(WINAPI*)(HKEY, DWORD, LPWSTR, LPDWORD, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
 using RegSetValueExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, DWORD, DWORD, const BYTE*, DWORD);
 using RegDeleteValueW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR);
+using RegDeleteKeyExW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, REGSAM, DWORD);
+using RegDeleteKeyW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR);
+using RegDeleteTreeW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR);
+using RegDeleteKeyValueW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, LPCWSTR);
+using RegSetKeyValueW_t = LSTATUS(WINAPI*)(HKEY, LPCWSTR, LPCWSTR, DWORD, LPCVOID, DWORD);
 static RegOpenKeyExW_t g_origRegOpenKeyExW;
 static RegCreateKeyExW_t g_origRegCreateKeyExW;
 static RegCloseKey_t g_origRegCloseKey;
@@ -1797,6 +1833,11 @@ static RegGetValueW_t g_origRegGetValueW;
 static RegEnumValueW_t g_origRegEnumValueW;
 static RegSetValueExW_t g_origRegSetValueExW;
 static RegDeleteValueW_t g_origRegDeleteValueW;
+static RegDeleteKeyExW_t g_origRegDeleteKeyExW;
+static RegDeleteKeyW_t g_origRegDeleteKeyW;
+static RegDeleteTreeW_t g_origRegDeleteTreeW;
+static RegDeleteKeyValueW_t g_origRegDeleteKeyValueW;
+static RegSetKeyValueW_t g_origRegSetKeyValueW;
 
 static void Remember(HKEY h, Key k) {
     AcquireSRWLockExclusive(&g_keysLock);
@@ -1869,7 +1910,7 @@ static Key ChildOf(Key parent, const wchar_t* sub, size_t n) {
 
 // What opening sub under parent stands for, decided before the real call. *addins is set when it names
 // this app's Addins key, which is remembered when it opens and made up when it is missing.
-static Key Wanted(HKEY parent, Key parentKind, LPCWSTR sub, bool* addins) {
+static Key WantedKey(HKEY parent, Key parentKind, LPCWSTR sub, bool* addins) {
     *addins = false;
     const wchar_t* s = sub ? sub : L"";
     size_t n = wcslen(s);
@@ -1892,9 +1933,16 @@ static Key Wanted(HKEY parent, Key parentKind, LPCWSTR sub, bool* addins) {
         return Key::None;
     }
     if (EqualsI(full, g_addinsPath + L"\\" + kAddinProgId)) return Key::Entry;
+    if (EqualsI(full, g_dataPath)) return Key::Data;
     // Classes\OfficeSkins.Ribbon: HKCR, a user's ...\<SID>_Classes or a Software\Classes key.
     size_t dir = full.size() - wcslen(kAddinProgId) - 1;
     return dir >= 7 && _wcsnicmp(full.c_str() + dir - 7, L"Classes", 7) == 0 ? Key::ProgId : Key::None;
+}
+// Once the mod turns off, the class's InprocServer32 is no longer answered: anything resolving the class
+// through COM's own path then would load this file by itself and keep it in the app.
+static Key Wanted(HKEY parent, Key parentKind, LPCWSTR sub, bool* addins) {
+    Key k = WantedKey(parent, parentKind, sub, addins);
+    return k == Key::Inproc && g_unloaded ? Key::None : k;
 }
 
 struct MadeUpValue {
@@ -1915,6 +1963,7 @@ static std::vector<MadeUpValue> ValuesOf(Key k) {
         case Key::ProgIdClsid:
             return {{L"", REG_SZ, kAddinClsidText, 0}};
         case Key::Inproc:
+            if (g_unloaded) return {};
             return {{L"", REG_SZ, SelfPath(), 0}, {L"ThreadingModel", REG_SZ, L"Apartment", 0}};
         case Key::ClassProgId:
             return {{L"", REG_SZ, kAddinProgId, 0}};
@@ -1929,6 +1978,7 @@ static std::vector<const wchar_t*> SubkeysOf(Key k) {
         case Key::ProgId:
             return {L"CLSID"};
         case Key::Class:
+            if (g_unloaded) return {L"ProgID"};
             return {L"InprocServer32", L"ProgID"};
         default:
             return {};
@@ -1939,6 +1989,7 @@ static LSTATUS MakeUp(Key k, PHKEY out) {
     HKEY h;
     LSTATUS r = g_origRegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0, KEY_READ, &h);
     if (r != ERROR_SUCCESS) return r;
+    if (k == Key::Data) DebugLog(L"AddinsData record made up");
     Remember(h, k);
     *out = h;
     return ERROR_SUCCESS;
@@ -1986,6 +2037,26 @@ static bool HasRealEntry(HKEY addins) {
     return true;
 }
 
+#ifdef OFFICE_SKINS_TESTING
+// For tests: Office's writes and creates that name the add-in (in the key's path, the value's name or its
+// data), and its writes under a Resiliency key, are logged, to show what Office records about the add-in.
+static bool NamesAddin(const void* s, size_t bytes) {
+    std::wstring t(bytes / sizeof(wchar_t), L'\0');
+    if (!t.empty()) memcpy(t.data(), s, t.size() * sizeof(wchar_t));
+    for (wchar_t& c : t) c = towlower(c);
+    return t.find(L"officeskins") != t.npos || t.find(L"office-skins") != t.npos || t.find(L"02638278") != t.npos;
+}
+static void LogAddinWrite(HKEY h, LPCWSTR name, const BYTE* data, DWORD size, bool dropped) {
+    if (!g_debugLog) return;
+    OwnCall own;
+    std::wstring path = KeyPath(h), lower = path;
+    for (wchar_t& c : lower) c = towlower(c);
+    if (NamesAddin(path.data(), path.size() * sizeof(wchar_t)) || (name && NamesAddin(name, wcslen(name) * sizeof(wchar_t))) ||
+        (data && NamesAddin(data, size)) || lower.find(L"\\resiliency") != lower.npos)
+        DebugLog(L"office write %s : %s (%lu bytes)%s", path.c_str(), name ? name : L"(default)", size, dropped ? L", dropped" : L"");
+}
+#endif
+
 // Opens or makes up a key; real() makes the real call.
 template <class Real>
 static LSTATUS OpenKeyFor(HKEY parent, LPCWSTR sub, PHKEY out, Real real) {
@@ -1993,6 +2064,7 @@ static LSTATUS OpenKeyFor(HKEY parent, LPCWSTR sub, PHKEY out, Real real) {
     bool addins;
     Key want = Wanted(parent, pk, sub, &addins);
     if (MadeUp(pk)) return want == Key::None ? ERROR_FILE_NOT_FOUND : MakeUp(want, out);
+    if (want == Key::Data) return MakeUp(want, out);  // even when a real one is left: Office never writes it
     LSTATUS r = real();
     if (r == ERROR_SUCCESS) ForgetReused(*out);
     if (addins) {
@@ -2023,6 +2095,9 @@ static LSTATUS WINAPI HookRegCreateKeyExW(HKEY parent, LPCWSTR sub, DWORD reserv
     if (MadeUp(pk)) {
         if (want == Key::None) return ERROR_ACCESS_DENIED;
     } else if (want == Key::None) {
+#ifdef OFFICE_SKINS_TESTING
+        if (g_debugLog && sub && NamesAddin(sub, wcslen(sub) * sizeof(wchar_t))) DebugLog(L"office create %s", sub);
+#endif
         LSTATUS r = real();
         if (r == ERROR_SUCCESS) ForgetReused(*out);
         if (r == ERROR_SUCCESS && addins) Remember(*out, Key::RealAddins);
@@ -2105,7 +2180,7 @@ static LSTATUS WINAPI HookRegGetValueW(HKEY h, LPCWSTR sub, LPCWSTR name, DWORD 
     if (MadeUp(pk)) return want == Key::None ? ERROR_FILE_NOT_FOUND : ReadMadeUp(want, name, true, flags, type, data, size);
     if (want == Key::None) return real();
     HKEY k;
-    if (g_origRegOpenKeyExW(h, sub, 0, KEY_QUERY_VALUE, &k) == ERROR_SUCCESS) {  // a real key is read as it is
+    if (want != Key::Data && g_origRegOpenKeyExW(h, sub, 0, KEY_QUERY_VALUE, &k) == ERROR_SUCCESS) {  // a real key is read as it is
         g_origRegCloseKey(k);
         return real();
     }
@@ -2124,13 +2199,69 @@ static LSTATUS WINAPI HookRegEnumValueW(HKEY h, DWORD i, LPWSTR name, LPDWORD ch
     *chars = n;
     return ReadMadeUp(k, vals[i].name, false, 0, type, data, size);
 }
+// Office also notes how long each add-in took to load, in a value named after it under
+// Software\Microsoft\Office\<version>\<App>\AddInLoadTimes (seen in Word and PowerPoint, 2026-12-14). For this
+// add-in that write is dropped as well.
+static bool IsLoadTimesKey(const std::wstring& path) {
+    if (g_userRoot.empty() || !AppKeyName()) return false;
+    std::wstring head = g_userRoot + L"\\Software\\Microsoft\\Office\\", tail = std::wstring(L"\\") + AppKeyName() + L"\\AddInLoadTimes";
+    return path.size() > head.size() + tail.size() && _wcsnicmp(path.c_str(), head.c_str(), head.size()) == 0 &&
+           _wcsicmp(path.c_str() + path.size() - tail.size(), tail.c_str()) == 0 && path.find(L'\\', head.size()) == path.size() - tail.size();
+}
 static LSTATUS WINAPI HookRegSetValueExW(HKEY h, LPCWSTR name, DWORD reserved, DWORD type, const BYTE* data, DWORD size) {
-    if (!t_ownCall && MadeUp(KindOf(h))) return ERROR_SUCCESS;  // dropped
+    if (!t_ownCall) {
+        bool drop = MadeUp(KindOf(h));
+        if (!drop && name && _wcsicmp(name, kAddinProgId) == 0) {
+            OwnCall own;
+            drop = IsLoadTimesKey(KeyPath(h));
+        }
+#ifdef OFFICE_SKINS_TESTING
+        LogAddinWrite(h, name, data, size, drop);
+#endif
+        if (drop) return ERROR_SUCCESS;
+    }
     return g_origRegSetValueExW(h, name, reserved, type, data, size);
 }
 static LSTATUS WINAPI HookRegDeleteValueW(HKEY h, LPCWSTR name) {
     if (!t_ownCall && MadeUp(KindOf(h))) return ERROR_SUCCESS;  // dropped
     return g_origRegDeleteValueW(h, name);
+}
+// A made-up key is a handle to HKCU\Software, and its KEY_READ access does not stop a write or a delete
+// below it: these calls open or create their subkey without the hooks above (kernelbase's ...Internal
+// functions, seen on 10.0.26300, 2026-12-14). So a delete or a subkey write through a made-up key is
+// dropped, and so is a subkey write that names one. A delete runs as the hooks' own call: what it opens and
+// lists inside is the real registry, never a made-up key.
+static LSTATUS WINAPI HookRegDeleteKeyExW(HKEY h, LPCWSTR sub, REGSAM sam, DWORD reserved) {
+    if (t_ownCall) return g_origRegDeleteKeyExW(h, sub, sam, reserved);
+    OwnCall own;
+    return MadeUp(KindOf(h)) ? ERROR_SUCCESS : g_origRegDeleteKeyExW(h, sub, sam, reserved);
+}
+static LSTATUS WINAPI HookRegDeleteKeyW(HKEY h, LPCWSTR sub) {  // advapi32's own, not through RegDeleteKeyExW
+    if (t_ownCall) return g_origRegDeleteKeyW(h, sub);
+    OwnCall own;
+    return MadeUp(KindOf(h)) ? ERROR_SUCCESS : g_origRegDeleteKeyW(h, sub);
+}
+static LSTATUS WINAPI HookRegDeleteTreeW(HKEY h, LPCWSTR sub) {
+    if (t_ownCall) return g_origRegDeleteTreeW(h, sub);
+    OwnCall own;
+    return MadeUp(KindOf(h)) ? ERROR_SUCCESS : g_origRegDeleteTreeW(h, sub);
+}
+static LSTATUS WINAPI HookRegDeleteKeyValueW(HKEY h, LPCWSTR sub, LPCWSTR name) {
+    if (t_ownCall) return g_origRegDeleteKeyValueW(h, sub, name);
+    OwnCall own;
+    return MadeUp(KindOf(h)) ? ERROR_SUCCESS : g_origRegDeleteKeyValueW(h, sub, name);
+}
+// Its value write itself goes through RegSetValueExW above, so only the subkey is checked here.
+static LSTATUS WINAPI HookRegSetKeyValueW(HKEY h, LPCWSTR sub, LPCWSTR name, DWORD type, LPCVOID data, DWORD size) {
+    if (!t_ownCall && sub && *sub) {
+        OwnCall own;
+        Key pk = KindOf(h);
+        bool addins;
+        Key want = Wanted(h, pk, sub, &addins);
+        if (MadeUp(want)) return ERROR_SUCCESS;           // dropped
+        if (MadeUp(pk)) return ERROR_ACCESS_DENIED;       // as a create below a made-up key
+    }
+    return g_origRegSetKeyValueW(h, sub, name, type, data, size);
 }
 
 static bool ProcessExiting() {
@@ -2839,6 +2970,8 @@ static bool HookAddinServing() {
     HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
     HMODULE com = GetModuleHandleW(L"combase.dll");
     if (!com) com = LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    HMODULE adv = GetModuleHandleW(L"advapi32.dll");
+    if (!adv) adv = LoadLibraryExW(L"advapi32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     struct Hook {
         HMODULE module;
         const char* name;
@@ -2856,6 +2989,11 @@ static bool HookAddinServing() {
         {kb, "RegEnumValueW", reinterpret_cast<void*>(HookRegEnumValueW), reinterpret_cast<void**>(&g_origRegEnumValueW), nullptr},
         {kb, "RegSetValueExW", reinterpret_cast<void*>(HookRegSetValueExW), reinterpret_cast<void**>(&g_origRegSetValueExW), nullptr},
         {kb, "RegDeleteValueW", reinterpret_cast<void*>(HookRegDeleteValueW), reinterpret_cast<void**>(&g_origRegDeleteValueW), nullptr},
+        {kb, "RegDeleteKeyExW", reinterpret_cast<void*>(HookRegDeleteKeyExW), reinterpret_cast<void**>(&g_origRegDeleteKeyExW), nullptr},
+        {kb, "RegDeleteTreeW", reinterpret_cast<void*>(HookRegDeleteTreeW), reinterpret_cast<void**>(&g_origRegDeleteTreeW), nullptr},
+        {kb, "RegDeleteKeyValueW", reinterpret_cast<void*>(HookRegDeleteKeyValueW), reinterpret_cast<void**>(&g_origRegDeleteKeyValueW), nullptr},
+        {kb, "RegSetKeyValueW", reinterpret_cast<void*>(HookRegSetKeyValueW), reinterpret_cast<void**>(&g_origRegSetKeyValueW), nullptr},
+        {adv, "RegDeleteKeyW", reinterpret_cast<void*>(HookRegDeleteKeyW), reinterpret_cast<void**>(&g_origRegDeleteKeyW), nullptr},
         {com, "CoCreateInstance", reinterpret_cast<void*>(HookCoCreateInstance), reinterpret_cast<void**>(&g_origCoCreateInstance), nullptr},
         {com, "CoCreateInstanceEx", reinterpret_cast<void*>(HookCoCreateInstanceEx), reinterpret_cast<void**>(&g_origCoCreateInstanceEx), nullptr},
         {com, "CoGetClassObject", reinterpret_cast<void*>(HookCoGetClassObject), reinterpret_cast<void**>(&g_origCoGetClassObject), nullptr},
@@ -2889,10 +3027,12 @@ BOOL Wh_ModInit() {
     g_app = AppOfProcess();
     ReadEnvironment();
     ReadUserRoot();
-    if (AppKeyName()) g_addinsPath = g_userRoot + L"\\Software\\Microsoft\\Office\\" + AppKeyName() + L"\\Addins";
+    if (AppKeyName()) {
+        g_addinsPath = g_userRoot + L"\\Software\\Microsoft\\Office\\" + AppKeyName() + L"\\Addins";
+        g_dataPath = g_addinsPath + L"Data\\" + kAddinProgId;
+    }
     g_madeUpPath = g_userRoot + L"\\Software";
-    MoveOldChoices();
-    RemoveOldRegistration();
+    CleanUpOldVersions();
     AdoptSettings();
     Prefs p = ReadPrefs();
     SetLook(EffectiveSkin(p), p.accent, EffectiveGradient(p));
