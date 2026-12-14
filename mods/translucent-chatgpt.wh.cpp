@@ -103,7 +103,7 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   $description: Use solid backgrounds for right-click and three-dot menus, File, Edit, View, Help and their submenus.
 - IMessageStyleDot: false
   $name: Use iMessage-style Dot chat
-  $description: places Dot’s avatar and name in a taller header, instead of having them float over the conversation.
+  $description: Place Dot’s avatar and name in a taller header, instead of having them float over the conversation.
 - EnablePerformanceTweaks: true
   $name: Enable performance tweaks
   $description: Delay hover controls and pause shimmer during fast scrolling, and remember diagram heights.
@@ -170,17 +170,8 @@ if (
   return;
 if (document.documentElement?.getAttribute('data-aero-window-settings') === windowSignature)
   return;
-// Respect an existing owner of the performance helpers and only dispose
-// the instance this window installed.
 function installPerformance() {
-  const owner = 'data-wh-chatgpt-performance';
-  const release = 'windhawk-chatgpt-performance-release';
-  const signature = 'aero/' + windowSignature;
-  const options = [true, true, true, false, false];
-  // BEGIN shared ChatGPT Performance Tweaks
   const root = document.documentElement;
-  if (root.hasAttribute(owner)) return;
-  const [hover, shimmer, diagrams, dot, shortcuts] = options;
   const scrollers = '.thread-scroll-container,.messaging-root .messages-scroll';
   const fast = 'data-wh-fast-scroll';
   const diagram = '[data-code-block-preview-pane="mermaid"]';
@@ -188,39 +179,23 @@ function installPerformance() {
   const ready = '[data-mermaid-render-status="ready"]';
   const reserved = 'data-wh-reserved-height';
   const sheet = new CSSStyleSheet();
-  let enabled = false,
-    disposed = false,
-    listening = false;
-  let stopDiagrams, meter, notice, hideTimer;
+  let disposed = false;
+  let listening = false;
+  let stopDiagrams;
   const active = new Set();
   let bursts = new WeakMap();
-  let hits = 0,
-    starts = 0;
-
   // Give focus and an open action menu precedence over pointer hover.
-  const rules = [];
-  if (hover)
-    rules.push(`
+  const supportsReservation = CSS.supports('height', 'attr(data-wh-reserved-height px,0px)');
+  const rules = [`
     @media (hover: hover) {
       .thread-scroll-container[${fast}] :is([data-turn-key],[data-message-id])
         [class~="[--actions-opacity:0]"]:not(:focus-within):not(:has([aria-expanded="true"])) {
         --actions-opacity: 0 !important;
       }
-    }`);
-  if (shimmer)
-    rules.push(`
+    }
     :is(${scrollers})[${fast}] :is(.loading-shimmer,.loading-shimmer-mask,.loading-shimmer-pure-text)
-      { animation-play-state: paused !important; }`);
-  // The app subtracts its own translation when measuring direct rows. Only
-  // neutralize the extra translate on a nested bubble in an active spring list.
-  if (dot)
-    rules.push(`
-    .messaging-root .messages-scroll .message-list[data-scroll-inertia-active]
-      > :is(.message-row,.system-message)[data-message-id]
-      > .message-bubble-wrap[style*="translate:"][style*="will-change"] {
-        translate: none !important;
-      }`);
-  if (diagrams && CSS.supports('height', 'attr(data-wh-reserved-height px,0px)'))
+      { animation-play-state: paused !important; }`];
+  if (supportsReservation)
     rules.push(`
       ${diagram}[${reserved}]:has(${waiting}):not(:has([data-mermaid-streaming],[data-mermaid-render-status])) {
         height: attr(${reserved} px) !important;
@@ -243,12 +218,9 @@ function installPerformance() {
     if (active.size && (e.movementX || e.movementY)) clearMotion();
   }
   function scroll(e) {
-    if (!meter && (!enabled || !(hover || shimmer))) return;
     const sc = e.target;
     if (!sc.matches?.(scrollers)) return;
     const now = performance.now();
-    if (meter) meter.scrolls++;
-    if (!enabled || !(hover || shimmer)) return;
     let b = bursts.get(sc);
     if (!b) {
       bursts.set(sc, { time: now, y: sc.scrollTop, timer: 0 });
@@ -262,7 +234,6 @@ function installPerformance() {
     if (dt > 90 || dy < Math.max(6, dt * 0.85)) return;
     b.deadline = now + 130;
     if (b.timer) return;
-    starts++;
     active.add(sc);
     sc.setAttribute(fast, '');
     // Only one timeout at a time per pane, including browsers without scrollend.
@@ -287,10 +258,8 @@ function installPerformance() {
     // about its own layout change in this rendering cycle.
     function reserve(pane, height) {
       size.unobserve(pane);
-      if (height) {
-        pane.setAttribute(reserved, height);
-        hits++;
-      } else pane.removeAttribute(reserved);
+      if (height) pane.setAttribute(reserved, height);
+      else pane.removeAttribute(reserved);
       rearm.add(pane);
       if (!frame)
         frame = requestAnimationFrame(() => {
@@ -404,123 +373,12 @@ function installPerformance() {
     };
   }
 
-  // Sampling is manual. No per-frame callback, disk writes or background logs
-  // are needed during ordinary use.
-  function show(message, delay) {
-    clearTimeout(hideTimer);
-    if (!notice) {
-      notice = document.createElement('div');
-      notice.setAttribute('role', 'status');
-      notice.style.cssText =
-        'position:fixed;inset:auto 14px 14px auto;z-index:2147483647;' +
-        'padding:9px 13px;border-radius:10px;background:#132733;color:#e2f7fc;' +
-        'font:13px/1.55 system-ui;white-space:pre-line;pointer-events:none;max-width:80vw';
-      document.body.append(notice);
-    }
-    notice.textContent = message;
-    hideTimer = setTimeout(hide, delay);
-  }
-  function hide() {
-    clearTimeout(hideTimer);
-    notice?.remove();
-    notice = null;
-  }
-  function cancel() {
-    if (meter) cancelAnimationFrame(meter.frame);
-    meter = null;
-    hide();
-  }
-  function sample() {
-    const m = (meter = { frame: 0, gaps: [], scrolls: 0, starts, hits });
-    show('Frame sample · ' + (enabled ? 'tweaks on' : 'tweaks off') + ' · scroll for 8 s', 11000);
-    function tick(t) {
-      if (m !== meter) return;
-      if (m.last !== undefined) m.gaps.push(t - m.last);
-      else m.first = t;
-      m.last = t;
-      if (t - m.first < 8000) m.frame = requestAnimationFrame(tick);
-      else report();
-    }
-    m.frame = requestAnimationFrame(tick);
-  }
-  function report() {
-    const m = meter,
-      gaps = m.gaps.sort((a, b) => a - b);
-    cancel();
-    if (gaps.length < 2) return;
-    const p = (n) => gaps[Math.ceil(gaps.length * n) - 1].toFixed(1);
-    show(
-      [
-        'Tweaks ' +
-          (enabled ? 'on' : 'off') +
-          ' · ' +
-          ((m.last - m.first) / 1000).toFixed(1) +
-          ' s · ' +
-          m.scrolls +
-          ' scroll events',
-        'Frame intervals · median ' + p(0.5) + ' · p95 ' + p(0.95) + ' · max ' + p(1) + ' ms',
-        gaps.filter((x) => x > 25).length +
-          ' over 25 ms · ' +
-          gaps.filter((x) => x > 50).length +
-          ' over 50 ms',
-        starts - m.starts + ' fast bursts · ' + (hits - m.hits) + ' diagram reservations',
-      ].join('\n'),
-      20000,
-    );
-  }
-  function setEnabled(on) {
-    if (on === enabled) return;
-    enabled = on;
-    clearMotion();
-    if (on) {
-      if (rules.length) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-      if (
-        diagrams &&
-        typeof ResizeObserver === 'function' &&
-        CSS.supports('height', 'attr(data-wh-reserved-height px,0px)')
-      )
-        stopDiagrams = rememberDiagrams();
-    } else {
-      stopDiagrams?.();
-      stopDiagrams = null;
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
-    }
-  }
-  function shortcut(e) {
-    if (e.key === 'Escape' && notice) cancel();
-    if (
-      !e.ctrlKey ||
-      !e.shiftKey ||
-      e.altKey ||
-      e.metaKey ||
-      e.repeat ||
-      e.defaultPrevented ||
-      e.isComposing ||
-      !e.isTrusted
-    )
-      return;
-    if (e.key === 'F8') {
-      e.preventDefault();
-      cancel();
-      setEnabled(!enabled);
-      show('Performance tweaks ' + (enabled ? 'on' : 'off') + ' · this window', 2200);
-    } else if (e.key === 'F9') {
-      e.preventDefault();
-      if (meter) report();
-      else sample();
-    }
-  }
   function visibility() {
-    if (document.hidden) {
-      cancel();
-      clearMotion();
-    }
+    if (document.hidden) clearMotion();
   }
   function pagehide(e) {
-    if (e.persisted) {
-      cancel();
-      clearMotion();
-    } else dispose();
+    if (e.persisted) clearMotion();
+    else dispose();
   }
   const events = new AbortController();
   const startup = new MutationObserver(start);
@@ -529,9 +387,9 @@ function installPerformance() {
     disposed = true;
     startup.disconnect();
     events.abort();
-    cancel();
-    setEnabled(false);
-    if (root.getAttribute(owner) === signature) root.removeAttribute(owner);
+    clearMotion();
+    stopDiagrams?.();
+    if (listening) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
   }
   function start() {
     if (
@@ -546,24 +404,20 @@ function installPerformance() {
     startup.disconnect();
     try {
       const passive = { capture: true, passive: true, signal: events.signal };
-      if (hover || shimmer || shortcuts) document.addEventListener('scroll', scroll, passive);
-      if (hover || shimmer) {
-        document.addEventListener('scrollend', finished, passive);
-        document.addEventListener('pointermove', pointer, passive);
-        document.addEventListener('pointerdown', clearMotion, passive);
-        document.addEventListener('keydown', clearMotion, passive);
-      }
-      if (shortcuts)
-        document.addEventListener('keydown', shortcut, { capture: true, signal: events.signal });
+      document.addEventListener('scroll', scroll, passive);
+      document.addEventListener('scrollend', finished, passive);
+      document.addEventListener('pointermove', pointer, passive);
+      document.addEventListener('pointerdown', clearMotion, passive);
+      document.addEventListener('keydown', clearMotion, passive);
       document.addEventListener('visibilitychange', visibility, passive);
-      setEnabled(true);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      if (supportsReservation && typeof ResizeObserver === 'function')
+        stopDiagrams = rememberDiagrams();
     } catch (error) {
       dispose();
-      console.error('ChatGPT Performance Tweaks could not start', error);
+      console.error('Translucent ChatGPT performance tweaks could not start', error);
     }
   }
-  root.setAttribute(owner, signature);
-  document.addEventListener(release, dispose, { signal: events.signal });
   window.addEventListener('pagehide', pagehide, { signal: events.signal });
   startup.observe(root, {
     childList: true,
@@ -571,7 +425,6 @@ function installPerformance() {
     attributeFilter: ['data-codex-os', 'data-codex-window-type'],
   });
   start();
-  // END shared ChatGPT Performance Tweaks
   return dispose;
 }
 
