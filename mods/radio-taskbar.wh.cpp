@@ -2,9 +2,9 @@
 // @id              radio-taskbar
 // @name            Radio Taskbar
 // @description     Transparent radio widget integrated into the Windows 11 taskbar.
-// @version         1.0.0
+// @version         1.0.1
 // @author          Inotox
-// @github          https://github.com/Inotox
+// @license         GPL-3.0-or-later
 // @include         explorer.exe
 // @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lmfplay -lgdi32 -luser32 -lshell32 -ladvapi32 -ldwmapi -lcomctl32 -lruntimeobject
@@ -16,21 +16,27 @@
 
 A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.
 
+## Preview
+![Screenshot](https://i.imgur.com/eJayZZn.png)
+
 ## Features
-* **Native Taskbar Integration:** The widget is part of the taskbar's own layout, at the left of the notification area. It is transparent and follows your Windows theme automatically.
+* **Native Taskbar Integration:** The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.
 * **Modern Windows 11 Flyout:** Click the station name (or right-click the widget) to open a flyout with a scrollable station list, a play/pause button and an interactive volume slider.
 * **Quick Controls:**
-  * **Left-click Play/Pause icon:** Start or stop playback immediately.
+  * **Left-click Play/Pause icon:** Start or stop playback.
   * **Left-click station name / Right-click widget:** Open or close the station & volume flyout.
+  * **Media keys (optional):** Enable *Control the radio with media keys* in the settings to use Play/Pause, Next and Previous. They are only captured while the radio is playing, so other players keep working the rest of the time.
   * **Mouse wheel:** Scroll over the widget to adjust volume.
-  * **Media keys:** Supports hardware Play/Pause, Next Track, and Previous Track keys.
+
+![GIF](https://i.imgur.com/HujrWgz.gif)
 
 ## Settings
 * **Maximum widget width (px):** Maximum width before long station names are truncated with an ellipsis.
-* **Widget text color:** Custom hex color (e.g. `#FFFFFF`, `#00D4FF`) or `auto` to follow the active Windows theme.
+* **Widget text color:** Custom hex color (e.g. `#FFFFFF` (white), `#00D4FF` (blue)) or `auto` to follow the active Windows theme.
 * **Station name font size (px):** Custom font size in pixels for the station name (`0` = default size).
 * **Initial volume (0-100):** Default audio volume when the mod loads.
 * **Autoplay on startup:** Automatically starts playing the selected station when the mod starts.
+* **Control the radio with media keys:** Off by default. While the radio plays, Play/Pause, Next and Previous keys control it instead of other players.
 * **Radio Stations:** Add your favorite stations using a **Station name** and a **Stream URL**.
 
 ### How to find compatible radio stream URLs
@@ -40,7 +46,8 @@ This mod plays direct **MP3** or **AAC** audio streams (HTTP/HTTPS). HLS playlis
 3. Copy the direct stream URL and paste it into the **Stream URL** field in the mod settings.
 
 ### Notes
-* Requires the Windows 11 XAML taskbar. The first time the mod is enabled, Windhawk may show a "Loading symbols" window for `taskbar.dll`; this is normal and happens only once per Windows version.
+* Requires the Windows 11 taskbar. The first time the mod is enabled, Windhawk may show a "Loading symbols" window for `taskbar.dll`; this is normal and happens only once per Windows version.
+* **Network access:** The mod connects only to the stream URLs you enter, and only while a station is playing (or at sign-in with *Autoplay on startup* enabled). Nothing is contacted while playback is stopped.
 */
 // ==/WindhawkModReadme==
 
@@ -58,6 +65,9 @@ This mod plays direct **MP3** or **AAC** audio streams (HTTP/HTTPS). HLS playlis
   $name: Initial volume (0-100)
 - autoplay: false
   $name: Autoplay on startup
+- mediaKeys: false
+  $name: Control the radio with media keys
+  $description: 'Play/Pause, Next and Previous keys control the radio, but only while it is playing. During playback, other players do not receive these keys.'
 - stations:
   - - name: ""
       $name: Station name
@@ -86,7 +96,7 @@ This mod plays direct **MP3** or **AAC** audio streams (HTTP/HTTPS). HLS playlis
 #include <utility>
 #include <vector>
 
-#undef GetCurrentTime  // a windows.h macro, which breaks some XAML APIs
+#undef GetCurrentTime
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -102,20 +112,18 @@ This mod plays direct **MP3** or **AAC** audio streams (HTTP/HTTPS). HLS playlis
 
 ////////////////////////////////////////////////////////////////////////////////
 // IPC between the audio process (windhawk.exe) and the widget (explorer.exe).
-//
-// The audio process sends the state with WM_COPYDATA to a message-only window
-// created by Explorer while the widget is attached. Explorer sends commands
-// back with PostMessage to the audio process's hidden window.
+// The audio process sends its state with WM_COPYDATA to a message-only window
+// owned by Explorer. Explorer sends commands back with PostMessage.
 ////////////////////////////////////////////////////////////////////////////////
 namespace RadioIpc {
 constexpr const wchar_t* kToolWindowClass = L"RadioTaskbarToolWnd";
 constexpr const wchar_t* kReceiverClass = L"RadioTaskbarXamlReceiver";
-constexpr ULONG_PTR kCopyDataId = 0x52444F31;  // "RDO1"
+constexpr ULONG_PTR kCopyDataId = 0x52444F31;
 
 constexpr UINT kCmdPlayPause = WM_APP + 3;
-constexpr UINT kCmdSelect = WM_APP + 4;// wParam = station index
+constexpr UINT kCmdSelect = WM_APP + 4;  // wParam = station index
 constexpr UINT kCmdVolume = WM_APP + 5;  // wParam = 0..100
-constexpr UINT kResend = WM_APP + 6;     // send the state again
+constexpr UINT kResend = WM_APP + 6;
 
 constexpr int kMaxStations = 64;
 constexpr int kNameLen = 96;
@@ -142,7 +150,7 @@ HMODULE module = nullptr;
 }  // namespace ModHost
 
 ////////////////////////////////////////////////////////////////////////////////
-// Audio process: player, hotkeys, state.
+// Audio process: player, media keys, state.
 ////////////////////////////////////////////////////////////////////////////////
 namespace radio_tool {
 namespace {
@@ -164,6 +172,8 @@ int g_fontSize = 0;
 int g_maxW = 220;
 bool g_playing = false;
 bool g_autoplay = false;
+bool g_mediaKeys = false;
+bool g_hotkeysRegistered = false;
 bool g_useColor = false;
 COLORREF g_color = RGB(245, 245, 245);
 
@@ -208,6 +218,7 @@ void LoadSettings(bool initial) {
     g_maxW = std::clamp(Wh_GetIntSetting(L"width"), 80, 600);
     g_fontSize = std::clamp(Wh_GetIntSetting(L"fontSize"), 0, 48);
     g_autoplay = Wh_GetIntSetting(L"autoplay") != 0;
+    g_mediaKeys = Wh_GetIntSetting(L"mediaKeys") != 0;
 
     PCWSTR colorStr = Wh_GetStringSetting(L"textColor");
     COLORREF parsed = 0;
@@ -257,6 +268,27 @@ void LoadSettings(bool initial) {
 
 // ------------------------------------------------------------------- audio
 
+// Media-key hotkeys are system-wide, so they are only registered while the
+// radio plays and the user opted in. Other players keep their keys otherwise.
+void UpdateHotkeys() {
+    bool want = g_mediaKeys && g_playing && g_hwnd;
+    if (want == g_hotkeysRegistered) return;
+
+    const UINT keys[] = { VK_MEDIA_PLAY_PAUSE, VK_MEDIA_NEXT_TRACK,
+                          VK_MEDIA_PREV_TRACK };
+    for (int i = 0; i < 3; i++) {
+        if (want) {
+            if (!RegisterHotKey(g_hwnd, i + 1, MOD_NOREPEAT, keys[i])) {
+                Wh_Log(L"RegisterHotKey(0x%02X) failed: %lu", keys[i],
+                       GetLastError());
+            }
+        } else {
+            UnregisterHotKey(g_hwnd, i + 1);
+        }
+    }
+    g_hotkeysRegistered = want;
+}
+
 void StopAudio() {
     if (g_player) {
         g_player->Shutdown();
@@ -264,6 +296,7 @@ void StopAudio() {
         g_player = nullptr;
     }
     g_playing = false;
+    UpdateHotkeys();
 }
 
 void StartAudio() {
@@ -279,6 +312,7 @@ void StartAudio() {
     }
     g_player->SetVolume(g_vol / 100.0f);
     g_playing = true;
+    UpdateHotkeys();
 }
 
 void TogglePlay() {
@@ -361,6 +395,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             bool wasPlaying = g_playing;
             std::wstring oldUrl = g_st.empty() ? L"" : g_st[g_cur].url;
             LoadSettings(false);
+            UpdateHotkeys();
             if (wasPlaying && (g_st.empty() || g_st[g_cur].url != oldUrl)) {
                 StartAudio();
             }
@@ -375,7 +410,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_TIMER:
             if (wp == kTimerReceiver) {
-                // Explorer restarted or the widget was (re)attached.
                 HWND receiver = FindWindowExW(HWND_MESSAGE, nullptr,
                                               kReceiverClass, nullptr);
                 if (receiver != g_lastReceiver) Push();
@@ -412,7 +446,7 @@ int Run(HINSTANCE inst) {
         return 1;
     }
 
-    // Explorer posts these, also when Windhawk runs elevated.
+    // Explorer posts these messages, also when Windhawk runs elevated.
     for (UINT m : { kCmdPlayPause, kCmdSelect, kCmdVolume, kResend }) {
         ChangeWindowMessageFilterEx(g_hwnd, m, MSGFLT_ALLOW, nullptr);
     }
@@ -420,9 +454,6 @@ int Run(HINSTANCE inst) {
     ModHost::window = g_hwnd;
     if (ModHost::stopRequested) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
 
-    RegisterHotKey(g_hwnd, 1, MOD_NOREPEAT, VK_MEDIA_PLAY_PAUSE);
-    RegisterHotKey(g_hwnd, 2, MOD_NOREPEAT, VK_MEDIA_NEXT_TRACK);
-    RegisterHotKey(g_hwnd, 3, MOD_NOREPEAT, VK_MEDIA_PREV_TRACK);
     SetTimer(g_hwnd, kTimerReceiver, 1000, nullptr);
 
     if (g_autoplay) StartAudio();
@@ -434,9 +465,6 @@ int Run(HINSTANCE inst) {
         DispatchMessageW(&m);
     }
 
-    UnregisterHotKey(g_hwnd, 1);
-    UnregisterHotKey(g_hwnd, 2);
-    UnregisterHotKey(g_hwnd, 3);
     StopAudio();
     g_hwnd = nullptr;
     UnregisterClassW(kToolWindowClass, inst);
@@ -497,9 +525,9 @@ void WhTool_ModUninit() {
 // Explorer: the taskbar widget (XAML).
 //
 // The widget is added at the start of the notification area
-// (SystemTrayFrameGrid), so that the tray and the task buttons make room for
-// it. The XAML is only accessed on the taskbar's thread. The taskbar's XAML
-// root is found as in "Multirow taskbar for Windows 11" by m417z.
+// (SystemTrayFrameGrid). The XAML is only accessed on the taskbar's thread.
+// The taskbar XAML root lookup is based on "Multirow taskbar for Windows 11"
+// by m417z (GPL-3.0).
 ////////////////////////////////////////////////////////////////////////////////
 namespace radio_xaml {
 namespace {
@@ -518,10 +546,10 @@ CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original;
 void* TaskbarHost_FrameHeight_Original;
 using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
 std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
-size_t g_taskbarElementOffset;  // of the taskbar element in TaskbarHost
+size_t g_taskbarElementOffset;
 
 HMODULE g_module, g_taskbarDll;
-UINT g_taskbarMsg;  // to the subclassed taskbar window, wParam = TaskbarCommand
+UINT g_taskbarMsg;
 enum TaskbarCommand : WPARAM { kAttach, kDetach };
 std::atomic<HWND> g_taskbar;
 std::atomic<bool> g_unloading;
@@ -529,7 +557,7 @@ HANDLE g_stopEvent, g_lostEvent, g_watcher;
 
 // ---- widget objects (taskbar thread only) ----------------------------------
 
-[[clang::no_destroy]] Panel g_tray{ nullptr };  // SystemTrayFrameGrid
+[[clang::no_destroy]] Panel g_tray{ nullptr };
 [[clang::no_destroy]] ColumnDefinition g_column{ nullptr };
 [[clang::no_destroy]] StackPanel g_root{ nullptr };
 [[clang::no_destroy]] Button g_playBtn{ nullptr };
@@ -540,7 +568,6 @@ HANDLE g_stopEvent, g_lostEvent, g_watcher;
 winrt::event_token g_playToken, g_nameToken, g_wheelToken, g_rightTappedToken,
     g_unloadedToken, g_themeToken;
 
-// The flyout, created on the first click.
 struct PanelView {
     Flyout flyout{ nullptr };
     Button playBtn{ nullptr };
@@ -554,14 +581,14 @@ struct PanelView {
 };
 [[clang::no_destroy]] std::optional<PanelView> g_panel;
 std::wstring g_panelSig;
-bool g_syncing;  // programmatic changes of the flyout's controls
+bool g_syncing;  // true during programmatic changes of the flyout's controls
 
 HWND g_receiver;
-HWND g_tool;  // the sender of the last payload
+HWND g_tool;
 std::unique_ptr<RadioIpc::Payload> g_payload;
 ULONGLONG g_overlayUntil;
 UINT g_retryMs = 1000;
-UINT_PTR RetryTimerId() { return (UINT_PTR)&g_retryMs; }  // distinct from Explorer's own timer ids
+UINT_PTR RetryTimerId() { return (UINT_PTR)&g_retryMs; }
 constexpr UINT_PTR kToolCheckTimer = 1;
 constexpr UINT_PTR kOverlayTimer = 2;
 constexpr UINT kToolCheckMs = 30000;
@@ -577,8 +604,7 @@ const wchar_t* const kGlyphCheck = L"\uE73E";
 
 bool FindTaskbarElementOffset(size_t* offset) {
 #if defined(_M_X64)
-    // 48:83EC 28 | sub rsp,28
-    // 48:83C1 48 | add rcx,48
+    // sub rsp,28 ; add rcx,<offset>
     const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
     if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
         b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
@@ -658,7 +684,6 @@ SolidColorBrush AccentBrush() {
     return MakeBrush(255, 0, 120, 212);
 }
 
-// Transparent background with the subtle hover of the tray buttons.
 void ApplyButtonBrushes(const Button& button, bool light) {
     auto resources = button.Resources();
     auto put = [&](const wchar_t* key, BYTE alpha) {
@@ -678,8 +703,7 @@ void ApplyButtonBrushes(const Button& button, bool light) {
 void PostCmd(UINT msg, WPARAM wp = 0) {
     HWND tool = g_tool ? g_tool
                        : FindWindowW(RadioIpc::kToolWindowClass, nullptr);
-    DWORD pid = 0;
-    if (!tool || !GetWindowThreadProcessId(tool, &pid)) return;
+    if (!tool || !IsWindow(tool)) return;
     PostMessageW(tool, msg, wp, 0);
 }
 
@@ -704,7 +728,7 @@ TextBlock MakeText(const std::wstring& text, double size, bool bold) {
 
 // ---- flyout ----------------------------------------------------------------
 
-// Away from the screen edge that the taskbar is at.
+// Opens away from the screen edge that the taskbar is docked to.
 Primitives::FlyoutPlacementMode PanelPlacement() {
     using Primitives::FlyoutPlacementMode;
     HWND taskbar = g_taskbar;
@@ -725,12 +749,11 @@ Primitives::FlyoutPlacementMode PanelPlacement() {
                                                  : FlyoutPlacementMode::Top;
 }
 
-constexpr float kPanelGap = 12;  // like native flyouts
+constexpr float kPanelGap = 12;
 
 Primitives::FlyoutShowOptions PanelShowOptions() {
     using Primitives::FlyoutPlacementMode;
     FlyoutPlacementMode placement = PanelPlacement();
-    // The taskbar's XAML covers the taskbar window.
     Rect r = g_root.TransformToVisual(nullptr).TransformBounds(
         { 0, 0, (float)g_root.ActualWidth(), (float)g_root.ActualHeight() });
     auto root = g_root.XamlRoot().Size();
@@ -758,7 +781,6 @@ Primitives::FlyoutShowOptions PanelShowOptions() {
 PanelView CreatePanel() {
     PanelView v;
 
-    // Header: title on the left, play/pause on the right.
     Grid header;
     header.ColumnDefinitions().Append(ColumnDefinition());
     ColumnDefinition autoColumn;
@@ -787,7 +809,6 @@ PanelView CreatePanel() {
     UIElement headerChildren[] = { title, v.playBtn };
     header.Children().ReplaceAll(headerChildren);
 
-    // Station list (about 6 rows, then it scrolls).
     v.empty = MakeText(L"No stations configured", 13, false);
     v.empty.Opacity(0.7);
     v.empty.Margin({ 4, 8, 4, 8 });
@@ -806,13 +827,11 @@ PanelView CreatePanel() {
         }
     });
 
-    // Separator.
     Border separator;
     separator.Height(1);
     separator.Background(MakeBrush(48, 128, 128, 128));
     separator.Margin({ 0, 8, 0, 8 });
 
-    // Volume row: speaker, slider, percentage.
     Grid volume;
     ColumnDefinition c0, c2;
     c0.Width({ 1, GridUnitType::Auto });
@@ -860,7 +879,6 @@ PanelView CreatePanel() {
     UIElement children[] = { header, v.empty, v.list, separator, volume };
     root.Children().ReplaceAll(children);
 
-    // Compact padding, like the original popup.
     winrt::Windows::UI::Xaml::Interop::TypeName presenterType{
         L"Windows.UI.Xaml.Controls.FlyoutPresenter",
         winrt::Windows::UI::Xaml::Interop::TypeKind::Metadata
@@ -875,11 +893,11 @@ PanelView CreatePanel() {
     v.flyout = Flyout();
     v.flyout.Content(root);
     v.flyout.FlyoutPresenterStyle(presenterStyle);
-    v.flyout.ShouldConstrainToRootBounds(false);  // the taskbar's XAML is only as large as the taskbar
+    // The taskbar's XAML is only as large as the taskbar itself.
+    v.flyout.ShouldConstrainToRootBounds(false);
     return v;
 }
 
-// Updates the flyout from the last payload.
 void UpdatePanel() {
     if (!g_panel) return;
     using namespace RadioIpc;
@@ -968,7 +986,6 @@ void Render() {
         using namespace RadioIpc;
         const Payload* p = g_payload.get();
         if (!p) {
-            // No audio process, e.g. after it crashed: nothing to show.
             if (g_panel) g_panel->flyout.Hide();
             g_root.Visibility(Visibility::Collapsed);
             return;
@@ -1057,7 +1074,7 @@ void CreateWidget() {
     });
     g_nameToken = g_nameBtn.Click([](auto&&, auto&&) { TogglePanel(); });
     g_rightTappedToken = g_root.RightTapped([](auto&&, auto&& args) {
-        args.Handled(true);  // instead of the taskbar's context menu
+        args.Handled(true);  // replaces the taskbar's context menu
         TogglePanel();
     });
     g_wheelToken = g_root.PointerWheelChanged([](auto&&, auto&& args) {
@@ -1071,7 +1088,7 @@ void CreateWidget() {
         args.Handled(true);
         Render();
     });
-    // Explorer can recreate the taskbar's XAML.
+    // Explorer can recreate the taskbar's XAML: attach again when that happens.
     g_unloadedToken = g_root.Unloaded([](auto&&, auto&&) {
         HWND taskbar = g_taskbar.load();
         if (taskbar && !g_unloading) {
@@ -1079,7 +1096,7 @@ void CreateWidget() {
         }
     });
     g_themeToken = g_root.ActualThemeChanged([](auto&&, auto&&) {
-        if (g_panel) g_panel->flyout.Hide();  // it takes the taskbar's theme when it opens
+        if (g_panel) g_panel->flyout.Hide();
         Render();
     });
 }
@@ -1110,7 +1127,6 @@ LRESULT CALLBACK ReceiverProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_COPYDATA:
             if (!StorePayload((const COPYDATASTRUCT*)lp)) return FALSE;
             g_tool = (HWND)wp;
-            // Without the audio process, the state it sent would go stale.
             SetTimer(hwnd, kToolCheckTimer, kToolCheckMs, nullptr);
             Render();
             return TRUE;
@@ -1227,8 +1243,6 @@ bool Attach(HWND taskbar) {
     g_receiver = CreateWindowExW(0, RadioIpc::kReceiverClass, nullptr, 0, 0, 0,
                                  0, 0, HWND_MESSAGE, nullptr, g_module,
                                  nullptr);
-    // An audio process that already runs is asked for the state; one that
-    // starts later finds the receiver.
     if (HWND tool = g_receiver ? FindWindowW(RadioIpc::kToolWindowClass, nullptr)
                                : nullptr) {
         PostMessageW(tool, RadioIpc::kResend, 0, 0);
@@ -1251,7 +1265,7 @@ void TryAttach(HWND taskbar) {
         g_retryMs = 1000;
         return;
     }
-    // The taskbar's XAML is not ready yet, or this is not the Windows 11 taskbar.
+    // The taskbar's XAML is not ready yet: retry with a growing delay.
     SetTimer(taskbar, RetryTimerId(), g_retryMs, nullptr);
     g_retryMs = std::min(g_retryMs * 2, 30000u);
 }
@@ -1297,8 +1311,8 @@ bool IsExplorerProcess(DWORD pid) {
     return result;
 }
 
-// A Shell_TrayWnd window of this process, or with `otherExplorer`, of another
-// explorer.exe process. Other apps can create windows of this class too.
+// Finds a Shell_TrayWnd window of this process, or with `otherExplorer`, of
+// another explorer.exe process. Other apps can create windows of this class.
 HWND FindTaskbarWnd(bool otherExplorer) {
     struct Search {
         bool otherExplorer;
@@ -1326,13 +1340,13 @@ HWND FindTaskbarWnd(bool otherExplorer) {
     return search.found;
 }
 
-// Windhawk can load the mod before Explorer creates the taskbar window, and
-// Explorer can recreate it.
+// The mod can load before Explorer creates the taskbar window, and Explorer
+// can recreate it later.
 DWORD WINAPI WatchTaskbar(LPVOID) {
     for (;;) {
         if (!g_taskbar) {
             HWND taskbar = FindTaskbarWnd(false);
-            if (!taskbar && FindTaskbarWnd(true)) return 0;  // another Explorer process has the taskbar
+            if (!taskbar && FindTaskbarWnd(true)) return 0;
             if (taskbar && WindhawkUtils::SetWindowSubclassFromAnyThread(
                                taskbar, TaskbarSubclassProc, 0)) {
                 g_taskbar = taskbar;
@@ -1356,8 +1370,7 @@ bool IsExplorer() {
 }
 
 BOOL Init() {
-    // Other Explorer processes, e.g. with folder windows in a separate
-    // process, have no taskbar.
+    // Other Explorer processes (e.g. folder windows) have no taskbar.
     if (!FindTaskbarWnd(false) && FindTaskbarWnd(true)) return FALSE;
 
     g_taskbarDll = LoadLibraryExW(L"taskbar.dll", nullptr,
@@ -1434,12 +1447,11 @@ void Uninit() {
 }  // namespace radio_xaml
 
 ////////////////////////////////////////////////////////////////////////////////
-// Windhawk tool mod implementation for mods which don't need to inject to other
-// processes or hook other functions. Context:
+// Windhawk tool mod implementation. Context:
 // https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
 //
-// The audio runs in a dedicated windhawk.exe process (WhTool_* above). The mod
-// is also loaded into Explorer, where it only shows the taskbar widget.
+// The audio runs in a dedicated windhawk.exe process (WhTool_*). In Explorer,
+// the mod only shows the taskbar widget.
 ////////////////////////////////////////////////////////////////////////////////
 
 bool g_isExplorer;
