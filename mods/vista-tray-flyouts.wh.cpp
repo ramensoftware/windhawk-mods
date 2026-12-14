@@ -4,7 +4,7 @@
 // @description     Pop-up flyouts for system tray icons styled as Windows Vista. 
 // @version         1.1.0
 // @author          chartersamster
-// @github          https://github.com/NotaLocalModerator
+// @github          https://github.com/notalocalmoderator
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject -ladvapi32
 // ==/WindhawkMod==
