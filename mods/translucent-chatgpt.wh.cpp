@@ -6,7 +6,7 @@
 // @author          stephenrblake
 // @github          https://github.com/stephenrblake
 // @include         ChatGPT.exe
-// @architecture    x86-64
+// @architecture    amd64
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -32,24 +32,30 @@ Adjustable glass transparency throughout the ChatGPT app for Windows. Works best
 
 **Repeat step 5 after changing the mod settings, updating the mod or disabling it.** You can also fully quit and reopen ChatGPT.
 
-## Appearance options
+## Options
 
-- **Auto-hide scrollbars**
-- **Increase scrollbar size**
-- **Increase interface text size** Enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings.
-- **Use opaque context menus** Affects right click, more options (triple dot), and toolbar menus.
-- **Use iMessage-style Dot chat** Instead of having the Dot avatar float over the chat window, place it and it's name in a taller header bar.
-- **Enable performance tweaks** Temporarily delay hover controls and pause loading shimmer during fast scrolling. Remember the heights of completed Mermaid diagrams in this window.
+These defaults apply to new installations. The transparency preset starts at **More transparent**.
 
-All of these options except opaque menus are on by default.
+Many of these settings are unrelated to transparency but are designed to complement the transparent look. Depending on your preferences and needs, you may wish to enable some or all of these.
 
-The performance option includes the default features of ChatGPT Performance Tweaks. You can leave the separate mod disabled. Press **Ctrl+Shift+F8** to compare on and off in one window, or **Ctrl+Shift+F9** to sample frame timing for eight seconds.
+- **Disable tooltips** (off) hides hover hints, including native title text. Visible tooltips keep ChatGPT’s own colors, borders and shadows.
+- **Use OpenAI Sans for interface text** (off) sets the initial interface font. The **UI font** button in the ChatGPT Settings header switches fonts for the current window only.
+- **Auto-hide scrollbars** (on) shows the thumb while scrolling or hovering over the scrollbar.
+- **Increase scrollbar size** (on) adds 4 pixels to the scrollbar width or height. Turn off both scrollbar options for the original scrollbars.
+- **Increase interface text size** (off) enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings. Message text keeps its original size.
+- **Use opaque context menus** (off) makes right-click, three-dot and toolbar menus solid, including submenus.
+- **Use iMessage-style Dot chat** (off) places Dot’s avatar and name in a taller header, instead of having them float over the conversation.
+- **Enable performance tweaks** (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.
+
+## Other interface changes
+
+This mod makes some minor changes to the splash screen and app fade in to complement the alternate look. Recents hover preview cards stay hidden even when tooltips are enabled.
 
 ## Compatibility
 
-Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex). Tested on Windows 11 25H2 and 26H2.
+Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex) on Intel and AMD processors. Native ARM64 builds are unsupported. Tested on Windows 11 25H2 and 26H2.
 
-This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. Some features rely on English labels.
+This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. The mod uses app-provided markers where available. Some styling still relies on English labels, including usage-limit notices, space creation and notification dialogs, and some image controls. The added font switch is in English.
 */
 // ==/WindhawkModReadme==
 
@@ -77,10 +83,10 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
   #! $max: 100
   #! $format: slider
   #! $showIf: {Transparency: custom}
-- DisableTooltips: true
+- DisableTooltips: false
   $name: Disable tooltips
   $description: Hide tooltips in ChatGPT. After saving, choose File → New Window, then close the old window.
-- UseOpenAISans: true
+- UseOpenAISans: false
   $name: Use OpenAI Sans for interface text
   $description: Sets the initial font. The font button in ChatGPT Settings changes only the current window.
 - AutoHideScrollbars: true
@@ -89,18 +95,18 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
 - LargerScrollbars: true
   $name: Increase scrollbar size
   $description: Add 4 pixels to the width or height. Turn both scrollbar options off to use the app’s scrollbars.
-- LargerInterfaceText: true
+- LargerInterfaceText: false
   $name: Increase interface text size
   $description: Enlarge the wordmark, titles, mode buttons and menu labels, and emphasize headings. Message text keeps its original size.
 - OpaqueContextMenus: false
   $name: Use opaque context menus
-  $description: Use solid backgrounds for right-click and three-dot menus, File, Edit, View, Help and their submenus. Keep the model picker translucent.
-- IMessageStyleDot: true
+  $description: Use solid backgrounds for right-click and three-dot menus, File, Edit, View, Help and their submenus.
+- IMessageStyleDot: false
   $name: Use iMessage-style Dot chat
-  $description: Center the avatar and name in a taller glass header. Turn this off for Dot’s original header layout. Composer and scrollbar settings are independent.
+  $description: places Dot’s avatar and name in a taller header, instead of having them float over the conversation.
 - EnablePerformanceTweaks: true
   $name: Enable performance tweaks
-  $description: Delay hover controls and pause shimmer during fast scrolling, remember diagram heights and enable the comparison shortcuts. The standalone mod can stay disabled.
+  $description: Delay hover controls and pause shimmer during fast scrolling, and remember diagram heights.
 */
 // ==/WindhawkModSettings==
 
@@ -110,6 +116,7 @@ This unofficial mod depends on ChatGPT’s interface. App updates may affect the
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 // The exported V8 entry points use the MS x64 ABI. Local handles are one
 // pointer wide. MaybeLocal return values use the caller's result buffer.
@@ -144,7 +151,7 @@ thread_local bool g_runningHook = false;
 // Windhawk can deliver settings changes while a renderer is executing.
 // Only the short pointer exchange uses this lock.
 SRWLOCK g_settingsLock = SRWLOCK_INIT;
-[[clang::no_destroy]] std::shared_ptr<const RendererScripts> g_scripts;
+std::shared_ptr<const RendererScripts> g_scripts;
 std::atomic<bool> g_stopping = false;
 
 // Keep the renderer readable in this single-file mod. It has no native callback
@@ -161,16 +168,15 @@ if (
   typeof CSSStyleSheet !== 'function'
 )
   return;
-const windowSignature = '1.0/' + aeroSettings.join('/');
 if (document.documentElement?.getAttribute('data-aero-window-settings') === windowSignature)
   return;
-// The two mods use the same owner and release event. A running standalone
-// copy wins, in either load order. Only dispose the instance we installed.
+// Respect an existing owner of the performance helpers and only dispose
+// the instance this window installed.
 function installPerformance() {
   const owner = 'data-wh-chatgpt-performance';
   const release = 'windhawk-chatgpt-performance-release';
   const signature = 'aero/' + windowSignature;
-  const options = [true, true, true, false, true];
+  const options = [true, true, true, false, false];
   // BEGIN shared ChatGPT Performance Tweaks
   const root = document.documentElement;
   if (root.hasAttribute(owner)) return;
@@ -586,11 +592,20 @@ function installAero(settings) {
     const pending = new window.MutationObserver(() => {
       if (!document.documentElement) return;
       cancel();
-      installAero(settings);
+      try {
+        installAero(settings);
+      } catch (error) {
+        console.error('Translucent ChatGPT could not initialize', error);
+      }
     });
     document.addEventListener(release, cancel);
     window.addEventListener('pagehide', cancel);
-    pending.observe(document, { childList: true });
+    try {
+      pending.observe(document, { childList: true });
+    } catch (error) {
+      cancel();
+      throw error;
+    }
     return;
   }
   const owner = 'data-aero-window-settings';
@@ -605,17 +620,7 @@ function installAero(settings) {
     root.hasAttribute('data-aero-development-payload-active')
   )
     return;
-  root.setAttribute(owner, windowSignature);
-  // Performance remains independent of the app’s translucent sidebar preference.
   let stopPerformance;
-  if (settings[10] === true) {
-    try {
-      stopPerformance = installPerformance();
-    } catch (error) {
-      console.error("ChatGPT Performance Tweaks could not initialize", error);
-    }
-  }
-
   const active = [],
     styles = [],
     adopted = [];
@@ -648,7 +653,7 @@ function installAero(settings) {
     document.removeEventListener(replace, dispose);
     stopPerformance?.();
     clear();
-    root.removeAttribute(owner);
+    if (root.getAttribute(owner) === windowSignature) root.removeAttribute(owner);
   }
   function onHide(event) {
     if (!event.persisted) dispose();
@@ -682,7 +687,6 @@ function installAero(settings) {
           startup = text;
           continue;
         }
-        if (name === 'aero-hover-tooltip-glass' && hideTips) continue;
         if (name === 'aero-tool-tips-disabled' && !hideTips) continue;
         if (name === 'aero-scrollbars' && !autoHide && !largerBars) continue;
         if (name === 'aero-opaque-menus' && !opaqueMenus) continue;
@@ -713,14 +717,28 @@ function installAero(settings) {
     }
   }
   const lifecycle = new window.MutationObserver(refresh);
-  lifecycle.observe(root, {
-    childList: true,
-    attributes: true,
-    attributeFilter: ['data-codex-os', 'data-codex-window-type', 'class'],
-  });
-  window.addEventListener('pagehide', onHide);
-  document.addEventListener(replace, dispose);
-  refresh();
+  try {
+    lifecycle.observe(root, {
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-codex-os', 'data-codex-window-type', 'class'],
+    });
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener(replace, dispose);
+    root.setAttribute(owner, windowSignature);
+    // Performance is independent of the app's translucent sidebar preference.
+    if (settings[10] === true) {
+      try {
+        stopPerformance = installPerformance();
+      } catch (error) {
+        console.error("Translucent ChatGPT performance tweaks could not initialize", error);
+      }
+    }
+    refresh();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
 
 const miniAdd =
@@ -732,6 +750,12 @@ const query = (doc, selector) => [...doc.querySelectorAll(selector)];
 // controls. Layout changes still reach ResizeObserver, and mixed batches pass.
 const jumpControl =
   'button[class~="group/scroll-to-bottom"],button[aria-label="Scroll to bottom"]';
+// Both Chat and Work expose this navigation target. Retain the older layout
+// as a fallback, scoped to the same scroll container and child boundaries.
+const transcriptContent =
+  ':is([data-thread-user-message-navigation-content],[class*="transcriptContent-"])';
+const transcriptLayer = ':has(> ' + transcriptContent + ')';
+const transcriptInView = '.thread-scroll-container ' + transcriptContent;
 function localPaintOnly(record) {
   // The mod owns these detached paint definitions. Reconfiguring one
   // must not make every document observer re-scan the entire interface.
@@ -748,15 +772,20 @@ function localPaintOnly(record) {
   }
   const el = record.type === 'characterData' ? record.target.parentElement : record.target;
   if (
-    !el?.closest?.('.thread-scroll-container [class*="transcriptContent-"]') ||
+    !el?.closest?.(transcriptInView) ||
     el.closest('button,[role="menu"],[role="dialog"],[contenteditable],aside,[role="alert"]')
   )
     return false;
-  return (
-    record.type === 'characterData' ||
-    (Array.from(record.addedNodes).every((node) => node.nodeType === Node.TEXT_NODE) &&
-      Array.from(record.removedNodes).every((node) => node.nodeType === Node.TEXT_NODE))
-  );
+  if (record.type === 'characterData') return true;
+  // A reply can replace a text node with a plain inline formatting element.
+  // Keep attributes, nested elements and UI outside message Markdown observable.
+  const plain = (node) =>
+    node.nodeType === Node.TEXT_NODE ||
+    (node.nodeType === Node.ELEMENT_NODE &&
+      node.attributes.length === 0 && !node.childElementCount &&
+      node.matches('span,em,strong,b,i,s,del,mark,br') &&
+      el.closest('[data-message-id] :is(.markdown,[data-markdown-content])'));
+  return Array.from(record.addedNodes).every(plain) && Array.from(record.removedNodes).every(plain);
 }
 function toolbarOnly(record) {
   const target = record.target;
@@ -807,23 +836,27 @@ function installMarkers(doc) {
       names.add(name);
       element.toggleAttribute(name, Boolean(state));
     };
-    mark(
-      root,
-      'data-aero-settings-view',
-      doc.title === 'Settings' && doc.querySelector('main [aria-label="Back to ChatGPT"]'),
-    );
-
     const nextScopes = new Map();
     const scope = (name, element) => {
       if (!element) return;
       if (!nextScopes.has(name)) nextScopes.set(name, new Set());
       nextScopes.get(name).add(element);
     };
-    const settingsShells = query(
-      doc,
-      'main.bg-surface > header [aria-label="Back to ChatGPT"]',
-    ).map((button) => button.closest('header').parentElement);
-    for (const shell of settingsShells) scope('data-aero-settings-shell', shell);
+    // A settings panel can mount after its header. Ignore inactive workspaces
+    // and settings dialogs nested in an unrelated page.
+    const settingsShells = [];
+    for (const header of query(doc, 'main > header')) {
+      const shell = header.parentElement;
+      const inactive = '[hidden],[data-app-shell-active-page="false"],[role="dialog"]';
+      if (header.closest(inactive)) continue;
+      const panel = query(shell, '[data-settings-panel],[data-settings-nav-scroll-container]')
+        .some((node) => node.closest('main') === shell && !node.closest(inactive));
+      if (!panel && !(doc.title === 'Settings' && header.querySelector('[aria-label="Back to ChatGPT"]'))) continue;
+      settingsShells.push(shell);
+      scope('data-aero-settings-shell', shell);
+    }
+    mark(root, 'data-aero-settings-view', settingsShells.length);
+
     let createSpaceOpen = false;
     const createSpaceDialogs = [];
 
@@ -902,10 +935,6 @@ function installMarkers(doc) {
       for (const element of elements) mark(element, name, true);
     }
     scopedElements = nextScopes;
-    for (const section of query(doc, '[data-settings-panel] section')) {
-      const title = section.firstElementChild?.querySelector('.font-medium.text-default');
-      mark(section, 'data-aero-plan-limits', title?.textContent.trim() === 'Plan limits');
-    }
     for (const banner of query(doc, 'aside[class*="banner-"]')) {
       const title = banner.querySelector('h3')?.textContent.trim() ?? '';
       mark(
@@ -932,7 +961,10 @@ function installMarkers(doc) {
       childList: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['aria-controls', 'aria-labelledby', 'data-state', 'id'],
+      attributeFilter: [
+        'aria-controls', 'aria-labelledby', 'data-state', 'id', 'hidden',
+        'data-app-shell-active-page', 'data-settings-panel', 'data-settings-nav-scroll-container',
+      ],
     });
     const title = doc.querySelector('title');
     if (title) observer.observe(title, { childList: true, characterData: true, subtree: true });
@@ -944,7 +976,7 @@ function installMarkers(doc) {
 }
 
 // Own the SVG overlap filters and transcript masks for one renderer.
-function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
+function installOverlapBlur(onPopupMove, opaqueMenus = false) {
   const solidMenu = opaqueMenus && opaqueMenuSelector();
   const jumpSelector = jumpControl;
   const emptyMenu =
@@ -1109,7 +1141,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
       ')),[data-codex-composer-root]:not(:has([data-composer-body],' +
       '[data-composer-surface-variant])),') +
     quickSelector +
-    (',[class*="PendingHomeComposer-"]:not(:has([data-composer-body])),' +
+    (',' + pendingComposer + ':not(:has([data-composer-body])),' +
       '[data-right-panel-composer-overlay-content]:not(:has([data-composer-body])),' +
       '[data-thread-scroll-footer] aside.bg-surface');
   function sameConversation(scroll, editor) {
@@ -2147,7 +2179,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
     const editors = new Set();
     for (const body of document.querySelectorAll(editorSelector)) {
       if (
-        body.closest('[class*="transcriptContent-"],.messages-scroll') &&
+        body.closest(transcriptContent + ',.messages-scroll') &&
         !body.matches(questionSelector)
       )
         continue;
@@ -2176,7 +2208,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
       const dot = scroll.matches(dotViewport);
       const transcript = dot
         ? null
-        : scroll.querySelector(':scope > :has(> [class*="transcriptContent-"])');
+        : scroll.querySelector(':scope > ' + transcriptLayer);
       const footer = dot
         ? null
         : [...scroll.children].find(
@@ -2297,6 +2329,8 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
         ),
       ].filter((menu) => {
         if (clippedMenus.has(menu) || menu.matches(emptyMenu)) return false;
+        // A stock tooltip may already carry the app’s menu overlay attribute.
+        if (menu.hasAttribute('data-menu-overlay-surface') && menu.matches(tooltipSurface)) return false;
         if (solidMenu && menu.matches(solidMenu)) return false;
         if (menu.matches(dialogSelector) && !isGlassDialog(menu)) return false;
         if (menu.matches(contextMenu)) popups.add(menu);
@@ -2324,15 +2358,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
     const popupSurfaces = popups.size
       ? [...editors, ...document.querySelectorAll('[data-aero-conversation-header]')]
       : [];
-    const helpOpen = [...document.querySelectorAll('[id^="application-menu-trigger-"]')].some(
-      (trigger) =>
-        (trigger.id === 'application-menu-trigger-help-menu' || trigger.textContent.trim() === 'Help') &&
-        (trigger.getAttribute('data-state') === 'open' ||
-          trigger.getAttribute('aria-expanded') === 'true'),
-    );
     const activeModeButton = document.querySelector('[data-aero-mode-switch] button[aria-pressed="true"]');
-    const chat = helpOpen && activeModeButton?.textContent.trim() === 'Chat' &&
-      activeModeButton.getClientRects().length ? activeModeButton : undefined;
     const modeHeader = activeModeButton?.closest('header[data-app-shell-titlebar]');
     let fixedModeHeader;
     for (
@@ -2347,15 +2373,10 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
     }
     const toolbarMenuSelector =
       '[data-radix-menubar-content][aria-labelledby^="application-menu-trigger-"]';
-    const plainComposerBodies = [
-      ...document.querySelectorAll('[data-app-shell-main-surface] [data-composer-body]'),
-    ].filter(
-      (body) =>
-        body.clientWidth && body.clientHeight && !body.closest('[data-codex-composer-root]'),
-    );
-    const chatHomeComposer = chat && plainComposerBodies[0];
-    const viewMenuSelector =
-      '[data-radix-menubar-content][aria-labelledby="application-menu-trigger-view-menu"]';
+    let plainComposerBodies;
+    const composerMenuSelector =
+      '[data-radix-menubar-content]:is([aria-labelledby="application-menu-trigger-view-menu"],' +
+      '[aria-labelledby="application-menu-trigger-help-menu"])';
     const layers = [
       ...document.querySelectorAll(
         '.app-shell-left-panel,[data-app-navigation-rail],[data-app-shell-main-surface],' +
@@ -2403,9 +2424,9 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
           );
         });
       menu.toggleAttribute('data-aero-composer-menu', !!(picker || fromComposer || overlapsComposer));
-      const helpMenu = helpOpen && menu.hasAttribute('data-radix-menubar-content');
       const submenuTrigger = document.getElementById(menu.getAttribute('aria-labelledby') ?? '');
-      const viewMenu = menu.matches(viewMenuSelector) || submenuTrigger?.closest(viewMenuSelector);
+      const checksComposer =
+        menu.matches(composerMenuSelector) || submenuTrigger?.closest(composerMenuSelector);
       const toolbarMenu =
         menu.matches(toolbarMenuSelector) || submenuTrigger?.closest(toolbarMenuSelector);
       menu.toggleAttribute(
@@ -2456,14 +2477,18 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
           }
         }
       }
-      const composerBodies = viewMenu ? plainComposerBodies : helpMenu && chatHomeComposer
-        ? [chatHomeComposer] : [];
-      for (const body of composerBodies) {
-        if (body.contains(menu)) continue;
-        const r = body.getBoundingClientRect();
-        if (box.right > r.left && box.left < r.right && box.bottom > r.top && box.top < r.bottom) {
-          addRegion(body, menu);
-          visible.add(body);
+      if (checksComposer) {
+        plainComposerBodies ??= document.querySelectorAll(
+          '[data-app-shell-main-surface] [data-composer-body]',
+        );
+        for (const body of plainComposerBodies) {
+          if (body.contains(menu) || body.closest('[data-codex-composer-root]')) continue;
+          const r = body.getBoundingClientRect();
+          if (r.width && r.height && box.right > r.left && box.left < r.right &&
+              box.bottom > r.top && box.top < r.bottom) {
+            addRegion(body, menu);
+            visible.add(body);
+          }
         }
       }
       for (const base of layers) {
@@ -2480,7 +2505,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
         );
         const layer =
           viewLayers.get(scroller) ??
-          scroller?.querySelector(':scope > :has(> [class*="transcriptContent-"])') ??
+          scroller?.querySelector(':scope > ' + transcriptLayer) ??
           base;
         const target = scroller ?? base;
         const hit = overlaps(box, target.getBoundingClientRect());
@@ -2502,7 +2527,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
       visible.add(error);
       const bounds = error.getBoundingClientRect();
       for (const layer of main.querySelectorAll(
-        '.thread-scroll-container > :has(> [class*="transcriptContent-"]),[data-codex-composer-root]',
+        '.thread-scroll-container > ' + transcriptLayer + ',[data-codex-composer-root]',
       )) {
         if (layer.contains(error) || error.contains(layer) || !layer.clientHeight) continue;
         const r = layer.getBoundingClientRect();
@@ -2537,7 +2562,7 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
       overlay.setAttribute('data-aero-share-overlay', '');
       const sources = document.querySelectorAll(
         '.app-shell-left-panel,[data-app-navigation-rail],header[data-app-shell-titlebar],' +
-          '[role="menubar"],.thread-scroll-container > :has(> [class*="transcriptContent-"]),' +
+          '[role="menubar"],.thread-scroll-container > ' + transcriptLayer + ',' +
           '[data-codex-composer-root],[data-thread-scroll-footer] aside.bg-surface,' +
           '[data-app-shell-surface-backing],' +
           jumpSelector,
@@ -2654,7 +2679,6 @@ function installOverlapBlur(disableTooltips, onPopupMove, opaqueMenus = false) {
     'data-has-composer-surface',
     'data-composer-surface-variant',
   ];
-  if (!disableTooltips) watchedAttributes.push('aria-describedby');
   changes.observe(document.body, {
     childList: true,
     subtree: true,
@@ -2746,7 +2770,7 @@ function installTransparencyPreset(root, [preset, chrome, chat]) {
   };
 }
 
-function installSurfaceMarkers(disableTooltips) {
+function installSurfaceMarkers() {
   const root = document.documentElement;
   const overlay = 'data-menu-overlay-surface';
   const sidebar = '.app-shell-left-panel';
@@ -2795,18 +2819,29 @@ function installSurfaceMarkers(disableTooltips) {
     );
     register('data-aero-create-space-blur', select('[data-aero-create-space]', openGlass), true);
 
-    const sidebarIds = new Set(
-      [...document.querySelectorAll(sidebar + ' :is(button,[role="button"])[aria-controls]')].map(
-        (element) => element.getAttribute('aria-controls'),
-      ),
-    );
+    const recentsMenus = new Set();
     const sidebarMenus = select(
       '[role="menu"],[role="dialog"][class*="slide-from-left-"]',
       (element) => {
-        const trigger = document.getElementById(element.getAttribute('aria-labelledby') ?? '');
-        return trigger?.closest(sidebar) || (element.id && sidebarIds.has(element.id));
+        let trigger = document.getElementById(element.getAttribute('aria-labelledby') ?? '');
+        if (!trigger?.closest(sidebar)) {
+          if (!element.id) return false;
+          trigger = document.querySelector(
+            sidebar + ' :is(button,[role="button"])[aria-controls~="' + CSS.escape(element.id) + '"]',
+          );
+        }
+        if (trigger?.closest('[data-sidebar-chatgpt-conversation-key]')) recentsMenus.add(element);
+        return !!trigger;
       },
     );
+    // Radix mounts submenus in separate portals. Follow only links from this row.
+    for (const menu of recentsMenus) {
+      for (const item of menu.querySelectorAll('[role="menuitem"][aria-controls]')) {
+        const child = document.getElementById(item.getAttribute('aria-controls'));
+        if (child?.matches('[role="menu"][data-compact]')) recentsMenus.add(child);
+      }
+    }
+    mark('data-aero-recents-menu', recentsMenus);
     mark('data-aero-sidebar-menu', sidebarMenus);
     register(
       'data-aero-sidebar-overflow',
@@ -2818,22 +2853,12 @@ function installSurfaceMarkers(disableTooltips) {
       ),
     );
 
-    const isShown = (element) =>
-      !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.clientHeight;
     register(
       'data-aero-guide-coachmark',
-      select(
-        coachmark,
-        (element) =>
-          (!disableTooltips || !element.matches('[role="tooltip"]')) && isShown(element),
+      select(coachmark, (element) =>
+        !element.hidden && element.getAttribute('aria-hidden') !== 'true' && element.clientHeight,
       ),
     );
-    if (!disableTooltips) {
-      register(
-        'data-aero-hover-tooltip-owned',
-        select(tooltip, (element) => isShown(element) && !element.parentElement?.closest(tooltip)),
-      );
-    }
 
     const usagePattern =
       /\bout of usage\b|\bhit your usage limit\b|\breached your usage limit\b|\busage limit reached\b/i;
@@ -3135,7 +3160,7 @@ function installModeTrack() {
       .map((anchor) => anchor.parentElement)
       .find((e) => e?.clientHeight && e.clientWidth && e.querySelector(':scope > button[aria-pressed]'));
     const track = slider?.querySelector(':scope > .bg-background-mode-toggle-track');
-    const indicator = slider?.querySelector(':scope > [class*="indicator-"]');
+    const indicator = slider?.querySelector(':scope > ' + modeIndicator);
     if (slider !== observed) {
       observer.disconnect();
       observed?.removeAttribute('data-aero-mode-switch');
@@ -3649,7 +3674,7 @@ function installInterfaceFont(useOpenAISans) {
     'script,style,template,svg,canvas,iframe,webview,pre,code,kbd,samp,' +
     '[contenteditable]:not([contenteditable="false"]),[data-markdown-text-style],' +
     '[data-markdown-content],[data-message-author-role],[data-message-content],' +
-    '[data-thread-message-content],[data-code-block],[class*="transcriptContent-"],' +
+    '[data-thread-message-content],[data-code-block],' + transcriptContent + ',' +
     '[data-document-preview-frame],[data-page-preview-content],' +
     '[data-markdown-preview-content],[data-file-viewer-content],[data-viewer-content],' +
     '[data-page-image-surface],[data-message-image],.monaco-editor,.cm-editor,' +
@@ -3670,7 +3695,7 @@ function installInterfaceFont(useOpenAISans) {
     labels = new Set();
   let frame = 0,
     checkHeader = false;
-  const headerSelector = 'main > header:has([aria-label="Back to ChatGPT"])';
+  const headerSelector = 'main[data-aero-settings-shell] > header';
   function toggle() {
     setMode(root.dataset.aeroUiFont === 'openai' ? 'system' : 'openai');
   }
@@ -3779,6 +3804,10 @@ function installInterfaceFont(useOpenAISans) {
     for (const record of records) {
       const target = record.type === 'characterData' ? record.target.parentElement : record.target;
       if (!target || (records.length > 1 && localPaintOnly(record))) continue;
+      if (record.attributeName === 'data-aero-settings-shell') {
+        checkHeader = true;
+        continue;
+      }
       if (record.attributeName === 'contenteditable') {
         if (enabled && !target.parentElement?.closest(excluded)) {
           removed.add(target);
@@ -3815,7 +3844,7 @@ function installInterfaceFont(useOpenAISans) {
     childList: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ['placeholder', 'contenteditable'],
+    attributeFilter: ['placeholder', 'contenteditable', 'data-aero-settings-shell'],
   });
   function stop() {
     cancelAnimationFrame(frame);
@@ -3833,103 +3862,6 @@ function installInterfaceFont(useOpenAISans) {
     throw error;
   }
   return { stop };
-}
-
-// Open the existing context menu from the Recents row's Actions button.
-function installRecentsActions() {
-  const rowSelector = '[data-sidebar-chatgpt-conversation-key]';
-  const buttonSelector = `.app-shell-left-panel ${rowSelector} button[aria-label="Chat actions"]`;
-  const menuSelector = '[role="menu"][data-radix-menu-content][data-state="open"]';
-  let pending;
-  let observer;
-  let frame = 0;
-  let timeout = 0;
-
-  function reset() {
-    observer?.disconnect();
-    observer = undefined;
-    cancelAnimationFrame(frame);
-    clearTimeout(timeout);
-    pending = undefined;
-  }
-
-  function trackMenu() {
-    if (!pending) return;
-    if (!pending.menu) {
-      pending.menu = [...document.querySelectorAll(menuSelector)].find(
-        (menu) => !pending.previous.has(menu),
-      );
-      return;
-    }
-    if (pending.menu.isConnected && pending.menu.matches(menuSelector)) return;
-
-    const { button, restoreFocus } = pending;
-    reset();
-    if (restoreFocus) {
-      frame = requestAnimationFrame(() => {
-        if (button.isConnected) button.focus({ preventScroll: true });
-      });
-    }
-  }
-
-  function openMenu(event) {
-    const button = event.target instanceof Element ? event.target.closest(buttonSelector) : null;
-    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
-
-    const row = button.closest(rowSelector);
-    const target = row.querySelector('[data-sidebar-cycle-item]') ?? row;
-    const previous = new Set(document.querySelectorAll(menuSelector));
-    const bounds = button.getBoundingClientRect();
-    const trigger = new MouseEvent('contextmenu', {
-      bubbles: true,
-      cancelable: true,
-      button: 2,
-      clientX: Math.min(window.innerWidth - 2, bounds.left),
-      clientY: Math.min(window.innerHeight - 2, bounds.bottom),
-    });
-    // Let the original button handle the event if the row declines the context menu.
-    if (target.dispatchEvent(trigger)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    reset();
-    pending = { button, previous, menu: null, restoreFocus: false };
-    observer = new SurfaceObserver(trackMenu);
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-state'],
-    });
-    frame = requestAnimationFrame(trackMenu);
-    timeout = setTimeout(() => {
-      if (!pending?.menu) reset();
-    }, 1000);
-  }
-
-  function onKeyDown(event) {
-    if (event.key === 'Escape' && pending) pending.restoreFocus = true;
-    if (
-      ['Enter', ' ', 'ArrowDown'].includes(event.key) &&
-      !event.repeat &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey
-    ) {
-      openMenu(event);
-    }
-  }
-
-  document.addEventListener('click', openMenu, true);
-  document.addEventListener('keydown', onKeyDown, true);
-  return {
-    stop() {
-      reset();
-      document.removeEventListener('click', openMenu, true);
-      document.removeEventListener('keydown', onKeyDown, true);
-    },
-  };
 }
 
 function installConversationHeader(dotHeader) {
@@ -4031,7 +3963,7 @@ function installConversationHeader(dotHeader) {
     const space = pane.matches(spaceSelector) ? pane : pane.querySelector(spaceSelector);
     const transcript = dot
       ? null
-      : viewport?.querySelector(':scope > * > [class*="transcriptContent-"]');
+      : viewport?.querySelector(':scope > * > ' + transcriptContent);
     if (!dot && !transcript && !space) {
       clear();
       return;
@@ -4681,20 +4613,19 @@ function startControllers(root, active, settings, options, startup) {
   const { disableTooltips, openAISans, autoHide, largerBars, opaqueMenus, dotHeader } = options;
   active.push(installTransparencyPreset(root, settings));
   active.push(installMarkers(document));
-  active.push(installSurfaceMarkers(disableTooltips));
+  active.push(installSurfaceMarkers());
   active.push(installConversationHeader(dotHeader));
   active.push(installStartupReveal(startup));
   active.push(installModeTrack());
   const submenus = opaqueMenus ? null : installSubmenuOverlap();
   if (submenus) active.push(submenus);
-  active.push(installOverlapBlur(disableTooltips, submenus?.schedule, opaqueMenus));
+  active.push(installOverlapBlur(submenus?.schedule, opaqueMenus));
   if (disableTooltips) active.push(installNativeTooltipSuppression());
   active.push(installPanelFades());
   active.push(installModalArtwork());
   active.push(installProfilePeekProxy());
   active.push(installProfilePeekBlur());
   active.push(installInterfaceFont(openAISans));
-  active.push(installRecentsActions());
   active.push(installScrollbars(autoHide, largerBars));
   active.push(installImageLightbox());
 }
@@ -4768,23 +4699,30 @@ function viewportStyles() {
   `;
 }
 
+// In the animated Chat/Work switch the hidden span after the track is the pill.
+// Older versions used a separate indicator class. The button-only layout has neither.
+const modeIndicator =
+  ':is(.bg-background-mode-toggle-track + span[aria-hidden="true"], [class*="indicator-"])';
+const pendingComposer =
+  ':is([class~="group/pending-composer"],[class*="PendingHomeComposer-"])';
 // Shared by DOM discovery and the generated styles. Do not require translated
 // button labels just to recognize the image preview.
 const imageDialog = '.codex-dialog:has([data-testid="image-preview-dismiss-area"])';
 const imageControls =
   ':is(button,a):is([aria-label="Close image preview"],[aria-label="Download image"],' +
   '[aria-label="Zoom in image"],[aria-label="Zoom out image"])';
-const tooltip =
-  ':is([data-slot="tooltip-content"],[data-radix-popper-content-wrapper] > ' +
-  '[data-side]:has([role="tooltip"]),[role="tooltip"][data-side],' +
-  '[role="tooltip"].relative:not(.sr-only)):not([data-aero-guide-coachmark],' +
-  '#aero-hover-tip-priority)';
+// Leave both the visible bubble and its arrow to ChatGPT. Radix can put
+// the accessible role on a hidden child rather than on the visible bubble.
+const tooltipSurface =
+  '[data-slot="tooltip-content"],[role="tooltip"]:not(.sr-only),' +
+  '[data-radix-popper-content-wrapper] > [data-side]:not([role="menu"],[role="dialog"],' +
+  '[role="listbox"]):has([role="tooltip"])';
 const questionSelector =
   '[data-codex-composer-request-navigation],' +
   '[data-question-for-user]:not(:has([data-codex-composer-request-navigation]))';
 const dotSelector = '.messaging-root.messaging-embedded:not([data-floating])';
 const coachmark =
-  ':is([role="tooltip"],[role="dialog"]):is([class*="accentTheme-"],' +
+  '[role="dialog"]:is([class*="accentTheme-"],' +
   '.bg-coachmark.pointer-events-auto,:has(button[aria-label="Dismiss coachmark"]))';
 const settingsHeader = '.sticky.bg-surface[class*="after:from-surface"]';
 const threadViewport = '.thread-scroll-container';
@@ -4803,9 +4741,12 @@ function styleSections() {
   // These selectors start at :root. Keep panel boundaries in the selector itself
   // so the root and active Settings tab remain visible when matching descendants.
   const glass = desktop + ':not(.electron-opaque)';
-  const settingsShell = ':is([data-settings-panel], main.bg-surface[data-aero-settings-shell])';
+  const planLimits = '[data-settings-panel] section:has(> :nth-child(2) > .rounded-2xl.ring-inset ' +
+    ':is(progress[max="100"],[role="progressbar"]))';
+  const settingsShell = ':is([data-settings-panel], main[data-aero-settings-shell])';
   const sidebarToggle =
-    'button:not(#aero-sidebar-toggle-specificity):is([aria-label="Hide sidebar"],' +
+    'button:not(#aero-sidebar-toggle-specificity):is([data-app-shell-sidebar-trigger],' +
+    '[aria-controls="app-shell-sidebar"], [aria-label="Hide sidebar"],' +
     '[aria-label="Show sidebar"], [aria-label="Toggle sidebar"])';
   const toggleGroup = '[data-control-group]:has(> ' + sidebarToggle + '):not(:has(button ~ button))';
   // Sidebar shortcuts can opt out of keyboard cycling. Style the outer
@@ -4819,10 +4760,6 @@ function styleSections() {
     glass + ' .app-shell-left-panel :is(' + navRow + ', ' + shortcut + '):hover' +
     ':not(' + inactiveRow + ', :where(' + navRow + ', ' + shortcut + ', ' + inactiveRow +
     ') *, #aero-sidebar-hover-priority)';
-  const plainTooltip =
-    '[role="tooltip"]:not([hidden], [aria-hidden="true"], .sr-only, [style*="clip:"],' +
-    ' [data-aero-guide-coachmark], #aero-tooltip-role-priority)';
-
   // The color picker owns its rounded border and focus ring. The hex text
   // beside the swatch needs to stay transparent, even inside a dialog.
   const fieldExclusions =
@@ -4856,6 +4793,7 @@ function styleSections() {
     '[data-app-shell-main-surface] :is([data-markdown-text-style], [data-client-defined-widget], ' +
     '[data-thread-navigation-content="attachment"], [data-shared-answer-widget-shell])';
   const excludeMedia =
+    ':not(:where(' + tooltipSurface + '))' +
     ':not(img, picture, video, canvas, iframe, webview, [data-message-image], ' +
     '[data-image-presentation], [data-markdown-image-grid], ' +
     '[data-page-image-surface]):not([data-message-image] *, [data-image-presentation] *, ' +
@@ -4864,6 +4802,8 @@ function styleSections() {
     ':is( button[aria-label="Close image preview"], :is(button, a)[aria-label="Download image"], ' +
     'button[aria-label="Previous image"], button[aria-label="Next image"] )';
   const zoomButton = 'button:is([aria-label="Zoom out image"], [aria-label="Zoom in image"])';
+  const dotControls =
+    '[data-control-group]:is(:has([data-orbit-profile-trigger]),[aria-label="Dot controls"])';
   const petsTab = 'button:is([data-settings-panel-slug="pets"], [aria-label="Mini & Pets"])[aria-current="page"]';
 
   // Capture unmodified app tokens once. Resolve the same mix in each
@@ -4876,7 +4816,7 @@ function styleSections() {
     'info-surface overlay primary-outline primary-outline-hover',
     'primary-soft-alt primary-surface secondary-outline secondary-outline-hover',
     'secondary-soft-alt strong subtle success-outline',
-    'success-outline-hover success-surface tooltip tooltip-classic',
+    'success-outline-hover success-surface',
     'warning-outline warning-outline-hover warning-surface',
   ].join(' ').split(' ');
   const borders = ['--color-border', ...borderNames.map((name) => '--color-border-' + name)];
@@ -4958,7 +4898,7 @@ function styleSections() {
       }
 
       ${glass}[data-aero-readability="semi"]
-        main.bg-surface[data-aero-settings-shell]:not([data-app-shell-page-surface="true"] *) {
+        main[data-aero-settings-shell]:not([data-app-shell-page-surface="true"] *) {
         background-color: color-mix(in srgb, var(--color-surface, Canvas)
             var(--aero-chat-tint), transparent) !important;
       }
@@ -5175,9 +5115,9 @@ function styleSections() {
       }
 
       ${glass}[data-aero-settings-view]
-        main.bg-surface,
+        main[data-aero-settings-shell],
         ${glass}[data-aero-settings-view]
-        main :is(.electron\:bg-surface, .absolute.inset-0.bg-surface) {
+        main[data-aero-settings-shell] :is(.electron\:bg-surface, .absolute.inset-0.bg-surface) {
         background-color: transparent !important;
         background-image: none !important;
       }
@@ -5303,7 +5243,7 @@ function styleSections() {
       }
 
       ${glass}
-        [data-aero-mode-switch] > [class*="indicator-"] {
+        [data-aero-mode-switch] > ${modeIndicator} {
         background-color: color-mix(in srgb,var(--color-surface,Canvas) 8%,transparent) !important;
         backdrop-filter: blur(10px) !important;
       }
@@ -5323,7 +5263,7 @@ function styleSections() {
         ${tintedBorders}
       }
 
-      :root[data-windhawk-untinted-aero] [data-aero-mode-switch] > [class*="indicator-"]:not(#aero-pill-priority) {
+      :root[data-windhawk-untinted-aero] [data-aero-mode-switch] > ${modeIndicator}:not(#aero-pill-priority) {
         border-color: rgb(from var(--color-border-mode-toggle-selected) r g b /
             calc(var(--aero-border-ramp) * 0.25)) !important;
       }
@@ -5335,7 +5275,7 @@ function styleSections() {
 
       :root[data-windhawk-untinted-aero] [data-composer-body]:not(#aero-composer-edge),
         :root[data-windhawk-untinted-aero]
-        [class*="PendingHomeComposer-"]:not(:has([data-composer-body])):not(#aero-composer-edge) {
+        ${pendingComposer}:not(:has([data-composer-body])):not(#aero-composer-edge) {
         box-shadow: inset 0 0 0 1px rgb(from color-mix(in srgb,currentColor 42%,var(--color-surface,
             Canvas)) r g b / calc(var(--aero-border-ramp) * 0.5)) !important;
       }
@@ -5399,16 +5339,12 @@ function styleSections() {
       }
 
       ${glass}
-        button:not(#aero-sidebar-toggle-specificity):is([aria-label="Hide sidebar"],
-        [aria-label="Show sidebar"],
-        [aria-label="Toggle sidebar"]):enabled:hover:not([aria-disabled="true"]) {
+        ${sidebarToggle}:enabled:hover:not([aria-disabled="true"]) {
         background-color: color-mix(in srgb, currentcolor 8%, transparent 92%) !important;
       }
 
       ${glass}
-        button:not(#aero-sidebar-toggle-specificity):is([aria-label="Hide sidebar"],
-        [aria-label="Show sidebar"],
-        [aria-label="Toggle sidebar"]):enabled:active:not([aria-disabled="true"]) {
+        ${sidebarToggle}:enabled:active:not([aria-disabled="true"]) {
         background-color: color-mix(in srgb, currentcolor 14%, transparent 86%) !important;
       }
 
@@ -5455,6 +5391,13 @@ function styleSections() {
     `],
 
     ['aero-sidebar-overflow', String.raw`
+      /* The three-dot menu has its own actions and keyboard handling. Match
+         the right-click rows without synthesizing a contextmenu event. */
+      ${glass} [data-aero-recents-menu][role="menu"][data-compact] {
+        --menu-item-padding: var(--app-menu-item-padding, calc(var(--spacing, 4px) * 1.5));
+        --menu-row-height: var(--app-menu-item-height, 0px);
+      }
+
       ${glass}
         .app-shell-left-panel :is(button, a, [role="button"]):is(:active, [data-state="open"],
         [aria-expanded="true"], :focus:not(:focus-visible)),
@@ -5512,9 +5455,9 @@ function styleSections() {
       ${glass}
         [data-settings-panel] :is([class~="electron:bg-surface"], .absolute.inset-0.bg-surface),
         ${glass}
-        main.bg-surface[data-aero-settings-shell],
+        main[data-aero-settings-shell],
         ${glass}
-        main.bg-surface[data-aero-settings-shell] :is([class~="electron:bg-surface"],
+        main[data-aero-settings-shell] :is([class~="electron:bg-surface"],
         .absolute.inset-0.bg-surface) {
         background-color: transparent !important;
         background-image: none !important;
@@ -5690,12 +5633,12 @@ function styleSections() {
 
     ['aero-plan-limits-glass', String.raw`
       ${glass}
-        [data-aero-plan-limits] > :first-child {
+        ${planLimits} > :first-child {
         border-bottom-color: transparent !important;
       }
 
       ${glass}
-        [data-aero-plan-limits] > :nth-child(2) > .rounded-2xl.ring-inset {
+        ${planLimits} > :nth-child(2) > .rounded-2xl.ring-inset {
         background: color-mix(in srgb,var(--color-surface,Canvas) 50%,transparent) !important;
         border-color: transparent !important;
         box-shadow: none !important;
@@ -5842,7 +5785,7 @@ function styleSections() {
         [role="heading"]):is(.heading-lg, .heading-xl, .text-heading-lg, .text-heading-xl),
         [class*="GreetingRegion-"] :is(h1, h2, [role="heading"]), [role="dialog"] :is(.heading-dialog,
         h1.heading-lg, h2.heading-lg)):not(:is([data-markdown-text-style], [data-markdown-content],
-        [data-message-author-role], [class*="transcriptContent-"], [data-document-preview-frame],
+        [data-message-author-role], ${transcriptContent}, [data-document-preview-frame],
         [data-page-preview-content], [data-file-viewer-content], [data-code-block], [contenteditable]) *) {
         font-weight: 700 !important;
       }
@@ -5971,36 +5914,10 @@ function styleSections() {
 
       ${glass}
         :is(${coachmark},
-        div.pointer-events-none:has(> :is([role="tooltip"], [role="dialog"]):is([class*="accentTheme-"],
+        div.pointer-events-none:has(> [role="dialog"]:is([class*="accentTheme-"],
         .bg-coachmark.pointer-events-auto))) svg:is([fill="var(--color-background-coachmark)"],
         [fill="var(--color-surface-elevated-secondary)"]) {
         fill: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
-      }
-    `],
-
-    ['aero-hover-tooltip-glass', String.raw`
-      ${glass} ${tooltip},
-      ${glass} ${plainTooltip} {
-        background: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
-        color: var(--color-text,CanvasText) !important;
-        border-color: transparent !important;
-        box-shadow: none !important;
-        backdrop-filter: blur(10px) !important;
-      }
-
-      ${glass} ${tooltip}[data-aero-glass-menu],
-      ${glass} ${plainTooltip}[data-aero-glass-menu] {
-        backdrop-filter: none !important;
-      }
-
-      ${glass}
-        :is(${tooltip}, div.pointer-events-none:has(> :is([data-slot="tooltip-content"],
-        [role="tooltip"][data-side],
-        [role="tooltip"].relative:not(.sr-only)):not([data-aero-guide-coachmark],
-        #aero-hover-tip-priority))) :is(svg[fill="var(--color-background-coachmark)"],
-        svg[fill="var(--color-surface-elevated-secondary)"], [data-popper-arrow] svg) {
-        fill: color-mix(in srgb,var(--color-surface,Canvas) 20%,transparent) !important;
-        filter: none !important;
       }
     `],
 
@@ -6234,7 +6151,7 @@ function styleSections() {
         [data-app-shell-main-surface] :is([data-composer-surface-variant], [data-composer-body],
         [data-composer-rail], [data-thread-scroll-footer] aside.bg-surface, [data-user-message-bubble],
         :is(article, aside, section, div, pre):is(.rounded-xl, .rounded-2xl, .rounded-3xl):is(.border,
-        .ring-border, [class*="ring-border"])) {
+        .ring-border, [class*="ring-border"])):not(:where(${tooltipSurface})) {
         border-color: transparent !important;
         box-shadow: none !important;
       }
@@ -6473,15 +6390,15 @@ function styleSections() {
       /* Give the loading composer the same glass and editor typography before the
         editor mounts. */
       ${glass}
-        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]:has([data-composer-body]) {
+        [data-app-shell-main-surface] ${pendingComposer}:has([data-composer-body]) {
         background-color: transparent !important;
         background-image: none !important;
       }
 
       ${glass}
-        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]:not(:has([data-composer-body])),
+        [data-app-shell-main-surface] ${pendingComposer}:not(:has([data-composer-body])),
         ${glass}
-        [data-app-shell-main-surface] [class*="PendingHomeComposer-"] [data-composer-body] {
+        [data-app-shell-main-surface] ${pendingComposer} [data-composer-body] {
         --aero-pending-composer-tint: 25%;
         background-color: color-mix(in srgb, var(--composer-layout-surface-background,
             var(--color-background-composer-primary, Canvas)) var(--aero-pending-composer-tint),
@@ -6494,14 +6411,14 @@ function styleSections() {
 
       ${glass}
         [data-app-shell-main-surface]
-        [class*="PendingHomeComposer-"]:not(:has([data-composer-body])):focus-within,
+        ${pendingComposer}:not(:has([data-composer-body])):focus-within,
         ${glass}
-        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]:focus-within [data-composer-body] {
+        [data-app-shell-main-surface] ${pendingComposer}:focus-within [data-composer-body] {
         --aero-pending-composer-tint: 35%;
       }
 
       ${glass}
-        [data-app-shell-main-surface] [class*="PendingHomeComposer-"]
+        [data-app-shell-main-surface] ${pendingComposer}
         :is(.composer-placeholder[aria-busy="true"], textarea) {
         font-family: var(--composer-font-family, inherit);
         font-size: var(--text-sm, 14px);
@@ -6715,10 +6632,7 @@ function styleSections() {
     `],
 
     ['aero-tool-tips-disabled', String.raw`
-      /* Hide visual tooltip surfaces before they participate in layout or
-        overlap blur. */
-      :is( [data-slot="tooltip-content"], [data-radix-popper-content-wrapper] >
-        [data-side]:has([role="tooltip"]), [role="tooltip"]:not(.sr-only) ) {
+      :is(${tooltipSurface}) {
         display: none !important;
       }
     `],
@@ -6734,9 +6648,8 @@ function styleSections() {
         the call button sits beside the group. Keep the native hover layer. */
       ${glass} :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
         [data-app-shell-page-header], [data-app-shell-header-toolbar])
-        :is([data-control-group][aria-label="Dot controls"],
-        [data-control-group]:has([data-orbit-profile-trigger]),
-        [data-viewer-density="compact"]:has(> [data-control-group][aria-label="Dot controls"])) {
+        :is(${dotControls}, [data-viewer-density="compact"]:has(> [data-control-group][aria-label="Dot controls"]),
+        [data-viewer-density="compact"]:has(> [data-control-group] [data-orbit-profile-trigger])) {
         &, &::before, & button, & button::before, & button::after {
           border-color: transparent !important;
           box-shadow: none !important;
@@ -6972,6 +6885,11 @@ function styleSections() {
     `],
 
     ['aero-opaque-menus', String.raw`
+      ${glass} [data-aero-recents-menu][role="menu"][data-compact] {
+        box-shadow: 0 0 0 0.5px var(--color-border, transparent),
+            var(--shadow-lg, 0 0 transparent) !important;
+      }
+
       ${glass} ${opaqueMenuSelector()}:not(#aero-menu-cut) {
         background: Canvas !important;
         background: color(from var(--color-surface, Canvas) srgb r g b / 1) !important;
@@ -7120,26 +7038,33 @@ constexpr char kCheckPrefix[] = R"CHECK((()=>{try{
 constexpr char kCheckSuffix[] = R"CHECK(';
 }catch{return false;}})())CHECK";
 
-constexpr char kReleaseDocument[] = R"RELEASE((()=>{try{
+// Windhawk supplies the metadata version as a wide string. Only version
+// characters can be embedded directly in a quoted JavaScript string.
+std::string VersionPrefix() {
+    constexpr std::wstring_view version = WH_MOD_VERSION;
+    static_assert(version.find_first_not_of(
+        L"0123456789.-+ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") ==
+        std::wstring_view::npos);
+    return std::string(version.begin(), version.end()) + "/";
+}
+
+const std::string kReleaseDocument = R"RELEASE((()=>{try{
   if (typeof window === 'undefined' || typeof document === 'undefined' ||
       window.top !== window || location.origin !== 'app://-' ||
       location.pathname !== '/index.html') return false;
   const root = document.documentElement, key = 'data-aero-window-settings';
-  if (root && !root.getAttribute(key)?.startsWith('1.0/')) return false;
+  if (root && !root.getAttribute(key)?.startsWith(')RELEASE" + VersionPrefix() + R"RELEASE(')) return false;
   document.dispatchEvent(new Event('windhawk-untinted-aero-release'));
   return !!root && !root.hasAttribute(key);
 }catch{return false;}})())RELEASE";
 
 void LoadRendererSettings() {
-    PCWSTR setting = Wh_GetStringSetting(L"Transparency");
-    const std::wstring_view mode = setting ? setting : L"";
+    const auto setting = WindhawkUtils::StringSetting::make(L"Transparency");
+    const std::wstring_view mode = setting.get();
     const char* preset = mode == L"custom"     ? "custom"
                          : mode == L"balanced" ? "balanced"
                          : mode == L"low"      ? "low"
                                                : "full";
-    if (setting) {
-        Wh_FreeStringSetting(setting);
-    }
     const int chrome = std::clamp(Wh_GetIntSetting(L"ChromeTransparency"), 0, 100);
     const int chat = std::clamp(Wh_GetIntSetting(L"ChatTransparency"), 0, 100);
     // Build the document signature and renderer payload from the same flags.
@@ -7153,7 +7078,7 @@ void LoadRendererSettings() {
         Wh_GetIntSetting(L"IMessageStyleDot") != 0,
         Wh_GetIntSetting(L"EnablePerformanceTweaks") != 0,
     };
-    std::string signature = std::string("1.0/") + preset + "/" +
+    std::string signature = VersionPrefix() + preset + "/" +
                             std::to_string(chrome) + "/" + std::to_string(chat);
     std::string payload = std::string("(() => { const aeroSettings = ['") + preset +
                           "'," + std::to_string(chrome) + "," + std::to_string(chat);
@@ -7161,9 +7086,19 @@ void LoadRendererSettings() {
         signature += enabled ? "/true" : "/false";
         payload += enabled ? ",true" : ",false";
     }
+    // The probe and the document must agree on exactly the same signature.
+    // Keep installer exceptions separate from the app's own script result.
+    payload += "];\nconst windowSignature = '" + signature + "';\ntry {\n";
+    payload += kApplyStyle;
+    payload += R"JSEND(
+} catch (error) {
+  console.error('Translucent ChatGPT could not initialize', error);
+  return false;
+}
+})();)JSEND";
     std::shared_ptr<const RendererScripts> next = std::make_shared<RendererScripts>(
         RendererScripts{std::string(kCheckPrefix) + signature + kCheckSuffix,
-                        payload + "];\n" + kApplyStyle + "\n})();"});
+                        std::move(payload)});
     AcquireSRWLockExclusive(&g_settingsLock);
     next.swap(g_scripts);
     ReleaseSRWLockExclusive(&g_settingsLock);
