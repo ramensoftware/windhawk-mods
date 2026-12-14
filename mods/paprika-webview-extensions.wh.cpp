@@ -16,8 +16,6 @@
 
 Use Chromium browser extensions inside [Paprika Recipe Manager 4's](https://www.paprikaapp.com/) built-in browser (without affecting other browsers on your system)
 
-> **Important:** Always close Paprika Recipe Manager 4 before disabling, updating or removing the mod.
-
 > **Note:** Paprika 4 must be restarted to reflect new mod settings.
 
 Recipe sites are notorious for large ad banners, auto-playing videos, cookie pop-ups and paywalls that get in the way of browsing and clipping recipes.
@@ -1047,7 +1045,6 @@ struct PendingProfileSync {
 };
 
 static std::atomic<bool> g_unloading{false};
-static std::atomic<bool> g_storageErrorShown{false};
 static std::atomic<int> g_inPopupMenuLoop{0};
 static std::atomic<int> g_liveComObjects{0};
 
@@ -1282,31 +1279,16 @@ static void ReportModStorageFailure(const std::wstring& reason,
                                     const std::wstring& pathAttempted,
                                     size_t returnedLen,
                                     DWORD win32Err) {
-    Wh_Log(L"Mod storage error: %s (path=%s, len=%zu, err=%lu)",
-           reason.c_str(), pathAttempted.empty() ? L"<none>" : pathAttempted.c_str(), returnedLen, win32Err);
-    if (g_unloading.load(std::memory_order_acquire) ||
-        g_storageErrorShown.exchange(true, std::memory_order_acq_rel)) {
-        return;
-    }
-    wchar_t details[1024]{};
-    swprintf_s(
-        details,
-        L"Paprika 4 Browser Extensions could not initialize Windhawk's mod storage folder.\n\n"
-        L"Reason: %s\n"
-        L"Path: %s\n"
-        L"Wh_GetModStoragePath returned: %zu (buffer: %zu)\n"
-        L"Win32 GetLastError: %lu (0x%08lX)\n\n"
-        L"Archive extraction (.zip / .crx) and persisted extension state tracking will be skipped for this session. "
-        L"Unpacked extension folders can still load.\n\n"
-        L"Verify that Windhawk is up to date and has write permissions to its mod storage directory.",
+    Wh_Log(
+        L"Mod storage error: %s (path=%s, Wh_GetModStoragePath len=%zu/%zu, err=%lu/0x%08lX). "
+        L"Skipping .zip/.crx archive extraction and persisted state tracking for this session; "
+        L"unpacked extension folders can still load.",
         reason.c_str(),
         pathAttempted.empty() ? L"<unavailable>" : pathAttempted.c_str(),
         returnedLen,
         static_cast<size_t>(MAX_PATH * 2),
         win32Err,
         win32Err);
-    MessageBoxW(nullptr, details, L"Paprika 4 Browser Extensions — Mod Storage Error",
-                MB_OK | MB_ICONERROR | MB_TASKMODAL);
 }
 
 // Removes a directory tree without following directory symlinks or junctions.
@@ -3229,6 +3211,11 @@ static void OpenExtensionsFolderInExplorer() {
 }
 
 static void ShowNativeExtensionsPopupMenu(HWND hWnd) {
+    struct PopupLoopGuard {
+        PopupLoopGuard() { g_inPopupMenuLoop.fetch_add(1, std::memory_order_acq_rel); }
+        ~PopupLoopGuard() { g_inPopupMenuLoop.fetch_sub(1, std::memory_order_acq_rel); }
+    } guard;
+
     HMENU hMenu = CreatePopupMenu();
     if (!hMenu) {
         return;
@@ -3258,15 +3245,8 @@ static void ShowNativeExtensionsPopupMenu(HWND hWnd) {
     }
 
     SetForegroundWindow(hWnd);
-    UINT cmd = 0;
-    {
-        struct PopupLoopGuard {
-            PopupLoopGuard() { g_inPopupMenuLoop.fetch_add(1, std::memory_order_acq_rel); }
-            ~PopupLoopGuard() { g_inPopupMenuLoop.fetch_sub(1, std::memory_order_acq_rel); }
-        } guard;
-        cmd = static_cast<UINT>(
-            TrackPopupMenuEx(hMenu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, hWnd, nullptr));
-    }
+    UINT cmd = static_cast<UINT>(
+        TrackPopupMenuEx(hMenu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, hWnd, nullptr));
     PostMessageW(hWnd, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
 
@@ -4086,10 +4066,7 @@ static void ScheduleProfileSync(HWND hostHwnd, wv2::ICoreWebView2* webView) {
     if (ready.has_value()) {
         SyncProfileExtensions(webView, *ready);
     } else {
-        // Fallback if no notification window could be created: run discovery synchronously so sync is never dropped.
-        Wh_Log(L"No notification window available for deferred sync; preparing extensions inline");
-        PreparedExtensions inlinePrepared = DiscoverAndPrepareExtensions(SnapshotSettings());
-        SyncProfileExtensions(webView, inlinePrepared);
+        Wh_Log(L"Skipping deferred profile sync: no host or UI notification window available while preparation is still running");
     }
 }
 
@@ -5285,6 +5262,13 @@ void Wh_ModUninit() {
     // Wait for any TrackPopupMenuEx modal menu loop dismissed by EndMenu() to unwind off the UI stack.
     for (int i = 0; i < 500 && g_inPopupMenuLoop.load(std::memory_order_acquire) > 0; ++i) {
         Sleep(10);
+    }
+    // Synchronize with each previously subclassed window's message loop so any returning
+    // subclass frame (after TrackPopupMenuEx exits) has completely unwound out of the DLL.
+    for (HWND hwnd : hwnds) {
+        if (IsWindow(hwnd)) {
+            SendMessageW(hwnd, WM_NULL, 0, 0);
+        }
     }
 
     // Unregister custom Win32 window classes now that all owned windows are destroyed.
