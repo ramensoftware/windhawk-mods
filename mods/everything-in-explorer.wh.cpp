@@ -525,6 +525,56 @@ inline std::wstring LoadMuiString(const wchar_t* resourceId, const wchar_t* fall
     return fallback;
 }
 
+inline std::wstring FormatWin32SystemMessage(DWORD errCode, const wchar_t* fallback) {
+    wchar_t buffer[512]{};
+    const DWORD len = ::FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, errCode, 0,
+                                       buffer, ARRAYSIZE(buffer), nullptr);
+    if (len == 0) {
+        return fallback ? fallback : L"";
+    }
+    std::wstring msg(buffer, len);
+    while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' ')) {
+        msg.pop_back();
+    }
+    return msg.empty() ? (fallback ? fallback : L"") : msg;
+}
+
+class UniquePidl {
+  public:
+    UniquePidl() = default;
+    explicit UniquePidl(PIDLIST_ABSOLUTE pidl) : m_pidl(pidl) {}
+    ~UniquePidl() {
+        Reset();
+    }
+    UniquePidl(const UniquePidl&) = delete;
+    UniquePidl& operator=(const UniquePidl&) = delete;
+    UniquePidl(UniquePidl&& other) noexcept : m_pidl(other.m_pidl) {
+        other.m_pidl = nullptr;
+    }
+    UniquePidl& operator=(UniquePidl&& other) noexcept {
+        if (this != std::addressof(other)) {
+            Reset(other.m_pidl);
+            other.m_pidl = nullptr;
+        }
+        return *this;
+    }
+    void Reset(PIDLIST_ABSOLUTE pidl = nullptr) {
+        if (m_pidl) {
+            ::CoTaskMemFree(m_pidl);
+        }
+        m_pidl = pidl;
+    }
+    PIDLIST_ABSOLUTE Get() const {
+        return m_pidl;
+    }
+    PIDLIST_ABSOLUTE Clone() const {
+        return m_pidl ? ::ILCloneFull(m_pidl) : nullptr;
+    }
+
+  private:
+    PIDLIST_ABSOLUTE m_pidl = nullptr;
+};
+
 inline std::wstring FormatWithFolder(const std::wstring& pattern, const std::wstring& folder) {
     const size_t pos = pattern.find(L"%s");
     if (pos == std::wstring::npos) {
@@ -642,7 +692,6 @@ enum class EmptyReason : uint8_t {
     EverythingIndexing = 1,
     EverythingTimeout = 2,
     EverythingRejected = 3,
-    ScopeNotIndexed = 4,
 };
 
 struct SearchSession {
@@ -778,37 +827,41 @@ HWND GetTabHwndFromDefView(void* pDefView) {
 static void DestroyTabReplyWindow(HWND hReplyWnd);
 
 struct TabContext {
+    static constexpr ULONGLONG kNavigatingTimeoutMs = 5000ULL;
+    static constexpr ULONGLONG kClearBlockTimeoutMs = 2000ULL;
+    static constexpr ULONGLONG kQueryInFlightTimeoutMs = 35000ULL;
+    static constexpr ULONGLONG kRestoreTextTimeoutMs = 2000ULL;
+
     uintptr_t tabIdentityKey = 0;
     HWND shellTabHwnd = nullptr;
     mutable std::mutex ctxMutex;
     std::wstring baseFolderPath;
     std::wstring baseFolderDisplayName;
+    UniquePidl baseFolderPidl;
     bool baseFolderIsGlobalVirtual = false;
     std::wstring pendingSearchQuery;
+    std::wstring pendingSearchBoxRestoreQuery;
     std::wstring lastLoggedSearchText;
     esx::QueryRequest activeRequest;
     std::shared_ptr<SearchSession> session;
+    std::shared_ptr<SearchSession> lastSession;
     std::atomic<bool> isSearching{false};
     std::atomic<bool> navigating{false};
+    std::atomic<ULONGLONG> navigatingArmedTick{0};
     std::atomic<bool> expectPostNavEmptyFilter{false};
     std::atomic<bool> blockNextSearchBoxClear{false};
-    std::atomic<bool> imeComposing{false};
+    std::atomic<ULONGLONG> blockClearArmedTick{0};
+    std::atomic<bool> restoreSearchBoxTextArmed{false};
+    std::atomic<ULONGLONG> restoreSearchBoxArmedTick{0};
     std::atomic<bool> queryInFlight{false};
+    std::atomic<ULONGLONG> queryInFlightArmedTick{0};
     std::atomic<bool> hasQueuedQuery{false};
     std::atomic<uint32_t> coalescedCount{0};
-    std::atomic<uint64_t> latestQueryId{0};
     std::atomic<ULONGLONG> lastActivityTick{0};
     std::atomic<HWND> ipcReplyHwnd{nullptr};
     std::atomic<HWND> savedSearchFocusHwnd{nullptr};
     std::atomic<DWORD> uiThreadId{0};
     uint64_t lastAccessTick = 0;
-
-    ~TabContext() {
-        HWND hReply = ipcReplyHwnd.exchange(nullptr, std::memory_order_acq_rel);
-        if (hReply) {
-            DestroyTabReplyWindow(hReply);
-        }
-    }
 
     void TouchActivity() {
         lastActivityTick.store(::GetTickCount64(), std::memory_order_release);
@@ -816,9 +869,92 @@ struct TabContext {
 
     uint64_t AllocateQueryId() {
         const uint64_t id = ++g_queryIdCounter;
-        latestQueryId.store(id, std::memory_order_release);
         TouchActivity();
         return id;
+    }
+
+    void SetNavigating(bool active) {
+        if (active) {
+            navigatingArmedTick.store(::GetTickCount64(), std::memory_order_release);
+            navigating.store(true, std::memory_order_release);
+            return;
+        }
+        navigating.store(false, std::memory_order_release);
+        navigatingArmedTick.store(0, std::memory_order_release);
+    }
+
+    bool IsNavigatingActive() {
+        if (!navigating.load(std::memory_order_acquire)) {
+            return false;
+        }
+        const ULONGLONG armed = navigatingArmedTick.load(std::memory_order_acquire);
+        if (armed != 0 && (::GetTickCount64() - armed) > kNavigatingTimeoutMs) {
+            navigating.store(false, std::memory_order_release);
+            navigatingArmedTick.store(0, std::memory_order_release);
+            expectPostNavEmptyFilter.store(false, std::memory_order_release);
+            return false;
+        }
+        return true;
+    }
+
+    void ArmSearchBoxClearBlock() {
+        blockClearArmedTick.store(::GetTickCount64(), std::memory_order_release);
+        blockNextSearchBoxClear.store(true, std::memory_order_release);
+    }
+
+    void DisarmSearchBoxClearBlock() {
+        blockNextSearchBoxClear.store(false, std::memory_order_release);
+        blockClearArmedTick.store(0, std::memory_order_release);
+    }
+
+    bool ConsumeSearchBoxClearBlock() {
+        if (!blockNextSearchBoxClear.exchange(false, std::memory_order_acq_rel)) {
+            return false;
+        }
+        const ULONGLONG armed = blockClearArmedTick.exchange(0, std::memory_order_acq_rel);
+        return armed == 0 || (::GetTickCount64() - armed) <= kClearBlockTimeoutMs;
+    }
+
+    void SetQueryInFlight(bool active) {
+        if (active) {
+            queryInFlightArmedTick.store(::GetTickCount64(), std::memory_order_release);
+            queryInFlight.store(true, std::memory_order_release);
+            return;
+        }
+        queryInFlight.store(false, std::memory_order_release);
+        queryInFlightArmedTick.store(0, std::memory_order_release);
+    }
+
+    bool IsQueryInFlightActive() {
+        if (!queryInFlight.load(std::memory_order_acquire)) {
+            return false;
+        }
+        const ULONGLONG armed = queryInFlightArmedTick.load(std::memory_order_acquire);
+        if (armed != 0 && (::GetTickCount64() - armed) > kQueryInFlightTimeoutMs) {
+            queryInFlight.store(false, std::memory_order_release);
+            queryInFlightArmedTick.store(0, std::memory_order_release);
+            return false;
+        }
+        return true;
+    }
+
+    bool ConsumeSearchBoxRestoreText(std::wstring& outText) {
+        if (!restoreSearchBoxTextArmed.exchange(false, std::memory_order_acq_rel)) {
+            return false;
+        }
+        const ULONGLONG armed = restoreSearchBoxArmedTick.exchange(0, std::memory_order_acq_rel);
+        if (armed != 0 && (::GetTickCount64() - armed) > kRestoreTextTimeoutMs) {
+            std::lock_guard<std::mutex> lock(ctxMutex);
+            pendingSearchBoxRestoreQuery.clear();
+            return false;
+        }
+        std::lock_guard<std::mutex> lock(ctxMutex);
+        if (pendingSearchBoxRestoreQuery.empty()) {
+            return false;
+        }
+        outText = std::move(pendingSearchBoxRestoreQuery);
+        pendingSearchBoxRestoreQuery.clear();
+        return true;
     }
 
     std::shared_ptr<SearchSession> GetSession() const {
@@ -832,6 +968,9 @@ struct TabContext {
             std::lock_guard<std::mutex> lock(ctxMutex);
             oldSession = std::move(session);
             session = newSession;
+            if (newSession) {
+                lastSession = newSession;
+            }
         }
         if (oldSession && oldSession != newSession) {
             oldSession->isCancelled.store(true);
@@ -840,22 +979,74 @@ struct TabContext {
         }
     }
 
-    void ClearSearch() {
+    std::shared_ptr<SearchSession> RestoreHistorySession() {
+        std::shared_ptr<SearchSession> restored;
+        std::wstring restoredQuery;
+        {
+            std::lock_guard<std::mutex> lock(ctxMutex);
+            if (session) {
+                return session;
+            }
+            if (!lastSession) {
+                return nullptr;
+            }
+            restored = lastSession;
+            session = restored;
+            restoredQuery = restored->query;
+            pendingSearchQuery = restoredQuery;
+            pendingSearchBoxRestoreQuery = restoredQuery;
+        }
+        if (restored->isCancelled.load(std::memory_order_acquire)) {
+            std::lock_guard<std::mutex> sl(restored->sessionMutex);
+            if (!restored->loaded) {
+                restored->isCancelled.store(false, std::memory_order_release);
+                restored->emptyReason.store(EmptyReason::None, std::memory_order_release);
+            }
+        }
+        isSearching.store(true, std::memory_order_release);
+        if (!restoredQuery.empty()) {
+            restoreSearchBoxArmedTick.store(::GetTickCount64(), std::memory_order_release);
+            restoreSearchBoxTextArmed.store(true, std::memory_order_release);
+        }
+        TouchActivity();
+        return restored;
+    }
+
+    void ClearSearch(bool preserveHistorySession = false) {
         isSearching.store(false, std::memory_order_release);
-        navigating.store(false, std::memory_order_release);
+        SetNavigating(false);
         expectPostNavEmptyFilter.store(false, std::memory_order_release);
-        blockNextSearchBoxClear.store(false, std::memory_order_release);
+        DisarmSearchBoxClearBlock();
+        restoreSearchBoxTextArmed.store(false, std::memory_order_release);
+        restoreSearchBoxArmedTick.store(0, std::memory_order_release);
         savedSearchFocusHwnd.store(nullptr, std::memory_order_release);
-        queryInFlight.store(false, std::memory_order_release);
+        SetQueryInFlight(false);
         hasQueuedQuery.store(false, std::memory_order_release);
         coalescedCount.store(0, std::memory_order_release);
+
+        std::shared_ptr<SearchSession> cancelledSession;
         {
             std::lock_guard<std::mutex> lock(ctxMutex);
             pendingSearchQuery.clear();
+            pendingSearchBoxRestoreQuery.clear();
             lastLoggedSearchText.clear();
-            activeRequest = {};
+            if (preserveHistorySession && session) {
+                lastSession = session;
+                if (!lastSession->loaded) {
+                    cancelledSession = lastSession;
+                }
+                session.reset();
+            } else {
+                cancelledSession = std::move(session);
+                lastSession.reset();
+                activeRequest = {};
+            }
         }
-        SetSession(nullptr);
+        if (cancelledSession) {
+            cancelledSession->isCancelled.store(true, std::memory_order_release);
+            std::lock_guard<std::mutex> lock(cancelledSession->sessionMutex);
+            cancelledSession->batchCv.notify_all();
+        }
     }
 
     std::wstring GetPendingQuery() const {
@@ -868,11 +1059,18 @@ struct TabContext {
         pendingSearchQuery = query;
     }
 
-    void SetBaseFolder(const std::wstring& path, const std::wstring& displayName, bool isGlobalVirtual = false) {
+    void SetBaseFolder(const std::wstring& path, const std::wstring& displayName, bool isGlobalVirtual = false,
+                       PIDLIST_ABSOLUTE pidlClone = nullptr) {
         std::lock_guard<std::mutex> lock(ctxMutex);
         baseFolderPath = path;
         baseFolderDisplayName = displayName;
         baseFolderIsGlobalVirtual = isGlobalVirtual;
+        baseFolderPidl.Reset(pidlClone);
+    }
+
+    PIDLIST_ABSOLUTE CloneBaseFolderPidl() const {
+        std::lock_guard<std::mutex> lock(ctxMutex);
+        return baseFolderPidl.Clone();
     }
 
     void SnapshotSearchContext(std::wstring& outPath, std::wstring& outDisplayName,
@@ -905,7 +1103,7 @@ class TabContextManager {
     }
 
     std::shared_ptr<TabContext> GetOrCreate(IUnknown* tabIdentity, HWND shellTabHwnd = nullptr) {
-        std::shared_ptr<TabContext> evicted;
+        std::vector<std::shared_ptr<TabContext>> removedContexts;
         std::shared_ptr<TabContext> ctx;
         if (!IsVerifiedShellTabWindow(shellTabHwnd)) {
             shellTabHwnd = nullptr;
@@ -940,7 +1138,12 @@ class TabContextManager {
                 }
             }
 
-            // Cap active tab contexts and prune closed tab windows
+            // Cap active tab contexts and prune closed tab windows (destroy reply windows after releasing m_mutex)
+            for (const auto& c : m_contexts) {
+                if (c->shellTabHwnd && !::IsWindow(c->shellTabHwnd)) {
+                    removedContexts.push_back(c);
+                }
+            }
             std::erase_if(m_contexts, [](const auto& c) { return c->shellTabHwnd && !::IsWindow(c->shellTabHwnd); });
             std::erase_if(m_tabsByHwnd, [](const auto& entry) { return !::IsWindow(entry.first); });
             std::erase_if(m_tabs, [](const auto& entry) {
@@ -958,10 +1161,10 @@ class TabContextManager {
                     }
                 }
                 if (oldestContext) {
-                    evicted = std::move(oldestContext);
-                    std::erase_if(m_tabs, [&](const auto& entry) { return entry.second == evicted; });
-                    std::erase_if(m_tabsByHwnd, [&](const auto& entry) { return entry.second == evicted; });
-                    std::erase_if(m_contexts, [&](const auto& context) { return context == evicted; });
+                    std::erase_if(m_tabs, [&](const auto& entry) { return entry.second == oldestContext; });
+                    std::erase_if(m_tabsByHwnd, [&](const auto& entry) { return entry.second == oldestContext; });
+                    std::erase_if(m_contexts, [&](const auto& context) { return context == oldestContext; });
+                    removedContexts.push_back(std::move(oldestContext));
                 }
             }
 
@@ -977,6 +1180,11 @@ class TabContextManager {
             }
             if (shellTabHwnd) {
                 m_tabsByHwnd.emplace(ctx->shellTabHwnd, ctx);
+            }
+        }
+        for (const auto& removed : removedContexts) {
+            if (HWND hReply = removed->ipcReplyHwnd.exchange(nullptr, std::memory_order_acq_rel)) {
+                DestroyTabReplyWindow(hReply);
             }
         }
         return ctx;
@@ -1019,8 +1227,7 @@ class TabContextManager {
             if (ctx->shellTabHwnd && (!::IsWindow(ctx->shellTabHwnd) || !::IsWindowVisible(ctx->shellTabHwnd))) {
                 continue;
             }
-            if (ctx->isSearching.load(std::memory_order_acquire) ||
-                ctx->navigating.load(std::memory_order_acquire)) {
+            if (ctx->isSearching.load(std::memory_order_acquire) || ctx->IsNavigatingActive()) {
                 return true;
             }
         }
@@ -1039,7 +1246,26 @@ class TabContextManager {
             if (ctx->shellTabHwnd && (!::IsWindow(ctx->shellTabHwnd) || !::IsWindowVisible(ctx->shellTabHwnd))) {
                 continue;
             }
-            if (ctx->blockNextSearchBoxClear.exchange(false, std::memory_order_acq_rel)) {
+            if (ctx->ConsumeSearchBoxClearBlock()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool ConsumeUiThreadSearchBoxRestoreText(DWORD tid, std::wstring& outText) {
+        if (tid == 0) {
+            return false;
+        }
+        std::lock_guard<std::mutex> lock(m_mutex);
+        for (const auto& ctx : m_contexts) {
+            if (!ctx || ctx->uiThreadId.load(std::memory_order_acquire) != tid) {
+                continue;
+            }
+            if (ctx->shellTabHwnd && (!::IsWindow(ctx->shellTabHwnd) || !::IsWindowVisible(ctx->shellTabHwnd))) {
+                continue;
+            }
+            if (ctx->ConsumeSearchBoxRestoreText(outText)) {
                 return true;
             }
         }
@@ -1050,13 +1276,21 @@ class TabContextManager {
         if (!shellTabHwnd || ::IsWindow(shellTabHwnd)) {
             return;
         }
-        std::lock_guard<std::mutex> lock(m_mutex);
-        auto it = m_tabsByHwnd.find(shellTabHwnd);
-        if (it != m_tabsByHwnd.end()) {
-            auto ctx = it->second;
-            m_tabsByHwnd.erase(it);
-            std::erase_if(m_tabs, [&](const auto& entry) { return entry.second == ctx; });
-            std::erase_if(m_contexts, [&](const auto& c) { return c == ctx; });
+        std::shared_ptr<TabContext> removed;
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            auto it = m_tabsByHwnd.find(shellTabHwnd);
+            if (it != m_tabsByHwnd.end()) {
+                removed = it->second;
+                m_tabsByHwnd.erase(it);
+                std::erase_if(m_tabs, [&](const auto& entry) { return entry.second == removed; });
+                std::erase_if(m_contexts, [&](const auto& c) { return c == removed; });
+            }
+        }
+        if (removed) {
+            if (HWND hReply = removed->ipcReplyHwnd.exchange(nullptr, std::memory_order_acq_rel)) {
+                DestroyTabReplyWindow(hReply);
+            }
         }
     }
 
@@ -1886,8 +2120,6 @@ static LRESULT CALLBACK EverythingReplyWndProc(HWND hWnd, UINT uMsg, WPARAM wPar
         HWND hTabReply = ::CreateWindowExW(0, kIpcReplyClassName, L"EverythingTabReply", 0, 0, 0, 0, 0, HWND_MESSAGE,
                                            nullptr, g_ipcWndInstance, nullptr);
         if (hTabReply) {
-            // Safe because WM_COPYDATA strictly validates wParam == expectedSender and dwData == expectedToken
-            ::ChangeWindowMessageFilterEx(hTabReply, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
             std::lock_guard<std::mutex> lock(g_tabReplyWndsMutex);
             g_tabReplyWnds.insert(hTabReply);
         }
@@ -2070,9 +2302,6 @@ static DWORD WINAPI IpcThreadProc(LPVOID) {
                                    g_ipcWndInstance, nullptr);
     HWND hDefaultReply = ::CreateWindowExW(0, kIpcReplyClassName, L"EverythingDefaultReply", 0, 0, 0, 0, 0,
                                            HWND_MESSAGE, nullptr, g_ipcWndInstance, nullptr);
-    if (hDefaultReply) {
-        ::ChangeWindowMessageFilterEx(hDefaultReply, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
-    }
     g_ipcControlWnd.store(hCtrl, std::memory_order_release);
     g_hDefaultReplyWnd.store(hDefaultReply, std::memory_order_release);
 
@@ -2255,6 +2484,17 @@ QueryPageStatus QueryPageDirect(const std::wstring& query, DWORD offset, DWORD b
                                              reinterpret_cast<LPARAM>(&cds), SMTO_ABORTIFHUNG, 500, &dwResult);
     if (lr == 0) {
         const DWORD err = ::GetLastError();
+        if (err == ERROR_TIMEOUT) {
+            // Keep pending registered so a late reply from a briefly busy Everything instance is still delivered
+            {
+                std::lock_guard<std::mutex> rl(pending->resultMutex);
+                pending->timedOut = true;
+            }
+            WarnOnce(g_warnedIpcTimeout,
+                     L"[IPC] SendMessageTimeoutW timed out; awaiting late reply (Q#%llu, token=%lu, class='%ls')",
+                     static_cast<unsigned long long>(queryId), token, ipcClass.c_str());
+            return QueryPageStatus::TimedOut;
+        }
         {
             std::lock_guard<std::mutex> lock(g_pendingIpcMutex);
             g_pendingIpcQueries.erase(token);
@@ -2289,7 +2529,7 @@ QueryPageStatus QueryPageDirect(const std::wstring& query, DWORD offset, DWORD b
     }
 
     // Activity-aware event-driven wait:
-    // - Never times out while the user is actively typing or composing IME
+    // - Extends silence window while the user is actively typing
     // - Wakes immediately on reply, superseding query, session cancel, or mod unload
     // - Hard cap 30 s so a worker thread can never hang forever
     constexpr ULONGLONG kSilenceWatchdogMs = 10000;
@@ -2336,8 +2576,7 @@ QueryPageStatus QueryPageDirect(const std::wstring& query, DWORD offset, DWORD b
         const ULONGLONG now = ::GetTickCount64();
         const ULONGLONG elapsed = now - tStart;
         const bool userTyping =
-            tabCtx && (tabCtx->imeComposing.load(std::memory_order_acquire) ||
-                       (now - tabCtx->lastActivityTick.load(std::memory_order_acquire) < kSilenceWatchdogMs));
+            tabCtx && (now - tabCtx->lastActivityTick.load(std::memory_order_acquire) < kSilenceWatchdogMs);
         if (elapsed >= kHardCapMs || (elapsed >= kSilenceWatchdogMs && !userTyping)) {
             // Keep pending registered so a late reply for this still-current query can be delivered!
             {
@@ -3099,6 +3338,9 @@ void CFolder::EnsureSessionBinding() {
         auto session = tabCtx ? tabCtx->GetSession() : nullptr;
         if (auto pending = TakeNavPending(tabIdentity.Get(), hTab)) {
             session = std::move(pending);
+        }
+        if (!session && tabCtx) {
+            session = tabCtx->RestoreHistorySession();
         }
         if (session) {
             std::wstring query;
@@ -4444,8 +4686,8 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
         Log(L"[SFVCB] SFVM_BACKGROUNDENUMDONE (tab=%p, seq=%u, TID=%lu)", hTab, GetActiveQuerySeq(),
             ::GetCurrentThreadId());
         if (tabCtx) {
-            tabCtx->navigating.store(false, std::memory_order_release);
-            tabCtx->queryInFlight.store(false, std::memory_order_release);
+            tabCtx->SetNavigating(false);
+            tabCtx->SetQueryInFlight(false);
             // Event-driven focus preservation: if the user was typing in the search box before BrowseObject
             // and Explorer moved focus to the new list view, restore focus back to the search box once
             HWND hSavedFocus = tabCtx->savedSearchFocusHwnd.exchange(nullptr, std::memory_order_acq_rel);
@@ -4481,7 +4723,6 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
         }
         // Event-driven Query Pump drain: if newer text was coalesced while in flight, dispatch it now
         if (tabCtx && tabCtx->isSearching.load(std::memory_order_acquire) &&
-            !tabCtx->imeComposing.load(std::memory_order_acquire) &&
             tabCtx->hasQueuedQuery.exchange(false, std::memory_order_acq_rel)) {
             const std::wstring nextQuery = tabCtx->GetPendingQuery();
             auto curSession = GetSession();
@@ -4502,7 +4743,7 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
                                                       coalesced);
                 tabCtx->SetActiveRequest(req);
                 tabCtx->SetSession(nextSession);
-                tabCtx->queryInFlight.store(true, std::memory_order_release);
+                tabCtx->SetQueryInFlight(true);
                 UpdateSession(nextSession, req.seq);
                 Log(L"[PUMP] Draining coalesced query (Q#%llu, tab=%p, query='%ls', coalesced=%u)",
                     static_cast<unsigned long long>(nextQid), hTab, nextQuery.c_str(), coalesced);
@@ -4527,12 +4768,14 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
                 SaveSearchViewMode(curVm, curSz);
             }
         }
-        // B4 fix: if leaving Everything search folder (not navigating into another Everything view), clear search state
+        // Clear active search flags when leaving the Everything view for a non-Everything folder
+        // (even if navigating was still armed), while preserving the history session for Back navigation.
         const HWND hTab = GetTabHwnd();
         auto tabIdentity = GetTabIdentity();
         auto tabCtx = (tabIdentity || hTab) ? TabContextManager::Instance().Find(tabIdentity.Get(), hTab) : nullptr;
-        if (tabCtx && !tabCtx->navigating.load(std::memory_order_acquire) &&
-            tabCtx->isSearching.load(std::memory_order_acquire)) {
+        if (tabCtx &&
+            (tabCtx->isSearching.load(std::memory_order_acquire) || tabCtx->IsNavigatingActive() ||
+             tabCtx->IsQueryInFlightActive())) {
             bool stillInEverything = false;
             ComPtr<IShellBrowser> spBrowser;
             if (GetSiteBrowser(&spBrowser) && spBrowser) {
@@ -4554,8 +4797,9 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
                 }
             }
             if (!stillInEverything) {
-                Log(L"[SESSION] View released after leaving search, clearing tab search state (tab=%p)", hTab);
-                tabCtx->ClearSearch();
+                Log(L"[SESSION] View released after leaving search, clearing active tab state (preserving history, tab=%p)",
+                    hTab);
+                tabCtx->ClearSearch(true);
             }
         }
         break;
@@ -4579,16 +4823,18 @@ STDMETHODIMP CFolder::MessageSFVCB(UINT uMsg, WPARAM wParam, LPARAM lParam) noex
             std::wstring emptyText;
             switch (reason) {
             case EmptyReason::EverythingIndexing:
-                emptyText = L"Everything is still indexing...";
+                emptyText = L"Everything: " + LoadMuiString(L"@shell32.dll,-32908", L"Working on it...");
                 break;
             case EmptyReason::EverythingTimeout:
-                emptyText = L"Everything did not reply in time. Retry or check if Everything is busy.";
+                emptyText = L"Everything: " +
+                            FormatWin32SystemMessage(ERROR_TIMEOUT, L"This operation returned because the timeout period expired.");
                 break;
             case EmptyReason::EverythingRejected:
-                emptyText = L"Everything rejected the search query.";
+                emptyText =
+                    L"Everything: " + FormatWin32SystemMessage(ERROR_INVALID_PARAMETER, L"The parameter is incorrect.");
                 break;
             default:
-                emptyText = LoadMuiString(L"@shell32.dll,-32811", L"No items match your search.");
+                emptyText = LoadMuiString(L"@shell32.dll,-13333", L"No items match your search.");
                 break;
             }
             ::StringCchCopyW(reinterpret_cast<PWSTR>(lParam), static_cast<size_t>(wParam), emptyText.c_str());
@@ -5398,9 +5644,12 @@ HRESULT STDAPICALLTYPE Hook_IUnknown_QueryService(IUnknown* punk, REFGUID guidSe
 }
 
 static bool GetFolderFromDefView(void* pThis, std::wstring& outPath, std::wstring& outDisplayName,
-                                 bool* pOutIsGlobalVirtual = nullptr) {
+                                 bool* pOutIsGlobalVirtual = nullptr, PIDLIST_ABSOLUTE* pOutPidlClone = nullptr) {
     if (pOutIsGlobalVirtual) {
         *pOutIsGlobalVirtual = false;
+    }
+    if (pOutPidlClone) {
+        *pOutPidlClone = nullptr;
     }
     if (!pThis)
         return false;
@@ -5445,6 +5694,9 @@ static bool GetFolderFromDefView(void* pThis, std::wstring& outPath, std::wstrin
 
     if (pOutIsGlobalVirtual) {
         *pOutIsGlobalVirtual = IsGlobalVirtualFolderPidl(pidl, clsid);
+    }
+    if (pOutPidlClone) {
+        *pOutPidlClone = ::ILCloneFull(pidl);
     }
 
     ::CoTaskMemFree(pidl);
@@ -5782,48 +6034,189 @@ static std::wstring TranslateConditionNode(ICondition* pCond, AqsWalkState& stat
     return L"";
 }
 
+static std::mutex g_aqsParserMutex;
+static IQueryParserMin* g_cachedAqsParser = nullptr; // Raw pointer: released in Wh_ModUninit, zero work at ExitProcess
+static LANGID g_cachedAqsLang = 0;
+
+static void ReleaseCachedAqsParser() {
+    IQueryParserMin* pToRelease = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_aqsParserMutex);
+        pToRelease = g_cachedAqsParser;
+        g_cachedAqsParser = nullptr;
+        g_cachedAqsLang = 0;
+    }
+    if (pToRelease) {
+        pToRelease->Release();
+    }
+}
+
+static bool IsExclusiveEverythingPrefix(std::wstring_view prefix) {
+    static constexpr std::wstring_view kExclusive[] = {
+        L"regex",
+        L"attrib",
+        L"parent",
+        L"wfn",
+        L"exact",
+        L"case",
+        L"wholeword",
+        L"dupe",
+        L"sizedupe",
+        L"infolder",
+        L"nosubfolders",
+        L"child",
+        L"depth",
+        L"len",
+        L"root",
+        L"content",
+        L"file",
+        L"folder",
+    };
+    for (const auto& op : kExclusive) {
+        if (prefix.size() == op.size() && _wcsnicmp(prefix.data(), op.data(), op.size()) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool IsEverythingNativePrefix(std::wstring_view prefix, std::wstring_view value) {
+    if (IsExclusiveEverythingPrefix(prefix)) {
+        return true;
+    }
+    static constexpr std::wstring_view kNative[] = {
+        L"ext",
+        L"dm",
+        L"dc",
+        L"da",
+        L"path",
+    };
+    for (const auto& op : kNative) {
+        if (prefix.size() == op.size() && _wcsnicmp(prefix.data(), op.data(), op.size()) == 0) {
+            return true;
+        }
+    }
+    if (prefix.size() == 4 && _wcsnicmp(prefix.data(), L"size", 4) == 0 && !value.empty()) {
+        const wchar_t c = value.front();
+        if ((c >= L'0' && c <= L'9') || c == L'<' || c == L'>' || c == L'=') {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void InspectColonTokens(const std::wstring& rawQuery, bool& outAllNative, bool& outHasExclusiveEverything) {
+    outAllNative = true;
+    outHasExclusiveEverything = false;
+    bool inQuotes = false;
+    const size_t n = rawQuery.size();
+    size_t i = 0;
+    while (i < n) {
+        if (rawQuery[i] == L'"') {
+            inQuotes = !inQuotes;
+            ++i;
+            continue;
+        }
+        if (inQuotes || rawQuery[i] == L' ' || rawQuery[i] == L'\t') {
+            ++i;
+            continue;
+        }
+        const size_t tokStart = i;
+        while (i < n && rawQuery[i] != L' ' && rawQuery[i] != L'\t') {
+            if (rawQuery[i] == L'"') {
+                inQuotes = !inQuotes;
+            }
+            ++i;
+        }
+        std::wstring_view tok(rawQuery.data() + tokStart, i - tokStart);
+        while (!tok.empty() && (tok.front() == L'!' || tok.front() == L'<' || tok.front() == L'(')) {
+            tok.remove_prefix(1);
+        }
+        const size_t colon = tok.find(L':');
+        if (colon == std::wstring_view::npos) {
+            continue;
+        }
+        // Drive path like C:\ or D:/ is native filesystem/Everything syntax
+        if (colon == 1 && ((tok[0] >= L'A' && tok[0] <= L'Z') || (tok[0] >= L'a' && tok[0] <= L'z')) &&
+            tok.size() >= 3 && (tok[2] == L'\\' || tok[2] == L'/')) {
+            continue;
+        }
+        const std::wstring_view prefix = tok.substr(0, colon);
+        const std::wstring_view value = tok.substr(colon + 1);
+        if (IsExclusiveEverythingPrefix(prefix)) {
+            outHasExclusiveEverything = true;
+        }
+        if (!IsEverythingNativePrefix(prefix, value)) {
+            outAllNative = false;
+        }
+    }
+}
+
 static std::wstring TranslateWindowsFiltersToEverything(const std::wstring& rawQuery, uint64_t queryId) {
     // Fast-path: no ':' means plain text search (zero COM overhead on normal typing)
     if (rawQuery.find(L':') == std::wstring::npos) {
         return rawQuery;
     }
 
+    // Fast-path: pure Everything native syntax (ext:, dm:, C:\..., size:>10mb, etc.) or mixed exclusive operators
+    bool allNative = false;
+    bool hasExclusiveEverything = false;
+    InspectColonTokens(rawQuery, allNative, hasExclusiveEverything);
+    if (allNative || hasExclusiveEverything) {
+        return rawQuery;
+    }
+
     try {
-        ComPtr<IQueryParserManagerMin> spMgr;
-        if (SUCCEEDED(::CoCreateInstance(kClsidQueryParserManager, nullptr, CLSCTX_INPROC_SERVER,
-                                         kIidQueryParserManager, reinterpret_cast<void**>(spMgr.Put()))) &&
-            spMgr) {
-            ComPtr<IQueryParserMin> spParser;
-            const LANGID lang = ::GetUserDefaultUILanguage();
-            if (SUCCEEDED(spMgr->CreateLoadedParser(L"SystemIndex", lang, kIidQueryParser,
-                                                    reinterpret_cast<void**>(spParser.Put()))) &&
-                spParser) {
-                spMgr->InitializeOptions(TRUE, TRUE, spParser.Get());
-                ComPtr<IQuerySolutionMin> spSol;
-                if (SUCCEEDED(spParser->Parse(rawQuery.c_str(), nullptr, spSol.Put())) && spSol) {
-                    ComPtr<ICondition> spRaw;
-                    if (SUCCEEDED(spSol->GetQuery(spRaw.Put(), nullptr)) && spRaw) {
-                        SYSTEMTIME stNow{};
-                        ::GetLocalTime(&stNow);
-                        ComPtr<ICondition> spResolved;
-                        ICondition* pTree = spRaw.Get();
-                        if (SUCCEEDED(spSol->Resolve(spRaw.Get(), 0 /* SQRO_DEFAULT */, &stNow, spResolved.Put())) &&
-                            spResolved) {
-                            pTree = spResolved.Get();
-                        }
-                        AqsWalkState walkState{};
-                        const std::wstring translated = TranslateConditionNode(pTree, walkState);
-                        if (walkState.hasStructuredProperty && !translated.empty()) {
-                            Log(L"[FILTER] Q#%llu Windows AQS parsed (props=%ls) '%ls' -> '%ls'",
-                                static_cast<unsigned long long>(queryId), walkState.propsLogged.c_str(),
-                                rawQuery.c_str(), translated.c_str());
-                            return translated;
-                        }
-                        if (walkState.hasUnmappedProperty) {
-                            WarnOnce(g_warnedUnmappedFilter,
-                                     L"[FILTER] Unmapped Windows filter passed verbatim (Q#%llu, query='%ls')",
-                                     static_cast<unsigned long long>(queryId), rawQuery.c_str());
-                        }
+        std::lock_guard<std::mutex> parserLock(g_aqsParserMutex);
+        if (g_unloading.load(std::memory_order_acquire)) {
+            return rawQuery;
+        }
+        const LANGID lang = ::GetUserDefaultUILanguage();
+        if (!g_cachedAqsParser || g_cachedAqsLang != lang) {
+            if (g_cachedAqsParser) {
+                g_cachedAqsParser->Release();
+                g_cachedAqsParser = nullptr;
+            }
+            ComPtr<IQueryParserManagerMin> spMgr;
+            if (SUCCEEDED(::CoCreateInstance(kClsidQueryParserManager, nullptr, CLSCTX_INPROC_SERVER,
+                                             kIidQueryParserManager, reinterpret_cast<void**>(spMgr.Put()))) &&
+                spMgr) {
+                ComPtr<IQueryParserMin> spParser;
+                if (SUCCEEDED(spMgr->CreateLoadedParser(L"SystemIndex", lang, kIidQueryParser,
+                                                        reinterpret_cast<void**>(spParser.Put()))) &&
+                    spParser) {
+                    spMgr->InitializeOptions(TRUE, TRUE, spParser.Get());
+                    g_cachedAqsParser = spParser.Get();
+                    g_cachedAqsParser->AddRef();
+                    g_cachedAqsLang = lang;
+                }
+            }
+        }
+        if (g_cachedAqsParser) {
+            ComPtr<IQuerySolutionMin> spSol;
+            if (SUCCEEDED(g_cachedAqsParser->Parse(rawQuery.c_str(), nullptr, spSol.Put())) && spSol) {
+                ComPtr<ICondition> spRaw;
+                if (SUCCEEDED(spSol->GetQuery(spRaw.Put(), nullptr)) && spRaw) {
+                    SYSTEMTIME stNow{};
+                    ::GetLocalTime(&stNow);
+                    ComPtr<ICondition> spResolved;
+                    ICondition* pTree = spRaw.Get();
+                    if (SUCCEEDED(spSol->Resolve(spRaw.Get(), 0 /* SQRO_DEFAULT */, &stNow, spResolved.Put())) &&
+                        spResolved) {
+                        pTree = spResolved.Get();
+                    }
+                    AqsWalkState walkState{};
+                    const std::wstring translated = TranslateConditionNode(pTree, walkState);
+                    if (walkState.hasStructuredProperty && !walkState.hasUnmappedProperty && !translated.empty()) {
+                        Log(L"[FILTER] Q#%llu Windows AQS parsed (props=%ls) '%ls' -> '%ls'",
+                            static_cast<unsigned long long>(queryId), walkState.propsLogged.c_str(), rawQuery.c_str(),
+                            translated.c_str());
+                        return translated;
+                    }
+                    if (walkState.hasUnmappedProperty) {
+                        WarnOnce(g_warnedUnmappedFilter,
+                                 L"[FILTER] Unmapped or mixed Windows filter passed verbatim (Q#%llu, query='%ls')",
+                                 static_cast<unsigned long long>(queryId), rawQuery.c_str());
                     }
                 }
             }
@@ -5983,26 +6376,31 @@ static void RestoreBaseFolderView(IShellBrowser* pBrowser, const std::shared_ptr
         std::lock_guard<std::mutex> lock(session->sessionMutex);
         querySeq = session->querySeq;
     }
+    PIDLIST_ABSOLUTE pidlBase = tabCtx->CloneBaseFolderPidl();
     Log(L"[SESSION] Cancelling search after explicit clear (pid=%lu, tab=%p, identity=%p, seq=%u)",
         ::GetCurrentProcessId(), hTab, reinterpret_cast<void*>(tabCtx->tabIdentityKey), querySeq);
-    tabCtx->ClearSearch();
-    if (!pBrowser || (baseFolderPath.empty() && !baseIsGlobalVirtual)) {
+    tabCtx->ClearSearch(false);
+    if (!pBrowser || (!pidlBase && baseFolderPath.empty() && !baseIsGlobalVirtual)) {
+        if (pidlBase) {
+            ::CoTaskMemFree(pidlBase);
+        }
         Log(L"[NAV] Base folder restore unavailable (pid=%lu, tab=%p, browser=%p, pathEmpty=%d)",
             ::GetCurrentProcessId(), hTab, pBrowser, baseFolderPath.empty());
         return;
     }
 
-    PIDLIST_ABSOLUTE pidlBase = nullptr;
-    HRESULT parseHr = E_FAIL;
-    if (baseFolderPath.empty() && baseIsGlobalVirtual) {
-        parseHr = ::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlBase);
-    } else {
-        parseHr = ::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlBase, 0, nullptr);
-    }
-    if (FAILED(parseHr) || !pidlBase) {
-        Log(L"[NAV] Failed to parse base folder (pid=%lu, tab=%p, hr=0x%08X)",
-            ::GetCurrentProcessId(), hTab, parseHr);
-        return;
+    if (!pidlBase) {
+        HRESULT parseHr = E_FAIL;
+        if (baseFolderPath.empty() && baseIsGlobalVirtual) {
+            parseHr = ::SHGetKnownFolderIDList(FOLDERID_ComputerFolder, 0, nullptr, &pidlBase);
+        } else {
+            parseHr = ::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlBase, 0, nullptr);
+        }
+        if (FAILED(parseHr) || !pidlBase) {
+            Log(L"[NAV] Failed to parse base folder (pid=%lu, tab=%p, hr=0x%08X)",
+                ::GetCurrentProcessId(), hTab, parseHr);
+            return;
+        }
     }
 
     const HRESULT hr = pBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
@@ -6038,9 +6436,9 @@ HRESULT THISCALL Hook_SetTextFilter(void* pThis, PCWSTR pszFilter, PCWSTR pszRaw
     auto spInternal = GetEverythingFolderFromFolderView(spFolderView.Get());
     if (spInternal) {
         if (q.empty()) {
-            // B2 fix: ignore programmatic empty filter fired while BrowseObject is transitioning views,
-            // or the single delayed post-navigation empty filter Explorer fires right after fast queries
-            if (tabCtx && tabCtx->navigating.load(std::memory_order_acquire)) {
+            // Ignore programmatic empty filters fired while BrowseObject is transitioning views,
+            // or the single delayed post-navigation empty filter Explorer fires right after fast queries.
+            if (tabCtx && tabCtx->IsNavigatingActive()) {
                 tabCtx->expectPostNavEmptyFilter.store(false, std::memory_order_release);
                 Log(L"[HOOK] CDefView::_SetTextFilter ignored empty query during navigation (pid=%lu, tab=%p)",
                     ::GetCurrentProcessId(), hTab);
@@ -6090,10 +6488,6 @@ HRESULT THISCALL Hook_SetTextFilter(void* pThis, PCWSTR pszFilter, PCWSTR pszRaw
                 tabCtx->savedSearchFocusHwnd.store(hCurFocus, std::memory_order_release);
             }
             tabCtx->SetPendingQuery(q);
-            if (tabCtx->imeComposing.load(std::memory_order_acquire)) {
-                tabCtx->hasQueuedQuery.store(true, std::memory_order_release);
-                return S_OK;
-            }
         }
 
         if (!HasNonWhitespaceChar(q)) {
@@ -6110,7 +6504,7 @@ HRESULT THISCALL Hook_SetTextFilter(void* pThis, PCWSTR pszFilter, PCWSTR pszRaw
 
         // Event-driven Query Pump (zero timer):
         // If a query is already in flight on this tab, coalesce to latest text and cancel prior IPC
-        if (tabCtx && tabCtx->queryInFlight.load(std::memory_order_acquire)) {
+        if (tabCtx && tabCtx->IsQueryInFlightActive()) {
             tabCtx->hasQueuedQuery.store(true, std::memory_order_release);
             tabCtx->coalescedCount.fetch_add(1, std::memory_order_relaxed);
             HWND hReply = tabCtx->ipcReplyHwnd.load(std::memory_order_acquire);
@@ -6142,7 +6536,7 @@ HRESULT THISCALL Hook_SetTextFilter(void* pThis, PCWSTR pszFilter, PCWSTR pszRaw
             tabCtx->SetActiveRequest(req);
             tabCtx->SetSession(session);
             tabCtx->isSearching.store(true, std::memory_order_release);
-            tabCtx->queryInFlight.store(true, std::memory_order_release);
+            tabCtx->SetQueryInFlight(true);
             tabCtx->hasQueuedQuery.store(false, std::memory_order_release);
         }
 
@@ -6156,8 +6550,8 @@ HRESULT THISCALL Hook_SetTextFilter(void* pThis, PCWSTR pszFilter, PCWSTR pszRaw
     }
 
     if (tabCtx) {
-        if (tabCtx->navigating.load(std::memory_order_acquire)) {
-            // B2 fix: preserve typed characters arriving during BrowseObject and ignore empty resets
+        if (tabCtx->IsNavigatingActive()) {
+            // Preserve typed characters arriving during BrowseObject and ignore empty resets
             if (!q.empty()) {
                 tabCtx->SetPendingQuery(q);
                 tabCtx->hasQueuedQuery.store(true, std::memory_order_release);
@@ -6242,25 +6636,24 @@ HRESULT THISCALL Hook_GetSearchText(void* pThis, PWSTR pszBuffer, UINT cchBuffer
         }
     }
 
-    // 2. B4 fix: Only intercept GetSearchText on a non-Everything view WHILE navigating into Everything.
-    // Once navigation is over and we are in a normal folder, clear any stale search state so the query
-    // never leaks into the tab title after exiting search (Back, breadcrumb, sidebar, etc.).
+    // 2. Only intercept GetSearchText on a non-Everything view while navigating into Everything.
+    // Once navigation is over and we are in a normal folder, clear active search flags (preserving
+    // the history session for Back navigation) so the query never leaks into the tab title.
     auto tabIdentity = GetTabIdentityFromDefView(pThis);
     const HWND hTab = GetTabHwndFromDefView(pThis);
     if (tabIdentity || hTab) {
         auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
         if (tabCtx) {
-            if (tabCtx->navigating.load(std::memory_order_acquire) &&
-                tabCtx->isSearching.load(std::memory_order_acquire)) {
+            if (tabCtx->IsNavigatingActive() && tabCtx->isSearching.load(std::memory_order_acquire)) {
                 const std::wstring pendingQuery = tabCtx->GetPendingQuery();
                 if (!pendingQuery.empty()) {
                     return ::StringCchCopyW(pszBuffer, cchBuffer, pendingQuery.c_str());
                 }
             } else if (spFolderView && tabCtx->isSearching.load(std::memory_order_acquire)) {
-                Log(L"[SESSION] Non-Everything view active after search exit; clearing stale tab search state "
-                    L"(tab=%p)",
+                Log(L"[SESSION] Non-Everything view active after search exit; clearing active tab search state "
+                    L"(preserving history, tab=%p)",
                     hTab);
-                tabCtx->ClearSearch();
+                tabCtx->ClearSearch(true);
             }
         }
     }
@@ -6272,7 +6665,8 @@ HRESULT THISCALL Hook_GetSearchText(void* pThis, PWSTR pszBuffer, UINT cchBuffer
     return S_OK;
 }
 
-static void TryHookFileExplorerExtensions(bool applyNow);
+static void TryHookFileExplorerExtensions(HMODULE hMod, bool applyNow);
+static void TryHookExplorerFrameSearchBox(HMODULE hMod, bool applyNow);
 
 HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
     HWND hTab = GetTabHwndFromDefView(pThis);
@@ -6291,7 +6685,8 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
     if (tabCtx) {
         tabCtx->uiThreadId.store(::GetCurrentThreadId(), std::memory_order_release);
     }
-    TryHookFileExplorerExtensions(true);
+    TryHookFileExplorerExtensions(nullptr, true);
+    TryHookExplorerFrameSearchBox(nullptr, true);
     Log(L"[HOOK] CDefView::_SearchOnTextFilter triggered (tab=%p)", hTab);
 
     // Query captured solely from CDefView::_SetTextFilter (never call GetSearchText on CDefView*)
@@ -6304,7 +6699,7 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
         if (!tabCtx || !tabCtx->isSearching.load(std::memory_order_acquire)) {
             return pOriginalSearchOnTextFilter ? pOriginalSearchOnTextFilter(pThis) : S_OK;
         }
-        if (tabCtx->navigating.load(std::memory_order_acquire) || !IsDefViewActive(spBrowser.Get(), pThis)) {
+        if (tabCtx->IsNavigatingActive() || !IsDefViewActive(spBrowser.Get(), pThis)) {
             Log(L"[HOOK] Empty search ignored during navigation or inactive view (pid=%lu, tab=%p)",
                 ::GetCurrentProcessId(), hTab);
             return S_OK;
@@ -6352,20 +6747,26 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
     std::wstring folderPath;
     std::wstring folderDisplayName;
     bool isGlobalVirtual = false;
-    const bool gotFolder = GetFolderFromDefView(pThis, folderPath, folderDisplayName, &isGlobalVirtual);
+    PIDLIST_ABSOLUTE basePidlClone = nullptr;
+    const bool gotFolder =
+        GetFolderFromDefView(pThis, folderPath, folderDisplayName, &isGlobalVirtual, &basePidlClone);
     Log(L"[DIAG] Source folder resolved (got=%d, path='%ls', display='%ls', globalVirtual=%d, ipcClass='%ls')",
         gotFolder ? 1 : 0, folderPath.c_str(), folderDisplayName.c_str(), isGlobalVirtual ? 1 : 0, ipcClass.c_str());
     if (tabCtx) {
         if (gotFolder) {
-            tabCtx->SetBaseFolder(folderPath, folderDisplayName, isGlobalVirtual);
+            tabCtx->SetBaseFolder(folderPath, folderDisplayName, isGlobalVirtual, basePidlClone);
+            basePidlClone = nullptr;
         } else {
             ComPtr<IShellView> spCurView;
             ComPtr<IFolderView> spCurFolderView;
             GetShellViewAndFolder(pThis, spBrowser.Get(), spCurView, spCurFolderView);
             if (!spCurFolderView || !GetEverythingFolderFromFolderView(spCurFolderView.Get())) {
-                tabCtx->SetBaseFolder(L"", L"", false);
+                tabCtx->SetBaseFolder(L"", L"", false, nullptr);
             }
         }
+    }
+    if (basePidlClone) {
+        ::CoTaskMemFree(basePidlClone);
     }
 
     std::wstring folder;
@@ -6409,7 +6810,7 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
         tabCtx->SetActiveRequest(req);
         tabCtx->SetSession(session);
         tabCtx->isSearching.store(true, std::memory_order_release);
-        tabCtx->queryInFlight.store(true, std::memory_order_release);
+        tabCtx->SetQueryInFlight(true);
         tabCtx->hasQueuedQuery.store(false, std::memory_order_release);
     }
 
@@ -6458,9 +6859,9 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
                 pidlRoot = pidlTarget;
             }
             if (tabCtx) {
-                tabCtx->navigating.store(true, std::memory_order_release);
+                tabCtx->SetNavigating(true);
                 tabCtx->expectPostNavEmptyFilter.store(true, std::memory_order_release);
-                tabCtx->blockNextSearchBoxClear.store(true, std::memory_order_release);
+                tabCtx->ArmSearchBoxClearBlock();
                 // Snapshot the currently focused search box control so we can keep focus in it across BrowseObject
                 HWND hCurFocus = ::GetFocus();
                 HWND hRoot = (hTab && ::IsWindow(hTab)) ? ::GetAncestor(hTab, GA_ROOT) : nullptr;
@@ -6476,11 +6877,11 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
             ::CoTaskMemFree(pidlRoot);
             if (FAILED(hrNav)) {
                 if (tabCtx) {
-                    tabCtx->navigating.store(false, std::memory_order_release);
+                    tabCtx->SetNavigating(false);
                     tabCtx->expectPostNavEmptyFilter.store(false, std::memory_order_release);
-                    tabCtx->blockNextSearchBoxClear.store(false, std::memory_order_release);
+                    tabCtx->DisarmSearchBoxClearBlock();
                     tabCtx->savedSearchFocusHwnd.store(nullptr, std::memory_order_release);
-                    tabCtx->queryInFlight.store(false, std::memory_order_release);
+                    tabCtx->SetQueryInFlight(false);
                 }
                 WarnOnce(g_warnedNavFailed, L"[NAV] BrowseObject failed (Q#%llu, hr=0x%08X)",
                          static_cast<unsigned long long>(qid), hrNav);
@@ -6497,7 +6898,7 @@ HRESULT THISCALL Hook_SearchOnTextFilter(void* pThis) {
             return S_OK;
         } else {
             if (tabCtx) {
-                tabCtx->queryInFlight.store(false, std::memory_order_release);
+                tabCtx->SetQueryInFlight(false);
             }
             WarnOnce(g_warnedNavFailed, L"[NAV] SHParseDisplayName failed on virtual folder CLSID");
             Log(L"[NAV] SHParseDisplayName failed on virtual folder CLSID");
@@ -6589,8 +6990,9 @@ static void NotifyShChangeRegistrationState(bool active) {
 }
 
 // ============================================================================
-// FileExplorerExtensions.dll & ExplorerFrame.dll SearchBox Hooks (Option A)
-// Prevents Explorer from clearing FileExplorerSearchBox text on BrowseObject
+// FileExplorerExtensions.dll & ExplorerFrame.dll SearchBox Hooks
+// Prevents Explorer from clearing search box text on BrowseObject and refills
+// the search box when returning via Back navigation.
 // ============================================================================
 
 using PFN_SearchBoxIsSearchLocation = bool(THISCALL*)(void* pThis);
@@ -6602,11 +7004,44 @@ static PFN_SearchBoxSetText pOriginalSearchBoxSetText = nullptr;
 using PFN_CSearchBoxSetSearchText = HRESULT(THISCALL*)(void* pThis, PCWSTR pszText, DWORD flags);
 static PFN_CSearchBoxSetSearchText pOriginalCSearchBoxSetSearchText = nullptr;
 
-using PFN_WindowsGetStringRawBuffer = PCWSTR(WINAPI*)(void* hstring, UINT32* length);
-static PFN_WindowsGetStringRawBuffer g_pfnWindowsGetStringRawBuffer = nullptr;
+using PFN_LoadLibraryExW = HMODULE(WINAPI*)(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags);
+static PFN_LoadLibraryExW pOriginalLoadLibraryExW = nullptr;
 
-static std::atomic<bool> g_feeHooksAttempted{false};
-static std::atomic<bool> g_efHooksAttempted{false};
+using PFN_WindowsGetStringRawBuffer = PCWSTR(WINAPI*)(void* hstring, UINT32* length);
+using PFN_WindowsCreateString = HRESULT(WINAPI*)(LPCWSTR sourceString, UINT32 length, void** string);
+using PFN_WindowsDeleteString = HRESULT(WINAPI*)(void* string);
+static PFN_WindowsGetStringRawBuffer g_pfnWindowsGetStringRawBuffer = nullptr;
+static PFN_WindowsCreateString g_pfnWindowsCreateString = nullptr;
+static PFN_WindowsDeleteString g_pfnWindowsDeleteString = nullptr;
+
+static std::mutex g_lateHookMutex;
+static std::atomic<HMODULE> g_hookedFeeModule{nullptr};
+static std::atomic<HMODULE> g_hookedEfModule{nullptr};
+
+static void EnsureWinRtStringApisLoaded() {
+    if (g_pfnWindowsGetStringRawBuffer && g_pfnWindowsCreateString && g_pfnWindowsDeleteString) {
+        return;
+    }
+    HMODULE hStrMod = ::GetModuleHandleW(L"api-ms-win-core-winrt-string-l1-1-0.dll");
+    if (!hStrMod) {
+        hStrMod = ::GetModuleHandleW(L"combase.dll");
+    }
+    if (!hStrMod) {
+        return;
+    }
+    if (!g_pfnWindowsGetStringRawBuffer) {
+        g_pfnWindowsGetStringRawBuffer = reinterpret_cast<PFN_WindowsGetStringRawBuffer>(
+            ::GetProcAddress(hStrMod, "WindowsGetStringRawBuffer"));
+    }
+    if (!g_pfnWindowsCreateString) {
+        g_pfnWindowsCreateString =
+            reinterpret_cast<PFN_WindowsCreateString>(::GetProcAddress(hStrMod, "WindowsCreateString"));
+    }
+    if (!g_pfnWindowsDeleteString) {
+        g_pfnWindowsDeleteString =
+            reinterpret_cast<PFN_WindowsDeleteString>(::GetProcAddress(hStrMod, "WindowsDeleteString"));
+    }
+}
 
 static bool IsWinRtHstringEmpty(void* pHstring) {
     if (!pHstring) {
@@ -6616,16 +7051,7 @@ static bool IsWinRtHstringEmpty(void* pHstring) {
     if (!hstr) {
         return true;
     }
-    if (!g_pfnWindowsGetStringRawBuffer) {
-        HMODULE hStrMod = ::GetModuleHandleW(L"api-ms-win-core-winrt-string-l1-1-0.dll");
-        if (!hStrMod) {
-            hStrMod = ::GetModuleHandleW(L"combase.dll");
-        }
-        if (hStrMod) {
-            g_pfnWindowsGetStringRawBuffer = reinterpret_cast<PFN_WindowsGetStringRawBuffer>(
-                ::GetProcAddress(hStrMod, "WindowsGetStringRawBuffer"));
-        }
-    }
+    EnsureWinRtStringApisLoaded();
     if (g_pfnWindowsGetStringRawBuffer) {
         UINT32 len = 0;
         const PCWSTR buf = g_pfnWindowsGetStringRawBuffer(hstr, &len);
@@ -6634,20 +7060,55 @@ static bool IsWinRtHstringEmpty(void* pHstring) {
     return false;
 }
 
+static bool ApplyWinRtSearchBoxText(void* pSearchBoxVm, const std::wstring& text) {
+    if (!pSearchBoxVm || !pOriginalSearchBoxSetText || text.empty()) {
+        return false;
+    }
+    EnsureWinRtStringApisLoaded();
+    if (!g_pfnWindowsCreateString || !g_pfnWindowsDeleteString) {
+        return false;
+    }
+    void* hstr = nullptr;
+    if (FAILED(g_pfnWindowsCreateString(text.c_str(), static_cast<UINT32>(text.size()), &hstr)) || !hstr) {
+        return false;
+    }
+    pOriginalSearchBoxSetText(pSearchBoxVm, &hstr);
+    g_pfnWindowsDeleteString(hstr);
+    return true;
+}
+
 static bool THISCALL Hook_SearchBoxIsSearchLocation(void* pThis) {
-    if (!g_unloading.load(std::memory_order_acquire) &&
-        TabContextManager::Instance().IsUiThreadSearching(::GetCurrentThreadId())) {
-        return true;
+    if (!g_unloading.load(std::memory_order_acquire)) {
+        const DWORD tid = ::GetCurrentThreadId();
+        std::wstring restoreQuery;
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxRestoreText(tid, restoreQuery)) {
+            if (ApplyWinRtSearchBoxText(pThis, restoreQuery)) {
+                Log(L"[UI] Restored FileExplorerExtensions SearchText('%ls') after Back navigation (TID=%lu)",
+                    restoreQuery.c_str(), tid);
+            }
+        }
+        if (TabContextManager::Instance().IsUiThreadSearching(tid)) {
+            return true;
+        }
     }
     return pOriginalSearchBoxIsSearchLocation ? pOriginalSearchBoxIsSearchLocation(pThis) : false;
 }
 
 static void THISCALL Hook_SearchBoxSetText(void* pThis, void* pHstring) {
-    if (!g_unloading.load(std::memory_order_acquire) && IsWinRtHstringEmpty(pHstring) &&
-        TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(::GetCurrentThreadId())) {
-        Log(L"[UI] Blocked programmatic FileExplorerExtensions SearchText('') during navigation (TID=%lu)",
-            ::GetCurrentThreadId());
-        return;
+    if (!g_unloading.load(std::memory_order_acquire) && IsWinRtHstringEmpty(pHstring)) {
+        const DWORD tid = ::GetCurrentThreadId();
+        std::wstring restoreQuery;
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxRestoreText(tid, restoreQuery)) {
+            if (ApplyWinRtSearchBoxText(pThis, restoreQuery)) {
+                Log(L"[UI] Refilled FileExplorerExtensions SearchText('%ls') on Back navigation (TID=%lu)",
+                    restoreQuery.c_str(), tid);
+                return;
+            }
+        }
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid)) {
+            Log(L"[UI] Blocked programmatic FileExplorerExtensions SearchText('') during navigation (TID=%lu)", tid);
+            return;
+        }
     }
     if (pOriginalSearchBoxSetText) {
         pOriginalSearchBoxSetText(pThis, pHstring);
@@ -6655,24 +7116,42 @@ static void THISCALL Hook_SearchBoxSetText(void* pThis, void* pHstring) {
 }
 
 static HRESULT THISCALL Hook_CSearchBoxSetSearchText(void* pThis, PCWSTR pszText, DWORD flags) {
-    if (!g_unloading.load(std::memory_order_acquire) && (!pszText || pszText[0] == L'\0') &&
-        TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(::GetCurrentThreadId())) {
-        Log(L"[UI] Blocked programmatic CSearchBox::SetSearchText('') during navigation (TID=%lu)",
-            ::GetCurrentThreadId());
-        return S_OK;
+    if (!g_unloading.load(std::memory_order_acquire) && (!pszText || pszText[0] == L'\0')) {
+        const DWORD tid = ::GetCurrentThreadId();
+        std::wstring restoreQuery;
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxRestoreText(tid, restoreQuery)) {
+            Log(L"[UI] Refilled CSearchBox::SetSearchText('%ls') on Back navigation (TID=%lu)", restoreQuery.c_str(),
+                tid);
+            return pOriginalCSearchBoxSetSearchText
+                       ? pOriginalCSearchBoxSetSearchText(pThis, restoreQuery.c_str(), flags)
+                       : S_OK;
+        }
+        if (TabContextManager::Instance().ConsumeUiThreadSearchBoxClearBlock(tid)) {
+            Log(L"[UI] Blocked programmatic CSearchBox::SetSearchText('') during navigation (TID=%lu)", tid);
+            return S_OK;
+        }
     }
     return pOriginalCSearchBoxSetSearchText ? pOriginalCSearchBoxSetSearchText(pThis, pszText, flags) : S_OK;
 }
 
-static void TryHookFileExplorerExtensions(bool applyNow) {
-    if (g_feeHooksAttempted.load(std::memory_order_acquire) || g_unloading.load(std::memory_order_acquire)) {
+static void TryHookFileExplorerExtensions(HMODULE hMod, bool applyNow) {
+    if (g_unloading.load(std::memory_order_acquire)) {
         return;
     }
-    HMODULE hFee = ::GetModuleHandleW(L"FileExplorerExtensions.dll");
-    if (!hFee) {
+    if (!hMod) {
+        if (g_hookedFeeModule.load(std::memory_order_acquire) != nullptr) {
+            return;
+        }
+        hMod = ::GetModuleHandleW(L"FileExplorerExtensions.dll");
+        if (!hMod) {
+            return;
+        }
+    }
+    if (g_hookedFeeModule.load(std::memory_order_acquire) == hMod) {
         return;
     }
-    if (g_feeHooksAttempted.exchange(true, std::memory_order_acq_rel)) {
+    std::lock_guard<std::mutex> lock(g_lateHookMutex);
+    if (g_unloading.load(std::memory_order_acquire) || g_hookedFeeModule.load(std::memory_order_acquire) == hMod) {
         return;
     }
     WindhawkUtils::SYMBOL_HOOK fileExplorerExtensionsDllHooks[] = {
@@ -6695,21 +7174,34 @@ static void TryHookFileExplorerExtensions(bool applyNow) {
             true,
         },
     };
-    WindhawkUtils::HookSymbols(hFee, fileExplorerExtensionsDllHooks, ARRAYSIZE(fileExplorerExtensionsDllHooks));
+    WindhawkUtils::HookSymbols(hMod, fileExplorerExtensionsDllHooks, ARRAYSIZE(fileExplorerExtensionsDllHooks));
     if (applyNow) {
         Wh_ApplyHookOperations();
     }
+    g_hookedFeeModule.store(hMod, std::memory_order_release);
     Log(L"[INIT] FileExplorerExtensions hooks (IsSearchLocation=%d, SearchText=%d, lazy=%d)",
         pOriginalSearchBoxIsSearchLocation != nullptr ? 1 : 0, pOriginalSearchBoxSetText != nullptr ? 1 : 0,
         applyNow ? 1 : 0);
 }
 
-static void TryHookExplorerFrameSearchBox() {
-    if (g_efHooksAttempted.exchange(true, std::memory_order_acq_rel)) {
+static void TryHookExplorerFrameSearchBox(HMODULE hMod, bool applyNow) {
+    if (g_unloading.load(std::memory_order_acquire)) {
         return;
     }
-    HMODULE hEf = ::GetModuleHandleW(L"ExplorerFrame.dll");
-    if (!hEf) {
+    if (!hMod) {
+        if (g_hookedEfModule.load(std::memory_order_acquire) != nullptr) {
+            return;
+        }
+        hMod = ::GetModuleHandleW(L"ExplorerFrame.dll");
+        if (!hMod) {
+            return;
+        }
+    }
+    if (g_hookedEfModule.load(std::memory_order_acquire) == hMod) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_lateHookMutex);
+    if (g_unloading.load(std::memory_order_acquire) || g_hookedEfModule.load(std::memory_order_acquire) == hMod) {
         return;
     }
     WindhawkUtils::SYMBOL_HOOK explorerFrameDllHooks[] = {
@@ -6723,9 +7215,45 @@ static void TryHookExplorerFrameSearchBox() {
             true,
         },
     };
-    WindhawkUtils::HookSymbols(hEf, explorerFrameDllHooks, ARRAYSIZE(explorerFrameDllHooks));
-    Log(L"[INIT] ExplorerFrame hooks (CSearchBox::SetSearchText=%d)",
-        pOriginalCSearchBoxSetSearchText != nullptr ? 1 : 0);
+    WindhawkUtils::HookSymbols(hMod, explorerFrameDllHooks, ARRAYSIZE(explorerFrameDllHooks));
+    if (applyNow) {
+        Wh_ApplyHookOperations();
+    }
+    g_hookedEfModule.store(hMod, std::memory_order_release);
+    Log(L"[INIT] ExplorerFrame hooks (CSearchBox::SetSearchText=%d, lazy=%d)",
+        pOriginalCSearchBoxSetSearchText != nullptr ? 1 : 0, applyNow ? 1 : 0);
+}
+
+static HMODULE WINAPI Hook_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dwFlags) {
+    HMODULE hMod = pOriginalLoadLibraryExW ? pOriginalLoadLibraryExW(lpLibFileName, hFile, dwFlags) : nullptr;
+    if (!hMod || !lpLibFileName || g_unloading.load(std::memory_order_acquire)) {
+        return hMod;
+    }
+    constexpr DWORD kDatafileFlags =
+        LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE;
+    if ((dwFlags & kDatafileFlags) != 0) {
+        return hMod;
+    }
+    thread_local bool s_inLoadLibHook = false;
+    if (s_inLoadLibHook) {
+        return hMod;
+    }
+    const wchar_t* fileName = lpLibFileName;
+    for (const wchar_t* p = lpLibFileName; *p != L'\0'; ++p) {
+        if (*p == L'\\' || *p == L'/') {
+            fileName = p + 1;
+        }
+    }
+    if (_wcsicmp(fileName, L"FileExplorerExtensions.dll") == 0) {
+        s_inLoadLibHook = true;
+        TryHookFileExplorerExtensions(hMod, true);
+        s_inLoadLibHook = false;
+    } else if (_wcsicmp(fileName, L"ExplorerFrame.dll") == 0) {
+        s_inLoadLibHook = true;
+        TryHookExplorerFrameSearchBox(hMod, true);
+        s_inLoadLibHook = false;
+    }
+    return hMod;
 }
 
 static void ProcessPendingLateReplyRefresh() {
@@ -7148,8 +7676,14 @@ BOOL Wh_ModInit() {
     }
 
     Wh_Log(L"[INIT] HookSymbols registered on shell32.dll (result=1)");
-    TryHookFileExplorerExtensions(false);
-    TryHookExplorerFrameSearchBox();
+    if (HMODULE hKernelBase = ::GetModuleHandleW(L"kernelbase.dll")) {
+        if (auto pLoadLibExW = reinterpret_cast<void*>(::GetProcAddress(hKernelBase, "LoadLibraryExW"))) {
+            Wh_SetFunctionHook(pLoadLibExW, reinterpret_cast<void*>(Hook_LoadLibraryExW),
+                               reinterpret_cast<void**>(&pOriginalLoadLibraryExW));
+        }
+    }
+    TryHookFileExplorerExtensions(nullptr, false);
+    TryHookExplorerFrameSearchBox(nullptr, false);
     LogEnvironmentDiagnostics(L"Startup");
 
     Wh_Log(L"[INIT] Everything in File Explorer initialized successfully");
@@ -7214,18 +7748,24 @@ void Wh_ModBeforeUninit() {
             HRESULT hrNav = E_FAIL;
             if (spBrowser) {
                 std::wstring baseFolderPath;
+                PIDLIST_ABSOLUTE pidlBase = nullptr;
                 auto tabIdentity = folder->GetTabIdentity();
                 auto tabCtx = TabContextManager::Instance().Find(tabIdentity.Get(), hTab);
                 if (tabCtx) {
                     std::wstring dummyDisplay;
                     tabCtx->SnapshotSearchContext(baseFolderPath, dummyDisplay);
+                    pidlBase = tabCtx->CloneBaseFolderPidl();
                 }
-                if (!baseFolderPath.empty()) {
-                    PIDLIST_ABSOLUTE pidlBase = nullptr;
-                    if (SUCCEEDED(::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlBase, 0, nullptr)) &&
-                        pidlBase) {
-                        hrNav = spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
-                        ::CoTaskMemFree(pidlBase);
+                if (pidlBase) {
+                    hrNav = spBrowser->BrowseObject(pidlBase, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                    ::CoTaskMemFree(pidlBase);
+                }
+                if (FAILED(hrNav) && !baseFolderPath.empty()) {
+                    PIDLIST_ABSOLUTE pidlParsed = nullptr;
+                    if (SUCCEEDED(::SHParseDisplayName(baseFolderPath.c_str(), nullptr, &pidlParsed, 0, nullptr)) &&
+                        pidlParsed) {
+                        hrNav = spBrowser->BrowseObject(pidlParsed, SBSP_SAMEBROWSER | SBSP_ABSOLUTE);
+                        ::CoTaskMemFree(pidlParsed);
                     }
                 }
                 if (FAILED(hrNav)) {
@@ -7306,6 +7846,7 @@ void Wh_ModUninit() {
             g_liveFactoryCount.load(std::memory_order_relaxed));
     }
     DirectoryInternTable::Instance().Clear();
+    ReleaseCachedAqsParser();
 
     // 4. Stop IPC thread after all enumerations have exited
     if (g_dwIpcThreadId) {
