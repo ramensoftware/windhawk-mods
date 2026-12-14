@@ -2,7 +2,7 @@
 // @id              tray-order-lock
 // @name            Tray Order Lock
 // @description     Preserves Windows 11 notification-area icon ordering while allowing configurable manual reordering.
-// @version         0.3.1
+// @version         0.4.0
 // @author          Yusseter
 // @github          https://github.com/Yusseter
 // @homepage        https://github.com/Yusseter/tray-order-lock
@@ -16,44 +16,38 @@
 /*
 # Tray Order Lock
 
-Controls Windows 11 notification-area icon ordering.
+Keeps the order of the icons in the Windows 11 notification area overflow,
+the icons shown under the **Show hidden icons** arrow.
 
-Features:
+## Modes
 
-- Lock all reordering:
-  blocks tray move requests.
-- Preserve order, allow manual changes:
-  allows Windows to perform manual tray moves and learns the resulting
-  canonical logical order.
-- Canonical logical order is persisted in Windhawk local storage and survives
-  complete Explorer process restarts.
-- Live NotificationAreaIcon2 objects are mapped to the 64-bit
-  NotifyIconSettings/UIOrderList identity used by Windows.
-- Manual moves use the live ABI-to-Windows-identity mapping whenever available.
-- A conservative UIOrderList before/after comparison remains as a fallback for
-  icons which were constructed before the live mapping hook was installed.
+- **Lock all reordering** blocks every icon move, including your own drags.
+  Icons that an app or Windows recreates in another place are not moved back.
+- **Preserve order, allow manual changes** lets you rearrange the icons and
+  remembers the result. When an app, Windows or Explorer recreates a known icon
+  in another place, the mod moves it back. An icon keeps its place when an app
+  update or relaunch changes its identity, as long as the old and new icon can
+  be matched without doubt.
 
-Logical identity currently uses:
+## Getting started with Preserve mode
 
-- IconGuid when available.
-- Otherwise, version-normalized executable path plus UID.
+1. Select **Preserve order, allow manual changes** and restart Explorer. Icons
+   that existed before the mod was loaded are not tracked until then.
+2. Drag one icon in the overflow area. The mod learns the order from it.
+3. Restart Explorer once more. Restores are active from then on.
 
-Ambiguous or unsupported logical identities are not learned automatically.
+Each Windows user has their own learned order. **New icon placement** decides
+whether new icons stay where Windows puts them or move to the end.
 
-When an application update or relaunch gives the same icon a new identity
-(a new package version, IconGuid or UID), the icon keeps its learned position
-if the old and new identities can be matched without ambiguity.
+The mod moves icons through Windows' own move function and never edits the
+tray order in the registry directly.
 
-In Preserve order mode, returning known icons are restored automatically when
-their live canonical relation is violated. Restoration uses Windows' own
-NotificationAreaIconManager2::MoveIcon path and never writes UIOrderList
-directly. New icons can either keep Windows' default position or be placed at
-the end of the overflow area. Ambiguous icons are left untouched.
+## Diagnostic logs
 
-The **Write diagnostic log files** setting is off by default. When enabled,
-logs are written to `%LOCALAPPDATA%\TrayOrderLock\Logs`. They contain tray
-executable paths and tooltips, stay on the local computer and are pruned to
-64 MB.
+**Write diagnostic log files** writes detailed tray events to the `Logs`
+folder in the mod's Windhawk storage folder. The files contain the executable
+paths and tooltips of tray icons and are pruned to 64 MB. Windhawk removes them
+together with the mod.
 */
 // ==/WindhawkModReadme==
 
@@ -61,24 +55,27 @@ executable paths and tooltips, stay on the local computer and are pruned to
 /*
 - orderingBehavior: lockAll
   $name: Ordering behavior
+  $description: Lock blocks all icon moves. Preserve lets you rearrange the icons and moves known icons back when apps or Windows recreate them; it starts restoring after an Explorer restart and one manual move.
   $options:
     - lockAll: Lock all reordering
     - preserveManual: Preserve order, allow manual changes
 
 - newIconBehavior: windowsDefault
   $name: New icon placement
+  $description: Used only in Preserve mode.
   $options:
     - windowsDefault: Use Windows default position
     - placeAtEnd: Place new icons at the end
 
 - fileLogging: false
   $name: Write diagnostic log files
-  $description: Writes detailed tray events to %LOCALAPPDATA%\TrayOrderLock\Logs for troubleshooting. The files contain tray executable paths and tooltips.
+  $description: Writes detailed tray events to the Logs folder in the mod's storage folder for troubleshooting. The files contain tray executable paths and tooltips.
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <objbase.h>
+#include <sddl.h>
 #include <unknwn.h>
 #include <windhawk_utils.h>
 
@@ -96,7 +93,7 @@ executable paths and tooltips, stay on the local computer and are pruned to
 
 namespace {
 
-constexpr wchar_t kPersistentDevelopmentLogBuild[] = L"0.3.1";
+constexpr wchar_t kPersistentDevelopmentLogBuild[] = L"0.4.0";
 
 std::mutex g_persistentDevelopmentLogMutex;
 HANDLE g_persistentDevelopmentLogFile = INVALID_HANDLE_VALUE;
@@ -109,6 +106,15 @@ bool EnsurePersistentDevelopmentLogDirectory(const std::wstring& path) {
 
     if (attributes != INVALID_FILE_ATTRIBUTES) {
         return (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    }
+
+    // The mod storage folder may not exist yet, so missing parents are created
+    // too.
+    const std::size_t parent = path.find_last_of(L'\\');
+
+    if (parent != std::wstring::npos && parent > 2 &&
+        !EnsurePersistentDevelopmentLogDirectory(path.substr(0, parent))) {
+        return false;
     }
 
     if (CreateDirectoryW(path.c_str(), nullptr)) {
@@ -171,17 +177,17 @@ void InitializePersistentDevelopmentLogLocked() {
 
     g_persistentDevelopmentLogInitialized = true;
 
-    wchar_t localAppData[32768]{};
+    // Windhawk removes the mod storage folder together with the mod.
+    std::vector<wchar_t> storagePath(32768);
 
-    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData,
-                                                 ARRAYSIZE(localAppData));
+    const std::size_t length =
+        Wh_GetModStoragePath(storagePath.data(), storagePath.size());
 
-    if (!length || length >= ARRAYSIZE(localAppData)) {
+    if (!length) {
         return;
     }
 
-    std::wstring rootDirectory(localAppData, length);
-    rootDirectory += L"\\TrayOrderLock";
+    const std::wstring rootDirectory(storagePath.data(), length);
 
     if (!EnsurePersistentDevelopmentLogDirectory(rootDirectory)) {
         return;
@@ -250,10 +256,26 @@ void InitializePersistentDevelopmentLogLocked() {
 
 void AppendPersistentDevelopmentLog(int sourceLine,
                                     const char* sourceFunction,
-                                    const wchar_t* message) {
-    if (!g_fileLoggingEnabled.load(std::memory_order_acquire)) {
-        return;
+                                    const wchar_t* format,
+                                    ...) {
+    va_list args;
+    va_start(args, format);
+
+    va_list sizeArgs;
+    va_copy(sizeArgs, args);
+
+    const int messageLength = _vscwprintf(format, sizeArgs);
+
+    va_end(sizeArgs);
+
+    std::wstring message(messageLength > 0 ? messageLength : 0, L'\0');
+
+    if (messageLength > 0) {
+        _vsnwprintf_s(message.data(), message.size() + 1, _TRUNCATE, format,
+                      args);
     }
+
+    va_end(args);
 
     SYSTEMTIME now{};
     GetLocalTime(&now);
@@ -281,24 +303,6 @@ void AppendPersistentDevelopmentLog(int sourceLine,
     WritePersistentDevelopmentLogRawLocked(output);
 }
 
-void PersistentWhLog(int sourceLine,
-                     const char* sourceFunction,
-                     const wchar_t* format,
-                     ...) {
-    wchar_t message[32768]{};
-
-    va_list args;
-    va_start(args, format);
-
-    _vsnwprintf_s(message, ARRAYSIZE(message), _TRUNCATE, format, args);
-
-    va_end(args);
-
-    AppendPersistentDevelopmentLog(sourceLine, sourceFunction, message);
-
-    Wh_Log(L"[source=%d:%S] %s", sourceLine, sourceFunction, message);
-}
-
 void ClosePersistentDevelopmentLog() {
     std::lock_guard<std::mutex> lock(g_persistentDevelopmentLogMutex);
 
@@ -322,9 +326,15 @@ void LoadFileLoggingSetting() {
     }
 }
 
-#define TOR_LOG(message, ...)                                            \
-    do {                                                                 \
-        PersistentWhLog(__LINE__, __FUNCTION__, message, ##__VA_ARGS__); \
+// Messages are formatted only for an enabled log, so disabled logging costs
+// two flag checks.
+#define TOR_LOG(message, ...)                                       \
+    do {                                                            \
+        Wh_Log(message, ##__VA_ARGS__);                             \
+        if (g_fileLoggingEnabled.load(std::memory_order_acquire)) { \
+            AppendPersistentDevelopmentLog(__LINE__, __FUNCTION__,  \
+                                           message, ##__VA_ARGS__); \
+        }                                                           \
     } while (0)
 
 constexpr wchar_t kNotifyIconSettingsPath[] =
@@ -332,14 +342,22 @@ constexpr wchar_t kNotifyIconSettingsPath[] =
 
 constexpr wchar_t kUIOrderListValueName[] = L"UIOrderList";
 
-constexpr wchar_t kCanonicalOrderValueName[] = L"CanonicalOrderV200";
+// Value names get the current user's prefix from StorageName().
+constexpr wchar_t kCanonicalOrderValueName[] = L"CanonicalOrderV300";
 
 constexpr wchar_t kLiveBaselineTrustedValueName[] =
     L"CanonicalLiveBaselineTrustedV1";
 
 constexpr wchar_t kLiveBaselineSizeValueName[] = L"CanonicalLiveBaselineSizeV1";
 
-constexpr wchar_t kCanonicalStorageHeader[] = L"TRAY_ORDER_LOCK_V200";
+constexpr wchar_t kCanonicalStorageHeader[] = L"TRAY_ORDER_LOCK_V300";
+
+// Versions before 0.4.0 kept one machine-wide order with line-break separators.
+constexpr wchar_t kLegacyCanonicalOrderValueName[] = L"CanonicalOrderV200";
+
+constexpr wchar_t kLegacyCanonicalStorageHeader[] = L"TRAY_ORDER_LOCK_V200";
+
+constexpr wchar_t kLegacyStorageClaimedValueName[] = L"LegacyStorageClaimedV1";
 
 constexpr std::size_t kMaximumStoredOrderChars = 262144;
 
@@ -413,9 +431,9 @@ struct LiveOverflowSnapshot {
 };
 
 using NotificationAreaIcon2_Constructor_t =
-    void(__cdecl*)(void* pThis,
-                   void* identityRvalueReference,
-                   void* settingsPairReference);
+    void*(__cdecl*)(void* pThis,
+                    void* identityRvalueReference,
+                    void* settingsPairReference);
 
 using NotificationAreaIcon_QueryInterface_t = int(
     __cdecl*)(void* iconImplementation, const GUID& interfaceId, void** result);
@@ -447,8 +465,7 @@ using TaskbarModel_MoveNotificationAreaIcon_t =
 
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 
-NotificationAreaIcon2_Constructor_t NotificationAreaIcon2_Constructor_Target =
-    nullptr;
+bool g_taskbarSymbolsRequested = false;
 
 NotificationAreaIcon2_Constructor_t NotificationAreaIcon2_Constructor_Original =
     nullptr;
@@ -992,6 +1009,30 @@ std::wstring NormalizeContinuityTooltip(std::wstring value) {
     return ToLower(value.substr(first, last - first));
 }
 
+// Windhawk storage is shared by every user of the PC, but each user has their own
+// tray order, so value names start with the user's SID.
+std::wstring g_storagePrefix;
+
+std::wstring StorageName(const std::wstring& name) {
+    return g_storagePrefix + name;
+}
+
+// Keys contain paths, which can hold characters that portable Windhawk does not
+// accept in value names.
+std::wstring HashedStorageName(const wchar_t* kind, const std::wstring& key) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    for (wchar_t character : key) {
+        hash ^= static_cast<std::uint16_t>(character);
+        hash *= 1099511628211ULL;
+    }
+    constexpr wchar_t hex[] = L"0123456789abcdef";
+    std::wstring name = std::wstring(kind) + L".";
+    for (int shift = 60; shift >= 0; shift -= 4) {
+        name += hex[(hash >> shift) & 15];
+    }
+    return StorageName(name);
+}
+
 // Keep package identity evidence when Windows prunes its old tray registry entry.
 std::mutex g_packageHistoryMutex;
 std::vector<std::pair<std::wstring, std::wstring>> g_packageHistory;
@@ -1002,11 +1043,11 @@ void RememberPackageIdentity(const std::wstring& key,
                              const std::vector<BYTE>& snapshot) {
     if ((key.compare(0, 5, L"guid:") != 0 && key.compare(0, 4, L"uid:") != 0) ||
         key.size() > 2048 ||
-        path.find_first_of(L"\r\n") != std::wstring::npos ||
+        path.find_first_of(L"\t\r\n") != std::wstring::npos ||
         path.size() > 32768 || snapshot.empty() || snapshot.size() > 32768) {
         return;
     }
-    std::wstring value = L"TOR_PACKAGE_V1\n" + path + L"\n";
+    std::wstring value = L"TOR_PACKAGE_V2\t" + key + L"\t" + path + L"\t";
     constexpr wchar_t hex[] = L"0123456789abcdef";
     for (BYTE byte : snapshot) {
         value += hex[byte >> 4];
@@ -1019,7 +1060,7 @@ void RememberPackageIdentity(const std::wstring& key,
     if (found != g_packageHistory.end() && found->second == value) {
         return;
     }
-    if (Wh_SetStringValue((L"PackageIdentityV1." + key).c_str(),
+    if (Wh_SetStringValue(HashedStorageName(L"PackageIdentityV2", key).c_str(),
                           value.c_str())) {
         if (found != g_packageHistory.end()) {
             found->second = std::move(value);
@@ -1049,17 +1090,18 @@ bool LoadPackageIdentity(const std::wstring& key,
             value = found->second;
         } else {
             std::vector<wchar_t> buffer(kPackageHistoryChars);
-            const auto length =
-                Wh_GetStringValue((L"PackageIdentityV1." + key).c_str(),
-                                  buffer.data(), buffer.size());
+            const auto length = Wh_GetStringValue(
+                HashedStorageName(L"PackageIdentityV2", key).c_str(),
+                buffer.data(), buffer.size());
             if (length == 0 || length >= buffer.size()) {
                 return false;
             }
             value.assign(buffer.data(), length);
         }
     }
-    const std::wstring header = L"TOR_PACKAGE_V1\n";
-    const auto separator = value.find(L'\n', header.size());
+    // The stored key guards against a hash collision in the value name.
+    const std::wstring header = L"TOR_PACKAGE_V2\t" + key + L"\t";
+    const auto separator = value.find(L'\t', header.size());
     if (value.compare(0, header.size(), header) != 0 ||
         separator == std::wstring::npos || separator - header.size() > 32768) {
         return false;
@@ -1253,8 +1295,9 @@ std::wstring LoadVolatileUidRecord(const std::wstring& path) {
         return found->second;
     }
     std::vector<wchar_t> buffer(kPackageHistoryChars);
-    const auto length = Wh_GetStringValue((L"VolatileUidV1." + path).c_str(),
-                                          buffer.data(), buffer.size());
+    const auto length =
+        Wh_GetStringValue(HashedStorageName(L"VolatileUidV2", path).c_str(),
+                          buffer.data(), buffer.size());
     return length == 0 || length >= buffer.size()
                ? L""
                : std::wstring(buffer.data(), length);
@@ -1270,9 +1313,10 @@ void RememberVolatileUidKey(std::uint64_t identity, const std::wstring& key) {
         return;
     }
     std::wstring value =
-        L"TOR_VOLATILE_UID_V1\n" + key + L"\n" + HexBytes(snapshot);
+        L"TOR_VOLATILE_UID_V2\t" + key + L"\t" + HexBytes(snapshot);
     if (LoadVolatileUidRecord(path) == value ||
-        !Wh_SetStringValue((L"VolatileUidV1." + path).c_str(), value.c_str())) {
+        !Wh_SetStringValue(HashedStorageName(L"VolatileUidV2", path).c_str(),
+                           value.c_str())) {
         return;
     }
     std::lock_guard<std::mutex> lock(g_volatileUidMutex);
@@ -1302,9 +1346,10 @@ bool FindVolatileUidPredecessor(std::uint64_t identity,
                           &snapshot)) {
         return false;
     }
-    const std::wstring header = L"TOR_VOLATILE_UID_V1\n";
+    // The stored key's path guards against a hash collision in the value name.
+    const std::wstring header = L"TOR_VOLATILE_UID_V2\t";
     const auto value = LoadVolatileUidRecord(path);
-    const auto separator = value.find(L'\n', header.size());
+    const auto separator = value.find(L'\t', header.size());
     if (value.compare(0, header.size(), header) != 0 ||
         separator == std::wstring::npos) {
         return false;
@@ -1644,7 +1689,7 @@ bool IsSolePackageIconForVersion(std::uint64_t identity,
                       &settingsKey) != ERROR_SUCCESS) {
         return false;
     }
-    const std::wstring self = MakeTrayEntrySubkey(identity);
+    const std::wstring self = std::to_wstring(identity);
     unsigned int siblings = 0;
     bool selfFound = false;
     for (DWORD index = 0;; ++index) {
@@ -1661,7 +1706,10 @@ bool IsSolePackageIconForVersion(std::uint64_t identity,
         }
         std::vector<unsigned int> version;
         const auto path = BuildWindowsAppsGuidContinuityPath(
-            QueryStringValue(name, L"ExecutablePath"), &version);
+            QueryStringValue(
+                std::wstring(kNotifyIconSettingsPath) + L"\\" + name,
+                L"ExecutablePath"),
+            &version);
         const auto candidateMarker = path.find(L"\\windowsapps\\");
         if (candidateMarker == std::wstring::npos ||
             version != metadata.packageVersion ||
@@ -2304,14 +2352,13 @@ bool ContainsCanonicalKeyLocked(const std::wstring& key) {
 }
 
 std::wstring SerializeCanonicalOrderLocked() {
+    // Portable Windhawk storage cannot hold line breaks; keys never contain tabs.
     std::wstring serialized = kCanonicalStorageHeader;
 
-    serialized += L'\n';
-
     for (const std::wstring& key : g_canonicalOrder) {
-        serialized += key;
+        serialized += L'\t';
 
-        serialized += L'\n';
+        serialized += key;
     }
 
     return serialized;
@@ -2354,8 +2401,8 @@ bool PersistCanonicalOrderLocked() {
     const std::uint64_t fingerprint =
         DiagnosticCanonicalFingerprint(g_canonicalOrder);
 
-    const BOOL succeeded =
-        Wh_SetStringValue(kCanonicalOrderValueName, serialized.c_str());
+    const BOOL succeeded = Wh_SetStringValue(
+        StorageName(kCanonicalOrderValueName).c_str(), serialized.c_str());
 
     TOR_LOG(
         L"TRAY_ORDER_LOCK_CANONICAL_WRITE "
@@ -2371,57 +2418,156 @@ bool PersistCanonicalOrderLocked() {
     return succeeded != FALSE;
 }
 
-bool LoadCanonicalOrderLocked() {
+std::wstring ReadStorageString(const std::wstring& name) {
     std::vector<wchar_t> buffer(kMaximumStoredOrderChars, L'\0');
 
-    const std::size_t length = Wh_GetStringValue(kCanonicalOrderValueName,
-                                                 buffer.data(), buffer.size());
+    const std::size_t length =
+        Wh_GetStringValue(name.c_str(), buffer.data(), buffer.size());
 
-    if (length == 0) {
-        return false;
-    }
+    return length == 0 || length >= buffer.size()
+               ? L""
+               : std::wstring(buffer.data(), length);
+}
 
-    const std::wstring serialized(buffer.data(), length);
+bool ParseStoredOrder(const std::wstring& serialized,
+                      const wchar_t* header,
+                      wchar_t separator,
+                      std::vector<std::wstring>* order) {
+    const std::wstring expectedPrefix = std::wstring(header) + separator;
 
-    const std::wstring expectedPrefix =
-        std::wstring(kCanonicalStorageHeader) + L'\n';
-
-    if (serialized.size() < expectedPrefix.size() ||
-        serialized.compare(0, expectedPrefix.size(), expectedPrefix) != 0) {
+    if (serialized.compare(0, expectedPrefix.size(), expectedPrefix) != 0) {
         return false;
     }
 
     std::vector<std::wstring> loaded;
 
-    std::size_t lineStart = expectedPrefix.size();
+    std::size_t start = expectedPrefix.size();
 
-    while (lineStart < serialized.size()) {
-        const std::size_t lineEnd = serialized.find(L'\n', lineStart);
+    while (start < serialized.size()) {
+        const std::size_t found = serialized.find(separator, start);
 
         const std::size_t end =
-            lineEnd == std::wstring::npos ? serialized.size() : lineEnd;
+            found == std::wstring::npos ? serialized.size() : found;
 
-        const std::wstring key = serialized.substr(lineStart, end - lineStart);
+        const std::wstring key = serialized.substr(start, end - start);
 
         if (!key.empty() &&
             std::find(loaded.begin(), loaded.end(), key) == loaded.end()) {
             loaded.push_back(key);
         }
 
-        if (lineEnd == std::wstring::npos) {
+        if (found == std::wstring::npos) {
             break;
         }
 
-        lineStart = lineEnd + 1;
+        start = found + 1;
     }
 
     if (loaded.empty()) {
         return false;
     }
 
-    g_canonicalOrder = std::move(loaded);
+    *order = std::move(loaded);
 
     return true;
+}
+
+bool LoadCanonicalOrderLocked() {
+    return ParseStoredOrder(
+        ReadStorageString(StorageName(kCanonicalOrderValueName)),
+        kCanonicalStorageHeader, L'\t', &g_canonicalOrder);
+}
+
+// Copies the machine-wide records of earlier versions to the current user's
+// names. The first user whose Explorer starts claims them. The old values stay,
+// so an earlier version still finds its order after a downgrade.
+void MigrateLegacyStorageLocked() {
+    if (!ReadStorageString(StorageName(kCanonicalOrderValueName)).empty() ||
+        Wh_GetIntValue(kLegacyStorageClaimedValueName, 0) != 0) {
+        return;
+    }
+
+    std::vector<std::wstring> legacyOrder;
+
+    if (!ParseStoredOrder(ReadStorageString(kLegacyCanonicalOrderValueName),
+                          kLegacyCanonicalStorageHeader, L'\n', &legacyOrder)) {
+        return;
+    }
+
+    unsigned int packageRecords = 0;
+    std::vector<std::wstring> volatileUidPaths;
+
+    for (const std::wstring& key : legacyOrder) {
+        const std::wstring packageHeader = L"TOR_PACKAGE_V1\n";
+        const std::wstring package =
+            ReadStorageString(L"PackageIdentityV1." + key);
+        const auto packageSeparator = package.find(L'\n', packageHeader.size());
+
+        if (package.compare(0, packageHeader.size(), packageHeader) == 0 &&
+            packageSeparator != std::wstring::npos &&
+            Wh_SetStringValue(
+                HashedStorageName(L"PackageIdentityV2", key).c_str(),
+                (L"TOR_PACKAGE_V2\t" + key + L"\t" +
+                 package.substr(packageHeader.size(),
+                                packageSeparator - packageHeader.size()) +
+                 L"\t" + package.substr(packageSeparator + 1))
+                    .c_str())) {
+            packageRecords++;
+        }
+
+        const std::wstring path = VolatileUidPath(key);
+        const std::wstring volatileHeader = L"TOR_VOLATILE_UID_V1\n";
+        // UID keys of one executable share a single record.
+        const bool newPath =
+            !path.empty() &&
+            std::find(volatileUidPaths.begin(), volatileUidPaths.end(), path) ==
+                volatileUidPaths.end();
+        const std::wstring volatileUid =
+            newPath ? ReadStorageString(L"VolatileUidV1." + path) : L"";
+        const auto volatileSeparator =
+            volatileUid.find(L'\n', volatileHeader.size());
+
+        if (volatileUid.compare(0, volatileHeader.size(), volatileHeader) ==
+                0 &&
+            volatileSeparator != std::wstring::npos &&
+            Wh_SetStringValue(
+                HashedStorageName(L"VolatileUidV2", path).c_str(),
+                (L"TOR_VOLATILE_UID_V2\t" +
+                 volatileUid.substr(volatileHeader.size(),
+                                    volatileSeparator - volatileHeader.size()) +
+                 L"\t" + volatileUid.substr(volatileSeparator + 1))
+                    .c_str())) {
+            volatileUidPaths.push_back(path);
+        }
+    }
+
+    g_canonicalOrder = legacyOrder;
+
+    std::vector<std::wstring> stored;
+
+    const bool migrated =
+        PersistCanonicalOrderLocked() &&
+        ParseStoredOrder(
+            ReadStorageString(StorageName(kCanonicalOrderValueName)),
+            kCanonicalStorageHeader, L'\t', &stored) &&
+        stored == legacyOrder;
+
+    if (migrated) {
+        Wh_SetIntValue(StorageName(kLiveBaselineSizeValueName).c_str(),
+                       Wh_GetIntValue(kLiveBaselineSizeValueName, 0));
+        Wh_SetIntValue(StorageName(kLiveBaselineTrustedValueName).c_str(),
+                       Wh_GetIntValue(kLiveBaselineTrustedValueName, 0));
+        Wh_SetIntValue(kLegacyStorageClaimedValueName, 1);
+    }
+
+    TOR_LOG(
+        L"TRAY_ORDER_LOCK_LEGACY_STORAGE_MIGRATION "
+        L"migrated=%d "
+        L"canonicalEntries=%llu "
+        L"packageRecords=%u "
+        L"volatileUidRecords=%u",
+        migrated ? 1 : 0, static_cast<unsigned long long>(legacyOrder.size()),
+        packageRecords, static_cast<unsigned int>(volatileUidPaths.size()));
 }
 
 unsigned int MergeLiveKeysLocked(
@@ -2533,15 +2679,19 @@ void InitializeCanonicalState() {
 
     std::lock_guard<std::mutex> lock(g_canonicalMutex);
 
+    MigrateLegacyStorageLocked();
+
     const bool loaded = LoadCanonicalOrderLocked();
 
     g_canonicalLoadedFromStorage = loaded;
 
-    const int savedBaselineSize = Wh_GetIntValue(kLiveBaselineSizeValueName, 0);
+    const int savedBaselineSize =
+        Wh_GetIntValue(StorageName(kLiveBaselineSizeValueName).c_str(), 0);
 
     const bool trustedBaseline =
         loaded && savedBaselineSize >= 2 && savedBaselineSize <= 64 &&
-        Wh_GetIntValue(kLiveBaselineTrustedValueName, 0) == 1;
+        Wh_GetIntValue(StorageName(kLiveBaselineTrustedValueName).c_str(), 0) ==
+            1;
 
     g_liveBaselineTrusted.store(trustedBaseline, std::memory_order_release);
 
@@ -3078,7 +3228,8 @@ void LearnManualMove(const UIOrderSnapshot& after,
         g_liveBaselineActiveInSession.load(std::memory_order_acquire);
 
     const bool baselineInvalidated =
-        Wh_SetIntValue(kLiveBaselineTrustedValueName, 0) != FALSE;
+        Wh_SetIntValue(StorageName(kLiveBaselineTrustedValueName).c_str(), 0) !=
+        FALSE;
 
     g_liveBaselineTrusted.store(false, std::memory_order_release);
 
@@ -3110,12 +3261,13 @@ void LearnManualMove(const UIOrderSnapshot& after,
 
     if (liveRebased) {
         const bool sizePersisted =
-            Wh_SetIntValue(kLiveBaselineSizeValueName,
+            Wh_SetIntValue(StorageName(kLiveBaselineSizeValueName).c_str(),
                            static_cast<int>(liveAfterManual.size)) != FALSE;
 
         baselinePersisted =
             sizePersisted &&
-            Wh_SetIntValue(kLiveBaselineTrustedValueName, 1) != FALSE;
+            Wh_SetIntValue(StorageName(kLiveBaselineTrustedValueName).c_str(),
+                           1) != FALSE;
 
         if (baselinePersisted) {
             g_liveBaselineSize.store(liveAfterManual.size,
@@ -3308,19 +3460,13 @@ bool IsSameComObject(void* left, void* right) {
 
     IUnknown* rightUnknown = nullptr;
 
-    static const GUID kIUnknownGuid = {
-        0x00000000,
-        0x0000,
-        0x0000,
-        {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-
     const HRESULT leftResult =
         reinterpret_cast<IUnknown*>(left)->QueryInterface(
-            kIUnknownGuid, reinterpret_cast<void**>(&leftUnknown));
+            __uuidof(IUnknown), reinterpret_cast<void**>(&leftUnknown));
 
     const HRESULT rightResult =
         reinterpret_cast<IUnknown*>(right)->QueryInterface(
-            kIUnknownGuid, reinterpret_cast<void**>(&rightUnknown));
+            __uuidof(IUnknown), reinterpret_cast<void**>(&rightUnknown));
 
     const bool same = SUCCEEDED(leftResult) && SUCCEEDED(rightResult) &&
                       leftUnknown && rightUnknown &&
@@ -4093,14 +4239,21 @@ bool AdoptNewIconFromUiOrder(const std::wstring& targetKey,
 void RecordRestoreObservationSkip(const wchar_t* reason,
                                   std::uint64_t windowsIdentity);
 
+// MoveIcon takes its NotificationAreaIcon by value and the callee destroys it,
+// so the callee gets a reference of its own.
+void MoveIconThroughManager(void* manager, void* iconAbi, unsigned int index) {
+    reinterpret_cast<IUnknown*>(iconAbi)->AddRef();
+    void* iconArgument = iconAbi;
+    NotificationAreaIconManager_MoveIcon(manager, &iconArgument,
+                                         kOverflowLocation, index);
+}
+
 void MoveLiveOverflowIcon(void* manager,
                           void* iconAbi,
                           unsigned int index,
                           void* taskbarModel5) {
     if (manager && NotificationAreaIconManager_MoveIcon) {
-        void* iconArgument = iconAbi;
-        NotificationAreaIconManager_MoveIcon(manager, &iconArgument,
-                                             kOverflowLocation, index);
+        MoveIconThroughManager(manager, iconAbi, index);
     } else if (taskbarModel5 &&
                TaskbarModel_MoveNotificationAreaIcon_Original) {
         TaskbarModel_MoveNotificationAreaIcon_Original(
@@ -5143,11 +5296,9 @@ void ReconcileKnownLiveOverflowOrder(void* manager,
                     predicted.begin() + sourceIndex,
                     predicted.begin() + sourceIndex + 1);
 
-        void* iconArgumentStorage = liveAbi;
         g_internalMoveDepth++;
-        NotificationAreaIconManager_MoveIcon(
-            manager, &iconArgumentStorage, kOverflowLocation,
-            static_cast<unsigned int>(correctIndex));
+        MoveIconThroughManager(manager, liveAbi,
+                               static_cast<unsigned int>(correctIndex));
         g_internalMoveDepth--;
         reinterpret_cast<IUnknown*>(liveAbi)->Release();
 
@@ -5252,7 +5403,8 @@ int __cdecl TaskbarModel_GetOverflowIcons_Hook(void* pThis, void** result) {
 
     return originalResult;
 }
-void __cdecl NotificationAreaIcon2_Constructor_Hook(
+// MSVC constructors return this, and callers may use the returned value.
+void* __cdecl NotificationAreaIcon2_Constructor_Hook(
     void* pThis,
     void* identityRvalueReference,
     void* settingsPairReference) {
@@ -5266,8 +5418,8 @@ void __cdecl NotificationAreaIcon2_Constructor_Hook(
                     sizeof(windowsIdentity));
     }
 
-    NotificationAreaIcon2_Constructor_Original(pThis, identityRvalueReference,
-                                               settingsPairReference);
+    void* result = NotificationAreaIcon2_Constructor_Original(
+        pThis, identityRvalueReference, settingsPairReference);
 
     void* queriedAbi = nullptr;
 
@@ -5384,27 +5536,16 @@ void __cdecl NotificationAreaIcon2_Constructor_Hook(
         }
     }
 
-    const UIOrderSnapshot current = CaptureUIOrderSnapshot();
-
-    const unsigned int identityOccurrences =
-        CountIdentity(current, windowsIdentity);
-
-    const std::wstring logicalKey =
-        windowsIdentity != 0 ? BuildLogicalKey(windowsIdentity) : L"";
-
     TOR_LOG(
         L"TRAY_ORDER_LOCK_LIVE_IDENTITY_CONSTRUCTED "
         L"call=%llu "
         L"implementation=%p "
         L"abi=%p "
         L"windowsIdentity=%llu "
-        L"queryResult=0x%08X "
-        L"uiOrderOccurrences=%u "
-        L"logicalSupported=%d",
+        L"queryResult=0x%08X",
         callNumber, pThis, queriedAbi,
         static_cast<unsigned long long>(windowsIdentity),
-        static_cast<unsigned int>(queryResult), identityOccurrences,
-        logicalKey.empty() ? 0 : 1);
+        static_cast<unsigned int>(queryResult));
 
     if (SUCCEEDED(queryResult) && queriedAbi && windowsIdentity != 0) {
         LiveIdentityMapping mapping;
@@ -5425,17 +5566,16 @@ void __cdecl NotificationAreaIcon2_Constructor_Hook(
             L"mapped=%llu "
             L"implementation=%p "
             L"abi=%p "
-            L"windowsIdentity=%llu "
-            L"uiOrderOccurrences=%u "
-            L"logicalSupported=%d",
+            L"windowsIdentity=%llu",
             mapped, pThis, queriedAbi,
-            static_cast<unsigned long long>(windowsIdentity),
-            identityOccurrences, logicalKey.empty() ? 0 : 1);
+            static_cast<unsigned long long>(windowsIdentity));
     }
 
     if (queriedAbi) {
         reinterpret_cast<IUnknown*>(queriedAbi)->Release();
     }
+
+    return result;
 }
 
 OrderingBehavior GetOrderingBehavior() {
@@ -5446,25 +5586,17 @@ OrderingBehavior GetOrderingBehavior() {
 void LoadSettings() {
     LoadFileLoggingSetting();
 
-    PCWSTR orderingSetting = Wh_GetStringSetting(L"orderingBehavior");
+    const OrderingBehavior behavior =
+        _wcsicmp(WindhawkUtils::StringSetting::make(L"orderingBehavior"),
+                 L"preserveManual") == 0
+            ? OrderingBehavior::PreserveManual
+            : OrderingBehavior::LockAll;
 
-    OrderingBehavior behavior = OrderingBehavior::LockAll;
-
-    if (orderingSetting && _wcsicmp(orderingSetting, L"preserveManual") == 0) {
-        behavior = OrderingBehavior::PreserveManual;
-    }
-
-    Wh_FreeStringSetting(orderingSetting);
-
-    PCWSTR newIconSetting = Wh_GetStringSetting(L"newIconBehavior");
-
-    NewIconBehavior newIconBehavior = NewIconBehavior::WindowsDefault;
-
-    if (newIconSetting && _wcsicmp(newIconSetting, L"placeAtEnd") == 0) {
-        newIconBehavior = NewIconBehavior::PlaceAtEnd;
-    }
-
-    Wh_FreeStringSetting(newIconSetting);
+    const NewIconBehavior newIconBehavior =
+        _wcsicmp(WindhawkUtils::StringSetting::make(L"newIconBehavior"),
+                 L"placeAtEnd") == 0
+            ? NewIconBehavior::PlaceAtEnd
+            : NewIconBehavior::WindowsDefault;
 
     g_orderingBehavior.store(static_cast<int>(behavior),
                              std::memory_order_release);
@@ -5614,8 +5746,37 @@ int __cdecl TaskbarModel_MoveNotificationAreaIcon_Hook(
     return result;
 }
 
-bool ResolveLiveIdentitySymbols(HMODULE taskbarModule) {
-    NotificationAreaIcon2_Constructor_Target = nullptr;
+void LogTaskbarModuleInformation(HMODULE module) {
+    wchar_t modulePath[32768]{};
+
+    const DWORD length =
+        GetModuleFileNameW(module, modulePath, ARRAYSIZE(modulePath));
+
+    if (length == 0 || length >= ARRAYSIZE(modulePath)) {
+        TOR_LOG(
+            L"TRAY_ORDER_LOCK_TASKBAR_MODULE "
+            L"address=%p "
+            L"path=\"<unavailable>\"",
+            module);
+
+        return;
+    }
+
+    TOR_LOG(
+        L"TRAY_ORDER_LOCK_TASKBAR_MODULE "
+        L"address=%p "
+        L"path=\"%s\"",
+        module, modulePath);
+}
+
+bool HookTaskbarSymbols(HMODULE taskbarModule) {
+    // A second HookSymbols call would queue the same hooks again.
+    if (g_taskbarSymbolsRequested) {
+        return false;
+    }
+
+    g_taskbarSymbolsRequested = true;
+
     NotificationAreaIcon_QueryInterface = nullptr;
     g_queryInterfaceUsesDefaultAbi = false;
     NotificationAreaIconManager_MoveIcon = nullptr;
@@ -5630,7 +5791,8 @@ bool ResolveLiveIdentitySymbols(HMODULE taskbarModule) {
     WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(public: __cdecl winrt::WindowsUdk::UI::Shell::implementation::NotificationAreaIcon2::NotificationAreaIcon2(struct NotificationAreaIconIdentity &&,struct std::pair<unsigned __int64,class wil::shared_any_t<class wil::details::shared_storage<class wil::unique_any_t<class wil::details::unique_storage<struct wil::details::resource_policy<struct HKEY__ *,long (__cdecl*)(struct HKEY__ *),&long __cdecl RegCloseKey(struct HKEY__ *),struct wistd::integral_constant<unsigned __int64,0>,struct HKEY__ *,struct HKEY__ *,0,std::nullptr_t> > > > > > &))"},
-            &NotificationAreaIcon2_Constructor_Target,
+            &NotificationAreaIcon2_Constructor_Original,
+            NotificationAreaIcon2_Constructor_Hook,
         },
         {
             {LR"(private: int __cdecl winrt::impl::root_implements<struct winrt::WindowsUdk::UI::Shell::implementation::NotificationAreaIcon2,struct winrt::WindowsUdk::UI::Shell::NotificationAreaIcon,struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon2,struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon3,struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon4,struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon5,struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon6,struct winrt::WindowsUdk::UI::Shell::INotificationAreaIcon7>::query_interface(struct winrt::guid const &,void * *))"},
@@ -5662,89 +5824,6 @@ bool ResolveLiveIdentitySymbols(HMODULE taskbarModule) {
             {LR"(public: void __cdecl NotificationAreaIconManager2::MoveIcon(struct winrt::WindowsUdk::UI::Shell::NotificationAreaIcon,enum winrt::WindowsUdk::UI::Shell::NotificationAreaIconLocation,unsigned int))"},
             &NotificationAreaIconManager_MoveIcon,
         },
-    };
-    // clang-format on
-
-    if (!WindhawkUtils::HookSymbols(taskbarModule, taskbarDllHooks,
-                                    ARRAYSIZE(taskbarDllHooks))) {
-        TOR_LOG(L"TRAY_ORDER_LOCK_LIVE_IDENTITY_SYMBOLS_UNAVAILABLE");
-
-        return false;
-    }
-
-    // Older taskbar builds expose the root implementation's QueryInterface;
-    // newer builds only expose the default interface's.
-    if (rootQueryInterface) {
-        NotificationAreaIcon_QueryInterface = rootQueryInterface;
-    } else if (defaultAbiQueryInterface) {
-        NotificationAreaIcon_QueryInterface = defaultAbiQueryInterface;
-        g_queryInterfaceUsesDefaultAbi = true;
-    }
-
-    TOR_LOG(
-        L"TRAY_ORDER_LOCK_LIVE_IDENTITY_SYMBOLS "
-        L"constructor=%p "
-        L"queryInterface=%p "
-        L"queryInterfaceSource=%s "
-        L"interfaceId=%p "
-        L"vectorInterfaceId=%p "
-        L"scheduledRetryInterfaceId=%p "
-        L"managerMove=%p",
-        NotificationAreaIcon2_Constructor_Target,
-        NotificationAreaIcon_QueryInterface,
-        g_queryInterfaceUsesDefaultAbi
-            ? L"default-interface-abi"
-            : (NotificationAreaIcon_QueryInterface ? L"root-implements"
-                                                   : L"unavailable"),
-        g_notificationAreaIconInterfaceId, g_notificationAreaIconVectorId,
-        g_taskbarModel5InterfaceId, NotificationAreaIconManager_MoveIcon);
-
-    if (!NotificationAreaIcon_QueryInterface) {
-        TOR_LOG(L"TRAY_ORDER_LOCK_LIVE_IDENTITY_SYMBOLS_UNAVAILABLE");
-
-        return false;
-    }
-
-    return true;
-}
-void LogTaskbarModuleInformation(HMODULE module) {
-    wchar_t modulePath[32768]{};
-
-    const DWORD length =
-        GetModuleFileNameW(module, modulePath, ARRAYSIZE(modulePath));
-
-    if (length == 0 || length >= ARRAYSIZE(modulePath)) {
-        TOR_LOG(
-            L"TRAY_ORDER_LOCK_TASKBAR_MODULE "
-            L"address=%p "
-            L"path=\"<unavailable>\"",
-            module);
-
-        return;
-    }
-
-    TOR_LOG(
-        L"TRAY_ORDER_LOCK_TASKBAR_MODULE "
-        L"address=%p "
-        L"path=\"%s\"",
-        module, modulePath);
-}
-
-bool HookTaskbarSymbols(HMODULE taskbarModule) {
-    if (!ResolveLiveIdentitySymbols(taskbarModule)) {
-        return false;
-    }
-
-    if (!WindhawkUtils::SetFunctionHook(
-            NotificationAreaIcon2_Constructor_Target,
-            NotificationAreaIcon2_Constructor_Hook,
-            &NotificationAreaIcon2_Constructor_Original)) {
-        TOR_LOG(L"TRAY_ORDER_LOCK_LIVE_IDENTITY_CONSTRUCTOR_HOOK_FAILED");
-
-        return false;
-    }
-
-    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
         {
             {LR"(private: void __cdecl NotificationAreaIconManager2::AddIconToVisibleCollection(struct winrt::WindowsUdk::UI::Shell::implementation::NotificationAreaIcon2 *))"},
             &NotificationAreaIconManager_AddVisible_Original,
@@ -5761,6 +5840,7 @@ bool HookTaskbarSymbols(HMODULE taskbarModule) {
             TaskbarModel_MoveNotificationAreaIcon_Hook,
         },
     };
+    // clang-format on
 
     if (!WindhawkUtils::HookSymbols(taskbarModule, taskbarDllHooks,
                                     ARRAYSIZE(taskbarDllHooks))) {
@@ -5769,13 +5849,38 @@ bool HookTaskbarSymbols(HMODULE taskbarModule) {
         return false;
     }
 
-    LogTaskbarModuleInformation(taskbarModule);
+    // Older taskbar builds expose the root implementation's QueryInterface;
+    // newer builds only expose the default interface's.
+    if (rootQueryInterface) {
+        NotificationAreaIcon_QueryInterface = rootQueryInterface;
+    } else if (defaultAbiQueryInterface) {
+        NotificationAreaIcon_QueryInterface = defaultAbiQueryInterface;
+        g_queryInterfaceUsesDefaultAbi = true;
+    }
 
     TOR_LOG(
-        L"TRAY_ORDER_LOCK_LIVE_IDENTITY_HOOK_REGISTERED "
-        L"constructor=%p "
-        L"automaticRestore=1",
-        NotificationAreaIcon2_Constructor_Target);
+        L"TRAY_ORDER_LOCK_LIVE_IDENTITY_SYMBOLS "
+        L"queryInterface=%p "
+        L"queryInterfaceSource=%s "
+        L"interfaceId=%p "
+        L"vectorInterfaceId=%p "
+        L"scheduledRetryInterfaceId=%p "
+        L"managerMove=%p",
+        NotificationAreaIcon_QueryInterface,
+        g_queryInterfaceUsesDefaultAbi
+            ? L"default-interface-abi"
+            : (NotificationAreaIcon_QueryInterface ? L"root-implements"
+                                                   : L"unavailable"),
+        g_notificationAreaIconInterfaceId, g_notificationAreaIconVectorId,
+        g_taskbarModel5InterfaceId, NotificationAreaIconManager_MoveIcon);
+
+    // Without QueryInterface no icon is mapped, so restores stay inactive while
+    // the move hooks keep working.
+    if (!NotificationAreaIcon_QueryInterface) {
+        TOR_LOG(L"TRAY_ORDER_LOCK_LIVE_IDENTITY_SYMBOLS_UNAVAILABLE");
+    }
+
+    LogTaskbarModuleInformation(taskbarModule);
 
     return true;
 }
@@ -5832,35 +5937,22 @@ void LogReady() {
 
     const std::size_t liveMappings = GetLiveMappingSize();
 
-    if (GetOrderingBehavior() == OrderingBehavior::PreserveManual) {
-        TOR_LOG(
-            L"TRAY_ORDER_LOCK_READY "
-            L"processId=%lu "
-            L"taskbarHooksInitialized=%d "
-            L"orderingBehavior=preserveManual "
-            L"canonicalEntries=%llu "
-            L"canonicalLoadedFromStorage=%d "
-            L"liveMappings=%llu",
-            GetCurrentProcessId(),
-            g_taskbarHooksInitialized.load(std::memory_order_acquire) ? 1 : 0,
-            static_cast<unsigned long long>(canonicalEntries),
-            loadedFromStorage ? 1 : 0,
-            static_cast<unsigned long long>(liveMappings));
-    } else {
-        TOR_LOG(
-            L"TRAY_ORDER_LOCK_READY "
-            L"processId=%lu "
-            L"taskbarHooksInitialized=%d "
-            L"orderingBehavior=lockAll "
-            L"canonicalEntries=%llu "
-            L"canonicalLoadedFromStorage=%d "
-            L"liveMappings=%llu",
-            GetCurrentProcessId(),
-            g_taskbarHooksInitialized.load(std::memory_order_acquire) ? 1 : 0,
-            static_cast<unsigned long long>(canonicalEntries),
-            loadedFromStorage ? 1 : 0,
-            static_cast<unsigned long long>(liveMappings));
-    }
+    TOR_LOG(
+        L"TRAY_ORDER_LOCK_READY "
+        L"processId=%lu "
+        L"taskbarHooksInitialized=%d "
+        L"orderingBehavior=%s "
+        L"canonicalEntries=%llu "
+        L"canonicalLoadedFromStorage=%d "
+        L"liveMappings=%llu",
+        GetCurrentProcessId(),
+        g_taskbarHooksInitialized.load(std::memory_order_acquire) ? 1 : 0,
+        GetOrderingBehavior() == OrderingBehavior::PreserveManual
+            ? L"preserveManual"
+            : L"lockAll",
+        static_cast<unsigned long long>(canonicalEntries),
+        loadedFromStorage ? 1 : 0,
+        static_cast<unsigned long long>(liveMappings));
 }
 
 bool TryInitializeTaskbarHooks(bool applyImmediately) {
@@ -5976,6 +6068,32 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
 
 }  // namespace
 
+std::wstring CurrentUserStoragePrefix() {
+    HANDLE token = nullptr;
+
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return L"";
+    }
+
+    std::wstring prefix;
+    DWORD size = 0;
+    GetTokenInformation(token, TokenUser, nullptr, 0, &size);
+    std::vector<BYTE> buffer(size);
+    PWSTR sid = nullptr;
+
+    if (size &&
+        GetTokenInformation(token, TokenUser, buffer.data(), size, &size) &&
+        ConvertSidToStringSidW(
+            reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid, &sid)) {
+        prefix = std::wstring(sid) + L".";
+        LocalFree(sid);
+    }
+
+    CloseHandle(token);
+
+    return prefix;
+}
+
 BOOL Wh_ModInit() {
     g_deferredRetryStopping.store(false, std::memory_order_release);
     // Read before the first log line so the startup log follows the setting.
@@ -6040,6 +6158,8 @@ BOOL Wh_ModInit() {
     }
 
     LoadSettings();
+
+    g_storagePrefix = CurrentUserStoragePrefix();
 
     InitializeCanonicalState();
 
