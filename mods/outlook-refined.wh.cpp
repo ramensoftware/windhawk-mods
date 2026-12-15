@@ -21,8 +21,8 @@ adds one script to each Outlook window when the window is created, and the
 script stops at once unless the page is one of Outlook's own. It opens no ports
 and brings nothing of its own down from the network: every asset it draws with
 is in this file. It reads your account addresses from Outlook's own storage, to
-label the folder tree, and with the agenda, month grid or Other card on it calls
-Outlook's mail service as described below.
+label the folder tree. It calls Outlook's mail service when the agenda, month
+grid or Other card is on, and after each From switch, as described below.
 
 [![Visit analyticendeavors.com](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/visit-analyticendeavors-v1.png)](https://analyticendeavors.com/?utm_source=outlook-refined&utm_medium=windhawk-readme&utm_campaign=readme-cta)
 
@@ -40,8 +40,13 @@ Outlook window the next time you switch to it.
 your calendar and inbox through Outlook's own mail service, from inside its
 page, signed with the session Outlook already holds: the mod keeps the request
 headers Outlook sets, in memory, and reuses them. Those features refresh every
-few minutes while they are on, and each is off until you turn it on. Nothing is
-stored, logged or sent anywhere else, and no credential is written down.
+few minutes while they are on, and each is off until you turn it on. Switch
+From in place is on by default and uses the same service after a From switch:
+it looks up the new draft, checks that the old draft (and, for a reply,
+Outlook's copy of the original in the new account) sits in that account's
+Drafts folder, and moves those up to two items to Deleted Items, where they can
+be recovered. Turn off Switch From in place to stop it. Nothing is stored,
+logged or sent anywhere else, and no credential is written down.
 
 **Where your edits are kept.** Groups, renames, folds, account order, folder
 colors and the pane and card sizes are saved in Windhawk's own storage for this mod, so they
@@ -76,14 +81,16 @@ Choose a date. Later today shows while Outlook offers it, times follow Outlook's
 12 or 24-hour clock, and a choice a week out shows its date. Each choice is
 handed to Outlook's own snooze code inside the page,
 so the message is snoozed exactly as Outlook's own presets do it; the mod sends
-nothing itself. A message open in a window of its own keeps Outlook's presets.
+nothing itself. A message open in a window of its own may keep Outlook's presets.
 
 **From, another account:** picking an address from another account in a
 draft's From menu moves the draft to that account in the same window instead
 of opening a blank message: recipients, subject and text stay, the new
 account's signature goes in, and a reply keeps its thread. It is Outlook's own
 built-in switch, which ships turned off; the mod turns it on for that one
-choice. The old draft goes to Deleted Items once the new one is saved. Where an
+choice. The old draft goes to Deleted Items once the new one is saved, and so
+does the copy of the original that Outlook puts in the new account's Drafts
+for a reply; each is moved only after checking it sits in Drafts. Where an
 organization does not allow items to move between accounts, Outlook opens a
 new message as before, with the recipients, subject and written text carried
 in.
@@ -188,7 +195,7 @@ in English.
   $description: Outlook's snooze menus offer Later today, Tomorrow AM (9 AM), Tomorrow PM (1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and Choose a date
 - fromSwitch: true
   $name: Switch From in place
-  $description: Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message. Where an organization does not allow items to move between accounts, the new message Outlook opens gets the recipients, subject and text written so far
+  $description: Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message. Where an organization does not allow items to move between accounts, the new message Outlook opens gets the recipients, subject and text written so far. On by default; after a switch it moves the old draft, and a reply's copy of the original in the new account's Drafts, to Deleted Items through Outlook's mail service. Turn it off to stop those calls
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -4108,8 +4115,11 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   function fillCompose(n, old, line) {
     if (!n.subject && old.subject) n.subject = old.subject;
     if (old.importance) n.importance = old.importance;
+    try { carryRecipients(n, old, line); } catch {}
     const text = writtenPart(old.content, old.bodyType);
     if (text) n.content = asBodyType(text, old.bodyType, n.bodyType);
+  }
+  function carryRecipients(n, old, line) {
     const base = n.toRecipientWell;
     if (!base || typeof line !== 'function') return;
     const rows = well => (well && well.recipients ? Array.prototype.map.call(well.recipients, r => JSON.parse(JSON.stringify(r))) : []);
@@ -4124,13 +4134,23 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     if (bcc.length && (made = make(bcc))) { n.bccRecipientWell = made; n.isBccShown = true; }
   }
   // Text written in one body format, for a message in the other: plain text becomes escaped
-  // lines, HTML becomes its text. Unchanged when the formats match or one is unknown.
+  // lines, HTML becomes its text (no DOMParser: Outlook enforces Trusted Types). Unchanged
+  // when the formats match or one is unknown.
   function asBodyType(text, fromType, toType) {
     const a = lower(fromType), b = lower(toType);
     if (!a || !b || a === b) return text;
     if (a === 'text') return '<div>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>') + '</div>';
-    const html = text.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|h[1-6])>/gi, '$&\n');
-    return (new DOMParser().parseFromString(html, 'text/html').body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return text
+      .replace(/<(style|script|head)\b[^]*?<\/\1\s*>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|h[1-6])\s*>/gi, '\n')
+      .replace(/<!--[^]*?-->|<[^>]*>/g, '')
+      .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+        if (e[0] !== '#') return named[e.toLowerCase()] ?? m;
+        const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m;
+      })
+      .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   // The body up to Outlook's reply marker, without the signature block.
   function writtenPart(content, type) {
