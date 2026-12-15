@@ -1106,6 +1106,7 @@ SIZE g_pickerLayerSize{};
 winrt::com_ptr<IWICImagingFactory> g_carouselWicFactory;
 bool g_carouselComInitialized = false;
 HICON g_trayIcon;
+HWND g_desktopFrameWindow = nullptr;
 HANDLE g_wallpaperThread;
 bool g_transitionActive;
 int g_transitionMode = 8;  // Random
@@ -1399,7 +1400,34 @@ static std::uint64_t appliedPickerSettingsRevision = 0;
 
 static std::wstring StorageKey() { return UserStorageName(L"nativeWallpaperSettings"); }
 
+static constexpr std::wstring_view kOverrideStorageVersion = L"v2:";
+static constexpr size_t kMaxOverrideStorageChars = 32766;
+
+static std::wstring EncodeOverrides(const Overrides& entries) {
+    std::wstring blob(kOverrideStorageVersion);
+    const auto append = [&](const std::wstring& text) {
+        std::wstring escaped;
+        for (wchar_t ch : text) {
+            switch (ch) {
+                case L'%': escaped += L"%%"; break;
+                case L'\r': escaped += L"%r"; break;
+                case L'\n': escaped += L"%n"; break;
+                default: escaped += ch; break;
+            }
+        }
+        blob += std::to_wstring(escaped.size()) + L":" + escaped;
+    };
+    for (const auto& [key, entry] : entries) {
+        append(key);
+        append(entry.base);
+        append(entry.value);
+    }
+    return blob;
+}
+
 static Overrides DecodeOverrides(std::wstring_view blob) {
+    const bool escaped = blob.starts_with(kOverrideStorageVersion);
+    if (escaped) blob.remove_prefix(kOverrideStorageVersion.size());
     Overrides result;
     const auto read = [&]() -> std::optional<std::wstring> {
         const size_t colon = blob.find(L':');
@@ -1411,8 +1439,23 @@ static Overrides DecodeOverrides(std::wstring_view blob) {
         }
         blob.remove_prefix(colon + 1);
         if (length > blob.size()) return {};
-        std::wstring value(blob.substr(0, length));
+        const auto field = blob.substr(0, length);
         blob.remove_prefix(length);
+        if (!escaped) return std::wstring(field);
+        std::wstring value;
+        for (size_t i = 0; i < field.size(); ++i) {
+            if (field[i] != L'%') {
+                value += field[i];
+                continue;
+            }
+            if (++i == field.size()) return {};
+            switch (field[i]) {
+                case L'%': value += L'%'; break;
+                case L'r': value += L'\r'; break;
+                case L'n': value += L'\n'; break;
+                default: return {};
+            }
+        }
         return value;
     };
     while (!blob.empty()) {
@@ -1442,20 +1485,11 @@ static std::optional<std::wstring> Resolve(PCWSTR key, const std::wstring& base)
     return {};
 }
 
-// Caller owns overrideMutex. Both a local save and selective invalidation
-// must keep the existing per-user storage format.
+// Caller owns overrideMutex. Store one INI-safe value, including in portable builds.
 static bool PersistOverridesLocked(const Overrides& next) {
-    std::wstring blob;
-    const auto append = [&](const std::wstring& text) {
-        blob += std::to_wstring(text.size()) + L":" + text;
-    };
-    for (const auto& [key, entry] : next) {
-        append(key);
-        append(entry.base);
-        append(entry.value);
-    }
+    const auto blob = EncodeOverrides(next);
     const auto key = StorageKey();
-    if (key.empty() || blob.size() >= 65535) return false;
+    if (key.empty() || blob.size() > kMaxOverrideStorageChars) return false;
     return Wh_SetStringValue(key.c_str(), blob.c_str()) != FALSE;
 }
 
@@ -8392,7 +8426,7 @@ DWORD WINAPI WallpaperChangeThreadProc(void* parameter) {
             // WDA_EXCLUDEFROMCAPTURE made OBS record the still-visible desktop
             // underneath this overlay, exposing the previous wallpaper.
             DwmFlush();
-            applied = SetWallpaperForTarget(change->monitor,
+            applied = SetWallpaperForTarget(target.monitor,
                                              target.path.c_str(),
                                              target.target, target.fit);
             wallpaperCommitted = applied;
@@ -8478,7 +8512,7 @@ DWORD WINAPI WallpaperChangeThreadProc(void* parameter) {
     } else {
         // Rendering setup failed: apply the most recent request directly.
         target = ReadWallpaperRequest();
-        applied = SetWallpaperForTarget(change->monitor, target.path.c_str(),
+        applied = SetWallpaperForTarget(target.monitor, target.path.c_str(),
                                          target.target, target.fit);
     }
 
@@ -8745,15 +8779,19 @@ void StartWallpaperChange(int image, HMONITOR withoutTransitionOn = nullptr) {
         !EqualRect(&g_transitionMonitor, &animationRect);
     if (geometryChangedWhileAnimating ||
         (g_transitionActive && transition == WallpaperTransition::None)) {
-        // The current overlay cannot resize mid-transition. Apply the new
-        // destination immediately, then retarget the worker to that same
-        // destination so its previous request cannot overwrite it.
+        const bool independentMonitor = geometryChangedWhileAnimating &&
+            request.target == WallpaperTarget::MonitorUnderCursor &&
+            ReadWallpaperRequest().target == WallpaperTarget::MonitorUnderCursor;
         const bool applied = SetWallpaperForTarget(
             animationRect, request.path.c_str(), request.target, request.fit);
-        request.transition = WallpaperTransition::None;
-        PublishWallpaperRequest(request);
-        g_transitionPath = request.path;
-        g_transitionCurrentSuperseded = applied;
+        if (!independentMonitor) {
+            request.transition = WallpaperTransition::None;
+            PublishWallpaperRequest(request);
+            g_transitionPath = request.path;
+        }
+        if (applied) {
+            g_transitionCurrentSuperseded = true;
+        }
         if (applied) {
             g_currentImage = image;
             if (g_carouselView) InvalidateRect(g_carouselView, nullptr, FALSE);
@@ -8795,6 +8833,7 @@ void StartWallpaperChange(int image, HMONITOR withoutTransitionOn = nullptr) {
         }
         PublishWallpaperRequest(request);
         g_transitionPath = request.path;
+        g_transitionCurrentSuperseded = false;
         return;
     }
 
@@ -20179,19 +20218,24 @@ HICON CreateWallpaperTrayIcon() {
               ? RGB(0, 0, 0) : RGB(255, 255, 255);
     bool drawn = false;
 
-    // Rasterize the Fluent tray glyph directly into its premultiplied-alpha
-    // icon bitmap using the same Direct2D/DirectWrite stack as the picker.
-    if (EnsurePickerD2DTarget(size, size) &&
-        (g_pickerDWriteFactory || SUCCEEDED(DWriteCreateFactory(
-            DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
-            reinterpret_cast<IUnknown**>(g_pickerDWriteFactory.put()))))) {
+    // The Settings window also calls this function on its own STA thread.
+    // Keep icon rendering resources local to the calling thread.
+    winrt::com_ptr<ID2D1Factory> factory;
+    winrt::com_ptr<ID2D1DCRenderTarget> target;
+    winrt::com_ptr<IDWriteFactory> writeFactory;
+    const auto properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+        96.0f, 96.0f, D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE);
+    if (SUCCEEDED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, factory.put())) &&
+        SUCCEEDED(factory->CreateDCRenderTarget(&properties, target.put())) &&
+        SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(writeFactory.put())))) {
         winrt::com_ptr<IDWriteTextFormat> format;
         winrt::com_ptr<ID2D1SolidColorBrush> brush;
-        ID2D1DCRenderTarget* target = g_pickerD2DTarget.get();
         const RECT iconBounds{0, 0, size, size};
         const bool ready =
-            g_pickerDWriteFactory &&
-            SUCCEEDED(g_pickerDWriteFactory->CreateTextFormat(
+            SUCCEEDED(writeFactory->CreateTextFormat(
                 L"Segoe Fluent Icons", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
                 DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
                 28.0f, L"en-us", format.put())) &&
@@ -20213,11 +20257,7 @@ HICON CreateWallpaperTrayIcon() {
                 glyph, 1, format.get(),
                 D2D1::RectF(0, 0, (float)size, (float)size),
                 brush.get(), D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            const HRESULT drawResult = target->EndDraw();
-            drawn = SUCCEEDED(drawResult);
-            if (FAILED(drawResult)) {
-                ResetPickerD2DResources();
-            }
+            drawn = SUCCEEDED(target->EndDraw());
         }
     }
 
@@ -20860,7 +20900,7 @@ void RefreshOpenTrayXamlPopupThemes() {
 }
 
 bool IsTrayXamlFlyoutWindow(HWND window) {
-    if (!window) {
+    if (!window || window == g_desktopFrameWindow) {
         return false;
     }
     if (GetAncestor(window, GA_ROOTOWNER) == g_hostWindow) {
@@ -22848,7 +22888,6 @@ COLORREF ParseDesktopFrameColor(std::wstring text) {
     return RGB(channel(0), channel(8), channel(4));
 }
 
-HWND g_desktopFrameWindow = nullptr;
 COLORREF g_desktopFrameColor = RGB(48, 45, 71);
 
 LRESULT CALLBACK DesktopFrameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -23040,7 +23079,7 @@ void RefreshDesktopFrame(HWND host) {
         g_desktopFrameWindow = CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
             kDesktopFrameClass, L"", WS_POPUP | WS_DISABLED,
-            x, y, width, height, host, nullptr, GetModuleHandleW(nullptr), nullptr);
+            x, y, width, height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     }
     if (!g_desktopFrameWindow) return;
 
@@ -23304,14 +23343,15 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                     }
                 }
             }
-            g_transitionCurrentSuperseded = false;
             {
                 const auto latest = ReadWallpaperRequest();
-                const bool superseded = !latest.path.empty() &&
+                const bool superseded = !g_transitionCurrentSuperseded &&
+                    !latest.path.empty() &&
                     (int)wParam >= 0 && (size_t)wParam < g_images.size() &&
                     latest.path != g_images[(size_t)wParam];
                 const int latestIndex = latest.imageIndex;
                 g_transitionPath.clear();
+                g_transitionCurrentSuperseded = false;
                 if (superseded && latestIndex >= 0 &&
                     latestIndex < (int)g_images.size()) {
                     StartWallpaperChange(latestIndex);
@@ -24287,7 +24327,13 @@ static bool MigrateLegacySettings() {
     const auto layout = legacyValue(L"Picker.Layout", L"Grid.Layout");
     const auto style = legacyValue(L"Picker.Style", L"Grid.Style");
     const auto oldInterface = raw(L"General.Interface");
-    if (layout.empty() && style.empty()) return false;
+    const auto legacyFolder = legacyValue(L"wallpaperFolder", L"General.WallpaperFolder");
+    const auto legacyOpenHotkey = legacyValue(L"toggleHotkey", L"General.OpenHotkey");
+    const bool hasLegacyPickerSettings = !layout.empty() || !style.empty();
+    // An upgrade can retain the old bootstrap values without retaining any
+    // of the old layout keys. Migrate those values independently.
+    if (!hasLegacyPickerSettings && legacyFolder.empty() && legacyOpenHotkey.empty())
+        return false;
     // An actual complete 0.3 snapshot has these three non-empty fields.
     // An incomplete legacy import cannot prove explicit zero/empty presence.
     const bool completeLegacy = !layout.empty() && !style.empty() &&
@@ -24305,13 +24351,14 @@ static bool MigrateLegacySettings() {
                 return;
             }
     };
-    if (oldInterface == L"grid" || oldInterface == L"fullscreen-grid") {
+    if (hasLegacyPickerSettings &&
+        (oldInterface == L"grid" || oldInterface == L"fullscreen-grid")) {
         const bool full = layout == L"fullscreen" || oldInterface == L"fullscreen-grid";
         add(L"General.Interface", full ? L"fullscreen" : L"panel");
         if (full) add(L"Fullscreen.Style", style == L"hexagons" ? L"hexagons" : L"grid");
     }
-    add(L"General.wallpaperFolder", legacyValue(L"wallpaperFolder", L"General.WallpaperFolder"));
-    add(L"General.toggleHotkey", legacyValue(L"toggleHotkey", L"General.OpenHotkey"), completeLegacy);
+    add(L"General.wallpaperFolder", legacyFolder);
+    add(L"General.toggleHotkey", legacyOpenHotkey, completeLegacy);
     add(L"General.wallpaperTransition", legacyValue(L"wallpaperTransition", L"General.WallpaperTransition"));
     add(L"Panel.Position", legacyValue(L"Picker.Position", L"Grid.Position"));
     add(L"Fullscreen.FullscreenDensity", legacyValue(L"Picker.FullscreenDensity", L"Grid.FullscreenDensity"));
@@ -25097,6 +25144,18 @@ static SettingsDraft ReadSettingsDraft() {
     }
     return result;
 }
+// Merge external settings into the visible draft without replacing local edits.
+static bool MergeWindhawkSettings(SettingsDraft& initial, SettingsDraft& draft,
+                                  SettingsDraft latest) {
+    if (latest == initial) return false;
+    for (const auto& [key, value] : latest) {
+        auto& pending = draft.at(key);
+        if (pending == initial.at(key)) pending = value;
+    }
+    initial = std::move(latest);
+    return true;
+}
+
 static bool CommitSettingsDraft(const SettingsDraft& initial, const SettingsDraft& draft,
                                 HWND owner, std::wstring& error) {
     auto next = Snapshot();
@@ -25349,6 +25408,7 @@ struct SettingsView {
         winrt::weak_ref<wux::FrameworkElement> element;
     };
     std::vector<DefaultLayoutRow> defaultLayoutRows;
+    std::map<std::wstring, std::wstring> sourceInputs;
 
     bool SettingAvailable(std::wstring_view key) const {
         return SettingsFieldAvailable(draft, key);
@@ -25369,6 +25429,7 @@ struct SettingsView {
     }
 
     void ReadDraft() {
+        sourceInputs.clear();
         initial = ReadSettingsDraft();
         explicitPickerReapply = false;
         draft = initial;
@@ -25415,12 +25476,11 @@ struct SettingsView {
     bool CopyDraft() { return CopySettingsDraft(draft); }
 
     void SyncWindhawkSettings() {
-        if (draft != initial || explicitPickerReapply) {
-            status.Text(L"Windhawk settings changed. Reopen this page after saving or discarding your draft.");
-            return;
-        }
-        ReadDraft();
+        if (!MergeWindhawkSettings(initial, draft, ReadSettingsDraft())) return;
         ShowPage(selected);
+        status.Text(draft != initial || explicitPickerReapply
+            ? L"Windhawk settings updated. Your unsaved edits are still pending."
+            : L"Windhawk settings updated.");
     }
 #endif
 #if EMBERVEIL_SETTINGS_MAWAQIT
@@ -25825,6 +25885,12 @@ struct SettingsView {
         addRow.Margin({0,5,0,5});
         wuxc::TextBox input;
         StyleSettingsInput(input);
+        input.Text(sourceInputs[field.key]);
+        input.TextChanged([this, listField, weak = winrt::make_weak(input)](auto const&, auto const&) {
+            if (const auto box = weak.get()) {
+                sourceInputs[listField->key] = box.Text().c_str();
+            }
+        });
         input.PlaceholderText(wcscmp(field.key, L"General.excludedWallpaperFilenames") == 0
             ? L"Filename or %pattern%" : L"Folder path");
         wuxc::Button browse;
@@ -25850,7 +25916,7 @@ struct SettingsView {
         wuxc::Button add;
         StyleButton(add);
         add.Content(winrt::box_value(winrt::hstring{L"Add"}));
-        const auto addEntry = [this, entries, write, weak = winrt::make_weak(input)] {
+        const auto addEntry = [this, entries, write, listField, weak = winrt::make_weak(input)] {
             auto box = weak.get();
             if (!box) return;
             std::wstring value = box.Text().c_str();
@@ -25868,6 +25934,7 @@ struct SettingsView {
             }
             auto next = entries;
             next.push_back(std::move(value));
+            sourceInputs.erase(listField->key);
             status.Text(L"");
             write(next);
         };
@@ -27400,12 +27467,12 @@ struct CompatibilitySettings {
     }
     static LRESULT CALLBACK ControlSkin(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR data){
         auto& self=*reinterpret_cast<CompatibilitySettings*>(data);
-        if (msg == WM_NCDESTROY) {
-            KillTimer(h, NativeSettingsSkin::toggleTimer);
+        if(msg==WM_NCDESTROY) {
+            KillTimer(h,NativeSettingsSkin::toggleTimer);
             self.skin.togglePoses.erase(h);
-            RemovePropW(h, L"SWS.NativeSkin.Hover");
-            RemoveWindowSubclass(h, ControlSkin, id);
-            return DefSubclassProc(h, msg, w, l);
+            RemovePropW(h,L"SWS.NativeSkin.Hover");
+            RemoveWindowSubclass(h,ControlSkin,id);
+            return DefSubclassProc(h,msg,w,l);
         }
         if(msg==WM_TIMER&&w==NativeSettingsSkin::toggleTimer){InvalidateRect(h,nullptr,FALSE);return 0;}
         const bool button=NativeSettingsSkin::IsClass(h,L"BUTTON");
@@ -27434,14 +27501,13 @@ struct CompatibilitySettings {
                 button?self.skin.Button(h,dc,r,GetDlgCtrlID(h)==saveId):
                 combo?self.skin.Combo(h,dc,r):self.skin.Slider(h,dc,r);
             self.skin.background=old;EndPaint(h,&ps);
-            if (!drawn) {
-            HDC fallback = GetDC(h);
-            if (fallback) {
-                DefSubclassProc(h, WM_PRINTCLIENT,
-                                reinterpret_cast<WPARAM>(fallback), 1);
-                ReleaseDC(h, fallback);
+            if(!drawn) {
+                HDC fallback=GetDC(h);
+                if(fallback) {
+                    DefSubclassProc(h,WM_PRINTCLIENT,reinterpret_cast<WPARAM>(fallback),PRF_CLIENT);
+                    ReleaseDC(h,fallback);
+                }
             }
-        }
             return 0;
         }
         if(msg==WM_ERASEBKGND)return TRUE;
@@ -27616,12 +27682,12 @@ struct CompatibilitySettings {
             AddAction(card,L"Copy the complete configuration for Windhawk Advanced.",L"Copy settings",[this]{SetStatus(CopySettingsDraft(draft)?L"Settings copied as JSON.":L"Could not copy settings.");});
             AddAction(card,L"Local settings take precedence until you change the same setting in Windhawk. Clear local overrides to return to Windhawk settings.",L"Use Windhawk settings",[this]{
                 if(!confirmReset){confirmReset=true;SetStatus(L"Click again to clear local overrides and discard the draft.");return;}
-                if (Store({}, owner)) {
-                    initial = ReadSettingsDraft();
-                    draft = initial;
+                if(Store({}, owner)) {
+                    initial=ReadSettingsDraft();
+                    draft=initial;
                     sourceInputs.clear();
-                    explicitReapply = false;
-                    confirmReset = false;
+                    explicitReapply=false;
+                    confirmReset=false;
                     BuildPage(false);
                     SetStatus(L"Now using Windhawk settings.");
                 }
@@ -27893,8 +27959,11 @@ struct CompatibilitySettings {
         }
     }
     void Sync(){
-        if(draft!=initial||explicitReapply){SetStatus(L"Windhawk settings changed. Save or discard the draft to continue.");return;}
-        initial=ReadSettingsDraft();draft=initial;BuildPage(false);
+        if (!MergeWindhawkSettings(initial, draft, ReadSettingsDraft())) return;
+        BuildPage(false);
+        SetStatus(draft != initial || explicitReapply
+            ? L"Windhawk settings updated. Your unsaved edits are still pending."
+            : L"Windhawk settings updated.");
     }
 };
 static LRESULT CALLBACK CompatibilitySettingsProc(HWND h,UINT m,WPARAM w,LPARAM l) {
