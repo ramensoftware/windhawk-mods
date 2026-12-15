@@ -2,22 +2,24 @@
 // @id              winnotch-11
 // @name            WinNotch 11
 // @description     A MacBook-style notch for Windows 11 with a media player, calendar, camera mirror, volume mixer, live HUDs and snap layouts
-// @version         2.16
+// @version         2.17
 // @author          takhlong201-code
 // @github	    https://github.com/takhlong201-code
-// @include         explorer.exe
-// @compilerOptions -lgdiplus -lgdi32 -luser32 -lole32 -loleaut32 -lruntimeobject -lmf -lmfplat -lmfreadwrite -lmfuuid -ldwmapi -lshell32 -lversion -lpowrprof -lwbemuuid -lwinhttp
+// @include         windhawk.exe
+// @compilerOptions -lgdiplus -lgdi32 -luser32 -lole32 -loleaut32 -lruntimeobject -lmf -lmfplat -lmfreadwrite -lmfuuid -ldwmapi -lshell32 -lversion -lwinhttp -lshcore -luuid
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # WinNotch 11
 
+![WinNotch 11 demo](https://raw.githubusercontent.com/takhlong201-code/winnotch-assets/main/winnotch-demo.gif)
+
 A MacBook-style **notch** for the top edge of your primary monitor. Most of the time
 it is a quiet black pill. Click it (or hover over it) and it grows into a
 Dynamic Island-style panel with a media player, calendar, camera mirror and volume
 mixer. It also stretches sideways to show short, live toasts: copied text, charging,
-and volume / brightness changes.
+and volume changes.
 
 Everything is drawn with smooth, spring-based animations at about 60 FPS, and almost
 every part can be turned on or off in the settings.
@@ -39,7 +41,7 @@ Calendar, Camera and Volume pages can be hidden in the settings:
 - **Home (media player):** cover art with a soft glow in the cover's colors, title,
   artist, previous / play-pause / next buttons, and a clean progress bar you can **click
   or drag to seek**. It works with anything that uses the Windows media controls
-  (Spotify, browsers, media players, ...). The battery level is shown in the header.
+  (Spotify, browsers, media players, ...).
 - **Calendar:** large clock (12 or 24-hour) with the weekday and full date, and a month
   view that highlights today and shows the neighbouring days faintly. The week can start
   on Monday or Sunday.
@@ -49,16 +51,14 @@ Calendar, Camera and Volume pages can be hidden in the settings:
 - **Volume:** output and input volume, mute buttons, a button to switch the default
   device, and per-app sliders for the apps that are currently playing sound.
 
-The gear button in the header opens Windhawk.
+Right-click the notch to open Windhawk.
 
 ### Live toasts that expand sideways
 - **Copied:** a check mark and "Copied" when you copy text. Only the fact that something
   was copied is used, the clipboard content is never read.
 - **Charging:** the word "Charging" on the left and a lightning bolt on the right when
   you plug in the charger.
-- **Volume and brightness HUD:** change the volume or the screen brightness and the notch
-  widens to show an animated level bar. If you change both at the same time, both
-  indicators are shown without getting in each other's way.
+- **Volume HUD:** change the volume and the notch widens to show an animated level bar.
 
 ### Notifications
 New Windows toast notifications are mirrored in the notch with the app icon, title,
@@ -69,6 +69,12 @@ Drag a window by its title bar up to the notch and a bar of layouts appears (hal
 full screen, quarters, ...). Drop the window on a slot to place it there. While you
 drag, the cursor is kept a few pixels below the top screen edge so that Windows does
 not show its own full-screen "maximize" preview on top of the notch.
+
+## Similar mods
+
+[Dynamic Island for Windows](https://windhawk.net/mods/dynamic-island-for-windows) and
+Mac Island & Dock also draw a notch or island at the top of the screen. WinNotch 11 adds
+snap layouts by dragging a window onto the notch and a live camera mirror.
 
 ## Settings
 
@@ -82,11 +88,11 @@ All settings are grouped so they are easy to find:
 | Media player | Cover art and sound bars on the collapsed notch, lyrics (on the closed notch, in the open notch, boldness), cover glow strength |
 | Calendar | 12 / 24-hour clock, first day of the week |
 | Camera | Mirror the image, which camera to use |
-| Audio and HUD | Volume HUD, brightness HUD, HUD duration, number of apps in the mixer |
-| Power | Battery in the header, charging toast and its duration |
+| Audio and HUD | Volume HUD, HUD duration, bar color, number of apps in the mixer |
+| Power | Focus toast, charging toast and its duration |
 | Clipboard | "Copied" toast and its duration |
 | Privacy indicators | Microphone dot, camera dot |
-| Notifications | Mirror notifications, how long they stay, a test button |
+| Notifications | Mirror notifications, how long they stay, a test switch |
 | Snap layouts | Enable, trigger margin, bar size, apply delay, block drag-to-top maximize |
 
 The language can follow Windows automatically, or be set to English or Vietnamese.
@@ -95,15 +101,18 @@ The language can follow Windows automatically, or be set to English or Vietnames
 
 - Designed for Windows 11 on the **primary monitor**. The notch hides itself while a
   fullscreen app is in the foreground (can be turned off).
-- The brightness HUD works with built-in (laptop) displays.
+- Clicking the device name on the Volume page changes the Windows default audio device.
+  This is a Windows setting, so it stays after the mod is turned off or removed.
 - Mirroring notifications uses the Windows notification listener. If nothing shows up,
   check *Settings > Privacy & security > Notifications*.
 - Windows that run as administrator cannot be moved by the snap bar.
 - Microphone and camera dots are based on Windows' own privacy usage data. Cameras that
   Windows does not report may not light the dot.
-- The only network use is the optional lyrics lookup: the song title, artist and length
-  are sent to lrclib.net to find synced lyrics. Turn off *Show lyrics on the notch* to
-  disable it. Camera video, the clipboard and your notifications never leave your PC.
+- Lyrics are **on by default**. While they are on, the title, artist and length of whatever
+  Windows reports as playing (songs, but also videos in a browser) are sent to lrclib.net
+  to find synced lyrics. Turn off *Show lyrics on the notch* in the settings to stop this.
+  Camera video, the clipboard and your notifications never leave your PC.
+- The mod runs as a tool mod in its own windhawk.exe process, not inside Explorer.
 - Every setting lists its default value in its description.
 */
 // ==/WindhawkModReadme==
@@ -179,7 +188,7 @@ The language can follow Windows automatically, or be set to English or Vietnames
     $description: "Default: 400."
   - hoverCloseDelayMs: 0
     $name: Hover close delay (ms)
-    $description: "How long the cursor must stay away before the panel closes. Default: 0."
+    $description: "How long the cursor must stay away before the panel closes. Values below 50 count as 50. Default: 0."
   - animationMs: 600
     $name: Open animation duration (ms)
     $description: "Default: 600."
@@ -222,7 +231,7 @@ The language can follow Windows automatically, or be set to English or Vietnames
     $description: "Default: on."
   - showLyrics: true
     $name: Show lyrics on the notch
-    $description: "Synced lyrics (from lrclib.net) in the notch, in the color of the song. You can also switch this on and off by right-clicking the notch. Default: on."
+    $description: "Synced lyrics (from lrclib.net) in the notch, in the color of the song. While on, you can also hide them for now by right-clicking the notch. Turning this off stops all lyrics requests. Default: on."
   - showLyricsInPanel: false
     $name: Show lyrics when the notch is open
     $description: "Turn off to keep the open notch at its normal size, without the lyrics column. The lyrics still show on the closed notch. Default: off."
@@ -243,7 +252,7 @@ The language can follow Windows automatically, or be set to English or Vietnames
     $description: "The open notch grows to the right by this much to make room for the lyrics. Default: 160."
   - lyricsOffsetMs: 0
     $name: Lyrics timing offset (ms)
-    $description: "Starting value. Negative makes the lyrics appear later, positive earlier. Right-click the notch to nudge it by 0.25 s while a song plays. Default: 0."
+    $description: "Starting value. Negative makes the lyrics appear later, positive earlier. Right-click the notch to nudge it by 0.25 s until the mod restarts or settings change. Default: 0."
   - lyricsLeadMs: 500
     $name: Show each lyric line earlier by (ms)
     $description: "A new line starts to slide in this long before its time, so it is fully there when the singing starts. Fast songs with short lines get a smaller lead automatically. 0 = exactly on time. Default: 500."
@@ -283,13 +292,10 @@ The language can follow Windows automatically, or be set to English or Vietnames
     $description: "Default: on."
   - hudDurationMs: 2300
     $name: HUD duration (ms)
-    $description: "How long the volume and brightness indicators stay visible. Default: 2300."
+    $description: "How long the volume indicator stays visible. Default: 2300."
   - volumeBarColor: "#806A6B"
     $name: Volume bar color
     $description: "Color of the volume bar, as #RRGGBB. Default: #806A6B."
-  - brightnessBarColor: "#806A6B"
-    $name: Brightness bar color
-    $description: "Color of the brightness bar, as #RRGGBB. Default: #806A6B."
   - maxApps: 3
     $name: Apps shown in the volume page (1-3)
     $description: "Default: 3."
@@ -363,8 +369,9 @@ The language can follow Windows automatically, or be set to English or Vietnames
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <audiopolicy.h>
-#include <powrprof.h>
-#include <wbemidl.h>
+#include <shellscalingapi.h>
+#include <shlobj.h>
+#include <knownfolders.h>
 #include <winhttp.h>
 #include <comdef.h>
 #include <objidl.h>
@@ -441,7 +448,6 @@ struct {
     bool barsUseAccent;
     int barSensitivity;
     unsigned volBarRgb;
-    unsigned brightBarRgb;
     int panelScale;
     int pageScale;
     int musicExtraWidth;
@@ -469,7 +475,6 @@ struct {
     int cameraDevice;
     // Audio and HUD
     bool showVolumeHud;
-    bool showBrightnessHud;
     int hudDurationMs;
     int maxApps;
     // Power
@@ -533,18 +538,17 @@ static HANDLE g_mediaThread = nullptr;
 static HANDLE g_notifThread = nullptr;
 static HANDLE g_stop = nullptr;
 static HWND volatile g_hwnd = nullptr;
-static HPOWERNOTIFY g_hPowerSettingNotify = nullptr;
 
 static const WCHAR kClassName[] = L"WinNotch11Wnd";
 static const UINT WM_REFRESH = WM_APP + 1;
+static const UINT WM_VOLUME_CHANGED = WM_APP + 2;
+static const UINT WM_AUDIO_DEVICE_CHANGED = WM_APP + 3;
 
-static const GUID kGuidVideoDisplayBrightness = {
-    0xaded5e82, 0xb909, 0x4619, {0x99, 0x49, 0xf5, 0xd7, 0x1d, 0xce, 0x8b, 0xd5}};
 
 // Window / monitor
 static RECT g_mon = {};
 static float g_scale = 1.0f;
-static int g_winX = 0, g_winY = 0, g_winW = 0, g_winH = 0;
+static int g_winX = 0, g_winY = 0, g_winW = 0;
 static bool g_hidden = false;
 static bool g_dirty = true;
 
@@ -586,7 +590,7 @@ static float g_peakRef = 0.1f; // slowly falling reference so quiet and loud aud
 static float g_histMax = 0;
 static double g_histClock = 0;
 
-// Independent HUD states for volume & brightness
+// Independent HUD states for volume
 struct HudBarState {
     bool active = false;
     bool muted = false;
@@ -597,17 +601,12 @@ struct HudBarState {
     double alpha = 0.0;
 };
 static HudBarState g_hudVol;
-static HudBarState g_hudBright;
-static double g_aDual = 0;
 static float g_lastSeenVol = -1.0f;
 static bool g_lastSeenMute = false;
-static int g_lastSeenBright = -1;
-static std::atomic<int> g_eventBrightPct{-1};
 
 // Pages: 0 = media, 1 = camera, 2 = calendar, 3 = volume
 static int g_lastPage = 1;
-static float g_openM = 1.0f;  // how far the panel is open (0..1), for the header animation
-static RectF g_tabCal, g_tabVol, g_gearRect;
+static RectF g_tabCal, g_tabVol;
 
 struct AudioRow {
     std::wstring key;
@@ -777,12 +776,8 @@ static std::unique_ptr<Bitmap> g_halo;
 static const int kArtSizes[4] = {256, 128, 64, 32};
 static std::unique_ptr<Bitmap> g_artLevel[4];
 static int g_acc[3] = {170, 170, 178};
-static float g_accGlow = 0.35f;
 
 // System stats
-static double g_cpu = 0;
-static int g_ram = 0;
-static int g_batt = -1;
 static bool g_charging = false;
 
 // ---------------------------------------------------------------------------
@@ -834,7 +829,6 @@ static void LoadSettings() {
             return out;
         };
         g_settings.volBarRgb = parse(L"audio.volumeBarColor", 0x70B8FF);
-        g_settings.brightBarRgb = parse(L"audio.brightnessBarColor", 0xFFD60A);
     }
     g_settings.panelScale = I(L"appearance.panelScale", 60, 130);
     g_settings.pageScale = I(L"appearance.pageScale", 60, 110);
@@ -908,7 +902,6 @@ static void LoadSettings() {
     g_settings.cameraDevice = I(L"camera.deviceIndex", 0, 15);
 
     g_settings.showVolumeHud = B(L"audio.showVolumeHud");
-    g_settings.showBrightnessHud = false;  // the brightness HUD was removed
     g_settings.hudDurationMs = I(L"audio.hudDurationMs", 600, 10000);
     g_settings.maxApps = I(L"audio.maxApps", 1, kMaxApps);
 
@@ -1126,10 +1119,40 @@ static DWORD WINAPI MediaThread(LPVOID) {
     }
 
     std::wstring lastKey;
+    std::vector<BYTE> lastArt;
+
+    // Player events wake this thread; the revokers unsubscribe when replaced or destroyed.
+    static std::atomic<bool> propsChanged{false};
+    GlobalSystemMediaTransportControlsSessionManager::CurrentSessionChanged_revoker onSession;
+    GlobalSystemMediaTransportControlsSession watched{nullptr};
+    GlobalSystemMediaTransportControlsSession::MediaPropertiesChanged_revoker onProps;
+    GlobalSystemMediaTransportControlsSession::PlaybackInfoChanged_revoker onPlayback;
+    GlobalSystemMediaTransportControlsSession::TimelinePropertiesChanged_revoker onTimeline;
+    try {
+        onSession = mgr.CurrentSessionChanged(winrt::auto_revoke,
+                                              [](auto&&, auto&&) { SetEvent(g_wake); });
+    } catch (...) {
+    }
 
     do {
         try {
             auto sess = mgr.GetCurrentSession();
+            if (sess != watched) {
+                onProps.revoke();
+                onPlayback.revoke();
+                onTimeline.revoke();
+                watched = sess;
+                if (sess) {
+                    onProps = sess.MediaPropertiesChanged(winrt::auto_revoke, [](auto&&, auto&&) {
+                        propsChanged = true;
+                        SetEvent(g_wake);
+                    });
+                    onPlayback = sess.PlaybackInfoChanged(
+                        winrt::auto_revoke, [](auto&&, auto&&) { SetEvent(g_wake); });
+                    onTimeline = sess.TimelinePropertiesChanged(
+                        winrt::auto_revoke, [](auto&&, auto&&) { SetEvent(g_wake); });
+                }
+            }
             if (!sess) {
                 {
                     std::lock_guard<std::mutex> lk(g_mtx);
@@ -1141,7 +1164,8 @@ static DWORD WINAPI MediaThread(LPVOID) {
                 }
                 lastKey.clear();
                 g_seekRequest = -1;
-                if (WaitForSingleObject(g_stop, 600) == WAIT_OBJECT_0) break;
+                HANDLE idle[2] = {g_stop, g_wake};
+                if (WaitForMultipleObjects(2, idle, FALSE, 5000) == WAIT_OBJECT_0) break;
                 continue;
             }
 
@@ -1180,7 +1204,8 @@ static DWORD WINAPI MediaThread(LPVOID) {
             std::wstring key = title + L"\x1f" + artist;
             bool changed = key != lastKey;
             std::vector<BYTE> bytes;
-            if (changed) {
+            bool reloadArt = propsChanged.exchange(false) || changed;
+            if (reloadArt) {
                 lastKey = key;
                 try {
                     auto ref = props.Thumbnail();
@@ -1200,6 +1225,10 @@ static DWORD WINAPI MediaThread(LPVOID) {
                 }
             }
 
+            // The cover often arrives after the title, so compare the picture itself.
+            bool artUpdated = reloadArt && (changed || (!bytes.empty() && bytes != lastArt));
+            if (artUpdated) lastArt = bytes;
+
             std::lock_guard<std::mutex> lk(g_mtx);
             g_media.active = playing || paused || !title.empty();
             g_media.playing = playing;
@@ -1209,7 +1238,7 @@ static DWORD WINAPI MediaThread(LPVOID) {
             g_media.pos = pos;
             g_media.dur = dur;
             g_media.stamp = GetTickCount64();
-            if (changed) {
+            if (artUpdated) {
                 g_media.art = std::move(bytes);
                 g_media.artVer++;
             }
@@ -1217,7 +1246,7 @@ static DWORD WINAPI MediaThread(LPVOID) {
         } catch (...) {
         }
         HANDLE waits[2] = {g_stop, g_wake};
-        if (WaitForMultipleObjects(2, waits, FALSE, 600) == WAIT_OBJECT_0) break;
+        if (WaitForMultipleObjects(2, waits, FALSE, 5000) == WAIT_OBJECT_0) break;
     } while (true);
 
     return 0;
@@ -1266,7 +1295,6 @@ static void ComputeAccent() {
     g_acc[0] = 170;
     g_acc[1] = 170;
     g_acc[2] = 178;
-    g_accGlow = 0.35f;
     if (!g_art) return;
 
     const int N = 24;
@@ -1304,14 +1332,11 @@ static void ComputeAccent() {
 
     double r = sr / sw, g = sg / sw, b = sb / sw;
     double mx = std::max(r, std::max(g, b));
-    double mn = std::min(r, std::min(g, b));
     if (mx < 1.0) return;
-    double sat = (mx - mn) / mx;
     double lift = 240.0 / mx;
     g_acc[0] = (int)std::min(255.0, r * lift);
     g_acc[1] = (int)std::min(255.0, g * lift);
     g_acc[2] = (int)std::min(255.0, b * lift);
-    g_accGlow = 0.35f + 0.65f * (float)std::clamp(sat * 1.5, 0.0, 1.0);
 }
 
 static const int kHaloSize = 96;
@@ -1492,6 +1517,22 @@ static void PushTestNotif() {
     PushNotif(std::move(n));
 }
 
+// The app's name as the Start menu shows it, for when the notification API cannot tell.
+static std::wstring ShellAppName(PCWSTR appUserModelId) {
+    std::wstring name;
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, 0, appUserModelId,
+                                            __uuidof(IShellItem), (void**)&item))) {
+        PWSTR text = nullptr;
+        if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &text))) {
+            name = text;
+            CoTaskMemFree(text);
+        }
+        item->Release();
+    }
+    return name;
+}
+
 static DWORD WINAPI NotifThread(LPVOID) {
     using namespace winrt::Windows::UI::Notifications;
     using namespace winrt::Windows::UI::Notifications::Management;
@@ -1563,6 +1604,12 @@ static DWORD WINAPI NotifThread(LPVOID) {
                     }
                 } catch (...) {
                     n.logo.clear();
+                }
+                if (n.app.empty()) {
+                    try {
+                        n.app = ShellAppName(un.AppInfo().AppUserModelId().c_str());
+                    } catch (...) {
+                    }
                 }
                 if (n.title.empty()) n.title = n.app;
                 if (!n.title.empty()) PushNotif(std::move(n));
@@ -2006,12 +2053,8 @@ static void SyncAudioToUi() {
 }
 
 // ---------------------------------------------------------------------------
-// System stats + Volume & Brightness HUD triggers
+// System stats + volume HUD triggers
 // ---------------------------------------------------------------------------
-
-static ULONGLONG FtToU64(const FILETIME& ft) {
-    return ((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
-}
 
 // ---------------------------------------------------------------------------
 // Privacy indicators (microphone / camera). Detection runs on its own thread.
@@ -2073,7 +2116,10 @@ static ConsentResult ScanConsent(const wchar_t* capability) {
     HKEY hives[2] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
     for (HKEY hive : hives) {
         HKEY root = nullptr;
-        if (RegOpenKeyExW(hive, path.c_str(), 0, KEY_READ, &root) != ERROR_SUCCESS) continue;
+        REGSAM view = hive == HKEY_LOCAL_MACHINE ? KEY_WOW64_64KEY : 0;
+        if (RegOpenKeyExW(hive, path.c_str(), 0, KEY_READ | view, &root) != ERROR_SUCCESS) {
+            continue;
+        }
         ConsentScanKey(root, res);
         HKEY np = nullptr;
         if (RegOpenKeyExW(root, L"NonPackaged", 0, KEY_READ, &np) == ERROR_SUCCESS) {
@@ -2153,9 +2199,38 @@ static DWORD WINAPI PrivacyThread(LPVOID) {
     SC_HANDLE scm = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
     SC_HANDLE svc = scm ? OpenServiceW(scm, L"FrameServer", SERVICE_QUERY_STATUS) : nullptr;
 
+    // Wake up when Windows changes its privacy usage records.
+    HKEY watchKeys[2] = {};
+    HANDLE waits[3] = {g_stop};
+    DWORD waitCount = 1;
+    HKEY watchHives[2] = {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    auto arm = [](HKEY key, HANDLE event) {
+        RegNotifyChangeKeyValue(key, TRUE, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET,
+                                event, TRUE);
+    };
+    for (int i = 0; i < 2; i++) {
+        REGSAM view = i == 1 ? KEY_WOW64_64KEY : 0;
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(watchHives[i],
+                          L"Software\\Microsoft\\Windows\\CurrentVersion\\"
+                          L"CapabilityAccessManager\\ConsentStore",
+                          0, KEY_NOTIFY | view, &key) != ERROR_SUCCESS) {
+            continue;
+        }
+        HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        arm(key, event);
+        watchKeys[waitCount - 1] = key;
+        waits[waitCount++] = event;
+    }
+
     bool logged = false;
     int lastMic = -1, lastCam = -1;
+    DWORD woke = WAIT_TIMEOUT;
     do {
+        if (woke > WAIT_OBJECT_0 && woke < WAIT_OBJECT_0 + waitCount) {
+            DWORD i = woke - WAIT_OBJECT_0;
+            arm(watchKeys[i - 1], waits[i]);  // before reading, so no change is missed
+        }
         if (!g_settings.showMicDot && !g_settings.showCameraDot) {
             g_privMic = false;
             g_privCam = false;
@@ -2186,7 +2261,17 @@ static DWORD WINAPI PrivacyThread(LPVOID) {
         }
         g_privMic = mic;
         g_privCam = cam;
-    } while (WaitForSingleObject(g_stop, 500) == WAIT_TIMEOUT);
+        // Capture sessions without a registry record have no notification, so keep a slow
+        // fallback check: every second while a dot is lit, every 5 seconds otherwise.
+    } while ((woke = WaitForMultipleObjects(waitCount, waits, FALSE,
+                                            g_privMic || g_privCam ? 1000 : 5000)) !=
+                 WAIT_OBJECT_0 &&
+             woke != WAIT_FAILED);
+
+    for (DWORD i = 1; i < waitCount; i++) {
+        RegCloseKey(watchKeys[i - 1]);
+        CloseHandle(waits[i]);
+    }
 
     if (svc) CloseServiceHandle(svc);
     if (scm) CloseServiceHandle(scm);
@@ -2220,77 +2305,7 @@ static bool QueryMasterVolume(float& outVol, bool& outMute) {
     return ok;
 }
 
-static int QueryWmiBrightnessPct() {
-    static ULONGLONG lastTry = 0;
-    static int cached = -1;
-    ULONGLONG tnow = GetTickCount64();
-    if (lastTry && tnow - lastTry < 1000) return cached;
-    lastTry = tnow;
-    cached = -1;
-    int result = -1;
-    IWbemLocator* loc = nullptr;
-    IWbemServices* svc = nullptr;
-    IEnumWbemClassObject* enumObj = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER,
-                                IID_IWbemLocator, (void**)&loc))) {
-        return -1;
-    }
-    BSTR ns = SysAllocString(L"ROOT\\WMI");
-    if (ns && SUCCEEDED(loc->ConnectServer(ns, nullptr, nullptr, nullptr, 0, nullptr, nullptr, &svc)) &&
-        svc) {
-        HRESULT setSecHr = CoSetProxyBlanket(svc, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr,
-                                            RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
-                                            nullptr, EOAC_NONE);
-        BSTR q = SysAllocString(L"SELECT CurrentBrightness FROM WmiMonitorBrightness");
-        if (SUCCEEDED(setSecHr) && q &&
-            SUCCEEDED(svc->ExecQuery(SysAllocString(L"WQL"), q,
-                                     WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
-                                     nullptr, &enumObj)) &&
-            enumObj) {
-            IWbemClassObject* obj = nullptr;
-            ULONG ret = 0;
-            if (enumObj->Next(WBEM_INFINITE, 1, &obj, &ret) == S_OK && obj) {
-                VARIANT vt;
-                VariantInit(&vt);
-                if (SUCCEEDED(obj->Get(L"CurrentBrightness", 0, &vt, nullptr, nullptr))) {
-                    if (vt.vt == VT_UI1) result = std::clamp<int>(vt.bVal, 0, 100);
-                    else if (vt.vt == VT_I4) result = std::clamp<int>(vt.lVal, 0, 100);
-                    else if (vt.vt == VT_UI4) result = std::clamp<int>(vt.ulVal, 0, 100);
-                }
-                VariantClear(&vt);
-                obj->Release();
-            }
-        }
-        if (q) SysFreeString(q);
-    }
-    if (ns) SysFreeString(ns);
-    SafeRelease(enumObj);
-    SafeRelease(svc);
-    SafeRelease(loc);
-    cached = result;
-    return result;
-}
 
-static int QueryDisplayBrightnessPct(bool ac) {
-    static const GUID kVideoSubgroup = {
-        0x7516b95f, 0xf776, 0x4464, {0x8c, 0x53, 0x06, 0x16, 0x7f, 0x40, 0xcc, 0x99}};
-    static const GUID kBrightnessSetting = {
-        0xaded5e82, 0xb909, 0x4619, {0x99, 0x49, 0xf5, 0xd7, 0x1d, 0xce, 0x8b, 0xd5}};
-
-    GUID* activeScheme = nullptr;
-    if (PowerGetActiveScheme(nullptr, &activeScheme) == ERROR_SUCCESS && activeScheme) {
-        DWORD val = 0;
-        DWORD type = 0;
-        DWORD sz = sizeof(val);
-        DWORD rc = ac ? PowerReadACValue(nullptr, activeScheme, &kVideoSubgroup, &kBrightnessSetting,
-                                         &type, (LPBYTE)&val, &sz)
-                      : PowerReadDCValue(nullptr, activeScheme, &kVideoSubgroup, &kBrightnessSetting,
-                                         &type, (LPBYTE)&val, &sz);
-        LocalFree(activeScheme);
-        if (rc == ERROR_SUCCESS) return (int)std::clamp<DWORD>(val, 0, 100);
-    }
-    return QueryWmiBrightnessPct();
-}
 
 static void TriggerVolHud(float vol, bool mute, ULONGLONG now) {
     if (!g_settings.showVolumeHud) return;
@@ -2298,7 +2313,6 @@ static void TriggerVolHud(float vol, bool mute, ULONGLONG now) {
         g_hudVol.until = std::max(g_hudVol.until, now + (ULONGLONG)g_settings.hudDurationMs);
         return;
     }
-    g_hudBright.active = false;  // only the control being changed is shown
     g_hudVol.active = true;
     g_hudVol.value = std::clamp(vol, 0.0f, 1.0f);
     g_hudVol.muted = mute;
@@ -2306,85 +2320,122 @@ static void TriggerVolHud(float vol, bool mute, ULONGLONG now) {
     g_dirty = true;
 }
 
-static void TriggerBrightHud(int pct, ULONGLONG now) {
-    if (!g_settings.showBrightnessHud) return;
-    g_hudVol.active = false;
-    g_hudBright.active = true;
-    g_hudBright.value = std::clamp(pct, 0, 100) / 100.0f;
-    g_hudBright.muted = false;
-    g_hudBright.until = now + (ULONGLONG)g_settings.hudDurationMs;
-    g_dirty = true;
+
+// Core Audio calls these on its own threads, so they only post a message to the UI thread.
+// The objects are static, so reference counting does nothing.
+static std::atomic<HWND> g_volumeTarget{nullptr};
+
+class VolumeCallback : public IAudioEndpointVolumeCallback {
+  public:
+    ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IAudioEndpointVolumeCallback)) {
+            *out = static_cast<IAudioEndpointVolumeCallback*>(this);
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    HRESULT STDMETHODCALLTYPE OnNotify(PAUDIO_VOLUME_NOTIFICATION_DATA) override {
+        PostMessageW(g_volumeTarget, WM_VOLUME_CHANGED, 0, 0);
+        return S_OK;
+    }
+};
+
+class DeviceCallback : public IMMNotificationClient {
+  public:
+    ULONG STDMETHODCALLTYPE AddRef() override { return 1; }
+    ULONG STDMETHODCALLTYPE Release() override { return 1; }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (iid == __uuidof(IUnknown) || iid == __uuidof(IMMNotificationClient)) {
+            *out = static_cast<IMMNotificationClient*>(this);
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole role,
+                                                     LPCWSTR) override {
+        if (flow == eRender && role == eConsole) {
+            PostMessageW(g_volumeTarget, WM_AUDIO_DEVICE_CHANGED, 0, 0);
+        }
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnPropertyValueChanged(LPCWSTR, const PROPERTYKEY) override {
+        return S_OK;
+    }
+};
+
+static VolumeCallback g_volumeCallback;
+static DeviceCallback g_deviceCallback;
+static IMMDeviceEnumerator* g_volumeEnum = nullptr;
+static IAudioEndpointVolume* g_volumeEndpoint = nullptr;
+
+static void UnwatchEndpoint() {
+    if (g_volumeEndpoint) {
+        g_volumeEndpoint->UnregisterControlChangeNotify(&g_volumeCallback);
+        g_volumeEndpoint->Release();
+        g_volumeEndpoint = nullptr;
+    }
 }
 
-static void PollVolumeAndBrightness(ULONGLONG now) {
-    float vol = 0.0f;
-    bool mute = false;
-    if (QueryMasterVolume(vol, mute)) {
-        if (g_lastSeenVol < 0.0f) {
-            g_lastSeenVol = vol;
-            g_lastSeenMute = mute;
-            g_hudVol.value = g_hudVol.animValue = vol;
-        } else if (std::fabs(vol - g_lastSeenVol) > 0.004f || mute != g_lastSeenMute) {
-            g_lastSeenVol = vol;
-            g_lastSeenMute = mute;
-            TriggerVolHud(vol, mute, now);
-        }
-    }
-
-    auto applyBrightness = [now](int pct) {
-        if (g_lastSeenBright < 0) {
-            g_hudBright.value = g_hudBright.animValue = pct / 100.0f;
-        } else if (pct != g_lastSeenBright) {
-            TriggerBrightHud(pct, now);
-        }
-        g_lastSeenBright = pct;
-    };
-
-    static int lastPolled = -1;
-    // The power-scheme value lags behind the real brightness for a moment after a key press.
-    // Right after a live event the polled value is therefore ignored, so the number never
-    // jumps back to an old value.
-    static ULONGLONG ignorePollUntil = 0;
-    int evBr = g_eventBrightPct.exchange(-1);
-    if (evBr >= 0) {
-        ignorePollUntil = now + 450;
-        applyBrightness(evBr);
+static void WatchDefaultEndpoint() {
+    UnwatchEndpoint();
+    IMMDevice* dev = nullptr;
+    if (!g_volumeEnum ||
+        FAILED(g_volumeEnum->GetDefaultAudioEndpoint(eRender, eConsole, &dev))) {
         return;
     }
-    if (now < ignorePollUntil) return;
-    int br = QueryDisplayBrightnessPct(g_charging);
-    if (br >= 0 && br != lastPolled) {
-        lastPolled = br;
-        applyBrightness(br);
+    if (SUCCEEDED(dev->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_INPROC_SERVER, nullptr,
+                                (void**)&g_volumeEndpoint))) {
+        g_volumeEndpoint->RegisterControlChangeNotify(&g_volumeCallback);
+    }
+    dev->Release();
+}
+
+static void StartVolumeWatch(HWND hwnd) {
+    g_volumeTarget = hwnd;
+    if (SUCCEEDED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
+                                   __uuidof(IMMDeviceEnumerator), (void**)&g_volumeEnum))) {
+        g_volumeEnum->RegisterEndpointNotificationCallback(&g_deviceCallback);
+        WatchDefaultEndpoint();
     }
 }
+
+static void StopVolumeWatch() {
+    UnwatchEndpoint();
+    if (g_volumeEnum) {
+        g_volumeEnum->UnregisterEndpointNotificationCallback(&g_deviceCallback);
+        g_volumeEnum->Release();
+        g_volumeEnum = nullptr;
+    }
+}
+
+// Reads the master volume and shows the HUD if it changed. Runs when Windows reports a change.
+static void CheckVolume() {
+    float vol = 0.0f;
+    bool mute = false;
+    if (!QueryMasterVolume(vol, mute)) return;
+    if (g_lastSeenVol < 0.0f) {
+        g_lastSeenVol = vol;
+        g_lastSeenMute = mute;
+        g_hudVol.value = g_hudVol.animValue = vol;
+    } else if (std::fabs(vol - g_lastSeenVol) > 0.004f || mute != g_lastSeenMute) {
+        g_lastSeenVol = vol;
+        g_lastSeenMute = mute;
+        TriggerVolHud(vol, mute, GetTickCount64());
+    }
+}
+
 
 static void UpdateStats() {
     ULONGLONG now = GetTickCount64();
-    static ULONGLONG lastIdle = 0, lastTotal = 0;
-    FILETIME idle, kernel, user;
-    if (GetSystemTimes(&idle, &kernel, &user)) {
-        ULONGLONG i = FtToU64(idle);
-        ULONGLONG t = FtToU64(kernel) + FtToU64(user);
-        if (lastTotal && t > lastTotal) {
-            double di = (double)(i - lastIdle), dt = (double)(t - lastTotal);
-            g_cpu = std::clamp(100.0 * (1.0 - di / dt), 0.0, 100.0);
-        }
-        lastIdle = i;
-        lastTotal = t;
-    }
-    MEMORYSTATUSEX ms = {sizeof(ms)};
-    if (GlobalMemoryStatusEx(&ms)) g_ram = (int)ms.dwMemoryLoad;
-
     SYSTEM_POWER_STATUS sps = {};
-    if (GetSystemPowerStatus(&sps) && sps.BatteryLifePercent <= 100 &&
-        !(sps.BatteryFlag & 128)) {
-        g_batt = sps.BatteryLifePercent;
-        g_charging = sps.ACLineStatus == 1;
-    } else {
-        g_batt = -1;
-        g_charging = false;
-    }
+    g_charging = GetSystemPowerStatus(&sps) && !(sps.BatteryFlag & 128) && sps.ACLineStatus == 1;
 
     if (!g_chargeInit) {
         g_chargeInit = true;
@@ -2395,6 +2446,7 @@ static void UpdateStats() {
     }
     g_prevCharging = g_charging;
 }
+
 
 // ---------------------------------------------------------------------------
 // Rendering resources
@@ -2636,20 +2688,6 @@ static void DrawBolt(Graphics& g, float cx, float cy, float s, float k) {
     g.FillPolygon(&b, p, 6);
 }
 
-static void DrawSunIcon(Graphics& g, float cx, float cy, float s, Color c) {
-    SolidBrush b(c);
-    float r = 4.2f * s;
-    g.FillEllipse(&b, cx - r, cy - r, r * 2, r * 2);
-    Pen pen(c, 1.5f * s);
-    pen.SetStartCap(LineCapRound);
-    pen.SetEndCap(LineCapRound);
-    const float kPi = 3.14159265f;
-    for (int i = 0; i < 8; i++) {
-        float a = i * kPi / 4.0f;
-        g.DrawLine(&pen, cx + std::cos(a) * 6.5f * s, cy + std::sin(a) * 6.5f * s,
-                   cx + std::cos(a) * 9.0f * s, cy + std::sin(a) * 9.0f * s);
-    }
-}
 
 static Color Accent(float toWhite, float k) {
     int r = g_acc[0] + (int)((255 - g_acc[0]) * toWhite);
@@ -3591,7 +3629,8 @@ static void DrawNotification(Graphics& g, float xL, float s, float k) {
 
     SolidBrush circle(Ca(255, 99, 99, 104, k));
     g.FillEllipse(&circle, rc(22.5f, 36.5f, 49, 49));
-    DrawTextAt(g, Initials(g_notif.app), g_fonts.avatar.get(), rc(17, 47, 60, 30), white,
+    // With no app name, use the title, so the circle is never empty.
+    DrawTextAt(g, Initials(g_notif.app.empty() ? g_notif.title : g_notif.app), g_fonts.avatar.get(), rc(17, 47, 60, 30), white,
                StringAlignmentCenter);
     if (g_notifLogo) {
         ImageAttributes ia;
@@ -3620,7 +3659,7 @@ static void DrawNotification(Graphics& g, float xL, float s, float k) {
 }
 
 // ---------------------------------------------------------------------------
-// Side-expanded toasts: Copy, Charging, Volume & Brightness HUD
+// Side-expanded toasts: Copy, Charging, volume HUD
 // ---------------------------------------------------------------------------
 
 static void DrawCopyToast(Graphics& g, float xL, float xR, float H, float s, float k) {
@@ -3749,12 +3788,8 @@ static void DrawSingleHud(Graphics& g, float xL, float xR, float H, float s, flo
     float cy = H / 2.0f;
     float ix = xL + 22.0f * s;
 
-    if (isVol) {
-        DrawSpeakerIcon(g, ix - 2.0f * s, cy, 0.85f * s,
-                        Ca(255, 255, 255, 255, k), st.value > 0.5f ? 2 : 1, st.muted);
-    } else {
-        DrawSunIcon(g, ix, cy, 0.9f * s, Ca(255, 255, 255, 255, k));
-    }
+    DrawSpeakerIcon(g, ix - 2.0f * s, cy, 0.85f * s, Ca(255, 255, 255, 255, k),
+                    st.value > 0.5f ? 2 : 1, st.muted);
 
     float pctW = 28.0f * s;
     float barX = xL + 42.0f * s;
@@ -3768,7 +3803,7 @@ static void DrawSingleHud(Graphics& g, float xL, float xR, float H, float s, flo
     float fillRatio = st.muted ? 0.0f : std::clamp(st.animValue, 0.0f, 1.0f);
     if (fillRatio > 0.005f) {
         float fillW = std::max(barH, barW * fillRatio);
-        unsigned rgb = isVol ? g_settings.volBarRgb : g_settings.brightBarRgb;
+        unsigned rgb = g_settings.volBarRgb;
         Color fc = Ca(255, (int)((rgb >> 16) & 0xFF), (int)((rgb >> 8) & 0xFF), (int)(rgb & 0xFF), k);
         FillRound(g, RectF(barX, cy - barH / 2.0f, fillW, barH), barH / 2.0f, fc);
     }
@@ -4199,7 +4234,6 @@ static void Render() {
         float aFocus = (float)g_aFocus;
         float aLyr = (float)g_aLyr;
         float aVol = (float)g_hudVol.alpha;
-        float aBright = (float)g_hudBright.alpha;
 
         float m = 0.0f;
         if (g_panelShown) {
@@ -4213,13 +4247,12 @@ static void Render() {
         };
         const bool closingPanel = g_panelShown && !g_expanded;
         float aText = closingPanel ? ramp(m, 0.45f, 0.95f) : ramp(m, 0.30f, 0.90f);
-        // Battery and gear fade in a little after the tab icons, on the same clock.
+        // The header fades in a little after the tab icons, on the same clock.
         float aTop = EaseOutQuad(HdrProgress(0.14f, 0.20f));
-        g_openM = m;
         float cam = (float)g_camMix;
         float home = 1.0f - cam;
 
-        float sideOverlay = std::max({aCopy, aCharge, aFocus, aVol, aBright});
+        float sideOverlay = std::max({aCopy, aCharge, aFocus, aVol});
         float aColl = std::max(0.0f,
                                1.0f - ramp(m, 0.0f, 0.4f) - aNotif * 2.0f - sideOverlay * 1.6f -
                                    (float)g_aSnap * 2.0f);
@@ -4237,12 +4270,11 @@ static void Render() {
                 DrawChargeToast(g, xL, xR, H, s, aCharge);
             } else if (aFocus > 0.01f) {
                 DrawFocusToast(g, xL, xR, H, s, aFocus);
-            } else if (aVol > 0.01f || aBright > 0.01f) {
+            } else if (aVol > 0.01f) {
                 // The content follows the growing edges, so the icon and the
                 // percentage slide out from the middle to the left and right.
                 float H1 = g_settings.height * s;
-                if (aVol > 0.01f) DrawSingleHud(g, xL, xR, H1, s, aVol, true, g_hudVol);
-                if (aBright > 0.01f) DrawSingleHud(g, xL, xR, H1, s, aBright, false, g_hudBright);
+                DrawSingleHud(g, xL, xR, H1, s, aVol, true, g_hudVol);
             }
         }
 
@@ -4298,7 +4330,6 @@ static void Render() {
 
     RECT mon = g_mon;
     g_winW = WW;
-    g_winH = WH;
     g_winX = mon.left + ((mon.right - mon.left) - WW) / 2;
     g_winY = mon.top;
 
@@ -4343,10 +4374,9 @@ static void UpdateEnv(HWND hwnd) {
     HMONITOR hm = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi = {sizeof(mi)};
     GetMonitorInfoW(hm, &mi);
-    HDC screen = GetDC(nullptr);
-    int dpi = GetDeviceCaps(screen, LOGPIXELSX);
-    ReleaseDC(nullptr, screen);
-    float scale = dpi / 96.0f;
+    UINT dpiX = 96, dpiY = 96;
+    GetDpiForMonitor(hm, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
+    float scale = dpiX / 96.0f;
 
     if (!EqualRect(&mi.rcMonitor, &g_mon) || scale != g_scale) {
         g_mon = mi.rcMonitor;
@@ -4558,7 +4588,7 @@ static bool HttpGetLrclib(const std::wstring& path, std::string& out) {
     HINTERNET ses = WinHttpOpen(L"WinNotch11/2.4", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                 WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!ses) return false;
-    WinHttpSetTimeouts(ses, 4000, 4000, 6000, 8000);
+    WinHttpSetTimeouts(ses, 3000, 3000, 3000, 4000);
     HINTERNET con = WinHttpConnect(ses, L"lrclib.net", INTERNET_DEFAULT_HTTPS_PORT, 0);
     HINTERNET req = con ? WinHttpOpenRequest(con, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER,
                                              WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
@@ -4700,7 +4730,7 @@ static DWORD WINAPI LyricsThread(LPVOID) {
             dur = g_lyrWantDur;
             on = g_lyrWantOn;
         }
-        if (!on || key.empty() || key == doneKey) continue;
+        if (!on || !g_settings.showLyrics || key.empty() || key == doneKey) continue;
         doneKey = key;
         auto data = std::make_shared<LyricsData>();
         data->key = key;
@@ -4709,7 +4739,8 @@ static DWORD WINAPI LyricsThread(LPVOID) {
         std::string body;
         std::wstring lrc;
         if (HttpGetLrclib(q, body)) lrc = ExtractSynced(FromUtf8(body));
-        if (lrc.empty() && WaitForSingleObject(g_stop, 0) != WAIT_OBJECT_0) {
+        if (lrc.empty() && g_settings.showLyrics &&
+            WaitForSingleObject(g_stop, 0) != WAIT_OBJECT_0) {
             std::wstring q2 = L"/api/search?q=" + UrlEnc(artist + L" " + title);
             if (HttpGetLrclib(q2, body)) lrc = PickSyncedByDuration(FromUtf8(body), dur);
         }
@@ -4741,7 +4772,6 @@ static void Tick(HWND hwnd) {
     ULONGLONG now = GetTickCount64();
     static double lastTime = 0;
     static bool wasShown = false;
-    static ULONGLONG lastHudPoll = 0;
     double t = NowSeconds();
     double dt = lastTime ? t - lastTime : 1.0 / 60.0;
     lastTime = t;
@@ -4799,22 +4829,13 @@ static void Tick(HWND hwnd) {
         g_copyStart = 0;
         g_chargeUntil = 0;
         g_hudVol.active = false;
-        g_hudBright.active = false;
     }
 
-    if (now - lastHudPoll >= 50 || !lastHudPoll) {
-        lastHudPoll = now;
-        PollVolumeAndBrightness(now);
-    }
     if (g_hudVol.active && (g_hudDrag || over) && !g_expanded) {
         g_hudVol.until = std::max(g_hudVol.until, now + 900);  // stays while the cursor is on it
     }
     if (g_hudVol.active && now >= g_hudVol.until) {
         g_hudVol.active = false;
-        g_dirty = true;
-    }
-    if (g_hudBright.active && now >= g_hudBright.until) {
-        g_hudBright.active = false;
         g_dirty = true;
     }
     if (g_chargeUntil &&
@@ -4965,12 +4986,9 @@ static void Tick(HWND hwnd) {
                         now - g_focusStart < 2400 && !g_expanded && !g_notifOn && !g_snapOn;
     bool volHudOn =
         g_settings.showVolumeHud && g_hudVol.active && !g_expanded && !g_notifOn && !g_snapOn;
-    bool brightHudOn = g_settings.showBrightnessHud && g_hudBright.active && !g_expanded &&
-                       !g_notifOn && !g_snapOn;
 
     bool lyricWide = g_lyricsOn && g_lyrHave && g_ui.active && !g_expanded && !g_notifOn &&
-                     !g_snapOn && !copyToastOn && !chargingToastOn && !focusToastOn && !volHudOn &&
-                     !brightHudOn;
+                     !g_snapOn && !copyToastOn && !chargingToastOn && !focusToastOn && !volHudOn;
 
     double H0 = g_settings.height * s;
     double W0 = g_settings.width * s;
@@ -5000,10 +5018,7 @@ static void Tick(HWND hwnd) {
     } else if (focusToastOn) {
         tw = std::max(g_collW, 236.0 * s);
         th = H0;
-    } else if (volHudOn && brightHudOn) {
-        tw = std::max(g_collW, 412.0 * s);
-        th = H0;
-    } else if (volHudOn || brightHudOn) {
+    } else if (volHudOn) {
         tw = std::max(g_collW, 242.0 * s);
         th = H0;
     } else if (lyricWide) {
@@ -5023,8 +5038,8 @@ static void Tick(HWND hwnd) {
         g_curH = H0;
     }
 
-    bool anyHudOnly = (volHudOn || brightHudOn) && !copyToastOn && !chargingToastOn && !focusToastOn;
-    bool anySideToast = copyToastOn || chargingToastOn || focusToastOn || volHudOn || brightHudOn;
+    bool anyHudOnly = volHudOn && !copyToastOn && !chargingToastOn && !focusToastOn;
+    bool anySideToast = copyToastOn || chargingToastOn || focusToastOn || volHudOn;
     static bool closing = false;
     if (g_expanded || g_notifOn || anySideToast || g_snapOn) closing = false;
     else if (g_panelShown || g_aNotif > 0 || g_aSnap > 0) closing = true;
@@ -5082,12 +5097,6 @@ static void Tick(HWND hwnd) {
     fade(g_aFocus, focusToastOn ? 1.0 : 0.0);
     fade(g_aLyr, lyricWide ? 1.0 : 0.0);
     if (StepHudBar(g_hudVol, volHudOn, dt)) fading = true;
-    if (StepHudBar(g_hudBright, brightHudOn, dt)) fading = true;
-    if (volHudOn || brightHudOn) {
-        double dual = volHudOn && brightHudOn ? 1.0 : 0.0;
-        if (g_hudVol.alpha < 0.2 && g_hudBright.alpha < 0.2) g_aDual = dual;
-        fade(g_aDual, dual);
-    }
     fade(g_aSnap, g_snapOn ? 1.0 : 0.0);
     fade(g_aMic, g_micInUse ? 1.0 : 0.0);
     fade(g_aCam, g_camInUse ? 1.0 : 0.0);
@@ -5264,7 +5273,10 @@ static void Tick(HWND hwnd) {
                 : g_dragWnd                                 ? 33.0
                 : bars                                      ? 1000.0 / 60.0
                 : g_camWanted                               ? 33.0
-                                                            : 40.0;
+                : (g_lyrHave && g_ui.playing) || over || g_expanded || g_copyStart ||
+                        g_chargeUntil || g_focusStart + 2400 > now
+                    ? 40.0
+                    : 100.0;
 }
 
 static void UpdateDrag(float x) {
@@ -5391,9 +5403,6 @@ static void HandleClick(float x, float y) {
         g_expanded = true;
         g_outSince = 0;
         g_dirty = true;
-    } else if (g_panelShown && g_gearRect.Contains(x, y)) {
-        g_expanded = false;
-        OpenWindhawk();
     } else if (g_panelShown && (g_tabHome.Contains(x, y) || g_tabCam.Contains(x, y) ||
                                 g_tabCal.Contains(x, y) || g_tabVol.Contains(x, y))) {
         int tab = g_tabCam.Contains(x, y) ? 1
@@ -5502,17 +5511,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_CLIPBOARDUPDATE:
             OnClipboardChanged();
             return 0;
-        case WM_POWERBROADCAST:
-            if (wp == PBT_POWERSETTINGCHANGE && lp) {
-                auto* ps = (const POWERBROADCAST_SETTING*)lp;
-                if (IsEqualGUID(ps->PowerSetting, kGuidVideoDisplayBrightness) &&
-                    ps->DataLength >= sizeof(DWORD)) {
-                    DWORD rawVal = *(const DWORD*)ps->Data;
-                    g_eventBrightPct = (int)std::clamp<DWORD>(rawVal, 0, 100);
-                    g_dirty = true;
-                }
-            }
-            return TRUE;
+        case WM_VOLUME_CHANGED:
+            CheckVolume();
+            return 0;
+        case WM_AUDIO_DEVICE_CHANGED:
+            WatchDefaultEndpoint();
+            CheckVolume();
+            return 0;
         case WM_SETCURSOR:
             if (LOWORD(lp) == HTCLIENT) {
                 SetCursor(LoadCursorW(nullptr, IDC_HAND));
@@ -5527,7 +5532,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!PointOver(pt)) return 0;
             bool vi = UseVietnamese();
             HMENU menu = CreatePopupMenu();
-            AppendMenuW(menu, MF_STRING | (g_lyricsOn ? MF_CHECKED : MF_UNCHECKED), 1,
+            UINT lyricsFlags = MF_STRING | (g_lyricsOn ? MF_CHECKED : MF_UNCHECKED) |
+                               (g_settings.showLyrics ? 0 : MF_GRAYED);
+            AppendMenuW(menu, lyricsFlags, 1,
                         vi ? L"Hiện lời bài hát trên notch" : L"Show lyrics on the notch");
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
             WCHAR info[96];
@@ -5544,14 +5551,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyMenu(menu);
             PostMessageW(hwnd, WM_NULL, 0, 0);
             if (cmd == 1) {
-                g_lyricsOn = !g_lyricsOn;
-                Wh_SetIntValue(L"lyricsOn", g_lyricsOn ? 1 : 0);
+                g_lyricsOn = !g_lyricsOn;  // until the mod restarts or settings change
                 g_dirty = true;
             } else if (cmd == 2) {
                 OpenWindhawk();
             } else if (cmd == 3 || cmd == 4) {
                 g_lyrOffsetMs = std::clamp(g_lyrOffsetMs + (cmd == 3 ? -250 : 250), -10000, 10000);
-                Wh_SetIntValue(L"lyricsOffsetMs", g_lyrOffsetMs);
                 g_lyrIdx = -2;  // recompute the line at once
                 g_dirty = true;
             }
@@ -5610,6 +5615,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             else HandleClick((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
             return 0;
         case WM_REFRESH:
+            g_lyricsOn = g_settings.showLyrics;
+            g_lyrOffsetMs = g_settings.lyricsOffsetMs;
+            g_lyrIdx = -2;
             g_fonts = Fonts();
             if (!TabEnabled(g_tab)) g_tab = 0;
             if (!g_settings.showCameraTab || g_tab != 1) StopCamera();
@@ -5624,10 +5632,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             DestroyWindow(hwnd);
             return 0;
         case WM_DESTROY:
-            if (g_hPowerSettingNotify) {
-                UnregisterPowerSettingNotification(g_hPowerSettingNotify);
-                g_hPowerSettingNotify = nullptr;
-            }
             RemoveClipboardFormatListener(hwnd);
             if (g_moveHook) {
                 UnhookWinEvent(g_moveHook);
@@ -5643,19 +5647,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 // Threads / mod lifecycle
 // ---------------------------------------------------------------------------
 
-static bool WaitForMainExplorer() {
-    for (int i = 0; i < 240; i++) {
-        if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) return false;
-        HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (tray) {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(tray, &pid);
-            return pid == GetCurrentProcessId();
-        }
-        if (WaitForSingleObject(g_stop, 500) == WAIT_OBJECT_0) return false;
-    }
-    return false;
-}
 
 static void RunFrameLoop(HWND hwnd) {
     HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr,
@@ -5674,6 +5665,7 @@ static void RunFrameLoop(HWND hwnd) {
     for (;;) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message != WM_MOUSEMOVE) next = NowSeconds();  // update now
             if (msg.message == WM_QUIT) {
                 CloseHandle(timer);
                 return;
@@ -5731,11 +5723,16 @@ static void RunFrameLoop(HWND hwnd) {
 }
 
 static DWORD WINAPI UiThread(LPVOID) {
-    if (!WaitForMainExplorer()) return 0;
+    // This process is windhawk.exe, so set up what Explorer used to provide.
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     GdiplusStartupInput gsi;
     ULONG_PTR gdiToken = 0;
-    if (GdiplusStartup(&gdiToken, &gsi, nullptr) != Ok) return 0;
+    if (GdiplusStartup(&gdiToken, &gsi, nullptr) != Ok) {
+        if (SUCCEEDED(co)) CoUninitialize();
+        return 0;
+    }
 
     HINSTANCE hInst = GetModuleHandleW(nullptr);
     WNDCLASSW wc = {};
@@ -5754,8 +5751,6 @@ static DWORD WINAPI UiThread(LPVOID) {
             if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) {
                 DestroyWindow(hwnd);
             } else {
-                g_hPowerSettingNotify = RegisterPowerSettingNotification(
-                    hwnd, &kGuidVideoDisplayBrightness, DEVICE_NOTIFY_WINDOW_HANDLE);
                 g_mediaThread = CreateThread(nullptr, 0, MediaThread, nullptr, 0, nullptr);
                 g_notifThread = CreateThread(nullptr, 0, NotifThread, nullptr, 0, nullptr);
                 g_camThread = CreateThread(nullptr, 0, CameraThread, nullptr, 0, nullptr);
@@ -5770,7 +5765,10 @@ static DWORD WINAPI UiThread(LPVOID) {
                 g_moveHook = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND,
                                              nullptr, MoveSizeProc, 0, 0, WINEVENT_OUTOFCONTEXT);
                 if (!g_moveHook) Wh_Log(L"Window move hook failed");
+                StartVolumeWatch(hwnd);
+                CheckVolume();
                 RunFrameLoop(hwnd);
+                StopVolumeWatch();
             }
             g_hwnd = nullptr;
         }
@@ -5779,39 +5777,15 @@ static DWORD WINAPI UiThread(LPVOID) {
 
     ReleaseMeter();
     if (g_stop) SetEvent(g_stop);
-    if (g_mediaThread) {
-        WaitForSingleObject(g_mediaThread, 5000);
-        CloseHandle(g_mediaThread);
-        g_mediaThread = nullptr;
-    }
-    if (g_notifThread) {
-        WaitForSingleObject(g_notifThread, 5000);
-        CloseHandle(g_notifThread);
-        g_notifThread = nullptr;
-    }
-
+    // Join every thread without a timeout: none may run after the mod is unloaded.
     g_camWanted = false;
-    if (g_camThread) {
-        WaitForSingleObject(g_camThread, INFINITE);
-        CloseHandle(g_camThread);
-        g_camThread = nullptr;
-    }
-
-    if (g_audioThread) {
-        WaitForSingleObject(g_audioThread, INFINITE);
-        CloseHandle(g_audioThread);
-        g_audioThread = nullptr;
-    }
-
-    if (g_lyrThread) {
-        WaitForSingleObject(g_lyrThread, 10000);
-        CloseHandle(g_lyrThread);
-        g_lyrThread = nullptr;
-    }
-    if (g_privThread) {
-        WaitForSingleObject(g_privThread, INFINITE);
-        CloseHandle(g_privThread);
-        g_privThread = nullptr;
+    for (HANDLE* t : {&g_mediaThread, &g_notifThread, &g_camThread, &g_audioThread,
+                      &g_lyrThread, &g_privThread}) {
+        if (*t) {
+            WaitForSingleObject(*t, INFINITE);
+            CloseHandle(*t);
+            *t = nullptr;
+        }
     }
 
     ReleaseTopGuard();
@@ -5823,10 +5797,11 @@ static DWORD WINAPI UiThread(LPVOID) {
     g_notifLogo.reset();
     g_fonts = Fonts();
     GdiplusShutdown(gdiToken);
+    if (SUCCEEDED(co)) CoUninitialize();
     return 0;
 }
 
-BOOL Wh_ModInit() {
+BOOL WhTool_ModInit() {
     Wh_Log(L"WinNotch 11 starting");
     LoadSettings();
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -5834,29 +5809,27 @@ BOOL Wh_ModInit() {
     g_camWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_audioWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_lyrWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    g_lyricsOn = Wh_GetIntValue(L"lyricsOn", g_settings.showLyrics ? 1 : 0) != 0;
-    g_lyrOffsetMs = Wh_GetIntValue(L"lyricsOffsetMs", g_settings.lyricsOffsetMs);
+    g_lyricsOn = g_settings.showLyrics;
+    g_lyrOffsetMs = g_settings.lyricsOffsetMs;
     g_uiThread = CreateThread(nullptr, 0, UiThread, nullptr, 0, nullptr);
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
+void WhTool_ModSettingsChanged() {
     LoadSettings();
     if (g_settings.testNotification) PushTestNotif();
     HWND hwnd = g_hwnd;
     if (hwnd) PostMessageW(hwnd, WM_REFRESH, 0, 0);
 }
 
-void Wh_ModBeforeUninit() {
-    if (g_stop) SetEvent(g_stop);
-    HWND hwnd = g_hwnd;
-    if (hwnd) PostMessageW(hwnd, WM_CLOSE, 0, 0);
-}
 
-void Wh_ModUninit() {
+void WhTool_ModUninit() {
     Wh_Log(L"Uninit");
+    if (g_stop) SetEvent(g_stop);
+    HWND window = g_hwnd;
+    if (window) PostMessageW(window, WM_CLOSE, 0, 0);
     if (g_uiThread) {
-        WaitForSingleObject(g_uiThread, 8000);
+        WaitForSingleObject(g_uiThread, INFINITE);
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
@@ -5880,4 +5853,183 @@ void Wh_ModUninit() {
         CloseHandle(g_lyrWake);
         g_lyrWake = nullptr;
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
+    }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
+}
+
+void Wh_ModUninit() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
