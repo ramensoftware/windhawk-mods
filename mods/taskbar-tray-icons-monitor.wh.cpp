@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              taskbar-tray-icons-monitor
 // @name            Taskbar Tray Icons Monitor
-// @description     Duplicates the tray icons of the apps you choose on the taskbar of your other monitors
+// @description     Shows the tray icons of the apps you choose on the taskbars of all your monitors, optionally with their tooltip as text
 // @version         1.0.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
@@ -17,8 +17,8 @@
 /*
 # Taskbar Tray Icons Monitor
 
-Shows the tray (notification area) icons of the apps you choose on the taskbar
-of your other monitors. Windows only shows tray icons on the main taskbar.
+Shows the tray (notification area) icons of the apps you choose on the
+taskbars of your monitors. Windows only shows tray icons on the main taskbar.
 
 ![Taskbar Tray Icons Monitor](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/taskbar-tray-icons-monitor/screenshots/main.webp)
 
@@ -27,15 +27,16 @@ of your other monitors. Windows only shows tray icons on the main taskbar.
 - **Your apps**: add apps by the full path of their exe
   (`C:\Program Files\App\app.exe`) or just its file name (`app.exe`).
   Environment variables such as `%LOCALAPPDATA%` are allowed.
-- **Monitors**: show the icons on all secondary monitors, or only on the ones
-  you list (`2`, `2, 3`), numbered as in Settings > Display.
+- **Monitors**: show the icons on all monitors, or only on the ones you list
+  (`2`, `2, 3`), counted from left to right.
 - **Position**: a row at the left or the right end of the taskbar, in the order
   of the list, with an adjustable offset and spacing.
 - **Tooltip as text**: shows the first line of each icon's tooltip next to it
   (e.g. "1 working · 2 idle"), with the text left or right of the icon, or text
-  only. Cut parts you don't need with **Remove text**; the hover tooltip keeps
-  the full text.
-- **Text style**: color, opacity, font size and maximum width.
+  only (**Layout**). Cut parts you don't need with **Remove text**; the hover
+  tooltip keeps the full text.
+- **Text style**: color (automatic for a light or dark taskbar, or your own),
+  opacity, font size and maximum width.
 - **Icon size**: each icon's own size, pixel for pixel like the main tray
   (sharpest), or a custom size scaled with the monitor's DPI.
 - **Works like the real icon**: left, right, middle and double clicks and the
@@ -44,9 +45,16 @@ of your other monitors. Windows only shows tray icons on the main taskbar.
 
 ## Notes
 
+The icons are drawn over the taskbar, which doesn't make room for them. Use
+**Offset from the edge** to keep them clear of the Start button, the task
+buttons or the clock at that end.
+
 Icons of apps that were already running when the mod started appear once the
 app updates its icon. The mod asks the listed apps to add their icons again
 when it starts, which works for most apps; otherwise restart the app.
+
+Made for and tested on Windows 11. Windows 10 isn't tested; there the hover
+tooltip is turned off.
 
 Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-icons-monitor)
 */
@@ -64,17 +72,21 @@ Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-ico
 - monitors: ""
   $name: Monitors
   $description: >-
-    Numbers of the monitors to show the icons on, as in Settings > Display,
-    e.g. 2 or 2, 3 or 2 3 or 2;3. Empty shows them on all secondary monitors.
-    The main taskbar already has the real icons.
+    Numbers of the monitors to show the icons on, counted from left to right
+    (the leftmost monitor is 1), e.g. 2 or 2, 3 or 2 3 or 2;3. Empty shows
+    them on all monitors, the main one included.
 - position: left
   $name: Position
-  $description: Where on the secondary taskbars the icons are shown
+  $description: Where on the taskbars the icons are shown
   $options:
     - left: Left
     - right: Right
 - offset: 8
   $name: Offset from the edge (px)
+  $description: >-
+    The icons are drawn over the taskbar, which doesn't make room for them.
+    Raise this to keep them clear of the Start button, the task buttons or the
+    clock at that end.
 - customIconSize: 0
   $name: Icon size (px)
   $description: >-
@@ -82,25 +94,25 @@ Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-ico
     (sharpest). Other values scale the icons with the monitor's DPI.
 - padding: 8
   $name: Space around each icon (px)
-- showText: true
-  $name: Show the tooltip as text
-  $description: Shows each icon's tooltip (its first line) as text on the taskbar
 - layout: iconTextRight
   $name: Layout
-  $description: Used when "Show the tooltip as text" is on
+  $description: >-
+    The text is the first line of each icon's tooltip
   $options:
     - iconOnly: Icon only
     - iconTextRight: Icon with the text on the right
     - iconTextLeft: Icon with the text on the left
     - textOnly: Text only
-- removeText: "EiHAI -"
+- removeText: ""
   $name: Remove text
   $description: >-
     Parts to remove from the text shown on the taskbar, separated by ;
-    (e.g. "EiHAI - ;Status: "). The hover tooltip keeps the full text.
-- textColor: "#FFFFFF"
+    (e.g. "MyApp - ;Status: "). The hover tooltip keeps the full text.
+- textColor: auto
   $name: Text color
-  $description: Hex color, e.g. #FFFFFF
+  $description: >-
+    Hex color, e.g. #FFFFFF, or auto for white on a dark taskbar and black on
+    a light one
 - textOpacity: 75
   $name: Text opacity (%)
 - fontSize: 10
@@ -114,12 +126,12 @@ Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-ico
 
 #include <windhawk_utils.h>
 
-#include <commctrl.h>
 #include <shellapi.h>
 #include <shlwapi.h>
 #include <windowsx.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <mutex>
 #include <string>
@@ -179,6 +191,7 @@ struct Settings {
     bool showIcon = true;
     bool showText = true;
     bool textLeft = false;
+    bool textColorAuto = true;  // white on a dark taskbar, black on light
     COLORREF textColor = RGB(255, 255, 255);
     int textOpacity = 75;
     int fontSize = 10;
@@ -207,10 +220,16 @@ std::vector<TrayIcon> g_icons;
 unsigned long long g_orderCounter = 0;
 
 HINSTANCE g_hInstance = nullptr;
-HANDLE g_thread = nullptr;
-HANDLE g_stopEvent = nullptr;
+bool g_isWindows11 = false;
+std::atomic<bool> g_unloading{false};
+std::atomic<bool> g_lightTaskbar{false};
+ATOM g_overlayClass = 0;
+
+// Subclassed taskbar windows. Found once at load, then caught as they are
+// created (CreateWindowExW / CreateWindowInBand hooks), on any thread.
+std::mutex g_taskbarsLock;
 HWND g_trayWnd = nullptr;
-std::vector<HWND> g_secondaryTaskbars;  // subclassed, poll thread only
+std::vector<HWND> g_secondaryTaskbars;
 
 UINT g_msgCreateOverlay;
 UINT g_msgDestroyOverlay;
@@ -252,14 +271,15 @@ std::wstring GetWindowExePath(HWND hWnd) {
     return result;
 }
 
-// Index of the matching entry in the app list, or -1. Caller holds g_lock.
-int MatchApp(const std::wstring& exePath) {
+// Index of the matching entry in an app list, or -1.
+int MatchAppIn(const std::vector<std::wstring>& apps,
+               const std::wstring& exePath) {
     if (exePath.empty()) {
         return -1;
     }
     const wchar_t* fileName = PathFindFileNameW(exePath.c_str());
-    for (size_t i = 0; i < g_settings.apps.size(); i++) {
-        const std::wstring& app = g_settings.apps[i];
+    for (size_t i = 0; i < apps.size(); i++) {
+        const std::wstring& app = apps[i];
         bool hasDir = app.find(L'\\') != std::wstring::npos;
         if (hasDir ? app == exePath : app == fileName) {
             return (int)i;
@@ -268,13 +288,21 @@ int MatchApp(const std::wstring& exePath) {
     return -1;
 }
 
+// Index of the matching entry in the app list, or -1. Caller holds g_lock.
+int MatchApp(const std::wstring& exePath) {
+    return MatchAppIn(g_settings.apps, exePath);
+}
+
 void PostRefreshToOverlays() {
-    // Overlays are children of the secondary taskbars, found by class.
-    HWND taskbar = nullptr;
-    while ((taskbar = FindWindowExW(nullptr, taskbar,
-                                    L"Shell_SecondaryTrayWnd", nullptr))) {
-        if (HWND overlay = (HWND)GetPropW(taskbar, kOverlayProp)) {
-            PostMessageW(overlay, g_msgRefresh, 0, 0);
+    // Overlays are children of the taskbars, found by class.
+    for (const wchar_t* className :
+         {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+        HWND taskbar = nullptr;
+        while ((taskbar = FindWindowExW(nullptr, taskbar, className,
+                                        nullptr))) {
+            if (HWND overlay = (HWND)GetPropW(taskbar, kOverlayProp)) {
+                PostMessageW(overlay, g_msgRefresh, 0, 0);
+            }
         }
     }
 }
@@ -352,12 +380,15 @@ void HandleTrayData(const TRAYNOTIFYDATAW* data) {
             if (nid.uFlags & NIF_MESSAGE) {
                 icon.callbackMsg = nid.uCallbackMessage;
             }
+            bool listed = MatchApp(icon.exePath) >= 0;
             if (nid.uFlags & NIF_ICON) {
                 if (icon.hIcon) {
                     DestroyIcon(icon.hIcon);
                 }
+                // Only the listed apps' icons are copied. When an app is
+                // added to the list, it's asked to add its icons again.
                 HICON source = (HICON)(ULONG_PTR)nid.hIcon;
-                icon.hIcon = source ? CopyIcon(source) : nullptr;
+                icon.hIcon = source && listed ? CopyIcon(source) : nullptr;
             }
             if (nid.uFlags & NIF_TIP) {
                 WCHAR tip[ARRAYSIZE(nid.szTip) + 1] = {};
@@ -367,7 +398,7 @@ void HandleTrayData(const TRAYNOTIFYDATAW* data) {
             if ((nid.uFlags & NIF_STATE) && (nid.dwStateMask & NIS_HIDDEN)) {
                 icon.hidden = (nid.dwState & NIS_HIDDEN) != 0;
             }
-            changed = MatchApp(icon.exePath) >= 0;
+            changed = listed;
             break;
         }
         case NIM_SETVERSION:
@@ -391,6 +422,8 @@ void HandleTrayData(const TRAYNOTIFYDATAW* data) {
     }
 }
 
+LRESULT OverlayHostProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+
 LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
                                      UINT uMsg,
                                      WPARAM wParam,
@@ -410,11 +443,12 @@ LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
             }
         }
     }
-    return DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    // The main taskbar has an overlay too.
+    return OverlayHostProc(hWnd, uMsg, wParam, lParam);
 }
 
 // ---------------------------------------------------------------------------
-// Overlay window (a child of each secondary taskbar, on the taskbar thread)
+// Overlay window (a child of each taskbar, on the taskbar's thread)
 // ---------------------------------------------------------------------------
 
 struct OverlayState {
@@ -433,19 +467,23 @@ struct OverlayState {
     int hover = -1;
     bool tracking = false;
     std::vector<RECT> cells;  // per item, overlay client coordinates
-    int count = 0;
 };
 
-bool IsLightTaskbar() {
+// Reads the taskbar's light/dark mode; called at load and when a setting
+// changes (WM_SETTINGCHANGE on a taskbar).
+void UpdateLightTaskbar() {
     DWORD value = 0, size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER,
-                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\"
-                     L"Personalize",
-                     L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr,
-                     &value, &size) == ERROR_SUCCESS) {
-        return value != 0;
-    }
-    return false;
+    bool light = RegGetValueW(HKEY_CURRENT_USER,
+                              L"Software\\Microsoft\\Windows\\CurrentVersion\\"
+                              L"Themes\\Personalize",
+                              L"SystemUsesLightTheme", RRF_RT_REG_DWORD,
+                              nullptr, &value, &size) == ERROR_SUCCESS &&
+                 value != 0;
+    g_lightTaskbar = light;
+}
+
+bool IsLightTaskbar() {
+    return g_lightTaskbar;
 }
 
 // Renders an icon to premultiplied BGRA, deriving alpha from a black and a
@@ -550,20 +588,32 @@ void BlendOver(DWORD& dst, DWORD src) {
     dst = ch(24) | ch(16) | ch(8) | ch(0);
 }
 
-// Number of the monitor a window is on, from its device name
-// (\\.\DISPLAY2 -> 2), which is the number Windows shows in display settings.
+// Number of the monitor a window is on, counting the monitors from left to
+// right (then top to bottom), starting at 1. The \\.\DISPLAYn numbers often
+// differ from the numbers in Settings > Display, so they aren't used.
 int GetMonitorNumber(HWND hWnd) {
-    MONITORINFOEXW info = {};
-    info.cbSize = sizeof(info);
-    if (!GetMonitorInfoW(MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST),
-                         &info)) {
-        return 0;
+    HMONITOR target = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+    std::vector<std::pair<RECT, HMONITOR>> monitors;
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR monitor, HDC, LPRECT rect, LPARAM lParam) -> BOOL {
+            ((std::vector<std::pair<RECT, HMONITOR>>*)lParam)
+                ->push_back({*rect, monitor});
+            return TRUE;
+        },
+        (LPARAM)&monitors);
+    std::sort(monitors.begin(), monitors.end(), [](auto& a, auto& b) {
+        if (a.first.left != b.first.left) {
+            return a.first.left < b.first.left;
+        }
+        return a.first.top < b.first.top;
+    });
+    for (size_t i = 0; i < monitors.size(); i++) {
+        if (monitors[i].second == target) {
+            return (int)i + 1;
+        }
     }
-    const wchar_t* p = info.szDevice + wcslen(info.szDevice);
-    while (p > info.szDevice && iswdigit(p[-1])) {
-        p--;
-    }
-    return _wtoi(p);
+    return 0;
 }
 
 // Size of an icon's own image.
@@ -714,7 +764,9 @@ void UpdateOverlay(HWND overlay) {
         lf.lfWeight = FW_NORMAL;
         lf.lfCharSet = DEFAULT_CHARSET;
         lf.lfQuality = ANTIALIASED_QUALITY;
-        wcscpy_s(lf.lfFaceName, L"Segoe UI Variable Text");
+        // Segoe UI Variable comes with Windows 11.
+        wcscpy_s(lf.lfFaceName,
+                 g_isWindows11 ? L"Segoe UI Variable Text" : L"Segoe UI");
         font = CreateFontIndirectW(&lf);
     }
 
@@ -764,8 +816,7 @@ void UpdateOverlay(HWND overlay) {
     for (Item& item : items) {
         state->cells.push_back(item.cell);
     }
-    state->count = (int)items.size();
-    if (state->hover >= state->count) {
+    if (state->hover >= (int)state->cells.size()) {
         state->hover = -1;
     }
 
@@ -852,8 +903,13 @@ void UpdateOverlay(HWND overlay) {
 
                 if (text) {
                     RECT rc = {textX, 0, textX + item.textWidth, height};
+                    COLORREF color = s.textColor;
+                    if (s.textColorAuto) {
+                        color = IsLightTaskbar() ? RGB(0, 0, 0)
+                                                 : RGB(255, 255, 255);
+                    }
                     DrawTextLayer(px, width, height, font, item.text, rc,
-                                  s.textColor, s.textOpacity);
+                                  color, s.textOpacity);
                 }
             }
 
@@ -904,9 +960,12 @@ void ForwardToApp(HWND overlay, int cellIndex, UINT msg) {
         return;
     }
 
-    DWORD pid = 0;
-    GetWindowThreadProcessId(target, &pid);
-    AllowSetForegroundWindow(pid);
+    if (msg != WM_MOUSEMOVE) {
+        // A click may open the app's window or menu.
+        DWORD pid = 0;
+        GetWindowThreadProcessId(target, &pid);
+        AllowSetForegroundWindow(pid);
+    }
 
     auto send = [&](UINT m) {
         if (version >= NOTIFYICON_VERSION_4) {
@@ -941,11 +1000,13 @@ void ForwardToApp(HWND overlay, int cellIndex, UINT msg) {
 // ---------------------------------------------------------------------------
 // Hover tooltip: the XAML ToolTip of Windows 11, like the main taskbar's.
 // The taskbar thread already runs XAML, so a XAML island (a child of the
-// secondary taskbar, behind its own content, never seen) is placed over the
+// taskbar, behind its own content, never seen) is placed over the
 // hovered icon and its ToolTip is opened above it.
 // ---------------------------------------------------------------------------
 
 constexpr UINT_PTR kTipTimer = 1;
+constexpr UINT_PTR kPruneTimer = 2;
+constexpr UINT kPruneIntervalMs = 5000;
 constexpr UINT kTipDelayMs = 400;
 
 // {3cbcf1bf-2f76-4e9c-96ab-e84b37972554}
@@ -963,7 +1024,8 @@ bool EnsureTipXaml(HWND taskbar, OverlayState* state) {
     if (state->tip) {
         return true;
     }
-    if (state->xamlFailed) {
+    if (state->xamlFailed || !g_isWindows11) {
+        // The Windows 10 taskbar doesn't run XAML on its thread.
         return false;
     }
     try {
@@ -1082,6 +1144,8 @@ void ShowTip(HWND overlay, OverlayState* state, int cellIndex) {
     }
 }
 
+void PruneDeadIcons();
+
 LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                                 UINT uMsg,
                                 WPARAM wParam,
@@ -1113,11 +1177,14 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
         case WM_CREATE: {
             state = new OverlayState();
             SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR)state);
+            // Removes the icons of apps that ended without removing them.
+            SetTimer(hWnd, kPruneTimer, kPruneIntervalMs, nullptr);
             return 0;
         }
         case WM_DESTROY:
             if (state) {
                 KillTimer(hWnd, kTipTimer);
+                KillTimer(hWnd, kPruneTimer);
                 DestroyTipXaml(state);
                 delete state;
                 SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
@@ -1157,6 +1224,10 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             }
             return 0;
         case WM_TIMER:
+            if (wParam == kPruneTimer) {
+                PruneDeadIcons();
+                return 0;
+            }
             if (wParam == kTipTimer && state) {
                 KillTimer(hWnd, kTipTimer);
                 if (state->hover >= 0) {
@@ -1186,24 +1257,15 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
     return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
-LRESULT CALLBACK SecondaryTaskbarSubclassProc(HWND hWnd,
-                                              UINT uMsg,
-                                              WPARAM wParam,
-                                              LPARAM lParam,
-                                              DWORD_PTR dwRefData) {
+// Creates, destroys and refreshes the overlay of a taskbar (main or
+// secondary); called from their subclass procedures.
+LRESULT OverlayHostProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     if (uMsg == g_msgCreateOverlay) {
-        if (!GetPropW(hWnd, kOverlayProp)) {
-            WNDCLASSW wc = {};
-            wc.style = CS_DBLCLKS;
-            wc.lpfnWndProc = OverlayWndProc;
-            wc.hInstance = g_hInstance;
-            wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-            wc.lpszClassName = kOverlayClass;
-            RegisterClassW(&wc);  // fails harmlessly if already registered
+        if (g_overlayClass && !g_unloading && !GetPropW(hWnd, kOverlayProp)) {
             HWND overlay = CreateWindowExW(
-                WS_EX_LAYERED | WS_EX_NOACTIVATE, kOverlayClass, nullptr,
-                WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0, hWnd, nullptr,
-                wc.hInstance, nullptr);
+                WS_EX_LAYERED | WS_EX_NOACTIVATE, MAKEINTATOM(g_overlayClass),
+                nullptr, WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0, hWnd, nullptr,
+                g_hInstance, nullptr);
             if (overlay) {
                 SetPropW(hWnd, kOverlayProp, overlay);
                 UpdateOverlay(overlay);
@@ -1219,6 +1281,9 @@ LRESULT CALLBACK SecondaryTaskbarSubclassProc(HWND hWnd,
         }
         return 0;
     }
+    if (uMsg == WM_SETTINGCHANGE) {
+        UpdateLightTaskbar();  // the light/dark mode may have changed
+    }
     LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
     if (uMsg == WM_SIZE || uMsg == WM_WINDOWPOSCHANGED ||
         uMsg == WM_DPICHANGED || uMsg == WM_SETTINGCHANGE) {
@@ -1229,30 +1294,39 @@ LRESULT CALLBACK SecondaryTaskbarSubclassProc(HWND hWnd,
     return result;
 }
 
+LRESULT CALLBACK SecondaryTaskbarSubclassProc(HWND hWnd,
+                                              UINT uMsg,
+                                              WPARAM wParam,
+                                              LPARAM lParam,
+                                              DWORD_PTR dwRefData) {
+    return OverlayHostProc(hWnd, uMsg, wParam, lParam);
+}
+
 // ---------------------------------------------------------------------------
-// Poll thread: attaches to the taskbars as they come and go
+// Taskbar windows: found at load, then caught as they are created
 // ---------------------------------------------------------------------------
 
-// Asks the listed apps to add their tray icons again, so icons added before
-// the mod loaded are picked up.
-void RequestIconsFromListedApps() {
-    struct Ctx {
-        std::vector<HWND> windows;
-    } ctx;
+// Asks the apps of an app list to add their tray icons again, so icons added
+// before the mod loaded (or before the app was listed) are picked up.
+void RequestIconsFromApps(const std::vector<std::wstring>& apps) {
+    if (apps.empty()) {
+        return;
+    }
+    std::vector<HWND> windows;
     EnumWindows(
         [](HWND hWnd, LPARAM lParam) -> BOOL {
-            ((Ctx*)lParam)->windows.push_back(hWnd);
+            ((std::vector<HWND>*)lParam)->push_back(hWnd);
             return TRUE;
         },
-        (LPARAM)&ctx);
+        (LPARAM)&windows);
     HWND msgWnd = nullptr;
     while ((msgWnd = FindWindowExW(HWND_MESSAGE, msgWnd, nullptr, nullptr))) {
-        ctx.windows.push_back(msgWnd);
+        windows.push_back(msgWnd);
     }
 
     DWORD selfPid = GetCurrentProcessId();
     std::vector<std::pair<DWORD, bool>> pidCache;
-    for (HWND hWnd : ctx.windows) {
+    for (HWND hWnd : windows) {
         DWORD pid = 0;
         GetWindowThreadProcessId(hWnd, &pid);
         if (!pid || pid == selfPid) {
@@ -1264,11 +1338,7 @@ void RequestIconsFromListedApps() {
         if (cached != pidCache.end()) {
             listed = cached->second;
         } else {
-            std::wstring path = GetWindowExePath(hWnd);
-            {
-                std::lock_guard<std::mutex> guard(g_lock);
-                listed = MatchApp(path) >= 0;
-            }
+            listed = MatchAppIn(apps, GetWindowExePath(hWnd)) >= 0;
             pidCache.push_back({pid, listed});
         }
         if (listed) {
@@ -1298,53 +1368,127 @@ void PruneDeadIcons() {
     }
 }
 
-DWORD WINAPI PollThread(LPVOID) {
-    bool requested = false;
-    do {
-        HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (tray && tray != g_trayWnd) {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(tray, &pid);
-            if (pid == GetCurrentProcessId() &&
-                WindhawkUtils::SetWindowSubclassFromAnyThread(
-                    tray, TrayWndSubclassProc, 0)) {
-                g_trayWnd = tray;
-                requested = false;
-            }
-        }
-        if (g_trayWnd && !requested) {
-            RequestIconsFromListedApps();
-            requested = true;
-        }
+bool IsOwnWindowOfClass(HWND hWnd, const wchar_t* className) {
+    WCHAR name[64];
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hWnd, &pid);
+    return pid == GetCurrentProcessId() &&
+           GetClassNameW(hWnd, name, ARRAYSIZE(name)) &&
+           _wcsicmp(name, className) == 0;
+}
 
-        // Forget taskbars that are gone, attach to new ones.
-        g_secondaryTaskbars.erase(
-            std::remove_if(g_secondaryTaskbars.begin(),
-                           g_secondaryTaskbars.end(),
-                           [](HWND h) { return !IsWindow(h); }),
-            g_secondaryTaskbars.end());
-        HWND taskbar = nullptr;
-        while ((taskbar = FindWindowExW(nullptr, taskbar,
-                                        L"Shell_SecondaryTrayWnd", nullptr))) {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(taskbar, &pid);
-            if (pid != GetCurrentProcessId()) {
-                continue;
-            }
-            if (std::find(g_secondaryTaskbars.begin(),
-                          g_secondaryTaskbars.end(),
-                          taskbar) == g_secondaryTaskbars.end()) {
-                if (WindhawkUtils::SetWindowSubclassFromAnyThread(
-                        taskbar, SecondaryTaskbarSubclassProc, 0)) {
-                    g_secondaryTaskbars.push_back(taskbar);
-                    SendMessageW(taskbar, g_msgCreateOverlay, 0, 0);
-                }
-            }
-        }
+// Subclasses the main taskbar, to read the tray messages, and gives it an
+// overlay. Returns true if it was newly subclassed.
+bool AttachTray(HWND tray) {
+    std::lock_guard<std::mutex> guard(g_taskbarsLock);
+    if (g_unloading || tray == g_trayWnd) {
+        return false;
+    }
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
+            tray, TrayWndSubclassProc, 0)) {
+        Wh_Log(L"Subclassing Shell_TrayWnd failed");
+        return false;
+    }
+    g_trayWnd = tray;
+    PostMessageW(tray, g_msgCreateOverlay, 0, 0);
+    return true;
+}
 
-        PruneDeadIcons();
-    } while (WaitForSingleObject(g_stopEvent, 1000) == WAIT_TIMEOUT);
-    return 0;
+// Subclasses a secondary taskbar and gives it an overlay.
+void AttachSecondaryTaskbar(HWND taskbar) {
+    std::lock_guard<std::mutex> guard(g_taskbarsLock);
+    if (g_unloading) {
+        return;
+    }
+    g_secondaryTaskbars.erase(
+        std::remove_if(g_secondaryTaskbars.begin(), g_secondaryTaskbars.end(),
+                       [](HWND h) { return !IsWindow(h); }),
+        g_secondaryTaskbars.end());
+    if (std::find(g_secondaryTaskbars.begin(), g_secondaryTaskbars.end(),
+                  taskbar) != g_secondaryTaskbars.end()) {
+        return;
+    }
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
+            taskbar, SecondaryTaskbarSubclassProc, 0)) {
+        Wh_Log(L"Subclassing Shell_SecondaryTrayWnd failed");
+        return;
+    }
+    g_secondaryTaskbars.push_back(taskbar);
+    // Created from the taskbar's own thread, once it's done with creation.
+    PostMessageW(taskbar, g_msgCreateOverlay, 0, 0);
+}
+
+void HandleCreatedWindow(HWND hWnd) {
+    if (!hWnd || g_unloading || (GetWindowLongPtrW(hWnd, GWL_STYLE) &
+                                 WS_CHILD)) {
+        return;
+    }
+    if (IsOwnWindowOfClass(hWnd, L"Shell_TrayWnd")) {
+        // Created before any app adds its icons: nothing to ask for.
+        AttachTray(hWnd);
+    } else if (IsOwnWindowOfClass(hWnd, L"Shell_SecondaryTrayWnd")) {
+        AttachSecondaryTaskbar(hWnd);
+    }
+}
+
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+CreateWindowExW_t CreateWindowExW_Original;
+HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle,
+                                 LPCWSTR lpClassName,
+                                 LPCWSTR lpWindowName,
+                                 DWORD dwStyle,
+                                 int X,
+                                 int Y,
+                                 int nWidth,
+                                 int nHeight,
+                                 HWND hWndParent,
+                                 HMENU hMenu,
+                                 HINSTANCE hInstance,
+                                 LPVOID lpParam) {
+    HWND hWnd = CreateWindowExW_Original(dwExStyle, lpClassName, lpWindowName,
+                                         dwStyle, X, Y, nWidth, nHeight,
+                                         hWndParent, hMenu, hInstance, lpParam);
+    if (!(dwStyle & WS_CHILD)) {
+        HandleCreatedWindow(hWnd);
+    }
+    return hWnd;
+}
+
+// Undocumented, used by Explorer for some shell windows.
+using CreateWindowInBand_t = HWND(WINAPI*)(DWORD dwExStyle,
+                                           LPCWSTR lpClassName,
+                                           LPCWSTR lpWindowName,
+                                           DWORD dwStyle,
+                                           int X,
+                                           int Y,
+                                           int nWidth,
+                                           int nHeight,
+                                           HWND hWndParent,
+                                           HMENU hMenu,
+                                           HINSTANCE hInstance,
+                                           LPVOID lpParam,
+                                           DWORD dwBand);
+CreateWindowInBand_t CreateWindowInBand_Original;
+HWND WINAPI CreateWindowInBand_Hook(DWORD dwExStyle,
+                                    LPCWSTR lpClassName,
+                                    LPCWSTR lpWindowName,
+                                    DWORD dwStyle,
+                                    int X,
+                                    int Y,
+                                    int nWidth,
+                                    int nHeight,
+                                    HWND hWndParent,
+                                    HMENU hMenu,
+                                    HINSTANCE hInstance,
+                                    LPVOID lpParam,
+                                    DWORD dwBand) {
+    HWND hWnd = CreateWindowInBand_Original(
+        dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight,
+        hWndParent, hMenu, hInstance, lpParam, dwBand);
+    if (!(dwStyle & WS_CHILD)) {
+        HandleCreatedWindow(hWnd);
+    }
+    return hWnd;
 }
 
 // ---------------------------------------------------------------------------
@@ -1352,11 +1496,10 @@ DWORD WINAPI PollThread(LPVOID) {
 // ---------------------------------------------------------------------------
 
 void LoadSettings() {
+    using WindhawkUtils::StringSetting;
     Settings settings;
     for (int i = 0; i < 1000; i++) {
-        PCWSTR raw = Wh_GetStringSetting(L"apps[%d]", i);
-        std::wstring value = raw ? raw : L"";
-        Wh_FreeStringSetting(raw);
+        std::wstring value = StringSetting::make(L"apps[%d]", i).get();
         // Trim spaces and quotes.
         size_t start = value.find_first_not_of(L" \t\"");
         size_t end = value.find_last_not_of(L" \t\"");
@@ -1377,8 +1520,8 @@ void LoadSettings() {
     }
 
     // Monitor numbers: any non-digit separates them ("1, 2", "1 2", "1;2").
-    PCWSTR monitors = Wh_GetStringSetting(L"monitors");
-    for (const wchar_t* p = monitors ? monitors : L""; *p;) {
+    StringSetting monitors = StringSetting::make(L"monitors");
+    for (const wchar_t* p = monitors.get(); *p;) {
         if (iswdigit(*p)) {
             int number = 0;
             while (iswdigit(*p)) {
@@ -1391,33 +1534,21 @@ void LoadSettings() {
             p++;
         }
     }
-    Wh_FreeStringSetting(monitors);
 
-    PCWSTR position = Wh_GetStringSetting(L"position");
-    settings.right = position && wcscmp(position, L"right") == 0;
-    Wh_FreeStringSetting(position);
+    settings.right =
+        wcscmp(StringSetting::make(L"position").get(), L"right") == 0;
     settings.offset = Wh_GetIntSetting(L"offset");
     int iconSize = Wh_GetIntSetting(L"customIconSize");
     settings.iconSize = iconSize <= 0 ? 0 : std::clamp(iconSize, 8, 64);
     settings.padding = std::clamp(Wh_GetIntSetting(L"padding"), 0, 32);
 
-    settings.showText = Wh_GetIntSetting(L"showText") != 0;
-    if (settings.showText) {
-        PCWSTR layout = Wh_GetStringSetting(L"layout");
-        std::wstring value = layout ? layout : L"";
-        Wh_FreeStringSetting(layout);
-        if (value == L"iconOnly") {
-            settings.showText = false;
-        } else if (value == L"iconTextLeft") {
-            settings.textLeft = true;
-        } else if (value == L"textOnly") {
-            settings.showIcon = false;
-        }
-    }
+    std::wstring layout = StringSetting::make(L"layout").get();
+    settings.showText = layout != L"iconOnly";
+    settings.textLeft = layout == L"iconTextLeft";
+    settings.showIcon = layout != L"textOnly";
 
-    PCWSTR color = Wh_GetStringSetting(L"textColor");
-    std::wstring hex = color ? color : L"";
-    Wh_FreeStringSetting(color);
+    // A hex color, or anything else (e.g. "auto") for the automatic color.
+    std::wstring hex = StringSetting::make(L"textColor").get();
     hex.erase(std::remove_if(hex.begin(), hex.end(),
                              [](wchar_t c) { return c == L'#' || c == L' '; }),
               hex.end());
@@ -1427,14 +1558,14 @@ void LoadSettings() {
     if (hex.size() == 6 &&
         hex.find_first_not_of(L"0123456789abcdefABCDEF") == std::wstring::npos) {
         unsigned long rgb = wcstoul(hex.c_str(), nullptr, 16);
+        settings.textColorAuto = false;
         settings.textColor =
             RGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
     }
     settings.textOpacity = std::clamp(Wh_GetIntSetting(L"textOpacity"), 0, 100);
     settings.fontSize = std::clamp(Wh_GetIntSetting(L"fontSize"), 6, 48);
-    PCWSTR removeText = Wh_GetStringSetting(L"removeText");
-    std::wstring remove = removeText ? removeText : L"";
-    Wh_FreeStringSetting(removeText);
+
+    std::wstring remove = StringSetting::make(L"removeText").get();
     for (size_t start = 0; start <= remove.size();) {
         size_t sep = remove.find(L';', start);
         if (sep == std::wstring::npos) {
@@ -1454,11 +1585,21 @@ void LoadSettings() {
     g_settings = std::move(settings);
 }
 
+bool IsWindows11OrLater() {
+    using RtlGetVersion_t = LONG(WINAPI*)(PRTL_OSVERSIONINFOW);
+    auto rtlGetVersion = (RtlGetVersion_t)GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+    RTL_OSVERSIONINFOW info = {sizeof(info)};
+    return rtlGetVersion && rtlGetVersion(&info) == 0 &&
+           info.dwBuildNumber >= 22000;
+}
+
 BOOL Wh_ModInit() {
     Wh_Log(L">");
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        (LPCWSTR)&Wh_ModInit, &g_hInstance);
+    g_isWindows11 = IsWindows11OrLater();
     g_msgCreateOverlay =
         RegisterWindowMessageW(L"WhTrayIconsMonitor_CreateOverlay");
     g_msgDestroyOverlay =
@@ -1467,37 +1608,92 @@ BOOL Wh_ModInit() {
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     LoadSettings();
+    UpdateLightTaskbar();
 
-    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = CreateThread(nullptr, 0, PollThread, nullptr, 0, nullptr);
+    // Registered once. If it fails (e.g. a class of this name is left from an
+    // earlier load), no overlays are created rather than using that class.
+    WNDCLASSW wc = {};
+    wc.style = CS_DBLCLKS;
+    wc.lpfnWndProc = OverlayWndProc;
+    wc.hInstance = g_hInstance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = kOverlayClass;
+    g_overlayClass = RegisterClassW(&wc);
+    if (!g_overlayClass) {
+        Wh_Log(L"Registering the overlay class failed: %u", GetLastError());
+    }
+
+    WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
+                                   &CreateWindowExW_Original);
+    if (auto createWindowInBand = (CreateWindowInBand_t)GetProcAddress(
+            GetModuleHandleW(L"user32.dll"), "CreateWindowInBand")) {
+        WindhawkUtils::SetFunctionHook(createWindowInBand,
+                                       CreateWindowInBand_Hook,
+                                       &CreateWindowInBand_Original);
+    }
     return TRUE;
+}
+
+// Taskbar windows that existed before the hooks were active.
+void Wh_ModAfterInit() {
+    Wh_Log(L">");
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (tray && IsOwnWindowOfClass(tray, L"Shell_TrayWnd") &&
+        AttachTray(tray)) {
+        // Explorer was already running: apps have added their icons.
+        std::vector<std::wstring> apps;
+        {
+            std::lock_guard<std::mutex> guard(g_lock);
+            apps = g_settings.apps;
+        }
+        RequestIconsFromApps(apps);
+    }
+    HWND taskbar = nullptr;
+    while ((taskbar = FindWindowExW(nullptr, taskbar, L"Shell_SecondaryTrayWnd",
+                                    nullptr))) {
+        if (IsOwnWindowOfClass(taskbar, L"Shell_SecondaryTrayWnd")) {
+            AttachSecondaryTaskbar(taskbar);
+        }
+    }
+}
+
+void Wh_ModBeforeUninit() {
+    Wh_Log(L">");
+    g_unloading = true;
 }
 
 void Wh_ModUninit() {
     Wh_Log(L">");
-    if (g_thread) {
-        SetEvent(g_stopEvent);
-        WaitForSingleObject(g_thread, INFINITE);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
-    }
-    CloseHandle(g_stopEvent);
+    g_unloading = true;
 
-    for (HWND taskbar : g_secondaryTaskbars) {
+    std::vector<HWND> taskbars;
+    HWND tray;
+    {
+        std::lock_guard<std::mutex> guard(g_taskbarsLock);
+        taskbars.swap(g_secondaryTaskbars);
+        tray = g_trayWnd;
+        g_trayWnd = nullptr;
+    }
+    for (HWND taskbar : taskbars) {
         if (IsWindow(taskbar)) {
             SendMessageW(taskbar, g_msgDestroyOverlay, 0, 0);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(
                 taskbar, SecondaryTaskbarSubclassProc);
         }
     }
-    g_secondaryTaskbars.clear();
-    if (g_trayWnd && IsWindow(g_trayWnd)) {
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(g_trayWnd,
+    if (tray && IsWindow(tray)) {
+        SendMessageW(tray, g_msgDestroyOverlay, 0, 0);
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(tray,
                                                          TrayWndSubclassProc);
     }
-    g_trayWnd = nullptr;
 
-    UnregisterClassW(kOverlayClass, g_hInstance);
+    if (g_overlayClass) {
+        if (!UnregisterClassW(MAKEINTATOM(g_overlayClass), g_hInstance)) {
+            Wh_Log(L"Unregistering the overlay class failed: %u",
+                   GetLastError());
+        }
+        g_overlayClass = 0;
+    }
 
     std::lock_guard<std::mutex> guard(g_lock);
     for (TrayIcon& icon : g_icons) {
@@ -1510,7 +1706,32 @@ void Wh_ModUninit() {
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L">");
+    std::vector<std::wstring> oldApps;
+    {
+        std::lock_guard<std::mutex> guard(g_lock);
+        oldApps = g_settings.apps;
+    }
     LoadSettings();
-    RequestIconsFromListedApps();
+
+    // Only apps that were added to the list are asked for their icons; the
+    // others' icons are already known.
+    std::vector<std::wstring> addedApps;
+    {
+        std::lock_guard<std::mutex> guard(g_lock);
+        for (const std::wstring& app : g_settings.apps) {
+            if (std::find(oldApps.begin(), oldApps.end(), app) ==
+                oldApps.end()) {
+                addedApps.push_back(app);
+            }
+        }
+    }
+    bool hasTray;
+    {
+        std::lock_guard<std::mutex> guard(g_taskbarsLock);
+        hasTray = g_trayWnd != nullptr;
+    }
+    if (hasTray) {
+        RequestIconsFromApps(addedApps);
+    }
     PostRefreshToOverlays();
 }
