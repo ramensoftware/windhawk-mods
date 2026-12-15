@@ -2519,6 +2519,9 @@ struct AccountData {
     // fetchAvailableModels, refreshed with the plan); -1 unknown. The quota summary also lists that
     // pool for accounts that can't use it (full, without a reset); 0 hides it, as Antigravity does.
     int antigravityThirdPartyModels = -1;
+    // Antigravity sign-in: where the last Gemini reading came from (1 the model list, as on paid
+    // plans; 0 the quota summary); -1 unknown.
+    int antigravityGeminiFromModels = -1;
     std::vector<AdditionalMeter> additionalMeters;
     std::wstring plan;
     std::wstring extraLines;
@@ -7776,7 +7779,7 @@ static void CollectAntigravityImageModels(const JsonObject& obj, std::vector<std
 }
 
 static bool IsAntigravityExcludedModel(const std::wstring& lowerIdentity) {
-    for (PCWSTR token : {L"lite", L"autocomplete", L"image", L"imagen", L"embedding", L"veo", L"tts"}) {
+    for (PCWSTR token : {L"lite", L"autocomplete", L"image", L"embedding", L"veo", L"tts"}) {
         if (lowerIdentity.find(token) != std::wstring::npos) return true;
     }
     return false;
@@ -7873,7 +7876,8 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 std::wstring reset = GetStr(bucket, L"resetTime");
                 if (reset.empty()) reset = GetStr(bucket, L"reset_time");
                 std::wstring nestedCase;
-                if (auto nested = GetObj(bucket, L"remaining")) {
+                auto nested = GetObj(bucket, L"remaining");
+                if (nested) {
                     nestedCase = GetStr(nested, L"case");
                     if (remaining < 0) remaining = GetNum(nested, L"remainingFraction", -1);
                     if (remaining < 0 && nestedCase == L"remainingFraction") remaining = GetNum(nested, L"value", -1);
@@ -7886,11 +7890,19 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                     remaining = 0;
                 }
                 if (!std::isfinite(remaining) || remaining < 0 || remaining > 1) continue;
+                auto isAbsentOrNull = [](const JsonObject& obj, PCWSTR key) {
+                    return !obj || !obj.HasKey(key) ||
+                           obj.GetNamedValue(key).ValueType() == JsonValueType::Null;
+                };
                 WindowUsage usage;
                 usage.pct = (1.0 - remaining) * 100.0;
                 usage.resetUnixMs = ParseIso8601Ms(reset);
                 usage.windowDurationMs = weekly ? kWeeklyWindowMs : five ? kFiveHourWindowMs :
                     three ? 3ULL * 60 * 60 * 1000 : one ? 60ULL * 60 * 1000 : 0;
+                // Proto3 omits an unset reset timestamp; at 0% used that means the window has not started.
+                usage.notYetStarted = usage.pct == 0 &&
+                    isAbsentOrNull(bucket, L"resetTime") && isAbsentOrNull(bucket, L"reset_time") &&
+                    isAbsentOrNull(nested, L"resetTime") && isAbsentOrNull(nested, L"reset_time");
                 WindowUsage* target = nullptr;
                 if (weekly || session) {
                     if (gemini) target = weekly ? &d->winWeek : &d->win5h;
@@ -9233,12 +9245,15 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
             return row.first.find(L"(3p-") != std::wstring::npos;
         }), others.end());
     };
-    auto updateThirdPartyFromModels = [&](const std::string& modelsBody) {
+    bool planReloaded = false;
+    auto updateThirdPartyFromModels = [&](const std::string& modelsBody, bool sourceChanged = false) {
         int available = -1;
         if (!HasEnabledAntigravityThirdPartyModels(modelsBody, &available)) return;
-        const bool tierChanged = thirdPartyModels != -1 && available != thirdPartyModels;
+        const bool tierChanged =
+            sourceChanged || (thirdPartyModels != -1 && available != thirdPartyModels);
         thirdPartyModels = data->antigravityThirdPartyModels = available;
-        if (tierChanged && !checkThirdPartyModels && !g_unloading) {
+        if (tierChanged && !checkThirdPartyModels && !planReloaded && !g_unloading) {
+            planReloaded = true;
             std::wstring plan;
             const ULONGLONG nowMs = NowUnixMs();
             if (LoadAntigravityCodeAssist(&token, &plan)) {
@@ -9251,6 +9266,17 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
             data->planFetchedMs = planFetchedMs;
         }
     };
+    // Back from a paid plan the summary has Gemini again and the model list is no longer read every
+    // poll: the Claude/GPT pool and the plan are checked on this poll instead of at the next lookup.
+    auto refreshAfterGeminiSourceChange = [&](const std::wstring& requestHeaders) {
+        if (checkThirdPartyModels || planReloaded || g_unloading) return;
+        HttpResult models = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com",
+                                        L"/v1internal:fetchAvailableModels", kAntigravityUserAgent,
+                                        requestHeaders, body, true);
+        if (models.ok && models.status == 200) updateThirdPartyFromModels(models.body, true);
+        // Not read: the next poll looks the plan and the model list up.
+        if (!planReloaded) planFetchedMs = 0;
+    };
     HttpResult result;
     bool subscriptionRefused = false;
     for (int attempt = 0; attempt < 2 && !g_unloading; ++attempt) {
@@ -9258,6 +9284,7 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         bool renew = false;
         bool authFailed = false;
         bool modelsLookupFailed = false;
+        bool quotaEmpty = false;
         std::wstring headers = L"Authorization: Bearer " + token.accessToken +
             L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
         OAuthSecretWiper headerWiper{headers};
@@ -9297,7 +9324,9 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                     if (!summary && parsed) {
                         updateThirdPartyFromModels(result.body);
                     }
+                    bool geminiFromModelList = false;
                     if (parsed && summary && fresh.win5h.pct < 0 && fresh.winWeek.pct < 0 && !g_unloading) {
+                        geminiFromModelList = true;
                         // A paid plan's summary lists only the Claude/GPT pool; Gemini comes from the
                         // model list. Reuse the body already read on the plan cadence, or fetch it
                         // from either host before publishing.
@@ -9319,12 +9348,18 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                                     subscriptionRefused = true;
                                     break;
                                 }
-                                if (models.status == 401 || models.status == 403) {
+                                if (models.status == 401) {
                                     lastModels = std::move(models);
                                     if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
                                     authFailed = true;
-                                    if (lastModels.status == 401 && !refreshed && attempt == 0) renew = true;
+                                    if (!refreshed && attempt == 0) renew = true;
                                     break;
+                                }
+                                // The summary accepted this token a moment ago: a 403 refuses this
+                                // request, not the session. The lookup fails and the readings are kept.
+                                if (models.status == 403) {
+                                    lastModels = std::move(models);
+                                    continue;
                                 }
                                 if (models.status == 429) {
                                     data->stale = true;
@@ -9351,8 +9386,24 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                         }
                     }
                     if (parsed) {
+                        if (summary) {
+                            const int geminiSource = geminiFromModelList ? 1 : 0;
+                            if (data->antigravityGeminiFromModels == 1 && geminiSource == 0) {
+                                refreshAfterGeminiSourceChange(headers);
+                            }
+                            fresh.antigravityGeminiFromModels = geminiSource;
+                        } else {
+                            fresh.antigravityGeminiFromModels = data->antigravityGeminiFromModels;
+                        }
                         applyThirdPartyFilter(fresh, thirdPartyModels);
-                        if (!HasAntigravityQuota(fresh)) continue;
+                        if (!HasAntigravityQuota(fresh)) {
+                            // The model list was already read: the other host won't answer differently.
+                            if (geminiFromModelList) {
+                                quotaEmpty = true;
+                                break;
+                            }
+                            continue;
+                        }
                         WipeBuffer(headers);
                         if (g_unloading) return;
                         std::lock_guard<std::mutex> authLock(g_authEpochMutex);
@@ -9372,7 +9423,7 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                     }
                 }
             }
-            if (modelsLookupFailed || authFailed || renew || subscriptionRefused || data->needsLogin ||
+            if (quotaEmpty || modelsLookupFailed || authFailed || renew || subscriptionRefused || data->needsLogin ||
                 *retryAfterSec > 0 || g_unloading) {
                 break;
             }
@@ -9678,7 +9729,14 @@ static HICON g_notifyLogoIcon = nullptr;
 
 // Fetch-thread only. Drops the tray icon, window, and class created on demand.
 static void RemoveNotifyIcon() {
-    if (!g_notifyWnd) return;
+    if (!g_notifyWnd) {
+        // NIM_ADD failed after the icon was created: no window, but the icon is still ours.
+        if (g_notifyLogoIcon) {
+            DestroyIcon(g_notifyLogoIcon);
+            g_notifyLogoIcon = nullptr;
+        }
+        return;
+    }
     NOTIFYICONDATAW nid{};
     nid.cbSize = sizeof(nid);
     nid.hWnd = g_notifyWnd;
@@ -21989,7 +22047,7 @@ static void OnSettingsPageAnimationTimer(SettingsWindowState& state) {
 }
 
 // Fixed navigation and a scrollable panel; the child window clips cards and controls.
-// `freeze` false for WM_SIZE (see SettingsRedrawBatch).
+// `freeze`: a full layout freezes the panel while moving its children (false for WM_SIZE).
 // `expanderParent`: only the height of that expander on the current page changed. The current page
 // is repositioned from its card downward (from the top if the scroll gets clamped), without
 // touching the navigation, the other pages (their geometry does not change) or presenting: the
