@@ -259,6 +259,7 @@ You can experiment with the **radius** value to achieve the best result for your
 #include <unordered_map>
 #include <unordered_set>
 #include <cstdint>
+#include <optional>
 #include <winrt/Windows.UI.Xaml.Automation.h>
 
 using namespace winrt::Windows::UI::Xaml;
@@ -319,9 +320,12 @@ struct IconAnimState {
 struct TaskbarIconInfo {
     winrt::weak_ref<FrameworkElement> element;
     // Along the taskbar: the button's center, or its start in labels mode,
-    // and its length.
+    // its start and length, and the origin of its scale as a fraction of its
+    // length.
     double originalPos = 0.0;
+    double elementStart = 0.0;
     double elementLength = 0.0;
+    double scaleOrigin = 0.5;
     IconAnimState state;
 };
 
@@ -335,6 +339,8 @@ struct DockAnimationContext {
     bool isInitialized = false;
     winrt::weak_ref<FrameworkElement> taskbarFrame;
     winrt::weak_ref<FrameworkElement> iconHost;
+    // The tray, on builds where it's part of the taskbar frame.
+    winrt::weak_ref<FrameworkElement> trayHost;
     std::vector<TaskbarIconInfo> icons;
 
     HostSignature lastSig;
@@ -453,11 +459,64 @@ static bool IsEdgeAtEnd(DockAnimationContext const& ctx) {
     return ctx.vertical ? ctx.rightEdge : !g_settings.mirrorAnimation;
 }
 
+// The element's position in the frame from layout, without its own
+// transforms, such as the ones the animation sets on the buttons.
+static std::optional<winrt::Windows::Foundation::Point> GetLayoutPosition(
+    FrameworkElement const& element, FrameworkElement const& frame) {
+    auto parent = VisualTreeHelper::GetParent(element).try_as<UIElement>();
+    if (!parent) return std::nullopt;
+    auto offset = element.ActualOffset();
+    return parent.TransformToVisual(frame).TransformPoint({offset.x, offset.y});
+}
+
+// Moves the buttons that would pass the start of the taskbar frame or the end
+// of the buttons' space back, to no further than where they are at rest, such
+// as the Widgets button at the frame's start, which the spread would push off
+// the screen. The buttons next to a moved one move along, unless a gap between
+// them takes up the movement.
+static void KeepIconsInFrame(DockAnimationContext const& ctx, double spaceEnd,
+                             std::vector<double> const& scales, std::vector<double>& offsets) {
+    size_t count = ctx.icons.size();
+    std::vector<double> corrections(count, 0.0);
+
+    double push = 0.0;
+    for (size_t i = 0; i < count; i++) {
+        auto const& info = ctx.icons[i];
+        if (i > 0) {
+            auto const& prev = ctx.icons[i - 1];
+            double gap = info.elementStart - (prev.elementStart + prev.elementLength);
+            push = std::max(0.0, push - std::max(0.0, gap));
+        }
+        double grown = (scales[i] - 1.0) * info.elementLength * info.scaleOrigin;
+        double start = info.elementStart + offsets[i] - grown;
+        push = std::max(push, std::min(0.0, info.elementStart) - start);
+        corrections[i] += push;
+    }
+
+    push = 0.0;
+    for (size_t i = count; i-- > 0;) {
+        auto const& info = ctx.icons[i];
+        double restEnd = info.elementStart + info.elementLength;
+        if (i + 1 < count) {
+            double gap = ctx.icons[i + 1].elementStart - restEnd;
+            push = std::max(0.0, push - std::max(0.0, gap));
+        }
+        double grown = (scales[i] - 1.0) * info.elementLength * (1.0 - info.scaleOrigin);
+        double end = restEnd + offsets[i] + grown;
+        push = std::max(push, end - std::max(spaceEnd, restEnd));
+        corrections[i] -= push;
+    }
+
+    for (size_t i = 0; i < count; i++) {
+        offsets[i] += corrections[i];
+    }
+}
+
 void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce) {
     const double mousePos = ctx.mousePos;
     const double intensity = ctx.intensity;
     const double spacingFactor = g_settings.spacingFactor;
-    std::vector<double> scales(ctx.icons.size());
+    std::vector<double> scales(ctx.icons.size(), 1.0);
     std::vector<double> extraWidths(ctx.icons.size());
     double totalExpansion = 0.0;
     size_t closestIconIndex = (size_t)-1;
@@ -536,7 +595,27 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
     alpha = std::clamp(alpha, 0.0, 1.0);
 
 
+    std::vector<double> targetScales(ctx.icons.size());
+    std::vector<double> targetOffsets(ctx.icons.size());
     double cumulativeShift = 0.0;
+    for (size_t i = 0; i < ctx.icons.size(); i++) {
+        double selfShift = extraWidths[i] / 2.0;
+        double centerOffset = totalExpansion / 2.0;
+        double finalShift = cumulativeShift + selfShift - centerOffset;
+        cumulativeShift += extraWidths[i];
+        targetScales[i] = 1.0 + (scales[i] - 1.0) * intensity;
+        targetOffsets[i] = finalShift * intensity;
+    }
+
+    // The buttons' space ends at the frame's end, or at the tray where it's
+    // part of the frame.
+    double spaceEnd = ctx.vertical ? taskbarFrame.ActualHeight() : taskbarFrame.ActualWidth();
+    if (auto tray = ctx.trayHost.get()) {
+        if (auto position = GetLayoutPosition(tray, taskbarFrame)) {
+            spaceEnd = std::min(spaceEnd, (double)(ctx.vertical ? position->Y : position->X));
+        }
+    }
+    KeepIconsInFrame(ctx, spaceEnd, targetScales, targetOffsets);
 
     for (size_t i = 0; i < ctx.icons.size(); i++) {
         auto element = ctx.icons[i].element.get();
@@ -548,12 +627,8 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
 
         if (!waveScale || !waveTranslate || !bounceScale) continue;
-        double selfShift = extraWidths[i] / 2.0;
-        double centerOffset = totalExpansion / 2.0;
-        double finalShift = cumulativeShift + selfShift - centerOffset;
-        cumulativeShift += extraWidths[i];
-        double targetScale = 1.0 + (scales[i] - 1.0) * intensity;
-        double targetOffset = finalShift * intensity;
+        double targetScale = targetScales[i];
+        double targetOffset = targetOffsets[i];
 
         if (g_settings.lerpSpeed > 0.0) {
             ctx.icons[i].state.waveScale += (targetScale - ctx.icons[i].state.waveScale) * alpha;
@@ -819,22 +894,22 @@ static void ResetElementTransforms(FrameworkElement const& element) {
 // the screen edge across it, so that the button grows away from the edge.
 static void UpdateIconGeometry(DockAnimationContext const& ctx, TaskbarIconInfo& info,
                                FrameworkElement const& element, FrameworkElement const& frame) {
-    // The button's layout position, without its own transforms, which the
-    // animation sets.
-    auto parent = VisualTreeHelper::GetParent(element).try_as<UIElement>();
-    if (!parent) return;
-    auto offset = element.ActualOffset();
-    auto pt = parent.TransformToVisual(frame).TransformPoint({offset.x, offset.y});
+    auto position = GetLayoutPosition(element, frame);
+    if (!position) return;
+    auto pt = *position;
 
     float edgeOrigin = g_settings.disableVerticalBounce
         ? 0.5f
         : (IsEdgeAtEnd(ctx) ? 1.0f : 0.0f);
 
     if (ctx.vertical) {
+        info.elementStart = pt.Y;
         info.elementLength = element.ActualHeight();
         info.originalPos = pt.Y + (info.elementLength / 2.0);
+        info.scaleOrigin = 0.5;
         element.RenderTransformOrigin({ edgeOrigin, 0.5f });
     } else if (g_settings.taskbarLabelsMode) {
+        info.elementStart = pt.X;
         info.elementLength = element.ActualWidth();
         info.originalPos = pt.X;
 
@@ -842,10 +917,13 @@ static void UpdateIconGeometry(DockAnimationContext const& ctx, TaskbarIconInfo&
         float iconCenterProportion = (info.elementLength > 0.0)
             ? (iconCenterPx / (float)info.elementLength)
             : 0.5f;
+        info.scaleOrigin = iconCenterProportion;
         element.RenderTransformOrigin({ iconCenterProportion, edgeOrigin });
     } else {
+        info.elementStart = pt.X;
         info.elementLength = element.ActualWidth();
         info.originalPos = pt.X + (info.elementLength / 2.0);
+        info.scaleOrigin = 0.5;
         element.RenderTransformOrigin({ 0.5f, edgeOrigin });
     }
 }
@@ -1085,6 +1163,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
         if (host) ctx.iconHost = host;
     }
 
+    ctx.trayHost = nullptr;
     try {
         if (host) {
             // MAIN: enumerate host children
@@ -1092,7 +1171,10 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
             for (int i = 0; i < count; i++) {
                 auto child = VisualTreeHelper::GetChild(host, i).try_as<FrameworkElement>();
                 if (!child) continue;
-                if (IsSystemTrayHost(child)) continue;
+                if (IsSystemTrayHost(child)) {
+                    ctx.trayHost = child;
+                    continue;
+                }
 
                 FrameworkElement classifier = FindClassifierNode(child);
                 FrameworkElement base = classifier ? classifier : child;
@@ -1121,7 +1203,11 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
         } else {
             // FALLBACK: recurse and include TaskListButtonPanel too
             std::function<void(FrameworkElement)> recurse = [&](FrameworkElement element) {
-                if (!element || IsSystemTrayHost(element)) return;
+                if (!element) return;
+                if (IsSystemTrayHost(element)) {
+                    ctx.trayHost = element;
+                    return;
+                }
 
                 if (IsFallbackCandidate(element)) {
                     FrameworkElement classifier = FindClassifierNode(element);
