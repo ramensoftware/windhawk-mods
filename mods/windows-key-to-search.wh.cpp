@@ -24,8 +24,7 @@ has focus, so fast typing isn't lost.
 
 Windows-key shortcuts (Win+E, Win+R, Win+Shift+S, etc.) work normally, and so
 do other tools that use the Windows key, such as PowerToys Keyboard Manager
-remaps and Win+drag in AltSnap. The Start button of taskbar replacements such
-as RetroBar still opens Start.
+remaps and Win+drag in AltSnap.
 
 On the Windows 11 taskbar, the taskbar appears alongside Search, even over
 fullscreen apps. This relies on an internal Windows message and may break in
@@ -45,6 +44,9 @@ through the taskbar's Search command instead of simulating Win+S.
 ## Limitations
 
 - Doesn't work on secure desktops such as the UAC prompt.
+- Third-party and patched taskbars (e.g. RetroBar, StartAllBack,
+  ExplorerPatcher) aren't supported. The mod may work with them, but problems
+  specific to them may not be fixed.
 */
 // ==/WindhawkModReadme==
 
