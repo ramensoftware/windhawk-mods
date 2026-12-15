@@ -195,9 +195,9 @@ The language can follow Windows automatically, or be set to English or Vietnames
   - closeAnimationMs: 620
     $name: Close animation duration (ms)
     $description: "Default: 620."
-  - hideInFullscreen: false
+  - hideInFullscreen: true
     $name: Hide in fullscreen apps
-    $description: "Default: off."
+    $description: "Default: on."
   $name: Behavior and animation
 - pages:
   - showCalendarTab: true
