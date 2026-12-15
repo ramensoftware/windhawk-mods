@@ -2,7 +2,7 @@
 // @id              smart-process-priority-ram-optimizer
 // @name            Smart Process Priority & RAM Optimizer
 // @description     Boosts foreground responsiveness, shields audio, network, and AI workloads, throttles runaway background CPU, and safely reclaims idle memory.
-// @version         1.1.1
+// @version         1.1.2
 // @author          gilnett
 // @github          https://github.com/gilnett
 // @include         windhawk.exe
@@ -50,8 +50,10 @@ Dynamically manages process priorities and memory allocation to keep foreground 
 ### 6. Dynamic Performance Power Scheme
 - Automatically engages High Performance, Ultimate Performance, or a custom power plan GUID during demanding workloads on AC power.
 - Note: Switches the system-wide power plan for all users. The original plan is restored upon returning to desktop or when the mod is disabled. If the PC crashes, loses power, or if a user signs out while a performance plan (High Performance, Ultimate Performance, or custom scheme) is active, the plan can stay active until the mod restarts (or permanently if the mod is removed while engaged).
-- To enable Ultimate Performance if not already present on your Windows edition, run in an administrator prompt:
+- On Modern Standby (S0ix) laptops or Windows editions where the classic *High Performance* or *Ultimate Performance* scheme is absent, the mod automatically falls back to the native Windows 10/11 *Best Performance* power overlay (`PowerSetActiveOverlayScheme`) without requiring administrator privileges, and restores the previous overlay when returning to idle.
+- To optionally create the classic *High Performance* or *Ultimate Performance* scheme in an administrator prompt:
   ```cmd
+  powercfg -duplicatescheme 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
   powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61
   ```
   Windows creates an assigned unique GUID for the duplicate. Set **Dynamic Power Plan Selection** to `Custom GUID` and
@@ -179,7 +181,7 @@ If you find this mod useful, you can support its development and maintenance:
   $description: Optional comma-separated list of executable names to treat as local AI workloads.
 - freeRamThresholdPercent: 0
   $name: 4. Standard Free RAM Threshold (%)
-  $description: Percentage of available physical memory below which background memory cleanup is triggered (0 = Auto-Adaptive, 5% to 80%). Automatically adapts thresholds to your installed RAM (e.g. cleans at 20% free RAM on 32 GB).
+  $description: Percentage of available physical memory below which background memory cleanup is triggered (0 = Auto-Adaptive across any RAM size from 4 GB upward, 5% to 80%).
 - trimMinimizedWindows: true
   $name: Clean Minimized Windows
   $description: Reclaims unused memory in the background from applications minimized to the taskbar.
@@ -191,10 +193,10 @@ If you find this mod useful, you can support its development and maintenance:
   $description: Suspends memory cleanups and background throttling on battery to maximize laptop battery life.
 - enableElectronMemoryCap: true
   $name: Early Memory Cap for Heavy Apps
-  $description: Reclaims memory from listed heavy apps once their memory exceeds the configured cap, without waiting for system-wide RAM pressure.
-- electronMemoryCapMb: 300
+  $description: Reclaims memory from listed heavy apps once their memory exceeds the configured cap (soft memory priority above the RAM threshold, hard trim only under RAM pressure).
+- electronMemoryCapMb: 0
   $name: Heavy Apps Memory Cap (MB)
-  $description: Maximum memory threshold before an inactive listed application is cleaned (100 to 4000 MB).
+  $description: Maximum memory threshold before an inactive listed application is cleaned (0 = Auto-Adaptive from 4 GB upward, or 100 to 4000 MB).
 - processStartupGraceSeconds: 5
   $name: Process Startup Grace Period (seconds)
   $description: Minimum age in seconds a newly spawned process must reach before being eligible for memory trimming or priority throttling (1 to 60s, default 5s). Prevents page faults and access violations during process initialization and JIT compilation.
@@ -241,6 +243,7 @@ If you find this mod useful, you can support its development and maintenance:
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <deque>
 #include <mutex>
@@ -262,6 +265,21 @@ typedef NTSTATUS(NTAPI* pfnNtQueryInformationProcess)(
 typedef NTSTATUS(NTAPI* pfnNtSetInformationProcess)(
     HANDLE ProcessHandle, INT ProcessInformationClass, PVOID ProcessInformation,
     ULONG ProcessInformationLength);
+
+// Minimal COM interface for IVirtualDesktopManager (avoids MinGW shobjidl version mismatches)
+static const CLSID CLSID_SpproVirtualDesktopManager = {
+    0xAA509086, 0x5CA9, 0x4C25, {0x8F, 0x95, 0x58, 0x9D, 0x3C, 0x07, 0xB4, 0x8A}};
+static const IID IID_SpproVirtualDesktopManager = {
+    0xA5CD92FF, 0x29BE, 0x454C, {0x8D, 0x04, 0xD8, 0x28, 0x79, 0xFB, 0x3F, 0x1B}};
+
+struct SpproIVirtualDesktopManager : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE IsWindowOnCurrentVirtualDesktop(
+        HWND topLevelWindow, BOOL* onCurrentDesktop) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetWindowDesktopId(
+        HWND topLevelWindow, GUID* desktopId) = 0;
+    virtual HRESULT STDMETHODCALLTYPE MoveWindowToDesktop(
+        HWND topLevelWindow, REFGUID desktopId) = 0;
+};
 
 typedef HRESULT(WINAPI* pfnSHQueryUserNotificationState)(
     QUERY_USER_NOTIFICATION_STATE* pquns);
@@ -459,16 +477,37 @@ static double GetEffectiveRamThreshold(int userSettingPercent, double totalRamGb
         return std::clamp(target, minLimit, maxLimit);
     }
 
-    if (totalRamGb <= 8.5) {
-        return isTieredHogs ? 40.0 : 25.0;
+    // Continuous monotonic curve across any RAM size (4 GB, 6 GB, 8 GB, 12 GB, 13.8 GB, 16 GB, 24 GB, 32 GB, 48 GB, 64+ GB)
+    double safeTotalGb = (std::max)(totalRamGb, 2.0);
+    double targetFreeGb = std::clamp(0.8 + 0.17 * safeTotalGb, 1.0, 7.5);
+    double standardPct = std::clamp((targetFreeGb / safeTotalGb) * 100.0, 10.0, 35.0);
+    if (isTieredHogs) {
+        return std::clamp(standardPct + 12.0, 18.0, 45.0);
     }
-    if (totalRamGb <= 16.5) {
-        return isTieredHogs ? 50.0 : 30.0;
+    return standardPct;
+}
+
+static bool IsHardTrimPermittedByRamPressure(int userSettingPercent,
+                                             double totalRamGb,
+                                             double availPhysGb) {
+    double safeTotalGb = (std::max)(totalRamGb, 2.0);
+    double freePct = (availPhysGb / safeTotalGb) * 100.0;
+    double thresholdPct = GetEffectiveRamThreshold(userSettingPercent, safeTotalGb, false);
+    if (freePct > thresholdPct) {
+        return false;
     }
-    if (totalRamGb <= 32.5) {
-        return isTieredHogs ? 30.0 : 20.0;
+    if (userSettingPercent <= 0 && availPhysGb > 8.0) {
+        return false;
     }
-    return isTieredHogs ? 25.0 : 15.0;
+    return true;
+}
+
+static int GetEffectiveElectronCapMb(int userSettingCapMb, double totalRamGb) {
+    if (userSettingCapMb > 0) {
+        return std::clamp(userSettingCapMb, 100, 4000);
+    }
+    double safeTotalGb = (std::max)(totalRamGb, 2.0);
+    return std::clamp(static_cast<int>(std::lround(110.0 + 13.0 * safeTotalGb)), 150, 1024);
 }
 
 // ---------------------------------------------------------------------------
@@ -492,39 +531,39 @@ struct ModSettings {
     bool enableEcoQosManagement = false;
     bool enableNetworkShielding = true;
     bool enableSmartAiOptimization = true;
-    int aiInactivityGraceMinutes = 5;
+    static constexpr int aiInactivityGraceMinutes = 5;
     std::vector<std::wstring> customAiProcesses;
     bool enableAudioShielding = true;
-    bool enableMultitaskingAdaptation = true;
-    bool enableGameModeDetection = true;
+    static constexpr bool enableMultitaskingAdaptation = true;
+    static constexpr bool enableGameModeDetection = true;
     int freeRamThresholdPercent = 0;
-    bool enableTieredRamThreshold = true;
-    bool enableIdleBoost = true;
-    int idleThresholdMinutes = 15;
+    static constexpr bool enableTieredRamThreshold = true;
+    static constexpr bool enableIdleBoost = true;
+    static constexpr int idleThresholdMinutes = 15;
     bool trimMinimizedWindows = true;
-    bool enableProcessAging = true;
-    int recentActivityGraceMinutes = 3;
-    bool enableProcessTreeTrimming = true;
+    static constexpr bool enableProcessAging = true;
+    static constexpr int recentActivityGraceMinutes = 3;
+    static constexpr bool enableProcessTreeTrimming = true;
     bool enableElectronMemoryCap = true;
-    int electronMemoryCapMb = 300;
-    bool cleanBackgroundWorkingSets = true;
-    DWORD minProcessMemoryToTrimMb = 50;
+    int electronMemoryCapMb = 0;
+    static constexpr bool cleanBackgroundWorkingSets = true;
+    static constexpr DWORD minProcessMemoryToTrimMb = 50;
     std::vector<std::wstring> customTargetList;
     std::vector<std::wstring> excludedProcesses;
     bool enablePanicHotkey = true;
     bool enableHotkeySound = true;
     bool enableDynamicPowerPlan = false;
     GUID targetPowerPlanGuid = {
-        0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8e, 0x63, 0x5c}};
+        0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c}};
     bool enableBrowserTabTrim = true;
-    int browserTabInactivityMinutes = 10;
+    static constexpr int browserTabInactivityMinutes = 10;
     int gameAltTabGracePeriodSeconds = 30;
-    int ioActivityWriteThresholdKbps = 250;
-    int ioActivityTransferThresholdKbps = 100;
-    int compressionBurstHysteresisSeconds = 20;
+    static constexpr int ioActivityWriteThresholdKbps = 250;
+    static constexpr int ioActivityTransferThresholdKbps = 100;
+    static constexpr int compressionBurstHysteresisSeconds = 20;
     bool pauseOnBattery = true;
     int processStartupGraceSeconds = 5;
-    int checkIntervalSec = 10;
+    static constexpr int checkIntervalSec = 10;
 };
 
 static ModSettings g_settings;
@@ -589,7 +628,68 @@ static std::atomic<ULONGLONG> g_lastFocusChangeTick{0};
 // ---------------------------------------------------------------------------
 
 static const GUID kGuidHighPerformance = {
-    0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8e, 0x63, 0x5c}};
+    0x8c5e7fda, 0xe8bf, 0x4a96, {0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c}};
+static const GUID kGuidBestPerformanceOverlay = {
+    0xded574b5, 0x45a0, 0x4f42, {0x87, 0x37, 0x46, 0x34, 0x5c, 0x09, 0xc2, 0x38}};
+
+typedef DWORD(WINAPI* pfnPowerSetActiveOverlayScheme)(const GUID* OverlaySchemeGuid);
+typedef DWORD(WINAPI* pfnPowerGetEffectiveOverlayScheme)(GUID* EffectiveOverlayGuid);
+
+static bool g_usedPowerOverlayFallback = false;
+
+static bool IsPowerSchemePresent(const GUID& targetGuid) {
+    DWORD index = 0;
+    GUID schemeGuid{};
+    DWORD bufSize = sizeof(schemeGuid);
+    while (PowerEnumerate(nullptr, nullptr, nullptr, ACCESS_SCHEME, index,
+                          reinterpret_cast<UCHAR*>(&schemeGuid), &bufSize) == ERROR_SUCCESS) {
+        if (IsEqualGUID(schemeGuid, targetGuid)) {
+            return true;
+        }
+        ++index;
+        bufSize = sizeof(schemeGuid);
+    }
+    return false;
+}
+
+static bool TryEngageBestPerformanceOverlay(GUID& outOriginalOverlay) {
+    HMODULE hPowrProf = GetModuleHandleW(L"powrprof.dll");
+    if (!hPowrProf) {
+        return false;
+    }
+    auto pfnGetOverlay = reinterpret_cast<pfnPowerGetEffectiveOverlayScheme>(
+        GetProcAddress(hPowrProf, "PowerGetEffectiveOverlayScheme"));
+    auto pfnSetOverlay = reinterpret_cast<pfnPowerSetActiveOverlayScheme>(
+        GetProcAddress(hPowrProf, "PowerSetActiveOverlayScheme"));
+    if (!pfnGetOverlay || !pfnSetOverlay) {
+        return false;
+    }
+    GUID currentOverlay{};
+    if (pfnGetOverlay(&currentOverlay) != ERROR_SUCCESS) {
+        return false;
+    }
+    if (IsEqualGUID(currentOverlay, kGuidBestPerformanceOverlay)) {
+        return false;
+    }
+    if (pfnSetOverlay(&kGuidBestPerformanceOverlay) != ERROR_SUCCESS) {
+        return false;
+    }
+    outOriginalOverlay = currentOverlay;
+    return true;
+}
+
+static bool TryRestorePowerOverlay(const GUID& origOverlay) {
+    HMODULE hPowrProf = GetModuleHandleW(L"powrprof.dll");
+    if (!hPowrProf) {
+        return false;
+    }
+    auto pfnSetOverlay = reinterpret_cast<pfnPowerSetActiveOverlayScheme>(
+        GetProcAddress(hPowrProf, "PowerSetActiveOverlayScheme"));
+    if (!pfnSetOverlay) {
+        return false;
+    }
+    return pfnSetOverlay(&origOverlay) == ERROR_SUCCESS;
+}
 static const GUID kGuidUltimatePerformance = {
     0xe9a42b02, 0xd5df, 0x448d, {0xaa, 0x00, 0x03, 0xf1, 0x47, 0x49, 0xeb, 0x61}};
 
@@ -659,6 +759,7 @@ static void ClearPowerSchemeState() {
 static void RestoreOriginalPowerScheme() {
     GUID origScheme{};
     GUID engagedGuid{};
+    bool usedOverlay = false;
     {
         std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
         if (!g_isPerformancePlanEngaged.load() || !g_hasOriginalPowerScheme) {
@@ -666,6 +767,25 @@ static void RestoreOriginalPowerScheme() {
         }
         origScheme = g_originalPowerScheme;
         engagedGuid = g_engagedPowerPlanGuid;
+        usedOverlay = g_usedPowerOverlayFallback;
+    }
+
+    if (usedOverlay) {
+        bool ok = TryRestorePowerOverlay(origScheme);
+        {
+            std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+            g_isPerformancePlanEngaged.store(false);
+            g_hasOriginalPowerScheme = false;
+            g_usedPowerOverlayFallback = false;
+            g_engagedPowerPlanGuid = GUID{};
+            ClearPowerSchemeState();
+        }
+        if (ok) {
+            Wh_Log(L"[Power] Restored original Windows power overlay.");
+        } else {
+            Wh_Log(L"[Power] Failed to restore original Windows power overlay.");
+        }
+        return;
     }
 
     GUID* pCurrent = nullptr;
@@ -734,6 +854,30 @@ static void EngageTargetPowerScheme(const GUID& targetGuid) {
                 L"[Power] PowerSetActiveScheme failed for target power plan %s (error %lu). Skipping until settings change.",
                 guidStr, res);
         }
+        return;
+    }
+
+    if (!IsPowerSchemePresent(targetGuid)) {
+        GUID origOverlay{};
+        if (TryEngageBestPerformanceOverlay(origOverlay)) {
+            std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+            g_originalPowerScheme = origOverlay;
+            g_hasOriginalPowerScheme = true;
+            g_usedPowerOverlayFallback = true;
+            g_isPerformancePlanEngaged.store(true);
+            g_engagedPowerPlanGuid = kGuidBestPerformanceOverlay;
+            Wh_Log(
+                L"[Power] Target classic power scheme absent on this device; engaged Windows Best Performance overlay.");
+            return;
+        }
+        std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+        g_lastFailedPowerPlanGuid = targetGuid;
+        g_hasFailedPowerPlanGuid = true;
+        wchar_t guidStr[64]{};
+        StringFromGUID2(targetGuid, guidStr, ARRAYSIZE(guidStr));
+        Wh_Log(
+            L"[Power] Target power scheme %s not present and overlay fallback unavailable. Skipping until settings change.",
+            guidStr);
         return;
     }
 
@@ -1376,7 +1520,8 @@ static std::wstring GetProcessCommandLine(HANDLE hProcess) {
         uintptr_t bufEnd = bufStart + buffer.size();
         uintptr_t strStart = reinterpret_cast<uintptr_t>(pus->Buffer);
 
-        if (strStart >= bufStart && (strStart + pus->Length) <= bufEnd) {
+        if (strStart >= bufStart && strStart <= bufEnd &&
+            static_cast<size_t>(bufEnd - strStart) >= pus->Length) {
             return std::wstring(pus->Buffer, charCount);
         }
     } catch (...) {
@@ -1417,8 +1562,182 @@ static bool IsKnownHeavyElectronApp(const std::wstring& name) {
     static const std::unordered_set<std::wstring> kElectronApps = {
         L"discord.exe", L"slack.exe", L"teams.exe", L"telegram.exe",
         L"whatsapp.exe", L"signal.exe", L"skype.exe", L"spotify.exe",
-        L"code.exe", L"steamwebhelper.exe"};
+        L"code.exe", L"steamwebhelper.exe", L"antigravity.exe"};
     return kElectronApps.count(ToLower(name)) != 0;
+}
+
+static bool IsKnownBrowserProcessName(const std::wstring& name) {
+    static const std::unordered_set<std::wstring> kBrowsers = {
+        L"zen.exe", L"firefox.exe", L"chrome.exe", L"msedge.exe",
+        L"brave.exe", L"opera.exe", L"vivaldi.exe", L"waterfox.exe",
+        L"librewolf.exe", L"floorp.exe"};
+    return kBrowsers.count(ToLower(name)) != 0;
+}
+
+static bool IsKnownMediaPlayerOrIde(const std::wstring& name) {
+    static const std::unordered_set<std::wstring> kApps = {
+        L"vlc.exe", L"mpv.exe", L"mpc-hc64.exe", L"mpc-be64.exe",
+        L"potplayermini64.exe", L"code.exe", L"antigravity.exe",
+        L"devenv.exe", L"rider64.exe", L"idea64.exe"};
+    return kApps.count(ToLower(name)) != 0;
+}
+
+static bool IsCompilerOrLspProcessName(const std::wstring& name) {
+    static const std::unordered_set<std::wstring> kBuild = {
+        L"cl.exe", L"clang++.exe", L"clang.exe", L"clangd.exe",
+        L"rustc.exe", L"rust-analyzer.exe", L"cargo.exe", L"lld-link.exe",
+        L"link.exe", L"gcc.exe", L"g++.exe", L"ninja.exe", L"msbuild.exe"};
+    return kBuild.count(ToLower(name)) != 0;
+}
+
+static bool IsTerminalHostProcessName(const std::wstring& name) {
+    static const std::unordered_set<std::wstring> kTerms = {
+        L"cmd.exe", L"powershell.exe", L"pwsh.exe", L"windowsterminal.exe",
+        L"conhost.exe"};
+    return kTerms.count(ToLower(name)) != 0;
+}
+
+// Immutable per-process identity cache keyed by (PID, CreationTime) to avoid repeated
+// NtQueryInformationProcess / EnumProcessModulesEx calls and prevent PID-reuse TOCTOU.
+struct ProcessIdentityEntry {
+    uint64_t creationTime = 0;
+    std::wstring commandLine;
+    bool hasCommandLine = false;
+    bool has3dModuleChecked = false;
+    bool has3dModule = false;
+};
+
+static std::mutex g_identityCacheMutex;
+static std::unordered_map<DWORD, ProcessIdentityEntry> g_identityCache;
+
+static uint64_t GetProcessCreationTimeU64(HANDLE hProc) {
+    if (!hProc) {
+        return 0;
+    }
+    FILETIME ct{}, et{}, kt{}, ut{};
+    if (!GetProcessTimes(hProc, &ct, &et, &kt, &ut)) {
+        return 0;
+    }
+    ULARGE_INTEGER uli{};
+    uli.LowPart = ct.dwLowDateTime;
+    uli.HighPart = ct.dwHighDateTime;
+    return uli.QuadPart;
+}
+
+static std::wstring GetProcessCommandLineCached(DWORD pid, HANDLE hProc) {
+    if (!hProc) {
+        return {};
+    }
+    uint64_t ct = GetProcessCreationTimeU64(hProc);
+    if (ct != 0) {
+        std::lock_guard<std::mutex> lock(g_identityCacheMutex);
+        auto it = g_identityCache.find(pid);
+        if (it != g_identityCache.end() && it->second.creationTime == ct &&
+            it->second.hasCommandLine) {
+            return it->second.commandLine;
+        }
+    }
+    std::wstring cmd = GetProcessCommandLine(hProc);
+    if (ct != 0) {
+        std::lock_guard<std::mutex> lock(g_identityCacheMutex);
+        auto& entry = g_identityCache[pid];
+        if (entry.creationTime != ct) {
+            entry = {};
+            entry.creationTime = ct;
+        }
+        entry.commandLine = cmd;
+        entry.hasCommandLine = true;
+    }
+    return cmd;
+}
+
+static bool DoesProcessLoad3dGraphicsModules(DWORD pid) {
+    if (pid == 0 || IsAccessDeniedImmune(pid)) {
+        return false;
+    }
+    HANDLE hQuery = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!hQuery) {
+        if (GetLastError() == ERROR_ACCESS_DENIED) {
+            RecordAccessDeniedImmunity(pid);
+        }
+        return false;
+    }
+    uint64_t ct = GetProcessCreationTimeU64(hQuery);
+    CloseHandle(hQuery);
+
+    if (ct != 0) {
+        std::lock_guard<std::mutex> lock(g_identityCacheMutex);
+        auto it = g_identityCache.find(pid);
+        if (it != g_identityCache.end() && it->second.creationTime == ct &&
+            it->second.has3dModuleChecked) {
+            return it->second.has3dModule;
+        }
+    }
+
+    static const bool isSelfWow64 = []() {
+        BOOL wow64 = FALSE;
+        return (IsWow64Process(GetCurrentProcess(), &wow64) && wow64);
+    }();
+
+    bool found3d = false;
+    HANDLE hModProc = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
+    if (hModProc) {
+        bool canEnum = true;
+        if (isSelfWow64) {
+            BOOL targetWow64 = FALSE;
+            if (!IsWow64Process(hModProc, &targetWow64) || !targetWow64) {
+                canEnum = false;
+            }
+        }
+        if (canEnum) {
+            HMODULE hMods[256];
+            DWORD cbNeeded = 0;
+            if (EnumProcessModulesEx(hModProc, hMods, sizeof(hMods), &cbNeeded,
+                                     LIST_MODULES_ALL)) {
+                DWORD count = (std::min)(static_cast<DWORD>(cbNeeded / sizeof(HMODULE)),
+                                         static_cast<DWORD>(ARRAYSIZE(hMods)));
+                for (DWORD i = 0; i < count; ++i) {
+                    wchar_t modName[MAX_PATH]{};
+                    if (GetModuleBaseNameW(hModProc, hMods[i], modName,
+                                           ARRAYSIZE(modName))) {
+                        std::wstring lower = ToLower(modName);
+                        if (lower == L"dxgi.dll" || lower == L"d3d11.dll" ||
+                            lower == L"d3d12.dll" || lower == L"vulkan-1.dll" ||
+                            lower == L"opengl32.dll" || lower == L"d3d9.dll") {
+                            found3d = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        CloseHandle(hModProc);
+    } else if (GetLastError() == ERROR_ACCESS_DENIED) {
+        RecordAccessDeniedImmunity(pid);
+    }
+
+    if (ct != 0) {
+        std::lock_guard<std::mutex> lock(g_identityCacheMutex);
+        auto& entry = g_identityCache[pid];
+        if (entry.creationTime != ct) {
+            entry = {};
+            entry.creationTime = ct;
+        }
+        entry.has3dModule = found3d;
+        entry.has3dModuleChecked = true;
+    }
+    return found3d;
+}
+
+static void PruneIdentityCache(const std::unordered_set<DWORD>& alivePids) {
+    std::lock_guard<std::mutex> lock(g_identityCacheMutex);
+    for (auto it = g_identityCache.begin(); it != g_identityCache.end();) {
+        if (alivePids.count(it->first) == 0) {
+            it = g_identityCache.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 static bool IsWebOrElectronRuntime(HANDLE hProc, const std::wstring& name) {
@@ -1593,7 +1912,10 @@ static bool IsAiProcess(DWORD pid,
                          ? itCache->second.firstSeen
                          : now;
 
-    // Check loaded tensor modules first (requires VM read)
+    // Check loaded tensor modules first (requires VM read) — respect access-denied immunity first
+    if (IsAccessDeniedImmune(pid)) {
+        return false;
+    }
     HANDLE hProcess =
         OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
     if (hProcess) {
@@ -1603,6 +1925,9 @@ static bool IsAiProcess(DWORD pid,
             return true;
         }
         CloseHandle(hProcess);
+    } else if (GetLastError() == ERROR_ACCESS_DENIED) {
+        RecordAccessDeniedImmunity(pid);
+        return false;
     }
 
     // Fallback: command-line arguments and startup age via query-limited handle
@@ -2404,15 +2729,25 @@ static void RestoreForegroundBoostLocked() {
 }
 
 static bool IsShellOrLauncherProcessName(const std::wstring& name) {
-    return (name == L"explorer.exe" ||
-            name == L"userinit.exe" ||
-            name == L"cmd.exe" ||
-            name == L"powershell.exe" ||
-            name == L"pwsh.exe" ||
-            name == L"windowsterminal.exe" ||
-            name == L"services.exe" ||
-            name == L"svchost.exe");
+    std::wstring lower = ToLower(name);
+    return (lower == L"explorer.exe" ||
+            lower == L"userinit.exe" ||
+            lower == L"cmd.exe" ||
+            lower == L"powershell.exe" ||
+            lower == L"pwsh.exe" ||
+            lower == L"windowsterminal.exe" ||
+            lower == L"services.exe" ||
+            lower == L"svchost.exe" ||
+            lower == L"searchhost.exe" ||
+            lower == L"shellexperiencehost.exe" ||
+            lower == L"startmenuexperiencehost.exe" ||
+            lower == L"lockapp.exe" ||
+            lower == L"textinputhost.exe" ||
+            lower == L"windhawk.exe" ||
+            lower == L"windhawk-mod.exe");
 }
+
+static double SampleProcessCpuPercent(DWORD pid, HANDLE hProcess);
 
 static void UpdateForegroundBoost(DWORD newForegroundPid,
                                   const ModSettings& settings) {
@@ -2554,6 +2889,18 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
                     g_accessDeniedCount.fetch_add(1, std::memory_order_relaxed);
                 }
                 continue;
+            }
+
+            // Do not propagate foreground AboveNormal boost to dormant browser renderer tabs
+            if (pid != newForegroundPid) {
+                std::wstring childCmd = GetProcessCommandLineCached(pid, hProc);
+                if (IsBrowserRendererCommandLine(childCmd)) {
+                    double childCpu = SampleProcessCpuPercent(pid, hProc);
+                    if (childCpu <= 0.5) {
+                        CloseHandle(hProc);
+                        continue;
+                    }
+                }
             }
 
             DWORD origPriority = NORMAL_PRIORITY_CLASS;
@@ -2712,6 +3059,10 @@ SampleCpuPercent(DWORD pid, HANDLE hProcess,
 
     sampleMap[pid] = {totalTime100ns, now};
     return cpuPercent;
+}
+
+static double SampleProcessCpuPercent(DWORD pid, HANDLE hProcess) {
+    return SampleCpuPercent(pid, hProcess);
 }
 
 struct ProcessIoActivity {
@@ -2991,15 +3342,29 @@ static void PruneTerminatedSoftTrimmedProcesses() {
 // Window State Map
 // ---------------------------------------------------------------------------
 
+struct EnumWindowStateContext {
+    std::unordered_map<DWORD, WindowState>* map = nullptr;
+    SpproIVirtualDesktopManager* vdm = nullptr;
+};
+
 static BOOL CALLBACK EnumWindowStateProc(HWND hwnd, LPARAM lParam) {
-    auto* map = reinterpret_cast<std::unordered_map<DWORD, WindowState>*>(lParam);
+    auto* ctx = reinterpret_cast<EnumWindowStateContext*>(lParam);
+    auto* map = ctx->map;
     if (!IsWindowVisible(hwnd))
         return TRUE;
 
-    // Exclude cloaked windows (virtual desktops or shell-suspended applications)
+    // Exclude cloaked windows, distinguishing other virtual desktops from suspended UWP apps
     int cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
         cloaked != 0) {
+        if ((cloaked & DWM_CLOAKED_SHELL) != 0 && ctx->vdm != nullptr) {
+            BOOL onCurrentDesktop = FALSE;
+            if (SUCCEEDED(ctx->vdm->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrentDesktop)) &&
+                !onCurrentDesktop) {
+                // Window lives on an inactive virtual desktop (not suspended UWP) — do not mark visible on current desktop
+                return TRUE;
+            }
+        }
         return TRUE;
     }
 
@@ -3043,22 +3408,49 @@ static std::chrono::steady_clock::time_point g_windowStateCacheTime{};
 static std::unordered_map<DWORD, WindowState> g_windowStateCache;
 
 static std::unordered_map<DWORD, WindowState> BuildWindowStateMapCached() {
-    std::lock_guard<std::mutex> lock(g_windowStateCacheMutex);
-    try {
-        auto now = std::chrono::steady_clock::now();
+    auto now = std::chrono::steady_clock::now();
+    {
+        std::lock_guard<std::mutex> lock(g_windowStateCacheMutex);
         if (g_windowStateCacheTime.time_since_epoch().count() != 0 &&
             std::chrono::duration_cast<std::chrono::milliseconds>(
                 now - g_windowStateCacheTime)
                     .count() < 2000) {
             return g_windowStateCache;
         }
+    }
 
+    // Snapshot & Release: enumerate windows and query IVirtualDesktopManager outside mutex
+    try {
         std::unordered_map<DWORD, WindowState> map;
-        EnumWindows(EnumWindowStateProc, reinterpret_cast<LPARAM>(&map));
-        g_windowStateCache = std::move(map);
+        SpproIVirtualDesktopManager* vdm = nullptr;
+        HRESULT hrCo = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        bool comInitialized = SUCCEEDED(hrCo);
+        if (comInitialized || hrCo == RPC_E_CHANGED_MODE) {
+            CoCreateInstance(CLSID_SpproVirtualDesktopManager, nullptr, CLSCTX_INPROC_SERVER,
+                             IID_SpproVirtualDesktopManager, reinterpret_cast<void**>(&vdm));
+        }
+
+        EnumWindowStateContext ctx{&map, vdm};
+        EnumWindows(EnumWindowStateProc, reinterpret_cast<LPARAM>(&ctx));
+
+        if (vdm) {
+            vdm->Release();
+        }
+        if (comInitialized) {
+            CoUninitialize();
+        }
+
+        std::lock_guard<std::mutex> lock(g_windowStateCacheMutex);
+        g_windowStateCache = map;
         g_windowStateCacheTime = now;
+        return map;
+    } catch (const std::exception& ex) {
+        Wh_Log(L"[WindowState] Exception in BuildWindowStateMapCached: %S", ex.what());
+        std::lock_guard<std::mutex> lock(g_windowStateCacheMutex);
         return g_windowStateCache;
     } catch (...) {
+        Wh_Log(L"[WindowState] Unknown exception in BuildWindowStateMapCached");
+        std::lock_guard<std::mutex> lock(g_windowStateCacheMutex);
         return g_windowStateCache;
     }
 }
@@ -3084,18 +3476,43 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
                          const std::unordered_map<DWORD, std::vector<DWORD>>& childrenOf,
                          const std::unordered_map<DWORD, DWORD>& parentOf,
                          const std::unordered_map<DWORD, WindowState>& windowStates) {
+    auto now = std::chrono::steady_clock::now();
+    std::unordered_map<DWORD, std::wstring> nameByPid;
+    std::unordered_set<DWORD> alivePids;
+    for (const auto& entry : processList) {
+        nameByPid[entry.pid] = entry.name;
+        alivePids.insert(entry.pid);
+    }
+
+    // Always prune dead or expired audio worker entries, even while another stream remains active.
+    // Keep g_loggedAudioWorkers intact here so Enter/Leave logging stays strictly event-driven.
+    for (auto it = g_audioWorkerSamples.begin(); it != g_audioWorkerSamples.end();) {
+        if (alivePids.count(it->first) == 0) {
+            it = g_audioWorkerSamples.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto it = g_audioWorkerActiveUntil.begin(); it != g_audioWorkerActiveUntil.end();) {
+        if (alivePids.count(it->first) == 0 || now >= it->second) {
+            it = g_audioWorkerActiveUntil.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
     if (rawAudioPids.empty()) {
+        for (DWORD endedPid : g_loggedAudioWorkers) {
+            auto itN = nameByPid.find(endedPid);
+            const wchar_t* namePtr = (itN != nameByPid.end()) ? itN->second.c_str() : L"process";
+            Wh_Log(L"[Sanctuary] Audio worker ended: %s (PID %u)", namePtr, endedPid);
+        }
         g_loggedAudioWorkers.clear();
+        g_audioWorkerActiveUntil.clear();
         return {};
     }
 
-    auto now = std::chrono::steady_clock::now();
     std::unordered_set<DWORD> activeAudioPids = rawAudioPids;
-
-    std::unordered_map<DWORD, std::wstring> nameByPid;
-    for (const auto& entry : processList) {
-        nameByPid[entry.pid] = entry.name;
-    }
 
     for (DWORD aPid : rawAudioPids) {
         // If the audio stream is transient (< 1500 ms), shield the PID itself directly
@@ -3176,7 +3593,7 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
             // For headless/background workers, inspect command line to verify media worker role
             HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, dPid);
             if (hProc) {
-                std::wstring cmd = GetProcessCommandLine(hProc);
+                std::wstring cmd = GetProcessCommandLineCached(dPid, hProc);
                 if (!IsMediaWorkerCommandLine(cmd)) {
                     CloseHandle(hProc);
                     continue;
@@ -3224,8 +3641,9 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
                             // Threshold: >= 64 KB/s streaming throughput or >= 2.0% CPU decoding
                             if (bytesPerSec >= 65536.0 || cpuPercent >= 2.0) {
                                 isLively = true;
+                                // 15s hysteresis (> checkIntervalSec 10s) avoids flapping while releasing closed tabs cleanly
                                 g_audioWorkerActiveUntil[dPid] =
-                                    now + std::chrono::seconds(30);
+                                    now + std::chrono::seconds(15);
                             }
                             itSample->second = {curStreamBytes, curCpu100ns,
                                                 now};
@@ -3259,9 +3677,12 @@ ExpandAudioProcessShield(const std::unordered_set<DWORD>& rawAudioPids,
         }
     }
 
-    // Debounce log prune: remove PIDs that have terminated so repeat logs are not flapped for fluctuating workers
+    // Event-driven Leave transition: log once and remove any previously active worker no longer shielded
     for (auto it = g_loggedAudioWorkers.begin(); it != g_loggedAudioWorkers.end();) {
-        if (nameByPid.find(*it) == nameByPid.end()) {
+        if (activeAudioPids.count(*it) == 0) {
+            auto itN = nameByPid.find(*it);
+            const wchar_t* namePtr = (itN != nameByPid.end()) ? itN->second.c_str() : L"process";
+            Wh_Log(L"[Sanctuary] Audio worker ended: %s (PID %u)", namePtr, *it);
             it = g_loggedAudioWorkers.erase(it);
         } else {
             ++it;
@@ -3372,6 +3793,14 @@ static bool IsVoluntaryComputeTask(
         }
     }
 
+    // Protect compilers and LSP servers even with < 4 threads
+    if (procNames) {
+        auto itSelfName = procNames->find(pid);
+        if (itSelfName != procNames->end() && IsCompilerOrLspProcessName(itSelfName->second)) {
+            return true;
+        }
+    }
+
     // Cooperative priority: processes already at BELOW_NORMAL or IDLE are skipped
     if (!isThrottled) {
         DWORD prio = GetPriorityClass(hProcess);
@@ -3402,8 +3831,13 @@ static bool IsVoluntaryComputeTask(
         // must not immunize every application in the user session.
         if (procNames) {
             auto itName = procNames->find(parentPid);
-            if (itName != procNames->end() && IsShellOrLauncherProcessName(itName->second)) {
-                break;
+            if (itName != procNames->end()) {
+                if (IsTerminalHostProcessName(itName->second) && cpuPercent >= 5.0) {
+                    return true;
+                }
+                if (IsShellOrLauncherProcessName(itName->second)) {
+                    break;
+                }
             }
         }
 
@@ -3491,13 +3925,19 @@ static bool IsVoluntaryComputeTask(
         }
     }
 
-    // Heavy compute sanctuary: protects background tasks with working set >= 2000 MB and threads >= 4
-    PROCESS_MEMORY_COUNTERS pmc{};
-    pmc.cb = sizeof(pmc);
-    if (GetProcessMemoryInfo(hProcess, &pmc, sizeof(pmc))) {
-        SIZE_T wsMb = pmc.WorkingSetSize / (1024ULL * 1024ULL);
-        if (threadCount >= 4 && wsMb >= 2000) {
-            return true;
+    // Heavy compute sanctuary: protects active background compute tasks (>= 2000 MB, >= 4 threads, >= 5% CPU)
+    // Never treat idle memory-heavy apps or browser renderers as active compute tasks.
+    if (cpuPercent >= 5.0 && threadCount >= 4) {
+        std::wstring cmdLine = GetProcessCommandLineCached(pid, hProcess);
+        if (!IsBrowserRendererCommandLine(cmdLine)) {
+            PROCESS_MEMORY_COUNTERS pmc{};
+            pmc.cb = sizeof(pmc);
+            if (GetProcessMemoryInfo(hProcess, &pmc, sizeof(pmc))) {
+                SIZE_T wsMb = pmc.WorkingSetSize / (1024ULL * 1024ULL);
+                if (wsMb >= 2000) {
+                    return true;
+                }
+            }
         }
     }
 
@@ -3546,6 +3986,23 @@ struct SystemActionArbiter {
     std::chrono::steady_clock::time_point now{};
     const std::unordered_map<DWORD, std::wstring>* procNames{nullptr};
     const std::unordered_set<DWORD>* activeNetworkPids{nullptr};
+
+    SystemActionArbiter(const ModSettings& inSettings,
+                        DWORD inCurrentPid,
+                        DWORD inForegroundPid,
+                        const std::unordered_set<DWORD>& inActiveAudioPids,
+                        const std::unordered_set<DWORD>& inImmuneFamilyPids,
+                        std::chrono::steady_clock::time_point inNow,
+                        const std::unordered_map<DWORD, std::wstring>* inProcNames = nullptr,
+                        const std::unordered_set<DWORD>* inActiveNetworkPids = nullptr)
+        : settings(inSettings),
+          currentPid(inCurrentPid),
+          foregroundPid(inForegroundPid),
+          activeAudioPids(inActiveAudioPids),
+          immuneFamilyPids(inImmuneFamilyPids),
+          now(inNow),
+          procNames(inProcNames),
+          activeNetworkPids(inActiveNetworkPids) {}
 
     [[nodiscard]] DecisionResult EvaluatePreOpen(
         DWORD pid,
@@ -3738,6 +4195,10 @@ struct SystemActionArbiter {
                         L"Voluntary Cooperative Compute Workload"};
             }
         }
+        if (action == ActionType::ThrottleCpu && ioAct.isWritingDisk) {
+            return {false, VetoReason::DiskWriteActive,
+                    L"Active Disk Write Transfer"};
+        }
         if (settings.enableNetworkShielding) {
             bool hasNetSockets =
                 (activeNetworkPids && activeNetworkPids->count(pid) != 0);
@@ -3749,6 +4210,9 @@ struct SystemActionArbiter {
         return {true, VetoReason::None, L"Action Approved"};
     }
 };
+
+static std::unordered_map<DWORD, std::chrono::steady_clock::time_point> g_lastCalmSampleTime;
+static std::unordered_map<DWORD, int> g_singleCoreSatHits;
 
 static void ApplyBackgroundThrottling(const ModSettings& settings,
                                       DWORD foregroundPid) {
@@ -3853,7 +4317,8 @@ static void ApplyBackgroundThrottling(const ModSettings& settings,
 
         DWORD gameSanctuaryPid = GetLiveGameSanctuaryPid();
         auto sanctuaryRoot = procNames.find(gameSanctuaryPid);
-        if (sanctuaryRoot != procNames.end()) {
+        if (sanctuaryRoot != procNames.end() &&
+            !IsShellOrLauncherProcessName(sanctuaryRoot->second)) {
             std::vector<DWORD> sanctuaryDescendants;
             std::unordered_set<DWORD> visited;
             CollectDescendants(gameSanctuaryPid, childrenOf, sanctuaryDescendants, visited);
@@ -3868,7 +4333,7 @@ static void ApplyBackgroundThrottling(const ModSettings& settings,
                                     &activeNetworkPids};
 
         // PERF-01: Persistent differential sampling watchlist for calm background processes
-        static std::unordered_map<DWORD, std::chrono::steady_clock::time_point> g_lastCalmSampleTime;
+        // (file-scope g_lastCalmSampleTime, cleared on sleep/resume)
 
         for (DWORD pid : alivePids) {
             if (pid == 0 || pid == 4 || pid == currentPid)
@@ -3955,7 +4420,14 @@ static void ApplyBackgroundThrottling(const ModSettings& settings,
 
             const SystemHardwareProfile& hw = GetHardwareProfile();
             double singleCorePercent = cpuPercent * static_cast<double>(hw.coreCount);
-            bool singleCoreSaturated = (singleCorePercent >= 80.0);
+            bool singleCoreRaw = (singleCorePercent >= 80.0);
+            bool singleCoreSaturated = false;
+            if (singleCoreRaw) {
+                int hits = ++g_singleCoreSatHits[pid];
+                singleCoreSaturated = (systemUnderContention || hits >= 2);
+            } else {
+                g_singleCoreSatHits.erase(pid);
+            }
             bool isCpuHeavy =
                 (cpuPercent >= settings.backgroundCpuThrottleThresholdPercent) ||
                 singleCoreSaturated;
@@ -4104,6 +4576,8 @@ static void ApplyBackgroundThrottling(const ModSettings& settings,
 
         PruneDeadPids(g_cpuSamples, alivePids);
         PruneDeadPids(g_lastCalmSampleTime, alivePids);
+        PruneDeadPids(g_singleCoreSatHits, alivePids);
+        PruneIdentityCache(alivePids);
         PruneDeadPids(g_ioSamples, alivePids);
         PruneDeadPids(g_ioLastWriteBurst, alivePids);
         PruneDeadPids(g_audioWorkerSamples, alivePids);
@@ -4131,7 +4605,6 @@ static void ApplyBackgroundThrottling(const ModSettings& settings,
 
 static std::mutex g_gameConfigStoreMutex;
 static std::unordered_set<std::wstring> g_gameConfigStoreFullPaths;
-static std::unordered_set<std::wstring> g_gameConfigStoreExeNames;
 static std::chrono::steady_clock::time_point g_lastGameConfigStoreScan{};
 
 static void RefreshGameConfigStoreCache() {
@@ -4142,7 +4615,6 @@ static void RefreshGameConfigStoreCache() {
         return; // Cache valid for 10 minutes
     }
     g_gameConfigStoreFullPaths.clear();
-    g_gameConfigStoreExeNames.clear();
     try {
         HKEY hParent = nullptr;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, L"System\\GameConfigStore\\Children", 0, KEY_READ, &hParent) == ERROR_SUCCESS) {
@@ -4173,14 +4645,6 @@ static void RefreshGameConfigStoreCache() {
                                 DWORD bufSize = sizeof(pathBuf);
                                 if (RegGetValueW(hSub, nullptr, L"MatchedExeFullPath", RRF_RT_REG_SZ, nullptr, pathBuf, &bufSize) == ERROR_SUCCESS && pathBuf[0] != L'\0') {
                                     g_gameConfigStoreFullPaths.insert(ToLower(pathBuf));
-                                    const wchar_t* lastSlash = wcsrchr(pathBuf, L'\\');
-                                    if (!lastSlash) {
-                                        lastSlash = wcsrchr(pathBuf, L'/');
-                                    }
-                                    const wchar_t* exePtr = lastSlash ? (lastSlash + 1) : pathBuf;
-                                    if (exePtr[0] != L'\0') {
-                                        g_gameConfigStoreExeNames.insert(ToLower(exePtr));
-                                    }
                                 }
                             }
                             RegCloseKey(hSub);
@@ -4198,21 +4662,18 @@ static void RefreshGameConfigStoreCache() {
     g_lastGameConfigStoreScan = now;
 }
 
-static bool IsRegisteredWindowsGame(const std::wstring& procName, HANDLE hProc = nullptr) {
-    if (procName.empty() && !hProc) {
+static bool IsRegisteredWindowsGame(HANDLE hProc) {
+    if (!hProc) {
         return false;
     }
     RefreshGameConfigStoreCache();
-    std::lock_guard<std::mutex> lock(g_gameConfigStoreMutex);
-    if (hProc) {
-        wchar_t imagePath[MAX_PATH]{};
-        DWORD pathLen = _countof(imagePath);
-        if (QueryFullProcessImageNameW(hProc, 0, imagePath, &pathLen) && pathLen > 0) {
-            return (g_gameConfigStoreFullPaths.count(ToLower(imagePath)) != 0);
-        }
+    wchar_t imagePath[MAX_PATH]{};
+    DWORD pathLen = _countof(imagePath);
+    if (!QueryFullProcessImageNameW(hProc, 0, imagePath, &pathLen) || pathLen == 0) {
+        return false;
     }
-    // Only fall back to exe name matching if process handle is null or QueryFullProcessImageNameW failed (e.g. access denied)
-    return (!procName.empty() && g_gameConfigStoreExeNames.count(ToLower(procName)) != 0);
+    std::lock_guard<std::mutex> lock(g_gameConfigStoreMutex);
+    return (g_gameConfigStoreFullPaths.count(ToLower(imagePath)) != 0);
 }
 
 static bool IsLikelyGameOrFullscreenWindow(HWND hwnd, DWORD pid) {
@@ -4233,27 +4694,27 @@ static bool IsLikelyGameOrFullscreenWindow(HWND hwnd, DWORD pid) {
         L"MSCTFIME UI",
         L"Windows.UI.Core.CoreWindow", // UWP shell overlays
         L"ApplicationFrameWindow",     // UWP / Modern App frame
-        L"Windows.UI.Composition.DesktopWindowContentBridge"};
+        L"Windows.UI.Composition.DesktopWindowContentBridge",
+        L"XamlExplorerHostIslandWindow",
+        L"MultitaskingViewFrame",
+        L"ForegroundStaging"};
     if (kSystemClasses.count(className) != 0)
         return false;
 
-    // Check borderless windowed mode covering monitor
-    HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
-    if (hMon) {
-        MONITORINFO mi{};
-        mi.cbSize = sizeof(mi);
-        if (GetMonitorInfoW(hMon, &mi)) {
-            RECT rc{};
-            if (GetWindowRect(hwnd, &rc)) {
-                if (rc.left <= mi.rcMonitor.left && rc.top <= mi.rcMonitor.top &&
-                    rc.right >= mi.rcMonitor.right && rc.bottom >= mi.rcMonitor.bottom) {
-                    LONG style = GetWindowLongW(hwnd, GWL_STYLE);
-                    if (!(style & WS_THICKFRAME) && !(style & WS_CAPTION)) {
-                        return true;
-                    }
-                }
-            }
+    // Resolve process name first so Windows shell/system processes (e.g. explorer.exe loading dxgi/d3d11)
+    // can never be misclassified as a 3D game.
+    std::wstring procName;
+    std::vector<ProcessSnapshotEntry> snapshot = CaptureProcessSnapshotCached();
+    for (const auto& entry : snapshot) {
+        if (entry.pid == pid) {
+            procName = entry.name;
+            break;
         }
+    }
+    if (!procName.empty() &&
+        (IsShellOrLauncherProcessName(procName) ||
+         IsEssentialSystemSecurityProcess(procName))) {
+        return false;
     }
 
     // Direct3D exclusive fullscreen check (fast-path, Windows Shell certified).
@@ -4266,25 +4727,44 @@ static bool IsLikelyGameOrFullscreenWindow(HWND hwnd, DWORD pid) {
         }
     }
 
-    // Official Windows Game Bar / GameConfigStore registry check
-    std::wstring procName;
-    std::vector<ProcessSnapshotEntry> snapshot = CaptureProcessSnapshotCached();
-    for (const auto& entry : snapshot) {
-        if (entry.pid == pid) {
-            procName = entry.name;
-            break;
-        }
-    }
-
+    // Official Windows Game Bar / GameConfigStore registry check (exact full path only)
     HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    std::wstring cmdLine;
     if (hProc) {
-        bool regGame = IsRegisteredWindowsGame(procName, hProc);
-        CloseHandle(hProc);
+        bool regGame = IsRegisteredWindowsGame(hProc);
         if (regGame) {
+            CloseHandle(hProc);
             return true;
         }
-    } else if (!procName.empty() && IsRegisteredWindowsGame(procName)) {
-        return true;
+        cmdLine = GetProcessCommandLineCached(pid, hProc);
+        CloseHandle(hProc);
+    }
+
+    // Check borderless windowed mode covering monitor:
+    // Exclude browsers (fullscreen video/F11), Electron apps, video players, and IDEs,
+    // and require at least one 3D graphics DLL loaded in the process.
+    HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
+    if (hMon) {
+        MONITORINFO mi{};
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(hMon, &mi)) {
+            RECT rc{};
+            if (GetWindowRect(hwnd, &rc)) {
+                if (rc.left <= mi.rcMonitor.left && rc.top <= mi.rcMonitor.top &&
+                    rc.right >= mi.rcMonitor.right && rc.bottom >= mi.rcMonitor.bottom) {
+                    LONG style = GetWindowLongW(hwnd, GWL_STYLE);
+                    if (!(style & WS_THICKFRAME) && !(style & WS_CAPTION)) {
+                        if (IsKnownBrowserProcessName(procName) ||
+                            IsKnownHeavyElectronApp(procName) ||
+                            IsKnownMediaPlayerOrIde(procName) ||
+                            IsBrowserRendererCommandLine(cmdLine)) {
+                            return false;
+                        }
+                        return DoesProcessLoad3dGraphicsModules(pid);
+                    }
+                }
+            }
+        }
     }
 
     return false;
@@ -4364,6 +4844,75 @@ struct TrimAttemptResult {
     SIZE_T afterBytes = 0;
 };
 
+struct PageFaultBackoffEntry {
+    uint64_t creationTime = 0;
+    DWORD lastFaultCount = 0;
+    std::chrono::steady_clock::time_point lastTrimTime{};
+    int cooldownSec = 180;
+};
+
+static std::mutex g_pageFaultBackoffMutex;
+static std::unordered_map<DWORD, PageFaultBackoffEntry> g_pageFaultBackoff;
+
+static int GetProcessTrimBackoffCooldownSec(DWORD pid, uint64_t creationTime) {
+    if (creationTime == 0) {
+        return 180;
+    }
+    std::lock_guard<std::mutex> lock(g_pageFaultBackoffMutex);
+    auto it = g_pageFaultBackoff.find(pid);
+    if (it == g_pageFaultBackoff.end() || it->second.creationTime != creationTime) {
+        return 180;
+    }
+    return it->second.cooldownSec;
+}
+
+static void RecordHardTrimPageFaultSample(DWORD pid,
+                                          uint64_t creationTime,
+                                          DWORD currentFaultCount,
+                                          std::chrono::steady_clock::time_point now) {
+    if (creationTime == 0) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_pageFaultBackoffMutex);
+    auto it = g_pageFaultBackoff.find(pid);
+    if (it == g_pageFaultBackoff.end() || it->second.creationTime != creationTime) {
+        g_pageFaultBackoff[pid] = {creationTime, currentFaultCount, now, 180};
+        return;
+    }
+    DWORD deltaFaults = (currentFaultCount >= it->second.lastFaultCount)
+                            ? (currentFaultCount - it->second.lastFaultCount)
+                            : 0;
+    if (deltaFaults >= 5000) {
+        it->second.cooldownSec = (it->second.cooldownSec < 600) ? 600 : 1800;
+    } else {
+        it->second.cooldownSec = 180;
+    }
+    it->second.lastFaultCount = currentFaultCount;
+    it->second.lastTrimTime = now;
+}
+
+static void PrunePageFaultBackoff(const std::unordered_set<DWORD>& alivePids) {
+    std::lock_guard<std::mutex> lock(g_pageFaultBackoffMutex);
+    for (auto it = g_pageFaultBackoff.begin(); it != g_pageFaultBackoff.end();) {
+        if (alivePids.count(it->first) == 0) {
+            it = g_pageFaultBackoff.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+static bool IsCurrentSystemUnderRamPressureForHardTrim(const ModSettings& settings) {
+    MEMORYSTATUSEX mem{};
+    mem.dwLength = sizeof(mem);
+    if (!GlobalMemoryStatusEx(&mem) || mem.ullTotalPhys == 0) {
+        return false;
+    }
+    double totalGb = static_cast<double>(mem.ullTotalPhys) / (1024.0 * 1024.0 * 1024.0);
+    double availGb = static_cast<double>(mem.ullAvailPhys) / (1024.0 * 1024.0 * 1024.0);
+    return IsHardTrimPermittedByRamPressure(settings.freeRamThresholdPercent, totalGb, availGb);
+}
+
 static TrimAttemptResult
 TryTrimProcess(DWORD pid, const std::wstring& procName,
                const SystemActionArbiter& arbiter,
@@ -4377,6 +4926,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
     TrimAttemptResult result;
     const ModSettings& settings = arbiter.settings;
     auto now = arbiter.now;
+    const SystemHardwareProfile& hw = GetHardwareProfile();
+    int effectiveCapMb = GetEffectiveElectronCapMb(settings.electronMemoryCapMb, hw.totalRamGb);
 
     if (IsInList(procName, settings.excludedProcesses) ||
         IsEssentialSystemSecurityProcess(procName)) {
@@ -4402,6 +4953,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
         return result;
     }
 
+    uint64_t origCreationTime = GetProcessCreationTimeU64(hProc);
+
     // Fast-path: When invoked strictly for early memory cap enforcement (capOnly),
     // pre-screen working set size and runtime type before expensive I/O, CPU, and thread analysis.
     if (capOnly) {
@@ -4411,7 +4964,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                 hProc, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmcPre),
                 sizeof(pmcPre))) {
             SIZE_T wsMbPre = pmcPre.WorkingSetSize / (1024ULL * 1024ULL);
-            if (wsMbPre < static_cast<SIZE_T>(settings.electronMemoryCapMb)) {
+            if (wsMbPre < static_cast<SIZE_T>(effectiveCapMb)) {
                 CloseHandle(hProc);
                 return result;
             }
@@ -4454,7 +5007,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                               IsWebOrElectronRuntime(hProc, procName);
         bool isMemoryCapExceeded =
             settings.enableElectronMemoryCap && isTargetListed &&
-            (wsMb >= static_cast<SIZE_T>(settings.electronMemoryCapMb));
+            (wsMb >= static_cast<SIZE_T>(effectiveCapMb));
 
         if (capOnly && !isMemoryCapExceeded) {
             CloseHandle(hProc);
@@ -4463,7 +5016,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
 
         if (wsMb >= settings.minProcessMemoryToTrimMb) {
             if (!forceHardTrim) {
-                int cooldownSec = emergency ? 45 : 180;
+                int cooldownSec =
+                    emergency ? 45 : GetProcessTrimBackoffCooldownSec(pid, origCreationTime);
                 auto itTrim = g_processLastTrimmed.find(pid);
                 if (itTrim != g_processLastTrimmed.end()) {
                     auto diffSec = std::chrono::duration_cast<std::chrono::seconds>(
@@ -4476,16 +5030,26 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                 }
             }
 
-            // Hard eviction (SetProcessWorkingSetSize) is reserved for emergency memory pressure or configured caps
-            if (forceHardTrim || emergency || isMemoryCapExceeded) {
+            // Hard eviction (SetProcessWorkingSetSize) is reserved for emergency pressure,
+            // explicit forceHardTrim, or memory caps ONLY when the system is actually under
+            // adaptive RAM pressure (above threshold, downgrade cleanly to MEMORY_PRIORITY_LOW).
+            bool allowCapHardTrim =
+                isMemoryCapExceeded && IsCurrentSystemUnderRamPressureForHardTrim(settings);
+            if (forceHardTrim || emergency || allowCapHardTrim) {
                 // If hard trim is requested due to memory cap but handle lacks quota, attempt upgrade
                 if (!(accessRights & PROCESS_SET_QUOTA)) {
                     HANDLE hQuotaProc = OpenProcess(
                         accessRights | PROCESS_SET_QUOTA, FALSE, pid);
                     if (hQuotaProc) {
-                        CloseHandle(hProc);
-                        hProc = hQuotaProc;
-                        accessRights |= PROCESS_SET_QUOTA;
+                        // Security TOCTOU guard: verify CreationTime matches before acting on upgraded handle
+                        uint64_t upgradedCt = GetProcessCreationTimeU64(hQuotaProc);
+                        if (origCreationTime != 0 && upgradedCt == origCreationTime) {
+                            CloseHandle(hProc);
+                            hProc = hQuotaProc;
+                            accessRights |= PROCESS_SET_QUOTA;
+                        } else {
+                            CloseHandle(hQuotaProc);
+                        }
                     }
                 }
 
@@ -4495,6 +5059,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                                                  static_cast<SIZE_T>(-1))) {
                         g_processLastTrimmed[pid] = now;
                         g_aiLastWorkingSetSize.erase(pid);
+                        RecordHardTrimPageFaultSample(pid, origCreationTime, pmc.PageFaultCount,
+                                                      now);
 
                         PROCESS_MEMORY_COUNTERS_EX afterPmc;
                         ZeroMemory(&afterPmc, sizeof(afterPmc));
@@ -4647,12 +5213,16 @@ static void PerformEarlyMemoryCapSweep(const ModSettings& settings, DWORD foregr
 
     DWORD gameSanctuaryPid = GetLiveGameSanctuaryPid();
     if (gameSanctuaryPid != 0) {
-        immuneFamilyPids.insert(gameSanctuaryPid);
-        std::vector<DWORD> sanctuaryDescendants;
-        std::unordered_set<DWORD> visited;
-        CollectDescendants(gameSanctuaryPid, childrenOf, sanctuaryDescendants, visited);
-        for (DWORD sChild : sanctuaryDescendants) {
-            immuneFamilyPids.insert(sChild);
+        auto itSanctName = procNames.find(gameSanctuaryPid);
+        if (itSanctName == procNames.end() ||
+            !IsShellOrLauncherProcessName(itSanctName->second)) {
+            immuneFamilyPids.insert(gameSanctuaryPid);
+            std::vector<DWORD> sanctuaryDescendants;
+            std::unordered_set<DWORD> visited;
+            CollectDescendants(gameSanctuaryPid, childrenOf, sanctuaryDescendants, visited);
+            for (DWORD sChild : sanctuaryDescendants) {
+                immuneFamilyPids.insert(sChild);
+            }
         }
     }
 
@@ -4680,13 +5250,15 @@ static void PerformEarlyMemoryCapSweep(const ModSettings& settings, DWORD foregr
             entry.threadCount, /*cpuPercent=*/0.0, /*capOnly=*/true);
 
         if (attempt.trimmed && !attempt.isSoftTrim) {
+            const SystemHardwareProfile& hwLog = GetHardwareProfile();
+            int capLogMb = GetEffectiveElectronCapMb(settings.electronMemoryCapMb, hwLog.totalRamGb);
             g_sessionProcessesTrimmedTotal.fetch_add(1, std::memory_order_relaxed);
             g_sessionBytesReclaimed.fetch_add(attempt.freedBytes, std::memory_order_relaxed);
             Wh_Log(
                 L"[Memory] [Early Memory Cap] Enforced cap on %s (PID %u): %zu MB >= %d MB limit (reclaimed %zu MB)",
                 entry.name.c_str(), pid,
                 static_cast<size_t>(attempt.beforeBytes / (1024ULL * 1024ULL)),
-                settings.electronMemoryCapMb,
+                capLogMb,
                 static_cast<size_t>(attempt.freedBytes / (1024ULL * 1024ULL)));
         }
     }
@@ -4747,14 +5319,17 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
         ExpandAudioProcessShield(rawAudioPids, processList, childrenOf, parentOf, windowStates);
 
     auto isRendererPid = [&](DWORD p) -> bool {
-        if (!settings.enableBrowserTabTrim) {
+        if (!settings.enableBrowserTabTrim || IsAccessDeniedImmune(p)) {
             return false;
         }
         HANDLE hP = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, p);
         if (!hP) {
+            if (GetLastError() == ERROR_ACCESS_DENIED) {
+                RecordAccessDeniedImmunity(p);
+            }
             return false;
         }
-        std::wstring cmd = GetProcessCommandLine(hP);
+        std::wstring cmd = GetProcessCommandLineCached(p, hP);
         CloseHandle(hP);
         return IsBrowserRendererCommandLine(cmd);
     };
@@ -4767,11 +5342,17 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
         std::unordered_set<DWORD> visited;
         CollectDescendants(foregroundPid, childrenOf, fgDescendants, visited);
         for (DWORD fgChild : fgDescendants) {
+            // Do not immunize browser tab renderer children so the dedicated browser pass
+            // can downgrade/trim dormant tabs even while the browser window is visible.
+            if (isRendererPid(fgChild)) {
+                continue;
+            }
             immuneFamilyPids.insert(fgChild);
         }
     }
 
-    // Immunize descendants of visible non-minimized windows (e.g. apps on secondary monitors)
+    // Immunize descendants of visible non-minimized windows (e.g. apps on secondary monitors),
+    // while keeping browser renderer tabs eligible for the dedicated inactive tab pass.
     for (const auto& kv : windowStates) {
         if (kv.second.hasVisibleWindow && !kv.second.isMinimized) {
             immuneFamilyPids.insert(kv.first);
@@ -4783,6 +5364,9 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
             std::unordered_set<DWORD> visited;
             CollectDescendants(kv.first, childrenOf, desc, visited);
             for (DWORD dPid : desc) {
+                if (isRendererPid(dPid)) {
+                    continue;
+                }
                 immuneFamilyPids.insert(dPid);
             }
         }
@@ -4790,7 +5374,8 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
 
     DWORD gameSanctuaryPid = GetLiveGameSanctuaryPid();
     auto sanctuaryRoot = byPid.find(gameSanctuaryPid);
-    if (sanctuaryRoot != byPid.end()) {
+    if (sanctuaryRoot != byPid.end() &&
+        !IsShellOrLauncherProcessName(sanctuaryRoot->second->name)) {
         std::vector<DWORD> sanctuaryDescendants;
         std::unordered_set<DWORD> visited;
         CollectDescendants(gameSanctuaryPid, childrenOf, sanctuaryDescendants, visited);
@@ -4863,7 +5448,9 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
                             hPeek, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc),
                             sizeof(pmc))) {
                         SIZE_T wsMb = pmc.WorkingSetSize / (1024ULL * 1024ULL);
-                        if (wsMb >= static_cast<SIZE_T>(settings.electronMemoryCapMb)) {
+                        int effectiveCapMb = GetEffectiveElectronCapMb(
+                            settings.electronMemoryCapMb, GetHardwareProfile().totalRamGb);
+                        if (wsMb >= static_cast<SIZE_T>(effectiveCapMb)) {
                             capEligible = true;
                         }
                     }
@@ -4977,7 +5564,7 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
             if (!hProc) {
                 continue;
             }
-            std::wstring cmd = GetProcessCommandLine(hProc);
+            std::wstring cmd = GetProcessCommandLineCached(pid, hProc);
             if (!IsBrowserRendererCommandLine(cmd)) {
                 CloseHandle(hProc);
                 continue;
@@ -5035,6 +5622,8 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
     PruneDeadPids(g_processLastTrimmed, alivePids);
     PruneAccessDeniedImmunity(alivePids);
     PruneClassifyCache(alivePids);
+    PruneIdentityCache(alivePids);
+    PrunePageFaultBackoff(alivePids);
 
     return stats;
 }
@@ -5415,6 +6004,8 @@ static void MemoryOptimizerWorker() {
 
                 if (g_resetSamplesRequested.exchange(false, std::memory_order_acq_rel)) {
                     g_cpuSamples.clear();
+                    g_lastCalmSampleTime.clear();
+                    g_singleCoreSatHits.clear();
                     g_ioSamples.clear();
                     g_audioWorkerSamples.clear();
                     g_audioWorkerActiveUntil.clear();
@@ -5720,7 +6311,7 @@ static void LoadSettings() {
         Wh_GetIntSetting(L"enableElectronMemoryCap") != 0;
 
     int capMb = (int)Wh_GetIntSetting(L"electronMemoryCapMb");
-    g_settings.electronMemoryCapMb = std::clamp(capMb, 100, 4000);
+    g_settings.electronMemoryCapMb = (capMb <= 0) ? 0 : std::clamp(capMb, 100, 4000);
 
     int startupGrace = (int)Wh_GetIntSetting(L"processStartupGraceSeconds");
     g_settings.processStartupGraceSeconds = std::clamp(startupGrace, 1, 60);
@@ -5771,11 +6362,6 @@ static void LoadSettings() {
     // Hardware-Aware Auto-Tuning:
     // Automatically adapt thresholds to the machine's physical hardware capacity.
     SystemHardwareProfile hw = GetHardwareProfile();
-    if (hw.isLowRamTier) {
-        if (g_settings.electronMemoryCapMb > 250) {
-            g_settings.electronMemoryCapMb = 250;
-        }
-    }
     if (hw.isLowCoreCount) {
         if (g_settings.systemCpuContentionThresholdPercent > 50) {
             g_settings.systemCpuContentionThresholdPercent = 50;
@@ -6038,6 +6624,16 @@ void WhTool_ModUninit() {
     g_audioWorkerSamples.clear();
     g_audioWorkerActiveUntil.clear();
     g_loggedAudioWorkers.clear();
+    g_lastCalmSampleTime.clear();
+    g_singleCoreSatHits.clear();
+    {
+        std::lock_guard<std::mutex> lock(g_identityCacheMutex);
+        g_identityCache.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_pageFaultBackoffMutex);
+        g_pageFaultBackoff.clear();
+    }
     {
         std::lock_guard<std::recursive_mutex> lock(g_priorityMutex);
         RestoreForegroundBoostLocked();
