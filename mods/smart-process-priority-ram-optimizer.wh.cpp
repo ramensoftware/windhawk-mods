@@ -49,8 +49,8 @@ Dynamically manages process priorities and memory allocation to keep foreground 
 
 ### 6. Dynamic Performance Power Scheme
 - Automatically engages High Performance, Ultimate Performance, or a custom power plan GUID during demanding workloads on AC power.
-- Note: Switches the system-wide power plan for all users. The original plan is restored upon returning to desktop or when the mod is disabled. If the PC crashes, loses power, or if a user signs out while a performance plan (High Performance, Ultimate Performance, or custom scheme) is active, the plan can stay active until the mod restarts (or permanently if the mod is removed while engaged).
-- On Modern Standby (S0ix) laptops or Windows editions where the classic *High Performance* or *Ultimate Performance* scheme is absent, the mod automatically falls back to the native Windows 10/11 *Best Performance* power overlay (`PowerSetActiveOverlayScheme`) without requiring administrator privileges, and restores the previous overlay when returning to idle.
+- Note: Switches the system-wide power plan (or Windows power mode overlay) for all users. The original setting is restored upon returning to desktop or when the mod is disabled. If the PC crashes, loses power, or if a user signs out while a performance plan or the *Best Performance* power overlay is active, it can stay active until the mod restarts on AC power (or permanently if the mod is removed while engaged).
+- On Modern Standby (S0ix) laptops or Windows editions where the classic *High Performance* or *Ultimate Performance* scheme is absent, the mod automatically falls back to the native Windows 10/11 *Best Performance* power overlay (`PowerSetActiveOverlayScheme`) without requiring administrator privileges, and restores the previous overlay when returning to idle on AC power.
 - To optionally create the classic *High Performance* or *Ultimate Performance* scheme in an administrator prompt:
   ```cmd
   powercfg -duplicatescheme 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c
@@ -95,7 +95,7 @@ Advanced options (e.g., EcoQoS, P/E-core scheduling, power schemes) can be enabl
 - **Inactive Browser & Web App Tabs Memory Trim**: Safely reclaims unused memory from dormant background browser tabs and Electron web renderers (`true` by default).
 - **Pause on Battery Power**: Suspends memory cleanups and background throttling on battery power to maximize laptop battery life (`true` by default).
 - **Early Memory Cap for Heavy Apps**: Reclaims memory from listed heavy apps once their memory exceeds the configured cap (`true` by default).
-- **Heavy Apps Memory Cap (MB)**: Maximum memory threshold before an inactive listed application is cleaned (100 to 4000 MB, default: 300 MB).
+- **Heavy Apps Memory Cap (MB)**: Maximum memory threshold before an inactive listed application is cleaned (0 = Auto-Adaptive from 4 GB upward, or 100 to 4000 MB, default: 0).
 - **Process Startup Grace Period (seconds)**: Minimum age in seconds a newly spawned process must reach before being eligible for memory trimming or priority throttling (1 to 60s, default: 5s).
 - **Heavy Memory Hogs Process List**: Optional comma-separated list of additional applications to monitor for preemptive memory trimming beyond standard web/Electron runtimes.
 - **5. Emergency Clean Hotkey (Ctrl+Alt+F11)**: Enables the `Ctrl+Alt+F11` shortcut to trigger an immediate memory reclamation pass (`true` by default).
@@ -266,21 +266,6 @@ typedef NTSTATUS(NTAPI* pfnNtSetInformationProcess)(
     HANDLE ProcessHandle, INT ProcessInformationClass, PVOID ProcessInformation,
     ULONG ProcessInformationLength);
 
-// Minimal COM interface for IVirtualDesktopManager (avoids MinGW shobjidl version mismatches)
-static const CLSID CLSID_SpproVirtualDesktopManager = {
-    0xAA509086, 0x5CA9, 0x4C25, {0x8F, 0x95, 0x58, 0x9D, 0x3C, 0x07, 0xB4, 0x8A}};
-static const IID IID_SpproVirtualDesktopManager = {
-    0xA5CD92FF, 0x29BE, 0x454C, {0x8D, 0x04, 0xD8, 0x28, 0x79, 0xFB, 0x3F, 0x1B}};
-
-struct SpproIVirtualDesktopManager : public IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE IsWindowOnCurrentVirtualDesktop(
-        HWND topLevelWindow, BOOL* onCurrentDesktop) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetWindowDesktopId(
-        HWND topLevelWindow, GUID* desktopId) = 0;
-    virtual HRESULT STDMETHODCALLTYPE MoveWindowToDesktop(
-        HWND topLevelWindow, REFGUID desktopId) = 0;
-};
-
 typedef HRESULT(WINAPI* pfnSHQueryUserNotificationState)(
     QUERY_USER_NOTIFICATION_STATE* pquns);
 
@@ -375,7 +360,6 @@ static DWORD GetSystemCoreCount() {
 struct SystemHardwareProfile {
     double totalRamGb = 0.0;
     DWORD coreCount = 0;
-    bool isLowRamTier = false;         // < 12 GB
     bool isLowCoreCount = false;       // <= 4 cores
     bool isHybridCpu = false;          // Heterogeneous CPU architecture
     std::vector<ULONG> pCoreCpuSetIds; // Performance core IDs
@@ -391,7 +375,6 @@ static const SystemHardwareProfile& GetHardwareProfile() {
             p.totalRamGb = mem.ullTotalPhys / (1024.0 * 1024.0 * 1024.0);
         }
         p.coreCount = GetSystemCoreCount();
-        p.isLowRamTier = (p.totalRamGb > 0.0 && p.totalRamGb < 12.0);
         p.isLowCoreCount = (p.coreCount <= 4);
 
         HMODULE hK32 = GetModuleHandleW(L"kernel32.dll");
@@ -635,7 +618,22 @@ static const GUID kGuidBestPerformanceOverlay = {
 typedef DWORD(WINAPI* pfnPowerSetActiveOverlayScheme)(const GUID* OverlaySchemeGuid);
 typedef DWORD(WINAPI* pfnPowerGetEffectiveOverlayScheme)(GUID* EffectiveOverlayGuid);
 
+enum class OverlayEngageResult : uint8_t {
+    Engaged = 0,
+    AlreadyActive = 1,
+    Failed = 2,
+};
+
 static bool g_usedPowerOverlayFallback = false;
+static std::atomic<bool> g_pendingOverlayRestoreOnAc{false};
+
+static bool IsOnAcPower() {
+    SYSTEM_POWER_STATUS sps{};
+    if (GetSystemPowerStatus(&sps)) {
+        return sps.ACLineStatus != 0;
+    }
+    return true;
+}
 
 static bool IsPowerSchemePresent(const GUID& targetGuid) {
     DWORD index = 0;
@@ -652,43 +650,68 @@ static bool IsPowerSchemePresent(const GUID& targetGuid) {
     return false;
 }
 
-static bool TryEngageBestPerformanceOverlay(GUID& outOriginalOverlay) {
+static bool TryGetEffectivePowerOverlay(GUID& outOverlay) {
     HMODULE hPowrProf = GetModuleHandleW(L"powrprof.dll");
     if (!hPowrProf) {
         return false;
     }
     auto pfnGetOverlay = reinterpret_cast<pfnPowerGetEffectiveOverlayScheme>(
         GetProcAddress(hPowrProf, "PowerGetEffectiveOverlayScheme"));
+    if (!pfnGetOverlay) {
+        return false;
+    }
+    return pfnGetOverlay(&outOverlay) == ERROR_SUCCESS;
+}
+
+static OverlayEngageResult TryEngageBestPerformanceOverlay(GUID& outOriginalOverlay) {
+    HMODULE hPowrProf = GetModuleHandleW(L"powrprof.dll");
+    if (!hPowrProf) {
+        return OverlayEngageResult::Failed;
+    }
+    auto pfnGetOverlay = reinterpret_cast<pfnPowerGetEffectiveOverlayScheme>(
+        GetProcAddress(hPowrProf, "PowerGetEffectiveOverlayScheme"));
     auto pfnSetOverlay = reinterpret_cast<pfnPowerSetActiveOverlayScheme>(
         GetProcAddress(hPowrProf, "PowerSetActiveOverlayScheme"));
     if (!pfnGetOverlay || !pfnSetOverlay) {
-        return false;
+        return OverlayEngageResult::Failed;
     }
     GUID currentOverlay{};
     if (pfnGetOverlay(&currentOverlay) != ERROR_SUCCESS) {
-        return false;
+        return OverlayEngageResult::Failed;
     }
     if (IsEqualGUID(currentOverlay, kGuidBestPerformanceOverlay)) {
-        return false;
+        return OverlayEngageResult::AlreadyActive;
     }
-    if (pfnSetOverlay(&kGuidBestPerformanceOverlay) != ERROR_SUCCESS) {
-        return false;
+    DWORD res = pfnSetOverlay(&kGuidBestPerformanceOverlay);
+    if (res != ERROR_SUCCESS) {
+        Wh_Log(L"[Power] PowerSetActiveOverlayScheme failed (error %lu).", res);
+        return OverlayEngageResult::Failed;
     }
     outOriginalOverlay = currentOverlay;
-    return true;
+    return OverlayEngageResult::Engaged;
 }
 
-static bool TryRestorePowerOverlay(const GUID& origOverlay) {
+static bool TryRestorePowerOverlay(const GUID& origOverlay, DWORD* outError = nullptr) {
     HMODULE hPowrProf = GetModuleHandleW(L"powrprof.dll");
     if (!hPowrProf) {
+        if (outError) {
+            *outError = ERROR_MOD_NOT_FOUND;
+        }
         return false;
     }
     auto pfnSetOverlay = reinterpret_cast<pfnPowerSetActiveOverlayScheme>(
         GetProcAddress(hPowrProf, "PowerSetActiveOverlayScheme"));
     if (!pfnSetOverlay) {
+        if (outError) {
+            *outError = ERROR_PROC_NOT_FOUND;
+        }
         return false;
     }
-    return pfnSetOverlay(&origOverlay) == ERROR_SUCCESS;
+    DWORD res = pfnSetOverlay(&origOverlay);
+    if (outError) {
+        *outError = res;
+    }
+    return res == ERROR_SUCCESS;
 }
 static const GUID kGuidUltimatePerformance = {
     0xe9a42b02, 0xd5df, 0x448d, {0xaa, 0x00, 0x03, 0xf1, 0x47, 0x49, 0xeb, 0x61}};
@@ -735,13 +758,15 @@ static constexpr const wchar_t* kPowerEngagedMutexName =
 
 static void SavePowerSchemeState(const GUID& originalGuid,
                                  const GUID& engagedGuid,
-                                 bool engaged) {
+                                 bool engaged,
+                                 bool isOverlay = false) {
     if (engaged && !g_powerEngagedMutex) {
         g_powerEngagedMutex =
             CreateMutexW(nullptr, FALSE, kPowerEngagedMutexName);
     }
     Wh_SetBinaryValue(L"OriginalPowerScheme", &originalGuid, sizeof(GUID));
     Wh_SetBinaryValue(L"EngagedPowerScheme", &engagedGuid, sizeof(GUID));
+    Wh_SetIntValue(L"PowerSchemeIsOverlay", isOverlay ? 1 : 0);
     Wh_SetIntValue(L"HighPerformanceEngaged", engaged ? 1 : 0);
 }
 
@@ -752,17 +777,20 @@ static void ClearPowerSchemeState() {
     }
     Wh_DeleteValue(L"HighPerformanceEngaged");
     Wh_DeleteValue(L"HighPerformanceEngagedPid");
+    Wh_DeleteValue(L"PowerSchemeIsOverlay");
     Wh_DeleteValue(L"EngagedPowerScheme");
     Wh_DeleteValue(L"OriginalPowerScheme");
 }
 
-static void RestoreOriginalPowerScheme() {
+static void RestoreOriginalPowerScheme(bool forUninit = false) {
     GUID origScheme{};
     GUID engagedGuid{};
     bool usedOverlay = false;
     {
         std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
-        if (!g_isPerformancePlanEngaged.load() || !g_hasOriginalPowerScheme) {
+        if ((!g_isPerformancePlanEngaged.load() &&
+             !g_pendingOverlayRestoreOnAc.load()) ||
+            !g_hasOriginalPowerScheme) {
             return;
         }
         origScheme = g_originalPowerScheme;
@@ -771,10 +799,43 @@ static void RestoreOriginalPowerScheme() {
     }
 
     if (usedOverlay) {
-        bool ok = TryRestorePowerOverlay(origScheme);
+        if (!IsOnAcPower()) {
+            bool newlyDeferred = false;
+            {
+                std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+                g_isPerformancePlanEngaged.store(false);
+                newlyDeferred = !g_pendingOverlayRestoreOnAc.exchange(true);
+                if (forUninit && g_powerEngagedMutex) {
+                    CloseHandle(g_powerEngagedMutex);
+                    g_powerEngagedMutex = nullptr;
+                }
+            }
+            if (newlyDeferred) {
+                Wh_Log(L"[Power] Deferring Windows power overlay restore until AC power returns.");
+            }
+            return;
+        }
+
+        GUID currentOverlay{};
+        if (TryGetEffectivePowerOverlay(currentOverlay) &&
+            !IsEqualGUID(currentOverlay, engagedGuid)) {
+            std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+            g_isPerformancePlanEngaged.store(false);
+            g_pendingOverlayRestoreOnAc.store(false);
+            g_hasOriginalPowerScheme = false;
+            g_usedPowerOverlayFallback = false;
+            g_engagedPowerPlanGuid = GUID{};
+            ClearPowerSchemeState();
+            Wh_Log(L"[Power] Active Windows power overlay was modified externally; skipping restore.");
+            return;
+        }
+
+        DWORD err = ERROR_SUCCESS;
+        bool ok = TryRestorePowerOverlay(origScheme, &err);
         {
             std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
             g_isPerformancePlanEngaged.store(false);
+            g_pendingOverlayRestoreOnAc.store(false);
             g_hasOriginalPowerScheme = false;
             g_usedPowerOverlayFallback = false;
             g_engagedPowerPlanGuid = GUID{};
@@ -783,7 +844,7 @@ static void RestoreOriginalPowerScheme() {
         if (ok) {
             Wh_Log(L"[Power] Restored original Windows power overlay.");
         } else {
-            Wh_Log(L"[Power] Failed to restore original Windows power overlay.");
+            Wh_Log(L"[Power] Failed to restore original Windows power overlay (error %lu).", err);
         }
         return;
     }
@@ -820,7 +881,13 @@ static void RestoreOriginalPowerScheme() {
 }
 
 static void EngageTargetPowerScheme(const GUID& targetGuid) {
+    if (g_pendingOverlayRestoreOnAc.load(std::memory_order_acquire) &&
+        IsOnAcPower()) {
+        RestoreOriginalPowerScheme();
+    }
+
     bool alreadyEngaged = false;
+    bool usedOverlay = false;
     {
         std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
         if (g_hasFailedPowerPlanGuid &&
@@ -832,42 +899,58 @@ static void EngageTargetPowerScheme(const GUID& targetGuid) {
                 return;
             }
             alreadyEngaged = true;
+            usedOverlay = g_usedPowerOverlayFallback;
         }
     }
 
     if (alreadyEngaged) {
-        // Swapping target scheme while already engaged (e.g. settings changed during workload)
-        DWORD res = PowerSetActiveScheme(nullptr, &targetGuid);
-        std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
-        if (res == ERROR_SUCCESS) {
-            g_engagedPowerPlanGuid = targetGuid;
-            SavePowerSchemeState(g_originalPowerScheme, targetGuid, /*engaged=*/true);
-            wchar_t guidStr[64]{};
-            StringFromGUID2(targetGuid, guidStr, ARRAYSIZE(guidStr));
-            Wh_Log(L"[Power] Switched active performance power plan to %s.", guidStr);
+        if (usedOverlay || !IsPowerSchemePresent(targetGuid)) {
+            RestoreOriginalPowerScheme();
         } else {
-            g_lastFailedPowerPlanGuid = targetGuid;
-            g_hasFailedPowerPlanGuid = true;
-            wchar_t guidStr[64]{};
-            StringFromGUID2(targetGuid, guidStr, ARRAYSIZE(guidStr));
-            Wh_Log(
-                L"[Power] PowerSetActiveScheme failed for target power plan %s (error %lu). Skipping until settings change.",
-                guidStr, res);
+            // Swapping target classic scheme while already engaged (e.g. settings changed during workload)
+            DWORD res = PowerSetActiveScheme(nullptr, &targetGuid);
+            std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+            if (res == ERROR_SUCCESS) {
+                g_engagedPowerPlanGuid = targetGuid;
+                SavePowerSchemeState(g_originalPowerScheme, targetGuid,
+                                     /*engaged=*/true, /*isOverlay=*/false);
+                wchar_t guidStr[64]{};
+                StringFromGUID2(targetGuid, guidStr, ARRAYSIZE(guidStr));
+                Wh_Log(L"[Power] Switched active performance power plan to %s.", guidStr);
+            } else {
+                g_lastFailedPowerPlanGuid = targetGuid;
+                g_hasFailedPowerPlanGuid = true;
+                wchar_t guidStr[64]{};
+                StringFromGUID2(targetGuid, guidStr, ARRAYSIZE(guidStr));
+                Wh_Log(
+                    L"[Power] PowerSetActiveScheme failed for target power plan %s (error %lu). Skipping until settings change.",
+                    guidStr, res);
+            }
+            return;
         }
-        return;
     }
 
     if (!IsPowerSchemePresent(targetGuid)) {
+        if (!IsOnAcPower()) {
+            return;
+        }
         GUID origOverlay{};
-        if (TryEngageBestPerformanceOverlay(origOverlay)) {
+        OverlayEngageResult ovRes = TryEngageBestPerformanceOverlay(origOverlay);
+        if (ovRes == OverlayEngageResult::Engaged) {
             std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
             g_originalPowerScheme = origOverlay;
             g_hasOriginalPowerScheme = true;
             g_usedPowerOverlayFallback = true;
+            g_pendingOverlayRestoreOnAc.store(false);
             g_isPerformancePlanEngaged.store(true);
             g_engagedPowerPlanGuid = kGuidBestPerformanceOverlay;
+            SavePowerSchemeState(origOverlay, kGuidBestPerformanceOverlay,
+                                 /*engaged=*/true, /*isOverlay=*/true);
             Wh_Log(
                 L"[Power] Target classic power scheme absent on this device; engaged Windows Best Performance overlay.");
+            return;
+        }
+        if (ovRes == OverlayEngageResult::AlreadyActive) {
             return;
         }
         std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
@@ -896,9 +979,11 @@ static void EngageTargetPowerScheme(const GUID& targetGuid) {
         if (res == ERROR_SUCCESS) {
             g_originalPowerScheme = originalGuid;
             g_hasOriginalPowerScheme = true;
+            g_usedPowerOverlayFallback = false;
             g_isPerformancePlanEngaged.store(true);
             g_engagedPowerPlanGuid = targetGuid;
-            SavePowerSchemeState(g_originalPowerScheme, targetGuid, /*engaged=*/true);
+            SavePowerSchemeState(g_originalPowerScheme, targetGuid,
+                                 /*engaged=*/true, /*isOverlay=*/false);
             wchar_t guidStr[64]{};
             StringFromGUID2(targetGuid, guidStr, ARRAYSIZE(guidStr));
             Wh_Log(
@@ -972,6 +1057,47 @@ static void CheckAndRecoverCrashedPowerScheme() {
     GUID savedEngaged{};
     bool hasSavedEngaged = (Wh_GetBinaryValue(L"EngagedPowerScheme", &savedEngaged,
                                               sizeof(savedEngaged)) == sizeof(savedEngaged));
+    bool isOverlay = Wh_GetIntValue(L"PowerSchemeIsOverlay", 0) != 0;
+
+    if (isOverlay) {
+        if (!IsOnAcPower()) {
+            std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
+            g_originalPowerScheme = savedOriginal;
+            g_engagedPowerPlanGuid =
+                hasSavedEngaged ? savedEngaged : kGuidBestPerformanceOverlay;
+            g_hasOriginalPowerScheme = true;
+            g_usedPowerOverlayFallback = true;
+            g_pendingOverlayRestoreOnAc.store(true);
+            Wh_Log(
+                L"[Power] Deferring crashed Windows power overlay recovery until AC power returns.");
+            return;
+        }
+
+        bool shouldRestore = true;
+        GUID currentOverlay{};
+        if (TryGetEffectivePowerOverlay(currentOverlay)) {
+            if (hasSavedEngaged && !IsEqualGUID(currentOverlay, savedEngaged)) {
+                shouldRestore = false;
+            }
+        }
+
+        if (shouldRestore) {
+            DWORD err = ERROR_SUCCESS;
+            if (TryRestorePowerOverlay(savedOriginal, &err)) {
+                Wh_Log(
+                    L"[Power] Recovered and restored original Windows power overlay after previous crash or shutdown.");
+            } else {
+                Wh_Log(
+                    L"[Power] Failed to recover original Windows power overlay after crash (error %lu).",
+                    err);
+            }
+        } else {
+            Wh_Log(
+                L"[Power] Power overlay recovery: active overlay does not match engaged mode; skipping restore.");
+        }
+        ClearPowerSchemeState();
+        return;
+    }
 
     bool shouldRestore = true;
     GUID* pCurrent = nullptr;
@@ -1306,7 +1432,9 @@ static bool IsRunningOnBattery() {
 static void UpdateDynamicPowerPlanState(const ModSettings& settings,
                                         bool inGamingLockdown) {
     if (!settings.enableDynamicPowerPlan || IsRunningOnBattery()) {
-        if (g_isPerformancePlanEngaged.load(std::memory_order_relaxed)) {
+        if (g_isPerformancePlanEngaged.load(std::memory_order_relaxed) ||
+            (g_pendingOverlayRestoreOnAc.load(std::memory_order_relaxed) &&
+             IsOnAcPower())) {
             RequestPerformancePlanAsync(false);
         }
         return;
@@ -1315,8 +1443,11 @@ static void UpdateDynamicPowerPlanState(const ModSettings& settings,
     bool shouldEngage = inGamingLockdown;
     bool currentlyEngaged =
         g_isPerformancePlanEngaged.load(std::memory_order_relaxed);
+    bool pendingOverlayRestore =
+        g_pendingOverlayRestoreOnAc.load(std::memory_order_relaxed);
 
-    if (shouldEngage != currentlyEngaged) {
+    if (shouldEngage != currentlyEngaged ||
+        (!shouldEngage && pendingOverlayRestore)) {
         RequestPerformancePlanAsync(shouldEngage);
     }
 }
@@ -1577,8 +1708,7 @@ static bool IsKnownBrowserProcessName(const std::wstring& name) {
 static bool IsKnownMediaPlayerOrIde(const std::wstring& name) {
     static const std::unordered_set<std::wstring> kApps = {
         L"vlc.exe", L"mpv.exe", L"mpc-hc64.exe", L"mpc-be64.exe",
-        L"potplayermini64.exe", L"code.exe", L"antigravity.exe",
-        L"devenv.exe", L"rider64.exe", L"idea64.exe"};
+        L"potplayermini64.exe", L"devenv.exe", L"rider64.exe", L"idea64.exe"};
     return kApps.count(ToLower(name)) != 0;
 }
 
@@ -1605,6 +1735,7 @@ struct ProcessIdentityEntry {
     bool hasCommandLine = false;
     bool has3dModuleChecked = false;
     bool has3dModule = false;
+    std::chrono::steady_clock::time_point has3dModuleCheckedTime{};
 };
 
 static std::mutex g_identityCacheMutex;
@@ -1651,26 +1782,35 @@ static std::wstring GetProcessCommandLineCached(DWORD pid, HANDLE hProc) {
     return cmd;
 }
 
-static bool DoesProcessLoad3dGraphicsModules(DWORD pid) {
+// Returns std::nullopt when modules cannot be enumerated (e.g. 32-bit Windhawk 1.x
+// querying a 64-bit process, access denied, or API failure). Unknown results are not cached.
+static std::optional<bool> DoesProcessLoad3dGraphicsModules(DWORD pid) {
     if (pid == 0 || IsAccessDeniedImmune(pid)) {
-        return false;
+        return std::nullopt;
     }
     HANDLE hQuery = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!hQuery) {
         if (GetLastError() == ERROR_ACCESS_DENIED) {
             RecordAccessDeniedImmunity(pid);
         }
-        return false;
+        return std::nullopt;
     }
     uint64_t ct = GetProcessCreationTimeU64(hQuery);
     CloseHandle(hQuery);
 
+    auto now = std::chrono::steady_clock::now();
     if (ct != 0) {
         std::lock_guard<std::mutex> lock(g_identityCacheMutex);
         auto it = g_identityCache.find(pid);
         if (it != g_identityCache.end() && it->second.creationTime == ct &&
             it->second.has3dModuleChecked) {
-            return it->second.has3dModule;
+            if (it->second.has3dModule) {
+                return true;
+            }
+            if ((now - it->second.has3dModuleCheckedTime) <
+                std::chrono::seconds(60)) {
+                return false;
+            }
         }
     }
 
@@ -1679,42 +1819,47 @@ static bool DoesProcessLoad3dGraphicsModules(DWORD pid) {
         return (IsWow64Process(GetCurrentProcess(), &wow64) && wow64);
     }();
 
-    bool found3d = false;
     HANDLE hModProc = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, pid);
-    if (hModProc) {
-        bool canEnum = true;
-        if (isSelfWow64) {
-            BOOL targetWow64 = FALSE;
-            if (!IsWow64Process(hModProc, &targetWow64) || !targetWow64) {
-                canEnum = false;
-            }
+    if (!hModProc) {
+        if (GetLastError() == ERROR_ACCESS_DENIED) {
+            RecordAccessDeniedImmunity(pid);
         }
-        if (canEnum) {
-            HMODULE hMods[256];
-            DWORD cbNeeded = 0;
-            if (EnumProcessModulesEx(hModProc, hMods, sizeof(hMods), &cbNeeded,
-                                     LIST_MODULES_ALL)) {
-                DWORD count = (std::min)(static_cast<DWORD>(cbNeeded / sizeof(HMODULE)),
-                                         static_cast<DWORD>(ARRAYSIZE(hMods)));
-                for (DWORD i = 0; i < count; ++i) {
-                    wchar_t modName[MAX_PATH]{};
-                    if (GetModuleBaseNameW(hModProc, hMods[i], modName,
-                                           ARRAYSIZE(modName))) {
-                        std::wstring lower = ToLower(modName);
-                        if (lower == L"dxgi.dll" || lower == L"d3d11.dll" ||
-                            lower == L"d3d12.dll" || lower == L"vulkan-1.dll" ||
-                            lower == L"opengl32.dll" || lower == L"d3d9.dll") {
-                            found3d = true;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        CloseHandle(hModProc);
-    } else if (GetLastError() == ERROR_ACCESS_DENIED) {
-        RecordAccessDeniedImmunity(pid);
+        return std::nullopt;
     }
+
+    if (isSelfWow64) {
+        BOOL targetWow64 = FALSE;
+        if (!IsWow64Process(hModProc, &targetWow64) || !targetWow64) {
+            CloseHandle(hModProc);
+            return std::nullopt;
+        }
+    }
+
+    HMODULE hMods[256];
+    DWORD cbNeeded = 0;
+    if (!EnumProcessModulesEx(hModProc, hMods, sizeof(hMods), &cbNeeded,
+                              LIST_MODULES_ALL)) {
+        CloseHandle(hModProc);
+        return std::nullopt;
+    }
+
+    bool found3d = false;
+    DWORD count = (std::min)(static_cast<DWORD>(cbNeeded / sizeof(HMODULE)),
+                             static_cast<DWORD>(ARRAYSIZE(hMods)));
+    for (DWORD i = 0; i < count; ++i) {
+        wchar_t modName[MAX_PATH]{};
+        if (GetModuleBaseNameW(hModProc, hMods[i], modName,
+                               ARRAYSIZE(modName))) {
+            std::wstring lower = ToLower(modName);
+            if (lower == L"dxgi.dll" || lower == L"d3d11.dll" ||
+                lower == L"d3d12.dll" || lower == L"vulkan-1.dll" ||
+                lower == L"opengl32.dll" || lower == L"d3d9.dll") {
+                found3d = true;
+                break;
+            }
+        }
+    }
+    CloseHandle(hModProc);
 
     if (ct != 0) {
         std::lock_guard<std::mutex> lock(g_identityCacheMutex);
@@ -1725,6 +1870,7 @@ static bool DoesProcessLoad3dGraphicsModules(DWORD pid) {
         }
         entry.has3dModule = found3d;
         entry.has3dModuleChecked = true;
+        entry.has3dModuleCheckedTime = now;
     }
     return found3d;
 }
@@ -1740,12 +1886,12 @@ static void PruneIdentityCache(const std::unordered_set<DWORD>& alivePids) {
     }
 }
 
-static bool IsWebOrElectronRuntime(HANDLE hProc, const std::wstring& name) {
+static bool IsWebOrElectronRuntime(DWORD pid, HANDLE hProc, const std::wstring& name) {
     if (IsKnownHeavyElectronApp(name)) {
         return true;
     }
     if (hProc) {
-        std::wstring cmd = GetProcessCommandLine(hProc);
+        std::wstring cmd = GetProcessCommandLineCached(pid, hProc);
         if (!cmd.empty()) {
             std::wstring lower = ToLower(cmd);
             if (lower.find(L"--type=renderer") != std::wstring::npos ||
@@ -2747,7 +2893,9 @@ static bool IsShellOrLauncherProcessName(const std::wstring& name) {
             lower == L"windhawk-mod.exe");
 }
 
-static double SampleProcessCpuPercent(DWORD pid, HANDLE hProcess);
+static double SampleCpuPercent(
+    DWORD pid, HANDLE hProcess,
+    std::unordered_map<DWORD, CpuSample>& sampleMap = g_cpuSamples);
 
 static void UpdateForegroundBoost(DWORD newForegroundPid,
                                   const ModSettings& settings) {
@@ -2895,8 +3043,8 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
             if (pid != newForegroundPid) {
                 std::wstring childCmd = GetProcessCommandLineCached(pid, hProc);
                 if (IsBrowserRendererCommandLine(childCmd)) {
-                    double childCpu = SampleProcessCpuPercent(pid, hProc);
-                    if (childCpu <= 0.5) {
+                    double childCpu = SampleCpuPercent(pid, hProc);
+                    if (childCpu >= 0.0 && childCpu <= 0.5) {
                         CloseHandle(hProc);
                         continue;
                     }
@@ -3027,7 +3175,7 @@ static void UpdateForegroundBoost(DWORD newForegroundPid,
 
 static double
 SampleCpuPercent(DWORD pid, HANDLE hProcess,
-                 std::unordered_map<DWORD, CpuSample>& sampleMap = g_cpuSamples) {
+                 std::unordered_map<DWORD, CpuSample>& sampleMap) {
     FILETIME creation, exit, kernel, user;
     if (!GetProcessTimes(hProcess, &creation, &exit, &kernel, &user))
         return -1.0;
@@ -3059,10 +3207,6 @@ SampleCpuPercent(DWORD pid, HANDLE hProcess,
 
     sampleMap[pid] = {totalTime100ns, now};
     return cpuPercent;
-}
-
-static double SampleProcessCpuPercent(DWORD pid, HANDLE hProcess) {
-    return SampleCpuPercent(pid, hProcess);
 }
 
 struct ProcessIoActivity {
@@ -3342,29 +3486,15 @@ static void PruneTerminatedSoftTrimmedProcesses() {
 // Window State Map
 // ---------------------------------------------------------------------------
 
-struct EnumWindowStateContext {
-    std::unordered_map<DWORD, WindowState>* map = nullptr;
-    SpproIVirtualDesktopManager* vdm = nullptr;
-};
-
 static BOOL CALLBACK EnumWindowStateProc(HWND hwnd, LPARAM lParam) {
-    auto* ctx = reinterpret_cast<EnumWindowStateContext*>(lParam);
-    auto* map = ctx->map;
+    auto* map = reinterpret_cast<std::unordered_map<DWORD, WindowState>*>(lParam);
     if (!IsWindowVisible(hwnd))
         return TRUE;
 
-    // Exclude cloaked windows, distinguishing other virtual desktops from suspended UWP apps
+    // Exclude cloaked windows (inactive virtual desktops, suspended UWP apps)
     int cloaked = 0;
     if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
         cloaked != 0) {
-        if ((cloaked & DWM_CLOAKED_SHELL) != 0 && ctx->vdm != nullptr) {
-            BOOL onCurrentDesktop = FALSE;
-            if (SUCCEEDED(ctx->vdm->IsWindowOnCurrentVirtualDesktop(hwnd, &onCurrentDesktop)) &&
-                !onCurrentDesktop) {
-                // Window lives on an inactive virtual desktop (not suspended UWP) — do not mark visible on current desktop
-                return TRUE;
-            }
-        }
         return TRUE;
     }
 
@@ -3419,26 +3549,10 @@ static std::unordered_map<DWORD, WindowState> BuildWindowStateMapCached() {
         }
     }
 
-    // Snapshot & Release: enumerate windows and query IVirtualDesktopManager outside mutex
+    // Snapshot & Release: enumerate top-level windows outside mutex
     try {
         std::unordered_map<DWORD, WindowState> map;
-        SpproIVirtualDesktopManager* vdm = nullptr;
-        HRESULT hrCo = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        bool comInitialized = SUCCEEDED(hrCo);
-        if (comInitialized || hrCo == RPC_E_CHANGED_MODE) {
-            CoCreateInstance(CLSID_SpproVirtualDesktopManager, nullptr, CLSCTX_INPROC_SERVER,
-                             IID_SpproVirtualDesktopManager, reinterpret_cast<void**>(&vdm));
-        }
-
-        EnumWindowStateContext ctx{&map, vdm};
-        EnumWindows(EnumWindowStateProc, reinterpret_cast<LPARAM>(&ctx));
-
-        if (vdm) {
-            vdm->Release();
-        }
-        if (comInitialized) {
-            CoUninitialize();
-        }
+        EnumWindows(EnumWindowStateProc, reinterpret_cast<LPARAM>(&map));
 
         std::lock_guard<std::mutex> lock(g_windowStateCacheMutex);
         g_windowStateCache = map;
@@ -3773,7 +3887,8 @@ static bool IsVoluntaryComputeTask(
     const std::unordered_map<DWORD, WindowState>& windowStates,
     const ModSettings& settings,
     DWORD coreCount,
-    const std::unordered_map<DWORD, std::wstring>* procNames = nullptr) {
+    const std::unordered_map<DWORD, std::wstring>* procNames = nullptr,
+    bool isDormantRenderer = false) {
     // DirectStorage & Game Sanctuary full tree immunity
     DWORD gameSanctuaryPid = GetLiveGameSanctuaryPid();
     if (gameSanctuaryPid != 0) {
@@ -3811,52 +3926,66 @@ static bool IsVoluntaryComputeTask(
 
     auto now = std::chrono::steady_clock::now();
 
-    // Lineage check: shield workers descended from active or recently focused GUI applications
-    int graceMinutes = settings.recentActivityGraceMinutes;
-    if (graceMinutes < 2)
-        graceMinutes = 2;
-    auto maxInactiveDuration = std::chrono::minutes(graceMinutes);
+    // Lineage check: shield workers descended from active or recently focused GUI applications.
+    // Skipped for browser renderers that already passed the dedicated dormancy check.
+    if (!isDormantRenderer) {
+        int graceMinutes = settings.recentActivityGraceMinutes;
+        if (graceMinutes < 2)
+            graceMinutes = 2;
+        auto maxInactiveDuration = std::chrono::minutes(graceMinutes);
 
-    DWORD current = pid;
-    for (int depth = 0; depth < 8; ++depth) {
-        auto itParent = parentOf.find(current);
-        if (itParent == parentOf.end() || itParent->second == 0 || itParent->second == 4) {
-            break;
-        }
-        DWORD parentPid = itParent->second;
-        if (parentPid == current)
-            break; // Avoid cycles
+        DWORD current = pid;
+        for (int depth = 0; depth < 8; ++depth) {
+            auto itParent = parentOf.find(current);
+            if (itParent == parentOf.end() || itParent->second == 0 || itParent->second == 4) {
+                break;
+            }
+            DWORD parentPid = itParent->second;
+            if (parentPid == current)
+                break; // Avoid cycles
 
-        // Do not climb past shell processes (e.g. explorer.exe); Explorer's taskbar/desktop
-        // must not immunize every application in the user session.
-        if (procNames) {
-            auto itName = procNames->find(parentPid);
-            if (itName != procNames->end()) {
-                if (IsTerminalHostProcessName(itName->second) && cpuPercent >= 5.0) {
-                    return true;
-                }
-                if (IsShellOrLauncherProcessName(itName->second)) {
-                    break;
+            // Do not climb past shell processes (e.g. explorer.exe); Explorer's taskbar/desktop
+            // must not immunize every application in the user session.
+            if (procNames) {
+                auto itName = procNames->find(parentPid);
+                if (itName != procNames->end()) {
+                    if (IsTerminalHostProcessName(itName->second) && cpuPercent >= 5.0) {
+                        auto itTermWin = windowStates.find(parentPid);
+                        if (itTermWin != windowStates.end() &&
+                            itTermWin->second.hasVisibleWindow &&
+                            !itTermWin->second.isMinimized) {
+                            return true;
+                        }
+                        std::lock_guard<std::mutex> lock(g_focusMapMutex);
+                        auto itTermFocus = g_processLastFocusedTime.find(parentPid);
+                        if (itTermFocus != g_processLastFocusedTime.end() &&
+                            (now - itTermFocus->second) <= std::chrono::minutes(10)) {
+                            return true;
+                        }
+                    }
+                    if (IsShellOrLauncherProcessName(itName->second)) {
+                        break;
+                    }
                 }
             }
-        }
 
-        auto itWin = windowStates.find(parentPid);
-        if (itWin != windowStates.end() && itWin->second.hasVisibleWindow && !itWin->second.isMinimized) {
-            return true;
-        }
+            auto itWin = windowStates.find(parentPid);
+            if (itWin != windowStates.end() && itWin->second.hasVisibleWindow && !itWin->second.isMinimized) {
+                return true;
+            }
 
-        {
-            std::lock_guard<std::mutex> lock(g_focusMapMutex);
-            auto itFocus = g_processLastFocusedTime.find(parentPid);
-            if (itFocus != g_processLastFocusedTime.end()) {
-                if ((now - itFocus->second) <= maxInactiveDuration) {
-                    return true;
+            {
+                std::lock_guard<std::mutex> lock(g_focusMapMutex);
+                auto itFocus = g_processLastFocusedTime.find(parentPid);
+                if (itFocus != g_processLastFocusedTime.end()) {
+                    if ((now - itFocus->second) <= maxInactiveDuration) {
+                        return true;
+                    }
                 }
             }
-        }
 
-        current = parentPid;
+            current = parentPid;
+        }
     }
 
     // Universal Shader & Parallel Compute Heuristic
@@ -4119,7 +4248,8 @@ struct SystemActionArbiter {
         double cpuPercent = 0.0,
         const std::unordered_map<DWORD, DWORD>* parentOf = nullptr,
         const std::unordered_map<DWORD, WindowState>* windowStates =
-            nullptr) const {
+            nullptr,
+        bool isDormantRenderer = false) const {
         uint64_t ageSec = GetProcessAgeSeconds(hProcess);
         if (ageSec < static_cast<uint64_t>(settings.processStartupGraceSeconds)) {
             return {false, VetoReason::StartupGracePeriod,
@@ -4162,7 +4292,8 @@ struct SystemActionArbiter {
                 const SystemHardwareProfile& hw = GetHardwareProfile();
                 if (IsVoluntaryComputeTask(pid, hProcess, threadCount, cpuPercent,
                                            false, *parentOf, *windowStates,
-                                           settings, hw.coreCount, procNames)) {
+                                           settings, hw.coreCount, procNames,
+                                           isDormantRenderer)) {
                     return {false, VetoReason::VoluntaryCompute,
                             L"Protected Compute / Shader / GPU Staging Workload"};
                 }
@@ -4760,7 +4891,7 @@ static bool IsLikelyGameOrFullscreenWindow(HWND hwnd, DWORD pid) {
                             IsBrowserRendererCommandLine(cmdLine)) {
                             return false;
                         }
-                        return DoesProcessLoad3dGraphicsModules(pid);
+                        return DoesProcessLoad3dGraphicsModules(pid).value_or(true);
                     }
                 }
             }
@@ -4847,7 +4978,6 @@ struct TrimAttemptResult {
 struct PageFaultBackoffEntry {
     uint64_t creationTime = 0;
     DWORD lastFaultCount = 0;
-    std::chrono::steady_clock::time_point lastTrimTime{};
     int cooldownSec = 180;
 };
 
@@ -4868,15 +4998,14 @@ static int GetProcessTrimBackoffCooldownSec(DWORD pid, uint64_t creationTime) {
 
 static void RecordHardTrimPageFaultSample(DWORD pid,
                                           uint64_t creationTime,
-                                          DWORD currentFaultCount,
-                                          std::chrono::steady_clock::time_point now) {
+                                          DWORD currentFaultCount) {
     if (creationTime == 0) {
         return;
     }
     std::lock_guard<std::mutex> lock(g_pageFaultBackoffMutex);
     auto it = g_pageFaultBackoff.find(pid);
     if (it == g_pageFaultBackoff.end() || it->second.creationTime != creationTime) {
-        g_pageFaultBackoff[pid] = {creationTime, currentFaultCount, now, 180};
+        g_pageFaultBackoff[pid] = {creationTime, currentFaultCount, 180};
         return;
     }
     DWORD deltaFaults = (currentFaultCount >= it->second.lastFaultCount)
@@ -4888,7 +5017,6 @@ static void RecordHardTrimPageFaultSample(DWORD pid,
         it->second.cooldownSec = 180;
     }
     it->second.lastFaultCount = currentFaultCount;
-    it->second.lastTrimTime = now;
 }
 
 static void PrunePageFaultBackoff(const std::unordered_set<DWORD>& alivePids) {
@@ -4922,7 +5050,8 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                const std::unordered_map<DWORD, DWORD>* parentOf = nullptr,
                DWORD threadCount = 0,
                double cpuPercent = 0.0,
-               bool capOnly = false) {
+               bool capOnly = false,
+               bool isDormantRenderer = false) {
     TrimAttemptResult result;
     const ModSettings& settings = arbiter.settings;
     auto now = arbiter.now;
@@ -4971,7 +5100,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
             bool isTargetListedPre =
                 (!settings.customTargetList.empty() &&
                  IsInList(procName, settings.customTargetList)) ||
-                IsWebOrElectronRuntime(hProc, procName);
+                IsWebOrElectronRuntime(pid, hProc, procName);
             if (!isTargetListedPre) {
                 CloseHandle(hProc);
                 return result;
@@ -4988,7 +5117,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
     }
     auto postCheck = arbiter.EvaluatePostOpen(
         pid, hProc, ActionType::TrimWorkingSet, ioAct, false, threadCount, cpuPercent, parentOf,
-        windowStates);
+        windowStates, isDormantRenderer);
     if (!postCheck.isAllowed) {
         CloseHandle(hProc);
         return result;
@@ -5004,7 +5133,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
         SIZE_T wsMb = pmc.WorkingSetSize / (1024ULL * 1024ULL);
         bool isTargetListed = (!settings.customTargetList.empty() &&
                                IsInList(procName, settings.customTargetList)) ||
-                              IsWebOrElectronRuntime(hProc, procName);
+                              IsWebOrElectronRuntime(pid, hProc, procName);
         bool isMemoryCapExceeded =
             settings.enableElectronMemoryCap && isTargetListed &&
             (wsMb >= static_cast<SIZE_T>(effectiveCapMb));
@@ -5059,8 +5188,7 @@ TryTrimProcess(DWORD pid, const std::wstring& procName,
                                                  static_cast<SIZE_T>(-1))) {
                         g_processLastTrimmed[pid] = now;
                         g_aiLastWorkingSetSize.erase(pid);
-                        RecordHardTrimPageFaultSample(pid, origCreationTime, pmc.PageFaultCount,
-                                                      now);
+                        RecordHardTrimPageFaultSample(pid, origCreationTime, pmc.PageFaultCount);
 
                         PROCESS_MEMORY_COUNTERS_EX afterPmc;
                         ZeroMemory(&afterPmc, sizeof(afterPmc));
@@ -5392,10 +5520,12 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
                                 &activeNetworkPids};
 
     auto tryTrimAndRecord = [&](DWORD pid, const std::wstring& name,
-                                DWORD threads = 0, double cpu = 0.0) {
+                                DWORD threads = 0, double cpu = 0.0,
+                                bool isDormantRenderer = false) {
         TrimAttemptResult attempt =
             TryTrimProcess(pid, name, arbiter, &windowStates, emergency,
-                           forceHardTrim, &parentOf, threads, cpu);
+                           forceHardTrim, &parentOf, threads, cpu, false,
+                           isDormantRenderer);
         if (attempt.trimmed) {
             stats.processesTrimmed++;
             if (attempt.isSoftTrim) {
@@ -5596,7 +5726,8 @@ static TrimStats TrimBackgroundWorkingSets(const ModSettings& settings,
 
             if (isDormant) {
                 handledPids.insert(pid);
-                tryTrimAndRecord(pid, entry.name, entry.threadCount, cpuPercent);
+                tryTrimAndRecord(pid, entry.name, entry.threadCount, cpuPercent,
+                                 /*isDormantRenderer=*/true);
             }
         }
     }
@@ -6638,7 +6769,7 @@ void WhTool_ModUninit() {
         std::lock_guard<std::recursive_mutex> lock(g_priorityMutex);
         RestoreForegroundBoostLocked();
     }
-    RestoreOriginalPowerScheme();
+    RestoreOriginalPowerScheme(/*forUninit=*/true);
     size_t immuneCount = 0;
     {
         std::lock_guard<std::mutex> lock(g_immunitySetMutex);
