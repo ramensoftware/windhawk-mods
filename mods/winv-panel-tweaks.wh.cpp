@@ -114,24 +114,30 @@ from Windows or other applications that can access clipboard history.
 
 ## Clipboard search
 
-A search box below the Clipboard header filters clipboard items as you type
-(case-insensitive) and works together with the Pinned view. It auto-focuses and
-clears each time the clipboard panel opens:
+Search is off by default so Win+V keeps its usual keyboard navigation.
+Turn on **Clipboard search box** to start typing as soon as the panel opens.
+The box clears and takes focus each time you open the Clipboard view.
+Search ignores case and works in the Pinned view.
 
 - Press **Enter** to paste the first matching item.
-- Press **Down** to move focus into the list.
+- Press **Down** from the search box to focus the first visible item.
 - Press **Esc** to clear the filter (press **Esc** again when empty to close the panel).
-- Press **Ctrl+F** or `/` from the list to jump back to the search box.
+- Press **Ctrl+F** from the list to jump back to search. On US layouts,
+  you can also press `/`. The shortcut key varies by keyboard layout.
 
-Can be turned off in the settings.
+Search covers the previews Windows has loaded so far. Text beyond a
+truncated preview isn't searched. For a labeled item, both the visible
+label and the underlying preview can match, even while the label hides
+the original.
 
 ## Quick-paste (Alt+1 to Alt+9)
 
-The first nine visible clipboard items show compact **1–9** badges that
-re-number dynamically as you filter or toggle Pinned. Press **Alt+1** through
-**Alt+9** (top row or Numpad) from anywhere in the clipboard view to paste the
-matching item immediately (pasting triggers when Alt is released so the target
-application receives Ctrl+V cleanly). Can be turned off in the settings.
+The first nine visible clipboard items show **1–9** badges that update as
+you filter or toggle Pinned. Hold **Alt**, press a single number from **1**
+to **9** on the top row or numeric keypad, then release **Alt** to paste
+the matching item. This keeps Alt out of the Ctrl+V sent to the target app.
+Quick-paste is on by default and works with search turned off. Turn it off
+in the settings to remove the badges and shortcuts.
 
 ## How it works
 
@@ -221,17 +227,17 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
       or Ctrl+Alt+V, not already used by Windows or another program. Leave
       empty to turn the shortcut off.
   $name: Pinned items
-- clipboardSearch: true
+- clipboardSearch: false
   $name: Clipboard search box
   $description: >-
-    Shows a search box in the clipboard list that filters items as you type.
-    Auto-focuses when the clipboard panel opens; press Enter to paste the first
-    match, Down to move into the list, or Esc to clear.
+    Focuses the search box when Win+V opens. Type to filter items, press
+    Enter to paste the first match, Down to focus the first result, or
+    Esc to clear the filter.
 - quickPaste: true
   $name: Quick-paste with Alt+1 to Alt+9
   $description: >-
     Shows 1-9 badges on the first nine visible clipboard items and lets you
-    paste them immediately with Alt+1 through Alt+9.
+    paste the matching item when you release Alt.
 */
 // ==/WindhawkModSettings==
 
@@ -464,7 +470,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   S.subs = [];
   if (S.timer) { clearInterval(S.timer); S.timer = 0; }
   S.config = config;
-  S.pendingPasteLi = null;
+  S.pasteChord = null;
   if (typeof S.query !== 'string') S.query = '';
   var hidden = config.hidden;
 
@@ -591,9 +597,12 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     if (S.queryObsSub) { S.queryObsSub.dispose(); S.queryObsSub = null; }
     S.queryObs = null;
     if (S.delegationModel) {
-      if (S.keyListener && S.delegationModel.keyEventNotificationListeners &&
-          typeof S.delegationModel.keyEventNotificationListeners.remove === 'function') {
-        S.delegationModel.keyEventNotificationListeners.remove(S.keyListener);
+      var listeners = S.delegationModel.keyEventNotificationListeners;
+      if (S.keyListener && listeners && typeof listeners.remove === 'function') {
+        listeners.remove(S.keyListener);
+      } else if (S.keyListener && Array.isArray(listeners)) {
+        var index = listeners.indexOf(S.keyListener);
+        if (index >= 0) listeners.splice(index, 1);
       }
       if (S.wrappedStopRequested) {
         delete S.delegationModel.keyNotificationStopRequested;
@@ -602,7 +611,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       S.keyListener = null;
       S.delegationModel = null;
       S.skipUnhandledStop = false;
-      S.pendingPasteLi = null;
+      S.pasteChord = null;
     }
   }
 
@@ -613,18 +622,29 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   }
 
   function queueQuickPaste(code, key) {
-    var index = code >= 49 && code <= 57 ? code - 49 :
-      code >= 97 && code <= 105 ? code - 97 :
-      key && /^[1-9]$/.test(key) ? Number(key) - 1 : -1;
-    if (index < 0) return false;
+    var digit = code >= 48 && code <= 57 ? code - 48 :
+      code >= 96 && code <= 105 ? code - 96 :
+      key && /^[0-9]$/.test(key) ? Number(key) : -1;
+    if (digit < 0) return false;
+    // Both the host and DOM may report the same press. Another digit
+    // during this Alt hold is an Alt code, including a leading zero.
+    if (S.pasteChord) {
+      if (S.pasteChord.held !== digit) S.pasteChord.row = null;
+      return !!S.pasteChord.row;
+    }
     if (S.runPassSync) S.runPassSync();
-    S.pendingPasteLi = (S.visibleItems && S.visibleItems[index]) || null;
-    return !!S.pendingPasteLi;
+    S.pasteChord = { held: digit, row: digit && S.visibleItems && S.visibleItems[digit - 1] };
+    return !!S.pasteChord.row;
   }
 
-  function releaseQuickPaste() {
-    var li = S.pendingPasteLi;
-    S.pendingPasteLi = null;
+  function releaseQuickPaste(code) {
+    if (!S.pasteChord) return;
+    if (code !== 18 && code !== 164 && code !== 165) {
+      S.pasteChord.held = null;
+      return;
+    }
+    var li = S.pasteChord.row;
+    S.pasteChord = null;
     if (!li || !S.config.quickPaste || !clipboardAcceptsShortcuts()) return;
     if (S.runPassSync) S.runPassSync();
     if (S.visibleItems.indexOf(li) >= 0 && isElementVisible(li)) triggerPaste(li);
@@ -646,13 +666,15 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       Promise.resolve().then(function () { S.skipUnhandledStop = false; });
     }
 
+    // Native text delegation reports shortcuts here even when the page
+    // doesn't receive a DOM keydown. The page handler covers ordinary focus.
     var listener = {
       onKeyEventNotified: function (t) {
         S.skipUnhandledStop = false;
         var s = window.__winvPanelTweaks;
         var c = s && s.config;
         if (!c || !clipboardAcceptsShortcuts()) {
-          S.pendingPasteLi = null;
+          S.pasteChord = null;
           return;
         }
         if (!t || typeof t.virtualKey !== 'number') return;
@@ -665,7 +687,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         // Defer Alt+1..9 paste until Alt is released so Windows's injected
         // Ctrl+V isn't received as Ctrl+Alt+V by the target application.
         if (!t.isKeyDown) {
-          if (vk === 18 || vk === 164 || vk === 165) releaseQuickPaste();
+          releaseQuickPaste(vk);
           return;
         }
 
@@ -673,7 +695,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
           handledShortcut();
           return;
         }
-        s.pendingPasteLi = null;
+        if (s.pasteChord) s.pasteChord.row = null;
 
         if (c.clipboardSearch && s.searchInput) {
           var isCtrlF = isCtrl && !isAlt && !isShift && vk === 70;
@@ -749,7 +771,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   }
 
   function getItemText(li) {
-    return String(li.textContent || '').replace(/\s+/g, ' ').trim();
+    var preview = li.querySelector('.clipboard-history-items-list-item-text');
+    var label = li.querySelector('.winv-preview-label');
+    return ((preview ? preview.textContent : '') + ' ' + (label ? label.textContent : '')).replace(/\s+/g, ' ').trim();
   }
 
   function triggerPaste(li) {
@@ -820,7 +844,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   function installPinned(expandedView, delegation) {
     if (config.quickPaste && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
       S.subs.push(delegation.isViewPresentedToUsers.subscribe(function (visible) {
-        if (!visible) S.pendingPasteLi = null;
+        if (!visible) S.pasteChord = null;
       }));
     }
     if (!config.clipboardSearch) {
@@ -1452,7 +1476,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   function openPreviewEditor(li, id, currentLabel, group) {
     if (S.previewEditor && S.previewEditor.row === li) return;
     if (S.previewEditor) S.previewEditor.close();
-    S.pendingPasteLi = null;
+    S.pasteChord = null;
     stopSearchDelegation();
     S.focusSearch = false;
     var editor = document.createElement('div');
@@ -1928,7 +1952,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       }
 
       if (!activeHeader || !isElementVisible(activeHeader)) {
-        S.pendingPasteLi = null;
+        S.pasteChord = null;
         stopSearchDelegation();
       }
       if (!S.previewEditor && config.clipboardSearch && S.focusSearch && searchInput && isElementVisible(activeHeader)) {
@@ -1941,11 +1965,11 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         } else {
           S.focusSearch = false;
         }
-      } else if (!S.previewEditor && !config.clipboardSearch && S.pinnedOnly && visibleItems.length > 0 && (focusLost || S.focusPinned)) {
-        // Opened in the pinned view without search, or the focused row was just
-        // hidden: keep the focus on a row Enter can paste.
+      } else if (clipboardAcceptsShortcuts() && (focusLost || (S.pinnedOnly && S.focusPinned && !config.clipboardSearch))) {
+        // A focused row can disappear when unpinned or filtered out.
         S.focusPinned = false;
-        if (typeof visibleItems[0].focus === 'function') visibleItems[0].focus();
+        var nextFocus = visibleItems[0] || searchInput;
+        if (nextFocus && typeof nextFocus.focus === 'function') nextFocus.focus();
       }
       if (S.previewEditor) S.previewEditor.checkPosition();
     }
@@ -1973,7 +1997,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         e.stopPropagation();
         return;
       }
-      s.pendingPasteLi = null;
+      if (s.pasteChord) s.pasteChord.row = null;
 
       // Ctrl+F or '/' jumps focus back to the clipboard search input.
       if (config.clipboardSearch && s.searchInput) {
@@ -1998,7 +2022,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
     }
 
     function onKeyUp(e) {
-      if (e.key === 'Alt' || e.keyCode === 18) releaseQuickPaste();
+      releaseQuickPaste(e.key === 'Alt' ? 18 : e.keyCode);
     }
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('keyup', onKeyUp, true);
@@ -2301,7 +2325,7 @@ std::wstring PanelOpenScript(bool pinnedOnly) {
   S.focusPinned = on;
   S.query = '';
   if (S.queryObs) S.queryObs('');
-  S.pendingPasteLi = null;
+  S.pasteChord = null;
   S.focusSearch = true;
   S.focusSearchUntil = Date.now() + 250;
   if (S.pinnedPass) S.pinnedPass();
