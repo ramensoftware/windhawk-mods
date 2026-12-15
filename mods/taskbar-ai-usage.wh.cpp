@@ -4,7 +4,7 @@
 // @description     Shows your Claude, Codex, Antigravity and GitHub Copilot usage limits as ring tiles on the Windows 11 taskbar, with a Fluent flyout for the details
 // @description:es-ES Muestra los límites de uso de Claude, Codex, Antigravity y GitHub Copilot como mosaicos con anillos en la barra de tareas de Windows 11, con un panel flotante Fluent para los detalles
 // @description:zh-CN 在 Windows 11 任务栏上以圆环磁贴显示 Claude、Codex、Antigravity 和 GitHub Copilot 的用量上限，并通过 Fluent 浮出面板查看详情
-// @version         1.0.3
+// @version         1.0.4
 // @author          Sof2245
 // @github          https://github.com/Sof2245
 // @homepage        https://github.com/Sof2245/taskbar-ai-usage
@@ -710,6 +710,7 @@ enum class Str : int {
     EditorOtherArcHelp,
     EditorShowOtherWeeklyArc,
     EditorOtherWeeklyArcHelp,
+    EditorGeminiArcHelp,
     EditorShowFableWeeklyArc,
     EditorFableWeeklyArcHelp,
     CopilotDeviceInstructions,
@@ -1186,6 +1187,7 @@ static const PCWSTR kStringsEn[] = {
     /* EditorOtherArcHelp */ L"Antigravity's non-Gemini model quotas, such as Claude and GPT.",
     /* EditorShowOtherWeeklyArc */ L"Show Other weekly arc",
     /* EditorOtherWeeklyArcHelp */ L"Antigravity's non-Gemini model quotas, such as Claude and GPT.",
+    /* EditorGeminiArcHelp */ L"Google reports one Gemini limit, depending on your plan: currently weekly on the free plan and every 5 hours on paid plans. The arc for the other one stays empty.",
     /* EditorShowFableWeeklyArc */ L"Show Fable weekly arc",
     /* EditorFableWeeklyArcHelp */ L"Shows the Fable weekly usage (when available) in the tile.",
     /* CopilotDeviceInstructions */ L"Enter this code at github.com/login/device in your browser. This window closes when sign-in completes.",
@@ -1661,6 +1663,7 @@ static const PCWSTR kStringsEs[] = {
     /* EditorOtherArcHelp */ L"Cuotas de modelos de Antigravity que no sean Gemini, como Claude y GPT.",
     /* EditorShowOtherWeeklyArc */ L"Mostrar medidor de Otros semanal",
     /* EditorOtherWeeklyArcHelp */ L"Cuotas de modelos de Antigravity que no sean Gemini, como Claude y GPT.",
+    /* EditorGeminiArcHelp */ L"Google informa un solo límite de Gemini, según tu plan: hoy semanal en el plan gratuito y cada 5 horas en los planes de pago. El medidor del otro se queda vacío.",
     /* EditorShowFableWeeklyArc */ L"Mostrar medidor de Fable semanal",
     /* EditorFableWeeklyArcHelp */ L"Muestra el uso semanal de Fable (si está disponible) en el mosaico.",
     /* CopilotDeviceInstructions */ L"Introduce este código en github.com/login/device en el navegador. Esta ventana se cierra automáticamente al completar el inicio de sesión.",
@@ -2136,6 +2139,7 @@ static const PCWSTR kStringsZhHans[] = {
     /* EditorOtherArcHelp */ L"Antigravity 中非 Gemini 模型的配额，例如 Claude 和 GPT。",
     /* EditorShowOtherWeeklyArc */ L"显示其他模型每周圆弧",
     /* EditorOtherWeeklyArcHelp */ L"Antigravity 中非 Gemini 模型的配额，例如 Claude 和 GPT。",
+    /* EditorGeminiArcHelp */ L"Google 只报告一个 Gemini 限额，取决于你的套餐：目前免费套餐为每周，付费套餐为每 5 小时。另一个圆弧保持为空。",
     /* EditorShowFableWeeklyArc */ L"显示 Fable 每周圆弧",
     /* EditorFableWeeklyArcHelp */ L"在磁贴中显示 Fable 每周用量（如有）。",
     /* CopilotDeviceInstructions */ L"请在浏览器中打开 github.com/login/device 并输入此代码。登录完成后此窗口会自动关闭。",
@@ -4376,7 +4380,7 @@ static winrt::Windows::UI::Color UsageColor(double pct, bool stale, int yellowTh
 }
 
 // Must match @version (shown in Settings > About).
-static constexpr PCWSTR kModVersion = L"1.0.3";
+static constexpr PCWSTR kModVersion = L"1.0.4";
 static constexpr PCWSTR kAboutQuotaBarsUrl = L"https://github.com/Cleroth/windhawk-taskbar-ai-quota";
 static constexpr PCWSTR kAboutMediaPlayerUrl = L"https://github.com/Salyts/Taskbar-Fluent-Media-Player";
 static constexpr PCWSTR kAboutT3CodeUrl = L"https://github.com/pingdotgg/t3code";
@@ -7752,6 +7756,64 @@ static HttpResult HttpRequestLocal(int port, bool secure, PCWSTR path, PCWSTR cs
     return res;
 }
 
+static bool ShouldReplaceAntigravityWindow(const WindowUsage& current, const WindowUsage& candidate) {
+    if (current.pct < candidate.pct) return true;
+    if (current.pct > candidate.pct) return false;
+    return candidate.resetUnixMs > 0 &&
+           (current.resetUnixMs == 0 || candidate.resetUnixMs < current.resetUnixMs);
+}
+
+static void CollectAntigravityImageModels(const JsonObject& obj, std::vector<std::wstring>* out) {
+    if (!obj) return;
+    for (PCWSTR key : {L"imageGenerationModelIds", L"image_generation_model_ids"}) {
+        if (!obj.HasKey(key) || obj.GetNamedValue(key).ValueType() != JsonValueType::Array) continue;
+        auto ids = obj.GetNamedArray(key);
+        for (uint32_t i = 0; i < ids.Size() && out->size() < 64; ++i) {
+            if (ids.GetAt(i).ValueType() == JsonValueType::String)
+                out->emplace_back(ids.GetAt(i).GetString());
+        }
+    }
+}
+
+static bool IsAntigravityExcludedModel(const std::wstring& lowerIdentity) {
+    for (PCWSTR token : {L"lite", L"autocomplete", L"image", L"imagen", L"embedding", L"veo", L"tts"}) {
+        if (lowerIdentity.find(token) != std::wstring::npos) return true;
+    }
+    return false;
+}
+
+static bool HasEnabledAntigravityThirdPartyModels(const std::string& body, int* available) {
+    try {
+        auto root = JsonObject::Parse(Utf8ToWide(body));
+        auto list = GetObj(root, L"models");
+        if (!list) return false;
+        int found = 0;
+        uint32_t count = 0;
+        for (const auto& entry : list) {
+            if (++count > 256) break;
+            if (entry.Value().ValueType() != JsonValueType::Object) continue;
+            auto model = entry.Value().GetObject();
+            std::wstring provider = GetStr(model, L"modelProvider");
+            if (provider.empty()) provider = GetStr(model, L"model_provider");
+            if (!provider.empty() && provider != L"MODEL_PROVIDER_GOOGLE" &&
+                !GetBool(model, L"disabled")) {
+                found = 1;
+                break;
+            }
+        }
+        if (available) *available = found;
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+static bool HasAntigravityQuota(const AccountData& d) {
+    return d.win5h.pct >= 0 || d.winWeek.pct >= 0 ||
+           d.antigravityThirdParty5h.pct >= 0 || d.antigravityThirdPartyWeek.pct >= 0 ||
+           !d.antigravityOtherQuotas.empty();
+}
+
 // Unknown quotas are kept as rows, with a limit for abnormal responses.
 static void AddAntigravityOtherQuota(AccountData* d, const std::wstring& name,
                                     const WindowUsage& usage) {
@@ -7836,7 +7898,7 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 }
                 if (target) {
                     // If Google publishes separate models, the arc keeps the limiting bucket.
-                    if (target->pct < usage.pct) *target = usage;
+                    if (ShouldReplaceAntigravityWindow(*target, usage)) *target = usage;
                 } else {
                     std::wstring detail = GetStr(bucket, L"displayName");
                     if (detail.empty()) detail = GetStr(bucket, L"name");
@@ -7880,20 +7942,36 @@ static bool ParseAntigravityModelQuota(const JsonObject& config, const std::wstr
     bool third = provider == L"MODEL_PROVIDER_ANTHROPIC" || provider == L"MODEL_PROVIDER_OPENAI" ||
         identity.find(L"claude") != std::wstring::npos || identity.find(L"gpt") != std::wstring::npos ||
         identity.find(L"openai") != std::wstring::npos;
+    const bool hasWeeklyQuota = GetObj(config, L"weeklyQuotaInfo") != nullptr ||
+                                GetObj(config, L"weekly_quota_info") != nullptr;
     bool parsed = false;
     for (bool weekly : {false, true}) {
         auto quota = GetObj(config, weekly ? L"weeklyQuotaInfo" : L"quotaInfo");
+        if (!quota) quota = GetObj(config, weekly ? L"weekly_quota_info" : L"quota_info");
         if (!quota) continue;
         double remaining = GetNum(quota, L"remainingFraction", -1);
+        if (remaining < 0) remaining = GetNum(quota, L"remaining_fraction", -1);
         std::wstring reset = GetStr(quota, L"resetTime");
-        // The older proto omits an exhausted zero; resetTime confirms the quota.
-        if (remaining < 0 && !reset.empty()) remaining = 0;
+        if (reset.empty()) reset = GetStr(quota, L"reset_time");
+        ULONGLONG resetMs = ParseIso8601Ms(reset);
+        // The older proto omits an exhausted zero; a valid resetTime confirms the quota.
+        if (remaining < 0 && resetMs > 0) remaining = 0;
         if (!std::isfinite(remaining) || remaining < 0 || remaining > 1) continue;
-        WindowUsage usage{(1.0 - remaining) * 100.0, ParseIso8601Ms(reset), weekly ? kWeeklyWindowMs : 0};
+        // If the summary already gave Gemini's weekly quota and a model exposes only a single
+        // quotaInfo with the same reset time, skip duplicating the weekly quota into the 5h slot.
+        if (gemini && !weekly && !hasWeeklyQuota && present[1] &&
+            d->winWeek.resetUnixMs > 0 && resetMs > 0 &&
+            (resetMs > d->winWeek.resetUnixMs ? resetMs - d->winWeek.resetUnixMs
+                                              : d->winWeek.resetUnixMs - resetMs) <= 60000) {
+            continue;
+        }
+        WindowUsage usage{(1.0 - remaining) * 100.0, resetMs, weekly ? kWeeklyWindowMs : 0};
         int index = gemini ? (weekly ? 1 : 0) : third ? (weekly ? 3 : 2) : -1;
         if (index >= 0) {
             WindowUsage* targets[] = {&d->win5h, &d->winWeek, &d->antigravityThirdParty5h, &d->antigravityThirdPartyWeek};
-            if (!present[index] && targets[index]->pct < usage.pct) *targets[index] = usage;
+            if (!present[index] && ShouldReplaceAntigravityWindow(*targets[index], usage)) {
+                *targets[index] = usage;
+            }
         } else {
             AddAntigravityOtherQuota(d, identity + (weekly ? L" / " + std::wstring(Tr(Str::CommonWeekly)) : L""), usage);
         }
@@ -7902,22 +7980,64 @@ static bool ParseAntigravityModelQuota(const JsonObject& config, const std::wstr
     return parsed;
 }
 
+static bool ParseAntigravityModelList(const JsonObject& root, AccountData* d, bool geminiOnly) {
+    if (!root) return false;
+    auto models = GetObj(root, L"models");
+    if (!models) return false;
+    std::vector<std::wstring> imageModels;
+    CollectAntigravityImageModels(root, &imageModels);
+    const std::array<bool, 4> present = geminiOnly
+        ? std::array<bool, 4>{d->win5h.pct >= 0, d->winWeek.pct >= 0, true, true}
+        : std::array<bool, 4>{false, false, false, false};
+    bool parsed = false;
+    uint32_t count = 0;
+    for (const auto& entry : models) {
+        if (++count > 256) break;
+        if (entry.Value().ValueType() != JsonValueType::Object) continue;
+        auto config = entry.Value().GetObject();
+        std::wstring key(entry.Key());
+        if (GetBool(config, L"disabled") ||
+            std::find(imageModels.begin(), imageModels.end(), key) != imageModels.end()) {
+            continue;
+        }
+        std::wstring provider = GetStr(config, L"modelProvider");
+        if (provider.empty()) provider = GetStr(config, L"model_provider");
+        std::wstring displayName = GetStr(config, L"displayName");
+        if (displayName.empty()) displayName = GetStr(config, L"display_name");
+        std::wstring identity = displayName.empty() ? key : key + L" " + displayName;
+        std::transform(identity.begin(), identity.end(), identity.begin(), towlower);
+        if (IsAntigravityExcludedModel(identity)) continue;
+        if (geminiOnly) {
+            const bool isGoogle = provider == L"MODEL_PROVIDER_GOOGLE" ||
+                                  (provider.empty() && identity.find(L"gemini") != std::wstring::npos);
+            if (!isGoogle) continue;
+            parsed = ParseAntigravityModelQuota(config, identity, L"MODEL_PROVIDER_GOOGLE", d, present) || parsed;
+        } else {
+            parsed = ParseAntigravityModelQuota(config, identity, provider, d, present) || parsed;
+        }
+    }
+    return parsed;
+}
+
 static bool ParseAntigravityAvailableModels(const std::string& body, AccountData* d) {
     try {
         auto root = JsonObject::Parse(Utf8ToWide(body));
-        auto models = GetObj(root, L"models");
-        if (!models) return false;
-        bool parsed = false;
-        uint32_t count = 0;
-        for (const auto& entry : models) {
-            if (++count > 256) break;
-            if (entry.Value().ValueType() != JsonValueType::Object) continue;
-            auto config = entry.Value().GetObject();
-            std::wstring identity(entry.Key());
-            std::transform(identity.begin(), identity.end(), identity.begin(), towlower);
-            parsed = ParseAntigravityModelQuota(config, identity, GetStr(config, L"modelProvider"), d, {}) || parsed;
+        return ParseAntigravityModelList(root, d, false);
+    } catch (...) { return false; }
+}
+
+// A paid plan's quota summary has no Gemini group: its Gemini quota is reported per model.
+// Fills the Gemini readings that are still missing from the model list, leaving the summary's
+// Claude/GPT pool as it is. Lite, autocomplete and image models have quotas of their own.
+static bool ParseAntigravityGeminiModelQuota(const std::string& body, AccountData* d) {
+    try {
+        auto root = JsonObject::Parse(Utf8ToWide(body));
+        JsonObject payload = root;
+        if (auto response = GetObj(root, L"response")) payload = response;
+        else if (auto command = GetObj(root, L"command")) {
+            if (auto data = GetObj(command, L"data")) payload = data;
         }
-        return parsed;
+        return ParseAntigravityModelList(payload, d, true);
     } catch (...) { return false; }
 }
 
@@ -7953,6 +8073,10 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
         if (!plan.empty()) d->plan = std::move(plan);
 
         auto configData = GetObj(userStatus, L"cascadeModelConfigData");
+        std::vector<std::wstring> imageModels;
+        CollectAntigravityImageModels(payload, &imageModels);
+        CollectAntigravityImageModels(userStatus, &imageModels);
+        CollectAntigravityImageModels(configData, &imageModels);
         if (configData && configData.HasKey(L"clientModelConfigs")) {
             auto configsValue = configData.GetNamedValue(L"clientModelConfigs");
             if (configsValue.ValueType() == JsonValueType::Array) {
@@ -7960,15 +8084,20 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
                 for (uint32_t i = 0; i < configs.Size(); i++) {
                     if (configs.GetAt(i).ValueType() != JsonValueType::Object) continue;
                     auto config = configs.GetAt(i).GetObject();
+                    if (GetBool(config, L"disabled")) continue;
+                    std::wstring modelId;
                     std::wstring identity = GetStr(config, L"label");
                     if (auto modelOrAlias = GetObj(config, L"modelOrAlias")) {
-                        identity += L" " + GetStr(modelOrAlias, L"model");
+                        modelId = GetStr(modelOrAlias, L"model");
+                        if (!modelId.empty()) identity += L" " + modelId;
+                    }
+                    if (!modelId.empty() &&
+                        std::find(imageModels.begin(), imageModels.end(), modelId) != imageModels.end()) {
+                        continue;
                     }
                     std::transform(identity.begin(), identity.end(), identity.begin(),
                                    [](wchar_t ch) { return (wchar_t)towlower(ch); });
-                    if (identity.find(L"lite") != std::wstring::npos ||
-                        identity.find(L"autocomplete") != std::wstring::npos ||
-                        identity.find(L"image") != std::wstring::npos) {
+                    if (IsAntigravityExcludedModel(identity)) {
                         continue;
                     }
 
@@ -8138,8 +8267,14 @@ static bool ReadAgyUsage(uint64_t identity, AccountData* d) {
     if (RunHiddenForOutput(exe, L"\"" + exe + L"\" usage --json", 20000, 256 * 1024, &output)) {
         try {
             auto root = JsonObject::Parse(Utf8ToWide(output));
-            parsed = GetStr(root, L"status") == L"SUCCESS" &&
-                     ParseAntigravityQuotaSummary(output, &fresh, nullptr);
+            if (GetStr(root, L"status") == L"SUCCESS") {
+                bool summaryParsed = ParseAntigravityQuotaSummary(output, &fresh, nullptr);
+                bool modelsParsed = false;
+                if (fresh.win5h.pct < 0 && fresh.winWeek.pct < 0) {
+                    modelsParsed = ParseAntigravityGeminiModelQuota(output, &fresh);
+                }
+                parsed = (summaryParsed || modelsParsed) && HasAntigravityQuota(fresh);
+            }
         } catch (...) {
         }
     }
@@ -9064,6 +9199,8 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
             return;
         }
     }
+    int thirdPartyModels = data->antigravityThirdPartyModels;
+    std::string prefetchedModelsBody;
     if (checkThirdPartyModels && !g_unloading) {
         std::wstring headers = L"Authorization: Bearer " + token.accessToken +
             L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
@@ -9074,28 +9211,12 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                                         L"/v1internal:fetchAvailableModels", kAntigravityUserAgent,
                                         headers, body, true);
         WipeBuffer(headers);
-        if (models.ok && models.status == 200) {
-            try {
-                auto root = JsonObject::Parse(Utf8ToWide(models.body));
-                int available = 0;
-                if (auto list = GetObj(root, L"models")) {
-                    uint32_t count = 0;
-                    for (const auto& entry : list) {
-                        if (++count > 256) break;
-                        if (entry.Value().ValueType() != JsonValueType::Object) continue;
-                        auto model = entry.Value().GetObject();
-                        std::wstring provider = GetStr(model, L"modelProvider");
-                        if (!provider.empty() && provider != L"MODEL_PROVIDER_GOOGLE" &&
-                            !GetBool(model, L"disabled")) {
-                            available = 1;
-                            break;
-                        }
-                    }
-                    data->antigravityThirdPartyModels = available;
-                    modelsRead = true;
-                }
-            } catch (...) {
-            }
+        int available = -1;
+        if (models.ok && models.status == 200 &&
+            HasEnabledAntigravityThirdPartyModels(models.body, &available)) {
+            thirdPartyModels = data->antigravityThirdPartyModels = available;
+            prefetchedModelsBody = std::move(models.body);
+            modelsRead = true;
         }
         // Without an answer the previous one is kept, and both lookups are tried again soon.
         if (!modelsRead) {
@@ -9103,11 +9224,40 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
         }
         if (g_unloading) return;
     }
+    auto applyThirdPartyFilter = [](AccountData& target, int thirdParty) {
+        if (thirdParty != 0) return;
+        target.antigravityThirdParty5h = {};
+        target.antigravityThirdPartyWeek = {};
+        auto& others = target.antigravityOtherQuotas;
+        others.erase(std::remove_if(others.begin(), others.end(), [](const auto& row) {
+            return row.first.find(L"(3p-") != std::wstring::npos;
+        }), others.end());
+    };
+    auto updateThirdPartyFromModels = [&](const std::string& modelsBody) {
+        int available = -1;
+        if (!HasEnabledAntigravityThirdPartyModels(modelsBody, &available)) return;
+        const bool tierChanged = thirdPartyModels != -1 && available != thirdPartyModels;
+        thirdPartyModels = data->antigravityThirdPartyModels = available;
+        if (tierChanged && !checkThirdPartyModels && !g_unloading) {
+            std::wstring plan;
+            const ULONGLONG nowMs = NowUnixMs();
+            if (LoadAntigravityCodeAssist(&token, &plan)) {
+                if (!plan.empty()) cloudPlan = std::move(plan);
+                planFetchedMs = nowMs;
+            } else {
+                planFetchedMs = nowMs - (kPlanRefreshMs - kPlanRetryMs);
+            }
+            data->plan = cloudPlan;
+            data->planFetchedMs = planFetchedMs;
+        }
+    };
     HttpResult result;
     bool subscriptionRefused = false;
     for (int attempt = 0; attempt < 2 && !g_unloading; ++attempt) {
+        if (attempt > 0) prefetchedModelsBody.clear();
         bool renew = false;
         bool authFailed = false;
+        bool modelsLookupFailed = false;
         std::wstring headers = L"Authorization: Bearer " + token.accessToken +
             L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
         OAuthSecretWiper headerWiper{headers};
@@ -9140,10 +9290,69 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                 }
                 if (result.ok && result.status >= 200 && result.status < 300) {
                     AccountData fresh;
-                    bool parsed = wcscmp(operation, L"/v1internal:retrieveUserQuotaSummary") == 0
+                    bool summary = wcscmp(operation, L"/v1internal:retrieveUserQuotaSummary") == 0;
+                    bool parsed = summary
                         ? ParseAntigravityQuotaSummary(result.body, &fresh, nullptr)
                         : ParseAntigravityAvailableModels(result.body, &fresh);
+                    if (!summary && parsed) {
+                        updateThirdPartyFromModels(result.body);
+                    }
+                    if (parsed && summary && fresh.win5h.pct < 0 && fresh.winWeek.pct < 0 && !g_unloading) {
+                        // A paid plan's summary lists only the Claude/GPT pool; Gemini comes from the
+                        // model list. Reuse the body already read on the plan cadence, or fetch it
+                        // from either host before publishing.
+                        if (!prefetchedModelsBody.empty()) {
+                            ParseAntigravityGeminiModelQuota(prefetchedModelsBody, &fresh);
+                        } else {
+                            bool modelsOk = false;
+                            HttpResult lastModels;
+                            for (PCWSTR modelsHost : {L"cloudcode-pa.googleapis.com", L"daily-cloudcode-pa.googleapis.com"}) {
+                                if (g_unloading) break;
+                                HttpResult models = HttpRequest(L"POST", modelsHost,
+                                                                L"/v1internal:fetchAvailableModels",
+                                                                kAntigravityUserAgent, headers, body, true);
+                                if (usageHttpStatus) *usageHttpStatus = models.status;
+                                if (models.status == 403 &&
+                                    models.body.find("SUBSCRIPTION_REQUIRED") != std::string::npos) {
+                                    lastModels = std::move(models);
+                                    if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
+                                    subscriptionRefused = true;
+                                    break;
+                                }
+                                if (models.status == 401 || models.status == 403) {
+                                    lastModels = std::move(models);
+                                    if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
+                                    authFailed = true;
+                                    if (lastModels.status == 401 && !refreshed && attempt == 0) renew = true;
+                                    break;
+                                }
+                                if (models.status == 429) {
+                                    data->stale = true;
+                                    data->error = Tr(Str::StatusRateLimitedByAPI);
+                                    *retryAfterSec = models.retryAfterSec > 0 ? models.retryAfterSec : fallbackRetrySec;
+                                    break;
+                                }
+                                if (models.ok && models.status == 200) {
+                                    updateThirdPartyFromModels(models.body);
+                                    ParseAntigravityGeminiModelQuota(models.body, &fresh);
+                                    modelsOk = true;
+                                    break;
+                                }
+                                lastModels = std::move(models);
+                            }
+                            if (!modelsOk) {
+                                if (authFailed || renew || subscriptionRefused || *retryAfterSec > 0 || g_unloading) {
+                                    break;
+                                }
+                                result = std::move(lastModels);
+                                modelsLookupFailed = true;
+                                break;
+                            }
+                        }
+                    }
                     if (parsed) {
+                        applyThirdPartyFilter(fresh, thirdPartyModels);
+                        if (!HasAntigravityQuota(fresh)) continue;
                         WipeBuffer(headers);
                         if (g_unloading) return;
                         std::lock_guard<std::mutex> authLock(g_authEpochMutex);
@@ -9157,22 +9366,14 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                         fresh.stale = false;
                         fresh.plan = cloudPlan;
                         fresh.planFetchedMs = planFetchedMs;
-                        fresh.antigravityThirdPartyModels = data->antigravityThirdPartyModels;
-                        if (fresh.antigravityThirdPartyModels == 0) {
-                            fresh.antigravityThirdParty5h = {};
-                            fresh.antigravityThirdPartyWeek = {};
-                            auto& others = fresh.antigravityOtherQuotas;
-                            others.erase(std::remove_if(others.begin(), others.end(), [](const auto& row) {
-                                return row.first.find(L"(3p-") != std::wstring::npos;
-                            }), others.end());
-                        }
+                        fresh.antigravityThirdPartyModels = thirdPartyModels;
                         *data = std::move(fresh);
                         return;
                     }
                 }
             }
-            if (authFailed || renew || subscriptionRefused || data->needsLogin || *retryAfterSec > 0 ||
-                g_unloading) {
+            if (modelsLookupFailed || authFailed || renew || subscriptionRefused || data->needsLogin ||
+                *retryAfterSec > 0 || g_unloading) {
                 break;
             }
         }
@@ -16090,6 +16291,8 @@ static constexpr UINT_PTR kSettingsAccountReflowTimer = 0x41524546;
 // Paced retry of a close request while a modal dialog is still on the settings thread's stack.
 static constexpr UINT_PTR kSettingsCloseRetryTimer = 0x434C5259;
 static constexpr UINT kSettingsCloseRetryMs = 100;
+// Sets the window's icons again after display changes (SetSettingsWindowIcons).
+static constexpr UINT_PTR kSettingsIconRefreshTimer = 0x49434F4E;
 
 enum class InfoBarSeverity { Info, Success, Warning, Error };
 
@@ -16145,6 +16348,9 @@ struct SettingsWindowState {
     bool updating = false;
     bool inSizeMove = false;
     int activationRepaints = 0;  // Pending passes of kSettingsActivationRepaintTimer.
+    HICON bigIcon = nullptr;     // Title bar and taskbar button icons (SetSettingsWindowIcons).
+    HICON smallIcon = nullptr;
+    int iconRefreshes = 0;       // Pending passes of kSettingsIconRefreshTimer.
     bool zoomed = false;         // Last maximized state seen in WM_SIZE.
     SIZE layoutSize{};           // Client area of the last LayoutSettingsWindow.
     bool viewportPaintHeld = false;  // Navigation click: panel suspended (WM_SETREDRAW).
@@ -20276,20 +20482,17 @@ static bool PresentComposedArea(HWND hWnd, RECT area) {
     }, area);
 }
 
-// Groups a page or layout change into a single paint: while it lasts the window does not paint (DWM
-// keeps the last frame) and when it ends it is presented composed at once. Avoids frames with the
-// previous and the new page mixed. Nested ones do nothing.
-// `freeze` set to false (WM_SIZE) does not use WM_SETREDRAW: on a top-level window it removes
-// WS_VISIBLE, and in the middle of maximizing/restoring it left copies of the previous content on
-// the surface. The moves already carry SWP_NOREDRAW, so nothing is painted before the end.
-// A page change uses `freeze` false: WM_SETREDRAW FALSE on the root also made DWM remove the
-// Composition layer (the running or retained page entrance) while the batch lasted, and the empty
-// native area showed. Nested batches are detected by depth, not visibility, so they do not freeze
-// either when the outer one does not.
+// Groups a page or layout change into a single paint: when it ends the window is presented composed
+// at once. Avoids frames with the previous and the new page mixed. Nested ones do nothing.
+// The root is never frozen with WM_SETREDRAW: on a top-level window it removes WS_VISIBLE, and the
+// taskbar drops the window's button when it re-reads its windows meanwhile (Remote Desktop connects
+// and display changes run several layouts in a row, and the button disappeared and came back). It
+// also left copies of the previous content while maximizing/restoring and made DWM remove the
+// Composition layer of a page entrance. The moves carry SWP_NOREDRAW, and LayoutSettingsWindow
+// freezes the panel (a child) instead.
 class SettingsRedrawBatch {
     static inline thread_local int depth_ = 0;
     HWND hWnd_ = nullptr;
-    bool frozen_ = false;
     bool owner_ = false;
 
     void Release() {
@@ -20298,13 +20501,11 @@ class SettingsRedrawBatch {
     }
 
 public:
-    explicit SettingsRedrawBatch(HWND hWnd, bool freeze = true) {
+    explicit SettingsRedrawBatch(HWND hWnd) {
         if (depth_ == 0 && hWnd && IsWindowVisible(hWnd) && !g_unloading) {
             hWnd_ = hWnd;
-            frozen_ = freeze;
             owner_ = true;
             depth_++;
-            if (frozen_) SendMessageW(hWnd_, WM_SETREDRAW, FALSE, 0);
         }
     }
     SettingsRedrawBatch(const SettingsRedrawBatch&) = delete;
@@ -20316,14 +20517,12 @@ public:
     bool EndWithoutPresent() {
         Release();
         if (!hWnd_ || !IsWindow(hWnd_)) return false;
-        if (frozen_) SendMessageW(hWnd_, WM_SETREDRAW, TRUE, 0);
         hWnd_ = nullptr;
         return true;
     }
     ~SettingsRedrawBatch() {
         Release();
         if (!hWnd_ || !IsWindow(hWnd_)) return;
-        if (frozen_) SendMessageW(hWnd_, WM_SETREDRAW, TRUE, 0);
         if (g_unloading || !PresentComposedWindow(hWnd_)) {
             RedrawWindow(hWnd_, nullptr, nullptr,
                          RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
@@ -21818,17 +22017,18 @@ static void LayoutSettingsWindow(SettingsWindowState& state, bool freeze = true,
     }
     bool partial = partialIndex >= 0;
     auto sc = [&](int value) { return ScaleForDpi(value, state.dpi); };
-    SettingsRedrawBatch batch(partial ? nullptr : state.hWnd, freeze);
-    // Partial layout: the panel is frozen while the children are repositioned. A native combo
-    // repaints itself only when resized (here it gets the list height); with the panel lacking
-    // WS_VISIBLE that paint does not reach the screen and nothing shows in an intermediate position
-    // before the composed frame the caller presents. DefWindowProc does not invalidate when
-    // re-enabled.
+    SettingsRedrawBatch batch(partial ? nullptr : state.hWnd);
+    // The panel is frozen while the children are repositioned (`freeze`, and always for a partial
+    // layout). A native combo repaints itself only when resized (here it gets the list height);
+    // with the panel lacking WS_VISIBLE that paint does not reach the screen and nothing shows in
+    // an intermediate position before the composed frame. DefWindowProc does not invalidate when
+    // re-enabled. If the layout hides the panel, it stays hidden (re-enabling would show it).
     struct PanelFreeze {
         HWND panel = nullptr;
         ~PanelFreeze() { if (panel && IsWindow(panel)) DefWindowProcW(panel, WM_SETREDRAW, TRUE, 0); }
     } panelFreeze;
-    if (partial && state.viewport && (GetWindowLongPtrW(state.viewport, GWL_STYLE) & WS_VISIBLE)) {
+    if ((partial || freeze) && state.viewport &&
+        (GetWindowLongPtrW(state.viewport, GWL_STYLE) & WS_VISIBLE)) {
         panelFreeze.panel = state.viewport;
         DefWindowProcW(state.viewport, WM_SETREDRAW, FALSE, 0);
     }
@@ -21838,15 +22038,19 @@ static void LayoutSettingsWindow(SettingsWindowState& state, bool freeze = true,
     int height = client.bottom;
     state.layoutSize = {width, height};
     int margin = sc(kSettingsMargin);
-    // In a partial layout there is no batch freezing the root: without SWP_NOCOPYBITS, every move
-    // already copied the control's pixels to its new position on the window surface (DWM showed
-    // them before the composed frame: duplicated or misplaced combos when the scroll got clamped)
-    // and each copy forced a GDI flush. Like ScrollSettingsPane, it moves without copying or
-    // painting and the caller presents once.
-    const UINT positionFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW |
-                               (partial ? SWP_NOCOPYBITS : 0);
+    // Nothing freezes the root: without SWP_NOCOPYBITS, every move already copied the control's
+    // pixels to its new position on the window surface (DWM showed them before the composed frame:
+    // duplicated or misplaced combos when the scroll got clamped) and each copy forced a GDI flush.
+    // Like ScrollSettingsPane, it moves without copying or painting and the batch (or, for a
+    // partial layout, the caller) presents once.
+    const UINT positionFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS;
     auto setVisible = [&](HWND control, bool visible) {
         if (!control) return;
+        if (control == panelFreeze.panel) {
+            // Frozen: shown again when the freeze ends; hidden, it is not re-enabled.
+            if (visible) return;
+            panelFreeze.panel = nullptr;
+        }
         if (visible && DeferSettingsShow(state, control)) return;
         if (!visible) {
             auto& deferred = state.deferredShow;
@@ -23839,7 +24043,7 @@ static void UpdateDependentSettingsControls(SettingsWindowState& state, bool use
     BOOL motion = TRUE;
     if (g_unloading || !IsWindowVisible(state.hWnd) || IsIconic(state.hWnd) ||
         (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &motion, 0) && !motion)) animate = false;
-    SettingsRedrawBatch batch(state.hWnd, false);
+    SettingsRedrawBatch batch(state.hWnd);
     int transitionParent = 0;
     bool expanding = false;
     bool changed = false;
@@ -25772,6 +25976,15 @@ static void UpdateAccountEditorProvider(HWND hWnd) {
         cliTool.uId = reinterpret_cast<UINT_PTR>(cliLogin);
         cliTool.lpszText = const_cast<PWSTR>(antigravity ? Tr(Str::EditorUseAntigravityCliHelp) : L"");
         SendMessageW(state->toolTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&cliTool));
+        // Google reports one Gemini window per plan; the help explains the empty arc.
+        for (int id : {kAccountFiveHour, kAccountWeekly}) {
+            TOOLINFOW tool{};
+            tool.cbSize = sizeof(tool);
+            tool.hwnd = hWnd;
+            tool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, id));
+            tool.lpszText = const_cast<PWSTR>(antigravity ? Tr(Str::EditorGeminiArcHelp) : L"");
+            SendMessageW(state->toolTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+        }
     }
     if (state) {
         SetEditorMessage(hWnd, *state, EditorMessageField::Label, L"", EditorMessageKind::Error, false);
@@ -25955,6 +26168,17 @@ static void CreateAccountEditorToolTips(HWND hWnd, AccountEditorState& state) {
         tool.hwnd = hWnd;
         tool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, option.id));
         tool.lpszText = const_cast<PWSTR>(option.text);
+        SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+    }
+    // Session and weekly checkboxes: help only for Antigravity (Gemini); UpdateAccountEditorProvider
+    // sets the text.
+    for (int id : {kAccountFiveHour, kAccountWeekly}) {
+        TOOLINFOW tool{};
+        tool.cbSize = sizeof(tool);
+        tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        tool.hwnd = hWnd;
+        tool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(hWnd, id));
+        tool.lpszText = const_cast<PWSTR>(L"");
         SendMessageW(state.toolTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
     }
     // The CLI row: help only for Antigravity; UpdateAccountEditorProvider sets the text.
@@ -27348,7 +27572,7 @@ static HWND SettingsChildFromPoint(HWND root, POINT point) {
 // the entrance (`animate`) or a single presented frame.
 static void CompleteSettingsPageNavigation(SettingsWindowState& state, int page, bool animate) {
     HWND hWnd = state.hWnd;
-    SettingsRedrawBatch batch(hWnd, false);
+    SettingsRedrawBatch batch(hWnd);
     // Without freezing the root, the new page's controls (combos) painted over the previous one
     // while the click lasted. Only the panel, which is a child, is suspended: the root's
     // Composition layer remains.
@@ -27392,6 +27616,34 @@ static void CompleteSettingsPageNavigation(SettingsWindowState& state, int page,
 }
 
 static void SetSettingsWindowAppId(HWND window, bool set);
+
+// The logo in the title bar and on the window's own taskbar button, at the window's DPI. New icon
+// handles each time: when a Remote Desktop connect or a display change rebuilds the taskbar's
+// buttons, the taskbar can draw this button with a generic icon and keeps it until the window sets
+// a different icon (the same handles again are ignored).
+static void SetSettingsWindowIcons(SettingsWindowState& state) {
+    if (!state.hWnd) return;
+    std::vector<uint32_t> logo = RenderAppLogoMaster(true);
+    HICON newBig = CreateIconFromMaster(logo, ScaleForDpi(32, state.dpi));
+    HICON newSmall = CreateIconFromMaster(logo, ScaleForDpi(16, state.dpi));
+    if (newBig) SendMessageW(state.hWnd, WM_SETICON, ICON_BIG, (LPARAM)newBig);
+    if (newSmall) SendMessageW(state.hWnd, WM_SETICON, ICON_SMALL, (LPARAM)newSmall);
+    if (newBig) {
+        if (state.bigIcon) DestroyIcon(state.bigIcon);
+        state.bigIcon = newBig;
+    }
+    if (newSmall) {
+        if (state.smallIcon) DestroyIcon(state.smallIcon);
+        state.smallIcon = newSmall;
+    }
+}
+
+// After a display, DPI or work area change, once the taskbar has settled and once more later.
+static void ScheduleSettingsIconRefresh(SettingsWindowState& state) {
+    if (!state.hWnd || g_unloading) return;
+    state.iconRefreshes = 2;
+    SetTimer(state.hWnd, kSettingsIconRefreshTimer, 1500, nullptr);
+}
 
 static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                                            WPARAM wParam, LPARAM lParam) {
@@ -28296,6 +28548,15 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 OnSettingsPageAnimationTimer(*state);
                 return 0;
             }
+            if (state && wParam == kSettingsIconRefreshTimer) {
+                if (--state->iconRefreshes <= 0) {
+                    KillTimer(hWnd, kSettingsIconRefreshTimer);
+                } else {
+                    SetTimer(hWnd, kSettingsIconRefreshTimer, 5000, nullptr);
+                }
+                if (!g_unloading) SetSettingsWindowIcons(*state);
+                return 0;
+            }
             if (state && wParam == kSettingsActivationRepaintTimer) {
                 // Three passes: when activation finishes, after the material transition and a
                 // little later, in case DWM rebuilds the surface late.
@@ -28363,6 +28624,8 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 }
                 if (!state->inSizeMove) FitSettingsWindowToContent(*state);
                 LayoutSettingsWindow(*state);
+                SetSettingsWindowIcons(*state);
+                ScheduleSettingsIconRefresh(*state);
             }
             return 0;
         case WM_SETTINGCHANGE:
@@ -28371,13 +28634,17 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 if (wParam == SPI_SETWORKAREA) {
                     FitSettingsWindowToContent(*state);
                     LayoutSettingsWindow(*state);
+                    ScheduleSettingsIconRefresh(*state);
                 }
             }
             return 0;
         case WM_THEMECHANGED:
         case WM_SYSCOLORCHANGE:
         case WM_DWMCOMPOSITIONCHANGED:
-            if (state) RecreateSettingsVisuals(*state);
+            if (state) {
+                RecreateSettingsVisuals(*state);
+                if (message == WM_DWMCOMPOSITIONCHANGED) ScheduleSettingsIconRefresh(*state);
+            }
             return 0;
         case WM_ACTIVATE:
             // Without reapplying the theme: WM_THEMECHANGED on each child repainted all of them.
@@ -28403,6 +28670,7 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hWnd, UINT message,
                 StartRetryInject(true);
                 FitSettingsWindowToContent(*state);
                 LayoutSettingsWindow(*state);
+                ScheduleSettingsIconRefresh(*state);
             }
             return 0;
         case WM_EXITSIZEMOVE:
@@ -28695,15 +28963,8 @@ static DWORD WINAPI SettingsWindowThreadProc(LPVOID) {
                                   Tr(Str::SettingsWindowTitle),
                                   WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                   x, y, width, height, nullptr, nullptr, instance, &state);
-    HICON bigIcon = nullptr;
-    HICON smallIcon = nullptr;
     if (window) {
-        // Logo in the title bar and on its own taskbar button.
-        std::vector<uint32_t> logo = RenderAppLogoMaster(true);
-        bigIcon = CreateIconFromMaster(logo, ScaleForDpi(32, dpi));
-        smallIcon = CreateIconFromMaster(logo, ScaleForDpi(16, dpi));
-        if (bigIcon) SendMessageW(window, WM_SETICON, ICON_BIG, (LPARAM)bigIcon);
-        if (smallIcon) SendMessageW(window, WM_SETICON, ICON_SMALL, (LPARAM)smallIcon);
+        SetSettingsWindowIcons(state);
         SetSettingsWindowAppId(window, true);
         FitSettingsWindowToContent(state);
         LayoutSettingsWindow(state);
@@ -28806,8 +29067,9 @@ static DWORD WINAPI SettingsWindowThreadProc(LPVOID) {
             DestroyWindow(window);
         }
     }
-    if (bigIcon) DestroyIcon(bigIcon);
-    if (smallIcon) DestroyIcon(smallIcon);
+    if (state.bigIcon) DestroyIcon(state.bigIcon);
+    if (state.smallIcon) DestroyIcon(state.smallIcon);
+    state.bigIcon = state.smallIcon = nullptr;
     SetVisualTestMode(false);
     g_settingsWindow.store(nullptr);
     // Windows already destroyed: drain the own queue and release WinRT before closing the STA.
