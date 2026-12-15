@@ -819,7 +819,12 @@ static void ResetElementTransforms(FrameworkElement const& element) {
 // the screen edge across it, so that the button grows away from the edge.
 static void UpdateIconGeometry(DockAnimationContext const& ctx, TaskbarIconInfo& info,
                                FrameworkElement const& element, FrameworkElement const& frame) {
-    auto pt = element.TransformToVisual(frame).TransformPoint({0, 0});
+    // The button's layout position, without its own transforms, which the
+    // animation sets.
+    auto parent = VisualTreeHelper::GetParent(element).try_as<UIElement>();
+    if (!parent) return;
+    auto offset = element.ActualOffset();
+    auto pt = parent.TransformToVisual(frame).TransformPoint({offset.x, offset.y});
 
     float edgeOrigin = g_settings.disableVerticalBounce
         ? 0.5f
