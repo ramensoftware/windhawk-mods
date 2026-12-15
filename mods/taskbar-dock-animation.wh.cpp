@@ -402,13 +402,14 @@ double CalculateScale(double distance, double radius, double maxScale) {
     return (maxScale - 1.0) * factor + 1.0;
 }
 
-// The first panel inside a button, whose background makes the button
-// clickable.
+// The first panel inside a button that has a background, which makes the
+// button clickable.
 static Controls::Panel FindButtonRootPanel(FrameworkElement const& element) {
     DependencyObject node = element;
     while (VisualTreeHelper::GetChildrenCount(node) == 1) {
         node = VisualTreeHelper::GetChild(node, 0);
-        if (auto panel = node.try_as<Controls::Panel>()) return panel;
+        auto panel = node.try_as<Controls::Panel>();
+        if (panel && panel.Background()) return panel;
     }
     return nullptr;
 }
