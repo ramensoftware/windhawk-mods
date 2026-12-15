@@ -2,12 +2,36 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-15T18:00:04.000Z</updated>
+    <updated>2026-12-15T21:01:39.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Dock Animation 1.9.3]]></title>
+        <id>https://windhawk.net/mods/taskbar-dock-animation#b5bf7afcf81ea5092437eb1a369840e068b3b6bf</id>
+        <link href="https://windhawk.net/mods/taskbar-dock-animation"/>
+        <updated>2026-12-15T21:01:39.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame: the system tray is no longer animated like a taskbar button.</li>
+<li>Fixed compatibility with the native vertical taskbar in newer Windows 11 versions.</li>
+<li>Fixed the &quot;Exclude system buttons&quot; option also excluding apps whose name or window title contains words such as &quot;start&quot;, &quot;search&quot; or &quot;weather&quot;.</li>
+<li>Fixed buttons sliding past the screen edge or into the system tray. For example, the Widgets button was cut off at the screen edge, and on a left-aligned taskbar, the Start button slid off the screen.</li>
+<li>Fixed the bouncing button jumping back to its place when the mouse moves. The bounce fades out smoothly instead.</li>
+<li>Fixed bouncing buttons not being clickable at the screen edge for most of the bounce.</li>
+<li>Fixed taskbar buttons staying enlarged when the mouse moves directly from one taskbar to another between two monitors.</li>
+<li>Fixed the animation not working on a taskbar in some cases after a monitor is reconnected.</li>
+<li>Fixed a possible Explorer crash when the mod is disabled.</li>
+<li>Other minor fixes and improvements.</li>
+</ul>
+<p>This update was made by the Windhawk team due to the mod's popularity and the lack of responsiveness from the author. It focuses on fixes and compatibility, and shouldn't change the mod's functionality.</p>
+]]></content>
+        <author>
+            <name>Ph0en1x-dev</name>
+            <uri>https://github.com/Ph0en1x-dev</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.1.0]]></title>
         <id>https://windhawk.net/mods/skyglass-live-weather#3e51b7a533d1c89e0472c6ea9481a4ff5ef6e345</id>
@@ -517,23 +541,6 @@ on display updates, the selected area, hardware, and encoder throughput.</p>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Dock Language Bar to tray 1.0.0]]></title>
-        <id>https://windhawk.net/mods/langbar-tray-indicator#22f771e36cab738812718acf2ca6b937db7fc257</id>
-        <link href="https://windhawk.net/mods/langbar-tray-indicator"/>
-        <updated>2026-12-14T17:02:22.000Z</updated>
-        <content type="html"><![CDATA[<p>Shows the keyboard layout indicator in tray, with the classic Win32 layout selection menu from the Labguage Bar.
-Effectively this means docking the Language Bar interface into the tray area.</p>
-<p>Unlike other layout indicator mods this one does not go out of sync with current layout in elevated windows.
-This mod should work with any taskbar variant that shows system tray icons.
-For this mod to have effect you have to make sure the Language Bar is active in Windows settings.</p>
-<p><img src="https://i.imgur.com/JFSmEfm.png" alt="screenshot"></p>
-]]></content>
-        <author>
-            <name>Anixx</name>
-            <uri>https://github.com/Anixx</uri>
         </author>
     </entry>
 </feed>

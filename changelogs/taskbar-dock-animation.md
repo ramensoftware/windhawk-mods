@@ -1,3 +1,18 @@
+## 1.9.3 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b5bf7afcf81ea5092437eb1a369840e068b3b6bf/mods/taskbar-dock-animation.wh.cpp))
+
+* Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame: the system tray is no longer animated like a taskbar button.
+* Fixed compatibility with the native vertical taskbar in newer Windows 11 versions.
+* Fixed the "Exclude system buttons" option also excluding apps whose name or window title contains words such as "start", "search" or "weather".
+* Fixed buttons sliding past the screen edge or into the system tray. For example, the Widgets button was cut off at the screen edge, and on a left-aligned taskbar, the Start button slid off the screen.
+* Fixed the bouncing button jumping back to its place when the mouse moves. The bounce fades out smoothly instead.
+* Fixed bouncing buttons not being clickable at the screen edge for most of the bounce.
+* Fixed taskbar buttons staying enlarged when the mouse moves directly from one taskbar to another between two monitors.
+* Fixed the animation not working on a taskbar in some cases after a monitor is reconnected.
+* Fixed a possible Explorer crash when the mod is disabled.
+* Other minor fixes and improvements.
+
+This update was made by the Windhawk team due to the mod's popularity and the lack of responsiveness from the author. It focuses on fixes and compatibility, and shouldn't change the mod's functionality.
+
 ## 1.9.2 ([Feb 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/d23ad55f18703e56934a130555304dbdb78b4dee/mods/taskbar-dock-animation.wh.cpp))
 
 Added an option to disable animation for system taskbar buttons (Start, Widgets, Task View, Search).

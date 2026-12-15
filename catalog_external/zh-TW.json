@@ -615,7 +615,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797113520387,
+        "updated": 1797368732612,
         "users": 0
       },
       "metadata": {
@@ -627,12 +627,12 @@
           "windhawk.exe"
         ],
         "name": "Desktop Control Center",
-        "version": "0.39"
+        "version": "0.47"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8600",
       "source": {
-        "sha256": "b2eb25232b84c401f9993f32f39318f15fbad5af4759511abf66d132409a100f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3589f096a354b993eef3ccec890803247bb330d8/mods/desktop-control-panel.wh.cpp"
+        "sha256": "16b245a471023d08167c7cfed050e88da6f1495aaea915aa43f05abea48fb9ba",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/05af09ee93cdffbf73c800db135571b13e163d76/mods/desktop-control-panel.wh.cpp"
       }
     },
     "desktop-icon-accent-tint": {

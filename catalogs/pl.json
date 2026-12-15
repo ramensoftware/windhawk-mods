@@ -20853,7 +20853,7 @@
         "ratingUsers": 5147,
         "reviews": 0,
         "trendingSorting": -0.24484931587047157,
-        "updated": 1771542639000,
+        "updated": 1797368499000,
         "users": 569491
       },
       "metadata": {
@@ -20868,7 +20868,7 @@
           "explorer.exe"
         ],
         "name": "Taskbar Dock Animation",
-        "version": "1.9.2"
+        "version": "1.9.3"
       }
     },
     "taskbar-dock-animation-plus": {
