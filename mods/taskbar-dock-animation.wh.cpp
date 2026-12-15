@@ -121,13 +121,13 @@ You can experiment with the **radius** value to achieve the best result for your
   $name:ko-KR: 바운스 시작 지연(ms)
   $name:pt-BR: Atraso para iniciar o bounce (ms)
   $name:it-IT: Ritardo di inizio bounce (ms)
-  $description: How long to wait after the cursor stops before starting the idle "breathing" animation (default 100ms)
-  $description:uk-UA: Скільки чекати після зупинки курсора перед початком анімації "дихання" (за замовчуванням 100мс)
-  $description:zh-CN: 光标停止后等待多久开始“呼吸”动画（默认 100ms）
-  $description:ja-JP: カーソル停止後、待機時の「呼吸」アニメを開始するまでの遅延（既定 100ms）
-  $description:ko-KR: 커서가 멈춘 뒤 ‘호흡’ 애니메이션을 시작하기까지 대기 시간(기본 100ms)
-  $description:pt-BR: Quanto esperar após o cursor parar antes de iniciar a animação “respirar” (padrão 100ms)
-  $description:it-IT: Quanto attendere dopo che il cursore si ferma prima di avviare l’animazione “respiro” (predef. 100ms)
+  $description: How long to wait after the cursor stops before starting the idle "breathing" animation (default 500ms)
+  $description:uk-UA: Скільки чекати після зупинки курсора перед початком анімації "дихання" (за замовчуванням 500мс)
+  $description:zh-CN: 光标停止后等待多久开始“呼吸”动画（默认 500ms）
+  $description:ja-JP: カーソル停止後、待機時の「呼吸」アニメを開始するまでの遅延（既定 500ms）
+  $description:ko-KR: 커서가 멈춘 뒤 ‘호흡’ 애니메이션을 시작하기까지 대기 시간(기본 500ms)
+  $description:pt-BR: Quanto esperar após o cursor parar antes de iniciar a animação “respirar” (padrão 500ms)
+  $description:it-IT: Quanto attendere dopo che il cursore si ferma prima di avviare l’animazione “respiro” (predef. 500ms)
 - FocusDuration: 150
   $name: Focus animation duration (ms)
   $name:uk-UA: Тривалість анімації фокусу (мс)
@@ -166,13 +166,13 @@ You can experiment with the **radius** value to achieve the best result for your
   $name:ko-KR: 수직 바운스 애니메이션 비활성화
   $name:pt-BR: Desativar bounce vertical
   $name:it-IT: Disattiva bounce verticale
-  $description: Disables the up/down "breathing" animation. Useful for vertical taskbars.
-  $description:uk-UA: Вимикає анімацію "дихання" вгору/вниз. Корисно для вертикальних панелей.
-  $description:zh-CN: 禁用上下“呼吸”动画。对垂直任务栏有用。
-  $description:ja-JP: 上下の「呼吸」アニメを無効化します。縦型タスクバーに便利です。
-  $description:ko-KR: 위/아래 ‘호흡’ 애니메이션을 비활성화합니다. 세로 작업 표시줄에 유용합니다.
-  $description:pt-BR: Desativa a animação de “respirar” para cima/baixo. Útil para barras verticais.
-  $description:it-IT: Disattiva l’animazione “respiro” su/giù. Utile per barre verticali.
+  $description: Disables the "breathing" movement away from the screen edge. Icons grow from their center instead of from the edge.
+  $description:uk-UA: Вимикає рух "дихання" від краю екрана. Іконки збільшуються від центру, а не від краю.
+  $description:zh-CN: 禁用“呼吸”动画远离屏幕边缘的移动。图标从中心放大，而不是从边缘放大。
+  $description:ja-JP: 「呼吸」アニメで画面端から離れる動きを無効化します。アイコンは端ではなく中心から拡大します。
+  $description:ko-KR: ‘호흡’ 애니메이션이 화면 가장자리에서 멀어지는 움직임을 비활성화합니다. 아이콘이 가장자리가 아닌 중심에서 확대됩니다.
+  $description:pt-BR: Desativa o movimento de “respirar” para longe da borda da tela. Os ícones crescem a partir do centro, não da borda.
+  $description:it-IT: Disattiva il movimento “respiro” che allontana le icone dal bordo dello schermo. Le icone si ingrandiscono dal centro invece che dal bordo.
 - TaskbarLabelsMode: false
   $name: Taskbar Labels Compatibility
   $name:uk-UA: Сумісність із підписами (Labels)
@@ -836,6 +836,13 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
     std::wstring aid    = W(AutomationProperties::GetAutomationId(e));
     std::wstring nm     = W(AutomationProperties::GetName(e));
 
+    // An app button's name and ID include the app's name and its window
+    // titles, which can contain any of the words below.
+    std::wstring cnL = ToLower(cn);
+    if (ToLower(aid).starts_with(L"appid:") || cnL.ends_with(L".tasklistbutton")) {
+        return ButtonKind::App;
+    }
+
     std::wstring hay = ToLower(cn + L"|" + feName + L"|" + aid + L"|" + nm);
 
     auto has = [&](std::wstring_view s) {
@@ -848,16 +855,6 @@ static ButtonKind ClassifyButton(FrameworkElement const& e) {
     if (has(L"widgetsbutton") || has(L"widgets")) return ButtonKind::Widgets;
     if (has(L"weather")) return ButtonKind::Weather;
 
-    if (has(L"appid:")) return ButtonKind::App;
-
-    {
-        std::wstring cnL = ToLower(cn);
-        if (cnL == L"taskbar.tasklistbutton" ||
-            (cnL.size() >= 13 && cnL.rfind(L".tasklistbutton") == cnL.size() - 13)) {
-            return ButtonKind::App;
-        }
-    }
-
     return ButtonKind::SystemOther;
 }
 
@@ -869,7 +866,11 @@ static bool ShouldAnimateElement(FrameworkElement const& e) {
     ButtonKind k = ClassifyButton(e);
 
     if (mode == 3) return k == ButtonKind::App;
-    if (mode == 2) return k == ButtonKind::App;
+    if (mode == 2) {
+        return k != ButtonKind::Start && k != ButtonKind::Search &&
+               k != ButtonKind::TaskView && k != ButtonKind::Widgets &&
+               k != ButtonKind::Weather;
+    }
     if (mode == 1) return k != ButtonKind::Start;
 
     return true;
@@ -1461,7 +1462,7 @@ void LoadSettings() {
     if (g_settings.spacingFactor < 0.0) g_settings.spacingFactor = 0.5;
 
     g_settings.bounceDelay = Wh_GetIntSetting(L"BounceDelay");
-    if (g_settings.bounceDelay < 0) g_settings.bounceDelay = 100;
+    if (g_settings.bounceDelay < 0) g_settings.bounceDelay = 500;
 
     g_settings.focusDuration = (double)Wh_GetIntSetting(L"FocusDuration");
     if (g_settings.focusDuration <= 0) g_settings.focusDuration = 150.0;
@@ -1637,6 +1638,7 @@ void Wh_ModBeforeUninit() {
                         auto& ctx = pair.second;
                         ResetAllIconScales(ctx.icons);
                     }
+                    ClearBounceElement();
                     g_contexts.clear();
                     Wh_Log(L"DockAnimation: UI contexts cleaned up.");
                 }
@@ -1653,13 +1655,17 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModSettingsChanged() {
     Wh_Log(L"DockAnimation: Settings changed.");
-    LoadSettings();
 
+    // The settings are loaded on the taskbar thread, where the render loop
+    // reads them.
+    bool loaded = false;
     HWND hTaskbar = FindWindow(L"Shell_TrayWnd", NULL);
     if (hTaskbar) {
         RunFromWindowThread(
             hTaskbar,
-            [](PVOID) {
+            [](PVOID param) {
+                LoadSettings();
+                *(bool*)param = true;
                 try {
                     for (auto& pair : g_contexts) {
                         auto& ctx = pair.second;
@@ -1667,11 +1673,15 @@ void Wh_ModSettingsChanged() {
                         ctx.isInitialized = false;
                         ctx.icons.clear();
                     }
+                    ClearBounceElement();
                     g_isBouncing = false;
                     g_bounceAmount = 0.0;
                 } catch (...) {}
             },
-            nullptr);
+            &loaded);
+    }
+    if (!loaded) {
+        LoadSettings();
     }
 }
 
