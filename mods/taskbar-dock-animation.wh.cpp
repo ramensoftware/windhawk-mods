@@ -312,14 +312,16 @@ std::chrono::steady_clock::time_point g_lastRenderTime;
 
 struct IconAnimState {
     double waveScale = 1.0;
-    double waveTranslateX = 0.0;
+    double waveOffset = 0.0; // Along the taskbar.
 };
 
 // Per-monitor context
 struct TaskbarIconInfo {
     winrt::weak_ref<FrameworkElement> element;
-    double originalCenterX = 0.0;
-    double elementWidth = 0.0;
+    // Along the taskbar: the button's center, or its start in labels mode,
+    // and its length.
+    double originalPos = 0.0;
+    double elementLength = 0.0;
     IconAnimState state;
 };
 
@@ -338,10 +340,15 @@ struct DockAnimationContext {
     HostSignature lastSig;
     std::chrono::steady_clock::time_point lastDirtyCheck{};
 
-    // Effect level, from 0 to 1, and the pointer's last position on this
+    // Effect level, from 0 to 1, and the pointer's last position along this
     // taskbar.
     double intensity = 0.0;
-    double mouseX = 0.0;
+    double mousePos = 0.0;
+
+    // A vertical taskbar is at the left or right screen edge, with its
+    // buttons stacked from top to bottom.
+    bool vertical = false;
+    bool rightEdge = false;
 };
 
 // One context per monitor (keyed by XAML instance pointer)
@@ -423,25 +430,31 @@ static Controls::Panel FindButtonRootPanel(FrameworkElement const& element) {
 // where it is at rest, including at the screen edge. It uses the composition
 // translation, which adds to the transforms the taskbar sets on these
 // elements.
-static void SetBounceTranslation(FrameworkElement const& element, double translateY) {
+static void SetBounceTranslation(FrameworkElement const& element, double x, double y) {
     auto panel = FindButtonRootPanel(element);
     if (!panel) return;
     for (auto const& child : panel.Children()) {
         Hosting::ElementCompositionPreview::SetIsTranslationEnabled(child, true);
         Hosting::ElementCompositionPreview::GetElementVisual(child).Properties().InsertVector3(
-            L"Translation", {0.0f, (float)translateY, 0.0f});
+            L"Translation", {(float)x, (float)y, 0.0f});
     }
 }
 
 static void ClearBounceElement() {
     if (auto element = g_bounceElement.get()) {
-        SetBounceTranslation(element, 0.0);
+        SetBounceTranslation(element, 0.0, 0.0);
     }
     g_bounceElement = nullptr;
 }
 
+// Whether the taskbar's screen edge is below its buttons or, for a vertical
+// taskbar, to their right.
+static bool IsEdgeAtEnd(DockAnimationContext const& ctx) {
+    return ctx.vertical ? ctx.rightEdge : !g_settings.mirrorAnimation;
+}
+
 void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce) {
-    const double mouseX = ctx.mouseX;
+    const double mousePos = ctx.mousePos;
     const double intensity = ctx.intensity;
     const double spacingFactor = g_settings.spacingFactor;
     std::vector<double> scales(ctx.icons.size());
@@ -455,21 +468,22 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         auto element = ctx.icons[i].element.get();
         if (!element) continue;
         double distance = 0.0;
-        if (g_settings.taskbarLabelsMode) {
-            double iconStart = ctx.icons[i].originalCenterX; 
-            double iconEnd = iconStart + ctx.icons[i].elementWidth; 
-            if (mouseX < iconStart) {
-                distance = iconStart - mouseX; 
-            } else if (mouseX > iconEnd) {
-                distance = mouseX - iconEnd; 
+        if (g_settings.taskbarLabelsMode && !ctx.vertical) {
+            double iconStart = ctx.icons[i].originalPos;
+            double iconEnd = iconStart + ctx.icons[i].elementLength;
+            if (mousePos < iconStart) {
+                distance = iconStart - mousePos;
+            } else if (mousePos > iconEnd) {
+                distance = mousePos - iconEnd;
             } else {
                 distance = 0.0; 
             }
         } else {
-            distance = std::abs(mouseX - ctx.icons[i].originalCenterX);
+            distance = std::abs(mousePos - ctx.icons[i].originalPos);
         }
         scales[i] = CalculateScale(distance, (double)g_settings.effectRadius, g_settings.maxScale);
-        extraWidths[i] = (scales[i] - 1.0) * element.ActualWidth() * spacingFactor;
+        double length = ctx.vertical ? element.ActualHeight() : element.ActualWidth();
+        extraWidths[i] = (scales[i] - 1.0) * length * spacingFactor;
         totalExpansion += extraWidths[i];
 
         if (distance < minDistance) {
@@ -479,7 +493,7 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
     }
 
     double bounceScaleFactor = 1.0;
-    double bounceTranslateY = 0.0;
+    double bounceTranslate = 0.0;
 
     // A bounce starts on the button closest to the pointer and stays on it
     // until it fades out. When another button gets closest to the resting
@@ -508,9 +522,10 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         double t = std::fmod(elapsed_ms, BOUNCE_PERIOD_MS) / BOUNCE_PERIOD_MS;
         double normalizedWave = std::sin(t * 3.14159) * bounceAmount;
         bounceScaleFactor = 1.0 + (normalizedWave * BOUNCE_SCALE_AMOUNT);
-        bounceTranslateY = normalizedWave * BOUNCE_TRANSLATE_Y;       
-        if (g_settings.mirrorAnimation) {
-            bounceTranslateY *= -1.0;
+        // Away from the screen edge.
+        bounceTranslate = normalizedWave * BOUNCE_TRANSLATE_Y;
+        if (!IsEdgeAtEnd(ctx)) {
+            bounceTranslate *= -1.0;
         }
     }
 
@@ -538,19 +553,20 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         double finalShift = cumulativeShift + selfShift - centerOffset;
         cumulativeShift += extraWidths[i];
         double targetScale = 1.0 + (scales[i] - 1.0) * intensity;
-        double targetTranslateX = finalShift * intensity;
+        double targetOffset = finalShift * intensity;
 
         if (g_settings.lerpSpeed > 0.0) {
             ctx.icons[i].state.waveScale += (targetScale - ctx.icons[i].state.waveScale) * alpha;
-            ctx.icons[i].state.waveTranslateX += (targetTranslateX - ctx.icons[i].state.waveTranslateX) * alpha;
+            ctx.icons[i].state.waveOffset += (targetOffset - ctx.icons[i].state.waveOffset) * alpha;
         } else {
             ctx.icons[i].state.waveScale = targetScale;
-            ctx.icons[i].state.waveTranslateX = targetTranslateX;
+            ctx.icons[i].state.waveOffset = targetOffset;
         }
 
         waveScale.ScaleX(ctx.icons[i].state.waveScale);
         waveScale.ScaleY(ctx.icons[i].state.waveScale);
-        waveTranslate.X(ctx.icons[i].state.waveTranslateX);
+        waveTranslate.X(ctx.vertical ? 0.0 : ctx.icons[i].state.waveOffset);
+        waveTranslate.Y(ctx.vertical ? ctx.icons[i].state.waveOffset : 0.0);
 
         if (element == bounceElement) {
             bounceScale.ScaleX(bounceScaleFactor);
@@ -558,7 +574,8 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
             // The translation is inside the button's scale, so it's divided by
             // the scale to keep the bounce height.
             double buttonScale = ctx.icons[i].state.waveScale * bounceScaleFactor;
-            SetBounceTranslation(element, g_settings.disableVerticalBounce ? 0.0 : bounceTranslateY / buttonScale);
+            double translate = g_settings.disableVerticalBounce ? 0.0 : bounceTranslate / buttonScale;
+            SetBounceTranslation(element, ctx.vertical ? translate : 0.0, ctx.vertical ? 0.0 : translate);
         } else {
             bounceScale.ScaleX(1.0);
             bounceScale.ScaleY(1.0);
@@ -586,6 +603,7 @@ void ResetAllIconScales(std::vector<TaskbarIconInfo>& icons) {
             }
             if (waveTranslate) {
                 waveTranslate.X(0.0);
+                waveTranslate.Y(0.0);
             }
             if (bounceScale) {
                 bounceScale.ScaleX(1.0);
@@ -633,11 +651,22 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
         if (!frame) return;
         g_isMouseInside = true;
         g_activeContextKey = pThis_key;
-        double mouseX = args.GetCurrentPoint(frame).Position().X;
-        if (std::abs(mouseX - ctx.mouseX) > MOUSE_STOP_THRESHOLD) {
+        ctx.vertical = frame.ActualHeight() > frame.ActualWidth();
+        if (ctx.vertical) {
+            // The taskbar is at the monitor edge closest to the pointer.
+            POINT pt;
+            MONITORINFO mi{sizeof(mi)};
+            if (GetCursorPos(&pt) &&
+                GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+                ctx.rightEdge = pt.x - mi.rcMonitor.left > mi.rcMonitor.right - pt.x;
+            }
+        }
+        auto position = args.GetCurrentPoint(frame).Position();
+        double mousePos = ctx.vertical ? position.Y : position.X;
+        if (std::abs(mousePos - ctx.mousePos) > MOUSE_STOP_THRESHOLD) {
             g_lastSignificantMoveTime = std::chrono::steady_clock::now();
         }
-        ctx.mouseX = mouseX;
+        ctx.mousePos = mousePos;
         if (!g_isRenderingHooked.exchange(true)) {
             g_lastRenderTime = std::chrono::steady_clock::now();
             g_renderingToken = Media::CompositionTarget::Rendering(OnCompositionTargetRendering);
@@ -781,8 +810,39 @@ static void ResetElementTransforms(FrameworkElement const& element) {
     auto bounceScale = tg.Children().GetAt(2).try_as<ScaleTransform>();
 
     if (waveScale) { waveScale.ScaleX(1.0); waveScale.ScaleY(1.0); }
-    if (waveTranslate) { waveTranslate.X(0.0); }
+    if (waveTranslate) { waveTranslate.X(0.0); waveTranslate.Y(0.0); }
     if (bounceScale) { bounceScale.ScaleX(1.0); bounceScale.ScaleY(1.0); }
+}
+
+// Measures the button along the taskbar and sets the origin of its scale: the
+// middle of the button, or of its icon in labels mode, along the taskbar, and
+// the screen edge across it, so that the button grows away from the edge.
+static void UpdateIconGeometry(DockAnimationContext const& ctx, TaskbarIconInfo& info,
+                               FrameworkElement const& element, FrameworkElement const& frame) {
+    auto pt = element.TransformToVisual(frame).TransformPoint({0, 0});
+
+    float edgeOrigin = g_settings.disableVerticalBounce
+        ? 0.5f
+        : (IsEdgeAtEnd(ctx) ? 1.0f : 0.0f);
+
+    if (ctx.vertical) {
+        info.elementLength = element.ActualHeight();
+        info.originalPos = pt.Y + (info.elementLength / 2.0);
+        element.RenderTransformOrigin({ edgeOrigin, 0.5f });
+    } else if (g_settings.taskbarLabelsMode) {
+        info.elementLength = element.ActualWidth();
+        info.originalPos = pt.X;
+
+        float iconCenterPx = 24.0f;
+        float iconCenterProportion = (info.elementLength > 0.0)
+            ? (iconCenterPx / (float)info.elementLength)
+            : 0.5f;
+        element.RenderTransformOrigin({ iconCenterProportion, edgeOrigin });
+    } else {
+        info.elementLength = element.ActualWidth();
+        info.originalPos = pt.X + (info.elementLength / 2.0);
+        element.RenderTransformOrigin({ 0.5f, edgeOrigin });
+    }
 }
 
 static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
@@ -805,37 +865,13 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
         if (!e) continue;
 
         try {
-            double oldX = info.originalCenterX;
-            double oldW = info.elementWidth;
+            double oldPos = info.originalPos;
+            double oldLength = info.elementLength;
 
-            auto t = e.TransformToVisual(frame);
-            auto pt = t.TransformPoint({0, 0});
-            double w = e.ActualWidth();
-            info.elementWidth = w;
+            UpdateIconGeometry(ctx, info, e, frame);
 
-            float yOrigin = g_settings.disableVerticalBounce
-                ? 0.5f
-                : (g_settings.mirrorAnimation ? 0.0f : 1.0f);
-
-            if (g_settings.taskbarLabelsMode) {
-                double newStartX = pt.X;
-                info.originalCenterX = newStartX;
-
-                float iconCenterPx = 24.0f;
-                float iconCenterProportion = (w > 0.0) ? (iconCenterPx / (float)w) : 0.5f;
-                e.RenderTransformOrigin({ iconCenterProportion, yOrigin });
-
-                if (std::abs(newStartX - oldX) > 0.5) changed = true;
-            } else {
-                double newCenterX = pt.X + (w / 2.0);
-                info.originalCenterX = newCenterX;
-
-                e.RenderTransformOrigin({ 0.5f, yOrigin });
-
-                if (std::abs(newCenterX - oldX) > 0.5) changed = true;
-            }
-
-            if (std::abs(w - oldW) > 0.5) changed = true;
+            if (std::abs(info.originalPos - oldPos) > 0.5) changed = true;
+            if (std::abs(info.elementLength - oldLength) > 0.5) changed = true;
         } catch (...) {
         }
     }
@@ -843,7 +879,7 @@ static bool RebaseIconGeometryFast(DockAnimationContext& ctx) {
     if (changed && ctx.icons.size() > 1) {
         std::sort(ctx.icons.begin(), ctx.icons.end(),
             [](TaskbarIconInfo const& a, TaskbarIconInfo const& b) {
-                return a.originalCenterX < b.originalCenterX;
+                return a.originalPos < b.originalPos;
             });
     }
 
@@ -944,28 +980,9 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                 element.RenderTransform(tg);
             }
 
-            float yOrigin = g_settings.disableVerticalBounce
-                ? 0.5f
-                : (g_settings.mirrorAnimation ? 0.0f : 1.0f);
-
-            auto transform = element.TransformToVisual(taskbarFrame);
-            auto point = transform.TransformPoint({0, 0});
-
             TaskbarIconInfo info;
             info.element = element;
-            info.elementWidth = element.ActualWidth();
-
-            if (g_settings.taskbarLabelsMode) {
-                float iconCenterPx = 24.0f;
-                float iconCenterProportion =
-                    (info.elementWidth > 0) ? (iconCenterPx / (float)info.elementWidth) : 0.5f;
-
-                element.RenderTransformOrigin({ iconCenterProportion, yOrigin });
-                info.originalCenterX = point.X;
-            } else {
-                element.RenderTransformOrigin({ 0.5f, yOrigin });
-                info.originalCenterX = point.X + (info.elementWidth / 2.0);
-            }
+            UpdateIconGeometry(ctx, info, element, taskbarFrame);
 
             void* key = winrt::get_abi(element);
 
@@ -980,7 +997,8 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
                     waveScale.ScaleY(info.state.waveScale);
                 }
                 if (waveTranslate) {
-                    waveTranslate.X(info.state.waveTranslateX);
+                    waveTranslate.X(ctx.vertical ? 0.0 : info.state.waveOffset);
+                    waveTranslate.Y(ctx.vertical ? info.state.waveOffset : 0.0);
                 }
             }
 
@@ -1131,7 +1149,7 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
         std::sort(newIcons.begin(), newIcons.end(),
             [](TaskbarIconInfo const& a, TaskbarIconInfo const& b) {
-                return a.originalCenterX < b.originalCenterX;
+                return a.originalPos < b.originalPos;
             });
 
         ctx.icons = std::move(newIcons);
