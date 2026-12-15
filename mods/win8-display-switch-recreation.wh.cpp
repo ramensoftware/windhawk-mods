@@ -60,6 +60,8 @@ setting or the mod restores the real behavior.
 - **Compatibility:** Windows 10 only. Confirmed to work by the mod author on **Windows 10 21H2**, and reported to work on Windows 10
   1507 (build 10240). On Windows 11 the setting is ignored (it stays inactive) because it is not expected to work there. An Explorer
   restart may be needed for the change to take effect.
+- The registry hooks (`NtQueryValueKey`, `RegGetValueW`) and the Win+P keyboard hook are installed only while the spoof is active, so
+  nothing is hooked for users who leave the setting off. Changing the setting reloads the mod.
 - No file is downloaded and no legacy component is executed by this mod.
 
 ## Win+P input path
@@ -647,6 +649,10 @@ static LONG NTAPI QueryValue_Hook(HANDLE key, UStr* vn, int cls, PVOID info, ULO
     return st;
 }
 } // namespace regspoof
+
+// Decided once in Wh_ModInit. The hooks exist only while the spoof is active; changing the
+// setting makes Wh_ModSettingsChanged request a reload so they are installed or skipped.
+static bool g_spoofAtInit = false;
 
 static bool InstallRegistrySpoof() {
     HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
@@ -2747,7 +2753,7 @@ static void SetOutsideClickHook(bool on) {
 // actual lifetime gate.
 static void SetKeyboardHook(bool on) {
     (void)on;
-    const bool wanted = g_useWinP;
+    const bool wanted = g_useWinP && !regspoof::g_on.load(std::memory_order_relaxed);
     if (g_keyboardHookWanted == wanted) return;
     const DWORD tid = g_keyboardTid;
     if (!tid) return;
@@ -3357,7 +3363,7 @@ static DWORD WINAPI KeyboardHookThread(LPVOID) {
                (unsigned)GetLastError());
 
     ScopedHook kbHook;
-    if (g_useWinP) {
+    if (g_useWinP && !regspoof::g_on.load(std::memory_order_relaxed)) {
         HHOOK kh = SetWindowsHookExW(
             WH_KEYBOARD_LL, ExplorerWinPKeyboardProc, (HINSTANCE)&__ImageBase, 0);
         if (!kh) {
@@ -3612,10 +3618,17 @@ static void StopInfrastructure() {
     InterlockedExchange(&g_keyboardStarted, 0);
 }
 
-void Wh_ModSettingsChanged() {
+BOOL Wh_ModSettingsChanged(BOOL* bReload) {
     RunGuarded(L"applying settings", [] { LoadSettings(); RefreshState(); });
+    if (regspoof::g_on.load() != g_spoofAtInit) {
+        // Reload so that Wh_ModInit installs or skips the registry hooks and the
+        // Win+P keyboard hook.
+        *bReload = TRUE;
+        return TRUE;
+    }
     SetKeyboardHook(g_useWinP);
     InvalidatePanel();
+    return TRUE;
 }
 
 BOOL Wh_ModInit() {
@@ -3630,6 +3643,7 @@ BOOL Wh_ModInit() {
         g_freq = f.QuadPart ? f.QuadPart : 1;
 
         LoadSettings();
+        g_spoofAtInit = regspoof::g_on.load();
 
         g_uiReady.reset(CreateEventW(NULL, TRUE, FALSE, NULL));
         g_keyboardReady.reset(CreateEventW(NULL, TRUE, FALSE, NULL));
@@ -3666,7 +3680,7 @@ BOOL Wh_ModInit() {
         }
         SetKeyboardHook(g_useWinP);
 
-        InstallRegistrySpoof();
+        if (g_spoofAtInit) InstallRegistrySpoof();
 
         Wh_Log(L"[Init] initialized in the main Explorer shell process");
         return TRUE;
