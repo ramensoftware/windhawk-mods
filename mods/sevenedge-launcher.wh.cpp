@@ -5189,6 +5189,7 @@ BOOL Wh_ModInit() {
 
     // twinui.pcshell.dll
     if (HMODULE twinui = LoadLibraryExW(L"twinui.pcshell.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+        // twinui.pcshell.dll
         WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
             {
                 { LR"(public: virtual long __cdecl XamlLauncher::ShowStartView(enum IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERSHOWFLAGS))" },
