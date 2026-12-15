@@ -632,7 +632,8 @@ HMODULE LocateTaskbarViewModule() {
 }
 
 bool InstallViewDllPatches(HMODULE module) {
-    WindhawkUtils::SYMBOL_HOOK viewDllHooks[] = {
+    // Taskbar.View.dll
+    WindhawkUtils::SYMBOL_HOOK viewHooks[] = {
         {
             {
                 LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Windows::UI::Xaml::Controls::IControlOverrides>::OnPointerMoved(void *))"
@@ -648,7 +649,7 @@ bool InstallViewDllPatches(HMODULE module) {
             PointerExited_Thunk,
         },
     };
-    if (!HookSymbols(module, viewDllHooks, ARRAYSIZE(viewDllHooks))) {
+    if (!HookSymbols(module, viewHooks, ARRAYSIZE(viewHooks))) {
         Wh_Log(L"DockAnim: HookSymbols failed.");
         return false;
     }
