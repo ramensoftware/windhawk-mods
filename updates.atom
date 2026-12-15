@@ -2,12 +2,63 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-14T23:02:50.000Z</updated>
+    <updated>2026-12-15T07:03:56.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.2.0]]></title>
+        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#9153ebcdf0f908b2167cb921e91732288641bba1</id>
+        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
+        <updated>2026-12-15T07:03:56.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Support Helium. The symbol cache covers its releases too.</li>
+<li>Show the backdrop behind vertical tabs. When the collapsed strip expands over the page, it becomes translucent over a blurred view of the page.</li>
+<li>Keep the hover highlight on inactive tabs in Helium.</li>
+<li>Installed web apps keep their own title bar by default, so their title text stays readable. The new &quot;Installed web apps&quot; setting shows the effect in them too.</li>
+<li>The symbol cache also covers builds in a partial rollout and builds that stopped rolling out in the last 7 days.</li>
+</ul>
+]]></content>
+        <author>
+            <name>shiinamachi</name>
+            <uri>https://github.com/kentakang</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar AI Usage 1.0.3]]></title>
+        <id>https://windhawk.net/mods/taskbar-ai-usage#e08c9769e04e12187c90c3dfd84bd2eb9348cab4</id>
+        <link href="https://windhawk.net/mods/taskbar-ai-usage"/>
+        <updated>2026-12-15T07:03:51.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Antigravity: newer Antigravity versions keep the local server's token off its command line, so the quota showed as unavailable. The mod now reads the token from the discovery file the server writes, and only from a file that names the same process (approach from Taskbar AI Quota Bars 2.28.0 by Cleroth).</li>
+<li>Antigravity: a quota bucket that reports a reset time but no remaining fraction now counts as used up instead of disappearing from the flyout.</li>
+<li>Antigravity sign-in: the account request uses the platform value Google now requires, so the quota includes Gemini again and the plan name shows. A refused subscription no longer asks to sign in again.</li>
+<li>Antigravity: new per-account option &quot;Use the Antigravity CLI when the app isn't running&quot; (off by default) reads the quota with <code>agy usage</code> when only the CLI is in use.</li>
+<li>Taskbar at the top, left or right: the flyout opens away from the taskbar, and on a left or right taskbar the tiles stack vertically. Moving the taskbar rebuilds the tiles.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Sof2245</name>
+            <uri>https://github.com/Sof2245</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Live HUD 1.2.5]]></title>
+        <id>https://windhawk.net/mods/taskbar-live-hud-radar#9e6f33da86bc812987e903bb06a5a7d68ca81d9a</id>
+        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
+        <updated>2026-12-15T07:03:46.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added a &quot;Network Speed Units&quot; setting to switch between Mbps/Kbps (bits) and MB/s/KB/s (bytes).</li>
+<li>CPU/GPU temperatures can now be read from LibreHardwareMonitor's local web server (<code>/metrics</code>), restoring support for LHM 0.9.5+ where WMI output was removed. The fallback is opt-in and off by default; it can be enabled with the &quot;Read Temperatures from LibreHardwareMonitor Web Server (Opt-in)&quot; setting. Only <code>127.0.0.1</code> is contacted, and the port is configurable (default 8085).</li>
+</ul>
+]]></content>
+        <author>
+            <name>Lemon</name>
+            <uri>https://github.com/its-lemon</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.3]]></title>
         <id>https://windhawk.net/mods/taskbar-thumbnail-stats#dad80fc20f908eaf3ae5bd1aee2cc150c1467352</id>
@@ -498,62 +549,6 @@ redirecting the tab to a different folder.</li>
         <author>
             <name>HeyOkay</name>
             <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Magic Pointer 1.0.6]]></title>
-        <id>https://windhawk.net/mods/magic-pointer#1a8361d1e61301c79853e0388137e063e767727f</id>
-        <link href="https://windhawk.net/mods/magic-pointer"/>
-        <updated>2026-12-13T22:00:48.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Stopped middle-click autoscroll when the pointer appears.</li>
-<li>Made text smoother and evenly spaced.</li>
-<li>Carried typed text over to Google Lens.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Rono</name>
-            <uri>https://github.com/rono-zeroseven</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[System Tray BreakTimer 0.2.3]]></title>
-        <id>https://windhawk.net/mods/system-tray-breaktimer#56cedc6ea3a869b06fc9ee8c52685b702d5aa02f</id>
-        <link href="https://windhawk.net/mods/system-tray-breaktimer"/>
-        <updated>2026-12-13T21:04:34.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added <strong>Start work intervals on the next whole minute</strong>, disabled by default. With this option off, a fresh work interval starts immediately. With it on, the tray shows <strong>S</strong> until the next whole minute, then starts the full interval.</li>
-<li>Applied the selected start mode consistently to Unpause, Reset, Skip Break, closing the break window, completing a break, and returning from an automatic pause.</li>
-<li>Added support for changing the start mode while the mod is running. Changing it during work or Standby starts a fresh interval in the new mode. During a break, the new mode applies afterward. A paused timer stays paused.</li>
-<li>Changing <strong>Break every</strong> during Standby immediately updates the upcoming work interval and its tooltip, while keeping the same whole-minute start time. An already running work interval keeps its current deadline.</li>
-<li>Changed the default for <strong>Monitor idle time</strong> to off. Existing installations retain their saved settings.</li>
-<li>Added <strong>Idle time (minutes)</strong>, with a default of 5 minutes. This controls how long the keyboard and mouse can remain inactive before the timer pauses. It must be at least 1 minute and shorter than the <strong>Break every</strong> interval. If the value is too high, the mod uses one minute less than the work interval. This setting is ignored when idle monitoring is off.</li>
-<li>Improved idle detection. Idle checks run independently of whole-minute alignment and tray countdown updates. Successful readings schedule the next check for when the idle limit can be reached, reducing unnecessary checks. Failed readings retry after one second, and an idle pause checks every second for your return.</li>
-<li>Rewrote the description and help text in clearer language, including an explanation of every setting. Updated the preview image to show that Standby is optional, and added a recommendation linking to the <strong>Always show all taskbar tray icons</strong> mod.</li>
-<li>Updated the author name and GitHub profile link to <strong>hyobd</strong>. This is still the same GitHub account.</li>
-</ul>
-]]></content>
-        <author>
-            <name>hyobd</name>
-            <uri>https://github.com/hyobd</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome clear on exit with keep sites 0.5]]></title>
-        <id>https://windhawk.net/mods/chrome-clear-on-exit-keep-sites#ec338bb4e672848370012dff435dd501bf295e1c</id>
-        <link href="https://windhawk.net/mods/chrome-clear-on-exit-keep-sites"/>
-        <updated>2026-12-13T21:04:29.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Updated the author name and GitHub profile link to hyobd; this remains the same GitHub account.</li>
-<li>Rewrote the description in plain language, including explanations of both settings and examples of how the keep-sites list works.</li>
-<li>Added a screenshot of Chrome's policy page and a settings infographic with an example.</li>
-<li>Clarified that checking the policy page during setup is optional.</li>
-<li>Clarified in the description and Settings help that one invalid keep-list entry disables all cleanup rules until corrected.</li>
-</ul>
-]]></content>
-        <author>
-            <name>hyobd</name>
-            <uri>https://github.com/hyobd</uri>
         </author>
     </entry>
 </feed>

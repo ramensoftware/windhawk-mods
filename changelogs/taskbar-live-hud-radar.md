@@ -1,3 +1,8 @@
+## 1.2.5 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9e6f33da86bc812987e903bb06a5a7d68ca81d9a/mods/taskbar-live-hud-radar.wh.cpp))
+
+* Added a "Network Speed Units" setting to switch between Mbps/Kbps (bits) and MB/s/KB/s (bytes).
+* CPU/GPU temperatures can now be read from LibreHardwareMonitor's local web server (`/metrics`), restoring support for LHM 0.9.5+ where WMI output was removed. The fallback is opt-in and off by default; it can be enabled with the "Read Temperatures from LibreHardwareMonitor Web Server (Opt-in)" setting. Only `127.0.0.1` is contacted, and the port is configurable (default 8085).
+
 ## 1.2.4 ([Dec 11, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8c205d4ca4eacb1104ef1c02d1954d16125e2570/mods/taskbar-live-hud-radar.wh.cpp))
 
 * Fixed the widget being pushed off-screen when a third-party taskbar widget (e.g. a media player) moves or hides the notification area: the HUD is now clamped to the taskbar's monitor.

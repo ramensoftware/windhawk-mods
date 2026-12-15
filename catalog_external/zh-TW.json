@@ -145,14 +145,14 @@
     },
     "always-on-top-for-windows": {
       "details": {
-        "defaultSorting": 18,
+        "defaultSorting": 36,
         "published": 1797161155820,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797161155820,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "author": "Tejash",
@@ -417,14 +417,14 @@
     },
     "claude-code-usage": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1796814528598,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796814528598,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "rs4t",
@@ -609,14 +609,14 @@
     },
     "desktop-control-panel": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1797113520387,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797113520387,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "Seryoi",
@@ -637,14 +637,14 @@
     },
     "desktop-icon-accent-tint": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 20,
         "published": 1796900175407,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "emocry",
@@ -693,14 +693,14 @@
     },
     "desktop-shortcut-cleaner": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 10,
         "published": 1795414058697,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797243055422,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -757,14 +757,14 @@
     },
     "desktop-weather-overlay": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1795025098004,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 8,
+        "ratingBreakdown": [0, 0, 0, 1, 0],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795025098004,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "hiol09",
@@ -845,14 +845,14 @@
     },
     "drag-window-across-desktops": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797185286378,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797185286378,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Satyamkush901",
@@ -870,38 +870,6 @@
       "source": {
         "sha256": "c82f7a13386ad5b524f22de7da4534ce6bea5e5e757d785931950232b4c29b14",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/377422560e8caf15307cd14891f2d27d58e75417/mods/drag-window-across-desktops.wh.cpp"
-      }
-    },
-    "dwm-center-titlebar-text": {
-      "details": {
-        "defaultSorting": 54,
-        "published": 1796202726426,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796202726426,
-        "users": 6
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "SamZong233",
-        "compilerOptions": "-ldwrite",
-        "description": "Centers the window title text in DWM-drawn title bars, like WinCenterTitle / Windows 8",
-        "github": "https://github.com/SamZong233",
-        "homepage": "https://github.com/SamZong233/windhawk-dwm-center-titlebar-text",
-        "include": [
-          "dwm.exe"
-        ],
-        "name": "Center Titlebar Text (DWM)",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8224",
-      "source": {
-        "sha256": "b365e922262df9cf9e385946fe267669d38c53b468ef7730bab29dd503ec7d4f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a3be034bc75f915b2a5b74453c5dff81bb62a50b/mods/dwm-center-titlebar-text.wh.cpp"
       }
     },
     "dynamic-island-persian": {
@@ -1123,14 +1091,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 54,
+        "defaultSorting": 63,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 6
+        "users": 7
       },
       "metadata": {
         "architecture": [
@@ -1259,14 +1227,14 @@
     },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 90,
+        "defaultSorting": 100,
         "published": 1796087729009,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 9
+        "users": 10
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -1318,14 +1286,14 @@
     },
     "hide-tray-app-icons": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797066482122,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797066482122,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1511,16 +1479,47 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d01239101bef496561923829960ff23d0064951f/mods/logonui-user-list-tab.wh.cpp"
       }
     },
+    "mac-volume-brightness-pill": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797318581167,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797318581167,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "aloodevs28",
+        "compilerOptions": "-lgdiplus -ldwmapi -lole32 -luuid -lgdi32 -luser32 -lshcore",
+        "description": "Interactive macOS-style glass pill for Volume and Brightness at the top of the screen that live-tracks visible top island pills, ignores hidden/click-through pill areas, and suppresses stock Windows sliders.",
+        "github": "https://github.com/aloodevs28",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "Mac Volume & Brightness Pill",
+        "version": "2.7.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8701",
+      "source": {
+        "sha256": "e33b82dd7e0a06f6bdd0cc41115d17c4ceb78c0f411042b7693ee9ce2be4b087",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/54fab430049d3863691d23134740c8c429304c0a/mods/mac-volume-brightness-pill.wh.cpp"
+      }
+    },
     "macos-tahoe-dock": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 27,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "Badalemo",
@@ -1725,8 +1724,8 @@
         "defaultSorting": 110,
         "published": 1796418421629,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
+        "ratingBreakdown": [0, 0, 0, 0, 2],
+        "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796418421629,
         "users": 11
@@ -1901,6 +1900,40 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b6d2087ab5010faa38bfac7b5c4a540939313b50/mods/notch-dock.wh.cpp"
       }
     },
+    "notify-enhanced": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797318581167,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797318581167,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "neel0012-r",
+        "compilerOptions": "-ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -luser32 -lgdi32 -lwindowscodecs -luuid",
+        "description": "A Dynamic Island-style notification notch for Windows 11, with fluid animations, glass themes and custom sounds.",
+        "github": "https://github.com/neel0012-r",
+        "homepage": "https://github.com/neel0012-r/NotifyEnhanced",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Notify Enhanced",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8710",
+      "source": {
+        "sha256": "9eb125c8f03d880548483e307922485bf8863be859c77de73b743470600e72a2",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b263f4a120a5f92dbcccc113ac279fc571148761/mods/notify-enhanced.wh.cpp"
+      }
+    },
     "og-fonts-cpl": {
       "details": {
         "defaultSorting": 20,
@@ -1929,6 +1962,37 @@
       "source": {
         "sha256": "1f48bb97c8ae7bcba6d9cbab62d40d0c026b2bbb0b189661a4864b0785b1b4cd",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62065c2743f6d7defecaba7012e15c4114526112/mods/og-fonts-cpl.wh.cpp"
+      }
+    },
+    "paprika-webview-extensions": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797318581167,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797318581167,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "sjain882",
+        "compilerOptions": "-lole32 -lshell32 -lcomctl32",
+        "description": "Loads unpacked, .zip, and .crx browser extensions into Paprika Recipe Manager 4's embedded WebView2 browser using the official AddBrowserExtensionAsync API.",
+        "github": "https://github.com/sjain882",
+        "include": [
+          "Paprika.exe"
+        ],
+        "name": "Paprika 4 Browser Extensions",
+        "version": "1.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8636",
+      "source": {
+        "sha256": "93b929a3e8850c4a1b72ac029bf2bfbfc5021dd8fe72844e7f996a9e2ff8e351",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/701df4e657f8bd1a3ab33f22a1d41a7bbd468b09/mods/paprika-webview-extensions.wh.cpp"
       }
     },
     "pause-on-audio": {
@@ -2052,14 +2116,14 @@
     },
     "radio-taskbar": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797243055422,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797289666646,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Inotox",
@@ -2144,14 +2208,14 @@
     },
     "ryjs-launchpad": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1796449602806,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -2238,14 +2302,14 @@
     },
     "snipping-tool-recording-fps": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797243055422,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797243055422,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2533,14 +2597,14 @@
     },
     "taskbar-iphone-duo-status": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 10,
         "published": 1796746035543,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796746035543,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -2782,14 +2846,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 40,
+        "defaultSorting": 30,
         "published": 1795986232245,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -2992,14 +3056,14 @@
     },
     "tray-icon-toggle": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1797250061945,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797250061945,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -3148,14 +3212,14 @@
     },
     "wallpaper-manager": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1796449602806,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -3364,14 +3428,14 @@
     },
     "windowstack": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 27,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "rockinggreninja-bot",
@@ -3419,6 +3483,34 @@
       "source": {
         "sha256": "97068b192083335881660be540610707a6c886348e57973f4f1255a5ad875d45",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0377dcba662164a6b3f65cdf4ff7d9e777377eb4/mods/winmac-dock-task-view-bridge.wh.cpp"
+      }
+    },
+    "winnotch-11": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797318581167,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797318581167,
+        "users": 0
+      },
+      "metadata": {
+        "author": "takhlong201-code",
+        "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lole32 -loleaut32 -lruntimeobject -lmf -lmfplat -lmfreadwrite -lmfuuid -ldwmapi -lshell32 -lversion -lwinhttp -lshcore -luuid",
+        "description": "A MacBook-style notch for Windows 11 with a media player, calendar, camera mirror, volume mixer, live HUDs and snap layouts",
+        "github": "https://github.com/takhlong201-code",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "WinNotch 11",
+        "version": "2.17"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8747",
+      "source": {
+        "sha256": "5b3b883ee574a56cdee611207b6eb1dcf8263ba759741aab0b347ff6335db0e5",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f1b10f7eca4ae5cc21dfb12ba776f692e5ecf242/mods/winnotch-11.wh.cpp"
       }
     }
   }

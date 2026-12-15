@@ -1,3 +1,11 @@
+## 1.2.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/9153ebcdf0f908b2167cb921e91732288641bba1/mods/chrome-acrylic-titlebar.wh.cpp))
+
+* Support Helium. The symbol cache covers its releases too.
+* Show the backdrop behind vertical tabs. When the collapsed strip expands over the page, it becomes translucent over a blurred view of the page.
+* Keep the hover highlight on inactive tabs in Helium.
+* Installed web apps keep their own title bar by default, so their title text stays readable. The new "Installed web apps" setting shows the effect in them too.
+* The symbol cache also covers builds in a partial rollout and builds that stopped rolling out in the last 7 days.
+
 ## 1.1.0 ([Dec 4, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0bf55da7fc46e7f20083419f0cb4e763e2768216/mods/chrome-acrylic-titlebar.wh.cpp))
 
 * Get the locations of the parts of Chrome the mod changes from a small author-hosted symbol cache on GitHub (a few KB per Chrome build) instead of downloading Chrome's debug symbols (about 1.1 GB to download, 6 GB on disk). The effect now applies on the first Chrome start.
