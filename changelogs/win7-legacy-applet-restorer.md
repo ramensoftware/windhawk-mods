@@ -1,3 +1,9 @@
+## 3.3.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/99bc6e0736556e85d0c9a9815b679474c1c75f2c/mods/win7-legacy-applet-restorer.wh.cpp))
+
+- Restored the Bluetooth applet from Windows Vista/7
+- Improved the translations of the tooltips
+- Enabled the in-place Personalization navigation setting by default
+
 ## 3.2.0 ([Sep 20, 2026](https://github.com/ramensoftware/windhawk-mods/blob/1f9d3157e8c45e84587aae688b4e6a2d8eeae6ac/mods/win7-legacy-applet-restorer.wh.cpp))
 
 - Restored the "Offline Files" applet (cscui.dll)

@@ -1692,7 +1692,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 2, 9],
         "ratingUsers": 11,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 32,
         "updated": 1796817650000,
         "users": 320
@@ -12531,7 +12531,7 @@
         "rating": 10,
         "ratingBreakdown": [17, 24, 24, 120, 1495],
         "ratingUsers": 1680,
-        "reviews": 7,
+        "reviews": 8,
         "trendingSorting": 14.658001156482493,
         "updated": 1797091466000,
         "users": 39961
@@ -26091,7 +26091,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": -0.48110214677387897,
-        "updated": 1787923032000,
+        "updated": 1797339739000,
         "users": 574
       },
       "metadata": {
@@ -26099,15 +26099,15 @@
           "x86-64"
         ],
         "author": "babamohammed",
-        "compilerOptions": "-lgdi32 -luser32 -lshell32 -lwscapi -ldwmapi -lole32 -ladvapi32 -lshlwapi -lpropsys",
-        "description": "This mod recreates the Windows 7/8.1 Action Center tray/flyout and restores the classic Security and Maintenance CPL links",
+        "compilerOptions": "-lgdi32 -luser32 -lshell32 -lwscapi -ldwmapi -lole32 -ladvapi32 -lshlwapi -lpropsys -lwinhttp -lbcrypt -lcrypt32 -lcomctl32",
+        "description": "This mod restores the classic Action Center flag and flyout and includes a custom Windows 7/8.1 recreation",
         "github": "https://github.com/babamohammed2022",
         "include": [
           "explorer.exe",
           "control.exe"
         ],
-        "name": "Windows 7/8.1 Action Center Recreation",
-        "version": "2.2.0"
+        "name": "Windows 7/8.1 Action Center Restorer",
+        "version": "3.0.0"
       }
     },
     "win7-alttab-loader": {
@@ -26575,7 +26575,7 @@
         "ratingUsers": 14,
         "reviews": 0,
         "trendingSorting": 0.7017318688110452,
-        "updated": 1789924580000,
+        "updated": 1797339734000,
         "users": 937
       },
       "metadata": {
@@ -26583,15 +26583,15 @@
           "x86-64"
         ],
         "author": "babamohammed",
-        "compilerOptions": "-lcomctl32 -lshlwapi -lole32 -lpsapi",
-        "description": "This mod restores a series of classic Control Panel applets on Windows 10 and Windows 11 including optional additions",
+        "compilerOptions": "-lcomctl32 -lshlwapi -lole32 -loleaut32 -luuid -lpsapi",
+        "description": "This mod restores a series of classic Control Panel applets from Windows Vista/7/8.1 on Windows 10 and Windows 11 including optional additions",
         "github": "https://github.com/babamohammed2022",
         "include": [
           "explorer.exe",
           "control.exe"
         ],
-        "name": "Windows Vista/7 Legacy Applet Restorer",
-        "version": "3.2.0"
+        "name": "Windows Vista/7/8.1 Legacy Applet Restorer",
+        "version": "3.3.0"
       }
     },
     "win7-login-fade": {
@@ -26912,7 +26912,7 @@
         "rating": 9,
         "ratingBreakdown": [2, 1, 2, 1, 21],
         "ratingUsers": 27,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 1.873800580634057,
         "updated": 1796979886000,
         "users": 1159
@@ -28031,6 +28031,31 @@
         "license": "MIT",
         "name": "Windows Animations",
         "version": "1.3.7"
+      }
+    },
+    "windows-anytime-upgrade-restorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797339728000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797339728000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "RandomGuy5747",
+        "compilerOptions": "-lwinhttp -lbcrypt -ladvapi32 -lshell32 -luser32",
+        "description": "Restores the decorational Windows Anytime Upgrade Application. You can launch it from the Control Panel",
+        "github": "https://github.com/RandomGuy5747",
+        "include": [
+          "windhawk.exe",
+          "WindowsAnytimeUpgradeui.exe"
+        ],
+        "name": "Windows Anytime Upgrade Restorer",
+        "version": "1.0"
       }
     },
     "windows-border-switch": {

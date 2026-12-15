@@ -2759,6 +2759,40 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a9d4224d78aa87614ea85fa9230408efd52bc7ba/mods/taskbar-system-monitor.wh.cpp"
       }
     },
+    "taskbar-tray-icons-monitor": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797340014181,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797340014181,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DanRotaru",
+        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -lshlwapi -lole32 -loleaut32 -lruntimeobject",
+        "description": "Shows the tray icons of the apps you choose on the taskbars of all your monitors, optionally with their tooltip as text",
+        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
+        "github": "https://github.com/DanRotaru",
+        "homepage": "https://dan13.me/",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Taskbar Tray Icons Monitor",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8752",
+      "source": {
+        "sha256": "61ea1da2b5c0b706920e6ad429ac4d60f9b90f4a0e02469dd26bda85da3fbaf1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c4c422b577c7a1334946a4b5760b0759cd840648/mods/taskbar-tray-icons-monitor.wh.cpp"
+      }
+    },
     "taskbar-tray-side": {
       "details": {
         "defaultSorting": 20,
@@ -3281,35 +3315,6 @@
       "source": {
         "sha256": "012569f93597643a5f639085f478b85fc0406b1863fa32aa2b8833ff857b3b2a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c2226cdb15a3684219163cfcf0dbeeb4c02ab62a/mods/windows-11-lock-screen-styler.wh.cpp"
-      }
-    },
-    "windows-anytime-upgrade-restorer": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1795964762295,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1796336089337,
-        "users": 1
-      },
-      "metadata": {
-        "author": "RandomGuy5747",
-        "compilerOptions": "-lwinhttp -lbcrypt -ladvapi32 -lshell32 -luser32",
-        "description": "Restores the decorational Windows Anytime Upgrade Application. You can launch it from the Control Panel",
-        "github": "https://github.com/RandomGuy5747",
-        "include": [
-          "windhawk.exe",
-          "WindowsAnytimeUpgradeui.exe"
-        ],
-        "name": "Windows Anytime Upgrade Restorer",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8113",
-      "source": {
-        "sha256": "830fc48d8e96b92cb1b6a560c0bdba407db32375595952c90981b050acf82d8f",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4e9458f98c7cb86ddcf47d9bd504e32aad0215b7/mods/windows-anytime-upgrade-restorer.wh.cpp"
       }
     },
     "windows-dynamic-islands": {

@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-15T08:00:43.000Z</updated>
+    <updated>2026-12-15T13:02:08.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows Anytime Upgrade Restorer 1.0]]></title>
+        <id>https://windhawk.net/mods/windows-anytime-upgrade-restorer#8f2651af5f25b116bdf814d154567b289c2a5e32</id>
+        <link href="https://windhawk.net/mods/windows-anytime-upgrade-restorer"/>
+        <updated>2026-12-15T13:02:08.000Z</updated>
+        <content type="html"><![CDATA[<h1>Windows Anytime Upgrade Control Panel Restorer</h1>
+<p>Restores the decorational Windows Anytime Upgrade Application. You can launch it from &quot;Control Panel\System and Security&quot;.
+This mod downloads WindowsAnytimeUpgradeui.exe and dui70.dll from the Microsoft Symbol Server (msdl.microsoft.com) and uses these files for the application. Downloads happen on the first tool-process start after enabling the mod, and again whenever a cached file is missing or fails validation. The files are stored in Windhawk mod storage and are checked against pinned SHA-256 hashes before use.</p>
+<p>Supported languages are English, Italian, Spanish, French, Portuguese, and German. The language is selected automatically based on the current Windows display language.</p>
+<p>Not-supported languages will use English.</p>
+<h2>WARNING</h2>
+<p>This application should only show &quot;Windows Anytime Upgrade is not in this edition of Windows&quot;. But if it doesn't, and it shows upgrade options, then keep in mind that this application CANNOT upgrade Windows editions. It is only for decoration.</p>
+<p><img src="https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview1.PNG" alt="preview1"></p>
+]]></content>
+        <author>
+            <name>RandomGuy5747</name>
+            <uri>https://github.com/RandomGuy5747</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Snipping Tool Recording Frame Rate 0.2.0]]></title>
         <id>https://windhawk.net/mods/snipping-tool-recording-fps#d1857c046f948420cfdffa07dabeb6a246e5baf4</id>
@@ -1279,33 +1298,6 @@ it, and if that changes the window size mid-drag the mod cancels its overlay.</p
         <author>
             <name>Haddy18</name>
             <uri>https://github.com/Haddy18</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Correct Improperly Maximized Windows 1.0]]></title>
-        <id>https://windhawk.net/mods/correct-improperly-maximized-windows#f81b5f0bfd94be08e41c278971d00ba5dd57cae9</id>
-        <link href="https://windhawk.net/mods/correct-improperly-maximized-windows"/>
-        <updated>2026-12-08T18:02:29.000Z</updated>
-        <content type="html"><![CDATA[<h1>Correct Improperly Maximized Windows</h1>
-<p>Listens to display resolution change events and detects and corrects any windows that have been improperly maximized.</p>
-<p>These windows usually manifest when some windows fail to restore their maximized
-size after a display change using an older API, usually older games and such.</p>
-<hr>
-<h3>Notes</h3>
-<ul>
-<li>This mod uses Windhawk in tool mode, it is the only way to catch display change events without interfering with Windhawk itself</li>
-<li>Will not correct windows created by elevated processes unless Windhawk is also elevated</li>
-<li>Only considers windows <strong>smaller</strong> than the desktop to be improperly maximized.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Only corrects windows on the primary monitor</li>
-<li>Caches resolution and desktop work area <strong>once</strong>, disable and re-enable the mod if changed externally</li>
-</ul>
-]]></content>
-        <author>
-            <name>grable</name>
-            <uri>https://github.com/grable0</uri>
         </author>
     </entry>
 </feed>

@@ -63,6 +63,15 @@
       "parentId": null,
       "timestamp": 1794506250,
       "votes": 1
+    },
+    {
+      "authorName": "adarshcsea",
+      "content": "So, the mod is great and I have been using it for some time.\n\nthere are a few things I want to say that can make this mod super useful -\n\nFirst of all, regarding Fasica- the pet present in the island. When I open another app like the firefox or Edge, the pet is still there. So, when I want to close tabs, it gets in the way.\n\nIs it possible to make a small change, where the pet is normally present all the time, but in maximized windows or when an app is opened, when I bring my pointer near a certain radius to it, it shrinks to the line that appears when hiding the island without Fasica.\n\nalso, note that the animation of hiding and appearing becomes unnatural and somewhat fast when I enable Fasica. Please look at it. \n\nIt will be quite helpful and productive if this feature is added.\n\nThank You...",
+      "id": 252,
+      "modVersion": "3.5.0",
+      "parentId": null,
+      "timestamp": 1797305327,
+      "votes": 0
     }
   ]
 }

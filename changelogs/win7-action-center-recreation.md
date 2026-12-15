@@ -1,3 +1,20 @@
+## 3.0.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ae2207e833d828c98942cd65f422f85a51b989e1/mods/win7-action-center-recreation.wh.cpp))
+
+- Added restoration of the original Windows 7/8.1 Action Center tray icon and flyout alongside the existing custom Windows 7/8.1 recreation
+- Changed the default implementation from the custom recreation to the original component. Updating users now enter the download-and-load path unless they explicitly select Custom Windows 7/8.1 recreation, which avoids downloading and running the legacy DLL
+- Added blue Windows 7 and white flag options for the original flyout header
+- Added a per-user, pinned SHA-256-verified DLL cache independent of language, generated resource hash and mod version directory. Verified cached bytes are reused for each language-specific resource directory
+- Added a process-architecture guard before original-mode hook installation. Non-AMD64 processes fall back to the custom recreation without downloading the legacy DLL
+- Removed the original mode's global low-level mouse hook and standard/recovery input-path setting. Retained non-waiting launch recovery for the exact legacy Action Center Control Panel command
+- Added process-filtered flyout visibility events delivered on the worker thread. Mouse-button sampling runs only while the flyout is visible, and idle shutdown uses a stop event instead of periodic stop checks
+- Added optional modern firewall and antivirus status reporting in the original component's tray tooltip
+- Added locally generated language resources for the original component using all 11 supported languages
+- Improved translations and consolidated equivalent text across the original component, recreation and Control Panel links while preserving context-specific wording
+- Updated tray toggle and dismissal handling, including support for visibility events from other threads in Explorer and direct visibility checks on foreground changes
+- Improved resource management, initialization, cleanup and error handling
+- Kept classic Control Panel links independent of the selected tray implementation and preserved existing recreation settings
+- Expanded the README with download and cache behavior, the changed default, the network-free recreation option, architecture fallback and compatibility limitations
+
 ## 2.2.0 ([Aug 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/802bccd599b938159d1bfa5cbcacac3b7ba50cc9/mods/win7-action-center-recreation.wh.cpp))
 
 - Improved the positioning of the flyout
