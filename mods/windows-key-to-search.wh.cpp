@@ -32,8 +32,8 @@ fullscreen apps. This relies on an internal Windows message and may break in
 future Windows versions; it can be turned off in the settings. It isn't used
 on Windows 10 or with a restored Windows 10 taskbar (e.g. ExplorerPatcher).
 
-Thanks to [Asteski](https://github.com/Asteski) for the method of opening
-Search used since version 1.2.
+Thanks to [Asteski](https://github.com/Asteski) for the idea of opening Search
+through the taskbar's Search command instead of simulating Win+S.
 
 ## Administrator windows
 
