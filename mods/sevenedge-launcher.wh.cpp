@@ -5190,14 +5190,14 @@ BOOL Wh_ModInit() {
     // twinui.pcshell.dll
     if (HMODULE twinui = LoadLibraryExW(L"twinui.pcshell.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
         // twinui.pcshell.dll
-        WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
+        WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
             {
                 { LR"(public: virtual long __cdecl XamlLauncher::ShowStartView(enum IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERSHOWFLAGS))" },
                 &ShowStartView_Original,
                 ShowStartView_Hook,
             },
         };
-        g_symbolRoute = WindhawkUtils::HookSymbols(twinui, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks));
+        g_symbolRoute = WindhawkUtils::HookSymbols(twinui, twinuiPcshellHooks, ARRAYSIZE(twinuiPcshellHooks));
     }
     SLog(L"init: v0.15.0, ShowStartView %s", g_symbolRoute ? L"hooked" : L"not found - falling back to the shell's messages");
 
