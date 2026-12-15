@@ -23,8 +23,8 @@ place of the taskbar search and the Run box.
 ## What opens it
 
 - The **Windows key**, **Ctrl+Esc** and the **Start button** open the panel.
-- **Win+S** and a click on the taskbar's search box or search icon open the
-  search bar.
+- **Win+S** opens the search bar. On the Windows 10 taskbar, so does a click
+  on its search box or search icon.
 - **Win+R** opens the same bar in place of the Run box.
 
 Each of the three can be turned off in the settings. Hold **Shift** while you
@@ -35,7 +35,7 @@ kept from showing.
 
 ## The panel
 
-- Just type. The list filters as you go, ignoring case and Polish accents,
+- Just type. The list filters as you go, ignoring case and accents,
   and names that start with what you typed come first.
 - **Enter** opens the selected app, the **arrows** move the selection, **Esc**
   clears the search and then closes.
@@ -61,7 +61,8 @@ A bar in the upper middle of the screen, with results underneath:
   show the desktop. Also `timer 10` (a kitchen timer, in minutes) and
   `kill chrome` (ends a program). The ones that can't be undone ask for Enter
   twice;
-- last, a web search for what you typed, which opens in your browser.
+- last, a web search for what you typed, which opens in your browser (Google,
+  unless you give another address in the settings).
 
 Opened as the Run box, whatever you type runs the way Run would run it: cmd,
 regedit, a folder, an address, a program with its switches.
@@ -77,15 +78,6 @@ for its table of average exchange rates. It asks for the table only while you
 type a sum of money in one of the table's currencies: the first time, then
 when the table is 12 hours old, and at most every 30 seconds while it can't
 be fetched. It's a plain GET request with nothing about you in it.
-
-## How it takes over Start
-
-Explorer shows Start through one function, `XamlLauncher::ShowStartView` in
-`twinui.pcshell.dll`, and the mod hooks it (Windhawk downloads the symbols of
-that file the first time). If that function can't be found, the mod falls
-back to the way Open-Shell has always done it on Windows 10: it takes the
-message the Windows key sends to the shell, and the clicks on the Start
-button. The log says which of the two is in use.
 
 ## How it differs from other mods
 
@@ -134,7 +126,7 @@ Made by [SEVENEDGE](https://sevenedge.pl), a software house in Krosno, Poland.
   $description: The Windows key, Ctrl+Esc and the Start button open the launcher.
 - takeSearch: true
   $name: Replace the taskbar search
-  $description: Win+S and a click on the taskbar's search box or search icon open the search bar.
+  $description: Win+S opens the search bar, and so does a click on the search box or search icon of the Windows 10 taskbar.
 - takeRun: true
   $name: Replace the Run box
   $description: Win+R opens the search bar instead of Windows' Run dialog. What is typed is run the way Run would run it - cmd, regedit, a folder, an address, a program with its switches.
@@ -150,6 +142,9 @@ Made by [SEVENEDGE](https://sevenedge.pl), a software house in Krosno, Poland.
 - calcMoney: false
   $name: Currencies in the search bar (uses the internet)
   $description: 100 eur, 250 usd to pln - at the average rate of the National Bank of Poland, fetched from api.nbp.pl the first time a sum of money is typed, and again after 12 hours.
+- webSearch: "https://www.google.com/search?q=%s"
+  $name: Web search address
+  $description: The last result in the search bar opens this address, with what was typed in place of %s.
 - tintColor: "1A1D27"
   $name: Glass tint (RRGGBB)
 - tintOpacity: 44
@@ -273,17 +268,22 @@ void LoadSettings() {
     g_cfg = c;
 }
 
-// Lower case, without the Polish accents, so "lacznosc" finds "Łączność".
+// Lower case and without accents, in any language: "lacznosc" finds
+// "Łączność", "cafe" finds "Café". Letters are taken apart into the letter
+// and its marks, and the marks dropped; ł does not come apart, so it is told.
 std::wstring Fold(const std::wstring& in) {
     std::wstring s = in;
     if (!s.empty())
         LCMapStringEx(LOCALE_NAME_USER_DEFAULT, LCMAP_LOWERCASE, in.c_str(), (int)in.size(),
                       s.data(), (int)s.size(), nullptr, nullptr, 0);
-    static const wchar_t from[] = L"\x0105\x0107\x0119\x0142\x0144\x00F3\x015B\x017A\x017C";
-    static const wchar_t to[]   = L"acelnoszz";
-    for (auto& ch : s)
-        for (int i = 0; from[i]; ++i)
-            if (ch == from[i]) { ch = to[i]; break; }
+    std::wstring apart(s.size() * 4 + 4, L'\0');
+    const int n = s.empty() ? 0 : FoldStringW(MAP_COMPOSITE, s.c_str(), (int)s.size(), apart.data(), (int)apart.size());
+    if (n > 0) {
+        s.clear();
+        for (int i = 0; i < n; ++i)
+            if (apart[i] < 0x300 || apart[i] > 0x36F) s.push_back(apart[i]);
+    }
+    for (auto& ch : s) if (ch == 0x142) ch = L'l';
     return s;
 }
 
@@ -1118,12 +1118,27 @@ struct Sum {
     void Skip() { while (*p == L' ' || *p == 0x00A0) ++p; }
     double Fail() { ok = false; return 0.0; }
 
+    static wchar_t LocaleChar(LCTYPE what, wchar_t fallback) {
+        WCHAR b[8] = {};
+        return GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, what, b, 8) > 0 && b[0] ? b[0] : fallback;
+    }
+    // The user's decimal sign (and a dot, always) begins the fraction; their
+    // separator between the thousands is passed over where three digits follow.
     double Number() {
         Skip();
-        if (!iswdigit(*p) && !((*p == L'.' || *p == L',') && iswdigit(p[1]))) return Fail();
+        const wchar_t dec = LocaleChar(LOCALE_SDECIMAL, L'.'), sep = LocaleChar(LOCALE_STHOUSAND, 0);
+        const auto isDec = [&](wchar_t c) { return c == L'.' || c == dec; };
+        if (!iswdigit(*p) && !(isDec(*p) && iswdigit(p[1]))) return Fail();
         double v = 0.0;
-        while (iswdigit(*p)) v = v * 10.0 + (*p++ - L'0');
-        if ((*p == L'.' || *p == L',') && iswdigit(p[1])) {
+        for (;;) {
+            while (iswdigit(*p)) v = v * 10.0 + (*p++ - L'0');
+            if (sep && !isDec(sep) && *p == sep && iswdigit(p[1]) && iswdigit(p[2]) && iswdigit(p[3]) && !iswdigit(p[4])) {
+                ++p;
+                continue;
+            }
+            break;
+        }
+        if (isDec(*p) && iswdigit(p[1])) {
             ++p;
             double f = 0.1;
             while (iswdigit(*p)) { v += (*p++ - L'0') * f; f *= 0.1; }
@@ -2461,7 +2476,14 @@ void Launch(int viewIndex) {
         return;
     }
     if (app.kind == 2) {
-        target = L"https://www.google.com/search?q=" + UrlEncode(g_query);
+        // The user's search engine, with %s where the words go.
+        WindhawkUtils::StringSetting url = WindhawkUtils::StringSetting::make(L"webSearch");
+        std::wstring pattern = url.get();
+        if (pattern.find(L"%s") == std::wstring::npos ||
+            (pattern.compare(0, 8, L"https://") != 0 && pattern.compare(0, 7, L"http://") != 0))
+            pattern = L"https://www.google.com/search?q=%s";
+        pattern.replace(pattern.find(L"%s"), 2, UrlEncode(g_query));
+        target = pattern;
     } else if (app.kind == 3 || app.kind == 6) {
         // as found when it was typed; a file is opened by whatever opens its kind
     } else {
@@ -2841,6 +2863,12 @@ LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_shown) Hide();
         return 0;
 
+    case WM_TIMER:
+        // Here as well as in the loop: while something moves, the loop hands timers on to this.
+        if (wp == 4) TimerDone(wnd);
+        else if (wp == 5) TimerIconGone(wnd);
+        return 0;
+
     case WM_CLOSE:
         KillTimer(wnd, 4);              // a timer running, or its notification still up: gone with the window
         TimerIconGone(wnd);
@@ -3132,8 +3160,6 @@ DWORD WINAPI UiThread(void*) {
                     if (g_trayHook) KillTimer(wnd, 1);
                     continue;
                 }
-                if (msg.message == WM_TIMER && msg.hwnd == wnd && msg.wParam == 4) { TimerDone(wnd); continue; }
-                if (msg.message == WM_TIMER && msg.hwnd == wnd && msg.wParam == 5) { TimerIconGone(wnd); continue; }
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
@@ -3187,7 +3213,6 @@ BOOL Wh_ModInit() {
     g_pl = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH;
     LoadSettings();
 
-    // twinui.pcshell.dll
     if (HMODULE twinui = LoadLibraryExW(L"twinui.pcshell.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
         // twinui.pcshell.dll
         WindhawkUtils::SYMBOL_HOOK twinuiPcshellHooks[] = {
