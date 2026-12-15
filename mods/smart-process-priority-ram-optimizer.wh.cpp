@@ -49,7 +49,7 @@ Dynamically manages process priorities and memory allocation to keep foreground 
 
 ### 6. Dynamic Performance Power Scheme
 - Automatically engages High Performance, Ultimate Performance, or a custom power plan GUID during demanding workloads on AC power.
-- Note: Switches the system-wide power plan (or Windows power mode overlay) for all users. The original setting is restored upon returning to desktop or when the mod is disabled. If the PC crashes, loses power, or if a user signs out while a performance plan or the *Best Performance* power overlay is active, it can stay active until the mod restarts on AC power (or permanently if the mod is removed while engaged).
+- Note: Switches the system-wide power plan (or Windows power mode overlay) for all users. The original setting is restored upon returning to desktop or when the mod is disabled while on AC power. If the mod is disabled while on battery, or if the PC crashes, loses power, or a user signs out while a performance plan or the *Best Performance* power overlay is active, it can stay active as the plugged-in mode until the mod is re-enabled or restarts on AC power (or permanently if it is not re-enabled or is removed while engaged).
 - On Modern Standby (S0ix) laptops or Windows editions where the classic *High Performance* or *Ultimate Performance* scheme is absent, the mod automatically falls back to the native Windows 10/11 *Best Performance* power overlay (`PowerSetActiveOverlayScheme`) without requiring administrator privileges, and restores the previous overlay when returning to idle on AC power.
 - To optionally create the classic *High Performance* or *Ultimate Performance* scheme in an administrator prompt:
   ```cmd
@@ -616,7 +616,7 @@ static const GUID kGuidBestPerformanceOverlay = {
     0xded574b5, 0x45a0, 0x4f42, {0x87, 0x37, 0x46, 0x34, 0x5c, 0x09, 0xc2, 0x38}};
 
 typedef DWORD(WINAPI* pfnPowerSetActiveOverlayScheme)(const GUID* OverlaySchemeGuid);
-typedef DWORD(WINAPI* pfnPowerGetEffectiveOverlayScheme)(GUID* EffectiveOverlayGuid);
+typedef DWORD(WINAPI* pfnPowerGetOverlayScheme)(GUID* OverlaySchemeGuid);
 
 enum class OverlayEngageResult : uint8_t {
     Engaged = 0,
@@ -650,13 +650,17 @@ static bool IsPowerSchemePresent(const GUID& targetGuid) {
     return false;
 }
 
-static bool TryGetEffectivePowerOverlay(GUID& outOverlay) {
+static bool TryGetConfiguredPowerOverlay(GUID& outOverlay) {
     HMODULE hPowrProf = GetModuleHandleW(L"powrprof.dll");
     if (!hPowrProf) {
         return false;
     }
-    auto pfnGetOverlay = reinterpret_cast<pfnPowerGetEffectiveOverlayScheme>(
-        GetProcAddress(hPowrProf, "PowerGetEffectiveOverlayScheme"));
+    auto pfnGetOverlay = reinterpret_cast<pfnPowerGetOverlayScheme>(
+        GetProcAddress(hPowrProf, "PowerGetActualOverlayScheme"));
+    if (!pfnGetOverlay) {
+        pfnGetOverlay = reinterpret_cast<pfnPowerGetOverlayScheme>(
+            GetProcAddress(hPowrProf, "PowerGetEffectiveOverlayScheme"));
+    }
     if (!pfnGetOverlay) {
         return false;
     }
@@ -668,15 +672,13 @@ static OverlayEngageResult TryEngageBestPerformanceOverlay(GUID& outOriginalOver
     if (!hPowrProf) {
         return OverlayEngageResult::Failed;
     }
-    auto pfnGetOverlay = reinterpret_cast<pfnPowerGetEffectiveOverlayScheme>(
-        GetProcAddress(hPowrProf, "PowerGetEffectiveOverlayScheme"));
     auto pfnSetOverlay = reinterpret_cast<pfnPowerSetActiveOverlayScheme>(
         GetProcAddress(hPowrProf, "PowerSetActiveOverlayScheme"));
-    if (!pfnGetOverlay || !pfnSetOverlay) {
+    if (!pfnSetOverlay) {
         return OverlayEngageResult::Failed;
     }
     GUID currentOverlay{};
-    if (pfnGetOverlay(&currentOverlay) != ERROR_SUCCESS) {
+    if (!TryGetConfiguredPowerOverlay(currentOverlay)) {
         return OverlayEngageResult::Failed;
     }
     if (IsEqualGUID(currentOverlay, kGuidBestPerformanceOverlay)) {
@@ -817,7 +819,7 @@ static void RestoreOriginalPowerScheme(bool forUninit = false) {
         }
 
         GUID currentOverlay{};
-        if (TryGetEffectivePowerOverlay(currentOverlay) &&
+        if (TryGetConfiguredPowerOverlay(currentOverlay) &&
             !IsEqualGUID(currentOverlay, engagedGuid)) {
             std::lock_guard<std::mutex> lock(g_powerSchemeMutex);
             g_isPerformancePlanEngaged.store(false);
@@ -903,8 +905,13 @@ static void EngageTargetPowerScheme(const GUID& targetGuid) {
         }
     }
 
+    const bool targetPresent = IsPowerSchemePresent(targetGuid);
+
     if (alreadyEngaged) {
-        if (usedOverlay || !IsPowerSchemePresent(targetGuid)) {
+        if (usedOverlay && !targetPresent) {
+            return;
+        }
+        if (usedOverlay || !targetPresent) {
             RestoreOriginalPowerScheme();
         } else {
             // Swapping target classic scheme while already engaged (e.g. settings changed during workload)
@@ -930,7 +937,7 @@ static void EngageTargetPowerScheme(const GUID& targetGuid) {
         }
     }
 
-    if (!IsPowerSchemePresent(targetGuid)) {
+    if (!targetPresent) {
         if (!IsOnAcPower()) {
             return;
         }
@@ -1075,7 +1082,7 @@ static void CheckAndRecoverCrashedPowerScheme() {
 
         bool shouldRestore = true;
         GUID currentOverlay{};
-        if (TryGetEffectivePowerOverlay(currentOverlay)) {
+        if (TryGetConfiguredPowerOverlay(currentOverlay)) {
             if (hasSavedEngaged && !IsEqualGUID(currentOverlay, savedEngaged)) {
                 shouldRestore = false;
             }
