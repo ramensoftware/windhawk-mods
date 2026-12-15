@@ -2861,7 +2861,12 @@ LRESULT CALLBACK WndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
 
     case WM_APP_RATES:                  // a sum of money may be waiting for them
-        if (g_shown && L.spot && !g_query.empty()) { const int sel = g_sel; Refilter(); g_sel = std::min(sel, std::max(0, (int)g_view.size() - 1)); Render(); }
+        if (g_shown && L.spot && !g_query.empty()) {
+            const int sel = g_sel;
+            Refilter();
+            g_sel = std::min(sel, std::max(0, (int)g_view.size() - 1));
+            Render();
+        }
         return 0;
 
     case WM_APP_COVER:
@@ -3855,7 +3860,7 @@ HMODULE LoadThemedComCtl() {
 void HookSelection() {
     HMODULE comctl = LoadThemedComCtl();
     if (!comctl) { SLog(L"selection: the themed list view was not found - Windows' own rectangle stays"); return; }
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK comctl32DllHooks[] = {
         {
             { LR"(private: void __cdecl CLVDrawManager::_PaintMarquee(struct HDC__ *,void *,struct tagRECT const *))" },
             &PaintMarquee_Original,
@@ -3867,7 +3872,7 @@ void HookSelection() {
             ListViewProc_Hook,
         },
     };
-    g_selectionHooked = WindhawkUtils::HookSymbols(comctl, hooks, ARRAYSIZE(hooks));
+    g_selectionHooked = WindhawkUtils::HookSymbols(comctl, comctl32DllHooks, ARRAYSIZE(comctl32DllHooks));
     if (g_selectionHooked) {
         // The theme's drawing, for the highlight of icons.
         if (HMODULE ux = GetModuleHandleW(L"uxtheme.dll")) {
@@ -5184,14 +5189,14 @@ BOOL Wh_ModInit() {
 
     // twinui.pcshell.dll
     if (HMODULE twinui = LoadLibraryExW(L"twinui.pcshell.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        WindhawkUtils::SYMBOL_HOOK twinuiPcshellDllHooks[] = {
             {
                 { LR"(public: virtual long __cdecl XamlLauncher::ShowStartView(enum IMMERSIVELAUNCHERSHOWMETHOD,enum IMMERSIVELAUNCHERSHOWFLAGS))" },
                 &ShowStartView_Original,
                 ShowStartView_Hook,
             },
         };
-        g_symbolRoute = WindhawkUtils::HookSymbols(twinui, hooks, ARRAYSIZE(hooks));
+        g_symbolRoute = WindhawkUtils::HookSymbols(twinui, twinuiPcshellDllHooks, ARRAYSIZE(twinuiPcshellDllHooks));
     }
     SLog(L"init: v0.15.0, ShowStartView %s", g_symbolRoute ? L"hooked" : L"not found - falling back to the shell's messages");
 
