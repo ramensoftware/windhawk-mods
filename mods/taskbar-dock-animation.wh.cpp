@@ -1143,6 +1143,11 @@ void RefreshIconPositions(DockAnimationContext& ctx) {
 
 void InitializeAnimationHooks(void* pThis, FrameworkElement const& taskbarFrame) {
     try {
+        // Drop the contexts of destroyed taskbars.
+        std::erase_if(g_contexts, [](auto const& item) {
+            return !item.second.taskbarFrame.get();
+        });
+
         DockAnimationContext ctx;
         ctx.taskbarFrame = taskbarFrame;
         ctx.isInitialized = false;
@@ -1297,8 +1302,10 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
     ((IUnknown*)pArgs)->QueryInterface(winrt::guid_of<Input::PointerRoutedEventArgs>(), winrt::put_abi(args));
     if (!args)
         return original();
-    // Initialize animation hooks only once
-    if (g_contexts.find(pThis) == g_contexts.end()) {
+    // A new taskbar can get the address of a destroyed one, whose context is
+    // then replaced.
+    auto it = g_contexts.find(pThis);
+    if (it == g_contexts.end() || it->second.taskbarFrame.get() != element) {
         InitializeAnimationHooks(pThis, element);
         Wh_Log(L"DockAnimation: Initialized via OnPointerMoved (%s)", className.c_str());
     }
