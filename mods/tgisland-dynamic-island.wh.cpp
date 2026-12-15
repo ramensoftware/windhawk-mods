@@ -2,7 +2,7 @@
 // @id              tgisland-dynamic-island
 // @name            Dynamic Island for Windows 10 & 11 (TGIsland)
 // @description     TGIsland floating HUD for Windows 10 & 11 featuring a 4-band EQ music visualizer, timeline scrubbing, scroll-wheel volume & brightness, inline stopwatch, and redesigned live alerts.
-// @version         1.0.0
+// @version         1.0.1
 // @author          Tejash
 // @github          https://github.com/Tejash2649
 // @include         windhawk.exe
@@ -2193,25 +2193,33 @@ void PushAudioChunks(BYTE* data, UINT32 frames, WAVEFORMATEX* format) {
     const float rmsTreble = std::sqrt(static_cast<float>(sumTreble * invFrames));
     const float rmsVolume = std::sqrt(static_cast<float>(sumVolume * invFrames));
 
-    // Master volume check (reach full height when volume > 50% or when song has super high bass/treble)
-    int sysVol = 50;
-    {
-        std::lock_guard lock(g_stateMutex);
-        sysVol = g_state.system.volumePercent;
+    // Volume-independent AGC so the 4-band EQ works identically at low laptop volume (e.g. Bluetooth neckbands)
+    static float s_agcPeak = 0.08f;
+    float agcScale = 1.0f;
+    if (rmsVolume >= 0.00005f) {
+        if (rmsVolume > s_agcPeak) {
+            s_agcPeak = s_agcPeak * 0.70f + rmsVolume * 0.30f;
+        } else {
+            s_agcPeak = s_agcPeak * 0.992f + rmsVolume * 0.008f;
+        }
+        s_agcPeak = std::clamp(s_agcPeak, 0.00025f, 0.45f);
+        agcScale = std::clamp(0.16f / s_agcPeak, 1.0f, 90.0f);
     }
 
-    const bool isLoudVolume = (sysVol > 50);
-    const bool isSuperBass = (rmsBass >= 0.16f);
-    const bool isSuperTreble = (rmsTreble >= 0.026f);
+    const float normBass = rmsBass * agcScale;
+    const float normMidBass = rmsMidBass * agcScale;
+    const float normUpperMid = rmsUpperMid * agcScale;
+    const float normTreble = rmsTreble * agcScale;
+    const float normVolume = rmsVolume * agcScale;
 
-    // Dynamic gain factors:
-    // When volume is > 50%, high energy sections can reach full height.
-    // At volume <= 50%, reaching full height is restricted to true super high bass or treble hits.
-    const float bassGain = isLoudVolume ? 4.6f : (isSuperBass ? 4.3f : 3.2f);
-    const float trebleGain = isLoudVolume ? 22.0f : (isSuperTreble ? 21.0f : 15.0f);
-    const float midBassGain = isLoudVolume ? 6.5f : 4.5f;
-    const float upperMidGain = isLoudVolume ? 11.5f : 8.0f;
-    const float volumeGain = isLoudVolume ? 4.2f : 2.8f;
+    const bool isSuperBass = (normBass >= 0.14f);
+    const bool isSuperTreble = (normTreble >= 0.024f);
+
+    const float bassGain = isSuperBass ? 4.6f : 3.8f;
+    const float trebleGain = isSuperTreble ? 22.0f : 18.0f;
+    const float midBassGain = 6.2f;
+    const float upperMidGain = 11.0f;
+    const float volumeGain = 4.0f;
 
     // Soft-knee progressive curve so normal songs hover at 30-65% height,
     // requiring true peak punch to reach 100% full height
@@ -2220,19 +2228,21 @@ void PushAudioChunks(BYTE* data, UINT32 frames, WAVEFORMATEX* format) {
         return std::pow(clamped, 1.25f);
     };
 
+    const bool hasSignal = (rmsVolume >= 0.00005f);
+
     // Right side: Bass
-    const float rawBass = ApplyCurve(rmsBass * bassGain);
+    const float rawBass = hasSignal ? ApplyCurve(normBass * bassGain) : 0.0f;
 
     // Center-Right: Lil bass and more towards volume
-    const float scaledMidBass = std::clamp(rmsMidBass * midBassGain, 0.0f, 1.0f);
-    const float scaledVolume = std::clamp(rmsVolume * volumeGain, 0.0f, 1.0f);
-    const float rawCenterRight = ApplyCurve(0.40f * scaledMidBass + 0.60f * scaledVolume);
+    const float scaledMidBass = std::clamp(normMidBass * midBassGain, 0.0f, 1.0f);
+    const float scaledVolume = std::clamp(normVolume * volumeGain, 0.0f, 1.0f);
+    const float rawCenterRight = hasSignal ? ApplyCurve(0.40f * scaledMidBass + 0.60f * scaledVolume) : 0.0f;
 
     // Center-Left: Lil bit treble (upper midrange)
-    const float rawCenterLeft = ApplyCurve(rmsUpperMid * upperMidGain);
+    const float rawCenterLeft = hasSignal ? ApplyCurve(normUpperMid * upperMidGain) : 0.0f;
 
     // Left side: Treble
-    const float rawTreble = ApplyCurve(rmsTreble * trebleGain);
+    const float rawTreble = hasSignal ? ApplyCurve(normTreble * trebleGain) : 0.0f;
 
     // Visualizer bars layout from Left to Right:
     // [0] = Left side: Treble
@@ -2365,7 +2375,7 @@ DWORD WINAPI AudioThreadProc(void*) {
             }
 
             if (packets > 0) {
-                if (amplitude <= 0.001f) {
+                if (amplitude <= 0.00005f) {
                     PushWaveformSample(0.0f);
                 }
             } else {
