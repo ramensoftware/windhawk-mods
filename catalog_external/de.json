@@ -3076,6 +3076,39 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a16dca564792f41ebfdce02a609ce53cc069112a/mods/tray-icon-toggle.wh.cpp"
       }
     },
+    "tray-order-lock": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797344137502,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797344137502,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Yusseter",
+        "compilerOptions": "-ladvapi32 -lole32 -lcomctl32",
+        "description": "Preserves Windows 11 notification-area icon ordering while allowing configurable manual reordering.",
+        "github": "https://github.com/Yusseter",
+        "homepage": "https://github.com/Yusseter/tray-order-lock",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Tray Order Lock",
+        "version": "0.4.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8760",
+      "source": {
+        "sha256": "1f5311088dc5bff2fe99e7abc6c8918830b9ab97786ba41f75b82449fc8ca014",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e0c056f8e83a561a7e5ce5718230ca38d94591df/mods/tray-order-lock.wh.cpp"
+      }
+    },
     "ultimate-minimize-animation": {
       "details": {
         "defaultSorting": 16,

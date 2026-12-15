@@ -9504,7 +9504,7 @@
         "ratingUsers": 39,
         "reviews": 0,
         "trendingSorting": -0.2724244338843531,
-        "updated": 1795665705000,
+        "updated": 1797343445000,
         "users": 1488
       },
       "metadata": {
@@ -9512,14 +9512,14 @@
           "x86-64"
         ],
         "author": "meteoni",
-        "compilerOptions": "-lole32 -luser32 -lshell32 -lgdi32 -ladvapi32 -luuid -lruntimeobject",
-        "description": "Makes virtual desktop switches and touchpad swipes start faster: caches wallpaper images, skips hidden windows, and requests a short performance boost.",
+        "compilerOptions": "-lole32 -luser32 -lshell32 -lgdi32 -ladvapi32 -luuid -lruntimeobject -ldwmapi",
+        "description": "Makes virtual desktop switches, especially touchpad swipes, start faster",
         "github": "https://github.com/Meteoni",
         "include": [
           "explorer.exe"
         ],
         "name": "Faster Virtual Desktop Switching",
-        "version": "1.5.0"
+        "version": "1.6.0"
       }
     },
     "favorites-in-navpane": {
@@ -12191,12 +12191,12 @@
         "ratingUsers": 138,
         "reviews": 0,
         "trendingSorting": 2.4867743686809707,
-        "updated": 1790586301000,
+        "updated": 1797343439000,
         "users": 2522
       },
       "metadata": {
         "author": "AKS HAY",
-        "compilerOptions": "-lgdi32 -lshlwapi -lcomdlg32 -ldwmapi -lmfplat -lmfuuid -luuid -ld3d11 -ldxgi -lole32 -loleaut32 -lpsapi -lwtsapi32",
+        "compilerOptions": "-ladvapi32 -lshell32 -lgdi32 -lshlwapi -lcomdlg32 -ldwmapi -lmfplat -lmfuuid -luuid -ld3d11 -ldxgi -lole32 -loleaut32 -lpsapi -lwtsapi32",
         "description": "Play MP4 videos as your Windows desktop wallpaper using hardware-accelerated Media Foundation rendering with a built-in runtime performance profiler (`Ctrl+Alt+D` to toggle HUD).",
         "github": "https://github.com/sysakshay",
         "include": [
@@ -12204,7 +12204,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Live Video Wallpaper",
-        "version": "1.1.1"
+        "version": "1.2"
       }
     },
     "lm-close-windbg-file-changed": {
