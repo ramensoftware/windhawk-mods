@@ -3101,38 +3101,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d6c26ce332b2eb14e42ee941a895f082e3207cf2/mods/ultimate-minimize-animation.wh.cpp"
       }
     },
-    "usagi-taskbar-island": {
-      "details": {
-        "defaultSorting": 20,
-        "published": 1796906544627,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1796906544627,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "usagi",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -luuid -luser32 -lgdi32 -lwindowsapp -lshell32 -lshlwapi -lshcore -ladvapi32 -ldwmapi -lwindowscodecs -lws2_32",
-        "description": "Modular Liquid Glass & Fluent Design taskbar island for Windows 11 with a standalone Studio UI, Audio Visualizer, Popup Player, VK Music Bridge, and WireGuard VPN toggle.",
-        "github": "https://github.com/usagi-dead",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Usagi Taskbar Island",
-        "version": "2.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7893",
-      "source": {
-        "sha256": "b20851b7f6ae4de5134ae557a2f454908539b35f94409e2350b1b73270ce5abd",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b83c0e4906754b30f2c727a311ebfdfbc02d575f/mods/usagi-taskbar-island.wh.cpp"
-      }
-    },
     "virtual-desktop-wallpaper-sync": {
       "details": {
         "defaultSorting": 45,

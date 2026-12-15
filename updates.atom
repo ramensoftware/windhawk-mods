@@ -2,12 +2,33 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-15T15:00:52.000Z</updated>
+    <updated>2026-12-15T17:03:53.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Premiere Pro Theme 1.2.0]]></title>
+        <id>https://windhawk.net/mods/premiere-pro-theme#640fc945ea1601c76f5bb3dce210d65085b96b82</id>
+        <link href="https://windhawk.net/mods/premiere-pro-theme"/>
+        <updated>2026-12-15T17:03:53.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>When a Premiere update moves the interface around, the mod now tries to find its way on its own, so most of the theme can keep working before the mod is updated.</li>
+<li>UXP panels: the newer Home screen that Creative Cloud installs separately is themed too.</li>
+<li>Fixed native dialogs that could lose their background color after a plugin window was closed.</li>
+<li>Fixed menus that could stop following the palette in long sessions.</li>
+<li>Fixed successful library loads being reported to plugins as having an error.</li>
+<li>Extension panels that run in their own process are no longer touched.</li>
+<li>Monitor band: the area around the picture no longer goes back to Premiere's gray when the monitor panel is small.</li>
+<li>Monitor band: fixed a case where a color could be applied at the wrong moment, which could upset the graphics driver.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Threshold Editor</name>
+            <uri>https://github.com/CakeDev4k</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Explorer New Look 1.1.0]]></title>
         <id>https://windhawk.net/mods/explorer-new-look#8cb3ebc771c060e67c997acef2d94326546fa4fb</id>
@@ -520,54 +541,6 @@ For this mod to have effect you have to make sure the Language Bar is active in 
         <author>
             <name>Lone</name>
             <uri>https://github.com/Louis047</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[System Tray Overflow Hotkey 1.0.0]]></title>
-        <id>https://windhawk.net/mods/tray-overflow-hotkey#819e070da8b707c4d66c1ca23afec2252604fd52</id>
-        <link href="https://windhawk.net/mods/tray-overflow-hotkey"/>
-        <updated>2026-12-14T12:03:46.000Z</updated>
-        <content type="html"><![CDATA[<h1>System Tray Overflow Hotkey</h1>
-<p>Press a configurable global hotkey (default: <strong>Alt + X</strong>) anywhere to open or
-close the Windows 11 system tray <strong>&quot;Show hidden icons&quot;</strong> overflow popup
-(<code>TopLevelWindowForOverflowXamlIsland</code>).</p>
-<p><img src="https://raw.githubusercontent.com/Fernweh2026/windhawk-mods/refs/heads/assets/tray-overflow-hotkey/preview.png" alt="System Tray Overflow Hotkey side-by-side
-preview"></p>
-<h2>Features</h2>
-<ul>
-<li><strong>Global overflow toggle</strong>: Opens or closes the hidden tray icons popup from
-any window without moving the mouse to the taskbar chevron.</li>
-<li><strong>Quick Settings side-by-side co-open</strong> (enabled by default): Opens Windows
-11 <strong>Quick Settings</strong> alongside the hidden icons popup, placing the smaller
-hidden icons popup to the left of Quick Settings (bottom-aligned) so both
-panels remain visible without overlapping brightness, volume, or toggle
-controls. Clicking inside either panel (or right-clicking a tray icon to use
-its context menu) will not dismiss the panels; click outside, press <code>Esc</code>, or
-press the hotkey again to close both.</li>
-<li><strong>Smart toggle</strong>: If either Quick Settings or the hidden icons popup is
-already open, pressing the hotkey closes whichever panel is open.</li>
-<li><strong>Auto-hidden taskbar support</strong>: Keeps an auto-hidden taskbar visible while
-the overflow popup is open, then restores auto-hide when closed.</li>
-</ul>
-<h2>Requirements and limitations</h2>
-<ul>
-<li>Designed for <strong>Windows 11</strong>. Side-by-side Quick Settings co-open requires
-<strong>Windows 11 24H2 or newer</strong>, where Quick Settings is hosted by
-<code>ShellHost.exe</code>.</li>
-<li>Global hotkeys registered with <code>RegisterHotKey</code> cannot trigger while an
-elevated (administrator) window has keyboard focus unless Windhawk or the
-hotkey source holds matching privileges.</li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Taskbar auto-hide expansion hooks are adapted from <a href="https://windhawk.net/mods/taskbar-auto-hide-when-maximized">Taskbar auto-hide when
-maximized</a> by
-<a href="https://github.com/m417z">m417z</a>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Fernweh2026</name>
-            <uri>https://github.com/Fernweh2026</uri>
         </author>
     </entry>
 </feed>

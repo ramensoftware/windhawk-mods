@@ -8215,7 +8215,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 1, 2, 56],
         "ratingUsers": 59,
-        "reviews": 0,
+        "reviews": 1,
         "trendingSorting": 81.2,
         "updated": 1797346852000,
         "users": 812
@@ -16180,7 +16180,7 @@
         "ratingUsers": 21,
         "reviews": 0,
         "trendingSorting": 0.651881907303659,
-        "updated": 1794546094000,
+        "updated": 1797354233000,
         "users": 369
       },
       "metadata": {
@@ -16197,7 +16197,7 @@
         ],
         "license": "MIT",
         "name": "Premiere Pro Theme",
-        "version": "1.1.0"
+        "version": "1.2.0"
       }
     },
     "prevent-focus-stealing": {

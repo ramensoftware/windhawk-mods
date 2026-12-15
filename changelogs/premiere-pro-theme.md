@@ -1,3 +1,14 @@
+## 1.2.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/640fc945ea1601c76f5bb3dce210d65085b96b82/mods/premiere-pro-theme.wh.cpp))
+
+* When a Premiere update moves the interface around, the mod now tries to find its way on its own, so most of the theme can keep working before the mod is updated.
+* UXP panels: the newer Home screen that Creative Cloud installs separately is themed too.
+* Fixed native dialogs that could lose their background color after a plugin window was closed.
+* Fixed menus that could stop following the palette in long sessions.
+* Fixed successful library loads being reported to plugins as having an error.
+* Extension panels that run in their own process are no longer touched.
+* Monitor band: the area around the picture no longer goes back to Premiere's gray when the monitor panel is small.
+* Monitor band: fixed a case where a color could be applied at the wrong moment, which could upset the graphics driver.
+
 ## 1.1.0 ([Nov 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/c47dccc74cc4b8cc4b0696cfd0e1911cfa6eda05/mods/premiere-pro-theme.wh.cpp))
 
 * Premiere 27.0 (2027): panels, the timeline and the monitors follow the palette instead of staying at Premiere's stock gray.
