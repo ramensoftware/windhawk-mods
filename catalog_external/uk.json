@@ -3027,39 +3027,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
-    "tray-icon-toggle": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797250061945,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797250061945,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "Leandro Ribeiro",
-        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -lcomctl32 -luxtheme -lshcore",
-        "description": "Right-click the empty area of the \"Show hidden icons\" flyout to choose which tray icons it shows",
-        "github": "https://github.com/leandroribeir0",
-        "homepage": "https://leandroribeiro.dev/",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "GPL-3.0-only",
-        "name": "Tray Icon Toggle",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8583",
-      "source": {
-        "sha256": "e9024bf4f66659928ed48037214a0898ae00f3774f93316d2cb3ade71b46e190",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a16dca564792f41ebfdce02a609ce53cc069112a/mods/tray-icon-toggle.wh.cpp"
-      }
-    },
     "tray-order-lock": {
       "details": {
         "defaultSorting": 0,

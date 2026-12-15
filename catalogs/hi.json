@@ -7098,7 +7098,7 @@
         "ratingUsers": 25,
         "reviews": 0,
         "trendingSorting": 57.1,
-        "updated": 1796922094000,
+        "updated": 1797346846000,
         "users": 571
       },
       "metadata": {
@@ -7115,7 +7115,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Everything in File Explorer",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "excel-wheel-scroll-sheets": {
@@ -8199,7 +8199,7 @@
         "ratingUsers": 59,
         "reviews": 0,
         "trendingSorting": 81.2,
-        "updated": 1796828445000,
+        "updated": 1797346852000,
         "users": 812
       },
       "metadata": {
@@ -8207,7 +8207,7 @@
           "x86-64"
         ],
         "author": "DanRotaru",
-        "compilerOptions": "-lcomctl32 -lcomdlg32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -lshcore -luser32 -luuid -lurlmon -luxtheme -lwindowscodecs",
+        "compilerOptions": "-lcomctl32 -lcomdlg32 -ld2d1 -ldwmapi -ldwrite -lgdi32 -lhid -lmsimg32 -lole32 -loleaut32 -lpropsys -lruntimeobject -lshell32 -lshlwapi -lshcore -luser32 -luuid -lurlmon -luxtheme -lwindowscodecs",
         "description": "A modern Windows 11 File Explorer layout: a Mica sidebar with a Home page, favorites, drives and a shelf, a rounded content panel, themes, a custom context menu and the git branch",
         "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
         "github": "https://github.com/DanRotaru",
@@ -8217,7 +8217,7 @@
         ],
         "license": "MIT",
         "name": "Explorer New Look",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "explorer-no-help": {
@@ -23983,6 +23983,35 @@
         ],
         "name": "Smooth Tray Icons",
         "version": "1.0.0"
+      }
+    },
+    "tray-icon-toggle": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797346839000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797346839000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Leandro Ribeiro",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lversion -lgdi32 -lgdiplus -ldwmapi -lshlwapi -lshell32 -lcomctl32 -luxtheme -lshcore",
+        "description": "Right-click the empty area of the \"Show hidden icons\" flyout to choose which tray icons it shows",
+        "github": "https://github.com/leandroribeir0",
+        "homepage": "https://leandroribeiro.dev/",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-only",
+        "name": "Tray Icon Toggle",
+        "version": "1.0"
       }
     },
     "tray-overflow-hotkey": {
