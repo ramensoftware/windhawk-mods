@@ -2,7 +2,7 @@
 // @id              tray-order-lock
 // @name            Tray Order Lock
 // @description     Preserves Windows 11 notification-area icon ordering while allowing configurable manual reordering.
-// @version         0.4.0
+// @version         0.4.1
 // @author          Yusseter
 // @github          https://github.com/Yusseter
 // @homepage        https://github.com/Yusseter/tray-order-lock
@@ -47,7 +47,8 @@ tray order in the registry directly.
 **Write diagnostic log files** writes detailed tray events to the `Logs`
 folder in the mod's Windhawk storage folder. The files contain the executable
 paths and tooltips of tray icons and are pruned to 64 MB. Windhawk removes them
-together with the mod.
+together with the mod. In a regular Windhawk install, the folder is shared by
+all Windows users of the PC.
 */
 // ==/WindhawkModReadme==
 
@@ -93,7 +94,7 @@ together with the mod.
 
 namespace {
 
-constexpr wchar_t kPersistentDevelopmentLogBuild[] = L"0.4.0";
+constexpr wchar_t kPersistentDevelopmentLogBuild[] = L"0.4.1";
 
 std::mutex g_persistentDevelopmentLogMutex;
 HANDLE g_persistentDevelopmentLogFile = INVALID_HANDLE_VALUE;
@@ -358,8 +359,6 @@ constexpr wchar_t kLegacyCanonicalOrderValueName[] = L"CanonicalOrderV200";
 constexpr wchar_t kLegacyCanonicalStorageHeader[] = L"TRAY_ORDER_LOCK_V200";
 
 constexpr wchar_t kLegacyStorageClaimedValueName[] = L"LegacyStorageClaimedV1";
-
-constexpr std::size_t kMaximumStoredOrderChars = 262144;
 
 constexpr int kOverflowLocation = 1;
 
@@ -1033,10 +1032,28 @@ std::wstring HashedStorageName(const wchar_t* kind, const std::wstring& key) {
     return StorageName(name);
 }
 
+// Portable Windhawk reads back at most 32,767 characters of a stored value.
+constexpr std::size_t kMaximumStorageValueChars = 32767;
+
+std::wstring ReadStorageString(const std::wstring& name) {
+    std::vector<wchar_t> buffer(kMaximumStorageValueChars + 1, L'\0');
+
+    const std::size_t length =
+        Wh_GetStringValue(name.c_str(), buffer.data(), buffer.size());
+
+    return length == 0 || length >= buffer.size()
+               ? L""
+               : std::wstring(buffer.data(), length);
+}
+
+bool WriteStorageString(const std::wstring& name, const std::wstring& value) {
+    return value.size() <= kMaximumStorageValueChars &&
+           Wh_SetStringValue(name.c_str(), value.c_str());
+}
+
 // Keep package identity evidence when Windows prunes its old tray registry entry.
 std::mutex g_packageHistoryMutex;
 std::vector<std::pair<std::wstring, std::wstring>> g_packageHistory;
-constexpr std::size_t kPackageHistoryChars = 131072;
 
 void RememberPackageIdentity(const std::wstring& key,
                              const std::wstring& path,
@@ -1044,7 +1061,7 @@ void RememberPackageIdentity(const std::wstring& key,
     if ((key.compare(0, 5, L"guid:") != 0 && key.compare(0, 4, L"uid:") != 0) ||
         key.size() > 2048 ||
         path.find_first_of(L"\t\r\n") != std::wstring::npos ||
-        path.size() > 32768 || snapshot.empty() || snapshot.size() > 32768) {
+        snapshot.empty()) {
         return;
     }
     std::wstring value = L"TOR_PACKAGE_V2\t" + key + L"\t" + path + L"\t";
@@ -1060,8 +1077,8 @@ void RememberPackageIdentity(const std::wstring& key,
     if (found != g_packageHistory.end() && found->second == value) {
         return;
     }
-    if (Wh_SetStringValue(HashedStorageName(L"PackageIdentityV2", key).c_str(),
-                          value.c_str())) {
+    if (WriteStorageString(HashedStorageName(L"PackageIdentityV2", key),
+                           value)) {
         if (found != g_packageHistory.end()) {
             found->second = std::move(value);
         } else {
@@ -1089,14 +1106,11 @@ bool LoadPackageIdentity(const std::wstring& key,
         if (found != g_packageHistory.end()) {
             value = found->second;
         } else {
-            std::vector<wchar_t> buffer(kPackageHistoryChars);
-            const auto length = Wh_GetStringValue(
-                HashedStorageName(L"PackageIdentityV2", key).c_str(),
-                buffer.data(), buffer.size());
-            if (length == 0 || length >= buffer.size()) {
+            value =
+                ReadStorageString(HashedStorageName(L"PackageIdentityV2", key));
+            if (value.empty()) {
                 return false;
             }
-            value.assign(buffer.data(), length);
         }
     }
     // The stored key guards against a hash collision in the value name.
@@ -1294,29 +1308,20 @@ std::wstring LoadVolatileUidRecord(const std::wstring& path) {
     if (found != g_volatileUidHistory.end()) {
         return found->second;
     }
-    std::vector<wchar_t> buffer(kPackageHistoryChars);
-    const auto length =
-        Wh_GetStringValue(HashedStorageName(L"VolatileUidV2", path).c_str(),
-                          buffer.data(), buffer.size());
-    return length == 0 || length >= buffer.size()
-               ? L""
-               : std::wstring(buffer.data(), length);
+    return ReadStorageString(HashedStorageName(L"VolatileUidV2", path));
 }
 
 void RememberVolatileUidKey(std::uint64_t identity, const std::wstring& key) {
     const auto path = VolatileUidPath(key);
     std::vector<BYTE> snapshot;
-    if (path.empty() ||
-        !QueryBinaryValue(MakeTrayEntrySubkey(identity), L"IconSnapshot",
-                          &snapshot) ||
-        snapshot.size() > 32768) {
+    if (path.empty() || !QueryBinaryValue(MakeTrayEntrySubkey(identity),
+                                          L"IconSnapshot", &snapshot)) {
         return;
     }
     std::wstring value =
         L"TOR_VOLATILE_UID_V2\t" + key + L"\t" + HexBytes(snapshot);
     if (LoadVolatileUidRecord(path) == value ||
-        !Wh_SetStringValue(HashedStorageName(L"VolatileUidV2", path).c_str(),
-                           value.c_str())) {
+        !WriteStorageString(HashedStorageName(L"VolatileUidV2", path), value)) {
         return;
     }
     std::lock_guard<std::mutex> lock(g_volatileUidMutex);
@@ -2351,11 +2356,11 @@ bool ContainsCanonicalKeyLocked(const std::wstring& key) {
            g_canonicalOrder.end();
 }
 
-std::wstring SerializeCanonicalOrderLocked() {
+std::wstring SerializeCanonicalOrder(const std::vector<std::wstring>& order) {
     // Portable Windhawk storage cannot hold line breaks; keys never contain tabs.
     std::wstring serialized = kCanonicalStorageHeader;
 
-    for (const std::wstring& key : g_canonicalOrder) {
+    for (const std::wstring& key : order) {
         serialized += L'\t';
 
         serialized += key;
@@ -2395,38 +2400,124 @@ std::uint64_t DiagnosticCanonicalFingerprint(
     return hash;
 }
 
+// Removes keys until the order fits in storage: first keys that Windows no
+// longer lists in NotifyIconSettings, then keys outside the current tray order.
+// Earlier positions go first. Keys of current tray icons are always kept.
+std::size_t TrimCanonicalOrder(std::vector<std::wstring>* order,
+                               std::size_t serializedLength,
+                               const std::vector<std::wstring>& registryKeys,
+                               const std::vector<std::wstring>& trayKeys) {
+    const auto contains = [](const std::vector<std::wstring>& keys,
+                             const std::wstring& key) {
+        return std::find(keys.begin(), keys.end(), key) != keys.end();
+    };
+
+    std::size_t removed = 0;
+
+    for (int pass = 0; pass < 2; ++pass) {
+        for (auto it = order->begin();
+             it != order->end() &&
+             serializedLength > kMaximumStorageValueChars;) {
+            if (contains(trayKeys, *it) ||
+                (pass == 0 && contains(registryKeys, *it))) {
+                ++it;
+                continue;
+            }
+
+            serializedLength -= it->size() + 1;
+            it = order->erase(it);
+            removed++;
+        }
+    }
+
+    return removed;
+}
+
+std::vector<std::wstring> CollectRegistryLogicalKeys() {
+    std::vector<std::wstring> keys;
+    HKEY settingsKey = nullptr;
+
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kNotifyIconSettingsPath, 0, KEY_READ,
+                      &settingsKey) != ERROR_SUCCESS) {
+        return keys;
+    }
+
+    for (DWORD index = 0;; ++index) {
+        wchar_t name[64]{};
+        DWORD length = ARRAYSIZE(name);
+
+        const LONG status = RegEnumKeyExW(settingsKey, index, name, &length,
+                                          nullptr, nullptr, nullptr, nullptr);
+
+        if (status == ERROR_NO_MORE_ITEMS) {
+            break;
+        }
+
+        if (status != ERROR_SUCCESS) {
+            continue;
+        }
+
+        const std::wstring key = BuildLogicalKey(wcstoull(name, nullptr, 10));
+
+        if (!key.empty()) {
+            keys.push_back(key);
+        }
+    }
+
+    RegCloseKey(settingsKey);
+
+    return keys;
+}
+
 bool PersistCanonicalOrderLocked() {
-    const std::wstring serialized = SerializeCanonicalOrderLocked();
+    std::wstring serialized = SerializeCanonicalOrder(g_canonicalOrder);
+
+    // Callers restore their own copy when the write fails, so the trimmed
+    // order replaces g_canonicalOrder only after a successful write.
+    std::vector<std::wstring> trimmedOrder;
+
+    std::size_t trimmed = 0;
+
+    if (serialized.size() > kMaximumStorageValueChars) {
+        std::vector<std::wstring> trayKeys;
+
+        for (const LogicalSnapshotEntry& entry :
+             BuildLogicalSnapshot(CaptureUIOrderSnapshot())) {
+            trayKeys.push_back(entry.key);
+        }
+
+        trimmedOrder = g_canonicalOrder;
+
+        trimmed = TrimCanonicalOrder(&trimmedOrder, serialized.size(),
+                                     CollectRegistryLogicalKeys(), trayKeys);
+
+        serialized = SerializeCanonicalOrder(trimmedOrder);
+    }
+
+    const bool succeeded =
+        WriteStorageString(StorageName(kCanonicalOrderValueName), serialized);
+
+    if (succeeded && trimmed != 0) {
+        g_canonicalOrder = std::move(trimmedOrder);
+    }
 
     const std::uint64_t fingerprint =
         DiagnosticCanonicalFingerprint(g_canonicalOrder);
-
-    const BOOL succeeded = Wh_SetStringValue(
-        StorageName(kCanonicalOrderValueName).c_str(), serialized.c_str());
 
     TOR_LOG(
         L"TRAY_ORDER_LOCK_CANONICAL_WRITE "
         L"succeeded=%d "
         L"entries=%llu "
         L"fingerprint=%016llX "
-        L"chars=%llu",
+        L"chars=%llu "
+        L"trimmed=%llu",
         succeeded ? 1 : 0,
         static_cast<unsigned long long>(g_canonicalOrder.size()),
         static_cast<unsigned long long>(fingerprint),
-        static_cast<unsigned long long>(serialized.size()));
+        static_cast<unsigned long long>(serialized.size()),
+        static_cast<unsigned long long>(trimmed));
 
-    return succeeded != FALSE;
-}
-
-std::wstring ReadStorageString(const std::wstring& name) {
-    std::vector<wchar_t> buffer(kMaximumStoredOrderChars, L'\0');
-
-    const std::size_t length =
-        Wh_GetStringValue(name.c_str(), buffer.data(), buffer.size());
-
-    return length == 0 || length >= buffer.size()
-               ? L""
-               : std::wstring(buffer.data(), length);
+    return succeeded;
 }
 
 bool ParseStoredOrder(const std::wstring& serialized,
@@ -2505,13 +2596,12 @@ void MigrateLegacyStorageLocked() {
 
         if (package.compare(0, packageHeader.size(), packageHeader) == 0 &&
             packageSeparator != std::wstring::npos &&
-            Wh_SetStringValue(
-                HashedStorageName(L"PackageIdentityV2", key).c_str(),
+            WriteStorageString(
+                HashedStorageName(L"PackageIdentityV2", key),
                 (L"TOR_PACKAGE_V2\t" + key + L"\t" +
                  package.substr(packageHeader.size(),
                                 packageSeparator - packageHeader.size()) +
-                 L"\t" + package.substr(packageSeparator + 1))
-                    .c_str())) {
+                 L"\t" + package.substr(packageSeparator + 1)))) {
             packageRecords++;
         }
 
@@ -2530,13 +2620,12 @@ void MigrateLegacyStorageLocked() {
         if (volatileUid.compare(0, volatileHeader.size(), volatileHeader) ==
                 0 &&
             volatileSeparator != std::wstring::npos &&
-            Wh_SetStringValue(
-                HashedStorageName(L"VolatileUidV2", path).c_str(),
+            WriteStorageString(
+                HashedStorageName(L"VolatileUidV2", path),
                 (L"TOR_VOLATILE_UID_V2\t" +
                  volatileUid.substr(volatileHeader.size(),
                                     volatileSeparator - volatileHeader.size()) +
-                 L"\t" + volatileUid.substr(volatileSeparator + 1))
-                    .c_str())) {
+                 L"\t" + volatileUid.substr(volatileSeparator + 1)))) {
             volatileUidPaths.push_back(path);
         }
     }
@@ -2550,7 +2639,7 @@ void MigrateLegacyStorageLocked() {
         ParseStoredOrder(
             ReadStorageString(StorageName(kCanonicalOrderValueName)),
             kCanonicalStorageHeader, L'\t', &stored) &&
-        stored == legacyOrder;
+        stored == g_canonicalOrder;
 
     if (migrated) {
         Wh_SetIntValue(StorageName(kLiveBaselineSizeValueName).c_str(),
