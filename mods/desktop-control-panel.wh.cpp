@@ -6,7 +6,7 @@
 // @description:es-ES Discos, audio, papelera, red y rendimiento en un panel movible
 // @author          Seryoi
 // @github          https://github.com/Seryoi
-// @version         0.39
+// @version         0.47
 // @include         windhawk.exe
 // @compilerOptions -DWIN32_LEAN_AND_MEAN -lole32 -luuid -lshell32 -lcomctl32 -lgdi32 -lpdh -lpsapi -loleaut32 -lwbemuuid -lwinmm -liphlpapi -lruntimeobject -lpowrprof
 // ==/WindhawkMod==
@@ -16,6 +16,30 @@
 # Desktop Control Center / Panel de control del escritorio
 
 A movable, collapsible panel for drives, audio, media, the Recycle Bin, network traffic and system performance. In **Settings → Panel language**, choose **English**, **Español**, or the Windows language. Save the settings. On Windhawk 1.x, turn the mod off and back on to apply a language change.
+
+## Display modes / Modos de visualización
+
+Choose Full, Compact or Minimal under Appearance. Each section can inherit or override the panel mode. The existing ⋯ header menu also changes the panel or section mode. Compact and Minimal use a shorter layout at the original text size. Full restores the original controls. Stereo Mix / What U Hear remains visible in all three modes; Minimal hides per-app controls and Windows shortcuts. Minimal Recycle Bin shows status only. All original skins and color settings remain selectable.
+
+Elige Completo, Compacto o Minimalista en Apariencia. Cada sección puede heredar o usar un modo propio. El menú ⋯ de la cabecera cambia la vista sin abrir los ajustes. El modo completo recupera todos los controles. La mezcla estéreo / Lo que se oye permanece visible en los tres modos; en minimalista se ocultan el mezclador por aplicación y los otros accesos de Windows. La papelera minimalista muestra solo su estado.
+
+## 0.46: automatic mixer height / Altura automática del mezclador
+
+Full and compact audio reserve at least four session rows and grow automatically for more sessions. There is no internal mixer scrollbar; the side panel itself can still scroll if the monitor is too short. The app volume, media player and waveform follow the mixer without overlap. Unused lower backdrop and empty vertical stretching are removed. Minimal audio retains its previous simplified view.
+
+Audio completo y compacto reservan al menos cuatro filas y crecen automáticamente al aparecer más sesiones. El mezclador no tiene desplazamiento interno; el panel lateral conserva su desplazamiento general si no cabe en pantalla. El volumen de aplicación, el reproductor y la onda se recolocan sin solaparse. Se elimina el fondo inferior sobrante y el estiramiento vertical vacío. Audio minimalista conserva su vista simplificada.
+
+## 0.45: side layout / Vista lateral
+
+Choose a full-height left or right side in Position and dimensions or the header menu. The panel stacks the original skin cards in a single column; use the rail or mouse wheel to scroll when necessary. The Windows work area excludes the taskbar. Switch back to a normal position to move or resize freely. Stereo Mix remains available in all modes if the driver exposes an active capture endpoint.
+
+Elige lateral izquierdo o derecho en Posición y dimensiones o en el menú de cabecera. Las tarjetas del skin se apilan en una columna; usa la barra lateral o la rueda cuando no quepan. Se respeta la barra de tareas. Para mover o redimensionar libremente, vuelve a una posición normal. Mezcla estéreo depende de que el controlador ofrezca una entrada de captura activa.
+
+## Micro view / Vista Micro (0.47)
+
+Select Micro in Appearance or the header menu. With all four primary sections in Micro, the panel uses a narrow 300–336-logical-pixel column depending on the skin (plus margins and scrolling rail if needed). Per-section overrides remain available; larger primary sections restore the regular layout. Micro retains drive names and occupancy, CPU/RAM/GPU loads and available temperatures, output selection, master volume, Stereo Mix and media controls. It omits per-app mixing, secondary sensors and shortcut buttons; long media titles are shortened to fit. Each skin keeps its own header, shape, miniature meters and section ordering. The waveform is compact when enabled. The drive list displays up to four rows with scrolling for additional drives. Network and Recycle Bin are summaries. Side anchors keep full-height docking.
+
+Selecciona Micro en Apariencia o en el menú de cabecera. Con las cuatro secciones principales en Micro, el panel forma una columna de 300–336 píxeles lógicos según el skin, más márgenes y, si hace falta, barra de desplazamiento. Si eliges una sección principal más grande, se recupera la distribución normal. Conserva los controles esenciales y la mezcla estéreo; oculta detalles secundarios. Los demás modos y la tipografía permanecen sin cambios.
 
 ## Screenshot
 
@@ -29,7 +53,22 @@ The basic panel works with Windows. For extra readings such as CPU and motherboa
 - **LibreHardwareMonitor:** Enable **Options → Log Sensors** and leave it running. Select **LibreHardwareMonitor and Windows sensors** in Windhawk. If the CSV files are not found automatically, enter the folder containing them in **LibreHardwareMonitor log folder**. Leave the motherboard sensor at **0** for detection by name. Use a manual channel only if you have identified that sensor on your board.
 - **Windows and NVIDIA driver only:** Provides the CPU clock reported by Windows and available drive and NVIDIA readings. Missing readings are shown with a dash. Sensor support depends on your hardware and drivers.
 
+## Version 0.40
+
+- Device-pixel configurable fonts, grayscale antialiasing, and contrast effects in all skins.
+- Audio lower area can show a WASAPI loopback waveform, Windows shortcuts, or nothing. If capture is unavailable, the visualizer shows peak history. No audio is saved or transmitted.
+- Free color palette and individual color pickers in compatible Windhawk 2.0 builds; Windhawk 1.x retains hex text fields.
+- Resize limits prioritize readability; media title has two lines, with ellipsis for long titles.
+
+## 0.44: grouped settings and skin-aware reduced views
+
+Typography and palettes have their own groups. Manual typography applies with the Custom preset. Font size is constrained by the text rectangle. True translucent backing uses the section backdrop in transparent or partially transparent mode; local backing is used on opaque surfaces. ClearType is requested only on opaque surfaces and may fall back to grayscale. Color and legibility settings moved to new paths and may need to be reselected after upgrade.
+
 ## Configuración en español
+
+En 0.44, Tipografía y legibilidad y Colores y paletas son grupos propios. El perfil Personalizado permite cambiar todos los controles manuales. Los modos reducidos mantienen la estética de cada skin mediante tarjetas, barras segmentadas o continuas y contornos propios. Los ajustes de color y legibilidad trasladados pueden requerir volver a seleccionarse tras actualizar.
+
+En Colores y paletas, elige Paleta de color libre y después el color personalizado. En Audio, Zona inferior de audio permite elegir el visualizador, los accesos de Windows o una zona oculta. El visualizador captura en memoria la salida de audio mediante WASAPI, sin guardar ni enviar audio. Si no está disponible, muestra el historial de nivel. En modo transparente el fondo de contraste utiliza la capa de fondo de las secciones; el contorno y la sombra se dibujan en el texto.
 
 En **Ajustes → Idioma del panel**, elige **Español**, **English** o el idioma de Windows. Guarda los ajustes. En Windhawk 1.x, desactiva y activa el mod para aplicar un cambio de idioma.
 
@@ -49,42 +88,20 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
     - automatic: Windows language / Idioma de Windows
     - es: Español
     - en: English
-- Layout:
-  - Draggable: true
-    $name: Allow dragging
-    $name:es-ES: Permitir arrastrar
-    $description: Drag the panel using the dots in any section header.
-    $description:es-ES: Arrastra el panel desde los puntos de cualquiera de sus cabeceras.
-  - Resizable: true
-    $name: Allow resizing
-    $name:es-ES: Permitir redimensionar
-    $description: Drag the lower-right handle. The panel remembers its size.
-    $description:es-ES: Arrastra el tirador de la esquina inferior derecha. El panel guarda el tamaño.
-  - StartupAnimation: true
-    $name: Startup animation
-    $name:es-ES: Animación al iniciar
-    $description: Show Loading at the center of the saved display before moving to the panel position.
-    $description:es-ES: Muestra Cargando en el centro del monitor guardado y se desplaza hasta la ubicación del panel.
-  - Position: '1'
-    $name: Panel position
-    $name:es-ES: Posición del panel
-    $options:
-      - '0': Top left
-      - '1': Top right
-      - '2': Bottom left
-      - '3': Bottom right
-      - '4': Center
-      - '5': Remember dragged position
-    $options:es-ES:
-      - '0': Arriba a la izquierda
-      - '1': Arriba a la derecha
-      - '2': Abajo a la izquierda
-      - '3': Abajo a la derecha
-      - '4': Centro
-      - '5': Recordar posición arrastrada
-  $name: Position and movement
-  $name:es-ES: Posición y movimiento
 - Appearance:
+  - Density: full
+    $name: Display density
+    $name:es-ES: Modo de visualización
+    $options:
+      - full: Full
+      - compact: Compact
+      - minimal: Minimal
+      - micro: Micro (smallest)
+    $options:es-ES:
+      - full: Completo
+      - compact: Compacto
+      - minimal: Minimalista
+      - micro: Micro (mínimo espacio)
   - Skin: custom
     $name: Panel skin
     $name:es-ES: Skin de toda la interfaz
@@ -122,99 +139,720 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
     $name:es-ES: Contorno en modo transparente
     $description: Draw an outline around each expanded section.
     $description:es-ES: Dibuja una línea del color de cada sección abierta sin añadir fondo.
-  - Palette: custom
-    $name: Panel palette
-    $name:es-ES: Paleta de toda la interfaz
-    $options:
-      - custom: Use custom colors
-      - cyan: Electric cyan
-      - violet: Violet
-      - lime: Lime
-      - amber: Amber
-      - rose: Neon pink
-      - ice: Ice white
-    $options:es-ES:
-      - custom: Usar colores personalizados
-      - cyan: Cian eléctrico
-      - violet: Violeta
-      - lime: Lima
-      - amber: Ámbar
-      - rose: Rosa neón
-      - ice: Blanco hielo
   - Opacity: 100
     $name: Background opacity (%)
     $name:es-ES: Opacidad del fondo (%)
     $description: From 0 (transparent) to 100 (opaque). Text, controls and indicators keep their opacity.
     $description:es-ES: De 0 (transparente) a 100 (opaco). El texto, los controles y los indicadores conservan su opacidad.
-  - Background: '#060D18'
-    $name: Background color
-    $name:es-ES: Color del fondo
-  - Accent: '#00E5FF'
-    $name: Global and CPU accent
-    $name:es-ES: Acento general y CPU
-  - Text: '#E6FAFF'
-    $name: Primary text
-    $name:es-ES: Texto principal
-  - Secondary: '#9BBACA'
-    $name: Secondary text
-    $name:es-ES: Texto secundario
-  $name: Appearance
-  $name:es-ES: Apariencia
-- Drives:
-  - Palette: inherit
-    $name: Section palette
-    $name:es-ES: Paleta de esta sección
+  $name: Design and appearance
+  $name:es-ES: Diseño y apariencia
+- Typography:
+  - Profile: custom
+    $name: Typography preset
+    $name:es-ES: Perfil de legibilidad
+    $description: Custom enables all manual controls below. Other presets override them.
+    $description:es-ES: Personalizado aplica los ajustes manuales inferiores. Los perfiles los sustituyen.
     $options:
-      - inherit: Use panel palette
+      - custom: Custom
+      - original: Original
+      - crisp: High clarity
+      - contrast: High contrast
+      - future: Futuristic
+      - transparent: Transparent desktop
+    $options:es-ES:
+      - custom: Personalizado
+      - original: Original
+      - crisp: Alta nitidez
+      - contrast: Alto contraste
+      - future: Futurista
+      - transparent: Escritorio transparente
+  - Font: segoe
+    $name: Font family
+    $name:es-ES: Tipo de letra
+    $options:
+      - segoe: Segoe UI
+      - arial: Arial
+      - tahoma: Tahoma
+      - verdana: Verdana
+      - bahnschrift: Bahnschrift
+      - consolas: Consolas
+      - calibri: Calibri
+  - Weight: normal
+    $name: Font weight
+    $name:es-ES: Grosor de letra
+    $options:
+      - light: Light
+      - normal: Normal
+      - medium: Medium
+      - semibold: Semibold
+      - bold: Bold
+    $options:es-ES:
+      - light: Fino
+      - normal: Normal
+      - medium: Medio
+      - semibold: Seminegrita
+      - bold: Negrita
+  - Size: 100
+    $name: Text size (%)
+    $name:es-ES: Tamaño del texto (%)
+    $description: 80 to 150; limited by the available height to prevent clipping.
+    $description:es-ES: De 80 a 150; limitado por la altura disponible para evitar recortes.
+  - Smoothing: grayscale
+    $name: Font smoothing
+    $name:es-ES: Suavizado
+    $options:
+      - none: None
+      - grayscale: Grayscale antialiasing
+      - cleartype: ClearType (opaque surfaces only)
+    $options:es-ES:
+      - none: Sin suavizado
+      - grayscale: Antialias en escala de grises
+      - cleartype: ClearType (solo superficies opacas)
+  - TextLegibility: outline
+    $name: Text legibility
+    $name:es-ES: Legibilidad del texto
+    $description: Applies to text in all skins and display modes.
+    $description:es-ES: Se aplica al texto en todos los skins y modos de visualización.
+    $options:
+      - clean: Clean text
+      - outline: Fine outline
+      - shadow: Shadow
+      - backing: Contrast backing
+    $options:es-ES:
+      - clean: Texto limpio
+      - outline: Contorno fino
+      - shadow: Sombra
+      - backing: Fondo de contraste
+  - OutlineWidth: 1
+    $name: Outline thickness (pixels at 96 DPI)
+    $name:es-ES: Grosor del contorno (píxeles a 96 DPI)
+    $description: 1 to 3; only for Outline.
+    $description:es-ES: De 1 a 3; solo para Contorno.
+  - ShadowStrength: 75
+    $name: Shadow intensity (%)
+    $name:es-ES: Intensidad de sombra (%)
+    $description: 0 to 100; only for Shadow.
+    $description:es-ES: De 0 a 100; solo para Sombra.
+  - AutoContrast: true
+    $name: Automatic text contrast
+    $name:es-ES: Contraste automático del texto
+  - LegibilityOpacity: 65
+    $name: Legibility backing opacity (%)
+    $name:es-ES: Opacidad del fondo de legibilidad (%)
+    $description: Local backing on solid surfaces; section backing on a transparent desktop.
+    $description:es-ES: Fondo local en superficies sólidas; fondo de sección sobre escritorio transparente.
+  $name: Typography and legibility
+  $name:es-ES: Tipografía y legibilidad
+- Colors:
+  - Palette: custom
+    $name: Panel palette
+    $name:es-ES: Paleta de toda la interfaz
+    $options:
+      - custom: Use custom colors
+      - free: Free color palette
       - cyan: Electric cyan
       - violet: Violet
       - lime: Lime
       - amber: Amber
       - rose: Neon pink
       - ice: Ice white
+      - red: Signal red
+      - coral: Coral
+      - orange: Orange
+      - gold: Gold
+      - yellow: Lemon yellow
+      - mint: Mint
+      - emerald: Emerald
+      - green: Electric green
+      - jade: Jade
+      - teal: Turquoise
+      - aqua: Aquamarine
+      - sky: Sky blue
+      - blue: Electric blue
+      - royal: Royal blue
+      - indigo: Indigo
+      - lavender: Lavender
+      - purple: Purple
+      - magenta: Magenta
+      - fuchsia: Fuchsia
+      - salmon: Salmon
+      - peach: Peach
+      - cream: Cream
+      - silver: Silver
+      - white: Pure white
     $options:es-ES:
-      - inherit: Heredar de la interfaz
+      - custom: Usar colores personalizados
+      - free: Paleta de color libre
       - cyan: Cian eléctrico
       - violet: Violeta
       - lime: Lima
       - amber: Ámbar
       - rose: Rosa neón
       - ice: Blanco hielo
+      - red: Rojo señal
+      - coral: Coral
+      - orange: Naranja
+      - gold: Oro
+      - yellow: Amarillo limón
+      - mint: Menta
+      - emerald: Esmeralda
+      - green: Verde eléctrico
+      - jade: Jade
+      - teal: Turquesa
+      - aqua: Aguamarina
+      - sky: Azul cielo
+      - blue: Azul eléctrico
+      - royal: Azul real
+      - indigo: Índigo
+      - lavender: Lavanda
+      - purple: Púrpura
+      - magenta: Magenta
+      - fuchsia: Fucsia
+      - salmon: Salmón
+      - peach: Melocotón
+      - cream: Crema
+      - silver: Plata
+      - white: Blanco puro
+  - CustomPalette: '#00E5FF'
+    #! $format: colorRgb
+    $name: Custom palette color
+    $name:es-ES: Color de la paleta personalizada
+    $description: Used when Free color palette is selected above.
+    $description:es-ES: Se usa al elegir Paleta de color libre en el desplegable anterior.
+  - OverrideSkinColors: false
+    $name: Apply custom text and background to all skins
+    $name:es-ES: Aplicar texto y fondo personalizados a todos los skins
+  - Background: '#060D18'
+    #! $format: colorRgb
+    $name: Background color
+    $name:es-ES: Color del fondo
+  - Accent: '#00E5FF'
+    #! $format: colorRgb
+    $name: Global and CPU accent
+    $name:es-ES: Acento general y CPU
+  - Text: '#E6FAFF'
+    #! $format: colorRgb
+    $name: Primary text
+    $name:es-ES: Texto principal
+  - Secondary: '#9BBACA'
+    #! $format: colorRgb
+    $name: Secondary text
+    $name:es-ES: Texto secundario
+  - RamAccent: '#C77DFF'
+    #! $format: colorRgb
+    $name: RAM accent
+    $name:es-ES: Acento de RAM
+  - GpuAccent: '#B9F65F'
+    #! $format: colorRgb
+    $name: GPU accent
+    $name:es-ES: Acento de GPU
+  $name: Custom colors and palettes
+  $name:es-ES: Colores y paletas
+- SectionColors:
+  - DrivesPalette: inherit
+    $name: Drives - palette
+    $name:es-ES: Discos - paleta
+    $options:
+      - inherit: Use panel palette
+      - free: Free color palette
+      - cyan: Electric cyan
+      - violet: Violet
+      - lime: Lime
+      - amber: Amber
+      - rose: Neon pink
+      - ice: Ice white
+      - red: Signal red
+      - coral: Coral
+      - orange: Orange
+      - gold: Gold
+      - yellow: Lemon yellow
+      - mint: Mint
+      - emerald: Emerald
+      - green: Electric green
+      - jade: Jade
+      - teal: Turquoise
+      - aqua: Aquamarine
+      - sky: Sky blue
+      - blue: Electric blue
+      - royal: Royal blue
+      - indigo: Indigo
+      - lavender: Lavender
+      - purple: Purple
+      - magenta: Magenta
+      - fuchsia: Fuchsia
+      - salmon: Salmon
+      - peach: Peach
+      - cream: Cream
+      - silver: Silver
+      - white: Pure white
+    $options:es-ES:
+      - inherit: Heredar de la interfaz
+      - free: Paleta de color libre
+      - cyan: Cian eléctrico
+      - violet: Violeta
+      - lime: Lima
+      - amber: Ámbar
+      - rose: Rosa neón
+      - ice: Blanco hielo
+      - red: Rojo señal
+      - coral: Coral
+      - orange: Naranja
+      - gold: Oro
+      - yellow: Amarillo limón
+      - mint: Menta
+      - emerald: Esmeralda
+      - green: Verde eléctrico
+      - jade: Jade
+      - teal: Turquesa
+      - aqua: Aguamarina
+      - sky: Azul cielo
+      - blue: Azul eléctrico
+      - royal: Azul real
+      - indigo: Índigo
+      - lavender: Lavanda
+      - purple: Púrpura
+      - magenta: Magenta
+      - fuchsia: Fucsia
+      - salmon: Salmón
+      - peach: Melocotón
+      - cream: Crema
+      - silver: Plata
+      - white: Blanco puro
+  - DrivesCustomPalette: '#00E5FF'
+    #! $format: colorRgb
+    $name: Drives - free color
+    $name:es-ES: Discos - color libre
+  - AudioPalette: inherit
+    $name: Audio - palette
+    $name:es-ES: Audio - paleta
+    $options:
+      - inherit: Use panel palette
+      - free: Free color palette
+      - cyan: Electric cyan
+      - violet: Violet
+      - lime: Lime
+      - amber: Amber
+      - rose: Neon pink
+      - ice: Ice white
+      - red: Signal red
+      - coral: Coral
+      - orange: Orange
+      - gold: Gold
+      - yellow: Lemon yellow
+      - mint: Mint
+      - emerald: Emerald
+      - green: Electric green
+      - jade: Jade
+      - teal: Turquoise
+      - aqua: Aquamarine
+      - sky: Sky blue
+      - blue: Electric blue
+      - royal: Royal blue
+      - indigo: Indigo
+      - lavender: Lavender
+      - purple: Purple
+      - magenta: Magenta
+      - fuchsia: Fuchsia
+      - salmon: Salmon
+      - peach: Peach
+      - cream: Cream
+      - silver: Silver
+      - white: Pure white
+    $options:es-ES:
+      - inherit: Heredar de la interfaz
+      - free: Paleta de color libre
+      - cyan: Cian eléctrico
+      - violet: Violeta
+      - lime: Lima
+      - amber: Ámbar
+      - rose: Rosa neón
+      - ice: Blanco hielo
+      - red: Rojo señal
+      - coral: Coral
+      - orange: Naranja
+      - gold: Oro
+      - yellow: Amarillo limón
+      - mint: Menta
+      - emerald: Esmeralda
+      - green: Verde eléctrico
+      - jade: Jade
+      - teal: Turquesa
+      - aqua: Aguamarina
+      - sky: Azul cielo
+      - blue: Azul eléctrico
+      - royal: Azul real
+      - indigo: Índigo
+      - lavender: Lavanda
+      - purple: Púrpura
+      - magenta: Magenta
+      - fuchsia: Fucsia
+      - salmon: Salmón
+      - peach: Melocotón
+      - cream: Crema
+      - silver: Plata
+      - white: Blanco puro
+  - AudioCustomPalette: '#00E5FF'
+    #! $format: colorRgb
+    $name: Audio - free color
+    $name:es-ES: Audio - color libre
+  - PerformancePalette: inherit
+    $name: Performance - palette
+    $name:es-ES: Rendimiento - paleta
+    $options:
+      - inherit: Use panel palette
+      - free: Free color palette
+      - cyan: Electric cyan
+      - violet: Violet
+      - lime: Lime
+      - amber: Amber
+      - rose: Neon pink
+      - ice: Ice white
+      - red: Signal red
+      - coral: Coral
+      - orange: Orange
+      - gold: Gold
+      - yellow: Lemon yellow
+      - mint: Mint
+      - emerald: Emerald
+      - green: Electric green
+      - jade: Jade
+      - teal: Turquoise
+      - aqua: Aquamarine
+      - sky: Sky blue
+      - blue: Electric blue
+      - royal: Royal blue
+      - indigo: Indigo
+      - lavender: Lavender
+      - purple: Purple
+      - magenta: Magenta
+      - fuchsia: Fuchsia
+      - salmon: Salmon
+      - peach: Peach
+      - cream: Cream
+      - silver: Silver
+      - white: Pure white
+    $options:es-ES:
+      - inherit: Heredar de la interfaz
+      - free: Paleta de color libre
+      - cyan: Cian eléctrico
+      - violet: Violeta
+      - lime: Lima
+      - amber: Ámbar
+      - rose: Rosa neón
+      - ice: Blanco hielo
+      - red: Rojo señal
+      - coral: Coral
+      - orange: Naranja
+      - gold: Oro
+      - yellow: Amarillo limón
+      - mint: Menta
+      - emerald: Esmeralda
+      - green: Verde eléctrico
+      - jade: Jade
+      - teal: Turquesa
+      - aqua: Aguamarina
+      - sky: Azul cielo
+      - blue: Azul eléctrico
+      - royal: Azul real
+      - indigo: Índigo
+      - lavender: Lavanda
+      - purple: Púrpura
+      - magenta: Magenta
+      - fuchsia: Fucsia
+      - salmon: Salmón
+      - peach: Melocotón
+      - cream: Crema
+      - silver: Plata
+      - white: Blanco puro
+  - PerformanceCustomPalette: '#00E5FF'
+    #! $format: colorRgb
+    $name: Performance - free color
+    $name:es-ES: Rendimiento - color libre
+  - NetworkPalette: inherit
+    $name: Network - palette
+    $name:es-ES: Red - paleta
+    $options:
+      - inherit: Use panel palette
+      - free: Free color palette
+      - cyan: Electric cyan
+      - violet: Violet
+      - lime: Lime
+      - amber: Amber
+      - rose: Neon pink
+      - ice: Ice white
+      - red: Signal red
+      - coral: Coral
+      - orange: Orange
+      - gold: Gold
+      - yellow: Lemon yellow
+      - mint: Mint
+      - emerald: Emerald
+      - green: Electric green
+      - jade: Jade
+      - teal: Turquoise
+      - aqua: Aquamarine
+      - sky: Sky blue
+      - blue: Electric blue
+      - royal: Royal blue
+      - indigo: Indigo
+      - lavender: Lavender
+      - purple: Purple
+      - magenta: Magenta
+      - fuchsia: Fuchsia
+      - salmon: Salmon
+      - peach: Peach
+      - cream: Cream
+      - silver: Silver
+      - white: Pure white
+    $options:es-ES:
+      - inherit: Heredar de la interfaz
+      - free: Paleta de color libre
+      - cyan: Cian eléctrico
+      - violet: Violeta
+      - lime: Lima
+      - amber: Ámbar
+      - rose: Rosa neón
+      - ice: Blanco hielo
+      - red: Rojo señal
+      - coral: Coral
+      - orange: Naranja
+      - gold: Oro
+      - yellow: Amarillo limón
+      - mint: Menta
+      - emerald: Esmeralda
+      - green: Verde eléctrico
+      - jade: Jade
+      - teal: Turquesa
+      - aqua: Aguamarina
+      - sky: Azul cielo
+      - blue: Azul eléctrico
+      - royal: Azul real
+      - indigo: Índigo
+      - lavender: Lavanda
+      - purple: Púrpura
+      - magenta: Magenta
+      - fuchsia: Fucsia
+      - salmon: Salmón
+      - peach: Melocotón
+      - cream: Crema
+      - silver: Plata
+      - white: Blanco puro
+  - NetworkCustomPalette: '#00E5FF'
+    #! $format: colorRgb
+    $name: Network - free color
+    $name:es-ES: Red - color libre
+  - RecycleBinPalette: inherit
+    $name: RecycleBin - palette
+    $name:es-ES: Papelera - paleta
+    $options:
+      - inherit: Use panel palette
+      - free: Free color palette
+      - cyan: Electric cyan
+      - violet: Violet
+      - lime: Lime
+      - amber: Amber
+      - rose: Neon pink
+      - ice: Ice white
+      - red: Signal red
+      - coral: Coral
+      - orange: Orange
+      - gold: Gold
+      - yellow: Lemon yellow
+      - mint: Mint
+      - emerald: Emerald
+      - green: Electric green
+      - jade: Jade
+      - teal: Turquoise
+      - aqua: Aquamarine
+      - sky: Sky blue
+      - blue: Electric blue
+      - royal: Royal blue
+      - indigo: Indigo
+      - lavender: Lavender
+      - purple: Purple
+      - magenta: Magenta
+      - fuchsia: Fuchsia
+      - salmon: Salmon
+      - peach: Peach
+      - cream: Cream
+      - silver: Silver
+      - white: Pure white
+    $options:es-ES:
+      - inherit: Heredar de la interfaz
+      - free: Paleta de color libre
+      - cyan: Cian eléctrico
+      - violet: Violeta
+      - lime: Lima
+      - amber: Ámbar
+      - rose: Rosa neón
+      - ice: Blanco hielo
+      - red: Rojo señal
+      - coral: Coral
+      - orange: Naranja
+      - gold: Oro
+      - yellow: Amarillo limón
+      - mint: Menta
+      - emerald: Esmeralda
+      - green: Verde eléctrico
+      - jade: Jade
+      - teal: Turquesa
+      - aqua: Aguamarina
+      - sky: Azul cielo
+      - blue: Azul eléctrico
+      - royal: Azul real
+      - indigo: Índigo
+      - lavender: Lavanda
+      - purple: Púrpura
+      - magenta: Magenta
+      - fuchsia: Fucsia
+      - salmon: Salmón
+      - peach: Melocotón
+      - cream: Crema
+      - silver: Plata
+      - white: Blanco puro
+  - RecycleBinCustomPalette: '#00E5FF'
+    #! $format: colorRgb
+    $name: RecycleBin - free color
+    $name:es-ES: Papelera - color libre
+  $name: Individual section colors
+  $name:es-ES: Colores por sección
+- Layout:
+  - Draggable: true
+    $name: Allow dragging
+    $name:es-ES: Permitir arrastrar
+    $description: Drag the panel using the dots in any section header.
+    $description:es-ES: Arrastra el panel desde los puntos de cualquiera de sus cabeceras.
+  - Resizable: true
+    $name: Allow resizing
+    $name:es-ES: Permitir redimensionar
+    $description: Drag the lower-right handle. The panel remembers its size.
+    $description:es-ES: Arrastra el tirador de la esquina inferior derecha. El panel guarda el tamaño.
+  - StartupAnimation: true
+    $name: Startup animation
+    $name:es-ES: Animación al iniciar
+    $description: Show Loading at the center of the saved display before moving to the panel position.
+    $description:es-ES: Muestra Cargando en el centro del monitor guardado y se desplaza hasta la ubicación del panel.
+  - Position: '1'
+    $name: Panel position
+    $name:es-ES: Posición del panel
+    $options:
+      - '0': Top left
+      - '1': Top right
+      - '2': Bottom left
+      - '3': Bottom right
+      - '4': Center
+      - '5': Remember dragged position
+      - '6': Full-height left side
+      - '7': Full-height right side
+    $options:es-ES:
+      - '0': Arriba a la izquierda
+      - '1': Arriba a la derecha
+      - '2': Abajo a la izquierda
+      - '3': Abajo a la derecha
+      - '4': Centro
+      - '5': Recordar posición arrastrada
+      - '6': Lateral izquierdo completo
+      - '7': Lateral derecho completo
+  $name: Position and dimensions
+  $name:es-ES: Posición y dimensiones
+- Drives:
+  - Density: inherit
+    $name: Display density
+    $name:es-ES: Modo de visualización
+    $options:
+      - inherit: Use panel mode
+      - full: Full
+      - compact: Compact
+      - minimal: Minimal
+      - micro: Micro (smallest)
+    $options:es-ES:
+      - inherit: Heredar del panel
+      - full: Completo
+      - compact: Compacto
+      - minimal: Minimalista
+      - micro: Micro (mínimo espacio)
   - HoverMotion: true
     $name: Animate drives on hover
     $name:es-ES: Desplazar el disco al pasar el ratón
   $name: Drives
   $name:es-ES: Discos
 - Audio:
+  - Density: inherit
+    $name: Display density
+    $name:es-ES: Modo de visualización
+    $options:
+      - inherit: Use panel mode
+      - full: Full
+      - compact: Compact
+      - minimal: Minimal
+      - micro: Micro (smallest)
+    $options:es-ES:
+      - inherit: Heredar del panel
+      - full: Completo
+      - compact: Compacto
+      - minimal: Minimalista
+      - micro: Micro (mínimo espacio)
   - MediaControls: true
     $name: Show media controls
     $name:es-ES: Mostrar controles multimedia
     $description: Show the active media session and playback controls below the mixer.
     $description:es-ES: Muestra la pista y los controles de la sesión multimedia activa debajo del mezclador.
-  - Palette: inherit
-    $name: Section palette
-    $name:es-ES: Paleta de esta sección
+  - BottomView: waveform
+    $name: Lower audio area
+    $name:es-ES: Zona inferior de audio
     $options:
-      - inherit: Use panel palette
-      - cyan: Electric cyan
-      - violet: Violet
-      - lime: Lime
-      - amber: Amber
-      - rose: Neon pink
-      - ice: Ice white
+      - waveform: Music visualizer
+      - shortcuts: Windows audio shortcuts
+      - hidden: Hidden
     $options:es-ES:
-      - inherit: Heredar de la interfaz
-      - cyan: Cian eléctrico
-      - violet: Violeta
-      - lime: Lima
-      - amber: Ámbar
-      - rose: Rosa neón
-      - ice: Blanco hielo
+      - waveform: Visualizador de música
+      - shortcuts: Accesos de audio de Windows
+      - hidden: Oculta
   - Wave: true
     $name: Show and animate the audio waveform
     $name:es-ES: Mostrar y animar la onda de audio
-  $name: Audio
+  $name: Audio and multimedia
+  $name:es-ES: Audio y multimedia
+- Performance:
+  - Density: inherit
+    $name: Display density
+    $name:es-ES: Modo de visualización
+    $options:
+      - inherit: Use panel mode
+      - full: Full
+      - compact: Compact
+      - minimal: Minimal
+      - micro: Micro (smallest)
+    $options:es-ES:
+      - inherit: Heredar del panel
+      - full: Completo
+      - compact: Compacto
+      - minimal: Minimalista
+      - micro: Micro (mínimo espacio)
+  - Smooth: true
+    $name: Animate gauges
+    $name:es-ES: Animar el desplazamiento de los manómetros
+  - ShowProcesses: true
+    $name: Show process list
+    $name:es-ES: Mostrar la lista de procesos
+  $name: Performance
+  $name:es-ES: Rendimiento
 - Network:
+  - Density: inherit
+    $name: Display density
+    $name:es-ES: Modo de visualización
+    $options:
+      - inherit: Use panel mode
+      - full: Full
+      - compact: Compact
+      - minimal: Minimal
+      - micro: Micro (smallest)
+    $options:es-ES:
+      - inherit: Heredar del panel
+      - full: Completo
+      - compact: Compacto
+      - minimal: Minimalista
+      - micro: Micro (mínimo espacio)
   - View: integrated
     $name: Network view
     $name:es-ES: Vista de Red
@@ -230,18 +868,27 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
       - hidden: Oculto
   $name: Network
   $name:es-ES: Red
-- Sounds:
-  - Startup: true
-    $name: Startup sound
-    $name:es-ES: Sonido al iniciar
-  - OpenDrive: true
-    $name: Sound when opening a drive
-    $name:es-ES: Sonido al abrir un disco
-  - EmptyBin: true
-    $name: Sound when emptying the Recycle Bin
-    $name:es-ES: Sonido al vaciar la Papelera
-  $name: Sounds
-  $name:es-ES: Sonidos
+- RecycleBin:
+  - Density: inherit
+    $name: Display density
+    $name:es-ES: Modo de visualización
+    $options:
+      - inherit: Use panel mode
+      - full: Full
+      - compact: Compact
+      - minimal: Minimal
+      - micro: Micro (smallest)
+    $options:es-ES:
+      - inherit: Heredar del panel
+      - full: Completo
+      - compact: Compacto
+      - minimal: Minimalista
+      - micro: Micro (mínimo espacio)
+  - Flash: true
+    $name: Flash when emptying the Recycle Bin
+    $name:es-ES: Destello al vaciar la papelera
+  $name: Recycle Bin
+  $name:es-ES: Papelera
 - Temperatures:
   - Provider: automatic
     $name: Source
@@ -268,67 +915,20 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
     $name:es-ES: Sensor de placa en LibreHardwareMonitor
     $description: Use 0 for detection by name. Enter a channel number only if you have identified the motherboard sensor on your NCT6798D.
     $description:es-ES: 0 detecta el sensor por nombre. Si aparece como Temperature #2 en el NCT6798D, escribe 2 para usar ese canal.
-  $name: Temperatures
-  $name:es-ES: Temperaturas
-- Performance:
-  - Palette: inherit
-    $name: Section palette
-    $name:es-ES: Paleta de esta sección
-    $options:
-      - inherit: Use panel palette
-      - cyan: Electric cyan
-      - violet: Violet
-      - lime: Lime
-      - amber: Amber
-      - rose: Neon pink
-      - ice: Ice white
-    $options:es-ES:
-      - inherit: Heredar de la interfaz
-      - cyan: Cian eléctrico
-      - violet: Violeta
-      - lime: Lima
-      - amber: Ámbar
-      - rose: Rosa neón
-      - ice: Blanco hielo
-  - Smooth: true
-    $name: Animate gauges
-    $name:es-ES: Animar el desplazamiento de los manómetros
-  - ShowProcesses: true
-    $name: Show process list
-    $name:es-ES: Mostrar la lista de procesos
-  - RamAccent: '#C77DFF'
-    $name: RAM accent
-    $name:es-ES: Acento de RAM
-  - GpuAccent: '#B9F65F'
-    $name: GPU accent
-    $name:es-ES: Acento de GPU
-  $name: Performance
-  $name:es-ES: Rendimiento
-- RecycleBin:
-  - Palette: inherit
-    $name: Section palette
-    $name:es-ES: Paleta de esta sección
-    $options:
-      - inherit: Use panel palette
-      - cyan: Electric cyan
-      - violet: Violet
-      - lime: Lime
-      - amber: Amber
-      - rose: Neon pink
-      - ice: Ice white
-    $options:es-ES:
-      - inherit: Heredar de la interfaz
-      - cyan: Cian eléctrico
-      - violet: Violeta
-      - lime: Lima
-      - amber: Ámbar
-      - rose: Rosa neón
-      - ice: Blanco hielo
-  - Flash: true
-    $name: Flash when emptying the Recycle Bin
-    $name:es-ES: Destello al vaciar la papelera
-  $name: Recycle Bin
-  $name:es-ES: Papelera
+  $name: Advanced - sensors
+  $name:es-ES: Avanzado - sensores
+- Sounds:
+  - Startup: true
+    $name: Startup sound
+    $name:es-ES: Sonido al iniciar
+  - OpenDrive: true
+    $name: Sound when opening a drive
+    $name:es-ES: Sonido al abrir un disco
+  - EmptyBin: true
+    $name: Sound when emptying the Recycle Bin
+    $name:es-ES: Sonido al vaciar la Papelera
+  $name: Advanced - sounds
+  $name:es-ES: Avanzado - sonidos
 */
 // ==/WindhawkModSettings==
 
@@ -345,6 +945,8 @@ El panel básico funciona con Windows. Para ampliar las lecturas con temperatura
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <audiopolicy.h>
+#include <audioclient.h>
+#include <mmreg.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <pdh.h>
 #include <powrprof.h>
@@ -456,6 +1058,64 @@ int backdropOpacity = 100;
 bool driveMotion = true, showWave = true, showProcesses = true,
      binAnimation = true;
 bool textOnly = false, transparentOutline = false;
+enum class TextLegibility { clean, outline, shadow, backing };
+TextLegibility textLegibility = TextLegibility::outline;
+int legibilityOpacity = 65;
+std::wstring typographyFace = L"Segoe UI";
+int typographyWeight = FW_NORMAL, typographySize = 100, outlineWidth = 1, shadowStrength = 75;
+int typographyQuality = ANTIALIASED_QUALITY;
+bool autoTextContrast = true;
+std::wstring TypographySetting(const wchar_t* key) {
+    const auto value = Wh_GetStringSetting(key);
+    std::wstring result = value ? value : L"";
+    if (value) Wh_FreeStringSetting(value);
+    return result;
+}
+void ReadTypography() {
+    const auto face = TypographySetting(L"Typography.Font");
+    typographyFace = face == L"arial" ? L"Arial" : face == L"tahoma" ? L"Tahoma" :
+        face == L"verdana" ? L"Verdana" : face == L"bahnschrift" ? L"Bahnschrift" :
+        face == L"consolas" ? L"Consolas" : face == L"calibri" ? L"Calibri" : L"Segoe UI";
+    const auto weight = TypographySetting(L"Typography.Weight");
+    typographyWeight = weight == L"light" ? FW_LIGHT : weight == L"medium" ? FW_MEDIUM :
+        weight == L"semibold" ? FW_SEMIBOLD : weight == L"bold" ? FW_BOLD : FW_NORMAL;
+    typographySize = std::clamp(Wh_GetIntSetting(L"Typography.Size"), 80, 150);
+    const auto smoothing = TypographySetting(L"Typography.Smoothing");
+    typographyQuality = smoothing == L"none" ? NONANTIALIASED_QUALITY :
+        smoothing == L"cleartype" ? CLEARTYPE_QUALITY : ANTIALIASED_QUALITY;
+    const auto effect = TypographySetting(L"Typography.TextLegibility");
+    textLegibility = effect == L"clean" ? TextLegibility::clean : effect == L"shadow" ? TextLegibility::shadow :
+        effect == L"backing" ? TextLegibility::backing : TextLegibility::outline;
+    outlineWidth = std::clamp(Wh_GetIntSetting(L"Typography.OutlineWidth"), 1, 3);
+    shadowStrength = std::clamp(Wh_GetIntSetting(L"Typography.ShadowStrength"), 0, 100);
+    legibilityOpacity = std::clamp(Wh_GetIntSetting(L"Typography.LegibilityOpacity"), 0, 100);
+    autoTextContrast = Wh_GetIntSetting(L"Typography.AutoContrast") != 0;
+    const auto profile = TypographySetting(L"Typography.Profile");
+    if (profile == L"original" || profile == L"crisp" || profile == L"contrast" ||
+        profile == L"future" || profile == L"transparent") {
+        typographyFace = profile == L"future" ? L"Bahnschrift" : L"Segoe UI";
+        typographyWeight = profile == L"contrast" ? FW_SEMIBOLD : FW_NORMAL;
+        typographySize = profile == L"original" ? 100 : 110;
+        typographyQuality = ANTIALIASED_QUALITY;
+        autoTextContrast = true;
+        outlineWidth = profile == L"contrast" ? 2 : 1;
+        shadowStrength = 80;
+        legibilityOpacity = profile == L"contrast" ? 85 : 65;
+        textLegibility = profile == L"original" || profile == L"crisp" ? TextLegibility::clean :
+            profile == L"transparent" ? TextLegibility::backing : TextLegibility::outline;
+    }
+}
+enum class AudioBottom { waveform, shortcuts, hidden };
+AudioBottom audioBottom = AudioBottom::waveform;
+IAudioClient* loopClient{};
+IAudioCaptureClient* loopCapture{};
+WAVEFORMATEX* loopFormat{};
+std::array<float, 96> pcmLow{}, pcmHigh{};
+bool pcmReady = false;
+ULONGLONG nextLoopRetry = 0;
+void StopLoopback();
+void EnsureLoopback();
+void ClearPixelFonts();
 enum class Skin {
     custom,
     neon,
@@ -490,7 +1150,7 @@ void MapPanelDrawing(HDC dc, const RECT& physical, int width, int height) {
 }
 enum class ResizeAxis { both, width, height };
 ResizeAxis resizeAxis = ResizeAxis::both;
-constexpr int minWidthAdjustment = -320, minHeightAdjustment = -360;
+constexpr int minWidthAdjustment = -138, minHeightAdjustment = -110;
 int ScaleX(int value) {
     return MulDiv(value, widthScale * panelDpi, 9600);
 }
@@ -520,6 +1180,9 @@ HFONT overlayFont{}, overlayGaugeFont{}, captionFont{};
 void UpdateBackdrop();
 bool draggable = true;
 int panelAnchor = 1, configuredAnchor = -1;
+int sideScroll = 0, sideScrollMax = 0, sideViewport = 0, sideContent = 0;
+constexpr int sideRailWidth = 22;
+bool SideLayout() { return panelAnchor == 6 || panelAnchor == 7; }
 bool playStartupAnimation = true, deferPanelShow = false;
 bool startupSound = true, driveSound = true, binSound = true;
 HWND startupWindow{};
@@ -528,7 +1191,7 @@ ULONGLONG animationStart{};
 RECT startupArea{};
 int startupPhase = 0;
 void ApplyLayout();
-RECT waveArea{245, 75, 368, 105};
+RECT waveArea{12, 432, 368, 523};
 RECT binStatusArea{12, 48, 368, 83};
 
 struct Card {
@@ -547,6 +1210,90 @@ Card cards[] = {{.name = L"Discos", .key = L"Disks", .height = 359},
 constexpr int driveWidth = performanceWidth;
 
 constexpr int driveRowHeight = 75;
+// Display density changes layout, never the font size.
+enum class Density { inherit = -1, full = 0, compact = 1, minimal = 2, micro = 3 };
+Density panelDensity = Density::full;
+std::array<Density, 5> cardDensity{Density::inherit, Density::inherit,
+    Density::inherit, Density::inherit, Density::inherit};
+Density ReadDensity(const wchar_t* key, bool allowInherit) {
+    const auto v = Wh_GetStringSetting(key);
+    const std::wstring name = v ? v : L"";
+    if (v) Wh_FreeStringSetting(v);
+    if (name == L"full") return Density::full;
+    if (name == L"compact") return Density::compact;
+    if (name == L"minimal") return Density::minimal;
+    if (name == L"micro") return Density::micro;
+    return allowInherit ? Density::inherit : Density::full;
+}
+void ReadDensities() {
+    // Keep menu selections across reloads; a changed settings value wins.
+    const wchar_t* keys[]{L"Appearance.Density", L"Drives.Density", L"Audio.Density",
+        L"RecycleBin.Density", L"Performance.Density", L"Network.Density"};
+    const wchar_t* saved[]{L"DensityPanel", L"DensityDrives", L"DensityAudio",
+        L"DensityBin", L"DensityPerformance", L"DensityNetwork"};
+    for (int i = 0; i < 6; ++i) {
+        const auto configured = ReadDensity(keys[i], i != 0);
+        const auto settingKey = std::wstring(saved[i]) + L"Setting";
+        const int previous = Wh_GetIntValue(settingKey.c_str(), -99);
+        int effective = static_cast<int>(configured);
+        if (previous == effective)
+            effective = std::clamp(Wh_GetIntValue(saved[i], effective), i ? -1 : 0, 3);
+        else {
+            Wh_SetIntValue(settingKey.c_str(), effective);
+            Wh_SetIntValue(saved[i], effective);
+        }
+        if (i == 0) panelDensity = static_cast<Density>(effective);
+        else cardDensity[i - 1] = static_cast<Density>(effective);
+    }
+}
+Density Mode(const Card& card) {
+    const auto d = cardDensity[&card - cards];
+    return d == Density::inherit ? panelDensity : d;
+}
+bool MicroLayout() {
+    // Use the narrow stack only when the four primary sections are Micro.
+    // A user-selected larger section retains its original layout and controls.
+    for (int i = 0; i < 4; ++i)
+        if (Mode(cards[i]) != Density::micro) return false;
+    return true;
+}
+int MicroCardWidth() {
+    // Dense technical skins need less padding; curved skins retain breathing room.
+    switch (skin) {
+        case Skin::custom:   return 300;
+        case Skin::neon:     return 312;
+        case Skin::orbital:  return 336;
+        case Skin::terminal: return 300;
+        case Skin::reactor:  return 320;
+        case Skin::core:     return 320;
+        case Skin::patrol:   return 320;
+        case Skin::glass:    return 336;
+        case Skin::mesh:     return 308;
+        case Skin::pulse:    return 312;
+    }
+    return 320;
+}
+bool ScrollableLayout() { return SideLayout() || MicroLayout(); }
+bool HasMixer(Density d) { return d == Density::full || d == Density::compact; }
+int ReducedRadius() {
+    switch (skin) {
+        case Skin::terminal: return 1;
+        case Skin::mesh: return 3;
+        case Skin::neon: return 4;
+        case Skin::patrol: return 5;
+        case Skin::orbital: return 18;
+        case Skin::glass: return 16;
+        case Skin::reactor: return 6;
+        case Skin::core: return 12;
+        case Skin::pulse: return 10;
+        default: return 8;
+    }
+}
+int DriveRowHeight() {
+    const auto d = Mode(cards[0]);
+    return d == Density::full ? driveRowHeight : d == Density::compact ? 48 : d == Density::micro ? 25 : 30;
+}
+
 int hoveredDrive = -1;
 struct DriveRow {
     std::wstring path;
@@ -567,6 +1314,17 @@ struct Session {
     bool playing;
 };
 std::vector<Session> sessions;
+constexpr int mixerRowHeight = 27;
+constexpr int minimumMixerRows = 4;
+int MixerRows(size_t count) {
+    return std::max(minimumMixerRows, static_cast<int>(count));
+}
+int MixerRows() { return MixerRows(sessions.size()); }
+int MixerRowPixels() {
+    // Round down per row so the scaled list always fits all rows.
+    return std::max(1, mixerRowHeight * heightScale * panelDpi / 9600);
+}
+RECT mixerFrameArea{};
 IMMDeviceEnumerator* audio{};
 constexpr UINT mediaUpdated = WM_APP + 2;
 constexpr int mediaTitleId = 61, previousMediaId = 62, playMediaId = 63,
@@ -587,6 +1345,10 @@ HANDLE mediaStop{}, mediaWake{}, mediaThread{};
 INetworkListManager* networkManager{};
 enum class NetworkView { integrated, card, hidden };
 NetworkView networkView = NetworkView::integrated;
+bool NetworkAsCard() {
+    return networkView == NetworkView::card ||
+        (networkView == NetworkView::integrated && (SideLayout() || MicroLayout()));
+}
 constexpr wchar_t networkDetailsClass[] =
     L"Windhawk.DesktopControlPanel.NetworkDetails";
 HWND networkDetails{};
@@ -711,6 +1473,14 @@ COLORREF PaletteAccent(const wchar_t* key, COLORREF fallback) {
     std::wstring name = value ? value : L"";
     if (value)
         Wh_FreeStringSetting(value);
+    if (name == L"free")
+        {
+        std::wstring colorKey = key;
+        const auto dot = colorKey.rfind(L'.');
+        if (dot != std::wstring::npos)
+            colorKey.replace(colorKey.size() - 7, 7, L"CustomPalette");
+        return ReadColor(colorKey.c_str(), fallback);
+    }
     if (name == L"cyan")
         return RGB(0, 229, 255);
     if (name == L"violet")
@@ -723,6 +1493,30 @@ COLORREF PaletteAccent(const wchar_t* key, COLORREF fallback) {
         return RGB(255, 100, 173);
     if (name == L"ice")
         return RGB(226, 246, 255);
+    if (name == L"red") return RGB(255, 83, 102);
+    if (name == L"coral") return RGB(255, 130, 115);
+    if (name == L"orange") return RGB(255, 154, 69);
+    if (name == L"gold") return RGB(255, 209, 102);
+    if (name == L"yellow") return RGB(247, 236, 101);
+    if (name == L"mint") return RGB(114, 230, 181);
+    if (name == L"emerald") return RGB(56, 217, 150);
+    if (name == L"green") return RGB(102, 244, 122);
+    if (name == L"jade") return RGB(86, 201, 164);
+    if (name == L"teal") return RGB(70, 224, 210);
+    if (name == L"aqua") return RGB(158, 245, 226);
+    if (name == L"sky") return RGB(128, 216, 255);
+    if (name == L"blue") return RGB(110, 168, 255);
+    if (name == L"royal") return RGB(129, 148, 255);
+    if (name == L"indigo") return RGB(162, 160, 255);
+    if (name == L"lavender") return RGB(209, 185, 255);
+    if (name == L"purple") return RGB(178, 138, 250);
+    if (name == L"magenta") return RGB(241, 107, 223);
+    if (name == L"fuchsia") return RGB(255, 120, 200);
+    if (name == L"salmon") return RGB(255, 166, 160);
+    if (name == L"peach") return RGB(255, 208, 172);
+    if (name == L"cream") return RGB(245, 231, 198);
+    if (name == L"silver") return RGB(193, 206, 220);
+    if (name == L"white") return RGB(255, 255, 255);
     return fallback;
 }
 Skin ReadSkin() {
@@ -830,32 +1624,42 @@ void ApplySkinColors() {
     }
 }
 void UpdateColors() {
+    ReadDensities();
     const auto previousSkin = skin;
     skin = ReadSkin();
     if (skin != previousSkin) {
         dashboardProcesses = false;
         historyCount = 0;
     }
-    background = ReadColor(L"Appearance.Background", RGB(6, 13, 24));
-    textColor = ReadColor(L"Appearance.Text", RGB(230, 250, 255));
-    secondary = ReadColor(L"Appearance.Secondary", RGB(155, 186, 202));
-    accent = ReadColor(L"Appearance.Accent", RGB(0, 229, 255));
-    ramAccent = ReadColor(L"Performance.RamAccent", RGB(199, 125, 255));
-    gpuAccent = ReadColor(L"Performance.GpuAccent", RGB(185, 246, 95));
+    background = ReadColor(L"Colors.Background", RGB(6, 13, 24));
+    textColor = ReadColor(L"Colors.Text", RGB(230, 250, 255));
+    secondary = ReadColor(L"Colors.Secondary", RGB(155, 186, 202));
+    accent = ReadColor(L"Colors.Accent", RGB(0, 229, 255));
+    ramAccent = ReadColor(L"Colors.RamAccent", RGB(199, 125, 255));
+    gpuAccent = ReadColor(L"Colors.GpuAccent", RGB(185, 246, 95));
     if (skin != Skin::custom)
         ApplySkinColors();
+    if (skin != Skin::custom && Wh_GetIntSetting(L"Colors.OverrideSkinColors")) {
+        background = ReadColor(L"Colors.Background", background);
+        textColor = ReadColor(L"Colors.Text", textColor);
+        secondary = ReadColor(L"Colors.Secondary", secondary);
+        ramAccent = ReadColor(L"Colors.RamAccent", ramAccent);
+        gpuAccent = ReadColor(L"Colors.GpuAccent", gpuAccent);
+    }
     const auto skinAccent = accent;
-    accent = PaletteAccent(L"Appearance.Palette", accent);
-    if (accent != skinAccent) {
+    accent = PaletteAccent(L"Colors.Palette", accent);
+    if (accent != skinAccent && !Wh_GetIntSetting(L"Colors.OverrideSkinColors")) {
         ramAccent = Tint(accent, RGB(242, 245, 255), 25);
         gpuAccent = Tint(accent, RGB(7, 18, 31), 18);
     }
-    sectionColors[0] = PaletteAccent(L"Drives.Palette", accent);
-    sectionColors[1] = PaletteAccent(L"Audio.Palette", accent);
-    sectionColors[2] = PaletteAccent(L"RecycleBin.Palette", accent);
-    sectionColors[3] = PaletteAccent(L"Performance.Palette", accent);
-    sectionColors[4] = accent;
+    sectionColors[0] = PaletteAccent(L"SectionColors.DrivesPalette", accent);
+    sectionColors[1] = PaletteAccent(L"SectionColors.AudioPalette", accent);
+    sectionColors[2] = PaletteAccent(L"SectionColors.RecycleBinPalette", accent);
+    sectionColors[3] = PaletteAccent(L"SectionColors.PerformancePalette", accent);
+    sectionColors[4] = PaletteAccent(L"SectionColors.NetworkPalette", accent);
     textOnly = Wh_GetIntSetting(L"Appearance.TextOnly") != 0;
+    ReadTypography();
+    ClearPixelFonts();
     transparentOutline =
         Wh_GetIntSetting(L"Appearance.TransparentOutline") != 0;
     libreBoardSensor = Wh_GetIntSetting(L"Temperatures.LibreBoardSensor");
@@ -883,6 +1687,15 @@ void UpdateColors() {
     driveMotion = Wh_GetIntSetting(L"Drives.HoverMotion") != 0;
     showWave = Wh_GetIntSetting(L"Audio.Wave") != 0;
     mediaEnabled = Wh_GetIntSetting(L"Audio.MediaControls") != 0;
+    const auto bottomSetting = Wh_GetStringSetting(L"Audio.BottomView");
+    const std::wstring bottom = bottomSetting ? bottomSetting : L"";
+    if (bottomSetting)
+        Wh_FreeStringSetting(bottomSetting);
+    audioBottom = bottom == L"shortcuts" ? AudioBottom::shortcuts
+                : bottom == L"hidden" ? AudioBottom::hidden
+                                        : AudioBottom::waveform;
+    if (!showWave || audioBottom != AudioBottom::waveform)
+        StopLoopback();
     const auto view = Wh_GetStringSetting(L"Network.View");
     std::wstring networkMode = view ? view : L"";
     if (view)
@@ -897,7 +1710,7 @@ void UpdateColors() {
         std::clamp(Wh_GetIntSetting(L"Appearance.Opacity"), 0, 100);
     const auto position = Wh_GetStringSetting(L"Layout.Position");
     const int selected = position && position[0] >= L'0' &&
-                                 position[0] <= L'5' && position[1] == 0
+                                 position[0] <= L'7' && position[1] == 0
                              ? position[0] - L'0'
                              : 1;
     if (configuredAnchor < 0) {
@@ -905,15 +1718,16 @@ void UpdateColors() {
             Wh_GetIntValue(L"PanelConfiguredAnchor", -1);
         const int lastPosition = Wh_GetIntValue(L"PanelAnchor", -1);
         if (previousSetting == selected && lastPosition >= 0 &&
-            lastPosition <= 5)
+            lastPosition <= 7)
             panelAnchor = lastPosition;
-        else if (previousSetting == -1 &&
+        else if (selected < 6 && previousSetting == -1 &&
                  Wh_GetIntValue(L"PanelX", INT_MIN) != INT_MIN &&
                  Wh_GetIntValue(L"PanelY", INT_MIN) != INT_MIN)
             panelAnchor = 5;
         else
             panelAnchor = selected;
     } else if (configuredAnchor != selected) {
+        sideScroll = 0;
         panelAnchor = selected;
         Wh_SetIntValue(L"PanelAnchor", panelAnchor);
         Wh_SetIntValue(L"PanelConfiguredAnchor", selected);
@@ -978,6 +1792,7 @@ void UpdateSlider(HWND slider, int percent) {
         SendMessageW(slider, TBM_SETPOS, TRUE, percent);
 }
 void SetList(HWND list, const std::vector<std::wstring>& rows) {
+    const bool wasVisible = (GetWindowLongPtrW(list, GWL_STYLE) & WS_VISIBLE) != 0;
     LRESULT selected = SendMessageW(list, LB_GETCURSEL, 0, 0);
     SendMessageW(list, WM_SETREDRAW, FALSE, 0);
     SendMessageW(list, LB_RESETCONTENT, 0, 0);
@@ -987,6 +1802,8 @@ void SetList(HWND list, const std::vector<std::wstring>& rows) {
     if (selected >= 0 && static_cast<size_t>(selected) < rows.size())
         SendMessageW(list, LB_SETCURSEL, selected, 0);
     SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    // WM_SETREDRAW can restore WS_VISIBLE even for a hidden control.
+    if (!wasVisible) ShowWindow(list, SW_HIDE);
     InvalidateRect(list, nullptr, TRUE);
 }
 std::wstring Size(ULONGLONG bytes) {
@@ -2071,6 +2888,7 @@ void RefreshDrives(Card& card) {
         }
         return;
     }
+    const auto previousCount = drives.size();
     hoveredDrive = -1;
     const auto oldTop = SendMessageW(card.list, LB_GETTOPINDEX, 0, 0);
     drives = std::move(next);
@@ -2081,6 +2899,8 @@ void RefreshDrives(Card& card) {
     if (oldTop > 0 && !drives.empty())
         SendMessageW(card.list, LB_SETTOPINDEX,
                      std::min<size_t>(oldTop, drives.size() - 1), 0);
+    if (Mode(card) == Density::micro && previousCount != drives.size() && panelHost)
+        ApplyLayout();
 }
 
 std::array<POINT, 8> Chamfer(const RECT& bounds, int cut) {
@@ -2146,36 +2966,261 @@ void FillRounded(HDC dc, const RECT& rect, int radius, COLORREF color) {
     DeleteObject(fill);
 }
 
-void PaintText(HDC dc,
-               const wchar_t* text,
-               int length,
-               RECT* area,
-               UINT style) {
-    if (!textOnly) {
-        DrawTextW(dc, text, length, area, style);
-        return;
+// Draw text at device-pixel resolution instead of stretching the glyphs with
+// the anisotropic map used for card geometry. A small solid backing is needed
+// on a color-key window: antialiased pixels blended with magenta are visible.
+struct PixelFontEntry { HFONT source; int height; int quality; HFONT handle; };
+std::vector<PixelFontEntry> pixelFonts;
+void ClearPixelFonts() {
+    for (const auto& entry : pixelFonts)
+        DeleteObject(entry.handle);
+    pixelFonts.clear();
+}
+HFONT PixelFont(HFONT source, int height, int quality) {
+    for (const auto& entry : pixelFonts)
+        if (entry.source == source && entry.height == height && entry.quality == quality)
+            return entry.handle;
+    LOGFONTW spec{};
+    if (!source || !GetObjectW(source, sizeof(spec), &spec))
+        return nullptr;
+    spec.lfHeight = -height;
+    spec.lfWidth = 0;
+    spec.lfQuality = static_cast<BYTE>(quality);
+    if (source != symbolFont) {
+        const bool heading = spec.lfWeight >= FW_SEMIBOLD;
+        spec.lfWeight = std::min<int>(FW_BOLD, typographyWeight + (heading ? 200 : 0));
+        lstrcpynW(spec.lfFaceName, typographyFace.c_str(), LF_FACESIZE);
     }
-    const auto oldColor = GetTextColor(dc);
-    auto currentFont = GetCurrentObject(dc, OBJ_FONT);
-    auto replacement =
-        currentFont == gaugeFont ? overlayGaugeFont : overlayFont;
-    const auto previous = replacement ? SelectObject(dc, replacement) : nullptr;
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(14, 17, 25));
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            if (!x && !y)
-                continue;
-            auto edge = *area;
-            OffsetRect(&edge, x, y);
-            DrawTextW(dc, text, length, &edge, style);
+    auto result = CreateFontIndirectW(&spec);
+    if (result) {
+        if (pixelFonts.size() >= 96)
+            ClearPixelFonts();
+        pixelFonts.push_back({source, height, quality, result});
+    }
+    return result;
+}
+double RelativeLuminance(COLORREF color) {
+    auto channel = [](int v) {
+        const double x = v / 255.0;
+        return x <= 0.04045 ? x / 12.92 : std::pow((x + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(GetRValue(color)) +
+           0.7152 * channel(GetGValue(color)) +
+           0.0722 * channel(GetBValue(color));
+}
+COLORREF ReadableColor(COLORREF desired, COLORREF surface) {
+    const double a = RelativeLuminance(desired), b = RelativeLuminance(surface);
+    if ((std::max(a, b) + 0.05) / (std::min(a, b) + 0.05) >= 4.5)
+        return desired;
+    return (1.05 / (b + 0.05) >= (b + 0.05) / 0.05)
+               ? RGB(255, 255, 255) : RGB(0, 0, 0);
+}
+// Render an antialiased coverage mask on black, then composite it without
+// ever mixing glyph edges with the magenta transparency key. A color-key
+// window cannot display fractional alpha on a completely unknown desktop.
+// For such pixels use a coverage threshold (or an optional fine outline).
+struct TextDib {
+    HDC dc{};
+    HBITMAP bitmap{};
+    HGDIOBJ previous{};
+    DWORD* bits{};
+    TextDib(HDC target, int width, int height) {
+        BITMAPINFO info{};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = width;
+        info.bmiHeader.biHeight = -height;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        dc = CreateCompatibleDC(target);
+        if (dc) {
+            void* pixels = nullptr;
+            bitmap = CreateDIBSection(target, &info, DIB_RGB_COLORS,
+                                      &pixels, nullptr, 0);
+            if (bitmap) {
+                previous = SelectObject(dc, bitmap);
+                if (previous && previous != HGDI_ERROR)
+                    bits = static_cast<DWORD*>(pixels);
+            }
         }
     }
-    SetTextColor(dc, RGB(255, 255, 255));
-    DrawTextW(dc, text, length, area, style);
-    SetTextColor(dc, oldColor);
-    if (previous)
-        SelectObject(dc, previous);
+    ~TextDib() {
+        if (previous && previous != HGDI_ERROR) SelectObject(dc, previous);
+        if (bitmap) DeleteObject(bitmap);
+        if (dc) DeleteDC(dc);
+    }
+    TextDib(const TextDib&) = delete;
+    TextDib& operator=(const TextDib&) = delete;
+};
+DWORD TextPixel(COLORREF color) {
+    // BI_RGB DIB memory: B, G, R, unused (little endian).
+    DWORD p = (DWORD(GetRValue(color)) << 16) |
+              (DWORD(GetGValue(color)) << 8) | DWORD(GetBValue(color));
+    return p == 0x00FF00FFu ? 0x00FE00FFu : p;
+}
+COLORREF TextColorFromPixel(DWORD p) {
+    return RGB((p >> 16) & 255, (p >> 8) & 255, p & 255);
+}
+void PaintText(HDC dc, const wchar_t* text, int length, RECT* area, UINT style) {
+    if (!text || !area || !*text || length == 0 ||
+        area->right <= area->left || area->bottom <= area->top)
+        return;
+    POINT points[]{{area->left, area->top}, {area->right, area->bottom}};
+    if (!LPtoDP(dc, points, 2)) return;
+    RECT pixels{points[0].x, points[0].y, points[1].x, points[1].y};
+    const int w = pixels.right - pixels.left, h = pixels.bottom - pixels.top;
+    if (w <= 2 || h <= 2 || w > 8192 || h > 4096) return;
+    auto source = reinterpret_cast<HFONT>(GetCurrentObject(dc, OBJ_FONT));
+    LOGFONTW spec{};
+    if (!source || !GetObjectW(source, sizeof(spec), &spec)) return;
+    const int base = std::abs(spec.lfHeight);
+    const double sx = double(w) / (area->right - area->left);
+    const double sy = double(h) / (area->bottom - area->top);
+    const int targetHeight = static_cast<int>(std::lround(base * std::min(sx, sy) * (source == symbolFont ? 1.0 : typographySize / 100.0)));
+    const int minHeight = std::max(1, MulDiv(12, panelDpi, 96));
+    int fontHeight = std::max(1, std::min(h - 2, std::max(minHeight, targetHeight)));
+    const int saved = SaveDC(dc);
+    if (!saved) return;
+    SetMapMode(dc, MM_TEXT);
+    SetWindowOrgEx(dc, 0, 0, nullptr);
+    SetViewportOrgEx(dc, 0, 0, nullptr);
+    IntersectClipRect(dc, pixels.left, pixels.top, pixels.right, pixels.bottom);
+    const COLORREF desired = GetTextColor(dc);
+    TextDib mask(dc, w, h), dest(dc, w, h);
+    if (!mask.bits || !dest.bits ||
+        !BitBlt(dest.dc, 0, 0, w, h, dc, pixels.left, pixels.top, SRCCOPY)) {
+        // Do not fall back to color-key-contaminated antialiasing.
+        LOGFONTW fallback = spec;
+        fallback.lfHeight = -fontHeight;
+        fallback.lfWidth = 0;
+        fallback.lfQuality = NONANTIALIASED_QUALITY;
+        if (source != symbolFont) {
+            fallback.lfWeight = std::min<int>(FW_BOLD, typographyWeight + (spec.lfWeight >= FW_SEMIBOLD ? 200 : 0));
+            lstrcpynW(fallback.lfFaceName, typographyFace.c_str(), LF_FACESIZE);
+        }
+        if (auto f = CreateFontIndirectW(&fallback)) {
+            auto old = SelectObject(dc, f);
+            SetBkMode(dc, TRANSPARENT);
+            DrawTextW(dc, text, length, &pixels, style | DT_NOPREFIX);
+            SelectObject(dc, old);
+            DeleteObject(f);
+        }
+        RestoreDC(dc, saved);
+        return;
+    }
+    const bool clearType = typographyQuality == CLEARTYPE_QUALITY && !textOnly && backdropOpacity == 100;
+    const int quality = typographyQuality == CLEARTYPE_QUALITY && !clearType ? ANTIALIASED_QUALITY : typographyQuality;
+    const auto oldFont = SelectObject(mask.dc, source);
+    const bool single = (style & DT_SINGLELINE) != 0;
+    // Fit the actual line metrics, not just the nominal character height.
+    // The media label reserves room for two lines.
+    const int availableLine = single ? h : std::max(1, h / 2);
+    while (fontHeight > 1) {
+        if (auto f = PixelFont(source, fontHeight, quality)) SelectObject(mask.dc, f);
+        TEXTMETRICW metrics{};
+        if (!GetTextMetricsW(mask.dc, &metrics) || metrics.tmHeight <= availableLine)
+            break;
+        SelectObject(mask.dc, source);
+        --fontHeight;
+    }
+    if (auto f = PixelFont(source, fontHeight, quality)) SelectObject(mask.dc, f);
+    PatBlt(mask.dc, 0, 0, w, h, BLACKNESS);
+    SetBkMode(mask.dc, TRANSPARENT);
+    SetTextColor(mask.dc, RGB(255, 255, 255));
+    RECT local{0, 0, w, h};
+    DrawTextW(mask.dc, text, length, &local, style | DT_NOPREFIX);
+    SelectObject(mask.dc, oldFont);
+    GdiFlush();
+    constexpr DWORD key = 0x00FF00FFu;
+    const bool outline = textLegibility == TextLegibility::outline;
+    const bool shadow = textLegibility == TextLegibility::shadow && shadowStrength > 0;
+    const bool backing = textLegibility == TextLegibility::backing && legibilityOpacity > 0;
+    const bool knownBackground = !textOnly && backdropOpacity == 100;
+    const bool opaqueBacking = knownBackground || (textOnly && backing && legibilityOpacity == 100);
+    const COLORREF estimated = textOnly ? RGB(15, 19, 27) : background;
+    const DWORD sample = dest.bits[(h / 2) * w + w / 2] & 0x00FFFFFFu;
+    const COLORREF surface = sample == key ? estimated : TextColorFromPixel(sample);
+    const COLORREF patchColor = textOnly ? RGB(15, 19, 27) :
+        RelativeLuminance(surface) < 0.06 ? RGB(44, 51, 63) : RGB(15, 19, 27);
+    const COLORREF contrastSurface = backing ? Tint(surface,patchColor,legibilityOpacity) : surface;
+    const COLORREF color = autoTextContrast ? ReadableColor(desired, contrastSurface) : desired;
+    const DWORD foreground = TextPixel(color);
+    const DWORD edge = TextPixel(RelativeLuminance(color) > 0.4 ?
+        (knownBackground && RelativeLuminance(surface) < 0.06 ? RGB(76, 91, 109) : RGB(8, 10, 14)) : RGB(245, 248, 252));
+    const int radius = std::clamp(MulDiv(outlineWidth, panelDpi, 96), 1, 8);
+    const int shiftShadow = std::max(1, MulDiv(2, panelDpi, 96));
+    auto coverage = [&](int x, int y) -> unsigned {
+        if (x < 0 || x >= w || y < 0 || y >= h) return 0;
+        const DWORD p = mask.bits[y * w + x];
+        return std::max({p & 255u, (p >> 8) & 255u, (p >> 16) & 255u});
+    };
+    auto blend = [&](DWORD fg, DWORD bg, unsigned a) -> DWORD {
+        DWORD result = 0;
+        for (unsigned shift : {0u, 8u, 16u}) {
+            const unsigned f = (fg >> shift) & 255u, b = (bg >> shift) & 255u;
+            result |= ((f * a + b * (255u - a) + 127u) / 255u) << shift;
+        }
+        return result == key ? 0x00FE00FFu : result;
+    };
+    // Tight backing around the actual glyphs, rather than a full text control.
+    int bx0 = w, by0 = h, bx1 = 0, by1 = 0;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) if (coverage(x,y)) {
+        bx0 = std::min(bx0,x); by0 = std::min(by0,y);
+        bx1 = std::max(bx1,x+1); by1 = std::max(by1,y+1);
+    }
+    if (bx1 <= bx0 || by1 <= by0) { RestoreDC(dc,saved); return; }
+    const int padding = std::max({4,radius,shiftShadow});
+    const int x0=std::max(0,bx0-padding), x1=std::min(w,bx1+padding);
+    const int y0=std::max(0,by0-padding), y1=std::min(h,by1+padding);
+    bx0 -= 4; by0 -= 2; bx1 += 4; by1 += 2;
+    // Separable maximum filter for outline: O(radius) instead of O(radius^2).
+    std::vector<unsigned char> dilated;
+    if (outline) {
+        std::vector<unsigned char> horizontal(static_cast<size_t>(w)*h,0);
+        dilated.resize(static_cast<size_t>(w)*h,0);
+        for (int y=y0; y<y1; ++y) for (int x=x0; x<x1; ++x) {
+            unsigned v=0;
+            for (int dx=-radius; dx<=radius && v<255; ++dx) v=std::max(v,coverage(x+dx,y));
+            horizontal[y*w+x]=static_cast<unsigned char>(v);
+        }
+        for (int y=y0; y<y1; ++y) for (int x=x0; x<x1; ++x) {
+            unsigned v=0;
+            for (int dy=-radius; dy<=radius && v<255; ++dy)
+                if (y+dy>=y0 && y+dy<y1) v=std::max(v,static_cast<unsigned>(horizontal[(y+dy)*w+x]));
+            dilated[y*w+x]=static_cast<unsigned char>(v);
+        }
+    }
+    for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) {
+        const int i = y*w+x;
+        const unsigned a = coverage(x,y);
+        DWORD dst = dest.bits[i] & 0x00FFFFFFu;
+        const bool local = backing && !textOnly && x >= bx0 && x < bx1 && y >= by0 && y < by1;
+        if (local && (dst != key || knownBackground))
+            dst = blend(TextPixel(patchColor), dst == key ? TextPixel(estimated) : dst, legibilityOpacity*255u/100u);
+        unsigned effect = 0;
+        if (outline && a < 255) effect = dilated[i];
+        else if (shadow) effect = coverage(x-shiftShadow,y-shiftShadow)*shadowStrength/100u;
+        if (dst == key && opaqueBacking && (a || effect)) dst = TextPixel(estimated);
+        if (dst == key) {
+            if (effect >= 48) dst = edge;
+            if (a >= 112) dst = foreground;
+            dest.bits[i] = dst;
+            continue;
+        }
+        if (effect) dst = blend(edge,dst,effect);
+        if (a && clearType) {
+            DWORD result = 0, maskPixel = mask.bits[i];
+            for (unsigned shift : {0u,8u,16u}) {
+                const unsigned alpha=(maskPixel>>shift)&255u;
+                const unsigned f=(foreground>>shift)&255u, b=(dst>>shift)&255u;
+                result |= ((f*alpha+b*(255u-alpha)+127u)/255u)<<shift;
+            }
+            dst = result == key ? 0x00FE00FFu : result;
+        } else if (a) dst = blend(foreground,dst,a);
+        dest.bits[i] = dst;
+    }
+    BitBlt(dc, pixels.left, pixels.top, w, h, dest.dc, 0, 0, SRCCOPY);
+    RestoreDC(dc, saved);
 }
 
 COLORREF CardAccent(HWND window) {
@@ -2185,37 +3230,54 @@ COLORREF CardAccent(HWND window) {
     return accent;
 }
 
-void DrawOverlayCaption(HDC dc,
-                        const wchar_t* text,
-                        RECT area,
-                        UINT style,
-                        COLORREF color) {
-    const auto previous =
-        SelectObject(dc, captionFont ? captionFont : overlayFont);
-    const auto oldMode = SetBkMode(dc, TRANSPARENT);
-    const auto oldColor = SetTextColor(dc, RGB(14, 17, 25));
-    constexpr POINT edges[]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
-    for (const auto& offset : edges) {
-        auto outline = area;
-        OffsetRect(&outline, offset.x, offset.y);
-        DrawTextW(dc, text, -1, &outline, style);
-    }
-    SetTextColor(dc, textOnly ? RGB(250, 252, 255) : color);
-    DrawTextW(dc, text, -1, &area, style);
+void DrawOverlayCaption(HDC dc, const wchar_t* text, RECT area,
+                        UINT style, COLORREF color, bool heading = false) {
+    const auto previous = SelectObject(dc, heading && captionFont ? captionFont : font);
+    const auto oldColor = SetTextColor(dc, color);
+    PaintText(dc, text, -1, &area, style);
     SetTextColor(dc, oldColor);
-    SetBkMode(dc, oldMode);
     SelectObject(dc, previous);
+}
+// A common information hierarchy, but each skin retains its visual language.
+void ReducedMeter(HDC dc, RECT r, int percent, COLORREF color) {
+    if (r.right <= r.left || r.bottom <= r.top || percent < 0) return;
+    percent = std::clamp(percent, 0, 100);
+    const int w = r.right-r.left, h = r.bottom-r.top;
+    const auto muted = Tint(background, color, 28);
+    if (skin == Skin::terminal || skin == Skin::reactor || skin == Skin::mesh || skin == Skin::patrol) {
+        const int count = skin == Skin::terminal ? 14 : skin == Skin::reactor ? 9 : skin == Skin::mesh ? 18 : 12;
+        for (int j=0; j<count; ++j) {
+            const int l=r.left+w*j/count, rr=r.left+w*(j+1)/count-2;
+            if (rr>l) FillRounded(dc,{l,r.top,rr,r.bottom},skin==Skin::reactor?3:1,
+                percent*count >= (j+1)*100 ? color : muted);
+        }
+    } else if (skin == Skin::orbital || skin == Skin::glass || skin == Skin::core) {
+        FillRounded(dc,r,h,muted);
+        const int end=r.left+w*percent/100;
+        if (end>r.left) FillRounded(dc,{r.left,r.top,end,r.bottom},h,color);
+        if (skin == Skin::core && end>r.left+4) FillRounded(dc,{end-4,r.top,end,r.bottom},2,RGB(255,244,208));
+    } else {
+        FillRounded(dc,r,skin==Skin::neon?1:3,muted);
+        const int end=r.left+w*percent/100;
+        if (end>r.left) FillRounded(dc,{r.left,r.top,end,r.bottom},skin==Skin::pulse?5:1,color);
+        if (skin==Skin::pulse && end>r.left+3) FillRounded(dc,{end-3,r.top,end,r.bottom},2,RGB(245,232,255));
+    }
 }
 void DrawLabel(const DRAWITEMSTRUCT& item) {
     FillRect(item.hDC, &item.rcItem, brush);
-    wchar_t label[256]{};
-    GetWindowTextW(item.hwndItem, label, ARRAYSIZE(label));
+    const int length = GetWindowTextLengthW(item.hwndItem);
+    std::wstring label(static_cast<size_t>(length) + 1, L'\0');
+    GetWindowTextW(item.hwndItem, label.data(), length + 1);
     auto area = item.rcItem;
-    InflateRect(&area, -1, 0);
-    DrawOverlayCaption(
-        item.hDC, label, area,
-        DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX,
-        CardAccent(GetParent(item.hwndItem)));
+    InflateRect(&area, -2, 0);
+    const bool media = item.CtlID == mediaTitleId;
+    const bool wrap = media && Mode(cards[1]) != Density::micro;
+    DrawOverlayCaption(item.hDC, label.c_str(), area,
+        wrap ? DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX
+              : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX,
+        media ? RGB(245, 248, 252) :
+            (item.CtlID == 21 || item.CtlID == 35 ? textColor : CardAccent(GetParent(item.hwndItem))),
+        item.CtlID == 1 || item.CtlID == 23);
 }
 
 bool RenderAlternateDrive(HDC dc,
@@ -2314,6 +3376,45 @@ void RenderDrive(const DRAWITEMSTRUCT& item) {
     const auto& row = drives[item.itemID];
     const bool pointed = static_cast<int>(item.itemID) == hoveredDrive;
     const bool focused = (item.itemState & ODS_FOCUS) != 0;
+    const auto density = Mode(cards[0]);
+    if (density != Density::full) {
+        const int left = rect.left + 8, right = rect.right - 8;
+        if (right - left < 120) return;
+        const bool detail = density == Density::compact;
+        if (!textOnly)
+            FillRounded(dc, {rect.left + 2, rect.top + 1, rect.right - 2, rect.bottom - 2},
+                        ReducedRadius(), Tint(background, accent, pointed || focused ? 23 : 10));
+        const auto value = row.fraction < 0 ? std::wstring(L"—") :
+            std::to_wstring(static_cast<int>(row.fraction * 100 + 0.5)) + L" %";
+        std::wstring compactTitle = row.title;
+        if (density == Density::micro && !row.path.empty() && temperatureProvider.load() != TemperatureProvider::off) {
+            const auto temp = temperatures.disks.find(row.path[0]);
+            if (temp != temperatures.disks.end()) {
+                compactTitle = row.path.substr(0, 2) + L" · " + std::to_wstring(temp->second) + L"° " +
+                    (row.title.size() > 2 ? row.title.substr(2) : L"");
+            }
+        }
+        DrawOverlayCaption(dc, compactTitle.c_str(), {left, rect.top + 2, right - 72,
+            rect.top + (detail ? 23 : density == Density::micro ? 24 : 28)}, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, textColor);
+        DrawOverlayCaption(dc, value.c_str(), {right - 70, rect.top + 2, right,
+            rect.top + (detail ? 23 : density == Density::micro ? 24 : 28)}, DT_SINGLELINE | DT_VCENTER | DT_RIGHT, accent);
+        if (density == Density::micro && skin != Skin::custom && row.fraction >= 0) {
+            // A slim occupancy cue, outside the label and without a taller row.
+            const int bottom = rect.bottom - 3;
+            const int top = rect.top + 3;
+            const int filled = static_cast<int>((bottom-top) * std::clamp(row.fraction,0.0,1.0));
+            if (!textOnly) FillRounded(dc,{rect.left+3,top,rect.left+5,bottom},1,Tint(background,accent,28));
+            if (filled > 0) FillRounded(dc,{rect.left+3,bottom-filled,rect.left+5,bottom},1,accent);
+        }
+        if (detail) {
+            const bool meter = skin != Skin::custom && right-left > 330 && row.fraction >= 0;
+            DrawOverlayCaption(dc, row.usage.c_str(), {left, rect.top + 24, meter ? right-100 : right-3,
+                rect.top + 45}, DT_SINGLELINE | DT_END_ELLIPSIS, textColor);
+            if (meter) ReducedMeter(dc,{right-94,rect.top+30,right-3,rect.top+39},
+                static_cast<int>(row.fraction*100+0.5),accent);
+        }
+        return;
+    }
     if (RenderAlternateDrive(dc, rect, row, pointed || focused, accent))
         return;
     const int left = rect.left + 21;
@@ -2421,7 +3522,11 @@ void DrawButton(const DRAWITEMSTRUCT& item) {
         (item.CtlID == 51 && resizeAxis == ResizeAxis::height);
     const bool focused = (item.itemState & ODS_FOCUS) != 0;
     if (!textOnly) {
-        FillRounded(item.hDC, bounds, 12,
+        const auto parent = GetParent(item.hwndItem);
+        int radius = 12;
+        for (const auto& card : cards)
+            if (card.window == parent && Mode(card) != Density::full) { radius = ReducedRadius(); break; }
+        FillRounded(item.hDC, bounds, radius,
                     Tint(background, accent,
                          disabled   ? 7
                          : selected ? 32
@@ -2477,7 +3582,7 @@ void DrawAudioRow(const DRAWITEMSTRUCT& item) {
     bounds.right -= 8;
     auto oldFont = SelectObject(dc, font);
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, selected ? accent : textColor);
+    SetTextColor(dc, RGB(245, 248, 252));
     PaintText(dc, label, -1, &bounds,
               DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
     SelectObject(dc, oldFont);
@@ -2679,58 +3784,148 @@ void DrawGauge(HDC dc,
     SelectObject(dc, oldFont);
 }
 
-void DrawAudioWave(HDC dc) {
-    const auto accent = sectionColors[1];
-    if (!textOnly)
-        FillRounded(dc, waveArea, 15, Tint(background, accent, 10));
-    const int middle = (waveArea.top + waveArea.bottom) / 2;
-    auto pen = CreatePen(PS_SOLID, 2, waveMuted ? secondary : accent);
-    auto oldPen = SelectObject(dc, pen);
-    if (waveMuted) {
-        MoveToEx(dc, waveArea.left + 10, middle, nullptr);
-        LineTo(dc, waveArea.right - 10, middle);
-    } else {
-        POINT trace[ARRAYSIZE(wave)]{};
-        for (size_t i = 0; i < ARRAYSIZE(wave); i++) {
-            const double amplitude =
-                std::sqrt(std::clamp(wave[i], 0.0f, 1.0f)) * 12;
-            const int direction = i % 2 == 0 ? 1 : -1;
-            trace[i] = {
-                waveArea.left + 8 +
-                    static_cast<int>(i) *
-                        (waveArea.right - waveArea.left - 16) / 31,
-                middle + direction * static_cast<int>(std::lround(amplitude))};
-        }
-        if (skin == Skin::neon || skin == Skin::reactor ||
-            skin == Skin::patrol || skin == Skin::pulse) {
-            for (size_t i = 0; i < ARRAYSIZE(trace); i++) {
-                const auto& bar = trace[i];
-                if (skin == Skin::reactor && i % 2)
-                    continue;
-                const auto height = std::abs(bar.y - middle);
-                MoveToEx(dc, bar.x, middle - height, nullptr);
-                LineTo(dc, bar.x, middle + height + 1);
-            }
-        } else if (skin == Skin::terminal) {
-            const auto peak =
-                *std::max_element(std::begin(wave), std::end(wave));
-            const int width =
-                static_cast<int>((waveArea.right - waveArea.left - 16) *
-                                 std::sqrt(std::clamp(peak, 0.0f, 1.0f)));
-            FillRounded(
-                dc,
-                {waveArea.left + 8, middle - 2, waveArea.right - 8, middle + 2},
-                4, Tint(background, accent, 35));
-            if (width > 0)
-                FillRounded(dc,
-                            {waveArea.left + 8, middle - 2,
-                             waveArea.left + 8 + width, middle + 2},
-                            4, accent);
-        } else
-            Polyline(dc, trace, ARRAYSIZE(trace));
+void StopLoopback() {
+    if (loopClient) loopClient->Stop();
+    if (loopCapture) loopCapture->Release();
+    if (loopClient) loopClient->Release();
+    if (loopFormat) CoTaskMemFree(loopFormat);
+    loopCapture = nullptr;
+    loopClient = nullptr;
+    loopFormat = nullptr;
+    pcmReady = false;
+    pcmLow.fill(0);
+    pcmHigh.fill(0);
+}
+void EnsureLoopback() {
+    if (loopClient || !audio || waveEndpoint.empty() || !showWave ||
+        audioBottom != AudioBottom::waveform || allFolded || cards[1].folded ||
+        GetTickCount64() < nextLoopRetry)
+        return;
+    nextLoopRetry = GetTickCount64() + 3000;
+    IMMDevice* device{};
+    if (FAILED(audio->GetDevice(waveEndpoint.c_str(), &device))) return;
+    const auto hr = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+                                    reinterpret_cast<void**>(&loopClient));
+    device->Release();
+    if (FAILED(hr) || !loopClient || FAILED(loopClient->GetMixFormat(&loopFormat)) ||
+        !loopFormat || FAILED(loopClient->Initialize(AUDCLNT_SHAREMODE_SHARED,
+            AUDCLNT_STREAMFLAGS_LOOPBACK, 1000000, 0, loopFormat, nullptr)) ||
+        FAILED(loopClient->GetService(__uuidof(IAudioCaptureClient),
+                                     reinterpret_cast<void**>(&loopCapture))) ||
+        FAILED(loopClient->Start())) {
+        StopLoopback();
     }
-    SelectObject(dc, oldPen);
-    DeleteObject(pen);
+}
+float DecodePcm(const BYTE* sample, unsigned format, unsigned bits) {
+    if (format == WAVE_FORMAT_IEEE_FLOAT && bits == 32) {
+        float value{}; std::memcpy(&value, sample, sizeof(value));
+        return std::isfinite(value) ? std::clamp(value, -1.0f, 1.0f) : 0.0f;
+    }
+    if (format != WAVE_FORMAT_PCM) return 0;
+    if (bits == 8) return (static_cast<int>(sample[0]) - 128) / 128.0f;
+    if (bits == 16) {
+        short value{}; std::memcpy(&value, sample, sizeof(value));
+        return value / 32768.0f;
+    }
+    if (bits == 24) {
+        int value = sample[0] | (sample[1] << 8) | (sample[2] << 16);
+        if (value & 0x800000) value -= 0x1000000;
+        return value / 8388608.0f;
+    }
+    if (bits == 32) {
+        int value{}; std::memcpy(&value, sample, sizeof(value));
+        return static_cast<float>(value / 2147483648.0);
+    }
+    return 0;
+}
+bool ReadLoopback() {
+    EnsureLoopback();
+    if (!loopCapture || !loopFormat) return false;
+    unsigned format = loopFormat->wFormatTag;
+    if (format == WAVE_FORMAT_EXTENSIBLE && loopFormat->cbSize >= 22)
+        format = reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(loopFormat)->SubFormat.Data1;
+    const unsigned bits = loopFormat->wBitsPerSample;
+    const unsigned bytes = bits / 8, channels = loopFormat->nChannels;
+    const unsigned stride = loopFormat->nBlockAlign;
+    if (!channels || !bytes || stride < channels * bytes ||
+        !((format == WAVE_FORMAT_IEEE_FLOAT && bits == 32) ||
+          (format == WAVE_FORMAT_PCM && (bits == 8 || bits == 16 || bits == 24 || bits == 32)))) {
+        StopLoopback(); return false;
+    }
+    bool received = false;
+    for (int packet = 0; packet < 32; ++packet) {
+        UINT32 pending{};
+        if (FAILED(loopCapture->GetNextPacketSize(&pending))) {
+            StopLoopback(); return false;
+        }
+        if (!pending) break;
+        BYTE* data{}; UINT32 frames{}; DWORD flags{};
+        if (FAILED(loopCapture->GetBuffer(&data, &frames, &flags, nullptr, nullptr))) {
+            StopLoopback(); return false;
+        }
+        if (frames) {
+            received = true;
+            pcmLow.fill(0); pcmHigh.fill(0);
+            if (data && !(flags & AUDCLNT_BUFFERFLAGS_SILENT) && !waveMuted) {
+                for (UINT32 i = 0; i < frames; ++i) {
+                    const size_t bin = static_cast<size_t>(i) * pcmLow.size() / frames;
+                    for (unsigned c = 0; c < channels; ++c) {
+                        const float v = DecodePcm(data + static_cast<size_t>(i) * stride + c * bytes, format, bits);
+                        pcmLow[bin] = std::min(pcmLow[bin], v);
+                        pcmHigh[bin] = std::max(pcmHigh[bin], v);
+                    }
+                }
+            }
+        }
+        if (FAILED(loopCapture->ReleaseBuffer(frames))) {
+            StopLoopback(); return false;
+        }
+    }
+    if (!received) { pcmLow.fill(0); pcmHigh.fill(0); }
+    pcmReady = true;
+    return true;
+}
+void DrawAudioWave(HDC dc) {
+    const auto color = sectionColors[1];
+    const bool micro = Mode(cards[1]) == Density::micro;
+    if (waveArea.bottom - waveArea.top < (micro ? 30 : 40)) return;
+    if (!textOnly)
+        FillRounded(dc, waveArea, Mode(cards[1]) == Density::full ? 15 : ReducedRadius(), Tint(background, color, 8));
+    auto previous = SelectObject(dc, font);
+    SetTextColor(dc, color);
+    RECT title{waveArea.left + 6, waveArea.top + 4,
+               micro ? waveArea.left + 70 : waveArea.right - 8, waveArea.top + 26};
+    PaintText(dc, micro ? (pcmReady ? UiText(L"Onda", L"Wave") : UiText(L"Nivel", L"Level")) :
+                  (pcmReady ? UiText(L"Onda de audio · salida activa", L"Audio waveform · active output")
+                          : UiText(L"Nivel de audio · salida activa", L"Audio level · active output")),
+              -1, &title, DT_SINGLELINE | DT_END_ELLIPSIS);
+    SelectObject(dc, previous);
+    const int left = waveArea.left + (micro ? 74 : 10), right = waveArea.right - 10;
+    const int top = waveArea.top + (micro ? 5 : 30), bottom = waveArea.bottom - (micro ? 5 : 8);
+    if (right <= left || bottom <= top) return;
+    const int mid = (top + bottom) / 2, amplitude = std::max(1, (bottom - top) / 2 - 2);
+    auto grid = CreatePen(PS_SOLID, 1, textOnly ? RGB(100, 110, 120) : Tint(background, color, 30));
+    auto signal = CreatePen(PS_SOLID, 2, color);
+    auto old = SelectObject(dc, grid);
+    MoveToEx(dc, left, mid, nullptr); LineTo(dc, right, mid);
+    SelectObject(dc, signal);
+    if (!waveMuted && pcmReady) {
+        for (size_t i = 0; i < pcmLow.size(); ++i) {
+            const int x = left + static_cast<int>((right - left) * i / (pcmLow.size() - 1));
+            const int y1 = mid - static_cast<int>(std::lround(pcmHigh[i] * amplitude));
+            const int y2 = mid - static_cast<int>(std::lround(pcmLow[i] * amplitude));
+            MoveToEx(dc, x, y1, nullptr); LineTo(dc, x, y2 + 1);
+        }
+    } else if (!waveMuted) {
+        // Fallback when the endpoint doesn't allow loopback: real peak history,
+        // not fabricated PCM samples. Label explicitly describes the fallback.
+        for (size_t i = 0; i < ARRAYSIZE(wave); ++i) {
+            const int x = left + static_cast<int>((right - left) * i / (ARRAYSIZE(wave) - 1));
+            const int level = static_cast<int>(std::sqrt(std::clamp(wave[i], 0.0f, 1.0f)) * amplitude);
+            MoveToEx(dc, x, mid - level, nullptr); LineTo(dc, x, mid + level + 1);
+        }
+    }
+    SelectObject(dc, old); DeleteObject(signal); DeleteObject(grid);
 }
 
 void AnimatePanel() {
@@ -2747,26 +3942,29 @@ void AnimatePanel() {
                 std::abs(delta) < 0.6)
                 gaugeMotion[i] = value;
             else
-                gaugeMotion[i] += delta * 0.28;
+                gaugeMotion[i] += delta * 0.12;
             redraw = true;
         }
         if (redraw)
             InvalidateCard(cards[3].window, gaugeArea);
     }
-    if (cards[1].window && !cards[1].folded) {
+    if (cards[1].window && !cards[1].folded && showWave &&
+        audioBottom == AudioBottom::waveform) {
+        const bool wasPcm = pcmReady;
+        const auto previousLow = pcmLow, previousHigh = pcmHigh;
+        const bool hadPeak = std::any_of(std::begin(wave), std::end(wave),
+                                        [](float v) { return v > 0.001f; });
+        const bool pcm = ReadLoopback();
         float peak = 0;
-        if (waveMeter && !waveMuted && showWave)
+        if (!pcm && waveMeter && !waveMuted)
             waveMeter->GetPeakValue(&peak);
-        bool changing =
-            peak > 0.001f ||
-            std::any_of(std::begin(wave), std::end(wave),
-                        [](float signal) { return signal > 0.001f; });
-        if (changing) {
-            std::move(wave + 1, wave + ARRAYSIZE(wave), wave);
-            wave[ARRAYSIZE(wave) - 1] = peak;
+        std::move(wave + 1, wave + ARRAYSIZE(wave), wave);
+        wave[ARRAYSIZE(wave) - 1] = peak;
+        if (pcm != wasPcm || pcmLow != previousLow || pcmHigh != previousHigh ||
+            (!pcm && (hadPeak || peak > 0.001f)))
             InvalidateCard(cards[1].window, waveArea);
-        }
     }
+
     if (binFlashUntil && GetTickCount64() >= binFlashUntil) {
         binFlashUntil = 0;
         if (cards[2].window)
@@ -2985,7 +4183,12 @@ void RefreshMixer(Card& card, const std::wstring& id) {
         lastRows = std::move(rows);
         lastDevice = id;
     }
+    const int oldRows = MixerRows();
     sessions = std::move(next);
+    if (MixerRows() != oldRows && HasMixer(Mode(card)) &&
+        !card.folded && !allFolded && panelHost)
+        ApplyLayout();
+    SendMessageW(card.sessions, LB_SETTOPINDEX, 0, 0);
     bool hasSession = SendMessageW(card.sessions, LB_GETCURSEL, 0, 0) >= 0;
     EnableWindow(card.sessionSlider, hasSession);
     EnableWindow(card.sessionMute, hasSession);
@@ -3033,13 +4236,17 @@ void RefreshStereoMix(Card& card) {
         capture->Release();
     }
     HWND button = GetDlgItem(card.window, 29);
-    UpdateLabel(button, selected ? UiText(L"Mezcla estéreo · entrada activa",
+    if (Mode(card) != Density::micro)
+        UpdateLabel(button, selected ? UiText(L"Mezcla estéreo · entrada activa",
                                           L"Stereo Mix · active input")
                         : stereoMixId.empty()
                             ? UiText(L"Mezcla estéreo · entrada no habilitada",
                                      L"Stereo Mix · input disabled")
                             : UiText(L"Usar Mezcla estéreo como entrada",
                                      L"Use Stereo Mix as input"));
+    if (Mode(card) == Density::micro)
+        UpdateLabel(button, selected ? UiText(L"Activa", L"Active") :
+            stereoMixId.empty() ? UiText(L"No disp.", L"Unavailable") : UiText(L"Activar", L"Enable"));
     EnableWindow(button, !stereoMixId.empty() && !selected);
     HWND slider = GetDlgItem(card.window, 34);
     HWND label = GetDlgItem(card.window, 35);
@@ -3088,6 +4295,8 @@ void SetWaveEndpoint(const std::wstring& id, bool muted) {
     const bool outputChanged = waveEndpoint != id;
     const bool muteChanged = waveMuted != muted;
     if (outputChanged) {
+        StopLoopback();
+        nextLoopRetry = 0;
         if (waveMeter)
             waveMeter->Release();
         waveMeter = nullptr;
@@ -3105,6 +4314,7 @@ void SetWaveEndpoint(const std::wstring& id, bool muted) {
     if (muted)
         std::fill(std::begin(wave), std::end(wave), 0);
     waveMuted = muted;
+    EnsureLoopback();
     if (cards[1].window && (outputChanged || muteChanged))
         InvalidateCard(cards[1].window, waveArea);
 }
@@ -3266,10 +4476,11 @@ void UpdateMediaControls() {
                       ? UiText(L"Controles multimedia de Windows",
                                L"Windows media controls")
                       : UiText(L"Sin reproducción activa", L"Nothing playing"));
-    UpdateLabel(GetDlgItem(window, mediaTitleId), title.c_str());
+    UpdateLabel(GetDlgItem(window, mediaTitleId),
+        Mode(cards[1]) == Density::micro && current.available ? current.title.c_str() : title.c_str());
     UpdateLabel(GetDlgItem(window, playMediaId),
                 current.nativeKeys
-                    ? UiText(L"Reproducir / Pausar", L"Play / Pause")
+                    ? UiText(L"Play / Pausa", L"Play / Pause")
                 : current.playing ? UiText(L"Pausar", L"Pause")
                                   : UiText(L"Reproducir", L"Play"));
     EnableWindow(GetDlgItem(window, previousMediaId),
@@ -3384,7 +4595,7 @@ void RefreshAudio(Card& card) {
                     (UiText(L"Volumen de salida  ·  ", L"Output volume  ·  ") +
                      std::to_wstring(percent) + L" %")
                         .c_str());
-        UpdateLabel(card.mute, mute ? UiText(L"Activar sonido", L"Unmute")
+        UpdateLabel(card.mute, mute ? (Mode(card) == Density::micro ? UiText(L"Activar", L"Unmute") : UiText(L"Activar sonido", L"Unmute"))
                                     : UiText(L"Silenciar", L"Mute"));
         volume->Release();
     } else {
@@ -3723,7 +4934,7 @@ void RefreshNetwork(Card& card) {
         InvalidateRect(networkDetails, nullptr, FALSE);
     if (next != networkReading) {
         networkReading = std::move(next);
-        if (networkView == NetworkView::card && card.window)
+        if (NetworkAsCard() && card.window)
             InvalidateRect(card.window, nullptr, FALSE);
         if (networkView == NetworkView::integrated)
             UpdateNetworkIndicator();
@@ -3959,7 +5170,7 @@ LRESULT CALLBACK NetworkDetailsProc(HWND hwnd,
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, textColor);
         RECT heading{22, 9, bounds.right - 24, 39};
-        DrawTextW(dc, UiText(L"Red", L"Network"), -1, &heading,
+        PaintText(dc, UiText(L"Red", L"Network"), -1, &heading,
                   DT_SINGLELINE | DT_VCENTER);
         SelectObject(dc, oldFont);
         DrawNetwork(dc, bounds);
@@ -4280,6 +5491,19 @@ void DrawNewDashboard(HDC dc, const RECT& bounds) {
     }
 }
 void DrawDashboard(HDC dc, const RECT& bounds) {
+    if (SideLayout() && !(dashboardProcesses && showProcesses)) {
+        const int left = 12, right = bounds.right - 12, gap = 10;
+        const int col = (right-left-gap)/2;
+        int order[]{2,1,0,3,4};
+        if (skin == Skin::neon) { order[0]=0; order[1]=1; order[2]=2; }
+        if (skin == Skin::reactor || skin == Skin::mesh) { order[0]=3; order[1]=4; order[2]=2; order[3]=0; order[4]=1; }
+        if (skin == Skin::glass || skin == Skin::patrol) { order[0]=1; order[1]=2; }
+        for (int i=0;i<5;++i) {
+            const int x=left+(i%2)*(col+gap), y=49+(i/2)*216;
+            DrawSensorGroup(dc,{x,y,i==4?right:x+col,y+206},order[i]);
+        }
+        return;
+    }
     const int margin = 14, gap = 12, width = bounds.right - 2 * margin;
     if (dashboardProcesses && showProcesses) {
         auto oldFont = SelectObject(dc, gaugeFont ? gaugeFont : font);
@@ -4293,7 +5517,7 @@ void DrawDashboard(HDC dc, const RECT& bounds) {
         OffsetWindowOrgEx(
             dc,
             -std::max(0, static_cast<int>(bounds.right - performanceWidth) / 2),
-            105, &previous);
+            SideLayout() ? 93 : 105, &previous);
         DrawProcesses(dc);
         SetWindowOrgEx(dc, previous.x, previous.y, nullptr);
         return;
@@ -4366,7 +5590,7 @@ void RefreshPerformance(Card& card) {
     if (gpuCounter && PdhCollectQueryData(gpuQuery) == ERROR_SUCCESS) {
         DWORD size{}, count{};
         if (PdhGetFormattedCounterArrayW(gpuCounter, PDH_FMT_DOUBLE, &size,
-                                         &count, nullptr) == PDH_MORE_DATA &&
+                                         &count, nullptr) == static_cast<PDH_STATUS>(PDH_MORE_DATA) &&
             size) {
             std::vector<BYTE> buffer(size);
             auto items =
@@ -4431,6 +5655,10 @@ void RefreshPerformance(Card& card) {
         const RECT header{234, 4, 419, 35};
         InvalidateCard(card.window, header);
     }
+    if (Mode(card) != Density::full) {
+        if (samplesChanged) InvalidateRect(card.window, nullptr, FALSE);
+        return;
+    }
     const bool processesChanged =
         showProcesses && RefreshProcesses(interval, gpuByProcess);
     if (skin == Skin::custom) {
@@ -4465,11 +5693,59 @@ void RefreshPerformance(Card& card) {
     }
 }
 
+struct AudioGeometry {
+    int mixerTop{}, mixerHeight{}, appSliderTop{}, titleTop{}, buttonsTop{},
+        bottomTop{}, height{};
+    bool mixer{}, shortcuts{}, waveform{};
+};
+AudioGeometry AudioLayout(Density d) {
+    AudioGeometry g{};
+    const bool full = d == Density::full;
+    if (d == Density::micro) {
+        g.titleTop = 170;
+        g.buttonsTop = 196;
+        g.bottomTop = mediaEnabled ? 226 : 170;
+        g.waveform = showWave && audioBottom == AudioBottom::waveform;
+        g.height = g.bottomTop + (g.waveform ? 38 : 0) + 4;
+        return g;
+    }
+    g.mixer = HasMixer(d);
+    g.mixerTop = full ? 267 : 254;
+    g.mixerHeight = g.mixer ? MixerRows() * mixerRowHeight + 4 : 0;
+    g.appSliderTop = g.mixerTop + g.mixerHeight + 6;
+    // Mixer controls stay adjacent to their rows, then the media player.
+    g.titleTop = g.mixer ? g.appSliderTop + (full ? 34 : 29) + 6 : 227;
+    g.buttonsTop = g.titleTop + 43;
+    g.bottomTop = mediaEnabled ? g.buttonsTop + (full ? 30 : 29) + 6 : g.titleTop;
+    g.shortcuts = g.mixer && audioBottom == AudioBottom::shortcuts;
+    g.waveform = showWave && audioBottom == AudioBottom::waveform;
+    // One source of truth for the last visible control and the card bottom.
+    const int tail = g.waveform ? (full ? 100 : g.mixer ? 72 : 56)
+                  : g.shortcuts ? (full ? 72 : 64) : 0;
+    g.height = g.bottomTop + tail + (tail ? 8 : 2);
+    return g;
+}
 int CardHeight(const Card& card) {
     if (card.folded)
         return 39;
+    const auto density = Mode(card);
+    if (&card == &cards[1]) return AudioLayout(density).height;
+    if (density == Density::micro) {
+        if (&card == &cards[0]) return 50 + DriveRowHeight() * static_cast<int>(std::clamp<size_t>(drives.size(), 1, 4));
+        if (&card == &cards[2]) return 66;
+        if (&card == &cards[3]) return temperatureProvider.load() == TemperatureProvider::off ? 69 : 91;
+        if (&card == &cards[4]) return 68;
+    }
+    if (density != Density::full) {
+        if (&card == &cards[0]) return 50 + DriveRowHeight() * 4;
+        if (&card == &cards[2]) return density == Density::compact ? 120 : 84;
+        if (&card == &cards[3]) return density == Density::compact ? 164 : 116;
+        if (&card == &cards[4]) return density == Density::compact ? 116 : 92;
+    }
     if (&card != &cards[3])
         return card.height;
+    if (SideLayout() && skin != Skin::custom)
+        return dashboardProcesses && showProcesses ? 260 : 704;
     if (skin == Skin::terminal)
         return 291;
     if (skin == Skin::glass)
@@ -4535,7 +5811,7 @@ void RememberPanelPlacement() {
     Wh_SetIntValue(L"PanelConfiguredAnchor", configuredAnchor);
 }
 
-void PositionPanel(int width, int height, int anchor) {
+HMONITOR PanelScreen() {
     const auto saved = SavedPanelMonitor();
     auto screen = saved;
     if (!screen) {
@@ -4549,9 +5825,13 @@ void PositionPanel(int width, int height, int anchor) {
         }
         screen = MonitorFromPoint(reference, MONITOR_DEFAULTTONEAREST);
     }
+    return screen;
+}
+void PositionPanel(int width, int height, int anchor) {
+    const auto saved = SavedPanelMonitor();
+    const auto screen = PanelScreen();
     MONITORINFO monitor{sizeof(monitor)};
-    if (!GetMonitorInfoW(screen, &monitor))
-        return;
+    if (!GetMonitorInfoW(screen, &monitor)) return;
     const auto area = monitor.rcWork;
     const int right = std::max(static_cast<int>(area.left),
                                static_cast<int>(area.right) - width);
@@ -4563,6 +5843,10 @@ void PositionPanel(int width, int height, int anchor) {
     int y = anchor == 4   ? (area.top + bottom) / 2
             : anchor >= 2 ? bottom - 12
                           : area.top + 12;
+    if (anchor == 6 || anchor == 7) {
+        x = anchor == 6 ? area.left : right;
+        y = area.top;
+    }
     if (anchor == 5) {
         const int offsetX = Wh_GetIntValue(L"PanelOffsetX", INT_MIN);
         const int offsetY = Wh_GetIntValue(L"PanelOffsetY", INT_MIN);
@@ -4599,39 +5883,45 @@ void ApplyLayout() {
         dashboard ? CardHeight(cards[1])
                   : CardHeight(cards[1]) + panelGap + CardHeight(cards[2]);
     const bool networkLeft = leftHeight <= rightHeight;
-    const bool networkCard = networkView == NetworkView::card;
+    const bool side = SideLayout();
+    const bool micro = MicroLayout();
+    const bool networkCard = NetworkAsCard();
     const int networkHeight = networkCard ? CardHeight(cards[4]) + panelGap : 0;
     const int utilities =
         std::max(leftHeight + (networkLeft ? networkHeight : 0),
                  rightHeight + (networkLeft ? 0 : networkHeight));
     minimumPanelWidth = driveWidth + audioWidth + 3 * panelGap;
-    minimumPanelHeight = utilities + 3 * panelGap +
+    minimumPanelHeight = utilities + 2 * panelGap +
                          (dashboard ? CardHeight(cards[3]) + panelGap : 0);
     widthScale = std::clamp(MulDiv(minimumPanelWidth + std::min(0, extraWidth),
                                    100, minimumPanelWidth),
-                            65, 100);
+                            85, 100);
     heightScale =
         std::clamp(MulDiv(minimumPanelHeight + std::min(0, extraHeight), 100,
                           minimumPanelHeight),
-                   65, 100);
+                   85, 100);
+    bool reduced = false;
+    for (const auto& card : cards)
+        reduced = reduced || (Mode(card) != Density::full && (&card != &cards[4] || networkCard));
+    // Do not shrink glyphs or restore empty vertical stretch in a reduced layout.
+    if (reduced) { widthScale = 100; heightScale = 100; }
     const int stretchWidth = std::max(0, extraWidth);
-    const int stretchHeight = std::max(0, extraHeight);
     const int leftWidth = driveWidth + stretchWidth * 3 / 5;
     const int rightWidth = audioWidth + stretchWidth - stretchWidth * 3 / 5;
     const int fullWidth = leftWidth + rightWidth + panelGap;
-    const int width =
+    int width =
         allFolded ? driveWidth + 2 * panelGap : fullWidth + 2 * panelGap;
-    const int height =
-        allFolded ? 39 + 2 * panelGap : minimumPanelHeight + stretchHeight;
+    int height =
+        allFolded ? 39 + 2 * panelGap : minimumPanelHeight;
     const int utilityTop = dashboard && !monitorBelow
                                ? CardHeight(cards[3]) + 2 * panelGap
                                : panelGap;
     const int leftX = reverse ? rightWidth + 2 * panelGap : panelGap;
     const int audioX = reverse ? panelGap : leftWidth + 2 * panelGap;
-    const int xs[]{allFolded ? panelGap : leftX, audioX,
+    int xs[]{allFolded ? panelGap : leftX, audioX,
                    dashboard ? leftX : audioX, panelGap,
                    networkLeft ? leftX : audioX};
-    const int ys[]{
+    int ys[]{
         allFolded
             ? panelGap
             : utilityTop + (binFirst ? CardHeight(cards[2]) + panelGap : 0),
@@ -4640,31 +5930,56 @@ void ApplyLayout() {
                               : utilityTop + CardHeight(cards[0]) + panelGap)
                   : utilityTop + CardHeight(cards[1]) + panelGap,
         dashboard
-            ? (monitorBelow ? utilityTop + utilities + panelGap + stretchHeight
+            ? (monitorBelow ? utilityTop + utilities + panelGap
                             : panelGap)
             : utilityTop + CardHeight(cards[0]) + panelGap,
         utilityTop + (networkLeft ? leftHeight : rightHeight) + panelGap};
+    int sideCardWidth = micro ? (networkCard && Mode(cards[4]) == Density::full ? audioWidth : MicroCardWidth()) : driveWidth;
+    if (side || micro) {
+        widthScale = heightScale = 100;
+        MONITORINFO info{sizeof(info)};
+        const bool hasArea = GetMonitorInfoW(PanelScreen(), &info) != FALSE;
+        const int workHeight = hasArea ? LogicalY(info.rcWork.bottom - info.rcWork.top) : 900;
+        // Keep the side dock full-height; a floating Micro stack fits its contents.
+        width = sideCardWidth + 2*panelGap;
+        std::array<int,5> order{0,1,3,2,4};
+        if (skin == Skin::neon || skin == Skin::orbital || skin == Skin::core) order = {3,0,1,2,4};
+        if (skin == Skin::terminal || skin == Skin::glass) order = {0,2,1,3,4};
+        if (skin == Skin::reactor || skin == Skin::mesh || skin == Skin::pulse) order = {0,1,2,3,4};
+        if (skin == Skin::patrol) order = {1,3,0,2,4};
+        int y = panelGap;
+        for (int i : order) {
+            xs[i] = panelGap;
+            ys[i] = y;
+            if (i != 4 || networkCard) y += CardHeight(cards[i]) + panelGap;
+        }
+        height = allFolded ? 39 + 2*panelGap :
+            side ? std::max(1, workHeight) : std::min(y, std::max(1, workHeight));
+        sideContent = allFolded ? height : y;
+        sideViewport = height;
+        sideScrollMax = std::max(0, sideContent - sideViewport);
+        if (!allFolded && (side || sideScrollMax > 0)) width += sideRailWidth;
+        minimumPanelWidth = width;
+        minimumPanelHeight = height;
+        sideScroll = std::clamp(sideScroll, 0, sideScrollMax);
+        for (int& yPos : ys) yPos -= sideScroll;
+        if (allFolded) ys[0] = panelGap;
+    } else {
+        sideScroll = sideScrollMax = sideViewport = sideContent = 0;
+    }
     for (size_t i = 0; i < ARRAYSIZE(cards); i++) {
         auto& card = cards[i];
         if (!card.window)
             continue;
         const bool visible = (!allFolded || i == 0) && (i != 4 || networkCard);
-        const int cardWidth = allFolded ? driveWidth
+        const int cardWidth = (side || micro) ? sideCardWidth : allFolded ? driveWidth
                               : i == 4  ? (networkLeft ? leftWidth : rightWidth)
                               : dashboard
                                   ? (i == 3   ? fullWidth
                                      : i == 1 ? rightWidth
                                               : leftWidth)
                                   : (i == 0 || i == 3 ? leftWidth : rightWidth);
-        const int leftBottom = dashboard ? (binFirst ? 0 : 2) : 3;
-        const int rightBottom = dashboard ? 1 : 2;
-        const bool bottom =
-            i == (networkCard && networkLeft ? 4 : leftBottom) ||
-            i == (networkCard && !networkLeft ? 4 : rightBottom);
-        const int cardHeight =
-            allFolded ? 39
-                      : CardHeight(card) +
-                            (!card.folded && bottom ? stretchHeight : 0);
+        const int cardHeight = allFolded ? 39 : CardHeight(card);
         SetWindowPos(card.window, nullptr, ScaleX(xs[i]), ScaleY(ys[i]),
                      ScaleX(cardWidth), ScaleY(cardHeight),
                      SWP_NOZORDER | SWP_NOACTIVATE |
@@ -4676,90 +5991,117 @@ void ApplyLayout() {
                              std::max(1, ScaleY(height)),
                              SWP_NOZORDER | SWP_NOACTIVATE);
         };
-        resize(1, 12, 10, 170, 22);
-        resize(2, i == 0 ? cardWidth - 186 : cardWidth - 92, 5, 30, 27);
+        resize(1, 12, 10, micro && i == 0 ? 125 : 170, 22);
+        resize(2, i == 0 ? cardWidth - (micro ? 150 : 186) : cardWidth - 92, 5, 30, 27);
         resize(4, cardWidth - 56, 5, 44, 27);
         if (i == 0) {
-            resize(3, cardWidth - 152, 5, 92, 27);
+            resize(3, cardWidth - (micro ? 116 : 152), 5, micro ? 56 : 92, 27);
             for (int j = 0; j < 3; j++) {
                 resize(50 + j, cardWidth - 280 + j * 30, 5, 27, 27);
                 ShowWindow(
                     GetDlgItem(card.window, 50 + j),
-                    !allFolded && resizable ? SW_SHOWNOACTIVATE : SW_HIDE);
+                    !side && !micro && !allFolded && resizable ? SW_SHOWNOACTIVATE : SW_HIDE);
             }
             resize(10, 12, 43, cardWidth - 24, std::max(1, cardHeight - 50));
             if (card.list)
                 SendMessageW(card.list, LB_SETITEMHEIGHT, 0,
-                             std::max(1, ScaleY(driveRowHeight)));
+                             std::max(1, ScaleY(DriveRowHeight())));
         }
         if (i == 1) {
+            const auto density = Mode(card);
+            const bool full = density == Density::full;
+            const bool expanded = !card.folded && !allFolded;
+            const auto g = AudioLayout(density);
             const int grow = cardWidth - audioWidth;
-            waveArea = {245 + grow, 75, 368 + grow, 105};
-            resize(20, 12, 46, 356 + grow, 230);
-            resize(21, 12, 82, 226 + grow, 25);
-            resize(26, 12, 108, 235 + grow, 34);
-            resize(22, 252 + grow, 110, 116, 29);
-            resize(35, 12, 143, 356 + grow, 22);
-            resize(34, 12, 166, 356 + grow, 26);
-            const int tall = std::max(0, cardHeight - card.height);
-            resize(23, 12, 202, 356 + grow, 22);
-            resize(27, 12, 229, 356 + grow, (mediaEnabled ? 64 : 107) + tall);
-            if (mediaEnabled) {
-                resize(mediaTitleId, 12, 293 + tall, 356 + grow, 22);
-                const int middle = (356 + grow) / 3;
-                resize(previousMediaId, 12, 315 + tall, middle - 5, 25);
-                resize(playMediaId, 12 + middle, 315 + tall, middle - 5, 25);
-                resize(nextMediaId, 12 + middle * 2, 315 + tall,
-                       356 + grow - middle * 2, 25);
+            const int content = cardWidth - 24;
+            auto display = [&](int id, bool show) {
+                if (auto h = GetDlgItem(card.window, id))
+                    ShowWindow(h, show && expanded ? SW_SHOWNOACTIVATE : SW_HIDE);
+            };
+            if (density == Density::micro) {
+                const int muteWidth = 94;
+                const int sliderWidth = content - muteWidth - 5;
+                const int buttonX = 12 + sliderWidth + 5;
+                resize(20, 12, 41, content, 230);
+                resize(21, 12, 70, content, 22);
+                resize(26, 12, 92, sliderWidth, 25);
+                resize(22, buttonX, 92, muteWidth, 25);
+                resize(35, 12, 118, content, 22);
+                resize(34, 12, 140, sliderWidth, 26);
+                resize(29, buttonX, 140, muteWidth, 26);
+            } else {
+            resize(20, 12, full ? 46 : 44, content, 230);
+            resize(21, 12, full ? 79 : 76, content, full ? 25 : 24);
+            resize(26, 12, full ? 108 : 102, 235 + grow, full ? 34 : 32);
+            resize(22, 252 + grow, full ? 110 : 103, 116, 29);
+            resize(35, 12, full ? 143 : 137, content, 22);
+            resize(34, 12, full ? 166 : 160, content, 26);
+            resize(29, 12, full ? 198 : 189, content, full ? 32 : 31);
             }
-            const bool showMedia = mediaEnabled && !card.folded && !allFolded;
-            for (int id = mediaTitleId; id <= nextMediaId; id++)
-                ShowWindow(GetDlgItem(card.window, id),
-                           showMedia ? SW_SHOWNOACTIVATE : SW_HIDE);
+            for (int id : {20,21,26,22,35,34,29}) display(id, true);
+            for (int id : {23,27,28,24}) display(id, g.mixer);
+            mixerFrameArea = {};
+            if (g.mixer) {
+                resize(23, 12, full ? 240 : 228, content, 22);
+                resize(27, 12, g.mixerTop, content, g.mixerHeight);
+                resize(28, 12, g.appSliderTop, 235 + grow, full ? 34 : 29);
+                resize(24, 252 + grow, g.appSliderTop + (full ? 2 : 0), 116, 29);
+                if (expanded) mixerFrameArea = {8, g.mixerTop - 3, cardWidth - 8,
+                                               g.mixerTop + g.mixerHeight + 3};
+            }
+            const int third = (content - 10) / 3;
+            const int buttonHeight = full ? 30 : density == Density::micro ? 26 : 29;
+            resize(mediaTitleId, 12, g.titleTop, content, density == Density::micro ? 24 : 41);
+            resize(previousMediaId, 12, g.buttonsTop, third, buttonHeight);
+            resize(playMediaId, 17 + third, g.buttonsTop, third, buttonHeight);
+            resize(nextMediaId, 22 + third * 2, g.buttonsTop,
+                   content - 10 - third * 2, buttonHeight);
+            const bool showMedia = expanded && mediaEnabled;
+            for (int id = mediaTitleId; id <= nextMediaId; ++id) display(id, showMedia);
             const bool changed = mediaVisible.exchange(showMedia) != showMedia;
-            if (changed && mediaWake)
-                SetEvent(mediaWake);
-            if (!showMedia) {
-                std::lock_guard lock(mediaMutex);
-                mediaCommands.clear();
-            }
-            if (showMedia)
-                UpdateMediaControls();
-            resize(28, 12, 343 + tall, 235 + grow, 34);
-            resize(24, 252 + grow, 345 + tall, 116, 29);
-            resize(25, 12, 383 + tall, 356 + grow, 31);
-            resize(29, 12, 422 + tall, 356 + grow, 35);
-            resize(33, 12, 465 + tall, 356 + grow, 38);
+            if (changed && mediaWake) SetEvent(mediaWake);
+            if (!showMedia) { std::lock_guard lock(mediaMutex); mediaCommands.clear(); }
+            if (showMedia) UpdateMediaControls();
+            waveArea = expanded && g.waveform
+                ? RECT{12, g.bottomTop, cardWidth - 12, g.height - (density == Density::micro ? 4 : 8)} : RECT{};
+            resize(25, 12, g.bottomTop, content, full ? 32 : 30);
+            resize(33, 12, g.bottomTop + (full ? 37 : 34), content, full ? 35 : 30);
+            for (int id : {25,33}) display(id, g.shortcuts);
+            if (!expanded || !g.waveform) StopLoopback();
             if (card.list) {
-                SendMessageW(card.list, CB_SETITEMHEIGHT, 0,
+                SendMessageW(card.list, CB_SETITEMHEIGHT, 0, std::max(1, ScaleY(27)));
+                SendMessageW(card.list, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1),
                              std::max(1, ScaleY(27)));
-                SendMessageW(card.list, CB_SETITEMHEIGHT,
-                             static_cast<WPARAM>(-1), std::max(1, ScaleY(27)));
             }
-            if (card.sessions)
-                SendMessageW(card.sessions, LB_SETITEMHEIGHT, 0,
-                             std::max(1, ScaleY(27)));
+            if (card.sessions) {
+                SendMessageW(card.sessions, LB_SETITEMHEIGHT, 0, MixerRowPixels());
+                SendMessageW(card.sessions, LB_SETTOPINDEX, 0, 0);
+            }
         }
         if (i == 2) {
             const int half = (cardWidth - 34) / 2;
-            binStatusArea.right = cardWidth - 12;
-            resize(31, 12, 92, half, 35);
-            resize(32, 22 + half, 92, half, 35);
+            const auto d = Mode(card);
+            binStatusArea = {12, d == Density::full ? 48 : d == Density::micro ? 39 : 42, cardWidth - 12,
+                d == Density::full ? 83 : d == Density::micro ? 63 : 76};
+            resize(31, 12, d == Density::full ? 92 : 80, half, d == Density::full ? 35 : 30);
+            resize(32, 22 + half, d == Density::full ? 92 : 80, half, d == Density::full ? 35 : 30);
+            for (int id : {31, 32}) ShowWindow(GetDlgItem(card.window, id),
+                HasMixer(d) && !card.folded && !allFolded ? SW_SHOWNOACTIVATE : SW_HIDE);
         }
         if (i == 3) {
             auto indicator = GetDlgItem(card.window, 60);
             const int indicatorRight =
-                dashboard && showProcesses && !card.folded ? cardWidth - 250
+                dashboard && showProcesses && !card.folded && Mode(card) == Density::full ? cardWidth - 250
                                                            : cardWidth - 101;
             resize(60, 234, 5, std::max(1, indicatorRight - 234), 27);
             ShowWindow(indicator,
-                       networkView == NetworkView::integrated && !allFolded
+                       networkView == NetworkView::integrated && !side && !micro && !allFolded
                            ? SW_SHOWNOACTIVATE
                            : SW_HIDE);
             UpdateNetworkIndicator();
             auto tab = GetDlgItem(card.window, 41);
             ShowWindow(tab,
-                       dashboard && showProcesses && !card.folded && !allFolded
+                       dashboard && showProcesses && !card.folded && !allFolded && Mode(card) == Density::full
                            ? SW_SHOWNOACTIVATE
                            : SW_HIDE);
             resize(41, cardWidth - 242, 5, 142, 27);
@@ -4769,7 +6111,7 @@ void ApplyLayout() {
                                : UiText(L"Ver procesos", L"Show processes"));
             SetWindowTextW(
                 GetDlgItem(card.window, 1),
-                dashboard ? UiText(L"Monitor del sistema", L"System monitor")
+                dashboard && !micro ? UiText(L"Monitor del sistema", L"System monitor")
                           : UiText(L"Rendimiento", L"Performance"));
         }
         SetWindowTextW(GetDlgItem(card.window, 2), card.folded ? L"+" : L"−");
@@ -4777,12 +6119,13 @@ void ApplyLayout() {
             ShowWindow(GetDlgItem(card.window, 2),
                        allFolded ? SW_HIDE : SW_SHOWNOACTIVATE);
             SetWindowTextW(GetDlgItem(card.window, 3),
+                           micro ? (allFolded ? UiText(L"+ Todo", L"+ All") : UiText(L"− Todo", L"− All")) :
                            allFolded ? UiText(L"Desplegar", L"Expand")
                                      : UiText(L"Plegar todo", L"Collapse all"));
         }
         InvalidateRect(card.window, nullptr, FALSE);
     }
-    if (movingPanel) {
+    if (movingPanel && !side) {
         SetWindowPos(panelHost, nullptr, 0, 0, ScaleX(width), ScaleY(height),
                      SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     } else {
@@ -4799,6 +6142,7 @@ void ApplyLayout() {
 
 void Place(Card&, int corner) {
     panelAnchor = corner;
+    sideScroll = 0;
     ApplyLayout();
     RememberPanelPlacement();
 }
@@ -4813,8 +6157,14 @@ LRESULT CALLBACK BackdropProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
         const auto dc = BeginPaint(hwnd, &paint);
         RECT bounds{};
         GetClientRect(hwnd, &bounds);
-        if (solidBrush)
+        if ((textOnly || backdropOpacity < 100) && textLegibility == TextLegibility::backing && legibilityOpacity > 0) {
+            if (auto backing = CreateSolidBrush(RGB(15, 19, 27))) {
+                FillRect(dc, &bounds, backing);
+                DeleteObject(backing);
+            }
+        } else if (solidBrush) {
             FillRect(dc, &bounds, solidBrush);
+        }
         EndPaint(hwnd, &paint);
         return 0;
     }
@@ -4824,8 +6174,11 @@ LRESULT CALLBACK BackdropProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
 void UpdateBackdrop() {
     if (!panelHost || !panelBackdrop)
         return;
-    if (allFolded || textOnly || !IsWindowVisible(panelHost) ||
-        backdropOpacity == 0) {
+    const int opacity = textOnly
+        ? (textLegibility == TextLegibility::backing ? legibilityOpacity : 0)
+        : (textLegibility == TextLegibility::backing && backdropOpacity < 100
+            ? std::max(backdropOpacity,legibilityOpacity) : backdropOpacity);
+    if (allFolded || !IsWindowVisible(panelHost) || opacity == 0) {
         ShowWindow(panelBackdrop, SW_HIDE);
         return;
     }
@@ -4850,6 +6203,10 @@ void UpdateBackdrop() {
             DeleteObject(section);
         }
     }
+    // Only the actual cards are shaded. In side mode the host can remain
+    // full-height for scrolling without painting the unused lower area.
+    auto clip = CreateRectRgn(0,0,width,height);
+    if (clip) { CombineRgn(visibleRegion,visibleRegion,clip,RGN_AND); DeleteObject(clip); }
     RECT backdropBounds{};
     if (GetRgnBox(visibleRegion, &backdropBounds) == NULLREGION) {
         DeleteObject(visibleRegion);
@@ -4861,7 +6218,7 @@ void UpdateBackdrop() {
     if (!SetWindowRgn(panelBackdrop, visibleRegion, TRUE))
         DeleteObject(visibleRegion);
     SetLayeredWindowAttributes(
-        panelBackdrop, 0, static_cast<BYTE>((backdropOpacity * 255 + 50) / 100),
+        panelBackdrop, 0, static_cast<BYTE>((opacity * 255 + 50) / 100),
         LWA_ALPHA);
     InvalidateRect(panelBackdrop, nullptr, FALSE);
 }
@@ -4882,7 +6239,30 @@ void RefreshPanelControlFont() {
     controlFont = updated;
 }
 
+void ScrollSide(int delta) {
+    if (!ScrollableLayout() || allFolded) return;
+    const int next = std::clamp(sideScroll + delta, 0, sideScrollMax);
+    if (next != sideScroll) { sideScroll = next; ApplyLayout(); }
+}
 LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
+    if ((message == WM_DISPLAYCHANGE || message == WM_SETTINGCHANGE) && ScrollableLayout()) {
+        if (panelHost) PostMessageW(hwnd, refreshPanelDpi, 0, 0);
+    }
+    if (message == WM_MOUSEWHEEL && ScrollableLayout()) {
+        ScrollSide(-MulDiv(static_cast<short>(HIWORD(wp)),96,WHEEL_DELTA));
+        return 0;
+    }
+    if (message == WM_LBUTTONDOWN && ScrollableLayout() && sideScrollMax > 0) {
+        RECT r{}; GetClientRect(hwnd,&r);
+        const int x=static_cast<short>(LOWORD(lp)), y=static_cast<short>(HIWORD(lp));
+        if (x >= r.right-ScaleX(sideRailWidth+panelGap) && sideScrollMax>0) {
+            const int span=std::max(1,static_cast<int>(r.bottom)-ScaleY(2*panelGap));
+            const int target=MulDiv(std::clamp(y-ScaleY(panelGap),0,span),sideScrollMax,span);
+            ScrollSide(target-sideScroll);
+            return 0;
+        }
+        if (SideLayout()) return 0;
+    }
     if (message == WM_DPICHANGED) {
         panelDpi = LOWORD(wp);
         const auto& area = *reinterpret_cast<const RECT*>(lp);
@@ -4902,7 +6282,20 @@ LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
         const auto dc = BeginPaint(hwnd, &paint);
         RECT bounds{};
         GetClientRect(hwnd, &bounds);
-        if (resizable && !allFolded) {
+        if (ScrollableLayout() && !allFolded && sideScrollMax > 0) {
+            const int x = bounds.right-ScaleX(15), y0=ScaleY(panelGap), y1=bounds.bottom-ScaleY(panelGap);
+            if (y1>y0) {
+                const COLORREF rail=Tint(background,accent,45);
+                FillRounded(dc,{x,y0,x+ScaleX(8),y1},ScaleX(ReducedRadius()),rail);
+                if (sideScrollMax>0 && sideContent>0) {
+                    const int span=y1-y0;
+                    const int thumb=std::min(span,std::max(ScaleY(30),MulDiv(span,sideViewport,sideContent)));
+                    const int y=y0+MulDiv(span-thumb,sideScroll,sideScrollMax);
+                    FillRounded(dc,{x-ScaleX(2),y,x+ScaleX(10),y+thumb},ScaleX(ReducedRadius()),accent);
+                }
+            }
+        }
+        if (resizable && !allFolded && !SideLayout() && !MicroLayout()) {
             const RECT grip{bounds.right - 20, bounds.bottom - 19,
                             bounds.right - 2, bounds.bottom - 2};
             FillRounded(dc, grip, 6, Tint(background, accent, 20));
@@ -4918,7 +6311,7 @@ LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
         EndPaint(hwnd, &paint);
         return 0;
     }
-    if (message == WM_NCHITTEST && resizable && !allFolded) {
+    if (message == WM_NCHITTEST && resizable && !allFolded && !SideLayout() && !MicroLayout()) {
         POINT point{static_cast<short>(LOWORD(lp)),
                     static_cast<short>(HIWORD(lp))};
         ScreenToClient(hwnd, &point);
@@ -4928,7 +6321,7 @@ LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
             return HTBOTTOMRIGHT;
     }
     if (message == WM_NCLBUTTONDOWN && wp == HTBOTTOMRIGHT && resizable &&
-        !allFolded) {
+        !allFolded && !SideLayout() && !MicroLayout()) {
         GetCursorPos(&resizeOrigin);
         resizeOriginalWidth = extraWidth;
         resizeOriginalHeight = extraHeight;
@@ -4952,7 +6345,7 @@ LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                 ? resizeOriginalHeight
                 : std::clamp(resizeOriginalHeight +
                                  static_cast<int>(point.y - resizeOrigin.y),
-                             minHeightAdjustment, 360);
+                             minHeightAdjustment, 0);
         if (width != extraWidth || height != extraHeight) {
             extraWidth = width;
             extraHeight = height;
@@ -4979,7 +6372,7 @@ LRESULT CALLBACK PanelHostProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
     }
     if (message == WM_WINDOWPOSCHANGED && panelHost == hwnd)
         UpdateBackdrop();
-    if (message == WM_LBUTTONDOWN && draggable) {
+    if (message == WM_LBUTTONDOWN && draggable && !SideLayout()) {
         ReleaseCapture();
         SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
         return 0;
@@ -5027,7 +6420,11 @@ void Menu(Card& card) {
         AppendMenuW(menu, MF_STRING, 100 + i, corners[i]);
     AppendMenuW(menu, MF_STRING, 105,
                 UiText(L"Centro de esta pantalla", L"Center on this display"));
-    if (resizable) {
+    AppendMenuW(menu, MF_STRING | (panelAnchor==6 ? MF_CHECKED : 0), 109,
+                UiText(L"Lateral izquierdo completo", L"Full-height left side"));
+    AppendMenuW(menu, MF_STRING | (panelAnchor==7 ? MF_CHECKED : 0), 110,
+                UiText(L"Lateral derecho completo", L"Full-height right side"));
+    if (resizable && !SideLayout() && !MicroLayout()) {
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(
             menu,
@@ -5045,19 +6442,143 @@ void Menu(Card& card) {
     AppendMenuW(menu,
                 MF_STRING | (Wh_GetIntValue(L"PanelTop", 0) ? MF_CHECKED : 0),
                 104, UiText(L"Siempre visible", L"Always on top"));
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    const wchar_t* modes[]{UiText(L"Completo", L"Full"), UiText(L"Compacto", L"Compact"), UiText(L"Minimalista", L"Minimal"), UiText(L"Micro", L"Micro")};
+    auto globalMenu = CreatePopupMenu();
+    auto sectionMenu = CreatePopupMenu();
+    const auto index = static_cast<int>(&card - cards);
+    if (globalMenu) {
+        for (int i = 0; i < 4; ++i)
+            AppendMenuW(globalMenu, MF_STRING | (static_cast<int>(panelDensity) == i ? MF_CHECKED : 0), 120+i, modes[i]);
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(globalMenu), UiText(L"Vista general", L"Panel view"));
+    }
+    if (sectionMenu) {
+        AppendMenuW(sectionMenu, MF_STRING | (cardDensity[index] == Density::inherit ? MF_CHECKED : 0), 130, UiText(L"Heredar del panel", L"Use panel mode"));
+        for (int i = 0; i < 4; ++i)
+            AppendMenuW(sectionMenu, MF_STRING | (static_cast<int>(cardDensity[index]) == i ? MF_CHECKED : 0), 131+i, modes[i]);
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(sectionMenu), UiText(L"Vista de esta sección", L"Section view"));
+    }
     auto command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                   cursor.x, cursor.y, 0, card.window, nullptr);
     DestroyMenu(menu);
+    if (command >= 120 && command <= 123) {
+        panelDensity = static_cast<Density>(command - 120);
+        Wh_SetIntValue(L"DensityPanel", static_cast<int>(panelDensity));
+        ApplyLayout();
+        RedrawWindow(panelHost, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    }
+    if (command >= 130 && command <= 134) {
+        const wchar_t* keys[]{L"DensityDrives", L"DensityAudio", L"DensityBin", L"DensityPerformance", L"DensityNetwork"};
+        cardDensity[index] = static_cast<Density>(static_cast<int>(command) - 131);
+        Wh_SetIntValue(keys[index], static_cast<int>(cardDensity[index]));
+        ApplyLayout();
+        RedrawWindow(panelHost, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    }
     if (command >= 100 && command <= 103)
         Place(card, command - 100);
     if (command == 105)
         Place(card, 4);
+    if (command == 109 || command == 110)
+        Place(card, command == 109 ? 6 : 7);
     if (command >= 106 && command <= 108)
         SetResizeControl(command - 56);
     if (command == 104) {
         Wh_SetIntValue(L"PanelTop", !Wh_GetIntValue(L"PanelTop", 0));
         ApplyLayout();
     }
+}
+void ReducedSignature(HDC dc, int x, int y, int width, COLORREF color) {
+    if (width < 18 || skin == Skin::custom) return;
+    switch (skin) {
+        case Skin::neon: FillRounded(dc,{x,y,x+width,y+2},1,color); break;
+        case Skin::orbital: FillRounded(dc,{x,y,x+6,y+6},6,color); FillRounded(dc,{x+width-6,y,x+width,y+6},6,color); break;
+        case Skin::terminal: for(int i=0;i<5;++i) FillRounded(dc,{x+i*4,y,x+i*4+2,y+5},1,color); break;
+        case Skin::reactor: for(int i=0;i<3;++i) FillRounded(dc,{x+i*7,y+i%2*2,x+i*7+5,y+5},1,color); break;
+        case Skin::core: FillRounded(dc,{x+width/2-9,y,x+width/2+9,y+3},3,color); break;
+        case Skin::patrol: FillRounded(dc,{x,y,x+3,y+6},1,color); FillRounded(dc,{x+width-3,y,x+width,y+6},1,color); break;
+        case Skin::glass: FillRounded(dc,{x+width/4,y,x+width*3/4,y+2},2,Tint(color,RGB(255,255,255),35)); break;
+        case Skin::mesh: for(int i=0;i<4;++i) FillRounded(dc,{x+i*6,y,x+i*6+4,y+4},1,color); break;
+        case Skin::pulse: FillRounded(dc,{x,y+3,x+width,y+5},2,Tint(background,color,55)); FillRounded(dc,{x+width/2-3,y,x+width/2+3,y+6},4,color); break;
+        default: break;
+    }
+}
+void DrawDensityPerformance(HDC dc, const RECT& bounds, Density d) {
+    const wchar_t* labels[]{L"CPU", L"RAM", L"GPU"};
+    const COLORREF colors[]{sectionColors[3], ramAccent, gpuAccent};
+    const std::optional<int> temps[]{temperatures.cpu, temperatures.ram, temperatures.gpu};
+    const bool sensors = temperatureProvider.load() != TemperatureProvider::off;
+    const int width = bounds.right - 24;
+    if (d == Density::micro) {
+        for (int i = 0; i < 3; ++i) {
+            const int x = 12 + width*i/3, right = 12 + width*(i+1)/3 - 3;
+            const auto reading = std::wstring(labels[i]) + L" " +
+                (gaugeValues[i] < 0 ? std::wstring(L"—") : std::to_wstring(gaugeValues[i]) + L"%");
+            const bool technical = skin == Skin::terminal || skin == Skin::reactor ||
+                                   skin == Skin::patrol || skin == Skin::mesh;
+            const int meterY = sensors ? 87 : 65;
+            if (!textOnly) {
+                if (skin != Skin::custom && skin != Skin::terminal)
+                    FillRounded(dc, {x,40,right,meterY+3}, ReducedRadius(), Tint(background,colors[i],12));
+                // Each skin uses its own miniature bar or segmented meter.
+                if (skin == Skin::neon)
+                    FillRounded(dc, {x,42,x+2,meterY-1}, 1, colors[i]);
+            }
+            const UINT alignment = technical ? DT_LEFT : DT_CENTER;
+            const int pad = technical || skin == Skin::neon ? 5 : 2;
+            DrawOverlayCaption(dc, reading.c_str(), {x+pad,41,right-2,64}, DT_SINGLELINE|alignment|DT_VCENTER|DT_END_ELLIPSIS,colors[i]);
+            if (sensors) DrawOverlayCaption(dc, TemperatureText(temps[i]).c_str(), {x+pad,64,right-2,86}, DT_SINGLELINE|alignment|DT_VCENTER|DT_END_ELLIPSIS,textColor);
+            ReducedMeter(dc, {x+5,meterY,right-5,meterY+3}, gaugeValues[i], colors[i]);
+        }
+        return;
+    }
+    const bool tiles = skin == Skin::neon || skin == Skin::orbital || skin == Skin::core || skin == Skin::glass || skin == Skin::pulse;
+    for (int i = 0; i < 3; ++i) {
+        const auto value = gaugeValues[i] < 0 ? std::wstring(L"—") : std::to_wstring(gaugeValues[i]) + L" %";
+        const std::wstring title = std::wstring(labels[i]) + (sensors ? L" · " + TemperatureText(temps[i]) : L"");
+        if (d == Density::compact && tiles) {
+            const int x=12+width*i/3, right=12+width*(i+1)/3-5;
+            if (!textOnly) FillRounded(dc,{x,42,right,132},ReducedRadius(),Tint(background,colors[i],12));
+            DrawOverlayCaption(dc, title.c_str(), {x+4,45,right-4,69}, DT_SINGLELINE|DT_CENTER|DT_VCENTER|DT_END_ELLIPSIS,textColor);
+            DrawOverlayCaption(dc, value.c_str(), {x+4,72,right-4,100}, DT_SINGLELINE|DT_CENTER|DT_VCENTER,colors[i],true);
+            ReducedMeter(dc,{x+10,107,right-10,119},gaugeValues[i],colors[i]);
+        } else if (d == Density::compact) {
+            const int y = 42 + i * 31;
+            DrawOverlayCaption(dc, title.c_str(), {12, y, 158, y+26}, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, textColor);
+            DrawOverlayCaption(dc, value.c_str(), {bounds.right-80, y, bounds.right-12, y+26}, DT_SINGLELINE | DT_RIGHT | DT_VCENTER, textColor);
+            const int left = 164, right = bounds.right-88;
+            if (right > left && gaugeValues[i] >= 0) {
+                ReducedMeter(dc,{left,y+8,right,y+19},gaugeValues[i],colors[i]);
+            }
+        } else {
+            const int x = 12 + width*i/3, right = 12 + width*(i+1)/3 - 4;
+            if (skin != Skin::custom) {
+                if (!textOnly && tiles) FillRounded(dc,{x,40,right,88},ReducedRadius(),Tint(background,colors[i],10));
+                if (!tiles) FillRounded(dc,{x+1,45,x+4,85},2,colors[i]);
+                ReducedSignature(dc,x+8,39,right-x-16,colors[i]);
+            }
+            const UINT alignment = tiles || skin==Skin::custom ? DT_CENTER : DT_LEFT;
+            DrawOverlayCaption(dc, title.c_str(), {x+7,46,right-3,66}, DT_SINGLELINE | alignment | DT_VCENTER | DT_END_ELLIPSIS, textColor);
+            DrawOverlayCaption(dc, value.c_str(), {x+7,66,right-3,88}, DT_SINGLELINE | alignment | DT_VCENTER, colors[i], true);
+        }
+    }
+    if (sensors) {
+        const int y = d == Density::compact ? 138 : 89;
+        const auto board = UiText(L"Placa · ", L"Motherboard · ") + TemperatureText(temperatures.motherboard);
+        DrawOverlayCaption(dc, board.c_str(), {12,y,bounds.right-12,y+22}, DT_SINGLELINE | DT_CENTER | DT_VCENTER, textColor);
+    }
+}
+void DrawDensityNetwork(HDC dc, const RECT& bounds, Density d) {
+    if (d == Density::micro) {
+        const auto rates = L"↓ " + NetworkRate(networkReading.rx) + L"    ↑ " + NetworkRate(networkReading.tx);
+        DrawOverlayCaption(dc, rates.c_str(), {12,40,bounds.right-12,65}, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS, sectionColors[4]);
+        return;
+    }
+    DrawOverlayCaption(dc, NetworkStateLabel(), {12,42,bounds.right-12,63}, DT_SINGLELINE | DT_END_ELLIPSIS, textColor);
+    const int y = d == Density::compact ? 88 : 65;
+    if (d == Density::compact)
+        DrawOverlayCaption(dc, networkReading.adapter.c_str(), {12,65,bounds.right-12,86}, DT_SINGLELINE | DT_END_ELLIPSIS, textColor);
+    const auto rates = L"↓ " + NetworkRate(networkReading.rx) + L"     ↑ " + NetworkRate(networkReading.tx);
+    DrawOverlayCaption(dc, rates.c_str(), {12,y,bounds.right-12,y+23}, DT_SINGLELINE | DT_END_ELLIPSIS, sectionColors[4]);
 }
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
     if (message == WM_NCCREATE)
@@ -5100,20 +6621,22 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
             if (PaintTouches(logical, chrome))
                 DrawSkinHeader(dc, bounds, CardAccent(hwnd));
             const RECT grip{183, 8, 232, 31};
-            if (draggable && PaintTouches(logical, grip)) {
+            if (draggable && !SideLayout() && !MicroLayout() && PaintTouches(logical, grip)) {
                 if (!textOnly)
                     FillRounded(dc, grip, 12, Tint(background, accent, 16));
                 for (int i = 0; i < 3; i++)
                     FillRounded(dc, {198 + i * 8, 18, 202 + i * 8, 22}, 4,
                                 secondary);
             }
+            if (card == &cards[3] && !card->folded && !allFolded && Mode(*card) != Density::full)
+                DrawDensityPerformance(dc, bounds, Mode(*card));
             if (card == &cards[3] && !card->folded && !allFolded &&
-                skin != Skin::custom) {
+                Mode(*card) == Density::full && skin != Skin::custom) {
                 const RECT dataArea{0, 39, bounds.right, bounds.bottom};
                 if (PaintTouches(logical, dataArea))
                     DrawDashboard(dc, bounds);
                 const RECT statusArea{235, 5, 419, 34};
-                if (networkView != NetworkView::integrated &&
+                if (!SideLayout() && networkView != NetworkView::integrated &&
                     temperatureProvider.load() ==
                         TemperatureProvider::automatic &&
                     PaintTouches(logical, statusArea)) {
@@ -5128,7 +6651,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                 }
             }
             if (card == &cards[3] && !card->folded && !allFolded &&
-                skin == Skin::custom) {
+                Mode(*card) == Density::full && skin == Skin::custom) {
                 const wchar_t* names[]{L"CPU", L"RAM", L"GPU"};
                 std::wstring titles[]{names[0], names[1], names[2]};
                 const auto provider = temperatureProvider.load();
@@ -5138,7 +6661,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                     titles[2] += L" · " + TemperatureText(temperatures.gpu);
                 }
                 const RECT statusArea{234, 4, 419, 35};
-                if (networkView != NetworkView::integrated &&
+                if (!SideLayout() && networkView != NetworkView::integrated &&
                     provider == TemperatureProvider::automatic &&
                     PaintTouches(logical, statusArea)) {
                     DrawOverlayCaption(
@@ -5180,14 +6703,30 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                     SetWindowOrgEx(dc, previous.x, previous.y, nullptr);
                 }
             }
+            if (card == &cards[1] && !card->folded && !allFolded &&
+                HasMixer(Mode(*card)) && PaintTouches(logical, mixerFrameArea)) {
+                auto pen = CreatePen(PS_SOLID, 1, textOnly ? sectionColors[1] :
+                                    Tint(background, sectionColors[1], 65));
+                if (pen) {
+                    const auto oldPen = SelectObject(dc, pen);
+                    const auto oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
+                    PaintShape(dc, mixerFrameArea, 12);
+                    SelectObject(dc, oldBrush);
+                    SelectObject(dc, oldPen);
+                    DeleteObject(pen);
+                }
+            }
             if (card == &cards[1] && !card->folded && !allFolded && showWave &&
+                audioBottom == AudioBottom::waveform &&
                 PaintTouches(logical, waveArea))
                 DrawAudioWave(dc);
             if (card == &cards[4] && !card->folded && !allFolded &&
-                networkView == NetworkView::card) {
+                NetworkAsCard()) {
                 const RECT networkArea{0, 39, bounds.right, bounds.bottom};
-                if (PaintTouches(logical, networkArea))
-                    DrawNetwork(dc, bounds);
+                if (PaintTouches(logical, networkArea)) {
+                    if (Mode(*card) == Density::full) DrawNetwork(dc, bounds);
+                    else DrawDensityNetwork(dc, bounds, Mode(*card));
+                }
             }
             if (card == &cards[2] && !card->folded && !allFolded &&
                 PaintTouches(logical, binStatusArea)) {
@@ -5202,7 +6741,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                 SetTextColor(dc, flash ? accent : textColor);
                 wchar_t message[128]{};
                 GetWindowTextW(card->label, message, ARRAYSIZE(message));
-                RECT label{23, 48, binStatusArea.right - 11, 83};
+                RECT label{23, binStatusArea.top, binStatusArea.right - 11, binStatusArea.bottom};
                 PaintText(dc,
                           flash ? UiText(L"✓  Papelera vacía",
                                          L"✓  Recycle Bin empty")
@@ -5231,7 +6770,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
             }
             if (wp == 10) {
                 reinterpret_cast<MEASUREITEMSTRUCT*>(lp)->itemHeight =
-                    driveRowHeight;
+                    DriveRowHeight();
                 return TRUE;
             }
             break;
@@ -5303,8 +6842,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
             SetBkColor(dc, popup ? background : transparentPixel);
             return reinterpret_cast<LRESULT>(popup ? solidBrush : brush);
         }
+        case WM_MOUSEWHEEL:
+            if (ScrollableLayout()) { ScrollSide(-MulDiv(static_cast<short>(HIWORD(wp)),96,WHEEL_DELTA)); return 0; }
+            break;
         case WM_LBUTTONDOWN:
-            if (draggable && HIWORD(lp) < ScaleY(39)) {
+            if (draggable && !SideLayout() && HIWORD(lp) < ScaleY(39)) {
                 ReleaseCapture();
                 SendMessageW(panelHost, WM_NCLBUTTONDOWN, HTCAPTION, 0);
             }
@@ -5357,6 +6899,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
                 ToggleNetworkDetails(GetDlgItem(hwnd, 60));
             if (id == 41 && skin != Skin::custom) {
                 dashboardProcesses = !dashboardProcesses;
+                if (SideLayout()) ApplyLayout();
                 SetWindowTextW(
                     GetDlgItem(hwnd, 41),
                     dashboardProcesses
@@ -5417,6 +6960,19 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, message, wp, lp);
 }
 
+LRESULT CALLBACK MixerListProc(HWND list, UINT message, WPARAM wp, LPARAM lp,
+                                UINT_PTR id, DWORD_PTR) {
+    if (message == WM_MOUSEWHEEL) {
+        if (ScrollableLayout() && panelHost)
+            SendMessageW(panelHost, message, wp, lp);
+        return 0;
+    }
+    if (message == WM_VSCROLL) return 0;
+    if (message == WM_NCDESTROY)
+        RemoveWindowSubclass(list, MixerListProc, id);
+    return DefSubclassProc(list, message, wp, lp);
+}
+
 void BuildCard(Card& card, int index, HINSTANCE module) {
     const int width = index == 0 || index == 3 ? driveWidth : audioWidth;
     card.folded = Load(card, L"Fold", 0);
@@ -5464,17 +7020,19 @@ void BuildCard(Card& card, int index, HINSTANCE module) {
         card.sessions =
             Control(card, L"LISTBOX", L"",
                     LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS |
-                        LBS_NOINTEGRALHEIGHT | WS_VSCROLL,
-                    12, 229, 356, 107, 27);
+                        LBS_NOINTEGRALHEIGHT,
+                    12, 229, 356, minimumMixerRows * mixerRowHeight + 4, 27);
+        if (card.sessions)
+            SetWindowSubclass(card.sessions, MixerListProc, 1, 0);
         Control(card, L"STATIC",
                 UiText(L"Sin reproducción activa", L"Nothing playing"), 0, 12,
-                293, 356, 22, mediaTitleId);
+                307, 356, 41, mediaTitleId);
         Control(card, L"BUTTON", UiText(L"Anterior", L"Previous"),
-                WS_TABSTOP | WS_DISABLED, 12, 315, 113, 25, previousMediaId);
+                WS_TABSTOP | WS_DISABLED, 12, 350, 115, 30, previousMediaId);
         Control(card, L"BUTTON", UiText(L"Reproducir", L"Play"),
-                WS_TABSTOP | WS_DISABLED, 130, 315, 113, 25, playMediaId);
+                WS_TABSTOP | WS_DISABLED, 132, 350, 115, 30, playMediaId);
         Control(card, L"BUTTON", UiText(L"Siguiente", L"Next"),
-                WS_TABSTOP | WS_DISABLED, 248, 315, 120, 25, nextMediaId);
+                WS_TABSTOP | WS_DISABLED, 252, 350, 116, 30, nextMediaId);
         card.sessionSlider = Control(card, TRACKBAR_CLASSW, L"", TBS_NOTICKS,
                                      12, 343, 235, 34, 28);
         card.sessionMute =
@@ -5567,7 +7125,7 @@ LRESULT CALLBACK StartupProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp) {
             auto oldFont = SelectObject(dc, font);
             RECT label{0, rect.bottom / 2 - 14, rect.right,
                        rect.bottom / 2 + 12};
-            DrawTextW(dc, UiText(L"Cargando…", L"Loading…"), -1, &label,
+            PaintText(dc, UiText(L"Cargando…", L"Loading…"), -1, &label,
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER);
             const int trackWidth =
                 std::max(0, static_cast<int>(rect.right) - 38);
@@ -5705,23 +7263,23 @@ DWORD WINAPI Run(void*) {
                          reinterpret_cast<void**>(&networkManager));
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_BAR_CLASSES};
     InitCommonControlsEx(&controls);
-    font = CreateFontW(-17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                       DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
-                       L"Bahnschrift");
+    font = CreateFontW(-18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                       L"Segoe UI");
     gaugeFont = CreateFontW(-27, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                            DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
-                            L"Bahnschrift");
+                            DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                            L"Segoe UI");
     symbolFont = CreateFontW(-17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                             DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
+                             DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
                              L"Segoe MDL2 Assets");
-    overlayFont = CreateFontW(-17, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                              DEFAULT_CHARSET, 0, 0, NONANTIALIASED_QUALITY, 0,
-                              L"Bahnschrift");
+    overlayFont = CreateFontW(-18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                              DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                              L"Segoe UI");
     overlayGaugeFont = CreateFontW(-27, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE,
                                    FALSE, DEFAULT_CHARSET, 0, 0,
-                                   NONANTIALIASED_QUALITY, 0, L"Bahnschrift");
+                                   ANTIALIASED_QUALITY, 0, L"Segoe UI");
     captionFont = CreateFontW(-18, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                              DEFAULT_CHARSET, 0, 0, NONANTIALIASED_QUALITY, 0,
+                              DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
                               L"Segoe UI");
     UpdateColors();
     temperatureStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -5785,7 +7343,7 @@ DWORD WINAPI Run(void*) {
         extraWidth = std::clamp(Wh_GetIntValue(L"PanelExtraWidth", 0),
                                 minWidthAdjustment, 480);
         extraHeight = std::clamp(Wh_GetIntValue(L"PanelExtraHeight", 0),
-                                 minHeightAdjustment, 360);
+                                 minHeightAdjustment, 0);
         mediaStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         mediaWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         if (mediaStop && mediaWake)
@@ -5804,7 +7362,7 @@ DWORD WINAPI Run(void*) {
                                   L"\\GPU Engine(*)\\Utilization Percentage", 0,
                                   &gpuCounter);
         UINT_PTR timer = SetTimer(nullptr, 0, 900, nullptr);
-        UINT_PTR animateTimer = SetTimer(nullptr, 0, 85, nullptr);
+        UINT_PTR animateTimer = SetTimer(nullptr, 0, 33, nullptr);
         Refresh();
         if (startupSound && !PlayEvent(L"SystemStart"))
             PlayEvent(L"SystemDefault");
@@ -5898,6 +7456,8 @@ DWORD WINAPI Run(void*) {
         CloseHandle(temperatureStop);
         temperatureStop = nullptr;
     }
+    StopLoopback();
+    ClearPixelFonts();
     if (waveMeter)
         waveMeter->Release();
     if (networkManager)
