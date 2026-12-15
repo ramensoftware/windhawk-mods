@@ -20,6 +20,11 @@ SEVENEDGE Launcher: a frosted glass panel with a search field and all your
 apps in place of the Windows Start menu, and a Spotlight-style search bar in
 place of the taskbar search and the Run box.
 
+![The Start panel](https://raw.githubusercontent.com/sevenedge-pl/sevenedge-windhawk-mods/main/images/launcher-start-panel.png)
+
+The screenshots are from a Windows set to Polish. On other systems the labels
+are in English.
+
 ## What opens it
 
 - The **Windows key**, **Ctrl+Esc** and the **Start button** open the panel.
@@ -48,6 +53,8 @@ kept from showing.
   restart and shut down. Restart and shut down ask for a second click.
 
 ## The search bar
+
+![The search bar](https://raw.githubusercontent.com/sevenedge-pl/sevenedge-windhawk-mods/main/images/launcher-search-bar.png)
 
 A bar in the upper middle of the screen, with results underneath:
 
