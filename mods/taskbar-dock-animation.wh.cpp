@@ -240,6 +240,7 @@ You can experiment with the **radius** value to achieve the best result for your
 #include <windhawk_utils.h>
 #undef GetCurrentTime
 #include <windows.h>
+#include <windowsx.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -729,10 +730,10 @@ void OnTaskbarPointerMoved(void* pThis_key, Input::PointerRoutedEventArgs const&
         ctx.vertical = frame.ActualHeight() > frame.ActualWidth();
         if (ctx.vertical) {
             // The taskbar is at the monitor edge closest to the pointer.
-            POINT pt;
+            DWORD messagePos = GetMessagePos();
+            POINT pt{GET_X_LPARAM(messagePos), GET_Y_LPARAM(messagePos)};
             MONITORINFO mi{sizeof(mi)};
-            if (GetCursorPos(&pt) &&
-                GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+            if (GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
                 ctx.rightEdge = pt.x - mi.rcMonitor.left > mi.rcMonitor.right - pt.x;
             }
         }
