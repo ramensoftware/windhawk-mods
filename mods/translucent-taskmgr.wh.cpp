@@ -18,7 +18,7 @@ Gives the whole Task Manager window an acrylic backdrop, including the pages dra
 (Processes, Performance, App history, Startup apps, Users, Details, Services).
 
 ![Processes, light](https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/light-processes.png)
-![Performance, dark](https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/dark-performance.png)
+![Performance, dark](https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/91863306dfa55b6887b15f347b7e1973dd2828b2/screenshots/dark-performance.png)
 
 Requires Windows 11 22H2 or later, with transparency effects on. Like every acrylic window, it turns
 opaque while inactive.
