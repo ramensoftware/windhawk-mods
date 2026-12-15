@@ -542,7 +542,10 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
         if (element == bounceElement) {
             bounceScale.ScaleX(bounceScaleFactor);
             bounceScale.ScaleY(bounceScaleFactor);
-            SetBounceTranslation(element, g_settings.disableVerticalBounce ? 0.0 : bounceTranslateY);
+            // The translation is inside the button's scale, so it's divided by
+            // the scale to keep the bounce height.
+            double buttonScale = ctx.icons[i].state.waveScale * bounceScaleFactor;
+            SetBounceTranslation(element, g_settings.disableVerticalBounce ? 0.0 : bounceTranslateY / buttonScale);
         } else {
             bounceScale.ScaleX(1.0);
             bounceScale.ScaleY(1.0);
