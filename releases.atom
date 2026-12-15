@@ -2,12 +2,53 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-14T17:02:22.000Z</updated>
+    <updated>2026-12-15T08:00:43.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Snipping Tool Recording Frame Rate 0.2.0]]></title>
+        <id>https://windhawk.net/mods/snipping-tool-recording-fps#d1857c046f948420cfdffa07dabeb6a246e5baf4</id>
+        <link href="https://windhawk.net/mods/snipping-tool-recording-fps"/>
+        <updated>2026-12-15T08:00:43.000Z</updated>
+        <content type="html"><![CDATA[<h1>Snipping Tool Recording Frame Rate</h1>
+<p>Sets the frame rate of new MP4 encoding profiles created directly by Snipping
+Tool. The default is 60 FPS. Change <strong>Target frame rate</strong> in the mod's settings
+to an integer from 30 to 120. Out-of-range values are limited to the nearest
+end of this range.
+Enable <strong>Match monitor refresh rate</strong> to use the current refresh rate of the
+monitor under the pointer. The profile and capture session each query the
+monitor separately. Keep the pointer on the intended display until recording
+starts to avoid using two different rates. The refresh rate is
+rounded to the nearest integer and capped at 120 FPS. If the display query
+fails, the manual FPS value is used.</p>
+<p>Above 60 FPS the mod also shortens the minimum update interval of new Windows
+Graphics Capture sessions when supported by Windows. This allows more frames
+to reach the recorder. Windhawk may download public symbols for GraphicsCapture.dll
+during initialization. If the symbol or GraphicsCaptureSession.MinUpdateInterval
+is unavailable, the MP4 setting still applies and Windows retains its original
+capture cadence. The encoder can repeat frames when capture or rendering is
+slower than the requested rate.</p>
+<p>The caller must belong to the process's main executable. Calls made by other
+DLLs are left unchanged. MP4 exports created directly by the app may also
+use the selected frame rate.</p>
+<p>Settings apply to new profiles and sessions without restarting Snipping Tool. An ongoing
+recording keeps its original profile. Existing recordings and saved videos
+are not modified in place.
+Disable the mod to restore the original behavior for subsequent operations.</p>
+<p>Compatibility depends on the app using this public CreateMp4 path. An app update
+that changes its encoding path may require adaptation. Targets x64 and ARM64.
+On-device testing has been performed on x64 only. Capture performance depends
+on display updates, the selected area, hardware, and encoder throughput.</p>
+<p>Diagnostics use Windhawk's optional logging. No custom log files are created.</p>
+]]></content>
+        <author>
+            <name>HeyOkay</name>
+            <uri>https://github.com/HeyOkay</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Dock Language Bar to tray 1.0.0]]></title>
         <id>https://windhawk.net/mods/langbar-tray-indicator#22f771e36cab738812718acf2ca6b937db7fc257</id>
@@ -1265,47 +1306,6 @@ size after a display change using an older API, usually older games and such.</p
         <author>
             <name>grable</name>
             <uri>https://github.com/grable0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Clean Shortcut Names (No "- Shortcut" & No Extension) 1.3.7]]></title>
-        <id>https://windhawk.net/mods/no-shortcut-suffix#3448b2002c7c7d2bf696a6613a7a64e78c285129</id>
-        <link href="https://windhawk.net/mods/no-shortcut-suffix"/>
-        <updated>2026-12-08T17:05:00.000Z</updated>
-        <content type="html"><![CDATA[<h1>Clean Shortcut Names (No &quot;- Shortcut&quot; &amp; No Extension)</h1>
-<p>When you create a shortcut in File Explorer (via context menu &quot;Create shortcut&quot;, Alt+Drag, Send to Desktop, or Paste shortcut), Windows by default:</p>
-<ol>
-<li>Appends a localized suffix such as <code>&quot; - Shortcut&quot;</code> (or <code>&quot; — skrót&quot;</code> in Polish).</li>
-<li>Keeps the original file extension inside the shortcut name when extensions are visible (e.g. <code>mkvtoolnix-gui.exe — skrót.lnk</code> or <code>so2.pdf — skrót.lnk</code>).</li>
-</ol>
-<p>This Windhawk mod intercepts Windows Shell shortcut naming in memory inside <code>explorer.exe</code> and produces clean shortcut names:</p>
-<ul>
-<li><strong><code>mkvtoolnix-gui.exe</code></strong> ➔ <strong><code>mkvtoolnix-gui</code></strong></li>
-<li><strong><code>so2.pdf</code></strong> ➔ <strong><code>so2</code></strong></li>
-<li><strong><code>notepad.exe</code></strong> ➔ <strong><code>notepad</code></strong></li>
-<li><strong><code>My Document.docx</code></strong> ➔ <strong><code>My Document</code></strong></li>
-<li><strong><code>Documents</code> (folder)</strong> ➔ <strong><code>Documents</code></strong></li>
-</ul>
-<h3>Features:</h3>
-<ul>
-<li><strong>Pure In-Memory Interception:</strong> Hooks shortcut naming in <code>windows.storage.dll</code> and <code>shell32.dll</code> without modifying the Windows Registry or leaving persistent changes when disabled.</li>
-<li><strong>Works in Native Windows 11 &amp; ExplorerPatcher:</strong> Supports both Windows 11 modern context menus and Windows 10 classic context menus.</li>
-<li><strong>Language Independent:</strong> Replaces the shell's shortcut name template directly via <code>LoadNameTemplate</code>, so it works regardless of Windows display language and never truncates filenames that contain <code>-</code> (like <code>Artist - Song.mp3</code>).</li>
-<li><strong>Extension-Safe:</strong> Respects Windows' &quot;Hide extensions for known file types&quot; setting, skips folders with dots (<code>node.js</code>, <code>v1.2.3</code>), and strips each file extension at most once (<code>arke-0.11.0.exe</code> ➔ <code>arke-0.11.0</code>).</li>
-<li><strong>Collision Safe:</strong> If a shortcut with the clean name already exists (including from a different file extension, e.g. <code>report.pdf</code> and <code>report.docx</code>), Windows automatically numbers it (<code>report (2)</code>).</li>
-<li><strong>Supports File Explorer Shortcut Creation Methods:</strong>
-<ul>
-<li>Right-click ➔ &quot;Create shortcut&quot; (&quot;Utwórz skrót&quot;)</li>
-<li>Right-click ➔ &quot;Send to&quot; ➔ &quot;Desktop (create shortcut)&quot;</li>
-<li>Drag and drop with Alt (or right-drag ➔ &quot;Create shortcuts here&quot;)</li>
-<li>Copy and Paste Shortcut (<code>Ctrl+C</code> ➔ Right-click ➔ &quot;Paste shortcut&quot;)</li>
-</ul>
-</li>
-</ul>
-]]></content>
-        <author>
-            <name>Jäkubix</name>
-            <uri>https://github.com/jakubix30</uri>
         </author>
     </entry>
 </feed>

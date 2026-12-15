@@ -18821,6 +18821,33 @@
         "version": "1.0.2"
       }
     },
+    "snipping-tool-recording-fps": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797321643000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797321643000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "HeyOkay",
+        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -luser32",
+        "description": "Set Snipping Tool's recording frame rate (60 FPS by default)",
+        "github": "https://github.com/HeyOkay",
+        "include": [
+          "SnippingTool.exe"
+        ],
+        "name": "Snipping Tool Recording Frame Rate",
+        "version": "0.2.0"
+      }
+    },
     "sound-icon-cycler": {
       "details": {
         "defaultSorting": 369,

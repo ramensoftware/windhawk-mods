@@ -2285,37 +2285,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
       }
     },
-    "snipping-tool-recording-fps": {
-      "details": {
-        "defaultSorting": 9,
-        "published": 1797243055422,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797243055422,
-        "users": 1
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "HeyOkay",
-        "compilerOptions": "-lruntimeobject -lole32 -loleaut32 -luser32",
-        "description": "Set Snipping Tool's recording frame rate (60 FPS by default)",
-        "github": "https://github.com/HeyOkay",
-        "include": [
-          "SnippingTool.exe"
-        ],
-        "name": "Snipping Tool Recording Frame Rate",
-        "version": "0.2.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8674",
-      "source": {
-        "sha256": "bb9e11443ae8f51d0bb9490b13a3225d1efbb2a198c0085b697826874b3c47a0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8c3fc90be0c410145b8d6dab93950911d359ba8e/mods/snipping-tool-recording-fps.wh.cpp"
-      }
-    },
     "start-orb": {
       "details": {
         "defaultSorting": 90,
