@@ -18474,7 +18474,7 @@
         "ratingUsers": 30,
         "reviews": 2,
         "trendingSorting": 19.76166659767891,
-        "updated": 1796644978000,
+        "updated": 1797357604000,
         "users": 235
       },
       "metadata": {
@@ -18490,7 +18490,7 @@
         ],
         "license": "MIT",
         "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.0.2"
+        "version": "1.1.0"
       }
     },
     "sleep-countdown-reset": {

@@ -1915,6 +1915,41 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b263f4a120a5f92dbcccc113ac279fc571148761/mods/notify-enhanced.wh.cpp"
       }
     },
+    "office-skins": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797357900959,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797357900959,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "Analytic Endeavors",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject",
+        "description": "Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab",
+        "github": "https://github.com/ae-reid-havens",
+        "homepage": "https://analyticendeavors.com/",
+        "include": [
+          "winword.exe",
+          "excel.exe",
+          "powerpnt.exe"
+        ],
+        "license": "CC-BY-ND-4.0",
+        "name": "Skins for Office",
+        "version": "1.0.3"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8755",
+      "source": {
+        "sha256": "940af4ae4b5e8e9f3aaa1aec5274930cfd9e20e30e9b3766af075f86d38aedae",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/206080649d761742d05e28c51f89cec1d3c7a4f1/mods/office-skins.wh.cpp"
+      }
+    },
     "og-fonts-cpl": {
       "details": {
         "defaultSorting": 20,

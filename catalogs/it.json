@@ -18488,7 +18488,7 @@
         "ratingUsers": 30,
         "reviews": 2,
         "trendingSorting": 19.76166659767891,
-        "updated": 1796644978000,
+        "updated": 1797357604000,
         "users": 235
       },
       "metadata": {
@@ -18497,14 +18497,18 @@
         ],
         "author": "EvZem",
         "compilerOptions": "-ld2d1 -ldwrite -ldcomp -ld3d11 -ldxgi -ldwmapi -lole32 -lruntimeobject -lwindowsapp -luser32 -lgdi32 -lpowrprof",
-        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
+        "description": "Trasforma la barra delle applicazioni nel cielo là fuori: giorno e notte, pioggia, neve e temporali, e le previsioni con un clic",
         "github": "https://github.com/EvZem1",
         "include": [
           "explorer.exe"
         ],
         "license": "MIT",
-        "name": "Skyglass — Live Weather Taskbar",
-        "version": "1.0.2"
+        "name": "Skyglass — meteo dal vivo sulla barra delle applicazioni",
+        "version": "1.1.0"
+      },
+      "metadataEnglish": {
+        "description": "Turns your taskbar into the sky outside: day and night, rain, snow and storms, and a forecast on click",
+        "name": "Skyglass — Live Weather Taskbar"
       }
     },
     "sleep-countdown-reset": {

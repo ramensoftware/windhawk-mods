@@ -2,12 +2,31 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-15T17:03:53.000Z</updated>
+    <updated>2026-12-15T18:00:04.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.1.0]]></title>
+        <id>https://windhawk.net/mods/skyglass-live-weather#3e51b7a533d1c89e0472c6ea9481a4ff5ef6e345</id>
+        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
+        <updated>2026-12-15T18:00:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>12 new languages: German, French, Spanish, Portuguese, Italian, Polish, Turkish, Ukrainian, Chinese (Simplified), Japanese, Korean and Vietnamese. By default the mod follows the Windows display language.</li>
+<li>The mod name, description and settings are translated too.</li>
+<li>City names are shown in your language in City mode as well, also where Open-Meteo has no translation.</li>
+<li>&quot;Show city name&quot; now hides the name in City mode too.</li>
+<li>In French the 7-day list makes room for &quot;Aujourd’hui&quot;.</li>
+<li>The README (the long description) is English only and mentions how to move the capsule.</li>
+</ul>
+]]></content>
+        <author>
+            <name>EvZem</name>
+            <uri>https://github.com/EvZem1</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Premiere Pro Theme 1.2.0]]></title>
         <id>https://windhawk.net/mods/premiere-pro-theme#640fc945ea1601c76f5bb3dce210d65085b96b82</id>
@@ -515,32 +534,6 @@ For this mod to have effect you have to make sure the Language Bar is active in 
         <author>
             <name>Anixx</name>
             <uri>https://github.com/Anixx</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[WindowSwitcher++ 3.1]]></title>
-        <id>https://windhawk.net/mods/simple-window-switcher#b95efad7aab1484956e6cf4c88b16f1075642c70</id>
-        <link href="https://windhawk.net/mods/simple-window-switcher"/>
-        <updated>2026-12-14T13:00:12.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added 64 px and 80 px badge icon sizes. Credits to <a href="https://github.com/agsoto">agsoto</a>.</li>
-<li>Added adjustable backdrop blur strength for Acrylic and Wallpaper modes and improved blur performance. Credits to <a href="https://github.com/agsoto">agsoto</a>.</li>
-<li>Synchronized backdrop and preview reveal for delayed openings and touchpad gestures while keeping zero-delay keyboard previews immediate. Credits to <a href="https://github.com/agsoto">agsoto</a>.</li>
-<li>Made Win+Alt+Tab temporarily toggle virtual desktop scope when per-monitor filtering is disabled.</li>
-<li>Added an option for quick Alt+Tab to switch across desktops and monitors while held Alt+Tab respects the configured filters.</li>
-<li>Added optional per-desktop application grouping that updates when windows move between virtual desktops.</li>
-<li>Added configurable keyboard dwell to automatically expand application groups.</li>
-<li>Added a Back entry with a dedicated arrow icon that supports keyboard dwell, Enter, Space and mouse clicks to return to the application list.</li>
-<li>Fixed premature group expansion and unintended re-expansion after returning to the application list.</li>
-<li>Fixed clicking the Dock central preview while Back is selected dismissing the switcher instead of returning to the application list.</li>
-<li>Fixed the original window losing focus after dismissing the switcher with Esc.</li>
-<li>Fixed the Windhawk initialization popup appearing after changing mod settings on Windhawk 2.0.</li>
-<li>Improved tool-process handover reliability during mod updates and recompilation.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lone</name>
-            <uri>https://github.com/Louis047</uri>
         </author>
     </entry>
 </feed>
