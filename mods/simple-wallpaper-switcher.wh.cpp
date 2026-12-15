@@ -27400,7 +27400,13 @@ struct CompatibilitySettings {
     }
     static LRESULT CALLBACK ControlSkin(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR data){
         auto& self=*reinterpret_cast<CompatibilitySettings*>(data);
-        if(msg==WM_NCDESTROY){KillTimer(h,NativeSettingsSkin::toggleTimer);self.skin.togglePoses.erase(h);RemovePropW(h,L"SWS.NativeSkin.Hover");RemoveWindowSubclass(h,ControlSkin,id);return DefSubclassProc(h,msg,w,l);}
+        if (msg == WM_NCDESTROY) {
+            KillTimer(h, NativeSettingsSkin::toggleTimer);
+            self.skin.togglePoses.erase(h);
+            RemovePropW(h, L"SWS.NativeSkin.Hover");
+            RemoveWindowSubclass(h, ControlSkin, id);
+            return DefSubclassProc(h, msg, w, l);
+        }
         if(msg==WM_TIMER&&w==NativeSettingsSkin::toggleTimer){InvalidateRect(h,nullptr,FALSE);return 0;}
         const bool button=NativeSettingsSkin::IsClass(h,L"BUTTON");
         const bool combo=NativeSettingsSkin::IsClass(h,L"COMBOBOX");
@@ -27428,7 +27434,14 @@ struct CompatibilitySettings {
                 button?self.skin.Button(h,dc,r,GetDlgCtrlID(h)==saveId):
                 combo?self.skin.Combo(h,dc,r):self.skin.Slider(h,dc,r);
             self.skin.background=old;EndPaint(h,&ps);
-            if(!drawn){HDC fallback=GetDC(h);if(fallback){DefSubclassProc(h,WM_PRINTCLIENT,reinterpret_cast<WPARAM>(fallback),PRF_CLIENT);ReleaseDC(h,fallback);}}
+            if (!drawn) {
+            HDC fallback = GetDC(h);
+            if (fallback) {
+                DefSubclassProc(h, WM_PRINTCLIENT,
+                                reinterpret_cast<WPARAM>(fallback), 1);
+                ReleaseDC(h, fallback);
+            }
+        }
             return 0;
         }
         if(msg==WM_ERASEBKGND)return TRUE;
@@ -27603,7 +27616,15 @@ struct CompatibilitySettings {
             AddAction(card,L"Copy the complete configuration for Windhawk Advanced.",L"Copy settings",[this]{SetStatus(CopySettingsDraft(draft)?L"Settings copied as JSON.":L"Could not copy settings.");});
             AddAction(card,L"Local settings take precedence until you change the same setting in Windhawk. Clear local overrides to return to Windhawk settings.",L"Use Windhawk settings",[this]{
                 if(!confirmReset){confirmReset=true;SetStatus(L"Click again to clear local overrides and discard the draft.");return;}
-                if(Store({},owner)){initial=ReadSettingsDraft();draft=initial;sourceInputs.clear();explicitReapply=false;confirmReset=false;BuildPage(false);SetStatus(L"Now using Windhawk settings.");}
+                if (Store({}, owner)) {
+                    initial = ReadSettingsDraft();
+                    draft = initial;
+                    sourceInputs.clear();
+                    explicitReapply = false;
+                    confirmReset = false;
+                    BuildPage(false);
+                    SetStatus(L"Now using Windhawk settings.");
+                }
                 else SetStatus(L"Could not clear local overrides.");
             });
             auto& help=AddGroup(L"Help & diagnostics");
