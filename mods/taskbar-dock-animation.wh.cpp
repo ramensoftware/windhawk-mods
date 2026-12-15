@@ -478,12 +478,21 @@ void ApplyAnimation(DockAnimationContext& ctx, double dtSec, bool canStartBounce
     double bounceTranslateY = 0.0;
 
     // A bounce starts on the button closest to the pointer and stays on it
-    // until it fades out.
-    if (canStartBounce && g_isBouncing && !g_bounceElement &&
-        closestIconIndex != (size_t)-1 &&
-        minDistance < (g_settings.effectRadius / 2.0)) {
-        g_bounceElement = ctx.icons[closestIconIndex].element;
-        g_bounceStartTime = std::chrono::steady_clock::now();
+    // until it fades out. When another button gets closest to the resting
+    // pointer, such as after the bouncing button's window closed, the bounce
+    // fades out and the next one starts on that button.
+    bool hasBounceTarget = closestIconIndex != (size_t)-1 &&
+                           minDistance < (g_settings.effectRadius / 2.0);
+    if (canStartBounce && g_isBouncing) {
+        if (!g_bounceElement) {
+            if (hasBounceTarget) {
+                g_bounceElement = ctx.icons[closestIconIndex].element;
+                g_bounceStartTime = std::chrono::steady_clock::now();
+            }
+        } else if (!hasBounceTarget ||
+                   ctx.icons[closestIconIndex].element.get() != g_bounceElement.get()) {
+            g_isBouncing = false;
+        }
     }
 
     double bounceAmount = g_bounceAmount.load();
