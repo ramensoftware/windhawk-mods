@@ -2,8 +2,9 @@
 // @id              outlook-refined
 // @name            Outlook Refined
 // @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout
-// @version         0.9.1
+// @version         0.9.2
 // @author          Analytic Endeavors
+// @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
 // @include         olk.exe
 // @architecture    x86-64
@@ -15,10 +16,6 @@
 /*
 # Outlook Refined
 
-By Reid Havens, co-founder of
-[Analytic Endeavors](https://go.analyticendeavors.com/outlook-refined), who builds tools
-like this one for the community.
-
 Restyles the new Outlook for Windows (olk.exe) from inside its own page. The mod
 adds one script to each Outlook window when the window is created, and the
 script stops at once unless the page is one of Outlook's own. It opens no ports
@@ -26,6 +23,13 @@ and brings nothing of its own down from the network: every asset it draws with
 is in this file. It reads your account addresses from Outlook's own storage, to
 label the folder tree, and with the agenda, month grid or Other card on it calls
 Outlook's mail service as described below.
+
+[![Visit analyticendeavors.com](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/visit-analyticendeavors-v1.png)](https://analyticendeavors.com/?utm_source=outlook-refined&utm_medium=windhawk-readme&utm_campaign=readme-cta)
+
+**Made by Analytic Endeavors.** We're Microsoft MVPs who help teams get more from Power BI and
+Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
+our free community tools. If your team needs a hand with its data and reporting work, we'd like
+to hear from you.
 
 ![Folder pane](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/folder-pane.png)
 
