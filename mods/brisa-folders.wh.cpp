@@ -25,6 +25,8 @@ By Alex Lopez Perez | Experimental (beta 3) | Windows 11 x64, modern File Explor
 
 Project repository: https://github.com/alex-alp-plugins/brisa-macos-file-explorer
 
+![Brisa Columns view in dark mode](https://raw.githubusercontent.com/alex-alp-plugins/brisa-macos-file-explorer/a3d731867d564eef01f4f6a5a2d429632b0c6938/assets/brisa-columns-dark.webp)
+
 Disable Windows 11 File Explorer Styler and other Explorer XAML styling tools
 before enabling Brisa. No other mod, profile or separate browser is required.
 The four view buttons beside the traffic lights open Icons, List with details,
