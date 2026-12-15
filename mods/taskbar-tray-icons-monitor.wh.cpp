@@ -28,7 +28,9 @@ taskbars of your monitors. Windows only shows tray icons on the main taskbar.
   (`C:\Program Files\App\app.exe`) or just its file name (`app.exe`).
   Environment variables such as `%LOCALAPPDATA%` are allowed.
 - **Monitors**: show the icons on all monitors, or only on the ones you list
-  (`2`, `2, 3`), counted from left to right.
+  (`2`, `2, 3`), counted from left to right. By default the main taskbar gets
+  a copy too, next to the real icons (handy for the text); list only your
+  other monitors to leave it out.
 - **Position**: a row at the left or the right end of the taskbar, in the order
   of the list, with an adjustable offset and spacing.
 - **Tooltip as text**: shows the first line of each icon's tooltip next to it
@@ -1145,6 +1147,7 @@ void ShowTip(HWND overlay, OverlayState* state, int cellIndex) {
 }
 
 void PruneDeadIcons();
+bool IsOwnWindowOfClass(HWND hWnd, const wchar_t* className);
 
 LRESULT CALLBACK OverlayWndProc(HWND hWnd,
                                 UINT uMsg,
@@ -1178,7 +1181,11 @@ LRESULT CALLBACK OverlayWndProc(HWND hWnd,
             state = new OverlayState();
             SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR)state);
             // Removes the icons of apps that ended without removing them.
-            SetTimer(hWnd, kPruneTimer, kPruneIntervalMs, nullptr);
+            // One timer is enough: only the main taskbar's overlay runs it
+            // (it exists, hidden, even when that monitor isn't listed).
+            if (IsOwnWindowOfClass(GetParent(hWnd), L"Shell_TrayWnd")) {
+                SetTimer(hWnd, kPruneTimer, kPruneIntervalMs, nullptr);
+            }
             return 0;
         }
         case WM_DESTROY:
@@ -1379,48 +1386,67 @@ bool IsOwnWindowOfClass(HWND hWnd, const wchar_t* className) {
 
 // Subclasses the main taskbar, to read the tray messages, and gives it an
 // overlay. Returns true if it was newly subclassed.
+//
+// The lock isn't held while subclassing: from another thread,
+// SetWindowSubclassFromAnyThread waits for the taskbar thread, which may be
+// waiting for the lock in the CreateWindowExW hook.
 bool AttachTray(HWND tray) {
-    std::lock_guard<std::mutex> guard(g_taskbarsLock);
-    if (g_unloading || tray == g_trayWnd) {
-        return false;
+    {
+        std::lock_guard<std::mutex> guard(g_taskbarsLock);
+        if (g_unloading || tray == g_trayWnd) {
+            return false;
+        }
+        g_trayWnd = tray;  // subclassed below, outside the lock
     }
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
             tray, TrayWndSubclassProc, 0)) {
         Wh_Log(L"Subclassing Shell_TrayWnd failed");
+        std::lock_guard<std::mutex> guard(g_taskbarsLock);
+        if (g_trayWnd == tray) {
+            g_trayWnd = nullptr;
+        }
         return false;
     }
-    g_trayWnd = tray;
     PostMessageW(tray, g_msgCreateOverlay, 0, 0);
     return true;
 }
 
-// Subclasses a secondary taskbar and gives it an overlay.
+// Subclasses a secondary taskbar and gives it an overlay. Like AttachTray,
+// the list is updated under the lock and the subclass is set outside it.
 void AttachSecondaryTaskbar(HWND taskbar) {
-    std::lock_guard<std::mutex> guard(g_taskbarsLock);
-    if (g_unloading) {
-        return;
-    }
-    g_secondaryTaskbars.erase(
-        std::remove_if(g_secondaryTaskbars.begin(), g_secondaryTaskbars.end(),
-                       [](HWND h) { return !IsWindow(h); }),
-        g_secondaryTaskbars.end());
-    if (std::find(g_secondaryTaskbars.begin(), g_secondaryTaskbars.end(),
-                  taskbar) != g_secondaryTaskbars.end()) {
-        return;
+    {
+        std::lock_guard<std::mutex> guard(g_taskbarsLock);
+        if (g_unloading) {
+            return;
+        }
+        g_secondaryTaskbars.erase(
+            std::remove_if(g_secondaryTaskbars.begin(),
+                           g_secondaryTaskbars.end(),
+                           [](HWND h) { return !IsWindow(h); }),
+            g_secondaryTaskbars.end());
+        if (std::find(g_secondaryTaskbars.begin(), g_secondaryTaskbars.end(),
+                      taskbar) != g_secondaryTaskbars.end()) {
+            return;
+        }
+        g_secondaryTaskbars.push_back(taskbar);
     }
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(
             taskbar, SecondaryTaskbarSubclassProc, 0)) {
         Wh_Log(L"Subclassing Shell_SecondaryTrayWnd failed");
+        std::lock_guard<std::mutex> guard(g_taskbarsLock);
+        g_secondaryTaskbars.erase(
+            std::remove(g_secondaryTaskbars.begin(), g_secondaryTaskbars.end(),
+                        taskbar),
+            g_secondaryTaskbars.end());
         return;
     }
-    g_secondaryTaskbars.push_back(taskbar);
     // Created from the taskbar's own thread, once it's done with creation.
     PostMessageW(taskbar, g_msgCreateOverlay, 0, 0);
 }
 
 void HandleCreatedWindow(HWND hWnd) {
-    if (!hWnd || g_unloading || (GetWindowLongPtrW(hWnd, GWL_STYLE) &
-                                 WS_CHILD)) {
+    // Child windows are skipped by the hooks.
+    if (!hWnd || g_unloading) {
         return;
     }
     if (IsOwnWindowOfClass(hWnd, L"Shell_TrayWnd")) {
