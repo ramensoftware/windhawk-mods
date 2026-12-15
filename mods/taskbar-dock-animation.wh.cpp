@@ -1194,8 +1194,6 @@ static void AnimateContext(DockAnimationContext& ctx, bool focused,
                     }
 
                     ctx.lastSig = sig;
-
-                    ApplyAnimation(ctx, dtSec, true);
                 }
             }
         }
