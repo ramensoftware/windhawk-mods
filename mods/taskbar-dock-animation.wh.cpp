@@ -286,6 +286,10 @@ struct {
 std::atomic<bool> g_taskbarViewDllLoaded = false;
 std::atomic<bool> g_hooksApplied = false;
 
+// Windhawk removes the hooks only after Wh_ModBeforeUninit, so they ignore
+// pointer events from the start of the cleanup on.
+std::atomic<bool> g_unloading = false;
+
 // Animation Loop Globals
 winrt::event_token g_renderingToken;
 std::atomic<bool> g_isRenderingHooked = false;
@@ -1280,6 +1284,8 @@ int WINAPI TaskbarFrame_OnPointerMoved_Hook(void* pThis, void* pArgs) {
     auto original = [=]() {
         return TaskbarFrame_OnPointerMoved_Original(pThis, pArgs);
     };
+    if (g_unloading)
+        return original();
     FrameworkElement element = nullptr;
     ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
     if (!element)
@@ -1308,6 +1314,8 @@ int WINAPI TaskbarFrame_OnPointerExited_Hook(void* pThis, void* pArgs) {
     auto original = [=]() {
         return TaskbarFrame_OnPointerExited_Original(pThis, pArgs);
     };
+    if (g_unloading)
+        return original();
     FrameworkElement element = nullptr;
     ((IUnknown*)pThis)->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(element));
     if (!element)
@@ -1492,6 +1500,7 @@ bool RunFromWindowThread(HWND hWnd,
 void Wh_ModBeforeUninit() {
     Wh_Log(L"DockAnimation: Wh_ModBeforeUninit (safe cleanup)");
 
+    g_unloading = true;
     g_activeContextKey = nullptr;
     g_isBouncing = false;
     g_isMouseInside = false;
