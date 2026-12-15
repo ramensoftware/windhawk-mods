@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, switching a draft's From account in place, and a print layout
+// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, and a print layout
 // @version         0.10.0
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
