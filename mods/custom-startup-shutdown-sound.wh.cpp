@@ -4,7 +4,7 @@
 // @description     Plays a random audio file (.wav, .mp3, .ogg, .flac) from selected folders when Windows starts up and shuts down.
 // @version         1.0
 // @author          TheDerfi2
-// @github          TheDerfi2
+// @github          https://github.com/TheDerfi2
 // @include         explorer.exe
 // @compilerOptions -lwtsapi32 -lwinmm
 // ==/WindhawkMod==
