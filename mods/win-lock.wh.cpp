@@ -189,25 +189,6 @@ static bool IsProxyStubCodeAddress(const void *addr) {
   return false;
 }
 
-static bool IsAllowedShellBrowserHookTarget(const void *addr) {
-  if (IsProxyStubCodeAddress(addr)) return false;
-  HMODULE hm = nullptr;
-  if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                          reinterpret_cast<LPCWSTR>(addr), &hm) ||
-      !hm) {
-    return false;
-  }
-  wchar_t modPath[MAX_PATH]{};
-  const DWORD n = GetModuleFileNameW(hm, modPath, ARRAYSIZE(modPath));
-  if (n == 0 || n >= ARRAYSIZE(modPath)) return false;
-  const wchar_t *leaf = wcsrchr(modPath, L'\\');
-  leaf = leaf ? (leaf + 1) : modPath;
-  return _wcsicmp(leaf, L"ExplorerFrame.dll") == 0 ||
-         _wcsicmp(leaf, L"shell32.dll") == 0 ||
-         _wcsicmp(leaf, L"ieframe.dll") == 0;
-}
-
 
 // ---------------------------------------------------------------------------
 // Constants & Message IDs
@@ -1185,12 +1166,6 @@ static bool ResolveLockedTarget(const std::wstring &itemPath,
     cur = nextParent;
   }
   return false;
-}
-
-static bool IsLockedFolderPath(const std::wstring &dirPath) {
-  std::wstring root, meta;
-  bool isDir = false;
-  return ResolveLockedTarget(dirPath, root, meta, isDir, false) && isDir;
 }
 
 // ---------------------------------------------------------------------------
@@ -3413,10 +3388,6 @@ FnShellExecuteExW OrigStorageShellExecuteExW = nullptr;
 using FnDefFolderMenuInvokeCommand = HRESULT(STDMETHODCALLTYPE *)(
     IContextMenu *, CMINVOKECOMMANDINFO *);
 FnDefFolderMenuInvokeCommand OrigDefFolderMenuInvokeCommand = nullptr;
-
-using FnShellBrowserBrowseObject = HRESULT(STDMETHODCALLTYPE *)(
-    IShellBrowser *, PCUIDLIST_RELATIVE, UINT);
-FnShellBrowserBrowseObject OrigBrowseObject = nullptr;
 
 using FnTrackPopupMenuEx = BOOL(WINAPI *)(HMENU, UINT, int, int, HWND,
                                           LPTPMPARAMS);
@@ -10867,62 +10838,6 @@ HRESULT STDMETHODCALLTYPE Hook_DefFolderMenu_InvokeCommand(
              : E_FAIL;
 }
 
-static bool TryResolveLockedBrowseTarget(IShellBrowser *thisPtr,
-                                         PCUIDLIST_RELATIVE pidl,
-                                         UINT wFlags,
-                                         std::wstring &outLockedDirPath) {
-  outLockedDirPath.clear();
-  if (!pidl ||
-      (wFlags & (SBSP_PARENT | SBSP_NAVIGATEBACK | SBSP_NAVIGATEFORWARD)) != 0) {
-    return false;
-  }
-
-  wchar_t buf[MAX_PATH * 2]{};
-  bool gotPath = false;
-  if (!(wFlags & SBSP_RELATIVE) &&
-      SHGetPathFromIDListW(reinterpret_cast<PCIDLIST_ABSOLUTE>(pidl), buf)) {
-    gotPath = true;
-  } else if ((wFlags & SBSP_RELATIVE) != 0 && thisPtr &&
-             IsReadableVtableSlot(thisPtr, 15)) {
-    ComPtr<IShellView> sv;
-    if (SUCCEEDED(thisPtr->QueryActiveShellView(sv.GetAddressOf())) && sv) {
-      ComPtr<IFolderView> fv;
-      if (SUCCEEDED(sv.As(&fv)) && fv) {
-        ComPtr<IPersistFolder2> pf;
-        if (SUCCEEDED(fv->GetFolder(IID_PPV_ARGS(pf.GetAddressOf()))) && pf) {
-          PIDLIST_ABSOLUTE curPidl = nullptr;
-          if (SUCCEEDED(pf->GetCurFolder(&curPidl)) && curPidl) {
-            PIDLIST_ABSOLUTE combined = ILCombine(curPidl, pidl);
-            if (combined) {
-              if (SHGetPathFromIDListW(combined, buf)) gotPath = true;
-              CoTaskMemFree(combined);
-            }
-            CoTaskMemFree(curPidl);
-          }
-        }
-      }
-    }
-  }
-
-  if (gotPath && IsLockedFolderPath(buf)) {
-    outLockedDirPath = TrimTrailingSlashes(buf);
-    return true;
-  }
-  return false;
-}
-
-HRESULT STDMETHODCALLTYPE Hook_IShellBrowser_BrowseObject(
-    IShellBrowser *thisPtr, PCUIDLIST_RELATIVE pidl, UINT wFlags) {
-  if (!t_bypassOpenHook && !g_unloading.load()) {
-    std::wstring lockedDir;
-    if (TryResolveLockedBrowseTarget(thisPtr, pidl, wFlags, lockedDir)) {
-      DispatchUnlockPrompt(lockedDir);
-      return S_OK;
-    }
-  }
-  return OrigBrowseObject ? OrigBrowseObject(thisPtr, pidl, wFlags) : E_FAIL;
-}
-
 struct MenuSubclassCtx {
   UINT idLock = 0;
   UINT idUnlockHere = 0;
@@ -16581,45 +16496,6 @@ static LRESULT CALLBACK LockerMsgProc(HWND hwnd, UINT msg, WPARAM wParam,
   return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-std::atomic<bool> g_browseHooked{false};
-HWINEVENTHOOK g_browseWinEventHook = nullptr;
-
-static void CALLBACK BrowseWinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
-                                        LONG idObject, LONG, DWORD, DWORD) {
-  if (event != EVENT_OBJECT_CREATE || idObject != OBJID_WINDOW || !hwnd ||
-      g_unloading.load(std::memory_order_relaxed) ||
-      g_browseHooked.load(std::memory_order_relaxed) ||
-      !g_modInitCompleted.load(std::memory_order_acquire)) {
-    return;
-  }
-  if (!IsAllowedShellViewMsgHwnd(hwnd)) return;
-  DWORD_PTR res = 0;
-  if (!SendMessageTimeoutW(hwnd, WM_USER + 7, 0, 0,
-                           SMTO_ABORTIFHUNG | SMTO_NORMAL, 100, &res) ||
-      res == 0) {
-    return;
-  }
-  auto *sb = reinterpret_cast<IShellBrowser *>(res);
-  void *addr = nullptr;
-  if (!IsReadableVtableSlot(sb, 11, &addr) ||
-      !IsAllowedShellBrowserHookTarget(addr)) {
-    return;
-  }
-  if (!g_browseHooked.exchange(true)) {
-    if (Wh_SetFunctionHook(addr, (void *)Hook_IShellBrowser_BrowseObject,
-                           (void **)&OrigBrowseObject)) {
-      Wh_ApplyHookOperations();
-      Wh_Log(L"Lazy-hooked IShellBrowser::BrowseObject at %p", addr);
-    } else {
-      g_browseHooked = false;
-    }
-  }
-  if (g_browseHooked.load() && g_browseWinEventHook) {
-    UnhookWinEvent(g_browseWinEventHook);
-    g_browseWinEventHook = nullptr;
-  }
-}
-
 static void *GetDefFolderMenuInvokeCommandAddr() {
   void *addr = nullptr;
   PIDLIST_ABSOLUTE pidlWin = nullptr;
@@ -16648,67 +16524,6 @@ static void *GetDefFolderMenuInvokeCommandAddr() {
     CoTaskMemFree(pidlWin);
   }
   return addr;
-}
-
-static void InitBrowseObjectHook() {
-  HMODULE expFrame = LoadLibraryExW(L"ExplorerFrame.dll", nullptr,
-                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
-  if (expFrame) {
-    // ExplorerFrame.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {
-                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned * __ptr64,unsigned int) __ptr64)",
-                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const * __ptr64,unsigned int) __ptr64)",
-                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned *,unsigned int))",
-                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const *,unsigned int))",
-                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned * __ptr64,unsigned int) __ptr64)",
-                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const * __ptr64,unsigned int) __ptr64)",
-                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const *,unsigned int))",
-                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned *,unsigned int))",
-            },
-            &OrigBrowseObject,
-            Hook_IShellBrowser_BrowseObject,
-            true,
-        },
-    };
-    WindhawkUtils::HookSymbols(expFrame, hooks, ARRAYSIZE(hooks));
-    if (OrigBrowseObject) {
-      g_browseHooked = true;
-      Wh_Log(L"Symbol-hooked CShellBrowser::BrowseObject");
-      return;
-    }
-  }
-
-  // In-process fallback only (avoid cross-apartment COM proxies from IShellWindows).
-  struct BrowseProbeCtx {
-    bool hooked = false;
-    static BOOL CALLBACK EnumProc(HWND w, LPARAM lp) {
-      auto *ctx = reinterpret_cast<BrowseProbeCtx *>(lp);
-      if (ctx->hooked) return FALSE;
-      HWND dv = FindDefViewForShellHwnd(w);
-      if (!dv) return TRUE;
-      DWORD_PTR res = 0;
-      if (!SendMessageTimeoutW(dv, WM_USER + 7, 0, 0,
-                               SMTO_ABORTIFHUNG | SMTO_NORMAL, 100, &res) ||
-          res == 0) {
-        return TRUE;
-      }
-      auto *sb = reinterpret_cast<IShellBrowser *>(res);
-      void *addr = nullptr;
-      if (IsReadableVtableSlot(sb, 11, &addr) &&
-          IsAllowedShellBrowserHookTarget(addr) &&
-          Wh_SetFunctionHook(addr, (void *)Hook_IShellBrowser_BrowseObject,
-                             (void **)&OrigBrowseObject)) {
-        g_browseHooked = true;
-        ctx->hooked = true;
-        Wh_Log(L"Vtable-hooked IShellBrowser::BrowseObject at %p", addr);
-        return FALSE;
-      }
-      return TRUE;
-    }
-  } ctx;
-  EnumWindows(BrowseProbeCtx::EnumProc, reinterpret_cast<LPARAM>(&ctx));
 }
 
 static DWORD WINAPI LockerUiThreadProc(LPVOID) {
@@ -16756,12 +16571,6 @@ static DWORD WINAPI LockerUiThreadProc(LPVOID) {
     if (pReg) wtsReg = pReg(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
   }
   if (hwnd) RefreshUiHotkeyAndTimer(hwnd);
-  if (!g_browseHooked.load()) {
-    g_browseWinEventHook = SetWinEventHook(
-        EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, nullptr, BrowseWinEventProc,
-        GetCurrentProcessId(), 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
-  }
   if (g_uiReadyEvent) SetEvent(g_uiReadyEvent);
 
   MSG msg;
@@ -16780,11 +16589,6 @@ static DWORD WINAPI LockerUiThreadProc(LPVOID) {
     }
     TranslateMessage(&msg);
     DispatchMessageW(&msg);
-  }
-
-  if (g_browseWinEventHook) {
-    UnhookWinEvent(g_browseWinEventHook);
-    g_browseWinEventHook = nullptr;
   }
 
   if (hwnd) {
@@ -18388,8 +18192,6 @@ BOOL Wh_ModInit() {
                        (void **)&OrigDefFolderMenuInvokeCommand);
     Wh_Log(L"Hooked CDefFolderMenu::InvokeCommand at %p", pInvokeCmd);
   }
-  g_browseHooked = false;
-  InitBrowseObjectHook();
   if (SUCCEEDED(hrCo)) CoUninitialize();
 #ifdef _WIN64
   InitModernContextMenuHooks();
