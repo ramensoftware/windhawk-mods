@@ -1187,7 +1187,7 @@ static const PCWSTR kStringsEn[] = {
     /* EditorOtherArcHelp */ L"Antigravity's non-Gemini model quotas, such as Claude and GPT.",
     /* EditorShowOtherWeeklyArc */ L"Show Other weekly arc",
     /* EditorOtherWeeklyArcHelp */ L"Antigravity's non-Gemini model quotas, such as Claude and GPT.",
-    /* EditorGeminiArcHelp */ L"Google reports one Gemini limit, depending on your plan: currently weekly on the free plan and every 5 hours on paid plans. The arc for the other one stays empty.",
+    /* EditorGeminiArcHelp */ L"If Google doesn't report one of the Gemini limits for your plan, its arc stays empty.",
     /* EditorShowFableWeeklyArc */ L"Show Fable weekly arc",
     /* EditorFableWeeklyArcHelp */ L"Shows the Fable weekly usage (when available) in the tile.",
     /* CopilotDeviceInstructions */ L"Enter this code at github.com/login/device in your browser. This window closes when sign-in completes.",
@@ -1663,7 +1663,7 @@ static const PCWSTR kStringsEs[] = {
     /* EditorOtherArcHelp */ L"Cuotas de modelos de Antigravity que no sean Gemini, como Claude y GPT.",
     /* EditorShowOtherWeeklyArc */ L"Mostrar medidor de Otros semanal",
     /* EditorOtherWeeklyArcHelp */ L"Cuotas de modelos de Antigravity que no sean Gemini, como Claude y GPT.",
-    /* EditorGeminiArcHelp */ L"Google informa un solo límite de Gemini, según tu plan: hoy semanal en el plan gratuito y cada 5 horas en los planes de pago. El medidor del otro se queda vacío.",
+    /* EditorGeminiArcHelp */ L"Si Google no informa uno de los límites de Gemini para tu plan, su medidor se queda vacío.",
     /* EditorShowFableWeeklyArc */ L"Mostrar medidor de Fable semanal",
     /* EditorFableWeeklyArcHelp */ L"Muestra el uso semanal de Fable (si está disponible) en el mosaico.",
     /* CopilotDeviceInstructions */ L"Introduce este código en github.com/login/device en el navegador. Esta ventana se cierra automáticamente al completar el inicio de sesión.",
@@ -2139,7 +2139,7 @@ static const PCWSTR kStringsZhHans[] = {
     /* EditorOtherArcHelp */ L"Antigravity 中非 Gemini 模型的配额，例如 Claude 和 GPT。",
     /* EditorShowOtherWeeklyArc */ L"显示其他模型每周圆弧",
     /* EditorOtherWeeklyArcHelp */ L"Antigravity 中非 Gemini 模型的配额，例如 Claude 和 GPT。",
-    /* EditorGeminiArcHelp */ L"Google 只报告一个 Gemini 限额，取决于你的套餐：目前免费套餐为每周，付费套餐为每 5 小时。另一个圆弧保持为空。",
+    /* EditorGeminiArcHelp */ L"如果 Google 未报告你的套餐的某个 Gemini 限额，其圆弧保持为空。",
     /* EditorShowFableWeeklyArc */ L"显示 Fable 每周圆弧",
     /* EditorFableWeeklyArcHelp */ L"在磁贴中显示 Fable 每周用量（如有）。",
     /* CopilotDeviceInstructions */ L"请在浏览器中打开 github.com/login/device 并输入此代码。登录完成后此窗口会自动关闭。",
@@ -5141,7 +5141,9 @@ static constexpr PCWSTR kAntigravityRedirect = L"http://localhost:51121/oauth-ca
 static constexpr PCWSTR kAntigravityScope =
     L"https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.email "
     L"https://www.googleapis.com/auth/userinfo.profile";
-static constexpr PCWSTR kAntigravityUserAgent = L"antigravity/hub/1.0.0 (aidev_client; os_type=win32; arch=x64; cl=963137146)";
+// Versioned hub User-Agent matching current Antigravity builds; older or unversioned agents cause
+// retrieveUserQuotaSummary to omit the Gemini group on paid plans.
+static constexpr PCWSTR kAntigravityUserAgent = L"antigravity/hub/4.3.0 (os_type=windows; arch=amd64)";
 static void WipeBuffer(std::string& buffer);
 static void WipeBuffer(std::wstring& buffer);
 
@@ -7899,10 +7901,13 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
                 usage.resetUnixMs = ParseIso8601Ms(reset);
                 usage.windowDurationMs = weekly ? kWeeklyWindowMs : five ? kFiveHourWindowMs :
                     three ? 3ULL * 60 * 60 * 1000 : one ? 60ULL * 60 * 1000 : 0;
-                // Proto3 omits an unset reset timestamp; at 0% used that means the window has not started.
-                usage.notYetStarted = usage.pct == 0 &&
-                    isAbsentOrNull(bucket, L"resetTime") && isAbsentOrNull(bucket, L"reset_time") &&
-                    isAbsentOrNull(nested, L"resetTime") && isAbsentOrNull(nested, L"reset_time");
+                // Proto3 omits an unset reset timestamp (and `agy usage` emits the Unix epoch); at
+                // 0% used that means the window has not started.
+                bool resetUnset =
+                    (isAbsentOrNull(bucket, L"resetTime") && isAbsentOrNull(bucket, L"reset_time") &&
+                     isAbsentOrNull(nested, L"resetTime") && isAbsentOrNull(nested, L"reset_time")) ||
+                    reset == L"1970-01-01T00:00:00Z" || reset == L"1970-01-01T00:00:00.000Z";
+                usage.notYetStarted = usage.pct == 0 && resetUnset;
                 WindowUsage* target = nullptr;
                 if (weekly || session) {
                     if (gemini) target = weekly ? &d->winWeek : &d->win5h;
@@ -9289,6 +9294,38 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
             L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
         OAuthSecretWiper headerWiper{headers};
         for (PCWSTR operation : {L"/v1internal:retrieveUserQuotaSummary", L"/v1internal:fetchAvailableModels"}) {
+            const bool summary = wcscmp(operation, L"/v1internal:retrieveUserQuotaSummary") == 0;
+            bool havePartialSummary = false;
+            AccountData partialSummary;
+            auto publishFresh = [&](AccountData& fresh, bool fromSummary, bool geminiFromModelList) -> bool {
+                if (fromSummary) {
+                    const int geminiSource = geminiFromModelList ? 1 : 0;
+                    if (data->antigravityGeminiFromModels == 1 && geminiSource == 0) {
+                        refreshAfterGeminiSourceChange(headers);
+                    }
+                    fresh.antigravityGeminiFromModels = geminiSource;
+                } else {
+                    fresh.antigravityGeminiFromModels = data->antigravityGeminiFromModels;
+                }
+                applyThirdPartyFilter(fresh, thirdPartyModels);
+                if (!HasAntigravityQuota(fresh)) return false;
+                WipeBuffer(headers);
+                if (g_unloading) return true;
+                std::lock_guard<std::mutex> authLock(g_authEpochMutex);
+                if (AuthEpochLocked(identity) != authEpoch) {
+                    data->stale = true;
+                    data->needsLogin = true;
+                    data->error = Tr(Str::StatusNotSignedInClickToSignIn);
+                    return true;
+                }
+                fresh.lastSuccessMs = NowUnixMs();
+                fresh.stale = false;
+                fresh.plan = cloudPlan;
+                fresh.planFetchedMs = planFetchedMs;
+                fresh.antigravityThirdPartyModels = thirdPartyModels;
+                *data = std::move(fresh);
+                return true;
+            };
             for (PCWSTR host : {L"daily-cloudcode-pa.googleapis.com", L"cloudcode-pa.googleapis.com"}) {
                 if (g_unloading) break;
                 result = HttpRequest(L"POST", host, operation, kAntigravityUserAgent, headers, body, true);
@@ -9317,110 +9354,88 @@ static void FetchAntigravityAccount(const AccountConfig& account, AccountData* d
                 }
                 if (result.ok && result.status >= 200 && result.status < 300) {
                     AccountData fresh;
-                    bool summary = wcscmp(operation, L"/v1internal:retrieveUserQuotaSummary") == 0;
                     bool parsed = summary
                         ? ParseAntigravityQuotaSummary(result.body, &fresh, nullptr)
                         : ParseAntigravityAvailableModels(result.body, &fresh);
-                    if (!summary && parsed) {
+                    if (!parsed) continue;
+                    if (!summary) {
                         updateThirdPartyFromModels(result.body);
+                        if (publishFresh(fresh, false, false)) return;
+                        continue;
                     }
-                    bool geminiFromModelList = false;
-                    if (parsed && summary && fresh.win5h.pct < 0 && fresh.winWeek.pct < 0 && !g_unloading) {
-                        geminiFromModelList = true;
-                        // A paid plan's summary lists only the Claude/GPT pool; Gemini comes from the
-                        // model list. Reuse the body already read on the plan cadence, or fetch it
-                        // from either host before publishing.
-                        if (!prefetchedModelsBody.empty()) {
-                            ParseAntigravityGeminiModelQuota(prefetchedModelsBody, &fresh);
-                        } else {
-                            bool modelsOk = false;
-                            HttpResult lastModels;
-                            for (PCWSTR modelsHost : {L"cloudcode-pa.googleapis.com", L"daily-cloudcode-pa.googleapis.com"}) {
-                                if (g_unloading) break;
-                                HttpResult models = HttpRequest(L"POST", modelsHost,
-                                                                L"/v1internal:fetchAvailableModels",
-                                                                kAntigravityUserAgent, headers, body, true);
-                                if (usageHttpStatus) *usageHttpStatus = models.status;
-                                if (models.status == 403 &&
-                                    models.body.find("SUBSCRIPTION_REQUIRED") != std::string::npos) {
-                                    lastModels = std::move(models);
-                                    if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
-                                    subscriptionRefused = true;
-                                    break;
-                                }
-                                if (models.status == 401) {
-                                    lastModels = std::move(models);
-                                    if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
-                                    authFailed = true;
-                                    if (!refreshed && attempt == 0) renew = true;
-                                    break;
-                                }
-                                // The summary accepted this token a moment ago: a 403 refuses this
-                                // request, not the session. The lookup fails and the readings are kept.
-                                if (models.status == 403) {
-                                    lastModels = std::move(models);
-                                    continue;
-                                }
-                                if (models.status == 429) {
-                                    data->stale = true;
-                                    data->error = Tr(Str::StatusRateLimitedByAPI);
-                                    *retryAfterSec = models.retryAfterSec > 0 ? models.retryAfterSec : fallbackRetrySec;
-                                    break;
-                                }
-                                if (models.ok && models.status == 200) {
-                                    updateThirdPartyFromModels(models.body);
-                                    ParseAntigravityGeminiModelQuota(models.body, &fresh);
-                                    modelsOk = true;
-                                    break;
-                                }
-                                lastModels = std::move(models);
-                            }
-                            if (!modelsOk) {
-                                if (authFailed || renew || subscriptionRefused || *retryAfterSec > 0 || g_unloading) {
-                                    break;
-                                }
-                                result = std::move(lastModels);
-                                modelsLookupFailed = true;
-                                break;
-                            }
+                    if (fresh.win5h.pct < 0 && fresh.winWeek.pct < 0) {
+                        // A summary without Gemini may be host-specific: keep it as a fallback
+                        // while checking the other summary host before querying the model list.
+                        if (!havePartialSummary) {
+                            partialSummary = std::move(fresh);
+                            havePartialSummary = true;
                         }
+                        continue;
                     }
-                    if (parsed) {
-                        if (summary) {
-                            const int geminiSource = geminiFromModelList ? 1 : 0;
-                            if (data->antigravityGeminiFromModels == 1 && geminiSource == 0) {
-                                refreshAfterGeminiSourceChange(headers);
-                            }
-                            fresh.antigravityGeminiFromModels = geminiSource;
-                        } else {
-                            fresh.antigravityGeminiFromModels = data->antigravityGeminiFromModels;
+                    if (publishFresh(fresh, true, false)) return;
+                }
+            }
+            if (summary && havePartialSummary && !authFailed && !renew && !subscriptionRefused &&
+                *retryAfterSec == 0 && !g_unloading) {
+                // Neither summary host included Gemini: fill Gemini from the model list (reusing
+                // the body read on the plan cadence, or fetching from either host).
+                if (!prefetchedModelsBody.empty()) {
+                    ParseAntigravityGeminiModelQuota(prefetchedModelsBody, &partialSummary);
+                } else {
+                    bool modelsOk = false;
+                    HttpResult lastModels;
+                    for (PCWSTR modelsHost : {L"cloudcode-pa.googleapis.com", L"daily-cloudcode-pa.googleapis.com"}) {
+                        if (g_unloading) break;
+                        HttpResult models = HttpRequest(L"POST", modelsHost,
+                                                        L"/v1internal:fetchAvailableModels",
+                                                        kAntigravityUserAgent, headers, body, true);
+                        if (usageHttpStatus) *usageHttpStatus = models.status;
+                        if (models.status == 403 &&
+                            models.body.find("SUBSCRIPTION_REQUIRED") != std::string::npos) {
+                            lastModels = std::move(models);
+                            if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
+                            subscriptionRefused = true;
+                            break;
                         }
-                        applyThirdPartyFilter(fresh, thirdPartyModels);
-                        if (!HasAntigravityQuota(fresh)) {
-                            // The model list was already read: the other host won't answer differently.
-                            if (geminiFromModelList) {
-                                quotaEmpty = true;
-                                break;
-                            }
+                        if (models.status == 401) {
+                            lastModels = std::move(models);
+                            if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
+                            authFailed = true;
+                            if (!refreshed && attempt == 0) renew = true;
+                            break;
+                        }
+                        // The summary accepted this token a moment ago: a 403 refuses this
+                        // request, not the session. The lookup fails and the readings are kept.
+                        if (models.status == 403) {
+                            lastModels = std::move(models);
                             continue;
                         }
-                        WipeBuffer(headers);
-                        if (g_unloading) return;
-                        std::lock_guard<std::mutex> authLock(g_authEpochMutex);
-                        if (AuthEpochLocked(identity) != authEpoch) {
+                        if (models.status == 429) {
                             data->stale = true;
-                            data->needsLogin = true;
-                            data->error = Tr(Str::StatusNotSignedInClickToSignIn);
-                            return;
+                            data->error = Tr(Str::StatusRateLimitedByAPI);
+                            *retryAfterSec = models.retryAfterSec > 0 ? models.retryAfterSec : fallbackRetrySec;
+                            break;
                         }
-                        fresh.lastSuccessMs = NowUnixMs();
-                        fresh.stale = false;
-                        fresh.plan = cloudPlan;
-                        fresh.planFetchedMs = planFetchedMs;
-                        fresh.antigravityThirdPartyModels = thirdPartyModels;
-                        *data = std::move(fresh);
-                        return;
+                        if (models.ok && models.status == 200) {
+                            updateThirdPartyFromModels(models.body);
+                            ParseAntigravityGeminiModelQuota(models.body, &partialSummary);
+                            modelsOk = true;
+                            break;
+                        }
+                        lastModels = std::move(models);
                     }
+                    if (!modelsOk) {
+                        if (!authFailed && !renew && !subscriptionRefused && *retryAfterSec == 0 && !g_unloading) {
+                            result = std::move(lastModels);
+                            modelsLookupFailed = true;
+                        }
+                    }
+                }
+                if (!modelsLookupFailed && !authFailed && !renew && !subscriptionRefused &&
+                    *retryAfterSec == 0 && !g_unloading) {
+                    if (publishFresh(partialSummary, true, true)) return;
+                    // The model list was already read: the other operation won't answer differently.
+                    quotaEmpty = true;
                 }
             }
             if (quotaEmpty || modelsLookupFailed || authFailed || renew || subscriptionRefused || data->needsLogin ||
