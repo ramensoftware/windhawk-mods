@@ -1016,8 +1016,8 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
   - tiles: false
     $name: Mac-style icon tiles
     $name:pt-BR: "Ícones em blocos estilo Mac"
-    $description: "Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square is cut to the tile's shape, and a round or small logo sits on a light or dark tile"
-    $description:pt-BR: "O ícone de cada app vira um bloco de cantos arredondados, como no macOS: um ícone que já preenche um quadrado é recortado no formato do bloco, e um logo redondo ou pequeno fica sobre um bloco claro ou escuro"
+    $description: "Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square or a circle is cut to the tile's shape (a round one on its own edge color), and a small logo sits on a tile in the chosen color"
+    $description:pt-BR: "O ícone de cada app vira um bloco de cantos arredondados, como no macOS: um ícone que já preenche um quadrado ou um círculo é recortado no formato do bloco (o redondo sobre a cor da própria borda), e um logo pequeno fica sobre um bloco na cor escolhida"
   - tileColor: auto
     $name: "Tiles: color behind logos"
     $name:pt-BR: "Blocos: cor atrás dos logos"
@@ -2227,13 +2227,14 @@ Shortcut g_shortcuts[7];   // category shortcuts (Ctrl+...), indexed by tab id: 
 std::wstring g_shortcutLabels[7];   // as shown in the categories menu
 Shortcut g_voiceShortcut;   // starts the voice search from anywhere (a hotkey); none by default
 Shortcut g_openShortcut;    // opens / closes the launcher from anywhere (a hotkey); none by default
+bool SameShortcut(const Shortcut& a, const Shortcut& b) { return a.valid && b.valid && a.vk == b.vk && a.shift == b.shift && a.alt == b.alt; }
 std::wstring g_openShortcutLabel;
 bool g_openAppsFirst = false;   // Original Siri: opens with Applications shown
-bool g_maskWinKey = false;
+bool g_maskWinKey = false;   // the Windows key's own hook even with the Start hook: Windows' Start / Search never activate
 // Mac-style tiles (Apps and icons): set by LoadSettings, read by the apps' worker
 std::atomic<int> g_tileMode{0};           // 0 off, 1 automatic color, 2 light, 3 dark, 4 the user's color, 5 the icon's color
 std::atomic<UINT32> g_tileCustom{0xFFFFFF};
-std::atomic<bool> g_tileOwn{false};       // also the icons picked by the user (icon folder, gallery, a file)      // the Windows key's own hook even with the Start hook: Windows' Start / Search never activate
+std::atomic<bool> g_tileOwn{false};       // also the icons picked by the user (icon folder, gallery, a file)
 std::wstring g_voiceShortcutLabel;
 bool g_voiceStartPending;   // the voice shortcut opened the launcher: it listens once the bar is there
 double g_voiceStartAsked;
@@ -4549,8 +4550,8 @@ const CfgItem kCfgItems[] = {
      L"Abrem o menu na categoria de qualquer programa, e esse programa deixa de receber essas teclas", 0, 0, 0, nullptr, nullptr, 0},
     // 5 Apps and icons
     {5, kCfgToggle, L"grid.tiles", L"Mac-style icon tiles", L"\u00CDcones em blocos estilo Mac",
-     L"Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square is cut to the tile's shape, and a round or small logo sits on a light or dark tile",
-     L"O \u00EDcone de cada app vira um bloco de cantos arredondados, como no macOS: um \u00EDcone que j\u00E1 preenche um quadrado \u00E9 recortado no formato do bloco, e um logo redondo ou pequeno fica sobre um bloco claro ou escuro",
+     L"Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square or a circle is cut to the tile's shape (a round one on its own edge color), and a small logo sits on a tile in the chosen color",
+     L"O \u00EDcone de cada app vira um bloco de cantos arredondados, como no macOS: um \u00EDcone que j\u00E1 preenche um quadrado ou um c\u00EDrculo \u00E9 recortado no formato do bloco (o redondo sobre a cor da pr\u00F3pria borda), e um logo pequeno fica sobre um bloco na cor escolhida",
      0, 0, 0, nullptr, nullptr, 0},
     {5, kCfgChoice, L"grid.tileColor", L"Tiles: color behind logos", L"Blocos: cor atr\u00E1s dos logos", nullptr, nullptr, 0, 0, 0, nullptr, CFG_OPTS(kOptTileColor)},
     {5, kCfgColor, L"grid.tileCustom", L"Tiles: custom color", L"Blocos: cor personalizada", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
@@ -5861,12 +5862,14 @@ bool BitmapToPixels(HBITMAP bitmap, std::vector<UINT32>& pixels, int& width, int
 
 // ----- Mac-style tiles (Apps and icons → Mac-style icon tiles) -----
 // Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square is cut to the tile's
-// shape; anything else (a round logo, a small symbol) sits on a light or dark tile. The tile's corners follow a
+// shape; a round one (Android) fills the tile, on its own edge color; anything else (a small symbol) sits on a tile
+// in the chosen color. The tile's corners follow a
 // superellipse (the smooth curve of macOS icons), with a soft sheen at the top. Made on the apps' worker from an icon
 // read at up to twice the size, so the edges stay sharp
 int TileReadSize(int size) { return g_tileMode ? std::min(256, size * 2) : size; }
 long long TileSig() { return g_tileMode * 4LL + (g_tileOwn ? 2 : 0) + ((long long)g_tileCustom.load() << 8); }
-long long g_tileSigRead = -1;   // the tiles' settings the current icons were made with (set when a list is asked for)
+long long g_tileSigRead = -1;   // the tiles' settings of the last list asked for
+long long g_appsTileSig = -1;   // the tiles' settings the current list's icons were made with
 void MakeTile(App& app, int out) {
     int S = app.iconSize, mode = g_tileMode;
     if (!mode || S <= 0 || app.pixels.size() != (size_t)S * S || out <= 0) return;
@@ -6089,11 +6092,9 @@ bool NameLess(const std::wstring& a, const std::wstring& b) { return StrCmpLogic
 bool AppNameLess(const std::shared_ptr<App>& a, const std::shared_ptr<App>& b) { return NameLess(a->name, b->name); }
 
 // Every entry of the Apps folder (the list the Start menu shows), with its icon, in name order
-std::atomic<int> g_appsBlackLoaded{0};   // icons that came back black in the last list read (the worker sets it)
-AppList* EnumerateApps(int iconPixels) {
+AppList* EnumerateApps(int iconPixels, std::vector<std::wstring>& blackTargets) {
     struct TaskString { PWSTR text = nullptr; ~TaskString() { CoTaskMemFree(text); } };
     auto* found = new AppList();
-    int black = 0;
     ComPtr<IShellItem> appsFolder;
     ComPtr<IEnumShellItems> entries;
     if (FAILED(SHCreateItemFromParsingName(L"shell:AppsFolder", nullptr, IID_PPV_ARGS(&appsFolder))) ||
@@ -6112,18 +6113,24 @@ AppList* EnumerateApps(int iconPixels) {
             auto app = std::make_shared<App>();
             app->name = display.text;
             app->target = kAppsFolder + std::wstring(id.text);
-            if (!LoadAppIcon(entry.Get(), TileReadSize(iconPixels), *app)) black++;
+            if (!LoadAppIcon(entry.Get(), TileReadSize(iconPixels), *app)) blackTargets.push_back(app->target);
             MakeTile(*app, iconPixels);
             found->push_back(std::move(app));
         }
     }
     std::stable_sort(found->begin(), found->end(), AppNameLess);
-    g_appsBlackLoaded = black;
-    if (black) Wh_Log(L"Apps: %d icons came back black from Windows (read again in a moment)", black);
+    if (!blackTargets.empty()) Wh_Log(L"Apps: %d icon(s) came back black from Windows", (int)blackTargets.size());
     return found;
 }
 
-struct AppsJob { int iconPixels; std::unordered_map<std::wstring, std::wstring> customIcons; };
+struct AppsJob { int iconPixels; long long tileSig; std::unordered_map<std::wstring, std::wstring> customIcons; };
+// A list read by the apps' worker, with what it was made with (sent to the launcher's window)
+struct AppsResult {
+    AppList list;
+    int iconPixels = 0;
+    long long tileSig = 0;                    // the tiles' settings when it was asked for
+    std::vector<std::wstring> blackTargets;   // apps whose icon came back black
+};
 bool LoadImageFile(const std::wstring& path, int size, App& app);
 extern std::unordered_map<std::wstring, std::wstring> g_customIcons;
 std::unordered_map<std::wstring, std::wstring> g_appsJobIcons;   // the custom icons the list being loaded was built with
@@ -6131,17 +6138,22 @@ std::unordered_map<std::wstring, std::wstring> g_appsJobIcons;   // the custom i
 DWORD WINAPI LoadAppsThread(void* param) {
     std::unique_ptr<AppsJob> job(static_cast<AppsJob*>(param));
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    std::unique_ptr<AppList> apps(EnumerateApps(job->iconPixels));
+    auto result = std::make_unique<AppsResult>();
+    result->iconPixels = job->iconPixels; result->tileSig = job->tileSig;
+    {
+        std::unique_ptr<AppList> found(EnumerateApps(job->iconPixels, result->blackTargets));
+        result->list = std::move(*found);
+    }
     // Custom icons are decoded here too, so the launcher never waits for image files
-    for (const auto& app : *apps) {
+    for (const auto& app : result->list) {
         if (g_workerStop) break;
         auto custom = job->customIcons.find(app->target);
         if (custom != job->customIcons.end() && LoadImageFile(custom->second, job->iconPixels, *app) && g_tileOwn) MakeTile(*app, job->iconPixels);
     }
     if (SUCCEEDED(com)) CoUninitialize();
     HWND launcher = g_wnd;
-    if (!g_workerStop && launcher && PostMessageW(launcher, WM_APP_APPS, job->iconPixels, (LPARAM)apps.get())) {
-        auto* owned = apps.release();   // now owned by the window
+    if (!g_workerStop && launcher && PostMessageW(launcher, WM_APP_APPS, 0, (LPARAM)result.get())) {
+        auto* owned = result.release();   // now owned by the window
         (void)owned;
     }
     return 0;
@@ -6166,7 +6178,7 @@ bool WorkerBusy() { return g_worker && WaitForSingleObject(g_worker, 0) == WAIT_
 void StartLoadingApps() {
     if (WorkerBusy()) return;   // a list is already on its way
     if (g_worker) CloseHandle(std::exchange(g_worker, nullptr));
-    auto job = std::make_unique<AppsJob>(AppsJob{IconPixels(), g_customIcons});
+    auto job = std::make_unique<AppsJob>(AppsJob{IconPixels(), TileSig(), g_customIcons});
     g_tileSigRead = TileSig();
     g_appsJobIcons = g_customIcons;
     g_appsTime = Now();
@@ -21822,21 +21834,37 @@ HRESULT WINAPI XamlLauncher_ShowStartView_Hook(void* pThis, int showMethod, int 
 bool g_appsForceSwap;   // the next list replaces the current one even if it has the same apps (icons restored from a backup)
 // The tiles' settings changed since the apps' icons were read: they are read again (the list replaces the current one)
 void ApplyTileSettings() {
-    if (!g_appsLoaded || !g_wnd || TileSig() == g_tileSigRead) return;
+    if (!g_appsLoaded || !g_wnd || (TileSig() == g_tileSigRead && TileSig() == g_appsTileSig)) return;
     g_appsForceSwap = true;
     SetTimer(g_wnd, kTimerAppsChanged, 300, nullptr);
 }
-void OnAppsLoaded(AppList* list, int iconPixels) {
+void OnAppsLoaded(AppsResult* result) {
+    std::unique_ptr<AppsResult> owned(result);
+    AppList* list = &result->list;
+    int iconPixels = result->iconPixels;
     LoadUserAssist();
     // Nothing installed, removed or renamed: the current list stays, so an open menu, a selection or a drag is not disturbed
     // Icons that came back black: a list with fewer of them replaces the current one even with the same apps, and the
-    // list is read again a few times while some are black (Windows' icon cache is usually ready a few seconds later)
+    // list is read again a few times while some are black (Windows' icon cache is usually ready a few seconds later).
+    // Icons still black after the retries are taken as really black (a black glyph) and no longer counted; the retries
+    // start over when other icons come back black.
+    static std::set<std::wstring> s_reallyBlack, s_lastBlack;
     static int s_black = 0, s_blackTries = 0;
-    int black = g_appsBlackLoaded.exchange(0);
+    std::set<std::wstring> blackNow;
+    for (auto& t : result->blackTargets) if (!s_reallyBlack.count(t)) blackNow.insert(t);
+    int black = (int)blackNow.size();
+    if (blackNow != s_lastBlack) s_blackTries = 0;
+    s_lastBlack = blackNow;
     if (g_appsLoaded && black < s_black) g_appsForceSwap = true;
-    if (black == 0) s_blackTries = 0;
-    else if (s_blackTries < 4) { s_blackTries++; SetTimer(g_wnd, kTimerAppsChanged, 5000, nullptr); }
-    if (g_appsLoaded && !g_appsForceSwap && iconPixels == g_appsIconPixels && !list->empty()) {
+    if (black > 0) {
+        if (s_blackTries < 4) { s_blackTries++; SetTimer(g_wnd, kTimerAppsChanged, 5000, nullptr); }
+        else {
+            Wh_Log(L"Apps: %d icon(s) still black after the retries: taken as black icons", black);
+            s_reallyBlack.insert(blackNow.begin(), blackNow.end());
+            s_lastBlack.clear(); s_blackTries = 0; black = 0;
+        }
+    }
+    if (g_appsLoaded && !g_appsForceSwap && iconPixels == g_appsIconPixels && result->tileSig == g_appsTileSig && !list->empty()) {
         std::unordered_map<std::wstring, std::wstring> have;
         for (auto& a : g_apps) have[a->target] = a->name;
         for (auto& f : g_folders) for (auto& a : f.apps) have[a->target] = a->name;
@@ -21845,7 +21873,7 @@ void OnAppsLoaded(AppList* list, int iconPixels) {
             auto it = have.find((*list)[i]->target);
             same = it != have.end() && it->second == (*list)[i]->name;
         }
-        if (same) { delete list; return; }
+        if (same) return;
     }
     g_appsForceSwap = false;
     s_black = black;
@@ -21854,8 +21882,8 @@ void OnAppsLoaded(AppList* list, int iconPixels) {
     if (!g_menu.category) g_menu.open = false;   // a context menu points to the old list; the categories menu can stay
     g_selection.clear();
     if (!list->empty()) ReconcileFolders(*list);
-    g_apps = std::move(*list); delete list;
-    g_appsLoaded = true; g_appsIconPixels = iconPixels;
+    g_apps = std::move(*list);
+    g_appsLoaded = true; g_appsIconPixels = iconPixels; g_appsTileSig = result->tileSig;
     // An icon picked or reset while the list was loading: the list has the old one
     auto syncIcon = [&](App& a) {
         auto now = g_customIcons.find(a.target), was = g_appsJobIcons.find(a.target);
@@ -21871,7 +21899,8 @@ void OnAppsLoaded(AppList* list, int iconPixels) {
         if (g_openFolderIndex >= 0) BuildMainItems(g_mainItems);
         RebuildLayout(); ComputeLayout(); Render();
     }
-    if (iconPixels != IconPixels()) SetTimer(g_wnd, kTimerAppsChanged, 300, nullptr);   // (the size changed while it was read: again at the new one)
+    // The size or the tiles' settings changed while it was read: read again with the new ones
+    if (iconPixels != IconPixels() || result->tileSig != TileSig()) SetTimer(g_wnd, kTimerAppsChanged, 300, nullptr);
 }
 
 void UndoFolderAt(int index) {
@@ -22942,13 +22971,20 @@ void UpdateCategoryHotkeys() {
         bool on = RegisterHotKey(g_wnd, kHotkeyOpen, (g_openShortcut.alt ? MOD_ALT : MOD_CONTROL) | (g_openShortcut.shift ? MOD_SHIFT : 0) | MOD_NOREPEAT,
                                  g_openShortcut.vk) != 0;
         Wh_Log(L"Open shortcut %ls: %ls", g_openShortcutLabel.c_str(), on ? L"registered" : L"taken by another program");
+        if (SameShortcut(g_openShortcut, g_voiceShortcut) && g_settings.voiceSearch)
+            Wh_Log(L"Open shortcut %ls: the voice shortcut uses the same keys (that one is not registered)", g_openShortcutLabel.c_str());
+        for (int tab : kShortcutTabs)
+            if (SameShortcut(g_openShortcut, g_shortcuts[tab]))
+                Wh_Log(L"Open shortcut %ls: the shortcut of tab %d uses the same keys (that one only works inside the launcher)", g_openShortcutLabel.c_str(), tab);
     }
     if (g_settings.voiceSearch && g_voiceShortcut.valid) {   // the voice shortcut: always, from anywhere
         g_voiceHotkeyOn = RegisterHotKey(g_wnd, kHotkeyVoice, (g_voiceShortcut.alt ? MOD_ALT : MOD_CONTROL) | (g_voiceShortcut.shift ? MOD_SHIFT : 0) | MOD_NOREPEAT,
                                          g_voiceShortcut.vk) != 0;
         Wh_Log(L"Voice shortcut %ls (key %X, %ls%ls): %ls", g_voiceShortcutLabel.c_str(), g_voiceShortcut.vk, g_voiceShortcut.alt ? L"Alt" : L"Ctrl",
                g_voiceShortcut.shift ? L"+Shift" : L"", g_voiceHotkeyOn ? L"registered" : L"not registered");
-        if (!g_voiceHotkeyOn) Wh_Log(L"Voice shortcut %ls: taken by another program (%u)", g_voiceShortcutLabel.c_str(), GetLastError());
+        if (!g_voiceHotkeyOn)
+            Wh_Log(L"Voice shortcut %ls: %ls (%u)", g_voiceShortcutLabel.c_str(),
+                   SameShortcut(g_voiceShortcut, g_openShortcut) ? L"the open shortcut uses the same keys" : L"taken by another program", GetLastError());
     }
     if (!g_settings.siriOriginal || !g_shortcutsAnywhere) return;
     for (int tab : kShortcutTabs) {
@@ -25529,7 +25565,19 @@ void CfgShortcutKey(WPARAM key) {
     else return;
     std::wstring text = std::wstring(alt ? L"Alt+" : L"Ctrl+") + ((GetKeyState(VK_SHIFT) & 0x8000) ? L"Shift+" : L"") + name;
     std::wstring label;
-    if (!ParseShortcut(text, label, voice).valid) return;   // Ctrl+A/C/V/X stay for the text
+    Shortcut picked = ParseShortcut(text, label, voice);
+    if (!picked.valid) return;   // Ctrl+A/C/V/X stay for the text
+    // Keys another shortcut of the mod already uses: not taken (it waits for other keys)
+    std::wstring ownLabel;
+    bool own = SameShortcut(picked, ParseShortcut(CfgNow(it.key), ownLabel, voice));
+    bool clash = !own && ((wcscmp(it.key, L"open.shortcut") && SameShortcut(picked, g_openShortcut)) ||
+                          (wcscmp(it.key, L"voiceShortcut") && SameShortcut(picked, g_voiceShortcut)));
+    for (int tab : kShortcutTabs) clash = clash || (!own && SameShortcut(picked, g_shortcuts[tab]));
+    if (clash) {
+        Wh_Log(L"Shortcut %ls: already used by another shortcut of the mod", text.c_str());
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
     g_cfg.capture = -1;
     CfgSet(it, text);   // reloads the settings, which registers the hotkeys again
 }
@@ -26477,7 +26525,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             if ((!g_shown || g_closing) && Now() - g_lastClosed < 0.5) return 0;
             Toggle(); return 0;
-        case WM_APP_APPS: OnAppsLoaded((AppList*)lParam, (int)wParam); return 0;
+        case WM_APP_APPS: OnAppsLoaded((AppsResult*)lParam); return 0;
         case WM_APP_SHELLCHANGE: {
             PIDLIST_ABSOLUTE* items = nullptr;
             LONG event = 0;
@@ -27554,7 +27602,7 @@ DWORD WINAPI StartThread(void*) {
     ReleaseSRWLockExclusive(&g_extIconsLock);
 
     MSG msg;
-    while (PeekMessageW(&msg, nullptr, WM_APP_APPS, WM_APP_APPS, PM_REMOVE)) delete (AppList*)msg.lParam;
+    while (PeekMessageW(&msg, nullptr, WM_APP_APPS, WM_APP_APPS, PM_REMOVE)) delete (AppsResult*)msg.lParam;
     while (PeekMessageW(&msg, nullptr, WM_APP_FILES, WM_APP_FILES, PM_REMOVE)) delete (FileResult*)msg.lParam;
     while (PeekMessageW(&msg, nullptr, WM_APP_PHONE, WM_APP_PHONE, PM_REMOVE)) delete (PhoneNotifResult*)msg.lParam;
     g_selection.clear(); g_menu = PopupMenu{};
