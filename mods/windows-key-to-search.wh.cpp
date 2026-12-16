@@ -109,6 +109,9 @@ struct BufferedKey {
     WORD scan;
     bool extended;
     bool up;
+    // Another app's injected key, replayed as it arrived (see FlushTypeAhead).
+    bool injected = false;
+    ULONG_PTR extraInfo = 0;
 };
 constexpr UINT kTypeAheadCapacity = 64;
 bool g_typeAheadActive;
@@ -431,8 +434,23 @@ bool FlushTypeAhead(const wchar_t* reason, const BufferedKey* trailing = nullptr
         if (event.extended) {
             flags |= KEYEVENTF_EXTENDEDKEY;
         }
-        inputs[count] = KeyboardInput(event.vk, flags, event.scan);
-        if (!tag) {
+        if (event.vk == VK_PACKET) {
+            // Text sent with KEYEVENTF_UNICODE reaches the hook as VK_PACKET
+            // with the UTF-16 unit in the scan code; resend it as such.
+            inputs[count] = KeyboardInput(
+                0, (event.up ? KEYEVENTF_KEYUP : 0) | KEYEVENTF_UNICODE,
+                event.scan);
+        } else {
+            inputs[count] = KeyboardInput(event.vk, flags, event.scan);
+        }
+        if (event.injected) {
+            // Keep the sender's dwExtraInfo: remappers (PowerToys, AutoHotkey)
+            // mark their output with it so their own hooks skip it, and would
+            // remap it again if it carried our tag. The replay isn't held
+            // again: type-ahead is already stopped, so it takes the injected
+            // pass-through path in KeyboardProc.
+            inputs[count].ki.dwExtraInfo = event.extraInfo;
+        } else if (!tag) {
             inputs[count].ki.dwExtraInfo = 0;
         }
         ++count;
@@ -469,7 +487,9 @@ void StartTypeAhead() {
 bool BufferTypeAhead(const KBDLLHOOKSTRUCT& key, bool up) {
     const BufferedKey event = {static_cast<WORD>(key.vkCode),
                                static_cast<WORD>(key.scanCode),
-                               (key.flags & LLKHF_EXTENDED) != 0, up};
+                               (key.flags & LLKHF_EXTENDED) != 0, up,
+                               (key.flags & LLKHF_INJECTED) != 0,
+                               key.dwExtraInfo};
     if (g_typeAheadCount == kTypeAheadCapacity) {
         return FlushTypeAhead(L"buffer full", &event);
     }
