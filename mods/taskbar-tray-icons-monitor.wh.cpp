@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              taskbar-tray-icons-monitor
 // @name            Taskbar Tray Icons Monitor
-// @description     Shows the tray icons of the apps you choose on the taskbars of all your monitors, optionally with their tooltip as text
+// @description     Shows the tray icons of selected apps in a separate area of the taskbar, on the monitors you choose, optionally with their tooltip as text
 // @version         1.0.0
 // @author          DanRotaru
 // @github          https://github.com/DanRotaru
@@ -17,8 +17,13 @@
 /*
 # Taskbar Tray Icons Monitor
 
-Shows the tray (notification area) icons of the apps you choose on the
-taskbars of your monitors. Windows only shows tray icons on the main taskbar.
+Shows the tray icons of the apps you select in a separate area of the taskbar,
+on the monitors you choose. It's meant for keeping an eye on a few status icons
+(a build, sync, a VPN) from any monitor.
+
+**This isn't a second system tray.** The mod only shows live copies of the
+selected apps' icons. The real tray stays as it is, on the main taskbar. Other
+icons, the hidden icons menu and the quick settings aren't copied.
 
 ![Taskbar Tray Icons Monitor](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/taskbar-tray-icons-monitor/screenshots/main.webp)
 
@@ -29,10 +34,12 @@ taskbars of your monitors. Windows only shows tray icons on the main taskbar.
   Environment variables such as `%LOCALAPPDATA%` are allowed.
 - **Monitors**: show the icons on all monitors, or only on the ones you list
   (`2`, `2, 3`), counted from left to right. By default the main taskbar gets
-  a copy too, next to the real icons (handy for the text); list only your
-  other monitors to leave it out.
-- **Position**: a row at the left or the right end of the taskbar, in the order
-  of the list, with an adjustable offset and spacing.
+  a copy too (handy for the text); list only your other monitors to leave it
+  out.
+- **Position**: at the left edge of the taskbar, before or after the tray icons,
+  or before or after the clock. **Position offset** moves the icons further to
+  the right or the left. The icons are part of the taskbar, which makes room for
+  them if needed.
 - **Tooltip as text**: shows the first line of each icon's tooltip next to it
   (e.g. "1 working · 2 idle"), with the text left or right of the icon, or text
   only (**Layout**). Cut parts you don't need with **Remove text**; the hover
@@ -42,21 +49,35 @@ taskbars of your monitors. Windows only shows tray icons on the main taskbar.
 - **Icon size**: each icon's own size, pixel for pixel like the main tray
   (sharpest), or a custom size scaled with the monitor's DPI.
 - **Works like the real icon**: left, right, middle and double clicks and the
-  context menu are passed to the app. The hover tooltip has the Windows 11 look
-  and follows the taskbar's light or dark mode.
+  context menu are passed to the app.
+
+## Styling
+
+The icons are native XAML elements, so they can be styled with the
+[Windows 11 Taskbar Styler](https://windhawk.net/mods/windows-11-taskbar-styler)
+mod. The targets are:
+
+- `StackPanel#TrayIconsMonitor`: the area with all the icons
+- `Button#TrayIconsMonitorButton`: the button of an icon
+- `Image#TrayIconsMonitorIcon`: the icon
+- `TextBlock#TrayIconsMonitorText`: the text
+
+## Similar mods
+
+- [Split Tray](https://windhawk.net/mods/split-tray) splits the tray between
+  displays, with rules for which tray each icon goes to. This mod leaves the
+  tray alone and shows copies of the icons.
+- [Taskbar multi-tray](https://windhawk.net/mods/taskbar-multi-tray) shows the
+  whole system tray on other monitors. This mod shows only the apps you select,
+  and can show their tooltips as text.
 
 ## Notes
 
-The icons are drawn over the taskbar, which doesn't make room for them. Use
-**Offset from the edge** to keep them clear of the Start button, the task
-buttons or the clock at that end.
+Windows 11 only.
 
 Icons of apps that were already running when the mod started appear once the
 app updates its icon. The mod asks the listed apps to add their icons again
 when it starts, which works for most apps; otherwise restart the app.
-
-Made for and tested on Windows 11. Windows 10 isn't tested; there the hover
-tooltip is turned off.
 
 Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-icons-monitor)
 */
@@ -79,16 +100,21 @@ Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-ico
     them on all monitors, the main one included.
 - position: left
   $name: Position
-  $description: Where on the taskbars the icons are shown
-  $options:
-    - left: Left
-    - right: Right
-- offset: 8
-  $name: Offset from the edge (px)
   $description: >-
-    The icons are drawn over the taskbar, which doesn't make room for them.
-    Raise this to keep them clear of the Start button, the task buttons or the
-    clock at that end.
+    Where on the taskbars the icons are shown. On a vertical taskbar, left is
+    the top and right is the bottom.
+  $options:
+    - left: Left, at the edge of the taskbar
+    - right: Right, before the tray icons
+    - afterTray: Right, after the tray icons
+    - beforeClock: Right, before the clock
+    - afterClock: Right, after the clock
+- positionOffset: 0
+  $name: Position offset (px)
+  $description: >-
+    Moves the icons from their position. Positive numbers move them to the
+    right, negative numbers to the left, e.g. -20 (down and up on a vertical
+    taskbar). On the right, the icons next to them don't make room for this.
 - customIconSize: 0
   $name: Icon size (px)
   $description: >-
@@ -99,7 +125,8 @@ Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-ico
 - layout: iconTextRight
   $name: Layout
   $description: >-
-    The text is the first line of each icon's tooltip
+    The text is the first line of each icon's tooltip. A vertical taskbar shows
+    only the icons.
   $options:
     - iconOnly: Icon only
     - iconTextRight: Icon with the text on the right
@@ -130,24 +157,35 @@ Created with ❤️ by [DanRotaru](https://dan13.me/?utm_source=taskbar-tray-ico
 
 #include <shellapi.h>
 #include <shlwapi.h>
-#include <windowsx.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #undef GetCurrentTime  // clashes with a XAML method
 
+#include <winrt/Windows.Devices.Input.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Storage.Streams.h>
+#include <winrt/Windows.UI.Input.h>
+#include <winrt/Windows.UI.Xaml.Automation.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
-#include <winrt/Windows.UI.Xaml.Hosting.h>
+#include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.UI.Xaml.Media.Imaging.h>
+#include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
 
 namespace wux = winrt::Windows::UI::Xaml;
+namespace wuxc = winrt::Windows::UI::Xaml::Controls;
+namespace wuxm = winrt::Windows::UI::Xaml::Media;
 
 // ---------------------------------------------------------------------------
 // Tray message payload (what Shell_NotifyIcon sends to Shell_TrayWnd)
@@ -184,10 +222,12 @@ constexpr ULONG_PTR kTrayCopyDataId = 1;
 // State
 // ---------------------------------------------------------------------------
 
+enum class Position { Left, BeforeTray, AfterTray, BeforeClock, AfterClock };
+
 struct Settings {
     std::vector<std::wstring> apps;  // lower case
-    bool right = false;
-    int offset = 8;
+    Position position = Position::Left;
+    int offset = 0;
     int iconSize = 0;  // 0: native
     int padding = 8;
     bool showIcon = true;
@@ -213,7 +253,8 @@ struct TrayIcon {
     std::wstring tip;
     bool hidden = false;
     std::wstring exePath;  // lower case
-    unsigned long long order = 0;
+    unsigned long long order = 0;  // also identifies the icon
+    unsigned int revision = 0;     // changes with hIcon
 };
 
 std::mutex g_lock;
@@ -221,11 +262,7 @@ Settings g_settings;
 std::vector<TrayIcon> g_icons;
 unsigned long long g_orderCounter = 0;
 
-HINSTANCE g_hInstance = nullptr;
-bool g_isWindows11 = false;
 std::atomic<bool> g_unloading{false};
-std::atomic<bool> g_lightTaskbar{false};
-ATOM g_overlayClass = 0;
 
 // Subclassed taskbar windows. Found once at load, then caught as they are
 // created (CreateWindowExW / CreateWindowInBand hooks), on any thread.
@@ -233,13 +270,15 @@ std::mutex g_taskbarsLock;
 HWND g_trayWnd = nullptr;
 std::vector<HWND> g_secondaryTaskbars;
 
-UINT g_msgCreateOverlay;
-UINT g_msgDestroyOverlay;
-UINT g_msgRefresh;
+// Messages to the subclassed taskbar windows.
+UINT g_msgCreate;
+UINT g_msgDestroy;
+UINT g_msgRefresh;  // wParam: the settings have changed
+UINT g_msgMakeRoom;
+
 UINT g_msgTaskbarCreated;
 
-const wchar_t kOverlayClass[] = L"WhTrayIconsMonitorOverlay";
-const wchar_t kOverlayProp[] = L"WhTrayIconsMonitorOverlay";
+const wchar_t kStateProp[] = L"WhTrayIconsMonitorState";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -295,15 +334,15 @@ int MatchApp(const std::wstring& exePath) {
     return MatchAppIn(g_settings.apps, exePath);
 }
 
-void PostRefreshToOverlays() {
-    // Overlays are children of the taskbars, found by class.
+// Updates the icons on all taskbars.
+void PostRefresh(bool settingsChanged = false) {
     for (const wchar_t* className :
          {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
         HWND taskbar = nullptr;
         while ((taskbar = FindWindowExW(nullptr, taskbar, className,
                                         nullptr))) {
-            if (HWND overlay = (HWND)GetPropW(taskbar, kOverlayProp)) {
-                PostMessageW(overlay, g_msgRefresh, 0, 0);
+            if (GetPropW(taskbar, kStateProp)) {
+                PostMessageW(taskbar, g_msgRefresh, settingsChanged, 0);
             }
         }
     }
@@ -391,6 +430,7 @@ void HandleTrayData(const TRAYNOTIFYDATAW* data) {
                 // added to the list, it's asked to add its icons again.
                 HICON source = (HICON)(ULONG_PTR)nid.hIcon;
                 icon.hIcon = source && listed ? CopyIcon(source) : nullptr;
+                icon.revision++;
             }
             if (nid.uFlags & NIF_TIP) {
                 WCHAR tip[ARRAYSIZE(nid.szTip) + 1] = {};
@@ -420,11 +460,12 @@ void HandleTrayData(const TRAYNOTIFYDATAW* data) {
     }
 
     if (changed) {
-        PostRefreshToOverlays();
+        PostRefresh();
     }
 }
 
-LRESULT OverlayHostProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+LRESULT HandleTaskbarMessage(HWND hWnd, UINT uMsg, WPARAM wParam,
+                             LPARAM lParam);
 
 LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
                                      UINT uMsg,
@@ -445,64 +486,191 @@ LRESULT CALLBACK TrayWndSubclassProc(HWND hWnd,
             }
         }
     }
-    // The main taskbar has an overlay too.
-    return OverlayHostProc(hWnd, uMsg, wParam, lParam);
+    // The main taskbar can show the icons too.
+    return HandleTaskbarMessage(hWnd, uMsg, wParam, lParam);
 }
 
 // ---------------------------------------------------------------------------
-// Overlay window (a child of each taskbar, on the taskbar's thread)
+// Taskbar XAML: finding the taskbar's element tree
 // ---------------------------------------------------------------------------
 
-struct OverlayState {
-    // Hover tooltip: a XAML ToolTip, opened from a small XAML island that
-    // sits over the hovered icon, behind the taskbar's own content.
-    wux::Hosting::WindowsXamlManager xamlManager{nullptr};
-    wux::Hosting::DesktopWindowXamlSource xamlSource{nullptr};
-    wux::Controls::Grid tipTarget{nullptr};
-    wux::Controls::ToolTip tip{nullptr};
-    HWND island = nullptr;
-    bool xamlFailed = false;
-    int tipCell = -1;  // cell the tooltip is shown for, -1: hidden
-    std::wstring tipText;
-    int tipLight = -1;  // theme applied to the tooltip, -1: none yet
-    std::vector<std::wstring> tips;  // per item, the full tooltip text
-    int hover = -1;
-    bool tracking = false;
-    std::vector<RECT> cells;  // per item, overlay client coordinates
-};
+// The XAML root of a taskbar is found as in "Multirow taskbar for Windows 11"
+// by m417z.
+void* CTaskBand_ITaskListWndSite_vftable;
+void* CSecondaryTaskBand_ITaskListWndSite_vftable;
 
-// Reads the taskbar's light/dark mode; called at load and when a setting
-// changes (WM_SETTINGCHANGE on a taskbar).
-void UpdateLightTaskbar() {
-    DWORD value = 0, size = sizeof(value);
-    bool light = RegGetValueW(HKEY_CURRENT_USER,
-                              L"Software\\Microsoft\\Windows\\CurrentVersion\\"
-                              L"Themes\\Personalize",
-                              L"SystemUsesLightTheme", RRF_RT_REG_DWORD,
-                              nullptr, &value, &size) == ERROR_SUCCESS &&
-                 value != 0;
-    g_lightTaskbar = light;
+using GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
+GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original;
+GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original;
+
+void* TaskbarHost_FrameHeight_Original;
+
+using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
+std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
+
+size_t g_taskbarElementOffset = 0;  // of the taskbar element in TaskbarHost
+
+bool FindTaskbarElementOffset() {
+#if defined(_M_X64)
+    // 48:83EC 28 | sub rsp,28
+    // 48:83C1 48 | add rcx,48
+    const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
+    if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+        b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
+        g_taskbarElementOffset = b[7];
+        return true;
+    }
+#elif defined(_M_ARM64)
+    // 7f2303d5 pacibsp
+    // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+    // fd030091 mov     fp, sp
+    // 080c41f8 ldr     x8, [x0, #0x10]!
+    const DWORD* p = (const DWORD*)TaskbarHost_FrameHeight_Original;
+    if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+        p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+        g_taskbarElementOffset = (p[3] >> 12) & 0xFF;
+        return true;
+    }
+#else
+#error "Unsupported architecture"
+#endif
+    return false;
 }
 
-bool IsLightTaskbar() {
-    return g_lightTaskbar;
+bool LoadTaskbarSymbols() {
+    HMODULE module =
+        LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        Wh_Log(L"No taskbar.dll: the Windows 11 taskbar is required");
+        return false;
+    }
+
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {
+            {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CSecondaryTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
+            &CTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+            &CSecondaryTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
+            &TaskbarHost_FrameHeight_Original,
+        },
+        {
+            {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
+            &std__Ref_count_base__Decref_Original,
+        },
+    };
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks,
+                                    ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"Loading the taskbar.dll symbols failed");
+        return false;
+    }
+    if (!FindTaskbarElementOffset()) {
+        Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+        return false;
+    }
+    return true;
 }
+
+// The root element of a taskbar's XAML, or null if it isn't ready yet.
+// Taskbar thread only.
+wux::FrameworkElement GetTaskbarRoot(HWND taskbar, bool secondary) {
+    HWND taskSwWnd = secondary
+                         ? FindWindowExW(taskbar, nullptr, L"WorkerW", nullptr)
+                         : (HWND)GetPropW(taskbar, L"TaskbandHWND");
+    void* taskBand =
+        taskSwWnd ? (void*)GetWindowLongPtrW(taskSwWnd, 0) : nullptr;
+    if (!taskBand) {
+        return nullptr;
+    }
+    void* vftable = secondary ? CSecondaryTaskBand_ITaskListWndSite_vftable
+                              : CTaskBand_ITaskListWndSite_vftable;
+    void* site = taskBand;
+    for (int i = 0; *(void**)site != vftable; i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+        site = (void**)site + 1;
+    }
+
+    void* host[2] = {};  // std::shared_ptr<TaskbarHost>
+    (secondary ? CSecondaryTaskBand_GetTaskbarHost_Original
+               : CTaskBand_GetTaskbarHost_Original)(site, host);
+    wux::FrameworkElement element{nullptr};
+    if (host[0]) {
+        if (auto* unknown =
+                *(::IUnknown**)((BYTE*)host[0] + g_taskbarElementOffset)) {
+            unknown->QueryInterface(winrt::guid_of<wux::FrameworkElement>(),
+                                    winrt::put_abi(element));
+        }
+    }
+    if (host[1]) {
+        std__Ref_count_base__Decref_Original(host[1]);
+    }
+    auto xamlRoot = element ? element.XamlRoot() : nullptr;
+    return xamlRoot ? xamlRoot.Content().try_as<wux::FrameworkElement>()
+                    : nullptr;
+}
+
+template <typename Predicate>
+wux::FrameworkElement FindDescendant(const wux::DependencyObject& parent,
+                                     const Predicate& predicate,
+                                     int depth = 24) {
+    int count = wuxm::VisualTreeHelper::GetChildrenCount(parent);
+    for (int i = 0; i < count; i++) {
+        auto child = wuxm::VisualTreeHelper::GetChild(parent, i);
+        auto element = child.try_as<wux::FrameworkElement>();
+        if (element && predicate(element)) {
+            return element;
+        }
+        if (depth > 1) {
+            if (auto found = FindDescendant(child, predicate, depth - 1)) {
+                return found;
+            }
+        }
+    }
+    return nullptr;
+}
+
+wux::FrameworkElement FindByName(const wux::DependencyObject& parent,
+                                 std::wstring_view name,
+                                 int depth = 24) {
+    return FindDescendant(
+        parent,
+        [&](const wux::FrameworkElement& element) {
+            return element.Name() == name;
+        },
+        depth);
+}
+
+// ---------------------------------------------------------------------------
+// Icons and texts
+// ---------------------------------------------------------------------------
 
 // Renders an icon to premultiplied BGRA, deriving alpha from a black and a
 // white background so that icons with and without an alpha channel both work.
-void RenderIcon(HICON icon, int size, std::vector<DWORD>& out) {
-    out.assign(size * size, 0);
+std::vector<DWORD> RenderIcon(HICON icon, int width, int height) {
+    size_t count = (size_t)width * height;
+    std::vector<DWORD> out(count);
     BITMAPINFO bmi = {};
     bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
-    bmi.bmiHeader.biWidth = size;
-    bmi.bmiHeader.biHeight = -size;
+    bmi.bmiHeader.biWidth = width;
+    bmi.bmiHeader.biHeight = -height;
     bmi.bmiHeader.biPlanes = 1;
     bmi.bmiHeader.biBitCount = 32;
 
-    HDC screen = GetDC(nullptr);
-    HDC dc = CreateCompatibleDC(screen);
-    ReleaseDC(nullptr, screen);
-
+    HDC dc = CreateCompatibleDC(nullptr);
     DWORD* bits[2] = {};
     HBITMAP bmp[2] = {};
     for (int i = 0; i < 2; i++) {
@@ -512,14 +680,14 @@ void RenderIcon(HICON icon, int size, std::vector<DWORD>& out) {
             continue;
         }
         HGDIOBJ old = SelectObject(dc, bmp[i]);
-        memset(bits[i], i ? 0xFF : 0x00, size * size * 4);
-        DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL);
+        memset(bits[i], i ? 0xFF : 0x00, count * 4);
+        DrawIconEx(dc, 0, 0, icon, width, height, 0, nullptr, DI_NORMAL);
         GdiFlush();
         SelectObject(dc, old);
     }
 
     if (bits[0] && bits[1]) {
-        for (int p = 0; p < size * size; p++) {
+        for (size_t p = 0; p < count; p++) {
             DWORD b = bits[0][p], w = bits[1][p];
             int diff = (int)((w >> 8) & 0xFF) - (int)((b >> 8) & 0xFF);
             int alpha = std::clamp(255 - diff, 0, 255);
@@ -536,86 +704,7 @@ void RenderIcon(HICON icon, int size, std::vector<DWORD>& out) {
         }
     }
     DeleteDC(dc);
-}
-
-// Fills a rounded rectangle, with anti-aliased corners.
-void FillRoundRect(DWORD* px, int stride, int height, RECT rc, int radius,
-                   DWORD color /* premultiplied */) {
-    radius = std::min({radius, (int)(rc.right - rc.left) / 2,
-                       (int)(rc.bottom - rc.top) / 2});
-    for (int y = std::max(0, (int)rc.top); y < std::min(height, (int)rc.bottom);
-         y++) {
-        for (int x = std::max(0, (int)rc.left); x < std::min(stride, (int)rc.right);
-             x++) {
-            // Distance of the pixel center from the corner circle's center.
-            float dx = x < rc.left + radius    ? rc.left + radius - (x + 0.5f)
-                       : x >= rc.right - radius ? (x + 0.5f) - (rc.right - radius)
-                                                : 0.0f;
-            float dy = y < rc.top + radius     ? rc.top + radius - (y + 0.5f)
-                       : y >= rc.bottom - radius ? (y + 0.5f) - (rc.bottom - radius)
-                                                 : 0.0f;
-            int coverage = 255;
-            if (dx > 0 && dy > 0) {
-                float edge = radius - sqrtf(dx * dx + dy * dy) + 0.5f;
-                if (edge <= 0) {
-                    continue;
-                }
-                coverage = edge >= 1 ? 255 : (int)(edge * 255);
-            }
-            if (coverage == 255) {
-                px[y * stride + x] = color;
-            } else {
-                auto ch = [&](int shift) {
-                    return (DWORD)(((color >> shift) & 0xFF) * coverage / 255)
-                           << shift;
-                };
-                DWORD c = ch(24) | ch(16) | ch(8) | ch(0);
-                // Keep the nearly transparent base that takes mouse input.
-                px[y * stride + x] = (c >> 24) ? c : px[y * stride + x];
-            }
-        }
-    }
-}
-
-void BlendOver(DWORD& dst, DWORD src) {
-    int a = src >> 24;
-    if (a == 0) {
-        return;
-    }
-    int inv = 255 - a;
-    auto ch = [&](int shift) {
-        int s = (src >> shift) & 0xFF, d = (dst >> shift) & 0xFF;
-        return (DWORD)std::min(255, s + d * inv / 255) << shift;
-    };
-    dst = ch(24) | ch(16) | ch(8) | ch(0);
-}
-
-// Number of the monitor a window is on, counting the monitors from left to
-// right (then top to bottom), starting at 1. The \\.\DISPLAYn numbers often
-// differ from the numbers in Settings > Display, so they aren't used.
-int GetMonitorNumber(HWND hWnd) {
-    HMONITOR target = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
-    std::vector<std::pair<RECT, HMONITOR>> monitors;
-    EnumDisplayMonitors(
-        nullptr, nullptr,
-        [](HMONITOR monitor, HDC, LPRECT rect, LPARAM lParam) -> BOOL {
-            ((std::vector<std::pair<RECT, HMONITOR>>*)lParam)
-                ->push_back({*rect, monitor});
-            return TRUE;
-        },
-        (LPARAM)&monitors);
-    std::sort(monitors.begin(), monitors.end(), [](auto& a, auto& b) {
-        if (a.first.left != b.first.left) {
-            return a.first.left < b.first.left;
-        }
-        return a.first.top < b.first.top;
-    });
-    for (size_t i = 0; i < monitors.size(); i++) {
-        if (monitors[i].second == target) {
-            return (int)i + 1;
-        }
-    }
-    return 0;
+    return out;
 }
 
 // Size of an icon's own image.
@@ -659,304 +748,145 @@ std::wstring GetShownText(const std::wstring& tip,
     return text.substr(first, last - first + 1);
 }
 
-// Draws text into a premultiplied BGRA buffer. GDI can't write alpha, so the
-// text is drawn white on black (grayscale antialiasing) and the result is
-// used as coverage.
-void DrawTextLayer(DWORD* px, int stride, int height, HFONT font,
-                   const std::wstring& text, RECT rc, COLORREF color,
-                   int opacity) {
-    int w = rc.right - rc.left, h = rc.bottom - rc.top;
-    if (w <= 0 || h <= 0 || text.empty()) {
-        return;
-    }
-    BITMAPINFO bmi = {};
-    bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
-    bmi.bmiHeader.biWidth = w;
-    bmi.bmiHeader.biHeight = -h;
-    bmi.bmiHeader.biPlanes = 1;
-    bmi.bmiHeader.biBitCount = 32;
-    HDC dc = CreateCompatibleDC(nullptr);
-    DWORD* bits = nullptr;
-    HBITMAP bmp =
-        CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, (void**)&bits, nullptr, 0);
-    if (!bmp) {
-        DeleteDC(dc);
-        return;
-    }
-    HGDIOBJ oldBmp = SelectObject(dc, bmp);
-    HGDIOBJ oldFont = SelectObject(dc, font);
-    memset(bits, 0, w * h * 4);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(255, 255, 255));
-    RECT local = {0, 0, w, h};
-    DrawTextW(dc, text.c_str(), (int)text.size(), &local,
-              DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS |
-                  DT_NOPREFIX);
-    GdiFlush();
-
-    int cr = GetRValue(color), cg = GetGValue(color), cb = GetBValue(color);
-    for (int y = 0; y < h; y++) {
-        int dy = rc.top + y;
-        if (dy < 0 || dy >= height) {
-            continue;
+// Number of the monitor a window is on, counting the monitors from left to
+// right (then top to bottom), starting at 1. The \\.\DISPLAYn numbers often
+// differ from the numbers in Settings > Display, so they aren't used.
+int GetMonitorNumber(HWND hWnd) {
+    HMONITOR target = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+    std::vector<std::pair<RECT, HMONITOR>> monitors;
+    EnumDisplayMonitors(
+        nullptr, nullptr,
+        [](HMONITOR monitor, HDC, LPRECT rect, LPARAM lParam) -> BOOL {
+            ((std::vector<std::pair<RECT, HMONITOR>>*)lParam)
+                ->push_back({*rect, monitor});
+            return TRUE;
+        },
+        (LPARAM)&monitors);
+    std::sort(monitors.begin(), monitors.end(), [](auto& a, auto& b) {
+        if (a.first.left != b.first.left) {
+            return a.first.left < b.first.left;
         }
-        for (int x = 0; x < w; x++) {
-            int dx = rc.left + x;
-            if (dx < 0 || dx >= stride) {
-                continue;
-            }
-            DWORD p = bits[y * w + x];
-            int cov = (((p >> 16) & 0xFF) + ((p >> 8) & 0xFF) + (p & 0xFF)) / 3;
-            if (!cov) {
-                continue;
-            }
-            int a = cov * opacity / 100;
-            DWORD src = (a << 24) | ((cr * a / 255) << 16) |
-                        ((cg * a / 255) << 8) | (cb * a / 255);
-            BlendOver(px[dy * stride + dx], src);
+        return a.first.top < b.first.top;
+    });
+    for (size_t i = 0; i < monitors.size(); i++) {
+        if (monitors[i].second == target) {
+            return (int)i + 1;
         }
     }
-    SelectObject(dc, oldFont);
-    SelectObject(dc, oldBmp);
-    DeleteObject(bmp);
-    DeleteDC(dc);
+    return 0;
 }
 
-void UpdateOverlay(HWND overlay) {
-    auto* state = (OverlayState*)GetWindowLongPtrW(overlay, GWLP_USERDATA);
-    HWND taskbar = GetParent(overlay);
-    if (!state || !taskbar) {
-        return;
-    }
+// ---------------------------------------------------------------------------
+// The icons on a taskbar: XAML elements in the taskbar's own tree. Each
+// taskbar has a state (a window property), used only on the taskbar's thread.
+// ---------------------------------------------------------------------------
 
-    UINT dpi = GetDpiForWindow(taskbar);
-    RECT client;
-    GetClientRect(taskbar, &client);
-    int height = client.bottom - client.top;
+// Names of the added elements, for styling (Windows 11 Taskbar Styler).
+const wchar_t kPanelName[] = L"TrayIconsMonitor";
+const wchar_t kItemName[] = L"TrayIconsMonitorItem";
+const wchar_t kButtonName[] = L"TrayIconsMonitorButton";
+const wchar_t kImageName[] = L"TrayIconsMonitorIcon";
+const wchar_t kTextName[] = L"TrayIconsMonitorText";
 
-    struct Item {
-        HICON icon;
-        std::wstring tip;
-        std::wstring text;
-        SIZE iconSize;
-        int textWidth;
-        RECT cell;
-    };
-    std::vector<Item> items;
-    Settings s;
-    {
-        std::lock_guard<std::mutex> guard(g_lock);
-        for (const TrayIcon* icon : GetShownIcons()) {
-            items.push_back(
-                {CopyIcon(icon->hIcon), icon->tip,
-                 GetShownText(icon->tip, g_settings.removeTexts), {}, 0, {}});
-        }
-        s = g_settings;
-        s.apps.clear();
-    }
-    int padding = MulDiv(s.padding, dpi, 96);
-    int offset = MulDiv(s.offset, dpi, 96);
-    int gap = MulDiv(6, dpi, 96);
-    int maxTextWidth = MulDiv(std::max(16, s.maxTextWidth), dpi, 96);
+// An icon on a taskbar.
+struct ItemView {
+    unsigned long long id = 0;  // TrayIcon::order
+    unsigned int revision = 0;  // TrayIcon::revision of the rendered image
+    // Fills the taskbar's height and takes the mouse input, so that clicks at
+    // the edge of the screen work too. The button in it is the visible part.
+    wuxc::Grid root{nullptr};
+    wuxc::Button button{nullptr};
+    wuxc::Image image{nullptr};
+    wuxc::TextBlock text{nullptr};
+    wuxc::ToolTip tip{nullptr};
+    std::wstring tipText;
+    bool textSet = false;
 
-    HFONT font = nullptr;
-    if (s.showText) {
-        LOGFONTW lf = {};
-        lf.lfHeight = -MulDiv(s.fontSize, dpi, 96);
-        lf.lfWeight = FW_NORMAL;
-        lf.lfCharSet = DEFAULT_CHARSET;
-        lf.lfQuality = ANTIALIASED_QUALITY;
-        // Segoe UI Variable comes with Windows 11.
-        wcscpy_s(lf.lfFaceName,
-                 g_isWindows11 ? L"Segoe UI Variable Text" : L"Segoe UI");
-        font = CreateFontIndirectW(&lf);
-    }
+    // Event handlers, removed before the element is released.
+    winrt::Windows::Foundation::IInspectable pressedHandler{nullptr};
+    winrt::Windows::Foundation::IInspectable releasedHandler{nullptr};
+    winrt::event_token movedToken, rightTappedToken, contextToken, clickToken;
 
-    // Measure.
-    HDC measureDc = CreateCompatibleDC(nullptr);
-    HGDIOBJ oldFont = font ? SelectObject(measureDc, font) : nullptr;
-    int x = 0;
-    for (Item& item : items) {
-        if (s.iconSize > 0) {
-            int size = MulDiv(s.iconSize, dpi, 96);
-            item.iconSize = {size, size};
-        } else {
-            item.iconSize = GetIconSize(item.icon);
-            if (item.iconSize.cx <= 0 || item.iconSize.cy <= 0) {
-                int size = MulDiv(16, dpi, 96);
-                item.iconSize = {size, size};
-            }
-        }
-        if (font && !item.text.empty()) {
-            RECT rc = {0, 0, maxTextWidth, height};
-            DrawTextW(measureDc, item.text.c_str(), (int)item.text.size(), &rc,
-                      DT_SINGLELINE | DT_CALCRECT | DT_NOPREFIX);
-            item.textWidth = std::min((int)(rc.right - rc.left), maxTextWidth);
-        }
-        int width = padding * 2;
-        bool icon = s.showIcon;
-        bool text = item.textWidth > 0;
-        if (icon) {
-            width += item.iconSize.cx;
-        }
-        if (text) {
-            width += item.textWidth + (icon ? gap : 0);
-        }
-        if (!icon && !text) {
-            width += item.iconSize.cx;  // text-only with an empty tooltip
-        }
-        item.cell = {x, 0, x + width, height};
-        x += width;
-    }
-    if (oldFont) {
-        SelectObject(measureDc, oldFont);
-    }
-    DeleteDC(measureDc);
+    // The last press, to tell double clicks.
+    UINT pressMsg = 0;
+    ULONGLONG pressTime = 0;
+    POINT pressPos = {};
+    bool pointerClick = false;  // the next Click event is from the mouse
+};
 
-    int width = x;
-    state->cells.clear();
-    for (Item& item : items) {
-        state->cells.push_back(item.cell);
-    }
-    if (state->hover >= (int)state->cells.size()) {
-        state->hover = -1;
-    }
+struct TaskbarState {
+    HWND taskbar = nullptr;
+    bool secondary = false;
+    UINT retryMs = 0;
 
-    state->tips.clear();
-    for (Item& item : items) {
-        state->tips.push_back(item.tip);
-    }
+    // Null while nothing is shown on this taskbar.
+    wuxc::StackPanel panel{nullptr};
+    wuxc::Panel host{nullptr};                // what the panel was added to
+    wuxc::ColumnDefinition column{nullptr};   // if the host is the tray's grid
+    wux::FrameworkElement repeater{nullptr};  // the task buttons, if on the left
+    winrt::event_token unloadedToken, layoutToken;
+    bool unloaded = false;  // the taskbar has dropped its XAML tree
+    bool vertical = false;
+    UINT dpi = 0;
 
-    bool onListedMonitor =
-        s.monitors.empty() ||
-        std::find(s.monitors.begin(), s.monitors.end(),
-                  GetMonitorNumber(taskbar)) != s.monitors.end();
+    // For the icons on the left: the first task button (usually Start) gets a
+    // margin if the icons would overlap it. See MakeRoom.
+    wux::FrameworkElement firstButton{nullptr};
+    double ownMargin = 0;      // space added to its margin
+    double appliedMargin = 0;  // its margin with it
+    double lastStart = -1, lastEnd = -1;
+    bool makeRoomPosted = false;
 
-    if (items.empty() || height <= 0 || width <= 0 || !onListedMonitor) {
-        ShowWindow(overlay, SW_HIDE);
-    } else {
-        int left = s.right ? client.right - offset - width : offset;
-        SetWindowPos(overlay, HWND_TOP, left, 0, width, height,
-                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    std::vector<std::unique_ptr<ItemView>> items;
+};
 
-        BITMAPINFO bmi = {};
-        bmi.bmiHeader.biSize = sizeof(bmi.bmiHeader);
-        bmi.bmiHeader.biWidth = width;
-        bmi.bmiHeader.biHeight = -height;
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 32;
-        HDC screen = GetDC(nullptr);
-        HDC dc = CreateCompatibleDC(screen);
-        DWORD* px = nullptr;
-        HBITMAP bmp = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, (void**)&px,
-                                       nullptr, 0);
-        if (bmp) {
-            HGDIOBJ old = SelectObject(dc, bmp);
-            // Nearly transparent background so the whole strip gets mouse
-            // input.
-            std::fill(px, px + width * height, 0x01000000);
+constexpr UINT kRetryMinMs = 1000;
+constexpr UINT kRetryMaxMs = 30000;
+constexpr UINT kPruneIntervalMs = 5000;
+constexpr UINT kLongTouchMs = 500;
+constexpr double kEdgeSpace = 8;      // before the icons on the left
+constexpr double kButtonSize = 32;    // of the visible part of an icon
+constexpr double kButtonSpace = 2;    // on each side of it
+constexpr double kTextSpace = 6;      // between the icon and the text
 
-            if (state->hover >= 0) {
-                bool light = IsLightTaskbar();
-                int a = light ? 0x14 : 0x1A;
-                int c = light ? 0 : a;  // premultiplied white or black
-                DWORD color = (a << 24) | (c << 16) | (c << 8) | c;
-                RECT cell = items[state->hover].cell;
-                int vmargin = std::max(MulDiv(4, dpi, 96),
-                                       (height - MulDiv(32, dpi, 96)) / 2);
-                RECT rc = {cell.left + MulDiv(2, dpi, 96), vmargin,
-                           cell.right - MulDiv(2, dpi, 96), height - vmargin};
-                FillRoundRect(px, width, height, rc, MulDiv(6, dpi, 96),
-                              color);
-            }
+// Timers of the taskbar windows; the addresses don't clash with Explorer's
+// own timer IDs.
+char g_retryTimer, g_pruneTimer;
+const UINT_PTR kRetryTimerId = (UINT_PTR)&g_retryTimer;
+const UINT_PTR kPruneTimerId = (UINT_PTR)&g_pruneTimer;
 
-            std::vector<DWORD> iconPx;
-            for (size_t i = 0; i < items.size(); i++) {
-                const Item& item = items[i];
-                bool text = item.textWidth > 0;
-                bool icon = s.showIcon || !text;
-                int cx = item.cell.left + padding;
-                int iconX = cx, textX = cx;
-                if (icon && text) {
-                    if (s.textLeft) {
-                        iconX = cx + item.textWidth + gap;
-                    } else {
-                        textX = cx + item.iconSize.cx + gap;
-                    }
-                }
+TaskbarState* GetTaskbarState(HWND taskbar) {
+    return (TaskbarState*)GetPropW(taskbar, kStateProp);
+}
 
-                if (icon) {
-                    int iw = item.iconSize.cx, ih = item.iconSize.cy;
-                    int iy = (height - ih) / 2;
-                    // RenderIcon renders square images.
-                    int size = std::max(iw, ih);
-                    RenderIcon(item.icon, size, iconPx);
-                    for (int yy = 0; yy < ih; yy++) {
-                        for (int xx = 0; xx < iw; xx++) {
-                            int dx = iconX + xx, dy = iy + yy;
-                            if (dx >= 0 && dx < width && dy >= 0 &&
-                                dy < height) {
-                                BlendOver(px[dy * width + dx],
-                                          iconPx[yy * size + xx]);
-                            }
-                        }
-                    }
-                }
-
-                if (text) {
-                    RECT rc = {textX, 0, textX + item.textWidth, height};
-                    COLORREF color = s.textColor;
-                    if (s.textColorAuto) {
-                        color = IsLightTaskbar() ? RGB(0, 0, 0)
-                                                 : RGB(255, 255, 255);
-                    }
-                    DrawTextLayer(px, width, height, font, item.text, rc,
-                                  color, s.textOpacity);
-                }
-            }
-
-            POINT src = {0, 0};
-            SIZE size = {width, height};
-            BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-            UpdateLayeredWindow(overlay, nullptr, nullptr, &size, dc, &src, 0,
-                                &blend, ULW_ALPHA);
-            SelectObject(dc, old);
-            DeleteObject(bmp);
-        }
-        DeleteDC(dc);
-        ReleaseDC(nullptr, screen);
-    }
-
-    if (font) {
-        DeleteObject(font);
-    }
-    for (Item& item : items) {
-        if (item.icon) {
-            DestroyIcon(item.icon);
-        }
+// Runs XAML code that may fail; exceptions don't leave the mod.
+template <typename Function>
+bool Guarded(const wchar_t* what, const Function& function) {
+    try {
+        function();
+        return true;
+    } catch (...) {
+        Wh_Log(L"%s failed: %08X", what, (unsigned)winrt::to_hresult());
+        return false;
     }
 }
 
-// Sends a mouse message to the app owning the icon in the given cell.
-void ForwardToApp(HWND overlay, int cellIndex, UINT msg) {
-    auto* state = (OverlayState*)GetWindowLongPtrW(overlay, GWLP_USERDATA);
-    if (!state || cellIndex < 0 || cellIndex >= (int)state->cells.size()) {
-        return;
-    }
-
+// Sends mouse messages to the app owning an icon.
+void ForwardToApp(TaskbarState* state, ItemView* item, UINT msg) {
     HWND target = nullptr;
     UINT uID = 0, callbackMsg = 0, version = 0;
     {
         std::lock_guard<std::mutex> guard(g_lock);
-        std::vector<const TrayIcon*> shown = GetShownIcons();
-        if (cellIndex >= (int)shown.size()) {
+        auto it = std::find_if(
+            g_icons.begin(), g_icons.end(),
+            [&](const TrayIcon& icon) { return icon.order == item->id; });
+        if (it == g_icons.end()) {
             return;
         }
-        const TrayIcon* icon = shown[cellIndex];
-        target = icon->hWnd;
-        uID = icon->uID;
-        callbackMsg = icon->callbackMsg;
-        version = icon->version;
+        target = it->hWnd;
+        uID = it->uID;
+        callbackMsg = it->callbackMsg;
+        version = it->version;
     }
     if (!target || !callbackMsg || !IsWindow(target)) {
         return;
@@ -972,14 +902,19 @@ void ForwardToApp(HWND overlay, int cellIndex, UINT msg) {
     auto send = [&](UINT m) {
         if (version >= NOTIFYICON_VERSION_4) {
             POINT pt;
-            if (m == NIN_SELECT || m == NIN_KEYSELECT || m == WM_CONTEXTMENU) {
-                // Anchor: the icon's cell.
+            GetCursorPos(&pt);
+            if (m == NIN_SELECT || m == WM_CONTEXTMENU) {
+                // Anchor: the top center of the icon.
                 RECT rc;
-                GetWindowRect(overlay, &rc);
-                const RECT& cell = state->cells[cellIndex];
-                pt = {rc.left + (cell.left + cell.right) / 2, rc.top};
-            } else {
-                GetCursorPos(&pt);
+                GetWindowRect(state->taskbar, &rc);
+                auto pos =
+                    item->root
+                        .TransformToVisual(item->root.XamlRoot().Content())
+                        .TransformPoint(
+                            {(float)item->root.ActualWidth() / 2, 0});
+                double scale = state->dpi / 96.0;
+                pt = {rc.left + std::lround(pos.X * scale),
+                      rc.top + std::lround(pos.Y * scale)};
             }
             SendNotifyMessageW(target, callbackMsg,
                                MAKEWPARAM((SHORT)pt.x, (SHORT)pt.y),
@@ -999,304 +934,826 @@ void ForwardToApp(HWND overlay, int cellIndex, UINT msg) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Hover tooltip: the XAML ToolTip of Windows 11, like the main taskbar's.
-// The taskbar thread already runs XAML, so a XAML island (a child of the
-// taskbar, behind its own content, never seen) is placed over the
-// hovered icon and its ToolTip is opened above it.
-// ---------------------------------------------------------------------------
-
-constexpr UINT_PTR kTipTimer = 1;
-constexpr UINT_PTR kPruneTimer = 2;
-constexpr UINT kPruneIntervalMs = 5000;
-constexpr UINT kTipDelayMs = 400;
-
-// {3cbcf1bf-2f76-4e9c-96ab-e84b37972554}
-struct DECLSPEC_NOVTABLE IDesktopWindowXamlSourceNative : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE AttachToWindow(HWND parentWnd) = 0;
-    virtual HRESULT STDMETHODCALLTYPE get_WindowHandle(HWND* hWnd) = 0;
-};
-constexpr IID IID_IDesktopWindowXamlSourceNative = {
-    0x3cbcf1bf,
-    0x2f76,
-    0x4e9c,
-    {0x96, 0xab, 0xe8, 0x4b, 0x37, 0x97, 0x25, 0x54}};
-
-bool EnsureTipXaml(HWND taskbar, OverlayState* state) {
-    if (state->tip) {
-        return true;
+void OnPointerPressed(TaskbarState* state,
+                      ItemView* item,
+                      const wux::Input::PointerRoutedEventArgs& args) {
+    using winrt::Windows::UI::Input::PointerUpdateKind;
+    UINT down, doubleClick;
+    switch (args.GetCurrentPoint(item->root).Properties().PointerUpdateKind()) {
+        case PointerUpdateKind::LeftButtonPressed:
+            down = WM_LBUTTONDOWN;
+            doubleClick = WM_LBUTTONDBLCLK;
+            item->pointerClick = true;
+            break;
+        case PointerUpdateKind::RightButtonPressed:
+            down = WM_RBUTTONDOWN;
+            doubleClick = WM_RBUTTONDBLCLK;
+            break;
+        case PointerUpdateKind::MiddleButtonPressed:
+            down = WM_MBUTTONDOWN;
+            doubleClick = WM_MBUTTONDBLCLK;
+            break;
+        default:
+            return;
     }
-    if (state->xamlFailed || !g_isWindows11) {
-        // The Windows 10 taskbar doesn't run XAML on its thread.
-        return false;
-    }
-    try {
-        state->xamlManager =
-            wux::Hosting::WindowsXamlManager::InitializeForCurrentThread();
-        state->xamlSource = wux::Hosting::DesktopWindowXamlSource();
-        winrt::com_ptr<IDesktopWindowXamlSourceNative> native;
-        winrt::check_hresult(winrt::get_unknown(state->xamlSource)
-                                 ->QueryInterface(
-                                     IID_IDesktopWindowXamlSourceNative,
-                                     native.put_void()));
-        winrt::check_hresult(native->AttachToWindow(taskbar));
-        winrt::check_hresult(native->get_WindowHandle(&state->island));
 
-        state->tipTarget = wux::Controls::Grid();
-        state->tipTarget.IsHitTestVisible(false);
-        state->tip = wux::Controls::ToolTip();
-        state->tip.Placement(wux::Controls::Primitives::PlacementMode::Top);
-        wux::Controls::ToolTipService::SetToolTip(state->tipTarget,
-                                                 state->tip);
-        state->xamlSource.Content(state->tipTarget);
-        // Behind the taskbar's own content, out of the way of the mouse.
-        EnableWindow(state->island, FALSE);
-        SetWindowPos(state->island, HWND_BOTTOM, 0, 0, 1, 1,
-                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        return true;
-    } catch (...) {
-        Wh_Log(L"XAML tooltip unavailable: %08X",
-               (unsigned)winrt::to_hresult());
-        state->xamlFailed = true;
-        state->tip = nullptr;
-        state->tipTarget = nullptr;
-        if (state->xamlSource) {
-            state->xamlSource.Close();
-            state->xamlSource = nullptr;
-        }
-        state->island = nullptr;
-        return false;
+    // Like a window with the CS_DBLCLKS style: the second press is reported
+    // as a double click instead of a press.
+    ULONGLONG now = GetTickCount64();
+    POINT pos;
+    GetCursorPos(&pos);
+    bool isDouble =
+        item->pressMsg == down &&
+        now - item->pressTime <= GetDoubleClickTime() &&
+        std::abs(pos.x - item->pressPos.x) <= GetSystemMetrics(SM_CXDOUBLECLK) &&
+        std::abs(pos.y - item->pressPos.y) <= GetSystemMetrics(SM_CYDOUBLECLK);
+    item->pressMsg = isDouble ? 0 : down;
+    item->pressTime = now;
+    item->pressPos = pos;
+    ForwardToApp(state, item, isDouble ? doubleClick : down);
+}
+
+void OnPointerReleased(TaskbarState* state,
+                       ItemView* item,
+                       const wux::Input::PointerRoutedEventArgs& args) {
+    using winrt::Windows::Devices::Input::PointerDeviceType;
+    using winrt::Windows::UI::Input::PointerUpdateKind;
+    auto point = args.GetCurrentPoint(item->root);
+    auto pos = point.Position();
+    if (pos.X < 0 || pos.Y < 0 || pos.X >= item->root.ActualWidth() ||
+        pos.Y >= item->root.ActualHeight()) {
+        return;  // released elsewhere, the button had captured the pointer
+    }
+    switch (point.Properties().PointerUpdateKind()) {
+        case PointerUpdateKind::LeftButtonReleased:
+            // A long touch is a right click, see RightTapped.
+            if (args.Pointer().PointerDeviceType() !=
+                    PointerDeviceType::Touch ||
+                GetTickCount64() - item->pressTime < kLongTouchMs) {
+                ForwardToApp(state, item, WM_LBUTTONUP);
+            }
+            break;
+        case PointerUpdateKind::RightButtonReleased:
+            ForwardToApp(state, item, WM_RBUTTONUP);
+            break;
+        case PointerUpdateKind::MiddleButtonReleased:
+            ForwardToApp(state, item, WM_MBUTTONUP);
+            break;
+        default:
+            break;
     }
 }
 
-void DestroyTipXaml(OverlayState* state) {
-    try {
-        if (state->tip) {
-            state->tip.IsOpen(false);
-        }
-        state->tip = nullptr;
-        state->tipTarget = nullptr;
-        if (state->xamlSource) {
-            state->xamlSource.Close();
-        }
-    } catch (...) {
-    }
-    state->xamlSource = nullptr;
-    state->xamlManager = nullptr;
-    state->island = nullptr;
+// The subtle look of the tray's own buttons, for both taskbar themes; the
+// taskbar's theme picks the dictionary.
+wux::ResourceDictionary MakeButtonResources() {
+    auto makeTheme = [](BYTE color, BYTE hover, BYTE pressed) {
+        wux::ResourceDictionary dictionary;
+        auto put = [&](const wchar_t* key, BYTE alpha) {
+            dictionary.Insert(winrt::box_value(winrt::hstring(key)),
+                              wuxm::SolidColorBrush(winrt::Windows::UI::Color{
+                                  alpha, color, color, color}));
+        };
+        put(L"ButtonBackground", 0);
+        put(L"ButtonBackgroundPointerOver", hover);
+        put(L"ButtonBackgroundPressed", pressed);
+        put(L"ButtonBorderBrush", 0);
+        put(L"ButtonBorderBrushPointerOver", 0);
+        put(L"ButtonBorderBrushPressed", 0);
+        return dictionary;
+    };
+    wux::ResourceDictionary resources;
+    auto themes = resources.ThemeDictionaries();
+    themes.Insert(winrt::box_value(L"Light"), makeTheme(0, 0x14, 0x0C));
+    themes.Insert(winrt::box_value(L"Dark"), makeTheme(255, 0x1A, 0x12));
+    return resources;
 }
 
-void HideTip(HWND overlay, OverlayState* state) {
-    KillTimer(overlay, kTipTimer);
-    if (state->tipCell >= 0 && state->tip) {
-        try {
-            state->tip.IsOpen(false);
-        } catch (...) {
-        }
+// Creates the elements of an icon. The settings are applied only here (the
+// elements are created again when the settings change), so that styles set by
+// other mods aren't overwritten.
+std::unique_ptr<ItemView> CreateItem(TaskbarState* state,
+                                     const Settings& s,
+                                     unsigned long long id) {
+    auto view = std::make_unique<ItemView>();
+    ItemView* item = view.get();
+    item->id = id;
+
+    item->image = wuxc::Image();
+    item->image.Name(kImageName);
+    item->image.Stretch(wuxm::Stretch::Fill);
+    item->image.VerticalAlignment(wux::VerticalAlignment::Center);
+
+    item->text = wuxc::TextBlock();
+    item->text.Name(kTextName);
+    item->text.FontSize(s.fontSize);
+    item->text.Opacity(s.textOpacity / 100.0);
+    item->text.MaxWidth(s.maxTextWidth);
+    item->text.TextWrapping(wux::TextWrapping::NoWrap);
+    item->text.TextTrimming(wux::TextTrimming::CharacterEllipsis);
+    item->text.VerticalAlignment(wux::VerticalAlignment::Center);
+    if (!s.textColorAuto) {
+        // Otherwise the text has the button's color, which follows the theme.
+        item->text.Foreground(wuxm::SolidColorBrush(winrt::Windows::UI::Color{
+            255, GetRValue(s.textColor), GetGValue(s.textColor),
+            GetBValue(s.textColor)}));
     }
-    state->tipCell = -1;
+
+    wuxc::StackPanel content;
+    content.Orientation(wuxc::Orientation::Horizontal);
+    // Not StackPanel.Spacing, which also counts a hidden text.
+    if (s.showIcon && s.showText) {
+        item->text.Margin(s.textLeft ? wux::Thickness{0, 0, kTextSpace, 0}
+                                     : wux::Thickness{kTextSpace, 0, 0, 0});
+    }
+    if (s.textLeft) {
+        content.Children().Append(item->text);
+        content.Children().Append(item->image);
+    } else {
+        content.Children().Append(item->image);
+        content.Children().Append(item->text);
+    }
+
+    // The setting is the space around the icon, up to the next one.
+    double padding = std::max(0.0, s.padding - kButtonSpace);
+    item->button = wuxc::Button();
+    item->button.Name(kButtonName);
+    item->button.IsTabStop(false);
+    item->button.AllowFocusOnInteraction(false);
+    item->button.BorderThickness({0, 0, 0, 0});
+    item->button.CornerRadius({4, 4, 4, 4});
+    if (state->vertical) {
+        item->button.MinWidth(kButtonSize);
+        item->button.MinHeight(0);
+        item->button.Padding({0, padding, 0, padding});
+        item->button.Margin({0, kButtonSpace, 0, kButtonSpace});
+    } else {
+        item->button.MinWidth(0);
+        item->button.MinHeight(kButtonSize);
+        item->button.Padding({padding, 0, padding, 0});
+        item->button.Margin({kButtonSpace, 0, kButtonSpace, 0});
+    }
+    item->button.HorizontalAlignment(wux::HorizontalAlignment::Center);
+    item->button.VerticalAlignment(wux::VerticalAlignment::Center);
+    item->button.HorizontalContentAlignment(wux::HorizontalAlignment::Center);
+    item->button.VerticalContentAlignment(wux::VerticalAlignment::Center);
+    item->button.Content(content);
+
+    item->root = wuxc::Grid();
+    item->root.Name(kItemName);
+    item->root.Background(
+        wuxm::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
+    item->root.Children().Append(item->button);
+
+    item->tip = wuxc::ToolTip();
+    item->tip.Placement(wuxc::Primitives::PlacementMode::Top);
+
+    // The button marks some of these events as handled; get them anyway.
+    item->pressedHandler = winrt::box_value(wux::Input::PointerEventHandler(
+        [state, item](const auto&,
+                      const wux::Input::PointerRoutedEventArgs& args) {
+            Guarded(L"PointerPressed",
+                    [&] { OnPointerPressed(state, item, args); });
+        }));
+    item->releasedHandler = winrt::box_value(wux::Input::PointerEventHandler(
+        [state, item](const auto&,
+                      const wux::Input::PointerRoutedEventArgs& args) {
+            Guarded(L"PointerReleased",
+                    [&] { OnPointerReleased(state, item, args); });
+        }));
+    item->root.AddHandler(wux::UIElement::PointerPressedEvent(),
+                          item->pressedHandler, true);
+    item->root.AddHandler(wux::UIElement::PointerReleasedEvent(),
+                          item->releasedHandler, true);
+    item->movedToken =
+        item->root.PointerMoved([state, item](const auto&, const auto&) {
+            Guarded(L"PointerMoved",
+                    [&] { ForwardToApp(state, item, WM_MOUSEMOVE); });
+        });
+    item->rightTappedToken = item->root.RightTapped(
+        [state, item](const auto&,
+                      const wux::Input::RightTappedRoutedEventArgs& args) {
+            Guarded(L"RightTapped", [&] {
+                args.Handled(true);  // instead of the taskbar's own menu
+                if (args.PointerDeviceType() ==
+                    winrt::Windows::Devices::Input::PointerDeviceType::Touch) {
+                    ForwardToApp(state, item, WM_RBUTTONDOWN);
+                    ForwardToApp(state, item, WM_RBUTTONUP);
+                }
+            });
+        });
+    item->contextToken = item->root.ContextRequested(
+        [](const auto&, const wux::Input::ContextRequestedEventArgs& args) {
+            Guarded(L"ContextRequested", [&] { args.Handled(true); });
+        });
+    item->clickToken =
+        item->button.Click([state, item](const auto&, const auto&) {
+            // Mouse clicks are forwarded by the handlers above. This is for
+            // accessibility tools, which invoke the button.
+            if (std::exchange(item->pointerClick, false)) {
+                return;
+            }
+            Guarded(L"Click", [&] {
+                ForwardToApp(state, item, WM_LBUTTONDOWN);
+                ForwardToApp(state, item, WM_LBUTTONUP);
+            });
+        });
+    return view;
 }
 
-// Opens the tooltip of a cell above the icon (XAML flips it below the icon
-// for a top taskbar).
-void ShowTip(HWND overlay, OverlayState* state, int cellIndex) {
-    HWND taskbar = GetParent(overlay);
-    if (!taskbar || cellIndex < 0 || cellIndex >= (int)state->tips.size() ||
-        cellIndex >= (int)state->cells.size() ||
-        state->tips[cellIndex].empty() || !EnsureTipXaml(taskbar, state)) {
-        HideTip(overlay, state);
+void DestroyItem(ItemView* item) {
+    Guarded(L"Removing the handlers", [&] {
+        item->root.RemoveHandler(wux::UIElement::PointerPressedEvent(),
+                                 item->pressedHandler);
+        item->root.RemoveHandler(wux::UIElement::PointerReleasedEvent(),
+                                 item->releasedHandler);
+        item->root.PointerMoved(item->movedToken);
+        item->root.RightTapped(item->rightTappedToken);
+        item->root.ContextRequested(item->contextToken);
+        item->button.Click(item->clickToken);
+    });
+    Guarded(L"Removing the tooltip", [&] {
+        item->tip.IsOpen(false);
+        wuxc::ToolTipService::SetToolTip(item->root, nullptr);
+    });
+}
+
+// Position of an element in its parent, along the taskbar.
+double GetStart(const TaskbarState* state, const wux::UIElement& element) {
+    auto offset = element.ActualOffset();
+    return state->vertical ? offset.y : offset.x;
+}
+
+// The task button closest to the start of the taskbar.
+wux::FrameworkElement FindFirstButton(const TaskbarState* state) {
+    wux::FrameworkElement first{nullptr};
+    double firstStart = 0;
+    int count = wuxm::VisualTreeHelper::GetChildrenCount(state->repeater);
+    for (int i = 0; i < count; i++) {
+        auto child = wuxm::VisualTreeHelper::GetChild(state->repeater, i)
+                         .try_as<wux::FrameworkElement>();
+        if (!child || child.Visibility() != wux::Visibility::Visible ||
+            child.ActualWidth() <= 0 || child.ActualHeight() <= 0) {
+            continue;
+        }
+        double start = GetStart(state, child);
+        // Unused buttons are kept far outside.
+        if (start > -1000 && (!first || start < firstStart)) {
+            first = child;
+            firstStart = start;
+        }
+    }
+    return first;
+}
+
+// Sets the space added to the first button's margin.
+void SetOwnMargin(TaskbarState* state, double size) {
+    if (!state->firstButton) {
         return;
     }
-    try {
-        int light = IsLightTaskbar() ? 1 : 0;
-        if (light != state->tipLight) {
-            state->tipLight = light;
-            auto theme = light ? wux::ElementTheme::Light
-                               : wux::ElementTheme::Dark;
-            state->tipTarget.RequestedTheme(theme);
-            state->tip.RequestedTheme(theme);
-        }
+    auto margin = state->firstButton.Margin();
+    double& side = state->vertical ? margin.Top : margin.Left;
+    if (state->ownMargin != 0 &&
+        std::abs(side - state->appliedMargin) >= 0.01) {
+        state->ownMargin = 0;  // something else has replaced the margin
+    }
+    if (std::abs(size - state->ownMargin) < 0.01) {
+        return;
+    }
+    side += size - state->ownMargin;
+    state->ownMargin = size;
+    state->appliedMargin = side;
+    state->firstButton.Margin(margin);
+}
 
-        const std::wstring& text = state->tips[cellIndex];
-        bool moved = cellIndex != state->tipCell;
-        if (text != state->tipText || !state->tip.Content()) {
-            state->tipText = text;
-            state->tip.Content(winrt::box_value(winrt::hstring(text)));
+// Moves the task buttons if the icons on the left would overlap them. With
+// centered buttons there's usually enough space, and nothing is moved.
+//
+// The margin is set on the first button and not on the whole row: in newer
+// versions of Windows 11 the system tray is a part of the row, and it's drawn
+// in the wrong place if the row has a margin.
+void MakeRoom(TaskbarState* state) {
+    if (!state->repeater) {
+        return;
+    }
+    auto first = FindFirstButton(state);
+    if (first != state->firstButton) {
+        SetOwnMargin(state, 0);
+        state->firstButton = first;
+        state->ownMargin = 0;
+    }
+    if (!first) {
+        return;
+    }
+    double size = state->vertical ? state->panel.ActualHeight()
+                                  : state->panel.ActualWidth();
+    double end = size > 0 ? GetStart(state, state->panel) + size : 0;
+
+    // Where the button would be without the added space. Centered buttons move
+    // by half of it, so this is the least it can be.
+    double start = GetStart(state, first) - state->ownMargin / 2;
+    // Once there's a margin, it's kept until there's clearly enough space.
+    bool overlaps = start < end + (state->ownMargin > 0 ? 8 : 0);
+    SetOwnMargin(state, overlaps ? std::max(0.0, end) : 0);
+}
+
+// Called after each layout pass of the taskbar; has to be quick.
+void OnLayoutUpdated(TaskbarState* state) {
+    if (state->makeRoomPosted) {
+        return;
+    }
+    auto first = FindFirstButton(state);
+    double start = first ? GetStart(state, first) : -1;
+    double end = GetStart(state, state->panel) +
+                 (state->vertical ? state->panel.ActualHeight()
+                                  : state->panel.ActualWidth());
+    if (first == state->firstButton && start == state->lastStart &&
+        end == state->lastEnd) {
+        return;
+    }
+    state->lastStart = start;
+    state->lastEnd = end;
+    // Not from here: changing the layout in this event can make a loop.
+    state->makeRoomPosted = PostMessageW(state->taskbar, g_msgMakeRoom, 0, 0);
+}
+
+// Takes the icons out of a taskbar and restores its layout.
+void RemovePanel(TaskbarState* state) {
+    for (auto& item : state->items) {
+        DestroyItem(item.get());
+    }
+    if (state->panel) {
+        Guarded(L"Removing the panel's handlers", [&] {
+            state->panel.Unloaded(state->unloadedToken);
+            if (state->repeater) {
+                state->repeater.LayoutUpdated(state->layoutToken);
+            }
+        });
+        Guarded(L"Restoring the task buttons",
+                [&] { SetOwnMargin(state, 0); });
+        Guarded(L"Removing the panel", [&] {
+            uint32_t index = 0;
+            if (state->host.Children().IndexOf(state->panel, index)) {
+                state->host.Children().RemoveAt(index);
+            }
+            state->panel.Children().Clear();
+            auto grid = state->host.try_as<wuxc::Grid>();
+            if (grid && state->column &&
+                grid.ColumnDefinitions().IndexOf(state->column, index)) {
+                grid.ColumnDefinitions().RemoveAt(index);
+                for (const auto& child : grid.Children()) {
+                    auto element = child.try_as<wux::FrameworkElement>();
+                    if (element &&
+                        wuxc::Grid::GetColumn(element) > (int)index) {
+                        wuxc::Grid::SetColumn(
+                            element, wuxc::Grid::GetColumn(element) - 1);
+                    }
+                }
+            }
+        });
+    }
+    state->items.clear();
+    state->panel = nullptr;
+    state->host = nullptr;
+    state->column = nullptr;
+    state->repeater = nullptr;
+    state->firstButton = nullptr;
+    state->ownMargin = 0;
+    state->lastStart = state->lastEnd = -1;
+    state->makeRoomPosted = false;
+    state->unloaded = false;
+}
+
+// The element of the notification area with this name or around it, or null.
+wux::FrameworkElement FindTrayChild(const wuxc::Panel& tray,
+                                    std::wstring_view name) {
+    wux::DependencyObject element = FindByName(tray, name);
+    while (element) {
+        auto parent = wuxm::VisualTreeHelper::GetParent(element);
+        if (parent == tray) {
+            break;
         }
-        if (moved || !state->tip.IsOpen()) {
-            // The island covers the icon's cell, in taskbar coordinates.
-            RECT overlayRect;
-            GetWindowRect(overlay, &overlayRect);
-            MapWindowPoints(nullptr, taskbar, (POINT*)&overlayRect, 2);
-            const RECT& cell = state->cells[cellIndex];
-            state->tip.IsOpen(false);
-            SetWindowPos(state->island, HWND_BOTTOM,
-                         overlayRect.left + cell.left,
-                         overlayRect.top + cell.top, cell.right - cell.left,
-                         cell.bottom - cell.top,
-                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
-            state->tipTarget.UpdateLayout();
-            state->tip.IsOpen(true);
+        element = parent;
+    }
+    return element.try_as<wux::FrameworkElement>();
+}
+
+// Where to add the panel in the notification area: before or after which of
+// its elements (null: at the start).
+wux::FrameworkElement FindTrayAnchor(const TaskbarState* state,
+                                     const wuxc::Panel& tray,
+                                     Position position,
+                                     bool& after) {
+    after = position == Position::AfterTray || position == Position::AfterClock;
+    if (position == Position::BeforeTray) {
+        return FindTrayChild(tray, L"NotifyIconStack");
+    }
+    if (position == Position::AfterTray) {
+        // Next to the hidden icons button on newer versions of Windows 11, in
+        // one element with it on older ones.
+        auto icons = FindTrayChild(tray, L"NotificationAreaIcons");
+        return icons ? icons : FindTrayChild(tray, L"NotifyIconStack");
+    }
+    if (state->secondary) {
+        // Some versions of Windows 11 have another clock here.
+        auto clock = FindTrayChild(tray, L"SecondaryClockStack");
+        if (clock && clock.ActualWidth() > 0 &&
+            clock.Visibility() == wux::Visibility::Visible) {
+            return clock;
         }
-        state->tipCell = cellIndex;
-    } catch (...) {
-        Wh_Log(L"Showing the tooltip failed: %08X",
-               (unsigned)winrt::to_hresult());
-        state->tipCell = -1;
+    }
+    return FindTrayChild(tray, L"NotificationCenterButton");
+}
+
+// Adds the panel to the taskbar: in the notification area, or at the start of
+// the taskbar, before the task buttons. Returns false if the taskbar's XAML
+// isn't ready.
+bool AddPanel(TaskbarState* state, const Settings& s) {
+    auto root = GetTaskbarRoot(state->taskbar, state->secondary);
+    if (!root) {
+        return false;
+    }
+
+    wuxc::Panel host{nullptr};
+    wux::FrameworkElement repeater{nullptr};
+    wux::FrameworkElement anchor{nullptr};
+    bool inTray = s.position != Position::Left;
+    bool after = false;
+    if (inTray) {
+        // A grid on older versions of Windows 11, a stack panel on newer ones.
+        auto tray = FindByName(root, L"SystemTrayFrameGrid");
+        if (!tray) {
+            return false;
+        }
+        auto grid = tray.try_as<wuxc::Grid>();
+        if (grid ? grid.ColumnDefinitions().Size() == 0
+                 : !tray.try_as<wuxc::StackPanel>()) {
+            return false;
+        }
+        host = tray.as<wuxc::Panel>();
+        anchor = FindTrayAnchor(state, host, s.position, after);
+        if (!anchor && s.position != Position::BeforeTray) {
+            return false;
+        }
+    } else {
+        // The root itself on newer versions of Windows 11, under it on older
+        // ones.
+        auto isFrame = [](const wux::FrameworkElement& element) {
+            return winrt::get_class_name(element) == L"Taskbar.TaskbarFrame";
+        };
+        auto frame = isFrame(root) ? root : FindDescendant(root, isFrame);
+        auto grid = frame ? FindByName(frame, L"RootGrid", 2) : nullptr;
+        repeater = grid ? FindByName(grid, L"TaskbarFrameRepeater") : nullptr;
+        if (!repeater || !grid.try_as<wuxc::Grid>()) {
+            return false;
+        }
+        host = grid.as<wuxc::Panel>();
+    }
+
+    wuxc::StackPanel panel;
+    panel.Name(kPanelName);
+    panel.Resources(MakeButtonResources());
+    panel.Orientation(state->vertical ? wuxc::Orientation::Vertical
+                                      : wuxc::Orientation::Horizontal);
+    // Above the elements it may be moved over by the offset.
+    wuxc::Canvas::SetZIndex(panel, 1);
+    if (inTray) {
+        wuxm::TranslateTransform transform;
+        (state->vertical ? transform.Y(s.offset) : transform.X(s.offset));
+        panel.RenderTransform(transform);
+    } else {
+        double start = kEdgeSpace + s.offset;
+        panel.Margin(state->vertical ? wux::Thickness{0, start, 0, 0}
+                                     : wux::Thickness{start, 0, 0, 0});
+    }
+    panel.HorizontalAlignment(state->vertical
+                                  ? wux::HorizontalAlignment::Stretch
+                                  : wux::HorizontalAlignment::Left);
+    panel.VerticalAlignment(state->vertical ? wux::VerticalAlignment::Top
+                                            : wux::VerticalAlignment::Stretch);
+
+    // From here on, RemovePanel undoes what was done.
+    state->panel = panel;
+    state->host = host;
+    state->repeater = repeater;
+    state->unloadedToken = panel.Unloaded([state](const auto&, const auto&) {
+        // Explorer can create the taskbar's XAML again.
+        state->unloaded = true;
+        PostMessageW(state->taskbar, g_msgRefresh, 0, 0);
+    });
+    if (repeater) {
+        state->layoutToken =
+            repeater.LayoutUpdated([state](const auto&, const auto&) {
+                Guarded(L"LayoutUpdated", [&] { OnLayoutUpdated(state); });
+            });
+    }
+
+    auto grid = host.try_as<wuxc::Grid>();
+    if (!grid) {
+        uint32_t index = 0;
+        if (anchor && host.Children().IndexOf(anchor, index) && after) {
+            index++;
+        }
+        host.Children().InsertAt(index, panel);
+        return true;
+    }
+    if (inTray) {
+        int column = anchor ? wuxc::Grid::GetColumn(anchor) + after : 0;
+        column = std::min(column, (int)grid.ColumnDefinitions().Size());
+        state->column = wuxc::ColumnDefinition();
+        state->column.Width({1, wux::GridUnitType::Auto});
+        grid.ColumnDefinitions().InsertAt(column, state->column);
+        for (const auto& child : grid.Children()) {
+            auto element = child.try_as<wux::FrameworkElement>();
+            if (element && wuxc::Grid::GetColumn(element) >= column) {
+                wuxc::Grid::SetColumn(element,
+                                      wuxc::Grid::GetColumn(element) + 1);
+            }
+        }
+        wuxc::Grid::SetColumn(panel, column);
+    } else {
+        wuxc::Grid::SetColumnSpan(
+            panel, std::max(1, (int)grid.ColumnDefinitions().Size()));
+    }
+    wuxc::Grid::SetRowSpan(panel,
+                           std::max(1, (int)grid.RowDefinitions().Size()));
+    grid.Children().Append(panel);
+    return true;
+}
+
+void UpdateItemImage(TaskbarState* state, ItemView* item, HICON icon,
+                     const Settings& s) {
+    SIZE size = {};
+    if (s.iconSize <= 0) {
+        size = GetIconSize(icon);
+    }
+    if (size.cx <= 0 || size.cy <= 0) {
+        int side = MulDiv(s.iconSize > 0 ? s.iconSize : 16, state->dpi, 96);
+        size = {side, side};
+    }
+    std::vector<DWORD> pixels = RenderIcon(icon, size.cx, size.cy);
+    wuxm::Imaging::WriteableBitmap bitmap(size.cx, size.cy);
+    auto buffer = bitmap.PixelBuffer();
+    memcpy(buffer.data(), pixels.data(),
+           std::min<size_t>(buffer.Capacity(), pixels.size() * sizeof(DWORD)));
+    bitmap.Invalidate();
+    // One bitmap pixel per screen pixel.
+    item->image.Width(size.cx * 96.0 / state->dpi);
+    item->image.Height(size.cy * 96.0 / state->dpi);
+    item->image.Source(bitmap);
+}
+
+void UpdateItemText(TaskbarState* state, ItemView* item,
+                    const std::wstring& tip, const Settings& s) {
+    if (item->textSet && tip == item->tipText) {
+        return;
+    }
+    item->textSet = true;
+    item->tipText = tip;
+
+    // There's no room for text on a vertical taskbar.
+    std::wstring text = s.showText && !state->vertical
+                            ? GetShownText(tip, s.removeTexts)
+                            : std::wstring();
+    item->text.Text(text);
+    item->text.Visibility(text.empty() ? wux::Visibility::Collapsed
+                                       : wux::Visibility::Visible);
+    // With "Text only", an icon without text is shown as an icon.
+    item->image.Visibility(s.showIcon || text.empty()
+                               ? wux::Visibility::Visible
+                               : wux::Visibility::Collapsed);
+
+    wux::Automation::AutomationProperties::SetName(item->button, tip);
+    if (tip.empty()) {
+        item->tip.IsOpen(false);
+        wuxc::ToolTipService::SetToolTip(item->root, nullptr);
+    } else {
+        item->tip.Content(winrt::box_value(winrt::hstring(tip)));
+        wuxc::ToolTipService::SetToolTip(item->root, item->tip);
+    }
+}
+
+struct ShownIcon {
+    unsigned long long id = 0;
+    unsigned int revision = 0;
+    std::wstring tip;
+    HICON hIcon = nullptr;  // a copy, only if the image has to be rendered
+
+    ShownIcon() = default;
+    ShownIcon(ShownIcon&& other) noexcept
+        : id(other.id),
+          revision(other.revision),
+          tip(std::move(other.tip)),
+          hIcon(std::exchange(other.hIcon, nullptr)) {}
+    ShownIcon& operator=(ShownIcon&&) = delete;
+    ~ShownIcon() {
+        if (hIcon) {
+            DestroyIcon(hIcon);
+        }
+    }
+};
+
+ItemView* FindItem(TaskbarState* state, unsigned long long id) {
+    for (auto& item : state->items) {
+        if (item->id == id) {
+            return item.get();
+        }
+    }
+    return nullptr;
+}
+
+// Brings the icons on a taskbar up to date.
+void UpdateTaskbar(TaskbarState* state) {
+    HWND taskbar = state->taskbar;
+    RECT rc = {};
+    GetClientRect(taskbar, &rc);
+    bool vertical = rc.bottom - rc.top > rc.right - rc.left;
+    UINT dpi = GetDpiForWindow(taskbar);
+    if (!dpi) {
+        dpi = 96;
+    }
+    if (state->panel && (state->unloaded || state->vertical != vertical ||
+                         state->dpi != dpi)) {
+        RemovePanel(state);
+    }
+    state->vertical = vertical;
+    state->dpi = dpi;
+
+    Settings s;
+    std::vector<ShownIcon> icons;
+    int monitor = GetMonitorNumber(taskbar);
+    {
+        std::lock_guard<std::mutex> guard(g_lock);
+        s = g_settings;
+        if (s.monitors.empty() ||
+            std::find(s.monitors.begin(), s.monitors.end(), monitor) !=
+                s.monitors.end()) {
+            for (const TrayIcon* icon : GetShownIcons()) {
+                ShownIcon shown;
+                shown.id = icon->order;
+                shown.revision = icon->revision;
+                shown.tip = icon->tip;
+                ItemView* item = FindItem(state, icon->order);
+                if (!item || item->revision != icon->revision) {
+                    shown.hIcon = CopyIcon(icon->hIcon);
+                }
+                icons.push_back(std::move(shown));
+            }
+        }
+    }
+
+    KillTimer(taskbar, kRetryTimerId);
+    if (icons.empty()) {
+        RemovePanel(state);
+        return;
+    }
+    if (!state->panel && !AddPanel(state, s)) {
+        Wh_Log(L"The taskbar's XAML isn't ready or isn't supported");
+        state->retryMs =
+            std::clamp(state->retryMs * 2, kRetryMinMs, kRetryMaxMs);
+        SetTimer(taskbar, kRetryTimerId, state->retryMs, nullptr);
+        return;
+    }
+
+    bool sameIcons = std::equal(
+        icons.begin(), icons.end(), state->items.begin(), state->items.end(),
+        [](const ShownIcon& icon, const std::unique_ptr<ItemView>& item) {
+            return icon.id == item->id;
+        });
+    if (!sameIcons) {
+        // Remove the icons that are gone.
+        auto isShown = [&](const std::unique_ptr<ItemView>& item) {
+            return std::any_of(
+                icons.begin(), icons.end(),
+                [&](const ShownIcon& icon) { return icon.id == item->id; });
+        };
+        auto gone = std::stable_partition(state->items.begin(),
+                                          state->items.end(), isShown);
+        for (auto it = gone; it != state->items.end(); ++it) {
+            DestroyItem(it->get());
+        }
+        state->items.erase(gone, state->items.end());
+
+        // Add the new ones, then put all in order.
+        for (const ShownIcon& icon : icons) {
+            if (!FindItem(state, icon.id)) {
+                state->items.push_back(CreateItem(state, s, icon.id));
+            }
+        }
+        auto position = [&](const std::unique_ptr<ItemView>& item) {
+            return std::find_if(icons.begin(), icons.end(),
+                                [&](const ShownIcon& icon) {
+                                    return icon.id == item->id;
+                                }) -
+                   icons.begin();
+        };
+        std::sort(state->items.begin(), state->items.end(),
+                  [&](const auto& a, const auto& b) {
+                      return position(a) < position(b);
+                  });
+        std::vector<wux::UIElement> elements;
+        for (auto& item : state->items) {
+            elements.push_back(item->root);
+        }
+        state->panel.Children().ReplaceAll(elements);
+    }
+
+    for (size_t i = 0; i < icons.size(); i++) {
+        ItemView* item = state->items[i].get();
+        if (icons[i].hIcon) {
+            UpdateItemImage(state, item, icons[i].hIcon, s);
+            item->revision = icons[i].revision;
+        }
+        UpdateItemText(state, item, icons[i].tip, s);
+    }
+    state->retryMs = 0;
+}
+
+void UpdateTaskbarOrRetry(TaskbarState* state) {
+    if (!Guarded(L"Updating the icons", [&] { UpdateTaskbar(state); })) {
+        // Start over later.
+        RemovePanel(state);
+        state->retryMs =
+            std::clamp(state->retryMs * 2, kRetryMinMs, kRetryMaxMs);
+        SetTimer(state->taskbar, kRetryTimerId, state->retryMs, nullptr);
     }
 }
 
 void PruneDeadIcons();
 bool IsOwnWindowOfClass(HWND hWnd, const wchar_t* className);
 
-LRESULT CALLBACK OverlayWndProc(HWND hWnd,
-                                UINT uMsg,
-                                WPARAM wParam,
-                                LPARAM lParam) {
-    auto* state = (OverlayState*)GetWindowLongPtrW(hWnd, GWLP_USERDATA);
-
-    if (uMsg == g_msgRefresh) {
-        UpdateOverlay(hWnd);
-        if (state && state->tipCell >= 0) {
-            ShowTip(hWnd, state, state->tipCell);  // new text or position
-        }
-        return 0;
+void DestroyTaskbarState(HWND hWnd) {
+    if (auto* state = (TaskbarState*)RemovePropW(hWnd, kStateProp)) {
+        KillTimer(hWnd, kRetryTimerId);
+        KillTimer(hWnd, kPruneTimerId);
+        RemovePanel(state);
+        delete state;
     }
-
-    auto cellAt = [&](LPARAM lp) {
-        if (!state) {
-            return -1;
-        }
-        int x = GET_X_LPARAM(lp);
-        for (size_t i = 0; i < state->cells.size(); i++) {
-            if (x >= state->cells[i].left && x < state->cells[i].right) {
-                return (int)i;
-            }
-        }
-        return -1;
-    };
-
-    switch (uMsg) {
-        case WM_CREATE: {
-            state = new OverlayState();
-            SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR)state);
-            // Removes the icons of apps that ended without removing them.
-            // One timer is enough: only the main taskbar's overlay runs it
-            // (it exists, hidden, even when that monitor isn't listed).
-            if (IsOwnWindowOfClass(GetParent(hWnd), L"Shell_TrayWnd")) {
-                SetTimer(hWnd, kPruneTimer, kPruneIntervalMs, nullptr);
-            }
-            return 0;
-        }
-        case WM_DESTROY:
-            if (state) {
-                KillTimer(hWnd, kTipTimer);
-                KillTimer(hWnd, kPruneTimer);
-                DestroyTipXaml(state);
-                delete state;
-                SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
-            }
-            return 0;
-        case WM_MOUSEACTIVATE:
-            return MA_NOACTIVATE;
-        case WM_MOUSEMOVE: {
-            int cell = cellAt(lParam);
-            if (state && !state->tracking) {
-                TRACKMOUSEEVENT tme = {sizeof(tme), TME_LEAVE, hWnd, 0};
-                TrackMouseEvent(&tme);
-                state->tracking = true;
-            }
-            if (state && cell != state->hover) {
-                state->hover = cell;
-                UpdateOverlay(hWnd);
-                if (cell < 0) {
-                    HideTip(hWnd, state);
-                } else if (state->tipCell >= 0) {
-                    ShowTip(hWnd, state, cell);  // moving between icons
-                } else {
-                    SetTimer(hWnd, kTipTimer, kTipDelayMs, nullptr);
-                }
-            }
-            ForwardToApp(hWnd, cell, WM_MOUSEMOVE);
-            return 0;
-        }
-        case WM_MOUSELEAVE:
-            if (state) {
-                state->tracking = false;
-                HideTip(hWnd, state);
-                if (state->hover != -1) {
-                    state->hover = -1;
-                    UpdateOverlay(hWnd);
-                }
-            }
-            return 0;
-        case WM_TIMER:
-            if (wParam == kPruneTimer) {
-                PruneDeadIcons();
-                return 0;
-            }
-            if (wParam == kTipTimer && state) {
-                KillTimer(hWnd, kTipTimer);
-                if (state->hover >= 0) {
-                    ShowTip(hWnd, state, state->hover);
-                }
-                return 0;
-            }
-            break;
-        case WM_LBUTTONDOWN:
-        case WM_RBUTTONDOWN:
-        case WM_MBUTTONDOWN:
-            if (state) {
-                HideTip(hWnd, state);
-            }
-            ForwardToApp(hWnd, cellAt(lParam), uMsg);
-            return 0;
-        case WM_LBUTTONUP:
-        case WM_LBUTTONDBLCLK:
-        case WM_RBUTTONUP:
-        case WM_RBUTTONDBLCLK:
-        case WM_MBUTTONUP:
-            ForwardToApp(hWnd, cellAt(lParam), uMsg);
-            return 0;
-        case WM_CONTEXTMENU:
-            return 0;  // handled via WM_RBUTTONUP
-    }
-    return DefWindowProcW(hWnd, uMsg, wParam, lParam);
 }
 
-// Creates, destroys and refreshes the overlay of a taskbar (main or
-// secondary); called from their subclass procedures.
-LRESULT OverlayHostProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
-    if (uMsg == g_msgCreateOverlay) {
-        if (g_overlayClass && !g_unloading && !GetPropW(hWnd, kOverlayProp)) {
-            HWND overlay = CreateWindowExW(
-                WS_EX_LAYERED | WS_EX_NOACTIVATE, MAKEINTATOM(g_overlayClass),
-                nullptr, WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 0, 0, hWnd, nullptr,
-                g_hInstance, nullptr);
-            if (overlay) {
-                SetPropW(hWnd, kOverlayProp, overlay);
-                UpdateOverlay(overlay);
-            } else {
-                Wh_Log(L"Overlay creation failed: %u", GetLastError());
+// Adds, removes and updates the icons of a taskbar (main or secondary);
+// called from their subclass procedures.
+LRESULT HandleTaskbarMessage(HWND hWnd, UINT uMsg, WPARAM wParam,
+                             LPARAM lParam) {
+    if (uMsg == g_msgCreate) {
+        if (!g_unloading && !GetTaskbarState(hWnd)) {
+            auto* state = new TaskbarState();
+            state->taskbar = hWnd;
+            state->secondary =
+                IsOwnWindowOfClass(hWnd, L"Shell_SecondaryTrayWnd");
+            if (!SetPropW(hWnd, kStateProp, state)) {
+                delete state;
+                return 0;
             }
+            // Removes the icons of apps that ended without removing them.
+            // One timer is enough: only the main taskbar runs it.
+            if (!state->secondary) {
+                SetTimer(hWnd, kPruneTimerId, kPruneIntervalMs, nullptr);
+            }
+            UpdateTaskbarOrRetry(state);
         }
         return 0;
     }
-    if (uMsg == g_msgDestroyOverlay) {
-        if (HWND overlay = (HWND)RemovePropW(hWnd, kOverlayProp)) {
-            DestroyWindow(overlay);
+    if (uMsg == g_msgDestroy) {
+        DestroyTaskbarState(hWnd);
+        return 0;
+    }
+    if (uMsg == g_msgRefresh) {
+        if (auto* state = GetTaskbarState(hWnd)) {
+            if (wParam) {
+                RemovePanel(state);  // created again with the new settings
+            }
+            UpdateTaskbarOrRetry(state);
         }
         return 0;
     }
-    if (uMsg == WM_SETTINGCHANGE) {
-        UpdateLightTaskbar();  // the light/dark mode may have changed
+    if (uMsg == g_msgMakeRoom) {
+        auto* state = GetTaskbarState(hWnd);
+        if (state && state->panel) {
+            state->makeRoomPosted = false;
+            Guarded(L"Making room for the icons", [&] { MakeRoom(state); });
+        }
+        return 0;
+    }
+    if (uMsg == WM_TIMER && wParam == kRetryTimerId) {
+        KillTimer(hWnd, kRetryTimerId);
+        if (auto* state = GetTaskbarState(hWnd)) {
+            UpdateTaskbarOrRetry(state);
+        }
+        return 0;
+    }
+    if (uMsg == WM_TIMER && wParam == kPruneTimerId) {
+        PruneDeadIcons();
+        return 0;
+    }
+    if (uMsg == WM_DESTROY) {
+        DestroyTaskbarState(hWnd);  // while the XAML is still there
     }
     LRESULT result = DefSubclassProc(hWnd, uMsg, wParam, lParam);
-    if (uMsg == WM_SIZE || uMsg == WM_WINDOWPOSCHANGED ||
-        uMsg == WM_DPICHANGED || uMsg == WM_SETTINGCHANGE) {
-        if (HWND overlay = (HWND)GetPropW(hWnd, kOverlayProp)) {
-            PostMessageW(overlay, g_msgRefresh, 0, 0);
-        }
+    if ((uMsg == WM_SIZE || uMsg == WM_DPICHANGED ||
+         uMsg == WM_DISPLAYCHANGE) &&
+        GetTaskbarState(hWnd)) {
+        PostMessageW(hWnd, g_msgRefresh, 0, 0);
     }
     return result;
 }
@@ -1306,7 +1763,7 @@ LRESULT CALLBACK SecondaryTaskbarSubclassProc(HWND hWnd,
                                               WPARAM wParam,
                                               LPARAM lParam,
                                               DWORD_PTR dwRefData) {
-    return OverlayHostProc(hWnd, uMsg, wParam, lParam);
+    return HandleTaskbarMessage(hWnd, uMsg, wParam, lParam);
 }
 
 // ---------------------------------------------------------------------------
@@ -1371,7 +1828,7 @@ void PruneDeadIcons() {
         }
     }
     if (changed) {
-        PostRefreshToOverlays();
+        PostRefresh();
     }
 }
 
@@ -1384,8 +1841,8 @@ bool IsOwnWindowOfClass(HWND hWnd, const wchar_t* className) {
            _wcsicmp(name, className) == 0;
 }
 
-// Subclasses the main taskbar, to read the tray messages, and gives it an
-// overlay. Returns true if it was newly subclassed.
+// Subclasses the main taskbar, to read the tray messages and show the
+// icons. Returns true if it was newly subclassed.
 //
 // The lock isn't held while subclassing: from another thread,
 // SetWindowSubclassFromAnyThread waits for the taskbar thread, which may be
@@ -1407,12 +1864,12 @@ bool AttachTray(HWND tray) {
         }
         return false;
     }
-    PostMessageW(tray, g_msgCreateOverlay, 0, 0);
+    PostMessageW(tray, g_msgCreate, 0, 0);
     return true;
 }
 
-// Subclasses a secondary taskbar and gives it an overlay. Like AttachTray,
-// the list is updated under the lock and the subclass is set outside it.
+// Subclasses a secondary taskbar, to show the icons. Like AttachTray, the list
+// is updated under the lock and the subclass is set outside it.
 void AttachSecondaryTaskbar(HWND taskbar) {
     {
         std::lock_guard<std::mutex> guard(g_taskbarsLock);
@@ -1440,8 +1897,8 @@ void AttachSecondaryTaskbar(HWND taskbar) {
             g_secondaryTaskbars.end());
         return;
     }
-    // Created from the taskbar's own thread, once it's done with creation.
-    PostMessageW(taskbar, g_msgCreateOverlay, 0, 0);
+    // Handled on the taskbar's own thread, once it's done with creation.
+    PostMessageW(taskbar, g_msgCreate, 0, 0);
 }
 
 void HandleCreatedWindow(HWND hWnd) {
@@ -1561,9 +2018,14 @@ void LoadSettings() {
         }
     }
 
-    settings.right =
-        wcscmp(StringSetting::make(L"position").get(), L"right") == 0;
-    settings.offset = Wh_GetIntSetting(L"offset");
+    std::wstring position = StringSetting::make(L"position").get();
+    settings.position = position == L"right"         ? Position::BeforeTray
+                        : position == L"afterTray"   ? Position::AfterTray
+                        : position == L"beforeClock" ? Position::BeforeClock
+                        : position == L"afterClock"  ? Position::AfterClock
+                                                     : Position::Left;
+    settings.offset =
+        std::clamp(Wh_GetIntSetting(L"positionOffset"), -5000, 5000);
     int iconSize = Wh_GetIntSetting(L"customIconSize");
     settings.iconSize = iconSize <= 0 ? 0 : std::clamp(iconSize, 8, 64);
     settings.padding = std::clamp(Wh_GetIntSetting(L"padding"), 0, 32);
@@ -1611,43 +2073,18 @@ void LoadSettings() {
     g_settings = std::move(settings);
 }
 
-bool IsWindows11OrLater() {
-    using RtlGetVersion_t = LONG(WINAPI*)(PRTL_OSVERSIONINFOW);
-    auto rtlGetVersion = (RtlGetVersion_t)GetProcAddress(
-        GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
-    RTL_OSVERSIONINFOW info = {sizeof(info)};
-    return rtlGetVersion && rtlGetVersion(&info) == 0 &&
-           info.dwBuildNumber >= 22000;
-}
-
 BOOL Wh_ModInit() {
     Wh_Log(L">");
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       (LPCWSTR)&Wh_ModInit, &g_hInstance);
-    g_isWindows11 = IsWindows11OrLater();
-    g_msgCreateOverlay =
-        RegisterWindowMessageW(L"WhTrayIconsMonitor_CreateOverlay");
-    g_msgDestroyOverlay =
-        RegisterWindowMessageW(L"WhTrayIconsMonitor_DestroyOverlay");
+    if (!LoadTaskbarSymbols()) {
+        return FALSE;
+    }
+    g_msgCreate = RegisterWindowMessageW(L"WhTrayIconsMonitor_Create");
+    g_msgDestroy = RegisterWindowMessageW(L"WhTrayIconsMonitor_Destroy");
     g_msgRefresh = RegisterWindowMessageW(L"WhTrayIconsMonitor_Refresh");
+    g_msgMakeRoom = RegisterWindowMessageW(L"WhTrayIconsMonitor_MakeRoom");
     g_msgTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     LoadSettings();
-    UpdateLightTaskbar();
-
-    // Registered once. If it fails (e.g. a class of this name is left from an
-    // earlier load), no overlays are created rather than using that class.
-    WNDCLASSW wc = {};
-    wc.style = CS_DBLCLKS;
-    wc.lpfnWndProc = OverlayWndProc;
-    wc.hInstance = g_hInstance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = kOverlayClass;
-    g_overlayClass = RegisterClassW(&wc);
-    if (!g_overlayClass) {
-        Wh_Log(L"Registering the overlay class failed: %u", GetLastError());
-    }
 
     WindhawkUtils::SetFunctionHook(CreateWindowExW, CreateWindowExW_Hook,
                                    &CreateWindowExW_Original);
@@ -1702,23 +2139,15 @@ void Wh_ModUninit() {
     }
     for (HWND taskbar : taskbars) {
         if (IsWindow(taskbar)) {
-            SendMessageW(taskbar, g_msgDestroyOverlay, 0, 0);
+            SendMessageW(taskbar, g_msgDestroy, 0, 0);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(
                 taskbar, SecondaryTaskbarSubclassProc);
         }
     }
     if (tray && IsWindow(tray)) {
-        SendMessageW(tray, g_msgDestroyOverlay, 0, 0);
+        SendMessageW(tray, g_msgDestroy, 0, 0);
         WindhawkUtils::RemoveWindowSubclassFromAnyThread(tray,
                                                          TrayWndSubclassProc);
-    }
-
-    if (g_overlayClass) {
-        if (!UnregisterClassW(MAKEINTATOM(g_overlayClass), g_hInstance)) {
-            Wh_Log(L"Unregistering the overlay class failed: %u",
-                   GetLastError());
-        }
-        g_overlayClass = 0;
     }
 
     std::lock_guard<std::mutex> guard(g_lock);
@@ -1759,5 +2188,5 @@ void Wh_ModSettingsChanged() {
     if (hasTray) {
         RequestIconsFromApps(addedApps);
     }
-    PostRefreshToOverlays();
+    PostRefresh(/*settingsChanged=*/true);
 }
