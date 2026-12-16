@@ -3,8 +3,8 @@
 // @name            Blink Screenshot
 // @description     Fast native region screenshot, window detection, dark toast preview, pin to screen, built-in Windows OCR, upload, and GIF recorder.
 // @version         1.0.0
-// @author          iimbdr
-// @github          https://github.com/iimbdr
+// @author          iiMBdr
+// @github          https://github.com/iiMBdr
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -lgdi32 -lgdiplus -luser32 -lshell32 -lole32 -loleaut32 -luuid -lwindowscodecs -ldwmapi -lwinhttp -lshlwapi -lruntimeobject -lmsimg32
