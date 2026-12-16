@@ -598,13 +598,13 @@ MIT. The upstream copyright notice applies. Source:
   - FileTrayPersist: true
     $name: File Tray remembers items (disk)
     $description: Keeps the tray's contents across restarts, in the mod's storage folder. Only file paths and pasted text snippets are stored, never copies of your files. Turn off to stop all disk reads and writes and delete the saved list.
-  - TasksModule: false
+  - TasksModule: true
     $name: Tasks (to-do list tab)
     $description: "Adds a Tasks card to the scroll loop. Click a task to tick it, click the x to delete it, click the copy icon to copy its text, click + (or press the Quick Add Task hotkey in the Shortcuts tab) to type a new one. Drag a task to reorder it. Folders are small boxes next to the title (see Folder switcher style): click a box to filter, right-click a box to rename or delete it, and click the ... box to see every folder. Right-click a task to move it into a folder. Add a reminder by ending the task with @ and a time, like @6:30pm, @tomorrow 9am, @30m, @2h, @3d or @3d 6pm. A small bar under the new-task box takes a link or app shortcut: click it (or press Tab), then paste a path, a link, or Ctrl+C a file / shortcut in Explorer and paste it; Enter adds the task and clicking the task opens it. Finished tasks stay for a while (last 10)."
   - TasksPersist: true
     $name: Tasks remember items (disk)
     $description: Keeps your tasks across restarts, in the mod's storage folder (with a .bak copy of the previous list). Turn off to stop all disk reads and writes; the saved list is left on disk untouched rather than deleted.
-  - NotesModule: false
+  - NotesModule: true
     $name: Notes (short notes tab)
     $description: "Adds a Notes card to the scroll loop. Click + (or press the Quick Add Note hotkey in the Shortcuts tab) to type a note and press Enter. Click a note to copy its text, click the pencil to edit it, click the x to delete it. Notes can be up to 160 characters. Drag a note to reorder it. Folders are small boxes next to the title (see Folder switcher style): click a box to filter, right-click a box to rename or delete it, and click the ... box to see every folder. Right-click a note to move it into a folder."
   - NotesPersist: true
@@ -1494,9 +1494,9 @@ struct Settings {
     bool fileTrayModule = false;
     int fileTrayMaxItems = 10;
     bool fileTrayPersist = true;   // Modules.FileTrayPersist
-    bool tasksModule = false;      // Modules.TasksModule
+    bool tasksModule = true;       // Modules.TasksModule
     bool tasksPersist = true;      // Modules.TasksPersist
-    bool notesModule = false;      // Modules.NotesModule
+    bool notesModule = true;       // Modules.NotesModule
     bool notesPersist = true;      // Modules.NotesPersist
     bool foldersAsBoxes = false;   // Modules.FoldersStyle == "boxes" (grid instead of a row)
     bool mixerModule = true;       // Modules.MixerModule
