@@ -1,6 +1,6 @@
 ## 1.3.0 ([Nov 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/96f8ea0ad98a9612d5e0e5aa24f7ed7e8ca757df/mods/explorer-command-bar.wh.cpp))
 
-- New
+### New
 - Drag and drop to reorder items in the settings window preview: your own buttons and menus, and File Explorer's built-in buttons (New, Cut, Copy, Paste, Rename, Share, Delete, Sort, View) with their separators
 - Drag and drop to reorder the entries of a menu
 - Reset order button that brings back File Explorer's own order of the built-in buttons
@@ -15,14 +15,14 @@
 - Hide built-in button labels settings for New, Sort, View and the Details pane button
 - Show chevrons on dropdowns setting for custom menu buttons
 
-- Changed
+### Changed
 - `%sel_each%` fills in the placeholders again for each selected item
 - Long labels are shortened, with the full text in the tooltip
 - Dropdown chevrons use the Fluent chevron instead of the ▾ arrow
 - Buttons with no icon get a fallback icon, and the new internal commands have default icons
 - Readme and setting descriptions updated with the new features
 
-- Fixed
+### Fixed
 - A placeholder with no value no longer drops all parameters
 - Commands started in locations that aren't folders on disk, such as This PC, now get a valid working directory
 

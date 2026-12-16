@@ -31,14 +31,14 @@
     },
     "adaptive-taskbar-color": {
       "details": {
-        "defaultSorting": 56,
+        "defaultSorting": 64,
         "published": 1796566010135,
         "rating": 8,
         "ratingBreakdown": [0, 0, 1, 0, 1],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796566010135,
-        "users": 7
+        "users": 8
       },
       "metadata": {
         "author": "Eurycake",
@@ -145,14 +145,14 @@
     },
     "always-on-top-for-windows": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 45,
         "published": 1797161155820,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797161155820,
-        "users": 4
+        "users": 5
       },
       "metadata": {
         "author": "Tejash",
@@ -204,14 +204,14 @@
     },
     "animated-gradient-borders": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797243055422,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797243055422,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "amix4all",
@@ -234,14 +234,14 @@
     },
     "app-groups": {
       "details": {
-        "defaultSorting": 45,
+        "defaultSorting": 36,
         "published": 1796900175407,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796900175407,
-        "users": 5
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -295,14 +295,14 @@
     },
     "aura-cursor-fluid-trail": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797243055422,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797243055422,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "amix4all",
@@ -417,14 +417,14 @@
     },
     "claude-code-usage": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1796814528598,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796814528598,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "rs4t",
@@ -545,14 +545,14 @@
     },
     "cursor-click-swap": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797098846048,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797098846048,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Anqarium",
@@ -689,14 +689,14 @@
     },
     "desktop-shortcut-cleaner": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 20,
         "published": 1795414058697,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797243055422,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -1019,14 +1019,14 @@
     },
     "enhanced-alt-f4": {
       "details": {
-        "defaultSorting": 80,
+        "defaultSorting": 70,
         "published": 1796729781875,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796729781875,
-        "users": 8
+        "users": 7
       },
       "metadata": {
         "author": "Ashix",
@@ -1083,14 +1083,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 63,
+        "defaultSorting": 72,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 7
+        "users": 8
       },
       "metadata": {
         "architecture": [
@@ -1210,16 +1210,46 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/d773c379780967b3cda18da5a2f6c996f5b054dd/mods/explorer-mouse-actions-plus.wh.cpp"
       }
     },
+    "explorer-tab-manager": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797412769712,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797412769712,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Maxxwell Quinn",
+        "compilerOptions": "-fms-extensions -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32 -ldwmapi -lgdi32 -luxtheme -lcomctl32 -lruntimeobject",
+        "description": "Find, pin and reopen File Explorer tabs. Keep each project in its own workspace.",
+        "github": "https://github.com/MXXQN",
+        "include": [
+          "windhawk.exe",
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Explorer Tab Manager",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8801",
+      "source": {
+        "sha256": "7b5da4d409750905cac78b197787c56e1ef791ceaaf4465b9023341031807fc1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ca2f73c1b8c3b4341b57e9b5114e09550c63ad55/mods/explorer-tab-manager.wh.cpp"
+      }
+    },
     "file-dialog-explorer-folders": {
       "details": {
-        "defaultSorting": 100,
+        "defaultSorting": 90,
         "published": 1796087729009,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796087729009,
-        "users": 10
+        "users": 9
       },
       "metadata": {
         "author": "Mulhamx4",
@@ -1242,14 +1272,14 @@
     },
     "game-mode-toggle": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 18,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "theshindesahil",
@@ -1395,14 +1425,14 @@
     },
     "lockscreen-background": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1794796718242,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1794796718242,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1493,14 +1523,14 @@
     },
     "macos-tahoe-dock": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 36,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "Badalemo",
@@ -1552,14 +1582,14 @@
     },
     "macos-tahoe-minimize": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "Badalemo",
@@ -1702,14 +1732,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 110,
+        "defaultSorting": 120,
         "published": 1796418421629,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 11
+        "users": 12
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1789,14 +1819,14 @@
     },
     "native-context-uninstaller": {
       "details": {
-        "defaultSorting": 81,
+        "defaultSorting": 72,
         "published": 1796906544627,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 9
+        "users": 8
       },
       "metadata": {
         "architecture": [
@@ -1883,14 +1913,14 @@
     },
     "notify-enhanced": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1797318581167,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797318581167,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -2042,14 +2072,14 @@
     },
     "ping-diagnostics": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 27,
         "published": 1797271807951,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797271807951,
-        "users": 0
+        "users": 3
       },
       "metadata": {
         "author": "Parallax373",
@@ -2136,11 +2166,11 @@
     },
     "radio-taskbar": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 10,
         "published": 1797243055422,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797289666646,
         "users": 1
@@ -2324,7 +2354,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
-        "updated": 1796281734487,
+        "updated": 1797412769712,
         "users": 9
       },
       "metadata": {
@@ -2339,12 +2369,12 @@
           "explorer.exe"
         ],
         "name": "Start Orb",
-        "version": "1.1.0"
+        "version": "1.2.0"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7858",
       "source": {
-        "sha256": "ec52ba0b13bff0cb90e90174b62668b9274820b550344309af32834d63e66664",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/09bec04395da4a8cb9340bfb83904a783def4583/mods/start-orb.wh.cpp"
+        "sha256": "af4c6bd05383ea1427ae52aede4fe37f4ee63ab8275d7306a704bcb494fd8d3b",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/694291b487f8caacce16354f9267ffd3b17c99b8/mods/start-orb.wh.cpp"
       }
     },
     "start-shutdown-timers": {
@@ -2858,14 +2888,14 @@
     },
     "taskbar-weather-open-meteo": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 40,
         "published": 1795986232245,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 3],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795986232245,
-        "users": 3
+        "users": 4
       },
       "metadata": {
         "author": "SH4DOWSIX",
@@ -3066,16 +3096,47 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
-    "tray-order-lock": {
+    "translucent-chatgpt": {
       "details": {
         "defaultSorting": 0,
+        "published": 1797412769712,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797412769712,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "stephenrblake",
+        "description": "Adjustable glass transparency throughout the ChatGPT app",
+        "github": "https://github.com/stephenrblake",
+        "include": [
+          "ChatGPT.exe"
+        ],
+        "license": "MIT",
+        "name": "Translucent ChatGPT",
+        "version": "1.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8738",
+      "source": {
+        "sha256": "ed9a44fdeb9ba60af1f2b2578572ec0a19e298ab3cb7d41025aea523bc1a5efa",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f5221a6bb783955a3fa8ef94052509f45d29ac11/mods/translucent-chatgpt.wh.cpp"
+      }
+    },
+    "tray-order-lock": {
+      "details": {
+        "defaultSorting": 9,
         "published": 1797344137502,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797344137502,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -3101,14 +3162,14 @@
     },
     "ultimate-minimize-animation": {
       "details": {
-        "defaultSorting": 16,
+        "defaultSorting": 32,
         "published": 1795414058697,
         "rating": 8,
         "ratingBreakdown": [0, 1, 0, 0, 2],
         "ratingUsers": 3,
         "trendingSorting": 0,
         "updated": 1795414058697,
-        "users": 2
+        "users": 4
       },
       "metadata": {
         "author": "NairoDorian",
@@ -3159,14 +3220,14 @@
     },
     "vision-glass-taskbar-player": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797271807951,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797271807951,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [

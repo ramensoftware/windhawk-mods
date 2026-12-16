@@ -77,42 +77,19 @@
         <id>https://windhawk.net/mods/explorer-new-look#8cb3ebc771c060e67c997acef2d94326546fa4fb</id>
         <link href="https://windhawk.net/mods/explorer-new-look"/>
         <updated>2026-12-15T15:00:52.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>
-<p>New</p>
-</li>
-<li>
-<p>Terminal (beta): a terminal in the current folder below the file list, opened with the new terminal button or Ctrl+`. Command Prompt, Windows PowerShell, PowerShell 7, WSL or Git Bash, with a shell picker in its header, and optionally the font and colors of your Windows Terminal profile. Off by default (Show the terminal button (beta)).</p>
-</li>
-<li>
-<p>Which program is using a file: when File Explorer says a file or folder is in use, a second window lists the programs using it with their paths, and can end them and try again, or open Task Manager.</p>
-</li>
-<li>
-<p>Languages: the mod is now in English, German, Spanish, French, Italian, Polish, Portuguese, Romanian and Russian, or follows the Windows display language (Language on the General page). Windhawk's settings page for the mod is translated too.</p>
-</li>
-<li>
-<p>Hide parts of the header: the address bar, the search box and the command bar can each be hidden, and the address bar can show the full path as text instead of the breadcrumb.</p>
-</li>
-<li>
-<p>Color mode: dark (default), light, or follow Windows, whatever the Windows app mode is.</p>
-</li>
-<li>
-<p>AMOLED theme: a solid, pure black panel in dark mode.</p>
-</li>
-<li>
-<p>Home page address row: an Up button and an editable address bar that opens folders, files, programs and URLs. Up, the mouse back button, a swipe or a double-click on empty space returns to the folder Home was opened from.</p>
-</li>
-<li>
-<p>Touchpad swipe navigation: swipe sideways with two fingers to go back or forward.</p>
-</li>
-<li>
-<p>Folder sizes: the item count bar includes the size of selected folders, counted in the background.</p>
-</li>
-<li>
-<p>Git pull and push in the branch popover, with ahead/behind arrows, tooltips and a result or conflict banner.</p>
-</li>
-<li>
-<p>Sidebar:</p>
+        <content type="html"><![CDATA[<h3>New</h3>
+<ul>
+<li>Terminal (beta): a terminal in the current folder below the file list, opened with the new terminal button or Ctrl+`. Command Prompt, Windows PowerShell, PowerShell 7, WSL or Git Bash, with a shell picker in its header, and optionally the font and colors of your Windows Terminal profile. Off by default (Show the terminal button (beta)).</li>
+<li>Which program is using a file: when File Explorer says a file or folder is in use, a second window lists the programs using it with their paths, and can end them and try again, or open Task Manager.</li>
+<li>Languages: the mod is now in English, German, Spanish, French, Italian, Polish, Portuguese, Romanian and Russian, or follows the Windows display language (Language on the General page). Windhawk's settings page for the mod is translated too.</li>
+<li>Hide parts of the header: the address bar, the search box and the command bar can each be hidden, and the address bar can show the full path as text instead of the breadcrumb.</li>
+<li>Color mode: dark (default), light, or follow Windows, whatever the Windows app mode is.</li>
+<li>AMOLED theme: a solid, pure black panel in dark mode.</li>
+<li>Home page address row: an Up button and an editable address bar that opens folders, files, programs and URLs. Up, the mouse back button, a swipe or a double-click on empty space returns to the folder Home was opened from.</li>
+<li>Touchpad swipe navigation: swipe sideways with two fingers to go back or forward.</li>
+<li>Folder sizes: the item count bar includes the size of selected folders, counted in the background.</li>
+<li>Git pull and push in the branch popover, with ahead/behind arrows, tooltips and a result or conflict banner.</li>
+<li>Sidebar:
 <ul>
 <li>OneDrive, Network and other devices (WSL, Phone Link, cloud providers) after This PC, all off by default.</li>
 <li>Hidden drives to hide drive letters from This PC.</li>
@@ -121,62 +98,33 @@
 <li>Separators after This PC and after the shelf.</li>
 </ul>
 </li>
-<li>
-<p>Shelf:</p>
+<li>Shelf:
 <ul>
 <li>Select several items with Ctrl/Shift+click and drag them out together.</li>
 <li>Choose whether dragging out moves or copies, and whether moved files are cleared from the shelf.</li>
 <li>Show the shelf at the bottom pins it above the Settings button.</li>
 </ul>
 </li>
-<li>
-<p>Tabs alignment: line the tabs up with the window or with the content panel.</p>
-</li>
-<li>
-<p>Navigation buttons position: main view, sidebar or tab row.</p>
-</li>
-<li>
-<p>Modern drive usage bars color: a custom color for the drive bars.</p>
-</li>
-<li>
-<p>Turn off the change file extension warning (off by default).</p>
-</li>
-<li>
-<p>Changed</p>
-</li>
-<li>
-<p>The Layout settings page is now called General.</p>
-</li>
-<li>
-<p>Sharper text in the sidebar and panel, and full-opacity text in dark mode.</p>
-</li>
-<li>
-<p>The &quot;Open Remote URL&quot; row in the Git popover is now an icon button with the URL in its tooltip.</p>
-</li>
-<li>
-<p>Navigation buttons position replaces the &quot;navigation buttons in the sidebar&quot; checkbox. Your old choice is kept.</p>
-</li>
-<li>
-<p>The Forest theme was removed. If you used it, you now get Green.</p>
-</li>
-<li>
-<p>Fixed</p>
-</li>
-<li>
-<p>Tabs no longer move by a pixel on hover.</p>
-</li>
-<li>
-<p>File Explorer's own context menu no longer opens as well as the custom one.</p>
-</li>
-<li>
-<p>Pinned favorites show &quot;Unpin from Quick access&quot; instead of &quot;Pin to Quick access&quot; in their context menu.</p>
-</li>
-<li>
-<p>Light mode: the address bar and search box get a faint fill, and the panel keeps its rounded top corners.</p>
-</li>
-<li>
-<p>Header rows are no longer squeezed after the mod reloads.</p>
-</li>
+<li>Tabs alignment: line the tabs up with the window or with the content panel.</li>
+<li>Navigation buttons position: main view, sidebar or tab row.</li>
+<li>Modern drive usage bars color: a custom color for the drive bars.</li>
+<li>Turn off the change file extension warning (off by default).</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>The Layout settings page is now called General.</li>
+<li>Sharper text in the sidebar and panel, and full-opacity text in dark mode.</li>
+<li>The &quot;Open Remote URL&quot; row in the Git popover is now an icon button with the URL in its tooltip.</li>
+<li>Navigation buttons position replaces the &quot;navigation buttons in the sidebar&quot; checkbox. Your old choice is kept.</li>
+<li>The Forest theme was removed. If you used it, you now get Green.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Tabs no longer move by a pixel on hover.</li>
+<li>File Explorer's own context menu no longer opens as well as the custom one.</li>
+<li>Pinned favorites show &quot;Unpin from Quick access&quot; instead of &quot;Pin to Quick access&quot; in their context menu.</li>
+<li>Light mode: the address bar and search box get a faint fill, and the panel keeps its rounded top corners.</li>
+<li>Header rows are no longer squeezed after the mod reloads.</li>
 </ul>
 ]]></content>
         <author>

@@ -1,7 +1,6 @@
 ## 1.1.0 ([Dec 15, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8cb3ebc771c060e67c997acef2d94326546fa4fb/mods/explorer-new-look.wh.cpp))
 
-- New
-
+### New
 - Terminal (beta): a terminal in the current folder below the file list, opened with the new terminal button or Ctrl+`. Command Prompt, Windows PowerShell, PowerShell 7, WSL or Git Bash, with a shell picker in its header, and optionally the font and colors of your Windows Terminal profile. Off by default (Show the terminal button (beta)).
 - Which program is using a file: when File Explorer says a file or folder is in use, a second window lists the programs using it with their paths, and can end them and try again, or open Task Manager.
 - Languages: the mod is now in English, German, Spanish, French, Italian, Polish, Portuguese, Romanian and Russian, or follows the Windows display language (Language on the General page). Windhawk's settings page for the mod is translated too.
@@ -27,16 +26,14 @@
 - Modern drive usage bars color: a custom color for the drive bars.
 - Turn off the change file extension warning (off by default).
 
-- Changed
-
+### Changed
 - The Layout settings page is now called General.
 - Sharper text in the sidebar and panel, and full-opacity text in dark mode.
 - The "Open Remote URL" row in the Git popover is now an icon button with the URL in its tooltip.
 - Navigation buttons position replaces the "navigation buttons in the sidebar" checkbox. Your old choice is kept.
 - The Forest theme was removed. If you used it, you now get Green.
 
-- Fixed
-
+### Fixed
 - Tabs no longer move by a pixel on hover.
 - File Explorer's own context menu no longer opens as well as the custom one.
 - Pinned favorites show "Unpin from Quick access" instead of "Pin to Quick access" in their context menu.
