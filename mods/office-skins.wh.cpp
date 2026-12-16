@@ -2,7 +2,7 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.0.4
+// @version         1.0.5
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -2337,6 +2337,7 @@ static void TakeTabAway() {
         SUCCEEDED(DispCall(addins.pdispVal, L"Item", DISPATCH_METHOD | DISPATCH_PROPERTYGET, &index, 1, &item)) && item.vt == VT_DISPATCH && item.pdispVal)
         hr = DispCall(item.pdispVal, L"Connect", DISPATCH_PROPERTYPUT, &off, 1, nullptr);
     DebugLog(L"turned the add-in off: 0x%08x", unsigned(hr));
+    if (FAILED(hr)) Wh_Log(L"Office did not turn the Skins tab add-in off (0x%08x)", unsigned(hr));
     VariantClear(&item);
     VariantClear(&index);
     VariantClear(&addins);
@@ -3066,9 +3067,10 @@ static void StartTurningOff() {
 
 // The turn-off runs here, while the hooks still answer Office: the look goes back to Office's own, then on
 // Office's UI thread Office repaints (kMsgUnload), and a moment later takes the tab away, lets go of the
-// add-in and the window goes (kTimerTakeTab). Windhawk then removes the hooks and unloads this copy, so
-// nothing of it may stay in use: should Office keep the add-in or the window anyway, Wh_ModUninit waits
-// until it lets go rather than have Office call into freed code.
+// add-in and the window goes (kTimerTakeTab). The tab is taken away before this returns, while the hooks
+// still drop what Office writes about the add-in. Windhawk then removes the hooks and unloads this copy, so
+// nothing of it may stay in use: should Office still hold the add-in, Wh_ModUninit waits until it lets go
+// rather than have Office call into freed code.
 void Wh_ModBeforeUninit() {
     StartTurningOff();
     {
@@ -3082,15 +3084,16 @@ void Wh_ModBeforeUninit() {
         if (!SendMessageTimeoutW(w, kMsgUnload, 0, reinterpret_cast<LPARAM>(&g_unloadCookie), SMTO_NORMAL, 10000, &result))
             Wh_Log(L"Office did not answer within 10 s while the Skins tab was taken away");
     }
-    for (int i = 0; (g_live.load() > 0 || g_wnd.load()) && i < 100; i++) Sleep(50);
+    while (g_wnd.load()) Sleep(50);
+    for (int i = 0; g_live.load() > 0 && i < 100; i++) Sleep(50);
 }
 
-// Nothing of this copy may stay in use once it returns, so it waits for Office to let go of the add-in and
-// the window if Wh_ModBeforeUninit's 5 s were not enough. A process on its way out is not waited for.
+// Nothing of this copy may stay in use once it returns, so it waits for Office to let go of the add-in if
+// Wh_ModBeforeUninit's 5 s were not enough. A process on its way out is not waited for.
 static void WaitForOfficeToLetGo() {
     if (ProcessExiting()) return;
     if (int live = g_live.load(); live > 0 || g_wnd.load()) {
-        Wh_Log(L"Office still holds the Skins tab add-in (%d) or its window; the turn-off waits until it lets go", live);
+        Wh_Log(L"Office still holds the Skins tab add-in (%d); the turn-off waits until it lets go", live);
         DebugLog(L"turning off: add-in still held (%d) or window left (%p), waiting", live, g_wnd.load());
         while (g_live.load() > 0 || g_wnd.load()) Sleep(100);
     }
