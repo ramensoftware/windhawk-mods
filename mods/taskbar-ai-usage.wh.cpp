@@ -49,8 +49,9 @@ whether you are burning through it faster than the clock.
 * **Sign in your way.** With your permission, the mod finds the Claude Code,
   Codex, Visual Studio and GitHub CLI sign-ins already on this PC and adds an
   account for each, using that sign-in read-only. Or sign in each account on its
-  own. Antigravity can read its running local session. An account you remove
-  stays removed until you rescan.
+  own. Antigravity reads the quota from the running Antigravity app, or with
+  the Antigravity CLI if you allow it. An account you remove stays removed
+  until you rescan.
 * **Notifications.** On by default: a notification tells you when usage crosses
   the red threshold, with the next reset time. Pick another threshold or turn
   them off in Settings > Behavior.
@@ -121,35 +122,29 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
     `api.anthropic.com` (usage, profile).
   * ChatGPT / Codex: `auth.openai.com` (sign-in, token refresh) and
     `chatgpt.com` (usage, credits).
-  * Antigravity: `oauth2.googleapis.com` (sign-in, token refresh, revocation)
-    and `cloudcode-pa.googleapis.com` / `daily-cloudcode-pa.googleapis.com`
-    (quota and plan, polled at your poll interval). Without its own sign-in, it
-    asks the running Antigravity app's local server on `127.0.0.1` every minute.
-    With **Use the Antigravity CLI when the app isn't running** on, the
-    Antigravity CLI contacts Google itself, using its own sign-in. Signing out,
-    or removing the account together with its sign-in, also revokes that sign-in
-    at Google.
+  * Antigravity: none of its own. The mod asks the running Antigravity app's
+    local server on `127.0.0.1` every minute. With **Use the Antigravity CLI
+    when the app isn't running** on, the Antigravity CLI contacts Google itself,
+    using its own sign-in. Google treats direct calls to its internal quota API
+    from other apps as a reason to flag accounts, so the mod no longer signs in
+    to Google: a sign-in saved by version 1.0.3 or earlier is revoked at
+    `oauth2.googleapis.com` and deleted.
   * GitHub Copilot: `github.com` (device sign-in) and `api.github.com` (user,
     Copilot quota).
 * **Client identities.** Sign-in uses the public OAuth clients of Claude Code,
-  Codex, Antigravity and GitHub Copilot (copilot.vim). The Claude usage request
-  identifies itself as the Claude Code CLI, because the server only returns the
-  free-resets data to it. Antigravity requests use the Antigravity app's user
-  agent.
+  Codex and GitHub Copilot (copilot.vim). The Claude usage request identifies
+  itself as the Claude Code CLI, because the server only returns the
+  free-resets data to it.
 * **Scopes requested.**
   * Claude: `org:create_api_key user:profile user:inference`.
   * OpenAI: `openid profile email offline_access api.connectors.read
     api.connectors.invoke`.
-  * Google: `cloud-platform userinfo.email userinfo.profile`, the same set
-    Google's Gemini CLI requests for these Cloud Code endpoints, which publish
-    no narrower scope. A scope never grants more than your Google account
-    already has.
   * GitHub: `read:user`.
 
   A borrowed sign-in keeps whatever scopes its own app requested.
 * **On this PC.**
   * During a sign-in only (up to 3 minutes), a listener on `127.0.0.1` receives
-    the browser redirect: ports 1455/1457 for OpenAI, 51121 for Google.
+    the browser redirect: ports 1455/1457 for OpenAI.
   * To find a running Antigravity session, the mod reads the command line of
     the Antigravity language server process in your session and, when the
     server's token is not on it, the discovery file the server writes under
@@ -230,6 +225,7 @@ Found a problem or have an idea?
 #include <winrt/Windows.UI.Xaml.Automation.Peers.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Windows.UI.Xaml.Documents.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
@@ -716,7 +712,15 @@ enum class Str : int {
     CopilotDeviceInstructions,
     EditorShowOtherModelsUsage,
     EditorOtherModelsUsageHelp,
-    AntigravityAutomaticSignInHelp,
+    FlyoutAntigravityOpenApp,
+    FlyoutAntigravityPanelUseCli,
+    FlyoutUseAntigravityCli,
+    FlyoutAntigravityPanelInstallCli,
+    FlyoutInstallAntigravityCli,
+    FlyoutAntigravityCliStaleHint,
+    FlyoutAntigravityInstallCliStaleHint,
+    FlyoutAntigravityUseCliLink,
+    FlyoutAntigravityInstallCliLink,
     // Additional meters
     EditorAdditionalMeters,
     EditorShowModelLimits,
@@ -1193,7 +1197,15 @@ static const PCWSTR kStringsEn[] = {
     /* CopilotDeviceInstructions */ L"Enter this code at github.com/login/device in your browser. This window closes when sign-in completes.",
     /* EditorShowOtherModelsUsage */ L"Show other models usage",
     /* EditorOtherModelsUsageHelp */ L"Show usage and reset times for the shared Claude/GPT pool in the flyout and tooltip. Tile arcs and notifications keep their own settings.",
-    /* AntigravityAutomaticSignInHelp */ L"Automatically uses the running Antigravity session until you sign in here. A sign-in here is stored separately and never changes the app's credentials.",
+    /* FlyoutAntigravityOpenApp */ L"Open Antigravity to see this account's quota.",
+    /* FlyoutAntigravityPanelUseCli */ L"Open Antigravity, or {0} to read the quota while the app is closed. The CLI starts with your Antigravity configuration, including plugins and MCP servers.",
+    /* FlyoutUseAntigravityCli */ L"Use the Antigravity CLI",
+    /* FlyoutAntigravityPanelInstallCli */ L"Open Antigravity, or {0} so the mod can read the quota while the app is closed.",
+    /* FlyoutInstallAntigravityCli */ L"Install the Antigravity CLI",
+    /* FlyoutAntigravityCliStaleHint */ L"The mod can read the quota with the Antigravity CLI while the app is closed.",
+    /* FlyoutAntigravityInstallCliStaleHint */ L"Install the Antigravity CLI so the mod can read the quota while the app is closed.",
+    /* FlyoutAntigravityUseCliLink */ L"use the Antigravity CLI",
+    /* FlyoutAntigravityInstallCliLink */ L"install the Antigravity CLI",
     // Additional meters
     /* EditorAdditionalMeters */ L"Additional meters",
     /* EditorShowModelLimits */ L"Show model and surface limits",
@@ -1669,7 +1681,15 @@ static const PCWSTR kStringsEs[] = {
     /* CopilotDeviceInstructions */ L"Introduce este código en github.com/login/device en el navegador. Esta ventana se cierra automáticamente al completar el inicio de sesión.",
     /* EditorShowOtherModelsUsage */ L"Mostrar uso de otros modelos",
     /* EditorOtherModelsUsageHelp */ L"Muestra el uso y los reinicios del grupo compartido de Claude/GPT en el flyout y la ayuda. Los medidores del mosaico y las notificaciones conservan sus propios ajustes.",
-    /* AntigravityAutomaticSignInHelp */ L"Usa automáticamente la sesión de Antigravity en ejecución hasta que inicies sesión aquí. Esta sesión se guarda por separado y nunca cambia las credenciales de la aplicación.",
+    /* FlyoutAntigravityOpenApp */ L"Abre Antigravity para ver la cuota de esta cuenta.",
+    /* FlyoutAntigravityPanelUseCli */ L"Abre Antigravity o {0} para leer la cuota mientras la app está cerrada. La CLI se inicia con tu configuración de Antigravity, incluidos los plugins y los servidores MCP.",
+    /* FlyoutUseAntigravityCli */ L"Usar la CLI de Antigravity",
+    /* FlyoutAntigravityPanelInstallCli */ L"Abre Antigravity o {0} para que el mod pueda leer la cuota mientras la app está cerrada.",
+    /* FlyoutInstallAntigravityCli */ L"Instalar la CLI de Antigravity",
+    /* FlyoutAntigravityCliStaleHint */ L"El mod puede leer la cuota con la CLI de Antigravity mientras la app está cerrada.",
+    /* FlyoutAntigravityInstallCliStaleHint */ L"Instala la CLI de Antigravity para que el mod pueda leer la cuota mientras la app está cerrada.",
+    /* FlyoutAntigravityUseCliLink */ L"usa la CLI de Antigravity",
+    /* FlyoutAntigravityInstallCliLink */ L"instala la CLI de Antigravity",
     // Additional meters
     /* EditorAdditionalMeters */ L"Medidores adicionales",
     /* EditorShowModelLimits */ L"Mostrar límites de modelos y superficies",
@@ -2145,7 +2165,15 @@ static const PCWSTR kStringsZhHans[] = {
     /* CopilotDeviceInstructions */ L"请在浏览器中打开 github.com/login/device 并输入此代码。登录完成后此窗口会自动关闭。",
     /* EditorShowOtherModelsUsage */ L"显示其他模型的用量",
     /* EditorOtherModelsUsageHelp */ L"在浮出面板和工具提示中显示 Claude/GPT 共享配额的用量和重置时间。磁贴圆弧和通知仍由各自的设置控制。",
-    /* AntigravityAutomaticSignInHelp */ L"在此登录前，自动使用正在运行的 Antigravity 会话。在此登录的凭据单独保存，不会更改应用的凭据。",
+    /* FlyoutAntigravityOpenApp */ L"打开 Antigravity 以查看此帐户的配额。",
+    /* FlyoutAntigravityPanelUseCli */ L"打开 Antigravity，或{0}，以便在应用关闭时读取配额。CLI 会使用你的 Antigravity 配置启动，包括插件和 MCP 服务器。",
+    /* FlyoutUseAntigravityCli */ L"使用 Antigravity CLI",
+    /* FlyoutAntigravityPanelInstallCli */ L"打开 Antigravity，或{0}，以便本模组在应用关闭时读取配额。",
+    /* FlyoutInstallAntigravityCli */ L"安装 Antigravity CLI",
+    /* FlyoutAntigravityCliStaleHint */ L"应用关闭时，本模组可以通过 Antigravity CLI 读取配额。",
+    /* FlyoutAntigravityInstallCliStaleHint */ L"安装 Antigravity CLI，以便本模组在应用关闭时读取配额。",
+    /* FlyoutAntigravityUseCliLink */ L"使用 Antigravity CLI",
+    /* FlyoutAntigravityInstallCliLink */ L"安装 Antigravity CLI",
     // Additional meters
     /* EditorAdditionalMeters */ L"附加用量条",
     /* EditorShowModelLimits */ L"显示模型和使用场景限制",
@@ -2331,6 +2359,9 @@ struct AccountConfig {
     // Antigravity only: when no Antigravity server can be asked, reads the quota by starting the
     // Antigravity CLI hidden with `agy usage --json` (ReadAgyUsage). Off by default.
     bool allowCliUsage = false;
+    // Antigravity only: "Not now" on the flyout's CLI offer. The offer then shrinks to a link in the
+    // error bar; it never hides the option.
+    bool cliUsageAsked = false;
     // Per-account visibility of additional data; does not change alerts or identity.
     bool showOpenAiExtraLimits = false;
     bool showFableWeekly = true;
@@ -2515,13 +2546,9 @@ struct AccountData {
     bool antigravityLocalRoute = false;
     // Antigravity only: the reading came from `agy usage` (ReadAgyUsage).
     bool antigravityCliRoute = false;
-    // Antigravity sign-in only: whether any Claude/GPT model is enabled for the account (from
-    // fetchAvailableModels, refreshed with the plan); -1 unknown. The quota summary also lists that
-    // pool for accounts that can't use it (full, without a reset); 0 hides it, as Antigravity does.
-    int antigravityThirdPartyModels = -1;
-    // Antigravity sign-in: where the last Gemini reading came from (1 the model list, as on paid
-    // plans; 0 the quota summary); -1 unknown.
-    int antigravityGeminiFromModels = -1;
+    // Antigravity only, after a failed read: whether the Antigravity CLI is installed, so the
+    // flyout can offer it. Not persisted.
+    bool antigravityCliInstalled = false;
     std::vector<AdditionalMeter> additionalMeters;
     std::wstring plan;
     std::wstring extraLines;
@@ -2719,6 +2746,11 @@ struct AccountViewModel {
     bool hidden = false;
     bool needsLogin = false;
     bool canSignIn = true;
+    // Antigravity the app can't answer for: 1 offers to turn the CLI on, 2 links to its install page.
+    int cliAction = 0;
+    // With a stale reading: buttons under the error until "Not now", then a link in the error bar.
+    bool cliPrompt = false;
+    bool cliBarLink = false;
     bool loading = false;
     bool warn = false;
     bool stale = false;
@@ -2755,6 +2787,10 @@ struct FlyoutUi {
     winrt::event_token openedToken{};
     winrt::event_token closedToken{};
     std::vector<ButtonClickHandler> buttonClicks;
+    // Inline links (Antigravity's CLI offer), revoked with the buttons.
+    std::vector<std::pair<winrt::Windows::UI::Xaml::Documents::Hyperlink, winrt::event_token>> linkClicks;
+    // The error bar ends with a link: its text is rebuilt with the flyout, never set in place.
+    bool errorHasLink = false;
     TextBlock plan{nullptr};
     Border planPill{nullptr};
     TextBlock credits{nullptr};
@@ -4522,6 +4558,14 @@ static void OpenDashboardForIdentity(uint64_t identityHash) {
     }
 }
 
+// A reading is current for two polls: one minute each from the Antigravity app, the configured
+// interval otherwise. The CLI runs at most every 5 minutes, so its reading lasts at least 12.
+static ULONGLONG StaleAfterMs(bool antigravity, const AccountData& d, int pollMinutes) {
+    ULONGLONG ms = (antigravity && d.antigravityLocalRoute ? 1ULL : (ULONGLONG)pollMinutes) * 2 * 60000;
+    if (antigravity && d.antigravityCliRoute) ms = std::max(ms, 12ULL * 60000);
+    return ms;
+}
+
 // Right-click menu: flip an account's show/hide state, keep at least one visible, persist the
 // visibility to mod storage, then wake the fetch thread and refresh all taskbars. Runs on a
 // taskbar UI thread (menu click); `sender` is the clicked ToggleMenuFlyoutItem (already flipped).
@@ -4568,10 +4612,8 @@ static void ToggleAccountVisibility(uint64_t identityHash,
                     // Showing: keep the existing (possibly stale) data and only re-query if it has
                     // already gone stale, matching the UI's grey-out threshold. This stops repeated
                     // hide/show from triggering fetches and hitting provider rate limits.
-                    ULONGLONG staleIntervalMin =
-                        settingsSnapshot.accounts[accountIndex].provider == L"antigravity"
-                            ? 1
-                            : (ULONGLONG)settingsSnapshot.pollMinutes;
+                    const bool antigravity =
+                        settingsSnapshot.accounts[accountIndex].provider == L"antigravity";
                     ULONGLONG now = NowUnixMs();
                     std::lock_guard<std::mutex> lk2(g_dataMutex);
                     if (accountIndex >= (int)g_data.size()) {
@@ -4579,7 +4621,8 @@ static void ToggleAccountVisibility(uint64_t identityHash,
                     } else {
                         const AccountData& d = g_data[accountIndex];
                         refreshNow = d.stale || d.lastSuccessMs == 0 ||
-                                     now - d.lastSuccessMs > staleIntervalMin * 2 * 60000;
+                                     now - d.lastSuccessMs >
+                                         StaleAfterMs(antigravity, d, settingsSnapshot.pollMinutes);
                     }
                 }
             }
@@ -4604,6 +4647,39 @@ static void ToggleAccountVisibility(uint64_t identityHash,
     configLock.unlock();
     NotifySettingsWindowChanged();
     if (refreshNow) RefreshQuotaByIdentity(identityHash);
+    else PostUiUpdate();
+}
+
+static constexpr PCWSTR kAntigravityCliInstallUrl = L"https://antigravity.google/docs/getting-started?tab=cli#setup";
+
+// Flyout of an Antigravity account the app can't answer for. Either answer is saved; `useCli` turns
+// on allowCliUsage (the editor's "Use the Antigravity CLI" checkbox) and reads the quota now, "Not
+// now" only shrinks the offer. Runs on a taskbar UI thread.
+static void SaveAntigravityCliChoice(uint64_t identityHash, bool useCli) {
+    if (g_unloading) return;
+    std::unique_lock<std::mutex> configLock(g_configEditMutex);
+    Settings settingsSnapshot;
+    {
+        std::lock_guard<std::mutex> lk(g_settingsMutex);
+        auto it = std::find_if(g_settings.accounts.begin(), g_settings.accounts.end(),
+            [&](const AccountConfig& account) {
+                return AccountIdentityHash(account) == identityHash;
+            });
+        if (it == g_settings.accounts.end() || it->provider != L"antigravity") return;
+        settingsSnapshot = g_settings;
+        auto& account = settingsSnapshot.accounts[it - g_settings.accounts.begin()];
+        account.cliUsageAsked = true;
+        if (useCli) account.allowCliUsage = true;
+    }
+    if (!SaveOwnedSettings(settingsSnapshot)) {
+        configLock.unlock();
+        Wh_Log(L"Could not save the Antigravity CLI choice");
+        return;
+    }
+    PublishSettings(settingsSnapshot);
+    configLock.unlock();
+    NotifySettingsWindowChanged();
+    if (useCli) RefreshQuotaByIdentity(identityHash);
     else PostUiUpdate();
 }
 
@@ -5133,24 +5209,8 @@ static HttpResult HttpRequest(PCWSTR method, PCWSTR host, PCWSTR path, PCWSTR us
 
 // Public OAuth clients used by the official CLIs; the mod runs the same flows so a sign-in here is
 // independent of (and never touches) OpenCode/Claude Code/Codex credential files.
-// Public native client used by the Antigravity integration; no OpenCode files are read.
-// Parameters: github.com/NoeFabris/opencode-antigravity-auth, src/constants.ts and oauth.ts.
-static constexpr PCWSTR kAntigravityClientId = L"1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com";
-static constexpr PCWSTR kAntigravityClientSecret = L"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";
-static constexpr PCWSTR kAntigravityRedirect = L"http://localhost:51121/oauth-callback";
-static constexpr PCWSTR kAntigravityScope =
-    L"https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.email "
-    L"https://www.googleapis.com/auth/userinfo.profile";
-// Versioned hub User-Agent matching current Antigravity builds; older or unversioned agents cause
-// retrieveUserQuotaSummary to omit the Gemini group on paid plans.
-static constexpr PCWSTR kAntigravityUserAgent = L"antigravity/hub/4.3.0 (os_type=windows; arch=amd64)";
 static void WipeBuffer(std::string& buffer);
 static void WipeBuffer(std::wstring& buffer);
-
-struct AntigravityTokenWiper {
-    StoredToken& token;
-    ~AntigravityTokenWiper() { WipeBuffer(token.accessToken); WipeBuffer(token.refreshToken); }
-};
 
 
 static constexpr PCWSTR kAnthropicClientId = L"9d1c250a-e61b-44d9-88ed-5944d1962f5e";
@@ -5330,33 +5390,6 @@ static TokenEndpointResult PostTokenEndpoint(bool anthropic, const std::wstring&
                : TokenEndpointResult::TransientFailure;
 }
 
-// Only exchanges or renews the mod's own credentials; never receives a borrowed refresh token.
-static TokenEndpointResult PostAntigravityTokenEndpoint(const std::string& formBody,
-                                                       StoredToken* token, std::wstring* error,
-                                                       int* retryAfterSec = nullptr) {
-    if (retryAfterSec) *retryAfterSec = 0;
-    HttpResult result = HttpRequest(L"POST", L"oauth2.googleapis.com", L"/token", kOAuthUserAgent,
-        L"Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n", formBody,
-        true);
-    OAuthSecretWiper bodyWiper{result.body};
-    if (!result.ok) {
-        *error = Tr(Str::StatusNetworkError);
-        WipeBuffer(result.body);
-        return TokenEndpointResult::TransientFailure;
-    }
-    if (result.status < 200 || result.status >= 300) {
-        if (retryAfterSec) *retryAfterSec = result.retryAfterSec;
-        // The remote body is not included: it could repeat data from the OAuth exchange.
-        *error = TrFormat(Str::StatusHttp, {std::to_wstring(result.status)});
-        WipeBuffer(result.body);
-        return result.status >= 400 && result.status < 500 && result.status != 408 && result.status != 429
-            ? TokenEndpointResult::Rejected : TokenEndpointResult::TransientFailure;
-    }
-    bool parsed = ParseTokenResponse(result.body, false, token, error);
-    WipeBuffer(result.body);
-    return parsed ? TokenEndpointResult::Success : TokenEndpointResult::TransientFailure;
-}
-
 // Tokens of the mod's own Google sign-ins that were signed out or deleted, waiting for the fetch
 // thread to revoke them at Google. Borrowed sign-ins are never queued.
 static std::mutex g_googleRevocationMutex;
@@ -5411,37 +5444,6 @@ static void RevokePendingGoogleTokens() {
     }
 }
 
-// The project is obtained for the same session; a project of another user is never made up. The
-// same answer names the plan (the paid tier, else the current one). Returns false if it failed.
-// The platform must be one of Google's ClientMetadata.Platform values: plain "WINDOWS" is refused
-// with HTTP 400, and without the project the quota summary is refused or incomplete.
-static bool LoadAntigravityCodeAssist(StoredToken* token, std::wstring* plan) {
-    if (g_unloading) return false;
-    std::wstring headers = L"Authorization: Bearer " + token->accessToken +
-        L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
-    OAuthSecretWiper headerWiper{headers};
-    HttpResult result = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com", L"/v1internal:loadCodeAssist",
-        kAntigravityUserAgent, headers,
-        R"({"metadata":{"ideType":"ANTIGRAVITY","platform":"WINDOWS_AMD64","pluginType":"GEMINI"}})",
-        true);
-    WipeBuffer(headers);
-    if (!result.ok || result.status < 200 || result.status >= 300) return false;
-    try {
-        auto root = JsonObject::Parse(Utf8ToWide(result.body));
-        if (token->accountId.empty()) {
-            token->accountId = GetStr(root, L"cloudaicompanionProject");
-            if (token->accountId.empty()) token->accountId = GetStr(GetObj(root, L"cloudaicompanionProject"), L"id");
-        }
-        if (plan) {
-            *plan = GetStr(GetObj(root, L"paidTier"), L"name");
-            if (plan->empty()) *plan = GetStr(GetObj(root, L"currentTier"), L"name");
-        }
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
 // grant_type=refresh_token. Anthropic sends JSON; OpenAI sends JSON too (its auth-code
 // exchange is the form-encoded one). Rotated refresh tokens come back in the response.
 static TokenEndpointResult RefreshToken(const std::wstring& provider, StoredToken* tok,
@@ -5450,15 +5452,6 @@ static TokenEndpointResult RefreshToken(const std::wstring& provider, StoredToke
     if (tok->refreshToken.empty()) {
         *err = Tr(Str::StatusNoRefreshToken);
         return TokenEndpointResult::Rejected;
-    }
-    if (provider == L"antigravity") {
-        std::string formBody = "grant_type=refresh_token&refresh_token=" + UrlEncode(WideToUtf8(tok->refreshToken)) +
-            "&client_id=" + UrlEncode(WideToUtf8(kAntigravityClientId)) +
-            "&client_secret=" + UrlEncode(WideToUtf8(kAntigravityClientSecret));
-        OAuthSecretWiper formWiper{formBody};
-        auto result = PostAntigravityTokenEndpoint(formBody, tok, err, retryAfterSec);
-        WipeBuffer(formBody);
-        return result;
     }
     bool anthropic = provider == L"anthropic";
     std::string body;
@@ -6053,75 +6046,6 @@ static void DoCopilotLogin(const LoginRequest& req) {
     }
 }
 
-// Google uses a different callback than Codex; the socket lives behind the same unload barrier.
-static void DoAntigravityLogin(const LoginRequest& req) {
-    std::string verifier = RandomBase64Url(32);
-    OAuthSecretWiper verifierWiper{verifier};
-    std::string challenge = Sha256Base64Url(verifier);
-    std::string state = RandomBase64Url(32);
-    if (verifier.empty() || challenge.empty() || state.empty() || g_unloading) return;
-    SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (listener == INVALID_SOCKET) return;
-    BOOL exclusive = TRUE;
-    sockaddr_in address{};
-    address.sin_family = AF_INET;
-    address.sin_port = htons(51121);
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (setsockopt(listener, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<char*>(&exclusive), sizeof(exclusive)) != 0 ||
-        bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0 || listen(listener, 1) != 0) {
-        closesocket(listener);
-        Wh_Log(L"Sign-in [%s]: callback port unavailable", req.label.c_str());
-        return;
-    }
-    g_loginSocket.store(listener);
-    struct SocketCloser {
-        ~SocketCloser() {
-            SOCKET owned = g_loginSocket.exchange(INVALID_SOCKET);
-            if (owned != INVALID_SOCKET) closesocket(owned);
-        }
-    } socketCloser;
-    std::string url = "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=" +
-        UrlEncode(WideToUtf8(kAntigravityClientId)) + "&redirect_uri=" + UrlEncode(WideToUtf8(kAntigravityRedirect)) +
-        "&scope=" + UrlEncode(WideToUtf8(kAntigravityScope)) + "&code_challenge=" + challenge +
-        "&code_challenge_method=S256&access_type=offline&prompt=consent&state=" + state;
-    if (!g_unloading) OpenUrl(Utf8ToWide(url).c_str());
-    OAuthSecretWiper urlWiper{url};
-    std::wstring callbackError;
-    std::string code = WaitForLoopbackCode(listener, state, 180000, &callbackError, "/oauth-callback");
-    OAuthSecretWiper codeWiper{code};
-    SOCKET socketToClose = g_loginSocket.exchange(INVALID_SOCKET);
-    if (socketToClose != INVALID_SOCKET) closesocket(socketToClose);
-    if (g_unloading || code.empty()) {
-        WipeBuffer(verifier);
-        WipeBuffer(code);
-        return;
-    }
-    std::string formBody = "grant_type=authorization_code&code=" + UrlEncode(code) +
-        "&redirect_uri=" + UrlEncode(WideToUtf8(kAntigravityRedirect)) +
-        "&client_id=" + UrlEncode(WideToUtf8(kAntigravityClientId)) +
-        "&client_secret=" + UrlEncode(WideToUtf8(kAntigravityClientSecret)) + "&code_verifier=" + UrlEncode(verifier);
-    OAuthSecretWiper formWiper{formBody};
-    StoredToken token;
-    AntigravityTokenWiper tokenWiper{token};
-    std::wstring error;
-    auto result = PostAntigravityTokenEndpoint(formBody, &token, &error);
-    WipeBuffer(formBody);
-    WipeBuffer(verifier);
-    WipeBuffer(code);
-    if (result == TokenEndpointResult::Success && !token.refreshToken.empty() && !g_unloading) {
-        LoadAntigravityCodeAssist(&token, nullptr);
-        if (g_unloading) return;
-        uint64_t savedIdentity = 0;
-        auto saved = SaveStoredTokenIfCurrent(req.idHash, req.authEpoch, token, &savedIdentity);
-        if (saved == TokenSaveResult::Saved) RefreshQuotaByIdentity(savedIdentity);
-        else Wh_Log(L"Sign-in [%s]: token save cancelled or failed", req.label.c_str());
-    } else if (!g_unloading) {
-        Wh_Log(L"Sign-in [%s]: token exchange failed", req.label.c_str());
-    }
-    WipeBuffer(token.accessToken);
-    WipeBuffer(token.refreshToken);
-}
-
 static DWORD WINAPI LoginThreadProc(LPVOID param) {
     std::unique_ptr<LoginRequest> req(reinterpret_cast<LoginRequest*>(param));
     using SetThreadDpiAwarenessContext_t = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
@@ -6140,7 +6064,6 @@ static DWORD WINAPI LoginThreadProc(LPVOID param) {
             if (req->provider == L"anthropic") DoAnthropicLogin(*req);
             else if (req->provider == L"openai") DoOpenAiLogin(*req);
             else if (req->provider == L"copilot") DoCopilotLogin(*req);
-            else if (req->provider == L"antigravity") DoAntigravityLogin(*req);
         }
     } catch (...) {
         Wh_Log(L"Sign-in: exception");
@@ -6167,7 +6090,7 @@ static void StartLoginByIdentity(uint64_t identityHash) {
                 return AccountIdentityHash(candidate) == identityHash;
             });
         if (it == g_settings.accounts.end() ||
-            (it->provider != L"anthropic" && it->provider != L"openai" && it->provider != L"antigravity" &&
+            (it->provider != L"anthropic" && it->provider != L"openai" &&
              (it->provider != L"copilot" || !it->copilotLogin.empty()))) return;
         account = *it;
     }
@@ -7787,36 +7710,24 @@ static bool IsAntigravityExcludedModel(const std::wstring& lowerIdentity) {
     return false;
 }
 
-static bool HasEnabledAntigravityThirdPartyModels(const std::string& body, int* available) {
-    try {
-        auto root = JsonObject::Parse(Utf8ToWide(body));
-        auto list = GetObj(root, L"models");
-        if (!list) return false;
-        int found = 0;
-        uint32_t count = 0;
-        for (const auto& entry : list) {
-            if (++count > 256) break;
-            if (entry.Value().ValueType() != JsonValueType::Object) continue;
-            auto model = entry.Value().GetObject();
-            std::wstring provider = GetStr(model, L"modelProvider");
-            if (provider.empty()) provider = GetStr(model, L"model_provider");
-            if (!provider.empty() && provider != L"MODEL_PROVIDER_GOOGLE" &&
-                !GetBool(model, L"disabled")) {
-                found = 1;
-                break;
-            }
-        }
-        if (available) *available = found;
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
 static bool HasAntigravityQuota(const AccountData& d) {
     return d.win5h.pct >= 0 || d.winWeek.pct >= 0 ||
            d.antigravityThirdParty5h.pct >= 0 || d.antigravityThirdPartyWeek.pct >= 0 ||
            !d.antigravityOtherQuotas.empty();
+}
+
+// An additional quota that matches a pool the flyout already shows (same usage and reset) is that
+// pool listed again under another name: the app reports a quota per model in its picker, and
+// entries such as "Orchestrator (Neon)" draw from the Gemini pool. Such rows are not shown.
+static bool IsAntigravityPoolDuplicate(const AccountData& d, const WindowUsage& usage) {
+    for (const WindowUsage* pool : {&d.win5h, &d.winWeek, &d.antigravityThirdParty5h,
+                                    &d.antigravityThirdPartyWeek}) {
+        if (pool->pct < 0 || pool->resetUnixMs == 0 || usage.resetUnixMs == 0) continue;
+        ULONGLONG apart = pool->resetUnixMs > usage.resetUnixMs ? pool->resetUnixMs - usage.resetUnixMs
+                                                                : usage.resetUnixMs - pool->resetUnixMs;
+        if (apart <= 60000 && std::fabs(pool->pct - usage.pct) < 0.5) return true;
+    }
+    return false;
 }
 
 // Unknown quotas are kept as rows, with a limit for abnormal responses.
@@ -7951,8 +7862,10 @@ static bool ParseAntigravityQuotaSummary(const std::string& body, AccountData* d
     }
 }
 
-// Both fetchAvailableModels and the older server publish session and weekly quotas.
+// Both fetchAvailableModels and the older server publish session and weekly quotas. `identity` (lower
+// case, label plus model id) classifies the model; an unclassified quota is shown as `rowName`.
 static bool ParseAntigravityModelQuota(const JsonObject& config, const std::wstring& identity,
+                                      const std::wstring& rowName,
                                       const std::wstring& provider, AccountData* d,
                                       const std::array<bool, 4>& present) {
     bool gemini = provider == L"MODEL_PROVIDER_GOOGLE" || identity.find(L"gemini") != std::wstring::npos;
@@ -7990,7 +7903,7 @@ static bool ParseAntigravityModelQuota(const JsonObject& config, const std::wstr
                 *targets[index] = usage;
             }
         } else {
-            AddAntigravityOtherQuota(d, identity + (weekly ? L" / " + std::wstring(Tr(Str::CommonWeekly)) : L""), usage);
+            AddAntigravityOtherQuota(d, rowName + (weekly ? L" / " + std::wstring(Tr(Str::CommonWeekly)) : L""), usage);
         }
         parsed = true;
     }
@@ -8022,25 +7935,19 @@ static bool ParseAntigravityModelList(const JsonObject& root, AccountData* d, bo
         std::wstring displayName = GetStr(config, L"displayName");
         if (displayName.empty()) displayName = GetStr(config, L"display_name");
         std::wstring identity = displayName.empty() ? key : key + L" " + displayName;
+        const std::wstring rowName = displayName.empty() ? key : displayName;
         std::transform(identity.begin(), identity.end(), identity.begin(), towlower);
         if (IsAntigravityExcludedModel(identity)) continue;
         if (geminiOnly) {
             const bool isGoogle = provider == L"MODEL_PROVIDER_GOOGLE" ||
                                   (provider.empty() && identity.find(L"gemini") != std::wstring::npos);
             if (!isGoogle) continue;
-            parsed = ParseAntigravityModelQuota(config, identity, L"MODEL_PROVIDER_GOOGLE", d, present) || parsed;
+            parsed = ParseAntigravityModelQuota(config, identity, rowName, L"MODEL_PROVIDER_GOOGLE", d, present) || parsed;
         } else {
-            parsed = ParseAntigravityModelQuota(config, identity, provider, d, present) || parsed;
+            parsed = ParseAntigravityModelQuota(config, identity, rowName, provider, d, present) || parsed;
         }
     }
     return parsed;
-}
-
-static bool ParseAntigravityAvailableModels(const std::string& body, AccountData* d) {
-    try {
-        auto root = JsonObject::Parse(Utf8ToWide(body));
-        return ParseAntigravityModelList(root, d, false);
-    } catch (...) { return false; }
 }
 
 // A paid plan's quota summary has no Gemini group: its Gemini quota is reported per model.
@@ -8103,11 +8010,14 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
                     auto config = configs.GetAt(i).GetObject();
                     if (GetBool(config, L"disabled")) continue;
                     std::wstring modelId;
-                    std::wstring identity = GetStr(config, L"label");
+                    const std::wstring label = GetStr(config, L"label");
+                    std::wstring identity = label;
                     if (auto modelOrAlias = GetObj(config, L"modelOrAlias")) {
                         modelId = GetStr(modelOrAlias, L"model");
                         if (!modelId.empty()) identity += L" " + modelId;
                     }
+                    // The row shows the app's own label; the model id is internal.
+                    const std::wstring rowName = label.empty() ? modelId : label;
                     if (!modelId.empty() &&
                         std::find(imageModels.begin(), imageModels.end(), modelId) != imageModels.end()) {
                         continue;
@@ -8118,7 +8028,7 @@ static bool ParseAntigravityUserStatus(const std::string& body, AccountData* d,
                         continue;
                     }
 
-                    ParseAntigravityModelQuota(config, identity, GetStr(config, L"modelProvider"), d, present);
+                    ParseAntigravityModelQuota(config, identity, rowName, GetStr(config, L"modelProvider"), d, present);
                 }
             }
         }
@@ -8264,11 +8174,12 @@ static std::map<uint64_t, AgyUsageState> g_agyUsageStates;
 // Reads Antigravity quota with the user's Antigravity CLI (`agy usage --json`, documented since
 // CLI 1.5.22; no conversation and nothing sent to a model). Only for accounts that allow it. The
 // CLI uses its own sign-in: the mod never reads or stores its credentials. Runs at most every
-// 5 minutes (30 after three failures in a row); in between, the last reading is reused.
-static bool ReadAgyUsage(uint64_t identity, AccountData* d) {
+// 5 minutes (30 after three failures in a row); in between, the last reading is reused. A manual
+// refresh waits only 30 s, so signing in to the CLI and pressing Refresh works at once.
+static bool ReadAgyUsage(uint64_t identity, AccountData* d, bool manual) {
     AgyUsageState& state = g_agyUsageStates[identity];
     ULONGLONG now = GetTickCount64();
-    ULONGLONG wait = (state.failures >= 3 ? 30ULL : 5ULL) * 60 * 1000;
+    ULONGLONG wait = manual ? 30ULL * 1000 : (state.failures >= 3 ? 30ULL : 5ULL) * 60 * 1000;
     if (state.lastAttemptMs && now - state.lastAttemptMs < wait) {
         if (!state.haveData) return false;
         *d = state.data;
@@ -8311,9 +8222,8 @@ static bool ReadAgyUsage(uint64_t identity, AccountData* d) {
     return true;
 }
 
-static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool cliUsage,
-                                         bool* fromCli) {
-    *fromCli = false;
+// The running app's local server. A failure leaves the last reading, marked stale, with the error.
+static void FetchAntigravityAppAccount(AccountData* d) {
     d->error.clear();
     d->retryDeadlineMs = 0;
     d->needsLogin = false;
@@ -8344,17 +8254,6 @@ static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool
         bool foundServer = false;
         if (!DiscoverAntigravityServer(&info, &foundServer)) {
             if (g_unloading) return;
-            if (cliUsage) {
-                if (ReadAgyUsage(identity, d)) {
-                    *fromCli = true;
-                    return;
-                }
-                if (g_unloading) return;
-                d->stale = true;
-                d->error = Tr(FindAgyCli().empty() ? Str::AntigravityAntigravityNotRunning :
-                                                     Str::StatusAntigravityCliUsageFailed);
-                return;
-            }
             d->stale = true;
             d->error = foundServer ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
                                      Tr(Str::AntigravityAntigravityNotRunning);
@@ -9115,364 +9014,71 @@ static void FetchCopilotAccount(const AccountConfig& account, AccountData* data,
     *data = std::move(fresh);
 }
 
-// The local session is the automatic fallback only when there is no own sign-in. After an own
-// 401/403 it never silently switches to the IDE's identity.
-static void FetchAntigravityAccount(const AccountConfig& account, AccountData* data,
-                                    int* retryAfterSec, int fallbackRetrySec,
-                                    int* usageHttpStatus) {
-    data->antigravityLocalRoute = false;
-    const uint64_t identity = AccountIdentityHash(account);
-    const ULONGLONG authEpoch = CurrentAuthEpoch(identity);
-    StoredToken token;
-    AntigravityTokenWiper tokenWiper{token};
-    if (!LoadStoredToken(identity, &token)) {
-        bool ownCredentialsPresent = HasStoredTokenValue(identity);
-        if (g_unloading) return;
-        if (ownCredentialsPresent) {
-            // An unreadable own store does not allow switching to the IDE's identity either.
-            data->stale = true;
-            data->needsLogin = true;
-            data->error = Tr(Str::StatusSessionExpiredClickToSignIn);
-            return;
-        }
-        bool fromCli = false;
-        FetchAntigravityLocalAccount(data, identity, account.allowCliUsage, &fromCli);
-        // A CLI reading is refreshed on the poll interval, not every minute like a local server.
-        data->antigravityLocalRoute = !fromCli;
-        data->antigravityCliRoute = fromCli;
-        if (!g_unloading && data->stale && !data->error.empty()) data->needsLogin = true;
+// The app first; when it can't answer (closed, or its server fails), the Antigravity CLI if the
+// account allows it. `manual` (Refresh) lets the CLI run again sooner after a failure.
+static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool cliUsage,
+                                         bool manual, bool* fromCli) {
+    *fromCli = false;
+    FetchAntigravityAppAccount(d);
+    if (g_unloading || d->error.empty() || !cliUsage) return;
+    if (ReadAgyUsage(identity, d, manual)) {
+        *fromCli = true;
         return;
     }
-    auto refresh = [&]() {
-        if (g_unloading) return false;
-        std::wstring error;
-        int retry = 0;
-        auto result = RefreshToken(L"antigravity", &token, &error, &retry);
-        if (result != TokenEndpointResult::Success) {
-            data->stale = true;
-            data->needsLogin = result == TokenEndpointResult::Rejected;
-            data->error = Tr(data->needsLogin ? Str::StatusSessionExpiredClickToSignIn : Str::StatusTokenRefreshFailed);
-            if (retry > 0) *retryAfterSec = retry;
-            return false;
-        }
-        uint64_t savedIdentity = 0;
-        auto saved = SaveStoredTokenIfCurrent(identity, authEpoch, token, &savedIdentity);
-        if (saved != TokenSaveResult::Saved) {
-            data->stale = true;
-            data->needsLogin = saved == TokenSaveResult::Stale;
-            data->error = Tr(data->needsLogin ? Str::StatusNotSignedInClickToSignIn : Str::StatusCouldNotSaveRefreshedToken);
-            return false;
-        }
-        if (savedIdentity != identity) RefreshQuotaByIdentity(savedIdentity);
-        return true;
-    };
-    bool refreshed = false;
-    if (token.accessToken.empty() || (token.expiresMs && token.expiresMs < NowUnixMs() + 60000)) {
-        if (!refresh()) return;
-        refreshed = true;
-    }
-    bool missingProject = token.accountId.empty();
-    // The model list is read on the plan's cadence, not on every poll.
-    bool checkThirdPartyModels = false;
-    constexpr ULONGLONG kPlanRefreshMs = 6ULL * 60 * 60 * 1000;
-    constexpr ULONGLONG kPlanRetryMs = 15ULL * 60 * 1000;
-    std::wstring cloudPlan = data->plan;
-    ULONGLONG planFetchedMs = data->planFetchedMs;
+    if (!g_unloading && !FindAgyCli().empty()) d->error = Tr(Str::StatusAntigravityCliUsageFailed);
+}
+
+// Fetch thread, before pending revocations are sent: deletes the sign-in an earlier version saved
+// for any Antigravity account, hidden ones included (they are never polled), and queues it for
+// revocation at Google.
+static void DeleteSavedAntigravitySignIns() {
+    std::vector<uint64_t> identities;
     {
-        ULONGLONG nowMs = NowUnixMs();
-        if (missingProject || !planFetchedMs || nowMs - planFetchedMs > kPlanRefreshMs) {
-            checkThirdPartyModels = true;
-            std::wstring plan;
-            if (LoadAntigravityCodeAssist(&token, &plan)) {
-                if (!plan.empty()) cloudPlan = std::move(plan);
-                planFetchedMs = nowMs;
-            } else {
-                // Counts as fetched so that the next try comes after kPlanRetryMs.
-                planFetchedMs = nowMs - (kPlanRefreshMs - kPlanRetryMs);
-            }
-            data->plan = cloudPlan;
-            data->planFetchedMs = planFetchedMs;
+        std::lock_guard<std::mutex> lk(g_settingsMutex);
+        for (const AccountConfig& account : g_settings.accounts) {
+            if (account.provider == L"antigravity") identities.push_back(AccountIdentityHash(account));
         }
     }
-    if (g_unloading) return;
-    if (missingProject && !token.accountId.empty()) {
-        uint64_t savedIdentity = 0;
-        if (SaveStoredTokenIfCurrent(identity, authEpoch, token, &savedIdentity) != TokenSaveResult::Saved) {
-            data->stale = true;
-            data->error = Tr(Str::StatusCouldNotSaveRefreshedToken);
-            return;
-        }
-        if (savedIdentity != identity) RefreshQuotaByIdentity(savedIdentity);
-    }
-    std::string body = "{}";
-    if (!token.accountId.empty()) {
-        try {
-            JsonObject request;
-            request.SetNamedValue(L"project", JsonValue::CreateStringValue(token.accountId));
-            body = WideToUtf8(std::wstring(request.Stringify()));
-        } catch (...) {
-            data->stale = true;
-            data->error = Tr(Str::StatusInternalError);
-            return;
-        }
-    }
-    int thirdPartyModels = data->antigravityThirdPartyModels;
-    std::string prefetchedModelsBody;
-    if (checkThirdPartyModels && !g_unloading) {
-        std::wstring headers = L"Authorization: Bearer " + token.accessToken +
-            L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
-        OAuthSecretWiper headerWiper{headers};
-        bool modelsRead = false;
-        const ULONGLONG nowMsForRetry = NowUnixMs();
-        HttpResult models = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com",
-                                        L"/v1internal:fetchAvailableModels", kAntigravityUserAgent,
-                                        headers, body, true);
-        WipeBuffer(headers);
-        int available = -1;
-        if (models.ok && models.status == 200 &&
-            HasEnabledAntigravityThirdPartyModels(models.body, &available)) {
-            thirdPartyModels = data->antigravityThirdPartyModels = available;
-            prefetchedModelsBody = std::move(models.body);
-            modelsRead = true;
-        }
-        // Without an answer the previous one is kept, and both lookups are tried again soon.
-        if (!modelsRead) {
-            planFetchedMs = data->planFetchedMs = nowMsForRetry - (kPlanRefreshMs - kPlanRetryMs);
-        }
+    bool deleted = false;
+    for (uint64_t identity : identities) {
         if (g_unloading) return;
+        if (!HasStoredTokenValue(identity)) continue;
+        std::string revocation = GoogleRevocationToken(identity);
+        if (ClearStoredTokenAndBumpAuthEpoch(identity)) {
+            QueueGoogleRevocation(std::move(revocation));
+            deleted = true;
+        } else {
+            WipeBuffer(revocation);
+            Wh_Log(L"Antigravity: could not delete a saved sign-in");
+        }
     }
-    auto applyThirdPartyFilter = [](AccountData& target, int thirdParty) {
-        if (thirdParty != 0) return;
-        target.antigravityThirdParty5h = {};
-        target.antigravityThirdPartyWeek = {};
-        auto& others = target.antigravityOtherQuotas;
-        others.erase(std::remove_if(others.begin(), others.end(), [](const auto& row) {
-            return row.first.find(L"(3p-") != std::wstring::npos;
-        }), others.end());
-    };
-    bool planReloaded = false;
-    auto updateThirdPartyFromModels = [&](const std::string& modelsBody, bool sourceChanged = false) {
-        int available = -1;
-        if (!HasEnabledAntigravityThirdPartyModels(modelsBody, &available)) return;
-        const bool tierChanged =
-            sourceChanged || (thirdPartyModels != -1 && available != thirdPartyModels);
-        thirdPartyModels = data->antigravityThirdPartyModels = available;
-        if (tierChanged && !checkThirdPartyModels && !planReloaded && !g_unloading) {
-            planReloaded = true;
-            std::wstring plan;
-            const ULONGLONG nowMs = NowUnixMs();
-            if (LoadAntigravityCodeAssist(&token, &plan)) {
-                if (!plan.empty()) cloudPlan = std::move(plan);
-                planFetchedMs = nowMs;
-            } else {
-                planFetchedMs = nowMs - (kPlanRefreshMs - kPlanRetryMs);
-            }
-            data->plan = cloudPlan;
-            data->planFetchedMs = planFetchedMs;
-        }
-    };
-    // Back from a paid plan the summary has Gemini again and the model list is no longer read every
-    // poll: the Claude/GPT pool and the plan are checked on this poll instead of at the next lookup.
-    auto refreshAfterGeminiSourceChange = [&](const std::wstring& requestHeaders) {
-        if (checkThirdPartyModels || planReloaded || g_unloading) return;
-        HttpResult models = HttpRequest(L"POST", L"cloudcode-pa.googleapis.com",
-                                        L"/v1internal:fetchAvailableModels", kAntigravityUserAgent,
-                                        requestHeaders, body, true);
-        if (models.ok && models.status == 200) updateThirdPartyFromModels(models.body, true);
-        // Not read: the next poll looks the plan and the model list up.
-        if (!planReloaded) planFetchedMs = 0;
-    };
-    HttpResult result;
-    bool subscriptionRefused = false;
-    for (int attempt = 0; attempt < 2 && !g_unloading; ++attempt) {
-        if (attempt > 0) prefetchedModelsBody.clear();
-        bool renew = false;
-        bool authFailed = false;
-        bool modelsLookupFailed = false;
-        bool quotaEmpty = false;
-        std::wstring headers = L"Authorization: Bearer " + token.accessToken +
-            L"\r\nContent-Type: application/json\r\nAccept: application/json\r\n";
-        OAuthSecretWiper headerWiper{headers};
-        for (PCWSTR operation : {L"/v1internal:retrieveUserQuotaSummary", L"/v1internal:fetchAvailableModels"}) {
-            const bool summary = wcscmp(operation, L"/v1internal:retrieveUserQuotaSummary") == 0;
-            bool havePartialSummary = false;
-            AccountData partialSummary;
-            auto publishFresh = [&](AccountData& fresh, bool fromSummary, bool geminiFromModelList) -> bool {
-                if (fromSummary) {
-                    const int geminiSource = geminiFromModelList ? 1 : 0;
-                    if (data->antigravityGeminiFromModels == 1 && geminiSource == 0) {
-                        refreshAfterGeminiSourceChange(headers);
-                    }
-                    fresh.antigravityGeminiFromModels = geminiSource;
-                } else {
-                    fresh.antigravityGeminiFromModels = data->antigravityGeminiFromModels;
-                }
-                applyThirdPartyFilter(fresh, thirdPartyModels);
-                if (!HasAntigravityQuota(fresh)) return false;
-                WipeBuffer(headers);
-                if (g_unloading) return true;
-                std::lock_guard<std::mutex> authLock(g_authEpochMutex);
-                if (AuthEpochLocked(identity) != authEpoch) {
-                    data->stale = true;
-                    data->needsLogin = true;
-                    data->error = Tr(Str::StatusNotSignedInClickToSignIn);
-                    return true;
-                }
-                fresh.lastSuccessMs = NowUnixMs();
-                fresh.stale = false;
-                fresh.plan = cloudPlan;
-                fresh.planFetchedMs = planFetchedMs;
-                fresh.antigravityThirdPartyModels = thirdPartyModels;
-                *data = std::move(fresh);
-                return true;
-            };
-            for (PCWSTR host : {L"daily-cloudcode-pa.googleapis.com", L"cloudcode-pa.googleapis.com"}) {
-                if (g_unloading) break;
-                result = HttpRequest(L"POST", host, operation, kAntigravityUserAgent, headers, body, true);
-                if (usageHttpStatus) *usageHttpStatus = result.status;
-                if (result.status == 403 &&
-                    result.body.find("SUBSCRIPTION_REQUIRED") != std::string::npos) {
-                    // Google refuses the quota for this account (no license or project): signing in
-                    // again does not help.
-                    if (wcscmp(host, L"cloudcode-pa.googleapis.com") != 0) continue;
-                    subscriptionRefused = true;
-                    break;
-                }
-                if (result.status == 401 || result.status == 403) {
-                    // The daily host may reject a session the primary one accepted; a rejection by
-                    // the primary host ends this attempt.
-                    if (wcscmp(host, L"cloudcode-pa.googleapis.com") != 0) continue;
-                    authFailed = true;
-                    if (result.status == 401 && !refreshed && attempt == 0) renew = true;
-                    break;
-                }
-                if (result.status == 429) {
-                    data->stale = true;
-                    data->error = Tr(Str::StatusRateLimitedByAPI);
-                    *retryAfterSec = result.retryAfterSec > 0 ? result.retryAfterSec : fallbackRetrySec;
-                    break;
-                }
-                if (result.ok && result.status >= 200 && result.status < 300) {
-                    AccountData fresh;
-                    bool parsed = summary
-                        ? ParseAntigravityQuotaSummary(result.body, &fresh, nullptr)
-                        : ParseAntigravityAvailableModels(result.body, &fresh);
-                    if (!parsed) continue;
-                    if (!summary) {
-                        updateThirdPartyFromModels(result.body);
-                        if (publishFresh(fresh, false, false)) return;
-                        continue;
-                    }
-                    if (fresh.win5h.pct < 0 && fresh.winWeek.pct < 0) {
-                        // A summary without Gemini may be host-specific: keep it as a fallback
-                        // while checking the other summary host before querying the model list.
-                        if (!havePartialSummary) {
-                            partialSummary = std::move(fresh);
-                            havePartialSummary = true;
-                        }
-                        continue;
-                    }
-                    if (publishFresh(fresh, true, false)) return;
-                }
-            }
-            if (summary && havePartialSummary && !authFailed && !renew && !subscriptionRefused &&
-                *retryAfterSec == 0 && !g_unloading) {
-                // Neither summary host included Gemini: fill Gemini from the model list (reusing
-                // the body read on the plan cadence, or fetching from either host).
-                if (!prefetchedModelsBody.empty()) {
-                    ParseAntigravityGeminiModelQuota(prefetchedModelsBody, &partialSummary);
-                } else {
-                    bool modelsOk = false;
-                    HttpResult lastModels;
-                    for (PCWSTR modelsHost : {L"cloudcode-pa.googleapis.com", L"daily-cloudcode-pa.googleapis.com"}) {
-                        if (g_unloading) break;
-                        HttpResult models = HttpRequest(L"POST", modelsHost,
-                                                        L"/v1internal:fetchAvailableModels",
-                                                        kAntigravityUserAgent, headers, body, true);
-                        if (usageHttpStatus) *usageHttpStatus = models.status;
-                        if (models.status == 403 &&
-                            models.body.find("SUBSCRIPTION_REQUIRED") != std::string::npos) {
-                            lastModels = std::move(models);
-                            if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
-                            subscriptionRefused = true;
-                            break;
-                        }
-                        if (models.status == 401) {
-                            lastModels = std::move(models);
-                            if (wcscmp(modelsHost, L"cloudcode-pa.googleapis.com") != 0) continue;
-                            authFailed = true;
-                            if (!refreshed && attempt == 0) renew = true;
-                            break;
-                        }
-                        // The summary accepted this token a moment ago: a 403 refuses this
-                        // request, not the session. The lookup fails and the readings are kept.
-                        if (models.status == 403) {
-                            lastModels = std::move(models);
-                            continue;
-                        }
-                        if (models.status == 429) {
-                            data->stale = true;
-                            data->error = Tr(Str::StatusRateLimitedByAPI);
-                            *retryAfterSec = models.retryAfterSec > 0 ? models.retryAfterSec : fallbackRetrySec;
-                            break;
-                        }
-                        if (models.ok && models.status == 200) {
-                            updateThirdPartyFromModels(models.body);
-                            ParseAntigravityGeminiModelQuota(models.body, &partialSummary);
-                            modelsOk = true;
-                            break;
-                        }
-                        lastModels = std::move(models);
-                    }
-                    if (!modelsOk) {
-                        if (!authFailed && !renew && !subscriptionRefused && *retryAfterSec == 0 && !g_unloading) {
-                            result = std::move(lastModels);
-                            modelsLookupFailed = true;
-                        }
-                    }
-                }
-                if (!modelsLookupFailed && !authFailed && !renew && !subscriptionRefused &&
-                    *retryAfterSec == 0 && !g_unloading) {
-                    if (publishFresh(partialSummary, true, true)) return;
-                    // The model list was already read: the other operation won't answer differently.
-                    quotaEmpty = true;
-                }
-            }
-            if (quotaEmpty || modelsLookupFailed || authFailed || renew || subscriptionRefused || data->needsLogin ||
-                *retryAfterSec > 0 || g_unloading) {
-                break;
-            }
-        }
-        WipeBuffer(headers);
-        if (data->needsLogin || *retryAfterSec > 0 || g_unloading) return;
-        if (subscriptionRefused) {
-            data->stale = true;
-            data->error = Tr(Str::AntigravityAntigravityQuotaUnavailable);
-            return;
-        }
-        if (renew && refresh()) { refreshed = true; continue; }
-        if (renew) return;
-        if (authFailed) {
-            data->stale = true;
-            data->needsLogin = true;
-            data->error = Tr(Str::StatusSessionExpiredClickToSignIn);
-            return;
-        }
-        break;
+    if (deleted) NotifySettingsWindowChanged();
+}
+
+// Antigravity's quota is read only through Google's own clients: the running app's local server or,
+// when the account allows it, the Antigravity CLI. Google treats direct calls to its internal quota
+// API by other clients as a reason to flag accounts, so the mod no longer signs in itself; a sign-in
+// saved by an earlier version is revoked and deleted.
+static void FetchAntigravityAccount(const AccountConfig& account, AccountData* data, bool manual) {
+    const uint64_t identity = AccountIdentityHash(account);
+    bool fromCli = false;
+    FetchAntigravityLocalAccount(data, identity, account.allowCliUsage, manual, &fromCli);
+    // A CLI reading is refreshed on the poll interval, not every minute like a local server.
+    data->antigravityLocalRoute = !fromCli;
+    data->antigravityCliRoute = fromCli;
+    // A failed read keeps the last reading, shown as stale with the error; only an account that
+    // never had one shows what is missing instead. Either way the flyout can offer the CLI.
+    if (!g_unloading && data->stale && !data->error.empty()) {
+        if (data->lastSuccessMs == 0) data->needsLogin = true;
+        data->antigravityCliInstalled = !FindAgyCli().empty();
     }
-    if (g_unloading) return;
-    data->stale = true;
-    data->error = !result.ok ? Tr(Str::StatusNetworkError) :
-        result.status >= 200 && result.status < 300 ? Tr(Str::AntigravityAntigravityQuotaUnavailable) :
-        TrFormat(Str::StatusHttp, {std::to_wstring(result.status)});
-    if (result.retryAfterSec > 0) *retryAfterSec = result.retryAfterSec;
 }
 
 // fallbackRetrySec keeps the configured interval without Retry-After, except for Claude
 // quota 429s, whose adaptive deadline is set by the fetch loop.
 static void FetchAccount(const AccountConfig& acc, AccountData* d, int* retryAfterSec,
                          int fallbackRetrySec, bool* rateLimited = nullptr,
-                         int* usageHttpStatus = nullptr) {
+                         int* usageHttpStatus = nullptr, bool manual = false) {
     if (rateLimited) *rateLimited = false;
     if (usageHttpStatus) *usageHttpStatus = 0;
     d->error.clear();
@@ -9485,9 +9091,9 @@ static void FetchAccount(const AccountConfig& acc, AccountData* d, int* retryAft
         return;
     }
 
-    // Antigravity prefers its own session; without it, the local server remains the fallback.
+    // Antigravity: the running app, or the Antigravity CLI when the account allows it.
     if (acc.provider == L"antigravity") {
-        FetchAntigravityAccount(acc, d, retryAfterSec, fallbackRetrySec, usageHttpStatus);
+        FetchAntigravityAccount(acc, d, manual);
         return;
     }
 
@@ -10111,7 +9717,6 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
     std::vector<std::wstring> retryCopilotLogins;
     std::vector<ULONGLONG> retryDeadlineMs;
     std::vector<ULONGLONG> nextPollDeadlineMs;
-    std::vector<unsigned> antigravityCloudFailures;
     // State per account and quota: -1 no sample, 0 armed below, 1 above.
     std::vector<std::array<int, kQuotaBarCount>> thresholdState;
     ULONGLONG lastLoggedSettingsGeneration = 0;
@@ -10136,6 +9741,7 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             }
             if (ask && !g_unloading) OpenSettingsWindow();
         }
+        DeleteSavedAntigravitySignIns();
         RevokePendingGoogleTokens();
         ULONGLONG refreshGeneration;
         uint64_t refreshAccountIdentity;
@@ -10175,13 +9781,11 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             auto oldCopilotLogins = std::move(retryCopilotLogins);
             auto oldRetryDeadlineMs = std::move(retryDeadlineMs);
             auto oldNextPollDeadlineMs = std::move(nextPollDeadlineMs);
-            auto oldAntigravityCloudFailures = std::move(antigravityCloudFailures);
             std::vector<bool> oldDeadlineUsed(oldIdentityHashes.size(), false);
             retryIdentityHashes.resize(accounts.size());
             retryCopilotLogins.resize(accounts.size());
             retryDeadlineMs.assign(accounts.size(), 0);
             nextPollDeadlineMs.assign(accounts.size(), 0);
-            antigravityCloudFailures.assign(accounts.size(), 0);
             for (size_t i = 0; i < accounts.size(); ++i) {
                 retryIdentityHashes[i] = AccountIdentityHash(accounts[i]);
                 retryCopilotLogins[i] = accounts[i].copilotLogin;
@@ -10192,19 +9796,12 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                         (accounts[i].provider != L"copilot" ||
                          (j < oldCopilotLogins.size() && oldCopilotLogins[j] == accounts[i].copilotLogin))) {
                         retryDeadlineMs[i] = oldRetryDeadlineMs[j];
-                        if (j < oldAntigravityCloudFailures.size()) {
-                            antigravityCloudFailures[i] = oldAntigravityCloudFailures[j];
-                        }
                         if (j < oldNextPollDeadlineMs.size()) {
                             nextPollDeadlineMs[i] = oldNextPollDeadlineMs[j];
                             bool localAntigravity = accounts[i].provider == L"antigravity" &&
                                                     results[i].antigravityLocalRoute;
                             ULONGLONG pollDelayMs = localAntigravity ? 60000 :
                                 (ULONGLONG)intervalMin * 60000;
-                            if (!localAntigravity && accounts[i].provider == L"antigravity" &&
-                                antigravityCloudFailures[i] > 1) {
-                                pollDelayMs *= 1ULL << (antigravityCloudFailures[i] - 1);
-                            }
                             ULONGLONG latestDeadline = NowUnixMs() + pollDelayMs;
                             if (nextPollDeadlineMs[i] > latestDeadline) {
                                 nextPollDeadlineMs[i] = latestDeadline;
@@ -10391,16 +9988,10 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                 WriteClaudePollState(accounts[i], claudePoll);
             }
             FetchAccount(accounts[i], &results[i], &retryAfter, intervalMin * 60,
-                         &claudeRateLimited, &usageHttpStatus);
+                         &claudeRateLimited, &usageHttpStatus,
+                         manualRefresh && (!refreshSingleAccount || (int)i == refreshAccountIndex));
             const bool antigravityAccount = accounts[i].provider == L"antigravity";
             const bool localAntigravity = antigravityAccount && results[i].antigravityLocalRoute;
-            if (antigravityAccount) {
-                if (localAntigravity || results[i].error.empty()) {
-                    antigravityCloudFailures[i] = 0;
-                } else if (usageHttpStatus != 429) {
-                    antigravityCloudFailures[i] = std::min(antigravityCloudFailures[i] + 1, 3U);
-                }
-            }
             int providerRetryAfter = retryAfter;
             if (claudeAccount) {
                 claudePoll.lastAttemptMs = NowUnixMs();
@@ -10416,20 +10007,15 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
                     retryAfter = std::max(retryAfter, intervalMin * 60);
                 }
             }
+            // The app answers every minute; a CLI reading follows the configured interval.
             ULONGLONG pollDelayMs = localAntigravity ? 60000 : pollIntervalMs;
-            // Cloud failures wait 1x, 2x, then at most 4x the configured interval. This is
-            // a poll deadline so manual refresh can bypass it, unlike Retry-After.
-            if (antigravityAccount && !localAntigravity && antigravityCloudFailures[i] > 1) {
-                pollDelayMs *= 1ULL << (antigravityCloudFailures[i] - 1);
-            }
             if (!results[i].error.empty() && !results[i].needsLogin &&
                 !antigravityAccount && !claudeAccount) {
                 pollDelayMs = std::min<ULONGLONG>(pollDelayMs, 120000);
             }
             if (retryAfter > 0) {
                 retryAfter = std::min(retryAfter, 86400);
-                nextPollDeadlineMs[i] = antigravityAccount && !localAntigravity &&
-                    !results[i].error.empty() && usageHttpStatus != 429 ? NowUnixMs() + pollDelayMs : 0;
+                nextPollDeadlineMs[i] = 0;
                 retryDeadlineMs[i] = NowUnixMs() + (ULONGLONG)retryAfter * 1000;
                 results[i].retryDeadlineMs = retryDeadlineMs[i];
                 if (nextRetryMs == 0 || retryDeadlineMs[i] < nextRetryMs) {
@@ -10456,10 +10042,10 @@ static DWORD WINAPI FetchThreadProc(LPVOID) {
             if (antigravityAccount) {
                 ULONGLONG deadline = std::max(retryDeadlineMs[i], nextPollDeadlineMs[i]);
                 ULONGLONG loggedAtMs = NowUnixMs();
-                Wh_Log(L"Antigravity fetch [%d]: route=%s, status=%d, failures=%u, retry=%d s, next_in=%llu s",
-                       (int)i, localAntigravity ? L"local" : L"cloud", usageHttpStatus,
-                       antigravityCloudFailures[i],
-                       retryAfter, (deadline > loggedAtMs ? deadline - loggedAtMs : 0) / 1000);
+                Wh_Log(L"Antigravity fetch [%d]: route=%s, error=%d, next_in=%llu s",
+                       (int)i, results[i].antigravityCliRoute ? L"cli" : L"app",
+                       results[i].error.empty() ? 0 : 1,
+                       (deadline > loggedAtMs ? deadline - loggedAtMs : 0) / 1000);
             }
 
             if (!results[i].error.empty()) {
@@ -11834,17 +11420,20 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     m.hidden = account.hidden;
     m.refreshing = refreshing;
     m.needsLogin = d.needsLogin && !visualTestMode;
-    m.canSignIn = !account.useCliLogin && (account.provider != L"copilot" || account.copilotLogin.empty());
+    m.canSignIn = !account.useCliLogin && account.provider != L"antigravity" &&
+                  (account.provider != L"copilot" || account.copilotLogin.empty());
+    if (account.provider == L"antigravity" && !d.error.empty()) {
+        m.cliAction = !d.antigravityCliInstalled ? 2 : !account.allowCliUsage ? 1 : 0;
+    }
+    m.cliPrompt = m.cliAction != 0 && !m.needsLogin && !account.cliUsageAsked;
+    m.cliBarLink = m.cliAction != 0 && !m.needsLogin && account.cliUsageAsked;
     m.hasDashboard = !visualTestMode && account.provider != L"antigravity";
 
     bool antigravity = account.provider == L"antigravity";
     bool openAi = account.provider == L"openai";
     bool copilot = account.provider == L"copilot";
-    ULONGLONG staleAfterMs = (antigravity && d.antigravityLocalRoute ? 1ULL :
-                             (ULONGLONG)s.intervalMin) * 2 * 60000;
-    // The CLI runs at most every 5 minutes: a reading stays current for two of those runs.
-    if (antigravity && d.antigravityCliRoute) staleAfterMs = std::max(staleAfterMs, 12ULL * 60000);
-    bool stale = d.stale || d.lastSuccessMs == 0 || now - d.lastSuccessMs > staleAfterMs;
+    bool stale = d.stale || d.lastSuccessMs == 0 ||
+                 now - d.lastSuccessMs > StaleAfterMs(antigravity, d, s.intervalMin);
     m.stale = stale;
     m.loading = d.lastSuccessMs == 0 && d.error.empty() && !m.needsLogin;
     // An overdue reading also warns without an error; the initial load keeps its state.
@@ -12045,7 +11634,10 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
     // Additional quotas only add rows and tooltip text; the arcs were already computed above.
     if (antigravity && account.showAdditionalGeminiBuckets) {
         for (const auto& [name, usage] : d.antigravityOtherQuotas) {
-            if (!name.empty() && std::isfinite(usage.pct) && usage.pct >= 0) addSection(name, usage, L"");
+            if (!name.empty() && std::isfinite(usage.pct) && usage.pct >= 0 &&
+                !IsAntigravityPoolDuplicate(d, usage)) {
+                addSection(name, usage, L"");
+            }
         }
     }
     for (const auto& meter : d.additionalMeters) {
@@ -12123,7 +11715,8 @@ static AccountViewModel BuildAccountModel(AccountConfig const& account, AccountD
 
     std::wstring tip = account.label;
     if (m.needsLogin) {
-        tip += L"\n" + std::wstring(Tr(copilot ? Str::CopilotSignInRequired : Str::FlyoutSignInRequired));
+        tip += L"\n" + (antigravity && !d.error.empty() ? d.error :
+                        std::wstring(Tr(copilot ? Str::CopilotSignInRequired : Str::FlyoutSignInRequired)));
     } else {
         for (size_t k = 0; k < m.sections.size(); k++) {
             tip += L"\n" + TrFormat(Str::FlyoutQuotaTooltip,
@@ -12144,6 +11737,12 @@ static std::wstring FlyoutStructureKey(AccountViewModel const& m) {
     std::wstring key = m.provider + L"|" + m.label + L"|";
     key += m.needsLogin ? L"L" : L"-";
     key += m.canSignIn ? L"S" : L"-";
+    key += L"C" + std::to_wstring(m.cliAction);
+    key += m.cliPrompt ? L"P" : L"-";
+    // The bar's link is rebuilt, not updated in place: its text is the error followed by the link.
+    if (m.cliBarLink) key += L"B|" + m.error + L"|";
+    // Antigravity shows why it has no reading in place of a sign-in.
+    if (m.needsLogin && m.provider == L"antigravity") key += L"|" + m.error + L"|";
     key += m.loading ? L"W" : L"-";
     key += m.hasDashboard ? L"D" : L"-";
     key += m.plan.empty() ? L"-" : L"P";
@@ -12169,6 +11768,15 @@ static void AttachFlyoutPointerTracking(QuotaUiInstance& state);
 // Hover opening: dwell before opening and grace before closing.
 static constexpr int kHoverDwellMs = 350;
 static constexpr int kHoverGraceMs = 300;
+
+static void RevokeLinkClicks(
+    std::vector<std::pair<winrt::Windows::UI::Xaml::Documents::Hyperlink, winrt::event_token>>& links) {
+    for (auto& [link, token] : links) {
+        if (!link) continue;
+        try { link.Click(token); } catch (...) {}
+    }
+    links.clear();
+}
 
 static void RevokeButtonClicks(std::vector<ButtonClickHandler>& handlers) {
     for (auto& handler : handlers) {
@@ -12269,6 +11877,7 @@ static void ReleaseFlyoutRefs(QuotaUiInstance& state) {
     }
     fo.hoverOpened = false;
     RevokeButtonClicks(fo.buttonClicks);
+    RevokeLinkClicks(fo.linkClicks);
     SetTileActive(state, fo.accountIndex, false);
     fo.flyout = nullptr;
     fo.content = nullptr;
@@ -12428,6 +12037,13 @@ static void AddFlyoutSectionRow(Grid const& grid, int row, FlyoutSectionModel co
     title.TextLineBounds(TextLineBounds::Tight);
     title.Margin({16, kTitleTop, 12, 0});
     title.VerticalAlignment(VerticalAlignment::Top);
+    // The shared column is as wide as the longest title: a long quota name (Antigravity reports
+    // some) is trimmed with the full name in a tooltip, so it can't squeeze every bar.
+    title.MaxWidth(150);
+    title.TextTrimming(TextTrimming::CharacterEllipsis);
+    if (sec.title.size() > 18) {
+        winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(title, winrt::box_value(sec.title));
+    }
     Grid::SetRow(title, row);
     Grid::SetColumn(title, 0);
     grid.Children().Append(title);
@@ -13012,19 +12628,74 @@ static FrameworkElement BuildFlyoutContent(QuotaUiInstance& state, int accountIn
     fo.creditsPill = creditsPill;
 
     fo.sections.clear();
+    // Antigravity's CLI offer: turns the CLI on (cliAction 1) or opens its install page (2).
+    auto runCliAction = [hWnd, identity, action = m.cliAction]() {
+        if (g_unloading) return;
+        if (auto* s = FindUiState(hWnd)) CloseAccountFlyout(*s);
+        if (action == 2) OpenUrl(kAntigravityCliInstallUrl);
+        else SaveAntigravityCliChoice(identity, true);
+    };
+    // The link keeps the system link color: setting a Foreground (on the link or its Run) makes XAML
+    // drop the underline, and a local HyperlinkForeground resource isn't applied.
+    auto makeCliLink = [&](PCWSTR text) {
+        winrt::Windows::UI::Xaml::Documents::Hyperlink link;
+        winrt::Windows::UI::Xaml::Documents::Run run;
+        run.Text(text);
+        link.Inlines().Append(run);
+        auto token = link.Click([runCliAction](auto const&, auto const&) { runCliAction(); });
+        fo.linkClicks.push_back({link, token});
+        return link;
+    };
+    auto makeOfferButton = [&](PCWSTR text, bool accent, auto onClick) {
+        Button button;
+        if (accent) {
+            if (state.accentButtonStyle) button.Style(state.accentButtonStyle);
+            button.Background(SolidColorBrush(pal.accent));
+        }
+        button.CornerRadius({4, 4, 4, 4});
+        button.Padding({11, 5, 11, 6});
+        TextBlock label;
+        label.Text(text);
+        label.FontSize(14);
+        if (accent) label.Foreground(FlyoutSolidBrush(pal.accentText));
+        button.Content(label);
+        AddFlyoutClick(state, button,
+            [onClick](winrt::Windows::Foundation::IInspectable const&, RoutedEventArgs const&) { onClick(); });
+        return button;
+    };
     if (m.needsLogin) {
         StackPanel signIn;
         signIn.Padding({16, 12, 16, 16});
+        const bool antigravity = m.provider == L"antigravity";
         TextBlock heading;
-        heading.Text(Tr(Str::FlyoutSignInToSeeUsage));
+        heading.Text(antigravity ? (m.error.empty() ? std::wstring(Tr(Str::AntigravityAntigravityNotRunning)) : m.error)
+                                 : std::wstring(Tr(Str::FlyoutSignInToSeeUsage)));
         heading.FontSize(14);
         heading.FontWeight(winrt::Windows::UI::Text::FontWeights::SemiBold());
         heading.Foreground(FlyoutSolidBrush(pal.text));
         signIn.Children().Append(heading);
         TextBlock hint;
-        hint.Text(Tr(m.provider == L"copilot" ? Str::CopilotSignInRequired : Str::FlyoutThisAccountNeedsABrowserSignIn));
+        if (antigravity && m.cliAction != 0) {
+            // The sentence carries the CLI option as an inline link: "Open Antigravity, or {0} ...".
+            std::wstring format = Tr(m.cliAction == 2 ? Str::FlyoutAntigravityPanelInstallCli
+                                                      : Str::FlyoutAntigravityPanelUseCli);
+            size_t at = format.find(L"{0}");
+            winrt::Windows::UI::Xaml::Documents::Run before;
+            before.Text(format.substr(0, at));
+            hint.Inlines().Append(before);
+            hint.Inlines().Append(makeCliLink(Tr(m.cliAction == 2 ? Str::FlyoutAntigravityInstallCliLink
+                                                                  : Str::FlyoutAntigravityUseCliLink)));
+            if (at != std::wstring::npos) {
+                winrt::Windows::UI::Xaml::Documents::Run after;
+                after.Text(format.substr(at + 3));
+                hint.Inlines().Append(after);
+            }
+        } else {
+            hint.Text(Tr(antigravity ? Str::FlyoutAntigravityOpenApp :
+                         m.provider == L"copilot" ? Str::CopilotSignInRequired : Str::FlyoutThisAccountNeedsABrowserSignIn));
+        }
         hint.FontSize(14);
-        hint.Margin({0, 4, 0, 12});
+        hint.Margin({0, 4, 0, m.canSignIn ? 12.0 : 0.0});
         hint.TextWrapping(TextWrapping::Wrap);
         hint.Foreground(FlyoutSolidBrush(pal.textSecondary));
         signIn.Children().Append(hint);
@@ -13117,11 +12788,49 @@ static FrameworkElement BuildFlyoutContent(QuotaUiInstance& state, int accountIn
     error.FontSize(12);
     error.TextWrapping(TextWrapping::Wrap);
     error.Foreground(FlyoutSolidBrush(pal.errorText));
-    error.Text(m.error);
+    if (m.cliBarLink) {
+        // After "Not now": the error ends with the CLI option as a link.
+        winrt::Windows::UI::Xaml::Documents::Run message;
+        message.Text(m.error + L" \u00B7 ");
+        error.Inlines().Append(message);
+        error.Inlines().Append(makeCliLink(Tr(m.cliAction == 2 ? Str::FlyoutInstallAntigravityCli
+                                                               : Str::FlyoutUseAntigravityCli)));
+    } else {
+        error.Text(m.error);
+    }
+    fo.errorHasLink = m.cliBarLink;
     errorBox.Child(error);
-    errorBox.Visibility(m.error.empty() ? Visibility::Collapsed : Visibility::Visible);
+    // Antigravity without a reading already shows the error as the heading.
+    errorBox.Visibility(m.error.empty() || (m.needsLogin && m.provider == L"antigravity")
+                            ? Visibility::Collapsed : Visibility::Visible);
     body.Children().Append(errorBox);
     fo.error = error;
+    if (m.cliPrompt) {
+        // A stale Antigravity reading: one sentence and the buttons under the error, until "Not now".
+        StackPanel offer;
+        offer.Margin({16, 0, 16, 12});
+        TextBlock offerHint;
+        offerHint.Text(Tr(m.cliAction == 2 ? Str::FlyoutAntigravityInstallCliStaleHint
+                                           : Str::FlyoutAntigravityCliStaleHint));
+        offerHint.FontSize(12);
+        offerHint.Margin({0, 0, 0, 8});
+        offerHint.TextWrapping(TextWrapping::Wrap);
+        offerHint.Foreground(FlyoutSolidBrush(pal.textSecondary));
+        offer.Children().Append(offerHint);
+        StackPanel buttons;
+        buttons.Orientation(Orientation::Horizontal);
+        buttons.Spacing(8);
+        buttons.Children().Append(makeOfferButton(
+            Tr(m.cliAction == 2 ? Str::FlyoutInstallAntigravityCli : Str::FlyoutUseAntigravityCli), true,
+            runCliAction));
+        buttons.Children().Append(makeOfferButton(Tr(Str::SettingsNotNow), false, [hWnd, identity]() {
+            if (g_unloading) return;
+            if (auto* s = FindUiState(hWnd)) CloseAccountFlyout(*s);
+            SaveAntigravityCliChoice(identity, false);
+        }));
+        offer.Children().Append(buttons);
+        body.Children().Append(offer);
+    }
 
     // Footer: darker acrylic band with "Updated", dashboard, refresh and settings.
     Border footer;
@@ -13207,6 +12916,7 @@ static void UpdateAccountFlyout(QuotaUiInstance& state) {
     try {
         if (FlyoutStructureKey(m) != fo.structureKey) {
             RevokeButtonClicks(fo.buttonClicks);
+            RevokeLinkClicks(fo.linkClicks);
             auto content = BuildFlyoutContent(state, index);
             DetachFlyoutPointerTracking(fo);
             fo.content = content;
@@ -13229,7 +12939,7 @@ static void UpdateAccountFlyout(QuotaUiInstance& state) {
                 fo.creditsPill, winrt::hstring(m.resetCreditsTip));
         }
         if (fo.notes) fo.notes.Text(m.notes);
-        if (fo.error) fo.error.Text(m.error);
+        if (fo.error && !fo.errorHasLink) fo.error.Text(m.error);
         if (fo.updated) fo.updated.Text(m.updated);
         for (size_t k = 0; k < fo.sections.size() && k < m.sections.size(); k++) {
             ApplySectionValues(fo.sections[k], m.sections[k]);
@@ -14169,7 +13879,8 @@ static void UpdateQuotaUi(QuotaUiInstance& state) {
                 ap.paceTenths[k] = paceTenths;
             }
 
-            int badge = m.needsLogin ? 2 : m.warn ? 1 : 0;
+            // Antigravity has no sign-in: without a reading it warns instead of asking to sign in.
+            int badge = m.needsLogin ? (m.provider == L"antigravity" ? 1 : 2) : m.warn ? 1 : 0;
             if (badge != ap.badge) {
                 if (ui.badge && ui.badgeGlyph) {
                     ui.badge.Visibility(badge ? Visibility::Visible : Visibility::Collapsed);
@@ -15071,7 +14782,10 @@ static void NormalizeSettings(Settings* s) {
         if (a.provider != L"openai") a.creditsMax = 0;
         if (a.provider == L"antigravity") a.useCliLogin = false;
         if (a.provider != L"anthropic" || !a.useCliLogin) a.allowCliRenewal = false;
-        if (a.provider != L"antigravity") a.allowCliUsage = false;
+        if (a.provider != L"antigravity") {
+            a.allowCliUsage = false;
+            a.cliUsageAsked = false;
+        }
         if (a.provider == L"copilot") {
             a.useCliLogin = false;
             a.showBars.fill(false);
@@ -15185,6 +14899,7 @@ static std::wstring SerializeSettings(const Settings& s) {
             }
             if (a.provider == L"antigravity") {
                 account.SetNamedValue(L"cliUsage", JsonValue::CreateBooleanValue(a.allowCliUsage));
+                account.SetNamedValue(L"cliUsageAsked", JsonValue::CreateBooleanValue(a.cliUsageAsked));
             }
             if (a.provider == L"copilot") account.SetNamedValue(L"copilotLogin",
                 JsonValue::CreateStringValue(winrt::hstring(a.copilotLogin)));
@@ -15299,6 +15014,7 @@ static bool DeserializeSettings(const std::wstring& json, Settings* out) {
                 a.useCliLogin = getBoolDefault(L"cliLogin", false);
                 a.allowCliRenewal = getBoolDefault(L"cliRenewal", legacyCliRenewal);
                 a.allowCliUsage = getBoolDefault(L"cliUsage", false);
+                a.cliUsageAsked = getBoolDefault(L"cliUsageAsked", false);
                 a.copilotLogin = GetStr(obj, L"copilotLogin");
                 a.showOpenAiExtraLimits = getBoolDefault(L"openAiExtraLimits", legacyOpenAiExtras);
                 a.showFableWeekly = getBoolDefault(L"fableWeeklyRow", legacyFableWeekly);
@@ -23745,7 +23461,7 @@ static void UpdateAccountButtons(SettingsWindowState& state) {
     EnableWindow(visibilityButton, selected && (account.hidden || visibleCount > 1));
     SetWindowTextW(visibilityButton, selected && account.hidden ? Tr(Str::CommonShow) : Tr(Str::CommonHide));
 
-    bool oauth = selected &&
+    bool oauth = selected && account.provider != L"antigravity" &&
                  (account.provider != L"copilot" || account.copilotLogin.empty()) && !account.useCliLogin;
     bool hasToken = false;
     if (oauth) {
@@ -23765,10 +23481,6 @@ static void UpdateAccountButtons(SettingsWindowState& state) {
         signInTip.hwnd = state.hWnd;
         signInTip.uId = reinterpret_cast<UINT_PTR>(NativeSettingsItem(state.hWnd, kAccountSignIn));
         SendMessageW(state.toolTip, TTM_DELTOOLW, 0, reinterpret_cast<LPARAM>(&signInTip));
-        if (selected && account.provider == L"antigravity") {
-            AddSingleToolTip(state, NativeSettingsItem(state.hWnd, kAccountSignIn),
-                             Tr(Str::AntigravityAutomaticSignInHelp));
-        }
     }
 }
 
@@ -23845,13 +23557,7 @@ static void RefreshAccountList(SettingsWindowState& state, bool force = true) {
         if (loginInProgress && AccountIdentityHash(accounts[i]) == loginIdentity) {
             status = Tr(Str::SettingsSigningIn);
         } else if (accounts[i].provider == L"antigravity") {
-            StoredToken token;
-            bool owned = LoadStoredToken(AccountIdentityHash(accounts[i]), &token);
-            WipeBuffer(token.accessToken);
-            WipeBuffer(token.refreshToken);
-            status = owned ? Tr(Str::SettingsSignedIn) :
-                HasStoredTokenValue(AccountIdentityHash(accounts[i])) ?
-                    Tr(Str::SettingsNotSignedIn) : Tr(Str::SettingsUsesLocalSession);
+            status = Tr(Str::SettingsUsesLocalSession);
         } else if (accounts[i].provider == L"copilot") {
             StoredToken token;
             bool owned = accounts[i].copilotLogin.empty() &&
