@@ -5074,7 +5074,7 @@ inline void DrawDone(Ui& ui, D2D1_RECT_F rect, const View& v, double t, Hits* hi
     std::wstring src = it.phaseText;
     if (!it.source.empty()) src += (src.empty() ? L"" : L" · ") + it.source;
     Text(ui, src, 11.5f, DWRITE_FONT_WEIGHT_NORMAL, D2D1::RectF(x + S(15), T + S(19), right - S(26), T + S(35)), SkyUI::kGrey);
-    DrawIconButton(ui, rect, D2D1::Point2F(right - S(10), T + S(27)), S(20), Glyph::Close, v, hits, Act::Dismiss, -1, L"Dismiss");
+    DrawIconButton(ui, rect, D2D1::Point2F(right - S(10), T + S(27)), S(20), Glyph::Close, v, hits, Act::Dismiss, -1, Loc(L"Dismiss"));
     Text(ui, it.title, 17, DWRITE_FONT_WEIGHT_SEMI_BOLD, D2D1::RectF(x, T + S(36), right, T + S(60)), White(1.0f));
     Text(ui, it.amount.empty() ? std::wstring(L"Done") : it.amount, 27, DWRITE_FONT_WEIGHT_LIGHT, D2D1::RectF(x, T + S(60), right, T + S(94)),
          White(1.0f));
@@ -5144,7 +5144,7 @@ inline void DrawHistory(Ui& ui, D2D1_RECT_F rect, const View& v, double t, Hits*
         BadgeButton(ui, rect, badgeAt, S(14), v, hits, p.index, p.canOpenApp, p.source);
         Text(ui, p.title, 12.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, D2D1::RectF(L + S(62), y - S(1), R - S(120), y + S(15)),
              p.missing ? White(0.55f) : White(1.0f));
-        Text(ui, p.missing ? std::wstring(L"Moved or deleted") : p.sub, 10.5f, DWRITE_FONT_WEIGHT_NORMAL,
+        Text(ui, p.missing ? std::wstring(Loc(L"Moved or deleted")) : p.sub, 10.5f, DWRITE_FONT_WEIGHT_NORMAL,
              D2D1::RectF(L + S(62), y + S(14), R - S(120), y + S(28)), p.missing ? D2D1::ColorF(1.0f, 0.72f, 0.4f, 0.8f) : SkyUI::kDim);
         Text(ui, p.when, 10.5f, DWRITE_FONT_WEIGHT_NORMAL, D2D1::RectF(R - S(120), y - S(1), R - S(36), y + S(15)), SkyUI::kGrey,
              DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -10529,6 +10529,26 @@ const wchar_t* Loc(const wchar_t* english) {
         {L"Listening…", {nullptr, L"Écoute…", L"Escuchando…", L"Hört zu…", L"Ouvindo…", L"In ascolto…", L"Слушаю…", L"Dinleniyor…", L"सुन रहे हैं…", L"正在聆听…", L"聴き取り中…", L"듣는 중…"}},
         {L"Matching…", {nullptr, L"Recherche…", L"Buscando…", L"Suche…", L"Buscando…", L"Ricerca…", L"Поиск…", L"Aranıyor…", L"खोज जारी…", L"匹配中…", L"検索中…", L"검색 중…"}},
         {L"Copy", {nullptr, L"Copier", L"Copiar", L"Kopieren", L"Copiar", L"Copia", L"Копировать", L"Kopyala", L"कॉपी करें", L"复制", L"コピー", L"복사"}},
+        {L"Dismiss", {nullptr, L"Fermer", L"Descartar", L"Schließen", L"Dispensar", L"Chiudi", L"Закрыть", L"Kapat", L"बंद करें", L"关闭", L"閉じる", L"닫기"}},
+        {L"Identify song", {nullptr, L"Identifier le titre", L"Identificar canción", L"Titel erkennen", L"Identificar música", L"Identifica brano", L"Распознать песню", L"Şarkıyı tanı", L"गाना पहचानें", L"识别歌曲", L"曲を認識", L"노래 찾기"}},
+        {L"Shape style", {nullptr, L"Forme", L"Forma", L"Form", L"Forma", L"Forma", L"Форма", L"Şekil", L"आकार", L"形状", L"形状", L"모양"}},
+        {L"Open Steam's downloads", {nullptr, L"Ouvrir les téléchargements Steam", L"Abrir descargas de Steam", L"Steam-Downloads öffnen", L"Abrir downloads do Steam", L"Apri i download di Steam", L"Открыть загрузки Steam", L"Steam indirmelerini aç", L"Steam डाउनलोड खोलें", L"打开 Steam 下载", L"Steam のダウンロードを開く", L"Steam 다운로드 열기"}},
+        {L"Open it in Steam", {nullptr, L"Ouvrir dans Steam", L"Abrir en Steam", L"In Steam öffnen", L"Abrir no Steam", L"Apri in Steam", L"Открыть в Steam", L"Steam’de aç", L"Steam में खोलें", L"在 Steam 中打开", L"Steam で開く", L"Steam에서 열기"}},
+        {L"Moved or deleted", {nullptr, L"Déplacé ou supprimé", L"Movido o eliminado", L"Verschoben oder gelöscht", L"Movido ou excluído", L"Spostato o eliminato", L"Перемещено или удалено", L"Taşındı veya silindi", L"हटाया या स्थानांतरित किया गया", L"已移动或删除", L"移動または削除済み", L"이동 또는 삭제됨"}},
+        {L"Moved or deleted · opens the folder it was in", {nullptr, L"Déplacé ou supprimé · ouvrir le dossier d’origine", L"Movido o eliminado · abrir carpeta original", L"Verschoben oder gelöscht · ursprünglichen Ordner öffnen", L"Movido ou excluído · abrir pasta original", L"Spostato o eliminato · apri cartella originale", L"Перемещено или удалено · открыть исходную папку", L"Taşındı veya silindi · ilk klasörü aç", L"फ़ाइल यहाँ नहीं है · मूल फ़ोल्डर खोलें", L"已移动或删除 · 打开原文件夹", L"移動または削除済み · 元のフォルダーを開く", L"이동 또는 삭제됨 · 원래 폴더 열기"}},
+        {L"Show Island", {nullptr, L"Afficher l’île", L"Mostrar isla", L"Insel anzeigen", L"Mostrar ilha", L"Mostra isola", L"Показать остров", L"Adayı göster", L"आइलैंड दिखाएँ", L"显示灵动岛", L"アイランドを表示", L"아일랜드 표시"}},
+        {L"Hide Island", {nullptr, L"Masquer l’île", L"Ocultar isla", L"Insel ausblenden", L"Ocultar ilha", L"Nascondi isola", L"Скрыть остров", L"Adayı gizle", L"आइलैंड छिपाएँ", L"隐藏灵动岛", L"アイランドを隠す", L"아일랜드 숨기기"}},
+        {L"Mute microphone", {nullptr, L"Couper le micro", L"Silenciar micrófono", L"Mikrofon stummschalten", L"Silenciar microfone", L"Disattiva microfono", L"Отключить микрофон", L"Mikrofonu sessize al", L"माइक म्यूट करें", L"麦克风静音", L"マイクをミュート", L"마이크 음소거"}},
+        {L"Identified song", {nullptr, L"Titre identifié", L"Canción identificada", L"Erkannter Titel", L"Música identificada", L"Brano riconosciuto", L"Распознанная песня", L"Tanınan şarkı", L"पहचाना गया गाना", L"已识别的歌曲", L"認識した曲", L"인식한 노래"}},
+        {L"Strip mode", {nullptr, L"Mode bande", L"Modo barra", L"Streifenmodus", L"Modo faixa", L"Modalità striscia", L"Режим полоски", L"Şerit modu", L"पट्टी मोड", L"细条模式", L"バー表示", L"막대 모드"}},
+        {L"Focus Timer", {nullptr, L"Minuteur de concentration", L"Temporizador de concentración", L"Fokus-Timer", L"Temporizador de foco", L"Timer concentrazione", L"Таймер фокуса", L"Odak zamanlayıcısı", L"फ़ोकस टाइमर", L"专注计时器", L"集中タイマー", L"집중 타이머"}},
+        {L"Pause Timer", {nullptr, L"Mettre en pause", L"Pausar temporizador", L"Timer pausieren", L"Pausar temporizador", L"Pausa timer", L"Приостановить таймер", L"Zamanlayıcıyı duraklat", L"टाइमर रोकें", L"暂停计时器", L"タイマーを一時停止", L"타이머 일시 중지"}},
+        {L"Resume Timer", {nullptr, L"Reprendre", L"Reanudar temporizador", L"Timer fortsetzen", L"Retomar temporizador", L"Riprendi timer", L"Продолжить отсчёт", L"Zamanlayıcıyı sürdür", L"टाइमर फिर चलाएँ", L"继续计时", L"タイマーを再開", L"타이머 재개"}},
+        {L"Stop Timer", {nullptr, L"Arrêter le minuteur", L"Detener temporizador", L"Timer stoppen", L"Parar temporizador", L"Ferma timer", L"Остановить таймер", L"Zamanlayıcıyı durdur", L"टाइमर बंद करें", L"停止计时器", L"タイマーを停止", L"타이머 중지"}},
+        {L"Paste from clipboard", {nullptr, L"Coller", L"Pegar del portapapeles", L"Aus Zwischenablage einfügen", L"Colar da área de transferência", L"Incolla dagli appunti", L"Вставить из буфера", L"Panodan yapıştır", L"क्लिपबोर्ड से पेस्ट करें", L"从剪贴板粘贴", L"クリップボードから貼り付け", L"클립보드에서 붙여넣기"}},
+        {L"Expand on Click", {nullptr, L"Développer au clic", L"Expandir al hacer clic", L"Per Klick öffnen", L"Expandir ao clicar", L"Espandi al clic", L"Раскрывать по щелчку", L"Tıklayınca genişlet", L"क्लिक पर फैलाएँ", L"点击展开", L"クリックで展開", L"클릭 시 확장"}},
+        {L"Expand on Hover", {nullptr, L"Développer au survol", L"Expandir al pasar el cursor", L"Bei Mauszeigerkontakt öffnen", L"Expandir ao passar o mouse", L"Espandi al passaggio", L"Раскрывать при наведении", L"Üzerine gelince genişlet", L"होवर पर फैलाएँ", L"悬停展开", L"ホバーで展開", L"마우스를 올리면 확장"}},
+        {L"Transparency", {nullptr, L"Transparence", L"Transparencia", L"Transparenz", L"Transparência", L"Trasparenza", L"Прозрачность", L"Saydamlık", L"पारदर्शिता", L"透明度", L"透明度", L"투명도"}},
     };
 
     const int langIndex = g_uiLanguage.load(std::memory_order_relaxed);
@@ -22190,10 +22210,10 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     }
 
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING | (g_hotkeyRegistered ? 0 : MF_GRAYED), 40, g_manuallyHidden.load() ? L"Show Island" : L"Hide Island");
-    AppendMenuW(menu, MF_STRING, 1, L"Dismiss");
+    AppendMenuW(menu, MF_STRING | (g_hotkeyRegistered ? 0 : MF_GRAYED), 40, g_manuallyHidden.load() ? Loc(L"Show Island") : Loc(L"Hide Island"));
+    AppendMenuW(menu, MF_STRING, 1, Loc(L"Dismiss"));
     AppendMenuW(menu, MF_STRING | (CurrentSettings()->songRecognition ? 0 : (MF_GRAYED | MF_DISABLED)), 44,
-                L"Identify song");
+                Loc(L"Identify song"));
     {
         const Settings hk = GetSettingsCopy();
         bool micMuted = false;
@@ -22201,7 +22221,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             std::lock_guard lock(g_stateMutex);
             micMuted = g_state.micMute.muted;
         }
-        std::wstring label = L"Mute microphone";
+        std::wstring label = Loc(L"Mute microphone");
         if (hk.micMuteVk) label += L"\t" + HotkeyLabel(hk.micMuteModifiers, hk.micMuteVk);
         AppendMenuW(menu, MF_STRING | (micMuted ? MF_CHECKED : 0), 76, label.c_str());
     }
@@ -22228,7 +22248,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
                         kSongIdMenuIdBase + static_cast<UINT>(i),
                         SongIdActionLabel(kSongIdMenuActions[i]));
         }
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(songMenu), L"Identified song");
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(songMenu), Loc(L"Identified song"));
     }
 
     HMENU timerMenu = CreatePopupMenu();
@@ -22244,13 +22264,13 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     AppendMenuW(timerMenu, MF_STRING, 31, L"Start 50 min Focus");
     AppendMenuW(timerMenu, MF_STRING, 32, L"Start 5 min Break");
     if (timerActive) {
-        AppendMenuW(timerMenu, MF_STRING, 33, timerRunning ? L"Pause Timer" : L"Resume Timer");
-        AppendMenuW(timerMenu, MF_STRING, 34, L"Stop Timer");
+        AppendMenuW(timerMenu, MF_STRING, 33, timerRunning ? Loc(L"Pause Timer") : Loc(L"Resume Timer"));
+        AppendMenuW(timerMenu, MF_STRING, 34, Loc(L"Stop Timer"));
     }
     // With the Focus Timer module switched off the pill is never selected for
     // display, so starting one from here would count down invisibly.
     AppendMenuW(menu, MF_POPUP | (CurrentSettings()->timerEnabled ? 0 : (MF_GRAYED | MF_DISABLED)),
-                reinterpret_cast<UINT_PTR>(timerMenu), L"Focus Timer");
+                reinterpret_cast<UINT_PTR>(timerMenu), Loc(L"Focus Timer"));
 
     std::vector<MediaSourceMenuItem> mediaSourceItems;
     {
@@ -22265,7 +22285,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
             trayCount = g_state.fileTrayItems.size();
         }
         HMENU trayMenu = CreatePopupMenu();
-        AppendMenuW(trayMenu, MF_STRING, 42, L"Paste from clipboard");
+        AppendMenuW(trayMenu, MF_STRING, 42, Loc(L"Paste from clipboard"));
         const std::wstring clearLabel = trayCount == 0
             ? std::wstring(L"Clear tray")
             : L"Clear tray (" + std::to_wstring(trayCount) + L")";
@@ -22292,13 +22312,13 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
         // Strip mode is a plain on/off toggle, not one of the three shapes.
         AppendMenuW(shapeMenu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(shapeMenu, MF_STRING | (CurrentSettings()->stripMode ? MF_CHECKED : 0),
-                    kShapeMenuIdBase + 3, L"Strip mode");
-        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(shapeMenu), L"Shape style");
+                    kShapeMenuIdBase + 3, Loc(L"Strip mode"));
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(shapeMenu), Loc(L"Shape style"));
     }
     const int activeExpandOnHover = Wh_GetIntValue(L"ExpandOnHoverOverride", -1) >= 0
                           ? Wh_GetIntValue(L"ExpandOnHoverOverride", 0)
                           : (Wh_GetIntSetting(L"Behavior.ExpandOnHover") != 0);
-    AppendMenuW(menu, MF_STRING, 11, activeExpandOnHover ? L"Expand on Click" : L"Expand on Hover");
+    AppendMenuW(menu, MF_STRING, 11, activeExpandOnHover ? Loc(L"Expand on Click") : Loc(L"Expand on Hover"));
     AppendMenuW(menu, MF_STRING | (Wh_GetIntValue(L"CollapsedLyrics", 0) ? MF_CHECKED : 0), 13,
                 L"Show lyrics on collapsed island");
     AppendMenuW(menu,
@@ -22362,7 +22382,7 @@ void ShowContextMenu(HWND hwnd, POINT screenPoint) {
     AppendMenuW(opacityMenu, MF_STRING | (activeOpacity == 55 ? MF_CHECKED : 0), 7, L"55%");
     AppendMenuW(opacityMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(opacityMenu, MF_STRING | (activeOpacity < 0 ? MF_CHECKED : 0), 8, L"Theme default");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opacityMenu), L"Transparency");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(opacityMenu), Loc(L"Transparency"));
     // Color theme presets. Built from kThemePalettes and nested in a submenu:
     // nine palettes listed flat would dominate the root menu.
     const int activeTheme = Wh_GetIntValue(kThemeValueName, static_cast<int>(CurrentSettings()->themePreset));
@@ -25485,7 +25505,7 @@ class Renderer {
             it.art.tint = coverTint ? coverTint : iconTint ? iconTint : TransferCore::PaletteFor(src->category, src->seed).a;
             it.canOpenApp = TransferCanOpenApp(src->exePath, src->source, src->steamAppId);
             it.hasFile = !src->path.empty() && TrafficCollect::UsablePath(src->path);
-            it.coverLabel = src->steamAppId ? std::wstring(L"Open Steam's downloads") : it.hasFile ? std::wstring(Loc(L"Show in folder")) : std::wstring();
+            it.coverLabel = src->steamAppId ? std::wstring(Loc(L"Open Steam's downloads")) : it.hasFile ? std::wstring(Loc(L"Show in folder")) : std::wstring();
             (src->upload ? ups : downs)++;
             if (!src->upload && src->total > 0 && src->done >= 0) {
                 remaining += src->total - src->done;
@@ -25615,9 +25635,9 @@ class Renderer {
                 if (v.historyPage) p.sub = f.source.empty() ? size : size.empty() ? f.source : f.source + L" \u00B7 " + size;
                 else p.sub = size;
                 p.when = TransferWhen(f.wall, h24);
-                p.rowLabel = f.missing ? std::wstring(L"Moved or deleted \u00B7 opens the folder it was in")
+                p.rowLabel = f.missing ? std::wstring(Loc(L"Moved or deleted · opens the folder it was in"))
                              : hasFile ? std::wstring(Loc(L"Show in folder"))
-                             : f.steamAppId ? std::wstring(L"Open it in Steam")
+                             : f.steamAppId ? std::wstring(Loc(L"Open it in Steam"))
                              : p.canOpenApp ? L"Open " + (f.source.empty() ? std::wstring(L"the app") : f.source)
                                             : std::wstring();
                 FillTransferArt(p.art, p.badge, p.badgeLetter, f, now);
@@ -38585,12 +38605,19 @@ void StopThreads() {
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
     }
+    g_running = false;
     WaitClipCopyThread();    // a received image being prepared for the clipboard
 
     HANDLE handles[] = {g_renderThread, g_mediaThread, g_audioThread, g_weatherThread, g_lyricsThread, g_trafficThread, g_notificationThread, g_keyboardThread, g_mouseThread, g_bluetoothThread};
     for (HANDLE handle : handles) {
         if (handle) {
-            WaitForSingleObject(handle, handle == g_renderThread ? INFINITE : 3000);
+            // A hung clipboard owner, menu or drag can block the UI thread.
+            // The dedicated tool process exits immediately after uninit. Leave
+            // shared events valid for any worker still using them until then.
+            if (WaitForSingleObject(handle, 3000) != WAIT_OBJECT_0) {
+                Wh_Log(L"Worker still busy on shutdown, leaving cleanup to the tool process");
+                return;
+            }
             CloseHandle(handle);
         }
     }
@@ -38619,8 +38646,6 @@ void StopThreads() {
         CloseHandle(g_mediaRefreshEvent);
         g_mediaRefreshEvent = nullptr;
     }
-
-    g_running = false;
 }
 
 
