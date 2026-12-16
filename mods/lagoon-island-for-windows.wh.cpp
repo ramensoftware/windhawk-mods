@@ -3,7 +3,7 @@
 // @name            Lagoon
 // @description     A pill overlay for the top of the screen: tasks, notes, folders, reminders, media and system readouts.
 // @version         1.0.0
-// @author          Himanshu (original), theonlyBatman-cave-bit (modifications)
+// @author          theonlyBatman-cave-bit
 // @github          https://github.com/theonlyBatman-cave-bit
 // @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm
