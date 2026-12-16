@@ -2,12 +2,27 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-15T21:01:39.000Z</updated>
+    <updated>2026-12-16T10:00:57.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Windows 8/8.1 Display Switch Recreation 1.1.0]]></title>
+        <id>https://windhawk.net/mods/win8-display-switch-recreation#2f63a4d0c1cc044e350409e54bdd3d74473d0a91</id>
+        <link href="https://windhawk.net/mods/win8-display-switch-recreation"/>
+        <updated>2026-12-16T10:00:57.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Added an optional, experimental &quot;Spoof DevicesFlow IsActive = 0&quot; setting (off by default, Windows 10 only). It makes the Explorer process read HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ImmersiveShell\DevicesFlow\IsActive as 0 without writing anything to the registry, which brings back the Windows 8.1-style flyout. Confirmed to work on Windows 10 21H2; the setting is ignored on Windows 11</li>
+<li>While the spoof is enabled, the recreation does not handle Win+P or replace the native window, so the system flyout is shown</li>
+</ul>
+]]></content>
+        <author>
+            <name>babamohammed</name>
+            <uri>https://github.com/babamohammed2022</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Taskbar Dock Animation 1.9.3]]></title>
         <id>https://windhawk.net/mods/taskbar-dock-animation#b5bf7afcf81ea5092437eb1a369840e068b3b6bf</id>
@@ -471,24 +486,6 @@ on display updates, the selected area, hardware, and encoder throughput.</p>
         <author>
             <name>CTravkin</name>
             <uri>https://github.com/CTravkin</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8/8.1/10 Taskbar Recreation 1.4.0]]></title>
-        <id>https://windhawk.net/mods/win81-taskbar-recreation#6a8bbea6e17eef9f5ef79364931618d776c9c6e5</id>
-        <link href="https://windhawk.net/mods/win81-taskbar-recreation"/>
-        <updated>2026-12-14T17:02:28.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Attempted to fix taskbar gaps, overlapping taskbars, and fullscreen behavior.</li>
-<li>Improved taskbar recovery when display or visibility settings change.</li>
-<li>Fixed the Windows 10 technical Preview skin so that it utilizes Windows 8.1-style live previews</li>
-<li>Applied performance and stability improvements</li>
-<li>Disabled experimental blur by default while preserving saved preferences</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>
