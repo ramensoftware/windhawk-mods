@@ -6766,18 +6766,15 @@ static void* WINAPI rootChanged(void*, void*, void*, void*);
 static bool bind(HMODULE module) {
     // Only use ABI methods from a matching interface in this Explorer build.
     WindhawkUtils::SYMBOL_HOOK fileExplorerExtensionsDllHooks[] = {
-        {{L"?OnDpiChanged@FileExplorerTabItemControlVM@implementation@FileExplorerExtensions@winrt@@AEAA?AUfire_and_forget@4@UXamlRoot@Xaml@UI@Microsoft@4@UXamlRootChangedEventArgs@7894@@Z"}, &changed, rootChanged},
-        {{L"??_7?$produce@UFileExplorerTabControl@implementation@FileExplorerExtensions@winrt@@UIFileExplorerTabControl@34@@impl@winrt@@6B@"}, &controlTable},
-        {{L"??_7?$produce@UFileExplorerTabControlVM@implementation@FileExplorerExtensions@winrt@@UIFileExplorerTabControlVM@34@@impl@winrt@@6B@"}, &modelTable},
-        {{L"??_7?$produce@UFileExplorerTabItemControlVM@implementation@FileExplorerExtensions@winrt@@UIFileExplorerTabItemControlVM@34@@impl@winrt@@6B@"}, &itemTable},
-        {{L"?get_ViewModel@?$produce@UFileExplorerTabControl@implementation@FileExplorerExtensions@winrt@@UIFileExplorerTabControl@34@@impl@winrt@@UEAAHPEAPEAX@Z"}, &modelOf},
-        {{L"?MoveTabToPosition@?$produce@UFileExplorerTabControlVM@implementation@FileExplorerExtensions@winrt@@UIFileExplorerTabControlVM@34@@impl@winrt@@UEAAHPEAXI@Z"}, &moveItem},
+        {{L"private: struct winrt::fire_and_forget __cdecl winrt::FileExplorerExtensions::implementation::FileExplorerTabItemControlVM::OnDpiChanged(struct winrt::Microsoft::UI::Xaml::XamlRoot,struct winrt::Microsoft::UI::Xaml::XamlRootChangedEventArgs)"}, &changed, rootChanged},
+        {{L"const winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::FileExplorerTabControl,struct winrt::FileExplorerExtensions::IFileExplorerTabControl>::`vftable'"}, &controlTable},
+        {{L"const winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::FileExplorerTabControlVM,struct winrt::FileExplorerExtensions::IFileExplorerTabControlVM>::`vftable'"}, &modelTable},
+        {{L"const winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::FileExplorerTabItemControlVM,struct winrt::FileExplorerExtensions::IFileExplorerTabItemControlVM>::`vftable'"}, &itemTable},
+        {{L"public: virtual int __cdecl winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::FileExplorerTabControl,struct winrt::FileExplorerExtensions::IFileExplorerTabControl>::get_ViewModel(void * *)"}, &modelOf},
+        {{L"public: virtual int __cdecl winrt::impl::produce<struct winrt::FileExplorerExtensions::implementation::FileExplorerTabControlVM,struct winrt::FileExplorerExtensions::IFileExplorerTabControlVM>::MoveTabToPosition(void *,unsigned int)"}, &moveItem},
     };
-    WH_HOOK_SYMBOLS_OPTIONS opts{sizeof(opts)};
-    // Match the precise WinRT ABI, including the projected interface tables.
-    opts.noUndecoratedSymbols = TRUE;
     if (!WindhawkUtils::HookSymbols(module, fileExplorerExtensionsDllHooks,
-                                    ARRAYSIZE(fileExplorerExtensionsDllHooks), &opts) ||
+                                    ARRAYSIZE(fileExplorerExtensionsDllHooks)) ||
         !changed || !modelOf || !moveItem || !controlTable || !modelTable || !itemTable)
         return false;
     return Wh_ApplyHookOperations() != FALSE;
