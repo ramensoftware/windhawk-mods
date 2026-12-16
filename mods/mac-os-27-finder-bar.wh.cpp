@@ -5955,6 +5955,9 @@ using MediaManager = winrt::Windows::Media::Control::GlobalSystemMediaTransportC
 // trabalhador esperar por eles antes de sair (o código deles é do mod).
 static std::atomic<bool> g_mediaEvOn{false};
 static std::atomic<int> g_mediaEvBusy{0};
+// Algo da barra mostra a mídia (Tocando agora ou o menu Controles): copiado dos
+// ajustes pela thread da barra (ExtrasPoll), para os avisos não lerem g_settings.
+static std::atomic<bool> g_mediaWanted{false};
 struct MediaSubs {
     winrt::event_token sessionsChanged{}, currentChanged{};
     struct One {
@@ -5967,7 +5970,7 @@ struct MediaSubs {
 static void MediaEvPoke() {
     g_mediaEvBusy++;
     // (Só se algo da barra mostra a mídia: Tocando agora, o menu Controles ou a Central aberta.)
-    if (g_mediaEvOn && (g_settings.showNowPlaying || g_settings.showGlobalMenu || g_ccOpenFlag)) CcQueue(JOB_MEDIA);
+    if (g_mediaEvOn && (g_mediaWanted || g_ccOpenFlag)) CcQueue(JOB_MEDIA);
     g_mediaEvBusy--;
 }
 // Assina o gerenciador (uma vez) e as sessões que existem agora (as novas e as
@@ -5975,13 +5978,14 @@ static void MediaEvPoke() {
 static void MediaSubsSync(MediaManager& mgr, MediaSubs& subs) {
     using namespace winrt::Windows::Media::Control;
     if (!mgr) return;
-    g_mediaEvOn = true;
     try {
         if (!subs.managerOn) {
             subs.sessionsChanged = mgr.SessionsChanged([](auto&&, auto&&) { MediaEvPoke(); });
             subs.currentChanged = mgr.CurrentSessionChanged([](auto&&, auto&&) { MediaEvPoke(); });
             subs.managerOn = true;
         }
+        // Só agora: se assinar falhar, a leitura de reserva continua a cada 3 s.
+        g_mediaEvOn = true;
         std::vector<GlobalSystemMediaTransportControlsSession> now;
         for (const auto& x : mgr.GetSessions()) now.push_back(x);
         // Tira as que não existem mais.
@@ -22496,7 +22500,8 @@ static void ExtrasPoll() {
     // também precisa saber qual app está tocando.) As leituras vêm dos avisos do
     // Windows (MediaSubsSync); esta é só uma reserva: a cada 3 s até o
     // gerenciador existir e os avisos estarem assinados, depois a cada 30 s.
-    if ((g_settings.showNowPlaying || g_settings.showGlobalMenu) && (first || n % (g_mediaEvOn ? 30 : 3) == 0) && !g_ccOpenFlag) CcQueue(JOB_MEDIA);
+    g_mediaWanted = g_settings.showNowPlaying || g_settings.showGlobalMenu;
+    if (g_mediaWanted && (first || n % (g_mediaEvOn ? 30 : 3) == 0) && !g_ccOpenFlag) CcQueue(JOB_MEDIA);
     if (g_settings.showNowPlaying) {
         AcquireSRWLockShared(&g_ccLock);
         e.mediaHas = g_ccShared.mediaHas;
