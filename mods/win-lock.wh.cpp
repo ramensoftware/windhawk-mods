@@ -177,9 +177,35 @@ static bool IsProxyStubCodeAddress(const void *addr) {
   if (n == 0 || n >= ARRAYSIZE(modPath)) return true;
   const wchar_t *leaf = wcsrchr(modPath, L'\\');
   leaf = leaf ? (leaf + 1) : modPath;
-  return _wcsicmp(leaf, L"combase.dll") == 0 ||
-         _wcsicmp(leaf, L"ole32.dll") == 0 ||
-         _wcsicmp(leaf, L"rpcrt4.dll") == 0;
+  if (_wcsicmp(leaf, L"combase.dll") == 0 ||
+      _wcsicmp(leaf, L"ole32.dll") == 0 ||
+      _wcsicmp(leaf, L"rpcrt4.dll") == 0 ||
+      _wcsicmp(leaf, L"actxprxy.dll") == 0) {
+    return true;
+  }
+  for (const wchar_t *p = leaf; *p; ++p) {
+    if (_wcsnicmp(p, L"ProxyStub", 9) == 0) return true;
+  }
+  return false;
+}
+
+static bool IsAllowedShellBrowserHookTarget(const void *addr) {
+  if (IsProxyStubCodeAddress(addr)) return false;
+  HMODULE hm = nullptr;
+  if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                          reinterpret_cast<LPCWSTR>(addr), &hm) ||
+      !hm) {
+    return false;
+  }
+  wchar_t modPath[MAX_PATH]{};
+  const DWORD n = GetModuleFileNameW(hm, modPath, ARRAYSIZE(modPath));
+  if (n == 0 || n >= ARRAYSIZE(modPath)) return false;
+  const wchar_t *leaf = wcsrchr(modPath, L'\\');
+  leaf = leaf ? (leaf + 1) : modPath;
+  return _wcsicmp(leaf, L"ExplorerFrame.dll") == 0 ||
+         _wcsicmp(leaf, L"shell32.dll") == 0 ||
+         _wcsicmp(leaf, L"ieframe.dll") == 0;
 }
 
 
@@ -10846,14 +10872,18 @@ static bool TryResolveLockedBrowseTarget(IShellBrowser *thisPtr,
                                          UINT wFlags,
                                          std::wstring &outLockedDirPath) {
   outLockedDirPath.clear();
-  if (!pidl) return false;
+  if (!pidl ||
+      (wFlags & (SBSP_PARENT | SBSP_NAVIGATEBACK | SBSP_NAVIGATEFORWARD)) != 0) {
+    return false;
+  }
 
   wchar_t buf[MAX_PATH * 2]{};
   bool gotPath = false;
-  if (!(wFlags & (SBSP_RELATIVE | SBSP_PARENT)) &&
+  if (!(wFlags & SBSP_RELATIVE) &&
       SHGetPathFromIDListW(reinterpret_cast<PCIDLIST_ABSOLUTE>(pidl), buf)) {
     gotPath = true;
-  } else if (thisPtr) {
+  } else if ((wFlags & SBSP_RELATIVE) != 0 && thisPtr &&
+             IsReadableVtableSlot(thisPtr, 15)) {
     ComPtr<IShellView> sv;
     if (SUCCEEDED(thisPtr->QueryActiveShellView(sv.GetAddressOf())) && sv) {
       ComPtr<IFolderView> fv;
@@ -16571,7 +16601,10 @@ static void CALLBACK BrowseWinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd,
   }
   auto *sb = reinterpret_cast<IShellBrowser *>(res);
   void *addr = nullptr;
-  if (!IsReadableVtableSlot(sb, 11, &addr) || !addr) return;
+  if (!IsReadableVtableSlot(sb, 11, &addr) ||
+      !IsAllowedShellBrowserHookTarget(addr)) {
+    return;
+  }
   if (!g_browseHooked.exchange(true)) {
     if (Wh_SetFunctionHook(addr, (void *)Hook_IShellBrowser_BrowseObject,
                            (void **)&OrigBrowseObject)) {
@@ -16608,7 +16641,8 @@ static void *GetDefFolderMenuInvokeCommandAddr() {
               &dcm, IID_PPV_ARGS(pcm.GetAddressOf()))) &&
           pcm) {
         void **vtbl = *reinterpret_cast<void ***>(pcm.Get());
-        addr = vtbl ? vtbl[4] : nullptr;
+        void *cand = vtbl ? vtbl[4] : nullptr;
+        if (cand && !IsProxyStubCodeAddress(cand)) addr = cand;
       }
     }
     CoTaskMemFree(pidlWin);
@@ -16621,11 +16655,16 @@ static void InitBrowseObjectHook() {
                                     LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (expFrame) {
     // ExplorerFrame.dll
-  WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK hooks[] = {
         {
             {
+                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned * __ptr64,unsigned int) __ptr64)",
+                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const * __ptr64,unsigned int) __ptr64)",
+                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned *,unsigned int))",
+                LR"(public: virtual long __cdecl CShellBrowser::BrowseObject(struct _ITEMIDLIST_RELATIVE const *,unsigned int))",
+                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned * __ptr64,unsigned int) __ptr64)",
+                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const * __ptr64,unsigned int) __ptr64)",
                 LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const *,unsigned int))",
-                LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const * __ptr64,unsigned int))",
                 LR"(public: virtual long __cdecl CShellBrowser2::BrowseObject(struct _ITEMIDLIST_RELATIVE const __unaligned *,unsigned int))",
             },
             &OrigBrowseObject,
@@ -16636,43 +16675,40 @@ static void InitBrowseObjectHook() {
     WindhawkUtils::HookSymbols(expFrame, hooks, ARRAYSIZE(hooks));
     if (OrigBrowseObject) {
       g_browseHooked = true;
-      Wh_Log(L"Symbol-hooked CShellBrowser2::BrowseObject");
+      Wh_Log(L"Symbol-hooked CShellBrowser::BrowseObject");
       return;
     }
   }
 
-  ComPtr<IShellWindows> sw;
-  if (SUCCEEDED(CoCreateInstance(CLSID_ShellWindows, nullptr,
-                               CLSCTX_LOCAL_SERVER | CLSCTX_INPROC_SERVER,
-                               IID_PPV_ARGS(sw.GetAddressOf()))) &&
-      sw) {
-    long count = 0;
-    if (SUCCEEDED(sw->get_Count(&count))) {
-      for (long i = 0; i < count; i++) {
-        VARIANT vi{};
-        vi.vt = VT_I4;
-        vi.lVal = i;
-        ComPtr<IDispatch> disp;
-        if (FAILED(sw->Item(vi, disp.GetAddressOf())) || !disp) continue;
-        ComPtr<IServiceProvider> sp;
-        ComPtr<IShellBrowser> sb;
-        if (SUCCEEDED(disp.As(&sp)) && sp &&
-            SUCCEEDED(sp->QueryService(SID_STopLevelBrowser,
-                                       IID_PPV_ARGS(sb.GetAddressOf()))) &&
-            sb) {
-          void **vtbl = *reinterpret_cast<void ***>(sb.Get());
-          void *addr = vtbl ? vtbl[11] : nullptr;
-          if (addr &&
-              Wh_SetFunctionHook(addr, (void *)Hook_IShellBrowser_BrowseObject,
-                                 (void **)&OrigBrowseObject)) {
-            g_browseHooked = true;
-            Wh_Log(L"Vtable-hooked IShellBrowser::BrowseObject at %p", addr);
-            return;
-          }
-        }
+  // In-process fallback only (avoid cross-apartment COM proxies from IShellWindows).
+  struct BrowseProbeCtx {
+    bool hooked = false;
+    static BOOL CALLBACK EnumProc(HWND w, LPARAM lp) {
+      auto *ctx = reinterpret_cast<BrowseProbeCtx *>(lp);
+      if (ctx->hooked) return FALSE;
+      HWND dv = FindDefViewForShellHwnd(w);
+      if (!dv) return TRUE;
+      DWORD_PTR res = 0;
+      if (!SendMessageTimeoutW(dv, WM_USER + 7, 0, 0,
+                               SMTO_ABORTIFHUNG | SMTO_NORMAL, 100, &res) ||
+          res == 0) {
+        return TRUE;
       }
+      auto *sb = reinterpret_cast<IShellBrowser *>(res);
+      void *addr = nullptr;
+      if (IsReadableVtableSlot(sb, 11, &addr) &&
+          IsAllowedShellBrowserHookTarget(addr) &&
+          Wh_SetFunctionHook(addr, (void *)Hook_IShellBrowser_BrowseObject,
+                             (void **)&OrigBrowseObject)) {
+        g_browseHooked = true;
+        ctx->hooked = true;
+        Wh_Log(L"Vtable-hooked IShellBrowser::BrowseObject at %p", addr);
+        return FALSE;
+      }
+      return TRUE;
     }
-  }
+  } ctx;
+  EnumWindows(BrowseProbeCtx::EnumProc, reinterpret_cast<LPARAM>(&ctx));
 }
 
 static DWORD WINAPI LockerUiThreadProc(LPVOID) {
@@ -16924,7 +16960,7 @@ static void InitFileOperationHooks() {
     return;
   }
   void **vtbl = *reinterpret_cast<void ***>(fo.Get());
-  if (!vtbl) return;
+  if (!vtbl || IsProxyStubCodeAddress(vtbl[12])) return;
   Wh_SetFunctionHook(vtbl[12], (void *)Hook_FileOp_RenameItem,
                      (void **)&OrigFileOpRenameItem);
   Wh_SetFunctionHook(vtbl[13], (void *)Hook_FileOp_RenameItems,
