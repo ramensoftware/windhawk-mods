@@ -161,6 +161,7 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
 - Screen recording uses Win+Shift+R and needs an up-to-date Snipping Tool.
 - Replying from the pill works with apps that register a notification activator with Windows; otherwise the pill opens the app and copies your text. Notification buttons show only when the app registers that activator or the button opens a link; Windows' own notifications and some Store apps keep their buttons in Windows.
 - The desktops dots read Windows' virtual desktops from the registry (Windows has no public API for them); a future Windows update could change where they're kept.
+- The desktops dots switch desktops with Windows' own shortcuts, one step at a time, so a jump of several desktops plays each switch, and while a window running as administrator is in front Windows ignores those shortcuts (click another window first).
 - The brightness pill for the brightness keys needs a display that reports brightness to Windows (laptop screens); an external monitor's own buttons aren't seen.
 - With live glass, the bar's liquid backgrounds and the Glass background without "live", the bar (and, with live glass, the panels) doesn't show up in screenshots.
 - If Windhawk itself runs as administrator (portable mode started elevated), the bar doesn't show the tray icons: letting the shell's tray data reach an elevated bar would also let any app send it fake icons.
@@ -1153,7 +1154,10 @@ struct Bar {
     bool marquee = false;          // o nome da música está passando
     bool liveWave = false;         // a onda do Tocando agora (Atividades ao Vivo) dançando
     D2D1_RECT_F deskPill{};          // áreas de trabalho no centro: onde está a pílula (as pílulas de aviso saem dela)
+    RECT deskPillPub{};              // o que foi deixado nas propriedades da janela (só reescreve quando muda)
+    bool deskPillOn = false;
     ID2D1Bitmap* liveArt = nullptr;  // Atividades ao Vivo: a capa no oval do Tocando agora
+    ID2D1BitmapBrush* liveArtBrush = nullptr;  // (a capa como pincel: preenche o quadrado arredondado sem camada)
     UINT liveArtSerial = ~0u;
     ULONGLONG fsSince = 0;         // desde quando há algo em tela cheia
     std::wstring marqueeText;      // ... e qual nome (recomeça quando muda)
@@ -1644,8 +1648,10 @@ static float DeskGeom(float left, float is, DeskGeo& g) {
         p = 1 - (1 - p) * (1 - p) * (1 - p);
     }
     float x = left, gap = 4.5f * is;
+    // Mais de 12 áreas: só 12 bolinhas; da 12ª em diante, a última fica acesa.
+    int cur = std::min(g_deskCur, g.n - 1);
     for (int i = 0; i < g.n; i++) {
-        float wgt = (i == g_deskCur ? p : 0) + (g.animating && i == g_deskAnimFrom && i != g_deskCur ? 1 - p : 0);
+        float wgt = (i == cur ? p : 0) + (g.animating && i == g_deskAnimFrom && i != cur ? 1 - p : 0);
         g.w[i] = 6 * is + 9 * is * wgt;
         g.x[i] = x;
         x += g.w[i] + (i + 1 < g.n ? gap : 0);
@@ -3102,48 +3108,58 @@ static void SetVolume(int percent) {
 
 // Menu Controles: o volume só do app (o mixer de volume do Windows), não o do
 // sistema, como o Aumentar/Diminuir Volume do app Música. Vale para todas as
-// sessões de áudio do programa (o Spotify toca por um processo filho).
+// sessões de áudio do programa (o Spotify toca por um processo filho), em
+// todas as saídas de som ativas (o app pode tocar numa que não é a padrão).
 // Devolve o novo volume (0 a 100), ou -1 se o app não tem sessão de áudio.
 static int AppVolumeStep(const std::wstring& exe, float delta) {
-    if (exe.empty() || !GetEndpointVolume(eRender)) return -1;  // (cria g_mmEnum)
-    IMMDevice* dev = nullptr;
-    IAudioSessionManager2* mgr = nullptr;
-    IAudioSessionEnumerator* en = nullptr;
+    if (exe.empty()) return -1;
+    if (IAudioEndpointVolume* ev = GetEndpointVolume(eRender)) ev->Release();  // (cria g_mmEnum)
+    if (!g_mmEnum) return -1;
     int result = -1;
-    if (SUCCEEDED(g_mmEnum->GetDefaultAudioEndpoint(eRender, eConsole, &dev)) && dev &&
-        SUCCEEDED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, (void**)&mgr)) && mgr &&
-        SUCCEEDED(mgr->GetSessionEnumerator(&en)) && en) {
-        int count = 0;
-        en->GetCount(&count);
-        for (int k = 0; k < count && k < 64; k++) {
-            IAudioSessionControl* c = nullptr;
-            IAudioSessionControl2* c2 = nullptr;
-            ISimpleAudioVolume* sv = nullptr;
-            DWORD pid = 0;
-            if (SUCCEEDED(en->GetSession(k, &c)) && c &&
-                SUCCEEDED(c->QueryInterface(__uuidof(IAudioSessionControl2), (void**)&c2)) && c2 &&
-                SUCCEEDED(c2->GetProcessId(&pid)) && pid) {
-                std::wstring path = GetProcessPath(pid);
-                size_t sl = path.find_last_of(L"\\/");
-                std::wstring base = sl == std::wstring::npos ? path : path.substr(sl + 1);
-                if (_wcsicmp(base.c_str(), exe.c_str()) == 0 &&
-                    SUCCEEDED(c->QueryInterface(__uuidof(ISimpleAudioVolume), (void**)&sv)) && sv) {
-                    float v = 1.0f;
-                    sv->GetMasterVolume(&v);
-                    v = std::clamp(v + delta, 0.0f, 1.0f);
-                    sv->SetMasterVolume(v, nullptr);
-                    if (v > 0) sv->SetMute(FALSE, nullptr);
-                    result = (int)std::lround(v * 100);
+    IMMDeviceCollection* devs = nullptr;
+    if (FAILED(g_mmEnum->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &devs)) || !devs) return -1;
+    UINT nDev = 0;
+    devs->GetCount(&nDev);
+    for (UINT d = 0; d < nDev && d < 16; d++) {
+        IMMDevice* dev = nullptr;
+        IAudioSessionManager2* mgr = nullptr;
+        IAudioSessionEnumerator* en = nullptr;
+        if (SUCCEEDED(devs->Item(d, &dev)) && dev &&
+            SUCCEEDED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, (void**)&mgr)) && mgr &&
+            SUCCEEDED(mgr->GetSessionEnumerator(&en)) && en) {
+            int count = 0;
+            en->GetCount(&count);
+            for (int k = 0; k < count && k < 64; k++) {
+                IAudioSessionControl* c = nullptr;
+                IAudioSessionControl2* c2 = nullptr;
+                ISimpleAudioVolume* sv = nullptr;
+                DWORD pid = 0;
+                if (SUCCEEDED(en->GetSession(k, &c)) && c &&
+                    SUCCEEDED(c->QueryInterface(__uuidof(IAudioSessionControl2), (void**)&c2)) && c2 &&
+                    SUCCEEDED(c2->GetProcessId(&pid)) && pid) {
+                    std::wstring path = GetProcessPath(pid);
+                    size_t sl = path.find_last_of(L"\\/");
+                    std::wstring base = sl == std::wstring::npos ? path : path.substr(sl + 1);
+                    if (_wcsicmp(base.c_str(), exe.c_str()) == 0 &&
+                        SUCCEEDED(c->QueryInterface(__uuidof(ISimpleAudioVolume), (void**)&sv)) && sv) {
+                        float v = 1.0f;
+                        sv->GetMasterVolume(&v);
+                        v = std::clamp(v + delta, 0.0f, 1.0f);
+                        sv->SetMasterVolume(v, nullptr);
+                        if (v > 0) sv->SetMute(FALSE, nullptr);
+                        result = (int)std::lround(v * 100);
+                    }
                 }
+                SafeRelease(sv);
+                SafeRelease(c2);
+                SafeRelease(c);
             }
-            SafeRelease(sv);
-            SafeRelease(c2);
-            SafeRelease(c);
         }
+        SafeRelease(en);
+        SafeRelease(mgr);
+        SafeRelease(dev);
     }
-    SafeRelease(en);
-    SafeRelease(mgr);
-    SafeRelease(dev);
+    devs->Release();
     return result;
 }
 
@@ -4500,6 +4516,11 @@ static std::wstring DiskSize(ULONGLONG b) {
         for (wchar_t& c : out)
             if (c == L'.') c = dec[0];
     return out;
+}
+static std::wstring SysmonNum(int v) {
+    std::wstring n = std::to_wstring(std::clamp(v, 0, 100));
+    while (n.size() < 3) n.insert(n.begin(), (wchar_t)0x2007);  // espaço de algarismo
+    return n;
 }
 // Monitor do sistema: CPU e memória com a barra de uso, e o Gerenciador de Tarefas.
 static HMENU BuildSysmonMenu() {
@@ -5925,6 +5946,97 @@ static void CcDoRadios(unsigned jobs) {
 
 using MediaManager = winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
 
+// Avisos do Windows em vez de perguntar a cada 3 s: o gerenciador avisa quando
+// as sessões mudam (um app começa ou para de tocar) e cada sessão avisa quando
+// muda o estado (tocando, pausa, aleatório, repetir) ou a faixa. Cada aviso só
+// pede uma leitura ao trabalhador (JOB_MEDIA); tudo é lido e montado lá.
+// Os avisos chegam em threads do Windows: g_mediaEvOn barra os que chegarem
+// depois de desligados, e g_mediaEvBusy conta os que estão rodando, para o
+// trabalhador esperar por eles antes de sair (o código deles é do mod).
+static std::atomic<bool> g_mediaEvOn{false};
+static std::atomic<int> g_mediaEvBusy{0};
+struct MediaSubs {
+    winrt::event_token sessionsChanged{}, currentChanged{};
+    struct One {
+        winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession session{nullptr};
+        winrt::event_token playback{}, props{};
+    };
+    std::vector<One> sessions;
+    bool managerOn = false;
+};
+static void MediaEvPoke() {
+    g_mediaEvBusy++;
+    // (Só se algo da barra mostra a mídia: Tocando agora, o menu Controles ou a Central aberta.)
+    if (g_mediaEvOn && (g_settings.showNowPlaying || g_settings.showGlobalMenu || g_ccOpenFlag)) CcQueue(JOB_MEDIA);
+    g_mediaEvBusy--;
+}
+// Assina o gerenciador (uma vez) e as sessões que existem agora (as novas e as
+// que sumiram são acertadas a cada leitura).
+static void MediaSubsSync(MediaManager& mgr, MediaSubs& subs) {
+    using namespace winrt::Windows::Media::Control;
+    if (!mgr) return;
+    g_mediaEvOn = true;
+    try {
+        if (!subs.managerOn) {
+            subs.sessionsChanged = mgr.SessionsChanged([](auto&&, auto&&) { MediaEvPoke(); });
+            subs.currentChanged = mgr.CurrentSessionChanged([](auto&&, auto&&) { MediaEvPoke(); });
+            subs.managerOn = true;
+        }
+        std::vector<GlobalSystemMediaTransportControlsSession> now;
+        for (const auto& x : mgr.GetSessions()) now.push_back(x);
+        // Tira as que não existem mais.
+        for (size_t i = 0; i < subs.sessions.size();) {
+            bool still = false;
+            for (const auto& x : now)
+                if (x == subs.sessions[i].session) still = true;
+            if (still) {
+                i++;
+                continue;
+            }
+            try {
+                subs.sessions[i].session.PlaybackInfoChanged(subs.sessions[i].playback);
+                subs.sessions[i].session.MediaPropertiesChanged(subs.sessions[i].props);
+            } catch (...) {
+            }
+            subs.sessions.erase(subs.sessions.begin() + i);
+        }
+        // Assina as novas.
+        for (const auto& x : now) {
+            bool known = false;
+            for (const auto& o : subs.sessions)
+                if (o.session == x) known = true;
+            if (known || subs.sessions.size() >= 32) continue;
+            MediaSubs::One o;
+            o.session = x;
+            o.playback = x.PlaybackInfoChanged([](auto&&, auto&&) { MediaEvPoke(); });
+            o.props = x.MediaPropertiesChanged([](auto&&, auto&&) { MediaEvPoke(); });
+            subs.sessions.push_back(o);
+        }
+    } catch (...) {
+    }
+}
+// Desliga tudo (o trabalhador está saindo) e espera os avisos que já estavam rodando.
+static void MediaSubsStop(MediaManager& mgr, MediaSubs& subs) {
+    g_mediaEvOn = false;
+    for (auto& o : subs.sessions) {
+        try {
+            o.session.PlaybackInfoChanged(o.playback);
+            o.session.MediaPropertiesChanged(o.props);
+        } catch (...) {
+        }
+    }
+    subs.sessions.clear();
+    if (mgr && subs.managerOn) {
+        try {
+            mgr.SessionsChanged(subs.sessionsChanged);
+            mgr.CurrentSessionChanged(subs.currentChanged);
+        } catch (...) {
+        }
+    }
+    subs.managerOn = false;
+    for (int i = 0; i < 100 && g_mediaEvBusy > 0; i++) Sleep(10);
+}
+
 // A sessão de mídia a usar. A "atual" do Windows pode sumir ou passar para
 // outro app quando a música é pausada e o app minimizado (ex.: Spotify); aí vale
 // a do mesmo app de antes, senão a que estiver tocando, senão a primeira em pausa.
@@ -5961,9 +6073,10 @@ static winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSession
     return paused ? paused : current;
 }
 
-static void CcDoMedia(unsigned jobs, MediaManager& mgr) {
+static void CcDoMedia(unsigned jobs, MediaManager& mgr, MediaSubs& subs) {
     using namespace winrt::Windows::Media::Control;
     if (!mgr) mgr = CcAwait(GlobalSystemMediaTransportControlsSessionManager::RequestAsync());
+    MediaSubsSync(mgr, subs);  // (os avisos pedem as próximas leituras)
     auto session = CcPickSession(mgr);
     if (!session) {
         AcquireSRWLockExclusive(&g_ccLock);
@@ -6170,6 +6283,7 @@ static DWORD WINAPI CcWorkerProc(LPVOID) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     {
         MediaManager media{nullptr};
+        MediaSubs mediaSubs;
         IWbemServices* wmi = nullptr;
         int brightMode = 0;  // 0 desconhecido, 1 WMI, 2 DDC, 3 nenhum
         HANDLE waits[2] = {g_ccStop, g_ccJobEvent};
@@ -6184,7 +6298,7 @@ static DWORD WINAPI CcWorkerProc(LPVOID) {
             }
             if (jobs & (JOB_MEDIA | JOB_MEDIA_PREV | JOB_MEDIA_TOGGLE | JOB_MEDIA_NEXT | JOB_MEDIA_SEEK | JOB_MEDIA_SHUFFLE |
                         JOB_MEDIA_REPEAT | JOB_MEDIA_STOP)) {
-                try { CcDoMedia(jobs, media); } catch (...) { Wh_Log(L"Mídia: erro"); }
+                try { CcDoMedia(jobs, media, mediaSubs); } catch (...) { Wh_Log(L"Mídia: erro"); }
             }
             if (jobs & JOB_HOTSPOT) HotspotStart();  // (numa thread própria: pode demorar)
             if (jobs & (JOB_READ_BRIGHT | JOB_SET_BRIGHT)) {
@@ -6213,6 +6327,7 @@ static DWORD WINAPI CcWorkerProc(LPVOID) {
             }
             CcNotifyUi();
         }
+        MediaSubsStop(media, mediaSubs);
         if (wmi) wmi->Release();
     }
     winrt::uninit_apartment();
@@ -21607,7 +21722,8 @@ static bool GlassConfirm(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabe
 static std::wstring RegText(HKEY root, PCWSTR key, PCWSTR name) {
     wchar_t buf[256] = L"";
     DWORD cb = sizeof(buf);
-    if (RegGetValueW(root, key, name, RRF_RT_REG_SZ, nullptr, buf, &cb) != ERROR_SUCCESS) return L"";
+    // (A visão de 64 bits do registro, também no windhawk.exe de 32 bits do Windhawk 1.7.)
+    if (RegGetValueW(root, key, name, RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY, nullptr, buf, &cb) != ERROR_SUCCESS) return L"";
     std::wstring v = buf;
     while (!v.empty() && v.back() == L' ') v.pop_back();
     size_t a = v.find_first_not_of(L' ');
@@ -21619,7 +21735,7 @@ static void AboutThisPc() {
     std::wstring build = RegText(HKEY_LOCAL_MACHINE, kNt, L"CurrentBuild");
     std::wstring display = RegText(HKEY_LOCAL_MACHINE, kNt, L"DisplayVersion");
     DWORD ubr = 0, cb = sizeof(ubr);
-    RegGetValueW(HKEY_LOCAL_MACHINE, kNt, L"UBR", RRF_RT_REG_DWORD, nullptr, &ubr, &cb);
+    RegGetValueW(HKEY_LOCAL_MACHINE, kNt, L"UBR", RRF_RT_REG_DWORD | RRF_SUBKEY_WOW6464KEY, nullptr, &ubr, &cb);
     // O registro ainda diz "Windows 10" no Windows 11 (build 22000 em diante).
     if (_wtoi(build.c_str()) >= 22000 && product.rfind(L"Windows 10", 0) == 0) product.replace(8, 2, L"11");
     if (product.empty()) product = L"Windows";
@@ -22376,9 +22492,11 @@ static void ExtrasPoll() {
         e.camApps.clear();
         g_privWatch[0].armed = g_privWatch[1].armed = false;  // ao religar, lê de novo
     }
-    // Tocando agora: pede a leitura ao trabalhador e copia o último resultado.
-    // (O menu Controles também precisa saber qual app está tocando.)
-    if ((g_settings.showNowPlaying || g_settings.showGlobalMenu) && n % 3 == 0 && !g_ccOpenFlag) CcQueue(JOB_MEDIA);
+    // Tocando agora: copia o último resultado do trabalhador. (O menu Controles
+    // também precisa saber qual app está tocando.) As leituras vêm dos avisos do
+    // Windows (MediaSubsSync); esta é só uma reserva: a cada 3 s até o
+    // gerenciador existir e os avisos estarem assinados, depois a cada 30 s.
+    if ((g_settings.showNowPlaying || g_settings.showGlobalMenu) && (first || n % (g_mediaEvOn ? 30 : 3) == 0) && !g_ccOpenFlag) CcQueue(JOB_MEDIA);
     if (g_settings.showNowPlaying) {
         AcquireSRWLockShared(&g_ccLock);
         e.mediaHas = g_ccShared.mediaHas;
@@ -26772,6 +26890,7 @@ static void OpenItemMenu(Bar* b, int idx) {
             int v = AppVolumeStep(g_active.exe, cmd == ID_MC_VOLUP ? 0.1f : -0.1f);
             if (v >= 0) IslandShow(v == 0 ? 0xE74F : 0xE767, 0xFF375F, TF(L"Volume de %s", {g_active.name}),
                                    std::to_wstring(v) + L"%");
+            else IslandShow(0xE7F3, 0x8E8E93, TF(L"Volume de %s", {g_active.name}), T(L"Nenhum som deste app agora"));
             FocusActive();
             return;
         }
@@ -26873,26 +26992,41 @@ static bool BarLogoImage(Bar* b, float x0, float y0, float size) {
     return true;
 }
 
+static const PCWSTR kDeskPillProps[] = {L"FinderBar.DeskPill", L"FinderBar.DeskPill.L", L"FinderBar.DeskPill.T",
+                                        L"FinderBar.DeskPill.R", L"FinderBar.DeskPill.B", L"FinderBar.DeskPill.Bottom"};
+// Tira todas as propriedades (a pílula saiu do centro, ou a janela vai ser destruída).
+static void UnpublishDeskPill(Bar* b) {
+    if (!b || !b->hwnd || !b->deskPillOn) return;
+    for (PCWSTR name : kDeskPillProps) RemovePropW(b->hwnd, name);
+    b->deskPillOn = false;
+    b->deskPillPub = RECT{};
+}
 static void PublishDeskPill(Bar* b) {
     if (!b || !b->hwnd) return;
     const D2D1_RECT_F& p = b->deskPill;
-    bool on = p.right > p.left;
     RECT wr{};
-    if (on && !GetWindowRect(b->hwnd, &wr)) on = false;
-    auto put = [&](const wchar_t* name, LONG v) { SetPropW(b->hwnd, name, (HANDLE)(INT_PTR)v); };
-    if (!on) {
-        if (GetPropW(b->hwnd, L"FinderBar.DeskPill")) RemovePropW(b->hwnd, L"FinderBar.DeskPill");
+    if (!(p.right > p.left) || !GetWindowRect(b->hwnd, &wr)) {
+        UnpublishDeskPill(b);
         return;
     }
-    put(L"FinderBar.DeskPill.L", wr.left + (LONG)std::floor(p.left));
-    put(L"FinderBar.DeskPill.T", wr.top + (LONG)std::floor(p.top));
-    put(L"FinderBar.DeskPill.R", wr.left + (LONG)std::ceil(p.right));
-    put(L"FinderBar.DeskPill.B", wr.top + (LONG)std::ceil(p.bottom));
+    RECT r = {wr.left + (LONG)std::floor(p.left), wr.top + (LONG)std::floor(p.top), wr.left + (LONG)std::ceil(p.right),
+              wr.top + (LONG)std::ceil(p.bottom)};
+    // Só escreve quando a pílula mudou de lugar (o desenho roda muitas vezes por segundo).
+    if (b->deskPillOn && EqualRect(&r, &b->deskPillPub) && (LONG)(INT_PTR)GetPropW(b->hwnd, L"FinderBar.DeskPill.Bottom") == wr.bottom)
+        return;
+    auto put = [&](PCWSTR name, LONG v) { SetPropW(b->hwnd, name, (HANDLE)(INT_PTR)v); };
+    put(L"FinderBar.DeskPill.L", r.left);
+    put(L"FinderBar.DeskPill.T", r.top);
+    put(L"FinderBar.DeskPill.R", r.right);
+    put(L"FinderBar.DeskPill.B", r.bottom);
     put(L"FinderBar.DeskPill.Bottom", wr.bottom);
     put(L"FinderBar.DeskPill", 1);
+    b->deskPillOn = true;
+    b->deskPillPub = r;
 }
 
 static void ReleaseDeviceResources(Bar* b) {
+    SafeRelease(b->liveArtBrush);
     SafeRelease(b->liveArt);
     b->liveArtSerial = ~0u;
     SafeRelease(b->logoBmp);
@@ -27605,7 +27739,9 @@ static void Render(Bar* b) {
                 break;
             case K_SYSMON:
                 if (g_settings.showSysmon && g_status.cpu >= 0)
-                    right.push_back({K_SYSMON, L"CPU " + std::to_wstring(g_status.cpu) + L"%  RAM " + std::to_wstring(std::max(0, g_status.ram)) + L"%",
+                    // Os números ocupam sempre o lugar de "100" (espaços de algarismo à
+                    // esquerda), para a largura não mudar e os ícones não pularem.
+                    right.push_back({K_SYSMON, L"CPU " + SysmonNum(g_status.cpu) + L"%  RAM " + SysmonNum(g_status.ram) + L"%",
                                      false, 1.0f, L""});
                 break;
             case K_DISK:
@@ -27972,22 +28108,20 @@ static void Render(Bar* b) {
                     if (serial != b->liveArtSerial) bytes = g_ccShared.thumb;
                     ReleaseSRWLockShared(&g_ccLock);
                     if (serial != b->liveArtSerial) {
+                        SafeRelease(b->liveArtBrush);
                         SafeRelease(b->liveArt);
                         if (!bytes.empty()) b->liveArt = DecodeImage(b->rt, bytes, 0, side, side);
+                        if (b->liveArt) b->rt->CreateBitmapBrush(b->liveArt, &b->liveArtBrush);
                         b->liveArtSerial = serial;
                     }
                     D2D1_RECT_F ar = D2D1::RectF(ax, ay, ax + side, ay + side);
-                    if (b->liveArt && !shadowPass) {
-                        ID2D1RoundedRectangleGeometry* geo = nullptr;
-                        ID2D1Layer* layer = nullptr;
-                        if (SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(ar, side * 0.3f, side * 0.3f), &geo)) &&
-                            SUCCEEDED(b->rt->CreateLayer(&layer))) {
-                            b->rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), geo), layer);
-                            b->rt->DrawBitmap(b->liveArt, ar, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-                            b->rt->PopLayer();
-                        }
-                        SafeRelease(layer);
-                        SafeRelease(geo);
+                    if (b->liveArtBrush && !shadowPass) {
+                        // A capa preenche o quadrado arredondado direto (o pincel é criado
+                        // uma vez por capa; nada é criado a cada quadro).
+                        D2D1_SIZE_F bs = b->liveArt->GetSize();
+                        b->liveArtBrush->SetTransform(D2D1::Matrix3x2F::Scale(bs.width > 0 ? side / bs.width : 1, bs.height > 0 ? side / bs.height : 1) *
+                                                      D2D1::Matrix3x2F::Translation(ax, ay));
+                        b->rt->FillRoundedRectangle(D2D1::RoundedRect(ar, side * 0.3f, side * 0.3f), b->liveArtBrush);
                     } else if (!b->liveArt) {
                         BarGlyph(b, (wchar_t)0xEC4F, std::round(ax + side / 2), cy, s);
                     }
@@ -29376,7 +29510,7 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int notches = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
             if (hit >= 0 && b->items[hit].kind == K_DESKS) {
                 // Roda para cima: a área da esquerda; para baixo: a da direita.
-                if (notches && !g_deskSteps) DeskSwitchTo(std::clamp(g_deskCur - (notches > 0 ? 1 : -1), 0, g_deskCount - 1));
+                if (notches && !g_deskSteps) DeskSwitchTo(std::clamp(g_deskCur - (notches > 0 ? 1 : -1), 0, std::min(g_deskCount, kDeskMax) - 1));  // (só até a última bolinha)
             } else if (hit >= 0 && b->items[hit].kind == K_VOL) {
                 SetVolume(g_status.volume + notches * 4);
             } else if (hit >= 0 && b->items[hit].kind == K_DISPLAY) {
@@ -29843,7 +29977,13 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
                     // guarda. Os seguintes são mudanças: mostra a pílula do brilho.
                     int v = (int)*(const DWORD*)ps->Data;
                     static int last = -1;
-                    if (last >= 0 && v != last && v >= 0 && v <= 100) {
+                    // Só com alguém usando o PC: a tela escurecendo por inatividade e o brilho
+                    // adaptável enquanto ninguém mexe também mudam o valor. (Uma janela curta,
+                    // de 1 a 2 s, deixaria de fora as teclas Fn de brilho de muitos notebooks,
+                    // que o firmware trata sem passar pela entrada do Windows.)
+                    LASTINPUTINFO li{sizeof(li)};
+                    bool recentInput = GetLastInputInfo(&li) && GetTickCount() - li.dwTime < 10000;
+                    if (last >= 0 && v != last && v >= 0 && v <= 100 && recentInput) {
                         AcquireSRWLockExclusive(&g_ccLock);
                         g_ccShared.bright = v;
                         ReleaseSRWLockExclusive(&g_ccLock);
@@ -29926,6 +30066,7 @@ static void CreateBars() {
 static void DestroyBars() {
     for (Bar* b : g_bars) {
         if (b->handle) DestroyWindow(b->handle);
+        UnpublishDeskPill(b);  // (as propriedades saem antes da janela)
         DestroyWindow(b->hwnd);
         ReleaseBarResources(b);
         delete b;
@@ -31374,6 +31515,7 @@ const UiTr kUiTr[] = {
     {L"Vidro bem mais fosco quando você quiser e o Visual Sequoia em Personalizar tema; e o mod agora também em russo.", L"Much more frosted glass when you want it, and the Sequoia look in Customize theme; the mod now also speaks Russian.", L"Vidrio mucho más esmerilado cuando quieras y el aspecto Sequoia en Personalizar tema; y el mod ahora también en ruso.", L"Un verre bien plus dépoli si vous le souhaitez et le look Sequoia dans Personnaliser le thème ; le mod existe aussi en russe.", L"Auf Wunsch viel stärkeres Milchglas und der Sequoia-Look unter Design anpassen; der Mod spricht jetzt auch Russisch.", L"Vetro molto più smerigliato quando vuoi e l’aspetto Sequoia in Personalizza tema; e la mod ora anche in russo.", L"需要时可使用更磨砂的玻璃，并可在“自定义主题”中使用 Sequoia 外观；模组现已支持俄语。", L"Гораздо более матовое стекло по желанию и вид Sequoia в «Настроить тему»; мод теперь и на русском."},
     {L"Grade", L"Grid", L"Cuadrícula", L"Grille", L"Raster", L"Griglia", L"网格", L"Сетка"},
     {L"Automático", L"Automatic", L"Automático", L"Automatique", L"Automatisch", L"Automatico", L"自动", L"Автоматически"},
+    {L"Nenhum som deste app agora", L"No sound from this app right now", L"Esta app no suena ahora", L"Aucun son de cette app pour le moment", L"Diese App gibt gerade keinen Ton aus", L"Nessun suono da questa app al momento", L"此应用当前没有声音", L"Это приложение сейчас не воспроизводит звук"},
 };
 const size_t kUiTrCount = ARRAYSIZE(kUiTr);
 
