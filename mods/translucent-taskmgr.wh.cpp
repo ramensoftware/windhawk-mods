@@ -24,9 +24,10 @@ Requires Windows 11 22H2 or later, with transparency effects on. Like every acry
 opaque while inactive.
 
 Notes:
-- If the mod is enabled while Task Manager is open, the window is made one pixel wider for a moment
-  to find the page shown. When it is minimized, maximized or snapped, the header of that page
-  becomes transparent after the next page switch instead.
+- If the mod is enabled while Task Manager is open, it finds the page shown through Task Manager's
+  symbols. Should they be unavailable, the window is made one pixel wider for a moment instead; when
+  it is minimized, maximized or snapped, the header of that page then becomes transparent after the
+  next page switch.
 - Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
   the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).
 
@@ -81,6 +82,7 @@ How it works:
 #include <d2d1.h>
 #include <dwrite_3.h>
 #undef GetCurrentTime  // Clashes with a member of the XAML animation headers.
+#include <emmintrin.h>
 #include <winrt/base.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Composition.Desktop.h>
@@ -135,6 +137,7 @@ std::unordered_set<HWND> g_mainWindows;
 std::unordered_set<HWND> g_trackedChildren;
 UINT kUnsubclassMessage;  // Registered in Wh_ModInit, not under the loader lock.
 UINT kRelayoutMessage;    // Posted to the main window when the row font setting changes.
+UINT kFlushHeldMessage;   // Posted by g_heldTimer: paints have been held behind pending clears for a frame.
 // Settings: read on the engine thread (init, settings change), used on the UI thread.
 std::atomic<int> g_tintAlpha = 51;   // Opacity of the background tint, 0..255.
 std::atomic<bool> g_rowFont = true;  // Replace the row font.
@@ -197,7 +200,7 @@ bool g_addedClipChildren = false;
 
 // Cleared together with the next presentation, so the old page stays until the new one is drawn.
 std::unordered_map<HWND, std::vector<RECT>> g_pendingClears;
-// When each main window's first pending clear was queued. WM_TIMER waits while input keeps
+// When each main window's first paint was held behind pending clears. WM_TIMER waits while input keeps
 // arriving (a splitter or chart drag), so held paints are also shown once this is a frame old.
 std::unordered_map<HWND, ULONGLONG> g_clearsSince;
 constexpr ULONGLONG kMaxHeldPaint = 16;
@@ -240,7 +243,12 @@ bool IsListWindow(HWND hwnd) {
     return false;
 }
 
+// A chart's fresh surface taken with GetDC (see GetDC_Hook) and whether anything was copied into it.
+thread_local HDC t_watchedDc;
+thread_local bool t_watchedDrawn;
+
 void FreeSurface(ListSurface& s) {
+    if (s.dc && s.dc == t_watchedDc) t_watchedDc = nullptr;  // The handle can be reused.
     if (s.dc) {
         SelectObject(s.dc, s.oldBitmap);
         DeleteDC(s.dc);
@@ -391,6 +399,19 @@ constexpr int kSubtleFillGain = 2;
 constexpr int kSubtleFillMax = 32;
 
 // Rebuilds premultiplied alpha: background -> tint alpha, far from background -> opaque.
+// Replaces the run of `in` starting at x with `out`, four pixels at a time; returns where it ends.
+// Most of a repaint is such runs (the page background), so this is most of RebuildAlpha's work.
+int RepeatRun(DWORD* row, int x, int end, DWORD in, DWORD out) {
+    const __m128i want = _mm_set1_epi32(int(in)), put = _mm_set1_epi32(int(out));
+    for (; x + 4 <= end; x += 4) {
+        __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(row + x));
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(v, want)) != 0xFFFF) break;
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(row + x), put);
+    }
+    for (; x < end && row[x] == in; ++x) row[x] = out;
+    return x;
+}
+
 void RebuildAlpha(HWND hwnd, ListSurface& s, const RECT& rc) {
     // A small repainted rect can be mostly text, so the background is taken from large repaints only
     // (the rest of the buffer already holds rebuilt pixels).
@@ -435,6 +456,7 @@ void RebuildAlpha(HWND hwnd, ListSurface& s, const RECT& rc) {
             DWORD c = row[x];
             if (haveLast && c == lastIn) {
                 row[x] = lastOut;
+                x = RepeatRun(row, x + 1, rc.right, lastIn, lastOut) - 1;
                 continue;
             }
             bool run = (haveLast && ((lastIn ^ c) & 0xFFFFFF) == 0) ||
@@ -1032,6 +1054,7 @@ void ExcludeChildren(HDC dc, HWND list, HWND main, std::vector<HWND>* movedChart
 }
 
 LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR);
+void FlushHeldPaints(HWND main);
 
 using DwmSetWindowAttribute_t = decltype(&DwmSetWindowAttribute);
 DwmSetWindowAttribute_t DwmSetWindowAttribute_Original = DwmSetWindowAttribute;
@@ -1466,6 +1489,10 @@ LRESULT CALLBACK MainSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PT
         DefSubclassProc(hwnd, WM_SETTINGCHANGE, 0, reinterpret_cast<LPARAM>(L"ImmersiveColorSet"));
         return 0;
     }
+    if (msg == kFlushHeldMessage) {
+        FlushHeldPaints(hwnd);
+        return 0;
+    }
     if (msg == kRelayoutMessage) {
         RelayoutDirectUi(hwnd);
         RedrawEverything(hwnd);
@@ -1573,6 +1600,42 @@ void SchedulePresent(HWND main) {
     }
 }
 
+// WM_TIMER (SchedulePresent) is not delivered while input keeps arriving: dragging the Performance
+// splitter held its paints for up to a second. A posted message is delivered before input, so a
+// thread pool timer posts one a frame after the first held paint.
+PTP_TIMER g_heldTimer;
+std::atomic<HWND> g_heldMain;
+
+void CALLBACK FlushHeldSoon(PTP_CALLBACK_INSTANCE, PVOID, PTP_TIMER) {
+    if (HWND main = g_heldMain.exchange(nullptr); main && !g_unloading) {
+        PostMessageW(main, kFlushHeldMessage, 0, 0);
+    }
+}
+
+void ArmHeldFlush(HWND main) {
+    if (!g_heldTimer || g_unloading) {
+        return;
+    }
+    g_heldMain = main;
+    LARGE_INTEGER due;
+    due.QuadPart = -LONGLONG(kMaxHeldPaint) * 10000;  // Relative, in 100 ns units.
+    FILETIME ft{due.LowPart, DWORD(due.HighPart)};
+    SetThreadpoolTimer(g_heldTimer, &ft, 0, 0);
+}
+
+// Paints still waiting are drawn now, so the frame shown is whole rather than whatever was drawn
+// in the frame so far.
+void FlushHeldPaints(HWND main) {
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_mutex);
+        if (g_pendingClears.find(main) == g_pendingClears.end()) {
+            return;
+        }
+    }
+    RedrawWindow(main, nullptr, nullptr, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    PresentPending(main);
+}
+
 // Ordinary paints (scrolling, live updates) are shown at once: WM_TIMER comes after every other
 // message, so deferring them makes scrolling lag. Only while a page switch has cleared areas waiting
 // are paints held back, to be shown together with the clearing.
@@ -1589,9 +1652,13 @@ void Present(HWND hwnd, ListSurface& s, const RECT& rc) {
         return;
     }
     UnionRect(&s.pending, &s.pending, &rc);
-    if (auto since = g_clearsSince.find(main);
-        since != g_clearsSince.end() && GetTickCount64() - since->second >= kMaxHeldPaint) {
+    // Counted from the first held paint: a page switch's burst of paints stays together however
+    // long the navigation before it took, while a drag still shows a frame at a time.
+    auto [since, first] = g_clearsSince.try_emplace(main, GetTickCount64());
+    if (GetTickCount64() - since->second >= kMaxHeldPaint) {
         PresentPending(main);
+    } else if (first) {
+        ArmHeldFlush(main);
     }
 }
 
@@ -1600,6 +1667,41 @@ void Present(HWND hwnd, ListSurface& s, const RECT& rc) {
 // window scrolled visibly slower).
 using ScrollWindowEx_t = decltype(&ScrollWindowEx);
 ScrollWindowEx_t ScrollWindowEx_Original;
+
+// Moves the list pixels already shown in the main window instead of copying the whole moved image
+// again: on a maximized 4K window that copy took ~16 ms a step, as GDI waits for DWM on the window's
+// surface. Only when the shown image is current (nothing held) and not cut by a parent. Called under
+// g_mutex.
+bool ScrollShown(HWND hwnd, const ListSurface& s, const RECT& moved, int dx, int dy) {
+    HWND main = GetAncestor(hwnd, GA_ROOT);
+    if (g_pendingClears.count(main) || !IsRectEmpty(&s.pending) || !IsWindowVisible(hwnd)) {
+        return false;
+    }
+    POINT offset{};
+    MapWindowPoints(hwnd, main, &offset, 1);
+    RECT to = moved;
+    OffsetRect(&to, offset.x, offset.y);
+    RECT visible = to;
+    RECT from = to;  // The source must be shown too, or hidden pixels move in.
+    OffsetRect(&from, -dx, -dy);
+    RECT shownFrom = from;
+    if (!ClipToParents(hwnd, main, visible) || !EqualRect(&visible, &to) ||
+        !ClipToParents(hwnd, main, shownFrom) || !EqualRect(&shownFrom, &from)) {
+        return false;
+    }
+    HDC dc = GetDCEx(main, nullptr, DCX_CACHE);
+    if (!dc) {
+        Wh_Log(L"GetDCEx failed: %u", GetLastError());
+        return false;
+    }
+    std::vector<HWND> charts;
+    ExcludeChildren(dc, hwnd, main, HasClass(hwnd, L"DirectUIHWND") ? &charts : nullptr);
+    BOOL ok = BitBlt_Original(dc, to.left, to.top, to.right - to.left, to.bottom - to.top, dc, to.left - dx,
+                              to.top - dy, SRCCOPY);
+    ReleaseDC_Original(main, dc);
+    if (!charts.empty()) PresentMovedCharts(charts);
+    return ok;
+}
 
 bool ScrollSurface(HWND hwnd, int dx, int dy, const RECT* scroll, const RECT* clip) {
     RECT client;
@@ -1627,7 +1729,9 @@ bool ScrollSurface(HWND hwnd, int dx, int dy, const RECT* scroll, const RECT* cl
         BitBlt_Original(s.dc, dst.left, dst.top, dst.right - dst.left, dst.bottom - dst.top, s.dc, src.left,
                         src.top, SRCCOPY);
         GdiFlush();
-        Present(hwnd, s, dst);
+        if (!ScrollShown(hwnd, s, dst, dx, dy)) {
+            Present(hwnd, s, dst);
+        }
     }
     return true;
 }
@@ -1660,7 +1764,6 @@ void ClearInMain(HWND hwnd, const RECT& screenRect) {
         auto& clears = g_pendingClears[main];
         first = clears.empty();
         clears.push_back(rc);
-        if (first) g_clearsSince[main] = GetTickCount64();
     }
     RedrawWindow(main, &rc, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
     // The list host is layered, so the main window's invalidation does not reach it: the page
@@ -2314,6 +2417,22 @@ struct TextOp {
 using TextOps = std::vector<std::unique_ptr<TextOp>>;
 thread_local std::unordered_map<HDC, TextOps> t_text;
 
+
+// One row across the middle: catches a fill drawn by a call the hooks do not see. Reading more of a
+// fresh DIB faults its untouched pages in, which cost more than the scan it replaces.
+bool SampledEmpty(const ListSurface& s) {
+    if (!s.bits || s.width <= 0 || s.height <= 0) return true;
+    const DWORD* row = s.bits + size_t(s.height / 2) * s.width;
+    for (int i = 0; i < 32; ++i) {
+        if (row[size_t(s.width - 1) * i / 31]) return false;
+    }
+    return true;
+}
+
+void NoteBlit(HDC dst) {
+    if (dst == t_watchedDc) t_watchedDrawn = true;
+}
+
 // thread_local destructors do not run for a thread that outlives the mod: frees the buckets now.
 void FreeThreadText() {
     std::unordered_map<HDC, TextOps>().swap(t_text);
@@ -2677,6 +2796,11 @@ RECT DeviceRect(HDC dc, int x, int y, int cx, int cy) {
 // Moves the masks inside the copied source rect to the destination DC.
 void TransferText(HDC src, int sx, int sy, HDC dst, int x, int y, int cx, int cy) {
     if (!t_paintDepth || t_compositing || !src || src == dst || t_text.empty()) return;
+    // A one-pixel line is a read-back (the list samples each cell it just drew), not a copy of the
+    // text to where it will be shown: the runs stay in the source.
+    if (cx <= 1 || cy <= 1) {
+        return;
+    }
     auto it = t_text.find(src);
     if (it == t_text.end() || it->second.empty()) {
         return;
@@ -2707,6 +2831,7 @@ void TransferText(HDC src, int sx, int sy, HDC dst, int x, int y, int cx, int cy
 
 BOOL WINAPI BitBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, DWORD rop) {
     BOOL ok = BitBlt_Original(dst, x, y, cx, cy, src, sx, sy, rop);
+    if (ok) NoteBlit(dst);
     if (ok) TransferText(src, sx, sy, dst, x, y, cx, cy);
     return ok;
 }
@@ -2727,6 +2852,7 @@ void TransferScaled(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int 
 BOOL WINAPI StretchBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy,
                             DWORD rop) {
     BOOL ok = StretchBlt_Original(dst, x, y, cx, cy, src, sx, sy, scx, scy, rop);
+    if (ok) NoteBlit(dst);
     if (ok) {
         TransferScaled(dst, x, y, cx, cy, src, sx, sy, scx, scy);
     }
@@ -2736,6 +2862,7 @@ BOOL WINAPI StretchBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int 
 BOOL WINAPI GdiAlphaBlend_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy,
                                BLENDFUNCTION blend) {
     BOOL ok = GdiAlphaBlend_Original(dst, x, y, cx, cy, src, sx, sy, scx, scy, blend);
+    if (ok) NoteBlit(dst);
     if (ok) {
         TransferScaled(dst, x, y, cx, cy, src, sx, sy, scx, scy);
     }
@@ -2745,6 +2872,7 @@ BOOL WINAPI GdiAlphaBlend_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, i
 BOOL WINAPI GdiTransparentBlt_Hook(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx,
                                    int scy, UINT key) {
     BOOL ok = GdiTransparentBlt_Original(dst, x, y, cx, cy, src, sx, sy, scx, scy, key);
+    if (ok) NoteBlit(dst);
     if (ok) {
         TransferScaled(dst, x, y, cx, cy, src, sx, sy, scx, scy);
     }
@@ -2779,66 +2907,104 @@ void ReleaseText() {
 }
 
 // Draws the runs that reached a surface with Direct2D, bound to the surface's premultiplied DIB.
-void CompositeText(ListSurface& s, const RECT& rc, TextOps& ops) {
-    if (ops.empty()) {
-        return;
-    }
-    ID2D1DCRenderTarget*& target = g_target;
-    ID2D1SolidColorBrush*& brush = g_brush;
-    if (!target) {
+// The shared Direct2D target, created on first use. Under g_mutex.
+ID2D1DCRenderTarget* TextTarget() {
+    if (!g_target) {
         D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
             D2D1_RENDER_TARGET_TYPE_SOFTWARE,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        HRESULT hr = g_d2d->CreateDCRenderTarget(&props, &target);
+        HRESULT hr = g_d2d->CreateDCRenderTarget(&props, &g_target);
         if (SUCCEEDED(hr)) {
-            hr = target->CreateSolidColorBrush(D2D1::ColorF(0), &brush);
+            hr = g_target->CreateSolidColorBrush(D2D1::ColorF(0), &g_brush);
         }
         if (FAILED(hr)) {
             Wh_Log(L"Direct2D target failed: %08X", hr);
             ReleaseTextTarget();
-            return;
+            return nullptr;
         }
         // Exactly what XAML does in this process (observed on its DrawGlyphRun calls): default
         // antialiasing, which is greyscale on a target with alpha, and Direct2D's default rendering
         // parameters.
-        target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_DEFAULT);
+        g_target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_DEFAULT);
     }
-    GdiFlush();
-    t_compositing = true;
-    if (FAILED(target->BindDC(s.dc, &rc))) {
-        t_compositing = false;
-        return;
+    return g_target;
+}
+
+// Draws the runs [first, last) into `rc` of the surface. False if the target had to be dropped.
+bool DrawTextBatch(ListSurface& s, const RECT& rc, TextOps::iterator first, TextOps::iterator last) {
+    ID2D1DCRenderTarget* target = TextTarget();
+    if (!target || FAILED(target->BindDC(s.dc, &rc))) {
+        return target != nullptr;
     }
     target->BeginDraw();
     std::optional<COLORREF> lastColor;
-    for (auto& op : ops) {
+    for (auto it = first; it != last; ++it) {
+        const TextOp& op = **it;
         RECT clip;
-        if (!IntersectRect(&clip, &op->clip, &rc)) {
+        if (!IntersectRect(&clip, &op.clip, &rc)) {
             continue;
         }
         OffsetRect(&clip, -rc.left, -rc.top);
         target->PushAxisAlignedClip(D2D1::RectF(FLOAT(clip.left), FLOAT(clip.top), FLOAT(clip.right),
                                                 FLOAT(clip.bottom)),
                                     D2D1_ANTIALIAS_MODE_ALIASED);
-        if (lastColor != op->color) {
-            brush->SetColor(D2D1::ColorF(GetRValue(op->color) / 255.0f, GetGValue(op->color) / 255.0f,
-                                         GetBValue(op->color) / 255.0f));
-            lastColor = op->color;
+        if (lastColor != op.color) {
+            g_brush->SetColor(D2D1::ColorF(GetRValue(op.color) / 255.0f, GetGValue(op.color) / 255.0f,
+                                           GetBValue(op.color) / 255.0f));
+            lastColor = op.color;
         }
-        DWRITE_GLYPH_RUN run{op->face.get(), op->emSize, UINT32(op->glyphs.size()), op->glyphs.data(),
-                             op->advances.data(), nullptr, FALSE, 0};
-        target->DrawGlyphRun(D2D1::Point2F(FLOAT(op->origin.x - rc.left), FLOAT(op->origin.y - rc.top)), &run,
-                             brush, DWRITE_MEASURING_MODE_NATURAL);
+        DWRITE_GLYPH_RUN run{op.face.get(), op.emSize, UINT32(op.glyphs.size()), op.glyphs.data(),
+                             op.advances.data(), nullptr, FALSE, 0};
+        target->DrawGlyphRun(D2D1::Point2F(FLOAT(op.origin.x - rc.left), FLOAT(op.origin.y - rc.top)), &run,
+                             g_brush, DWRITE_MEASURING_MODE_NATURAL);
         target->PopAxisAlignedClip();
     }
     HRESULT hr = target->EndDraw();
-    t_compositing = false;
     if (FAILED(hr)) {
         Wh_Log(L"Direct2D draw failed: %08X", hr);
         if (hr == D2DERR_RECREATE_TARGET) {
             ReleaseTextTarget();
+            return false;
         }
     }
+    return true;
+}
+
+LONGLONG Area(const RECT& r) {
+    return LONGLONG(r.right - r.left) * (r.bottom - r.top);
+}
+
+// Direct2D copies the whole bound rect in and out of the DIB, so the runs are drawn in batches of
+// neighbours, each bound to its own ink: bound to all of a maximized 4K page, a repaint with the
+// sidebar labels and one header run took ~12 ms. Batches keep the draw order.
+void CompositeText(ListSurface& s, const RECT& painted, TextOps& ops) {
+    GdiFlush();
+    t_compositing = true;
+    RECT batch{};
+    LONGLONG inked = 0;
+    auto first = ops.begin();
+    for (auto it = ops.begin(); it != ops.end(); ++it) {
+        RECT ink;
+        if (!IntersectRect(&ink, &(*it)->clip, &(*it)->bounds) || !IntersectRect(&ink, &ink, &painted)) {
+            continue;
+        }
+        RECT grown;
+        UnionRect(&grown, &batch, &ink);
+        // Joined while the union stays mostly ink: rows of a list, not a sidebar and a far header.
+        constexpr LONGLONG kSlack = 64 * 64;
+        if (!IsRectEmpty(&batch) && Area(grown) > 2 * (inked + Area(ink)) + kSlack) {
+            if (!DrawTextBatch(s, batch, first, it)) break;
+            first = it;
+            grown = ink;
+            inked = 0;
+        }
+        batch = grown;
+        inked += Area(ink);
+    }
+    if (!IsRectEmpty(&batch)) {
+        DrawTextBatch(s, batch, first, ops.end());
+    }
+    t_compositing = false;
 }
 
 // Starts drawing a list window into its surface instead of its real DC. Nested starts (a chart
@@ -2914,9 +3080,15 @@ HDC EndRedirect(HWND hwnd, HDC dc, RECT rc, bool* redirected) {
     if (HasClass(hwnd, L"CvChartWindow")) {
         // During resize chartv can acquire and release the new DC before
         // copying any pixels. Leave that empty DIB transparent; rebuilding
-        // its alpha would turn every zero into opaque black.
-        if (s.fresh && std::all_of(s.bits, s.bits + s.width * s.height,
-                                           [](DWORD pixel) { return pixel == 0; })) {
+        // its alpha would turn every zero into opaque black. For a GetDC the
+        // copies are watched: scanning the empty DIB on every resize step was
+        // most of the time spent dragging the Performance splitter.
+        bool watched = t_watchedDc == s.dc;
+        bool empty = s.fresh && (watched ? !t_watchedDrawn && SampledEmpty(s)
+                                         : std::all_of(s.bits, s.bits + s.width * s.height,
+                                                       [](DWORD pixel) { return pixel == 0; }));
+        if (watched) t_watchedDc = nullptr;
+        if (empty) {
             SetRectEmpty(&rc);
         }
         DWORD background;
@@ -3012,6 +3184,9 @@ HDC WINAPI GetDC_Hook(HWND hwnd) {
     }
     if (nested) {
         ReleaseDC_Original(hwnd, dc);
+    } else if (std::lock_guard<std::recursive_mutex> lock(g_mutex); g_surfaces[hwnd].fresh) {
+        t_watchedDc = surface;
+        t_watchedDrawn = false;
     }
     return surface;
 }
@@ -3591,6 +3766,33 @@ int32_t WINAPI MeasurePerformance_Hook(void* self, winrt::Windows::Foundation::S
     return hr;
 }
 
+// Task Manager's AppLogic singleton holds the content Frame: read directly, the Frame is found
+// without a layout pass, which a maximized or snapped window cannot be given (it would lose that
+// state if resized). Only located, not hooked.
+using AppLogicCurrent_t = void**(WINAPI*)(void** result);
+AppLogicCurrent_t AppLogicCurrent;
+using GetContentFrame_t = int32_t(WINAPI*)(void* self, void** result);
+GetContentFrame_t AppLogicGetContentFrame;
+
+wux::Controls::Frame AppLogicFrame() {
+    if (!AppLogicCurrent || !AppLogicGetContentFrame) {
+        return nullptr;
+    }
+    try {
+        winrt::Windows::Foundation::IInspectable logic{nullptr};
+        AppLogicCurrent(winrt::put_abi(logic));
+        if (!logic) {
+            return nullptr;
+        }
+        winrt::Windows::Foundation::IInspectable content{nullptr};
+        winrt::check_hresult(AppLogicGetContentFrame(winrt::get_abi(logic), winrt::put_abi(content)));
+        return content ? content.try_as<wux::Controls::Frame>() : nullptr;
+    } catch (...) {
+        Wh_Log(L"AppLogic frame: %08X", winrt::to_hresult());
+        return nullptr;
+    }
+}
+
 bool HookPageLoaded() {
     WindhawkUtils::SYMBOL_HOOK taskmgrExeHooks[] = {
         {{LR"(public: struct winrt::Windows::UI::Xaml::Controls::Frame __cdecl winrt::TaskManagerApp::implementation::NavigationControl::ContentFrame(void))"},
@@ -3600,6 +3802,10 @@ bool HookPageLoaded() {
          &MeasureProcesses_Original, MeasureProcesses_Hook, true},
         {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::TaskManagerApp::implementation::PerformancePage,struct winrt::Windows::UI::Xaml::IFrameworkElementOverrides>::MeasureOverride(struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
          &MeasurePerformance_Original, MeasurePerformance_Hook, true},
+        {{LR"(public: static struct winrt::TaskManagerApp::AppLogic __cdecl winrt::TaskManagerApp::AppLogic::Current(void))"},
+         &AppLogicCurrent, nullptr, true},
+        {{LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::TaskManagerApp::implementation::AppLogic,struct winrt::TaskManagerApp::IAppLogic>::GetContentFrame(void * *))"},
+         &AppLogicGetContentFrame, nullptr, true},
     };
     if (!WindhawkUtils::HookSymbols(GetModuleHandleW(nullptr), taskmgrExeHooks, ARRAYSIZE(taskmgrExeHooks))) {
         Wh_Log(L"Task Manager symbols not found");
@@ -3638,7 +3844,15 @@ bool IsSnapped(HWND hwnd) {
 }
 
 void FindPageNow(HWND main) {
-    if (g_unloading || IsIconic(main) || IsZoomed(main) || IsSnapped(main) || g_resizedMain) {
+    if (g_unloading || g_resizedMain) {
+        return;
+    }
+    if (auto frame = AppLogicFrame()) {
+        WatchFrame(frame);
+        RedrawEverything(main, false);
+        return;
+    }
+    if (IsIconic(main) || IsZoomed(main) || IsSnapped(main)) {
         return;  // The header turns transparent at the next page switch.
     }
     if (!GetWindowRect(main, &g_resizedFrom) || !SetTimer(main, kRestoreSizeTimer, kFindPageTimeout, nullptr)) {
@@ -3658,7 +3872,9 @@ void StopFindingPage(HWND main) {
 }
 
 void FindCurrentPage(HWND main) {
-    if (MeasureProcesses_Original && MeasurePerformance_Original && !SetTimer(main, kFindPageTimer, 0, nullptr)) {
+    bool measured = MeasureProcesses_Original && MeasurePerformance_Original;
+    bool direct = AppLogicCurrent && AppLogicGetContentFrame;
+    if ((measured || direct) && !SetTimer(main, kFindPageTimer, 0, nullptr)) {
         Wh_Log(L"Page detection timer failed: %u", GetLastError());
     }
 }
@@ -3857,7 +4073,8 @@ BOOL Wh_ModInit() {
     kUnsubclassMessage = RegisterWindowMessageW(L"translucent-taskmgr-unsubclass");
     kSetUpMessage = RegisterWindowMessageW(L"translucent-taskmgr-setup");
     kRelayoutMessage = RegisterWindowMessageW(L"translucent-taskmgr-relayout");
-    if (!kUnsubclassMessage || !kSetUpMessage || !kRelayoutMessage) {
+    kFlushHeldMessage = RegisterWindowMessageW(L"translucent-taskmgr-flush-held");
+    if (!kUnsubclassMessage || !kSetUpMessage || !kRelayoutMessage || !kFlushHeldMessage) {
         Wh_Log(L"RegisterWindowMessage failed: %u", GetLastError());
         return FALSE;  // 0 would be taken for WM_NULL.
     }
@@ -3890,6 +4107,10 @@ BOOL Wh_ModInit() {
     WindhawkUtils::SetFunctionHook(DwmExtendFrameIntoClientArea, DwmExtendFrameIntoClientArea_Hook,
                                    &DwmExtendFrameIntoClientArea_Original);
     xaml::HookPageLoaded();
+    g_heldTimer = CreateThreadpoolTimer(FlushHeldSoon, nullptr, nullptr);
+    if (!g_heldTimer) {
+        Wh_Log(L"Held paint timer failed: %u", GetLastError());  // Held paints then wait for WM_TIMER.
+    }
     return TRUE;
 }
 
@@ -3914,6 +4135,13 @@ void Wh_ModBeforeUninit() {
     }
     for (HWND main : mains) {
         if (IsWindow(main)) SendMessageW(main, WM_NULL, 0, 0);
+    }
+    // After the barrier: no paint is redirected any more, so nothing arms the timer again.
+    if (g_heldTimer) {
+        SetThreadpoolTimer(g_heldTimer, nullptr, 0, 0);
+        WaitForThreadpoolTimerCallbacks(g_heldTimer, TRUE);
+        CloseThreadpoolTimer(g_heldTimer);
+        g_heldTimer = nullptr;
     }
 }
 
