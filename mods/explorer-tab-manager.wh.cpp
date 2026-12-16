@@ -2,7 +2,7 @@
 // @id              explorer-tab-manager
 // @name            Explorer Tab Manager
 // @description     Find, pin and reopen File Explorer tabs. Keep each project in its own workspace.
-// @version         1.0.0
+// @version         1.0.1
 // @author          Maxxwell Quinn
 // @github          https://github.com/MXXQN
 // @license         MIT
@@ -2897,6 +2897,16 @@ static FolderCommand folderCommand(int argc, PCWSTR const* argv) {
     if (path.size() > 3 && path.back() == L'\\') path.pop_back();
     if (select && path.size() <= 3) return {};
     return {std::move(path), select};
+}
+
+// A shared desktop can own folder frames too. At sign-in the bare shell
+// command can arrive before Windows has published its desktop window.
+enum class FolderHost { None, Desktop, Separate };
+static constexpr FolderHost folderHost(DWORD shellPid, DWORD pid, bool factory, int argc) {
+    if (shellPid && shellPid == pid) return FolderHost::Desktop;
+    if (factory) return FolderHost::Separate;
+    if (!shellPid && argc == 1) return FolderHost::Desktop;
+    return FolderHost::None;
 }
 
 static std::wstring explorerFile() {
@@ -6699,7 +6709,8 @@ void WINAPI EntryPoint_Hook() {
 // Some callers ask the shell to open a folder through COM instead of
 // launching an explorer.exe command. Only the process owning the temporary
 // window can suppress its entire DWM surface (including the title bar).
-// Listen in the Explorer folder server, never in the desktop shell.
+// Keep surface handling in the separate folder server. A shared desktop
+// only needs the tab controls on the folder frames that it actually owns.
 #undef GetCurrentTime
 // Windhawk 1.6.1 uses WINAPI after a lambda parameter list. Clang with
 // -fms-extensions needs the attribute spelling there on 32-bit x86.
@@ -7644,6 +7655,7 @@ struct FolderServer {
     };
     static inline thread_local FolderServer* self{};
     static inline HANDLE stop{}, thread{};
+    static inline bool sharedDesktop{};
     std::vector<HWND> known;
     std::vector<Pending> pending;
 
@@ -7703,6 +7715,39 @@ struct FolderServer {
             return true;
         });
     }
+    static void updateControls(TabMenu& menu, HWND tool) {
+#if defined(_M_X64)
+        PinUI::refreshSpaces(tool);
+#endif
+        menu.update();
+        PinUI::poll();
+    }
+
+    // No launch interception or window hiding in the desktop process.
+    // Don't load symbols or enumerate tabs for another process's windows.
+    static DWORD WINAPI watchDesktop(void*) {
+        TabMenu menu;
+        do {
+            auto shell=GetShellWindow();
+            DWORD owner{};
+            if (!shell || !GetWindowThreadProcessId(shell,&owner)) continue;
+            if (owner!=GetCurrentProcessId()) break;
+            HWND frame=nullptr;
+            while ((frame=FindWindowExW(nullptr,frame,L"CabinetWClass",nullptr))) {
+                if (ours(frame)) break;
+            }
+            if (!frame) {
+                menu.detach();
+                continue;
+            }
+            auto tool=FindWindowExW(HWND_MESSAGE,nullptr,DirectLinks::name,nullptr);
+            if (tool && toolPeer(tool)) updateControls(menu,tool);
+            else menu.detach();
+        } while (WaitForSingleObject(stop,500)==WAIT_TIMEOUT);
+        menu.detach();
+        return 0;
+    }
+
     static DWORD WINAPI watch(void*) {
         ULONGLONG nextPinCheck=0;
         FolderServer state;
@@ -7723,11 +7768,7 @@ struct FolderServer {
                 auto tool=FindWindowExW(HWND_MESSAGE,nullptr,DirectLinks::name,nullptr);
                 if (auto mode=number(tool,L"ExplorerTabManager.Routing.1"))
                     openFoldersInTabs=mode==2 && accountAllowed(L"tabsAccountSid") && accountAllowed(L"accountSid");
-#if defined(_M_X64)
-                PinUI::refreshSpaces(tool);
-#endif
-                menu.update();
-                PinUI::poll();
+                updateControls(menu,tool);
                 nextPinCheck=GetTickCount64()+450;
             }
             DWORD delay = state.pending.empty() ? 600 : 40;
@@ -7742,9 +7783,10 @@ struct FolderServer {
         return 0;
     }
 
-    static BOOL start() {
+    static BOOL start(FolderHost host) {
         if (!accountAllowed(L"accountSid") || !accountAllowed(L"tabsAccountSid") ||
             (!Wh_GetIntSetting(L"openFoldersInTabs") && !Wh_GetIntSetting(L"tabShortcuts") && !Wh_GetIntSetting(L"useWorkspaces"))) return FALSE;
+        sharedDesktop=host==FolderHost::Desktop;
         Preferences p; p.read();
         openFoldersInTabs = p.get(L"openFoldersInTabs");
         tabShortcuts = Wh_GetIntSetting(L"tabShortcuts") != 0;
@@ -7756,7 +7798,7 @@ struct FolderServer {
     // inside the interval allowed by the Windhawk lifecycle callbacks.
     static void afterInit() {
         if (!stop) return;
-        thread = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr);
+        thread = CreateThread(nullptr, 0, sharedDesktop ? watchDesktop : watch, nullptr, 0, nullptr);
         if (!thread) {
             CloseHandle(stop);
             stop = nullptr;
@@ -7792,18 +7834,21 @@ static int WINAPI openFolderLink() {
 }
 
 static BOOL initFolderLauncher() {
-    if (!GetShellWindow() || !accountAllowed(L"accountSid") || !accountAllowed(L"tabsAccountSid")) return FALSE;
+    if (!accountAllowed(L"accountSid") || !accountAllowed(L"tabsAccountSid")) return FALSE;
+    DWORD shellPid{};
+    if (auto shell=GetShellWindow()) GetWindowThreadProcessId(shell,&shellPid);
     int count = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &count);
     if (!args) return FALSE;
     bool server = count == 3 && !_wcsnicmp(args[1], L"/factory,{", 10) &&
                   !_wcsicmp(args[2], L"-Embedding");
-    launchFolder = folderCommand(count, args);
+    auto host=folderHost(shellPid,GetCurrentProcessId(),server,count);
+    if (host==FolderHost::None && shellPid) launchFolder = folderCommand(count, args);
     LocalFree(args);
     // Windhawk can reload Explorer before the tool has recreated its
     // message window. The long-lived shell server waits for each request.
-    if (server) return FolderServer::start();
-    if (launchFolder.path.empty()) return FALSE;
+    if (host!=FolderHost::None) return FolderServer::start(host);
+    if (!shellPid || launchFolder.path.empty()) return FALSE;
     if (!FindWindowExW(HWND_MESSAGE,nullptr,DirectLinks::name,nullptr)) return FALSE;
     Preferences p;
     p.read();
