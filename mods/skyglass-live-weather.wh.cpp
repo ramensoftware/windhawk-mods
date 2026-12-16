@@ -28,7 +28,7 @@
 // @description:ja  タスクバーが窓の外の空になります。昼と夜、雨、雪、雷雨。クリックで予報も表示
 // @description:ko  작업 표시줄이 창밖 하늘로 바뀝니다. 낮과 밤, 비, 눈, 뇌우까지. 클릭하면 예보도 볼 수 있어요
 // @description:vi  Biến thanh tác vụ thành bầu trời ngoài cửa sổ: ngày và đêm, mưa, tuyết, dông bão, bấm vào để xem dự báo
-// @version         1.1.0
+// @version         1.1.1
 // @author          EvZem
 // @github          https://github.com/EvZem1
 // @include         explorer.exe
@@ -4174,6 +4174,19 @@ using RefCountBase_Decref_t = void(WINAPI*)(void* pThis);
 static RefCountBase_Decref_t RefCountBase_Decref_Original = nullptr;
 static void* CTaskBand_ITaskListWndSite_vftable = nullptr;
 
+// Why the taskbar isn't found, logged when the reason changes (the injector retries every 3 s).
+static wchar_t g_stage[96] = L"";
+static void Stage(const wchar_t* what, ...) {
+    wchar_t b[96];
+    va_list ap;
+    va_start(ap, what);
+    vswprintf_s(b, what, ap);
+    va_end(ap);
+    if (wcscmp(b, g_stage) == 0) return;
+    wcscpy_s(g_stage, b);
+    LOG(L"taskbar: %s", b);
+}
+
 static bool HookTaskbarSymbols() {
     HMODULE module = LoadLibraryExW(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!module) {
@@ -4204,16 +4217,19 @@ static HWND FindTaskbarWindow() {
 
 static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
     if (!CTaskBand_GetTaskbarHost_Original || !TaskbarHost_FrameHeight_Original || !RefCountBase_Decref_Original ||
-        !CTaskBand_ITaskListWndSite_vftable)
+        !CTaskBand_ITaskListWndSite_vftable) {
+        Stage(L"symbols missing: host %d frame %d decref %d vftable %d", !!CTaskBand_GetTaskbarHost_Original,
+              !!TaskbarHost_FrameHeight_Original, !!RefCountBase_Decref_Original, !!CTaskBand_ITaskListWndSite_vftable);
         return nullptr;
+    }
     HWND band = (HWND)GetPropW(taskbar, L"TaskbandHWND");
-    if (!band) return nullptr;
+    if (!band) { Stage(L"no TaskbandHWND"); return nullptr; }
     void* taskBand = (void*)GetWindowLongPtrW(band, 0);
-    if (!taskBand) return nullptr;
+    if (!taskBand) { Stage(L"no CTaskBand"); return nullptr; }
     void* site = taskBand;
     for (int i = 0;; i++) {
         if (*(void**)site == CTaskBand_ITaskListWndSite_vftable) break;
-        if (i == 20) return nullptr;
+        if (i == 20) { Stage(L"ITaskListWndSite not found in CTaskBand"); return nullptr; }
         site = (void**)site + 1;
     }
     void* hostPtr[2]{};
@@ -4222,7 +4238,7 @@ static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
         void* r;
         ~Release() { if (r) RefCountBase_Decref_Original(r); }
     } rel{hostPtr[1]};
-    if (!hostPtr[0]) return nullptr;
+    if (!hostPtr[0]) { Stage(L"no TaskbarHost"); return nullptr; }
     // The offset of the taskbar element is read from TaskbarHost::FrameHeight's
     // code (same as XamlRootFromTaskbarHostSharedPtr in taskbar-multirow).
     size_t offset = 0;
@@ -4244,16 +4260,18 @@ static XamlRoot GetTaskbarXamlRoot(HWND taskbar) {
 #error "Unsupported architecture"
 #endif
     if (!offset) {
-        static bool logged = false;
-        if (!logged) LOG(L"unsupported TaskbarHost::FrameHeight code");
-        logged = true;
+        const BYTE* c = (const BYTE*)TaskbarHost_FrameHeight_Original;
+        Stage(L"unsupported FrameHeight code %02X %02X %02X %02X %02X %02X %02X %02X", c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
         return nullptr;
     }
     auto unk = *(::IUnknown**)((BYTE*)hostPtr[0] + offset);
-    if (!unk) return nullptr;
+    if (!unk) { Stage(L"no taskbar element at offset %u", (unsigned)offset); return nullptr; }
     FrameworkElement el{nullptr};
     unk->QueryInterface(winrt::guid_of<FrameworkElement>(), winrt::put_abi(el));
-    return el ? el.XamlRoot() : nullptr;
+    if (!el) { Stage(L"taskbar element is not a FrameworkElement (offset %u)", (unsigned)offset); return nullptr; }
+    auto root = el.XamlRoot();
+    if (!root) Stage(L"no XamlRoot");
+    return root;
 }
 
 // Run a function on the window's thread (XAML is accessible only from it).
@@ -4284,14 +4302,14 @@ static LRESULT CALLBACK RunHookProc(int code, WPARAM wParam, LPARAM lParam) {
 static bool RunOnWindowThread(HWND hwnd, std::function<void()> fn) {
     if (!g_runMsg) g_runMsg = RegisterWindowMessageW(L"Skyglass_RunOnWindowThread");
     DWORD tid = GetWindowThreadProcessId(hwnd, nullptr);
-    if (!tid) return false;
+    if (!tid) { Stage(L"no thread for the taskbar window"); return false; }
     if (tid == GetCurrentThreadId()) {
         fn();
         return true;
     }
     std::lock_guard callers(g_runCallers);
     HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, RunHookProc, nullptr, tid);
-    if (!hook) return false;
+    if (!hook) { Stage(L"SetWindowsHookEx failed: %lu", GetLastError()); return false; }
     LPARAM seq;
     {
         std::lock_guard lk(g_runState);
@@ -4304,6 +4322,7 @@ static bool RunOnWindowThread(HWND hwnd, std::function<void()> fn) {
     std::lock_guard lk(g_runState);
     bool ran = !g_runJob;  // job was taken = done (or running right now)
     g_runJob = nullptr;
+    if (!(ok != 0 && ran)) Stage(L"the taskbar thread didn't run the job (timeout or busy)");
     return ok != 0 && ran;
 }
 
@@ -5047,10 +5066,11 @@ static void EnsureInjected() {
     auto xamlRoot = GetTaskbarXamlRoot(taskbar);
     if (!xamlRoot) return;
     auto content = xamlRoot.Content().try_as<FrameworkElement>();
+    if (!content) { Stage(L"XamlRoot has no content"); return; }
     auto frame = FindChild(content, [](FrameworkElement const& e) { return winrt::get_class_name(e) == L"Taskbar.TaskbarFrame"; });
-    if (!frame) return;
+    if (!frame) { Stage(L"Taskbar.TaskbarFrame not found"); return; }
     auto root = FindDirect(frame, L"RootGrid").try_as<Controls::Grid>();
-    if (!root) return;
+    if (!root) { Stage(L"RootGrid not found"); return; }
     if (DevFlag(L"dumptree")) {
         DeleteFileW((g_storageDir + L"\\dev-dumptree.flag").c_str());
         LOG(L"--- taskbar tree");
@@ -5158,6 +5178,7 @@ static void EnsureInjected() {
         SyncTimer();  // the actual rate, from settings and power source
     }
     s.injected = true;
+    g_stage[0] = 0;
     LOG(L"injected (sky behind icons: %d)", (int)(bool)s.sky.anchor);
 }
 
