@@ -20,7 +20,8 @@ Tap either Windows key to open Search instead of Start, and tap again to
 close it. This works even when the taskbar Search button is hidden.
 
 Keys typed right after the tap are held back and delivered to Search once it
-has focus, so fast typing isn't lost.
+has focus, so fast typing isn't lost. If Search doesn't open within 1.5
+seconds, they go to the current window instead.
 
 Windows-key shortcuts (Win+E, Win+R, Win+Shift+S, etc.) work normally, and so
 do other tools that use the Windows key, such as PowerToys Keyboard Manager
@@ -44,6 +45,9 @@ through the taskbar's Search command instead of simulating Win+S.
 ## Limitations
 
 - Doesn't work on secure desktops such as the UAC prompt.
+- Search is opened with the taskbar's internal Search command, the one
+  Windows' own `Shell.Application.SearchCommand` uses. It's the same on
+  Windows 10 and 11, but a future Windows version could change it.
 - Third-party and patched taskbars (e.g. RetroBar, StartAllBack,
   ExplorerPatcher) aren't supported. The mod may work with them, but problems
   specific to them may not be fixed.
@@ -671,6 +675,9 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
         // never autorepeat and may lack a matching up, so they aren't
         // recorded in g_keys: each down is a fresh press and can't leave a
         // stale record that makes a later physical press look like a repeat.
+        // They are still held during type-ahead, in order with the physical
+        // keys: passing them through would let a remapped key overtake the
+        // held ones and reach Search out of order.
         if (down) {
             g_tap[0] = g_tap[1] = false;
             if (!IsModifierKey(key.vkCode)) {
@@ -680,6 +687,9 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
                     }
                 }
             }
+        }
+        if (g_typeAheadActive && BufferTypeAhead(key, up)) {
+            return 1;
         }
         return CallNextHookEx(nullptr, code, message, param);
     }
