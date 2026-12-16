@@ -2,7 +2,7 @@
 // @id              taskbar-thumbnail-stats
 // @name            Taskbar Thumbnail Stats
 // @description     Shows RAM, CPU and version of the program on the Windows 11 taskbar thumbnails
-// @version         1.9.1
+// @version         1.9.3
 // @author          HaVeN80
 // @github          https://github.com/haven80
 // @license         GPL-3.0
@@ -447,29 +447,108 @@ HWND GetWindowFromThumbnail(IUnknown* thumbnail) {
 // Taskbar.View.dll: thumbnail view -> view model -> WindowsUdk thumbnail
 // ===========================================================================
 
-using TryGetItemFromContainer_TaskItemThumbnailViewModel_t =
-    void*(WINAPI*)(void** output, UIElement* container);
-TryGetItemFromContainer_TaskItemThumbnailViewModel_t
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original;
-
 using TaskItemThumbnailViewModel_get_TaskItemThumbnail_t =
     int(WINAPI*)(void* pThis, void** taskItemThumbnail);
 TaskItemThumbnailViewModel_get_TaskItemThumbnail_t
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original;
 
-HWND GetWindowFromThumbnailView(UIElement element) {
-    if (!TryGetItemFromContainer_TaskItemThumbnailViewModel_Original ||
-        !TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original) {
+// The view model of a thumbnail view is never looked up through the list of
+// thumbnails (TryGetItemFromContainer): while windows close, the list can be
+// out of sync with its views, and querying it throws an MSVC exception inside
+// Taskbar.View.dll that the mod can't catch. Instead, the view model is read
+// from the view itself, with ABI calls only (errors are HRESULTs):
+//
+//   view --ITaskItemThumbnailView::get_ThumbnailSource--> view model
+//        --ITaskItemThumbnailViewModel::get_TaskItemThumbnail--> thumbnail
+//
+// The IIDs and the vtables of the implementations come from the symbols of
+// Taskbar.View.dll. An interface is used only if its vtable is exactly the
+// implementation's one, so each getter is always called with the right
+// "this".
+
+using TaskItemThumbnailView_get_ThumbnailSource_t =
+    int(WINAPI*)(void* pThis, void** thumbnailSource);
+TaskItemThumbnailView_get_ThumbnailSource_t
+    TaskItemThumbnailView_get_ThumbnailSource_Original;
+
+GUID* g_viewIid;
+void* g_viewVftable;
+GUID* g_viewModelIid;
+void* g_viewModelVftable;
+
+// Fallback when the guid_v symbol isn't in the symbols (the constant can be
+// inlined): the same IID, as used by "Taskbar Active Window Highlight". It's
+// safe to use because of the exact vtable check.
+constexpr GUID kViewModelIidFallback = {
+    0xA5D30F97, 0x5BC4, 0x58AE, {0xB4, 0x48, 0xB1, 0x54, 0x8A, 0x1A, 0x92, 0x9D}};
+
+// The interface of the object, only if it's backed by the expected vtable.
+winrt::com_ptr<IUnknown> QueryExactInterface(IUnknown* object,
+                                             const GUID& iid,
+                                             void* vftable) {
+    winrt::com_ptr<IUnknown> result;
+    if (!object || !vftable) {
+        return result;
+    }
+    object->QueryInterface(iid, result.put_void());
+    if (result && *(void**)result.get() != vftable) {
+        result = nullptr;
+    }
+    return result;
+}
+
+// The view model of a thumbnail view (as IUnknown), or nullptr.
+winrt::com_ptr<IUnknown> GetThumbnailViewModel(FrameworkElement const& element) {
+    // Preferred: the view's ThumbnailSource property.
+    if (TaskItemThumbnailView_get_ThumbnailSource_Original && g_viewIid &&
+        g_viewVftable) {
+        auto view = QueryExactInterface((IUnknown*)winrt::get_abi(element),
+                                        *g_viewIid, g_viewVftable);
+        if (!view) {
+            return nullptr;
+        }
+        winrt::com_ptr<IUnknown> source;
+        TaskItemThumbnailView_get_ThumbnailSource_Original(view.get(),
+                                                           source.put_void());
+        return source;
+    }
+
+    // Fallback (builds without that property): the DataContext.
+    auto dataContext = element.DataContext();
+    winrt::com_ptr<IUnknown> result;
+    if (dataContext) {
+        result.copy_from((IUnknown*)winrt::get_abi(dataContext));
+    }
+    return result;
+}
+
+HWND GetWindowFromThumbnailView(FrameworkElement const& element) {
+    if (!TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original ||
+        !g_viewModelVftable) {
         return nullptr;
     }
 
-    winrt::com_ptr<IUnknown> viewModel;
-    TryGetItemFromContainer_TaskItemThumbnailViewModel_Original(
-        viewModel.put_void(), &element);
+    auto source = GetThumbnailViewModel(element);
+    auto viewModel = QueryExactInterface(
+        source.get(), g_viewModelIid ? *g_viewModelIid : kViewModelIidFallback,
+        g_viewModelVftable);
+
+    // Diagnostics, once.
+    static std::atomic<bool> logged;
+    if (!logged.exchange(true)) {
+        Wh_Log(L"Thumbnail view model: source=%d, interface=%d (via %s)",
+               !!source, !!viewModel,
+               TaskItemThumbnailView_get_ThumbnailSource_Original &&
+                       g_viewIid && g_viewVftable
+                   ? L"ThumbnailSource"
+                   : L"DataContext");
+    }
+
     if (!viewModel) {
         return nullptr;
     }
 
+    // An ABI call: errors come back as an HRESULT, never as an exception.
     winrt::com_ptr<IUnknown> thumbnail;
     TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original(
         viewModel.get(), thumbnail.put_void());
@@ -2677,12 +2756,38 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
             TaskItemThumbnailView_OnApplyTemplate_Hook,
         },
         {
-            {LR"(struct winrt::Taskbar::TaskItemThumbnailViewModel __cdecl TryGetItemFromContainer<struct winrt::Taskbar::TaskItemThumbnailViewModel>(struct winrt::Windows::UI::Xaml::UIElement const &))"},
-            &TryGetItemFromContainer_TaskItemThumbnailViewModel_Original,
-        },
-        {
             {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::get_TaskItemThumbnail(void * *))"},
             &TaskItemThumbnailViewModel_get_TaskItemThumbnail_Original,
+        },
+        {
+            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailView,struct winrt::Taskbar::ITaskItemThumbnailView>::get_ThumbnailSource(void * *))"},
+            &TaskItemThumbnailView_get_ThumbnailSource_Original,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::Taskbar::ITaskItemThumbnailView>)"},
+            &g_viewIid,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailView,struct winrt::Taskbar::ITaskItemThumbnailView>::`vftable')"},
+            &g_viewVftable,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(struct guid::guid const winrt::impl::guid_v<struct winrt::Taskbar::ITaskItemThumbnailViewModel>)"},
+            &g_viewModelIid,
+            nullptr,
+            true,
+        },
+        {
+            {LR"(const winrt::impl::produce<struct winrt::Taskbar::implementation::TaskItemThumbnailViewModel,struct winrt::Taskbar::ITaskItemThumbnailViewModel>::`vftable')"},
+            &g_viewModelVftable,
+            nullptr,
+            true,
         },
     };
 
@@ -2690,6 +2795,20 @@ bool HookTaskbarViewDllSymbols(HMODULE module) {
                                     ARRAYSIZE(symbolHooks))) {
         Wh_Log(L"HookSymbols (Taskbar.View.dll) failed");
         return false;
+    }
+
+    if (!g_viewModelIid || !g_viewModelVftable) {
+        // Without the vtable the window of a thumbnail can't be found safely:
+        // the line is not shown. A missing IID uses the fallback.
+        Wh_Log(L"Thumbnail view model symbols: IID=%d, vtable=%d",
+               !!g_viewModelIid, !!g_viewModelVftable);
+    }
+    if (!TaskItemThumbnailView_get_ThumbnailSource_Original || !g_viewIid ||
+        !g_viewVftable) {
+        Wh_Log(L"Thumbnail view symbols: get_ThumbnailSource=%d, IID=%d, "
+               L"vtable=%d (using the DataContext instead)",
+               !!TaskItemThumbnailView_get_ThumbnailSource_Original,
+               !!g_viewIid, !!g_viewVftable);
     }
 
     return true;
