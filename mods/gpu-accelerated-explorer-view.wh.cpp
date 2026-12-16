@@ -2,7 +2,7 @@
 // @id              gpu-accelerated-explorer-view
 // @name            GPU-accelerated explorer.exe list and grid views
 // @description     GPU-accelerated list and grid views replacement for explorer.exe. Includes smooth scrolling and interactive animations
-// @version         1.2.2
+// @version         1.2.3
 // @author          DarkionAvey
 // @include         explorer.exe
 // @architecture    x86-64
@@ -53,7 +53,7 @@ A Windhawk mod for Windows 11 Explorer with GPU rendering for smooth animations 
 
 ## Good to know
 - **New in folder menus** — In tabs that show the mod's view, the context menu of a folder also has **New**. It creates the item inside that folder. Other tabs and the desktop keep Windows' own menu.
-- **Sort by and Group by in a Miller column** — A column is Explorer's view of that folder, shown beside its parent. When you choose **Sort by** or **Group by** in a column's menu, the choice is saved for that folder, as Explorer does for the same command. 
+- **Sort by and Group by in a Miller column** — Miller columns are List view, side by side: each column is Explorer's view of its folder. As in List view, when you choose **Sort by** or **Group by** in a column's menu, Explorer saves the choice for that folder. It stays after you disable or remove the mod, so the folder keeps that sort and grouping in Explorer's own view, as it would if you had chosen it there.
 
 ## Report bugs
 Report bugs in the mod's main repository [Here](https://github.com/DarkionAvey/windhawk-gpu-accelerated-explorer-view/issues). Describe what you did and what you saw; a screenshot or a short video helps.
@@ -2612,9 +2612,14 @@ struct RowMotion {
     SelectionShape oldSelection;
     bool selectionCaptured = false;
     float oldChevronX = -1.f, oldChevronTurn = 0.f;
-    // Continued from where an earlier scene showed it: its way was limited
-    // then (LimitRowTravel) and is not limited again.
+    // Continued from where an earlier scene showed it, `shownTop` in the window
+    // at that moment. Its new way is limited again (LimitRowTravel), judged in
+    // the view of that moment: `oldTop` is in the view the transition started
+    // in, which a scroll since then has moved, and judged there a row on
+    // screen could count as out of view (and jump), or a row out of view as on
+    // screen (and race through the view).
     bool continued = false;
+    float shownTop = 0.f;
 };
 
 struct RowVisual {
@@ -2798,6 +2803,7 @@ struct GroupHeaderMotion {
     bool entering = false;
     float oldHeight = -1.f, oldOpacity = 1.f;
     bool continued = false; // As RowMotion::continued.
+    float shownTop = 0.f;
 };
 
 // Explorer's Show hidden items and Hide protected OS files are different
@@ -3911,10 +3917,26 @@ public:
 std::atomic<unsigned> g_windowCallbacks{0};
 struct ViewState;
 thread_local unsigned t_callbackDepth=0;
+// The threads inside one of the mod's callbacks now, for unload to cancel a
+// menu open there (CancelOpenMenus). Lock-free: one exchange when a thread
+// enters its outermost callback and one store when it leaves it. A thread
+// that finds no free slot is counted in g_callbackThreadsOverflow instead.
+std::atomic<DWORD> g_callbackThreads[64]{};
+std::atomic<unsigned> g_callbackThreadsOverflow{0};
+thread_local int t_callbackSlot=-1;
+void EnterCallbackScope() {
+    if (t_callbackDepth++) return;
+    const DWORD thread=GetCurrentThreadId();
+    for (int i=0;i<int(std::size(g_callbackThreads));++i) {
+        DWORD free=0;
+        if (g_callbackThreads[i].compare_exchange_strong(free,thread,std::memory_order_acq_rel)) { t_callbackSlot=i; return; }
+    }
+    g_callbackThreadsOverflow.fetch_add(1,std::memory_order_acq_rel);
+}
 thread_local ViewState* t_retiredViews=nullptr;
 void LeaveCallbackScope();
 struct WindowCallbackGuard {
-    WindowCallbackGuard() { ++t_callbackDepth; g_windowCallbacks.fetch_add(1, std::memory_order_acq_rel); }
+    WindowCallbackGuard() { EnterCallbackScope(); g_windowCallbacks.fetch_add(1, std::memory_order_acq_rel); }
     ~WindowCallbackGuard() { LeaveCallbackScope(); g_windowCallbacks.fetch_sub(1, std::memory_order_acq_rel); }
 };
 
@@ -4008,7 +4030,7 @@ thread_local InlineMenuRequest t_inlineMenuRequest;
 struct ApiCallbackGuard {
     std::atomic<unsigned>& count;
     explicit ApiCallbackGuard(ApiHook hook) : count(g_apiCallbacks[static_cast<size_t>(hook)]) {
-        ++t_callbackDepth;
+        EnterCallbackScope();
         count.fetch_add(1,std::memory_order_acq_rel);
     }
     ~ApiCallbackGuard() { LeaveCallbackScope(); count.fetch_sub(1,std::memory_order_release); }
@@ -4031,16 +4053,21 @@ int WINAPI ReleaseDcHook(HWND hwnd, HDC dc) {
 
 // A menu open inside one of the mod's callbacks (an item's classic menu, a
 // right-button drop's) keeps that callback active until the menu closes.
-// Unload asks each UI thread in menu mode to cancel it, as Windows does when
-// a window is disabled, so it never waits for the user to choose.
+// Unload asks each thread inside such a callback, when it is in menu mode, to
+// cancel the menu, as Windows does when a window is disabled, so it never
+// waits for the user to choose. Other threads (the taskbar's) keep theirs.
 void CancelOpenMenus() {
     std::set<DWORD> threads;
-    EnumWindows([](HWND window, LPARAM found) -> BOOL {
-        DWORD process = 0;
-        const DWORD thread = GetWindowThreadProcessId(window, &process);
-        if (process == GetCurrentProcessId()) reinterpret_cast<std::set<DWORD>*>(found)->insert(thread);
-        return TRUE;
-    }, reinterpret_cast<LPARAM>(&threads));
+    for (const auto& slot : g_callbackThreads)
+        if (const DWORD thread = slot.load(std::memory_order_acquire)) threads.insert(thread);
+    // A thread without a slot is not known: every thread of the process is asked.
+    if (g_callbackThreadsOverflow.load(std::memory_order_acquire))
+        EnumWindows([](HWND window, LPARAM found) -> BOOL {
+            DWORD process = 0;
+            const DWORD thread = GetWindowThreadProcessId(window, &process);
+            if (process == GetCurrentProcessId()) reinterpret_cast<std::set<DWORD>*>(found)->insert(thread);
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&threads));
     for (const DWORD thread : threads) {
         GUITHREADINFO info{sizeof(info)};
         if (!GetGUIThreadInfo(thread, &info) || !(info.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE)) || !info.hwndMenuOwner) continue;
@@ -5792,6 +5819,9 @@ struct ViewState : FolderModel {
     unsigned long long inlineMenuViewToken = 0;
     // Alive while Explorer's view still holds the mod's item menu (FolderNewMenu).
     std::weak_ptr<void> heldItemMenu;
+    // The CDefView `this` that holds it, matched by value to the view's
+    // IShellView (TabOfDefView): CleanupAfterContextMenu is called on it only.
+    void* heldItemMenuView = nullptr;
     // The selection's Shell IDs, valid for one selection and row set (InlineSelectionPidls).
     struct InlineSelectionCache {
         std::vector<OwnedPidl> items;
@@ -8302,7 +8332,7 @@ RowVisual LayoutGroupHeader(const ViewState& state, size_t section, float progre
             [](const GroupHeaderMotion& motion, int id) { return motion.sectionIndex < id; });
         if (it != state.groupHeaderMotion.end() && it->sectionIndex == static_cast<int>(section)) {
             float from = it->oldTop - RowTransitionScrollDelta(state);
-            if (!it->continued) LimitRowTravel(state, it->oldTop, from, visual.top);
+            LimitRowTravel(state, it->continued ? it->shownTop : it->oldTop, from, visual.top);
             visual.top = from + (visual.top - from) * progress;
             if(it->oldHeight>=0.f) {
                 visual.height=it->oldHeight+(visual.height-it->oldHeight)*progress;
@@ -23538,7 +23568,7 @@ RowVisual LayoutRowMotionVisual(const ViewState& state, int index,
     // Movement belongs to document space. Scroll translates BOTH endpoints
     // by the full viewport delta, independently of the collapse's progress.
     float fromTop = motion.oldTop - RowTransitionScrollDelta(state);
-    if (!motion.continued) LimitRowTravel(state, motion.oldTop, fromTop, targetTop);
+    LimitRowTravel(state, motion.continued ? motion.shownTop : motion.oldTop, fromTop, targetTop);
     const float top = fromTop + (targetTop - fromTop) * progress;
     const float oldHeight = motion.entering ? 0.f : motion.oldHeight;
     const float opacity = state.groupingLayoutTransition ?
@@ -31779,7 +31809,7 @@ bool PublishRowScene(ViewState& state) {
                         auto motion=std::lower_bound(state.groupHeaderMotion.begin(),state.groupHeaderMotion.end(),item.key,
                             [](const auto& m,int key) {return m.sectionIndex<key;});
                         if(motion!=state.groupHeaderMotion.end() && motion->sectionIndex==item.key) {
-                            motion->oldTop=ownerTop; motion->entering=false; motion->continued=true;
+                            motion->oldTop=ownerTop; motion->entering=false; motion->continued=true; motion->shownTop=item.from.top;
                             motion->oldHeight=item.from.height; motion->oldOpacity=item.from.opacity;
                             item.from.top=LayoutGroupHeader(state,size_t(item.key),0.f).top; // Where hit-testing places it.
                         }
@@ -31793,11 +31823,11 @@ bool PublishRowScene(ViewState& state) {
                     } else if(item.key>=state.rowMotionFirst && size_t(item.key-state.rowMotionFirst)<state.rowMotion.size())
                         motion=&state.rowMotion[size_t(item.key-state.rowMotionFirst)];
                     if(motion) {
-                        motion->oldTop=ownerTop; motion->continued=true; motion->oldHeight=item.from.height;
+                        motion->oldTop=ownerTop; motion->continued=true; motion->shownTop=item.from.top;
+                        motion->oldHeight=item.from.height;
                         motion->oldOpacity=item.from.opacity; motion->oldLeft=item.from.left; motion->oldWidth=item.from.width;
                         motion->entering=item.from.height<=.001f;
-                        // As hit-testing places it: a row out of view at both
-                        // ends does not travel (LimitRowTravel).
+                        // As hit-testing places it, its way limited (LimitRowTravel).
                         item.from=LayoutRowVisual(state,item.key,0.f);
                     }
                 } else {
@@ -52547,6 +52577,8 @@ void RetireOverlayState(ViewState* state) {
 
 void LeaveCallbackScope() {
     if (--t_callbackDepth) return;
+    if (t_callbackSlot>=0) g_callbackThreads[std::exchange(t_callbackSlot,-1)].store(0,std::memory_order_release);
+    else g_callbackThreadsOverflow.fetch_sub(1,std::memory_order_acq_rel);
     static thread_local bool disposing=false; // Trivial; never registers a destructor.
     if (disposing) return;
     ScopedFlag cleanup(disposing,true);
@@ -55584,6 +55616,21 @@ bool CalledFromThisModule(void* address) {
 }
 // The tab whose native view this is, when its selection includes inline
 // children and the caller is Explorer (not this mod).
+// The shown tab whose native view is the CDefView `self`, by pointer value
+// only (its IShellView is compared): nothing is called through `self`.
+ViewState* TabOfDefView(void* self) {
+    if (!self || g_unloading.load(std::memory_order_relaxed)) return nullptr;
+    for (HWND hwnd : ThreadOverlays()) {
+        ViewState* state = State(hwnd);
+        ComPtr<IShellView> view;
+        // Only a tab that shows the mod's view in place of this one: its view
+        // window carries the tab's overlay (as NativeViewTab requires).
+        if (state && state->visible && state->inScope && state->folderView && IsWindow(state->nativeHwnd) &&
+            GetPropW(state->nativeHwnd, kOverlayProperty) == reinterpret_cast<HANDLE>(hwnd) &&
+            SUCCEEDED(state->folderView.As(&view)) && static_cast<void*>(view.Get()) == self) return state;
+    }
+    return nullptr;
+}
 // The shown tab whose native view this is (on its own thread).
 ViewState* NativeViewTab(IUnknown* view) {
     if (!view || g_unloading.load(std::memory_order_relaxed)) return nullptr;
@@ -56264,10 +56311,19 @@ HRESULT DefViewPopupHook(void* self, IUnknown* menu, UINT flags, POINT point, in
     }
     // Only in a tab that shows the mod's view: the desktop, other windows and
     // tabs showing Explorer's own view keep Explorer's menu.
-    // (CDefView's first base is IShellView: measured on shell32 10.0.26100.)
+    // The tab is found by comparing pointer values only: nothing is called
+    // through `self`, whose layout is shell32's own. A match also proves, for
+    // that view, that its IShellView is this CDefView (ReleaseHeldItemMenu).
+    // Also the CDefView `this` the mod's own menu request learned from
+    // _GetItems (InlineMenuOwner), compared by value as well.
     ViewState* tab = menu ? InlineMenuOwner(self) : nullptr;
-    if (menu && !tab) tab = NativeViewTab(static_cast<IUnknown*>(self));
-    const bool managed = tab != nullptr;
+    if (menu && !tab) tab = TabOfDefView(self);
+    // New is added only when the tab's IShellView is `self` by value: that is
+    // what lets ReleaseHeldItemMenu release the menu the view then holds.
+    // Without the match the menu is Explorer's own, and nothing is held.
+    ComPtr<IShellView> tabView;
+    const bool managed = tab && tab->folderView && SUCCEEDED(tab->folderView.As(&tabView)) &&
+        static_cast<void*>(tabView.Get()) == self;
     const HWND owner = tab ? tab->hwnd : nullptr;
     // Diagnostics: Explorer's menu mode (FileExplorerContextMenu::Mode; its
     // values for the Windows 11 and the classic menu are not yet recorded),
@@ -56291,6 +56347,7 @@ HRESULT DefViewPopupHook(void* self, IUnknown* menu, UINT flags, POINT point, in
                 EndFolderItemMenu();
                 if (ViewState* live = State(owner)) {
                     live->heldItemMenu = combined->Alive();
+                    live->heldItemMenuView = self;
                     t_folderItemMenu = {owner, live->lifetimeToken, live->token,
                         SharedPidl(KeepForShell(folder.get()), [](PCIDLIST_ABSOLUTE) {}), true};
                 }
@@ -56309,12 +56366,13 @@ HRESULT DefViewPopupHook(void* self, IUnknown* menu, UINT flags, POINT point, in
 // so an open tab held the mod's menu and unload waited for it without end. A
 // tab that ends has its view do its own cleanup for a dismissed menu.
 void ReleaseHeldItemMenu(ViewState& state) {
-    if (state.heldItemMenu.expired() || !g_defViewCleanupMenu || !state.folderView) return;
-    // Another view than the one that holds the menu has nothing to release.
+    if (state.heldItemMenu.expired() || !g_defViewCleanupMenu || !state.folderView || !state.heldItemMenuView) return;
+    // Only the view that holds the menu, the one matched by value when the
+    // menu opened: another view has nothing to release.
     ComPtr<IShellView> view;
-    if (FAILED(state.folderView.As(&view))) return;
+    if (FAILED(state.folderView.As(&view)) || view.Get() != state.heldItemMenuView) return;
     ModLog(L"[GPU new] the view still holds the last item menu; released with its tab hwnd=%p", state.hwnd);
-    g_defViewCleanupMenu(view.Get()); // CDefView's first base is IShellView (DefViewPopupHook).
+    g_defViewCleanupMenu(state.heldItemMenuView);
 }
 // ---- Explorer's request to rename an item once it exists ----
 // Measured in 1.1.23: Send to > Compressed folder and the New menu ask the
@@ -57178,7 +57236,8 @@ void InstallSymbolHooks(void* newMenuInitialize) {
     g_commandBarModule = bar;
     if (bar) {
         // One lookup for the module (see above). The first is New's; the rest
-        // log Explorer's bars only (LogExplorerBarEvent).
+        // log Explorer's bars only (LogExplorerBarEvent), so they are looked up
+        // and hooked only with logging on.
         // Windows.UI.FileExplorer.dll
         const WindhawkUtils::SYMBOL_HOOK commandBarHooks[]{
             {{L"public: virtual long __cdecl CommandBarViewAdapter::OnBrowserNavigated(void)"},
@@ -57198,7 +57257,7 @@ void InstallSymbolHooks(void* newMenuInitialize) {
             {{L"private: long __cdecl CommandBarViewAdapter::ConnectToView(bool)"},
                 &g_barConnectToViewOriginal, BarConnectToViewHook, true},
         };
-        WindhawkUtils::HookSymbols(bar, commandBarHooks, ARRAYSIZE(commandBarHooks));
+        WindhawkUtils::HookSymbols(bar, commandBarHooks, DiagnosticsEnabled() ? ARRAYSIZE(commandBarHooks) : 1);
         if (!g_commandBarNavigatedOriginal) NoteMissingSymbol(bar, L"CommandBarViewAdapter::OnBrowserNavigated");
     }
     // The command bar's buttons (FileExplorerExtensions.dll, in the File
