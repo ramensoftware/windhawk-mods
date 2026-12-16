@@ -10,7 +10,7 @@
 // @description:es-ES Agrupa tus aplicaciones en carpetas en la barra de Windows 11. Arrastra una carpeta entre las aplicaciones o coloca tus carpetas junto a Inicio.
 // @description:fr-FR Regroupez vos applications dans la barre des tâches de Windows 11. Glissez un dossier entre les applications ou placez vos dossiers à côté de Démarrer.
 // @description:de-DE Gruppiere Apps in Ordnern auf der Windows-11-Taskleiste. Ziehe einen Ordner zwischen die App-Symbole oder platziere deine Ordner neben Start.
-// @version         1.0.36
+// @version         1.0.37
 // @author          mamt104
 // @github          https://github.com/mamt104
 // @license         MIT
@@ -19,7 +19,7 @@
 // @include         ShellHost.exe
 // @include         ShellAppRuntime.exe
 // @architecture    x86-64
-// @compilerOptions -lole32 -loleaut32 -loleacc -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ldwmapi -lmsimg32 -ladvapi32
+// @compilerOptions -lole32 -loleaut32 -loleacc -lruntimeobject -lshell32 -lshlwapi -luuid -lgdi32 -lcomctl32 -ldwmapi -lmsimg32 -ladvapi32 -luxtheme
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -203,7 +203,7 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
   - right: Rechts neben Start
 - panelPreset: windows
   $name: Folder design
-  $description: "Default design for folders. Open a folder and choose Appearance from its options menu to override it."
+  $description: "The Windows design follows Transparency effects in Windows. Choose Appearance in a folder's menu to change its design."
   $options:
   - windows: Windows
   - prism: Prism
@@ -212,7 +212,7 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
   - oled: Midnight OLED
   - paper: Paper
   $name:it-IT: Design delle cartelle
-  $description:it-IT: "Design predefinito. Dal menu Aspetto di ogni cartella puoi sceglierne uno diverso."
+  $description:it-IT: "Lo stile Windows segue gli effetti di trasparenza del sistema. Puoi cambiare stile dal menu Aspetto di ogni cartella."
   $options:it-IT:
   - windows: Windows
   - prism: Prisma
@@ -221,7 +221,7 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
   - oled: Mezzanotte OLED
   - paper: Carta
   $name:es-ES: Diseño de las carpetas
-  $description:es-ES: "Diseño predeterminado. Puedes cambiarlo en el menú Apariencia de cada carpeta."
+  $description:es-ES: "El diseño Windows sigue los efectos de transparencia del sistema. Puedes cambiar el diseño en el menú Apariencia de cada carpeta."
   $options:es-ES:
   - windows: Windows
   - prism: Prisma
@@ -230,7 +230,7 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
   - oled: Medianoche OLED
   - paper: Papel
   $name:fr-FR: Style des dossiers
-  $description:fr-FR: "Style par défaut. Le menu Apparence de chaque dossier permet de le personnaliser."
+  $description:fr-FR: "Le style Windows suit les effets de transparence du système. Le menu Apparence de chaque dossier permet de changer de style."
   $options:fr-FR:
   - windows: Windows
   - prism: Prisme
@@ -239,7 +239,7 @@ Gemeinsam entwickelt von mamt104 und ChatGPT (Codex). mamt104 hat die Bedienung 
   - oled: Minuit OLED
   - paper: Papier
   $name:de-DE: Ordnerdesign
-  $description:de-DE: "Standarddesign. Im Menü Darstellung lässt sich das Design jedes Ordners ändern."
+  $description:de-DE: "Das Windows-Design übernimmt die Transparenzeffekte des Systems. Im Menü Darstellung lässt sich das Design jedes Ordners ändern."
   $options:de-DE:
   - windows: Windows
   - prism: Prisma
@@ -3385,7 +3385,8 @@ enum : UINT {
     kCheckActivation,
     kPanelFrame,
     kRunningReady,
-    kMenuLaunchReady
+    kMenuLaunchReady,
+    kPanelEffectsChanged
 };
 static double motionTime() {
     using namespace std::chrono;
@@ -3569,6 +3570,9 @@ struct FolderPanel : FolderPalette {
     WindowMatches openWindows;
     std::optional<App> pendingClick;
     bool appearanceReady = false, systemDark = false;
+    bool acrylic = false, bufferedPaint = false, canComposite = true;
+    W::UI::ViewManagement::UISettings effects{nullptr};
+    W::UI::ViewManagement::UISettings::AdvancedEffectsEnabledChanged_revoker effectsChanged;
     FolderStyle shownStyle = FolderStyle::Inherit,
                 requestedStyle = FolderStyle::Inherit;
     AppearanceSettings appliedSettings{};
@@ -3639,7 +3643,9 @@ struct FolderPanel : FolderPalette {
     HGDIOBJ shadeStock{};
     POINT shadeSource{};
     BYTE shadeOpacity{};
-    bool departingPage = false;
+    BYTE foregroundOpacity = 255;
+    bool departingPage = false, alphaShade = false;
+    HBRUSH printMatte{};
     Ease shade;
     std::unique_ptr<PanelMorphSurface> morphSurface;
     RECT rest{}, morphFrom{}, searchRect{};
@@ -3691,6 +3697,7 @@ static void dismissPanel();
 static void scheduleWindowScan();
 static void endFolderSearch();
 static void releasePreviousPage();
+static void hideContentShade();
 static void positionIncoming(POINT screen);
 static bool primaryMouseDown();
 static void trackPeer(POINT screen);
@@ -4573,6 +4580,74 @@ static FolderPalette paletteFor(FolderStyle style,
         p.accent = blendColor(p.accent, p.foreground, .24);
     return p;
 }
+static void observePanelEffects(HWND w) {
+    try {
+        panel->effects = W::UI::ViewManagement::UISettings();
+        panel->effectsChanged = panel->effects.AdvancedEffectsEnabledChanged(
+            winrt::auto_revoke, [w](auto const&, auto const&) noexcept {
+                // This notification can arrive off the taskbar thread.
+                PostMessageW(w, kPanelEffectsChanged, 0, 0);
+            });
+    } catch (const winrt::hresult_error&) {
+        // WM_SETTINGCHANGE and the next open also refresh the material.
+    }
+}
+static bool panelTransparencyEnabled() {
+    try {
+        if (panel->effects)
+            return panel->effects.AdvancedEffectsEnabled();
+    } catch (const winrt::hresult_error&) {
+    }
+    DWORD enabled = 0, size = sizeof(enabled);
+    return RegGetValueW(HKEY_CURRENT_USER,
+        LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
+        L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &enabled, &size) ==
+        ERROR_SUCCESS && enabled != 0;
+}
+static bool canUseAcrylic(FolderStyle style, bool highContrast) {
+    if (style != FolderStyle::Windows || highContrast ||
+        !panel->bufferedPaint || !panel->canComposite ||
+        GetSystemMetrics(SM_REMOTESESSION) || !panelTransparencyEnabled())
+        return false;
+    BOOL composing = FALSE;
+    SYSTEM_POWER_STATUS power{};
+    return SUCCEEDED(DwmIsCompositionEnabled(&composing)) && composing &&
+        !(GetSystemPowerStatus(&power) && power.SystemStatusFlag == 1);
+}
+// Only the folder HWND gets the tinted acrylic. The taskbar and other
+// windows keep their own policies. Fall back to the original GDI palette
+// if this version of Windows cannot apply the accent policy.
+static void setPanelAcrylic(bool enable) {
+    if (!enable && !panel->acrylic)
+        return;
+    struct Policy { DWORD state, flags, tint, animation; };
+    struct Attribute { DWORD id; void* data; SIZE_T bytes; };
+    using SetAttribute = BOOL(WINAPI*)(HWND, const Attribute*);
+    static auto set = reinterpret_cast<SetAttribute>(GetProcAddress(
+        GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+    constexpr DWORD accentPolicy = 19, acrylicBlurBehind = 4;
+    // The tint is AABBGGRR. Keep the system blur visible under both themes.
+    Policy policy{};
+    if (enable)
+        policy = {acrylicBlurBehind, 2, panel->dark ? 0xD5282828u : 0xDCFCFCFCu, 0};
+    Attribute attribute{accentPolicy, &policy, sizeof(policy)};
+    if (set && set(panel->window, &attribute)) {
+        panel->acrylic = enable;
+    } else {
+        if (panel->acrylic && set) {
+            policy = {};
+            set(panel->window, &attribute);
+        }
+        panel->acrylic = false;
+    }
+}
+static void fallbackToSolid() {
+    panel->canComposite = false;
+    if (!panel->acrylic)
+        return;
+    setPanelAcrylic(false);
+    RedrawWindow(panel->window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
 static void applyPanelStyle(FolderStyle choice, bool force = false) {
     if (!panel->window)
         return;
@@ -4619,8 +4694,12 @@ static void applyPanelStyle(FolderStyle choice, bool force = false) {
                         : DWMWCP_ROUND;
     DwmSetWindowAttribute(panel->window, DWMWA_WINDOW_CORNER_PREFERENCE,
                           &corners, sizeof(corners));
-    COLORREF border =
-        next.finish == TileFinish::Plain ? DWMWA_COLOR_DEFAULT : next.rim;
+    const bool wasAcrylic = panel->acrylic;
+    setPanelAcrylic(canUseAcrylic(style, highContrast));
+    if (wasAcrylic != panel->acrylic && panel->shade.duration)
+        hideContentShade();
+    COLORREF border = panel->acrylic ? (next.dark ? 0x191919u : 0xC5C5C5u)
+        : next.finish == TileFinish::Plain ? DWMWA_COLOR_DEFAULT : next.rim;
     DwmSetWindowAttribute(panel->window, DWMWA_BORDER_COLOR, &border,
                           sizeof(border));
     if (panel->list) {
@@ -4678,8 +4757,65 @@ static void paintBackdrop(HDC dc, HWND child, const RECT& bounds, int frameWidth
     fillColor(dc, seam, panel->tileEdge);
     RestoreDC(dc, saved);
 }
-static void paintPanelFace(HDC dc, const RECT& bounds) {
-    paintBackdrop(dc, panel->window, bounds);
+// GDI clears alpha when drawing text and shapes. Render the dirty rectangle
+// over black and white to recover premultiplied coverage without a color key.
+// In particular black text and icons matching the old surface remain visible.
+struct PanelMatte {
+    HPAINTBUFFER handle{};
+    HDC dc{};
+    RGBQUAD* bits{};
+    int stride{};
+    bool begin(HDC target, const RECT& bounds) {
+        BP_PAINTPARAMS params{sizeof(params), BPPF_NOCLIP};
+        handle = BeginBufferedPaint(target, &bounds, BPBF_TOPDOWNDIB, &params, &dc);
+        return handle && dc &&
+            SUCCEEDED(GetBufferedPaintBits(handle, &bits, &stride)) && bits &&
+            stride >= bounds.right - bounds.left;
+    }
+    ~PanelMatte() {
+        if (handle)
+            EndBufferedPaint(handle, FALSE);
+    }
+};
+template<class Draw>
+static bool paintAcrylicContent(HDC target, const RECT& r, Draw draw, BYTE opacity = 255) {
+    if (IsRectEmpty(&r))
+        return true;
+    PanelMatte black, white;
+    if (!black.begin(target, r) || !white.begin(target, r))
+        return false;
+    const auto window = panel->window;
+    const auto serial = panel->viewSerial;
+    draw(black.dc, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    // Shell icon providers may dispatch messages and invalidate the page.
+    if (panel->window != window || panel->viewSerial != serial)
+        return true;
+    draw(white.dc, (HBRUSH)GetStockObject(WHITE_BRUSH));
+    if (panel->window != window || panel->viewSerial != serial)
+        return true;
+    GdiFlush();
+    for (LONG y = 0; y < r.bottom - r.top; ++y) {
+        auto b = black.bits + size_t(y) * black.stride;
+        auto w = white.bits + size_t(y) * white.stride;
+        for (LONG x = 0; x < r.right - r.left; ++x) {
+            int through = std::min({w[x].rgbRed - b[x].rgbRed,
+                                    w[x].rgbGreen - b[x].rgbGreen,
+                                    w[x].rgbBlue - b[x].rgbBlue});
+            b[x].rgbReserved = BYTE(255 - std::max(0, through));
+            if (opacity != 255 && b[x].rgbReserved) {
+                auto scale = [opacity](BYTE c) { return BYTE((c * opacity + 127) / 255); };
+                b[x] = {scale(b[x].rgbBlue), scale(b[x].rgbGreen),
+                        scale(b[x].rgbRed), scale(b[x].rgbReserved)};
+            }
+        }
+    }
+    return SUCCEEDED(EndBufferedPaint(std::exchange(black.handle, nullptr), TRUE));
+}
+static void paintPanelFace(HDC dc, const RECT& bounds, HBRUSH matte = nullptr) {
+    if (matte)
+        FillRect(dc, &bounds, matte);
+    else
+        paintBackdrop(dc, panel->window, bounds);
     if (panel->choosing || panel->filtering) {
         const int radius = px(panel->finish == TileFinish::Plain ? 4 : 7);
         const bool focused = GetFocus() == panel->filter;
@@ -5595,8 +5731,8 @@ static int panelRevealShift(double now) {
 }
 // Print only this popup's own controls. The old page can finish fading while
 // the live search field already has focus and accepts keyboard input.
-static void snapshotPage(HDC dc, const RECT& bounds) {
-    paintPanelFace(dc, bounds);
+static void snapshotPage(HDC dc, const RECT& bounds, HBRUSH matte = nullptr) {
+    paintPanelFace(dc, bounds, matte);
     HWND first = GetWindow(panel->window, GW_CHILD);
     for (HWND child = first ? GetWindow(first, GW_HWNDLAST) : nullptr; child;
          child = GetWindow(child, GW_HWNDPREV)) {
@@ -5610,7 +5746,9 @@ static void snapshotPage(HDC dc, const RECT& bounds) {
         if (saved) {
             SetViewportOrgEx(dc, origin.x, origin.y, nullptr);
             IntersectClipRect(dc, 0, 0, r.right, r.bottom);
+            auto old = std::exchange(panel->printMatte, matte);
             SendMessageW(child, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT | PRF_ERASEBKGND);
+            panel->printMatte = old;
             RestoreDC(dc, saved);
         }
     }
@@ -5622,7 +5760,16 @@ static void releaseShadePixels() {
         DeleteDC(dc);
     }
 }
+static void setForegroundOpacity(BYTE opacity) {
+    if (std::exchange(panel->foregroundOpacity, opacity) == opacity || !panel->window)
+        return;
+    if (panel->filter)
+        SetLayeredWindowAttributes(panel->filter, 0, opacity, LWA_ALPHA);
+    RedrawWindow(panel->window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+}
 static void hideContentShade() {
+    setForegroundOpacity(255);
+    panel->alphaShade = false;
     panel->shade.set(0);
     panel->departingPage = false;
     if (panel->contentShade && IsWindowVisible(panel->contentShade))
@@ -5634,6 +5781,18 @@ static void hideContentShade() {
 static bool startContentShade(bool departing, BYTE opacity = 255) {
     // A rapid reversal keeps the last presented image until its replacement is ready.
     releaseShadePixels();
+    if (panel->acrylic && !departing) {
+        // Fade in the controls on the live backdrop instead of covering it
+        // with an opaque image of the neutral palette.
+        hideContentShade();
+        panel->shadeOpacity = opacity;
+        panel->shade.set(opacity / 255.);
+        target(panel->shade, 0, 100);
+        if (panel->shade.duration)
+            setForegroundOpacity(255 - opacity);
+        return panel->shade.duration != 0;
+    }
+    setForegroundOpacity(255);
     if (!panel->contentShade) {
         panel->contentShade = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
@@ -5672,11 +5831,17 @@ static bool startContentShade(bool departing, BYTE opacity = 255) {
     }
     panel->shadeStock = stock;
     panel->departingPage = departing;
-    if (departing)
+    panel->alphaShade = panel->acrylic && departing;
+    if (panel->alphaShade) {
+        if (!paintAcrylicContent(dc, client, [&](HDC dst, HBRUSH matte) {
+                snapshotPage(dst, client, matte);
+            }))
+            return false;
+    } else if (departing)
         snapshotPage(dc, client);
     else
         paintBackdrop(dc, panel->window, client);
-    BLENDFUNCTION blend{AC_SRC_OVER, 0, opacity, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, opacity, BYTE(panel->alphaShade ? AC_SRC_ALPHA : 0)};
     panel->shadeSource = {inset, inset};
     if (!UpdateLayeredWindow(w, nullptr, &origin, &size, dc, &panel->shadeSource, 0,
                              &blend, ULW_ALPHA) ||
@@ -5919,15 +6084,15 @@ static void panelPosition(double now, bool layout = false) {
         return;
     OffsetRect(&r, 0, panelRevealShift(now));
     bool uploadFailed = false;
+    RECT visible = r;
+    if (panel->morph.active(now)) {
+        const double t = panel->morph.value(now);
+        auto edge = [t](LONG from, LONG to) { return std::lround(from + (to - from) * t); };
+        const auto& from = panel->morphFrom;
+        visible = {edge(from.left, r.left), edge(from.top, r.top),
+                   edge(from.right, r.right), edge(from.bottom, r.bottom)};
+    }
     if (auto& surface = panel->morphSurface) {
-        RECT visible = r;
-        if (panel->morph.active(now)) {
-            const double t = panel->morph.value(now);
-            auto edge = [t](LONG from, LONG to) { return std::lround(from + (to - from) * t); };
-            const auto& from = panel->morphFrom;
-            visible = {edge(from.left, r.left), edge(from.top, r.top),
-                       edge(from.right, r.right), edge(from.bottom, r.bottom)};
-        }
         if (!presentMorphFrame(*surface, visible)) {
             uploadFailed = true;
             panel->morph.set(1);
@@ -5935,6 +6100,10 @@ static void panelPosition(double now, bool layout = false) {
         } else if (panel->morph.duration && !layout) {
             return;
         }
+    } else {
+        // Acrylic belongs to the HWND. Keep it visible during Add / Back
+        // and resize only the covered frame until the content is ready.
+        r = visible;
     }
     const int w = r.right - r.left, h = r.bottom - r.top;
     const bool resized = panel->windowSize.cx != w || panel->windowSize.cy != h;
@@ -5992,7 +6161,8 @@ static void sizePanel(RECT dest, bool modeChanged, bool newPager) {
             // A deliberate page change takes over a still-fading entrance at
             // the edge that was actually on screen.
             panel->reveal.set(1);
-            if (distance && beginMorphSurface(from, dest)) {
+            if (distance && ((panel->acrylic && !panel->morphSurface) ||
+                             beginMorphSurface(from, dest))) {
                 panel->morphFrom = from;
                 panel->morph.set(0);
                 const double distanceDip = distance * 96. / panel->dpi;
@@ -6047,7 +6217,7 @@ static void revealPanel(bool firstPaintReady = false) {
 static void dismissPanel() {
     if (!panel->window || panel->closing)
         return;
-    if (panel->morphSurface) {
+    if (panel->morphSurface || panel->morph.duration) {
         panel->morph.set(1);
         panelPosition(motionTime());
         releaseMorphSurface();
@@ -6089,9 +6259,12 @@ static void tickPanel() {
             const double t = std::clamp((now - panel->shade.since) / panel->shade.duration, 0., 1.);
             const BYTE opacity = static_cast<BYTE>(std::lround(255 * panel->shade.start *
                                                               (1 - t * t * (3 - 2 * t))));
-            if (opacity != panel->shadeOpacity) {
+            if (!panel->shadeDC) {
+                panel->shadeOpacity = opacity;
+                setForegroundOpacity(255 - opacity);
+            } else if (opacity != panel->shadeOpacity) {
                 // The bitmap is immutable. Only the uniform blend factor changes.
-                BLENDFUNCTION blend{AC_SRC_OVER, 0, opacity, 0};
+                BLENDFUNCTION blend{AC_SRC_OVER, 0, opacity, BYTE(panel->alphaShade ? AC_SRC_ALPHA : 0)};
                 RECT dirty{0, 0, 1, 1};
                 UPDATELAYEREDWINDOWINFO update{sizeof(update), nullptr, nullptr, nullptr,
                     panel->shadeDC, &panel->shadeSource, 0, &blend, ULW_ALPHA, &dirty};
@@ -6562,7 +6735,7 @@ static void moveApp(int from, int to, bool swapPair = false) {
                           LVIS_SELECTED | LVIS_FOCUSED,
                           LVIS_SELECTED | LVIS_FOCUSED);
 }
-static void drawGrid(HDC);
+static void drawGrid(HDC, HBRUSH = nullptr);
 static void paintGrid(HWND);
 static bool pageWheel(UINT, WPARAM);
 static LRESULT CALLBACK
@@ -6789,7 +6962,7 @@ panelChild(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR sub, DWORD_PTR) {
             return 0;
         }
         if (msg == WM_PRINTCLIENT && wp) {
-            drawGrid((HDC)wp);
+            drawGrid((HDC)wp, panel->printMatte);
             return 0;
         }
         if (msg == WM_ERASEBKGND)
@@ -7056,12 +7229,12 @@ static int appImage(int index) {
     panel->imageSlots.emplace(entry.source.target, slot);
     return slot;
 }
-static void drawGrid(HDC dc) {
+static void drawGrid(HDC dc, HBRUSH matte) {
     const auto list = panel->list;
     const auto serial = panel->viewSerial;
     RECT client{};
     GetClientRect(panel->list, &client);
-    FillRect(dc, &client, panel->background);
+    FillRect(dc, &client, matte ? matte : panel->background);
     auto now = panel->frame ? panel->frameSample : motionTime();
     double enter = panel->arrival.value(now);
     bool keyboard =
@@ -7197,7 +7370,8 @@ static void drawGrid(HDC dc) {
     RestoreDC(dc, saved);
     if (panel->previousPage && enter > 0.001 && panel->slide) {
         int x = int(std::lround(-panel->slide * px(18) * (1 - enter)));
-        BLENDFUNCTION alpha{AC_SRC_OVER, 0, (BYTE)std::lround(255 * enter), 0};
+        BLENDFUNCTION alpha{AC_SRC_OVER, 0, (BYTE)std::lround(255 * enter),
+                            BYTE(panel->acrylic ? AC_SRC_ALPHA : 0)};
         AlphaBlend(dc, x, 0, panel->previousWidth, panel->previousHeight,
                    panel->previousPage, 0, 0, panel->previousWidth,
                    panel->previousHeight, alpha);
@@ -7715,7 +7889,17 @@ static void capturePreviousPage() {
         return;
     }
     auto stock = SelectObject(dc, bmp);
-    drawGrid(dc);
+    if (panel->acrylic) {
+        if (!paintAcrylicContent(dc, r, drawGrid)) {
+            SelectObject(dc, stock);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+            releasePreviousPage();
+            return;
+        }
+    } else {
+        drawGrid(dc);
+    }
     releasePreviousPage();
     panel->previousPage = dc;
     panel->previousBitmap = bmp;
@@ -7734,6 +7918,13 @@ static void paintGrid(HWND h) {
     HDC screen = BeginPaint(h, &ps);
     RECT r{};
     GetClientRect(h, &r);
+    if (panel->acrylic) {
+        if (paintAcrylicContent(screen, ps.rcPaint, drawGrid, panel->foregroundOpacity)) {
+            EndPaint(h, &ps);
+            return;
+        }
+        fallbackToSolid();
+    }
     if (r.right > 0 && r.bottom > 0) {
         if (!panel->buffer)
             panel->buffer = CreateCompatibleDC(screen);
@@ -7798,6 +7989,16 @@ static HWND part(PCWSTR cls,
 static bool wirePanelChild(HWND h) {
     if (!h || !SetWindowSubclass(h, panelChild, 1, 0))
         return false;
+    // Keep native EDIT painting, IME, selection and the caret on their own
+    // opaque surface. Otherwise a dark glyph can disappear on light acrylic.
+    if (GetDlgCtrlID(h) == kFilter || GetDlgCtrlID(h) == kNameEdit) {
+        auto style = GetWindowLongPtrW(h, GWL_EXSTYLE);
+        SetWindowLongPtrW(h, GWL_EXSTYLE, style | WS_EX_LAYERED);
+        if (!SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA)) {
+            SetWindowLongPtrW(h, GWL_EXSTYLE, style);
+            fallbackToSolid();
+        }
+    }
     SendMessageW(h, WM_SETFONT, (WPARAM)panel->normalFont, FALSE);
     return true;
 }
@@ -8224,13 +8425,26 @@ static void dismissOutside(POINT p) {
     if (!isIn(bounds, p))
         dismissPanel();
 }
-static void drawCommand(const DRAWITEMSTRUCT& di) {
+static void drawCommand(const DRAWITEMSTRUCT& di, HBRUSH matte = nullptr) {
     RECT r = di.rcItem;
     bool lens = di.hwndItem == panel->lens;
     if (lens)
         FillRect(di.hDC, &r, panel->searchBrush);
+    else if (matte)
+        FillRect(di.hDC, &r, matte);
     else
         paintBackdrop(di.hDC, di.hwndItem, r);
+    if (di.hwndItem == panel->empty) {
+        int saved = SaveDC(di.hDC);
+        SelectObject(di.hDC, panel->normalFont);
+        SetBkMode(di.hDC, TRANSPARENT);
+        SetTextColor(di.hDC, panel->foreground);
+        auto text = windowText(di.hwndItem);
+        DrawTextW(di.hDC, text.c_str(), (int)text.size(), &r,
+                  DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+        RestoreDC(di.hDC, saved);
+        return;
+    }
     if (di.hwndItem == panel->title) {
         int saved = SaveDC(di.hDC);
         HFONT font = panel->shownStyle == FolderStyle::Paper &&
@@ -9019,7 +9233,9 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             } else if (msg != kFilesDone && msg != kCatalogDone && msg != kChoicesDone) {
                 if (msg == WM_THEMECHANGED || msg == WM_SYSCOLORCHANGE ||
                     msg == WM_DWMCOLORIZATIONCOLORCHANGED || msg == WM_SETTINGCHANGE ||
-                    msg == WM_DISPLAYCHANGE || msg == WM_DPICHANGED) {
+                    msg == WM_DISPLAYCHANGE || msg == WM_DPICHANGED ||
+                    msg == WM_DWMCOMPOSITIONCHANGED || msg == kPanelEffectsChanged ||
+                    msg == WM_POWERBROADCAST) {
                     panel->appearanceReady = false;
                     panel->rendered = ~0u;
                     panel->timingReadAt = 0;
@@ -9079,6 +9295,7 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             break;
             case WM_DISPLAYCHANGE:
                 panel->timingReadAt = 0;
+                PostMessageW(w, kPanelEffectsChanged, 0, 0);
                 break;
             case WM_NCCALCSIZE:
                 if (wp && lp && w == panel->window) {
@@ -9107,12 +9324,16 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                 break;
             case WM_POWERBROADCAST:
                 if (wp == PBT_APMPOWERSTATUSCHANGE ||
-                    wp == PBT_POWERSETTINGCHANGE)
+                    wp == PBT_POWERSETTINGCHANGE) {
                     panel->timingReadAt = 0;
+                    PostMessageW(w, kPanelEffectsChanged, 0, 0);
+                }
                 break;
             case WM_MENUSELECT:
                 previewMenuChoice((HMENU)lp, LOWORD(wp), HIWORD(wp));
                 break;
+            case kPanelEffectsChanged:
+            case WM_DWMCOMPOSITIONCHANGED:
             case WM_THEMECHANGED:
             case WM_SYSCOLORCHANGE:
             case WM_DWMCOLORIZATIONCOLORCHANGED:
@@ -9192,7 +9413,16 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             case WM_PAINT: {
                 PAINTSTRUCT ps{};
                 HDC dc = BeginPaint(w, &ps);
-                paintPanelFace(dc, ps.rcPaint);
+                if (panel->acrylic && !panel->choosing && !panel->filtering) {
+                    FillRect(dc, &ps.rcPaint, (HBRUSH)GetStockObject(BLACK_BRUSH));
+                } else if (!panel->acrylic ||
+                           !paintAcrylicContent(dc, ps.rcPaint, [&](HDC dst, HBRUSH matte) {
+                               paintPanelFace(dst, ps.rcPaint, matte);
+                           }, panel->foregroundOpacity)) {
+                    if (panel->acrylic)
+                        fallbackToSolid();
+                    paintPanelFace(dc, ps.rcPaint);
+                }
                 EndPaint(w, &ps);
                 return 0;
             }
@@ -9204,10 +9434,23 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             }
             case WM_DRAWITEM: {
                 const auto& item = *reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+                if (panel->acrylic && WindowFromDC(item.hDC)) {
+                    if (item.hwndItem == panel->contentCover) {
+                        FillRect(item.hDC, &item.rcItem, (HBRUSH)GetStockObject(BLACK_BRUSH));
+                        return TRUE;
+                    }
+                    if (paintAcrylicContent(item.hDC, item.rcItem, [&](HDC dst, HBRUSH matte) {
+                            auto copy = item;
+                            copy.hDC = dst;
+                            drawCommand(copy, matte);
+                        }, panel->foregroundOpacity))
+                        return TRUE;
+                    fallbackToSolid();
+                }
                 if (item.hwndItem == panel->contentCover)
                     paintBackdrop(item.hDC, item.hwndItem, item.rcItem);
                 else
-                    drawCommand(item);
+                    drawCommand(item, panel->printMatte);
                 return TRUE;
             }
             case WM_ACTIVATE:
@@ -9374,6 +9617,8 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 break;
             case WM_DESTROY:
+                panel->effectsChanged.revoke();
+                panel->effects = nullptr;
                 stopPanelInteraction(w);
                 if (auto shade = std::exchange(panel->contentShade, nullptr))
                     DestroyWindow(shade);
@@ -9414,6 +9659,8 @@ static LRESULT CALLBACK panelProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
                 }
                 return 0;
             case WM_NCDESTROY:
+                if (panel->bufferedPaint)
+                    BufferedPaintUnInit();
                 if (panel->symbolFont) DeleteObject(panel->symbolFont);
                 if (panel->captionFont) DeleteObject(panel->captionFont);
                 if (panel->paperFont)
@@ -9453,6 +9700,8 @@ static bool createPanel(HWND owner, RECT anchor) {
     panel->dpi = GetDpiForWindow(owner ? owner : panel->window);
     if (!panel->dpi)
         panel->dpi = 96;
+    panel->bufferedPaint = SUCCEEDED(BufferedPaintInit());
+    observePanelEffects(panel->window);
     restorePanelStyle();
     if (!panel->appearanceReady)
         return false;
@@ -9473,7 +9722,7 @@ static bool createPanel(HWND owner, RECT anchor) {
     panel->title = part(L"STATIC", L"", SS_OWNERDRAW | SS_NOTIFY, kTitle);
     panel->more = part(L"BUTTON", L"⋯", WS_TABSTOP | BS_OWNERDRAW, kMore);
     panel->empty = part(L"STATIC", uiText(UiString::Empty),
-                       SS_CENTER | SS_CENTERIMAGE | SS_NOPREFIX, 0);
+                       SS_OWNERDRAW, 0);
     panel->list =
         part(WC_LISTVIEWW, uiText(UiString::Apps),
              WS_TABSTOP | LVS_ICON | LVS_NOSCROLL | LVS_NOLABELWRAP |
@@ -9567,7 +9816,9 @@ static void openPanel(wstring id,
     panel->reveal.set(panel->motion ? 0 : 1);
     if (panel->parkedWindow) {
         panel->window = std::exchange(panel->parkedWindow, nullptr);
-        restorePanelStyle(themeChanged);
+        // A parked window can miss a notification while the shell restarts.
+        restorePanelStyle(themeChanged ||
+            panel->acrylic != canUseAcrylic(panel->shownStyle, panel->highContrast));
     } else if (!createPanel(owner, anchor)) {
         destroyPanel();
         return;
