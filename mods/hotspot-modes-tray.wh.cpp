@@ -24,7 +24,27 @@ A tray icon (bottom right of the taskbar) that controls Mobile Hotspot.
   192.168.137.1. Blue dot on the icon.
 
 The Wi-Fi radio is turned on automatically when needed, because the hotspot is
-broadcast by the Wi-Fi radio.
+broadcast by the Wi-Fi radio. It can't run if Wi-Fi is switched off by a
+hardware switch or key.
+
+## Requirements
+* Windows 10 or 11, and a Wi-Fi adapter that supports Mobile Hotspot (Settings >
+  Network & internet > Mobile hotspot must exist and turn on).
+* Share internet needs no setup.
+* Private network needs a loopback adapter, installed once (below).
+
+## One-time setup for Private network
+Windows only starts a hotspot when it's attached to a network adapter. Offline,
+a loopback adapter plays that role. Installing it needs administrator rights,
+but no commands:
+
+1. Press Win+R, run `hdwwiz`, click Next.
+2. Choose **Install the hardware that I manually select from a list (Advanced)**.
+3. Pick **Network adapters**, then manufacturer **Microsoft**, then
+   **Microsoft KM-TEST Loopback Adapter**, and finish the wizard.
+
+The mod finds this adapter by itself. Don't give it an IP address, gateway or
+DNS: none of that is needed.
 
 ## Controls
 * **Left click** or **Ctrl+Alt+H**: turn off, or turn on in the "click" mode
@@ -32,10 +52,36 @@ broadcast by the Wi-Fi radio.
 * **Windhawk**: the mod can start a mode when it loads and stop the hotspot when
   you disable it (see settings)
 
-## One-time setup for Private network
-1. Device Manager > Action > Add legacy hardware > Install manually >
-   Network adapters > Microsoft > **Microsoft KM-TEST Loopback Adapter**
-2. In ncpa.cpl, rename that adapter to **Loopback**
+If the icon is hidden, show it in Settings > Personalization > Taskbar > Other
+system tray icons (it's listed as Windows Explorer).
+
+## Good to know
+* **Use the tray icon, not Quick Settings, to turn it on offline.** Windows
+  greys out the Quick Settings hotspot tile when there's no internet. Turning the
+  hotspot off from Quick Settings is fine; the mod notices.
+* **Private network blocks Wi-Fi by disconnecting.** The mod runs without
+  administrator rights, so it can't block networks outright. If the laptop
+  auto-joins a network, it's disconnected right away, so Wi-Fi may show as
+  connected for a moment. A wired (Ethernet) connection isn't touched.
+* **Leaving Private network reconnects Wi-Fi** to the strongest saved network
+  that's set to connect automatically.
+* **Reaching the laptop from a phone.** Windows usually treats the hotspot
+  network as Public, so the firewall can block shared folders or a local server
+  at 192.168.137.1. Allow your app through Windows Firewall for Public networks.
+* **Restarting Explorer** turns the hotspot off when "Turn hotspot off when the
+  mod is disabled" is on. Set "When the mod loads" to the last used mode to turn
+  it back on by itself.
+* Don't run this together with another tool that controls Mobile Hotspot.
+
+## Troubleshooting
+* **"No KM-TEST loopback adapter found"**: do the setup above. If you renamed
+  the adapter and also set a name in the mod's settings, they must match.
+* **"No internet connection to share"**: the laptop is offline. Use Private
+  network instead.
+* **"Wi-Fi is turned off"**: the mod couldn't turn the Wi-Fi radio on, usually
+  because of a hardware switch or key. Turn Wi-Fi on and try again.
+* For anything else, open the mod's **Logs** tab in Windhawk and include the log
+  when reporting a problem.
 */
 // ==/WindhawkModReadme==
 
@@ -58,9 +104,9 @@ broadcast by the Wi-Fi radio.
   - last: Last used mode
   - share: Share internet
   - private: Private network
-- upstream: Loopback
-  $name: Loopback adapter name
-  $description: Adapter used for Private network mode (name as shown in ncpa.cpl). Leave empty to detect a KM-TEST loopback adapter automatically.
+- upstream: ""
+  $name: Loopback adapter name (optional)
+  $description: Leave empty to find the KM-TEST loopback adapter automatically. To use a different adapter for Private network mode, enter its name as shown in Network Connections (ncpa.cpl).
 - keepAlive: false
   $name: Keep alive
   $description: If the hotspot goes off while a mode is active, start it again (at most every 30 seconds). Turn off from the tray icon to stop it.
@@ -559,7 +605,7 @@ static WNC::ConnectionProfile GetLoopbackProfile(const Settings& s, std::wstring
         std::wstring desc = it != descriptions.end() ? it->second : L"";
 
         bool match = s.upstream.empty()
-                         ? (ContainsI(desc, L"KM-TEST") || ContainsI(desc, L"Loopback"))
+                         ? ContainsI(desc, L"KM-TEST")  // not other "loopback" adapters (e.g. Npcap)
                          : (EqualsI(friendly, s.upstream) || EqualsI(desc, s.upstream) ||
                             EqualsI(std::wstring(p.ProfileName().c_str()), s.upstream));
         if (match) return p;
