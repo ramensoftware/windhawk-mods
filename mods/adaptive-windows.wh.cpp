@@ -1841,8 +1841,8 @@ static const UINT WM_APP_ROWMOVE = WM_APP + 44;    // faixa contínua: lParam = 
 static long g_seqNext = 0;
 static ULONGLONG g_retileAt = 0;  // quando refazer o layout depois de um arrasto
 static HWND g_stripReveal = nullptr;   // janela a mostrar depois do próximo cálculo da faixa
-static const UINT WM_APP_ARR = WM_APP + 41;
-static const UINT WM_APP_FILL = WM_APP + 42;   // widen a row column to fill a sliver: wParam = window, lParam = px    // arrangement from the tray menu: wParam = slot, lParam = 1 to save
+static const UINT WM_APP_ARR = WM_APP + 47;   // arrangement from the tray menu: wParam = slot, lParam = 1 to save
+static const UINT WM_APP_FILL = WM_APP + 48;  // widen a row column to fill a sliver: wParam = window, lParam = px
 static const UINT WM_APP_STRIP = WM_APP + 40;  // ações da faixa pedidas pelos atalhos do canvas
 static bool StripActive() { return g_canvasActive && g_gridOn; }
 static HMONITOR PrimaryMon() { return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY); }
@@ -7937,9 +7937,9 @@ double FillSliver(double v) {
     HWND lastH = nullptr;
     for (const auto& [h, rc] : grid) {
         const RECT w = VisibleOf(h, rc);
-        if (RW(w) >= W - 2) return v;  // a window as wide as the screen: nothing to fill
         const double vis = std::min<double>(w.right, r) - std::max<double>(w.left, l);
         if (vis <= 2) continue;
+        if (RW(w) >= W - 2) return v;  // a window in view as wide as the screen: nothing to fill
         if (w.left < l - 2 || w.right > r + 2) {
             cut = true;
             continue;
