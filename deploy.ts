@@ -20,15 +20,7 @@ const allowedAuthorNamePairs = [
 // account. Only needed for renames that can't be detected by the account id,
 // e.g. if no id is on record for the old account. The first item of each pair
 // is the current account.
-const allowedAuthorGithubPairs = [
-    ['https://github.com/meteoni', 'https://github.com/meteony'],
-    ['https://github.com/getrektbynoob15', 'https://github.com/getrektbynoob20'],
-    ['https://github.com/sharexza', 'https://github.com/raviadityasetiawan-oss'],
-    ['https://github.com/its-lemon', 'https://github.com/lemon-web-stack'],
-    ['https://github.com/nottstalgic', 'https://github.com/nghtwre-crypto'],
-    ['https://github.com/danisongit', 'https://github.com/crazyboyybs'],
-    ['https://github.com/hyobd', 'https://github.com/haniobaid'],
-    ['https://github.com/thevzai', 'https://github.com/therealalpern'],
+const allowedAuthorGithubPairs: string[][] = [
 ];
 
 type ModAuthorData = {

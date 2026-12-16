@@ -813,37 +813,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4b23515094a8a13273ebccf7a9399aec126cbb9c/mods/desktop-weather-overlay.wh.cpp"
       }
     },
-    "desktop-window-keys": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1795471852872,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1795471852872,
-        "users": 0
-      },
-      "metadata": {
-        "author": "Anqarium",
-        "compilerOptions": "-lole32 -loleaut32 -luuid -ldwmapi -lgdi32",
-        "description": "Move the active window between virtual desktops (Ctrl+Win+Shift+Left/Right) and pin it to all desktops (Up/Down)",
-        "github": "https://github.com/Anqarium",
-        "homepage": "https://github.com/Anqarium/desktop-window-keys",
-        "include": [
-          "windhawk.exe",
-          "windhawk-mod.exe",
-          "windhawk-mod-uiaccess.exe"
-        ],
-        "name": "Desktop Window Keys",
-        "version": "0.3.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/7886",
-      "source": {
-        "sha256": "5845b6995f6845cb30db32ca532563119544b39c89b715db37ab19c6aff89689",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4398b4841ab98d76e16b35d93af4f2e561e62ea3/mods/desktop-window-keys.wh.cpp"
-      }
-    },
     "double-tap-drag": {
       "details": {
         "defaultSorting": 9,
