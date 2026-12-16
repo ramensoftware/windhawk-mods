@@ -1,4 +1,3 @@
-
 // ==WindhawkMod==
 // @id              desktop-new-icons-right
 // @name            New Desktop Icons on Right
