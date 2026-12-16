@@ -4,7 +4,7 @@
 // @name:pt-BR      Endless Desktop
 // @description     Automatic grid, endless sliding desktop, focus border and Alt + mouse moves in one mod, with its own settings panel.
 // @description:pt-BR Grade automática, área de trabalho sem fim, borda da janela em foco e mover com Alt + mouse num mod só, com painel de configurações próprio.
-// @version         2.0.0
+// @version         2.1.0
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @donateUrl       https://livepix.gg/kurokobr
@@ -104,6 +104,9 @@ off, every window comes back.
 | Win + Alt + arrows | Swap the window with its neighbor (smooth scrolling: ←/→ move its column, ↑/↓ change its width) |
 | Win + Ctrl + Shift + arrows | Smooth scrolling: ←/→ put the window into the next column or take it out, ↑/↓ move it within the column |
 | Win + Alt + Home | Rearrange everything |
+| Win + Ctrl + Alt + Shift + 1 / 2 / 3 | Save the current arrangement |
+| Win + Ctrl + Alt + 1 / 2 / 3 | Bring a saved arrangement back |
+| Win + Ctrl + Alt + P | Presentation mode: the view stays where it is |
 
 All of them can be changed in the panel (click one and press the new keys). If a combination is already
 registered by Windows or by another program (Win + Alt + ↑, for example), the mod takes it over while it
@@ -117,6 +120,13 @@ change one of them if you use both.
   window will be.
 - Each app's minimum size is respected; if a layout doesn't fit, the automatic one is used.
 - Drag a window edge to resize it in the grid; drop a window on another to swap them.
+- **Arrangements:** save up to three (coding, research, admin…) and bring them back later, also from the
+  tray menu. Windows are recognized by their program; programs that aren't open are skipped.
+- **Presentation mode** (Win + Ctrl + Alt + P or the tray menu): while screen sharing, the desktop doesn't
+  slide, so the audience doesn't see the view jump.
+- **Small windows** (*Grid*): set a size and anything smaller (Blip, mini players, pickers) floats instead
+  of taking a column. Secondary windows of an app (owned windows) can also join the grid if you want.
+- The mouse gesture key can be Alt, Win or Ctrl + Alt (*Mouse*), for apps that already use Alt + drag.
 - **If you also use AltSnap or AltDrag**, turn off *Mouse* here or change the gesture there.
 - **Endless Desktop is the new version of Adaptive Windows** (same mod, new name). Its settings are
   organized in a new way, so after updating from Adaptive Windows 1.0 they start from the defaults.
@@ -207,6 +217,9 @@ todas as janelas voltam.
 | Win + Alt + setas | Trocar a janela de lugar com a vizinha (rolagem contínua: ←/→ andam com a coluna, ↑/↓ mudam a largura) |
 | Win + Ctrl + Shift + setas | Rolagem contínua: ←/→ põem a janela na coluna vizinha ou a tiram dela, ↑/↓ a sobem ou descem na coluna |
 | Win + Alt + Home | Reorganizar tudo |
+| Win + Ctrl + Alt + Shift + 1 / 2 / 3 | Salvar o arranjo atual |
+| Win + Ctrl + Alt + 1 / 2 / 3 | Trazer de volta um arranjo salvo |
+| Win + Ctrl + Alt + P | Modo apresentação: a visão fica parada onde está |
 
 Todos podem ser trocados no painel (clique num deles e aperte as teclas novas). Se uma combinação já
 estiver registrada pelo Windows ou por outro programa (como Win + Alt + ↑), o mod a assume enquanto
@@ -221,6 +234,13 @@ PowerToys; troque um deles se usar os dois.
 - O tamanho mínimo de cada app é respeitado; se um layout não couber, o automático é usado.
 - Arraste a borda de uma janela para redimensioná-la na grade; solte uma janela sobre outra para
   trocá-las de lugar.
+- **Arranjos:** salve até três (programar, pesquisar, administrativo…) e traga de volta depois, também
+  pelo menu da bandeja. As janelas são reconhecidas pelo programa; programas fechados são pulados.
+- **Modo apresentação** (Win + Ctrl + Alt + P ou o menu da bandeja): ao compartilhar a tela, a área de
+  trabalho não desliza, e quem assiste não vê a visão pular.
+- **Janelas pequenas** (*Grade*): defina um tamanho e o que for menor (Blip, mini players, seletores) fica
+  solto em vez de ocupar uma coluna. Janelas secundárias de um app também podem entrar na grade se quiser.
+- A tecla dos gestos do mouse pode ser Alt, Win ou Ctrl + Alt (*Mouse*), para apps que já usam Alt + arrastar.
 - **Se você também usa o AltSnap ou o AltDrag**, desligue o *Mouse* aqui ou troque o gesto lá.
 - **O Endless Desktop é a nova versão do Adaptive Windows** (o mesmo mod, com outro nome). As
   configurações foram reorganizadas, então quem atualiza do Adaptive Windows 1.0 começa pelos padrões.
@@ -351,6 +371,16 @@ PowerToys; troque um deles se usar os dois.
     $name:pt-BR: "Manter janelas maximizadas"
     $description: "Off: a maximized window takes its own segment (or goes back to the grid)."
     $description:pt-BR: "Desligado: uma janela maximizada ganha um trecho só dela (ou volta para a grade)."
+  - ownedWindows: false
+    $name: "Secondary windows join the grid"
+    $name:pt-BR: "Janelas secundárias entram na grade"
+    $description: "Windows that belong to another window of the same app (tool panels, secondary windows). Dialogs stay out."
+    $description:pt-BR: "Janelas que pertencem a outra janela do mesmo app (painéis, janelas secundárias). Caixas de diálogo ficam fora."
+  - smallWindows: 0
+    $name: "Small windows stay out (px)"
+    $name:pt-BR: "Janelas pequenas ficam fora (px)"
+    $description: "A window that opens narrower or shorter than this floats instead of joining the grid. 0 = off."
+    $description:pt-BR: "Uma janela que abre mais estreita ou mais baixa que isto fica solta em vez de entrar na grade. 0 = desligado."
   - ignoreList: ""
     $name: "Apps that stay out of the grid"
     $name:pt-BR: "Apps que ficam fora da grade"
@@ -431,8 +461,8 @@ PowerToys; troque um deles se usar os dois.
   - overview: true
     $name: "Zoom out when changing segments"
     $name:pt-BR: "Afastar a visão ao trocar de trecho"
-    $description: "With the arrow shortcuts: see everything, release the keys to dive in."
-    $description:pt-BR: "Pelos atalhos de seta: vê tudo e mergulha ao soltar as teclas."
+    $description: "With the arrow shortcuts: see everything, release the keys to dive in. Off: they slide the desktop like Shift + wheel."
+    $description:pt-BR: "Pelos atalhos de seta: vê tudo e mergulha ao soltar as teclas. Desligado: eles deslizam a área de trabalho como Shift + roda."
   - seamless: true
     $name: "Overview as one continuous screen"
     $name:pt-BR: "Visão afastada como uma tela contínua"
@@ -491,14 +521,27 @@ PowerToys; troque um deles se usar os dois.
   $description: "A border around the window in focus, like Tacky Borders."
   $description:pt-BR: "Uma borda em volta da janela em foco, como no Tacky Borders."
 - mouse:
+  - dragKey: "alt"
+    $name: "Key for moving and resizing"
+    $name:pt-BR: "Tecla para mover e redimensionar"
+    $description: "Change it if Alt + drag is already used by your design or 3D apps."
+    $description:pt-BR: "Troque se Alt + arrastar já for usado pelos seus apps de design ou 3D."
+    $options:
+    - alt: "Alt"
+    - win: "Win"
+    - ctrlalt: "Ctrl + Alt"
+    $options:pt-BR:
+    - alt: "Alt"
+    - win: "Win"
+    - ctrlalt: "Ctrl + Alt"
   - move: true
-    $name: "Move with Alt + left button"
-    $name:pt-BR: "Mover com Alt + botão esquerdo"
+    $name: "Move with the key + left button"
+    $name:pt-BR: "Mover com a tecla + botão esquerdo"
     $description: "Pulls the window out of the grid."
     $description:pt-BR: "Tira a janela da grade."
   - resize: true
-    $name: "Resize with Alt + right button"
-    $name:pt-BR: "Redimensionar com Alt + botão direito"
+    $name: "Resize with the key + right button"
+    $name:pt-BR: "Redimensionar com a tecla + botão direito"
   - radial: "off"
     $name: "Radial menu"
     $name:pt-BR: "Menu radial"
@@ -635,6 +678,16 @@ PowerToys; troque um deles se usar os dois.
     $name:pt-BR: "Mandar a janela para o trecho anterior"
     $description: "In smooth scrolling: one place back in the row."
     $description:pt-BR: "Na rolagem contínua: um lugar atrás na fila."
+  - arrangements: "Win+Ctrl+Alt"
+    $name: "Arrangements"
+    $name:pt-BR: "Arranjos"
+    $description: "These keys + 1, 2 or 3 put the open windows back as saved; + Shift saves the current arrangement. Write only the modifiers. Also in the tray menu."
+    $description:pt-BR: "Estas teclas + 1, 2 ou 3 devolvem as janelas abertas ao arranjo salvo; + Shift salva o arranjo atual. Escreva só os modificadores. Também no menu da bandeja."
+  - presentation: "Win+Ctrl+Alt+P"
+    $name: "Presentation mode"
+    $name:pt-BR: "Modo apresentação"
+    $description: "Turns on and off: the view stays where it is, for sharing your screen. Also in the tray menu."
+    $description:pt-BR: "Liga e desliga: a visão fica parada, para compartilhar a tela. Também no menu da bandeja."
   $name: "Keyboard shortcuts"
   $name:pt-BR: "Atalhos"
   $description: "Format: Win+Ctrl+Alt+S (any of Win, Ctrl, Alt, Shift + a key). Empty = off. In the settings panel, just click one and press the keys."
@@ -706,6 +759,8 @@ struct Config {
     int hz = 0;    // 0 = sincronizar com o DWM; -1 = maior taxa dos monitores; senão Hz fixo
     bool launchSync = true;
     bool keepMaximized = false;
+    int smallWin = 0;           // janelas que abrem menores que isto (largura ou altura, px lógicos) ficam soltas
+    bool ownedWindows = false;  // janelas com dono (secundárias) também entram na grade
     int corner = -1;  // -1 = não mexer; senão valor de DWM_WINDOW_CORNER_PREFERENCE
     bool borderOn = true;
     COLORREF borderColor = RGB(0x7B, 0x8C, 0xFF);
@@ -795,6 +850,7 @@ static const CfgOpt kOptRadial[] = {{L"off", L"Off", L"Desligado"}, {L"right", L
                                     {L"middle", L"Hold the middle button", L"Segurar o botão do meio"},
                                     {L"altleft", L"Alt + hold the left button", L"Alt + segurar o botão esquerdo"},
                                     {L"winleft", L"Win + hold the left button", L"Win + segurar o botão esquerdo"}};
+static const CfgOpt kOptDragKey[] = {{L"alt", L"Alt", L"Alt"}, {L"win", L"Win", L"Win"}, {L"ctrlalt", L"Ctrl + Alt", L"Ctrl + Alt"}};
 static const CfgOpt kOptRadialTheme[] = {{L"liquid", L"Liquid glass", L"Vidro líquido"}, {L"glass", L"Frosted glass", L"Vidro fosco"},
                                          {L"classic", L"Classic", L"Clássico"}};
 static const CfgOpt kOptRadialColors[] = {{L"border", L"Same as the border", L"As mesmas da borda"}, {L"custom", L"Custom", L"Personalizadas"}};
@@ -839,6 +895,14 @@ static const CfgDef kCfg[] = {
     {SEC_GRID, CK_BOOL, L"grid.keepMaximized", L"0", L"Keep maximized windows maximized", L"Manter janelas maximizadas",
      L"Off: a maximized window takes its own segment (or goes back to the grid).",
      L"Desligado: uma janela maximizada ganha um trecho só dela (ou volta para a grade).", 0, 0, nullptr, nullptr, 0, DEP_GRID},
+    {SEC_GRID, CK_BOOL, L"grid.ownedWindows", L"0", L"Secondary windows join the grid", L"Janelas secundárias entram na grade",
+     L"Windows that belong to another window of the same app (tool panels, secondary windows). Dialogs stay out.",
+     L"Janelas que pertencem a outra janela do mesmo app (painéis, janelas secundárias). Caixas de diálogo ficam fora.",
+     0, 0, nullptr, nullptr, 0, DEP_GRID},
+    {SEC_GRID, CK_INT, L"grid.smallWindows", L"0", L"Small windows stay out", L"Janelas pequenas ficam fora",
+     L"A window that opens narrower or shorter than this floats instead of joining the grid. 0 = off.",
+     L"Uma janela que abre mais estreita ou mais baixa que isto fica solta em vez de entrar na grade. 0 = desligado.",
+     0, 1200, L"px", nullptr, 0, DEP_GRID},
     {SEC_GRID, CK_TEXT, L"grid.ignoreList", L"", L"Apps that stay out of the grid", L"Apps que ficam fora da grade",
      L"Program names separated by ;  e.g. obs64;spotify", L"Nomes dos programas separados por ;  ex.: obs64;spotify", 0, 0, nullptr, nullptr, 0, DEP_GRID},
 
@@ -864,7 +928,7 @@ static const CfgDef kCfg[] = {
      L"A window outside the grid comes to the segment on screen.", L"Uma janela fora da grade vem para o trecho que está na tela.", 0, 0, nullptr,
      nullptr, 0, DEP_CANVAS},
     {SEC_ENDLESS, CK_BOOL, L"endless.overview", L"1", L"Zoom out when changing segments", L"Afastar a visão ao trocar de trecho",
-     L"With the arrow shortcuts: see everything, release the keys to dive in.", L"Pelos atalhos de seta: vê tudo e mergulha ao soltar as teclas.", 0, 0,
+     L"With the arrow shortcuts: see everything, release the keys to dive in. Off: they slide the desktop like Shift + wheel.", L"Pelos atalhos de seta: vê tudo e mergulha ao soltar as teclas. Desligado: eles deslizam a área de trabalho como Shift + roda.", 0, 0,
      nullptr, nullptr, 0, DEP_CANVAS},
     {SEC_ENDLESS, CK_BOOL, L"endless.seamless", L"1", L"Overview as one continuous screen", L"Visão afastada como uma tela contínua",
      L"Off: each segment is a separate panel.", L"Desligado: cada trecho vira um painel separado.", 0, 0, nullptr, nullptr, 0, DEP_CANVAS},
@@ -886,9 +950,12 @@ static const CfgDef kCfg[] = {
     {SEC_BORDERS, CK_INT, L"borders.radius", L"8", L"Corner radius", L"Raio dos cantos", nullptr, nullptr, 0, 40, L"px", nullptr, 0, DEP_BORDER},
 
     // Mouse
-    {SEC_MOUSE, CK_BOOL, L"mouse.move", L"1", L"Move with Alt + left button", L"Mover com Alt + botão esquerdo",
+    {SEC_MOUSE, CK_CHOICE, L"mouse.dragKey", L"alt", L"Key for moving and resizing", L"Tecla para mover e redimensionar",
+     L"Change it if Alt + drag is already used by your design or 3D apps.",
+     L"Troque se Alt + arrastar já for usado pelos seus apps de design ou 3D.", 0, 0, nullptr, OPTS(kOptDragKey), DEP_MOUSE},
+    {SEC_MOUSE, CK_BOOL, L"mouse.move", L"1", L"Move with the key + left button", L"Mover com a tecla + botão esquerdo",
      L"Pulls the window out of the grid.", L"Tira a janela da grade.", 0, 0, nullptr, nullptr, 0, DEP_MOUSE},
-    {SEC_MOUSE, CK_BOOL, L"mouse.resize", L"1", L"Resize with Alt + right button", L"Redimensionar com Alt + botão direito", nullptr, nullptr, 0,
+    {SEC_MOUSE, CK_BOOL, L"mouse.resize", L"1", L"Resize with the key + right button", L"Redimensionar com a tecla + botão direito", nullptr, nullptr, 0,
      0, nullptr, nullptr, 0, DEP_MOUSE},
     {SEC_MOUSE, CK_CHOICE, L"mouse.radial", L"off", L"Radial menu", L"Menu radial", L"Hold, then point to where the window goes.",
      L"Segure e aponte para onde a janela vai.", 0, 0, nullptr, OPTS(kOptRadial), DEP_RADIAL_MENU},
@@ -940,6 +1007,13 @@ static const CfgDef kCfg[] = {
      L"Mandar a janela para o próximo trecho", L"In smooth scrolling: one place forward in the row.", L"Na rolagem contínua: um lugar à frente na fila.", 0, 0, nullptr, nullptr, 0, DEP_CANVAS},
     {SEC_KEYS, CK_HOTKEY, L"hotkeys.movePrev", L"Win+Ctrl+Alt+Shift+Left", L"Send the window to the previous segment",
      L"Mandar a janela para o trecho anterior", L"In smooth scrolling: one place back in the row.", L"Na rolagem contínua: um lugar atrás na fila.", 0, 0, nullptr, nullptr, 0, DEP_CANVAS},
+    {SEC_KEYS, CK_ARROWS, L"hotkeys.arrangements", L"Win+Ctrl+Alt", L"Arrangements", L"Arranjos",
+     L"These keys + 1, 2 or 3 put the open windows back as saved; + Shift saves the current arrangement. Also in the tray menu.",
+     L"Estas teclas + 1, 2 ou 3 devolvem as janelas abertas ao arranjo salvo; + Shift salva o arranjo atual. Também no menu da bandeja.",
+     0, 0, nullptr, nullptr, 0, DEP_GRID},
+    {SEC_KEYS, CK_HOTKEY, L"hotkeys.presentation", L"Win+Ctrl+Alt+P", L"Presentation mode", L"Modo apresentação",
+     L"Turns on and off: the view stays where it is, for sharing your screen. Also in the tray menu.",
+     L"Liga e desliga: a visão fica parada, para compartilhar a tela. Também no menu da bandeja.", 0, 0, nullptr, nullptr, 0, DEP_CANVAS},
 
     // Backup e padrões
     {SEC_BACKUP, CK_BUTTON, L"backup.help", L"", L"Help", L"Ajuda", L"What each setting does, in plain words.",
@@ -1110,6 +1184,10 @@ static const TrRow kTrRows[] = {
     {L"Window corners", {L"Esquinas de las ventanas", L"Coins des fenêtres", L"Fensterecken", L"Angoli delle finestre", L"窗口圆角"}},
     {L"Keep maximized windows maximized", {L"Mantener maximizadas las ventanas maximizadas", L"Garder maximisées les fenêtres maximisées", L"Maximierte Fenster maximiert lassen", L"Mantieni ingrandite le finestre ingrandite", L"保持最大化窗口为最大化"}},
     {L"Off: a maximized window takes its own segment (or goes back to the grid).", {L"Desactivado: una ventana maximizada ocupa su propio tramo (o vuelve a la cuadrícula).", L"Désactivé : une fenêtre maximisée prend son propre segment (ou retourne dans la grille).", L"Aus: Ein maximiertes Fenster bekommt einen eigenen Abschnitt (oder kehrt ins Raster zurück).", L"Disattivato: una finestra ingrandita prende una sezione tutta sua (o torna nella griglia).", L"关闭时：最大化的窗口占用自己的分段（或回到网格）。"}},
+    {L"Secondary windows join the grid", {L"Las ventanas secundarias entran en la cuadrícula", L"Les fenêtres secondaires entrent dans la grille", L"Nebenfenster kommen ins Raster", L"Le finestre secondarie entrano nella griglia", L"次要窗口进入网格"}},
+    {L"Windows that belong to another window of the same app (tool panels, secondary windows). Dialogs stay out.", {L"Ventanas que pertenecen a otra ventana de la misma aplicación (paneles, ventanas secundarias). Los cuadros de diálogo quedan fuera.", L"Fenêtres qui appartiennent à une autre fenêtre de la même application (panneaux, fenêtres secondaires). Les boîtes de dialogue restent à l’écart.", L"Fenster, die zu einem anderen Fenster derselben App gehören (Werkzeugleisten, Nebenfenster). Dialoge bleiben draußen.", L"Finestre che appartengono a un’altra finestra della stessa app (pannelli, finestre secondarie). Le finestre di dialogo restano fuori.", L"属于同一应用另一个窗口的窗口（工具面板、次要窗口）。对话框不进入。"}},
+    {L"Small windows stay out", {L"Las ventanas pequeñas quedan fuera", L"Les petites fenêtres restent à l’écart", L"Kleine Fenster bleiben draußen", L"Le finestre piccole restano fuori", L"小窗口不进入网格"}},
+    {L"A window that opens narrower or shorter than this floats instead of joining the grid. 0 = off.", {L"Una ventana que se abre más estrecha o más baja que esto flota en vez de entrar en la cuadrícula. 0 = desactivado.", L"Une fenêtre qui s’ouvre plus étroite ou moins haute que cela reste libre au lieu d’entrer dans la grille. 0 = désactivé.", L"Ein Fenster, das schmaler oder niedriger als dieser Wert öffnet, schwebt frei statt ins Raster zu gehen. 0 = aus.", L"Una finestra che si apre più stretta o più bassa di così resta libera invece di entrare nella griglia. 0 = disattivato.", L"打开时宽度或高度小于此值的窗口保持浮动，不进入网格。0 = 关闭。"}},
     {L"Apps that stay out of the grid", {L"Apps que quedan fuera de la cuadrícula", L"Applications hors de la grille", L"Apps außerhalb des Rasters", L"App che restano fuori dalla griglia", L"不进入网格的应用"}},
     {L"Program names separated by ;  e.g. obs64;spotify", {L"Nombres de programa separados por ;  p. ej. obs64;spotify", L"Noms de programmes séparés par ;  ex. obs64;spotify", L"Programmnamen durch ; getrennt, z. B. obs64;spotify", L"Nomi dei programmi separati da ;  es. obs64;spotify", L"程序名以 ; 分隔，例如 obs64;spotify"}},
     {L"Width of each segment", {L"Ancho de cada tramo", L"Largeur de chaque segment", L"Breite jedes Abschnitts", L"Larghezza di ogni sezione", L"每个分段的宽度"}},
@@ -1127,7 +1205,7 @@ static const TrRow kTrRows[] = {
     {L"Alt+Tab takes you to the window", {L"Alt+Tab te lleva a la ventana", L"Alt+Tab vous emmène à la fenêtre", L"Alt+Tab führt zum Fenster", L"Alt+Tab ti porta alla finestra", L"Alt+Tab 跳到该窗口"}},
     {L"A window outside the grid comes to the segment on screen.", {L"Una ventana fuera de la cuadrícula viene al tramo en pantalla.", L"Une fenêtre hors de la grille vient dans le segment à l’écran.", L"Ein Fenster außerhalb des Rasters kommt in den sichtbaren Abschnitt.", L"Una finestra fuori dalla griglia arriva nella sezione sullo schermo.", L"网格外的窗口会来到当前屏幕上的分段。"}},
     {L"Zoom out when changing segments", {L"Alejar la vista al cambiar de tramo", L"Dézoomer en changeant de segment", L"Beim Abschnittswechsel herauszoomen", L"Allontana la vista cambiando sezione", L"切换分段时缩小视图"}},
-    {L"With the arrow shortcuts: see everything, release the keys to dive in.", {L"Con los atajos de flechas: ve todo y suelta las teclas para entrar.", L"Avec les raccourcis fléchés : tout voir, relâchez les touches pour plonger.", L"Mit den Pfeil-Tastenkürzeln: alles sehen, Tasten loslassen zum Eintauchen.", L"Con le scorciatoie a freccia: vedi tutto, rilascia i tasti per entrare.", L"使用方向键快捷键：查看全部，松开按键即可进入。"}},
+    {L"With the arrow shortcuts: see everything, release the keys to dive in. Off: they slide the desktop like Shift + wheel.", {L"Con los atajos de flechas: ve todo y suelta las teclas para entrar. Desactivado: deslizan el escritorio como Mayús + rueda.", L"Avec les raccourcis fléchés : tout voir, relâchez les touches pour plonger. Désactivé : ils font glisser le bureau comme Maj + molette.", L"Mit den Pfeil-Tastenkürzeln: alles sehen, Tasten loslassen zum Eintauchen. Aus: sie verschieben den Desktop wie Umschalt + Mausrad.", L"Con le scorciatoie a freccia: vedi tutto, rilascia i tasti per entrare. Disattivato: fanno scorrere il desktop come Maiusc + rotellina.", L"使用方向键快捷键：查看全部，松开按键即可进入。关闭时：它们像 Shift + 滚轮一样滑动桌面。"}},
     {L"Overview as one continuous screen", {L"Vista general como una sola pantalla continua", L"Vue d’ensemble en un seul écran continu", L"Übersicht als ein durchgehender Bildschirm", L"Panoramica come un unico schermo continuo", L"概览显示为一个连续屏幕"}},
     {L"Off: each segment is a separate panel.", {L"Desactivado: cada tramo es un panel separado.", L"Désactivé : chaque segment est un panneau séparé.", L"Aus: Jeder Abschnitt ist eine eigene Tafel.", L"Disattivato: ogni sezione è un pannello separato.", L"关闭时：每个分段是单独的面板。"}},
     {L"Show the segment indicator", {L"Mostrar el indicador de tramo", L"Afficher l’indicateur de segment", L"Abschnittsanzeige einblenden", L"Mostra l’indicatore di sezione", L"显示分段指示器"}},
@@ -1140,9 +1218,11 @@ static const TrRow kTrRows[] = {
     {L"Width", {L"Grosor", L"Épaisseur", L"Stärke", L"Spessore", L"宽度"}},
     {L"Glow", {L"Brillo", L"Halo", L"Leuchten", L"Bagliore", L"光晕"}},
     {L"Corner radius", {L"Radio de las esquinas", L"Rayon des coins", L"Eckenradius", L"Raggio degli angoli", L"圆角半径"}},
-    {L"Move with Alt + left button", {L"Mover con Alt + botón izquierdo", L"Déplacer avec Alt + bouton gauche", L"Mit Alt + linker Taste verschieben", L"Sposta con Alt + tasto sinistro", L"Alt + 左键移动"}},
+    {L"Key for moving and resizing", {L"Tecla para mover y redimensionar", L"Touche pour déplacer et redimensionner", L"Taste zum Verschieben und Skalieren", L"Tasto per spostare e ridimensionare", L"移动和调整大小的按键"}},
+    {L"Change it if Alt + drag is already used by your design or 3D apps.", {L"Cámbiala si Alt + arrastrar ya lo usan tus aplicaciones de diseño o 3D.", L"Changez-la si Alt + glisser est déjà utilisé par vos applications de design ou 3D.", L"Ändern Sie sie, wenn Alt + Ziehen schon von Ihren Design- oder 3D-Apps verwendet wird.", L"Cambialo se Alt + trascina è già usato dalle tue app di grafica o 3D.", L"如果 Alt + 拖动已被你的设计或 3D 应用占用，请更换。"}},
+    {L"Move with the key + left button", {L"Mover con la tecla + botón izquierdo", L"Déplacer avec la touche + bouton gauche", L"Mit der Taste + linker Maustaste verschieben", L"Sposta con il tasto + pulsante sinistro", L"按键 + 左键移动"}},
     {L"Pulls the window out of the grid.", {L"Saca la ventana de la cuadrícula.", L"Sort la fenêtre de la grille.", L"Holt das Fenster aus dem Raster.", L"Estrae la finestra dalla griglia.", L"将窗口拉出网格。"}},
-    {L"Resize with Alt + right button", {L"Redimensionar con Alt + botón derecho", L"Redimensionner avec Alt + bouton droit", L"Mit Alt + rechter Taste skalieren", L"Ridimensiona con Alt + tasto destro", L"Alt + 右键调整大小"}},
+    {L"Resize with the key + right button", {L"Redimensionar con la tecla + botón derecho", L"Redimensionner avec la touche + bouton droit", L"Mit der Taste + rechter Maustaste skalieren", L"Ridimensiona con il tasto + pulsante destro", L"按键 + 右键调整大小"}},
     {L"Radial menu", {L"Menú radial", L"Menu radial", L"Radialmenü", L"Menu radiale", L"环形菜单"}},
     {L"Hold, then point to where the window goes.", {L"Mantén pulsado y apunta adonde va la ventana.", L"Maintenez, puis pointez où va la fenêtre.", L"Gedrückt halten und dorthin zeigen, wo das Fenster hin soll.", L"Tieni premuto, poi indica dove va la finestra.", L"按住，然后指向窗口要去的位置。"}},
     {L"Ring theme", {L"Tema del anillo", L"Thème de l’anneau", L"Ring-Design", L"Tema dell’anello", L"圆环主题"}},
@@ -1172,6 +1252,18 @@ static const TrRow kTrRows[] = {
     {L"Drag windows between segments (smooth scrolling: drop on the middle of a window to stack them), G changes the layout, Esc goes back.", {L"Arrastra ventanas entre tramos (desplazamiento continuo: suéltala en el centro de otra ventana para apilarlas), G cambia el diseño, Esc vuelve.", L"Faites glisser des fenêtres entre segments (défilement continu : déposez-la au milieu d’une autre pour les empiler), G change la disposition, Échap revient.", L"Fenster zwischen Abschnitten ziehen (fließendes Scrollen: auf die Mitte eines anderen Fensters ziehen, um sie zu stapeln), G wechselt das Layout, Esc geht zurück.", L"Trascina le finestre tra le sezioni (scorrimento continuo: rilasciala al centro di un’altra per impilarle), G cambia layout, Esc torna indietro.", L"在分段之间拖动窗口（连续滚动：拖到另一个窗口中间即可堆叠），G 切换布局，Esc 返回。"}},
     {L"Send the window to the next segment", {L"Enviar la ventana al tramo siguiente", L"Envoyer la fenêtre au segment suivant", L"Fenster in den nächsten Abschnitt schicken", L"Manda la finestra alla sezione successiva", L"将窗口发送到下一个分段"}},
     {L"In smooth scrolling: one place forward in the row.", {L"En desplazamiento continuo: un lugar adelante en la fila.", L"En défilement continu : une place plus loin dans la rangée.", L"Bei fließendem Scrollen: einen Platz weiter in der Reihe.", L"Con lo scorrimento continuo: un posto avanti nella fila.", L"连续滚动时：在行中前移一位。"}},
+    {L"Arrangements", {L"Disposiciones", L"Dispositions", L"Anordnungen", L"Disposizioni", L"布局方案"}},
+    {L"These keys + 1, 2 or 3 put the open windows back as saved; + Shift saves the current arrangement. Also in the tray menu.", {L"Estas teclas + 1, 2 o 3 devuelven las ventanas abiertas a la disposición guardada; + Mayús guarda la disposición actual. También en el menú de la bandeja.", L"Ces touches + 1, 2 ou 3 remettent les fenêtres ouvertes comme enregistré ; + Maj enregistre la disposition actuelle. Aussi dans le menu de la zone de notification.", L"Diese Tasten + 1, 2 oder 3 stellen die offenen Fenster wie gespeichert wieder her; + Umschalt speichert die aktuelle Anordnung. Auch im Infobereich-Menü.", L"Questi tasti + 1, 2 o 3 riportano le finestre aperte come salvato; + Maiusc salva la disposizione attuale. Anche nel menu dell’area di notifica.", L"这些键 + 1、2 或 3 将打开的窗口恢复为保存的布局；再加 Shift 保存当前布局。也可在托盘菜单中使用。"}},
+    {L"Arrangement %d", {L"Disposición %d", L"Disposition %d", L"Anordnung %d", L"Disposizione %d", L"布局方案 %d"}},
+    {L"Saved.", {L"Guardada.", L"Enregistrée.", L"Gespeichert.", L"Salvata.", L"已保存。"}},
+    {L"Windows put back in place.", {L"Ventanas de vuelta en su lugar.", L"Fenêtres remises en place.", L"Fenster wieder an ihrem Platz.", L"Finestre rimesse al loro posto.", L"窗口已恢复到原位。"}},
+    {L"Nothing saved in this one yet.", {L"Aún no hay nada guardado aquí.", L"Rien n’est encore enregistré ici.", L"Hier ist noch nichts gespeichert.", L"Qui non è ancora salvato niente.", L"这里还没有保存任何内容。"}},
+    {L"Bring back arrangement %d", {L"Volver a la disposición %d", L"Revenir à la disposition %d", L"Anordnung %d wiederherstellen", L"Torna alla disposizione %d", L"恢复布局方案 %d"}},
+    {L"Save as arrangement %d", {L"Guardar como disposición %d", L"Enregistrer comme disposition %d", L"Als Anordnung %d speichern", L"Salva come disposizione %d", L"保存为布局方案 %d"}},
+    {L"Presentation mode", {L"Modo presentación", L"Mode présentation", L"Präsentationsmodus", L"Modalità presentazione", L"演示模式"}},
+    {L"Turns on and off: the view stays where it is, for sharing your screen. Also in the tray menu.", {L"Activa y desactiva: la vista se queda quieta, para compartir la pantalla. También en el menú de la bandeja.", L"Active et désactive : la vue reste immobile, pour partager votre écran. Aussi dans le menu de la zone de notification.", L"Ein und aus: Die Ansicht bleibt stehen, zum Teilen des Bildschirms. Auch im Infobereich-Menü.", L"Attiva e disattiva: la vista resta ferma, per condividere lo schermo. Anche nel menu dell’area di notifica.", L"开启或关闭：视图保持不动，便于共享屏幕。也可在托盘菜单中切换。"}},
+    {L"On: the view stays where it is.", {L"Activado: la vista se queda quieta.", L"Activé : la vue reste immobile.", L"Ein: Die Ansicht bleibt stehen.", L"Attivo: la vista resta ferma.", L"已开启：视图保持不动。"}},
+    {L"Off: the view moves again.", {L"Desactivado: la vista vuelve a moverse.", L"Désactivé : la vue bouge à nouveau.", L"Aus: Die Ansicht bewegt sich wieder.", L"Disattivato: la vista torna a muoversi.", L"已关闭：视图恢复移动。"}},
     {L"Send the window to the previous segment", {L"Enviar la ventana al tramo anterior", L"Envoyer la fenêtre au segment précédent", L"Fenster in den vorherigen Abschnitt schicken", L"Manda la finestra alla sezione precedente", L"将窗口发送到上一个分段"}},
     {L"In smooth scrolling: one place back in the row.", {L"En desplazamiento continuo: un lugar atrás en la fila.", L"En défilement continu : une place en arrière dans la rangée.", L"Bei fließendem Scrollen: einen Platz zurück in der Reihe.", L"Con lo scorrimento continuo: un posto indietro nella fila.", L"连续滚动时：在行中后移一位。"}},
     {L"Save a backup", {L"Guardar una copia de seguridad", L"Enregistrer une sauvegarde", L"Sicherung speichern", L"Salva un backup", L"保存备份"}},
@@ -1326,6 +1418,8 @@ static const HelpRow kHelpRows[] = {
     {L"grid.marginBottom", {L"Extra room at the bottom of the screen. Leave it at 0 and the windows stop right above the taskbar. If you use a dock from another mod (like a macOS-style dock) and it covers the bottom of the windows, raise this number until they stop above it.", L"Um espaço a mais embaixo da tela. Deixe em 0 e as janelas param logo acima da barra de tarefas. Se você usa a dock de outro mod (como uma dock estilo macOS) e ela cobre a parte de baixo das janelas, aumente esse número até elas pararem acima dela.", L"Espacio extra en la parte inferior de la pantalla. Déjalo en 0 y las ventanas se detienen justo encima de la barra de tareas. Si usas el dock de otro mod (como un dock estilo macOS) y tapa la parte de abajo de las ventanas, aumenta este número hasta que queden por encima.", L"De la place en plus en bas de l’écran. À 0, les fenêtres s’arrêtent juste au-dessus de la barre des tâches. Si vous utilisez le dock d’un autre mod (comme un dock façon macOS) et qu’il couvre le bas des fenêtres, augmentez ce nombre jusqu’à ce qu’elles s’arrêtent au-dessus.", L"Zusätzlicher Platz am unteren Bildschirmrand. Bei 0 enden die Fenster direkt über der Taskleiste. Wenn Sie das Dock eines anderen Mods nutzen (etwa ein Dock im macOS-Stil) und es den unteren Teil der Fenster verdeckt, erhöhen Sie den Wert, bis sie darüber enden.", L"Spazio in più in fondo allo schermo. Lascialo a 0 e le finestre si fermano subito sopra la barra delle applicazioni. Se usi il dock di un altro mod (come un dock in stile macOS) e copre la parte bassa delle finestre, aumenta questo numero finché non si fermano sopra.", L"屏幕底部额外留出的空间。保持 0 时，窗口会停在任务栏正上方。如果你使用其他模组的程序坞（例如 macOS 风格的 Dock）并且它挡住了窗口底部，就调大这个数字，直到窗口停在它上方。"}},
     {L"grid.corners", {L"The shape of the window corners: the Windows default, rounded, slightly rounded or square.", L"O formato dos cantos das janelas: o padrão do Windows, arredondados, pouco arredondados ou quadrados.", L"La forma de las esquinas de las ventanas: la predeterminada de Windows, redondeadas, poco redondeadas o cuadradas.", L"La forme des coins des fenêtres : celle de Windows, arrondis, légèrement arrondis ou carrés.", L"Die Form der Fensterecken: wie bei Windows, abgerundet, leicht abgerundet oder eckig.", L"La forma degli angoli delle finestre: quella di Windows, arrotondati, poco arrotondati o squadrati.", L"窗口圆角的形状：Windows 默认、圆角、小圆角或直角。"}},
     {L"grid.keepMaximized", {L"What happens when you maximize a window. Off: the maximized window gets a space of its own (with smooth scrolling, it goes to the end of the row) and the others close the gap. On: it stays maximized over the others, the way Windows does it.", L"O que acontece quando você maximiza uma janela. Desligado: a janela maximizada ganha um espaço só dela (na rolagem contínua, ela vai para o fim da fila) e as outras fecham o buraco. Ligado: ela fica maximizada por cima das outras, como o Windows faz.", L"Qué pasa al maximizar una ventana. Desactivado: la ventana maximizada recibe un espacio propio (en el desplazamiento continuo va al final de la fila) y las demás cierran el hueco. Activado: se queda maximizada encima de las demás, como hace Windows.", L"Ce qui se passe quand vous agrandissez une fenêtre. Désactivé : la fenêtre agrandie obtient son propre espace (en défilement continu, elle va au bout de la rangée) et les autres comblent le vide. Activé : elle reste agrandie par-dessus les autres, comme le fait Windows.", L"Was passiert, wenn Sie ein Fenster maximieren. Aus: Das maximierte Fenster bekommt einen eigenen Platz (beim fließenden Scrollen ans Ende der Reihe) und die anderen schließen die Lücke. Ein: Es bleibt maximiert über den anderen, wie bei Windows.", L"Cosa succede quando ingrandisci una finestra. Disattivato: la finestra ingrandita ottiene uno spazio tutto suo (nello scorrimento continuo va in fondo alla fila) e le altre chiudono il buco. Attivato: resta ingrandita sopra le altre, come fa Windows.", L"最大化窗口时会发生什么。关闭：最大化的窗口会获得自己的位置（在连续滚动中会移到这一行的末尾），其余窗口补上空位。打开：它会像 Windows 默认那样盖在其他窗口上方保持最大化。"}},
+    {L"grid.ownedWindows", {L"Some apps open extra windows that belong to their main window: tool panels in image editors, a second window of a chat app, a player's playlist. By default they float freely over the grid. Turn this on and they get a place in the grid like any other window. Dialogs (Open, Save, Properties and the like) always stay out.", L"Alguns apps abrem janelas extras que pertencem à janela principal: painéis de ferramentas em editores de imagem, uma segunda janela de um app de conversa, a lista de músicas de um player. Por padrão elas ficam soltas por cima da grade. Ligue isto e elas ganham um lugar na grade como qualquer janela. Caixas de diálogo (Abrir, Salvar, Propriedades e afins) ficam sempre fora.", L"Algunas aplicaciones abren ventanas extra que pertenecen a su ventana principal: paneles de herramientas en editores de imagen, una segunda ventana de una app de chat, la lista de un reproductor. Por defecto flotan libres sobre la cuadrícula. Activa esto y tendrán un lugar en la cuadrícula como cualquier otra ventana. Los cuadros de diálogo (Abrir, Guardar, Propiedades y similares) siempre quedan fuera.", L"Certaines applications ouvrent des fenêtres supplémentaires qui appartiennent à leur fenêtre principale : panneaux d’outils des éditeurs d’images, deuxième fenêtre d’une messagerie, liste de lecture d’un lecteur. Par défaut, elles flottent librement au-dessus de la grille. Activez ceci et elles prennent une place dans la grille comme n’importe quelle fenêtre. Les boîtes de dialogue (Ouvrir, Enregistrer, Propriétés, etc.) restent toujours à l’écart.", L"Manche Apps öffnen zusätzliche Fenster, die zu ihrem Hauptfenster gehören: Werkzeugleisten in Bildbearbeitungen, ein zweites Fenster einer Chat-App, die Wiedergabeliste eines Players. Standardmäßig schweben sie frei über dem Raster. Schalten Sie dies ein, und sie bekommen einen Platz im Raster wie jedes andere Fenster. Dialoge (Öffnen, Speichern, Eigenschaften usw.) bleiben immer draußen.", L"Alcune app aprono finestre extra che appartengono alla finestra principale: pannelli degli strumenti negli editor di immagini, una seconda finestra di un’app di chat, la playlist di un lettore. Per impostazione predefinita restano libere sopra la griglia. Attiva questa opzione e avranno un posto nella griglia come qualsiasi altra finestra. Le finestre di dialogo (Apri, Salva, Proprietà e simili) restano sempre fuori.", L"有些应用会打开属于主窗口的额外窗口：图像编辑器的工具面板、聊天应用的第二个窗口、播放器的播放列表。默认情况下，它们在网格上方自由浮动。开启此项后，它们会像其他窗口一样在网格中占有位置。对话框（打开、保存、属性等）始终不进入。"}},
+    {L"grid.smallWindows", {L"Small helper apps (a file-sharing popup like Blip, a color picker, a mini player) don't make sense as a column of the grid. With a number here, any window that opens narrower or shorter than that many pixels stays floating where it opened. It only looks at the size when the window first appears, so a normal window you shrink later stays in the grid. A floating window can still be put in the grid with Win+Ctrl+T. 0 turns this off.", L"Apps pequenos de apoio (uma janelinha de envio de arquivos como o Blip, um seletor de cores, um mini player) não fazem sentido como uma coluna da grade. Com um número aqui, qualquer janela que abrir mais estreita ou mais baixa que esse tanto de pixels fica solta onde abriu. Só conta o tamanho quando a janela aparece, então uma janela normal que você diminuir depois continua na grade. Uma janela solta ainda pode entrar na grade com Win+Ctrl+T. 0 desliga isto.", L"Las pequeñas aplicaciones de apoyo (una ventanita para compartir archivos como Blip, un selector de color, un minirreproductor) no tienen sentido como columna de la cuadrícula. Con un número aquí, cualquier ventana que se abra más estrecha o más baja que esos píxeles queda flotando donde se abrió. Solo cuenta el tamaño cuando la ventana aparece, así que una ventana normal que reduzcas después sigue en la cuadrícula. Una ventana flotante aún puede entrar en la cuadrícula con Win+Ctrl+T. 0 lo desactiva.", L"Les petites applications d’appoint (une fenêtre de partage de fichiers comme Blip, un sélecteur de couleur, un mini-lecteur) n’ont pas de sens comme colonne de la grille. Avec un nombre ici, toute fenêtre qui s’ouvre plus étroite ou moins haute que ce nombre de pixels reste libre là où elle s’est ouverte. Seule la taille à l’apparition compte : une fenêtre normale que vous réduisez ensuite reste dans la grille. Une fenêtre libre peut toujours entrer dans la grille avec Win+Ctrl+T. 0 désactive cette option.", L"Kleine Hilfs-Apps (ein Dateiübertragungsfenster wie Blip, eine Farbauswahl, ein Mini-Player) ergeben als Spalte im Raster keinen Sinn. Mit einer Zahl hier bleibt jedes Fenster, das schmaler oder niedriger als so viele Pixel öffnet, frei dort, wo es geöffnet wurde. Es zählt nur die Größe beim Erscheinen; ein normales Fenster, das Sie später verkleinern, bleibt im Raster. Ein freies Fenster kann weiterhin mit Win+Strg+T ins Raster. 0 schaltet dies aus.", L"Le piccole app di supporto (una finestrella per inviare file come Blip, un selettore di colori, un mini player) non hanno senso come colonna della griglia. Con un numero qui, ogni finestra che si apre più stretta o più bassa di quei pixel resta libera dove si è aperta. Conta solo la dimensione quando la finestra appare, quindi una finestra normale che rimpicciolisci dopo resta nella griglia. Una finestra libera può comunque entrare nella griglia con Win+Ctrl+T. 0 disattiva questa opzione.", L"小型辅助应用（例如 Blip 这样的文件传输小窗口、取色器、迷你播放器）作为网格的一列没有意义。在此填写数字后，打开时宽度或高度小于该像素值的窗口会停留在打开的位置，保持浮动。只看窗口刚出现时的大小，因此之后被你缩小的普通窗口仍留在网格中。浮动窗口仍可用 Win+Ctrl+T 放入网格。0 表示关闭。"}},
     {L"grid.ignoreList", {L"Programs the grid should leave alone, for apps that should float freely (like OBS or a calculator). Type the name of the program file without .exe, separated by ; for example: obs64;spotify;calc. To find the name, open Task Manager, right-click the app, choose \"Go to details\" and look at the highlighted name. A single window can also be pulled out of the grid with Win+Ctrl+T.", L"Programas que a grade deve deixar em paz, para apps que devem ficar soltos (como o OBS ou a calculadora). Escreva o nome do arquivo do programa sem o .exe, separados por ; por exemplo: obs64;spotify;calc. Para descobrir o nome, abra o Gerenciador de Tarefas, clique com o botão direito no app, escolha \"Ir para detalhes\" e veja o nome destacado. Uma janela só também pode sair da grade com Win+Ctrl+T.", L"Programas que la cuadrícula debe dejar en paz, para aplicaciones que deben flotar libres (como OBS o la calculadora). Escribe el nombre del archivo del programa sin .exe, separado por ; por ejemplo: obs64;spotify;calc. Para saber el nombre, abre el Administrador de tareas, haz clic derecho en la aplicación, elige «Ir a detalles» y mira el nombre resaltado. Una sola ventana también puede salir de la cuadrícula con Win+Ctrl+T.", L"Les programmes que la grille doit laisser tranquilles, pour les applications qui doivent rester libres (comme OBS ou la calculatrice). Tapez le nom du fichier du programme sans .exe, séparé par ; par exemple : obs64;spotify;calc. Pour trouver le nom, ouvrez le Gestionnaire des tâches, faites un clic droit sur l’application, choisissez « Accéder aux détails » et regardez le nom en surbrillance. Une seule fenêtre peut aussi sortir de la grille avec Win+Ctrl+T.", L"Programme, die das Raster in Ruhe lassen soll, für Apps, die frei schweben sollen (wie OBS oder der Rechner). Geben Sie den Namen der Programmdatei ohne .exe ein, getrennt durch ; zum Beispiel: obs64;spotify;calc. Den Namen finden Sie im Task-Manager: Rechtsklick auf die App, „Zu Details wechseln“ und den markierten Namen ablesen. Ein einzelnes Fenster nehmen Sie auch mit Win+Strg+T aus dem Raster.", L"Programmi che la griglia deve lasciare stare, per le app che devono restare libere (come OBS o la calcolatrice). Scrivi il nome del file del programma senza .exe, separati da ; ad esempio: obs64;spotify;calc. Per trovare il nome, apri Gestione attività, fai clic destro sull’app, scegli «Vai ai dettagli» e guarda il nome evidenziato. Una singola finestra può uscire dalla griglia anche con Win+Ctrl+T.", L"网格不去管理的程序，适合需要自由浮动的应用（例如 OBS 或计算器）。输入程序文件名（不带 .exe），用 ; 分隔，例如：obs64;spotify;calc。要查找名称，打开任务管理器，右键单击该应用，选择“转到详细信息”，查看高亮显示的名称。单个窗口也可以用 Win+Ctrl+T 移出网格。"}},
     {L"endless.stop", {L"The most important choice of the endless desktop: how it moves. On a whole segment: the desktop is split into screen-sized pages and always stops showing one whole page, like turning pages. On a window's edge (smooth scrolling): the windows form one long row of columns, as in niri, and the view stops lined up with the edge of a window. Wherever it stops (smooth scrolling): the same row, but the view stops exactly where you let go.", L"A escolha mais importante da área sem fim: como ela se move. Num trecho inteiro: a área é dividida em páginas do tamanho da tela e sempre para mostrando uma página inteira, como virar páginas. Na borda de uma janela (rolagem contínua): as janelas formam uma fila comprida de colunas, como no niri, e a visão para alinhada com a borda de uma janela. Onde parar (rolagem contínua): a mesma fila, mas a visão para exatamente onde você soltar.", L"La elección más importante del escritorio sin fin: cómo se mueve. En un tramo entero: el escritorio se divide en páginas del tamaño de la pantalla y siempre se detiene mostrando una página entera, como pasar páginas. En el borde de una ventana (desplazamiento continuo): las ventanas forman una larga fila de columnas, como en niri, y la vista se detiene alineada con el borde de una ventana. Donde se detenga (desplazamiento continuo): la misma fila, pero la vista se detiene justo donde sueltas.", L"Le choix le plus important du bureau sans fin : comment il se déplace. Sur un segment entier : le bureau est divisé en pages de la taille de l’écran et s’arrête toujours sur une page entière, comme on tourne des pages. Au bord d’une fenêtre (défilement continu) : les fenêtres forment une longue rangée de colonnes, comme dans niri, et la vue s’arrête alignée sur le bord d’une fenêtre. Là où il s’arrête (défilement continu) : la même rangée, mais la vue s’arrête exactement où vous lâchez.", L"Die wichtigste Wahl des endlosen Desktops: wie er sich bewegt. An einem ganzen Abschnitt: Der Desktop ist in bildschirmgroße Seiten geteilt und hält immer auf einer ganzen Seite, wie beim Umblättern. An einer Fensterkante (fließendes Scrollen): Die Fenster bilden eine lange Reihe von Spalten wie in niri, und die Ansicht hält bündig an der Kante eines Fensters. Wo es stehen bleibt (fließendes Scrollen): dieselbe Reihe, aber die Ansicht hält genau dort, wo Sie loslassen.", L"La scelta più importante del desktop infinito: come si muove. Su una sezione intera: il desktop è diviso in pagine grandi quanto lo schermo e si ferma sempre su una pagina intera, come sfogliare. Sul bordo di una finestra (scorrimento continuo): le finestre formano una lunga fila di colonne, come in niri, e la vista si ferma allineata al bordo di una finestra. Dove si ferma (scorrimento continuo): la stessa fila, ma la vista si ferma esattamente dove lasci.", L"无限桌面最重要的选择：它如何移动。在整个分段上：桌面被分成与屏幕一样大的页面，总是停在完整的一页上，就像翻页。窗口边缘（连续滚动）：窗口排成一长行列，就像 niri，视图停下时与某个窗口的边缘对齐。停在哪里就是哪里（连续滚动）：同样的一行，但视图会正好停在你松手的位置。"}},
     {L"endless.cut", {L"Only when the scrolling stops on a whole segment. Sets how wide each page is. The whole screen: one page at a time. Smaller sizes (three quarters, two thirds, half, a third): you see one page and part of the next, and each page arranges its own windows.", L"Só quando a rolagem para num trecho inteiro. Define a largura de cada página. A tela inteira: uma página por vez. Tamanhos menores (três quartos, dois terços, metade, um terço): você vê uma página e um pedaço da próxima, e cada página organiza as próprias janelas.", L"Solo cuando el desplazamiento se detiene en un tramo entero. Define el ancho de cada página. La pantalla entera: una página a la vez. Tamaños menores (tres cuartos, dos tercios, media, un tercio): ves una página y parte de la siguiente, y cada página organiza sus propias ventanas.", L"Uniquement quand le défilement s’arrête sur un segment entier. Fixe la largeur de chaque page. L’écran entier : une page à la fois. Tailles plus petites (trois quarts, deux tiers, moitié, un tiers) : vous voyez une page et une partie de la suivante, et chaque page dispose ses propres fenêtres.", L"Nur wenn das Scrollen an einem ganzen Abschnitt hält. Legt fest, wie breit jede Seite ist. Der ganze Bildschirm: eine Seite auf einmal. Kleinere Größen (drei Viertel, zwei Drittel, halb, ein Drittel): Sie sehen eine Seite und einen Teil der nächsten, und jede Seite ordnet ihre eigenen Fenster an.", L"Solo quando lo scorrimento si ferma su una sezione intera. Stabilisce la larghezza di ogni pagina. Lo schermo intero: una pagina alla volta. Dimensioni minori (tre quarti, due terzi, metà, un terzo): vedi una pagina e parte della successiva, e ogni pagina dispone le proprie finestre.", L"仅当滚动停在整个分段上时有效。设置每一页的宽度。整个屏幕：一次一页。更小的尺寸（四分之三、三分之二、一半、三分之一）：你会看到一页以及下一页的一部分，每一页各自排列自己的窗口。"}},
@@ -1334,7 +1428,7 @@ static const HelpRow kHelpRows[] = {
     {L"endless.middleDrag", {L"Lets you grab the desktop with the middle mouse button (press the wheel) on an empty part of the desktop and drag it left or right.", L"Permite pegar a área de trabalho com o botão do meio do mouse (apertando a roda) numa parte vazia da área de trabalho e arrastar para a esquerda ou para a direita.", L"Te permite agarrar el escritorio con el botón central del ratón (pulsando la rueda) en una parte vacía del escritorio y arrastrarlo a izquierda o derecha.", L"Permet d’attraper le bureau avec le bouton du milieu (en appuyant sur la molette) sur une partie vide du bureau et de le faire glisser à gauche ou à droite.", L"Damit greifen Sie den Desktop mit der mittleren Maustaste (Mausrad drücken) an einer leeren Stelle und ziehen ihn nach links oder rechts.", L"Permette di afferrare il desktop con il tasto centrale del mouse (premendo la rotella) su una parte vuota del desktop e trascinarlo a sinistra o a destra.", L"在桌面空白处按下鼠标中键（按下滚轮）即可抓住桌面，并向左或向右拖动。"}},
     {L"endless.followFocus", {L"When you click a window on the taskbar and it is off screen, the desktop slides to it by itself. Off: the window still becomes active, but the view stays where it is.", L"Quando você clica numa janela na barra de tarefas e ela está fora da tela, a área de trabalho desliza sozinha até ela. Desligado: a janela fica ativa, mas a visão fica onde está.", L"Al hacer clic en una ventana de la barra de tareas que está fuera de la pantalla, el escritorio se desliza solo hasta ella. Desactivado: la ventana se activa, pero la vista se queda donde está.", L"Quand vous cliquez sur une fenêtre dans la barre des tâches et qu’elle est hors écran, le bureau glisse tout seul jusqu’à elle. Désactivé : la fenêtre devient active, mais la vue reste où elle est.", L"Wenn Sie in der Taskleiste auf ein Fenster klicken, das außerhalb des Bildschirms liegt, gleitet der Desktop von selbst dorthin. Aus: Das Fenster wird aktiv, aber die Ansicht bleibt, wo sie ist.", L"Quando fai clic su una finestra nella barra delle applicazioni ed è fuori dallo schermo, il desktop scorre da solo fino a lei. Disattivato: la finestra diventa attiva, ma la vista resta dov’è.", L"在任务栏上单击一个不在屏幕内的窗口时，桌面会自动滑到它所在的位置。关闭后：窗口仍会被激活，但视图保持不动。"}},
     {L"endless.altTab", {L"When you pick a window with Alt+Tab: windows in the grid make the desktop slide to them; a window that is outside the grid (floating) comes to the part of the desktop you are looking at.", L"Quando você escolhe uma janela com Alt+Tab: as janelas da grade fazem a área de trabalho deslizar até elas; uma janela que está fora da grade (solta) vem para o pedaço da área de trabalho que você está vendo.", L"Al elegir una ventana con Alt+Tab: las ventanas de la cuadrícula hacen que el escritorio se deslice hasta ellas; una ventana fuera de la cuadrícula (flotante) viene a la parte del escritorio que estás viendo.", L"Quand vous choisissez une fenêtre avec Alt+Tab : pour les fenêtres de la grille, le bureau glisse jusqu’à elles ; une fenêtre hors de la grille (flottante) vient dans la partie du bureau que vous regardez.", L"Wenn Sie ein Fenster mit Alt+Tab wählen: Bei Fenstern im Raster gleitet der Desktop zu ihnen; ein Fenster außerhalb des Rasters (schwebend) kommt in den Teil des Desktops, den Sie gerade sehen.", L"Quando scegli una finestra con Alt+Tab: per le finestre della griglia il desktop scorre fino a loro; una finestra fuori dalla griglia (libera) viene nella parte del desktop che stai guardando.", L"用 Alt+Tab 选择窗口时：网格中的窗口会让桌面滑到它们那里；网格外（浮动）的窗口则会来到你当前正在看的那部分桌面。"}},
-    {L"endless.overview", {L"When you change place with the arrow shortcuts (Win+Ctrl+Alt+← or →), the view zooms out so you can see all your windows at once; keep the keys held and press the arrows to choose, then release them to dive into the chosen place.", L"Quando você troca de lugar pelos atalhos de seta (Win+Ctrl+Alt+← ou →), a visão se afasta para você ver todas as janelas de uma vez; continue segurando as teclas e aperte as setas para escolher, e solte para mergulhar no lugar escolhido.", L"Al cambiar de lugar con los atajos de flecha (Win+Ctrl+Alt+← o →), la vista se aleja para que veas todas tus ventanas a la vez; mantén las teclas y pulsa las flechas para elegir, y suéltalas para entrar en el lugar elegido.", L"Quand vous changez de place avec les raccourcis fléchés (Win+Ctrl+Alt+← ou →), la vue s’éloigne pour montrer toutes vos fenêtres d’un coup ; gardez les touches enfoncées et appuyez sur les flèches pour choisir, puis relâchez pour plonger à l’endroit choisi.", L"Wenn Sie mit den Pfeil-Tastenkürzeln (Win+Strg+Alt+← oder →) den Ort wechseln, zoomt die Ansicht heraus, sodass Sie alle Fenster auf einmal sehen; halten Sie die Tasten, wählen Sie mit den Pfeilen und lassen Sie los, um an den gewählten Ort zu springen.", L"Quando cambi posto con le scorciatoie a freccia (Win+Ctrl+Alt+← o →), la vista si allontana per mostrarti tutte le finestre insieme; tieni premuti i tasti e usa le frecce per scegliere, poi rilasciali per entrare nel posto scelto.", L"用方向键快捷键（Win+Ctrl+Alt+← 或 →）切换位置时，视图会缩小，让你一次看到所有窗口；按住这些键并用方向键选择，松开后即进入所选位置。"}},
+    {L"endless.overview", {L"When you change place with the arrow shortcuts (Win+Ctrl+Alt+← or →), the view zooms out so you can see all your windows at once; keep the keys held and press the arrows to choose, then release them to dive into the chosen place. Turned off, the arrows slide the desktop exactly like Shift + mouse wheel, without zooming out; hold them to keep sliding.", L"Quando você troca de lugar pelos atalhos de seta (Win+Ctrl+Alt+← ou →), a visão se afasta para você ver todas as janelas de uma vez; continue segurando as teclas e aperte as setas para escolher, e solte para mergulhar no lugar escolhido. Desligado, as setas deslizam a área de trabalho exatamente como Shift + roda do mouse, sem afastar a visão; segure para continuar deslizando.", L"Al cambiar de lugar con los atajos de flecha (Win+Ctrl+Alt+← o →), la vista se aleja para que veas todas tus ventanas a la vez; mantén las teclas y pulsa las flechas para elegir, y suéltalas para entrar en el lugar elegido. Desactivado, las flechas deslizan el escritorio igual que Mayús + rueda del ratón, sin alejar la vista; mantenlas para seguir deslizando.", L"Quand vous changez de place avec les raccourcis fléchés (Win+Ctrl+Alt+← ou →), la vue s’éloigne pour montrer toutes vos fenêtres d’un coup ; gardez les touches enfoncées et appuyez sur les flèches pour choisir, puis relâchez pour plonger à l’endroit choisi. Désactivé, les flèches font glisser le bureau exactement comme Maj + molette, sans éloigner la vue ; maintenez-les pour continuer à glisser.", L"Wenn Sie mit den Pfeil-Tastenkürzeln (Win+Strg+Alt+← oder →) den Ort wechseln, zoomt die Ansicht heraus, sodass Sie alle Fenster auf einmal sehen; halten Sie die Tasten, wählen Sie mit den Pfeilen und lassen Sie los, um an den gewählten Ort zu springen. Ausgeschaltet verschieben die Pfeile den Desktop genau wie Umschalt + Mausrad, ohne herauszuzoomen; gedrückt halten, um weiterzugleiten.", L"Quando cambi posto con le scorciatoie a freccia (Win+Ctrl+Alt+← o →), la vista si allontana per mostrarti tutte le finestre insieme; tieni premuti i tasti e usa le frecce per scegliere, poi rilasciali per entrare nel posto scelto. Disattivato, le frecce fanno scorrere il desktop esattamente come Maiusc + rotellina, senza allontanare la vista; tienile premute per continuare a scorrere.", L"用方向键快捷键（Win+Ctrl+Alt+← 或 →）切换位置时，视图会缩小，让你一次看到所有窗口；按住这些键并用方向键选择，松开后即进入所选位置。关闭后，方向键会像 Shift + 鼠标滚轮一样滑动桌面，不缩小视图；按住即可持续滑动。"}},
     {L"endless.seamless", {L"How the zoomed-out view looks. On: the whole desktop appears as one long continuous strip. Off: each segment appears as a separate panel.", L"Como a visão afastada aparece. Ligado: a área de trabalho inteira aparece como uma faixa comprida e contínua. Desligado: cada trecho aparece como um painel separado.", L"Cómo se ve la vista alejada. Activado: todo el escritorio aparece como una franja larga y continua. Desactivado: cada tramo aparece como un panel separado.", L"L’aspect de la vue éloignée. Activé : tout le bureau apparaît comme une longue bande continue. Désactivé : chaque segment apparaît comme un panneau séparé.", L"Wie die herausgezoomte Ansicht aussieht. Ein: Der ganze Desktop erscheint als ein langer durchgehender Streifen. Aus: Jeder Abschnitt erscheint als eigenes Feld.", L"Come appare la vista allontanata. Attivo: tutto il desktop appare come una lunga striscia continua. Disattivo: ogni sezione appare come un pannello separato.", L"缩小视图的样子。打开：整个桌面显示为一条连续的长条。关闭：每个分段显示为独立的面板。"}},
     {L"endless.indicator", {L"Shows a small indicator while you slide, so you can see where you are on the desktop. It disappears by itself shortly after you stop.", L"Mostra um pequeno indicador enquanto você desliza, para você ver em que parte da área de trabalho está. Ele some sozinho pouco depois de você parar.", L"Muestra un pequeño indicador mientras te deslizas, para que veas en qué parte del escritorio estás. Desaparece solo poco después de detenerte.", L"Affiche un petit indicateur pendant le défilement, pour voir où vous êtes sur le bureau. Il disparaît tout seul peu après l’arrêt.", L"Zeigt beim Gleiten eine kleine Anzeige, damit Sie sehen, wo auf dem Desktop Sie sind. Sie verschwindet kurz nach dem Anhalten von selbst.", L"Mostra un piccolo indicatore mentre scorri, così vedi in che punto del desktop ti trovi. Scompare da solo poco dopo che ti fermi.", L"滑动时显示一个小指示器，让你知道自己在桌面的哪个位置。停下后不久它会自动消失。"}},
     {L"endless.pinned", {L"Apps that always stay on the screen, even when you slide the desktop (useful for a music player, a chat or OBS). Type the program names without .exe, separated by ; for example: spotify;obs64. See \"Apps that stay out of the grid\" for how to find a program's name.", L"Apps que ficam sempre na tela, mesmo quando você desliza a área de trabalho (útil para um player de música, um chat ou o OBS). Escreva os nomes dos programas sem o .exe, separados por ; por exemplo: spotify;obs64. Veja em \"Apps que ficam fora da grade\" como descobrir o nome de um programa.", L"Aplicaciones que siempre se quedan en la pantalla, incluso al deslizar el escritorio (útil para un reproductor de música, un chat u OBS). Escribe los nombres de los programas sin .exe, separados por ; por ejemplo: spotify;obs64. Consulta «Apps que quedan fuera de la cuadrícula» para saber cómo encontrar el nombre de un programa.", L"Des applications qui restent toujours à l’écran, même quand vous faites glisser le bureau (utile pour un lecteur de musique, une messagerie ou OBS). Tapez les noms des programmes sans .exe, séparés par ; par exemple : spotify;obs64. Voir « Applications hors de la grille » pour savoir comment trouver le nom d’un programme.", L"Apps, die immer auf dem Bildschirm bleiben, auch wenn Sie den Desktop verschieben (praktisch für einen Musikplayer, einen Chat oder OBS). Geben Sie die Programmnamen ohne .exe ein, getrennt durch ; zum Beispiel: spotify;obs64. Wie Sie den Namen eines Programms finden, steht unter „Apps außerhalb des Rasters“.", L"App che restano sempre sullo schermo, anche quando fai scorrere il desktop (utile per un lettore musicale, una chat o OBS). Scrivi i nomi dei programmi senza .exe, separati da ; ad esempio: spotify;obs64. Vedi «App che restano fuori dalla griglia» per sapere come trovare il nome di un programma.", L"即使滑动桌面也始终留在屏幕上的应用（适合音乐播放器、聊天工具或 OBS）。输入程序名称（不带 .exe），用 ; 分隔，例如：spotify;obs64。如何查找程序名称，请参见“不进入网格的应用”。"}},
@@ -1345,8 +1439,9 @@ static const HelpRow kHelpRows[] = {
     {L"borders.width", {L"How thick the border is, in pixels.", L"A grossura da borda, em pixels.", L"El grosor del borde, en píxeles.", L"L’épaisseur de la bordure, en pixels.", L"Die Dicke des Rahmens in Pixeln.", L"Lo spessore del bordo, in pixel.", L"边框的粗细，单位为像素。"}},
     {L"borders.glow", {L"A soft light around the border, in pixels. 0 means no glow.", L"Uma luz suave em volta da borda, em pixels. 0 é sem brilho.", L"Una luz suave alrededor del borde, en píxeles. 0 es sin brillo.", L"Une lumière douce autour de la bordure, en pixels. 0 signifie sans halo.", L"Ein weiches Leuchten um den Rahmen, in Pixeln. 0 bedeutet kein Leuchten.", L"Una luce morbida attorno al bordo, in pixel. 0 significa nessun bagliore.", L"边框周围的柔和光晕，单位为像素。0 表示没有光晕。"}},
     {L"borders.radius", {L"How rounded the corners of the border are, in pixels. 8 matches the rounded windows of Windows 11; 0 makes square corners. If you changed \"Window corners\" in the Grid section, adjust this to match.", L"O quanto os cantos da borda são arredondados, em pixels. 8 combina com as janelas arredondadas do Windows 11; 0 deixa os cantos quadrados. Se você mudou \"Cantos das janelas\" na seção Grade, ajuste este valor para combinar.", L"Lo redondeadas que son las esquinas del borde, en píxeles. 8 coincide con las ventanas redondeadas de Windows 11; 0 deja esquinas cuadradas. Si cambiaste «Esquinas de las ventanas» en la sección Cuadrícula, ajústalo para que coincida.", L"L’arrondi des coins de la bordure, en pixels. 8 correspond aux fenêtres arrondies de Windows 11 ; 0 donne des coins carrés. Si vous avez changé « Coins des fenêtres » dans la section Grille, ajustez ceci pour que ça corresponde.", L"Wie stark die Ecken des Rahmens abgerundet sind, in Pixeln. 8 passt zu den abgerundeten Fenstern von Windows 11; 0 ergibt eckige Ecken. Wenn Sie „Fensterecken“ im Bereich Raster geändert haben, passen Sie diesen Wert an.", L"Quanto sono arrotondati gli angoli del bordo, in pixel. 8 corrisponde alle finestre arrotondate di Windows 11; 0 rende gli angoli squadrati. Se hai cambiato «Angoli delle finestre» nella sezione Griglia, regolalo di conseguenza.", L"边框圆角的大小，单位为像素。8 与 Windows 11 的圆角窗口一致；0 为直角。如果你在“网格”部分修改了“窗口圆角”，请相应调整此值。"}},
-    {L"mouse.move", {L"Hold Alt and drag with the left button anywhere inside a window to move it. Moving it this way takes the window out of the grid, so it floats freely; press Win+Ctrl+T to put it back.", L"Segure Alt e arraste com o botão esquerdo em qualquer ponto de uma janela para movê-la. Movida assim, a janela sai da grade e fica solta; aperte Win+Ctrl+T para devolver.", L"Mantén Alt y arrastra con el botón izquierdo desde cualquier punto de una ventana para moverla. Al moverla así, la ventana sale de la cuadrícula y queda flotando; pulsa Win+Ctrl+T para devolverla.", L"Maintenez Alt et faites glisser avec le bouton gauche n’importe où dans une fenêtre pour la déplacer. Déplacée ainsi, la fenêtre sort de la grille et flotte librement ; appuyez sur Win+Ctrl+T pour la remettre.", L"Halten Sie Alt und ziehen Sie mit der linken Taste an beliebiger Stelle in einem Fenster, um es zu verschieben. So verschoben verlässt das Fenster das Raster und schwebt frei; mit Win+Strg+T kommt es zurück.", L"Tieni premuto Alt e trascina con il tasto sinistro da qualsiasi punto di una finestra per spostarla. Spostata così, la finestra esce dalla griglia e resta libera; premi Win+Ctrl+T per rimetterla.", L"按住 Alt 并用左键在窗口任意位置拖动即可移动它。这样移动后，窗口会离开网格自由浮动；按 Win+Ctrl+T 可以放回去。"}},
-    {L"mouse.resize", {L"Hold Alt and drag with the right button inside a window to resize it from the nearest corner, without having to aim at the thin edge.", L"Segure Alt e arraste com o botão direito dentro de uma janela para redimensioná-la pelo canto mais próximo, sem precisar mirar na borda fininha.", L"Mantén Alt y arrastra con el botón derecho dentro de una ventana para cambiar su tamaño desde la esquina más cercana, sin tener que apuntar al borde fino.", L"Maintenez Alt et faites glisser avec le bouton droit dans une fenêtre pour la redimensionner depuis le coin le plus proche, sans viser le bord fin.", L"Halten Sie Alt und ziehen Sie mit der rechten Taste in einem Fenster, um seine Größe von der nächsten Ecke aus zu ändern, ohne den schmalen Rand treffen zu müssen.", L"Tieni premuto Alt e trascina con il tasto destro dentro una finestra per ridimensionarla dall’angolo più vicino, senza dover mirare al bordo sottile.", L"按住 Alt 并用右键在窗口内拖动，即可从最近的角调整大小，无需瞄准细细的边缘。"}},
+    {L"mouse.dragKey", {L"The key you hold with the mouse to move (left button) and resize (right button) windows. It is Alt by default, like AltSnap; but many design and 3D programs (Blender, Photoshop, Figma...) use Alt + drag themselves, so here you can pick Win or Ctrl + Alt instead. Wherever the help mentions Alt for moving or resizing, it means this key.", L"A tecla que você segura junto com o mouse para mover (botão esquerdo) e redimensionar (botão direito) janelas. Por padrão é Alt, como no AltSnap; mas muitos programas de design e 3D (Blender, Photoshop, Figma...) usam Alt + arrastar para outras coisas, então aqui dá para escolher Win ou Ctrl + Alt. Onde a ajuda fala em Alt para mover ou redimensionar, vale esta tecla.", L"La tecla que mantienes con el ratón para mover (botón izquierdo) y redimensionar (botón derecho) ventanas. Por defecto es Alt, como en AltSnap; pero muchos programas de diseño y 3D (Blender, Photoshop, Figma...) usan Alt + arrastrar, así que aquí puedes elegir Win o Ctrl + Alt. Donde la ayuda menciona Alt para mover o redimensionar, se refiere a esta tecla.", L"La touche que vous maintenez avec la souris pour déplacer (bouton gauche) et redimensionner (bouton droit) les fenêtres. C’est Alt par défaut, comme dans AltSnap ; mais de nombreux logiciels de design et de 3D (Blender, Photoshop, Figma...) utilisent déjà Alt + glisser, vous pouvez donc choisir Win ou Ctrl + Alt. Là où l’aide parle d’Alt pour déplacer ou redimensionner, il s’agit de cette touche.", L"Die Taste, die Sie mit der Maus halten, um Fenster zu verschieben (linke Taste) und zu skalieren (rechte Taste). Standardmäßig Alt wie bei AltSnap; viele Design- und 3D-Programme (Blender, Photoshop, Figma...) nutzen Alt + Ziehen aber selbst, daher können Sie hier Win oder Strg + Alt wählen. Wo die Hilfe Alt zum Verschieben oder Skalieren erwähnt, ist diese Taste gemeint.", L"Il tasto che tieni premuto con il mouse per spostare (pulsante sinistro) e ridimensionare (pulsante destro) le finestre. Di default è Alt, come in AltSnap; ma molti programmi di grafica e 3D (Blender, Photoshop, Figma...) usano già Alt + trascina, quindi qui puoi scegliere Win o Ctrl + Alt. Dove la guida parla di Alt per spostare o ridimensionare, si intende questo tasto.", L"用鼠标移动（左键）和调整大小（右键）窗口时按住的键。默认是 Alt，与 AltSnap 相同；但许多设计和 3D 程序（Blender、Photoshop、Figma…）自己就使用 Alt + 拖动，因此可以在这里改为 Win 或 Ctrl + Alt。帮助中提到用 Alt 移动或调整大小时，指的就是这个键。"}},
+    {L"mouse.move", {L"Hold the chosen key (Alt by default) and drag with the left button anywhere inside a window to move it. Moving it this way takes the window out of the grid, so it floats freely; press Win+Ctrl+T to put it back.", L"Segure a tecla escolhida (Alt por padrão) e arraste com o botão esquerdo em qualquer ponto de uma janela para movê-la. Movida assim, a janela sai da grade e fica solta; aperte Win+Ctrl+T para devolver.", L"Mantén la tecla elegida (Alt por defecto) y arrastra con el botón izquierdo desde cualquier punto de una ventana para moverla. Al moverla así, la ventana sale de la cuadrícula y queda flotando; pulsa Win+Ctrl+T para devolverla.", L"Maintenez la touche choisie (Alt par défaut) et faites glisser avec le bouton gauche n’importe où dans une fenêtre pour la déplacer. Déplacée ainsi, la fenêtre sort de la grille et flotte librement ; appuyez sur Win+Ctrl+T pour la remettre.", L"Halten Sie die gewählte Taste (standardmäßig Alt) und ziehen Sie mit der linken Taste an beliebiger Stelle in einem Fenster, um es zu verschieben. So verschoben verlässt das Fenster das Raster und schwebt frei; mit Win+Strg+T kommt es zurück.", L"Tieni premuto il tasto scelto (Alt per impostazione predefinita) e trascina con il tasto sinistro da qualsiasi punto di una finestra per spostarla. Spostata così, la finestra esce dalla griglia e resta libera; premi Win+Ctrl+T per rimetterla.", L"按住所选的键（默认为 Alt）并用左键在窗口任意位置拖动即可移动它。这样移动后，窗口会离开网格自由浮动；按 Win+Ctrl+T 可以放回去。"}},
+    {L"mouse.resize", {L"Hold the chosen key (Alt by default) and drag with the right button inside a window to resize it from the nearest corner, without having to aim at the thin edge.", L"Segure a tecla escolhida (Alt por padrão) e arraste com o botão direito dentro de uma janela para redimensioná-la pelo canto mais próximo, sem precisar mirar na borda fininha.", L"Mantén la tecla elegida (Alt por defecto) y arrastra con el botón derecho dentro de una ventana para cambiar su tamaño desde la esquina más cercana, sin tener que apuntar al borde fino.", L"Maintenez la touche choisie (Alt par défaut) et faites glisser avec le bouton droit dans une fenêtre pour la redimensionner depuis le coin le plus proche, sans viser le bord fin.", L"Halten Sie die gewählte Taste (standardmäßig Alt) und ziehen Sie mit der rechten Taste in einem Fenster, um seine Größe von der nächsten Ecke aus zu ändern, ohne den schmalen Rand treffen zu müssen.", L"Tieni premuto il tasto scelto (Alt per impostazione predefinita) e trascina con il tasto destro dentro una finestra per ridimensionarla dall’angolo più vicino, senza dover mirare al bordo sottile.", L"按住所选的键（默认为 Alt）并用右键在窗口内拖动，即可从最近的角调整大小，无需瞄准细细的边缘。"}},
     {L"mouse.radial", {L"A round menu that appears around the pointer. Hold the button you choose here over a window, point to a direction and release: the window swaps places with its neighbor on that side. Choose which button opens it: the right one, the middle one, Alt + left or Win + left. Off turns the menu off. It needs the automatic grid turned on.", L"Um menu redondo que aparece em volta do ponteiro. Segure o botão que você escolher aqui em cima de uma janela, aponte para uma direção e solte: a janela troca de lugar com a vizinha daquele lado. Escolha qual botão abre o menu: o direito, o do meio, Alt + esquerdo ou Win + esquerdo. Desligado desliga o menu. Precisa da grade automática ligada.", L"Un menú redondo que aparece alrededor del puntero. Mantén el botón que elijas aquí sobre una ventana, apunta a una dirección y suelta: la ventana cambia de lugar con su vecina de ese lado. Elige qué botón lo abre: el derecho, el central, Alt + izquierdo o Win + izquierdo. Desactivado apaga el menú. Necesita la cuadrícula automática activada.", L"Un menu rond qui apparaît autour du pointeur. Maintenez le bouton choisi ici au-dessus d’une fenêtre, pointez une direction et relâchez : la fenêtre échange sa place avec sa voisine de ce côté. Choisissez quel bouton l’ouvre : le droit, celui du milieu, Alt + gauche ou Win + gauche. Désactivé coupe le menu. Il faut que la grille automatique soit activée.", L"Ein rundes Menü, das um den Mauszeiger erscheint. Halten Sie die hier gewählte Taste über einem Fenster, zeigen Sie in eine Richtung und lassen Sie los: Das Fenster tauscht den Platz mit seinem Nachbarn auf dieser Seite. Wählen Sie, welche Taste es öffnet: rechts, Mitte, Alt + links oder Win + links. Aus schaltet das Menü ab. Das automatische Raster muss eingeschaltet sein.", L"Un menu rotondo che appare attorno al puntatore. Tieni premuto il tasto scelto qui sopra una finestra, punta una direzione e rilascia: la finestra scambia posto con la vicina da quel lato. Scegli quale tasto lo apre: il destro, quello centrale, Alt + sinistro o Win + sinistro. Disattivato spegne il menu. Serve la griglia automatica attiva.", L"在指针周围出现的圆形菜单。在窗口上按住这里选择的按键，指向一个方向后松开：窗口会与该方向上的相邻窗口交换位置。选择用哪个按键打开它：右键、中键、Alt + 左键或 Win + 左键。选择“关闭”即停用菜单。需要打开自动网格。"}},
     {L"mouse.radialTheme", {L"The look of the round menu: liquid glass, frosted glass or classic (solid).", L"A aparência do menu redondo: vidro líquido, vidro fosco ou clássico (sólido).", L"El aspecto del menú redondo: vidrio líquido, vidrio esmerilado o clásico (sólido).", L"L’apparence du menu rond : verre liquide, verre dépoli ou classique (opaque).", L"Das Aussehen des runden Menüs: flüssiges Glas, Milchglas oder klassisch (deckend).", L"L’aspetto del menu rotondo: vetro liquido, vetro smerigliato o classico (pieno).", L"圆形菜单的外观：液态玻璃、磨砂玻璃或经典（不透明）。"}},
     {L"mouse.radialColors", {L"The colors of the round menu. Same as the border: it uses the border color. Custom: you pick the ring color and the selection color in the two options below.", L"As cores do menu redondo. As mesmas da borda: usa a cor da borda. Personalizadas: você escolhe a cor do anel e a cor da seleção nas duas opções logo abaixo.", L"Los colores del menú redondo. Los mismos del borde: usa el color del borde. Personalizados: eliges el color del anillo y el de la selección en las dos opciones de abajo.", L"Les couleurs du menu rond. Comme la bordure : il utilise la couleur de la bordure. Personnalisées : vous choisissez la couleur de l’anneau et celle de la sélection dans les deux réglages en dessous.", L"Die Farben des runden Menüs. Wie der Rahmen: Es nutzt die Rahmenfarbe. Eigene: Sie wählen die Ringfarbe und die Auswahlfarbe in den beiden Einstellungen darunter.", L"I colori del menu rotondo. Come il bordo: usa il colore del bordo. Personalizzati: scegli il colore dell’anello e quello della selezione nelle due opzioni qui sotto.", L"圆形菜单的颜色。与边框相同：使用边框颜色。自定义：在下方两个选项中分别选择环的颜色和选中项的颜色。"}},
@@ -1367,6 +1462,14 @@ static const HelpRow kHelpRows[] = {
     {L"hotkeys.overview", {L"Zooms out to show the whole desktop so you can organize it. Drag a window to another place to move it; with smooth scrolling, drop it on the middle of another window to stack them. Use the arrows to choose a window, G to change the layout, and Esc (or the shortcut again) to go back.", L"Afasta a visão para mostrar a área de trabalho inteira e você organizar. Arraste uma janela para outro lugar para mudá-la de posição; na rolagem contínua, solte no meio de outra janela para empilhar as duas. Use as setas para escolher uma janela, G para trocar o layout e Esc (ou o atalho de novo) para voltar.", L"Aleja la vista para mostrar todo el escritorio y que lo organices. Arrastra una ventana a otro lugar para moverla; en el desplazamiento continuo, suéltala en el centro de otra ventana para apilarlas. Usa las flechas para elegir una ventana, G para cambiar el diseño y Esc (o el atajo otra vez) para volver.", L"Éloigne la vue pour montrer tout le bureau et l’organiser. Faites glisser une fenêtre ailleurs pour la déplacer ; en défilement continu, déposez-la au milieu d’une autre pour les empiler. Les flèches choisissent une fenêtre, G change la disposition, et Échap (ou le raccourci à nouveau) revient.", L"Zoomt heraus und zeigt den ganzen Desktop, damit Sie ihn ordnen können. Ziehen Sie ein Fenster an eine andere Stelle, um es zu verschieben; beim fließenden Scrollen legen Sie es auf die Mitte eines anderen Fensters, um sie zu stapeln. Mit den Pfeilen wählen Sie ein Fenster, G wechselt das Layout, Esc (oder das Kürzel erneut) führt zurück.", L"Allontana la vista per mostrare tutto il desktop e organizzarlo. Trascina una finestra in un altro punto per spostarla; nello scorrimento continuo, rilasciala al centro di un’altra finestra per impilarle. Usa le frecce per scegliere una finestra, G per cambiare layout ed Esc (o di nuovo la scorciatoia) per tornare.", L"缩小视图显示整个桌面，方便你整理。把窗口拖到别处即可移动它；在连续滚动中，把它放到另一个窗口的中间即可叠放。用方向键选择窗口，按 G 切换布局，按 Esc（或再按一次快捷键）返回。"}},
     {L"hotkeys.moveNext", {L"Takes the active window with you to the next segment. With smooth scrolling: moves it one place forward in the row.", L"Leva a janela ativa com você para o próximo trecho. Na rolagem contínua: move a janela um lugar para a frente na fila.", L"Lleva la ventana activa contigo al siguiente tramo. En el desplazamiento continuo: la mueve un lugar hacia delante en la fila.", L"Emmène la fenêtre active avec vous vers le segment suivant. En défilement continu : la déplace d’une place vers l’avant dans la rangée.", L"Nimmt das aktive Fenster mit zum nächsten Abschnitt. Beim fließenden Scrollen: verschiebt es um einen Platz nach vorn in der Reihe.", L"Porta con te la finestra attiva alla sezione successiva. Nello scorrimento continuo: la sposta di un posto in avanti nella fila.", L"把活动窗口一起带到下一个分段。在连续滚动中：把它在这一行中向前移一个位置。"}},
     {L"hotkeys.movePrev", {L"Takes the active window with you to the previous segment. With smooth scrolling: moves it one place back in the row.", L"Leva a janela ativa com você para o trecho anterior. Na rolagem contínua: move a janela um lugar para trás na fila.", L"Lleva la ventana activa contigo al tramo anterior. En el desplazamiento continuo: la mueve un lugar hacia atrás en la fila.", L"Emmène la fenêtre active avec vous vers le segment précédent. En défilement continu : la déplace d’une place vers l’arrière dans la rangée.", L"Nimmt das aktive Fenster mit zum vorherigen Abschnitt. Beim fließenden Scrollen: verschiebt es um einen Platz zurück in der Reihe.", L"Porta con te la finestra attiva alla sezione precedente. Nello scorrimento continuo: la sposta di un posto indietro nella fila.", L"把活动窗口一起带到上一个分段。在连续滚动中：把它在这一行中向后移一个位置。"}},
+    {L"hotkeys.arrangements", {L"Saves how your windows are arranged, to bring it back later: one arrangement for coding, another for research, another for admin work. Arrange the windows, then press these keys + Shift + 1, 2 or 3 to save. Later, press these keys + the same number and the open windows go back to the saved places: monitor, order, segment, column width, stacked or floating. Windows are recognized by their program, so it works the next day too; programs that aren't open are skipped (the mod doesn't open them), and windows that weren't in the arrangement go after the others. The tray menu has the same, under Arrangements.",
+      L"Guarda como as janelas estão arrumadas para trazer de volta depois: um arranjo para programar, outro para pesquisar, outro para tarefas administrativas. Arrume as janelas e aperte estas teclas + Shift + 1, 2 ou 3 para salvar. Depois, aperte estas teclas + o mesmo número e as janelas abertas voltam aos lugares salvos: monitor, ordem, trecho, largura da coluna, empilhadas ou soltas. As janelas são reconhecidas pelo programa, então funciona no dia seguinte também; programas que não estão abertos são pulados (o mod não os abre), e janelas que não estavam no arranjo ficam depois das outras. O menu da bandeja tem o mesmo, em Arranjos.",
+      L"Guarda cómo están dispuestas tus ventanas para recuperarlo después: una disposición para programar, otra para investigar, otra para tareas administrativas. Organiza las ventanas y pulsa estas teclas + Mayús + 1, 2 o 3 para guardar. Después, pulsa estas teclas + el mismo número y las ventanas abiertas vuelven a sus lugares guardados: monitor, orden, tramo, ancho de columna, apiladas o flotantes. Las ventanas se reconocen por su programa, así que también funciona al día siguiente; los programas que no están abiertos se omiten (el mod no los abre), y las ventanas que no estaban en la disposición van después de las demás. El menú de la bandeja tiene lo mismo, en Disposiciones.",
+      L"Enregistre la façon dont vos fenêtres sont disposées pour la retrouver plus tard : une disposition pour coder, une autre pour la recherche, une autre pour l’administratif. Disposez les fenêtres, puis appuyez sur ces touches + Maj + 1, 2 ou 3 pour enregistrer. Plus tard, appuyez sur ces touches + le même chiffre et les fenêtres ouvertes reprennent leurs places : écran, ordre, segment, largeur de colonne, empilées ou libres. Les fenêtres sont reconnues par leur programme, donc cela marche aussi le lendemain ; les programmes fermés sont ignorés (le mod ne les ouvre pas) et les fenêtres absentes de la disposition passent après les autres. Le menu de la zone de notification propose la même chose, sous Dispositions.",
+      L"Speichert, wie Ihre Fenster angeordnet sind, um es später wiederherzustellen: eine Anordnung zum Programmieren, eine für Recherche, eine für Verwaltung. Ordnen Sie die Fenster an und drücken Sie diese Tasten + Umschalt + 1, 2 oder 3 zum Speichern. Später drücken Sie diese Tasten + dieselbe Zahl, und die offenen Fenster kehren an die gespeicherten Plätze zurück: Monitor, Reihenfolge, Abschnitt, Spaltenbreite, gestapelt oder frei. Fenster werden an ihrem Programm erkannt, daher klappt es auch am nächsten Tag; nicht geöffnete Programme werden übersprungen (der Mod öffnet sie nicht), und Fenster, die nicht in der Anordnung waren, kommen nach den anderen. Das Infobereich-Menü bietet dasselbe unter Anordnungen.",
+      L"Salva come sono disposte le finestre per ripristinarle in seguito: una disposizione per programmare, una per fare ricerche, una per il lavoro amministrativo. Disponi le finestre e premi questi tasti + Maiusc + 1, 2 o 3 per salvare. Poi premi questi tasti + lo stesso numero e le finestre aperte tornano ai posti salvati: monitor, ordine, tratto, larghezza della colonna, impilate o libere. Le finestre sono riconosciute dal programma, quindi funziona anche il giorno dopo; i programmi non aperti vengono saltati (il mod non li apre) e le finestre che non erano nella disposizione vanno dopo le altre. Il menu dell’area di notifica offre lo stesso, in Disposizioni.",
+      L"保存窗口的排列方式，以便之后恢复：一个用于写代码，一个用于查资料，一个用于行政事务。排好窗口后，按这些键 + Shift + 1、2 或 3 保存。之后按这些键 + 同一个数字，打开的窗口就会回到保存的位置：显示器、顺序、段、列宽、叠放或浮动。窗口按程序识别，因此第二天也能用；未打开的程序会被跳过（模组不会打开它们），不在布局中的窗口排在其他窗口之后。托盘菜单的“布局方案”中也有相同功能。"}},
+    {L"hotkeys.presentation", {L"For sharing your screen in a call or a presentation. While it's on, the view of the endless desktop stays exactly where it is: scrolling, dragging, the overview and following the focused window all stop, so whoever is watching doesn't get a tour of your desktop. Windows still work normally. Press the shortcut again, or use the tray menu, to turn it off. It is not saved: the mod always starts with it off.", L"Para compartilhar a tela numa chamada ou apresentação. Enquanto está ligado, a visão da área sem fim fica exatamente onde está: rolar, arrastar, a visão afastada e seguir a janela em foco param, e quem está assistindo não faz um passeio pela sua área de trabalho. As janelas continuam funcionando normalmente. Aperte o atalho de novo, ou use o menu da bandeja, para desligar. Não fica salvo: o mod sempre começa com ele desligado.", L"Para compartir la pantalla en una llamada o presentación. Mientras está activo, la vista del escritorio infinito se queda exactamente donde está: desplazar, arrastrar, la vista general y seguir la ventana con el foco se detienen, así quien mira no hace un recorrido por tu escritorio. Las ventanas siguen funcionando con normalidad. Pulsa el atajo de nuevo, o usa el menú de la bandeja, para desactivarlo. No se guarda: el mod siempre empieza con él desactivado.", L"Pour partager votre écran lors d’un appel ou d’une présentation. Tant qu’il est actif, la vue du bureau infini reste exactement où elle est : le défilement, le glissement, la vue d’ensemble et le suivi de la fenêtre active s’arrêtent, et ceux qui regardent ne font pas le tour de votre bureau. Les fenêtres fonctionnent normalement. Appuyez à nouveau sur le raccourci, ou utilisez le menu de la zone de notification, pour le désactiver. Il n’est pas enregistré : le mod démarre toujours avec ce mode désactivé.", L"Zum Teilen des Bildschirms in einem Anruf oder einer Präsentation. Solange er aktiv ist, bleibt die Ansicht des endlosen Desktops genau dort, wo sie ist: Scrollen, Ziehen, die Übersicht und das Folgen des aktiven Fensters halten an, damit Zuschauer keine Rundreise über Ihren Desktop bekommen. Fenster funktionieren normal weiter. Drücken Sie das Kürzel erneut oder nutzen Sie das Infobereich-Menü, um ihn auszuschalten. Er wird nicht gespeichert: Der Mod startet immer ohne ihn.", L"Per condividere lo schermo in una chiamata o in una presentazione. Finché è attiva, la vista del desktop infinito resta esattamente dov’è: scorrimento, trascinamento, vista d’insieme e inseguimento della finestra attiva si fermano, così chi guarda non fa un giro del tuo desktop. Le finestre funzionano normalmente. Premi di nuovo la scorciatoia, o usa il menu dell’area di notifica, per disattivarla. Non viene salvata: il mod parte sempre con la modalità disattivata.", L"用于在通话或演示中共享屏幕。开启期间，无尽桌面的视图会完全停在原处：滚动、拖动、概览以及跟随焦点窗口都会停止，观看者不会看到你的桌面被来回浏览。窗口本身照常工作。再次按下快捷键或使用托盘菜单即可关闭。此设置不会保存：模组每次启动时都处于关闭状态。"}},
     {L"backup.save", {L"Saves every setting of the mod to a .edesktop file. Keep it to take your setup to another computer or to recover it after reinstalling.", L"Salva todas as configurações do mod num arquivo .edesktop. Guarde para levar sua configuração para outro computador ou recuperar depois de reinstalar.", L"Guarda todas las configuraciones del mod en un archivo .edesktop. Consérvalo para llevar tu configuración a otro equipo o recuperarla tras reinstalar.", L"Enregistre tous les réglages du mod dans un fichier .edesktop. Gardez-le pour emporter votre configuration sur un autre ordinateur ou la récupérer après une réinstallation.", L"Speichert alle Einstellungen des Mods in einer .edesktop-Datei. Bewahren Sie sie auf, um Ihre Einrichtung auf einen anderen Computer mitzunehmen oder nach einer Neuinstallation wiederherzustellen.", L"Salva tutte le impostazioni del mod in un file .edesktop. Conservalo per portare la tua configurazione su un altro computer o recuperarla dopo una reinstallazione.", L"把模组的所有设置保存到 .edesktop 文件中。保留它，就能把配置带到另一台电脑，或在重装后恢复。"}},
     {L"backup.load", {L"Opens a .edesktop file saved before and puts all of its settings back.", L"Abre um arquivo .edesktop salvo antes e coloca todas as configurações dele de volta.", L"Abre un archivo .edesktop guardado antes y restaura todas sus configuraciones.", L"Ouvre un fichier .edesktop enregistré auparavant et rétablit tous ses réglages.", L"Öffnet eine zuvor gespeicherte .edesktop-Datei und stellt alle ihre Einstellungen wieder her.", L"Apre un file .edesktop salvato in precedenza e ripristina tutte le sue impostazioni.", L"打开之前保存的 .edesktop 文件，并恢复其中的所有设置。"}},
     {L"backup.reset", {L"Undoes every change made in this panel, after asking you to confirm. The mod goes back to the values set on the mod's page in Windhawk (if you never changed them there, those are the original defaults). Save a backup first if you might want your settings back.", L"Desfaz todas as mudanças feitas neste painel, depois de pedir confirmação. O mod volta para os valores da página do mod no Windhawk (se você nunca mudou nada lá, são os padrões originais). Faça um backup antes, se puder querer suas configurações de volta.", L"Deshace todos los cambios hechos en este panel, tras pedir confirmación. El mod vuelve a los valores de la página del mod en Windhawk (si nunca cambiaste nada allí, son los originales). Haz antes una copia de seguridad si quizá quieras recuperar tus configuraciones.", L"Annule tous les changements faits dans ce panneau, après confirmation. Le mod revient aux valeurs de la page du mod dans Windhawk (si vous n’y avez rien changé, ce sont les valeurs d’origine). Faites d’abord une sauvegarde si vous risquez de vouloir retrouver vos réglages.", L"Macht nach einer Rückfrage alle Änderungen in diesem Fenster rückgängig. Der Mod kehrt zu den Werten auf der Seite des Mods in Windhawk zurück (wenn Sie dort nichts geändert haben, sind das die ursprünglichen). Sichern Sie vorher, falls Sie Ihre Einstellungen zurückhaben möchten.", L"Annulla tutte le modifiche fatte in questo pannello, dopo aver chiesto conferma. Il mod torna ai valori della pagina del mod in Windhawk (se non hai mai cambiato nulla lì, sono quelli originali). Fai prima un backup se potresti volere indietro le tue impostazioni.", L"在你确认后，撤销在此面板中所做的全部更改。模组会恢复为 Windhawk 中该模组页面上的值（如果你从未在那里修改过，就是原始默认值）。如果以后可能还想要现在的设置，请先备份。"}},
@@ -1559,6 +1662,8 @@ static void LoadSettings() {
         c.hz = 0;  // sempre no ritmo do DWM
         c.launchSync = CfgBool(L"animation.launchSync");
         c.keepMaximized = CfgBool(L"grid.keepMaximized");
+        c.smallWin = std::clamp(CfgInt(L"grid.smallWindows"), 0, 1200);
+        c.ownedWindows = CfgBool(L"grid.ownedWindows");
         g_stripCont = CfgStr(L"endless.stop") != L"segment";
         g_stripEdgeStop = CfgStr(L"endless.stop") == L"window";
         const std::wstring cw = CfgStr(L"endless.colWidth");
@@ -1724,14 +1829,31 @@ static const UINT WM_APP_ROWMOVE = WM_APP + 44;    // faixa contínua: lParam = 
 static long g_seqNext = 0;
 static ULONGLONG g_retileAt = 0;  // quando refazer o layout depois de um arrasto
 static HWND g_stripReveal = nullptr;   // janela a mostrar depois do próximo cálculo da faixa
+static const UINT WM_APP_ARR = WM_APP + 41;    // arrangement from the tray menu: wParam = slot, lParam = 1 to save
 static const UINT WM_APP_STRIP = WM_APP + 40;  // ações da faixa pedidas pelos atalhos do canvas
 static bool StripActive() { return g_canvasActive && g_gridOn; }
 static HMONITOR PrimaryMon() { return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY); }
+// Presentation mode: the endless desktop's view stays where it is (no scrolling, no sliding to a focused or new
+// window), so whoever watches a shared screen doesn't get a tour of the desktop. Toggled with a shortcut or from
+// the tray menu; it is not saved and starts off.
+static std::atomic<bool> g_viewLocked{false};
+static void NotifyViewLock(bool on);  // tray notification (the panel's thread shows it)
+static void ToggleViewLock() {
+    // called from the canvas thread (hotkey) and the panel's thread (tray menu)
+    bool on = g_viewLocked.load();
+    while (!g_viewLocked.compare_exchange_weak(on, !on)) {
+    }
+    on = !on;
+    Wh_Log(L"Presentation mode %s: the view %s", on ? L"on" : L"off", on ? L"stays where it is" : L"moves again");
+    NotifyViewLock(on);
+}
+
 namespace idesk {
 void RequestPages(int dir);
 void RequestReveal(HWND h);
 void RequestClamp();
 void RequestShiftView(int dx);
+void RequestDisplayChanged();
 }
 
 static bool CanvasInView(HWND h) {
@@ -1757,7 +1879,8 @@ static std::atomic<bool> g_stop{false};
 
 static const UINT WM_APP_RELOAD = WM_APP + 1;
 static const int HK_FLOAT = 1, HK_MONOCLE = 2, HK_LEFT = 3, HK_RIGHT = 4, HK_RETILE = 5, HK_LAYOUT = 6, HK_UP = 7, HK_DOWN = 8, HK_ESC = 9, HK_ESC_ALT = 10, HK_ESC_WIN = 11,
-                 HK_STK_LEFT = 12, HK_STK_RIGHT = 13, HK_STK_UP = 14, HK_STK_DOWN = 15;
+                 HK_STK_LEFT = 12, HK_STK_RIGHT = 13, HK_STK_UP = 14, HK_STK_DOWN = 15, HK_ESC_CTRLALT = 16,
+                 HK_ARR_LOAD = 20, HK_ARR_SAVE = 30;  // + 1..3: bring back / save an arrangement
 
 static int FindItem(HWND h) {
     for (size_t i = 0; i < g_items.size(); i++)
@@ -1811,10 +1934,13 @@ static bool IsManageable(HWND h, bool allowAppCloak = false) {
     if (!g_gridOn) return false;  // grade desligada em Geral
     if (IsOwnWindow(h)) return false;
     if (!IsWindow(h) || !IsWindowVisible(h) || IsIconic(h)) return false;
-    if (GetAncestor(h, GA_ROOT) != h || GetWindow(h, GW_OWNER)) return false;
+    if (GetAncestor(h, GA_ROOT) != h) return false;
+    const bool owned = GetWindow(h, GW_OWNER) != nullptr;
+    if (owned && !g_cfg.ownedWindows) return false;  // a window that belongs to another one (optional)
 
     wchar_t cls[64] = L"";
     GetClassNameW(h, cls, 64);
+    if (owned && !wcscmp(cls, L"#32770")) return false;  // dialogs (open/save, properties...) never
     LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
     LONG_PTR st = GetWindowLongPtrW(h, GWL_STYLE);
 
@@ -4186,6 +4312,24 @@ static bool OnAdd(HWND h) {
         }
     }
     it.to = it.cur;
+    if (g_cfg.smallWin > 0 && !IsZoomed(h)) {
+        // a small window (a file-sharing popup, a picker, a mini player) floats instead of joining the grid; only
+        // windows that are really new, not ones coming back from minimized or another virtual desktop
+        bool known = false;
+        for (const auto& e : g_minimized) known = known || e.h == h;
+        for (const auto& v : g_vdesk) known = known || v.h == h;
+        RECT f{};
+        if (!known && SUCCEEDED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &f, sizeof(f)))) {
+            const double sc = MonScale(it.mon);
+            const int w = (int)((f.right - f.left) / sc), hh = (int)((f.bottom - f.top) / sc);
+            if (w < g_cfg.smallWin || hh < g_cfg.smallWin) {
+                it.floating = true;
+                it.fresh = false;
+                it.snap = false;
+                Wh_Log(L"Small window (%dx%d, less than %d px): it floats", w, hh, g_cfg.smallWin);
+            }
+        }
+    }
     if (IsZoomed(h)) {
         // janela que volta/entra maximizada: devolve ao modo normal para ela assumir a grade
         // (com "manter maximizadas" ligado, ela fica como está, fora da grade, até deixar de estar maximizada)
@@ -4199,7 +4343,7 @@ static bool OnAdd(HWND h) {
         it.strip = true;
         g_stripMinSeg.erase(h);
         it.seg = ViewSeg();  // nova ou restaurada: entra no trecho que está à vista
-        if (g_stripCont) {
+        if (g_stripCont && !it.floating) {  // (a small floating window doesn't take a place in the row)
             bool restored = false;
             for (const auto& e : g_minimized) restored = restored || e.h == h;
             Item* a = restored ? StripRestoreAnchor(h) : nullptr;
@@ -4796,7 +4940,7 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD ev, HWND hwnd, LONG idObj
         case EVENT_SYSTEM_MINIMIZEEND:
             if (FindItem(hwnd) < 0) {
                 // só janelas de nível superior sem dono interessam (evita a enxurrada de eventos de janelas filhas)
-                if (GetAncestor(hwnd, GA_ROOT) != hwnd || GetWindow(hwnd, GW_OWNER)) break;
+                if (GetAncestor(hwnd, GA_ROOT) != hwnd || (GetWindow(hwnd, GW_OWNER) && !g_cfg.ownedWindows)) break;
                 // escondida por outro mod (genie): posiciona já; senão espera assentar
                 ULONGLONG d = (g_cfg.launchSync && AppCloaked(hwnd)) ? 0 : 150;
                 g_pending.push_back({hwnd, GetTickCount64() + d, 0});
@@ -4974,6 +5118,7 @@ static int g_mouseMode = 0;
 static bool g_mouseCanceled = false;  // o menu foi cancelado com Esc: o clique não é devolvido
 static bool g_resizeMouse = false;    // Alt + botão direito redimensiona a janela (opcional, mesmo gancho)
 static bool g_moveMouse = false;      // Alt + botão esquerdo move uma janela solta, fora da grade (opcional, mesmo gancho)
+static UINT g_dragMods = MOD_ALT;     // a tecla de mover/redimensionar (Alt, Win ou Ctrl + Alt)
 // O clique não foi sobre uma janela da grade: a thread de trabalho já devolveu o "pressionar" ao app e pede
 // ao gancho que deixe passar o "soltar" verdadeiro. Assim, fora da grade, clicar e arrastar com o botão
 // continuam funcionando normalmente.
@@ -5821,7 +5966,9 @@ static void OnMoveMouse(bool down) {
         if (under) under = GetAncestor(under, GA_ROOT);
         int i = FindItem(under);
         const bool managed = i >= 0 && !IsZoomed(under);
-        if (g_mouseMode == 2 && managed && !g_items[i].floating) {
+        // the radial menu uses the same key + left button (Alt or Win): on a grid window the click is the menu's
+        const bool radialSameKey = (g_mouseMode == 2 && g_dragMods == MOD_ALT) || (g_mouseMode == 3 && g_dragMods == MOD_WIN);
+        if (radialSameKey && managed && !g_items[i].floating) {
             // janela da grade, e Alt + botão esquerdo é também o botão do menu radial: o clique é dele
             M.viaRadial = true;
             OnRadialMouse(true);
@@ -5857,8 +6004,140 @@ static void OnMoveMouse(bool down) {
 struct HotkeyDef { int id; UINT mods, vk; };
 static std::vector<HotkeyDef> g_keys;
 
+// Saved arrangements: where each open window is (monitor, order, segment, place in the row, column width,
+// stacked or floating), kept in the mod's storage under "arrangementN". Bringing one back puts the windows that
+// are open now in those places again, matching them by program and window class; it doesn't open programs.
+static void NotifyArrangement(int kind, int slot);  // tray notification (the panel's thread shows it)
+
+static std::wstring MonKey(HMONITOR m) {
+    MONITORINFO mi{sizeof(mi)};
+    if (!m || !GetMonitorInfoW(m, &mi)) return L"0,0";
+    return std::to_wstring(mi.rcMonitor.left) + L"," + std::to_wstring(mi.rcMonitor.top);
+}
+
+static HMONITOR MonFromKey(const std::wstring& k) {
+    const size_t c = k.find(L',');
+    if (c == std::wstring::npos) return nullptr;
+    POINT pt{_wtoi(k.substr(0, c).c_str()), _wtoi(k.substr(c + 1).c_str())};
+    HMONITOR m = MonitorFromPoint(pt, MONITOR_DEFAULTTONULL);
+    MONITORINFO mi{sizeof(mi)};
+    return m && GetMonitorInfoW(m, &mi) && mi.rcMonitor.left == pt.x && mi.rcMonitor.top == pt.y ? m : nullptr;
+}
+
+static void SaveArrangement(int slot) {
+    std::wstring out;
+    int n = 0;
+    for (const auto& it : g_items) {
+        if (!IsWindow(it.h)) continue;
+        wchar_t cls[64] = L"";
+        GetClassNameW(it.h, cls, 64);
+        wchar_t line[512];
+        swprintf(line, 512, L"%s\t%s\t%s\t%d\t%d\t%.4f\t%d\t%ld\t%d\t%.4f\t%.4f\n", Lower(WindowExeName(it.h)).c_str(), cls,
+                 MonKey(it.mon).c_str(), (int)it.strip, it.seg, it.pos, (int)it.stacked, (long)it.colW, (int)it.floating,
+                 it.wx, it.wy);
+        if (out.size() + wcslen(line) > 7900) break;
+        out += line;
+        n++;
+    }
+    Wh_SetStringValue((L"arrangement" + std::to_wstring(slot)).c_str(), out.c_str());
+    Wh_Log(L"Arrangement %d saved (%d windows)", slot, n);
+    NotifyArrangement(1, slot);
+}
+
+static void LoadArrangement(int slot) {
+    if (g_radial.active || g_mres.active || g_mmove.active) return;  // a mouse gesture holds a window right now
+    std::vector<wchar_t> buf(8192, L'\0');
+    Wh_GetStringValue((L"arrangement" + std::to_wstring(slot)).c_str(), buf.data(), buf.size());
+    const std::wstring all = buf.data();
+    if (all.empty()) {
+        Wh_Log(L"Arrangement %d: nothing saved yet", slot);
+        NotifyArrangement(3, slot);
+        return;
+    }
+    struct Want { std::wstring exe, cls, mon; int strip, seg; double pos; int stacked; long colW; int floating; double wx, wy; };
+    std::vector<Want> wants;
+    size_t a = 0;
+    while (a < all.size()) {
+        size_t b = all.find(L'\n', a);
+        if (b == std::wstring::npos) b = all.size();
+        std::vector<std::wstring> f;
+        size_t i = a;
+        while (i <= b) {
+            size_t j = all.find(L'\t', i);
+            if (j == std::wstring::npos || j > b) j = b;
+            f.push_back(all.substr(i, j - i));
+            i = j + 1;
+        }
+        if (f.size() >= 11)
+            wants.push_back({f[0], f[1], f[2], _wtoi(f[3].c_str()), _wtoi(f[4].c_str()), _wtof(f[5].c_str()), _wtoi(f[6].c_str()),
+                             _wtol(f[7].c_str()), _wtoi(f[8].c_str()), _wtof(f[9].c_str()), _wtof(f[10].c_str())});
+        a = b + 1;
+    }
+    // match: the same program and window class first, then the same program
+    std::vector<int> taken(g_items.size(), 0);
+    std::vector<int> pick(wants.size(), -1);
+    std::vector<std::wstring> exes(g_items.size()), classes(g_items.size());
+    for (size_t k = 0; k < g_items.size(); k++) {
+        wchar_t cls[64] = L"";
+        GetClassNameW(g_items[k].h, cls, 64);
+        exes[k] = Lower(WindowExeName(g_items[k].h));
+        classes[k] = cls;
+    }
+    for (int pass = 0; pass < 2; pass++)
+        for (size_t w = 0; w < wants.size(); w++) {
+            if (pick[w] >= 0) continue;
+            for (size_t k = 0; k < g_items.size(); k++) {
+                if (taken[k] || exes[k] != wants[w].exe || (pass == 0 && classes[k] != wants[w].cls)) continue;
+                pick[w] = (int)k;
+                taken[k] = 1;
+                break;
+            }
+        }
+    int placed = 0;
+    long seq = 0;
+    for (size_t w = 0; w < wants.size(); w++) {
+        if (pick[w] < 0) continue;
+        Item& it = g_items[pick[w]];
+        const Want& W = wants[w];
+        it.seq = ++seq;  // the saved order
+        if (HMONITOR m = MonFromKey(W.mon)) it.mon = m;
+        it.strip = W.strip && StripActive() && it.mon == PrimaryMon();
+        it.seg = W.seg;
+        it.pos = W.pos;
+        it.stacked = W.stacked != 0;
+        it.stackSet = true;
+        it.colW = W.colW;
+        it.maxCol = false;
+        it.extraW = 0;
+        it.floating = W.floating != 0;
+        it.wx = W.wx > 0 ? W.wx : 1;
+        it.wy = W.wy > 0 ? W.wy : 1;
+        it.to = RECT{0, 0, 0, 0};
+        placed++;
+    }
+    // windows that weren't in the arrangement keep their order, after the ones that were
+    for (size_t k = 0; k < g_items.size(); k++)
+        if (!taken[k]) {
+            g_items[k].seq = ++seq;
+            g_items[k].to = RECT{0, 0, 0, 0};
+        }
+    std::stable_sort(g_items.begin(), g_items.end(), [](const Item& x, const Item& y) { return x.seq < y.seq; });
+    g_seqNext = std::max<long>(g_seqNext, seq);
+    Wh_Log(L"Arrangement %d brought back: %d of %d windows placed", slot, placed, (int)wants.size());
+    Retile();
+    NotifyArrangement(2, slot);
+}
+
 static void OnHotkey(int id) {
-    if (id == HK_ESC || id == HK_ESC_ALT || id == HK_ESC_WIN) {
+    if (id > HK_ARR_SAVE && id <= HK_ARR_SAVE + 3) {
+        SaveArrangement(id - HK_ARR_SAVE);
+        return;
+    }
+    if (id > HK_ARR_LOAD && id <= HK_ARR_LOAD + 3) {
+        LoadArrangement(id - HK_ARR_LOAD);
+        return;
+    }
+    if (id == HK_ESC || id == HK_ESC_ALT || id == HK_ESC_WIN || id == HK_ESC_CTRLALT) {
         // Esc com o menu radial ou o redimensionamento pelo mouse em curso: cancela (a tecla não chega ao app)
         if (g_radial.active) {
             g_mouseCanceled = true;
@@ -6062,8 +6341,14 @@ static HWND g_watcher = nullptr;
 
 static LRESULT CALLBACK WatcherProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_DISPLAYCHANGE || (m == WM_SETTINGCHANGE && w == SPI_SETWORKAREA)) {
-        g_displayAt = GetTickCount64() + 400;  // espera o Windows terminar de reposicionar as janelas
+        // espera o Windows terminar de reposicionar as janelas (monitores que acordam chegam um de cada vez)
+        g_displayAt = GetTickCount64() + 800;
         return 0;
+    }
+    if (m == WM_POWERBROADCAST && (w == PBT_APMRESUMEAUTOMATIC || w == PBT_APMRESUMESUSPEND)) {
+        // back from sleep: monitors and work areas may have changed with no WM_DISPLAYCHANGE at all
+        g_displayAt = GetTickCount64() + 2000;
+        return TRUE;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -6100,6 +6385,7 @@ static void RunDisplayRetile() {
     }
     Wh_Log(L"Display change detected: rearranging the grid");
     Retile();
+    if (g_canvasActive) idesk::RequestDisplayChanged();
 }
 
 // Atalhos que o RegisterHotKey recusou (erro 1409: o Windows ou outro programa já os registrou, como o
@@ -6215,6 +6501,7 @@ static bool MousePointOverManaged(POINT pt) {
 static int g_mhMode = 0;         // cópias de g_mouseMode / g_resizeMouse / g_moveMouse lidas pela thread
 static bool g_mhResize = false;  // do gancho (escritas com o gancho parado)
 static bool g_mhMove = false;
+static UINT g_mhDragMods = MOD_ALT;
 static WPARAM g_mhUpMsg = 0;     // só a thread do gancho usa: mensagem de "soltar" do botão que ela segurou (0 = nenhum)
 static WPARAM g_mhUpCode = 0;    // o que avisar à thread de trabalho quando esse botão for solto
 static DWORD g_mhTarget = 0;
@@ -6274,7 +6561,7 @@ static LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wp, LPARAM lp) {
         HWND w = WindowFromPoint(m->pt);
         return FreeMovable(w ? GetAncestor(w, GA_ROOT) : nullptr);
     };
-    if (g_mhResize && wp == WM_RBUTTONDOWN && now == MOD_ALT && (overGrid || freeAt())) {
+    if (g_mhResize && wp == WM_RBUTTONDOWN && now == g_mhDragMods && (overGrid || freeAt())) {
         g_mhUpMsg = WM_RBUTTONUP;
         g_mhUpCode = 2;
         PostThreadMessageW(g_mhTarget, WM_APP_MOUSE, 3, 0);
@@ -6283,7 +6570,7 @@ static LRESULT CALLBACK LowLevelMouseProc(int code, WPARAM wp, LPARAM lp) {
     }
     // Alt + botão esquerdo: mover uma janela solta, ou arrancar da grade uma janela presa (a thread de
     // trabalho confere a janela exata e, se não for o caso, entrega o clique ao menu radial ou o devolve ao app)
-    if (g_mhMove && wp == WM_LBUTTONDOWN && now == MOD_ALT && (overGrid || freeAt())) {
+    if (g_mhMove && wp == WM_LBUTTONDOWN && now == g_mhDragMods && (overGrid || freeAt())) {
         g_mhUpMsg = WM_LBUTTONUP;
         g_mhUpCode = 4;
         PostThreadMessageW(g_mhTarget, WM_APP_MOUSE, 5, 0);
@@ -6377,6 +6664,7 @@ static void StartMouseHook() {
     g_mhMode = g_mouseMode;
     g_mhResize = g_resizeMouse;
     g_mhMove = g_moveMouse;
+    g_mhDragMods = g_dragMods;
     g_mhTarget = GetCurrentThreadId();
     HookStart st{CreateEventW(nullptr, TRUE, FALSE, nullptr), false};
     if (!st.ready) return;
@@ -6412,6 +6700,12 @@ static void RegisterHotkeys() {
         if (ParseHotkey(GetStr(L"hotkeys.layout"), &m2, &k2)) g_keys.push_back({HK_LAYOUT, m2, k2});
         if (ParseHotkey(GetStr(L"hotkeys.retile"), &m2, &k2)) g_keys.push_back({HK_RETILE, m2, k2});
         if (ParseHotkey(GetStr(L"hotkeys.float"), &m2, &k2)) g_keys.push_back({HK_FLOAT, m2, k2});
+        if (ParseHotkey(GetStr(L"hotkeys.arrangements") + L"+1", &m2, &k2)) {  // arrangements: + 1..3, and + Shift to save
+            for (int n = 1; n <= 3; n++) {
+                g_keys.push_back({HK_ARR_LOAD + n, m2, (UINT)('0' + n)});
+                g_keys.push_back({HK_ARR_SAVE + n, m2 | MOD_SHIFT, (UINT)('0' + n)});
+            }
+        }
         if (ParseHotkey(GetStr(L"hotkeys.stack") + L"+Left", &m2, &k2)) {  // colunas como no niri (rolagem contínua)
             g_keys.push_back({HK_STK_LEFT, m2, VK_LEFT});
             g_keys.push_back({HK_STK_RIGHT, m2, VK_RIGHT});
@@ -6441,6 +6735,8 @@ static void RegisterHotkeys() {
         g_mouseMode = !mouseOn ? 0 : rm == L"middle" ? 1 : rm == L"altleft" ? 2 : rm == L"winleft" ? 3 : rm == L"right" ? 4 : 0;
         g_resizeMouse = mouseOn && CfgBool(L"mouse.resize");
         g_moveMouse = mouseOn && CfgBool(L"mouse.move");
+        const std::wstring dk = GetStr(L"mouse.dragKey");
+        g_dragMods = dk == L"win" ? MOD_WIN : dk == L"ctrlalt" ? (MOD_CONTROL | MOD_ALT) : MOD_ALT;
         StartMouseHook();
     }
 }
@@ -6480,6 +6776,9 @@ static DWORD WINAPI Worker(LPVOID) {
             if (msg.message == WM_QUIT) { g_stop = true; break; }
             if (msg.message == WM_HOTKEY || msg.message == WM_APP_LLHK) {
                 OnHotkey((int)msg.wParam);
+            } else if (msg.message == WM_APP_ARR) {
+                if (msg.lParam) SaveArrangement((int)msg.wParam);
+                else LoadArrangement((int)msg.wParam);
             } else if (msg.message == WM_APP_STRIP) {
                 StripAction((int)msg.wParam, (HWND)msg.lParam);
             } else if (msg.message == WM_APP_SEGMOVE) {
@@ -6516,7 +6815,8 @@ static DWORD WINAPI Worker(LPVOID) {
                     for (const auto& it : g_items) {
                         wchar_t cls[64] = L"";
                         GetClassNameW(it.h, cls, 64);
-                        if (IsIgnored(it.h, cls)) drop.push_back(it.h);
+                        if (IsIgnored(it.h, cls) || (!g_cfg.ownedWindows && GetWindow(it.h, GW_OWNER)))
+                            drop.push_back(it.h);  // (secondary windows too, when that option was turned off)
                     }
                     for (HWND h : drop) {
                         OnRemove(h);  // (registra a janela como "minimizada"; aqui ela só foi ignorada)
@@ -6580,12 +6880,13 @@ static DWORD WINAPI Worker(LPVOID) {
             // costumam estar com a tecla ainda pressionada, então Alt + Esc e Win + Esc também são registrados;
             // senão o Alt + Esc do Windows mandaria a janela ativa para trás das outras.
             static bool wanted = false;
-            static bool grabbed[3] = {};
-            static const struct { int id; UINT mods; } kEsc[3] = {{HK_ESC, 0}, {HK_ESC_ALT, MOD_ALT}, {HK_ESC_WIN, MOD_WIN}};
+            static bool grabbed[4] = {};
+            static const struct { int id; UINT mods; } kEsc[4] = {
+                {HK_ESC, 0}, {HK_ESC_ALT, MOD_ALT}, {HK_ESC_WIN, MOD_WIN}, {HK_ESC_CTRLALT, MOD_CONTROL | MOD_ALT}};
             const bool need = g_radial.active || g_mres.active || g_mmove.active;
             if (need != wanted) {
                 wanted = need;
-                for (int k = 0; k < 3; k++) {
+                for (int k = 0; k < 4; k++) {
                     if (need) {
                         grabbed[k] = RegisterHotKey(nullptr, kEsc[k].id, kEsc[k].mods, VK_ESCAPE) != 0;
                     } else if (grabbed[k]) {
@@ -6672,7 +6973,7 @@ struct Settings {
     bool showIndicator = true;
     bool ignoreTopmost = true;
     int scrollStep = 240;
-    std::wstring hkPrev, hkNext, hkHome, hkOverview, hkMoveNext, hkMovePrev;
+    std::wstring hkPrev, hkNext, hkHome, hkOverview, hkMoveNext, hkMovePrev, hkLock;
     int stop = 0;  // where scrolling stops: 0 = a whole segment, 1 = a window's edge, 2 = wherever it stops
     bool overview = true;
     bool ovSeamless = true;
@@ -6713,6 +7014,7 @@ void LoadSettings() {
     g_set.hkNext = Str(L"hotkeys.next");
     g_set.hkHome = Str(L"hotkeys.home");
     g_set.hkOverview = Str(L"hotkeys.overview");
+    g_set.hkLock = Str(L"hotkeys.presentation");
     g_set.hkMoveNext = Str(L"hotkeys.moveNext");
     g_set.hkMovePrev = Str(L"hotkeys.movePrev");
     g_set.overview = ::CfgBool(L"endless.overview");
@@ -6757,12 +7059,13 @@ enum : UINT {
     WM_APP_PAGE,
     WM_APP_REVEAL,
     WM_APP_CLAMP,
+    WM_APP_DISPLAY,
     WM_APP_SHIFTVIEW,
     WM_APP_ALTTABEND,
 };
 
-enum : UINT_PTR { TIMER_ANIM = 1, TIMER_HIDE, TIMER_FADE, TIMER_FOCUS, TIMER_REFOCUS, TIMER_ALTTAB, TIMER_WHEEL };
-enum : int { HK_LEFT = 1, HK_RIGHT, HK_HOME, HK_OVERVIEW, HK_MOVENEXT, HK_MOVEPREV };
+enum : UINT_PTR { TIMER_ANIM = 1, TIMER_HIDE, TIMER_FADE, TIMER_FOCUS, TIMER_REFOCUS, TIMER_ALTTAB, TIMER_WHEEL, TIMER_DISPLAY };
+enum : int { HK_LEFT = 1, HK_RIGHT, HK_HOME, HK_OVERVIEW, HK_MOVENEXT, HK_MOVEPREV, HK_LOCK };
 
 const wchar_t kMsgClass[] = L"EndlessDesktop_CanvasMsg";
 const wchar_t kIndClass[] = L"EndlessDesktop_Indicator";
@@ -7597,6 +7900,7 @@ void ScrollColumns(int dir);
 bool Aligning();
 
 void ScrollBy(int d) {
+    if (g_viewLocked) return;  // presentation mode
     g_userGesture = true;
     if (Aligning()) {
         // with the strip, each wheel notch moves one column
@@ -7620,6 +7924,7 @@ void ScrollBy(int d) {
 bool SlideTo(double t);
 
 void ScrollTo(double t) {
+    if (g_viewLocked) return;  // presentation mode
     if (g_wsl.active) return;  // the wheel is sliding the view: it decides where it rests
     if (SlideTo(t)) return;
     BeginGesture();
@@ -7629,6 +7934,7 @@ void ScrollTo(double t) {
 
 // One column to the right (dir > 0) or to the left.
 void ScrollColumns(int dir) {
+    if (g_viewLocked) return;  // presentation mode
     if (!g_animating && !g_dragging && SlideTo(AlignedOffset(g_offset, dir))) return;
     Wh_Log(L"Segment: without the screen copy (animating=%d), windows move one by one", (int)g_animating);
     BeginGesture();
@@ -7647,6 +7953,7 @@ bool g_dragSlide = false;  // the drag moves the live copy, not the real windows
 double g_dragFrom = 0;     // where the view was when the drag started
 
 void DragBegin(int x) {
+    if (g_viewLocked) return;  // presentation mode
     BeginGesture();
     KillTimer(g_msgWnd.load(), TIMER_ANIM);
     if (g_animating) {  // finish the previous slide where it was going
@@ -7730,6 +8037,7 @@ RECT AdaptiveReveal(HWND h, RECT c) {
 }
 
 void RevealSegmentOf(const RECT& c) {
+    if (g_viewLocked) return;  // presentation mode: the view doesn't follow the focus
     if (::g_stripCont) {
         // continuous strip: just enough for the window itself (with the grid's margin) to be fully on screen
         const double cur = g_animating ? g_target : g_offset;
@@ -7748,6 +8056,7 @@ void RevealSegmentOf(const RECT& c) {
 }
 
 void RevealStrip(HWND h) {
+    if (g_viewLocked) return;  // presentation mode
     if (g_dragging || g_userMoving || g_ovIsOpen) return;
     RefreshMonitors();
     RECT sc;
@@ -8037,6 +8346,7 @@ void RegisterKeys() {
         UnregisterHotKey(w, HK_OVERVIEW);
         UnregisterHotKey(w, HK_MOVENEXT);
         UnregisterHotKey(w, HK_MOVEPREV);
+        UnregisterHotKey(w, HK_LOCK);
         g_hotkeysRegistered = false;
     }
     if (!g_set.enabled) return;
@@ -8051,6 +8361,7 @@ void RegisterKeys() {
         {HK_OVERVIEW, &g_set.hkOverview, L"overview (locked)"},
         {HK_MOVENEXT, &g_set.hkMoveNext, L"send window to the next segment"},
         {HK_MOVEPREV, &g_set.hkMovePrev, L"send window to the previous segment"},
+        {HK_LOCK, &g_set.hkLock, L"presentation mode"},
     };
     for (const auto& k : keys) {
         UINT mods = 0, vk = 0;
@@ -8662,6 +8973,7 @@ void SlideSettle() {
 }
 
 bool SlideTo(double t) {
+    if (g_viewLocked) return true;  // presentation mode: nothing moves (and no other way is tried)
     if (!g_set.fluid || g_ovIsOpen || g_dragging || g_animating || SlideActive()) return false;
     BeginGesture();
     const double target = Target(t);
@@ -8878,6 +9190,7 @@ void OvClose(int seg, HWND focus);
 LRESULT CALLBACK OvWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp);
 
 void OvOpen(bool locked) {
+    if (g_viewLocked) return;  // presentation mode: the overview would show the whole desktop
     if (g_ovw.open) {
         if (locked && !g_ovw.locked) {
             g_ovw.locked = true;
@@ -9346,6 +9659,19 @@ LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             Wh_SetIntValue(L"offset", g_offset);
             return 0;
         }
+        case WM_APP_DISPLAY:
+            // monitors changed (one plugged or unplugged, resolution, waking up): which windows have to be
+            // parked depends on the other monitors, so every window is put again for the same view. Before,
+            // a window parked for a monitor that was then unplugged stayed hidden until the view moved.
+            if (!g_animating && !g_dragging && !SlideActive()) {
+                RefreshMonitors();
+                Sync();
+                ApplyOffset(g_offset, true);
+                Wh_Log(L"Canvas: monitors changed, windows put again for the current view");
+            } else {
+                SetTimer(h, TIMER_DISPLAY, 300, nullptr);  // busy: try again in a moment
+            }
+            return 0;
         case WM_APP_CLAMP:
             // the strip changed: keep the view inside it and lined up with a column
             if (!g_animating && !g_dragging) {
@@ -9368,18 +9694,20 @@ LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (!g_set.showIndicator && g_indWnd) ShowWindow(g_indWnd, SW_HIDE);
             return 0;
         case WM_HOTKEY: {
-            double half = RW(g_primaryWork) / 2.0;
-            if ((wp == HK_LEFT || wp == HK_RIGHT) && ::g_stripCont && ::StripActive() && !g_set.overview) {
-                // continuous strip: the previous / next window gets the focus, and the view follows it
-                PostThreadMessageW(::g_threadId, ::WM_APP_STRIP, wp == HK_LEFT ? 7 : 8, 0);
-            } else if (wp == HK_LEFT || wp == HK_RIGHT) {
+            if (wp == HK_LOCK) {
+                ::ToggleViewLock();
+                return 0;
+            }
+            if (wp == HK_LEFT || wp == HK_RIGHT) {
                 const int dir = wp == HK_LEFT ? -1 : 1;
                 if (g_set.overview) {
                     // zoom out and pick a segment; releasing Ctrl+Win+Alt dives into it
                     if (!g_ovw.open) OvOpen(false);
                     if (g_ovw.open) OvMoveSel(dir);
                 } else {
-                    Aligning() ? ScrollColumns(dir) : ScrollBy((int)(dir * half));
+                    // exactly what one Shift + wheel notch does (holding the keys repeats it, so the
+                    // desktop keeps sliding)
+                    ScrollBy(dir * g_set.scrollStep);
                 }
             } else if (wp == HK_HOME) {
                 if (g_ovw.open) OvClose(0, nullptr);
@@ -9402,6 +9730,10 @@ LRESULT CALLBACK MsgWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_TIMER:
             switch (wp) {
+                case TIMER_DISPLAY:
+                    KillTimer(h, TIMER_DISPLAY);
+                    PostMessageW(h, WM_APP_DISPLAY, 0, 0);
+                    break;
                 case TIMER_ANIM:
                     AnimTick();
                     break;
@@ -9635,6 +9967,11 @@ void RequestShiftView(int dx) {
 void RequestClamp() {
     HWND w = g_msgWnd.load();
     if (w) PostMessageW(w, WM_APP_CLAMP, 0, 0);
+}
+
+void RequestDisplayChanged() {
+    HWND w = g_msgWnd.load();
+    if (w) PostMessageW(w, WM_APP_DISPLAY, 0, 0);
 }
 
 void RequestReveal(HWND h) {
@@ -9973,10 +10310,10 @@ static void ApplySettings() {
 
 namespace panel {
 
-enum : UINT { WM_P_OPEN = WM_APP + 1, WM_P_TRAY, WM_P_SETTINGS, WM_P_EXIT, WM_P_CAPTURED };
+enum : UINT { WM_P_OPEN = WM_APP + 1, WM_P_TRAY, WM_P_SETTINGS, WM_P_EXIT, WM_P_CAPTURED, WM_P_NOTIFY };
 enum : UINT_PTR { TIMER_APPLY = 1, TIMER_STATUS = 2, TIMER_CARET = 3 };
 enum : int { HKID_PANEL = 1 };
-enum : UINT { TRAY_ID = 1, MENU_OPEN = 100, MENU_TOGGLE = 110 };
+enum : UINT { TRAY_ID = 1, MENU_OPEN = 100, MENU_TOGGLE = 110, MENU_LOCK = 120, MENU_ARR_LOAD = 130, MENU_ARR_SAVE = 140 };
 
 static HANDLE g_thr = nullptr;
 static DWORD g_tid = 0;
@@ -10197,6 +10534,7 @@ static std::wstring ChoiceLabel(const CfgDef& d, const std::wstring& v) {
 
 static std::wstring HotkeyLabel(const CfgDef& d, const std::wstring& v) {
     if (v.empty()) return Tr(L"Off", L"Desligado");
+    if (d.k == CK_ARROWS && !wcscmp(d.key, L"hotkeys.arrangements")) return v + L"+1/2/3";
     if (d.k == CK_ARROWS) return v + Tr(L"+Arrows", L"+Setas");
     return v;
 }
@@ -11671,12 +12009,36 @@ static void TrayMenu() {
         const CfgDef* d = CfgFind(keys[i]);
         AppendMenuW(m, MF_STRING | (CfgBool(keys[i]) ? MF_CHECKED : 0), MENU_TOGGLE + i, Tr(d->en, d->pt));
     }
+    if (CfgBool(L"general.canvasOn")) {
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(m, MF_STRING | (g_viewLocked ? MF_CHECKED : 0), MENU_LOCK, Tr(L"Presentation mode", L"Modo apresentação"));
+    }
+    if (CfgBool(L"general.gridOn")) {
+        HMENU sub = CreatePopupMenu();
+        for (int n = 1; n <= 3; n++) {
+            wchar_t t[96];
+            swprintf(t, 96, Tr(L"Bring back arrangement %d", L"Voltar ao arranjo %d"), n);
+            AppendMenuW(sub, MF_STRING, MENU_ARR_LOAD + n, t);
+        }
+        AppendMenuW(sub, MF_SEPARATOR, 0, nullptr);
+        for (int n = 1; n <= 3; n++) {
+            wchar_t t[96];
+            swprintf(t, 96, Tr(L"Save as arrangement %d", L"Salvar como arranjo %d"), n);
+            AppendMenuW(sub, MF_STRING, MENU_ARR_SAVE + n, t);
+        }
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)sub, Tr(L"Arrangements", L"Arranjos"));
+    }
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(g_msg);
     const UINT cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, g_msg, nullptr);
     DestroyMenu(m);
     if (cmd == MENU_OPEN) Open();
+    else if (cmd == MENU_LOCK) ToggleViewLock();
+    else if (cmd > MENU_ARR_LOAD && cmd <= MENU_ARR_LOAD + 3)
+        PostThreadMessageW(g_threadId, WM_APP_ARR, cmd - MENU_ARR_LOAD, 0);
+    else if (cmd > MENU_ARR_SAVE && cmd <= MENU_ARR_SAVE + 3)
+        PostThreadMessageW(g_threadId, WM_APP_ARR, cmd - MENU_ARR_SAVE, 1);
     else if (cmd >= MENU_TOGGLE && cmd < MENU_TOGGLE + 4) {
         const PCWSTR k = keys[cmd - MENU_TOGGLE];
         CfgSet(k, CfgBool(k) ? L"0" : L"1");
@@ -11702,6 +12064,30 @@ static LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (LOWORD(lp) == WM_LBUTTONUP) Open();
             else if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_CONTEXTMENU) TrayMenu();
             return 0;
+        case WM_P_NOTIFY: {
+            // a short notification by the tray icon: presentation mode (wp 0/1) or an arrangement (wp 10 + kind)
+            if (!g_trayOn) return 0;
+            NOTIFYICONDATAW nd{};
+            nd.cbSize = sizeof(nd);
+            nd.hWnd = g_msg;
+            nd.uID = TRAY_ID;
+            nd.uFlags = NIF_INFO;
+            nd.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+            if (wp >= 10) {
+                wchar_t title[64];
+                swprintf(title, 64, Tr(L"Arrangement %d", L"Arranjo %d"), (int)lp);
+                wcsncpy(nd.szInfoTitle, title, 63);
+                wcsncpy(nd.szInfo, wp == 11 ? Tr(L"Saved.", L"Salvo.")
+                                   : wp == 12 ? Tr(L"Windows put back in place.", L"Janelas de volta ao lugar.")
+                                              : Tr(L"Nothing saved in this one yet.", L"Ainda não há nada salvo neste."), 255);
+            } else {
+                wcsncpy(nd.szInfoTitle, Tr(L"Presentation mode", L"Modo apresentação"), 63);
+                wcsncpy(nd.szInfo, wp ? Tr(L"On: the view stays where it is.", L"Ligado: a visão fica parada.")
+                                      : Tr(L"Off: the view moves again.", L"Desligado: a visão volta a se mover."), 255);
+            }
+            Shell_NotifyIconW(NIM_MODIFY, &nd);
+            return 0;
+        }
         case WM_P_SETTINGS:
             TrayUpdate();
             HotkeyUpdate();
@@ -11836,6 +12222,14 @@ void RequestOpen() {
 }
 
 }  // namespace panel
+
+static void NotifyViewLock(bool on) {
+    if (panel::g_msg) PostMessageW(panel::g_msg, panel::WM_P_NOTIFY, on ? 1 : 0, 0);
+}
+
+static void NotifyArrangement(int kind, int slot) {
+    if (panel::g_msg) PostMessageW(panel::g_msg, panel::WM_P_NOTIFY, 10 + kind, slot);
+}
 
 
 // The last run ended with windows moved off every screen (a crash or a killed process): they are put back on
