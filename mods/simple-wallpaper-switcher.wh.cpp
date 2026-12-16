@@ -1138,7 +1138,10 @@ const PickerLayoutDescriptor* NextPickerLayout(int direction = 1) {
         if (PickerCategory(layout.view) != PickerCategory(g_pickerView)) continue;
         if (!first) first = &layout;
         if (matched && !next) next = &layout;
-        if (PickerLayoutChecked(layout)) { previous = last; matched = true; }
+        if (PickerLayoutChecked(layout)) {
+            previous = last;
+            matched = true;
+        }
         last = &layout;
     }
     return direction < 0 ? (previous ? previous : last) : (next ? next : first);
@@ -1799,7 +1802,9 @@ std::wstring ReadWindhawkStringSetting(PCWSTR name) {
 
 
 namespace native_settings {
-struct Override { std::wstring base, value; };
+struct Override {
+    std::wstring base, value;
+};
 using Overrides = std::map<std::wstring, Override>;
 static std::atomic<bool> recordingShortcut{false};
 static std::mutex overrideMutex;
@@ -1819,10 +1824,18 @@ static std::wstring EncodeOverrides(const Overrides& entries) {
         std::wstring escaped;
         for (wchar_t ch : text) {
             switch (ch) {
-                case L'%': escaped += L"%%"; break;
-                case L'\r': escaped += L"%r"; break;
-                case L'\n': escaped += L"%n"; break;
-                default: escaped += ch; break;
+                case L'%':
+                    escaped += L"%%";
+                    break;
+                case L'\r':
+                    escaped += L"%r";
+                    break;
+                case L'\n':
+                    escaped += L"%n";
+                    break;
+                default:
+                    escaped += ch;
+                    break;
             }
         }
         blob += std::to_wstring(escaped.size()) + L":" + escaped;
@@ -1860,9 +1873,15 @@ static Overrides DecodeOverrides(std::wstring_view blob) {
             }
             if (++i == field.size()) return {};
             switch (field[i]) {
-                case L'%': value += L'%'; break;
-                case L'r': value += L'\r'; break;
-                case L'n': value += L'\n'; break;
+                case L'%':
+                    value += L'%';
+                    break;
+                case L'r':
+                    value += L'\r';
+                    break;
+                case L'n':
+                    value += L'\n';
+                    break;
                 default: return {};
             }
         }
@@ -2110,7 +2129,10 @@ COLORREF ContrastAwarePickerColor(COLORREF preferred, COLORREF background,
         result = endpoint;
         for (unsigned mix = 5; mix <= 100; mix += 5) {
             const COLORREF candidate = MixThemeColors(preferred, endpoint, mix);
-            if (contrast(candidate) >= minimumContrast) { result = candidate; break; }
+            if (contrast(candidate) >= minimumContrast) {
+                result = candidate;
+                break;
+            }
         }
     }
     cache[next++ % cache.size()] = {preferred, background, result, backgroundOpacity,
@@ -2145,7 +2167,10 @@ COLORREF ContrastAwareFormatInk(COLORREF preferred, COLORREF background) {
         result = endpoint;
         for (unsigned mix = 5; mix <= 100; mix += 5) {
             const COLORREF candidate = MixThemeColors(preferred, endpoint, mix);
-            if (contrast(candidate) >= 4.5) { result = candidate; break; }
+            if (contrast(candidate) >= 4.5) {
+                result = candidate;
+                break;
+            }
         }
     }
     cache[next++ % std::size(cache)] = {background, preferred, result, true};
@@ -2533,9 +2558,15 @@ void SetMosaicLayout(MosaicLayout layout, bool rememberCurrentSubview);
 
 void ApplyPickerLayout(const PickerLayoutDescriptor& layout, bool rememberCurrentSubview) {
     switch (layout.view) {
-        case PickerView::Panel: SetPanelLayout(static_cast<PanelLayout>(layout.rendererValue)); break;
-        case PickerView::Strip: SetStripLayout(static_cast<CarouselStyle>(layout.rendererValue)); break;
-        case PickerView::Sidebar: SetSidebarLayout(static_cast<SidebarLayout>(layout.rendererValue)); break;
+        case PickerView::Panel:
+            SetPanelLayout(static_cast<PanelLayout>(layout.rendererValue));
+            break;
+        case PickerView::Strip:
+            SetStripLayout(static_cast<CarouselStyle>(layout.rendererValue));
+            break;
+        case PickerView::Sidebar:
+            SetSidebarLayout(static_cast<SidebarLayout>(layout.rendererValue));
+            break;
         case PickerView::Fullscreen:
             SetTrayPickerPresentation(layout.view, static_cast<FullscreenLayout>(layout.rendererValue), {}, rememberCurrentSubview);
             break;
@@ -2810,7 +2841,10 @@ void LoadSettings() {
     else {
         const auto configured = ReadConfiguredStringSetting(L"Fullscreen.FullscreenDensity");
         for (size_t i = 0; i < std::size(kGalleryDensities); ++i)
-            if (configured == kGalleryDensities[i].key) { density = i; break; }
+            if (configured == kGalleryDensities[i].key) {
+                density = i;
+                break;
+            }
     }
     g_galleryColumns = kGalleryDensities[density].columns;
     g_galleryRows = kGalleryDensities[density].rows;
@@ -2890,7 +2924,9 @@ void LoadSettings() {
     g_pickerPosition = LoadRememberedPickerPosition(
         g_pickerPosition, UserStorageName(L"pickerPosition"),
         UserStorageName(L"pickerPositionSettingSnapshot"),
-        [](const std::wstring& value) { return !value.empty(); }, true);
+        [](const std::wstring& value) {
+            return !value.empty();
+        }, true);
 
     const auto loadEdge = [](PCWSTR setting, PCWSTR storage, PCWSTR first, PCWSTR second,
                              PCWSTR third = nullptr) {
@@ -4368,7 +4404,10 @@ size_t DisplayPositionForImageIndex(size_t image) {
 // Mosaic uses one geometry list for painting, picking, navigation and cache
 // scheduling. Metadata stays on the UI thread; the existing thumbnail worker
 // supplies oriented dimensions and uncropped bitmaps.
-struct MosaicCard { size_t position, image, row; RECT rect; };
+struct MosaicCard {
+    size_t position, image, row;
+    RECT rect;
+};
 std::vector<MosaicCard> g_mosaicCards;
 // Cards are sorted by top edge; cumulative bottom edges allow viewport
 // lookup even when a tall Masonry card overlaps several following rows.
@@ -4581,7 +4620,10 @@ void BuildMosaicGeometry(bool preserveAnchor = true) {
                     const unsigned int mask = ((1u << spanX) - 1u) << col;
                     bool fits = true;
                     for (int dy = 0; dy < spanY; ++dy)
-                        if (occupied[rowIndex + dy] & mask) { fits = false; break; }
+                        if (occupied[rowIndex + dy] & mask) {
+                            fits = false;
+                            break;
+                        }
                     if (!fits) continue;
                     for (int dy = 0; dy < spanY; ++dy) occupied[rowIndex + dy] |= mask;
                     chosen = col;
@@ -8191,10 +8233,18 @@ void DrawWallpaperTransitionFrame(ID2D1Factory* geometryFactory,
             const float remaining = 1.0f - progress;
             const float opacity = 0.4f + 0.6f * progress;
             switch (wipeDirection & 3) {
-                case 0: paint(-width * remaining, opacity); break;
-                case 1: paint( width * remaining, opacity); break;
-                case 2: paint(0, opacity, -height * remaining); break;
-                case 3: paint(0, opacity,  height * remaining); break;
+                case 0:
+                    paint(-width * remaining, opacity);
+                    break;
+                case 1:
+                    paint( width * remaining, opacity);
+                    break;
+                case 2:
+                    paint(0, opacity, -height * remaining);
+                    break;
+                case 3:
+                    paint(0, opacity,  height * remaining);
+                    break;
             }
             return;
         }
@@ -8994,7 +9044,9 @@ WallpaperTransition ChooseWallpaperTransition() {
             const int previous = g_lastRandomTransition;
             const auto alternative = std::find_if(
                 randomTransitionBag.begin(), randomTransitionBag.end() - 1,
-                [previous](int transition) { return transition != previous; });
+                [previous](int transition) {
+                    return transition != previous;
+                });
             if (alternative != randomTransitionBag.end() - 1) {
                 std::iter_swap(alternative, randomTransitionBag.end() - 1);
             }
@@ -9910,12 +9962,18 @@ bool HandlePickerKey(UINT key, bool repeated) {
         (key == VK_UP || key == VK_DOWN || key == VK_LEFT || key == VK_RIGHT)) {
         BuildMosaicGeometry();
         const auto current = std::find_if(g_mosaicCards.begin(), g_mosaicCards.end(),
-            [](const MosaicCard& card) { return static_cast<int>(card.image) == g_selectedImage; });
+            [](const MosaicCard& card) {
+                return static_cast<int>(card.image) == g_selectedImage;
+            });
         if (current != g_mosaicCards.end()) {
             const bool vertical = key == VK_UP || key == VK_DOWN;
             const bool forward = key == VK_DOWN || key == VK_RIGHT;
-            const auto axis = [&](const RECT& rc) { return vertical ? (rc.top + rc.bottom) / 2.0 : (rc.left + rc.right) / 2.0; };
-            const auto cross = [&](const RECT& rc) { return vertical ? (rc.left + rc.right) / 2.0 : (rc.top + rc.bottom) / 2.0; };
+            const auto axis = [&](const RECT& rc) {
+                return vertical ? (rc.top + rc.bottom) / 2.0 : (rc.left + rc.right) / 2.0;
+            };
+            const auto cross = [&](const RECT& rc) {
+                return vertical ? (rc.left + rc.right) / 2.0 : (rc.top + rc.bottom) / 2.0;
+            };
             const MosaicCard* best = nullptr;
             double score = std::numeric_limits<double>::max();
             for (const auto& card : g_mosaicCards) {
@@ -9925,7 +9983,10 @@ bool HandlePickerKey(UINT key, bool repeated) {
                 if (delta <= 0) continue;
                 const double across = std::abs(cross(card.rect) - cross(current->rect));
                 const double cost = delta + across * 2.5;
-                if (cost < score) { score = cost; best = &card; }
+                if (cost < score) {
+                    score = cost;
+                    best = &card;
+                }
             }
             if (best) MoveSelection(static_cast<int>(best->position) - static_cast<int>(current->position));
         }
@@ -9934,7 +9995,9 @@ bool HandlePickerKey(UINT key, bool repeated) {
     if (IsMosaicPicker() && (key == VK_UP || key == VK_DOWN)) {
         BuildMosaicGeometry();
         const auto current = std::find_if(g_mosaicCards.begin(), g_mosaicCards.end(),
-            [](const MosaicCard& card) { return static_cast<int>(card.image) == g_selectedImage; });
+            [](const MosaicCard& card) {
+                return static_cast<int>(card.image) == g_selectedImage;
+            });
         if (current != g_mosaicCards.end()) {
             int row = static_cast<int>(current->row) + (key == VK_UP ? -1 : 1);
             if (MosaicLoopEnabled()) {
@@ -9946,7 +10009,10 @@ bool HandlePickerKey(UINT key, bool repeated) {
             double distance = std::numeric_limits<double>::max();
             for (const auto& card : g_mosaicCards) if (static_cast<int>(card.row) == row) {
                 const double d = std::abs((card.rect.left + card.rect.right) / 2.0 - center);
-                if (d < distance) { best = &card; distance = d; }
+                if (d < distance) {
+                    best = &card;
+                    distance = d;
+                }
             }
             if (best) MoveSelection(static_cast<int>(best->position) - static_cast<int>(current->position));
         }
@@ -12692,7 +12758,9 @@ void LayoutPickerChildren(HWND hwnd) {
                 static_cast<int>(std::min(w * (g_mosaicSize == 0 ? 0.28 : g_mosaicSize == 2 ? 0.54 : 0.40),
                     h / (g_mosaicSize == 0 ? 5.0 : g_mosaicSize == 2 ? 2.5 : 3.5))));
             if (w != g_mosaicWidth || h != g_mosaicHeight || ideal != g_mosaicRowHeight) {
-                g_mosaicWidth = w; g_mosaicHeight = h; g_mosaicRowHeight = ideal;
+                g_mosaicWidth = w;
+                g_mosaicHeight = h;
+                g_mosaicRowHeight = ideal;
                 g_mosaicGeometryDirty = true;
             }
             SetPageCapacity(kMaxPageSize);
@@ -17021,13 +17089,17 @@ void AcceptSharedPickerPreview(std::unique_ptr<SharedPickerPreviewResult> result
                 return false;
             };
             auto evict = std::find_if(g_sharedPickerPreviewCache.begin(), g_sharedPickerPreviewCache.end(),
-                [&](const auto& candidate) { return !protectedEntry(candidate); });
+                [&](const auto& candidate) {
+                    return !protectedEntry(candidate);
+                });
             if (evict == g_sharedPickerPreviewCache.end() && focus >= 0 &&
                 static_cast<size_t>(focus) < g_images.size()) {
                 // Prefer evicting another neighbour's quality variant over
                 // the current image, which may have both a quick and full preview.
                 evict = std::find_if(g_sharedPickerPreviewCache.begin(), g_sharedPickerPreviewCache.end(),
-                    [&](const auto& candidate) { return candidate.path != g_images[static_cast<size_t>(focus)]; });
+                    [&](const auto& candidate) {
+                        return candidate.path != g_images[static_cast<size_t>(focus)];
+                    });
             }
             if (evict == g_sharedPickerPreviewCache.end()) evict = g_sharedPickerPreviewCache.begin();
             totalBytes -= evict->bytes;
@@ -17868,7 +17940,9 @@ struct ProjectionLayout {
 ProjectionLayout GetProjectionLayout(int width, int height) {
     ProjectionLayout layout;
     const UINT dpi = GetDpiForWindow(g_carouselView);
-    const auto px = [dpi](int value) { return MulDiv(value, dpi ? dpi : 96, 96); };
+    const auto px = [dpi](int value) {
+        return MulDiv(value, dpi ? dpi : 96, 96);
+    };
     const int margin = std::min(px(28), width / 10);
     const int arrow = std::min(px(34), width / 10);
     const int available = std::max(1, width - 2 * (margin + arrow));
@@ -17967,7 +18041,9 @@ bool FilmFanDialHit(const RECT& dial, POINT cursor) {
 
 RECT ProjectionSearchBounds(int width) {
     const UINT dpi = GetDpiForWindow(g_pickerWindow);
-    const auto px = [dpi](int value) { return MulDiv(value, dpi ? dpi : 96, 96); };
+    const auto px = [dpi](int value) {
+        return MulDiv(value, dpi ? dpi : 96, 96);
+    };
     const int inset = std::min(px(28), width / 10);
     if (IsTerminalPicker()) {
         const int right = width - inset - px(width >= px(660) ? 166 : 40);
@@ -18049,7 +18125,10 @@ void TerminalBrowseChild(const std::wstring& name) {
 void TerminalBrowseUp() {
     auto path = g_terminalSources.directory;
     if (path.empty()) return;
-    if (path.size() <= 3) { TerminalBrowse({}); return; }
+    if (path.size() <= 3) {
+        TerminalBrowse({});
+        return;
+    }
     const auto slash = path.find_last_of(L"\\/");
     if (slash == path.npos) TerminalBrowse({});
     else TerminalBrowse(path.substr(0, slash == 2 ? 3 : slash));
@@ -18062,7 +18141,10 @@ void TerminalSelectGroup(int group) {
 }
 void OpenTerminalSources() {
     if (!IsTerminalPicker() || !g_searchEdit || !g_carouselView || !IsWindowVisible(g_pickerWindow) || g_projectionClosing) return;
-    if (g_terminalSourcesActive) { SetFocus(g_searchEdit); return; }
+    if (g_terminalSourcesActive) {
+        SetFocus(g_searchEdit);
+        return;
+    }
     auto& st = g_terminalSources;
     st = {};
     if (!g_folder.empty()) st.rows[0].push_back(g_folder);
@@ -18101,19 +18183,25 @@ void TerminalSourceAdd(std::wstring value) {
     auto& st = g_terminalSources;
     if (value.empty() && st.group != 2) value = st.directory;
     value = TerminalTrim(std::move(value));
-    if (value.empty()) { st.status = L"Enter a path or filename rule."; return; }
+    if (value.empty()) {
+        st.status = L"Enter a path or filename rule.";
+        return;
+    }
     if (st.group != 2) {
         value = NormalizeWallpaperSource(std::move(value));
         const DWORD attrs = GetFileAttributesW(value.c_str());
         if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
-            st.status = L"Select an existing directory."; return;
+            st.status = L"Select an existing directory.";
+            return;
         }
     } else if (value.find_first_of(L"\\/") != value.npos) {
-        st.status = L"Use a filename or %substring%, not a path."; return;
+        st.status = L"Use a filename or %substring%, not a path.";
+        return;
     }
     auto& rows = st.rows[st.group];
     for (const auto& row : rows) if (_wcsicmp(row.c_str(), value.c_str()) == 0) {
-        st.status = L"Already in this list."; return;
+        st.status = L"Already in this list.";
+        return;
     }
     rows.push_back(std::move(value));
     st.selected = rows.size() - 1;
@@ -18123,7 +18211,10 @@ void TerminalSourceAdd(std::wstring value) {
 void TerminalSourceRemove(size_t index) {
     auto& st = g_terminalSources;
     auto& rows = st.rows[st.group];
-    if (index >= rows.size()) { st.status = L"No entry selected."; return; }
+    if (index >= rows.size()) {
+        st.status = L"No entry selected.";
+        return;
+    }
     rows.erase(rows.begin() + static_cast<ptrdiff_t>(index));
     st.selected = rows.empty() ? 0 : std::min(index, rows.size() - 1);
     st.sourceOffset = std::min(st.sourceOffset, st.selected);
@@ -18131,7 +18222,10 @@ void TerminalSourceRemove(size_t index) {
 }
 void TerminalSourcesSave() {
     auto& st = g_terminalSources;
-    if (st.rows == st.initial) { CloseTerminalSources(); return; }
+    if (st.rows == st.initial) {
+        CloseTerminalSources();
+        return;
+    }
     auto next = native_settings::Snapshot();
     for (int i = 0; i < 3; ++i) {
         if (st.rows[i] == st.initial[i]) continue;
@@ -18171,7 +18265,9 @@ void TerminalSourcesCommand(std::wstring input) {
     input = TerminalTrim(std::move(input));
     const auto space = input.find_first_of(L" \t");
     auto command = input.substr(0, space);
-    std::transform(command.begin(), command.end(), command.begin(), [](wchar_t c) { return std::towlower(c); });
+    std::transform(command.begin(), command.end(), command.begin(), [](wchar_t c) {
+        return std::towlower(c);
+    });
     auto value = space == input.npos ? L"" : TerminalTrim(input.substr(space + 1));
     if (command == L"add") TerminalSourceAdd(value);
     else if (command == L"remove" || command == L"rm") {
@@ -18205,8 +18301,14 @@ bool TerminalSourcesKey(WPARAM key, LPARAM flags) {
         if (!g_pickerLayoutShortcutLocked && !(flags & (1L << 30))) SetTerminalFullscreen(!IsTerminalFullscreen());
         return true;
     }
-    if (key == VK_ESCAPE) { CloseTerminalSources(); return true; }
-    if (key == VK_TAB) { TerminalSelectGroup((st.group + ((GetKeyState(VK_SHIFT) & 0x8000) ? 2 : 1)) % 3); return true; }
+    if (key == VK_ESCAPE) {
+        CloseTerminalSources();
+        return true;
+    }
+    if (key == VK_TAB) {
+        TerminalSelectGroup((st.group + ((GetKeyState(VK_SHIFT) & 0x8000) ? 2 : 1)) % 3);
+        return true;
+    }
     if (key == VK_RETURN) {
         if (flags & (1L << 30)) return true;
         const int length = GetWindowTextLengthW(g_searchEdit);
@@ -18221,11 +18323,16 @@ bool TerminalSourcesKey(WPARAM key, LPARAM flags) {
         const size_t step = 5;
         if (key == VK_PRIOR) st.browserOffset -= std::min(step, st.browserOffset);
         else if (!st.directories.empty()) st.browserOffset = std::min(st.browserOffset + step, st.directories.size() - 1);
-        TerminalSourcesRefresh(); return true;
+        TerminalSourcesRefresh();
+        return true;
     }
     if (GetWindowTextLengthW(g_searchEdit) == 0) {
         auto& rows = st.rows[st.group];
-        if (key == VK_DELETE) { TerminalSourceRemove(st.selected); TerminalSourcesRefresh(); return true; }
+        if (key == VK_DELETE) {
+            TerminalSourceRemove(st.selected);
+            TerminalSourcesRefresh();
+            return true;
+        }
         if (key == VK_UP || key == VK_DOWN) {
             if (key == VK_UP && st.selected) --st.selected;
             if (key == VK_DOWN && st.selected + 1 < rows.size()) ++st.selected;
@@ -18237,7 +18344,8 @@ bool TerminalSourcesKey(WPARAM key, LPARAM flags) {
             const auto slots = static_cast<size_t>(std::max(1L,
                 (layout.terminalMetadata.bottom - layout.terminalList.top - 5 * layout.pitch - 28) / layout.pitch));
             if (st.selected >= st.sourceOffset + slots) st.sourceOffset = st.selected - slots + 1;
-            TerminalSourcesRefresh(); return true;
+            TerminalSourcesRefresh();
+            return true;
         }
     }
     return false;
@@ -18290,7 +18398,10 @@ ProjectionStripMotion g_projectionStripMotion;
 
 // Use signed positions across the seam; never render duplicate images in a
 // short collection, and leave search results bounded.
-struct FilmFanSlot { long long slot; size_t index; };
+struct FilmFanSlot {
+    long long slot;
+    size_t index;
+};
 std::vector<FilmFanSlot> FilmFanSlots(size_t selected,size_t count,bool wrap) {
     std::vector<FilmFanSlot> slots;
     if(!count||selected>=count)return slots;
@@ -18452,7 +18563,9 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
         if (message == WM_SETCURSOR) SetCursor(LoadCursorW(nullptr, IDC_ARROW));
         return true;
     }
-    auto hit = [&](const RECT& rect) { return PtInRect(&rect, cursor) != FALSE; };
+    auto hit = [&](const RECT& rect) {
+        return PtInRect(&rect, cursor) != FALSE;
+    };
     if (g_terminalSourcesActive && !hit(layout.terminalGrip) && dragCapture != hwnd) {
         const auto panel = GetTerminalSourcesLayout(layout);
         auto& st = g_terminalSources;
@@ -18483,7 +18596,10 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
                 for (size_t i = 0; i < panel.Slots(panel.sources) && st.sourceOffset + i < rows.size(); ++i)
                     if (hit(panel.Row(panel.sources, i))) st.selected = st.sourceOffset + i;
                 for (size_t i = 0; i < panel.Slots(panel.browser) && st.browserOffset + i < st.directories.size(); ++i)
-                    if (hit(panel.Row(panel.browser, i))) { TerminalBrowseChild(st.directories[st.browserOffset+i]); break; }
+                    if (hit(panel.Row(panel.browser, i))) {
+                        TerminalBrowseChild(st.directories[st.browserOffset+i]);
+                        break;
+                    }
             }
             if (g_terminalSourcesActive) SetFocus(g_searchEdit);
             TerminalSourcesRefresh();
@@ -18499,7 +18615,10 @@ bool HandleProjectionPointer(HWND hwnd, UINT message, LPARAM lParam) {
                              &layout.previous, &layout.next, &layout.apply, &previewAction, &layout.terminalMode, &layout.terminalKeys}) {
         if (rect == &previewAction && g_searchExpanded &&
             hit(ProjectionSearchBounds(client.right))) continue;
-        if (hit(*rect)) { action = rect; break; }
+        if (hit(*rect)) {
+            action = rect;
+            break;
+        }
     }
     if ((action == &layout.apply && layout.selected == SIZE_MAX) ||
         ((action == &layout.previous || action == &layout.next) && layout.count < 2)) action = nullptr;
@@ -18911,7 +19030,8 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             label(L"[..] Parent    " + st.directory, panel.up, false, false, cyan);
             label(L"[/] Drives   |   PgUp/PgDn scroll", panel.drives, false, false, cyan);
             label(st.status, panel.status, false, false, accent);
-            RECT help = panel.help; help.right = panel.back.left - 4;
+            RECT help = panel.help;
+            help.right = panel.back.left - 4;
             label(L"Tab category | Enter command | Del remove | Esc back", help, false, false, detail);
             label(L"[ Cancel ]", panel.back, true, false, detail);
             label(st.rows != st.initial ? L"[ Save * ]" : L"[ Save ]", panel.save, true, false, accent);
@@ -19403,7 +19523,9 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
             EnsurePickerInfoFormats(dpi ? dpi : 96)) {
             const double ratio = static_cast<double>(metadata->width) / metadata->height;
             PCWSTR label = nullptr;
-            const auto matchesAspect = [&](double aspect) { return std::abs(ratio / aspect - 1.0) < 0.035; };
+            const auto matchesAspect = [&](double aspect) {
+                return std::abs(ratio / aspect - 1.0) < 0.035;
+            };
             if (matchesAspect(9.0/16.0)) label = L"9:16";
             else if (matchesAspect(4.0/3.0)) label = L"4:3";
             else if (matchesAspect(16.0/10.0)) label = L"16:10";
@@ -19428,7 +19550,10 @@ bool DrawMosaicView(const DRAWITEMSTRUCT* item) {
         if (cardFade) target->PopLayer();
     }
     if (fade) target->PopLayer();
-    if (FAILED(target->EndDraw())) { ResetPickerD2DResources(); return false; }
+    if (FAILED(target->EndDraw())) {
+        ResetPickerD2DResources();
+        return false;
+    }
     RECT screen{};
     if (!GetWindowRect(g_carouselView, &screen)) return false;
     return PublishPickerCanvasSurface({screen.left, screen.top}, {width, height}) != FALSE;
@@ -20732,8 +20857,14 @@ LRESULT CALLBACK MigrationNoticeProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
         DestroyWindow(hwnd);
         return 0;
     }
-    if (msg == WM_CLOSE) { DestroyWindow(hwnd); return 0; }
-    if (msg == WM_DESTROY) { g_migrationNoticeWindow = nullptr; return 0; }
+    if (msg == WM_CLOSE) {
+        DestroyWindow(hwnd);
+        return 0;
+    }
+    if (msg == WM_DESTROY) {
+        g_migrationNoticeWindow = nullptr;
+        return 0;
+    }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 void ShowMigrationNotice(HWND owner) {
@@ -20746,11 +20877,14 @@ void ShowMigrationNotice(HWND owner) {
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     wc.lpszClassName = cls;
     RegisterClassW(&wc);
-    POINT point{}; GetCursorPos(&point);
+    POINT point{};
+    GetCursorPos(&point);
     MONITORINFO monitor{sizeof(monitor)};
     GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &monitor);
     const UINT dpi = GetDpiForWindow(owner);
-    const auto px = [dpi](int v) { return MulDiv(v, dpi ? dpi : 96, 96); };
+    const auto px = [dpi](int v) {
+        return MulDiv(v, dpi ? dpi : 96, 96);
+    };
     RECT bounds{0,0,px(440),px(190)};
     const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     AdjustWindowRectEx(&bounds, style, FALSE, WS_EX_TOOLWINDOW);
@@ -20759,7 +20893,10 @@ void ShowMigrationNotice(HWND owner) {
         style, monitor.rcWork.left + (monitor.rcWork.right-monitor.rcWork.left-w)/2,
         monitor.rcWork.top + (monitor.rcWork.bottom-monitor.rcWork.top-h)/2,
         w,h,owner,nullptr,wc.hInstance,nullptr);
-    if (!hwnd) { native_settings::Open(owner); return; }
+    if (!hwnd) {
+        native_settings::Open(owner);
+        return;
+    }
     g_migrationNoticeWindow = hwnd;
     const auto child = [&](PCWSTR type, PCWSTR label, DWORD flags, int x, int y, int width, int height, UINT id) {
         HWND item = CreateWindowExW(0,type,label,WS_CHILD|WS_VISIBLE|flags,px(x),px(y),px(width),px(height),
@@ -21589,7 +21726,10 @@ MenuFlyoutSubItem CreatePickerViewSubmenu(HWND hwnd) {
         submenu.Items().Append(separator);
         rows->push_back({0, view, winrt::make_weak(separator.as<MenuFlyoutItemBase>())});
     };
-    for (auto category : kPickerCategories) { const auto& view = PickerViewInfo(category); add(view.label, view.command, 0, true); }
+    for (auto category : kPickerCategories) {
+        const auto& view = PickerViewInfo(category);
+        add(view.label, view.command, 0, true);
+    }
     divider(0);
     for (const auto& layout : kPickerLayouts)
         add(layout.label, layout.command, PickerViewInfo(PickerCategory(layout.view)).command, true);
@@ -23278,7 +23418,9 @@ COLORREF ParseDesktopFrameColor(std::wstring text) {
         if (end == component.c_str() || *end || !std::isfinite(values[i])) return fallback;
         if (comma != std::wstring::npos) start = comma + 1;
     }
-    const auto byte = [](double value) { return static_cast<BYTE>(std::lround(value)); };
+    const auto byte = [](double value) {
+        return static_cast<BYTE>(std::lround(value));
+    };
     if (!hsl) {
         for (double value : values) {
             if (value < 0 || value > 255) return fallback;
@@ -24506,10 +24648,16 @@ static void LogException(PCWSTR context) {
         Wh_Log(L"[SettingsXAML] %ls failed: unknown exception", context);
     }
 }
-struct Option { PCWSTR value; PCWSTR label; };
+struct Option {
+    PCWSTR value;
+    PCWSTR label;
+};
 std::vector<Option> PickerViewOptions() {
     std::vector<Option> options;
-    for (auto category : kPickerCategories) { const auto& view = PickerViewInfo(category); options.push_back({view.key, view.label}); }
+    for (auto category : kPickerCategories) {
+        const auto& view = PickerViewInfo(category);
+        options.push_back({view.key, view.label});
+    }
     return options;
 }
 std::vector<Option> PickerLayoutOptions(PickerView view) {
@@ -24518,9 +24666,20 @@ std::vector<Option> PickerLayoutOptions(PickerView view) {
         if (layout.view == view || (view == PickerView::Fullscreen && PickerCategory(layout.view) == view)) options.push_back({layout.key, layout.label});
     return options;
 }
-struct Field { PCWSTR key, label, initial; int type; PCWSTR help; std::vector<Option> options; };
-struct Page { PCWSTR label; std::vector<Field> fields; };
-struct Section { PCWSTR label; std::vector<Page> pages; };
+struct Field {
+    PCWSTR key, label, initial;
+    int type;
+    PCWSTR help;
+    std::vector<Option> options;
+};
+struct Page {
+    PCWSTR label;
+    std::vector<Field> fields;
+};
+struct Section {
+    PCWSTR label;
+    std::vector<Page> pages;
+};
 static const std::vector<Section> storageSections = {
     {L"General", {
         {L"Default picker and layout", {
@@ -24663,7 +24822,9 @@ static const std::vector<Section> storageSections = {
 static const auto sections = [] {
     auto visible = storageSections;
     for (auto& section : visible) for (auto& page : section.pages)
-        std::erase_if(page.fields, [](const Field& field) { return std::wstring_view(field.key) == L"Mosaic.Layout"; });
+        std::erase_if(page.fields, [](const Field& field) {
+            return std::wstring_view(field.key) == L"Mosaic.Layout";
+        });
     return visible;
 }();
 // General.Interface was part of every complete legacy configuration and
@@ -24726,7 +24887,9 @@ static bool MigrateLegacySettings() {
     const auto marker = UserStorageName(L"settingsMigration040");
     if (marker.empty() || !ReadStringSetting(marker.c_str()).empty() || HasFullWindhawkSnapshot())
         return false;
-    const auto raw = [](PCWSTR key) { return ReadWindhawkStringSetting(key); };
+    const auto raw = [](PCWSTR key) {
+        return ReadWindhawkStringSetting(key);
+    };
     const auto legacyValue = [&](PCWSTR publicKey, PCWSTR intermediateKey) {
         auto value = raw(publicKey);
         if (value.empty() && intermediateKey) value = raw(intermediateKey);
@@ -24961,7 +25124,12 @@ static std::wstring Quote(const std::wstring& s)
     std::wstring out=L"\"";
     for(wchar_t ch:s) {
         if(ch==L'"'||ch==L'\\')out+=L'\\';
-        if(ch<32){constexpr wchar_t hex[]=L"0123456789abcdef";out+=L"\\u00";out+=hex[ch>>4];out+=hex[ch&15];}
+        if(ch<32){
+            constexpr wchar_t hex[]=L"0123456789abcdef";
+            out+=L"\\u00";
+            out+=hex[ch>>4];
+            out+=hex[ch&15];
+        }
         else out+=ch;
     }
     return out+L'"';
@@ -24971,10 +25139,16 @@ static bool CopyText(const std::wstring& json)
     HGLOBAL buf=GlobalAlloc(GMEM_MOVEABLE,(json.size()+1)*sizeof(wchar_t));
     if(!buf)return false;
     auto data=GlobalLock(buf);
-    if(!data){GlobalFree(buf);return false;}
+    if(!data){
+        GlobalFree(buf);
+        return false;
+    }
     memcpy(data,json.c_str(),(json.size()+1)*sizeof(wchar_t));
     GlobalUnlock(buf);
-    if(!OpenClipboard(settingsWindow.load())){GlobalFree(buf);return false;}
+    if(!OpenClipboard(settingsWindow.load())){
+        GlobalFree(buf);
+        return false;
+    }
     bool ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,buf);
     CloseClipboard();
     if(!ok)GlobalFree(buf);
@@ -25071,16 +25245,23 @@ static wma::TransitionCollection EntranceTransitions(double fromY) {
 // Windows.UI.Xaml controls, but no host-provided default control template.
 static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
     const auto replace=[&](std::wstring_view key,PCWSTR value){
-        size_t at=0;while((at=xaml.find(key,at))!=xaml.npos){xaml.replace(at,key.size(),value);at+=wcslen(value);}
+        size_t at=0;
+        while((at=xaml.find(key,at))!=xaml.npos){
+            xaml.replace(at,key.size(),value);
+            at+=wcslen(value);
+        }
     };
     HIGHCONTRASTW high{sizeof(high)};
     const bool hc=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(high),&high,0)&&(high.dwFlags&HCF_HIGHCONTRASTON);
     const auto systemHex=[](int index){
-        const COLORREF c=GetSysColor(index);wchar_t value[10]{};
-        swprintf_s(value,L"#%02X%02X%02X",GetRValue(c),GetGValue(c),GetBValue(c));return std::wstring(value);
+        const COLORREF c=GetSysColor(index);
+        wchar_t value[10]{};
+        swprintf_s(value,L"#%02X%02X%02X",GetRValue(c),GetGValue(c),GetBValue(c));
+        return std::wstring(value);
     };
     const auto color=[&](std::wstring_view token,PCWSTR light,PCWSTR dark,int system){
-        const auto val=hc?systemHex(system):std::wstring(s_light?light:dark);replace(token,val.c_str());
+        const auto val=hc?systemHex(system):std::wstring(s_light?light:dark);
+        replace(token,val.c_str());
     };
     color(L"@FIELD@",L"#FFFFFF",L"#363636",COLOR_WINDOW);
     color(L"@HOVER@",L"#F5F5F5",L"#414141",COLOR_BTNFACE);
@@ -25095,8 +25276,14 @@ static wuxc::ControlTemplate EmberveilTemplate(std::wstring xaml) {
     color(L"@OFF@",L"#FFFFFF",L"#282828",COLOR_WINDOW);
     replace(L"@DURATION@",MotionOn()?L"0:0:0.12":L"0:0:0");
     try {return wux::Markup::XamlReader::Load(xaml).as<wuxc::ControlTemplate>();}
-    catch(const winrt::hresult_error& e){Wh_Log(L"[EmberveilSettingsUI] Control template unavailable: %ls",e.message().c_str());return nullptr;}
-    catch(...){Wh_Log(L"[EmberveilSettingsUI] Control template unavailable.");return nullptr;}
+    catch(const winrt::hresult_error& e){
+        Wh_Log(L"[EmberveilSettingsUI] Control template unavailable: %ls",e.message().c_str());
+        return nullptr;
+    }
+    catch(...){
+        Wh_Log(L"[EmberveilSettingsUI] Control template unavailable.");
+        return nullptr;
+    }
 }
 static void StyleSettingsInput(const wuxc::TextBox& box) {
     box.MinHeight(32);
@@ -25137,7 +25324,10 @@ static void StyleSettingsDescription(const wuxc::TextBlock& text) {
     text.Opacity(0.75);
 }
 static bool StyleSettingsToggle(const wuxc::Primitives::ToggleButton& toggle,bool compact=false) {
-    toggle.Width(40);toggle.Height(20);toggle.MinWidth(0);toggle.MinHeight(0);
+    toggle.Width(40);
+    toggle.Height(20);
+    toggle.MinWidth(0);
+    toggle.MinHeight(0);
     toggle.Margin(compact?wux::Thickness{0,0,0,0}:wux::Thickness{0,0,12,0});
     toggle.Padding({0,0,0,0});
     toggle.HorizontalAlignment(wux::HorizontalAlignment::Right);
@@ -25189,13 +25379,17 @@ static bool StyleSettingsToggle(const wuxc::Primitives::ToggleButton& toggle,boo
         });
         return true;
     }
-    toggle.Width(60);toggle.Height(32);
+    toggle.Width(60);
+    toggle.Height(32);
     return false;
 }
 static void StyleSettingsSlider(const wuxc::Slider& slider,double minimum,double maximum,
                                 double step=1,double large=10) {
-    slider.Maximum(maximum);slider.Minimum(minimum);
-    slider.StepFrequency(step);slider.SmallChange(step);slider.LargeChange(large);
+    slider.Maximum(maximum);
+    slider.Minimum(minimum);
+    slider.StepFrequency(step);
+    slider.SmallChange(step);
+    slider.LargeChange(large);
     slider.IsThumbToolTipEnabled(false);
     slider.HorizontalAlignment(wux::HorizontalAlignment::Stretch);
     slider.VerticalAlignment(wux::VerticalAlignment::Center);
@@ -25454,7 +25648,9 @@ static wuxc::Button MakeDropdown(std::vector<std::wstring> labels, int sel, std:
                 list.Children().GetAt(st->sel).as<wuxc::Button>().Focus(wux::FocusState::Programmatic);
         } catch (...) { LogException(L"Focusing settings dropdown"); }
     });
-    fly.Closed([turn](auto const&, auto const&) { turn.Angle(0.0); });
+    fly.Closed([turn](auto const&, auto const&) {
+        turn.Angle(0.0);
+    });
     btn.Click([fly, weakBtn](auto const&, auto const&) {
         if (auto b = weakBtn.get()) fly.ShowAt(b);
     });
@@ -26231,7 +26427,9 @@ struct SettingsView {
         if (!groupTimer) {
             groupTimer = wux::DispatcherTimer();
             groupTimer.Interval(std::chrono::milliseconds(16));
-            groupTimer.Tick([this](auto const&, auto const&) { TickGroupMotion(); });
+            groupTimer.Tick([this](auto const&, auto const&) {
+                TickGroupMotion();
+            });
         }
         groupTimer.Start();
     }
@@ -26328,7 +26526,9 @@ struct SettingsView {
 #if EMBERVEIL_SETTINGS_MAWAQIT
     void UpdateEnabled()
     {
-        const auto on=[](PCWSTR key){return draft.at(key)==L"1";};
+        const auto on=[](PCWSTR key){
+            return draft.at(key)==L"1";
+        };
         size_t rowIndex=0;
         for(auto& [field,control]:controls){
             std::wstring_view key=field->key;
@@ -26422,7 +26622,10 @@ struct SettingsView {
         for(uint32_t i=0;i<nav.Children().Size();++i)
             nav.Children().GetAt(i).as<wuxc::Button>().Background(
                 static_cast<int>(i)==index?(s_light?Brush(18,0,0,0):Brush(22,255,255,255)):Brush(0,0,0,0));
-        if(markerAnimation){markerAnimation.Stop();markerAnimation=nullptr;}
+        if(markerAnimation){
+            markerAnimation.Stop();
+            markerAnimation=nullptr;
+        }
         const double from=old*40.0+12.0, to=index*40.0+12.0;
         marker.TranslateY(to);
         marker.ScaleY(1);
@@ -26433,7 +26636,10 @@ struct SettingsView {
             markerAnimation.Begin();
         }
         if(pageFade)return;
-        if (old < 0 || !MotionOn()) { ShowPage(index, true); return; }
+        if (old < 0 || !MotionOn()) {
+            ShowPage(index, true);
+            return;
+        }
         StopPageEntrance();
         pageFade=wma::Storyboard();
         AddMotion(pageFade,page,L"Opacity",1,1,0,0,90);
@@ -26450,8 +26656,14 @@ struct SettingsView {
     {
         StopGroupMotion();
         StopPageEntrance();
-        if(pageFade){pageFade.Stop();pageFade=nullptr;}
-        if(markerAnimation){markerAnimation.Stop();markerAnimation=nullptr;}
+        if(pageFade){
+            pageFade.Stop();
+            pageFade=nullptr;
+        }
+        if(markerAnimation){
+            markerAnimation.Stop();
+            markerAnimation=nullptr;
+        }
     }
     wuxc::TextBlock status, draftStatus;
     wuxc::Button saveButton, discardButton;
@@ -26475,7 +26687,10 @@ struct SettingsView {
         draft.swap(saved);
         PublishLive({});
         confirmReset=false;
-        if(pageFade){pageFade.Stop();pageFade=nullptr;}
+        if(pageFade){
+            pageFade.Stop();
+            pageFade=nullptr;
+        }
         ShowPage(selected);
         status.Text(localization::Text(L"Draft discarded."));
     }
@@ -26485,7 +26700,10 @@ struct SettingsView {
         auto saved=initial;
         draft.swap(saved);
         explicitPickerReapply = false;
-        if(pageFade){pageFade.Stop();pageFade=nullptr;}
+        if(pageFade){
+            pageFade.Stop();
+            pageFade=nullptr;
+        }
         ShowPage(selected);
         status.Text(L"Draft discarded.");
     }
@@ -26541,12 +26759,16 @@ struct SettingsView {
             auto button = weakRecord.get();
             if (!button) return;
             if (key == VK_ESCAPE) {
-                *active = false; StopShortcutRecording(); display(button); return;
+                *active = false;
+                StopShortcutRecording();
+                display(button);
+                return;
             }
             const auto token = RecordedKeyName(key);
             if (token.empty()) return;
             if (!mods && (key < VK_F1 || key > VK_F24)) {
-                warn(L"Use a modifier with a key, or press a function key."); return;
+                warn(L"Use a modifier with a key, or press a function key.");
+                return;
             }
             std::wstring chord;
             if (mods & MOD_CONTROL) chord += L"Ctrl+";
@@ -26563,10 +26785,12 @@ struct SettingsView {
                     if (ParseHotkeyChord(draft.at(other.key), &current) &&
                         current.key == parsed.key && current.modifiers == parsed.modifiers) {
                         const auto message = std::wstring(L"Already assigned to ") + other.label + L".";
-                        warn(message.c_str()); return;
+                        warn(message.c_str());
+                        return;
                     }
                 }
-            *active = false; StopShortcutRecording();
+            *active = false;
+            StopShortcutRecording();
             Changed(*binding, std::move(chord));
             display(button);
             // Probe only a changed global chord, never unregister an existing binding.
@@ -26603,7 +26827,8 @@ struct SettingsView {
         });
         record.LostFocus([active, weakRecord, display](auto const&, auto const&) {
             if (!*active) return;
-            *active = false; StopShortcutRecording();
+            *active = false;
+            StopShortcutRecording();
             if (auto button = weakRecord.get()) display(button);
         });
         record.PreviewKeyDown([active, capture](const winrt::Windows::Foundation::IInspectable&,
@@ -26614,7 +26839,8 @@ struct SettingsView {
                 capture(static_cast<UINT>(args.OriginalKey()), RecorderModifiers());
         });
         clear.Click([this, binding, active, weakRecord, display](auto const&, auto const&) {
-            *active = false; StopShortcutRecording();
+            *active = false;
+            StopShortcutRecording();
             Changed(*binding, L"");
             if (auto button = weakRecord.get()) display(button);
         });
@@ -26780,7 +27006,9 @@ struct SettingsView {
             status.Text(L"");
             write(next);
         };
-        add.Click([addEntry](auto const&, auto const&) { addEntry(); });
+        add.Click([addEntry](auto const&, auto const&) {
+            addEntry();
+        });
         input.KeyDown([addEntry](auto const&, const wux::Input::KeyRoutedEventArgs& args) {
             if (static_cast<UINT>(args.Key()) == VK_RETURN) {
                 args.Handled(true);
@@ -26859,7 +27087,8 @@ struct SettingsView {
         row.Children().Append(label);
         slider.ValueChanged([label,format=std::move(format),changed=std::move(changed)](auto const&,auto const& args){
             const int next=static_cast<int>(std::lround(args.NewValue()));
-            label.Text(format(next));changed(next);
+            label.Text(format(next));
+            changed(next);
         });
         return row;
     }
@@ -26935,7 +27164,9 @@ struct SettingsView {
             adornment=MakeRangeEditor(f,slider,range->minimum,range->maximum,wcstol(value.c_str(),nullptr,10),
                 duration?100:1,duration?500:10,duration?92:54,
                 [duration,unit=range->unit](int n){return duration&&n==0?std::wstring(L"Effect default"):std::to_wstring(n)+unit;},
-                [this,field](int n){Changed(*field,std::to_wstring(n));});
+                [this,field](int n){
+                    Changed(*field,std::to_wstring(n));
+                });
             control=slider;
         } else
 #endif
@@ -27063,7 +27294,9 @@ struct SettingsView {
             auto sliderRow=MakeRangeEditor(f,slider,minimum,maximum,
                 follows?100:wcstol(value.c_str(),nullptr,10),1,10,54,
                 [unit](int n){return std::to_wstring(n)+unit;},
-                [this,field,canFollow](int n){if(!canFollow||draft.at(field->key)!=L"-1")Changed(*field,std::to_wstring(n));});
+                [this,field,canFollow](int n){
+                    if(!canFollow||draft.at(field->key)!=L"-1")Changed(*field,std::to_wstring(n));
+                });
 
             wuxc::ContentControl container;
             container.IsTabStop(false);
@@ -27139,7 +27372,9 @@ struct SettingsView {
                 const auto inherited=InheritedColor(f.key);
                 box.PlaceholderText(inherited+L" · "+localization::Text(L"From theme"));
                 wuxc::Border swatch;
-                swatch.Width(18);swatch.Height(18);swatch.CornerRadius({4,4,4,4});
+                swatch.Width(18);
+                swatch.Height(18);
+                swatch.CornerRadius({4,4,4,4});
                 swatch.VerticalAlignment(wux::VerticalAlignment::Center);
                 swatch.BorderThickness({1,1,1,1});
                 swatch.BorderBrush(Brush(95,128,128,128));
@@ -27171,7 +27406,9 @@ struct SettingsView {
                 wuxc::Grid colorRow;
                 colorRow.ColumnSpacing(8);
                 for(auto unit:{wux::GridUnitType::Auto,wux::GridUnitType::Star,wux::GridUnitType::Auto}){
-                    wuxc::ColumnDefinition col;col.Width({1,unit});colorRow.ColumnDefinitions().Append(col);
+                    wuxc::ColumnDefinition col;
+                    col.Width({1,unit});
+                    colorRow.ColumnDefinitions().Append(col);
                 }
                 colorRow.Children().Append(swatch);
                 wuxc::Grid::SetColumn(box,1);
@@ -27389,7 +27626,8 @@ struct SettingsView {
         auto card=MakeCard();
         page.Children().Append(GroupHeading(title,card));
         wuxc::StackPanel rows;
-        card.Child(rows);page.Children().Append(card);
+        card.Child(rows);
+        page.Children().Append(card);
         return rows;
     }
 
@@ -27450,10 +27688,27 @@ struct SettingsView {
         page.Children().Append(Text(groups[index],28,true));
 #if EMBERVEIL_SETTINGS_MAWAQIT
         switch(index){
-        case 0: AddCard(pages[0],L"Mosque, theme and displays"); AddCard(pages[1],L"Clock format");break;
-        case 1: AddCard(pages[2],L"Layout");AddCard(pages[3],L"Content");AddCard(pages[4],L"Typography");AddCard(pages[5],L"Appearance");break;
-        case 2: AddCard(pages[6],L"Behavior");AddCard(pages[7],L"Layout & typography");AddCard(pages[8],L"Content");AddCard(pages[9],L"Appearance");break;
-        case 3: AddCard(pages[10],L"Taskbar pill colors");AddCard(pages[11],L"Popup colors");AddCard(pages[12],L"Popup highlight & footer");break;
+        case 0:
+            AddCard(pages[0],L"Mosque, theme and displays");
+            AddCard(pages[1],L"Clock format");
+            break;
+        case 1:
+            AddCard(pages[2],L"Layout");
+            AddCard(pages[3],L"Content");
+            AddCard(pages[4],L"Typography");
+            AddCard(pages[5],L"Appearance");
+            break;
+        case 2:
+            AddCard(pages[6],L"Behavior");
+            AddCard(pages[7],L"Layout & typography");
+            AddCard(pages[8],L"Content");
+            AddCard(pages[9],L"Appearance");
+            break;
+        case 3:
+            AddCard(pages[10],L"Taskbar pill colors");
+            AddCard(pages[11],L"Popup colors");
+            AddCard(pages[12],L"Popup highlight & footer");
+            break;
         case 4: {
             auto dataRows=AddCard(pages[13],L"Data & timing");
             wuxc::Button refresh, copy, reset;
@@ -27468,9 +27723,16 @@ struct SettingsView {
                 catch(...){status.Text(localization::Text(L"Could not copy settings."));}
             });
             reset.Click([this](auto const&,auto const&){
-                if(!confirmReset){confirmReset=true;status.Text(localization::Text(L"Click again to clear local overrides and discard this draft."));return;}
+                if(!confirmReset){
+                    confirmReset=true;
+                    status.Text(localization::Text(L"Click again to clear local overrides and discard this draft."));
+                    return;
+                }
                 try {
-                    if(!Save({})){status.Text(localization::Text(L"Could not clear local overrides."));return;}
+                    if(!Save({})){
+                        status.Text(localization::Text(L"Could not clear local overrides."));
+                        return;
+                    }
                     PublishLive({});
                     ReadDraft();
                     RefreshSettingsLanguage();
@@ -27478,7 +27740,9 @@ struct SettingsView {
                 }catch(...){status.Text(localization::Text(L"Could not reset settings."));}
             });
             AddActionRow(dataRows,L"Fetch the latest schedule now using your active mosque.",refresh);
-            auto actionGroup=[&](PCWSTR name){return AddActionGroup(name);};
+            auto actionGroup=[&](PCWSTR name){
+                return AddActionGroup(name);
+            };
             auto localActions=actionGroup(L"Local settings");
             auto precedence=Text(L"Local settings take precedence until you change the same setting in Windhawk.",12);
             precedence.Margin({0,0,0,8});
@@ -27659,9 +27923,15 @@ struct SettingsView {
                 status.Text(localization::Text(L"Keep at least one display enabled so you can reopen Settings."));
                 return;
             }
-            if(draft==initial){status.Text(localization::Text(L"No unsaved changes."));return;}
+            if(draft==initial){
+                status.Text(localization::Text(L"No unsaved changes."));
+                return;
+            }
             auto saved=draft;
-            if(!Save(Changes())){status.Text(localization::Text(L"Could not save local settings."));return;}
+            if(!Save(Changes())){
+                status.Text(localization::Text(L"Could not save local settings."));
+                return;
+            }
             const bool languageChanged=initial.at(L"General.DisplayLanguage")!=saved.at(L"General.DisplayLanguage");
             ReadDraft();
             PublishLive({});
@@ -27719,7 +27989,9 @@ struct SettingsView {
             item.HorizontalContentAlignment(wux::HorizontalAlignment::Left);
             item.CornerRadius({5,5,5,5});
             item.BorderThickness({0,0,0,0});
-            item.Click([this,i](auto const&,auto const&){SelectPage(static_cast<int>(i));});
+            item.Click([this,i](auto const&,auto const&){
+                SelectPage(static_cast<int>(i));
+            });
             nav.Children().Append(item);
         }
         wuxc::Border pill;
@@ -27766,11 +28038,17 @@ struct SettingsView {
         StyleSettingsFooterButton(discardButton,false);
         discardButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Discard changes")}));
         discardButton.Click([this](auto const&,auto const&){
-            try {DiscardDraft();}catch(...){status.Text(EmberveilTranslateLabel(L"Could not discard draft."));}
+            try {
+                DiscardDraft();
+            }catch(...){
+                status.Text(EmberveilTranslateLabel(L"Could not discard draft."));
+            }
         });
         StyleSettingsFooterButton(saveButton,true);
         saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(UsesPortableSettingsStorage() ? L"Save locally" : L"Save")}));
-        saveButton.Click([this](auto const&,auto const&){SaveDraft();});
+        saveButton.Click([this](auto const&,auto const&){
+            SaveDraft();
+        });
         actions.Children().Append(discardButton);
         actions.Children().Append(saveButton);
         wuxc::Grid::SetColumn(actions,1);
@@ -27820,7 +28098,11 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
 {
     switch(m){
     case WM_SIZE:
-        try {ResizeSettingsIsland(h);}catch(...){LogException(L"Resizing settings island");}
+        try {
+            ResizeSettingsIsland(h);
+        }catch(...){
+            LogException(L"Resizing settings island");
+        }
         return 0;
     case WM_GETMINMAXINFO:{
         const auto dpi=GetDpiForWindow(h);
@@ -27845,7 +28127,10 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
         try {
             if (recordingShortcut.load() && callback)
                 callback(static_cast<UINT>(w), static_cast<UINT>(l));
-        } catch (...) { StopShortcutRecording(); LogException(L"Recording shortcut"); }
+        } catch (...) {
+            StopShortcutRecording();
+            LogException(L"Recording shortcut");
+        }
         return 0;
     }
     case WM_HOTKEY:
@@ -27903,7 +28188,10 @@ struct NativeSettingsSkin {
         return D2D1::ColorF(GetRValue(c)/255.f,GetGValue(c)/255.f,GetBValue(c)/255.f,1.f);
     }
     static COLORREF ContrastingInk(COLORREF color) {
-        const auto linear=[](double value){value/=255.;return value<=.04045?value/12.92:std::pow((value+.055)/1.055,2.4);};
+        const auto linear=[](double value){
+            value/=255.;
+            return value<=.04045?value/12.92:std::pow((value+.055)/1.055,2.4);
+        };
         const double y=.2126*linear(GetRValue(color))+.7152*linear(GetGValue(color))+.0722*linear(GetBValue(color));
         return y>.179?RGB(0,0,0):RGB(255,255,255);
     }
@@ -27919,13 +28207,16 @@ struct NativeSettingsSkin {
         ink=light?RGB(27,27,27):RGB(245,245,245);
         muted=light?RGB(94,94,94):RGB(181,181,181);
         edge=light?RGB(209,209,209):RGB(75,75,75);
-        accent=preferredAccent;accentInk=ContrastingInk(accent);
+        accent=preferredAccent;
+        accentInk=ContrastingInk(accent);
         HIGHCONTRASTW hc{sizeof(hc)};
         highContrast=SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof(hc),&hc,0)&&(hc.dwFlags&HCF_HIGHCONTRASTON);
         if(highContrast){
             background=surface=field=GetSysColor(COLOR_WINDOW);
-            ink=edge=GetSysColor(COLOR_WINDOWTEXT);muted=GetSysColor(COLOR_GRAYTEXT);
-            accent=hover=GetSysColor(COLOR_HIGHLIGHT);accentInk=GetSysColor(COLOR_HIGHLIGHTTEXT);
+            ink=edge=GetSysColor(COLOR_WINDOWTEXT);
+            muted=GetSysColor(COLOR_GRAYTEXT);
+            accent=hover=GetSysColor(COLOR_HIGHLIGHT);
+            accentInk=GetSysColor(COLOR_HIGHLIGHTTEXT);
         }
         const BOOL dark=!light&&!highContrast;
         const DWORD corner=2;
@@ -27944,21 +28235,30 @@ struct NativeSettingsSkin {
             auto props=D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_IGNORE),96,96);
             if(FAILED(factory->CreateDCRenderTarget(&props,target.put())))return false;
-            if(FAILED(target->CreateSolidColorBrush(Color(ink),brush.put()))){target=nullptr;return false;}
+            if(FAILED(target->CreateSolidColorBrush(Color(ink),brush.put()))){
+                target=nullptr;
+                return false;
+            }
         }
         if(FAILED(target->BindDC(dc,&bounds)))return false;
-        target->BeginDraw();target->SetTransform(D2D1::Matrix3x2F::Identity());
+        target->BeginDraw();
+        target->SetTransform(D2D1::Matrix3x2F::Identity());
         target->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         return true;
     }
     bool End(){
         const HRESULT result=target->EndDraw();
-        if(FAILED(result)){brush=nullptr;target=nullptr;return false;}
+        if(FAILED(result)){
+            brush=nullptr;
+            target=nullptr;
+            return false;
+        }
         return true;
     }
     void Box(D2D1_RECT_F r,COLORREF c,float radius=0,bool outline=false){
         if(r.right<=r.left||r.bottom<=r.top)return;
-        brush->SetColor(Color(c));auto shape=D2D1::RoundedRect(r,radius,radius);
+        brush->SetColor(Color(c));
+        auto shape=D2D1::RoundedRect(r,radius,radius);
         if(outline)target->DrawRoundedRectangle(shape,brush.get(),1.f);
         else target->FillRoundedRectangle(shape,brush.get());
     }
@@ -27982,20 +28282,29 @@ struct NativeSettingsSkin {
     }
     static std::wstring Label(HWND h){
         std::wstring s(static_cast<size_t>(GetWindowTextLengthW(h))+1,L'\0');
-        s.resize(static_cast<size_t>(GetWindowTextW(h,s.data(),static_cast<int>(s.size()))));return s;
+        s.resize(static_cast<size_t>(GetWindowTextW(h,s.data(),static_cast<int>(s.size()))));
+        return s;
     }
-    static bool IsClass(HWND h,PCWSTR name){wchar_t cls[32]{};GetClassNameW(h,cls,32);return _wcsicmp(cls,name)==0;}
+    static bool IsClass(HWND h,PCWSTR name){
+        wchar_t cls[32]{};
+        GetClassNameW(h,cls,32);
+        return _wcsicmp(cls,name)==0;
+    }
     LRESULT Colors(UINT msg,HDC dc,HWND h){
         const bool edit=IsClass(h,L"EDIT");
         const bool list=msg==WM_CTLCOLORLISTBOX;
         const COLORREF bg=edit?field:list?surface:background;
         SetTextColor(dc,IsWindowEnabled(h)?ink:muted);
-        SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
+        SetBkColor(dc,bg);
+        SetDCBrushColor(dc,bg);
         return reinterpret_cast<LRESULT>(GetStockObject(DC_BRUSH));
     }
     static void GdiFallback(HDC dc,RECT r,std::wstring_view label,COLORREF bg,COLORREF fg){
-        SetDCBrushColor(dc,bg);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-        SetBkMode(dc,TRANSPARENT);SetTextColor(dc,fg);r.left+=8;
+        SetDCBrushColor(dc,bg);
+        FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        SetBkMode(dc,TRANSPARENT);
+        SetTextColor(dc,fg);
+        r.left+=8;
         DrawTextW(dc,label.data(),static_cast<int>(label.size()),&r,DT_SINGLELINE|DT_VCENTER|DT_END_ELLIPSIS|DT_NOPREFIX);
     }
     void Item(const DRAWITEMSTRUCT& item,bool nav,int dpi){
@@ -28013,7 +28322,10 @@ struct NativeSettingsSkin {
         const bool enabled=(item.itemState&(ODS_DISABLED|ODS_GRAYED))==0;
         const COLORREF base=list?background:field, fill=chosen?(highContrast?accent:hover):base;
         const COLORREF fg=!enabled?muted:chosen&&highContrast?accentInk:ink;
-        if(!Begin(item.hDC,item.rcItem)){GdiFallback(item.hDC,item.rcItem,label,fill,fg);return;}
+        if(!Begin(item.hDC,item.rcItem)){
+            GdiFallback(item.hDC,item.rcItem,label,fill,fg);
+            return;
+        }
         const float w=item.rcItem.right-item.rcItem.left,h=item.rcItem.bottom-item.rcItem.top;
         const float scale=dpi/96.f;
         target->Clear(Color(base));
@@ -28025,7 +28337,8 @@ struct NativeSettingsSkin {
     }
     bool Combo(HWND h,HDC dc,RECT r){
         const bool enabled=IsWindowEnabled(h), focused=GetFocus()==h;
-        const int dpi=std::max(96u,GetDpiForWindow(h));const float scale=dpi/96.f;
+        const int dpi=std::max(96u,GetDpiForWindow(h));
+        const float scale=dpi/96.f;
         std::wstring label;
         const auto i=SendMessageW(h,CB_GETCURSEL,0,0);
         if(i!=CB_ERR){
@@ -28037,7 +28350,9 @@ struct NativeSettingsSkin {
         if(!Begin(dc,r))return false;
         const float w=r.right-r.left,height=r.bottom-r.top;
         target->Clear(Color(background));
-        POINT cursor{};GetCursorPos(&cursor);ScreenToClient(h,&cursor);
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        ScreenToClient(h,&cursor);
         const bool hot=enabled&&PtInRect(&r,cursor);
         const bool opened=enabled&&SendMessageW(h,CB_GETDROPPEDSTATE,0,0);
         Box({1,1,w-1,height-1},opened||hot?hover:field,5*scale);
@@ -28066,7 +28381,10 @@ struct NativeSettingsSkin {
         if(GetFocus()==h)Box({1,1,static_cast<float>(r.right)-1,static_cast<float>(r.bottom)-1},accent,5*scale,true);
         return End();
     }
-    struct TogglePose { float from=0,to=0;ULONGLONG start=0; };
+    struct TogglePose {
+        float from=0,to=0;
+        ULONGLONG start=0;
+    };
     std::map<HWND,TogglePose> togglePoses;
     static constexpr UINT_PTR toggleTimer=0xE214;
     float TogglePosition(HWND h,bool on){
@@ -28082,16 +28400,28 @@ struct NativeSettingsSkin {
             const float eased=1.f-(1.f-t)*(1.f-t);
             return pose.from+(pose.to-pose.from)*eased;
         };
-        if(!animate){pose={target,target,now};KillTimer(h,toggleTimer);return target;}
-        if(!inserted&&pose.to!=target){pose={value(),target,now};SetTimer(h,toggleTimer,16,nullptr);}
+        if(!animate){
+            pose={target,target,now};
+            KillTimer(h,toggleTimer);
+            return target;
+        }
+        if(!inserted&&pose.to!=target){
+            pose={value(),target,now};
+            SetTimer(h,toggleTimer,16,nullptr);
+        }
         const float current=value();
-        if(now-pose.start>=120){KillTimer(h,toggleTimer);return target;}
+        if(now-pose.start>=120){
+            KillTimer(h,toggleTimer);
+            return target;
+        }
         return current;
     }
     bool Button(HWND h,HDC dc,RECT r,bool primary){
         const bool enabled=IsWindowEnabled(h), focused=GetFocus()==h;
         const auto state=SendMessageW(h,BM_GETSTATE,0,0);
-        POINT pt{};GetCursorPos(&pt);ScreenToClient(h,&pt);
+        POINT pt{};
+        GetCursorPos(&pt);
+        ScreenToClient(h,&pt);
         const bool hot=enabled&&PtInRect(&r,pt), pressed=enabled&&(state&BST_PUSHED);
         const bool toggle=(GetWindowLongPtrW(h,GWL_STYLE)&BS_TYPEMASK)==BS_AUTOCHECKBOX;
         const bool on=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;
@@ -28149,7 +28479,8 @@ static std::vector<NativeSettingsGroupPlan> BuildNativeSettingsPlan(int sectionI
                 if(view.layoutSetting)if(auto* layout=NativeSettingsFindField(view.layoutSetting))plan.fields.push_back(layout);
             }
         }
-        auto key=plan.key;out.push_back(std::move(plan));
+        auto key=plan.key;
+        out.push_back(std::move(plan));
         if(sectionIndex==0&&std::wstring_view(p.label)==L"Default picker and layout"){
             NativeSettingsGroupPlan locks{L"",key,{},false,false,true};
             if(auto* f=NativeSettingsFindField(L"Hotkeys.LockPickerView"))locks.fields.push_back(f);
@@ -28193,35 +28524,53 @@ struct CompatibilitySettings {
     bool rebuilding=false,explicitReapply=false,confirmReset=false,layingOut=false;
     static constexpr UINT navId=101,saveId=102,discardId=103;
     static constexpr UINT rebuildPageMessage=WM_APP+88;
-    int Px(int v) const { const UINT dpi=GetDpiForWindow(host);return MulDiv(v,dpi?dpi:96,96); }
+    int Px(int v) const {
+        const UINT dpi=GetDpiForWindow(host);
+        return MulDiv(v,dpi?dpi:96,96);
+    }
     void SetStatus(PCWSTR t){SetWindowTextW(status,t);}
     static std::vector<std::wstring> Split(const std::wstring& value){
-        std::vector<std::wstring> out;size_t pos=0;
+        std::vector<std::wstring> out;
+        size_t pos=0;
         while(pos<value.size()){
-            auto end=value.find(L'\n',pos);auto item=value.substr(pos,end==value.npos?end:end-pos);
+            auto end=value.find(L'\n',pos);
+            auto item=value.substr(pos,end==value.npos?end:end-pos);
             if(!item.empty())out.push_back(std::move(item));
-            if(end==value.npos)break;pos=end+1;
+            if(end==value.npos)break;
+            pos=end+1;
         }return out;
     }
     static std::wstring Join(const std::vector<std::wstring>& entries){
-        std::wstring value;for(const auto& e:entries){if(!value.empty())value+=L'\n';value+=e;}return value;
+        std::wstring value;
+        for(const auto& e:entries){
+            if(!value.empty())value+=L'\n';
+            value+=e;
+        }
+        return value;
     }
     static bool BrowseEntry(HWND parent,bool filename,std::wstring* result){
         winrt::com_ptr<IFileDialog> dialog;
         if(FAILED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(dialog.put()))))return false;
-        DWORD options=0;if(FAILED(dialog->GetOptions(&options)))return false;
+        DWORD options=0;
+        if(FAILED(dialog->GetOptions(&options)))return false;
         options|=FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|(filename?FOS_FILEMUSTEXIST:FOS_PICKFOLDERS);
         if(FAILED(dialog->SetOptions(options)))return false;
-        winrt::com_ptr<IShellItem> item;PWSTR path=nullptr;
+        winrt::com_ptr<IShellItem> item;
+        PWSTR path=nullptr;
         if(FAILED(dialog->Show(parent))||FAILED(dialog->GetResult(item.put()))||
            FAILED(item->GetDisplayName(SIGDN_FILESYSPATH,&path))||!path)return false;
-        *result=path;CoTaskMemFree(path);
-        if(filename){auto slash=result->find_last_of(L"\\/");if(slash!=result->npos)result->erase(0,slash+1);}
+        *result=path;
+        CoTaskMemFree(path);
+        if(filename){
+            auto slash=result->find_last_of(L"\\/");
+            if(slash!=result->npos)result->erase(0,slash+1);
+        }
         return !result->empty();
     }
     void UpdateActions(){
         const bool dirty=draft!=initial||explicitReapply;
-        EnableWindow(save,dirty);EnableWindow(discard,dirty);
+        EnableWindow(save,dirty);
+        EnableWindow(discard,dirty);
         SetStatus(dirty?L"Unsaved changes":L"No unsaved changes");
     }
     void SetValue(const Field& f,std::wstring value){
@@ -28233,8 +28582,10 @@ struct CompatibilitySettings {
             explicitReapply=true;
         for(const auto& view:kPickerViews)if(view.layoutSetting&&key==view.layoutSetting)explicitReapply=true;
         const bool change=draft.at(f.key)!=value;
-        draft[f.key]=std::move(value);confirmReset=false;
-        UpdateDependencies();UpdateActions();
+        draft[f.key]=std::move(value);
+        confirmReset=false;
+        UpdateDependencies();
+        UpdateActions();
         if(change&&key==L"General.Interface"&&group==0)PostMessageW(host,rebuildPageMessage,0,0);
     }
     void StopRecording(){
@@ -28246,7 +28597,10 @@ struct CompatibilitySettings {
         recordingButton=nullptr;
     }
     void BeginRecording(const Field* f,HWND button){
-        if(recordingButton==button){StopRecording();return;}
+        if(recordingButton==button){
+            StopRecording();
+            return;
+        }
         StopRecording();
         if(!recorderHook){
             HMODULE module=nullptr;
@@ -28254,13 +28608,25 @@ struct CompatibilitySettings {
                 reinterpret_cast<LPCWSTR>(&RecorderKeyboardProc),&module);
             recorderHook=SetWindowsHookExW(WH_KEYBOARD_LL,RecorderKeyboardProc,module,0);
         }
-        if(!recorderHook){SetStatus(L"Could not start the hotkey recorder.");return;}
-        SetFocus(button);recordingButton=button;recordingShortcut.store(true);recorderChordPending=false;
+        if(!recorderHook){
+            SetStatus(L"Could not start the hotkey recorder.");
+            return;
+        }
+        SetFocus(button);
+        recordingButton=button;
+        recordingShortcut.store(true);
+        recorderChordPending=false;
         SetWindowTextW(button,L"Press shortcut…");
         recorderCallback=[this,f,button](UINT key,UINT mods){
-            if(key==VK_ESCAPE){StopRecording();return;}
+            if(key==VK_ESCAPE){
+                StopRecording();
+                return;
+            }
             const auto token=RecordedKeyName(key);
-            if(token.empty()||(!mods&&(key<VK_F1||key>VK_F24))){SetStatus(L"Use a modifier with a key, or a function key.");return;}
+            if(token.empty()||(!mods&&(key<VK_F1||key>VK_F24))){
+                SetStatus(L"Use a modifier with a key, or a function key.");
+                return;
+            }
             std::wstring value;
             if(mods&MOD_CONTROL)value+=L"Ctrl+";
             if(mods&MOD_ALT)value+=L"Alt+";
@@ -28273,27 +28639,36 @@ struct CompatibilitySettings {
                 if(&other==f||!IsShortcutField(other))continue;
                 HotkeyBinding existing{};
                 if(ParseHotkeyChord(draft.at(other.key),&existing)&&existing.key==parsed.key&&existing.modifiers==parsed.modifiers){
-                    SetStatus((std::wstring(L"Already assigned to ")+other.label).c_str());return;
+                    SetStatus((std::wstring(L"Already assigned to ")+other.label).c_str());
+                    return;
                 }
             }
-            StopRecording();SetValue(*f,value);SetWindowTextW(button,value.c_str());
+            StopRecording();
+            SetValue(*f,value);
+            SetWindowTextW(button,value.c_str());
             if(mods&MOD_WIN)SetStatus(L"Windows shortcuts may be reserved by the system or another application.");
         };
     }
     void RefreshFont(){
         const auto replace=[&](HFONT& dst,int size,int weight,PCWSTR family){
             HFONT f=CreateFontW(-Px(size),0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);
-            if(f){if(dst)DeleteObject(dst);dst=f;}
+            if(f){
+                if(dst)DeleteObject(dst);
+                dst=f;
+            }
         };
         // Switch to a stock font before destroying previous fonts.
         for(HWND h:pageControls)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),FALSE);
         for(HWND h:{nav,status,save,discard})if(h)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)),FALSE);
-        replace(font,14,FW_NORMAL,L"Segoe UI");replace(smallFont,12,FW_NORMAL,L"Segoe UI");
-        replace(headingFont,28,FW_SEMIBOLD,L"Segoe UI");replace(iconFont,16,FW_NORMAL,L"Segoe MDL2 Assets");
+        replace(font,14,FW_NORMAL,L"Segoe UI");
+        replace(smallFont,12,FW_NORMAL,L"Segoe UI");
+        replace(headingFont,28,FW_SEMIBOLD,L"Segoe UI");
+        replace(iconFont,16,FW_NORMAL,L"Segoe MDL2 Assets");
         for(HWND h:pageControls){
             SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(h==heading?headingFont:font),FALSE);
             if(NativeSettingsSkin::IsClass(h,L"COMBOBOX")){
-                SendMessageW(h,CB_SETITEMHEIGHT,0,Px(32));SendMessageW(h,CB_SETITEMHEIGHT,-1,Px(32));
+                SendMessageW(h,CB_SETITEMHEIGHT,0,Px(32));
+                SendMessageW(h,CB_SETITEMHEIGHT,-1,Px(32));
             }
         }
         for(auto& card:groups){
@@ -28316,7 +28691,10 @@ struct CompatibilitySettings {
             RemoveWindowSubclass(h,ControlSkin,id);
             return DefSubclassProc(h,msg,w,l);
         }
-        if(msg==WM_TIMER&&w==NativeSettingsSkin::toggleTimer){InvalidateRect(h,nullptr,FALSE);return 0;}
+        if(msg==WM_TIMER&&w==NativeSettingsSkin::toggleTimer){
+            InvalidateRect(h,nullptr,FALSE);
+            return 0;
+        }
         const bool button=NativeSettingsSkin::IsClass(h,L"BUTTON");
         const bool combo=NativeSettingsSkin::IsClass(h,L"COMBOBOX");
         const bool slider=NativeSettingsSkin::IsClass(h,TRACKBAR_CLASSW);
@@ -28325,7 +28703,8 @@ struct CompatibilitySettings {
             self.EnsureVisible(h);
         if(msg==WM_MOUSEWHEEL&&(GetParent(h)==self.viewport||h==self.nav)){
             if(!combo||!SendMessageW(h,CB_GETDROPPEDSTATE,0,0)){
-                SendMessageW(self.viewport,WM_MOUSEWHEEL,w,l);return 0;
+                SendMessageW(self.viewport,WM_MOUSEWHEEL,w,l);
+                return 0;
             }
         }
         if(!button&&!combo&&!slider){
@@ -28335,14 +28714,20 @@ struct CompatibilitySettings {
             return result;
         }
         if(msg==WM_PAINT){
-            PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);
+            PAINTSTRUCT ps{};
+            HDC dc=BeginPaint(h,&ps);
+            RECT r{};
+            GetClientRect(h,&r);
             COLORREF old=self.skin.background;
             if(GetParent(h)==self.viewport&&self.staticColors.contains(h))self.skin.background=self.skin.surface;
-            const auto header=std::find_if(self.groups.begin(),self.groups.end(),[h](const Group& g){return g.header==h;});
+            const auto header=std::find_if(self.groups.begin(),self.groups.end(),[h](const Group& g){
+                return g.header==h;
+            });
             const bool drawn=header!=self.groups.end()?self.DrawHeader(h,dc,r,*header):
                 button?self.skin.Button(h,dc,r,GetDlgCtrlID(h)==saveId):
                 combo?self.skin.Combo(h,dc,r):self.skin.Slider(h,dc,r);
-            self.skin.background=old;EndPaint(h,&ps);
+            self.skin.background=old;
+            EndPaint(h,&ps);
             if(!drawn) {
                 HDC fallback=GetDC(h);
                 if(fallback) {
@@ -28402,28 +28787,45 @@ struct CompatibilitySettings {
     }
     HWND Button(PCWSTR title,std::function<void()> callback,bool card=true){
         HWND h=Child(viewport,L"BUTTON",title,BS_PUSHBUTTON|WS_TABSTOP,0,0,card);
-        callbacks[h]=[this,callback=std::move(callback)](UINT n){if(n==BN_CLICKED){StopRecording();callback();}};
+        callbacks[h]=[this,callback=std::move(callback)](UINT n){
+            if(n==BN_CLICKED){
+                StopRecording();
+                callback();
+            }
+        };
         return h;
     }
     Group& AddGroup(std::wstring title,std::wstring key={},bool untitled=false){
         if(key.empty())key=std::to_wstring(group)+L":"+title;
-        groups.push_back({key,title});auto& g=groups.back();g.untitled=untitled;
+        groups.push_back({key,title});
+        auto& g=groups.back();
+        g.untitled=untitled;
         if(!untitled){
             g.header=Button((title+(collapsed[key]?L", collapsed":L", expanded")).c_str(),[this,key]{
-                collapsed[key]=!collapsed[key];LayoutPage();
+                collapsed[key]=!collapsed[key];
+                LayoutPage();
             },false);
         }
         return g;
     }
     void AddField(Group& g,const Field& f){
-        Row row;row.field=&f;row.label=Label(f.label);row.detailText=f.help;
+        Row row;
+        row.field=&f;
+        row.label=Label(f.label);
+        row.detailText=f.help;
         const auto& value=draft.at(f.key);
         if(IsShortcutField(f)){
-            row.shortcut=true;const auto* binding=&f;
+            row.shortcut=true;
+            const auto* binding=&f;
             row.control=Child(viewport,L"BUTTON",value.empty()?L"Record shortcut":value.c_str(),BS_PUSHBUTTON|WS_TABSTOP,0,0,true);
             const HWND button=row.control;
-            callbacks[button]=[this,binding,button](UINT n){if(n==BN_CLICKED)BeginRecording(binding,button);};
-            row.aux=Button(L"Clear",[this,binding,button]{SetValue(*binding,L"");SetWindowTextW(button,L"Record shortcut");});
+            callbacks[button]=[this,binding,button](UINT n){
+                if(n==BN_CLICKED)BeginRecording(binding,button);
+            };
+            row.aux=Button(L"Clear",[this,binding,button]{
+                SetValue(*binding,L"");
+                SetWindowTextW(button,L"Record shortcut");
+            });
             const UINT id=GlobalShortcutId(f.key);
             if(id&&value==initial.at(f.key)&&(g_failedGlobalHotkeys.load()&(1u<<id))){
                 if(!row.detailText.empty())row.detailText+=L"\r\n";
@@ -28436,7 +28838,8 @@ struct CompatibilitySettings {
                 SendMessageW(row.control,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(f.options[i].label));
                 if(value==f.options[i].value)selected=static_cast<int>(i);
             }
-            SendMessageW(row.control,CB_SETITEMHEIGHT,0,Px(32));SendMessageW(row.control,CB_SETITEMHEIGHT,-1,Px(32));
+            SendMessageW(row.control,CB_SETITEMHEIGHT,0,Px(32));
+            SendMessageW(row.control,CB_SETITEMHEIGHT,-1,Px(32));
             SendMessageW(row.control,CB_SETCURSEL,selected,0);
             callbacks[row.control]=[this,p=&f,h=row.control](UINT n){
                 if(n!=CBN_SELCHANGE)return;
@@ -28451,10 +28854,12 @@ struct CompatibilitySettings {
                 SetValue(*p,p->type==4?(on?L"on":L"off"):(on?L"1":L"0"));
             }};
         }else{
-            auto range=RangeForField(f.key);wchar_t* end=nullptr;
+            auto range=RangeForField(f.key);
+            wchar_t* end=nullptr;
             const long number=wcstol(value.c_str(),&end,10);
             if(range&&!value.empty()&&end&&!*end&&number>=range->minimum&&number<=range->maximum){
-                row.slider=true;row.control=Child(viewport,TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,0,0,true);
+                row.slider=true;
+                row.control=Child(viewport,TRACKBAR_CLASSW,L"",TBS_NOTICKS|WS_TABSTOP,0,0,true);
                 row.aux=Label(L"",true);
                 SendMessageW(row.control,TBM_SETRANGEMIN,FALSE,range->minimum);
                 SendMessageW(row.control,TBM_SETRANGEMAX,FALSE,range->maximum);
@@ -28466,11 +28871,16 @@ struct CompatibilitySettings {
                 };
                 display(number);
                 callbacks[row.control]=[this,p=&f,h=row.control,display](UINT){
-                    const auto n=static_cast<long>(SendMessageW(h,TBM_GETPOS,0,0));SetValue(*p,std::to_wstring(n));display(n);InvalidateRect(h,nullptr,FALSE);
+                    const auto n=static_cast<long>(SendMessageW(h,TBM_GETPOS,0,0));
+                    SetValue(*p,std::to_wstring(n));
+                    display(n);
+                    InvalidateRect(h,nullptr,FALSE);
                 };
             }else{
                 row.control=Child(viewport,L"EDIT",value.c_str(),ES_AUTOHSCROLL|WS_TABSTOP,0,0,true);
-                callbacks[row.control]=[this,p=&f,h=row.control](UINT n){if(n==EN_CHANGE)SetValue(*p,NativeSettingsSkin::Label(h));};
+                callbacks[row.control]=[this,p=&f,h=row.control](UINT n){
+                    if(n==EN_CHANGE)SetValue(*p,NativeSettingsSkin::Label(h));
+                };
             }
         }
         if(!row.detailText.empty())row.detail=Label(row.detailText.c_str(),true);
@@ -28478,52 +28888,101 @@ struct CompatibilitySettings {
     }
     void AddSource(const Field& f){
         auto& g=AddGroup(f.label);
-        const auto entries=Split(draft.at(f.key));const auto* field=&f;
+        const auto entries=Split(draft.at(f.key));
+        const auto* field=&f;
         for(size_t i=0;i<entries.size();++i){
-            Row r;r.arrayEntry=true;r.label=Label(entries[i].c_str());r.detailText=entries[i];r.control=Button(L"Remove",[this,field,i]{
-                auto e=Split(draft.at(field->key));if(i>=e.size())return;e.erase(e.begin()+i);SetValue(*field,Join(e));PostMessageW(host,rebuildPageMessage,0,0);
-            });g.rows.push_back(std::move(r));
+            Row r;
+            r.arrayEntry=true;
+            r.label=Label(entries[i].c_str());
+            r.detailText=entries[i];
+            r.control=Button(L"Remove",[this,field,i]{
+                auto e=Split(draft.at(field->key));
+                if(i>=e.size())return;
+                e.erase(e.begin()+i);
+                SetValue(*field,Join(e));
+                PostMessageW(host,rebuildPageMessage,0,0);
+            });
+            g.rows.push_back(std::move(r));
         }
-        Row r;r.arrayInput=true;r.field=&f;r.detailText=f.help;r.detail=Label(f.help,true);
+        Row r;
+        r.arrayInput=true;
+        r.field=&f;
+        r.detailText=f.help;
+        r.detail=Label(f.help,true);
         r.control=Child(viewport,L"EDIT",sourceInputs[f.key].c_str(),ES_AUTOHSCROLL|WS_TABSTOP,0,0,true);
         const HWND input=r.control;
-        callbacks[input]=[this,field,input](UINT n){if(n==EN_CHANGE)sourceInputs[field->key]=NativeSettingsSkin::Label(input);};
+        callbacks[input]=[this,field,input](UINT n){
+            if(n==EN_CHANGE)sourceInputs[field->key]=NativeSettingsSkin::Label(input);
+        };
         const bool filename=std::wstring_view(f.key)==L"General.excludedWallpaperFilenames";
         SendMessageW(input,EM_SETCUEBANNER,FALSE,reinterpret_cast<LPARAM>(filename?L"Filename or %pattern%":L"Folder path"));
         r.aux=Button(L"Browse",[this,input,filename]{
-            std::wstring path;if(BrowseEntry(host,filename,&path))SetWindowTextW(input,path.c_str());
+            std::wstring path;
+            if(BrowseEntry(host,filename,&path))SetWindowTextW(input,path.c_str());
         });
         r.extra=Button(L"Add",[this,field,input]{
             auto path=NativeSettingsSkin::Label(input);
             const auto first=path.find_first_not_of(L" \t\r\n"),last=path.find_last_not_of(L" \t\r\n");
-            if(first==path.npos)return;path=path.substr(first,last-first+1);
+            if(first==path.npos)return;
+            path=path.substr(first,last-first+1);
             auto e=Split(draft.at(field->key));
-            if(std::none_of(e.begin(),e.end(),[&](const auto& old){return _wcsicmp(old.c_str(),path.c_str())==0;}))e.push_back(path);
-            sourceInputs[field->key].clear();SetValue(*field,Join(e));PostMessageW(host,rebuildPageMessage,0,0);
+            if(std::none_of(e.begin(),e.end(),[&](const auto& old){
+                return _wcsicmp(old.c_str(),path.c_str())==0;
+            }))e.push_back(path);
+            sourceInputs[field->key].clear();
+            SetValue(*field,Join(e));
+            PostMessageW(host,rebuildPageMessage,0,0);
         });
         g.rows.push_back(std::move(r));
     }
     void AddAction(Group& g,PCWSTR description,PCWSTR title,std::function<void()> action){
-        Row r;r.action=true;r.label=Label(description);r.detailText=description;r.control=Button(title,std::move(action));g.rows.push_back(std::move(r));
+        Row r;
+        r.action=true;
+        r.label=Label(description);
+        r.detailText=description;
+        r.control=Button(title,std::move(action));
+        g.rows.push_back(std::move(r));
     }
     void BuildPage(bool resetScroll){
-        StopRecording();rebuilding=true;
-        callbacks.clear();staticColors.clear();groups.clear();cards.clear();rules.clear();
-        for(HWND h:pageControls)DestroyWindow(h);pageControls.clear();
-        if(resetScroll){scroll=0;wheelRemainder=0;}
-        heading=Label(sections[group].label,false,false);SendMessageW(heading,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont),FALSE);
+        StopRecording();
+        rebuilding=true;
+        callbacks.clear();
+        staticColors.clear();
+        groups.clear();
+        cards.clear();
+        rules.clear();
+        for(HWND h:pageControls)DestroyWindow(h);
+        pageControls.clear();
+        if(resetScroll){
+            scroll=0;
+            wheelRemainder=0;
+        }
+        heading=Label(sections[group].label,false,false);
+        SendMessageW(heading,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont),FALSE);
         for(const auto& plan:BuildNativeSettingsPlan(group,draft)){
-            if(plan.sources){for(const auto* field:plan.fields)AddSource(*field);continue;}
-            auto& card=AddGroup(plan.title,plan.key,plan.untitled);card.pool=plan.pool;
+            if(plan.sources){
+                for(const auto* field:plan.fields)AddSource(*field);
+                continue;
+            }
+            auto& card=AddGroup(plan.title,plan.key,plan.untitled);
+            card.pool=plan.pool;
             if(card.pool)card.poolHelp=Label(L"Random uses the enabled effects. Turn them all off to apply without animation.",true);
             for(const auto* field:plan.fields)AddField(card,*field);
         }
         if(group==static_cast<int>(sections.size())-1){
             auto& card=AddGroup(L"Local settings");
-            AddAction(card,L"Open the mod settings in Windhawk.",L"Open Windhawk",[]{ShellExecuteW(nullptr,L"open",L"windhawk://home",nullptr,nullptr,SW_SHOWNORMAL);});
-            AddAction(card,L"Copy the complete configuration for Windhawk Advanced.",L"Copy settings",[this]{SetStatus(CopySettingsDraft(draft)?L"Settings copied as JSON.":L"Could not copy settings.");});
+            AddAction(card,L"Open the mod settings in Windhawk.",L"Open Windhawk",[]{
+                ShellExecuteW(nullptr,L"open",L"windhawk://home",nullptr,nullptr,SW_SHOWNORMAL);
+            });
+            AddAction(card,L"Copy the complete configuration for Windhawk Advanced.",L"Copy settings",[this]{
+                SetStatus(CopySettingsDraft(draft)?L"Settings copied as JSON.":L"Could not copy settings.");
+            });
             AddAction(card,L"Local settings take precedence until you change the same setting in Windhawk. Clear local overrides to return to Windhawk settings.",L"Use Windhawk settings",[this]{
-                if(!confirmReset){confirmReset=true;SetStatus(L"Click again to clear local overrides and discard the draft.");return;}
+                if(!confirmReset){
+                    confirmReset=true;
+                    SetStatus(L"Click again to clear local overrides and discard the draft.");
+                    return;
+                }
                 if(Store({}, owner)) {
                     initial=ReadSettingsDraft();
                     draft=initial;
@@ -28536,11 +28995,20 @@ struct CompatibilitySettings {
                 else SetStatus(L"Could not clear local overrides.");
             });
             auto& help=AddGroup(L"Help & diagnostics");
-            AddAction(help,L"Copy the version, Windows build, picker view and transition.",L"Copy diagnostics",[this]{SetStatus(CopyDiagnostics()?L"Diagnostics copied.":L"Could not copy diagnostics.");});
-            AddAction(help,L"Open a GitHub bug report draft.",L"Report a bug",[this]{OpenIssue(true);});
-            AddAction(help,L"Open a GitHub feature request draft.",L"Request a feature",[this]{OpenIssue(false);});
+            AddAction(help,L"Copy the version, Windows build, picker view and transition.",L"Copy diagnostics",[this]{
+                SetStatus(CopyDiagnostics()?L"Diagnostics copied.":L"Could not copy diagnostics.");
+            });
+            AddAction(help,L"Open a GitHub bug report draft.",L"Report a bug",[this]{
+                OpenIssue(true);
+            });
+            AddAction(help,L"Open a GitHub feature request draft.",L"Request a feature",[this]{
+                OpenIssue(false);
+            });
         }
-        rebuilding=false;UpdateDependencies();LayoutPage();UpdateActions();
+        rebuilding=false;
+        UpdateDependencies();
+        LayoutPage();
+        UpdateActions();
     }
     void UpdateDependencies(){
         for(auto& card:groups)for(auto& row:card.rows)if(row.field){
@@ -28550,18 +29018,29 @@ struct CompatibilitySettings {
     }
     int TextHeight(const std::wstring& text,int width,HFONT useFont){
         if(text.empty()||width<=0)return 0;
-        HDC dc=GetDC(viewport);if(!dc)return Px(18);
-        auto old=SelectObject(dc,useFont);RECT r{0,0,width,0};
+        HDC dc=GetDC(viewport);
+        if(!dc)return Px(18);
+        auto old=SelectObject(dc,useFont);
+        RECT r{0,0,width,0};
         DrawTextW(dc,text.c_str(),static_cast<int>(text.size()),&r,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX|DT_EDITCONTROL);
-        SelectObject(dc,old);ReleaseDC(viewport,dc);return std::max(Px(16),static_cast<int>(r.bottom));
+        SelectObject(dc,old);
+        ReleaseDC(viewport,dc);
+        return std::max(Px(16),static_cast<int>(r.bottom));
     }
     void LayoutPage(){
         if(!viewport||!heading||layingOut)return;
         layingOut=true;
-        RECT bounds{};GetClientRect(viewport,&bounds);
+        RECT bounds{};
+        GetClientRect(viewport,&bounds);
         const int margin=Px(24),width=std::max(Px(160),static_cast<int>(bounds.right)-2*margin);
-        struct Position{HWND h;int x,y,w,height;};std::vector<Position> positions;
-        cards.clear();rules.clear();inputFrames.clear();
+        struct Position{
+            HWND h;
+            int x,y,w,height;
+        };
+        std::vector<Position> positions;
+        cards.clear();
+        rules.clear();
+        inputFrames.clear();
         auto place=[&](HWND h,int x,int y,int w,int height){
             if(!h)return;
             if(NativeSettingsSkin::IsClass(h,L"EDIT")){
@@ -28571,15 +29050,21 @@ struct CompatibilitySettings {
             }else positions.push_back({h,x,y,std::max(1,w),std::max(1,height)});
         };
         int y=Px(14);
-        place(heading,margin,y,width,Px(40));y+=Px(54);
+        place(heading,margin,y,width,Px(40));
+        y+=Px(54);
         for(auto& card:groups){
             if(card.header){
                 const auto text=card.title+(collapsed[card.key]?L", collapsed":L", expanded");
                 if(NativeSettingsSkin::Label(card.header)!=text)SetWindowTextW(card.header,text.c_str());
-                place(card.header,margin,y,width,Px(30));y+=Px(36);
+                place(card.header,margin,y,width,Px(30));
+                y+=Px(36);
             }
-            if(collapsed[card.key]){if(card.header)y+=Px(5);continue;}
-            const int top=y;const int pad=Px(14),left=margin+pad,inner=width-2*pad;
+            if(collapsed[card.key]){
+                if(card.header)y+=Px(5);
+                continue;
+            }
+            const int top=y;
+            const int pad=Px(14),left=margin+pad,inner=width-2*pad;
             y+=Px(5);
             if(card.pool){
                 const int info=TextHeight(L"Random uses the enabled effects. Turn them all off to apply without animation.",inner,smallFont);
@@ -28589,7 +29074,8 @@ struct CompatibilitySettings {
                 const int cell=inner/columns;
                 const int toggle=Px(54);
                 for(size_t i=0;i<card.rows.size();++i){
-                    auto& row=card.rows[i];int col=static_cast<int>(i)%columns;
+                    auto& row=card.rows[i];
+                    int col=static_cast<int>(i)%columns;
                     int x=left+col*cell,yy=y+static_cast<int>(i)/columns*Px(44);
                     place(row.label,x+Px(4),yy+Px(11),std::max(Px(40),cell-toggle-Px(14)),Px(22));
                     place(row.control,x+cell-toggle-Px(5),yy+Px(4),toggle,Px(34));
@@ -28598,16 +29084,20 @@ struct CompatibilitySettings {
             }else{
                 bool first=true;
                 for(auto& row:card.rows){
-                    if(!first)rules.push_back({left,y,left+inner,y+1});first=false;
+                    if(!first)rules.push_back({left,y,left+inner,y+1});
+                    first=false;
                     const int controlWidth=std::min(Px(245),std::max(Px(110),inner*40/100));
                     const int labelWidth=std::max(Px(60),inner-controlWidth-Px(12)),right=left+inner-controlWidth;
                     if(row.arrayInput){
-                        int desc=TextHeight(row.detailText,inner,smallFont);place(row.detail,left,y+Px(7),inner,desc);
+                        int desc=TextHeight(row.detailText,inner,smallFont);
+                        place(row.detail,left,y+Px(7),inner,desc);
                         y+=desc+Px(13);
                         const int browse=Px(72),add=Px(54),gap=Px(8);
                         place(row.control,left,y,std::max(Px(35),inner-browse-add-2*gap),Px(34));
                         place(row.aux,left+inner-browse-add-gap,y,browse,Px(34));
-                        place(row.extra,left+inner-add,y,add,Px(34));y+=Px(44);continue;
+                        place(row.extra,left+inner-add,y,add,Px(34));
+                        y+=Px(44);
+                        continue;
                     }
                     if(row.arrayEntry||row.action){
                         int bw=row.action?std::min(controlWidth,Px(190)):Px(82);
@@ -28615,7 +29105,9 @@ struct CompatibilitySettings {
                         const int textHeight=TextHeight(row.detailText,lw,font);
                         const int height=std::max(Px(48),textHeight+Px(16));
                         place(row.label,left,y+(height-textHeight)/2,lw,textHeight);
-                        place(row.control,left+inner-bw,y+(height-Px(34))/2,bw,Px(34));y+=height;continue;
+                        place(row.control,left+inner-bw,y+(height-Px(34))/2,bw,Px(34));
+                        y+=height;
+                        continue;
                     }
                     const bool compact=inner<Px(425);
                     if(compact){
@@ -28624,11 +29116,18 @@ struct CompatibilitySettings {
                         place(row.label,left,y+Px(8),inner,th);
                         place(row.detail,left,y+Px(11)+th,inner,dh);
                         const int cy=y+Px(16)+th+(dh?dh+Px(3):0);
-                        if(row.shortcut){place(row.control,left,cy,inner-Px(62),Px(34));place(row.aux,left+inner-Px(54),cy,Px(54),Px(34));}
-                        else if(row.slider){place(row.control,left,cy,inner-Px(85),Px(34));place(row.aux,left+inner-Px(81),cy+Px(9),Px(81),Px(22));}
+                        if(row.shortcut){
+                            place(row.control,left,cy,inner-Px(62),Px(34));
+                            place(row.aux,left+inner-Px(54),cy,Px(54),Px(34));
+                        }
+                        else if(row.slider){
+                            place(row.control,left,cy,inner-Px(85),Px(34));
+                            place(row.aux,left+inner-Px(81),cy+Px(9),Px(81),Px(22));
+                        }
                         else if(row.field&&(row.field->type==1||row.field->type==4))place(row.control,left+inner-Px(54),cy,Px(54),Px(34));
                         else place(row.control,left,cy,inner,NativeSettingsSkin::IsClass(row.control,L"COMBOBOX")?Px(240):Px(34));
-                        y=cy+Px(42);continue;
+                        y=cy+Px(42);
+                        continue;
                     }
                     const int titleHeight=TextHeight(row.field?row.field->label:L"",labelWidth,font);
                     const int detailHeight=TextHeight(row.detailText,labelWidth,smallFont);
@@ -28637,14 +29136,22 @@ struct CompatibilitySettings {
                     const int ty=y+(height-labels)/2,cy=y+(height-Px(34))/2;
                     place(row.label,left,ty,labelWidth,titleHeight);
                     place(row.detail,left,ty+titleHeight+Px(3),labelWidth,detailHeight);
-                    if(row.shortcut){place(row.control,right,cy,controlWidth-Px(62),Px(34));place(row.aux,left+inner-Px(54),cy,Px(54),Px(34));}
-                    else if(row.slider){place(row.control,right,cy,controlWidth-Px(85),Px(34));place(row.aux,left+inner-Px(81),cy+Px(9),Px(81),Px(22));}
+                    if(row.shortcut){
+                        place(row.control,right,cy,controlWidth-Px(62),Px(34));
+                        place(row.aux,left+inner-Px(54),cy,Px(54),Px(34));
+                    }
+                    else if(row.slider){
+                        place(row.control,right,cy,controlWidth-Px(85),Px(34));
+                        place(row.aux,left+inner-Px(81),cy+Px(9),Px(81),Px(22));
+                    }
                     else if(row.field&&(row.field->type==1||row.field->type==4))place(row.control,left+inner-Px(54),cy,Px(54),Px(34));
                     else place(row.control,right,cy,controlWidth,NativeSettingsSkin::IsClass(row.control,L"COMBOBOX")?Px(240):Px(34));
                     y+=height;
                 }
             }
-            y+=Px(5);cards.push_back({margin,top,margin+width,y});y+=Px(card.untitled?18:12);
+            y+=Px(5);
+            cards.push_back({margin,top,margin+width,y});
+            y+=Px(card.untitled?18:12);
         }
         contentHeight=y+Px(12);
         scroll=std::clamp(scroll,0,std::max(0,contentHeight-static_cast<int>(bounds.bottom)));
@@ -28653,7 +29160,8 @@ struct CompatibilitySettings {
         std::set<HWND> shown;
         HDWP batch=BeginDeferWindowPos(static_cast<int>(pageControls.size()));
         for(const auto& pos:positions){
-            shown.insert(pos.h);if(batch)batch=DeferWindowPos(batch,pos.h,nullptr,pos.x,pos.y-scroll,pos.w,pos.height,SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+            shown.insert(pos.h);
+            if(batch)batch=DeferWindowPos(batch,pos.h,nullptr,pos.x,pos.y-scroll,pos.w,pos.height,SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
         }
         for(HWND h:pageControls)if(!shown.contains(h))ShowWindow(h,SW_HIDE);
         if(batch)EndDeferWindowPos(batch);
@@ -28662,31 +29170,66 @@ struct CompatibilitySettings {
         layingOut=false;
     }
     void EnsureVisible(HWND child){
-        RECT r{},b{};GetWindowRect(child,&r);MapWindowPoints(nullptr,viewport,reinterpret_cast<POINT*>(&r),2);GetClientRect(viewport,&b);
+        RECT r{},b{};
+        GetWindowRect(child,&r);
+        MapWindowPoints(nullptr,viewport,reinterpret_cast<POINT*>(&r),2);
+        GetClientRect(viewport,&b);
         // A combo's dropdown height is not its closed height.
         if(NativeSettingsSkin::IsClass(child,L"COMBOBOX"))r.bottom=r.top+Px(34);
-        int next=scroll;if(r.top<0)next+=r.top-Px(6);else if(r.bottom>b.bottom)next+=r.bottom-b.bottom+Px(6);
-        if(next!=scroll){scroll=next;LayoutPage();}
+        int next=scroll;
+        if(r.top<0)next+=r.top-Px(6);
+        else if(r.bottom>b.bottom)next+=r.bottom-b.bottom+Px(6);
+        if(next!=scroll){
+            scroll=next;
+            LayoutPage();
+        }
     }
     void Scroll(UINT cmd,int wheel=0){
-        RECT r{};GetClientRect(viewport,&r);
-        if(wheel){wheelRemainder+=wheel;const int steps=wheelRemainder/WHEEL_DELTA;wheelRemainder%=WHEEL_DELTA;scroll-=steps*Px(72);}
+        RECT r{};
+        GetClientRect(viewport,&r);
+        if(wheel){
+            wheelRemainder+=wheel;
+            const int steps=wheelRemainder/WHEEL_DELTA;
+            wheelRemainder%=WHEEL_DELTA;
+            scroll-=steps*Px(72);
+        }
         else switch(cmd){
-            case SB_LINEUP:scroll-=Px(36);break;case SB_LINEDOWN:scroll+=Px(36);break;
-            case SB_PAGEUP:scroll-=r.bottom;break;case SB_PAGEDOWN:scroll+=r.bottom;break;
-            case SB_TOP:scroll=0;break;case SB_BOTTOM:scroll=contentHeight;break;
-            case SB_THUMBPOSITION:case SB_THUMBTRACK:{SCROLLINFO si{sizeof(si),SIF_TRACKPOS};GetScrollInfo(viewport,SB_VERT,&si);scroll=si.nTrackPos;break;}
+            case SB_LINEUP:scroll-=Px(36);
+            break;
+            case SB_LINEDOWN:scroll+=Px(36);
+            break;
+            case SB_PAGEUP:scroll-=r.bottom;
+            break;
+            case SB_PAGEDOWN:scroll+=r.bottom;
+            break;
+            case SB_TOP:scroll=0;
+            break;
+            case SB_BOTTOM:scroll=contentHeight;
+            break;
+            case SB_THUMBPOSITION:case SB_THUMBTRACK:{
+                SCROLLINFO si{sizeof(si),SIF_TRACKPOS};
+                GetScrollInfo(viewport,SB_VERT,&si);
+                scroll=si.nTrackPos;
+                break;
+            }
         }LayoutPage();
     }
     void PaintPage(HWND h){
-        PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);
-        const auto fallback=[&]{SetDCBrushColor(dc,skin.background);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));};
+        PAINTSTRUCT ps{};
+        HDC dc=BeginPaint(h,&ps);
+        RECT r{};
+        GetClientRect(h,&r);
+        const auto fallback=[&]{
+            SetDCBrushColor(dc,skin.background);
+            FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        };
         if(skin.Begin(dc,r)){
             skin.target->Clear(NativeSettingsSkin::Color(skin.background));
             for(const auto& c:cards){
                 if(c.bottom-scroll<0||c.top-scroll>r.bottom)continue;
                 auto box=D2D1::RectF(static_cast<float>(c.left),static_cast<float>(c.top-scroll),static_cast<float>(c.right),static_cast<float>(c.bottom-scroll));
-                skin.Box(box,skin.surface,Px(8));skin.Box(box,skin.edge,Px(8),true);
+                skin.Box(box,skin.surface,Px(8));
+                skin.Box(box,skin.edge,Px(8),true);
             }
             for(const auto& rule:rules)skin.Box(D2D1::RectF(rule.left,rule.top-scroll,rule.right,rule.bottom-scroll),skin.edge);
             for(const auto& [edit,frame]:inputFrames){
@@ -28704,7 +29247,8 @@ struct CompatibilitySettings {
         const bool selected=item.itemState&ODS_SELECTED;
         const RECT r=item.rcItem;
         if(skin.Begin(item.hDC,r)){
-            const float w=r.right-r.left,h=r.bottom-r.top;skin.target->Clear(NativeSettingsSkin::Color(skin.background));
+            const float w=r.right-r.left,h=r.bottom-r.top;
+            skin.target->Clear(NativeSettingsSkin::Color(skin.background));
             if(selected){
                 skin.Box({2,2,w-2,h-2},skin.highContrast?skin.accent:skin.hover,Px(5));
                 skin.Box({2,static_cast<float>(Px(10)),static_cast<float>(Px(5)),h-Px(10)},skin.accent,Px(2));
@@ -28713,7 +29257,8 @@ struct CompatibilitySettings {
             if(item.itemState&ODS_FOCUS)skin.Box({2,2,w-2,h-2},skin.accent,Px(5),true);
             skin.End();
             constexpr PCWSTR glyphs[]={L"\uE80F",L"\uE8B7",L"\uE790",L"\uF207",L"\uE91B",L"\uEABC",L"\uE765",L"\uE713"};
-            auto old=SelectObject(item.hDC,iconFont);SetBkMode(item.hDC,TRANSPARENT);
+            auto old=SelectObject(item.hDC,iconFont);
+            SetBkMode(item.hDC,TRANSPARENT);
             SetTextColor(item.hDC,selected&&skin.highContrast?skin.accentInk:skin.ink);
             RECT glyph{r.left+Px(12),r.top,r.left+Px(34),r.bottom};
             DrawTextW(item.hDC,glyphs[item.itemID],-1,&glyph,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
@@ -28723,25 +29268,34 @@ struct CompatibilitySettings {
     LRESULT Color(UINT msg,HDC dc,HWND child){
         if(child==nav||child==status){
             const COLORREF bg=child==nav?skin.background:skin.surface;
-            SetTextColor(dc,skin.ink);SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
+            SetTextColor(dc,skin.ink);
+            SetBkColor(dc,bg);
+            SetDCBrushColor(dc,bg);
             return reinterpret_cast<LRESULT>(GetStockObject(DC_BRUSH));
         }
         if(!staticColors.contains(child))return skin.Colors(msg,dc,child);
         const COLORREF bg=NativeSettingsSkin::IsClass(child,L"EDIT")?skin.field:skin.surface;
         COLORREF fg=IsWindowEnabled(child)?skin.ink:skin.muted;
         if(NativeSettingsSkin::IsClass(child,L"STATIC")&&reinterpret_cast<HFONT>(SendMessageW(child,WM_GETFONT,0,0))==smallFont)fg=skin.muted;
-        SetTextColor(dc,fg);SetBkColor(dc,bg);SetDCBrushColor(dc,bg);
+        SetTextColor(dc,fg);
+        SetBkColor(dc,bg);
+        SetDCBrushColor(dc,bg);
         return reinterpret_cast<LRESULT>(GetStockObject(DC_BRUSH));
     }
     static LRESULT CALLBACK ViewportProc(HWND h,UINT m,WPARAM w,LPARAM l,UINT_PTR id,DWORD_PTR data){
         auto& self=*reinterpret_cast<CompatibilitySettings*>(data);
         switch(m){
-            case WM_NCDESTROY:RemoveWindowSubclass(h,ViewportProc,id);break;
-            case WM_PAINT:self.PaintPage(h);return 0;
+            case WM_NCDESTROY:RemoveWindowSubclass(h,ViewportProc,id);
+            break;
+            case WM_PAINT:self.PaintPage(h);
+            return 0;
             case WM_ERASEBKGND:return TRUE;
-            case WM_SIZE:if(!self.rebuilding)self.LayoutPage();return 0;
-            case WM_MOUSEWHEEL:self.Scroll(0,GET_WHEEL_DELTA_WPARAM(w));return 0;
-            case WM_VSCROLL:self.Scroll(LOWORD(w));return 0;
+            case WM_SIZE:if(!self.rebuilding)self.LayoutPage();
+            return 0;
+            case WM_MOUSEWHEEL:self.Scroll(0,GET_WHEEL_DELTA_WPARAM(w));
+            return 0;
+            case WM_VSCROLL:self.Scroll(LOWORD(w));
+            return 0;
             case WM_COMMAND:case WM_HSCROLL:case WM_DRAWITEM:case WM_MEASUREITEM:
                 return SendMessageW(self.host,m,w,l);
             case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:
@@ -28749,8 +29303,12 @@ struct CompatibilitySettings {
         }return DefSubclassProc(h,m,w,l);
     }
     void Paint(){
-        PAINTSTRUCT ps{};HDC dc=BeginPaint(host,&ps);RECT r{};GetClientRect(host,&r);
-        SetDCBrushColor(dc,skin.background);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        PAINTSTRUCT ps{};
+        HDC dc=BeginPaint(host,&ps);
+        RECT r{};
+        GetClientRect(host,&r);
+        SetDCBrushColor(dc,skin.background);
+        FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         if(skin.Begin(dc,r)){
             skin.Box({0,static_cast<float>(r.bottom-Px(60)),static_cast<float>(r.right),static_cast<float>(r.bottom)},skin.surface);
             skin.Box({0,static_cast<float>(r.bottom-Px(60)),static_cast<float>(r.right),static_cast<float>(r.bottom-Px(59))},skin.edge);
@@ -28759,7 +29317,9 @@ struct CompatibilitySettings {
     }
     void Layout(){
         if(!viewport)return;
-        RECT r{};GetClientRect(host,&r);const int navWidth=std::clamp(static_cast<int>(r.right)*24/100,Px(178),Px(240));
+        RECT r{};
+        GetClientRect(host,&r);
+        const int navWidth=std::clamp(static_cast<int>(r.right)*24/100,Px(178),Px(240));
         int bottom=std::max(Px(100),static_cast<int>(r.bottom)-Px(60));
         MoveWindow(nav,Px(8),Px(14),navWidth,bottom-Px(18),TRUE);
         MoveWindow(viewport,navWidth+Px(20),Px(10),std::max(Px(160),static_cast<int>(r.right)-navWidth-Px(32)),bottom-Px(18),TRUE);
@@ -28767,11 +29327,17 @@ struct CompatibilitySettings {
         MoveWindow(status,Px(14),y+Px(9),std::max(Px(80),static_cast<int>(r.right)-Px(300)),Px(24),TRUE);
         MoveWindow(discard,r.right-Px(246),y,Px(112),Px(34),TRUE);
         MoveWindow(save,r.right-Px(126),y,Px(112),Px(34),TRUE);
-        LayoutPage();InvalidateRect(host,nullptr,FALSE);
+        LayoutPage();
+        InvalidateRect(host,nullptr,FALSE);
     }
     bool Create(HWND h){
-        host=h;initial=ReadSettingsDraft();draft=initial;RefreshTheme();RefreshFont();
-        INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_BAR_CLASSES|ICC_STANDARD_CLASSES};InitCommonControlsEx(&cc);
+        host=h;
+        initial=ReadSettingsDraft();
+        draft=initial;
+        RefreshTheme();
+        RefreshFont();
+        INITCOMMONCONTROLSEX cc{sizeof(cc),ICC_BAR_CLASSES|ICC_STANDARD_CLASSES};
+        InitCommonControlsEx(&cc);
         nav=Child(host,L"LISTBOX",L"",WS_VISIBLE|WS_TABSTOP|LBS_NOTIFY|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS|LBS_NOINTEGRALHEIGHT,navId);
         viewport=CreateWindowExW(WS_EX_CONTROLPARENT,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPCHILDREN|WS_VSCROLL|SS_NOTIFY,
             0,0,1,1,host,nullptr,GetModuleHandleW(nullptr),nullptr);
@@ -28782,22 +29348,41 @@ struct CompatibilitySettings {
         discard=Child(host,L"BUTTON",L"Discard changes",WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,discardId);
         for(const auto& sec:sections)SendMessageW(nav,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(sec.label));
         SendMessageW(nav,LB_SETCURSEL,0,0);
-        BuildPage(true);Layout();return status&&save&&discard;
+        BuildPage(true);
+        Layout();
+        return status&&save&&discard;
     }
-    void Command(UINT id,UINT n,HWND child){
-        if(rebuilding)return;
-        if(id==navId&&child==nav&&n==LBN_SELCHANGE){
-            auto index=SendMessageW(nav,LB_GETCURSEL,0,0);
-            if(index>=0&&static_cast<size_t>(index)<sections.size()&&index!=group){group=static_cast<int>(index);BuildPage(true);}
-        }else if(id==saveId&&child==save&&n==BN_CLICKED){
-            StopRecording();std::wstring error;
-            if(CommitSettingsDraft(initial,draft,owner,error)){initial=ReadSettingsDraft();draft=initial;explicitReapply=false;BuildPage(false);SetStatus(UsesPortableSettingsStorage() ? L"Saved locally." : L"Saved in Windhawk.");}
-            else SetStatus(error.c_str());
-        }else if(id==discardId&&child==discard&&n==BN_CLICKED){
-            initial=ReadSettingsDraft();draft=initial;sourceInputs.clear();explicitReapply=false;confirmReset=false;BuildPage(false);SetStatus(L"Draft discarded.");
-        }else if(auto it=callbacks.find(child);child&&it!=callbacks.end()){
-            if(n==CBN_DROPDOWN||n==CBN_CLOSEUP)InvalidateRect(child,nullptr,FALSE);
-            auto callback=it->second;callback(n);
+    void Command(UINT id, UINT n, HWND child) {
+        if (rebuilding) return;
+        if (id == navId && child == nav && n == LBN_SELCHANGE) {
+            auto index = SendMessageW(nav, LB_GETCURSEL, 0, 0);
+            if (index >= 0 && static_cast<size_t>(index) < sections.size() && index != group) {
+                group = static_cast<int>(index);
+                BuildPage(true);
+            }
+        } else if (id == saveId && child == save && n == BN_CLICKED) {
+            StopRecording();
+            std::wstring error;
+            if (CommitSettingsDraft(initial, draft, owner, error)) {
+                initial = ReadSettingsDraft();
+                draft = initial;
+                explicitReapply = false;
+                BuildPage(false);
+                SetStatus(UsesPortableSettingsStorage() ? L"Saved locally." : L"Saved in Windhawk.");
+            } else
+                SetStatus(error.c_str());
+        } else if (id == discardId && child == discard && n == BN_CLICKED) {
+            initial = ReadSettingsDraft();
+            draft = initial;
+            sourceInputs.clear();
+            explicitReapply = false;
+            confirmReset = false;
+            BuildPage(false);
+            SetStatus(L"Draft discarded.");
+        } else if (auto it = callbacks.find(child); child && it != callbacks.end()) {
+            if (n == CBN_DROPDOWN || n == CBN_CLOSEUP) InvalidateRect(child, nullptr, FALSE);
+            auto callback = it->second;
+            callback(n);
         }
     }
     void Sync(){
@@ -28817,21 +29402,26 @@ static LRESULT CALLBACK CompatibilitySettingsProc(HWND h,UINT m,WPARAM w,LPARAM 
     if(!v)return DefWindowProcW(h,m,w,l);
     switch(m){
         case WM_CREATE:return v->Create(h)?0:-1;
-        case WM_SIZE:v->Layout();return 0;
+        case WM_SIZE:v->Layout();
+        return 0;
         case WM_GETMINMAXINFO:{
             auto* info=reinterpret_cast<MINMAXINFO*>(l);
             MONITORINFO mi{sizeof(mi)};
             GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi);
             const LONG width=mi.rcWork.right-mi.rcWork.left, height=mi.rcWork.bottom-mi.rcWork.top;
             info->ptMinTrackSize={std::min<LONG>(v->Px(760),width>0?width:v->Px(760)),
-                                  std::min<LONG>(v->Px(480),height>0?height:v->Px(480))};return 0;
+                                  std::min<LONG>(v->Px(480),height>0?height:v->Px(480))};
+                                  return 0;
         }
         case WM_DPICHANGED:{
             const auto& rect=*reinterpret_cast<RECT*>(l);
             SetWindowPos(h,nullptr,rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top,SWP_NOZORDER|SWP_NOACTIVATE);
-            v->RefreshFont();v->Layout();return 0;
+            v->RefreshFont();
+            v->Layout();
+            return 0;
         }
-        case WM_PAINT:v->Paint();return 0;
+        case WM_PAINT:v->Paint();
+        return 0;
         case WM_ERASEBKGND:return TRUE;
         case WM_CTLCOLORSTATIC:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:case WM_CTLCOLORBTN:
             return v->Color(m,reinterpret_cast<HDC>(w),reinterpret_cast<HWND>(l));
@@ -28847,23 +29437,40 @@ static LRESULT CALLBACK CompatibilitySettingsProc(HWND h,UINT m,WPARAM w,LPARAM 
             return TRUE;
         }
         case WM_THEMECHANGED:case WM_SETTINGCHANGE:case WM_SYSCOLORCHANGE:case WM_DWMCOLORIZATIONCOLORCHANGED:
-            v->RefreshTheme();return 0;
-        case WM_HSCROLL:v->Command(0,0,reinterpret_cast<HWND>(l));return 0;
-        case WM_MOUSEWHEEL:v->Scroll(0,GET_WHEEL_DELTA_WPARAM(w));return 0;
-        case CompatibilitySettings::rebuildPageMessage:v->BuildPage(false);return 0;
+            v->RefreshTheme();
+            return 0;
+        case WM_HSCROLL:v->Command(0,0,reinterpret_cast<HWND>(l));
+        return 0;
+        case WM_MOUSEWHEEL:v->Scroll(0,GET_WHEEL_DELTA_WPARAM(w));
+        return 0;
+        case CompatibilitySettings::rebuildPageMessage:v->BuildPage(false);
+        return 0;
         case recordedSettingsChord:{
-            recorderChordPending=false;auto callback=recorderCallback;
+            recorderChordPending=false;
+            auto callback=recorderCallback;
             try{if(recordingShortcut.load()&&callback)callback(static_cast<UINT>(w),static_cast<UINT>(l));}
-            catch(...){v->StopRecording();LogException(L"Recording native shortcut");}
+            catch(...){
+                v->StopRecording();
+                LogException(L"Recording native shortcut");
+            }
             return 0;
         }
-        case WM_ACTIVATE:if(LOWORD(w)==WA_INACTIVE)v->StopRecording();break;
+        case WM_ACTIVATE:if(LOWORD(w)==WA_INACTIVE)v->StopRecording();
+        break;
         case WM_HOTKEY:return 0;
-        case WM_COMMAND:v->Command(LOWORD(w),HIWORD(w),reinterpret_cast<HWND>(l));return 0;
-        case windhawkSettingsUpdated:v->Sync();v->RefreshTheme();return 0;
-        case focusSettings:ShowWindow(h,IsIconic(h)?SW_RESTORE:SW_SHOW);SetForegroundWindow(h);return 0;
-        case WM_CLOSE:v->StopRecording();ShowWindow(h,SW_HIDE);return 0;
-        case WM_NCDESTROY:SetWindowLongPtrW(h,GWLP_USERDATA,0);break;
+        case WM_COMMAND:v->Command(LOWORD(w),HIWORD(w),reinterpret_cast<HWND>(l));
+        return 0;
+        case windhawkSettingsUpdated:v->Sync();
+        v->RefreshTheme();
+        return 0;
+        case focusSettings:ShowWindow(h,IsIconic(h)?SW_RESTORE:SW_SHOW);
+        SetForegroundWindow(h);
+        return 0;
+        case WM_CLOSE:v->StopRecording();
+        ShowWindow(h,SW_HIDE);
+        return 0;
+        case WM_NCDESTROY:SetWindowLongPtrW(h,GWLP_USERDATA,0);
+        break;
     }
     return DefWindowProcW(h,m,w,l);
 }
@@ -28872,14 +29479,20 @@ static DWORD RunCompatibilitySettings(HWND owner) {
     Wh_Log(L"[Settings] Using Win32 compatibility settings (XAML unavailable)");
     const HRESULT com=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     constexpr PCWSTR cls=L"Windhawk.SimpleWallpaperSwitcher.CompatibilitySettings";
-    WNDCLASSW wc{};wc.lpfnWndProc=CompatibilitySettingsProc;
-    wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=cls;
-    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
+    WNDCLASSW wc{};
+    wc.lpfnWndProc=CompatibilitySettingsProc;
+    wc.hInstance=GetModuleHandleW(nullptr);
+    wc.lpszClassName=cls;
+    wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+    wc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
     const bool registered=RegisterClassW(&wc)!=0;
-    CompatibilitySettings view;view.owner=owner;
+    CompatibilitySettings view;
+    view.owner=owner;
     HWND host=nullptr;
     if(registered){
-        POINT pt{};GetCursorPos(&pt);MONITORINFO mi{sizeof(mi)};
+        POINT pt{};
+        GetCursorPos(&pt);
+        MONITORINFO mi{sizeof(mi)};
         if(!GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi))
             SystemParametersInfoW(SPI_GETWORKAREA,0,&mi.rcWork,0);
         const int w=std::min<int>(980,mi.rcWork.right-mi.rcWork.left),h=std::min<int>(780,mi.rcWork.bottom-mi.rcWork.top);
@@ -28895,27 +29508,43 @@ static DWORD RunCompatibilitySettings(HWND owner) {
             SetWindowPos(host,nullptr,mi.rcWork.left+(mi.rcWork.right-mi.rcWork.left-w)/2,
                          mi.rcWork.top+(mi.rcWork.bottom-mi.rcWork.top-h)/2,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
         }
-        SetSettingsWindowIdentity(host);view.icon=CreateWallpaperTrayIcon();
-        if(view.icon){SendMessageW(host,WM_SETICON,ICON_SMALL,reinterpret_cast<LPARAM>(view.icon));SendMessageW(host,WM_SETICON,ICON_BIG,reinterpret_cast<LPARAM>(view.icon));}
+        SetSettingsWindowIdentity(host);
+        view.icon=CreateWallpaperTrayIcon();
+        if(view.icon){
+            SendMessageW(host,WM_SETICON,ICON_SMALL,reinterpret_cast<LPARAM>(view.icon));
+            SendMessageW(host,WM_SETICON,ICON_BIG,reinterpret_cast<LPARAM>(view.icon));
+        }
         settingsWindow.store(host);
         if(!closing.load()&&!g_shuttingDown.load()){
-            ShowWindow(host,SW_SHOW);SetForegroundWindow(host);
+            ShowWindow(host,SW_SHOW);
+            SetForegroundWindow(host);
             MSG msg{};
             while(GetMessageW(&msg,nullptr,0,0)>0){
-                if(!IsDialogMessageW(host,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+                if(!IsDialogMessageW(host,&msg)){
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
             }
         }
         view.StopRecording();
-        if(recorderHook){UnhookWindowsHookEx(recorderHook);recorderHook=nullptr;}
+        if(recorderHook){
+            UnhookWindowsHookEx(recorderHook);
+            recorderHook=nullptr;
+        }
         recorderSuppressed.fill(false);
-        settingsWindow.store(nullptr);DestroyWindow(host);
+        settingsWindow.store(nullptr);
+        DestroyWindow(host);
     }else Wh_Log(L"[Settings] Compatibility settings window could not be created: %lu",GetLastError());
     if(view.icon)DestroyIcon(view.icon);
     if(view.font)DeleteObject(view.font);
     if(view.headingFont)DeleteObject(view.headingFont);
     if(view.smallFont)DeleteObject(view.smallFont);
     if(view.iconFont)DeleteObject(view.iconFont);
-    view.skin.brush=nullptr;view.skin.target=nullptr;view.skin.formats.clear();view.skin.writer=nullptr;view.skin.factory=nullptr;
+    view.skin.brush=nullptr;
+    view.skin.target=nullptr;
+    view.skin.formats.clear();
+    view.skin.writer=nullptr;
+    view.skin.factory=nullptr;
     if(registered)UnregisterClassW(cls,wc.hInstance);
     if(SUCCEEDED(com))CoUninitialize();
     return 0;
@@ -28960,7 +29589,8 @@ static DWORD WINAPI SettingsThread(void* parameter)
             wc.hbrBackground=GetSysColorBrush(COLOR_WINDOW);
             registered=RegisterClassW(&wc)!=0;
             if(!registered)winrt::throw_last_error();
-            POINT pt{};GetCursorPos(&pt);
+            POINT pt{};
+            GetCursorPos(&pt);
             MONITORINFO mi{sizeof(mi)};
             GetMonitorInfoW(MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST),&mi);
             host=CreateWindowExW(WS_EX_APPWINDOW,name,L"Simple Wallpaper Switcher Settings",
@@ -28998,7 +29628,10 @@ static DWORD WINAPI SettingsThread(void* parameter)
             // is constructed before any hosted UIElement (including view members).
             wuxh::DesktopWindowXamlSource source{nullptr};
             try { source = wuxh::DesktopWindowXamlSource(); }
-            catch (...) { LogException(L"DesktopWindowXamlSource construction"); throw; }
+            catch (...) {
+                LogException(L"DesktopWindowXamlSource construction");
+                throw;
+            }
             SettingsView view;
             view.owner = static_cast<HWND>(parameter);
             view.ReadDraft();
@@ -29010,7 +29643,8 @@ static DWORD WINAPI SettingsThread(void* parameter)
                 HWND island{};
                 winrt::check_hresult(native->get_WindowHandle(&island));
                 settingsIsland=island;
-                RECT rc{};GetClientRect(host,&rc);
+                RECT rc{};
+                GetClientRect(host,&rc);
                 SetWindowPos(island,nullptr,0,0,rc.right,rc.bottom,SWP_SHOWWINDOW|SWP_NOZORDER|SWP_NOACTIVATE);
 // EMBERVEIL_SETTINGS_UI_END host_attach
 
@@ -29029,7 +29663,10 @@ static DWORD WINAPI SettingsThread(void* parameter)
                     while(GetMessageW(&msg,nullptr,0,0)>0){
                         BOOL handled=FALSE;
                         if(native2)native2->PreTranslateMessage(&msg,&handled);
-                        if(!handled){TranslateMessage(&msg);DispatchMessageW(&msg);}
+                        if(!handled){
+                            TranslateMessage(&msg);
+                            DispatchMessageW(&msg);
+                        }
                     }
 // EMBERVEIL_SETTINGS_UI_END host_message_loop
 
@@ -29041,9 +29678,16 @@ static DWORD WINAPI SettingsThread(void* parameter)
             settingsIsland=nullptr;
             settingsWindow.store(nullptr);
             StopShortcutRecording();
-            if (recorderHook) { UnhookWindowsHookEx(recorderHook); recorderHook = nullptr; }
+            if (recorderHook) {
+                UnhookWindowsHookEx(recorderHook);
+                recorderHook = nullptr;
+            }
             recorderSuppressed.fill(false);
-            try {source.Close();}catch(...){LogException(L"Closing settings island");}
+            try {
+                source.Close();
+            }catch(...){
+                LogException(L"Closing settings island");
+            }
         }catch(...){LogException(L"Creating XAML settings");}
         if(host)
         {
@@ -29064,7 +29708,10 @@ static void Open(HWND hostWindow)
 {
     ThreadGuard lock;
     if(g_shuttingDown.load())return;
-    if(const auto host=settingsWindow.load()){PostMessageW(host,focusSettings,0,0);return;}
+    if(const auto host=settingsWindow.load()){
+        PostMessageW(host,focusSettings,0,0);
+        return;
+    }
     if(settingsThread){
         if(WaitForSingleObject(settingsThread,0)!=WAIT_OBJECT_0)return;
         CloseHandle(settingsThread);
