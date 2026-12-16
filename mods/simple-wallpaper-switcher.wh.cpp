@@ -12,13 +12,9 @@
 
 // ==WindhawkModReadme==
 /*
-# Simple Wallpaper Switcher
-
-Your wallpapers. Your style. Your way.
+![Simple Wallpaper Switcher — six picker views, 20+ layouts and animated wallpaper changes](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/windhawk/hero.gif)
 
 Browse your wallpaper collection without leaving your desktop. Open a picker from the system tray or with a shortcut, find the image you want, and apply it with a smooth animated transition.
-
-![Simple Wallpaper Switcher — six picker views, 20+ layouts and animated wallpaper changes](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/windhawk/hero.gif)
 
 ## Find your perfect view
 
@@ -71,7 +67,7 @@ Choose from **20 wallpaper transition effects**, including Blur Fade, Slide, Wip
 
 | Settings | Appearance | Desktop frame |
 |:---:|:---:|:---:|
-| ![Simple Wallpaper Switcher Settings showing default view, layout and theme](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/settings-general.webp) | ![Examples of picker surface and control materials](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/appearance-materials.webp) | ![Desktop with a rounded frame around its wallpaper](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/desktop-frame.webp) |
+| ![Simple Wallpaper Switcher Settings showing default view, layout and theme](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/settings-preview.webp) | ![Diagonal comparison of Solid and Acrylic on the same picker](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/appearance-preview.webp) | ![Desktop corner zoom comparing Frame off, subtle and pronounced](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/assets/v0.4.0/desktop-frame-preview.gif) |
 
 - **Themes:** choose Windows / System, Emberveil, Catppuccin, Dracula, Nord, Tokyo Night and more. Automatically switch between matching light and dark variants where available.
 - **Materials:** choose from Solid, Mica, Acrylic, Smoked-Out and Cards only where supported. Customize picker surfaces and separate controls independently.
@@ -96,7 +92,7 @@ Supported image formats: **JPEG / JFIF, PNG, BMP and WebP**.
 1. Install and enable Simple Wallpaper Switcher through Windhawk.
 2. Right-click the wallpaper switcher icon in the notification area and choose **Settings**.
 3. Open **Sources** and add one or more wallpaper folders. Alternatively, set the initial folder in Windhawk.
-4. In **General**, choose your preferred picker view and layout, then select **Save locally**.
+4. In **General**, choose your preferred picker view and layout, then select **Save** (or **Save locally** in portable Windhawk).
 5. Press **Ctrl+Alt+W** or use the tray icon to open the picker.
 
 Browse with the mouse wheel or arrow keys. Click a wallpaper to apply it in the card-based views; Projection and Film Fan let you preview a selection before applying it. Press **Enter** or **Space** to apply the selection, or **Esc** to clear an active search or close the picker.
@@ -121,13 +117,13 @@ Customize shortcuts using the built-in recorder under **Settings → Hotkeys**. 
 
 ## Upgrading to 0.4.0
 
-Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. Windhawk now shows only the essential quick-setup options.
+Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. Installed Windhawk and the SWS Settings window edit the same configuration. Portable Windhawk uses local storage for saves from SWS.
 
 Existing settings are migrated where supported. If you see a migration notice on first launch, choose **Review settings** to check your preferences.
 
-- Local settings take precedence until you change the same setting in Windhawk.
+- On installed Windhawk, the first successful save from SWS transfers your active local overrides to Windhawk settings.
 - **Settings → Advanced → Copy settings** exports your complete configuration as JSON for backup or import through Windhawk's advanced settings.
-- **Use Windhawk settings** clears local overrides.
+- **Use Windhawk settings** clears any remaining local overrides.
 
 The last applied wallpaper and any fit applied by the mod remain in Windows after disabling or removing the mod.
 
@@ -136,25 +132,439 @@ The last applied wallpaper and any fit applied by the mod remain in Windows afte
 Found a bug or have an idea for a new feature? Visit the [GitHub repository](https://github.com/hheitlager/simple-wallpaper-switcher/issues), or use **Settings → Advanced → Help & diagnostics**. Include your Windhawk and Windows versions, steps to reproduce and, if useful, the output of **Copy diagnostics**.
 
 Licensed under the [MIT License](https://raw.githubusercontent.com/hheitlager/simple-wallpaper-switcher/main/LICENSE).
-
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
 - General:
-  - toggleHotkey: "ctrl+alt+w"
-    $name: Open picker shortcut
-    $description: Open the wallpaper picker with this shortcut. To configure all options, right-click the Simple Wallpaper Switcher tray icon and choose Settings.
+  - Interface: "panel"
+    $name: "Picker view"
+    $description: "Choose the picker and its initial layout. Other views retain their individually configured layouts."
+    $options:
+    - "panel": "Panel"
+    - "strip": "Strip"
+    - "sidebar": "Sidebar"
+    - "fullscreen": "Fullscreen"
+    - "carousel": "Carousel"
+    - "index": "Terminal"
   - wallpaperFolder:
     - ""
-    $name: Wallpaper folders
-    $description: Optional quick setup. Manage sources, exclusions, picker views, transitions and all other options in the mod's own Settings window.
-  $description: Full settings are available through the mod's tray menu. Copy settings in Advanced to export a complete Windhawk settings JSON snapshot.
+    $name: "Wallpaper folders"
+    $description: "Add one full folder path per row."
+  - excludedWallpaperFolders:
+    - ""
+    $name: "Excluded folders"
+    $description: "Add one full folder path per row. Each exclusion includes its subfolders."
+  - excludedWallpaperFilenames:
+    - ""
+    $name: "Excluded filenames"
+    $description: "Add one rule per row. Use a full filename for an exact match, or %preview% to match any filename containing preview. Applies to every source and ignores case."
+  - wallpaperTransition: "random"
+    $name: "Wallpaper transition"
+    $description: "Animation used when applying a different wallpaper."
+    $options:
+    - "none": "None"
+    - "random": "Random (avoid repeating the previous effect)"
+    - "blur-fade": "Blur Fade"
+    - "card-stunt": "Card Stunt"
+    - "clock": "Clock"
+    - "dissolve": "Dissolve"
+    - "fade": "Fade"
+    - "force-field": "Force Field"
+    - "golden-angle": "Golden Angle"
+    - "hexagonalize": "Hexagonalize"
+    - "honeycomb": "Honeycomb"
+    - "iris": "Iris (random opening or closing)"
+    - "pixelize": "Pixelize"
+    - "ripple": "Ripple"
+    - "slide": "Slide (random direction)"
+    - "source-sink": "Source Sink"
+    - "split-reveal": "Split Reveal (random orientation)"
+    - "waterdrop": "Waterdrop"
+    - "ink-bleed": "Ink Bleed"
+    - "wave": "Wave (random direction)"
+    - "wipe": "Wipe (random direction)"
+    - "zoom": "Zoom"
+  - toggleHotkey: "ctrl+alt+w"
+    $name: "Open picker hotkey"
+    $description: "Shortcut such as ctrl+alt+w, ctrl+shift+f1, or alt+space. Leave empty to disable it."
+  - SettingsSchema: ""
+    $name: "Settings format version"
+    $description: "Used to identify exported settings."
+- Appearance:
+  - Theme: "system"
+    $name: "Theme"
+    $description: "Choose Windows colors or a shared theme palette for the picker and its controls."
+    $options:
+    - "system": "Windows / System"
+    - "monochrome": "Monochrome"
+    - "catppuccin": "Catppuccin Mocha"
+    - "catppuccin-latte": "Catppuccin Latte"
+    - "emberveil": "Emberveil"
+    - "emberveil-midnight": "Emberveil Midnight"
+    - "emberveil-daybreak": "Emberveil Daybreak"
+    - "emerald": "Emerald"
+    - "dracula": "Dracula"
+    - "dracula-light": "Dracula Light"
+    - "nord": "Nord"
+    - "nord-light": "Nord Light"
+    - "gruvbox": "Gruvbox Dark"
+    - "gruvbox-light": "Gruvbox Light"
+    - "tokyo-night": "Tokyo Night"
+    - "tokyo-night-day": "Tokyo Night Day"
+    - "solarized-dark": "Solarized Dark"
+    - "solarized-light": "Solarized Light"
+    - "rose-pine": "Rosé Pine"
+    - "everforest": "Everforest"
+    - "synthwave-84": "SynthWave '84"
+    - "flexoki": "Flexoki"
+    - "kanagawa": "Kanagawa"
+    - "ayu": "Ayu"
+    - "one-dark": "One Dark"
+  - AutomaticTheme: false
+    $name: "Automatic light/dark theme"
+    $description: "Switch matching theme variants when Windows changes between light and dark mode."
+  - PickerMaterial: "solid"
+    $name: "Picker material"
+    $description: "Surface behind the wallpapers in Panel, Sidebar, and Strip. Cards only works with Control style set to None in Strip and Sidebar Grid, Large Previews, or Honeycomb. Other layouts use Solid."
+    $options:
+    - "solid": "Solid"
+    - "mica": "Mica"
+    - "acrylic": "Acrylic"
+    - "smoked-out": "Smoked-Out"
+    - "cards-only": "Cards only"
+  - SmokedOutOpacity: 60
+    $name: "Smoked-Out opacity"
+    $description: "Black tint opacity from 60 to 80 percent wherever Smoked-Out is selected."
+  - ControlMaterial: "follow-interface"
+    $name: "Control material"
+    $description: "Material for separate controls. Follow picker uses Appearance > Picker material. Cards only falls back to Solid for separate controls. Built-in controls share the picker surface."
+    $options:
+    - "follow-interface": "Follow picker"
+    - "solid": "Solid"
+    - "mica": "Mica"
+    - "acrylic": "Acrylic"
+    - "smoked-out": "Smoked-Out"
+  - ControlStyle: "full"
+    $name: "Control style"
+    $description: "Controls shown in Panel, Strip, Sidebar, Fullscreen, Carousel, and Mosaic. Search + Layout shows folder and search controls plus layout and size or density buttons where available. Full also shows navigation helpers when enabled."
+    $options:
+    - "full": "Full"
+    - "search-only": "Search only"
+    - "search-layout": "Search + Layout"
+    - "none": "None"
+  - ShowNavigationHelpers: true
+    $name: "Show navigation helpers"
+    $description: "Show the shortcut help button in Full control style."
+- DesktopFrame:
+  - Enabled: false
+    $name: "Enable desktop frame"
+    $description: "Add a rounded frame to the desktop behind apps and the taskbar."
+  - Monitors: "primary"
+    $name: "Monitors"
+    $options:
+    - "primary": "Primary"
+    - "secondary": "Secondary displays"
+    - "all": "All displays"
+  - Gap: 8
+    $name: "Screen gap"
+    $description: "Inset from each screen edge in physical pixels (0–96)."
+  - Radius: 18
+    $name: "Corner radius"
+    $description: "Corner radius in physical pixels (0–48)."
+  - Corners: "all"
+    $name: "Rounded corners"
+    $options:
+    - "all": "All"
+    - "top": "Top"
+    - "bottom": "Bottom"
+    - "left": "Left"
+    - "right": "Right"
+  - BackdropColor: "302d47"
+    $name: "Backdrop color"
+    $description: "Hex with or without a hash, RGB such as rgb(48, 45, 71), or HSL such as hsl(247, 22, 23). HSL percentages may omit the percent signs."
+- Panel:
+  - Layout: "grid"
+    $name: "Layout"
+    $options:
+    - "grid": "Grid"
+    - "album": "Album"
+    - "list": "List"
+  - Size: "small"
+    $name: "Size"
+    $options:
+    - "small": "Small"
+    - "medium": "Medium"
+    - "large": "Large"
+  - AlbumPreview: true
+    $name: "Show Album preview"
+    $description: "Show a larger image beside the Album thumbnails."
+  - Position: "center"
+    $name: "Position"
+    $description: "Choose where Panel opens within the monitor's usable area; taskbars are excluded automatically. Press Ctrl+Shift+E to preview and move it (Ctrl+E remains a legacy shortcut)."
+    $options:
+    - "top-left": "Top left"
+    - "top-center": "Top center"
+    - "top-right": "Top right"
+    - "middle-left": "Middle left"
+    - "center": "Center"
+    - "middle-right": "Middle right"
+    - "bottom-left": "Bottom left"
+    - "bottom-center": "Bottom center"
+    - "bottom-right": "Bottom right"
+- Strip:
+  - Layout: "cards"
+    $name: "Layout"
+    $options:
+    - "cards": "Cards"
+    - "straight-cards": "Straight Cards"
+    - "slanted-cards": "Slanted Cards"
+    - "cover-flow": "Cover Flow"
+    - "two-row-cards": "Cards (two rows)"
+    - "two-row-honeycomb": "Honeycomb (two rows)"
+  - Position: "bottom"
+    $name: "Position"
+    $options:
+    - "top": "Top"
+    - "center": "Center"
+    - "bottom": "Bottom"
+- Sidebar:
+  - Layout: "grid"
+    $name: "Layout"
+    $options:
+    - "grid": "Grid"
+    - "previews": "Large Previews"
+    - "details": "Details List"
+    - "honeycomb": "Honeycomb"
+  - Edge: "right"
+    $name: "Position"
+    $options:
+    - "left": "Left"
+    - "right": "Right"
+  - Width: 340
+    $name: "Width"
+    $description: "Sidebar width at 100% scaling, from 240 to 560 pixels."
+- Fullscreen:
+  - Style: "grid"
+    $name: "Layout"
+    $description: "Choose a fullscreen layout, including Mosaic, Projection and Film Fan."
+    $options:
+    - "grid": "Thumbnails"
+    - "hexagons": "Honeycomb"
+    - "justified": "Justified"
+    - "masonry": "Masonry"
+    - "bento": "Bento"
+    - "projection": "Projection"
+    - "film-fan": "Film Fan"
+  - FullscreenDensity: "4x3"
+    $name: "Fullscreen density"
+    $description: "Columns × rows for the Thumbnails style in Fullscreen Gallery."
+    $options:
+    - "4x3": "4 × 3"
+    - "5x4": "5 × 4"
+    - "7x5": "7 × 5"
+  - OverlayBackdropMaterial: "solid"
+    $name: "Overlay backdrop material"
+    $description: "Material behind the wallpapers across the monitor in Fullscreen."
+    $options:
+    - "none": "None"
+    - "smoked-out": "Smoked-Out"
+    - "solid": "Solid"
+    - "mica": "Mica"
+    - "acrylic": "Acrylic"
+- Mosaic:
+  - Layout: "justified"
+    $name: "Layout"
+    $options:
+    - "justified": "Justified"
+    - "masonry": "Masonry"
+    - "bento": "Bento"
+  - Size: "medium"
+    $name: "Card size"
+    $description: "Target row height in Justified and column density in Masonry and Bento."
+    $options:
+    - "small": "Small"
+    - "medium": "Medium"
+    - "large": "Large"
+  - OverlayBackdropMaterial: "smoked-out"
+    $name: "Mosaic backdrop material"
+    $description: "Material behind Justified, Masonry and Bento."
+    $options:
+    - "none": "None"
+    - "smoked-out": "Smoked-Out"
+    - "solid": "Solid"
+    - "mica": "Mica"
+    - "acrylic": "Acrylic"
+- Carousel:
+  - Style: "cover-flow"
+    $name: "Layout"
+    $description: "Choose how wallpaper cards are arranged around the selected image."
+    $options:
+    - "deck": "Deck"
+    - "cover-flow": "Cover Flow"
+    - "flow": "Curved Flow"
+    - "fan": "Fan"
+    - "strip": "Strip"
+    - "cards": "Straight Cards"
+    - "slant": "Slanted Cards"
+  - Position: "center"
+    $name: "Position"
+    $description: "Place the Carousel and its floating controls near the top, center, or bottom of the usable screen. Press Ctrl+Shift+E to preview and move it; Ctrl+E remains a legacy shortcut."
+    $options:
+    - "top": "Top"
+    - "center": "Center"
+    - "bottom": "Bottom"
+  - OverlayBackdropMaterial: "none"
+    $name: "Overlay backdrop material"
+    $description: "Material behind the wallpapers across the monitor in Carousel."
+    $options:
+    - "none": "None"
+    - "smoked-out": "Smoked-Out"
+    - "solid": "Solid"
+    - "mica": "Mica"
+    - "acrylic": "Acrylic"
+- Index:
+  - Display: "windowed"
+    $name: "Terminal display"
+    $options:
+    - "windowed": "Windowed"
+    - "fullscreen": "Fullscreen"
+- Wallpaper:
+  - WallpaperTarget: "monitor-under-cursor"
+    $name: "Wallpaper target"
+    $description: "Choose which monitors receive the selected wallpaper. Span uses Windows' system-wide Span positioning mode."
+    $options:
+    - "monitor-under-cursor": "Monitor under cursor"
+    - "all-monitors": "All monitors"
+    - "span": "Span across monitors"
+  - WallpaperFit: "keep"
+    $name: "Wallpaper fit"
+    $description: "Windows applies this positioning mode system-wide. Span target overrides this with Span."
+    $options:
+    - "keep": "Keep Windows setting"
+    - "fill": "Fill"
+    - "fit": "Fit"
+    - "stretch": "Stretch"
+    - "tile": "Tile"
+    - "center": "Center"
+  - BackgroundMode: "picture"
+    $name: "Wallpaper mode"
+    $description: "Slideshow follows Wallpaper target. With Monitor under cursor, each timed change applies to the monitor under the pointer at that moment."
+    $options:
+    - "picture": "Picture"
+    - "slideshow": "Slideshow"
+  - SlideshowInterval: "30m"
+    $name: "Change picture every"
+    $description: "Applies in Slideshow mode. Manually applying a wallpaper restarts the countdown."
+    $options:
+    - "1m": "1 minute"
+    - "10m": "10 minutes"
+    - "30m": "30 minutes"
+    - "1h": "1 hour"
+    - "6h": "6 hours"
+    - "1d": "1 day"
+  - SlideshowShuffle: "off"
+    $name: "Shuffle"
+    $description: "Play wallpapers in random order in Slideshow mode."
+- Transitions:
+  - DurationMs: 0
+    $name: "Duration override"
+    $description: "Use Effect default to keep each transition’s original timing."
+  - RandomBlurFade: true
+    $name: "Blur Fade"
+  - RandomCardStunt: true
+    $name: "Card Stunt"
+  - RandomClock: true
+    $name: "Clock"
+  - RandomDissolve: true
+    $name: "Dissolve"
+  - RandomFade: true
+    $name: "Fade"
+  - RandomForceField: true
+    $name: "Force Field"
+  - RandomGoldenAngle: true
+    $name: "Golden Angle"
+  - RandomHexagonalize: true
+    $name: "Hexagonalize"
+  - RandomHoneycomb: true
+    $name: "Honeycomb"
+  - RandomInkBleed: true
+    $name: "Ink Bleed"
+  - RandomIris: true
+    $name: "Iris"
+  - RandomPixelize: true
+    $name: "Pixelize"
+  - RandomRipple: true
+    $name: "Ripple"
+  - RandomSlide: true
+    $name: "Slide"
+  - RandomSourceSink: true
+    $name: "Source Sink"
+  - RandomSplitReveal: true
+    $name: "Split Reveal"
+  - RandomWaterDrop: true
+    $name: "Waterdrop"
+  - RandomWave: true
+    $name: "Wave"
+  - RandomWipe: true
+    $name: "Wipe"
+  - RandomZoom: true
+    $name: "Zoom"
+  - PixelizeBlockSize: 36
+    $name: "Pixelize block size"
+    $description: "Set the peak block size for the wallpaper animation."
+- Hotkeys:
+  - NextWallpaperHotkey: "ctrl+alt+n"
+    $name: "Next wallpaper hotkey"
+    $description: "Applies the next wallpaper globally. Leave empty to disable it."
+  - PreviousWallpaperHotkey: "ctrl+alt+p"
+    $name: "Previous wallpaper hotkey"
+    $description: "Applies the previous wallpaper globally. Leave empty to disable it."
+  - RandomWallpaperHotkey: "ctrl+alt+r"
+    $name: "Random wallpaper hotkey"
+    $description: "Applies a random wallpaper globally. Leave empty to disable it."
+  - OpenSettings: "ctrl+alt+s"
+    $name: "Open SWS Settings"
+    $description: "Open Settings while the picker is active. Leave empty to disable it."
+  - Help: "f1"
+    $name: "Keyboard shortcuts"
+    $description: "Open or close the picker shortcut help popup. Leave empty to disable it."
+  - QuickEdit: "ctrl+shift+e"
+    $name: "Quick Edit shortcut"
+    $description: "Works while the picker is active. Ctrl+E remains available as a legacy shortcut."
+  - LockPickerView: false
+    $name: "Lock picker view shortcut"
+    $description: "Disable keyboard view switching. Mouse controls and context menus remain available."
+  - Category: "ctrl+shift+alt+v"
+    $name: "Cycle picker view shortcut"
+    $description: "Cycles picker views while the picker is active."
+  - CategoryPrevious: "ctrl+shift+alt+b"
+    $name: "Previous picker view shortcut"
+    $description: "Cycles picker views in reverse. Leave empty to disable it."
+  - LockPickerLayout: false
+    $name: "Lock picker layout shortcuts"
+    $description: "Disable keyboard layout switching, including Terminal F11. Mouse controls and context menus remain available."
+  - View: "ctrl+shift+v"
+    $name: "Cycle picker layout shortcut"
+    $description: "Cycles layouts within the current picker view."
+  - ViewPrevious: "ctrl+shift+b"
+    $name: "Previous picker layout shortcut"
+    $description: "Cycles layouts in reverse. Leave empty to disable it."
+  - WallpaperTransition: "ctrl+shift+t"
+    $name: "Cycle wallpaper transition shortcut"
+    $description: "Selects the next transition while the picker is active."
+  - ChooseFolder: "ctrl+shift+f"
+    $name: "Choose wallpaper folder shortcut"
+    $description: "Opens the folder chooser while the picker is active."
+  - OpenFolder: "ctrl+shift+o"
+    $name: "Open wallpaper folder shortcut"
+    $description: "Opens the configured wallpaper folder while the picker is active."
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <ctime>
 #include <winreg.h>
 #include <sddl.h>
 #include <propidl.h>
@@ -1401,7 +1811,7 @@ static std::uint64_t appliedPickerSettingsRevision = 0;
 static std::wstring StorageKey() { return UserStorageName(L"nativeWallpaperSettings"); }
 
 static constexpr std::wstring_view kOverrideStorageVersion = L"v2:";
-static constexpr size_t kMaxOverrideStorageChars = 32766;
+static constexpr size_t kMaxOverrideStorageChars = 32765;
 
 static std::wstring EncodeOverrides(const Overrides& entries) {
     std::wstring blob(kOverrideStorageVersion);
@@ -1555,6 +1965,8 @@ static void Open(HWND host);
 static void Close();
 static void NotifyWindhawkSettingsChanged();
 static bool MigrateLegacySettings();
+static bool SaveSettingsOverrides(Overrides next, HWND owner, std::wstring& error);
+static bool UsesPortableSettingsStorage();
 static std::atomic<bool> migrationReviewPending{false};
 static bool ObserveWindhawkSettings();
 static void RefreshWindhawkSettingsIfChanged(HWND host);
@@ -17733,8 +18145,10 @@ void TerminalSourcesSave() {
         // Explicit empty source list must not revive the old scalar setting.
         next[key] = {std::move(base), std::move(value)};
     }
-    if (!native_settings::Store(std::move(next), nullptr)) {
-        st.status = L"Could not save local settings."; return;
+    std::wstring error;
+    if (!native_settings::SaveSettingsOverrides(std::move(next), g_hostWindow, error)) {
+        st.status = std::move(error);
+        return;
     }
     if (st.rows[0] != st.initial[0]) {
         const auto marker = UserStorageName(L"unifiedWallpaperFoldersUsed");
@@ -24258,8 +24672,15 @@ static const auto sections = [] {
 // zero/empty for absent values, so full imports preserve explicit zero and
 // disabled hotkeys while bootstrap-only installs use the catalog defaults.
 static bool HasFullWindhawkSnapshot() {
-    // The 0.3.0 release also had General.Interface, but neither of these
-    // per-view layout keys. An old Gallery value alone is not a full snapshot.
+    if (ReadWindhawkStringSetting(L"General.SettingsSchema").empty() &&
+        (!ReadWindhawkStringSetting(L"wallpaperFolder").empty() ||
+         !ReadWindhawkStringSetting(L"toggleHotkey").empty() ||
+         !ReadWindhawkStringSetting(L"Picker.Layout").empty() ||
+         !ReadWindhawkStringSetting(L"Grid.Layout").empty() ||
+         !ReadWindhawkStringSetting(L"Picker.Style").empty() ||
+         !ReadWindhawkStringSetting(L"Grid.Style").empty())) {
+        return false;
+    }
     return !ReadWindhawkStringSetting(L"General.Interface").empty() &&
         (!ReadWindhawkStringSetting(L"Panel.Layout").empty() ||
          !ReadWindhawkStringSetting(L"Mosaic.Layout").empty());
@@ -25189,11 +25610,7 @@ static bool CommitSettingsDraft(const SettingsDraft& initial, const SettingsDraf
             if (value == currentBase) next.erase(field.key);
             else next[field.key] = {currentBase, value};
         }
-    if (!Store(std::move(next), owner)) {
-        error = L"Could not save local settings.";
-        return false;
-    }
-    return true;
+    return SaveSettingsOverrides(std::move(next), owner, error);
 }
 static bool SettingsFieldAvailable(const SettingsDraft& draft, std::wstring_view key) {
         if (key == L"Hotkeys.Category" || key == L"Hotkeys.CategoryPrevious") return draft.at(L"Hotkeys.LockPickerView") != L"1";
@@ -25262,6 +25679,444 @@ static bool CopySettingsDraft(const SettingsDraft& draft) {
         return CopyText(json + L"\r\n}");
     }
 
+
+
+// Save helper based on Explorer New Look by DanRotaru (MIT).
+class LockedTempFile {
+   public:
+    LockedTempFile() = default;
+    LockedTempFile(LockedTempFile const&) = delete;
+    LockedTempFile& operator=(LockedTempFile const&) = delete;
+    ~LockedTempFile() {
+        if (m_file != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_file);
+            DeleteFileW(m_path.c_str());
+        }
+        if (m_folder != INVALID_HANDLE_VALUE) {
+            CloseHandle(m_folder);
+            RemoveDirectoryW(m_folderPath.c_str());
+        }
+    }
+
+    std::wstring const& Path() const { return m_path; }
+
+    DWORD Create(PCWSTR fileName, std::string const& bytes) {
+        WCHAR tempDir[MAX_PATH];
+        DWORD length = GetTempPathW(ARRAYSIZE(tempDir), tempDir);
+        if (!length || length >= ARRAYSIZE(tempDir))
+            return ERROR_PATH_NOT_FOUND;
+        m_folderPath = std::wstring(tempDir) + L"sws-settings-" +
+                       std::to_wstring(GetCurrentProcessId()) + L"-" +
+                       std::to_wstring(GetTickCount64());
+        // A new folder: fails if anything exists under that name already.
+        if (!CreateDirectoryW(m_folderPath.c_str(), nullptr))
+            return GetLastError();
+        m_folder = CreateFileW(
+            m_folderPath.c_str(), FILE_LIST_DIRECTORY,
+            FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            nullptr);
+        if (m_folder == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            RemoveDirectoryW(m_folderPath.c_str());
+            return error;
+        }
+        if (!IsPlain(m_folder))
+            return ERROR_ACCESS_DENIED;
+
+        std::wstring path = m_folderPath + L"\\" + fileName;
+        HANDLE writer = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                                    CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY,
+                                    nullptr);
+        if (writer == INVALID_HANDLE_VALUE)
+            return GetLastError();
+        DWORD written = 0;
+        bool ok = WriteFile(writer, bytes.data(), (DWORD)bytes.size(),
+                            &written, nullptr) &&
+                  written == bytes.size();
+        CloseHandle(writer);
+        if (!ok) {
+            DeleteFileW(path.c_str());
+            return ERROR_WRITE_FAULT;
+        }
+
+        // Fails if another process opened it for writing meanwhile.
+        m_file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                             nullptr, OPEN_EXISTING,
+                             FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (m_file == INVALID_HANDLE_VALUE) {
+            DWORD error = GetLastError();
+            DeleteFileW(path.c_str());
+            return error;
+        }
+        m_path = path;
+        if (!IsPlain(m_file))
+            return ERROR_ACCESS_DENIED;
+        // Changed before it was locked: not used.
+        std::string check(bytes.size() + 1, '\0');
+        DWORD read = 0;
+        if (!ReadFile(m_file, check.data(), (DWORD)check.size(), &read,
+                      nullptr) ||
+            read != bytes.size() || check.compare(0, read, bytes) != 0) {
+            return ERROR_INVALID_DATA;
+        }
+        return ERROR_SUCCESS;
+    }
+
+   private:
+    // Not a link to somewhere else.
+    static bool IsPlain(HANDLE handle) {
+        BY_HANDLE_FILE_INFORMATION info;
+        return GetFileInformationByHandle(handle, &info) &&
+               !(info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT);
+    }
+
+    std::wstring m_folderPath;
+    std::wstring m_path;
+    HANDLE m_folder = INVALID_HANDLE_VALUE;
+    HANDLE m_file = INVALID_HANDLE_VALUE;
+};
+
+std::string ToUtf8(std::wstring const& text) {
+    if (text.empty())
+        return {};
+    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                                   nullptr, 0, nullptr, nullptr);
+    std::string result(size, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+                        result.data(), size, nullptr, nullptr);
+    return result;
+}
+
+// Runs a program (hidden) and waits for it; elevated with runas. Returns the
+// error of starting it, or sets *exitCode.
+DWORD RunAndWait(std::wstring const& file,
+                 std::wstring const& parameters,
+                 bool elevated,
+                 HWND owner,
+                 DWORD* exitCode) {
+    SHELLEXECUTEINFOW info{sizeof(info)};
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.hwnd = owner;
+    info.lpVerb = elevated ? L"runas" : L"open";
+    info.lpFile = file.c_str();
+    info.lpParameters = parameters.c_str();
+    info.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&info))
+        return GetLastError();
+    *exitCode = 1;
+    if (info.hProcess) {
+        // Not waited for forever: unloading waits for this thread.
+        while (WaitForSingleObject(info.hProcess, 200) == WAIT_TIMEOUT &&
+               !g_shuttingDown.load()) {
+        }
+        GetExitCodeProcess(info.hProcess, exitCode);
+        CloseHandle(info.hProcess);
+    }
+    return ERROR_SUCCESS;
+}
+
+
+struct WindhawkStorage {
+    std::wstring root;
+    std::wstring registryPath;
+    bool portable = false;
+};
+
+static WindhawkStorage LocateWindhawkStorage() {
+    WCHAR path[MAX_PATH];
+    const auto probe = [&](HMODULE module, int parents) -> WindhawkStorage {
+        const DWORD length = GetModuleFileNameW(module, path, ARRAYSIZE(path));
+        if (!length || length >= ARRAYSIZE(path)) return {};
+        std::wstring root(path, length);
+        for (int i = 0; i < parents; ++i) {
+            const auto slash = root.find_last_of(L'\\');
+            if (slash == root.npos) return {};
+            root.resize(slash);
+        }
+        const auto ini = root + L"\\windhawk.ini";
+        if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
+        const UINT portable = GetPrivateProfileIntW(L"Storage", L"Portable", 2, ini.c_str());
+        if (portable == 1) return {std::move(root), {}, true};
+        if (portable != 0) return {};
+        WCHAR registry[MAX_PATH];
+        const DWORD count = GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"",
+            registry, ARRAYSIZE(registry), ini.c_str());
+        if (!count || count >= ARRAYSIZE(registry) - 1) return {};
+        std::wstring key(registry, count);
+        if (!key.starts_with(L"HKLM\\")) return {};
+        key.erase(0, 5);
+        // This path is also used in a .reg section header.
+        if (key.empty() || key.find_first_of(L"[]\r\n") != key.npos) return {};
+        key += L"\\Engine\\Mods\\" WH_MOD_ID;
+        return {std::move(root), std::move(key), false};
+    };
+    if (const auto engine = GetModuleHandleW(L"windhawk.dll")) {
+        auto installation = probe(engine, 4);
+        if (!installation.root.empty()) return installation;
+    }
+    return probe(nullptr, 1);
+}
+
+static bool UsesPortableSettingsStorage() {
+    return LocateWindhawkStorage().portable;
+}
+
+struct WindhawkSettingValue {
+    std::wstring name;
+    std::wstring value;
+    int type;
+};
+
+static std::vector<WindhawkSettingValue> BuildWindhawkSettings(const Overrides& next) {
+    std::vector<WindhawkSettingValue> values;
+    values.push_back({L"General.SettingsSchema", L"4", 0});
+    for (const auto& section : storageSections) for (const auto& page : section.pages) {
+        for (const auto& field : page.fields) {
+            auto value = RawFieldValue(field);
+            const auto override = next.find(field.key);
+            if (override != next.end() && override->second.base == value)
+                value = override->second.value;
+            if (field.type != 3) {
+                values.push_back({field.key, std::move(value), field.type});
+                continue;
+            }
+            size_t index = 0;
+            size_t start = 0;
+            while (start < value.size()) {
+                const auto end = value.find(L'\n', start);
+                auto row = value.substr(start, end == value.npos ? end : end - start);
+                if (!row.empty() && row.back() == L'\r') row.pop_back();
+                if (!row.empty()) {
+                    auto name = std::wstring(field.key) + L"[" + std::to_wstring(index++) + L"]";
+                    values.push_back({std::move(name), std::move(row), 0});
+                }
+                if (end == value.npos) break;
+                start = end + 1;
+            }
+            values.push_back({std::wstring(field.key) + L"[" + std::to_wstring(index) + L"]", L"", 0});
+        }
+    }
+    return values;
+}
+
+static std::wstring WindhawkSettingsJson(const std::vector<WindhawkSettingValue>& values) {
+    std::wstring json = L"{\n";
+    for (size_t i = 0; i < values.size(); ++i) {
+        const auto& entry = values[i];
+        if (i) json += L",\n";
+        json += Quote(entry.name) + L": ";
+        if (entry.type == 1) json += entry.value == L"0" ? L"false" : L"true";
+        else if (entry.type == 2) json += std::to_wstring(wcstol(entry.value.c_str(), nullptr, 10));
+        else json += Quote(entry.value);
+    }
+    return json + L"\n}";
+}
+
+static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
+                                    const std::vector<WindhawkSettingValue>& values, HWND owner) {
+    const auto settingsPath = storage.registryPath + L"\\Settings";
+    HKEY modKey = nullptr;
+    // Probe the process view first, then the alternate Windows registry views.
+    REGSAM view = 0;
+    LSTATUS result = ERROR_FILE_NOT_FOUND;
+    for (REGSAM candidate : {REGSAM{0}, REGSAM{KEY_WOW64_64KEY}, REGSAM{KEY_WOW64_32KEY}}) {
+        result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, storage.registryPath.c_str(),
+                              0, KEY_QUERY_VALUE | candidate, &modKey);
+        if (result != ERROR_FILE_NOT_FOUND && result != ERROR_PATH_NOT_FOUND) {
+            view = candidate;
+            break;
+        }
+    }
+    if (result != ERROR_SUCCESS) {
+        Wh_Log(L"[Settings] Opening Windhawk mod registry key failed (%ld): %s",
+               result, storage.registryPath.c_str());
+        return result;
+    }
+    DWORD previous = 0;
+    DWORD length = sizeof(previous);
+    RegGetValueW(modKey, nullptr, L"SettingsChangeTime", RRF_RT_REG_DWORD,
+                 nullptr, &previous, &length);
+    RegCloseKey(modKey);
+    const DWORD changed = std::max(static_cast<DWORD>(std::time(nullptr)), previous + 1);
+    std::map<std::wstring, unsigned long> listEnds;
+    for (const auto& entry : values) {
+        const auto open = entry.name.find(L'[');
+        if (open != entry.name.npos && entry.value.empty()) {
+            listEnds[entry.name.substr(0, open)] = wcstoul(entry.name.c_str() + open + 1, nullptr, 10);
+        }
+    }
+    std::vector<std::wstring> obsoleteSettings;
+    HKEY readKey;
+    result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, settingsPath.c_str(), 0, KEY_QUERY_VALUE | view, &readKey);
+    if (result != ERROR_SUCCESS && result != ERROR_FILE_NOT_FOUND) return result;
+    for (DWORD i = 0; result == ERROR_SUCCESS; ++i) {
+        WCHAR name[256];
+        DWORD chars = ARRAYSIZE(name);
+        const auto status = RegEnumValueW(readKey, i, name, &chars, nullptr, nullptr, nullptr, nullptr);
+        if (status == ERROR_NO_MORE_ITEMS) break;
+        if (status == ERROR_MORE_DATA) continue;
+        if (status != ERROR_SUCCESS) {
+            RegCloseKey(readKey);
+            return status;
+        }
+        const std::wstring_view valueName(name, chars);
+        if (valueName == L"General.wallpaperFolder") {
+            obsoleteSettings.emplace_back(valueName);
+            continue;
+        }
+        const auto open = valueName.find(L'[');
+        if (open == valueName.npos) continue;
+        const auto list = listEnds.find(std::wstring(valueName.substr(0, open)));
+        if (list == listEnds.end()) continue;
+        wchar_t* end = nullptr;
+        const auto index = wcstoul(name + open + 1, &end, 10);
+        if (end != name + open + 1 && end == name + chars - 1 && *end == L']' &&
+            index > list->second && valueName[open + 1] >= L'0' && valueName[open + 1] <= L'9') {
+            obsoleteSettings.emplace_back(valueName);
+        }
+    }
+    if (result == ERROR_SUCCESS) RegCloseKey(readKey);
+
+    HKEY settingsKey;
+    result = RegCreateKeyExW(HKEY_LOCAL_MACHINE, settingsPath.c_str(), 0, nullptr,
+                            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | view,
+                            nullptr, &settingsKey, nullptr);
+    if (result == ERROR_SUCCESS) {
+        for (const auto& entry : values) {
+            if (entry.type == 1 || entry.type == 2) {
+                const auto value = static_cast<DWORD>(wcstol(entry.value.c_str(), nullptr, 10));
+                result = RegSetValueExW(settingsKey, entry.name.c_str(), 0, REG_DWORD,
+                    reinterpret_cast<const BYTE*>(&value), sizeof(value));
+            } else {
+                result = RegSetValueExW(settingsKey, entry.name.c_str(), 0, REG_SZ,
+                    reinterpret_cast<const BYTE*>(entry.value.c_str()),
+                    static_cast<DWORD>((entry.value.size() + 1) * sizeof(wchar_t)));
+            }
+            if (result != ERROR_SUCCESS) break;
+        }
+        if (result == ERROR_SUCCESS) {
+            for (const auto& name : obsoleteSettings) {
+                result = RegDeleteValueW(settingsKey, name.c_str());
+                if (result == ERROR_FILE_NOT_FOUND) result = ERROR_SUCCESS;
+                if (result != ERROR_SUCCESS) break;
+            }
+        }
+        RegCloseKey(settingsKey);
+        if (result == ERROR_SUCCESS) {
+            result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, storage.registryPath.c_str(),
+                                   0, KEY_SET_VALUE | view, &modKey);
+            if (result == ERROR_SUCCESS) {
+                result = RegSetValueExW(modKey, L"SettingsChangeTime", 0, REG_DWORD,
+                    reinterpret_cast<const BYTE*>(&changed), sizeof(changed));
+                RegCloseKey(modKey);
+            }
+        }
+    }
+    if (result != ERROR_ACCESS_DENIED) return result;
+
+    std::wstring script = L"Windows Registry Editor Version 5.00\r\n\r\n";
+    script += L"[HKEY_LOCAL_MACHINE\\" + settingsPath + L"]\r\n";
+    constexpr wchar_t hex[] = L"0123456789abcdef";
+    const auto dword = [&](DWORD value) {
+        std::wstring formatted = L"dword:";
+        for (int shift = 28; shift >= 0; shift -= 4)
+            formatted += hex[(value >> shift) & 15];
+        return formatted;
+    };
+    for (const auto& entry : values) {
+        script += L"\"" + entry.name + L"\"=";
+        if (entry.type == 1 || entry.type == 2) {
+            script += dword(static_cast<DWORD>(wcstol(entry.value.c_str(), nullptr, 10)));
+        } else {
+            // UTF-16 bytes keep user paths and any special characters literal.
+            script += L"hex(1):";
+            const auto* bytes = reinterpret_cast<const BYTE*>(entry.value.c_str());
+            const size_t count = (entry.value.size() + 1) * sizeof(wchar_t);
+            for (size_t i = 0; i < count; ++i) {
+                if (i) script += L',';
+                if (i && i % 24 == 0) script += L"\\\r\n  ";
+                script += hex[bytes[i] >> 4];
+                script += hex[bytes[i] & 15];
+            }
+        }
+        script += L"\r\n";
+    }
+    for (const auto& name : obsoleteSettings) {
+        script += L"\"" + name + L"\"=-\r\n";
+    }
+    script += L"\r\n[HKEY_LOCAL_MACHINE\\" + storage.registryPath + L"]\r\n";
+    script += L"\"SettingsChangeTime\"=" + dword(changed) + L"\r\n";
+    std::string bytes = "\xFF\xFE";
+    bytes.append(reinterpret_cast<const char*>(script.data()), script.size() * sizeof(wchar_t));
+    LockedTempFile file;
+    DWORD error = file.Create(L"settings.reg", bytes);
+    if (error != ERROR_SUCCESS) return error;
+    WCHAR systemDir[MAX_PATH];
+    const UINT size = GetSystemDirectoryW(systemDir, ARRAYSIZE(systemDir));
+    if (!size || size >= ARRAYSIZE(systemDir)) return ERROR_PATH_NOT_FOUND;
+    DWORD exitCode = 1;
+    std::wstring params = L"import \"" + file.Path() + L"\"";
+    if (view == KEY_WOW64_64KEY) params += L" /reg:64";
+    if (view == KEY_WOW64_32KEY) params += L" /reg:32";
+    if (owner) SetForegroundWindow(owner);
+    error = RunAndWait(std::wstring(systemDir, size) + L"\\reg.exe",
+                       params, true, owner, &exitCode);
+    return error != ERROR_SUCCESS ? error : exitCode == 0 ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
+}
+
+static bool SaveSettingsOverrides(Overrides next, HWND owner, std::wstring& error) {
+    const auto storage = LocateWindhawkStorage();
+    if (storage.portable) {
+        if (Store(std::move(next), owner)) return true;
+        error = L"Could not save local settings.";
+        return false;
+    }
+    if (storage.root.empty()) {
+        error = L"Could not locate Windhawk settings storage.";
+        return false;
+    }
+    const auto values = BuildWindhawkSettings(next);
+    const auto cli = storage.root + L"\\windhawk-cli.exe";
+    const auto attrs = GetFileAttributesW(cli.c_str());
+    DWORD result;
+    if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+        LockedTempFile file;
+        result = file.Create(L"settings.json", ToUtf8(WindhawkSettingsJson(values)));
+        if (result == ERROR_SUCCESS) {
+            const auto params = std::wstring(L"mod settings write \"" WH_MOD_ID L"\" \"") +
+                file.Path() + L"\"";
+            DWORD exitCode = 1;
+            result = RunAndWait(cli, params, false, owner, &exitCode);
+            if (result == ERROR_SUCCESS && (exitCode == 11 || exitCode == 12))
+                result = RunAndWait(cli, params, true, owner, &exitCode);
+            if (result == ERROR_SUCCESS && exitCode != 0)
+                result = ERROR_WRITE_FAULT;
+        }
+    } else {
+        result = WriteWindhawkRegistry(storage, values, owner);
+    }
+    if (result != ERROR_SUCCESS) {
+        error = result == ERROR_CANCELLED ? L"Saving was canceled."
+            : L"Could not save Windhawk settings (error " + std::to_wstring(result) + L").";
+        return false;
+    }
+    // Read back the committed catalog before removing the old local overrides.
+    for (const auto& entry : values) {
+        if (entry.type == 1 || entry.type == 2) {
+            if (Wh_GetIntSetting(entry.name.c_str()) == wcstol(entry.value.c_str(), nullptr, 10)) continue;
+        } else if (ReadWindhawkStringSetting(entry.name.c_str()) == entry.value) {
+            continue;
+        }
+        error = L"Windhawk reported a save, but settings read-back did not match. Local overrides were kept.";
+        return false;
+    }
+    if (!Store({}, owner)) {
+        error = L"Saved in Windhawk, but could not clear old local overrides.";
+        return false;
+    }
+    return true;
+}
 
 // Product adapter selects content and callbacks, not control appearance.
 #define EMBERVEIL_SETTINGS_MAWAQIT 0
@@ -25457,7 +26312,7 @@ struct SettingsView {
         ReadDraft();
         ShowPage(selected);
         UpdateDraftActions();
-        status.Text(L"Saved locally.");
+        status.Text(UsesPortableSettingsStorage() ? L"Saved locally." : L"Saved in Windhawk.");
     }
 
     bool CopyDraft() { return CopySettingsDraft(draft); }
@@ -26914,7 +27769,7 @@ struct SettingsView {
             try {DiscardDraft();}catch(...){status.Text(EmberveilTranslateLabel(L"Could not discard draft."));}
         });
         StyleSettingsFooterButton(saveButton,true);
-        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Save locally")}));
+        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(UsesPortableSettingsStorage() ? L"Save locally" : L"Save")}));
         saveButton.Click([this](auto const&,auto const&){SaveDraft();});
         actions.Children().Append(discardButton);
         actions.Children().Append(saveButton);
@@ -27923,7 +28778,7 @@ struct CompatibilitySettings {
         if(!viewport||!nav)return false;
         SetWindowSubclass(viewport,ViewportProc,1,reinterpret_cast<DWORD_PTR>(this));
         status=Child(host,L"STATIC",L"No unsaved changes",WS_VISIBLE|SS_LEFT|SS_NOPREFIX);
-        save=Child(host,L"BUTTON",L"Save locally",WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,saveId);
+        save=Child(host,L"BUTTON",UsesPortableSettingsStorage() ? L"Save locally" : L"Save",WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,saveId);
         discard=Child(host,L"BUTTON",L"Discard changes",WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,discardId);
         for(const auto& sec:sections)SendMessageW(nav,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(sec.label));
         SendMessageW(nav,LB_SETCURSEL,0,0);
@@ -27936,7 +28791,7 @@ struct CompatibilitySettings {
             if(index>=0&&static_cast<size_t>(index)<sections.size()&&index!=group){group=static_cast<int>(index);BuildPage(true);}
         }else if(id==saveId&&child==save&&n==BN_CLICKED){
             StopRecording();std::wstring error;
-            if(CommitSettingsDraft(initial,draft,owner,error)){initial=ReadSettingsDraft();draft=initial;explicitReapply=false;BuildPage(false);SetStatus(L"Saved locally.");}
+            if(CommitSettingsDraft(initial,draft,owner,error)){initial=ReadSettingsDraft();draft=initial;explicitReapply=false;BuildPage(false);SetStatus(UsesPortableSettingsStorage() ? L"Saved locally." : L"Saved in Windhawk.");}
             else SetStatus(error.c_str());
         }else if(id==discardId&&child==discard&&n==BN_CLICKED){
             initial=ReadSettingsDraft();draft=initial;sourceInputs.clear();explicitReapply=false;confirmReset=false;BuildPage(false);SetStatus(L"Draft discarded.");
@@ -28276,8 +29131,8 @@ void WhTool_ModSettingsChanged() {
 }
 
 void WhTool_ModUninit() {
-    native_settings::Close();
     StopBackgroundPosting();
+    native_settings::Close();
     if (g_hostWindow) {
         PostMessageW(g_hostWindow, WM_CLOSE, 0, 0);
     }
