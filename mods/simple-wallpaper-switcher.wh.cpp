@@ -22817,8 +22817,6 @@ void FreeQueuedBackgroundResults(HWND window) {
 
 constexpr WCHAR kDesktopFrameClass[] = L"SimpleWallpaperSwitcherDesktopFrame";
 constexpr UINT_PTR kDesktopFrameTimer = 0xB760;
-constexpr UINT_PTR kWindhawkSettingsPollTimer = 0xB761;
-constexpr UINT kWindhawkSettingsPollIntervalMs = 2000;
 
 std::wstring TrimDesktopColor(std::wstring text) {
     const auto first = text.find_first_not_of(L" \t\r\n");
@@ -23181,10 +23179,6 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
             }
             break;
         case WM_TIMER:
-            if (wParam == kWindhawkSettingsPollTimer) {
-                native_settings::RefreshWindhawkSettingsIfChanged(hwnd);
-                return 0;
-            }
             if (wParam == kDesktopFrameTimer) {
                 if (g_desktopFrameWindow) {
                     PlaceDesktopFrame();
@@ -23797,7 +23791,6 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
             break;
         }
         case WM_DESTROY:
-            KillTimer(hwnd, kWindhawkSettingsPollTimer);
             KillTimer(hwnd, kDesktopFrameTimer);
             if (g_desktopFrameWindow) {
                 DestroyWindow(g_desktopFrameWindow);
@@ -23987,12 +23980,6 @@ DWORD WINAPI UiThreadProc(void*) {
         if (g_slideshowEnabled && HasWallpaperSources()) {
             StartImageScan();
         }
-        // The tool host may not receive every external settings callback.
-        // Poll raw values, not effective values, so unchanged local preferences
-        // and runtime view/layout overrides do not trigger a reload.
-        if (!SetTimer(g_hostWindow, kWindhawkSettingsPollTimer,
-                      kWindhawkSettingsPollIntervalMs, nullptr))
-            Wh_Log(L"[PickerConfig] Settings poll timer unavailable; checking on picker open");
         AddTrayIcon(g_hostWindow);
         if (!RegisterPickerHotkey(g_hostWindow)) {
             Wh_Log(L"RegisterHotKey failed; tray icon remains available");
