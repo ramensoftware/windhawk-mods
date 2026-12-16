@@ -12,8 +12,22 @@
 
 // ==WindhawkModReadme==
 /*
-# Taskbar Auto-Hide (Hover Only) v1.0.1
-Automatically hides the Windows taskbar when the cursor is not hovering over it, and reveals it smoothly when the cursor touches the screen edge.
+# Taskbar Auto-Hide (Hover Only)
+
+Automatically hides the Windows taskbar when the mouse cursor is not hovering
+over it, and smoothly reveals it when touching the screen edge.
+
+### Key Features
+- **Zero Window Reflow:** Does not resize or jitter open windows; compatible
+  with Floating Dock setups (e.g., Windows 11 Taskbar Styler).
+- **Per-Monitor Auto-Hide:** Independent hide/show per display (supports
+  horizontal and vertical taskbars).
+- **Smart Flyout Guard:** Keeps the taskbar visible when Start Menu, Search,
+  Quick Settings, Tray Overflow, context menus, or drag-and-drop are active.
+- **4 Animation Modes:** `slideFade`, `slide`, `fade` (click-through when
+  hidden), and `instant`.
+- **Safe Restoration:** Fully restores taskbar position, opacity, and window
+  styles when disabled or uninstalled.
 */
 // ==/WindhawkModReadme==
 
@@ -21,14 +35,19 @@ Automatically hides the Windows taskbar when the cursor is not hovering over it,
 /*
 - hideDelayMs: 450
   $name: Hide delay (ms)
+  $description: Time to wait after the cursor leaves the taskbar before hiding
 - showDelayMs: 40
   $name: Show delay (ms)
+  $description: Delay when touching the screen edge to avoid accidental triggers
 - triggerEdgePx: 4
   $name: Screen edge trigger thickness (px)
+  $description: Distance from the screen edge to reveal the taskbar
 - hoverPaddingPx: 8
   $name: Taskbar hover padding (px)
+  $description: Extra margin around the taskbar to prevent hiding too early
 - animationMode: slideFade
   $name: Animation mode
+  $description: Choose how the taskbar hides and appears
   $options:
   - slideFade: Slide + Fade (Recommended)
   - slide: Slide only
@@ -36,16 +55,21 @@ Automatically hides the Windows taskbar when the cursor is not hovering over it,
   - instant: Instant (lowest CPU usage)
 - animationDurationMs: 180
   $name: Animation duration (ms)
+  $description: Duration of the slide/fade animation in milliseconds
 - multiMonitorPerScreen: true
   $name: Per-monitor independent hide/show
+  $description: Reveal the taskbar only on the monitor where the cursor is
 - keepVisibleOnFlyout: true
   $name: Keep visible on Start / Search / Tray flyouts
+  $description: Prevent hiding while interacting with system menus or popups
 - pollIntervalMs: 50
   $name: Idle poll interval (ms)
+  $description: Higher values save CPU; lower values respond faster
 */
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+
 #include <algorithm>
 #include <atomic>
 #include <climits>
@@ -57,8 +81,20 @@ Automatically hides the Windows taskbar when the cursor is not hovering over it,
 #include <vector>
 
 namespace {
-enum class AnimMode { SlideFade, Slide, Fade, Instant };
-enum class DockEdge { Bottom, Top, Left, Right };
+
+enum class AnimMode {
+    SlideFade,
+    Slide,
+    Fade,
+    Instant,
+};
+
+enum class DockEdge {
+    Bottom,
+    Top,
+    Left,
+    Right,
+};
 
 struct ModSettings {
     int hideDelayMs = 450;
@@ -77,13 +113,16 @@ struct TaskbarState {
     RECT baseRect{};
     RECT monRect{};
     DockEdge edge = DockEdge::Bottom;
+
     float hideProgress = 0.0f;
     float animStartProgress = 0.0f;
     float animTargetProgress = 0.0f;
     ULONGLONG animStartTick = 0;
+
     bool wantHidden = false;
     ULONGLONG leaveTick = 0;
     ULONGLONG edgeTouchTick = 0;
+
     int lastAppliedX = INT_MIN;
     int lastAppliedY = INT_MIN;
     BYTE lastAppliedAlpha = 255;
@@ -93,6 +132,7 @@ struct TaskbarState {
 
 std::mutex g_settingsMutex;
 ModSettings g_settings;
+
 std::atomic<bool> g_stop{false};
 HANDLE g_stopEvent = nullptr;
 std::thread g_workerThread;
@@ -103,18 +143,27 @@ void LoadSettings() {
     s.showDelayMs = std::clamp(Wh_GetIntSetting(L"showDelayMs"), 0, 1000);
     s.triggerEdgePx = std::clamp(Wh_GetIntSetting(L"triggerEdgePx"), 1, 32);
     s.hoverPaddingPx = std::clamp(Wh_GetIntSetting(L"hoverPaddingPx"), 0, 64);
-    s.animationDurationMs = std::clamp(Wh_GetIntSetting(L"animationDurationMs"), 16, 1000);
-    s.multiMonitorPerScreen = Wh_GetIntSetting(L"multiMonitorPerScreen") != 0;
+    s.animationDurationMs =
+        std::clamp(Wh_GetIntSetting(L"animationDurationMs"), 16, 1000);
+    s.multiMonitorPerScreen =
+        Wh_GetIntSetting(L"multiMonitorPerScreen") != 0;
     s.keepVisibleOnFlyout = Wh_GetIntSetting(L"keepVisibleOnFlyout") != 0;
     s.pollIntervalMs = std::clamp(Wh_GetIntSetting(L"pollIntervalMs"), 16, 250);
+
     PCWSTR modeStr = Wh_GetStringSetting(L"animationMode");
     if (modeStr) {
-        if (wcscmp(modeStr, L"slide") == 0) s.animationMode = AnimMode::Slide;
-        else if (wcscmp(modeStr, L"fade") == 0) s.animationMode = AnimMode::Fade;
-        else if (wcscmp(modeStr, L"instant") == 0) s.animationMode = AnimMode::Instant;
-        else s.animationMode = AnimMode::SlideFade;
+        if (wcscmp(modeStr, L"slide") == 0) {
+            s.animationMode = AnimMode::Slide;
+        } else if (wcscmp(modeStr, L"fade") == 0) {
+            s.animationMode = AnimMode::Fade;
+        } else if (wcscmp(modeStr, L"instant") == 0) {
+            s.animationMode = AnimMode::Instant;
+        } else {
+            s.animationMode = AnimMode::SlideFade;
+        }
         Wh_FreeStringSetting(modeStr);
     }
+
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = s;
 }
@@ -132,20 +181,43 @@ float EaseOutCubic(float t) {
 DockEdge DetectDockEdge(const RECT& tb, const RECT& mon) {
     int width = tb.right - tb.left;
     int height = tb.bottom - tb.top;
-    if (height > width) return (std::abs(tb.left - mon.left) <= std::abs(mon.right - tb.right)) ? DockEdge::Left : DockEdge::Right;
-    return (std::abs(tb.top - mon.top) < std::abs(mon.bottom - tb.bottom)) ? DockEdge::Top : DockEdge::Bottom;
+    if (height > width) {
+        int distLeft = std::abs(tb.left - mon.left);
+        int distRight = std::abs(mon.right - tb.right);
+        return (distLeft <= distRight) ? DockEdge::Left : DockEdge::Right;
+    }
+
+    int distTop = std::abs(tb.top - mon.top);
+    int distBottom = std::abs(mon.bottom - tb.bottom);
+    return (distTop < distBottom) ? DockEdge::Top : DockEdge::Bottom;
 }
 
 bool IsSystemFlyoutOrMenuOpen(HWND targetTaskbar) {
-    if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) || (GetAsyncKeyState(VK_RBUTTON) & 0x8000)) {
+    if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) ||
+        (GetAsyncKeyState(VK_RBUTTON) & 0x8000)) {
         POINT pt{};
-        if (GetCursorPos(&pt) && MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(targetTaskbar, MONITOR_DEFAULTTONEAREST)) return true;
+        if (GetCursorPos(&pt)) {
+            HMONITOR curMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+            HMONITOR tbMon =
+                MonitorFromWindow(targetTaskbar, MONITOR_DEFAULTTONEAREST);
+            if (curMon == tbMon) {
+                return true;
+            }
+        }
     }
+
     GUITHREADINFO gti{};
     gti.cbSize = sizeof(gti);
-    if (GetGUIThreadInfo(0, &gti) && (gti.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE))) return true;
+    if (GetGUIThreadInfo(0, &gti) &&
+        (gti.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE))) {
+        return true;
+    }
+
     HWND fg = GetForegroundWindow();
-    if (!fg || fg == targetTaskbar) return false;
+    if (!fg || fg == targetTaskbar) {
+        return false;
+    }
+
     wchar_t cls[128] = {};
     if (GetClassNameW(fg, cls, ARRAYSIZE(cls)) > 0) {
         if (wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0 ||
@@ -155,152 +227,370 @@ bool IsSystemFlyoutOrMenuOpen(HWND targetTaskbar) {
             wcscmp(cls, L"TaskListThumbnailWnd") == 0 ||
             wcscmp(cls, L"#32768") == 0 ||
             wcscmp(cls, L"ControlCenterWindow") == 0) {
-            if (MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(targetTaskbar, MONITOR_DEFAULTTONEAREST)) return true;
+            HMONITOR fgMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+            HMONITOR tbMon =
+                MonitorFromWindow(targetTaskbar, MONITOR_DEFAULTTONEAREST);
+            if (fgMon == tbMon) {
+                return true;
+            }
         }
     }
+
     return false;
 }
 
 std::vector<HWND> EnumAllTaskbars() {
     std::vector<HWND> result;
-    if (HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr)) result.push_back(primary);
+    HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (primary) {
+        result.push_back(primary);
+    }
+
     HWND sec = nullptr;
-    while ((sec = FindWindowExW(nullptr, sec, L"Shell_SecondaryTrayWnd", nullptr)) != nullptr) result.push_back(sec);
+    while ((sec = FindWindowExW(nullptr, sec, L"Shell_SecondaryTrayWnd",
+                                nullptr)) != nullptr) {
+        result.push_back(sec);
+    }
     return result;
 }
 
 bool IsPointInPaddedRect(const POINT& pt, const RECT& r, int pad) {
-    return pt.x >= (r.left - pad) && pt.x <= (r.right + pad) && pt.y >= (r.top - pad) && pt.y <= (r.bottom + pad);
+    return pt.x >= (r.left - pad) && pt.x <= (r.right + pad) &&
+           pt.y >= (r.top - pad) && pt.y <= (r.bottom + pad);
 }
 
-bool IsPointOnTriggerEdge(const POINT& pt, const RECT& mon, DockEdge edge, int triggerPx) {
-    if (pt.x < mon.left || pt.x > mon.right || pt.y < mon.top || pt.y > mon.bottom) return false;
+bool IsPointOnTriggerEdge(const POINT& pt,
+                          const RECT& mon,
+                          DockEdge edge,
+                          int triggerPx) {
+    if (pt.x < mon.left || pt.x > mon.right || pt.y < mon.top ||
+        pt.y > mon.bottom) {
+        return false;
+    }
+
     switch (edge) {
-        case DockEdge::Bottom: return pt.y >= (mon.bottom - triggerPx);
-        case DockEdge::Top:    return pt.y <= (mon.top + triggerPx);
-        case DockEdge::Left:   return pt.x <= (mon.left + triggerPx);
-        case DockEdge::Right:  return pt.x >= (mon.right - triggerPx);
+        case DockEdge::Bottom:
+            return pt.y >= (mon.bottom - triggerPx);
+        case DockEdge::Top:
+            return pt.y <= (mon.top + triggerPx);
+        case DockEdge::Left:
+            return pt.x <= (mon.left + triggerPx);
+        case DockEdge::Right:
+            return pt.x >= (mon.right - triggerPx);
     }
     return false;
 }
 
 void ApplyTaskbarVisual(TaskbarState& st, const ModSettings& cfg) {
-    if (!IsWindow(st.hwnd)) return;
+    if (!IsWindow(st.hwnd)) {
+        return;
+    }
+
     float p = std::clamp(st.hideProgress, 0.0f, 1.0f);
-    bool useSlide = (cfg.animationMode != AnimMode::Fade);
-    bool useFade = (cfg.animationMode == AnimMode::Fade || cfg.animationMode == AnimMode::SlideFade);
-    int targetX = st.baseRect.left, targetY = st.baseRect.top;
+    bool useSlide = (cfg.animationMode == AnimMode::Slide ||
+                     cfg.animationMode == AnimMode::SlideFade ||
+                     cfg.animationMode == AnimMode::Instant);
+    bool useFade = (cfg.animationMode == AnimMode::Fade ||
+                    cfg.animationMode == AnimMode::SlideFade);
+
+    int targetX = st.baseRect.left;
+    int targetY = st.baseRect.top;
+
     if (useSlide) {
-        int tbW = st.baseRect.right - st.baseRect.left, tbH = st.baseRect.bottom - st.baseRect.top;
+        int tbW = st.baseRect.right - st.baseRect.left;
+        int tbH = st.baseRect.bottom - st.baseRect.top;
+        int offset = 0;
+
         switch (st.edge) {
-            case DockEdge::Bottom: targetY = st.baseRect.top + static_cast<int>(std::round((tbH + 4) * p)); break;
-            case DockEdge::Top:    targetY = st.baseRect.top - static_cast<int>(std::round((tbH + 4) * p)); break;
-            case DockEdge::Left:   targetX = st.baseRect.left - static_cast<int>(std::round((tbW + 4) * p)); break;
-            case DockEdge::Right:  targetX = st.baseRect.left + static_cast<int>(std::round((tbW + 4) * p)); break;
+            case DockEdge::Bottom:
+                offset = static_cast<int>(std::round((tbH + 4) * p));
+                targetY = st.baseRect.top + offset;
+                break;
+            case DockEdge::Top:
+                offset = static_cast<int>(std::round((tbH + 4) * p));
+                targetY = st.baseRect.top - offset;
+                break;
+            case DockEdge::Left:
+                offset = static_cast<int>(std::round((tbW + 4) * p));
+                targetX = st.baseRect.left - offset;
+                break;
+            case DockEdge::Right:
+                offset = static_cast<int>(std::round((tbW + 4) * p));
+                targetX = st.baseRect.left + offset;
+                break;
         }
     }
+
     if (targetX != st.lastAppliedX || targetY != st.lastAppliedY) {
-        SetWindowPos(st.hwnd, nullptr, targetX, targetY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-        st.lastAppliedX = targetX; st.lastAppliedY = targetY;
+        SetWindowPos(
+            st.hwnd, nullptr, targetX, targetY, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        st.lastAppliedX = targetX;
+        st.lastAppliedY = targetY;
     }
-    BYTE targetAlpha = useFade ? static_cast<BYTE>(std::round(255.0f * (1.0f - p))) : 255;
+
+    BYTE targetAlpha =
+        useFade ? static_cast<BYTE>(std::round(255.0f * (1.0f - p))) : 255;
     bool needClickThrough = (cfg.animationMode == AnimMode::Fade && p >= 0.98f);
+
     if (useFade || st.addedLayeredStyle) {
-        LONG_PTR exStyle = GetWindowLongPtrW(st.hwnd, GWL_EXSTYLE), newExStyle = exStyle;
-        if (useFade && !(exStyle & WS_EX_LAYERED)) { newExStyle |= WS_EX_LAYERED; st.addedLayeredStyle = true; }
-        if (needClickThrough && !(newExStyle & WS_EX_TRANSPARENT)) { newExStyle |= WS_EX_TRANSPARENT; st.appliedClickThrough = true; }
-        else if (!needClickThrough && st.appliedClickThrough) { newExStyle &= ~WS_EX_TRANSPARENT; st.appliedClickThrough = false; }
-        if (newExStyle != exStyle) SetWindowLongPtrW(st.hwnd, GWL_EXSTYLE, newExStyle);
-        if (targetAlpha != st.lastAppliedAlpha) { SetLayeredWindowAttributes(st.hwnd, 0, targetAlpha, LWA_ALPHA); st.lastAppliedAlpha = targetAlpha; }
+        LONG_PTR exStyle = GetWindowLongPtrW(st.hwnd, GWL_EXSTYLE);
+        LONG_PTR newExStyle = exStyle;
+
+        if (useFade && !(exStyle & WS_EX_LAYERED)) {
+            newExStyle |= WS_EX_LAYERED;
+            st.addedLayeredStyle = true;
+        }
+
+        if (needClickThrough && !(newExStyle & WS_EX_TRANSPARENT)) {
+            newExStyle |= WS_EX_TRANSPARENT;
+            st.appliedClickThrough = true;
+        } else if (!needClickThrough && st.appliedClickThrough) {
+            newExStyle &= ~WS_EX_TRANSPARENT;
+            st.appliedClickThrough = false;
+        }
+
+        if (newExStyle != exStyle) {
+            SetWindowLongPtrW(st.hwnd, GWL_EXSTYLE, newExStyle);
+        }
+
+        if (targetAlpha != st.lastAppliedAlpha) {
+            SetLayeredWindowAttributes(st.hwnd, 0, targetAlpha, LWA_ALPHA);
+            st.lastAppliedAlpha = targetAlpha;
+        }
     }
 }
 
 void RestoreTaskbar(TaskbarState& st) {
-    if (!IsWindow(st.hwnd)) return;
-    SetWindowPos(st.hwnd, nullptr, st.baseRect.left, st.baseRect.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-    LONG_PTR exStyle = GetWindowLongPtrW(st.hwnd, GWL_EXSTYLE), newExStyle = exStyle;
-    if (st.appliedClickThrough) { newExStyle &= ~WS_EX_TRANSPARENT; st.appliedClickThrough = false; }
-    if (st.addedLayeredStyle) { SetLayeredWindowAttributes(st.hwnd, 0, 255, LWA_ALPHA); newExStyle &= ~WS_EX_LAYERED; st.addedLayeredStyle = false; }
-    else if (st.lastAppliedAlpha != 255) SetLayeredWindowAttributes(st.hwnd, 0, 255, LWA_ALPHA);
-    if (newExStyle != exStyle) SetWindowLongPtrW(st.hwnd, GWL_EXSTYLE, newExStyle);
+    if (!IsWindow(st.hwnd)) {
+        return;
+    }
+
+    SetWindowPos(
+        st.hwnd, nullptr, st.baseRect.left, st.baseRect.top, 0, 0,
+        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+
+    LONG_PTR exStyle = GetWindowLongPtrW(st.hwnd, GWL_EXSTYLE);
+    LONG_PTR newExStyle = exStyle;
+
+    if (st.appliedClickThrough) {
+        newExStyle &= ~WS_EX_TRANSPARENT;
+        st.appliedClickThrough = false;
+    }
+    if (st.addedLayeredStyle) {
+        SetLayeredWindowAttributes(st.hwnd, 0, 255, LWA_ALPHA);
+        newExStyle &= ~WS_EX_LAYERED;
+        st.addedLayeredStyle = false;
+    } else if (st.lastAppliedAlpha != 255) {
+        SetLayeredWindowAttributes(st.hwnd, 0, 255, LWA_ALPHA);
+    }
+
+    if (newExStyle != exStyle) {
+        SetWindowLongPtrW(st.hwnd, GWL_EXSTYLE, newExStyle);
+    }
 }
 
 void WorkerLoop() {
     std::unordered_map<HWND, TaskbarState> states;
     ULONGLONG lastEnumTick = 0;
+
     while (!g_stop.load(std::memory_order_relaxed)) {
         ULONGLONG now = GetTickCount64();
         ModSettings cfg = GetSettingsSnapshot();
+
         if (now - lastEnumTick >= 1000 || states.empty()) {
             lastEnumTick = now;
-            for (HWND hwnd : EnumAllTaskbars()) {
+            auto currentTaskbars = EnumAllTaskbars();
+
+            for (HWND hwnd : currentTaskbars) {
                 if (states.find(hwnd) == states.end()) {
-                    RECT rc{}; MONITORINFO mi{sizeof(mi)};
-                    if (GetWindowRect(hwnd, &rc) && GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
-                        TaskbarState st; st.hwnd = hwnd; st.baseRect = rc; st.monRect = mi.rcMonitor; st.edge = DetectDockEdge(rc, mi.rcMonitor);
+                    RECT rc{};
+                    HMONITOR hMon =
+                        MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                    MONITORINFO mi{};
+                    mi.cbSize = sizeof(mi);
+                    if (GetWindowRect(hwnd, &rc) &&
+                        GetMonitorInfoW(hMon, &mi)) {
+                        TaskbarState st;
+                        st.hwnd = hwnd;
+                        st.baseRect = rc;
+                        st.monRect = mi.rcMonitor;
+                        st.edge = DetectDockEdge(rc, mi.rcMonitor);
                         states.emplace(hwnd, st);
                     }
                 }
             }
-            for (auto it = states.begin(); it != states.end();) { if (!IsWindow(it->first)) it = states.erase(it); else ++it; }
-        }
-        POINT cursor{}; bool hasCursor = GetCursorPos(&cursor) != 0; bool anyHoveredGlobal = false;
-        if (hasCursor && !cfg.multiMonitorPerScreen) {
-            for (const auto& [hwnd, st] : states) {
-                if (((st.hideProgress < 0.85f) && IsPointInPaddedRect(cursor, st.baseRect, cfg.hoverPaddingPx)) || IsPointOnTriggerEdge(cursor, st.monRect, st.edge, cfg.triggerEdgePx)) { anyHoveredGlobal = true; break; }
+
+            for (auto it = states.begin(); it != states.end();) {
+                if (!IsWindow(it->first)) {
+                    it = states.erase(it);
+                } else {
+                    ++it;
+                }
             }
         }
+
+        POINT cursor{};
+        bool hasCursor = GetCursorPos(&cursor) != 0;
+        bool anyHoveredGlobal = false;
+
+        if (hasCursor && !cfg.multiMonitorPerScreen) {
+            for (const auto& [hwnd, st] : states) {
+                bool onBar =
+                    (st.hideProgress < 0.85f) &&
+                    IsPointInPaddedRect(cursor, st.baseRect,
+                                        cfg.hoverPaddingPx);
+                bool onEdge = IsPointOnTriggerEdge(cursor, st.monRect, st.edge,
+                                                   cfg.triggerEdgePx);
+                if (onBar || onEdge) {
+                    anyHoveredGlobal = true;
+                    break;
+                }
+            }
+        }
+
         bool anyAnimating = false;
+
         for (auto& [hwnd, st] : states) {
-            if (!IsWindow(hwnd)) continue;
+            if (!IsWindow(hwnd)) {
+                continue;
+            }
+
             if (st.hideProgress == 0.0f && st.animTargetProgress == 0.0f) {
-                RECT curRc{}; MONITORINFO mi{sizeof(mi)};
-                if (GetWindowRect(hwnd, &curRc) && GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi)) {
-                    if (!EqualRect(&curRc, &st.baseRect) || !EqualRect(&mi.rcMonitor, &st.monRect)) {
-                        st.baseRect = curRc; st.monRect = mi.rcMonitor; st.edge = DetectDockEdge(curRc, mi.rcMonitor);
-                        st.lastAppliedX = curRc.left; st.lastAppliedY = curRc.top;
+                RECT curRc{};
+                HMONITOR hMon =
+                    MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                MONITORINFO mi{};
+                mi.cbSize = sizeof(mi);
+                if (GetWindowRect(hwnd, &curRc) && GetMonitorInfoW(hMon, &mi)) {
+                    if (!EqualRect(&curRc, &st.baseRect) ||
+                        !EqualRect(&mi.rcMonitor, &st.monRect)) {
+                        st.baseRect = curRc;
+                        st.monRect = mi.rcMonitor;
+                        st.edge = DetectDockEdge(curRc, mi.rcMonitor);
+                        st.lastAppliedX = curRc.left;
+                        st.lastAppliedY = curRc.top;
                     }
                 }
             }
-            bool isHovering = hasCursor && (cfg.multiMonitorPerScreen ? ((st.hideProgress < 0.85f) && IsPointInPaddedRect(cursor, st.baseRect, cfg.hoverPaddingPx)) : anyHoveredGlobal);
-            bool isTouchingEdge = hasCursor && (cfg.multiMonitorPerScreen ? IsPointOnTriggerEdge(cursor, st.monRect, st.edge, cfg.triggerEdgePx) : anyHoveredGlobal);
-            bool shouldShow = isHovering || (cfg.keepVisibleOnFlyout && IsSystemFlyoutOrMenuOpen(hwnd));
+
+            bool isHovering = false;
+            bool isTouchingEdge = false;
+
+            if (hasCursor) {
+                if (cfg.multiMonitorPerScreen) {
+                    isHovering =
+                        (st.hideProgress < 0.85f) &&
+                        IsPointInPaddedRect(cursor, st.baseRect,
+                                            cfg.hoverPaddingPx);
+                    isTouchingEdge = IsPointOnTriggerEdge(
+                        cursor, st.monRect, st.edge, cfg.triggerEdgePx);
+                } else {
+                    isHovering = anyHoveredGlobal;
+                    isTouchingEdge = anyHoveredGlobal;
+                }
+            }
+
+            bool flyoutOpen =
+                cfg.keepVisibleOnFlyout && IsSystemFlyoutOrMenuOpen(hwnd);
+            bool shouldShow = isHovering || flyoutOpen;
+
             if (isTouchingEdge && !shouldShow) {
-                if (st.edgeTouchTick == 0) st.edgeTouchTick = now;
-                if (now - st.edgeTouchTick >= static_cast<ULONGLONG>(cfg.showDelayMs)) shouldShow = true;
-            } else st.edgeTouchTick = 0;
+                if (st.edgeTouchTick == 0) {
+                    st.edgeTouchTick = now;
+                }
+                if (now - st.edgeTouchTick >=
+                    static_cast<ULONGLONG>(cfg.showDelayMs)) {
+                    shouldShow = true;
+                }
+            } else {
+                st.edgeTouchTick = 0;
+            }
+
             bool targetHidden = st.wantHidden;
-            if (shouldShow) { st.leaveTick = 0; targetHidden = false; }
-            else { if (st.leaveTick == 0) st.leaveTick = now; if (now - st.leaveTick >= static_cast<ULONGLONG>(cfg.hideDelayMs)) targetHidden = true; }
-            if (targetHidden != st.wantHidden) { st.wantHidden = targetHidden; st.animStartProgress = st.hideProgress; st.animTargetProgress = targetHidden ? 1.0f : 0.0f; st.animStartTick = now; }
+            if (shouldShow) {
+                st.leaveTick = 0;
+                targetHidden = false;
+            } else {
+                if (st.leaveTick == 0) {
+                    st.leaveTick = now;
+                }
+                if (now - st.leaveTick >=
+                    static_cast<ULONGLONG>(cfg.hideDelayMs)) {
+                    targetHidden = true;
+                }
+            }
+
+            if (targetHidden != st.wantHidden) {
+                st.wantHidden = targetHidden;
+                st.animStartProgress = st.hideProgress;
+                st.animTargetProgress = targetHidden ? 1.0f : 0.0f;
+                st.animStartTick = now;
+            }
+
             if (st.hideProgress != st.animTargetProgress) {
-                if (cfg.animationMode == AnimMode::Instant) st.hideProgress = st.animTargetProgress;
-                else {
-                    float t = static_cast<float>(now - st.animStartTick) / static_cast<float>(cfg.animationDurationMs);
-                    if (t >= 1.0f) st.hideProgress = st.animTargetProgress;
-                    else { st.hideProgress = st.animStartProgress + (st.animTargetProgress - st.animStartProgress) * EaseOutCubic(t); anyAnimating = true; }
+                if (cfg.animationMode == AnimMode::Instant) {
+                    st.hideProgress = st.animTargetProgress;
+                } else {
+                    float elapsed = static_cast<float>(now - st.animStartTick);
+                    float t =
+                        elapsed / static_cast<float>(cfg.animationDurationMs);
+                    if (t >= 1.0f) {
+                        st.hideProgress = st.animTargetProgress;
+                    } else {
+                        float eased = EaseOutCubic(t);
+                        st.hideProgress =
+                            st.animStartProgress +
+                            (st.animTargetProgress - st.animStartProgress) *
+                                eased;
+                        anyAnimating = true;
+                    }
                 }
                 ApplyTaskbarVisual(st, cfg);
             }
         }
-        WaitForSingleObject(g_stopEvent, anyAnimating ? 16 : static_cast<DWORD>(cfg.pollIntervalMs));
+
+        DWORD sleepMs =
+            anyAnimating ? 16 : static_cast<DWORD>(cfg.pollIntervalMs);
+        WaitForSingleObject(g_stopEvent, sleepMs);
     }
-    for (auto& [hwnd, st] : states) RestoreTaskbar(st);
-}
+
+    for (auto& [hwnd, st] : states) {
+        RestoreTaskbar(st);
+    }
 }
 
+}  // namespace
+
 BOOL Wh_ModInit() {
+    Wh_Log(L"Taskbar Auto-Hide (Hover Only) v1.0.1 initializing...");
     LoadSettings();
+
     g_stop.store(false, std::memory_order_relaxed);
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!g_stopEvent) return FALSE;
+    if (!g_stopEvent) {
+        return FALSE;
+    }
+
     g_workerThread = std::thread(WorkerLoop);
     return TRUE;
 }
+
 void Wh_ModUninit() {
+    Wh_Log(L"Taskbar Auto-Hide (Hover Only) v1.0.1 uninitializing...");
     g_stop.store(true, std::memory_order_relaxed);
-    if (g_stopEvent) SetEvent(g_stopEvent);
-    if (g_workerThread.joinable()) g_workerThread.join();
-    if (g_stopEvent) { CloseHandle(g_stopEvent); g_stopEvent = nullptr; }
+    if (g_stopEvent) {
+        SetEvent(g_stopEvent);
+    }
+    if (g_workerThread.joinable()) {
+        g_workerThread.join();
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
 }
-void Wh_ModSettingsChanged() { LoadSettings(); }
+
+void Wh_ModSettingsChanged() {
+    LoadSettings();
+}
