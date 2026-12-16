@@ -7,7 +7,7 @@
 // @github          https://github.com/IMiloDev
 // @homepage        https://github.com/IMiloDev/Overhaulded-Desktop-Grid
 // @include         explorer.exe
-// @compilerOptions -lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -loleaut32 -lshell32 -lwindowscodecs
+// @compilerOptions -lcomctl32 -ld2d1 -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32 -luuid -lole32 -lshell32 -lwindowscodecs
 // ==/WindhawkMod==
 // ==WindhawkModReadme==
 /*
@@ -17,7 +17,7 @@ A visual enhancement for the Windows desktop, bringing a more dynamic and polish
 
 Modern Desktop Environment Manage introduces an interactive desktop grid, visual drop-target feedback, and smooth icon settling animations — while keeping the familiar Windows desktop workflow.
 
-You can also can [see the original repo here.](https://github.com/IMiloDev/Overhaulded-Desktop-Grid)
+You can also [see the original repo here.](https://github.com/IMiloDev/Overhaulded-Desktop-Grid)
 
 ![Modern Desktop Environment Manage](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/thumbnail.png)
 
@@ -59,8 +59,7 @@ Subtle visual details that give the desktop a more refined appearance.
 ## Preview
 
 ![Desktop Grid preview](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Icon_Drag.webp)
-
-**Icon Dragging**
+ **Icon Dragging**
 
 ![Color Scheme preview](https://raw.githubusercontent.com/IMiloDev/Overhaulded-Desktop-Grid/main/assets/Colorsheme.png)
 
@@ -85,7 +84,7 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1
   - EnableDesktopGrid: true
     $name: Enable Desktop Grid
     $description: Show the proximity-based desktop grid while dragging icons.
-  - EnableDesktopBlur: false
+  - EnableDesktopBlur: true
     $name: Enable Desktop Blur
     $description: Apply subtle live Gaussian blur to the desktop background while keeping desktop icons above it.
   - DesktopBlurAmount: 5
@@ -140,7 +139,6 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1
 #include <shellapi.h>
 #include <d2d1.h>
 #include <d2d1_1.h>
-#include <d2d1effects.h>
 #include <wincodec.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
@@ -160,11 +158,14 @@ See the [LICENSE](https://github.com/IMiloDev/Overhaulded-Desktop-Grid?tab=MIT-1
 #include <climits>
 #include <cstdint>
 #include <vector>
-#include <optional>
+#include <string>
 
 namespace {
 
 constexpr UINT_PTR kSubclassId = 0x4F444747;
+constexpr float kGridFrostedFadeInDurationMs = 220.0f;
+
+float SmoothStep(float value);
 constexpr int kFrameIntervalMs = 16;
 constexpr LONGLONG kIconSettleFrameInterval100ns = 166667;
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
@@ -318,9 +319,37 @@ int g_lastOverlayWidth = 0;
 int g_lastOverlayHeight = 0;
 bool g_overlayPositionValid = false;
 
-} // namespace
 
 constexpr wchar_t kGridFrostedHostClass[] = L"OverhauldedGridWallpaperBlurHost";
+UINT g_gridFrostedHostCommandMessage = 0;
+
+enum class GridFrostedHostCommandType : UINT {
+    Create, Destroy, PositionAndShow, Hide
+};
+
+struct GridFrostedHostCommand {
+    GridFrostedHostCommandType type;
+    HWND parent = nullptr;
+    HWND host = nullptr;
+    HWND insertAfter = HWND_TOP;
+    HWND wallpaperWorker = nullptr;
+    HINSTANCE module = nullptr;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    bool success = false;
+    bool reorderWallpaperWorker = false;
+};
+
+bool DispatchGridFrostedHostCommand(HWND desktopView, GridFrostedHostCommand& command) {
+    if (!desktopView || !IsWindow(desktopView) || !g_gridFrostedHostCommandMessage)
+        return false;
+    SendMessageW(desktopView, g_gridFrostedHostCommandMessage,
+        0, reinterpret_cast<LPARAM>(&command));
+    return command.success;
+}
+
 
 LRESULT CALLBACK GridFrostedHostWndProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == WM_NCHITTEST) return HTTRANSPARENT;
@@ -347,19 +376,12 @@ DesktopWallpaperTarget FindDesktopWallpaperTarget(HWND desktopView) {
     if (wcscmp(parentClass, L"Progman") == 0) {
         target.desktopView = desktopView;
         target.raisedDesktop =
-            (GetWindowLongPtrW(desktopParent, GWL_EXSTYLE) & 0x00200000L) != 0;
+            (GetWindowLongPtrW(desktopParent, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) != 0;
 
         if (target.raisedDesktop) {
             target.parent = desktopParent;
             HWND worker = FindWindowExW(desktopParent, desktopView,
                 L"WorkerW", nullptr);
-            if (!worker) {
-                DWORD_PTR messageResult = 0;
-                SendMessageTimeoutW(desktopParent, 0x052C, 0xD, 0x1,
-                    SMTO_ABORTIFHUNG | SMTO_NORMAL, 1000, &messageResult);
-                worker = FindWindowExW(desktopParent, desktopView,
-                    L"WorkerW", nullptr);
-            }
             target.wallpaperWorker = worker && IsWindow(worker) ? worker : nullptr;
             return target;
         }
@@ -390,58 +412,48 @@ class GridFrostedHost {
 public:
     HWND Window() const { return host_; }
 
-    bool Prewarm(POINT cursor, float blurAmount) {
-        if (blurAmount < 0.5f || !g_d3dDevice || !g_d2dContext ||
-            !g_compositionDevice) return false;
-
-        HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+    bool PrepareWallpaperForCursor(POINT cursor, float blurAmount,
+                                   HMONITOR& monitor, RECT& rect,
+                                   int& width, int& height, int& radius) {
+        if (blurAmount < 0.5f) return false;
+        monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
         MONITORINFO mi = {};
         mi.cbSize = sizeof(mi);
         if (!monitor || !GetMonitorInfoW(monitor, &mi)) return false;
-
-        const RECT rect = mi.rcMonitor;
-        const int width = rect.right - rect.left;
-        const int height = rect.bottom - rect.top;
+        rect = mi.rcMonitor;
+        width = rect.right - rect.left;
+        height = rect.bottom - rect.top;
         if (width <= 0 || height <= 0 ||
             static_cast<uint64_t>(width) * height > 16777216ull) return false;
-
-        HWND desktopView = g_defView.load();
-        if (!desktopView || !IsWindow(desktopView)) return false;
-        const DesktopWallpaperTarget target =
-            FindDesktopWallpaperTarget(desktopView);
-        if (!target.parent || !IsWindow(target.parent) ||
-            !EnsureWindow(target.parent)) return false;
-
-        const int radius = std::clamp(
-            static_cast<int>(std::lround(blurAmount)), 0, 20);
+        radius = std::clamp(static_cast<int>(std::lround(blurAmount)), 0, 20);
         const bool rebuild = monitor_ != monitor ||
             memcmp(&lastRect_, &rect, sizeof(rect)) != 0 ||
             radius != lastRadius_ || !pixelsReady_;
-        if (rebuild) {
-            if (!BuildWallpaper(width, height, radius)) return false;
-            if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
-            sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
-        }
-        if (!EnsureCompositionResources(width, height)) return false;
-
+        if (!rebuild) return true;
+        if (!BuildWallpaper(width, height, radius)) return false;
+        if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
+        sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
         monitor_ = monitor;
         lastRect_ = rect;
         lastRadius_ = radius;
         return true;
     }
 
+    bool Prewarm(POINT cursor, float blurAmount) {
+        HMONITOR monitor = nullptr;
+        RECT rect = {};
+        int width = 0, height = 0, radius = 0;
+        return PrepareWallpaperForCursor(cursor, blurAmount,
+            monitor, rect, width, height, radius);
+    }
+
     bool Update(POINT cursor, float blurAmount, float opacityMultiplier = 1.0f) {
         if (blurAmount < 0.5f) { Hide(); return true; }
-        HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
-        MONITORINFO mi = {};
-        mi.cbSize = sizeof(mi);
-        if (!monitor || !GetMonitorInfoW(monitor, &mi)) { Hide(); return false; }
-
-        const RECT rect = mi.rcMonitor;
-        const int width = rect.right - rect.left;
-        const int height = rect.bottom - rect.top;
-        if (width <= 0 || height <= 0 ||
-            static_cast<uint64_t>(width) * height > 16777216ull) {
+        HMONITOR monitor = nullptr;
+        RECT rect = {};
+        int width = 0, height = 0, radius = 0;
+        if (!PrepareWallpaperForCursor(cursor, blurAmount,
+                monitor, rect, width, height, radius)) {
             Hide(); return false;
         }
 
@@ -450,39 +462,43 @@ public:
         const DesktopWallpaperTarget target =
             FindDesktopWallpaperTarget(desktopView);
         if (!target.parent || !IsWindow(target.parent)) { Hide(); return false; }
-        if (!EnsureWindow(target.parent)) return false;
+        if (!EnsureWindow(target.parent, desktopView)) return false;
 
-        const int radius = std::clamp(static_cast<int>(std::lround(blurAmount)), 0, 20);
-        const bool rebuild = monitor_ != monitor ||
-            memcmp(&lastRect_, &rect, sizeof(rect)) != 0 ||
-            radius != lastRadius_ || !pixelsReady_;
-        if (rebuild) {
-            if (!BuildWallpaper(width, height, radius)) {
+        const POINT childPosition = {rect.left, rect.top};
+        const bool targetChanged = hostParent_ != target.parent ||
+            hostDesktopView_ != desktopView || hostWallpaperWorker_ != target.wallpaperWorker;
+        const bool positionChanged = !shown_ || targetChanged ||
+            hostX_ != childPosition.x || hostY_ != childPosition.y ||
+            hostWidth_ != width || hostHeight_ != height;
+        if (positionChanged) {
+            GridFrostedHostCommand positionCommand = {};
+            positionCommand.type = GridFrostedHostCommandType::PositionAndShow;
+            positionCommand.host = host_;
+            positionCommand.insertAfter = target.raisedDesktop ? target.desktopView : HWND_TOP;
+            positionCommand.wallpaperWorker = target.wallpaperWorker;
+            positionCommand.reorderWallpaperWorker = targetChanged || !shown_;
+            positionCommand.x = childPosition.x;
+            positionCommand.y = childPosition.y;
+            positionCommand.width = width;
+            positionCommand.height = height;
+            if (!DispatchGridFrostedHostCommand(desktopView, positionCommand)) {
                 Hide(); return false;
             }
-            if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
-            sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
-        }
-
-        POINT destination = {rect.left, rect.top};
-        POINT childPosition = destination;
-        MapWindowPoints(HWND_DESKTOP, target.parent, &childPosition, 1);
-        HWND insertAfter = target.raisedDesktop ? target.desktopView : HWND_TOP;
-        if (!SetWindowPos(host_, insertAfter, childPosition.x, childPosition.y,
-                width, height, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW)) {
-            Hide(); return false;
-        }
-        if (target.raisedDesktop && target.wallpaperWorker &&
-            GetParent(target.wallpaperWorker) == target.parent) {
-            SetWindowPos(target.wallpaperWorker, host_, 0, 0, 0, 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            hostParent_ = target.parent;
+            hostDesktopView_ = desktopView;
+            hostWallpaperWorker_ = target.wallpaperWorker;
+            hostX_ = childPosition.x;
+            hostY_ = childPosition.y;
+            hostWidth_ = width;
+            hostHeight_ = height;
         }
 
         const ULONGLONG now = GetTickCount64();
         if (!shown_) fadeStartTick_ = now;
         float fadeProgress = std::clamp(
-            static_cast<float>(now - fadeStartTick_) / 220.0f, 0.0f, 1.0f);
-        fadeProgress = fadeProgress * fadeProgress * (3.0f - 2.0f * fadeProgress);
+            static_cast<float>(now - fadeStartTick_) / kGridFrostedFadeInDurationMs,
+            0.0f, 1.0f);
+        fadeProgress = SmoothStep(fadeProgress);
         fadeProgress *= std::clamp(opacityMultiplier, 0.0f, 1.0f);
         if (!PresentCompositionFrame(width, height, fadeProgress)) {
             Hide(); return false;
@@ -495,22 +511,60 @@ public:
     }
 
     void Hide() {
-        if (host_ && shown_) ShowWindow(host_, SW_HIDE);
+        if (host_ && shown_) {
+            GridFrostedHostCommand command = {};
+            command.type = GridFrostedHostCommandType::Hide;
+            command.host = host_;
+            DispatchGridFrostedHostCommand(g_defView.load(), command);
+        }
         shown_ = false;
+    }
+
+    void ClearCpuCache() {
+        std::vector<uint32_t>().swap(pixels_);
+        pixelsReady_ = false;
+        monitor_ = nullptr;
+        lastRect_ = {};
+        lastRadius_ = -1;
+        if (sourceBitmap_) { sourceBitmap_->Release(); sourceBitmap_ = nullptr; }
+        sourceBitmapWidth_ = sourceBitmapHeight_ = 0;
+    }
+
+    void ReleaseForIdle() {
+        Hide();
+        ReleaseCompositionResources();
+        if (host_) {
+            GridFrostedHostCommand command = {};
+            command.type = GridFrostedHostCommandType::Destroy;
+            command.host = host_;
+            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            host_ = nullptr;
+        }
+        shown_ = false;
+        hostParent_ = hostDesktopView_ = hostWallpaperWorker_ = nullptr;
+        hostX_ = hostY_ = hostWidth_ = hostHeight_ = 0;
+        fadeStartTick_ = 0;
     }
 
     void Shutdown() {
         Hide();
-        surface_.Destroy();
-        pixels_.clear();
-        pixelsReady_ = false;
         ReleaseCompositionResources();
-        if (host_) { DestroyWindow(host_); host_ = nullptr; }
+        if (host_) {
+            GridFrostedHostCommand command = {};
+            command.type = GridFrostedHostCommandType::Destroy;
+            command.host = host_;
+            DispatchGridFrostedHostCommand(g_defView.load(), command);
+            host_ = nullptr;
+        }
+        std::vector<uint32_t>().swap(pixels_);
+        pixelsReady_ = false;
         if (classRegistered_) {
             UnregisterClassW(kGridFrostedHostClass, module_);
             classRegistered_ = false;
         }
         module_ = nullptr;
+        hostParent_ = hostDesktopView_ = hostWallpaperWorker_ = nullptr;
+        hostX_ = hostY_ = hostWidth_ = hostHeight_ = 0;
         monitor_ = nullptr;
         lastRect_ = {};
         lastRadius_ = -1;
@@ -518,12 +572,20 @@ public:
     }
 
 private:
-    bool EnsureWindow(HWND parent) {
+    bool EnsureWindow(HWND parent, HWND desktopView) {
         if (host_ && IsWindow(host_)) {
-            if (GetParent(host_) == parent) return true;
+            if (hostParent_ == parent) return true;
             ReleaseCompositionResources();
-            DestroyWindow(host_);
+            GridFrostedHostCommand destroyCommand = {};
+            destroyCommand.type = GridFrostedHostCommandType::Destroy;
+            destroyCommand.host = host_;
+            if (!DispatchGridFrostedHostCommand(desktopView, destroyCommand)) return false;
             host_ = nullptr;
+            hostParent_ = nullptr;
+        } else if (host_) {
+            host_ = nullptr;
+            hostParent_ = nullptr;
+            ReleaseCompositionResources();
         }
         module_ = g_overlayModuleInstance;
         if (!module_) return false;
@@ -533,14 +595,15 @@ private:
             wc.lpfnWndProc = GridFrostedHostWndProc;
             wc.hInstance = module_;
             wc.lpszClassName = kGridFrostedHostClass;
-            if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
-                return false;
+            if (!RegisterClassExW(&wc)) return false;
             classRegistered_ = true;
         }
-        host_ = CreateWindowExW(WS_EX_TOOLWINDOW |
-            WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-            kGridFrostedHostClass, L"Overhaulded Desktop Wallpaper Blur", WS_CHILD,
-            0, 0, 1, 1, parent, nullptr, module_, nullptr);
+        GridFrostedHostCommand createCommand = {};
+        createCommand.type = GridFrostedHostCommandType::Create;
+        createCommand.parent = parent;
+        createCommand.module = module_;
+        if (!DispatchGridFrostedHostCommand(desktopView, createCommand)) return false;
+        host_ = createCommand.host;
         return host_ != nullptr;
     }
 
@@ -732,8 +795,6 @@ private:
                     BoxBlur(scratch, pixels_, width, height, radius, false);
                 }
             }
-            if (!surface_.Create(width, height)) break;
-            memcpy(surface_.bits, pixels_.data(), static_cast<size_t>(bytes));
             pixelsReady_ = true;
             success = true;
         } while (false);
@@ -788,12 +849,18 @@ private:
     HINSTANCE module_ = nullptr;
     bool classRegistered_ = false;
     bool shown_ = false;
+    HWND hostParent_ = nullptr;
+    HWND hostDesktopView_ = nullptr;
+    HWND hostWallpaperWorker_ = nullptr;
+    int hostX_ = 0;
+    int hostY_ = 0;
+    int hostWidth_ = 0;
+    int hostHeight_ = 0;
     bool pixelsReady_ = false;
     HMONITOR monitor_ = nullptr;
     RECT lastRect_ = {};
     int lastRadius_ = -1;
     ULONGLONG fadeStartTick_ = 0;
-    Dib surface_;
     std::vector<uint32_t> pixels_;
     IDXGISwapChain1* compositionSwapChain_ = nullptr;
     IDCompositionTarget* compositionTarget_ = nullptr;
@@ -806,9 +873,9 @@ private:
     int sourceBitmapHeight_ = 0;
     bool compositionAttached_ = false;
 };
-[[clang::no_destroy]] static GridFrostedHost g_gridFrosted;
+static GridFrostedHost g_gridFrosted;
 
-namespace {
+LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam);
 
 uint64_t MixSceneHash(uint64_t hash, int64_t value) {
     hash ^= static_cast<uint64_t>(value);
@@ -958,6 +1025,8 @@ void ReleaseD2DTarget() {
     }
 }
 
+void UnregisterOverlayWindowClass();
+
 bool CreateOverlay(bool gpuComposition) {
     if (g_overlay && IsWindow(g_overlay)) return true;
 
@@ -973,7 +1042,7 @@ bool CreateOverlay(bool gpuComposition) {
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = moduleInstance;
     wc.lpszClassName = kOverlayWindowClassName;
-    if (!RegisterClassW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassW(&wc)) {
         return false;
     }
     g_overlayModuleInstance = moduleInstance;
@@ -986,18 +1055,24 @@ bool CreateOverlay(bool gpuComposition) {
         exStyle, kOverlayWindowClassName, L"", WS_POPUP,
         0, 0, 1, 1, nullptr, nullptr, wc.hInstance, nullptr);
     g_overlayPositionValid = false;
-    if (g_overlay && gpuComposition &&
+    if (!g_overlay) {
+        UnregisterOverlayWindowClass();
+        return false;
+    }
+    if (gpuComposition &&
         !SetLayeredWindowAttributes(g_overlay, 0, 255, LWA_ALPHA)) {
         DestroyWindow(g_overlay);
         g_overlay = nullptr;
+        UnregisterOverlayWindowClass();
         return false;
     }
-    return g_overlay != nullptr;
+    return true;
 }
 
 void DestroyOverlay() {
     if (g_overlay && IsWindow(g_overlay)) DestroyWindow(g_overlay);
     g_overlay = nullptr;
+    UnregisterOverlayWindowClass();
 }
 
 void UnregisterOverlayWindowClass() {
@@ -1209,7 +1284,6 @@ bool EnsureGpuSurface(int width, int height) {
 }
 
 bool InitializeFallbackRenderer() {
-    g_gridFrosted.Hide();
     ReleaseGpuResources();
     DestroyOverlay();
     g_surface.Destroy();
@@ -1266,11 +1340,18 @@ public:
     explicit SharedSrwLockGuard(SRWLOCK& lock) : m_lock(lock) {
         AcquireSRWLockShared(&m_lock);
     }
-    ~SharedSrwLockGuard() { ReleaseSRWLockShared(&m_lock); }
+    ~SharedSrwLockGuard() { if (m_locked) ReleaseSRWLockShared(&m_lock); }
+    void Unlock() {
+        if (m_locked) {
+            ReleaseSRWLockShared(&m_lock);
+            m_locked = false;
+        }
+    }
     SharedSrwLockGuard(const SharedSrwLockGuard&) = delete;
     SharedSrwLockGuard& operator=(const SharedSrwLockGuard&) = delete;
 private:
     SRWLOCK& m_lock;
+    bool m_locked = true;
 };
 
 class ExclusiveSrwLockGuard {
@@ -1361,9 +1442,9 @@ void LoadSettings() {
     g_iconSettlingEnabled.store(Wh_GetIntSetting(L"IconSettling.EnableIconSettling") != 0);
     g_iconSettleDurationMs.store(std::clamp(
         Wh_GetIntSetting(L"IconSettling.IconSettleDuration"), 100, 1000));
-    PCWSTR frameRate = Wh_GetStringSetting(L"IconSettling.IconSettleFrameRate");
-    const bool use30Fps = frameRate && wcscmp(frameRate, L"30") == 0;
-    Wh_FreeStringSetting(frameRate);
+    const auto frameRate = WindhawkUtils::StringSetting::make(
+        L"IconSettling.IconSettleFrameRate");
+    const bool use30Fps = wcscmp(frameRate.get(), L"30") == 0;
     g_iconSettleFrameRate.store(use30Fps ? 30 : 60);
     if (!g_iconTiltEnabled.load()) {
         g_tiltX.store(0.0f);
@@ -1665,7 +1746,6 @@ bool ContainsCell(const std::vector<POINT>& sortedCells, int x, int y) {
 }
 
 void RenderWhiteboard() {
-    g_gridFrosted.Hide();
     if (!g_overlay || !IsWindow(g_overlay)) return;
 
     POINT origin = {
@@ -1793,8 +1873,28 @@ void RenderWhiteboard() {
 }
 
 bool RenderDropAnimation(ULONGLONG now) {
-    g_gridFrosted.Hide();
     if (!g_dropAnimationActive.load() || !g_overlay || !IsWindow(g_overlay)) return false;
+
+    if (g_blurDropFadeActive.load()) {
+        const ULONGLONG fadeStart = g_blurDropFadeStart.load();
+        const ULONGLONG fadeElapsed = now >= fadeStart ? now - fadeStart : 0;
+        const float fadeProgress = std::clamp(
+            static_cast<float>(fadeElapsed) / kBlurDropFadeDurationMs,
+            0.0f, 1.0f);
+        const float blurOpacity = 1.0f - SmoothStep(fadeProgress);
+        if (g_desktopGridEnabled.load() && g_desktopBlurEnabled.load() &&
+            g_rendererReady && blurOpacity > 0.001f) {
+            g_gridFrosted.Update(g_releaseCursor,
+                static_cast<float>(g_desktopBlurAmount.load()), blurOpacity);
+        } else {
+            g_gridFrosted.Hide();
+        }
+        if (fadeProgress >= 1.0f) {
+            g_blurDropFadeActive.store(false);
+            g_gridFrosted.Hide();
+        }
+    }
+
     SharedSrwLockGuard imageGuard(g_dropImageLock);
     if (!g_dropAnimationActive.load()) return false;
     const float t = std::clamp(static_cast<float>(now - g_dropAnimationStart) /
@@ -2348,6 +2448,7 @@ void RenderGrid() {
         return;
     }
 
+    dragStateGuard.Unlock();
     if (g_desktopBlurEnabled.load()) {
         float blurOpacity = 1.0f;
         if (g_blurDropFadeActive.load()) {
@@ -3161,6 +3262,9 @@ void BeginDrag(HWND listView, const NMLISTVIEW* notification) {
     g_baseCenter.y += static_cast<LONG>(std::lround(g_pitchY * kGridVerticalOffsetCells));
     CacheFolderCells(listView, notification->iItem);
     g_dragButton = notification->hdr.code == LVN_BEGINRDRAG ? VK_RBUTTON : VK_LBUTTON;
+    // A new drag takes priority over the previous drop's blur fade.
+    g_blurDropFadeActive.store(false);
+    g_blurDropFadeStart.store(0);
     g_releaseTick = 0;
     g_dropFinished = false;
     g_dragStartTick = GetTickCount64();
@@ -3172,8 +3276,54 @@ void BeginDrag(HWND listView, const NMLISTVIEW* notification) {
     WakeRenderThread();
 }
 
+LRESULT HandleGridFrostedHostCommand(HWND hwnd, LPARAM lParam) {
+    auto* command = reinterpret_cast<GridFrostedHostCommand*>(lParam);
+    if (!command) return 0;
+    switch (command->type) {
+    case GridFrostedHostCommandType::Create:
+        command->host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE |
+            WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY,
+            kGridFrostedHostClass, L"Overhaulded Desktop Wallpaper Blur", WS_CHILD,
+            0, 0, 1, 1, command->parent, nullptr, command->module, nullptr);
+        command->success = command->host != nullptr;
+        break;
+    case GridFrostedHostCommandType::Destroy:
+        command->success = command->host && IsWindow(command->host) &&
+            DestroyWindow(command->host);
+        break;
+    case GridFrostedHostCommandType::PositionAndShow:
+        command->success = command->host && IsWindow(command->host);
+        if (command->success) {
+            POINT position = {command->x, command->y};
+            HWND parent = GetParent(command->host);
+            if (!parent) {
+                command->success = false;
+            } else {
+                MapWindowPoints(HWND_DESKTOP, parent, &position, 1);
+                command->success = SetWindowPos(command->host, command->insertAfter,
+                    position.x, position.y, command->width, command->height,
+                    SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+            }
+        }
+        if (command->success && command->reorderWallpaperWorker &&
+            command->wallpaperWorker && IsWindow(command->wallpaperWorker) &&
+            GetParent(command->wallpaperWorker) == GetParent(command->host)) {
+            SetWindowPos(command->wallpaperWorker, command->host, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
+        break;
+    case GridFrostedHostCommandType::Hide:
+        command->success = command->host && IsWindow(command->host);
+        if (command->success) ShowWindow(command->host, SW_HIDE);
+        break;
+    }
+    return 1;
+}
+
 LRESULT CALLBACK DefViewSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
                                      LPARAM lParam, DWORD_PTR refData) {
+    if (message == g_gridFrostedHostCommandMessage)
+        return HandleGridFrostedHostCommand(hwnd, lParam);
     if (message == WM_NOTIFY && lParam) {
         const NMHDR* header = reinterpret_cast<const NMHDR*>(lParam);
         HWND listView = g_listView.load();
@@ -3572,6 +3722,8 @@ DWORD WINAPI RenderThread(LPVOID) {
     bool discoverDesktop = true;
     ULONGLONG nextRendererAttempt = 0;
     bool blurPrewarmed = false;
+    ULONGLONG rendererIdleSince = 0;
+    constexpr ULONGLONG kRendererIdleReleaseMs = 5000;
     LARGE_INTEGER renderQpcFrequency = {};
     QueryPerformanceFrequency(&renderQpcFrequency);
 
@@ -3590,26 +3742,43 @@ DWORD WINAPI RenderThread(LPVOID) {
             discoverDesktop = false;
         }
 
-        if (!g_dragActive.load() && !g_iconSettleActive.load() &&
-            !g_cancelAnimationActive.load() && g_desktopGridEnabled.load()) {
-            if (!g_rendererReady && now >= nextRendererAttempt) {
-                g_rendererReady = InitializeRenderer();
-                if (!g_rendererReady) nextRendererAttempt = now + 1000;
+        const bool rendererBusy = g_dragActive.load() ||
+            g_iconSettleActive.load() || g_cancelAnimationActive.load() ||
+            g_blurDropFadeActive.load();
+        if (rendererBusy) {
+            rendererIdleSince = 0;
+        } else if (g_rendererReady) {
+            if (!rendererIdleSince) rendererIdleSince = now;
+            if (now - rendererIdleSince >= kRendererIdleReleaseMs) {
+                g_gridFrosted.ReleaseForIdle();
+                ReleaseGpuResources();
+                DestroyOverlay();
+                if (g_d2dFactory) { g_d2dFactory->Release(); g_d2dFactory = nullptr; }
+                if (g_d2dFactory1) { g_d2dFactory1->Release(); g_d2dFactory1 = nullptr; }
+                g_surface.Destroy();
+                g_surfaceWidth = g_surfaceHeight = 0;
+                g_rendererReady = false;
+                g_hasLastScene = false;
+                g_lastFrameWasAnimated = false;
+                rendererIdleSince = 0;
             }
-            if (!g_desktopBlurEnabled.load()) {
-                blurPrewarmed = false;
-            } else if (g_rendererReady && !blurPrewarmed &&
-                now >= nextRendererAttempt &&
-                g_desktopBlurAmount.load() >= 1) {
-                POINT prewarmCursor = {};
-                if (GetCursorPos(&prewarmCursor) &&
-                    g_gridFrosted.Prewarm(prewarmCursor,
-                        static_cast<float>(g_desktopBlurAmount.load()))) {
-                    blurPrewarmed = true;
-                } else {
-                    nextRendererAttempt = now + 1000;
-                }
+        }
+
+        if (!rendererBusy && g_desktopBlurEnabled.load() &&
+            g_desktopGridEnabled.load() && !blurPrewarmed &&
+            now >= nextRendererAttempt && g_desktopBlurAmount.load() >= 1) {
+            POINT prewarmCursor = {};
+            if (GetCursorPos(&prewarmCursor) &&
+                g_gridFrosted.Prewarm(prewarmCursor,
+                    static_cast<float>(g_desktopBlurAmount.load()))) {
+                blurPrewarmed = true;
+            } else {
+                nextRendererAttempt = now + 1000;
             }
+        }
+        if (!g_desktopBlurEnabled.load()) {
+            blurPrewarmed = false;
+            g_gridFrosted.ClearCpuCache();
         }
 
         if (g_cancelAnimationActive.load()) {
@@ -3617,6 +3786,7 @@ DWORD WINAPI RenderThread(LPVOID) {
                 StopDrag();
             } else if (g_rendererReady && g_desktopGridEnabled.load()) {
                 RenderGrid();
+                if (g_freePlacementMode) g_gridFrosted.Hide();
             } else {
                 HideOverlay();
             }
@@ -3651,9 +3821,11 @@ DWORD WINAPI RenderThread(LPVOID) {
                         const bool dropRendered = RenderDropAnimation(now);
                         if (!dropRendered && !g_dropAnimationActive.load()) {
                             RenderGrid();
+                            if (g_freePlacementMode) g_gridFrosted.Hide();
                         }
                     } else {
                         RenderGrid();
+                        if (g_freePlacementMode) g_gridFrosted.Hide();
                     }
                 } else {
                     HideOverlay();
@@ -3669,8 +3841,7 @@ DWORD WINAPI RenderThread(LPVOID) {
             const float fadeProgress = std::clamp(
                 static_cast<float>(fadeElapsed) / kBlurDropFadeDurationMs,
                 0.0f, 1.0f);
-            const float eased = fadeProgress * fadeProgress *
-                (3.0f - 2.0f * fadeProgress);
+            const float eased = SmoothStep(fadeProgress);
             const float blurOpacity = 1.0f - eased;
             if (g_desktopGridEnabled.load() && g_desktopBlurEnabled.load() &&
                 g_rendererReady && blurOpacity > 0.001f) {
@@ -3721,7 +3892,7 @@ DWORD WINAPI RenderThread(LPVOID) {
     return 0;
 }
 
-}
+} // namespace
 
 BOOL Wh_ModInit() {
     LoadSettings();
@@ -3733,6 +3904,8 @@ BOOL Wh_ModInit() {
     }
 
     g_dragImageMessage = RegisterWindowMessageW(DI_GETDRAGIMAGE);
+    g_gridFrostedHostCommandMessage = RegisterWindowMessageW(
+        L"OverhauldedDesktopGrid_FrostedHostCommand");
 
     g_iconSettleFrameMessage = RegisterWindowMessageW(
         L"OverhauldedDesktopGrid_IconSettleFrame");
