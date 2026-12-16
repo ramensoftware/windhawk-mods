@@ -17,6 +17,10 @@
 A full dark theme for iTunes for Windows, which has never had one and ignores
 the Windows dark mode setting.
 
+![iTunes Dark Mode](https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-1.png)
+
+![iTunes Dark Mode](https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-2.png)
+
 It covers the library (songs, albums, artists, playlists, sidebar), For You,
 Browse, Radio and the Store, the mini player, the device (iPhone/iPad) pages,
 Song Info, Preferences, menus, pop-up dialogs, edit boxes and scrollbars.
@@ -454,44 +458,6 @@ static CGColorRef CGColorCreateGenericGray_Hook(CGFloat v, CGFloat a) {
     return CGColorCreateGenericGray_Original(v2, a);
 }
 
-// Shadings (WebKit CSS gradients): colours come from a callback, so wrap it.
-struct CGFunctionCallbacks { unsigned version; void (*evaluate)(void*, const CGFloat*, CGFloat*); void (*releaseInfo)(void*); };
-struct FnWrap { void* info; CGFunctionCallbacks cb; size_t range; };
-static void WrapEvaluate(void* p, const CGFloat* in, CGFloat* out) {
-    FnWrap* w = (FnWrap*)p;
-    w->cb.evaluate(w->info, in, out);
-    if (g_strength == 0 || !out) return;
-    if (w->range == 4) {
-        double r = out[0], g = out[1], b = out[2];
-        MapRGB(r, g, b);
-        out[0] = r; out[1] = g; out[2] = b;
-    } else if (w->range == 2) {
-        double v = out[0];
-        MapGray(v);
-        out[0] = v;
-    }
-}
-static void WrapRelease(void* p) {
-    FnWrap* w = (FnWrap*)p;
-    if (w->cb.releaseInfo) w->cb.releaseInfo(w->info);
-    delete w;
-}
-static const CGFunctionCallbacks g_wrapCallbacks = {0, WrapEvaluate, WrapRelease};
-typedef void* (*CGFunctionCreate_t)(void*, size_t, const CGFloat*, size_t, const CGFloat*, const CGFunctionCallbacks*);
-static CGFunctionCreate_t CGFunctionCreate_Original;
-static void* CGFunctionCreate_Hook(void* info, size_t dd, const CGFloat* dom, size_t rd, const CGFloat* rng,
-                                   const CGFunctionCallbacks* cb) {
-    int who = CALLER();
-    if (g_strength && cb && cb->evaluate && dd == 1 && (rd == 4 || rd == 2) && (who == CALLER_APP || who == CALLER_WEBKIT)) {
-        LogFirstUse(L"CGFunctionCreate (gradient colours)");
-        FnWrap* w = new FnWrap{info, *cb, rd};
-        void* f = CGFunctionCreate_Original(w, dd, dom, rd, rng, &g_wrapCallbacks);
-        if (!f) delete w;
-        return f;
-    }
-    return CGFunctionCreate_Original(info, dd, dom, rd, rng, cb);
-}
-
 // Gradients built from an array of CGColors
 typedef long CFIndex;
 typedef const void* CFArrayRef;
@@ -527,7 +493,10 @@ static CGGradientRef CGGradientCreateWithColors_Hook(CGColorSpaceRef sp, CFArray
 static CGColorGetComponents_t CGColorGetComponents_Original;
 static HMODULE g_quartzCore;
 static std::mutex g_compMutex;
-static std::unordered_map<unsigned long long, std::vector<CGFloat>> g_darkComps;
+// QuartzCore may hold on to the component pointer we return, so the arrays are
+// allocated on the process heap and deliberately never freed (they're tiny and
+// there is one per distinct colour).
+static std::unordered_map<unsigned long long, CGFloat*> g_darkComps;
 static const CGFloat* CGColorGetComponents_Hook(CGColorRef c) {
     const CGFloat* k = CGColorGetComponents_Original(c);
     if (!k || !c || g_strength == 0 || !pCGColorGetNumberOfComponents) return k;
@@ -555,12 +524,15 @@ static const CGFloat* CGColorGetComponents_Hook(CGColorRef c) {
     auto c8 = [](double v) { return (unsigned long long)(v < 0 ? 0 : v > 1 ? 255 : lround(v * 255)); };
     unsigned long long key = n << 40 | c8(r) << 24 | c8(g) << 16 | c8(b) << 8 | c8(a);
     std::lock_guard<std::mutex> lock(g_compMutex);
-    auto& v = g_darkComps[key];
-    if (v.empty()) {
+    CGFloat*& v = g_darkComps[key];
+    if (!v) {
+        v = (CGFloat*)HeapAlloc(GetProcessHeap(), 0, 4 * sizeof(CGFloat));
+        if (!v) return k;
         LogFirstUse(L"QuartzCore layer colour kept dark");
-        if (n == 4) v = {l, l, l, a}; else v = {l, a};
+        if (n == 4) { v[0] = l; v[1] = l; v[2] = l; v[3] = a; }
+        else { v[0] = l; v[1] = a; }
     }
-    return v.data();
+    return v;
 }
 
 // Built-in constants such as kCGColorBlack (CoreText's default text colour)
@@ -1791,7 +1763,10 @@ static LRESULT WINAPI DefDlgProcW_Hook(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 // iTunes keeps its artwork as PNGs in RCDATA resources (iTunesResources.dll).
 // We hand iTunes a recoloured copy of each PNG the first time it is loaded.
 
-struct ImgEntry { bool done = false; bool replaced = false; std::vector<BYTE> png; };
+// iTunes may keep pointers to resource data for as long as the resource module
+// is loaded, so replacement PNGs live in process-heap memory that is never
+// freed, not even when the mod unloads (the map below only owns its nodes).
+struct ImgEntry { bool done = false; bool replaced = false; BYTE* png = nullptr; DWORD size = 0; };
 static std::mutex g_imgMutex;
 static std::unordered_map<HRSRC, ImgEntry> g_imgs;   // only RCDATA resources are tracked
 static int g_imgCount = 0;
@@ -1931,10 +1906,19 @@ static ImgEntry* EnsureImage(HMODULE mod, HRSRC res) {
     ImgEntry& e = g_imgs[res];
     if (!e.done) {
         e.done = true;
+        if (replaced && !png.empty()) {
+            BYTE* copy = (BYTE*)HeapAlloc(GetProcessHeap(), 0, png.size());
+            if (copy) {
+                memcpy(copy, png.data(), png.size());
+                e.png = copy;
+                e.size = (DWORD)png.size();
+            } else {
+                replaced = false;
+            }
+        }
         e.replaced = replaced;
-        e.png.swap(png);
         if (replaced && g_log && g_imgCount < 50)
-            Wh_Log(L"Recoloured image resource (%lu -> %zu bytes)", size, e.png.size());
+            Wh_Log(L"Recoloured image resource (%lu -> %lu bytes)", size, e.size);
         if (replaced) g_imgCount++;
     }
     return &e;
@@ -1960,14 +1944,14 @@ static HRSRC WINAPI FindResourceW_Hook(HMODULE mod, LPCWSTR name, LPCWSTR type) 
 static HGLOBAL WINAPI LoadResource_Hook(HMODULE mod, HRSRC res) {
     if (!t_inImageWork && res) {
         ImgEntry* e = EnsureImage(mod, res);
-        if (e && e->replaced) return (HGLOBAL)e->png.data();   // LockResource returns this pointer
+        if (e && e->replaced) return (HGLOBAL)e->png;   // LockResource returns this pointer
     }
     return LoadResource_Original(mod, res);
 }
 static DWORD WINAPI SizeofResource_Hook(HMODULE mod, HRSRC res) {
     if (!t_inImageWork && res) {
         ImgEntry* e = EnsureImage(mod, res);
-        if (e && e->replaced) return (DWORD)e->png.size();
+        if (e && e->replaced) return e->size;
     }
     return SizeofResource_Original(mod, res);
 }
@@ -2023,7 +2007,6 @@ BOOL Wh_ModInit() {
         Hook(cg, "CGContextSetFillColorWithColor", (void*)CGContextSetFillColorWithColor_Hook, (void**)&CGContextSetFillColorWithColor_Original);
         Hook(cg, "CGContextSetStrokeColorWithColor", (void*)CGContextSetStrokeColorWithColor_Hook, (void**)&CGContextSetStrokeColorWithColor_Original);
         Hook(cg, "CGContextSetRGBStrokeColor", (void*)CGContextSetRGBStrokeColor_Hook, (void**)&CGContextSetRGBStrokeColor_Original);
-        Hook(cg, "CGFunctionCreate", (void*)CGFunctionCreate_Hook, (void**)&CGFunctionCreate_Original);
         {
             HMODULE cf = LoadFromITunesFolder(L"CoreFoundation.dll");
             if (cf) {
