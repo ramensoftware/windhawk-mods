@@ -24,15 +24,15 @@ Puts an animated orb on the Windows 11 Start button.
 
 That is all. Point at Start and an animated orb plays half again as fast; hold the click and it
 plays backwards. Two orbs react in their own way: Obsidian's light follows your pointer and the stone
-sinks when pressed, and Blue Jelly wobbles when you flick across it and squashes when pressed. These
-reactions are skipped when Windows' animation effects are turned off.
+sinks when pressed, and Blue Jelly wobbles when you flick across it and squashes when pressed. When
+Windows' animation effects are turned off, these reactions are skipped and Obsidian holds still.
 
 Obsidian, the default orb, is part of the mod and needs no network access. Each of the other orbs is
 downloaded once, the first time you pick it, from
 [the mod's repository](https://github.com/Frozt-src/start-orb/tree/ad30b412ef29a1b3c8713f1acf88ab98cf6a6fb8/assets/orbs)
 on GitHub (0.2 to 1.4 MB each), and kept in Windhawk's storage folder, so it works offline from then
-on. Until a download finishes, the orb you had stays; if it fails, the mod retries once a minute, five
-times, and again the next time Explorer starts or you save the settings.
+on. Until a download finishes, the orb you had stays; if it fails, the mod tries up to five times, a
+minute apart, and again the next time Explorer starts or you save the settings.
 
 ## Using your own picture
 
@@ -56,6 +56,17 @@ frames into "Animation frames" and the mod plays them.
 It works alongside other taskbar mods, including Windows 11 Taskbar Styler: it does not use the
 XAML diagnostics channel that only one mod can hold. If a Styler theme also restyles the Start
 button, remove that part of the theme so the two do not draw over each other.
+
+## Start Orb or Start Button Replacer?
+
+For a custom Start icon with a separate picture for each state, use
+[Start Button Replacer](https://windhawk.net/mods/start-button-replacer). Start Orb is for animated
+orbs: a ready-made gallery, and animations whose playback reacts when you point at or press Start.
+
+## Help and feedback
+
+Questions, problems or ideas? [Open an issue](https://github.com/Frozt-src/start-orb/issues) on
+GitHub. Please mention your Windows version, the orb you picked, and any other taskbar mods you use.
 */
 // ==/WindhawkModReadme==
 
@@ -1438,10 +1449,15 @@ void ReloadSettings() {
 // Downloading an orb's sheet (its own thread: a download must not hold up Explorer or Windhawk)
 // ---------------------------------------------------------------------------------------------
 
-std::mutex g_downloadMutex;                          // guards the three below
-std::thread g_downloadThread;
+std::mutex g_downloadMutex;                          // guards the four below
+// Joined and reset in Wh_ModUninit. Never destroyed at process exit, where Wh_ModUninit is not
+// called and destroying a joinable std::thread would end Explorer.
+[[clang::no_destroy]] std::optional<std::thread> g_downloadThread;
 const BuiltInOrb* g_downloadWanted = nullptr;        // the newest request; an older one is dropped
 HANDLE g_downloadWake = nullptr;                     // auto-reset: a new request, or unloading
+// Set in Wh_ModAfterInit. Before it, a request is only recorded: Wh_ModInit may still fail, and then
+// Wh_ModUninit is not called to stop a thread.
+bool g_downloadsAllowed = false;
 
 // Fetches the sheet and puts it in the storage folder. Only a file of exactly the expected size and
 // content is kept.
@@ -1507,11 +1523,9 @@ void DownloadThread() {
     }
 }
 
-// Asks for the orb's sheet to be downloaded. Returns at once; the settings are read again when it
-// has arrived.
-void RequestOrbDownload(BuiltInOrb const& orb) {
-    const std::lock_guard lock(g_downloadMutex);
-    if (g_unloading) {
+// Starts the thread if needed and wakes it for g_downloadWanted. Call with g_downloadMutex held.
+void WakeDownloadThreadLocked() {
+    if (g_unloading || !g_downloadsAllowed || !g_downloadWanted) {
         return;
     }
     if (!g_downloadWake) {
@@ -1520,11 +1534,25 @@ void RequestOrbDownload(BuiltInOrb const& orb) {
             return;
         }
     }
-    g_downloadWanted = &orb;
-    if (!g_downloadThread.joinable()) {
-        g_downloadThread = std::thread(DownloadThread);
+    if (!g_downloadThread) {
+        g_downloadThread.emplace(DownloadThread);
     }
     SetEvent(g_downloadWake);
+}
+
+// Asks for the orb's sheet to be downloaded. Returns at once; the settings are read again when it
+// has arrived. Before Wh_ModAfterInit the request is only kept.
+void RequestOrbDownload(BuiltInOrb const& orb) {
+    const std::lock_guard lock(g_downloadMutex);
+    g_downloadWanted = &orb;
+    WakeDownloadThreadLocked();
+}
+
+// From Wh_ModAfterInit, once the mod has loaded: downloads may run from now on.
+void AllowDownloads() {
+    const std::lock_guard lock(g_downloadMutex);
+    g_downloadsAllowed = true;
+    WakeDownloadThreadLocked();
 }
 
 }  // namespace
@@ -1556,6 +1584,8 @@ BOOL Wh_ModInit() {
 
 void Wh_ModAfterInit() {
     try {
+        AllowDownloads();                            // an orb asked for in Wh_ModInit starts downloading now
+
         // It may have loaded after Wh_ModInit looked and before the LoadLibraryExW hook went live.
         if (!g_taskbarViewDllLoaded) {
             if (HMODULE module = GetTaskbarViewModuleHandle(); module && !g_taskbarViewDllLoaded.exchange(true)) {
@@ -1605,16 +1635,16 @@ void Wh_ModBeforeUninit() {
 void Wh_ModUninit() {
     // The download thread runs this mod's code: it must have ended before the mod is unloaded. A
     // download in progress is waited for.
-    std::thread thread;
+    std::optional<std::thread> thread;
     {
         const std::lock_guard lock(g_downloadMutex);
-        thread = std::move(g_downloadThread);
+        thread = std::exchange(g_downloadThread, std::nullopt);
         if (g_downloadWake) {
             SetEvent(g_downloadWake);
         }
     }
-    if (thread.joinable()) {
-        thread.join();
+    if (thread && thread->joinable()) {
+        thread->join();
     }
     if (g_downloadWake) {
         CloseHandle(g_downloadWake);
