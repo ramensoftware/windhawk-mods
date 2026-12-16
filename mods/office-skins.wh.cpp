@@ -2,7 +2,7 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.0.3
+// @version         1.0.4
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -74,9 +74,8 @@ on again, and go when the mod is removed.
 - For 64-bit Office on Intel and AMD PCs; 32-bit Office and Windows on ARM are not supported.
 - Turning the mod off or updating it takes the tab away at once and brings Office's own colors
   back. After turning it on or updating it, restart the app to get the tab.
-- If an app has not let go of the tab within 5 seconds of a turn-off or an update, that app keeps
-  the old copy of the mod until it closes (Windhawk's log says so). The skin is gone from it, but
-  the mod comes back in that app only after it restarts.
+- If an app has not let go of the tab within 5 seconds of a turn-off or an update, the turn-off
+  waits until it does (Windhawk's log says so).
 - The first start after installing, and the first after each Office update, takes longer while
   Windhawk downloads Microsoft's public symbols for Office's user interface library and the mod
   finds what to recolor in them.
@@ -3009,14 +3008,6 @@ static bool HookAddinServing() {
 }
 
 BOOL Wh_ModInit() {
-    // A copy kept loaded at a turn-off (see Wh_ModBeforeUninit) still holds its old state, so turning the
-    // mod on again does not reuse it: the app needs a restart for that.
-    static bool initBefore = false;
-    if (initBefore) {
-        Wh_Log(L"this app kept the last copy of the mod loaded; restart the app to turn the mod on in it");
-        return FALSE;
-    }
-    initBefore = true;
     {
         std::lock_guard<std::mutex> hook(g_hookMutex);
         std::lock_guard<std::mutex> look(g_lookMutex);
@@ -3076,9 +3067,8 @@ static void StartTurningOff() {
 // The turn-off runs here, while the hooks still answer Office: the look goes back to Office's own, then on
 // Office's UI thread Office repaints (kMsgUnload), and a moment later takes the tab away, lets go of the
 // add-in and the window goes (kTimerTakeTab). Windhawk then removes the hooks and unloads this copy, so
-// nothing of it may stay in use. Should Office keep the add-in or the window anyway (no answer within 10 s,
-// or still there 5 s later), this copy stays loaded rather than have Office call into freed code; the log
-// says so.
+// nothing of it may stay in use: should Office keep the add-in or the window anyway, Wh_ModUninit waits
+// until it lets go rather than have Office call into freed code.
 void Wh_ModBeforeUninit() {
     StartTurningOff();
     {
@@ -3093,14 +3083,18 @@ void Wh_ModBeforeUninit() {
             Wh_Log(L"Office did not answer within 10 s while the Skins tab was taken away");
     }
     for (int i = 0; (g_live.load() > 0 || g_wnd.load()) && i < 100; i++) Sleep(50);
+}
+
+// Nothing of this copy may stay in use once it returns, so it waits for Office to let go of the add-in and
+// the window if Wh_ModBeforeUninit's 5 s were not enough. A process on its way out is not waited for.
+static void WaitForOfficeToLetGo() {
+    if (ProcessExiting()) return;
     if (int live = g_live.load(); live > 0 || g_wnd.load()) {
-        HMODULE self;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&SelfModule), &self);
-        Wh_Log(L"Office still holds the Skins tab add-in (%d) or its window; this copy stays loaded until the app closes", live);
-        DebugLog(L"turning off: add-in still held (%d) or window left (%p), copy kept", live, g_wnd.load());
-        return;
+        Wh_Log(L"Office still holds the Skins tab add-in (%d) or its window; the turn-off waits until it lets go", live);
+        DebugLog(L"turning off: add-in still held (%d) or window left (%p), waiting", live, g_wnd.load());
+        while (g_live.load() > 0 || g_wnd.load()) Sleep(100);
     }
-    if (g_classRegistered && !g_wnd.load()) g_classRegistered = !UnregisterClassW(kWndClass, SelfModule());
+    if (g_classRegistered) g_classRegistered = !UnregisterClassW(kWndClass, SelfModule());
     DebugLog(L"turning off: add-in let go, window class %s", g_classRegistered ? L"STILL REGISTERED" : L"removed");
 }
 
@@ -3112,9 +3106,12 @@ void Wh_ModUninit() {
         RecolorTables(true);
         ForgetTables();
     }
-    std::lock_guard<std::mutex> lock(g_hookMutex);
-    g_hooked = false;
-    g_mso = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_hookMutex);
+        g_hooked = false;
+        g_mso = nullptr;
+    }
+    WaitForOfficeToLetGo();
 }
 
 #endif  // OFFICE_SKINS_COLOR_TEST
