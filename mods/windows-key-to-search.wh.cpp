@@ -708,7 +708,11 @@ LRESULT CALLBACK KeyboardProc(int code, WPARAM message, LPARAM param) {
                 }
             }
         }
-        if (g_typeAheadActive && BufferTypeAhead(key, up)) {
+        // Keys from lower-integrity processes aren't held: the replay comes
+        // from this process, at its integrity level (elevated or UIAccess),
+        // and could reach a window their sender can't.
+        if (g_typeAheadActive && !(key.flags & LLKHF_LOWER_IL_INJECTED) &&
+            BufferTypeAhead(key, up)) {
             return 1;
         }
         return CallNextHookEx(nullptr, code, message, param);
