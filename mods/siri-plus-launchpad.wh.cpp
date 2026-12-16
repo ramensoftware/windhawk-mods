@@ -225,7 +225,7 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 - Sections: **General** (mode, language, how it opens), **Appearance** (the theme and, right under it, everything of its own), **Search** (search everything, Files and Clipboard), **Phone** (Phone Link), **Keyboard shortcuts** (Original Siri), **Apps and icons**, **Performance**, **Backup and defaults** (also the look of the settings window: the theme's, or a light or dark glass of its own) and **Help** (every feature explained step by step). The part under the theme (*Customize theme*) holds everything that belongs to the chosen theme and mode: the look, the glass, the menus and, for the chosen mode, the Siri bar and the size of its results, or the window, plus the animations. Each theme keeps its own values, and what the theme or the mode doesn't use is hidden. Every setting has a short line saying what it does; one that depends on a switch or on Light performance mode is dimmed and says why.
 - Changes made there are kept on top of Windhawk's settings, and a change made later in Windhawk wins again.
 - **Restore theme defaults** (Appearance) forgets what you changed in the chosen theme. **Restore all defaults** puts every setting of every theme back to how the mod comes and the bar back in the center; folders, tabs and custom icons stay.
-- **Back up** saves everything to a `.siribackup` file: every setting (the icon gallery folder too), folders, tabs, search history, the bar's place and the custom icons, with their pictures inside the file. **Restore a backup** brings it all back, also after uninstalling the mod (which erases its stored data) or on another PC.
+- **Back up** saves everything to a `.siribackup` file: every setting (the icon gallery folder too), folders, tabs and their order, search history, the bar's place and the custom icons, with their pictures inside the file. **Restore a backup** brings it all back, also after uninstalling the mod (which erases its stored data) or on another PC.
 - **Done** (or **Esc**) closes it: the window switches off where it is, like an old TV (CRT), and the launcher closes; a new mode or bar size shows the next time it opens. In Light performance mode the window opens without its content coming in one piece at a time.
 
 ## Moving the bar (Floating and Original Siri)
@@ -2015,6 +2015,7 @@ constexpr WCHAR kAppsFolder[] = L"shell:AppsFolder\\";
 constexpr WCHAR kFoldersKey[] = L"folders";
 constexpr WCHAR kCustomTabsKey[] = L"customTabs";
 constexpr WCHAR kBuiltinTabsKey[] = L"builtinTabs";
+constexpr WCHAR kChipOrderKey[] = L"chipOrder";   // the order of the tabs (right-click a tab → Move left / right)
 constexpr WCHAR kIconsKey[] = L"customIcons";
 
 constexpr UINT WM_APP_TOGGLE = WM_APP + 1;
@@ -4815,8 +4816,8 @@ const CfgItem kCfgItems[] = {
      L"Performance → Light (faster) turns off the liquid glass, the live blur, the blur behind menus and the shadows, and calms the animations: good for laptops and older PCs. Frame rate limit and Draw with (graphics card or, experimental, the processor) are there too.",
      L"Desempenho → Leve (mais rápido) desliga o vidro líquido, o desfoque ao vivo, o desfoque atrás dos menus e as sombras, e suaviza as animações: bom para notebooks e PCs mais antigos. Limite de quadros por segundo e Desenhar com (placa de vídeo ou, experimental, o processador) também ficam lá.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.35", L"36. Backup", L"36. Backup",
-     L"Backup and defaults → Back up saves everything to a .siribackup file: settings, folders, tabs, search history, the bar's place and your icons. Restore a backup brings it all back, even on another PC. Restore all defaults resets every setting and keeps your folders, tabs and icons.",
-     L"Backup e padrões → Fazer backup salva tudo num arquivo .siribackup: ajustes, pastas, abas, histórico de pesquisa, o lugar da barra e seus ícones. Restaurar backup traz tudo de volta, até em outro PC. Restaurar todos os padrões zera os ajustes e mantém pastas, abas e ícones.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Backup and defaults → Back up saves everything to a .siribackup file: settings, folders, tabs and their order, search history, the bar's place and your icons. Restore a backup brings it all back, even on another PC. Restore all defaults resets every setting and keeps your folders, tabs and icons.",
+     L"Backup e padrões → Fazer backup salva tudo num arquivo .siribackup: ajustes, pastas, abas e a ordem delas, histórico de pesquisa, o lugar da barra e seus ícones. Restaurar backup traz tudo de volta, até em outro PC. Restaurar todos os padrões zera os ajustes e mantém pastas, abas e ícones.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.36", L"37. Something isn't right", L"37. Algo não está certo",
      L"In Windhawk, open the mod's Details and turn on debug logging: the log shows what happened. Useful lines start with “AI speech”, “Chat”, “Weather”, “Hey Siri”, “Voice shortcut”, “Reminders”, “Notifications” and “Voice test”. The AI key is never written there.\nRight after a Windows update the Start hook may wait for Windhawk's symbols; the Windows key keeps working meanwhile. Don't enable Fullscreen Start at the same time: both replace the Start menu.",
      L"No Windhawk, abra Detalhes do mod e ligue o log de depuração: ele mostra o que aconteceu. As linhas úteis começam com “AI speech”, “Chat”, “Weather”, “Hey Siri”, “Voice shortcut”, “Reminders”, “Notifications” e “Voice test”. A chave de IA nunca é escrita lá.\nLogo depois de uma atualização do Windows, o gancho do Iniciar pode esperar os símbolos do Windhawk; a tecla Windows continua funcionando enquanto isso. Não ative o Fullscreen Start ao mesmo tempo: os dois substituem o menu Iniciar.", 0, 0, 0, nullptr, nullptr, 0},
@@ -9641,11 +9642,11 @@ std::vector<int> Chips() {
 void SaveChipOrder() {
     std::wstring data;
     for (int id : g_chipOrder) { if (!data.empty()) data += L','; data += std::to_wstring(id); }
-    Wh_SetStringValue(L"chipOrder", data.c_str());
+    Wh_SetStringValue(kChipOrderKey, data.c_str());
 }
 void LoadChipOrder() {
     WCHAR buf[512] = L"";
-    Wh_GetStringValue(L"chipOrder", buf, ARRAYSIZE(buf));
+    Wh_GetStringValue(kChipOrderKey, buf, ARRAYSIZE(buf));
     g_chipOrder.clear();
     for (const auto& part : Split(buf, L',')) if (!part.empty()) g_chipOrder.push_back(_wtoi(part.c_str()));
 }
@@ -24181,7 +24182,7 @@ void CfgResetAll() {
 // the mod is uninstalled (which erases its storage) or on another PC.
 constexpr char kBackupHeader[] = "SiriPlusLaunchpadBackup 1";
 constexpr PCWSTR kBackupStrings[] = {kFoldersKey, kCustomTabsKey, kBuiltinTabsKey, kHistoryKey, kLaunchKey, kKnownAppsKey, L"barMonitor",
-                                     kThemeValuesKey, kThemeTransparencyKey};
+                                     kThemeValuesKey, kThemeTransparencyKey, kChipOrderKey};
 constexpr PCWSTR kBackupInts[] = {L"barX", L"barY"};
 
 std::string B64Encode(const std::string& in) {
@@ -25090,6 +25091,7 @@ void BackupImport() {
     g_cfgOverrides.clear();
     g_cfgLegacy.clear();
     bool themeValuesInFile = false;   // a backup made before 1.3.0 has only the older per-theme values: carried over below
+    bool chipOrderInFile = false;   // (the order of the tabs: in backups since 2.1)
     std::unordered_map<std::wstring, std::wstring> icons;
     int iconsBad = 0;
     size_t pos = 0;
@@ -25121,6 +25123,7 @@ void BackupImport() {
         } else if (f.size() == 3 && f[0] == "V" && B64ToW(f[1], key) && B64ToW(f[2], value)) {
             for (PCWSTR k : kBackupStrings) if (key == k) {
                 if (key == kThemeValuesKey) themeValuesInFile = true;
+                if (key == kChipOrderKey) chipOrderInFile = true;
                 for (WCHAR& c : value) if (c == L'\n') c = kRecSep;   // backups made by earlier versions
                 value.erase(std::remove_if(value.begin(), value.end(), [](WCHAR c) { return c < 0x20 && c != L'\t' && c != kRecSep; }), value.end());
                 if (IsLongValue(k)) SaveLongValue(k, value);   // in parts, as the mod keeps it
@@ -25136,12 +25139,13 @@ void BackupImport() {
             icons[target] = file;
         }
     }
+    if (!chipOrderInFile) Wh_DeleteValue(kChipOrderKey);   // a backup from before 2.1: its tabs in their usual order
     if (!themeValuesInFile) Wh_DeleteValue(kThemeValuesKey);   // an older backup: its values are carried over as on the first run
     LoadThemeValues();   // the theme values just written from the backup (saved again as they are below)
     SaveCfgOverrides();
 
     // Load everything again, as when the mod starts
-    LoadFolders(); LoadCustomTabs(); LoadBuiltinTabs(); LoadSearchHistory(); LoadLaunchCounts();
+    LoadFolders(); LoadCustomTabs(); LoadBuiltinTabs(); LoadChipOrder(); LoadSearchHistory(); LoadLaunchCounts();
     for (auto& [target, file] : g_customIcons) {   // icons the backup does not have go back to the app's own
         if (icons.count(target)) continue;
         for (auto& a : g_apps) if (a->target == target) ResetAppIcon(*a);
