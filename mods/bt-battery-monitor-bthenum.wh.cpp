@@ -10,6 +10,14 @@
 // @compilerOptions -lbluetoothapis -lbthprops -lsetupapi -lcfgmgr32 -lgdi32 -luser32 -lshell32 -lole32 -luuid -lcomctl32 -lcomdlg32
 // ==/WindhawkMod==
 
+// ==WindhawkModReadme==
+/*
+# BT Battery Monitor (Fixed)
+
+Shows Bluetooth device battery levels in the system tray, with support for devices that report their battery status under the `BTHENUM` path instead of `MEDIA` (e.g., UGREEN Dots headphones).
+*/
+// ==/WindhawkModReadme==
+
 #define NOMINMAX
 #include <windows.h>
 #include <bluetoothapis.h>
