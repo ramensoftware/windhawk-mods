@@ -226,7 +226,7 @@ the mod starts.
   - enabled: true
     $name: Focus border
     $description: Color the border of the focused window (Windows 11 only)
-  - color: "4C9AFF"
+  - color: "#4C9AFF"
     $name: Border color
     $description: Hex color RRGGBB
     #! $format: colorRgb
