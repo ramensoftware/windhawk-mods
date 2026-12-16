@@ -2,7 +2,7 @@
 // @id              mac-os-27-finder-bar
 // @name            Mac OS 27 Finder Bar
 // @description     A macOS 27-style menu bar for Windows 11: global app menus, system status, Control Center, clock and live glass
-// @version         1.2.0
+// @version         1.3.0
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @homepage        https://github.com/brideinflame-rgb/Mac-OS-27-Finder-Bar
@@ -18,11 +18,13 @@
 
 A [Windhawk](https://windhawk.net) mod that adds a macOS 27-style menu bar to the top of the screen in Windows 11: the menus of the app in front on the left, and system status, Control Center, notifications and the clock on the right, all in live glass.
 
-Available in English, Português, Español, Français, Deutsch, Italiano and 中文（简体）. The language follows Windows automatically, or can be picked in the settings.
+Available in English, Português, Español, Français, Deutsch, Italiano, 中文（简体） and Русский. The language follows Windows automatically, or can be picked in the settings.
 
 ![Mac OS 27 Finder Bar in use](https://raw.githubusercontent.com/brideinflame-rgb/Mac-OS-27-Finder-Bar/main/screenshots/demo.webp)
 
 [Watch in full quality (MP4)](https://github.com/brideinflame-rgb/Mac-OS-27-Finder-Bar/blob/main/screenshots/demo.mp4)
+
+Questions, ideas and news about my mods: join the **Windhawk Mods by Thiago** Discord server: https://discord.gg/RVXwxDtMPS
 
 ---
 
@@ -35,6 +37,7 @@ Available in English, Português, Español, Français, Deutsch, Italiano and 中
   - modern apps: the app's menu bar read through UI Automation when it exists
   - browsers, File Explorer, Office, VS Code and other apps: ready-made menus that send the app's own keyboard shortcuts
   - for File Explorer (Finder), a **Go** menu like the Mac's: Recents, Documents, Desktop, Downloads, Home, This PC, OneDrive, Network, Applications, Utilities (Windows Tools), **Recent Folders**, **Go to Folder…** and **Connect to Server…** (Map network drive); Edit has **Show Clipboard** (Windows' clipboard history), File has **Get Info**, and View has **Quick Look** (with PowerToys Peek running) and **Show/Hide Status Bar**
+  - a **Controls** menu in the app that's playing music or video (Spotify, Media Player, Apple Music…), like the Music app's on the Mac: play or pause, stop, next, previous, the app's own volume, and shuffle and repeat when the app offers them
   - a **Window** menu with **Move & Resize** (halves, quarters, fill, center and back to the previous size, as on macOS) and the app's open windows
 - **Help** menu with a search across all the app's menus; ← → move between menus (optional Ctrl+F2 opens the bar from the keyboard)
 
@@ -46,6 +49,9 @@ Available in English, Português, Español, Français, Deutsch, Italiano and 中
 - **Now Playing**: the song name scrolls across the bar when it doesn't fit; its bar icon is a thin circle with a rounded play or pause sign; the panel has a large-cover, compact or full-cover layout (the cover fills the panel, with glass buttons on top, white ones in light glass themes) and a progress bar drawn as a line, a colored line or a wave
 - **Focus** (when Do Not Disturb is on), **Search** (Windows Search or Siri Plus Launchpad; right-click for **Quick Actions**: timer, stopwatch, new note, screenshot, screen recording, clipboard history, emoji, calculator, mute notifications, light/dark mode and lock), **microphone and camera** (the icons turn orange and green while an app uses them, as on the Mac; click to see which apps use them and mute the microphone), **Weather** (Open-Meteo, MET Norway or wttr.in, no account needed; the widget is colored, liquid glass or plain glass, and its animations can be turned off) and the **Notifications** button (the bell turns red when a notification arrives)
 - **Clock**: the calendar and your agenda from your own .ics files, imported right from the settings window, and a **World Clock** with Windows' additional clocks (up to two, with the time and day there). Date and time formats are configurable
+- **Live Activities** (optional, as in macOS 27.3): what's playing and a running timer become compact ovals to the left of the icons, the cover with a moving wave and the timer in orange; a click opens the details
+- **Desktops** (optional): one dot per virtual desktop, as in komorebi; click a dot to go there, turn the mouse wheel to move between them, right-click to create or close one. **Desktops in the center** pins them to the middle of the bar, and the mod's notification pills flow out of them
+- **System tray**: the tray icons in a glass panel, as a grid or as a **list** with each app's name, where the arrow (or a right-click) on a row opens that app's own menu
 - An arrow collapses the icons that don't fit; each icon can be turned on or off in the settings
 
 ## Control Center
@@ -71,6 +77,7 @@ Turn on **Receive app notifications** in logo → **Menu Bar Settings…** → *
 - in the pill and in the bell panel, grouped by app. The panel is **Floating** (default: the top and each notification in its own glass card, in the Control Center's style; with three apps or more the cards are stacked, the mouse wheel turns the stack to the next one, and a click spreads them into the list with an animation; scrolling, with the wheel or by dragging, piles the cards at the edges, as on Android) or **Inside the box** (one panel); with nothing to show it's always the small panel. The text color follows the theme or is always white or black. The bell itself is one of the bar items
 - a round picture on each notification: the sender's photo when the app saves it on the PC with the notification (with the app's icon in the corner), otherwise the app's icon. Photos sent as web links (WhatsApp does this) aren't downloaded
 - **reply** to messages (like WhatsApp) right from the pill or from the Reply button in the panel, when the app supports replies. Your replies stay in the card until you clear it
+- use a notification's **buttons** (Accept, Mark as read…): click its pill to see them, when the app lets other programs run them (most desktop apps, and buttons that open a link); Windows' own notifications keep their buttons in Windows
 - new messages from the same conversation (same app and sender or group) go into the card that's already there, in order, instead of a new one
 - **drag** a notification aside in the panel to clear it
 - **Stack**: all together (above) or **by app**: each app is its own stack, with the edges of the notifications behind it; the mouse wheel over a stack turns it, dragging the front card aside dismisses it, and a click opens that app's notifications, each in its own card
@@ -91,6 +98,9 @@ Turn on **Receive app notifications** in logo → **Menu Bar Settings…** → *
 - Hide with the handle (optional): the bar stays hidden and a click on a thin pill at the top center shows it, windows move down (with the "Window color" background, the bar takes the color of the active window's title bar); another click hides it. It works only while "Hide when a window is maximized" is off, since that one brings the bar back on its own
 - Choose where the bar shows: all displays, the main one, or a specific display (listed by name); if that display is disconnected, the bar moves to the main one
 - **Disks** (optional): its menu lists every local and removable disk with a usage bar and opens it in Explorer
+- **System Monitor** (optional): CPU and memory use on the bar; its menu shows both with usage bars and how long the PC has been on, and opens Task Manager
+- **Win+N and Win+A** (optional): open the bar's notifications and Control Center instead of Windows' own
+- **About This PC**: a glass window with the computer's name, Windows edition and version, processor, memory, graphics, system disk and user
 - Bar icons share one size: each icon is measured and scaled to the same height, and icons and text grow together with one size setting; the bar height is set on its own
 - Nine selection colors, or a gradient of two, shared by the bar, the menus and their switches; and the font of the bar and panels, picked in the settings window
 - Hides with full-screen apps (optional)
@@ -113,6 +123,8 @@ Some Control Center tiles and menu items change real Windows settings, the same 
 - **Brightness**, **default audio device**, **volume and mute**, **microphone mute**, **Wi-Fi and Bluetooth radios**, **Wi-Fi network** and **display mode** (projection)
 - **Bluetooth pairing**: a device paired from the bar's Bluetooth pill stays paired, as if it were paired in Settings (remove it in Settings to unpair it)
 - **Status bar** of File Explorer windows (View → Show/Hide Status Bar): the same option as in Folder Options
+- **An app's own volume**: Increase/Decrease Volume in the Controls menu change that app's volume in Windows' volume mixer
+- **Virtual desktops**: switching, creating and closing desktops from the desktops dots uses Windows' own shortcuts (Ctrl+Win+arrows, Ctrl+Win+D, Ctrl+Win+F4); a closed desktop's windows move to the next one, as in Windows
 - **VPN** and **mobile hotspot**: the tiles connect and disconnect Windows' own VPN connections (through Windows' dial-up window, which asks for the password if it isn't saved) and turn the mobile hotspot on and off
 
 Nothing is changed unless you click the matching tile or item.
@@ -125,6 +137,12 @@ The mod only goes online for features you set up yourself (the calendar reads lo
 
 - **Weather**, once you pick a place: the place search uses OpenStreetMap Nominatim or Open-Meteo, and the forecast comes from the service you choose (Open-Meteo, MET Norway or wttr.in) with the place's coordinates rounded to about 1 km. Turning the weather icon off stops all requests.
 - **App update count** (off by default, in Windhawk's settings): runs `winget upgrade`, which checks winget's sources online. The mod doesn't accept winget's source agreements for you. The Windows Update count is offline.
+
+**Win+N and Win+A** (off by default): while the option is on, a low-level keyboard hook on a thread of its own looks only at the N and A keys pressed together with the Windows key, and lets every other key through untouched. It's removed when the option or the mod is turned off.
+
+**Notification buttons** run the same action the button runs in Windows' notification: through the app's own notification activator, or by opening the button's link (links that are files or have no scheme are not shown).
+
+**Other mods**: with the desktops dots in the center, the bar's window keeps a few window properties (`FinderBar.DeskPill*`) with where the dots are on the screen, so Siri Plus Launchpad's Drop shelf can open from them. They hold only that rectangle.
 
 ## Privacy
 
@@ -141,7 +159,9 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
 - Power mode and energy saver use undocumented Windows functions; if Windows refuses, the tile opens the matching Settings page.
 - The VPN tile only sees VPNs added in Windows' Settings; VPN apps with their own program (NordVPN, ProtonVPN...) don't show there, and the tile opens Settings. The mobile hotspot tile needs an internet connection and a network adapter that supports it; otherwise it opens Settings.
 - Screen recording uses Win+Shift+R and needs an up-to-date Snipping Tool.
-- Replying from the pill works with apps that register a notification activator with Windows; otherwise the pill opens the app and copies your text.
+- Replying from the pill works with apps that register a notification activator with Windows; otherwise the pill opens the app and copies your text. Notification buttons show only when the app registers that activator or the button opens a link; Windows' own notifications and some Store apps keep their buttons in Windows.
+- The desktops dots read Windows' virtual desktops from the registry (Windows has no public API for them); a future Windows update could change where they're kept.
+- The brightness pill for the brightness keys needs a display that reports brightness to Windows (laptop screens); an external monitor's own buttons aren't seen.
 - With live glass, the bar's liquid backgrounds and the Glass background without "live", the bar (and, with live glass, the panels) doesn't show up in screenshots.
 - If Windhawk itself runs as administrator (portable mode started elevated), the bar doesn't show the tray icons: letting the shell's tray data reach an elevated bar would also let any app send it fake icons.
 */
@@ -310,6 +330,7 @@ The bar runs in its own Windhawk process (shown as Windhawk in Task Manager), so
 #include <winrt/Windows.Devices.Radios.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
+#include <winrt/Windows.Media.h>
 #include <winrt/Windows.Media.Control.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.ApplicationModel.h>
@@ -351,6 +372,7 @@ struct Settings {
     bool autoHide;
     bool hideOnFullscreen;
     bool hideWhenMaximized;
+    int peekShowMs, peekHideMs;  // atrasos para mostrar e ocultar a barra pelo mouse no topo (issue #20)
     bool revealHandle;  // barra escondida: também volta por uma alça (clique) no topo  // some com janela maximizada no monitor, volta sem ela
     std::wstring desktopName;
     bool showGlobalMenu, genericMenus;
@@ -358,6 +380,7 @@ struct Settings {
     bool checkUpdates, checkAppUpdates;
     bool showNetwork, showBluetooth, showVolume;
     bool showTray, trayDoubleClick;
+    bool trayList;  // painel da bandeja em lista (ícone, nome e uma seta para o menu do app) em vez da grade
     bool showControlCenter, ccFullPill, ccRounded;
     bool showWeather;
     bool showNowPlaying, showFocus, showSearch, showPrivacy, menuOverflow, islandPills, kbdNav;
@@ -366,6 +389,11 @@ struct Settings {
     std::wstring logoPath;  // a imagem (PNG, ICO, JPG, BMP), onde o usuário a deixou
     std::wstring ccPinned;  // controles da Central fixados na barra: as chaves (kCcTiles), separadas por vírgula
     bool showDisks;  // discos na barra, com quanto está cheio
+    bool showSysmon;  // monitor do sistema: uso de CPU e de memória (issue #32)
+    bool winKeys;     // Win+N e Win+A abrem as notificações e a Central do mod (issue #32)
+    bool showDesks;  // bolinhas das áreas de trabalho virtuais (como no komorebi)
+    bool desksCenter;  // as bolinhas no meio da barra, e as pílulas de aviso saem delas
+    bool liveAct;    // Atividades ao Vivo (macOS 27.3): Tocando agora e o timer em ovais compactos
     bool usbPills, downloadPills, clipPills, shotPills;
     bool islFocus, islBattery, islBluetooth, islAudio, islHistory, winNotifs, islHistNotices, islCaps;
     bool islLocks = true;  // Num Lock e Scroll Lock (como o Caps Lock)
@@ -627,6 +655,8 @@ static const UiDefault kUiDefaults[] = {
     {L"autoHide", L"0"},
     {L"hideOnFullscreen", L"1"},
     {L"hideWhenMaximized", L"0"},
+    {L"peekShowDelay", L"0"},
+    {L"peekHideDelay", L"0"},
     {L"revealHandle", L"0"},
     {L"showGlobalMenu", L"1"},
     {L"showDisplay", L"1"},
@@ -638,6 +668,7 @@ static const UiDefault kUiDefaults[] = {
     {L"showBluetooth", L"1"},
     {L"showVolume", L"1"},
     {L"showTray", L"1"},
+    {L"trayLayout", L"grid"},
     {L"ccDimScreen", L"0"},
     {L"ccCloseAnim", L"cascade"},
     {L"ntfIconShape", L"round"},
@@ -654,6 +685,11 @@ static const UiDefault kUiDefaults[] = {
     {L"showFocus", L"1"},
     {L"showSearch", L"1"},
     {L"showDisks", L"0"},
+    {L"showSysmon", L"0"},
+    {L"winKeys", L"0"},
+    {L"showDesktops", L"0"},
+    {L"desksCenter", L"0"},
+    {L"liveActivities", L"0"},
     {L"searchTarget", L"windows"},
     {L"showPrivacy", L"1"},
     {L"menuOverflow", L"1"},
@@ -731,16 +767,16 @@ static void OvrSetStr(PCWSTR key, const std::wstring& v) {
 static void OvrSetInt(PCWSTR key, int v) { OvrSetStr(key, std::to_wstring(v)); }
 
 // ===========================================================================
-// Idiomas: português, inglês, espanhol, francês, alemão, italiano e chinês
-// (simplificado). Os textos ficam em português no código; T() devolve a
+// Idiomas: português, inglês, espanhol, francês, alemão, italiano, chinês
+// (simplificado) e russo. Os textos ficam em português no código; T() devolve a
 // tradução no idioma escolhido (tabela kUiTr no fim do arquivo). Os pontos de
 // saída (menus, painéis, pílulas, dicas) traduzem sozinhos; os textos montados
 // em pedaços usam TF() com "%s".
 // ===========================================================================
-enum UiLang { UI_PT, UI_EN, UI_ES, UI_FR, UI_DE, UI_IT, UI_ZH, UI_COUNT };
+enum UiLang { UI_PT, UI_EN, UI_ES, UI_FR, UI_DE, UI_IT, UI_ZH, UI_RU, UI_COUNT };
 static std::atomic<int> g_lang{UI_PT};
-static int g_langChoice = 0;  // 0 automático (Windows); 1.. = pt, en, es, fr, de, it, zh
-static const PCWSTR kLangCodes[] = {L"auto", L"pt", L"en", L"es", L"fr", L"de", L"it", L"zh"};
+static int g_langChoice = 0;  // 0 automático (Windows); 1.. = pt, en, es, fr, de, it, zh, ru
+static const PCWSTR kLangCodes[] = {L"auto", L"pt", L"en", L"es", L"fr", L"de", L"it", L"zh", L"ru"};
 
 static int DetectUiLang() {
     LANGID lang = GetUserDefaultUILanguage();
@@ -750,6 +786,7 @@ static int DetectUiLang() {
         case LANG_FRENCH: return UI_FR;
         case LANG_GERMAN: return UI_DE;
         case LANG_ITALIAN: return UI_IT;
+        case LANG_RUSSIAN: return UI_RU;
         case LANG_CHINESE:  // simplificado (China, Singapura); o tradicional fica em inglês
             return SUBLANGID(lang) == SUBLANG_CHINESE_SIMPLIFIED || SUBLANGID(lang) == SUBLANG_CHINESE_SINGAPORE ? UI_ZH
                                                                                                                  : UI_EN;
@@ -767,17 +804,17 @@ static void SetUiLangChoice(const std::wstring& code) {
 // Datas e horas: no automático, o formato regional do Windows; com um idioma
 // escolhido, os nomes de dias e meses nesse idioma.
 static PCWSTR UiLocale() {
-    static const PCWSTR k[] = {L"pt-BR", L"en-US", L"es-ES", L"fr-FR", L"de-DE", L"it-IT", L"zh-CN"};
+    static const PCWSTR k[] = {L"pt-BR", L"en-US", L"es-ES", L"fr-FR", L"de-DE", L"it-IT", L"zh-CN", L"ru-RU"};
     return g_langChoice ? k[g_lang.load()] : LOCALE_NAME_USER_DEFAULT;
 }
 // Código de idioma para os serviços da previsão do tempo.
 static PCWSTR UiLangCode() {
-    static const PCWSTR k[] = {L"pt", L"en", L"es", L"fr", L"de", L"it", L"zh"};
+    static const PCWSTR k[] = {L"pt", L"en", L"es", L"fr", L"de", L"it", L"zh", L"ru"};
     return k[g_lang.load()];
 }
 
 struct UiTr {
-    PCWSTR pt, en, es, fr, de, it, zh;
+    PCWSTR pt, en, es, fr, de, it, zh, ru;
 };
 extern const UiTr kUiTr[];
 extern const size_t kUiTrCount;
@@ -794,8 +831,10 @@ static PCWSTR T(PCWSTR s) {
     if (it == map.end()) return s;
     const UiTr& t = *it->second;
     PCWSTR r = lang == UI_EN ? t.en : lang == UI_ES ? t.es : lang == UI_FR ? t.fr : lang == UI_DE ? t.de
-             : lang == UI_IT ? t.it : t.zh;
-    return r && *r ? r : s;
+             : lang == UI_IT ? t.it : lang == UI_ZH ? t.zh : t.ru;
+    // Sem tradução neste idioma: o inglês (e, sem ele, o português).
+    if (r && *r) return r;
+    return t.en && *t.en ? t.en : s;
 }
 static std::wstring T(const std::wstring& s) {
     PCWSTR r = T(s.c_str());
@@ -904,6 +943,8 @@ static void LoadSettings() {
     s.autoHide = OvrInt(L"autoHide") != 0;
     s.hideOnFullscreen = OvrInt(L"hideOnFullscreen") != 0;
     s.hideWhenMaximized = OvrInt(L"hideWhenMaximized") != 0;
+    s.peekShowMs = std::clamp(OvrInt(L"peekShowDelay"), 0, 3000);
+    s.peekHideMs = std::clamp(OvrInt(L"peekHideDelay"), 0, 3000);
     // "Ocultar com janela maximizada" ligada desliga "Ocultar com a alça":
     // a barra volta sozinha na área de trabalho, então as duas não convivem.
     if (s.hideWhenMaximized) s.autoHide = false;
@@ -925,12 +966,18 @@ static void LoadSettings() {
     s.showVolume = OvrInt(L"showVolume") != 0;
     s.showTray = OvrInt(L"showTray") != 0;
     s.trayDoubleClick = ReadStr(L"trayClick") == L"double";
+    s.trayList = OvrStr(L"trayLayout") == L"list";
     s.showControlCenter = OvrInt(L"showControlCenter") != 0;
     s.showWeather = OvrInt(L"showWeather") != 0;
     s.showNowPlaying = OvrInt(L"showNowPlaying") != 0;
     s.showFocus = OvrInt(L"showFocus") != 0;
     s.showSearch = OvrInt(L"showSearch") != 0;
     s.showDisks = OvrInt(L"showDisks") != 0;
+    s.showSysmon = OvrInt(L"showSysmon") != 0;
+    s.winKeys = OvrInt(L"winKeys") != 0;
+    s.showDesks = OvrInt(L"showDesktops") != 0;
+    s.desksCenter = OvrInt(L"desksCenter") != 0;
+    s.liveAct = OvrInt(L"liveActivities") != 0;
     s.showPrivacy = OvrInt(L"showPrivacy") != 0;
     s.menuOverflow = OvrInt(L"menuOverflow") != 0;
     s.logoPath = OvrStr(L"logoPath");
@@ -1059,9 +1106,9 @@ static const wchar_t kOwnerClass[] = L"WhFinderTopBarOwner";
 
 enum ItemKind {
     K_LOGO, K_APP, K_MENU, K_DISPLAY, K_KBD, K_BATTERY, K_NET, K_BT, K_VOL, K_CLOCK, K_TRAY, K_CC, K_WEATHER,
-    K_PRIV, K_NOW, K_FOCUS, K_SEARCH, K_MORE, K_NOTIF, K_DISK, K_CCPIN, K_TIMER,
+    K_PRIV, K_NOW, K_FOCUS, K_SEARCH, K_MORE, K_NOTIF, K_DISK, K_CCPIN, K_TIMER, K_DESKS, K_SYSMON,
 };
-static_assert(K_TIMER < 24, "Bar::bounce tem 24 posições");
+static_assert(K_SYSMON < 24, "Bar::bounce tem 24 posições");
 
 struct Item {
     ItemKind kind;
@@ -1085,6 +1132,7 @@ struct Bar {
     ULONGLONG slideTick = 0;
     bool slideIn = false;
     bool maxPeek = false;  // escondida por janela maximizada, mostrada pelo mouse no topo (issue #7)
+    ULONGLONG peekArm = 0, peekAway = 0;  // desde quando o mouse está no topo / fora da barra (atrasos, issue #20)
     int hover = -1;
     int open = -1;
     int flash = -1;  // item destacado pelo indicador de volume/brilho
@@ -1103,6 +1151,10 @@ struct Bar {
     ULONGLONG lastFrame = 0;
     bool animating = false;  // barra
     bool marquee = false;          // o nome da música está passando
+    bool liveWave = false;         // a onda do Tocando agora (Atividades ao Vivo) dançando
+    D2D1_RECT_F deskPill{};          // áreas de trabalho no centro: onde está a pílula (as pílulas de aviso saem dela)
+    ID2D1Bitmap* liveArt = nullptr;  // Atividades ao Vivo: a capa no oval do Tocando agora
+    UINT liveArtSerial = ~0u;
     ULONGLONG fsSince = 0;         // desde quando há algo em tela cheia
     std::wstring marqueeText;      // ... e qual nome (recomeça quando muda)
     ULONGLONG marqueeStart = 0;
@@ -1145,7 +1197,7 @@ struct ActiveApp {
     bool browser = false;
 };
 
-enum TopMenuType { TM_NATIVE, TM_KEYS, TM_GO, TM_WINDOW, TM_UIA };
+enum TopMenuType { TM_NATIVE, TM_KEYS, TM_GO, TM_WINDOW, TM_UIA, TM_MEDIA };
 static std::unordered_map<HWND, std::vector<std::wstring>> g_uiaCache;  // barra de menus lida por janela (UIA)
 static void UiaRequestBar(HWND hwnd, DWORD pid);
 static std::unordered_map<HWND, ULONGLONG> g_uiaEmptyTick;  // leitura vazia: tenta de novo depois
@@ -1174,13 +1226,14 @@ struct Status {
     std::wstring kbd;
     int kbdCount = 0;
     std::wstring clock;
+    int cpu = -1, ram = -1;  // monitor do sistema (%)
 
     bool operator==(const Status& o) const {
         return hasBattery == o.hasBattery && battery == o.battery && charging == o.charging &&
                ac == o.ac && net == o.net && wifiQuality / 25 == o.wifiQuality / 25 &&
                ssid == o.ssid && hasBt == o.hasBt && hasAudio == o.hasAudio &&
                volume == o.volume && mute == o.mute && kbd == o.kbd && kbdCount == o.kbdCount &&
-               clock == o.clock;
+               clock == o.clock && cpu == o.cpu && ram == o.ram;
     }
 };
 
@@ -1409,6 +1462,8 @@ static void OpenUri(PCWSTR uri, PCWSTR params = nullptr) {
 // Uma caixa de confirmação de vidro, no estilo do macOS (issue #10): ícone,
 // título, texto e dois botões. Modal (espera a resposta). Mais abaixo.
 static bool GlassConfirm(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabel);
+static bool GlassDialog(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabel, const std::vector<std::wstring>* bullets);
+static void AboutThisPc();
 static bool Confirm(PCWSTR text) {
     // Dono = a janela do mod: a caixa não vira o "app ativo" da barra.
     return MessageBoxW(g_owner, T(text), L"Mac OS 27 Finder Bar",
@@ -1471,6 +1526,146 @@ static void FocusActive() {
     if (!g_active.hwnd || !IsWindow(g_active.hwnd)) return;
     if (IsIconic(g_active.hwnd)) ShowWindow(g_active.hwnd, SW_RESTORE);
     SetForegroundWindow(g_active.hwnd);
+}
+
+// ---- A pílula das áreas de trabalho no centro, para outros mods ----
+// Com as áreas de trabalho no centro, a barra deixa nas propriedades da janela
+// dela (SetProp, legíveis de outro processo) onde está a pílula, na tela. A
+// prateleira Drop do Siri Plus Launchpad usa isso: arrastar algo até a pílula
+// abre a prateleira, logo abaixo da barra.
+//   "FinderBar.DeskPill"  1 quando a pílula está na barra
+//   "FinderBar.DeskPill.L/T/R/B"  o retângulo dela (pixels da tela)
+//   "FinderBar.DeskPill.Bottom"   a borda de baixo da barra
+static void PublishDeskPill(Bar* b);
+// ---- Áreas de trabalho (as virtuais do Windows), como as bolinhas do komorebi ----
+// O Windows não tem API pública para elas. Quantas são e qual está na frente
+// ficam no registro do Explorer (VirtualDesktopIDs: 16 bytes por área;
+// CurrentVirtualDesktop: a da frente; no Windows 10, em SessionInfo). O mod é
+// avisado quando o registro muda (g_deskEvent, na espera da thread da barra) e
+// troca de área pelos atalhos do próprio Windows (Ctrl+Win+setas).
+#define TIMER_DESKSTEP 1495
+static const wchar_t kDeskKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VirtualDesktops";
+static int g_deskCount = 1, g_deskCur = 0;
+static std::vector<std::wstring> g_deskNames;  // o nome dado no Windows (vazio = sem nome)
+static HKEY g_deskKey = nullptr;
+static HANDLE g_deskEvent = nullptr;
+static int g_deskSteps = 0;  // passos que faltam: > 0 para a direita, < 0 para a esquerda
+static constexpr int kDeskMax = 12;
+static int g_deskAnimFrom = -1;     // a bolinha comprida desliza da área anterior para a nova
+static ULONGLONG g_deskAnimTick = 0;
+
+static bool DeskReadCurrent(BYTE cur[16]) {
+    DWORD cb = 16;
+    if (RegGetValueW(HKEY_CURRENT_USER, kDeskKey, L"CurrentVirtualDesktop", RRF_RT_REG_BINARY, nullptr, cur, &cb) ==
+            ERROR_SUCCESS && cb == 16)
+        return true;
+    DWORD sid = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &sid);
+    wchar_t key[200];
+    swprintf(key, ARRAYSIZE(key), L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\SessionInfo\\%u\\VirtualDesktops", sid);
+    cb = 16;
+    return RegGetValueW(HKEY_CURRENT_USER, key, L"CurrentVirtualDesktop", RRF_RT_REG_BINARY, nullptr, cur, &cb) ==
+               ERROR_SUCCESS && cb == 16;
+}
+// Relê o registro; verdadeiro se mudou o número de áreas, a da frente ou um nome.
+static bool DesksRead() {
+    std::vector<BYTE> ids(16 * 64);
+    DWORD cb = (DWORD)ids.size();
+    int n = 1, cur = 0;
+    std::vector<std::wstring> names;
+    if (RegGetValueW(HKEY_CURRENT_USER, kDeskKey, L"VirtualDesktopIDs", RRF_RT_REG_BINARY, nullptr, ids.data(), &cb) ==
+            ERROR_SUCCESS && cb >= 16) {
+        n = (int)(cb / 16);
+        BYTE now[16];
+        if (DeskReadCurrent(now))
+            for (int i = 0; i < n; i++)
+                if (memcmp(ids.data() + i * 16, now, 16) == 0) cur = i;
+        for (int i = 0; i < n && i < kDeskMax; i++) {
+            GUID g;
+            memcpy(&g, ids.data() + i * 16, 16);
+            wchar_t gs[40] = L"", key[260], name[128] = L"";
+            StringFromGUID2(g, gs, ARRAYSIZE(gs));
+            swprintf(key, ARRAYSIZE(key), L"%s\\Desktops\\%s", kDeskKey, gs);
+            DWORD nb = sizeof(name);
+            RegGetValueW(HKEY_CURRENT_USER, key, L"Name", RRF_RT_REG_SZ, nullptr, name, &nb);
+            names.push_back(name);
+        }
+    }
+    bool changed = n != g_deskCount || cur != g_deskCur || names != g_deskNames;
+    if (cur != g_deskCur && n == g_deskCount) {
+        g_deskAnimFrom = g_deskCur;
+        g_deskAnimTick = GetTickCount64();
+    }
+    g_deskCount = n;
+    g_deskCur = cur;
+    g_deskNames = std::move(names);
+    return changed;
+}
+// Pede ao Windows o aviso da próxima mudança no registro das áreas.
+static void DesksArm() {
+    if (!g_deskKey && RegOpenKeyExW(HKEY_CURRENT_USER, kDeskKey, 0, KEY_READ | KEY_NOTIFY, &g_deskKey) != ERROR_SUCCESS) {
+        g_deskKey = nullptr;
+        return;
+    }
+    if (!g_deskEvent) g_deskEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_deskEvent)
+        RegNotifyChangeKeyValue(g_deskKey, TRUE, REG_NOTIFY_CHANGE_LAST_SET | REG_NOTIFY_CHANGE_NAME, g_deskEvent,
+                                TRUE | 0x10000000 /* REG_NOTIFY_THREAD_AGNOSTIC */);
+}
+static void DesksStop() {
+    if (g_deskKey) RegCloseKey(g_deskKey);  // (cancela o aviso pendente)
+    g_deskKey = nullptr;
+    if (g_deskEvent) CloseHandle(g_deskEvent);
+    g_deskEvent = nullptr;
+}
+static std::wstring DeskName(int i) {
+    if (i >= 0 && i < (int)g_deskNames.size() && !g_deskNames[i].empty()) return g_deskNames[i];
+    return TF(L"Área de trabalho %s", {std::to_wstring(i + 1)});
+}
+// As bolinhas: a da área da frente é comprida; ao trocar, ela encolhe numa e
+// cresce na outra (240 ms). Devolve a largura de todas.
+struct DeskGeo {
+    float x[kDeskMax], w[kDeskMax];
+    int n;
+    bool animating;
+};
+static float DeskGeom(float left, float is, DeskGeo& g) {
+    g.n = std::clamp(g_deskCount, 1, kDeskMax);
+    float p = 1;
+    g.animating = false;
+    if (g_deskAnimTick) {
+        p = (GetTickCount64() - g_deskAnimTick) / 240.0f;
+        if (p >= 1) {
+            p = 1;
+            g_deskAnimTick = 0;
+        } else {
+            g.animating = true;
+        }
+        p = 1 - (1 - p) * (1 - p) * (1 - p);
+    }
+    float x = left, gap = 4.5f * is;
+    for (int i = 0; i < g.n; i++) {
+        float wgt = (i == g_deskCur ? p : 0) + (g.animating && i == g_deskAnimFrom && i != g_deskCur ? 1 - p : 0);
+        g.w[i] = 6 * is + 9 * is * wgt;
+        g.x[i] = x;
+        x += g.w[i] + (i + 1 < g.n ? gap : 0);
+    }
+    return x - left;
+}
+// Vai para a área i, um passo de cada vez (cada atalho espera o anterior).
+static void DeskSwitchTo(int i) {
+    if (i < 0 || i >= g_deskCount || i == g_deskCur) return;
+    g_deskSteps = i - g_deskCur;
+    SetTimer(g_owner, TIMER_DESKSTEP, 1, nullptr);
+}
+static void DeskStepTick() {
+    if (!g_deskSteps) {
+        KillTimer(g_owner, TIMER_DESKSTEP);
+        return;
+    }
+    SendKeys(M_CTRL | M_WIN, g_deskSteps > 0 ? VK_RIGHT : VK_LEFT);
+    g_deskSteps += g_deskSteps > 0 ? -1 : 1;
+    SetTimer(g_owner, TIMER_DESKSTEP, 90, nullptr);
 }
 
 // O histórico da área de transferência (Win+V). O atalho vai um instante depois,
@@ -2381,7 +2576,27 @@ static int NativeMenuCount(HWND h) {
     return (m && IsMenu(m)) ? GetMenuItemCount(m) : -1;
 }
 
+static void BuildTopMenusBase();
+static bool MediaMenuWanted();  // o app em primeiro plano é o que está tocando (mais abaixo)
+static bool g_mediaMenuShown = false;
+// Os menus do app e, para o app que está tocando música ou vídeo, o menu
+// Controles (como o do app Música do macOS), antes de Janela e Ajuda.
 static void BuildTopMenus() {
+    BuildTopMenusBase();
+    g_mediaMenuShown = false;
+    if (g_topMenus.empty() || !MediaMenuWanted()) return;
+    size_t at = g_topMenus.size();
+    for (size_t i = 0; i < g_topMenus.size(); i++) {
+        const std::wstring& t = g_topMenus[i].title;
+        if (g_topMenus[i].type == TM_WINDOW || t == T(L"Ajuda") || t == T(L"Janela")) {
+            at = i;
+            break;
+        }
+    }
+    g_topMenus.insert(g_topMenus.begin() + at, TopMenu{T(L"Controles"), TM_MEDIA, -1, nullptr, 0});
+    g_mediaMenuShown = true;
+}
+static void BuildTopMenusBase() {
     g_topMenus.clear();
     g_nativeMenuCount = -1;
     if (!g_settings.showGlobalMenu || !g_active.hwnd) return;
@@ -2727,7 +2942,10 @@ static std::wstring FormatClock() {
 
 static void OsdShow(int kind, int value, bool mute);
 
+static ULONGLONG g_sysRamTotal = 0, g_sysRamUsed = 0;  // monitor do sistema (bytes)
+static void WinKeySync();
 static void PollStatus(bool full) {
+    WinKeySync();  // (a opção pode ter mudado nos Ajustes)
     Status s;
     s.clock = FormatClock();
 
@@ -2759,6 +2977,30 @@ static void PollStatus(bool full) {
         HKL list[32];
         s.kbdCount = GetKeyboardLayoutList(ARRAYSIZE(list), list);
         if (s.kbdCount > 1) s.kbd = LangCodeOf(ActiveKeyboardLayout());
+    }
+    if (g_settings.showSysmon) {
+        // CPU: o tempo ocupado entre duas leituras; memória: a carga atual.
+        // (Lido no máximo uma vez por segundo: as leituras extras, de outros
+        // avisos, dariam intervalos curtos demais e números pulando.)
+        static ULONGLONG prevIdle = 0, prevTotal = 0, prevTick = 0;
+        FILETIME fi, fk, fu;
+        s.cpu = g_status.cpu;
+        if (GetTickCount64() - prevTick >= 900 && GetSystemTimes(&fi, &fk, &fu)) {
+            prevTick = GetTickCount64();
+            auto u64 = [](const FILETIME& f) { return ((ULONGLONG)f.dwHighDateTime << 32) | f.dwLowDateTime; };
+            ULONGLONG idle = u64(fi), total = u64(fk) + u64(fu);  // (o tempo do kernel já inclui o ocioso)
+            if (prevTotal && total > prevTotal)
+                s.cpu = (int)std::lround(100.0 * (1.0 - (double)(idle - prevIdle) / (double)(total - prevTotal)));
+            s.cpu = s.cpu < 0 ? -1 : std::clamp(s.cpu, 0, 100);
+            prevIdle = idle;
+            prevTotal = total;
+        }
+        MEMORYSTATUSEX ms{sizeof(ms)};
+        if (GlobalMemoryStatusEx(&ms)) {
+            s.ram = (int)ms.dwMemoryLoad;
+            g_sysRamTotal = ms.ullTotalPhys;
+            g_sysRamUsed = ms.ullTotalPhys - ms.ullAvailPhys;
+        }
     }
     g_statusTick++;
 
@@ -2858,6 +3100,53 @@ static void SetVolume(int percent) {
     PollStatus(false);
 }
 
+// Menu Controles: o volume só do app (o mixer de volume do Windows), não o do
+// sistema, como o Aumentar/Diminuir Volume do app Música. Vale para todas as
+// sessões de áudio do programa (o Spotify toca por um processo filho).
+// Devolve o novo volume (0 a 100), ou -1 se o app não tem sessão de áudio.
+static int AppVolumeStep(const std::wstring& exe, float delta) {
+    if (exe.empty() || !GetEndpointVolume(eRender)) return -1;  // (cria g_mmEnum)
+    IMMDevice* dev = nullptr;
+    IAudioSessionManager2* mgr = nullptr;
+    IAudioSessionEnumerator* en = nullptr;
+    int result = -1;
+    if (SUCCEEDED(g_mmEnum->GetDefaultAudioEndpoint(eRender, eConsole, &dev)) && dev &&
+        SUCCEEDED(dev->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, (void**)&mgr)) && mgr &&
+        SUCCEEDED(mgr->GetSessionEnumerator(&en)) && en) {
+        int count = 0;
+        en->GetCount(&count);
+        for (int k = 0; k < count && k < 64; k++) {
+            IAudioSessionControl* c = nullptr;
+            IAudioSessionControl2* c2 = nullptr;
+            ISimpleAudioVolume* sv = nullptr;
+            DWORD pid = 0;
+            if (SUCCEEDED(en->GetSession(k, &c)) && c &&
+                SUCCEEDED(c->QueryInterface(__uuidof(IAudioSessionControl2), (void**)&c2)) && c2 &&
+                SUCCEEDED(c2->GetProcessId(&pid)) && pid) {
+                std::wstring path = GetProcessPath(pid);
+                size_t sl = path.find_last_of(L"\\/");
+                std::wstring base = sl == std::wstring::npos ? path : path.substr(sl + 1);
+                if (_wcsicmp(base.c_str(), exe.c_str()) == 0 &&
+                    SUCCEEDED(c->QueryInterface(__uuidof(ISimpleAudioVolume), (void**)&sv)) && sv) {
+                    float v = 1.0f;
+                    sv->GetMasterVolume(&v);
+                    v = std::clamp(v + delta, 0.0f, 1.0f);
+                    sv->SetMasterVolume(v, nullptr);
+                    if (v > 0) sv->SetMute(FALSE, nullptr);
+                    result = (int)std::lround(v * 100);
+                }
+            }
+            SafeRelease(sv);
+            SafeRelease(c2);
+            SafeRelease(c);
+        }
+    }
+    SafeRelease(en);
+    SafeRelease(mgr);
+    SafeRelease(dev);
+    return result;
+}
+
 static void ToggleMute() {
     IAudioEndpointVolume* v = GetEndpointVolume(eRender);
     if (!v) return;
@@ -2898,7 +3187,10 @@ enum {
     ID_NOW_PREV = 1101 + 40, ID_NOW_PLAY, ID_NOW_NEXT, ID_FOCUS_OFF, ID_FOCUS_SETTINGS, ID_PRIV_SETTINGS,
     ID_NOW_OPEN = 1147,
     ID_HIST_CLEAR = 1150, ID_HIST_BASE = 1151, ID_HIST_WINCENTER = 1190,
-    ID_DISK_BASE = 1800, ID_DISK_EXPLORER = 1830, ID_DISK_SETTINGS,
+    ID_DISK_BASE = 1800, ID_DISK_EXPLORER = 1830, ID_DISK_SETTINGS, ID_SYSMON_INFO,
+    // Menu Controles (app de música ou vídeo em primeiro plano)
+    ID_MC_PLAY = 1860, ID_MC_STOP, ID_MC_NEXT, ID_MC_PREV, ID_MC_VOLUP, ID_MC_VOLDN, ID_MC_SHUFFLE, ID_MC_REP0,
+    ID_MC_REP1, ID_MC_REP2,
 };
 
 static void AddItem(HMENU m, UINT id, const std::wstring& text, bool checked = false,
@@ -4209,6 +4501,23 @@ static std::wstring DiskSize(ULONGLONG b) {
             if (c == L'.') c = dec[0];
     return out;
 }
+// Monitor do sistema: CPU e memória com a barra de uso, e o Gerenciador de Tarefas.
+static HMENU BuildSysmonMenu() {
+    HMENU m = CreatePopupMenu();
+    AddHeader(m, L"Monitor do sistema");
+    int cpu = std::max(0, g_status.cpu), ram = std::max(0, g_status.ram);
+    AddItem(m, ID_SYSMON_INFO, std::wstring(L"\xE9D9 ") + T(L"Processador") + L"\t\x06" + std::to_wstring(cpu) + L"\x1F" +
+                                   TF(L"%s% em uso", {std::to_wstring(cpu)}));
+    AddItem(m, ID_SYSMON_INFO, std::wstring(L"\xE964 ") + T(L"Memória") + L"\t\x06" + std::to_wstring(ram) + L"\x1F" +
+                                   TF(L"%s de %s", {DiskSize(g_sysRamUsed), DiskSize(g_sysRamTotal)}));
+    ULONGLONG up = GetTickCount64() / 60000;
+    AddItem(m, ID_SYSMON_INFO, TF(L"Ligado há %s", {up >= 1440 ? TF(L"%s d %s h", {std::to_wstring(up / 1440), std::to_wstring(up / 60 % 24)})
+                                                                : TF(L"%s h %s min", {std::to_wstring(up / 60), std::to_wstring(up % 60)})}),
+            false, true);
+    AddSep(m);
+    AddItem(m, ID_TASKMGR, L"Gerenciador de Tarefas...\tCtrl+Shift+Esc");
+    return m;
+}
 static HMENU BuildDiskMenu() {
     HMENU m = CreatePopupMenu();
     DisksRefresh();
@@ -4608,7 +4917,7 @@ static void RunCommand(const TopMenu* tm, UINT cmd) {
     }
 
     switch (cmd) {
-        case ID_ABOUT: OpenUri(L"ms-settings:about"); break;
+        case ID_ABOUT: AboutThisPc(); break;
         case ID_BAR_SETTINGS: BsOpen(); break;
         case ID_DATE_UPPER:
             g_settings.dateUpper = !g_settings.dateUpper;
@@ -4620,7 +4929,7 @@ static void RunCommand(const TopMenu* tm, UINT cmd) {
         case ID_STORE:
             OpenUri(g_settings.checkAppUpdates && g_updApps > 0 ? L"ms-windows-store://downloadsandupdates" : L"ms-windows-store:");
             break;
-        case ID_TASKMGR: OpenUri(L"taskmgr.exe"); break;
+        case ID_TASKMGR: case ID_SYSMON_INFO: OpenUri(L"taskmgr.exe"); break;
         case ID_DESKTOP: SendKeys(M_WIN, 'D'); break;
         case ID_SLEEP: {
             PrivGuard pg(SE_SHUTDOWN_NAME);
@@ -4913,7 +5222,17 @@ struct TrayPopup {
     int hover = -1;
     bool tracking = false;
     std::vector<int> shown;  // índices em g_trayIcons
-    std::vector<D2D1_RECT_F> cells;
+    std::vector<D2D1_RECT_F> cells;  // na lista: a linha inteira
+    bool list = false;               // em lista (g_settings.trayList, se couber na tela)
+    std::vector<D2D1_RECT_F> arrows;  // na lista: a seta de cada linha (abre o menu do app)
+    bool hoverArrow = false;
+    // Destaque deslizante, igual ao dos menus de vidro (na cor da seleção).
+    int selTarget = -2;
+    D2D1_RECT_F selCur{}, selFrom{};
+    float selA = 0, selFromA = 0;
+    ULONGLONG selTick = 0;
+    IDWriteTextFormat* fmtL = nullptr;  // nomes na lista (à esquerda)
+    IDWriteTextFormat* fmtG = nullptr;  // a seta (fonte de ícones)
     // Clique direito: o painel fica aberto enquanto o menu do programa aparece.
     bool ctxActive = false;
     ULONGLONG ctxTick = 0;
@@ -5322,6 +5641,9 @@ struct CcShared {
     double posSec = -1, durSec = 0;  // posição e duração da faixa (-1 = o app não informa)
     ULONGLONG posTick = 0;           // quando a posição foi lida (para andar sozinha tocando)
     std::wstring app;                // app que está tocando
+    int shuffle = -1;  // menu Controles: -1 o app não oferece, 0 desligado, 1 ligado
+    int repeat = -1;   // -1 o app não oferece, 0 desligado, 1 a faixa, 2 a lista
+    bool canStop = false;
     int bright = -1;  // -1 sem controle de brilho
     int hotspot = -1; // Hotspot móvel: -1 indisponível (sem internet ou sem suporte), 0 desligado, 1 ligado
 };
@@ -5332,11 +5654,13 @@ enum : unsigned {
     JOB_RADIOS = 1, JOB_MEDIA = 2, JOB_SET_BT = 4, JOB_SET_WIFI = 8, JOB_MEDIA_PREV = 16,
     JOB_MEDIA_TOGGLE = 32, JOB_MEDIA_NEXT = 64, JOB_SET_BRIGHT = 128, JOB_READ_BRIGHT = 256, JOB_MEDIA_SEEK = 512,
     JOB_HOTSPOT = 1024,  // lê o Hotspot móvel (e liga ou desliga, se g_ccWantHotspot pedir)
+    JOB_MEDIA_SHUFFLE = 2048, JOB_MEDIA_REPEAT = 4096, JOB_MEDIA_STOP = 8192,  // menu Controles
 };
 static std::atomic<unsigned> g_ccJobs{0};
 static std::atomic<int> g_ccWantBt{0}, g_ccWantWifi{0}, g_ccWantBright{-1};
 static std::atomic<int> g_ccWantHotspot{-1};  // -1 só ler; 0 desligar; 1 ligar
 static std::atomic<long long> g_ccWantSeekMs{-1};
+static std::atomic<int> g_ccWantRepeat{-1};  // menu Controles: 0 desligado, 1 a faixa, 2 a lista
 static std::atomic<bool> g_ccOpenFlag{false};
 static std::atomic<HMONITOR> g_ccMonitor{nullptr};
 static HANDLE g_ccWorker = nullptr, g_ccJobEvent = nullptr, g_ccStop = nullptr;
@@ -5662,6 +5986,23 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr) {
         if (!ok) CcAwait(session.TryTogglePlayPauseAsync());
     }
     if (jobs & JOB_MEDIA_NEXT) CcAwait(session.TrySkipNextAsync());
+    if (jobs & JOB_MEDIA_STOP) CcAwait(session.TryStopAsync());
+    if (jobs & (JOB_MEDIA_SHUFFLE | JOB_MEDIA_REPEAT)) {
+        // Aleatório liga e desliga; Repetir vai para o modo escolhido no menu.
+        try {
+            auto info = session.GetPlaybackInfo();
+            if (jobs & JOB_MEDIA_SHUFFLE) {
+                auto cur = info.IsShuffleActive();
+                CcAwait(session.TryChangeShuffleActiveAsync(!(cur && cur.Value())));
+            }
+            int want = (jobs & JOB_MEDIA_REPEAT) ? g_ccWantRepeat.exchange(-1) : -1;
+            if (want >= 0) {
+                using Mode = winrt::Windows::Media::MediaPlaybackAutoRepeatMode;
+                CcAwait(session.TryChangeAutoRepeatModeAsync(want == 1 ? Mode::Track : want == 2 ? Mode::List : Mode::None));
+            }
+        } catch (...) {
+        }
+    }
     if (jobs & JOB_MEDIA_SEEK) {
         long long want = g_ccWantSeekMs.exchange(-1);
         if (want >= 0) CcAwait(session.TryChangePlaybackPositionAsync((int64_t)want * 10000));
@@ -5713,7 +6054,29 @@ static void CcDoMedia(unsigned jobs, MediaManager& mgr) {
         app = session.SourceAppUserModelId().c_str();
     } catch (...) {
     }
+    // Aleatório e Repetir: só quando o app oferece (nem todo app publica).
+    int shuffle = -1, repeat = -1;
+    bool canStop = false;
+    try {
+        auto info = session.GetPlaybackInfo();
+        auto ctl = info.Controls();
+        canStop = ctl.IsStopEnabled();
+        if (ctl.IsShuffleEnabled()) {
+            auto v = info.IsShuffleActive();
+            shuffle = v && v.Value() ? 1 : 0;
+        }
+        if (ctl.IsRepeatEnabled()) {
+            using Mode = winrt::Windows::Media::MediaPlaybackAutoRepeatMode;
+            auto v = info.AutoRepeatMode();
+            Mode m = v ? v.Value() : Mode::None;
+            repeat = m == Mode::Track ? 1 : m == Mode::List ? 2 : 0;
+        }
+    } catch (...) {
+    }
     AcquireSRWLockExclusive(&g_ccLock);
+    g_ccShared.shuffle = shuffle;
+    g_ccShared.repeat = repeat;
+    g_ccShared.canStop = canStop;
     g_ccShared.posSec = posSec;
     g_ccShared.durSec = durSec;
     g_ccShared.posTick = GetTickCount64();
@@ -5819,7 +6182,8 @@ static DWORD WINAPI CcWorkerProc(LPVOID) {
             if (jobs & (JOB_RADIOS | JOB_SET_BT | JOB_SET_WIFI)) {
                 try { CcDoRadios(jobs); } catch (...) { Wh_Log(L"Rádios: erro"); }
             }
-            if (jobs & (JOB_MEDIA | JOB_MEDIA_PREV | JOB_MEDIA_TOGGLE | JOB_MEDIA_NEXT | JOB_MEDIA_SEEK)) {
+            if (jobs & (JOB_MEDIA | JOB_MEDIA_PREV | JOB_MEDIA_TOGGLE | JOB_MEDIA_NEXT | JOB_MEDIA_SEEK | JOB_MEDIA_SHUFFLE |
+                        JOB_MEDIA_REPEAT | JOB_MEDIA_STOP)) {
                 try { CcDoMedia(jobs, media); } catch (...) { Wh_Log(L"Mídia: erro"); }
             }
             if (jobs & JOB_HOTSPOT) HotspotStart();  // (numa thread própria: pode demorar)
@@ -7257,7 +7621,10 @@ static bool LqDraw(ID2D1RenderTarget* rt, LiquidSurface& l, const D2D1_RECT_F& r
                 rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), clip), nullptr);
                 float band = std::min(std::min(w, h) * 0.42f, 30 * s);
                 float depth = animating ? 0 : band * GlassR() / 100.0f * 1.6f;
-                float sigma = CtxFrost() ? 22 * s : std::pow(GlassB() / 100.0f, 2.0f) * 4 * s;
+                // Desfoque: até a metade do controle, o de sempre (fraco); daí
+                // em diante cresce bem mais, até um vidro bem fosco (PR #30, issue #31).
+                float bx = GlassB() / 100.0f, bhi = std::max(0.0f, (bx - 0.5f) / 0.5f);
+                float sigma = CtxFrost() ? 22 * s : (bx * bx * 4 + bhi * bhi * bhi * 20) * s;
                 l.src->SetInput(0, l.snap);
                 l.src->SetValue(D2D1_2DAFFINETRANSFORM_PROP_TRANSFORM_MATRIX,
                                 D2D1::Matrix3x2F::Translation((float)(l.rc.left - wr.left), (float)(l.rc.top - wr.top)));
@@ -7445,7 +7812,9 @@ static void DrawLiquidGlass(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* br, con
                                        {1.0f, D2D1::ColorF(0.93f, 0.94f, 0.97f, std::min(1.0f, 0.34f * density))}};
             body = MakeGradient(rt, D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom), st, 3);
         } else {
-            float a = (100 - T) / 100.0f * 0.6f * tint;  // 0 = transparente, 0,6 = fumê
+            // 0 = transparente, 0,6 = fumê; nos últimos 20 % do controle, até quase opaco.
+            float frost = std::max(0.0f, (20 - T) / 20.0f);
+            float a = ((100 - T) / 100.0f * 0.6f + frost * frost * 0.3f) * tint;
             D2D1_GRADIENT_STOP st[] = {{0.0f, D2D1::ColorF(0.07f, 0.07f, 0.07f, a * 0.85f)},
                                        {0.5f, D2D1::ColorF(0.04f, 0.04f, 0.04f, a)},
                                        {1.0f, D2D1::ColorF(0.06f, 0.06f, 0.06f, a * 0.9f)}};
@@ -7491,11 +7860,14 @@ static void DrawLiquidGlass(ID2D1RenderTarget* rt, ID2D1SolidColorBrush* br, con
 
     // 2. Tinta.
     float glass = (100 - GlassT()) / 100.0f;
+    // Nos últimos 20 % de "Transparente ↔ fosco", a tinta vai até quase opaca
+    // (antes parava num véu leve e o texto ficava difícil de ler; PR #30).
+    float frost = std::max(0.0f, (glass - 0.8f) / 0.2f);
     D2D1_COLOR_F fill;
     if (solidWhite) fill = D2D1::ColorF(1, 1, 1, 0.96f);
     else if (glassOk)
-        fill = g_light ? D2D1::ColorF(1, 1, 1, 0.30f + glass * 0.45f)
-                       : D2D1::ColorF(0.12f, 0.12f, 0.14f, 0.10f + glass * 0.30f);
+        fill = g_light ? D2D1::ColorF(1, 1, 1, 0.30f + glass * 0.45f + frost * frost * 0.17f)
+                       : D2D1::ColorF(0.12f, 0.12f, 0.14f, 0.10f + glass * 0.30f + frost * frost * 0.45f);
     else
         fill = g_light ? D2D1::ColorF(0.96f, 0.96f, 0.97f, 0.92f) : D2D1::ColorF(0.17f, 0.18f, 0.21f, 0.90f);
     if (!solidWhite && glassOk) fill.a *= tint;
@@ -10862,7 +11234,7 @@ static void HelpRebuild();
 // pesquisa do Windows), "mostrar todos os ícones", os atalhos fixados (ligam e
 // desligam), a bandeja e a Central.
 static bool HoverSwitchTarget(ItemKind k) {
-    return k != K_TRAY && k != K_CC && k != K_SEARCH && k != K_MORE && k != K_CCPIN;
+    return k != K_TRAY && k != K_CC && k != K_SEARCH && k != K_MORE && k != K_CCPIN && k != K_DESKS;
 }
 
 static bool GmFilter(MSG& msg) {
@@ -11063,6 +11435,7 @@ static UINT GlassTrackMenu(HMENU menu, int x, int y, bool alignRight, UINT dpi) 
 // ---- Painel da bandeja: o mesmo vidro dos menus e da central ----
 
 #define TRAY_TIMER_FADE 1
+#define TRAY_TIMER_SEL 13  // o destaque deslizante andando
 
 static float TrayRadius() { return 18 * g_tray.dpi / 96.0f; }
 
@@ -11071,6 +11444,8 @@ static void TrayReleaseResources() {
     SafeRelease(g_tray.rt);
     SafeRelease(g_tray.ellipsis);
     SafeRelease(g_tray.fmt);
+    SafeRelease(g_tray.fmtL);
+    SafeRelease(g_tray.fmtG);
     if (g_tray.memDC) {
         if (g_tray.oldBmp) SelectObject(g_tray.memDC, g_tray.oldBmp);
         DeleteDC(g_tray.memDC);
@@ -11091,24 +11466,39 @@ static void TrayComputeLayout() {
         if (!g_trayIcons[i].hidden && g_trayIcons[i].icon && !TrayIsShellIcon(g_trayIcons[i])) g_tray.shown.push_back(i);
 
     int n = (int)g_tray.shown.size();
-    int cols = std::max(1, std::min(n, 6));
-    int rows = n ? (n + cols - 1) / cols : 0;
-    float pad = 10 * s, cell = 36 * s, footer = 30 * s;
-    float panelW = std::max(pad * 2 + cols * cell, 200 * s);
-    float panelH = pad + rows * cell + footer + (rows ? 4 * s : 0);
+    float pad = 10 * s, cell = 36 * s, footer = 30 * s, rowH = 32 * s;
+    // Lista: uma linha por app. Se não couber na altura da tela, volta a grade.
+    float monH = (float)(b->monRect.bottom - b->monRect.top);
+    g_tray.list = g_settings.trayList && n > 0 && pad * 2 + n * rowH + footer + 4 * s < monH - 120 * s;
     g_tray.M = std::round(22 * s);
     float M = g_tray.M;
+    float panelW, panelH;
+    g_tray.cells.clear();
+    g_tray.arrows.clear();
+    if (g_tray.list) {
+        panelW = 280 * s;
+        panelH = pad * 2 + n * rowH + footer;
+        for (int k = 0; k < n; k++) {
+            float y = M + pad + k * rowH;
+            D2D1_RECT_F r = D2D1::RectF(M + 6 * s, y + 1 * s, M + panelW - 6 * s, y + rowH - 1 * s);
+            g_tray.cells.push_back(r);
+            g_tray.arrows.push_back(D2D1::RectF(r.right - 30 * s, r.top + 2 * s, r.right - 2 * s, r.bottom - 2 * s));
+        }
+    } else {
+        int cols = std::max(1, std::min(n, 6));
+        int rows = n ? (n + cols - 1) / cols : 0;
+        panelW = std::max(pad * 2 + cols * cell, 200 * s);
+        panelH = pad + rows * cell + footer + (rows ? 4 * s : 0);
+        float gx = M + (panelW - cols * cell) / 2;
+        for (int k = 0; k < n; k++) {
+            int row = k / cols;  // linha da grade (divisão inteira de propósito)
+            float x = gx + (k % cols) * cell, y = M + pad + row * cell;
+            g_tray.cells.push_back(D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s));
+        }
+    }
     g_tray.W = (int)std::ceil(panelW + 2 * M);
     g_tray.H = (int)std::ceil(panelH + 2 * M);
     g_tray.panel = D2D1::RectF(M, M, M + panelW, M + panelH);
-
-    float gx = M + (panelW - cols * cell) / 2;
-    g_tray.cells.clear();
-    for (int k = 0; k < n; k++) {
-        int row = k / cols;  // linha da grade (divisão inteira de propósito)
-        float x = gx + (k % cols) * cell, y = M + pad + row * cell;
-        g_tray.cells.push_back(D2D1::RectF(x + 2 * s, y + 2 * s, x + cell - 2 * s, y + cell - 2 * s));
-    }
     g_tray.footerTop = M + panelH - footer;
     if (g_tray.hover >= n) g_tray.hover = -1;
 
@@ -11142,6 +11532,17 @@ static void RenderTrayPopup() {
             DWRITE_TRIMMING trim = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
             g_tray.fmt->SetTrimming(&trim, g_tray.ellipsis);
         }
+    }
+    if (!g_tray.fmtL) {
+        g_tray.fmtL = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_NORMAL, g_settings.fontSize * s);
+        if (g_tray.fmtL && g_tray.ellipsis) {
+            DWRITE_TRIMMING trim = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+            g_tray.fmtL->SetTrimming(&trim, g_tray.ellipsis);
+        }
+    }
+    if (!g_tray.fmtG) {
+        g_tray.fmtG = MakeFormat(g_iconFont.c_str(), DWRITE_FONT_WEIGHT_NORMAL, 10 * s);
+        if (g_tray.fmtG) g_tray.fmtG->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     if (!g_tray.dib) {
         BITMAPINFO bi{};
@@ -11199,16 +11600,95 @@ static void RenderTrayPopup() {
     DrawLiquidGlass(rt, br, P, TrayRadius(), s, false, false, g_tray.glass && g_tray.glass->ok, true);
 
     float iconPx = std::round(18 * s);
+    // Destaque deslizante, como nos menus de vidro: anda até a linha sob o mouse
+    // na cor da seleção, e o texto troca de cor junto.
+    int nCells = (int)std::min(g_tray.shown.size(), g_tray.cells.size());
+    int selTgt = g_tray.hover >= 0 && g_tray.hover < nCells ? g_tray.hover : -1;
+    {
+        ULONGLONG now = GetTickCount64();
+        if (selTgt != g_tray.selTarget) {
+            bool fresh = g_tray.selTarget == -2 || g_tray.selA <= 0.02f;
+            g_tray.selFrom = fresh && selTgt >= 0 ? g_tray.cells[selTgt] : g_tray.selCur;
+            g_tray.selFromA = fresh ? 0 : g_tray.selA;
+            g_tray.selTarget = selTgt;
+            g_tray.selTick = now;
+        }
+        bool slide = selTgt >= 0 && g_tray.selFromA > 0;
+        double dur = selTgt < 0 ? 150.0 : slide ? 140.0 : 70.0;
+        float p = (float)std::clamp((now - g_tray.selTick) / dur, 0.0, 1.0);
+        float e = EaseOutCubic(p);
+        D2D1_RECT_F to = selTgt >= 0 ? g_tray.cells[selTgt] : g_tray.selFrom;
+        auto L = [&](float a, float b) { return a + (b - a) * e; };
+        g_tray.selCur = D2D1::RectF(L(g_tray.selFrom.left, to.left), L(g_tray.selFrom.top, to.top),
+                                    L(g_tray.selFrom.right, to.right), L(g_tray.selFrom.bottom, to.bottom));
+        g_tray.selA = L(g_tray.selFromA, selTgt >= 0 ? 1.0f : 0.0f);
+        if (p < 1) SetTimer(g_tray.hwnd, TRAY_TIMER_SEL, 8, nullptr);
+    }
+    D2D1_COLOR_F selC = MenuAccent();
+    bool selDark = false;
+    bool selMode = SelColor(&selC, &selDark);
+    D2D1_COLOR_F onSel = selDark ? D2D1::ColorF(0, 0, 0, 0.88f) : D2D1::ColorF(1, 1, 1, 1);
+    if (g_tray.selA > 0.004f) {
+        float rad = (g_tray.list ? 8 : 9) * s;
+        D2D1_ROUNDED_RECT hr = D2D1::RoundedRect(g_tray.selCur, rad, rad);
+        ID2D1Layer* fl = nullptr;
+        bool fade = g_tray.selA < 0.995f && SUCCEEDED(rt->CreateLayer(&fl));
+        if (fade)
+            rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+                                                D2D1::IdentityMatrix(), g_tray.selA),
+                          fl);
+        if (selMode) {
+            SelFill(rt, br, hr, selC, 0.92f);
+            GlassCardLight(rt, hr, 0.22f, s);
+        } else {
+            GlassCard(rt, br, hr, g_light ? D2D1::ColorF(0, 0, 0, 0.08f) : D2D1::ColorF(1, 1, 1, 0.17f), s);
+        }
+        if (fade) rt->PopLayer();
+        SafeRelease(fl);
+    }
     for (size_t k = 0; k < g_tray.shown.size() && k < g_tray.cells.size(); k++) {
         const D2D1_RECT_F& c = g_tray.cells[k];
-        if ((int)k == g_tray.hover) {
-            // Destaque: cartão de vidro, como nos menus.
-            GlassCard(rt, br, D2D1::RoundedRect(c, 9 * s, 9 * s),
-                      g_light ? D2D1::ColorF(0, 0, 0, 0.08f) : D2D1::ColorF(1, 1, 1, 0.17f), s);
+        // Quanto do destaque está sobre esta linha (0..1): o texto muda de cor junto.
+        float cover = 0;
+        if (selMode && g_tray.selA > 0.004f) {
+            float hgt = c.bottom - c.top;
+            float ov = std::min(c.bottom, g_tray.selCur.bottom) - std::max(c.top, g_tray.selCur.top);
+            float ovx = std::min(c.right, g_tray.selCur.right) - std::max(c.left, g_tray.selCur.left);
+            if (hgt > 0 && ov > 0 && ovx > 0) cover = std::clamp(ov / hgt, 0.0f, 1.0f) * g_tray.selA;
+        }
+        D2D1_COLOR_F rowFg = D2D1::ColorF(fg.r + (onSel.r - fg.r) * cover, fg.g + (onSel.g - fg.g) * cover,
+                                          fg.b + (onSel.b - fg.b) * cover, fg.a + (onSel.a - fg.a) * cover);
+        if (g_tray.list && k < g_tray.arrows.size()) {
+            // Lista: o nome do app (a dica dele na bandeja) e a seta do menu.
+            AnimV rv = AnimAt(t, 40 + std::min<size_t>(k, 30) * 18.0, 260, 1.0f, -4 * s);
+            float ty = rv.dy;
+            std::wstring name = g_trayIcons[g_tray.shown[k]].tip;
+            size_t nl = name.find_first_of(L"\r\n");
+            if (nl != std::wstring::npos) name.resize(nl);
+            if (name.empty()) name = T(L"(sem nome)");
+            const D2D1_RECT_F& a = g_tray.arrows[k];
+            D2D1_COLOR_F tcol = rowFg;
+            tcol.a *= rv.a;
+            if (g_tray.fmtL) {
+                br->SetColor(tcol);
+                rt->DrawText(name.c_str(), (UINT32)name.size(), g_tray.fmtL,
+                             D2D1::RectF(c.left + 14 * s + iconPx, c.top + ty, a.left - 4 * s, c.bottom + ty), br);
+            }
+            if ((int)k == g_tray.hover && g_tray.hoverArrow) {
+                br->SetColor(cover > 0.5f || !g_light ? D2D1::ColorF(1, 1, 1, 0.18f) : D2D1::ColorF(0, 0, 0, 0.10f));
+                rt->FillRoundedRectangle(D2D1::RoundedRect(a, 6 * s, 6 * s), br);
+            }
+            if (g_tray.fmtG) {
+                static const wchar_t kChevron[] = {(wchar_t)0xE76C, 0};  // ChevronRight
+                D2D1_COLOR_F ac = rowFg;
+                ac.a *= ((int)k == selTgt ? 0.9f : 0.45f) * rv.a;
+                br->SetColor(ac);
+                rt->DrawText(kChevron, 1, g_tray.fmtG, D2D1::RectF(a.left, a.top + ty, a.right, a.bottom + ty), br);
+            }
         }
         ID2D1Bitmap* bmp = IconToBitmap(rt, g_trayIcons[g_tray.shown[k]].icon);
         if (bmp) {
-            float cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+            float cx = g_tray.list ? c.left + 8 * s + iconPx / 2 : (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
             AnimV iv = AnimAt(t, 60 + std::min<size_t>(k, 30) * 22.0, 300, 0.6f, -6 * s);
             bool iconAnim = iconLayer && !AnimIsIdentity(iv);
             if (iconAnim) PushAnim(rt, iconLayer, iv, D2D1::Point2F(cx, cy), base);
@@ -11229,7 +11709,10 @@ static void RenderTrayPopup() {
                           br);
     }
     std::wstring text;
-    if (g_tray.hover >= 0 && g_tray.hover < (int)g_tray.shown.size()) {
+    if (g_tray.list && g_tray.hover >= 0 && g_tray.hover < (int)g_tray.shown.size()) {
+        // Na lista o nome já está na linha: o rodapé diz o que o clique faz.
+        text = T(L"Clique: abrir o app · seta: menu");
+    } else if (g_tray.hover >= 0 && g_tray.hover < (int)g_tray.shown.size()) {
         text = g_trayIcons[g_tray.shown[g_tray.hover]].tip;
         size_t nl = text.find_first_of(L"\r\n");
         if (nl != std::wstring::npos) text.resize(nl);
@@ -11297,12 +11780,21 @@ static void CloseTrayPopup(bool refocus) {
     if (refocus) FocusActive();
 }
 
-static void ClickTrayIcon(int k, bool right) {
+// native: o menu do app pela lista (a seta ou o clique direito numa linha). A
+// lista sai e o próprio app abre, posiciona e fecha o menu dele ao lado da
+// linha, como na bandeja do Windows; funciona com qualquer programa.
+static void ClickTrayIcon(int k, bool right, const POINT* at = nullptr, bool native = false) {
     if (k < 0 || k >= (int)g_tray.shown.size()) return;
     TrayIcon t = g_trayIcons[g_tray.shown[k]];  // cópia (o HICON continua sendo do cache)
     POINT pt;
     GetCursorPos(&pt);
-    if (right && g_tray.hwnd) {
+    if (at) pt = *at;
+    if (native) {
+        if (!t.callback || !IsWindow(t.hwnd)) return;
+        // A permissão de vir para a frente é dada enquanto a lista ainda é a janela ativa.
+        AllowSetForegroundWindow(t.pid ? t.pid : ASFW_ANY);
+        CloseTrayPopup(false);
+    } else if (right && g_tray.hwnd) {
         // O painel continua aberto; volta a ser a janela ativa quando o menu fechar.
         g_tray.ctxActive = true;
         g_tray.ctxTick = GetTickCount64();
@@ -11315,7 +11807,7 @@ static void ClickTrayIcon(int k, bool right) {
     }
     if (!t.callback || !IsWindow(t.hwnd)) return;
 
-    AllowSetForegroundWindow(t.pid ? t.pid : ASFW_ANY);
+    if (!native) AllowSetForegroundWindow(t.pid ? t.pid : ASFW_ANY);
     auto send = [&](UINT mouseMsg) {
         if (t.version >= 4)
             PostMessageW(t.hwnd, t.callback, MAKEWPARAM(pt.x, pt.y), MAKELPARAM(mouseMsg, t.uID));
@@ -11338,6 +11830,11 @@ static void ClickTrayIcon(int k, bool right) {
     }
 }
 
+static bool TrayOnArrow(int k, int x, int y) {
+    if (!g_tray.list || k < 0 || k >= (int)g_tray.arrows.size()) return false;
+    const D2D1_RECT_F& a = g_tray.arrows[k];
+    return x >= a.left && x < a.right && y >= a.top && y < a.bottom;
+}
 static int TrayHit(int x, int y) {
     for (int k = 0; k < (int)g_tray.cells.size(); k++) {
         const D2D1_RECT_F& c = g_tray.cells[k];
@@ -11384,6 +11881,11 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 TrayCtxTick(hwnd);
                 return 0;
             }
+            if (wp == TRAY_TIMER_SEL) {
+                RenderTrayPopup();
+                if (GetTickCount64() - g_tray.selTick > 170) KillTimer(hwnd, TRAY_TIMER_SEL);
+                return 0;
+            }
             if (wp == TRAY_TIMER_FADE) {
                 double t = (double)(GetTickCount64() - g_tray.openTick);
                 double total = std::max(280.0, 60 + std::min<size_t>(g_tray.shown.size(), 31) * 22.0 + 300);
@@ -11401,7 +11903,12 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_tray.tracking = true;
             }
             int hit = TrayHit(LP_X(lp), LP_Y(lp));
-            if (hit != g_tray.hover) { g_tray.hover = hit; RenderTrayPopup(); }
+            bool onArrow = TrayOnArrow(hit, LP_X(lp), LP_Y(lp));
+            if (hit != g_tray.hover || onArrow != g_tray.hoverArrow) {
+                g_tray.hover = hit;
+                g_tray.hoverArrow = onArrow;
+                RenderTrayPopup();
+            }
             return 0;
         }
         case WM_MOUSELEAVE:
@@ -11411,11 +11918,22 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_LBUTTONUP:
         case WM_RBUTTONUP: {
             int hit = TrayHit(LP_X(lp), LP_Y(lp));
-            if (hit >= 0) ClickTrayIcon(hit, msg == WM_RBUTTONUP);
+            if (hit >= 0 && g_tray.list && (msg == WM_RBUTTONUP || TrayOnArrow(hit, LP_X(lp), LP_Y(lp)))) {
+                // Lista: a seta ou o clique direito abrem o menu do app ao lado da linha.
+                const D2D1_RECT_F& a = g_tray.arrows[hit];
+                POINT at = {g_tray.pos.x + (LONG)a.right, g_tray.pos.y + (LONG)a.top};
+                ClickTrayIcon(hit, true, &at, true);
+            } else if (hit >= 0) {
+                ClickTrayIcon(hit, msg == WM_RBUTTONUP);
+            }
             return 0;
         }
         case WM_DESTROY:
             KillTimer(hwnd, TRAY_TIMER_FADE);
+            KillTimer(hwnd, TRAY_TIMER_SEL);
+            g_tray.selTarget = -2;
+            g_tray.selA = 0;
+            g_tray.hoverArrow = false;
             if (g_tray.glass) {
                 GlassLayerDestroy(*g_tray.glass);
                 delete g_tray.glass;
@@ -11472,6 +11990,9 @@ static void OpenTrayPopup(Bar* b) {
 // ===========================================================================
 
 static const wchar_t kOsdClass[] = L"WhFinderTopBarOsd";
+// GUID_VIDEO_CURRENT_MONITOR_BRIGHTNESS: o brilho atual da tela (em %).
+static const GUID kGuidMonitorBrightness = {0x8ffee2c6, 0x2d01, 0x46be, {0xad, 0xb9, 0x39, 0x8a, 0xdd, 0xc5, 0xb4, 0xff}};
+static HPOWERNOTIFY g_brightNotify = nullptr;
 #define OSD_TIMER 1
 
 struct Osd {
@@ -13163,6 +13684,64 @@ static void OpenMediaApp() {
     if (!path.empty()) ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
+// O app em primeiro plano é o da sessão de mídia (o mesmo id que o Tocando agora
+// usa para abrir o app)? Navegadores e o Explorador ficam de fora, como no Mac.
+static bool MediaMenuWanted() {
+    if (!g_active.hwnd || g_active.finder || g_active.browser) return false;
+    std::wstring id;
+    bool has;
+    AcquireSRWLockShared(&g_ccLock);
+    id = g_ccShared.app;
+    has = g_ccShared.mediaHas;
+    ReleaseSRWLockShared(&g_ccLock);
+    if (!has || id.empty()) return false;
+    size_t bang = id.find(L'!');
+    if (bang != std::wstring::npos) {
+        // App da Store: o AppUserModelID da janela, ou o pacote no caminho do programa.
+        std::wstring a = WindowAumid(g_active.hwnd);
+        if (!a.empty() && _wcsicmp(a.c_str(), id.c_str()) == 0) return true;
+        std::wstring pkg = id.substr(0, bang);
+        size_t u = pkg.find(L'_');
+        if (u != std::wstring::npos) pkg.resize(u);  // Microsoft.ZuneMusic_8wekyb3d8bbwe → Microsoft.ZuneMusic
+        std::wstring path = g_active.path;
+        for (auto& c : path) c = towlower(c);
+        for (auto& c : pkg) c = towlower(c);
+        return !pkg.empty() && path.find(L"\\" + pkg + L"_") != std::wstring::npos;
+    }
+    std::wstring exe = BaseName(id);
+    if (exe.find(L'.') == std::wstring::npos) exe += L".exe";
+    return _wcsicmp(exe.c_str(), g_active.exe.c_str()) == 0;
+}
+
+static HMENU BuildMediaControlsMenu() {
+    HMENU m = CreatePopupMenu();
+    bool playing, canStop;
+    int shuffle, repeat;
+    AcquireSRWLockShared(&g_ccLock);
+    playing = g_ccShared.playing;
+    canStop = g_ccShared.canStop;
+    shuffle = g_ccShared.shuffle;
+    repeat = g_ccShared.repeat;
+    ReleaseSRWLockShared(&g_ccLock);
+    AddItem(m, ID_MC_PLAY, playing ? L"Pausar" : L"Reproduzir");
+    if (canStop) AddItem(m, ID_MC_STOP, L"Parar");
+    AddItem(m, ID_MC_NEXT, L"Próxima");
+    AddItem(m, ID_MC_PREV, L"Anterior");
+    AddSep(m);
+    AddItem(m, ID_MC_VOLUP, L"Aumentar Volume");
+    AddItem(m, ID_MC_VOLDN, L"Diminuir Volume");
+    if (shuffle >= 0 || repeat >= 0) AddSep(m);
+    if (shuffle >= 0) AddItem(m, ID_MC_SHUFFLE, L"Aleatório", shuffle == 1);
+    if (repeat >= 0) {
+        HMENU sub = CreatePopupMenu();
+        AddItem(sub, ID_MC_REP0, L"Desativado", repeat == 0, false, true);
+        AddItem(sub, ID_MC_REP2, L"Tudo", repeat == 2, false, true);
+        AddItem(sub, ID_MC_REP1, L"Uma", repeat == 1, false, true);
+        AppendMenuW(m, MF_POPUP | MF_STRING, (UINT_PTR)sub, T(L"Repetir"));
+    }
+    return m;
+}
+
 static std::wstring NpAppName(std::wstring id) {
     size_t bang = id.find(L'!');
     if (bang != std::wstring::npos) id.resize(bang);
@@ -14160,8 +14739,8 @@ enum BsVal {
     BV_BATTPCT, BV_HIDEFS, BV_OSD, BV_DIM,
     BV_G_REFRACT, BV_G_BLUR, BV_G_LIVE, BV_WEATHER, BV_BARSTYLE, BV_HEIGHT, BV_FONT, BV_BSSTYLE, BV_BSTRANSP, BV_SELBAR, BV_SELBAR2, BV_UPDATES,
     BV_G_TINT, BV_SEARCHTGT, BV_LANG, BV_NPBAR, BV_ICSADD, BV_ICSCLEAR,
-    BV_TCOLOR, BV_TLEVEL, BV_TREACH, BV_CCCLOSE, BV_NTFSHAPE, BV_TEXTCOLOR, BV_DISK, BV_BARMON, BV_HIDEMAX, BV_HANDLE,
-    BV_THEMEHEAD, BV_TGROUP, BV_THEMENONE, BV_THEMERESET,  // Personalizar tema
+    BV_TCOLOR, BV_TLEVEL, BV_TREACH, BV_CCCLOSE, BV_NTFSHAPE, BV_TEXTCOLOR, BV_DISK, BV_SYSMON, BV_WINKEYS, BV_BARMON, BV_HIDEMAX, BV_HANDLE, BV_PEEKIN, BV_PEEKOUT,
+    BV_THEMEHEAD, BV_TGROUP, BV_THEMENONE, BV_THEMERESET, BV_SEQUOIA,  // Personalizar tema
     BV_PANELLOOK, BV_PANELSTYLE,                           // Tema dos painéis
     BV_NTFLAYOUT,                                          // painel do sino: caixa ou cartões
     BV_THEMECLEAR,                                         // Personalizar tema: Transparente
@@ -14176,6 +14755,9 @@ enum BsVal {
     BV_NTFTESTAPPS,                                        // testar as pilhas por app
     BV_SIZERESET,                                          // Tamanho da barra: restaurar
     BV_WHATSNEW,                                           // Novidades desta versão
+    BV_TRAYLAYOUT,                                         // painel da bandeja: grade ou lista
+    BV_DESKS, BV_LIVE,                                     // áreas de trabalho; Atividades ao Vivo
+    BV_DESKSCENTER,                                        // áreas de trabalho no centro
     // "Personalizar por monitor": para cada monitor ligado (até 8), o título, o fundo e a cor do texto.
     BV_MONHEAD0, BV_MONSTYLE0 = BV_MONHEAD0 + 8, BV_MONTEXT0 = BV_MONSTYLE0 + 8, BV_MONEND = BV_MONTEXT0 + 8,
 };
@@ -14202,12 +14784,17 @@ static const BsRowDef kBsRows[] = {
     {BR_ITEM, BV_VOL, L"Som", 0xE767, 0xFF375F},
     {BR_ITEM, BV_KBD, L"Entrada de texto", 0xE765, 0x8E8E93, L"Aparece quando há mais de um layout de teclado"},
     {BR_ITEM, BV_TRAY, L"Bandeja do sistema", 0xE70D, 0x5E5CE6},
+    {BR_CHOICE, BV_TRAYLAYOUT, L"Ícones da bandeja", 0, 0, L"Lista: cada app numa linha, com o nome; a seta ou o clique direito abre o menu dele"},
     {BR_ITEM, BV_CC, L"Central de Controle", 0, 0x8E8E93},
     {BR_ITEM, BV_WEATHER, L"Previsão do tempo", 0xE753, 0x5AC8FA},
     {BR_ITEM, BV_NOW, L"Tocando agora", 0xEC4F, 0xFF375F},
+    {BR_SWITCH, BV_LIVE, L"Atividades ao Vivo", 0, 0, L"Como no macOS 27.3: o que está tocando e o timer viram ovais compactos à esquerda dos ícones; um clique abre os detalhes"},
     {BR_ITEM, BV_FOCUS, L"Foco (quando ativo)", 0xE708, 0x5E5CE6},
     {BR_ITEM, BV_SEARCH, L"Busca", 0xE721, 0x8E8E93},
     {BR_ITEM, BV_DISK, L"Discos", 0xEDA2, 0x8E8E93, L"Clique para ver os discos e quanto cada um está cheio"},
+    {BR_ITEM, BV_SYSMON, L"Monitor do sistema", 0xE9D9, 0x30D158, L"Uso de CPU e de memória na barra; clique para os detalhes"},
+    {BR_ITEM, BV_DESKS, L"Áreas de trabalho", 0xE7C4, 0x5E5CE6, L"Uma bolinha por área de trabalho: clique para ir a ela, gire a roda do mouse para passar de uma a outra; clique direito para criar ou fechar"},
+    {BR_SWITCH, BV_DESKSCENTER, L"Áreas de trabalho no centro", 0, 0, L"As bolinhas ficam fixas no meio da barra, e as pílulas de aviso do mod saem delas"},
     {BR_CHOICE, BV_SEARCHTGT, L"A busca abre", 0, 0, L"Siri Plus: a janela padrão dele, no estilo Spotlight"},
     {BR_ITEM, BV_ISLHIST, L"Notificações (sino)", 0xEA8F, 0xFF375F, L"O sino abre as notificações e os avisos guardados"},
     {BR_ITEM, BV_PRIV, L"Privacidade (microfone e câmera)", 0xE720, 0xFF9F0A, L"Laranja e verde quando um app usa o microfone ou a câmera; clique para ver quem está usando e silenciar o microfone"},
@@ -14258,7 +14845,9 @@ static const BsRowDef kBsRows[] = {
     {BR_GROUP, BV_NONE, L"Comportamento da barra", 0, 0},
     {BR_SWITCH, BV_HIDEFS, L"Ocultar em tela cheia", 0, 0, L"Some quando um app ocupa a tela inteira sem barra de título (jogos, vídeos, F11 no navegador)"},
     {BR_SWITCH, BV_HIDEMAX, L"Ocultar com janela maximizada", 0, 0, L"Some também com uma janela comum maximizada (com barra de título), que sobe até o topo; volta ao restaurar, minimizar ou ir para a área de trabalho. Ligada, desativa \"Ocultar com a alça\""},
-    {BR_SWITCH, BV_HANDLE, L"Ocultar com a alça", 0, 0, L"A barra fica escondida e uma pílula fina no centro do topo a traz de volta: um clique mostra a barra (as janelas descem) e outro a esconde. Só funciona com \"Ocultar com janela maximizada\" desligado; ligada, as outras formas de ocultar ficam inativas"},
+    {BR_SLIDER, BV_PEEKIN, L"Atraso para mostrar", 0, 0, L"Com a barra oculta por janela maximizada: quanto tempo o mouse fica no topo da tela antes de ela aparecer"},
+    {BR_SLIDER, BV_PEEKOUT, L"Atraso para ocultar", 0, 0, L"Quanto tempo o mouse fica longe da barra antes de ela sumir de novo"},
+    {BR_SWITCH, BV_HANDLE, L"Ocultar com a alça", 0, 0, L"A barra fica escondida e uma pílula fina no centro do topo a traz de volta: um clique mostra a barra (as janelas descem) e outro a esconde. Só funciona com \"Ocultar com janela maximizada\" desligado; ligada, \"Ocultar com janela maximizada\" fica inativa e \"Ocultar em tela cheia\" esconde também a alça"},
     {BR_SWITCH, BV_MORE, L"Recolher numa seta os ícones que não cabem", 0, 0, L"Como as setas ao lado do notch no macOS 27"},
     {BR_CHOICE, BV_BARMON, L"Mostrar a barra em", 0, 0, L"Todos os monitores, o principal ou um deles; se o escolhido for desconectado, a barra vai para o principal"},
     {BR_GROUP, BV_NONE, L"Cantos Ativos", 0, 0},
@@ -14271,6 +14860,7 @@ static const BsRowDef kBsRows[] = {
     {BR_CHOICE, BV_PANELSTYLE, L"Tema dos menus", 0, 0},
     {BR_SWITCH, BV_UPDATES, L"Atualizações pendentes no menu do logo", 0, 0},
     {BR_SWITCH, BV_KBDNAV, L"Ctrl+F2 navega a barra pelo teclado", 0, 0},
+    {BR_SWITCH, BV_WINKEYS, L"Win+N e Win+A abrem os painéis da barra", 0, 0, L"Win+N abre as notificações e Win+A a Central de Controle da barra, no lugar dos do Windows (só quando esses botões estão na barra)"},
     {BR_GROUP, BV_NONE, L"Tocando agora", 0, 0},
     {BR_CHOICE, BV_NPLAYOUT, L"Painel", 0, 0},
     {BR_SLIDER, BV_NPSIZE, L"Tamanho", 0, 0},
@@ -14291,6 +14881,7 @@ static const BsRowDef kBsRows[] = {
     {BR_GROUP, BV_TGROUP, L"Vidro líquido personalizado", 0, 0},
     {BR_SLIDER, BV_TLEVEL, L"Força da cor no topo", 0, 0, L"100 = sólida no topo; menos deixa o fundo aparecer também na parte colorida"},
     {BR_SLIDER, BV_TREACH, L"Até onde a cor desce", 0, 0, L"Valores baixos mantêm a cor perto do topo; altos a trazem para baixo"},
+    {BR_ACTION, BV_SEQUOIA, L"Visual Sequoia", 0, 0, L"Vidro fosco: desfoque forte, sem refração nas bordas e borda fina, como no macOS Sequoia"},
     {BR_ACTION, BV_THEMERESET, L"Restaurar o padrão deste tema", 0, 0, L"Volta os ajustes acima aos valores de quando o mod foi instalado"},
     {BR_HEADER, BV_NONE, L"Pílulas de aviso", 0xEA8F, 0xFF375F, L"Avisos que descem da barra e o botão de Notificações"},
     {BR_SWITCH, BV_ISLAND, L"Mostrar avisos em pílula", 0, 0, L"Só as pílulas: as notificações dos apps continuam chegando ao botão do sino"},
@@ -14381,6 +14972,11 @@ static const BsBoolKey kBsKeys[] = {
     {BV_FOCUS, L"showFocus", &Settings::showFocus},
     {BV_SEARCH, L"showSearch", &Settings::showSearch},
     {BV_DISK, L"showDisks", &Settings::showDisks},
+    {BV_SYSMON, L"showSysmon", &Settings::showSysmon},
+    {BV_WINKEYS, L"winKeys", &Settings::winKeys},
+    {BV_DESKS, L"showDesktops", &Settings::showDesks},
+    {BV_DESKSCENTER, L"desksCenter", &Settings::desksCenter},
+    {BV_LIVE, L"liveActivities", &Settings::liveAct},
     {BV_PRIV, L"showPrivacy", &Settings::showPrivacy},
     {BV_MORE, L"menuOverflow", &Settings::menuOverflow},
     {BV_LOGOTINT, L"logoTint", &Settings::logoTint},
@@ -14588,6 +15184,7 @@ static int BsGet(int val) {
     switch (val) {
         case BV_G_TINT: return 100 - g_themeGlass[ThemeEdit()].transparency;
         case BV_SEARCHTGT: return g_settings.searchTarget;
+        case BV_TRAYLAYOUT: return g_settings.trayList ? 1 : 0;
         case BV_LANG: return g_langChoice;
         case BV_G_REFRACT: return g_themeGlass[ThemeEdit()].refraction;
         case BV_G_BLUR: return g_themeGlass[ThemeEdit()].blur;
@@ -14645,6 +15242,8 @@ static int BsGet(int val) {
         case BV_SELBAR2: return g_settings.selBar2;
         case BV_BSTRANSP: return g_bsTransp;
         case BV_HEIGHT: return std::clamp((g_settings.height - 20) * 100 / 28, 0, 100);
+        case BV_PEEKIN: return g_settings.peekShowMs / 30;
+        case BV_PEEKOUT: return g_settings.peekHideMs / 30;
         case BV_FONT: return std::clamp((int)std::lround((g_settings.fontSize - 10) * 10), 0, 100);
     }
     return 0;
@@ -14756,6 +15355,12 @@ static void BsSet(int val, int v) {
         SetUiLangChoice(kLangCodes[v]);
         OvrSetStr(L"language", kLangCodes[v]);
         RequestReload(0);  // barras e menus no idioma novo
+        return;
+    }
+    if (val == BV_TRAYLAYOUT) {
+        g_settings.trayList = v == 1;
+        OvrSetStr(L"trayLayout", g_settings.trayList ? L"list" : L"grid");
+        if (g_tray.hwnd) LayoutTrayPopup();  // painel aberto: muda na hora
         return;
     }
     if (val == BV_SEARCHTGT) {
@@ -14989,6 +15594,12 @@ static void BsSet(int val, int v) {
         swprintf(hex, ARRAYSIZE(hex), L"#%06X", (unsigned)g_settings.tintColor);
         OvrSetStr(L"tintColor", hex);
         TintApply();
+        return;
+    }
+    if (val == BV_PEEKIN || val == BV_PEEKOUT) {
+        int ms = std::clamp(v, 0, 100) * 30;  // 0 a 3000 ms
+        (val == BV_PEEKIN ? g_settings.peekShowMs : g_settings.peekHideMs) = ms;
+        OvrSetInt(val == BV_PEEKIN ? L"peekShowDelay" : L"peekHideDelay", ms);
         return;
     }
     if (val == BV_TLEVEL || val == BV_TREACH) {
@@ -15230,6 +15841,7 @@ static bool BsRowShown(const BsRowDef& d) {
         case BV_THEMENONE: return (t & kThemeGlass) == 0;
         case BV_THEMECLEAR: return e == 0x02;
         case BV_THEMERESET: return e != 0;
+        case BV_SEQUOIA: return (e & 0x0E) != 0;  // os temas de vidro líquido
     }
     return true;
 }
@@ -15352,9 +15964,10 @@ static const PCWSTR kBsWxUnit[] = {L"°C", L"°F"};
 static const PCWSTR kBsWxInt[] = {L"10 min", L"20 min", L"1 hora"};
 static const PCWSTR kBsWxLook[] = {L"Colorido", L"Vidro líquido", L"Vidro"};
 static const PCWSTR kBsSearchTgt[] = {L"Pesquisa do Windows", L"Siri Plus"};
+static const PCWSTR kBsTrayLayout[] = {L"Grade", L"Lista"};
 static const PCWSTR kBsNpBar[] = {L"Linha", L"Linha colorida", L"Onda"};
 static const PCWSTR kBsLang[] = {L"Automático (Windows)", L"Português", L"English", L"Español",
-                                 L"Français", L"Deutsch", L"Italiano", L"中文（简体）"};
+                                 L"Français", L"Deutsch", L"Italiano", L"中文（简体）", L"Русский"};
 // As opções de "Mostrar a barra em": todos, o principal e cada monitor ligado.
 static const PCWSTR* BsMonitorLabels(int* count) {
     static MonLabelList l;
@@ -15379,6 +15992,7 @@ static const PCWSTR* BsChoiceLabels(int val) {
         case BV_WXINT: return kBsWxInt;
         case BV_WXLOOK: return kBsWxLook;
         case BV_SEARCHTGT: return kBsSearchTgt;
+        case BV_TRAYLAYOUT: return kBsTrayLayout;
         case BV_NPBAR: return kBsNpBar;
         case BV_LANG: return kBsLang;
         case BV_BARSTYLE: return kBsBarChoicesAll;
@@ -15400,7 +16014,8 @@ static int BsChoiceCount(int val) {
     if (val >= BV_MONSTYLE0 && val < BV_MONTEXT0) return 8;
     if (val >= BV_MONTEXT0 && val < BV_MONEND) return 3;
     switch (val) {
-        case BV_ISLPOS: case BV_WXUNIT: case BV_SEARCHTGT: case BV_NTFSHAPE: case BV_NTFLAYOUT: case BV_NTFSTACK: case BV_LOGOSTYLE: return 2;
+        case BV_ISLPOS: case BV_WXUNIT: case BV_SEARCHTGT: case BV_NTFSHAPE: case BV_NTFLAYOUT: case BV_NTFSTACK: case BV_LOGOSTYLE:
+        case BV_TRAYLAYOUT: return 2;
         case BV_CORNER0: case BV_CORNER1: case BV_CORNER2: case BV_CORNER3: return 7;
         case BV_FONTFAM:
             if (g_bsFonts.empty()) BsFontsRefresh();
@@ -15434,6 +16049,7 @@ static PCWSTR BsActionText(int val) {
         case BV_ISLCLEAR: return L"Limpar";
         case BV_WXNOW: return L"Atualizar";
         case BV_THEMERESET: return L"Restaurar";
+        case BV_SEQUOIA: return L"Aplicar";
         case BV_SIZERESET: return L"Restaurar";
         case BV_ICSADD: return L"Importar…";
         case BV_CFGEXPORT: return L"Exportar…";
@@ -15738,6 +16354,8 @@ static std::wstring BsSliderText(int val, int v) {
     else if (val == BV_ISLSIZE) swprintf(t, 24, L"%d%%", g_settings.islSize);
     else if (val == BV_NPSIZE) swprintf(t, 24, L"%d px", g_settings.npSize);
     else if (val == BV_ISLDUR) swprintf(t, 24, L"%.1f s", g_settings.islDur / 10.0);
+    else if (val == BV_PEEKIN) swprintf(t, 24, L"%d ms", g_settings.peekShowMs);
+    else if (val == BV_PEEKOUT) swprintf(t, 24, L"%d ms", g_settings.peekHideMs);
     else swprintf(t, 24, L"%d%%", v);
     return t;
 }
@@ -16245,8 +16863,11 @@ static bool BsRowDisabled(int rowIdx) {
     if (d.val >= BV_MONTEXT0 && d.val < BV_MONEND) return BsGet(d.val - 8) >= 5;
     if (d.val == BV_NTFTEXT || d.val == BV_NTFLAYOUT || d.val == BV_NTFSTACK) return !g_settings.islHistory;  // sem o sino na barra
     if (d.val == BV_HANDLE) return g_settings.hideWhenMaximized;  // bloqueada por "Ocultar com janela maximizada"
-    // Com "Ocultar com a alça" ligada, as outras formas de ocultar ficam inativas.
-    if (d.val == BV_HIDEFS || d.val == BV_HIDEMAX) return g_settings.autoHide && g_settings.revealHandle;
+    // Com "Ocultar com a alça" ligada, "Ocultar com janela maximizada" fica inativa
+    // ("Ocultar em tela cheia" continua: esconde a barra e a alça).
+    if (d.val == BV_HIDEMAX) return g_settings.autoHide && g_settings.revealHandle;
+    if (d.val == BV_PEEKIN || d.val == BV_PEEKOUT) return !g_settings.hideWhenMaximized;  // (só com "Ocultar com janela maximizada")
+    if (d.val == BV_DESKSCENTER) return !g_settings.showDesks;  // (só com as áreas de trabalho na barra)
     return false;
 }
 static int BsHitRaw(float x, float y, int* part);
@@ -19255,7 +19876,7 @@ static void CalRender() {
         {L"D", L"S", L"T", L"Q", L"Q", L"S", L"S"},          {L"S", L"M", L"T", L"W", L"T", L"F", L"S"},
         {L"D", L"L", L"M", L"X", L"J", L"V", L"S"},          {L"D", L"L", L"M", L"M", L"J", L"V", L"S"},
         {L"S", L"M", L"D", L"M", L"D", L"F", L"S"},          {L"D", L"L", L"M", L"M", L"G", L"V", L"S"},
-        {L"日", L"一", L"二", L"三", L"四", L"五", L"六"}};
+        {L"日", L"一", L"二", L"三", L"四", L"五", L"六"},          {L"В", L"П", L"В", L"С", L"Ч", L"П", L"С"}};
     const PCWSTR* kWeek = kWeekAll[g_lang.load()];
     for (int c = 0; c < 7; c++) {
         D2D1_RECT_F r = CalCellRect(c);
@@ -20143,6 +20764,13 @@ struct NotifReply {
     std::wstring args;        // argumentos do botão que envia
     std::wstring inputId;     // id do campo de texto
     std::wstring placeholder; // texto de fundo do campo
+    // Os botões da notificação (issue #29): pelo ativador do app ou, os de
+    // "protocol", abrindo o endereço deles. Até 3.
+    struct Button {
+        std::wstring label, args;
+        bool protocol = false;
+    };
+    std::vector<Button> buttons;
 };
 
 struct IslandNote {
@@ -20163,6 +20791,10 @@ struct IslandWnd {
     POINT pos{};
     int W = 0, H = 0;
     float s = 1, M = 0, fullW = 0, ph = 0;
+    // Saindo da pílula das áreas de trabalho (no centro da barra): a janela
+    // começa na altura da pílula (drop = distância até a posição normal).
+    bool fromPill = false;
+    float drop = 0, pillW = 0, pillH = 0;
     IslandNote note;
     ULONGLONG tick = 0;
     std::vector<IslandNote> queue;
@@ -20170,6 +20802,10 @@ struct IslandWnd {
     bool reply = false, sending = false;
     std::wstring text;
     D2D1_RECT_F field{}, btn{};
+    // Os botões da notificação: um clique na pílula abre o cartão com eles.
+    bool actions = false;
+    D2D1_RECT_F act[3]{};
+    int actHover = -1;
     int caretPhase = -1;
 };
 // Guardado num optional sem destrutor automático: os objetos de composição
@@ -20216,9 +20852,30 @@ struct IslGeom {
     float alpha, content;
 };
 static IslGeom IslandGeom(double t) {
-    float fw = g_isl.fullW, ph = g_isl.ph, top = g_isl.M, cx = g_isl.W / 2.0f;
+    float fw = g_isl.fullW, ph = g_isl.ph, top = g_isl.M + g_isl.drop, cx = g_isl.W / 2.0f;
     float w = fw, h = ph, y = top, a = 1, ca = 1;
     double tin = kIslGrow, thold = kIslHold, tout = kIslShrink;
+    if (g_isl.fromPill && !g_isl.reply && (t < tin || t > tin + thold)) {
+        // Sai da pílula das áreas de trabalho e volta para ela: começa do
+        // tamanho e da posição dela, na barra, e desce crescendo.
+        float pw = g_isl.pillW, pH = g_isl.pillH, py = g_isl.M;
+        float e, k;
+        if (t < tin) {
+            float p = (float)(t / tin);
+            e = EaseOutBack(p);
+            k = EaseOutCubic(p);
+            ca = std::clamp((p - 0.55f) / 0.45f, 0.0f, 1.0f);
+        } else {
+            float q = (float)std::min(1.0, (t - tin - thold) / tout);
+            e = k = 1 - EaseInCubic(q);
+            ca = std::clamp(1 - q * 2.5f, 0.0f, 1.0f);
+            a = 1 - std::clamp((q - 0.85f) / 0.15f, 0.0f, 1.0f);  // some ao chegar na pílula
+        }
+        w = pw + (fw - pw) * std::max(0.0f, e);
+        h = pH + (ph - pH) * std::clamp(k, 0.0f, 1.0f);
+        y = py + (top - py) * std::clamp(k, 0.0f, 1.0f);
+        return {D2D1::RectF(cx - w / 2, y, cx + w / 2, y + h), a, ca};
+    }
     if (t < tin) {
         float p = (float)(t / tin);
         switch (g_settings.islIn) {
@@ -20423,7 +21080,7 @@ static void IslandRender() {
             D2D1_COLOR_F dim = fg;
             dim.a *= 0.6f;
             // Linha de cima (ícone e textos); no cartão de resposta, o campo vem embaixo.
-            float rowT = P.top, rowB = g_isl.reply ? P.top + 42 * s : P.bottom;
+            float rowT = P.top, rowB = g_isl.reply || g_isl.actions ? P.top + 42 * s : P.bottom;
             float cy = (rowT + rowB) / 2, ir = 13 * s, ix = P.left + 8 * s + ir;
             DWORD c = g_isl.note.color;
             br->SetColor(D2D1::ColorF(((c >> 16) & 255) / 255.0f, ((c >> 8) & 255) / 255.0f, (c & 255) / 255.0f, ca));
@@ -20434,7 +21091,9 @@ static void IslandRender() {
             br->SetColor(D2D1::ColorF(1, 1, 1, ca));
             rt->DrawText(&g_isl.note.glyph, 1, fI, D2D1::RectF(ix - ir, cy - ir, ix + ir, cy + ir), br);
             bool canReply = g_isl.note.reply.canReply && g_isl.note.reply.hasActivator;
-            float tx = ix + ir + 10 * s, tr = P.right - 16 * s - (canReply && !g_isl.reply ? 22 * s : 0);
+            bool hasButtons = !canReply && !g_isl.note.reply.buttons.empty();
+            float tx = ix + ir + 10 * s,
+                  tr = P.right - 16 * s - ((canReply && !g_isl.reply) || (hasButtons && !g_isl.actions) ? 22 * s : 0);
             br->SetColor(fg);
             if (g_isl.note.sub.empty()) {
                 rt->DrawText(g_isl.note.title.c_str(), (UINT32)g_isl.note.title.size(), fT, D2D1::RectF(tx, rowT, tr, rowB),
@@ -20446,11 +21105,34 @@ static void IslandRender() {
                 rt->DrawText(g_isl.note.sub.c_str(), (UINT32)g_isl.note.sub.size(), fS,
                              D2D1::RectF(tx, cy - 1 * s, tr, rowB - 3 * s), br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
             }
-            if (canReply && !g_isl.reply) {
-                // Dá para responder: o ícone de resposta à direita (clique na pílula).
+            if ((canReply && !g_isl.reply) || (hasButtons && !g_isl.actions)) {
+                // Dá para responder (ou tem botões): o ícone à direita (clique na pílula).
                 br->SetColor(dim);
-                wchar_t g = 0xE97A;
+                wchar_t g = canReply ? (wchar_t)0xE97A : (wchar_t)0xE712;
                 rt->DrawText(&g, 1, fI, D2D1::RectF(P.right - 34 * s, cy - 10 * s, P.right - 12 * s, cy + 10 * s), br);
+            }
+            if (g_isl.actions) {
+                // Os botões da notificação, lado a lado embaixo.
+                int n = std::min(3, (int)g_isl.note.reply.buttons.size());
+                float fy0 = rowB + 2 * s, fy1 = P.bottom - 10 * s, gap = 8 * s;
+                float bw = n ? (P.right - P.left - 24 * s - gap * (n - 1)) / n : 0, fr = (fy1 - fy0) / 2;
+                fS->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+                fS->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                fS->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                for (int i = 0; i < 3; i++) g_isl.act[i] = D2D1::RectF(0, 0, 0, 0);
+                for (int i = 0; i < n; i++) {
+                    D2D1_RECT_F r = D2D1::RectF(P.left + 12 * s + i * (bw + gap), fy0, P.left + 12 * s + i * (bw + gap) + bw, fy1);
+                    g_isl.act[i] = r;
+                    bool hot = g_isl.actHover == i;
+                    if (i == 0) br->SetColor(D2D1::ColorF(0.04f, 0.52f, 1.0f, (hot ? 1.0f : 0.88f) * ca));
+                    else br->SetColor(inkDark ? D2D1::ColorF(0, 0, 0, (hot ? 0.14f : 0.08f) * ca)
+                                              : D2D1::ColorF(1, 1, 1, (hot ? 0.24f : 0.16f) * ca));
+                    rt->FillRoundedRectangle(D2D1::RoundedRect(r, fr, fr), br);
+                    const std::wstring& l = g_isl.note.reply.buttons[i].label;
+                    br->SetColor(i == 0 ? D2D1::ColorF(1, 1, 1, ca) : fg);
+                    rt->DrawText(l.c_str(), (UINT32)l.size(), fS, D2D1::RectF(r.left + 6 * s, r.top, r.right - 6 * s, r.bottom), br,
+                                 D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
             }
             if (g_isl.reply) {
                 // O campo de resposta e o botão (Enviar com texto; Abrir sem).
@@ -20531,8 +21213,27 @@ struct GcState {
     int hover = -1;   // 0 cancelar, 1 confirmar
     int result = -1;  // -1 esperando
     D2D1_RECT_F panel{}, btnOk{}, btnCancel{};
+    // Aparece e some com um fade e uma leve escala (issue #21).
+    ULONGLONG openTick = 0, closeTick = 0;
 };
 static GcState* g_gc = nullptr;
+static const double kGcIn = 200, kGcOut = 150;
+// O quanto a caixa está à vista (0 a 1) e a escala dela, agora.
+static void GcAnim(const GcState& g, float& a, float& sc) {
+    a = 1;
+    sc = 1;
+    if (g_settings.openAnim == 0) return;
+    ULONGLONG now = GetTickCount64();
+    if (g.closeTick) {
+        float q = (float)std::clamp((now - g.closeTick) / kGcOut, 0.0, 1.0);
+        a = 1 - EaseOutCubic(q);
+        sc = 1 - 0.04f * q;
+    } else if (g.openTick) {
+        float p = (float)std::clamp((now - g.openTick) / kGcIn, 0.0, 1.0);
+        a = EaseOutCubic(p);
+        sc = 0.94f + 0.06f * EaseOutCubic(p);
+    }
+}
 static void GcRender() {
     GcState& g = *g_gc;
     PanelThemeScope panelTheme;
@@ -20569,6 +21270,10 @@ static void GcRender() {
         rt->BeginDraw();
         rt->Clear(D2D1::ColorF(0, 0, 0, 0));
         D2D1_RECT_F P = g.panel;
+        float animA, animSc;
+        GcAnim(g, animA, animSc);
+        rt->SetTransform(D2D1::Matrix3x2F::Scale(animSc, animSc, D2D1::Point2F((P.left + P.right) / 2, (P.top + P.bottom) / 2)));
+        GlassLayerOpacity(g.glass, animA);
         // Sombra suave e o vidro (o mesmo dos painéis).
         for (int k = 3; k >= 1; k--) {
             float o = k * 4 * s;
@@ -20669,10 +21374,11 @@ static void GcRender() {
         };
         button(g.btnOk, T(g.ok.c_str()), true, g.hover == 1);
         if (g.bullets.empty()) button(g.btnCancel, T(L"Cancelar"), false, g.hover == 0);
+        rt->SetTransform(D2D1::Matrix3x2F::Identity());
         rt->EndDraw();
         POINT src = {0, 0};
         SIZE size = {g.W, g.H};
-        BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        BLENDFUNCTION blend = {AC_SRC_OVER, 0, (BYTE)std::lround(255 * animA), AC_SRC_ALPHA};
         HDC screen = GetDC(nullptr);
         UpdateLayeredWindow(g.hwnd, screen, &g.pos, &size, dc, &src, 0, &blend, ULW_ALPHA);
         ReleaseDC(nullptr, screen);
@@ -20721,12 +21427,27 @@ static LRESULT CALLBACK GcWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_CLOSE:
             g.result = 0;
             return 0;
+        case WM_ACTIVATE:
+            // Caixas de um botão só (Sobre este PC, Novidades): outra janela
+            // ativa (um clique fora) fecha. As de confirmação continuam abertas.
+            if (LOWORD(wp) == WA_INACTIVE && !g.bullets.empty() && g.result < 0) g.result = 0;
+            break;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 static bool GlassDialog(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabel,
                         const std::vector<std::wstring>* bullets) {
-    if (g_gc || g_bars.empty()) return bullets ? false : Confirm(title);
+    if (g_bars.empty()) return bullets ? false : Confirm(title);
+    // Uma caixa de um botão só aberta (Sobre este PC, Novidades) dá lugar à
+    // nova: some na hora e fecha quando esta terminar. Uma confirmação aberta
+    // continua valendo (a nova vira a caixa simples do Windows).
+    GcState* outer = g_gc;
+    if (outer) {
+        if (outer->bullets.empty()) return bullets ? false : Confirm(title);
+        outer->result = 0;
+        ShowWindow(outer->hwnd, SW_HIDE);
+        GlassLayerDestroy(outer->glass);
+    }
     // No monitor do mouse, um pouco acima do meio.
     POINT pt;
     GetCursorPos(&pt);
@@ -20806,17 +21527,39 @@ static bool GlassDialog(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabel
                              g.pos.x, g.pos.y, g.W, g.H, g_owner, nullptr, g_hInst, nullptr);
     if (!g.hwnd) {
         GlassLayerDestroy(g.glass);
-        g_gc = nullptr;
+        g_gc = outer;
         return bullets ? false : Confirm(title);
     }
     HideFromCapture(g.hwnd);
+    g.openTick = GetTickCount64();
     GcRender();
     ShowWindow(g.hwnd, SW_SHOW);
     ForceForeground(g.hwnd);
+    bool stopping = false;
     while (g.result < 0) {
-        DWORD w = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, INFINITE, QS_ALLINPUT);
+        // Abrindo: redesenha a cada 15 ms até terminar a animação.
+        bool opening = g_settings.openAnim != 0 && GetTickCount64() - g.openTick < (ULONGLONG)kGcIn + 20;
+        // Caixa de um botão só: confere também o clique fora (caso ela não tenha
+        // virado a janela ativa e o aviso de desativar não venha).
+        DWORD wait = opening ? 15 : !g.bullets.empty() ? 40 : INFINITE;
+        DWORD w = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, wait, QS_ALLINPUT);
+        if (w == WAIT_TIMEOUT) {
+            if (!g.bullets.empty() && ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000)) {
+                POINT pt;
+                GetCursorPos(&pt);
+                D2D1_RECT_F P = g.panel;
+                float x = (float)(pt.x - g.pos.x), y = (float)(pt.y - g.pos.y);
+                if (x < P.left || x >= P.right || y < P.top || y >= P.bottom) {
+                    g.result = 0;
+                    break;
+                }
+            }
+            if (opening) GcRender();
+            continue;
+        }
         if (w == WAIT_OBJECT_0) {
             g.result = 0;  // o mod está fechando
+            stopping = true;
             break;
         }
         MSG msg;
@@ -20831,13 +21574,99 @@ static bool GlassDialog(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabel
         }
         // Clique fora ou outra janela ativa: continua aberta (como no macOS).
     }
+    // Some com fade (o mod fechando: na hora).
+    if (!stopping && g_settings.openAnim != 0 && IsWindowVisible(g.hwnd)) {
+        g.closeTick = GetTickCount64();
+        while (GetTickCount64() - g.closeTick < (ULONGLONG)kGcOut) {
+            GcRender();
+            if (MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, 15, QS_ALLINPUT) == WAIT_OBJECT_0) break;
+            MSG msg;
+            while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+                if (msg.message == WM_QUIT) {
+                    PostQuitMessage((int)msg.wParam);
+                    break;
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
     DestroyWindow(g.hwnd);
     GlassLayerDestroy(g.glass);
-    g_gc = nullptr;
+    g_gc = outer;  // (a de antes, se havia, termina de fechar)
     return g.result == 1;
 }
 static bool GlassConfirm(wchar_t glyph, PCWSTR title, PCWSTR text, PCWSTR okLabel) {
     return GlassDialog(glyph, title, text, okLabel, nullptr);
+}
+
+// ---- Sobre este PC: uma caixa de vidro com o resumo do computador (issue #24) ----
+// O nome do PC, a edição e a versão do Windows, e embaixo processador, memória,
+// placa de vídeo, o disco do sistema e o usuário. "Mais informações…" abre a
+// página Sobre dos Configurações, como no macOS.
+static std::wstring RegText(HKEY root, PCWSTR key, PCWSTR name) {
+    wchar_t buf[256] = L"";
+    DWORD cb = sizeof(buf);
+    if (RegGetValueW(root, key, name, RRF_RT_REG_SZ, nullptr, buf, &cb) != ERROR_SUCCESS) return L"";
+    std::wstring v = buf;
+    while (!v.empty() && v.back() == L' ') v.pop_back();
+    size_t a = v.find_first_not_of(L' ');
+    return a == std::wstring::npos ? L"" : v.substr(a);
+}
+static void AboutThisPc() {
+    const PCWSTR kNt = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    std::wstring product = RegText(HKEY_LOCAL_MACHINE, kNt, L"ProductName");
+    std::wstring build = RegText(HKEY_LOCAL_MACHINE, kNt, L"CurrentBuild");
+    std::wstring display = RegText(HKEY_LOCAL_MACHINE, kNt, L"DisplayVersion");
+    DWORD ubr = 0, cb = sizeof(ubr);
+    RegGetValueW(HKEY_LOCAL_MACHINE, kNt, L"UBR", RRF_RT_REG_DWORD, nullptr, &ubr, &cb);
+    // O registro ainda diz "Windows 10" no Windows 11 (build 22000 em diante).
+    if (_wtoi(build.c_str()) >= 22000 && product.rfind(L"Windows 10", 0) == 0) product.replace(8, 2, L"11");
+    if (product.empty()) product = L"Windows";
+    std::wstring version = display.empty() ? TF(L"Build %s", {build}) : TF(L"Versão %s (build %s)", {display, build + L"." + std::to_wstring(ubr)});
+
+    wchar_t pc[256] = L"";
+    DWORD n = ARRAYSIZE(pc);
+    if (!GetComputerNameExW(ComputerNamePhysicalDnsHostname, pc, &n)) {
+        n = ARRAYSIZE(pc);
+        GetComputerNameW(pc, &n);
+    }
+    std::vector<std::wstring> rows;
+    std::wstring cpu = RegText(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString");
+    if (!cpu.empty()) {
+        // (Espaços repetidos no nome, comuns nos processadores Intel, viram um só.)
+        std::wstring c;
+        for (wchar_t ch : cpu)
+            if (!(ch == L' ' && !c.empty() && c.back() == L' ')) c += ch;
+        DWORD threads = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+        rows.push_back(TF(L"Processador: %s", {c}) + (threads ? L" · " + TF(L"%s threads", {std::to_wstring(threads)}) : L""));
+    }
+    ULONGLONG kb = 0;
+    MEMORYSTATUSEX ms{sizeof(ms)};
+    if (GetPhysicallyInstalledSystemMemory(&kb) && kb) rows.push_back(TF(L"Memória: %s", {DiskSize(kb * 1024)}));
+    else if (GlobalMemoryStatusEx(&ms)) rows.push_back(TF(L"Memória: %s", {DiskSize(ms.ullTotalPhys)}));
+    DISPLAY_DEVICEW dd{sizeof(dd)};
+    for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); i++) {
+        if (dd.StateFlags & DISPLAY_DEVICE_PRIMARY_DEVICE) {
+            rows.push_back(TF(L"Placa de vídeo: %s", {dd.DeviceString}));
+            break;
+        }
+        dd = DISPLAY_DEVICEW{sizeof(dd)};
+    }
+    wchar_t sysDir[MAX_PATH] = L"";
+    if (GetWindowsDirectoryW(sysDir, ARRAYSIZE(sysDir)) >= 3) {
+        wchar_t root[4] = {sysDir[0], L':', L'\\', 0};
+        ULARGE_INTEGER freeB{}, total{};
+        if (GetDiskFreeSpaceExW(root, nullptr, &total, &freeB))
+            rows.push_back(TF(L"Disco do sistema (%s): %s livres de %s", {std::wstring(1, sysDir[0]) + L":", DiskSize(freeB.QuadPart), DiskSize(total.QuadPart)}));
+    }
+    wchar_t user[256] = L"";
+    n = ARRAYSIZE(user);
+    if (GetUserNameW(user, &n)) rows.push_back(TF(L"Usuário: %s", {user}));
+
+    std::wstring title = *pc ? std::wstring(pc) : product;
+    std::wstring text = product + L"\n" + version;
+    if (GlassDialog(0xE977, title.c_str(), text.c_str(), L"Mais informações…", &rows)) OpenUri(L"ms-settings:about");
 }
 
 // ---- Novidades: depois de atualizar, uma caixa com o que mudou nesta versão ----
@@ -20878,15 +21707,14 @@ static void WhatsNewShow() {
 static void WhatsNewOpen() {
     if (g_gc) return;
     static const PCWSTR kItems[] = {
-        L"Notificações: silencie tudo ou só um app (clique direito no sino ou num cartão) e empilhe por app, com pilhas que giram com a roda do mouse.",
-        L"Central de Controle: blocos de VPN, Hotspot móvel e Timer e cronômetro; clique direito num bloco para fixá-lo na barra.",
-        L"Cantos ativos: escolha uma ação para cada canto da tela.",
-        L"Menu Ir com as pastas do sistema, Pastas Recentes e Ir para a Pasta, na janela do Explorador em foco.",
-        L"Menu do logo com Itens Recentes e Gerenciador de Tarefas, e o logo pode ser uma imagem sua.",
-        L"Janela > Mover e Redimensionar: metades, quartos, preencher e centralizar.",
-        L"Relógio mundial no calendário e ações rápidas no clique direito da lupa.",
-        L"Menus mais fluidos: o destaque desliza entre os itens e, com um menu ou painel aberto, basta deslizar pela barra.",
-        L"As notificações fecham em cascata, como a Central.",
+        L"Menu Controles no app que está tocando música ou vídeo: reproduzir, próxima, o volume só do app, aleatório e repetir.",
+        L"Atividades ao Vivo, como no macOS 27.3: o que está tocando e o timer em ovais compactos (ligue em Ajustes > Itens da barra de menus).",
+        L"Áreas de trabalho: bolinhas na barra para trocar de área com um clique ou com a roda do mouse; podem ficar no centro, com os avisos saindo delas (ligue em Ajustes > Itens da barra de menus).",
+        L"Bandeja em lista: cada app numa linha, com o nome; a seta abre o menu dele (Ajustes > Ícones da bandeja).",
+        L"Sobre este PC: uma janela de vidro com o resumo do computador.",
+        L"Notificações com botões: clique na pílula para ver e usar os botões da notificação.",
+        L"Monitor do sistema (CPU e memória) na barra, e Win+N e Win+A podem abrir os painéis da barra.",
+        L"Vidro bem mais fosco quando você quiser e o Visual Sequoia em Personalizar tema; e o mod agora também em russo.",
     };
     std::vector<std::wstring> items;
     for (PCWSTR it : kItems) items.push_back(T(it));
@@ -20903,6 +21731,8 @@ static void IslandStart(const IslandNote& n) {
     float s = b->dpi / 96.0f * g_settings.islSize / 100.0f;
     g_isl.s = s;
     g_isl.note = n;
+    g_isl.actions = false;
+    g_isl.actHover = -1;
     g_isl.M = std::round(16 * s);
     g_isl.ph = std::round(42 * s);
     IDWriteTextFormat* fT = MakeFormat(g_settings.fontFamily.c_str(), DWRITE_FONT_WEIGHT_SEMI_BOLD, 13 * s);
@@ -20917,7 +21747,22 @@ static void IslandStart(const IslandNote& n) {
     GetWindowRect(b->hwnd, &wr);
     int cx = (b->monRect.left + b->monRect.right) / 2;
     if (g_settings.islPos == 1) cx = b->monRect.right - (int)std::round(10 * s) - (int)std::ceil(g_isl.fullW / 2);
-    g_isl.pos = {cx - g_isl.W / 2, wr.bottom + (LONG)std::round(6 * s) - (LONG)g_isl.M};
+    g_isl.fromPill = false;
+    g_isl.drop = 0;
+    const D2D1_RECT_F& dp = b->deskPill;
+    if (g_settings.showDesks && g_settings.desksCenter && dp.right > dp.left && !b->hiddenForFullscreen && IsWindowVisible(b->hwnd)) {
+        // Áreas de trabalho no centro: a pílula de aviso nasce das bolinhas.
+        g_isl.fromPill = true;
+        cx = wr.left + (int)std::round((dp.left + dp.right) / 2);
+        g_isl.pillW = dp.right - dp.left;
+        g_isl.pillH = dp.bottom - dp.top;
+        int pillTop = wr.top + (int)std::round(dp.top);
+        g_isl.drop = (float)(wr.bottom + (LONG)std::round(6 * s) - pillTop);
+        g_isl.H += (int)std::ceil(g_isl.drop);
+        g_isl.pos = {cx - g_isl.W / 2, pillTop - (LONG)g_isl.M};
+    } else {
+        g_isl.pos = {cx - g_isl.W / 2, wr.bottom + (LONG)std::round(6 * s) - (LONG)g_isl.M};
+    }
     GlassLayerDestroy(g_isl.glass);
     if (!IslSolid()) {
         IslGlassScope islGlass;
@@ -21171,6 +22016,7 @@ static void IslandRunAction(const IslandNote& n) {
 }
 
 static void ReplySend(const IslandNote& n, const std::wstring& text, bool open);
+static void NotifRunButton(const IslandNote& n, int i);
 
 // A pílula vira o cartão de resposta: mais alta e mais larga, recebe o teclado
 // e não some enquanto se digita.
@@ -21195,7 +22041,7 @@ static void IslandEnterReply() {
     g_isl.ph = std::round(90 * s);
     g_isl.fullW = std::max(g_isl.fullW, std::round(380 * s));
     g_isl.W = (int)std::ceil(g_isl.fullW + 2 * g_isl.M);
-    g_isl.H = (int)std::ceil(g_isl.ph + 2 * g_isl.M);
+    g_isl.H = (int)std::ceil(g_isl.ph + 2 * g_isl.M + g_isl.drop);
     g_isl.pos.x = cx - g_isl.W / 2;
     SetWindowLongPtrW(g_isl.hwnd, GWL_EXSTYLE, GetWindowLongPtrW(g_isl.hwnd, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_NOACTIVATE);
     SetWindowPos(g_isl.hwnd, HWND_TOPMOST, g_isl.pos.x, g_isl.pos.y, g_isl.W, g_isl.H, SWP_NOACTIVATE);
@@ -21204,6 +22050,31 @@ static void IslandEnterReply() {
     SetForegroundWindow(g_isl.hwnd);
     SetFocus(g_isl.hwnd);
     IslandRender();
+}
+
+// Os botões da notificação: a pílula vira um cartão com eles embaixo; fica
+// enquanto o mouse estiver em cima e recolhe depois (issue #29).
+static void IslandEnterActions() {
+    if (!g_isl.hwnd || g_isl.actions || g_isl.reply || g_isl.note.reply.buttons.empty()) return;
+    float s = g_isl.s;
+    int cx = g_isl.pos.x + g_isl.W / 2;
+    g_isl.actions = true;
+    g_isl.actHover = -1;
+    g_isl.ph = std::round(88 * s);
+    g_isl.fullW = std::max(g_isl.fullW, std::round(360 * s));
+    g_isl.W = (int)std::ceil(g_isl.fullW + 2 * g_isl.M);
+    g_isl.H = (int)std::ceil(g_isl.ph + 2 * g_isl.M + g_isl.drop);
+    g_isl.pos.x = cx - g_isl.W / 2;
+    SetWindowPos(g_isl.hwnd, HWND_TOPMOST, g_isl.pos.x, g_isl.pos.y, g_isl.W, g_isl.H, SWP_NOACTIVATE);
+    IslandMakeGlass();
+    g_isl.tick = GetTickCount64() - (ULONGLONG)kIslGrow;  // cheia, e o tempo de mostrar começa de novo
+    IslandRender();
+}
+static void IslandLeaveActions() {
+    if (!g_isl.actions) return;
+    g_isl.actions = false;
+    g_isl.note.reply.buttons.clear();
+    g_isl.tick = GetTickCount64() - (ULONGLONG)(kIslGrow + kIslHold);
 }
 
 // Sai do cartão: a pílula recolhe (e a fila continua).
@@ -21286,11 +22157,18 @@ static void IslandReplyKey(wchar_t c) {
 }
 
 static LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    // Recebem o clique: avisos com ação (download, disco) e notificações que dá
-    // para responder; os outros deixam passar.
+    // Só a própria pílula recebe o clique (a sobra da janela, em volta, deixa
+    // passar). Avisos com ação abrem; notificações que dá para responder abrem a
+    // resposta; nos outros, o clique já recolhe a pílula (issue #25).
     if (msg == WM_NCHITTEST) {
-        bool canReply = g_isl.note.reply.canReply && g_isl.note.reply.hasActivator;
-        return g_isl.note.open.empty() && !canReply && !g_isl.reply ? HTTRANSPARENT : HTCLIENT;
+        POINT pt{(short)LOWORD(lp), (short)HIWORD(lp)};
+        ScreenToClient(hwnd, &pt);
+        // (Saindo das áreas de trabalho, a janela cobre um pedaço da barra: ali o clique vai para a barra.)
+        if (g_isl.drop > 0 && pt.y < g_isl.M + g_isl.drop) return HTTRANSPARENT;
+        if (g_isl.reply) return HTCLIENT;
+        IslGeom gm = IslandGeom((double)(GetTickCount64() - g_isl.tick));
+        bool in = pt.x >= gm.r.left && pt.x < gm.r.right && pt.y >= gm.r.top && pt.y < gm.r.bottom;
+        return in && gm.alpha > 0.5f ? HTCLIENT : HTTRANSPARENT;
     }
     if (msg == WM_SETCURSOR) {
         POINT pt;
@@ -21298,7 +22176,9 @@ static LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         ScreenToClient(hwnd, &pt);
         bool inField = g_isl.reply && pt.x >= g_isl.field.left && pt.x < g_isl.field.right && pt.y >= g_isl.field.top &&
                        pt.y < g_isl.field.bottom;
-        SetCursor(LoadCursorW(nullptr, inField ? IDC_IBEAM : IDC_HAND));
+        bool action = g_isl.reply || g_isl.actions || !g_isl.note.open.empty() || !g_isl.note.reply.buttons.empty() ||
+                      (g_isl.note.reply.canReply && g_isl.note.reply.hasActivator);
+        SetCursor(LoadCursorW(nullptr, inField ? IDC_IBEAM : action ? IDC_HAND : IDC_ARROW));
         return TRUE;
     }
     if (msg == WM_MOUSEACTIVATE) return g_isl.reply ? MA_ACTIVATE : MA_NOACTIVATE;
@@ -21327,8 +22207,44 @@ static LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     }
+    if (msg == WM_LBUTTONUP && g_isl.actions) {
+        // Um botão: roda e a pílula recolhe. Fora deles: abre o app (como clicar na notificação).
+        float x = (float)LP_X(lp), y = (float)LP_Y(lp);
+        IslandNote n = g_isl.note;
+        for (int i = 0; i < 3; i++) {
+            const D2D1_RECT_F& r = g_isl.act[i];
+            if (r.right > r.left && x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
+                IslandLeaveActions();
+                NotifRunButton(n, i);
+                return 0;
+            }
+        }
+        if (y < g_isl.act[0].top) {
+            IslandLeaveActions();
+            if (n.reply.hasActivator && !n.reply.launch.empty()) ReplySend(n, L"", true);
+            else IslandRunAction(n);
+        }
+        return 0;
+    }
+    if (msg == WM_MOUSEMOVE && g_isl.actions) {
+        float x = (float)LP_X(lp), y = (float)LP_Y(lp);
+        int h = -1;
+        for (int i = 0; i < 3; i++) {
+            const D2D1_RECT_F& r = g_isl.act[i];
+            if (r.right > r.left && x >= r.left && x < r.right && y >= r.top && y < r.bottom) h = i;
+        }
+        if (h != g_isl.actHover) {
+            g_isl.actHover = h;
+            IslandRender();
+        }
+        return 0;
+    }
     if (msg == WM_LBUTTONUP && g_isl.note.reply.canReply && g_isl.note.reply.hasActivator) {
         IslandEnterReply();
+        return 0;
+    }
+    if (msg == WM_LBUTTONUP && !g_isl.note.reply.buttons.empty()) {
+        IslandEnterActions();  // os botões da notificação
         return 0;
     }
     if (msg == WM_LBUTTONUP && !g_isl.note.open.empty()) {
@@ -21337,6 +22253,13 @@ static LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         // Já começa a recolher.
         double t = (double)(GetTickCount64() - g_isl.tick);
         if (t < kIslGrow + kIslHold) g_isl.tick = GetTickCount64() - (ULONGLONG)(kIslGrow + kIslHold);
+        return 0;
+    }
+    if (msg == WM_LBUTTONUP) {
+        // Um aviso sem ação: o clique só o recolhe antes da hora (para ver o que
+        // está atrás dele).
+        double t = (double)(GetTickCount64() - g_isl.tick);
+        if (t >= kIslGrow * 0.5 && t < kIslGrow + kIslHold) g_isl.tick = GetTickCount64() - (ULONGLONG)(kIslGrow + kIslHold);
         return 0;
     }
     if (msg == WM_TIMER && g_isl.reply) {
@@ -21348,6 +22271,18 @@ static LRESULT CALLBACK IslandWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             IslandRender();
         }
         return 0;
+    }
+    if (msg == WM_TIMER && g_isl.actions) {
+        // Com os botões: fica cheia enquanto o mouse estiver em cima.
+        POINT pt;
+        RECT wr;
+        if (GetCursorPos(&pt) && GetWindowRect(hwnd, &wr) && PtInRect(&wr, pt)) {
+            double t = (double)(GetTickCount64() - g_isl.tick);
+            if (t >= kIslGrow) g_isl.tick = GetTickCount64() - (ULONGLONG)kIslGrow;
+        } else if (g_isl.actHover >= 0) {
+            g_isl.actHover = -1;
+            IslandRender();
+        }
     }
     if (msg == WM_TIMER) {
         double t = (double)(GetTickCount64() - g_isl.tick);
@@ -21442,8 +22377,9 @@ static void ExtrasPoll() {
         g_privWatch[0].armed = g_privWatch[1].armed = false;  // ao religar, lê de novo
     }
     // Tocando agora: pede a leitura ao trabalhador e copia o último resultado.
+    // (O menu Controles também precisa saber qual app está tocando.)
+    if ((g_settings.showNowPlaying || g_settings.showGlobalMenu) && n % 3 == 0 && !g_ccOpenFlag) CcQueue(JOB_MEDIA);
     if (g_settings.showNowPlaying) {
-        if (n % 3 == 0 && !g_ccOpenFlag) CcQueue(JOB_MEDIA);
         AcquireSRWLockShared(&g_ccLock);
         e.mediaHas = g_ccShared.mediaHas;
         e.playing = g_ccShared.playing;
@@ -22332,7 +23268,35 @@ static std::wstring ToastImagePath(const std::wstring& aumid, std::wstring src) 
             break;
         }
     }
-    if (r.canReply || !r.launch.empty()) r.hasActivator = FindActivator(m->aumid, &r.clsid);
+    for (const std::wstring& a : XmlTags(xml, L"action")) {
+        if (r.buttons.size() >= 3) break;
+        if (!XmlAttr(a, L"hint-inputId").empty()) continue;           // (o botão que envia a resposta)
+        if (XmlAttr(a, L"placement") == L"contextMenu") continue;      // (itens do menu do clique direito)
+        std::wstring type = XmlAttr(a, L"activationType");
+        if (type == L"system") continue;                                // dispensar/adiar: do próprio Windows
+        NotifReply::Button b;
+        b.label = XmlAttr(a, L"content");
+        b.args = XmlAttr(a, L"arguments");
+        b.protocol = type == L"protocol";
+        if (b.label.empty() || (b.protocol && b.args.empty())) continue;
+        if (b.protocol) {
+            // Só endereços com esquema (https:, mailto:, ms-settings:…); nada de
+            // caminho de arquivo nem file:.
+            size_t colon = b.args.find(L':');
+            bool okScheme = colon >= 2 && colon != std::wstring::npos && iswalpha(b.args[0]);
+            for (size_t i = 0; okScheme && i < colon; i++)
+                okScheme = iswalnum(b.args[i]) || b.args[i] == L'+' || b.args[i] == L'-' || b.args[i] == L'.';
+            if (!okScheme || _wcsnicmp(b.args.c_str(), L"file:", 5) == 0) continue;
+        }
+        if (!b.protocol && !type.empty() && type != L"foreground" && type != L"background") continue;
+        r.buttons.push_back(b);
+    }
+    bool anyAppButton = std::any_of(r.buttons.begin(), r.buttons.end(), [](const NotifReply::Button& b) { return !b.protocol; });
+    if (r.canReply || !r.launch.empty() || anyAppButton) r.hasActivator = FindActivator(m->aumid, &r.clsid);
+    // Sem ativador, só ficam os botões que abrem um endereço.
+    if (!r.hasActivator)
+        r.buttons.erase(std::remove_if(r.buttons.begin(), r.buttons.end(), [](const NotifReply::Button& b) { return !b.protocol; }),
+                        r.buttons.end());
 }
 
 // A interface que o Windows usa para entregar ao app a ação de uma notificação.
@@ -22350,6 +23314,7 @@ struct ReplyJob {
     IslandNote note;
     std::wstring text;
     bool open;
+    int button = -1;  // um botão da notificação (issue #29)
 };
 static DWORD WINAPI ReplyThreadProc(LPVOID p) {
     ReplyJob* job = (ReplyJob*)p;
@@ -22360,7 +23325,12 @@ static DWORD WINAPI ReplyThreadProc(LPVOID p) {
     if (SUCCEEDED(CoCreateInstance(job->note.reply.clsid, nullptr, CLSCTX_LOCAL_SERVER, kIID_NotifActivationCallback,
                                    (void**)&cb)) &&
         cb) {
-        if (job->open) {
+        if (job->button >= 0 && job->button < (int)job->note.reply.buttons.size()) {
+            CoAllowSetForegroundWindow(cb, nullptr);
+            ok = SUCCEEDED(cb->Activate(job->note.aumid.c_str(), job->note.reply.buttons[job->button].args.c_str(), nullptr, 0));
+            Wh_Log(L"Notificação: botão \"%s\" de %s: %s", job->note.reply.buttons[job->button].label.c_str(), job->note.app.c_str(),
+                   ok ? L"enviado" : L"o app recusou");
+        } else if (job->open) {
             CoAllowSetForegroundWindow(cb, nullptr);  // só o app (o servidor COM dele) pode vir para a frente
             ok = SUCCEEDED(cb->Activate(job->note.aumid.c_str(), job->note.reply.launch.c_str(), nullptr, 0));
         } else {
@@ -22373,7 +23343,9 @@ static DWORD WINAPI ReplyThreadProc(LPVOID p) {
         JobComLeave();
         CoUninitialize();
     }
-    if (!job->open) {
+    if (job->button >= 0) {
+        // (Um botão: nada a mostrar depois.)
+    } else if (!job->open) {
         NotifMsg* m = new NotifMsg();
         m->kind = ok ? 5 : 6;
         m->note = job->note;
@@ -22390,6 +23362,19 @@ static DWORD WINAPI ReplyThreadProc(LPVOID p) {
 // Envia a resposta (ou abre a conversa) numa thread: o app pode demorar.
 static void ReplySend(const IslandNote& n, const std::wstring& text, bool open) {
     ReplyJob* job = new ReplyJob{n, text, open};
+    if (!StartJobThread(ReplyThreadProc, job)) delete job;
+}
+// Um botão da notificação: os de endereço abrem aqui; os outros vão para o app.
+static void NotifRunButton(const IslandNote& n, int i) {
+    if (i < 0 || i >= (int)n.reply.buttons.size()) return;
+    const NotifReply::Button& b = n.reply.buttons[i];
+    if (b.protocol) {
+        AllowSetForegroundWindow(ASFW_ANY);
+        ShellExecuteW(nullptr, L"open", b.args.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return;
+    }
+    if (!n.reply.hasActivator) return;
+    ReplyJob* job = new ReplyJob{n, L"", false, i};
     if (!StartJobThread(ReplyThreadProc, job)) delete job;
 }
 
@@ -25182,6 +26167,17 @@ static void BsAction(int val) {
             OvrSetInt(L"fontSize", 13);
             BarsApplyLive(true);
             break;
+        case BV_SEQUOIA: {
+            // Visual Sequoia no tema que está sendo personalizado: bem fosco,
+            // desfoque no máximo e sem a refração do vidro líquido (issue #31).
+            int k = ThemeEdit();
+            g_themeGlass[k].transparency = 4;
+            g_themeGlass[k].refraction = 0;
+            g_themeGlass[k].blur = 100;
+            SaveThemeGlass();
+            TintApply();
+            break;
+        }
         case BV_THEMERESET: {
             // Só o tema que está sendo personalizado volta ao padrão.
             int k = ThemeEdit();
@@ -25510,6 +26506,22 @@ static void OpenItemMenu(Bar* b, int idx) {
         SearchOpen();
         return;
     }
+    if (it.kind == K_DESKS) {
+        // A bolinha clicada (ou a mais perto dela): vai para aquela área.
+        POINT pt;
+        GetCursorPos(&pt);
+        float s = b->dpi / 96.0f, x = (float)(pt.x - wr.left);
+        DeskGeo g;
+        DeskGeom(it.l + 9 * s + 7 * s, s * g_settings.iconScale, g);
+        int best = 0;
+        float bestD = 1e9f;
+        for (int i = 0; i < g.n; i++) {
+            float d = std::fabs(x - (g.x[i] + g.w[i] / 2));
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        DeskSwitchTo(best);
+        return;
+    }
     if (it.kind == K_TIMER) {
         g_panelBar = b;
         b->open = idx;
@@ -25629,6 +26641,9 @@ static void OpenItemMenu(Bar* b, int idx) {
                 m = BuildGoMenu(&tm);
             } else if (tm.type == TM_WINDOW) {
                 m = BuildWindowMenu(&tm);
+            } else if (tm.type == TM_MEDIA) {
+                CcQueue(JOB_MEDIA);  // Aleatório e Repetir atualizados para a próxima vez
+                m = BuildMediaControlsMenu();
             } else if (tm.type == TM_UIA && target && IsWindow(target)) {
                 // O menu do próprio app abre por um instante para ser lido.
                 std::vector<UiaItem> items;
@@ -25649,7 +26664,8 @@ static void OpenItemMenu(Bar* b, int idx) {
         case K_KBD: m = BuildKeyboardMenu(); break;
         case K_BATTERY: m = BuildBatteryMenu(); break;
         case K_DISK: m = BuildDiskMenu(); break;
-        case K_CCPIN: case K_TIMER: break;  // (tratados antes)
+        case K_SYSMON: m = BuildSysmonMenu(); break;
+        case K_CCPIN: case K_TIMER: case K_DESKS: break;  // (tratados antes)
         case K_NET: m = BuildNetworkMenu(); break;
         case K_BT: m = BuildBluetoothMenu(); break;
         case K_VOL: m = BuildVolumeMenu(); break;
@@ -25742,6 +26758,23 @@ static void OpenItemMenu(Bar* b, int idx) {
         case ID_NOW_PLAY: CcQueue(JOB_MEDIA_TOGGLE); FocusActive(); return;
         case ID_NOW_NEXT: CcQueue(JOB_MEDIA_NEXT); FocusActive(); return;
         case ID_NOW_OPEN: OpenMediaApp(); return;
+        case ID_MC_PLAY: CcQueue(JOB_MEDIA_TOGGLE); FocusActive(); return;
+        case ID_MC_STOP: CcQueue(JOB_MEDIA_STOP); FocusActive(); return;
+        case ID_MC_NEXT: CcQueue(JOB_MEDIA_NEXT); FocusActive(); return;
+        case ID_MC_PREV: CcQueue(JOB_MEDIA_PREV); FocusActive(); return;
+        case ID_MC_SHUFFLE: CcQueue(JOB_MEDIA_SHUFFLE); FocusActive(); return;
+        case ID_MC_REP0: case ID_MC_REP1: case ID_MC_REP2:
+            g_ccWantRepeat = cmd == ID_MC_REP0 ? 0 : cmd == ID_MC_REP2 ? 2 : 1;
+            CcQueue(JOB_MEDIA_REPEAT);
+            FocusActive();
+            return;
+        case ID_MC_VOLUP: case ID_MC_VOLDN: {
+            int v = AppVolumeStep(g_active.exe, cmd == ID_MC_VOLUP ? 0.1f : -0.1f);
+            if (v >= 0) IslandShow(v == 0 ? 0xE74F : 0xE767, 0xFF375F, TF(L"Volume de %s", {g_active.name}),
+                                   std::to_wstring(v) + L"%");
+            FocusActive();
+            return;
+        }
         case ID_FOCUS_OFF:
             DndWrite(false);
             g_ext.dnd = 0;
@@ -25840,7 +26873,28 @@ static bool BarLogoImage(Bar* b, float x0, float y0, float size) {
     return true;
 }
 
+static void PublishDeskPill(Bar* b) {
+    if (!b || !b->hwnd) return;
+    const D2D1_RECT_F& p = b->deskPill;
+    bool on = p.right > p.left;
+    RECT wr{};
+    if (on && !GetWindowRect(b->hwnd, &wr)) on = false;
+    auto put = [&](const wchar_t* name, LONG v) { SetPropW(b->hwnd, name, (HANDLE)(INT_PTR)v); };
+    if (!on) {
+        if (GetPropW(b->hwnd, L"FinderBar.DeskPill")) RemovePropW(b->hwnd, L"FinderBar.DeskPill");
+        return;
+    }
+    put(L"FinderBar.DeskPill.L", wr.left + (LONG)std::floor(p.left));
+    put(L"FinderBar.DeskPill.T", wr.top + (LONG)std::floor(p.top));
+    put(L"FinderBar.DeskPill.R", wr.left + (LONG)std::ceil(p.right));
+    put(L"FinderBar.DeskPill.B", wr.top + (LONG)std::ceil(p.bottom));
+    put(L"FinderBar.DeskPill.Bottom", wr.bottom);
+    put(L"FinderBar.DeskPill", 1);
+}
+
 static void ReleaseDeviceResources(Bar* b) {
+    SafeRelease(b->liveArt);
+    b->liveArtSerial = ~0u;
     SafeRelease(b->logoBmp);
     b->logoBmpPath.clear();
     SafeRelease(b->brush);
@@ -26213,7 +27267,7 @@ static bool BarAnimStep(Bar* b) {
 // Ordem dos ícones da direita (da esquerda para a direita), guardada pelo mod
 // (g_barOrder, declarada junto de LoadSettings).
 static const std::vector<int>& BarOrder() {
-    static const int kDefault[] = {K_WEATHER, K_NOW, K_TRAY, K_DISK, K_DISPLAY, K_KBD, K_BATTERY, K_NET,
+    static const int kDefault[] = {K_DESKS, K_WEATHER, K_NOW, K_TRAY, K_SYSMON, K_DISK, K_DISPLAY, K_KBD, K_BATTERY, K_NET,
                                    K_BT,      K_VOL, K_FOCUS, K_SEARCH, K_PRIV, K_NOTIF, K_CC};
     if (g_barOrder.empty()) {
         wchar_t buf[128] = L"";
@@ -26249,7 +27303,7 @@ static void BarOrderSave() {
 static bool BarMovable(ItemKind k) {
     return k == K_WEATHER || k == K_TRAY || k == K_DISPLAY || k == K_KBD || k == K_BATTERY || k == K_NET || k == K_BT ||
            k == K_VOL || k == K_CC || k == K_NOW || k == K_FOCUS || k == K_SEARCH || k == K_PRIV || k == K_NOTIF ||
-           k == K_DISK;
+           k == K_DISK || k == K_DESKS || k == K_SYSMON;
 }
 
 // Cor do item selecionado em azul: texto/ícone brancos enquanto desenha o item.
@@ -26271,6 +27325,7 @@ struct ItemColor {
 #define TIMER_TIP 79
 #define TIMER_HOLD 80
 #define TIMER_MARQUEE 81
+#define TIMER_LIVEWAVE 82  // a onda das Atividades ao Vivo
 static const wchar_t kTipClass[] = L"WhFinderTopBarTip";
 struct TipWnd {
     HWND hwnd = nullptr;
@@ -26300,6 +27355,7 @@ static std::wstring BarItemName(Bar* b, int idx) {
         case K_MENU: return it.index < (int)g_topMenus.size() ? g_topMenus[it.index].title : L"";
         case K_DISPLAY: return L"Tela";
         case K_KBD: return L"Entrada de texto";
+        case K_SYSMON: return L"Monitor do sistema";
         case K_DISK:
             return g_diskBarPct >= 0 ? TF(L"Discos: o do sistema está %s% cheio", {std::to_wstring(g_diskBarPct)})
                                      : std::wstring(L"Discos");
@@ -26335,6 +27391,9 @@ static std::wstring BarItemName(Bar* b, int idx) {
             return mic && cam ? L"Em uso: microfone e câmera" : cam ? L"Em uso: câmera" : mic ? L"Em uso: microfone" : L"Microfone e câmera";
         }
         case K_MORE: return b->moreOpen ? L"Recolher ícones" : L"Mostrar todos os ícones";
+        case K_DESKS:
+            return DeskName(g_deskCur) + L" · " +
+                   TF(L"%s de %s", {std::to_wstring(g_deskCur + 1), std::to_wstring(g_deskCount)});
         case K_NOTIF:
             if (NtfMutedAll()) return NtfMuteUntilText();
             return g_islUnread ? TF(L"Notificações (%s novas)", {std::to_wstring(g_islUnread)}) : std::wstring(L"Notificações");
@@ -26518,7 +27577,9 @@ static void Render(Bar* b) {
                 }
                 // Timer ou cronômetro rodando: o tempo na barra, como no macOS
                 // (um clique abre o menu do timer).
-                if (TimerOn()) right.push_back({K_TIMER, TimerSub(), false, 1.0f, g_timerEnd ? L"\u23F2 " : L""});
+                // (Com as Atividades ao Vivo, o timer vai num oval, à esquerda dos ícones.)
+                if (TimerOn() && !g_settings.liveAct)
+                    right.push_back({K_TIMER, TimerSub(), false, 1.0f, g_timerEnd ? L"\u23F2 " : L""});
                 break;
             case K_VOL:
                 if (g_settings.showVolume && g_status.hasAudio) right.push_back({K_VOL, VolGlyph(), true, 1.0f, L""});
@@ -26542,6 +27603,11 @@ static void Render(Bar* b) {
             case K_DISPLAY:
                 if (g_settings.showDisplay) right.push_back({K_DISPLAY, Glyph(0xE706), true, 1.0f, L""});
                 break;
+            case K_SYSMON:
+                if (g_settings.showSysmon && g_status.cpu >= 0)
+                    right.push_back({K_SYSMON, L"CPU " + std::to_wstring(g_status.cpu) + L"%  RAM " + std::to_wstring(std::max(0, g_status.ram)) + L"%",
+                                     false, 1.0f, L""});
+                break;
             case K_DISK:
                 if (g_settings.showDisks) {
                     DiskBarRefresh();
@@ -26555,7 +27621,10 @@ static void Render(Bar* b) {
                 if (g_settings.showWeather) right.push_back({K_WEATHER, WxBarText(), false, 1.0f, L""});
                 break;
             case K_NOW:
-                if (NowVisible()) right.push_back({K_NOW, g_ext.title, false, 1.0f, L""});
+                if (NowVisible() && !g_settings.liveAct) right.push_back({K_NOW, g_ext.title, false, 1.0f, L""});
+                break;
+            case K_DESKS:
+                if (g_settings.showDesks && !g_settings.desksCenter) right.push_back({K_DESKS, L"", false, 1.0f, L""});
                 break;
             case K_FOCUS:
                 if (g_settings.showFocus && g_ext.dnd > 0) right.push_back({K_FOCUS, Glyph(0xE708), true, 1.0f, L""});
@@ -26574,12 +27643,27 @@ static void Render(Bar* b) {
         }
     }
 
+    // Atividades ao Vivo (macOS 27.3): o timer e o que está tocando em ovais
+    // compactos, à esquerda dos ícones (o Tocando agora fica na ponta).
+    if (g_settings.liveAct) {
+        if (TimerOn()) right.push_back({K_TIMER, TimerSub(), false, 1.0f, L""});
+        if (NowVisible()) right.push_back({K_NOW, g_ext.title, false, 1.0f, L""});
+    }
+
     float logo = std::min(h * 0.40f * g_settings.iconScale, h * 0.8f);
     std::wstring appName = g_active.name.empty() ? g_settings.desktopName : g_active.name;
+    const float liveH = std::min(h - 6 * s, g_settings.fontSize * s + 9 * s);  // altura dos ovais
     auto specW = [&](const RightSpec& r) {
         float is = s * g_settings.iconScale;
         // Todos os ícones na mesma caixa (largura igual), com o glifo no centro.
         float box = std::round(g_settings.fontSize * 1.15f * 1.35f * is);
+        if (r.kind == K_DESKS) {
+            DeskGeo g;
+            return std::make_pair(DeskGeom(0, is, g) + 14 * s + 2 * ip, 0.0f);
+        }
+        if (g_settings.liveAct && r.kind == K_NOW) return std::make_pair(liveH - 6 * s + 5 * s + 15 * is + 11 * s + 2 * ip, 0.0f);
+        if (g_settings.liveAct && r.kind == K_TIMER)
+            return std::make_pair(std::round(box * 0.8f) + 4 * s + Measure(b->fmtText, r.text) + 13 * s + 2 * ip, 0.0f);
         float tw = r.kind == K_TRAY      ? std::round(box * 0.6f)
                    : r.kind == K_MORE    ? std::round(box * 0.7f)
                    : r.kind == K_CC      ? std::max(box, 22 * is)
@@ -26621,6 +27705,20 @@ static void Render(Bar* b) {
         x -= wp.first;
     }
     float rightStart = x;
+    // Áreas de trabalho no centro: a pílula fica no meio da barra (se couber
+    // entre os menus e os ícones), e os menus do app param antes dela.
+    b->deskPill = D2D1::RectF(0, 0, 0, 0);
+    if (g_settings.showDesks && g_settings.desksCenter) {
+        RightSpec ds{K_DESKS, L"", false, 1.0f, L""};
+        float cw = specW(ds).first, cl = std::round(w / 2 - cw / 2);
+        if (cl + cw < rightStart - 8 * s) {
+            placed.push_back({ds, cl, cl + cw, 0});
+            float ch = std::min(h - 6 * s, g_settings.fontSize * s + 9 * s);
+            b->deskPill = D2D1::RectF(cl + ip, (h - ch) / 2, cl + cw - ip, (h + ch) / 2);
+            rightStart = std::min(rightStart, cl);
+        }
+    }
+    PublishDeskPill(b);
 
     // ---- Lado esquerdo ----
     float lx = edge;
@@ -26652,6 +27750,7 @@ static void Render(Bar* b) {
     // ---- Desenho ----
     bool animating = BarAnimStep(b);
     bool marquee = false;
+    bool liveWave = false;  // a onda das Atividades ao Vivo: redesenho mais lento que o do letreiro
     b->rt->BeginDraw();
     b->rt->Clear(D2D1::ColorF(0, 0, 0, 0));
     const int bst = BarStyleOf(b);
@@ -26833,6 +27932,88 @@ static void Render(Bar* b) {
                                 1.6f * s, RoundStroke());
                 continue;
             }
+            if (p.spec.kind == K_DESKS || (g_settings.liveAct && (p.spec.kind == K_NOW || p.spec.kind == K_TIMER))) {
+                // Ovais: as áreas de trabalho e as Atividades ao Vivo.
+                float is = s * g_settings.iconScale;
+                float box = std::round(g_settings.fontSize * 1.15f * 1.35f * is);
+                float ch = liveH, cy = h / 2;
+                D2D1_RECT_F cap = D2D1::RectF(p.l + ip, cy - ch / 2, p.r - ip, cy + ch / 2);
+                bool onSel = placedIdx > 0 && placedIdx - 1 < selItem.size() && selItem[placedIdx - 1];
+                if (!shadowPass && !onSel) {
+                    b->brush->SetColor(g_light ? D2D1::ColorF(0, 0, 0, 0.08f) : D2D1::ColorF(1, 1, 1, 0.15f));
+                    b->rt->FillRoundedRectangle(D2D1::RoundedRect(cap, ch / 2, ch / 2), b->brush);
+                    b->brush->SetColor(fg);
+                }
+                if (p.spec.kind == K_DESKS) {
+                    DeskGeo g;
+                    DeskGeom(cap.left + 7 * s, is, g);
+                    float d = 6 * is;
+                    for (int i = 0; i < g.n; i++) {
+                        // A comprida (a da frente) é cheia; as outras, apagadas.
+                        float on = (g.w[i] - 6 * is) / (9 * is);
+                        D2D1_COLOR_F c = fg;
+                        if (!shadowPass) c.a *= 0.40f + 0.60f * on;
+                        b->brush->SetColor(c);
+                        b->rt->FillRoundedRectangle(
+                            D2D1::RoundedRect(D2D1::RectF(g.x[i], cy - d / 2, g.x[i] + g.w[i], cy + d / 2), d / 2, d / 2),
+                            b->brush);
+                    }
+                    b->brush->SetColor(fg);
+                    if (g.animating) marquee = true;  // (o mesmo relógio de quadros do letreiro)
+                    continue;
+                }
+                if (p.spec.kind == K_NOW) {
+                    // A capa (ou uma nota) e uma onda que dança enquanto toca.
+                    float side = ch - 6 * s, ax = cap.left + 3 * s, ay = cy - side / 2;
+                    UINT serial;
+                    std::vector<BYTE> bytes;
+                    AcquireSRWLockShared(&g_ccLock);
+                    serial = g_ccShared.thumbSerial;
+                    if (serial != b->liveArtSerial) bytes = g_ccShared.thumb;
+                    ReleaseSRWLockShared(&g_ccLock);
+                    if (serial != b->liveArtSerial) {
+                        SafeRelease(b->liveArt);
+                        if (!bytes.empty()) b->liveArt = DecodeImage(b->rt, bytes, 0, side, side);
+                        b->liveArtSerial = serial;
+                    }
+                    D2D1_RECT_F ar = D2D1::RectF(ax, ay, ax + side, ay + side);
+                    if (b->liveArt && !shadowPass) {
+                        ID2D1RoundedRectangleGeometry* geo = nullptr;
+                        ID2D1Layer* layer = nullptr;
+                        if (SUCCEEDED(g_d2d->CreateRoundedRectangleGeometry(D2D1::RoundedRect(ar, side * 0.3f, side * 0.3f), &geo)) &&
+                            SUCCEEDED(b->rt->CreateLayer(&layer))) {
+                            b->rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), geo), layer);
+                            b->rt->DrawBitmap(b->liveArt, ar, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                            b->rt->PopLayer();
+                        }
+                        SafeRelease(layer);
+                        SafeRelease(geo);
+                    } else if (!b->liveArt) {
+                        BarGlyph(b, (wchar_t)0xEC4F, std::round(ax + side / 2), cy, s);
+                    }
+                    float bw = 2.2f * is, gap = 2.0f * is, wx = ax + side + 5 * s + bw / 2;
+                    double tt = GetTickCount64() / 1000.0;
+                    for (int k = 0; k < 4; k++) {
+                        float amp = g_ext.playing ? 0.30f + 0.70f * (float)std::fabs(std::sin(tt * (4.3 + k * 1.6) + k * 1.3)) : 0.25f;
+                        float hh = std::max(bw, side * 0.78f * amp) / 2;
+                        float x = wx + k * (bw + gap);
+                        b->rt->DrawLine(D2D1::Point2F(x, cy - hh + bw / 2), D2D1::Point2F(x, cy + hh - bw / 2), b->brush, bw,
+                                        RoundStroke());
+                    }
+                    if (g_ext.playing) liveWave = true;  // a onda anda a ~8 quadros por segundo
+                    continue;
+                }
+                // Timer: o ícone laranja e o tempo.
+                float gx = cap.left + 6 * s + std::round(box * 0.8f) / 2;
+                bool onSelT = onSel || shadowPass;
+                if (!onSelT) b->brush->SetColor(D2D1::ColorF(1.0f, 0.62f, 0.04f, 1));
+                BarGlyph(b, (wchar_t)0xE916, std::round(gx), cy, s);
+                b->brush->SetColor(fg);
+                float tx = gx + std::round(box * 0.8f) / 2 + 4 * s;
+                b->rt->DrawText(p.spec.text.c_str(), (UINT32)p.spec.text.size(), b->fmtText, D2D1::RectF(tx, 0, p.r - ip, h),
+                                b->brush);
+                continue;
+            }
             if (p.spec.kind == K_NOW) {
                 // Nota musical + título (cortado).
                 float is = s * g_settings.iconScale;
@@ -26950,6 +28131,13 @@ static void Render(Bar* b) {
         b->marquee = marquee;
         if (marquee) SetTimer(b->hwnd, TIMER_MARQUEE, 40, nullptr);
         else KillTimer(b->hwnd, TIMER_MARQUEE);
+    }
+    // A onda só precisa de uns 8 quadros por segundo (o letreiro, quando anda, já redesenha mais).
+    bool waveTimer = liveWave && !marquee;
+    if (waveTimer != b->liveWave) {
+        b->liveWave = waveTimer;
+        if (waveTimer) SetTimer(b->hwnd, TIMER_LIVEWAVE, 120, nullptr);
+        else KillTimer(b->hwnd, TIMER_LIVEWAVE);
     }
 
     float c = g_light ? 0.0f : 1.0f;
@@ -27156,8 +28344,10 @@ static void UpdateFullscreen() {
     }
     for (Bar* b : g_bars) {
         bool hide = false, forMax = false;
-        // (Com "Ocultar com a alça", só a alça esconde e mostra a barra.)
-        if (g_settings.hideOnFullscreen && !(g_settings.autoHide && g_settings.revealHandle))
+        // Com "Ocultar com a alça", a tela cheia esconde a barra e a alça juntas
+        // (issue #19); ao sair, a barra volta ao estado de antes (escondida pela
+        // alça continua escondida).
+        if (g_settings.hideOnFullscreen)
             hide = ForegroundIsFullscreenOn(b);  // (o shell e a própria barra não contam)
         HWND why = hide ? g_fsWhy : nullptr;
         if (!hide && g_settings.hideWhenMaximized && !g_settings.autoHide && AnyMaximizedOn(b)) hide = forMax = true;
@@ -27623,6 +28813,17 @@ static bool BarPeekMode() { return g_settings.autoHide && g_settings.revealHandl
 // Mostrada pela alça, a barra só pega a cor da janela ativa com o fundo "Cor da
 // janela"; com os outros fundos ela fica como o fundo escolhido.
 static bool BarPeekColors(const Bar* b) { return BarPeekMode() && BarStyleOf(b) == 4; }
+// Mostrada pela alça, com "Cor da janela": a cor só vem de uma janela maximizada
+// neste monitor, como sem a alça (issue #22); sem nenhuma, a barra fica transparente.
+static void BarPeekFromMax(Bar* b) {
+    HWND top = TopMaximizedOn(b);
+    if (top) {
+        if (!(b->peekColorOn && b->peekSrc == top && GetForegroundWindow() != top)) BarSamplePeekColor(b, top);
+    } else if (b->peekColorOn) {
+        b->peekColorOn = false;
+        InvalidateRect(b->hwnd, nullptr, FALSE);
+    }
+}
 static bool AnyBarStyle(int st) {
     if (g_settings.barStyle == st) return true;
     for (Bar* b : g_bars)
@@ -27729,23 +28930,41 @@ static LRESULT CALLBACK HandleWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 static void MaxPeekTick(Bar* b) {
     if (!b->maxHidden || !b->hiddenForFullscreen) {
         b->maxPeek = false;
+        b->peekArm = b->peekAway = 0;
         return;
     }
     POINT pt;
     if (!GetCursorPos(&pt)) return;
     bool inX = pt.x >= b->monRect.left && pt.x < b->monRect.right;
     bool buttons = (GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000;
+    ULONGLONG now = GetTickCount64();
     if (!b->maxPeek) {
-        if (inX && pt.y <= b->monRect.top + 1 && pt.y >= b->monRect.top - 2 && !buttons) {
-            b->maxPeek = true;
-            BarSlide(b, true);
+        // O mouse precisa ficar no topo pelo "Atraso para mostrar" (0: na hora).
+        bool atTop = inX && pt.y <= b->monRect.top + 1 && pt.y >= b->monRect.top - 2 && !buttons;
+        if (!atTop) {
+            b->peekArm = 0;
+        } else {
+            if (!b->peekArm) b->peekArm = now;
+            if (now - b->peekArm >= (ULONGLONG)g_settings.peekShowMs) {
+                b->peekArm = 0;
+                b->peekAway = 0;
+                b->maxPeek = true;
+                BarSlide(b, true);
+            }
         }
     } else {
         float s = b->dpi / 96.0f;
         bool onBar = inX && pt.y < b->monRect.top + b->heightPx + (int)(10 * s);
-        if (!onBar && !g_menuOpen && !AnyOtherPanelOpen(nullptr)) {
-            b->maxPeek = false;
-            BarSlide(b, false);
+        if (onBar || g_menuOpen || AnyOtherPanelOpen(nullptr)) {
+            b->peekAway = 0;
+        } else {
+            // Longe da barra pelo "Atraso para ocultar" (0: na hora).
+            if (!b->peekAway) b->peekAway = now;
+            if (now - b->peekAway >= (ULONGLONG)g_settings.peekHideMs) {
+                b->peekAway = 0;
+                b->maxPeek = false;
+                BarSlide(b, false);
+            }
         }
     }
 }
@@ -27761,7 +28980,7 @@ static void AutoHideTick() {
         HandleSync(b);
         // A barra aparece e some só pelo clique na alça; mostrada, segue a cor da
         // janela ativa (confere 2 vezes por segundo).
-        if (b->autoShown && ++b->hideCountdown % 5 == 0 && BarPeekColors(b)) BarSamplePeekColor(b);
+        if (b->autoShown && ++b->hideCountdown % 5 == 0 && BarPeekColors(b)) BarPeekFromMax(b);
     }
 }
 
@@ -28089,6 +29308,28 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 SearchActionsMenu(wr.left + (int)b->items[hit].r, wr.bottom + (int)std::round(5 * b->dpi / 96.0f), true, b->dpi);
                 b->open = -1;
                 RedrawAll();
+            } else if (hit >= 0 && b->items[hit].kind == K_DESKS) {
+                // Clique direito nas bolinhas: as áreas, criar, fechar e a Visão de Tarefas.
+                HMENU m = CreatePopupMenu();
+                AddHeader(m, L"Áreas de trabalho");
+                for (int i = 0; i < g_deskCount && i < kDeskMax; i++) AddItem(m, 100 + i, DeskName(i), i == g_deskCur, false, true);
+                AddSep(m);
+                AddItem(m, 1, L"Nova área de trabalho\tCtrl+Win+D");
+                AddItem(m, 2, L"Fechar esta área de trabalho\tCtrl+Win+F4", false, g_deskCount <= 1);
+                AddItem(m, 3, L"Visão de tarefas\tWin+Tab");
+                RECT wr;
+                GetWindowRect(hwnd, &wr);
+                b->open = hit;
+                InvalidateRect(hwnd, nullptr, FALSE);
+                UINT cmd = GlassTrackMenu(m, wr.left + (int)b->items[hit].r, wr.bottom + (int)std::round(5 * b->dpi / 96.0f),
+                                          true, b->dpi);
+                DestroyMenu(m);
+                b->open = -1;
+                RedrawAll();
+                if (cmd == 1) SendKeys(M_CTRL | M_WIN, 'D');
+                else if (cmd == 2) SendKeys(M_CTRL | M_WIN, VK_F4);
+                else if (cmd == 3) SendKeys(M_WIN, VK_TAB);
+                else if (cmd >= 100 && cmd < 100 + (UINT)kDeskMax) DeskSwitchTo((int)cmd - 100);
             } else if (hit >= 0 && b->items[hit].kind == K_CCPIN) {
                 // Clique direito num controle fixado: tirar da barra.
                 int id = b->items[hit].index;
@@ -28133,7 +29374,10 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             ScreenToClient(hwnd, &pt);
             int hit = HitTest(b, pt.x);
             int notches = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
-            if (hit >= 0 && b->items[hit].kind == K_VOL) {
+            if (hit >= 0 && b->items[hit].kind == K_DESKS) {
+                // Roda para cima: a área da esquerda; para baixo: a da direita.
+                if (notches && !g_deskSteps) DeskSwitchTo(std::clamp(g_deskCur - (notches > 0 ? 1 : -1), 0, g_deskCount - 1));
+            } else if (hit >= 0 && b->items[hit].kind == K_VOL) {
                 SetVolume(g_status.volume + notches * 4);
             } else if (hit >= 0 && b->items[hit].kind == K_DISPLAY) {
                 g_ccMonitor = b->monitor;
@@ -28158,7 +29402,7 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_APP_APPBAR:
             if (wp == ABN_POSCHANGED) {
                 SetAppBarPos(b, true);
-            } else if (wp == ABN_FULLSCREENAPP && g_settings.hideOnFullscreen && !(g_settings.autoHide && g_settings.revealHandle)) {
+            } else if (wp == ABN_FULLSCREENAPP && g_settings.hideOnFullscreen) {
                 bool hide = lp && ForegroundIsFullscreenOn(b);
                 // (Escondida por janela maximizada, só a conferência dela a mostra: este
                 // aviso a mostrava por cima da janela, e ela sumia de novo logo depois.)
@@ -28171,6 +29415,7 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     if (!hide && !handleHidden)
                         SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                 }
+                HandleSync(b);  // com a alça: ela some junto na tela cheia e volta depois
             }
             return 0;
 
@@ -28179,7 +29424,7 @@ static LRESULT CALLBACK BarWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 BarSlideStep(b);
                 return 0;
             }
-            if (wp == BAR_ANIM_TIMER || wp == TIMER_MARQUEE) {
+            if (wp == BAR_ANIM_TIMER || wp == TIMER_MARQUEE || wp == TIMER_LIVEWAVE) {
                 InvalidateRect(hwnd, nullptr, FALSE);
                 return 0;
             }
@@ -28296,6 +29541,99 @@ static void LqLiveTick() {
 static bool g_reloadDeferred = false;
 static WPARAM g_reloadDeferredParam = 0;
 
+// ---- Win+N e Win+A abrem os painéis da barra (issue #32) ----
+// Um gancho de teclado de baixo nível pega o N ou o A com a tecla Windows
+// apertada, quando a barra tem o botão correspondente, e não deixa o Windows
+// abrir o painel dele. O gancho fica numa thread só dele, que não faz mais nada
+// (a thread da barra pode estar ocupada desenhando, e o teclado do sistema não
+// pode esperar por ela); a thread da barra só recebe o pedido (WM_APP_WINKEY).
+// Uma tecla sem uso (0xE8) é mandada logo em seguida: sem ela, soltar a tecla
+// Windows abriria o Iniciar.
+#define WM_APP_WINKEY (WM_APP + 20)
+static HANDLE g_winKeyThread = nullptr;
+static DWORD g_winKeyThreadId = 0;
+static std::atomic<bool> g_wkNotif{false}, g_wkCC{false};  // a barra tem o botão (lido pelo gancho)
+static int g_winKeyHeld = 0;  // a tecla (N ou A) engolida, até ser solta (só a thread do gancho usa)
+static Bar* WinKeyBar(ItemKind kind, int* idx) {
+    POINT pt;
+    GetCursorPos(&pt);
+    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
+    Bar* pick = nullptr;
+    int pickIdx = -1;
+    for (Bar* b : g_bars) {
+        if (!b->hwnd || !IsWindowVisible(b->hwnd)) continue;
+        for (int i = 0; i < (int)b->items.size(); i++)
+            if (b->items[i].kind == kind && (!pick || b->monitor == mon)) {
+                pick = b;
+                pickIdx = i;
+                break;
+            }
+        if (pick && pick->monitor == mon) break;
+    }
+    if (idx) *idx = pickIdx;
+    return pick;
+}
+static LRESULT CALLBACK WinKeyHookProc(int code, WPARAM wp, LPARAM lp) {
+    if (code == HC_ACTION) {
+        auto* k = (const KBDLLHOOKSTRUCT*)lp;
+        bool down = wp == WM_KEYDOWN || wp == WM_SYSKEYDOWN, up = wp == WM_KEYUP || wp == WM_SYSKEYUP;
+        if (!(k->flags & LLKHF_INJECTED) && (k->vkCode == 'N' || k->vkCode == 'A')) {
+            if (up && g_winKeyHeld == (int)k->vkCode) {
+                g_winKeyHeld = 0;
+                return 1;
+            }
+            bool win = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
+            bool other = ((GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU) | GetAsyncKeyState(VK_SHIFT)) & 0x8000) != 0;
+            if (down && win && !other) {
+                if (g_winKeyHeld == (int)k->vkCode) return 1;  // (repetição da tecla)
+                bool notif = k->vkCode == 'N';
+                if (notif ? g_wkNotif.load() : g_wkCC.load()) {
+                    g_winKeyHeld = (int)k->vkCode;
+                    INPUT in[2] = {};
+                    in[0].type = in[1].type = INPUT_KEYBOARD;
+                    in[0].ki.wVk = in[1].ki.wVk = 0xE8;
+                    in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+                    SendInput(2, in, sizeof(INPUT));
+                    if (HWND o = g_owner) PostMessageW(o, WM_APP_WINKEY, (WPARAM)(notif ? K_NOTIF : K_CC), 0);
+                    return 1;
+                }
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, wp, lp);
+}
+static DWORD WINAPI WinKeyThreadProc(LPVOID) {
+    HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, WinKeyHookProc, g_hInst, 0);
+    if (!hook) Wh_Log(L"Win+N/Win+A: gancho do teclado falhou (%u)", GetLastError());
+    MSG m;
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+    }
+    if (hook) UnhookWindowsHookEx(hook);
+    return 0;
+}
+static void WinKeyStop() {
+    if (!g_winKeyThread) return;
+    // (Logo depois de criada, a thread pode ainda não ter a fila de mensagens.)
+    for (int i = 0; i < 50 && !PostThreadMessageW(g_winKeyThreadId, WM_QUIT, 0, 0); i++) {
+        if (WaitForSingleObject(g_winKeyThread, 10) == WAIT_OBJECT_0) break;
+    }
+    if (WaitForSingleObject(g_winKeyThread, 3000) != WAIT_OBJECT_0) Wh_Log(L"Win+N/Win+A: a thread do gancho não terminou");
+    CloseHandle(g_winKeyThread);
+    g_winKeyThread = nullptr;
+    g_winKeyThreadId = 0;
+}
+// Na thread da barra (a cada segundo e ao mudar a opção): liga ou desliga o
+// gancho e diz a ele se a barra tem os botões agora.
+static void WinKeySync() {
+    g_wkNotif = g_settings.winKeys && WinKeyBar(K_NOTIF, nullptr) != nullptr;
+    g_wkCC = g_settings.winKeys && WinKeyBar(K_CC, nullptr) != nullptr;
+    if (g_settings.winKeys && !g_winKeyThread) {
+        g_winKeyThread = CreateThread(nullptr, 0, WinKeyThreadProc, nullptr, 0, &g_winKeyThreadId);
+    } else if (!g_settings.winKeys && g_winKeyThread) {
+        WinKeyStop();
+    }
+}
+
 static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_APP_RELOAD:
@@ -28341,7 +29679,7 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             if (wp == TIMER_PEEKCOLOR) {
                 KillTimer(hwnd, TIMER_PEEKCOLOR);
                 for (Bar* b : g_bars)
-                    if (b->autoShown && BarPeekColors(b)) BarSamplePeekColor(b);
+                    if (b->autoShown && BarPeekColors(b)) BarPeekFromMax(b);
                 return 0;
             }
             if (wp == TIMER_ACTIVE) {
@@ -28358,6 +29696,10 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             if (wp == TIMER_CLIPHIST) {
                 KillTimer(hwnd, TIMER_CLIPHIST);
                 SendKeys(M_WIN, 'V');
+                return 0;
+            }
+            if (wp == TIMER_DESKSTEP) {
+                DeskStepTick();
                 return 0;
             }
             if (wp == TIMER_QUICKLOOK) {
@@ -28386,6 +29728,14 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
                 if (g_statusTick % 15 == 0 && RadioStateBt() != 0) BleRefresh();  // os LE conectados, para o menu já ter
                 if (g_ntfMuteUntil > 0 && !NtfMutedAll()) RedrawAll();  // o prazo de silenciar acabou: o sino volta
                 if (g_statusTick % 20 == 0) RecentAppsFlush();
+                if (g_settings.showDesks) {
+                    // Áreas de trabalho: o aviso do registro chega na hora (g_deskEvent);
+                    // esta leitura é a reserva (Windows 10, ou o aviso não armou).
+                    if (!g_deskKey) DesksArm();
+                    if (DesksRead()) RedrawAll();
+                } else if (g_deskKey) {
+                    DesksStop();
+                }
                 TimerTick();
                 if (TimerOn()) RedrawAll();  // o tempo na barra
                 // Controles fixados na barra: o estado deles, com a Central fechada.
@@ -28456,6 +29806,11 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             return 0;
         case WM_APP_CC:
             if (g_hotspotOpenSettings.exchange(false)) OpenUri(L"ms-settings:network-mobilehotspot");
+            // O app em primeiro plano começou ou deixou de tocar: o menu Controles aparece ou some.
+            if (g_settings.showGlobalMenu && g_gm.empty() && MediaMenuWanted() != g_mediaMenuShown) {
+                BuildTopMenus();
+                RedrawAll();
+            }
             CcOnUpdate();
             for (GmLevel* lv : g_gm) GmRender(lv);
             if (g_fly.hwnd && !g_fly.dragging) FlyRender();
@@ -28471,7 +29826,33 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
             }
             if (g_cc.hwnd && g_cc.drag < 0) CcOnUpdate();
             return 0;
+        case WM_APP_WINKEY: {
+            // Win+N / Win+A: o mesmo que clicar no botão (de novo: fecha).
+            int idx = -1;
+            if (Bar* b = WinKeyBar((ItemKind)wp, &idx); b && idx >= 0) {
+                g_forceFullMenu = false;
+                OpenItemMenu(b, idx);
+            }
+            return 0;
+        }
         case WM_POWERBROADCAST:
+            if (wp == PBT_POWERSETTINGCHANGE && lp) {
+                auto* ps = (const POWERBROADCAST_SETTING*)lp;
+                if (ps->PowerSetting == kGuidMonitorBrightness && ps->DataLength >= sizeof(DWORD)) {
+                    // O primeiro aviso chega logo ao registrar (o valor atual): só
+                    // guarda. Os seguintes são mudanças: mostra a pílula do brilho.
+                    int v = (int)*(const DWORD*)ps->Data;
+                    static int last = -1;
+                    if (last >= 0 && v != last && v >= 0 && v <= 100) {
+                        AcquireSRWLockExclusive(&g_ccLock);
+                        g_ccShared.bright = v;
+                        ReleaseSRWLockExclusive(&g_ccLock);
+                        if (!(g_osd.hwnd && g_osd.kind == 1 && g_osd.value == v)) OsdShow(1, v, false);  // (não repete a da roda)
+                    }
+                    last = v;
+                    return TRUE;
+                }
+            }
             PollStatus(true);
             break;
     }
@@ -28779,6 +30160,10 @@ static DWORD WINAPI BarThread(LPVOID) {
     // Janela oculta: dona dos menus pop-up e dos timers; recebe broadcasts.
     g_owner = CreateWindowExW(WS_EX_TOOLWINDOW, kOwnerClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr,
                               nullptr, g_hInst, nullptr);
+    // Brilho mudado fora da barra (teclas do notebook, Central do Windows): o
+    // Windows avisa pela configuração de energia do brilho atual (issue #26).
+    if (g_owner) g_brightNotify = RegisterPowerSettingNotification(g_owner, &kGuidMonitorBrightness, DEVICE_NOTIFY_WINDOW_HANDLE);
+    WinKeySync();
     {
         WNDCLASSEXW wk{sizeof(wk)};
         wk.lpfnWndProc = WorkerWndProc;
@@ -28892,8 +30277,16 @@ static DWORD WINAPI BarThread(LPVOID) {
     RedrawAll();
 
     for (;;) {
-        DWORD r = MsgWaitForMultipleObjects(1, &g_stopEvent, FALSE, INFINITE, QS_ALLINPUT);
+        // Também o aviso do registro das áreas de trabalho (quando as bolinhas estão na barra).
+        HANDLE waits[2] = {g_stopEvent, g_deskEvent};
+        DWORD nWaits = g_deskEvent && g_deskKey ? 2 : 1;
+        DWORD r = MsgWaitForMultipleObjects(nWaits, waits, FALSE, INFINITE, QS_ALLINPUT);
         if (r == WAIT_OBJECT_0) break;
+        if (nWaits == 2 && r == WAIT_OBJECT_0 + 1) {
+            DesksArm();  // (o aviso vale uma vez: pede o próximo antes de ler)
+            if (DesksRead()) RedrawAll();
+            continue;
+        }
         bool quit = false;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) { quit = true; break; }
@@ -28935,6 +30328,9 @@ static DWORD WINAPI BarThread(LPVOID) {
     }
 
     FlushSaves();  // sliders mexidos há pouco
+    DesksStop();
+    if (g_brightNotify) { UnregisterPowerSettingNotification(g_brightNotify); g_brightNotify = nullptr; }
+    WinKeyStop();
     // 1) A janela que recebe os ícones da bandeja do shell, e o aviso de janela ativa.
     RemoveTrayHook();
     WinOsdRestore();
@@ -29076,853 +30472,908 @@ void ExplorerModUninit() {
 // chinês simplificado. Nos menus, a chave é só o nome (sem o atalho depois do Tab).
 // ===========================================================================
 const UiTr kUiTr[] = {
-    {L"Nova janela", L"New Window", L"Nueva ventana", L"Nouvelle fenêtre", L"Neues Fenster", L"Nuova finestra", L"新建窗口"},
-    {L"Abrir...", L"Open...", L"Abrir...", L"Ouvrir...", L"Öffnen...", L"Apri...", L"打开..."},
-    {L"Salvar", L"Save", L"Guardar", L"Enregistrer", L"Speichern", L"Salva", L"保存"},
-    {L"Salvar como...", L"Save As...", L"Guardar como...", L"Enregistrer sous...", L"Speichern unter...", L"Salva con nome...", L"另存为..."},
-    {L"Imprimir...", L"Print...", L"Imprimir...", L"Imprimer...", L"Drucken...", L"Stampa...", L"打印..."},
-    {L"Fechar janela", L"Close Window", L"Cerrar ventana", L"Fermer la fenêtre", L"Fenster schließen", L"Chiudi finestra", L"关闭窗口"},
-    {L"Desfazer", L"Undo", L"Deshacer", L"Annuler", L"Rückgängig", L"Annulla", L"撤销"},
-    {L"Refazer", L"Redo", L"Rehacer", L"Rétablir", L"Wiederholen", L"Ripeti", L"重做"},
-    {L"Recortar", L"Cut", L"Cortar", L"Couper", L"Ausschneiden", L"Taglia", L"剪切"},
-    {L"Copiar", L"Copy", L"Copiar", L"Copier", L"Kopieren", L"Copia", L"复制"},
-    {L"Colar", L"Paste", L"Pegar", L"Coller", L"Einfügen", L"Incolla", L"粘贴"},
-    {L"Selecionar tudo", L"Select All", L"Seleccionar todo", L"Tout sélectionner", L"Alles auswählen", L"Seleziona tutto", L"全选"},
-    {L"Localizar...", L"Find...", L"Buscar...", L"Rechercher...", L"Suchen...", L"Trova...", L"查找..."},
-    {L"Emojis e símbolos", L"Emoji & Symbols", L"Emojis y símbolos", L"Emojis et symboles", L"Emojis und Symbole", L"Emoji e simboli", L"表情符号和符号"},
-    {L"Ampliar", L"Zoom In", L"Acercar", L"Zoom avant", L"Vergrößern", L"Ingrandisci", L"放大"},
-    {L"Reduzir", L"Zoom Out", L"Alejar", L"Zoom arrière", L"Verkleinern", L"Riduci", L"缩小"},
-    {L"Tamanho real", L"Actual Size", L"Tamaño real", L"Taille réelle", L"Originalgröße", L"Dimensioni reali", L"实际大小"},
-    {L"Tela cheia", L"Full Screen", L"Pantalla completa", L"Plein écran", L"Vollbild", L"Schermo intero", L"全屏"},
-    {L"Ajuda", L"Help", L"Ayuda", L"Aide", L"Hilfe", L"Aiuto", L"帮助"},
-    {L"Nova guia", L"New Tab", L"Nueva pestaña", L"Nouvel onglet", L"Neuer Tab", L"Nuova scheda", L"新建标签页"},
-    {L"Nova janela anônima", L"New Private Window", L"Nueva ventana privada", L"Nouvelle fenêtre privée", L"Neues privates Fenster", L"Nuova finestra privata", L"新建隐私窗口"},
-    {L"Reabrir guia fechada", L"Reopen Closed Tab", L"Volver a abrir pestaña cerrada", L"Rouvrir l’onglet fermé", L"Geschlossenen Tab wieder öffnen", L"Riapri scheda chiusa", L"重新打开关闭的标签页"},
-    {L"Abrir arquivo...", L"Open File...", L"Abrir archivo...", L"Ouvrir un fichier...", L"Datei öffnen...", L"Apri file...", L"打开文件..."},
-    {L"Abrir endereço...", L"Open Location...", L"Abrir dirección...", L"Ouvrir l’adresse...", L"Adresse öffnen...", L"Apri indirizzo...", L"打开地址..."},
-    {L"Fechar guia", L"Close Tab", L"Cerrar pestaña", L"Fermer l’onglet", L"Tab schließen", L"Chiudi scheda", L"关闭标签页"},
-    {L"Salvar página como...", L"Save Page As...", L"Guardar página como...", L"Enregistrer la page sous...", L"Seite speichern unter...", L"Salva pagina con nome...", L"网页另存为..."},
-    {L"Colar sem formatação", L"Paste Without Formatting", L"Pegar sin formato", L"Coller sans mise en forme", L"Ohne Formatierung einfügen", L"Incolla senza formattazione", L"粘贴为纯文本"},
-    {L"Localizar", L"Find", L"Buscar", L"Rechercher", L"Suchen", L"Trova", L"查找"},
-    {L"Localizar próximo", L"Find Next", L"Buscar siguiente", L"Rechercher le suivant", L"Weitersuchen", L"Trova successivo", L"查找下一个"},
-    {L"Localizar anterior", L"Find Previous", L"Buscar anterior", L"Rechercher le précédent", L"Rückwärts suchen", L"Trova precedente", L"查找上一个"},
-    {L"Mostrar barra de favoritos", L"Show Favorites Bar", L"Mostrar barra de favoritos", L"Afficher la barre des favoris", L"Favoritenleiste anzeigen", L"Mostra barra dei preferiti", L"显示收藏夹栏"},
-    {L"Recarregar esta página", L"Reload This Page", L"Volver a cargar esta página", L"Actualiser cette page", L"Diese Seite neu laden", L"Ricarica questa pagina", L"重新加载此页"},
-    {L"Forçar recarregamento", L"Hard Reload", L"Forzar recarga", L"Forcer l’actualisation", L"Neu laden erzwingen", L"Forza ricaricamento", L"强制重新加载"},
-    {L"Entrar em tela cheia", L"Enter Full Screen", L"Entrar en pantalla completa", L"Passer en plein écran", L"Vollbild aktivieren", L"Attiva schermo intero", L"进入全屏"},
-    {L"Desenvolvedor", L"Developer", L"Desarrollador", L"Développeur", L"Entwickler", L"Sviluppatore", L"开发者"},
-    {L"Ver código-fonte", L"View Source", L"Ver código fuente", L"Afficher le code source", L"Quelltext anzeigen", L"Visualizza sorgente", L"查看源代码"},
-    {L"Ferramentas do desenvolvedor", L"Developer Tools", L"Herramientas de desarrollo", L"Outils de développement", L"Entwicklertools", L"Strumenti per sviluppatori", L"开发者工具"},
-    {L"Página inicial", L"Home", L"Página de inicio", L"Page d’accueil", L"Startseite", L"Pagina iniziale", L"主页"},
-    {L"Voltar", L"Back", L"Atrás", L"Précédent", L"Zurück", L"Indietro", L"后退"},
-    {L"Avançar", L"Forward", L"Adelante", L"Suivant", L"Vorwärts", L"Avanti", L"前进"},
-    {L"Mostrar histórico completo", L"Show Full History", L"Mostrar historial completo", L"Afficher tout l’historique", L"Gesamten Verlauf anzeigen", L"Mostra cronologia completa", L"显示全部历史记录"},
-    {L"Limpar dados de navegação...", L"Clear Browsing Data...", L"Borrar datos de navegación...", L"Effacer les données de navigation...", L"Browserdaten löschen...", L"Cancella dati di navigazione...", L"清除浏览数据..."},
-    {L"Gerenciador de favoritos", L"Favorites Manager", L"Administrador de favoritos", L"Gestionnaire de favoris", L"Favoritenverwaltung", L"Gestione preferiti", L"收藏夹管理器"},
-    {L"Adicionar esta página aos favoritos...", L"Add This Page to Favorites...", L"Agregar esta página a favoritos...", L"Ajouter cette page aux favoris...", L"Diese Seite zu Favoriten hinzufügen...", L"Aggiungi questa pagina ai preferiti...", L"将此页添加到收藏夹..."},
-    {L"Adicionar todas as guias aos favoritos...", L"Add All Tabs to Favorites...", L"Agregar todas las pestañas a favoritos...", L"Ajouter tous les onglets aux favoris...", L"Alle Tabs zu Favoriten hinzufügen...", L"Aggiungi tutte le schede ai preferiti...", L"将所有标签页添加到收藏夹..."},
-    {L"Selecionar próxima guia", L"Select Next Tab", L"Seleccionar pestaña siguiente", L"Sélectionner l’onglet suivant", L"Nächsten Tab auswählen", L"Seleziona scheda successiva", L"选择下一个标签页"},
-    {L"Selecionar guia anterior", L"Select Previous Tab", L"Seleccionar pestaña anterior", L"Sélectionner l’onglet précédent", L"Vorherigen Tab auswählen", L"Seleziona scheda precedente", L"选择上一个标签页"},
-    {L"Guia 1", L"Tab 1", L"Pestaña 1", L"Onglet 1", L"Tab 1", L"Scheda 1", L"标签页 1"},
-    {L"Guia 2", L"Tab 2", L"Pestaña 2", L"Onglet 2", L"Tab 2", L"Scheda 2", L"标签页 2"},
-    {L"Guia 3", L"Tab 3", L"Pestaña 3", L"Onglet 3", L"Tab 3", L"Scheda 3", L"标签页 3"},
-    {L"Guia 4", L"Tab 4", L"Pestaña 4", L"Onglet 4", L"Tab 4", L"Scheda 4", L"标签页 4"},
-    {L"Última guia", L"Last Tab", L"Última pestaña", L"Dernier onglet", L"Letzter Tab", L"Ultima scheda", L"最后一个标签页"},
-    {L"Downloads", L"Downloads", L"Descargas", L"Téléchargements", L"Downloads", L"Download", L"下载"},
-    {L"Gerenciador de tarefas do navegador", L"Browser Task Manager", L"Administrador de tareas del navegador", L"Gestionnaire de tâches du navigateur", L"Browser-Task-Manager", L"Gestione attività del browser", L"浏览器任务管理器"},
-    {L"Central de Ajuda", L"Help Center", L"Centro de ayuda", L"Centre d’aide", L"Hilfecenter", L"Centro assistenza", L"帮助中心"},
-    {L"Nova pasta", L"New Folder", L"Nueva carpeta", L"Nouveau dossier", L"Neuer Ordner", L"Nuova cartella", L"新建文件夹"},
-    {L"Abrir", L"Open", L"Abrir", L"Ouvrir", L"Öffnen", L"Apri", L"打开"},
-    {L"Propriedades", L"Properties", L"Propiedades", L"Propriétés", L"Eigenschaften", L"Proprietà", L"属性"},
-    {L"Renomear", L"Rename", L"Cambiar nombre", L"Renommer", L"Umbenennen", L"Rinomina", L"重命名"},
-    {L"Mover para a Lixeira", L"Move to Recycle Bin", L"Mover a la papelera de reciclaje", L"Déplacer vers la corbeille", L"In den Papierkorb verschieben", L"Sposta nel Cestino", L"移到回收站"},
-    {L"Excluir permanentemente", L"Delete Permanently", L"Eliminar permanentemente", L"Supprimer définitivement", L"Endgültig löschen", L"Elimina definitivamente", L"永久删除"},
-    {L"Copiar como caminho", L"Copy as Path", L"Copiar como ruta de acceso", L"Copier en tant que chemin d’accès", L"Als Pfad kopieren", L"Copia come percorso", L"复制为路径"},
-    {L"Buscar", L"Search", L"Buscar", L"Rechercher", L"Suchen", L"Cerca", L"搜索"},
-    {L"Ícones extragrandes", L"Extra Large Icons", L"Iconos muy grandes", L"Très grandes icônes", L"Extra große Symbole", L"Icone molto grandi", L"超大图标"},
-    {L"Ícones grandes", L"Large Icons", L"Iconos grandes", L"Grandes icônes", L"Große Symbole", L"Icone grandi", L"大图标"},
-    {L"Ícones médios", L"Medium Icons", L"Iconos medianos", L"Icônes moyennes", L"Mittelgroße Symbole", L"Icone medie", L"中等图标"},
-    {L"Ícones pequenos", L"Small Icons", L"Iconos pequeños", L"Petites icônes", L"Kleine Symbole", L"Icone piccole", L"小图标"},
-    {L"Lista", L"List", L"Lista", L"Liste", L"Liste", L"Elenco", L"列表"},
-    {L"Detalhes", L"Details", L"Detalles", L"Détails", L"Details", L"Dettagli", L"详细信息"},
-    {L"Blocos", L"Tiles", L"Mosaicos", L"Mosaïques", L"Kacheln", L"Riquadri", L"平铺"},
-    {L"Conteúdo", L"Content", L"Contenido", L"Contenu", L"Inhalt", L"Contenuto", L"内容"},
-    {L"Painel de detalhes", L"Details Pane", L"Panel de detalles", L"Volet Détails", L"Detailbereich", L"Riquadro dettagli", L"详细信息窗格"},
-    {L"Painel de visualização", L"Preview Pane", L"Panel de vista previa", L"Volet de visualisation", L"Vorschaufenster", L"Riquadro di anteprima", L"预览窗格"},
-    {L"Atualizar", L"Refresh", L"Actualizar", L"Actualiser", L"Aktualisieren", L"Aggiorna", L"刷新"},
-    {L"Pasta superior", L"Enclosing Folder", L"Carpeta superior", L"Dossier parent", L"Übergeordneter Ordner", L"Cartella superiore", L"上一级文件夹"},
-    {L"Novo arquivo de texto", L"New Text File", L"Nuevo archivo de texto", L"Nouveau fichier texte", L"Neue Textdatei", L"Nuovo file di testo", L"新建文本文件"},
-    {L"Abrir pasta...", L"Open Folder...", L"Abrir carpeta...", L"Ouvrir le dossier...", L"Ordner öffnen...", L"Apri cartella...", L"打开文件夹..."},
-    {L"Salvar tudo", L"Save All", L"Guardar todo", L"Tout enregistrer", L"Alle speichern", L"Salva tutto", L"全部保存"},
-    {L"Preferências", L"Preferences", L"Preferencias", L"Préférences", L"Einstellungen", L"Preferenze", L"首选项"},
-    {L"Configurações", L"Settings", L"Configuración", L"Paramètres", L"Einstellungen", L"Impostazioni", L"设置"},
-    {L"Atalhos de teclado", L"Keyboard Shortcuts", L"Métodos abreviados de teclado", L"Raccourcis clavier", L"Tastenkombinationen", L"Scelte rapide da tastiera", L"键盘快捷方式"},
-    {L"Tema de cores", L"Color Theme", L"Tema de color", L"Thème de couleur", L"Farbdesign", L"Tema colori", L"颜色主题"},
-    {L"Fechar editor", L"Close Editor", L"Cerrar editor", L"Fermer l’éditeur", L"Editor schließen", L"Chiudi editor", L"关闭编辑器"},
-    {L"Fechar pasta", L"Close Folder", L"Cerrar carpeta", L"Fermer le dossier", L"Ordner schließen", L"Chiudi cartella", L"关闭文件夹"},
-    {L"Substituir", L"Replace", L"Reemplazar", L"Remplacer", L"Ersetzen", L"Sostituisci", L"替换"},
-    {L"Localizar nos arquivos", L"Find in Files", L"Buscar en archivos", L"Rechercher dans les fichiers", L"In Dateien suchen", L"Trova nei file", L"在文件中查找"},
-    {L"Substituir nos arquivos", L"Replace in Files", L"Reemplazar en archivos", L"Remplacer dans les fichiers", L"In Dateien ersetzen", L"Sostituisci nei file", L"在文件中替换"},
-    {L"Comentar linha", L"Comment Line", L"Comentar línea", L"Commenter la ligne", L"Zeile auskommentieren", L"Commenta riga", L"注释行"},
-    {L"Remover comentário", L"Uncomment", L"Quitar comentario", L"Supprimer le commentaire", L"Kommentar entfernen", L"Rimuovi commento", L"取消注释"},
-    {L"Formatar documento", L"Format Document", L"Dar formato al documento", L"Mettre en forme le document", L"Dokument formatieren", L"Formatta documento", L"格式化文档"},
-    {L"Expandir seleção", L"Expand Selection", L"Expandir selección", L"Développer la sélection", L"Auswahl erweitern", L"Espandi selezione", L"扩大选区"},
-    {L"Reduzir seleção", L"Shrink Selection", L"Reducir selección", L"Réduire la sélection", L"Auswahl verkleinern", L"Riduci selezione", L"缩小选区"},
-    {L"Copiar linha acima", L"Copy Line Up", L"Copiar línea arriba", L"Copier la ligne vers le haut", L"Zeile nach oben kopieren", L"Copia riga sopra", L"向上复制行"},
-    {L"Copiar linha abaixo", L"Copy Line Down", L"Copiar línea abajo", L"Copier la ligne vers le bas", L"Zeile nach unten kopieren", L"Copia riga sotto", L"向下复制行"},
-    {L"Mover linha acima", L"Move Line Up", L"Mover línea arriba", L"Déplacer la ligne vers le haut", L"Zeile nach oben verschieben", L"Sposta riga in alto", L"向上移动行"},
-    {L"Mover linha abaixo", L"Move Line Down", L"Mover línea abajo", L"Déplacer la ligne vers le bas", L"Zeile nach unten verschieben", L"Sposta riga in basso", L"向下移动行"},
-    {L"Adicionar cursor acima", L"Add Cursor Above", L"Agregar cursor arriba", L"Ajouter un curseur au-dessus", L"Cursor oberhalb hinzufügen", L"Aggiungi cursore sopra", L"在上方添加光标"},
-    {L"Adicionar cursor abaixo", L"Add Cursor Below", L"Agregar cursor abajo", L"Ajouter un curseur en dessous", L"Cursor unterhalb hinzufügen", L"Aggiungi cursore sotto", L"在下方添加光标"},
-    {L"Adicionar próxima ocorrência", L"Add Next Occurrence", L"Agregar siguiente repetición", L"Ajouter l’occurrence suivante", L"Nächstes Vorkommen hinzufügen", L"Aggiungi occorrenza successiva", L"添加下一个匹配项"},
-    {L"Selecionar todas as ocorrências", L"Select All Occurrences", L"Seleccionar todas las repeticiones", L"Sélectionner toutes les occurrences", L"Alle Vorkommen auswählen", L"Seleziona tutte le occorrenze", L"选择所有匹配项"},
-    {L"Paleta de comandos...", L"Command Palette...", L"Paleta de comandos...", L"Palette de commandes...", L"Befehlspalette...", L"Riquadro comandi...", L"命令面板..."},
-    {L"Abrir rapidamente...", L"Quick Open...", L"Apertura rápida...", L"Ouverture rapide...", L"Schnell öffnen...", L"Apertura rapida...", L"快速打开..."},
-    {L"Explorador", L"Explorer", L"Explorador", L"Explorateur", L"Explorer", L"Esplora risorse", L"资源管理器"},
-    {L"Pesquisa", L"Search", L"Búsqueda", L"Recherche", L"Suche", L"Ricerca", L"搜索"},
-    {L"Controle do código-fonte", L"Source Control", L"Control de código fuente", L"Contrôle de code source", L"Quellcodeverwaltung", L"Controllo del codice sorgente", L"源代码管理"},
-    {L"Executar e depurar", L"Run and Debug", L"Ejecutar y depurar", L"Exécuter et déboguer", L"Ausführen und Debuggen", L"Esegui e debug", L"运行和调试"},
-    {L"Extensões", L"Extensions", L"Extensiones", L"Extensions", L"Erweiterungen", L"Estensioni", L"扩展"},
-    {L"Problemas", L"Problems", L"Problemas", L"Problèmes", L"Probleme", L"Problemi", L"问题"},
-    {L"Saída", L"Output", L"Salida", L"Sortie", L"Ausgabe", L"Uscita", L"输出"},
-    {L"Mostrar/ocultar painel", L"Toggle Panel", L"Mostrar u ocultar panel", L"Afficher/masquer le panneau", L"Bereich ein-/ausblenden", L"Mostra/nascondi pannello", L"切换面板"},
-    {L"Mostrar/ocultar barra lateral", L"Toggle Sidebar", L"Mostrar u ocultar barra lateral", L"Afficher/masquer la barre latérale", L"Seitenleiste ein-/ausblenden", L"Mostra/nascondi barra laterale", L"切换侧边栏"},
-    {L"Quebra automática de linha", L"Word Wrap", L"Ajuste de línea", L"Retour automatique à la ligne", L"Zeilenumbruch", L"A capo automatico", L"自动换行"},
-    {L"Ir para arquivo...", L"Go to File...", L"Ir al archivo...", L"Atteindre le fichier...", L"Gehe zu Datei...", L"Vai al file...", L"转到文件..."},
-    {L"Ir para símbolo...", L"Go to Symbol...", L"Ir al símbolo...", L"Atteindre le symbole...", L"Gehe zu Symbol...", L"Vai al simbolo...", L"转到符号..."},
-    {L"Ir para linha...", L"Go to Line...", L"Ir a la línea...", L"Atteindre la ligne...", L"Gehe zu Zeile...", L"Vai alla riga...", L"转到行..."},
-    {L"Ir para definição", L"Go to Definition", L"Ir a la definición", L"Atteindre la définition", L"Gehe zu Definition", L"Vai alla definizione", L"转到定义"},
-    {L"Próximo problema", L"Next Problem", L"Problema siguiente", L"Problème suivant", L"Nächstes Problem", L"Problema successivo", L"下一个问题"},
-    {L"Problema anterior", L"Previous Problem", L"Problema anterior", L"Problème précédent", L"Vorheriges Problem", L"Problema precedente", L"上一个问题"},
-    {L"Iniciar depuração", L"Start Debugging", L"Iniciar depuración", L"Démarrer le débogage", L"Debuggen starten", L"Avvia debug", L"启动调试"},
-    {L"Executar sem depuração", L"Run Without Debugging", L"Ejecutar sin depuración", L"Exécuter sans débogage", L"Ohne Debuggen ausführen", L"Esegui senza debug", L"以非调试模式运行"},
-    {L"Parar depuração", L"Stop Debugging", L"Detener depuración", L"Arrêter le débogage", L"Debuggen beenden", L"Arresta debug", L"停止调试"},
-    {L"Reiniciar depuração", L"Restart Debugging", L"Reiniciar depuración", L"Redémarrer le débogage", L"Debuggen neu starten", L"Riavvia debug", L"重启调试"},
-    {L"Alternar ponto de interrupção", L"Toggle Breakpoint", L"Alternar punto de interrupción", L"Activer/désactiver le point d’arrêt", L"Haltepunkt umschalten", L"Attiva/disattiva punto di interruzione", L"切换断点"},
-    {L"Depuração: passar por cima", L"Debug: Step Over", L"Depurar: paso a paso por procedimientos", L"Débogage : pas à pas principal", L"Debuggen: Prozedurschritt", L"Debug: esegui istruzione/routine", L"调试: 单步跳过"},
-    {L"Depuração: entrar", L"Debug: Step Into", L"Depurar: paso a paso por instrucciones", L"Débogage : pas à pas détaillé", L"Debuggen: Einzelschritt", L"Debug: esegui istruzione", L"调试: 单步执行"},
-    {L"Mostrar todos os comandos", L"Show All Commands", L"Mostrar todos los comandos", L"Afficher toutes les commandes", L"Alle Befehle anzeigen", L"Mostra tutti i comandi", L"显示所有命令"},
-    {L"Referência de atalhos", L"Keyboard Shortcuts Reference", L"Referencia de métodos abreviados", L"Référence des raccourcis", L"Tastenkombinationsreferenz", L"Guida alle scelte rapide", L"快捷键参考"},
-    {L"Novo", L"New", L"Nuevo", L"Nouveau", L"Neu", L"Nuovo", L"新建"},
-    {L"Fechar", L"Close", L"Cerrar", L"Fermer", L"Schließen", L"Chiudi", L"关闭"},
-    {L"Colar especial...", L"Paste Special...", L"Pegado especial...", L"Collage spécial...", L"Inhalte einfügen...", L"Incolla speciale...", L"选择性粘贴..."},
-    {L"Substituir...", L"Replace...", L"Reemplazar...", L"Remplacer...", L"Ersetzen...", L"Sostituisci...", L"替换..."},
-    {L"Negrito", L"Bold", L"Negrita", L"Gras", L"Fett", L"Grassetto", L"加粗"},
-    {L"Itálico", L"Italic", L"Cursiva", L"Italique", L"Kursiv", L"Corsivo", L"倾斜"},
-    {L"Sublinhado", L"Underline", L"Subrayado", L"Souligné", L"Unterstrichen", L"Sottolineato", L"下划线"},
-    {L"Aumentar fonte", L"Increase Font Size", L"Aumentar tamaño de fuente", L"Augmenter la taille de police", L"Schriftgrad vergrößern", L"Aumenta dimensione carattere", L"增大字号"},
-    {L"Diminuir fonte", L"Decrease Font Size", L"Disminuir tamaño de fuente", L"Réduire la taille de police", L"Schriftgrad verkleinern", L"Riduci dimensione carattere", L"减小字号"},
-    {L"Alinhar à esquerda", L"Align Left", L"Alinear a la izquierda", L"Aligner à gauche", L"Linksbündig", L"Allinea a sinistra", L"左对齐"},
-    {L"Centralizar", L"Center", L"Centrar", L"Centrer", L"Zentriert", L"Centra", L"居中"},
-    {L"Alinhar à direita", L"Align Right", L"Alinear a la derecha", L"Aligner à droite", L"Rechtsbündig", L"Allinea a destra", L"右对齐"},
-    {L"Justificar", L"Justify", L"Justificar", L"Justifier", L"Blocksatz", L"Giustifica", L"两端对齐"},
-    {L"Fonte...", L"Font...", L"Fuente...", L"Police...", L"Schriftart...", L"Carattere...", L"字体..."},
-    {L"Formatar células...", L"Format Cells...", L"Formato de celdas...", L"Format de cellule...", L"Zellen formatieren...", L"Formato celle...", L"设置单元格格式..."},
-    {L"Função...", L"Function...", L"Función...", L"Fonction...", L"Funktion...", L"Funzione...", L"函数..."},
-    {L"Soma automática", L"AutoSum", L"Autosuma", L"Somme automatique", L"AutoSumme", L"Somma automatica", L"自动求和"},
-    {L"Comentário", L"Comment", L"Comentario", L"Commentaire", L"Kommentar", L"Commento", L"批注"},
-    {L"Nova planilha", L"New Sheet", L"Nueva hoja", L"Nouvelle feuille", L"Neues Blatt", L"Nuovo foglio", L"新建工作表"},
-    {L"Mostrar/ocultar faixa de opções", L"Show/Hide Ribbon", L"Mostrar u ocultar cinta de opciones", L"Afficher/masquer le ruban", L"Menüband ein-/ausblenden", L"Mostra/nascondi barra multifunzione", L"显示/隐藏功能区"},
-    {L"Ortografia e gramática", L"Spelling & Grammar", L"Ortografía y gramática", L"Grammaire et orthographe", L"Rechtschreibung und Grammatik", L"Controllo ortografia e grammatica", L"拼写和语法"},
-    {L"Reproduzir do início", L"Play from Start", L"Reproducir desde el principio", L"Lire depuis le début", L"Von Beginn an", L"Riproduci dall’inizio", L"从头开始放映"},
-    {L"Reproduzir do slide atual", L"Play from Current Slide", L"Reproducir desde la diapositiva actual", L"Lire à partir de la diapositive actuelle", L"Ab aktueller Folie", L"Riproduci dalla diapositiva corrente", L"从当前幻灯片开始"},
-    {L"Novo slide", L"New Slide", L"Nueva diapositiva", L"Nouvelle diapositive", L"Neue Folie", L"Nuova diapositiva", L"新建幻灯片"},
-    {L"Duplicar", L"Duplicate", L"Duplicar", L"Dupliquer", L"Duplizieren", L"Duplica", L"复制"},
-    {L"Ajuda do Office", L"Office Help", L"Ayuda de Office", L"Aide Office", L"Office-Hilfe", L"Guida di Office", L"Office 帮助"},
-    {L"Área de Trabalho", L"Desktop", L"Escritorio", L"Bureau", L"Desktop", L"Desktop", L"桌面"},
-    {L"Documentos", L"Documents", L"Documentos", L"Documents", L"Dokumente", L"Documenti", L"文档"},
-    {L"Imagens", L"Pictures", L"Imágenes", L"Images", L"Bilder", L"Immagini", L"图片"},
-    {L"Músicas", L"Music", L"Música", L"Musique", L"Musik", L"Musica", L"音乐"},
-    {L"Vídeos", L"Videos", L"Vídeos", L"Vidéos", L"Videos", L"Video", L"视频"},
-    {L"Este Computador", L"This PC", L"Este equipo", L"Ce PC", L"Dieser PC", L"Questo PC", L"此电脑"},
-    {L"Rede", L"Network", L"Red", L"Réseau", L"Netzwerk", L"Rete", L"网络"},
-    {L"Lixeira", L"Recycle Bin", L"Papelera de reciclaje", L"Corbeille", L"Papierkorb", L"Cestino", L"回收站"},
-    {L"Painel de Controle", L"Control Panel", L"Panel de control", L"Panneau de configuration", L"Systemsteuerung", L"Pannello di controllo", L"控制面板"},
-    {L"Janela", L"Window", L"Ventana", L"Fenêtre", L"Fenster", L"Finestra", L"窗口"},
-    {L"Arquivo", L"File", L"Archivo", L"Fichier", L"Datei", L"File", L"文件"},
-    {L"Editar", L"Edit", L"Editar", L"Édition", L"Bearbeiten", L"Modifica", L"编辑"},
-    {L"Visualizar", L"View", L"Ver", L"Présentation", L"Darstellung", L"Vista", L"显示"},
-    {L"Ir", L"Go", L"Ir", L"Aller", L"Gehe zu", L"Vai", L"前往"},
-    {L"Histórico", L"History", L"Historial", L"Historique", L"Verlauf", L"Cronologia", L"历史记录"},
-    {L"Favoritos", L"Favorites", L"Favoritos", L"Favoris", L"Favoriten", L"Preferiti", L"收藏夹"},
-    {L"Guia", L"Tab", L"Pestaña", L"Onglet", L"Tab", L"Scheda", L"标签页"},
-    {L"Exibir", L"View", L"Vista", L"Affichage", L"Ansicht", L"Visualizza", L"视图"},
-    {L"Inserir", L"Insert", L"Insertar", L"Insertion", L"Einfügen", L"Inserisci", L"插入"},
-    {L"Formatar", L"Format", L"Formato", L"Format", L"Format", L"Formato", L"格式"},
-    {L"Seleção", L"Selection", L"Selección", L"Sélection", L"Auswahl", L"Selezione", L"选择"},
-    {L"Ver", L"View", L"Ver", L"Affichage", L"Anzeigen", L"Visualizza", L"查看"},
-    {L"Executar", L"Run", L"Ejecutar", L"Exécuter", L"Ausführen", L"Esegui", L"运行"},
-    {L"Apresentação de Slides", L"Slide Show", L"Presentación con diapositivas", L"Diaporama", L"Bildschirmpräsentation", L"Presentazione", L"幻灯片放映"},
-    {L"Dispositivo", L"Device", L"Dispositivo", L"Appareil", L"Gerät", L"Dispositivo", L"设备"},
-    {L"%s atualização", L"%s update", L"%s actualización", L"%s mise à jour", L"%s Update", L"%s aggiornamento", L"%s 个更新"},
-    {L"%s atualizações", L"%s updates", L"%s actualizaciones", L"%s mises à jour", L"%s Updates", L"%s aggiornamenti", L"%s 个更新"},
-    {L"Sobre este PC", L"About This PC", L"Acerca de este equipo", L"À propos de ce PC", L"Über diesen PC", L"Informazioni su questo PC", L"关于此电脑"},
-    {L"Ajustes do Sistema...", L"System Settings...", L"Configuración del sistema...", L"Paramètres système...", L"Systemeinstellungen...", L"Impostazioni di sistema...", L"系统设置..."},
-    {L"Gerenciador de Tarefas...", L"Task Manager...", L"Administrador de tareas...", L"Gestionnaire des tâches...", L"Task-Manager...", L"Gestione attività...", L"任务管理器..."},
-    {L"Novidades da versão %s", L"What's new in version %s", L"Novedades de la versión %s", L"Nouveautés de la version %s", L"Neu in Version %s", L"Novità della versione %s", L"%s 版新功能"},
-    {L"Obrigado por usar o Mac OS 27 Finder Bar!", L"Thanks for using Mac OS 27 Finder Bar!", L"¡Gracias por usar Mac OS 27 Finder Bar!", L"Merci d'utiliser Mac OS 27 Finder Bar !", L"Danke, dass du Mac OS 27 Finder Bar verwendest!", L"Grazie per usare Mac OS 27 Finder Bar!", L"感谢使用 Mac OS 27 Finder Bar！"},
-    {L"Entendi", L"Got it", L"Entendido", L"Compris", L"Verstanden", L"Ho capito", L"知道了"},
-    {L"Novidades desta versão", L"What's New in This Version", L"Novedades de esta versión", L"Nouveautés de cette version", L"Neu in dieser Version", L"Novità di questa versione", L"此版本的新功能"},
-    {L"A caixa com o que mudou, a mesma que aparece depois de atualizar", L"The box with what changed, the same one that shows after an update", L"El cuadro con lo que cambió, el mismo que aparece después de actualizar", L"La fenêtre avec ce qui a changé, la même qu'après une mise à jour", L"Das Fenster mit den Änderungen, dasselbe wie nach einem Update", L"La finestra con le novità, la stessa che compare dopo un aggiornamento", L"列出更改内容的窗口，与更新后显示的相同"},
-    {L"Notificações: silencie tudo ou só um app (clique direito no sino ou num cartão) e empilhe por app, com pilhas que giram com a roda do mouse.", L"Notifications: mute everything or just one app (right-click the bell or a card) and stack them by app, with stacks that rotate with the mouse wheel.", L"Notificaciones: silencia todo o solo una app (clic derecho en la campana o en una tarjeta) y apílalas por app, con pilas que giran con la rueda del ratón.", L"Notifications : coupez tout ou une seule app (clic droit sur la cloche ou une carte) et empilez-les par app, avec des piles qui tournent à la molette.", L"Mitteilungen: alles oder nur eine App stummschalten (Rechtsklick auf die Glocke oder eine Karte) und nach App stapeln – die Stapel drehen sich mit dem Mausrad.", L"Notifiche: silenzia tutto o una sola app (clic destro sulla campanella o su una scheda) e impilale per app, con pile che ruotano con la rotellina.", L"通知：全部静音或只静音某个应用（右键点击铃铛或卡片），并按应用堆叠，用鼠标滚轮翻动。"},
-    {L"Central de Controle: blocos de VPN, Hotspot móvel e Timer e cronômetro; clique direito num bloco para fixá-lo na barra.", L"Control Center: VPN, Mobile hotspot and Timer and stopwatch tiles; right-click a tile to pin it to the menu bar.", L"Centro de control: bloques de VPN, Zona con cobertura inalámbrica y Temporizador y cronómetro; clic derecho en un bloque para fijarlo en la barra.", L"Centre de contrôle : modules VPN, Point d'accès mobile et Minuteur et chronomètre ; clic droit sur un module pour l'épingler à la barre.", L"Kontrollzentrum: Kacheln für VPN, Mobiler Hotspot sowie Timer und Stoppuhr; Rechtsklick auf eine Kachel heftet sie an die Menüleiste.", L"Centro di Controllo: moduli VPN, Hotspot mobile e Timer e cronometro; clic destro su un modulo per fissarlo alla barra.", L"控制中心：新增 VPN、移动热点、计时器和秒表；右键点击模块可将其固定到菜单栏。"},
-    {L"Cantos ativos: escolha uma ação para cada canto da tela.", L"Hot Corners: choose an action for each corner of the screen.", L"Esquinas activas: elige una acción para cada esquina de la pantalla.", L"Coins actifs : choisissez une action pour chaque coin de l'écran.", L"Aktive Ecken: Wähle eine Aktion für jede Bildschirmecke.", L"Angoli attivi: scegli un'azione per ogni angolo dello schermo.", L"触发角：为屏幕的每个角选择一个操作。"},
-    {L"Menu Ir com as pastas do sistema, Pastas Recentes e Ir para a Pasta, na janela do Explorador em foco.", L"Go menu with the system folders, Recent Folders and Go to Folder, in the File Explorer window in focus.", L"Menú Ir con las carpetas del sistema, Carpetas recientes e Ir a la carpeta, en la ventana del Explorador activa.", L"Menu Aller avec les dossiers système, Dossiers récents et Aller au dossier, dans la fenêtre de l'Explorateur active.", L"Menü Gehe zu mit den Systemordnern, Benutzten Ordnern und Gehe zum Ordner, im aktiven Explorer-Fenster.", L"Menu Vai con le cartelle di sistema, Cartelle recenti e Vai alla cartella, nella finestra di Esplora file attiva.", L"“前往”菜单：系统文件夹、最近使用的文件夹和“前往文件夹”，在当前的资源管理器窗口中打开。"},
-    {L"Menu do logo com Itens Recentes e Gerenciador de Tarefas, e o logo pode ser uma imagem sua.", L"Logo menu with Recent Items and Task Manager, and the logo can be your own image.", L"Menú del logo con Ítems recientes y Administrador de tareas, y el logo puede ser una imagen tuya.", L"Menu du logo avec Éléments récents et Gestionnaire des tâches, et le logo peut être votre propre image.", L"Logo-Menü mit Benutzten Objekten und Task-Manager, und das Logo kann ein eigenes Bild sein.", L"Menu del logo con Elementi recenti e Gestione attività, e il logo può essere una tua immagine.", L"徽标菜单新增“最近使用的项目”和“任务管理器”，徽标也可以换成你自己的图片。"},
-    {L"Janela > Mover e Redimensionar: metades, quartos, preencher e centralizar.", L"Window > Move & Resize: halves, quarters, fill and center.", L"Ventana > Mover y redimensionar: mitades, cuartos, rellenar y centrar.", L"Fenêtre > Déplacer et redimensionner : moitiés, quarts, remplir et centrer.", L"Fenster > Bewegen & Größe ändern: Hälften, Viertel, Füllen und Zentrieren.", L"Finestra > Sposta e ridimensiona: metà, quarti, riempi e centra.", L"窗口 > 移动与调整大小：半屏、四分之一屏、填充和居中。"},
-    {L"Tudo junto", L"All together", L"Todo junto", L"Tout ensemble", L"Alle zusammen", L"Tutto insieme", L"全部一起"},
-    {L"Nada", L"None", L"Nada", L"Aucune", L"Keine", L"Nessuna", L"无"},
-    {L"Relógio mundial no calendário e ações rápidas no clique direito da lupa.", L"World clock in the calendar and quick actions when you right-click the magnifying glass.", L"Reloj mundial en el calendario y acciones rápidas con clic derecho en la lupa.", L"Horloge mondiale dans le calendrier et actions rapides au clic droit sur la loupe.", L"Weltuhr im Kalender und Schnellaktionen per Rechtsklick auf die Lupe.", L"Orologio mondiale nel calendario e azioni rapide con il clic destro sulla lente.", L"日历中的世界时钟，右键点击放大镜可使用快捷操作。"},
-    {L"Menus mais fluidos: o destaque desliza entre os itens e, com um menu ou painel aberto, basta deslizar pela barra.", L"Smoother menus: the highlight glides between items and, with a menu or panel open, just slide along the bar.", L"Menús más fluidos: el resaltado se desliza entre los elementos y, con un menú o panel abierto, basta con deslizar por la barra.", L"Menus plus fluides : la sélection glisse entre les éléments et, avec un menu ou un panneau ouvert, il suffit de glisser le long de la barre.", L"Flüssigere Menüs: Die Markierung gleitet zwischen den Einträgen, und bei offenem Menü oder Bereich genügt es, über die Leiste zu fahren.", L"Menu più fluidi: l'evidenziazione scorre tra le voci e, con un menu o un pannello aperto, basta scorrere lungo la barra.", L"菜单更流畅：高亮在项目间平滑滑动；打开菜单或面板时，沿菜单栏滑动即可切换。"},
-    {L"As notificações fecham em cascata, como a Central.", L"Notifications close in a cascade, like the Control Center.", L"Las notificaciones se cierran en cascada, como el Centro de control.", L"Les notifications se ferment en cascade, comme le Centre de contrôle.", L"Mitteilungen schließen kaskadierend, wie das Kontrollzentrum.", L"Le notifiche si chiudono a cascata, come il Centro di Controllo.", L"通知以层叠方式关闭，与控制中心一致。"},
-    {L"9 notificações de teste", L"9 test notifications", L"9 notificaciones de prueba", L"9 notifications de test", L"9 Testmitteilungen", L"9 notifiche di prova", L"9 条测试通知"},
-    {L"Abra o sino para ver as pilhas", L"Open the bell to see the stacks", L"Abre la campana para ver las pilas", L"Ouvrez la cloche pour voir les piles", L"Öffne die Glocke, um die Stapel zu sehen", L"Apri la campanella per vedere le pile", L"打开铃铛查看堆叠"},
-    {L"Testar as pilhas por app", L"Test Stacks by App", L"Probar las pilas por app", L"Tester les piles par app", L"Stapel nach App testen", L"Prova le pile per app", L"测试按应用堆叠"},
-    {L"Manda de uma vez várias notificações de teste de três apps (4, 3 e 2), para ver as pilhas de cada app", L"Sends several test notifications at once from three apps (4, 3 and 2), to see each app's stack", L"Envía de una vez varias notificaciones de prueba de tres apps (4, 3 y 2) para ver la pila de cada app", L"Envoie d’un coup plusieurs notifications de test de trois apps (4, 3 et 2) pour voir la pile de chaque app", L"Sendet auf einmal mehrere Testmitteilungen von drei Apps (4, 3 und 2), um die Stapel jeder App zu sehen", L"Invia insieme varie notifiche di prova da tre app (4, 3 e 2) per vedere la pila di ogni app", L"一次发送来自三个应用（4、3、2 条）的测试通知，用于查看各应用的堆叠"},
-    {L"Cronômetro: %s", L"Stopwatch: %s", L"Cronómetro: %s", L"Chronomètre : %s", L"Stoppuhr: %s", L"Cronometro: %s", L"秒表：%s"},
-    {L"Obter Informações", L"Get Info", L"Obtener información", L"Lire les informations", L"Informationen", L"Ottieni informazioni", L"显示简介"},
-    {L"Mostrar Área de Transferência", L"Show Clipboard", L"Mostrar Portapapeles", L"Afficher le presse-papiers", L"Zwischenablage einblenden", L"Mostra Appunti", L"显示剪贴板"},
-    {L"Pastas Recentes", L"Recent Folders", L"Carpetas recientes", L"Dossiers récents", L"Benutzte Ordner", L"Cartelle recenti", L"最近使用的文件夹"},
-    {L"Nenhuma pasta recente", L"No recent folders", L"No hay carpetas recientes", L"Aucun dossier récent", L"Keine benutzten Ordner", L"Nessuna cartella recente", L"没有最近使用的文件夹"},
-    {L"Ir para a Pasta...", L"Go to Folder...", L"Ir a la carpeta...", L"Aller au dossier...", L"Gehe zum Ordner...", L"Vai alla cartella...", L"前往文件夹..."},
-    {L"Conectar ao Servidor...", L"Connect to Server...", L"Conectarse al servidor...", L"Se connecter au serveur...", L"Mit Server verbinden...", L"Connessione al server...", L"连接服务器..."},
-    {L"Visualização Rápida", L"Quick Look", L"Vista rápida", L"Coup d’œil", L"Übersicht", L"Vista rapida", L"快速查看"},
-    {L"Ocultar Barra de Status", L"Hide Status Bar", L"Ocultar barra de estado", L"Masquer la barre d’état", L"Statusleiste ausblenden", L"Nascondi barra di stato", L"隐藏状态栏"},
-    {L"Mostrar Barra de Status", L"Show Status Bar", L"Mostrar barra de estado", L"Afficher la barre d’état", L"Statusleiste einblenden", L"Mostra barra di stato", L"显示状态栏"},
-    {L"Barra de status ligada", L"Status bar on", L"Barra de estado activada", L"Barre d’état activée", L"Statusleiste an", L"Barra di stato attiva", L"状态栏已开启"},
-    {L"Barra de status desligada", L"Status bar off", L"Barra de estado desactivada", L"Barre d’état désactivée", L"Statusleiste aus", L"Barra di stato disattivata", L"状态栏已关闭"},
-    {L"Vale para as janelas do Explorador que abrirem agora", L"Applies to File Explorer windows opened from now on", L"Se aplica a las ventanas del Explorador que se abran ahora", L"S’applique aux fenêtres de l’Explorateur ouvertes désormais", L"Gilt für Explorer-Fenster, die ab jetzt geöffnet werden", L"Vale per le finestre di Esplora file aperte da ora", L"适用于此后打开的文件资源管理器窗口"},
-    {L"Remover da barra de menus", L"Remove from Menu Bar", L"Quitar de la barra de menús", L"Retirer de la barre des menus", L"Aus der Menüleiste entfernen", L"Rimuovi dalla barra dei menu", L"从菜单栏移除"},
-    {L"Adicionar à barra de menus", L"Add to Menu Bar", L"Añadir a la barra de menús", L"Ajouter à la barre des menus", L"Zur Menüleiste hinzufügen", L"Aggiungi alla barra dei menu", L"添加到菜单栏"},
-    {L"Abrir a Central de Controle", L"Open Control Center", L"Abrir el Centro de control", L"Ouvrir le Centre de contrôle", L"Kontrollzentrum öffnen", L"Apri Centro di Controllo", L"打开控制中心"},
-    {L"Ações rápidas", L"Quick Actions", L"Acciones rápidas", L"Actions rapides", L"Schnellaktionen", L"Azioni rapide", L"快速操作"},
-    {L"Cancelar (faltam %s)", L"Cancel (%s left)", L"Cancelar (quedan %s)", L"Annuler (%s restantes)", L"Abbrechen (noch %s)", L"Annulla (mancano %s)", L"取消（剩余 %s）"},
-    {L"Iniciar um timer", L"Start a Timer", L"Iniciar un temporizador", L"Lancer un minuteur", L"Timer starten", L"Avvia un timer", L"开始计时器"},
-    {L"Parar o cronômetro", L"Stop the Stopwatch", L"Detener el cronómetro", L"Arrêter le chronomètre", L"Stoppuhr anhalten", L"Ferma il cronometro", L"停止秒表"},
-    {L"Iniciar o cronômetro", L"Start the Stopwatch", L"Iniciar el cronómetro", L"Démarrer le chronomètre", L"Stoppuhr starten", L"Avvia il cronometro", L"开始秒表"},
-    {L"Nova nota", L"New Note", L"Nueva nota", L"Nouvelle note", L"Neue Notiz", L"Nuova nota", L"新建便笺"},
-    {L"Capturar a tela", L"Capture the Screen", L"Capturar la pantalla", L"Capturer l’écran", L"Bildschirm aufnehmen", L"Cattura lo schermo", L"截取屏幕"},
-    {L"Gravar a tela", L"Record the Screen", L"Grabar la pantalla", L"Enregistrer l’écran", L"Bildschirm aufzeichnen", L"Registra lo schermo", L"录制屏幕"},
-    {L"Histórico da área de transferência", L"Clipboard History", L"Historial del portapapeles", L"Historique du presse-papiers", L"Zwischenablageverlauf", L"Cronologia degli appunti", L"剪贴板历史记录"},
-    {L"Silenciar as notificações por 1 hora", L"Mute Notifications for 1 Hour", L"Silenciar las notificaciones durante 1 hora", L"Mettre les notifications en sourdine 1 heure", L"Mitteilungen 1 Stunde stummschalten", L"Silenzia le notifiche per 1 ora", L"将通知静音 1 小时"},
-    {L"Usar o modo claro", L"Use Light Mode", L"Usar el modo claro", L"Utiliser le mode clair", L"Hellen Modus verwenden", L"Usa la modalità chiara", L"使用浅色模式"},
-    {L"Usar o modo escuro", L"Use Dark Mode", L"Usar el modo oscuro", L"Utiliser le mode sombre", L"Dunklen Modus verwenden", L"Usa la modalità scura", L"使用深色模式"},
-    {L"Bloquear a tela", L"Lock the Screen", L"Bloquear la pantalla", L"Verrouiller l’écran", L"Bildschirm sperren", L"Blocca lo schermo", L"锁定屏幕"},
-    {L"Timer iniciado", L"Timer started", L"Temporizador iniciado", L"Minuteur lancé", L"Timer gestartet", L"Timer avviato", L"计时器已开始"},
-    {L"Cronômetro iniciado", L"Stopwatch started", L"Cronómetro iniciado", L"Chronomètre démarré", L"Stoppuhr gestartet", L"Cronometro avviato", L"秒表已开始"},
-    {L"Ícone do menu do sistema", L"System Menu Icon", L"Icono del menú del sistema", L"Icône du menu système", L"Symbol des Systemmenüs", L"Icona del menu di sistema", L"系统菜单图标"},
-    {L"Ícone", L"Icon", L"Icono", L"Icône", L"Symbol", L"Icona", L"图标"},
-    {L"O do Windows, ou uma imagem sua (PNG, ICO, JPG ou BMP)", L"Windows' own, or an image of yours (PNG, ICO, JPG or BMP)", L"El de Windows, o una imagen tuya (PNG, ICO, JPG o BMP)", L"Celle de Windows, ou une image à vous (PNG, ICO, JPG ou BMP)", L"Das von Windows oder ein eigenes Bild (PNG, ICO, JPG oder BMP)", L"Quella di Windows o un’immagine tua (PNG, ICO, JPG o BMP)", L"Windows 图标，或你自己的图片（PNG、ICO、JPG 或 BMP）"},
-    {L"Escolher a imagem...", L"Choose Image...", L"Elegir la imagen...", L"Choisir l’image...", L"Bild auswählen...", L"Scegli l’immagine...", L"选择图片..."},
-    {L"A imagem fica onde está; se ela for apagada ou movida, volta o ícone do Windows", L"The image stays where it is; if it's deleted or moved, the Windows icon comes back", L"La imagen se queda donde está; si se borra o se mueve, vuelve el icono de Windows", L"L’image reste où elle est ; si elle est supprimée ou déplacée, l’icône de Windows revient", L"Das Bild bleibt, wo es ist; wird es gelöscht oder verschoben, kommt das Windows-Symbol zurück", L"L’immagine resta dov’è; se viene eliminata o spostata, torna l’icona di Windows", L"图片保留在原位置；若被删除或移动，将恢复 Windows 图标"},
-    {L"Pintar com a cor do texto", L"Paint with the Text Color", L"Pintar con el color del texto", L"Peindre avec la couleur du texte", L"Mit der Textfarbe färben", L"Colora con il colore del testo", L"使用文字颜色着色"},
-    {L"Usa só o formato da imagem, na cor dos ícones da barra (para um ícone de uma cor só, com fundo transparente)", L"Uses only the image's shape, in the color of the bar's icons (for a single-color icon with a transparent background)", L"Usa solo la forma de la imagen, con el color de los iconos de la barra (para un icono de un solo color con fondo transparente)", L"N’utilise que la forme de l’image, dans la couleur des icônes de la barre (pour une icône d’une seule couleur sur fond transparent)", L"Nutzt nur die Form des Bildes, in der Farbe der Leistensymbole (für ein einfarbiges Symbol mit transparentem Hintergrund)", L"Usa solo la forma dell’immagine, nel colore delle icone della barra (per un’icona di un solo colore con sfondo trasparente)", L"只使用图片的形状，以菜单栏图标的颜色显示（适合透明背景的单色图标）"},
-    {L"Imagem própria", L"Your Own Image", L"Imagen propia", L"Image personnelle", L"Eigenes Bild", L"Immagine personale", L"自定义图片"},
-    {L"Silenciadas até você reativar", L"Muted until you turn them back on", L"Silenciadas hasta que las reactives", L"Silencieuses jusqu’à réactivation", L"Stumm, bis du sie wieder einschaltest", L"Silenziate finché non le riattivi", L"已静音，直到你重新开启"},
-    {L"Silenciadas até amanhã", L"Muted until tomorrow", L"Silenciadas hasta mañana", L"Silencieuses jusqu’à demain", L"Stumm bis morgen", L"Silenziate fino a domani", L"静音至明天"},
-    {L"Silenciadas até %s", L"Muted until %s", L"Silenciadas hasta las %s", L"Silencieuses jusqu’à %s", L"Stumm bis %s", L"Silenziate fino alle %s", L"静音至 %s"},
-    {L"Reativar as notificações", L"Turn notifications back on", L"Reactivar las notificaciones", L"Réactiver les notifications", L"Mitteilungen wieder einschalten", L"Riattiva le notifiche", L"重新开启通知"},
-    {L"Silenciar por 1 hora", L"Mute for 1 hour", L"Silenciar durante 1 hora", L"Silencieux pendant 1 heure", L"1 Stunde stummschalten", L"Silenzia per 1 ora", L"静音 1 小时"},
-    {L"Silenciar até amanhã", L"Mute until tomorrow", L"Silenciar hasta mañana", L"Silencieux jusqu’à demain", L"Bis morgen stummschalten", L"Silenzia fino a domani", L"静音至明天"},
-    {L"Silenciar até eu reativar", L"Mute until I turn them back on", L"Silenciar hasta que las reactive", L"Silencieux jusqu’à ce que je les réactive", L"Stumm, bis ich sie wieder einschalte", L"Silenzia finché non le riattivo", L"静音，直到我重新开启"},
-    {L"Apps silenciados", L"Muted apps", L"Apps silenciadas", L"Apps en mode silencieux", L"Stummgeschaltete Apps", L"App silenziate", L"已静音的应用"},
-    {L"Reativar %s", L"Unmute %s", L"Reactivar %s", L"Réactiver %s", L"%s wieder einschalten", L"Riattiva %s", L"取消静音 %s"},
-    {L"Reativar as notificações de %s", L"Unmute notifications from %s", L"Reactivar las notificaciones de %s", L"Réactiver les notifications de %s", L"Mitteilungen von %s wieder einschalten", L"Riattiva le notifiche di %s", L"重新开启 %s 的通知"},
-    {L"Silenciar as notificações de %s", L"Mute notifications from %s", L"Silenciar las notificaciones de %s", L"Mettre en sourdine les notifications de %s", L"Mitteilungen von %s stummschalten", L"Silenzia le notifiche di %s", L"将 %s 的通知静音"},
-    {L"Limpar as notificações de %s", L"Clear notifications from %s", L"Borrar las notificaciones de %s", L"Effacer les notifications de %s", L"Mitteilungen von %s löschen", L"Cancella le notifiche di %s", L"清除 %s 的通知"},
-    {L"%s: notificações reativadas", L"%s: notifications on", L"%s: notificaciones reactivadas", L"%s : notifications réactivées", L"%s: Mitteilungen eingeschaltet", L"%s: notifiche riattivate", L"%s：通知已开启"},
-    {L"%s: notificações silenciadas", L"%s: notifications muted", L"%s: notificaciones silenciadas", L"%s : notifications en sourdine", L"%s: Mitteilungen stumm", L"%s: notifiche silenziate", L"%s：通知已静音"},
-    {L"Empilhar", L"Stack", L"Apilar", L"Empiler", L"Stapeln", L"Impila", L"堆叠"},
-    {L"Por aplicativo: cada app vira uma pilha que gira com a roda do mouse; arrastar dispensa a da frente, e um clique abre as notificações dele", L"By app: each app becomes a stack that turns with the mouse wheel; dragging dismisses the front one, and a click opens its notifications", L"Por app: cada app se convierte en una pila que gira con la rueda del ratón; arrastrar descarta la de delante y un clic abre sus notificaciones", L"Par app : chaque app devient une pile qui tourne avec la molette ; faire glisser supprime celle de devant, et un clic ouvre ses notifications", L"Nach App: Jede App wird ein Stapel, der sich mit dem Mausrad dreht; Wegziehen entfernt die vorderste, ein Klick öffnet ihre Mitteilungen", L"Per app: ogni app diventa una pila che gira con la rotellina; trascinare ignora quella davanti e un clic apre le sue notifiche", L"按应用：每个应用一叠，可用鼠标滚轮翻动；拖动清除最前面的通知，点按展开该应用的通知"},
-    {L"Silenciar notificações", L"Mute notifications", L"Silenciar notificaciones", L"Mettre les notifications en sourdine", L"Mitteilungen stummschalten", L"Silenzia notifiche", L"将通知静音"},
-    {L"Também com o clique direito no sino; num cartão, o clique direito silencia só aquele app", L"Also with a right-click on the bell; on a card, a right-click mutes only that app", L"También con clic derecho en la campana; en una tarjeta, el clic derecho silencia solo esa app", L"Aussi par clic droit sur la cloche ; sur une carte, le clic droit met seulement cette app en sourdine", L"Auch per Rechtsklick auf die Glocke; auf einer Karte schaltet ein Rechtsklick nur diese App stumm", L"Anche con il clic destro sulla campanella; su una scheda, il clic destro silenzia solo quell’app", L"也可右键点按铃铛；在卡片上右键点按只将该应用静音"},
-    {L"Por aplicativo", L"By app", L"Por app", L"Par app", L"Nach App", L"Per app", L"按应用"},
-    {L"Cantos Ativos", L"Hot Corners", L"Esquinas activas", L"Coins actifs", L"Aktive Ecken", L"Angoli attivi", L"触发角"},
-    {L"Canto superior esquerdo", L"Top-left corner", L"Esquina superior izquierda", L"Coin supérieur gauche", L"Obere linke Ecke", L"Angolo in alto a sinistra", L"左上角"},
-    {L"Encoste o mouse bem no canto da tela, em qualquer monitor, para fazer a ação; não funciona com um app em tela cheia nem arrastando", L"Move the pointer right into a screen corner, on any display, to run the action; it doesn't run over a full-screen app or while dragging", L"Lleva el puntero justo a la esquina de la pantalla, en cualquier monitor, para hacer la acción; no funciona con una app a pantalla completa ni arrastrando", L"Placez le pointeur tout au coin de l’écran, sur n’importe quel moniteur, pour lancer l’action ; rien ne se passe avec une app en plein écran ni en faisant glisser", L"Bewege den Zeiger ganz in eine Bildschirmecke, auf jedem Monitor, um die Aktion auszuführen; nicht bei einer App im Vollbild oder beim Ziehen", L"Porta il puntatore proprio nell’angolo dello schermo, su qualsiasi monitor, per eseguire l’azione; non funziona con un’app a schermo intero né trascinando", L"把指针移到任一显示器的屏幕角落即可执行；全屏应用或拖动时不会触发"},
-    {L"Canto superior direito", L"Top-right corner", L"Esquina superior derecha", L"Coin supérieur droit", L"Obere rechte Ecke", L"Angolo in alto a destra", L"右上角"},
-    {L"Canto inferior esquerdo", L"Bottom-left corner", L"Esquina inferior izquierda", L"Coin inférieur gauche", L"Untere linke Ecke", L"Angolo in basso a sinistra", L"左下角"},
-    {L"Canto inferior direito", L"Bottom-right corner", L"Esquina inferior derecha", L"Coin inférieur droit", L"Untere rechte Ecke", L"Angolo in basso a destra", L"右下角"},
-    {L"Visão de tarefas", L"Task View", L"Vista de tareas", L"Affichage des tâches", L"Taskansicht", L"Visualizzazione attività", L"任务视图"},
-    {L"Menu Iniciar", L"Start menu", L"Menú Inicio", L"Menu Démarrer", L"Startmenü", L"Menu Start", L"开始菜单"},
-    {L"Relógio mundial...", L"World Clock...", L"Reloj mundial...", L"Horloge mondiale...", L"Weltuhr...", L"Orologio mondiale...", L"世界时钟..."},
-    {L"Os relógios adicionais do Windows (até dois) aparecem embaixo da agenda, com a hora de lá", L"Windows' additional clocks (up to two) show below the agenda, with the time there", L"Los relojes adicionales de Windows (hasta dos) aparecen bajo la agenda, con la hora de allí", L"Les horloges supplémentaires de Windows (deux au plus) s’affichent sous l’agenda, avec l’heure là-bas", L"Die zusätzlichen Uhren von Windows (bis zu zwei) erscheinen unter der Agenda, mit der Uhrzeit dort", L"Gli orologi aggiuntivi di Windows (fino a due) compaiono sotto l’agenda, con l’ora del luogo", L"Windows 的附加时钟（最多两个）显示在日程下方，并显示当地时间"},
-    {L"Relógio mundial", L"World Clock", L"Reloj mundial", L"Horloge mondiale", L"Weltuhr", L"Orologio mondiale", L"世界时钟"},
-    {L"Metades", L"Halves", L"Mitades", L"Moitiés", L"Hälften", L"Metà", L"一半"},
-    {L"Esquerda", L"Left", L"Izquierda", L"Gauche", L"Links", L"Sinistra", L"左侧"},
-    {L"Superior", L"Top", L"Arriba", L"Haut", L"Oben", L"In alto", L"上方"},
-    {L"Inferior", L"Bottom", L"Abajo", L"Bas", L"Unten", L"In basso", L"下方"},
-    {L"Quartos", L"Quarters", L"Cuartos", L"Quarts", L"Viertel", L"Quarti", L"四分之一"},
-    {L"Superior esquerdo", L"Top Left", L"Arriba a la izquierda", L"En haut à gauche", L"Oben links", L"In alto a sinistra", L"左上"},
-    {L"Superior direito", L"Top Right", L"Arriba a la derecha", L"En haut à droite", L"Oben rechts", L"In alto a destra", L"右上"},
-    {L"Inferior esquerdo", L"Bottom Left", L"Abajo a la izquierda", L"En bas à gauche", L"Unten links", L"In basso a sinistra", L"左下"},
-    {L"Inferior direito", L"Bottom Right", L"Abajo a la derecha", L"En bas à droite", L"Unten rechts", L"In basso a destra", L"右下"},
-    {L"Preencher", L"Fill", L"Rellenar", L"Remplir", L"Füllen", L"Riempi", L"填充"},
-    {L"Voltar ao tamanho anterior", L"Return to Previous Size", L"Volver al tamaño anterior", L"Revenir à la taille précédente", L"Zur vorherigen Größe", L"Torna alla dimensione precedente", L"恢复之前的大小"},
-    {L"Mover e Redimensionar", L"Move & Resize", L"Mover y redimensionar", L"Déplacer et redimensionner", L"Bewegen & Größe ändern", L"Sposta e ridimensiona", L"移动与调整大小"},
-    {L"Itens Recentes", L"Recent Items", L"Ítems recientes", L"Éléments récents", L"Benutzte Objekte", L"Elementi recenti", L"最近使用的项目"},
-    {L"Aplicativos", L"Applications", L"Aplicaciones", L"Applications", L"Programme", L"Applicazioni", L"应用程序"},
-    {L"Pastas", L"Folders", L"Carpetas", L"Dossiers", L"Ordner", L"Cartelle", L"文件夹"},
-    {L"Nenhum item recente", L"No recent items", L"No hay ítems recientes", L"Aucun élément récent", L"Keine benutzten Objekte", L"Nessun elemento recente", L"没有最近使用的项目"},
-    {L"VPN", L"VPN", L"VPN", L"VPN", L"VPN", L"VPN", L"VPN"},
-    {L"Hotspot móvel", L"Mobile Hotspot", L"Zona con cobertura inalámbrica móvil", L"Point d’accès mobile", L"Mobiler Hotspot", L"Hotspot mobile", L"移动热点"},
-    {L"Timer", L"Timer", L"Temporizador", L"Minuteur", L"Timer", L"Timer", L"计时器"},
-    {L"Conectada", L"Connected", L"Conectada", L"Connecté", L"Verbunden", L"Connessa", L"已连接"},
-    {L"Desconectada", L"Not connected", L"Desconectada", L"Non connecté", L"Nicht verbunden", L"Non connessa", L"未连接"},
-    {L"Conectar a", L"Connect to", L"Conectar a", L"Se connecter à", L"Verbinden mit", L"Connetti a", L"连接到"},
-    {L"Configurações de VPN...", L"VPN Settings...", L"Configuración de VPN...", L"Paramètres VPN...", L"VPN-Einstellungen...", L"Impostazioni VPN...", L"VPN 设置..."},
-    {L"Parado em %s", L"Stopped at %s", L"Detenido en %s", L"Arrêté à %s", L"Gestoppt bei %s", L"Fermato a %s", L"停止于 %s"},
-    {L"Iniciar", L"Start", L"Iniciar", L"Démarrer", L"Starten", L"Avvia", L"开始"},
-    {L"Timer concluído", L"Timer done", L"Temporizador terminado", L"Minuteur terminé", L"Timer abgelaufen", L"Timer terminato", L"计时结束"},
-    {L"%s min", L"%s min", L"%s min", L"%s min", L"%s Min.", L"%s min", L"%s 分钟"},
-    {L"Timer: faltam %s", L"Timer: %s left", L"Temporizador: quedan %s", L"Minuteur : %s restantes", L"Timer: noch %s", L"Timer: mancano %s", L"计时器：剩余 %s"},
-    {L"Cancelar o timer", L"Cancel Timer", L"Cancelar el temporizador", L"Annuler le minuteur", L"Timer abbrechen", L"Annulla il timer", L"取消计时器"},
-    {L"1 minuto", L"1 minute", L"1 minuto", L"1 minute", L"1 Minute", L"1 minuto", L"1 分钟"},
-    {L"%s minutos", L"%s minutes", L"%s minutos", L"%s minutes", L"%s Minuten", L"%s minuti", L"%s 分钟"},
-    {L"Cronômetro", L"Stopwatch", L"Cronómetro", L"Chronomètre", L"Stoppuhr", L"Cronometro", L"秒表"},
-    {L"Parar", L"Stop", L"Detener", L"Arrêter", L"Stoppen", L"Ferma", L"停止"},
-    {L"Continuar", L"Resume", L"Continuar", L"Reprendre", L"Fortsetzen", L"Riprendi", L"继续"},
-    {L"Zerar", L"Reset", L"Restablecer", L"Réinitialiser", L"Zurücksetzen", L"Azzera", L"重置"},
-    {L"Amanhã", L"Tomorrow", L"Mañana", L"Demain", L"Morgen", L"Domani", L"明天"},
-    {L"Ontem", L"Yesterday", L"Ayer", L"Hier", L"Gestern", L"Ieri", L"昨天"},
-    {L"Mostrar área de trabalho", L"Show Desktop", L"Mostrar escritorio", L"Afficher le bureau", L"Desktop anzeigen", L"Mostra desktop", L"显示桌面"},
-    {L"Suspender", L"Sleep", L"Suspender", L"Mettre en veille", L"Energie sparen", L"Sospendi", L"睡眠"},
-    {L"Hibernar", L"Hibernate", L"Hibernar", L"Mettre en veille prolongée", L"Ruhezustand", L"Iberna", L"休眠"},
-    {L"Reiniciar...", L"Restart...", L"Reiniciar...", L"Redémarrer...", L"Neu starten...", L"Riavvia...", L"重启..."},
-    {L"Desligar...", L"Shut Down...", L"Apagar...", L"Arrêter...", L"Herunterfahren...", L"Arresta...", L"关机..."},
-    {L"Bloquear tela", L"Lock Screen", L"Bloquear pantalla", L"Verrouiller l’écran", L"Bildschirm sperren", L"Blocca schermo", L"锁定屏幕"},
-    {L"Encerrar sessão...", L"Sign Out...", L"Cerrar sesión...", L"Se déconnecter...", L"Abmelden...", L"Disconnetti...", L"注销..."},
-    {L"Ajustes da Barra de Menus...", L"Menu Bar Settings...", L"Ajustes de la barra de menús...", L"Réglages de la barre des menus...", L"Menüleisteneinstellungen...", L"Impostazioni barra dei menu...", L"菜单栏设置..."},
-    {L"Nova janela do Explorador", L"New Explorer Window", L"Nueva ventana del Explorador", L"Nouvelle fenêtre de l’Explorateur", L"Neues Explorer-Fenster", L"Nuova finestra di Esplora file", L"新建资源管理器窗口"},
-    {L"Esvaziar Lixeira...", L"Empty Recycle Bin...", L"Vaciar papelera de reciclaje...", L"Vider la corbeille...", L"Papierkorb leeren...", L"Svuota Cestino...", L"清空回收站..."},
-    {L"Ocultar outros", L"Hide Others", L"Ocultar otros", L"Masquer les autres", L"Andere ausblenden", L"Nascondi altri", L"隐藏其他"},
-    {L"Ocultar %s", L"Hide %s", L"Ocultar %s", L"Masquer %s", L"%s ausblenden", L"Nascondi %s", L"隐藏 %s"},
-    {L"Abrir local do arquivo", L"Open File Location", L"Abrir ubicación del archivo", L"Ouvrir l’emplacement du fichier", L"Dateispeicherort öffnen", L"Apri percorso file", L"打开文件所在的位置"},
-    {L"Encerrar %s", L"Quit %s", L"Salir de %s", L"Quitter %s", L"%s beenden", L"Esci da %s", L"退出 %s"},
-    {L"Forçar Encerrar %s...", L"Force Quit %s...", L"Forzar salida de %s...", L"Forcer %s à quitter...", L"%s sofort beenden...", L"Uscita forzata da %s...", L"强制退出 %s..."},
-    {L"Minimizar", L"Minimize", L"Minimizar", L"Réduire", L"Minimieren", L"Riduci a icona", L"最小化"},
-    {L"Restaurar", L"Restore", L"Restaurar", L"Restaurer", L"Wiederherstellen", L"Ripristina", L"还原"},
-    {L"Maximizar", L"Maximize", L"Maximizar", L"Agrandir", L"Maximieren", L"Ingrandisci", L"最大化"},
-    {L"Trazer tudo para a frente", L"Bring All to Front", L"Traer todo al frente", L"Tout ramener au premier plan", L"Alle nach vorne bringen", L"Porta tutto in primo piano", L"前置全部窗口"},
-    {L"Bateria: %s%", L"Battery: %s%", L"Batería: %s%", L"Batterie : %s %", L"Akku: %s %", L"Batteria: %s%", L"电池: %s%"},
-    {L"Carregando", L"Charging", L"Cargando", L"En charge", L"Wird geladen", L"In carica", L"正在充电"},
-    {L"Conectado à energia", L"Plugged In", L"Conectado a la corriente", L"Branché", L"Angeschlossen", L"Collegato all’alimentazione", L"已接通电源"},
-    {L"Usando bateria", L"On Battery", L"Usando batería", L"Sur batterie", L"Akkubetrieb", L"A batteria", L"使用电池"},
-    {L"Tempo restante: %s h %s min", L"Time remaining: %s h %s min", L"Tiempo restante: %s h %s min", L"Temps restant : %s h %s min", L"Restzeit: %s h %s min", L"Tempo rimanente: %s h %s min", L"剩余时间: %s 小时 %s 分钟"},
-    {L"Energia e suspensão...", L"Power & Sleep...", L"Energía y suspensión...", L"Alimentation et mise en veille...", L"Netzbetrieb und Energiesparen...", L"Alimentazione e sospensione...", L"电源和睡眠..."},
-    {L"Configurações de bateria...", L"Battery Settings...", L"Configuración de batería...", L"Paramètres de batterie...", L"Akkueinstellungen...", L"Impostazioni batteria...", L"电池设置..."},
-    {L"Conectado por cabo", L"Connected by Cable", L"Conectado por cable", L"Connecté par câble", L"Per Kabel verbunden", L"Connesso via cavo", L"已通过网线连接"},
-    {L"Sem conexão", L"Not Connected", L"Sin conexión", L"Non connecté", L"Nicht verbunden", L"Non connesso", L"未连接"},
-    {L"Modo avião...", L"Airplane Mode...", L"Modo avión...", L"Mode Avion...", L"Flugzeugmodus...", L"Modalità aereo...", L"飞行模式..."},
-    {L"Configurações de rede...", L"Network Settings...", L"Configuración de red...", L"Paramètres réseau...", L"Netzwerkeinstellungen...", L"Impostazioni di rete...", L"网络设置..."},
-    {L"Configurações de Wi-Fi...", L"Wi-Fi Settings...", L"Configuración de Wi-Fi...", L"Paramètres Wi-Fi...", L"WLAN-Einstellungen...", L"Impostazioni Wi-Fi...", L"WLAN 设置..."},
-    {L"Rede conhecida", L"Known Network", L"Red conocida", L"Réseau connu", L"Bekanntes Netzwerk", L"Rete conosciuta", L"已知网络"},
-    {L"Redes conhecidas", L"Known Networks", L"Redes conocidas", L"Réseaux connus", L"Bekannte Netzwerke", L"Reti conosciute", L"已知网络"},
-    {L"Outras redes", L"Other Networks", L"Otras redes", L"Autres réseaux", L"Weitere Netzwerke", L"Altre reti", L"其他网络"},
-    {L"Desconectar de %s", L"Disconnect from %s", L"Desconectar de %s", L"Se déconnecter de %s", L"Von %s trennen", L"Disconnetti da %s", L"断开与 %s 的连接"},
-    {L"Outra rede...", L"Other Network...", L"Otra red...", L"Autre réseau...", L"Anderes Netzwerk...", L"Altra rete...", L"其他网络..."},
-    {L"Configurações de Bluetooth...", L"Bluetooth Settings...", L"Configuración de Bluetooth...", L"Paramètres Bluetooth...", L"Bluetooth-Einstellungen...", L"Impostazioni Bluetooth...", L"蓝牙设置..."},
-    {L"Dispositivos", L"Devices", L"Dispositivos", L"Appareils", L"Geräte", L"Dispositivi", L"设备"},
-    {L"Adicionar dispositivo...", L"Add Device...", L"Agregar dispositivo...", L"Ajouter un appareil...", L"Gerät hinzufügen...", L"Aggiungi dispositivo...", L"添加设备..."},
-    {L"Som", L"Sound", L"Sonido", L"Son", L"Ton", L"Audio", L"声音"},
-    {L"Silenciar", L"Mute", L"Silenciar", L"Muet", L"Stummschalten", L"Disattiva audio", L"静音"},
-    {L"Entrada", L"Input", L"Entrada", L"Entrée", L"Eingang", L"Ingresso", L"输入"},
-    {L"Mixer de volume...", L"Volume Mixer...", L"Mezclador de volumen...", L"Mélangeur de volume...", L"Lautstärkemixer...", L"Mixer volume...", L"音量合成器..."},
-    {L"Configurações de som...", L"Sound Settings...", L"Configuración de sonido...", L"Paramètres audio...", L"Soundeinstellungen...", L"Impostazioni audio...", L"声音设置..."},
-    {L"Tela", L"Display", L"Pantalla", L"Écran", L"Bildschirm", L"Schermo", L"显示"},
-    {L"Modo escuro", L"Dark Mode", L"Modo oscuro", L"Mode sombre", L"Dunkelmodus", L"Modalità scura", L"深色模式"},
-    {L"Luz noturna", L"Night Light", L"Luz nocturna", L"Éclairage nocturne", L"Nachtmodus", L"Luce notturna", L"夜间模式"},
-    {L"Projetar", L"Project", L"Proyectar", L"Projeter", L"Projizieren", L"Proietta", L"投影"},
-    {L"Somente tela principal", L"Main Display Only", L"Solo la pantalla principal", L"Écran principal uniquement", L"Nur Hauptbildschirm", L"Solo schermo principale", L"仅主屏幕"},
-    {L"Estender", L"Extend", L"Extender", L"Étendre", L"Erweitern", L"Estendi", L"扩展"},
-    {L"Somente segunda tela", L"Second Display Only", L"Solo la segunda pantalla", L"Deuxième écran uniquement", L"Nur zweiter Bildschirm", L"Solo secondo schermo", L"仅第二屏幕"},
-    {L"Configurações de tela...", L"Display Settings...", L"Configuración de pantalla...", L"Paramètres d’affichage...", L"Anzeigeeinstellungen...", L"Impostazioni schermo...", L"显示设置..."},
-    {L"Teclado virtual", L"On-Screen Keyboard", L"Teclado en pantalla", L"Clavier visuel", L"Bildschirmtastatur", L"Tastiera su schermo", L"屏幕键盘"},
-    {L"Configurações de teclado...", L"Keyboard Settings...", L"Configuración de teclado...", L"Paramètres du clavier...", L"Tastatureinstellungen...", L"Impostazioni tastiera...", L"键盘设置..."},
-    {L"Data em maiúsculas", L"Date in Uppercase", L"Fecha en mayúsculas", L"Date en majuscules", L"Datum in Großbuchstaben", L"Data in maiuscolo", L"日期大写"},
-    {L"Central de notificações e calendário", L"Notification Center & Calendar", L"Centro de notificaciones y calendario", L"Centre de notifications et calendrier", L"Mitteilungszentrale und Kalender", L"Centro notifiche e calendario", L"通知中心和日历"},
-    {L"Configurações de data e hora...", L"Date & Time Settings...", L"Configuración de fecha y hora...", L"Paramètres de date et d’heure...", L"Datums- und Uhrzeiteinstellungen...", L"Impostazioni data e ora...", L"日期和时间设置..."},
-    {L"Reiniciar o computador agora?", L"Restart the computer now?", L"¿Reiniciar el equipo ahora?", L"Redémarrer l’ordinateur maintenant ?", L"Computer jetzt neu starten?", L"Riavviare il computer ora?", L"立即重启电脑?"},
-    {L"Desligar o computador agora?", L"Shut down the computer now?", L"¿Apagar el equipo ahora?", L"Arrêter l’ordinateur maintenant ?", L"Computer jetzt herunterfahren?", L"Arrestare il computer ora?", L"立即关闭电脑?"},
-    {L"Encerrar a sessão agora? Os apps abertos serão fechados.", L"Sign out now? Open apps will be closed.", L"¿Cerrar sesión ahora? Las aplicaciones abiertas se cerrarán.", L"Se déconnecter maintenant ? Les apps ouvertes seront fermées.", L"Jetzt abmelden? Geöffnete Apps werden geschlossen.", L"Disconnettersi ora? Le app aperte verranno chiuse.", L"立即注销? 打开的应用将被关闭。"},
-    {L"Forçar o encerramento de %s? Alterações não salvas serão perdidas.", L"Force quit %s? Unsaved changes will be lost.", L"¿Forzar la salida de %s? Se perderán los cambios no guardados.", L"Forcer %s à quitter ? Les modifications non enregistrées seront perdues.", L"%s sofort beenden? Nicht gespeicherte Änderungen gehen verloren.", L"Forzare l’uscita da %s? Le modifiche non salvate andranno perse.", L"强制退出 %s? 未保存的更改将丢失。"},
-    {L"Melhor eficiência energética", L"Best Power Efficiency", L"Máxima eficiencia energética", L"Meilleure efficacité énergétique", L"Beste Energieeffizienz", L"Massima efficienza energetica", L"最佳能效"},
-    {L"Equilibrado", L"Balanced", L"Equilibrado", L"Équilibré", L"Ausbalanciert", L"Bilanciato", L"平衡"},
-    {L"Melhor desempenho", L"Best Performance", L"Máximo rendimiento", L"Meilleures performances", L"Höchste Leistung", L"Prestazioni migliori", L"最佳性能"},
-    {L"Proximidade", L"Nearby Sharing", L"Uso compartido en proximidad", L"Partage de proximité", L"Umgebungsfreigabe", L"Condivisione nelle vicinanze", L"就近共享"},
-    {L"Áreas de trabalho", L"Desktops", L"Escritorios", L"Bureaux", L"Desktops", L"Desktop", L"桌面"},
-    {L"Não perturbe", L"Do Not Disturb", L"No molestar", L"Ne pas déranger", L"Nicht stören", L"Non disturbare", L"勿扰"},
-    {L"Mídia", L"Media", L"Multimedia", L"Média", L"Medien", L"Contenuti multimediali", L"媒体"},
-    {L"Modo avião", L"Airplane Mode", L"Modo avión", L"Mode Avion", L"Flugzeugmodus", L"Modalità aereo", L"飞行模式"},
-    {L"Captura de tela", L"Screenshot", L"Captura de pantalla", L"Capture d’écran", L"Bildschirmfoto", L"Screenshot", L"截图"},
-    {L"Calculadora", L"Calculator", L"Calculadora", L"Calculatrice", L"Rechner", L"Calcolatrice", L"计算器"},
-    {L"Gerenciador de Tarefas", L"Task Manager", L"Administrador de tareas", L"Gestionnaire des tâches", L"Task-Manager", L"Gestione attività", L"任务管理器"},
-    {L"Emojis", L"Emoji", L"Emojis", L"Emojis", L"Emojis", L"Emoji", L"表情符号"},
-    {L"Gravação de tela", L"Screen Recording", L"Grabación de pantalla", L"Enregistrement d’écran", L"Bildschirmaufnahme", L"Registrazione schermo", L"屏幕录制"},
-    {L"Modo de energia", L"Power Mode", L"Modo de energía", L"Mode d’alimentation", L"Energiemodus", L"Modalità di alimentazione", L"电源模式"},
-    {L"Economia de energia", L"Energy Saver", L"Ahorro de energía", L"Économiseur d’énergie", L"Energiesparmodus", L"Risparmio energia", L"节能模式"},
-    {L"Lupa", L"Magnifier", L"Lupa", L"Loupe", L"Bildschirmlupe", L"Lente di ingrandimento", L"放大镜"},
-    {L"Editar controles", L"Edit Controls", L"Editar controles", L"Modifier les commandes", L"Steuerelemente bearbeiten", L"Modifica controlli", L"编辑控件"},
-    {L"Nada tocando", L"Not Playing", L"No se está reproduciendo", L"Aucune lecture", L"Keine Wiedergabe", L"Nessuna riproduzione", L"未在播放"},
-    {L"Brilho não disponível neste monitor", L"Brightness not available on this monitor", L"Brillo no disponible en este monitor", L"Luminosité indisponible sur cet écran", L"Helligkeit auf diesem Monitor nicht verfügbar", L"Luminosità non disponibile su questo monitor", L"此显示器不支持亮度调节"},
-    {L"Desligado", L"Off", L"Desactivado", L"Désactivé", L"Aus", L"Disattivato", L"关"},
-    {L"Configurar", L"Set Up", L"Configurar", L"Configurer", L"Einrichten", L"Configura", L"设置"},
-    {L"Ligado", L"On", L"Activado", L"Activé", L"Ein", L"Attivato", L"开"},
-    {L"Ligada", L"On", L"Activada", L"Activée", L"Ein", L"Attivata", L"开"},
-    {L"Desligada", L"Off", L"Desactivada", L"Désactivée", L"Aus", L"Disattivata", L"关"},
-    {L"Escolher", L"Choose", L"Elegir", L"Choisir", L"Auswählen", L"Scegli", L"选择"},
-    {L"Adicionar controles", L"Add Controls", L"Agregar controles", L"Ajouter des commandes", L"Steuerelemente hinzufügen", L"Aggiungi controlli", L"添加控件"},
-    {L"Restaurar padrão", L"Restore Defaults", L"Restaurar predeterminados", L"Rétablir les valeurs par défaut", L"Standard wiederherstellen", L"Ripristina predefiniti", L"恢复默认"},
-    {L"Concluído", L"Done", L"Listo", L"Terminé", L"Fertig", L"Fine", L"完成"},
-    {L"Plano de energia", L"Power Plan", L"Plan de energía", L"Mode de gestion de l’alimentation", L"Energiesparplan", L"Combinazione per il risparmio di energia", L"电源计划"},
-    {L"Plano", L"Plan", L"Plan", L"Mode", L"Plan", L"Combinazione", L"计划"},
-    {L"Buscar nos menus", L"Search menus", L"Buscar en los menús", L"Rechercher dans les menus", L"Menüs durchsuchen", L"Cerca nei menu", L"搜索菜单"},
-    {L"Indisponível", L"Unavailable", L"No disponible", L"Indisponible", L"Nicht verfügbar", L"Non disponibile", L"不可用"},
-    {L"(sem nome)", L"(no name)", L"(sin nombre)", L"(sans nom)", L"(ohne Namen)", L"(senza nome)", L"(无名称)"},
-    {L"Nenhum ícone na bandeja", L"No icons in the tray", L"No hay iconos en la bandeja", L"Aucune icône dans la zone de notification", L"Keine Symbole im Infobereich", L"Nessuna icona nell’area di notifica", L"托盘中没有图标"},
-    {L"%s ícone", L"%s icon", L"%s icono", L"%s icône", L"%s Symbol", L"%s icona", L"%s 个图标"},
-    {L"%s ícones", L"%s icons", L"%s iconos", L"%s icônes", L"%s Symbole", L"%s icone", L"%s 个图标"},
-    {L"Nenhum aparelho conectado", L"No devices connected", L"Ningún dispositivo conectado", L"Aucun appareil connecté", L"Keine Geräte verbunden", L"Nessun dispositivo connesso", L"没有已连接的设备"},
-    {L"Bluetooth desligado", L"Bluetooth is off", L"Bluetooth desactivado", L"Bluetooth désactivé", L"Bluetooth ist aus", L"Bluetooth disattivato", L"蓝牙已关闭"},
-    {L"Saída de áudio", L"Audio Output", L"Salida de audio", L"Sortie audio", L"Audioausgabe", L"Uscita audio", L"音频输出"},
-    {L"Itens da barra de menus", L"Menu Bar Items", L"Elementos de la barra de menús", L"Éléments de la barre des menus", L"Menüleistenobjekte", L"Elementi della barra dei menu", L"菜单栏项目"},
-    {L"O que aparece na barra, do lado direito e no menu do app", L"What shows on the bar, on the right side and in the app menu", L"Lo que aparece en la barra, a la derecha y en el menú de la app", L"Ce qui s’affiche dans la barre, à droite et dans le menu de l’app", L"Was in der Leiste, rechts und im App-Menü erscheint", L"Cosa compare nella barra, a destra e nel menu dell’app", L"显示在菜单栏右侧和应用菜单中的内容"},
-    {L"Relógio", L"Clock", L"Reloj", L"Horloge", L"Uhr", L"Orologio", L"时钟"},
-    {L"Fica sempre na barra; o botão escolhe o formato da data e da hora", L"Always on the bar; the button picks the date and time format", L"Siempre en la barra; el botón elige el formato de fecha y hora", L"Toujours dans la barre ; le bouton choisit le format de la date et de l’heure", L"Immer in der Leiste; die Taste wählt das Datums- und Uhrzeitformat", L"Sempre nella barra; il pulsante sceglie il formato di data e ora", L"始终显示在菜单栏中; 按钮可选择日期和时间格式"},
-    {L"Menus do app", L"App Menus", L"Menús de la app", L"Menus de l’app", L"App-Menüs", L"Menu dell’app", L"应用菜单"},
-    {L"Arquivo, Editar, Exibir… do app em primeiro plano", L"File, Edit, View… of the app in front", L"Archivo, Editar, Ver… de la app en primer plano", L"Fichier, Édition, Affichage… de l’app au premier plan", L"Ablage, Bearbeiten, Darstellung… der App im Vordergrund", L"File, Modifica, Vista… dell’app in primo piano", L"前台应用的文件、编辑、视图…"},
-    {L"Wi-Fi e rede", L"Wi-Fi & Network", L"Wi-Fi y red", L"Wi-Fi et réseau", L"WLAN und Netzwerk", L"Wi-Fi e rete", L"WLAN 和网络"},
-    {L"Bateria", L"Battery", L"Batería", L"Batterie", L"Akku", L"Batteria", L"电池"},
-    {L"Entrada de texto", L"Text Input", L"Entrada de texto", L"Saisie de texte", L"Texteingabe", L"Inserimento testo", L"文本输入"},
-    {L"Aparece quando há mais de um layout de teclado", L"Shown when there is more than one keyboard layout", L"Aparece cuando hay más de una distribución de teclado", L"S’affiche quand il y a plus d’une disposition de clavier", L"Erscheint bei mehr als einem Tastaturlayout", L"Compare quando c’è più di un layout di tastiera", L"有多个键盘布局时显示"},
-    {L"Bandeja do sistema", L"System Tray", L"Bandeja del sistema", L"Zone de notification", L"Infobereich", L"Area di notifica", L"系统托盘"},
-    {L"Central de Controle", L"Control Center", L"Centro de control", L"Centre de contrôle", L"Kontrollzentrum", L"Centro di Controllo", L"控制中心"},
-    {L"Previsão do tempo", L"Weather", L"El tiempo", L"Météo", L"Wetter", L"Meteo", L"天气"},
-    {L"Tocando agora", L"Now Playing", L"Reproduciendo", L"À l’écoute", L"Aktuelle Wiedergabe", L"In riproduzione", L"正在播放"},
-    {L"Foco (quando ativo)", L"Focus (when on)", L"Concentración (cuando está activo)", L"Concentration (si activée)", L"Fokus (wenn aktiv)", L"Full immersion (quando attivo)", L"专注 (开启时)"},
-    {L"Busca", L"Search", L"Búsqueda", L"Recherche", L"Suche", L"Ricerca", L"搜索"},
-    {L"Cor do texto e dos ícones", L"Text and icon color", L"Color del texto y los iconos", L"Couleur du texte et des icônes", L"Text- und Symbolfarbe", L"Colore di testo e icone", L"文字和图标颜色"},
-    {L"Automático segue o tema do Windows (no Vidro líquido personalizado, a cor do vidro; em Claro, Escuro e OLED, o fundo)", L"Automatic follows the Windows theme (with custom liquid glass, the glass color; with Light, Dark and OLED, the background)", L"Automático sigue el tema de Windows (en Vidrio líquido personalizado, el color del vidrio; en Claro, Oscuro y OLED, el fondo)", L"Automatique suit le thème de Windows (avec le verre liquide personnalisé, la couleur du verre ; avec Clair, Sombre et OLED, le fond)", L"Automatisch folgt dem Windows-Design (bei eigenem Flüssigglas der Glasfarbe; bei Hell, Dunkel und OLED dem Hintergrund)", L"Automatico segue il tema di Windows (con il vetro liquido personalizzato, il colore del vetro; con Chiaro, Scuro e OLED, lo sfondo)", L"自动跟随 Windows 主题（自定义液态玻璃时跟随玻璃颜色；浅色、深色和 OLED 时跟随背景）"},
-    {L"Branco", L"White", L"Blanco", L"Blanc", L"Weiß", L"Bianco", L"白色"},
-    {L"Preto", L"Black", L"Negro", L"Noir", L"Schwarz", L"Nero", L"黑色"},
-    {L"Abrir %s", L"Open %s", L"Abrir %s", L"Ouvrir %s", L"%s öffnen", L"Apri %s", L"打开 %s"},
-    {L"Mostrar a barra em", L"Show the bar on", L"Mostrar la barra en", L"Afficher la barre sur", L"Leiste anzeigen auf", L"Mostra la barra su", L"菜单栏显示在"},
-    {L"Todos os monitores, o principal ou um deles; se o escolhido for desconectado, a barra vai para o principal", L"All displays, the main one or one of them; if the chosen one is disconnected, the bar moves to the main display", L"Todos los monitores, el principal o uno de ellos; si el elegido se desconecta, la barra pasa al principal", L"Tous les écrans, le principal ou l'un d'eux ; si celui choisi est déconnecté, la barre passe sur le principal", L"Alle Bildschirme, der Hauptbildschirm oder einer davon; wird der gewählte getrennt, wechselt die Leiste zum Hauptbildschirm", L"Tutti i monitor, il principale o uno di essi; se quello scelto viene scollegato, la barra passa al principale", L"所有显示器、主显示器或其中一个；所选显示器断开时，菜单栏移到主显示器"},
-    {L"Todos os monitores", L"All displays", L"Todos los monitores", L"Tous les écrans", L"Alle Bildschirme", L"Tutti i monitor", L"所有显示器"},
-    {L"Monitor principal", L"Main display", L"Monitor principal", L"Écran principal", L"Hauptbildschirm", L"Monitor principale", L"主显示器"},
-    {L"Monitor", L"Display", L"Monitor", L"Écran", L"Bildschirm", L"Monitor", L"显示器"},
-    {L"Ocultar com janela maximizada", L"Hide when a window is maximized", L"Ocultar con una ventana maximizada", L"Masquer quand une fenêtre est agrandie", L"Bei maximiertem Fenster ausblenden", L"Nascondi con una finestra ingrandita", L"窗口最大化时隐藏"},
-    {L"Some também com uma janela comum maximizada (com barra de título), que sobe até o topo; volta ao restaurar, minimizar ou ir para a área de trabalho. Ligada, desativa \"Ocultar com a alça\"", L"Also hides for a normal maximized window (with a title bar), which moves up to the top; comes back when it is restored, minimized or you go to the desktop. On, it turns off \"Hide with the handle\"", L"También se oculta con una ventana normal maximizada (con barra de título), que sube hasta arriba; vuelve al restaurarla, minimizarla o ir al escritorio. Activada, desactiva \"Ocultar con el asa\"", L"Se masque aussi pour une fenêtre normale agrandie (avec barre de titre), qui monte jusqu’en haut ; revient quand elle est restaurée, réduite ou sur le bureau. Activée, désactive « Masquer avec la poignée »", L"Blendet sich auch bei einem normalen maximierten Fenster (mit Titelleiste) aus, das bis oben reicht; kommt zurück beim Wiederherstellen, Minimieren oder auf dem Desktop. An, schaltet „Mit dem Griff ausblenden“ aus", L"Si nasconde anche con una finestra normale ingrandita (con barra del titolo), che sale fino in alto; torna quando viene ripristinata, ridotta o sul desktop. Attiva, disattiva \"Nascondi con la maniglia\"", L"普通窗口（有标题栏）最大化时也隐藏，窗口会升到顶部；还原、最小化或回到桌面时恢复。开启后会关闭“用手柄隐藏”"},
-    {L"Cor da janela", L"Window color", L"Color de la ventana", L"Couleur de la fenêtre", L"Fensterfarbe", L"Colore della finestra", L"窗口颜色"},
-    {L"Animações do tempo", L"Weather animations", L"Animaciones del tiempo", L"Animations météo", L"Wetteranimationen", L"Animazioni meteo", L"天气动画"},
-    {L"Chuva, neve, nuvens, raios e ícones animados no widget", L"Rain, snow, clouds, lightning and animated icons in the widget", L"Lluvia, nieve, nubes, rayos e iconos animados en el widget", L"Pluie, neige, nuages, éclairs et icônes animées dans le widget", L"Regen, Schnee, Wolken, Blitze und animierte Symbole im Widget", L"Pioggia, neve, nuvole, fulmini e icone animate nel widget", L"小组件中的雨、雪、云、闪电和动画图标"},
-    {L"Discos", L"Disks", L"Discos", L"Disques", L"Laufwerke", L"Dischi", L"磁盘"},
-    {L"Clique para ver os discos e quanto cada um está cheio", L"Click to see the disks and how full each one is", L"Haz clic para ver los discos y cuánto está lleno cada uno", L"Cliquez pour voir les disques et leur remplissage", L"Klicken, um die Laufwerke und ihre Belegung zu sehen", L"Fai clic per vedere i dischi e quanto è pieno ciascuno", L"点击查看磁盘及其使用量"},
-    {L"Discos: o do sistema está %s% cheio", L"Disks: the system disk is %s% full", L"Discos: el del sistema está al %s%", L"Disques : le disque système est plein à %s %", L"Laufwerke: Systemlaufwerk zu %s% voll", L"Dischi: quello di sistema è pieno al %s%", L"磁盘：系统磁盘已用 %s%"},
-    {L"%s livres de %s", L"%s free of %s", L"%s libres de %s", L"%s libres sur %s", L"%s frei von %s", L"%s liberi su %s", L"%s 可用，共 %s"},
-    {L"Disco local", L"Local Disk", L"Disco local", L"Disque local", L"Lokaler Datenträger", L"Disco locale", L"本地磁盘"},
-    {L"Unidade removível", L"Removable Drive", L"Unidad extraíble", L"Lecteur amovible", L"Wechseldatenträger", L"Unità rimovibile", L"可移动磁盘"},
-    {L"Nenhum disco encontrado", L"No disks found", L"No se encontraron discos", L"Aucun disque trouvé", L"Keine Laufwerke gefunden", L"Nessun disco trovato", L"未找到磁盘"},
-    {L"Abrir Este Computador", L"Open This PC", L"Abrir Este equipo", L"Ouvrir Ce PC", L"Dieser PC öffnen", L"Apri Questo PC", L"打开此电脑"},
-    {L"Armazenamento...", L"Storage...", L"Almacenamiento...", L"Stockage...", L"Speicher...", L"Archiviazione...", L"存储..."},
-    {L"A busca abre", L"Search opens", L"La búsqueda abre", L"La recherche ouvre", L"Die Suche öffnet", L"La ricerca apre", L"搜索打开"},
-    {L"Siri Plus: a janela padrão dele, no estilo Spotlight", L"Siri Plus: its default window, Spotlight style", L"Siri Plus: su ventana predeterminada, estilo Spotlight", L"Siri Plus : sa fenêtre par défaut, style Spotlight", L"Siri Plus: sein Standardfenster im Spotlight-Stil", L"Siri Plus: la sua finestra predefinita, stile Spotlight", L"Siri Plus: 其默认窗口 (Spotlight 风格)"},
-    {L"Privacidade (microfone e câmera)", L"Privacy (microphone and camera)", L"Privacidad (micrófono y cámara)", L"Confidentialité (micro et caméra)", L"Datenschutz (Mikrofon und Kamera)", L"Privacy (microfono e fotocamera)", L"隐私 (麦克风和摄像头)"},
-    {L"Barra", L"Bar", L"Barra", L"Barre", L"Leiste", L"Barra", L"菜单栏"},
-    {L"Idioma", L"Language", L"Idioma", L"Langue", L"Sprache", L"Lingua", L"语言"},
-    {L"Automático segue o idioma do Windows", L"Automatic follows the language of Windows", L"Automático sigue el idioma de Windows", L"Automatique suit la langue de Windows", L"Automatisch folgt der Sprache von Windows", L"Automatico segue la lingua di Windows", L"自动: 跟随 Windows 语言"},
-    {L"Automático (Windows)", L"Automatic (Windows)", L"Automático (Windows)", L"Automatique (Windows)", L"Automatisch (Windows)", L"Automatico (Windows)", L"自动 (Windows)"},
-    {L"Seleção na barra", L"Selection on the bar", L"Selección en la barra", L"Sélection dans la barre", L"Auswahl in der Leiste", L"Selezione nella barra", L"菜单栏选中颜色"},
-    {L"Tamanho", L"Size", L"Tamaño", L"Taille", L"Größe", L"Dimensioni", L"大小"},
-    {L"Altura da barra", L"Bar height", L"Altura de la barra", L"Hauteur de la barre", L"Leistenhöhe", L"Altezza della barra", L"菜单栏高度"},
-    {L"Comportamento", L"Behavior", L"Comportamiento", L"Comportement", L"Verhalten", L"Comportamento", L"行为"},
-    {L"Mostrar a porcentagem da bateria", L"Show battery percentage", L"Mostrar el porcentaje de batería", L"Afficher le pourcentage de batterie", L"Akkuladung in Prozent anzeigen", L"Mostra percentuale batteria", L"显示电池百分比"},
-    {L"Ocultar em tela cheia", L"Hide in full screen", L"Ocultar en pantalla completa", L"Masquer en plein écran", L"Im Vollbild ausblenden", L"Nascondi a schermo intero", L"全屏时隐藏"},
-    {L"Some quando um app ocupa a tela inteira sem barra de título (jogos, vídeos, F11 no navegador)", L"Hides when an app fills the whole screen with no title bar (games, videos, F11 in the browser)", L"Se oculta cuando una app ocupa toda la pantalla sin barra de título (juegos, vídeos, F11 en el navegador)", L"Se masque quand une app occupe tout l’écran sans barre de titre (jeux, vidéos, F11 dans le navigateur)", L"Blendet sich aus, wenn eine App den ganzen Bildschirm ohne Titelleiste füllt (Spiele, Videos, F11 im Browser)", L"Si nasconde quando un’app occupa tutto lo schermo senza barra del titolo (giochi, video, F11 nel browser)", L"应用无标题栏占满全屏时隐藏（游戏、视频、浏览器中按 F11）"},
-    {L"Recolher numa seta os ícones que não cabem", L"Collapse icons that don’t fit into an arrow", L"Agrupar en una flecha los iconos que no caben", L"Regrouper dans une flèche les icônes qui ne tiennent pas", L"Nicht passende Symbole hinter einem Pfeil zusammenfassen", L"Raccogli in una freccia le icone che non entrano", L"将放不下的图标收进箭头"},
-    {L"Como as setas ao lado do notch no macOS 27", L"Like the arrows next to the notch in macOS 27", L"Como las flechas junto al notch en macOS 27", L"Comme les flèches à côté de l’encoche dans macOS 27", L"Wie die Pfeile neben der Notch in macOS 27", L"Come le frecce accanto al notch in macOS 27", L"就像 macOS 27 中刘海旁的箭头"},
-    {L"Menus e painéis", L"Menus & Panels", L"Menús y paneles", L"Menus et panneaux", L"Menüs und Bereiche", L"Menu e pannelli", L"菜单和面板"},
-    {L"Tema dos painéis, Tocando agora, pílulas de volume e brilho", L"Panel theme, Now Playing, volume and brightness pills", L"Tema de los paneles, Reproduciendo, píldoras de volumen y brillo", L"Thème des panneaux, À l’écoute, pastilles de volume et de luminosité", L"Design der Bereiche, Aktuelle Wiedergabe, Pillen für Lautstärke und Helligkeit", L"Tema dei pannelli, In riproduzione, pillole di volume e luminosità", L"面板主题、正在播放、音量和亮度胶囊"},
-    {L"Vale também para a seleção e os interruptores dos menus e das pílulas", L"Also used for the selection and the switches in menus and pills", L"También se usa para la selección y los interruptores de los menús y las píldoras", L"Sert aussi à la sélection et aux interrupteurs des menus et des pastilles", L"Gilt auch für die Auswahl und die Schalter in Menüs und Pillen", L"Vale anche per la selezione e gli interruttori di menu e pillole", L"也用于菜单和胶囊中的选中项和开关"},
-    {L"Atualizações pendentes no menu do logo", L"Pending updates in the logo menu", L"Actualizaciones pendientes en el menú del logo", L"Mises à jour en attente dans le menu du logo", L"Ausstehende Updates im Logo-Menü", L"Aggiornamenti in sospeso nel menu del logo", L"在徽标菜单中显示待安装更新"},
-    {L"Ctrl+F2 navega a barra pelo teclado", L"Ctrl+F2 navigates the bar with the keyboard", L"Ctrl+F2 recorre la barra con el teclado", L"Ctrl+F2 parcourt la barre au clavier", L"Strg+F2 steuert die Leiste per Tastatur", L"Ctrl+F2 naviga nella barra con la tastiera", L"Ctrl+F2 使用键盘浏览菜单栏"},
-    {L"Painel", L"Panel", L"Panel", L"Panneau", L"Bereich", L"Pannello", L"面板"},
-    {L"Volume, brilho e Central", L"Volume, brightness and Control Center", L"Volumen, brillo y Centro de control", L"Volume, luminosité et Centre de contrôle", L"Lautstärke, Helligkeit und Kontrollzentrum", L"Volume, luminosità e Centro di Controllo", L"音量、亮度和控制中心"},
-    {L"Indicador de volume e brilho", L"Volume and brightness indicator", L"Indicador de volumen y brillo", L"Indicateur de volume et de luminosité", L"Lautstärke- und Helligkeitsanzeige", L"Indicatore di volume e luminosità", L"音量和亮度指示器"},
-    {L"Logo abaixo do ícone na barra", L"Right below the icon on the bar", L"Justo debajo del icono en la barra", L"Juste sous l’icône dans la barre", L"Direkt unter dem Symbol in der Leiste", L"Subito sotto l’icona nella barra", L"显示在菜单栏图标正下方"},
-    {L"Escurecer a tela com a Central de Controle", L"Dim the screen with the Control Center", L"Oscurecer la pantalla con el Centro de control", L"Assombrir l’écran avec le Centre de contrôle", L"Bildschirm mit dem Kontrollzentrum abdunkeln", L"Scurisci lo schermo con il Centro di Controllo", L"打开控制中心时调暗屏幕"},
-    {L"Transparente ↔ fosco", L"Clear ↔ frosted", L"Transparente ↔ esmerilado", L"Transparent ↔ dépoli", L"Klar ↔ matt", L"Trasparente ↔ satinato", L"透明 ↔ 磨砂"},
-    {L"À esquerda o vidro limpo; à direita, mais fosco", L"Left is clear glass; right is more frosted", L"A la izquierda el vidrio limpio; a la derecha, más esmerilado", L"À gauche le verre clair ; à droite, plus dépoli", L"Links klares Glas; rechts matter", L"A sinistra il vetro limpido; a destra, più satinato", L"左边是透明玻璃；右边更磨砂"},
-    {L"Vidro líquido (experimental)", L"Liquid glass (experimental)", L"Vidrio líquido (experimental)", L"Verre liquide (expérimental)", L"Flüssiges Glas (experimentell)", L"Vetro liquido (sperimentale)", L"液态玻璃 (实验性)"},
-    {L"Refração nas bordas, como o Liquid Glass", L"Refraction at the edges, like Liquid Glass", L"Refracción en los bordes, como Liquid Glass", L"Réfraction sur les bords, comme Liquid Glass", L"Lichtbrechung an den Rändern wie bei Liquid Glass", L"Rifrazione sui bordi, come Liquid Glass", L"边缘折射, 类似 Liquid Glass"},
-    {L"Refração nas bordas", L"Edge refraction", L"Refracción en los bordes", L"Réfraction sur les bords", L"Lichtbrechung an den Rändern", L"Rifrazione sui bordi", L"边缘折射"},
-    {L"Desfoque do fundo", L"Background blur", L"Desenfoque del fondo", L"Flou de l’arrière-plan", L"Hintergrundunschärfe", L"Sfocatura dello sfondo", L"背景模糊"},
-    {L"Acompanhar o fundo ao vivo", L"Follow the background live", L"Seguir el fondo en vivo", L"Suivre l’arrière-plan en direct", L"Hintergrund live verfolgen", L"Segui lo sfondo in tempo reale", L"实时跟随背景"},
-    {L"Vidro líquido personalizado", L"Custom liquid glass", L"Vidrio líquido personalizado", L"Verre liquide personnalisé", L"Eigenes Flüssigglas", L"Vetro liquido personalizzato", L"自定义液态玻璃"},
-    {L"Estilo do vidro", L"Glass style", L"Estilo del vidrio", L"Style du verre", L"Glasstil", L"Stile del vetro", L"玻璃样式"},
-    {L"Vidro líquido personalizado: a sua cor no topo, sumindo em vidro limpo embaixo", L"Custom liquid glass: your color at the top, fading to clear glass at the bottom", L"Vidrio líquido personalizado: tu color arriba, que se desvanece en vidrio transparente abajo", L"Verre liquide personnalisé : votre couleur en haut, qui s’efface en verre clair en bas", L"Eigenes Flüssigglas: deine Farbe oben, die unten in klares Glas übergeht", L"Vetro liquido personalizzato: il tuo colore in alto, che sfuma in vetro trasparente in basso", L"自定义液态玻璃：顶部是你的颜色，向下渐变为透明玻璃"},
-    {L"Cor do vidro", L"Glass color", L"Color del vidrio", L"Couleur du verre", L"Glasfarbe", L"Colore del vetro", L"玻璃颜色"},
-    {L"Vidro líquido personalizado: o primeiro círculo abre a paleta do Windows, para qualquer cor", L"Custom liquid glass: the first circle opens the Windows palette, for any color", L"Vidrio líquido personalizado: el primer círculo abre la paleta de Windows, para cualquier color", L"Verre liquide personnalisé : le premier cercle ouvre la palette de Windows, pour n’importe quelle couleur", L"Eigenes Flüssigglas: Der erste Kreis öffnet die Windows-Palette für jede Farbe", L"Vetro liquido personalizzato: il primo cerchio apre la tavolozza di Windows, per qualsiasi colore", L"自定义液态玻璃：第一个圆圈打开 Windows 调色板，可选任意颜色"},
-    {L"Força da cor no topo", L"Color strength at the top", L"Intensidad del color arriba", L"Intensité de la couleur en haut", L"Farbstärke oben", L"Intensità del colore in alto", L"顶部颜色强度"},
-    {L"100 = sólida no topo; menos deixa o fundo aparecer também na parte colorida", L"100 = solid at the top; lower lets the background show through the colored part too", L"100 = sólido arriba; menos deja ver el fondo también en la parte de color", L"100 = opaque en haut ; moins laisse aussi voir l’arrière-plan dans la partie colorée", L"100 = oben deckend; weniger lässt den Hintergrund auch im farbigen Teil durchscheinen", L"100 = pieno in alto; meno lascia vedere lo sfondo anche nella parte colorata", L"100 = 顶部不透明；数值越低，彩色部分也越能透出背景"},
-    {L"Até onde a cor desce", L"How far down the color goes", L"Hasta dónde baja el color", L"Jusqu’où descend la couleur", L"Wie weit die Farbe nach unten reicht", L"Fin dove scende il colore", L"颜色向下延伸的范围"},
-    {L"Valores baixos mantêm a cor perto do topo; altos a trazem para baixo", L"Low values keep the color near the top; high values bring it down", L"Valores bajos mantienen el color cerca de arriba; altos lo bajan", L"Des valeurs basses gardent la couleur près du haut ; élevées la font descendre", L"Niedrige Werte halten die Farbe oben; hohe bringen sie nach unten", L"Valori bassi tengono il colore vicino all’alto; alti lo portano in basso", L"数值低时颜色靠近顶部；数值高时向下延伸"},
-    {L"Vídeos e papéis de parede animados continuam aparecendo atrás do vidro", L"Videos and animated wallpapers keep showing behind the glass", L"Los vídeos y fondos animados se siguen viendo detrás del vidrio", L"Les vidéos et fonds d’écran animés restent visibles derrière le verre", L"Videos und animierte Hintergründe bleiben hinter dem Glas sichtbar", L"Video e sfondi animati restano visibili dietro il vetro", L"视频和动态壁纸仍会显示在玻璃后面"},
-    {L"Pílulas de aviso", L"Notice Pills", L"Píldoras de aviso", L"Pastilles d’alerte", L"Hinweis-Pillen", L"Pillole di avviso", L"提醒胶囊"},
-    {L"Avisos que descem da barra e o botão de Notificações", L"Notices that drop from the bar and the Notifications button", L"Avisos que bajan de la barra y el botón de Notificaciones", L"Alertes qui descendent de la barre et bouton Notifications", L"Hinweise, die aus der Leiste fallen, und die Mitteilungstaste", L"Avvisi che scendono dalla barra e il pulsante Notifiche", L"从菜单栏下拉的提醒和通知按钮"},
-    {L"Só as pílulas: as notificações dos apps continuam chegando ao botão do sino", L"Only the pills: app notifications still reach the bell button", L"Solo las píldoras: las notificaciones de las apps siguen llegando al botón de la campana", L"Seulement les pastilles : les notifications des apps arrivent toujours au bouton cloche", L"Nur die Pillen: App-Mitteilungen kommen weiter an der Glocke an", L"Solo le pillole: le notifiche delle app arrivano comunque al pulsante della campanella", L"仅胶囊：应用通知仍会进入铃铛按钮"},
-    {L"Mostrar avisos em pílula", L"Show notice pills", L"Mostrar avisos en píldora", L"Afficher les pastilles d’alerte", L"Hinweis-Pillen anzeigen", L"Mostra avvisi a pillola", L"显示提醒胶囊"},
-    {L"Segunda cor (degradê)", L"Second color (gradient)", L"Segundo color (degradado)", L"Deuxième couleur (dégradé)", L"Zweite Farbe (Verlauf)", L"Secondo colore (sfumatura)", L"第二种颜色（渐变）"},
-    {L"O primeiro círculo: uma cor só; outra cor faz a seleção ir da cor de cima até ela", L"The first circle: one color; another color makes the selection go from the color above to it", L"El primer círculo: un solo color; otro color hace que la selección vaya del color de arriba a él", L"Le premier cercle : une seule couleur ; une autre couleur fait aller la sélection de la couleur du dessus jusqu’à elle", L"Der erste Kreis: eine Farbe; eine andere Farbe lässt die Auswahl von der Farbe darüber zu ihr verlaufen", L"Il primo cerchio: un solo colore; un altro colore fa andare la selezione dal colore sopra fino a esso", L"第一个圆：单色；选择其他颜色时，选中效果从上方颜色渐变到该颜色"},
-    {L"Cópia dos ajustes", L"Settings backup", L"Copia de los ajustes", L"Copie des réglages", L"Sicherung der Einstellungen", L"Copia delle impostazioni", L"设置备份"},
-    {L"Exportar os ajustes", L"Export settings", L"Exportar los ajustes", L"Exporter les réglages", L"Einstellungen exportieren", L"Esporta le impostazioni", L"导出设置"},
-    {L"Importar os ajustes", L"Import settings", L"Importar los ajustes", L"Importer les réglages", L"Einstellungen importieren", L"Importa le impostazioni", L"导入设置"},
-    {L"Salva todos os ajustes desta janela num arquivo, para guardar ou levar a outro PC", L"Saves all the settings of this window to a file, to keep or take to another PC", L"Guarda todos los ajustes de esta ventana en un archivo, para conservarlos o llevarlos a otro PC", L"Enregistre tous les réglages de cette fenêtre dans un fichier, à garder ou à emporter sur un autre PC", L"Speichert alle Einstellungen dieses Fensters in einer Datei, zum Aufbewahren oder für einen anderen PC", L"Salva tutte le impostazioni di questa finestra in un file, da conservare o portare su un altro PC", L"将此窗口的所有设置保存到文件，便于保留或带到另一台电脑"},
-    {L"Troca os ajustes atuais pelos do arquivo", L"Replaces the current settings with the ones in the file", L"Cambia los ajustes actuales por los del archivo", L"Remplace les réglages actuels par ceux du fichier", L"Ersetzt die aktuellen Einstellungen durch die aus der Datei", L"Sostituisce le impostazioni attuali con quelle del file", L"用文件中的设置替换当前设置"},
-    {L"Exportar…", L"Export…", L"Exportar…", L"Exporter…", L"Exportieren…", L"Esporta…", L"导出…"},
-    {L"Ajustes da Finder Bar (.txt)", L"Finder Bar settings (.txt)", L"Ajustes de Finder Bar (.txt)", L"Réglages de Finder Bar (.txt)", L"Finder-Bar-Einstellungen (.txt)", L"Impostazioni di Finder Bar (.txt)", L"Finder Bar 设置 (.txt)"},
-    {L"Ajustes exportados", L"Settings exported", L"Ajustes exportados", L"Réglages exportés", L"Einstellungen exportiert", L"Impostazioni esportate", L"设置已导出"},
-    {L"%s ajustes salvos", L"%s settings saved", L"%s ajustes guardados", L"%s réglages enregistrés", L"%s Einstellungen gespeichert", L"%s impostazioni salvate", L"已保存 %s 项设置"},
-    {L"Não foi possível exportar", L"Couldn’t export", L"No se pudo exportar", L"Impossible d’exporter", L"Export fehlgeschlagen", L"Impossibile esportare", L"无法导出"},
-    {L"Não foi possível importar", L"Couldn’t import", L"No se pudo importar", L"Impossible d’importer", L"Import fehlgeschlagen", L"Impossibile importare", L"无法导入"},
-    {L"O arquivo não é uma cópia dos ajustes", L"The file isn’t a settings backup", L"El archivo no es una copia de los ajustes", L"Le fichier n’est pas une copie des réglages", L"Die Datei ist keine Sicherung der Einstellungen", L"Il file non è una copia delle impostazioni", L"该文件不是设置备份"},
-    {L"Ajustes importados", L"Settings imported", L"Ajustes importados", L"Réglages importés", L"Einstellungen importiert", L"Impostazioni importate", L"设置已导入"},
-    {L"%s ajustes aplicados", L"%s settings applied", L"%s ajustes aplicados", L"%s réglages appliqués", L"%s Einstellungen übernommen", L"%s impostazioni applicate", L"已应用 %s 项设置"},
-    {L"Os apps abertos serão fechados.", L"Open apps will be closed.", L"Las apps abiertas se cerrarán.", L"Les apps ouvertes seront fermées.", L"Geöffnete Apps werden geschlossen.", L"Le app aperte verranno chiuse.", L"打开的应用将被关闭。"},
-    {L"Encerrar a sessão agora?", L"Sign out now?", L"¿Cerrar sesión ahora?", L"Se déconnecter maintenant ?", L"Jetzt abmelden?", L"Disconnettersi ora?", L"现在注销吗？"},
-    {L"Encerrar sessão", L"Sign out", L"Cerrar sesión", L"Se déconnecter", L"Abmelden", L"Disconnetti", L"注销"},
-    {L"Reiniciar", L"Restart", L"Reiniciar", L"Redémarrer", L"Neu starten", L"Riavvia", L"重启"},
-    {L"Desligar", L"Shut Down", L"Apagar", L"Éteindre", L"Herunterfahren", L"Arresta", L"关机"},
-    {L"Testar notificações", L"Test notifications", L"Probar notificaciones", L"Tester les notifications", L"Benachrichtigungen testen", L"Prova le notifiche", L"测试通知"},
-    {L"Cada toque manda uma notificação de teste, de um app diferente, que fica no botão; Limpar, no painel, tira todas", L"Each click sends a test notification from a different app, kept in the button; Clear, in the panel, removes them all", L"Cada clic envía una notificación de prueba de una app distinta, que queda en el botón; Borrar, en el panel, las quita todas", L"Chaque clic envoie une notification de test d’une app différente, gardée dans le bouton ; Effacer, dans le panneau, les retire toutes", L"Jeder Klick sendet eine Testbenachrichtigung einer anderen App, die im Knopf bleibt; Löschen im Bereich entfernt alle", L"Ogni clic invia una notifica di prova da un’app diversa, che resta nel pulsante; Cancella, nel pannello, le rimuove tutte", L"每次点击发送一条来自不同应用的测试通知，保留在按钮中；面板中的“清除”会全部移除"},
-    {L"%s (teste %s)", L"%s (test %s)", L"%s (prueba %s)", L"%s (test %s)", L"%s (Test %s)", L"%s (prova %s)", L"%s（测试 %s）"},
-    {L"E-mail", L"Email", L"Correo", L"E-mail", L"E-Mail", L"E-mail", L"电子邮件"},
-    {L"Agenda", L"Calendar", L"Calendario", L"Calendrier", L"Kalender", L"Calendario", L"日历"},
-    {L"Mensagens", L"Messages", L"Mensajes", L"Messages", L"Nachrichten", L"Messaggi", L"信息"},
-    {L"Equipe", L"Team", L"Equipo", L"Équipe", L"Team", L"Team", L"团队"},
-    {L"Chegou! Te espero na entrada.", L"I’m here! Waiting at the entrance.", L"¡Llegué! Te espero en la entrada.", L"Je suis là ! Je t’attends à l’entrée.", L"Bin da! Ich warte am Eingang.", L"Sono arrivata! Ti aspetto all’ingresso.", L"我到了！在门口等你。"},
-    {L"Resumo da semana: 3 tarefas concluídas.", L"Weekly summary: 3 tasks done.", L"Resumen de la semana: 3 tareas hechas.", L"Résumé de la semaine : 3 tâches terminées.", L"Wochenübersicht: 3 Aufgaben erledigt.", L"Riepilogo della settimana: 3 attività completate.", L"本周总结：完成 3 项任务。"},
-    {L"Reunião às 15:00", L"Meeting at 3:00 PM", L"Reunión a las 15:00", L"Réunion à 15 h", L"Besprechung um 15:00", L"Riunione alle 15:00", L"15:00 会议"},
-    {L"Sala 2, com a equipe de design.", L"Room 2, with the design team.", L"Sala 2, con el equipo de diseño.", L"Salle 2, avec l’équipe design.", L"Raum 2, mit dem Designteam.", L"Sala 2, con il team di design.", L"2 号会议室，与设计团队。"},
-    {L"Fotos", L"Photos", L"Fotos", L"Photos", L"Fotos", L"Foto", L"照片"},
-    {L"Novas memórias", L"New memories", L"Nuevos recuerdos", L"Nouveaux souvenirs", L"Neue Erinnerungen", L"Nuovi ricordi", L"新回忆"},
-    {L"Veja as fotos de uma viagem.", L"See the photos from a trip.", L"Mira las fotos de un viaje.", L"Revoyez les photos d’un voyage.", L"Sieh dir die Fotos einer Reise an.", L"Guarda le foto di un viaggio.", L"查看一次旅行的照片。"},
-    {L"Música", L"Music", L"Música", L"Musique", L"Musik", L"Musica", L"音乐"},
-    {L"Uma playlist nova foi criada para você.", L"A new playlist was made for you.", L"Se creó una nueva lista para ti.", L"Une nouvelle playlist a été créée pour vous.", L"Eine neue Playlist wurde für dich erstellt.", L"È stata creata una nuova playlist per te.", L"为你创建了一个新歌单。"},
-    {L"Testar a pílula agora", L"Test the pill now", L"Probar la píldora ahora", L"Tester la pastille maintenant", L"Pille jetzt testen", L"Prova la pillola ora", L"立即测试胶囊"},
-    {L"Aparência", L"Appearance", L"Apariencia", L"Apparence", L"Erscheinungsbild", L"Aspetto", L"外观"},
-    {L"Estilo", L"Style", L"Estilo", L"Style", L"Stil", L"Stile", L"样式"},
-    {L"Tempo na tela", L"Time on screen", L"Tiempo en pantalla", L"Durée d’affichage", L"Anzeigedauer", L"Tempo sullo schermo", L"显示时长"},
-    {L"Posição", L"Position", L"Posición", L"Position", L"Position", L"Posizione", L"位置"},
-    {L"Como aparece", L"How it appears", L"Cómo aparece", L"Apparition", L"Einblenden", L"Come appare", L"出现方式"},
-    {L"Como some", L"How it disappears", L"Cómo desaparece", L"Disparition", L"Ausblenden", L"Come scompare", L"消失方式"},
-    {L"Botão de Notificações", L"Notifications Button", L"Botón de Notificaciones", L"Bouton Notifications", L"Mitteilungstaste", L"Pulsante Notifiche", L"通知按钮"},
-    {L"No botão, mostrar também os avisos da pílula", L"Also show the pill notices in the button", L"Mostrar también los avisos de la píldora en el botón", L"Afficher aussi les alertes des pastilles dans le bouton", L"Pillen-Hinweise auch in der Taste zeigen", L"Mostra anche gli avvisi della pillola nel pulsante", L"在按钮中也显示胶囊提醒"},
-    {L"Limpar as notificações", L"Clear notifications", L"Borrar las notificaciones", L"Effacer les notifications", L"Mitteilungen löschen", L"Cancella le notifiche", L"清除通知"},
-    {L"Avisar quando", L"Notify when", L"Avisar cuando", L"Alerter quand", L"Hinweis bei", L"Avvisa quando", L"在以下情况提醒"},
-    {L"Receber as notificações dos apps", L"Receive app notifications", L"Recibir las notificaciones de las apps", L"Recevoir les notifications des apps", L"App-Mitteilungen empfangen", L"Ricevi le notifiche delle app", L"接收应用通知"},
-    {L"WhatsApp, Discord, e-mail… (experimental). Vão para o botão do sino e, com as pílulas ligadas, também para a pílula; clicar abre o app", L"WhatsApp, Discord, email… (experimental). They go to the bell button and, with pills on, to the pill too; clicking opens the app", L"WhatsApp, Discord, correo… (experimental). Van al botón de la campana y, con las píldoras activadas, también a la píldora; al hacer clic se abre la app", L"WhatsApp, Discord, e-mail… (expérimental). Elles vont au bouton cloche et, avec les pastilles activées, aussi à la pastille ; un clic ouvre l’app", L"WhatsApp, Discord, E-Mail… (experimentell). Sie gehen an die Glocke und, mit aktiven Pillen, auch an die Pille; ein Klick öffnet die App", L"WhatsApp, Discord, e-mail… (sperimentale). Vanno al pulsante della campanella e, con le pillole attive, anche alla pillola; il clic apre l’app", L"WhatsApp、Discord、电子邮件…（实验性）。通知进入铃铛按钮，开启胶囊时也会显示在胶囊中；点击打开应用"},
-    {L"Texto, imagem ou arquivos copiados", L"Copied text, image or files", L"Texto, imagen o archivos copiados", L"Texte, image ou fichiers copiés", L"Kopierter Text, Bild oder Dateien", L"Testo, immagine o file copiati", L"复制的文本、图片或文件"},
-    {L"Downloads concluídos", L"Finished downloads", L"Descargas completadas", L"Téléchargements terminés", L"Abgeschlossene Downloads", L"Download completati", L"下载完成"},
-    {L"Clique na pílula para abrir o arquivo", L"Click the pill to open the file", L"Haz clic en la píldora para abrir el archivo", L"Cliquez sur la pastille pour ouvrir le fichier", L"Auf die Pille klicken, um die Datei zu öffnen", L"Fai clic sulla pillola per aprire il file", L"点击胶囊打开文件"},
-    {L"Dispositivos USB e discos", L"USB devices and drives", L"Dispositivos USB y discos", L"Périphériques USB et disques", L"USB-Geräte und Laufwerke", L"Dispositivi USB e unità", L"USB 设备和磁盘"},
-    {L"Aparelhos Bluetooth (fones, mouse...)", L"Bluetooth devices (headphones, mouse...)", L"Dispositivos Bluetooth (auriculares, ratón...)", L"Appareils Bluetooth (écouteurs, souris...)", L"Bluetooth-Geräte (Kopfhörer, Maus...)", L"Dispositivi Bluetooth (cuffie, mouse...)", L"蓝牙设备 (耳机、鼠标...)"},
-    {L"Troca da saída de áudio", L"Audio output change", L"Cambio de salida de audio", L"Changement de sortie audio", L"Wechsel der Audioausgabe", L"Cambio dell’uscita audio", L"音频输出切换"},
-    {L"Bateria fraca e carregador", L"Low battery and charger", L"Batería baja y cargador", L"Batterie faible et chargeur", L"Niedriger Akkustand und Ladegerät", L"Batteria scarica e caricatore", L"电量低和充电器"},
-    {L"Foco (Não Perturbe)", L"Focus (Do Not Disturb)", L"Concentración (No molestar)", L"Concentration (Ne pas déranger)", L"Fokus (Nicht stören)", L"Full immersion (Non disturbare)", L"专注 (勿扰)"},
-    {L"Lugar, serviço, unidade e aparência do widget", L"Place, service, unit and widget look", L"Lugar, servicio, unidad y aspecto del widget", L"Lieu, service, unité et apparence du widget", L"Ort, Dienst, Einheit und Aussehen des Widgets", L"Luogo, servizio, unità e aspetto del widget", L"位置、服务、单位和小组件外观"},
-    {L"Mostrar na barra", L"Show on the bar", L"Mostrar en la barra", L"Afficher dans la barre", L"In der Leiste anzeigen", L"Mostra nella barra", L"在菜单栏中显示"},
-    {L"Temperatura ao lado do ícone", L"Temperature next to the icon", L"Temperatura junto al icono", L"Température à côté de l’icône", L"Temperatur neben dem Symbol", L"Temperatura accanto all’icona", L"在图标旁显示温度"},
-    {L"Bairro", L"Neighborhood", L"Barrio", L"Quartier", L"Stadtteil", L"Quartiere", L"街区"},
-    {L"Dados", L"Data", L"Datos", L"Données", L"Daten", L"Dati", L"数据"},
-    {L"Serviço", L"Service", L"Servicio", L"Service", L"Dienst", L"Servizio", L"服务"},
-    {L"Nenhum precisa de conta", L"None needs an account", L"Ninguno necesita cuenta", L"Aucun ne nécessite de compte", L"Keiner braucht ein Konto", L"Nessuno richiede un account", L"均无需账户"},
-    {L"Unidade", L"Unit", L"Unidad", L"Unité", L"Einheit", L"Unità", L"单位"},
-    {L"Atualizar a cada", L"Refresh every", L"Actualizar cada", L"Actualiser toutes les", L"Aktualisieren alle", L"Aggiorna ogni", L"更新间隔"},
-    {L"Atualizar agora", L"Refresh now", L"Actualizar ahora", L"Actualiser maintenant", L"Jetzt aktualisieren", L"Aggiorna ora", L"立即更新"},
-    {L"Widget", L"Widget", L"Widget", L"Widget", L"Widget", L"Widget", L"小组件"},
-    {L"Aparência do widget", L"Widget look", L"Aspecto del widget", L"Apparence du widget", L"Aussehen des Widgets", L"Aspetto del widget", L"小组件外观"},
-    {L"Transparência do widget de vidro", L"Glass widget transparency", L"Transparencia del widget de vidrio", L"Transparence du widget en verre", L"Transparenz des Glas-Widgets", L"Trasparenza del widget di vetro", L"玻璃小组件透明度"},
-    {L"Open-Meteo: 7 dias, por hora. MET Norway (Yr): 7 dias, do instituto meteorológico norueguês. wttr.in: 3 dias, de 3 em 3 horas.", L"Open-Meteo: 7 days, hourly. MET Norway (Yr): 7 days, from the Norwegian Meteorological Institute. wttr.in: 3 days, every 3 hours.", L"Open-Meteo: 7 días, por hora. MET Norway (Yr): 7 días, del instituto meteorológico noruego. wttr.in: 3 días, cada 3 horas.", L"Open-Meteo : 7 jours, heure par heure. MET Norway (Yr) : 7 jours, de l’institut météorologique norvégien. wttr.in : 3 jours, toutes les 3 heures.", L"Open-Meteo: 7 Tage, stündlich. MET Norway (Yr): 7 Tage, vom Norwegischen Meteorologischen Institut. wttr.in: 3 Tage, alle 3 Stunden.", L"Open-Meteo: 7 giorni, ora per ora. MET Norway (Yr): 7 giorni, dall’istituto meteorologico norvegese. wttr.in: 3 giorni, ogni 3 ore.", L"Open-Meteo: 7 天, 逐小时。MET Norway (Yr): 7 天, 来自挪威气象研究所。wttr.in: 3 天, 每 3 小时。"},
-    {L"Ajustes e backup", L"Settings & Backup", L"Ajustes y copia de seguridad", L"Réglages et sauvegarde", L"Einstellungen & Backup", L"Impostazioni e backup", L"设置与备份"},
-    {L"Este arquivo já existe", L"This file already exists", L"Este archivo ya existe", L"Ce fichier existe déjà", L"Diese Datei ist bereits vorhanden", L"Questo file esiste già", L"此文件已存在"},
-    {L"Substituir “%s” pelos ajustes de agora?", L"Replace “%s” with the current settings?", L"¿Reemplazar «%s» con los ajustes actuales?", L"Remplacer « %s » par les réglages actuels ?", L"„%s“ durch die aktuellen Einstellungen ersetzen?", L"Sostituire «%s» con le impostazioni attuali?", L"用当前设置替换“%s”?"},
-    {L"O vidro desta janela e a cópia dos ajustes", L"The glass of this window and the settings backup", L"El vidrio de esta ventana y la copia de los ajustes", L"Le verre de cette fenêtre et la sauvegarde des réglages", L"Das Glas dieses Fensters und die Sicherung der Einstellungen", L"Il vetro di questa finestra e il backup delle impostazioni", L"此窗口的玻璃效果与设置备份"},
-    {L"Vidro", L"Glass", L"Vidrio", L"Verre", L"Glas", L"Vetro", L"玻璃"},
-    {L"Transparência", L"Transparency", L"Transparencia", L"Transparence", L"Transparenz", L"Trasparenza", L"透明度"},
-    {L"O vidro líquido vale a partir do próximo painel aberto. Ao vivo (e no fundo Líquido da barra), a barra e os painéis não aparecem em capturas de tela.", L"Liquid glass applies from the next panel opened. With Live (and the bar’s Liquid background), the bar and panels don’t show up in screenshots.", L"El vidrio líquido se aplica desde el siguiente panel que se abra. En vivo (y con el fondo Líquido de la barra), la barra y los paneles no aparecen en las capturas de pantalla.", L"Le verre liquide s’applique à partir du prochain panneau ouvert. En direct (et avec l’arrière-plan Liquide de la barre), la barre et les panneaux n’apparaissent pas dans les captures d’écran.", L"Flüssiges Glas gilt ab dem nächsten geöffneten Bereich. Live (und mit dem Hintergrund „Flüssig“ der Leiste) erscheinen Leiste und Bereiche nicht auf Bildschirmfotos.", L"Il vetro liquido vale dal prossimo pannello aperto. In tempo reale (e con lo sfondo Liquido della barra), la barra e i pannelli non compaiono negli screenshot.", L"液态玻璃从下一个打开的面板开始生效。实时模式 (以及菜单栏的液态背景) 下, 菜单栏和面板不会出现在截图中。"},
-    {L"Transparente", L"Clear", L"Transparente", L"Transparent", L"Klar", L"Trasparente", L"透明"},
-    {L"Líquido", L"Liquid", L"Líquido", L"Liquide", L"Flüssig", L"Liquido", L"液态"},
-    {L"Desfoque", L"Blur", L"Desenfoque", L"Flou", L"Unschärfe", L"Sfocatura", L"模糊"},
-    {L"Escuro", L"Dark", L"Oscuro", L"Sombre", L"Dunkel", L"Scuro", L"深色"},
-    {L"Expandir", L"Expand", L"Expandir", L"Agrandir", L"Aufziehen", L"Espandi", L"展开"},
-    {L"Círculo", L"Circle", L"Círculo", L"Cercle", L"Kreis", L"Cerchio", L"圆形"},
-    {L"Descer", L"Drop", L"Bajar", L"Descendre", L"Herabfallen", L"Scendi", L"下落"},
-    {L"Esmaecer", L"Fade", L"Atenuar", L"Fondu", L"Verblassen", L"Dissolvenza", L"淡化"},
-    {L"Encolher", L"Shrink", L"Encoger", L"Rétrécir", L"Schrumpfen", L"Riduci", L"收缩"},
-    {L"Cascata", L"Cascade", L"Cascada", L"Cascade", L"Kaskade", L"Cascata", L"层叠"},
-    {L"Deslizar para cima", L"Slide up", L"Deslizar hacia arriba", L"Glisser vers le haut", L"Nach oben gleiten", L"Scorri verso l’alto", L"向上滑动"},
-    {L"Nenhuma", L"None", L"Ninguna", L"Aucune", L"Keine", L"Nessuna", L"无"},
-    {L"Você: %s", L"You: %s", L"Tú: %s", L"Vous : %s", L"Du: %s", L"Tu: %s", L"你：%s"},
-    {L"Procurar aparelhos", L"Find devices", L"Buscar dispositivos", L"Rechercher des appareils", L"Geräte suchen", L"Cerca dispositivi", L"查找设备"},
-    {L"Procurando aparelhos…", L"Looking for devices…", L"Buscando dispositivos…", L"Recherche d’appareils…", L"Geräte werden gesucht…", L"Ricerca dispositivi…", L"正在查找设备…"},
-    {L"Parear", L"Pair", L"Vincular", L"Associer", L"Koppeln", L"Associa", L"配对"},
-    {L"Pareando…", L"Pairing…", L"Vinculando…", L"Association…", L"Wird gekoppelt…", L"Associazione…", L"正在配对…"},
-    {L"Pareado", L"Paired", L"Vinculado", L"Associé", L"Gekoppelt", L"Associato", L"已配对"},
-    {L"Tentar de novo", L"Try again", L"Reintentar", L"Réessayer", L"Erneut versuchen", L"Riprova", L"重试"},
-    {L"Não foi possível parear (%s)", L"Couldn’t pair (%s)", L"No se pudo vincular (%s)", L"Impossible d’associer (%s)", L"Koppeln fehlgeschlagen (%s)", L"Impossibile associare (%s)", L"无法配对 (%s)"},
-    {L"Não foi possível parear", L"Couldn’t pair", L"No se pudo vincular", L"Impossible d’associer", L"Koppeln fehlgeschlagen", L"Impossibile associare", L"无法配对"},
-    {L"Pede um código: use as Configurações de Bluetooth", L"Needs a code: use Bluetooth settings", L"Pide un código: usa la configuración de Bluetooth", L"Demande un code : utilisez les paramètres Bluetooth", L"Braucht einen Code: Bluetooth-Einstellungen verwenden", L"Richiede un codice: usa le impostazioni Bluetooth", L"需要代码：请使用蓝牙设置"},
-    {L"O código %s aparece em %s?", L"Does the code %s show on %s?", L"¿Aparece el código %s en %s?", L"Le code %s s’affiche-t-il sur %s ?", L"Wird der Code %s auf %s angezeigt?", L"Il codice %s appare su %s?", L"代码 %s 是否显示在 %s 上？"},
-    {L"Cancelar", L"Cancel", L"Cancelar", L"Annuler", L"Abbrechen", L"Annulla", L"取消"},
-    {L"Confirme o código", L"Confirm the code", L"Confirma el código", L"Confirmez le code", L"Code bestätigen", L"Conferma il codice", L"确认代码"},
-    {L"Digite o código", L"Type the code", L"Escribe el código", L"Tapez le code", L"Code eingeben", L"Digita il codice", L"输入代码"},
-    {L"O mesmo código aparece em %s?", L"Does the same code show on %s?", L"¿Aparece el mismo código en %s?", L"Le même code s’affiche-t-il sur %s ?", L"Wird derselbe Code auf %s angezeigt?", L"Lo stesso codice appare su %s?", L"%s 上是否显示相同的代码？"},
-    {L"Digite este código em %s e tecle Enter.", L"Type this code on %s and press Enter.", L"Escribe este código en %s y pulsa Enter.", L"Tapez ce code sur %s puis appuyez sur Entrée.", L"Gib diesen Code auf %s ein und drücke die Eingabetaste.", L"Digita questo codice su %s e premi Invio.", L"在 %s 上输入此代码，然后按 Enter。"},
-    {L"Digite %s em %s e tecle Enter.", L"Type %s on %s and press Enter.", L"Escribe %s en %s y pulsa Enter.", L"Tapez %s sur %s puis appuyez sur Entrée.", L"Gib %s auf %s ein und drücke die Eingabetaste.", L"Digita %s su %s e premi Invio.", L"输入 %s（在 %s 上），然后按 Enter。"},
-    {L"Menus, Central, painéis e pílulas seguem o Fundo da barra; aqui, os ajustes do vidro", L"Menus, Control Center, panels and pills follow the bar background; here, the glass settings", L"Menús, Centro de control, paneles y píldoras siguen el fondo de la barra; aquí, los ajustes del vidrio", L"Menus, Centre de contrôle, panneaux et pastilles suivent le fond de la barre ; ici, les réglages du verre", L"Menüs, Kontrollzentrum, Bereiche und Pillen folgen dem Leistenhintergrund; hier die Glaseinstellungen", L"Menu, Centro di Controllo, pannelli e pillole seguono lo sfondo della barra; qui, le impostazioni del vetro", L"菜单、控制中心、面板和胶囊跟随菜单栏背景；这里是玻璃设置"},
-    {L"Idioma, temas, tamanho e comportamento da barra", L"Language, themes, size and behavior of the bar", L"Idioma, temas, tamaño y comportamiento de la barra", L"Langue, thèmes, taille et comportement de la barre", L"Sprache, Designs, Größe und Verhalten der Leiste", L"Lingua, temi, dimensioni e comportamento della barra", L"菜单栏的语言、主题、大小和行为"},
-    {L"Idioma da barra", L"Bar language", L"Idioma de la barra", L"Langue de la barre", L"Sprache der Leiste", L"Lingua della barra", L"菜单栏语言"},
-    {L"Temas da barra", L"Bar themes", L"Temas de la barra", L"Thèmes de la barre", L"Designs der Leiste", L"Temi della barra", L"菜单栏主题"},
-    {L"Fundo da barra", L"Bar background", L"Fondo de la barra", L"Fond de la barre", L"Hintergrund der Leiste", L"Sfondo della barra", L"菜单栏背景"},
-    {L"Personalizar por monitor", L"Customize per display", L"Personalizar por monitor", L"Personnaliser par écran", L"Pro Bildschirm anpassen", L"Personalizza per monitor", L"按显示器自定义"},
-    {L"Personalizar por monitor: cada monitor com fundo e cor do texto próprios", L"Customize per display: each display with its own background and text color", L"Personalizar por monitor: cada monitor con su propio fondo y color de texto", L"Personnaliser par écran : chaque écran avec son fond et sa couleur de texte", L"Pro Bildschirm anpassen: jeder Bildschirm mit eigenem Hintergrund und eigener Textfarbe", L"Personalizza per monitor: ogni monitor con sfondo e colore del testo propri", L"按显示器自定义：每个显示器有自己的背景和文字颜色"},
-    {L"Cor da pílula de seleção na barra", L"Selection pill color on the bar", L"Color de la píldora de selección en la barra", L"Couleur de la pastille de sélection dans la barre", L"Farbe der Auswahlpille in der Leiste", L"Colore della pillola di selezione nella barra", L"菜单栏选中胶囊的颜色"},
-    {L"Tamanho da barra", L"Bar size", L"Tamaño de la barra", L"Taille de la barre", L"Größe der Leiste", L"Dimensioni della barra", L"菜单栏大小"},
-    {L"Só a altura: do topo da tela até a borda de baixo da barra", L"Height only: from the top of the screen to the bottom edge of the bar", L"Solo la altura: desde arriba de la pantalla hasta el borde inferior de la barra", L"Hauteur seulement : du haut de l’écran au bord inférieur de la barre", L"Nur die Höhe: vom oberen Bildschirmrand bis zur Unterkante der Leiste", L"Solo l’altezza: dal bordo superiore dello schermo al bordo inferiore della barra", L"仅高度：从屏幕顶部到菜单栏下边缘"},
-    {L"Tamanho dos ícones e da fonte", L"Icon and font size", L"Tamaño de los iconos y la fuente", L"Taille des icônes et du texte", L"Größe von Symbolen und Schrift", L"Dimensione di icone e carattere", L"图标和字体大小"},
-    {L"Ícones e texto crescem e diminuem juntos, na mesma proporção", L"Icons and text grow and shrink together, in the same proportion", L"Los iconos y el texto crecen y se reducen juntos, en la misma proporción", L"Les icônes et le texte grandissent et rétrécissent ensemble, dans la même proportion", L"Symbole und Text wachsen und schrumpfen zusammen, im selben Verhältnis", L"Icone e testo crescono e diminuiscono insieme, nella stessa proporzione", L"图标和文字按相同比例一起放大或缩小"},
-    {L"Comportamento da barra", L"Bar behavior", L"Comportamiento de la barra", L"Comportement de la barre", L"Verhalten der Leiste", L"Comportamento della barra", L"菜单栏行为"},
-    {L"Ocultar com a alça", L"Hide with the handle", L"Ocultar con el asa", L"Masquer avec la poignée", L"Mit dem Griff ausblenden", L"Nascondi con la maniglia", L"用手柄隐藏"},
-    {L"A barra fica escondida e uma pílula fina no centro do topo a traz de volta: um clique mostra a barra (as janelas descem) e outro a esconde. Só funciona com \"Ocultar com janela maximizada\" desligado; ligada, as outras formas de ocultar ficam inativas", L"The bar stays hidden and a thin pill at the top center brings it back: one click shows the bar (windows move down) and another hides it. Works only with \"Hide when a window is maximized\" off; while on, the other ways to hide are inactive", L"La barra queda oculta y una píldora fina en el centro superior la trae de vuelta: un clic muestra la barra (las ventanas bajan) y otro la oculta. Solo funciona con \"Ocultar con una ventana maximizada\" desactivada; activada, las otras formas de ocultar quedan inactivas", L"La barre reste masquée et une fine pastille en haut au centre la ramène : un clic affiche la barre (les fenêtres descendent) et un autre la masque. Ne fonctionne qu’avec « Masquer quand une fenêtre est agrandie » désactivée ; activée, les autres façons de masquer sont inactives", L"Die Leiste bleibt ausgeblendet und eine schmale Pille oben in der Mitte holt sie zurück: ein Klick zeigt die Leiste (Fenster rücken nach unten), ein weiterer blendet sie aus. Nur mit „Bei maximiertem Fenster ausblenden“ aus; an, sind die anderen Ausblendarten inaktiv", L"La barra resta nascosta e una pillola sottile in alto al centro la riporta: un clic mostra la barra (le finestre scendono) e un altro la nasconde. Funziona solo con \"Nascondi con una finestra ingrandita\" disattivata; attiva, gli altri modi di nascondere sono inattivi", L"菜单栏保持隐藏，顶部中央的细胶囊可将其调回：单击显示菜单栏（窗口下移），再单击隐藏。仅在“窗口最大化时隐藏”关闭时有效；开启后，其他隐藏方式不可用"},
-    {L"Personalizar tema", L"Customize theme", L"Personalizar tema", L"Personnaliser le thème", L"Design anpassen", L"Personalizza tema", L"自定义主题"},
-    {L"Ajusta o tema escolhido em Fundo da barra; vale também para os menus, a Central, os painéis e as pílulas", L"Adjusts the theme chosen in Bar background; it also applies to menus, the Control Center, panels and pills", L"Ajusta el tema elegido en Fondo de la barra; vale también para los menús, el Centro de control, los paneles y las píldoras", L"Règle le thème choisi dans Fond de la barre ; s’applique aussi aux menus, au Centre de contrôle, aux panneaux et aux pastilles", L"Passt das unter Leistenhintergrund gewählte Design an; gilt auch für Menüs, Kontrollzentrum, Bereiche und Pillen", L"Regola il tema scelto in Sfondo della barra; vale anche per menu, Centro di Controllo, pannelli e pillole", L"调整在“菜单栏背景”中选择的主题；也适用于菜单、控制中心、面板和胶囊"},
-    {L"Tema", L"Theme", L"Tema", L"Thème", L"Design", L"Tema", L"主题"},
-    {L"Claro, Escuro e OLED são cores sólidas, sem ajustes de vidro.", L"Light, Dark and OLED are solid colors, with no glass settings.", L"Claro, Oscuro y OLED son colores sólidos, sin ajustes de vidrio.", L"Clair, Sombre et OLED sont des couleurs unies, sans réglages de verre.", L"Hell, Dunkel und OLED sind Volltonfarben, ohne Glaseinstellungen.", L"Chiaro, Scuro e OLED sono colori pieni, senza impostazioni del vetro.", L"浅色、深色和 OLED 是纯色，没有玻璃设置。"},
-    {L"Restaurar o padrão deste tema", L"Restore this theme’s defaults", L"Restaurar los valores predeterminados de este tema", L"Restaurer les valeurs par défaut de ce thème", L"Standard dieses Designs wiederherstellen", L"Ripristina le impostazioni predefinite di questo tema", L"恢复此主题的默认设置"},
-    {L"Volta os ajustes acima aos valores de quando o mod foi instalado", L"Puts the settings above back to their values when the mod was installed", L"Devuelve los ajustes de arriba a sus valores de cuando se instaló el mod", L"Remet les réglages ci-dessus à leurs valeurs d’installation du mod", L"Setzt die Einstellungen oben auf die Werte bei der Installation zurück", L"Riporta le impostazioni qui sopra ai valori di quando la mod è stata installata", L"将上面的设置恢复为安装模组时的值"},
-    {L"Tema dos painéis", L"Panel theme", L"Tema de los paneles", L"Thème des panneaux", L"Design der Bereiche", L"Tema dei pannelli", L"面板主题"},
-    {L"Menus, Central de Controle e painéis: o tema da barra ou um tema próprio", L"Menus, Control Center and panels: the bar’s theme or their own", L"Menús, Centro de control y paneles: el tema de la barra o uno propio", L"Menus, Centre de contrôle et panneaux : le thème de la barre ou le leur", L"Menüs, Kontrollzentrum und Bereiche: das Design der Leiste oder ein eigenes", L"Menu, Centro di Controllo e pannelli: il tema della barra o uno proprio", L"菜单、控制中心和面板：使用菜单栏主题或单独的主题"},
-    {L"Com a barra Transparente: o tema dos menus, da Central e dos painéis; os ajustes abaixo personalizam esse tema", L"With the Clear bar: the theme of the menus, Control Center and panels; the settings below customize that theme", L"Con la barra Transparente: el tema de los menús, el Centro de control y los paneles; los ajustes de abajo personalizan ese tema", L"Avec la barre Transparente : le thème des menus, du Centre de contrôle et des panneaux ; les réglages ci-dessous personnalisent ce thème", L"Mit der Leiste Klar: das Design der Menüs, des Kontrollzentrums und der Bereiche; die Einstellungen unten passen dieses Design an", L"Con la barra Trasparente: il tema dei menu, del Centro di controllo e dei pannelli; le impostazioni sotto personalizzano quel tema", L"透明菜单栏时：菜单、控制中心和面板的主题；下方设置用于自定义该主题"},
-    {L"Vidro líquido transparente", L"Clear liquid glass", L"Vidrio líquido transparente", L"Verre liquide transparent", L"Klares Flüssigglas", L"Vetro liquido trasparente", L"透明液态玻璃"},
-    {L"Tema dos menus", L"Menu theme", L"Tema de los menús", L"Thème des menus", L"Design der Menüs", L"Tema dei menu", L"菜单主题"},
-    {L"Acompanhar o tema da barra", L"Match the bar’s theme", L"Igual que el tema de la barra", L"Comme le thème de la barre", L"Wie das Design der Leiste", L"Come il tema della barra", L"跟随菜单栏主题"},
-    {L"Personalizar", L"Customize", L"Personalizar", L"Personnaliser", L"Anpassen", L"Personalizza", L"自定义"},
-    {L"Restaurar o tamanho padrão", L"Restore the default size", L"Restaurar el tamaño predeterminado", L"Restaurer la taille par défaut", L"Standardgröße wiederherstellen", L"Ripristina le dimensioni predefinite", L"恢复默认大小"},
-    {L"Altura de 28 px e ícones e fonte de 13 pt", L"28 px high, with 13 pt icons and font", L"28 px de alto, con iconos y fuente de 13 pt", L"28 px de haut, icônes et texte en 13 pt", L"28 px hoch, Symbole und Schrift 13 pt", L"28 px di altezza, icone e carattere a 13 pt", L"高度 28 像素，图标和字体 13 磅"},
-    {L"Notificações", L"Notifications", L"Notificaciones", L"Notifications", L"Mitteilungen", L"Notifiche", L"通知"},
-    {L"Dentro da caixa", L"In a box", L"Dentro de la caja", L"Dans une boîte", L"In einem Kasten", L"In un riquadro", L"在框内"},
-    {L"No tema Transparente a barra fica sem vidro (puxando para fosco, ganha só um véu); os outros ajustes valem para o vidro líquido dos painéis.", L"With the Clear theme the bar has no glass (toward frosted it only gets a veil); the other settings apply to the panels’ liquid glass.", L"Con el tema Transparente la barra no lleva vidrio (hacia esmerilado solo gana un velo); los demás ajustes valen para el vidrio líquido de los paneles.", L"Avec le thème Transparent la barre n’a pas de verre (vers dépoli, elle ne prend qu’un voile) ; les autres réglages s’appliquent au verre liquide des panneaux.", L"Mit dem Design Klar hat die Leiste kein Glas (Richtung matt bekommt sie nur einen Schleier); die anderen Einstellungen gelten für das flüssige Glas der Bereiche.", L"Con il tema Trasparente la barra non ha vetro (verso smerigliato riceve solo un velo); le altre impostazioni valgono per il vetro liquido dei pannelli.", L"透明主题下菜单栏没有玻璃（调向磨砂只会加一层薄纱）；其他设置用于面板的液态玻璃。"},
-    {L"Fundo ao vivo", L"Live background", L"Fondo en vivo", L"Arrière-plan en direct", L"Live-Hintergrund", L"Sfondo dal vivo", L"实时背景"},
-    {L"Com um estilo de vidro, vídeos e papéis de parede animados continuam aparecendo atrás da pílula", L"With a glass style, videos and animated wallpapers keep showing behind the pill", L"Con un estilo de vidrio, los vídeos y fondos animados siguen viéndose detrás de la píldora", L"Avec un style en verre, les vidéos et fonds animés restent visibles derrière la pastille", L"Mit einem Glasstil bleiben Videos und animierte Hintergründe hinter der Pille sichtbar", L"Con uno stile in vetro, video e sfondi animati restano visibili dietro la pillola", L"使用玻璃样式时，胶囊后面仍会显示视频和动态壁纸"},
-    {L"Fonte", L"Font", L"Fuente", L"Police", L"Schrift", L"Carattere", L"字体"},
-    {L"Fonte da barra e dos painéis", L"Bar and panel font", L"Fuente de la barra y los paneles", L"Police de la barre et des panneaux", L"Schrift der Leiste und Bereiche", L"Carattere della barra e dei pannelli", L"菜单栏和面板字体"},
-    {L"As fontes desta lista que estão instaladas no Windows", L"The fonts on this list that are installed in Windows", L"Las fuentes de esta lista instaladas en Windows", L"Les polices de cette liste installées dans Windows", L"Die Schriften dieser Liste, die in Windows installiert sind", L"I caratteri di questo elenco installati in Windows", L"此列表中已安装在 Windows 中的字体"},
-    {L"Cor do texto", L"Text color", L"Color del texto", L"Couleur du texte", L"Textfarbe", L"Colore del testo", L"文字颜色"},
-    {L"Cor do texto das notificações", L"Notification text color", L"Color del texto de las notificaciones", L"Couleur du texte des notifications", L"Textfarbe der Mitteilungen", L"Colore del testo delle notifiche", L"通知文字颜色"},
-    {L"Seguir o tema, ou sempre branco ou preto, em qualquer estilo", L"Follow the theme, or always white or black, in any style", L"Seguir el tema, o siempre blanco o negro, en cualquier estilo", L"Suivre le thème, ou toujours blanc ou noir, quel que soit le style", L"Dem Design folgen oder immer weiß oder schwarz, in jedem Stil", L"Segui il tema, o sempre bianco o nero, in qualsiasi stile", L"跟随主题，或在任何样式中始终为白色或黑色"},
-    {L"Seguir o tema, ou sempre branco ou preto, em qualquer tema", L"Follow the theme, or always white or black, in any theme", L"Seguir el tema, o siempre blanco o negro, en cualquier tema", L"Suivre le thème, ou toujours blanc ou noir, quel que soit le thème", L"Dem Design folgen oder immer weiß oder schwarz, in jedem Design", L"Segui il tema, o sempre bianco o nero, in qualsiasi tema", L"跟随主题，或在任何主题中始终为白色或黑色"},
-    {L"Seguir o tema", L"Follow the theme", L"Seguir el tema", L"Suivre le thème", L"Dem Design folgen", L"Segui il tema", L"跟随主题"},
-    {L"Notificações (sino)", L"Notifications (bell)", L"Notificaciones (campana)", L"Notifications (cloche)", L"Mitteilungen (Glocke)", L"Notifiche (campanella)", L"通知 (铃铛)"},
-    {L"O sino abre as notificações e os avisos guardados", L"The bell opens notifications and saved notices", L"La campana abre las notificaciones y los avisos guardados", L"La cloche ouvre les notifications et les avis enregistrés", L"Die Glocke öffnet Mitteilungen und gespeicherte Hinweise", L"La campanella apre le notifiche e gli avvisi salvati", L"铃铛打开通知和保存的提示"},
-    {L"Flutuante", L"Floating", L"Flotante", L"Flottant", L"Schwebend", L"Fluttuante", L"浮动"},
-    {L"Flutuante: o topo e cada notificação no seu próprio vidro, sem caixa atrás; dentro da caixa: tudo num painel só", L"Floating: the top and each notification in its own glass, with no box behind; in a box: everything in one panel", L"Flotante: la parte superior y cada notificación en su propio vidrio, sin caja detrás; dentro de la caja: todo en un panel", L"Flottant : le haut et chaque notification dans leur propre verre, sans boîte derrière ; dans une boîte : tout dans un seul panneau", L"Schwebend: der Kopf und jede Mitteilung im eigenen Glas, ohne Kasten dahinter; in einem Kasten: alles in einem Bereich", L"Fluttuante: la parte superiore e ogni notifica nel proprio vetro, senza riquadro dietro; in un riquadro: tutto in un pannello", L"浮动：顶部和每条通知各自一块玻璃，后面没有框；在框内：全部在一个面板中"},
-    {L"Acompanhar a barra", L"Match the bar", L"Igual que la barra", L"Comme la barre", L"Wie die Leiste", L"Come la barra", L"跟随菜单栏"},
-    {L"Acompanhar a barra: o mesmo fundo da barra (com Cor da janela, vidro; com Transparente, líquido)", L"Match the bar: the bar’s background (glass with Window color, liquid with Clear)", L"Igual que la barra: el fondo de la barra (vidrio con Color de la ventana, líquido con Transparente)", L"Comme la barre : le fond de la barre (verre avec Couleur de la fenêtre, liquide avec Transparent)", L"Wie die Leiste: ihr Hintergrund (Glas bei Fensterfarbe, flüssig bei Klar)", L"Come la barra: lo sfondo della barra (vetro con Colore della finestra, liquido con Trasparente)", L"跟随菜单栏：与菜单栏相同的背景（窗口颜色时为玻璃，透明时为液态）"},
-    {L"Claro", L"Light", L"Claro", L"Clair", L"Hell", L"Chiaro", L"浅色"},
-    {L"Vidro: o mesmo vidro da Central e dos menus", L"Glass: the same glass as the Control Center and menus", L"Vidrio: el mismo vidrio del Centro de control y los menús", L"Verre : le même verre que le Centre de contrôle et les menus", L"Glas: dasselbe Glas wie Kontrollzentrum und Menüs", L"Vetro: lo stesso vetro del Centro di Controllo e dei menu", L"玻璃：与控制中心和菜单相同的玻璃"},
-    {L"Formato dos ícones", L"Icon shape", L"Forma de los iconos", L"Forme des icônes", L"Symbolform", L"Forma delle icone", L"图标形状"},
-    {L"Nas notificações: círculo ou o formato dos ícones do macOS", L"In notifications: a circle or the macOS icon shape", L"En las notificaciones: círculo o la forma de los iconos de macOS", L"Dans les notifications : un cercle ou la forme des icônes de macOS", L"In Mitteilungen: Kreis oder die Form der macOS-Symbole", L"Nelle notifiche: cerchio o la forma delle icone di macOS", L"通知中：圆形或 macOS 图标形状"},
-    {L"Formato macOS", L"macOS shape", L"Forma de macOS", L"Forme macOS", L"macOS-Form", L"Forma macOS", L"macOS 形状"},
-    {L"Ao fechar a Central e as notificações", L"When the Control Center and notifications close", L"Al cerrar el Centro de control y las notificaciones", L"À la fermeture du Centre de contrôle et des notifications", L"Beim Schließen von Kontrollzentrum und Mitteilungen", L"Alla chiusura del Centro di Controllo e delle notifiche", L"控制中心和通知关闭时"},
-    {L"Cascata: cada linha volta para dentro da linha de cima, de baixo para cima", L"Cascade: each row slides back into the one above, from the bottom up", L"Cascada: cada fila vuelve a entrar en la de arriba, de abajo hacia arriba", L"Cascade : chaque ligne rentre dans celle du dessus, de bas en haut", L"Kaskade: Jede Reihe gleitet von unten nach oben in die darüber zurück", L"Cascata: ogni riga rientra in quella sopra, dal basso verso l’alto", L"层叠：每一行从下往上收回到上一行里"},
-    {L"Sugar", L"Suck in", L"Absorber", L"Aspirer", L"Einsaugen", L"Risucchio", L"吸入"},
-    {L"Subir", L"Rise", L"Subir", L"Monter", L"Aufsteigen", L"Sali", L"上升"},
-    {L"Centro", L"Center", L"Centro", L"Centre", L"Mitte", L"Centro", L"居中"},
-    {L"Direita", L"Right", L"Derecha", L"Droite", L"Rechts", L"Destra", L"右侧"},
-    {L"Capa inteira", L"Full cover", L"Portada completa", L"Pochette entière", L"Ganzes Cover", L"Copertina intera", L"全封面"},
-    {L"Capa grande", L"Large cover", L"Portada grande", L"Grande pochette", L"Großes Cover", L"Copertina grande", L"大封面"},
-    {L"Compacto", L"Compact", L"Compacto", L"Compact", L"Kompakt", L"Compatto", L"紧凑"},
-    {L"1 hora", L"1 hour", L"1 hora", L"1 heure", L"1 Stunde", L"1 ora", L"1 小时"},
-    {L"Colorido", L"Colorful", L"Colorido", L"Coloré", L"Farbig", L"Colorato", L"彩色"},
-    {L"Vidro líquido", L"Liquid glass", L"Vidrio líquido", L"Verre liquide", L"Flüssiges Glas", L"Vetro liquido", L"液态玻璃"},
-    {L"Pesquisa do Windows", L"Windows Search", L"Búsqueda de Windows", L"Recherche Windows", L"Windows-Suche", L"Ricerca di Windows", L"Windows 搜索"},
-    {L"Testar", L"Test", L"Probar", L"Tester", L"Testen", L"Prova", L"测试"},
-    {L"Limpar", L"Clear", L"Borrar", L"Effacer", L"Löschen", L"Cancella", L"清除"},
-    {L"Opções…", L"Options…", L"Opciones…", L"Options…", L"Optionen…", L"Opzioni…", L"选项…"},
-    {L"Buscando…", L"Searching…", L"Buscando…", L"Recherche…", L"Suche läuft…", L"Ricerca…", L"正在搜索…"},
-    {L"Nada encontrado. Tente bairro e cidade.", L"Nothing found. Try neighborhood and city.", L"No se encontró nada. Prueba barrio y ciudad.", L"Aucun résultat. Essayez quartier et ville.", L"Nichts gefunden. Versuche Stadtteil und Stadt.", L"Nessun risultato. Prova quartiere e città.", L"未找到结果。请尝试输入街区和城市。"},
-    {L"Bairro e cidade, depois Enter", L"Neighborhood and city, then Enter", L"Barrio y ciudad, luego Enter", L"Quartier et ville, puis Entrée", L"Stadtteil und Stadt, dann Eingabe", L"Quartiere e città, poi Invio", L"输入街区和城市, 然后按 Enter"},
-    {L"Clique e digite o bairro e a cidade", L"Click and type the neighborhood and city", L"Haz clic y escribe el barrio y la ciudad", L"Cliquez et tapez le quartier et la ville", L"Klicken und Stadtteil und Stadt eingeben", L"Fai clic e digita quartiere e città", L"点击并输入街区和城市"},
-    {L"Pesquisar ajustes", L"Search settings", L"Buscar ajustes", L"Rechercher dans les réglages", L"Einstellungen durchsuchen", L"Cerca impostazioni", L"搜索设置"},
-    {L"Resultados", L"Results", L"Resultados", L"Résultats", L"Ergebnisse", L"Risultati", L"结果"},
-    {L"Nenhum ajuste encontrado", L"No settings found", L"No se encontraron ajustes", L"Aucun réglage trouvé", L"Keine Einstellungen gefunden", L"Nessuna impostazione trovata", L"未找到设置"},
-    {L"dddd, d 'de' MMMM", L"dddd, MMMM d", L"dddd, d 'de' MMMM", L"dddd d MMMM", L"dddd, d. MMMM", L"dddd d MMMM", L"M月d日 dddd"},
-    {L"Data", L"Date", L"Fecha", L"Date", L"Datum", L"Data", L"日期"},
-    {L"Hora", L"Time", L"Hora", L"Heure", L"Uhrzeit", L"Ora", L"时间"},
-    {L"Não mostrar", L"Don’t show", L"No mostrar", L"Ne pas afficher", L"Nicht anzeigen", L"Non mostrare", L"不显示"},
-    {L"Ensolarado", L"Sunny", L"Soleado", L"Ensoleillé", L"Sonnig", L"Soleggiato", L"晴"},
-    {L"Céu limpo", L"Clear", L"Despejado", L"Ciel dégagé", L"Klar", L"Sereno", L"晴朗"},
-    {L"Predominantemente ensolarado", L"Mostly sunny", L"Mayormente soleado", L"Plutôt ensoleillé", L"Überwiegend sonnig", L"Prevalentemente soleggiato", L"大部晴朗"},
-    {L"Predominantemente limpo", L"Mostly clear", L"Mayormente despejado", L"Plutôt dégagé", L"Überwiegend klar", L"Prevalentemente sereno", L"大部晴朗"},
-    {L"Parcialmente nublado", L"Partly cloudy", L"Parcialmente nublado", L"Partiellement nuageux", L"Teilweise bewölkt", L"Parzialmente nuvoloso", L"局部多云"},
-    {L"Nublado", L"Cloudy", L"Nublado", L"Nuageux", L"Bewölkt", L"Nuvoloso", L"多云"},
-    {L"Neblina", L"Fog", L"Niebla", L"Brouillard", L"Nebel", L"Nebbia", L"雾"},
-    {L"Garoa", L"Drizzle", L"Llovizna", L"Bruine", L"Nieselregen", L"Pioviggine", L"毛毛雨"},
-    {L"Garoa congelante", L"Freezing drizzle", L"Llovizna helada", L"Bruine verglaçante", L"Gefrierender Nieselregen", L"Pioviggine gelata", L"冻毛毛雨"},
-    {L"Chuva", L"Rain", L"Lluvia", L"Pluie", L"Regen", L"Pioggia", L"雨"},
-    {L"Chuva forte", L"Heavy rain", L"Lluvia fuerte", L"Forte pluie", L"Starker Regen", L"Pioggia forte", L"大雨"},
-    {L"Chuva congelante", L"Freezing rain", L"Lluvia helada", L"Pluie verglaçante", L"Gefrierender Regen", L"Pioggia gelata", L"冻雨"},
-    {L"Neve", L"Snow", L"Nieve", L"Neige", L"Schnee", L"Neve", L"雪"},
-    {L"Pancadas de chuva", L"Rain showers", L"Chubascos", L"Averses", L"Regenschauer", L"Rovesci", L"阵雨"},
-    {L"Pancadas fortes", L"Heavy showers", L"Chubascos fuertes", L"Fortes averses", L"Starke Schauer", L"Rovesci forti", L"强阵雨"},
-    {L"Pancadas de neve", L"Snow showers", L"Chubascos de nieve", L"Averses de neige", L"Schneeschauer", L"Rovesci di neve", L"阵雪"},
-    {L"Trovoadas", L"Thunderstorms", L"Tormentas", L"Orages", L"Gewitter", L"Temporali", L"雷暴"},
-    {L"Trovoadas com granizo", L"Thunderstorms with hail", L"Tormentas con granizo", L"Orages avec grêle", L"Gewitter mit Hagel", L"Temporali con grandine", L"雷暴伴有冰雹"},
-    {L"Bairro e cidade (ex.: Copacabana, Rio)", L"Neighborhood and city (e.g. Soho, London)", L"Barrio y ciudad (p. ej.: Malasaña, Madrid)", L"Quartier et ville (ex. : Montmartre, Paris)", L"Stadtteil und Stadt (z. B. Schwabing, München)", L"Quartiere e città (es.: Trastevere, Roma)", L"街区和城市 (例如: 陆家嘴, 上海)"},
-    {L"Digite e aperte Enter", L"Type and press Enter", L"Escribe y pulsa Enter", L"Tapez puis appuyez sur Entrée", L"Eingeben und Eingabe drücken", L"Digita e premi Invio", L"输入后按 Enter"},
-    {L"Carregando a previsão…", L"Loading the forecast…", L"Cargando el pronóstico…", L"Chargement des prévisions…", L"Vorhersage wird geladen…", L"Caricamento delle previsioni…", L"正在加载天气预报…"},
-    {L"Sem conexão. Clique para tentar de novo.", L"No connection. Click to try again.", L"Sin conexión. Haz clic para volver a intentarlo.", L"Pas de connexion. Cliquez pour réessayer.", L"Keine Verbindung. Zum erneuten Versuch klicken.", L"Nessuna connessione. Fai clic per riprovare.", L"无连接。点击重试。"},
-    {L"Máx %s  Mín %s", L"H %s  L %s", L"Máx %s  Mín %s", L"Max %s  Min %s", L"Max %s  Min %s", L"Max %s  Min %s", L"最高 %s  最低 %s"},
-    {L"Agora", L"Now", L"Ahora", L"Maintenant", L"Jetzt", L"Ora", L"现在"},
-    {L"Dom.", L"Sun", L"Dom.", L"Dim.", L"So.", L"Dom", L"周日"},
-    {L"Seg.", L"Mon", L"Lun.", L"Lun.", L"Mo.", L"Lun", L"周一"},
-    {L"Ter.", L"Tue", L"Mar.", L"Mar.", L"Di.", L"Mar", L"周二"},
-    {L"Qua.", L"Wed", L"Mié.", L"Mer.", L"Mi.", L"Mer", L"周三"},
-    {L"Qui.", L"Thu", L"Jue.", L"Jeu.", L"Do.", L"Gio", L"周四"},
-    {L"Sex.", L"Fri", L"Vie.", L"Ven.", L"Fr.", L"Ven", L"周五"},
-    {L"Sáb.", L"Sat", L"Sáb.", L"Sam.", L"Sa.", L"Sab", L"周六"},
-    {L"Hoje", L"Today", L"Hoy", L"Aujourd’hui", L"Heute", L"Oggi", L"今天"},
-    {L"Dados: Open-Meteo", L"Data: Open-Meteo", L"Datos: Open-Meteo", L"Données : Open-Meteo", L"Daten: Open-Meteo", L"Dati: Open-Meteo", L"数据: Open-Meteo"},
-    {L"Editar bairro...", L"Edit Neighborhood...", L"Editar barrio...", L"Modifier le quartier...", L"Stadtteil bearbeiten...", L"Modifica quartiere...", L"编辑街区..."},
-    {L"Escolher bairro...", L"Choose Neighborhood...", L"Elegir barrio...", L"Choisir le quartier...", L"Stadtteil wählen...", L"Scegli quartiere...", L"选择街区..."},
-    {L"Ocultar da barra", L"Hide from the Bar", L"Ocultar de la barra", L"Masquer de la barre", L"Aus der Leiste ausblenden", L"Nascondi dalla barra", L"从菜单栏隐藏"},
-    {L"Transparência do vidro", L"Glass Transparency", L"Transparencia del vidrio", L"Transparence du verre", L"Glastransparenz", L"Trasparenza del vetro", L"玻璃透明度"},
-    {L"Arquivo não encontrado: %s", L"File not found: %s", L"Archivo no encontrado: %s", L"Fichier introuvable : %s", L"Datei nicht gefunden: %s", L"File non trovato: %s", L"找不到文件: %s"},
-    {L"Não foi possível abrir %s", L"Couldn’t open %s", L"No se pudo abrir %s", L"Impossible d’ouvrir %s", L"%s konnte nicht geöffnet werden", L"Impossibile aprire %s", L"无法打开 %s"},
-    {L"%s é grande demais", L"%s is too large", L"%s es demasiado grande", L"%s est trop volumineux", L"%s ist zu groß", L"%s è troppo grande", L"%s 太大"},
-    {L"Janeiro", L"January", L"Enero", L"Janvier", L"Januar", L"Gennaio", L"一月"},
-    {L"Fevereiro", L"February", L"Febrero", L"Février", L"Februar", L"Febbraio", L"二月"},
-    {L"Março", L"March", L"Marzo", L"Mars", L"März", L"Marzo", L"三月"},
-    {L"Abril", L"April", L"Abril", L"Avril", L"April", L"Aprile", L"四月"},
-    {L"Maio", L"May", L"Mayo", L"Mai", L"Mai", L"Maggio", L"五月"},
-    {L"Junho", L"June", L"Junio", L"Juin", L"Juni", L"Giugno", L"六月"},
-    {L"Julho", L"July", L"Julio", L"Juillet", L"Juli", L"Luglio", L"七月"},
-    {L"Agosto", L"August", L"Agosto", L"Août", L"August", L"Agosto", L"八月"},
-    {L"Setembro", L"September", L"Septiembre", L"Septembre", L"September", L"Settembre", L"九月"},
-    {L"Outubro", L"October", L"Octubre", L"Octobre", L"Oktober", L"Ottobre", L"十月"},
-    {L"Novembro", L"November", L"Noviembre", L"Novembre", L"November", L"Novembre", L"十一月"},
-    {L"Dezembro", L"December", L"Diciembre", L"Décembre", L"Dezember", L"Dicembre", L"十二月"},
-    {L"Carregando a agenda…", L"Loading the agenda…", L"Cargando la agenda…", L"Chargement de l’agenda…", L"Termine werden geladen…", L"Caricamento dell’agenda…", L"正在加载日程…"},
-    {L"Nenhum evento", L"No events", L"Ningún evento", L"Aucun événement", L"Keine Termine", L"Nessun evento", L"没有日程"},
-    {L"Dia inteiro", L"All day", L"Todo el día", L"Toute la journée", L"Ganztägig", L"Tutto il giorno", L"全天"},
-    {L"(sem título)", L"(untitled)", L"(sin título)", L"(sans titre)", L"(ohne Titel)", L"(senza titolo)", L"(无标题)"},
-    {L"Nenhum item de menu encontrado", L"No menu items found", L"No se encontraron elementos de menú", L"Aucun élément de menu trouvé", L"Keine Menüobjekte gefunden", L"Nessuna voce di menu trovata", L"未找到菜单项"},
-    {L"Itens de menu", L"Menu Items", L"Elementos de menú", L"Éléments de menu", L"Menüobjekte", L"Voci di menu", L"菜单项"},
-    {L"Anterior", L"Previous", L"Anterior", L"Précédent", L"Zurück", L"Precedente", L"上一首"},
-    {L"Pausar", L"Pause", L"Pausar", L"Pause", L"Pause", L"Pausa", L"暂停"},
-    {L"Reproduzir", L"Play", L"Reproducir", L"Lecture", L"Wiedergabe", L"Riproduci", L"播放"},
-    {L"Próxima", L"Next", L"Siguiente", L"Suivant", L"Weiter", L"Successivo", L"下一首"},
-    {L"Foco", L"Focus", L"Concentración", L"Concentration", L"Fokus", L"Full immersion", L"专注"},
-    {L"Desativar Não Perturbe", L"Turn Off Do Not Disturb", L"Desactivar No molestar", L"Désactiver Ne pas déranger", L"Nicht stören deaktivieren", L"Disattiva Non disturbare", L"关闭勿扰"},
-    {L"Configurações de Foco...", L"Focus Settings...", L"Configuración de concentración...", L"Paramètres de concentration...", L"Fokuseinstellungen...", L"Impostazioni Full immersion...", L"专注设置..."},
-    {L"Microfone em uso", L"Microphone in Use", L"Micrófono en uso", L"Micro en cours d’utilisation", L"Mikrofon wird verwendet", L"Microfono in uso", L"麦克风使用中"},
-    {L"Câmera em uso", L"Camera in Use", L"Cámara en uso", L"Caméra en cours d’utilisation", L"Kamera wird verwendet", L"Fotocamera in uso", L"摄像头使用中"},
-    {L"Não Perturbe", L"Do Not Disturb", L"No molestar", L"Ne pas déranger", L"Nicht stören", L"Non disturbare", L"勿扰"},
-    {L"Ativado", L"On", L"Activado", L"Activé", L"Ein", L"Attivato", L"已开启"},
-    {L"Desativado", L"Off", L"Desactivado", L"Désactivé", L"Aus", L"Disattivato", L"已关闭"},
-    {L"Bateria fraca", L"Low Battery", L"Batería baja", L"Batterie faible", L"Akku schwach", L"Batteria scarica", L"电量低"},
-    {L"%s% restantes", L"%s% remaining", L"Queda %s%", L"%s % restants", L"%s % verbleibend", L"%s% rimanente", L"剩余 %s%"},
-    {L"Bateria muito fraca", L"Very Low Battery", L"Batería muy baja", L"Batterie très faible", L"Akku sehr schwach", L"Batteria quasi esaurita", L"电量极低"},
-    {L"Outro dispositivo", L"Other device", L"Otro dispositivo", L"Autre appareil", L"Anderes Gerät", L"Altro dispositivo", L"其他设备"},
-    {L"Conectado", L"Connected", L"Conectado", L"Connecté", L"Verbunden", L"Connesso", L"已连接"},
-    {L"Desconectado", L"Disconnected", L"Desconectado", L"Déconnecté", L"Getrennt", L"Disconnesso", L"已断开"},
-    {L"Disco removível", L"Removable drive", L"Disco extraíble", L"Disque amovible", L"Wechseldatenträger", L"Unità rimovibile", L"可移动磁盘"},
-    {L"Disco", L"Drive", L"Disco", L"Disque", L"Laufwerk", L"Unità", L"磁盘"},
-    {L"Conectado · clique para abrir", L"Connected · click to open", L"Conectado · haz clic para abrir", L"Connecté · cliquez pour ouvrir", L"Verbunden · zum Öffnen klicken", L"Connesso · fai clic per aprire", L"已连接 · 点击打开"},
-    {L"Removido", L"Removed", L"Quitado", L"Retiré", L"Entfernt", L"Rimosso", L"已移除"},
-    {L"Dispositivo USB", L"USB device", L"Dispositivo USB", L"Périphérique USB", L"USB-Gerät", L"Dispositivo USB", L"USB 设备"},
-    {L"Conectado por USB", L"Connected via USB", L"Conectado por USB", L"Connecté en USB", L"Per USB verbunden", L"Connesso via USB", L"已通过 USB 连接"},
-    {L"Copiado", L"Copied", L"Copiado", L"Copié", L"Kopiert", L"Copiato", L"已复制"},
-    {L"Download concluído", L"Download complete", L"Descarga completada", L"Téléchargement terminé", L"Download abgeschlossen", L"Download completato", L"下载完成"},
-    {L"Nenhuma notificação", L"No notifications", L"No hay notificaciones", L"Aucune notification", L"Keine Mitteilungen", L"Nessuna notifica", L"没有通知"},
-    {L"Nenhum aviso", L"No notices", L"No hay avisos", L"Aucune alerte", L"Keine Hinweise", L"Nessun avviso", L"没有提醒"},
-    {L"Avisos da pílula", L"Pill notices", L"Avisos de la píldora", L"Alertes des pastilles", L"Pillen-Hinweise", L"Avvisi della pillola", L"胶囊提醒"},
-    {L"Central de notificações do Windows...", L"Windows Notification Center...", L"Centro de notificaciones de Windows...", L"Centre de notifications Windows...", L"Windows-Mitteilungszentrale...", L"Centro notifiche di Windows...", L"Windows 通知中心..."},
-    {L"Notificações do Windows", L"Windows Notifications", L"Notificaciones de Windows", L"Notifications Windows", L"Windows-Mitteilungen", L"Notifiche di Windows", L"Windows 通知"},
-    {L"Acesso negado: lendo os avisos da tela (deixe as faixas ligadas)", L"Access denied: reading the on-screen banners (keep banners on)", L"Acceso denegado: leyendo los avisos en pantalla (deja los banners activados)", L"Accès refusé : lecture des bannières à l’écran (laissez les bannières activées)", L"Zugriff verweigert: Banner auf dem Bildschirm werden gelesen (Banner eingeschaltet lassen)", L"Accesso negato: lettura dei banner sullo schermo (lascia attivi i banner)", L"访问被拒绝: 正在读取屏幕横幅 (请保持横幅开启)"},
-    {L"Lendo os avisos da tela (deixe as faixas ligadas)", L"Reading the on-screen banners (keep banners on)", L"Leyendo los avisos en pantalla (deja los banners activados)", L"Lecture des bannières à l’écran (laissez les bannières activées)", L"Banner auf dem Bildschirm werden gelesen (Banner eingeschaltet lassen)", L"Lettura dei banner sullo schermo (lascia attivi i banner)", L"正在读取屏幕横幅 (请保持横幅开启)"},
-    {L"Ativas", L"On", L"Activas", L"Activées", L"Aktiv", L"Attive", L"已开启"},
-    {L"Notificação", L"Notification", L"Notificación", L"Notification", L"Mitteilung", L"Notifica", L"通知"},
-    {L"Mostrar menos", L"Show Less", L"Mostrar menos", L"Afficher moins", L"Weniger anzeigen", L"Mostra meno", L"收起"},
-    {L"%s notificação", L"%s notification", L"%s notificación", L"%s notification", L"%s Mitteilung", L"%s notifica", L"%s 条通知"},
-    {L"%s notificações", L"%s notifications", L"%s notificaciones", L"%s notifications", L"%s Mitteilungen", L"%s notifiche", L"%s 条通知"},
-    {L"Teste da pílula", L"Pill test", L"Prueba de la píldora", L"Test de la pastille", L"Pillen-Test", L"Prova della pillola", L"胶囊测试"},
-    {L"Assim aparecem os avisos", L"This is how notices look", L"Así aparecen los avisos", L"Voici à quoi ressemblent les alertes", L"So sehen Hinweise aus", L"Ecco come appaiono gli avvisi", L"提醒就是这样显示的"},
-    {L"Não está ativo: abrindo a pesquisa do Windows", L"Not running: opening Windows Search", L"No está activo: abriendo la búsqueda de Windows", L"Inactif : ouverture de la recherche Windows", L"Nicht aktiv: Windows-Suche wird geöffnet", L"Non attivo: apertura della ricerca di Windows", L"未运行: 正在打开 Windows 搜索"},
-    {L"Não foi possível ler este menu", L"Couldn’t read this menu", L"No se pudo leer este menú", L"Impossible de lire ce menu", L"Dieses Menü konnte nicht gelesen werden", L"Impossibile leggere questo menu", L"无法读取此菜单"},
-    {L"Menu do sistema", L"System Menu", L"Menú del sistema", L"Menu système", L"Systemmenü", L"Menu di sistema", L"系统菜单"},
-    {L"Bateria: %s% (carregando)", L"Battery: %s% (charging)", L"Batería: %s% (cargando)", L"Batterie : %s % (en charge)", L"Akku: %s % (wird geladen)", L"Batteria: %s% (in carica)", L"电池: %s% (正在充电)"},
-    {L"Rede: conectado por cabo", L"Network: connected by cable", L"Red: conectado por cable", L"Réseau : connecté par câble", L"Netzwerk: per Kabel verbunden", L"Rete: connesso via cavo", L"网络: 已通过网线连接"},
-    {L"Wi-Fi: sem conexão", L"Wi-Fi: not connected", L"Wi-Fi: sin conexión", L"Wi-Fi : non connecté", L"WLAN: nicht verbunden", L"Wi-Fi: non connesso", L"WLAN: 未连接"},
-    {L"Som: silenciado", L"Sound: muted", L"Sonido: silenciado", L"Son : coupé", L"Ton: stumm", L"Audio: disattivato", L"声音: 已静音"},
-    {L"Som: %s%", L"Sound: %s%", L"Sonido: %s%", L"Son : %s %", L"Ton: %s %", L"Audio: %s%", L"声音: %s%"},
-    {L"Ícones da bandeja", L"Tray Icons", L"Iconos de la bandeja", L"Icônes de la zone de notification", L"Infobereichssymbole", L"Icone dell’area di notifica", L"托盘图标"},
-    {L"Tocando agora: %s", L"Now Playing: %s", L"Reproduciendo: %s", L"À l’écoute : %s", L"Aktuelle Wiedergabe: %s", L"In riproduzione: %s", L"正在播放: %s"},
-    {L"Foco: Não Perturbe", L"Focus: Do Not Disturb", L"Concentración: No molestar", L"Concentration : Ne pas déranger", L"Fokus: Nicht stören", L"Full immersion: Non disturbare", L"专注: 勿扰"},
-    {L"Em uso: microfone e câmera", L"In use: microphone and camera", L"En uso: micrófono y cámara", L"En cours d’utilisation : micro et caméra", L"In Verwendung: Mikrofon und Kamera", L"In uso: microfono e fotocamera", L"使用中: 麦克风和摄像头"},
-    {L"Em uso: câmera", L"In use: camera", L"En uso: cámara", L"En cours d’utilisation : caméra", L"In Verwendung: Kamera", L"In uso: fotocamera", L"使用中: 摄像头"},
-    {L"Em uso: microfone", L"In use: microphone", L"En uso: micrófono", L"En cours d’utilisation : micro", L"In Verwendung: Mikrofon", L"In uso: microfono", L"使用中: 麦克风"},
-    {L"Recolher ícones", L"Collapse Icons", L"Contraer iconos", L"Réduire les icônes", L"Symbole einklappen", L"Comprimi icone", L"收起图标"},
-    {L"Mostrar todos os ícones", L"Show All Icons", L"Mostrar todos los iconos", L"Afficher toutes les icônes", L"Alle Symbole anzeigen", L"Mostra tutte le icone", L"显示所有图标"},
-    {L"Notificações (%s novas)", L"Notifications (%s new)", L"Notificaciones (%s nuevas)", L"Notifications (%s nouvelles)", L"Mitteilungen (%s neu)", L"Notifiche (%s nuove)", L"通知 (%s 条新通知)"},
-    {L"Tempo em %s", L"Weather in %s", L"El tiempo en %s", L"Météo à %s", L"Wetter in %s", L"Meteo a %s", L"%s 天气"},
-    {L"Para ver a agenda, importe um arquivo .ics em Ajustes da Barra de Menus → Calendário (pode importar vários).", L"To see your agenda, import an .ics file in Menu Bar Settings → Calendar (you can import several).", L"Para ver la agenda, importa un archivo .ics en Ajustes de la barra de menús → Calendario (puedes importar varios).", L"Pour voir l’agenda, importez un fichier .ics dans Réglages de la barre des menus → Calendrier (vous pouvez en importer plusieurs).", L"Um Termine zu sehen, importiere eine .ics-Datei unter Menüleisteneinstellungen → Kalender (mehrere möglich).", L"Per vedere l’agenda, importa un file .ics in Impostazioni barra dei menu → Calendario (puoi importarne più di uno).", L"要查看日程, 请在“菜单栏设置” → “日历”中导入 .ics 文件 (可导入多个)。"},
-    {L"A agenda que aparece ao clicar no relógio", L"The agenda that shows when you click the clock", L"La agenda que aparece al hacer clic en el reloj", L"L’agenda qui s’affiche en cliquant sur l’horloge", L"Die Termine, die beim Klick auf die Uhr erscheinen", L"L’agenda che compare facendo clic sull’orologio", L"点击时钟时显示的日程"},
-    {L"O arquivo fica onde está; mudanças nele aparecem na agenda", L"The file stays where it is; changes to it show up in the agenda", L"El archivo se queda donde está; sus cambios aparecen en la agenda", L"Le fichier reste à sa place ; ses modifications apparaissent dans l’agenda", L"Die Datei bleibt, wo sie ist; Änderungen erscheinen in den Terminen", L"Il file resta dov’è; le sue modifiche compaiono nell’agenda", L"文件保留在原位置; 其更改会显示在日程中"},
-    {L"Importar…", L"Import…", L"Importar…", L"Importer…", L"Importieren…", L"Importa…", L"导入…"},
-    {L"Remover", L"Remove", L"Quitar", L"Supprimer", L"Entfernen", L"Rimuovi", L"移除"},
-    {L"Calendários (.ics)", L"Calendars (.ics)", L"Calendarios (.ics)", L"Calendriers (.ics)", L"Kalender (.ics)", L"Calendari (.ics)", L"日历 (.ics)"},
-    {L"Onda", L"Wave", L"Onda", L"Vague", L"Welle", L"Onda", L"波浪"},
-    {L"Calendário", L"Calendar", L"Calendario", L"Calendrier", L"Kalender", L"Calendario", L"日历"},
-    {L"Importar arquivo .ics", L"Import .ics file", L"Importar archivo .ics", L"Importer un fichier .ics", L".ics-Datei importieren", L"Importa file .ics", L"导入 .ics 文件"},
-    {L"Remover os calendários importados", L"Remove imported calendars", L"Quitar los calendarios importados", L"Supprimer les calendriers importés", L"Importierte Kalender entfernen", L"Rimuovi i calendari importati", L"移除已导入的日历"},
-    {L"Calendário importado", L"Calendar imported", L"Calendario importado", L"Calendrier importé", L"Kalender importiert", L"Calendario importato", L"已导入日历"},
-    {L"%s calendários importados", L"%s calendars imported", L"%s calendarios importados", L"%s calendriers importés", L"%s Kalender importiert", L"%s calendari importati", L"已导入 %s 个日历"},
-    {L"Calendários importados removidos", L"Imported calendars removed", L"Calendarios importados quitados", L"Calendriers importés supprimés", L"Importierte Kalender entfernt", L"Calendari importati rimossi", L"已移除导入的日历"},
-    {L"Barra de progresso", L"Progress bar", L"Barra de progreso", L"Barre de progression", L"Fortschrittsleiste", L"Barra di avanzamento", L"进度条"},
-    {L"Linha", L"Line", L"Línea", L"Ligne", L"Linie", L"Linea", L"线条"},
-    {L"Linha colorida", L"Colored line", L"Línea de color", L"Ligne colorée", L"Farbige Linie", L"Linea colorata", L"彩色线条"},
-    {L"Somente a barra mostra as notificações", L"Only the bar shows notifications", L"Solo la barra muestra las notificaciones", L"Seule la barre affiche les notifications", L"Nur die Leiste zeigt Mitteilungen", L"Solo la barra mostra le notifiche", L"仅由菜单栏显示通知"},
-    {L"Com as pílulas ligadas: tira as faixas do Windows da tela; chamadas, alarmes e lembretes continuam", L"With pills on: takes the Windows banners off the screen; calls, alarms and reminders stay", L"Con las píldoras activadas: quita los banners de Windows de la pantalla; las llamadas, alarmas y recordatorios se mantienen", L"Avec les pastilles activées : retire les bannières Windows de l’écran ; appels, alarmes et rappels restent", L"Mit aktiven Pillen: nimmt die Windows-Banner vom Bildschirm; Anrufe, Wecker und Erinnerungen bleiben", L"Con le pillole attive: toglie i banner di Windows dallo schermo; chiamate, sveglie e promemoria restano", L"开启胶囊时：将 Windows 横幅移出屏幕；来电、闹钟和提醒仍会显示"},
-    {L"Responder", L"Reply", L"Responder", L"Répondre", L"Antworten", L"Rispondi", L"回复"},
-    {L"Digite uma resposta", L"Type a reply", L"Escribe una respuesta", L"Tapez une réponse", L"Antwort eingeben", L"Scrivi una risposta", L"输入回复"},
-    {L"Enviar", L"Send", L"Enviar", L"Envoyer", L"Senden", L"Invia", L"发送"},
-    {L"Resposta enviada", L"Reply sent", L"Respuesta enviada", L"Réponse envoyée", L"Antwort gesendet", L"Risposta inviata", L"回复已发送"},
-    {L"Não deu para responder daqui", L"Couldn’t reply from here", L"No se pudo responder desde aquí", L"Impossible de répondre d’ici", L"Antworten von hier nicht möglich", L"Impossibile rispondere da qui", L"无法在此回复"},
-    {L"Texto copiado: cole na conversa", L"Text copied: paste it in the chat", L"Texto copiado: pégalo en la conversación", L"Texte copié : collez-le dans la conversation", L"Text kopiert: im Chat einfügen", L"Testo copiato: incollalo nella chat", L"文本已复制: 请粘贴到对话中"},
-    {L"Recortado", L"Cut", L"Cortado", L"Coupé", L"Ausgeschnitten", L"Tagliato", L"已剪切"},
-    {L"Num Lock ativado", L"Num Lock on", L"Bloq Num activado", L"Verr. Num activé", L"Num-Taste an", L"Bloc Num attivo", L"数字锁定已开启"},
-    {L"Num Lock desativado", L"Num Lock off", L"Bloq Num desactivado", L"Verr. Num désactivé", L"Num-Taste aus", L"Bloc Num disattivato", L"数字锁定已关闭"},
-    {L"Scroll Lock ativado", L"Scroll Lock on", L"Bloq Despl activado", L"Arrêt défil activé", L"Rollen-Taste an", L"Bloc Scorr attivo", L"滚动锁定已开启"},
-    {L"Scroll Lock desativado", L"Scroll Lock off", L"Bloq Despl desactivado", L"Arrêt défil désactivé", L"Rollen-Taste aus", L"Bloc Scorr disattivato", L"滚动锁定已关闭"},
-    {L"Num Lock e Scroll Lock ligados e desligados", L"Num Lock and Scroll Lock on and off", L"Bloq Num y Bloq Despl activados y desactivados", L"Verr. Num et Arrêt défil activés et désactivés", L"Num- und Rollen-Taste an und aus", L"Bloc Num e Bloc Scorr attivati e disattivati", L"数字锁定和滚动锁定开启和关闭"},
-    {L"Caps Lock ativado", L"Caps Lock on", L"Bloq Mayús activado", L"Verr. Maj activé", L"Feststelltaste an", L"Bloc Maiusc attivo", L"大写锁定已开启"},
-    {L"Caps Lock desativado", L"Caps Lock off", L"Bloq Mayús desactivado", L"Verr. Maj désactivé", L"Feststelltaste aus", L"Bloc Maiusc disattivato", L"大写锁定已关闭"},
-    {L"Caps Lock ligado e desligado", L"Caps Lock on and off", L"Bloq Mayús activado y desactivado", L"Verr. Maj activé et désactivé", L"Feststelltaste an und aus", L"Bloc Maiusc attivato e disattivato", L"大写锁定开启和关闭"},
-    {L"Capturas e gravações de tela", L"Screenshots and screen recordings", L"Capturas y grabaciones de pantalla", L"Captures et enregistrements d’écran", L"Bildschirmfotos und -aufnahmen", L"Screenshot e registrazioni dello schermo", L"屏幕截图和屏幕录制"},
-    {L"Clique na pílula para abrir e editar", L"Click the pill to open and edit", L"Haz clic en la píldora para abrir y editar", L"Cliquez sur la pastille pour ouvrir et modifier", L"Auf die Pille klicken zum Öffnen und Bearbeiten", L"Fai clic sulla pillola per aprire e modificare", L"点击胶囊提示以打开和编辑"},
-    {L"Salva · clique para abrir e editar", L"Saved · click to open and edit", L"Guardada · haz clic para abrir y editar", L"Enregistrée · cliquez pour ouvrir et modifier", L"Gespeichert · zum Öffnen und Bearbeiten klicken", L"Salvata · fai clic per aprire e modificare", L"已保存 · 点击以打开和编辑"},
-    {L"Avisos que dá para abrir ou responder ficam 2,5 vezes mais", L"Notices you can open or reply to stay 2.5 times longer", L"Los avisos que se pueden abrir o responder duran 2,5 veces más", L"Les avis qu’on peut ouvrir ou auxquels on peut répondre restent 2,5 fois plus longtemps", L"Hinweise, die man öffnen oder beantworten kann, bleiben 2,5-mal länger", L"Gli avvisi che si possono aprire o a cui rispondere restano 2,5 volte di più", L"可打开或回复的提示停留时间延长 2.5 倍"},
-    {L"Silenciar o microfone", L"Mute Microphone", L"Silenciar el micrófono", L"Couper le micro", L"Mikrofon stummschalten", L"Disattiva il microfono", L"将麦克风静音"},
-    {L"Nenhum microfone", L"No Microphone", L"Ningún micrófono", L"Aucun micro", L"Kein Mikrofon", L"Nessun microfono", L"没有麦克风"},
-    {L"Nenhum app usando a câmera", L"No App Is Using the Camera", L"Ninguna app usa la cámara", L"Aucune app n’utilise la caméra", L"Keine App verwendet die Kamera", L"Nessuna app usa la fotocamera", L"没有应用在使用相机"},
-    {L"Microfone silenciado", L"Microphone muted", L"Micrófono silenciado", L"Micro coupé", L"Mikrofon stumm", L"Microfono disattivato", L"麦克风已静音"},
-    {L"Microfone ativado", L"Microphone on", L"Micrófono activado", L"Micro activé", L"Mikrofon an", L"Microfono attivo", L"麦克风已开启"},
-    {L"Microfone", L"Microphone", L"Micrófono", L"Micro", L"Mikrofon", L"Microfono", L"麦克风"},
-    {L"Câmera", L"Camera", L"Cámara", L"Caméra", L"Kamera", L"Fotocamera", L"相机"},
-    {L"Microfone e câmera", L"Microphone and camera", L"Micrófono y cámara", L"Micro et caméra", L"Mikrofon und Kamera", L"Microfono e fotocamera", L"麦克风和相机"},
-    {L"Laranja e verde quando um app usa o microfone ou a câmera; clique para ver quem está usando e silenciar o microfone", L"Orange and green when an app uses the microphone or camera; click to see who's using them and mute the microphone", L"Naranja y verde cuando una app usa el micrófono o la cámara; haz clic para ver quién los usa y silenciar el micrófono", L"Orange et vert quand une app utilise le micro ou la caméra ; cliquez pour voir qui les utilise et couper le micro", L"Orange und grün, wenn eine App Mikrofon oder Kamera nutzt; klicken, um zu sehen, wer sie nutzt, und das Mikrofon stummzuschalten", L"Arancione e verde quando un’app usa il microfono o la fotocamera; fai clic per vedere chi li usa e disattivare il microfono", L"有应用使用麦克风或相机时显示橙色和绿色；点击可查看使用者并将麦克风静音"},
+    {L"Nova janela", L"New Window", L"Nueva ventana", L"Nouvelle fenêtre", L"Neues Fenster", L"Nuova finestra", L"新建窗口", L"Новое окно"},
+    {L"Abrir...", L"Open...", L"Abrir...", L"Ouvrir...", L"Öffnen...", L"Apri...", L"打开...", L"Открыть..."},
+    {L"Salvar", L"Save", L"Guardar", L"Enregistrer", L"Speichern", L"Salva", L"保存", L"Сохранить"},
+    {L"Salvar como...", L"Save As...", L"Guardar como...", L"Enregistrer sous...", L"Speichern unter...", L"Salva con nome...", L"另存为...", L"Сохранить как..."},
+    {L"Imprimir...", L"Print...", L"Imprimir...", L"Imprimer...", L"Drucken...", L"Stampa...", L"打印...", L"Печать..."},
+    {L"Fechar janela", L"Close Window", L"Cerrar ventana", L"Fermer la fenêtre", L"Fenster schließen", L"Chiudi finestra", L"关闭窗口", L"Закрыть окно"},
+    {L"Desfazer", L"Undo", L"Deshacer", L"Annuler", L"Rückgängig", L"Annulla", L"撤销", L"Отменить"},
+    {L"Refazer", L"Redo", L"Rehacer", L"Rétablir", L"Wiederholen", L"Ripeti", L"重做", L"Повторить"},
+    {L"Recortar", L"Cut", L"Cortar", L"Couper", L"Ausschneiden", L"Taglia", L"剪切", L"Вырезать"},
+    {L"Copiar", L"Copy", L"Copiar", L"Copier", L"Kopieren", L"Copia", L"复制", L"Копировать"},
+    {L"Colar", L"Paste", L"Pegar", L"Coller", L"Einfügen", L"Incolla", L"粘贴", L"Вставить"},
+    {L"Selecionar tudo", L"Select All", L"Seleccionar todo", L"Tout sélectionner", L"Alles auswählen", L"Seleziona tutto", L"全选", L"Выбрать все"},
+    {L"Localizar...", L"Find...", L"Buscar...", L"Rechercher...", L"Suchen...", L"Trova...", L"查找...", L"Найти..."},
+    {L"Emojis e símbolos", L"Emoji & Symbols", L"Emojis y símbolos", L"Emojis et symboles", L"Emojis und Symbole", L"Emoji e simboli", L"表情符号和符号", L"Эмодзи и символы"},
+    {L"Ampliar", L"Zoom In", L"Acercar", L"Zoom avant", L"Vergrößern", L"Ingrandisci", L"放大", L"Увеличить"},
+    {L"Reduzir", L"Zoom Out", L"Alejar", L"Zoom arrière", L"Verkleinern", L"Riduci", L"缩小", L"Уменьшить"},
+    {L"Tamanho real", L"Actual Size", L"Tamaño real", L"Taille réelle", L"Originalgröße", L"Dimensioni reali", L"实际大小", L"Реальный размер"},
+    {L"Tela cheia", L"Full Screen", L"Pantalla completa", L"Plein écran", L"Vollbild", L"Schermo intero", L"全屏", L"Полноэкранный режим"},
+    {L"Ajuda", L"Help", L"Ayuda", L"Aide", L"Hilfe", L"Aiuto", L"帮助", L"Справка"},
+    {L"Nova guia", L"New Tab", L"Nueva pestaña", L"Nouvel onglet", L"Neuer Tab", L"Nuova scheda", L"新建标签页", L"Новая вкладка"},
+    {L"Nova janela anônima", L"New Private Window", L"Nueva ventana privada", L"Nouvelle fenêtre privée", L"Neues privates Fenster", L"Nuova finestra privata", L"新建隐私窗口", L"Новое приватное окно"},
+    {L"Reabrir guia fechada", L"Reopen Closed Tab", L"Volver a abrir pestaña cerrada", L"Rouvrir l’onglet fermé", L"Geschlossenen Tab wieder öffnen", L"Riapri scheda chiusa", L"重新打开关闭的标签页", L"Открыть закрытую вкладку"},
+    {L"Abrir arquivo...", L"Open File...", L"Abrir archivo...", L"Ouvrir un fichier...", L"Datei öffnen...", L"Apri file...", L"打开文件...", L"Открыть файл..."},
+    {L"Abrir endereço...", L"Open Location...", L"Abrir dirección...", L"Ouvrir l’adresse...", L"Adresse öffnen...", L"Apri indirizzo...", L"打开地址...", L"Открыть адрес..."},
+    {L"Fechar guia", L"Close Tab", L"Cerrar pestaña", L"Fermer l’onglet", L"Tab schließen", L"Chiudi scheda", L"关闭标签页", L"Закрыть вкладку"},
+    {L"Salvar página como...", L"Save Page As...", L"Guardar página como...", L"Enregistrer la page sous...", L"Seite speichern unter...", L"Salva pagina con nome...", L"网页另存为...", L"Сохранить страницу как..."},
+    {L"Colar sem formatação", L"Paste Without Formatting", L"Pegar sin formato", L"Coller sans mise en forme", L"Ohne Formatierung einfügen", L"Incolla senza formattazione", L"粘贴为纯文本", L"Вставить без форматирования"},
+    {L"Localizar", L"Find", L"Buscar", L"Rechercher", L"Suchen", L"Trova", L"查找", L"Найти"},
+    {L"Localizar próximo", L"Find Next", L"Buscar siguiente", L"Rechercher le suivant", L"Weitersuchen", L"Trova successivo", L"查找下一个", L"Найти далее"},
+    {L"Localizar anterior", L"Find Previous", L"Buscar anterior", L"Rechercher le précédent", L"Rückwärts suchen", L"Trova precedente", L"查找上一个", L"Найти ранее"},
+    {L"Mostrar barra de favoritos", L"Show Favorites Bar", L"Mostrar barra de favoritos", L"Afficher la barre des favoris", L"Favoritenleiste anzeigen", L"Mostra barra dei preferiti", L"显示收藏夹栏", L"Показать панель избранного"},
+    {L"Recarregar esta página", L"Reload This Page", L"Volver a cargar esta página", L"Actualiser cette page", L"Diese Seite neu laden", L"Ricarica questa pagina", L"重新加载此页", L"Обновить страницу"},
+    {L"Forçar recarregamento", L"Hard Reload", L"Forzar recarga", L"Forcer l’actualisation", L"Neu laden erzwingen", L"Forza ricaricamento", L"强制重新加载", L"Полная перезагрузка"},
+    {L"Entrar em tela cheia", L"Enter Full Screen", L"Entrar en pantalla completa", L"Passer en plein écran", L"Vollbild aktivieren", L"Attiva schermo intero", L"进入全屏", L"Войти в полноэкранный режим"},
+    {L"Desenvolvedor", L"Developer", L"Desarrollador", L"Développeur", L"Entwickler", L"Sviluppatore", L"开发者", L"Разработчик"},
+    {L"Ver código-fonte", L"View Source", L"Ver código fuente", L"Afficher le code source", L"Quelltext anzeigen", L"Visualizza sorgente", L"查看源代码", L"Просмотр кода страницы"},
+    {L"Ferramentas do desenvolvedor", L"Developer Tools", L"Herramientas de desarrollo", L"Outils de développement", L"Entwicklertools", L"Strumenti per sviluppatori", L"开发者工具", L"Инструменты разработчика"},
+    {L"Página inicial", L"Home", L"Página de inicio", L"Page d’accueil", L"Startseite", L"Pagina iniziale", L"主页", L"Домашняя страница"},
+    {L"Voltar", L"Back", L"Atrás", L"Précédent", L"Zurück", L"Indietro", L"后退", L"Назад"},
+    {L"Avançar", L"Forward", L"Adelante", L"Suivant", L"Vorwärts", L"Avanti", L"前进", L"Вперед"},
+    {L"Mostrar histórico completo", L"Show Full History", L"Mostrar historial completo", L"Afficher tout l’historique", L"Gesamten Verlauf anzeigen", L"Mostra cronologia completa", L"显示全部历史记录", L"Показать всю историю"},
+    {L"Limpar dados de navegação...", L"Clear Browsing Data...", L"Borrar datos de navegación...", L"Effacer les données de navigation...", L"Browserdaten löschen...", L"Cancella dati di navigazione...", L"清除浏览数据...", L"Очистить данные браузера..."},
+    {L"Gerenciador de favoritos", L"Favorites Manager", L"Administrador de favoritos", L"Gestionnaire de favoris", L"Favoritenverwaltung", L"Gestione preferiti", L"收藏夹管理器", L"Диспетчер избранного"},
+    {L"Adicionar esta página aos favoritos...", L"Add This Page to Favorites...", L"Agregar esta página a favoritos...", L"Ajouter cette page aux favoris...", L"Diese Seite zu Favoriten hinzufügen...", L"Aggiungi questa pagina ai preferiti...", L"将此页添加到收藏夹...", L"Добавить страницу в избранное..."},
+    {L"Adicionar todas as guias aos favoritos...", L"Add All Tabs to Favorites...", L"Agregar todas las pestañas a favoritos...", L"Ajouter tous les onglets aux favoris...", L"Alle Tabs zu Favoriten hinzufügen...", L"Aggiungi tutte le schede ai preferiti...", L"将所有标签页添加到收藏夹...", L"Добавить все вкладки в избранное..."},
+    {L"Selecionar próxima guia", L"Select Next Tab", L"Seleccionar pestaña siguiente", L"Sélectionner l’onglet suivant", L"Nächsten Tab auswählen", L"Seleziona scheda successiva", L"选择下一个标签页", L"Следующая вкладка"},
+    {L"Selecionar guia anterior", L"Select Previous Tab", L"Seleccionar pestaña anterior", L"Sélectionner l’onglet précédent", L"Vorherigen Tab auswählen", L"Seleziona scheda precedente", L"选择上一个标签页", L"Предыдущая вкладка"},
+    {L"Guia 1", L"Tab 1", L"Pestaña 1", L"Onglet 1", L"Tab 1", L"Scheda 1", L"标签页 1", L"Вкладка 1"},
+    {L"Guia 2", L"Tab 2", L"Pestaña 2", L"Onglet 2", L"Tab 2", L"Scheda 2", L"标签页 2", L"Вкладка 2"},
+    {L"Guia 3", L"Tab 3", L"Pestaña 3", L"Onglet 3", L"Tab 3", L"Scheda 3", L"标签页 3", L"Вкладка 3"},
+    {L"Guia 4", L"Tab 4", L"Pestaña 4", L"Onglet 4", L"Tab 4", L"Scheda 4", L"标签页 4", L"Вкладка 4"},
+    {L"Última guia", L"Last Tab", L"Última pestaña", L"Dernier onglet", L"Letzter Tab", L"Ultima scheda", L"最后一个标签页", L"Последняя вкладка"},
+    {L"Downloads", L"Downloads", L"Descargas", L"Téléchargements", L"Downloads", L"Download", L"下载", L"Загрузки"},
+    {L"Gerenciador de tarefas do navegador", L"Browser Task Manager", L"Administrador de tareas del navegador", L"Gestionnaire de tâches du navigateur", L"Browser-Task-Manager", L"Gestione attività del browser", L"浏览器任务管理器", L"Диспетчер задач браузера"},
+    {L"Central de Ajuda", L"Help Center", L"Centro de ayuda", L"Centre d’aide", L"Hilfecenter", L"Centro assistenza", L"帮助中心", L"Центр справки"},
+    {L"Nova pasta", L"New Folder", L"Nueva carpeta", L"Nouveau dossier", L"Neuer Ordner", L"Nuova cartella", L"新建文件夹", L"Новая папка"},
+    {L"Abrir", L"Open", L"Abrir", L"Ouvrir", L"Öffnen", L"Apri", L"打开", L"Открыть"},
+    {L"Propriedades", L"Properties", L"Propiedades", L"Propriétés", L"Eigenschaften", L"Proprietà", L"属性", L"Свойства"},
+    {L"Renomear", L"Rename", L"Cambiar nombre", L"Renommer", L"Umbenennen", L"Rinomina", L"重命名", L"Переименовать"},
+    {L"Mover para a Lixeira", L"Move to Recycle Bin", L"Mover a la papelera de reciclaje", L"Déplacer vers la corbeille", L"In den Papierkorb verschieben", L"Sposta nel Cestino", L"移到回收站", L"Переместить в корзину"},
+    {L"Excluir permanentemente", L"Delete Permanently", L"Eliminar permanentemente", L"Supprimer définitivement", L"Endgültig löschen", L"Elimina definitivamente", L"永久删除", L"Удалить навсегда"},
+    {L"Copiar como caminho", L"Copy as Path", L"Copiar como ruta de acceso", L"Copier en tant que chemin d’accès", L"Als Pfad kopieren", L"Copia come percorso", L"复制为路径", L"Копировать как путь"},
+    {L"Buscar", L"Search", L"Buscar", L"Rechercher", L"Suchen", L"Cerca", L"搜索", L"Поиск"},
+    {L"Ícones extragrandes", L"Extra Large Icons", L"Iconos muy grandes", L"Très grandes icônes", L"Extra große Symbole", L"Icone molto grandi", L"超大图标", L"Огромные значки"},
+    {L"Ícones grandes", L"Large Icons", L"Iconos grandes", L"Grandes icônes", L"Große Symbole", L"Icone grandi", L"大图标", L"Крупные значки"},
+    {L"Ícones médios", L"Medium Icons", L"Iconos medianos", L"Icônes moyennes", L"Mittelgroße Symbole", L"Icone medie", L"中等图标", L"Обычные значки"},
+    {L"Ícones pequenos", L"Small Icons", L"Iconos pequeños", L"Petites icônes", L"Kleine Symbole", L"Icone piccole", L"小图标", L"Мелкие значки"},
+    {L"Lista", L"List", L"Lista", L"Liste", L"Liste", L"Elenco", L"列表", L"Список"},
+    {L"Detalhes", L"Details", L"Detalles", L"Détails", L"Details", L"Dettagli", L"详细信息", L"Таблица"},
+    {L"Blocos", L"Tiles", L"Mosaicos", L"Mosaïques", L"Kacheln", L"Riquadri", L"平铺", L"Плитка"},
+    {L"Conteúdo", L"Content", L"Contenido", L"Contenu", L"Inhalt", L"Contenuto", L"内容", L"Содержимое"},
+    {L"Painel de detalhes", L"Details Pane", L"Panel de detalles", L"Volet Détails", L"Detailbereich", L"Riquadro dettagli", L"详细信息窗格", L"Область сведений"},
+    {L"Painel de visualização", L"Preview Pane", L"Panel de vista previa", L"Volet de visualisation", L"Vorschaufenster", L"Riquadro di anteprima", L"预览窗格", L"Область просмотра"},
+    {L"Atualizar", L"Refresh", L"Actualizar", L"Actualiser", L"Aktualisieren", L"Aggiorna", L"刷新", L"Обновить"},
+    {L"Pasta superior", L"Enclosing Folder", L"Carpeta superior", L"Dossier parent", L"Übergeordneter Ordner", L"Cartella superiore", L"上一级文件夹", L"Родительская папка"},
+    {L"Novo arquivo de texto", L"New Text File", L"Nuevo archivo de texto", L"Nouveau fichier texte", L"Neue Textdatei", L"Nuovo file di testo", L"新建文本文件", L"Новый текстовый файл"},
+    {L"Abrir pasta...", L"Open Folder...", L"Abrir carpeta...", L"Ouvrir le dossier...", L"Ordner öffnen...", L"Apri cartella...", L"打开文件夹...", L"Открыть папку..."},
+    {L"Salvar tudo", L"Save All", L"Guardar todo", L"Tout enregistrer", L"Alle speichern", L"Salva tutto", L"全部保存", L"Сохранить все"},
+    {L"Preferências", L"Preferences", L"Preferencias", L"Préférences", L"Einstellungen", L"Preferenze", L"首选项", L"Настройки"},
+    {L"Configurações", L"Settings", L"Configuración", L"Paramètres", L"Einstellungen", L"Impostazioni", L"设置", L"Параметры"},
+    {L"Atalhos de teclado", L"Keyboard Shortcuts", L"Métodos abreviados de teclado", L"Raccourcis clavier", L"Tastenkombinationen", L"Scelte rapide da tastiera", L"键盘快捷方式", L"Сочетания клавиш"},
+    {L"Tema de cores", L"Color Theme", L"Tema de color", L"Thème de couleur", L"Farbdesign", L"Tema colori", L"颜色主题", L"Цветовая тема"},
+    {L"Fechar editor", L"Close Editor", L"Cerrar editor", L"Fermer l’éditeur", L"Editor schließen", L"Chiudi editor", L"关闭编辑器", L"Закрыть редактор"},
+    {L"Fechar pasta", L"Close Folder", L"Cerrar carpeta", L"Fermer le dossier", L"Ordner schließen", L"Chiudi cartella", L"关闭文件夹", L"Закрыть папку"},
+    {L"Substituir", L"Replace", L"Reemplazar", L"Remplacer", L"Ersetzen", L"Sostituisci", L"替换", L"Заменить"},
+    {L"Localizar nos arquivos", L"Find in Files", L"Buscar en archivos", L"Rechercher dans les fichiers", L"In Dateien suchen", L"Trova nei file", L"在文件中查找", L"Найти в файлах"},
+    {L"Substituir nos arquivos", L"Replace in Files", L"Reemplazar en archivos", L"Remplacer dans les fichiers", L"In Dateien ersetzen", L"Sostituisci nei file", L"在文件中替换", L"Заменить в файлах"},
+    {L"Comentar linha", L"Comment Line", L"Comentar línea", L"Commenter la ligne", L"Zeile auskommentieren", L"Commenta riga", L"注释行", L"Закомментировать строку"},
+    {L"Remover comentário", L"Uncomment", L"Quitar comentario", L"Supprimer le commentaire", L"Kommentar entfernen", L"Rimuovi commento", L"取消注释", L"Раскомментировать"},
+    {L"Formatar documento", L"Format Document", L"Dar formato al documento", L"Mettre en forme le document", L"Dokument formatieren", L"Formatta documento", L"格式化文档", L"Форматировать документ"},
+    {L"Expandir seleção", L"Expand Selection", L"Expandir selección", L"Développer la sélection", L"Auswahl erweitern", L"Espandi selezione", L"扩大选区", L"Расширить выделение"},
+    {L"Reduzir seleção", L"Shrink Selection", L"Reducir selección", L"Réduire la sélection", L"Auswahl verkleinern", L"Riduci selezione", L"缩小选区", L"Сузить выделение"},
+    {L"Copiar linha acima", L"Copy Line Up", L"Copiar línea arriba", L"Copier la ligne vers le haut", L"Zeile nach oben kopieren", L"Copia riga sopra", L"向上复制行", L"Копировать строку вверх"},
+    {L"Copiar linha abaixo", L"Copy Line Down", L"Copiar línea abajo", L"Copier la ligne vers le bas", L"Zeile nach unten kopieren", L"Copia riga sotto", L"向下复制行", L"Копировать строку вниз"},
+    {L"Mover linha acima", L"Move Line Up", L"Mover línea arriba", L"Déplacer la ligne vers le haut", L"Zeile nach oben verschieben", L"Sposta riga in alto", L"向上移动行", L"Переместить строку вверх"},
+    {L"Mover linha abaixo", L"Move Line Down", L"Mover línea abajo", L"Déplacer la ligne vers le bas", L"Zeile nach unten verschieben", L"Sposta riga in basso", L"向下移动行", L"Переместить строку вниз"},
+    {L"Adicionar cursor acima", L"Add Cursor Above", L"Agregar cursor arriba", L"Ajouter un curseur au-dessus", L"Cursor oberhalb hinzufügen", L"Aggiungi cursore sopra", L"在上方添加光标", L"Добавить курсор выше"},
+    {L"Adicionar cursor abaixo", L"Add Cursor Below", L"Agregar cursor abajo", L"Ajouter un curseur en dessous", L"Cursor unterhalb hinzufügen", L"Aggiungi cursore sotto", L"在下方添加光标", L"Добавить курсор ниже"},
+    {L"Adicionar próxima ocorrência", L"Add Next Occurrence", L"Agregar siguiente repetición", L"Ajouter l’occurrence suivante", L"Nächstes Vorkommen hinzufügen", L"Aggiungi occorrenza successiva", L"添加下一个匹配项", L"Добавить следующее вхождение"},
+    {L"Selecionar todas as ocorrências", L"Select All Occurrences", L"Seleccionar todas las repeticiones", L"Sélectionner toutes les occurrences", L"Alle Vorkommen auswählen", L"Seleziona tutte le occorrenze", L"选择所有匹配项", L"Выбрать все вхождения"},
+    {L"Paleta de comandos...", L"Command Palette...", L"Paleta de comandos...", L"Palette de commandes...", L"Befehlspalette...", L"Riquadro comandi...", L"命令面板...", L"Палитра команд..."},
+    {L"Abrir rapidamente...", L"Quick Open...", L"Apertura rápida...", L"Ouverture rapide...", L"Schnell öffnen...", L"Apertura rapida...", L"快速打开...", L"Быстрое открытие..."},
+    {L"Explorador", L"Explorer", L"Explorador", L"Explorateur", L"Explorer", L"Esplora risorse", L"资源管理器", L"Проводник"},
+    {L"Pesquisa", L"Search", L"Búsqueda", L"Recherche", L"Suche", L"Ricerca", L"搜索", L"Поиск"},
+    {L"Controle do código-fonte", L"Source Control", L"Control de código fuente", L"Contrôle de code source", L"Quellcodeverwaltung", L"Controllo del codice sorgente", L"源代码管理", L"Система управления версиями"},
+    {L"Executar e depurar", L"Run and Debug", L"Ejecutar y depurar", L"Exécuter et déboguer", L"Ausführen und Debuggen", L"Esegui e debug", L"运行和调试", L"Запуск и отладка"},
+    {L"Extensões", L"Extensions", L"Extensiones", L"Extensions", L"Erweiterungen", L"Estensioni", L"扩展", L"Расширения"},
+    {L"Problemas", L"Problems", L"Problemas", L"Problèmes", L"Probleme", L"Problemi", L"问题", L"Проблемы"},
+    {L"Saída", L"Output", L"Salida", L"Sortie", L"Ausgabe", L"Uscita", L"输出", L"Вывод"},
+    {L"Mostrar/ocultar painel", L"Toggle Panel", L"Mostrar u ocultar panel", L"Afficher/masquer le panneau", L"Bereich ein-/ausblenden", L"Mostra/nascondi pannello", L"切换面板", L"Показать/скрыть панель"},
+    {L"Mostrar/ocultar barra lateral", L"Toggle Sidebar", L"Mostrar u ocultar barra lateral", L"Afficher/masquer la barre latérale", L"Seitenleiste ein-/ausblenden", L"Mostra/nascondi barra laterale", L"切换侧边栏", L"Показать/скрыть боковую панель"},
+    {L"Quebra automática de linha", L"Word Wrap", L"Ajuste de línea", L"Retour automatique à la ligne", L"Zeilenumbruch", L"A capo automatico", L"自动换行", L"Перенос по словам"},
+    {L"Ir para arquivo...", L"Go to File...", L"Ir al archivo...", L"Atteindre le fichier...", L"Gehe zu Datei...", L"Vai al file...", L"转到文件...", L"Перейти к файлу..."},
+    {L"Ir para símbolo...", L"Go to Symbol...", L"Ir al símbolo...", L"Atteindre le symbole...", L"Gehe zu Symbol...", L"Vai al simbolo...", L"转到符号...", L"Перейти к символу..."},
+    {L"Ir para linha...", L"Go to Line...", L"Ir a la línea...", L"Atteindre la ligne...", L"Gehe zu Zeile...", L"Vai alla riga...", L"转到行...", L"Перейти к строке..."},
+    {L"Ir para definição", L"Go to Definition", L"Ir a la definición", L"Atteindre la définition", L"Gehe zu Definition", L"Vai alla definizione", L"转到定义", L"Перейти к определению"},
+    {L"Próximo problema", L"Next Problem", L"Problema siguiente", L"Problème suivant", L"Nächstes Problem", L"Problema successivo", L"下一个问题", L"Следующая проблема"},
+    {L"Problema anterior", L"Previous Problem", L"Problema anterior", L"Problème précédent", L"Vorheriges Problem", L"Problema precedente", L"上一个问题", L"Предыдущая проблема"},
+    {L"Iniciar depuração", L"Start Debugging", L"Iniciar depuración", L"Démarrer le débogage", L"Debuggen starten", L"Avvia debug", L"启动调试", L"Начать отладку"},
+    {L"Executar sem depuração", L"Run Without Debugging", L"Ejecutar sin depuración", L"Exécuter sans débogage", L"Ohne Debuggen ausführen", L"Esegui senza debug", L"以非调试模式运行", L"Запуск без отладки"},
+    {L"Parar depuração", L"Stop Debugging", L"Detener depuración", L"Arrêter le débogage", L"Debuggen beenden", L"Arresta debug", L"停止调试", L"Остановить отладку"},
+    {L"Reiniciar depuração", L"Restart Debugging", L"Reiniciar depuración", L"Redémarrer le débogage", L"Debuggen neu starten", L"Riavvia debug", L"重启调试", L"Перезапустить отладку"},
+    {L"Alternar ponto de interrupção", L"Toggle Breakpoint", L"Alternar punto de interrupción", L"Activer/désactiver le point d’arrêt", L"Haltepunkt umschalten", L"Attiva/disattiva punto di interruzione", L"切换断点", L"Точка останова"},
+    {L"Depuração: passar por cima", L"Debug: Step Over", L"Depurar: paso a paso por procedimientos", L"Débogage : pas à pas principal", L"Debuggen: Prozedurschritt", L"Debug: esegui istruzione/routine", L"调试: 单步跳过", L"Отладка: шаг с обходом"},
+    {L"Depuração: entrar", L"Debug: Step Into", L"Depurar: paso a paso por instrucciones", L"Débogage : pas à pas détaillé", L"Debuggen: Einzelschritt", L"Debug: esegui istruzione", L"调试: 单步执行", L"Отладка: шаг с заходом"},
+    {L"Mostrar todos os comandos", L"Show All Commands", L"Mostrar todos los comandos", L"Afficher toutes les commandes", L"Alle Befehle anzeigen", L"Mostra tutti i comandi", L"显示所有命令", L"Показать все команды"},
+    {L"Referência de atalhos", L"Keyboard Shortcuts Reference", L"Referencia de métodos abreviados", L"Référence des raccourcis", L"Tastenkombinationsreferenz", L"Guida alle scelte rapide", L"快捷键参考", L"Справочник сочетаний клавиш"},
+    {L"Novo", L"New", L"Nuevo", L"Nouveau", L"Neu", L"Nuovo", L"新建", L"Создать"},
+    {L"Fechar", L"Close", L"Cerrar", L"Fermer", L"Schließen", L"Chiudi", L"关闭", L"Закрыть"},
+    {L"Colar especial...", L"Paste Special...", L"Pegado especial...", L"Collage spécial...", L"Inhalte einfügen...", L"Incolla speciale...", L"选择性粘贴...", L"Специальная вставка..."},
+    {L"Substituir...", L"Replace...", L"Reemplazar...", L"Remplacer...", L"Ersetzen...", L"Sostituisci...", L"替换...", L"Заменить..."},
+    {L"Negrito", L"Bold", L"Negrita", L"Gras", L"Fett", L"Grassetto", L"加粗", L"Полужирный"},
+    {L"Itálico", L"Italic", L"Cursiva", L"Italique", L"Kursiv", L"Corsivo", L"倾斜", L"Курсив"},
+    {L"Sublinhado", L"Underline", L"Subrayado", L"Souligné", L"Unterstrichen", L"Sottolineato", L"下划线", L"Подчеркнутый"},
+    {L"Aumentar fonte", L"Increase Font Size", L"Aumentar tamaño de fuente", L"Augmenter la taille de police", L"Schriftgrad vergrößern", L"Aumenta dimensione carattere", L"增大字号", L"Увеличить размер шрифта"},
+    {L"Diminuir fonte", L"Decrease Font Size", L"Disminuir tamaño de fuente", L"Réduire la taille de police", L"Schriftgrad verkleinern", L"Riduci dimensione carattere", L"减小字号", L"Уменьшить размер шрифта"},
+    {L"Alinhar à esquerda", L"Align Left", L"Alinear a la izquierda", L"Aligner à gauche", L"Linksbündig", L"Allinea a sinistra", L"左对齐", L"По левому краю"},
+    {L"Centralizar", L"Center", L"Centrar", L"Centrer", L"Zentriert", L"Centra", L"居中", L"По центру"},
+    {L"Alinhar à direita", L"Align Right", L"Alinear a la derecha", L"Aligner à droite", L"Rechtsbündig", L"Allinea a destra", L"右对齐", L"По правому краю"},
+    {L"Justificar", L"Justify", L"Justificar", L"Justifier", L"Blocksatz", L"Giustifica", L"两端对齐", L"По ширине"},
+    {L"Fonte...", L"Font...", L"Fuente...", L"Police...", L"Schriftart...", L"Carattere...", L"字体...", L"Шрифт..."},
+    {L"Formatar células...", L"Format Cells...", L"Formato de celdas...", L"Format de cellule...", L"Zellen formatieren...", L"Formato celle...", L"设置单元格格式...", L"Формат ячеек..."},
+    {L"Função...", L"Function...", L"Función...", L"Fonction...", L"Funktion...", L"Funzione...", L"函数...", L"Функция..."},
+    {L"Soma automática", L"AutoSum", L"Autosuma", L"Somme automatique", L"AutoSumme", L"Somma automatica", L"自动求和", L"Автосумма"},
+    {L"Comentário", L"Comment", L"Comentario", L"Commentaire", L"Kommentar", L"Commento", L"批注", L"Примечание"},
+    {L"Nova planilha", L"New Sheet", L"Nueva hoja", L"Nouvelle feuille", L"Neues Blatt", L"Nuovo foglio", L"新建工作表", L"Новый лист"},
+    {L"Mostrar/ocultar faixa de opções", L"Show/Hide Ribbon", L"Mostrar u ocultar cinta de opciones", L"Afficher/masquer le ruban", L"Menüband ein-/ausblenden", L"Mostra/nascondi barra multifunzione", L"显示/隐藏功能区", L"Показать/скрыть ленту"},
+    {L"Ortografia e gramática", L"Spelling & Grammar", L"Ortografía y gramática", L"Grammaire et orthographe", L"Rechtschreibung und Grammatik", L"Controllo ortografia e grammatica", L"拼写和语法", L"Орфография и грамматика"},
+    {L"Reproduzir do início", L"Play from Start", L"Reproducir desde el principio", L"Lire depuis le début", L"Von Beginn an", L"Riproduci dall’inizio", L"从头开始放映", L"Показ с начала"},
+    {L"Reproduzir do slide atual", L"Play from Current Slide", L"Reproducir desde la diapositiva actual", L"Lire à partir de la diapositive actuelle", L"Ab aktueller Folie", L"Riproduci dalla diapositiva corrente", L"从当前幻灯片开始", L"Показ с текущего слайда"},
+    {L"Novo slide", L"New Slide", L"Nueva diapositiva", L"Nouvelle diapositive", L"Neue Folie", L"Nuova diapositiva", L"新建幻灯片", L"Новый слайд"},
+    {L"Duplicar", L"Duplicate", L"Duplicar", L"Dupliquer", L"Duplizieren", L"Duplica", L"复制", L"Дублировать"},
+    {L"Ajuda do Office", L"Office Help", L"Ayuda de Office", L"Aide Office", L"Office-Hilfe", L"Guida di Office", L"Office 帮助", L"Справка Office"},
+    {L"Área de Trabalho", L"Desktop", L"Escritorio", L"Bureau", L"Desktop", L"Desktop", L"桌面", L"Рабочий стол"},
+    {L"Documentos", L"Documents", L"Documentos", L"Documents", L"Dokumente", L"Documenti", L"文档", L"Документы"},
+    {L"Imagens", L"Pictures", L"Imágenes", L"Images", L"Bilder", L"Immagini", L"图片", L"Изображения"},
+    {L"Músicas", L"Music", L"Música", L"Musique", L"Musik", L"Musica", L"音乐", L"Музыка"},
+    {L"Vídeos", L"Videos", L"Vídeos", L"Vidéos", L"Videos", L"Video", L"视频", L"Видео"},
+    {L"Este Computador", L"This PC", L"Este equipo", L"Ce PC", L"Dieser PC", L"Questo PC", L"此电脑", L"Этот компьютер"},
+    {L"Rede", L"Network", L"Red", L"Réseau", L"Netzwerk", L"Rete", L"网络", L"Сеть"},
+    {L"Lixeira", L"Recycle Bin", L"Papelera de reciclaje", L"Corbeille", L"Papierkorb", L"Cestino", L"回收站", L"Корзина"},
+    {L"Painel de Controle", L"Control Panel", L"Panel de control", L"Panneau de configuration", L"Systemsteuerung", L"Pannello di controllo", L"控制面板", L"Панель управления"},
+    {L"Janela", L"Window", L"Ventana", L"Fenêtre", L"Fenster", L"Finestra", L"窗口", L"Окно"},
+    {L"Arquivo", L"File", L"Archivo", L"Fichier", L"Datei", L"File", L"文件", L"Файл"},
+    {L"Editar", L"Edit", L"Editar", L"Édition", L"Bearbeiten", L"Modifica", L"编辑", L"Правка"},
+    {L"Visualizar", L"View", L"Ver", L"Présentation", L"Darstellung", L"Vista", L"显示", L"Вид"},
+    {L"Ir", L"Go", L"Ir", L"Aller", L"Gehe zu", L"Vai", L"前往", L"Переход"},
+    {L"Histórico", L"History", L"Historial", L"Historique", L"Verlauf", L"Cronologia", L"历史记录", L"История"},
+    {L"Favoritos", L"Favorites", L"Favoritos", L"Favoris", L"Favoriten", L"Preferiti", L"收藏夹", L"Избранное"},
+    {L"Guia", L"Tab", L"Pestaña", L"Onglet", L"Tab", L"Scheda", L"标签页", L"Вкладка"},
+    {L"Exibir", L"View", L"Vista", L"Affichage", L"Ansicht", L"Visualizza", L"视图", L"Вид"},
+    {L"Inserir", L"Insert", L"Insertar", L"Insertion", L"Einfügen", L"Inserisci", L"插入", L"Вставка"},
+    {L"Formatar", L"Format", L"Formato", L"Format", L"Format", L"Formato", L"格式", L"Формат"},
+    {L"Seleção", L"Selection", L"Selección", L"Sélection", L"Auswahl", L"Selezione", L"选择", L"Выделение"},
+    {L"Ver", L"View", L"Ver", L"Affichage", L"Anzeigen", L"Visualizza", L"查看", L"Вид"},
+    {L"Executar", L"Run", L"Ejecutar", L"Exécuter", L"Ausführen", L"Esegui", L"运行", L"Запуск"},
+    {L"Apresentação de Slides", L"Slide Show", L"Presentación con diapositivas", L"Diaporama", L"Bildschirmpräsentation", L"Presentazione", L"幻灯片放映", L"Показ слайдов"},
+    {L"Dispositivo", L"Device", L"Dispositivo", L"Appareil", L"Gerät", L"Dispositivo", L"设备", L"Устройство"},
+    {L"%s atualização", L"%s update", L"%s actualización", L"%s mise à jour", L"%s Update", L"%s aggiornamento", L"%s 个更新", L"%s обновление"},
+    {L"%s atualizações", L"%s updates", L"%s actualizaciones", L"%s mises à jour", L"%s Updates", L"%s aggiornamenti", L"%s 个更新", L"Обновлений: %s"},
+    {L"Sobre este PC", L"About This PC", L"Acerca de este equipo", L"À propos de ce PC", L"Über diesen PC", L"Informazioni su questo PC", L"关于此电脑", L"Об этом ПК"},
+    {L"Ajustes do Sistema...", L"System Settings...", L"Configuración del sistema...", L"Paramètres système...", L"Systemeinstellungen...", L"Impostazioni di sistema...", L"系统设置...", L"Параметры системы..."},
+    {L"Gerenciador de Tarefas...", L"Task Manager...", L"Administrador de tareas...", L"Gestionnaire des tâches...", L"Task-Manager...", L"Gestione attività...", L"任务管理器...", L"Диспетчер задач..."},
+    {L"Novidades da versão %s", L"What's new in version %s", L"Novedades de la versión %s", L"Nouveautés de la version %s", L"Neu in Version %s", L"Novità della versione %s", L"%s 版新功能", L"Что нового в версии %s"},
+    {L"Obrigado por usar o Mac OS 27 Finder Bar!", L"Thanks for using Mac OS 27 Finder Bar!", L"¡Gracias por usar Mac OS 27 Finder Bar!", L"Merci d'utiliser Mac OS 27 Finder Bar !", L"Danke, dass du Mac OS 27 Finder Bar verwendest!", L"Grazie per usare Mac OS 27 Finder Bar!", L"感谢使用 Mac OS 27 Finder Bar！", L"Спасибо, что пользуетесь Mac OS 27 Finder Bar!"},
+    {L"Entendi", L"Got it", L"Entendido", L"Compris", L"Verstanden", L"Ho capito", L"知道了", L"Понятно"},
+    {L"Novidades desta versão", L"What's New in This Version", L"Novedades de esta versión", L"Nouveautés de cette version", L"Neu in dieser Version", L"Novità di questa versione", L"此版本的新功能", L"Что нового в этой версии"},
+    {L"A caixa com o que mudou, a mesma que aparece depois de atualizar", L"The box with what changed, the same one that shows after an update", L"El cuadro con lo que cambió, el mismo que aparece después de actualizar", L"La fenêtre avec ce qui a changé, la même qu'après une mise à jour", L"Das Fenster mit den Änderungen, dasselbe wie nach einem Update", L"La finestra con le novità, la stessa che compare dopo un aggiornamento", L"列出更改内容的窗口，与更新后显示的相同", L"Окно с изменениями, то же, что появляется после обновления"},
+    {L"Notificações: silencie tudo ou só um app (clique direito no sino ou num cartão) e empilhe por app, com pilhas que giram com a roda do mouse.", L"Notifications: mute everything or just one app (right-click the bell or a card) and stack them by app, with stacks that rotate with the mouse wheel.", L"Notificaciones: silencia todo o solo una app (clic derecho en la campana o en una tarjeta) y apílalas por app, con pilas que giran con la rueda del ratón.", L"Notifications : coupez tout ou une seule app (clic droit sur la cloche ou une carte) et empilez-les par app, avec des piles qui tournent à la molette.", L"Mitteilungen: alles oder nur eine App stummschalten (Rechtsklick auf die Glocke oder eine Karte) und nach App stapeln – die Stapel drehen sich mit dem Mausrad.", L"Notifiche: silenzia tutto o una sola app (clic destro sulla campanella o su una scheda) e impilale per app, con pile che ruotano con la rotellina.", L"通知：全部静音或只静音某个应用（右键点击铃铛或卡片），并按应用堆叠，用鼠标滚轮翻动。", L"Уведомления: отключите все или только одно приложение (правый клик по колокольчику или карточке) и группируйте их по приложениям, а стопки листаются колесиком мыши."},
+    {L"Central de Controle: blocos de VPN, Hotspot móvel e Timer e cronômetro; clique direito num bloco para fixá-lo na barra.", L"Control Center: VPN, Mobile hotspot and Timer and stopwatch tiles; right-click a tile to pin it to the menu bar.", L"Centro de control: bloques de VPN, Zona con cobertura inalámbrica y Temporizador y cronómetro; clic derecho en un bloque para fijarlo en la barra.", L"Centre de contrôle : modules VPN, Point d'accès mobile et Minuteur et chronomètre ; clic droit sur un module pour l'épingler à la barre.", L"Kontrollzentrum: Kacheln für VPN, Mobiler Hotspot sowie Timer und Stoppuhr; Rechtsklick auf eine Kachel heftet sie an die Menüleiste.", L"Centro di Controllo: moduli VPN, Hotspot mobile e Timer e cronometro; clic destro su un modulo per fissarlo alla barra.", L"控制中心：新增 VPN、移动热点、计时器和秒表；右键点击模块可将其固定到菜单栏。", L"Пункт управления: плитки VPN, мобильной точки доступа и таймера с секундомером; правый клик по плитке закрепляет ее в строке меню."},
+    {L"Cantos ativos: escolha uma ação para cada canto da tela.", L"Hot Corners: choose an action for each corner of the screen.", L"Esquinas activas: elige una acción para cada esquina de la pantalla.", L"Coins actifs : choisissez une action pour chaque coin de l'écran.", L"Aktive Ecken: Wähle eine Aktion für jede Bildschirmecke.", L"Angoli attivi: scegli un'azione per ogni angolo dello schermo.", L"触发角：为屏幕的每个角选择一个操作。", L"Активные углы: выберите действие для каждого угла экрана."},
+    {L"Menu Ir com as pastas do sistema, Pastas Recentes e Ir para a Pasta, na janela do Explorador em foco.", L"Go menu with the system folders, Recent Folders and Go to Folder, in the File Explorer window in focus.", L"Menú Ir con las carpetas del sistema, Carpetas recientes e Ir a la carpeta, en la ventana del Explorador activa.", L"Menu Aller avec les dossiers système, Dossiers récents et Aller au dossier, dans la fenêtre de l'Explorateur active.", L"Menü Gehe zu mit den Systemordnern, Benutzten Ordnern und Gehe zum Ordner, im aktiven Explorer-Fenster.", L"Menu Vai con le cartelle di sistema, Cartelle recenti e Vai alla cartella, nella finestra di Esplora file attiva.", L"“前往”菜单：系统文件夹、最近使用的文件夹和“前往文件夹”，在当前的资源管理器窗口中打开。", L"Меню «Переход» с системными папками, недавними папками и «Перейти к папке» в активном окне Проводника."},
+    {L"Menu do logo com Itens Recentes e Gerenciador de Tarefas, e o logo pode ser uma imagem sua.", L"Logo menu with Recent Items and Task Manager, and the logo can be your own image.", L"Menú del logo con Ítems recientes y Administrador de tareas, y el logo puede ser una imagen tuya.", L"Menu du logo avec Éléments récents et Gestionnaire des tâches, et le logo peut être votre propre image.", L"Logo-Menü mit Benutzten Objekten und Task-Manager, und das Logo kann ein eigenes Bild sein.", L"Menu del logo con Elementi recenti e Gestione attività, e il logo può essere una tua immagine.", L"徽标菜单新增“最近使用的项目”和“任务管理器”，徽标也可以换成你自己的图片。", L"Меню логотипа с недавними объектами и диспетчером задач; логотипом может быть ваша картинка."},
+    {L"Janela > Mover e Redimensionar: metades, quartos, preencher e centralizar.", L"Window > Move & Resize: halves, quarters, fill and center.", L"Ventana > Mover y redimensionar: mitades, cuartos, rellenar y centrar.", L"Fenêtre > Déplacer et redimensionner : moitiés, quarts, remplir et centrer.", L"Fenster > Bewegen & Größe ändern: Hälften, Viertel, Füllen und Zentrieren.", L"Finestra > Sposta e ridimensiona: metà, quarti, riempi e centra.", L"窗口 > 移动与调整大小：半屏、四分之一屏、填充和居中。", L"Окно > Перемещение и размер: половины, четверти, заполнение и центр."},
+    {L"Tudo junto", L"All together", L"Todo junto", L"Tout ensemble", L"Alle zusammen", L"Tutto insieme", L"全部一起", L"Все вместе"},
+    {L"Nada", L"None", L"Nada", L"Aucune", L"Keine", L"Nessuna", L"无", L"Нет"},
+    {L"Relógio mundial no calendário e ações rápidas no clique direito da lupa.", L"World clock in the calendar and quick actions when you right-click the magnifying glass.", L"Reloj mundial en el calendario y acciones rápidas con clic derecho en la lupa.", L"Horloge mondiale dans le calendrier et actions rapides au clic droit sur la loupe.", L"Weltuhr im Kalender und Schnellaktionen per Rechtsklick auf die Lupe.", L"Orologio mondiale nel calendario e azioni rapide con il clic destro sulla lente.", L"日历中的世界时钟，右键点击放大镜可使用快捷操作。", L"Мировые часы в календаре и быстрые действия по правому клику на лупе."},
+    {L"Menus mais fluidos: o destaque desliza entre os itens e, com um menu ou painel aberto, basta deslizar pela barra.", L"Smoother menus: the highlight glides between items and, with a menu or panel open, just slide along the bar.", L"Menús más fluidos: el resaltado se desliza entre los elementos y, con un menú o panel abierto, basta con deslizar por la barra.", L"Menus plus fluides : la sélection glisse entre les éléments et, avec un menu ou un panneau ouvert, il suffit de glisser le long de la barre.", L"Flüssigere Menüs: Die Markierung gleitet zwischen den Einträgen, und bei offenem Menü oder Bereich genügt es, über die Leiste zu fahren.", L"Menu più fluidi: l'evidenziazione scorre tra le voci e, con un menu o un pannello aperto, basta scorrere lungo la barra.", L"菜单更流畅：高亮在项目间平滑滑动；打开菜单或面板时，沿菜单栏滑动即可切换。", L"Более плавные меню: подсветка скользит между пунктами, а при открытом меню или панели достаточно вести мышь по строке."},
+    {L"As notificações fecham em cascata, como a Central.", L"Notifications close in a cascade, like the Control Center.", L"Las notificaciones se cierran en cascada, como el Centro de control.", L"Les notifications se ferment en cascade, comme le Centre de contrôle.", L"Mitteilungen schließen kaskadierend, wie das Kontrollzentrum.", L"Le notifiche si chiudono a cascata, come il Centro di Controllo.", L"通知以层叠方式关闭，与控制中心一致。", L"Уведомления закрываются каскадом, как Пункт управления."},
+    {L"9 notificações de teste", L"9 test notifications", L"9 notificaciones de prueba", L"9 notifications de test", L"9 Testmitteilungen", L"9 notifiche di prova", L"9 条测试通知", L"9 тестовых уведомлений"},
+    {L"Abra o sino para ver as pilhas", L"Open the bell to see the stacks", L"Abre la campana para ver las pilas", L"Ouvrez la cloche pour voir les piles", L"Öffne die Glocke, um die Stapel zu sehen", L"Apri la campanella per vedere le pile", L"打开铃铛查看堆叠", L"Откройте колокольчик, чтобы увидеть стопки"},
+    {L"Testar as pilhas por app", L"Test Stacks by App", L"Probar las pilas por app", L"Tester les piles par app", L"Stapel nach App testen", L"Prova le pile per app", L"测试按应用堆叠", L"Проверить стопки по приложениям"},
+    {L"Manda de uma vez várias notificações de teste de três apps (4, 3 e 2), para ver as pilhas de cada app", L"Sends several test notifications at once from three apps (4, 3 and 2), to see each app's stack", L"Envía de una vez varias notificaciones de prueba de tres apps (4, 3 y 2) para ver la pila de cada app", L"Envoie d’un coup plusieurs notifications de test de trois apps (4, 3 et 2) pour voir la pile de chaque app", L"Sendet auf einmal mehrere Testmitteilungen von drei Apps (4, 3 und 2), um die Stapel jeder App zu sehen", L"Invia insieme varie notifiche di prova da tre app (4, 3 e 2) per vedere la pila di ogni app", L"一次发送来自三个应用（4、3、2 条）的测试通知，用于查看各应用的堆叠", L"Отправляет сразу несколько тестовых уведомлений от трех приложений (4, 3 и 2), чтобы увидеть стопку каждого"},
+    {L"Cronômetro: %s", L"Stopwatch: %s", L"Cronómetro: %s", L"Chronomètre : %s", L"Stoppuhr: %s", L"Cronometro: %s", L"秒表：%s", L"Секундомер: %s"},
+    {L"Obter Informações", L"Get Info", L"Obtener información", L"Lire les informations", L"Informationen", L"Ottieni informazioni", L"显示简介", L"Свойства"},
+    {L"Mostrar Área de Transferência", L"Show Clipboard", L"Mostrar Portapapeles", L"Afficher le presse-papiers", L"Zwischenablage einblenden", L"Mostra Appunti", L"显示剪贴板", L"Показать буфер обмена"},
+    {L"Pastas Recentes", L"Recent Folders", L"Carpetas recientes", L"Dossiers récents", L"Benutzte Ordner", L"Cartelle recenti", L"最近使用的文件夹", L"Недавние папки"},
+    {L"Nenhuma pasta recente", L"No recent folders", L"No hay carpetas recientes", L"Aucun dossier récent", L"Keine benutzten Ordner", L"Nessuna cartella recente", L"没有最近使用的文件夹", L"Нет недавних папок"},
+    {L"Ir para a Pasta...", L"Go to Folder...", L"Ir a la carpeta...", L"Aller au dossier...", L"Gehe zum Ordner...", L"Vai alla cartella...", L"前往文件夹...", L"Перейти к папке..."},
+    {L"Conectar ao Servidor...", L"Connect to Server...", L"Conectarse al servidor...", L"Se connecter au serveur...", L"Mit Server verbinden...", L"Connessione al server...", L"连接服务器...", L"Подключиться к серверу..."},
+    {L"Visualização Rápida", L"Quick Look", L"Vista rápida", L"Coup d’œil", L"Übersicht", L"Vista rapida", L"快速查看", L"Быстрый просмотр"},
+    {L"Ocultar Barra de Status", L"Hide Status Bar", L"Ocultar barra de estado", L"Masquer la barre d’état", L"Statusleiste ausblenden", L"Nascondi barra di stato", L"隐藏状态栏", L"Скрыть строку состояния"},
+    {L"Mostrar Barra de Status", L"Show Status Bar", L"Mostrar barra de estado", L"Afficher la barre d’état", L"Statusleiste einblenden", L"Mostra barra di stato", L"显示状态栏", L"Показать строку состояния"},
+    {L"Barra de status ligada", L"Status bar on", L"Barra de estado activada", L"Barre d’état activée", L"Statusleiste an", L"Barra di stato attiva", L"状态栏已开启", L"Строка состояния включена"},
+    {L"Barra de status desligada", L"Status bar off", L"Barra de estado desactivada", L"Barre d’état désactivée", L"Statusleiste aus", L"Barra di stato disattivata", L"状态栏已关闭", L"Строка состояния выключена"},
+    {L"Vale para as janelas do Explorador que abrirem agora", L"Applies to File Explorer windows opened from now on", L"Se aplica a las ventanas del Explorador que se abran ahora", L"S’applique aux fenêtres de l’Explorateur ouvertes désormais", L"Gilt für Explorer-Fenster, die ab jetzt geöffnet werden", L"Vale per le finestre di Esplora file aperte da ora", L"适用于此后打开的文件资源管理器窗口", L"Действует для окон Проводника, открытых с этого момента"},
+    {L"Remover da barra de menus", L"Remove from Menu Bar", L"Quitar de la barra de menús", L"Retirer de la barre des menus", L"Aus der Menüleiste entfernen", L"Rimuovi dalla barra dei menu", L"从菜单栏移除", L"Убрать из строки меню"},
+    {L"Adicionar à barra de menus", L"Add to Menu Bar", L"Añadir a la barra de menús", L"Ajouter à la barre des menus", L"Zur Menüleiste hinzufügen", L"Aggiungi alla barra dei menu", L"添加到菜单栏", L"Добавить в строку меню"},
+    {L"Abrir a Central de Controle", L"Open Control Center", L"Abrir el Centro de control", L"Ouvrir le Centre de contrôle", L"Kontrollzentrum öffnen", L"Apri Centro di Controllo", L"打开控制中心", L"Открыть Пункт управления"},
+    {L"Ações rápidas", L"Quick Actions", L"Acciones rápidas", L"Actions rapides", L"Schnellaktionen", L"Azioni rapide", L"快速操作", L"Быстрые действия"},
+    {L"Cancelar (faltam %s)", L"Cancel (%s left)", L"Cancelar (quedan %s)", L"Annuler (%s restantes)", L"Abbrechen (noch %s)", L"Annulla (mancano %s)", L"取消（剩余 %s）", L"Отменить (осталось %s)"},
+    {L"Iniciar um timer", L"Start a Timer", L"Iniciar un temporizador", L"Lancer un minuteur", L"Timer starten", L"Avvia un timer", L"开始计时器", L"Запустить таймер"},
+    {L"Parar o cronômetro", L"Stop the Stopwatch", L"Detener el cronómetro", L"Arrêter le chronomètre", L"Stoppuhr anhalten", L"Ferma il cronometro", L"停止秒表", L"Остановить секундомер"},
+    {L"Iniciar o cronômetro", L"Start the Stopwatch", L"Iniciar el cronómetro", L"Démarrer le chronomètre", L"Stoppuhr starten", L"Avvia il cronometro", L"开始秒表", L"Запустить секундомер"},
+    {L"Nova nota", L"New Note", L"Nueva nota", L"Nouvelle note", L"Neue Notiz", L"Nuova nota", L"新建便笺", L"Новая заметка"},
+    {L"Capturar a tela", L"Capture the Screen", L"Capturar la pantalla", L"Capturer l’écran", L"Bildschirm aufnehmen", L"Cattura lo schermo", L"截取屏幕", L"Снимок экрана"},
+    {L"Gravar a tela", L"Record the Screen", L"Grabar la pantalla", L"Enregistrer l’écran", L"Bildschirm aufzeichnen", L"Registra lo schermo", L"录制屏幕", L"Запись экрана"},
+    {L"Histórico da área de transferência", L"Clipboard History", L"Historial del portapapeles", L"Historique du presse-papiers", L"Zwischenablageverlauf", L"Cronologia degli appunti", L"剪贴板历史记录", L"Журнал буфера обмена"},
+    {L"Silenciar as notificações por 1 hora", L"Mute Notifications for 1 Hour", L"Silenciar las notificaciones durante 1 hora", L"Mettre les notifications en sourdine 1 heure", L"Mitteilungen 1 Stunde stummschalten", L"Silenzia le notifiche per 1 ora", L"将通知静音 1 小时", L"Отключить уведомления на 1 час"},
+    {L"Usar o modo claro", L"Use Light Mode", L"Usar el modo claro", L"Utiliser le mode clair", L"Hellen Modus verwenden", L"Usa la modalità chiara", L"使用浅色模式", L"Светлый режим"},
+    {L"Usar o modo escuro", L"Use Dark Mode", L"Usar el modo oscuro", L"Utiliser le mode sombre", L"Dunklen Modus verwenden", L"Usa la modalità scura", L"使用深色模式", L"Темный режим"},
+    {L"Bloquear a tela", L"Lock the Screen", L"Bloquear la pantalla", L"Verrouiller l’écran", L"Bildschirm sperren", L"Blocca lo schermo", L"锁定屏幕", L"Заблокировать экран"},
+    {L"Timer iniciado", L"Timer started", L"Temporizador iniciado", L"Minuteur lancé", L"Timer gestartet", L"Timer avviato", L"计时器已开始", L"Таймер запущен"},
+    {L"Cronômetro iniciado", L"Stopwatch started", L"Cronómetro iniciado", L"Chronomètre démarré", L"Stoppuhr gestartet", L"Cronometro avviato", L"秒表已开始", L"Секундомер запущен"},
+    {L"Ícone do menu do sistema", L"System Menu Icon", L"Icono del menú del sistema", L"Icône du menu système", L"Symbol des Systemmenüs", L"Icona del menu di sistema", L"系统菜单图标", L"Значок системного меню"},
+    {L"Ícone", L"Icon", L"Icono", L"Icône", L"Symbol", L"Icona", L"图标", L"Значок"},
+    {L"O do Windows, ou uma imagem sua (PNG, ICO, JPG ou BMP)", L"Windows' own, or an image of yours (PNG, ICO, JPG or BMP)", L"El de Windows, o una imagen tuya (PNG, ICO, JPG o BMP)", L"Celle de Windows, ou une image à vous (PNG, ICO, JPG ou BMP)", L"Das von Windows oder ein eigenes Bild (PNG, ICO, JPG oder BMP)", L"Quella di Windows o un’immagine tua (PNG, ICO, JPG o BMP)", L"Windows 图标，或你自己的图片（PNG、ICO、JPG 或 BMP）", L"Значок Windows или ваша картинка (PNG, ICO, JPG или BMP)"},
+    {L"Escolher a imagem...", L"Choose Image...", L"Elegir la imagen...", L"Choisir l’image...", L"Bild auswählen...", L"Scegli l’immagine...", L"选择图片...", L"Выбрать изображение..."},
+    {L"A imagem fica onde está; se ela for apagada ou movida, volta o ícone do Windows", L"The image stays where it is; if it's deleted or moved, the Windows icon comes back", L"La imagen se queda donde está; si se borra o se mueve, vuelve el icono de Windows", L"L’image reste où elle est ; si elle est supprimée ou déplacée, l’icône de Windows revient", L"Das Bild bleibt, wo es ist; wird es gelöscht oder verschoben, kommt das Windows-Symbol zurück", L"L’immagine resta dov’è; se viene eliminata o spostata, torna l’icona di Windows", L"图片保留在原位置；若被删除或移动，将恢复 Windows 图标", L"Изображение остается на месте; если его удалить или переместить, вернется значок Windows"},
+    {L"Pintar com a cor do texto", L"Paint with the Text Color", L"Pintar con el color del texto", L"Peindre avec la couleur du texte", L"Mit der Textfarbe färben", L"Colora con il colore del testo", L"使用文字颜色着色", L"Окрасить цветом текста"},
+    {L"Usa só o formato da imagem, na cor dos ícones da barra (para um ícone de uma cor só, com fundo transparente)", L"Uses only the image's shape, in the color of the bar's icons (for a single-color icon with a transparent background)", L"Usa solo la forma de la imagen, con el color de los iconos de la barra (para un icono de un solo color con fondo transparente)", L"N’utilise que la forme de l’image, dans la couleur des icônes de la barre (pour une icône d’une seule couleur sur fond transparent)", L"Nutzt nur die Form des Bildes, in der Farbe der Leistensymbole (für ein einfarbiges Symbol mit transparentem Hintergrund)", L"Usa solo la forma dell’immagine, nel colore delle icone della barra (per un’icona di un solo colore con sfondo trasparente)", L"只使用图片的形状，以菜单栏图标的颜色显示（适合透明背景的单色图标）", L"Используется только форма изображения, в цвете значков строки (для одноцветного значка на прозрачном фоне)"},
+    {L"Imagem própria", L"Your Own Image", L"Imagen propia", L"Image personnelle", L"Eigenes Bild", L"Immagine personale", L"自定义图片", L"Ваше изображение"},
+    {L"Silenciadas até você reativar", L"Muted until you turn them back on", L"Silenciadas hasta que las reactives", L"Silencieuses jusqu’à réactivation", L"Stumm, bis du sie wieder einschaltest", L"Silenziate finché non le riattivi", L"已静音，直到你重新开启", L"Отключены, пока вы их не включите"},
+    {L"Silenciadas até amanhã", L"Muted until tomorrow", L"Silenciadas hasta mañana", L"Silencieuses jusqu’à demain", L"Stumm bis morgen", L"Silenziate fino a domani", L"静音至明天", L"Отключены до завтра"},
+    {L"Silenciadas até %s", L"Muted until %s", L"Silenciadas hasta las %s", L"Silencieuses jusqu’à %s", L"Stumm bis %s", L"Silenziate fino alle %s", L"静音至 %s", L"Отключены до %s"},
+    {L"Reativar as notificações", L"Turn notifications back on", L"Reactivar las notificaciones", L"Réactiver les notifications", L"Mitteilungen wieder einschalten", L"Riattiva le notifiche", L"重新开启通知", L"Снова включить уведомления"},
+    {L"Silenciar por 1 hora", L"Mute for 1 hour", L"Silenciar durante 1 hora", L"Silencieux pendant 1 heure", L"1 Stunde stummschalten", L"Silenzia per 1 ora", L"静音 1 小时", L"Отключить на 1 час"},
+    {L"Silenciar até amanhã", L"Mute until tomorrow", L"Silenciar hasta mañana", L"Silencieux jusqu’à demain", L"Bis morgen stummschalten", L"Silenzia fino a domani", L"静音至明天", L"Отключить до завтра"},
+    {L"Silenciar até eu reativar", L"Mute until I turn them back on", L"Silenciar hasta que las reactive", L"Silencieux jusqu’à ce que je les réactive", L"Stumm, bis ich sie wieder einschalte", L"Silenzia finché non le riattivo", L"静音，直到我重新开启", L"Отключить, пока я не включу"},
+    {L"Apps silenciados", L"Muted apps", L"Apps silenciadas", L"Apps en mode silencieux", L"Stummgeschaltete Apps", L"App silenziate", L"已静音的应用", L"Отключенные приложения"},
+    {L"Reativar %s", L"Unmute %s", L"Reactivar %s", L"Réactiver %s", L"%s wieder einschalten", L"Riattiva %s", L"取消静音 %s", L"Включить %s"},
+    {L"Reativar as notificações de %s", L"Unmute notifications from %s", L"Reactivar las notificaciones de %s", L"Réactiver les notifications de %s", L"Mitteilungen von %s wieder einschalten", L"Riattiva le notifiche di %s", L"重新开启 %s 的通知", L"Включить уведомления от %s"},
+    {L"Silenciar as notificações de %s", L"Mute notifications from %s", L"Silenciar las notificaciones de %s", L"Mettre en sourdine les notifications de %s", L"Mitteilungen von %s stummschalten", L"Silenzia le notifiche di %s", L"将 %s 的通知静音", L"Отключить уведомления от %s"},
+    {L"Limpar as notificações de %s", L"Clear notifications from %s", L"Borrar las notificaciones de %s", L"Effacer les notifications de %s", L"Mitteilungen von %s löschen", L"Cancella le notifiche di %s", L"清除 %s 的通知", L"Очистить уведомления от %s"},
+    {L"%s: notificações reativadas", L"%s: notifications on", L"%s: notificaciones reactivadas", L"%s : notifications réactivées", L"%s: Mitteilungen eingeschaltet", L"%s: notifiche riattivate", L"%s：通知已开启", L"%s: уведомления включены"},
+    {L"%s: notificações silenciadas", L"%s: notifications muted", L"%s: notificaciones silenciadas", L"%s : notifications en sourdine", L"%s: Mitteilungen stumm", L"%s: notifiche silenziate", L"%s：通知已静音", L"%s: уведомления отключены"},
+    {L"Empilhar", L"Stack", L"Apilar", L"Empiler", L"Stapeln", L"Impila", L"堆叠", L"Стопка"},
+    {L"Por aplicativo: cada app vira uma pilha que gira com a roda do mouse; arrastar dispensa a da frente, e um clique abre as notificações dele", L"By app: each app becomes a stack that turns with the mouse wheel; dragging dismisses the front one, and a click opens its notifications", L"Por app: cada app se convierte en una pila que gira con la rueda del ratón; arrastrar descarta la de delante y un clic abre sus notificaciones", L"Par app : chaque app devient une pile qui tourne avec la molette ; faire glisser supprime celle de devant, et un clic ouvre ses notifications", L"Nach App: Jede App wird ein Stapel, der sich mit dem Mausrad dreht; Wegziehen entfernt die vorderste, ein Klick öffnet ihre Mitteilungen", L"Per app: ogni app diventa una pila che gira con la rotellina; trascinare ignora quella davanti e un clic apre le sue notifiche", L"按应用：每个应用一叠，可用鼠标滚轮翻动；拖动清除最前面的通知，点按展开该应用的通知", L"По приложению: каждое приложение становится стопкой, которая листается колесиком мыши; перетаскивание убирает переднее уведомление, а клик открывает его уведомления"},
+    {L"Silenciar notificações", L"Mute notifications", L"Silenciar notificaciones", L"Mettre les notifications en sourdine", L"Mitteilungen stummschalten", L"Silenzia notifiche", L"将通知静音", L"Отключить уведомления"},
+    {L"Também com o clique direito no sino; num cartão, o clique direito silencia só aquele app", L"Also with a right-click on the bell; on a card, a right-click mutes only that app", L"También con clic derecho en la campana; en una tarjeta, el clic derecho silencia solo esa app", L"Aussi par clic droit sur la cloche ; sur une carte, le clic droit met seulement cette app en sourdine", L"Auch per Rechtsklick auf die Glocke; auf einer Karte schaltet ein Rechtsklick nur diese App stumm", L"Anche con il clic destro sulla campanella; su una scheda, il clic destro silenzia solo quell’app", L"也可右键点按铃铛；在卡片上右键点按只将该应用静音", L"Также правым кликом по колокольчику; на карточке правый клик отключает только это приложение"},
+    {L"Por aplicativo", L"By app", L"Por app", L"Par app", L"Nach App", L"Per app", L"按应用", L"По приложению"},
+    {L"Cantos Ativos", L"Hot Corners", L"Esquinas activas", L"Coins actifs", L"Aktive Ecken", L"Angoli attivi", L"触发角", L"Активные углы"},
+    {L"Canto superior esquerdo", L"Top-left corner", L"Esquina superior izquierda", L"Coin supérieur gauche", L"Obere linke Ecke", L"Angolo in alto a sinistra", L"左上角", L"Левый верхний угол"},
+    {L"Encoste o mouse bem no canto da tela, em qualquer monitor, para fazer a ação; não funciona com um app em tela cheia nem arrastando", L"Move the pointer right into a screen corner, on any display, to run the action; it doesn't run over a full-screen app or while dragging", L"Lleva el puntero justo a la esquina de la pantalla, en cualquier monitor, para hacer la acción; no funciona con una app a pantalla completa ni arrastrando", L"Placez le pointeur tout au coin de l’écran, sur n’importe quel moniteur, pour lancer l’action ; rien ne se passe avec une app en plein écran ni en faisant glisser", L"Bewege den Zeiger ganz in eine Bildschirmecke, auf jedem Monitor, um die Aktion auszuführen; nicht bei einer App im Vollbild oder beim Ziehen", L"Porta il puntatore proprio nell’angolo dello schermo, su qualsiasi monitor, per eseguire l’azione; non funziona con un’app a schermo intero né trascinando", L"把指针移到任一显示器的屏幕角落即可执行；全屏应用或拖动时不会触发", L"Подведите указатель вплотную к углу экрана на любом мониторе, чтобы выполнить действие; не срабатывает над полноэкранным приложением и при перетаскивании"},
+    {L"Canto superior direito", L"Top-right corner", L"Esquina superior derecha", L"Coin supérieur droit", L"Obere rechte Ecke", L"Angolo in alto a destra", L"右上角", L"Правый верхний угол"},
+    {L"Canto inferior esquerdo", L"Bottom-left corner", L"Esquina inferior izquierda", L"Coin inférieur gauche", L"Untere linke Ecke", L"Angolo in basso a sinistra", L"左下角", L"Левый нижний угол"},
+    {L"Canto inferior direito", L"Bottom-right corner", L"Esquina inferior derecha", L"Coin inférieur droit", L"Untere rechte Ecke", L"Angolo in basso a destra", L"右下角", L"Правый нижний угол"},
+    {L"Visão de tarefas", L"Task View", L"Vista de tareas", L"Affichage des tâches", L"Taskansicht", L"Visualizzazione attività", L"任务视图", L"Представление задач"},
+    {L"Menu Iniciar", L"Start menu", L"Menú Inicio", L"Menu Démarrer", L"Startmenü", L"Menu Start", L"开始菜单", L"Меню «Пуск»"},
+    {L"Relógio mundial...", L"World Clock...", L"Reloj mundial...", L"Horloge mondiale...", L"Weltuhr...", L"Orologio mondiale...", L"世界时钟...", L"Мировые часы..."},
+    {L"Os relógios adicionais do Windows (até dois) aparecem embaixo da agenda, com a hora de lá", L"Windows' additional clocks (up to two) show below the agenda, with the time there", L"Los relojes adicionales de Windows (hasta dos) aparecen bajo la agenda, con la hora de allí", L"Les horloges supplémentaires de Windows (deux au plus) s’affichent sous l’agenda, avec l’heure là-bas", L"Die zusätzlichen Uhren von Windows (bis zu zwei) erscheinen unter der Agenda, mit der Uhrzeit dort", L"Gli orologi aggiuntivi di Windows (fino a due) compaiono sotto l’agenda, con l’ora del luogo", L"Windows 的附加时钟（最多两个）显示在日程下方，并显示当地时间", L"Дополнительные часы Windows (до двух) показываются под расписанием, со временем там"},
+    {L"Relógio mundial", L"World Clock", L"Reloj mundial", L"Horloge mondiale", L"Weltuhr", L"Orologio mondiale", L"世界时钟", L"Мировые часы"},
+    {L"Metades", L"Halves", L"Mitades", L"Moitiés", L"Hälften", L"Metà", L"一半", L"Половины"},
+    {L"Esquerda", L"Left", L"Izquierda", L"Gauche", L"Links", L"Sinistra", L"左侧", L"Слева"},
+    {L"Superior", L"Top", L"Arriba", L"Haut", L"Oben", L"In alto", L"上方", L"Сверху"},
+    {L"Inferior", L"Bottom", L"Abajo", L"Bas", L"Unten", L"In basso", L"下方", L"Снизу"},
+    {L"Quartos", L"Quarters", L"Cuartos", L"Quarts", L"Viertel", L"Quarti", L"四分之一", L"Четверти"},
+    {L"Superior esquerdo", L"Top Left", L"Arriba a la izquierda", L"En haut à gauche", L"Oben links", L"In alto a sinistra", L"左上", L"Слева сверху"},
+    {L"Superior direito", L"Top Right", L"Arriba a la derecha", L"En haut à droite", L"Oben rechts", L"In alto a destra", L"右上", L"Справа сверху"},
+    {L"Inferior esquerdo", L"Bottom Left", L"Abajo a la izquierda", L"En bas à gauche", L"Unten links", L"In basso a sinistra", L"左下", L"Слева снизу"},
+    {L"Inferior direito", L"Bottom Right", L"Abajo a la derecha", L"En bas à droite", L"Unten rechts", L"In basso a destra", L"右下", L"Справа снизу"},
+    {L"Preencher", L"Fill", L"Rellenar", L"Remplir", L"Füllen", L"Riempi", L"填充", L"Заполнить"},
+    {L"Voltar ao tamanho anterior", L"Return to Previous Size", L"Volver al tamaño anterior", L"Revenir à la taille précédente", L"Zur vorherigen Größe", L"Torna alla dimensione precedente", L"恢复之前的大小", L"Вернуть прежний размер"},
+    {L"Mover e Redimensionar", L"Move & Resize", L"Mover y redimensionar", L"Déplacer et redimensionner", L"Bewegen & Größe ändern", L"Sposta e ridimensiona", L"移动与调整大小", L"Перемещение и размер"},
+    {L"Itens Recentes", L"Recent Items", L"Ítems recientes", L"Éléments récents", L"Benutzte Objekte", L"Elementi recenti", L"最近使用的项目", L"Недавние объекты"},
+    {L"Aplicativos", L"Applications", L"Aplicaciones", L"Applications", L"Programme", L"Applicazioni", L"应用程序", L"Приложения"},
+    {L"Pastas", L"Folders", L"Carpetas", L"Dossiers", L"Ordner", L"Cartelle", L"文件夹", L"Папки"},
+    {L"Nenhum item recente", L"No recent items", L"No hay ítems recientes", L"Aucun élément récent", L"Keine benutzten Objekte", L"Nessun elemento recente", L"没有最近使用的项目", L"Нет недавних объектов"},
+    {L"VPN", L"VPN", L"VPN", L"VPN", L"VPN", L"VPN", L"VPN", L"VPN"},
+    {L"Hotspot móvel", L"Mobile Hotspot", L"Zona con cobertura inalámbrica móvil", L"Point d’accès mobile", L"Mobiler Hotspot", L"Hotspot mobile", L"移动热点", L"Мобильная точка доступа"},
+    {L"Timer", L"Timer", L"Temporizador", L"Minuteur", L"Timer", L"Timer", L"计时器", L"Таймер"},
+    {L"Conectada", L"Connected", L"Conectada", L"Connecté", L"Verbunden", L"Connessa", L"已连接", L"Подключено"},
+    {L"Desconectada", L"Not connected", L"Desconectada", L"Non connecté", L"Nicht verbunden", L"Non connessa", L"未连接", L"Не подключено"},
+    {L"Conectar a", L"Connect to", L"Conectar a", L"Se connecter à", L"Verbinden mit", L"Connetti a", L"连接到", L"Подключиться к"},
+    {L"Configurações de VPN...", L"VPN Settings...", L"Configuración de VPN...", L"Paramètres VPN...", L"VPN-Einstellungen...", L"Impostazioni VPN...", L"VPN 设置...", L"Параметры VPN..."},
+    {L"Parado em %s", L"Stopped at %s", L"Detenido en %s", L"Arrêté à %s", L"Gestoppt bei %s", L"Fermato a %s", L"停止于 %s", L"Остановлен на %s"},
+    {L"Iniciar", L"Start", L"Iniciar", L"Démarrer", L"Starten", L"Avvia", L"开始", L"Старт"},
+    {L"Timer concluído", L"Timer done", L"Temporizador terminado", L"Minuteur terminé", L"Timer abgelaufen", L"Timer terminato", L"计时结束", L"Таймер завершен"},
+    {L"%s min", L"%s min", L"%s min", L"%s min", L"%s Min.", L"%s min", L"%s 分钟", L"%s мин"},
+    {L"Timer: faltam %s", L"Timer: %s left", L"Temporizador: quedan %s", L"Minuteur : %s restantes", L"Timer: noch %s", L"Timer: mancano %s", L"计时器：剩余 %s", L"Таймер: осталось %s"},
+    {L"Cancelar o timer", L"Cancel Timer", L"Cancelar el temporizador", L"Annuler le minuteur", L"Timer abbrechen", L"Annulla il timer", L"取消计时器", L"Отменить таймер"},
+    {L"1 minuto", L"1 minute", L"1 minuto", L"1 minute", L"1 Minute", L"1 minuto", L"1 分钟", L"1 минута"},
+    {L"%s minutos", L"%s minutes", L"%s minutos", L"%s minutes", L"%s Minuten", L"%s minuti", L"%s 分钟", L"%s мин."},
+    {L"Cronômetro", L"Stopwatch", L"Cronómetro", L"Chronomètre", L"Stoppuhr", L"Cronometro", L"秒表", L"Секундомер"},
+    {L"Parar", L"Stop", L"Detener", L"Arrêter", L"Stoppen", L"Ferma", L"停止", L"Стоп"},
+    {L"Continuar", L"Resume", L"Continuar", L"Reprendre", L"Fortsetzen", L"Riprendi", L"继续", L"Продолжить"},
+    {L"Zerar", L"Reset", L"Restablecer", L"Réinitialiser", L"Zurücksetzen", L"Azzera", L"重置", L"Сбросить"},
+    {L"Amanhã", L"Tomorrow", L"Mañana", L"Demain", L"Morgen", L"Domani", L"明天", L"Завтра"},
+    {L"Ontem", L"Yesterday", L"Ayer", L"Hier", L"Gestern", L"Ieri", L"昨天", L"Вчера"},
+    {L"Mostrar área de trabalho", L"Show Desktop", L"Mostrar escritorio", L"Afficher le bureau", L"Desktop anzeigen", L"Mostra desktop", L"显示桌面", L"Показать рабочий стол"},
+    {L"Suspender", L"Sleep", L"Suspender", L"Mettre en veille", L"Energie sparen", L"Sospendi", L"睡眠", L"Сон"},
+    {L"Hibernar", L"Hibernate", L"Hibernar", L"Mettre en veille prolongée", L"Ruhezustand", L"Iberna", L"休眠", L"Гибернация"},
+    {L"Reiniciar...", L"Restart...", L"Reiniciar...", L"Redémarrer...", L"Neu starten...", L"Riavvia...", L"重启...", L"Перезагрузить..."},
+    {L"Desligar...", L"Shut Down...", L"Apagar...", L"Arrêter...", L"Herunterfahren...", L"Arresta...", L"关机...", L"Выключить..."},
+    {L"Bloquear tela", L"Lock Screen", L"Bloquear pantalla", L"Verrouiller l’écran", L"Bildschirm sperren", L"Blocca schermo", L"锁定屏幕", L"Заблокировать экран"},
+    {L"Encerrar sessão...", L"Sign Out...", L"Cerrar sesión...", L"Se déconnecter...", L"Abmelden...", L"Disconnetti...", L"注销...", L"Выйти из системы..."},
+    {L"Ajustes da Barra de Menus...", L"Menu Bar Settings...", L"Ajustes de la barra de menús...", L"Réglages de la barre des menus...", L"Menüleisteneinstellungen...", L"Impostazioni barra dei menu...", L"菜单栏设置...", L"Настройки строки меню..."},
+    {L"Nova janela do Explorador", L"New Explorer Window", L"Nueva ventana del Explorador", L"Nouvelle fenêtre de l’Explorateur", L"Neues Explorer-Fenster", L"Nuova finestra di Esplora file", L"新建资源管理器窗口", L"Новое окно Проводника"},
+    {L"Esvaziar Lixeira...", L"Empty Recycle Bin...", L"Vaciar papelera de reciclaje...", L"Vider la corbeille...", L"Papierkorb leeren...", L"Svuota Cestino...", L"清空回收站...", L"Очистить корзину..."},
+    {L"Ocultar outros", L"Hide Others", L"Ocultar otros", L"Masquer les autres", L"Andere ausblenden", L"Nascondi altri", L"隐藏其他", L"Скрыть остальные"},
+    {L"Ocultar %s", L"Hide %s", L"Ocultar %s", L"Masquer %s", L"%s ausblenden", L"Nascondi %s", L"隐藏 %s", L"Скрыть %s"},
+    {L"Abrir local do arquivo", L"Open File Location", L"Abrir ubicación del archivo", L"Ouvrir l’emplacement du fichier", L"Dateispeicherort öffnen", L"Apri percorso file", L"打开文件所在的位置", L"Открыть расположение файла"},
+    {L"Encerrar %s", L"Quit %s", L"Salir de %s", L"Quitter %s", L"%s beenden", L"Esci da %s", L"退出 %s", L"Завершить %s"},
+    {L"Forçar Encerrar %s...", L"Force Quit %s...", L"Forzar salida de %s...", L"Forcer %s à quitter...", L"%s sofort beenden...", L"Uscita forzata da %s...", L"强制退出 %s...", L"Принудительно завершить %s..."},
+    {L"Minimizar", L"Minimize", L"Minimizar", L"Réduire", L"Minimieren", L"Riduci a icona", L"最小化", L"Свернуть"},
+    {L"Restaurar", L"Restore", L"Restaurar", L"Restaurer", L"Wiederherstellen", L"Ripristina", L"还原", L"Восстановить"},
+    {L"Maximizar", L"Maximize", L"Maximizar", L"Agrandir", L"Maximieren", L"Ingrandisci", L"最大化", L"Развернуть"},
+    {L"Trazer tudo para a frente", L"Bring All to Front", L"Traer todo al frente", L"Tout ramener au premier plan", L"Alle nach vorne bringen", L"Porta tutto in primo piano", L"前置全部窗口", L"Все окна — на передний план"},
+    {L"Bateria: %s%", L"Battery: %s%", L"Batería: %s%", L"Batterie : %s %", L"Akku: %s %", L"Batteria: %s%", L"电池: %s%", L"Аккумулятор: %s%"},
+    {L"Carregando", L"Charging", L"Cargando", L"En charge", L"Wird geladen", L"In carica", L"正在充电", L"Заряжается"},
+    {L"Conectado à energia", L"Plugged In", L"Conectado a la corriente", L"Branché", L"Angeschlossen", L"Collegato all’alimentazione", L"已接通电源", L"Подключен к сети"},
+    {L"Usando bateria", L"On Battery", L"Usando batería", L"Sur batterie", L"Akkubetrieb", L"A batteria", L"使用电池", L"От аккумулятора"},
+    {L"Tempo restante: %s h %s min", L"Time remaining: %s h %s min", L"Tiempo restante: %s h %s min", L"Temps restant : %s h %s min", L"Restzeit: %s h %s min", L"Tempo rimanente: %s h %s min", L"剩余时间: %s 小时 %s 分钟", L"Осталось: %s ч %s мин"},
+    {L"Energia e suspensão...", L"Power & Sleep...", L"Energía y suspensión...", L"Alimentation et mise en veille...", L"Netzbetrieb und Energiesparen...", L"Alimentazione e sospensione...", L"电源和睡眠...", L"Питание и спящий режим..."},
+    {L"Configurações de bateria...", L"Battery Settings...", L"Configuración de batería...", L"Paramètres de batterie...", L"Akkueinstellungen...", L"Impostazioni batteria...", L"电池设置...", L"Параметры аккумулятора..."},
+    {L"Conectado por cabo", L"Connected by Cable", L"Conectado por cable", L"Connecté par câble", L"Per Kabel verbunden", L"Connesso via cavo", L"已通过网线连接", L"Подключено по кабелю"},
+    {L"Sem conexão", L"Not Connected", L"Sin conexión", L"Non connecté", L"Nicht verbunden", L"Non connesso", L"未连接", L"Не подключено"},
+    {L"Modo avião...", L"Airplane Mode...", L"Modo avión...", L"Mode Avion...", L"Flugzeugmodus...", L"Modalità aereo...", L"飞行模式...", L"Режим «в самолете»..."},
+    {L"Configurações de rede...", L"Network Settings...", L"Configuración de red...", L"Paramètres réseau...", L"Netzwerkeinstellungen...", L"Impostazioni di rete...", L"网络设置...", L"Параметры сети..."},
+    {L"Configurações de Wi-Fi...", L"Wi-Fi Settings...", L"Configuración de Wi-Fi...", L"Paramètres Wi-Fi...", L"WLAN-Einstellungen...", L"Impostazioni Wi-Fi...", L"WLAN 设置...", L"Параметры Wi-Fi..."},
+    {L"Rede conhecida", L"Known Network", L"Red conocida", L"Réseau connu", L"Bekanntes Netzwerk", L"Rete conosciuta", L"已知网络", L"Известная сеть"},
+    {L"Redes conhecidas", L"Known Networks", L"Redes conocidas", L"Réseaux connus", L"Bekannte Netzwerke", L"Reti conosciute", L"已知网络", L"Известные сети"},
+    {L"Outras redes", L"Other Networks", L"Otras redes", L"Autres réseaux", L"Weitere Netzwerke", L"Altre reti", L"其他网络", L"Другие сети"},
+    {L"Desconectar de %s", L"Disconnect from %s", L"Desconectar de %s", L"Se déconnecter de %s", L"Von %s trennen", L"Disconnetti da %s", L"断开与 %s 的连接", L"Отключиться от %s"},
+    {L"Outra rede...", L"Other Network...", L"Otra red...", L"Autre réseau...", L"Anderes Netzwerk...", L"Altra rete...", L"其他网络...", L"Другая сеть..."},
+    {L"Configurações de Bluetooth...", L"Bluetooth Settings...", L"Configuración de Bluetooth...", L"Paramètres Bluetooth...", L"Bluetooth-Einstellungen...", L"Impostazioni Bluetooth...", L"蓝牙设置...", L"Параметры Bluetooth..."},
+    {L"Dispositivos", L"Devices", L"Dispositivos", L"Appareils", L"Geräte", L"Dispositivi", L"设备", L"Устройства"},
+    {L"Adicionar dispositivo...", L"Add Device...", L"Agregar dispositivo...", L"Ajouter un appareil...", L"Gerät hinzufügen...", L"Aggiungi dispositivo...", L"添加设备...", L"Добавить устройство..."},
+    {L"Som", L"Sound", L"Sonido", L"Son", L"Ton", L"Audio", L"声音", L"Звук"},
+    {L"Silenciar", L"Mute", L"Silenciar", L"Muet", L"Stummschalten", L"Disattiva audio", L"静音", L"Без звука"},
+    {L"Entrada", L"Input", L"Entrada", L"Entrée", L"Eingang", L"Ingresso", L"输入", L"Вход"},
+    {L"Mixer de volume...", L"Volume Mixer...", L"Mezclador de volumen...", L"Mélangeur de volume...", L"Lautstärkemixer...", L"Mixer volume...", L"音量合成器...", L"Микшер громкости..."},
+    {L"Configurações de som...", L"Sound Settings...", L"Configuración de sonido...", L"Paramètres audio...", L"Soundeinstellungen...", L"Impostazioni audio...", L"声音设置...", L"Параметры звука..."},
+    {L"Tela", L"Display", L"Pantalla", L"Écran", L"Bildschirm", L"Schermo", L"显示", L"Дисплей"},
+    {L"Modo escuro", L"Dark Mode", L"Modo oscuro", L"Mode sombre", L"Dunkelmodus", L"Modalità scura", L"深色模式", L"Темный режим"},
+    {L"Luz noturna", L"Night Light", L"Luz nocturna", L"Éclairage nocturne", L"Nachtmodus", L"Luce notturna", L"夜间模式", L"Ночной свет"},
+    {L"Projetar", L"Project", L"Proyectar", L"Projeter", L"Projizieren", L"Proietta", L"投影", L"Проецировать"},
+    {L"Somente tela principal", L"Main Display Only", L"Solo la pantalla principal", L"Écran principal uniquement", L"Nur Hauptbildschirm", L"Solo schermo principale", L"仅主屏幕", L"Только основной дисплей"},
+    {L"Estender", L"Extend", L"Extender", L"Étendre", L"Erweitern", L"Estendi", L"扩展", L"Расширить"},
+    {L"Somente segunda tela", L"Second Display Only", L"Solo la segunda pantalla", L"Deuxième écran uniquement", L"Nur zweiter Bildschirm", L"Solo secondo schermo", L"仅第二屏幕", L"Только второй дисплей"},
+    {L"Configurações de tela...", L"Display Settings...", L"Configuración de pantalla...", L"Paramètres d’affichage...", L"Anzeigeeinstellungen...", L"Impostazioni schermo...", L"显示设置...", L"Параметры дисплея..."},
+    {L"Teclado virtual", L"On-Screen Keyboard", L"Teclado en pantalla", L"Clavier visuel", L"Bildschirmtastatur", L"Tastiera su schermo", L"屏幕键盘", L"Экранная клавиатура"},
+    {L"Configurações de teclado...", L"Keyboard Settings...", L"Configuración de teclado...", L"Paramètres du clavier...", L"Tastatureinstellungen...", L"Impostazioni tastiera...", L"键盘设置...", L"Параметры клавиатуры..."},
+    {L"Data em maiúsculas", L"Date in Uppercase", L"Fecha en mayúsculas", L"Date en majuscules", L"Datum in Großbuchstaben", L"Data in maiuscolo", L"日期大写", L"Дата заглавными буквами"},
+    {L"Central de notificações e calendário", L"Notification Center & Calendar", L"Centro de notificaciones y calendario", L"Centre de notifications et calendrier", L"Mitteilungszentrale und Kalender", L"Centro notifiche e calendario", L"通知中心和日历", L"Центр уведомлений и календарь"},
+    {L"Configurações de data e hora...", L"Date & Time Settings...", L"Configuración de fecha y hora...", L"Paramètres de date et d’heure...", L"Datums- und Uhrzeiteinstellungen...", L"Impostazioni data e ora...", L"日期和时间设置...", L"Параметры даты и времени..."},
+    {L"Reiniciar o computador agora?", L"Restart the computer now?", L"¿Reiniciar el equipo ahora?", L"Redémarrer l’ordinateur maintenant ?", L"Computer jetzt neu starten?", L"Riavviare il computer ora?", L"立即重启电脑?", L"Перезагрузить компьютер сейчас?"},
+    {L"Desligar o computador agora?", L"Shut down the computer now?", L"¿Apagar el equipo ahora?", L"Arrêter l’ordinateur maintenant ?", L"Computer jetzt herunterfahren?", L"Arrestare il computer ora?", L"立即关闭电脑?", L"Выключить компьютер сейчас?"},
+    {L"Encerrar a sessão agora? Os apps abertos serão fechados.", L"Sign out now? Open apps will be closed.", L"¿Cerrar sesión ahora? Las aplicaciones abiertas se cerrarán.", L"Se déconnecter maintenant ? Les apps ouvertes seront fermées.", L"Jetzt abmelden? Geöffnete Apps werden geschlossen.", L"Disconnettersi ora? Le app aperte verranno chiuse.", L"立即注销? 打开的应用将被关闭。", L"Выйти из системы сейчас? Открытые приложения будут закрыты."},
+    {L"Forçar o encerramento de %s? Alterações não salvas serão perdidas.", L"Force quit %s? Unsaved changes will be lost.", L"¿Forzar la salida de %s? Se perderán los cambios no guardados.", L"Forcer %s à quitter ? Les modifications non enregistrées seront perdues.", L"%s sofort beenden? Nicht gespeicherte Änderungen gehen verloren.", L"Forzare l’uscita da %s? Le modifiche non salvate andranno perse.", L"强制退出 %s? 未保存的更改将丢失。", L"Принудительно завершить %s? Несохраненные изменения будут потеряны."},
+    {L"Melhor eficiência energética", L"Best Power Efficiency", L"Máxima eficiencia energética", L"Meilleure efficacité énergétique", L"Beste Energieeffizienz", L"Massima efficienza energetica", L"最佳能效", L"Максимальная энергоэффективность"},
+    {L"Equilibrado", L"Balanced", L"Equilibrado", L"Équilibré", L"Ausbalanciert", L"Bilanciato", L"平衡", L"Сбалансированный"},
+    {L"Melhor desempenho", L"Best Performance", L"Máximo rendimiento", L"Meilleures performances", L"Höchste Leistung", L"Prestazioni migliori", L"最佳性能", L"Максимальная производительность"},
+    {L"Proximidade", L"Nearby Sharing", L"Uso compartido en proximidad", L"Partage de proximité", L"Umgebungsfreigabe", L"Condivisione nelle vicinanze", L"就近共享", L"Обмен с устройствами поблизости"},
+    {L"Áreas de trabalho", L"Desktops", L"Escritorios", L"Bureaux", L"Desktops", L"Desktop", L"桌面", L"Рабочие столы"},
+    {L"Áreas de trabalho no centro", L"Desktops in the center", L"Escritorios en el centro", L"Bureaux au centre", L"Desktops in der Mitte", L"Desktop al centro", L"桌面居中", L"Рабочие столы в центре"},
+    {L"As bolinhas ficam fixas no meio da barra, e as pílulas de aviso do mod saem delas", L"The dots stay pinned in the middle of the bar, and the mod's notification pills flow out of them", L"Los puntos quedan fijos en el centro de la barra y las píldoras de aviso del mod salen de ellos", L"Les points restent fixés au milieu de la barre et les pilules d'alerte du mod en sortent", L"Die Punkte bleiben in der Mitte der Leiste, und die Hinweis-Pillen des Mods kommen aus ihnen heraus", L"I puntini restano fissi al centro della barra e le pillole di avviso della mod escono da lì", L"圆点固定在菜单栏中央，模组的通知胶囊从这里展开", L"Точки закреплены посередине строки, и уведомления-пилюли мода выходят из них"},
+    {L"Não perturbe", L"Do Not Disturb", L"No molestar", L"Ne pas déranger", L"Nicht stören", L"Non disturbare", L"勿扰", L"Не беспокоить"},
+    {L"Mídia", L"Media", L"Multimedia", L"Média", L"Medien", L"Contenuti multimediali", L"媒体", L"Медиа"},
+    {L"Modo avião", L"Airplane Mode", L"Modo avión", L"Mode Avion", L"Flugzeugmodus", L"Modalità aereo", L"飞行模式", L"Режим «в самолете»"},
+    {L"Captura de tela", L"Screenshot", L"Captura de pantalla", L"Capture d’écran", L"Bildschirmfoto", L"Screenshot", L"截图", L"Снимок экрана"},
+    {L"Calculadora", L"Calculator", L"Calculadora", L"Calculatrice", L"Rechner", L"Calcolatrice", L"计算器", L"Калькулятор"},
+    {L"Gerenciador de Tarefas", L"Task Manager", L"Administrador de tareas", L"Gestionnaire des tâches", L"Task-Manager", L"Gestione attività", L"任务管理器", L"Диспетчер задач"},
+    {L"Emojis", L"Emoji", L"Emojis", L"Emojis", L"Emojis", L"Emoji", L"表情符号", L"Эмодзи"},
+    {L"Gravação de tela", L"Screen Recording", L"Grabación de pantalla", L"Enregistrement d’écran", L"Bildschirmaufnahme", L"Registrazione schermo", L"屏幕录制", L"Запись экрана"},
+    {L"Modo de energia", L"Power Mode", L"Modo de energía", L"Mode d’alimentation", L"Energiemodus", L"Modalità di alimentazione", L"电源模式", L"Режим питания"},
+    {L"Economia de energia", L"Energy Saver", L"Ahorro de energía", L"Économiseur d’énergie", L"Energiesparmodus", L"Risparmio energia", L"节能模式", L"Экономия энергии"},
+    {L"Lupa", L"Magnifier", L"Lupa", L"Loupe", L"Bildschirmlupe", L"Lente di ingrandimento", L"放大镜", L"Экранная лупа"},
+    {L"Editar controles", L"Edit Controls", L"Editar controles", L"Modifier les commandes", L"Steuerelemente bearbeiten", L"Modifica controlli", L"编辑控件", L"Изменить элементы"},
+    {L"Nada tocando", L"Not Playing", L"No se está reproduciendo", L"Aucune lecture", L"Keine Wiedergabe", L"Nessuna riproduzione", L"未在播放", L"Ничего не воспроизводится"},
+    {L"Brilho não disponível neste monitor", L"Brightness not available on this monitor", L"Brillo no disponible en este monitor", L"Luminosité indisponible sur cet écran", L"Helligkeit auf diesem Monitor nicht verfügbar", L"Luminosità non disponibile su questo monitor", L"此显示器不支持亮度调节", L"Яркость недоступна на этом мониторе"},
+    {L"Desligado", L"Off", L"Desactivado", L"Désactivé", L"Aus", L"Disattivato", L"关", L"Выкл."},
+    {L"Configurar", L"Set Up", L"Configurar", L"Configurer", L"Einrichten", L"Configura", L"设置", L"Настроить"},
+    {L"Ligado", L"On", L"Activado", L"Activé", L"Ein", L"Attivato", L"开", L"Вкл."},
+    {L"Ligada", L"On", L"Activada", L"Activée", L"Ein", L"Attivata", L"开", L"Вкл."},
+    {L"Desligada", L"Off", L"Desactivada", L"Désactivée", L"Aus", L"Disattivata", L"关", L"Выкл."},
+    {L"Escolher", L"Choose", L"Elegir", L"Choisir", L"Auswählen", L"Scegli", L"选择", L"Выбрать"},
+    {L"Adicionar controles", L"Add Controls", L"Agregar controles", L"Ajouter des commandes", L"Steuerelemente hinzufügen", L"Aggiungi controlli", L"添加控件", L"Добавить элементы"},
+    {L"Restaurar padrão", L"Restore Defaults", L"Restaurar predeterminados", L"Rétablir les valeurs par défaut", L"Standard wiederherstellen", L"Ripristina predefiniti", L"恢复默认", L"Восстановить по умолчанию"},
+    {L"Concluído", L"Done", L"Listo", L"Terminé", L"Fertig", L"Fine", L"完成", L"Готово"},
+    {L"Plano de energia", L"Power Plan", L"Plan de energía", L"Mode de gestion de l’alimentation", L"Energiesparplan", L"Combinazione per il risparmio di energia", L"电源计划", L"Схема питания"},
+    {L"Plano", L"Plan", L"Plan", L"Mode", L"Plan", L"Combinazione", L"计划", L"Схема"},
+    {L"Buscar nos menus", L"Search menus", L"Buscar en los menús", L"Rechercher dans les menus", L"Menüs durchsuchen", L"Cerca nei menu", L"搜索菜单", L"Поиск в меню"},
+    {L"Indisponível", L"Unavailable", L"No disponible", L"Indisponible", L"Nicht verfügbar", L"Non disponibile", L"不可用", L"Недоступно"},
+    {L"(sem nome)", L"(no name)", L"(sin nombre)", L"(sans nom)", L"(ohne Namen)", L"(senza nome)", L"(无名称)", L"(без имени)"},
+    {L"Nenhum ícone na bandeja", L"No icons in the tray", L"No hay iconos en la bandeja", L"Aucune icône dans la zone de notification", L"Keine Symbole im Infobereich", L"Nessuna icona nell’area di notifica", L"托盘中没有图标", L"В трее нет значков"},
+    {L"%s ícone", L"%s icon", L"%s icono", L"%s icône", L"%s Symbol", L"%s icona", L"%s 个图标", L"%s значок"},
+    {L"%s ícones", L"%s icons", L"%s iconos", L"%s icônes", L"%s Symbole", L"%s icone", L"%s 个图标", L"Значков: %s"},
+    {L"Nenhum aparelho conectado", L"No devices connected", L"Ningún dispositivo conectado", L"Aucun appareil connecté", L"Keine Geräte verbunden", L"Nessun dispositivo connesso", L"没有已连接的设备", L"Нет подключенных устройств"},
+    {L"Bluetooth desligado", L"Bluetooth is off", L"Bluetooth desactivado", L"Bluetooth désactivé", L"Bluetooth ist aus", L"Bluetooth disattivato", L"蓝牙已关闭", L"Bluetooth выключен"},
+    {L"Saída de áudio", L"Audio Output", L"Salida de audio", L"Sortie audio", L"Audioausgabe", L"Uscita audio", L"音频输出", L"Вывод звука"},
+    {L"Itens da barra de menus", L"Menu Bar Items", L"Elementos de la barra de menús", L"Éléments de la barre des menus", L"Menüleistenobjekte", L"Elementi della barra dei menu", L"菜单栏项目", L"Объекты строки меню"},
+    {L"O que aparece na barra, do lado direito e no menu do app", L"What shows on the bar, on the right side and in the app menu", L"Lo que aparece en la barra, a la derecha y en el menú de la app", L"Ce qui s’affiche dans la barre, à droite et dans le menu de l’app", L"Was in der Leiste, rechts und im App-Menü erscheint", L"Cosa compare nella barra, a destra e nel menu dell’app", L"显示在菜单栏右侧和应用菜单中的内容", L"Что показывается в строке справа и в меню приложения"},
+    {L"Relógio", L"Clock", L"Reloj", L"Horloge", L"Uhr", L"Orologio", L"时钟", L"Часы"},
+    {L"Fica sempre na barra; o botão escolhe o formato da data e da hora", L"Always on the bar; the button picks the date and time format", L"Siempre en la barra; el botón elige el formato de fecha y hora", L"Toujours dans la barre ; le bouton choisit le format de la date et de l’heure", L"Immer in der Leiste; die Taste wählt das Datums- und Uhrzeitformat", L"Sempre nella barra; il pulsante sceglie il formato di data e ora", L"始终显示在菜单栏中; 按钮可选择日期和时间格式", L"Всегда в строке; кнопка выбирает формат даты и времени"},
+    {L"Menus do app", L"App Menus", L"Menús de la app", L"Menus de l’app", L"App-Menüs", L"Menu dell’app", L"应用菜单", L"Меню приложений"},
+    {L"Arquivo, Editar, Exibir… do app em primeiro plano", L"File, Edit, View… of the app in front", L"Archivo, Editar, Ver… de la app en primer plano", L"Fichier, Édition, Affichage… de l’app au premier plan", L"Ablage, Bearbeiten, Darstellung… der App im Vordergrund", L"File, Modifica, Vista… dell’app in primo piano", L"前台应用的文件、编辑、视图…", L"Файл, Правка, Вид… активного приложения"},
+    {L"Wi-Fi e rede", L"Wi-Fi & Network", L"Wi-Fi y red", L"Wi-Fi et réseau", L"WLAN und Netzwerk", L"Wi-Fi e rete", L"WLAN 和网络", L"Wi-Fi и сеть"},
+    {L"Bateria", L"Battery", L"Batería", L"Batterie", L"Akku", L"Batteria", L"电池", L"Аккумулятор"},
+    {L"Entrada de texto", L"Text Input", L"Entrada de texto", L"Saisie de texte", L"Texteingabe", L"Inserimento testo", L"文本输入", L"Ввод текста"},
+    {L"Aparece quando há mais de um layout de teclado", L"Shown when there is more than one keyboard layout", L"Aparece cuando hay más de una distribución de teclado", L"S’affiche quand il y a plus d’une disposition de clavier", L"Erscheint bei mehr als einem Tastaturlayout", L"Compare quando c’è più di un layout di tastiera", L"有多个键盘布局时显示", L"Показывается, когда раскладок клавиатуры больше одной"},
+    {L"Bandeja do sistema", L"System Tray", L"Bandeja del sistema", L"Zone de notification", L"Infobereich", L"Area di notifica", L"系统托盘", L"Системный трей"},
+    {L"Central de Controle", L"Control Center", L"Centro de control", L"Centre de contrôle", L"Kontrollzentrum", L"Centro di Controllo", L"控制中心", L"Пункт управления"},
+    {L"Previsão do tempo", L"Weather", L"El tiempo", L"Météo", L"Wetter", L"Meteo", L"天气", L"Погода"},
+    {L"Tocando agora", L"Now Playing", L"Reproduciendo", L"À l’écoute", L"Aktuelle Wiedergabe", L"In riproduzione", L"正在播放", L"Сейчас играет"},
+    {L"Foco (quando ativo)", L"Focus (when on)", L"Concentración (cuando está activo)", L"Concentration (si activée)", L"Fokus (wenn aktiv)", L"Full immersion (quando attivo)", L"专注 (开启时)", L"Фокусирование (когда включено)"},
+    {L"Busca", L"Search", L"Búsqueda", L"Recherche", L"Suche", L"Ricerca", L"搜索", L"Поиск"},
+    {L"Cor do texto e dos ícones", L"Text and icon color", L"Color del texto y los iconos", L"Couleur du texte et des icônes", L"Text- und Symbolfarbe", L"Colore di testo e icone", L"文字和图标颜色", L"Цвет текста и значков"},
+    {L"Automático segue o tema do Windows (no Vidro líquido personalizado, a cor do vidro; em Claro, Escuro e OLED, o fundo)", L"Automatic follows the Windows theme (with custom liquid glass, the glass color; with Light, Dark and OLED, the background)", L"Automático sigue el tema de Windows (en Vidrio líquido personalizado, el color del vidrio; en Claro, Oscuro y OLED, el fondo)", L"Automatique suit le thème de Windows (avec le verre liquide personnalisé, la couleur du verre ; avec Clair, Sombre et OLED, le fond)", L"Automatisch folgt dem Windows-Design (bei eigenem Flüssigglas der Glasfarbe; bei Hell, Dunkel und OLED dem Hintergrund)", L"Automatico segue il tema di Windows (con il vetro liquido personalizzato, il colore del vetro; con Chiaro, Scuro e OLED, lo sfondo)", L"自动跟随 Windows 主题（自定义液态玻璃时跟随玻璃颜色；浅色、深色和 OLED 时跟随背景）", L"«Автоматически» следует теме Windows (с пользовательским жидким стеклом — цвету стекла; со Светлой, Темной и OLED — фону)"},
+    {L"Branco", L"White", L"Blanco", L"Blanc", L"Weiß", L"Bianco", L"白色", L"Белый"},
+    {L"Preto", L"Black", L"Negro", L"Noir", L"Schwarz", L"Nero", L"黑色", L"Черный"},
+    {L"Abrir %s", L"Open %s", L"Abrir %s", L"Ouvrir %s", L"%s öffnen", L"Apri %s", L"打开 %s", L"Открыть %s"},
+    {L"Mostrar a barra em", L"Show the bar on", L"Mostrar la barra en", L"Afficher la barre sur", L"Leiste anzeigen auf", L"Mostra la barra su", L"菜单栏显示在", L"Показывать строку на"},
+    {L"Todos os monitores, o principal ou um deles; se o escolhido for desconectado, a barra vai para o principal", L"All displays, the main one or one of them; if the chosen one is disconnected, the bar moves to the main display", L"Todos los monitores, el principal o uno de ellos; si el elegido se desconecta, la barra pasa al principal", L"Tous les écrans, le principal ou l'un d'eux ; si celui choisi est déconnecté, la barre passe sur le principal", L"Alle Bildschirme, der Hauptbildschirm oder einer davon; wird der gewählte getrennt, wechselt die Leiste zum Hauptbildschirm", L"Tutti i monitor, il principale o uno di essi; se quello scelto viene scollegato, la barra passa al principale", L"所有显示器、主显示器或其中一个；所选显示器断开时，菜单栏移到主显示器", L"На всех дисплеях, на основном или на одном из них; если выбранный отключен, строка переходит на основной"},
+    {L"Todos os monitores", L"All displays", L"Todos los monitores", L"Tous les écrans", L"Alle Bildschirme", L"Tutti i monitor", L"所有显示器", L"Все дисплеи"},
+    {L"Monitor principal", L"Main display", L"Monitor principal", L"Écran principal", L"Hauptbildschirm", L"Monitor principale", L"主显示器", L"Основной дисплей"},
+    {L"Monitor", L"Display", L"Monitor", L"Écran", L"Bildschirm", L"Monitor", L"显示器", L"Дисплей"},
+    {L"Ocultar com janela maximizada", L"Hide when a window is maximized", L"Ocultar con una ventana maximizada", L"Masquer quand une fenêtre est agrandie", L"Bei maximiertem Fenster ausblenden", L"Nascondi con una finestra ingrandita", L"窗口最大化时隐藏", L"Скрывать при развернутом окне"},
+    {L"Some também com uma janela comum maximizada (com barra de título), que sobe até o topo; volta ao restaurar, minimizar ou ir para a área de trabalho. Ligada, desativa \"Ocultar com a alça\"", L"Also hides for a normal maximized window (with a title bar), which moves up to the top; comes back when it is restored, minimized or you go to the desktop. On, it turns off \"Hide with the handle\"", L"También se oculta con una ventana normal maximizada (con barra de título), que sube hasta arriba; vuelve al restaurarla, minimizarla o ir al escritorio. Activada, desactiva \"Ocultar con el asa\"", L"Se masque aussi pour une fenêtre normale agrandie (avec barre de titre), qui monte jusqu’en haut ; revient quand elle est restaurée, réduite ou sur le bureau. Activée, désactive « Masquer avec la poignée »", L"Blendet sich auch bei einem normalen maximierten Fenster (mit Titelleiste) aus, das bis oben reicht; kommt zurück beim Wiederherstellen, Minimieren oder auf dem Desktop. An, schaltet „Mit dem Griff ausblenden“ aus", L"Si nasconde anche con una finestra normale ingrandita (con barra del titolo), che sale fino in alto; torna quando viene ripristinata, ridotta o sul desktop. Attiva, disattiva \"Nascondi con la maniglia\"", L"普通窗口（有标题栏）最大化时也隐藏，窗口会升到顶部；还原、最小化或回到桌面时恢复。开启后会关闭“用手柄隐藏”", L"Скрывается и при обычном развернутом окне (с заголовком), которое поднимается до верха; возвращается, когда окно восстановлено, свернуто или вы переходите на рабочий стол. Включение отключает \"Скрывать с ручкой\""},
+    {L"Cor da janela", L"Window color", L"Color de la ventana", L"Couleur de la fenêtre", L"Fensterfarbe", L"Colore della finestra", L"窗口颜色", L"Цвет окна"},
+    {L"Animações do tempo", L"Weather animations", L"Animaciones del tiempo", L"Animations météo", L"Wetteranimationen", L"Animazioni meteo", L"天气动画", L"Анимации погоды"},
+    {L"Chuva, neve, nuvens, raios e ícones animados no widget", L"Rain, snow, clouds, lightning and animated icons in the widget", L"Lluvia, nieve, nubes, rayos e iconos animados en el widget", L"Pluie, neige, nuages, éclairs et icônes animées dans le widget", L"Regen, Schnee, Wolken, Blitze und animierte Symbole im Widget", L"Pioggia, neve, nuvole, fulmini e icone animate nel widget", L"小组件中的雨、雪、云、闪电和动画图标", L"Дождь, снег, облака, молнии и анимированные значки в виджете"},
+    {L"Discos", L"Disks", L"Discos", L"Disques", L"Laufwerke", L"Dischi", L"磁盘", L"Диски"},
+    {L"Clique para ver os discos e quanto cada um está cheio", L"Click to see the disks and how full each one is", L"Haz clic para ver los discos y cuánto está lleno cada uno", L"Cliquez pour voir les disques et leur remplissage", L"Klicken, um die Laufwerke und ihre Belegung zu sehen", L"Fai clic per vedere i dischi e quanto è pieno ciascuno", L"点击查看磁盘及其使用量", L"Нажмите, чтобы увидеть диски и их заполненность"},
+    {L"Discos: o do sistema está %s% cheio", L"Disks: the system disk is %s% full", L"Discos: el del sistema está al %s%", L"Disques : le disque système est plein à %s %", L"Laufwerke: Systemlaufwerk zu %s% voll", L"Dischi: quello di sistema è pieno al %s%", L"磁盘：系统磁盘已用 %s%", L"Диски: системный диск заполнен на %s%"},
+    {L"%s livres de %s", L"%s free of %s", L"%s libres de %s", L"%s libres sur %s", L"%s frei von %s", L"%s liberi su %s", L"%s 可用，共 %s", L"Свободно %s из %s"},
+    {L"Disco local", L"Local Disk", L"Disco local", L"Disque local", L"Lokaler Datenträger", L"Disco locale", L"本地磁盘", L"Локальный диск"},
+    {L"Unidade removível", L"Removable Drive", L"Unidad extraíble", L"Lecteur amovible", L"Wechseldatenträger", L"Unità rimovibile", L"可移动磁盘", L"Съемный диск"},
+    {L"Nenhum disco encontrado", L"No disks found", L"No se encontraron discos", L"Aucun disque trouvé", L"Keine Laufwerke gefunden", L"Nessun disco trovato", L"未找到磁盘", L"Диски не найдены"},
+    {L"Abrir Este Computador", L"Open This PC", L"Abrir Este equipo", L"Ouvrir Ce PC", L"Dieser PC öffnen", L"Apri Questo PC", L"打开此电脑", L"Открыть «Этот компьютер»"},
+    {L"Armazenamento...", L"Storage...", L"Almacenamiento...", L"Stockage...", L"Speicher...", L"Archiviazione...", L"存储...", L"Хранилище..."},
+    {L"A busca abre", L"Search opens", L"La búsqueda abre", L"La recherche ouvre", L"Die Suche öffnet", L"La ricerca apre", L"搜索打开", L"Поиск открывает"},
+    {L"Siri Plus: a janela padrão dele, no estilo Spotlight", L"Siri Plus: its default window, Spotlight style", L"Siri Plus: su ventana predeterminada, estilo Spotlight", L"Siri Plus : sa fenêtre par défaut, style Spotlight", L"Siri Plus: sein Standardfenster im Spotlight-Stil", L"Siri Plus: la sua finestra predefinita, stile Spotlight", L"Siri Plus: 其默认窗口 (Spotlight 风格)", L"Siri Plus: его окно по умолчанию, в стиле Spotlight"},
+    {L"Privacidade (microfone e câmera)", L"Privacy (microphone and camera)", L"Privacidad (micrófono y cámara)", L"Confidentialité (micro et caméra)", L"Datenschutz (Mikrofon und Kamera)", L"Privacy (microfono e fotocamera)", L"隐私 (麦克风和摄像头)", L"Конфиденциальность (микрофон и камера)"},
+    {L"Barra", L"Bar", L"Barra", L"Barre", L"Leiste", L"Barra", L"菜单栏", L"Строка"},
+    {L"Idioma", L"Language", L"Idioma", L"Langue", L"Sprache", L"Lingua", L"语言", L"Язык"},
+    {L"Automático segue o idioma do Windows", L"Automatic follows the language of Windows", L"Automático sigue el idioma de Windows", L"Automatique suit la langue de Windows", L"Automatisch folgt der Sprache von Windows", L"Automatico segue la lingua di Windows", L"自动: 跟随 Windows 语言", L"«Автоматически» следует языку Windows"},
+    {L"Automático (Windows)", L"Automatic (Windows)", L"Automático (Windows)", L"Automatique (Windows)", L"Automatisch (Windows)", L"Automatico (Windows)", L"自动 (Windows)", L"Автоматически (Windows)"},
+    {L"Seleção na barra", L"Selection on the bar", L"Selección en la barra", L"Sélection dans la barre", L"Auswahl in der Leiste", L"Selezione nella barra", L"菜单栏选中颜色", L"Выделение в строке"},
+    {L"Tamanho", L"Size", L"Tamaño", L"Taille", L"Größe", L"Dimensioni", L"大小", L"Размер"},
+    {L"Altura da barra", L"Bar height", L"Altura de la barra", L"Hauteur de la barre", L"Leistenhöhe", L"Altezza della barra", L"菜单栏高度", L"Высота строки"},
+    {L"Comportamento", L"Behavior", L"Comportamiento", L"Comportement", L"Verhalten", L"Comportamento", L"行为", L"Поведение"},
+    {L"Mostrar a porcentagem da bateria", L"Show battery percentage", L"Mostrar el porcentaje de batería", L"Afficher le pourcentage de batterie", L"Akkuladung in Prozent anzeigen", L"Mostra percentuale batteria", L"显示电池百分比", L"Показывать процент заряда"},
+    {L"Atraso para mostrar", L"Delay before showing", L"Retraso para mostrar", L"Délai avant affichage", L"Verzögerung beim Einblenden", L"Ritardo per mostrare", L"显示延迟", L"Задержка перед показом"},
+    {L"Atraso para ocultar", L"Delay before hiding", L"Retraso para ocultar", L"Délai avant masquage", L"Verzögerung beim Ausblenden", L"Ritardo per nascondere", L"隐藏延迟", L"Задержка перед скрытием"},
+    {L"Com a barra oculta por janela maximizada: quanto tempo o mouse fica no topo da tela antes de ela aparecer", L"With the bar hidden by a maximized window: how long the pointer stays at the top of the screen before it shows", L"Con la barra oculta por una ventana maximizada: cuánto tiempo el puntero queda arriba de la pantalla antes de que aparezca", L"Barre masquée par une fenêtre agrandie : combien de temps le pointeur reste en haut de l’écran avant qu’elle apparaisse", L"Bei durch ein maximiertes Fenster ausgeblendeter Leiste: wie lange der Zeiger am oberen Bildschirmrand bleibt, bevor sie erscheint", L"Con la barra nascosta da una finestra ingrandita: quanto tempo il puntatore resta in alto prima che compaia", L"菜单栏因窗口最大化而隐藏时：指针在屏幕顶部停留多久后显示", L"Когда строка скрыта развернутым окном: сколько указатель должен пробыть у верхнего края экрана, прежде чем она появится"},
+    {L"Quanto tempo o mouse fica longe da barra antes de ela sumir de novo", L"How long the pointer stays away from the bar before it hides again", L"Cuánto tiempo el puntero queda lejos de la barra antes de que se oculte de nuevo", L"Combien de temps le pointeur reste loin de la barre avant qu’elle se masque à nouveau", L"Wie lange der Zeiger von der Leiste weg ist, bevor sie wieder verschwindet", L"Quanto tempo il puntatore resta lontano dalla barra prima che si nasconda di nuovo", L"指针离开菜单栏多久后再次隐藏", L"Сколько указатель должен пробыть вдали от строки, прежде чем она снова скроется"},
+    {L"Ocultar em tela cheia", L"Hide in full screen", L"Ocultar en pantalla completa", L"Masquer en plein écran", L"Im Vollbild ausblenden", L"Nascondi a schermo intero", L"全屏时隐藏", L"Скрывать в полноэкранном режиме"},
+    {L"Some quando um app ocupa a tela inteira sem barra de título (jogos, vídeos, F11 no navegador)", L"Hides when an app fills the whole screen with no title bar (games, videos, F11 in the browser)", L"Se oculta cuando una app ocupa toda la pantalla sin barra de título (juegos, vídeos, F11 en el navegador)", L"Se masque quand une app occupe tout l’écran sans barre de titre (jeux, vidéos, F11 dans le navigateur)", L"Blendet sich aus, wenn eine App den ganzen Bildschirm ohne Titelleiste füllt (Spiele, Videos, F11 im Browser)", L"Si nasconde quando un’app occupa tutto lo schermo senza barra del titolo (giochi, video, F11 nel browser)", L"应用无标题栏占满全屏时隐藏（游戏、视频、浏览器中按 F11）", L"Скрывается, когда приложение занимает весь экран без заголовка (игры, видео, F11 в браузере)"},
+    {L"Recolher numa seta os ícones que não cabem", L"Collapse icons that don’t fit into an arrow", L"Agrupar en una flecha los iconos que no caben", L"Regrouper dans une flèche les icônes qui ne tiennent pas", L"Nicht passende Symbole hinter einem Pfeil zusammenfassen", L"Raccogli in una freccia le icone che non entrano", L"将放不下的图标收进箭头", L"Сворачивать не помещающиеся значки в стрелку"},
+    {L"Como as setas ao lado do notch no macOS 27", L"Like the arrows next to the notch in macOS 27", L"Como las flechas junto al notch en macOS 27", L"Comme les flèches à côté de l’encoche dans macOS 27", L"Wie die Pfeile neben der Notch in macOS 27", L"Come le frecce accanto al notch in macOS 27", L"就像 macOS 27 中刘海旁的箭头", L"Как стрелки рядом с вырезом в macOS 27"},
+    {L"Menus e painéis", L"Menus & Panels", L"Menús y paneles", L"Menus et panneaux", L"Menüs und Bereiche", L"Menu e pannelli", L"菜单和面板", L"Меню и панели"},
+    {L"Tema dos painéis, Tocando agora, pílulas de volume e brilho", L"Panel theme, Now Playing, volume and brightness pills", L"Tema de los paneles, Reproduciendo, píldoras de volumen y brillo", L"Thème des panneaux, À l’écoute, pastilles de volume et de luminosité", L"Design der Bereiche, Aktuelle Wiedergabe, Pillen für Lautstärke und Helligkeit", L"Tema dei pannelli, In riproduzione, pillole di volume e luminosità", L"面板主题、正在播放、音量和亮度胶囊", L"Тема панелей, «Сейчас играет», пилюли громкости и яркости"},
+    {L"Vale também para a seleção e os interruptores dos menus e das pílulas", L"Also used for the selection and the switches in menus and pills", L"También se usa para la selección y los interruptores de los menús y las píldoras", L"Sert aussi à la sélection et aux interrupteurs des menus et des pastilles", L"Gilt auch für die Auswahl und die Schalter in Menüs und Pillen", L"Vale anche per la selezione e gli interruttori di menu e pillole", L"也用于菜单和胶囊中的选中项和开关", L"Также используется для выделения и переключателей в меню и пилюлях"},
+    {L"Atualizações pendentes no menu do logo", L"Pending updates in the logo menu", L"Actualizaciones pendientes en el menú del logo", L"Mises à jour en attente dans le menu du logo", L"Ausstehende Updates im Logo-Menü", L"Aggiornamenti in sospeso nel menu del logo", L"在徽标菜单中显示待安装更新", L"Ожидающие обновления в меню логотипа"},
+    {L"Ctrl+F2 navega a barra pelo teclado", L"Ctrl+F2 navigates the bar with the keyboard", L"Ctrl+F2 recorre la barra con el teclado", L"Ctrl+F2 parcourt la barre au clavier", L"Strg+F2 steuert die Leiste per Tastatur", L"Ctrl+F2 naviga nella barra con la tastiera", L"Ctrl+F2 使用键盘浏览菜单栏", L"Ctrl+F2 — навигация по строке с клавиатуры"},
+    {L"Painel", L"Panel", L"Panel", L"Panneau", L"Bereich", L"Pannello", L"面板", L"Панель"},
+    {L"Volume, brilho e Central", L"Volume, brightness and Control Center", L"Volumen, brillo y Centro de control", L"Volume, luminosité et Centre de contrôle", L"Lautstärke, Helligkeit und Kontrollzentrum", L"Volume, luminosità e Centro di Controllo", L"音量、亮度和控制中心", L"Громкость, яркость и Пункт управления"},
+    {L"Indicador de volume e brilho", L"Volume and brightness indicator", L"Indicador de volumen y brillo", L"Indicateur de volume et de luminosité", L"Lautstärke- und Helligkeitsanzeige", L"Indicatore di volume e luminosità", L"音量和亮度指示器", L"Индикатор громкости и яркости"},
+    {L"Logo abaixo do ícone na barra", L"Right below the icon on the bar", L"Justo debajo del icono en la barra", L"Juste sous l’icône dans la barre", L"Direkt unter dem Symbol in der Leiste", L"Subito sotto l’icona nella barra", L"显示在菜单栏图标正下方", L"Прямо под значком в строке"},
+    {L"Escurecer a tela com a Central de Controle", L"Dim the screen with the Control Center", L"Oscurecer la pantalla con el Centro de control", L"Assombrir l’écran avec le Centre de contrôle", L"Bildschirm mit dem Kontrollzentrum abdunkeln", L"Scurisci lo schermo con il Centro di Controllo", L"打开控制中心时调暗屏幕", L"Затемнять экран вместе с Пунктом управления"},
+    {L"Transparente ↔ fosco", L"Clear ↔ frosted", L"Transparente ↔ esmerilado", L"Transparent ↔ dépoli", L"Klar ↔ matt", L"Trasparente ↔ satinato", L"透明 ↔ 磨砂", L"Прозрачное ↔ матовое"},
+    {L"À esquerda o vidro limpo; à direita, mais fosco", L"Left is clear glass; right is more frosted", L"A la izquierda el vidrio limpio; a la derecha, más esmerilado", L"À gauche le verre clair ; à droite, plus dépoli", L"Links klares Glas; rechts matter", L"A sinistra il vetro limpido; a destra, più satinato", L"左边是透明玻璃；右边更磨砂", L"Слева — чистое стекло; справа — более матовое"},
+    {L"Vidro líquido (experimental)", L"Liquid glass (experimental)", L"Vidrio líquido (experimental)", L"Verre liquide (expérimental)", L"Flüssiges Glas (experimentell)", L"Vetro liquido (sperimentale)", L"液态玻璃 (实验性)", L"Жидкое стекло (экспериментально)"},
+    {L"Refração nas bordas, como o Liquid Glass", L"Refraction at the edges, like Liquid Glass", L"Refracción en los bordes, como Liquid Glass", L"Réfraction sur les bords, comme Liquid Glass", L"Lichtbrechung an den Rändern wie bei Liquid Glass", L"Rifrazione sui bordi, come Liquid Glass", L"边缘折射, 类似 Liquid Glass", L"Преломление по краям, как у Liquid Glass"},
+    {L"Refração nas bordas", L"Edge refraction", L"Refracción en los bordes", L"Réfraction sur les bords", L"Lichtbrechung an den Rändern", L"Rifrazione sui bordi", L"边缘折射", L"Преломление по краям"},
+    {L"Desfoque do fundo", L"Background blur", L"Desenfoque del fondo", L"Flou de l’arrière-plan", L"Hintergrundunschärfe", L"Sfocatura dello sfondo", L"背景模糊", L"Размытие фона"},
+    {L"Acompanhar o fundo ao vivo", L"Follow the background live", L"Seguir el fondo en vivo", L"Suivre l’arrière-plan en direct", L"Hintergrund live verfolgen", L"Segui lo sfondo in tempo reale", L"实时跟随背景", L"Следовать за фоном в реальном времени"},
+    {L"Vidro líquido personalizado", L"Custom liquid glass", L"Vidrio líquido personalizado", L"Verre liquide personnalisé", L"Eigenes Flüssigglas", L"Vetro liquido personalizzato", L"自定义液态玻璃", L"Пользовательское жидкое стекло"},
+    {L"Estilo do vidro", L"Glass style", L"Estilo del vidrio", L"Style du verre", L"Glasstil", L"Stile del vetro", L"玻璃样式", L"Стиль стекла"},
+    {L"Vidro líquido personalizado: a sua cor no topo, sumindo em vidro limpo embaixo", L"Custom liquid glass: your color at the top, fading to clear glass at the bottom", L"Vidrio líquido personalizado: tu color arriba, que se desvanece en vidrio transparente abajo", L"Verre liquide personnalisé : votre couleur en haut, qui s’efface en verre clair en bas", L"Eigenes Flüssigglas: deine Farbe oben, die unten in klares Glas übergeht", L"Vetro liquido personalizzato: il tuo colore in alto, che sfuma in vetro trasparente in basso", L"自定义液态玻璃：顶部是你的颜色，向下渐变为透明玻璃", L"Пользовательское жидкое стекло: ваш цвет сверху, переходящий в чистое стекло внизу"},
+    {L"Cor do vidro", L"Glass color", L"Color del vidrio", L"Couleur du verre", L"Glasfarbe", L"Colore del vetro", L"玻璃颜色", L"Цвет стекла"},
+    {L"Vidro líquido personalizado: o primeiro círculo abre a paleta do Windows, para qualquer cor", L"Custom liquid glass: the first circle opens the Windows palette, for any color", L"Vidrio líquido personalizado: el primer círculo abre la paleta de Windows, para cualquier color", L"Verre liquide personnalisé : le premier cercle ouvre la palette de Windows, pour n’importe quelle couleur", L"Eigenes Flüssigglas: Der erste Kreis öffnet die Windows-Palette für jede Farbe", L"Vetro liquido personalizzato: il primo cerchio apre la tavolozza di Windows, per qualsiasi colore", L"自定义液态玻璃：第一个圆圈打开 Windows 调色板，可选任意颜色", L"Пользовательское жидкое стекло: первый кружок открывает палитру Windows для любого цвета"},
+    {L"Força da cor no topo", L"Color strength at the top", L"Intensidad del color arriba", L"Intensité de la couleur en haut", L"Farbstärke oben", L"Intensità del colore in alto", L"顶部颜色强度", L"Насыщенность цвета сверху"},
+    {L"100 = sólida no topo; menos deixa o fundo aparecer também na parte colorida", L"100 = solid at the top; lower lets the background show through the colored part too", L"100 = sólido arriba; menos deja ver el fondo también en la parte de color", L"100 = opaque en haut ; moins laisse aussi voir l’arrière-plan dans la partie colorée", L"100 = oben deckend; weniger lässt den Hintergrund auch im farbigen Teil durchscheinen", L"100 = pieno in alto; meno lascia vedere lo sfondo anche nella parte colorata", L"100 = 顶部不透明；数值越低，彩色部分也越能透出背景", L"100 = сплошной сверху; меньше — фон просвечивает и через цветную часть"},
+    {L"Até onde a cor desce", L"How far down the color goes", L"Hasta dónde baja el color", L"Jusqu’où descend la couleur", L"Wie weit die Farbe nach unten reicht", L"Fin dove scende il colore", L"颜色向下延伸的范围", L"Как низко опускается цвет"},
+    {L"Valores baixos mantêm a cor perto do topo; altos a trazem para baixo", L"Low values keep the color near the top; high values bring it down", L"Valores bajos mantienen el color cerca de arriba; altos lo bajan", L"Des valeurs basses gardent la couleur près du haut ; élevées la font descendre", L"Niedrige Werte halten die Farbe oben; hohe bringen sie nach unten", L"Valori bassi tengono il colore vicino all’alto; alti lo portano in basso", L"数值低时颜色靠近顶部；数值高时向下延伸", L"Малые значения держат цвет у верха; большие опускают его ниже"},
+    {L"Vídeos e papéis de parede animados continuam aparecendo atrás do vidro", L"Videos and animated wallpapers keep showing behind the glass", L"Los vídeos y fondos animados se siguen viendo detrás del vidrio", L"Les vidéos et fonds d’écran animés restent visibles derrière le verre", L"Videos und animierte Hintergründe bleiben hinter dem Glas sichtbar", L"Video e sfondi animati restano visibili dietro il vetro", L"视频和动态壁纸仍会显示在玻璃后面", L"Видео и анимированные обои продолжают показываться за стеклом"},
+    {L"Pílulas de aviso", L"Notice Pills", L"Píldoras de aviso", L"Pastilles d’alerte", L"Hinweis-Pillen", L"Pillole di avviso", L"提醒胶囊", L"Уведомления-пилюли"},
+    {L"Avisos que descem da barra e o botão de Notificações", L"Notices that drop from the bar and the Notifications button", L"Avisos que bajan de la barra y el botón de Notificaciones", L"Alertes qui descendent de la barre et bouton Notifications", L"Hinweise, die aus der Leiste fallen, und die Mitteilungstaste", L"Avvisi che scendono dalla barra e il pulsante Notifiche", L"从菜单栏下拉的提醒和通知按钮", L"Уведомления, выпадающие из строки, и кнопка уведомлений"},
+    {L"Só as pílulas: as notificações dos apps continuam chegando ao botão do sino", L"Only the pills: app notifications still reach the bell button", L"Solo las píldoras: las notificaciones de las apps siguen llegando al botón de la campana", L"Seulement les pastilles : les notifications des apps arrivent toujours au bouton cloche", L"Nur die Pillen: App-Mitteilungen kommen weiter an der Glocke an", L"Solo le pillole: le notifiche delle app arrivano comunque al pulsante della campanella", L"仅胶囊：应用通知仍会进入铃铛按钮", L"Только пилюли: уведомления приложений по-прежнему приходят в кнопку-колокольчик"},
+    {L"Mostrar avisos em pílula", L"Show notice pills", L"Mostrar avisos en píldora", L"Afficher les pastilles d’alerte", L"Hinweis-Pillen anzeigen", L"Mostra avvisi a pillola", L"显示提醒胶囊", L"Показывать уведомления-пилюли"},
+    {L"Segunda cor (degradê)", L"Second color (gradient)", L"Segundo color (degradado)", L"Deuxième couleur (dégradé)", L"Zweite Farbe (Verlauf)", L"Secondo colore (sfumatura)", L"第二种颜色（渐变）", L"Второй цвет (градиент)"},
+    {L"O primeiro círculo: uma cor só; outra cor faz a seleção ir da cor de cima até ela", L"The first circle: one color; another color makes the selection go from the color above to it", L"El primer círculo: un solo color; otro color hace que la selección vaya del color de arriba a él", L"Le premier cercle : une seule couleur ; une autre couleur fait aller la sélection de la couleur du dessus jusqu’à elle", L"Der erste Kreis: eine Farbe; eine andere Farbe lässt die Auswahl von der Farbe darüber zu ihr verlaufen", L"Il primo cerchio: un solo colore; un altro colore fa andare la selezione dal colore sopra fino a esso", L"第一个圆：单色；选择其他颜色时，选中效果从上方颜色渐变到该颜色", L"Первый кружок — один цвет; другой цвет делает выделение переходом от цвета выше к нему"},
+    {L"Cópia dos ajustes", L"Settings backup", L"Copia de los ajustes", L"Copie des réglages", L"Sicherung der Einstellungen", L"Copia delle impostazioni", L"设置备份", L"Резервная копия настроек"},
+    {L"Exportar os ajustes", L"Export settings", L"Exportar los ajustes", L"Exporter les réglages", L"Einstellungen exportieren", L"Esporta le impostazioni", L"导出设置", L"Экспорт настроек"},
+    {L"Importar os ajustes", L"Import settings", L"Importar los ajustes", L"Importer les réglages", L"Einstellungen importieren", L"Importa le impostazioni", L"导入设置", L"Импорт настроек"},
+    {L"Salva todos os ajustes desta janela num arquivo, para guardar ou levar a outro PC", L"Saves all the settings of this window to a file, to keep or take to another PC", L"Guarda todos los ajustes de esta ventana en un archivo, para conservarlos o llevarlos a otro PC", L"Enregistre tous les réglages de cette fenêtre dans un fichier, à garder ou à emporter sur un autre PC", L"Speichert alle Einstellungen dieses Fensters in einer Datei, zum Aufbewahren oder für einen anderen PC", L"Salva tutte le impostazioni di questa finestra in un file, da conservare o portare su un altro PC", L"将此窗口的所有设置保存到文件，便于保留或带到另一台电脑", L"Сохраняет все настройки этого окна в файл, чтобы хранить или перенести на другой ПК"},
+    {L"Troca os ajustes atuais pelos do arquivo", L"Replaces the current settings with the ones in the file", L"Cambia los ajustes actuales por los del archivo", L"Remplace les réglages actuels par ceux du fichier", L"Ersetzt die aktuellen Einstellungen durch die aus der Datei", L"Sostituisce le impostazioni attuali con quelle del file", L"用文件中的设置替换当前设置", L"Заменяет текущие настройки настройками из файла"},
+    {L"Exportar…", L"Export…", L"Exportar…", L"Exporter…", L"Exportieren…", L"Esporta…", L"导出…", L"Экспорт…"},
+    {L"Ajustes da Finder Bar (.txt)", L"Finder Bar settings (.txt)", L"Ajustes de Finder Bar (.txt)", L"Réglages de Finder Bar (.txt)", L"Finder-Bar-Einstellungen (.txt)", L"Impostazioni di Finder Bar (.txt)", L"Finder Bar 设置 (.txt)", L"Настройки Finder Bar (.txt)"},
+    {L"Ajustes exportados", L"Settings exported", L"Ajustes exportados", L"Réglages exportés", L"Einstellungen exportiert", L"Impostazioni esportate", L"设置已导出", L"Настройки экспортированы"},
+    {L"%s ajustes salvos", L"%s settings saved", L"%s ajustes guardados", L"%s réglages enregistrés", L"%s Einstellungen gespeichert", L"%s impostazioni salvate", L"已保存 %s 项设置", L"Сохранено настроек: %s"},
+    {L"Não foi possível exportar", L"Couldn’t export", L"No se pudo exportar", L"Impossible d’exporter", L"Export fehlgeschlagen", L"Impossibile esportare", L"无法导出", L"Не удалось экспортировать"},
+    {L"Não foi possível importar", L"Couldn’t import", L"No se pudo importar", L"Impossible d’importer", L"Import fehlgeschlagen", L"Impossibile importare", L"无法导入", L"Не удалось импортировать"},
+    {L"O arquivo não é uma cópia dos ajustes", L"The file isn’t a settings backup", L"El archivo no es una copia de los ajustes", L"Le fichier n’est pas une copie des réglages", L"Die Datei ist keine Sicherung der Einstellungen", L"Il file non è una copia delle impostazioni", L"该文件不是设置备份", L"Файл не является резервной копией настроек"},
+    {L"Ajustes importados", L"Settings imported", L"Ajustes importados", L"Réglages importés", L"Einstellungen importiert", L"Impostazioni importate", L"设置已导入", L"Настройки импортированы"},
+    {L"%s ajustes aplicados", L"%s settings applied", L"%s ajustes aplicados", L"%s réglages appliqués", L"%s Einstellungen übernommen", L"%s impostazioni applicate", L"已应用 %s 项设置", L"Применено настроек: %s"},
+    {L"Os apps abertos serão fechados.", L"Open apps will be closed.", L"Las apps abiertas se cerrarán.", L"Les apps ouvertes seront fermées.", L"Geöffnete Apps werden geschlossen.", L"Le app aperte verranno chiuse.", L"打开的应用将被关闭。", L"Открытые приложения будут закрыты."},
+    {L"Encerrar a sessão agora?", L"Sign out now?", L"¿Cerrar sesión ahora?", L"Se déconnecter maintenant ?", L"Jetzt abmelden?", L"Disconnettersi ora?", L"现在注销吗？", L"Выйти из системы сейчас?"},
+    {L"Encerrar sessão", L"Sign out", L"Cerrar sesión", L"Se déconnecter", L"Abmelden", L"Disconnetti", L"注销", L"Выйти"},
+    {L"Reiniciar", L"Restart", L"Reiniciar", L"Redémarrer", L"Neu starten", L"Riavvia", L"重启", L"Перезагрузить"},
+    {L"Desligar", L"Shut Down", L"Apagar", L"Éteindre", L"Herunterfahren", L"Arresta", L"关机", L"Выключить"},
+    {L"Testar notificações", L"Test notifications", L"Probar notificaciones", L"Tester les notifications", L"Benachrichtigungen testen", L"Prova le notifiche", L"测试通知", L"Тестовые уведомления"},
+    {L"Cada toque manda uma notificação de teste, de um app diferente, que fica no botão; Limpar, no painel, tira todas", L"Each click sends a test notification from a different app, kept in the button; Clear, in the panel, removes them all", L"Cada clic envía una notificación de prueba de una app distinta, que queda en el botón; Borrar, en el panel, las quita todas", L"Chaque clic envoie une notification de test d’une app différente, gardée dans le bouton ; Effacer, dans le panneau, les retire toutes", L"Jeder Klick sendet eine Testbenachrichtigung einer anderen App, die im Knopf bleibt; Löschen im Bereich entfernt alle", L"Ogni clic invia una notifica di prova da un’app diversa, che resta nel pulsante; Cancella, nel pannello, le rimuove tutte", L"每次点击发送一条来自不同应用的测试通知，保留在按钮中；面板中的“清除”会全部移除", L"Каждый клик отправляет тестовое уведомление от другого приложения, оно сохраняется в кнопке; «Очистить» в панели удаляет все"},
+    {L"%s (teste %s)", L"%s (test %s)", L"%s (prueba %s)", L"%s (test %s)", L"%s (Test %s)", L"%s (prova %s)", L"%s（测试 %s）", L"%s (тест %s)"},
+    {L"E-mail", L"Email", L"Correo", L"E-mail", L"E-Mail", L"E-mail", L"电子邮件", L"Почта"},
+    {L"Agenda", L"Calendar", L"Calendario", L"Calendrier", L"Kalender", L"Calendario", L"日历", L"Календарь"},
+    {L"Mensagens", L"Messages", L"Mensajes", L"Messages", L"Nachrichten", L"Messaggi", L"信息", L"Сообщения"},
+    {L"Equipe", L"Team", L"Equipo", L"Équipe", L"Team", L"Team", L"团队", L"Команда"},
+    {L"Chegou! Te espero na entrada.", L"I’m here! Waiting at the entrance.", L"¡Llegué! Te espero en la entrada.", L"Je suis là ! Je t’attends à l’entrée.", L"Bin da! Ich warte am Eingang.", L"Sono arrivata! Ti aspetto all’ingresso.", L"我到了！在门口等你。", L"Я на месте! Жду у входа."},
+    {L"Resumo da semana: 3 tarefas concluídas.", L"Weekly summary: 3 tasks done.", L"Resumen de la semana: 3 tareas hechas.", L"Résumé de la semaine : 3 tâches terminées.", L"Wochenübersicht: 3 Aufgaben erledigt.", L"Riepilogo della settimana: 3 attività completate.", L"本周总结：完成 3 项任务。", L"Итоги недели: выполнено 3 задачи."},
+    {L"Reunião às 15:00", L"Meeting at 3:00 PM", L"Reunión a las 15:00", L"Réunion à 15 h", L"Besprechung um 15:00", L"Riunione alle 15:00", L"15:00 会议", L"Встреча в 15:00"},
+    {L"Sala 2, com a equipe de design.", L"Room 2, with the design team.", L"Sala 2, con el equipo de diseño.", L"Salle 2, avec l’équipe design.", L"Raum 2, mit dem Designteam.", L"Sala 2, con il team di design.", L"2 号会议室，与设计团队。", L"Комната 2, с командой дизайна."},
+    {L"Fotos", L"Photos", L"Fotos", L"Photos", L"Fotos", L"Foto", L"照片", L"Фото"},
+    {L"Novas memórias", L"New memories", L"Nuevos recuerdos", L"Nouveaux souvenirs", L"Neue Erinnerungen", L"Nuovi ricordi", L"新回忆", L"Новые воспоминания"},
+    {L"Veja as fotos de uma viagem.", L"See the photos from a trip.", L"Mira las fotos de un viaje.", L"Revoyez les photos d’un voyage.", L"Sieh dir die Fotos einer Reise an.", L"Guarda le foto di un viaggio.", L"查看一次旅行的照片。", L"Посмотрите фото из поездки."},
+    {L"Música", L"Music", L"Música", L"Musique", L"Musik", L"Musica", L"音乐", L"Музыка"},
+    {L"Uma playlist nova foi criada para você.", L"A new playlist was made for you.", L"Se creó una nueva lista para ti.", L"Une nouvelle playlist a été créée pour vous.", L"Eine neue Playlist wurde für dich erstellt.", L"È stata creata una nuova playlist per te.", L"为你创建了一个新歌单。", L"Для вас создан новый плейлист."},
+    {L"Testar a pílula agora", L"Test the pill now", L"Probar la píldora ahora", L"Tester la pastille maintenant", L"Pille jetzt testen", L"Prova la pillola ora", L"立即测试胶囊", L"Проверить пилюлю сейчас"},
+    {L"Aparência", L"Appearance", L"Apariencia", L"Apparence", L"Erscheinungsbild", L"Aspetto", L"外观", L"Внешний вид"},
+    {L"Estilo", L"Style", L"Estilo", L"Style", L"Stil", L"Stile", L"样式", L"Стиль"},
+    {L"Tempo na tela", L"Time on screen", L"Tiempo en pantalla", L"Durée d’affichage", L"Anzeigedauer", L"Tempo sullo schermo", L"显示时长", L"Время на экране"},
+    {L"Posição", L"Position", L"Posición", L"Position", L"Position", L"Posizione", L"位置", L"Положение"},
+    {L"Como aparece", L"How it appears", L"Cómo aparece", L"Apparition", L"Einblenden", L"Come appare", L"出现方式", L"Как появляется"},
+    {L"Como some", L"How it disappears", L"Cómo desaparece", L"Disparition", L"Ausblenden", L"Come scompare", L"消失方式", L"Как исчезает"},
+    {L"Botão de Notificações", L"Notifications Button", L"Botón de Notificaciones", L"Bouton Notifications", L"Mitteilungstaste", L"Pulsante Notifiche", L"通知按钮", L"Кнопка уведомлений"},
+    {L"No botão, mostrar também os avisos da pílula", L"Also show the pill notices in the button", L"Mostrar también los avisos de la píldora en el botón", L"Afficher aussi les alertes des pastilles dans le bouton", L"Pillen-Hinweise auch in der Taste zeigen", L"Mostra anche gli avvisi della pillola nel pulsante", L"在按钮中也显示胶囊提醒", L"Показывать уведомления-пилюли также в кнопке"},
+    {L"Limpar as notificações", L"Clear notifications", L"Borrar las notificaciones", L"Effacer les notifications", L"Mitteilungen löschen", L"Cancella le notifiche", L"清除通知", L"Очистить уведомления"},
+    {L"Avisar quando", L"Notify when", L"Avisar cuando", L"Alerter quand", L"Hinweis bei", L"Avvisa quando", L"在以下情况提醒", L"Уведомлять, когда"},
+    {L"Receber as notificações dos apps", L"Receive app notifications", L"Recibir las notificaciones de las apps", L"Recevoir les notifications des apps", L"App-Mitteilungen empfangen", L"Ricevi le notifiche delle app", L"接收应用通知", L"Получать уведомления приложений"},
+    {L"WhatsApp, Discord, e-mail… (experimental). Vão para o botão do sino e, com as pílulas ligadas, também para a pílula; clicar abre o app", L"WhatsApp, Discord, email… (experimental). They go to the bell button and, with pills on, to the pill too; clicking opens the app", L"WhatsApp, Discord, correo… (experimental). Van al botón de la campana y, con las píldoras activadas, también a la píldora; al hacer clic se abre la app", L"WhatsApp, Discord, e-mail… (expérimental). Elles vont au bouton cloche et, avec les pastilles activées, aussi à la pastille ; un clic ouvre l’app", L"WhatsApp, Discord, E-Mail… (experimentell). Sie gehen an die Glocke und, mit aktiven Pillen, auch an die Pille; ein Klick öffnet die App", L"WhatsApp, Discord, e-mail… (sperimentale). Vanno al pulsante della campanella e, con le pillole attive, anche alla pillola; il clic apre l’app", L"WhatsApp、Discord、电子邮件…（实验性）。通知进入铃铛按钮，开启胶囊时也会显示在胶囊中；点击打开应用", L"WhatsApp, Discord, почта… (экспериментально). Они приходят в кнопку-колокольчик и, при включенных пилюлях, в пилюлю; клик открывает приложение"},
+    {L"Texto, imagem ou arquivos copiados", L"Copied text, image or files", L"Texto, imagen o archivos copiados", L"Texte, image ou fichiers copiés", L"Kopierter Text, Bild oder Dateien", L"Testo, immagine o file copiati", L"复制的文本、图片或文件", L"Скопирован текст, изображение или файлы"},
+    {L"Downloads concluídos", L"Finished downloads", L"Descargas completadas", L"Téléchargements terminés", L"Abgeschlossene Downloads", L"Download completati", L"下载完成", L"Загрузки завершены"},
+    {L"Clique na pílula para abrir o arquivo", L"Click the pill to open the file", L"Haz clic en la píldora para abrir el archivo", L"Cliquez sur la pastille pour ouvrir le fichier", L"Auf die Pille klicken, um die Datei zu öffnen", L"Fai clic sulla pillola per aprire il file", L"点击胶囊打开文件", L"Нажмите на пилюлю, чтобы открыть файл"},
+    {L"Dispositivos USB e discos", L"USB devices and drives", L"Dispositivos USB y discos", L"Périphériques USB et disques", L"USB-Geräte und Laufwerke", L"Dispositivi USB e unità", L"USB 设备和磁盘", L"USB-устройства и накопители"},
+    {L"Aparelhos Bluetooth (fones, mouse...)", L"Bluetooth devices (headphones, mouse...)", L"Dispositivos Bluetooth (auriculares, ratón...)", L"Appareils Bluetooth (écouteurs, souris...)", L"Bluetooth-Geräte (Kopfhörer, Maus...)", L"Dispositivi Bluetooth (cuffie, mouse...)", L"蓝牙设备 (耳机、鼠标...)", L"Устройства Bluetooth (наушники, мышь...)"},
+    {L"Troca da saída de áudio", L"Audio output change", L"Cambio de salida de audio", L"Changement de sortie audio", L"Wechsel der Audioausgabe", L"Cambio dell’uscita audio", L"音频输出切换", L"Смена вывода звука"},
+    {L"Bateria fraca e carregador", L"Low battery and charger", L"Batería baja y cargador", L"Batterie faible et chargeur", L"Niedriger Akkustand und Ladegerät", L"Batteria scarica e caricatore", L"电量低和充电器", L"Низкий заряд и зарядное устройство"},
+    {L"Foco (Não Perturbe)", L"Focus (Do Not Disturb)", L"Concentración (No molestar)", L"Concentration (Ne pas déranger)", L"Fokus (Nicht stören)", L"Full immersion (Non disturbare)", L"专注 (勿扰)", L"Фокусирование (Не беспокоить)"},
+    {L"Lugar, serviço, unidade e aparência do widget", L"Place, service, unit and widget look", L"Lugar, servicio, unidad y aspecto del widget", L"Lieu, service, unité et apparence du widget", L"Ort, Dienst, Einheit und Aussehen des Widgets", L"Luogo, servizio, unità e aspetto del widget", L"位置、服务、单位和小组件外观", L"Место, сервис, единицы и вид виджета"},
+    {L"Mostrar na barra", L"Show on the bar", L"Mostrar en la barra", L"Afficher dans la barre", L"In der Leiste anzeigen", L"Mostra nella barra", L"在菜单栏中显示", L"Показывать в строке"},
+    {L"Temperatura ao lado do ícone", L"Temperature next to the icon", L"Temperatura junto al icono", L"Température à côté de l’icône", L"Temperatur neben dem Symbol", L"Temperatura accanto all’icona", L"在图标旁显示温度", L"Температура рядом со значком"},
+    {L"Bairro", L"Neighborhood", L"Barrio", L"Quartier", L"Stadtteil", L"Quartiere", L"街区", L"Район"},
+    {L"Dados", L"Data", L"Datos", L"Données", L"Daten", L"Dati", L"数据", L"Данные"},
+    {L"Serviço", L"Service", L"Servicio", L"Service", L"Dienst", L"Servizio", L"服务", L"Сервис"},
+    {L"Nenhum precisa de conta", L"None needs an account", L"Ninguno necesita cuenta", L"Aucun ne nécessite de compte", L"Keiner braucht ein Konto", L"Nessuno richiede un account", L"均无需账户", L"Ни один не требует учетной записи"},
+    {L"Unidade", L"Unit", L"Unidad", L"Unité", L"Einheit", L"Unità", L"单位", L"Единицы"},
+    {L"Atualizar a cada", L"Refresh every", L"Actualizar cada", L"Actualiser toutes les", L"Aktualisieren alle", L"Aggiorna ogni", L"更新间隔", L"Обновлять каждые"},
+    {L"Atualizar agora", L"Refresh now", L"Actualizar ahora", L"Actualiser maintenant", L"Jetzt aktualisieren", L"Aggiorna ora", L"立即更新", L"Обновить сейчас"},
+    {L"Widget", L"Widget", L"Widget", L"Widget", L"Widget", L"Widget", L"小组件", L"Виджет"},
+    {L"Aparência do widget", L"Widget look", L"Aspecto del widget", L"Apparence du widget", L"Aussehen des Widgets", L"Aspetto del widget", L"小组件外观", L"Вид виджета"},
+    {L"Transparência do widget de vidro", L"Glass widget transparency", L"Transparencia del widget de vidrio", L"Transparence du widget en verre", L"Transparenz des Glas-Widgets", L"Trasparenza del widget di vetro", L"玻璃小组件透明度", L"Прозрачность стеклянного виджета"},
+    {L"Open-Meteo: 7 dias, por hora. MET Norway (Yr): 7 dias, do instituto meteorológico norueguês. wttr.in: 3 dias, de 3 em 3 horas.", L"Open-Meteo: 7 days, hourly. MET Norway (Yr): 7 days, from the Norwegian Meteorological Institute. wttr.in: 3 days, every 3 hours.", L"Open-Meteo: 7 días, por hora. MET Norway (Yr): 7 días, del instituto meteorológico noruego. wttr.in: 3 días, cada 3 horas.", L"Open-Meteo : 7 jours, heure par heure. MET Norway (Yr) : 7 jours, de l’institut météorologique norvégien. wttr.in : 3 jours, toutes les 3 heures.", L"Open-Meteo: 7 Tage, stündlich. MET Norway (Yr): 7 Tage, vom Norwegischen Meteorologischen Institut. wttr.in: 3 Tage, alle 3 Stunden.", L"Open-Meteo: 7 giorni, ora per ora. MET Norway (Yr): 7 giorni, dall’istituto meteorologico norvegese. wttr.in: 3 giorni, ogni 3 ore.", L"Open-Meteo: 7 天, 逐小时。MET Norway (Yr): 7 天, 来自挪威气象研究所。wttr.in: 3 天, 每 3 小时。", L"Open-Meteo: 7 дней, по часам. MET Norway (Yr): 7 дней, от Норвежского метеорологического института. wttr.in: 3 дня, каждые 3 часа."},
+    {L"Ajustes e backup", L"Settings & Backup", L"Ajustes y copia de seguridad", L"Réglages et sauvegarde", L"Einstellungen & Backup", L"Impostazioni e backup", L"设置与备份", L"Настройки и резервная копия"},
+    {L"Este arquivo já existe", L"This file already exists", L"Este archivo ya existe", L"Ce fichier existe déjà", L"Diese Datei ist bereits vorhanden", L"Questo file esiste già", L"此文件已存在", L"Этот файл уже существует"},
+    {L"Substituir “%s” pelos ajustes de agora?", L"Replace “%s” with the current settings?", L"¿Reemplazar «%s» con los ajustes actuales?", L"Remplacer « %s » par les réglages actuels ?", L"„%s“ durch die aktuellen Einstellungen ersetzen?", L"Sostituire «%s» con le impostazioni attuali?", L"用当前设置替换“%s”?", L"Заменить «%s» текущими настройками?"},
+    {L"O vidro desta janela e a cópia dos ajustes", L"The glass of this window and the settings backup", L"El vidrio de esta ventana y la copia de los ajustes", L"Le verre de cette fenêtre et la sauvegarde des réglages", L"Das Glas dieses Fensters und die Sicherung der Einstellungen", L"Il vetro di questa finestra e il backup delle impostazioni", L"此窗口的玻璃效果与设置备份", L"Стекло этого окна и резервная копия настроек"},
+    {L"Vidro", L"Glass", L"Vidrio", L"Verre", L"Glas", L"Vetro", L"玻璃", L"Стекло"},
+    {L"Transparência", L"Transparency", L"Transparencia", L"Transparence", L"Transparenz", L"Trasparenza", L"透明度", L"Прозрачность"},
+    {L"O vidro líquido vale a partir do próximo painel aberto. Ao vivo (e no fundo Líquido da barra), a barra e os painéis não aparecem em capturas de tela.", L"Liquid glass applies from the next panel opened. With Live (and the bar’s Liquid background), the bar and panels don’t show up in screenshots.", L"El vidrio líquido se aplica desde el siguiente panel que se abra. En vivo (y con el fondo Líquido de la barra), la barra y los paneles no aparecen en las capturas de pantalla.", L"Le verre liquide s’applique à partir du prochain panneau ouvert. En direct (et avec l’arrière-plan Liquide de la barre), la barre et les panneaux n’apparaissent pas dans les captures d’écran.", L"Flüssiges Glas gilt ab dem nächsten geöffneten Bereich. Live (und mit dem Hintergrund „Flüssig“ der Leiste) erscheinen Leiste und Bereiche nicht auf Bildschirmfotos.", L"Il vetro liquido vale dal prossimo pannello aperto. In tempo reale (e con lo sfondo Liquido della barra), la barra e i pannelli non compaiono negli screenshot.", L"液态玻璃从下一个打开的面板开始生效。实时模式 (以及菜单栏的液态背景) 下, 菜单栏和面板不会出现在截图中。", L"Жидкое стекло применяется со следующей открытой панели. С режимом «В реальном времени» (и жидким фоном строки) строка и панели не попадают на снимки экрана."},
+    {L"Transparente", L"Clear", L"Transparente", L"Transparent", L"Klar", L"Trasparente", L"透明", L"Прозрачная"},
+    {L"Líquido", L"Liquid", L"Líquido", L"Liquide", L"Flüssig", L"Liquido", L"液态", L"Жидкая"},
+    {L"Desfoque", L"Blur", L"Desenfoque", L"Flou", L"Unschärfe", L"Sfocatura", L"模糊", L"Размытие"},
+    {L"Escuro", L"Dark", L"Oscuro", L"Sombre", L"Dunkel", L"Scuro", L"深色", L"Темная"},
+    {L"Expandir", L"Expand", L"Expandir", L"Agrandir", L"Aufziehen", L"Espandi", L"展开", L"Раскрытие"},
+    {L"Círculo", L"Circle", L"Círculo", L"Cercle", L"Kreis", L"Cerchio", L"圆形", L"Круг"},
+    {L"Descer", L"Drop", L"Bajar", L"Descendre", L"Herabfallen", L"Scendi", L"下落", L"Падение"},
+    {L"Esmaecer", L"Fade", L"Atenuar", L"Fondu", L"Verblassen", L"Dissolvenza", L"淡化", L"Затухание"},
+    {L"Encolher", L"Shrink", L"Encoger", L"Rétrécir", L"Schrumpfen", L"Riduci", L"收缩", L"Сжатие"},
+    {L"Cascata", L"Cascade", L"Cascada", L"Cascade", L"Kaskade", L"Cascata", L"层叠", L"Каскад"},
+    {L"Deslizar para cima", L"Slide up", L"Deslizar hacia arriba", L"Glisser vers le haut", L"Nach oben gleiten", L"Scorri verso l’alto", L"向上滑动", L"Подъем"},
+    {L"Nenhuma", L"None", L"Ninguna", L"Aucune", L"Keine", L"Nessuna", L"无", L"Нет"},
+    {L"Você: %s", L"You: %s", L"Tú: %s", L"Vous : %s", L"Du: %s", L"Tu: %s", L"你：%s", L"Вы: %s"},
+    {L"Procurar aparelhos", L"Find devices", L"Buscar dispositivos", L"Rechercher des appareils", L"Geräte suchen", L"Cerca dispositivi", L"查找设备", L"Найти устройства"},
+    {L"Procurando aparelhos…", L"Looking for devices…", L"Buscando dispositivos…", L"Recherche d’appareils…", L"Geräte werden gesucht…", L"Ricerca dispositivi…", L"正在查找设备…", L"Поиск устройств…"},
+    {L"Parear", L"Pair", L"Vincular", L"Associer", L"Koppeln", L"Associa", L"配对", L"Связать"},
+    {L"Pareando…", L"Pairing…", L"Vinculando…", L"Association…", L"Wird gekoppelt…", L"Associazione…", L"正在配对…", L"Связывание…"},
+    {L"Pareado", L"Paired", L"Vinculado", L"Associé", L"Gekoppelt", L"Associato", L"已配对", L"Связано"},
+    {L"Tentar de novo", L"Try again", L"Reintentar", L"Réessayer", L"Erneut versuchen", L"Riprova", L"重试", L"Повторить"},
+    {L"Não foi possível parear (%s)", L"Couldn’t pair (%s)", L"No se pudo vincular (%s)", L"Impossible d’associer (%s)", L"Koppeln fehlgeschlagen (%s)", L"Impossibile associare (%s)", L"无法配对 (%s)", L"Не удалось связать (%s)"},
+    {L"Não foi possível parear", L"Couldn’t pair", L"No se pudo vincular", L"Impossible d’associer", L"Koppeln fehlgeschlagen", L"Impossibile associare", L"无法配对", L"Не удалось связать"},
+    {L"Pede um código: use as Configurações de Bluetooth", L"Needs a code: use Bluetooth settings", L"Pide un código: usa la configuración de Bluetooth", L"Demande un code : utilisez les paramètres Bluetooth", L"Braucht einen Code: Bluetooth-Einstellungen verwenden", L"Richiede un codice: usa le impostazioni Bluetooth", L"需要代码：请使用蓝牙设置", L"Нужен код: используйте параметры Bluetooth"},
+    {L"O código %s aparece em %s?", L"Does the code %s show on %s?", L"¿Aparece el código %s en %s?", L"Le code %s s’affiche-t-il sur %s ?", L"Wird der Code %s auf %s angezeigt?", L"Il codice %s appare su %s?", L"代码 %s 是否显示在 %s 上？", L"Показан ли код %s на %s?"},
+    {L"Cancelar", L"Cancel", L"Cancelar", L"Annuler", L"Abbrechen", L"Annulla", L"取消", L"Отмена"},
+    {L"Confirme o código", L"Confirm the code", L"Confirma el código", L"Confirmez le code", L"Code bestätigen", L"Conferma il codice", L"确认代码", L"Подтвердите код"},
+    {L"Digite o código", L"Type the code", L"Escribe el código", L"Tapez le code", L"Code eingeben", L"Digita il codice", L"输入代码", L"Введите код"},
+    {L"O mesmo código aparece em %s?", L"Does the same code show on %s?", L"¿Aparece el mismo código en %s?", L"Le même code s’affiche-t-il sur %s ?", L"Wird derselbe Code auf %s angezeigt?", L"Lo stesso codice appare su %s?", L"%s 上是否显示相同的代码？", L"Показан ли тот же код на %s?"},
+    {L"Digite este código em %s e tecle Enter.", L"Type this code on %s and press Enter.", L"Escribe este código en %s y pulsa Enter.", L"Tapez ce code sur %s puis appuyez sur Entrée.", L"Gib diesen Code auf %s ein und drücke die Eingabetaste.", L"Digita questo codice su %s e premi Invio.", L"在 %s 上输入此代码，然后按 Enter。", L"Введите этот код на %s и нажмите Enter."},
+    {L"Digite %s em %s e tecle Enter.", L"Type %s on %s and press Enter.", L"Escribe %s en %s y pulsa Enter.", L"Tapez %s sur %s puis appuyez sur Entrée.", L"Gib %s auf %s ein und drücke die Eingabetaste.", L"Digita %s su %s e premi Invio.", L"输入 %s（在 %s 上），然后按 Enter。", L"Введите %s на %s и нажмите Enter."},
+    {L"Menus, Central, painéis e pílulas seguem o Fundo da barra; aqui, os ajustes do vidro", L"Menus, Control Center, panels and pills follow the bar background; here, the glass settings", L"Menús, Centro de control, paneles y píldoras siguen el fondo de la barra; aquí, los ajustes del vidrio", L"Menus, Centre de contrôle, panneaux et pastilles suivent le fond de la barre ; ici, les réglages du verre", L"Menüs, Kontrollzentrum, Bereiche und Pillen folgen dem Leistenhintergrund; hier die Glaseinstellungen", L"Menu, Centro di Controllo, pannelli e pillole seguono lo sfondo della barra; qui, le impostazioni del vetro", L"菜单、控制中心、面板和胶囊跟随菜单栏背景；这里是玻璃设置", L"Меню, Пункт управления, панели и пилюли следуют фону строки; здесь — настройки стекла"},
+    {L"Idioma, temas, tamanho e comportamento da barra", L"Language, themes, size and behavior of the bar", L"Idioma, temas, tamaño y comportamiento de la barra", L"Langue, thèmes, taille et comportement de la barre", L"Sprache, Designs, Größe und Verhalten der Leiste", L"Lingua, temi, dimensioni e comportamento della barra", L"菜单栏的语言、主题、大小和行为", L"Язык, темы, размер и поведение строки"},
+    {L"Idioma da barra", L"Bar language", L"Idioma de la barra", L"Langue de la barre", L"Sprache der Leiste", L"Lingua della barra", L"菜单栏语言", L"Язык строки"},
+    {L"Temas da barra", L"Bar themes", L"Temas de la barra", L"Thèmes de la barre", L"Designs der Leiste", L"Temi della barra", L"菜单栏主题", L"Темы строки"},
+    {L"Fundo da barra", L"Bar background", L"Fondo de la barra", L"Fond de la barre", L"Hintergrund der Leiste", L"Sfondo della barra", L"菜单栏背景", L"Фон строки"},
+    {L"Personalizar por monitor", L"Customize per display", L"Personalizar por monitor", L"Personnaliser par écran", L"Pro Bildschirm anpassen", L"Personalizza per monitor", L"按显示器自定义", L"Настроить для каждого дисплея"},
+    {L"Personalizar por monitor: cada monitor com fundo e cor do texto próprios", L"Customize per display: each display with its own background and text color", L"Personalizar por monitor: cada monitor con su propio fondo y color de texto", L"Personnaliser par écran : chaque écran avec son fond et sa couleur de texte", L"Pro Bildschirm anpassen: jeder Bildschirm mit eigenem Hintergrund und eigener Textfarbe", L"Personalizza per monitor: ogni monitor con sfondo e colore del testo propri", L"按显示器自定义：每个显示器有自己的背景和文字颜色", L"Настроить для каждого дисплея: у каждого дисплея свой фон и цвет текста"},
+    {L"Cor da pílula de seleção na barra", L"Selection pill color on the bar", L"Color de la píldora de selección en la barra", L"Couleur de la pastille de sélection dans la barre", L"Farbe der Auswahlpille in der Leiste", L"Colore della pillola di selezione nella barra", L"菜单栏选中胶囊的颜色", L"Цвет пилюли выделения в строке"},
+    {L"Tamanho da barra", L"Bar size", L"Tamaño de la barra", L"Taille de la barre", L"Größe der Leiste", L"Dimensioni della barra", L"菜单栏大小", L"Размер строки"},
+    {L"Só a altura: do topo da tela até a borda de baixo da barra", L"Height only: from the top of the screen to the bottom edge of the bar", L"Solo la altura: desde arriba de la pantalla hasta el borde inferior de la barra", L"Hauteur seulement : du haut de l’écran au bord inférieur de la barre", L"Nur die Höhe: vom oberen Bildschirmrand bis zur Unterkante der Leiste", L"Solo l’altezza: dal bordo superiore dello schermo al bordo inferiore della barra", L"仅高度：从屏幕顶部到菜单栏下边缘", L"Только высота: от верха экрана до нижнего края строки"},
+    {L"Tamanho dos ícones e da fonte", L"Icon and font size", L"Tamaño de los iconos y la fuente", L"Taille des icônes et du texte", L"Größe von Symbolen und Schrift", L"Dimensione di icone e carattere", L"图标和字体大小", L"Размер значков и шрифта"},
+    {L"Ícones e texto crescem e diminuem juntos, na mesma proporção", L"Icons and text grow and shrink together, in the same proportion", L"Los iconos y el texto crecen y se reducen juntos, en la misma proporción", L"Les icônes et le texte grandissent et rétrécissent ensemble, dans la même proportion", L"Symbole und Text wachsen und schrumpfen zusammen, im selben Verhältnis", L"Icone e testo crescono e diminuiscono insieme, nella stessa proporzione", L"图标和文字按相同比例一起放大或缩小", L"Значки и текст увеличиваются и уменьшаются вместе, в одной пропорции"},
+    {L"Comportamento da barra", L"Bar behavior", L"Comportamiento de la barra", L"Comportement de la barre", L"Verhalten der Leiste", L"Comportamento della barra", L"菜单栏行为", L"Поведение строки"},
+    {L"Ocultar com a alça", L"Hide with the handle", L"Ocultar con el asa", L"Masquer avec la poignée", L"Mit dem Griff ausblenden", L"Nascondi con la maniglia", L"用手柄隐藏", L"Скрывать с ручкой"},
+    {L"A barra fica escondida e uma pílula fina no centro do topo a traz de volta: um clique mostra a barra (as janelas descem) e outro a esconde. Só funciona com \"Ocultar com janela maximizada\" desligado; ligada, \"Ocultar com janela maximizada\" fica inativa e \"Ocultar em tela cheia\" esconde também a alça", L"The bar stays hidden and a thin pill at the top center brings it back: one click shows the bar (windows move down) and another hides it. Works only with \"Hide when a window is maximized\" off; while on, \"Hide when a window is maximized\" is inactive and \"Hide in full screen\" hides the handle too", L"La barra queda oculta y una píldora fina en el centro superior la trae de vuelta: un clic muestra la barra (las ventanas bajan) y otro la oculta. Solo funciona con \"Ocultar con una ventana maximizada\" desactivada; activada, \"Ocultar con una ventana maximizada\" queda inactiva y \"Ocultar en pantalla completa\" oculta también el tirador", L"La barre reste masquée et une fine pastille en haut au centre la ramène : un clic affiche la barre (les fenêtres descendent) et un autre la masque. Ne fonctionne qu’avec « Masquer quand une fenêtre est agrandie » désactivée ; activée, « Masquer quand une fenêtre est agrandie » est inactive et « Masquer en plein écran » masque aussi la poignée", L"Die Leiste bleibt ausgeblendet und eine schmale Pille oben in der Mitte holt sie zurück: ein Klick zeigt die Leiste (Fenster rücken nach unten), ein weiterer blendet sie aus. Nur mit „Bei maximiertem Fenster ausblenden“ aus; an, ist „Bei maximiertem Fenster ausblenden“ inaktiv und „Im Vollbild ausblenden“ blendet auch den Griff aus", L"La barra resta nascosta e una pillola sottile in alto al centro la riporta: un clic mostra la barra (le finestre scendono) e un altro la nasconde. Funziona solo con \"Nascondi con una finestra ingrandita\" disattivata; attiva, \"Nascondi con una finestra ingrandita\" è inattiva e \"Nascondi a schermo intero\" nasconde anche la maniglia", L"菜单栏保持隐藏，顶部中央的细胶囊可将其调回：单击显示菜单栏（窗口下移），再单击隐藏。仅在“窗口最大化时隐藏”关闭时有效；开启后，“窗口最大化时隐藏”不可用，“全屏时隐藏”也会隐藏手柄", L"Строка остается скрытой, а тонкая пилюля вверху по центру возвращает ее: один клик показывает строку (окна сдвигаются вниз), другой скрывает. Работает только при выключенном \"Скрывать при развернутом окне\"; при включении \"Скрывать при развернутом окне\" неактивно, а \"Скрывать в полноэкранном режиме\" скрывает и ручку"},
+    {L"Personalizar tema", L"Customize theme", L"Personalizar tema", L"Personnaliser le thème", L"Design anpassen", L"Personalizza tema", L"自定义主题", L"Настроить тему"},
+    {L"Ajusta o tema escolhido em Fundo da barra; vale também para os menus, a Central, os painéis e as pílulas", L"Adjusts the theme chosen in Bar background; it also applies to menus, the Control Center, panels and pills", L"Ajusta el tema elegido en Fondo de la barra; vale también para los menús, el Centro de control, los paneles y las píldoras", L"Règle le thème choisi dans Fond de la barre ; s’applique aussi aux menus, au Centre de contrôle, aux panneaux et aux pastilles", L"Passt das unter Leistenhintergrund gewählte Design an; gilt auch für Menüs, Kontrollzentrum, Bereiche und Pillen", L"Regola il tema scelto in Sfondo della barra; vale anche per menu, Centro di Controllo, pannelli e pillole", L"调整在“菜单栏背景”中选择的主题；也适用于菜单、控制中心、面板和胶囊", L"Настраивает тему, выбранную в «Фон строки»; применяется также к меню, Пункту управления, панелям и пилюлям"},
+    {L"Tema", L"Theme", L"Tema", L"Thème", L"Design", L"Tema", L"主题", L"Тема"},
+    {L"Claro, Escuro e OLED são cores sólidas, sem ajustes de vidro.", L"Light, Dark and OLED are solid colors, with no glass settings.", L"Claro, Oscuro y OLED son colores sólidos, sin ajustes de vidrio.", L"Clair, Sombre et OLED sont des couleurs unies, sans réglages de verre.", L"Hell, Dunkel und OLED sind Volltonfarben, ohne Glaseinstellungen.", L"Chiaro, Scuro e OLED sono colori pieni, senza impostazioni del vetro.", L"浅色、深色和 OLED 是纯色，没有玻璃设置。", L"Светлая, Темная и OLED — сплошные цвета, без настроек стекла."},
+    {L"Restaurar o padrão deste tema", L"Restore this theme’s defaults", L"Restaurar los valores predeterminados de este tema", L"Restaurer les valeurs par défaut de ce thème", L"Standard dieses Designs wiederherstellen", L"Ripristina le impostazioni predefinite di questo tema", L"恢复此主题的默认设置", L"Восстановить настройки этой темы"},
+    {L"Volta os ajustes acima aos valores de quando o mod foi instalado", L"Puts the settings above back to their values when the mod was installed", L"Devuelve los ajustes de arriba a sus valores de cuando se instaló el mod", L"Remet les réglages ci-dessus à leurs valeurs d’installation du mod", L"Setzt die Einstellungen oben auf die Werte bei der Installation zurück", L"Riporta le impostazioni qui sopra ai valori di quando la mod è stata installata", L"将上面的设置恢复为安装模组时的值", L"Возвращает настройки выше к значениям на момент установки мода"},
+    {L"Tema dos painéis", L"Panel theme", L"Tema de los paneles", L"Thème des panneaux", L"Design der Bereiche", L"Tema dei pannelli", L"面板主题", L"Тема панелей"},
+    {L"Menus, Central de Controle e painéis: o tema da barra ou um tema próprio", L"Menus, Control Center and panels: the bar’s theme or their own", L"Menús, Centro de control y paneles: el tema de la barra o uno propio", L"Menus, Centre de contrôle et panneaux : le thème de la barre ou le leur", L"Menüs, Kontrollzentrum und Bereiche: das Design der Leiste oder ein eigenes", L"Menu, Centro di Controllo e pannelli: il tema della barra o uno proprio", L"菜单、控制中心和面板：使用菜单栏主题或单独的主题", L"Меню, Пункт управления и панели: тема строки или своя"},
+    {L"Com a barra Transparente: o tema dos menus, da Central e dos painéis; os ajustes abaixo personalizam esse tema", L"With the Clear bar: the theme of the menus, Control Center and panels; the settings below customize that theme", L"Con la barra Transparente: el tema de los menús, el Centro de control y los paneles; los ajustes de abajo personalizan ese tema", L"Avec la barre Transparente : le thème des menus, du Centre de contrôle et des panneaux ; les réglages ci-dessous personnalisent ce thème", L"Mit der Leiste Klar: das Design der Menüs, des Kontrollzentrums und der Bereiche; die Einstellungen unten passen dieses Design an", L"Con la barra Trasparente: il tema dei menu, del Centro di controllo e dei pannelli; le impostazioni sotto personalizzano quel tema", L"透明菜单栏时：菜单、控制中心和面板的主题；下方设置用于自定义该主题", L"С прозрачной строкой: тема меню, Пункта управления и панелей; настройки ниже настраивают эту тему"},
+    {L"Vidro líquido transparente", L"Clear liquid glass", L"Vidrio líquido transparente", L"Verre liquide transparent", L"Klares Flüssigglas", L"Vetro liquido trasparente", L"透明液态玻璃", L"Прозрачное жидкое стекло"},
+    {L"Tema dos menus", L"Menu theme", L"Tema de los menús", L"Thème des menus", L"Design der Menüs", L"Tema dei menu", L"菜单主题", L"Тема меню"},
+    {L"Acompanhar o tema da barra", L"Match the bar’s theme", L"Igual que el tema de la barra", L"Comme le thème de la barre", L"Wie das Design der Leiste", L"Come il tema della barra", L"跟随菜单栏主题", L"Как у строки"},
+    {L"Personalizar", L"Customize", L"Personalizar", L"Personnaliser", L"Anpassen", L"Personalizza", L"自定义", L"Настроить"},
+    {L"Restaurar o tamanho padrão", L"Restore the default size", L"Restaurar el tamaño predeterminado", L"Restaurer la taille par défaut", L"Standardgröße wiederherstellen", L"Ripristina le dimensioni predefinite", L"恢复默认大小", L"Восстановить размер по умолчанию"},
+    {L"Altura de 28 px e ícones e fonte de 13 pt", L"28 px high, with 13 pt icons and font", L"28 px de alto, con iconos y fuente de 13 pt", L"28 px de haut, icônes et texte en 13 pt", L"28 px hoch, Symbole und Schrift 13 pt", L"28 px di altezza, icone e carattere a 13 pt", L"高度 28 像素，图标和字体 13 磅", L"Высота 28 px, значки и шрифт 13 pt"},
+    {L"Notificações", L"Notifications", L"Notificaciones", L"Notifications", L"Mitteilungen", L"Notifiche", L"通知", L"Уведомления"},
+    {L"Dentro da caixa", L"In a box", L"Dentro de la caja", L"Dans une boîte", L"In einem Kasten", L"In un riquadro", L"在框内", L"В рамке"},
+    {L"No tema Transparente a barra fica sem vidro (puxando para fosco, ganha só um véu); os outros ajustes valem para o vidro líquido dos painéis.", L"With the Clear theme the bar has no glass (toward frosted it only gets a veil); the other settings apply to the panels’ liquid glass.", L"Con el tema Transparente la barra no lleva vidrio (hacia esmerilado solo gana un velo); los demás ajustes valen para el vidrio líquido de los paneles.", L"Avec le thème Transparent la barre n’a pas de verre (vers dépoli, elle ne prend qu’un voile) ; les autres réglages s’appliquent au verre liquide des panneaux.", L"Mit dem Design Klar hat die Leiste kein Glas (Richtung matt bekommt sie nur einen Schleier); die anderen Einstellungen gelten für das flüssige Glas der Bereiche.", L"Con il tema Trasparente la barra non ha vetro (verso smerigliato riceve solo un velo); le altre impostazioni valgono per il vetro liquido dei pannelli.", L"透明主题下菜单栏没有玻璃（调向磨砂只会加一层薄纱）；其他设置用于面板的液态玻璃。", L"В прозрачной теме у строки нет стекла (ближе к матовому она получает лишь вуаль); остальные настройки применяются к жидкому стеклу панелей."},
+    {L"Fundo ao vivo", L"Live background", L"Fondo en vivo", L"Arrière-plan en direct", L"Live-Hintergrund", L"Sfondo dal vivo", L"实时背景", L"Фон в реальном времени"},
+    {L"Com um estilo de vidro, vídeos e papéis de parede animados continuam aparecendo atrás da pílula", L"With a glass style, videos and animated wallpapers keep showing behind the pill", L"Con un estilo de vidrio, los vídeos y fondos animados siguen viéndose detrás de la píldora", L"Avec un style en verre, les vidéos et fonds animés restent visibles derrière la pastille", L"Mit einem Glasstil bleiben Videos und animierte Hintergründe hinter der Pille sichtbar", L"Con uno stile in vetro, video e sfondi animati restano visibili dietro la pillola", L"使用玻璃样式时，胶囊后面仍会显示视频和动态壁纸", L"Со стеклянным стилем видео и анимированные обои продолжают показываться за пилюлей"},
+    {L"Fonte", L"Font", L"Fuente", L"Police", L"Schrift", L"Carattere", L"字体", L"Шрифт"},
+    {L"Fonte da barra e dos painéis", L"Bar and panel font", L"Fuente de la barra y los paneles", L"Police de la barre et des panneaux", L"Schrift der Leiste und Bereiche", L"Carattere della barra e dei pannelli", L"菜单栏和面板字体", L"Шрифт строки и панелей"},
+    {L"As fontes desta lista que estão instaladas no Windows", L"The fonts on this list that are installed in Windows", L"Las fuentes de esta lista instaladas en Windows", L"Les polices de cette liste installées dans Windows", L"Die Schriften dieser Liste, die in Windows installiert sind", L"I caratteri di questo elenco installati in Windows", L"此列表中已安装在 Windows 中的字体", L"Шрифты из этого списка, установленные в Windows"},
+    {L"Cor do texto", L"Text color", L"Color del texto", L"Couleur du texte", L"Textfarbe", L"Colore del testo", L"文字颜色", L"Цвет текста"},
+    {L"Cor do texto das notificações", L"Notification text color", L"Color del texto de las notificaciones", L"Couleur du texte des notifications", L"Textfarbe der Mitteilungen", L"Colore del testo delle notifiche", L"通知文字颜色", L"Цвет текста уведомлений"},
+    {L"Seguir o tema, ou sempre branco ou preto, em qualquer estilo", L"Follow the theme, or always white or black, in any style", L"Seguir el tema, o siempre blanco o negro, en cualquier estilo", L"Suivre le thème, ou toujours blanc ou noir, quel que soit le style", L"Dem Design folgen oder immer weiß oder schwarz, in jedem Stil", L"Segui il tema, o sempre bianco o nero, in qualsiasi stile", L"跟随主题，或在任何样式中始终为白色或黑色", L"Следовать теме или всегда белый или черный, в любом стиле"},
+    {L"Seguir o tema, ou sempre branco ou preto, em qualquer tema", L"Follow the theme, or always white or black, in any theme", L"Seguir el tema, o siempre blanco o negro, en cualquier tema", L"Suivre le thème, ou toujours blanc ou noir, quel que soit le thème", L"Dem Design folgen oder immer weiß oder schwarz, in jedem Design", L"Segui il tema, o sempre bianco o nero, in qualsiasi tema", L"跟随主题，或在任何主题中始终为白色或黑色", L"Следовать теме или всегда белый или черный, в любой теме"},
+    {L"Seguir o tema", L"Follow the theme", L"Seguir el tema", L"Suivre le thème", L"Dem Design folgen", L"Segui il tema", L"跟随主题", L"Следовать теме"},
+    {L"Notificações (sino)", L"Notifications (bell)", L"Notificaciones (campana)", L"Notifications (cloche)", L"Mitteilungen (Glocke)", L"Notifiche (campanella)", L"通知 (铃铛)", L"Уведомления (колокольчик)"},
+    {L"O sino abre as notificações e os avisos guardados", L"The bell opens notifications and saved notices", L"La campana abre las notificaciones y los avisos guardados", L"La cloche ouvre les notifications et les avis enregistrés", L"Die Glocke öffnet Mitteilungen und gespeicherte Hinweise", L"La campanella apre le notifiche e gli avvisi salvati", L"铃铛打开通知和保存的提示", L"Колокольчик открывает уведомления и сохраненные оповещения"},
+    {L"Flutuante", L"Floating", L"Flotante", L"Flottant", L"Schwebend", L"Fluttuante", L"浮动", L"Плавающие"},
+    {L"Flutuante: o topo e cada notificação no seu próprio vidro, sem caixa atrás; dentro da caixa: tudo num painel só", L"Floating: the top and each notification in its own glass, with no box behind; in a box: everything in one panel", L"Flotante: la parte superior y cada notificación en su propio vidrio, sin caja detrás; dentro de la caja: todo en un panel", L"Flottant : le haut et chaque notification dans leur propre verre, sans boîte derrière ; dans une boîte : tout dans un seul panneau", L"Schwebend: der Kopf und jede Mitteilung im eigenen Glas, ohne Kasten dahinter; in einem Kasten: alles in einem Bereich", L"Fluttuante: la parte superiore e ogni notifica nel proprio vetro, senza riquadro dietro; in un riquadro: tutto in un pannello", L"浮动：顶部和每条通知各自一块玻璃，后面没有框；在框内：全部在一个面板中", L"Плавающие: верх и каждое уведомление в своем стекле, без рамки; в рамке: все в одной панели"},
+    {L"Acompanhar a barra", L"Match the bar", L"Igual que la barra", L"Comme la barre", L"Wie die Leiste", L"Come la barra", L"跟随菜单栏", L"Как у строки"},
+    {L"Acompanhar a barra: o mesmo fundo da barra (com Cor da janela, vidro; com Transparente, líquido)", L"Match the bar: the bar’s background (glass with Window color, liquid with Clear)", L"Igual que la barra: el fondo de la barra (vidrio con Color de la ventana, líquido con Transparente)", L"Comme la barre : le fond de la barre (verre avec Couleur de la fenêtre, liquide avec Transparent)", L"Wie die Leiste: ihr Hintergrund (Glas bei Fensterfarbe, flüssig bei Klar)", L"Come la barra: lo sfondo della barra (vetro con Colore della finestra, liquido con Trasparente)", L"跟随菜单栏：与菜单栏相同的背景（窗口颜色时为玻璃，透明时为液态）", L"Как у строки: фон строки (стекло с «Цветом окна», жидкое с «Прозрачной»)"},
+    {L"Claro", L"Light", L"Claro", L"Clair", L"Hell", L"Chiaro", L"浅色", L"Светлая"},
+    {L"Vidro: o mesmo vidro da Central e dos menus", L"Glass: the same glass as the Control Center and menus", L"Vidrio: el mismo vidrio del Centro de control y los menús", L"Verre : le même verre que le Centre de contrôle et les menus", L"Glas: dasselbe Glas wie Kontrollzentrum und Menüs", L"Vetro: lo stesso vetro del Centro di Controllo e dei menu", L"玻璃：与控制中心和菜单相同的玻璃", L"Стекло: то же стекло, что у Пункта управления и меню"},
+    {L"Formato dos ícones", L"Icon shape", L"Forma de los iconos", L"Forme des icônes", L"Symbolform", L"Forma delle icone", L"图标形状", L"Форма значка"},
+    {L"Nas notificações: círculo ou o formato dos ícones do macOS", L"In notifications: a circle or the macOS icon shape", L"En las notificaciones: círculo o la forma de los iconos de macOS", L"Dans les notifications : un cercle ou la forme des icônes de macOS", L"In Mitteilungen: Kreis oder die Form der macOS-Symbole", L"Nelle notifiche: cerchio o la forma delle icone di macOS", L"通知中：圆形或 macOS 图标形状", L"В уведомлениях: круг или форма значка macOS"},
+    {L"Formato macOS", L"macOS shape", L"Forma de macOS", L"Forme macOS", L"macOS-Form", L"Forma macOS", L"macOS 形状", L"Форма macOS"},
+    {L"Ao fechar a Central e as notificações", L"When the Control Center and notifications close", L"Al cerrar el Centro de control y las notificaciones", L"À la fermeture du Centre de contrôle et des notifications", L"Beim Schließen von Kontrollzentrum und Mitteilungen", L"Alla chiusura del Centro di Controllo e delle notifiche", L"控制中心和通知关闭时", L"Когда Пункт управления и уведомления закрываются"},
+    {L"Cascata: cada linha volta para dentro da linha de cima, de baixo para cima", L"Cascade: each row slides back into the one above, from the bottom up", L"Cascada: cada fila vuelve a entrar en la de arriba, de abajo hacia arriba", L"Cascade : chaque ligne rentre dans celle du dessus, de bas en haut", L"Kaskade: Jede Reihe gleitet von unten nach oben in die darüber zurück", L"Cascata: ogni riga rientra in quella sopra, dal basso verso l’alto", L"层叠：每一行从下往上收回到上一行里", L"Каскад: каждая строка уходит в строку выше, снизу вверх"},
+    {L"Sugar", L"Suck in", L"Absorber", L"Aspirer", L"Einsaugen", L"Risucchio", L"吸入", L"Втягивание"},
+    {L"Subir", L"Rise", L"Subir", L"Monter", L"Aufsteigen", L"Sali", L"上升", L"Подъем"},
+    {L"Centro", L"Center", L"Centro", L"Centre", L"Mitte", L"Centro", L"居中", L"По центру"},
+    {L"Direita", L"Right", L"Derecha", L"Droite", L"Rechts", L"Destra", L"右侧", L"Справа"},
+    {L"Capa inteira", L"Full cover", L"Portada completa", L"Pochette entière", L"Ganzes Cover", L"Copertina intera", L"全封面", L"Обложка целиком"},
+    {L"Capa grande", L"Large cover", L"Portada grande", L"Grande pochette", L"Großes Cover", L"Copertina grande", L"大封面", L"Большая обложка"},
+    {L"Compacto", L"Compact", L"Compacto", L"Compact", L"Kompakt", L"Compatto", L"紧凑", L"Компактно"},
+    {L"1 hora", L"1 hour", L"1 hora", L"1 heure", L"1 Stunde", L"1 ora", L"1 小时", L"1 час"},
+    {L"Colorido", L"Colorful", L"Colorido", L"Coloré", L"Farbig", L"Colorato", L"彩色", L"Цветные"},
+    {L"Vidro líquido", L"Liquid glass", L"Vidrio líquido", L"Verre liquide", L"Flüssiges Glas", L"Vetro liquido", L"液态玻璃", L"Жидкое стекло"},
+    {L"Pesquisa do Windows", L"Windows Search", L"Búsqueda de Windows", L"Recherche Windows", L"Windows-Suche", L"Ricerca di Windows", L"Windows 搜索", L"Поиск Windows"},
+    {L"Testar", L"Test", L"Probar", L"Tester", L"Testen", L"Prova", L"测试", L"Проверить"},
+    {L"Limpar", L"Clear", L"Borrar", L"Effacer", L"Löschen", L"Cancella", L"清除", L"Очистить"},
+    {L"Opções…", L"Options…", L"Opciones…", L"Options…", L"Optionen…", L"Opzioni…", L"选项…", L"Параметры…"},
+    {L"Buscando…", L"Searching…", L"Buscando…", L"Recherche…", L"Suche läuft…", L"Ricerca…", L"正在搜索…", L"Поиск…"},
+    {L"Nada encontrado. Tente bairro e cidade.", L"Nothing found. Try neighborhood and city.", L"No se encontró nada. Prueba barrio y ciudad.", L"Aucun résultat. Essayez quartier et ville.", L"Nichts gefunden. Versuche Stadtteil und Stadt.", L"Nessun risultato. Prova quartiere e città.", L"未找到结果。请尝试输入街区和城市。", L"Ничего не найдено. Попробуйте район и город."},
+    {L"Bairro e cidade, depois Enter", L"Neighborhood and city, then Enter", L"Barrio y ciudad, luego Enter", L"Quartier et ville, puis Entrée", L"Stadtteil und Stadt, dann Eingabe", L"Quartiere e città, poi Invio", L"输入街区和城市, 然后按 Enter", L"Район и город, затем Enter"},
+    {L"Clique e digite o bairro e a cidade", L"Click and type the neighborhood and city", L"Haz clic y escribe el barrio y la ciudad", L"Cliquez et tapez le quartier et la ville", L"Klicken und Stadtteil und Stadt eingeben", L"Fai clic e digita quartiere e città", L"点击并输入街区和城市", L"Нажмите и введите район и город"},
+    {L"Pesquisar ajustes", L"Search settings", L"Buscar ajustes", L"Rechercher dans les réglages", L"Einstellungen durchsuchen", L"Cerca impostazioni", L"搜索设置", L"Поиск в настройках"},
+    {L"Resultados", L"Results", L"Resultados", L"Résultats", L"Ergebnisse", L"Risultati", L"结果", L"Результаты"},
+    {L"Nenhum ajuste encontrado", L"No settings found", L"No se encontraron ajustes", L"Aucun réglage trouvé", L"Keine Einstellungen gefunden", L"Nessuna impostazione trovata", L"未找到设置", L"Настройки не найдены"},
+    {L"dddd, d 'de' MMMM", L"dddd, MMMM d", L"dddd, d 'de' MMMM", L"dddd d MMMM", L"dddd, d. MMMM", L"dddd d MMMM", L"M月d日 dddd", L"dddd, d MMMM"},
+    {L"Data", L"Date", L"Fecha", L"Date", L"Datum", L"Data", L"日期", L"Дата"},
+    {L"Hora", L"Time", L"Hora", L"Heure", L"Uhrzeit", L"Ora", L"时间", L"Время"},
+    {L"Não mostrar", L"Don’t show", L"No mostrar", L"Ne pas afficher", L"Nicht anzeigen", L"Non mostrare", L"不显示", L"Не показывать"},
+    {L"Ensolarado", L"Sunny", L"Soleado", L"Ensoleillé", L"Sonnig", L"Soleggiato", L"晴", L"Солнечно"},
+    {L"Céu limpo", L"Clear", L"Despejado", L"Ciel dégagé", L"Klar", L"Sereno", L"晴朗", L"Ясно"},
+    {L"Predominantemente ensolarado", L"Mostly sunny", L"Mayormente soleado", L"Plutôt ensoleillé", L"Überwiegend sonnig", L"Prevalentemente soleggiato", L"大部晴朗", L"Преимущественно солнечно"},
+    {L"Predominantemente limpo", L"Mostly clear", L"Mayormente despejado", L"Plutôt dégagé", L"Überwiegend klar", L"Prevalentemente sereno", L"大部晴朗", L"Преимущественно ясно"},
+    {L"Parcialmente nublado", L"Partly cloudy", L"Parcialmente nublado", L"Partiellement nuageux", L"Teilweise bewölkt", L"Parzialmente nuvoloso", L"局部多云", L"Переменная облачность"},
+    {L"Nublado", L"Cloudy", L"Nublado", L"Nuageux", L"Bewölkt", L"Nuvoloso", L"多云", L"Облачно"},
+    {L"Neblina", L"Fog", L"Niebla", L"Brouillard", L"Nebel", L"Nebbia", L"雾", L"Туман"},
+    {L"Garoa", L"Drizzle", L"Llovizna", L"Bruine", L"Nieselregen", L"Pioviggine", L"毛毛雨", L"Морось"},
+    {L"Garoa congelante", L"Freezing drizzle", L"Llovizna helada", L"Bruine verglaçante", L"Gefrierender Nieselregen", L"Pioviggine gelata", L"冻毛毛雨", L"Ледяная морось"},
+    {L"Chuva", L"Rain", L"Lluvia", L"Pluie", L"Regen", L"Pioggia", L"雨", L"Дождь"},
+    {L"Chuva forte", L"Heavy rain", L"Lluvia fuerte", L"Forte pluie", L"Starker Regen", L"Pioggia forte", L"大雨", L"Сильный дождь"},
+    {L"Chuva congelante", L"Freezing rain", L"Lluvia helada", L"Pluie verglaçante", L"Gefrierender Regen", L"Pioggia gelata", L"冻雨", L"Ледяной дождь"},
+    {L"Neve", L"Snow", L"Nieve", L"Neige", L"Schnee", L"Neve", L"雪", L"Снег"},
+    {L"Pancadas de chuva", L"Rain showers", L"Chubascos", L"Averses", L"Regenschauer", L"Rovesci", L"阵雨", L"Ливни"},
+    {L"Pancadas fortes", L"Heavy showers", L"Chubascos fuertes", L"Fortes averses", L"Starke Schauer", L"Rovesci forti", L"强阵雨", L"Сильные ливни"},
+    {L"Pancadas de neve", L"Snow showers", L"Chubascos de nieve", L"Averses de neige", L"Schneeschauer", L"Rovesci di neve", L"阵雪", L"Снегопады"},
+    {L"Trovoadas", L"Thunderstorms", L"Tormentas", L"Orages", L"Gewitter", L"Temporali", L"雷暴", L"Грозы"},
+    {L"Trovoadas com granizo", L"Thunderstorms with hail", L"Tormentas con granizo", L"Orages avec grêle", L"Gewitter mit Hagel", L"Temporali con grandine", L"雷暴伴有冰雹", L"Грозы с градом"},
+    {L"Bairro e cidade (ex.: Copacabana, Rio)", L"Neighborhood and city (e.g. Soho, London)", L"Barrio y ciudad (p. ej.: Malasaña, Madrid)", L"Quartier et ville (ex. : Montmartre, Paris)", L"Stadtteil und Stadt (z. B. Schwabing, München)", L"Quartiere e città (es.: Trastevere, Roma)", L"街区和城市 (例如: 陆家嘴, 上海)", L"Район и город (например, Арбат, Москва)"},
+    {L"Digite e aperte Enter", L"Type and press Enter", L"Escribe y pulsa Enter", L"Tapez puis appuyez sur Entrée", L"Eingeben und Eingabe drücken", L"Digita e premi Invio", L"输入后按 Enter", L"Введите и нажмите Enter"},
+    {L"Carregando a previsão…", L"Loading the forecast…", L"Cargando el pronóstico…", L"Chargement des prévisions…", L"Vorhersage wird geladen…", L"Caricamento delle previsioni…", L"正在加载天气预报…", L"Загрузка прогноза…"},
+    {L"Sem conexão. Clique para tentar de novo.", L"No connection. Click to try again.", L"Sin conexión. Haz clic para volver a intentarlo.", L"Pas de connexion. Cliquez pour réessayer.", L"Keine Verbindung. Zum erneuten Versuch klicken.", L"Nessuna connessione. Fai clic per riprovare.", L"无连接。点击重试。", L"Нет подключения. Нажмите, чтобы повторить."},
+    {L"Máx %s  Mín %s", L"H %s  L %s", L"Máx %s  Mín %s", L"Max %s  Min %s", L"Max %s  Min %s", L"Max %s  Min %s", L"最高 %s  最低 %s", L"Макс. %s  Мин. %s"},
+    {L"Agora", L"Now", L"Ahora", L"Maintenant", L"Jetzt", L"Ora", L"现在", L"Сейчас"},
+    {L"Dom.", L"Sun", L"Dom.", L"Dim.", L"So.", L"Dom", L"周日", L"Вс"},
+    {L"Seg.", L"Mon", L"Lun.", L"Lun.", L"Mo.", L"Lun", L"周一", L"Пн"},
+    {L"Ter.", L"Tue", L"Mar.", L"Mar.", L"Di.", L"Mar", L"周二", L"Вт"},
+    {L"Qua.", L"Wed", L"Mié.", L"Mer.", L"Mi.", L"Mer", L"周三", L"Ср"},
+    {L"Qui.", L"Thu", L"Jue.", L"Jeu.", L"Do.", L"Gio", L"周四", L"Чт"},
+    {L"Sex.", L"Fri", L"Vie.", L"Ven.", L"Fr.", L"Ven", L"周五", L"Пт"},
+    {L"Sáb.", L"Sat", L"Sáb.", L"Sam.", L"Sa.", L"Sab", L"周六", L"Сб"},
+    {L"Hoje", L"Today", L"Hoy", L"Aujourd’hui", L"Heute", L"Oggi", L"今天", L"Сегодня"},
+    {L"Dados: Open-Meteo", L"Data: Open-Meteo", L"Datos: Open-Meteo", L"Données : Open-Meteo", L"Daten: Open-Meteo", L"Dati: Open-Meteo", L"数据: Open-Meteo", L"Данные: Open-Meteo"},
+    {L"Editar bairro...", L"Edit Neighborhood...", L"Editar barrio...", L"Modifier le quartier...", L"Stadtteil bearbeiten...", L"Modifica quartiere...", L"编辑街区...", L"Изменить район..."},
+    {L"Escolher bairro...", L"Choose Neighborhood...", L"Elegir barrio...", L"Choisir le quartier...", L"Stadtteil wählen...", L"Scegli quartiere...", L"选择街区...", L"Выбрать район..."},
+    {L"Ocultar da barra", L"Hide from the Bar", L"Ocultar de la barra", L"Masquer de la barre", L"Aus der Leiste ausblenden", L"Nascondi dalla barra", L"从菜单栏隐藏", L"Убрать из строки"},
+    {L"Transparência do vidro", L"Glass Transparency", L"Transparencia del vidrio", L"Transparence du verre", L"Glastransparenz", L"Trasparenza del vetro", L"玻璃透明度", L"Прозрачность стекла"},
+    {L"Arquivo não encontrado: %s", L"File not found: %s", L"Archivo no encontrado: %s", L"Fichier introuvable : %s", L"Datei nicht gefunden: %s", L"File non trovato: %s", L"找不到文件: %s", L"Файл не найден: %s"},
+    {L"Não foi possível abrir %s", L"Couldn’t open %s", L"No se pudo abrir %s", L"Impossible d’ouvrir %s", L"%s konnte nicht geöffnet werden", L"Impossibile aprire %s", L"无法打开 %s", L"Не удалось открыть %s"},
+    {L"%s é grande demais", L"%s is too large", L"%s es demasiado grande", L"%s est trop volumineux", L"%s ist zu groß", L"%s è troppo grande", L"%s 太大", L"%s слишком большой"},
+    {L"Janeiro", L"January", L"Enero", L"Janvier", L"Januar", L"Gennaio", L"一月", L"Январь"},
+    {L"Fevereiro", L"February", L"Febrero", L"Février", L"Februar", L"Febbraio", L"二月", L"Февраль"},
+    {L"Março", L"March", L"Marzo", L"Mars", L"März", L"Marzo", L"三月", L"Март"},
+    {L"Abril", L"April", L"Abril", L"Avril", L"April", L"Aprile", L"四月", L"Апрель"},
+    {L"Maio", L"May", L"Mayo", L"Mai", L"Mai", L"Maggio", L"五月", L"Май"},
+    {L"Junho", L"June", L"Junio", L"Juin", L"Juni", L"Giugno", L"六月", L"Июнь"},
+    {L"Julho", L"July", L"Julio", L"Juillet", L"Juli", L"Luglio", L"七月", L"Июль"},
+    {L"Agosto", L"August", L"Agosto", L"Août", L"August", L"Agosto", L"八月", L"Август"},
+    {L"Setembro", L"September", L"Septiembre", L"Septembre", L"September", L"Settembre", L"九月", L"Сентябрь"},
+    {L"Outubro", L"October", L"Octubre", L"Octobre", L"Oktober", L"Ottobre", L"十月", L"Октябрь"},
+    {L"Novembro", L"November", L"Noviembre", L"Novembre", L"November", L"Novembre", L"十一月", L"Ноябрь"},
+    {L"Dezembro", L"December", L"Diciembre", L"Décembre", L"Dezember", L"Dicembre", L"十二月", L"Декабрь"},
+    {L"Carregando a agenda…", L"Loading the agenda…", L"Cargando la agenda…", L"Chargement de l’agenda…", L"Termine werden geladen…", L"Caricamento dell’agenda…", L"正在加载日程…", L"Загрузка расписания…"},
+    {L"Nenhum evento", L"No events", L"Ningún evento", L"Aucun événement", L"Keine Termine", L"Nessun evento", L"没有日程", L"Нет событий"},
+    {L"Dia inteiro", L"All day", L"Todo el día", L"Toute la journée", L"Ganztägig", L"Tutto il giorno", L"全天", L"Весь день"},
+    {L"(sem título)", L"(untitled)", L"(sin título)", L"(sans titre)", L"(ohne Titel)", L"(senza titolo)", L"(无标题)", L"(без названия)"},
+    {L"Nenhum item de menu encontrado", L"No menu items found", L"No se encontraron elementos de menú", L"Aucun élément de menu trouvé", L"Keine Menüobjekte gefunden", L"Nessuna voce di menu trovata", L"未找到菜单项", L"Пункты меню не найдены"},
+    {L"Itens de menu", L"Menu Items", L"Elementos de menú", L"Éléments de menu", L"Menüobjekte", L"Voci di menu", L"菜单项", L"Пункты меню"},
+    {L"Anterior", L"Previous", L"Anterior", L"Précédent", L"Zurück", L"Precedente", L"上一首", L"Назад"},
+    {L"Pausar", L"Pause", L"Pausar", L"Pause", L"Pause", L"Pausa", L"暂停", L"Пауза"},
+    {L"Reproduzir", L"Play", L"Reproducir", L"Lecture", L"Wiedergabe", L"Riproduci", L"播放", L"Воспроизвести"},
+    {L"Próxima", L"Next", L"Siguiente", L"Suivant", L"Weiter", L"Successivo", L"下一首", L"Далее"},
+    {L"Foco", L"Focus", L"Concentración", L"Concentration", L"Fokus", L"Full immersion", L"专注", L"Фокусирование"},
+    {L"Desativar Não Perturbe", L"Turn Off Do Not Disturb", L"Desactivar No molestar", L"Désactiver Ne pas déranger", L"Nicht stören deaktivieren", L"Disattiva Non disturbare", L"关闭勿扰", L"Выключить «Не беспокоить»"},
+    {L"Configurações de Foco...", L"Focus Settings...", L"Configuración de concentración...", L"Paramètres de concentration...", L"Fokuseinstellungen...", L"Impostazioni Full immersion...", L"专注设置...", L"Параметры фокусирования..."},
+    {L"Microfone em uso", L"Microphone in Use", L"Micrófono en uso", L"Micro en cours d’utilisation", L"Mikrofon wird verwendet", L"Microfono in uso", L"麦克风使用中", L"Микрофон используется"},
+    {L"Câmera em uso", L"Camera in Use", L"Cámara en uso", L"Caméra en cours d’utilisation", L"Kamera wird verwendet", L"Fotocamera in uso", L"摄像头使用中", L"Камера используется"},
+    {L"Não Perturbe", L"Do Not Disturb", L"No molestar", L"Ne pas déranger", L"Nicht stören", L"Non disturbare", L"勿扰", L"Не беспокоить"},
+    {L"Ativado", L"On", L"Activado", L"Activé", L"Ein", L"Attivato", L"已开启", L"Вкл."},
+    {L"Desativado", L"Off", L"Desactivado", L"Désactivé", L"Aus", L"Disattivato", L"已关闭", L"Выкл."},
+    {L"Bateria fraca", L"Low Battery", L"Batería baja", L"Batterie faible", L"Akku schwach", L"Batteria scarica", L"电量低", L"Низкий заряд"},
+    {L"%s% restantes", L"%s% remaining", L"Queda %s%", L"%s % restants", L"%s % verbleibend", L"%s% rimanente", L"剩余 %s%", L"Осталось %s%"},
+    {L"Bateria muito fraca", L"Very Low Battery", L"Batería muy baja", L"Batterie très faible", L"Akku sehr schwach", L"Batteria quasi esaurita", L"电量极低", L"Очень низкий заряд"},
+    {L"Outro dispositivo", L"Other device", L"Otro dispositivo", L"Autre appareil", L"Anderes Gerät", L"Altro dispositivo", L"其他设备", L"Другое устройство"},
+    {L"Conectado", L"Connected", L"Conectado", L"Connecté", L"Verbunden", L"Connesso", L"已连接", L"Подключено"},
+    {L"Desconectado", L"Disconnected", L"Desconectado", L"Déconnecté", L"Getrennt", L"Disconnesso", L"已断开", L"Отключено"},
+    {L"Disco removível", L"Removable drive", L"Disco extraíble", L"Disque amovible", L"Wechseldatenträger", L"Unità rimovibile", L"可移动磁盘", L"Съемный диск"},
+    {L"Disco", L"Drive", L"Disco", L"Disque", L"Laufwerk", L"Unità", L"磁盘", L"Диск"},
+    {L"Conectado · clique para abrir", L"Connected · click to open", L"Conectado · haz clic para abrir", L"Connecté · cliquez pour ouvrir", L"Verbunden · zum Öffnen klicken", L"Connesso · fai clic per aprire", L"已连接 · 点击打开", L"Подключено · нажмите, чтобы открыть"},
+    {L"Removido", L"Removed", L"Quitado", L"Retiré", L"Entfernt", L"Rimosso", L"已移除", L"Извлечено"},
+    {L"Dispositivo USB", L"USB device", L"Dispositivo USB", L"Périphérique USB", L"USB-Gerät", L"Dispositivo USB", L"USB 设备", L"USB-устройство"},
+    {L"Conectado por USB", L"Connected via USB", L"Conectado por USB", L"Connecté en USB", L"Per USB verbunden", L"Connesso via USB", L"已通过 USB 连接", L"Подключено по USB"},
+    {L"Copiado", L"Copied", L"Copiado", L"Copié", L"Kopiert", L"Copiato", L"已复制", L"Скопировано"},
+    {L"Download concluído", L"Download complete", L"Descarga completada", L"Téléchargement terminé", L"Download abgeschlossen", L"Download completato", L"下载完成", L"Загрузка завершена"},
+    {L"Nenhuma notificação", L"No notifications", L"No hay notificaciones", L"Aucune notification", L"Keine Mitteilungen", L"Nessuna notifica", L"没有通知", L"Нет уведомлений"},
+    {L"Nenhum aviso", L"No notices", L"No hay avisos", L"Aucune alerte", L"Keine Hinweise", L"Nessun avviso", L"没有提醒", L"Нет оповещений"},
+    {L"Avisos da pílula", L"Pill notices", L"Avisos de la píldora", L"Alertes des pastilles", L"Pillen-Hinweise", L"Avvisi della pillola", L"胶囊提醒", L"Оповещения-пилюли"},
+    {L"Central de notificações do Windows...", L"Windows Notification Center...", L"Centro de notificaciones de Windows...", L"Centre de notifications Windows...", L"Windows-Mitteilungszentrale...", L"Centro notifiche di Windows...", L"Windows 通知中心...", L"Центр уведомлений Windows..."},
+    {L"Notificações do Windows", L"Windows Notifications", L"Notificaciones de Windows", L"Notifications Windows", L"Windows-Mitteilungen", L"Notifiche di Windows", L"Windows 通知", L"Уведомления Windows"},
+    {L"Acesso negado: lendo os avisos da tela (deixe as faixas ligadas)", L"Access denied: reading the on-screen banners (keep banners on)", L"Acceso denegado: leyendo los avisos en pantalla (deja los banners activados)", L"Accès refusé : lecture des bannières à l’écran (laissez les bannières activées)", L"Zugriff verweigert: Banner auf dem Bildschirm werden gelesen (Banner eingeschaltet lassen)", L"Accesso negato: lettura dei banner sullo schermo (lascia attivi i banner)", L"访问被拒绝: 正在读取屏幕横幅 (请保持横幅开启)", L"Доступ запрещен: чтение баннеров на экране (оставьте баннеры включенными)"},
+    {L"Lendo os avisos da tela (deixe as faixas ligadas)", L"Reading the on-screen banners (keep banners on)", L"Leyendo los avisos en pantalla (deja los banners activados)", L"Lecture des bannières à l’écran (laissez les bannières activées)", L"Banner auf dem Bildschirm werden gelesen (Banner eingeschaltet lassen)", L"Lettura dei banner sullo schermo (lascia attivi i banner)", L"正在读取屏幕横幅 (请保持横幅开启)", L"Чтение баннеров на экране (оставьте баннеры включенными)"},
+    {L"Ativas", L"On", L"Activas", L"Activées", L"Aktiv", L"Attive", L"已开启", L"Вкл."},
+    {L"Notificação", L"Notification", L"Notificación", L"Notification", L"Mitteilung", L"Notifica", L"通知", L"Уведомление"},
+    {L"Mostrar menos", L"Show Less", L"Mostrar menos", L"Afficher moins", L"Weniger anzeigen", L"Mostra meno", L"收起", L"Показать меньше"},
+    {L"%s notificação", L"%s notification", L"%s notificación", L"%s notification", L"%s Mitteilung", L"%s notifica", L"%s 条通知", L"%s уведомление"},
+    {L"%s notificações", L"%s notifications", L"%s notificaciones", L"%s notifications", L"%s Mitteilungen", L"%s notifiche", L"%s 条通知", L"Уведомлений: %s"},
+    {L"Teste da pílula", L"Pill test", L"Prueba de la píldora", L"Test de la pastille", L"Pillen-Test", L"Prova della pillola", L"胶囊测试", L"Проверка пилюли"},
+    {L"Assim aparecem os avisos", L"This is how notices look", L"Así aparecen los avisos", L"Voici à quoi ressemblent les alertes", L"So sehen Hinweise aus", L"Ecco come appaiono gli avvisi", L"提醒就是这样显示的", L"Так выглядят оповещения"},
+    {L"Não está ativo: abrindo a pesquisa do Windows", L"Not running: opening Windows Search", L"No está activo: abriendo la búsqueda de Windows", L"Inactif : ouverture de la recherche Windows", L"Nicht aktiv: Windows-Suche wird geöffnet", L"Non attivo: apertura della ricerca di Windows", L"未运行: 正在打开 Windows 搜索", L"Не запущен: открывается поиск Windows"},
+    {L"Não foi possível ler este menu", L"Couldn’t read this menu", L"No se pudo leer este menú", L"Impossible de lire ce menu", L"Dieses Menü konnte nicht gelesen werden", L"Impossibile leggere questo menu", L"无法读取此菜单", L"Не удалось прочитать это меню"},
+    {L"Menu do sistema", L"System Menu", L"Menú del sistema", L"Menu système", L"Systemmenü", L"Menu di sistema", L"系统菜单", L"Системное меню"},
+    {L"Bateria: %s% (carregando)", L"Battery: %s% (charging)", L"Batería: %s% (cargando)", L"Batterie : %s % (en charge)", L"Akku: %s % (wird geladen)", L"Batteria: %s% (in carica)", L"电池: %s% (正在充电)", L"Аккумулятор: %s% (заряжается)"},
+    {L"Rede: conectado por cabo", L"Network: connected by cable", L"Red: conectado por cable", L"Réseau : connecté par câble", L"Netzwerk: per Kabel verbunden", L"Rete: connesso via cavo", L"网络: 已通过网线连接", L"Сеть: подключено по кабелю"},
+    {L"Wi-Fi: sem conexão", L"Wi-Fi: not connected", L"Wi-Fi: sin conexión", L"Wi-Fi : non connecté", L"WLAN: nicht verbunden", L"Wi-Fi: non connesso", L"WLAN: 未连接", L"Wi-Fi: не подключено"},
+    {L"Som: silenciado", L"Sound: muted", L"Sonido: silenciado", L"Son : coupé", L"Ton: stumm", L"Audio: disattivato", L"声音: 已静音", L"Звук: выключен"},
+    {L"Som: %s%", L"Sound: %s%", L"Sonido: %s%", L"Son : %s %", L"Ton: %s %", L"Audio: %s%", L"声音: %s%", L"Звук: %s%"},
+    {L"Ícones da bandeja", L"Tray Icons", L"Iconos de la bandeja", L"Icônes de la zone de notification", L"Infobereichssymbole", L"Icone dell’area di notifica", L"托盘图标", L"Значки трея"},
+    {L"Tocando agora: %s", L"Now Playing: %s", L"Reproduciendo: %s", L"À l’écoute : %s", L"Aktuelle Wiedergabe: %s", L"In riproduzione: %s", L"正在播放: %s", L"Сейчас играет: %s"},
+    {L"Foco: Não Perturbe", L"Focus: Do Not Disturb", L"Concentración: No molestar", L"Concentration : Ne pas déranger", L"Fokus: Nicht stören", L"Full immersion: Non disturbare", L"专注: 勿扰", L"Фокусирование: Не беспокоить"},
+    {L"Em uso: microfone e câmera", L"In use: microphone and camera", L"En uso: micrófono y cámara", L"En cours d’utilisation : micro et caméra", L"In Verwendung: Mikrofon und Kamera", L"In uso: microfono e fotocamera", L"使用中: 麦克风和摄像头", L"Используются: микрофон и камера"},
+    {L"Em uso: câmera", L"In use: camera", L"En uso: cámara", L"En cours d’utilisation : caméra", L"In Verwendung: Kamera", L"In uso: fotocamera", L"使用中: 摄像头", L"Используется: камера"},
+    {L"Em uso: microfone", L"In use: microphone", L"En uso: micrófono", L"En cours d’utilisation : micro", L"In Verwendung: Mikrofon", L"In uso: microfono", L"使用中: 麦克风", L"Используется: микрофон"},
+    {L"Recolher ícones", L"Collapse Icons", L"Contraer iconos", L"Réduire les icônes", L"Symbole einklappen", L"Comprimi icone", L"收起图标", L"Свернуть значки"},
+    {L"Mostrar todos os ícones", L"Show All Icons", L"Mostrar todos los iconos", L"Afficher toutes les icônes", L"Alle Symbole anzeigen", L"Mostra tutte le icone", L"显示所有图标", L"Показать все значки"},
+    {L"Notificações (%s novas)", L"Notifications (%s new)", L"Notificaciones (%s nuevas)", L"Notifications (%s nouvelles)", L"Mitteilungen (%s neu)", L"Notifiche (%s nuove)", L"通知 (%s 条新通知)", L"Уведомления (новых: %s)"},
+    {L"Tempo em %s", L"Weather in %s", L"El tiempo en %s", L"Météo à %s", L"Wetter in %s", L"Meteo a %s", L"%s 天气", L"Погода: %s"},
+    {L"Para ver a agenda, importe um arquivo .ics em Ajustes da Barra de Menus → Calendário (pode importar vários).", L"To see your agenda, import an .ics file in Menu Bar Settings → Calendar (you can import several).", L"Para ver la agenda, importa un archivo .ics en Ajustes de la barra de menús → Calendario (puedes importar varios).", L"Pour voir l’agenda, importez un fichier .ics dans Réglages de la barre des menus → Calendrier (vous pouvez en importer plusieurs).", L"Um Termine zu sehen, importiere eine .ics-Datei unter Menüleisteneinstellungen → Kalender (mehrere möglich).", L"Per vedere l’agenda, importa un file .ics in Impostazioni barra dei menu → Calendario (puoi importarne più di uno).", L"要查看日程, 请在“菜单栏设置” → “日历”中导入 .ics 文件 (可导入多个)。", L"Чтобы увидеть расписание, импортируйте файл .ics в Настройках строки меню → Календарь (можно несколько)."},
+    {L"A agenda que aparece ao clicar no relógio", L"The agenda that shows when you click the clock", L"La agenda que aparece al hacer clic en el reloj", L"L’agenda qui s’affiche en cliquant sur l’horloge", L"Die Termine, die beim Klick auf die Uhr erscheinen", L"L’agenda che compare facendo clic sull’orologio", L"点击时钟时显示的日程", L"Расписание, которое показывается при клике по часам"},
+    {L"O arquivo fica onde está; mudanças nele aparecem na agenda", L"The file stays where it is; changes to it show up in the agenda", L"El archivo se queda donde está; sus cambios aparecen en la agenda", L"Le fichier reste à sa place ; ses modifications apparaissent dans l’agenda", L"Die Datei bleibt, wo sie ist; Änderungen erscheinen in den Terminen", L"Il file resta dov’è; le sue modifiche compaiono nell’agenda", L"文件保留在原位置; 其更改会显示在日程中", L"Файл остается на месте; его изменения появляются в расписании"},
+    {L"Importar…", L"Import…", L"Importar…", L"Importer…", L"Importieren…", L"Importa…", L"导入…", L"Импорт…"},
+    {L"Remover", L"Remove", L"Quitar", L"Supprimer", L"Entfernen", L"Rimuovi", L"移除", L"Удалить"},
+    {L"Calendários (.ics)", L"Calendars (.ics)", L"Calendarios (.ics)", L"Calendriers (.ics)", L"Kalender (.ics)", L"Calendari (.ics)", L"日历 (.ics)", L"Календари (.ics)"},
+    {L"Onda", L"Wave", L"Onda", L"Vague", L"Welle", L"Onda", L"波浪", L"Волна"},
+    {L"Calendário", L"Calendar", L"Calendario", L"Calendrier", L"Kalender", L"Calendario", L"日历", L"Календарь"},
+    {L"Importar arquivo .ics", L"Import .ics file", L"Importar archivo .ics", L"Importer un fichier .ics", L".ics-Datei importieren", L"Importa file .ics", L"导入 .ics 文件", L"Импортировать файл .ics"},
+    {L"Remover os calendários importados", L"Remove imported calendars", L"Quitar los calendarios importados", L"Supprimer les calendriers importés", L"Importierte Kalender entfernen", L"Rimuovi i calendari importati", L"移除已导入的日历", L"Удалить импортированные календари"},
+    {L"Calendário importado", L"Calendar imported", L"Calendario importado", L"Calendrier importé", L"Kalender importiert", L"Calendario importato", L"已导入日历", L"Календарь импортирован"},
+    {L"%s calendários importados", L"%s calendars imported", L"%s calendarios importados", L"%s calendriers importés", L"%s Kalender importiert", L"%s calendari importati", L"已导入 %s 个日历", L"Импортировано календарей: %s"},
+    {L"Calendários importados removidos", L"Imported calendars removed", L"Calendarios importados quitados", L"Calendriers importés supprimés", L"Importierte Kalender entfernt", L"Calendari importati rimossi", L"已移除导入的日历", L"Импортированные календари удалены"},
+    {L"Barra de progresso", L"Progress bar", L"Barra de progreso", L"Barre de progression", L"Fortschrittsleiste", L"Barra di avanzamento", L"进度条", L"Полоса прогресса"},
+    {L"Linha", L"Line", L"Línea", L"Ligne", L"Linie", L"Linea", L"线条", L"Линия"},
+    {L"Linha colorida", L"Colored line", L"Línea de color", L"Ligne colorée", L"Farbige Linie", L"Linea colorata", L"彩色线条", L"Цветная линия"},
+    {L"Somente a barra mostra as notificações", L"Only the bar shows notifications", L"Solo la barra muestra las notificaciones", L"Seule la barre affiche les notifications", L"Nur die Leiste zeigt Mitteilungen", L"Solo la barra mostra le notifiche", L"仅由菜单栏显示通知", L"Уведомления показывает только строка"},
+    {L"Com as pílulas ligadas: tira as faixas do Windows da tela; chamadas, alarmes e lembretes continuam", L"With pills on: takes the Windows banners off the screen; calls, alarms and reminders stay", L"Con las píldoras activadas: quita los banners de Windows de la pantalla; las llamadas, alarmas y recordatorios se mantienen", L"Avec les pastilles activées : retire les bannières Windows de l’écran ; appels, alarmes et rappels restent", L"Mit aktiven Pillen: nimmt die Windows-Banner vom Bildschirm; Anrufe, Wecker und Erinnerungen bleiben", L"Con le pillole attive: toglie i banner di Windows dallo schermo; chiamate, sveglie e promemoria restano", L"开启胶囊时：将 Windows 横幅移出屏幕；来电、闹钟和提醒仍会显示", L"При включенных пилюлях убирает баннеры Windows с экрана; звонки, будильники и напоминания остаются"},
+    {L"Responder", L"Reply", L"Responder", L"Répondre", L"Antworten", L"Rispondi", L"回复", L"Ответить"},
+    {L"Digite uma resposta", L"Type a reply", L"Escribe una respuesta", L"Tapez une réponse", L"Antwort eingeben", L"Scrivi una risposta", L"输入回复", L"Введите ответ"},
+    {L"Enviar", L"Send", L"Enviar", L"Envoyer", L"Senden", L"Invia", L"发送", L"Отправить"},
+    {L"Resposta enviada", L"Reply sent", L"Respuesta enviada", L"Réponse envoyée", L"Antwort gesendet", L"Risposta inviata", L"回复已发送", L"Ответ отправлен"},
+    {L"Não deu para responder daqui", L"Couldn’t reply from here", L"No se pudo responder desde aquí", L"Impossible de répondre d’ici", L"Antworten von hier nicht möglich", L"Impossibile rispondere da qui", L"无法在此回复", L"Не удалось ответить отсюда"},
+    {L"Texto copiado: cole na conversa", L"Text copied: paste it in the chat", L"Texto copiado: pégalo en la conversación", L"Texte copié : collez-le dans la conversation", L"Text kopiert: im Chat einfügen", L"Testo copiato: incollalo nella chat", L"文本已复制: 请粘贴到对话中", L"Текст скопирован: вставьте его в чат"},
+    {L"Recortado", L"Cut", L"Cortado", L"Coupé", L"Ausgeschnitten", L"Tagliato", L"已剪切", L"Вырезано"},
+    {L"Num Lock ativado", L"Num Lock on", L"Bloq Num activado", L"Verr. Num activé", L"Num-Taste an", L"Bloc Num attivo", L"数字锁定已开启", L"Num Lock включен"},
+    {L"Num Lock desativado", L"Num Lock off", L"Bloq Num desactivado", L"Verr. Num désactivé", L"Num-Taste aus", L"Bloc Num disattivato", L"数字锁定已关闭", L"Num Lock выключен"},
+    {L"Scroll Lock ativado", L"Scroll Lock on", L"Bloq Despl activado", L"Arrêt défil activé", L"Rollen-Taste an", L"Bloc Scorr attivo", L"滚动锁定已开启", L"Scroll Lock включен"},
+    {L"Scroll Lock desativado", L"Scroll Lock off", L"Bloq Despl desactivado", L"Arrêt défil désactivé", L"Rollen-Taste aus", L"Bloc Scorr disattivato", L"滚动锁定已关闭", L"Scroll Lock выключен"},
+    {L"Num Lock e Scroll Lock ligados e desligados", L"Num Lock and Scroll Lock on and off", L"Bloq Num y Bloq Despl activados y desactivados", L"Verr. Num et Arrêt défil activés et désactivés", L"Num- und Rollen-Taste an und aus", L"Bloc Num e Bloc Scorr attivati e disattivati", L"数字锁定和滚动锁定开启和关闭", L"Включение и выключение Num Lock и Scroll Lock"},
+    {L"Caps Lock ativado", L"Caps Lock on", L"Bloq Mayús activado", L"Verr. Maj activé", L"Feststelltaste an", L"Bloc Maiusc attivo", L"大写锁定已开启", L"Caps Lock включен"},
+    {L"Caps Lock desativado", L"Caps Lock off", L"Bloq Mayús desactivado", L"Verr. Maj désactivé", L"Feststelltaste aus", L"Bloc Maiusc disattivato", L"大写锁定已关闭", L"Caps Lock выключен"},
+    {L"Caps Lock ligado e desligado", L"Caps Lock on and off", L"Bloq Mayús activado y desactivado", L"Verr. Maj activé et désactivé", L"Feststelltaste an und aus", L"Bloc Maiusc attivato e disattivato", L"大写锁定开启和关闭", L"Включение и выключение Caps Lock"},
+    {L"Capturas e gravações de tela", L"Screenshots and screen recordings", L"Capturas y grabaciones de pantalla", L"Captures et enregistrements d’écran", L"Bildschirmfotos und -aufnahmen", L"Screenshot e registrazioni dello schermo", L"屏幕截图和屏幕录制", L"Снимки и записи экрана"},
+    {L"Clique na pílula para abrir e editar", L"Click the pill to open and edit", L"Haz clic en la píldora para abrir y editar", L"Cliquez sur la pastille pour ouvrir et modifier", L"Auf die Pille klicken zum Öffnen und Bearbeiten", L"Fai clic sulla pillola per aprire e modificare", L"点击胶囊提示以打开和编辑", L"Нажмите на пилюлю, чтобы открыть и изменить"},
+    {L"Salva · clique para abrir e editar", L"Saved · click to open and edit", L"Guardada · haz clic para abrir y editar", L"Enregistrée · cliquez pour ouvrir et modifier", L"Gespeichert · zum Öffnen und Bearbeiten klicken", L"Salvata · fai clic per aprire e modificare", L"已保存 · 点击以打开和编辑", L"Сохранено · нажмите, чтобы открыть и изменить"},
+    {L"Avisos que dá para abrir ou responder ficam 2,5 vezes mais", L"Notices you can open or reply to stay 2.5 times longer", L"Los avisos que se pueden abrir o responder duran 2,5 veces más", L"Les avis qu’on peut ouvrir ou auxquels on peut répondre restent 2,5 fois plus longtemps", L"Hinweise, die man öffnen oder beantworten kann, bleiben 2,5-mal länger", L"Gli avvisi che si possono aprire o a cui rispondere restano 2,5 volte di più", L"可打开或回复的提示停留时间延长 2.5 倍", L"Оповещения, которые можно открыть или на которые можно ответить, держатся в 2,5 раза дольше"},
+    {L"Silenciar o microfone", L"Mute Microphone", L"Silenciar el micrófono", L"Couper le micro", L"Mikrofon stummschalten", L"Disattiva il microfono", L"将麦克风静音", L"Отключить микрофон"},
+    {L"Nenhum microfone", L"No Microphone", L"Ningún micrófono", L"Aucun micro", L"Kein Mikrofon", L"Nessun microfono", L"没有麦克风", L"Нет микрофона"},
+    {L"Nenhum app usando a câmera", L"No App Is Using the Camera", L"Ninguna app usa la cámara", L"Aucune app n’utilise la caméra", L"Keine App verwendet die Kamera", L"Nessuna app usa la fotocamera", L"没有应用在使用相机", L"Камеру не использует ни одно приложение"},
+    {L"Microfone silenciado", L"Microphone muted", L"Micrófono silenciado", L"Micro coupé", L"Mikrofon stumm", L"Microfono disattivato", L"麦克风已静音", L"Микрофон отключен"},
+    {L"Microfone ativado", L"Microphone on", L"Micrófono activado", L"Micro activé", L"Mikrofon an", L"Microfono attivo", L"麦克风已开启", L"Микрофон включен"},
+    {L"Microfone", L"Microphone", L"Micrófono", L"Micro", L"Mikrofon", L"Microfono", L"麦克风", L"Микрофон"},
+    {L"Câmera", L"Camera", L"Cámara", L"Caméra", L"Kamera", L"Fotocamera", L"相机", L"Камера"},
+    {L"Microfone e câmera", L"Microphone and camera", L"Micrófono y cámara", L"Micro et caméra", L"Mikrofon und Kamera", L"Microfono e fotocamera", L"麦克风和相机", L"Микрофон и камера"},
+    {L"Laranja e verde quando um app usa o microfone ou a câmera; clique para ver quem está usando e silenciar o microfone", L"Orange and green when an app uses the microphone or camera; click to see who's using them and mute the microphone", L"Naranja y verde cuando una app usa el micrófono o la cámara; haz clic para ver quién los usa y silenciar el micrófono", L"Orange et vert quand une app utilise le micro ou la caméra ; cliquez pour voir qui les utilise et couper le micro", L"Orange und grün, wenn eine App Mikrofon oder Kamera nutzt; klicken, um zu sehen, wer sie nutzt, und das Mikrofon stummzuschalten", L"Arancione e verde quando un’app usa il microfono o la fotocamera; fai clic per vedere chi li usa e disattivare il microfono", L"有应用使用麦克风或相机时显示橙色和绿色；点击可查看使用者并将麦克风静音", L"Оранжевый и зеленый, когда приложение использует микрофон или камеру; нажмите, чтобы увидеть, кто их использует, и отключить микрофон"},
+    {L"Controles", L"Controls", L"Controles", L"Commandes", L"Steuerung", L"Controlli", L"控制", L"Управление"},
+    {L"Aumentar Volume", L"Increase Volume", L"Subir volumen", L"Augmenter le volume", L"Lauter", L"Alza il volume", L"调高音量", L"Увеличить громкость"},
+    {L"Diminuir Volume", L"Decrease Volume", L"Bajar volumen", L"Baisser le volume", L"Leiser", L"Abbassa il volume", L"调低音量", L"Уменьшить громкость"},
+    {L"Aleatório", L"Shuffle", L"Aleatorio", L"Lecture aléatoire", L"Zufallswiedergabe", L"Casuale", L"随机播放", L"Перемешать"},
+    {L"Repetir", L"Repeat", L"Repetir", L"Répéter", L"Wiederholen", L"Ripeti", L"重复", L"Повтор"},
+    {L"Tudo", L"All", L"Todo", L"Tout", L"Alle", L"Tutto", L"全部", L"Все"},
+    {L"Uma", L"One", L"Una", L"Un", L"Einen", L"Uno", L"单曲", L"Один"},
+    {L"Volume de %s", L"%s Volume", L"Volumen de %s", L"Volume de %s", L"Lautstärke von %s", L"Volume di %s", L"%s 音量", L"Громкость %s"},
+    {L"Lista: cada app numa linha, com o nome; a seta ou o clique direito abre o menu dele", L"List: one row per app, with its name; the arrow or a right-click opens its menu", L"Lista: cada app en una fila, con su nombre; la flecha o el clic derecho abre su menú", L"Liste : une ligne par app, avec son nom ; la flèche ou un clic droit ouvre son menu", L"Liste: eine Zeile pro App, mit Namen; der Pfeil oder ein Rechtsklick öffnet ihr Menü", L"Elenco: una riga per app, con il nome; la freccia o il clic destro apre il suo menu", L"列表：每个应用一行，显示名称；点击箭头或右键打开其菜单", L"Список: по строке на приложение, с названием; стрелка или правый клик открывает его меню"},
+    {L"Clique: abrir o app · seta: menu", L"Click: open the app · arrow: menu", L"Clic: abrir la app · flecha: menú", L"Clic : ouvrir l’app · flèche : menu", L"Klick: App öffnen · Pfeil: Menü", L"Clic: apri l’app · freccia: menu", L"点击：打开应用 · 箭头：菜单", L"Клик: открыть приложение · стрелка: меню"},
+    {L"Área de trabalho %s", L"Desktop %s", L"Escritorio %s", L"Bureau %s", L"Desktop %s", L"Desktop %s", L"桌面 %s", L"Рабочий стол %s"},
+    {L"%s de %s", L"%s of %s", L"%s de %s", L"%s sur %s", L"%s von %s", L"%s di %s", L"第 %s 个，共 %s 个", L"%s из %s"},
+    {L"Nova área de trabalho", L"New Desktop", L"Nuevo escritorio", L"Nouveau bureau", L"Neuer Desktop", L"Nuovo desktop", L"新建桌面", L"Новый рабочий стол"},
+    {L"Fechar esta área de trabalho", L"Close This Desktop", L"Cerrar este escritorio", L"Fermer ce bureau", L"Diesen Desktop schließen", L"Chiudi questo desktop", L"关闭此桌面", L"Закрыть этот рабочий стол"},
+    {L"Atividades ao Vivo", L"Live Activities", L"Actividades en Vivo", L"Activités en direct", L"Live-Aktivitäten", L"Attività Live", L"实时活动", L"Интерактивные уведомления"},
+    {L"Como no macOS 27.3: o que está tocando e o timer viram ovais compactos à esquerda dos ícones; um clique abre os detalhes", L"As in macOS 27.3: what's playing and the timer become compact ovals to the left of the icons; a click opens the details", L"Como en macOS 27.3: lo que suena y el temporizador se vuelven óvalos compactos a la izquierda de los iconos; un clic abre los detalles", L"Comme dans macOS 27.3 : la lecture en cours et le minuteur deviennent des ovales compacts à gauche des icônes ; un clic ouvre les détails", L"Wie in macOS 27.3: Wiedergabe und Timer werden zu kompakten Ovalen links neben den Symbolen; ein Klick öffnet die Details", L"Come in macOS 27.3: ciò che è in riproduzione e il timer diventano ovali compatti a sinistra delle icone; un clic apre i dettagli", L"与 macOS 27.3 一样：正在播放的内容和计时器会变成图标左侧的紧凑椭圆；点击可打开详细信息", L"Как в macOS 27.3: то, что играет, и таймер становятся компактными овалами слева от значков; клик открывает подробности"},
+    {L"Uma bolinha por área de trabalho: clique para ir a ela, gire a roda do mouse para passar de uma a outra; clique direito para criar ou fechar", L"One dot per desktop: click to go to it, turn the mouse wheel to move between them; right-click to create or close one", L"Un punto por escritorio: haz clic para ir a él, gira la rueda del ratón para pasar de uno a otro; clic derecho para crear o cerrar", L"Un point par bureau : cliquez pour y aller, tournez la molette pour passer de l’un à l’autre ; clic droit pour en créer ou en fermer un", L"Ein Punkt pro Desktop: klicken, um hinzuwechseln, Mausrad drehen, um zu wechseln; Rechtsklick zum Erstellen oder Schließen", L"Un pallino per desktop: fai clic per andarci, gira la rotellina per passare dall’uno all’altro; clic destro per crearne o chiuderne uno", L"每个桌面一个圆点：点击可切换到该桌面，滚动鼠标滚轮可在桌面间切换；右键点击可新建或关闭桌面", L"По точке на рабочий стол: нажмите, чтобы перейти к нему, крутите колесико мыши, чтобы переключаться; правый клик — создать или закрыть"},
+    {L"Menu Controles no app que está tocando música ou vídeo: reproduzir, próxima, o volume só do app, aleatório e repetir.", L"A Controls menu in the app that's playing music or video: play, next, the app's own volume, shuffle and repeat.", L"Menú Controles en la app que reproduce música o vídeo: reproducir, siguiente, el volumen solo de la app, aleatorio y repetir.", L"Menu Commandes dans l’app qui lit de la musique ou une vidéo : lecture, suivant, le volume de l’app seule, aléatoire et répétition.", L"Menü „Steuerung“ in der App, die Musik oder Video abspielt: Wiedergabe, Weiter, die Lautstärke nur dieser App, Zufall und Wiederholen.", L"Menu Controlli nell’app che riproduce musica o video: riproduci, successivo, il volume della sola app, casuale e ripeti.", L"正在播放音乐或视频的应用中有“控制”菜单：播放、下一首、仅该应用的音量、随机播放和重复。", L"Меню «Управление» в приложении, которое воспроизводит музыку или видео: воспроизведение, следующий трек, громкость самого приложения, перемешивание и повтор."},
+    {L"Atividades ao Vivo, como no macOS 27.3: o que está tocando e o timer em ovais compactos (ligue em Ajustes > Itens da barra de menus).", L"Live Activities, as in macOS 27.3: what's playing and the timer in compact ovals (turn on in Settings > Menu Bar Items).", L"Actividades en Vivo, como en macOS 27.3: lo que suena y el temporizador en óvalos compactos (actívalas en Ajustes > Elementos de la barra de menús).", L"Activités en direct, comme dans macOS 27.3 : la lecture en cours et le minuteur dans des ovales compacts (à activer dans Réglages > Éléments de la barre des menus).", L"Live-Aktivitäten wie in macOS 27.3: Wiedergabe und Timer in kompakten Ovalen (einschalten unter Einstellungen > Menüleistenobjekte).", L"Attività Live, come in macOS 27.3: ciò che è in riproduzione e il timer in ovali compatti (attivale in Impostazioni > Elementi della barra dei menu).", L"实时活动（与 macOS 27.3 一样）：正在播放的内容和计时器显示为紧凑椭圆（在“设置 > 菜单栏项目”中开启）。", L"Интерактивные уведомления, как в macOS 27.3: то, что играет, и таймер в компактных овалах (включите в Настройки > Объекты строки меню)."},
+    {L"Áreas de trabalho: bolinhas na barra para trocar de área com um clique ou com a roda do mouse; podem ficar no centro, com os avisos saindo delas (ligue em Ajustes > Itens da barra de menus).", L"Desktops: dots on the bar to switch desktops with a click or the mouse wheel; they can sit in the center, with the alerts flowing out of them (turn on in Settings > Menu Bar Items).", L"Escritorios: puntos en la barra para cambiar de escritorio con un clic o con la rueda del ratón; pueden ir en el centro, con los avisos saliendo de ellos (actívalos en Ajustes > Elementos de la barra de menús).", L"Bureaux : des points sur la barre pour changer de bureau d’un clic ou avec la molette ; ils peuvent se placer au centre, les alertes sortant d’eux (à activer dans Réglages > Éléments de la barre des menus).", L"Desktops: Punkte in der Leiste, um per Klick oder Mausrad den Desktop zu wechseln; sie können in der Mitte sitzen, und die Hinweise kommen aus ihnen (einschalten unter Einstellungen > Menüleistenobjekte).", L"Desktop: pallini sulla barra per cambiare desktop con un clic o con la rotellina; possono stare al centro, con gli avvisi che escono da lì (attivali in Impostazioni > Elementi della barra dei menu).", L"桌面：菜单栏上的圆点，点击或滚动鼠标滚轮即可切换桌面；也可居中，通知从这里展开（在“设置 > 菜单栏项目”中开启）。", L"Рабочие столы: точки в строке для переключения рабочих столов кликом или колесиком мыши; их можно поместить в центр, и оповещения будут выходить из них (включите в Настройки > Объекты строки меню)."},
+    {L"Bandeja em lista: cada app numa linha, com o nome; a seta abre o menu dele (Ajustes > Ícones da bandeja).", L"Tray as a list: one row per app, with its name; the arrow opens its menu (Settings > Tray Icons).", L"Bandeja en lista: cada app en una fila, con su nombre; la flecha abre su menú (Ajustes > Iconos de la bandeja).", L"Zone de notification en liste : une ligne par app, avec son nom ; la flèche ouvre son menu (Réglages > Icônes de la zone de notification).", L"Infobereich als Liste: eine Zeile pro App, mit Namen; der Pfeil öffnet ihr Menü (Einstellungen > Infobereichssymbole).", L"Area di notifica in elenco: una riga per app, con il nome; la freccia apre il suo menu (Impostazioni > Icone dell’area di notifica).", L"托盘列表：每个应用一行，显示名称；点击箭头打开其菜单（设置 > 托盘图标）。", L"Трей в виде списка: по строке на приложение, с названием; стрелка открывает его меню (Настройки > Значки трея)."},
+    {L"Visual Sequoia", L"Sequoia look", L"Aspecto Sequoia", L"Look Sequoia", L"Sequoia-Look", L"Aspetto Sequoia", L"Sequoia 外观", L"Вид Sequoia"},
+    {L"Vidro fosco: desfoque forte, sem refração nas bordas e borda fina, como no macOS Sequoia", L"Frosted glass: strong blur, no edge refraction and a thin border, as in macOS Sequoia", L"Vidrio esmerilado: desenfoque fuerte, sin refracción en los bordes y borde fino, como en macOS Sequoia", L"Verre dépoli : flou fort, sans réfraction aux bords et bordure fine, comme dans macOS Sequoia", L"Milchglas: starke Unschärfe, keine Brechung an den Rändern und dünner Rand, wie in macOS Sequoia", L"Vetro smerigliato: sfocatura forte, nessuna rifrazione ai bordi e bordo sottile, come in macOS Sequoia", L"磨砂玻璃：强模糊、边缘无折射、细边框，如 macOS Sequoia", L"Матовое стекло: сильное размытие, без преломления по краям и с тонкой рамкой, как в macOS Sequoia"},
+    {L"Aplicar", L"Apply", L"Aplicar", L"Appliquer", L"Anwenden", L"Applica", L"应用", L"Применить"},
+    {L"Monitor do sistema", L"System Monitor", L"Monitor del sistema", L"Moniteur système", L"Systemmonitor", L"Monitor di sistema", L"系统监视器", L"Монитор системы"},
+    {L"Uso de CPU e de memória na barra; clique para os detalhes", L"CPU and memory use on the bar; click for details", L"Uso de CPU y memoria en la barra; haz clic para ver los detalles", L"Utilisation du processeur et de la mémoire dans la barre ; cliquez pour les détails", L"CPU- und Speichernutzung in der Leiste; klicken für Details", L"Uso di CPU e memoria sulla barra; fai clic per i dettagli", L"在菜单栏显示 CPU 和内存占用；点击查看详情", L"Загрузка ЦП и памяти в строке; нажмите для подробностей"},
+    {L"Processador", L"Processor", L"Procesador", L"Processeur", L"Prozessor", L"Processore", L"处理器", L"Процессор"},
+    {L"Memória", L"Memory", L"Memoria", L"Mémoire", L"Arbeitsspeicher", L"Memoria", L"内存", L"Память"},
+    {L"%s% em uso", L"%s% in use", L"%s% en uso", L"%s% utilisé", L"%s% belegt", L"%s% in uso", L"已用 %s%", L"Используется %s%"},
+    {L"Ligado há %s", L"Up for %s", L"Encendido hace %s", L"Allumé depuis %s", L"Läuft seit %s", L"Acceso da %s", L"已运行 %s", L"Работает %s"},
+    {L"%s d %s h", L"%s d %s h", L"%s d %s h", L"%s j %s h", L"%s T %s Std.", L"%s g %s h", L"%s 天 %s 小时", L"%s д %s ч"},
+    {L"%s h %s min", L"%s h %s min", L"%s h %s min", L"%s h %s min", L"%s Std. %s Min.", L"%s h %s min", L"%s 小时 %s 分钟", L"%s ч %s мин"},
+    {L"Win+N e Win+A abrem os painéis da barra", L"Win+N and Win+A open the bar’s panels", L"Win+N y Win+A abren los paneles de la barra", L"Win+N et Win+A ouvrent les panneaux de la barre", L"Win+N und Win+A öffnen die Bereiche der Leiste", L"Win+N e Win+A aprono i pannelli della barra", L"Win+N 和 Win+A 打开菜单栏的面板", L"Win+N и Win+A открывают панели строки"},
+    {L"Win+N abre as notificações e Win+A a Central de Controle da barra, no lugar dos do Windows (só quando esses botões estão na barra)", L"Win+N opens the bar’s notifications and Win+A its Control Center, instead of Windows’ own (only when those buttons are on the bar)", L"Win+N abre las notificaciones y Win+A el Centro de control de la barra, en lugar de los de Windows (solo cuando esos botones están en la barra)", L"Win+N ouvre les notifications et Win+A le Centre de contrôle de la barre, à la place de ceux de Windows (seulement quand ces boutons sont dans la barre)", L"Win+N öffnet die Mitteilungen und Win+A das Kontrollzentrum der Leiste statt der von Windows (nur wenn diese Tasten in der Leiste sind)", L"Win+N apre le notifiche e Win+A il Centro di controllo della barra, al posto di quelli di Windows (solo quando quei pulsanti sono sulla barra)", L"Win+N 打开菜单栏的通知，Win+A 打开其控制中心，取代 Windows 自带的（仅当这些按钮在菜单栏上时）", L"Win+N открывает уведомления строки, а Win+A — ее Пункт управления вместо встроенных в Windows (только если эти кнопки есть в строке)"},
+    {L"Build %s", L"Build %s", L"Compilación %s", L"Build %s", L"Build %s", L"Build %s", L"版本 %s", L"Сборка %s"},
+    {L"Versão %s (build %s)", L"Version %s (build %s)", L"Versión %s (compilación %s)", L"Version %s (build %s)", L"Version %s (Build %s)", L"Versione %s (build %s)", L"版本 %s（内部版本 %s）", L"Версия %s (сборка %s)"},
+    {L"Processador: %s", L"Processor: %s", L"Procesador: %s", L"Processeur : %s", L"Prozessor: %s", L"Processore: %s", L"处理器：%s", L"Процессор: %s"},
+    {L"%s threads", L"%s threads", L"%s hilos", L"%s threads", L"%s Threads", L"%s thread", L"%s 线程", L"потоков: %s"},
+    {L"Memória: %s", L"Memory: %s", L"Memoria: %s", L"Mémoire : %s", L"Arbeitsspeicher: %s", L"Memoria: %s", L"内存：%s", L"Память: %s"},
+    {L"Placa de vídeo: %s", L"Graphics: %s", L"Gráficos: %s", L"Carte graphique : %s", L"Grafik: %s", L"Grafica: %s", L"显卡：%s", L"Видеокарта: %s"},
+    {L"Disco do sistema (%s): %s livres de %s", L"System disk (%s): %s free of %s", L"Disco del sistema (%s): %s libres de %s", L"Disque système (%s) : %s libres sur %s", L"Systemlaufwerk (%s): %s von %s frei", L"Disco di sistema (%s): %s liberi su %s", L"系统盘 (%s)：可用 %s，共 %s", L"Системный диск (%s): свободно %s из %s"},
+    {L"Usuário: %s", L"User: %s", L"Usuario: %s", L"Utilisateur : %s", L"Benutzer: %s", L"Utente: %s", L"用户：%s", L"Пользователь: %s"},
+    {L"Mais informações…", L"More Info…", L"Más información…", L"Plus d’infos…", L"Weitere Infos…", L"Altre informazioni…", L"更多信息…", L"Подробнее…"},
+    {L"Sobre este PC: uma janela de vidro com o resumo do computador.", L"About This PC: a glass window with a summary of the computer.", L"Acerca de este equipo: una ventana de vidrio con el resumen del equipo.", L"À propos de ce PC : une fenêtre en verre avec le résumé de l’ordinateur.", L"Über diesen PC: ein Glasfenster mit einer Übersicht über den Computer.", L"Informazioni su questo PC: una finestra di vetro con il riepilogo del computer.", L"关于此电脑：一个玻璃窗口，显示电脑概况。", L"Об этом ПК: стеклянное окно со сводкой о компьютере."},
+    {L"Notificações com botões: clique na pílula para ver e usar os botões da notificação.", L"Notifications with buttons: click the pill to see and use the notification’s buttons.", L"Notificaciones con botones: haz clic en la píldora para ver y usar los botones de la notificación.", L"Notifications avec boutons : cliquez sur la pilule pour voir et utiliser les boutons de la notification.", L"Mitteilungen mit Tasten: Klicke auf die Pille, um die Tasten der Mitteilung zu sehen und zu nutzen.", L"Notifiche con pulsanti: fai clic sulla pillola per vedere e usare i pulsanti della notifica.", L"带按钮的通知：点击胶囊即可查看并使用通知的按钮。", L"Уведомления с кнопками: нажмите на пилюлю, чтобы увидеть и использовать кнопки уведомления."},
+    {L"Monitor do sistema (CPU e memória) na barra, e Win+N e Win+A podem abrir os painéis da barra.", L"System Monitor (CPU and memory) on the bar, and Win+N and Win+A can open the bar’s panels.", L"Monitor del sistema (CPU y memoria) en la barra, y Win+N y Win+A pueden abrir los paneles de la barra.", L"Moniteur système (processeur et mémoire) dans la barre, et Win+N et Win+A peuvent ouvrir les panneaux de la barre.", L"Systemmonitor (CPU und Speicher) in der Leiste, und Win+N und Win+A können die Bereiche der Leiste öffnen.", L"Monitor di sistema (CPU e memoria) sulla barra, e Win+N e Win+A possono aprire i pannelli della barra.", L"菜单栏上的系统监视器（CPU 和内存），Win+N 和 Win+A 也可打开菜单栏的面板。", L"Монитор системы (ЦП и память) в строке, а Win+N и Win+A могут открывать панели строки."},
+    {L"Vidro bem mais fosco quando você quiser e o Visual Sequoia em Personalizar tema; e o mod agora também em russo.", L"Much more frosted glass when you want it, and the Sequoia look in Customize theme; the mod now also speaks Russian.", L"Vidrio mucho más esmerilado cuando quieras y el aspecto Sequoia en Personalizar tema; y el mod ahora también en ruso.", L"Un verre bien plus dépoli si vous le souhaitez et le look Sequoia dans Personnaliser le thème ; le mod existe aussi en russe.", L"Auf Wunsch viel stärkeres Milchglas und der Sequoia-Look unter Design anpassen; der Mod spricht jetzt auch Russisch.", L"Vetro molto più smerigliato quando vuoi e l’aspetto Sequoia in Personalizza tema; e la mod ora anche in russo.", L"需要时可使用更磨砂的玻璃，并可在“自定义主题”中使用 Sequoia 外观；模组现已支持俄语。", L"Гораздо более матовое стекло по желанию и вид Sequoia в «Настроить тему»; мод теперь и на русском."},
+    {L"Grade", L"Grid", L"Cuadrícula", L"Grille", L"Raster", L"Griglia", L"网格", L"Сетка"},
+    {L"Automático", L"Automatic", L"Automático", L"Automatique", L"Automatisch", L"Automatico", L"自动", L"Автоматически"},
 };
 const size_t kUiTrCount = ARRAYSIZE(kUiTr);
 
