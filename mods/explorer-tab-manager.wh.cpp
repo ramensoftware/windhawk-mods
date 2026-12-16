@@ -19,6 +19,8 @@ Open a folder link twice and Explorer takes you back to the same tab.
 It stays where you left it. When you reopen Explorer, your active folder
 loads first and the other tabs follow in the background.
 
+![Tab manager showing four sample folders](https://raw.githubusercontent.com/MXXQN/explorer-tab-manager/c3df904d48b38d0e9c5fa2c78600734fb1747ed3/screenshots/tab-manager.png)
+
 ## Try it
 
 1. Press **Ctrl+Shift+A** to search your open tabs. Click a result to
@@ -51,6 +53,15 @@ loads first and the other tabs follow in the background.
 - **Keyboard shortcuts**. Change or clear individual shortcuts and reset
   them to their defaults. If another app uses a shortcut, pick a new one.
 
+## Settings and shortcuts
+
+Windhawk sets the defaults for all users. Changes in Tab manager apply
+only to your Windows account and take priority over those defaults.
+Use Reset in Tab manager to go back to the Windhawk defaults.
+
+Create desktop shortcut saves a normal Windows folder shortcut. It stays
+on your desktop and opens the folder even if you remove this mod.
+
 ## Compatibility
 
 Requires Windows 11 File Explorer with native tabs and Windhawk.
@@ -80,49 +91,49 @@ paths. Only open workspaces you trust.
 /*
 - openFoldersInTabs: true
   $name: Open folders in the current window
-  $description: Reuse open tabs and open new folders on the right. Ctrl+Alt+N opens a separate window by default.
+  $description: Reuse open tabs and open new folders on the right. Ctrl+Alt+N opens a separate window by default. Tab manager can override this default for your account.
 - excludedFolders: ""
   $name: Open these folders in separate windows
-  $description: Enter full folder paths separated by |. Includes subfolders. Applies to external links, not normal navigation within a tab.
+  $description: Enter full folder paths separated by |. Includes subfolders. Applies to external links, not normal navigation within a tab. Tab manager can override this default for your account.
 - autoSave: true
   $name: Save changes while Explorer is open
-  $description: Keep a stable session on disk in case Explorer restarts unexpectedly.
+  $description: Keep a stable session on disk in case Explorer restarts unexpectedly. Tab manager can override this default for your account.
 - keepHistory: true
   $name: Keep five recovery points and an emergency copy
-  $description: In Tab manager, click Recovery to preview saved folders before restoring.
+  $description: In Tab manager, click Recovery to preview saved folders before restoring. Tab manager can override this default for your account.
 - tabShortcuts: true
   $name: Enable Tab manager and Explorer tab shortcuts
   $description: Press Ctrl+Shift+A by default. Choose Keyboard shortcuts in Tab manager to change the keys.
 - showTabManagerButton: true
   $name: Show Tab manager button next to +
-  $description: Requires a compatible x64 tab strip on build 26300 or later. Ctrl+Shift+A also opens Tab manager.
+  $description: Requires a compatible x64 tab strip on build 26300 or later. Ctrl+Shift+A also opens Tab manager. Tab manager can override this default for your account.
 - showWorkspacesButton: true
   $name: Show the Workspaces button on the left
-  $description: Requires a compatible x64 tab strip on build 26300 or later. Ctrl+Shift+Space opens Workspaces.
+  $description: Requires a compatible x64 tab strip on build 26300 or later. Ctrl+Shift+Space opens Workspaces. Tab manager can override this default for your account.
 - showPinIcon: true
   $name: Show pin icon on pinned tabs
-  $description: Turn this off to keep the original folder icons. Pinned tabs stay on the left and keep their close protection.
+  $description: Turn this off to keep the original folder icons. Pinned tabs stay on the left and keep their close protection. Tab manager can override this default for your account.
 - recentSwitch: false
   $name: Enable the last active tab shortcut (Ctrl+Tab by default)
-  $description: Switch back and forth between the two most recently used tabs.
+  $description: Switch back and forth between the two most recently used tabs. Tab manager can override this default for your account.
 - useWorkspaces: true
   $name: Enable workspaces
-  $description: Keep several workspaces open in separate windows. Ctrl+Shift+Space opens the list by default.
+  $description: Keep several workspaces open in separate windows. Ctrl+Shift+Space opens the list by default. Tab manager can override this default for your account.
 - onDemand: false
   $name: Load other tabs on demand
-  $description: Requires Tab manager. Open the active folder and pins first. Load other folders from On demand.
+  $description: Requires Tab manager. Open the active folder and pins first. Load other folders from On demand. Tab manager can override this default for your account.
 - rememberView: true
   $name: Remember selection and scroll position
-  $description: Keep one selected file and scroll position per folder in memory while the mod runs.
+  $description: Keep one selected file and scroll position per folder in memory while the mod runs. Tab manager can override this default for your account.
 - wheelSwitch: false
   $name: Switch tabs with the mouse wheel
-  $description: Roll over an Explorer tab to select the previous or next tab.
+  $description: Roll over an Explorer tab to select the previous or next tab. Tab manager can override this default for your account.
 - doubleClickClose: false
   $name: Double-click a tab to close it
-  $description: Only applies to the selected tab when at least one other tab is open.
+  $description: Only applies to the selected tab when at least one other tab is open. Tab manager can override this default for your account.
 - tabsAccountSid: ""
   $name: Limit single-window mode to one Windows account
-  $description: Leave empty for all enabled accounts. Enter a SID from whoami /user to limit window grouping and Back history to one account.
+  $description: Limits window grouping, Back history and the native tab strip buttons to this account. Leave empty for all enabled accounts.
 - accountSid: ""
   $name: Windows account SID
   $description: Leave empty for all accounts. To limit the mod to one account, enter the SID shown by whoami /user.
@@ -2895,22 +2906,6 @@ static std::wstring explorerFile() {
     return std::wstring(dir) + L"\\explorer.exe";
 }
 
-static std::wstring windhawkFile() {
-    // Only exchange folder names with the Windhawk installation that
-    // loaded this mod. Its engine is in Engine\<version>\<arch>.
-    wchar_t file[MAX_PATH];
-    DWORD n = GetModuleFileNameW(GetModuleHandleW(L"windhawk.dll"), file, ARRAYSIZE(file));
-    if (!n || n >= ARRAYSIZE(file)) return {};
-    std::wstring path(file);
-    for (int i = 0; i < 3; ++i) {
-        auto pos = path.find_last_of(L'\\');
-        if (pos == path.npos) return {};
-        path.resize(pos);
-    }
-    if (path.size() < 8 || !equalPath(path.substr(path.size()-7), L"\\Engine")) return {};
-    return path.substr(0, path.size()-7) + L"\\windhawk.exe";
-}
-
 static bool linkPeer(HWND window, const std::wstring& expected) {
     DWORD pid = 0;
     if (expected.empty() || !GetWindowThreadProcessId(window, &pid) || !pid) return false;
@@ -2921,20 +2916,21 @@ static bool linkPeer(HWND window, const std::wstring& expected) {
            equalPath(expected, other);
 }
 
-static bool sameApplication(HWND window) {
+// Both versions host the tool in the current desktop session. Avoid
+// assumptions about the location or version of the Windhawk engine.
+static bool toolPeer(HWND window) {
     DWORD pid = 0;
     if (!GetWindowThreadProcessId(window, &pid) || !pid) return false;
     wil::unique_handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
-    wchar_t own[MAX_PATH], other[MAX_PATH];
-    DWORD size = ARRAYSIZE(other);
-    auto n = GetModuleFileNameW(nullptr, own, ARRAYSIZE(own));
-    return n && n < ARRAYSIZE(own) && process &&
-           QueryFullProcessImageNameW(process.get(), 0, other, &size) && equalPath(own, other);
+    wchar_t image[1024];
+    DWORD length = ARRAYSIZE(image);
+    if (!process || !QueryFullProcessImageNameW(process.get(), 0, image, &length)) return false;
+    auto leaf = wcsrchr(image, L'\\');
+    return leaf && (!_wcsicmp(leaf + 1, L"windhawk.exe") || !_wcsicmp(leaf + 1, L"windhawk-mod.exe"));
 }
 
 struct DirectLinks {
     static constexpr wchar_t name[] = L"ExplorerTabManager.FolderLink.1";
-    static constexpr ULONG_PTR signature = 0x45544D31;
     static inline thread_local DirectLinks* self = nullptr;
     static constexpr ULONG_PTR openPath = 0x45544D32, selectItem = 0x45544D33;
     static constexpr UINT completed = WM_APP + 314;
@@ -2951,12 +2947,11 @@ struct DirectLinks {
             packet->cbData > maxParsingName * sizeof(wchar_t) || packet->cbData % sizeof(wchar_t))
             return FALSE;
         HWND sender = reinterpret_cast<HWND>(wp);
-        bool launcher = packet->dwData == openPath || packet->dwData == selectItem;
-        if (launcher ? !linkPeer(sender, explorerFile()) :
-            (packet->dwData != signature || !sameApplication(sender))) return FALSE;
+        if ((packet->dwData != openPath && packet->dwData != selectItem) ||
+            !linkPeer(sender, explorerFile())) return FALSE;
         std::wstring path(static_cast<PCWSTR>(packet->lpData), packet->cbData / sizeof(wchar_t));
         if (!localPath(path) || path.find(L'\0') != path.npos) return FALSE;
-        self->queue.push_back({std::move(path), GetTickCount64(), launcher ? sender : nullptr,
+        self->queue.push_back({std::move(path), GetTickCount64(), sender,
                                packet->dwData == selectItem});
         PostMessageW(wnd, WM_NULL, 0, 0);
         return TRUE;
@@ -2978,29 +2973,11 @@ struct DirectLinks {
         if (atom) UnregisterClassW(name, GetModuleHandleW(nullptr));
     }
 
-    static bool send(PCWSTR folder) {
-        if (!localPath(folder)) return false;
-        HWND dest = FindWindowExW(HWND_MESSAGE, nullptr, name, nullptr);
-        if (!dest || !sameApplication(dest)) return false;
-        HWND from = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE,
-                                    nullptr, GetModuleHandleW(nullptr), nullptr);
-        if (!from) return false;
-        COPYDATASTRUCT data{signature, static_cast<DWORD>(wcslen(folder)*sizeof(wchar_t)),
-                            const_cast<PWSTR>(folder)};
-        DWORD pid = 0;
-        if (GetWindowThreadProcessId(dest, &pid) && pid) AllowSetForegroundWindow(pid);
-        DWORD_PTR accepted = 0;
-        bool ok = SendMessageTimeoutW(dest, WM_COPYDATA, reinterpret_cast<WPARAM>(from),
-            reinterpret_cast<LPARAM>(&data), SMTO_BLOCK | SMTO_ABORTIFHUNG, 5000, &accepted) && accepted;
-        DestroyWindow(from);
-        return ok;
-    }
-
     // The small Explorer launcher waits for confirmation. The tool processes
     // the request outside WM_COPYDATA so nested COM calls stay off that stack.
     static bool forward(const FolderCommand& command) {
         HWND dest = FindWindowExW(HWND_MESSAGE, nullptr, name, nullptr);
-        if (!dest || !linkPeer(dest, windhawkFile())) return false;
+        if (!dest || !toolPeer(dest)) return false;
         const auto& path = command.path;
         const wchar_t root[]{path[0], L':', L'\\', 0};
         if (GetDriveTypeW(root) != DRIVE_FIXED) return false;
@@ -3123,21 +3100,13 @@ struct DirectLinks {
 
 static bool makeShortcut(const std::wstring& folder) {
     if (!localFolder(folder)) return false;
-    wchar_t exe[MAX_PATH]{}, windowsPath[MAX_PATH]{};
-    auto n = GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
-    auto m = GetWindowsDirectoryW(windowsPath, ARRAYSIZE(windowsPath));
-    if (!n || n >= ARRAYSIZE(exe) || !m || m >= ARRAYSIZE(windowsPath)) return false;
     ComPtr<IShellLinkW> link;
     ComPtr<IPersistFile> output;
     wil::unique_cotaskmem_string desktop;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &desktop)) || !desktop ||
         FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&link))) || FAILED(link.As(&output))) return false;
-    auto path = folder;
-    if (path.back() == L'\\') path += L'\\';
-    auto args = L"-tool-mod \"" WH_MOD_ID L"\" -open-folder \"" + path + L"\"";
-    if (FAILED(link->SetPath(exe)) || FAILED(link->SetArguments(args.c_str()))) return false;
-    link->SetIconLocation((std::wstring(windowsPath) + L"\\explorer.exe").c_str(), 0);
+    if (FAILED(link->SetPath(folder.c_str()))) return false;
     auto label = folder.size() == 3 ? folder.substr(0, 1) : folder.substr(folder.find_last_of(L'\\') + 1);
     if (label.empty() || label.size() > 210) return false;
     auto base = std::wstring(desktop.get()) + L"\\";
@@ -4176,9 +4145,9 @@ struct SpacePanel : PickerPanel {
         }
         if (container) style(dpi);
         else style(GetDpiForWindow(positioned?window:host));
-        // The standalone editor is still owned by its originating Explorer.
-        if (!container && hasClass(host,L"CabinetWClass"))
-            SetWindowLongPtrW(window,GWLP_HWNDPARENT,reinterpret_cast<LONG_PTR>(host));
+        // No cross-process owner. Keep the two input queues independent.
+        if (!container)
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         if (problem.empty() && (action==BlankWorkspace || action==CopyWorkspace)) {
             fresh=action==BlankWorkspace;
             page(Create);
@@ -6501,15 +6470,13 @@ static DWORD WINAPI run(void*) {
                 bool ready = windows && router.pending.empty() &&
                              (empty || (!frames.empty() && (!session.restoreOnOpen || session.attempts>=3) &&
                                         !session.shrinkAt && !session.snapshot.empty()));
-                bool launcher = links.queue.front().reply != nullptr;
-                if (ready || now - links.queue.front().at > (launcher ? 1200 : 20000)) {
+                if (ready || now - links.queue.front().at > 1200) {
                     auto request = std::move(links.queue.front());
                     links.queue.erase(links.queue.begin());
-                    if (!launcher || linkPeer(request.reply, explorerFile())) {
-                        bool ok = ready && (!launcher || (frames.size() == 1 && frames.front() == session.lastFrame)) &&
-                                  DirectLinks::handle(windows.Get(), empty ? nullptr : frames.front(), session, request);
-                        if (launcher) PostMessageW(request.reply, DirectLinks::completed, ok, 0);
-                        else if (!ok) MessageBeep(MB_ICONWARNING);
+                    if (linkPeer(request.reply, explorerFile())) {
+                        bool ok = ready && frames.size() == 1 && frames.front() == session.lastFrame &&
+                                  DirectLinks::handle(windows.Get(), frames.front(), session, request);
+                        PostMessageW(request.reply, DirectLinks::completed, ok, 0);
                     }
                     // Let queued links run before a full scan of every open
                     // folder. New frames and other structural events still wake us.
@@ -6724,22 +6691,6 @@ void WhTool_ModSettingsChanged() {
 bool g_isToolModProcessLauncher;
 HANDLE g_toolModProcessMutex;
 
-// A hot update can start the new worker while its predecessor is still
-// saving and shutting down. Only the process that creates the named object
-// may run. Close each duplicate handle before retrying, or we would keep
-// the old object alive ourselves. The entry thread exits, so ownership
-// cannot be used as the lifetime signal.
-static HANDLE reserveToolInstance(PCWSTR name,DWORD timeout) {
-    const auto until=GetTickCount64()+timeout;
-    for (;;) {
-        HANDLE guard=CreateMutexW(nullptr,FALSE,name);
-        if (!guard || GetLastError()!=ERROR_ALREADY_EXISTS) return guard;
-        CloseHandle(guard);
-        if (GetTickCount64()>=until) return nullptr;
-        Sleep(50);
-    }
-}
-
 void WINAPI EntryPoint_Hook() {
     Wh_Log(L">");
     ExitThread(0);
@@ -6794,6 +6745,7 @@ static void *controlTable, *itemTable, *modelTable;
 static Getter modelOf;
 static Move moveItem;
 static std::atomic<bool> closing, enabled;
+static std::mutex attachLock;
 static constexpr PCWSTR ringVisible = L"ExplorerTabManager.Loading.1";
 static constexpr LPARAM sampleRingsOnly=8;
 static constexpr PCWSTR ringPending=L"ExplorerTabManager.PendingRings.1";
@@ -6934,7 +6886,7 @@ static void dispatchTabAction(HWND frame,UINT action) noexcept {
     DWORD pid{};
     auto tid=GetWindowThreadProcessId(tool,&pid);
     if (!tid) return;
-    if (GetForegroundWindow()==frame && linkPeer(tool,windhawkFile())) AllowSetForegroundWindow(pid);
+    if (GetForegroundWindow()==frame && toolPeer(tool)) AllowSetForegroundWindow(pid);
     PostThreadMessageW(tid,tabMessage,action,reinterpret_cast<LPARAM>(frame));
 }
 
@@ -7527,6 +7479,8 @@ static void* WINAPI rootChanged(void* self,void* result,void* sender,void* args)
         auto h=GetAncestor(reinterpret_cast<HWND>(env.AppWindowId().Value),GA_ROOT);
         if (!h || GetWindowThreadProcessId(h,nullptr)!=GetCurrentThreadId() ||
             !hasClass(h,L"CabinetWClass") || !number(h,pinWanted)) return ret;
+        std::lock_guard lock(attachLock);
+        if (closing) return ret;
         DWORD_PTR data{};
         if (GetWindowSubclass(h,handler,1,&data)) {
             reinterpret_cast<State*>(data)->root=winrt::make_weak(root);
@@ -7596,7 +7550,10 @@ static void poll() {
     }
 }
 static void shutdown() {
-    closing=true;
+    {
+        std::lock_guard lock(attachLock);
+        closing = true;
+    }
     if (!clearMessage) return;
     for (HWND h=nullptr;(h=FindWindowExW(nullptr,h,L"CabinetWClass",nullptr));) {
         DWORD pid{};
@@ -7710,7 +7667,7 @@ struct FolderServer {
             (GetWindowLongPtrW(frame, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) ||
             tabCount(frame) > 1) return;
         auto tool = FindWindowExW(HWND_MESSAGE, nullptr, DirectLinks::name, nullptr);
-        if (!tool || !linkPeer(tool, windhawkFile())) return;
+        if (!tool || !toolPeer(tool)) return;
         HWND host = nullptr;
         for (HWND other = FindWindowExW(nullptr, nullptr, L"CabinetWClass", nullptr); other;
              other = FindWindowExW(nullptr, other, L"CabinetWClass", nullptr)) {
@@ -7793,16 +7750,30 @@ struct FolderServer {
         tabShortcuts = Wh_GetIntSetting(L"tabShortcuts") != 0;
         stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!stop) return FALSE;
+        return TRUE;
+    }
+    // A symbol lookup can apply hook operations. Keep the entire worker
+    // inside the interval allowed by the Windhawk lifecycle callbacks.
+    static void afterInit() {
+        if (!stop) return;
         thread = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr);
-        if (!thread) CloseHandle(stop);
-        return thread != nullptr;
+        if (!thread) {
+            CloseHandle(stop);
+            stop = nullptr;
+        }
     }
     static void shutdown() {
-        if (!thread) return;
+        if (!stop) return;
+        if (!thread) {
+            CloseHandle(stop);
+            stop = nullptr;
+            return;
+        }
         SetEvent(stop);
         WaitForSingleObject(thread, INFINITE);
         CloseHandle(thread);
         CloseHandle(stop);
+        stop = nullptr;
         thread = nullptr;
     }
 };
@@ -7878,9 +7849,6 @@ BOOL Wh_ModInit() {
         explorerLauncher = true;
         return initFolderLauncher();
     }
-    auto leaf = wcsrchr(process, L'\\');
-    if (!leaf || _wcsicmp(leaf + 1, L"windhawk.exe")) return FALSE;
-
     bool isExcluded = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -7910,13 +7878,6 @@ BOOL Wh_ModInit() {
         }
     }
 
-    if (!isExcluded && isCurrentToolModProcess && argc == 5 &&
-        wcscmp(argv[1], L"-tool-mod") == 0 && wcscmp(argv[3], L"-open-folder") == 0) {
-        bool sent = DirectLinks::send(argv[4]);
-        LocalFree(argv);
-        ExitProcess(sent ? 0 : 1);
-    }
-
     LocalFree(argv);
 
     if (isExcluded) {
@@ -7924,9 +7885,15 @@ BOOL Wh_ModInit() {
     }
 
     if (isCurrentToolModProcess) {
-        g_toolModProcessMutex=reserveToolInstance(L"windhawk-tool-mod_" WH_MOD_ID,2500);
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
         if (!g_toolModProcessMutex) {
-            Wh_Log(L"Tool mod already running or unavailable (%s)", WH_MOD_ID);
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
             ExitProcess(1);
         }
 
@@ -7955,7 +7922,11 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
-    if (explorerLauncher || !g_isToolModProcessLauncher) {
+    if (explorerLauncher) {
+        FolderServer::afterInit();
+        return;
+    }
+    if (!g_isToolModProcessLauncher) {
         return;
     }
 
@@ -8032,14 +8003,14 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
-    if (explorerLauncher) PinUI::shutdown();
+    if (explorerLauncher) {
+        FolderServer::shutdown();
+        PinUI::shutdown();
+    }
 }
 
 void Wh_ModUninit() {
-    if (explorerLauncher) {
-        FolderServer::shutdown();
-        return;
-    }
+    if (explorerLauncher) return;
     if (g_isToolModProcessLauncher) {
         return;
     }
