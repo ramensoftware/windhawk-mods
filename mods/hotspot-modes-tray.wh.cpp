@@ -5,6 +5,7 @@
 // @version         1.1.0
 // @author          arfan
 // @github          https://github.com/marfanwicaksono
+// @homepage        https://github.com/marfanwicaksono/hotspot-modes-tray
 // @include         explorer.exe
 // @compilerOptions -lole32 -loleaut32 -lruntimeobject -lshell32 -lgdi32 -ladvapi32 -lwlanapi
 // ==/WindhawkMod==
