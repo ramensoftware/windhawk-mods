@@ -140,9 +140,7 @@
 #include <utility>
 #include <vector>
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 #include <windhawk_utils.h>
-#endif
 
 #ifndef BCRYPT_USE_SYSTEM_PREFERRED_RNG
 #define BCRYPT_USE_SYSTEM_PREFERRED_RNG 0x00000002
@@ -206,9 +204,6 @@ constexpr uint32_t kGateFlagHasSecQuestion = 1u << 8;
 constexpr uint32_t kGateFlagHideThumbnail = 1u << 9;
 constexpr uint32_t kDefaultKdfIters = 60000;
 
-constexpr wchar_t kLockerRegSubKey[] = L"Software\\Windhawk\\InstantFileLocker";
-constexpr wchar_t kLockedAppsRegSubKey[] = L"Software\\Windhawk\\InstantFileLocker\\LockedApps";
-constexpr wchar_t kSessionAppsValueName[] = L"SessionAppIds";
 constexpr wchar_t kSharedGenMapName[] = L"Local\\WhInstFileLockerGen_v1";
 constexpr wchar_t kIndexMutexName[] = L"Local\\WhInstFileLockerIdxMtx_v1";
 constexpr wchar_t kPrimaryShellMutexName[] = L"Local\\WhInstFileLockerPrimaryShell_v1";
@@ -225,7 +220,6 @@ constexpr UINT WM_APP_SYNC_UNLOCK_APP = WM_APP + 109;
 constexpr UINT WM_APP_SYNC_PATH_INDEX = WM_APP + 110;
 constexpr UINT WM_APP_HOTKEY_TRIGGER = WM_APP + 111;
 constexpr UINT_PTR kIdleTimerId = 1;
-constexpr int kHotkeyIdLock = 1;
 
 constexpr wchar_t kMsgClassName[] = L"WindhawkInstantFileLockerMsgWnd";
 constexpr wchar_t kMsgWindowTitle[] = L"WindhawkInstantFileLockerMsgWindow_v1";
@@ -489,7 +483,6 @@ static std::wstring UserStorageKey(const wchar_t *baseName) {
   return GetUserSidTag() + L"_" + (baseName ? baseName : L"");
 }
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 static int WhUserGetIntValue(const wchar_t *name, int defVal) {
   return Wh_GetIntValue(UserStorageKey(name).c_str(), defVal);
 }
@@ -514,7 +507,6 @@ static void WhUserSetBinaryValue(const wchar_t *name, const void *buf,
 static void WhUserDeleteValue(const wchar_t *name) {
   Wh_DeleteValue(UserStorageKey(name).c_str());
 }
-#endif
 
 static bool ThreadOwnsVisibleWindow(DWORD tid) {
   struct Ctx {
@@ -946,7 +938,6 @@ static std::wstring GetAppGatesDirectory() {
       auto *c = static_cast<Cache *>(param);
       CreateFileHookBypassGuard cfBypass;
       wchar_t buf[MAX_PATH * 2]{};
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
       const size_t n = Wh_GetModStoragePath(buf, ARRAYSIZE(buf));
       if (n > 0 && n < ARRAYSIZE(buf)) {
         std::wstring d = TrimTrailingSlashes(NormalizeDosPath(buf));
@@ -957,16 +948,6 @@ static std::wstring GetAppGatesDirectory() {
         }
       }
       return TRUE;
-#else
-      const DWORD envN =
-          GetEnvironmentVariableW(L"LOCALAPPDATA", buf, ARRAYSIZE(buf));
-      if (envN > 0 && envN < ARRAYSIZE(buf)) {
-        std::wstring d = TrimTrailingSlashes(NormalizeDosPath(buf));
-        d += L"\\WindhawkInstantLocker\\AppGates";
-        c->dir = std::move(d);
-      }
-      return TRUE;
-#endif
     }
   };
 
@@ -1354,21 +1335,15 @@ struct ScopedIndexMutex {
 
 static std::wstring ReadModStringVal(const wchar_t *name) {
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   std::vector<wchar_t> buf(32768, L'\0');
   const size_t n = WhUserGetStringValue(name, buf.data(), buf.size());
   const size_t clamped = std::min<size_t>(n, buf.size() - 1);
   return (clamped > 0) ? std::wstring(buf.data(), clamped) : std::wstring{};
-#else
-  (void)name;
-  return L"";
-#endif
 }
 
 static void WriteModStringList(const wchar_t *prefix, const wchar_t *countName,
                                const std::vector<std::wstring> &items) {
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const int oldCount = std::max(0, WhUserGetIntValue(countName, 0));
   const int newCount = (int)items.size();
   wchar_t key[64]{};
@@ -1381,18 +1356,12 @@ static void WriteModStringList(const wchar_t *prefix, const wchar_t *countName,
     swprintf_s(key, L"%ls_%d", prefix, i);
     WhUserDeleteValue(key);
   }
-#else
-  (void)prefix;
-  (void)countName;
-  (void)items;
-#endif
 }
 
 static std::vector<std::wstring> ReadModStringList(const wchar_t *prefix,
                                                    const wchar_t *countName) {
   std::vector<std::wstring> out;
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const int count = std::clamp(WhUserGetIntValue(countName, 0), 0, 8192);
   out.reserve((size_t)count);
   wchar_t key[64]{};
@@ -1401,17 +1370,12 @@ static std::vector<std::wstring> ReadModStringList(const wchar_t *prefix,
     std::wstring val = ReadModStringVal(key);
     if (!val.empty()) out.push_back(std::move(val));
   }
-#else
-  (void)prefix;
-  (void)countName;
-#endif
   return out;
 }
 
 static std::vector<LockedAppEntry> ReadLockedAppsFromRegistry() {
   std::vector<LockedAppEntry> out;
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const int count = std::clamp(WhUserGetIntValue(L"AppEntryCount", 0), 0, 4096);
   out.reserve((size_t)count);
   wchar_t key[64]{};
@@ -1433,7 +1397,6 @@ static std::vector<LockedAppEntry> ReadLockedAppsFromRegistry() {
       out.push_back(std::move(e));
     }
   }
-#endif
   return out;
 }
 
@@ -1443,15 +1406,11 @@ static std::vector<std::wstring> ReadSessionAppIdsFromRegistry() {
 
 static DWORD BumpLockedGenValue() {
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const int raw = WhUserGetIntValue(L"LockedGen", 1);
   DWORD gen = (raw > 0) ? (DWORD)raw : 1u;
   gen = (gen >= 0x7FFFFFF0u) ? 2u : (gen + 1u);
   WhUserSetIntValue(L"LockedGen", (int)gen);
   return gen;
-#else
-  return 2;
-#endif
 }
 
 static void InitLockedPathIndex(bool writer) {
@@ -1498,7 +1457,6 @@ static std::vector<std::wstring> ReadLockedPathsFromRegistry(LONG *outGen = null
   if (outGen) *outGen = 1;
   std::vector<std::wstring> out;
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   if (outGen) {
     const int gen = WhUserGetIntValue(L"LockedGen", 1);
     if (gen > 0) *outGen = (LONG)gen;
@@ -1509,7 +1467,6 @@ static std::vector<std::wstring> ReadLockedPathsFromRegistry(LONG *outGen = null
     std::wstring clean = NormalizeDosPath(item);
     if (!clean.empty()) out.push_back(std::move(clean));
   }
-#endif
   return out;
 }
 
@@ -1619,7 +1576,6 @@ static void RefreshProcLockedCacheIfNeeded(bool force = false) {
           (now - g_procLastRefreshMs.load(std::memory_order_relaxed)) < 3000) {
         return;
       }
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
       if (curAtomic != 0) {
         CreateFileHookBypassGuard cfBypass;
         const int regGen = WhUserGetIntValue(L"LockedGen", 1);
@@ -1628,7 +1584,6 @@ static void RefreshProcLockedCacheIfNeeded(bool force = false) {
           return;
         }
       }
-#endif
     }
   }
   LONG regGen = 1;
@@ -1989,7 +1944,6 @@ static void WriteLockedAppsAndSessionToRegistry(
     const std::vector<LockedAppEntry> &apps,
     const std::vector<std::wstring> &sessionIds) {
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const int oldCount = std::max(0, WhUserGetIntValue(L"AppEntryCount", 0));
   const int newCount = (int)apps.size();
   wchar_t key[64]{};
@@ -2014,7 +1968,6 @@ static void WriteLockedAppsAndSessionToRegistry(
     }
   }
   WriteModStringList(L"SessionApp", L"SessionAppCount", sessionIds);
-#endif
 
   const DWORD gen = BumpLockedGenValue();
   PublishLockedGeneration((LONG)gen);
@@ -2513,11 +2466,7 @@ static bool LoadPersonalRecoveryKeys(std::vector<std::wstring> &outKeys) {
   outKeys.clear();
   CreateFileHookBypassGuard cfBypass;
   BYTE buf[4096]{};
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const size_t cb = WhUserGetBinaryValue(L"RecoveryKeysDpapi", buf, sizeof(buf));
-#else
-  const size_t cb = 0;
-#endif
   if (cb > 0 && cb <= sizeof(buf)) {
     DATA_BLOB in{(DWORD)cb, buf};
     DATA_BLOB ent{8, (BYTE *)kGateMagic};
@@ -2564,50 +2513,33 @@ static bool GeneratePersonalRecoveryKeysOnce(std::vector<std::wstring> &outKeys)
   if (CryptProtectData(&in, L"InstantLockerRecoveryKeys", &ent, nullptr, nullptr,
                        CRYPTPROTECT_UI_FORBIDDEN, &out)) {
     CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
     WhUserSetBinaryValue(L"RecoveryKeysDpapi", out.pbData, out.cbData);
-#endif
     LocalFree(out.pbData);
   }
   SecureZeroMemory(block.data(), block.size() * sizeof(wchar_t));
   return !outKeys.empty();
 }
 
-static void SaveSecurityQuestion(const std::wstring &question,
-                                 const std::wstring &answer) {
-  CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  if (question.empty() || answer.empty()) {
-    WhUserDeleteValue(L"SecQuestion");
-    WhUserDeleteValue(L"SecAnswerDpapi");
-    return;
-  }
-  WhUserSetStringValue(L"SecQuestion", question.c_str());
-  DATA_BLOB in{(DWORD)(answer.size() * sizeof(wchar_t)), (BYTE *)answer.data()};
-  DATA_BLOB ent{8, (BYTE *)kGateMagic};
-  DATA_BLOB out{};
-  if (CryptProtectData(&in, L"InstantLockerSecAnswer", &ent, nullptr, nullptr,
-                       CRYPTPROTECT_UI_FORBIDDEN, &out)) {
-    WhUserSetBinaryValue(L"SecAnswerDpapi", out.pbData, out.cbData);
-    LocalFree(out.pbData);
-  }
-#else
-  (void)question;
-  (void)answer;
-#endif
-}
-
 // ---------------------------------------------------------------------------
 // Windows Hello Verification (WinRT UserConsentVerifier)
 // ---------------------------------------------------------------------------
+
+static HMODULE GetCombaseModuleSafe() {
+  HMODULE h = GetModuleHandleW(L"combase.dll");
+  if (!h) {
+    static HMODULE s_loadedCombase =
+        LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    h = s_loadedCombase;
+  }
+  return h;
+}
 
 static bool IsWindowsHelloConfigured() {
   using FnRoGetAct = HRESULT(WINAPI *)(HSTRING, REFIID, void **);
   using FnWinCreateStr = HRESULT(WINAPI *)(PCWSTR, UINT32, HSTRING *);
   using FnWinDelStr = HRESULT(WINAPI *)(HSTRING);
 
-  HMODULE combase = LoadLibraryExW(L"combase.dll", nullptr,
-                                   LOAD_LIBRARY_SEARCH_SYSTEM32);
+  HMODULE combase = GetCombaseModuleSafe();
   if (!combase) return false;
   auto pRoGet = (FnRoGetAct)GetProcAddress(combase, "RoGetActivationFactory");
   auto pCreateStr =
@@ -2653,8 +2585,7 @@ static bool VerifyWithWindowsHello(const std::wstring &promptMsg) {
   using FnWinCreateStr = HRESULT(WINAPI *)(PCWSTR, UINT32, HSTRING *);
   using FnWinDelStr = HRESULT(WINAPI *)(HSTRING);
 
-  HMODULE combase = LoadLibraryExW(L"combase.dll", nullptr,
-                                   LOAD_LIBRARY_SEARCH_SYSTEM32);
+  HMODULE combase = GetCombaseModuleSafe();
   if (!combase) return false;
   auto pRoGet = (FnRoGetAct)GetProcAddress(combase, "RoGetActivationFactory");
   auto pCreateStr =
@@ -2749,11 +2680,19 @@ static bool VerifyWindowsAccountCredentials(HWND ownerHwnd,
   void *outAuthBuf = nullptr;
   ULONG outAuthSize = 0;
   BOOL saveFlag = FALSE;
+  if (g_unloading.load()) {
+    FreeLibrary(hCredUi);
+    return false;
+  }
   // CREDUIWIN_GENERIC (0x1) | CREDUIWIN_ENUMERATE_CURRENT_USER (0x200)
   const DWORD res = pPrompt(&ci, 0, &authPkg, nullptr, 0, &outAuthBuf,
                             &outAuthSize, &saveFlag, 0x1u | 0x200u);
-  if (res != ERROR_SUCCESS || !outAuthBuf || outAuthSize == 0) {
-    if (outAuthBuf) CoTaskMemFree(outAuthBuf);
+  if (g_unloading.load() || res != ERROR_SUCCESS || !outAuthBuf ||
+      outAuthSize == 0) {
+    if (outAuthBuf) {
+      SecureZeroMemory(outAuthBuf, outAuthSize);
+      CoTaskMemFree(outAuthBuf);
+    }
     FreeLibrary(hCredUi);
     return false;
   }
@@ -2997,36 +2936,6 @@ static bool UnwrapGateMasterKeyByPassword(const GateHeader &hdr,
   return UnwrapMasterKeyWithSecret(password, hdr.salt, hdr.kdfIters,
                                    hdr.aadBytes, hdr.keyWrapNonce,
                                    hdr.keyWrapTag, hdr.wrappedMasterKey,
-                                   outMaster);
-}
-
-static bool UnwrapGateMasterKeyByRecoveryKey(const GateHeader &hdr,
-                                              const std::wstring &recoveryKey,
-                                              uint8_t outMaster[32]) {
-  if ((hdr.flags & kGateFlagHasRecoveryKey) == 0 || hdr.recoverySlots.empty()) {
-    return false;
-  }
-  const std::wstring norm = NormalizeRecoveryKey(recoveryKey);
-  if (norm.empty()) return false;
-  for (const auto &slot : hdr.recoverySlots) {
-    if (UnwrapMasterKeyWithSecret(norm, slot.salt, hdr.kdfIters, hdr.aadBytes,
-                                  slot.nonce, slot.tag, slot.wrapped,
-                                  outMaster)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static bool UnwrapGateMasterKeyBySecAnswer(const GateHeader &hdr,
-                                            const std::wstring &answer,
-                                            uint8_t outMaster[32]) {
-  if ((hdr.flags & kGateFlagHasSecQuestion) == 0) return false;
-  const std::wstring norm = NormalizeSecurityAnswer(answer);
-  if (norm.empty()) return false;
-  return UnwrapMasterKeyWithSecret(norm, hdr.secSalt, hdr.kdfIters,
-                                   hdr.aadBytes, hdr.secWrapNonce,
-                                   hdr.secWrapTag, hdr.secWrappedKey,
                                    outMaster);
 }
 
@@ -3654,8 +3563,7 @@ static D2D1_COLOR_F AdjustColorLightness(const D2D1_COLOR_F &col,
 }
 
 static COLORREF QueryWindowsAccentColor() {
-  HMODULE hCombase =
-      LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  HMODULE hCombase = GetCombaseModuleSafe();
   if (hCombase) {
     struct WinRtColor {
       uint8_t A, R, G, B;
@@ -4605,20 +4513,13 @@ static LockAuthMethod ResolveDefaultLockMethod(bool hasHelloOption,
 
 static LockAuthMethod LoadLastUsedLockMethod(bool hasHelloOption) {
   CreateFileHookBypassGuard cfBypass;
-  int raw = -1;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  raw = WhUserGetIntValue(L"LastLockMethod", -1);
-#endif
+  const int raw = WhUserGetIntValue(L"LastLockMethod", -1);
   return ResolveDefaultLockMethod(hasHelloOption, raw);
 }
 
 static void SaveLastUsedLockMethod(LockAuthMethod method) {
   CreateFileHookBypassGuard cfBypass;
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   WhUserSetIntValue(L"LastLockMethod", (int)method);
-#else
-  (void)method;
-#endif
 }
 
 static bool HBitmapToPbgra(HBITMAP hBmp, std::vector<uint8_t> &outBgra,
@@ -7795,987 +7696,6 @@ static LRESULT CALLBACK PromptDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
   return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-static void CopyTextToClipboard(HWND owner, const std::wstring &txt) {
-  if (txt.empty() || !OpenClipboard(owner)) return;
-  EmptyClipboard();
-  const SIZE_T bytes = (txt.size() + 1) * sizeof(wchar_t);
-  HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-  if (hMem) {
-    void *p = GlobalLock(hMem);
-    if (p) {
-      memcpy(p, txt.c_str(), bytes);
-      GlobalUnlock(hMem);
-      SetClipboardData(CF_UNICODETEXT, hMem);
-    } else {
-      GlobalFree(hMem);
-    }
-  }
-  CloseClipboard();
-}
-
-static bool HandleD2dBoxKeyInput(HWND hwnd, D2dPasswordBox &b, WPARAM wParam,
-                                 bool readonly = false) {
-  const bool ctrl = (GetKeyState(VK_CONTROL) < 0);
-  const bool shift = (GetKeyState(VK_SHIFT) < 0);
-  if (ctrl && (wParam == 'A' || wParam == 'a')) {
-    b.selAnchor = 0;
-    b.caret = (int)b.text.s.size();
-    return true;
-  }
-  if (ctrl && (wParam == 'C' || wParam == 'c')) {
-    if (b.HasSel()) {
-      const int a = b.SelStart(), e = b.SelEnd();
-      CopyTextToClipboard(hwnd, b.text.s.substr((size_t)a, (size_t)(e - a)));
-    }
-    return true;
-  }
-  if (!readonly && ctrl && (wParam == 'X' || wParam == 'x')) {
-    if (b.HasSel()) {
-      const int a = b.SelStart(), e = b.SelEnd();
-      CopyTextToClipboard(hwnd, b.text.s.substr((size_t)a, (size_t)(e - a)));
-      b.ClearSel();
-    }
-    return true;
-  }
-  if (!readonly && ctrl && (wParam == 'V' || wParam == 'v')) {
-    if (OpenClipboard(hwnd)) {
-      HANDLE hData = GetClipboardData(CF_UNICODETEXT);
-      if (hData) {
-        const wchar_t *p = (const wchar_t *)GlobalLock(hData);
-        if (p) {
-          b.InsertStr(p, false, 512);
-          GlobalUnlock(hData);
-        }
-      }
-      CloseClipboard();
-    }
-    return true;
-  }
-  if (!readonly && wParam == VK_BACK) {
-    if (b.HasSel()) {
-      b.ClearSel();
-    } else if (b.caret > 0) {
-      b.text.s.erase((size_t)(b.caret - 1), 1);
-      --b.caret;
-      b.selAnchor = b.caret;
-    }
-    return true;
-  }
-  if (!readonly && wParam == VK_DELETE) {
-    if (b.HasSel()) {
-      b.ClearSel();
-    } else if (b.caret < (int)b.text.s.size()) {
-      b.text.s.erase((size_t)b.caret, 1);
-    }
-    return true;
-  }
-  if (wParam == VK_LEFT) {
-    if (b.caret > 0) --b.caret;
-    if (!shift) b.selAnchor = b.caret;
-    return true;
-  }
-  if (wParam == VK_RIGHT) {
-    if (b.caret < (int)b.text.s.size()) ++b.caret;
-    if (!shift) b.selAnchor = b.caret;
-    return true;
-  }
-  if (wParam == VK_HOME) {
-    b.caret = 0;
-    if (!shift) b.selAnchor = 0;
-    return true;
-  }
-  if (wParam == VK_END) {
-    b.caret = (int)b.text.s.size();
-    if (!shift) b.selAnchor = b.caret;
-    return true;
-  }
-  return false;
-}
-
-static void DrawD2dLabel(ID2D1RenderTarget *rt, const D2D1_RECT_F &rc,
-                         const std::wstring &txt, float fontSize, bool bold,
-                         const D2D1_COLOR_F &col,
-                         DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT_LEADING) {
-  if (txt.empty()) return;
-  ComPtr<ID2D1SolidColorBrush> br;
-  rt->CreateSolidColorBrush(col, br.GetAddressOf());
-  ComPtr<IDWriteTextFormat> tf;
-  if (SUCCEEDED(GetUiDWriteFactory()->CreateTextFormat(
-          L"Segoe UI", nullptr,
-          bold ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-          DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, fontSize, L"",
-          tf.GetAddressOf())) &&
-      tf && br) {
-    tf->SetTextAlignment(align);
-    tf->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    DWRITE_TRIMMING trim{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
-    ComPtr<IDWriteInlineObject> ellip;
-    GetUiDWriteFactory()->CreateEllipsisTrimmingSign(tf.Get(), ellip.GetAddressOf());
-    tf->SetTrimming(&trim, ellip.Get());
-    tf->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-    rt->DrawTextW(txt.c_str(), (UINT32)txt.size(), tf.Get(), rc, br.Get());
-  }
-}
-
-struct RecoveryD2dModal {
-  bool isSetupMode = false;
-  ThemePalette pal;
-  UINT dpi = 96;
-  bool done = false;
-  bool accepted = false;
-  bool trackingMouse = false;
-  bool caretVisible = true;
-  bool suppressDeactivateClose = false;
-  int hoveredId = 0;
-  int pressedId = 0;
-  int focusedId = 0;
-  int dragBoxId = 0;
-  std::wstring title;
-  std::wstring subtitle;
-  std::wstring statusText;
-  bool statusIsError = false;
-  bool statusIsOk = false;
-
-  // Setup mode state
-  bool *pWinRec = nullptr;
-  bool winRecChecked = true;
-  bool winRecInitiallyEnabled = true;
-  bool keysAlreadyGenerated = false;
-  bool secQAlreadyConfigured = false;
-  bool secQUnlockedToEdit = true;
-  std::vector<std::wstring> *pRecKeys = nullptr;
-  std::vector<std::wstring> recKeys;
-  std::wstring *pSecQ = nullptr;
-  std::wstring *pSecA = nullptr;
-  D2dPasswordBox boxSecQ;
-  D2dPasswordBox boxSecA;
-
-  // Unlock / Verify-other mode state
-  const GateHeader *hdr = nullptr;
-  uint8_t *outMaster = nullptr;
-  std::wstring verifyQuestionText;
-  std::function<bool(int methodKind, const std::wstring &secret)> verifyOtherCb;
-  D2dPasswordBox boxUnlockAns;
-  D2dPasswordBox boxUnlockKey;
-
-  // Computed layout rects in DIPs
-  float w = 468.0f;
-  float h = 340.0f;
-  D2D1_RECT_F closeRc{};
-  D2D1_RECT_F subRc{};
-  D2D1_RECT_F statusRc{};
-  D2D1_RECT_F cancelRc{};
-
-  // Setup rects
-  D2D1_RECT_F sKeyLblRc{}, sKeyGridRc{}, sCopyRc{}, sSaveTxtRc{}, sGenKeysRc{};
-  D2D1_RECT_F sQLblRc{}, sQBoxRc{}, sQTextRc{}, sQChangeRc{};
-  D2D1_RECT_F sALblRc{}, sABoxRc{}, sATextRc{}, sOkRc{};
-
-  // Unlock rects
-  bool hasWin = false, hasSecQ = false, hasRecKey = false;
-  D2D1_RECT_F uWinLblRc{}, uWinBtnRc{};
-  D2D1_RECT_F uQLblRc{}, uAnsBoxRc{}, uAnsTextRc{}, uAnsBtnRc{};
-  D2D1_RECT_F uKeyLblRc{}, uKeyBoxRc{}, uKeyTextRc{}, uLoadTxtRc{}, uKeyBtnRc{};
-
-  void ComputeLayout() {
-    w = 468.0f;
-    const float pad = 26.0f;
-    const float cw = w - pad * 2.0f;
-    closeRc = D2D1::RectF(w - 38.0f, 10.0f, w - 10.0f, 36.0f);
-    float y = 20.0f;
-    y += 28.0f; // title space inside DrawWinUIWindowSurface
-    if (!subtitle.empty()) {
-      subRc = D2D1::RectF(pad, y, pad + cw, y + 20.0f);
-      y += 28.0f;
-    } else {
-      y += 8.0f;
-    }
-
-    if (isSetupMode) {
-      sKeyLblRc = D2D1::RectF(pad, y, pad + cw, y + 20.0f);
-      y += 24.0f;
-      if (keysAlreadyGenerated) {
-        sKeyGridRc = D2D1::RectF(pad, y, pad + cw, y + 38.0f);
-        sGenKeysRc = sCopyRc = sSaveTxtRc = D2D1_RECT_F{};
-        y += 48.0f;
-      } else if (recKeys.empty()) {
-        sKeyGridRc = D2D1::RectF(pad, y, pad + cw, y + 48.0f);
-        y += 56.0f;
-        sGenKeysRc = D2D1::RectF(pad, y, pad + 206.0f, y + 32.0f);
-        sCopyRc = sSaveTxtRc = D2D1_RECT_F{};
-        y += 44.0f;
-      } else {
-        sKeyGridRc = D2D1::RectF(pad, y, pad + cw, y + 74.0f);
-        y += 82.0f;
-        sGenKeysRc = D2D1_RECT_F{};
-        sCopyRc = D2D1::RectF(pad, y, pad + 96.0f, y + 32.0f);
-        sSaveTxtRc = D2D1::RectF(pad + 104.0f, y, pad + 202.0f, y + 32.0f);
-        y += 44.0f;
-      }
-
-      sQLblRc = D2D1::RectF(pad, y, pad + cw, y + 20.0f);
-      y += 24.0f;
-      if (!secQUnlockedToEdit) {
-        sQBoxRc = D2D1::RectF(pad, y, pad + cw - 96.0f, y + 38.0f);
-        sQChangeRc = D2D1::RectF(sQBoxRc.right + 8.0f, y + 3.0f, pad + cw,
-                                 y + 35.0f);
-        sQTextRc = sALblRc = sABoxRc = sATextRc = D2D1_RECT_F{};
-        y += 48.0f;
-      } else {
-        sQChangeRc = D2D1_RECT_F{};
-        sQBoxRc = D2D1::RectF(pad, y, pad + cw, y + 40.0f);
-        sQTextRc = D2D1::RectF(sQBoxRc.left + 12.0f, sQBoxRc.top,
-                               sQBoxRc.right - 12.0f, sQBoxRc.bottom);
-        y += 48.0f;
-
-        sALblRc = D2D1::RectF(pad, y, pad + cw, y + 20.0f);
-        y += 24.0f;
-        sABoxRc = D2D1::RectF(pad, y, pad + cw, y + 40.0f);
-        sATextRc = D2D1::RectF(sABoxRc.left + 12.0f, sABoxRc.top,
-                               sABoxRc.right - 12.0f, sABoxRc.bottom);
-        y += 48.0f;
-      }
-
-      statusRc = D2D1::RectF(pad, y, pad + cw, y + 22.0f);
-      y += 28.0f;
-      cancelRc = D2D1::RectF(w - pad - 88.0f, y, w - pad, y + 34.0f);
-      sOkRc = D2D1::RectF(cancelRc.left - 96.0f, y, cancelRc.left - 8.0f,
-                          y + 34.0f);
-      h = y + 52.0f;
-      return;
-    }
-
-    if (hasWin) {
-      uWinLblRc = D2D1::RectF(pad, y, pad + cw, y + 20.0f);
-      y += 24.0f;
-      uWinBtnRc = D2D1::RectF(pad, y, pad + 226.0f, y + 34.0f);
-      y += 48.0f;
-    }
-    if (hasSecQ) {
-      uQLblRc = D2D1::RectF(pad, y, pad + cw, y + 22.0f);
-      y += 24.0f;
-      uAnsBoxRc = D2D1::RectF(pad, y, pad + cw - 98.0f, y + 42.0f);
-      uAnsTextRc = D2D1::RectF(uAnsBoxRc.left + 12.0f, uAnsBoxRc.top,
-                               uAnsBoxRc.right - 12.0f, uAnsBoxRc.bottom);
-      uAnsBtnRc = D2D1::RectF(uAnsBoxRc.right + 8.0f, y + 4.0f, pad + cw,
-                              y + 38.0f);
-      y += 54.0f;
-    }
-    if (hasRecKey) {
-      uKeyLblRc = D2D1::RectF(pad, y, pad + cw, y + 20.0f);
-      y += 24.0f;
-      uKeyBoxRc = D2D1::RectF(pad, y, pad + cw, y + 42.0f);
-      uKeyTextRc = D2D1::RectF(uKeyBoxRc.left + 12.0f, uKeyBoxRc.top,
-                               uKeyBoxRc.right - 12.0f, uKeyBoxRc.bottom);
-      y += 48.0f;
-      uLoadTxtRc = D2D1::RectF(pad, y, pad + 96.0f, y + 32.0f);
-      uKeyBtnRc = D2D1::RectF(pad + 104.0f, y, pad + 210.0f, y + 32.0f);
-      y += 46.0f;
-    }
-    statusRc = D2D1::RectF(pad, y, pad + cw - 96.0f, y + 32.0f);
-    cancelRc = D2D1::RectF(w - pad - 88.0f, y, w - pad, y + 34.0f);
-    h = y + 54.0f;
-  }
-
-  D2dPasswordBox *GetBoxById(int id, D2D1_RECT_F *outTextRc = nullptr) {
-    if (isSetupMode) {
-      if (!secQUnlockedToEdit) return nullptr;
-      if (id == 304) { if (outTextRc) *outTextRc = sQTextRc; return &boxSecQ; }
-      if (id == 305) { if (outTextRc) *outTextRc = sATextRc; return &boxSecA; }
-    } else {
-      if (id == 410 && hasSecQ) { if (outTextRc) *outTextRc = uAnsTextRc; return &boxUnlockAns; }
-      if (id == 411 && hasRecKey) { if (outTextRc) *outTextRc = uKeyTextRc; return &boxUnlockKey; }
-    }
-    return nullptr;
-  }
-
-  int HitTest(float dipX, float dipY) const {
-    auto inR = [&](const D2D1_RECT_F &r) {
-      return r.right > r.left && dipX >= r.left && dipX <= r.right &&
-             dipY >= r.top && dipY <= r.bottom;
-    };
-    if (inR(closeRc) || inR(cancelRc)) return inR(closeRc) ? 2 : IDCANCEL;
-    if (isSetupMode) {
-      if (!keysAlreadyGenerated) {
-        if (recKeys.empty()) {
-          if (inR(sGenKeysRc)) return 303;
-        } else {
-          if (inR(sCopyRc)) return 301;
-          if (inR(sSaveTxtRc)) return 302;
-        }
-      }
-      if (!secQUnlockedToEdit) {
-        if (inR(sQChangeRc)) return 308;
-      } else {
-        if (inR(sQBoxRc)) return 304;
-        if (inR(sABoxRc)) return 305;
-      }
-      if (inR(sOkRc)) return IDOK;
-    } else {
-      if (hasWin && inR(uWinBtnRc)) return 401;
-      if (hasSecQ && inR(uAnsBoxRc)) return 410;
-      if (hasSecQ && inR(uAnsBtnRc)) return 402;
-      if (hasRecKey && inR(uKeyBoxRc)) return 411;
-      if (hasRecKey && inR(uLoadTxtRc)) return 403;
-      if (hasRecKey && inR(uKeyBtnRc)) return 404;
-    }
-    return 0;
-  }
-
-  void Render(ID2D1RenderTarget *rt) {
-    const float cornerRad = (pal.theme == UiTheme::LiquidGlass) ? 8.0f : 0.0f;
-    DrawWinUIWindowSurface(rt, w, h, cornerRad, title, false, hoveredId == 2,
-                           pressedId == 2, pal, /*compactCloseOnly=*/true,
-                           &closeRc);
-    if (!subtitle.empty()) {
-      DrawD2dLabel(rt, subRc, subtitle, 12.5f, false, pal.textSecondary);
-    }
-
-    if (isSetupMode) {
-      DrawD2dLabel(
-          rt, sKeyLblRc,
-          keysAlreadyGenerated
-              ? L"Backup Recovery Keys (one-time)"
-              : (recKeys.empty()
-                     ? L"Backup Recovery Keys (can only be generated once)"
-                     : L"Backup Recovery Keys (save these now - shown once)"),
-          12.5f, true, pal.textPrimary);
-      {
-        ComPtr<ID2D1SolidColorBrush> brBg, brBdr;
-        rt->CreateSolidColorBrush(pal.inputFill, brBg.GetAddressOf());
-        rt->CreateSolidColorBrush(pal.inputStroke, brBdr.GetAddressOf());
-        const float rad = (pal.theme == UiTheme::LiquidGlass) ? 10.0f : 6.0f;
-        rt->FillRoundedRectangle(D2D1::RoundedRect(sKeyGridRc, rad, rad),
-                                 brBg.Get());
-        rt->DrawRoundedRectangle(D2D1::RoundedRect(sKeyGridRc, rad, rad),
-                                 brBdr.Get(), 1.0f);
-        if (keysAlreadyGenerated) {
-          DrawD2dLabel(
-              rt,
-              D2D1::RectF(sKeyGridRc.left + 12.0f, sKeyGridRc.top,
-                          sKeyGridRc.right - 12.0f, sKeyGridRc.bottom),
-              L"\x2713  Configured (one-time keys already generated — cannot generate again)",
-              11.8f, false, pal.okFill);
-        } else if (recKeys.empty()) {
-          DrawD2dLabel(
-              rt,
-              D2D1::RectF(sKeyGridRc.left + 12.0f, sKeyGridRc.top,
-                          sKeyGridRc.right - 12.0f, sKeyGridRc.bottom),
-              L"No recovery keys generated yet. Click \"Generate Keys\" below.",
-              12.0f, false, pal.textSecondary, DWRITE_TEXT_ALIGNMENT_CENTER);
-          DrawWinUIButtonRect(rt, sGenKeysRc, L"Generate Keys (One-Time)",
-                              FluentBtnStyle::Secondary, hoveredId == 303,
-                              pressedId == 303, focusedId == 303, false, false,
-                              pal);
-        } else {
-          const float colW = (sKeyGridRc.right - sKeyGridRc.left - 24.0f) * 0.5f;
-          const float rowH = (sKeyGridRc.bottom - sKeyGridRc.top - 10.0f) / 3.0f;
-          for (size_t i = 0; i < recKeys.size() && i < 6; ++i) {
-            const float cx =
-                sKeyGridRc.left + 12.0f + ((i % 2) == 1 ? colW + 4.0f : 0.0f);
-            const float cy = sKeyGridRc.top + 5.0f + (float)(i >> 1) * rowH;
-            DrawD2dLabel(rt, D2D1::RectF(cx, cy, cx + colW, cy + rowH),
-                         recKeys[i], 10.8f, false, pal.textPrimary);
-          }
-          DrawWinUIButtonRect(rt, sCopyRc, L"Copy All",
-                              FluentBtnStyle::Secondary, hoveredId == 301,
-                              pressedId == 301, focusedId == 301, false, false,
-                              pal);
-          DrawWinUIButtonRect(rt, sSaveTxtRc, L"Save .txt",
-                              FluentBtnStyle::Secondary, hoveredId == 302,
-                              pressedId == 302, focusedId == 302, false, false,
-                              pal);
-        }
-      }
-
-      DrawD2dLabel(rt, sQLblRc,
-                   secQAlreadyConfigured ? L"Security Question (Configured)"
-                                         : L"Security Question (optional)",
-                   12.5f, true, pal.textPrimary);
-      if (!secQUnlockedToEdit) {
-        ComPtr<ID2D1SolidColorBrush> brBg, brBdr;
-        rt->CreateSolidColorBrush(pal.inputFill, brBg.GetAddressOf());
-        rt->CreateSolidColorBrush(pal.inputStroke, brBdr.GetAddressOf());
-        const float rad = (pal.theme == UiTheme::LiquidGlass) ? 10.0f : 6.0f;
-        rt->FillRoundedRectangle(D2D1::RoundedRect(sQBoxRc, rad, rad),
-                                 brBg.Get());
-        rt->DrawRoundedRectangle(D2D1::RoundedRect(sQBoxRc, rad, rad),
-                                 brBdr.Get(), 1.0f);
-        DrawD2dLabel(rt,
-                     D2D1::RectF(sQBoxRc.left + 12.0f, sQBoxRc.top,
-                                 sQBoxRc.right - 12.0f, sQBoxRc.bottom),
-                     L"\x2713  " + boxSecQ.text.s, 12.0f, false, pal.textPrimary);
-        DrawWinUIButtonRect(rt, sQChangeRc, L"Change...",
-                            FluentBtnStyle::Secondary, hoveredId == 308,
-                            pressedId == 308, focusedId == 308, false, false,
-                            pal);
-      } else {
-        DrawPadlockBox(rt, sQBoxRc, sQTextRc, boxSecQ, focusedId == 304,
-                       hoveredId == 304, true, caretVisible, false, false,
-                       L"e.g. What was your first pet's name?", pal);
-
-        DrawD2dLabel(rt, sALblRc, L"Security Answer", 12.5f, true,
-                     pal.textPrimary);
-        DrawPadlockBox(rt, sABoxRc, sATextRc, boxSecA, focusedId == 305,
-                       hoveredId == 305, true, caretVisible, false, false,
-                       L"Enter answer (case-insensitive)", pal);
-      }
-
-      DrawWinUIButtonRect(rt, sOkRc, L"Save", FluentBtnStyle::Primary,
-                          hoveredId == IDOK, pressedId == IDOK,
-                          focusedId == IDOK, false, false, pal);
-    } else {
-      if (hasWin) {
-        DrawD2dLabel(rt, uWinLblRc, L"Windows Account (this PC & user)", 12.5f,
-                     true, pal.textPrimary);
-        DrawWinUIButtonRect(rt, uWinBtnRc, L"Verify Windows Account",
-                            FluentBtnStyle::Primary, hoveredId == 401,
-                            pressedId == 401, focusedId == 401, false, true,
-                            pal);
-      }
-      if (hasSecQ && (hdr || !verifyQuestionText.empty())) {
-        const std::wstring &qTxt =
-            hdr ? hdr->secQuestion : verifyQuestionText;
-        DrawD2dLabel(rt, uQLblRc, L"Question: " + qTxt, 12.5f,
-                     true, pal.textPrimary);
-        DrawPadlockBox(rt, uAnsBoxRc, uAnsTextRc, boxUnlockAns,
-                       focusedId == 410, hoveredId == 410, true, caretVisible,
-                       false, false, L"Type your answer...", pal);
-        DrawWinUIButtonRect(rt, uAnsBtnRc, L"Unlock", FluentBtnStyle::Secondary,
-                            hoveredId == 402, pressedId == 402,
-                            focusedId == 402, false, false, pal);
-      }
-      if (hasRecKey) {
-        DrawD2dLabel(rt, uKeyLblRc, L"Personal Recovery Key (FLRK-...)", 12.5f,
-                     true, pal.textPrimary);
-        DrawPadlockBox(rt, uKeyBoxRc, uKeyTextRc, boxUnlockKey,
-                       focusedId == 411, hoveredId == 411, true, caretVisible,
-                       false, false, L"FLRK-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", pal);
-        DrawWinUIButtonRect(rt, uLoadTxtRc, L"Load .txt",
-                            FluentBtnStyle::Secondary, hoveredId == 403,
-                            pressedId == 403, focusedId == 403, false, false,
-                            pal);
-        DrawWinUIButtonRect(rt, uKeyBtnRc, L"Unlock", FluentBtnStyle::Secondary,
-                            hoveredId == 404, pressedId == 404,
-                            focusedId == 404, false, false, pal);
-      }
-    }
-
-    if (!statusText.empty()) {
-      const D2D1_COLOR_F stCol = statusIsError ? pal.errorText
-                                 : statusIsOk  ? pal.okFill
-                                               : pal.textSecondary;
-      DrawD2dLabel(rt, statusRc, statusText, 12.0f, statusIsError, stCol);
-    }
-    DrawWinUIButtonRect(rt, cancelRc, L"Cancel", FluentBtnStyle::Secondary,
-                        hoveredId == IDCANCEL, pressedId == IDCANCEL,
-                        focusedId == IDCANCEL, false, false, pal);
-  }
-};
-
-static void ResizeRecoveryModalWindow(HWND hwnd, RecoveryD2dModal *st) {
-  if (!hwnd || !st) return;
-  st->ComputeLayout();
-  const int pw = MulDiv((int)st->w, (int)st->dpi, 96);
-  const int ph = MulDiv((int)st->h, (int)st->dpi, 96);
-  SetWindowPos(hwnd, nullptr, 0, 0, pw, ph,
-               SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
-static bool ShowVerifyOtherRecoveryDialog(
-    HWND owner, const ThemePalette &pal, UINT dpi, const std::wstring &reason,
-    bool allowWin, const std::wstring &secQ, const std::wstring &secA,
-    const std::vector<std::wstring> &recKeys);
-
-static LRESULT CALLBACK RecoveryD2dWndProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                           LPARAM lParam) {
-  auto *st = (RecoveryD2dModal *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
-  auto dipScale = [&]() { return 96.0f / (float)(st ? st->dpi : 96); };
-  switch (msg) {
-  case WM_NCCREATE: {
-    auto *cs = (CREATESTRUCTW *)lParam;
-    st = (RecoveryD2dModal *)cs->lpCreateParams;
-    SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)st);
-    return DefWindowProcW(hwnd, msg, wParam, lParam);
-  }
-  case WM_CREATE:
-    if (st) {
-      ApplyDialogBackdrop(hwnd, st->pal);
-      SetTimer(hwnd, 1, 530, nullptr);
-    }
-    return 0;
-  case WM_ACTIVATE:
-    if (st && st->isSetupMode && LOWORD(wParam) == WA_INACTIVE &&
-        !st->suppressDeactivateClose) {
-      const bool mouseBtnDown =
-          ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) ||
-          ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0) ||
-          ((GetAsyncKeyState(VK_MBUTTON) & 0x8000) != 0);
-      if (mouseBtnDown) {
-        POINT pt{};
-        GetCursorPos(&pt);
-        RECT rc{};
-        if (!GetWindowRect(hwnd, &rc) || PtInRect(&rc, pt) == FALSE) {
-          st->accepted = false;
-          st->done = true;
-          return 0;
-        }
-      }
-    }
-    break;
-  case WM_TIMER:
-    if (st && wParam == 1) {
-      st->caretVisible = !st->caretVisible;
-      InvalidateRect(hwnd, nullptr, FALSE);
-    }
-    return 0;
-  case WM_NCHITTEST: {
-    if (!st) break;
-    POINT pt{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-    ScreenToClient(hwnd, &pt);
-    const float s = dipScale();
-    if (st->HitTest(pt.x * s, pt.y * s) != 0) return HTCLIENT;
-    return HTCAPTION;
-  }
-  case WM_SETCURSOR:
-    if (st && LOWORD(lParam) == HTCLIENT) {
-      POINT pt{};
-      GetCursorPos(&pt);
-      ScreenToClient(hwnd, &pt);
-      const float s = dipScale();
-      const int hit = st->HitTest(pt.x * s, pt.y * s);
-      const bool isBox =
-          (hit == 300 || hit == 304 || hit == 305 || hit == 410 || hit == 411);
-      SetCursor(LoadCursorW(nullptr, isBox ? IDC_IBEAM : IDC_HAND));
-      return TRUE;
-    }
-    break;
-  case WM_MOUSEMOVE: {
-    if (!st) break;
-    if (!st->trackingMouse) {
-      TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
-      TrackMouseEvent(&tme);
-      st->trackingMouse = true;
-    }
-    const float s = dipScale();
-    const float dx = GET_X_LPARAM(lParam) * s;
-    const float dy = GET_Y_LPARAM(lParam) * s;
-    if (st->dragBoxId != 0) {
-      D2D1_RECT_F trc{};
-      if (D2dPasswordBox *b = st->GetBoxById(st->dragBoxId, &trc)) {
-        b->caret = HitTestPasswordBoxChar(*b, true, trc, dx);
-        InvalidateRect(hwnd, nullptr, FALSE);
-      }
-      return 0;
-    }
-    const int hit = st->HitTest(dx, dy);
-    if (hit != st->hoveredId) {
-      st->hoveredId = hit;
-      InvalidateRect(hwnd, nullptr, FALSE);
-    }
-    return 0;
-  }
-  case WM_MOUSELEAVE:
-    if (st) {
-      st->trackingMouse = false;
-      st->hoveredId = 0;
-      InvalidateRect(hwnd, nullptr, FALSE);
-    }
-    return 0;
-  case WM_LBUTTONDOWN: {
-    if (!st) break;
-    SetFocus(hwnd);
-    const float s = dipScale();
-    const float dx = GET_X_LPARAM(lParam) * s;
-    const float dy = GET_Y_LPARAM(lParam) * s;
-    const int hit = st->HitTest(dx, dy);
-    D2D1_RECT_F trc{};
-    if (D2dPasswordBox *b = st->GetBoxById(hit, &trc)) {
-      st->focusedId = hit;
-      st->dragBoxId = hit;
-      SetCapture(hwnd);
-      const int pos = HitTestPasswordBoxChar(*b, true, trc, dx);
-      b->caret = pos;
-      b->selAnchor = pos;
-      st->caretVisible = true;
-    } else if (hit != 0) {
-      st->pressedId = hit;
-      SetCapture(hwnd);
-    }
-    InvalidateRect(hwnd, nullptr, FALSE);
-    return 0;
-  }
-  case WM_LBUTTONUP: {
-    if (!st) break;
-    if (GetCapture() == hwnd) ReleaseCapture();
-    st->dragBoxId = 0;
-    const int wasPressed = st->pressedId;
-    st->pressedId = 0;
-    const float s = dipScale();
-    const int hit = st->HitTest(GET_X_LPARAM(lParam) * s, GET_Y_LPARAM(lParam) * s);
-    if (wasPressed != 0 && hit == wasPressed) {
-      PostMessageW(hwnd, WM_COMMAND, (hit == 2) ? IDCANCEL : hit, 0);
-    }
-    InvalidateRect(hwnd, nullptr, FALSE);
-    return 0;
-  }
-  case WM_KEYDOWN: {
-    if (!st) break;
-    if (wParam == VK_ESCAPE) {
-      st->accepted = false;
-      st->done = true;
-      return 0;
-    }
-    if (wParam == VK_RETURN) {
-      if (st->isSetupMode) {
-        PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
-      } else if (st->focusedId == 410) {
-        PostMessageW(hwnd, WM_COMMAND, 402, 0);
-      } else if (st->focusedId == 411) {
-        PostMessageW(hwnd, WM_COMMAND, 404, 0);
-      } else if (st->focusedId != 0) {
-        PostMessageW(hwnd, WM_COMMAND, st->focusedId, 0);
-      }
-      return 0;
-    }
-    if (D2dPasswordBox *b = st->GetBoxById(st->focusedId)) {
-      const bool ro = (st->focusedId == 300);
-      if (HandleD2dBoxKeyInput(hwnd, *b, wParam, ro)) {
-        st->caretVisible = true;
-        InvalidateRect(hwnd, nullptr, FALSE);
-        return 0;
-      }
-    }
-    break;
-  }
-  case WM_CHAR: {
-    if (!st) break;
-    const wchar_t ch = (wchar_t)wParam;
-    if (ch >= 32 && ch != 127 && st->focusedId != 300) {
-      if (D2dPasswordBox *b = st->GetBoxById(st->focusedId)) {
-        b->InsertStr(std::wstring(1, ch), false, 512);
-        st->caretVisible = true;
-        InvalidateRect(hwnd, nullptr, FALSE);
-        return 0;
-      }
-    }
-    break;
-  }
-  case WM_COMMAND: {
-    if (!st) break;
-    const int id = LOWORD(wParam);
-    if (id == IDCANCEL) {
-      st->accepted = false;
-      st->done = true;
-      return 0;
-    }
-    if (st->isSetupMode) {
-      if (id == 308 && !st->secQUnlockedToEdit) {
-        const bool otherExists = !st->recKeys.empty() || true;
-        (void)otherExists;
-        st->suppressDeactivateClose = true;
-        const bool verifiedOther = ShowVerifyOtherRecoveryDialog(
-            hwnd, st->pal, st->dpi,
-            L"Verify Windows Account or Recovery Key to change Security Question",
-            true, L"", L"", st->recKeys);
-        st->suppressDeactivateClose = false;
-        if (verifiedOther) {
-          st->secQUnlockedToEdit = true;
-          st->boxSecA.text.Clear();
-          st->boxSecA.caret = 0;
-          st->boxSecA.selAnchor = 0;
-          st->focusedId = 304;
-          st->statusText = L"Verified. Enter new Security Question and Answer.";
-          st->statusIsError = false;
-          st->statusIsOk = true;
-          ResizeRecoveryModalWindow(hwnd, st);
-        } else {
-          st->statusText = L"Verification cancelled or failed.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        }
-      } else if (id == 301 && !st->keysAlreadyGenerated && !st->recKeys.empty()) {
-        CopyTextToClipboard(hwnd, FormatRecoveryKeysBlock(st->recKeys));
-        st->statusText = L"All recovery keys copied to clipboard.";
-        st->statusIsError = false;
-        st->statusIsOk = true;
-      } else if (id == 302 && !st->recKeys.empty()) {
-        wchar_t path[MAX_PATH] = L"InstantLocker-Recovery-Keys.txt";
-        OPENFILENAMEW ofn{};
-        ofn.lStructSize = sizeof(ofn);
-        ofn.hwndOwner = hwnd;
-        ofn.lpstrFilter = L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0";
-        ofn.lpstrFile = path;
-        ofn.nMaxFile = ARRAYSIZE(path);
-        ofn.lpstrDefExt = L"txt";
-        ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
-        st->suppressDeactivateClose = true;
-        const BOOL savedPath = GetSaveFileNameW(&ofn);
-        st->suppressDeactivateClose = false;
-        if (savedPath) {
-          const std::wstring body =
-              L"File Locker Backup Recovery Keys (One-Time Generated)\r\n"
-              L"Keep these keys safe. Any key below unlocks your files even on another PC.\r\n\r\n" +
-              FormatRecoveryKeysBlock(st->recKeys) + L"\r\n";
-          const std::string utf8 = WideToUtf8(body);
-          ScopedHandle h(CreateFileW(path, GENERIC_WRITE, 0, nullptr,
-                                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
-                                     nullptr));
-          if (h.Valid() && WriteExact(h.h, utf8.data(), (DWORD)utf8.size())) {
-            st->statusText = L"Recovery keys saved to file.";
-            st->statusIsError = false;
-            st->statusIsOk = true;
-          }
-        }
-      } else if (id == 303 && !st->keysAlreadyGenerated && st->recKeys.empty()) {
-        if (GeneratePersonalRecoveryKeysOnce(st->recKeys)) {
-          ResizeRecoveryModalWindow(hwnd, st);
-          st->statusText = L"Generated 6 recovery keys (one-time). Please save them!";
-          st->statusIsError = false;
-          st->statusIsOk = true;
-        }
-      } else if (id == IDOK) {
-        const std::wstring q = st->boxSecQ.text.s;
-        const std::wstring a = st->boxSecA.text.s;
-        *st->pWinRec = true;
-        *st->pRecKeys = st->recKeys;
-        *st->pSecQ = q;
-        *st->pSecA = a;
-        SaveSecurityQuestion(q, a);
-        st->accepted = true;
-        st->done = true;
-        return 0;
-      }
-      InvalidateRect(hwnd, nullptr, FALSE);
-      return 0;
-    } else {
-      if (id == 401) {
-        if (st->verifyOtherCb) {
-          if (st->verifyOtherCb(1, L"")) {
-            st->accepted = true;
-            st->done = true;
-            return 0;
-          }
-          st->statusText = L"Windows account verification failed or cancelled.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        } else if (st->hdr && !st->hdr->helloBlob.empty()) {
-          if (VerifyWindowsAccountCredentials(hwnd, L"Recover " + st->subtitle) &&
-              UnwrapMasterKeyWithHelloDpapi(st->hdr->helloBlob, st->outMaster)) {
-            st->accepted = true;
-            st->done = true;
-            return 0;
-          }
-          st->statusText = L"Windows account verification failed or cancelled.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        }
-      } else if (id == 402) {
-        if (st->verifyOtherCb) {
-          if (st->verifyOtherCb(2, st->boxUnlockAns.text.s)) {
-            st->accepted = true;
-            st->done = true;
-            return 0;
-          }
-          st->statusText = L"Incorrect security answer.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        } else if (st->hdr) {
-          if (UnwrapGateMasterKeyBySecAnswer(*st->hdr, st->boxUnlockAns.text.s,
-                                              st->outMaster)) {
-            st->accepted = true;
-            st->done = true;
-            return 0;
-          }
-          st->statusText = L"Incorrect security answer.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        }
-      } else if (id == 403) {
-        wchar_t path[MAX_PATH]{};
-        OPENFILENAMEW ofn{};
-        ofn.lStructSize = sizeof(ofn);
-        ofn.hwndOwner = hwnd;
-        ofn.lpstrFilter = L"Text Files (*.txt)\0*.txt\0All Files\0*.*\0";
-        ofn.lpstrFile = path;
-        ofn.nMaxFile = ARRAYSIZE(path);
-        ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
-        if (GetOpenFileNameW(&ofn)) {
-          ScopedHandle h(CreateFileW(path, GENERIC_READ, FILE_SHARE_READ,
-                                     nullptr, OPEN_EXISTING,
-                                     FILE_ATTRIBUTE_NORMAL, nullptr));
-          if (h.Valid()) {
-            char buf[4096]{};
-            DWORD got = 0;
-            if (ReadFile(h.h, buf, sizeof(buf) - 1, &got, nullptr) && got > 0) {
-              std::wstring txt = Utf8ToWide(std::string(buf, got));
-              size_t pos = txt.find(L"FLRK-");
-              std::wstring k = txt;
-              if (pos != std::wstring::npos) {
-                size_t end = txt.find_first_of(L"\r\n\t ", pos);
-                k = (end == std::wstring::npos) ? txt.substr(pos)
-                                                : txt.substr(pos, end - pos);
-              }
-              st->boxUnlockKey.text.s = k;
-              st->boxUnlockKey.caret = (int)k.size();
-              st->boxUnlockKey.selAnchor = st->boxUnlockKey.caret;
-            }
-          }
-        }
-      } else if (id == 404) {
-        if (st->verifyOtherCb) {
-          if (st->verifyOtherCb(3, st->boxUnlockKey.text.s)) {
-            st->accepted = true;
-            st->done = true;
-            return 0;
-          }
-          st->statusText = L"Invalid recovery key.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        } else if (st->hdr) {
-          if (UnwrapGateMasterKeyByRecoveryKey(
-                  *st->hdr, st->boxUnlockKey.text.s, st->outMaster)) {
-            st->accepted = true;
-            st->done = true;
-            return 0;
-          }
-          st->statusText = L"Invalid recovery key.";
-          st->statusIsError = true;
-          st->statusIsOk = false;
-        }
-      }
-      InvalidateRect(hwnd, nullptr, FALSE);
-      return 0;
-    }
-  }
-  case WM_PAINT: {
-    PAINTSTRUCT ps{};
-    HDC hdc = BeginPaint(hwnd, &ps);
-    RECT cr{};
-    GetClientRect(hwnd, &cr);
-    const int pw = std::max<int>(1, cr.right);
-    const int ph = std::max<int>(1, cr.bottom);
-    HDC memDc = nullptr;
-    HBITMAP bmp = nullptr;
-    HGDIOBJ oldBmp = nullptr;
-    if (st && Create32BppDibSurface(pw, ph, hdc, memDc, bmp, oldBmp)) {
-      D2D1_RENDER_TARGET_PROPERTIES rtp = D2D1::RenderTargetProperties(
-          D2D1_RENDER_TARGET_TYPE_DEFAULT,
-          D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                            D2D1_ALPHA_MODE_PREMULTIPLIED),
-          (float)st->dpi, (float)st->dpi);
-      ComPtr<ID2D1DCRenderTarget> rt;
-      if (SUCCEEDED(GetUiD2DFactory()->CreateDCRenderTarget(&rtp, rt.GetAddressOf())) &&
-          SUCCEEDED(rt->BindDC(memDc, &cr))) {
-        rt->BeginDraw();
-        rt->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
-        rt->SetTextAntialiasMode(st->pal.isTranslucent
-                                     ? D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE
-                                     : D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-        st->Render(rt.Get());
-        rt->EndDraw();
-      }
-      BitBlt(hdc, 0, 0, pw, ph, memDc, 0, 0, SRCCOPY);
-      SelectObject(memDc, oldBmp);
-      DeleteObject(bmp);
-      DeleteDC(memDc);
-    }
-    EndPaint(hwnd, &ps);
-    return 0;
-  }
-  case WM_CLOSE:
-    if (st) {
-      st->accepted = false;
-      st->done = true;
-    }
-    return 0;
-  case WM_DESTROY:
-    KillTimer(hwnd, 1);
-    return 0;
-  }
-  return DefWindowProcW(hwnd, msg, wParam, lParam);
-}
-
-static bool RunRecoveryD2dModal(HWND owner, RecoveryD2dModal &st) {
-  constexpr wchar_t kRecClsName[] = L"WindhawkInstantFileLockerRecD2dDlg";
-  WNDCLASSEXW wc{sizeof(wc)};
-  wc.lpfnWndProc = RecoveryD2dWndProc;
-  wc.hInstance = SelfModuleInstance();
-  wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-  wc.lpszClassName = kRecClsName;
-  RegisterClassExW(&wc);
-  st.ComputeLayout();
-  const int pw = MulDiv((int)st.w, (int)st.dpi, 96);
-  const int ph = MulDiv((int)st.h, (int)st.dpi, 96);
-  RECT orc{};
-  if (owner) GetWindowRect(owner, &orc);
-  const int x = owner ? (orc.left + (orc.right - orc.left - pw) / 2) : 200;
-  const int y = owner ? (orc.top + (orc.bottom - orc.top - ph) / 2) : 200;
-
-  HWND dlg = CreateWindowExW(
-      WS_EX_TOPMOST, kRecClsName, st.title.c_str(),
-      WS_POPUP | WS_CLIPCHILDREN, x, y, pw, ph, owner, nullptr,
-      SelfModuleInstance(), &st);
-  if (!dlg) {
-    UnregisterClassW(kRecClsName, SelfModuleInstance());
-    return false;
-  }
-  if (owner) EnableWindow(owner, FALSE);
-  ShowWindow(dlg, SW_SHOW);
-  UpdateWindow(dlg);
-  SetFocus(dlg);
-  MSG msg;
-  while (!st.done && GetMessageW(&msg, nullptr, 0, 0) > 0) {
-    TranslateMessage(&msg);
-    DispatchMessageW(&msg);
-  }
-  if (owner) {
-    EnableWindow(owner, TRUE);
-    SetForegroundWindow(owner);
-  }
-  if (IsWindow(dlg)) DestroyWindow(dlg);
-  UnregisterClassW(kRecClsName, SelfModuleInstance());
-  return st.accepted;
-}
-
-static bool ShowVerifyOtherRecoveryDialog(
-    HWND owner, const ThemePalette &pal, UINT dpi, const std::wstring &reason,
-    bool allowWin, const std::wstring &secQ, const std::wstring &secA,
-    const std::vector<std::wstring> &recKeys) {
-  RecoveryD2dModal st;
-  st.isSetupMode = false;
-  st.pal = pal;
-  st.dpi = dpi ? dpi : 96;
-  st.title = L"Verify Recovery Method";
-  st.subtitle = reason;
-  st.hasWin = allowWin;
-  st.hasSecQ = !secQ.empty() && !NormalizeSecurityAnswer(secA).empty();
-  st.verifyQuestionText = secQ;
-  st.hasRecKey = !recKeys.empty();
-  st.focusedId = st.hasSecQ ? 410 : (st.hasRecKey ? 411 : 401);
-  const std::wstring normSavedAns = NormalizeSecurityAnswer(secA);
-  st.verifyOtherCb = [&](int kind, const std::wstring &secret) -> bool {
-    if (kind == 1 && allowWin) {
-      return VerifyWindowsAccountCredentials(owner, reason);
-    }
-    if (kind == 2 && st.hasSecQ) {
-      return NormalizeSecurityAnswer(secret) == normSavedAns;
-    }
-    if (kind == 3 && !recKeys.empty()) {
-      const std::wstring normIn = NormalizeRecoveryKey(secret);
-      if (normIn.empty()) return false;
-      for (const auto &rk : recKeys) {
-        if (NormalizeRecoveryKey(rk) == normIn) return true;
-      }
-    }
-    return false;
-  };
-  const bool ok = RunRecoveryD2dModal(owner, st);
-  st.boxUnlockAns.text.Clear();
-  st.boxUnlockKey.text.Clear();
-  return ok;
-}
-
 static bool ShowPasswordPrompt(
     bool isLockMode, bool hasHelloOption, const std::wstring &title,
     const std::wstring &subtitle, PromptResult &outRes,
@@ -9160,207 +8080,6 @@ static LRESULT CALLBACK ProgressWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   }
   return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
-
-#ifdef FILE_LOCKER_OFFLINE_TEST
-static bool RenderDialogPreviewPng(UiTheme theme, bool isAppsDark,
-                                   COLORREF accentColor, bool isLockMode,
-                                   bool hasHello, const std::wstring &errMsg,
-                                   const std::wstring &outPngPath,
-                                   bool isProgress, bool hideShackle = false,
-                                   bool accentedShackle = false,
-                                   LockAuthMethod lockMethod = LockAuthMethod::Password,
-                                   bool comboOpen = false,
-                                   const std::wstring &hint = L"",
-                                   const std::wstring &thumbSamplePath = L"") {
-  ComPtr<IWICImagingFactory> wic;
-  if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
-                              CLSCTX_INPROC_SERVER,
-                              IID_PPV_ARGS(wic.GetAddressOf()))) ||
-      !wic) {
-    return false;
-  }
-  const ThemePalette pal = ResolveThemePalette(theme, isAppsDark, accentColor);
-
-  PromptRenderModel m;
-  m.isLockMode = isLockMode;
-  m.hasHelloOption = hasHello;
-  m.hideShackle = hideShackle;
-  m.accentedShackle = accentedShackle;
-  m.lockMethod = lockMethod;
-  m.unlockAuthMethod = lockMethod;
-  m.comboOpen = comboOpen;
-  if (!thumbSamplePath.empty()) {
-    ExtractItemThumbnailBgra(thumbSamplePath, true, 72, m.thumbBgra, m.thumbW,
-                             m.thumbH);
-  }
-  m.capTitle = isLockMode ? L"Password Locker" : L"Unlock Protected Item";
-  m.titleText = isLockMode ? L"Lock Protected Item" : L"Unlock Protected Item";
-  m.subtitleText = L"Wallpaper";
-  m.errMsg = errMsg;
-  m.focusedId = 101;
-  m.box1.text.s = (lockMethod == LockAuthMethod::Pin4) ? L"1234"
-                  : (lockMethod == LockAuthMethod::Pin6) ? L"123456"
-                                                         : L"SampleP@ss2026";
-  m.box1.caret = (int)m.box1.text.s.size();
-  m.box1.selAnchor = m.box1.caret;
-  if (isLockMode) {
-    m.box2.text.s = m.box1.text.s;
-    m.box2.caret = (int)m.box2.text.s.size();
-    m.box2.selAnchor = m.box2.caret;
-    m.hintBox.text.s = hint;
-    m.hintBox.caret = (int)hint.size();
-    m.hintBox.selAnchor = m.hintBox.caret;
-  } else {
-    m.hintText = hint;
-  }
-  m.strengthScore = (isLockMode && lockMethod == LockAuthMethod::Password) ? 3 : 0;
-
-  m.phase = (!isProgress && !errMsg.empty()) ? PadlockPhase::Wrong
-                                             : PadlockPhase::Idle;
-  if (isLockMode && !isProgress) {
-    m.shackleLiftY = -18.0f;
-    m.shackleRotYDeg = -30.0f;
-  }
-  const PromptLayoutDip pL = ComputePromptLayoutDip(m);
-  const ProgressLayoutDip prL;
-  const float dlgW = isProgress ? prL.w : pL.w;
-  const float dlgH = isProgress ? prL.h : pL.h;
-  const float padCanvas = 26.0f;
-  const float padTop = (!isProgress && !hideShackle) ? 164.0f : padCanvas;
-  const UINT canvasW = (UINT)std::lround(dlgW + padCanvas * 2.0f);
-  const UINT canvasH = (UINT)std::lround(dlgH + padTop + padCanvas);
-
-  ComPtr<IWICBitmap> wicBmp;
-  if (FAILED(wic->CreateBitmap(canvasW, canvasH, GUID_WICPixelFormat32bppPBGRA,
-                               WICBitmapCacheOnLoad,
-                               wicBmp.GetAddressOf())) ||
-      !wicBmp) {
-    return false;
-  }
-  const D2D1_RENDER_TARGET_PROPERTIES rtp = D2D1::RenderTargetProperties(
-      D2D1_RENDER_TARGET_TYPE_DEFAULT,
-      D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
-                        D2D1_ALPHA_MODE_PREMULTIPLIED),
-      96.0f, 96.0f);
-  ComPtr<ID2D1RenderTarget> rt;
-  if (FAILED(GetUiD2DFactory()->CreateWicBitmapRenderTarget(
-          wicBmp.Get(), &rtp, rt.GetAddressOf())) ||
-      !rt) {
-    return false;
-  }
-
-  rt->BeginDraw();
-  // Rich sunlit foliage/sky blurred desktop backdrop so translucent glass shows realistic refraction
-  D2D1_GRADIENT_STOP bgStops[3] = {
-      {0.0f, pal.isDark ? D2D1::ColorF(0.06f, 0.14f, 0.22f, 1.0f)
-                        : D2D1::ColorF(0.58f, 0.78f, 0.96f, 1.0f)},
-      {0.55f, pal.isDark ? D2D1::ColorF(0.11f, 0.24f, 0.14f, 1.0f)
-                         : D2D1::ColorF(0.76f, 0.89f, 0.78f, 1.0f)},
-      {1.0f, pal.isDark ? D2D1::ColorF(0.07f, 0.10f, 0.15f, 1.0f)
-                        : D2D1::ColorF(0.88f, 0.93f, 0.98f, 1.0f)}};
-  ComPtr<ID2D1GradientStopCollection> gsc;
-  ComPtr<ID2D1LinearGradientBrush> bgBrush;
-  if (SUCCEEDED(rt->CreateGradientStopCollection(bgStops, 3, gsc.GetAddressOf())) &&
-      SUCCEEDED(rt->CreateLinearGradientBrush(
-          D2D1::LinearGradientBrushProperties(D2D1::Point2F(0, 0),
-                                              D2D1::Point2F((float)canvasW,
-                                                            (float)canvasH)),
-          gsc.Get(), bgBrush.GetAddressOf()))) {
-    rt->FillRectangle(D2D1::RectF(0, 0, (float)canvasW, (float)canvasH),
-                      bgBrush.Get());
-  } else {
-    rt->Clear(D2D1::ColorF(0.1f, 0.12f, 0.16f, 1.0f));
-  }
-
-  auto drawBokehOrb = [&](float cx, float cy, float rx, float ry,
-                          const D2D1_COLOR_F &c) {
-    D2D1_GRADIENT_STOP os[2] = {{0.0f, c},
-                                {1.0f, D2D1::ColorF(c.r, c.g, c.b, 0.0f)}};
-    ComPtr<ID2D1GradientStopCollection> og;
-    ComPtr<ID2D1RadialGradientBrush> ob;
-    if (SUCCEEDED(rt->CreateGradientStopCollection(os, 2, og.GetAddressOf())) &&
-        SUCCEEDED(rt->CreateRadialGradientBrush(
-            D2D1::RadialGradientBrushProperties(D2D1::Point2F(cx, cy),
-                                                D2D1::Point2F(0, 0), rx, ry),
-            og.Get(), ob.GetAddressOf()))) {
-      rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), rx, ry), ob.Get());
-    }
-  };
-  drawBokehOrb((float)canvasW * 0.22f, (float)canvasH * 0.28f, 165.0f, 125.0f,
-               D2D1::ColorF(pal.accent.r, pal.accent.g, pal.accent.b, 0.65f));
-  drawBokehOrb((float)canvasW * 0.72f, (float)canvasH * 0.34f, 150.0f, 115.0f,
-               pal.isDark ? D2D1::ColorF(0.24f, 0.56f, 0.30f, 0.62f)
-                          : D2D1::ColorF(0.38f, 0.76f, 0.52f, 0.55f));
-  drawBokehOrb((float)canvasW * 0.52f, (float)canvasH * 0.78f, 175.0f, 115.0f,
-               pal.isDark ? D2D1::ColorF(0.28f, 0.38f, 0.72f, 0.55f)
-                          : D2D1::ColorF(0.55f, 0.78f, 0.98f, 0.60f));
-
-  const float previewRad =
-      (!isProgress) ? 22.0f
-                    : ((theme == UiTheme::LiquidGlass) ? 20.0f : 8.0f);
-  // Soft ambient shadow under the rounded WinUI 3 dialog
-  for (int s = 3; s >= 1; s--) {
-    const float spread = (float)s * 3.5f;
-    ComPtr<ID2D1SolidColorBrush> brSh;
-    rt->CreateSolidColorBrush(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.09f),
-                              brSh.GetAddressOf());
-    rt->FillRoundedRectangle(
-        D2D1::RoundedRect(
-            D2D1::RectF(padCanvas - spread * 0.5f, padTop + (float)s * 2.0f,
-                        padCanvas + dlgW + spread * 0.5f,
-                        padTop + dlgH + spread + 2.0f),
-            previewRad + 2.0f, previewRad + 2.0f),
-        brSh.Get());
-  }
-
-  rt->SetTransform(D2D1::Matrix3x2F::Translation(padCanvas, padTop));
-  if (isProgress) {
-    RenderProgressDialogToTarget(rt.Get(), L"Applying lock gate...",
-                                 4ULL, 8ULL, false, false,
-                                 false, false, false, previewRad, pal);
-  } else {
-    RenderPromptDialogToTarget(rt.Get(), m, pL, previewRad, pal);
-  }
-  if (!isProgress && !hideShackle) {
-    const float shOffX =
-        padCanvas + (dlgW - PadlockShackleSpec::kWinW) * 0.5f;
-    const float shOffY = padTop - PadlockShackleSpec::kCardTopInShackle;
-    rt->SetTransform(D2D1::Matrix3x2F::Translation(shOffX, shOffY));
-    DrawPadlockShackleAndCollars(rt.Get(), m.shackleLiftY, m.shackleRotYDeg,
-                                 0.0f, pal.accent, accentedShackle, true);
-  }
-  rt->SetTransform(D2D1::Matrix3x2F::Identity());
-  if (FAILED(rt->EndDraw())) return false;
-
-  ComPtr<IStream> stm;
-  if (FAILED(SHCreateStreamOnFileEx(outPngPath.c_str(),
-                                    STGM_CREATE | STGM_WRITE | STGM_SHARE_DENY_WRITE,
-                                    FILE_ATTRIBUTE_NORMAL, TRUE, nullptr,
-                                    stm.GetAddressOf())) ||
-      !stm) {
-    return false;
-  }
-  ComPtr<IWICBitmapEncoder> enc;
-  ComPtr<IWICBitmapFrameEncode> frame;
-  WICPixelFormatGUID pf = GUID_WICPixelFormat32bppPBGRA;
-  if (FAILED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr,
-                                enc.GetAddressOf())) ||
-      !enc || FAILED(enc->Initialize(stm.Get(), WICBitmapEncoderNoCache)) ||
-      FAILED(enc->CreateNewFrame(frame.GetAddressOf(), nullptr)) || !frame ||
-      FAILED(frame->Initialize(nullptr)) ||
-      FAILED(frame->SetSize(canvasW, canvasH)) ||
-      FAILED(frame->SetPixelFormat(&pf)) ||
-      FAILED(frame->WriteSource(wicBmp.Get(), nullptr)) ||
-      FAILED(frame->Commit()) || FAILED(enc->Commit())) {
-    return false;
-  }
-  m.box1.text.Clear();
-  m.box2.text.Clear();
-  return true;
-}
-#endif
-
-
 
 // ---------------------------------------------------------------------------
 // Lock / Unlock Orchestration & Auto Re-Lock Session Tracker
@@ -10516,7 +9235,7 @@ static bool HandleLockAppEntry(LockedAppEntry app) {
   if (app.exePath.empty() && app.aumid.empty()) return false;
   if (!app.exePath.empty() && IsProtectedSystemHostExe(app.exePath) &&
       app.aumid.empty()) {
-    MessageBoxW(GetForegroundWindow(),
+    MessageBoxW(nullptr,
                 L"System shell/script host binaries cannot be locked as standalone apps.",
                 L"Password Locker", MB_ICONWARNING | MB_OK | MB_TOPMOST);
     return false;
@@ -10529,7 +9248,7 @@ static bool HandleLockAppEntry(LockedAppEntry app) {
     return true;
   }
   if (!EnsureAppGatesDirectoryExists() || app.gatePath.empty()) {
-    MessageBoxW(GetForegroundWindow(), L"Cannot create app gate storage folder.",
+    MessageBoxW(nullptr, L"Cannot create app gate storage folder.",
                 L"Password Locker", MB_ICONERROR | MB_OK | MB_TOPMOST);
     return false;
   }
@@ -10628,7 +9347,7 @@ static bool HandleLockAppEntry(LockedAppEntry app) {
     return true;
   }
   if (!err.empty() && !g_unloading.load()) {
-    MessageBoxW(GetForegroundWindow(), err.c_str(), L"Password Locker",
+    MessageBoxW(nullptr, err.c_str(), L"Password Locker",
                 MB_ICONERROR | MB_OK | MB_TOPMOST);
   }
   return false;
@@ -12415,6 +11134,7 @@ static HBITMAP GetOrCreateClassicMenuPadlockBitmap(PadlockGlyph kind, UINT dpi) 
   return hbmp;
 }
 
+#ifdef _WIN64
 static bool GetOrCreateModernPadlockPng(PadlockGlyph kind, UINT dpi,
                                         std::vector<uint8_t> &outPng) {
   const bool dark = IsAppsDarkThemeActive();
@@ -12507,8 +11227,7 @@ CreateModernPadlockStreamRef(PadlockGlyph kind, UINT dpi) {
   }
   static HMODULE s_shcore =
       LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-  static HMODULE s_combase =
-      LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  HMODULE s_combase = GetCombaseModuleSafe();
   if (!s_shcore || !s_combase) return nullptr;
 
   using FnCreateRasOverStm = HRESULT(STDAPICALLTYPE *)(IStream *, int, REFIID,
@@ -12555,6 +11274,7 @@ CreateModernPadlockStreamRef(PadlockGlyph kind, UINT dpi) {
   }
   return ref;
 }
+#endif
 
 static void DispatchFileActionOrIpc(ActionKind kind,
                                     const std::vector<std::wstring> &paths) {
@@ -12937,7 +11657,7 @@ static UINT RunPopupWithLockerMenu(HMENU hmenu, UINT fuFlags, HWND hwnd,
   return cmd;
 }
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST) && defined(_WIN64)
+#ifdef _WIN64
 using FnCmpCreateMenuItems = void *(__cdecl *)(void *thisPtr, void *outIterable,
                                               HMENU hMiniMenu);
 using FnCmpInvokeInternal = void(__cdecl *)(void *thisPtr, UINT cmdId,
@@ -13106,10 +11826,9 @@ static bool MatchModernMenuGlyphByLabel(const wchar_t *label, UINT32 len,
 
 static ComPtr<ABI::Windows::Storage::Streams::IRandomAccessStreamReference>
 TryResolveModernMenuCustomIcon(HSTRING hVerb, HSTRING hName) {
-  static HMODULE s_combase =
-      LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+  HMODULE s_combase = GetCombaseModuleSafe();
   using FnGetRawBuf = PCWSTR(WINAPI *)(HSTRING, UINT32 *);
-  static auto pGetRawBuf =
+  auto pGetRawBuf =
       s_combase
           ? (FnGetRawBuf)GetProcAddress(s_combase, "WindowsGetStringRawBuffer")
           : nullptr;
@@ -13328,8 +12047,7 @@ static void InitModernContextMenuHooks() {
   // Hook WindowsUdk.UI.MenuItem IMenuItemStatics::CreateCommandMenuItem (vtable slot 7)
   // directly so inlined C++/WinRT callers and cross-module callers are covered too.
   bool abiHookRegistered = false;
-  if (HMODULE combase = LoadLibraryExW(L"combase.dll", nullptr,
-                                       LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+  if (HMODULE combase = GetCombaseModuleSafe()) {
     using FnRoGetFac = HRESULT(WINAPI *)(HSTRING, REFIID, void **);
     using FnWinCreateRef =
         HRESULT(WINAPI *)(PCWSTR, UINT32, HSTRING_HEADER *, HSTRING *);
@@ -13377,14 +12095,6 @@ static void InitModernContextMenuHooks() {
 // ---------------------------------------------------------------------------
 // Dynamic WinRT Helpers, Start Menu & Windows Search Hooks
 // ---------------------------------------------------------------------------
-
-static HMODULE GetCombaseModuleSafe() {
-  HMODULE h = GetModuleHandleW(L"combase.dll");
-  if (!h) {
-    h = LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-  }
-  return h;
-}
 
 static std::wstring ConsumeHStringToWstring(HSTRING hs) {
   if (!hs) return L"";
@@ -15356,7 +14066,6 @@ BuildSearchBundleResponseHeaders(const std::wstring &relPath) {
          L"\r\nAccess-Control-Allow-Origin: *";
 }
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 static const GUID kIidCoreWebView2EnvStatics = {
     0x0E33F804, 0xF20B, 0x5635, {0x84, 0x91, 0x16, 0x2A, 0xAA, 0x27, 0x51, 0x7B}};
 static const GUID kIidCoreWebView2Env = {
@@ -16553,7 +15262,6 @@ static void StopSearchWebView2Hooks() {
     UnregisterClassW(kWv2CleanupClassName, SelfModuleInstance());
   }
 }
-#endif
 
 // ---------------------------------------------------------------------------
 // Taskbar Hooks: Windows 11 JumpViewUI & Classic Explorer CTaskBand
@@ -17843,7 +16551,6 @@ static LRESULT CALLBACK LockerMsgProc(HWND hwnd, UINT msg, WPARAM wParam,
   return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 std::atomic<bool> g_browseHooked{false};
 HWINEVENTHOOK g_browseWinEventHook = nullptr;
 
@@ -17968,8 +16675,6 @@ static void InitBrowseObjectHook() {
   }
 }
 
-#endif
-
 static DWORD WINAPI LockerUiThreadProc(LPVOID) {
   SetThreadDpiPerMonitorV2Safe();
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -18015,14 +16720,12 @@ static DWORD WINAPI LockerUiThreadProc(LPVOID) {
     if (pReg) wtsReg = pReg(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
   }
   if (hwnd) RefreshUiHotkeyAndTimer(hwnd);
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   if (!g_browseHooked.load()) {
     g_browseWinEventHook = SetWinEventHook(
         EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, nullptr, BrowseWinEventProc,
         GetCurrentProcessId(), 0,
         WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
   }
-#endif
   if (g_uiReadyEvent) SetEvent(g_uiReadyEvent);
 
   MSG msg;
@@ -18043,12 +16746,10 @@ static DWORD WINAPI LockerUiThreadProc(LPVOID) {
     DispatchMessageW(&msg);
   }
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   if (g_browseWinEventHook) {
     UnhookWinEvent(g_browseWinEventHook);
     g_browseWinEventHook = nullptr;
   }
-#endif
 
   if (hwnd) {
     KillTimer(hwnd, kIdleTimerId);
@@ -18072,7 +16773,6 @@ static DWORD WINAPI LockerUiThreadProc(LPVOID) {
 // Explorer IFileOperation & Cross-App File Upload / Drag-Drop Hooks
 // ---------------------------------------------------------------------------
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 using FnFileOpRenameItem = HRESULT(STDMETHODCALLTYPE *)(
     IFileOperation *This, IShellItem *psiItem, LPCWSTR pszNewName,
     IFileOperationProgressSink *pfopsItem);
@@ -18572,8 +17272,7 @@ static void InitGlobalTransferHooks() {
 
   HMODULE hCombase = GetModuleHandleW(L"combase.dll");
   if (!hCombase && canLoadShellDlls) {
-    hCombase =
-        LoadLibraryExW(L"combase.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    hCombase = GetCombaseModuleSafe();
   }
   void *pCo1 =
       hCombase ? (void *)GetProcAddress(hCombase, "CoCreateInstance") : nullptr;
@@ -18725,7 +17424,6 @@ static void InitExplorerDragDropHooks() {
     }
   }
 }
-#endif
 
 // ---------------------------------------------------------------------------
 // Windhawk Mod Callbacks
@@ -19594,7 +18292,6 @@ BOOL Wh_ModInit() {
   const bool isAnyShellUiHost =
       (isExplorer || isStartMenuHost || isSearchHost || isShellExpHost);
 
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   if (!isShellExpHost) {
     InitGlobalTransferHooks();
   }
@@ -19635,7 +18332,6 @@ BOOL Wh_ModInit() {
     (void)initCfg;
     CheckSelfAppLockStartupGate(selfExePath);
   }
-#endif
 
   if (!isExplorer) {
     return TRUE;
@@ -19648,7 +18344,6 @@ BOOL Wh_ModInit() {
   Wh_SetFunctionHook((void *)TranslateMessage,
                      (void *)Hook_Explorer_TranslateMessage,
                      (void **)&OrigTranslateMessage);
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   InitFileOperationHooks();
   InitExplorerDragDropHooks();
@@ -19667,7 +18362,6 @@ BOOL Wh_ModInit() {
     InstallLateDllLoadHook();
     InitExplorerTaskbarHooks();
   }
-#endif
 #endif
 
   if (!isPrimaryShell) {
@@ -19705,14 +18399,12 @@ void Wh_ModBeforeUninit() {
   if (g_beforeUninitDone.exchange(true, std::memory_order_acq_rel)) {
     return;
   }
-#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 #ifdef _WIN64
   StopSearchWebView2Hooks();
   UnregisterAllUdkInvokedSubscriptions();
   StopStartMenuBootstrapThread();
 #endif
   CleanupSelfAppStartupGate();
-#endif
   StopPipeIpcServer();
   const DWORD tid = g_uiThreadId.load();
   if (tid) {
