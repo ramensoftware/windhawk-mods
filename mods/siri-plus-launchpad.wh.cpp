@@ -305,6 +305,8 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 - **Category shortcuts from any program** (off by default): when *Shortcuts → Also with the launcher closed* is on, Ctrl+1 … Ctrl+5 are registered as system hotkeys, so other programs no longer get them (for example, the browser's Ctrl+1 for the first tab). Leave it off, or pick other combinations, if you need those keys elsewhere.
 - **Fullscreen Start** (`fullscreen-start`): don't enable both. Each one replaces the Start menu through the same hook without calling the original, so only one of them would get the Windows key.
 - **Voice shortcut**: there is none by default. Whatever keys you pick stop doing what they did in every other program: **Alt+Space** opens each window's menu (Move, Size, Close) and is used by Spotlight Launcher and PowerToys Run; Ctrl+Shift+Space types a non-breaking space in Word. Only one program can have a shortcut; when it is taken, the log says so and the shortcut doesn't work.
+- **Shortcut that opens the launcher**: none by default. The keys you pick are registered as a system hotkey, so other programs no longer get them while it is set.
+- **Keep Windows' Start and Search away from the Windows key** (off by default): it installs the same low-level keyboard hook the temporary mode above uses, only while the option is on. A Windows key pressed alone is followed by an unassigned key (0xE8) before it is released, so Windows doesn't open Start or Search; Win+E, Win+D and the other combinations are not touched.
 - **Spotlight Launcher**: it adds a separate search bar on Alt+Space and leaves the Start menu alone. This mod replaces the Start menu itself (Windows key and Start button) and adds app tabs, folders, files, clipboard history and actions. Both can be used together.
 
 ---
@@ -5994,8 +5996,9 @@ void MakeTile(App& app, int out) {
             c[0] += w * ((px >> 16) & 255) / 255.0f; c[1] += w * ((px >> 8) & 255) / 255.0f; c[2] += w * (px & 255) / 255.0f; c[3] += w * (px >> 24) / 255.0f;
         }
     };
-    const float n = 5.0f, inset = 0.94f, logo = 0.62f;   // corner curve, the tile's size in its square, the logo's size on it
-    auto inside = [&](float x, float y) { return std::pow(std::abs(x) / inset, n) + std::pow(std::abs(y) / inset, n); };
+    const float inset = 0.94f, logo = 0.62f;   // the tile's size in its square, the logo's size on it (the corners: a superellipse of power 5)
+    auto pow5 = [](float v) { float v2 = v * v; return v2 * v2 * v; };
+    auto inside = [&](float x, float y) { return pow5(std::abs(x) / inset) + pow5(std::abs(y) / inset); };   // (n = 5)
     std::vector<UINT32> dst((size_t)out * out, 0);
     for (int py = 0; py < out; py++) {
         for (int px = 0; px < out; px++) {
@@ -21592,6 +21595,8 @@ void WatchApps(HWND wnd) {
 }
 void UnwatchApps() { if (g_appsWatch) SHChangeNotifyDeregister(std::exchange(g_appsWatch, 0)); }
 
+// Also used with the Start hook when "Keep Windows' Start and Search away from the Windows key" is on: then only the
+// keyboard hook (WinKeyHook) is installed, so Windows never activates Start or Search behind the launcher.
 // Fallback for when the Start hook can't be placed (right after a Windows update, the symbols of twinui.pcshell.dll may not be
 // available yet). It lasts until the symbols arrive: the hook is tried again every time the mod loads.
 //  - The Windows key is caught by a keyboard hook, so Start never opens (WinKeyHook).
@@ -21675,7 +21680,9 @@ DWORD WINAPI WinKeyThread(void* ready) {
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);   // the thread has its queue before anyone posts to it
     g_winKeyHook = SetWindowsHookExW(WH_KEYBOARD_LL, WinKeyHook, GetModuleHandleW(nullptr), 0);
-    g_startClickHook = SetWindowsHookExW(WH_MOUSE_LL, StartClickHook, GetModuleHandleW(nullptr), 0);
+    // (the Start button's mouse hook only without the Start hook: with it, the hook already catches the button, and
+    // the Windows key option needs the keyboard hook alone)
+    if (g_startFallback) g_startClickHook = SetWindowsHookExW(WH_MOUSE_LL, StartClickHook, GetModuleHandleW(nullptr), 0);
     SetEvent((HANDLE)ready);
     while (g_winKeyHook && GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
     if (g_winKeyHook) UnhookWindowsHookEx(std::exchange(g_winKeyHook, nullptr));
@@ -25619,9 +25626,9 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
         case WM_LBUTTONUP:
             g_ignoreUp = false;
             if (g_cfg.barGrab >= 0) {
+                bool mine = GetCapture() == hwnd;
                 g_cfg.barGrab = -1;
-                if (GetCapture() == hwnd) ReleaseCapture();
-                return true;
+                if (mine) { ReleaseCapture(); return true; }
             }
             if (g_cfg.drag >= 0) {
                 int item = g_cfg.drag;
@@ -26727,7 +26734,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 }
                 return 0;
             }
-            if (g_dotsDrag && GetCapture() == hwnd) {   // dragging along the page dots: the page under the mouse
+            if (g_dotsDrag && GetCapture() != hwnd) g_dotsDrag = false;   // (the mouse was taken away)
+            if (g_dotsDrag) {   // dragging along the page dots: the page under the mouse
                 const Layout& L = g_layout;
                 float along = L.horizontal ? x - L.dots.left : y - L.dots.top;
                 float pos = std::clamp((along - L.dotsH * 0.45f - L.dotGap * 0.5f) / std::max(1.0f, L.dotGap), 0.0f, (float)std::max(0, L.pages - 1));
@@ -27030,9 +27038,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
             if (g_barDrag.pending) { g_barDrag.pending = false; KillTimer(hwnd, kTimerBarHold); }
             if (g_barDrag.active) { BarDragDrop(hwnd); g_ignoreUp = false; return 0; }
+            if (g_dotsDrag && GetCapture() != hwnd) g_dotsDrag = false;   // (the mouse was taken away: a plain click)
             if (g_dotsDrag) {   // let go of the page dots: on the nearest page
                 g_dotsDrag = false;
-                if (GetCapture() == hwnd) ReleaseCapture();
+                ReleaseCapture();
                 GoToPage((int)std::lround(g_scrollTarget / std::max(1.0f, g_layout.pageWidth)));
                 return 0;
             }
