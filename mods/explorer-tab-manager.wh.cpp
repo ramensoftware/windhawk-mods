@@ -6750,7 +6750,17 @@ void WINAPI EntryPoint_Hook() {
 // window can suppress its entire DWM surface (including the title bar).
 // Listen in the Explorer folder server, never in the desktop shell.
 #undef GetCurrentTime
+// Windhawk 1.6.1 uses WINAPI after a lambda parameter list. Clang with
+// -fms-extensions needs the attribute spelling there on 32-bit x86.
+#pragma push_macro("WINAPI")
+#undef WINAPI
+#if defined(__i386__)
+#define WINAPI __attribute__((stdcall))
+#else
+#define WINAPI
+#endif
 #include <windhawk_utils.h>
+#pragma pop_macro("WINAPI")
 #if defined(_M_X64)
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
