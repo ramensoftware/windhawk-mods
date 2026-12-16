@@ -21,8 +21,9 @@ env:
 
 # The deployment is built in one job and pushed in another, since a job's token
 # is exposed to all of its steps, whichever ones it's passed to. The build runs
-# tools and packages, so only the push job's token can write, and only the
-# notify job gets the windhawk-reviewer app's key.
+# tools and packages, so only the push job's token can write, only the sync job
+# gets the R2 bucket's keys, and only the notify job gets the windhawk-reviewer
+# app's key.
 jobs:
   # Builds the deployment as a commit on top of the pages branch, and hands it
   # over as a git bundle. The token reads the pull requests and their comments
@@ -196,20 +197,80 @@ jobs:
           echo Pushing to GitHub
           git push "https://x-access-token:$GITHUB_TOKEN@github.com/${{ github.repository }}.git" FETCH_HEAD:refs/heads/pages
 
+  # Mirrors the pages branch to the R2 bucket that mods.windhawk.net is served
+  # from. Its keys can write to the bucket, so it runs nothing but git, rclone
+  # and GitHub's own actions.
+  sync:
+    needs:
+      - build
+      - push
+    # Forks don't have the bucket's keys. Also runs when there was nothing to
+    # push, in case a cancelled run pushed without syncing.
+    if: >-
+      !cancelled() &&
+      github.repository == 'ramensoftware/windhawk-mods' &&
+      needs.build.result == 'success' &&
+      (needs.push.result == 'success' || needs.push.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the pages branch
+        uses: actions/checkout@v7
+        with:
+          ref: pages
+          persist-credentials: false
+      - name: Install rclone
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone
+      - name: Sync
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ENDPOINT: https://6f3ad9bc61b0a7e1d8b0b467530ef3b1.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # rclone checks each upload with a HEAD for the version ID R2 returns,
+          # which R2 rejects. The upload's Content-MD5 already checks it.
+          RCLONE_CONFIG_R2_NO_HEAD: 'true'
+          # The keys are scoped to the bucket, so they can't check or create it.
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: 'true'
+        run: |
+          bucket=r2:windhawk-mods
+          flags=(
+            # A fresh checkout's modification times are all new, so contents
+            # are compared instead.
+            --checksum
+            # Lists the bucket in a few billed requests, not one per folder.
+            --fast-list
+            --transfers 32
+            # Cloudflare caches by this header, and R2 has it only if it's set
+            # on upload.
+            --header-upload 'Cache-Control: max-age=600'
+          )
+          # The mod versions and images go first, so that the files that list
+          # them never point to one that isn't uploaded yet.
+          rclone copy . "$bucket" "${flags[@]}" \
+            --include '/mods/*/*.dll' --include '/mods/*/*.wh.cpp' --include '/images/**'
+          # The delete limit keeps a broken checkout from emptying the bucket.
+          # Removing a mod with more files than that takes a run with a higher
+          # limit.
+          rclone sync . "$bucket" "${flags[@]}" --exclude '/.git/**' --max-delete 100
+
   # Comments on each pull request that the external catalog lists at a commit it
-  # has no notice of. It runs after the push, so that a notice doesn't come
+  # has no notice of. It runs after the sync, so that a notice doesn't come
   # before its listing, and also when there was nothing to push, so that a
   # notice that a cancelled run didn't post is posted by a later one.
   notify:
     needs:
       - build
-      - push
+      - sync
     # Forks don't have the app's private key.
     if: >-
       !cancelled() &&
       github.repository == 'ramensoftware/windhawk-mods' &&
-      needs.build.result == 'success' &&
-      (needs.push.result == 'success' || needs.push.result == 'skipped') &&
+      needs.sync.result == 'success' &&
       needs.build.outputs.external-catalog-notices != ''
     runs-on: ubuntu-latest
     permissions:

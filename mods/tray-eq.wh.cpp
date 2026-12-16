@@ -12,7 +12,7 @@
 // @description:ja-JP システム全体のイコライザー。トレイアイコン、モニター補正ファイル、Windows 11 のアクリル風フライアウトに対応
 // @description:ko-KR 트레이 아이콘, 모니터 보정 파일, Windows 11 아크릴 플라이아웃을 갖춘 시스템 전체 이퀄라이저
 // @description:zh-CN 系统级均衡器，带托盘图标、显示器校正文件和 Windows 11 亚克力弹出窗口
-// @version         1.0.0
+// @version         1.1.0
 // @author          bacoinz
 // @github          https://github.com/bacoinz
 // @homepage        https://github.com/bacoinz/Windhawk-Tray-EQ
@@ -121,6 +121,31 @@ Limitations:
   $options:zh-CN:
   - acrylic: 亚克力
   - mica: Mica
+- language: auto
+  $name: Language
+  $name:pt-PT: Idioma
+  $name:pt-BR: Idioma
+  $name:es-ES: Idioma
+  $name:fr-FR: Langue
+  $name:de-DE: Sprache
+  $name:it-IT: Lingua
+  $name:ru-RU: Язык
+  $name:ja-JP: 言語
+  $name:ko-KR: 언어
+  $name:zh-CN: 语言
+  $options:
+  - auto: Auto (Windows)
+  - en: English
+  - pt-PT: Português (Portugal)
+  - pt-BR: Português (Brasil)
+  - es: Español
+  - fr: Français
+  - de: Deutsch
+  - it: Italiano
+  - ru: Русский
+  - ja: 日本語
+  - ko: 한국어
+  - zh: 中文（简体）
 */
 // ==/WindhawkModSettings==
 
@@ -684,7 +709,7 @@ static std::wstring g_curveName, g_curveMsg,
 static int g_backdrop;  // 0 acrylic, 1 mica
 
 // ---------------------------------------------------------------- localization
-// (follows the Windows UI language)
+// (follows the Windows UI language unless the "language" setting overrides it)
 enum {
     S_EQ,
     S_CURVE,
@@ -958,45 +983,46 @@ static const wchar_t* const kStr[L_COUNT][S_COUNT] = {
      L"删除预设",      L"预设 %d"},
 };
 
-static const wchar_t* T(int id) {
-    static int lang = -1;
-    if (lang < 0) {
-        LANGID li = GetUserDefaultUILanguage();
-        switch (PRIMARYLANGID(li)) {
-            case LANG_PORTUGUESE:
-                lang = SUBLANGID(li) == SUBLANG_PORTUGUESE_BRAZILIAN ? L_PTBR
-                                                                     : L_PT;
-                break;
-            case LANG_SPANISH:
-                lang = L_ES;
-                break;
-            case LANG_FRENCH:
-                lang = L_FR;
-                break;
-            case LANG_GERMAN:
-                lang = L_DE;
-                break;
-            case LANG_ITALIAN:
-                lang = L_IT;
-                break;
-            case LANG_RUSSIAN:
-                lang = L_RU;
-                break;
-            case LANG_JAPANESE:
-                lang = L_JA;
-                break;
-            case LANG_KOREAN:
-                lang = L_KO;
-                break;
-            case LANG_CHINESE:
-                lang = L_ZH;
-                break;  // shortcut: Traditional Chinese shows Simplified, add a
-                        // column if needed
-            default:
-                lang = L_EN;
-        }
+static int g_lang;  // L_*, set by LoadSettings
+
+static int PickLang(const wchar_t* setting) {
+    static const wchar_t* const codes[] = {L"en", L"pt-PT", L"pt-BR", L"es",
+                                           L"fr", L"de",    L"it",    L"ru",
+                                           L"ja", L"ko",    L"zh"};
+    static_assert(ARRAYSIZE(codes) == L_COUNT);
+    for (int i = 0; i < L_COUNT; i++)
+        if (!wcscmp(setting, codes[i]))
+            return i;
+    LANGID li = GetUserDefaultUILanguage();
+    switch (PRIMARYLANGID(li)) {
+        case LANG_PORTUGUESE:
+            return SUBLANGID(li) == SUBLANG_PORTUGUESE_BRAZILIAN ? L_PTBR
+                                                                 : L_PT;
+        case LANG_SPANISH:
+            return L_ES;
+        case LANG_FRENCH:
+            return L_FR;
+        case LANG_GERMAN:
+            return L_DE;
+        case LANG_ITALIAN:
+            return L_IT;
+        case LANG_RUSSIAN:
+            return L_RU;
+        case LANG_JAPANESE:
+            return L_JA;
+        case LANG_KOREAN:
+            return L_KO;
+        case LANG_CHINESE:
+            // shortcut: Traditional Chinese shows Simplified, add a column if
+            // needed
+            return L_ZH;
+        default:
+            return L_EN;
     }
-    return kStr[lang][id];
+}
+
+static const wchar_t* T(int id) {
+    return kStr[g_lang][id];
 }
 
 template <typename V>
@@ -2972,6 +2998,7 @@ static DWORD WINAPI TrayThread(LPVOID) {
 static void LoadSettings() {
     g_backdrop =
         !wcscmp(WindhawkUtils::StringSetting::make(L"backdrop").get(), L"mica");
+    g_lang = PickLang(WindhawkUtils::StringSetting::make(L"language").get());
 }
 
 static BOOL CALLBACK CloseThreadWnd(HWND h, LPARAM) {

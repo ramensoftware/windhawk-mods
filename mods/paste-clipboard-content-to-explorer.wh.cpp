@@ -2,7 +2,7 @@
 // @id              paste-clipboard-content-to-explorer
 // @name            Paste Clipboard Content to Explorer
 // @description     Paste text and images from clipboard as files in Explorer and in file dialogs
-// @version         2.0
+// @version         2.1
 // @author          Anixx
 // @github          https://github.com/Anixx
 // @include         *
@@ -15,6 +15,7 @@
 
 Allows pasting text and images from clipboard as files in Explorer,
 on the desktop and in open/save file dialogs. Version 2.0 adds features by user Aliipey.
+Version 2.1 adds features by user CTravkin (name templetes).
 
 ## Features
 - Paste text as a file (UTF-8, UTF-8 with BOM, or UTF-16 LE with BOM)
@@ -25,6 +26,9 @@ on the desktop and in open/save file dialogs. Version 2.0 adds features by user 
 - Paste images as .png
 - After pasting, the new file is selected and put into rename mode,
   like New → Text Document
+- Optional filename template with `{date}`, `{time}`, `{name}` (the default
+  localized name) and `{type}` (the detected type). For example, `{date}_{name}`
+  produces `2026-11-30_Clipboard.png`
 - Auto-naming with incrementing number on conflict
 - Works in Explorer folders, on the desktop, in file dialogs
 - Works with network folders (UNC paths)
@@ -82,6 +86,15 @@ Always review pasted text before running anything created by this mod.
     destructive commands (for example deleting all your files), and pasted
     code is never checked. Keep this disabled unless you always review what
     you paste. Works only when "Detect text type" is enabled.
+- filenameTemplate: ""
+  $name: Filename template
+  $description: >-
+    Use {date} (local date, YYYY-MM-DD), {time} (local time, HH-MM-SS),
+    {name} (default localized name), and {type} (detected type).
+    For example, {date}_{name} produces 2026-11-30_Clipboard.png.
+
+    The mod adds the extension and numbers duplicates. If the template is
+    empty or the resulting filename is invalid, the mod uses the default name.
 - renameAfterPaste: true
   $name: Select and rename the new file after pasting
   $description: Selects the newly created file and enters rename mode, like New → Text Document does.
@@ -94,6 +107,7 @@ Always review pasted text before running anything created by this mod.
 #include <shobjidl.h>
 #include <shlwapi.h>
 #include <gdiplus.h>
+#include <cwchar>
 #include <string>
 #include <windhawk_utils.h>
 #include <atomic>
@@ -203,10 +217,128 @@ static std::wstring GetDefaultBaseName()
 // ============================================================
 //  Unique file path
 // ============================================================
-static std::wstring GetUniquePath(const std::wstring& dir,
-                                  const std::wstring& baseName,
-                                  const std::wstring& ext)
+struct FileType {
+    const WCHAR* extension;
+    const WCHAR* name;
+};
+
+static constexpr FileType kTypePlainText{L".txt", L"Plain Text"};
+static constexpr FileType kTypePng{L".png", L"PNG Image"};
+static constexpr FileType kTypeHtml{L".html", L"HTML"};
+static constexpr FileType kTypeCss{L".css", L"CSS"};
+static constexpr FileType kTypeMarkdown{L".md", L"Markdown"};
+static constexpr FileType kTypeXml{L".xml", L"XML"};
+static constexpr FileType kTypeSvg{L".svg", L"SVG"};
+static constexpr FileType kTypeJson{L".json", L"JSON"};
+static constexpr FileType kTypeYaml{L".yaml", L"YAML"};
+static constexpr FileType kTypeToml{L".toml", L"TOML"};
+static constexpr FileType kTypeIni{L".ini", L"INI"};
+static constexpr FileType kTypeCsv{L".csv", L"CSV"};
+static constexpr FileType kTypeTsv{L".tsv", L"TSV"};
+static constexpr FileType kTypeSql{L".sql", L"SQL"};
+static constexpr FileType kTypeLog{L".log", L"Log"};
+static constexpr FileType kTypeC{L".c", L"C"};
+static constexpr FileType kTypeCpp{L".cpp", L"C++"};
+static constexpr FileType kTypeCs{L".cs", L"C#"};
+static constexpr FileType kTypeGo{L".go", L"Go"};
+static constexpr FileType kTypeJava{L".java", L"Java"};
+static constexpr FileType kTypeKotlin{L".kt", L"Kotlin"};
+static constexpr FileType kTypeRust{L".rs", L"Rust"};
+static constexpr FileType kTypeSwift{L".swift", L"Swift"};
+static constexpr FileType kTypeTypeScript{L".ts", L"TypeScript"};
+static constexpr FileType kTypeBatch{L".bat", L"Windows Batch"};
+static constexpr FileType kTypePowerShell{L".ps1", L"PowerShell"};
+static constexpr FileType kTypeJavaScript{L".js", L"JavaScript"};
+static constexpr FileType kTypePython{L".py", L"Python"};
+static constexpr FileType kTypeShell{L".sh", L"Shell Script"};
+static constexpr FileType kTypePerl{L".pl", L"Perl"};
+static constexpr FileType kTypeRuby{L".rb", L"Ruby"};
+static constexpr FileType kTypePhp{L".php", L"PHP"};
+static constexpr FileType kTypeLua{L".lua", L"Lua"};
+
+static bool IsValidFileBaseName(const std::wstring& name)
 {
+    if (name.empty() || name.back() == L' ' || name.back() == L'.')
+        return false;
+
+    for (WCHAR c : name)
+    {
+        if (c < L' ' || std::wcschr(L"<>:\"/\\|?*", c))
+            return false;
+    }
+
+    // A DOS device name remains reserved with an extension appended.
+    std::wstring deviceName = name.substr(0, name.find(L'.'));
+    while (!deviceName.empty() && deviceName.back() == L' ')
+        deviceName.pop_back();
+    auto isDevice = [&deviceName](const WCHAR* device) {
+        return CompareStringOrdinal(deviceName.c_str(), -1, device, -1, TRUE) ==
+               CSTR_EQUAL;
+    };
+
+    if (isDevice(L"CON") || isDevice(L"PRN") || isDevice(L"AUX") ||
+        isDevice(L"NUL") || isDevice(L"CONIN$") || isDevice(L"CONOUT$"))
+        return false;
+
+    if (deviceName.size() == 4 &&
+        std::wcschr(L"123456789\u00b9\u00b2\u00b3", deviceName.back()))
+    {
+        deviceName.pop_back();
+        return !isDevice(L"COM") && !isDevice(L"LPT");
+    }
+
+    return true;
+}
+
+static std::wstring GetTemplatedBaseName(const std::wstring& dir,
+                                        const std::wstring& ext,
+                                        const std::wstring& defaultBaseName,
+                                        const FileType& detectedType)
+{
+    auto setting = WindhawkUtils::StringSetting::make(L"filenameTemplate");
+    const WCHAR* pattern = setting.get();
+    if (!pattern || !*pattern) return {};
+
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    WCHAR date[11], time[9];
+    if (!GetDateFormatEx(LOCALE_NAME_INVARIANT, 0, &now, L"yyyy'-'MM'-'dd",
+                         date, ARRAYSIZE(date), nullptr) ||
+        !GetTimeFormatEx(LOCALE_NAME_INVARIANT, 0, &now, L"HH'-'mm'-'ss",
+                         time, ARRAYSIZE(time)))
+        return {};
+
+    std::wstring name = pattern;
+    auto replaceToken = [&name](const std::wstring& token, const std::wstring& value) {
+        size_t pos = 0;
+        while ((pos = name.find(token, pos)) != std::wstring::npos)
+        {
+            name.replace(pos, token.size(), value);
+            pos += value.size();
+        }
+    };
+    replaceToken(L"{date}", date);
+    replaceToken(L"{time}", time);
+    replaceToken(L"{type}", detectedType.name);
+    replaceToken(L"{name}", defaultBaseName);
+
+    // Reserve space for the longest duplicate suffix in GetUniquePath.
+    const size_t fileNameLength = name.size() + ext.size() + 8; // " (99999)"
+    if (fileNameLength > 255 || dir.size() + 1 + fileNameLength >= MAX_PATH ||
+        !IsValidFileBaseName(name))
+        return {};
+
+    return name;
+}
+
+static std::wstring GetUniquePath(const std::wstring& dir,
+                                  const std::wstring& defaultBaseName,
+                                  const std::wstring& ext,
+                                  const FileType& detectedType)
+{
+    const std::wstring templatedName =
+        GetTemplatedBaseName(dir, ext, defaultBaseName, detectedType);
+    const auto& baseName = templatedName.empty() ? defaultBaseName : templatedName;
     std::wstring p = dir + L'\\' + baseName + ext;
     if (!PathFileExistsW(p.c_str())) return p;
     for (int n = 1; n < 100000; ++n)
@@ -993,7 +1125,7 @@ static void ScheduleSelectAndRename(HWND hwnd, const std::wstring& path)
 //  Text type detection (heuristic, self-contained)
 // ============================================================
 struct Sig { const WCHAR* s; int w; };
-struct LangDef { const WCHAR* ext; const Sig* sigs; int count; bool ci; };
+struct LangDef { const FileType& type; const Sig* sigs; int count; bool ci; };
 #define SIGS(a) a, (int)(sizeof(a) / sizeof((a)[0]))
 
 static const int kDetectMaxChars = 4096;
@@ -1131,28 +1263,28 @@ static const Sig kSigPl[] = {
 
 // Order matters on ties (earlier wins).
 static const LangDef kLangs[] = {
-    { L".html",  SIGS(kSigHtml),  true  },
-    { L".css",   SIGS(kSigCss),   true  },
-    { L".sql",   SIGS(kSigSql),   true  },
-    { L".bat",   SIGS(kSigBat),   true  },
-    { L".ps1",   SIGS(kSigPs1),   true  },
-    { L".md",    SIGS(kSigMd),    false },
-    { L".ts",    SIGS(kSigTs),    false },
-    { L".js",    SIGS(kSigJs),    false },
-    { L".py",    SIGS(kSigPy),    false },
-    { L".cpp",   SIGS(kSigCpp),   false },
-    { L".c",     SIGS(kSigC),     false },
-    { L".cs",    SIGS(kSigCs),    false },
-    { L".java",  SIGS(kSigJava),  false },
-    { L".go",    SIGS(kSigGo),    false },
-    { L".rs",    SIGS(kSigRs),    false },
-    { L".php",   SIGS(kSigPhp),   false },
-    { L".rb",    SIGS(kSigRb),    false },
-    { L".sh",    SIGS(kSigSh),    false },
-    { L".lua",   SIGS(kSigLua),   false },
-    { L".kt",    SIGS(kSigKt),    false },
-    { L".swift", SIGS(kSigSwift), false },
-    { L".pl",    SIGS(kSigPl),    false },
+    { kTypeHtml,       SIGS(kSigHtml),  true  },
+    { kTypeCss,        SIGS(kSigCss),   true  },
+    { kTypeSql,        SIGS(kSigSql),   true  },
+    { kTypeBatch,      SIGS(kSigBat),   true  },
+    { kTypePowerShell, SIGS(kSigPs1),   true  },
+    { kTypeMarkdown,   SIGS(kSigMd),    false },
+    { kTypeTypeScript, SIGS(kSigTs),    false },
+    { kTypeJavaScript, SIGS(kSigJs),    false },
+    { kTypePython,     SIGS(kSigPy),    false },
+    { kTypeCpp,        SIGS(kSigCpp),   false },
+    { kTypeC,          SIGS(kSigC),     false },
+    { kTypeCs,         SIGS(kSigCs),    false },
+    { kTypeJava,       SIGS(kSigJava),  false },
+    { kTypeGo,         SIGS(kSigGo),    false },
+    { kTypeRust,       SIGS(kSigRs),    false },
+    { kTypePhp,        SIGS(kSigPhp),   false },
+    { kTypeRuby,       SIGS(kSigRb),    false },
+    { kTypeShell,      SIGS(kSigSh),    false },
+    { kTypeLua,        SIGS(kSigLua),   false },
+    { kTypeKotlin,     SIGS(kSigKt),    false },
+    { kTypeSwift,      SIGS(kSigSwift), false },
+    { kTypePerl,       SIGS(kSigPl),    false },
 };
 
 static inline bool IsSp(WCHAR c) { return c==L' '||c==L'\t'||c==L'\r'||c==L'\n'; }
@@ -1228,21 +1360,21 @@ static bool HasCodeStructure(const std::wstring& s)
     return false;
 }
 
-static const WCHAR* DetectShebang(const std::wstring& s)
+static const FileType& DetectShebang(const std::wstring& s)
 {
     size_t le = s.find(L'\n', 1);
     std::wstring line = s.substr(1, (le == std::wstring::npos ? s.size() : le) - 1);
     if (!line.empty()) CharLowerBuffW(&line[0], (DWORD)line.size());
-    if (line.find(L"python") != std::wstring::npos) return L".py";
+    if (line.find(L"python") != std::wstring::npos) return kTypePython;
     if (line.find(L"node")   != std::wstring::npos ||
         line.find(L"deno")   != std::wstring::npos ||
-        line.find(L" bun")   != std::wstring::npos) return L".js";
+        line.find(L" bun")   != std::wstring::npos) return kTypeJavaScript;
     if (line.find(L"pwsh")   != std::wstring::npos ||
-        line.find(L"powershell") != std::wstring::npos) return L".ps1";
-    if (line.find(L"perl")   != std::wstring::npos) return L".pl";
-    if (line.find(L"ruby")   != std::wstring::npos) return L".rb";
-    if (line.find(L"php")    != std::wstring::npos) return L".php";
-    return L".sh";
+        line.find(L"powershell") != std::wstring::npos) return kTypePowerShell;
+    if (line.find(L"perl")   != std::wstring::npos) return kTypePerl;
+    if (line.find(L"ruby")   != std::wstring::npos) return kTypeRuby;
+    if (line.find(L"php")    != std::wstring::npos) return kTypePhp;
+    return kTypeShell;
 }
 
 static bool LooksLikeJson(const std::wstring& s, WCHAR c0, WCHAR cN)
@@ -1274,7 +1406,7 @@ static bool LooksLikeJson(const std::wstring& s, WCHAR c0, WCHAR cN)
 }
 
 // log / ini / toml / yaml / tsv / csv by line structure. Returns nullptr if unknown.
-static const WCHAR* DetectDataFormat(const std::wstring& s)
+static const FileType* DetectDataFormat(const std::wstring& s)
 {
     int n = 0, yamlKeys = 0, yamlItems = 0, logLines = 0, sect = 0, kv = 0;
     int commaRef = -1, tabRef = -1;
@@ -1346,42 +1478,42 @@ static const WCHAR* DetectDataFormat(const std::wstring& s)
         if (yamlKeys >= 1 && yamlMarker &&
             (yamlKeys + yamlItems) >= 2 &&
             (yamlKeys + yamlItems) * 5 >= n * 4)
-            return L".yaml";
+            return &kTypeYaml;
 
-        if (tabOk && tabRef >= 1) return L".tsv";
+        if (tabOk && tabRef >= 1) return &kTypeTsv;
         if (commaOk && ((commaRef >= 2 && n >= 3) || (commaRef >= 1 && n >= 6)))
-            return L".csv";
+            return &kTypeCsv;
     }
 
     if (n < 2) return nullptr;
 
-    if (logLines >= 2 && logLines * 5 >= n * 3) return L".log";
+    if (logLines >= 2 && logLines * 5 >= n * 3) return &kTypeLog;
 
     if (sect >= 1 && kv >= 1 && (sect + kv) * 5 >= n * 4)
     {
         static const WCHAR* kToml[] = { L"\n[package]", L"\n[dependencies]", L"\n[tool.",
                                         L"\n[project]", L"\n[workspace]", L"\n[[" };
         for (const WCHAR* t : kToml)
-            if (s.find(t) != std::wstring::npos) return L".toml";
-        return L".ini";
+            if (s.find(t) != std::wstring::npos) return &kTypeToml;
+        return &kTypeIni;
     }
 
     if ((yamlKeys >= 2 || (yamlDoc && yamlKeys >= 1)) &&
         (yamlKeys + yamlItems) * 5 >= n * 4 && (n >= 3 || yamlDoc))
-        return L".yaml";
+        return &kTypeYaml;
 
-    if (tabOk && tabRef >= 1) return L".tsv";
-    if (commaOk && commaRef >= 1 && (n >= 3 || commaRef >= 2)) return L".csv";
+    if (tabOk && tabRef >= 1) return &kTypeTsv;
+    if (commaOk && commaRef >= 1 && (n >= 3 || commaRef >= 2)) return &kTypeCsv;
 
     return nullptr;
 }
 
-static const WCHAR* DetectTextExtension(const WCHAR* text, size_t len)
+static const FileType& DetectTextType(const WCHAR* text, size_t len)
 {
     size_t b = 0, e = len;
     while (b < len && IsSp(text[b])) ++b;
     while (e > b && IsSp(text[e - 1])) --e;
-    if (b >= e) return L".txt";
+    if (b >= e) return kTypePlainText;
     WCHAR c0 = text[b], cN = text[e - 1];
 
     // Normalized head: '\n' sentinel + first N chars without '\r'
@@ -1407,18 +1539,18 @@ static const WCHAR* DetectTextExtension(const WCHAR* text, size_t len)
     // 2) Strong markup signatures
     if (c0 == L'<')
     {
-        if (StartsAt1(low, L"<?php")) return L".php";
+        if (StartsAt1(low, L"<?php")) return kTypePhp;
         if (StartsAt1(low, L"<?xml"))
-            return low.find(L"<svg") != std::wstring::npos ? L".svg" : L".xml";
-        if (StartsAt1(low, L"<svg")) return L".svg";
-        if (StartsAt1(low, L"<!doctype html") || StartsAt1(low, L"<html")) return L".html";
+            return low.find(L"<svg") != std::wstring::npos ? kTypeSvg : kTypeXml;
+        if (StartsAt1(low, L"<svg")) return kTypeSvg;
+        if (StartsAt1(low, L"<!doctype html") || StartsAt1(low, L"<html")) return kTypeHtml;
     }
 
     // 3) JSON
-    if ((c0 == L'{' || c0 == L'[') && LooksLikeJson(s, c0, cN)) return L".json";
+    if ((c0 == L'{' || c0 == L'[') && LooksLikeJson(s, c0, cN)) return kTypeJson;
 
     // 4) Signature scoring
-    const WCHAR* bestExt = nullptr;
+    const FileType* bestType = nullptr;
     int bestScore = 0;
     bool structured = HasCodeStructure(s);
     for (const LangDef& L : kLangs)
@@ -1426,24 +1558,24 @@ static const WCHAR* DetectTextExtension(const WCHAR* text, size_t len)
         int maxW = 0;
         int sc = ScoreSigs(L.ci ? low : s, L.sigs, L.count, &maxW);
         if (!structured && maxW < kStrongWeight) continue;   // looks like plain prose
-        if (sc > bestScore) { bestScore = sc; bestExt = L.ext; }
+        if (sc > bestScore) { bestScore = sc; bestType = &L.type; }
     }
 
     // 5) Generic <tag>...</tag> that doesn't look like HTML -> XML
     if (c0 == L'<' && cN == L'>')
     {
-        if (bestExt && !wcscmp(bestExt, L".html") && bestScore >= kMinScore) return L".html";
+        if (bestType == &kTypeHtml && bestScore >= kMinScore) return kTypeHtml;
         if (s.find(L"</") != std::wstring::npos || s.find(L"/>") != std::wstring::npos)
-            return L".xml";
+            return kTypeXml;
     }
 
-    if (bestExt && bestScore >= kMinScore) return bestExt;
+    if (bestType && bestScore >= kMinScore) return *bestType;
 
     // 6) Data formats
-    const WCHAR* data = DetectDataFormat(s);
-    if (data) return data;
+    const FileType* data = DetectDataFormat(s);
+    if (data) return *data;
 
-    return L".txt";
+    return kTypePlainText;
 }
 
 static DWORD ReadClipboardText(std::wstring& out)
@@ -1517,8 +1649,10 @@ static bool ExtIn(const WCHAR* ext, std::initializer_list<const WCHAR*> list)
 // on double-click / Enter / "Run with ...".
 static bool IsExecutableScriptExt(const WCHAR* ext)
 {
-    return ExtIn(ext, { L".bat", L".cmd", L".ps1", L".js", L".vbs",
-                        L".py", L".sh", L".pl", L".rb", L".php", L".lua" });
+    return ExtIn(ext, { kTypeBatch.extension, L".cmd", kTypePowerShell.extension,
+                        kTypeJavaScript.extension, L".vbs", kTypePython.extension,
+                        kTypeShell.extension, kTypePerl.extension, kTypeRuby.extension,
+                        kTypePhp.extension, kTypeLua.extension });
 }
 
 // Executable types are used only if the user explicitly allowed them.
@@ -1530,7 +1664,7 @@ static const WCHAR* ApplyExtensionPolicy(const WCHAR* ext)
     if (!g_settings.allowScriptTypes && IsExecutableScriptExt(ext))
     {
         Wh_Log(L"Extension '%s' is executable and not allowed, using .txt", ext);
-        return L".txt";
+        return kTypePlainText.extension;
     }
     return ext;
 }
@@ -1544,22 +1678,26 @@ static bool IsAsciiOnly(const std::wstring& t)
 // Keeps the detected extension only if the configured encoding doesn't break it.
 static const WCHAR* ApplyEncodingRules(const WCHAR* ext, int enc, const std::wstring& text)
 {
-    if (!wcscmp(ext, L".txt")) return ext;
+    if (!wcscmp(ext, kTypePlainText.extension)) return ext;
     bool ok = true;
     switch (enc)
     {
     case kEncUtf16:   // only formats that read UTF-16 with a BOM
-        ok = ExtIn(ext, { L".ps1", L".html", L".tsv", L".log" });
+        ok = ExtIn(ext, { kTypePowerShell.extension, kTypeHtml.extension,
+                          kTypeTsv.extension, kTypeLog.extension });
         break;
     case kEncUtf8Bom: // a BOM breaks these
-        ok = !ExtIn(ext, { L".sh", L".py", L".pl", L".rb", L".php",
-                           L".json", L".java", L".bat", L".toml" });
+        ok = !ExtIn(ext, { kTypeShell.extension, kTypePython.extension,
+                           kTypePerl.extension, kTypeRuby.extension, kTypePhp.extension,
+                           kTypeJson.extension, kTypeJava.extension, kTypeBatch.extension,
+                           kTypeToml.extension });
         break;
     default:          // UTF-8 without BOM: ANSI/OEM readers break on non-ASCII
-        if (ExtIn(ext, { L".ps1", L".bat" })) ok = IsAsciiOnly(text);
+        if (ExtIn(ext, { kTypePowerShell.extension, kTypeBatch.extension }))
+            ok = IsAsciiOnly(text);
         break;
     }
-    return ok ? ext : L".txt";
+    return ok ? ext : kTypePlainText.extension;
 }
 
 // ============================================================
@@ -1583,7 +1721,7 @@ static bool PerformPaste(HWND sourceWindow)
                     IsClipboardFormatAvailable(CF_DIBV5));
     bool hasText  = g_settings.enableTextPaste && IsClipboardFormatAvailable(CF_UNICODETEXT);
     if (hasImage)
-        { filePath=GetUniquePath(targetPath,baseName,L".png");
+        { filePath=GetUniquePath(targetPath,baseName,kTypePng.extension,kTypePng);
           errCode=SaveImageFromClipboard(filePath,targetPath); }
     else if (hasText)
     {
@@ -1592,14 +1730,12 @@ static bool PerformPaste(HWND sourceWindow)
         if (errCode == 0)
         {
             int enc = g_settings.textEncoding;
-            const WCHAR* ext = L".txt";
-            if (g_settings.detectTextType)
-                ext = ApplyEncodingRules(
-                          ApplyExtensionPolicy(
-                              DetectTextExtension(text.c_str(), text.size())),
-                          enc, text);
+            const FileType& detectedType = g_settings.detectTextType
+                ? DetectTextType(text.c_str(), text.size()) : kTypePlainText;
+            const WCHAR* ext = ApplyEncodingRules(
+                ApplyExtensionPolicy(detectedType.extension), enc, text);
             Wh_Log(L"PerformPaste: text extension '%s'", ext);
-            filePath = GetUniquePath(targetPath, baseName, ext);
+            filePath = GetUniquePath(targetPath, baseName, ext, detectedType);
             errCode  = SaveTextToFile(filePath, text, enc);
         }
     }
