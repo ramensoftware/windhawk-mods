@@ -92,7 +92,7 @@ Supported image formats: **JPEG / JFIF, PNG, BMP and WebP**.
 1. Install and enable Simple Wallpaper Switcher through Windhawk.
 2. Right-click the wallpaper switcher icon in the notification area and choose **Settings**.
 3. Open **Sources** and add one or more wallpaper folders. Alternatively, set the initial folder in Windhawk.
-4. In **General**, choose your preferred picker view and layout, then select **Save** (or **Save locally** in portable Windhawk).
+4. In **General**, choose your preferred picker view and layout, then select **Save locally**.
 5. Press **Ctrl+Alt+W** or use the tray icon to open the picker.
 
 Browse with the mouse wheel or arrow keys. Click a wallpaper to apply it in the card-based views; Projection and Film Fan let you preview a selection before applying it. Press **Enter** or **Space** to apply the selection, or **Esc** to clear an active search or close the picker.
@@ -117,11 +117,11 @@ Customize shortcuts using the built-in recorder under **Settings → Hotkeys**. 
 
 ## Upgrading to 0.4.0
 
-Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. Installed Windhawk and the SWS Settings window edit the same configuration. Portable Windhawk uses local storage for saves from SWS.
+Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. SWS applies changes from its own Settings window locally.
 
 Existing settings are migrated where supported. If you see a migration notice on first launch, choose **Review settings** to check your preferences.
 
-- On installed Windhawk, the first successful save from SWS transfers your active local overrides to Windhawk settings.
+- **Settings → Advanced → Sync to Windhawk** publishes the saved configuration to Windhawk. Windows may ask for administrator approval.
 - **Settings → Advanced → Copy settings** exports your complete configuration as JSON for backup or import through Windhawk's advanced settings.
 - **Use Windhawk settings** clears any remaining local overrides.
 
@@ -1984,8 +1984,6 @@ static void Open(HWND host);
 static void Close();
 static void NotifyWindhawkSettingsChanged();
 static bool MigrateLegacySettings();
-static bool SaveSettingsOverrides(Overrides next, HWND owner, std::wstring& error);
-static bool UsesPortableSettingsStorage();
 static std::atomic<bool> migrationReviewPending{false};
 static bool ObserveWindhawkSettings();
 static void RefreshWindhawkSettingsIfChanged(HWND host);
@@ -18239,9 +18237,8 @@ void TerminalSourcesSave() {
         // Explicit empty source list must not revive the old scalar setting.
         next[key] = {std::move(base), std::move(value)};
     }
-    std::wstring error;
-    if (!native_settings::SaveSettingsOverrides(std::move(next), g_hostWindow, error)) {
-        st.status = std::move(error);
+    if (!native_settings::Store(std::move(next), g_hostWindow)) {
+        st.status = L"Could not save local settings.";
         return;
     }
     if (st.rows[0] != st.initial[0]) {
@@ -25806,7 +25803,9 @@ static bool CommitSettingsDraft(const SettingsDraft& initial, const SettingsDraf
             if (value == currentBase) next.erase(field.key);
             else next[field.key] = {currentBase, value};
         }
-    return SaveSettingsOverrides(std::move(next), owner, error);
+    if (Store(std::move(next), owner)) return true;
+    error = L"Could not save local settings.";
+    return false;
 }
 static bool SettingsFieldAvailable(const SettingsDraft& draft, std::wstring_view key) {
         if (key == L"Hotkeys.Category" || key == L"Hotkeys.CategoryPrevious") return draft.at(L"Hotkeys.LockPickerView") != L"1";
@@ -26054,10 +26053,6 @@ static WindhawkStorage LocateWindhawkStorage() {
     return probe(nullptr, 1);
 }
 
-static bool UsesPortableSettingsStorage() {
-    return LocateWindhawkStorage().portable;
-}
-
 struct WindhawkSettingValue {
     std::wstring name;
     std::wstring value;
@@ -26174,10 +26169,15 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
     }
     if (result == ERROR_SUCCESS) RegCloseKey(readKey);
 
-    HKEY settingsKey;
-    result = RegCreateKeyExW(HKEY_LOCAL_MACHINE, settingsPath.c_str(), 0, nullptr,
-                            REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | view,
-                            nullptr, &settingsKey, nullptr);
+    HKEY settingsKey = nullptr;
+    modKey = nullptr;
+    result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, storage.registryPath.c_str(),
+                           0, KEY_SET_VALUE | KEY_CREATE_SUB_KEY | view, &modKey);
+    if (result == ERROR_SUCCESS) {
+        result = RegCreateKeyExW(modKey, L"Settings", 0, nullptr,
+                                 REG_OPTION_NON_VOLATILE, KEY_SET_VALUE,
+                                 nullptr, &settingsKey, nullptr);
+    }
     if (result == ERROR_SUCCESS) {
         for (const auto& entry : values) {
             if (entry.type == 1 || entry.type == 2) {
@@ -26200,15 +26200,11 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
         }
         RegCloseKey(settingsKey);
         if (result == ERROR_SUCCESS) {
-            result = RegOpenKeyExW(HKEY_LOCAL_MACHINE, storage.registryPath.c_str(),
-                                   0, KEY_SET_VALUE | view, &modKey);
-            if (result == ERROR_SUCCESS) {
-                result = RegSetValueExW(modKey, L"SettingsChangeTime", 0, REG_DWORD,
-                    reinterpret_cast<const BYTE*>(&changed), sizeof(changed));
-                RegCloseKey(modKey);
-            }
+            result = RegSetValueExW(modKey, L"SettingsChangeTime", 0, REG_DWORD,
+                reinterpret_cast<const BYTE*>(&changed), sizeof(changed));
         }
     }
+    if (modKey) RegCloseKey(modKey);
     if (result != ERROR_ACCESS_DENIED) return result;
 
     std::wstring script = L"Windows Registry Editor Version 5.00\r\n\r\n";
@@ -26261,18 +26257,13 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
     return error != ERROR_SUCCESS ? error : exitCode == 0 ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
 }
 
-static bool SaveSettingsOverrides(Overrides next, HWND owner, std::wstring& error) {
+static bool SyncSavedSettingsToWindhawk(HWND owner, std::wstring& error) {
     const auto storage = LocateWindhawkStorage();
-    if (storage.portable) {
-        if (Store(std::move(next), owner)) return true;
-        error = L"Could not save local settings.";
-        return false;
-    }
     if (storage.root.empty()) {
         error = L"Could not locate Windhawk settings storage.";
         return false;
     }
-    const auto values = BuildWindhawkSettings(next);
+    const auto values = BuildWindhawkSettings(Snapshot());
     const auto cli = storage.root + L"\\windhawk-cli.exe";
     const auto attrs = GetFileAttributesW(cli.c_str());
     DWORD result;
@@ -26289,15 +26280,18 @@ static bool SaveSettingsOverrides(Overrides next, HWND owner, std::wstring& erro
             if (result == ERROR_SUCCESS && exitCode != 0)
                 result = ERROR_WRITE_FAULT;
         }
+    } else if (storage.portable) {
+        error = L"Sync needs windhawk-cli on portable installs. Use Copy settings to import manually.";
+        return false;
     } else {
         result = WriteWindhawkRegistry(storage, values, owner);
     }
     if (result != ERROR_SUCCESS) {
-        error = result == ERROR_CANCELLED ? L"Saving was canceled."
-            : L"Could not save Windhawk settings (error " + std::to_wstring(result) + L").";
+        error = result == ERROR_CANCELLED ? L"Sync canceled. Your settings are saved locally."
+            : L"Could not sync to Windhawk (error " + std::to_wstring(result) + L").";
         return false;
     }
-    // Read back the committed catalog before removing the old local overrides.
+    // Report success only when Windhawk can read the synced settings.
     for (const auto& entry : values) {
         if (entry.type == 1 || entry.type == 2) {
             if (Wh_GetIntSetting(entry.name.c_str()) == wcstol(entry.value.c_str(), nullptr, 10)) continue;
@@ -26307,11 +26301,14 @@ static bool SaveSettingsOverrides(Overrides next, HWND owner, std::wstring& erro
         error = L"Windhawk reported a save, but settings read-back did not match. Local overrides were kept.";
         return false;
     }
-    if (!Store({}, owner)) {
-        error = L"Saved in Windhawk, but could not clear old local overrides.";
-        return false;
-    }
     return true;
+}
+
+static std::wstring SyncSettingsStatus(HWND owner, bool hasUnsavedChanges) {
+    if (hasUnsavedChanges) return L"Save locally before syncing to Windhawk.";
+    std::wstring error;
+    if (!SyncSavedSettingsToWindhawk(owner, error)) return error;
+    return L"Settings synced to Windhawk.";
 }
 
 // Product adapter selects content and callbacks, not control appearance.
@@ -26510,7 +26507,7 @@ struct SettingsView {
         ReadDraft();
         ShowPage(selected);
         UpdateDraftActions();
-        status.Text(UsesPortableSettingsStorage() ? L"Saved locally." : L"Saved in Windhawk.");
+        status.Text(L"Saved locally.");
     }
 
     bool CopyDraft() { return CopySettingsDraft(draft); }
@@ -27825,10 +27822,10 @@ struct SettingsView {
         if (index == static_cast<int>(sections.size()) - 1) {
             auto rows=AddActionGroup(L"Local settings");
             auto precedence = Text(
-                L"Settings are managed here. Local values take precedence until you change the same setting in Windhawk. Copy settings exports the complete configuration for import through Windhawk Advanced.", 12);
+                L"Save locally applies changes in SWS. Sync to Windhawk publishes your saved configuration and may ask for administrator approval.", 12);
             precedence.Margin({0,6,0,8});
             rows.Children().Append(precedence);
-            wuxc::Button native, copy, reset;
+            wuxc::Button native, sync, copy, reset;
             native.Content(winrt::box_value(winrt::hstring{L"Open Windhawk settings"}));
             native.Click([](auto const&, auto const&) {
                 ShellExecuteW(nullptr, L"open", L"windhawk://home", nullptr, nullptr, SW_SHOWNORMAL);
@@ -27852,7 +27849,14 @@ struct SettingsView {
                 ShowPage(selected);
                 status.Text(L"Now using Windhawk settings.");
             });
+            sync.Content(winrt::box_value(winrt::hstring{L"Sync to Windhawk"}));
+            sync.Click([this](auto const&, auto const&) {
+                confirmReset = false;
+                status.Text(winrt::hstring{
+                    SyncSettingsStatus(owner, draft != initial || explicitPickerReapply)});
+            });
             AddActionRow(rows, L"Open the mod settings in Windhawk.", native);
+            AddActionRow(rows, L"Write your saved SWS configuration to Windhawk. This may ask for administrator approval.", sync);
             AddActionRow(rows, L"Copy all current settings as JSON for Windhawk Advanced (including hidden options and disabled shortcuts).", copy);
             AddActionRow(rows, L"Clear local overrides and return to Windhawk settings.", reset);
             auto helpRows=AddActionGroup(L"Help & diagnostics");
@@ -28045,7 +28049,7 @@ struct SettingsView {
             }
         });
         StyleSettingsFooterButton(saveButton,true);
-        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(UsesPortableSettingsStorage() ? L"Save locally" : L"Save")}));
+        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Save locally")}));
         saveButton.Click([this](auto const&,auto const&){
             SaveDraft();
         });
@@ -28974,6 +28978,12 @@ struct CompatibilitySettings {
             AddAction(card,L"Open the mod settings in Windhawk.",L"Open Windhawk",[]{
                 ShellExecuteW(nullptr,L"open",L"windhawk://home",nullptr,nullptr,SW_SHOWNORMAL);
             });
+            AddAction(card, L"Write your saved SWS configuration to Windhawk. This may ask for administrator approval.",
+                      L"Sync to Windhawk", [this] {
+                confirmReset = false;
+                const auto message = SyncSettingsStatus(owner, draft != initial || explicitReapply);
+                SetStatus(message.c_str());
+            });
             AddAction(card,L"Copy the complete configuration for Windhawk Advanced.",L"Copy settings",[this]{
                 SetStatus(CopySettingsDraft(draft)?L"Settings copied as JSON.":L"Could not copy settings.");
             });
@@ -29344,7 +29354,7 @@ struct CompatibilitySettings {
         if(!viewport||!nav)return false;
         SetWindowSubclass(viewport,ViewportProc,1,reinterpret_cast<DWORD_PTR>(this));
         status=Child(host,L"STATIC",L"No unsaved changes",WS_VISIBLE|SS_LEFT|SS_NOPREFIX);
-        save=Child(host,L"BUTTON",UsesPortableSettingsStorage() ? L"Save locally" : L"Save",WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,saveId);
+        save=Child(host,L"BUTTON",L"Save locally",WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,saveId);
         discard=Child(host,L"BUTTON",L"Discard changes",WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,discardId);
         for(const auto& sec:sections)SendMessageW(nav,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(sec.label));
         SendMessageW(nav,LB_SETCURSEL,0,0);
@@ -29368,7 +29378,7 @@ struct CompatibilitySettings {
                 draft = initial;
                 explicitReapply = false;
                 BuildPage(false);
-                SetStatus(UsesPortableSettingsStorage() ? L"Saved locally." : L"Saved in Windhawk.");
+                SetStatus(L"Saved locally.");
             } else
                 SetStatus(error.c_str());
         } else if (id == discardId && child == discard && n == BN_CLICKED) {
