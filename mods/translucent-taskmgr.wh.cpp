@@ -2997,7 +2997,8 @@ void CompositeText(ListSurface& s, const RECT& painted, TextOps& ops) {
         // Joined while the union stays mostly ink: rows of a list, not a sidebar and a far header.
         constexpr LONGLONG kSlack = 64 * 64;
         if (!IsRectEmpty(&batch) && Area(grown) > 2 * (inked + Area(ink)) + kSlack) {
-            if (!DrawTextBatch(s, batch, first, it)) break;
+            // A failed batch (target lost) does not stop the rest: TextTarget recreates the target.
+            DrawTextBatch(s, batch, first, it);
             first = it;
             grown = ink;
             inked = 0;
