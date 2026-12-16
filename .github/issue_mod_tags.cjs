@@ -150,7 +150,7 @@ const COMMANDS_TABLE =
 
 /**
  * Lowercases the text and reduces it to words separated by single spaces, with
- * version numbers dropped.
+ * "&" spelled out as "and" and version numbers dropped.
  *
  * @param {string} text
  * @returns {string}
@@ -158,6 +158,7 @@ const COMMANDS_TABLE =
 function normalize(text) {
   return text
     .toLowerCase()
+    .replace(/&/g, ' and ')
     .replace(/\bv?\d+(?:\.\d+)+\b/g, ' ')
     .replace(/[^a-z0-9+]+/g, ' ')
     .trim();
