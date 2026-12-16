@@ -391,10 +391,12 @@ std::atomic<bool> g_isPrimaryShellExplorer{false};
 std::atomic<bool> g_isSearchHostProcess{false};
 std::atomic<bool> g_isAppContainer{false};
 std::atomic<bool> g_selfAppPendingUnlock{false};
+std::atomic<bool> g_explorerDeferredReady{false};
+std::atomic<bool> g_applyHooksQueued{false};
+std::atomic<bool> g_needStartMenuBootstrap{false};
 std::atomic<HWND> g_msgHwnd{nullptr};
 std::atomic<DWORD> g_uiThreadId{0};
 HANDLE g_uiThread = nullptr;
-HANDLE g_uiReadyEvent = nullptr;
 HANDLE g_primaryShellMutex = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_comZeroEvent = nullptr;
@@ -1278,6 +1280,12 @@ static bool IsProtectedSystemHostExe(const std::wstring &exePathOrName) {
       L"backgroundTaskHost.exe",
       L"smartscreen.exe",
       L"SecurityHealthSystray.exe",
+      L"userinit.exe",
+      L"ShellHost.exe",
+      L"ApplicationFrameHost.exe",
+      L"RunOnce.exe",
+      L"AppHostRegistrationVerifier.exe",
+      L"upfc.exe",
       L"mshta.exe",
       L"wscript.exe",
       L"cscript.exe",
@@ -8668,6 +8676,11 @@ static bool ShouldAttachProcessName(const wchar_t *exePathOrName,
       L"TextInputHost.exe",    L"CredentialUIBroker.exe",
       L"msedgewebview2.exe",   L"backgroundTaskHost.exe",
       L"smartscreen.exe",      L"SecurityHealthSystray.exe",
+      L"userinit.exe",         L"ShellHost.exe",
+      L"ApplicationFrameHost.exe", L"RunOnce.exe",
+      L"rundll32.exe",         L"regsvr32.exe",
+      L"msiexec.exe",          L"AppHostRegistrationVerifier.exe",
+      L"upfc.exe",
       L"Widgets.exe",          L"WidgetService.exe",
       L"CompatTelRunner.exe",  L"UsoClient.exe",
       L"TiWorker.exe",         L"TrustedInstaller.exe",
@@ -13874,16 +13887,24 @@ static DWORD WINAPI StartMenuUdkBootstrapThreadProc(LPVOID /*param*/) {
   return 0;
 }
 
+static void EnsureStartMenuBootstrapThreadStarted() {
+  if (!g_startMenuBootThread && !g_unloading.load(std::memory_order_acquire)) {
+    g_startMenuBootThread = CreateThread(
+        nullptr, 0, StartMenuUdkBootstrapThreadProc, nullptr, 0, nullptr);
+  }
+}
+
 static void InitStartMenuAndSearchHooks(bool hookStartMenuDll,
-                                        bool applyHooks = true) {
+                                        bool applyHooks = true,
+                                        bool deferBootstrapThread = false) {
   if (hookStartMenuDll) {
     if (HMODULE hSm = GetModuleHandleW(L"StartMenu.dll")) {
       TryHookStartMenuModule(hSm, applyHooks);
     }
   }
-  if (!g_startMenuBootThread) {
-    g_startMenuBootThread = CreateThread(
-        nullptr, 0, StartMenuUdkBootstrapThreadProc, nullptr, 0, nullptr);
+  g_needStartMenuBootstrap.store(true, std::memory_order_release);
+  if (!deferBootstrapThread) {
+    EnsureStartMenuBootstrapThreadStarted();
   }
 }
 
@@ -16082,15 +16103,30 @@ static bool InitExplorerTaskbarHooks() {
   return ok;
 }
 
-// Late-loading module watcher (handles StartMenu.dll / JumpViewUI.dll / taskbar.dll / WebView2).
+// Late-loading module watcher (handles StartMenu.dll / JumpViewUI.dll / WebView2).
 using FnLoadLibraryExW = HMODULE(WINAPI *)(LPCWSTR, HANDLE, DWORD);
 static FnLoadLibraryExW OrigLoadLibraryExW = nullptr;
 static std::atomic<bool> g_loadLibHookInstalled{false};
 static thread_local bool t_inLoadLibHook = false;
 static std::atomic<bool> g_watchStartMenuDll{false};
 static std::atomic<bool> g_watchJumpViewUiDll{false};
-static std::atomic<bool> g_watchTaskbarDll{false};
 static std::atomic<bool> g_watchWebView2CoreDll{false};
+
+static DWORD WINAPI AsyncHookStartMenuThreadProc(LPVOID /*param*/) {
+  if (g_unloading.load(std::memory_order_acquire)) return 0;
+  if (HMODULE hSm = GetModuleHandleW(L"StartMenu.dll")) {
+    TryHookStartMenuModule(hSm, true);
+  }
+  return 0;
+}
+
+static DWORD WINAPI AsyncHookJumpViewUiThreadProc(LPVOID /*param*/) {
+  if (g_unloading.load(std::memory_order_acquire)) return 0;
+  if (HMODULE hJui = GetModuleHandleW(L"JumpViewUI.dll")) {
+    TryHookJumpViewUiModule(hJui, true);
+  }
+  return 0;
+}
 
 static HMODULE WINAPI Hook_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile,
                                          DWORD dwFlags) {
@@ -16110,13 +16146,10 @@ static HMODULE WINAPI Hook_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile,
   const bool needJumpView =
       g_watchJumpViewUiDll.load(std::memory_order_relaxed) &&
       !g_jumpViewUiHooked.load(std::memory_order_relaxed);
-  const bool needTaskbar =
-      g_watchTaskbarDll.load(std::memory_order_relaxed) &&
-      !g_taskbarDllHooked.load(std::memory_order_relaxed);
   const bool needWv2 =
       g_watchWebView2CoreDll.load(std::memory_order_relaxed) &&
       !g_wv2StaticsHooked.load(std::memory_order_relaxed);
-  if (!needStartMenu && !needJumpView && !needTaskbar && !needWv2) {
+  if (!needStartMenu && !needJumpView && !needWv2) {
     return hMod;
   }
   const wchar_t *s1 = wcsrchr(lpLibFileName, L'\\');
@@ -16126,13 +16159,9 @@ static HMODULE WINAPI Hook_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE hFile,
   if (s2 && s2 >= leaf && s2[1] != L'\0') leaf = s2 + 1;
   t_inLoadLibHook = true;
   if (needStartMenu && _wcsicmp(leaf, L"StartMenu.dll") == 0) {
-    TryHookStartMenuModule(hMod);
+    g_workers.Spawn(AsyncHookStartMenuThreadProc, nullptr);
   } else if (needJumpView && _wcsicmp(leaf, L"JumpViewUI.dll") == 0) {
-    TryHookJumpViewUiModule(hMod);
-  } else if (needTaskbar && _wcsicmp(leaf, L"taskbar.dll") == 0) {
-    if (InitExplorerTaskbarHooks()) {
-      Wh_ApplyHookOperations();
-    }
+    g_workers.Spawn(AsyncHookJumpViewUiThreadProc, nullptr);
   } else if (needWv2 &&
              _wcsicmp(leaf, L"Microsoft.Web.WebView2.Core.dll") == 0) {
     TryHookWebView2CoreModule(hMod);
@@ -16527,6 +16556,18 @@ static void *GetDefFolderMenuInvokeCommandAddr() {
 }
 
 static DWORD WINAPI LockerUiThreadProc(LPVOID) {
+  // On cold boot, wait until the shell taskbar window exists so we do not
+  // register hotkeys, WTS notifications, or UI classes ahead of desktop init.
+  for (int i = 0; i < 60 && !g_unloading.load(std::memory_order_acquire); ++i) {
+    if (FindWindowW(L"Shell_TrayWnd", nullptr) != nullptr) break;
+    if (g_stopEvent) {
+      if (WaitForSingleObject(g_stopEvent, 250) != WAIT_TIMEOUT) break;
+    } else {
+      Sleep(250);
+    }
+  }
+  if (g_unloading.load(std::memory_order_acquire)) return 0;
+
   SetThreadDpiPerMonitorV2Safe();
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES};
@@ -16571,7 +16612,6 @@ static DWORD WINAPI LockerUiThreadProc(LPVOID) {
     if (pReg) wtsReg = pReg(hwnd, NOTIFY_FOR_THIS_SESSION) != FALSE;
   }
   if (hwnd) RefreshUiHotkeyAndTimer(hwnd);
-  if (g_uiReadyEvent) SetEvent(g_uiReadyEvent);
 
   MSG msg;
   while (!g_unloading.load() && GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -16927,6 +16967,23 @@ using FnCoCreateInstance = HRESULT(WINAPI *)(REFCLSID rclsid,
 static FnCoCreateInstance OrigCombaseCoCreateInstance = nullptr;
 static FnCoCreateInstance OrigOleCoCreateInstance = nullptr;
 
+static DWORD WINAPI AsyncApplyHookOperationsThreadProc(LPVOID /*param*/) {
+  g_applyHooksQueued.store(false, std::memory_order_release);
+  if (!g_unloading.load(std::memory_order_acquire)) {
+    Wh_ApplyHookOperations();
+  }
+  return 0;
+}
+
+static void ScheduleApplyHookOperations() {
+  if (g_unloading.load(std::memory_order_acquire)) return;
+  if (!g_applyHooksQueued.exchange(true, std::memory_order_acq_rel)) {
+    if (!g_workers.Spawn(AsyncApplyHookOperationsThreadProc, nullptr)) {
+      g_applyHooksQueued.store(false, std::memory_order_release);
+    }
+  }
+}
+
 static HRESULT InvokeCoCreateInstanceHooked(FnCoCreateInstance origFn,
                                             REFCLSID rclsid, LPUNKNOWN pUnkOuter,
                                             DWORD dwClsContext, REFIID riid,
@@ -16934,7 +16991,10 @@ static HRESULT InvokeCoCreateInstanceHooked(FnCoCreateInstance origFn,
   const HRESULT hr =
       origFn ? origFn(rclsid, pUnkOuter, dwClsContext, riid, ppv) : E_FAIL;
   if (SUCCEEDED(hr) && ppv && *ppv &&
-      !g_unloading.load(std::memory_order_relaxed)) {
+      !g_unloading.load(std::memory_order_relaxed) &&
+      g_modInitCompleted.load(std::memory_order_acquire) &&
+      (!g_isExplorerProcess.load(std::memory_order_relaxed) ||
+       g_explorerDeferredReady.load(std::memory_order_acquire))) {
     if (!g_fileOpenShowHooked.load(std::memory_order_relaxed) &&
         IsEqualCLSID(rclsid, CLSID_FileOpenDialog)) {
       TryHookFileOpenDialogFromUnknown(reinterpret_cast<IUnknown *>(*ppv));
@@ -17048,7 +17108,10 @@ static FnRegisterDragDrop OrigRegisterDragDrop = nullptr;
 static HRESULT WINAPI Hook_RegisterDragDrop(HWND hwnd,
                                             LPDROPTARGET pDropTarget) {
   if (!OrigRegisterDragDrop) return E_FAIL;
-  if (pDropTarget && !g_unloading.load()) {
+  if (pDropTarget && !g_unloading.load(std::memory_order_relaxed) &&
+      g_modInitCompleted.load(std::memory_order_acquire) &&
+      (!g_isExplorerProcess.load(std::memory_order_relaxed) ||
+       g_explorerDeferredReady.load(std::memory_order_acquire))) {
     void **vtbl = *reinterpret_cast<void ***>(pDropTarget);
     void *pDrop = vtbl ? vtbl[6] : nullptr;
     if (pDrop && !IsProxyStubCodeAddress(pDrop)) {
@@ -17072,7 +17135,7 @@ static HRESULT WINAPI Hook_RegisterDragDrop(HWND hwnd,
             assignSlot, std::make_index_sequence<kMaxDropHookSlots>{});
         if (tramp && Wh_SetFunctionHook(pDrop, (void *)tramp,
                                         (void **)&g_dropOrigRaw[assignSlot])) {
-          Wh_ApplyHookOperations();
+          ScheduleApplyHookOperations();
         }
       }
     }
@@ -17080,19 +17143,21 @@ static HRESULT WINAPI Hook_RegisterDragDrop(HWND hwnd,
   return OrigRegisterDragDrop(hwnd, pDropTarget);
 }
 
-static void InitGlobalTransferHooks() {
-  const bool canLoadShellDlls = g_isExplorerProcess.load();
+static void InitGlobalTransferHooks(bool allowLoadShellDlls = true) {
+  const bool canLoadShellDlls = allowLoadShellDlls && g_isExplorerProcess.load();
   HMODULE hComdlg = GetModuleHandleW(L"comdlg32.dll");
   if (!hComdlg && canLoadShellDlls) {
     hComdlg = LoadLibraryExW(L"comdlg32.dll", nullptr,
                              LOAD_LIBRARY_SEARCH_SYSTEM32);
   }
   if (hComdlg) {
-    if (void *pW = (void *)GetProcAddress(hComdlg, "GetOpenFileNameW")) {
+    if (void *pW = (void *)GetProcAddress(hComdlg, "GetOpenFileNameW");
+        pW && !OrigGetOpenFileNameW) {
       Wh_SetFunctionHook(pW, (void *)Hook_GetOpenFileNameW,
                          (void **)&OrigGetOpenFileNameW);
     }
-    if (void *pA = (void *)GetProcAddress(hComdlg, "GetOpenFileNameA")) {
+    if (void *pA = (void *)GetProcAddress(hComdlg, "GetOpenFileNameA");
+        pA && !OrigGetOpenFileNameA) {
       Wh_SetFunctionHook(pA, (void *)Hook_GetOpenFileNameA,
                          (void **)&OrigGetOpenFileNameA);
     }
@@ -17104,7 +17169,8 @@ static void InitGlobalTransferHooks() {
         LoadLibraryExW(L"ole32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
   }
   if (hOle32) {
-    if (void *pRegDrop = (void *)GetProcAddress(hOle32, "RegisterDragDrop")) {
+    if (void *pRegDrop = (void *)GetProcAddress(hOle32, "RegisterDragDrop");
+        pRegDrop && !OrigRegisterDragDrop) {
       Wh_SetFunctionHook(pRegDrop, (void *)Hook_RegisterDragDrop,
                          (void **)&OrigRegisterDragDrop);
     }
@@ -17116,13 +17182,13 @@ static void InitGlobalTransferHooks() {
   }
   void *pCo1 =
       hCombase ? (void *)GetProcAddress(hCombase, "CoCreateInstance") : nullptr;
-  if (pCo1) {
+  if (pCo1 && !OrigCombaseCoCreateInstance) {
     Wh_SetFunctionHook(pCo1, (void *)Hook_CombaseCoCreateInstance,
                        (void **)&OrigCombaseCoCreateInstance);
   }
   void *pCo2 =
       hOle32 ? (void *)GetProcAddress(hOle32, "CoCreateInstance") : nullptr;
-  if (pCo2 && pCo2 != pCo1) {
+  if (pCo2 && pCo2 != pCo1 && !OrigOleCoCreateInstance) {
     Wh_SetFunctionHook(pCo2, (void *)Hook_OleCoCreateInstance,
                        (void **)&OrigOleCoCreateInstance);
   }
@@ -17252,13 +17318,15 @@ static HRESULT WINAPI Hook_SHDoDragDrop(HWND hwnd, IDataObject *pdtobj,
 
 static void InitExplorerDragDropHooks() {
   if (HMODULE hOle32 = GetModuleHandleW(L"ole32.dll")) {
-    if (void *pDoDrag = (void *)GetProcAddress(hOle32, "DoDragDrop")) {
+    if (void *pDoDrag = (void *)GetProcAddress(hOle32, "DoDragDrop");
+        pDoDrag && !OrigDoDragDrop) {
       Wh_SetFunctionHook(pDoDrag, (void *)Hook_DoDragDrop,
                          (void **)&OrigDoDragDrop);
     }
   }
   if (HMODULE hShell32 = GetModuleHandleW(L"shell32.dll")) {
-    if (void *pShDrag = (void *)GetProcAddress(hShell32, "SHDoDragDrop")) {
+    if (void *pShDrag = (void *)GetProcAddress(hShell32, "SHDoDragDrop");
+        pShDrag && !OrigSHDoDragDrop) {
       Wh_SetFunctionHook(pShDrag, (void *)Hook_SHDoDragDrop,
                          (void **)&OrigSHDoDragDrop);
     }
@@ -17853,8 +17921,9 @@ static BOOL WINAPI Hook_Kernel32CreateProcessA(LPCSTR a, LPSTR c,
                                     inh, fl, env, dir, si, pi);
 }
 
-static void InitShellExecuteHooksOnly() {
-  const bool canLoadShellDlls = g_isExplorerProcess.load();
+static void InitShellExecuteHooksOnly(bool allowLoadShellDlls = true) {
+  const bool canLoadShellDlls =
+      allowLoadShellDlls && g_isExplorerProcess.load();
   HMODULE hShell32 = GetModuleHandleW(L"shell32.dll");
   if (!hShell32 && canLoadShellDlls) {
     hShell32 = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -17884,8 +17953,8 @@ static void InitShellExecuteHooksOnly() {
   }
 }
 
-static void InitGlobalAppLaunchHooks() {
-  InitShellExecuteHooksOnly();
+static void InitGlobalAppLaunchHooks(bool allowLoadShellDlls = true) {
+  InitShellExecuteHooksOnly(allowLoadShellDlls);
   HMODULE hBase = GetModuleHandleW(L"kernelbase.dll");
   HMODULE hK32 = GetModuleHandleW(L"kernel32.dll");
   HookDualKernelExport(hBase, hK32, "CreateProcessW",
@@ -18069,12 +18138,71 @@ static void CleanupSelfAppStartupGate() {
   }
 }
 
+static DWORD WINAPI DeferredExplorerHookInitThreadProc(LPVOID /*param*/) {
+  if (g_isPrimaryShellExplorer.load(std::memory_order_acquire)) {
+    // Wait until Explorer has finished creating the desktop taskbar before
+    // loading shell COM/WinRT modules or applying symbol hooks.
+    for (int i = 0;
+         i < 80 && !g_unloading.load(std::memory_order_acquire); ++i) {
+      if (FindWindowW(L"Shell_TrayWnd", nullptr) != nullptr &&
+          GetModuleHandleW(L"taskbar.dll") != nullptr) {
+        break;
+      }
+      if (g_stopEvent) {
+        if (WaitForSingleObject(g_stopEvent, 250) != WAIT_TIMEOUT) break;
+      } else {
+        Sleep(250);
+      }
+    }
+    if (!g_unloading.load(std::memory_order_acquire)) {
+      if (g_stopEvent) {
+        WaitForSingleObject(g_stopEvent, 300);
+      } else {
+        Sleep(300);
+      }
+    }
+  }
+  if (g_unloading.load(std::memory_order_acquire)) return 0;
+
+  InitShellExecuteHooksOnly(/*allowLoadShellDlls=*/true);
+  InitGlobalTransferHooks(/*allowLoadShellDlls=*/true);
+  InitExplorerDragDropHooks();
+
+  const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  InitFileOperationHooks();
+  if (!OrigDefFolderMenuInvokeCommand) {
+    if (void *pInvokeCmd = GetDefFolderMenuInvokeCommandAddr()) {
+      Wh_SetFunctionHook(pInvokeCmd, (void *)Hook_DefFolderMenu_InvokeCommand,
+                         (void **)&OrigDefFolderMenuInvokeCommand);
+      Wh_Log(L"Hooked CDefFolderMenu::InvokeCommand at %p", pInvokeCmd);
+    }
+  }
+  if (SUCCEEDED(hrCo)) CoUninitialize();
+
+#ifdef _WIN64
+  InitModernContextMenuHooks();
+  if (g_isPrimaryShellExplorer.load(std::memory_order_acquire)) {
+    InitExplorerTaskbarHooks();
+  }
+#endif
+
+  if (!g_unloading.load(std::memory_order_acquire)) {
+    Wh_ApplyHookOperations();
+    g_explorerDeferredReady.store(true, std::memory_order_release);
+    Wh_Log(L"Deferred Explorer shell hooks ready");
+  }
+  return 0;
+}
+
 BOOL Wh_ModInit() {
   bool isExplorer = false;
   if (!ShouldAttachCurrentProcess(isExplorer)) return FALSE;
   g_isExplorerProcess = isExplorer;
   g_isAppContainer = IsCurrentProcessAppContainerToken();
   g_selfAppPendingUnlock = false;
+  g_explorerDeferredReady.store(false, std::memory_order_release);
+  g_applyHooksQueued.store(false, std::memory_order_release);
+  g_needStartMenuBootstrap.store(false, std::memory_order_release);
   g_unloading = false;
   g_modInitCompleted.store(false, std::memory_order_release);
   g_beforeUninitDone.store(false, std::memory_order_release);
@@ -18114,7 +18242,6 @@ BOOL Wh_ModInit() {
   if (isPrimaryShell) {
     ReconcileLockedPathIndexOnStartup();
     ReconcileLockedAppsOnStartup();
-    StartPipeIpcServer();
   } else {
     RefreshProcLockedCacheIfNeeded(true);
   }
@@ -18133,13 +18260,13 @@ BOOL Wh_ModInit() {
       (isExplorer || isStartMenuHost || isSearchHost || isShellExpHost);
 
   if (!isShellExpHost) {
-    InitGlobalTransferHooks();
+    InitGlobalTransferHooks(/*allowLoadShellDlls=*/false);
   }
   if (!isAnyShellUiHost) {
     InitGlobalFileAccessHooks();
   }
   if (!isShellExpHost) {
-    InitGlobalAppLaunchHooks();
+    InitGlobalAppLaunchHooks(/*allowLoadShellDlls=*/false);
   }
   const Config initCfg = GetConfigCopy();
 #ifdef _WIN64
@@ -18159,7 +18286,8 @@ BOOL Wh_ModInit() {
       }
     }
     InitStartMenuAndSearchHooks(/*hookStartMenuDll=*/isStartMenuHost,
-                                /*applyHooks=*/false);
+                                /*applyHooks=*/false,
+                                /*deferBootstrapThread=*/true);
   } else if (isShellExpHost) {
     g_watchJumpViewUiDll.store(true, std::memory_order_release);
     InstallLateDllLoadHook();
@@ -18184,42 +18312,26 @@ BOOL Wh_ModInit() {
   Wh_SetFunctionHook((void *)TranslateMessage,
                      (void *)Hook_Explorer_TranslateMessage,
                      (void **)&OrigTranslateMessage);
-  const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  InitFileOperationHooks();
-  InitExplorerDragDropHooks();
-  if (void *pInvokeCmd = GetDefFolderMenuInvokeCommandAddr()) {
-    Wh_SetFunctionHook(pInvokeCmd, (void *)Hook_DefFolderMenu_InvokeCommand,
-                       (void **)&OrigDefFolderMenuInvokeCommand);
-    Wh_Log(L"Hooked CDefFolderMenu::InvokeCommand at %p", pInvokeCmd);
-  }
-  if (SUCCEEDED(hrCo)) CoUninitialize();
-#ifdef _WIN64
-  InitModernContextMenuHooks();
-  if (isPrimaryShell) {
-    g_watchTaskbarDll.store(true, std::memory_order_release);
-    InstallLateDllLoadHook();
-    InitExplorerTaskbarHooks();
-  }
-#endif
-
-  if (!isPrimaryShell) {
-    return TRUE;
-  }
-
-  g_uiReadyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-  g_uiThread = CreateThread(nullptr, 0, LockerUiThreadProc, nullptr, 0, nullptr);
-  if (g_uiThread && g_uiReadyEvent) {
-    WaitForSingleObject(g_uiReadyEvent, 5000);
-  }
-  if (g_uiReadyEvent) {
-    CloseHandle(g_uiReadyEvent);
-    g_uiReadyEvent = nullptr;
-  }
-  return g_uiThread != nullptr;
+  return TRUE;
 }
 
 void Wh_ModAfterInit() {
   g_modInitCompleted.store(true, std::memory_order_release);
+#ifdef _WIN64
+  if (g_needStartMenuBootstrap.load(std::memory_order_acquire)) {
+    EnsureStartMenuBootstrapThreadStarted();
+  }
+#endif
+  if (g_isExplorerProcess.load(std::memory_order_acquire)) {
+    if (g_isPrimaryShellExplorer.load(std::memory_order_acquire)) {
+      StartPipeIpcServer();
+      if (!g_uiThread) {
+        g_uiThread =
+            CreateThread(nullptr, 0, LockerUiThreadProc, nullptr, 0, nullptr);
+      }
+    }
+    g_workers.Spawn(DeferredExplorerHookInitThreadProc, nullptr);
+  }
 }
 
 void Wh_ModSettingsChanged() {
