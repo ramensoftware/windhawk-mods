@@ -2,11 +2,11 @@
 // @id              glass-widget-bar
 // @name            Glass Widget Bar
 // @name:tr-TR      Cam Widget Barı
-// @description     A frosted-glass desktop bar with an analog clock, a calendar and music controls, with optional weather
-// @description:tr-TR Buzlu cam görünümlü masaüstü barı: analog saat, takvim ve müzik denetimi, isteğe bağlı hava durumu
-// @version         0.6.1
+// @description     A movable glass bar for your desktop with a clock, calendar, music, notes and optional weather
+// @description:tr-TR Saat, takvim, müzik, notlar ve isteğe bağlı hava durumunu gösteren taşınabilir masaüstü çubuğu
+// @version         0.7.0
 // @author          TheRealAlperN
-// @github          https://github.com/TheRealAlperN
+// @github          https://github.com/Thevzai
 // @license         GPL-3.0
 // @include         windhawk.exe
 // @compilerOptions -lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -ladvapi32 -lruntimeobject -lshcore -lwinhttp -ldwmapi -lwinmm -luxtheme -lcomctl32
@@ -16,12 +16,17 @@
 /*
 # Glass Widget Bar
 
-A desktop widget bar that sits in a frosted-glass frame: the blurred wallpaper
-shows through a soft, dark-tinted rounded panel with thin light edges. The
-widgets have no glass of their own; they are drawn straight onto the frame and
-separated by page dots (or thin dividers when locked).
+Choose three widgets for your desktop. Scroll over a widget to change it.
+Right-click the bar to choose a display or turn on **Free positioning**.
+Drag the clock or a gap between widgets. The glass previews the wallpaper as you move.
+Release to save the position and refresh the full-resolution blur.
+Right-click and check **Lock position** to keep the bar there. Uncheck it to drag again.
+Turn **Free positioning** off to return to the top or bottom center of the selected display.
 
-![Glass Widget Bar in English, Turkish, German and Japanese, with the optional weather widget](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/glass-widget-bar-weather.gif)
+Right-click and toggle **Vertical mode** to stack the widgets or return to a row.
+**Orientation** in settings sets the default. **Theme** switches between dark and light glass.
+
+![Glass Widget Bar in all 28 supported languages](https://raw.githubusercontent.com/Thevzai/glass-widget-bar/main/screenshots/glass-widget-bar-languages.gif)
 
 | Widget | What it does |
 | --- | --- |
@@ -35,12 +40,12 @@ Scroll the mouse wheel over any of the three cells to switch its widget page
 (Clock, Calendar, Music, optional Weather, and Notes) with a card-stack
 animation. Each cell remembers its page across restarts.
 
-![Scrolling over a cell switches its widget with a card-stack animation](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-stacks.gif)
+![Scrolling over a cell switches its widget with a card-stack animation](https://raw.githubusercontent.com/Thevzai/glass-widget-bar/main/screenshots/v061-stacks.gif)
 
-Right-click anywhere on the bar for a dark context menu:
+Right-click anywhere on the bar for these controls:
 - **Edit widgets**: highlights all three cells, shows each widget's name, makes
   the page dots larger and clickable, and lets you scroll every cell even when
-  locked. Click **Done** at the bottom edge of the bar to leave edit mode and
+  locked. Click **Done** in the floating controls outside the bar to leave edit mode and
   lock the pages (or toggle the lock icon next to it). Edit mode also exits
   automatically after 60 seconds without interaction.
 - **Lock pages**: disables wheel page switching and hides the page dots (the
@@ -48,7 +53,7 @@ Right-click anywhere on the bar for a dark context menu:
 - Over the **Notes** widget, the menu also offers **New note** and **Open notes
   file**.
 
-![Edit mode: pick each cell's widget with the page dots, then Done locks the pages](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-edit-mode.gif)
+![Edit mode: pick each cell's widget with the page dots, then Done locks the pages](https://raw.githubusercontent.com/Thevzai/glass-widget-bar/main/screenshots/v061-edit-mode.gif)
 
 ## Notes and the notes file
 Click a note in the bar to open the frosted-glass island editor directly on
@@ -60,9 +65,9 @@ edit in place, or right-click a row to **Edit**, **Copy**, **Pin to top**, or
 header to open the notes file in your default editor or show it in Explorer. The
 stacks, menus and notes UI are translated into all 28 languages.
 
-![Writing notes in the island editor with the send button](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-notes.gif)
+![Writing notes in the island editor with the send button](https://raw.githubusercontent.com/Thevzai/glass-widget-bar/main/screenshots/v061-notes.gif)
 
-![Expanding, editing, pinning, deleting and undoing notes](https://raw.githubusercontent.com/TheRealAlperN/glass-widget-bar/main/screenshots/v061-notes-manage.gif)
+![Expanding, editing, pinning, deleting and undoing notes](https://raw.githubusercontent.com/Thevzai/glass-widget-bar/main/screenshots/v061-notes-manage.gif)
 
 Notes are stored only locally in the mod's storage folder, one file per
 Windows account (`notes-<your account SID>.txt`, readable only by that account;
@@ -119,7 +124,7 @@ machine-assisted, corrections are welcome.
   types characters with AltGr, pick a combination without Alt. If another app
   already owns the combination it cannot be registered; the Windhawk log then
   says so.
-- Works on the primary monitor only. A picture wallpaper is expected.
+- A picture wallpaper is expected. Different wallpapers on each display may not match the glass.
 - The defaults of the frame (opacity 15, blur 10) match the dock mod this
   frame comes from. If your wallpaper is very bright, raise the opacity.
 - The music widget reads the Windows media session, so every app that
@@ -225,7 +230,20 @@ released under **GPL-3.0** as well.
   - th: ไทย
   - hi: हिन्दी
   - bg: Български
+- orientation: horizontal
+  $name: Orientation
+  $name:tr-TR: Dizilim
+  $description: Default layout. Right-click the bar to toggle Vertical mode for this account.
+  $description:tr-TR: Varsayılan dizilim. Bu hesap için çubuğa sağ tıklayıp Dikey mod seçeneğini açıp kapatabilirsiniz.
+  $options:
+  - horizontal: Horizontal
+  - vertical: Vertical
+  $options:tr-TR:
+  - horizontal: Yatay
+  - vertical: Dikey
 - position: top
+  $description: Turn off Free positioning in the right-click menu to use this position and edge distance.
+  $description:tr-TR: Bu konumu ve kenar uzaklığını kullanmak için sağ tık menüsünden Serbest konumlandırma seçeneğini kapatın.
   $name: Position
   $name:tr-TR: Konum
   $options:
@@ -246,17 +264,26 @@ released under **GPL-3.0** as well.
 - margin: 16
   $name: Distance from the screen edge (px)
   $name:tr-TR: Ekran kenarına uzaklık (px)
+- theme: dark
+  $name: Theme
+  $name:tr-TR: Tema
+  $options:
+  - dark: Dark
+  - light: Light
+  $options:tr-TR:
+  - dark: Koyu
+  - light: Açık
 - opacity: 15
-  $name: Frame opacity (0-100, dock default 15)
-  $name:tr-TR: Çerçeve opaklığı (0-100, dock varsayılanı 15)
+  $name: Glass tint strength (0–100)
+  $name:tr-TR: Cam renginin yoğunluğu (0–100)
 - blur: 10
-  $name: Frame blur (0-100, dock default 10)
-  $name:tr-TR: Çerçeve bulanıklığı (0-100, dock varsayılanı 10)
+  $name: Wallpaper blur (0–100)
+  $name:tr-TR: Duvar kağıdı bulanıklığı (0–100)
 - browserMedia: show
   $name: Media from web browsers
   $name:tr-TR: Tarayıcıdaki medya
-  $description: Hide skips every browser session and shows only other apps (Spotify, Media Player...); music played inside a browser is then hidden too. Music only (auto) also shows a browser session when it reports an album title, which music sites such as Spotify Web, YouTube Music and Apple Music do and plain videos do not. This is a guess from the album field, not a certain split. A video with album data is shown and a song without album data is hidden.
-  $description:tr-TR: Gizle, tüm tarayıcı oturumlarını atlar ve yalnız diğer uygulamaları (Spotify, Media Player...) gösterir; tarayıcıda çalan müzik de gizlenir. Yalnız müzik (otomatik), ayrıca albüm bilgisi bildiren tarayıcı oturumunu da gösterir. Spotify Web, YouTube Music ve Apple Music gibi müzik siteleri albüm bildirir, düz videolar bildirmez. Bu albüm alanından yapılan bir tahmindir, kesin ayrım değildir. Albüm bilgisi olan bir video gösterilir, albümü olmayan bir şarkı gizlenir.
+  $description: Hide ignores browser playback. Music only uses album information to identify songs and may include some videos or miss some songs.
+  $description:tr-TR: Gizle seçeneği tarayıcıda çalan her şeyi gizler. Yalnız müzik seçeneği albüm bilgisine bakar. Bazı videolar görünebilir veya bazı şarkılar gizlenebilir.
   $options:
   - show: Show
   - hide: Hide
@@ -792,6 +819,9 @@ HANDLE g_wxEvt = nullptr;     // auto-reset: the settings changed, the weather t
 HANDLE g_wxThread = nullptr;
 
 struct Settings {
+    bool vertical = false;
+    bool defaultVertical = false;
+    bool light = false;
     bool bottom = false;
     bool topmost = false;
     int margin = 16;
@@ -803,6 +833,13 @@ struct Settings {
 } g_set;
 
 void LoadSettings() {
+    PCWSTR orientation = Wh_GetStringSetting(L"orientation");
+    g_set.defaultVertical = orientation && !wcscmp(orientation, L"vertical");
+    g_set.vertical = g_set.defaultVertical;
+    Wh_FreeStringSetting(orientation);
+    PCWSTR theme = Wh_GetStringSetting(L"theme");
+    g_set.light = theme && !wcscmp(theme, L"light");
+    Wh_FreeStringSetting(theme);
     PCWSTR pos = Wh_GetStringSetting(L"position");
     g_set.bottom = pos && wcscmp(pos, L"bottom") == 0;
     Wh_FreeStringSetting(pos);
@@ -968,13 +1005,15 @@ struct CellStack {
     CardCache inCache;
 };
 CellStack g_stack[C_COUNT];
-int g_barTimer2Ms = 0;  // 0 = off, 10 = card flip, 33 = edit glow
+int g_barTimer2Ms = 0;  // 0 = off, 10 = card flip, 16 = edit controls and glow
 constexpr double kFlipSec = 0.420;
 const wchar_t* const kPageKeys[C_COUNT] = {L"page0", L"page1", L"page2"};
 
 bool g_locked = false;
 bool g_editMode = false;
 double g_editStartTime = 0.0;
+bool g_controlsAbove = false;
+constexpr float kControlsSpace = 52.0f;
 double g_editLastActivity = 0.0;
 bool g_barMenuOpen = false;
 
@@ -1151,6 +1190,15 @@ bool g_dirty = true;
 
 // ---------------------------------------------------------------- helpers
 inline Color Ca(int a, int r, int g, int b) {
+    // Only remap UI ink. Wallpaper, covers and colored artwork stay intact.
+    if (g_set.light) {
+        if (r >= 220 && g >= 220 && b >= 220)
+            return Color((BYTE)std::clamp(a, 0, 255), 22, 30, 44);
+        if (r == 255 && g == 69 && b == 58)
+            return Color((BYTE)std::clamp(a, 0, 255), 177, 29, 43);
+        if (r == 255 && g == 214 && b == 10)
+            return Color((BYTE)std::clamp(a, 0, 255), 146, 87, 0);
+    }
     return Color((BYTE)std::clamp(a, 0, 255), (BYTE)r, (BYTE)g, (BYTE)b);
 }
 const int RED[3] = {255, 69, 58};
@@ -1193,7 +1241,7 @@ void TxtShadow(Graphics& g, const std::wstring& s, Font* f, Color c, RectF r,
                StringAlignment va = StringAlignmentNear, bool ellipsis = false,
                int shadowA = 90) {
     int sa = (int)std::lround((float)shadowA * (c.GetA() / 255.0f));
-    if (sa > 0) {
+    if (sa > 0 && !g_set.light) {
         RectF sr(r.X, r.Y + 1.0f * S, r.Width, r.Height);
         Txt(g, s, f, Ca(sa, 0, 0, 0), sr, ha, va, ellipsis);
     }
@@ -1463,22 +1511,72 @@ bool CheckWallpaper() {
 // ---------------------------------------------------------------- glass frame (dock recipe)
 // Dock's plate: blurred background → color → inward fading glow → top/bottom
 // thin light line, side dark line. Dock settings: dark (#333), "mac" edge.
+// The saved point is relative to the available travel on a display. It survives
+// DPI, orientation and work area changes, including displays left of the origin.
+struct Placement {
+    std::wstring device;
+    bool free = false;
+    int x = -1, y = -1;
+    bool locked = false;
+    bool CanDrag() const { return free && !locked; }
+} g_place;
+UINT g_barDpi = 96;
+
+struct BarDrag {
+    bool pending = false, moving = false;
+    POINT start{}, preview{};
+    float grabX = 0, grabY = 0;
+    bool dirty = false;
+    double nextPaint = 0, paintCost = 0;
+} g_drag;
+
+// Keep a small wallpaper sample only when free placement is enabled.
+// No wallpaper decoding or blur passes in the pointer/timer handlers.
+std::vector<UINT> g_dragTint, g_dragPixels;
+std::unique_ptr<Bitmap> g_dragWallpaper, g_dragPlate;
+void ClearDragCache() {
+    g_dragPlate.reset();
+    g_dragWallpaper.reset();
+    g_dragTint = std::vector<UINT>();
+    g_dragPixels = std::vector<UINT>();
+}
+
+void CacheDragWallpaper(Bitmap* src, int mw, int mh, int radius) {
+    static WpSig signature;
+    static int width = 0, height = 0, lastRadius = -1;
+    if (!g_place.CanDrag() || g_editMode) {
+        ClearDragCache();
+        return;
+    }
+    g_dragPlate.reset();
+    g_dragTint.clear();
+    if (g_dragWallpaper && signature == g_wpSig && mw == width &&
+        mh == height && radius == lastRadius) return;
+    g_dragWallpaper.reset();
+    signature = g_wpSig;
+    width = mw;
+    height = mh;
+    lastRadius = radius;
+    int div = (std::max)({4, (mw + 959) / 960, (mh + 539) / 540});
+    int w = (std::max)(1, mw / div), h = (std::max)(1, mh / div);
+    Bitmap small(w, h, PixelFormat32bppARGB);
+    {
+        Graphics g(&small);
+        g.SetInterpolationMode(InterpolationModeBilinear);
+        g.SetPixelOffsetMode(PixelOffsetModeHalf);
+        if (g.DrawImage(src, Rect(0, 0, w, h), 0, 0, mw, mh, UnitPixel) != Ok) return;
+    }
+    g_dragWallpaper = BlurCrop(&small, 0, 0, w, h, (radius + div/2) / div);
+    if (!g_dragWallpaper->GetWidth() || !g_dragWallpaper->GetHeight()) g_dragWallpaper.reset();
+}
+
+void PaintGlass(Bitmap* target, Bitmap* sample, float offsetX, float offsetY);
+
 void BuildGlass() {
     g_wpSig = ReadWpSig();  // wallpaper this plate was built from
     g_wpHavePending = false;
     g_glass.reset(new Bitmap(W, H, PixelFormat32bppPARGB));
-    Graphics g(g_glass.get());
-    g.SetSmoothingMode(SmoothingModeAntiAlias);
-    g.SetPixelOffsetMode(PixelOffsetModeHalf);
-    g.Clear(Color(0, 0, 0, 0));
-
     float bx = g_bar.X, by = g_bar.Y, bw = g_bar.Width, bh = g_bar.Height;
-    float r = SquircleRadius(bw, bh, (float)(int)(bh * 0.3f + 0.5f));
-    float in = (std::max)(0.0f, r - 1);
-
-    GraphicsPath plate;
-    AddSquircle(plate, bx, by, bw, bh, r, r);
-
     // --- blurred wallpaper (dock: Blur 10 → offset 6 px)
     int mw = g_mon.right - g_mon.left, mh = g_mon.bottom - g_mon.top;
     std::unique_ptr<Bitmap> scr = LoadWallpaperScreen(mw, mh);
@@ -1491,19 +1589,84 @@ void BuildGlass() {
     int cx1 = (std::min)(mw, barSX + (int)bw + pad);
     int cy1 = (std::min)(mh, barSY + (int)bh + pad);
     int cw = cx1 - cx0, ch = cy1 - cy0;
-    if (cw < 8 || ch < 8) return;
+    if (cw < 8 || ch < 8) { ClearDragCache(); return; }
     std::unique_ptr<Bitmap> blur = BlurCrop(scr.get(), cx0, cy0, cw, ch, rad);
-    {
-        TextureBrush tb(blur.get(), WrapModeClamp);
-        tb.TranslateTransform((float)(cx0 - barSX) + bx, (float)(cy0 - barSY) + by);
+    CacheDragWallpaper(scr.get(), mw, mh, rad);
+    PaintGlass(g_glass.get(), blur.get(), barSX - cx0, barSY - cy0);
+    if (g_dragWallpaper) {
+        g_dragTint.resize(size_t(W) * H);
+        Bitmap overlay(W, H, W * 4, PixelFormat32bppPARGB, (BYTE*)g_dragTint.data());
+        PaintGlass(&overlay, nullptr, 0, 0);
+        // Preserve the original antialiased outline. Outside pixels and the
+        // one-pixel fringe use the exact settled glass instead of the preview.
+        BitmapData mask{};
+        Rect bounds(0, 0, W, H);
+        if (g_glass->LockBits(&bounds, ImageLockModeRead, PixelFormat32bppPARGB, &mask) == Ok) {
+            for (int y = 0; y < H; ++y) {
+                auto row = (const UINT*)((BYTE*)mask.Scan0 + y * mask.Stride);
+                for (int x = 0; x < W; ++x)
+                    if ((row[x] >> 24) < 255) g_dragTint[size_t(y)*W+x] = 0xffffffffu;
+            }
+            g_glass->UnlockBits(&mask);
+        } else g_dragTint.clear();
+    }
+}
+
+void PaintGlass(Bitmap* target, Bitmap* sample, float offsetX, float offsetY) {
+    Graphics g(target);
+    g.SetSmoothingMode(SmoothingModeAntiAlias);
+    g.SetPixelOffsetMode(PixelOffsetModeHalf);
+    g.Clear(Color(0, 0, 0, 0));
+
+    float bx = g_bar.X, by = g_bar.Y, bw = g_bar.Width, bh = g_bar.Height;
+    float r = SquircleRadius(bw, bh, (float)(int)(148 * S * 0.3f + 0.5f));
+    float in = (std::max)(0.0f, r - 1);
+
+    GraphicsPath plate;
+    AddSquircle(plate, bx, by, bw, bh, r, r);
+
+    if (sample) {
+        TextureBrush tb(sample, WrapModeClamp);
+        tb.TranslateTransform(bx - offsetX, by - offsetY);
         g.FillPath(&tb, &plate);
     }
 
-    // --- color: dark #333, at dock opacity
+    // Refract the wallpaper around the lip with a second, slightly enlarged
+    // sample. All glass work is cached, including the specular highlights.
+    if (sample && g_set.light) {
+        float lip = 5 * S;
+        GraphicsPath ring;
+        ring.SetFillMode(FillModeAlternate);
+        ring.AddPath(&plate, FALSE);
+        AddSquircle(ring, bx + lip, by + lip, bw - 2*lip, bh - 2*lip, r - lip, r - lip);
+        TextureBrush refracted(sample, WrapModeClamp);
+        float zx = 1 + 16 * S / bw, zy = 1 + 16 * S / bh;
+        Matrix lens(zx, 0, 0, zy, bx - 8*S - offsetX*zx, by - 8*S - offsetY*zy);
+        refracted.SetTransform(&lens);
+        g.FillPath(&refracted, &ring);
+    }
+
+    // A translucent wash keeps the wallpaper visible behind the dark ink.
     int fillA = g_set.opacity * 255 / 100;
     {
-        SolidBrush fb(Ca(fillA, 0x33, 0x33, 0x33));
-        g.FillPath(&fb, &plate);
+        if (g_set.light) {
+            int tint = 111 + fillA * 90 / 255;
+            LinearGradientBrush wash(PointF(bx, by), PointF(bx + bw * .13f, by + bh),
+                Color(tint + 30, 255, 255, 255), Color(tint, 231, 243, 255));
+            wash.SetWrapMode(WrapModeTileFlipXY);
+            g.FillPath(&wash, &plate);
+            LinearGradientBrush gleam(PointF(bx, by), PointF(bx, by + bh),
+                Color(96, 255, 255, 255), Color(24, 255, 255, 255));
+            Color stops[] = {Color(108,255,255,255), Color(16,255,255,255),
+                             Color(0,255,255,255), Color(12,44,73,114), Color(68,255,255,255)};
+            REAL at[] = {0, .08f, .42f, .94f, 1};
+            gleam.SetWrapMode(WrapModeTileFlipXY);
+            gleam.SetInterpolationColors(stops, at, 5);
+            g.FillPath(&gleam, &plate);
+        } else {
+            SolidBrush fb(Ca(fillA, 0x33, 0x33, 0x33));
+            g.FillPath(&fb, &plate);
+        }
     }
 
     // --- glow fading inward from top and bottom (half Gaussian)
@@ -1554,20 +1717,96 @@ void BuildGlass() {
 std::wstring g_wdInit[7];  // first letters of the weekdays, starting Monday
 
 void BuildWeekdayInitials() {
+    std::wstring names[7];
     for (int i = 0; i < 7; i++) {
         SYSTEMTIME st = {};
         // 1 Jan 2024 is a Monday; column i shows weekday (g_firstDow + i)
         st.wYear = 2024; st.wMonth = 1; st.wDay = (WORD)(1 + (g_firstDow + i) % 7);
         wchar_t buf[32] = L"";
         GetDateFormatEx(g_dateLoc, 0, &st, L"ddd", buf, 32, nullptr);
-        std::wstring up = Upper(buf);
+        names[i] = Upper(buf);
+    }
+    // Chinese short names all start with the same character ("周一".."周日"):
+    // then the last character tells the days apart.
+    bool sameFirst = true;
+    for (int i = 1; i < 7; i++)
+        if (names[i].empty() || names[0].empty() || names[i][0] != names[0][0]) sameFirst = false;
+    for (int i = 0; i < 7; i++) {
+        const std::wstring& up = names[i];
         // Vietnamese uses "T2".."T7": the first letter alone would be ambiguous
         bool digits = up.find_first_of(L"0123456789") != std::wstring::npos;
-        g_wdInit[i] = up.empty() ? std::wstring(L"?") : (digits ? up : up.substr(0, 1));
+        g_wdInit[i] = up.empty() ? std::wstring(L"?")
+                      : digits   ? up
+                      : sameFirst ? up.substr(up.size() - 1)
+                                  : up.substr(0, 1);
     }
 }
 
-void Layout() {
+using Displays = std::vector<MONITORINFOEXW>;
+BOOL CALLBACK CollectDisplay(HMONITOR hm, HDC, LPRECT, LPARAM data) {
+    MONITORINFOEXW mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(hm, &mi)) reinterpret_cast<Displays*>(data)->push_back(mi);
+    return TRUE;
+}
+
+// A menu choice survives restarts and unrelated settings changes. Once
+// Windhawk's default matches that choice the override is no longer needed.
+void ApplyOrientationOverride() {
+    int choice = LoadUserInt(L"verticalOverride", -1);
+    if (choice != 0 && choice != 1) return;
+    g_set.vertical = choice != 0;
+    if (g_set.vertical == g_set.defaultVertical) SaveUserInt(L"verticalOverride", -1);
+}
+
+void ToggleOrientation() {
+    g_set.vertical = !g_set.vertical;
+    SaveUserInt(L"verticalOverride", g_set.vertical == g_set.defaultVertical ? -1 : int(g_set.vertical));
+}
+
+void LoadPlacement() {
+    wchar_t name[CCHDEVICENAME]{};
+    if (!CurrentUserSid().empty())
+        Wh_GetStringValue(UserValueKey(L"display").c_str(), name, CCHDEVICENAME);
+    g_place = {name, LoadUserInt(L"free", 0) != 0,
+               LoadUserInt(L"barX", -1), LoadUserInt(L"barY", -1)};
+    g_place.locked = g_place.free && LoadUserInt(L"positionLocked", 0) != 0;
+}
+
+void SavePlacement() {
+    if (CurrentUserSid().empty()) return;
+    Wh_SetStringValue(UserValueKey(L"display").c_str(), g_place.device.c_str());
+    SaveUserInt(L"free", g_place.free);
+    SaveUserInt(L"positionLocked", g_place.locked);
+    SaveUserInt(L"barX", g_place.x);
+    SaveUserInt(L"barY", g_place.y);
+}
+
+HMONITOR BarDisplay() {
+    if (!g_place.device.empty()) {
+        Displays displays;
+        EnumDisplayMonitors(nullptr, nullptr, CollectDisplay, (LPARAM)&displays);
+        for (const auto& d : displays)
+            if (d.szDevice == g_place.device)
+                return MonitorFromRect(&d.rcMonitor, MONITOR_DEFAULTTOPRIMARY);
+    }
+    return MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+}
+
+int PlaceAxis(int origin, int travel, int fallback, int& saved,
+              bool free, bool dropping, int drop) {
+    travel = (std::max)(0, travel);
+    if (dropping) {
+        int offset = std::clamp(drop - origin, 0, travel);
+        saved = travel ? MulDiv(offset, 1000000, travel) : 0;
+        return origin + offset;
+    }
+    if (free && saved >= 0 && saved <= 1000000)
+        return origin + MulDiv(saved, travel, 1000000);
+    return std::clamp(fallback, origin, origin + travel);
+}
+
+void Layout(const POINT* drop = nullptr) {
     DestroyIslandNow(true);
     for (int i = 0; i < C_COUNT; i++) {
         g_stack[i].anim = false;
@@ -1579,36 +1818,60 @@ void Layout() {
     }
     SyncAnimTimers();
 
-    // The bar lives on the primary monitor: use that monitor's current scale, so a
-    // change of the display scaling (or of the primary monitor) is followed.
-    HMONITOR hm = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    HMONITOR hm = BarDisplay();
+    MONITORINFO mi = {}; mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoW(hm, &mi)) return;
+    g_mon = mi.rcMonitor;
+    const RECT& work = mi.rcWork;
+    int workW = work.right - work.left, workH = work.bottom - work.top;
     UINT dpiX = 96, dpiY = 96;
     if (FAILED(GetDpiForMonitor(hm, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) || dpiX == 0) dpiX = 96;
-    S = dpiX / 96.0f;
-    M = 8 * S;
-    float pad = 20 * S, gap = 36 * S;
-    float barH = 148 * S;
+    g_barDpi = dpiX;
+    const bool vertical = g_set.vertical;
     float inner = 0;
-    for (int i = 0; i < C_COUNT; i++) inner += kCellW[i] * S;
-    float barW = inner + gap * (C_COUNT - 1) + pad * 2;
+    for (float w : kCellW) inner = vertical ? (std::max)(inner, w) : inner + w;
+    float width = inner + 40 + (vertical ? 0 : 36 * (C_COUNT - 1));
+    float height = vertical ? 148 * C_COUNT : 148;
+    S = (std::min)({dpiX / 96.0f, workW / width, workH / (height + (g_editMode ? kControlsSpace : 0))});
+    if (S <= 0) S = 1;
+    M = 8 * S;
+    float barW = width * S, barH = height * S;
     W = (int)std::ceil(barW + M * 2);
     H = (int)std::ceil(barH + M * 2);
     g_bar = RectF(M, M, barW, barH);
-    float x = M + pad;
+    float x = M + 20 * S, y = M + 16 * S;
     for (int i = 0; i < C_COUNT; i++) {
-        g_cell[i] = RectF(x, M + 16 * S, kCellW[i] * S, barH - 32 * S);
-        x += kCellW[i] * S + gap;
+        g_cell[i] = RectF(x, y, (vertical ? inner : kCellW[i]) * S, 116 * S);
+        if (vertical) y += 148 * S;
+        else x += (kCellW[i] + 36) * S;
     }
 
-    MONITORINFO mi = {}; mi.cbSize = sizeof(mi);
-    GetMonitorInfoW(hm, &mi);
-    g_mon = mi.rcMonitor;
-    int monW = mi.rcMonitor.right - mi.rcMonitor.left;
-    g_winX = mi.rcMonitor.left + (monW - W) / 2;
-    if (g_set.bottom)
-        g_winY = mi.rcWork.bottom - (int)(g_set.margin * S) - (int)barH - (int)M;
-    else
-        g_winY = mi.rcWork.top + (int)(g_set.margin * S) - (int)M;
+    int margin = (int)(g_set.margin * S);
+    int dockY = g_set.bottom ? work.bottom - margin - (int)barH : work.top + margin;
+    g_winX = PlaceAxis(work.left - (int)M, workW - (int)std::ceil(barW),
+                       mi.rcMonitor.left + (mi.rcMonitor.right - mi.rcMonitor.left - W) / 2,
+                       g_place.x, g_place.free, drop != nullptr,
+                       drop ? drop->x - (int)std::lround(g_drag.grabX * W) : 0);
+    g_winY = PlaceAxis(work.top - (int)M, workH - (int)std::ceil(barH),
+                       dockY - (int)M, g_place.y, g_place.free, drop != nullptr,
+                       drop ? drop->y - (int)std::lround(g_drag.grabY * H) : 0);
+
+    // Reserve transparent space only while editing. Keep the bar anchored
+    // in screen coordinates, even when the controls need to open above it.
+    if (g_editMode) {
+        int extra = (int)std::ceil(kControlsSpace * S);
+        int barTop = g_winY + (int)M;
+        int barBottom = barTop + (int)std::ceil(barH);
+        g_controlsAbove = work.bottom - barBottom < extra && barTop - work.top > work.bottom - barBottom;
+        H += extra;
+        if (g_controlsAbove) {
+            g_winY = (std::max)(g_winY - extra, (int)work.top - (int)M);
+            g_bar.Y += extra;
+            for (auto& cell : g_cell) cell.Y += extra;
+        } else {
+            g_winY = (std::min)(g_winY, (int)work.bottom - extra - (int)std::ceil(barH) - (int)M);
+        }
+    }
 
     // drawing surface
     if (g_memDC) {
@@ -2236,7 +2499,7 @@ void PageDotMetrics(bool edit, float& dotD, float& pillH, float& gapY) {
 }
 
 float PageDotColumnX(int ci) {
-    return (ci == 0) ? (g_bar.X + 10 * S)
+    return (g_set.vertical || ci == 0) ? (g_bar.X + 10 * S)
                      : (g_cell[ci - 1].X + g_cell[ci - 1].Width + 18 * S);
 }
 
@@ -2273,6 +2536,12 @@ void DrawPageDotsAndDividers(Graphics& g) {
     if (g_locked && !g_editMode) {
         // Locked: hide page dots and restore subtle vertical dividers between cells.
         for (int i = 1; i < C_COUNT; i++) {
+            if (g_set.vertical) {
+                Pen divider(Ca(38, 255, 255, 255), S);
+                float lineY = g_cell[i].Y - 16 * S;
+                g.DrawLine(&divider, g_cell[i].X, lineY, g_cell[i].GetRight(), lineY);
+                continue;
+            }
             float dx = g_cell[i - 1].X + g_cell[i - 1].Width + 18 * S;
             float dy = g_cell[i].Y + 12 * S;
             float dh = g_cell[i].Height - 24 * S;
@@ -2324,15 +2593,17 @@ void DrawPageDotsAndDividers(Graphics& g) {
 }
 
 void EditControlsLayout(RectF& capsule, RectF& doneBtn, RectF& lockBtn) {
-    float doneW = 64 * S;
-    float lockW = 24 * S;
-    float btnH = 24 * S;
+    float doneW = 76 * S;
+    float lockW = 28 * S;
+    float btnH = 28 * S;
     float gap = 4 * S;
     float pad = 3 * S;
     float capW = doneW + gap + lockW + pad * 2;
     float capH = btnH + pad * 2;
     float capX = g_bar.X + (g_bar.Width - capW) * 0.5f;
-    float capY = g_bar.Y + g_bar.Height - capH - 4 * S;
+    float t = std::clamp((float)((NowSec() - g_editStartTime) / 0.21), 0.0f, 1.0f);
+    float gapY = (12.0f - 9.0f * (1 - t) * (1 - t) * (1 - t)) * S;
+    float capY = g_controlsAbove ? g_bar.Y - capH - gapY : g_bar.GetBottom() + gapY;
     capsule = RectF(capX, capY, capW, capH);
     doneBtn = RectF(capX + pad, capY + pad, doneW, btnH);
     lockBtn = RectF(doneBtn.X + doneW + gap, capY + pad, lockW, btnH);
@@ -2381,11 +2652,11 @@ void DrawEditModeOverlay(Graphics& g) {
 
         // Widget name caption centred along the cell's top margin
         TxtShadow(g, PageName(g_stack[i].page), fSmallB.get(), Ca(200, 255, 255, 255),
-                  RectF(c.X, g_bar.Y + 1.5f * S, c.Width, 13 * S),
+                  RectF(c.X, c.Y - 14.5f * S, c.Width, 13 * S),
                   StringAlignmentCenter, StringAlignmentCenter, true, 100);
     }
 
-    // Bottom centred floating pill: "Done" / "Bitti" + Lock toggle
+    // Detached controls: "Done" / "Bitti" + Lock toggle
     RectF cap, doneBtn, lockBtn;
     EditControlsLayout(cap, doneBtn, lockBtn);
     float capR = cap.Height * 0.5f;
@@ -2400,7 +2671,7 @@ void DrawEditModeOverlay(Graphics& g) {
     }
     GraphicsPath cp;
     RRect(cp, cap.X, cap.Y, cap.Width, cap.Height, capR);
-    SolidBrush cb(Ca(198, 16, 16, 20));
+    SolidBrush cb(g_set.light ? Color(240, 246, 248, 252) : Ca(198, 16, 16, 20));
     g.FillPath(&cb, &cp);
     {
         GraphicsPath rim;
@@ -2444,7 +2715,7 @@ void DrawClock(Graphics& g, const RectF& c, const SYSTEMTIME& lt) {
     float cx = c.X + c.Width / 2, cy = c.Y + c.Height / 2;
     const float kPi = 3.14159265f;
 
-    SolidBrush face(Ca(64, 0, 0, 0));
+    SolidBrush face(g_set.light ? Color(128, 255, 255, 255) : Ca(64, 0, 0, 0));
     g.FillEllipse(&face, cx - R, cy - R, R * 2, R * 2);
     Pen ring(Ca(40, 255, 255, 255), 1.0f * S);
     g.DrawEllipse(&ring, cx - R, cy - R, R * 2, R * 2);
@@ -2577,7 +2848,7 @@ void DrawCalendar(Graphics& g, const RectF& c, const SYSTEMTIME& lt) {
             SolidBrush b(Ca(255, RED[0], RED[1], RED[2]));
             float rr = 7.6f * S;
             g.FillEllipse(&b, cell.X + colW / 2 - rr, cell.Y + rowH / 2 - rr, rr * 2, rr * 2);
-            Txt(g, t, fSmallB.get(), Ca(255, 255, 255, 255), cell, StringAlignmentCenter,
+            Txt(g, t, fSmallB.get(), Color(255, 255, 255, 255), cell, StringAlignmentCenter,
                 StringAlignmentCenter);
         } else {
             Txt(g, t, fTiny.get(), Ca(((g_firstDow + col) % 7) >= 5 ? 130 : 215, 255, 255, 255), cell,
@@ -3810,7 +4081,8 @@ void DrawNotes(Graphics& g, int cellIdx, const RectF& c, bool interactive) {
     RRect(pp, p.X, p.Y, p.Width, p.Height, rad);
     {
         LinearGradientBrush bg(PointF(p.X, p.Y), PointF(p.X, p.Y + p.Height),
-                               Ca(72, 8, 8, 10), Ca(88, 8, 8, 10));
+                               g_set.light ? Color(98, 255, 255, 255) : Ca(72, 8, 8, 10),
+                               g_set.light ? Color(144, 255, 255, 255) : Ca(88, 8, 8, 10));
         g.FillPath(&bg, &pp);
     }
 
@@ -4084,7 +4356,8 @@ void Render() {
     {
         Graphics g(g_frame.get());
         g.SetCompositingMode(CompositingModeSourceCopy);
-        g.DrawImage(g_glass.get(), Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
+        Bitmap* plate = g_drag.moving && g_dragPlate ? g_dragPlate.get() : g_glass.get();
+        g.DrawImage(plate, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
         g.SetCompositingMode(CompositingModeSourceOver);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetTextRenderingHint(TextRenderingHintAntiAlias);
@@ -4136,7 +4409,8 @@ void Render() {
         DrawEditModeOverlay(g);
     }
     HDC sdc = GetDC(nullptr);
-    POINT pt = {g_winX, g_winY}, src = {0, 0};
+    POINT pt = g_drag.moving ? g_drag.preview : POINT{g_winX, g_winY};
+    POINT src = {0, 0};
     SIZE sz = {W, H};
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(g_hwnd, sdc, &pt, &sz, g_memDC, &src, 0, &bf, ULW_ALPHA);
@@ -4283,9 +4557,10 @@ bool IsIslandAnyTimerNeeded() {
 void SyncAnimTimers() {
     bool stackAnim = AnyStackAnim();
     bool islFast = IsIslandFastAnim();
-    SetHiResPeriod(stackAnim || islFast);
+    SetHiResPeriod(stackAnim || islFast || g_editMode);
 
-    int wantBarMs = stackAnim ? 10 : (g_editMode ? 33 : 0);
+    constexpr int editFrameMs = 1000 / 60;
+    int wantBarMs = stackAnim ? 10 : (g_editMode ? editFrameMs : 0);
     if (g_hwnd && wantBarMs != g_barTimer2Ms) {
         if (wantBarMs == 0) KillTimer(g_hwnd, 2);
         else SetTimer(g_hwnd, 2, (UINT)wantBarMs, nullptr);
@@ -4692,7 +4967,8 @@ void DrawSquircleGlassCard(Graphics& g, const RectF& rc, float rad, float cardAl
 
     // Darker smoked-glass tint (~40% black) for crisp text legibility
     {
-        SolidBrush fb(Ca((int)std::lround(104.0f * cardAlpha), 14, 14, 16));
+        SolidBrush fb(g_set.light ? Color((BYTE)std::lround(178 * cardAlpha), 248, 250, 255)
+                                 : Ca((int)std::lround(104.0f * cardAlpha), 14, 14, 16));
         g.FillPath(&fb, &plate);
     }
 
@@ -4864,7 +5140,7 @@ void DrawIslandContent(Graphics& g, float contentA, float slideY) {
                  g_islEditBoxRect.Width, g_islEditBoxRect.Height);
         GraphicsPath ep;
         RRect(ep, er.X, er.Y, er.Width, er.Height, 12.0f * S);
-        SolidBrush eb(Ca((int)std::lround(255.0f * contentA),
+        SolidBrush eb(Color((BYTE)std::lround(255.0f * contentA),
                          GetRValue(g_islEditBgCol), GetGValue(g_islEditBgCol),
                          GetBValue(g_islEditBgCol)));
         g.FillPath(&eb, &ep);
@@ -5016,7 +5292,8 @@ void DrawIslandContent(Graphics& g, float contentA, float slideY) {
             }
             GraphicsPath pp;
             RRect(pp, pr.X, pr.Y, pr.Width, pr.Height, rad);
-            SolidBrush pb(Ca((int)std::lround(230.0f * uAlpha), 20, 20, 24));
+            SolidBrush pb(g_set.light ? Color((BYTE)std::lround(244 * uAlpha), 246, 248, 252)
+                                      : Ca((int)std::lround(230.0f * uAlpha), 20, 20, 24));
             g.FillPath(&pb, &pp);
             Pen rim(Ca((int)std::lround(38.0f * uAlpha), 255, 255, 255), 1.0f * S);
             g.DrawPath(&rim, &pp);
@@ -5270,7 +5547,7 @@ LRESULT CALLBACK EditSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UIN
                 if (hdc) {
                     HFONT oldF = g_islEditFont ? (HFONT)SelectObject(hdc, g_islEditFont) : nullptr;
                     SetBkMode(hdc, TRANSPARENT);
-                    SetTextColor(hdc, RGB(150, 150, 158));
+                    SetTextColor(hdc, g_set.light ? RGB(80, 87, 98) : RGB(150, 150, 158));
                     RECT rc;
                     GetClientRect(hwnd, &rc);
                     rc.left += (int)(2 * S);
@@ -5299,7 +5576,7 @@ LRESULT CALLBACK EditHostWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_CTLCOLOREDIT: {
             HDC hdc = (HDC)wp;
-            SetTextColor(hdc, RGB(245, 245, 247));
+            SetTextColor(hdc, g_set.light ? RGB(22, 30, 44) : RGB(245, 245, 247));
             SetBkColor(hdc, g_islEditBgCol);
             return (LRESULT)g_islEditBrush;
         }
@@ -5658,7 +5935,7 @@ void SampleIslandEditBgColor() {
     int fr = std::clamp((int)std::lround(r1 * (1.0f - a2) + 255.0f * a2), 0, 255);
     int fg = std::clamp((int)std::lround(g1 * (1.0f - a2) + 255.0f * a2), 0, 255);
     int fb = std::clamp((int)std::lround(b1 * (1.0f - a2) + 255.0f * a2), 0, 255);
-    g_islEditBgCol = RGB(fr, fg, fb);
+    g_islEditBgCol = g_set.light ? RGB(230, 234, 242) : RGB(fr, fg, fb);
 }
 
 void OpenIsland(int cellIdx, int64_t focusNoteId) {
@@ -5666,7 +5943,7 @@ void OpenIsland(int cellIdx, int64_t focusNoteId) {
     if (g_islHwnd) DestroyIslandNow(true);
     if (NotesFileChangedOnDisk()) ReloadNotesPreservingUiState();
 
-    HMONITOR hm = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    HMONITOR hm = BarDisplay();
     MONITORINFO mi = {}; mi.cbSize = sizeof(mi);
     GetMonitorInfoW(hm, &mi);
     int padScr = (int)std::lround(8 * S);
@@ -5913,6 +6190,11 @@ int CellAt(float x, float y) {
     for (int ci = 0; ci < C_COUNT; ci++) {
         if (g_cell[ci].Contains(x, y)) return ci;
     }
+    if (g_set.vertical) {
+        for (int i = 1; i < C_COUNT; ++i)
+            if (y < (g_cell[i - 1].GetBottom() + g_cell[i].Y) / 2) return i - 1;
+        return C_COUNT - 1;
+    }
     float mid01 = (g_cell[0].X + g_cell[0].Width + g_cell[1].X) * 0.5f;
     float mid12 = (g_cell[1].X + g_cell[1].Width + g_cell[2].X) * 0.5f;
     if (x < mid01) return 0;
@@ -5947,6 +6229,7 @@ void EnterEditMode() {
     g_pressLockBtn = false;
 
     g_editMode = true;
+    Layout();
     g_editStartTime = NowSec();
     g_editLastActivity = g_editStartTime;
     SyncAnimTimers();
@@ -5956,6 +6239,7 @@ void EnterEditMode() {
 void ExitEditMode(bool lockPages) {
     if (!g_editMode) return;
     g_editMode = false;
+    Layout();
     g_hoverDotCell = -1;
     g_hoverDotIdx = -1;
     g_hoverDoneBtn = false;
@@ -6039,6 +6323,64 @@ void StartCellFlip(int ci, int dir) {
 void ShowBarContextMenu(HWND hwnd, int ci) {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
+    struct MenuLabels { PCWSTR display, primary, freePosition, vertical, lockPosition; };
+    static constexpr MenuLabels labels[] = {
+        {L"Display", L"Primary", L"Free positioning", L"Vertical mode", L"Lock position"},
+        {L"Ekran", L"Ana ekran", L"Serbest konumlandırma", L"Dikey mod", L"Konumu kilitle"},
+        {L"Bildschirm", L"Hauptbildschirm", L"Freie Positionierung", L"Vertikaler Modus", L"Position sperren"},
+        {L"Écran", L"Écran principal", L"Positionnement libre", L"Mode vertical", L"Verrouiller la position"},
+        {L"Pantalla", L"Pantalla principal", L"Posicionamiento libre", L"Modo vertical", L"Bloquear posición"},
+        {L"Schermo", L"Schermo principale", L"Posizionamento libero", L"Modalità verticale", L"Blocca posizione"},
+        {L"Tela", L"Tela principal", L"Posicionamento livre", L"Modo vertical", L"Bloquear posição"},
+        {L"Beeldscherm", L"Hoofdscherm", L"Vrije positionering", L"Verticale modus", L"Positie vergrendelen"},
+        {L"Ekran", L"Ekran główny", L"Swobodne pozycjonowanie", L"Tryb pionowy", L"Zablokuj pozycję"},
+        {L"Экран", L"Основной экран", L"Свободное размещение", L"Вертикальный режим", L"Закрепить положение"},
+        {L"ディスプレイ", L"メインディスプレイ", L"自由配置", L"縦表示", L"位置を固定"},
+        {L"디스플레이", L"주 디스플레이", L"자유 배치", L"세로 모드", L"위치 잠금"},
+        {L"显示器", L"主显示器", L"自由定位", L"竖向模式", L"锁定位置"},
+        {L"顯示器", L"主顯示器", L"自由定位", L"垂直模式", L"鎖定位置"},
+        {L"Екран", L"Основний екран", L"Вільне розміщення", L"Вертикальний режим", L"Зафіксувати положення"},
+        {L"Obrazovka", L"Hlavní obrazovka", L"Volné umístění", L"Svislý režim", L"Uzamknout polohu"},
+        {L"Bildskärm", L"Huvudbildskärm", L"Fri placering", L"Vertikalt läge", L"Lås position"},
+        {L"Skærm", L"Primær skærm", L"Fri placering", L"Lodret tilstand", L"Lås placering"},
+        {L"Skjerm", L"Hovedskjerm", L"Fri plassering", L"Vertikal modus", L"Lås plassering"},
+        {L"Näyttö", L"Päänäyttö", L"Vapaa sijoittelu", L"Pystytila", L"Lukitse sijainti"},
+        {L"Οθόνη", L"Κύρια οθόνη", L"Ελεύθερη τοποθέτηση", L"Κατακόρυφη λειτουργία", L"Κλείδωμα θέσης"},
+        {L"Kijelző", L"Fő kijelző", L"Szabad elhelyezés", L"Függőleges mód", L"Pozíció zárolása"},
+        {L"Ecran", L"Ecran principal", L"Poziționare liberă", L"Mod vertical", L"Blochează poziția"},
+        {L"Layar", L"Layar utama", L"Penempatan bebas", L"Mode vertikal", L"Kunci posisi"},
+        {L"Màn hình", L"Màn hình chính", L"Vị trí tự do", L"Chế độ dọc", L"Khóa vị trí"},
+        {L"จอแสดงผล", L"จอแสดงผลหลัก", L"จัดตำแหน่งอิสระ", L"โหมดแนวตั้ง", L"ล็อกตำแหน่ง"},
+        {L"डिस्प्ले", L"मुख्य डिस्प्ले", L"स्वतंत्र स्थिति", L"लंबवत मोड", L"स्थिति लॉक करें"},
+        {L"Екран", L"Основен екран", L"Свободно позициониране", L"Вертикален режим", L"Заключване на позицията"},
+    };
+    static_assert(ARRAYSIZE(labels) == ARRAYSIZE(kLangs));
+    const auto& ui = labels[g_lang - kLangs];
+    const UINT positionFlags = g_place.locked ? MF_GRAYED : 0;
+    Displays displays;
+    EnumDisplayMonitors(nullptr, nullptr, CollectDisplay, (LPARAM)&displays);
+    if (HMENU sub = CreatePopupMenu()) {
+        HMONITOR selected = BarDisplay();
+        for (size_t i = 0; i < displays.size(); ++i) {
+            auto& d = displays[i];
+            const RECT& r = d.rcMonitor;
+            std::wstring label = d.szDevice;
+            if (label.size() > 4) label.erase(0, 4);
+            label += L"  (" + std::to_wstring(r.right - r.left) + L" × " +
+                     std::to_wstring(r.bottom - r.top) + L")";
+            if (d.dwFlags & MONITORINFOF_PRIMARY) label += std::wstring(L" · ") + ui.primary;
+            bool current = MonitorFromRect(&r, MONITOR_DEFAULTTONULL) == selected;
+            AppendMenuW(sub, MF_STRING | (current ? MF_CHECKED : 0), 100 + i, label.c_str());
+        }
+        if (displays.empty() || !AppendMenuW(menu, MF_POPUP | positionFlags, (UINT_PTR)sub, ui.display))
+            DestroyMenu(sub);
+    }
+    AppendMenuW(menu, MF_STRING | positionFlags | (g_place.free ? MF_CHECKED : 0), 5,
+                ui.freePosition);
+    AppendMenuW(menu, MF_STRING | (g_place.free ? 0 : MF_GRAYED) |
+                (g_place.locked ? MF_CHECKED : 0), 7, ui.lockPosition);
+    AppendMenuW(menu, MF_STRING | (g_set.vertical ? MF_CHECKED : 0), 6, ui.vertical);
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, 1, g_editMode ? g_ui->doneEditing : g_ui->editWidgets);
     AppendMenuW(menu, MF_STRING | (g_locked ? MF_CHECKED : 0), 2, g_ui->lockPages);
     if (ci >= 0 && ci < C_COUNT && g_stack[ci].page == P_NOTES) {
@@ -6058,7 +6400,24 @@ void ShowBarContextMenu(HWND hwnd, int ci) {
     g_barMenuOpen = false;
     ApplyZOrder();
 
-    if (cmd == 1) {
+    if (cmd == 7 && g_place.free) {
+        g_place.locked = !g_place.locked;
+        SavePlacement();
+        if (g_place.locked) ClearDragCache();
+        else if (!g_editMode) BuildGlass();
+    } else if (cmd == 6) {
+        ToggleOrientation();
+        if (g_editMode) g_editLastActivity = NowSec();
+        Layout();
+        Render();
+    } else if (!g_place.locked && (cmd == 5 || (cmd >= 100 && cmd - 100 < displays.size()))) {
+        if (g_editMode) ExitEditMode(false);
+        if (cmd == 5) g_place.free = !g_place.free;
+        else g_place.device = displays[cmd - 100].szDevice;
+        SavePlacement();
+        Layout();
+        Render();
+    } else if (cmd == 1) {
         if (g_editMode) ExitEditMode(false);
         else EnterEditMode();
     } else if (cmd == 2) {
@@ -6094,9 +6453,88 @@ void ApplyHotkey(HWND hwnd) {
     }
 }
 
+// Draw only the newest position. The full-resolution glass stays intact until drop.
+void PaintDragPreview(const RECT& monitor) {
+    if (!g_dragWallpaper || g_dragTint.size() != size_t(W)*H || !g_drag.moving ||
+        monitor.right <= monitor.left || monitor.bottom <= monitor.top) return;
+    if (!g_dragPlate) {
+        g_dragPixels.resize(size_t(W) * H);
+        g_dragPlate.reset(new Bitmap(W, H, W*4, PixelFormat32bppPARGB, (BYTE*)g_dragPixels.data()));
+        Graphics init(g_dragPlate.get());
+        init.SetCompositingMode(CompositingModeSourceCopy);
+        init.DrawImage(g_glass.get(), 0, 0);
+    }
+    int w = g_dragWallpaper->GetWidth(), h = g_dragWallpaper->GetHeight();
+    Rect rc(0, 0, w, h);
+    BitmapData src{};
+    if (g_dragWallpaper->LockBits(&rc, ImageLockModeRead, PixelFormat32bppARGB, &src) != Ok) return;
+
+    // Fixed-point bilinear sampling. Blend the cached premultiplied tint
+    // without rasterizing a path or applying a GDI+ transform on every tick.
+    auto mix = [](UINT a, UINT b, UINT t) {
+        constexpr UINT rb = 0x00ff00ff, green = 0x0000ff00;
+        return ((((a & rb)*(256-t) + (b & rb)*t) >> 8) & rb) |
+               ((((a & green)*(256-t) + (b & green)*t) >> 8) & green);
+    };
+    int mw = monitor.right - monitor.left, mh = monitor.bottom - monitor.top;
+    int ox = g_drag.preview.x - monitor.left, oy = g_drag.preview.y - monitor.top;
+    std::vector<int> cols(W);
+    for (int x = 0; x < W; ++x)
+        cols[x] = std::clamp(MulDiv(2*(ox+x)+1, w*128, mw)-128, 0, (w-1)*256);
+    for (int y = 0; y < H; ++y) {
+        int v = std::clamp(MulDiv(2*(oy+y)+1, h*128, mh)-128, 0, (h-1)*256);
+        int sy = v >> 8;
+        auto a = (const UINT*)((BYTE*)src.Scan0 + sy * src.Stride);
+        auto b = sy+1 < h ? a + src.Stride/4 : a;
+        for (int x = 0; x < W; ++x) {
+            size_t i = size_t(y)*W + x;
+            UINT tint = g_dragTint[i];
+            if (tint == 0xffffffffu) continue;
+            int u = cols[x], l = u >> 8, r = (std::min)(w-1, l+1);
+            UINT bg = mix(mix(a[l], a[r], u&255), mix(b[l], b[r], u&255), v&255);
+            g_dragPixels[i] = 0xff000000u | ((tint & 0xffffff) + mix(bg, 0, tint >> 24));
+        }
+    }
+    g_dragWallpaper->UnlockBits(&src);
+    Render();
+}
+
+void EndDragPreview(HWND hwnd) {
+    KillTimer(hwnd, 3);
+    g_dragPlate.reset();
+    g_drag.nextPaint = g_drag.paintCost = 0;
+    g_drag.dirty = false;
+}
+
+// A rolling deadline avoids rounding 16.67 ms up to two 16 ms timer ticks.
+// Pointer events drive the animation. The timer also paints the last move
+// when the pointer stops before the next deadline.
+void UpdateDragPreview() {
+    if (!g_drag.moving || !g_drag.dirty || !g_dragWallpaper) return;
+    double now = NowSec();
+    if (now + 0.001 < g_drag.nextPaint) return;  // tolerate 1 ms of input jitter
+    g_drag.dirty = false;
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    POINT grab = {g_drag.preview.x + LONG(g_drag.grabX * W),
+                  g_drag.preview.y + LONG(g_drag.grabY * H)};
+    if (!GetMonitorInfoW(MonitorFromPoint(grab, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    PaintDragPreview(mi.rcMonitor);
+    double cost = NowSec() - now;
+    g_drag.paintCost += (cost - g_drag.paintCost) * 0.2;
+    // Target 60 Hz and back off when painting takes over ~22% of a core.
+    double interval = std::clamp(g_drag.paintCost * 4.5, 1.0 / 60.0, 0.150);
+    double due = g_drag.nextPaint + interval;
+    g_drag.nextPaint = due < now + interval * 0.5 ? now + interval : due;
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_TIMER: {
+            if (wp == 3) {
+                UpdateDragPreview();
+                return 0;
+            }
             if (wp == 1) {
                 static int ticks = 0;
                 bool dirty = g_dirty;
@@ -6162,7 +6600,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_MOUSEWHEEL: {
-            if (g_locked && !g_editMode) return 0;
+            if (g_drag.pending || (g_locked && !g_editMode)) return 0;
             POINT pt = {(short)LOWORD(lp), (short)HIWORD(lp)};
             ScreenToClient(hwnd, &pt);
             int ci = CellAt((float)pt.x, (float)pt.y);
@@ -6194,6 +6632,23 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_MOUSEMOVE: {
+            if (g_drag.pending) {
+                POINT pt;
+                if (!GetCursorPos(&pt)) return 0;
+                LONG dx = pt.x - g_drag.start.x, dy = pt.y - g_drag.start.y;
+                if (!g_drag.moving && std::abs(dx) < GetSystemMetrics(SM_CXDRAG) &&
+                    std::abs(dy) < GetSystemMetrics(SM_CYDRAG)) return 0;
+                if (g_drag.moving && g_drag.preview.x == g_winX + dx &&
+                    g_drag.preview.y == g_winY + dy) return 0;
+                if (!g_drag.moving && g_dragWallpaper) SetTimer(hwnd, 3, 16, nullptr);
+                g_drag.dirty = true;
+                g_drag.moving = true;
+                g_drag.preview = {g_winX + dx, g_winY + dy};
+                SetWindowPos(hwnd, nullptr, g_drag.preview.x, g_drag.preview.y, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                UpdateDragPreview();
+                return 0;
+            }
             float mx = (float)(short)LOWORD(lp), my = (float)(short)HIWORD(lp);
             if (!g_tracking) {
                 TRACKMOUSEEVENT te = {sizeof(te), TME_LEAVE, hwnd, 0};
@@ -6287,7 +6742,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return MA_NOACTIVATE;
         case WM_RBUTTONUP: {
             float rx = (float)(short)LOWORD(lp), ry = (float)(short)HIWORD(lp);
-            if (!g_bar.Contains(rx, ry)) return 0;
+            if (g_drag.pending || !g_bar.Contains(rx, ry)) return 0;
             if (g_editMode) g_editLastActivity = NowSec();
             ShowBarContextMenu(hwnd, CellAt(rx, ry));
             return 0;
@@ -6342,10 +6797,34 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 g_pressNotesCell = nh.cell;
                 g_pressNotesItem = nh.item;
                 SetCapture(hwnd);
+            } else if (g_place.CanDrag() && g_bar.Contains(dx, dy) && GetCursorPos(&g_drag.start)) {
+                SetCapture(hwnd);
+                g_drag.pending = GetCapture() == hwnd;
+                g_drag.grabX = dx / W;
+                g_drag.grabY = dy / H;
             }
             return 0;
         }
         case WM_LBUTTONUP: {
+            if (g_drag.pending) {
+                bool moved = g_drag.moving;
+                EndDragPreview(hwnd);
+                g_drag.pending = g_drag.moving = false;
+                ReleaseCapture();
+                if (moved) {
+                    POINT pt;
+                    MONITORINFOEXW mi{};
+                    mi.cbSize = sizeof(mi);
+                    if (GetCursorPos(&pt) &&
+                        GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi)) {
+                        g_place.device = mi.szDevice;
+                        Layout(&pt);
+                        SavePlacement();
+                    }
+                    Render();
+                }
+                return 0;
+            }
             float ux = (float)(short)LOWORD(lp), uy = (float)(short)HIWORD(lp);
             if (g_editMode) {
                 g_editLastActivity = NowSec();
@@ -6409,6 +6888,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         case WM_CAPTURECHANGED: {
             bool redraw = false;
+            if (g_drag.pending) {
+                redraw = g_drag.moving;
+                EndDragPreview(hwnd);
+                g_drag = {};
+            }
             if (g_scrubCell >= 0) {  // capture taken away while dragging: drop the drag, no seek
                 g_scrubCell = -1;
                 redraw = true;
@@ -6442,18 +6926,24 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             // The wallpaper message may arrive before the file is written, so the plate is not
             // rebuilt here; the timer's signature check (CheckWallpaper) refreshes it.
             if (wp == SPI_SETWORKAREA) {
+                if (g_drag.pending) ReleaseCapture();
                 Layout();
                 SetWindowPos(hwnd, nullptr, g_winX, g_winY, W, H, SWP_NOZORDER | SWP_NOACTIVATE);
                 Render();
             }
             return 0;
-        case WM_DISPLAYCHANGE:
         case WM_DPICHANGED:
+            if (g_drag.pending || LOWORD(wp) == g_barDpi) return 0;
+            [[fallthrough]];
+        case WM_DISPLAYCHANGE:
+            if (g_drag.pending) ReleaseCapture();
             Layout();
             Render();
             return 0;
         case WM_APP + 1:  // settings changed
+            if (g_drag.pending) ReleaseCapture();
             LoadSettings();
+            ApplyOrientationOverride();
             SyncPagesAfterSettings();
             if (g_cmdEvt) SetEvent(g_cmdEvt);  // media thread re-reads at once (browser setting)
             ApplyHotkey(hwnd);
@@ -6520,6 +7010,8 @@ DWORD WINAPI UiThread(LPVOID) {
     if (!editHostClassOk) Wh_Log(L"RegisterClassW(EditHost) failed: %lu", GetLastError());
 
     LoadSettings();
+    ApplyOrientationOverride();
+    LoadPlacement();
     InitPages();
     LoadNotes();
     Layout();
@@ -6549,6 +7041,7 @@ DWORD WINAPI UiThread(LPVOID) {
     g_hwnd = nullptr;
     g_frame.reset();
     g_glass.reset();
+    ClearDragCache();
     g_artBmp.reset();
     for (int i = 0; i < C_COUNT; i++) {
         g_stack[i].outCache.Reset();

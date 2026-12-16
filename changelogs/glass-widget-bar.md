@@ -1,3 +1,13 @@
+## 0.7.0 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/429f4d4a92e7f0b24177652d07d5f3536daaaa7c/mods/glass-widget-bar.wh.cpp))
+
+* Choose the display from the right-click menu.
+* Free positioning: drag the bar anywhere, across displays; the glass follows the wallpaper while you drag. **Lock position** keeps it in place.
+* Vertical mode from the right-click menu, remembered for your account.
+* Light theme next to the default dark theme.
+* Chinese calendar headers now show distinct weekdays (一 二 三 … 日) instead of the same character seven times.
+* New readme GIF showing all 28 languages.
+* Display selection, free positioning across monitors and the light theme were suggested by @mikeLKM in #8741. Thank you!
+
 ## 0.6.1 ([Dec 7, 2026](https://github.com/ramensoftware/windhawk-mods/blob/0917da1a6bc2fd05018c48f42ce728add99da067/mods/glass-widget-bar.wh.cpp))
 
 * Widget stacks: scroll over any cell to switch its widget (Clock, Calendar, Music, Weather, Notes) with a card-stack animation. Page dots show the current page; each cell remembers its page.

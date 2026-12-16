@@ -2,12 +2,78 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-16T10:00:57.000Z</updated>
+    <updated>2026-12-16T11:02:58.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Nimbus Menu 2.2.1]]></title>
+        <id>https://windhawk.net/mods/nimbus-menu#fbba14b6dd2ab8d2754fe530343c302deaf3d9c3</id>
+        <link href="https://windhawk.net/mods/nimbus-menu"/>
+        <updated>2026-12-16T11:02:58.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fix: with the tray on, the bar could crash (heap corruption) whenever the docks were rebuilt, at start or after a settings change. Destroying a dock waits on Explorer, and tray messages sent meanwhile walked the list of docks while a deleted one was still in it. The list is now emptied before any dock is destroyed.</li>
+<li>Fix: the bar no longer sends &quot;TaskbarCreated&quot; to its own windows when it asks apps to add their tray icons again, which rebuilt every dock a few seconds after starting.</li>
+</ul>
+]]></content>
+        <author>
+            <name>igoredm</name>
+            <uri>https://github.com/igoredm</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Glass Widget Bar 0.7.0]]></title>
+        <id>https://windhawk.net/mods/glass-widget-bar#429f4d4a92e7f0b24177652d07d5f3536daaaa7c</id>
+        <link href="https://windhawk.net/mods/glass-widget-bar"/>
+        <updated>2026-12-16T11:02:52.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Choose the display from the right-click menu.</li>
+<li>Free positioning: drag the bar anywhere, across displays; the glass follows the wallpaper while you drag. <strong>Lock position</strong> keeps it in place.</li>
+<li>Vertical mode from the right-click menu, remembered for your account.</li>
+<li>Light theme next to the default dark theme.</li>
+<li>Chinese calendar headers now show distinct weekdays (一 二 三 … 日) instead of the same character seven times.</li>
+<li>New readme GIF showing all 28 languages.</li>
+<li>Display selection, free positioning across monitors and the light theme were suggested by @mikeLKM in #8741. Thank you!</li>
+</ul>
+]]></content>
+        <author>
+            <name>TheRealAlperN</name>
+            <uri>https://github.com/Thevzai</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.1.0]]></title>
+        <id>https://windhawk.net/mods/vista-tray-flyouts#917510a2be862c75f0cc806fc23c62a7cf5eebb0</id>
+        <link href="https://windhawk.net/mods/vista-tray-flyouts"/>
+        <updated>2026-12-16T11:02:46.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Improved the battery flyout (now looks similar to Windows Vista's)</li>
+<li>Added the option to draw icons from the system theme</li>
+<li>Added the option to change the network access text</li>
+</ul>
+]]></content>
+        <author>
+            <name>chartersamster</name>
+            <uri>https://github.com/notalocalmoderator</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Cursor Theme Sync 0.7.0]]></title>
+        <id>https://windhawk.net/mods/cursor-theme-sync#8384f51be5c304208bceeab427b04014a6dc33c0</id>
+        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
+        <updated>2026-12-16T11:02:40.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The cursors are re-applied when another mod or program reloads them from the registry scheme (for example cursor-idle-fade), detected on mouse input, a change of the cursor scheme in the registry, or the settings change broadcast.</li>
+<li>Removed the diagnostic storage values.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Anqarium</name>
+            <uri>https://github.com/Anqarium</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Windows 8/8.1 Display Switch Recreation 1.1.0]]></title>
         <id>https://windhawk.net/mods/win8-display-switch-recreation#2f63a4d0c1cc044e350409e54bdd3d74473d0a91</id>
@@ -416,76 +482,6 @@ on display updates, the selected area, hardware, and encoder throughput.</p>
         <author>
             <name>Lemon</name>
             <uri>https://github.com/its-lemon</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Thumbnail Stats 1.9.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-thumbnail-stats#dad80fc20f908eaf3ae5bd1aee2cc150c1467352</id>
-        <link href="https://windhawk.net/mods/taskbar-thumbnail-stats"/>
-        <updated>2026-12-14T23:02:50.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix the stats line not showing in v1.9.2: the window of a thumbnail is now read from the thumbnail's ThumbnailSource property).</li>
-</ul>
-]]></content>
-        <author>
-            <name>HaVeN80</name>
-            <uri>https://github.com/haven80</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Scheme Extension 1.6.6]]></title>
-        <id>https://windhawk.net/mods/cursor-scheme-extension#c2bed3fe07b1dd5beded6da741c1074fcc05ddb9</id>
-        <link href="https://windhawk.net/mods/cursor-scheme-extension"/>
-        <updated>2026-12-14T23:02:44.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added separate indicators for moving, copying and creating links. Each can be turned off independently.</li>
-<li>Added a choice of no background, a circle or a square, with separate colors for the icon, background and outline. Indicators scale with the pointer and adapt to its shape.</li>
-<li>Added an option to use the scheme’s Unavailable pointer when a drop is blocked.</li>
-<li>Optimized animated cursor processing by reserving the full ANI output buffer up front, avoiding repeated allocations and data copies.</li>
-<li>Stopped redundant checks for the Location Select and Person Select pointers after switching back to Aero.</li>
-</ul>
-]]></content>
-        <author>
-            <name>CTravkin</name>
-            <uri>https://github.com/CTravkin</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Wireless Quick Settings 1.1.0]]></title>
-        <id>https://windhawk.net/mods/wireless-quick-settings#8097e7da0e6a00f3d726e3de0f17d8207c390b58</id>
-        <link href="https://windhawk.net/mods/wireless-quick-settings"/>
-        <updated>2026-12-14T18:04:48.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added an option to use the accent color as the flyout's background when &quot;Show accent color on Start and taskbar&quot; is turned on in Windows, so the flyout matches the taskbar.</li>
-<li>Added &quot;Close on outside click&quot; (on by default) and &quot;Close on app switch&quot; (off by default). Credits to <a href="https://github.com/AliAl-ojeely">AliAl-ojeely</a>.</li>
-</ul>
-]]></content>
-        <author>
-            <name>0Allu</name>
-            <uri>https://github.com/0Allu</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Border Switch 2.1.8]]></title>
-        <id>https://windhawk.net/mods/windows-border-switch#cba46a44c18b5e0c6ae2fd5f77304429150607f5</id>
-        <link href="https://windhawk.net/mods/windows-border-switch"/>
-        <updated>2026-12-14T18:04:42.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Add custom and Windows accent colors for window and system panel borders.</li>
-<li>Add corner rounding settings for windows and supported system panels.</li>
-<li>Allow separate border colors and corner styles for active windows, inactive windows, and dialogs.</li>
-<li>Add per-app overrides for border colors and corner styles.</li>
-<li>Make title bar accent suppression independent of window border settings.</li>
-<li>Improve detection of existing system panels and reduce unnecessary UI scans.</li>
-<li>Preserve panel layout when hiding borders.</li>
-<li>Fix title bar accent colors persisting after windows lose focus.</li>
-<li>Improve stability when applying settings and unloading the mod.</li>
-</ul>
-<p><strong>Important:</strong> Due to the new settings structure, updating from an earlier version resets all mod settings to their defaults. Please reapply any custom settings after updating.</p>
-]]></content>
-        <author>
-            <name>CTravkin</name>
-            <uri>https://github.com/CTravkin</uri>
         </author>
     </entry>
 </feed>

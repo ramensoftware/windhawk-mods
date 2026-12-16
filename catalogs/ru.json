@@ -4751,7 +4751,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796763830000,
+        "updated": 1797418960000,
         "users": 31
       },
       "metadata": {
@@ -4764,7 +4764,7 @@
         ],
         "license": "MIT",
         "name": "Cursor Theme Sync",
-        "version": "0.5.1"
+        "version": "0.7.0"
       }
     },
     "cursor-trail": {
@@ -10628,20 +10628,20 @@
         "ratingUsers": 44,
         "reviews": 0,
         "trendingSorting": 7.477247071756372,
-        "updated": 1796655819000,
+        "updated": 1797418972000,
         "users": 1862
       },
       "metadata": {
         "author": "TheRealAlperN",
         "compilerOptions": "-lgdiplus -lgdi32 -luser32 -lshell32 -lole32 -loleaut32 -ladvapi32 -lruntimeobject -lshcore -lwinhttp -ldwmapi -lwinmm -luxtheme -lcomctl32",
-        "description": "A frosted-glass desktop bar with an analog clock, a calendar and music controls, with optional weather",
-        "github": "https://github.com/TheRealAlperN",
+        "description": "A movable glass bar for your desktop with a clock, calendar, music, notes and optional weather",
+        "github": "https://github.com/Thevzai",
         "include": [
           "windhawk.exe"
         ],
         "license": "GPL-3.0",
         "name": "Glass Widget Bar",
-        "version": "0.6.1"
+        "version": "0.7.0"
       }
     },
     "glide-smooth-scrolling": {
@@ -14351,7 +14351,7 @@
         "ratingUsers": 46,
         "reviews": 0,
         "trendingSorting": 3.185634781167327,
-        "updated": 1797174008000,
+        "updated": 1797418978000,
         "users": 498
       },
       "metadata": {
@@ -14365,7 +14365,7 @@
           "explorer.exe"
         ],
         "name": "Nimbus Menu",
-        "version": "2.2.0"
+        "version": "2.2.1"
       }
     },
     "no-click-touchpad-tap-and-hold": {
@@ -24961,19 +24961,19 @@
         "ratingUsers": 2,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1796421856000,
+        "updated": 1797418966000,
         "users": 77
       },
       "metadata": {
         "author": "chartersamster",
-        "compilerOptions": "-lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject",
-        "description": "Hover tooltips for system tray icons from Windows Vista",
+        "compilerOptions": "-lole32 -loleaut32 -luuid -lgdi32 -lmsimg32 -luser32 -lshcore -lpowrprof -lshlwapi -lruntimeobject -ladvapi32",
+        "description": "Pop-up flyouts for system tray icons styled as Windows Vista.",
         "github": "https://github.com/notalocalmoderator",
         "include": [
           "explorer.exe"
         ],
         "name": "Windows Vista-styled Systray Tooltips",
-        "version": "1.0.0"
+        "version": "1.1.0"
       }
     },
     "visual-studio-anti-rich-header": {

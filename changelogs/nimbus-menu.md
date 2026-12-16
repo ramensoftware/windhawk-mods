@@ -1,3 +1,8 @@
+## 2.2.1 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/fbba14b6dd2ab8d2754fe530343c302deaf3d9c3/mods/nimbus-menu.wh.cpp))
+
+* Fix: with the tray on, the bar could crash (heap corruption) whenever the docks were rebuilt, at start or after a settings change. Destroying a dock waits on Explorer, and tray messages sent meanwhile walked the list of docks while a deleted one was still in it. The list is now emptied before any dock is destroyed.
+* Fix: the bar no longer sends "TaskbarCreated" to its own windows when it asks apps to add their tray icons again, which rebuilt every dock a few seconds after starting.
+
 ## 2.2.0 ([Dec 13, 2026](https://github.com/ramensoftware/windhawk-mods/blob/09d7ec67b6978d409913fd58d201d57e3a60d956/mods/nimbus-menu.wh.cpp))
 
 * Clock panel: a timer of any length (typed or with − and +), a stopwatch and Pomodoro with its own focus and break, always the same height; up to three time zones. The dock's clock shows what's left, and the panel says when it ends.

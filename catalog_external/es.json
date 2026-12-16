@@ -369,6 +369,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "bluetooth-auto-device-switcher": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797420306060,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797420306060,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Baalgarthem",
+        "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshell32 -lpropsys -lgdi32 -ldwmapi -lgdiplus",
+        "description": "Automatically switches audio output and/or input when Bluetooth devices connect or disconnect, pauses playback on confirmed disconnects, and displays customizable semantic notifications",
+        "github": "https://github.com/Baalgarthem",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Bluetooth Auto-Device Switcher",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8799",
+      "source": {
+        "sha256": "edde4baa7202eefdfdc58d734a292d482359a4273019200a39e2c2898df1e19e",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88fff5638f535bb484264bbfe1bfeb9ba24d173e/mods/bluetooth-auto-device-switcher.wh.cpp"
+      }
+    },
     "center-all-windows": {
       "details": {
         "defaultSorting": 27,
