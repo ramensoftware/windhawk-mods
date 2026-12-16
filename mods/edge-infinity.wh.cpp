@@ -7,7 +7,7 @@
 // @github          https://github.com/julianom71
 // @homepage        https://github.com/julianom71/edge-infinity
 // @license         MIT
-// @architecture    x86-64
+// @architecture    amd64
 // @include         msedge.exe
 // @compilerOptions -ldwmapi -lshell32 -lole32
 // ==/WindhawkMod==
