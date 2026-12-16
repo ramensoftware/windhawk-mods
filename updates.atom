@@ -2,12 +2,32 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-16T12:05:10.000Z</updated>
+    <updated>2026-12-16T15:00:49.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Smart Process Priority & RAM Optimizer 1.1.2]]></title>
+        <id>https://windhawk.net/mods/smart-process-priority-ram-optimizer#ef9b60c1d6fce206c14905657af10ad521763b5a</id>
+        <link href="https://windhawk.net/mods/smart-process-priority-ram-optimizer"/>
+        <updated>2026-12-16T15:00:49.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Stop treating Windows shell overlays, fullscreen browser videos, media players, and code editors as 3D games</li>
+<li>Fix High Performance power plan activation failing with an invalid parameter error</li>
+<li>Fix inactive browser tabs, closed video streams, and idle high-memory apps staying locked in memory</li>
+<li>Use smooth auto-adaptive memory thresholds for any RAM size starting from 4 GB, with manual override still supported</li>
+<li>Prevent aggressive memory trimming when plenty of free RAM is available and back off automatically if an app reloads pages</li>
+<li>Protect active disk writes, compilers, and language servers from background CPU throttling</li>
+<li>General bug fixes and stability improvements</li>
+</ul>
+]]></content>
+        <author>
+            <name>gilnett</name>
+            <uri>https://github.com/gilnett</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Win+V Panel Tweaks 1.4.0]]></title>
         <id>https://windhawk.net/mods/winv-panel-tweaks#410b9eeddda5e7f9e9eeb1c9c1899b8422ecd8b1</id>
@@ -461,24 +481,6 @@ on display updates, the selected area, hardware, and encoder throughput.</p>
         <author>
             <name>HeyOkay</name>
             <uri>https://github.com/HeyOkay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Chrome Acrylic Titlebar 1.2.0]]></title>
-        <id>https://windhawk.net/mods/chrome-acrylic-titlebar#9153ebcdf0f908b2167cb921e91732288641bba1</id>
-        <link href="https://windhawk.net/mods/chrome-acrylic-titlebar"/>
-        <updated>2026-12-15T07:03:56.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Support Helium. The symbol cache covers its releases too.</li>
-<li>Show the backdrop behind vertical tabs. When the collapsed strip expands over the page, it becomes translucent over a blurred view of the page.</li>
-<li>Keep the hover highlight on inactive tabs in Helium.</li>
-<li>Installed web apps keep their own title bar by default, so their title text stays readable. The new &quot;Installed web apps&quot; setting shows the effect in them too.</li>
-<li>The symbol cache also covers builds in a partial rollout and builds that stopped rolling out in the last 7 days.</li>
-</ul>
-]]></content>
-        <author>
-            <name>shiinamachi</name>
-            <uri>https://github.com/kentakang</uri>
         </author>
     </entry>
 </feed>

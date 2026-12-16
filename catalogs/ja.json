@@ -18605,7 +18605,7 @@
         "ratingUsers": 84,
         "reviews": 0,
         "trendingSorting": 4.931756497980243,
-        "updated": 1795471502000,
+        "updated": 1797433249000,
         "users": 3159
       },
       "metadata": {
@@ -18619,7 +18619,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Smart Process Priority & RAM Optimizer",
-        "version": "1.1.1"
+        "version": "1.1.2"
       }
     },
     "smooth-desktop-icons-auto-hide": {

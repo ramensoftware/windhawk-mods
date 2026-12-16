@@ -1,3 +1,13 @@
+## 1.1.2 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/ef9b60c1d6fce206c14905657af10ad521763b5a/mods/smart-process-priority-ram-optimizer.wh.cpp))
+
+- Stop treating Windows shell overlays, fullscreen browser videos, media players, and code editors as 3D games
+- Fix High Performance power plan activation failing with an invalid parameter error
+- Fix inactive browser tabs, closed video streams, and idle high-memory apps staying locked in memory
+- Use smooth auto-adaptive memory thresholds for any RAM size starting from 4 GB, with manual override still supported
+- Prevent aggressive memory trimming when plenty of free RAM is available and back off automatically if an app reloads pages
+- Protect active disk writes, compilers, and language servers from background CPU throttling
+- General bug fixes and stability improvements
+
 ## 1.1.1 ([Nov 23, 2026](https://github.com/ramensoftware/windhawk-mods/blob/796dc6024cf28ef0f8046323f1b4a184a6781ffb/mods/smart-process-priority-ram-optimizer.wh.cpp))
 
 - Enhance game detection for full-screen and registered Windows games
