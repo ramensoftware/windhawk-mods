@@ -2,7 +2,7 @@
 // @id              brisa-folders
 // @name            Brisa macOS File Explorer
 // @description     macOS-style window look and controls, blue folders, Finder-style Columns and Gallery for Windows 11 File Explorer.
-// @version         1.1.0.3
+// @version         1.1.0.4
 // @author          Alex Lopez Perez
 // @github          https://github.com/alex-alp-plugins
 // @include         explorer.exe
@@ -16,19 +16,28 @@
 // https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-file-explorer-styler.wh.cpp
 // https://github.com/m417z/my-windhawk-mods
 // GPL v3. Full license below. No warranty. This fork replaces the theme catalog,
-// integrates Brisa, adds diagnostics and removes the upstream statistics timer.
+// integrates Brisa and removes the upstream statistics and remote-image code.
 
 // ==WindhawkModReadme==
 /*
 # Brisa macOS File Explorer
-By Alex Lopez Perez | Experimental (beta 3) | Windows 11 x64, modern File Explorer
+By Alex Lopez Perez | Experimental (beta 4) | Windows 11 x64, modern File Explorer
 
 Project repository: https://github.com/alex-alp-plugins/brisa-macos-file-explorer
 
 ![Brisa Columns view in dark mode](https://raw.githubusercontent.com/alex-alp-plugins/brisa-macos-file-explorer/main/assets/brisa-columns-dark.webp)
 
-Disable Windows 11 File Explorer Styler and other Explorer XAML styling tools
-before enabling Brisa. No other mod, profile or separate browser is required.
+**Compatibility:** Brisa's built-in styling and tab spacing use XAML Diagnostics.
+Only one consumer can use it in explorer.exe. Disable Windows 11 File Explorer
+Styler, ExplorerBlurMica, UWPSpy and TranslucentTB if they use XAML Diagnostics
+in that process before enabling Brisa. If a conflict occurs, disable one of the
+consumers and reopen Explorer. The conflict prompt identifies Brisa. If Brisa yields diagnostics to another
+consumer, it hides its replacement strip and retains native window controls;
+reload Brisa after disabling the other consumer.
+Brisa has no remote-image downloader or network retry/cache subsystem. Its
+fixed XAML theme does not accept arbitrary style, constant or resource overrides
+from settings. Explorer itself may still access the network in normal use.
+No other mod, profile or separate browser is required.
 The four view buttons beside the traffic lights open Icons, List with details,
 Columns and Gallery. Hover for the name. The chevron opens the full layout menu.
 Columns and Gallery support folders on a local fixed drive. In Columns, select a
@@ -55,7 +64,7 @@ Other shell surfaces in the same process may also show blue folders. Custom icon
 overlays, cloud items and cached views may retain native artwork. The original
 thumbnail provider still runs; this is a visual change, not a privacy feature.
 Turn off macOS Classic folders to restore native artwork and reopen the window.
-Hide native window buttons temporarily removes the system menu (Alt+Space may be unavailable). Brisa adds a floating control strip to the
+Native caption buttons are retained by default. Enable Hide native window buttons if you prefer only the Brisa controls; this temporarily removes the system menu (Alt+Space may be unavailable). Brisa adds a floating control strip to the
 most recently active visible Explorer window. This is an experimental source build, not a certified release.
 Red closes the whole window. Turn Traffic lights off if the strip overlaps tabs.
 
@@ -65,15 +74,22 @@ A match means a rule was attempted, not that Windows rendered every value.
 Disable Brisa and reopen Explorer to undo. No registry theme edits are needed.
 
 Includes the open-source styling engine from Windows 11 File Explorer Styler
-1.7.2 by m417z and contributors, distributed under GNU GPL v3.
+1.7.2 by m417z and contributors, distributed under GNU GPL v3. Brisa is a
+coordinated Explorer experience: its tab spacing, window controls, view
+selector, Columns, Gallery, path bar, folder artwork and sidebar are designed
+to work together. The fork must be maintained against upstream engine fixes. The direct
+VisualTreeHelper approach is being investigated for a future version; until
+it covers all required XAML islands safely, this beta retains diagnostics.
+The existing Columns and Caption Buttons mods are alternatives, not required
+dependencies. Avoid enabling overlapping mods at the same time.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
-- hideNativeButtons: true
+- hideNativeButtons: false
   $name: Hide native window buttons
-  $description: Hide Windows caption buttons while the replacement strip is visible. This can disable Alt+Space and the native maximize hover menu.
+  $description: Optional. Hide Windows caption buttons while the replacement strip is visible. This can disable Alt+Space and the native maximize hover menu.
 - keepLights: true
   $name: Keep traffic lights visible
   $description: Keep colors on the last Explorer window when focus changes. Click once to reactivate an inactive window.
@@ -86,8 +102,12 @@ Includes the open-source styling engine from Windows 11 File Explorer Styler
 - viewMenu: true
   $name: View buttons and menu
   $description: Show direct view buttons and the full layout menu beside the traffic lights. Requires Traffic lights.
-- controlTone: 0
-  $name: Controls and sidebar appearance (0 system, 1 light, 2 dark)
+- controlToneMode: system
+  $name: Controls and sidebar appearance
+  $options:
+  - system: System
+  - light: Light
+  - dark: Dark
 - dotSize: 12
   $name: Traffic light diameter (10 to 16)
 - sidebarHeight: 28
@@ -103,7 +123,7 @@ Includes the open-source styling engine from Windows 11 File Explorer Styler
   $description: >-
     Optional override. Brisa leaves the native window material unchanged by default.
   $options:
-  - "": Default for the selected theme
+  - "": Brisa default (native window material)
   - default: Windows default
   - acrylicblur: Blur (AccentBlurBehind)
   - acrylic: Acrylic
@@ -117,26 +137,6 @@ Includes the open-source styling engine from Windows 11 File Explorer Styler
   $options:
   - "": Entire window
   - explorerFrame: File Explorer frame only
-- styleConstants: [""]
-  $name: Style constants
-  $description: >-
-    Optional advanced settings. Leave blank for the built-in design.
-- controlStyles:
-  - - target: ""
-      $name: Target
-    - styles: [""]
-      $name: Styles
-  $name: Control styles
-- themeResourceVariables: [""]
-  $name: Resource variables
-  $description: >-
-    Use "Key=Value" to override an existing resource with a new value.
-
-    Use "Key@Dark=Value" or "Key@Light=Value" to define theme-aware resources
-    that can be referenced with {ThemeResource Key} in styles.
-
-    The ":=" syntax can be used to set a XAML value. For details, refer to the
-    mod description.
 - explorerFrameContainerHeight: 0
   $name: Explorer frame container height
   $description: >-
@@ -192,6 +192,8 @@ struct Theme {
 // clang-format off
 
 std::atomic<bool> brisaLayoutReady{false};
+std::atomic<bool> brisaDiagnosticsYielded{false};
+namespace BrisaUI { void requestRefresh(); }
 const Theme g_themeBrisa = {{
     ThemeTargetStyles{L"FileExplorerExtensions.AddressBarControl > Grid#PART_LayoutRoot", {
         L"CornerRadius=12",
@@ -851,6 +853,8 @@ HRESULT InjectWindhawkTAP() noexcept
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstring>
+#include <iterator>
 #include <filesystem>
 #include <limits>
 #include <list>
@@ -887,13 +891,11 @@ using namespace std::string_view_literals;
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
-#include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Effects.h>
-#include <winrt/Windows.Networking.Connectivity.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.System.Power.h>
 #include <winrt/Windows.UI.ViewManagement.h>
@@ -1482,145 +1484,6 @@ StyleVariableState* GetStyleVariableState() {
 }
 
 thread_local bool g_elementPropertyModifying;
-
-// An image with a remote source fails to load when the process starts before
-// the network is up. Such images are tracked so that the load can be retried
-// once there's internet access, and are cached in a file in the mod storage
-// folder, which is what's loaded when it's there, so that the image shows up at
-// once and offline. Only a target which has no image is retried, and only a
-// source which isn't showing anything is replaced, so an image that's currently
-// displayed can't be blanked out.
-struct TrackedImage {
-    // An ImageBrush or an Image element. Both hold an image source which can
-    // fail to load and both report the outcome, but through unrelated types, so
-    // the source is addressed by DependencyProperty and each type gets its own
-    // revoker pair.
-    winrt::weak_ref<DependencyObject> target;
-    DependencyProperty sourceProperty{nullptr};
-    // The remote address: the entry's identity and what's downloaded, even
-    // while the cached file is what's loaded.
-    winrt::Windows::Foundation::Uri uri{nullptr};
-    std::wstring url;
-    // The cached copy of the image, empty when there's no cache folder.
-    std::filesystem::path cachePath;
-
-    // Decode properties of the BitmapImage the style declared, reapplied to the
-    // BitmapImage a retry creates.
-    int32_t decodePixelWidth = 0;
-    int32_t decodePixelHeight = 0;
-    Media::Imaging::DecodePixelType decodePixelType =
-        Media::Imaging::DecodePixelType::Physical;
-    Media::Imaging::BitmapCreateOptions createOptions =
-        Media::Imaging::BitmapCreateOptions::None;
-    bool autoPlay = true;
-
-    Media::ImageBrush::ImageFailed_revoker brushImageFailedRevoker;
-    Media::ImageBrush::ImageOpened_revoker brushImageOpenedRevoker;
-    Controls::Image::ImageFailed_revoker elementImageFailedRevoker;
-    Controls::Image::ImageOpened_revoker elementImageOpenedRevoker;
-
-    // Whether the target has an image. Retries target the ones which don't.
-    bool loaded = false;
-
-    // Whether the target is loading from the cached file rather than from the
-    // remote address, which is what a load failure is judged by.
-    bool usingCache = false;
-
-    // The BitmapImage the last retry assigned to the target, which is the mod's
-    // value just like the one the style declared.
-    winrt::weak_ref<Media::Imaging::BitmapImage> retryImage;
-
-    ULONGLONG lastRetryTick = 0;
-    int retryCount = 0;
-};
-
-struct TrackedImagesForThread {
-    // Entries are held by shared_ptr so that event handlers can reference them
-    // via a weak_ptr and do nothing once an entry is gone.
-    std::list<std::shared_ptr<TrackedImage>> images;
-    winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher{nullptr};
-    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer retryTimer{nullptr};
-    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer::Tick_revoker
-        retryTimerTickRevoker;
-    // Tick the scheduled retry round is due at, zero if none is scheduled.
-    ULONGLONG retryDueTick = 0;
-};
-
-thread_local TrackedImagesForThread g_trackedImagesForThread;
-
-// The remote address of each cached file which has been substituted for one, so
-// that a target given an already substituted source is tracked as well.
-// Outlives the entries, since the style value it describes is shared by targets
-// which come and go. Thread local like that value.
-thread_local std::unordered_map<std::wstring, winrt::Windows::Foundation::Uri>
-    g_imageCacheUriRemotes;
-
-// A single connectivity transition raises several network status events, and
-// the state right after the first one isn't final yet.
-constexpr DWORD kNetworkChangeDebounceMs = 2000;
-
-// Minimum delay between the retries of an image, doubling with each attempt up
-// to about five minutes. Also keeps a retry from being started while the
-// previous one is still loading.
-constexpr ULONGLONG kImageRetryBaseDelayMs = 5000;
-constexpr int kImageRetryMaxBackoffShift = 6;
-constexpr ULONGLONG kImageRetryMaxDelayMs = kImageRetryBaseDelayMs
-                                            << kImageRetryMaxBackoffShift;
-
-// Caps the attempts of an image, bounding the series of retries which a failure
-// starts. The count starts over once the image has been idle for the maximum
-// delay, so connectivity which returns much later can still recover it.
-constexpr int kImageRetryMaxCount = 20;
-
-// Guards the globals below it. The network status handler acquires it, so it
-// must never be held while adding or removing that handler: the event source
-// can wait for an invocation which is already in flight, and registering from a
-// UI thread pumps messages, which can re-enter this code on the same thread.
-std::mutex g_imageRetryMutex;
-bool g_imageRetryActive;
-// Set once the mod is being unloaded, so that nothing which runs during the
-// uninitialization tracks an image again.
-bool g_imageRetryStopping;
-// The dispatcher of each UI thread which has tracked images, used to run a
-// retry on the thread that owns the image.
-std::vector<winrt::weak_ref<winrt::Microsoft::UI::Dispatching::DispatcherQueue>>
-    g_imageRetryDispatchers;
-winrt::event_token g_networkStatusChangedToken;
-// Set while a thread is registering the handler outside the mutex, so that a
-// concurrent or re-entrant call doesn't register a second one.
-bool g_networkStatusChangedRegistering;
-// Callbacks which are on their way into mod code, counted so that the module
-// isn't freed out from under them.
-size_t g_imageRetryPendingCallbacks;
-std::condition_variable g_imageRetryPendingCallbacksCv;
-
-// A cached file is fetched again once it's this old, and its write time is
-// stamped whether or not the fetch gets through, so that the write time doubles
-// as when the file was last known to be in use.
-constexpr ULONGLONG kImageCacheRefreshIntervalMs = 7ULL * 24 * 60 * 60 * 1000;
-// A file which nothing stamps ages until it's swept. Long enough for a theme
-// which is switched away from and back to keep its images.
-constexpr ULONGLONG kImageCacheMaxUnusedMs = 30ULL * 24 * 60 * 60 * 1000;
-
-// Guards the globals below it.
-std::mutex g_imageDownloadMutex;
-// The URL of each image to fetch, or an empty string for a cache sweep. The
-// path a URL is cached at follows from the URL, so it isn't carried along.
-std::list<std::wstring> g_imageDownloadQueue;
-// The URL of every queued and in flight job, so that one image isn't fetched
-// twice at once. A job which failed is dropped: the retries of the image it's
-// for are what ask again, and they're already paced and capped.
-std::unordered_set<std::wstring> g_imageDownloadUrls;
-// The URL of every cached file which failed to load, taking the images it's
-// for back to the remote address for the rest of the process. Not per entry,
-// since the file is what was rejected and the entries which share the URL
-// would otherwise hand it out again. Global for the same reason: the file is
-// process wide, not thread wide.
-std::unordered_set<std::wstring> g_imageCacheRejectedUrls;
-PTP_WORK g_imageDownloadWork;
-// Whether a callback is draining the queue; a job added meanwhile joins it.
-bool g_imageDownloadRunning;
-bool g_imageDownloadStopping;
 
 enum class ResourceVariableTheme {
     None,
@@ -3219,1078 +3082,6 @@ void XamlBlurBrush::RefreshBrush()
 // clang-format on
 ////////////////////////////////////////////////////////////////////////////////
 
-// Helper functions for tracking, caching and retrying remote image loads.
-
-// Reports true if the query itself fails, as a retry which turns out to be
-// pointless is harmless, while skipping a necessary one leaves images missing.
-bool HasInternetAccess() {
-    try {
-        auto profile = winrt::Windows::Networking::Connectivity::
-            NetworkInformation::GetInternetConnectionProfile();
-        return profile && profile.GetNetworkConnectivityLevel() ==
-                              winrt::Windows::Networking::Connectivity::
-                                  NetworkConnectivityLevel::InternetAccess;
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        return true;
-    }
-}
-
-// The folder the remote images are cached in, empty if it's not available, in
-// which case images are only ever loaded from their remote source.
-const std::filesystem::path& GetImageCacheDir() {
-    static const std::filesystem::path dir = []() -> std::filesystem::path {
-        WCHAR storagePathBuffer[MAX_PATH];
-        if (!Wh_GetModStoragePath(storagePathBuffer,
-                                  ARRAYSIZE(storagePathBuffer))) {
-            Wh_Log(L"Wh_GetModStoragePath failed");
-            return std::filesystem::path();
-        }
-
-        auto path = std::filesystem::path{storagePathBuffer} / L"images";
-
-        std::error_code ec;
-        std::filesystem::create_directories(path, ec);
-        if (!std::filesystem::is_directory(path, ec)) {
-            Wh_Log(L"Failed to create %s", path.c_str());
-            return std::filesystem::path();
-        }
-
-        return path;
-    }();
-
-    return dir;
-}
-
-// The cached copy of a remote image, named uniquely after its URL. Empty when
-// there's no cache folder. The extension of the URL is kept so that the folder
-// can be looked through.
-std::filesystem::path ImageCachePath(std::wstring_view url) {
-    const auto& cacheDir = GetImageCacheDir();
-    if (cacheDir.empty()) {
-        return std::filesystem::path();
-    }
-
-    // FNV-1a; one mod's folder, so an unlikely collision is good enough.
-    uint64_t hash = 14695981039346656037ULL;
-    for (wchar_t c : url) {
-        hash ^= (uint16_t)c;
-        hash *= 1099511628211ULL;
-    }
-
-    WCHAR hashString[17];
-    swprintf_s(hashString, L"%016llx", hash);
-
-    std::wstring name = hashString;
-
-    auto urlPath = url.substr(0, url.find_first_of(L"?#"));
-    auto extension = std::filesystem::path(urlPath).extension().native();
-    if (extension.length() >= 2 && extension.length() <= 5 &&
-        std::all_of(extension.begin() + 1, extension.end(), [](wchar_t c) {
-            return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') ||
-                   (c >= L'0' && c <= L'9');
-        })) {
-        name += extension;
-    }
-
-    return cacheDir / name;
-}
-
-// XAML loads a local image through a file URI.
-winrt::Windows::Foundation::Uri ImageCacheFileUri(
-    const std::filesystem::path& path) {
-    // Room for every character to be escaped, plus the scheme.
-    std::wstring uri(path.native().size() * 3 + 16, L'\0');
-
-    DWORD uriLength = (DWORD)uri.size();
-    HRESULT hr = UrlCreateFromPath(path.c_str(), uri.data(), &uriLength, 0);
-    if (FAILED(hr)) {
-        Wh_Log(L"UrlCreateFromPath returned 0x%08X", hr);
-        return nullptr;
-    }
-
-    uri.resize(uriLength);
-
-    try {
-        return winrt::Windows::Foundation::Uri(uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        return nullptr;
-    }
-}
-
-// The time since a file was written.
-ULONGLONG FileAgeMs(std::filesystem::file_time_type writeTime) {
-    auto age = std::filesystem::file_time_type::clock::now() - writeTime;
-
-    // A file stamped in the future, e.g. after a clock change, is brand new.
-    if (age.count() <= 0) {
-        return 0;
-    }
-
-    return std::chrono::duration_cast<std::chrono::milliseconds>(age).count();
-}
-
-// The time since a file was written, nullopt if there's no such file.
-std::optional<ULONGLONG> FileAgeMs(const std::filesystem::path& path) {
-    std::error_code ec;
-    auto writeTime = std::filesystem::last_write_time(path, ec);
-    if (ec) {
-        return std::nullopt;
-    }
-
-    return FileAgeMs(writeTime);
-}
-
-void TouchFile(const std::filesystem::path& path) {
-    std::error_code ec;
-    std::filesystem::last_write_time(
-        path, std::filesystem::file_time_type::clock::now(), ec);
-}
-
-// Removes the files which haven't been stamped for a long time, which is what
-// becomes of a theme's images once it's out of use, and of what an interrupted
-// download leaves behind.
-void SweepImageCache() {
-    const auto& cacheDir = GetImageCacheDir();
-    if (cacheDir.empty()) {
-        return;
-    }
-
-    Wh_Log(L"Sweeping the image cache");
-
-    try {
-        std::error_code ec;
-        for (const auto& entry :
-             std::filesystem::directory_iterator(cacheDir, ec)) {
-            if (!entry.is_regular_file(ec)) {
-                continue;
-            }
-
-            auto writeTime = entry.last_write_time(ec);
-            if (ec || FileAgeMs(writeTime) < kImageCacheMaxUnusedMs) {
-                continue;
-            }
-
-            Wh_Log(L"Removing unused cached image: %s",
-                   entry.path().filename().c_str());
-            std::filesystem::remove(entry.path(), ec);
-        }
-    } catch (const std::exception& ex) {
-        Wh_Log(L"Error sweeping the image cache: %S", ex.what());
-    }
-}
-
-// Via a temporary file, so that a partial or failed response, which the engine
-// writes before the status code is known, never becomes the cached image.
-void DownloadImage(const std::wstring& url) {
-    auto cachePath = ImageCachePath(url);
-    if (cachePath.empty()) {
-        return;
-    }
-
-    auto tempPath = cachePath;
-    tempPath += L".tmp" + std::to_wstring(GetCurrentProcessId());
-
-    bool succeeded = false;
-
-    WH_GET_URL_CONTENT_OPTIONS options{
-        .optionsSize = sizeof(options),
-        .targetFilePath = tempPath.c_str(),
-    };
-
-    if (const WH_URL_CONTENT* urlContent =
-            Wh_GetUrlContent(url.c_str(), &options)) {
-        if (urlContent->statusCode == 200) {
-            succeeded = true;
-        } else {
-            Wh_Log(L"Wh_GetUrlContent returned %d", urlContent->statusCode);
-        }
-
-        Wh_FreeUrlContent(urlContent);
-    } else {
-        Wh_Log(L"Wh_GetUrlContent failed");
-    }
-
-    std::error_code ec;
-
-    if (succeeded) {
-        auto size = std::filesystem::file_size(tempPath, ec);
-        if (ec || size == 0) {
-            Wh_Log(L"No downloaded file to move into place");
-            succeeded = false;
-        }
-    }
-
-    if (succeeded) {
-        std::filesystem::rename(tempPath, cachePath, ec);
-        if (ec) {
-            // Another process can be reading it.
-            Wh_Log(L"Failed to move %s into place", tempPath.c_str());
-        }
-    }
-
-    std::filesystem::remove(tempPath, ec);
-}
-
-void ProcessImageDownloads() {
-    for (;;) {
-        std::wstring url;
-
-        {
-            std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-            if (g_imageDownloadStopping || g_imageDownloadQueue.empty()) {
-                g_imageDownloadRunning = false;
-                return;
-            }
-
-            url = std::move(g_imageDownloadQueue.front());
-            g_imageDownloadQueue.pop_front();
-        }
-
-        if (url.empty()) {
-            SweepImageCache();
-            continue;
-        }
-
-        Wh_Log(L"Downloading image: %s", url.c_str());
-        DownloadImage(url);
-
-        std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-        g_imageDownloadUrls.erase(url);
-    }
-}
-
-// Must be called with g_imageDownloadMutex held, with the job it's for already
-// queued.
-void SubmitImageDownloadWork() {
-    if (g_imageDownloadRunning) {
-        return;
-    }
-
-    if (!g_imageDownloadWork) {
-        g_imageDownloadWork =
-            CreateThreadpoolWork([](PTP_CALLBACK_INSTANCE, PVOID,
-                                    PTP_WORK) { ProcessImageDownloads(); },
-                                 nullptr, nullptr);
-        if (!g_imageDownloadWork) {
-            Wh_Log(L"Failed to create the image download work item");
-            g_imageDownloadQueue.clear();
-            g_imageDownloadUrls.clear();
-            return;
-        }
-    }
-
-    g_imageDownloadRunning = true;
-    SubmitThreadpoolWork(g_imageDownloadWork);
-}
-
-void QueueImageDownload(const std::wstring& url) {
-    std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-    if (g_imageDownloadStopping) {
-        return;
-    }
-
-    if (!g_imageDownloadUrls.insert(url).second) {
-        return;
-    }
-
-    g_imageDownloadQueue.push_back(url);
-
-    SubmitImageDownloadWork();
-}
-
-// Asks the download thread for a sweep, once per process. Not tied to there
-// being anything to download, so that a cache which is fully up to date, and
-// whose unused files nothing else removes, is swept too.
-void QueueImageCacheSweep() {
-    static std::once_flag once;
-    std::call_once(once, []() {
-        std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-        if (g_imageDownloadStopping) {
-            return;
-        }
-
-        g_imageDownloadQueue.emplace_back();
-
-        SubmitImageDownloadWork();
-    });
-}
-
-// Whether the cached file of a URL failed to load, which takes the images it's
-// for back to the remote address.
-bool IsImageCacheRejected(const std::wstring& url) {
-    std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-    return g_imageCacheRejectedUrls.contains(url);
-}
-
-void RejectImageCache(const std::wstring& url) {
-    std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-    g_imageCacheRejectedUrls.insert(url);
-}
-
-void StopImageDownloads() {
-    PTP_WORK work;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageDownloadMutex);
-
-        g_imageDownloadStopping = true;
-        g_imageDownloadQueue.clear();
-        g_imageDownloadUrls.clear();
-        g_imageCacheRejectedUrls.clear();
-
-        work = g_imageDownloadWork;
-        g_imageDownloadWork = nullptr;
-    }
-
-    // A request which is in flight can't be cancelled, so a server which is
-    // slow to answer holds up the unload for as long as it takes. Accepted as
-    // it is: the alternative is letting the callback run on into a module which
-    // is going away.
-    if (work) {
-        WaitForThreadpoolWorkCallbacks(work, TRUE);
-        CloseThreadpoolWork(work);
-    }
-}
-
-// The address an entry should load from: the cached file when there is one, the
-// remote address otherwise. Asks for the download the answer implies.
-winrt::Windows::Foundation::Uri ImageSourceUri(
-    const std::shared_ptr<TrackedImage>& tracked) {
-    if (!tracked->cachePath.empty() && !IsImageCacheRejected(tracked->url)) {
-        if (auto age = FileAgeMs(tracked->cachePath)) {
-            if (*age >= kImageCacheRefreshIntervalMs) {
-                // Stamped whether or not the download gets through, so that an
-                // offline machine doesn't lose the images it's using.
-                TouchFile(tracked->cachePath);
-                QueueImageDownload(tracked->url);
-            }
-
-            if (auto uri = ImageCacheFileUri(tracked->cachePath)) {
-                return uri;
-            }
-        } else {
-            QueueImageDownload(tracked->url);
-        }
-    }
-
-    return tracked->uri;
-}
-
-// Takes the BitmapImage the style declared off a cached file which has been
-// rejected, so that reapplying the value doesn't put the file which failed back
-// on the target. Nothing is showing from that file, so this is the one case
-// where a source is replaced without regard for what the target holds.
-void RestoreRejectedImageSource(
-    const std::shared_ptr<TrackedImage>& tracked,
-    Media::Imaging::BitmapImage const& bitmapImage) {
-    try {
-        if (bitmapImage.UriSource().Equals(tracked->uri) ||
-            !IsImageCacheRejected(tracked->url)) {
-            return;
-        }
-
-        Wh_Log(L"Loading remote image for: %s", tracked->url.c_str());
-
-        bitmapImage.UriSource(tracked->uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-}
-
-void StartImageRetry(const std::shared_ptr<TrackedImage>& tracked) {
-    auto target = tracked->target.get();
-    if (!target) {
-        return;
-    }
-
-    Wh_Log(L"Retrying image load for: %s", tracked->url.c_str());
-
-    tracked->lastRetryTick = GetTickCount64();
-    tracked->retryCount++;
-
-    // An Image element's source is a property the mod customizes, and writing
-    // to it would otherwise be seen as an external change and reverted to the
-    // failed source the style declared.
-    bool wasModifying = g_elementPropertyModifying;
-    g_elementPropertyModifying = true;
-
-    try {
-        // The cached file when a download has landed since the last attempt.
-        auto uri = ImageSourceUri(tracked);
-        tracked->usingCache = !uri.Equals(tracked->uri);
-
-        Media::Imaging::BitmapImage retryImage;
-        // Bypass the XAML image cache: a retry is only needed when what the
-        // cache holds for the URI is a failed or missing image.
-        retryImage.CreateOptions(
-            tracked->createOptions |
-            Media::Imaging::BitmapCreateOptions::IgnoreImageCache);
-        retryImage.DecodePixelType(tracked->decodePixelType);
-        retryImage.DecodePixelWidth(tracked->decodePixelWidth);
-        retryImage.DecodePixelHeight(tracked->decodePixelHeight);
-        retryImage.AutoPlay(tracked->autoPlay);
-
-        // A BitmapImage is loaded by the framework as part of the tree it's
-        // used in, so it has to be assigned to the target for anything to
-        // happen. A new object rather than the failed one, since reassigning
-        // the same URI to a BitmapImage doesn't reload it. The target's own
-        // ImageOpened and ImageFailed report how this attempt went.
-        target.SetValue(tracked->sourceProperty, retryImage);
-        tracked->retryImage = winrt::make_weak(retryImage);
-
-        // The URI goes last: XAML decodes an image to the size it's displayed
-        // at only when the BitmapImage is already connected to the live tree by
-        // the time its source is set. Setting the URI first decodes at the
-        // image's natural size, which is then scaled at render time and looks
-        // poor.
-        retryImage.UriSource(uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-
-    g_elementPropertyModifying = wasModifying;
-}
-
-// The wait before the next attempt of an image which has been retried
-// `retryCount` times.
-ULONGLONG ImageRetryDelayMs(int retryCount) {
-    return kImageRetryBaseDelayMs
-           << std::clamp(retryCount - 1, 0, kImageRetryMaxBackoffShift);
-}
-
-void ScheduleImageLoadRetryOnCurrentThread(ULONGLONG delayMs, bool reschedule);
-
-// Retries every image which is due, and arms the next round for the earliest
-// image which isn't, so that a failed image recovers on its own instead of
-// waiting for something external to start a round.
-void RetryFailedImageLoadsOnCurrentThread() {
-    if (!g_initializedForThread) {
-        return;
-    }
-
-    Wh_Log(L"Retrying failed image loads on current thread");
-
-    auto& images = g_trackedImagesForThread.images;
-
-    std::erase_if(images,
-                  [](const auto& tracked) { return !tracked->target.get(); });
-
-    // Copy the entries before iterating: a retry can raise image events, and
-    // their handlers modify the entries.
-    std::vector<std::shared_ptr<TrackedImage>> snapshot(images.begin(),
-                                                        images.end());
-
-    ULONGLONG tick = GetTickCount64();
-
-    ULONGLONG nextRoundDelay = 0;
-    auto armNextRoundIn = [&nextRoundDelay](ULONGLONG delay) {
-        if (!nextRoundDelay || delay < nextRoundDelay) {
-            nextRoundDelay = delay;
-        }
-    };
-
-    for (const auto& tracked : snapshot) {
-        if (tracked->loaded) {
-            continue;
-        }
-
-        ULONGLONG remaining = 0;
-
-        if (tracked->lastRetryTick) {
-            ULONGLONG sinceLastRetry = tick - tracked->lastRetryTick;
-            if (sinceLastRetry >= kImageRetryMaxDelayMs) {
-                tracked->retryCount = 0;
-            } else {
-                ULONGLONG delay = ImageRetryDelayMs(tracked->retryCount);
-                if (sinceLastRetry < delay) {
-                    remaining = delay - sinceLastRetry;
-                }
-            }
-        }
-
-        // An image which ran out of attempts is left to a network status
-        // change, which is what the count starting over is for.
-        if (tracked->retryCount >= kImageRetryMaxCount) {
-            continue;
-        }
-
-        if (remaining) {
-            armNextRoundIn(remaining);
-            continue;
-        }
-
-        StartImageRetry(tracked);
-
-        if (tracked->retryCount < kImageRetryMaxCount) {
-            armNextRoundIn(ImageRetryDelayMs(tracked->retryCount));
-        }
-    }
-
-    if (nextRoundDelay) {
-        ScheduleImageLoadRetryOnCurrentThread(nextRoundDelay,
-                                              /*reschedule=*/false);
-    }
-}
-
-// Runs a retry round in `delayMs`. A round which is already scheduled is kept
-// if it's due sooner, unless `reschedule` moves it to the new time.
-void ScheduleImageLoadRetryOnCurrentThread(ULONGLONG delayMs, bool reschedule) {
-    if (!g_initializedForThread) {
-        return;
-    }
-
-    auto& state = g_trackedImagesForThread;
-
-    ULONGLONG dueTick = GetTickCount64() + delayMs;
-
-    if (!reschedule && state.retryDueTick && state.retryDueTick <= dueTick) {
-        return;
-    }
-
-    try {
-        if (!state.retryTimer) {
-            if (!state.dispatcher) {
-                return;
-            }
-
-            state.retryTimer = state.dispatcher.CreateTimer();
-            state.retryTimer.IsRepeating(false);
-            state.retryTimerTickRevoker = state.retryTimer.Tick(
-                winrt::auto_revoke,
-                [](winrt::Microsoft::UI::Dispatching::
-                       DispatcherQueueTimer const&,
-                   winrt::Windows::Foundation::IInspectable const&) {
-                    g_trackedImagesForThread.retryDueTick = 0;
-                    RetryFailedImageLoadsOnCurrentThread();
-                });
-        }
-
-        state.retryTimer.Stop();
-        state.retryTimer.Interval(std::chrono::milliseconds{delayMs});
-        state.retryTimer.Start();
-        state.retryDueTick = dueTick;
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-}
-
-// Counts a callback which is about to be handed to code outside the mod for as
-// long as the returned reference is alive, so that StopImageLoadRetries waits
-// for it whether it ends up running or being dropped. Null once the retries
-// have been stopped, which is the caller's cue not to hand it over at all.
-std::shared_ptr<void> TrackImageRetryCallback() {
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        if (!g_imageRetryActive) {
-            return nullptr;
-        }
-
-        g_imageRetryPendingCallbacks++;
-    }
-
-    // The pointer is only a non-null tag; the deleter is what the reference is
-    // for, and it runs whether the shared_ptr is destroyed or its construction
-    // throws.
-    return std::shared_ptr<void>(&g_imageRetryPendingCallbacks, [](void*) {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        g_imageRetryPendingCallbacks--;
-
-        // Under the lock, since the module can be freed as soon as the waiter
-        // sees the count drop.
-        g_imageRetryPendingCallbacksCv.notify_all();
-    });
-}
-
-void ScheduleImageLoadRetryOnAllUiThreads() {
-    // Losing connectivity raises a network status event just like gaining it
-    // does, and there's nothing to retry with no internet access.
-    if (!HasInternetAccess()) {
-        Wh_Log(L"No internet access, not retrying image loads");
-        return;
-    }
-
-    std::vector<winrt::Microsoft::UI::Dispatching::DispatcherQueue> dispatchers;
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        if (!g_imageRetryActive) {
-            return;
-        }
-
-        for (auto& weakDispatcher : g_imageRetryDispatchers) {
-            if (auto dispatcher = weakDispatcher.get()) {
-                dispatchers.push_back(dispatcher);
-            }
-        }
-
-        std::erase_if(g_imageRetryDispatchers, [](const auto& weakDispatcher) {
-            return !weakDispatcher.get();
-        });
-    }
-
-    for (auto& dispatcher : dispatchers) {
-        auto callbackRef = TrackImageRetryCallback();
-        if (!callbackRef) {
-            return;
-        }
-
-        try {
-            dispatcher.TryEnqueue([callbackRef]() {
-                ScheduleImageLoadRetryOnCurrentThread(kNetworkChangeDebounceMs,
-                                                      /*reschedule=*/true);
-            });
-        } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error dispatching retry to UI thread %08X: %s", ex.code(),
-                   ex.message().c_str());
-        }
-    }
-}
-
-void OnNetworkStatusChanged(
-    winrt::Windows::Foundation::IInspectable const& sender) {
-    Wh_Log(L">");
-
-    // Runs on a Windows Runtime thread pool thread, where the connectivity
-    // query is allowed and doesn't hold up a UI thread.
-    ScheduleImageLoadRetryOnAllUiThreads();
-}
-
-// Must not be called with g_imageRetryMutex held.
-winrt::event_token RegisterNetworkStatusChangedHandler() {
-    // Removing the handler doesn't wait for an invocation which is already in
-    // flight, and the event source releases the handler, which is mod code,
-    // only after that invocation. The handler holds the reference so that it
-    // covers both.
-    auto callbackRef = TrackImageRetryCallback();
-    if (!callbackRef) {
-        return {};
-    }
-
-    try {
-        auto token = winrt::Windows::Networking::Connectivity::
-            NetworkInformation::NetworkStatusChanged(
-                [callbackRef](
-                    winrt::Windows::Foundation::IInspectable const& sender) {
-                    OnNetworkStatusChanged(sender);
-                });
-        Wh_Log(L"Registered global network status change handler");
-        return token;
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error registering network status handler %08X: %s", ex.code(),
-               ex.message().c_str());
-        return {};
-    }
-}
-
-// Must not be called with g_imageRetryMutex held.
-void UnregisterNetworkStatusChangedHandler(winrt::event_token token) {
-    try {
-        winrt::Windows::Networking::Connectivity::NetworkInformation::
-            NetworkStatusChanged(token);
-        Wh_Log(L"Unregistered global network status change handler");
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error unregistering network status handler %08X: %s",
-               ex.code(), ex.message().c_str());
-    }
-}
-
-void StopImageLoadRetries() {
-    winrt::event_token token;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        // Makes any handler which acquires the mutex from here on return
-        // early, which is what stops the retries. Removing the handler only
-        // stops further invocations.
-        g_imageRetryActive = false;
-        g_imageRetryStopping = true;
-
-        token = g_networkStatusChangedToken;
-        g_networkStatusChangedToken = {};
-
-        g_imageRetryDispatchers.clear();
-    }
-
-    if (token) {
-        UnregisterNetworkStatusChangedHandler(token);
-    }
-
-    // The module is freed once the mod is uninitialized, so the callbacks which
-    // are already on their way into it are let through first. What they wait on
-    // is a connectivity query and a dispatcher pass of a UI thread, and the
-    // uninitialization which follows depends on those threads running anyway.
-    // A callback still returns through mod code after dropping its reference,
-    // which the rest of the uninitialization is left to outlast.
-    std::unique_lock<std::mutex> lock(g_imageRetryMutex);
-    g_imageRetryPendingCallbacksCv.wait(
-        lock, [] { return g_imageRetryPendingCallbacks == 0; });
-}
-
-// Drops the calling thread from the dispatcher registry, and stops the retries
-// altogether once the last thread is out of it.
-void StopImageLoadRetriesForCurrentThread() {
-    auto dispatcher = g_trackedImagesForThread.dispatcher;
-    if (!dispatcher) {
-        return;
-    }
-
-    g_trackedImagesForThread.dispatcher = nullptr;
-
-    winrt::event_token token;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        std::erase_if(g_imageRetryDispatchers, [&dispatcher](
-                                                   const auto& weakDispatcher) {
-            auto registeredDispatcher = weakDispatcher.get();
-            return !registeredDispatcher || registeredDispatcher == dispatcher;
-        });
-
-        if (!g_imageRetryDispatchers.empty()) {
-            return;
-        }
-
-        // What StopImageLoadRetries does, kept under the lock which found the
-        // registry empty so that a thread which registers in between isn't
-        // stopped as well.
-        g_imageRetryActive = false;
-
-        token = g_networkStatusChangedToken;
-        g_networkStatusChangedToken = {};
-    }
-
-    if (token) {
-        UnregisterNetworkStatusChangedHandler(token);
-    }
-}
-
-Media::Imaging::BitmapImage SetupImageTracking(
-    DependencyObject const& target,
-    DependencyProperty const& sourceProperty,
-    Media::Imaging::BitmapImage const& bitmapImage,
-    winrt::Windows::Foundation::Uri const& uri) {
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        if (g_imageRetryStopping) {
-            return nullptr;
-        }
-    }
-
-    auto& images = g_trackedImagesForThread.images;
-
-    std::erase_if(images,
-                  [](const auto& tracked) { return !tracked->target.get(); });
-
-    auto it = std::find_if(images.begin(), images.end(),
-                           [&target](const auto& tracked) {
-                               if (auto trackedTarget = tracked->target.get()) {
-                                   return trackedTarget == target;
-                               }
-                               return false;
-                           });
-
-    if (it != images.end()) {
-        // Resolved style values are cached, so the same source object is
-        // applied to many targets and reapplied on every visual state change.
-        // Keep the retry state which was collected so far unless the source
-        // changed.
-        if ((*it)->uri.Equals(uri)) {
-            RestoreRejectedImageSource(*it, bitmapImage);
-
-            // A declared image which shows nothing has typically failed, and
-            // isn't loaded again by being reapplied, so it would blank a retry
-            // image which has loaded since, or cut short one which is still
-            // loading. The target keeps its retry image instead.
-            Media::Imaging::BitmapImage retryImage{nullptr};
-            if (bitmapImage.PixelWidth() == 0) {
-                retryImage = (*it)->retryImage.get();
-            }
-            auto const& applied = retryImage ? retryImage : bitmapImage;
-
-            // The image being applied is what a load failure is judged by, and
-            // what decides whether the target has an image.
-            (*it)->usingCache = !applied.UriSource().Equals(uri);
-
-            bool wasLoaded = (*it)->loaded;
-            (*it)->loaded = applied.PixelWidth() != 0;
-
-            // Nothing else starts a round for a target which loses its image
-            // this way: the value may have failed already, which raises no
-            // further event.
-            if (wasLoaded && !(*it)->loaded) {
-                ScheduleImageLoadRetryOnCurrentThread(kImageRetryBaseDelayMs,
-                                                      /*reschedule=*/false);
-            }
-            return retryImage;
-        }
-
-        images.erase(it);
-    }
-
-    Wh_Log(L"Tracking %s with remote image source: %s",
-           winrt::get_class_name(target).c_str(), uri.RawUri().c_str());
-
-    auto tracked = std::make_shared<TrackedImage>();
-    tracked->target = winrt::make_weak(target);
-    tracked->sourceProperty = sourceProperty;
-    tracked->uri = uri;
-    tracked->url = std::wstring(uri.RawUri());
-    tracked->cachePath = ImageCachePath(tracked->url);
-
-    if (!tracked->cachePath.empty()) {
-        QueueImageCacheSweep();
-    }
-
-    try {
-        tracked->decodePixelWidth = bitmapImage.DecodePixelWidth();
-        tracked->decodePixelHeight = bitmapImage.DecodePixelHeight();
-        tracked->decodePixelType = bitmapImage.DecodePixelType();
-        tracked->createOptions = bitmapImage.CreateOptions();
-        tracked->autoPlay = bitmapImage.AutoPlay();
-        // A load which completed before tracking started raises no further
-        // event, so the decoded size is what tells an image that's there from
-        // one that isn't. An image which is still loading counts as missing,
-        // which at worst costs a redundant download.
-        tracked->loaded = bitmapImage.PixelWidth() != 0;
-
-        // The cached file when there is one, and a download asked for when
-        // there isn't.
-        auto sourceUri = ImageSourceUri(tracked);
-
-        // Assigned to the BitmapImage the style declared rather than to a new
-        // object, so that the value the element customization state knows stays
-        // the one which is applied and nothing looks like an external change.
-        // Only while the image isn't showing anything: swapping a source which
-        // is would blank its targets for the length of a load, and the file is
-        // there for the next process either way.
-        if (!tracked->loaded && !sourceUri.Equals(bitmapImage.UriSource())) {
-            bool fromCache = !sourceUri.Equals(uri);
-            Wh_Log(L"Loading %s image for: %s",
-                   fromCache ? L"cached" : L"remote", tracked->url.c_str());
-
-            // Recorded before the substitution, so that a source which was
-            // pointed at a cached file is never one no entry can be recovered
-            // from.
-            if (fromCache) {
-                g_imageCacheUriRemotes.insert_or_assign(
-                    std::wstring(sourceUri.RawUri()), uri);
-            }
-
-            bitmapImage.UriSource(sourceUri);
-        }
-
-        tracked->usingCache = !bitmapImage.UriSource().Equals(uri);
-    } catch (winrt::hresult_error const& ex) {
-        Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-    }
-
-    std::weak_ptr<TrackedImage> trackedWeak = tracked;
-
-    auto onImageFailed = [trackedWeak](
-                             winrt::Windows::Foundation::IInspectable const&,
-                             ExceptionRoutedEventArgs const& e) {
-        auto tracked = trackedWeak.lock();
-        if (!tracked) {
-            return;
-        }
-
-        Wh_Log(L"Image load failed for: %s, error: %s", tracked->url.c_str(),
-               e.ErrorMessage().c_str());
-
-        tracked->loaded = false;
-
-        // A cached file which doesn't decode is dropped, taking every image the
-        // URL is for back to the remote address and fetching the file once
-        // more, in case it was left incomplete, for the next process. The
-        // declared source is pointed back at the remote address by the next
-        // apply, rather than from here, so that a source isn't swapped from
-        // within the event which reports how loading it went.
-        if (tracked->usingCache) {
-            Wh_Log(L"Dropping the cached image which failed to load");
-
-            tracked->usingCache = false;
-            RejectImageCache(tracked->url);
-
-            std::error_code ec;
-            std::filesystem::remove(tracked->cachePath, ec);
-
-            QueueImageDownload(tracked->url);
-        }
-
-        // Waiting for the base delay coalesces the failures of a batch of
-        // images into a single round, and keeps the retries off the burst of
-        // requests the failures came from.
-        ScheduleImageLoadRetryOnCurrentThread(kImageRetryBaseDelayMs,
-                                              /*reschedule=*/false);
-    };
-
-    auto onImageOpened = [trackedWeak](
-                             winrt::Windows::Foundation::IInspectable const&,
-                             RoutedEventArgs const&) {
-        auto tracked = trackedWeak.lock();
-        if (!tracked) {
-            return;
-        }
-
-        Wh_Log(L"Image loaded for: %s", tracked->url.c_str());
-
-        tracked->loaded = true;
-        tracked->retryCount = 0;
-        tracked->lastRetryTick = 0;
-    };
-
-    if (auto brush = target.try_as<Media::ImageBrush>()) {
-        tracked->brushImageFailedRevoker =
-            brush.ImageFailed(winrt::auto_revoke, onImageFailed);
-        tracked->brushImageOpenedRevoker =
-            brush.ImageOpened(winrt::auto_revoke, onImageOpened);
-    } else if (auto image = target.try_as<Controls::Image>()) {
-        tracked->elementImageFailedRevoker =
-            image.ImageFailed(winrt::auto_revoke, onImageFailed);
-        tracked->elementImageOpenedRevoker =
-            image.ImageOpened(winrt::auto_revoke, onImageOpened);
-    }
-
-    images.push_back(std::move(tracked));
-
-    bool registerHandler = false;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        // Checked again, since StopImageLoadRetries runs on another thread.
-        if (g_imageRetryStopping) {
-            return nullptr;
-        }
-
-        g_imageRetryActive = true;
-
-        if (!g_trackedImagesForThread.dispatcher) {
-            try {
-                auto dispatcher = winrt::Microsoft::UI::Dispatching::
-                    DispatcherQueue::GetForCurrentThread();
-                if (dispatcher) {
-                    g_trackedImagesForThread.dispatcher = dispatcher;
-                    g_imageRetryDispatchers.push_back(
-                        winrt::make_weak(dispatcher));
-                    Wh_Log(
-                        L"Registered UI thread dispatcher for network retry");
-                }
-            } catch (winrt::hresult_error const& ex) {
-                Wh_Log(L"Error getting dispatcher for current thread %08X: %s",
-                       ex.code(), ex.message().c_str());
-            }
-        }
-
-        if (!g_networkStatusChangedToken &&
-            !g_networkStatusChangedRegistering) {
-            g_networkStatusChangedRegistering = true;
-            registerHandler = true;
-        }
-    }
-
-    if (!registerHandler) {
-        return nullptr;
-    }
-
-    winrt::event_token token = RegisterNetworkStatusChangedHandler();
-
-    bool stopped;
-
-    {
-        std::lock_guard<std::mutex> lock(g_imageRetryMutex);
-
-        g_networkStatusChangedRegistering = false;
-
-        stopped = !g_imageRetryActive;
-        if (!stopped) {
-            g_networkStatusChangedToken = token;
-        }
-    }
-
-    // StopImageLoadRetries ran while the handler was being registered, so it
-    // found no token to remove.
-    if (stopped && token) {
-        UnregisterNetworkStatusChangedHandler(token);
-    }
-
-    return nullptr;
-}
-
-// Tracks the target if the image source is a remote URL, which can fail to
-// load and is worth caching. Returns the image to apply in place of
-// `imageSource`, null if it's `imageSource` itself.
-Media::Imaging::BitmapImage TrackIfRemoteImageSource(
-    DependencyObject const& target,
-    DependencyProperty const& sourceProperty,
-    winrt::Windows::Foundation::IInspectable const& imageSource) {
-    auto bitmapImage = imageSource.try_as<Media::Imaging::BitmapImage>();
-    if (!bitmapImage) {
-        return nullptr;
-    }
-
-    auto uri = bitmapImage.UriSource();
-    if (!uri) {
-        return nullptr;
-    }
-
-    auto scheme = uri.SchemeName();
-    if (scheme == L"file") {
-        // A cached file which was substituted for its remote address, by which
-        // the entry is identified. A style value is shared by many targets, so
-        // the substitution a previous target's entry made is what the rest of
-        // them are given.
-        auto it = g_imageCacheUriRemotes.find(std::wstring(uri.RawUri()));
-        if (it == g_imageCacheUriRemotes.end()) {
-            return nullptr;
-        }
-
-        uri = it->second;
-    } else if (scheme != L"http" && scheme != L"https") {
-        return nullptr;
-    }
-
-    return SetupImageTracking(target, sourceProperty, bitmapImage, uri);
-}
-
-// Stops tracking the image which the target shows through `sourceProperty`.
-void UntrackImageTarget(DependencyObject const& target,
-                        DependencyProperty const& sourceProperty) {
-    std::erase_if(g_trackedImagesForThread.images, [&](const auto& tracked) {
-        return tracked->sourceProperty == sourceProperty &&
-               tracked->target.get() == target;
-    });
-}
-
-// Whether `value` is the image a retry assigned to the target's
-// `sourceProperty`.
-bool IsImageRetryValue(DependencyObject const& target,
-                       DependencyProperty const& sourceProperty,
-                       winrt::Windows::Foundation::IInspectable const& value) {
-    if (!value) {
-        return false;
-    }
-
-    const auto& images = g_trackedImagesForThread.images;
-    return std::any_of(images.begin(), images.end(), [&](const auto& tracked) {
-        return tracked->sourceProperty == sourceProperty &&
-               tracked->retryImage.get() == value &&
-               tracked->target.get() == target;
-    });
-}
-
 // Returns the value written, UnsetValue for a clear, so that callers can
 // record what they applied. Reading it back is not an option: while a visual
 // state has a setter on the property, ReadLocalValue keeps reporting the value
@@ -4299,8 +3090,7 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
     DependencyObject elementDo,
     DependencyProperty property,
     const PropertyOverrideValue& overrideValue,
-    bool initialApply = false,
-    bool trackImage = true) {
+    bool initialApply = false) {
     winrt::Windows::Foundation::IInspectable value;
     if (auto* inspectable =
             std::get_if<winrt::Windows::Foundation::IInspectable>(
@@ -4338,34 +3128,6 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
 
     Wh_Log(L"Setting property value %s",
            value ? winrt::get_class_name(value).c_str() : L"(null)");
-
-    // Track a remote image source for retry on network reconnection. A style
-    // can declare one as the ImageBrush a property is set to (e.g. Background),
-    // as the ImageSource of an ImageBrush it targets, or as the Source of an
-    // Image element. A value being restored isn't tracked: it's the app's own,
-    // and during uninitialization tracking it would register handlers which
-    // outlive the mod.
-    if (trackImage) {
-        if (auto imageBrush = value.try_as<Media::ImageBrush>()) {
-            TrackIfRemoteImageSource(imageBrush,
-                                     Media::ImageBrush::ImageSourceProperty(),
-                                     imageBrush.ImageSource());
-        } else if (auto imageBrush = elementDo.try_as<Media::ImageBrush>()) {
-            if (property == Media::ImageBrush::ImageSourceProperty()) {
-                if (auto retryImage =
-                        TrackIfRemoteImageSource(imageBrush, property, value)) {
-                    value = retryImage;
-                }
-            }
-        } else if (auto image = elementDo.try_as<Controls::Image>()) {
-            if (property == Controls::Image::SourceProperty()) {
-                if (auto retryImage =
-                        TrackIfRemoteImageSource(image, property, value)) {
-                    value = retryImage;
-                }
-            }
-        }
-    }
 
     // This might fail. See `ReadLocalValueWithWorkaround` for an example (which
     // we now handle but there might be other cases).
@@ -4432,16 +3194,12 @@ winrt::Windows::Foundation::IInspectable SetOrClearValue(
     return value;
 }
 
-// Puts back the value the property had before the style. The target's image
-// entry goes with the style's value: a retry would put that image back, and the
-// restored image's load events would be taken for it.
+// Puts back the value the property had before the style.
 void RestoreOriginalValue(
     DependencyObject elementDo,
     DependencyProperty property,
     winrt::Windows::Foundation::IInspectable const& originalValue) {
-    UntrackImageTarget(elementDo, property);
-    SetOrClearValue(elementDo, property, originalValue, /*initialApply=*/false,
-                    /*trackImage=*/false);
+    SetOrClearValue(elementDo, property, originalValue, /*initialApply=*/false);
 }
 
 // https://stackoverflow.com/a/5665377
@@ -6252,7 +5010,7 @@ bool SameLocalValue(winrt::Windows::Foundation::IInspectable const& a,
 // value. A local value still equal to the one the mod applied means nothing
 // external happened (an animation changes only the effective value), and
 // adopting the mod's own brush would make it survive cleanup and crash when
-// the DLL is unloaded. An image which a retry assigned is the mod's too.
+// the DLL is unloaded.
 void AdoptExternalValueAsOriginal(
     FrameworkElement element,
     DependencyProperty property,
@@ -6262,8 +5020,7 @@ void AdoptExternalValueAsOriginal(
     }
     auto localValue = ReadLocalValueWithWorkaround(element, property);
     if (!SameLocalValue(localValue,
-                        propertyCustomizationState->lastAppliedValue) &&
-        !IsImageRetryValue(element, property, localValue)) {
+                        propertyCustomizationState->lastAppliedValue)) {
         propertyCustomizationState->originalValue = localValue;
     }
 }
@@ -7537,7 +6294,6 @@ void ApplyCustomizations(ElementId elementId,
         return;
     }
 
-    if(element.Name()==L"TabContainerGrid" && !brisaLayoutReady.exchange(true)) Wh_Log(L"Brisa lights: tab grid detected");
     Wh_Log(L"Brisa: matched %s", winrt::get_class_name(element).c_str());
 
     auto& elementCustomizationState = g_elementsCustomizationState[elementId];
@@ -7594,6 +6350,16 @@ void ApplyCustomizations(ElementId elementId,
             state, elementId, element, visualStateGroup, fallbackClassName,
             std::move(overridesForVisualStateGroup),
             elementCustomizationStateForVisualStateGroup);
+    }
+    // Do not present replacement controls on a mere rule match: the
+    // reserved tab margin must have been applied successfully.
+    if (element.Name() == L"TabContainerGrid" && !brisaDiagnosticsYielded) {
+        const double requiredMargin = Wh_GetIntSetting(L"viewMenu") ? 218 : 76;
+        if (element.Margin().Left >= requiredMargin &&
+            !brisaLayoutReady.exchange(true)) {
+            Wh_Log(L"Brisa lights: tab margin confirmed");
+            BrisaUI::requestRefresh();
+        }
     }
 }
 
@@ -7909,18 +6675,6 @@ StyleConstants LoadStyleConstants(
 
     for (const auto themeStyleConstant : themeStyleConstants) {
         if (auto parsed = ParseStyleConstant(themeStyleConstant, result)) {
-            addToResult(std::move(*parsed));
-        }
-    }
-
-    for (int i = 0;; i++) {
-        string_setting_unique_ptr constantSetting(
-            Wh_GetStringSetting(L"styleConstants[%d]", i));
-        if (!*constantSetting.get()) {
-            break;
-        }
-
-        if (auto parsed = ParseStyleConstant(constantSetting.get(), result)) {
             addToResult(std::move(*parsed));
         }
     }
@@ -8268,47 +7022,6 @@ void AddElementCustomizationRules(std::wstring_view target,
     }
 }
 
-bool ProcessSingleTargetStylesFromSettings(
-    int index,
-    const StyleConstants& styleConstants) {
-    string_setting_unique_ptr targetStringSetting(
-        Wh_GetStringSetting(L"controlStyles[%d].target", index));
-    if (!*targetStringSetting.get()) {
-        return false;
-    }
-
-    // Skip if commented.
-    if (targetStringSetting[0] == L'/' && targetStringSetting[1] == L'/') {
-        return true;
-    }
-
-    Wh_Log(L"Processing styles for %s", targetStringSetting.get());
-
-    std::vector<std::wstring> styles;
-
-    for (int styleIndex = 0;; styleIndex++) {
-        string_setting_unique_ptr styleSetting(Wh_GetStringSetting(
-            L"controlStyles[%d].styles[%d]", index, styleIndex));
-        if (!*styleSetting.get()) {
-            break;
-        }
-
-        // Skip if commented.
-        if (styleSetting[0] == L'/' && styleSetting[1] == L'/') {
-            continue;
-        }
-
-        styles.push_back(
-            ApplyStyleConstants(styleSetting.get(), styleConstants));
-    }
-
-    if (styles.size() > 0) {
-        AddElementCustomizationRules(targetStringSetting.get(), styles);
-    }
-
-    return true;
-}
-
 std::optional<ResourceVariableEntry> ParseResourceVariable(
     std::wstring_view entry,
     const StyleConstants& styleConstants) {
@@ -8528,21 +7241,6 @@ std::vector<ResourceVariableEntry> ProcessResourceVariablesFromSettings(
         }
     }
 
-    for (int i = 0;; i++) {
-        string_setting_unique_ptr setting(
-            Wh_GetStringSetting(L"themeResourceVariables[%d]", i));
-        if (!*setting.get()) {
-            break;
-        }
-
-        Wh_Log(L"Processing resource variable %s", setting.get());
-
-        auto parsed = ParseResourceVariable(setting.get(), styleConstants);
-        if (parsed) {
-            resourceVariables.push_back(std::move(*parsed));
-        }
-    }
-
     return resourceVariables;
 }
 
@@ -8630,18 +7328,6 @@ void ProcessAllStylesFromSettings() {
         }
     }
 
-    for (int i = 0;; i++) {
-        try {
-            if (!ProcessSingleTargetStylesFromSettings(i, styleConstants)) {
-                break;
-            }
-        } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        } catch (std::exception const& ex) {
-            Wh_Log(L"Error: %S", ex.what());
-        }
-    }
-
     g_resourceVariables = ProcessResourceVariablesFromSettings(
         styleConstants,
         theme ? theme->themeResourceVariables : std::vector<PCWSTR>{});
@@ -8684,22 +7370,6 @@ void UninitializeResourceVariables() {
 }
 
 void UninitializeForCurrentThread() {
-    // Clear tracked images for this thread (revokers will automatically
-    // unregister).
-    if (auto& timer = g_trackedImagesForThread.retryTimer) {
-        try {
-            timer.Stop();
-        } catch (winrt::hresult_error const& ex) {
-            Wh_Log(L"Error %08X: %s", ex.code(), ex.message().c_str());
-        }
-    }
-    g_trackedImagesForThread.retryTimerTickRevoker.revoke();
-    g_trackedImagesForThread.retryTimer = nullptr;
-    g_trackedImagesForThread.retryDueTick = 0;
-    g_trackedImagesForThread.images.clear();
-    ResetThreadLocal(g_imageCacheUriRemotes);
-    StopImageLoadRetriesForCurrentThread();
-
     // Before the teardown below, so that no recycling callback can fire into
     // half-cleared state, and no pending release can consult state which is
     // being cleared.
@@ -8773,7 +7443,7 @@ void InitializeForCurrentThread() {
 }
 
 void InitializeSettingsAndTap() {
-    if (g_initialized.exchange(true)) {
+    if (brisaDiagnosticsYielded || g_initialized.exchange(true)) {
         return;
     }
 
@@ -10447,7 +9117,7 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
                                  _In_ PCWSTR wszTAPDllName,
                                  _In_ CLSID tapClsid,
                                  _In_opt_ PCWSTR wszInitializationData) {
-    if (g_inInjectWindhawkTAP) {
+    if (g_inInjectWindhawkTAP || pid != GetCurrentProcessId() || brisaDiagnosticsYielded) {
         return InitializeXamlDiagnosticsEx_Original(
             endPointName, pid, wszDllXamlDiagnostics, wszTAPDllName, tapClsid,
             wszInitializationData);
@@ -10455,6 +9125,8 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
 
     bool blockCall = false;
 
+    // Do not interfere with a consumer that attaches before Brisa has started.
+    if (g_initialized) {
     switch (g_settings.xamlDiagnosticsHandling) {
         case XamlDiagnosticsHandling::kAlert: {
             void* retAddress = __builtin_return_address(0);
@@ -10489,7 +9161,7 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
                 L"Note: You can change this behavior in the mod settings.",
                 modulePathStr);
             int result = MessageBox(
-                nullptr, message, L"Windows 11 File Explorer Styler - Windhawk",
+                nullptr, message, L"Brisa macOS File Explorer - Windhawk",
                 MB_YESNO | MB_ICONQUESTION | MB_TOPMOST);
             blockCall = (result == IDYES);
             break;
@@ -10504,16 +9176,25 @@ InitializeXamlDiagnosticsEx_Hook(_In_ PCWSTR endPointName,
             break;
     }
 
+    }
+
     if (blockCall) {
         Wh_Log(L"Blocking InitializeXamlDiagnosticsEx call");
         // Return success to avoid exception in the caller.
         return S_OK;
     }
 
-    Wh_Log(L"Allowing InitializeXamlDiagnosticsEx call");
-    return InitializeXamlDiagnosticsEx_Original(
+    Wh_Log(L"Brisa allowing another XAML Diagnostics consumer");
+    HRESULT hr = InitializeXamlDiagnosticsEx_Original(
         endPointName, pid, wszDllXamlDiagnostics, wszTAPDllName, tapClsid,
         wszInitializationData);
+    if (SUCCEEDED(hr)) {
+        brisaDiagnosticsYielded = true;
+        brisaLayoutReady = false;
+        BrisaUI::requestRefresh();
+        Wh_Log(L"Brisa: yielded XAML Diagnostics; reload after disabling the other consumer");
+    }
+    return hr;
 }
 
 bool HookInitializeXamlDiagnosticsExIfNeeded() {
@@ -10752,6 +9433,7 @@ void LoadThemeSettings() {
 #include <shlobj.h>
 #include <thumbcache.h>
 #include <commoncontrols.h>
+#include <map>
 namespace BrisaClassic {
 std::atomic<bool> enabled{true};
 std::atomic<bool> seenThumb{false}, seenIcon{false};
@@ -10776,12 +9458,42 @@ static unsigned pixel(int i,int j,int n) {
     }
     return ((a/4)<<24)|((r/4)<<16)|((g/4)<<8)|(b/4);
 }
+using Pixels = std::vector<unsigned>;
+[[clang::no_destroy]] std::mutex bitmapCacheMutex;
+[[clang::no_destroy]] std::map<int, std::shared_ptr<const Pixels>> bitmapCache;
+bool bitmapCacheStopping = false;
+constexpr size_t maxCachedSizes = 8;
+static std::shared_ptr<const Pixels> pixelsForSize(int n) {
+    {
+        std::lock_guard lock(bitmapCacheMutex);
+        if (auto it = bitmapCache.find(n); it != bitmapCache.end()) return it->second;
+    }
+    auto pixels = std::make_shared<Pixels>(size_t(n) * n);
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x)
+            (*pixels)[size_t(y) * n + x] = pixel(x, y, n);
+    std::lock_guard lock(bitmapCacheMutex);
+    if (bitmapCacheStopping) return pixels;
+    if (auto it = bitmapCache.find(n); it != bitmapCache.end()) return it->second;
+    if (bitmapCache.size() >= maxCachedSizes) bitmapCache.erase(bitmapCache.begin());
+    bitmapCache.emplace(n, pixels);
+    return pixels;
+}
+void clearBitmapCache() {
+    enabled.store(false);
+    std::lock_guard lock(bitmapCacheMutex);
+    bitmapCacheStopping = true;
+    bitmapCache.clear();
+}
 static HBITMAP makeBitmap(int n) {
+    if (n < 16 || n > 512) return nullptr;
+    std::shared_ptr<const Pixels> pixels;
+    try { pixels = pixelsForSize(n); } catch (...) { return nullptr; }
     BITMAPINFO info{};auto& h=info.bmiHeader;h.biSize=sizeof(h);h.biWidth=n;h.biHeight=-n;
     h.biPlanes=1;h.biBitCount=32;h.biCompression=BI_RGB;
     void* bits=nullptr;HBITMAP bm=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,nullptr,0);
-    if(!bm)return nullptr;
-    for(int y=0;y<n;y++)for(int x=0;x<n;x++)static_cast<unsigned*>(bits)[y*n+x]=pixel(x,y,n);
+    if (!bm || !bits) { if (bm) DeleteObject(bm); return nullptr; }
+    std::memcpy(bits, pixels->data(), pixels->size() * sizeof(unsigned));
     return bm;
 }
 using ThumbFn=HRESULT(STDMETHODCALLTYPE*)(IThumbnailCache*,IShellItem*,UINT,WTS_FLAGS,ISharedBitmap**,WTS_CACHEFLAGS*,WTS_THUMBNAILID*);
@@ -10830,13 +9542,14 @@ HRESULT STDMETHODCALLTYPE draw(IImageList* self,IMAGELISTDRAWPARAMS* p){
     return originalDraw(self,p);
 }
 void init(){
+    { std::lock_guard lock(bitmapCacheMutex); bitmapCacheStopping = false; }
     enabled=Wh_GetIntSetting(L"classicFolders")!=0;
     HRESULT co=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     if(FAILED(co)&&co!=RPC_E_CHANGED_MODE)return;
     IThumbnailCache* cache=nullptr;
     if(SUCCEEDED(CoCreateInstance(__uuidof(LocalThumbnailCache),nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&cache)))){
         void* fn=(*reinterpret_cast<void***>(cache))[3];
-        Wh_SetFunctionHook(fn,(void*)thumbnail,(void**)&originalThumb);cache->Release();
+        WindhawkUtils::SetFunctionHook(reinterpret_cast<ThumbFn>(fn), thumbnail, &originalThumb);cache->Release();
     }
     SHFILEINFOW fi{};
     if(SHGetFileInfoW(L"BrisaGenericFolder",FILE_ATTRIBUTE_DIRECTORY,&fi,sizeof(fi),SHGFI_SYSICONINDEX|SHGFI_USEFILEATTRIBUTES)){
@@ -10845,7 +9558,7 @@ void init(){
             IImageList* list=nullptr;
             if(FAILED(SHGetImageList(sizes[i],IID_PPV_ARGS(&list))))continue;
             void* fn=(*reinterpret_cast<void***>(list))[8];
-            if(!first){first=fn;Wh_SetFunctionHook(fn,(void*)draw,(void**)&originalDraw);}
+            if(!first){first=fn;WindhawkUtils::SetFunctionHook(reinterpret_cast<DrawFn>(fn), draw, &originalDraw);}
             int w=0,h=0;if(fn==first&&SUCCEEDED(list->GetIconSize(&w,&h)))lists[i]={list,fi.iIcon,w};
             list->Release();
         }
@@ -10863,6 +9576,16 @@ namespace BrisaUI {
 constexpr int level = 10;
 const wchar_t cls[] = L"Brisa.Native.Controls.2026";
 HANDLE stop = nullptr, worker = nullptr;
+constexpr UINT refreshMessage = WM_APP + 110;
+std::atomic<HWND> refreshTarget{nullptr};
+void requestRefresh() {
+    if (HWND target = refreshTarget.load()) PostMessageW(target, refreshMessage, 0, 0);
+}
+// These flags are owned by the strip's worker thread.
+bool refreshPending = true, colorDirty = true, treeDirty = true;
+bool contrast = false, activeVisible = false;
+HWND lastTreeFrame = nullptr;
+UINT lastTreeDpi = 0;
 HWND bar = nullptr, owner = nullptr;
 std::atomic<bool> lights{true}, sidebar{true}, views{true}, safe{false};
 std::atomic<int> tone{0}, diameter{12}, row{28};
@@ -10878,7 +9601,7 @@ bool explorer(HWND h) {
            !lstrcmpW(c, L"CabinetWClass");
 }
 // Only the Explorer window with a visible replacement strip is eligible.
-std::atomic<bool> hideNative{true};
+std::atomic<bool> hideNative{false};
 static HWND modifiedFrame = nullptr;
 static constexpr wchar_t frameMark[] = L"Brisa.RestoreSysMenu.102";
 static void syncCaption(HWND target) {
@@ -10921,7 +9644,9 @@ void read() {
     lights = Wh_GetIntSetting(L"trafficLights") != 0;
     sidebar = Wh_GetIntSetting(L"sidebarStyle") != 0;
     views = Wh_GetIntSetting(L"viewMenu") != 0;
-    tone = Wh_GetIntSetting(L"controlTone");
+    PCWSTR mode = Wh_GetStringSetting(L"controlToneMode");
+    tone = wcscmp(mode, L"dark") == 0 ? 2 : wcscmp(mode, L"light") == 0 ? 1 : 0;
+    Wh_FreeStringSetting(mode);
     diameter = std::clamp(Wh_GetIntSetting(L"dotSize"), 10, 16);
     row = std::clamp(Wh_GetIntSetting(L"sidebarHeight"), 22, 40);
     safe = Wh_GetIntSetting(L"themeOnly") != 0;
@@ -11056,13 +9781,15 @@ struct Job {
     std::optional<File> file;
     int previewSize;
 };
-std::mutex jobsMutex;
-std::condition_variable wake;
-std::optional<Job> pending;
-std::unique_ptr<Result> ready;
+// Do not run destructors for worker-owned objects during explorer.exe exit.
+// Controlled unload drains the worker and releases its results in stopIO().
+[[clang::no_destroy]] std::mutex jobsMutex;
+[[clang::no_destroy]] std::condition_variable wake;
+[[clang::no_destroy]] std::optional<Job> pending;
+[[clang::no_destroy]] std::unique_ptr<Result> ready;
 std::atomic<uint64_t> generation{};
 bool quitting = false;
-std::thread ioThread;
+[[clang::no_destroy]] std::optional<std::thread> ioThread;
 
 std::wstring join(const std::wstring& base, const std::wstring& child) {
     return base + (base.back() == L'\\' ? L"" : L"\\") + child;
@@ -11148,8 +9875,9 @@ void work() {
     if (SUCCEEDED(hr)) CoUninitialize();
 }
 uint64_t submit(std::wstring path, std::optional<File> file = {}, int previewSize=320) {
-    if (!ioThread.joinable()) ioThread = std::thread(work);
     std::lock_guard lock(jobsMutex);
+    if (quitting) return 0;
+    if (!ioThread) ioThread.emplace(work);
     uint64_t id = ++generation;
     ready.reset();
     pending = Job{id, std::move(path), std::move(file),previewSize};
@@ -11164,7 +9892,11 @@ void stopIO() {
         pending.reset();
         wake.notify_one();
     }
-    if (ioThread.joinable()) ioThread.join();
+    if (ioThread) {
+        ioThread->join();
+        ioThread.reset();
+    }
+    std::lock_guard lock(jobsMutex);
     ready.reset();
 }
 struct Pane {
@@ -12247,7 +10979,7 @@ bool enterNative(HWND frame, HWND view, const std::wstring& path) {
 bool registerPanel() {
     if (panelAtom) return true;
     WNDCLASSW wc{};
-    wc.hInstance=GetModuleHandleW(nullptr);
+    wc.hInstance=GetCurrentModuleHandle();
     wc.lpszClassName=panelClass;
     wc.style=CS_DBLCLKS;wc.lpfnWndProc=procedure;
     wc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
@@ -12265,7 +10997,7 @@ void attach(Binding target,int mode,const std::wstring& path) {
         GetClientRect(a.view,&r);
         a.panel=CreateWindowExW(WS_EX_CONTROLPARENT,panelClass,a.gallery?L"Brisa Gallery":L"Brisa Columns",
             WS_CHILD|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|WS_HSCROLL,0,0,r.right,r.bottom,
-            a.view,nullptr,GetModuleHandleW(nullptr),&a);
+            a.view,nullptr,GetCurrentModuleHandle(),&a);
         if (a.panel) {
             SetWindowPos(a.panel,HWND_TOP,0,0,r.right,r.bottom,SWP_SHOWWINDOW|SWP_NOACTIVATE);
             if(GetForegroundWindow()==GetAncestor(a.view,GA_ROOT)) SetFocus(a.panel);
@@ -12382,7 +11114,7 @@ void shutdown() {
         Sleep(15);
     }
     stopIO();
-    if (panelAtom) UnregisterClassW(panelClass,GetModuleHandleW(nullptr));
+    if (panelAtom) UnregisterClassW(panelClass,GetCurrentModuleHandle());
 }
 } // namespace Columns
 
@@ -12623,12 +11355,23 @@ LRESULT CALLBACK handle(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (i>=0 && i<5 && HIWORD(w)==BN_CLICKED && (HWND)l==viewButtons[i] && explorer(owner)) {
             if(GetForegroundWindow()!=owner) {SetForegroundWindow(owner);return 0;}
             if(i==4) popup(owner); else Columns::activate(owner,viewCommands[i]);
+            refreshPending = true;
             return 0;
         }
         break;
     }
-    case Columns::overflowMessage: Columns::showAncestors(); return 0;
-    case Columns::followMessage: Columns::followClick(); return 0;
+    case Columns::overflowMessage: Columns::showAncestors(); refreshPending = true; return 0;
+    case Columns::followMessage: Columns::followClick(); refreshPending = true; return 0;
+    case refreshMessage:
+        colorDirty = treeDirty = refreshPending = true;
+        return 0;
+    case WM_SETTINGCHANGE:
+    case WM_THEMECHANGED:
+    case WM_SYSCOLORCHANGE:
+    case WM_DISPLAYCHANGE:
+    case WM_DPICHANGED:
+        colorDirty = treeDirty = refreshPending = true;
+        break;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
     case WM_PAINT:
@@ -12689,27 +11432,35 @@ void tick() {
     if (cloaked || !explorer(a) || !IsWindowVisible(a) || IsIconic(a) ||
         !IsWindowEnabled(a))
         a = nullptr;
-    DWORD v = 1, n = sizeof(v);
-    RegGetValueW(
-        HKEY_CURRENT_USER,
-        L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-        L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &n);
-    dark = tone == 2 || (tone == 0 && !v);
-    HIGHCONTRASTW hc{};
-    hc.cbSize = sizeof(hc);
-    bool contrast =
-        SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
-        (hc.dwFlags & HCF_HIGHCONTRASTON);
-    Columns::useDark = dark;
-    Columns::sync(a, brisaLayoutReady && lights && views && !safe && !contrast);
-    static ULONGLONG next = 0;
-    if (GetTickCount64() >= next) {
+    if (colorDirty) {
+        colorDirty = false;
+        DWORD v = 1, n = sizeof(v);
+        RegGetValueW(HKEY_CURRENT_USER,
+                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &v, &n);
+        dark = tone == 2 || (tone == 0 && !v);
+        HIGHCONTRASTW hc{sizeof(hc)};
+        contrast = SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) &&
+                   (hc.dwFlags & HCF_HIGHCONTRASTON);
+        Columns::useDark = dark;
+        treeDirty = true;
+    }
+    // The fallback is only needed while an active Explorer can use the strip.
+    const bool controlsAllowed = brisaLayoutReady && !brisaDiagnosticsYielded &&
+                                 lights && !safe && !contrast;
+    activeVisible = a && a == front && controlsAllowed;
+    Columns::sync(a, controlsAllowed && views);
+    // Re-evaluate once on the monitor/DPI transition, not on every move.
+    const UINT treeDpi = a ? GetDpiForWindow(a) : 0;
+    if (treeDirty || a != lastTreeFrame || treeDpi != lastTreeDpi) {
+        treeDirty = false;
+        lastTreeFrame = a;
+        lastTreeDpi = treeDpi;
         syncTrees(a, !sidebar || safe || contrast);
-        next = GetTickCount64() + 1000;
     }
     RECT rc{};
     POINT pt{};
-    if (!brisaLayoutReady.load() || !a || !lights || safe || contrast ||
+    if (!controlsAllowed || !a ||
         !GetClientRect(a, &rc) || !ClientToScreen(a, &pt) || rc.right < 480 ||
         (GetWindowLongPtrW(a, GWL_EXSTYLE) & WS_EX_LAYOUTRTL)) {
         if (IsWindowVisible(bar))
@@ -12770,12 +11521,44 @@ void tick() {
         last = key;
     }
 }
+// Out-of-context WinEvents run on this worker's message queue. Ignore Brisa's
+// own controls and unrelated child-window animation; location changes on the
+// Explorer frame update geometry without re-reading theme/tree settings.
+void CALLBACK windowEvent(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object,
+                          LONG child, DWORD, DWORD) {
+    if (!hwnd) return;
+    if (event == EVENT_SYSTEM_FOREGROUND) {
+        // Global foreground hook also observes activation of non-Explorer apps.
+        if (explorer(hwnd) || owner || Columns::panel || lastTreeFrame) {
+            refreshPending = true;
+            treeDirty = true;
+        }
+        return;
+    }
+    if (object != OBJID_WINDOW || child != 0 /* CHILDID_SELF */) return;
+    if (explorer(hwnd) || hwnd == owner || hwnd == modifiedFrame || hwnd == lastTreeFrame) {
+        refreshPending = true;
+        if (event != EVENT_OBJECT_LOCATIONCHANGE) treeDirty = true;
+        return;
+    }
+    if (event == EVENT_OBJECT_LOCATIONCHANGE || event == EVENT_OBJECT_DESTROY) return;
+    HWND frame = GetAncestor(hwnd, GA_ROOT);
+    if (!explorer(frame) || (frame != owner && frame != GetForegroundWindow())) return;
+    wchar_t name[64]{};
+    if (!GetClassNameW(hwnd, name, ARRAYSIZE(name))) return;
+    if (!lstrcmpW(name, L"SysTreeView32") ||
+        !lstrcmpW(name, L"SHELLDLL_DefView") ||
+        !lstrcmpW(name, L"ShellTabWindowClass")) {
+        refreshPending = true;
+        treeDirty = true;
+    }
+}
 DWORD WINAPI run(void *) {
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     WNDCLASSW wc{};
     wc.lpfnWndProc = handle;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = GetCurrentModuleHandle();
     wc.lpszClassName = cls;
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     if (RegisterClassW(&wc)) {
@@ -12785,19 +11568,49 @@ DWORD WINAPI run(void *) {
         if (!bar) Wh_Log(L"Brisa lights: creation failed %lu",GetLastError());
         if (bar) {
             createViewButtons();
-            Wh_Log(L"Brisa lights: ready");
-            while (true) {
-                DWORD res = MsgWaitForMultipleObjects(1, &stop, FALSE, 125,
-                                                      QS_ALLINPUT);
-                if (res == WAIT_OBJECT_0 || res == WAIT_FAILED)
-                    break;
-                MSG msg;
-                while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-                    TranslateMessage(&msg);
-                    DispatchMessageW(&msg);
-                }
+            const DWORD pid = GetCurrentProcessId();
+            HWINEVENTHOOK hooks[] = {
+                SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                                nullptr, windowEvent, 0, 0, WINEVENT_OUTOFCONTEXT),
+                SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE,
+                                nullptr, windowEvent, pid, 0, WINEVENT_OUTOFCONTEXT),
+                SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
+                                nullptr, windowEvent, pid, 0, WINEVENT_OUTOFCONTEXT),
+                SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY,
+                                nullptr, windowEvent, pid, 0, WINEVENT_OUTOFCONTEXT),
+                SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND,
+                                nullptr, windowEvent, pid, 0, WINEVENT_OUTOFCONTEXT),
+            };
+            bool hooksReady = std::all_of(std::begin(hooks), std::end(hooks),
+                                         [](auto hook) { return hook != nullptr; });
+            if (hooksReady) {
+                refreshTarget.store(bar);
+                Wh_Log(L"Brisa lights: event hooks ready");
+                refreshPending = false;
                 tick();
+                while (true) {
+                    // Fallback covers native view changes without window events;
+                    // never wake periodically when Explorer is not foreground.
+                    const DWORD timeout = refreshPending ? 0 : (activeVisible ? 400 : INFINITE);
+                    DWORD res = MsgWaitForMultipleObjectsEx(1, &stop, timeout, QS_ALLINPUT,
+                                                            MWMO_INPUTAVAILABLE);
+                    if (res == WAIT_OBJECT_0 || res == WAIT_FAILED) break;
+                    MSG msg;
+                    for (unsigned pumped = 0; pumped < 256 &&
+                         PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++pumped) {
+                        TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                    if (refreshPending || res == WAIT_TIMEOUT) {
+                        refreshPending = false;
+                        tick();
+                    }
+                }
+                refreshTarget.store(nullptr);
+            } else {
+                Wh_Log(L"Brisa: WinEvent registration failed; native controls left intact");
             }
+            for (auto hook : hooks) if (hook) UnhookWinEvent(hook);
             Columns::shutdown();
             syncCaption(nullptr);
             syncTrees(nullptr, true);
@@ -12831,7 +11644,7 @@ void end() {
 BOOL Wh_ModInit() {
     BrisaClassic::init();
     BrisaUI::read();
-    Wh_Log(L"Brisa: initializing 1.0.2 in explorer.exe");
+    Wh_Log(L"Brisa: initializing in explorer.exe");
 
     LoadSettings();
     LoadThemeSettings();
@@ -12972,16 +11785,11 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModUninit() {
+    BrisaClassic::clearBitmapCache();
     BrisaUI::end();
     Wh_Log(L">");
 
 
-
-    StopImageDownloads();
-
-    // Before the UI threads are uninitialized, so that a retry can't be
-    // scheduled on a thread which is being uninitialized.
-    StopImageLoadRetries();
 
     UninitializeSettingsAndTap();
 
@@ -13044,6 +11852,7 @@ void Wh_ModSettingsChanged() {
         Wh_Log(L"Reinitializing - Found target windows");
         InitializeSettingsAndTap();
     }
+    BrisaUI::requestRefresh();
 }
 
 /*
