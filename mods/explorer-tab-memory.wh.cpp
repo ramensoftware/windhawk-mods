@@ -7,7 +7,7 @@
 // @github          https://github.com/MXXQN
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -fms-extensions -lole32 -loleaut32 -lshell32 -luuid -ladvapi32 -lcrypt32
+// @compilerOptions -fms-extensions -lole32 -lshell32 -luuid -ladvapi32 -lcrypt32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -21,6 +21,11 @@ other tabs reopen in the background on supported Windows 11 builds.
 Opening a specific folder keeps it selected. If it was already in the
 saved session, the mod reuses its position. Duplicate tabs are preserved.
 Windows supplies the order, which may differ after dragging tabs.
+
+This mod uses Explorer's own tab commands to restore folders in one
+window with Windhawk alone. [Explorer Tabs Session Saver](https://windhawk.net/mods/explorer-tabs-session-saver)
+and [Explorer Tabs Session Saver Revamped](https://windhawk.net/mods/explorer-tabs-session-saver-revamped)
+need a separate utility to group restored folders in one window.
 
 The mod runs in Windhawk's dedicated tool process. Each Windows account
 has its own encrypted session. Requires Windows 11 with native tabs.
@@ -78,8 +83,8 @@ static wil::unique_cotaskmem_ptr<ITEMIDLIST> folderId(IShellBrowser* browser) {
 }
 
 // Keep a small, short-lived cache of PIDLs observed in real Explorer views.
-// Never keep a browser interface alive across scans. Invalidate on shell
-// restart, and always bypass cached IDs when retrying a failed restore.
+// Never keep a browser interface alive across scans. Clear the cache on
+// shell restart and check that the directory still exists before reuse.
 using FolderId = wil::unique_cotaskmem_ptr<ITEMIDLIST>;
 struct RecentFolder {
     std::wstring path;
@@ -116,8 +121,8 @@ static std::wstring location(IShellBrowser* browser) {
     return path;
 }
 
-static FolderId resolveFolder(const std::wstring& path, bool useCache) {
-    if (useCache && recentFolders) {
+static FolderId resolveFolder(const std::wstring& path) {
+    if (recentFolders) {
         const auto now = GetTickCount64();
         for (const auto& entry : *recentFolders) {
             if (entry.path != path || now - entry.seen > 60000) continue;
@@ -396,8 +401,8 @@ static HWND openBackgroundTab(HWND frame, const Tab& origin, PCIDLIST_ABSOLUTE f
     return nullptr;
 }
 
-// Registration may complete out of order. Use the expected COM index as
-// a hint only and never navigate a shell view other than the new HWND.
+// Registrations can complete out of order. Search from the newest entry
+// and accept only a view belonging to the newly created tab HWND.
 static bool registerTab(IShellWindows* windows, HWND frame, HWND created,
                         std::vector<Tab>& tabs) {
     const auto deadline = GetTickCount64() + 4000;
@@ -534,7 +539,6 @@ static bool restore(IShellWindows* windows, HWND frame, std::vector<Tab> tabs,
                     const RestorePlan& plan, std::vector<HWND>& order) {
     if (tabs.size() != 1 || plan.folders.empty() || plan.select >= plan.folders.size()) return false;
     auto& folders = plan.folders;
-    const auto& requested = folders[plan.select];
     const HWND first = tabs.front().handle;
     order = {first};
     HWND expected = first;
@@ -542,24 +546,54 @@ static bool restore(IShellWindows* windows, HWND frame, std::vector<Tab> tabs,
         return !stopped(0) && IsWindowEnabled(frame) && activeTab(frame) == expected &&
                tabCount(frame) == order.size() && hasTabSlot(frame, first);
     };
-    const auto visitFirst = [&](const std::wstring& from, const std::wstring& target) {
-        if (equalPath(from, target)) return true;
-        auto id = resolveFolder(target, true);
-        return id && intact() && equalPath(location(tabs.front().browser.Get()), from) &&
-               navigate(tabs.front(), target, id.get());
-    };
-    if (!intact() || !visitFirst(tabs.front().path, requested)) return false;
+    // Show the active folder before resolving the rest. If it's unavailable,
+    // use the first reachable folder and retain the complete saved session.
+    if (!intact()) return false;
+    size_t selected = plan.select;
+    size_t firstSlot = 0;
+    bool complete = true;
+    const auto opened = tabs.front().path;
+    decltype(resolveFolder(opened)) selectedId;
+    if (!equalPath(opened, folders[selected])) {
+        selectedId = resolveFolder(folders[selected]);
+        if (!selectedId) {
+            complete = false;
+            for (selected = 0; selected < folders.size(); ++selected) {
+                if (!intact()) return false;
+                if (equalPath(opened, folders[selected])) break;
+                if (selected == plan.select) continue;
+                selectedId = resolveFolder(folders[selected]);
+                if (selectedId) break;
+            }
+            if (selected == folders.size()) return false;
+            firstSlot = selected;
+        }
+    }
+    const auto& requested = folders[selected];
+    if (!intact() || !equalPath(location(tabs.front().browser.Get()), opened)) return false;
+    if (selectedId && !navigate(tabs.front(), requested, selectedId.get())) return false;
     showFolder(tabs.front());
+
+    // Find the eventual destination of the first tab before appending any
+    // others. A missing first folder must not strand a duplicate preview.
+    decltype(resolveFolder(opened)) firstId;
+    while (firstSlot < selected && !equalPath(folders[firstSlot], requested)) {
+        if (!intact()) return false;
+        firstId = resolveFolder(folders[firstSlot]);
+        if (firstId) break;
+        complete = false;
+        ++firstSlot;
+    }
 
     // Keep the requested folder visible until its saved position is ready.
     // Check the new shell view before adding another tab. The HWND alone
     // can exist while Explorer is still creating the view.
     bool serial = false;
     size_t anchor = 0;
-    bool complete = true;
-    for (size_t i = 1; i < folders.size(); ++i) {
+    for (size_t i = firstSlot + 1; i < folders.size(); ++i) {
         if (!intact()) return false;
-        auto id = resolveFolder(folders[i], true);
+        if (!complete && selected != plan.select && i == plan.select) continue;
+        auto id = (i == selected && selectedId) ? std::move(selectedId) : resolveFolder(folders[i]);
         if (!id) {
             complete = false;
             continue;
@@ -571,10 +605,18 @@ static bool restore(IShellWindows* windows, HWND frame, std::vector<Tab> tabs,
             bool rejected = false;
             child = openBackgroundTab(frame, tabs[anchor], id.get(), order, &rejected);
             if (!child) {
-                // A timeout can still produce a tab. Only fall back after an
-                // explicit rejection and a completely unchanged source view.
-                if (!rejected || !intact() ||
-                    !equalPath(location(tabs[anchor].browser.Get()), requested)) return false;
+                if (!intact()) return false;
+                const auto actual = location(tabs[anchor].browser.Get());
+                if (!rejected) {
+                    // Some builds navigate in place. Only undo that exact
+                    // navigation, never retry an ambiguous delayed request.
+                    if (equalPath(requested, folders[i]) || !equalPath(actual, folders[i])) return false;
+                    auto back = resolveFolder(requested);
+                    if (!back || !intact() ||
+                        !equalPath(location(tabs[anchor].browser.Get()), actual)) return false;
+                    tabs[anchor].path = actual;
+                    if (!navigate(tabs[anchor], requested, back.get()) || !intact()) return false;
+                } else if (!equalPath(actual, requested)) return false;
                 serial = true;
             }
         }
@@ -590,14 +632,15 @@ static bool restore(IShellWindows* windows, HWND frame, std::vector<Tab> tabs,
             if (!registerTab(windows, frame, child, tabs) ||
                 !waitForFolder(tabs.back(), folders[i]) || !intact()) return false;
         }
-        if (i == plan.select) {
+        if (i == selected) {
             if (!equalPath(location(tabs.front().browser.Get()), requested)) return false;
             if (!serial) {
                 selectTabByIndex(frame, slot);
                 expected = child;
             }
             anchor = slot;
-            if (!intact() || !visitFirst(requested, folders.front())) return false;
+            if (!intact() || !equalPath(location(tabs.front().browser.Get()), requested)) return false;
+            if (firstId && !navigate(tabs.front(), folders[firstSlot], firstId.get())) return false;
             showFolder(tabs[slot]);
         }
     }
@@ -633,7 +676,10 @@ struct Session {
     Locations expected, shrinking;
     ULONGLONG settleUntil = 0, smallerSince = 0;
 
-    bool settling() const { return (preservePending && GetTickCount64() < settleUntil) || !shrinking.empty(); }
+    bool settling() const {
+        return (restoreOnOpen && !pending.empty()) ||
+               (preservePending && GetTickCount64() < settleUntil) || !shrinking.empty();
+    }
 
     void tick(IShellWindows* windows, const std::vector<HWND>& frames) {
         if (lastFrame && std::find(frames.begin(), frames.end(), lastFrame) == frames.end()) {
@@ -817,7 +863,7 @@ static DWORD WINAPI run(void*) {
             if (events.changed) {
                 events.changed = false;
                 settleUntil = now + 1100;
-                due = (std::min)(due, now + 12);
+                due = (std::min)(due, now + (session.settling() ? 12 : 65));
             }
             if (now >= due) {
                 DWORD currentShellPid = 0;
@@ -835,7 +881,12 @@ static DWORD WINAPI run(void*) {
                 if (windows) session.tick(windows.Get(), events.frames);
                 DWORD interval = events.frames.empty() ? 5000 : 3000;
                 if (!windows || !hooksReady || !foreground) interval = 350;
-                if (events.frames.size() == 1 && (now < settleUntil || session.settling())) interval = 70;
+                if (events.frames.size() == 1) {
+                    if (session.settling() && (now < settleUntil || now < session.settleUntil))
+                        interval = 70;
+                    else if (now < settleUntil)
+                        interval = 140;
+                }
                 due = GetTickCount64() + interval;
             }
             now = GetTickCount64();
