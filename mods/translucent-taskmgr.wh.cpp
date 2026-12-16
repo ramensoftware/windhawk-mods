@@ -82,7 +82,9 @@ How it works:
 #include <d2d1.h>
 #include <dwrite_3.h>
 #undef GetCurrentTime  // Clashes with a member of the XAML animation headers.
+#if defined(__x86_64__) || defined(__i386__)
 #include <emmintrin.h>
+#endif
 #include <winrt/base.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Composition.Desktop.h>
@@ -402,12 +404,14 @@ constexpr int kSubtleFillMax = 32;
 // Replaces the run of `in` starting at x with `out`, four pixels at a time; returns where it ends.
 // Most of a repaint is such runs (the page background), so this is most of RebuildAlpha's work.
 int RepeatRun(DWORD* row, int x, int end, DWORD in, DWORD out) {
+#if defined(__x86_64__) || defined(__i386__)
     const __m128i want = _mm_set1_epi32(int(in)), put = _mm_set1_epi32(int(out));
     for (; x + 4 <= end; x += 4) {
         __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(row + x));
         if (_mm_movemask_epi8(_mm_cmpeq_epi32(v, want)) != 0xFFFF) break;
         _mm_storeu_si128(reinterpret_cast<__m128i*>(row + x), put);
     }
+#endif
     for (; x < end && row[x] == in; ++x) row[x] = out;
     return x;
 }
