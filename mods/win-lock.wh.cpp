@@ -384,6 +384,7 @@ Config g_cfg;
 
 std::atomic<bool> g_unloading{false};
 std::atomic<bool> g_modInitCompleted{false};
+std::atomic<bool> g_beforeUninitDone{false};
 std::atomic<bool> g_isExplorerProcess{false};
 std::atomic<bool> g_isPrimaryShellExplorer{false};
 std::atomic<bool> g_isSearchHostProcess{false};
@@ -462,6 +463,58 @@ static bool GetCurrentUserSidString(std::wstring &outSidStr,
   }
   return true;
 }
+
+static const std::wstring &GetUserSidTag() {
+  static INIT_ONCE s_once = INIT_ONCE_STATIC_INIT;
+  static std::wstring s_tag;
+  struct Helper {
+    static BOOL CALLBACK Init(PINIT_ONCE, PVOID param, PVOID *) {
+      auto *out = static_cast<std::wstring *>(param);
+      std::wstring sid;
+      if (GetCurrentUserSidString(sid) && !sid.empty()) {
+        *out = sid;
+      } else {
+        DWORD sidNum = 0;
+        ProcessIdToSessionId(GetCurrentProcessId(), &sidNum);
+        *out = L"sess_" + std::to_wstring(sidNum);
+      }
+      return TRUE;
+    }
+  };
+  InitOnceExecuteOnce(&s_once, Helper::Init, &s_tag, nullptr);
+  return s_tag;
+}
+
+static std::wstring UserStorageKey(const wchar_t *baseName) {
+  return GetUserSidTag() + L"_" + (baseName ? baseName : L"");
+}
+
+#if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
+static int WhUserGetIntValue(const wchar_t *name, int defVal) {
+  return Wh_GetIntValue(UserStorageKey(name).c_str(), defVal);
+}
+static void WhUserSetIntValue(const wchar_t *name, int val) {
+  Wh_SetIntValue(UserStorageKey(name).c_str(), val);
+}
+static size_t WhUserGetStringValue(const wchar_t *name, wchar_t *buf,
+                                    size_t bufChars) {
+  return Wh_GetStringValue(UserStorageKey(name).c_str(), buf, bufChars);
+}
+static void WhUserSetStringValue(const wchar_t *name, const wchar_t *val) {
+  Wh_SetStringValue(UserStorageKey(name).c_str(), val);
+}
+static size_t WhUserGetBinaryValue(const wchar_t *name, void *buf,
+                                    size_t bufSize) {
+  return Wh_GetBinaryValue(UserStorageKey(name).c_str(), buf, bufSize);
+}
+static void WhUserSetBinaryValue(const wchar_t *name, const void *buf,
+                                  size_t bufSize) {
+  Wh_SetBinaryValue(UserStorageKey(name).c_str(), buf, bufSize);
+}
+static void WhUserDeleteValue(const wchar_t *name) {
+  Wh_DeleteValue(UserStorageKey(name).c_str());
+}
+#endif
 
 static bool ThreadOwnsVisibleWindow(DWORD tid) {
   struct Ctx {
@@ -898,7 +951,8 @@ static std::wstring GetAppGatesDirectory() {
       if (n > 0 && n < ARRAYSIZE(buf)) {
         std::wstring d = TrimTrailingSlashes(NormalizeDosPath(buf));
         if (!d.empty()) {
-          d += L"\\AppGates";
+          d += L"\\AppGates\\";
+          d += GetUserSidTag();
           c->dir = std::move(d);
         }
       }
@@ -1301,8 +1355,8 @@ struct ScopedIndexMutex {
 static std::wstring ReadModStringVal(const wchar_t *name) {
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  std::vector<wchar_t> buf(4096, L'\0');
-  const size_t n = Wh_GetStringValue(name, buf.data(), buf.size());
+  std::vector<wchar_t> buf(32768, L'\0');
+  const size_t n = WhUserGetStringValue(name, buf.data(), buf.size());
   const size_t clamped = std::min<size_t>(n, buf.size() - 1);
   return (clamped > 0) ? std::wstring(buf.data(), clamped) : std::wstring{};
 #else
@@ -1315,17 +1369,17 @@ static void WriteModStringList(const wchar_t *prefix, const wchar_t *countName,
                                const std::vector<std::wstring> &items) {
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  const int oldCount = std::max(0, Wh_GetIntValue(countName, 0));
+  const int oldCount = std::max(0, WhUserGetIntValue(countName, 0));
   const int newCount = (int)items.size();
   wchar_t key[64]{};
   for (int i = 0; i < newCount; ++i) {
     swprintf_s(key, L"%ls_%d", prefix, i);
-    Wh_SetStringValue(key, items[i].c_str());
+    WhUserSetStringValue(key, items[i].c_str());
   }
-  Wh_SetIntValue(countName, newCount);
+  WhUserSetIntValue(countName, newCount);
   for (int i = newCount; i < oldCount; ++i) {
     swprintf_s(key, L"%ls_%d", prefix, i);
-    Wh_DeleteValue(key);
+    WhUserDeleteValue(key);
   }
 #else
   (void)prefix;
@@ -1339,7 +1393,7 @@ static std::vector<std::wstring> ReadModStringList(const wchar_t *prefix,
   std::vector<std::wstring> out;
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  const int count = std::clamp(Wh_GetIntValue(countName, 0), 0, 8192);
+  const int count = std::clamp(WhUserGetIntValue(countName, 0), 0, 8192);
   out.reserve((size_t)count);
   wchar_t key[64]{};
   for (int i = 0; i < count; ++i) {
@@ -1358,7 +1412,7 @@ static std::vector<LockedAppEntry> ReadLockedAppsFromRegistry() {
   std::vector<LockedAppEntry> out;
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  const int count = std::clamp(Wh_GetIntValue(L"AppEntryCount", 0), 0, 4096);
+  const int count = std::clamp(WhUserGetIntValue(L"AppEntryCount", 0), 0, 4096);
   out.reserve((size_t)count);
   wchar_t key[64]{};
   for (int i = 0; i < count; ++i) {
@@ -1390,10 +1444,10 @@ static std::vector<std::wstring> ReadSessionAppIdsFromRegistry() {
 static DWORD BumpLockedGenValue() {
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  const int raw = Wh_GetIntValue(L"LockedGen", 1);
+  const int raw = WhUserGetIntValue(L"LockedGen", 1);
   DWORD gen = (raw > 0) ? (DWORD)raw : 1u;
   gen = (gen >= 0x7FFFFFF0u) ? 2u : (gen + 1u);
-  Wh_SetIntValue(L"LockedGen", (int)gen);
+  WhUserSetIntValue(L"LockedGen", (int)gen);
   return gen;
 #else
   return 2;
@@ -1446,7 +1500,7 @@ static std::vector<std::wstring> ReadLockedPathsFromRegistry(LONG *outGen = null
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   if (outGen) {
-    const int gen = Wh_GetIntValue(L"LockedGen", 1);
+    const int gen = WhUserGetIntValue(L"LockedGen", 1);
     if (gen > 0) *outGen = (LONG)gen;
   }
   const auto raw = ReadModStringList(L"LockedPath", L"LockedPathCount");
@@ -1568,7 +1622,7 @@ static void RefreshProcLockedCacheIfNeeded(bool force = false) {
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
       if (curAtomic != 0) {
         CreateFileHookBypassGuard cfBypass;
-        const int regGen = Wh_GetIntValue(L"LockedGen", 1);
+        const int regGen = WhUserGetIntValue(L"LockedGen", 1);
         if (regGen > 0 && regGen == curAtomic) {
           g_procLastRefreshMs.store(now, std::memory_order_relaxed);
           return;
@@ -1936,27 +1990,27 @@ static void WriteLockedAppsAndSessionToRegistry(
     const std::vector<std::wstring> &sessionIds) {
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  const int oldCount = std::max(0, Wh_GetIntValue(L"AppEntryCount", 0));
+  const int oldCount = std::max(0, WhUserGetIntValue(L"AppEntryCount", 0));
   const int newCount = (int)apps.size();
   wchar_t key[64]{};
   for (int i = 0; i < newCount; ++i) {
     const auto &a = apps[i];
     swprintf_s(key, L"AppEntry_%d_id", i);
-    Wh_SetStringValue(key, a.id.c_str());
+    WhUserSetStringValue(key, a.id.c_str());
     swprintf_s(key, L"AppEntry_%d_exe", i);
-    Wh_SetStringValue(key, a.exePath.c_str());
+    WhUserSetStringValue(key, a.exePath.c_str());
     swprintf_s(key, L"AppEntry_%d_aumid", i);
-    Wh_SetStringValue(key, a.aumid.c_str());
+    WhUserSetStringValue(key, a.aumid.c_str());
     swprintf_s(key, L"AppEntry_%d_name", i);
-    Wh_SetStringValue(key, a.displayName.c_str());
+    WhUserSetStringValue(key, a.displayName.c_str());
     swprintf_s(key, L"AppEntry_%d_gate", i);
-    Wh_SetStringValue(key, a.gatePath.c_str());
+    WhUserSetStringValue(key, a.gatePath.c_str());
   }
-  Wh_SetIntValue(L"AppEntryCount", newCount);
+  WhUserSetIntValue(L"AppEntryCount", newCount);
   for (int i = newCount; i < oldCount; ++i) {
     for (const wchar_t *suffix : {L"id", L"exe", L"aumid", L"name", L"gate"}) {
       swprintf_s(key, L"AppEntry_%d_%ls", i, suffix);
-      Wh_DeleteValue(key);
+      WhUserDeleteValue(key);
     }
   }
   WriteModStringList(L"SessionApp", L"SessionAppCount", sessionIds);
@@ -2460,7 +2514,7 @@ static bool LoadPersonalRecoveryKeys(std::vector<std::wstring> &outKeys) {
   CreateFileHookBypassGuard cfBypass;
   BYTE buf[4096]{};
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  const size_t cb = Wh_GetBinaryValue(L"RecoveryKeysDpapi", buf, sizeof(buf));
+  const size_t cb = WhUserGetBinaryValue(L"RecoveryKeysDpapi", buf, sizeof(buf));
 #else
   const size_t cb = 0;
 #endif
@@ -2511,7 +2565,7 @@ static bool GeneratePersonalRecoveryKeysOnce(std::vector<std::wstring> &outKeys)
                        CRYPTPROTECT_UI_FORBIDDEN, &out)) {
     CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-    Wh_SetBinaryValue(L"RecoveryKeysDpapi", out.pbData, out.cbData);
+    WhUserSetBinaryValue(L"RecoveryKeysDpapi", out.pbData, out.cbData);
 #endif
     LocalFree(out.pbData);
   }
@@ -2524,17 +2578,17 @@ static void SaveSecurityQuestion(const std::wstring &question,
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
   if (question.empty() || answer.empty()) {
-    Wh_DeleteValue(L"SecQuestion");
-    Wh_DeleteValue(L"SecAnswerDpapi");
+    WhUserDeleteValue(L"SecQuestion");
+    WhUserDeleteValue(L"SecAnswerDpapi");
     return;
   }
-  Wh_SetStringValue(L"SecQuestion", question.c_str());
+  WhUserSetStringValue(L"SecQuestion", question.c_str());
   DATA_BLOB in{(DWORD)(answer.size() * sizeof(wchar_t)), (BYTE *)answer.data()};
   DATA_BLOB ent{8, (BYTE *)kGateMagic};
   DATA_BLOB out{};
   if (CryptProtectData(&in, L"InstantLockerSecAnswer", &ent, nullptr, nullptr,
                        CRYPTPROTECT_UI_FORBIDDEN, &out)) {
-    Wh_SetBinaryValue(L"SecAnswerDpapi", out.pbData, out.cbData);
+    WhUserSetBinaryValue(L"SecAnswerDpapi", out.pbData, out.cbData);
     LocalFree(out.pbData);
   }
 #else
@@ -4553,7 +4607,7 @@ static LockAuthMethod LoadLastUsedLockMethod(bool hasHelloOption) {
   CreateFileHookBypassGuard cfBypass;
   int raw = -1;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  raw = Wh_GetIntValue(L"LastLockMethod", -1);
+  raw = WhUserGetIntValue(L"LastLockMethod", -1);
 #endif
   return ResolveDefaultLockMethod(hasHelloOption, raw);
 }
@@ -4561,7 +4615,7 @@ static LockAuthMethod LoadLastUsedLockMethod(bool hasHelloOption) {
 static void SaveLastUsedLockMethod(LockAuthMethod method) {
   CreateFileHookBypassGuard cfBypass;
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
-  Wh_SetIntValue(L"LastLockMethod", (int)method);
+  WhUserSetIntValue(L"LastLockMethod", (int)method);
 #else
   (void)method;
 #endif
@@ -16125,8 +16179,7 @@ static void CleanupSingleSearchWv2EntryOnUiThread(SearchWv2RegEntry &entry) {
       ConsumeHStringToWstring(hsReset);
     }
     ComPtr<IInspectable> wv3;
-    if (Orig_Wv2_SetVirtualHost &&
-        SUCCEEDED(entry.wv->QueryInterface(kIidCoreWebView2_3,
+    if (SUCCEEDED(entry.wv->QueryInterface(kIidCoreWebView2_3,
                                            (void **)wv3.GetAddressOf())) &&
         wv3) {
       std::vector<SearchSwallowedVhost> toRestore;
@@ -16142,16 +16195,20 @@ static void CleanupSingleSearchWv2EntryOnUiThread(SearchWv2RegEntry &entry) {
           }
         }
       }
-      for (auto &m : toRestore) {
-        HSTRING hsHost = nullptr, hsFolder = nullptr;
-        if (SUCCEEDED(WinRtCreateWstring(m.host, &hsHost)) &&
-            SUCCEEDED(WinRtCreateWstring(m.folder, &hsFolder)) && hsHost &&
-            hsFolder) {
-          Orig_Wv2_SetVirtualHost(wv3.Get(), hsHost, hsFolder, m.accessKind);
+      void **vt3 = *reinterpret_cast<void ***>(wv3.Get());
+      if (vt3 && vt3[9]) {
+        auto fnSetVhost = reinterpret_cast<FnWv2SetVhost>(vt3[9]);
+        for (auto &m : toRestore) {
+          HSTRING hsHost = nullptr, hsFolder = nullptr;
+          if (SUCCEEDED(WinRtCreateWstring(m.host, &hsHost)) &&
+              SUCCEEDED(WinRtCreateWstring(m.folder, &hsFolder)) && hsHost &&
+              hsFolder) {
+            fnSetVhost(wv3.Get(), hsHost, hsFolder, m.accessKind);
+          }
+          if (hsHost) ConsumeHStringToWstring(hsHost);
+          if (hsFolder) ConsumeHStringToWstring(hsFolder);
+          m.wv3.Reset();
         }
-        if (hsHost) ConsumeHStringToWstring(hsHost);
-        if (hsFolder) ConsumeHStringToWstring(hsFolder);
-        m.wv3.Reset();
       }
     }
   }
@@ -16475,9 +16532,12 @@ static void StopSearchWebView2Hooks() {
   for (auto &entry : snap) {
     if (entry.cleanupHwnd && IsWindow(entry.cleanupHwnd)) {
       DWORD_PTR res = 0;
-      SendMessageTimeoutW(entry.cleanupHwnd, WM_APP_WV2_CLEANUP, 0,
-                          reinterpret_cast<LPARAM>(&entry),
-                          SMTO_ABORTIFHUNG | SMTO_NORMAL, 5000, &res);
+      if (!SendMessageTimeoutW(entry.cleanupHwnd, WM_APP_WV2_CLEANUP, 0,
+                               reinterpret_cast<LPARAM>(&entry),
+                               SMTO_ABORTIFHUNG | SMTO_NORMAL, 5000, &res)) {
+        Wh_Log(L"Timed out or failed cleaning up SearchHost WebView2 entry (err=%lu)",
+               GetLastError());
+      }
       entry.cleanupHwnd = nullptr;
     } else {
       entry.wv.Reset();
@@ -17274,9 +17334,10 @@ static HWND EnsureTaskbarReplayHwndOnCurrentThread() {
     wc.lpfnWndProc = TaskbarReplayWndProc;
     wc.hInstance = SelfModuleInstance();
     wc.lpszClassName = kTaskbarReplayClassName;
-    if (RegisterClassW(&wc) || GetLastError() == ERROR_CLASS_ALREADY_EXISTS) {
-      g_taskbarReplayClassReg.store(true, std::memory_order_release);
+    if (!RegisterClassW(&wc)) {
+      return nullptr;
     }
+    g_taskbarReplayClassReg.store(true, std::memory_order_release);
   }
   HWND created = CreateWindowExW(0, kTaskbarReplayClassName, L"", 0, 0, 0, 0, 0,
                                  HWND_MESSAGE, nullptr, SelfModuleInstance(),
@@ -17456,6 +17517,32 @@ static bool IsTextInputControl(HWND hwnd) {
          _wcsicmp(cls, L"RICHEDIT50W") == 0;
 }
 
+static bool IsExplorerSelectionFocus(HWND msgHwnd) {
+  HWND target = GetFocus();
+  if (!target || !IsWindow(target)) target = msgHwnd;
+  if (!target || !IsWindow(target)) return false;
+  if (IsTextInputControl(target)) return false;
+  wchar_t cls[96]{};
+  HWND cur = target;
+  while (cur) {
+    if (GetClassNameW(cur, cls, ARRAYSIZE(cls))) {
+      if (_wcsicmp(cls, L"SHELLDLL_DefView") == 0 ||
+          _wcsicmp(cls, L"Progman") == 0 ||
+          _wcsicmp(cls, L"WorkerW") == 0) {
+        return true;
+      }
+      if (_wcsicmp(cls, L"Edit") == 0 ||
+          _wcsnicmp(cls, L"RichEdit", 8) == 0 ||
+          _wcsicmp(cls, L"RICHEDIT50W") == 0 ||
+          ContainsAsciiSubstrInsensitive(cls, L"ContentBridge")) {
+        return false;
+      }
+    }
+    cur = GetParent(cur);
+  }
+  return false;
+}
+
 static BOOL WINAPI Hook_Explorer_TranslateMessage(const MSG *lpMsg) {
   if (lpMsg &&
       (lpMsg->message == WM_KEYDOWN || lpMsg->message == WM_SYSKEYDOWN) &&
@@ -17464,12 +17551,14 @@ static BOOL WINAPI Hook_Explorer_TranslateMessage(const MSG *lpMsg) {
       g_hotkeyEnabled.load(std::memory_order_relaxed) &&
       (UINT)lpMsg->wParam == g_hotkeyVk.load(std::memory_order_relaxed)) {
     const UINT wantMods = g_hotkeyMods.load(std::memory_order_acquire);
+    const bool rightAltDown = (GetKeyState(VK_RMENU) & 0x8000) != 0;
     const bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool altDown = (GetKeyState(VK_MENU) & 0x8000) != 0;
     const bool shiftDown = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool winDown =
         ((GetKeyState(VK_LWIN) | GetKeyState(VK_RWIN)) & 0x8000) != 0;
     const bool modsMatch =
+        !rightAltDown &&
         (ctrlDown == ((wantMods & MOD_CONTROL) != 0)) &&
         (altDown == ((wantMods & MOD_ALT) != 0)) &&
         (shiftDown == ((wantMods & MOD_SHIFT) != 0)) &&
@@ -17480,7 +17569,7 @@ static BOOL WINAPI Hook_Explorer_TranslateMessage(const MSG *lpMsg) {
       if (fg) GetWindowThreadProcessId(fg, &fgPid);
       if (fg && fgPid == GetCurrentProcessId() &&
           ClassifyShellMenuSurface(fg) != ShellSurfaceKind::Other &&
-          !IsTextInputControl(lpMsg->hwnd) && !IsTextInputControl(GetFocus())) {
+          IsExplorerSelectionFocus(lpMsg->hwnd)) {
         if (HWND hMsg = g_msgHwnd.load(std::memory_order_acquire)) {
           PostMessageW(hMsg, WM_APP_HOTKEY_TRIGGER, 0, 0);
           return TRUE;
@@ -19450,6 +19539,7 @@ BOOL Wh_ModInit() {
   g_selfAppPendingUnlock = false;
   g_unloading = false;
   g_modInitCompleted.store(false, std::memory_order_release);
+  g_beforeUninitDone.store(false, std::memory_order_release);
   g_liveComObjects.store(0, std::memory_order_release);
   if (!g_stopEvent) {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -19548,7 +19638,6 @@ BOOL Wh_ModInit() {
 #endif
 
   if (!isExplorer) {
-    g_modInitCompleted.store(true, std::memory_order_release);
     return TRUE;
   }
 
@@ -19582,7 +19671,6 @@ BOOL Wh_ModInit() {
 #endif
 
   if (!isPrimaryShell) {
-    g_modInitCompleted.store(true, std::memory_order_release);
     return TRUE;
   }
 
@@ -19595,8 +19683,11 @@ BOOL Wh_ModInit() {
     CloseHandle(g_uiReadyEvent);
     g_uiReadyEvent = nullptr;
   }
-  g_modInitCompleted.store(true, std::memory_order_release);
   return g_uiThread != nullptr;
+}
+
+void Wh_ModAfterInit() {
+  g_modInitCompleted.store(true, std::memory_order_release);
 }
 
 void Wh_ModSettingsChanged() {
@@ -19610,10 +19701,10 @@ void Wh_ModBeforeUninit() {
   if (g_stopEvent) SetEvent(g_stopEvent);
   if (g_pipeStopEvent) SetEvent(g_pipeStopEvent);
   if (g_selfUnlockEvent) SetEvent(g_selfUnlockEvent);
-}
 
-void Wh_ModUninit() {
-  Wh_ModBeforeUninit();
+  if (g_beforeUninitDone.exchange(true, std::memory_order_acq_rel)) {
+    return;
+  }
 #if defined(WH_MOD) && !defined(FILE_LOCKER_OFFLINE_TEST)
 #ifdef _WIN64
   StopSearchWebView2Hooks();
@@ -19641,8 +19732,18 @@ void Wh_ModUninit() {
   }
   g_workers.JoinAllAndStop();
   if (g_comZeroEvent && g_liveComObjects.load(std::memory_order_acquire) > 0) {
-    WaitForSingleObject(g_comZeroEvent, 5000);
+    if (WaitForSingleObject(g_comZeroEvent, 5000) == WAIT_TIMEOUT) {
+      Wh_Log(L"Timed out waiting for %ld live COM object(s) during unload",
+             g_liveComObjects.load(std::memory_order_acquire));
+    }
   }
+  if (HWND hTbRep = g_taskbarReplayHwnd.exchange(nullptr)) {
+    SendMessageW(hTbRep, WM_APP_DESTROY_REPLAY_WND, 0, 0);
+  }
+}
+
+void Wh_ModUninit() {
+  Wh_ModBeforeUninit();
   WipeSessionEntriesMemory();
   if (g_isPrimaryShellExplorer.load()) {
     SyncLockedAppsRegistry(nullptr, nullptr, nullptr, nullptr,
@@ -19653,13 +19754,6 @@ void Wh_ModUninit() {
   if (g_primaryShellMutex) {
     CloseHandle(g_primaryShellMutex);
     g_primaryShellMutex = nullptr;
-  }
-  if (HWND hTbRep = g_taskbarReplayHwnd.exchange(nullptr)) {
-    DWORD_PTR dwRes = 0;
-    if (!SendMessageTimeoutW(hTbRep, WM_APP_DESTROY_REPLAY_WND, 0, 0,
-                             SMTO_ABORTIFHUNG | SMTO_NORMAL, 2000, &dwRes)) {
-      PostMessageW(hTbRep, WM_APP_DESTROY_REPLAY_WND, 0, 0);
-    }
   }
   if (g_taskbarReplayClassReg.exchange(false)) {
     UnregisterClassW(kTaskbarReplayClassName, SelfModuleInstance());
