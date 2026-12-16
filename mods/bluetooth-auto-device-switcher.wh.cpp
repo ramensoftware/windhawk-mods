@@ -304,22 +304,6 @@ static const IID kIidPolicyConfig = {
 static const IID kIidPolicyConfigVista = {
     0x568b9108, 0x44bf, 0x40b4, {0x90, 0x06, 0x86, 0xaf, 0xe5, 0xb5, 0xa6, 0x20}};
 
-// endpointvolume.h in the Windhawk toolchain only forward-declares
-// IAudioMeterInformation. Use a private compatible declaration so the mod
-// does not depend on the SDK header's guard state.
-MIDL_INTERFACE("C02216F6-8C67-4B5B-9D00-D008E73E0064")
-IAudioMeterInformationCompat : public IUnknown {
-   public:
-    virtual HRESULT STDMETHODCALLTYPE GetPeakValue(float* pfPeak) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetMeteringChannelCount(UINT* pnChannels) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetChannelsPeakValues(UINT32 u32ChannelCount, float* afPeakValues) = 0;
-    virtual HRESULT STDMETHODCALLTYPE QueryHardwareSupport(DWORD* pdwHardwareSupportMask) = 0;
-};
-
-static const IID kIidAudioMeterInformation = {
-    0xC02216F6, 0x8C67, 0x4B5B,
-    {0x9D, 0x00, 0xD0, 0x08, 0xE7, 0x3E, 0x00, 0x64}};
-
 // ===== BEGIN 01_settings.hpp =====
 // ============================================================================
 // Module 01 — AJUSTES: tipos, carga y reglas de configuración
@@ -356,11 +340,11 @@ struct Settings {
     bool includeWiredDevices = false;
     bool showNotification = true;
     bool semanticNotifications = true;
-    MessageLanguage messageLanguage = MessageLanguage::Spanish;
-    std::wstring notificationMessageConnect = L"Conectado: cambiado a {device}";
-    std::wstring notificationMessageDisconnect = L"Desconectado: cambiado a {device}";
-    std::wstring notificationMessagePause = L"Audio pausado automáticamente";
-    std::wstring notificationMessage = L"Cambio automático: {device}";
+    MessageLanguage messageLanguage = MessageLanguage::English;
+    std::wstring notificationMessageConnect = L"Connected: switched to {device}";
+    std::wstring notificationMessageDisconnect = L"Disconnected: switched to {device}";
+    std::wstring notificationMessagePause = L"Audio paused automatically";
+    std::wstring notificationMessage = L"Automatic switch: {device}";
     int notificationDurationMs = 2500;
     std::vector<DeviceFilterRule> targetDeviceRules;
     int maxManagedDevices = 6;
@@ -503,12 +487,13 @@ static MessageLanguage ParseMessageLanguage(const std::wstring& value,
                                             bool* wasSpecified = nullptr) {
     std::wstring language = ToLower(TrimWhitespace(value));
     if (wasSpecified) *wasSpecified = !language.empty() && language != L"auto";
-    if (language.empty() || language == L"auto") return MessageLanguage::Spanish;
+    if (language.empty() || language == L"auto") return MessageLanguage::English;
+    if (language.rfind(L"es", 0) == 0 || language == L"spanish") return MessageLanguage::Spanish;
     if (language.rfind(L"en", 0) == 0 || language == L"english") return MessageLanguage::English;
     if (language.rfind(L"ko", 0) == 0 || language == L"korean") return MessageLanguage::Korean;
     if (language.rfind(L"ru", 0) == 0 || language == L"russian") return MessageLanguage::Russian;
     if (language.rfind(L"zh", 0) == 0 || language == L"chinese") return MessageLanguage::Chinese;
-    return MessageLanguage::Spanish;
+    return MessageLanguage::English;
 }
 
 static const wchar_t* MessageLanguageCode(MessageLanguage language) {
@@ -524,15 +509,30 @@ static const wchar_t* MessageLanguageCode(MessageLanguage language) {
 
 static MessageLanguage DetectSystemMessageLanguage() {
     WCHAR localeName[LOCALE_NAME_MAX_LENGTH]{};
-    if (GetSystemDefaultLocaleName(localeName, ARRAYSIZE(localeName)) <= 0) {
-        return MessageLanguage::Spanish;
+    ULONG languageCount = 0;
+    ULONG bufferLength = 0;
+    if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &languageCount,
+                                    nullptr, &bufferLength) &&
+        bufferLength > 0) {
+        std::vector<wchar_t> languages(bufferLength);
+        if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &languageCount,
+                                        languages.data(), &bufferLength)) {
+            wcsncpy_s(localeName, ARRAYSIZE(localeName), languages.data(),
+                      _TRUNCATE);
+        }
+    }
+    if (localeName[0] == L'\0' &&
+        GetUserDefaultLocaleName(localeName, ARRAYSIZE(localeName)) <= 0 &&
+        GetSystemDefaultLocaleName(localeName, ARRAYSIZE(localeName)) <= 0) {
+        return MessageLanguage::English;
     }
     std::wstring locale = ToLower(localeName);
+    if (locale.rfind(L"es", 0) == 0) return MessageLanguage::Spanish;
     if (locale.rfind(L"en", 0) == 0) return MessageLanguage::English;
     if (locale.rfind(L"ko", 0) == 0) return MessageLanguage::Korean;
     if (locale.rfind(L"ru", 0) == 0) return MessageLanguage::Russian;
     if (locale.rfind(L"zh", 0) == 0) return MessageLanguage::Chinese;
-    return MessageLanguage::Spanish;
+    return MessageLanguage::English;
 }
 
 static MessageLanguage ResolveMessageLanguage(const std::wstring& overrideValue) {
@@ -870,13 +870,13 @@ static void LoadSettings() {
         return value.empty() || value == legacyDefault || isEnglishDefault ? localizedDefault : value;
     };
     next.notificationMessageConnect = readLocalizedTemplate(
-        L"notificationMessageConnect", L"Conectado: cambiado a {device}", localized.connectTemplate);
+        L"notificationMessageConnect", L"Connected: switched to {device}", localized.connectTemplate);
     next.notificationMessageDisconnect = readLocalizedTemplate(
-        L"notificationMessageDisconnect", L"Desconectado: cambiado a {device}", localized.disconnectTemplate);
+        L"notificationMessageDisconnect", L"Disconnected: switched to {device}", localized.disconnectTemplate);
     next.notificationMessagePause = readLocalizedTemplate(
-        L"notificationMessagePause", L"Audio pausado automáticamente", localized.pauseTemplate);
+        L"notificationMessagePause", L"Audio paused automatically", localized.pauseTemplate);
     next.notificationMessage = readLocalizedTemplate(
-        L"notificationMessage", L"Cambio automático: {device}", localized.genericTemplate);
+        L"notificationMessage", L"Automatic switch: {device}", localized.genericTemplate);
 
     int dur = Wh_GetIntSetting(L"notificationDurationMs");
     next.notificationDurationMs = (dur <= 0) ? 2500 : std::clamp(dur, 500, 10000);
@@ -1519,19 +1519,18 @@ static bool Show(const std::wstring& primaryText,
         delete payload;
         return true;
     }
-    DWORD_PTR dispatchResult = 0;
-    LRESULT dispatchStatus = SendMessageTimeoutW(
-        g_hControlWnd, WM_APP_SHOW_POPUP, 0,
-        reinterpret_cast<LPARAM>(payload), SMTO_ABORTIFHUNG, 1000,
-        &dispatchResult);
-    if (dispatchStatus == 0) {
+    if (!PostMessageW(g_hControlWnd, WM_APP_SHOW_POPUP, 0,
+                      reinterpret_cast<LPARAM>(payload))) {
         DWORD error = GetLastError();
-        Wh_Log(L"PopupUI message dispatch failed: %u; preserving notification.",
+        Wh_Log(L"PopupUI PostMessageW failed: %u; preserving notification.",
                error);
-        if (!IsWindow(g_hControlWnd)) {
+        if (IsWindow(g_hControlWnd)) {
+            SendMessageW(g_hControlWnd, WM_APP_SHOW_POPUP, 0,
+                         reinterpret_cast<LPARAM>(payload));
+        } else {
             QueuePendingBeforeReady(std::move(*payload));
+            delete payload;
         }
-        delete payload;
     }
     return true;
 }
@@ -1755,44 +1754,58 @@ static std::wstring GetBestEndpointDisplayName(const AudioEndpointInfo& ep,
     if (!btNameHint.empty()) return btNameHint;
     if (!ep.friendlyName.empty()) return ep.friendlyName;
     if (!ep.interfaceName.empty()) return ep.interfaceName;
-    return L"Dispositivo de audio";
+    return L"Audio device";
 }
 
-// Checks whether any render endpoint currently emits non-silent audio
-static bool IsAnyRenderEndpointPlayingAudio(IMMDeviceEnumerator* pEnumerator) {
+// Checks for a real active render session. System sounds are excluded because
+// they don't expose a process id and must never trigger auto-pause.
+static bool IsAnyUserRenderSessionActive(IMMDeviceEnumerator* pEnumerator) {
     if (!pEnumerator) return false;
 
-    IMMDeviceCollection* pCollection = nullptr;
-    if (FAILED(pEnumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &pCollection)) || !pCollection) {
+    IMMDevice* device = nullptr;
+    if (FAILED(pEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &device)) ||
+        !device) {
         return false;
     }
 
-    bool playing = false;
-    UINT count = 0;
-    pCollection->GetCount(&count);
-    for (UINT i = 0; i < count && !playing; ++i) {
-        IMMDevice* pDevice = nullptr;
-        if (SUCCEEDED(pCollection->Item(i, &pDevice)) && pDevice) {
-            IAudioMeterInformationCompat* pMeter = nullptr;
-            if (SUCCEEDED(pDevice->Activate(kIidAudioMeterInformation, CLSCTX_ALL,
-                                            nullptr, reinterpret_cast<void**>(&pMeter))) &&
-                pMeter) {
-                float peak = 0.0f;
-                if (SUCCEEDED(pMeter->GetPeakValue(&peak)) && peak > 0.0008f) {
-                    playing = true;
+    IAudioSessionManager2* manager = nullptr;
+    bool active = false;
+    if (SUCCEEDED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL,
+                                   nullptr, reinterpret_cast<void**>(&manager))) &&
+        manager) {
+        IAudioSessionEnumerator* sessions = nullptr;
+        if (SUCCEEDED(manager->GetSessionEnumerator(&sessions)) && sessions) {
+            int count = 0;
+            sessions->GetCount(&count);
+            for (int i = 0; i < count && !active; ++i) {
+                IAudioSessionControl* control = nullptr;
+                if (SUCCEEDED(sessions->GetSession(i, &control)) && control) {
+                    IAudioSessionControl2* control2 = nullptr;
+                    AudioSessionState state = AudioSessionStateInactive;
+                    DWORD processId = 0;
+                    if (SUCCEEDED(control->GetState(&state)) &&
+                        state == AudioSessionStateActive &&
+                        SUCCEEDED(control->QueryInterface(
+                            __uuidof(IAudioSessionControl2),
+                            reinterpret_cast<void**>(&control2))) &&
+                        control2 && SUCCEEDED(control2->GetProcessId(&processId)) &&
+                        processId != 0) {
+                        active = true;
+                    }
+                    if (control2) control2->Release();
+                    control->Release();
                 }
-                pMeter->Release();
             }
-            pDevice->Release();
+            sessions->Release();
         }
+        manager->Release();
     }
-
-    pCollection->Release();
-    return playing;
+    device->Release();
+    return active;
 }
 
-// Pauses all active playing media sessions via WinRT SMTC; falls back to
-// APPCOMMAND_MEDIA_PAUSE / VK_MEDIA_PLAY_PAUSE only if audio peak is actively playing.
+// Pauses all active playing media sessions via WinRT SMTC. For players without
+// SMTC, use one non-toggle pause command only when a user audio session exists.
 static bool PauseActiveAudioSessions(IMMDeviceEnumerator* pEnumerator) {
     bool pausedAny = false;
 
@@ -1821,18 +1834,20 @@ static bool PauseActiveAudioSessions(IMMDeviceEnumerator* pEnumerator) {
         return true;
     }
 
-    // Fallback for players without SMTC integration (only if real audio output is detected)
-    if (IsAnyRenderEndpointPlayingAudio(pEnumerator)) {
+    // Fallback for players without SMTC integration. Never infer playback from
+    // a peak meter, which also sees system sounds.
+    if (IsAnyUserRenderSessionActive(pEnumerator)) {
         HWND fg = GetForegroundWindow();
         if (fg) {
-            SendMessageTimeoutW(fg, WM_APPCOMMAND, reinterpret_cast<WPARAM>(fg),
-                                MAKELPARAM(0, APPCOMMAND_MEDIA_PAUSE),
-                                SMTO_ABORTIFHUNG, 200, nullptr);
+            DWORD_PTR result = 0;
+            if (SendMessageTimeoutW(
+                    fg, WM_APPCOMMAND, reinterpret_cast<WPARAM>(fg),
+                    MAKELPARAM(0, APPCOMMAND_MEDIA_PAUSE), SMTO_ABORTIFHUNG,
+                    200, &result)) {
+                Wh_Log(L"Active user audio session detected; sent one media pause command.");
+                return true;
+            }
         }
-        keybd_event(VK_MEDIA_PLAY_PAUSE, 0, 0, 0);
-        keybd_event(VK_MEDIA_PLAY_PAUSE, 0, KEYEVENTF_KEYUP, 0);
-        Wh_Log(L"Active audio peak detected; sent media pause fallback.");
-        return true;
     }
 
     return false;
@@ -2823,7 +2838,7 @@ static void HandleBluetoothDisconnection(IMMDeviceEnumerator* pEnumerator,
             } else {
                 primaryText = FormatNotificationMessage(
                     tmpl, outName, localized.genericTemplate);
-                secondaryText = L"Micrófono: " + inName;
+                secondaryText = localized.microphone + L": " + inName;
             }
         } else if (didOut) {
             primaryText = FormatNotificationMessage(
