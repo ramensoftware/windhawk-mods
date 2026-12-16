@@ -1841,7 +1841,8 @@ static const UINT WM_APP_ROWMOVE = WM_APP + 44;    // faixa contínua: lParam = 
 static long g_seqNext = 0;
 static ULONGLONG g_retileAt = 0;  // quando refazer o layout depois de um arrasto
 static HWND g_stripReveal = nullptr;   // janela a mostrar depois do próximo cálculo da faixa
-static const UINT WM_APP_ARR = WM_APP + 41;    // arrangement from the tray menu: wParam = slot, lParam = 1 to save
+static const UINT WM_APP_ARR = WM_APP + 41;
+static const UINT WM_APP_FILL = WM_APP + 42;   // widen a row column to fill a sliver: wParam = window, lParam = px    // arrangement from the tray menu: wParam = slot, lParam = 1 to save
 static const UINT WM_APP_STRIP = WM_APP + 40;  // ações da faixa pedidas pelos atalhos do canvas
 static bool StripActive() { return g_canvasActive && g_gridOn; }
 static HMONITOR PrimaryMon() { return MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY); }
@@ -6056,6 +6057,41 @@ static void SaveArrangement(int slot) {
     NotifyArrangement(1, slot);
 }
 
+// The endless desktop asked for a row column to be wider by add px, so the windows in view fill the screen
+// exactly instead of leaving a sliver of the next one (see FillSliver).
+static void FillColumn(HWND h, LONG add) {
+    const int i = FindItem(h);
+    if (i < 0 || add <= 0) return;
+    Item& me = g_items[i];
+    if (!me.strip || me.floating || me.col < 0 || IsZoomed(h) || IsIconic(h)) return;
+    MONITORINFO mi{sizeof(mi)};
+    if (!GetMonitorInfoW(PrimaryMon(), &mi)) return;
+    const LONG maxW = std::max<LONG>(200, (mi.rcWork.right - mi.rcWork.left) - 2 * Px(g_cfg.padding));
+    const int c = me.col;
+    LONG cur = 0;
+    for (const auto& o : g_items) {
+        if (!o.strip || o.floating || o.col != c || IsZoomed(o.h) || IsIconic(o.h)) continue;
+        RECT r{}, oi = FrameInset(o.h);
+        if (o.hasStripOuter) r = o.stripOuter;
+        else GetWindowRect(o.h, &r);
+        cur = std::max<LONG>(cur, (r.right - r.left) - oi.left - oi.right);
+    }
+    if (cur <= 0) return;
+    const LONG w = std::min<LONG>(maxW, cur + add);
+    if (w <= cur) return;
+    for (auto& o : g_items)
+        if (o.strip && !o.floating && o.col == c) {
+            o.colW = w;
+            o.maxCol = false;
+            o.extraW = 0;
+            o.lW = 0;
+        }
+    for (auto& o : g_items)
+        if (o.strip) o.adaptOff = INT_MIN;
+    Wh_Log(L"Row: column %d widens from %ld to %ld px to fill the screen", c, (long)cur, (long)w);
+    Retile();
+}
+
 static void LoadArrangement(int slot) {
     if (g_radial.active || g_mres.active || g_mmove.active) return;  // a mouse gesture holds a window right now
     std::vector<wchar_t> buf(8192, L'\0');
@@ -6788,6 +6824,8 @@ static DWORD WINAPI Worker(LPVOID) {
             if (msg.message == WM_QUIT) { g_stop = true; break; }
             if (msg.message == WM_HOTKEY || msg.message == WM_APP_LLHK) {
                 OnHotkey((int)msg.wParam);
+            } else if (msg.message == WM_APP_FILL) {
+                FillColumn((HWND)msg.wParam, (LONG)msg.lParam);
             } else if (msg.message == WM_APP_ARR) {
                 if (msg.lParam) SaveArrangement((int)msg.wParam);
                 else LoadArrangement((int)msg.wParam);
@@ -7768,8 +7806,10 @@ ULONGLONG g_wheelTick = 0;
 
 // Offsets where a window's edge (with the grid's margin) lines up with the screen's edge, and the segments'.
 // from = where the gesture started: the view moves on to the next edge in that direction (never back).
-double WindowSnap(double t, double from) {
-    std::vector<double> c;
+// Where the view can rest in "a window's edge" mode: each window's left edge at the screen's left, or its right
+// edge at the screen's right (with the grid's margin), and the segments' edges. Also the windows' places, to
+// measure what a stop leaves cut.
+void SnapStops(std::vector<double>& c, std::vector<RECT>& wins) {
     UINT dpi = 96, dy = 96;
     GetDpiForMonitor(MonitorFromRect(&g_primaryMon, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, &dpi, &dy);
     const double margin = ::CfgInt(L"grid.padding") * dpi / 96.0, W = RW(g_primaryWork);
@@ -7783,12 +7823,62 @@ double WindowSnap(double t, double from) {
         std::lock_guard<std::mutex> lock(::g_stripLock);
         for (const auto& [h, r] : ::g_stripCanvas) grid.push_back({h, r});
     }
-    for (const auto& [h, r] : grid) add(VisibleOf(h, r));  // the visible edges: one stop per side
+    for (const auto& [h, r] : grid) {  // the visible edges: one stop per side
+        const RECT v = VisibleOf(h, r);
+        add(v);
+        wins.push_back(v);
+    }
     for (const auto& [h, w] : g_wins)
-        if (w.hasCanvas && !w.iconic && !w.strip) add(w.canvas);
+        if (w.hasCanvas && !w.iconic && !w.strip) {
+            add(w.canvas);
+            wins.push_back(w.canvas);
+        }
     std::vector<std::pair<LONG, LONG>> e;
     if (StripEdges(&e))
         for (const auto& seg : e) add(RECT{seg.first + (LONG)margin, 0, seg.second - (LONG)margin, 0});
+}
+
+// How much of the windows cut by the screen's edges would show with the view at v: a sliver of a window that
+// is mostly off screen. 0 = every window on screen is whole.
+double CutAt(double v, const std::vector<RECT>& wins) {
+    const double W = RW(g_primaryWork), l = g_primaryWork.left + v, r = l + W;
+    double cut = 0;
+    for (const RECT& w : wins) {
+        if (RW(w) >= W - 2) continue;  // wider than the screen: always cut, no stop helps
+        const double vis = std::min<double>(w.right, r) - std::max<double>(w.left, l);
+        if (vis > 2 && (w.left < l - 2 || w.right > r + 2)) cut += vis;
+    }
+    return cut;
+}
+
+// Among the stops near the chosen one, the one that leaves no window cut (or the smallest sliver), so the
+// view doesn't rest with a strip of the next window showing at the other side of the screen.
+double CleanStop(double best, double t, double from, double dir, const std::vector<double>& c,
+                 const std::vector<RECT>& wins, const RECT* keep) {
+    const double W = RW(g_primaryWork);
+    auto keeps = [&](double v) {
+        return !keep || (keep->left >= g_primaryWork.left + v - 1 && keep->right <= g_primaryWork.left + v + W + 1);
+    };
+    double bestCut = keeps(best) ? CutAt(best, wins) : 1e18;
+    if (bestCut < 1) return best;
+    const double reach = std::fabs(best - t) + W * 0.25;  // stay near where the gesture ended
+    double pick = best;
+    for (double v : c) {
+        if (std::fabs(v - t) > reach || !keeps(v)) continue;
+        if (dir != 0 && (v - from) * dir < 2) continue;  // never turn back
+        const double cut = CutAt(v, wins);
+        if (cut < bestCut - 1 || (std::fabs(cut - bestCut) <= 1 && std::fabs(v - t) < std::fabs(pick - t))) {
+            bestCut = cut;
+            pick = v;
+        }
+    }
+    return pick;
+}
+
+double WindowSnap(double t, double from) {
+    std::vector<double> c;
+    std::vector<RECT> wins;
+    SnapStops(c, wins);
     t = ClampOffset(t);
     if (c.empty()) return t;  // no window and no segment: nowhere to line up
     const double dir = t > from + 1 ? 1 : (t < from - 1 ? -1 : 0);
@@ -7796,7 +7886,7 @@ double WindowSnap(double t, double from) {
         double best = c.front();
         for (double v : c)
             if (std::fabs(v - t) < std::fabs(best - t)) best = v;
-        return best;
+        return CleanStop(best, t, from, 0, c, wins, nullptr);
     }
     // the first edge at or past where the wheel got to, so the view never turns back
     bool any = false;
@@ -7806,7 +7896,7 @@ double WindowSnap(double t, double from) {
         if (!any || std::fabs(v - t) < std::fabs(best - t)) best = v;
         any = true;
     }
-    if (any) return best;
+    if (any) return CleanStop(best, t, from, dir, c, wins, nullptr);
     // nothing further on (the end of the desktop): the farthest edge ahead
     for (double v : c)
         if ((v - from) * dir >= 2 && (!any || (v - best) * dir > 0)) {
@@ -7814,6 +7904,60 @@ double WindowSnap(double t, double from) {
             any = true;
         }
     return any ? best : t;
+}
+
+// Going to a window (focus, taskbar, Alt+Tab) in "a window's edge" mode: just enough to show it whole, but if
+// that leaves a sliver of a neighbor, a nearby stop that keeps the window whole and the screen clean.
+double CleanReveal(double t, const RECT& keep) {
+    if (g_set.stop != 1) return t;
+    std::vector<double> c;
+    std::vector<RECT> wins;
+    SnapStops(c, wins);
+    if (c.empty()) return t;
+    return CleanStop(t, t, t, 0, c, wins, &keep);
+}
+
+// In "a window's edge" mode, where the view will rest at v: if the windows in view don't add up to the screen's
+// width, a sliver of the next window shows at one side. When that sliver is small (up to a fifth of the screen),
+// the view lines up with the first whole window and the last whole one widens to reach the other edge, so no
+// window is left cut. Returns where the view goes; the widening is asked of the grid's thread.
+double FillSliver(double v) {
+    if (g_set.stop != 1 || !::g_stripCont || !::StripActive()) return v;
+    UINT dpi = 96, dy = 96;
+    GetDpiForMonitor(MonitorFromRect(&g_primaryMon, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, &dpi, &dy);
+    const double m = ::CfgInt(L"grid.padding") * dpi / 96.0, W = RW(g_primaryWork);
+    std::vector<std::pair<HWND, RECT>> grid;
+    {
+        std::lock_guard<std::mutex> lock(::g_stripLock);
+        for (const auto& [h, r] : ::g_stripCanvas) grid.push_back({h, r});
+    }
+    const double l = g_primaryWork.left + v, r = l + W;
+    bool cut = false, any = false;
+    RECT first{}, last{};
+    HWND lastH = nullptr;
+    for (const auto& [h, rc] : grid) {
+        const RECT w = VisibleOf(h, rc);
+        if (RW(w) >= W - 2) return v;  // a window as wide as the screen: nothing to fill
+        const double vis = std::min<double>(w.right, r) - std::max<double>(w.left, l);
+        if (vis <= 2) continue;
+        if (w.left < l - 2 || w.right > r + 2) {
+            cut = true;
+            continue;
+        }
+        if (!any || w.left < first.left) first = w;
+        if (!any || w.right > last.right) {
+            last = w;
+            lastH = h;
+        }
+        any = true;
+    }
+    if (!cut || !any || !lastH) return v;
+    const double nv = ClampOffset(first.left - m - g_primaryWork.left);
+    const double fill = (g_primaryWork.left + nv + W) - (last.right + m);
+    if (fill < 8 || fill > W * 0.2) return v;  // nothing worth it, or a big gap: left as it is
+    Wh_Log(L"Row: a sliver of %d px would show; the last whole window widens to fill the screen", (int)fill);
+    PostThreadMessageW(::g_threadId, ::WM_APP_FILL, (WPARAM)lastH, (LPARAM)std::lround(fill));
+    return nv;
 }
 
 // Where the view rests after a gesture, by "Scrolling stops". from = where the gesture started.
@@ -7871,6 +8015,7 @@ void WheelSlideLoop() {
         if (idle && !g_wsl.snapped) {
             g_wsl.snapped = true;
             g_wsl.target = StopAt(g_wsl.target, g_wsl.from);
+            if (g_set.stop == 1) g_wsl.target = FillSliver(g_wsl.target);
             g_wsl.from = g_wsl.target;  // a new turn of the wheel starts from here
         }
         if (idle && g_wsl.snapped && g_current == g_wsl.target) break;
@@ -8053,7 +8198,7 @@ void RevealSegmentOf(const RECT& c) {
     if (::g_stripCont) {
         // continuous strip: just enough for the window itself (with the grid's margin) to be fully on screen
         const double cur = g_animating ? g_target : g_offset;
-        const double t = StripRevealOffset(c, cur);
+        const double t = FillSliver(CleanReveal(StripRevealOffset(c, cur), c));
         if (std::fabs(t - cur) > 1) ScrollTo(t);
         return;
     }
@@ -9336,7 +9481,7 @@ void OvClose(int seg, HWND focus) {
     double target = ClampOffset(seg * W);
     if (::g_stripCont && focus) {  // continuous strip: dive in where the picked window shows whole
         RECT sc;
-        if (StripVisible(focus, &sc)) target = StripRevealOffset(sc, g_offset);
+        if (StripVisible(focus, &sc)) target = FillSliver(CleanReveal(StripRevealOffset(sc, g_offset), sc));
     }
     RefreshMonitors();
     Sync();
