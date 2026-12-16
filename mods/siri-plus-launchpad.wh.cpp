@@ -21,6 +21,8 @@ A [Windhawk](https://windhawk.net) mod that replaces the Windows 11 Start menu w
 
 Press the **Windows key** (or click **Start**) and type, or pick what you want to search from the menu that drops down from the bar.
 
+💬 **Community:** news, help and setups on the **Windhawk Mods by Thiago** Discord server: **[Join on Discord](https://discord.gg/RVXwxDtMPS)**
+
 ![Siri Plus Launchpad 2.0: categories, app tabs, files, actions, clipboard, phone and the Drop shelf](https://raw.githubusercontent.com/brideinflame-rgb/Siri-Plus-Launchpad/main/screenshots/siri-plus-launchpad-2.0.webp)
 
 ### New in 2.0: just say it
@@ -174,6 +176,7 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 - **Folders** (Window and Fullscreen): drag apps together, rename, undo. The Siri modes list the apps of every folder together.
 - **Multi-select** with jiggling icons, **pin to taskbar** (also by dragging an icon to the taskbar), **create desktop shortcut** (right-click an app; also for several selected apps at once), **uninstall**.
 - **Custom icons**: put your icon images in a folder (for example a downloaded icon pack), then right-click an app → **Change icon...** The first time, the launcher asks for that folder (it can be changed later in *Apps and icons → Icon gallery folder*). The folder's images (PNG, JPG, JPEG, BMP, ICO, GIF or WebP, subfolders included) show in a grid; type to search them by name, or use the color dots to see only one color or put them in rainbow order. Images added to the folder show up the next time it opens. The new icon is remembered across restarts; **Reset icon** brings back the original. Works in every mode, including apps inside folders.
+- **Mac-style icon tiles** (*Apps and icons*, off by default): every app's icon becomes a rounded-square tile, as on macOS. An icon that already fills a square, or a round Android icon, fills the tile; a logo sits on a tile that is automatic, light, dark, a custom color, or the color that appears most in the icon. A small icon Windows puts on a gray plate is taken off the plate. Icons you picked yourself stay as they are unless *Tiles: also my own icons* is on.
 - Icon size, number of columns and the scrolling direction are configurable.
 
 ## Phone (Phone Link)
@@ -305,6 +308,11 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 - **Spotlight Launcher**: it adds a separate search bar on Alt+Space and leaves the Start menu alone. This mod replaces the Start menu itself (Windows key and Start button) and adds app tabs, folders, files, clipboard history and actions. Both can be used together.
 
 ---
+
+## Community
+Join the **Windhawk Mods by Thiago** Discord server for news, help and to share your setup:
+
+**[Join on Discord](https://discord.gg/RVXwxDtMPS)**
 
 ## Support the project
 If you enjoy Siri Plus Launchpad, you can support its development with a Pix donation:
@@ -1003,6 +1011,34 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
   $name: "⑥ Opening"
   $name:pt-BR: "⑥ Abertura"
 - grid:
+  - tiles: false
+    $name: Mac-style icon tiles
+    $name:pt-BR: "Ícones em blocos estilo Mac"
+    $description: "Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square is cut to the tile's shape, and a round or small logo sits on a light or dark tile"
+    $description:pt-BR: "O ícone de cada app vira um bloco de cantos arredondados, como no macOS: um ícone que já preenche um quadrado é recortado no formato do bloco, e um logo redondo ou pequeno fica sobre um bloco claro ou escuro"
+  - tileColor: auto
+    $name: "Tiles: color behind logos"
+    $name:pt-BR: "Blocos: cor atrás dos logos"
+    $options:
+    - auto: Automatic (light, or dark behind a very light logo)
+    - icon: The icon's most common color
+    - light: Light
+    - dark: Dark
+    - custom: Custom
+    $options:pt-BR:
+    - auto: Automática (clara, ou escura atrás de um logo muito claro)
+    - icon: A cor que mais aparece no ícone
+    - light: Clara
+    - dark: Escura
+    - custom: Personalizar
+  - tileCustom: "#FFFFFF"
+    $name: "Tiles: custom color"
+    $name:pt-BR: "Blocos: cor personalizada"
+  - tileOwnIcons: false
+    $name: "Tiles: also my own icons"
+    $name:pt-BR: "Blocos: também os meus ícones"
+    $description: "Also turns into tiles the icons you picked (icon folder, gallery or a file). Off: they stay as they are"
+    $description:pt-BR: "Transforma em blocos também os ícones que você escolheu (pasta de ícones, galeria ou um arquivo). Desligado: ficam como estão"
   - iconSize: 64
     $name: Icon size (px, Floating / Original Siri up to 56)
     $name:pt-BR: "Tamanho dos ícones (px; nos modos Flutuante e Siri original até 56)"
@@ -2190,7 +2226,11 @@ Shortcut g_voiceShortcut;   // starts the voice search from anywhere (a hotkey);
 Shortcut g_openShortcut;    // opens / closes the launcher from anywhere (a hotkey); none by default
 std::wstring g_openShortcutLabel;
 bool g_openAppsFirst = false;   // Original Siri: opens with Applications shown
-bool g_maskWinKey = false;      // the Windows key's own hook even with the Start hook: Windows' Start / Search never activate
+bool g_maskWinKey = false;
+// Mac-style tiles (Apps and icons): set by LoadSettings, read by the apps' worker
+std::atomic<int> g_tileMode{0};           // 0 off, 1 automatic color, 2 light, 3 dark, 4 the user's color, 5 the icon's color
+std::atomic<UINT32> g_tileCustom{0xFFFFFF};
+std::atomic<bool> g_tileOwn{false};       // also the icons picked by the user (icon folder, gallery, a file)      // the Windows key's own hook even with the Start hook: Windows' Start / Search never activate
 std::wstring g_voiceShortcutLabel;
 bool g_voiceStartPending;   // the voice shortcut opened the launcher: it listens once the bar is there
 double g_voiceStartAsked;
@@ -4136,6 +4176,8 @@ const CfgOpt kOptDropTheme[] = {{L"follow", L"Same as the Siri", L"Igual ao da S
                                 {L"oled", L"OLED (deep black)", L"OLED (preto profundo)"}};
 const CfgOpt kOptVoiceAnim[] = {{L"orb", L"Siri sphere (the bar turns into it)", L"Esfera da Siri (a barra vira a esfera)"},
                                 {L"bar", L"Inside the bar", L"Dentro da barra"}};
+const CfgOpt kOptTileColor[] = {{L"auto", L"Automatic", L"Autom\u00E1tica"}, {L"icon", L"The icon's most common color", L"A cor que mais aparece no \u00EDcone"},
+                                {L"light", L"Light", L"Clara"}, {L"dark", L"Dark", L"Escura"}, {L"custom", L"Custom", L"Personalizar"}};
 const CfgOpt kOptTimerShow[] = {{L"notification", L"Notification", L"Notifica\u00E7\u00E3o"}, {L"pill", L"Pill", L"P\u00EDlula"},
                                 {L"both", L"Both", L"Ambas"}, {L"none", L"None", L"Nenhum"}};
 const CfgOpt kOptHeySiriSensitivity[] = {{L"low", L"Low", L"Baixa"}, {L"normal", L"Normal", L"Normal"}, {L"high", L"High", L"Alta"}};
@@ -4503,6 +4545,15 @@ const CfgItem kCfgItems[] = {
      L"They open the launcher on that category from any program, and that program no longer gets those keys",
      L"Abrem o menu na categoria de qualquer programa, e esse programa deixa de receber essas teclas", 0, 0, 0, nullptr, nullptr, 0},
     // 5 Apps and icons
+    {5, kCfgToggle, L"grid.tiles", L"Mac-style icon tiles", L"\u00CDcones em blocos estilo Mac",
+     L"Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square is cut to the tile's shape, and a round or small logo sits on a light or dark tile",
+     L"O \u00EDcone de cada app vira um bloco de cantos arredondados, como no macOS: um \u00EDcone que j\u00E1 preenche um quadrado \u00E9 recortado no formato do bloco, e um logo redondo ou pequeno fica sobre um bloco claro ou escuro",
+     0, 0, 0, nullptr, nullptr, 0},
+    {5, kCfgChoice, L"grid.tileColor", L"Tiles: color behind logos", L"Blocos: cor atr\u00E1s dos logos", nullptr, nullptr, 0, 0, 0, nullptr, CFG_OPTS(kOptTileColor)},
+    {5, kCfgColor, L"grid.tileCustom", L"Tiles: custom color", L"Blocos: cor personalizada", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
+    {5, kCfgToggle, L"grid.tileOwnIcons", L"Tiles: also my own icons", L"Blocos: tamb\u00E9m os meus \u00EDcones",
+     L"Also turns into tiles the icons you picked (icon folder, gallery or a file). Off: they stay as they are",
+     L"Transforma em blocos tamb\u00E9m os \u00EDcones que voc\u00EA escolheu (pasta de \u00EDcones, galeria ou um arquivo). Desligado: ficam como est\u00E3o", 0, 0, 0, nullptr, nullptr, 0},
     {5, kCfgSlider, L"grid.iconSize", L"Icon size", L"Tamanho dos ícones", L"Floating and Original Siri use up to 56 px",
      L"Os modos Flutuante e Siri original usam até 56 px", 24, 192, 1, L"px", nullptr, 0},
     {5, kCfgSlider, L"grid.textSize", L"Text size of the results", L"Tamanho do texto dos resultados", L"The names of apps, files and the other results, in the grid and in lists. 100 = normal",
@@ -4616,6 +4667,9 @@ const CfgItem kCfgItems[] = {
     {8, kCfgInfo, L"#h.new", L"What's new in 2.0", L"Novidades da 2.0",
      L"• Voice: the microphone in the bar, a shortcut you choose (from any program), or “Hey Siri” / “Oi Siri”. An AI with your free key writes what you say.\n• Commands: open, close and switch to apps (“switch to Chrome”); open folders and find files (“open the Downloads folder”); music (“pause”, “next song”); shut down and restart with 5 seconds to cancel.\n• Timers and reminders: “set a timer for 10 minutes”, “remind me at 3 pm to call Ana”: a notification counts down and another one tells you when it's time.\n• Conversation: ask Siri anything; it answers in a card and can do what you ask. Spoken replies (optional): Siri answers aloud.\n• Weather with the next 7 days, previews of pictures, videos and documents, and the Drop shelf at the top of the screen.\n• Smoke glass theme, as in the macOS 27 Siri cards.\n• This Help, with the voice and microphone test.",
      L"• Voz: o microfone na barra, um atalho que você escolhe (em qualquer programa), ou “Hey Siri” / “Oi Siri”. Uma IA com a sua chave gratuita escreve o que você diz.\n• Comandos: abrir, fechar e mudar para apps (“mudar para o Chrome”); abrir pastas e encontrar arquivos (“abrir a pasta Downloads”); música (“pausar”, “próxima música”); desligar e reiniciar com 5 segundos para cancelar.\n• Timers e lembretes: “timer de 10 minutos”, “me lembre às 15h de ligar para a Ana”: uma notificação conta o tempo e outra avisa na hora.\n• Conversa: pergunte qualquer coisa à Siri; ela responde num cartão e pode fazer o que você pede. Respostas faladas (opcional): a Siri responde em voz alta.\n• Tempo com os próximos 7 dias, prévias de imagens, vídeos e documentos, e a prateleira Drop no topo da tela.\n• Tema Vidro fumê, como nos cartões da Siri do macOS 27.\n• Esta Ajuda, com o teste de voz e microfone.", 0, 0, 0, nullptr, nullptr, 0},
+    {8, kCfgLink, L"#url:https://discord.gg/RVXwxDtMPS", L"Join the Discord server (news, help and setups)", L"Entrar no servidor do Discord (novidades, ajuda e desktops)",
+     nullptr,
+     nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.quick", L"Start in 5 minutes", L"Comece em 5 minutos",
      L"1. Pick how it looks: General → Mode (Original Siri is the default) and Appearance → Theme. Everything applies at once; Done closes this window.\n2. Turn the voice on: Search → Voice search. The microphone then takes the ⋯ button's place: to come back here, right-click the microphone and click the gear.\n3. Get the free Groq key (2 minutes, no card): see “Create the free Groq key” just below, and paste it in Search → AI speech: your key.\n4. Click Test voice and microphone, at the top of this Help: every line should end with ✓.\n5. Try it: click the microphone and say “open Spotify”, “set a timer for 1 minute” or “what's the weather?”.\n6. Optional: Search → Hey Siri, to start it by voice, and Search → Spoken replies, to hear the answers.",
      L"1. Escolha o visual: Geral → Modo (Siri original é o padrão) e Aparência → Tema. Tudo vale na hora; Concluído fecha esta janela.\n2. Ligue a voz: Pesquisa → Pesquisa por voz. O microfone passa a ficar no lugar do botão ⋯: para voltar aqui, clique com o botão direito no microfone e depois na engrenagem.\n3. Crie a chave gratuita da Groq (2 minutos, sem cartão): veja “Criar a chave gratuita da Groq” logo abaixo e cole em Pesquisa → Voz por IA: sua chave.\n4. Clique em Testar voz e microfone, no topo desta Ajuda: cada linha deve terminar com ✓.\n5. Experimente: clique no microfone e diga “abrir o Spotify”, “timer de 1 minuto” ou “como está o tempo?”.\n6. Opcional: Pesquisa → Hey Siri, para chamar por voz, e Pesquisa → Respostas faladas, para ouvir as respostas.", 0, 0, 0, nullptr, nullptr, 0},
@@ -4748,8 +4802,8 @@ const CfgItem kCfgItems[] = {
      L"Long-press an app to select it; then a simple click adds others. Right-click an app for Pin to taskbar, Create desktop shortcut and Uninstall. Dragging an icon to the taskbar pins it (Apps and icons → Drag an icon to the taskbar to pin it).\nWindow and Fullscreen: drag apps onto each other to make a folder.",
      L"Segure um app para selecioná-lo; depois um clique simples adiciona outros. Clique direito num app para Fixar na barra de tarefas, Criar atalho na área de trabalho e Desinstalar. Arrastar o ícone até a barra de tarefas fixa o app (Apps e ícones → Arrastar o ícone até a barra de tarefas fixa o app).\nJanela e Tela cheia: arraste apps um sobre o outro para criar uma pasta.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.32", L"33. Your own icons", L"33. Seus próprios ícones",
-     L"Right-click an app → Change icon... The first time, choose the folder with your icon images (Apps and icons → Icon gallery folder). Type to search them by name, or use the color dots. Reset icon brings the original back.\nApps and icons also sets the icon size, text size, columns, scrolling direction and the jiggle of selected icons.",
-     L"Clique direito num app → Alterar ícone... Na primeira vez, escolha a pasta com suas imagens de ícones (Apps e ícones → Pasta da galeria de ícones). Digite para procurar pelo nome, ou use as bolinhas de cor. Redefinir ícone traz o original de volta.\nApps e ícones também ajusta o tamanho dos ícones, o tamanho do texto, as colunas, a direção da rolagem e o tremor dos ícones selecionados.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Right-click an app → Change icon... The first time, choose the folder with your icon images (Apps and icons → Icon gallery folder). Type to search them by name, or use the color dots. Reset icon brings the original back.\nApps and icons also sets the icon size, text size, columns, scrolling direction and the jiggle of selected icons.\nMac-style tiles (Apps and icons → Mac-style icon tiles) turn every app's icon into a rounded-square tile; the color behind logos can be automatic, light, dark, custom or the icon's most common color.",
+     L"Clique direito num app → Alterar ícone... Na primeira vez, escolha a pasta com suas imagens de ícones (Apps e ícones → Pasta da galeria de ícones). Digite para procurar pelo nome, ou use as bolinhas de cor. Redefinir ícone traz o original de volta.\nApps e ícones também ajusta o tamanho dos ícones, o tamanho do texto, as colunas, a direção da rolagem e o tremor dos ícones selecionados.\nOs blocos estilo Mac (Apps e ícones → Ícones em blocos estilo Mac) transformam o ícone de cada app num bloco de cantos arredondados; a cor atrás dos logos pode ser automática, clara, escura, personalizada ou a cor que mais aparece no ícone.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.g9", L"Phone", L"Celular", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.33", L"34. Your phone", L"34. Seu celular",
      L"Phone → Phone category (off by default). It needs Windows' Phone Link with a linked phone. It shows the phone's battery and connection, its notifications as they arrive (× clears one, Clear all clears the list here) and opens Messages, Calls, Photos and the phone's screen in Phone Link. Notifications shown (1 to 10) sets how many show at once; with more, they scroll inside their box. It only reads Phone Link's data on this PC; nothing is sent.",
@@ -5039,6 +5093,10 @@ const CfgDefault kCfgDefaults[] = {
     {L"open.appsFirst", L"0"},
     {L"open.maskWinKey", L"0"},
     {L"grid.iconSize", L"64"},
+    {L"grid.tiles", L"0"},
+    {L"grid.tileColor", L"auto"},
+    {L"grid.tileCustom", L"#FFFFFF"},
+    {L"grid.tileOwnIcons", L"0"},
     {L"grid.textSize", L"100"},
     {L"grid.columns", L"0"},
     {L"grid.pageMode", L"vertical"},
@@ -5521,6 +5579,13 @@ void LoadSettings() {
 
     // ⑧ Apps and icons
     s.iconSize = std::clamp(I(L"grid.iconSize"), 24, 192);
+    {   // Mac-style tiles (read by the apps' worker)
+        std::wstring c = S(L"grid.tileColor");
+        g_tileMode = !I(L"grid.tiles") ? 0 : c == L"light" ? 2 : c == L"dark" ? 3 : c == L"custom" ? 4 : c == L"icon" ? 5 : 1;
+        D2D1_COLOR_F t = ParseColor(S(L"grid.tileCustom"), D2D1::ColorF(0xFFFFFF));
+        g_tileCustom = ((UINT32)std::lround(t.r * 255) << 16) | ((UINT32)std::lround(t.g * 255) << 8) | (UINT32)std::lround(t.b * 255);
+        g_tileOwn = I(L"grid.tileOwnIcons") != 0;
+    }
     s.textSize = std::clamp(I(L"grid.textSize"), 80, 160);
     s.columns = std::clamp(I(L"grid.columns"), 0, 30);
     s.horizontal = s.siriHorizontal = S(L"grid.pageMode") == L"horizontal";
@@ -5790,6 +5855,182 @@ bool BitmapToPixels(HBITMAP bitmap, std::vector<UINT32>& pixels, int& width, int
     return rows > 0;
 }
 
+
+// ----- Mac-style tiles (Apps and icons → Mac-style icon tiles) -----
+// Every app's icon becomes a rounded-square tile, as on macOS: an icon that already fills a square is cut to the tile's
+// shape; anything else (a round logo, a small symbol) sits on a light or dark tile. The tile's corners follow a
+// superellipse (the smooth curve of macOS icons), with a soft sheen at the top. Made on the apps' worker from an icon
+// read at up to twice the size, so the edges stay sharp
+int TileReadSize(int size) { return g_tileMode ? std::min(256, size * 2) : size; }
+long long TileSig() { return g_tileMode * 4LL + (g_tileOwn ? 2 : 0) + ((long long)g_tileCustom.load() << 8); }
+long long g_tileSigRead = -1;   // the tiles' settings the current icons were made with (set when a list is asked for)
+void MakeTile(App& app, int out) {
+    int S = app.iconSize, mode = g_tileMode;
+    if (!mode || S <= 0 || app.pixels.size() != (size_t)S * S || out <= 0) return;
+    std::vector<UINT32> work = app.pixels;   // (a plate behind a small icon is taken out of this copy)
+    const std::vector<UINT32>& src = work;
+    auto alphaAt = [&](int x, int y) { return (int)(src[(size_t)std::clamp(y, 0, S - 1) * S + std::clamp(x, 0, S - 1)] >> 24); };
+    auto straightOf = [](UINT32 px, float& r, float& g, float& b) {   // (the pixels are premultiplied)
+        UINT a = px >> 24;
+        float k = a ? 1.0f / a : 0;
+        r = ((px >> 16) & 255) * k; g = ((px >> 8) & 255) * k; b = (px & 255) * k;
+    };
+    // What is visible of it (Windows often gives a small icon in the middle of a big empty one, and Android apps an
+    // icon with its own round or rounded background, small in the middle): everything is measured from that part
+    int vx0 = S, vy0 = S, vx1 = -1, vy1 = -1;
+    for (int y = 0; y < S; y++)
+        for (int x = 0; x < S; x++)
+            if (alphaAt(x, y) > 64) { vx0 = std::min(vx0, x); vx1 = std::max(vx1, x); vy0 = std::min(vy0, y); vy1 = std::max(vy1, y); }
+    if (vx1 < vx0) return;   // (nothing visible: left as it is)
+    // A small icon on a plain plate (what Windows shows for apps that only have a small icon, Android apps among
+    // them): the plate is taken out and the icon itself is what goes on the tile
+    {
+        int bw = vx1 - vx0 + 1, bh = vy1 - vy0 + 1, band = std::max(2, std::min(bw, bh) / 8);
+        std::vector<UINT32> ring;
+        for (int y = vy0; y <= vy1; y++)
+            for (int x = vx0; x <= vx1; x++)
+                if (x - vx0 < band || vx1 - x < band || y - vy0 < band || vy1 - y < band) ring.push_back(src[(size_t)y * S + x]);
+        auto chan = [](UINT32 px, int sh) { return (int)((px >> sh) & 255); };
+        auto alike = [&](UINT32 a, UINT32 b, int tol) {
+            return std::abs(chan(a, 24) - chan(b, 24)) <= tol && std::abs(chan(a, 16) - chan(b, 16)) <= tol && std::abs(chan(a, 8) - chan(b, 8)) <= tol &&
+                   std::abs(chan(a, 0) - chan(b, 0)) <= tol;
+        };
+        if (!ring.empty()) {
+            std::vector<UINT32> sorted = ring;
+            std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
+            UINT32 plate = sorted[sorted.size() / 2];
+            size_t same = 0;
+            for (UINT32 px : ring) same += alike(px, plate, 20);
+            if ((plate >> 24) > 64 && same * 100 >= ring.size() * 90) {   // a plain ring all around: perhaps a plate
+                int cx0 = S, cy0 = S, cx1 = -1, cy1 = -1;
+                for (int y = vy0; y <= vy1; y++)
+                    for (int x = vx0; x <= vx1; x++)
+                        if (!alike(src[(size_t)y * S + x], plate, 28)) { cx0 = std::min(cx0, x); cx1 = std::max(cx1, x); cy0 = std::min(cy0, y); cy1 = std::max(cy1, y); }
+                int cs = std::max(cx1 - cx0 + 1, cy1 - cy0 + 1);
+                if (cx1 >= cx0 && cs * 100 <= std::min(bw, bh) * 60) {   // what is on it is small: a plate indeed
+                    for (int y = vy0; y <= vy1; y++)
+                        for (int x = vx0; x <= vx1; x++)
+                            if (alike(work[(size_t)y * S + x], plate, 28)) work[(size_t)y * S + x] = 0;
+                    vx0 = cx0; vy0 = cy0; vx1 = cx1; vy1 = cy1;
+                }
+            }
+        }
+    }
+    int vw = vx1 - vx0 + 1, vh = vy1 - vy0 + 1;
+    // Does the visible part already fill a square (an icon with its own background)? Most of it opaque, and its
+    // four corners a little inside too (a round background counts: its tile corners take the icon's own color)
+    size_t solid = 0;
+    double lumaSum = 0; size_t lumaN = 0;
+    for (int y = vy0; y <= vy1; y++)
+        for (int x = vx0; x <= vx1; x++) {
+            UINT32 px = src[(size_t)y * S + x];
+            UINT a = px >> 24;
+            if (a > 200) solid++;
+            if (a > 128) { float r, g, b; straightOf(px, r, g, b); lumaSum += 0.2126 * r + 0.7152 * g + 0.0722 * b; lumaN++; }
+        }
+    // Square: nearly all of it opaque, right up to its corners. Round (Android's own icons): opaque at the middle of
+    // each side and empty at the corners, as a disc filling its square. Anything else is a logo, put on the tile whole
+    bool even = std::min(vw, vh) * 10 >= std::max(vw, vh) * 9;
+    auto at = [&](float fx, float fy) { return alphaAt(vx0 + (int)std::lround(fx * (vw - 1)), vy0 + (int)std::lround(fy * (vh - 1))); };
+    bool corners = at(0.08f, 0.08f) > 200 && at(0.92f, 0.08f) > 200 && at(0.08f, 0.92f) > 200 && at(0.92f, 0.92f) > 200;
+    bool square = even && corners && solid * 100 >= (size_t)vw * vh * 88;
+    bool round = even && !corners && at(0.5f, 0.04f) > 200 && at(0.5f, 0.96f) > 200 && at(0.04f, 0.5f) > 200 && at(0.96f, 0.5f) > 200 &&
+                 at(0.03f, 0.03f) < 64 && at(0.97f, 0.97f) < 64 && solid * 100 >= (size_t)vw * vh * 70;
+    float edgeR = 1, edgeG = 1, edgeB = 1;   // a round icon's own color at its edge: the tile around the disc takes it
+    if (round) {
+        float acc[3] = {0, 0, 0}; int n = 0;
+        for (auto [fx, fy] : {std::pair{0.5f, 0.06f}, {0.5f, 0.94f}, {0.06f, 0.5f}, {0.94f, 0.5f}}) {
+            UINT32 px = src[(size_t)(vy0 + (int)std::lround(fy * (vh - 1))) * S + vx0 + (int)std::lround(fx * (vw - 1))];
+            if ((px >> 24) < 200) continue;
+            float r, g, b; straightOf(px, r, g, b); acc[0] += r; acc[1] += g; acc[2] += b; n++;
+        }
+        if (n) { edgeR = acc[0] / n; edgeG = acc[1] / n; edgeB = acc[2] / n; } else round = false;
+    }
+    float luma = lumaN ? (float)(lumaSum / lumaN) : 0.5f;
+    // The square around the visible part
+    float side = (float)std::max(vw, vh);
+    float boxX = ((vx0 + vx1 + 1) / 2.0f - side / 2) / S, boxY = ((vy0 + vy1 + 1) / 2.0f - side / 2) / S, boxSide = side / S;
+    // The icon's most common color (its pixels sorted into close tones; the biggest group, averaged)
+    float domR = 1, domG = 1, domB = 1;
+    bool haveDom = false;
+    {
+        std::vector<float> sum((size_t)4096 * 4, 0.0f);
+        for (int y = vy0; y <= vy1; y++)
+            for (int x = vx0; x <= vx1; x++) {
+                UINT32 px = src[(size_t)y * S + x];
+                if ((px >> 24) < 160) continue;
+                float r, g, b; straightOf(px, r, g, b);
+                size_t bin = ((size_t)(r * 15.99f) << 8) | ((size_t)(g * 15.99f) << 4) | (size_t)(b * 15.99f);
+                sum[bin * 4] += r; sum[bin * 4 + 1] += g; sum[bin * 4 + 2] += b; sum[bin * 4 + 3] += 1;
+            }
+        size_t best = 0;
+        for (size_t i = 1; i < 4096; i++) if (sum[i * 4 + 3] > sum[best * 4 + 3]) best = i;
+        if (sum[best * 4 + 3] > 0) {
+            float n = sum[best * 4 + 3];
+            domR = sum[best * 4] / n; domG = sum[best * 4 + 1] / n; domB = sum[best * 4 + 2] / n; haveDom = true;
+        }
+    }
+    float bgR = 0xF4 / 255.0f, bgG = 0xF4 / 255.0f, bgB = 0xF6 / 255.0f;
+    if (mode == 3 || (mode == 1 && luma > 0.78f)) bgR = bgG = 0x2C / 255.0f, bgB = 0x2E / 255.0f;   // a very light logo goes on a dark tile
+    else if (mode == 4) { UINT32 c = g_tileCustom.load(); bgR = ((c >> 16) & 255) / 255.0f; bgG = ((c >> 8) & 255) / 255.0f; bgB = (c & 255) / 255.0f; }
+    else if (mode == 5 && haveDom) {
+        // The icon's most common color, moved lighter (or darker, when it is light already) so the logo, which is mostly
+        // that color, still stands out on it
+        float l = 0.2126f * domR + 0.7152f * domG + 0.0722f * domB;
+        if (l < 0.62f) { const float k = 0.62f; bgR = domR + (1 - domR) * k; bgG = domG + (1 - domG) * k; bgB = domB + (1 - domB) * k; }
+        else { const float k = 0.45f; bgR = domR * (1 - k); bgG = domG * (1 - k); bgB = domB * (1 - k); }
+    }
+    if (round) { bgR = edgeR; bgG = edgeG; bgB = edgeB; square = true; }   // (a disc fills the tile, in its own color)
+    auto sample = [&](float u, float v, float c[4]) {   // bilinear, at u, v in 0..1 (premultiplied)
+        float fx = u * S - 0.5f, fy = v * S - 0.5f;
+        int x0 = (int)std::floor(fx), y0 = (int)std::floor(fy);
+        float tx = fx - x0, ty = fy - y0;
+        c[0] = c[1] = c[2] = c[3] = 0;
+        for (int k = 0; k < 4; k++) {
+            int x = x0 + (k & 1), y = y0 + (k >> 1);
+            float w = ((k & 1) ? tx : 1 - tx) * ((k >> 1) ? ty : 1 - ty);
+            if (x < 0 || y < 0 || x >= S || y >= S || w <= 0) continue;
+            UINT32 px = src[(size_t)y * S + x];
+            c[0] += w * ((px >> 16) & 255) / 255.0f; c[1] += w * ((px >> 8) & 255) / 255.0f; c[2] += w * (px & 255) / 255.0f; c[3] += w * (px >> 24) / 255.0f;
+        }
+    };
+    const float n = 5.0f, inset = 0.94f, logo = 0.62f;   // corner curve, the tile's size in its square, the logo's size on it
+    auto inside = [&](float x, float y) { return std::pow(std::abs(x) / inset, n) + std::pow(std::abs(y) / inset, n); };
+    std::vector<UINT32> dst((size_t)out * out, 0);
+    for (int py = 0; py < out; py++) {
+        for (int px = 0; px < out; px++) {
+            float x = (px + 0.5f) / out * 2 - 1, y = (py + 0.5f) / out * 2 - 1;
+            // How much of the pixel is inside the tile (4x4 samples near the edge)
+            float f = inside(x, y), cover;
+            if (f < 0.82f) cover = 1;
+            else if (f > 1.22f) cover = 0;
+            else {
+                int hits = 0;
+                for (int sy = 0; sy < 4; sy++)
+                    for (int sx = 0; sx < 4; sx++)
+                        hits += inside(((px + (sx + 0.5f) / 4) / out) * 2 - 1, ((py + (sy + 0.5f) / 4) / out) * 2 - 1) <= 1.0f;
+                cover = hits / 16.0f;
+            }
+            if (cover <= 0) continue;
+            float c[4] = {0, 0, 0, 0};
+            if (square) sample(boxX + (x / inset + 1) / 2 * boxSide, boxY + (y / inset + 1) / 2 * boxSide, c);   // the icon itself, filling the tile
+            else {   // the logo, smaller, on the tile
+                float u = (x / logo + 1) / 2, v = (y / logo + 1) / 2;
+                if (u >= 0 && u <= 1 && v >= 0 && v <= 1) sample(boxX + u * boxSide, boxY + v * boxSide, c);
+            }
+            float r = c[0] + bgR * (1 - c[3]), g = c[1] + bgG * (1 - c[3]), b = c[2] + bgB * (1 - c[3]);
+            // A soft sheen from the top, and a thin light along the upper edge
+            float sheen = std::max(0.0f, -y) * 0.10f + (f > 0.80f && y < 0 ? 0.12f * std::min(1.0f, (f - 0.80f) / 0.2f) : 0.0f);
+            r += (1 - r) * sheen; g += (1 - g) * sheen; b += (1 - b) * sheen;
+            auto ch = [&](float v) { return (UINT32)std::clamp((int)std::lround(v * cover * 255), 0, 255); };
+            dst[(size_t)py * out + px] = (ch(1.0f) << 24) | (ch(r) << 16) | (ch(g) << 8) | ch(b);
+        }
+    }
+    app.pixels = std::move(dst);
+    app.iconSize = out;
+    app.bitmap.Reset(); app.generation = 0;
+}
+
 // An icon that came back as a black shape (its shape is there, its colors are all zero): Windows' shell sometimes gives
 // those while it is still starting or its icon cache is busy. Such an icon is asked again later
 bool BlackIcon(const std::vector<UINT32>& pixels) {
@@ -5867,7 +6108,8 @@ AppList* EnumerateApps(int iconPixels) {
             auto app = std::make_shared<App>();
             app->name = display.text;
             app->target = kAppsFolder + std::wstring(id.text);
-            if (!LoadAppIcon(entry.Get(), iconPixels, *app)) black++;
+            if (!LoadAppIcon(entry.Get(), TileReadSize(iconPixels), *app)) black++;
+            MakeTile(*app, iconPixels);
             found->push_back(std::move(app));
         }
     }
@@ -5890,7 +6132,7 @@ DWORD WINAPI LoadAppsThread(void* param) {
     for (const auto& app : *apps) {
         if (g_workerStop) break;
         auto custom = job->customIcons.find(app->target);
-        if (custom != job->customIcons.end()) LoadImageFile(custom->second, job->iconPixels, *app);
+        if (custom != job->customIcons.end() && LoadImageFile(custom->second, job->iconPixels, *app) && g_tileOwn) MakeTile(*app, job->iconPixels);
     }
     if (SUCCEEDED(com)) CoUninitialize();
     HWND launcher = g_wnd;
@@ -5921,6 +6163,7 @@ void StartLoadingApps() {
     if (WorkerBusy()) return;   // a list is already on its way
     if (g_worker) CloseHandle(std::exchange(g_worker, nullptr));
     auto job = std::make_unique<AppsJob>(AppsJob{IconPixels(), g_customIcons});
+    g_tileSigRead = TileSig();
     g_appsJobIcons = g_customIcons;
     g_appsTime = Now();
     g_worker = CreateThread(nullptr, 0, LoadAppsThread, job.get(), 0, nullptr);
@@ -6769,8 +7012,10 @@ int CurrentIconPixels() { return g_appsIconPixels ? g_appsIconPixels : IconPixel
 void ResetAppIcon(App& app) {
     app.pixels.clear(); app.bitmap.Reset(); app.generation = 0;
     ComPtr<IShellItem> item;
-    if (SUCCEEDED(SHCreateItemFromParsingName(app.target.c_str(), nullptr, IID_PPV_ARGS(&item))))
-        LoadAppIcon(item.Get(), CurrentIconPixels(), app);
+    if (SUCCEEDED(SHCreateItemFromParsingName(app.target.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+        LoadAppIcon(item.Get(), TileReadSize(CurrentIconPixels()), app);
+        MakeTile(app, CurrentIconPixels());
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -21567,6 +21812,12 @@ HRESULT WINAPI XamlLauncher_ShowStartView_Hook(void* pThis, int showMethod, int 
 }
 
 bool g_appsForceSwap;   // the next list replaces the current one even if it has the same apps (icons restored from a backup)
+// The tiles' settings changed since the apps' icons were read: they are read again (the list replaces the current one)
+void ApplyTileSettings() {
+    if (!g_appsLoaded || !g_wnd || TileSig() == g_tileSigRead) return;
+    g_appsForceSwap = true;
+    SetTimer(g_wnd, kTimerAppsChanged, 300, nullptr);
+}
 void OnAppsLoaded(AppList* list, int iconPixels) {
     LoadUserAssist();
     // Nothing installed, removed or renamed: the current list stays, so an open menu, a selection or a drag is not disturbed
@@ -21601,7 +21852,9 @@ void OnAppsLoaded(AppList* list, int iconPixels) {
     auto syncIcon = [&](App& a) {
         auto now = g_customIcons.find(a.target), was = g_appsJobIcons.find(a.target);
         bool hasNow = now != g_customIcons.end(), had = was != g_appsJobIcons.end();
-        if (hasNow && (!had || was->second != now->second)) { if (LoadImageFile(now->second, iconPixels, a)) { a.bitmap.Reset(); a.generation = 0; } }
+        if (hasNow && (!had || was->second != now->second)) {
+            if (LoadImageFile(now->second, iconPixels, a)) { if (g_tileOwn) MakeTile(a, iconPixels); a.bitmap.Reset(); a.generation = 0; }
+        }
         else if (!hasNow && had) ResetAppIcon(a);
     };
     for (auto& a : g_apps) syncIcon(*a);
@@ -22994,6 +23247,10 @@ std::wstring CfgLockReason(const CfgItem& it) {
     if ((k == L"voiceAnimation" || k == L"voiceEngine" || k == L"voiceShortcut" || k == L"heySiri" || k == L"heySiriSensitivity" || k == L"timerShow" || k.rfind(L"voiceAi", 0) == 0 || k.rfind(L"voiceReply", 0) == 0) &&
         !CfgNowOn(L"voiceSearch"))
         return note(L"Turn on Voice search first", L"Ative a pesquisa por voz primeiro");
+    if ((k == L"grid.tileColor" || k == L"grid.tileCustom" || k == L"grid.tileOwnIcons") && !CfgNowOn(L"grid.tiles"))
+        return note(L"Turn on Mac-style icon tiles first", L"Ative os \u00EDcones em blocos estilo Mac primeiro");
+    if (k == L"grid.tileCustom" && CfgNow(L"grid.tileColor") != L"custom")
+        return note(L"Choose Tiles: color behind logos → Custom first", L"Escolha Blocos: cor atr\u00E1s dos logos → Personalizar primeiro");
     if (k == L"open.appsFirst" && CfgNow(L"displayMode") != L"siriOriginal")
         return note(L"Only in Original Siri (Mode)", L"S\u00F3 na Siri original (Modo)");
     if (k == L"open.maskWinKey" && !CfgNowOn(L"open.winKey"))
@@ -23737,6 +23994,7 @@ void CfgApplySettings() {
     }
     TrimClipHistory(g_settings.clipEnabled ? (size_t)std::max(0, g_settings.clipMax) : 0);
     UpdateDropWindows();   // (the Drop shelf comes or goes with its option, as after a change in Windhawk)
+    ApplyTileSettings();
     // What opening the launcher would do, done now (the settings are shown inside the open launcher): a Phone category
     // just turned on reads Phone Link, and a new icon size reads the apps' icons again at that size
     if (g_settings.phoneEnabled && !phoneWas) PhoneRefresh(false);
@@ -25954,7 +26212,10 @@ void GhApply(const std::wstring& path) {
     std::wstring target = g_gh.target;
     bool applied = false;
     auto apply = [&](App& a) {
-        if (a.target == target && LoadImageFile(file, CurrentIconPixels(), a)) { a.bitmap.Reset(); a.generation = 0; applied = true; }
+        if (a.target == target && LoadImageFile(file, CurrentIconPixels(), a)) {
+            if (g_tileOwn) MakeTile(a, CurrentIconPixels());
+            a.bitmap.Reset(); a.generation = 0; applied = true;
+        }
     };
     for (auto& a : g_apps) apply(*a);
     for (auto& f : g_folders) for (auto& a : f.apps) apply(*a);
@@ -26289,6 +26550,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             if (g_shown) HideNow();
             TrimClipHistory(g_settings.clipEnabled ? (size_t)std::max(0, g_settings.clipMax) : 0);   // off: the history is cleared
             UpdateDropWindows();
+            ApplyTileSettings();
             timerpill::Update(); timertoast::Update();
             g_fileStatus.clear(); // Everything IPC needs no reload (no DLL)
             return 0;
