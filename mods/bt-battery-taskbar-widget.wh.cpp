@@ -15,6 +15,8 @@
 
 Displays the real-time battery percentage of connected Bluetooth devices (headphones, mice, keyboards, and game controllers) on the taskbar or other screen positions on Windows 11.
 
+![Bluetooth Battery Widget](REPLACE_WITH_YOUR_SCREENSHOT_URL)
+
 - **Real-time detection**: Updates automatically as soon as a device connects or disconnects.
 - **Connection animation**: Displays an animated Liquid Glass card when a peripheral connects.
 - **Left-click on widget**: Opens or closes the animated Liquid Glass popup.
@@ -2133,12 +2135,6 @@ void WINAPI EntryPoint_Hook() {
 }
 
 BOOL Wh_ModInit() {
-    DWORD sessionId;
-    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
-        sessionId == 0) {
-        return FALSE;
-    }
-
     bool isService = false;
     bool isToolModProcess = false;
     bool isCurrentToolModProcess = false;
@@ -2216,50 +2212,63 @@ void Wh_ModAfterInit() {
         return;
     }
 
-    WCHAR windhawkPath[MAX_PATH];
-    if (!GetModuleFileNameW(nullptr, windhawkPath, ARRAYSIZE(windhawkPath))) {
-        Wh_Log(L"GetModuleFileNameW failed");
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
         return;
     }
 
-    WCHAR windhawkDir[MAX_PATH];
-    wcscpy_s(windhawkDir, windhawkPath);
-    WCHAR* pSlash = wcsrchr(windhawkDir, L'\\');
+    WCHAR windhawkPath[MAX_PATH];
+    if (!GetModuleFileName(nullptr, windhawkPath, ARRAYSIZE(windhawkPath))) {
+        Wh_Log(L"GetModuleFileName failed");
+        return;
+    }
+
+    WCHAR* pSlash = wcsrchr(windhawkPath, L'\');
     if (!pSlash) {
         Wh_Log(L"wcsrchr failed");
         return;
     }
-    *pSlash = L'\0';
+
+    *pSlash = L' ';
+
+    WCHAR currentDir[MAX_PATH];
+    if (!GetCurrentDirectory(ARRAYSIZE(currentDir), currentDir)) {
+        Wh_Log(L"GetCurrentDirectory failed");
+        return;
+    }
+
+    SetCurrentDirectory(windhawkPath);
 
     STARTUPINFO si = {
         .cb = sizeof(si),
         .dwFlags = STARTF_FORCEOFFFEEDBACK,
     };
     PROCESS_INFORMATION pi;
-    std::wstring commandLine =
-        std::wstring(L"\"") + windhawkPath + L"\" -tool-mod \"" WH_MOD_ID L"\"";
+    WCHAR commandLine[MAX_PATH + 100];
+    swprintf_s(commandLine, L"windhawk.exe -tool-mod "%s"", WH_MOD_ID);
 
-    HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
-    using CreateProcessInternalW_t = BOOL(WINAPI*)(
-        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
-        LPSECURITY_ATTRIBUTES lpProcessAttributes,
-        LPSECURITY_ATTRIBUTES lpThreadAttributes, BOOL bInheritHandles,
-        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
-        LPSTARTUPINFOW lpStartupInfo,
-        LPPROCESS_INFORMATION lpProcessInformation, PHANDLE hNewToken);
+    HMODULE hKernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!hKernelModule) {
+        hKernelModule = GetModuleHandle(L"kernel32.dll");
+    }
+
     auto pCreateProcessInternalW =
-        (CreateProcessInternalW_t)GetProcAddress(hKernelBase, "CreateProcessInternalW");
+        (decltype(&CreateProcessInternalW))GetProcAddress(
+            hKernelModule, "CreateProcessInternalW");
 
     BOOL created;
     if (pCreateProcessInternalW) {
         created = pCreateProcessInternalW(
-            nullptr, windhawkPath, commandLine.data(), nullptr, nullptr, FALSE,
-            NORMAL_PRIORITY_CLASS, nullptr, windhawkDir, &si, &pi, nullptr);
+            nullptr, nullptr, commandLine, nullptr, nullptr, FALSE,
+            NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si, &pi, nullptr);
     } else {
-        created = CreateProcessW(windhawkPath, commandLine.data(), nullptr, nullptr,
-                                 FALSE, NORMAL_PRIORITY_CLASS, nullptr,
-                                 windhawkDir, &si, &pi);
+        created = CreateProcess(nullptr, commandLine, nullptr, nullptr,
+                                FALSE, NORMAL_PRIORITY_CLASS, nullptr,
+                                nullptr, &si, &pi);
     }
+
+    SetCurrentDirectory(currentDir);
 
     if (!created) {
         Wh_Log(L"CreateProcess failed");
