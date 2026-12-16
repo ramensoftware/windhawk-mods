@@ -18,9 +18,9 @@
 
 *(Português do Brasil logo abaixo / Brazilian Portuguese below)*
 
-![The endless desktop: windows in an endless row, and the overview](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/endless-desktop.gif)
+![The endless desktop: windows in an endless row, and the overview](https://raw.githubusercontent.com/brideinflame-rgb/Endless-desktop/main/screenshot/endless-desktop.gif)
 
-![The settings panel](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/settings-panel.gif)
+![The settings panel](https://raw.githubusercontent.com/brideinflame-rgb/Endless-desktop/main/screenshot/settings-panel.gif)
 
 ## English
 
@@ -33,7 +33,7 @@ Four tools in one mod. Each one works on its own and can be turned on or off:
 | **Focus border** | Tacky Borders | A colored, optionally animated border around the active window |
 | **Mouse** | AltSnap | Alt + drag to move or resize any window, plus a radial menu for the grid |
 
-![The automatic grid and the focus border](https://raw.githubusercontent.com/brideinflame-rgb/Adaptive-Windows/main/screenshot/overview.gif)
+![The automatic grid and the focus border](https://raw.githubusercontent.com/brideinflame-rgb/Endless-desktop/main/screenshot/overview.gif)
 
 It runs in its own `windhawk.exe` process (a Windhawk tool mod), not inside Explorer, so a problem in
 it cannot take down the taskbar.
@@ -134,6 +134,12 @@ change one of them if you use both.
 - Windows running as administrator may refuse to move; they float after a few tries.
 - **Files it creates:** only the panel's icon, once, in the mod's own storage folder (Windhawk removes it
   with the mod), and backups where you save them. The mod does not go online.
+
+### Community
+
+Source code, issues and requests: [github.com/brideinflame-rgb/Endless-desktop](https://github.com/brideinflame-rgb/Endless-desktop).
+
+News, help and sharing your setup: the **[Windhawk Mods by Thiago](https://discord.gg/RVXwxDtMPS)** Discord server.
 
 ---
 
@@ -249,6 +255,12 @@ PowerToys; troque um deles se usar os dois.
   tentativas.
 - **Arquivos que ele cria:** só o ícone do painel, uma vez, na pasta de armazenamento do próprio mod (o
   Windhawk apaga junto com o mod), e os backups onde você salvar. O mod não acessa a internet.
+
+### Comunidade
+
+Código, problemas e pedidos: [github.com/brideinflame-rgb/Endless-desktop](https://github.com/brideinflame-rgb/Endless-desktop).
+
+Novidades, ajuda e para mostrar o seu desktop: o servidor do Discord **[Windhawk Mods by Thiago](https://discord.gg/RVXwxDtMPS)**.
 */
 // ==/WindhawkModReadme==
 
