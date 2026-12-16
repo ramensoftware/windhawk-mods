@@ -1,13 +1,12 @@
 // ==WindhawkMod==
 // @id              blink-screenshot
 // @name            Blink Screenshot
-// @description     Fast native region screenshot, window detection, dark toast preview, pin to screen, built-in Windows OCR, upload, and GIF recorder.
+// @description     Fast native region screenshot, window detection, dark toast preview, pin to screen, built-in Windows OCR, upload, and streaming GIF recorder.
 // @version         1.0.0
 // @author          iiMBdr
 // @github          https://github.com/iiMBdr
-// @include         explorer.exe
-// @architecture    x86-64
-// @compilerOptions -lgdi32 -lgdiplus -luser32 -lshell32 -lole32 -loleaut32 -luuid -lwindowscodecs -ldwmapi -lwinhttp -lshlwapi -lruntimeobject -lmsimg32
+// @include         windhawk.exe
+// @compilerOptions -lgdi32 -lgdiplus -luser32 -lshell32 -lole32 -loleaut32 -luuid -lwindowscodecs -ldwmapi -lwinhttp -lshlwapi -lruntimeobject
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -15,34 +14,55 @@
 /*
 # Blink Screenshot
 
-A lightweight, native C++ screenshot and GIF capture utility running inside
-`explorer.exe` with zero extra background processes or external runtimes.
+A lightweight, native C++ screenshot and GIF capture tool mod running in its own
+dedicated Windhawk tool process (no code injected into `explorer.exe` and no
+external runtimes).
 
 ## Features
 
 - **Instant Region Capture (`Alt+Shift+S` by default)**:
   - **QuickCapture**: drag and release to capture immediately.
-  - **Window Detection**: hover any window to highlight it; single-click to capture that window.
-  - **Mouse & Keyboard Shortcuts**: Right-click or `Esc` to cancel, `X1` (Mouse Back) for Fullscreen, `X2` (Mouse Forward) for Active Monitor, Arrow keys (`Shift` for 10px) for pixel-perfect nudging.
-  - **Optional HUD**: dimensions/coordinates/color info, screen crosshair, and zoomed pixel magnifier.
+  - **Window Detection**: hover any window to highlight it; single-click to
+    capture that window.
+  - **Mouse & Keyboard Shortcuts**: Right-click or `Esc` to cancel, `X1` (Mouse
+    Back) for Fullscreen, `X2` (Mouse Forward) for Active Monitor, Arrow keys
+    (`Shift` for 10px) for pixel-perfect nudging.
+  - **Optional HUD**: dimensions/coordinates/color info, screen crosshair, and
+    zoomed pixel magnifier.
 - **Auto Copy & Save**:
   - Copies both `CF_DIB` and `PNG` formats to the clipboard.
-  - Saves to `%USERPROFILE%\Pictures\Blink\YYYY-MM\<AppName>_<10Random>.png` with optional auto-JPEG conversion for large screenshots.
+  - Saves to `%USERPROFILE%\Pictures\Blink\YYYY-MM\<AppName>_<10Random>.png`
+    with optional auto-JPEG conversion for large screenshots.
 - **Dark Floating Toast Preview**:
-  - Rounded dark card with smooth fade-in / fade-out and hover-pause.
-  - Built-in action bar: **Pin to Screen**, **Upload**, **OCR**, and **Open Folder**.
-  - Left-click opens the image or uploaded URL, Right-click dismisses, Middle-click uploads.
+  - Per-monitor DPI-scaled rounded dark card with smooth fade-in / fade-out and
+    hover-pause.
+  - Action buttons: **Pin to Screen**, **OCR**, **Open Folder**, and (when
+    enabled) **Upload**.
+  - Left-click opens the saved file; Right-click or Middle-click dismisses.
 - **Pin to Screen**:
-  - Always-on-top floating screenshot windows (drag to move, Mouse Wheel to zoom, `Ctrl + Wheel` for opacity, Middle-click to close, Right-click for menu).
+  - Always-on-top floating screenshot windows (drag to move, Mouse Wheel to
+    zoom, `Ctrl + Wheel` for opacity, Middle-click to close, Right-click for
+    menu).
 - **Built-in Windows OCR**:
-  - Uses native WinRT `Windows.Media.Ocr` (with 2x upscaling) and copies extracted text directly to the clipboard.
-- **Instant Upload**:
-  - Supports **Catbox.moe**, **Litterbox (24h)**, **Imgur (with your own Client ID)**, or a custom multipart endpoint.
-- **GIF Screen Recording (`Alt+Shift+G` by default)**:
-  - Select a region and record with a clean border and floating timer bar (`Stop` / `Abort`).
-  - Uses `ffmpeg.exe` (when configured or found in `PATH`) for palette-dithered GIFs, with a built-in native Windows WIC GIF encoder fallback when FFmpeg is not installed.
-- **Interactive Settings & Live Hotkey Recorder (`Alt+Shift+O` by default)**:
-  - Press `Alt+Shift+O` (or toggle **Open Blink Settings Window Now** in Settings) to record any hotkey combo live and browse for your screenshots folder.
+  - Uses native WinRT `Windows.Media.Ocr` (with 2x upscaling) and copies
+    extracted text directly to the clipboard.
+- **Streaming GIF Screen Recording (`Alt+Shift+G` by default)**:
+  - Select a region and record with a clean border and DPI-scaled floating timer
+    bar (`Stop` / `Abort`).
+  - Streams frames directly during recording with bounded memory usage: uses
+    `ffmpeg.exe` (when configured or found in `PATH`) for palette-dithered GIFs,
+    or falls back to the built-in native Windows WIC GIF encoder.
+- **Optional Image Upload (Disabled by Default)**:
+  - No network requests are made unless you explicitly select an upload provider
+    in **Upload Options** and click the toast's **Upload** button.
+  - When enabled and triggered, the mod sends the saved screenshot/GIF bytes and
+    its filename (which includes the active app's process name if `Filename
+    Prefix` is set to `Active App Name`) via HTTPS multipart `POST`, and copies
+    the returned URL to the clipboard:
+    - **Catbox.moe**: uploads are **public and permanent**.
+    - **Litterbox**: uploads are **public for 24 hours**.
+    - **Imgur**: requires your own Imgur `Client ID` in settings.
+    - **Custom Multipart URL**: sends to your own configured endpoint.
 */
 // ==/WindhawkModReadme==
 
@@ -50,7 +70,7 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
 /*
 - regionHotkey: "Alt+Shift+S"
   $name: Region Capture Hotkey
-  $description: "Global shortcut for Blink region capture (examples: F24, PrintScreen, Ctrl+Shift+S, Alt+S, Win+Shift+A)."
+  $description: "Global shortcut for region capture (examples: Alt+Shift+S, PrintScreen, F24, Ctrl+Shift+S)."
 - gifHotkey: "Alt+Shift+G"
   $name: GIF Recording Hotkey
   $description: "Global shortcut to start or stop GIF region recording (example: Alt+Shift+G). Leave empty to disable."
@@ -60,12 +80,6 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
 - activeWindowHotkey: ""
   $name: Active Window Hotkey
   $description: "Optional global shortcut to capture the active window. Leave empty to disable."
-- settingsHotkey: "Alt+Shift+O"
-  $name: Open Blink Settings Window Hotkey
-  $description: "Global shortcut to open the interactive Blink Settings and live Hotkey Recorder window. Leave empty to disable."
-- openSettingsWindow: false
-  $name: Open Blink Settings Window Now
-  $description: "Turn this ON and click Save settings to open the interactive Blink Settings window (press keys to record shortcuts and browse folders)."
 - saveDirectory: "%USERPROFILE%\\Pictures\\Blink"
   $name: Screenshots Folder
   $description: "Base folder where screenshots and GIFs are saved."
@@ -90,7 +104,7 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
   $description: "Highlight windows under the cursor so a single click captures them."
 - showToast: true
   $name: Show Toast Preview
-  $description: "Show the dark Blink preview popup with Pin, Upload, OCR, and Open Folder buttons."
+  $description: "Show the dark preview popup with Pin, OCR, Open Folder, and optional Upload buttons."
 - toastPlacement: "TopRight"
   $name: Toast Placement
   $options:
@@ -107,7 +121,7 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
     $description: "Hex RGB border color such as #FFFFFF or #8764B8."
   - showCursor: false
     $name: Capture Mouse Cursor
-    $description: "Include the mouse cursor in screenshots."
+    $description: "Include the mouse cursor in screenshots and GIF recordings."
   - showInfo: false
     $name: Show Dimensions and Color Info
     $description: "Show size, coordinates, and hex pixel color while selecting."
@@ -156,16 +170,18 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
   $name: OCR Options
   $description: "Built-in Windows OCR text extraction settings."
 - upload:
-  - provider: "catbox"
+  - provider: "disabled"
     $name: Upload Provider
+    $description: "Disabled by default (no network access). Catbox uploads are public and permanent; Litterbox uploads are public for 24h."
     $options:
-    - "imgur": "Imgur (Anonymous)"
-    - "catbox": "Catbox.moe (Permanent Direct Link)"
-    - "litterbox": "Litterbox (24h Direct Link)"
+    - "disabled": "Disabled (no network access)"
+    - "catbox": "Catbox.moe (Public, Permanent)"
+    - "litterbox": "Litterbox (Public, 24h)"
+    - "imgur": "Imgur (Requires your Client ID)"
     - "custom": "Custom Multipart URL"
   - imgurClientId: ""
     $name: Imgur Client ID
-    $description: "Client ID used for anonymous Imgur uploads."
+    $description: "Your Imgur API Client ID when Upload Provider is set to Imgur."
   - customUrl: ""
     $name: Custom Upload URL
     $description: "Multipart POST URL when Upload Provider is set to Custom."
@@ -173,21 +189,23 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
     $name: Custom Upload Form Field
     $description: "Multipart file field name for custom uploads."
   $name: Upload Options
-  $description: "Configuration for the Toast Upload button."
+  $description: "Optional image upload settings for the toast Upload button."
 - gif:
   - fps: 15
     $name: GIF Recording FPS
-    $description: "Frames per second for GIF recording (5 to 30)."
+    $description: "Target frames per second for GIF recording (5 to 30)."
   - maxSeconds: 60
     $name: GIF Max Duration (seconds)
     $description: "Maximum duration before GIF recording stops automatically."
   - ffmpegPath: ""
     $name: FFmpeg Path (Optional)
-    $description: "Path to ffmpeg.exe for palette-dithered GIFs. Falls back to built-in native WIC GIF encoder if not found."
+    $description: "Optional path to ffmpeg.exe for palette-dithered GIFs. Searches PATH if empty, and falls back to the built-in Windows WIC GIF encoder."
   $name: GIF Recorder Options
-  $description: "Frame rate, duration limit, and FFmpeg path."
+  $description: "Frame rate, duration limit, and optional FFmpeg path."
 */
 // ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
 
 #include <windows.h>
 #include <windowsx.h>
@@ -213,15 +231,17 @@ A lightweight, native C++ screenshot and GIF capture utility running inside
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <cwctype>
+#include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <random>
 #include <string>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -237,15 +257,11 @@ constexpr UINT kMsgShutdown = WM_APP + 1;
 constexpr UINT kMsgReloadHotkeys = WM_APP + 2;
 constexpr UINT kMsgShowCaptureToast = WM_APP + 3;
 constexpr UINT kMsgShowStatusToast = WM_APP + 4;
-constexpr UINT kMsgToastUploadDone = WM_APP + 5;
-constexpr UINT kMsgOpenSettings = WM_APP + 6;
-constexpr UINT kMsgHotkeyRecorded = WM_APP + 7;
 
 constexpr int kHotkeyRegion = 1;
 constexpr int kHotkeyGif = 2;
 constexpr int kHotkeyFullscreen = 3;
 constexpr int kHotkeyActiveWindow = 4;
-constexpr int kHotkeySettings = 5;
 
 constexpr UINT_PTR kTimerToastTick = 101;
 constexpr UINT_PTR kTimerGifFrame = 201;
@@ -256,13 +272,14 @@ constexpr wchar_t kClassToast[] = L"WindhawkBlink_ToastWnd";
 constexpr wchar_t kClassPin[] = L"WindhawkBlink_PinWnd";
 constexpr wchar_t kClassRecBorder[] = L"WindhawkBlink_RecBorderWnd";
 constexpr wchar_t kClassRecControls[] = L"WindhawkBlink_RecControlsWnd";
-constexpr wchar_t kClassSettings[] = L"WindhawkBlink_SettingsWnd";
 
-constexpr int kToastMaxW = 400;
-constexpr int kToastMaxH = 300;
-constexpr int kToastBtnSize = 40;
-constexpr int kToastBtnGap = 8;
-constexpr int kToastMargin = 16;
+constexpr int kBaseToastMaxW = 400;
+constexpr int kBaseToastMaxH = 300;
+constexpr int kBaseToastBtnSize = 40;
+constexpr int kBaseToastBtnGap = 8;
+constexpr int kBaseToastMargin = 16;
+
+constexpr size_t kGifMaxQueuedFrames = 6;
 
 // ============================================================================
 // Settings & Shared Types
@@ -273,8 +290,6 @@ struct ModSettings {
     std::wstring gifHotkey = L"Alt+Shift+G";
     std::wstring fullscreenHotkey;
     std::wstring activeWindowHotkey;
-    std::wstring settingsHotkey = L"Alt+Shift+O";
-    bool openSettingsWindow = false;
 
     std::wstring saveDirectory = L"%USERPROFILE%\\Pictures\\Blink";
     std::wstring subfolderPattern = L"YYYY-MM";
@@ -289,7 +304,6 @@ struct ModSettings {
     bool quickCapture = true;
     bool detectWindows = true;
     int backgroundDimStrength = 20;
-    std::wstring accentColorHex = L"#FFFFFF";
     COLORREF accentColor = RGB(255, 255, 255);
     bool showCursor = false;
     bool showInfo = false;
@@ -304,7 +318,7 @@ struct ModSettings {
 
     std::wstring ocrLanguage = L"auto";
 
-    std::wstring uploadProvider = L"catbox";
+    std::wstring uploadProvider = L"disabled";
     std::wstring imgurClientId;
     std::wstring customUploadUrl;
     std::wstring customUploadField = L"file";
@@ -329,9 +343,6 @@ struct BgraImage {
 struct CaptureArtifact {
     std::shared_ptr<BgraImage> image;
     std::wstring filePath;
-    std::wstring uploadedUrl;
-    std::wstring processName;
-    bool isGif = false;
 };
 
 struct StatusToastPayload {
@@ -339,12 +350,6 @@ struct StatusToastPayload {
     std::wstring subtitle;
     std::wstring clickUrl;
     bool isError = false;
-};
-
-struct UploadResultPayload {
-    HWND targetToast = nullptr;
-    bool success = false;
-    std::wstring urlOrError;
 };
 
 enum class OverlayPurpose {
@@ -360,18 +365,28 @@ std::mutex g_settingsMutex;
 ModSettings g_settings;
 
 std::atomic<bool> g_stopping{false};
-HANDLE g_singletonMutex = nullptr;
 HANDLE g_workerThread = nullptr;
 DWORD g_workerThreadId = 0;
+HANDLE g_readyEvent = nullptr;
 HWND g_hostWnd = nullptr;
 HINSTANCE g_hInstance = nullptr;
 ULONG_PTR g_gdiplusToken = 0;
 UINT g_cfPng = 0;
 ULONGLONG g_lastHotkeyTick = 0;
 
-std::atomic<int> g_bgTaskCount{0};
+// Tracked background threads (joined cleanly before shutdown)
+std::mutex g_bgMutex;
+std::vector<HANDLE> g_bgThreads;
 
-// Forward declarations for UI classes/functions
+// Active cancellable WinHTTP request handles
+std::mutex g_httpMutex;
+std::vector<HINTERNET> g_activeHttpHandles;
+
+// Active cancellable ffmpeg process handle
+std::mutex g_ffmpegMutex;
+HANDLE g_activeFfmpegProc = nullptr;
+
+// Forward declarations for UI windows
 struct OverlayState;
 struct ToastState;
 struct PinState;
@@ -381,6 +396,120 @@ OverlayState* g_activeOverlay = nullptr;
 ToastState* g_activeToast = nullptr;
 std::vector<PinState*> g_pinWindows;
 GifRecorderState* g_gifRecorder = nullptr;
+
+// ============================================================================
+// DPI Helpers
+// ============================================================================
+
+UINT GetMonitorDpi(HMONITOR mon) {
+    using GetDpiForMonitor_t =
+        HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+    static auto pGetDpiForMonitor = []() -> GetDpiForMonitor_t {
+        HMODULE shcore = LoadLibraryW(L"shcore.dll");
+        if (!shcore) return nullptr;
+        return reinterpret_cast<GetDpiForMonitor_t>(
+            GetProcAddress(shcore, "GetDpiForMonitor"));
+    }();
+    if (pGetDpiForMonitor && mon) {
+        UINT dx = 96, dy = 96;
+        if (SUCCEEDED(pGetDpiForMonitor(mon, 0 /*MDT_EFFECTIVE_DPI*/, &dx,
+                                        &dy)) &&
+            dx >= 96) {
+            return dx;
+        }
+    }
+    return 96;
+}
+
+UINT GetWindowDpiSafe(HWND hwnd) {
+    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
+    static auto pGetDpiForWindow = []() -> GetDpiForWindow_t {
+        HMODULE user32 = GetModuleHandleW(L"user32.dll");
+        if (!user32) return nullptr;
+        return reinterpret_cast<GetDpiForWindow_t>(
+            GetProcAddress(user32, "GetDpiForWindow"));
+    }();
+    if (pGetDpiForWindow && hwnd) {
+        UINT dpi = pGetDpiForWindow(hwnd);
+        if (dpi >= 96) return dpi;
+    }
+    HMONITOR mon =
+        MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+    return GetMonitorDpi(mon);
+}
+
+int ScalePx(int px, UINT dpi) {
+    return MulDiv(px, static_cast<int>(dpi), 96);
+}
+
+float ScaleF(float px, UINT dpi) {
+    return px * (static_cast<float>(dpi) / 96.0f);
+}
+
+// ============================================================================
+// Tracked Background Thread & Cancellation Helpers
+// ============================================================================
+
+DWORD WINAPI TrackedThreadProc(LPVOID param) {
+    std::unique_ptr<std::function<void()>> fn(
+        reinterpret_cast<std::function<void()>*>(param));
+    if (fn && *fn) {
+        (*fn)();
+    }
+    return 0;
+}
+
+bool LaunchTrackedBgThread(std::function<void()> fn) {
+    if (g_stopping.load()) return false;
+    auto* heapFn = new std::function<void()>(std::move(fn));
+    HANDLE h = CreateThread(nullptr, 0, TrackedThreadProc, heapFn, 0, nullptr);
+    if (!h) {
+        delete heapFn;
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(g_bgMutex);
+    // Prune already-finished thread handles
+    auto it = g_bgThreads.begin();
+    while (it != g_bgThreads.end()) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = g_bgThreads.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    g_bgThreads.push_back(h);
+    return true;
+}
+
+void AbortActiveNetworkAndSubprocesses() {
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        for (HINTERNET h : g_activeHttpHandles) {
+            if (h) WinHttpCloseHandle(h);
+        }
+        g_activeHttpHandles.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_ffmpegMutex);
+        if (g_activeFfmpegProc) {
+            TerminateProcess(g_activeFfmpegProc, 1);
+        }
+    }
+}
+
+void JoinAllBgThreads() {
+    std::vector<HANDLE> threads;
+    {
+        std::lock_guard<std::mutex> lock(g_bgMutex);
+        threads.swap(g_bgThreads);
+    }
+    for (HANDLE h : threads) {
+        WaitForSingleObject(h, INFINITE);
+        CloseHandle(h);
+    }
+}
 
 // ============================================================================
 // Utility Helpers
@@ -429,7 +558,7 @@ std::wstring Utf8ToWide(const std::string& s) {
 COLORREF ParseHexColor(const std::wstring& hex, COLORREF fallback) {
     std::wstring s = Trim(hex);
     if (!s.empty() && s[0] == L'#') s.erase(s.begin());
-    if (s.size() == 8) s = s.substr(2);  // strip alpha AARRGGBB -> RRGGBB
+    if (s.size() == 8) s = s.substr(2);
     if (s.size() != 6) return fallback;
     wchar_t* end = nullptr;
     unsigned long val = wcstoul(s.c_str(), &end, 16);
@@ -442,24 +571,11 @@ COLORREF ParseHexColor(const std::wstring& hex, COLORREF fallback) {
 
 std::wstring ExpandEnvPath(const std::wstring& raw) {
     if (raw.empty()) return {};
-    std::wstring s = raw;
-    // Support Blink/ShareX %MyPictures% alias
-    std::wstring lower = ToLower(s);
-    size_t pos = lower.find(L"%mypictures%");
-    if (pos != std::wstring::npos) {
-        PWSTR picPath = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Pictures, 0, nullptr,
-                                           &picPath)) &&
-            picPath) {
-            s.replace(pos, 12, picPath);
-            CoTaskMemFree(picPath);
-        }
-    }
-    DWORD needed = ExpandEnvironmentStringsW(s.c_str(), nullptr, 0);
-    if (needed == 0) return s;
+    DWORD needed = ExpandEnvironmentStringsW(raw.c_str(), nullptr, 0);
+    if (needed == 0) return raw;
     std::wstring out(needed, L'\0');
-    DWORD written = ExpandEnvironmentStringsW(s.c_str(), out.data(), needed);
-    if (written == 0) return s;
+    DWORD written = ExpandEnvironmentStringsW(raw.c_str(), out.data(), needed);
+    if (written == 0) return raw;
     if (!out.empty() && out.back() == L'\0') out.pop_back();
     return out;
 }
@@ -591,174 +707,66 @@ void ApplyRoundedWindowCorners(HWND hwnd) {
                           sizeof(dark));
 }
 
-std::wstring ReadWhStringSetting(PCWSTR name, PCWSTR fallback) {
-    PCWSTR raw = Wh_GetStringSetting(name);
-    std::wstring out = (raw && *raw) ? raw : (fallback ? fallback : L"");
-    if (raw) Wh_FreeStringSetting(raw);
-    return out;
+std::wstring GetSettingStr(PCWSTR name, PCWSTR fallback = L"") {
+    auto val = WindhawkUtils::StringSetting::make(name);
+    std::wstring out = val.get();
+    return out.empty() ? std::wstring(fallback) : out;
 }
 
-std::wstring ReadWhStringSettingAllowEmpty(PCWSTR name) {
-    PCWSTR raw = Wh_GetStringSetting(name);
-    std::wstring out = raw ? raw : L"";
-    if (raw) Wh_FreeStringSetting(raw);
-    return out;
+std::wstring GetSettingStrRaw(PCWSTR name) {
+    auto val = WindhawkUtils::StringSetting::make(name);
+    return val.get();
 }
 
-std::wstring ReadStoredStr(PCWSTR name, const std::wstring& fallback) {
-    wchar_t buf[1024]{};
-    if (Wh_GetStringValue(name, buf, std::size(buf)) > 0) {
-        return buf;
-    }
-    return fallback;
-}
-
-std::wstring ReadStoredStrAllowEmpty(PCWSTR name,
-                                     const std::wstring& fallback) {
-    wchar_t buf[1024]{};
-    // We store a sentinel prefix "=" so empty strings are distinguished from unset
-    if (Wh_GetStringValue(name, buf, std::size(buf)) > 0 && buf[0] == L'=') {
-        return buf + 1;
-    }
-    return fallback;
-}
-
-void WriteStoredStr(PCWSTR name, const std::wstring& val) {
-    std::wstring encoded = L"=" + val;
-    Wh_SetStringValue(name, encoded.c_str());
-}
-
-void SaveGuiOverrides(const ModSettings& s) {
-    Wh_SetIntValue(L"guiOverrideActive", 1);
-    WriteStoredStr(L"ov_regionHotkey", s.regionHotkey);
-    WriteStoredStr(L"ov_gifHotkey", s.gifHotkey);
-    WriteStoredStr(L"ov_fullscreenHotkey", s.fullscreenHotkey);
-    WriteStoredStr(L"ov_activeWindowHotkey", s.activeWindowHotkey);
-    WriteStoredStr(L"ov_saveDirectory", s.saveDirectory);
-    WriteStoredStr(L"ov_filenamePrefix", s.filenamePrefix);
-    WriteStoredStr(L"ov_toastPlacement", s.toastPlacement);
-    WriteStoredStr(L"ov_uploadProvider", s.uploadProvider);
-    WriteStoredStr(L"ov_ocrLanguage", s.ocrLanguage);
-
-    Wh_SetIntValue(L"ov_copyToClipboard", s.copyToClipboard ? 1 : 0);
-    Wh_SetIntValue(L"ov_saveToFile", s.saveToFile ? 1 : 0);
-    Wh_SetIntValue(L"ov_quickCapture", s.quickCapture ? 1 : 0);
-    Wh_SetIntValue(L"ov_detectWindows", s.detectWindows ? 1 : 0);
-    Wh_SetIntValue(L"ov_showToast", s.showToast ? 1 : 0);
-    Wh_SetIntValue(L"ov_showCursor", s.showCursor ? 1 : 0);
-    Wh_SetIntValue(L"ov_showInfo", s.showInfo ? 1 : 0);
-    Wh_SetIntValue(L"ov_showMagnifier", s.showMagnifier ? 1 : 0);
-    Wh_SetIntValue(L"ov_dim", s.backgroundDimStrength);
-    Wh_SetIntValue(L"ov_gifFps", s.gifFps);
-}
-
-void ClearGuiOverrides() {
-    Wh_SetIntValue(L"guiOverrideActive", 0);
-}
-
-void LoadModSettings(bool clearGuiOverrides = false) {
-    if (clearGuiOverrides) {
-        ClearGuiOverrides();
-    }
-
+void LoadModSettings() {
     ModSettings s;
-    s.regionHotkey = Trim(ReadWhStringSettingAllowEmpty(L"regionHotkey"));
-    s.gifHotkey = Trim(ReadWhStringSettingAllowEmpty(L"gifHotkey"));
-    s.fullscreenHotkey =
-        Trim(ReadWhStringSettingAllowEmpty(L"fullscreenHotkey"));
-    s.activeWindowHotkey =
-        Trim(ReadWhStringSettingAllowEmpty(L"activeWindowHotkey"));
-    s.settingsHotkey = Trim(ReadWhStringSettingAllowEmpty(L"settingsHotkey"));
-    s.openSettingsWindow = Wh_GetIntSetting(L"openSettingsWindow") != 0;
+    s.regionHotkey = Trim(GetSettingStrRaw(L"regionHotkey"));
+    s.gifHotkey = Trim(GetSettingStrRaw(L"gifHotkey"));
+    s.fullscreenHotkey = Trim(GetSettingStrRaw(L"fullscreenHotkey"));
+    s.activeWindowHotkey = Trim(GetSettingStrRaw(L"activeWindowHotkey"));
 
-    s.saveDirectory = ReadWhStringSetting(L"saveDirectory",
-                                          L"%USERPROFILE%\\Pictures\\Blink");
-    s.subfolderPattern = ReadWhStringSetting(L"subfolderPattern", L"YYYY-MM");
-    s.filenamePrefix =
-        ReadWhStringSetting(L"image.filenamePrefix", L"activeApp");
+    s.saveDirectory =
+        GetSettingStr(L"saveDirectory", L"%USERPROFILE%\\Pictures\\Blink");
+    s.subfolderPattern = GetSettingStr(L"subfolderPattern", L"YYYY-MM");
+    s.filenamePrefix = GetSettingStr(L"image.filenamePrefix", L"activeApp");
 
     s.copyToClipboard = Wh_GetIntSetting(L"copyToClipboard") != 0;
     s.saveToFile = Wh_GetIntSetting(L"saveToFile") != 0;
     s.autoUseJpeg = Wh_GetIntSetting(L"image.autoUseJpeg") != 0;
     s.autoUseJpegSizeKB =
         (std::max)(64, Wh_GetIntSetting(L"image.autoUseJpegSizeKB"));
-    s.jpegQuality =
-        std::clamp(Wh_GetIntSetting(L"image.jpegQuality"), 1, 100);
+    s.jpegQuality = std::clamp(Wh_GetIntSetting(L"image.jpegQuality"), 1, 100);
 
     s.quickCapture = Wh_GetIntSetting(L"quickCapture") != 0;
     s.detectWindows = Wh_GetIntSetting(L"detectWindows") != 0;
     s.backgroundDimStrength =
         std::clamp(Wh_GetIntSetting(L"overlay.backgroundDimStrength"), 0, 90);
-    s.accentColorHex =
-        ReadWhStringSetting(L"overlay.accentColorHex", L"#FFFFFF");
-    s.accentColor = ParseHexColor(s.accentColorHex, RGB(255, 255, 255));
+    s.accentColor = ParseHexColor(
+        GetSettingStr(L"overlay.accentColorHex", L"#FFFFFF"),
+        RGB(255, 255, 255));
     s.showCursor = Wh_GetIntSetting(L"overlay.showCursor") != 0;
     s.showInfo = Wh_GetIntSetting(L"overlay.showInfo") != 0;
     s.showCrosshair = Wh_GetIntSetting(L"overlay.showCrosshair") != 0;
     s.showMagnifier = Wh_GetIntSetting(L"overlay.showMagnifier") != 0;
 
     s.showToast = Wh_GetIntSetting(L"showToast") != 0;
-    s.toastPlacement = ReadWhStringSetting(L"toastPlacement", L"TopRight");
+    s.toastPlacement = GetSettingStr(L"toastPlacement", L"TopRight");
     s.toastDurationMs =
         std::clamp(Wh_GetIntSetting(L"toast.durationMs"), 500, 30000);
     s.toastFadeMs = std::clamp(Wh_GetIntSetting(L"toast.fadeMs"), 100, 5000);
     s.toastHideFilename = Wh_GetIntSetting(L"toast.hideFilename") != 0;
 
-    s.ocrLanguage = Trim(ReadWhStringSetting(L"ocr.language", L"auto"));
+    s.ocrLanguage = Trim(GetSettingStr(L"ocr.language", L"auto"));
 
-    s.uploadProvider =
-        ToLower(ReadWhStringSetting(L"upload.provider", L"catbox"));
-    s.imgurClientId = Trim(ReadWhStringSettingAllowEmpty(L"upload.imgurClientId"));
-    s.customUploadUrl = Trim(ReadWhStringSettingAllowEmpty(L"upload.customUrl"));
-    s.customUploadField =
-        Trim(ReadWhStringSetting(L"upload.customField", L"file"));
+    s.uploadProvider = ToLower(GetSettingStr(L"upload.provider", L"disabled"));
+    s.imgurClientId = Trim(GetSettingStrRaw(L"upload.imgurClientId"));
+    s.customUploadUrl = Trim(GetSettingStrRaw(L"upload.customUrl"));
+    s.customUploadField = Trim(GetSettingStr(L"upload.customField", L"file"));
     if (s.customUploadField.empty()) s.customUploadField = L"file";
 
     s.gifFps = std::clamp(Wh_GetIntSetting(L"gif.fps"), 5, 30);
     s.gifMaxSeconds = std::clamp(Wh_GetIntSetting(L"gif.maxSeconds"), 3, 300);
-    s.ffmpegPath = Trim(ReadWhStringSettingAllowEmpty(L"gif.ffmpegPath"));
-
-    // Apply interactive GUI window overrides if active
-    if (Wh_GetIntValue(L"guiOverrideActive", 0) == 1) {
-        s.regionHotkey =
-            Trim(ReadStoredStrAllowEmpty(L"ov_regionHotkey", s.regionHotkey));
-        s.gifHotkey =
-            Trim(ReadStoredStrAllowEmpty(L"ov_gifHotkey", s.gifHotkey));
-        s.fullscreenHotkey = Trim(ReadStoredStrAllowEmpty(
-            L"ov_fullscreenHotkey", s.fullscreenHotkey));
-        s.activeWindowHotkey = Trim(ReadStoredStrAllowEmpty(
-            L"ov_activeWindowHotkey", s.activeWindowHotkey));
-        s.saveDirectory =
-            ReadStoredStrAllowEmpty(L"ov_saveDirectory", s.saveDirectory);
-        s.filenamePrefix =
-            ReadStoredStrAllowEmpty(L"ov_filenamePrefix", s.filenamePrefix);
-        s.toastPlacement =
-            ReadStoredStrAllowEmpty(L"ov_toastPlacement", s.toastPlacement);
-        s.uploadProvider = ToLower(
-            ReadStoredStrAllowEmpty(L"ov_uploadProvider", s.uploadProvider));
-        s.ocrLanguage =
-            Trim(ReadStoredStrAllowEmpty(L"ov_ocrLanguage", s.ocrLanguage));
-
-        s.copyToClipboard =
-            Wh_GetIntValue(L"ov_copyToClipboard", s.copyToClipboard ? 1 : 0) !=
-            0;
-        s.saveToFile =
-            Wh_GetIntValue(L"ov_saveToFile", s.saveToFile ? 1 : 0) != 0;
-        s.quickCapture =
-            Wh_GetIntValue(L"ov_quickCapture", s.quickCapture ? 1 : 0) != 0;
-        s.detectWindows =
-            Wh_GetIntValue(L"ov_detectWindows", s.detectWindows ? 1 : 0) != 0;
-        s.showToast = Wh_GetIntValue(L"ov_showToast", s.showToast ? 1 : 0) != 0;
-        s.showCursor =
-            Wh_GetIntValue(L"ov_showCursor", s.showCursor ? 1 : 0) != 0;
-        s.showInfo = Wh_GetIntValue(L"ov_showInfo", s.showInfo ? 1 : 0) != 0;
-        s.showMagnifier =
-            Wh_GetIntValue(L"ov_showMagnifier", s.showMagnifier ? 1 : 0) != 0;
-        s.backgroundDimStrength = std::clamp(
-            Wh_GetIntValue(L"ov_dim", s.backgroundDimStrength), 0, 90);
-        s.gifFps =
-            std::clamp(Wh_GetIntValue(L"ov_gifFps", s.gifFps), 5, 30);
-    }
+    s.ffmpegPath = Trim(GetSettingStrRaw(L"gif.ffmpegPath"));
 
     std::lock_guard<std::mutex> lock(g_settingsMutex);
     g_settings = std::move(s);
@@ -820,8 +828,7 @@ bool ParseHotkeyString(const std::wstring& raw, UINT& outMods, UINT& outVk) {
             outVk = VK_SPACE;
         } else if (tok == L"tab") {
             outVk = VK_TAB;
-        } else if (tok.size() >= 2 && tok[0] == L'f' &&
-                   iswdigit(tok[1])) {
+        } else if (tok.size() >= 2 && tok[0] == L'f' && iswdigit(tok[1])) {
             int fnum = _wtoi(tok.c_str() + 1);
             if (fnum >= 1 && fnum <= 24) {
                 outVk = static_cast<UINT>(VK_F1 + (fnum - 1));
@@ -852,7 +859,8 @@ std::shared_ptr<BgraImage> CaptureScreenRect(int x,
                                              int y,
                                              int w,
                                              int h,
-                                             bool includeCursor) {
+                                             bool includeCursor,
+                                             bool captureLayered = true) {
     if (w <= 0 || h <= 0) return nullptr;
 
     HDC screenDc = GetDC(nullptr);
@@ -883,7 +891,8 @@ std::shared_ptr<BgraImage> CaptureScreenRect(int x,
     }
 
     HGDIOBJ oldBmp = SelectObject(memDc, dib);
-    BitBlt(memDc, 0, 0, w, h, screenDc, x, y, SRCCOPY | CAPTUREBLT);
+    DWORD rop = captureLayered ? (SRCCOPY | CAPTUREBLT) : SRCCOPY;
+    BitBlt(memDc, 0, 0, w, h, screenDc, x, y, rop);
 
     if (includeCursor) {
         CURSORINFO ci{};
@@ -908,7 +917,6 @@ std::shared_ptr<BgraImage> CaptureScreenRect(int x,
         static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
     img->pixels.resize(totalBytes);
     std::memcpy(img->pixels.data(), bits, totalBytes);
-    // Force opaque alpha channel (BitBlt leaves alpha byte 0 on many surfaces)
     for (size_t i = 3; i < totalBytes; i += 4) {
         img->pixels[i] = 255;
     }
@@ -920,16 +928,18 @@ std::shared_ptr<BgraImage> CaptureScreenRect(int x,
     return img;
 }
 
-std::shared_ptr<BgraImage> CropBgraImage(const BgraImage& src,
-                                         int rx,
-                                         int ry,
-                                         int rw,
-                                         int rh) {
-    if (!src.Valid()) return nullptr;
-    int x0 = std::clamp(rx, 0, src.width);
-    int y0 = std::clamp(ry, 0, src.height);
-    int x1 = std::clamp(rx + rw, 0, src.width);
-    int y1 = std::clamp(ry + rh, 0, src.height);
+std::shared_ptr<BgraImage> CropRawBgra(const uint8_t* srcPixels,
+                                       int srcW,
+                                       int srcH,
+                                       int rx,
+                                       int ry,
+                                       int rw,
+                                       int rh) {
+    if (!srcPixels || srcW <= 0 || srcH <= 0) return nullptr;
+    int x0 = std::clamp(rx, 0, srcW);
+    int y0 = std::clamp(ry, 0, srcH);
+    int x1 = std::clamp(rx + rw, 0, srcW);
+    int y1 = std::clamp(ry + rh, 0, srcH);
     int cw = x1 - x0;
     int ch = y1 - y0;
     if (cw <= 0 || ch <= 0) return nullptr;
@@ -938,73 +948,71 @@ std::shared_ptr<BgraImage> CropBgraImage(const BgraImage& src,
     out->width = cw;
     out->height = ch;
     out->pixels.resize(static_cast<size_t>(cw) * static_cast<size_t>(ch) * 4);
-    const size_t srcStride = static_cast<size_t>(src.width) * 4;
+    const size_t srcStride = static_cast<size_t>(srcW) * 4;
     const size_t dstStride = static_cast<size_t>(cw) * 4;
     for (int row = 0; row < ch; ++row) {
         std::memcpy(out->pixels.data() + static_cast<size_t>(row) * dstStride,
-                    src.pixels.data() +
-                        static_cast<size_t>(y0 + row) * srcStride +
+                    srcPixels + static_cast<size_t>(y0 + row) * srcStride +
                         static_cast<size_t>(x0) * 4,
                     dstStride);
     }
     return out;
 }
 
-std::vector<RECT> EnumerateVisibleWindows() {
-    struct EnumCtx {
-        std::vector<RECT> rects;
-    } ctx;
+struct WindowEnumCtx {
+    std::vector<RECT> rects;
+};
 
-    EnumWindows(
-        [](HWND hwnd, LPARAM lp) -> BOOL {
-            auto* c = reinterpret_cast<EnumCtx*>(lp);
-            if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
+BOOL CALLBACK EnumVisibleWindowsProc(HWND hwnd, LPARAM lp) {
+    auto* c = reinterpret_cast<WindowEnumCtx*>(lp);
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return TRUE;
 
-            LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-            if (exStyle & WS_EX_TOOLWINDOW) return TRUE;
-            if ((exStyle & WS_EX_LAYERED) && !(exStyle & WS_EX_APPWINDOW)) {
-                BYTE alpha = 255;
-                DWORD flags = 0;
-                if (GetLayeredWindowAttributes(hwnd, nullptr, &alpha, &flags) &&
-                    (flags & LWA_ALPHA) && alpha == 0) {
-                    return TRUE;
-                }
-            }
-
-            DWORD cloaked = 0;
-            if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
-                                                sizeof(cloaked))) &&
-                cloaked != 0) {
-                return TRUE;
-            }
-
-            wchar_t cls[64]{};
-            GetClassNameW(hwnd, cls, 64);
-            if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
-                wcscmp(cls, kClassOverlay) == 0 ||
-                wcscmp(cls, kClassToast) == 0 ||
-                wcscmp(cls, kClassRecBorder) == 0 ||
-                wcscmp(cls, kClassRecControls) == 0) {
-                return TRUE;
-            }
-
-            RECT rc{};
-            if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
-                                             &rc, sizeof(rc)))) {
-                GetWindowRect(hwnd, &rc);
-            }
-            if (rc.right - rc.left >= 16 && rc.bottom - rc.top >= 16) {
-                c->rects.push_back(rc);
-            }
+    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    if (exStyle & WS_EX_TOOLWINDOW) return TRUE;
+    if ((exStyle & WS_EX_LAYERED) && !(exStyle & WS_EX_APPWINDOW)) {
+        BYTE alpha = 255;
+        DWORD flags = 0;
+        if (GetLayeredWindowAttributes(hwnd, nullptr, &alpha, &flags) &&
+            (flags & LWA_ALPHA) && alpha == 0) {
             return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&ctx));
+        }
+    }
 
+    DWORD cloaked = 0;
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
+                                        sizeof(cloaked))) &&
+        cloaked != 0) {
+        return TRUE;
+    }
+
+    wchar_t cls[64]{};
+    GetClassNameW(hwnd, cls, 64);
+    if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
+        wcscmp(cls, kClassOverlay) == 0 || wcscmp(cls, kClassToast) == 0 ||
+        wcscmp(cls, kClassRecBorder) == 0 ||
+        wcscmp(cls, kClassRecControls) == 0) {
+        return TRUE;
+    }
+
+    RECT rc{};
+    if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &rc,
+                                     sizeof(rc)))) {
+        GetWindowRect(hwnd, &rc);
+    }
+    if (rc.right - rc.left >= 16 && rc.bottom - rc.top >= 16) {
+        c->rects.push_back(rc);
+    }
+    return TRUE;
+}
+
+std::vector<RECT> EnumerateVisibleWindows() {
+    WindowEnumCtx ctx;
+    EnumWindows(EnumVisibleWindowsProc, reinterpret_cast<LPARAM>(&ctx));
     return ctx.rects;
 }
 
 // ============================================================================
-// WIC Encoding (PNG / JPEG / Native Animated GIF Fallback)
+// WIC Encoding (PNG / JPEG)
 // ============================================================================
 
 bool EncodeImageToMemory(const BgraImage& img,
@@ -1027,8 +1035,7 @@ bool EncodeImageToMemory(const BgraImage& img,
     if (FAILED(factory->CreateEncoder(containerFormat, nullptr, &encoder))) {
         return false;
     }
-    if (FAILED(encoder->Initialize(memStream.Get(),
-                                   WICBitmapEncoderNoCache))) {
+    if (FAILED(encoder->Initialize(memStream.Get(), WICBitmapEncoderNoCache))) {
         return false;
     }
 
@@ -1095,193 +1102,6 @@ bool WriteBytesToFile(const std::wstring& path,
     return ok && written == bytes.size();
 }
 
-bool EncodeGifNativeWic(const std::vector<std::shared_ptr<BgraImage>>& frames,
-                        int fps,
-                        const std::wstring& outPath) {
-    if (frames.empty() || !frames[0] || !frames[0]->Valid()) return false;
-
-    ComPtr<IWICImagingFactory> factory;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
-                                CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) {
-        return false;
-    }
-
-    ComPtr<IWICStream> stream;
-    if (FAILED(factory->CreateStream(&stream))) return false;
-    if (FAILED(stream->InitializeFromFilename(outPath.c_str(), GENERIC_WRITE))) {
-        return false;
-    }
-
-    ComPtr<IWICBitmapEncoder> encoder;
-    if (FAILED(factory->CreateEncoder(GUID_ContainerFormatGif, nullptr,
-                                      &encoder))) {
-        return false;
-    }
-    if (FAILED(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache))) {
-        return false;
-    }
-
-    // Add NETSCAPE2.0 infinite loop extension
-    ComPtr<IWICMetadataQueryWriter> encMeta;
-    if (SUCCEEDED(encoder->GetMetadataQueryWriter(&encMeta)) && encMeta) {
-        PROPVARIANT pvApp;
-        PropVariantInit(&pvApp);
-        pvApp.vt = VT_UI1 | VT_VECTOR;
-        static BYTE kAppId[11] = {'N', 'E', 'T', 'S', 'C', 'A',
-                                  'P', 'E', '2', '.', '0'};
-        pvApp.caub.cElems = sizeof(kAppId);
-        pvApp.caub.pElems = kAppId;
-        encMeta->SetMetadataByName(L"/appext/Application", &pvApp);
-
-        PROPVARIANT pvData;
-        PropVariantInit(&pvData);
-        pvData.vt = VT_UI1 | VT_VECTOR;
-        static BYTE kLoopData[4] = {3, 1, 0, 0};  // loop forever
-        pvData.caub.cElems = sizeof(kLoopData);
-        pvData.caub.pElems = kLoopData;
-        encMeta->SetMetadataByName(L"/appext/Data", &pvData);
-    }
-
-    const USHORT delayCs =
-        static_cast<USHORT>((std::max)(2, (100 + fps / 2) / (std::max)(1, fps)));
-
-    for (const auto& f : frames) {
-        if (!f || !f->Valid()) continue;
-        ComPtr<IWICBitmap> wicBmp;
-        if (FAILED(factory->CreateBitmapFromMemory(
-                static_cast<UINT>(f->width), static_cast<UINT>(f->height),
-                GUID_WICPixelFormat32bppBGRA, static_cast<UINT>(f->width * 4),
-                static_cast<UINT>(f->pixels.size()),
-                const_cast<BYTE*>(f->pixels.data()), &wicBmp))) {
-            continue;
-        }
-
-        ComPtr<IWICFormatConverter> converter;
-        if (FAILED(factory->CreateFormatConverter(&converter))) continue;
-        if (FAILED(converter->Initialize(
-                wicBmp.Get(), GUID_WICPixelFormat8bppIndexed,
-                WICBitmapDitherTypeErrorDiffusion, nullptr, 0.0,
-                WICBitmapPaletteTypeMedianCut))) {
-            continue;
-        }
-
-        ComPtr<IWICBitmapFrameEncode> frame;
-        if (FAILED(encoder->CreateNewFrame(&frame, nullptr))) continue;
-        if (FAILED(frame->Initialize(nullptr))) continue;
-        if (FAILED(frame->SetSize(static_cast<UINT>(f->width),
-                                  static_cast<UINT>(f->height)))) {
-            continue;
-        }
-
-        ComPtr<IWICMetadataQueryWriter> frameMeta;
-        if (SUCCEEDED(frame->GetMetadataQueryWriter(&frameMeta)) && frameMeta) {
-            PROPVARIANT pvDelay;
-            PropVariantInit(&pvDelay);
-            pvDelay.vt = VT_UI2;
-            pvDelay.uiVal = delayCs;
-            frameMeta->SetMetadataByName(L"/grctlext/Delay", &pvDelay);
-
-            PROPVARIANT pvDisp;
-            PropVariantInit(&pvDisp);
-            pvDisp.vt = VT_UI1;
-            pvDisp.bVal = 1;  // do not dispose
-            frameMeta->SetMetadataByName(L"/grctlext/Disposal", &pvDisp);
-        }
-
-        WICPixelFormatGUID pf = GUID_WICPixelFormat8bppIndexed;
-        frame->SetPixelFormat(&pf);
-        if (FAILED(frame->WriteSource(converter.Get(), nullptr))) continue;
-        frame->Commit();
-    }
-
-    return SUCCEEDED(encoder->Commit());
-}
-
-bool EncodeGifViaFfmpeg(const std::wstring& ffmpegExe,
-                        const std::vector<std::shared_ptr<BgraImage>>& frames,
-                        int fps,
-                        const std::wstring& outPath) {
-    std::wstring resolvedExe = ffmpegExe;
-    if (resolvedExe.empty()) {
-        wchar_t pathBuf[MAX_PATH * 2]{};
-        if (SearchPathW(nullptr, L"ffmpeg.exe", nullptr,
-                        static_cast<DWORD>(std::size(pathBuf)), pathBuf,
-                        nullptr) > 0) {
-            resolvedExe = pathBuf;
-        }
-    }
-    if (resolvedExe.empty() ||
-        GetFileAttributesW(resolvedExe.c_str()) == INVALID_FILE_ATTRIBUTES) {
-        return false;
-    }
-    if (frames.empty() || !frames[0] || !frames[0]->Valid()) return false;
-
-    const int w = frames[0]->width;
-    const int h = frames[0]->height;
-
-    SECURITY_ATTRIBUTES sa{};
-    sa.nLength = sizeof(sa);
-    sa.bInheritHandle = TRUE;
-
-    HANDLE readPipe = nullptr;
-    HANDLE writePipe = nullptr;
-    if (!CreatePipe(&readPipe, &writePipe, &sa, 0)) return false;
-    SetHandleInformation(writePipe, HANDLE_FLAG_INHERIT, 0);
-
-    wchar_t cmd[2048];
-    swprintf_s(
-        cmd,
-        L"\"%s\" -y -f rawvideo -pixel_format bgra -video_size %dx%d "
-        L"-framerate %d -i pipe:0 -vf "
-        L"\"split[s0][s1];[s0]palettegen=stats_mode=full[p];"
-        L"[s1][p]paletteuse=dither=sierra2_4a\" -loop 0 \"%s\"",
-        resolvedExe.c_str(), w, h, fps, outPath.c_str());
-
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    si.hStdInput = readPipe;
-    si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
-    si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
-
-    PROCESS_INFORMATION pi{};
-    BOOL started = CreateProcessW(nullptr, cmd, nullptr, nullptr, TRUE,
-                                  CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
-    CloseHandle(readPipe);
-    if (!started) {
-        CloseHandle(writePipe);
-        return false;
-    }
-
-    for (const auto& f : frames) {
-        if (!f || !f->Valid() || f->width != w || f->height != h) continue;
-        size_t offset = 0;
-        while (offset < f->pixels.size()) {
-            DWORD written = 0;
-            DWORD chunk = static_cast<DWORD>(
-                (std::min)(static_cast<size_t>(1 << 20),
-                           f->pixels.size() - offset));
-            if (!WriteFile(writePipe, f->pixels.data() + offset, chunk,
-                           &written, nullptr) ||
-                written == 0) {
-                break;
-            }
-            offset += written;
-        }
-    }
-    CloseHandle(writePipe);
-
-    WaitForSingleObject(pi.hProcess, 60000);
-    DWORD exitCode = 1;
-    GetExitCodeProcess(pi.hProcess, &exitCode);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-
-    return exitCode == 0 &&
-           GetFileAttributesW(outPath.c_str()) != INVALID_FILE_ATTRIBUTES;
-}
-
 // ============================================================================
 // Clipboard Helpers
 // ============================================================================
@@ -1292,7 +1112,6 @@ bool CopyImageToClipboard(const BgraImage& img,
     if (!OpenClipboard(g_hostWnd)) return false;
     EmptyClipboard();
 
-    // 1. CF_DIB (bottom-up 24-bit BGR for max compatibility across all apps)
     const int w = img.width;
     const int h = img.height;
     const size_t rowBytes = ((static_cast<size_t>(w) * 3) + 3) & ~size_t(3);
@@ -1330,7 +1149,6 @@ bool CopyImageToClipboard(const BgraImage& img,
         }
     }
 
-    // 2. Registered "PNG" format
     if (g_cfPng != 0 && !pngBytes.empty()) {
         if (HGLOBAL hPng = GlobalAlloc(GMEM_MOVEABLE, pngBytes.size())) {
             if (void* ptr = GlobalLock(hPng)) {
@@ -1450,10 +1268,6 @@ void AddRoundedRectPath(Gdiplus::GraphicsPath& path,
     path.CloseFigure();
 }
 
-// ============================================================================
-// Post Status Toast Helper
-// ============================================================================
-
 void PostStatusToast(const std::wstring& title,
                      const std::wstring& subtitle,
                      const std::wstring& clickUrl = L"",
@@ -1471,22 +1285,26 @@ void PostStatusToast(const std::wstring& title,
 // ============================================================================
 
 void RunOcrAsync(std::shared_ptr<BgraImage> img, std::wstring languageTag) {
-    if (!img || !img->Valid()) return;
-    g_bgTaskCount.fetch_add(1);
-    std::thread([img = std::move(img),
-                 languageTag = std::move(languageTag)]() {
-        struct Guard {
-            ~Guard() { g_bgTaskCount.fetch_sub(1); }
-        } guard;
-
+    if (!img || !img->Valid() || g_stopping.load()) return;
+    LaunchTrackedBgThread([img = std::move(img),
+                           languageTag = std::move(languageTag)]() {
+        bool apartmentInit = false;
         try {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            apartmentInit = true;
         } catch (...) {
         }
+        struct ApartmentGuard {
+            bool active;
+            ~ApartmentGuard() {
+                if (active) winrt::uninit_apartment();
+            }
+        } guard{apartmentInit};
+
+        if (g_stopping.load()) return;
 
         try {
-            // Upscale 2x (matching Blink's OCROptions.ScaleFactor = 2.0) when
-            // image is reasonably sized, for much sharper OCR accuracy.
+            // Upscale 2x for small/medium captures to improve OCR accuracy
             const BgraImage* src = img.get();
             std::shared_ptr<BgraImage> scaled;
             if (src->width <= 1920 && src->height <= 1080) {
@@ -1526,6 +1344,8 @@ void RunOcrAsync(std::shared_ptr<BgraImage> img, std::wstring languageTag) {
                 }
             }
 
+            if (g_stopping.load()) return;
+
             winrt::Windows::Storage::Streams::DataWriter writer;
             writer.WriteBytes(winrt::array_view<const uint8_t>(
                 src->pixels.data(),
@@ -1563,6 +1383,8 @@ void RunOcrAsync(std::shared_ptr<BgraImage> img, std::wstring languageTag) {
             }
 
             auto result = engine.RecognizeAsync(softwareBitmap).get();
+            if (g_stopping.load()) return;
+
             std::wstring text;
             for (const auto& line : result.Lines()) {
                 if (!text.empty()) text += L"\r\n";
@@ -1586,18 +1408,23 @@ void RunOcrAsync(std::shared_ptr<BgraImage> img, std::wstring languageTag) {
             }
             PostStatusToast(L"OCR Text Copied", preview);
         } catch (const winrt::hresult_error& e) {
-            wchar_t msg[128];
-            swprintf_s(msg, L"WinRT OCR error 0x%08X",
-                       static_cast<unsigned>(e.code().value));
-            PostStatusToast(L"OCR Failed", msg, L"", true);
+            if (!g_stopping.load()) {
+                wchar_t msg[128];
+                swprintf_s(msg, L"WinRT OCR error 0x%08X",
+                           static_cast<unsigned>(e.code().value));
+                PostStatusToast(L"OCR Failed", msg, L"", true);
+            }
         } catch (...) {
-            PostStatusToast(L"OCR Failed", L"Unexpected OCR error.", L"", true);
+            if (!g_stopping.load()) {
+                PostStatusToast(L"OCR Failed", L"Unexpected OCR error.", L"",
+                                true);
+            }
         }
-    }).detach();
+    });
 }
 
 // ============================================================================
-// Native WinHTTP Image Uploader (Imgur / Catbox / Litterbox / Custom)
+// Native WinHTTP Image Uploader (Opt-in Only, Cancellable)
 // ============================================================================
 
 struct HttpResponse {
@@ -1614,6 +1441,7 @@ HttpResponse WinHttpPostMultipart(
     const std::string& contentType,
     const std::vector<uint8_t>& fileBytes) {
     HttpResponse resp;
+    if (g_stopping.load()) return resp;
 
     URL_COMPONENTS uc{};
     uc.dwStructSize = sizeof(uc);
@@ -1629,14 +1457,13 @@ HttpResponse WinHttpPostMultipart(
         return resp;
     }
 
-    HINTERNET hSession = WinHttpOpen(L"BlinkWindhawk/1.0",
+    HINTERNET hSession = WinHttpOpen(L"BlinkScreenshot/1.0",
                                      WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                                      WINHTTP_NO_PROXY_NAME,
                                      WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) return resp;
 
-    HINTERNET hConnect =
-        WinHttpConnect(hSession, uc.lpszHostName, uc.nPort, 0);
+    HINTERNET hConnect = WinHttpConnect(hSession, uc.lpszHostName, uc.nPort, 0);
     if (!hConnect) {
         WinHttpCloseHandle(hSession);
         return resp;
@@ -1654,7 +1481,19 @@ HttpResponse WinHttpPostMultipart(
         return resp;
     }
 
-    const std::string boundary = "----BlinkWindhawkBoundary7MA4YWxkTrZu0gW";
+    // Track request handle so shutdown can cancel it immediately
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        if (g_stopping.load()) {
+            WinHttpCloseHandle(hRequest);
+            WinHttpCloseHandle(hConnect);
+            WinHttpCloseHandle(hSession);
+            return resp;
+        }
+        g_activeHttpHandles.push_back(hRequest);
+    }
+
+    const std::string boundary = "----BlinkUploadBoundary7MA4YWxkTrZu0gW";
     std::vector<uint8_t> body;
     auto appendStr = [&](const std::string& s) {
         body.insert(body.end(), s.begin(), s.end());
@@ -1679,8 +1518,9 @@ HttpResponse WinHttpPostMultipart(
         headers += hk + L": " + hv + L"\r\n";
     }
 
-    WinHttpSetTimeouts(hRequest, 10000, 15000, 30000, 30000);
-    if (WinHttpSendRequest(hRequest, headers.c_str(),
+    WinHttpSetTimeouts(hRequest, 8000, 10000, 20000, 20000);
+    if (!g_stopping.load() &&
+        WinHttpSendRequest(hRequest, headers.c_str(),
                            static_cast<DWORD>(headers.size()), body.data(),
                            static_cast<DWORD>(body.size()),
                            static_cast<DWORD>(body.size()), 0) &&
@@ -1693,7 +1533,8 @@ HttpResponse WinHttpPostMultipart(
                             &statusSize, WINHTTP_NO_HEADER_INDEX);
 
         DWORD avail = 0;
-        while (WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
+        while (!g_stopping.load() &&
+               WinHttpQueryDataAvailable(hRequest, &avail) && avail > 0) {
             std::string chunk(avail, '\0');
             DWORD read = 0;
             if (WinHttpReadData(hRequest, chunk.data(), avail, &read) &&
@@ -1705,14 +1546,23 @@ HttpResponse WinHttpPostMultipart(
         }
     }
 
-    WinHttpCloseHandle(hRequest);
+    bool shouldCloseReq = false;
+    {
+        std::lock_guard<std::mutex> lock(g_httpMutex);
+        auto it = std::find(g_activeHttpHandles.begin(),
+                            g_activeHttpHandles.end(), hRequest);
+        if (it != g_activeHttpHandles.end()) {
+            g_activeHttpHandles.erase(it);
+            shouldCloseReq = true;
+        }
+    }
+    if (shouldCloseReq) WinHttpCloseHandle(hRequest);
     WinHttpCloseHandle(hConnect);
     WinHttpCloseHandle(hSession);
     return resp;
 }
 
 std::string ExtractJsonLink(const std::string& json) {
-    // Look for "link":"https://..." or "url":"https://..."
     for (const char* key : {"\"link\"", "\"url\""}) {
         size_t pos = json.find(key);
         if (pos == std::string::npos) continue;
@@ -1740,17 +1590,17 @@ std::string ExtractJsonLink(const std::string& json) {
     return {};
 }
 
-void RunUploadAsync(CaptureArtifact artifact,
-                    ModSettings cfg,
-                    HWND notifyToast) {
-    g_bgTaskCount.fetch_add(1);
-    std::thread([artifact = std::move(artifact), cfg = std::move(cfg),
-                 notifyToast]() {
-        struct Guard {
-            ~Guard() { g_bgTaskCount.fetch_sub(1); }
+void RunUploadAsync(CaptureArtifact artifact, ModSettings cfg) {
+    if (cfg.uploadProvider == L"disabled" || g_stopping.load()) return;
+
+    LaunchTrackedBgThread([artifact = std::move(artifact),
+                           cfg = std::move(cfg)]() {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        struct CoGuard {
+            ~CoGuard() { CoUninitialize(); }
         } guard;
 
-        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        if (g_stopping.load()) return;
 
         std::vector<uint8_t> bytes;
         std::string fileName = "Blink.png";
@@ -1787,17 +1637,18 @@ void RunUploadAsync(CaptureArtifact artifact,
                                 bytes);
         }
 
-        if (bytes.empty()) {
-            CoUninitialize();
-            PostStatusToast(L"Upload Failed", L"No image data to upload.", L"",
-                            true);
+        if (bytes.empty() || g_stopping.load()) {
+            if (!g_stopping.load()) {
+                PostStatusToast(L"Upload Failed", L"No image data to upload.",
+                                L"", true);
+            }
             return;
         }
 
         HttpResponse resp;
         std::wstring resultUrl;
 
-        auto tryCatbox = [&]() {
+        if (cfg.uploadProvider == L"catbox") {
             resp = WinHttpPostMultipart(
                 L"https://catbox.moe/user/api.php", {},
                 {{"reqtype", "fileupload"}}, "fileToUpload", fileName,
@@ -1809,10 +1660,6 @@ void RunUploadAsync(CaptureArtifact artifact,
                     resultUrl = t;
                 }
             }
-        };
-
-        if (cfg.uploadProvider == L"catbox") {
-            tryCatbox();
         } else if (cfg.uploadProvider == L"litterbox") {
             resp = WinHttpPostMultipart(
                 L"https://litterbox.catbox.moe/resources/internals/api.php", {},
@@ -1842,13 +1689,11 @@ void RunUploadAsync(CaptureArtifact artifact,
                     }
                 }
             }
-        } else {
+        } else if (cfg.uploadProvider == L"imgur") {
             if (cfg.imgurClientId.empty()) {
-                CoUninitialize();
-                PostStatusToast(
-                    L"Imgur Client ID Required",
-                    L"Set upload.imgurClientId in Settings, or switch provider to Catbox.",
-                    L"", true);
+                PostStatusToast(L"Imgur Client ID Required",
+                                L"Set upload.imgurClientId in Mod Settings.",
+                                L"", true);
                 return;
             }
             resp = WinHttpPostMultipart(
@@ -1861,18 +1706,10 @@ void RunUploadAsync(CaptureArtifact artifact,
             }
         }
 
-        CoUninitialize();
+        if (g_stopping.load()) return;
 
         if (!resultUrl.empty()) {
             CopyTextToClipboard(resultUrl);
-            if (notifyToast && g_hostWnd && !g_stopping.load()) {
-                auto* ur =
-                    new UploadResultPayload{notifyToast, true, resultUrl};
-                if (!PostMessageW(g_hostWnd, kMsgToastUploadDone, 0,
-                                  reinterpret_cast<LPARAM>(ur))) {
-                    delete ur;
-                }
-            }
             PostStatusToast(L"Uploaded & Copied URL", resultUrl, resultUrl,
                             false);
         } else {
@@ -1882,7 +1719,7 @@ void RunUploadAsync(CaptureArtifact artifact,
                        cfg.uploadProvider.c_str());
             PostStatusToast(L"Upload Failed", err, L"", true);
         }
-    }).detach();
+    });
 }
 
 // ============================================================================
@@ -1895,8 +1732,7 @@ void FinalizeScreenshot(std::shared_ptr<BgraImage> img,
     ModSettings cfg = GetSettingsCopy();
 
     std::vector<uint8_t> pngBytes;
-    bool needPng = cfg.copyToClipboard || cfg.saveToFile;
-    if (needPng) {
+    if (cfg.copyToClipboard || cfg.saveToFile) {
         EncodeImageToMemory(*img, GUID_ContainerFormatPng, cfg.jpegQuality,
                             pngBytes);
     }
@@ -1907,10 +1743,9 @@ void FinalizeScreenshot(std::shared_ptr<BgraImage> img,
 
     std::wstring savedPath;
     if (cfg.saveToFile) {
-        bool useJpeg =
-            cfg.autoUseJpeg && !pngBytes.empty() &&
-            pngBytes.size() >
-                static_cast<size_t>(cfg.autoUseJpegSizeKB) * 1024;
+        bool useJpeg = cfg.autoUseJpeg && !pngBytes.empty() &&
+                       pngBytes.size() >
+                           static_cast<size_t>(cfg.autoUseJpegSizeKB) * 1024;
         if (useJpeg) {
             std::vector<uint8_t> jpgBytes;
             if (EncodeImageToMemory(*img, GUID_ContainerFormatJpeg,
@@ -1926,8 +1761,7 @@ void FinalizeScreenshot(std::shared_ptr<BgraImage> img,
     }
 
     if (cfg.showToast && g_hostWnd && !g_stopping.load()) {
-        auto* art = new CaptureArtifact{std::move(img), std::move(savedPath),
-                                        L"", std::move(processName), false};
+        auto* art = new CaptureArtifact{std::move(img), std::move(savedPath)};
         if (!PostMessageW(g_hostWnd, kMsgShowCaptureToast, 0,
                           reinterpret_cast<LPARAM>(art))) {
             delete art;
@@ -1984,7 +1818,8 @@ void UpdatePinOpacity(PinState* pin) {
 }
 
 LRESULT CALLBACK PinWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    auto* pin = reinterpret_cast<PinState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    auto* pin =
+        reinterpret_cast<PinState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
 
     switch (msg) {
         case WM_NCCREATE: {
@@ -2149,31 +1984,32 @@ void SpawnPinWindow(std::shared_ptr<BgraImage> img) {
         return;
     }
 
-    HMONITOR mon = MonitorFromWindow(GetForegroundWindow(),
-                                     MONITOR_DEFAULTTONEAREST);
+    HMONITOR mon =
+        MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     GetMonitorInfoW(mon, &mi);
     RECT wa = mi.rcWork;
+    UINT dpi = GetMonitorDpi(mon);
 
     int maxW = ((wa.right - wa.left) * 70) / 100;
     int maxH = ((wa.bottom - wa.top) * 70) / 100;
     int w = pin->image->width;
     int h = pin->image->height;
     if (w > maxW || h > maxH) {
-        double ratio =
-            (std::min)(static_cast<double>(maxW) / w,
-                       static_cast<double>(maxH) / h);
+        double ratio = (std::min)(static_cast<double>(maxW) / w,
+                                  static_cast<double>(maxH) / h);
         pin->scalePercent = (std::max)(20, static_cast<int>(ratio * 100.0));
         w = (pin->image->width * pin->scalePercent) / 100;
         h = (pin->image->height * pin->scalePercent) / 100;
     }
 
-    int offset = static_cast<int>(g_pinWindows.size()) * 20;
-    int x = wa.right - w - 20 - offset;
-    int y = wa.bottom - h - 20 - offset;
-    if (x < wa.left + 10) x = wa.left + 20;
-    if (y < wa.top + 10) y = wa.top + 20;
+    int pad = ScalePx(20, dpi);
+    int offset = static_cast<int>(g_pinWindows.size()) * pad;
+    int x = wa.right - w - pad - offset;
+    int y = wa.bottom - h - pad - offset;
+    if (x < wa.left + pad) x = wa.left + pad;
+    if (y < wa.top + pad) y = wa.top + pad;
 
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, kClassPin,
@@ -2191,19 +2027,25 @@ void SpawnPinWindow(std::shared_ptr<BgraImage> img) {
 }
 
 // ============================================================================
-// Dark Floating Blink Toast Notification Window (BlinkToastWnd)
+// Dark Floating DPI-Scaled Toast Notification Window (BlinkToastWnd)
 // ============================================================================
 
-enum class ToastButtonId {
-    None = -1,
-    Pin = 0,
-    Upload = 1,
-    Ocr = 2,
-    OpenFolder = 3,
+enum class ToastAction {
+    Pin,
+    Upload,
+    Ocr,
+    OpenFolder,
+};
+
+struct ToastButton {
+    ToastAction action;
+    const wchar_t* label;
+    RECT rect{};
 };
 
 struct ToastState {
     HWND hwnd = nullptr;
+    UINT dpi = 96;
     bool isStatusOnly = false;
     bool isError = false;
     std::wstring title;
@@ -2213,9 +2055,9 @@ struct ToastState {
     CaptureArtifact artifact;
     std::unique_ptr<Gdiplus::Bitmap> gdipBmp;
 
-    int winW = kToastMaxW;
-    int winH = kToastMaxH;
-    RECT btnRects[4]{};
+    int winW = kBaseToastMaxW;
+    int winH = kBaseToastMaxH;
+    std::vector<ToastButton> buttons;
     int hoveredBtn = -1;
     bool mouseInside = false;
 
@@ -2228,41 +2070,42 @@ struct ToastState {
 };
 
 void DrawToastVectorIcon(Gdiplus::Graphics& g,
-                         int idx,
+                         ToastAction action,
                          const RECT& rc,
-                         Gdiplus::Color col) {
+                         Gdiplus::Color col,
+                         UINT dpi) {
     float cx = (rc.left + rc.right) * 0.5f;
     float cy = (rc.top + rc.bottom) * 0.5f;
-    Gdiplus::Pen pen(col, 1.75f);
+    float sc = static_cast<float>(dpi) / 96.0f;
+    Gdiplus::Pen pen(col, 1.75f * sc);
     pen.SetLineCap(Gdiplus::LineCapRound, Gdiplus::LineCapRound,
                    Gdiplus::DashCapRound);
     pen.SetLineJoin(Gdiplus::LineJoinRound);
 
-    if (idx == 0) {
-        // Pin icon (tilted pushpin)
-        g.DrawLine(&pen, cx - 5.5f, cy + 5.5f, cx - 1.0f, cy + 1.0f);
-        Gdiplus::PointF pts[4] = {
-            {cx - 4.5f, cy - 1.5f},
-            {cx + 1.5f, cy + 4.5f},
-            {cx + 5.0f, cy - 2.0f},
-            {cx + 2.0f, cy - 5.0f},
-        };
-        g.DrawLine(&pen, pts[0], pts[1]);
-        g.DrawLine(&pen, cx - 2.5f, cy - 2.5f, cx + 2.5f, cy - 6.0f);
-        g.DrawLine(&pen, cx + 2.5f, cy + 2.5f, cx + 6.0f, cy - 2.5f);
-        g.DrawLine(&pen, cx + 1.5f, cy - 6.5f, cx + 6.5f, cy - 1.5f);
-    } else if (idx == 1) {
-        // Upload icon (up arrow + tray)
-        g.DrawLine(&pen, cx, cy + 2.5f, cx, cy - 6.0f);
-        g.DrawLine(&pen, cx - 4.0f, cy - 2.0f, cx, cy - 6.0f);
-        g.DrawLine(&pen, cx + 4.0f, cy - 2.0f, cx, cy - 6.0f);
-        g.DrawLine(&pen, cx - 6.5f, cy + 2.5f, cx - 6.5f, cy + 6.0f);
-        g.DrawLine(&pen, cx - 6.5f, cy + 6.0f, cx + 6.5f, cy + 6.0f);
-        g.DrawLine(&pen, cx + 6.5f, cy + 6.0f, cx + 6.5f, cy + 2.5f);
-    } else if (idx == 2) {
-        // OCR icon (scan frame + text lines)
-        float s = 7.0f;
-        float c = 3.5f;
+    if (action == ToastAction::Pin) {
+        g.DrawLine(&pen, cx - 5.5f * sc, cy + 5.5f * sc, cx - 1.0f * sc,
+                   cy + 1.0f * sc);
+        g.DrawLine(&pen, cx - 4.5f * sc, cy - 1.5f * sc, cx + 1.5f * sc,
+                   cy + 4.5f * sc);
+        g.DrawLine(&pen, cx - 2.5f * sc, cy - 2.5f * sc, cx + 2.5f * sc,
+                   cy - 6.0f * sc);
+        g.DrawLine(&pen, cx + 2.5f * sc, cy + 2.5f * sc, cx + 6.0f * sc,
+                   cy - 2.5f * sc);
+        g.DrawLine(&pen, cx + 1.5f * sc, cy - 6.5f * sc, cx + 6.5f * sc,
+                   cy - 1.5f * sc);
+    } else if (action == ToastAction::Upload) {
+        g.DrawLine(&pen, cx, cy + 2.5f * sc, cx, cy - 6.0f * sc);
+        g.DrawLine(&pen, cx - 4.0f * sc, cy - 2.0f * sc, cx, cy - 6.0f * sc);
+        g.DrawLine(&pen, cx + 4.0f * sc, cy - 2.0f * sc, cx, cy - 6.0f * sc);
+        g.DrawLine(&pen, cx - 6.5f * sc, cy + 2.5f * sc, cx - 6.5f * sc,
+                   cy + 6.0f * sc);
+        g.DrawLine(&pen, cx - 6.5f * sc, cy + 6.0f * sc, cx + 6.5f * sc,
+                   cy + 6.0f * sc);
+        g.DrawLine(&pen, cx + 6.5f * sc, cy + 6.0f * sc, cx + 6.5f * sc,
+                   cy + 2.5f * sc);
+    } else if (action == ToastAction::Ocr) {
+        float s = 7.0f * sc;
+        float c = 3.5f * sc;
         g.DrawLine(&pen, cx - s, cy - s + c, cx - s, cy - s);
         g.DrawLine(&pen, cx - s, cy - s, cx - s + c, cy - s);
         g.DrawLine(&pen, cx + s - c, cy - s, cx + s, cy - s);
@@ -2271,37 +2114,40 @@ void DrawToastVectorIcon(Gdiplus::Graphics& g,
         g.DrawLine(&pen, cx - s, cy + s, cx - s + c, cy + s);
         g.DrawLine(&pen, cx + s - c, cy + s, cx + s, cy + s);
         g.DrawLine(&pen, cx + s, cy + s, cx + s, cy + s - c);
-        g.DrawLine(&pen, cx - 3.5f, cy - 2.0f, cx + 3.5f, cy - 2.0f);
-        g.DrawLine(&pen, cx - 3.5f, cy + 1.5f, cx + 2.0f, cy + 1.5f);
-    } else if (idx == 3) {
-        // Folder icon
+        g.DrawLine(&pen, cx - 3.5f * sc, cy - 2.0f * sc, cx + 3.5f * sc,
+                   cy - 2.0f * sc);
+        g.DrawLine(&pen, cx - 3.5f * sc, cy + 1.5f * sc, cx + 2.0f * sc,
+                   cy + 1.5f * sc);
+    } else if (action == ToastAction::OpenFolder) {
         Gdiplus::PointF pts[6] = {
-            {cx - 7.0f, cy - 5.0f}, {cx - 2.0f, cy - 5.0f},
-            {cx - 0.5f, cy - 3.0f}, {cx + 7.0f, cy - 3.0f},
-            {cx + 7.0f, cy + 5.5f}, {cx - 7.0f, cy + 5.5f},
+            {cx - 7.0f * sc, cy - 5.0f * sc}, {cx - 2.0f * sc, cy - 5.0f * sc},
+            {cx - 0.5f * sc, cy - 3.0f * sc}, {cx + 7.0f * sc, cy - 3.0f * sc},
+            {cx + 7.0f * sc, cy + 5.5f * sc}, {cx - 7.0f * sc, cy + 5.5f * sc},
         };
         g.DrawPolygon(&pen, pts, 6);
     }
 }
 
 void LayoutToastButtons(ToastState* st) {
-    if (!st || st->isStatusOnly) return;
-    const int totalW = 4 * kToastBtnSize + 3 * kToastBtnGap;
+    if (!st || st->isStatusOnly || st->buttons.empty()) return;
+    int btnSz = ScalePx(kBaseToastBtnSize, st->dpi);
+    int gap = ScalePx(kBaseToastBtnGap, st->dpi);
+    int n = static_cast<int>(st->buttons.size());
+    int totalW = n * btnSz + (n - 1) * gap;
     int startX = (st->winW - totalW) / 2;
-    int y = st->winH - kToastBtnSize - 10;
-    for (int i = 0; i < 4; ++i) {
-        st->btnRects[i] = {startX + i * (kToastBtnSize + kToastBtnGap), y,
-                           startX + i * (kToastBtnSize + kToastBtnGap) +
-                               kToastBtnSize,
-                           y + kToastBtnSize};
+    int y = st->winH - btnSz - ScalePx(10, st->dpi);
+    for (int i = 0; i < n; ++i) {
+        st->buttons[static_cast<size_t>(i)].rect = {
+            startX + i * (btnSz + gap), y, startX + i * (btnSz + gap) + btnSz,
+            y + btnSz};
     }
 }
 
 int HitTestToastButton(const ToastState* st, int x, int y) {
     if (!st || st->isStatusOnly) return -1;
     POINT pt{x, y};
-    for (int i = 0; i < 4; ++i) {
-        if (PtInRect(&st->btnRects[i], pt)) return i;
+    for (size_t i = 0; i < st->buttons.size(); ++i) {
+        if (PtInRect(&st->buttons[i].rect, pt)) return static_cast<int>(i);
     }
     return -1;
 }
@@ -2309,6 +2155,7 @@ int HitTestToastButton(const ToastState* st, int x, int y) {
 void PaintToast(ToastState* st, HDC hdc) {
     int w = st->winW;
     int h = st->winH;
+    UINT dpi = st->dpi;
     HDC memDc = CreateCompatibleDC(hdc);
     HBITMAP memBmp = CreateCompatibleBitmap(hdc, w, h);
     HGDIOBJ old = SelectObject(memDc, memBmp);
@@ -2318,7 +2165,6 @@ void PaintToast(ToastState* st, HDC hdc) {
     g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
     g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
 
-    // Dark Fluent card background
     Gdiplus::SolidBrush bgBrush(Gdiplus::Color(255, 28, 28, 30));
     g.FillRectangle(&bgBrush, 0, 0, w, h);
 
@@ -2326,13 +2172,13 @@ void PaintToast(ToastState* st, HDC hdc) {
         Gdiplus::SolidBrush accentBar(
             st->isError ? Gdiplus::Color(255, 235, 87, 87)
                         : Gdiplus::Color(255, 255, 255, 255));
-        g.FillRectangle(&accentBar, 0, 0, 4, h);
+        g.FillRectangle(&accentBar, 0, 0, ScalePx(4, dpi), h);
 
         Gdiplus::FontFamily ff(L"Segoe UI");
-        Gdiplus::Font titleFont(&ff, 11.0f, Gdiplus::FontStyleBold,
-                                Gdiplus::UnitPoint);
-        Gdiplus::Font subFont(&ff, 9.2f, Gdiplus::FontStyleRegular,
-                              Gdiplus::UnitPoint);
+        Gdiplus::Font titleFont(&ff, ScaleF(14.5f, dpi), Gdiplus::FontStyleBold,
+                                Gdiplus::UnitPixel);
+        Gdiplus::Font subFont(&ff, ScaleF(12.2f, dpi),
+                              Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush whiteBrush(Gdiplus::Color(255, 245, 245, 245));
         Gdiplus::SolidBrush mutedBrush(Gdiplus::Color(255, 175, 175, 182));
 
@@ -2341,16 +2187,17 @@ void PaintToast(ToastState* st, HDC hdc) {
         sf.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
 
         g.DrawString(st->title.c_str(), -1, &titleFont,
-                     Gdiplus::RectF(16.0f, 12.0f, w - 28.0f, 24.0f), &sf,
-                     &whiteBrush);
+                     Gdiplus::RectF(ScaleF(16, dpi), ScaleF(12, dpi),
+                                    w - ScaleF(28, dpi), ScaleF(24, dpi)),
+                     &sf, &whiteBrush);
         g.DrawString(st->subtitle.c_str(), -1, &subFont,
-                     Gdiplus::RectF(16.0f, 38.0f, w - 28.0f, 24.0f), &sf,
-                     &mutedBrush);
+                     Gdiplus::RectF(ScaleF(16, dpi), ScaleF(38, dpi),
+                                    w - ScaleF(28, dpi), ScaleF(24, dpi)),
+                     &sf, &mutedBrush);
     } else {
-        // Preview image area
-        const int pad = 8;
-        const int imgAreaW = w - pad * 2;
-        const int imgAreaH = h - pad * 2;
+        int pad = ScalePx(8, dpi);
+        int imgAreaW = w - pad * 2;
+        int imgAreaH = h - pad * 2;
 
         if (st->gdipBmp) {
             float iw = static_cast<float>(st->gdipBmp->GetWidth());
@@ -2362,92 +2209,99 @@ void PaintToast(ToastState* st, HDC hdc) {
             float dy = pad + (imgAreaH - dh) * 0.5f;
 
             Gdiplus::GraphicsPath clipPath;
-            AddRoundedRectPath(clipPath, dx, dy, dw, dh, 6.0f);
+            AddRoundedRectPath(clipPath, dx, dy, dw, dh, ScaleF(6, dpi));
             g.SetClip(&clipPath);
             g.DrawImage(st->gdipBmp.get(), dx, dy, dw, dh);
             g.ResetClip();
         }
 
-        // Optional filename pill at top-left (only if not hidden)
         if (!st->hideFilename && !st->artifact.filePath.empty()) {
             const wchar_t* fn = PathFindFileNameW(st->artifact.filePath.c_str());
             Gdiplus::GraphicsPath pill;
-            AddRoundedRectPath(pill, 12.0f, 12.0f, w - 24.0f, 24.0f, 6.0f);
+            AddRoundedRectPath(pill, ScaleF(12, dpi), ScaleF(12, dpi),
+                               w - ScaleF(24, dpi), ScaleF(24, dpi),
+                               ScaleF(6, dpi));
             Gdiplus::SolidBrush pillBg(Gdiplus::Color(185, 20, 20, 22));
             g.FillPath(&pillBg, &pill);
 
             Gdiplus::FontFamily ff(L"Segoe UI");
-            Gdiplus::Font fnFont(&ff, 8.8f, Gdiplus::FontStyleRegular,
-                                 Gdiplus::UnitPoint);
+            Gdiplus::Font fnFont(&ff, ScaleF(11.8f, dpi),
+                                 Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             Gdiplus::SolidBrush fnBrush(Gdiplus::Color(245, 240, 240, 245));
             Gdiplus::StringFormat sf;
             sf.SetTrimming(Gdiplus::StringTrimmingEllipsisPath);
             sf.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             g.DrawString(fn, -1, &fnFont,
-                         Gdiplus::RectF(18.0f, 15.0f, w - 36.0f, 18.0f), &sf,
-                         &fnBrush);
+                         Gdiplus::RectF(ScaleF(18, dpi), ScaleF(15, dpi),
+                                        w - ScaleF(36, dpi), ScaleF(18, dpi)),
+                         &sf, &fnBrush);
         }
 
-        // Floating translucent action bar dock behind the 4 buttons
-        const int barW = 4 * kToastBtnSize + 3 * kToastBtnGap + 14;
-        const int barH = kToastBtnSize + 10;
-        const int barX = (w - barW) / 2;
-        const int barY = h - barH - 5;
-        Gdiplus::GraphicsPath dockPath;
-        AddRoundedRectPath(dockPath, static_cast<float>(barX),
-                           static_cast<float>(barY), static_cast<float>(barW),
-                           static_cast<float>(barH), 10.0f);
-        Gdiplus::SolidBrush dockBg(Gdiplus::Color(215, 22, 22, 25));
-        Gdiplus::Pen dockBorder(Gdiplus::Color(55, 255, 255, 255), 1.0f);
-        g.FillPath(&dockBg, &dockPath);
-        g.DrawPath(&dockBorder, &dockPath);
+        if (!st->buttons.empty()) {
+            int btnSz = ScalePx(kBaseToastBtnSize, dpi);
+            int gap = ScalePx(kBaseToastBtnGap, dpi);
+            int n = static_cast<int>(st->buttons.size());
+            int barW = n * btnSz + (n - 1) * gap + ScalePx(14, dpi);
+            int barH = btnSz + ScalePx(10, dpi);
+            int barX = (w - barW) / 2;
+            int barY = h - barH - ScalePx(5, dpi);
 
-        static constexpr const wchar_t* kLabels[4] = {L"Pin", L"Upload", L"OCR",
-                                                      L"Folder"};
-        for (int i = 0; i < 4; ++i) {
-            const RECT& br = st->btnRects[i];
-            bool hot = (st->hoveredBtn == i);
-            if (hot) {
-                Gdiplus::GraphicsPath bp;
-                AddRoundedRectPath(bp, static_cast<float>(br.left),
-                                   static_cast<float>(br.top),
-                                   static_cast<float>(br.right - br.left),
-                                   static_cast<float>(br.bottom - br.top),
-                                   7.0f);
-                Gdiplus::SolidBrush hb(Gdiplus::Color(70, 255, 255, 255));
-                g.FillPath(&hb, &bp);
+            Gdiplus::GraphicsPath dockPath;
+            AddRoundedRectPath(dockPath, static_cast<float>(barX),
+                               static_cast<float>(barY),
+                               static_cast<float>(barW),
+                               static_cast<float>(barH), ScaleF(10, dpi));
+            Gdiplus::SolidBrush dockBg(Gdiplus::Color(215, 22, 22, 25));
+            Gdiplus::Pen dockBorder(Gdiplus::Color(55, 255, 255, 255), 1.0f);
+            g.FillPath(&dockBg, &dockPath);
+            g.DrawPath(&dockBorder, &dockPath);
+
+            for (int i = 0; i < n; ++i) {
+                const auto& btn = st->buttons[static_cast<size_t>(i)];
+                bool hot = (st->hoveredBtn == i);
+                if (hot) {
+                    Gdiplus::GraphicsPath bp;
+                    AddRoundedRectPath(
+                        bp, static_cast<float>(btn.rect.left),
+                        static_cast<float>(btn.rect.top),
+                        static_cast<float>(btn.rect.right - btn.rect.left),
+                        static_cast<float>(btn.rect.bottom - btn.rect.top),
+                        ScaleF(7, dpi));
+                    Gdiplus::SolidBrush hb(Gdiplus::Color(70, 255, 255, 255));
+                    g.FillPath(&hb, &bp);
+                }
+                DrawToastVectorIcon(
+                    g, btn.action, btn.rect,
+                    hot ? Gdiplus::Color(255, 255, 255, 255)
+                        : Gdiplus::Color(225, 225, 225, 232),
+                    dpi);
             }
-            DrawToastVectorIcon(
-                g, i, br,
-                hot ? Gdiplus::Color(255, 255, 255, 255)
-                    : Gdiplus::Color(225, 225, 225, 232));
-        }
 
-        // Small tooltip pill above hovered button
-        if (st->hoveredBtn >= 0 && st->hoveredBtn < 4) {
-            const RECT& br = st->btnRects[st->hoveredBtn];
-            float tw = 64.0f;
-            float th = 22.0f;
-            float tx = (br.left + br.right) * 0.5f - tw * 0.5f;
-            float ty = barY - th - 6.0f;
-            Gdiplus::GraphicsPath tp;
-            AddRoundedRectPath(tp, tx, ty, tw, th, 6.0f);
-            Gdiplus::SolidBrush tbg(Gdiplus::Color(230, 18, 18, 20));
-            g.FillPath(&tbg, &tp);
+            if (st->hoveredBtn >= 0 && st->hoveredBtn < n) {
+                const auto& btn =
+                    st->buttons[static_cast<size_t>(st->hoveredBtn)];
+                float tw = ScaleF(66, dpi);
+                float th = ScaleF(22, dpi);
+                float tx = (btn.rect.left + btn.rect.right) * 0.5f - tw * 0.5f;
+                float ty = barY - th - ScaleF(6, dpi);
+                Gdiplus::GraphicsPath tp;
+                AddRoundedRectPath(tp, tx, ty, tw, th, ScaleF(6, dpi));
+                Gdiplus::SolidBrush tbg(Gdiplus::Color(230, 18, 18, 20));
+                g.FillPath(&tbg, &tp);
 
-            Gdiplus::FontFamily ff(L"Segoe UI");
-            Gdiplus::Font tf(&ff, 8.5f, Gdiplus::FontStyleRegular,
-                             Gdiplus::UnitPoint);
-            Gdiplus::SolidBrush tbrush(Gdiplus::Color(255, 245, 245, 245));
-            Gdiplus::StringFormat sf;
-            sf.SetAlignment(Gdiplus::StringAlignmentCenter);
-            sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
-            g.DrawString(kLabels[st->hoveredBtn], -1, &tf,
-                         Gdiplus::RectF(tx, ty, tw, th), &sf, &tbrush);
+                Gdiplus::FontFamily ff(L"Segoe UI");
+                Gdiplus::Font tf(&ff, ScaleF(11.3f, dpi),
+                                 Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
+                Gdiplus::SolidBrush tbrush(Gdiplus::Color(255, 245, 245, 245));
+                Gdiplus::StringFormat sf;
+                sf.SetAlignment(Gdiplus::StringAlignmentCenter);
+                sf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+                g.DrawString(btn.label, -1, &tf,
+                             Gdiplus::RectF(tx, ty, tw, th), &sf, &tbrush);
+            }
         }
     }
 
-    // Subtle outer border
     Gdiplus::Pen framePen(Gdiplus::Color(55, 255, 255, 255), 1.0f);
     g.DrawRectangle(&framePen, 0, 0, w - 1, h - 1);
 
@@ -2508,59 +2362,51 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             int x = GET_X_LPARAM(lParam);
             int y = GET_Y_LPARAM(lParam);
             if (st->isStatusOnly) {
-                if (!st->clickUrl.empty()) {
-                    ShellExecuteW(nullptr, L"open", st->clickUrl.c_str(),
-                                  nullptr, nullptr, SW_SHOWNORMAL);
-                }
+                std::wstring url = st->clickUrl;
                 DestroyWindow(hwnd);
+                if (!url.empty()) {
+                    ShellExecuteW(nullptr, L"open", url.c_str(), nullptr,
+                                  nullptr, SW_SHOWNORMAL);
+                }
                 return 0;
             }
 
-            int btn = HitTestToastButton(st, x, y);
-            if (btn == static_cast<int>(ToastButtonId::Pin)) {
-                auto img = st->artifact.image;
-                DestroyWindow(hwnd);
-                if (img) SpawnPinWindow(std::move(img));
-            } else if (btn == static_cast<int>(ToastButtonId::Upload)) {
-                CaptureArtifact copy = st->artifact;
-                auto cfg = GetSettingsCopy();
-                DestroyWindow(hwnd);
-                RunUploadAsync(std::move(copy), std::move(cfg), nullptr);
-            } else if (btn == static_cast<int>(ToastButtonId::Ocr)) {
-                auto img = st->artifact.image;
-                auto cfg = GetSettingsCopy();
-                DestroyWindow(hwnd);
-                if (img) RunOcrAsync(std::move(img), cfg.ocrLanguage);
-            } else if (btn == static_cast<int>(ToastButtonId::OpenFolder)) {
+            int idx = HitTestToastButton(st, x, y);
+            if (idx >= 0 && idx < static_cast<int>(st->buttons.size())) {
+                ToastAction act = st->buttons[static_cast<size_t>(idx)].action;
+                if (act == ToastAction::Pin) {
+                    auto img = st->artifact.image;
+                    DestroyWindow(hwnd);
+                    if (img) SpawnPinWindow(std::move(img));
+                } else if (act == ToastAction::Upload) {
+                    CaptureArtifact copy = st->artifact;
+                    auto cfg = GetSettingsCopy();
+                    DestroyWindow(hwnd);
+                    RunUploadAsync(std::move(copy), std::move(cfg));
+                } else if (act == ToastAction::Ocr) {
+                    auto img = st->artifact.image;
+                    auto cfg = GetSettingsCopy();
+                    DestroyWindow(hwnd);
+                    if (img) RunOcrAsync(std::move(img), cfg.ocrLanguage);
+                } else if (act == ToastAction::OpenFolder) {
+                    std::wstring path = st->artifact.filePath;
+                    DestroyWindow(hwnd);
+                    if (!path.empty()) OpenFolderAndSelectFile(path);
+                }
+            } else {
                 std::wstring path = st->artifact.filePath;
                 DestroyWindow(hwnd);
-                if (!path.empty()) OpenFolderAndSelectFile(path);
-            } else {
-                std::wstring target = !st->artifact.uploadedUrl.empty()
-                                          ? st->artifact.uploadedUrl
-                                          : st->artifact.filePath;
-                DestroyWindow(hwnd);
-                if (!target.empty()) {
-                    ShellExecuteW(nullptr, L"open", target.c_str(), nullptr,
+                if (!path.empty()) {
+                    ShellExecuteW(nullptr, L"open", path.c_str(), nullptr,
                                   nullptr, SW_SHOWNORMAL);
                 }
             }
             return 0;
         }
         case WM_RBUTTONUP:
+        case WM_MBUTTONUP:
         case WM_XBUTTONUP: {
             DestroyWindow(hwnd);
-            return 0;
-        }
-        case WM_MBUTTONUP: {
-            if (st && !st->isStatusOnly) {
-                CaptureArtifact copy = st->artifact;
-                auto cfg = GetSettingsCopy();
-                DestroyWindow(hwnd);
-                RunUploadAsync(std::move(copy), std::move(cfg), nullptr);
-            } else {
-                DestroyWindow(hwnd);
-            }
             return 0;
         }
         case WM_TIMER: {
@@ -2569,17 +2415,15 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 ULONGLONG dt = now - st->lastTick;
                 st->lastTick = now;
 
-                // Fade-in first 140ms
                 ULONGLONG age = now - st->createdTick;
                 if (age < 140) {
-                    BYTE alpha =
-                        static_cast<BYTE>(std::clamp((age * 248) / 140, 20ULL, 248ULL));
+                    BYTE alpha = static_cast<BYTE>(
+                        std::clamp((age * 248) / 140, 20ULL, 248ULL));
                     SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
                     return 0;
                 }
 
                 if (st->mouseInside) {
-                    // Pause timer while hovering
                     SetLayeredWindowAttributes(hwnd, 0, 248, LWA_ALPHA);
                     return 0;
                 }
@@ -2598,8 +2442,8 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
                         double ratio =
                             1.0 - (static_cast<double>(fadeElapsed) /
                                    static_cast<double>(st->fadeMs));
-                        BYTE alpha = static_cast<BYTE>(
-                            std::clamp(static_cast<int>(ratio * 248.0), 0, 248));
+                        BYTE alpha = static_cast<BYTE>(std::clamp(
+                            static_cast<int>(ratio * 248.0), 0, 248));
                         SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
                     }
                 }
@@ -2619,31 +2463,39 @@ LRESULT CALLBACK ToastWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-POINT ComputeToastOrigin(const std::wstring& placement, int w, int h) {
+void GetToastMonitorAndDpi(HMONITOR& outMon, RECT& outWork, UINT& outDpi) {
     POINT cursor{};
     GetCursorPos(&cursor);
-    HMONITOR mon = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    outMon = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
-    GetMonitorInfoW(mon, &mi);
-    RECT wa = mi.rcWork;
+    GetMonitorInfoW(outMon, &mi);
+    outWork = mi.rcWork;
+    outDpi = GetMonitorDpi(outMon);
+}
 
-    int x = wa.right - w - kToastMargin;
-    int y = wa.top + kToastMargin;
+POINT ComputeToastOrigin(const RECT& wa,
+                         const std::wstring& placement,
+                         int w,
+                         int h,
+                         UINT dpi) {
+    int margin = ScalePx(kBaseToastMargin, dpi);
+    int x = wa.right - w - margin;
+    int y = wa.top + margin;
     if (placement == L"BottomRight") {
-        x = wa.right - w - kToastMargin;
-        y = wa.bottom - h - kToastMargin;
+        x = wa.right - w - margin;
+        y = wa.bottom - h - margin;
     } else if (placement == L"TopLeft") {
-        x = wa.left + kToastMargin;
-        y = wa.top + kToastMargin;
+        x = wa.left + margin;
+        y = wa.top + margin;
     } else if (placement == L"BottomLeft") {
-        x = wa.left + kToastMargin;
-        y = wa.bottom - h - kToastMargin;
+        x = wa.left + margin;
+        y = wa.bottom - h - margin;
     }
     return {x, y};
 }
 
-void ShowToastInternal(ToastState* st) {
+void ShowToastInternal(ToastState* st, const RECT& wa) {
     if (g_activeToast && g_activeToast->hwnd && IsWindow(g_activeToast->hwnd)) {
         DestroyWindow(g_activeToast->hwnd);
     }
@@ -2656,7 +2508,8 @@ void ShowToastInternal(ToastState* st) {
     st->createdTick = GetTickCount64();
     st->lastTick = st->createdTick;
 
-    POINT pos = ComputeToastOrigin(cfg.toastPlacement, st->winW, st->winH);
+    POINT pos =
+        ComputeToastOrigin(wa, cfg.toastPlacement, st->winW, st->winH, st->dpi);
     HWND hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         kClassToast, L"Blink Notification", WS_POPUP, pos.x, pos.y, st->winW,
@@ -2676,39 +2529,66 @@ void ShowToastInternal(ToastState* st) {
 
 void ShowCaptureToast(std::unique_ptr<CaptureArtifact> art) {
     if (!art || !art->image || !art->image->Valid()) return;
+    HMONITOR mon = nullptr;
+    RECT wa{};
+    UINT dpi = 96;
+    GetToastMonitorAndDpi(mon, wa, dpi);
+
+    ModSettings cfg = GetSettingsCopy();
     auto* st = new ToastState();
+    st->dpi = dpi;
     st->isStatusOnly = false;
     st->artifact = std::move(*art);
     st->gdipBmp = CreateGdiplusBitmapFromBgra(*st->artifact.image);
 
-    // Smart sizing within Blink's 400x300 box, minimum enough for the 4 buttons
-    int minW = 4 * kToastBtnSize + 3 * kToastBtnGap + 36;
-    int minH = 120;
+    st->buttons.push_back({ToastAction::Pin, L"Pin", {}});
+    if (cfg.uploadProvider != L"disabled") {
+        st->buttons.push_back({ToastAction::Upload, L"Upload", {}});
+    }
+    st->buttons.push_back({ToastAction::Ocr, L"OCR", {}});
+    if (!st->artifact.filePath.empty()) {
+        st->buttons.push_back({ToastAction::OpenFolder, L"Folder", {}});
+    }
+
+    int maxW = ScalePx(kBaseToastMaxW, dpi);
+    int maxH = ScalePx(kBaseToastMaxH, dpi);
+    int btnSz = ScalePx(kBaseToastBtnSize, dpi);
+    int gap = ScalePx(kBaseToastBtnGap, dpi);
+    int n = static_cast<int>(st->buttons.size());
+    int minW = n * btnSz + (std::max)(0, n - 1) * gap + ScalePx(36, dpi);
+    int minH = ScalePx(120, dpi);
+
     double aspect = static_cast<double>(st->artifact.image->width) /
                     static_cast<double>(st->artifact.image->height);
-    int w = kToastMaxW;
+    int w = maxW;
     int h = static_cast<int>(w / aspect);
-    if (h > kToastMaxH) {
-        h = kToastMaxH;
+    if (h > maxH) {
+        h = maxH;
         w = static_cast<int>(h * aspect);
     }
-    st->winW = std::clamp(w, minW, kToastMaxW);
-    st->winH = std::clamp(h, minH, kToastMaxH);
+    st->winW = std::clamp(w, minW, maxW);
+    st->winH = std::clamp(h, minH, maxH);
     LayoutToastButtons(st);
-    ShowToastInternal(st);
+    ShowToastInternal(st, wa);
 }
 
 void ShowStatusToast(std::unique_ptr<StatusToastPayload> p) {
     if (!p) return;
+    HMONITOR mon = nullptr;
+    RECT wa{};
+    UINT dpi = 96;
+    GetToastMonitorAndDpi(mon, wa, dpi);
+
     auto* st = new ToastState();
+    st->dpi = dpi;
     st->isStatusOnly = true;
     st->isError = p->isError;
     st->title = std::move(p->title);
     st->subtitle = std::move(p->subtitle);
     st->clickUrl = std::move(p->clickUrl);
-    st->winW = 340;
-    st->winH = 74;
-    ShowToastInternal(st);
+    st->winW = ScalePx(340, dpi);
+    st->winH = ScalePx(74, dpi);
+    ShowToastInternal(st, wa);
 }
 
 // ============================================================================
@@ -2726,13 +2606,14 @@ struct OverlayState {
     int virtW = 0;
     int virtH = 0;
 
-    std::shared_ptr<BgraImage> frozenScreen;
     std::vector<RECT> windowRects;  // in overlay client coordinates (0..virtW)
 
-    // Precomputed GDI bitmaps for <1ms zero-flicker repainting
+    // Bright DIBSection serves as both paint source and crop source (avoids
+    // holding a redundant full-desktop vector copy in memory)
     HDC brightDc = nullptr;
     HBITMAP brightBmp = nullptr;
     HGDIOBJ brightOld = nullptr;
+    uint8_t* brightBits = nullptr;
 
     HDC dimDc = nullptr;
     HBITMAP dimBmp = nullptr;
@@ -2743,11 +2624,10 @@ struct OverlayState {
     HGDIOBJ backOld = nullptr;
 
     bool dragging = false;
-    bool hasSelection = false;
     bool confirmedSelection = false;
     POINT dragStart{};
     POINT cursorPos{};
-    RECT activeRect{};  // currently dragged or hovered rect (client coords)
+    RECT activeRect{};
 
     ~OverlayState() {
         if (brightDc) {
@@ -2790,12 +2670,9 @@ bool FindDetectedWindowRect(const OverlayState* st, POINT pt, RECT& outRect) {
     return false;
 }
 
-void PrepareOverlaySurfaces(OverlayState* st, HWND hwnd) {
-    HDC winDc = GetDC(hwnd);
-    if (!winDc || !st->frozenScreen || !st->frozenScreen->Valid()) {
-        if (winDc) ReleaseDC(hwnd, winDc);
-        return;
-    }
+bool CaptureDesktopIntoOverlay(OverlayState* st, HWND hwnd) {
+    HDC screenDc = GetDC(nullptr);
+    if (!screenDc) return false;
 
     const int w = st->virtW;
     const int h = st->virtH;
@@ -2807,43 +2684,74 @@ void PrepareOverlaySurfaces(OverlayState* st, HWND hwnd) {
     bmi.bmiHeader.biBitCount = 32;
     bmi.bmiHeader.biCompression = BI_RGB;
 
-    // 1. Bright surface
-    void* brightBits = nullptr;
-    st->brightDc = CreateCompatibleDC(winDc);
-    st->brightBmp = CreateDIBSection(winDc, &bmi, DIB_RGB_COLORS, &brightBits,
+    void* brightPtr = nullptr;
+    st->brightDc = CreateCompatibleDC(screenDc);
+    st->brightBmp = CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &brightPtr,
                                      nullptr, 0);
-    st->brightOld = SelectObject(st->brightDc, st->brightBmp);
-    if (brightBits) {
-        std::memcpy(brightBits, st->frozenScreen->pixels.data(),
-                    st->frozenScreen->pixels.size());
+    if (!st->brightDc || !st->brightBmp || !brightPtr) {
+        ReleaseDC(nullptr, screenDc);
+        return false;
     }
+    st->brightOld = SelectObject(st->brightDc, st->brightBmp);
+    st->brightBits = static_cast<uint8_t*>(brightPtr);
 
-    // 2. Dimmed surface (pre-multiplied by (100 - dimStrength)%)
-    void* dimBits = nullptr;
-    st->dimDc = CreateCompatibleDC(winDc);
-    st->dimBmp =
-        CreateDIBSection(winDc, &bmi, DIB_RGB_COLORS, &dimBits, nullptr, 0);
-    st->dimOld = SelectObject(st->dimDc, st->dimBmp);
-    if (dimBits) {
-        const uint32_t keep =
-            static_cast<uint32_t>(100 - st->cfg.backgroundDimStrength);
-        const uint8_t* src = st->frozenScreen->pixels.data();
-        auto* dst = static_cast<uint8_t*>(dimBits);
-        const size_t total = st->frozenScreen->pixels.size();
-        for (size_t i = 0; i < total; i += 4) {
-            dst[i + 0] = static_cast<uint8_t>((src[i + 0] * keep) / 100);
-            dst[i + 1] = static_cast<uint8_t>((src[i + 1] * keep) / 100);
-            dst[i + 2] = static_cast<uint8_t>((src[i + 2] * keep) / 100);
-            dst[i + 3] = 255;
+    BitBlt(st->brightDc, 0, 0, w, h, screenDc, st->virtX, st->virtY,
+           SRCCOPY | CAPTUREBLT);
+
+    if (st->cfg.showCursor) {
+        CURSORINFO ci{};
+        ci.cbSize = sizeof(ci);
+        if (GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING) && ci.hCursor) {
+            ICONINFO ii{};
+            if (GetIconInfo(ci.hCursor, &ii)) {
+                int cx = ci.ptScreenPos.x - st->virtX -
+                         static_cast<int>(ii.xHotspot);
+                int cy = ci.ptScreenPos.y - st->virtY -
+                         static_cast<int>(ii.yHotspot);
+                DrawIconEx(st->brightDc, cx, cy, ci.hCursor, 0, 0, 0, nullptr,
+                           DI_NORMAL);
+                if (ii.hbmMask) DeleteObject(ii.hbmMask);
+                if (ii.hbmColor) DeleteObject(ii.hbmColor);
+            }
         }
     }
 
-    // 3. Backbuffer
-    st->backDc = CreateCompatibleDC(winDc);
-    st->backBmp = CreateCompatibleBitmap(winDc, w, h);
-    st->backOld = SelectObject(st->backDc, st->backBmp);
+    const size_t totalBytes =
+        static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+    for (size_t i = 3; i < totalBytes; i += 4) {
+        st->brightBits[i] = 255;
+    }
 
-    ReleaseDC(hwnd, winDc);
+    void* dimPtr = nullptr;
+    st->dimDc = CreateCompatibleDC(screenDc);
+    st->dimBmp =
+        CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &dimPtr, nullptr, 0);
+    if (!st->dimDc || !st->dimBmp || !dimPtr) {
+        ReleaseDC(nullptr, screenDc);
+        return false;
+    }
+    st->dimOld = SelectObject(st->dimDc, st->dimBmp);
+
+    const uint32_t keep =
+        static_cast<uint32_t>(100 - st->cfg.backgroundDimStrength);
+    auto* dst = static_cast<uint8_t*>(dimPtr);
+    for (size_t i = 0; i < totalBytes; i += 4) {
+        dst[i + 0] = static_cast<uint8_t>((st->brightBits[i + 0] * keep) / 100);
+        dst[i + 1] = static_cast<uint8_t>((st->brightBits[i + 1] * keep) / 100);
+        dst[i + 2] = static_cast<uint8_t>((st->brightBits[i + 2] * keep) / 100);
+        dst[i + 3] = 255;
+    }
+
+    HDC winDc = GetDC(hwnd);
+    if (winDc) {
+        st->backDc = CreateCompatibleDC(winDc);
+        st->backBmp = CreateCompatibleBitmap(winDc, w, h);
+        st->backOld = SelectObject(st->backDc, st->backBmp);
+        ReleaseDC(hwnd, winDc);
+    }
+
+    ReleaseDC(nullptr, screenDc);
+    return st->backDc != nullptr && st->backBmp != nullptr;
 }
 
 void PaintOverlay(OverlayState* st, HDC hdc) {
@@ -2851,10 +2759,11 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
     const int w = st->virtW;
     const int h = st->virtH;
 
-    // 1. Dimmed full desktop backdrop
+    POINT screenCur{st->virtX + st->cursorPos.x, st->virtY + st->cursorPos.y};
+    UINT dpi = GetMonitorDpi(MonitorFromPoint(screenCur, MONITOR_DEFAULTTONEAREST));
+
     BitBlt(st->backDc, 0, 0, w, h, st->dimDc, 0, 0, SRCCOPY);
 
-    // 2. Determine highlighted rectangle (dragged selection OR detected window)
     RECT sel{};
     bool drawSel = false;
     bool isDragBox = false;
@@ -2866,7 +2775,6 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
         drawSel = true;
     }
 
-    // 3. Bright undimmed cutout inside selection
     if (drawSel) {
         int sw = sel.right - sel.left;
         int sh = sel.bottom - sel.top;
@@ -2874,7 +2782,6 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
                sel.top, SRCCOPY);
     }
 
-    // 4. Crisp vector UI overlays
     Gdiplus::Graphics g(st->backDc);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     g.SetTextRenderingHint(Gdiplus::TextRenderingHintClearTypeGridFit);
@@ -2883,7 +2790,6 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
     const BYTE ag = GetGValue(st->cfg.accentColor);
     const BYTE ab = GetBValue(st->cfg.accentColor);
 
-    // Optional screen crosshair
     if (st->cfg.showCrosshair) {
         Gdiplus::Pen chPen(Gdiplus::Color(110, ar, ag, ab), 1.0f);
         g.DrawLine(&chPen, 0, st->cursorPos.y, w, st->cursorPos.y);
@@ -2894,11 +2800,9 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
         int sw = sel.right - sel.left;
         int sh = sel.bottom - sel.top;
 
-        // Subtle dark outer halo for crisp contrast on bright backgrounds
         Gdiplus::Pen shadowPen(Gdiplus::Color(160, 0, 0, 0), 3.0f);
         g.DrawRectangle(&shadowPen, sel.left, sel.top, sw - 1, sh - 1);
 
-        // Main Blink border (red tint for GIF mode, white/accent for Screenshot)
         Gdiplus::Color borderCol =
             (st->purpose == OverlayPurpose::GifRegion)
                 ? Gdiplus::Color(255, 255, 78, 78)
@@ -2906,7 +2810,6 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
         Gdiplus::Pen mainPen(borderCol, isDragBox ? 2.0f : 1.75f);
         g.DrawRectangle(&mainPen, sel.left, sel.top, sw - 1, sh - 1);
 
-        // Size badge during drag or when ShowInfo is enabled
         if (isDragBox || st->cfg.showInfo) {
             wchar_t badge[96];
             if (st->purpose == OverlayPurpose::GifRegion) {
@@ -2915,50 +2818,53 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
                 swprintf_s(badge, L"%d \x00D7 %d", sw, sh);
             }
             Gdiplus::FontFamily ff(L"Segoe UI");
-            Gdiplus::Font font(&ff, 9.0f, Gdiplus::FontStyleBold,
-                               Gdiplus::UnitPoint);
+            Gdiplus::Font font(&ff, ScaleF(12.0f, dpi), Gdiplus::FontStyleBold,
+                               Gdiplus::UnitPixel);
             Gdiplus::RectF measure{};
             g.MeasureString(badge, -1, &font, Gdiplus::PointF(0, 0), &measure);
-            float bw = measure.Width + 14.0f;
-            float bh = measure.Height + 6.0f;
+            float bw = measure.Width + ScaleF(14, dpi);
+            float bh = measure.Height + ScaleF(6, dpi);
             float bx = static_cast<float>(sel.left);
-            float by = static_cast<float>(sel.top) - bh - 6.0f;
-            if (by < 6.0f) by = static_cast<float>(sel.top) + 6.0f;
-            if (bx + bw > w - 6.0f) bx = w - bw - 6.0f;
+            float by = static_cast<float>(sel.top) - bh - ScaleF(6, dpi);
+            if (by < ScaleF(6, dpi))
+                by = static_cast<float>(sel.top) + ScaleF(6, dpi);
+            if (bx + bw > w - ScaleF(6, dpi))
+                bx = w - bw - ScaleF(6, dpi);
 
             Gdiplus::GraphicsPath bp;
-            AddRoundedRectPath(bp, bx, by, bw, bh, 5.0f);
+            AddRoundedRectPath(bp, bx, by, bw, bh, ScaleF(5, dpi));
             Gdiplus::SolidBrush bbg(Gdiplus::Color(215, 20, 20, 22));
             g.FillPath(&bbg, &bp);
             Gdiplus::SolidBrush btxt(Gdiplus::Color(255, 248, 248, 248));
-            g.DrawString(badge, -1, &font,
-                         Gdiplus::PointF(bx + 7.0f, by + 3.0f), &btxt);
+            g.DrawString(
+                badge, -1, &font,
+                Gdiplus::PointF(bx + ScaleF(7, dpi), by + ScaleF(3, dpi)),
+                &btxt);
         }
     }
 
-    // Optional Pixel Magnifier & Color Info
-    if ((st->cfg.showMagnifier || st->cfg.showInfo) && st->frozenScreen &&
-        st->frozenScreen->Valid()) {
+    if ((st->cfg.showMagnifier || st->cfg.showInfo) && st->brightBits) {
         int px = std::clamp(static_cast<int>(st->cursorPos.x), 0, w - 1);
         int py = std::clamp(static_cast<int>(st->cursorPos.y), 0, h - 1);
         const uint8_t* p =
-            st->frozenScreen->pixels.data() +
+            st->brightBits +
             (static_cast<size_t>(py) * static_cast<size_t>(w) +
              static_cast<size_t>(px)) *
                 4;
         BYTE cb = p[0], cg = p[1], cr = p[2];
 
-        int boxW = st->cfg.showMagnifier ? 150 : 156;
-        int boxH = st->cfg.showMagnifier ? 178 : 54;
-        int ox = st->cursorPos.x + 22;
-        int oy = st->cursorPos.y + 22;
-        if (ox + boxW > w - 8) ox = st->cursorPos.x - boxW - 22;
-        if (oy + boxH > h - 8) oy = st->cursorPos.y - boxH - 22;
+        int boxW = ScalePx(st->cfg.showMagnifier ? 150 : 156, dpi);
+        int boxH = ScalePx(st->cfg.showMagnifier ? 178 : 54, dpi);
+        int gap = ScalePx(22, dpi);
+        int ox = st->cursorPos.x + gap;
+        int oy = st->cursorPos.y + gap;
+        if (ox + boxW > w - 8) ox = st->cursorPos.x - boxW - gap;
+        if (oy + boxH > h - 8) oy = st->cursorPos.y - boxH - gap;
 
         Gdiplus::GraphicsPath mp;
         AddRoundedRectPath(mp, static_cast<float>(ox), static_cast<float>(oy),
                            static_cast<float>(boxW), static_cast<float>(boxH),
-                           8.0f);
+                           ScaleF(8, dpi));
         Gdiplus::SolidBrush mbg(Gdiplus::Color(225, 22, 22, 24));
         Gdiplus::Pen mborder(Gdiplus::Color(90, 255, 255, 255), 1.0f);
         g.FillPath(&mbg, &mp);
@@ -2966,44 +2872,46 @@ void PaintOverlay(OverlayState* st, HDC hdc) {
 
         if (st->cfg.showMagnifier) {
             constexpr int kGrid = 15;
-            constexpr int kCell = 9;
-            int gx = ox + (boxW - kGrid * kCell) / 2;
-            int gy = oy + 8;
+            int cell = (std::max)(4, ScalePx(9, dpi));
+            int gx = ox + (boxW - kGrid * cell) / 2;
+            int gy = oy + ScalePx(8, dpi);
             int half = kGrid / 2;
             for (int dy = -half; dy <= half; ++dy) {
                 for (int dx = -half; dx <= half; ++dx) {
                     int sx = std::clamp(px + dx, 0, w - 1);
                     int sy = std::clamp(py + dy, 0, h - 1);
                     const uint8_t* sp =
-                        st->frozenScreen->pixels.data() +
+                        st->brightBits +
                         (static_cast<size_t>(sy) * static_cast<size_t>(w) +
                          static_cast<size_t>(sx)) *
                             4;
                     Gdiplus::SolidBrush cbBrush(
                         Gdiplus::Color(255, sp[2], sp[1], sp[0]));
-                    g.FillRectangle(&cbBrush, gx + (dx + half) * kCell,
-                                    gy + (dy + half) * kCell, kCell, kCell);
+                    g.FillRectangle(&cbBrush, gx + (dx + half) * cell,
+                                    gy + (dy + half) * cell, cell, cell);
                 }
             }
             Gdiplus::Pen centerPen(Gdiplus::Color(255, 255, 255, 255), 1.5f);
-            g.DrawRectangle(&centerPen, gx + half * kCell, gy + half * kCell,
-                            kCell, kCell);
+            g.DrawRectangle(&centerPen, gx + half * cell, gy + half * cell,
+                            cell, cell);
         }
 
         wchar_t info[96];
         swprintf_s(info, L"X:%d Y:%d\n#%02X%02X%02X", st->virtX + px,
                    st->virtY + py, cr, cg, cb);
         Gdiplus::FontFamily ff(L"Consolas");
-        Gdiplus::Font infFont(&ff, 8.5f, Gdiplus::FontStyleRegular,
-                              Gdiplus::UnitPoint);
+        Gdiplus::Font infFont(&ff, ScaleF(11.3f, dpi),
+                              Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
         Gdiplus::SolidBrush itxt(Gdiplus::Color(245, 235, 235, 240));
-        float ty = st->cfg.showMagnifier ? static_cast<float>(oy + 146)
-                                         : static_cast<float>(oy + 10);
-        g.DrawString(info, -1, &infFont,
-                     Gdiplus::PointF(static_cast<float>(ox + 10), ty), &itxt);
+        float ty = st->cfg.showMagnifier
+                       ? static_cast<float>(oy + ScalePx(146, dpi))
+                       : static_cast<float>(oy + ScalePx(10, dpi));
+        g.DrawString(
+            info, -1, &infFont,
+            Gdiplus::PointF(static_cast<float>(ox + ScalePx(10, dpi)), ty),
+            &itxt);
     }
 
-    // 5. Present single-blit backbuffer
     BitBlt(hdc, 0, 0, w, h, st->backDc, 0, 0, SRCCOPY);
 }
 
@@ -3022,9 +2930,9 @@ void CompleteOverlayWithClientRect(OverlayState* st, RECT clientRc) {
     RECT screenRect{st->virtX + clientRc.left, st->virtY + clientRc.top,
                     st->virtX + clientRc.right, st->virtY + clientRc.bottom};
 
-    if (purpose == OverlayPurpose::Screenshot && st->frozenScreen) {
-        cropped = CropBgraImage(*st->frozenScreen, clientRc.left, clientRc.top,
-                                rw, rh);
+    if (purpose == OverlayPurpose::Screenshot && st->brightBits) {
+        cropped = CropRawBgra(st->brightBits, st->virtW, st->virtH,
+                              clientRc.left, clientRc.top, rw, rh);
     }
 
     DestroyWindow(st->hwnd);
@@ -3096,7 +3004,6 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd,
             RECT target{};
             bool valid = false;
             if (dw <= 4 && dh <= 4) {
-                // Single click -> capture detected window under cursor
                 if (FindDetectedWindowRect(st, endPt, target)) {
                     valid = true;
                 }
@@ -3138,10 +3045,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd,
             if (!st) break;
             WORD btn = GET_XBUTTON_WPARAM(wParam);
             if (btn == XBUTTON1) {
-                // X1 = Capture Fullscreen (matching Blink RegionCaptureActionX1Click)
                 CompleteOverlayWithClientRect(st, {0, 0, st->virtW, st->virtH});
             } else if (btn == XBUTTON2) {
-                // X2 = Capture Active Monitor (matching Blink RegionCaptureActionX2Click)
                 POINT screenPt{st->virtX + st->cursorPos.x,
                                st->virtY + st->cursorPos.y};
                 HMONITOR mon =
@@ -3175,7 +3080,6 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd,
                 }
                 return 0;
             }
-            // Pixel nudging with arrow keys
             int step = (GetKeyState(VK_SHIFT) & 0x8000) ? 10 : 1;
             POINT p{};
             GetCursorPos(&p);
@@ -3204,9 +3108,10 @@ void LaunchRegionOverlay(OverlayPurpose purpose) {
         return;
     }
 
-    // Dismiss existing toast so it isn't captured in the screenshot
+    // Dismiss any visible toast and wait a DWM frame so it isn't captured
     if (g_activeToast && g_activeToast->hwnd && IsWindow(g_activeToast->hwnd)) {
         DestroyWindow(g_activeToast->hwnd);
+        DwmFlush();
     }
 
     ModSettings cfg = GetSettingsCopy();
@@ -3219,9 +3124,6 @@ void LaunchRegionOverlay(OverlayPurpose purpose) {
     int vh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     if (vw <= 0 || vh <= 0) return;
 
-    auto screen = CaptureScreenRect(vx, vy, vw, vh, cfg.showCursor);
-    if (!screen || !screen->Valid()) return;
-
     auto* st = new OverlayState();
     st->purpose = purpose;
     st->cfg = std::move(cfg);
@@ -3230,7 +3132,6 @@ void LaunchRegionOverlay(OverlayPurpose purpose) {
     st->virtY = vy;
     st->virtW = vw;
     st->virtH = vh;
-    st->frozenScreen = std::move(screen);
 
     for (auto rc : rawWindows) {
         RECT c{std::clamp(static_cast<int>(rc.left - vx), 0, vw),
@@ -3246,9 +3147,9 @@ void LaunchRegionOverlay(OverlayPurpose purpose) {
     GetCursorPos(&cur);
     st->cursorPos = {cur.x - vx, cur.y - vy};
 
-    HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kClassOverlay, L"Blink Region",
-        WS_POPUP, vx, vy, vw, vh, nullptr, nullptr, g_hInstance, st);
+    HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kClassOverlay,
+                                L"Blink Region", WS_POPUP, vx, vy, vw, vh,
+                                nullptr, nullptr, g_hInstance, st);
     if (!hwnd) {
         delete st;
         return;
@@ -3256,7 +3157,11 @@ void LaunchRegionOverlay(OverlayPurpose purpose) {
     st->hwnd = hwnd;
     g_activeOverlay = st;
 
-    PrepareOverlaySurfaces(st, hwnd);
+    if (!CaptureDesktopIntoOverlay(st, hwnd)) {
+        DestroyWindow(hwnd);
+        return;
+    }
+
     ShowWindow(hwnd, SW_SHOW);
     SetForegroundWindow(hwnd);
     SetFocus(hwnd);
@@ -3264,24 +3169,362 @@ void LaunchRegionOverlay(OverlayPurpose purpose) {
 }
 
 // ============================================================================
-// GIF Screen Recorder (Border + Floating Control Pill + Frame Capture)
+// Streaming GIF Screen Recorder (Bounded Memory Queue + FFmpeg / Native WIC)
 // ============================================================================
+
+struct GifQueuedFrame {
+    std::shared_ptr<BgraImage> image;
+    USHORT delayCs = 7;  // centiseconds
+};
+
+struct GifStreamSession {
+    std::mutex mutex;
+    std::condition_variable cv;
+    std::deque<GifQueuedFrame> queue;
+    bool finished = false;
+    bool aborted = false;
+
+    std::wstring outPath;
+    std::wstring ffmpegExe;
+    int width = 0;
+    int height = 0;
+    int targetFps = 15;
+    bool showToast = true;
+
+    std::shared_ptr<BgraImage> firstFrame;
+};
 
 struct GifRecorderState {
     HWND borderWnd = nullptr;
     HWND controlsWnd = nullptr;
+    UINT dpi = 96;
     RECT region{};
-    std::wstring processName;
     int fps = 15;
     int maxSeconds = 60;
+    bool showCursor = false;
     ULONGLONG startTick = 0;
-    std::vector<std::shared_ptr<BgraImage>> frames;
+    ULONGLONG lastFrameTick = 0;
+
+    std::shared_ptr<GifStreamSession> session;
 
     RECT stopBtnRect{};
     RECT abortBtnRect{};
-    int hoveredBtn = -1;  // 0=stop, 1=abort
+    int hoveredBtn = -1;
     bool finishing = false;
 };
+
+std::wstring ResolveFfmpegExecutable(const std::wstring& configured) {
+    if (!configured.empty()) {
+        if (GetFileAttributesW(configured.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            return configured;
+        }
+        return {};
+    }
+    wchar_t pathBuf[MAX_PATH * 2]{};
+    if (SearchPathW(nullptr, L"ffmpeg.exe", nullptr,
+                    static_cast<DWORD>(std::size(pathBuf)), pathBuf,
+                    nullptr) > 0) {
+        return pathBuf;
+    }
+    return {};
+}
+
+bool SpawnFfmpegWithSafePipe(const std::wstring& exe,
+                             int w,
+                             int h,
+                             int fps,
+                             const std::wstring& outPath,
+                             HANDLE& outWritePipe,
+                             HANDLE& outProcess) {
+    outWritePipe = nullptr;
+    outProcess = nullptr;
+
+    // Create pipe non-inheritable first, then expose ONLY the read end via
+    // PROC_THREAD_ATTRIBUTE_HANDLE_LIST so no other handle leaks to ffmpeg.
+    HANDLE readPipe = nullptr;
+    HANDLE writePipe = nullptr;
+    if (!CreatePipe(&readPipe, &writePipe, nullptr, 0)) return false;
+    if (!SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT,
+                              HANDLE_FLAG_INHERIT)) {
+        CloseHandle(readPipe);
+        CloseHandle(writePipe);
+        return false;
+    }
+
+    SIZE_T attrSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+    std::vector<uint8_t> attrBuf(attrSize);
+    auto* attrList =
+        reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
+    if (!InitializeProcThreadAttributeList(attrList, 1, 0, &attrSize)) {
+        CloseHandle(readPipe);
+        CloseHandle(writePipe);
+        return false;
+    }
+
+    HANDLE inheritHandles[1] = {readPipe};
+    if (!UpdateProcThreadAttribute(attrList, 0,
+                                   PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                   inheritHandles, sizeof(inheritHandles),
+                                   nullptr, nullptr)) {
+        DeleteProcThreadAttributeList(attrList);
+        CloseHandle(readPipe);
+        CloseHandle(writePipe);
+        return false;
+    }
+
+    wchar_t cmd[2048];
+    swprintf_s(
+        cmd,
+        L"\"%s\" -y -f rawvideo -pixel_format bgra -video_size %dx%d "
+        L"-framerate %d -i pipe:0 -vf "
+        L"\"split[s0][s1];[s0]palettegen=stats_mode=full[p];"
+        L"[s1][p]paletteuse=dither=sierra2_4a\" -loop 0 \"%s\"",
+        exe.c_str(), w, h, fps, outPath.c_str());
+
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.StartupInfo.wShowWindow = SW_HIDE;
+    si.StartupInfo.hStdInput = readPipe;
+    si.StartupInfo.hStdOutput = nullptr;
+    si.StartupInfo.hStdError = nullptr;
+    si.lpAttributeList = attrList;
+
+    PROCESS_INFORMATION pi{};
+    BOOL started = CreateProcessW(
+        nullptr, cmd, nullptr, nullptr, TRUE,
+        CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+        &si.StartupInfo, &pi);
+
+    DeleteProcThreadAttributeList(attrList);
+    CloseHandle(readPipe);
+
+    if (!started) {
+        CloseHandle(writePipe);
+        return false;
+    }
+
+    CloseHandle(pi.hThread);
+    outWritePipe = writePipe;
+    outProcess = pi.hProcess;
+    return true;
+}
+
+void RunStreamingGifEncoder(std::shared_ptr<GifStreamSession> session) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    struct CoGuard {
+        ~CoGuard() { CoUninitialize(); }
+    } guard;
+
+    bool encodedOk = false;
+    size_t writtenFrames = 0;
+
+    // Try streaming directly into ffmpeg stdin if available
+    HANDLE ffWritePipe = nullptr;
+    HANDLE ffProc = nullptr;
+    bool usingFfmpeg = false;
+    if (!session->ffmpegExe.empty()) {
+        usingFfmpeg = SpawnFfmpegWithSafePipe(
+            session->ffmpegExe, session->width, session->height,
+            session->targetFps, session->outPath, ffWritePipe, ffProc);
+        if (usingFfmpeg) {
+            std::lock_guard<std::mutex> lock(g_ffmpegMutex);
+            g_activeFfmpegProc = ffProc;
+        }
+    }
+
+    // Native WIC streaming encoder fallback (streams frames straight to disk)
+    ComPtr<IWICImagingFactory> wicFactory;
+    ComPtr<IWICStream> wicStream;
+    ComPtr<IWICBitmapEncoder> wicEncoder;
+    bool usingWic = false;
+
+    if (!usingFfmpeg) {
+        if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                                       CLSCTX_INPROC_SERVER,
+                                       IID_PPV_ARGS(&wicFactory))) &&
+            SUCCEEDED(wicFactory->CreateStream(&wicStream)) &&
+            SUCCEEDED(wicStream->InitializeFromFilename(
+                session->outPath.c_str(), GENERIC_WRITE)) &&
+            SUCCEEDED(wicFactory->CreateEncoder(GUID_ContainerFormatGif,
+                                                nullptr, &wicEncoder)) &&
+            SUCCEEDED(wicEncoder->Initialize(wicStream.Get(),
+                                             WICBitmapEncoderNoCache))) {
+            ComPtr<IWICMetadataQueryWriter> encMeta;
+            if (SUCCEEDED(wicEncoder->GetMetadataQueryWriter(&encMeta)) &&
+                encMeta) {
+                PROPVARIANT pvApp;
+                PropVariantInit(&pvApp);
+                pvApp.vt = VT_UI1 | VT_VECTOR;
+                static BYTE kAppId[11] = {'N', 'E', 'T', 'S', 'C', 'A',
+                                          'P', 'E', '2', '.', '0'};
+                pvApp.caub.cElems = sizeof(kAppId);
+                pvApp.caub.pElems = kAppId;
+                encMeta->SetMetadataByName(L"/appext/Application", &pvApp);
+
+                PROPVARIANT pvData;
+                PropVariantInit(&pvData);
+                pvData.vt = VT_UI1 | VT_VECTOR;
+                static BYTE kLoopData[4] = {3, 1, 0, 0};
+                pvData.caub.cElems = sizeof(kLoopData);
+                pvData.caub.pElems = kLoopData;
+                encMeta->SetMetadataByName(L"/appext/Data", &pvData);
+            }
+            usingWic = true;
+        }
+    }
+
+    // Drain bounded frame queue while recording
+    for (;;) {
+        GifQueuedFrame item;
+        {
+            std::unique_lock<std::mutex> lock(session->mutex);
+            session->cv.wait(lock, [&]() {
+                return !session->queue.empty() || session->finished ||
+                       session->aborted || g_stopping.load();
+            });
+            if (session->aborted || g_stopping.load()) break;
+            if (session->queue.empty()) {
+                if (session->finished) break;
+                continue;
+            }
+            item = std::move(session->queue.front());
+            session->queue.pop_front();
+        }
+
+        if (!item.image || !item.image->Valid()) continue;
+        if (item.image->width != session->width ||
+            item.image->height != session->height) {
+            continue;
+        }
+
+        if (usingFfmpeg) {
+            size_t offset = 0;
+            bool writeErr = false;
+            while (offset < item.image->pixels.size()) {
+                DWORD written = 0;
+                DWORD chunk = static_cast<DWORD>(
+                    (std::min)(static_cast<size_t>(1 << 20),
+                               item.image->pixels.size() - offset));
+                if (!WriteFile(ffWritePipe, item.image->pixels.data() + offset,
+                               chunk, &written, nullptr) ||
+                    written == 0) {
+                    writeErr = true;
+                    break;
+                }
+                offset += written;
+            }
+            if (!writeErr) ++writtenFrames;
+        } else if (usingWic) {
+            ComPtr<IWICBitmap> wicBmp;
+            if (FAILED(wicFactory->CreateBitmapFromMemory(
+                    static_cast<UINT>(item.image->width),
+                    static_cast<UINT>(item.image->height),
+                    GUID_WICPixelFormat32bppBGRA,
+                    static_cast<UINT>(item.image->width * 4),
+                    static_cast<UINT>(item.image->pixels.size()),
+                    const_cast<BYTE*>(item.image->pixels.data()), &wicBmp))) {
+                continue;
+            }
+            ComPtr<IWICFormatConverter> converter;
+            if (FAILED(wicFactory->CreateFormatConverter(&converter))) continue;
+            if (FAILED(converter->Initialize(
+                    wicBmp.Get(), GUID_WICPixelFormat8bppIndexed,
+                    WICBitmapDitherTypeErrorDiffusion, nullptr, 0.0,
+                    WICBitmapPaletteTypeMedianCut))) {
+                continue;
+            }
+            ComPtr<IWICBitmapFrameEncode> frame;
+            if (FAILED(wicEncoder->CreateNewFrame(&frame, nullptr))) continue;
+            if (FAILED(frame->Initialize(nullptr))) continue;
+            if (FAILED(frame->SetSize(static_cast<UINT>(item.image->width),
+                                      static_cast<UINT>(item.image->height)))) {
+                continue;
+            }
+            ComPtr<IWICMetadataQueryWriter> frameMeta;
+            if (SUCCEEDED(frame->GetMetadataQueryWriter(&frameMeta)) &&
+                frameMeta) {
+                PROPVARIANT pvDelay;
+                PropVariantInit(&pvDelay);
+                pvDelay.vt = VT_UI2;
+                pvDelay.uiVal = item.delayCs;
+                frameMeta->SetMetadataByName(L"/grctlext/Delay", &pvDelay);
+
+                PROPVARIANT pvDisp;
+                PropVariantInit(&pvDisp);
+                pvDisp.vt = VT_UI1;
+                pvDisp.bVal = 1;
+                frameMeta->SetMetadataByName(L"/grctlext/Disposal", &pvDisp);
+            }
+            WICPixelFormatGUID pf = GUID_WICPixelFormat8bppIndexed;
+            frame->SetPixelFormat(&pf);
+            if (SUCCEEDED(frame->WriteSource(converter.Get(), nullptr)) &&
+                SUCCEEDED(frame->Commit())) {
+                ++writtenFrames;
+            }
+        }
+    }
+
+    bool wasAborted = false;
+    {
+        std::lock_guard<std::mutex> lock(session->mutex);
+        wasAborted = session->aborted || g_stopping.load();
+    }
+
+    if (usingFfmpeg) {
+        if (ffWritePipe) CloseHandle(ffWritePipe);
+        if (wasAborted) {
+            TerminateProcess(ffProc, 1);
+            WaitForSingleObject(ffProc, 5000);
+        } else {
+            if (WaitForSingleObject(ffProc, 60000) == WAIT_TIMEOUT) {
+                TerminateProcess(ffProc, 1);
+                WaitForSingleObject(ffProc, 5000);
+            } else {
+                DWORD exitCode = 1;
+                GetExitCodeProcess(ffProc, &exitCode);
+                encodedOk = (exitCode == 0 && writtenFrames > 0 &&
+                             GetFileAttributesW(session->outPath.c_str()) !=
+                                 INVALID_FILE_ATTRIBUTES);
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(g_ffmpegMutex);
+            if (g_activeFfmpegProc == ffProc) g_activeFfmpegProc = nullptr;
+        }
+        CloseHandle(ffProc);
+    } else if (usingWic) {
+        if (!wasAborted && writtenFrames > 0) {
+            encodedOk = SUCCEEDED(wicEncoder->Commit());
+        }
+        wicEncoder.Reset();
+        wicStream.Reset();
+        wicFactory.Reset();
+    }
+
+    if (wasAborted || !encodedOk) {
+        DeleteFileW(session->outPath.c_str());
+        if (!wasAborted && !g_stopping.load()) {
+            PostStatusToast(L"GIF Failed", L"Could not encode GIF file.", L"",
+                            true);
+        }
+        return;
+    }
+
+    if (g_stopping.load()) return;
+
+    CopyFileToClipboard(session->outPath);
+
+    if (session->showToast && session->firstFrame && g_hostWnd &&
+        !g_stopping.load()) {
+        auto* art = new CaptureArtifact{session->firstFrame, session->outPath};
+        if (!PostMessageW(g_hostWnd, kMsgShowCaptureToast, 0,
+                          reinterpret_cast<LPARAM>(art))) {
+            delete art;
+        }
+    }
+}
 
 void StopGifRecording(bool save) {
     auto* rec = g_gifRecorder;
@@ -3297,54 +3540,25 @@ void StopGifRecording(bool save) {
         DestroyWindow(rec->borderWnd);
     }
 
-    if (!save || rec->frames.empty()) {
-        delete rec;
-        if (!save) PostStatusToast(L"GIF Recording Aborted", L"Recording discarded.");
-        return;
-    }
-
-    auto frames = std::move(rec->frames);
-    auto procName = std::move(rec->processName);
-    int fps = rec->fps;
-    delete rec;
-
-    PostStatusToast(L"Encoding GIF...", L"Building animated GIF...");
-
-    auto cfg = GetSettingsCopy();
-    g_bgTaskCount.fetch_add(1);
-    std::thread([frames = std::move(frames), procName = std::move(procName),
-                 fps, cfg = std::move(cfg)]() {
-        struct Guard {
-            ~Guard() { g_bgTaskCount.fetch_sub(1); }
-        } guard;
-
-        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-
-        std::wstring outPath = BuildOutputFilePath(cfg, procName, L"gif");
-        bool ok = EncodeGifViaFfmpeg(cfg.ffmpegPath, frames, fps, outPath);
-        if (!ok) {
-            ok = EncodeGifNativeWic(frames, fps, outPath);
-        }
-
-        CoUninitialize();
-
-        if (!ok) {
-            PostStatusToast(L"GIF Failed", L"Could not encode GIF file.", L"",
-                            true);
-            return;
-        }
-
-        CopyFileToClipboard(outPath);
-
-        if (cfg.showToast && g_hostWnd && !g_stopping.load()) {
-            auto* art = new CaptureArtifact{frames[0], outPath, L"", procName,
-                                            true};
-            if (!PostMessageW(g_hostWnd, kMsgShowCaptureToast, 0,
-                              reinterpret_cast<LPARAM>(art))) {
-                delete art;
+    if (rec->session) {
+        {
+            std::lock_guard<std::mutex> lock(rec->session->mutex);
+            if (save) {
+                rec->session->finished = true;
+            } else {
+                rec->session->aborted = true;
+                rec->session->queue.clear();
             }
         }
-    }).detach();
+        rec->session->cv.notify_all();
+    }
+
+    delete rec;
+    if (!save && !g_stopping.load()) {
+        PostStatusToast(L"GIF Recording Aborted", L"Recording discarded.");
+    } else if (save && !g_stopping.load()) {
+        PostStatusToast(L"Finalizing GIF...", L"Saving animated GIF...");
+    }
 }
 
 LRESULT CALLBACK RecBorderWndProc(HWND hwnd,
@@ -3356,7 +3570,6 @@ LRESULT CALLBACK RecBorderWndProc(HWND hwnd,
         HDC hdc = BeginPaint(hwnd, &ps);
         RECT rc{};
         GetClientRect(hwnd, &rc);
-        // Transparent interior key = RGB(255, 0, 255)
         HBRUSH keyBrush = CreateSolidBrush(RGB(255, 0, 255));
         FillRect(hdc, &rc, keyBrush);
         DeleteObject(keyBrush);
@@ -3391,6 +3604,7 @@ LRESULT CALLBACK RecControlsWndProc(HWND hwnd,
             GetClientRect(hwnd, &rc);
             int w = rc.right - rc.left;
             int h = rc.bottom - rc.top;
+            UINT dpi = rec ? rec->dpi : GetWindowDpiSafe(hwnd);
 
             HDC memDc = CreateCompatibleDC(hdc);
             HBITMAP memBmp = CreateCompatibleBitmap(hdc, w, h);
@@ -3405,24 +3619,29 @@ LRESULT CALLBACK RecControlsWndProc(HWND hwnd,
             Gdiplus::Pen border(Gdiplus::Color(60, 255, 255, 255), 1.0f);
             g.DrawRectangle(&border, 0, 0, w - 1, h - 1);
 
-            // Red pulsing REC dot
             ULONGLONG elapsed =
                 rec ? ((GetTickCount64() - rec->startTick) / 1000) : 0;
             bool pulse = ((GetTickCount64() / 450) % 2) == 0;
             Gdiplus::SolidBrush dotBrush(
                 pulse ? Gdiplus::Color(255, 255, 68, 68)
                       : Gdiplus::Color(160, 200, 50, 50));
-            g.FillEllipse(&dotBrush, 12.0f, (h - 10.0f) * 0.5f, 10.0f, 10.0f);
+            float dotSz = ScaleF(10, dpi);
+            g.FillEllipse(&dotBrush, ScaleF(12, dpi), (h - dotSz) * 0.5f, dotSz,
+                          dotSz);
 
             wchar_t timerTxt[32];
             swprintf_s(timerTxt, L"GIF %02llu:%02llu", elapsed / 60,
                        elapsed % 60);
             Gdiplus::FontFamily ff(L"Segoe UI");
-            Gdiplus::Font font(&ff, 9.2f, Gdiplus::FontStyleBold,
-                               Gdiplus::UnitPoint);
+            Gdiplus::Font font(&ff, ScaleF(12.2f, dpi), Gdiplus::FontStyleBold,
+                               Gdiplus::UnitPixel);
             Gdiplus::SolidBrush whiteBrush(Gdiplus::Color(255, 245, 245, 245));
-            g.DrawString(timerTxt, -1, &font, Gdiplus::PointF(28.0f, 9.0f),
-                         &whiteBrush);
+            Gdiplus::StringFormat lsf;
+            lsf.SetLineAlignment(Gdiplus::StringAlignmentCenter);
+            g.DrawString(timerTxt, -1, &font,
+                         Gdiplus::RectF(ScaleF(28, dpi), 0.0f, ScaleF(80, dpi),
+                                        static_cast<float>(h)),
+                         &lsf, &whiteBrush);
 
             if (rec) {
                 auto drawBtn = [&](const RECT& br, const wchar_t* label,
@@ -3432,7 +3651,7 @@ LRESULT CALLBACK RecControlsWndProc(HWND hwnd,
                         p, static_cast<float>(br.left),
                         static_cast<float>(br.top),
                         static_cast<float>(br.right - br.left),
-                        static_cast<float>(br.bottom - br.top), 6.0f);
+                        static_cast<float>(br.bottom - br.top), ScaleF(6, dpi));
                     Gdiplus::Color fill =
                         primary ? (hot ? Gdiplus::Color(255, 235, 65, 65)
                                        : Gdiplus::Color(255, 210, 50, 50))
@@ -3488,15 +3707,36 @@ LRESULT CALLBACK RecControlsWndProc(HWND hwnd,
         }
         case WM_TIMER: {
             if (wParam == kTimerGifFrame && rec && !rec->finishing) {
+                ULONGLONG now = GetTickCount64();
+                ULONGLONG dtMs =
+                    (rec->lastFrameTick > 0) ? (now - rec->lastFrameTick)
+                                             : static_cast<ULONGLONG>(1000 / rec->fps);
+                rec->lastFrameTick = now;
+
                 int w = rec->region.right - rec->region.left;
                 int h = rec->region.bottom - rec->region.top;
-                auto frame =
-                    CaptureScreenRect(rec->region.left, rec->region.top, w, h,
-                                      true);
-                if (frame) rec->frames.push_back(std::move(frame));
+                // Avoid CAPTUREBLT on every frame to prevent cursor flicker
+                auto frame = CaptureScreenRect(rec->region.left, rec->region.top,
+                                               w, h, rec->showCursor, false);
+                if (frame && rec->session) {
+                    USHORT delayCs = static_cast<USHORT>(
+                        std::clamp(static_cast<int>((dtMs + 5) / 10), 2, 100));
+                    {
+                        std::lock_guard<std::mutex> lock(rec->session->mutex);
+                        if (!rec->session->firstFrame) {
+                            rec->session->firstFrame = frame;
+                        }
+                        if (rec->session->queue.size() < kGifMaxQueuedFrames) {
+                            rec->session->queue.push_back(
+                                {std::move(frame), delayCs});
+                        }
+                    }
+                    rec->session->cv.notify_one();
+                }
+
                 InvalidateRect(hwnd, nullptr, FALSE);
 
-                ULONGLONG elapsedMs = GetTickCount64() - rec->startTick;
+                ULONGLONG elapsedMs = now - rec->startTick;
                 if (elapsedMs >=
                     static_cast<ULONGLONG>(rec->maxSeconds) * 1000ULL) {
                     StopGifRecording(true);
@@ -3516,7 +3756,6 @@ void StartGifRecordingForRect(RECT screenRect, std::wstring processName) {
 
     int w = screenRect.right - screenRect.left;
     int h = screenRect.bottom - screenRect.top;
-    // Align to even dimensions for ffmpeg compatibility
     if (w & 1) --w;
     if (h & 1) --h;
     if (w < 16 || h < 16) return;
@@ -3524,14 +3763,36 @@ void StartGifRecordingForRect(RECT screenRect, std::wstring processName) {
     screenRect.bottom = screenRect.top + h;
 
     ModSettings cfg = GetSettingsCopy();
+    HMONITOR mon =
+        MonitorFromPoint({screenRect.left, screenRect.top},
+                         MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(mon, &mi);
+    UINT dpi = GetMonitorDpi(mon);
+
+    auto session = std::make_shared<GifStreamSession>();
+    session->outPath = BuildOutputFilePath(cfg, processName, L"gif");
+    session->ffmpegExe = ResolveFfmpegExecutable(cfg.ffmpegPath);
+    session->width = w;
+    session->height = h;
+    session->targetFps = cfg.gifFps;
+    session->showToast = cfg.showToast;
+
+    if (!LaunchTrackedBgThread(
+            [session]() { RunStreamingGifEncoder(session); })) {
+        return;
+    }
+
     auto* rec = new GifRecorderState();
+    rec->dpi = dpi;
     rec->region = screenRect;
-    rec->processName = std::move(processName);
     rec->fps = cfg.gifFps;
     rec->maxSeconds = cfg.gifMaxSeconds;
+    rec->showCursor = cfg.showCursor;
     rec->startTick = GetTickCount64();
+    rec->session = std::move(session);
 
-    // 1. Click-through recording border outside the capture rect by 2px
     rec->borderWnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT |
             WS_EX_NOACTIVATE,
@@ -3544,31 +3805,25 @@ void StartGifRecordingForRect(RECT screenRect, std::wstring processName) {
         ShowWindow(rec->borderWnd, SW_SHOWNOACTIVATE);
     }
 
-    // 2. Floating control bar (below or above region)
-    constexpr int kBarW = 244;
-    constexpr int kBarH = 38;
-    int bx = screenRect.left + (w - kBarW) / 2;
-    int by = screenRect.bottom + 8;
+    int barW = ScalePx(244, dpi);
+    int barH = ScalePx(38, dpi);
+    int gap = ScalePx(8, dpi);
+    int bx = screenRect.left + (w - barW) / 2;
+    int by = screenRect.bottom + gap;
+    if (by + barH > mi.rcWork.bottom) by = screenRect.top - barH - gap;
+    if (by < mi.rcWork.top) by = mi.rcWork.top + gap;
+    bx = std::clamp(bx, static_cast<int>(mi.rcWork.left + gap),
+                    static_cast<int>(mi.rcWork.right - barW - gap));
 
-    HMONITOR mon =
-        MonitorFromPoint({screenRect.left, screenRect.top},
-                         MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    if (GetMonitorInfoW(mon, &mi)) {
-        if (by + kBarH > mi.rcWork.bottom) by = screenRect.top - kBarH - 8;
-        if (by < mi.rcWork.top) by = mi.rcWork.top + 8;
-        bx = std::clamp(bx, static_cast<int>(mi.rcWork.left + 8),
-                        static_cast<int>(mi.rcWork.right - kBarW - 8));
-    }
-
-    rec->stopBtnRect = {112, 6, 172, 32};
-    rec->abortBtnRect = {178, 6, 236, 32};
+    rec->stopBtnRect = {ScalePx(112, dpi), ScalePx(6, dpi), ScalePx(172, dpi),
+                        ScalePx(32, dpi)};
+    rec->abortBtnRect = {ScalePx(178, dpi), ScalePx(6, dpi), ScalePx(236, dpi),
+                         ScalePx(32, dpi)};
     g_gifRecorder = rec;
 
     rec->controlsWnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, kClassRecControls,
-        L"Blink GIF Controls", WS_POPUP, bx, by, kBarW, kBarH, nullptr, nullptr,
+        L"Blink GIF Controls", WS_POPUP, bx, by, barW, barH, nullptr, nullptr,
         g_hInstance, nullptr);
     if (!rec->controlsWnd) {
         StopGifRecording(false);
@@ -3586,6 +3841,10 @@ void StartGifRecordingForRect(RECT screenRect, std::wstring processName) {
 // ============================================================================
 
 void CaptureFullscreenNow() {
+    if (g_activeToast && g_activeToast->hwnd && IsWindow(g_activeToast->hwnd)) {
+        DestroyWindow(g_activeToast->hwnd);
+        DwmFlush();
+    }
     auto cfg = GetSettingsCopy();
     auto proc = GetForegroundProcessStem();
     int vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
@@ -3616,657 +3875,6 @@ void CaptureActiveWindowNow() {
 }
 
 // ============================================================================
-// Interactive Dark Blink Settings & Live Hotkey Recorder Window
-// ============================================================================
-
-struct SettingsWndState;
-SettingsWndState* g_settingsWnd = nullptr;
-HHOOK g_hotkeyRecordHook = nullptr;
-
-std::wstring VkAndModsToString(UINT vk,
-                               bool ctrl,
-                               bool alt,
-                               bool shift,
-                               bool win) {
-    // Ignore bare modifier presses
-    if (vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL ||
-        vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU || vk == VK_SHIFT ||
-        vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_LWIN || vk == VK_RWIN) {
-        return {};
-    }
-
-    std::wstring keyName;
-    if (vk >= VK_F1 && vk <= VK_F24) {
-        wchar_t buf[16];
-        swprintf_s(buf, L"F%u", vk - VK_F1 + 1);
-        keyName = buf;
-    } else if (vk == VK_SNAPSHOT) {
-        keyName = L"PrintScreen";
-    } else if (vk == VK_INSERT) {
-        keyName = L"Insert";
-    } else if (vk == VK_DELETE) {
-        keyName = L"Delete";
-    } else if (vk == VK_HOME) {
-        keyName = L"Home";
-    } else if (vk == VK_END) {
-        keyName = L"End";
-    } else if (vk == VK_PRIOR) {
-        keyName = L"PageUp";
-    } else if (vk == VK_NEXT) {
-        keyName = L"PageDown";
-    } else if (vk == VK_PAUSE) {
-        keyName = L"Pause";
-    } else if (vk == VK_SCROLL) {
-        keyName = L"ScrollLock";
-    } else if (vk == VK_SPACE) {
-        keyName = L"Space";
-    } else if (vk == VK_TAB) {
-        keyName = L"Tab";
-    } else if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) {
-        keyName.push_back(static_cast<wchar_t>(vk));
-    } else {
-        UINT ch = MapVirtualKeyW(vk, MAPVK_VK_TO_CHAR) & 0xFFFF;
-        if (ch >= 33 && ch <= 126) {
-            keyName.push_back(static_cast<wchar_t>(towupper(static_cast<wint_t>(ch))));
-        } else {
-            wchar_t buf[16];
-            swprintf_s(buf, L"0x%02X", vk);
-            keyName = buf;
-        }
-    }
-
-    std::wstring out;
-    if (ctrl) out += L"Ctrl+";
-    if (alt) out += L"Alt+";
-    if (shift) out += L"Shift+";
-    if (win) out += L"Win+";
-    out += keyName;
-    return out;
-}
-
-void UnregisterAllHotkeys(HWND hwnd);
-void RegisterAllHotkeys(HWND hwnd);
-
-enum SettingsCtrlId : int {
-    kIdHkRegion = 1001,
-    kIdHkGif = 1002,
-    kIdHkFull = 1003,
-    kIdHkWin = 1004,
-    kIdFolderEdit = 1010,
-    kIdFolderBrowse = 1011,
-    kIdChkClipboard = 1020,
-    kIdChkSave = 1021,
-    kIdChkQuick = 1022,
-    kIdChkDetect = 1023,
-    kIdChkToast = 1024,
-    kIdChkCursor = 1025,
-    kIdChkInfo = 1026,
-    kIdChkMagnifier = 1027,
-    kIdCmbToastPos = 1030,
-    kIdCmbPrefix = 1031,
-    kIdCmbUpload = 1032,
-    kIdEditDim = 1033,
-    kIdEditGifFps = 1034,
-    kIdEditOcrLang = 1035,
-    kIdBtnReset = 1040,
-    kIdBtnCancel = 1041,
-    kIdBtnSave = 1042,
-};
-
-struct SettingsWndState {
-    HWND hwnd = nullptr;
-    HFONT uiFont = nullptr;
-    HFONT boldFont = nullptr;
-    HBRUSH bgBrush = nullptr;
-    HBRUSH editBrush = nullptr;
-
-    std::wstring hkValues[4];  // Region, Gif, Fullscreen, ActiveWindow
-    int recordingIndex = -1;   // 0..3 when actively capturing key combo
-
-    HWND hkButtons[4]{};
-    HWND folderEdit = nullptr;
-    HWND chkClipboard = nullptr;
-    HWND chkSave = nullptr;
-    HWND chkQuick = nullptr;
-    HWND chkDetect = nullptr;
-    HWND chkToast = nullptr;
-    HWND chkCursor = nullptr;
-    HWND chkInfo = nullptr;
-    HWND chkMagnifier = nullptr;
-    HWND cmbToastPos = nullptr;
-    HWND cmbPrefix = nullptr;
-    HWND cmbUpload = nullptr;
-    HWND editDim = nullptr;
-    HWND editGifFps = nullptr;
-    HWND editOcrLang = nullptr;
-
-    ~SettingsWndState() {
-        if (uiFont) DeleteObject(uiFont);
-        if (boldFont) DeleteObject(boldFont);
-        if (bgBrush) DeleteObject(bgBrush);
-        if (editBrush) DeleteObject(editBrush);
-    }
-};
-
-void StopHotkeyRecording(SettingsWndState* st) {
-    if (g_hotkeyRecordHook) {
-        UnhookWindowsHookEx(g_hotkeyRecordHook);
-        g_hotkeyRecordHook = nullptr;
-    }
-    if (st && st->recordingIndex >= 0 && st->recordingIndex < 4) {
-        int idx = st->recordingIndex;
-        st->recordingIndex = -1;
-        std::wstring label =
-            st->hkValues[idx].empty() ? L"(Disabled)" : st->hkValues[idx];
-        if (st->hkButtons[idx]) {
-            SetWindowTextW(st->hkButtons[idx], label.c_str());
-        }
-    }
-    if (g_hostWnd && !g_stopping.load()) {
-        RegisterAllHotkeys(g_hostWnd);
-    }
-}
-
-LRESULT CALLBACK HotkeyRecordLLProc(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HC_ACTION && g_settingsWnd &&
-        g_settingsWnd->recordingIndex >= 0 &&
-        (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)) {
-        auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
-        UINT vk = kb->vkCode;
-
-        if (vk == VK_ESCAPE) {
-            PostMessageW(g_settingsWnd->hwnd, kMsgHotkeyRecorded, 0, 0);
-            return 1;
-        }
-        if (vk == VK_BACK || vk == VK_DELETE) {
-            PostMessageW(g_settingsWnd->hwnd, kMsgHotkeyRecorded, 1, 0);
-            return 1;
-        }
-
-        bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-        bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
-        bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-        bool win = ((GetAsyncKeyState(VK_LWIN) & 0x8000) != 0) ||
-                   ((GetAsyncKeyState(VK_RWIN) & 0x8000) != 0);
-
-        std::wstring recorded = VkAndModsToString(vk, ctrl, alt, shift, win);
-        if (!recorded.empty()) {
-            auto* str = new std::wstring(std::move(recorded));
-            if (!PostMessageW(g_settingsWnd->hwnd, kMsgHotkeyRecorded, 2,
-                              reinterpret_cast<LPARAM>(str))) {
-                delete str;
-            }
-            return 1;
-        }
-    }
-    return CallNextHookEx(g_hotkeyRecordHook, code, wParam, lParam);
-}
-
-void StartHotkeyRecording(SettingsWndState* st, int idx) {
-    if (!st || idx < 0 || idx >= 4) return;
-    if (st->recordingIndex == idx) {
-        StopHotkeyRecording(st);
-        return;
-    }
-    StopHotkeyRecording(st);
-    if (g_hostWnd) UnregisterAllHotkeys(g_hostWnd);
-
-    st->recordingIndex = idx;
-    SetWindowTextW(st->hkButtons[idx], L"Press key... (Esc cancel / Bksp clear)");
-    g_hotkeyRecordHook = SetWindowsHookExW(WH_KEYBOARD_LL, HotkeyRecordLLProc,
-                                           g_hInstance, 0);
-}
-
-std::wstring BrowseForFolderNative(HWND owner, const std::wstring& initial) {
-    std::wstring result;
-    ComPtr<IFileOpenDialog> dlg;
-    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr,
-                                   CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) {
-        DWORD opts = 0;
-        dlg->GetOptions(&opts);
-        dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-        dlg->SetTitle(L"Select Blink Screenshots Folder");
-
-        std::wstring expanded = ExpandEnvPath(initial);
-        if (!expanded.empty()) {
-            ComPtr<IShellItem> folderItem;
-            if (SUCCEEDED(SHCreateItemFromParsingName(
-                    expanded.c_str(), nullptr, IID_PPV_ARGS(&folderItem)))) {
-                dlg->SetFolder(folderItem.Get());
-            }
-        }
-
-        if (SUCCEEDED(dlg->Show(owner))) {
-            ComPtr<IShellItem> item;
-            if (SUCCEEDED(dlg->GetResult(&item)) && item) {
-                PWSTR path = nullptr;
-                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) &&
-                    path) {
-                    result = path;
-                    CoTaskMemFree(path);
-                }
-            }
-        }
-    }
-    return result;
-}
-
-void PopulateSettingsControls(SettingsWndState* st, const ModSettings& cfg) {
-    st->hkValues[0] = cfg.regionHotkey;
-    st->hkValues[1] = cfg.gifHotkey;
-    st->hkValues[2] = cfg.fullscreenHotkey;
-    st->hkValues[3] = cfg.activeWindowHotkey;
-    for (int i = 0; i < 4; ++i) {
-        std::wstring label =
-            st->hkValues[i].empty() ? L"(Disabled)" : st->hkValues[i];
-        SetWindowTextW(st->hkButtons[i], label.c_str());
-    }
-
-    SetWindowTextW(st->folderEdit, cfg.saveDirectory.c_str());
-    SendMessageW(st->chkClipboard, BM_SETCHECK,
-                 cfg.copyToClipboard ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkSave, BM_SETCHECK,
-                 cfg.saveToFile ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkQuick, BM_SETCHECK,
-                 cfg.quickCapture ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkDetect, BM_SETCHECK,
-                 cfg.detectWindows ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkToast, BM_SETCHECK,
-                 cfg.showToast ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkCursor, BM_SETCHECK,
-                 cfg.showCursor ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkInfo, BM_SETCHECK,
-                 cfg.showInfo ? BST_CHECKED : BST_UNCHECKED, 0);
-    SendMessageW(st->chkMagnifier, BM_SETCHECK,
-                 cfg.showMagnifier ? BST_CHECKED : BST_UNCHECKED, 0);
-
-    int posIdx = 0;
-    if (cfg.toastPlacement == L"BottomRight") posIdx = 1;
-    else if (cfg.toastPlacement == L"TopLeft") posIdx = 2;
-    else if (cfg.toastPlacement == L"BottomLeft") posIdx = 3;
-    SendMessageW(st->cmbToastPos, CB_SETCURSEL, posIdx, 0);
-
-    int pfxIdx = 0;
-    if (cfg.filenamePrefix == L"blink") pfxIdx = 1;
-    else if (cfg.filenamePrefix == L"timestamp") pfxIdx = 2;
-    SendMessageW(st->cmbPrefix, CB_SETCURSEL, pfxIdx, 0);
-
-    int upIdx = 0;
-    if (cfg.uploadProvider == L"catbox") upIdx = 1;
-    else if (cfg.uploadProvider == L"litterbox") upIdx = 2;
-    else if (cfg.uploadProvider == L"custom") upIdx = 3;
-    SendMessageW(st->cmbUpload, CB_SETCURSEL, upIdx, 0);
-
-    wchar_t numBuf[32];
-    swprintf_s(numBuf, L"%d", cfg.backgroundDimStrength);
-    SetWindowTextW(st->editDim, numBuf);
-    swprintf_s(numBuf, L"%d", cfg.gifFps);
-    SetWindowTextW(st->editGifFps, numBuf);
-    SetWindowTextW(st->editOcrLang, cfg.ocrLanguage.c_str());
-}
-
-LRESULT CALLBACK SettingsWndProc(HWND hwnd,
-                                 UINT msg,
-                                 WPARAM wParam,
-                                 LPARAM lParam) {
-    auto* st = reinterpret_cast<SettingsWndState*>(
-        GetWindowLongPtrW(hwnd, GWLP_USERDATA));
-
-    switch (msg) {
-        case WM_NCCREATE: {
-            auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA,
-                              reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
-            return TRUE;
-        }
-        case WM_CTLCOLORSTATIC:
-        case WM_CTLCOLORBTN: {
-            if (!st) break;
-            HDC hdc = reinterpret_cast<HDC>(wParam);
-            SetTextColor(hdc, RGB(240, 240, 244));
-            SetBkColor(hdc, RGB(28, 28, 32));
-            return reinterpret_cast<LRESULT>(st->bgBrush);
-        }
-        case WM_CTLCOLOREDIT:
-        case WM_CTLCOLORLISTBOX: {
-            if (!st) break;
-            HDC hdc = reinterpret_cast<HDC>(wParam);
-            SetTextColor(hdc, RGB(245, 245, 248));
-            SetBkColor(hdc, RGB(44, 44, 50));
-            return reinterpret_cast<LRESULT>(st->editBrush);
-        }
-        case WM_ERASEBKGND: {
-            if (!st) break;
-            HDC hdc = reinterpret_cast<HDC>(wParam);
-            RECT rc{};
-            GetClientRect(hwnd, &rc);
-            FillRect(hdc, &rc, st->bgBrush);
-            return 1;
-        }
-        case kMsgHotkeyRecorded: {
-            if (!st) return 0;
-            int idx = st->recordingIndex;
-            if (wParam == 1 && idx >= 0 && idx < 4) {
-                st->hkValues[idx].clear();
-            } else if (wParam == 2) {
-                std::unique_ptr<std::wstring> str(
-                    reinterpret_cast<std::wstring*>(lParam));
-                if (str && idx >= 0 && idx < 4) {
-                    st->hkValues[idx] = *str;
-                }
-            }
-            StopHotkeyRecording(st);
-            return 0;
-        }
-        case WM_COMMAND: {
-            if (!st) break;
-            int id = LOWORD(wParam);
-            int notif = HIWORD(wParam);
-            if (notif != BN_CLICKED) break;
-
-            if (id >= kIdHkRegion && id <= kIdHkWin) {
-                StartHotkeyRecording(st, id - kIdHkRegion);
-                return 0;
-            }
-            if (id == kIdFolderBrowse) {
-                StopHotkeyRecording(st);
-                wchar_t cur[MAX_PATH * 2]{};
-                GetWindowTextW(st->folderEdit, cur,
-                               static_cast<int>(std::size(cur)));
-                std::wstring picked = BrowseForFolderNative(hwnd, cur);
-                if (!picked.empty()) {
-                    SetWindowTextW(st->folderEdit, picked.c_str());
-                }
-                return 0;
-            }
-            if (id == kIdBtnReset) {
-                StopHotkeyRecording(st);
-                LoadModSettings(true);
-                auto cfg = GetSettingsCopy();
-                PopulateSettingsControls(st, cfg);
-                if (g_hostWnd) RegisterAllHotkeys(g_hostWnd);
-                PostStatusToast(L"Settings Reset",
-                                L"Restored Windhawk Settings tab values.");
-                return 0;
-            }
-            if (id == kIdBtnCancel) {
-                StopHotkeyRecording(st);
-                DestroyWindow(hwnd);
-                return 0;
-            }
-            if (id == kIdBtnSave) {
-                StopHotkeyRecording(st);
-                ModSettings cfg = GetSettingsCopy();
-                cfg.regionHotkey = Trim(st->hkValues[0]);
-                cfg.gifHotkey = Trim(st->hkValues[1]);
-                cfg.fullscreenHotkey = Trim(st->hkValues[2]);
-                cfg.activeWindowHotkey = Trim(st->hkValues[3]);
-
-                wchar_t buf[MAX_PATH * 2]{};
-                GetWindowTextW(st->folderEdit, buf,
-                               static_cast<int>(std::size(buf)));
-                std::wstring folder = Trim(buf);
-                if (!folder.empty()) cfg.saveDirectory = folder;
-
-                cfg.copyToClipboard =
-                    SendMessageW(st->chkClipboard, BM_GETCHECK, 0, 0) ==
-                    BST_CHECKED;
-                cfg.saveToFile =
-                    SendMessageW(st->chkSave, BM_GETCHECK, 0, 0) == BST_CHECKED;
-                cfg.quickCapture =
-                    SendMessageW(st->chkQuick, BM_GETCHECK, 0, 0) ==
-                    BST_CHECKED;
-                cfg.detectWindows =
-                    SendMessageW(st->chkDetect, BM_GETCHECK, 0, 0) ==
-                    BST_CHECKED;
-                cfg.showToast =
-                    SendMessageW(st->chkToast, BM_GETCHECK, 0, 0) ==
-                    BST_CHECKED;
-                cfg.showCursor =
-                    SendMessageW(st->chkCursor, BM_GETCHECK, 0, 0) ==
-                    BST_CHECKED;
-                cfg.showInfo =
-                    SendMessageW(st->chkInfo, BM_GETCHECK, 0, 0) == BST_CHECKED;
-                cfg.showMagnifier =
-                    SendMessageW(st->chkMagnifier, BM_GETCHECK, 0, 0) ==
-                    BST_CHECKED;
-
-                static constexpr const wchar_t* kPositions[4] = {
-                    L"TopRight", L"BottomRight", L"TopLeft", L"BottomLeft"};
-                int pIdx = static_cast<int>(
-                    SendMessageW(st->cmbToastPos, CB_GETCURSEL, 0, 0));
-                if (pIdx >= 0 && pIdx < 4) cfg.toastPlacement = kPositions[pIdx];
-
-                static constexpr const wchar_t* kPrefixes[3] = {
-                    L"activeApp", L"blink", L"timestamp"};
-                int fxIdx = static_cast<int>(
-                    SendMessageW(st->cmbPrefix, CB_GETCURSEL, 0, 0));
-                if (fxIdx >= 0 && fxIdx < 3)
-                    cfg.filenamePrefix = kPrefixes[fxIdx];
-
-                static constexpr const wchar_t* kProviders[4] = {
-                    L"imgur", L"catbox", L"litterbox", L"custom"};
-                int upIdx = static_cast<int>(
-                    SendMessageW(st->cmbUpload, CB_GETCURSEL, 0, 0));
-                if (upIdx >= 0 && upIdx < 4)
-                    cfg.uploadProvider = kProviders[upIdx];
-
-                GetWindowTextW(st->editDim, buf, 32);
-                cfg.backgroundDimStrength = std::clamp(_wtoi(buf), 0, 90);
-                GetWindowTextW(st->editGifFps, buf, 32);
-                cfg.gifFps = std::clamp(_wtoi(buf), 5, 30);
-                GetWindowTextW(st->editOcrLang, buf, 64);
-                std::wstring ocr = Trim(buf);
-                cfg.ocrLanguage = ocr.empty() ? L"auto" : ocr;
-
-                SaveGuiOverrides(cfg);
-                {
-                    std::lock_guard<std::mutex> lock(g_settingsMutex);
-                    g_settings = cfg;
-                }
-                if (g_hostWnd) RegisterAllHotkeys(g_hostWnd);
-
-                DestroyWindow(hwnd);
-                PostStatusToast(
-                    L"Blink Settings Saved",
-                    L"Region: " +
-                        (cfg.regionHotkey.empty() ? L"(Off)"
-                                                  : cfg.regionHotkey) +
-                        L"  |  GIF: " +
-                        (cfg.gifHotkey.empty() ? L"(Off)" : cfg.gifHotkey));
-                return 0;
-            }
-            break;
-        }
-        case WM_CLOSE: {
-            StopHotkeyRecording(st);
-            DestroyWindow(hwnd);
-            return 0;
-        }
-        case WM_NCDESTROY: {
-            StopHotkeyRecording(st);
-            if (st) {
-                if (g_settingsWnd == st) g_settingsWnd = nullptr;
-                delete st;
-                SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-            }
-            return 0;
-        }
-    }
-    return DefWindowProcW(hwnd, msg, wParam, lParam);
-}
-
-void ShowSettingsWindow() {
-    if (g_settingsWnd && g_settingsWnd->hwnd && IsWindow(g_settingsWnd->hwnd)) {
-        ShowWindow(g_settingsWnd->hwnd, SW_RESTORE);
-        SetForegroundWindow(g_settingsWnd->hwnd);
-        return;
-    }
-
-    auto* st = new SettingsWndState();
-    st->uiFont = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                             DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-    st->boldFont = CreateFontW(-15, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE,
-                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                               DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-    st->bgBrush = CreateSolidBrush(RGB(28, 28, 32));
-    st->editBrush = CreateSolidBrush(RGB(44, 44, 50));
-
-    constexpr int kW = 510;
-    constexpr int kH = 560;
-    HMONITOR mon =
-        MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    GetMonitorInfoW(mon, &mi);
-    int x = (mi.rcWork.left + mi.rcWork.right - kW) / 2;
-    int y = (mi.rcWork.top + mi.rcWork.bottom - kH) / 2;
-
-    HWND hwnd = CreateWindowExW(
-        WS_EX_APPWINDOW, kClassSettings, L"Blink Screenshot - Settings",
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, x, y, kW, kH, nullptr, nullptr,
-        g_hInstance, st);
-    if (!hwnd) {
-        delete st;
-        return;
-    }
-    st->hwnd = hwnd;
-    g_settingsWnd = st;
-    ApplyRoundedWindowCorners(hwnd);
-
-    auto addCtrl = [&](const wchar_t* cls, const wchar_t* text, DWORD style,
-                       DWORD exStyle, int cx, int cy, int cw, int ch, int id,
-                       bool bold = false) -> HWND {
-        HWND c = CreateWindowExW(
-            exStyle, cls, text, WS_CHILD | WS_VISIBLE | style, cx, cy, cw, ch,
-            hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-            g_hInstance, nullptr);
-        SendMessageW(c, WM_SETFONT,
-                     reinterpret_cast<WPARAM>(bold ? st->boldFont : st->uiFont),
-                     TRUE);
-        return c;
-    };
-
-    int curY = 14;
-    addCtrl(L"STATIC", L"Hotkeys (click a box, then press any key combo)", 0, 0,
-            18, curY, 460, 20, 0, true);
-    curY += 26;
-
-    static constexpr const wchar_t* kHkLabels[4] = {
-        L"Region Capture:", L"GIF Recording:", L"Fullscreen Capture:",
-        L"Active Window:"};
-    for (int i = 0; i < 4; ++i) {
-        addCtrl(L"STATIC", kHkLabels[i], 0, 0, 20, curY + 4, 145, 22, 0);
-        st->hkButtons[i] =
-            addCtrl(L"BUTTON", L"", BS_PUSHBUTTON, 0, 170, curY, 305, 28,
-                    kIdHkRegion + i);
-        curY += 34;
-    }
-
-    curY += 8;
-    addCtrl(L"STATIC", L"Screenshots Folder", 0, 0, 18, curY, 200, 20, 0, true);
-    curY += 24;
-    st->folderEdit = addCtrl(L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER, 0, 20,
-                             curY, 365, 26, kIdFolderEdit);
-    addCtrl(L"BUTTON", L"Browse...", BS_PUSHBUTTON, 0, 393, curY, 82, 26,
-            kIdFolderBrowse);
-    curY += 38;
-
-    addCtrl(L"STATIC", L"Main Options", 0, 0, 18, curY, 200, 20, 0, true);
-    curY += 24;
-    st->chkClipboard = addCtrl(L"BUTTON", L"Copy Image to Clipboard",
-                               BS_AUTOCHECKBOX, 0, 20, curY, 220, 22,
-                               kIdChkClipboard);
-    st->chkSave = addCtrl(L"BUTTON", L"Save Image to File", BS_AUTOCHECKBOX, 0,
-                          255, curY, 220, 22, kIdChkSave);
-    curY += 26;
-    st->chkQuick = addCtrl(L"BUTTON", L"Quick Capture (instant)",
-                           BS_AUTOCHECKBOX, 0, 20, curY, 220, 22, kIdChkQuick);
-    st->chkDetect = addCtrl(L"BUTTON", L"Detect Windows on Hover",
-                            BS_AUTOCHECKBOX, 0, 255, curY, 220, 22,
-                            kIdChkDetect);
-    curY += 26;
-    st->chkToast = addCtrl(L"BUTTON", L"Show Toast Preview", BS_AUTOCHECKBOX, 0,
-                           20, curY, 220, 22, kIdChkToast);
-    st->chkCursor = addCtrl(L"BUTTON", L"Capture Mouse Cursor", BS_AUTOCHECKBOX,
-                            0, 255, curY, 220, 22, kIdChkCursor);
-    curY += 26;
-    st->chkInfo = addCtrl(L"BUTTON", L"Show Size & Color Info", BS_AUTOCHECKBOX,
-                          0, 20, curY, 220, 22, kIdChkInfo);
-    st->chkMagnifier = addCtrl(L"BUTTON", L"Show Pixel Magnifier",
-                               BS_AUTOCHECKBOX, 0, 255, curY, 220, 22,
-                               kIdChkMagnifier);
-    curY += 34;
-
-    // Row 1 of dropdowns
-    addCtrl(L"STATIC", L"Toast Corner:", 0, 0, 20, curY + 4, 95, 20, 0);
-    st->cmbToastPos = addCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL,
-                              0, 120, curY, 125, 140, kIdCmbToastPos);
-    SendMessageW(st->cmbToastPos, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Top Right"));
-    SendMessageW(st->cmbToastPos, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Bottom Right"));
-    SendMessageW(st->cmbToastPos, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Top Left"));
-    SendMessageW(st->cmbToastPos, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Bottom Left"));
-
-    addCtrl(L"STATIC", L"Upload:", 0, 0, 265, curY + 4, 65, 20, 0);
-    st->cmbUpload = addCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL, 0,
-                            335, curY, 140, 140, kIdCmbUpload);
-    SendMessageW(st->cmbUpload, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Imgur"));
-    SendMessageW(st->cmbUpload, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Catbox.moe"));
-    SendMessageW(st->cmbUpload, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Litterbox 24h"));
-    SendMessageW(st->cmbUpload, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Custom URL"));
-    curY += 34;
-
-    // Row 2: Prefix + Dim + GIF FPS + OCR Lang
-    addCtrl(L"STATIC", L"Name Prefix:", 0, 0, 20, curY + 4, 95, 20, 0);
-    st->cmbPrefix = addCtrl(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL, 0,
-                            120, curY, 125, 120, kIdCmbPrefix);
-    SendMessageW(st->cmbPrefix, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Active App"));
-    SendMessageW(st->cmbPrefix, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Blink"));
-    SendMessageW(st->cmbPrefix, CB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(L"Timestamp"));
-
-    addCtrl(L"STATIC", L"OCR Lang:", 0, 0, 265, curY + 4, 65, 20, 0);
-    st->editOcrLang = addCtrl(L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER, 0, 335,
-                              curY, 140, 24, kIdEditOcrLang);
-    curY += 34;
-
-    addCtrl(L"STATIC", L"Overlay Dim %:", 0, 0, 20, curY + 4, 95, 20, 0);
-    st->editDim = addCtrl(L"EDIT", L"", ES_NUMBER | WS_BORDER, 0, 120, curY, 60,
-                          24, kIdEditDim);
-
-    addCtrl(L"STATIC", L"GIF FPS:", 0, 0, 265, curY + 4, 65, 20, 0);
-    st->editGifFps = addCtrl(L"EDIT", L"", ES_NUMBER | WS_BORDER, 0, 335, curY,
-                             60, 24, kIdEditGifFps);
-    curY += 44;
-
-    addCtrl(L"BUTTON", L"Reset Defaults", BS_PUSHBUTTON, 0, 20, curY, 120, 32,
-            kIdBtnReset);
-    addCtrl(L"BUTTON", L"Cancel", BS_PUSHBUTTON, 0, 275, curY, 90, 32,
-            kIdBtnCancel);
-    addCtrl(L"BUTTON", L"Save & Apply", BS_DEFPUSHBUTTON, 0, 375, curY, 100, 32,
-            kIdBtnSave, true);
-
-    auto cfg = GetSettingsCopy();
-    PopulateSettingsControls(st, cfg);
-
-    ShowWindow(hwnd, SW_SHOW);
-    SetForegroundWindow(hwnd);
-}
-
-// ============================================================================
 // Host Message-Only Window & Hotkey Registration
 // ============================================================================
 
@@ -4275,7 +3883,6 @@ void UnregisterAllHotkeys(HWND hwnd) {
     UnregisterHotKey(hwnd, kHotkeyGif);
     UnregisterHotKey(hwnd, kHotkeyFullscreen);
     UnregisterHotKey(hwnd, kHotkeyActiveWindow);
-    UnregisterHotKey(hwnd, kHotkeySettings);
 }
 
 void RegisterAllHotkeys(HWND hwnd) {
@@ -4293,8 +3900,8 @@ void RegisterAllHotkeys(HWND hwnd) {
             Wh_Log(L"Registered hotkey %s -> %s", name, spec.c_str());
         } else {
             DWORD err = GetLastError();
-            Wh_Log(L"Failed to register hotkey %s (%s), err=%lu",
-                   name, spec.c_str(), static_cast<unsigned long>(err));
+            Wh_Log(L"Failed to register hotkey %s (%s), err=%lu", name,
+                   spec.c_str(), static_cast<unsigned long>(err));
         }
     };
 
@@ -4302,7 +3909,6 @@ void RegisterAllHotkeys(HWND hwnd) {
     reg(kHotkeyGif, cfg.gifHotkey, L"GifRecorder");
     reg(kHotkeyFullscreen, cfg.fullscreenHotkey, L"Fullscreen");
     reg(kHotkeyActiveWindow, cfg.activeWindowHotkey, L"ActiveWindow");
-    reg(kHotkeySettings, cfg.settingsHotkey, L"SettingsWindow");
 }
 
 LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -4325,17 +3931,11 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                 CaptureFullscreenNow();
             } else if (id == kHotkeyActiveWindow) {
                 CaptureActiveWindowNow();
-            } else if (id == kHotkeySettings) {
-                ShowSettingsWindow();
             }
             return 0;
         }
         case kMsgReloadHotkeys: {
             RegisterAllHotkeys(hwnd);
-            return 0;
-        }
-        case kMsgOpenSettings: {
-            ShowSettingsWindow();
             return 0;
         }
         case kMsgShowCaptureToast: {
@@ -4350,21 +3950,8 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             ShowStatusToast(std::move(p));
             return 0;
         }
-        case kMsgToastUploadDone: {
-            std::unique_ptr<UploadResultPayload> ur(
-                reinterpret_cast<UploadResultPayload*>(lParam));
-            if (ur && ur->success && g_activeToast &&
-                g_activeToast->hwnd == ur->targetToast) {
-                g_activeToast->artifact.uploadedUrl = ur->urlOrError;
-            }
-            return 0;
-        }
         case kMsgShutdown: {
             UnregisterAllHotkeys(hwnd);
-            if (g_settingsWnd && g_settingsWnd->hwnd &&
-                IsWindow(g_settingsWnd->hwnd)) {
-                DestroyWindow(g_settingsWnd->hwnd);
-            }
             if (g_activeOverlay && g_activeOverlay->hwnd &&
                 IsWindow(g_activeOverlay->hwnd)) {
                 DestroyWindow(g_activeOverlay->hwnd);
@@ -4407,7 +3994,6 @@ void RegisterWindowClasses() {
     regClass(kClassPin, PinWndProc, CS_DBLCLKS | CS_DROPSHADOW);
     regClass(kClassRecBorder, RecBorderWndProc, 0);
     regClass(kClassRecControls, RecControlsWndProc, CS_DROPSHADOW);
-    regClass(kClassSettings, SettingsWndProc, 0);
 }
 
 void UnregisterWindowClasses() {
@@ -4417,7 +4003,6 @@ void UnregisterWindowClasses() {
     UnregisterClassW(kClassPin, g_hInstance);
     UnregisterClassW(kClassRecBorder, g_hInstance);
     UnregisterClassW(kClassRecControls, g_hInstance);
-    UnregisterClassW(kClassSettings, g_hInstance);
 }
 
 DWORD WINAPI WorkerThreadProc(LPVOID) {
@@ -4434,7 +4019,11 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     if (g_hostWnd) {
         RegisterAllHotkeys(g_hostWnd);
         Wh_Log(L"Blink Screenshot worker initialized");
+    }
 
+    if (g_readyEvent) SetEvent(g_readyEvent);
+
+    if (g_hostWnd) {
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             TranslateMessage(&msg);
@@ -4442,6 +4031,11 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
         }
         g_hostWnd = nullptr;
     }
+
+    // Ensure all background threads (OCR / Upload / GIF) finish BEFORE
+    // GdiplusShutdown so no thread can touch GDI+ after teardown.
+    AbortActiveNetworkAndSubprocesses();
+    JoinAllBgThreads();
 
     UnregisterWindowClasses();
 
@@ -4453,73 +4047,58 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
     return 0;
 }
 
-bool IsPrimaryShellExplorer() {
-    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (!tray) return true;  // explorer just starting up
-    DWORD trayPid = 0;
-    GetWindowThreadProcessId(tray, &trayPid);
-    return trayPid == GetCurrentProcessId();
-}
-
 }  // namespace BlinkMod
 
 // ============================================================================
-// Windhawk Mod Lifecycle Callbacks
+// Windhawk Tool Mod Callbacks
 // ============================================================================
 
-BOOL Wh_ModInit() {
-    Wh_Log(L"Blink Screenshot initializing");
+BOOL WhTool_ModInit() {
+    Wh_Log(L"Blink Screenshot tool mod initializing");
 
-    if (!BlinkMod::IsPrimaryShellExplorer()) {
-        Wh_Log(L"Skipping secondary explorer.exe instance");
-        return FALSE;
-    }
-
-    BlinkMod::g_singletonMutex =
-        CreateMutexW(nullptr, TRUE, L"Local\\Windhawk_BlinkScreenshot_V1");
-    if (!BlinkMod::g_singletonMutex ||
-        GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (BlinkMod::g_singletonMutex) {
-            CloseHandle(BlinkMod::g_singletonMutex);
-            BlinkMod::g_singletonMutex = nullptr;
-        }
-        Wh_Log(L"Blink Screenshot already active in another instance");
-        return FALSE;
-    }
+    // Ensure Per-Monitor V2 DPI awareness for accurate screen coordinates
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<PCWSTR>(&Wh_ModInit),
+                       reinterpret_cast<PCWSTR>(&WhTool_ModInit),
                        &BlinkMod::g_hInstance);
 
     BlinkMod::LoadModSettings();
     BlinkMod::g_stopping.store(false);
+    BlinkMod::g_readyEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
 
     BlinkMod::g_workerThread =
         CreateThread(nullptr, 0, BlinkMod::WorkerThreadProc, nullptr, 0,
                      &BlinkMod::g_workerThreadId);
     if (!BlinkMod::g_workerThread) {
-        CloseHandle(BlinkMod::g_singletonMutex);
-        BlinkMod::g_singletonMutex = nullptr;
+        if (BlinkMod::g_readyEvent) {
+            CloseHandle(BlinkMod::g_readyEvent);
+            BlinkMod::g_readyEvent = nullptr;
+        }
         return FALSE;
+    }
+
+    if (BlinkMod::g_readyEvent) {
+        WaitForSingleObject(BlinkMod::g_readyEvent, 5000);
+        CloseHandle(BlinkMod::g_readyEvent);
+        BlinkMod::g_readyEvent = nullptr;
     }
 
     return TRUE;
 }
 
-void Wh_ModSettingsChanged() {
-    BlinkMod::LoadModSettings(true);
-    auto cfg = BlinkMod::GetSettingsCopy();
+void WhTool_ModSettingsChanged() {
+    BlinkMod::LoadModSettings();
     if (BlinkMod::g_hostWnd) {
         PostMessageW(BlinkMod::g_hostWnd, BlinkMod::kMsgReloadHotkeys, 0, 0);
-        if (cfg.openSettingsWindow) {
-            PostMessageW(BlinkMod::g_hostWnd, BlinkMod::kMsgOpenSettings, 0, 0);
-        }
     }
 }
 
-void Wh_ModBeforeUninit() {
+void WhTool_ModUninit() {
     BlinkMod::g_stopping.store(true);
+    BlinkMod::AbortActiveNetworkAndSubprocesses();
+
     if (BlinkMod::g_hostWnd) {
         PostMessageW(BlinkMod::g_hostWnd, BlinkMod::kMsgShutdown, 0, 0);
     } else if (BlinkMod::g_workerThreadId) {
@@ -4527,22 +4106,194 @@ void Wh_ModBeforeUninit() {
     }
 
     if (BlinkMod::g_workerThread) {
-        WaitForSingleObject(BlinkMod::g_workerThread, 5000);
+        if (WaitForSingleObject(BlinkMod::g_workerThread, 5000) !=
+            WAIT_OBJECT_0) {
+            Wh_Log(L"Worker thread did not exit in time");
+            ExitProcess(1);
+        }
         CloseHandle(BlinkMod::g_workerThread);
         BlinkMod::g_workerThread = nullptr;
+        BlinkMod::g_workerThreadId = 0;
     }
 
-    // Wait briefly for any in-flight OCR/Upload/GIF background threads
-    for (int i = 0; i < 100 && BlinkMod::g_bgTaskCount.load() > 0; ++i) {
-        Sleep(50);
+    Wh_Log(L"Blink Screenshot tool mod unloaded cleanly");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Windhawk tool mod implementation for mods which don't need to inject to other
+// processes or hook other functions. Context:
+// https://github.com/ramensoftware/windhawk/wiki/Mods-as-tools:-Running-mods-in-a-dedicated-process
+//
+// The mod will load and run in a dedicated windhawk.exe process.
+//
+// Paste the code below as part of the mod code, and use these callbacks:
+// * WhTool_ModInit
+// * WhTool_ModSettingsChanged
+// * WhTool_ModUninit
+//
+// Currently, other callbacks are not supported.
+
+bool g_isToolModProcessLauncher;
+HANDLE g_toolModProcessMutex;
+
+void WINAPI EntryPoint_Hook() {
+    Wh_Log(L">");
+    ExitThread(0);
+}
+
+BOOL Wh_ModInit() {
+    DWORD sessionId;
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) &&
+        sessionId == 0) {
+        return FALSE;
     }
+
+    bool isExcluded = false;
+    bool isToolModProcess = false;
+    bool isCurrentToolModProcess = false;
+    int argc;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLine(), &argc);
+    if (!argv) {
+        Wh_Log(L"CommandLineToArgvW failed");
+        return FALSE;
+    }
+
+    for (int i = 1; i < argc; i++) {
+        if (wcscmp(argv[i], L"-service") == 0 ||
+            wcscmp(argv[i], L"-service-start") == 0 ||
+            wcscmp(argv[i], L"-service-stop") == 0) {
+            isExcluded = true;
+            break;
+        }
+    }
+
+    for (int i = 1; i < argc - 1; i++) {
+        if (wcscmp(argv[i], L"-tool-mod") == 0) {
+            isToolModProcess = true;
+            if (wcscmp(argv[i + 1], WH_MOD_ID) == 0) {
+                isCurrentToolModProcess = true;
+            }
+            break;
+        }
+    }
+
+    LocalFree(argv);
+
+    if (isExcluded) {
+        return FALSE;
+    }
+
+    if (isCurrentToolModProcess) {
+        g_toolModProcessMutex =
+            CreateMutex(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID);
+        if (!g_toolModProcessMutex) {
+            Wh_Log(L"CreateMutex failed");
+            ExitProcess(1);
+        }
+
+        if (GetLastError() == ERROR_ALREADY_EXISTS) {
+            Wh_Log(L"Tool mod already running (%s)", WH_MOD_ID);
+            ExitProcess(1);
+        }
+
+        if (!WhTool_ModInit()) {
+            ExitProcess(1);
+        }
+
+        IMAGE_DOS_HEADER* dosHeader =
+            (IMAGE_DOS_HEADER*)GetModuleHandle(nullptr);
+        IMAGE_NT_HEADERS* ntHeaders =
+            (IMAGE_NT_HEADERS*)((BYTE*)dosHeader + dosHeader->e_lfanew);
+
+        DWORD entryPointRVA = ntHeaders->OptionalHeader.AddressOfEntryPoint;
+        void* entryPoint = (BYTE*)dosHeader + entryPointRVA;
+
+        Wh_SetFunctionHook(entryPoint, (void*)EntryPoint_Hook, nullptr);
+        return TRUE;
+    }
+
+    if (isToolModProcess) {
+        return FALSE;
+    }
+
+    g_isToolModProcessLauncher = true;
+    return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    if (!g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WCHAR currentProcessPath[MAX_PATH];
+    switch (GetModuleFileName(nullptr, currentProcessPath,
+                              ARRAYSIZE(currentProcessPath))) {
+        case 0:
+        case ARRAYSIZE(currentProcessPath):
+            Wh_Log(L"GetModuleFileName failed");
+            return;
+    }
+
+    WCHAR
+    commandLine[MAX_PATH + 2 +
+                (sizeof(L" -tool-mod \"" WH_MOD_ID "\"") / sizeof(WCHAR)) - 1];
+    swprintf_s(commandLine, L"\"%s\" -tool-mod \"%s\"", currentProcessPath,
+               WH_MOD_ID);
+
+    HMODULE kernelModule = GetModuleHandle(L"kernelbase.dll");
+    if (!kernelModule) {
+        kernelModule = GetModuleHandle(L"kernel32.dll");
+        if (!kernelModule) {
+            Wh_Log(L"No kernelbase.dll/kernel32.dll");
+            return;
+        }
+    }
+
+    using CreateProcessInternalW_t = BOOL(WINAPI*)(
+        HANDLE hUserToken, LPCWSTR lpApplicationName, LPWSTR lpCommandLine,
+        LPSECURITY_ATTRIBUTES lpProcessAttributes,
+        LPSECURITY_ATTRIBUTES lpThreadAttributes, WINBOOL bInheritHandles,
+        DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
+        LPSTARTUPINFOW lpStartupInfo,
+        LPPROCESS_INFORMATION lpProcessInformation,
+        PHANDLE hRestrictedUserToken);
+    CreateProcessInternalW_t pCreateProcessInternalW =
+        (CreateProcessInternalW_t)GetProcAddress(kernelModule,
+                                                 "CreateProcessInternalW");
+    if (!pCreateProcessInternalW) {
+        Wh_Log(L"No CreateProcessInternalW");
+        return;
+    }
+
+    STARTUPINFO si{
+        .cb = sizeof(STARTUPINFO),
+        .dwFlags = STARTF_FORCEOFFFEEDBACK,
+    };
+    PROCESS_INFORMATION pi;
+    if (!pCreateProcessInternalW(nullptr, currentProcessPath, commandLine,
+                                 nullptr, nullptr, FALSE, NORMAL_PRIORITY_CLASS,
+                                 nullptr, nullptr, &si, &pi, nullptr)) {
+        Wh_Log(L"CreateProcess failed");
+        return;
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+}
+
+void Wh_ModSettingsChanged() {
+    if (g_isToolModProcessLauncher) {
+        return;
+    }
+
+    WhTool_ModSettingsChanged();
 }
 
 void Wh_ModUninit() {
-    if (BlinkMod::g_singletonMutex) {
-        ReleaseMutex(BlinkMod::g_singletonMutex);
-        CloseHandle(BlinkMod::g_singletonMutex);
-        BlinkMod::g_singletonMutex = nullptr;
+    if (g_isToolModProcessLauncher) {
+        return;
     }
-    Wh_Log(L"Blink Screenshot unloaded cleanly");
+
+    WhTool_ModUninit();
+    ExitProcess(0);
 }
