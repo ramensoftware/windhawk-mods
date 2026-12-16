@@ -171,6 +171,12 @@ FrameworkElement FindChildByClassName(FrameworkElement element,
     });
 }
 
+FrameworkElement FindChildPanel(FrameworkElement element) {
+    return EnumChildElements(element, [](FrameworkElement child) {
+        return !!child.try_as<Controls::Panel>();
+    });
+}
+
 // https://stackoverflow.com/a/3382894
 std::wstring StringToHex(std::wstring_view input) {
     static const WCHAR kHexDigits[] = L"0123456789ABCDEF";
@@ -308,23 +314,22 @@ void ApplyMainStackIconViewStyle(FrameworkElement notifyIconViewElement) {
 }
 
 bool ApplyMainStackStyle(FrameworkElement container) {
-    FrameworkElement stackPanel = nullptr;
+    FrameworkElement panel = nullptr;
 
     FrameworkElement child = container;
     if ((child = FindChildByName(child, L"Content")) &&
         (child = FindChildByName(child, L"IconStack")) &&
         (child = FindChildByClassName(
              child, L"Windows.UI.Xaml.Controls.ItemsPresenter")) &&
-        (child = FindChildByClassName(
-             child, L"Windows.UI.Xaml.Controls.StackPanel"))) {
-        stackPanel = child;
+        (child = FindChildPanel(child))) {
+        panel = child;
     }
 
-    if (!stackPanel) {
+    if (!panel) {
         return false;
     }
 
-    EnumChildElements(stackPanel, [](FrameworkElement child) {
+    EnumChildElements(panel, [](FrameworkElement child) {
         auto childClassName = winrt::get_class_name(child);
         if (childClassName != L"Windows.UI.Xaml.Controls.ContentPresenter") {
             Wh_Log(L"Unsupported class name %s of child",
