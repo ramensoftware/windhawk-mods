@@ -2,7 +2,7 @@
 // @id              siri-plus-launchpad
 // @name            Siri Plus Launchpad
 // @description     Replaces the Start menu with a macOS 27 Siri-style launcher: search bar with categories, app tabs, files, clipboard, actions and live glass
-// @version         2.0.1
+// @version         2.1.0
 // @author          Thiago Silva
 // @github          https://github.com/brideinflame-rgb
 // @homepage        https://github.com/brideinflame-rgb/Siri-Plus-Launchpad
@@ -146,6 +146,7 @@ The classic Launchpad grid with pages or vertical scrolling, folders and a power
 | Add apps | Inside a tab, right-click → **Add app**. A picker shows every app: **long-press** the first one, then a simple click selects or deselects the others (selected apps jiggle); **Done** saves |
 | Remove an app | Inside a tab, right-click the app → **Remove from tab** |
 | Rename or delete | Right-click the tab → **Rename tab** / **Delete tab** |
+| Change the order | Right-click the tab → **Move left** / **Move right** (*All* stays first) |
 | Built-in tabs | They can also be edited (add or remove apps) and deleted. **Restore default tabs** brings them back |
 | Move through tabs | **Tab / Shift+Tab** (Original Siri), or click and drag the strip sideways (the mouse wheel works too) |
 
@@ -258,7 +259,8 @@ All options are in the **⋯** settings panel (in seven languages) and in the mo
 
 | Key / action | What it does |
 |---|---|
-| **Win** / Start button | Open or close |
+| **Win** / Start button | Open or close (*Open showing the apps*: Original Siri opens on Applications) |
+| Your own shortcut | Open or close from anywhere (Settings → Opening → *Shortcut that opens the launcher*; none by default) |
 | Type | Search (in Original Siri, typing right away searches apps, actions, folders and files together) |
 | **Ctrl+1 / 2 / 3 / 4 / 5** | Original Siri: go to Applications / Files / Actions / Clipboard / Phone (configurable). With *Also with the launcher closed* on (off by default) they open the launcher from any program, and other programs no longer get those keys |
 | **Tab / Shift+Tab** | Original Siri: next/previous app tab, or move through the results in Files, Clipboard and Actions |
@@ -983,6 +985,21 @@ Copyright (c) 2026 Thiago Silva. Licensed under the **GNU General Public License
     $name:pt-BR: "Abrir com o botão Iniciar"
     $description: "Off: the Start button on the taskbar opens the Windows Start menu"
     $description:pt-BR: "Desligado: o botão Iniciar da barra de tarefas abre o Iniciar do Windows"
+  - shortcut: ""
+    $name: Shortcut that opens the launcher
+    $name:pt-BR: "Atalho que abre o menu"
+    $description: "Opens (and closes) the launcher from anywhere: Ctrl or Alt + a letter, number, F-key or Space. Empty: none (default). The keys stop working in other programs while it is set"
+    $description:pt-BR: "Abre (e fecha) o menu de qualquer lugar: Ctrl ou Alt + uma letra, número, tecla F ou Espaço. Vazio: nenhum (padrão). As teclas deixam de funcionar nos outros programas enquanto estiver definido"
+  - appsFirst: false
+    $name: Open showing the apps
+    $name:pt-BR: "Abrir mostrando os aplicativos"
+    $description: "Original Siri: the launcher opens with Applications already shown, instead of only the search bar"
+    $description:pt-BR: "Siri original: o menu abre já mostrando os Aplicativos, em vez de só a barra de pesquisa"
+  - maskWinKey: false
+    $name: Keep Windows' Start and Search away from the Windows key
+    $name:pt-BR: "Afastar o Iniciar e a Pesquisa do Windows da tecla Windows"
+    $description: "For docks and bars that hide when Windows' Start or Search comes up (Nexus Dock, for example): the Windows key alone opens the launcher without Windows activating Start or Search behind it. Win+E, Win+D and the other combinations keep working"
+    $description:pt-BR: "Para docks e barras que se escondem quando o Iniciar ou a Pesquisa do Windows aparecem (o Nexus Dock, por exemplo): a tecla Windows sozinha abre o menu sem o Windows ativar o Iniciar ou a Pesquisa por trás. Win+E, Win+D e as outras combinações continuam funcionando"
   $name: "⑥ Opening"
   $name:pt-BR: "⑥ Abertura"
 - grid:
@@ -1365,6 +1382,8 @@ const UiTranslation kUiTranslations[] = {
     {L"New tab with the selected apps", L"Nova aba com os aplicativos selecionados", L"Nueva pestaña con las aplicaciones seleccionadas", L"Nouvel onglet avec les applications sélectionnées", L"Neuer Tab mit den ausgewählten Apps", L"Nuova scheda con le app selezionate"},
     {L"Add app", L"Adicionar aplicativo", L"Añadir aplicación", L"Ajouter une application", L"App hinzufügen", L"Aggiungi app"},
     {L"Rename tab", L"Renomear aba", L"Renombrar pestaña", L"Renommer l’onglet", L"Tab umbenennen", L"Rinomina scheda"},
+    {L"Move left", L"Mover para a esquerda", L"Mover a la izquierda", L"Déplacer à gauche", L"Nach links", L"Sposta a sinistra"},
+    {L"Move right", L"Mover para a direita", L"Mover a la derecha", L"Déplacer à droite", L"Nach rechts", L"Sposta a destra"},
     {L"Delete tab", L"Excluir aba", L"Eliminar pestaña", L"Supprimer l’onglet", L"Tab löschen", L"Elimina scheda"},
     {L"Remove from tab", L"Remover da aba", L"Quitar de la pestaña", L"Retirer de l’onglet", L"Aus Tab entfernen", L"Rimuovi dalla scheda"},
     {L"Add to \u201C%ls\u201D", L"Adicionar a \u201C%ls\u201D", L"Añadir a \u201C%ls\u201D", L"Ajouter à \u00AB %ls \u00BB", L"Zu \u201E%ls\u201C hinzufügen", L"Aggiungi a \u201C%ls\u201D"},
@@ -1999,7 +2018,7 @@ enum { kMenuRename = 1, kMenuUndoFolder, kMenuNewFolder, kMenuSelect, kMenuSelec
        kMenuResetIcon, kMenuUninstall, kMenuRunAdmin,
        kMenuLock, kMenuSleep, kMenuRestart, kMenuShutdown, kMenuSignOut,
        kMenuHistRemove, kMenuHistClear, kMenuTabApps, kMenuTabFiles, kMenuTabClipboard, kMenuTabActions, kMenuTabPhone,
-       kMenuNewTab, kMenuAddApps, kMenuRenameTab, kMenuDeleteTab, kMenuRemoveFromTab, kMenuRestoreTabs,
+       kMenuNewTab, kMenuAddApps, kMenuRenameTab, kMenuDeleteTab, kMenuRemoveFromTab, kMenuRestoreTabs, kMenuTabLeft, kMenuTabRight,
        kMenuTextCut, kMenuTextCopy, kMenuTextPaste, kMenuTextDeleteAll, kMenuTextSelectAll, kMenuClipRemove, kMenuClipClear, kMenuDropClear, kMenuGhIcon, kMenuBarCenter, kMenuOpenLocation };
 constexpr int kMenuAddToTab = 300;   // + user tab index
 constexpr int kMenuHibernate = 299;  // (the power menu's Hibernate)
@@ -2168,6 +2187,10 @@ struct Shortcut { bool valid = false, shift = false, alt = false; UINT vk = 0; }
 Shortcut g_shortcuts[7];   // category shortcuts (Ctrl+...), indexed by tab id: Apps, Files, Clipboard, Actions, -, -, Phone
 std::wstring g_shortcutLabels[7];   // as shown in the categories menu
 Shortcut g_voiceShortcut;   // starts the voice search from anywhere (a hotkey); none by default
+Shortcut g_openShortcut;    // opens / closes the launcher from anywhere (a hotkey); none by default
+std::wstring g_openShortcutLabel;
+bool g_openAppsFirst = false;   // Original Siri: opens with Applications shown
+bool g_maskWinKey = false;      // the Windows key's own hook even with the Start hook: Windows' Start / Search never activate
 std::wstring g_voiceShortcutLabel;
 bool g_voiceStartPending;   // the voice shortcut opened the launcher: it listens once the bar is there
 double g_voiceStartAsked;
@@ -4175,6 +4198,17 @@ const CfgItem kCfgItems[] = {
     {0, kCfgToggle, L"open.startButton", L"Open with the Start button", L"Abrir com o botão Iniciar",
      L"Off: the Start button on the taskbar opens the Windows Start menu", L"Desligado: o botão Iniciar da barra de tarefas abre o Iniciar do Windows",
      0, 0, 0, nullptr, nullptr, 0},
+    {0, kCfgShortcut, L"open.shortcut", L"Shortcut that opens the launcher", L"Atalho que abre o menu",
+     L"Opens (and closes) the launcher from anywhere. Click and press the keys (Ctrl or Alt + …, Space too); Backspace clears it. Off by default: the keys you pick stop working in every other program",
+     L"Abre (e fecha) o menu de qualquer lugar. Clique e pressione as teclas (Ctrl ou Alt + …, Espaço também); Backspace apaga. Desligado por padrão: as teclas escolhidas deixam de funcionar em todos os outros programas",
+     0, 0, 0, nullptr, nullptr, 0},
+    {0, kCfgToggle, L"open.appsFirst", L"Open showing the apps", L"Abrir mostrando os aplicativos",
+     L"Original Siri: the launcher opens with Applications already shown, instead of only the search bar",
+     L"Siri original: o menu abre j\u00E1 mostrando os Aplicativos, em vez de s\u00F3 a barra de pesquisa", 0, 0, 0, nullptr, nullptr, 0},
+    {0, kCfgToggle, L"open.maskWinKey", L"Keep Windows' Start and Search away from the Windows key", L"Afastar o Iniciar e a Pesquisa do Windows da tecla Windows",
+     L"For docks and bars that hide when Windows' Start or Search comes up (Nexus Dock, for example): the Windows key alone opens the launcher without Windows activating Start or Search behind it. Win+E, Win+D and the other combinations keep working",
+     L"Para docks e barras que se escondem quando o Iniciar ou a Pesquisa do Windows aparecem (o Nexus Dock, por exemplo): a tecla Windows sozinha abre o menu sem o Windows ativar o Iniciar ou a Pesquisa por tr\u00E1s. Win+E, Win+D e as outras combina\u00E7\u00F5es continuam funcionando",
+     0, 0, 0, nullptr, nullptr, 0},
     // 1 Appearance
     {1, kCfgChoice, L"theme", L"Theme", L"Tema", L"The colors and the glass of everything: bar, menus, results and this window",
      L"As cores e o vidro de tudo: barra, menus, resultados e esta janela", 0, 0, 0, nullptr, CFG_OPTS(kOptTheme)},
@@ -4596,8 +4630,8 @@ const CfgItem kCfgItems[] = {
      nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.g1", L"Getting started", L"Primeiros passos", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.1", L"1. Open and close", L"1. Abrir e fechar",
-     L"Press the Windows key or click Start to open the launcher; press it again, click outside or press Esc to close it. Esc goes back one step at a time: it closes a menu first, then clears the search, then leaves the category, and finally closes.\nWhich of the two opens it: General → Opening the launcher.",
-     L"Pressione a tecla Windows ou clique em Iniciar para abrir o menu; pressione de novo, clique fora ou use Esc para fechar. O Esc volta um passo por vez: primeiro fecha um menu, depois limpa a pesquisa, depois sai da categoria e, por fim, fecha.\nQual dos dois abre o menu: Geral → Como o menu abre.", 0, 0, 0, nullptr, nullptr, 0},
+     L"Press the Windows key or click Start to open the launcher; press it again, click outside or press Esc to close it. Esc goes back one step at a time: it closes a menu first, then clears the search, then leaves the category, and finally closes.\nWhich of the two opens it: General → Opening the launcher. There too: a shortcut of your own that opens it from anywhere, Open showing the apps (Original Siri opens on Applications), and an option for docks that hide when Windows' Start or Search comes up (Nexus Dock, for example).",
+     L"Pressione a tecla Windows ou clique em Iniciar para abrir o menu; pressione de novo, clique fora ou use Esc para fechar. O Esc volta um passo por vez: primeiro fecha um menu, depois limpa a pesquisa, depois sai da categoria e, por fim, fecha.\nQual dos dois abre o menu: Geral → Como o menu abre. Lá também: um atalho seu que abre o menu de qualquer lugar, Abrir mostrando os aplicativos (a Siri original abre em Aplicativos) e uma opção para docks que se escondem quando o Iniciar ou a Pesquisa do Windows aparecem (o Nexus Dock, por exemplo).", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.2", L"2. Choose a mode", L"2. Escolher um modo",
      L"General → Mode:\n• Original Siri (default): a search bar with a categories menu that drops down from it.\n• Floating: the bar comes out of an animated circle and the results slide down under it (Open the results box: on click or on mouse over).\n• Window and Fullscreen: the Launchpad grid, with pages, folders and a power button.\nThe new mode shows the next time the launcher opens.",
      L"Geral → Modo:\n• Siri original (padrão): uma barra de pesquisa com um menu de categorias que desce dela.\n• Flutuante: a barra sai de um círculo animado e os resultados deslizam por baixo dela (Abrir a caixa de resultados: ao clicar ou ao passar o mouse).\n• Janela e Tela cheia: a grade do Launchpad, com páginas, pastas e botão de energia.\nO novo modo aparece na próxima vez que o menu abrir.", 0, 0, 0, nullptr, nullptr, 0},
@@ -4708,8 +4742,8 @@ const CfgItem kCfgItems[] = {
      L"Siri original e Flutuante: segure a barra por um instante e arraste para qualquer lugar, em qualquer monitor; o lugar é lembrado. Embaixo na tela, os resultados abrem acima dela.\nClique direito na barra → Voltar a barra para o centro.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgGroup, L"#h.g8", L"Apps and icons", L"Aplicativos e ícones", nullptr, nullptr, 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.30", L"31. App tabs", L"31. Abas de aplicativos",
-     L"In Applications: All, the automatic categories and up to 6 tabs of your own.\n• New tab: right-click an app → New tab with this app.\n• Add apps: inside a tab, right-click → Add app; long-press the first, click the others, then Done.\n• Right-click a tab → Rename tab or Delete tab; Restore default tabs brings the built-in ones back.\n• Tab / Shift+Tab or dragging the strip moves between tabs.",
-     L"Em Aplicativos: Todos, as categorias automáticas e até 6 abas suas.\n• Nova aba: clique direito num app → Nova aba com este aplicativo.\n• Adicionar apps: dentro de uma aba, clique direito → Adicionar aplicativo; segure o primeiro, clique nos outros e depois Concluído.\n• Clique direito numa aba → Renomear aba ou Excluir aba; Restaurar abas padrão traz de volta as originais.\n• Tab / Shift+Tab ou arrastar a faixa passa entre as abas.", 0, 0, 0, nullptr, nullptr, 0},
+     L"In Applications: All, the automatic categories and up to 6 tabs of your own.\n• New tab: right-click an app → New tab with this app.\n• Add apps: inside a tab, right-click → Add app; long-press the first, click the others, then Done.\n• Right-click a tab → Rename tab or Delete tab; Restore default tabs brings the built-in ones back.\n• Right-click a tab → Move left / Move right changes the order (All stays first).\n• Tab / Shift+Tab or dragging the strip moves between tabs.",
+     L"Em Aplicativos: Todos, as categorias automáticas e até 6 abas suas.\n• Nova aba: clique direito num app → Nova aba com este aplicativo.\n• Adicionar apps: dentro de uma aba, clique direito → Adicionar aplicativo; segure o primeiro, clique nos outros e depois Concluído.\n• Clique direito numa aba → Renomear aba ou Excluir aba; Restaurar abas padrão traz de volta as originais.\n• Clique direito numa aba → Mover para a esquerda / Mover para a direita muda a ordem (Todos fica em primeiro).\n• Tab / Shift+Tab ou arrastar a faixa passa entre as abas.", 0, 0, 0, nullptr, nullptr, 0},
     {8, kCfgInfo, L"#h.31", L"32. Select, pin and uninstall", L"32. Selecionar, fixar e desinstalar",
      L"Long-press an app to select it; then a simple click adds others. Right-click an app for Pin to taskbar, Create desktop shortcut and Uninstall. Dragging an icon to the taskbar pins it (Apps and icons → Drag an icon to the taskbar to pin it).\nWindow and Fullscreen: drag apps onto each other to make a folder.",
      L"Segure um app para selecioná-lo; depois um clique simples adiciona outros. Clique direito num app para Fixar na barra de tarefas, Criar atalho na área de trabalho e Desinstalar. Arrastar o ícone até a barra de tarefas fixa o app (Apps e ícones → Arrastar o ícone até a barra de tarefas fixa o app).\nJanela e Tela cheia: arraste apps um sobre o outro para criar uma pasta.", 0, 0, 0, nullptr, nullptr, 0},
@@ -4820,6 +4854,7 @@ struct CfgState {
     bool searchFocus = false;        // plain window: the search field was clicked or typed into (its cursor blinks)
     float scroll = 0, contentH = 0;
     int drag = -1;                   // slider being dragged (item index)
+    float barGrab = -1;              // the scroll bar's thumb being dragged: where it was taken (from its top); -1 none
     int edit = -1;                   // color code being typed
     std::wstring editText;
     int capture = -1;                // shortcut waiting for its keys
@@ -5000,6 +5035,9 @@ const CfgDefault kCfgDefaults[] = {
     {L"window.folderBlur", L"40"},
     {L"open.winKey", L"1"},
     {L"open.startButton", L"1"},
+    {L"open.shortcut", L""},   // (none: a system-wide shortcut takes its keys from every program; the user picks one)
+    {L"open.appsFirst", L"0"},
+    {L"open.maskWinKey", L"0"},
     {L"grid.iconSize", L"64"},
     {L"grid.textSize", L"100"},
     {L"grid.columns", L"0"},
@@ -5529,6 +5567,9 @@ void LoadSettings() {
     g_settings = s;
     BuildTabs();
     g_winKeyEnabled = I(L"open.winKey") != 0;
+    g_openShortcut = ParseShortcut(S(L"open.shortcut"), g_openShortcutLabel, true);
+    g_openAppsFirst = I(L"open.appsFirst") != 0;
+    g_maskWinKey = I(L"open.maskWinKey") != 0;
     g_startButtonEnabled = I(L"open.startButton") != 0;
     g_historyEnabled = I(L"files.history") != 0;
     g_filesList = S(L"files.view") == L"list";
@@ -5749,16 +5790,38 @@ bool BitmapToPixels(HBITMAP bitmap, std::vector<UINT32>& pixels, int& width, int
     return rows > 0;
 }
 
-void LoadAppIcon(IShellItem* item, int size, App& app) {
+// An icon that came back as a black shape (its shape is there, its colors are all zero): Windows' shell sometimes gives
+// those while it is still starting or its icon cache is busy. Such an icon is asked again later
+bool BlackIcon(const std::vector<UINT32>& pixels) {
+    int solid = 0;
+    for (UINT32 px : pixels) {
+        if ((px >> 24) < 32) continue;
+        if (px & 0x00FFFFFFu) return false;   // a pixel with color: a real icon
+        solid++;
+    }
+    return solid > 16;
+}
+// Returns false when the icon came back black (it is kept, and the list is read again later)
+bool LoadAppIcon(IShellItem* item, int size, App& app) {
     ComPtr<IShellItemImageFactory> images;
-    HBITMAP bitmap = nullptr;
-    if (FAILED(item->QueryInterface(IID_PPV_ARGS(&images))) ||
-        FAILED(images->GetImage(SIZE{size, size}, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &bitmap)) || !bitmap)
-        return;
+    if (FAILED(item->QueryInterface(IID_PPV_ARGS(&images)))) return true;
     std::vector<UINT32> pixels;
     int width = 0, height = 0;
-    if (BitmapToPixels(bitmap, pixels, width, height)) FinishIcon(std::move(pixels), width, height, app);
-    DeleteObject(bitmap);
+    bool black = false;
+    for (SIIGBF flags : {(SIIGBF)(SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK), (SIIGBF)SIIGBF_BIGGERSIZEOK}) {   // (black: once more, the other way)
+        HBITMAP bitmap = nullptr;
+        if (FAILED(images->GetImage(SIZE{size, size}, flags, &bitmap)) || !bitmap) continue;
+        std::vector<UINT32> got;
+        int w = 0, h = 0;
+        bool ok = BitmapToPixels(bitmap, got, w, h);
+        DeleteObject(bitmap);
+        if (!ok) continue;
+        black = BlackIcon(got);
+        pixels = std::move(got); width = w; height = h;
+        if (!black) break;
+    }
+    if (!pixels.empty()) FinishIcon(std::move(pixels), width, height, app);
+    return !black;
 }
 
 // Uninstallers, web links and documents also live in the Start menu folders, but they are not apps
@@ -5781,9 +5844,11 @@ bool NameLess(const std::wstring& a, const std::wstring& b) { return StrCmpLogic
 bool AppNameLess(const std::shared_ptr<App>& a, const std::shared_ptr<App>& b) { return NameLess(a->name, b->name); }
 
 // Every entry of the Apps folder (the list the Start menu shows), with its icon, in name order
+std::atomic<int> g_appsBlackLoaded{0};   // icons that came back black in the last list read (the worker sets it)
 AppList* EnumerateApps(int iconPixels) {
     struct TaskString { PWSTR text = nullptr; ~TaskString() { CoTaskMemFree(text); } };
     auto* found = new AppList();
+    int black = 0;
     ComPtr<IShellItem> appsFolder;
     ComPtr<IEnumShellItems> entries;
     if (FAILED(SHCreateItemFromParsingName(L"shell:AppsFolder", nullptr, IID_PPV_ARGS(&appsFolder))) ||
@@ -5802,11 +5867,13 @@ AppList* EnumerateApps(int iconPixels) {
             auto app = std::make_shared<App>();
             app->name = display.text;
             app->target = kAppsFolder + std::wstring(id.text);
-            LoadAppIcon(entry.Get(), iconPixels, *app);
+            if (!LoadAppIcon(entry.Get(), iconPixels, *app)) black++;
             found->push_back(std::move(app));
         }
     }
     std::stable_sort(found->begin(), found->end(), AppNameLess);
+    g_appsBlackLoaded = black;
+    if (black) Wh_Log(L"Apps: %d icons came back black from Windows (read again in a moment)", black);
     return found;
 }
 
@@ -5867,6 +5934,7 @@ std::wstring g_query;
 size_t g_queryCaret = 0;
 size_t g_queryAnchor = 0;
 bool g_queryDragging = false;
+bool g_dotsDrag = false;   // the page dots / side bar being dragged: the apps follow the mouse
 size_t QuerySelStart() { return std::min(g_queryCaret, g_queryAnchor); }
 size_t QuerySelEnd() { return std::max(g_queryCaret, g_queryAnchor); }
 bool QueryHasSelection() { return QuerySelStart() != QuerySelEnd(); }
@@ -9310,12 +9378,41 @@ float FileChipsTotal();
 // Original Siri shows the app filters instead of the category strip (categories come from the hover menu)
 bool SiriStripVisible() { return g_siriTab == 4 || (g_settings.siriOriginal ? g_siriTab == 0 : TabsVisible()); }   // 4: the icon gallery search
 // Chips: "All", the built-in categories and the user tabs (while picking apps: Cancel and Done)
+// The tabs' order the user set (Move left / right; "All" always first). Empty: the built-in ones, then the user's
+std::vector<int> g_chipOrder;
 std::vector<int> Chips() {
     if (Picking()) return {kChipCancel, kChipDone};
+    std::vector<int> base;
+    for (int i = 0; i < kFilterCount; i++) if (!g_builtinTabs[i].hidden) base.push_back(i);
+    for (int k = 0; k < (int)g_customTabs.size(); k++) base.push_back(kChipCustom + k);
     std::vector<int> chips = {kChipAll};
-    for (int i = 0; i < kFilterCount; i++) if (!g_builtinTabs[i].hidden) chips.push_back(i);
-    for (int k = 0; k < (int)g_customTabs.size(); k++) chips.push_back(kChipCustom + k);
+    for (int id : g_chipOrder) if (std::find(base.begin(), base.end(), id) != base.end() && std::find(chips.begin(), chips.end(), id) == chips.end()) chips.push_back(id);
+    for (int id : base) if (std::find(chips.begin(), chips.end(), id) == chips.end()) chips.push_back(id);   // (new or restored ones: at the end)
     return chips;
+}
+void SaveChipOrder() {
+    std::wstring data;
+    for (int id : g_chipOrder) { if (!data.empty()) data += L','; data += std::to_wstring(id); }
+    Wh_SetStringValue(L"chipOrder", data.c_str());
+}
+void LoadChipOrder() {
+    WCHAR buf[512] = L"";
+    Wh_GetStringValue(L"chipOrder", buf, ARRAYSIZE(buf));
+    g_chipOrder.clear();
+    for (const auto& part : Split(buf, L',')) if (!part.empty()) g_chipOrder.push_back(_wtoi(part.c_str()));
+}
+// Right-click a tab → Move left / Move right
+void MoveChip(int chip, int dir) {
+    std::vector<int> seq = Chips();
+    seq.erase(seq.begin());   // ("All" stays first)
+    auto it = std::find(seq.begin(), seq.end(), chip);
+    if (it == seq.end()) return;
+    int i = (int)(it - seq.begin()), j = i + dir;
+    if (j < 0 || j >= (int)seq.size()) return;
+    std::swap(seq[i], seq[j]);
+    g_chipOrder = seq;
+    SaveChipOrder();
+    Render();
 }
 
 std::wstring ChipLabel(int chip) {
@@ -14409,8 +14506,11 @@ void AiListen(VoiceResult* res) {
         JsonString(answer, "message", 0, detail);
         if (detail.size() > 220) detail = detail.substr(0, 220) + L"…";
         wchar_t text[640];
-        if (status == 401 || status == 403)
+        if (status == 401)
             swprintf(text, 640, L"%ls\n\n%ls", CfgT(L"AI speech: the service refused the key (check it in the settings).", L"Voz por IA: o serviço recusou a chave (confira nas configurações)."), detail.c_str());
+        else if (status == 403)   // (Groq: usually the country or the network, not the key)
+            swprintf(text, 640, L"%ls\n\n%ls", CfgT(L"AI speech: the service refused the request (HTTP 403). This usually means it isn't available from your country or network (a VPN or proxy), not that the key is wrong. Try another AI service, or Speech recognition → Windows voice typing, which needs no key.",
+                                                     L"Voz por IA: o serviço recusou o pedido (HTTP 403). Isso costuma significar que ele não está disponível no seu país ou na sua rede (VPN ou proxy), e não que a chave esteja errada. Tente outro serviço de IA, ou Reconhecimento de voz → Digitação por voz do Windows, que não precisa de chave."), detail.c_str());
         else if (status == 429)
             swprintf(text, 640, L"%ls\n\n%ls", CfgT(L"AI speech: the key's limit was reached for now. Try again in a moment.", L"Voz por IA: o limite da chave foi atingido por agora. Tente de novo em instantes."), detail.c_str());
         else if (status == 503 || status == 502 || status == 504)
@@ -15115,7 +15215,9 @@ DWORD WINAPI ChatThread(void* p) {
         std::wstring detail;
         JsonString(answer, "message", 0, detail);
         if (detail.size() > 200) detail = detail.substr(0, 200) + L"…";
-        r->error = (status == 401 || status == 403) ? CfgT(L"The service refused the key (check it in the settings).", L"O serviço recusou a chave (confira nas configurações).")
+        r->error = status == 401 ? CfgT(L"The service refused the key (check it in the settings).", L"O serviço recusou a chave (confira nas configurações).")
+                 : status == 403 ? CfgT(L"The service refused the request (HTTP 403). This usually means it isn't available from your country or network (a VPN or proxy), not that the key is wrong. Try another AI service in the settings.",
+                                        L"O serviço recusou o pedido (HTTP 403). Isso costuma significar que ele não está disponível no seu país ou na sua rede (VPN ou proxy), e não que a chave esteja errada. Tente outro serviço de IA nas configurações.")
                  : status == 429 ? CfgT(L"The key's limit was reached for now. Try again in a moment.", L"O limite da chave foi atingido por agora. Tente de novo em instantes.")
                  : status == 502 || status == 503 || status == 504 ? CfgT(L"The service is overloaded right now. Try again in a moment, or choose another model in the settings.",
                                                                           L"O serviço está sobrecarregado agora. Tente de novo em instantes, ou escolha outro modelo nas configurações.")
@@ -17461,7 +17563,7 @@ void Open() {
     }
     g_menu.open = false; g_selection.clear();
     ClearQuery(); g_openFolderIndex = -1; g_folderAnim = 0.0f; g_folderClosing = false; g_renaming = false;
-    g_hover = g_selected = g_pressed = -1; g_scroll = g_scrollTarget = 0; g_wheelDelta = 0; g_dragItem = -1; g_isDragging = false;
+    g_hover = g_selected = g_pressed = -1; g_scroll = g_scrollTarget = 0; g_wheelDelta = 0; g_dragItem = -1; g_isDragging = false; g_dotsDrag = false;
     g_dotsHover = false; g_dotHover = -1; g_dotsHoverAnim = 0; g_swiping = false; g_powerHover = false;
     g_clearHover = false; g_histClearHover = false; g_backHover = false;
     ResetPowerPill();
@@ -17529,7 +17631,12 @@ void Close() {
     StartFrames();
 }
 
-void Toggle() { if (g_shown && !g_closing) Close(); else Open(); }
+void OnCategoryShortcut(int tab);
+void Toggle() {
+    if (g_shown && !g_closing) { Close(); return; }
+    if (g_openAppsFirst && g_settings.siriOriginal && TabEnabled(0)) { OnCategoryShortcut(0); return; }   // (opens on Applications)
+    Open();
+}
 
 void RunPowerChoice(int id);
 
@@ -21463,6 +21570,13 @@ bool g_appsForceSwap;   // the next list replaces the current one even if it has
 void OnAppsLoaded(AppList* list, int iconPixels) {
     LoadUserAssist();
     // Nothing installed, removed or renamed: the current list stays, so an open menu, a selection or a drag is not disturbed
+    // Icons that came back black: a list with fewer of them replaces the current one even with the same apps, and the
+    // list is read again a few times while some are black (Windows' icon cache is usually ready a few seconds later)
+    static int s_black = 0, s_blackTries = 0;
+    int black = g_appsBlackLoaded.exchange(0);
+    if (g_appsLoaded && black < s_black) g_appsForceSwap = true;
+    if (black == 0) s_blackTries = 0;
+    else if (s_blackTries < 4) { s_blackTries++; SetTimer(g_wnd, kTimerAppsChanged, 5000, nullptr); }
     if (g_appsLoaded && !g_appsForceSwap && iconPixels == g_appsIconPixels && !list->empty()) {
         std::unordered_map<std::wstring, std::wstring> have;
         for (auto& a : g_apps) have[a->target] = a->name;
@@ -21475,6 +21589,7 @@ void OnAppsLoaded(AppList* list, int iconPixels) {
         if (same) { delete list; return; }
     }
     g_appsForceSwap = false;
+    s_black = black;
     if (!list->empty()) UpdateKnownApps(*list);
     if (Picking()) { g_appFilter = g_pickerPrevFilter; g_pickerChip = kNoChip; }   // the picked apps were the old list
     if (!g_menu.category) g_menu.open = false;   // a context menu points to the old list; the categories menu can stay
@@ -21685,6 +21800,14 @@ void DeleteCustomTab(int tab) {
     if (tab < 0 || tab >= (int)g_customTabs.size()) return;
     g_customTabs.erase(g_customTabs.begin() + tab);
     SaveCustomTabs();
+    // The order keeps the others: the deleted one goes, the ones after it take the index before
+    std::vector<int> order;
+    for (int id : g_chipOrder) {
+        if (id == kChipCustom + tab) continue;
+        order.push_back(id > kChipCustom + tab ? id - 1 : id);
+    }
+    g_chipOrder = order;
+    SaveChipOrder();
     if (g_appFilter == kChipCustom + tab) g_appFilter = kChipAll;
     else if (g_appFilter > kChipCustom + tab) g_appFilter--;
     ClampChipScroll();
@@ -21839,6 +21962,8 @@ void ExecuteMenu(int id) {
         case kMenuAddApps: StartPicker(g_menuChip); break;
         case kMenuRenameTab: if (g_menuChip >= kChipCustom) BeginChipRename(g_menuChip - kChipCustom); break;
         case kMenuDeleteTab: DeleteChip(g_menuChip); break;
+        case kMenuTabLeft: MoveChip(g_menuChip, -1); break;
+        case kMenuTabRight: MoveChip(g_menuChip, 1); break;
         case kMenuRemoveFromTab: {
             auto apps = MenuTargets(app);
             g_selection.clear();
@@ -21973,6 +22098,7 @@ void RunPowerChoice(int id) {
 // Not while the settings panel is recording a new shortcut (it must get the keys itself)
 constexpr int kHotkeyBase = 100;   // + tab
 constexpr int kHotkeyVoice = 120;  // the voice shortcut
+constexpr int kHotkeyOpen = 121;   // the shortcut that opens the launcher
 bool g_voiceHotkeyOn;
 
 // "Hey Siri": Windows' own offline recognizer (SAPI, on this PC) listens only for the phrase; nothing goes anywhere
@@ -22490,14 +22616,17 @@ DWORD WINAPI VoiceTestThread(void* param) {
         if (!ok || !status) swprintf(t, 600, CfgT(L"✗ AI speech: %ls could not be reached (no internet, or blocked by a firewall/proxy).",
                                                  L"✗ Voz por IA: não consegui falar com %ls (sem internet, ou bloqueado por firewall/proxy)."), prov.c_str());
         else if (status == 200) swprintf(t, 600, CfgT(L"✓ AI speech: %ls accepted the key (%u ms).", L"✓ Voz por IA: %ls aceitou a chave (%u ms)."), prov.c_str(), ms);
-        else if (status == 401 || status == 403) swprintf(t, 600, CfgT(L"✗ AI speech: %ls refused the key (HTTP %u). Paste it again or create a new one.",
-                                                                     L"✗ Voz por IA: %ls recusou a chave (HTTP %u). Cole de novo ou crie outra."), prov.c_str(), status);
+        else if (status == 401) swprintf(t, 600, CfgT(L"✗ AI speech: %ls refused the key (HTTP %u). Paste it again or create a new one.",
+                                                     L"✗ Voz por IA: %ls recusou a chave (HTTP %u). Cole de novo ou crie outra."), prov.c_str(), status);
+        else if (status == 403) swprintf(t, 600, CfgT(L"✗ AI speech: %ls refused the request (HTTP 403): usually your country or network (VPN, proxy), not the key. Try another service, or Windows voice typing (no key).",
+                                                     L"✗ Voz por IA: %ls recusou o pedido (HTTP 403): costuma ser o seu país ou a sua rede (VPN, proxy), e não a chave. Tente outro serviço, ou a digitação por voz do Windows (sem chave)."), prov.c_str());
         else if (status == 429) swprintf(t, 600, CfgT(L"⚠ AI speech: the key's limit was reached for now (HTTP 429).", L"⚠ Voz por IA: o limite da chave foi atingido por agora (HTTP 429)."));
         else swprintf(t, 600, CfgT(L"⚠ AI speech: %ls answered HTTP %u (it may be busy; try again later).", L"⚠ Voz por IA: %ls respondeu HTTP %u (pode estar ocupado; tente mais tarde)."), prov.c_str(), status);
         lines.push_back(t);
         vtest::Set([&](vtest::State& st) {
             st.key = status == 200 ? CfgT(L"\u2713 key accepted", L"\u2713 chave aceita") : status == 429 ? CfgT(L"\u26A0 limit reached", L"\u26A0 limite atingido")
-                   : (status == 401 || status == 403) ? CfgT(L"\u2717 key refused", L"\u2717 chave recusada") : !status ? CfgT(L"\u2717 no connection", L"\u2717 sem conex\u00E3o")
+                   : status == 401 ? CfgT(L"\u2717 key refused", L"\u2717 chave recusada")
+                   : status == 403 ? CfgT(L"\u2717 refused (country or network)", L"\u2717 recusado (pa\u00EDs ou rede)") : !status ? CfgT(L"\u2717 no connection", L"\u2717 sem conex\u00E3o")
                                                        : CfgT(L"\u26A0 service busy", L"\u26A0 servi\u00E7o ocupado");
         });
     }
@@ -22539,9 +22668,20 @@ void UpdateCategoryHotkeys() {
     if (!g_wnd || GetWindowThreadProcessId(g_wnd, nullptr) != GetCurrentThreadId()) return;   // the window's own thread only
     for (int tab : kShortcutTabs) UnregisterHotKey(g_wnd, kHotkeyBase + tab);
     UnregisterHotKey(g_wnd, kHotkeyVoice);
+    UnregisterHotKey(g_wnd, kHotkeyOpen);
     g_voiceHotkeyOn = false;
     heysiri::Update();
+    // The Windows key's own hook: needed without the Start hook (the fallback), or to keep Start / Search from activating
+    if (!g_startFallback) {
+        if (g_maskWinKey && g_winKeyEnabled) StartWinKeyHook();
+        else StopWinKeyHook();
+    }
     if (g_cfg.capture >= 0) return;
+    if (g_openShortcut.valid) {   // the shortcut that opens the launcher: always, from anywhere
+        bool on = RegisterHotKey(g_wnd, kHotkeyOpen, (g_openShortcut.alt ? MOD_ALT : MOD_CONTROL) | (g_openShortcut.shift ? MOD_SHIFT : 0) | MOD_NOREPEAT,
+                                 g_openShortcut.vk) != 0;
+        Wh_Log(L"Open shortcut %ls: %ls", g_openShortcutLabel.c_str(), on ? L"registered" : L"taken by another program");
+    }
     if (g_settings.voiceSearch && g_voiceShortcut.valid) {   // the voice shortcut: always, from anywhere
         g_voiceHotkeyOn = RegisterHotKey(g_wnd, kHotkeyVoice, (g_voiceShortcut.alt ? MOD_ALT : MOD_CONTROL) | (g_voiceShortcut.shift ? MOD_SHIFT : 0) | MOD_NOREPEAT,
                                          g_voiceShortcut.vk) != 0;
@@ -22854,6 +22994,10 @@ std::wstring CfgLockReason(const CfgItem& it) {
     if ((k == L"voiceAnimation" || k == L"voiceEngine" || k == L"voiceShortcut" || k == L"heySiri" || k == L"heySiriSensitivity" || k == L"timerShow" || k.rfind(L"voiceAi", 0) == 0 || k.rfind(L"voiceReply", 0) == 0) &&
         !CfgNowOn(L"voiceSearch"))
         return note(L"Turn on Voice search first", L"Ative a pesquisa por voz primeiro");
+    if (k == L"open.appsFirst" && CfgNow(L"displayMode") != L"siriOriginal")
+        return note(L"Only in Original Siri (Mode)", L"S\u00F3 na Siri original (Modo)");
+    if (k == L"open.maskWinKey" && !CfgNowOn(L"open.winKey"))
+        return note(L"Turn on Open with the Windows key first", L"Ative Abrir com a tecla Windows primeiro");
     if ((k == L"voiceReplyVoice" || k == L"voiceReplyEngine" || k == L"voiceReplyAiVoice" || k == L"voiceReplyAiModel") && CfgNow(L"voiceReply") == L"none")
         return note(L"Turn on Spoken replies first", L"Ative as respostas faladas primeiro");
     if ((k == L"voiceReplyAiVoice" || k == L"voiceReplyAiModel") && CfgNow(L"voiceReplyEngine") != L"ai")
@@ -24883,6 +25027,7 @@ void CfgExit() {
     CfgCommitEdit();
     bool wasCapturing = g_cfg.capture >= 0;
     g_cfg.capture = g_cfg.drag = -1;
+    g_cfg.barGrab = -1;
     if (wasCapturing) UpdateCategoryHotkeys();
     if (GetCapture() == g_wnd) ReleaseCapture();
     g_menu.open = false;
@@ -25105,7 +25250,7 @@ void CfgShortcutKey(WPARAM key) {
     if (key == VK_ESCAPE) { g_cfg.capture = -1; UpdateCategoryHotkeys(); Render(); return; }
     if (key == VK_BACK || key == VK_DELETE) { g_cfg.capture = -1; CfgSet(it, L""); return; }
     if (key == VK_CONTROL || key == VK_SHIFT || key == VK_MENU || key == VK_LWIN || key == VK_RWIN) return;
-    bool voice = !wcscmp(it.key, L"voiceShortcut");
+    bool voice = !wcscmp(it.key, L"voiceShortcut") || !wcscmp(it.key, L"open.shortcut");   // (these two take Alt too)
     bool alt = voice && (GetKeyState(VK_MENU) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000);
     if (!(GetKeyState(VK_CONTROL) & 0x8000) && !alt) return;   // must start with Ctrl (the voice shortcut: or Alt)
     std::wstring name;
@@ -25118,6 +25263,32 @@ void CfgShortcutKey(WPARAM key) {
     if (!ParseShortcut(text, label, voice).valid) return;   // Ctrl+A/C/V/X stay for the text
     g_cfg.capture = -1;
     CfgSet(it, text);   // reloads the settings, which registers the hotkeys again
+}
+
+// The settings' scroll bar: its track (the right edge of the list) and its thumb; false when it all fits
+bool CfgBar(float& top, float& viewH, float& barH, float& thumbTop) {
+    float maxScroll = CfgMaxScroll(), s = g_layout.scale;
+    if (maxScroll <= 1) return false;
+    top = g_cfgView.top; viewH = g_cfgView.bottom - g_cfgView.top;
+    barH = std::max(30 * s, viewH * viewH / (viewH + maxScroll));
+    thumbTop = top + (viewH - barH) * (g_cfg.scroll / maxScroll);
+    return true;
+}
+bool CfgBarHit(float x, float y) {
+    float top, viewH, barH, thumbTop;
+    if (!CfgSettled() || !CfgBar(top, viewH, barH, thumbTop)) return false;
+    const D2D1_RECT_F& P = g_cfg.panel;
+    return x >= P.right - 16 * g_layout.scale && x <= P.right && y >= top && y <= top + viewH;
+}
+// The thumb follows the mouse (grab: where it was taken)
+void CfgBarDragTo(float y) {
+    float top, viewH, barH, thumbTop;
+    if (!CfgBar(top, viewH, barH, thumbTop)) return;
+    float k = std::clamp((y - g_cfg.barGrab - top) / std::max(1.0f, viewH - barH), 0.0f, 1.0f);
+    g_cfg.scroll = k * CfgMaxScroll();
+    g_cfgFlashItem = -1;
+    CfgBuild();
+    Render();
 }
 
 void CfgHover(float x, float y) {
@@ -25149,6 +25320,10 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
         case WM_MOUSEMOVE:
             TrackLeave(hwnd);
             if (g_cfg.drag >= 0) { CfgSliderAt(g_cfg.drag, x, false); return true; }
+            if (g_cfg.barGrab >= 0) {
+                if (GetCapture() == hwnd) { CfgBarDragTo(y); return true; }
+                g_cfg.barGrab = -1;   // (the mouse was taken away)
+            }
             CfgHover(x, y);
             return true;
         case WM_MOUSELEAVE:
@@ -25164,6 +25339,15 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
                 if (focus) { CaretRestart(); Render(); return true; }
             }
             if (CfgSettled() && InRect(g_cfg.done, x, y)) { CfgExit(); return true; }
+            if (CfgBarHit(x, y)) {   // the scroll bar: drag its thumb, or click the track to jump there
+                float top, viewH, barH, thumbTop;
+                CfgBar(top, viewH, barH, thumbTop);
+                bool onThumb = y >= thumbTop && y <= thumbTop + barH;
+                g_cfg.barGrab = onThumb ? y - thumbTop : barH / 2;
+                SetCapture(hwnd);
+                if (!onThumb) CfgBarDragTo(y);
+                return true;
+            }
             int side = CfgSideAt(x, y);
             int row = CfgSettled() ? CfgRowAt(x, y) : -1;
             bool onControl = row >= 0 && CfgOnControl(row, x, y);
@@ -25176,6 +25360,11 @@ bool CfgMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, LRESULT& resu
         }
         case WM_LBUTTONUP:
             g_ignoreUp = false;
+            if (g_cfg.barGrab >= 0) {
+                g_cfg.barGrab = -1;
+                if (GetCapture() == hwnd) ReleaseCapture();
+                return true;
+            }
             if (g_cfg.drag >= 0) {
                 int item = g_cfg.drag;
                 g_cfg.drag = -1;
@@ -25981,6 +26170,22 @@ void TrackLeave(HWND hwnd) {
 }
 
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    // Touchpads whose driver scrolls with scroll-bar messages (instead of the wheel's): turned into the wheel's, where
+    // the mouse is, so the settings, the apps and the results scroll with two fingers too
+    if (msg == WM_VSCROLL || msg == WM_HSCROLL) {
+        int code = LOWORD(wParam), delta = 0;
+        if (code == SB_LINEUP) delta = WHEEL_DELTA / 2;
+        else if (code == SB_LINEDOWN) delta = -WHEEL_DELTA / 2;
+        else if (code == SB_PAGEUP) delta = WHEEL_DELTA * 2;
+        else if (code == SB_PAGEDOWN) delta = -WHEEL_DELTA * 2;
+        if (delta) {
+            POINT pt;
+            GetCursorPos(&pt);
+            return WndProc(hwnd, msg == WM_VSCROLL ? WM_MOUSEWHEEL : WM_MOUSEHWHEEL, MAKEWPARAM(0, msg == WM_VSCROLL ? delta : -delta),
+                           MAKELPARAM(pt.x, pt.y));
+        }
+        return 0;
+    }
     if (g_cfg.active && !g_closing) {   // the settings panel takes the mouse and the keyboard
         LRESULT result = 0;
         if (CfgMessage(hwnd, msg, wParam, lParam, result)) return result;
@@ -26258,6 +26463,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 
                     Render();
                 }
+                return 0;
+            }
+            if (g_dotsDrag && GetCapture() == hwnd) {   // dragging along the page dots: the page under the mouse
+                const Layout& L = g_layout;
+                float along = L.horizontal ? x - L.dots.left : y - L.dots.top;
+                float pos = std::clamp((along - L.dotsH * 0.45f - L.dotGap * 0.5f) / std::max(1.0f, L.dotGap), 0.0f, (float)std::max(0, L.pages - 1));
+                float target = std::clamp(pos * L.pageWidth, 0.0f, MaxScroll());
+                if (target != g_scrollTarget) { g_scrollTarget = target; StartFrames(); }
                 return 0;
             }
             int dot = (FolderSettled() && !g_swiping && g_pressed < 0) ? DotAt((float)x, (float)y) : -1;
@@ -26539,7 +26752,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (!FolderSettled()) return 0;
                 if (InRect(TitleRect(g_layout), (float)x, (float)y)) { BeginRename(); return 0; }
             }
-            if (FolderSettled()) { int dot = DotAt((float)x, (float)y); if (dot >= 0) { GoToPage(dot); return 0; } }
+            if (FolderSettled()) {
+                int dot = DotAt((float)x, (float)y);
+                if (dot >= 0) { GoToPage(dot); g_dotsDrag = true; SetCapture(hwnd); return 0; }   // (and dragged along them, the pages follow)
+            }
             SetCapture(hwnd); g_pressed = ItemAt(x, y); g_dragX = (float)x; g_dragY = (float)y;
             g_longPressTriggered = false;
             g_isDragging = false; g_swiping = false; g_swipeStartScroll = g_scrollTarget;
@@ -26552,6 +26768,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             int x = GET_X_LPARAM(lParam), y = GET_Y_LPARAM(lParam);
             if (g_barDrag.pending) { g_barDrag.pending = false; KillTimer(hwnd, kTimerBarHold); }
             if (g_barDrag.active) { BarDragDrop(hwnd); g_ignoreUp = false; return 0; }
+            if (g_dotsDrag) {   // let go of the page dots: on the nearest page
+                g_dotsDrag = false;
+                if (GetCapture() == hwnd) ReleaseCapture();
+                GoToPage((int)std::lround(g_scrollTarget / std::max(1.0f, g_layout.pageWidth)));
+                return 0;
+            }
             if (g_closing) { if (GetCapture() == hwnd) ReleaseCapture(); return 0; }
             if (g_ignoreUp) { g_ignoreUp = false; return 0; }
             if (g_chipPress) {
@@ -26701,6 +26923,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
                         items.push_back({Tr(L"Add app"), kMenuAddApps});
                         if (chip >= kChipCustom) items.push_back({Tr(L"Rename tab"), kMenuRenameTab});
                     }
+                    if (chip != kChipAll) {   // the tabs' order (All stays first)
+                        std::vector<int> seq = Chips();
+                        auto at = std::find(seq.begin(), seq.end(), chip);
+                        if (at != seq.end() && at - seq.begin() > 1) items.push_back({Tr(L"Move left"), kMenuTabLeft});
+                        if (at != seq.end() && at + 1 != seq.end()) items.push_back({Tr(L"Move right"), kMenuTabRight});
+                        separate();
+                    }
                     if (room) items.push_back({Tr(L"New tab"), kMenuNewTab});
                     if (hidden) items.push_back({Tr(L"Restore default tabs"), kMenuRestoreTabs});
                     if (ChipEditable(chip)) {
@@ -26834,6 +27063,17 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
             bool h = msg == WM_MOUSEHWHEEL;
             if (h && !g_layout.horizontal) return 0;
             if (g_layout.horizontal && Now() - g_lastFlip < 0.28) { g_wheelDelta = 0; return 0; }
+            {
+                int d = GET_WHEEL_DELTA_WPARAM(wParam);
+                // A touchpad sends small steps (not whole notches): the rows glide with the fingers instead of waiting for a
+                // notch's worth (a mouse wheel still moves whole rows)
+                if (!g_layout.horizontal && d % WHEEL_DELTA != 0) {
+                    g_wheelDelta = 0;
+                    g_scrollTarget = std::clamp(g_scrollTarget - d / (float)WHEEL_DELTA * g_layout.cellHeight, 0.0f, MaxScroll());
+                    StartFrames();
+                    return 0;
+                }
+            }
             g_wheelDelta += GET_WHEEL_DELTA_WPARAM(wParam);
             if (std::abs(g_wheelDelta) >= WHEEL_DELTA) {
                 int steps = g_wheelDelta / WHEEL_DELTA; g_wheelDelta %= WHEEL_DELTA;
@@ -26854,6 +27094,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_CLOSE: Close(); return 0;
         case WM_HOTKEY:
             if (wParam >= kHotkeyBase && wParam < kHotkeyBase + 7) OnCategoryShortcut((int)wParam - kHotkeyBase);
+            else if (wParam == kHotkeyOpen) {
+                bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0, ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0,
+                     shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+                if ((g_openShortcut.alt ? alt && !ctrl : ctrl && !alt) && shift == g_openShortcut.shift) Toggle();
+            }
             else if (wParam == kHotkeyVoice) {
                 // Only with its keys really held (Alt or Ctrl, and Shift as set): a plain Space must never start it
                 bool alt = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0, ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0,
@@ -26866,6 +27111,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         case WM_DESTROY:
             for (int tab : kShortcutTabs) UnregisterHotKey(hwnd, kHotkeyBase + tab);
             UnregisterHotKey(hwnd, kHotkeyVoice);
+            UnregisterHotKey(hwnd, kHotkeyOpen);
             KillTimer(hwnd, kTimerLongPress);
             KillTimer(hwnd, kTimerFileSearch);
             KillTimer(hwnd, kTimerAppsChanged); KillTimer(hwnd, kTimerStartCheck); KillTimer(hwnd, kTimerStartRects); UnwatchApps(); UnwatchStart();
@@ -26897,7 +27143,7 @@ DWORD WINAPI StartThread(void*) {
         }
     }
     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); OleInitialize(nullptr);
-    LoadSettings(); LoadFolders(); LoadCustomTabs(); LoadBuiltinTabs(); LoadCustomIcons();
+    LoadSettings(); LoadFolders(); LoadCustomTabs(); LoadBuiltinTabs(); LoadChipOrder(); LoadCustomIcons();
     LoadSearchHistory(); LoadLaunchCounts(); LoadDropItems();
     DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(g_dwrite.GetAddressOf()));
     D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, g_d2d.GetAddressOf());
