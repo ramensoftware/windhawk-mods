@@ -665,13 +665,13 @@ Novidades, ajuda e para mostrar o seu desktop: o servidor do Discord **[Windhawk
   - prev: "Win+Ctrl+Alt+Left"
     $name: "Previous segment"
     $name:pt-BR: "Trecho anterior"
-    $description: "In smooth scrolling: the previous window."
-    $description:pt-BR: "Na rolagem contínua: a janela anterior."
+    $description: "Zooms out to pick a segment. With zooming out off: slides like Shift + wheel."
+    $description:pt-BR: "Afasta a visão para escolher o trecho. Com o afastamento desligado: desliza como Shift + roda."
   - next: "Win+Ctrl+Alt+Right"
     $name: "Next segment"
     $name:pt-BR: "Próximo trecho"
-    $description: "In smooth scrolling: the next window."
-    $description:pt-BR: "Na rolagem contínua: a próxima janela."
+    $description: "Zooms out to pick a segment. With zooming out off: slides like Shift + wheel."
+    $description:pt-BR: "Afasta a visão para escolher o trecho. Com o afastamento desligado: desliza como Shift + roda."
   - home: "Win+Ctrl+Alt+Home"
     $name: "Back to the first segment"
     $name:pt-BR: "Voltar ao primeiro trecho"
@@ -716,6 +716,7 @@ Novidades, ajuda e para mostrar o seu desktop: o servidor do Discord **[Windhawk
 #include <cstring>
 #include <cwchar>
 #include <cwctype>
+#include <map>
 #include <string>
 #include <vector>
 #include <atomic>
@@ -1005,9 +1006,9 @@ static const CfgDef kCfg[] = {
      L"These keys + an arrow, like niri: ←/→ put the window into the neighboring column, or take it out of its column; ↑/↓ move it up or down in the column.",
      L"Estas teclas + uma seta, como no niri: ←/→ põem a janela na coluna vizinha ou a tiram da coluna; ↑/↓ a sobem ou descem na coluna.", 0, 0,
      nullptr, nullptr, 0, DEP_GRID},
-    {SEC_KEYS, CK_HOTKEY, L"hotkeys.prev", L"Win+Ctrl+Alt+Left", L"Previous segment", L"Trecho anterior", L"In smooth scrolling: the previous window.", L"Na rolagem contínua: a janela anterior.", 0, 0, nullptr, nullptr, 0,
+    {SEC_KEYS, CK_HOTKEY, L"hotkeys.prev", L"Win+Ctrl+Alt+Left", L"Previous segment", L"Trecho anterior", L"Zooms out to pick a segment. With zooming out off: slides like Shift + wheel.", L"Afasta a visão para escolher o trecho. Com o afastamento desligado: desliza como Shift + roda.", 0, 0, nullptr, nullptr, 0,
      DEP_CANVAS},
-    {SEC_KEYS, CK_HOTKEY, L"hotkeys.next", L"Win+Ctrl+Alt+Right", L"Next segment", L"Próximo trecho", L"In smooth scrolling: the next window.", L"Na rolagem contínua: a próxima janela.", 0, 0, nullptr, nullptr, 0,
+    {SEC_KEYS, CK_HOTKEY, L"hotkeys.next", L"Win+Ctrl+Alt+Right", L"Next segment", L"Próximo trecho", L"Zooms out to pick a segment. With zooming out off: slides like Shift + wheel.", L"Afasta a visão para escolher o trecho. Com o afastamento desligado: desliza como Shift + roda.", 0, 0, nullptr, nullptr, 0,
      DEP_CANVAS},
     {SEC_KEYS, CK_HOTKEY, L"hotkeys.home", L"Win+Ctrl+Alt+Home", L"Back to the first segment", L"Voltar ao primeiro trecho", nullptr, nullptr, 0, 0,
      nullptr, nullptr, 0, DEP_CANVAS},
@@ -1256,9 +1257,8 @@ static const TrRow kTrRows[] = {
     {L"Stack windows in a column (smooth scrolling)", {L"Apilar ventanas en una columna (desplazamiento continuo)", L"Empiler des fenêtres dans une colonne (défilement continu)", L"Fenster in einer Spalte stapeln (fließendes Scrollen)", L"Impila finestre in una colonna (scorrimento continuo)", L"在一列中堆叠窗口（连续滚动）"}},
     {L"These keys + an arrow, like niri: ←/→ put the window into the neighboring column, or take it out of its column; ↑/↓ move it up or down in the column.", {L"Estas teclas + una flecha, como en niri: ←/→ meten la ventana en la columna vecina o la sacan de su columna; ↑/↓ la suben o bajan en la columna.", L"Ces touches + une flèche, comme dans niri : ←/→ mettent la fenêtre dans la colonne voisine ou la sortent de sa colonne ; ↑/↓ la montent ou la descendent dans la colonne.", L"Diese Tasten + ein Pfeil, wie bei niri: ←/→ setzen das Fenster in die Nachbarspalte oder holen es aus seiner Spalte; ↑/↓ schieben es in der Spalte nach oben oder unten.", L"Questi tasti + una freccia, come in niri: ←/→ mettono la finestra nella colonna vicina o la tolgono dalla sua colonna; ↑/↓ la spostano su o giù nella colonna.", L"这些按键 + 方向键，与 niri 相同：←/→ 将窗口放入相邻列或移出所在列；↑/↓ 在列中上下移动。"}},
     {L"Previous segment", {L"Tramo anterior", L"Segment précédent", L"Vorheriger Abschnitt", L"Sezione precedente", L"上一个分段"}},
-    {L"In smooth scrolling: the previous window.", {L"En desplazamiento continuo: la ventana anterior.", L"En défilement continu : la fenêtre précédente.", L"Bei fließendem Scrollen: das vorherige Fenster.", L"Con lo scorrimento continuo: la finestra precedente.", L"连续滚动时：上一个窗口。"}},
+    {L"Zooms out to pick a segment. With zooming out off: slides like Shift + wheel.", {L"Aleja la vista para elegir el tramo. Con el alejamiento desactivado: se desliza como Mayús + rueda.", L"Éloigne la vue pour choisir le segment. Sans l’éloignement : glisse comme Maj + molette.", L"Zoomt heraus, um den Abschnitt zu wählen. Ohne Herauszoomen: gleitet wie Umschalt + Mausrad.", L"Allontana la vista per scegliere il tratto. Senza l’allontanamento: scorre come Maiusc + rotellina.", L"缩小视图以选择段。关闭缩小视图时：像 Shift + 滚轮一样滑动。"}},
     {L"Next segment", {L"Tramo siguiente", L"Segment suivant", L"Nächster Abschnitt", L"Sezione successiva", L"下一个分段"}},
-    {L"In smooth scrolling: the next window.", {L"En desplazamiento continuo: la ventana siguiente.", L"En défilement continu : la fenêtre suivante.", L"Bei fließendem Scrollen: das nächste Fenster.", L"Con lo scorrimento continuo: la finestra successiva.", L"连续滚动时：下一个窗口。"}},
     {L"Back to the first segment", {L"Volver al primer tramo", L"Revenir au premier segment", L"Zurück zum ersten Abschnitt", L"Torna alla prima sezione", L"回到第一个分段"}},
     {L"Overview to organize", {L"Vista general para organizar", L"Vue d’ensemble pour organiser", L"Übersicht zum Ordnen", L"Panoramica per organizzare", L"整理用概览"}},
     {L"Drag windows between segments (smooth scrolling: drop on the middle of a window to stack them), G changes the layout, Esc goes back.", {L"Arrastra ventanas entre tramos (desplazamiento continuo: suéltala en el centro de otra ventana para apilarlas), G cambia el diseño, Esc vuelve.", L"Faites glisser des fenêtres entre segments (défilement continu : déposez-la au milieu d’une autre pour les empiler), G change la disposition, Échap revient.", L"Fenster zwischen Abschnitten ziehen (fließendes Scrollen: auf die Mitte eines anderen Fensters ziehen, um sie zu stapeln), G wechselt das Layout, Esc geht zurück.", L"Trascina le finestre tra le sezioni (scorrimento continuo: rilasciala al centro di un’altra per impilarle), G cambia layout, Esc torna indietro.", L"在分段之间拖动窗口（连续滚动：拖到另一个窗口中间即可堆叠），G 切换布局，Esc 返回。"}},
@@ -1267,6 +1267,7 @@ static const TrRow kTrRows[] = {
     {L"Arrangements", {L"Disposiciones", L"Dispositions", L"Anordnungen", L"Disposizioni", L"布局方案"}},
     {L"These keys + 1, 2 or 3 put the open windows back as saved; + Shift saves the current arrangement. Also in the tray menu.", {L"Estas teclas + 1, 2 o 3 devuelven las ventanas abiertas a la disposición guardada; + Mayús guarda la disposición actual. También en el menú de la bandeja.", L"Ces touches + 1, 2 ou 3 remettent les fenêtres ouvertes comme enregistré ; + Maj enregistre la disposition actuelle. Aussi dans le menu de la zone de notification.", L"Diese Tasten + 1, 2 oder 3 stellen die offenen Fenster wie gespeichert wieder her; + Umschalt speichert die aktuelle Anordnung. Auch im Infobereich-Menü.", L"Questi tasti + 1, 2 o 3 riportano le finestre aperte come salvato; + Maiusc salva la disposizione attuale. Anche nel menu dell’area di notifica.", L"这些键 + 1、2 或 3 将打开的窗口恢复为保存的布局；再加 Shift 保存当前布局。也可在托盘菜单中使用。"}},
     {L"Arrangement %d", {L"Disposición %d", L"Disposition %d", L"Anordnung %d", L"Disposizione %d", L"布局方案 %d"}},
+    {L"Could not be saved.", {L"No se pudo guardar.", L"Impossible d’enregistrer.", L"Konnte nicht gespeichert werden.", L"Impossibile salvare.", L"无法保存。"}},
     {L"Saved.", {L"Guardada.", L"Enregistrée.", L"Gespeichert.", L"Salvata.", L"已保存。"}},
     {L"Windows put back in place.", {L"Ventanas de vuelta en su lugar.", L"Fenêtres remises en place.", L"Fenster wieder an ihrem Platz.", L"Finestre rimesse al loro posto.", L"窗口已恢复到原位。"}},
     {L"Nothing saved in this one yet.", {L"Aún no hay nada guardado aquí.", L"Rien n’est encore enregistré ici.", L"Hier ist noch nichts gespeichert.", L"Qui non è ancora salvato niente.", L"这里还没有保存任何内容。"}},
@@ -1468,8 +1469,8 @@ static const HelpRow kHelpRows[] = {
     {L"hotkeys.monocle", {L"Shows one window at a time, filling the screen, for focusing on a single task. Press it again to return to the normal grid.", L"Mostra uma janela por vez, ocupando a tela toda, para focar numa tarefa só. Aperte de novo para voltar à grade normal.", L"Muestra una ventana a la vez, ocupando toda la pantalla, para concentrarte en una sola tarea. Púlsalo otra vez para volver a la cuadrícula normal.", L"Affiche une fenêtre à la fois, en plein écran, pour se concentrer sur une seule tâche. Appuyez de nouveau pour revenir à la grille normale.", L"Zeigt jeweils ein Fenster bildschirmfüllend, um sich auf eine Aufgabe zu konzentrieren. Erneut drücken, um zum normalen Raster zurückzukehren.", L"Mostra una finestra alla volta, a tutto schermo, per concentrarti su un solo compito. Premilo di nuovo per tornare alla griglia normale.", L"每次只显示一个窗口并占满屏幕，便于专注于一项任务。再按一次即可回到普通网格。"}},
     {L"hotkeys.swap", {L"Hold these keys and press an arrow to swap the active window with its neighbor in that direction. With smooth scrolling: ← and → move the window's column along the row, ↑ and ↓ make the column wider or narrower. To change it, click it and press only the keys you want to hold (the arrows are added by themselves).", L"Segure estas teclas e aperte uma seta para trocar a janela ativa de lugar com a vizinha naquela direção. Na rolagem contínua: ← e → movem a coluna da janela pela fila, ↑ e ↓ deixam a coluna mais larga ou mais estreita. Para mudar, clique e aperte só as teclas que você quer segurar (as setas entram sozinhas).", L"Mantén estas teclas y pulsa una flecha para intercambiar la ventana activa con su vecina en esa dirección. En el desplazamiento continuo: ← y → mueven la columna de la ventana por la fila, ↑ y ↓ hacen la columna más ancha o más estrecha. Para cambiarlo, haz clic y pulsa solo las teclas que quieres mantener (las flechas se añaden solas).", L"Maintenez ces touches et appuyez sur une flèche pour échanger la fenêtre active avec sa voisine dans cette direction. En défilement continu : ← et → déplacent la colonne de la fenêtre le long de la rangée, ↑ et ↓ élargissent ou rétrécissent la colonne. Pour le changer, cliquez et appuyez seulement sur les touches à maintenir (les flèches s’ajoutent toutes seules).", L"Halten Sie diese Tasten und drücken Sie einen Pfeil, um das aktive Fenster mit seinem Nachbarn in dieser Richtung zu tauschen. Beim fließenden Scrollen: ← und → verschieben die Spalte des Fensters in der Reihe, ↑ und ↓ machen die Spalte breiter oder schmaler. Zum Ändern klicken und nur die zu haltenden Tasten drücken (die Pfeile kommen von selbst dazu).", L"Tieni premuti questi tasti e premi una freccia per scambiare la finestra attiva con la vicina in quella direzione. Nello scorrimento continuo: ← e → spostano la colonna della finestra lungo la fila, ↑ e ↓ rendono la colonna più larga o più stretta. Per cambiarlo, fai clic e premi solo i tasti da tenere (le frecce si aggiungono da sole).", L"按住这些键再按方向键，即可让活动窗口与该方向上的相邻窗口交换位置。在连续滚动中：← 和 → 沿着这一行移动窗口所在的列，↑ 和 ↓ 让该列变宽或变窄。要更改时，单击后只按下需要按住的键（方向键会自动加上）。"}},
     {L"hotkeys.stack", {L"Only with smooth scrolling, like in niri. Hold these keys and press an arrow: ← or → puts the active window into the column next to it (one above the other), or takes it out of its column again; ↑ or ↓ moves it up or down inside its column. You can also stack windows by dropping one onto the middle of another in the overview.", L"Só na rolagem contínua, como no niri. Segure estas teclas e aperte uma seta: ← ou → coloca a janela ativa na coluna do lado (uma em cima da outra), ou tira ela da coluna de novo; ↑ ou ↓ sobe ou desce a janela dentro da coluna. Você também empilha janelas soltando uma no meio de outra na visão afastada.", L"Solo con desplazamiento continuo, como en niri. Mantén estas teclas y pulsa una flecha: ← o → mete la ventana activa en la columna de al lado (una encima de otra) o la saca de su columna; ↑ o ↓ la sube o baja dentro de la columna. También puedes apilar ventanas soltando una en el centro de otra en la vista alejada.", L"Uniquement en défilement continu, comme dans niri. Maintenez ces touches et appuyez sur une flèche : ← ou → met la fenêtre active dans la colonne voisine (l’une au-dessus de l’autre) ou l’en ressort ; ↑ ou ↓ la monte ou la descend dans sa colonne. Vous pouvez aussi empiler des fenêtres en en déposant une au milieu d’une autre dans la vue éloignée.", L"Nur beim fließenden Scrollen, wie in niri. Halten Sie diese Tasten und drücken Sie einen Pfeil: ← oder → setzt das aktive Fenster in die Nachbarspalte (übereinander) oder holt es wieder heraus; ↑ oder ↓ bewegt es in seiner Spalte nach oben oder unten. Fenster lassen sich auch stapeln, indem Sie in der Übersicht eines auf die Mitte eines anderen ziehen.", L"Solo con lo scorrimento continuo, come in niri. Tieni premuti questi tasti e premi una freccia: ← o → mette la finestra attiva nella colonna accanto (una sopra l’altra) o la toglie di nuovo dalla colonna; ↑ o ↓ la sposta su o giù nella colonna. Puoi anche impilare le finestre trascinandone una al centro di un’altra nella vista allontanata.", L"仅限连续滚动，与 niri 相同。按住这些键再按方向键：← 或 → 把活动窗口放进旁边的列（上下叠放），或再把它从列中取出；↑ 或 ↓ 在列内上下移动它。也可以在缩小视图中把一个窗口拖到另一个窗口中间来叠放。"}},
-    {L"hotkeys.prev", {L"Slides to the previous segment. With smooth scrolling: to the previous window in the row.", L"Desliza para o trecho anterior. Na rolagem contínua: para a janela anterior da fila.", L"Se desliza al tramo anterior. En el desplazamiento continuo: a la ventana anterior de la fila.", L"Glisse vers le segment précédent. En défilement continu : vers la fenêtre précédente de la rangée.", L"Gleitet zum vorherigen Abschnitt. Beim fließenden Scrollen: zum vorherigen Fenster der Reihe.", L"Scorre alla sezione precedente. Nello scorrimento continuo: alla finestra precedente della fila.", L"滑到上一个分段。在连续滚动中：滑到这一行中的上一个窗口。"}},
-    {L"hotkeys.next", {L"Slides to the next segment. With smooth scrolling: to the next window in the row.", L"Desliza para o próximo trecho. Na rolagem contínua: para a próxima janela da fila.", L"Se desliza al siguiente tramo. En el desplazamiento continuo: a la siguiente ventana de la fila.", L"Glisse vers le segment suivant. En défilement continu : vers la fenêtre suivante de la rangée.", L"Gleitet zum nächsten Abschnitt. Beim fließenden Scrollen: zum nächsten Fenster der Reihe.", L"Scorre alla sezione successiva. Nello scorrimento continuo: alla finestra successiva della fila.", L"滑到下一个分段。在连续滚动中：滑到这一行中的下一个窗口。"}},
+    {L"hotkeys.prev", {L"Goes to the segment on the left. With \u201cZoom out when changing segments\u201d on, the view zooms out so you can pick the place, and dives in when you release the keys. Turned off, it slides the desktop to the left exactly like Shift + mouse wheel; hold the keys to keep sliding.", L"Vai para o trecho da esquerda. Com \u201cAfastar a visão ao trocar de trecho\u201d ligado, a visão se afasta para você escolher o lugar e mergulha quando você solta as teclas. Desligado, desliza a área de trabalho para a esquerda exatamente como Shift + roda do mouse; segure as teclas para continuar deslizando.", L"Va al tramo de la izquierda. Con \u201cAlejar la vista al cambiar de tramo\u201d activado, la vista se aleja para que elijas el lugar y entra al soltar las teclas. Desactivado, desliza el escritorio a la izquierda igual que Mayús + rueda del ratón; mantén las teclas para seguir deslizando.", L"Va au segment de gauche. Avec « Dézoomer en changeant de segment » activé, la vue s’éloigne pour choisir l’endroit et plonge au relâchement des touches. Désactivé, fait glisser le bureau vers la gauche exactement comme Maj + molette ; maintenez les touches pour continuer.", L"Wechselt zum Abschnitt links. Ist „Beim Abschnittswechsel herauszoomen“ an, zoomt die Ansicht heraus, damit Sie den Ort wählen, und taucht beim Loslassen der Tasten ein. Ausgeschaltet verschiebt es den Desktop nach links genau wie Umschalt + Mausrad; Tasten gedrückt halten, um weiterzugleiten.", L"Va al tratto a sinistra. Con «Allontana la vista cambiando sezione» attivo, la vista si allontana per scegliere il posto e rientra al rilascio dei tasti. Disattivato, fa scorrere il desktop a sinistra esattamente come Maiusc + rotellina; tieni premuti i tasti per continuare.", L"前往左侧的分段。开启“切换分段时缩小视图”时，视图会缩小以便选择位置，松开按键即进入。关闭时，会像 Shift + 鼠标滚轮一样把桌面向左滑动；按住按键可持续滑动。"}},
+    {L"hotkeys.next", {L"Goes to the segment on the right. With \u201cZoom out when changing segments\u201d on, the view zooms out so you can pick the place, and dives in when you release the keys. Turned off, it slides the desktop to the right exactly like Shift + mouse wheel; hold the keys to keep sliding.", L"Vai para o trecho da direita. Com \u201cAfastar a visão ao trocar de trecho\u201d ligado, a visão se afasta para você escolher o lugar e mergulha quando você solta as teclas. Desligado, desliza a área de trabalho para a direita exatamente como Shift + roda do mouse; segure as teclas para continuar deslizando.", L"Va al tramo de la derecha. Con \u201cAlejar la vista al cambiar de tramo\u201d activado, la vista se aleja para que elijas el lugar y entra al soltar las teclas. Desactivado, desliza el escritorio a la derecha igual que Mayús + rueda del ratón; mantén las teclas para seguir deslizando.", L"Va au segment de droite. Avec « Dézoomer en changeant de segment » activé, la vue s’éloigne pour choisir l’endroit et plonge au relâchement des touches. Désactivé, fait glisser le bureau vers la droite exactement comme Maj + molette ; maintenez les touches pour continuer.", L"Wechselt zum Abschnitt rechts. Ist „Beim Abschnittswechsel herauszoomen“ an, zoomt die Ansicht heraus, damit Sie den Ort wählen, und taucht beim Loslassen der Tasten ein. Ausgeschaltet verschiebt es den Desktop nach rechts genau wie Umschalt + Mausrad; Tasten gedrückt halten, um weiterzugleiten.", L"Va al tratto a destra. Con «Allontana la vista cambiando sezione» attivo, la vista si allontana per scegliere il posto e rientra al rilascio dei tasti. Disattivato, fa scorrere il desktop a destra esattamente come Maiusc + rotellina; tieni premuti i tasti per continuare.", L"前往右侧的分段。开启“切换分段时缩小视图”时，视图会缩小以便选择位置，松开按键即进入。关闭时，会像 Shift + 鼠标滚轮一样把桌面向右滑动；按住按键可持续滑动。"}},
     {L"hotkeys.home", {L"Goes straight back to the beginning of the desktop.", L"Volta direto para o começo da área de trabalho.", L"Vuelve directamente al principio del escritorio.", L"Revient directement au début du bureau.", L"Springt direkt zum Anfang des Desktops zurück.", L"Torna direttamente all’inizio del desktop.", L"直接回到桌面的开头。"}},
     {L"hotkeys.overview", {L"Zooms out to show the whole desktop so you can organize it. Drag a window to another place to move it; with smooth scrolling, drop it on the middle of another window to stack them. Use the arrows to choose a window, G to change the layout, and Esc (or the shortcut again) to go back.", L"Afasta a visão para mostrar a área de trabalho inteira e você organizar. Arraste uma janela para outro lugar para mudá-la de posição; na rolagem contínua, solte no meio de outra janela para empilhar as duas. Use as setas para escolher uma janela, G para trocar o layout e Esc (ou o atalho de novo) para voltar.", L"Aleja la vista para mostrar todo el escritorio y que lo organices. Arrastra una ventana a otro lugar para moverla; en el desplazamiento continuo, suéltala en el centro de otra ventana para apilarlas. Usa las flechas para elegir una ventana, G para cambiar el diseño y Esc (o el atajo otra vez) para volver.", L"Éloigne la vue pour montrer tout le bureau et l’organiser. Faites glisser une fenêtre ailleurs pour la déplacer ; en défilement continu, déposez-la au milieu d’une autre pour les empiler. Les flèches choisissent une fenêtre, G change la disposition, et Échap (ou le raccourci à nouveau) revient.", L"Zoomt heraus und zeigt den ganzen Desktop, damit Sie ihn ordnen können. Ziehen Sie ein Fenster an eine andere Stelle, um es zu verschieben; beim fließenden Scrollen legen Sie es auf die Mitte eines anderen Fensters, um sie zu stapeln. Mit den Pfeilen wählen Sie ein Fenster, G wechselt das Layout, Esc (oder das Kürzel erneut) führt zurück.", L"Allontana la vista per mostrare tutto il desktop e organizzarlo. Trascina una finestra in un altro punto per spostarla; nello scorrimento continuo, rilasciala al centro di un’altra finestra per impilarle. Usa le frecce per scegliere una finestra, G per cambiare layout ed Esc (o di nuovo la scorciatoia) per tornare.", L"缩小视图显示整个桌面，方便你整理。把窗口拖到别处即可移动它；在连续滚动中，把它放到另一个窗口的中间即可叠放。用方向键选择窗口，按 G 切换布局，按 Esc（或再按一次快捷键）返回。"}},
     {L"hotkeys.moveNext", {L"Takes the active window with you to the next segment. With smooth scrolling: moves it one place forward in the row.", L"Leva a janela ativa com você para o próximo trecho. Na rolagem contínua: move a janela um lugar para a frente na fila.", L"Lleva la ventana activa contigo al siguiente tramo. En el desplazamiento continuo: la mueve un lugar hacia delante en la fila.", L"Emmène la fenêtre active avec vous vers le segment suivant. En défilement continu : la déplace d’une place vers l’avant dans la rangée.", L"Nimmt das aktive Fenster mit zum nächsten Abschnitt. Beim fließenden Scrollen: verschiebt es um einen Platz nach vorn in der Reihe.", L"Porta con te la finestra attiva alla sezione successiva. Nello scorrimento continuo: la sposta di un posto in avanti nella fila.", L"把活动窗口一起带到下一个分段。在连续滚动中：把它在这一行中向前移一个位置。"}},
@@ -1786,6 +1787,7 @@ struct Item {
     int col = -1;      // coluna da fila em que ela está (as do mesmo número ficam empilhadas)
     bool stacked = false;   // fica embaixo da janela anterior da fila, na mesma coluna (como no niri)
     bool maxCol = false;    // foi maximizada: coluna da largura da tela, que fica no fim da fila
+    bool filled = false;    // widened once to fill a sliver at the screen's edge (never again: the widths don't drift)
     LONG extraW = 0;        // "na borda": a coluna antes das maximizadas cresce para cobrir o vão até elas
     LONG adaptW = 0;        // largura atual da última da fila (que acompanha a visão)
     int adaptOff = INT_MIN; // posição da visão em que adaptW foi calculada
@@ -1954,6 +1956,7 @@ static bool IsManageable(HWND h, bool allowAppCloak = false) {
     wchar_t cls[64] = L"";
     GetClassNameW(h, cls, 64);
     if (owned && !wcscmp(cls, L"#32770")) return false;  // dialogs (open/save, properties...) never
+    if (owned && !IsWindowEnabled(GetWindow(h, GW_OWNER))) return false;  // a modal dialog of any kind: it disables its owner
     LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
     LONG_PTR st = GetWindowLongPtrW(h, GWL_STYLE);
 
@@ -6037,22 +6040,39 @@ static HMONITOR MonFromKey(const std::wstring& k) {
     return m && GetMonitorInfoW(m, &mi) && mi.rcMonitor.left == pt.x && mi.rcMonitor.top == pt.y ? m : nullptr;
 }
 
+// Stored as arrangementN_count plus one value per window (arrangementN_0, arrangementN_1...), each one
+// tab-separated line: portable Windhawk keeps mod storage in an INI file, which can't hold line breaks.
+static std::wstring ArrKey(int slot, int k) {
+    return L"arrangement" + std::to_wstring(slot) + (k < 0 ? std::wstring(L"_count") : L"_" + std::to_wstring(k));
+}
+
 static void SaveArrangement(int slot) {
-    std::wstring out;
+    const int before = std::max(0, Wh_GetIntValue(ArrKey(slot, -1).c_str(), 0));
     int n = 0;
+    bool ok = true;
     for (const auto& it : g_items) {
         if (!IsWindow(it.h)) continue;
+        if (n >= 200) break;
         wchar_t cls[64] = L"";
         GetClassNameW(it.h, cls, 64);
         wchar_t line[512];
-        swprintf(line, 512, L"%s\t%s\t%s\t%d\t%d\t%.4f\t%d\t%ld\t%d\t%.4f\t%.4f\n", Lower(WindowExeName(it.h)).c_str(), cls,
+        swprintf(line, 512, L"%s\t%s\t%s\t%d\t%d\t%.4f\t%d\t%ld\t%d\t%.4f\t%.4f", Lower(WindowExeName(it.h)).c_str(), cls,
                  MonKey(it.mon).c_str(), (int)it.strip, it.seg, it.pos, (int)it.stacked, (long)it.colW, (int)it.floating,
                  it.wx, it.wy);
-        if (out.size() + wcslen(line) > 7900) break;
-        out += line;
+        if (!Wh_SetStringValue(ArrKey(slot, n).c_str(), line)) {
+            ok = false;
+            break;
+        }
         n++;
     }
-    Wh_SetStringValue((L"arrangement" + std::to_wstring(slot)).c_str(), out.c_str());
+    if (ok) ok = Wh_SetIntValue(ArrKey(slot, -1).c_str(), n) != FALSE;
+    for (int k = n; k < before; k++) Wh_DeleteValue(ArrKey(slot, k).c_str());  // windows of an older, longer save
+    Wh_DeleteValue((L"arrangement" + std::to_wstring(slot)).c_str());          // the old one-value format
+    if (!ok) {
+        Wh_Log(L"Arrangement %d could not be saved (the mod's storage refused it)", slot);
+        NotifyArrangement(4, slot);
+        return;
+    }
     Wh_Log(L"Arrangement %d saved (%d windows)", slot, n);
     NotifyArrangement(1, slot);
 }
@@ -6064,6 +6084,8 @@ static void FillColumn(HWND h, LONG add) {
     if (i < 0 || add <= 0) return;
     Item& me = g_items[i];
     if (!me.strip || me.floating || me.col < 0 || IsZoomed(h) || IsIconic(h)) return;
+    for (const auto& o : g_items)
+        if (o.strip && o.col == me.col && o.filled) return;  // this column already filled one: widths don't drift
     MONITORINFO mi{sizeof(mi)};
     if (!GetMonitorInfoW(PrimaryMon(), &mi)) return;
     const LONG maxW = std::max<LONG>(200, (mi.rcWork.right - mi.rcWork.left) - 2 * Px(g_cfg.padding));
@@ -6082,6 +6104,7 @@ static void FillColumn(HWND h, LONG add) {
     for (auto& o : g_items)
         if (o.strip && !o.floating && o.col == c) {
             o.colW = w;
+            o.filled = true;
             o.maxCol = false;
             o.extraW = 0;
             o.lW = 0;
@@ -6094,9 +6117,13 @@ static void FillColumn(HWND h, LONG add) {
 
 static void LoadArrangement(int slot) {
     if (g_radial.active || g_mres.active || g_mmove.active) return;  // a mouse gesture holds a window right now
-    std::vector<wchar_t> buf(8192, L'\0');
-    Wh_GetStringValue((L"arrangement" + std::to_wstring(slot)).c_str(), buf.data(), buf.size());
-    const std::wstring all = buf.data();
+    std::wstring all;
+    const int count = std::clamp(Wh_GetIntValue(ArrKey(slot, -1).c_str(), 0), 0, 200);
+    for (int k = 0; k < count; k++) {
+        wchar_t line[512] = L"";
+        Wh_GetStringValue(ArrKey(slot, k).c_str(), line, 512);
+        if (line[0]) all += std::wstring(line) + L"\n";
+    }
     if (all.empty()) {
         Wh_Log(L"Arrangement %d: nothing saved yet", slot);
         NotifyArrangement(3, slot);
@@ -6149,7 +6176,7 @@ static void LoadArrangement(int slot) {
         const Want& W = wants[w];
         it.seq = ++seq;  // the saved order
         if (HMONITOR m = MonFromKey(W.mon)) it.mon = m;
-        it.strip = W.strip && StripActive() && it.mon == PrimaryMon();
+        it.strip = StripActive() && it.mon == PrimaryMon();  // the same rule as a new window (OnAdd)
         it.seg = W.seg;
         it.pos = W.pos;
         it.stacked = W.stacked != 0;
@@ -6163,12 +6190,25 @@ static void LoadArrangement(int slot) {
         it.to = RECT{0, 0, 0, 0};
         placed++;
     }
-    // windows that weren't in the arrangement keep their order, after the ones that were
+    // windows that weren't in the arrangement keep their order, after the ones that were (in the row too)
+    double lastPos = 0;
     for (size_t k = 0; k < g_items.size(); k++)
-        if (!taken[k]) {
-            g_items[k].seq = ++seq;
-            g_items[k].to = RECT{0, 0, 0, 0};
+        if (taken[k] && g_items[k].strip) lastPos = std::max(lastPos, g_items[k].pos);
+    std::vector<size_t> rest;
+    for (size_t k = 0; k < g_items.size(); k++)
+        if (!taken[k]) rest.push_back(k);
+    std::stable_sort(rest.begin(), rest.end(), [](size_t x, size_t y) { return g_items[x].pos < g_items[y].pos; });
+    for (size_t k : rest) {
+        Item& it = g_items[k];
+        it.seq = ++seq;
+        it.to = RECT{0, 0, 0, 0};
+        if (it.strip) {
+            lastPos += 1000;
+            it.pos = lastPos;
+            it.stacked = false;
+            it.stackSet = true;
         }
+    }
     std::stable_sort(g_items.begin(), g_items.end(), [](const Item& x, const Item& y) { return x.seq < y.seq; });
     g_seqNext = std::max<long>(g_seqNext, seq);
     Wh_Log(L"Arrangement %d brought back: %d of %d windows placed", slot, placed, (int)wants.size());
@@ -6221,7 +6261,11 @@ static void OnHotkey(int id) {
             } else {
                 g_items[i].floating = !g_items[i].floating;
             }
-            if (!g_items[i].floating) g_items[i].to = RECT{0, 0, 0, 0};
+            if (!g_items[i].floating) {
+                g_items[i].to = RECT{0, 0, 0, 0};
+                // never had a place in the row (it floated from the start, e.g. a small window): the end, like a new one
+                if (g_items[i].strip && g_stripCont && g_items[i].pos == 0) g_items[i].pos = StripPosEnd(&g_items[i]);
+            }
             Retile();
             break;
         }
@@ -10143,6 +10187,7 @@ void RequestPages(int dir) {
 
 void Stop() {
     if (!g_stopEvent) return;
+    ::g_viewLocked = false;  // presentation mode belongs to the endless desktop: it ends with it
     SetEvent(g_stopEvent);
     HWND w = g_msgWnd.load();
     if (w) PostMessageW(w, WM_APP_EXIT, 0, 0);
@@ -10689,6 +10734,15 @@ static std::wstring ChoiceLabel(const CfgDef& d, const std::wstring& v) {
     return d.no ? Tr(d.o[0].en, d.o[0].pt) : v;
 }
 
+// The choice shown on the button: without the explanation in parentheses (the list shows it whole), so long
+// choices like "As the layout says (two columns: half, three: a third)" aren't cut with "…".
+static std::wstring ChipLabel(const CfgDef& d, const std::wstring& v) {
+    std::wstring lab = ChoiceLabel(d, v);
+    const size_t p = lab.find(L" (");
+    if (p != std::wstring::npos && p > 0) lab.resize(p);
+    return lab;
+}
+
 static std::wstring HotkeyLabel(const CfgDef& d, const std::wstring& v) {
     if (v.empty()) return Tr(L"Off", L"Desligado");
     if (d.k == CK_ARROWS && !wcscmp(d.key, L"hotkeys.arrangements")) return v + L"+1/2/3";
@@ -10855,9 +10909,68 @@ static void CapAction(int i) {
     else if (i == 2) PostMessageW(g_wnd, WM_CLOSE, 0, 0);
 }
 
-static float RowHeight(const CfgDef& d, float width) {
+// The text under an option's name: its description, or why it's off; in a search, its section first.
+static std::wstring RowDesc(const CfgDef& d, bool on, const std::wstring& why, bool showSection) {
+    std::wstring desc = on ? (Tr(d.dEn, d.dPt) ? Tr(d.dEn, d.dPt) : L"") : why;
+    if (showSection) desc = std::wstring(Tr(kSections[d.sec].en, kSections[d.sec].pt)) + (desc.empty() ? L"" : L"  ·  " + desc);
+    return desc;
+}
+
+// How wide the control at the right of a row is (the same sizes DrawControl uses), so the texts know their room.
+static float CtlWidth(const CfgDef& d) {
+    const std::wstring v = CfgStr(d.key);
+    switch (d.k) {
+        case CK_BOOL: return 42;
+        case CK_CHOICE: return std::min(300.0f, TextWidth(ChipLabel(d, v), 13) + 40);
+        case CK_COLOR: {
+            bool ok;
+            HexColor(v, &ok);
+            std::wstring lab = ok ? L"#" + v.substr(0, 6) : Tr(L"None", L"Nenhuma");
+            for (auto& ch : lab) ch = (wchar_t)towupper(ch);
+            return TextWidth(lab, 12.5f) + 46;
+        }
+        case CK_HOTKEY:
+        case CK_ARROWS:  // the wider of the two labels, so the row doesn't change height while a shortcut is recorded
+            return std::max({120.0f, TextWidth(HotkeyLabel(d, v), 12.5f) + 24,
+                             TextWidth(Tr(L"Press the keys…", L"Aperte as teclas…"), 12.5f) + 24});
+        case CK_TEXT: return 280;
+        case CK_BUTTON: return TextWidth(Tr(d.en, d.pt), 13) + 28;
+        default: return 0;
+    }
+}
+
+// Room for the name and the description: from the row's left padding to the control (as in DrawRow).
+static float TextRoom(const CfgDef& d, float rowW) {
+    if (d.k == CK_INT) return rowW - 260 - 14;
+    const float cw = CtlWidth(d);
+    return rowW - 14 - (cw > 0 ? 14 + cw : 240) - 16;
+}
+
+// Height of wrapped text, remembered: rows are measured on every frame while the panel scrolls.
+static float CachedHeight(const std::wstring& s, float size, float width) {
+    static std::map<std::wstring, float> cache;
+    if (s.empty() || width <= 0) return 0;
+    const std::wstring key = std::to_wstring((int)(size * 10)) + L"|" + std::to_wstring((int)width) + L"|" + s;
+    auto f = cache.find(key);
+    if (f != cache.end()) return f->second;
+    if (cache.size() > 4000) cache.clear();
+    const float h = TextHeight(s, size, width);
+    cache[key] = h;
+    return h;
+}
+
+// A row grows to fit its name and its whole description, wrapped into lines, instead of cutting them with "…".
+static float RowHeight(int idx, float width, bool showSection) {
+    const CfgDef& d = kCfg[idx];
     if (d.k == CK_INFO) return TextHeight(Tr(d.en, d.pt), 12.5f, width - 28) + 24;
-    return (d.dEn || d.dPt) ? 58 : 46;
+    std::wstring why;
+    const bool on = DepOk(d.dep, &why);
+    const std::wstring desc = RowDesc(d, on, why, showSection);
+    const float room = TextRoom(d, width);
+    if (d.k == CK_BUTTON) return std::max(46.0f, CachedHeight(desc, 12.5f, room) + 24);
+    const float nameH = CachedHeight(Tr(d.en, d.pt), 13.5f, room);
+    if (desc.empty()) return std::max(46.0f, nameH + 24);
+    return std::max(58.0f, nameH + 2 + CachedHeight(desc, 11.5f, room) + 22);
 }
 
 // controle de um tipo, alinhado à direita em r; devolve a área clicável
@@ -10897,7 +11010,7 @@ static D2D1_RECT_F DrawControl(int idx, const CfgDef& d, D2D1_RECT_F row, const 
             return D2D1::RectF(0, 0, 0, 0);
         }
         case CK_CHOICE: {
-            std::wstring lab = ChoiceLabel(d, v);
+            std::wstring lab = ChipLabel(d, v);
             float w = std::min(300.0f, TextWidth(lab, 13) + 40);
             D2D1_RECT_F r = D2D1::RectF(right - w, cy - 14, right, cy + 14);
             Fill(r, 7, dim(Hovered(HK_ROW, idx) && on ? t.ctlHover : t.ctl));
@@ -10975,19 +11088,29 @@ static void DrawRow(int idx, D2D1_RECT_F row, const Theme& t, bool showSection) 
     D2D1_COLOR_F tc = t.text, sc = t.sub;
     tc.a *= a;
     sc.a *= on ? 1.0f : 0.8f;
-    std::wstring desc = on ? Tr(d.dEn, d.dPt) ? Tr(d.dEn, d.dPt) : L"" : why;
-    if (showSection) desc = std::wstring(Tr(kSections[d.sec].en, kSections[d.sec].pt)) + (desc.empty() ? L"" : L"  ·  " + desc);
+    const std::wstring desc = RowDesc(d, on, why, showSection);
     D2D1_RECT_F ctl = DrawControl(idx, d, row, t, on);
-    float labelRight = (ctl.right > ctl.left ? ctl.left : row.right - 240) - 16;
-    if (d.k == CK_INT) labelRight = row.right - 260;
+    // the same room RowHeight measured with, so the wrapped lines fit the row exactly
+    const float labelRight = row.left + 14 + TextRoom(d, row.right - row.left);
+    const std::wstring name = Tr(d.en, d.pt);
+    const float rowMid = (row.top + row.bottom) / 2;
     if (d.k == CK_BUTTON) {
-        Text(desc, D2D1::RectF(row.left + 14, row.top, labelRight, row.bottom), 12.5f, sc);
+        const float h = CachedHeight(desc, 12.5f, labelRight - row.left - 14);
+        Text(desc, D2D1::RectF(row.left + 14, rowMid - h / 2, labelRight, rowMid + h / 2 + 2), 12.5f, sc,
+             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, false, true);
     } else if (desc.empty()) {
-        Text(Tr(d.en, d.pt), D2D1::RectF(row.left + 14, row.top, labelRight, row.bottom), 13.5f, tc);
+        const float h = CachedHeight(name, 13.5f, labelRight - row.left - 14);
+        Text(name, D2D1::RectF(row.left + 14, rowMid - h / 2, labelRight, rowMid + h / 2 + 2), 13.5f, tc,
+             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, false, true);
     } else {
-        const float mid = (row.top + row.bottom) / 2;
-        Text(Tr(d.en, d.pt), D2D1::RectF(row.left + 14, mid - 19, labelRight, mid + 1), 13.5f, tc);
-        Text(desc, D2D1::RectF(row.left + 14, mid + 1, labelRight, mid + 19), 11.5f, sc);
+        // name and description as one block, centered in the row; both wrap instead of being cut with "…"
+        const float w = labelRight - row.left - 14;
+        const float nh = CachedHeight(name, 13.5f, w), dh = CachedHeight(desc, 11.5f, w);
+        const float top = rowMid - (nh + 2 + dh) / 2;
+        Text(name, D2D1::RectF(row.left + 14, top, labelRight, top + nh + 2), 13.5f, tc, DWRITE_FONT_WEIGHT_NORMAL,
+             DWRITE_TEXT_ALIGNMENT_LEADING, false, true);
+        Text(desc, D2D1::RectF(row.left + 14, top + nh + 2, labelRight, top + nh + 2 + dh + 2), 11.5f, sc,
+             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, false, true);
     }
     if (on && d.k != CK_INT) AddHit(ctl.right > ctl.left ? ctl : row, HK_ROW, idx);
     if (on && (d.k == CK_BOOL || d.k == CK_CHOICE)) AddHit(row, HK_ROW, idx);  // a linha inteira também liga/abre
@@ -11137,7 +11260,7 @@ static void DrawContent(const Theme& t) {
         while (j < rows.size()) {
             const CfgDef& d = kCfg[rows[j]];
             if (j > i && (d.k == CK_INFO || kCfg[rows[j - 1]].k == CK_INFO || (searching && d.sec != kCfg[rows[j - 1]].sec))) break;
-            h += RowHeight(d, x1 - x0);
+            h += RowHeight(rows[j], x1 - x0, searching);
             j++;
         }
         D2D1_RECT_F card = D2D1::RectF(x0, y, x1, y + h);
@@ -11148,7 +11271,7 @@ static void DrawContent(const Theme& t) {
         }
         float ry = y;
         for (size_t k = i; k < j; k++) {
-            const float rh = RowHeight(kCfg[rows[k]], x1 - x0);
+            const float rh = RowHeight(rows[k], x1 - x0, searching);
             D2D1_RECT_F row = D2D1::RectF(x0, ry, x1, ry + rh);
             if (k > i && !info) {
                 g_br->SetColor(t.sep);
@@ -11509,8 +11632,15 @@ static LRESULT CALLBACK KbProc(int code, WPARAM wp, LPARAM lp) {
     else if (mods.empty() && (k->vkCode == VK_BACK || k->vkCode == VK_DELETE)) kind = 3;
     else {
         const bool arrows = g_capture >= 0 && kCfg[g_capture].k == CK_ARROWS;
+        // the arrangements row: the modifiers + any key (1, 2, 3...), without Shift (Shift is what saves)
+        const bool anyKey = arrows && !wcscmp(kCfg[g_capture].key, L"hotkeys.arrangements");
         std::wstring name = KeyName(k->vkCode);
-        if (mods.empty() || name.empty() || (arrows && k->vkCode != VK_LEFT && k->vkCode != VK_RIGHT && k->vkCode != VK_UP && k->vkCode != VK_DOWN)) {
+        if (anyKey && mods.find(L"Shift+") != std::wstring::npos) {
+            delete res;
+            return 1;
+        }
+        if (mods.empty() || name.empty() ||
+            (arrows && !anyKey && k->vkCode != VK_LEFT && k->vkCode != VK_RIGHT && k->vkCode != VK_UP && k->vkCode != VK_DOWN)) {
             delete res;
             return 1;  // precisa de um modificador e de uma tecla conhecida (e, nas setas, de uma seta)
         }
@@ -12235,6 +12365,7 @@ static LRESULT CALLBACK MsgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 swprintf(title, 64, Tr(L"Arrangement %d", L"Arranjo %d"), (int)lp);
                 wcsncpy(nd.szInfoTitle, title, 63);
                 wcsncpy(nd.szInfo, wp == 11 ? Tr(L"Saved.", L"Salvo.")
+                                   : wp == 14 ? Tr(L"Could not be saved.", L"Não foi possível salvar.")
                                    : wp == 12 ? Tr(L"Windows put back in place.", L"Janelas de volta ao lugar.")
                                               : Tr(L"Nothing saved in this one yet.", L"Ainda não há nada salvo neste."), 255);
             } else {
