@@ -6066,8 +6066,10 @@ static void SaveArrangement(int slot) {
         n++;
     }
     if (ok) ok = Wh_SetIntValue(ArrKey(slot, -1).c_str(), n) != FALSE;
-    for (int k = n; k < before; k++) Wh_DeleteValue(ArrKey(slot, k).c_str());  // windows of an older, longer save
-    Wh_DeleteValue((L"arrangement" + std::to_wstring(slot)).c_str());          // the old one-value format
+    if (ok) {  // a failed save keeps whatever was there before
+        for (int k = n; k < before; k++) Wh_DeleteValue(ArrKey(slot, k).c_str());  // windows of an older, longer save
+        Wh_DeleteValue((L"arrangement" + std::to_wstring(slot)).c_str());          // the old one-value format
+    }
     if (!ok) {
         Wh_Log(L"Arrangement %d could not be saved (the mod's storage refused it)", slot);
         NotifyArrangement(4, slot);
@@ -6178,7 +6180,8 @@ static void LoadArrangement(int slot) {
         if (HMONITOR m = MonFromKey(W.mon)) it.mon = m;
         it.strip = StripActive() && it.mon == PrimaryMon();  // the same rule as a new window (OnAdd)
         it.seg = W.seg;
-        it.pos = W.pos;
+        // saved outside smooth scrolling (no row position): the saved order becomes the row's order
+        it.pos = (it.strip && g_stripCont && W.pos <= 0) ? 1000.0 * seq : W.pos;
         it.stacked = W.stacked != 0;
         it.stackSet = true;
         it.colW = W.colW;
