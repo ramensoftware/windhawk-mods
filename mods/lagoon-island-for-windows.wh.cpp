@@ -14,8 +14,8 @@
 // Copyright (c) 2026 Himanshu, MIT licensed — full licence text:
 // https://github.com/theonlyBatman-cave-bit/lagoon/blob/main/LICENSE
 // This build adds the tasks / notes / folders / reminders stores,
-// the file tray, safe storage (atomic writes, rotating backups, fail-closed
-// reads, JSON export) and the fullscreen auto-hide. See README.md for the list
+// the volume mixer and hidden-icons tabs, and safe storage (atomic writes,
+// rotating backups, fail-closed reads, JSON export). See README.md for the list
 // of changes. The upstream copyright notice and MIT licence still apply.
 
 // ==WindhawkModReadme==
@@ -50,18 +50,32 @@ media controls and system readouts.
 - **Folders** for both notes and tasks
 - **Smooth drag-to-reorder** in both lists
 - **Task links** that open a file or a URL
-- **File tray**, and **tray icon control** from inside the island
-- **Fullscreen auto-hide**
+- **Volume mixer** (per-app volume sliders and mute) and **Hidden icons** tab
 - **Safe storage**: atomic writes, two rotating backups (`.bak`, `.bak2`), and a
   refusal to save over a list that could not be read at startup
 - **JSON export**: right-click the folder button on the tasks or notes list →
   *"Export tasks & notes to JSON…"*
+
+## Network & external servers
+
+Lagoon only contacts external servers for the modules below (all plain HTTPS GET):
+
+| Host | What is sent | When | Setting to disable |
+| :--- | :--- | :--- | :--- |
+| `wttr.in` | City name (or IP geolocation if blank) | 3 s after start, then every 15 min | **Weather module** (on by default) |
+| `lrclib.net` | Track title, artist, album, duration | While a lyrics view is open | **Lyrics module** (off by default) |
+| `en.wiktionary.org`, `api.dictionaryapi.dev`, `en.wikipedia.org` | Your submitted search text | Only on Quick Lookup submit | **Quick Lookup** (off by default) |
 
 ## Your data
 
 Saved per Windows user inside Windhawk's mod storage folder: `tasks.dat` and
 `notes.dat`, plain text, each with `.bak` / `.bak2` copies next to it. **Back it
 up yourself if it matters** — use the JSON export.
+
+Enabling **Hidden Icons - control from the island** (off by default) lets you
+toggle `IsPromoted` in `HKCU\Control Panel\NotifyIconSettings\<key>`. That
+change is written to Windows' Explorer tray settings permanently and remains
+after Lagoon is disabled or removed.
 
 ## Known issues
 
@@ -444,10 +458,10 @@ MIT. The upstream copyright notice applies. Source:
     $description: Adds text labels (like "CPU") inside the game overlay bars.
   - Weather: true
     $name: Weather module
-    $description: Shows the weather on the right side of the pill. Turn off to only show the clock.
+    $description: Shows the weather on the right side of the pill (fetched from wttr.in). Turn off to only show the clock and disable wttr.in requests.
   - WeatherCity: ""
     $name: Weather City (Optional)
-    $description: Enter your city (e.g. London). Leave blank to use auto IP geolocation.
+    $description: Enter your city (e.g. London). Leave blank to let wttr.in locate you by IP address.
   - WeatherFahrenheit: false
     $name: Use Fahrenheit
     $description: Display weather temperature and wind speed in imperial units.
@@ -608,9 +622,9 @@ MIT. The upstream copyright notice applies. Source:
   - TrayIconsModule: true
     $name: Hidden Icons tab
     $description: Adds a tab showing running apps whose tray icon is hidden in the overflow area. Click one to bring that app up. Needs Windows 11 22H2 or newer.
-  - TrayIconsControl: true
+  - TrayIconsControl: false
     $name: Hidden Icons - control from the island
-    $description: Lets the Hidden Icons tab also list the icons that are currently shown in the taskbar corner (marked with a dot). Right-click a tile to open the app, move its icon into the hidden overflow, or show it in the taskbar; Ctrl+click a tile does the same toggle. Uses the same switch as Settings > Personalization > Taskbar > Other system tray icons. Turn off to list only hidden icons, with no toggling.
+    $description: Lets the Hidden Icons tab also list taskbar-corner icons (marked with a dot) and toggle them via right-click or Ctrl+click. Writes IsPromoted under HKCU\Control Panel\NotifyIconSettings (same switch as Windows Taskbar Settings); this change is permanent and stays after Lagoon is disabled or removed. Leave off to list hidden icons read-only.
   - MediaExpandBlocklist: ""
     $name: Never auto-expand for these apps
     $description: 'Comma-separated list of app or site names that should never make the island expand on a track change, while still updating quietly in the collapsed pill. Matched loosely against the media source and title, for example: chrome, tiktok, youtube.'
@@ -792,7 +806,7 @@ using namespace std::chrono_literals;
 
 namespace {
 
-constexpr wchar_t kWindowClass[] = L"Windhawk.DynamicIslandForWindows";
+constexpr wchar_t kWindowClass[] = L"Windhawk.LagoonIslandForWindows";
 constexpr UINT WM_APP_LAYOUT_CHANGED = WM_APP + 0x442;
 constexpr UINT WM_APP_NEW_EVENT = WM_APP + 0x443;
 constexpr UINT WM_APP_MOUSE_WAKE = WM_APP + 0x446;
@@ -1487,7 +1501,7 @@ struct Settings {
     bool foldersAsBoxes = false;   // Modules.FoldersStyle == "boxes" (grid instead of a row)
     bool mixerModule = true;       // Modules.MixerModule
     bool trayIconsModule = true;   // Modules.TrayIconsModule
-    bool trayIconsControl = true;  // Modules.TrayIconsControl
+    bool trayIconsControl = false; // Modules.TrayIconsControl
     UINT taskAddModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
     UINT taskAddVk = 'T';
     UINT noteAddModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
@@ -2568,6 +2582,7 @@ std::atomic<uint64_t> g_artGenerationCounter = 0;
 HWND g_hwnd = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_settingsChangedEvent = nullptr;
+HANDLE g_notificationWakeEvent = nullptr;
 HANDLE g_renderThread = nullptr;
 HANDLE g_mediaThread = nullptr;
 HANDLE g_audioThread = nullptr;
@@ -4074,10 +4089,12 @@ void ApplyLookupHotkey();  // forward declaration; defined with Quick Lookup
 void ApplyTaskHotkey();    // forward declaration; defined with Quick Lookup
 void ApplyNoteHotkey();    // forward declaration; defined with Quick Lookup
 void SaveTasks();          // forward declaration; defined with the File Tray store
+void LoadTasks();          // forward declaration; defined with the File Tray store
 void AddTask(const std::wstring& rawText, const std::wstring& extraLink = std::wstring());
 void CommitTaskEdit(const std::wstring& rawText, const std::wstring& extraLink, int storedIndex);
 void CommitNote(const std::wstring& rawText, const std::wstring& extraLink, int editIndex);
 void SaveNotes();          // forward declaration; defined with the File Tray store
+void LoadNotes();          // forward declaration; defined with the File Tray store
 void ExportAllDataToJson();  // forward declaration; defined after LoadNotes()
 void CommitFolder(int kind, const std::wstring& rawText, int editFolder);  // forward declaration; defined with the Notes box
 
@@ -4752,10 +4769,16 @@ void LoadSettings() {
     bool hotkeySettingChanged = false;
     bool backdropChanged = false;
     bool capsLockChanged = false;
+    bool notificationsChanged = false;
+    bool tasksPersistTurnedOn = false;
+    bool notesPersistTurnedOn = false;
     {
         std::lock_guard lock(g_settingsMutex);
         cityChanged = next.weatherCity != g_settings.weatherCity;
         capsLockChanged = next.capsLock != g_settings.capsLock;
+        notificationsChanged = next.notificationsEnabled != g_settings.notificationsEnabled;
+        tasksPersistTurnedOn = !g_settings.tasksPersist && next.tasksPersist;
+        notesPersistTurnedOn = !g_settings.notesPersist && next.notesPersist;
         hotkeySettingChanged =
             next.hideShowHotkeyEnabled != g_settings.hideShowHotkeyEnabled ||
             next.hideShowModifiers != g_settings.hideShowModifiers ||
@@ -4779,6 +4802,15 @@ void LoadSettings() {
     g_layoutDirty = true;
     if (cityChanged && g_settingsChangedEvent) {
         SetEvent(g_settingsChangedEvent);
+    }
+    if (notificationsChanged && g_notificationWakeEvent) {
+        SetEvent(g_notificationWakeEvent);
+    }
+    if (tasksPersistTurnedOn) {
+        LoadTasks();
+    }
+    if (notesPersistTurnedOn) {
+        LoadNotes();
     }
     // Installs or removes WH_KEYBOARD_LL to match. The keyboard thread would pick
     // this up on its next backstop tick anyway; this just makes it immediate.
@@ -7149,7 +7181,24 @@ DWORD WINAPI NotificationThreadProc(void*) {
         }
     }
 
+    auto waitForWakeOrStop = [](DWORD timeoutMs) {
+        if (g_notificationWakeEvent) {
+            HANDLE waits[2] = {g_stopEvent, g_notificationWakeEvent};
+            return WaitForMultipleObjects(2, waits, FALSE, timeoutMs) == WAIT_OBJECT_0;
+        }
+        return WaitForSingleObject(g_stopEvent, timeoutMs) == WAIT_OBJECT_0;
+    };
+
     while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
+        if (!GetSettingsCopy().notificationsEnabled) {
+            g_winrtNotificationsConnected.store(false, std::memory_order_relaxed);
+            firstPoll = true;
+            accessLogged = false;
+            if (waitForWakeOrStop(INFINITE)) {
+                break;
+            }
+            continue;
+        }
         try {
             auto listener = UserNotificationListener::Current();
             auto access = listener.RequestAccessAsync().get();
@@ -7169,7 +7218,7 @@ DWORD WINAPI NotificationThreadProc(void*) {
                     }
                     accessLogged = true;
                 }
-                WaitForSingleObject(g_stopEvent, 3000);
+                waitForWakeOrStop(3000);
                 continue;
             }
 
@@ -7180,6 +7229,11 @@ DWORD WINAPI NotificationThreadProc(void*) {
             g_winrtNotificationsConnected.store(true, std::memory_order_relaxed);
 
             while (WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
+                if (!GetSettingsCopy().notificationsEnabled) {
+                    g_winrtNotificationsConnected.store(false, std::memory_order_relaxed);
+                    firstPoll = true;
+                    break;
+                }
                 try {
                     auto notifications = listener.GetNotificationsAsync(NotificationKinds::Toast).get();
                     std::set<uint32_t> currentIds;
@@ -7191,7 +7245,7 @@ DWORD WINAPI NotificationThreadProc(void*) {
                     if (firstPoll) {
                         seenIds = std::move(currentIds);
                         firstPoll = false;
-                        WaitForSingleObject(g_stopEvent, 350);
+                        waitForWakeOrStop(1000);
                         continue;
                     }
 
@@ -7327,7 +7381,7 @@ DWORD WINAPI NotificationThreadProc(void*) {
                     break;
                 }
 
-                WaitForSingleObject(g_stopEvent, 350);
+                waitForWakeOrStop(1000);
             }
         } catch (const winrt::hresult_error& ex) {
             g_winrtNotificationsConnected.store(false, std::memory_order_relaxed);
@@ -7335,14 +7389,14 @@ DWORD WINAPI NotificationThreadProc(void*) {
                 Wh_Log(L"NotificationThreadProc connection error: %s (0x%08X). Retrying in 3s...", ex.message().c_str(), ex.to_abi());
                 accessLogged = true;
             }
-            WaitForSingleObject(g_stopEvent, 3000);
+            waitForWakeOrStop(3000);
         } catch (...) {
             g_winrtNotificationsConnected.store(false, std::memory_order_relaxed);
             if (!accessLogged) {
                 Wh_Log(L"NotificationThreadProc unknown connection exception. Retrying in 3s...");
                 accessLogged = true;
             }
-            WaitForSingleObject(g_stopEvent, 3000);
+            waitForWakeOrStop(3000);
         }
     }
 
@@ -8097,51 +8151,10 @@ void PushAudioChunks(BYTE* data, UINT32 frames, WAVEFORMATEX* format) {
 }
 
 // --- Weather Fetching Helpers ---
-std::string HttpGet(const wchar_t* host, const wchar_t* path, bool https = true) {
-    std::string response;
-    HINTERNET hSession = WinHttpOpen(L"DynamicIsland/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!hSession) {
-        Wh_Log(L"Weather HttpGet: WinHttpOpen failed with error %lu", GetLastError());
-        return response;
-    }
-
-    HINTERNET hConnect = WinHttpConnect(hSession, host, https ? INTERNET_DEFAULT_HTTPS_PORT : INTERNET_DEFAULT_HTTP_PORT, 0);
-    if (hConnect) {
-        HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, https ? WINHTTP_FLAG_SECURE : 0);
-        if (hRequest) {
-            if (WinHttpSendRequest(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-                WinHttpReceiveResponse(hRequest, nullptr)) {
-                DWORD size = 0;
-                DWORD downloaded = 0;
-                do {
-                    if (WinHttpQueryDataAvailable(hRequest, &size) && size > 0) {
-                        std::vector<char> buffer(size + 1);
-                        if (WinHttpReadData(hRequest, buffer.data(), size, &downloaded)) {
-                            buffer[downloaded] = '\0';
-                            response.append(buffer.data());
-                        } else {
-                            Wh_Log(L"Weather HttpGet: WinHttpReadData failed with error %lu", GetLastError());
-                        }
-                    }
-                } while (size > 0);
-            } else {
-                Wh_Log(L"Weather HttpGet: WinHttpSendRequest/ReceiveResponse failed with error %lu", GetLastError());
-            }
-            WinHttpCloseHandle(hRequest);
-        } else {
-            Wh_Log(L"Weather HttpGet: WinHttpOpenRequest failed with error %lu", GetLastError());
-        }
-        WinHttpCloseHandle(hConnect);
-    } else {
-        Wh_Log(L"Weather HttpGet: WinHttpConnect failed with error %lu", GetLastError());
-    }
-    WinHttpCloseHandle(hSession);
-    return response;
-}
+constexpr wchar_t kWeatherUserAgent[] =
+    L"Lagoon/" WH_MOD_VERSION L" (https://github.com/theonlyBatman-cave-bit/lagoon)";
 
 // HTTP GET that distinguishes "the server answered" from "the transport failed".
-// HttpGet() above returns an empty string for both, which is why a lyrics cache
-// cannot be built on it: a dropped connection would look like "no lyrics".
 struct HttpResult {
     bool ok = false;     // headers received AND the body was read to the end
     DWORD status = 0;    // HTTP status, valid only when ok
@@ -8295,7 +8308,8 @@ DWORD WINAPI WeatherThreadProc(void*) {
         }
 
         Wh_Log(L"Weather: Requesting weather from wttr.in/host: wttr.in, path: %s", url.c_str());
-        std::string wRes = HttpGet(L"wttr.in", url.c_str(), true);
+        const HttpResult httpRes = HttpGetEx(L"wttr.in", url.c_str(), true, kWeatherUserAgent);
+        const std::string& wRes = (httpRes.ok && httpRes.status == 200) ? httpRes.body : std::string();
 
         bool weatherCommitted = false;
 
@@ -8354,6 +8368,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
                     tempStr += 9;
                     while (*tempStr == ' ' || *tempStr == '\"') tempStr++;
                     sscanf(tempStr, "%f", &temp);
+                    temp = Clamp(temp, -150.0f, 150.0f);
                 }
                 const char* codeStr = strstr(currentStr, "\"weatherCode\":");
                 if (codeStr) {
@@ -8460,7 +8475,7 @@ DWORD WINAPI WeatherThreadProc(void*) {
 // ── Lyrics (LRCLIB, https://lrclib.net) ──────────────────────────────────────
 // User-Agent sent to LRCLIB.
 constexpr wchar_t kLyricsUserAgent[] =
-    L"DynamicIslandForWindows/" WH_MOD_VERSION L" (https://github.com/devcode90/Dynamic-Island-for-Windows)";
+    L"Lagoon/" WH_MOD_VERSION L" (https://github.com/theonlyBatman-cave-bit/lagoon)";
 
 bool IsUrlSafeChar(unsigned char c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
@@ -10468,6 +10483,28 @@ std::wstring ExpandNotifyIconPath(const std::wstring& raw) {
         if (close != std::wstring::npos) {
             GUID id = {};
             if (SUCCEEDED(CLSIDFromString(raw.substr(0, close + 1).c_str(), &id))) {
+                // Under WOW64 (32-bit Windhawk 1.7.x), SHGetKnownFolderPath rejects
+                // FOLDERID_ProgramFilesX64 and redirects FOLDERID_System to SysWOW64.
+                BOOL isWow64 = FALSE;
+                if (IsWow64Process(GetCurrentProcess(), &isWow64) && isWow64) {
+                    static constexpr GUID kProgramFilesX64 = {
+                        0x6D809377, 0x6AF0, 0x444B, {0x89, 0x57, 0xA3, 0x77, 0x3F, 0x02, 0x20, 0x0E}};
+                    static constexpr GUID kSystem = {
+                        0x1AC14E77, 0x02E7, 0x4E5D, {0xB7, 0x44, 0x2E, 0xB1, 0xAE, 0x51, 0x98, 0xB7}};
+                    if (IsEqualGUID(id, kProgramFilesX64)) {
+                        wchar_t buf[MAX_PATH] = {};
+                        const DWORD n = GetEnvironmentVariableW(L"ProgramW6432", buf, ARRAYSIZE(buf));
+                        if (n > 0 && n < ARRAYSIZE(buf)) {
+                            return std::wstring(buf) + raw.substr(close + 1);
+                        }
+                    } else if (IsEqualGUID(id, kSystem)) {
+                        wchar_t buf[MAX_PATH] = {};
+                        const UINT n = GetWindowsDirectoryW(buf, ARRAYSIZE(buf));
+                        if (n > 0 && n < ARRAYSIZE(buf)) {
+                            return std::wstring(buf) + L"\\Sysnative" + raw.substr(close + 1);
+                        }
+                    }
+                }
                 PWSTR folder = nullptr;
                 if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &folder)) && folder) {
                     std::wstring out = folder;
@@ -10655,17 +10692,31 @@ int SetNotifyIconPromoted(const std::vector<std::wstring>& keys, bool promoted) 
     return written;
 }
 
-// Shows (promoted = true) or hides one tile's icon in the taskbar corner; tile < 0
-// does it for every tile on the card. Updates the card straight away, then re-reads.
-void SetTrayTilesPromoted(int tile, bool promoted) {
+// Shows (promoted = true) or hides the given NotifyIconSettings keys in the
+// taskbar corner. Updates matching tiles straight away, then re-reads.
+void SetTrayKeysPromoted(const std::vector<std::wstring>& keys, bool promoted) {
+    if (keys.empty() || SetNotifyIconPromoted(keys, promoted) == 0) {
+        return;
+    }
+    {
+        std::lock_guard lock(g_stateMutex);
+        for (HiddenIconItem& item : g_state.hiddenIcons) {
+            if (item.regKeys == keys) {
+                item.promoted = promoted;
+            }
+        }
+    }
+    g_layoutDirty = true;
+    RefreshHiddenIconsAsync();
+}
+
+// Shows (promoted = true) or hides every tile's icon on the card.
+void SetTrayAllPromoted(bool promoted) {
     std::vector<std::wstring> keys;
     {
         std::lock_guard lock(g_stateMutex);
-        for (size_t i = 0; i < g_state.hiddenIcons.size(); ++i) {
-            if (tile < 0 || static_cast<size_t>(tile) == i) {
-                keys.insert(keys.end(), g_state.hiddenIcons[i].regKeys.begin(),
-                            g_state.hiddenIcons[i].regKeys.end());
-            }
+        for (const HiddenIconItem& item : g_state.hiddenIcons) {
+            keys.insert(keys.end(), item.regKeys.begin(), item.regKeys.end());
         }
     }
     if (keys.empty() || SetNotifyIconPromoted(keys, promoted) == 0) {
@@ -10673,10 +10724,8 @@ void SetTrayTilesPromoted(int tile, bool promoted) {
     }
     {
         std::lock_guard lock(g_stateMutex);
-        for (size_t i = 0; i < g_state.hiddenIcons.size(); ++i) {
-            if (tile < 0 || static_cast<size_t>(tile) == i) {
-                g_state.hiddenIcons[i].promoted = promoted;
-            }
+        for (HiddenIconItem& item : g_state.hiddenIcons) {
+            item.promoted = promoted;
         }
     }
     g_layoutDirty = true;
@@ -11777,7 +11826,7 @@ int LookupRowAtContentPoint(const MediaContentPoint& pt, int rowCount, bool head
 
 // Wikimedia asks API clients to send a descriptive User-Agent with contact info.
 constexpr wchar_t kLookupUserAgent[] =
-    L"DynamicIslandForWindows/" WH_MOD_VERSION L" (https://github.com/devcode90/Dynamic-Island-for-Windows) QuickLookup";
+    L"Lagoon/" WH_MOD_VERSION L" (https://github.com/theonlyBatman-cave-bit/lagoon) QuickLookup";
 
 // Bumped for every new request AND when the card is dismissed. A worker only
 // publishes if its id is still current, so a slow reply can never resurrect a card
@@ -14692,11 +14741,23 @@ void ShowTrayIconMenu(HWND hwnd, POINT screenPoint, int tile) {
     if (cmd == kOpen) {
         OpenAppByExe(item.exePath);
     } else if (cmd == kToggle) {
-        SetTrayTilesPromoted(tile, !item.promoted);
+        SetTrayKeysPromoted(item.regKeys, !item.promoted);
     } else if (cmd == kShowAll) {
-        SetTrayTilesPromoted(-1, true);
+        if (MessageBoxW(hwnd,
+                        L"Show every listed tray icon in the Windows taskbar corner?\n\n"
+                        L"This updates Explorer's tray settings permanently and cannot be undone automatically.",
+                        L"Lagoon - Hidden Icons",
+                        MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND) == IDYES) {
+            SetTrayAllPromoted(true);
+        }
     } else if (cmd == kHideAll) {
-        SetTrayTilesPromoted(-1, false);
+        if (MessageBoxW(hwnd,
+                        L"Move every listed tray icon into the hidden overflow?\n\n"
+                        L"This updates Explorer's tray settings permanently and cannot be undone automatically.",
+                        L"Lagoon - Hidden Icons",
+                        MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND) == IDYES) {
+            SetTrayAllPromoted(false);
+        }
     }
 }
 
@@ -26754,6 +26815,31 @@ bool ReadStoreFile(const std::wstring& file, std::string* data) {
     return ok;
 }
 
+// Helper to merge in-memory folders (created while persistence was off) into
+// folders loaded from disk without ID collisions.
+void MergeLoadedFolders(const std::vector<ListFolder>& inMemory,
+                        std::vector<ListFolder>* loaded,
+                        std::unordered_map<int, int>* idMap) {
+    int maxId = 0;
+    for (const ListFolder& f : *loaded) {
+        if (f.id > maxId) maxId = f.id;
+    }
+    for (const ListFolder& f : inMemory) {
+        int mapped = 0;
+        for (const ListFolder& existing : *loaded) {
+            if (existing.name == f.name) {
+                mapped = existing.id;
+                break;
+            }
+        }
+        if (mapped == 0 && loaded->size() < kMaxFolders) {
+            mapped = ++maxId;
+            loaded->push_back({mapped, f.name});
+        }
+        (*idMap)[f.id] = mapped;
+    }
+}
+
 namespace TasksStore {
 
 std::mutex g_ioMutex;
@@ -26762,6 +26848,11 @@ std::mutex g_ioMutex;
 // While this is set, saving is refused so a failed read can never overwrite a
 // list that is only temporarily unreadable (the v1.9.0 data-loss path).
 std::atomic<bool> g_loadFailed{false};
+
+// True once LoadTasks() has successfully completed (or found no file on disk)
+// while persistence is enabled. Refuses to save until a load has run so turning
+// persistence off -> restarting -> turning it back on cannot overwrite disk data.
+std::atomic<bool> g_loaded{false};
 
 bool ResolvePaths(std::wstring* dir, std::wstring* file) {
     wchar_t storagePath[MAX_PATH] = {};
@@ -26782,15 +26873,24 @@ bool ResolvePaths(std::wstring* dir, std::wstring* file) {
 // deleted. Unchanged data is not rewritten, and a store that failed to load is
 // never overwritten.
 void SaveTasks() {
-    if (TasksStore::g_loadFailed.load()) {
-        Wh_Log(L"Tasks: refusing to save, the saved list could not be read at startup.");
-        return;
-    }
-
     bool persist = true;
     {
         std::lock_guard lock(g_settingsMutex);
         persist = g_settings.tasksPersist;
+    }
+    if (!persist) {
+        return;  // persistence off: leave the saved list on disk untouched
+    }
+
+    if (!TasksStore::g_loaded.load()) {
+        LoadTasks();
+    }
+    if (TasksStore::g_loadFailed.load()) {
+        Wh_Log(L"Tasks: refusing to save, the saved list could not be read.");
+        return;
+    }
+    if (!TasksStore::g_loaded.load()) {
+        return;
     }
 
     std::vector<TaskItem> copy;
@@ -26805,9 +26905,6 @@ void SaveTasks() {
     std::wstring dir, file;
     if (!TasksStore::ResolvePaths(&dir, &file)) {
         return;
-    }
-    if (!persist) {
-        return;  // persistence off: leave the saved list on disk untouched
     }
     // An empty list is written as a valid header-only payload instead of deleting
     // the file. The old delete-on-empty path is what turned a failed read into
@@ -26950,14 +27047,37 @@ void LoadTasks() {
         Wh_Log(L"Tasks: main and .bak unreadable; restored the .bak2 copy.");
     } else if (mainExists) {
         TasksStore::g_loadFailed.store(true);
+        TasksStore::g_loaded.store(false);
         Wh_Log(L"Tasks: saved list is unreadable and no usable backup exists; saving is disabled.");
+        return;
     }
 
+    TasksStore::g_loaded.store(true);
     if (loaded.empty() && loadedFolders.empty()) {
         return;
     }
 
     std::lock_guard lock(g_stateMutex);
+    if (!g_state.tasks.empty() || !g_state.taskFolders.empty()) {
+        std::unordered_map<int, int> folderMap;
+        MergeLoadedFolders(g_state.taskFolders, &loadedFolders, &folderMap);
+        for (TaskItem t : g_state.tasks) {
+            if (t.folder != 0) {
+                auto it = folderMap.find(t.folder);
+                t.folder = (it != folderMap.end()) ? it->second : 0;
+            }
+            bool dup = false;
+            for (const TaskItem& existing : loaded) {
+                if (existing.text == t.text && existing.due == t.due && existing.folder == t.folder) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                loaded.push_back(std::move(t));
+            }
+        }
+    }
     g_state.tasks = std::move(loaded);
     g_state.taskFolders = std::move(loadedFolders);
     Wh_Log(L"Tasks: restored %zu task(s), %zu folder(s).", g_state.tasks.size(),
@@ -26974,6 +27094,9 @@ std::mutex g_ioMutex;
 // Same guard as TasksStore: set when the main file exists but nothing parses,
 // in which case saving is refused instead of overwriting with an empty list.
 std::atomic<bool> g_loadFailed{false};
+
+// Same load-before-save guard as TasksStore.
+std::atomic<bool> g_loaded{false};
 
 bool ResolvePaths(std::wstring* dir, std::wstring* file) {
     wchar_t storagePath[MAX_PATH] = {};
@@ -26992,15 +27115,24 @@ bool ResolvePaths(std::wstring* dir, std::wstring* file) {
 // With persistence off nothing is touched; an empty list is written as a valid
 // empty payload, never deleted.
 void SaveNotes() {
-    if (NotesStore::g_loadFailed.load()) {
-        Wh_Log(L"Notes: refusing to save, the saved notes could not be read at startup.");
-        return;
-    }
-
     bool persist = true;
     {
         std::lock_guard lock(g_settingsMutex);
         persist = g_settings.notesPersist;
+    }
+    if (!persist) {
+        return;  // persistence off: leave the saved notes on disk untouched
+    }
+
+    if (!NotesStore::g_loaded.load()) {
+        LoadNotes();
+    }
+    if (NotesStore::g_loadFailed.load()) {
+        Wh_Log(L"Notes: refusing to save, the saved notes could not be read.");
+        return;
+    }
+    if (!NotesStore::g_loaded.load()) {
+        return;
     }
 
     std::vector<std::wstring> copy;
@@ -27018,9 +27150,6 @@ void SaveNotes() {
     std::wstring dir, file;
     if (!NotesStore::ResolvePaths(&dir, &file)) {
         return;
-    }
-    if (!persist) {
-        return;  // persistence off: leave the saved notes on disk untouched
     }
     // Written as a valid header-only payload instead of deleting the file, for the
     // same reason as the task store: a delete here loses data after a failed read.
@@ -27153,14 +27282,39 @@ void LoadNotes() {
         Wh_Log(L"Notes: main and .bak unreadable; restored the .bak2 copy.");
     } else if (mainExists) {
         NotesStore::g_loadFailed.store(true);
+        NotesStore::g_loaded.store(false);
         Wh_Log(L"Notes: saved notes are unreadable and no usable backup exists; saving is disabled.");
+        return;
     }
 
+    NotesStore::g_loaded.store(true);
     if (loaded.empty() && loadedFolders.empty()) {
         return;
     }
 
     std::lock_guard lock(g_stateMutex);
+    if (!g_state.notes.empty() || !g_state.noteFolders.empty()) {
+        std::unordered_map<int, int> folderMap;
+        MergeLoadedFolders(g_state.noteFolders, &loadedFolders, &folderMap);
+        for (size_t i = 0; i < g_state.notes.size() && loaded.size() < kMaxNotes; ++i) {
+            int fid = NoteFolderOf(g_state, i);
+            if (fid != 0) {
+                auto it = folderMap.find(fid);
+                fid = (it != folderMap.end()) ? it->second : 0;
+            }
+            bool dup = false;
+            for (size_t j = 0; j < loaded.size(); ++j) {
+                if (loaded[j] == g_state.notes[i] && loadedFolder[j] == fid) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                loaded.push_back(g_state.notes[i]);
+                loadedFolder.push_back(fid);
+            }
+        }
+    }
     g_state.notes = std::move(loaded);
     g_state.notesFolder = std::move(loadedFolder);
     g_state.noteFolders = std::move(loadedFolders);
@@ -28835,20 +28989,21 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 // Hidden icons: click a tile to bring that app up.
                 if (IsOnTrayIconsView(g_settings)) {
                     std::wstring exe;
-                    int hitTile = -1;
+                    std::vector<std::wstring> regKeys;
                     bool tileShown = false;
                     {
                         std::lock_guard lock(g_stateMutex);
                         const int tile = TrayTileAtContentPoint(cp, static_cast<int>(g_state.hiddenIcons.size()));
                         if (tile >= 0) {
-                            exe = g_state.hiddenIcons[static_cast<size_t>(tile)].exePath;
-                            hitTile = tile;
-                            tileShown = g_state.hiddenIcons[static_cast<size_t>(tile)].promoted;
+                            const HiddenIconItem& hit = g_state.hiddenIcons[static_cast<size_t>(tile)];
+                            exe = hit.exePath;
+                            regKeys = hit.regKeys;
+                            tileShown = hit.promoted;
                         }
                     }
                     if (!exe.empty()) {
                         if (g_settings.trayIconsControl && (GetKeyState(VK_CONTROL) & 0x8000) != 0) {
-                            SetTrayTilesPromoted(hitTile, !tileShown);  // Ctrl+click: show / hide the icon
+                            SetTrayKeysPromoted(regKeys, !tileShown);  // Ctrl+click: show / hide the icon
                             return 0;
                         }
                         OpenAppByExe(exe);
@@ -30110,9 +30265,13 @@ DWORD WINAPI RenderThreadProc(void*) {
         //
         // Device, Bluetooth and Do Not Disturb are here only when the countdown bar
         // is switched on, since that bar is the one thing on them that moves.
-        const auto isTransientPill = [](IslandKind kind) {
-            return kind == IslandKind::BatteryLow || kind == IslandKind::Clipboard ||
-                   kind == IslandKind::Notification;
+        const bool persistentNotification =
+            snapshot.notification.active && snapshot.notification.persistent;
+        const auto isTransientPill = [persistentNotification](IslandKind kind) {
+            if (kind == IslandKind::Notification) {
+                return !persistentNotification;
+            }
+            return kind == IslandKind::BatteryLow || kind == IslandKind::Clipboard;
         };
         const auto hasCountdownBar = [](IslandKind kind) {
             return kind == IslandKind::Device || kind == IslandKind::Bluetooth ||
@@ -30407,8 +30566,9 @@ DWORD WINAPI RenderThreadProc(void*) {
 bool StartThreads() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_notificationWakeEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_mediaRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_settingsChangedEvent) {
+    if (!g_stopEvent || !g_settingsChangedEvent || !g_notificationWakeEvent) {
         return false;
     }
 
@@ -30473,6 +30633,10 @@ void StopThreads() {
         CloseHandle(g_settingsChangedEvent);
         g_settingsChangedEvent = nullptr;
     }
+    if (g_notificationWakeEvent) {
+        CloseHandle(g_notificationWakeEvent);
+        g_notificationWakeEvent = nullptr;
+    }
     if (g_mediaRefreshEvent) {
         CloseHandle(g_mediaRefreshEvent);
         g_mediaRefreshEvent = nullptr;
@@ -30494,7 +30658,7 @@ BOOL WhTool_ModInit() {
     }
 
     g_layoutDirty = true;
-    Wh_Log(L"Dynamic Island for Windows initialized.");
+    Wh_Log(L"Lagoon initialized.");
     return TRUE;
 }
 
@@ -30507,7 +30671,7 @@ void WhTool_ModUninit() {
         PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
     }
     StopThreads();
-    Wh_Log(L"Dynamic Island for Windows unloaded.");
+    Wh_Log(L"Lagoon unloaded.");
 }
 
 //////////////////////////////////////////////////////////////////////////////////
