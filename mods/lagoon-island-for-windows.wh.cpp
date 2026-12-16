@@ -63,7 +63,7 @@ Lagoon only contacts external servers for the modules below (all plain HTTPS GET
 | Host | What is sent | When | Setting to disable |
 | :--- | :--- | :--- | :--- |
 | `wttr.in` | City name (or IP geolocation if blank) | 3 s after start, then every 15 min | **Weather module** (on by default) |
-| `lrclib.net` | Track title, artist, album, duration | While a lyrics view is open | **Lyrics module** (off by default) |
+| `lrclib.net` | Track title, artist, album, duration | While any lyrics view is open | **Lyrics module**, **Lyrics in the media tab**, and right-click **Collapsed lyrics** (all off by default) |
 | `en.wiktionary.org`, `api.dictionaryapi.dev`, `en.wikipedia.org` | Your submitted search text | Only on Quick Lookup submit | **Quick Lookup** (off by default) |
 
 ## Your data
@@ -81,8 +81,8 @@ after Lagoon is disabled or removed.
 
 - **Island notifications are off by default** while that module is being fixed
   (task reminders still work).
-- **Tray icon hooking is fragile** — Windows updates can break it; disable the
-  Tray Icons module first if icons misbehave.
+- **Hidden Icons reads Explorer's tray registry keys** — Windows updates can
+  change those keys; disable the **Hidden Icons tab** first if icons misbehave.
 - No cross-device sync. Updating means replacing the mod source.
 - "Dynamic Island" and the iPhone look belong to Apple; this is an independent,
   unaffiliated project.
@@ -467,7 +467,7 @@ MIT. The upstream copyright notice applies. Source:
     $description: Display weather temperature and wind speed in imperial units.
   - MediaTabLyrics: false
     $name: Lyrics in the media tab
-    $description: Adds a lyrics button to the media player controls to toggle an immersive lyrics view over the media tab. Can also be toggled from the right-click menu.
+    $description: Adds a lyrics button to the media player controls to toggle an immersive lyrics view (fetched from LRCLIB) over the media tab. Can also be toggled from the right-click menu.
   - Lyrics: false
     $name: Lyrics module
     $description: Shows synced lyrics for the current track (fetched from LRCLIB, a free open-source lyrics database) while the island is expanded. Scroll to the Lyrics tab to view them.
@@ -660,10 +660,10 @@ MIT. The upstream copyright notice applies. Source:
       - alt_shift: Alt + Shift
       - win_alt: Win + Alt
       - ctrl_alt_shift: Ctrl + Alt + Shift
-  - HideShowKey: "D"
+  - HideShowKey: "L"
     $name: Hotkey letter/number key
-    $description: A single A-Z or 0-9 key combined with the modifiers above. Falls back to "D" if left blank or invalid.
-  - LookupModifiers: ctrl_alt
+    $description: A single A-Z or 0-9 key combined with the modifiers above. Falls back to "L" if left blank or invalid.
+  - LookupModifiers: ctrl_alt_shift
     $name: Quick Lookup hotkey modifiers
     $description: Modifier keys combined with the Quick Lookup key below.
     $options:
@@ -1403,11 +1403,11 @@ struct Settings {
     bool timerEnabled = true;
     bool hideShowHotkeyEnabled = true;
     UINT hideShowModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
-    UINT hideShowVk = 'D';
+    UINT hideShowVk = 'L';
 
     // Quick Lookup: hotkey-triggered dictionary / Wikipedia card.
     bool quickLookup = false;
-    UINT lookupModifiers = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+    UINT lookupModifiers = MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT;
     UINT lookupVk = VK_SPACE;
     bool bluetoothIndicator = true;
     bool bluetoothShowBattery = true;
@@ -4260,9 +4260,9 @@ void LoadSettings() {
     }
     next.hideShowModifiers |= MOD_NOREPEAT;
 
-    // Single A-Z/0-9 key only; anything else (blank, multi-char, symbol) falls back to 'D'.
+    // Single A-Z/0-9 key only; anything else (blank, multi-char, symbol) falls back to 'L'.
     const std::wstring hotkeyKeyStr = GetStringSettingCopy(L"Shortcuts.HideShowKey");
-    next.hideShowVk = 'D';
+    next.hideShowVk = 'L';
     if (hotkeyKeyStr.size() == 1) {
         const wchar_t ch = towupper(hotkeyKeyStr[0]);
         if ((ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
@@ -29411,7 +29411,7 @@ DWORD WINAPI RenderThreadProc(void*) {
 
     HWND hwnd = CreateWindowExW(
         WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-        kWindowClass, L"Dynamic Island for Windows", WS_POPUP, 0, 0, 520, 140,
+        kWindowClass, L"Lagoon", WS_POPUP, 0, 0, 520, 140,
         nullptr, nullptr, wc.hInstance, nullptr);
 
     if (!hwnd) {
