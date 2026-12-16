@@ -2,12 +2,42 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-16T11:02:58.000Z</updated>
+    <updated>2026-12-16T12:05:10.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Win+V Panel Tweaks 1.4.0]]></title>
+        <id>https://windhawk.net/mods/winv-panel-tweaks#410b9eeddda5e7f9e9eeb1c9c1899b8422ecd8b1</id>
+        <link href="https://windhawk.net/mods/winv-panel-tweaks"/>
+        <updated>2026-12-16T12:05:10.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Turn on &quot;Clipboard search box&quot; to filter loaded previews as you type, including in the Pinned view. Search is off by default to preserve Win+V keyboard navigation. When enabled, the search box takes focus on open. Press Enter to paste the first result or Esc to clear the filter.</li>
+<li>Hold Alt, press 1 through 9 on the number row or numeric keypad, and release Alt to paste a numbered item. The numbers follow the visible results. Quick-paste is on by default and can be turned off independently.</li>
+</ul>
+]]></content>
+        <author>
+            <name>jayll1303</name>
+            <uri>https://github.com/jayll1303</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Skins & Tools for Power BI 1.8.2]]></title>
+        <id>https://windhawk.net/mods/pbid-tweaks#79cec6a1ec4d3a44e15c1f3764cae32e69e92322</id>
+        <link href="https://windhawk.net/mods/pbid-tweaks"/>
+        <updated>2026-12-16T12:05:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>New Analytic Endeavors group after Skins on the View ribbon, with two small buttons: Our website and More free tools. Each opens analyticendeavors.com in your default browser; nothing is sent until you click one.</li>
+<li>New setting, Advanced &gt; Hide the Analytic Endeavors group, off by default: turn it on to hide the group from the View ribbon. Restart Power BI after changing it, as with every setting.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Nimbus Menu 2.2.1]]></title>
         <id>https://windhawk.net/mods/nimbus-menu#fbba14b6dd2ab8d2754fe530343c302deaf3d9c3</id>
@@ -449,39 +479,6 @@ on display updates, the selected area, hardware, and encoder throughput.</p>
         <author>
             <name>shiinamachi</name>
             <uri>https://github.com/kentakang</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar AI Usage 1.0.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-ai-usage#e08c9769e04e12187c90c3dfd84bd2eb9348cab4</id>
-        <link href="https://windhawk.net/mods/taskbar-ai-usage"/>
-        <updated>2026-12-15T07:03:51.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Antigravity: newer Antigravity versions keep the local server's token off its command line, so the quota showed as unavailable. The mod now reads the token from the discovery file the server writes, and only from a file that names the same process (approach from Taskbar AI Quota Bars 2.28.0 by Cleroth).</li>
-<li>Antigravity: a quota bucket that reports a reset time but no remaining fraction now counts as used up instead of disappearing from the flyout.</li>
-<li>Antigravity sign-in: the account request uses the platform value Google now requires, so the quota includes Gemini again and the plan name shows. A refused subscription no longer asks to sign in again.</li>
-<li>Antigravity: new per-account option &quot;Use the Antigravity CLI when the app isn't running&quot; (off by default) reads the quota with <code>agy usage</code> when only the CLI is in use.</li>
-<li>Taskbar at the top, left or right: the flyout opens away from the taskbar, and on a left or right taskbar the tiles stack vertically. Moving the taskbar rebuilds the tiles.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Sof2245</name>
-            <uri>https://github.com/Sof2245</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Live HUD 1.2.5]]></title>
-        <id>https://windhawk.net/mods/taskbar-live-hud-radar#9e6f33da86bc812987e903bb06a5a7d68ca81d9a</id>
-        <link href="https://windhawk.net/mods/taskbar-live-hud-radar"/>
-        <updated>2026-12-15T07:03:46.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added a &quot;Network Speed Units&quot; setting to switch between Mbps/Kbps (bits) and MB/s/KB/s (bytes).</li>
-<li>CPU/GPU temperatures can now be read from LibreHardwareMonitor's local web server (<code>/metrics</code>), restoring support for LHM 0.9.5+ where WMI output was removed. The fallback is opt-in and off by default; it can be enabled with the &quot;Read Temperatures from LibreHardwareMonitor Web Server (Opt-in)&quot; setting. Only <code>127.0.0.1</code> is contacted, and the port is configurable (default 8085).</li>
-</ul>
-]]></content>
-        <author>
-            <name>Lemon</name>
-            <uri>https://github.com/its-lemon</uri>
         </author>
     </entry>
 </feed>

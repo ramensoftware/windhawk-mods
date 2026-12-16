@@ -1390,6 +1390,37 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/767a70dfc9598e38470203138e63bdae13eef950/mods/ime-non-english-ibeam-cursor.wh.cpp"
       }
     },
+    "itunes-dark-mode": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797423002419,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797423002419,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "Jake Devereux",
+        "compilerOptions": "-lgdi32 -luser32 -lole32 -lwindowscodecs -luuid",
+        "description": "A complete dark theme for iTunes for Windows",
+        "github": "https://github.com/farcast3r",
+        "include": [
+          "iTunes.exe"
+        ],
+        "name": "iTunes Dark Mode",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8815",
+      "source": {
+        "sha256": "a834c8f2c5665301ee697782e935636a124f1378b2811477cecaf16540123e42",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/0a06a8a259ee3bfd169c7529e152d8b64500f6de/mods/itunes-dark-mode.wh.cpp"
+      }
+    },
     "kde-style-hot-corners": {
       "details": {
         "defaultSorting": 18,

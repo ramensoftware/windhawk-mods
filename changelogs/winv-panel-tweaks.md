@@ -1,3 +1,8 @@
+## 1.4.0 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/410b9eeddda5e7f9e9eeb1c9c1899b8422ecd8b1/mods/winv-panel-tweaks.wh.cpp))
+
+* Turn on "Clipboard search box" to filter loaded previews as you type, including in the Pinned view. Search is off by default to preserve Win+V keyboard navigation. When enabled, the search box takes focus on open. Press Enter to paste the first result or Esc to clear the filter.
+* Hold Alt, press 1 through 9 on the number row or numeric keypad, and release Alt to paste a numbered item. The numbers follow the visible results. Quick-paste is on by default and can be turned off independently.
+
 ## 1.3.0 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b67a6d7403b58bcaadf3bd2c613ac19d08953b80/mods/winv-panel-tweaks.wh.cpp))
 
 * Added custom preview labels for pinned text items, with actions to set, edit, clear, and show the original preview while keeping the original content for paste.

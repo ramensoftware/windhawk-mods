@@ -15684,7 +15684,7 @@
         "ratingUsers": 1,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797033624000,
+        "updated": 1797422704000,
         "users": 15
       },
       "metadata": {
@@ -15694,12 +15694,13 @@
         "author": "Analytic Endeavors",
         "description": "Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs",
         "github": "https://github.com/ae-reid-havens",
+        "homepage": "https://analyticendeavors.com/",
         "include": [
           "PBIDesktop.exe"
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins & Tools for Power BI",
-        "version": "1.7.3"
+        "version": "1.8.2"
       }
     },
     "peek-desktop": {
@@ -28630,13 +28631,13 @@
         "ratingUsers": 35,
         "reviews": 0,
         "trendingSorting": 1.2041827374648624,
-        "updated": 1796587409000,
+        "updated": 1797422710000,
         "users": 806
       },
       "metadata": {
         "author": "jayll1303",
         "compilerOptions": "-lole32 -loleaut32 -lruntimeobject -lshcore -lshell32 -ladvapi32",
-        "description": "Resize the Win+V panel, scale clipboard items, label pinned previews, show pinned items, and optionally include browser copies excluded from local history",
+        "description": "Resize the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history",
         "github": "https://github.com/jayll1303",
         "include": [
           "TextInputHost.exe",
@@ -28646,7 +28647,7 @@
         ],
         "license": "MIT",
         "name": "Win+V Panel Tweaks",
-        "version": "1.3.0"
+        "version": "1.4.0"
       }
     },
     "winver-custom-text": {

@@ -1,3 +1,8 @@
+## 1.8.2 ([Dec 16, 2026](https://github.com/ramensoftware/windhawk-mods/blob/79cec6a1ec4d3a44e15c1f3764cae32e69e92322/mods/pbid-tweaks.wh.cpp))
+
+* New Analytic Endeavors group after Skins on the View ribbon, with two small buttons: Our website and More free tools. Each opens analyticendeavors.com in your default browser; nothing is sent until you click one.
+* New setting, Advanced > Hide the Analytic Endeavors group, off by default: turn it on to hide the group from the View ribbon. Restart Power BI after changing it, as with every setting.
+
 ## 1.7.3 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/dfcce2ddb431a3c7290247743ec0e59b8ea840af/mods/pbid-tweaks.wh.cpp))
 
 * Filter map badges no longer blink when you first hover them on a page. A badge whose content has not changed now stays as it is, and one whose content changed is redrawn at once.
