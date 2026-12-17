@@ -2,12 +2,150 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-17T11:01:47.000Z</updated>
+    <updated>2026-12-17T14:02:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[iTunes Dark Mode 1.0.0]]></title>
+        <id>https://windhawk.net/mods/itunes-dark-mode#67e648e07187ae61af990ed519b5c35ce1dbb09c</id>
+        <link href="https://windhawk.net/mods/itunes-dark-mode"/>
+        <updated>2026-12-17T14:02:09.000Z</updated>
+        <content type="html"><![CDATA[<h1>iTunes Dark Mode</h1>
+<p>A full dark theme for iTunes for Windows, which has never had one and ignores
+the Windows dark mode setting.</p>
+<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-1.png" alt="iTunes Dark Mode"></p>
+<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-2.png" alt="iTunes Dark Mode"></p>
+<p>It covers the library (songs, albums, artists, playlists, sidebar), For You,
+Browse, Radio and the Store, the mini player, the device (iPhone/iPad) pages,
+Song Info, Preferences, menus, pop-up dialogs, edit boxes and scrollbars.</p>
+<h2>How it works</h2>
+<p>iTunes doesn't use standard Windows controls for most of its interface: it
+draws everything itself through several graphics systems (Apple's CoreGraphics
+and CoreText ports, WebKit, QuartzCore, GDI, GDI+ and Direct2D). The mod hooks
+the colour and drawing functions of each one and remaps colours as they are
+used:</p>
+<ul>
+<li>White and light grey backgrounds become near-black; black and dark grey text
+becomes off-white.</li>
+<li>Coloured accents (selection blue, links, storage bar segments) keep their
+colour.</li>
+<li>Album art and other pictures are left untouched. Grey interface artwork
+(toolbar buttons, headers, tabs, scrollbars) is darkened in memory as iTunes
+loads it.</li>
+<li>Text is checked at the moment it's drawn: it's made light on dark
+backgrounds, and dark on bright, flat ones such as the storage bar.</li>
+<li>Menus, dialogs, buttons, edit boxes, title bars and scrollbars switch to
+Windows' own built-in dark style.</li>
+</ul>
+<p>No iTunes files are modified. Disable the mod and restart iTunes to get the
+original look back.</p>
+<h2>Requirements</h2>
+<ul>
+<li>iTunes for Windows, 64-bit. Tested with iTunes 12.13.12 (the version from
+Apple's website) on Windows 11.</li>
+<li>Windows 10 version 1903 or later, or Windows 11, for the dark menus, title
+bars and scrollbars. The rest of the theme works on older versions too.</li>
+</ul>
+<h2>Settings</h2>
+<p>Restart iTunes after changing any setting.</p>
+<ul>
+<li><strong>Darkness</strong>: 100% is fully dark; lower values give a softer, greyer look.</li>
+<li><strong>Recolour interface images</strong>: darkens iTunes' toolbar, header, tab and
+scrollbar artwork.</li>
+<li><strong>Leave colourful large images alone</strong>: keeps device pictures and other
+colourful artwork as they are.</li>
+<li><strong>Dark Windows menus, dialogs and scrollbars</strong>: uses Windows' built-in dark
+style for the standard controls.</li>
+<li><strong>Debug logging</strong>: writes details of what the mod changes to the Windhawk
+log. Leave it off unless you're reporting a problem.</li>
+</ul>
+<h2>Reporting problems</h2>
+<p>If part of iTunes still looks light or unreadable, turn on <strong>Debug logging</strong>,
+restart iTunes, open the problem screen, and include a screenshot and the
+Windhawk log in your report.</p>
+]]></content>
+        <author>
+            <name>Jake Devereux</name>
+            <uri>https://github.com/farcast3r</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Bluetooth Auto-Device Switcher 1.0.0]]></title>
+        <id>https://windhawk.net/mods/bluetooth-auto-device-switcher#aadc617183b48500fd75971adb2f4b1725743812</id>
+        <link href="https://windhawk.net/mods/bluetooth-auto-device-switcher"/>
+        <updated>2026-12-17T14:02:03.000Z</updated>
+        <content type="html"><![CDATA[<h1>Bluetooth Auto-Device Switcher</h1>
+<p>Bluetooth Auto-Device Switcher automatically detects audio-device connections
+and disconnections and changes Windows default audio endpoints according to
+your settings. It is designed for headphones, headsets, speakers, microphones,
+TWS earbuds, multipoint devices, and optionally wired audio devices.</p>
+<h2>Main features</h2>
+<h3>Automatic detection and switching</h3>
+<p>The mod listens to both Bluetooth connection events and Windows Core Audio
+endpoint events. It waits for audio profiles to become ready, prefers a stereo
+profile over hands-free when both are available, and switches the configured
+output and/or input endpoints automatically.</p>
+<h3>Three audio switching modes</h3>
+<ul>
+<li><strong>Output and input:</strong> switch both the speakers/headphones and microphone.</li>
+<li><strong>Output only:</strong> switch the playback device while preserving the current
+microphone.</li>
+<li><strong>Input only:</strong> switch the microphone while preserving the current playback
+device.</li>
+</ul>
+<h3>Automatic language detection for messages</h3>
+<p>The first time a connection is successfully handled, the mod detects the
+Windows system language, not the keyboard language, and stores the result in
+Windhawk's persistent storage. Supported message languages are Spanish,
+English, Korean, Russian, and Chinese, including their regional variants.
+The detected language is reported once and then reused. Users can override it
+or delete the override to trigger a fresh detection.</p>
+<h3>Optional on-screen notifications</h3>
+<p>Notifications can be enabled or disabled globally. When enabled, semantic
+notifications are available with clear colors:</p>
+<ul>
+<li><strong>Green:</strong> successful connection and switch.</li>
+<li><strong>Red:</strong> disconnection and return to the previous device.</li>
+<li><strong>Red:</strong> a confirmed switching or restoration error.</li>
+<li><strong>Orange:</strong> the managed-device limit was exceeded.</li>
+<li><strong>Yellow:</strong> playback was automatically paused after a confirmed restoration.</li>
+</ul>
+<p>The notification queue preserves message order so connection, disconnection,
+error, and pause messages are not lost during rapid multipoint transitions.</p>
+<h3>Smart return to the previous device</h3>
+<p>When Bluetooth disconnects, the mod restores the endpoint used immediately
+before the automatic switch. It maintains a bounded precedence history so
+several connected devices can be handled in the correct order.</p>
+<h3>Intelligent multipoint precedence</h3>
+<p>The state machine understands forward and backward precedence. If device A is
+followed by device B and then B disconnects, the mod returns to A. If A
+disconnects while B is still active, it does not perform an unnecessary switch.
+It also checks the Bluetooth container and active audio endpoints to support
+multipoint headsets and TWS earbuds where one earbud may disconnect while the
+other remains active.</p>
+<h3>Custom notification messages</h3>
+<p>The default messages can be replaced in the settings. Custom messages support
+the <code>{device}</code> placeholder, which is replaced with the real endpoint name.
+The custom text is preserved while the built-in system messages remain
+available in all supported languages.</p>
+<h3>Device filtering</h3>
+<p>Bluetooth device filters can allow or ignore devices by name or keyword. This
+supports both whitelist-style and blacklist-style workflows while keeping the
+automatic switching rules separate from the return-device history.</p>
+<h3>Experimental wired-device support</h3>
+<p>An optional experimental setting allows active wired audio endpoints to trigger
+automatic switching as well. It is disabled by default because Windows can
+report transient endpoint changes for wired hardware. Enable it only when this
+behavior is appropriate for your setup.</p>
+]]></content>
+        <author>
+            <name>Baalgarthem</name>
+            <uri>https://github.com/Baalgarthem</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Ping Diagnostics 1.0]]></title>
         <id>https://windhawk.net/mods/ping-diagnostics#eba457f0ce651e815d5e810e7787a5f81164a7b0</id>
@@ -1187,100 +1325,6 @@ only folders, and grouped into submenus by giving them the same submenu name.</p
         <author>
             <name>DanRotaru</name>
             <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Bluetooth Device Actions 1.0.0]]></title>
-        <id>https://windhawk.net/mods/bluetooth-device-actions#fada07799d2ba3b91966e92080b8ed72ba15d4fb</id>
-        <link href="https://windhawk.net/mods/bluetooth-device-actions"/>
-        <updated>2026-12-09T12:00:50.000Z</updated>
-        <content type="html"><![CDATA[<h1>Bluetooth Device Actions</h1>
-<p>Adds native Connect actions for supported Bluetooth devices, and Disconnect and
-Remove actions for paired devices in Windows 11 Quick Settings, including game
-controllers.</p>
-<p>Click a device to expand its actions, or right-click it to open the context
-menu. Connect is shown only when Windows reports a native connection action;
-Disconnect is shown for connected devices. Both preserve pairing. Remove
-immediately removes the pairing, without a confirmation step.</p>
-<p>The buttons use native Windows controls and localized system labels.</p>
-<p>In Settings &gt; Bluetooth &amp; devices, the mod also exposes Disconnect
-for connected paired non-audio Bluetooth devices. Native actions are unchanged.</p>
-<p><img src="https://raw.githubusercontent.com/juliazero/Bluetooth-Device-Actions/52660b8e79d8f0638a2e57ae3b3ae7c19f8a0900/assets/bluetooth-device-actions-preview.webp" alt="Expanded Bluetooth device actions and context menu (English-translated
-preview)"></p>
-<p><em>English-language preview adapted from a screenshot.</em></p>
-<h2>Compatibility</h2>
-<p>This mod uses symbol-resolved private Windows interfaces with runtime layout
-checks. Tested on Windows 11 x64 build 26300 with Windhawk 1.7.3. Other Windows
-builds may work if the required symbols and layouts are recognized. Some
-Bluetooth devices initiate their own connections; no synthetic SDP or GATT
-connection requests are made. LE disconnect
-uses a private Bluetooth driver request and is enabled when the installed
-bthport.sys matches a recognized request layout. Driver implementations from
-Windows builds 22000, 22621, 26100 and 28000 were checked offline; other
-versions may also work. Unknown layouts are rejected.</p>
-<p>Source and issues:
-<a href="https://github.com/juliazero/Bluetooth-Device-Actions">GitHub</a>.</p>
-]]></content>
-        <author>
-            <name>juliazero</name>
-            <uri>https://github.com/juliazero</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Classic This PC folders 0.3]]></title>
-        <id>https://windhawk.net/mods/this-pc-classic-folders#1d1dfbde3d2d5ff6a81c6b66d393d80c9a080fd8</id>
-        <link href="https://windhawk.net/mods/this-pc-classic-folders"/>
-        <updated>2026-12-09T11:04:13.000Z</updated>
-        <content type="html"><![CDATA[<h1>Classic This PC folders</h1>
-<p>Before:</p>
-<p><img src="https://raw.githubusercontent.com/laodaoOo/windhawk-mods/assets/images/this-pc-before.png" alt="Before"></p>
-<p>After:</p>
-<p><img src="https://raw.githubusercontent.com/laodaoOo/windhawk-mods/assets/images/this-pc-after.png" alt="After"></p>
-<p>On Windows 11, the Desktop, Documents, Downloads, Music, Pictures and Videos
-folders are no longer listed in This PC. They were moved to Home, and This PC
-was reduced to a list of drives. This mod lists the folders in This PC again.</p>
-<h2>How it works</h2>
-<p>For every folder that can appear in This PC, the shell checks two values under
-<code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\MyComputer\NameSpace\{GUID}</code>:</p>
-<ul>
-<li><code>HiddenByDefault</code></li>
-<li><code>HideIfEnabled</code></li>
-</ul>
-<p>The mod hooks <code>ntdll!NtQueryValueKey</code> inside <code>explorer.exe</code> and, only for those
-two values of the six user folder keys, reports <code>HiddenByDefault</code> as 0 and
-<code>HideIfEnabled</code> as missing.</p>
-<p>Nothing is written to the registry or to the file system. The change exists
-only in the memory of the Explorer process.</p>
-<h2>Supported versions</h2>
-<p>Windows 11, 64-bit. The folders are hidden since build 25136, so older builds
-have nothing to restore. Tested on Windows 11 24H2 (build 26100). Windows 10
-is not supported.</p>
-<h2>Restarting Explorer</h2>
-<p>Explorer caches the folder list, so restart it after enabling the mod, and
-again after disabling it. For example, use Task Manager, right-click &quot;Windows
-Explorer&quot; and choose &quot;Restart&quot;.</p>
-<h2>Notes</h2>
-<ul>
-<li>Only Explorer windows are affected. File dialogs of other applications are
-unchanged, because the mod is injected into <code>explorer.exe</code> only.</li>
-<li>The folders are listed in the shell's default order, which is alphabetical
-in most display languages, not the Windows 10 order.</li>
-<li>Only the six folders above are affected. Other namespace entries that are
-hidden through the same values are left alone.</li>
-</ul>
-<h2>Uninstalling</h2>
-<p>Disable or remove the mod in Windhawk, then restart Explorer. Nothing is left
-behind.</p>
-<h2>中文说明</h2>
-<p>Windows 11 把桌面、文档、下载、音乐、图片、视频这六个文件夹从「此电脑」挪到了
-「主页」，「此电脑」里只剩下驱动器。本 Mod 让这六个文件夹重新出现在「此电脑」里。</p>
-<p>实现方式是在 <code>explorer.exe</code> 内 hook <code>ntdll!NtQueryValueKey</code>，只对上述六个文件夹
-对应的两个注册表值做改写，<strong>不写注册表、不改任何文件</strong>。</p>
-<p>启用后需要重启一次资源管理器才能看到效果，停用后同样需要重启一次才会恢复原样。</p>
-]]></content>
-        <author>
-            <name>laodaoOo</name>
-            <uri>https://github.com/laodaoOo</uri>
         </author>
     </entry>
 </feed>

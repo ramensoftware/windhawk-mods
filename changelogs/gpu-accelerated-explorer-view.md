@@ -1,3 +1,47 @@
+## 1.2.3 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/4cbdc50c8e760933c9f26f5cb237b34104fd2990/mods/gpu-accelerated-explorer-view.wh.cpp))
+
+NEW FEATURES
+* Miller columns: browse folders side by side in List view (not an independent view mode; enabled by default for List view; toggle it from Settings)
+* Expandable inline folders in Details view  (enabled by default; toggle it from Settings).
+* Right-button drag-and-drop with native Windows drop menu.
+* New option to change Ctrl+Wheel/pinch-to-zoom behavior, either to zoom in or change view like explorer does it.
+* New animated accent-colored type-to-select and search match highlighting.
+* Support for paths longer than 260 characters.
+
+IMPROVEMENTS
+* Faster navigation, sorting, icon loading and large folder handling.
+* Smoother animations and more responsive scrolling.
+* Automatic contrasting text colors for highlights.
+* Safer file operations and improved network folder support.
+
+NEW THEMEABLE TARGETS
+* Miller Column Divider
+* Type to Select
+* Expanded folder branch lines
+* Details column headers and dividers
+* Group headings
+* Thumbnail corners, shadows and borders
+* Selection and hover text colors
+* Percentage-based corner radii for UI elements
+* view-edge-margin per side: -start / -end
+* Gap between list items: view-item-gap / view-item-gap-compact
+* Scroll fine-tuning including rows or pixels: view-wheel-lines-list / grid (rows or pixels)
+* Control global animation scale using global-animation-duration-scale
+
+See THEMING.md for details.
+
+BEHAVIOR CHANGES
+* Miller columns and expandable folders are enabled by default.
+* Icon views now scroll one row per wheel notch (customizable).
+* Ctrl+wheel zoom scales proportionally at larger sizes.
+* Double-clicking a column divider fits only that column.
+* File operations cancel if the selection cannot be confirmed.
+* "Enable logging" replaced by "Log verbosity". 
+
+CONTRIBUTORS
+* @KirillShchetinnikov : Network drive grouping.
+* @MistaMark : Scroll positioning.
+
 ## 1.1.1 ([Nov 19, 2026](https://github.com/ramensoftware/windhawk-mods/blob/065be613a1ee59d4b039f1e93a0b8bdaf60808a2/mods/gpu-accelerated-explorer-view.wh.cpp))
 
 ### New

@@ -2,12 +2,207 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-17T13:05:23.000Z</updated>
+    <updated>2026-12-17T14:02:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[iTunes Dark Mode 1.0.0]]></title>
+        <id>https://windhawk.net/mods/itunes-dark-mode#67e648e07187ae61af990ed519b5c35ce1dbb09c</id>
+        <link href="https://windhawk.net/mods/itunes-dark-mode"/>
+        <updated>2026-12-17T14:02:09.000Z</updated>
+        <content type="html"><![CDATA[<h1>iTunes Dark Mode</h1>
+<p>A full dark theme for iTunes for Windows, which has never had one and ignores
+the Windows dark mode setting.</p>
+<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-1.png" alt="iTunes Dark Mode"></p>
+<p><img src="https://raw.githubusercontent.com/farcast3r/itunes-dark-mode/main/screenshot-2.png" alt="iTunes Dark Mode"></p>
+<p>It covers the library (songs, albums, artists, playlists, sidebar), For You,
+Browse, Radio and the Store, the mini player, the device (iPhone/iPad) pages,
+Song Info, Preferences, menus, pop-up dialogs, edit boxes and scrollbars.</p>
+<h2>How it works</h2>
+<p>iTunes doesn't use standard Windows controls for most of its interface: it
+draws everything itself through several graphics systems (Apple's CoreGraphics
+and CoreText ports, WebKit, QuartzCore, GDI, GDI+ and Direct2D). The mod hooks
+the colour and drawing functions of each one and remaps colours as they are
+used:</p>
+<ul>
+<li>White and light grey backgrounds become near-black; black and dark grey text
+becomes off-white.</li>
+<li>Coloured accents (selection blue, links, storage bar segments) keep their
+colour.</li>
+<li>Album art and other pictures are left untouched. Grey interface artwork
+(toolbar buttons, headers, tabs, scrollbars) is darkened in memory as iTunes
+loads it.</li>
+<li>Text is checked at the moment it's drawn: it's made light on dark
+backgrounds, and dark on bright, flat ones such as the storage bar.</li>
+<li>Menus, dialogs, buttons, edit boxes, title bars and scrollbars switch to
+Windows' own built-in dark style.</li>
+</ul>
+<p>No iTunes files are modified. Disable the mod and restart iTunes to get the
+original look back.</p>
+<h2>Requirements</h2>
+<ul>
+<li>iTunes for Windows, 64-bit. Tested with iTunes 12.13.12 (the version from
+Apple's website) on Windows 11.</li>
+<li>Windows 10 version 1903 or later, or Windows 11, for the dark menus, title
+bars and scrollbars. The rest of the theme works on older versions too.</li>
+</ul>
+<h2>Settings</h2>
+<p>Restart iTunes after changing any setting.</p>
+<ul>
+<li><strong>Darkness</strong>: 100% is fully dark; lower values give a softer, greyer look.</li>
+<li><strong>Recolour interface images</strong>: darkens iTunes' toolbar, header, tab and
+scrollbar artwork.</li>
+<li><strong>Leave colourful large images alone</strong>: keeps device pictures and other
+colourful artwork as they are.</li>
+<li><strong>Dark Windows menus, dialogs and scrollbars</strong>: uses Windows' built-in dark
+style for the standard controls.</li>
+<li><strong>Debug logging</strong>: writes details of what the mod changes to the Windhawk
+log. Leave it off unless you're reporting a problem.</li>
+</ul>
+<h2>Reporting problems</h2>
+<p>If part of iTunes still looks light or unreadable, turn on <strong>Debug logging</strong>,
+restart iTunes, open the problem screen, and include a screenshot and the
+Windhawk log in your report.</p>
+]]></content>
+        <author>
+            <name>Jake Devereux</name>
+            <uri>https://github.com/farcast3r</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Bluetooth Auto-Device Switcher 1.0.0]]></title>
+        <id>https://windhawk.net/mods/bluetooth-auto-device-switcher#aadc617183b48500fd75971adb2f4b1725743812</id>
+        <link href="https://windhawk.net/mods/bluetooth-auto-device-switcher"/>
+        <updated>2026-12-17T14:02:03.000Z</updated>
+        <content type="html"><![CDATA[<h1>Bluetooth Auto-Device Switcher</h1>
+<p>Bluetooth Auto-Device Switcher automatically detects audio-device connections
+and disconnections and changes Windows default audio endpoints according to
+your settings. It is designed for headphones, headsets, speakers, microphones,
+TWS earbuds, multipoint devices, and optionally wired audio devices.</p>
+<h2>Main features</h2>
+<h3>Automatic detection and switching</h3>
+<p>The mod listens to both Bluetooth connection events and Windows Core Audio
+endpoint events. It waits for audio profiles to become ready, prefers a stereo
+profile over hands-free when both are available, and switches the configured
+output and/or input endpoints automatically.</p>
+<h3>Three audio switching modes</h3>
+<ul>
+<li><strong>Output and input:</strong> switch both the speakers/headphones and microphone.</li>
+<li><strong>Output only:</strong> switch the playback device while preserving the current
+microphone.</li>
+<li><strong>Input only:</strong> switch the microphone while preserving the current playback
+device.</li>
+</ul>
+<h3>Automatic language detection for messages</h3>
+<p>The first time a connection is successfully handled, the mod detects the
+Windows system language, not the keyboard language, and stores the result in
+Windhawk's persistent storage. Supported message languages are Spanish,
+English, Korean, Russian, and Chinese, including their regional variants.
+The detected language is reported once and then reused. Users can override it
+or delete the override to trigger a fresh detection.</p>
+<h3>Optional on-screen notifications</h3>
+<p>Notifications can be enabled or disabled globally. When enabled, semantic
+notifications are available with clear colors:</p>
+<ul>
+<li><strong>Green:</strong> successful connection and switch.</li>
+<li><strong>Red:</strong> disconnection and return to the previous device.</li>
+<li><strong>Red:</strong> a confirmed switching or restoration error.</li>
+<li><strong>Orange:</strong> the managed-device limit was exceeded.</li>
+<li><strong>Yellow:</strong> playback was automatically paused after a confirmed restoration.</li>
+</ul>
+<p>The notification queue preserves message order so connection, disconnection,
+error, and pause messages are not lost during rapid multipoint transitions.</p>
+<h3>Smart return to the previous device</h3>
+<p>When Bluetooth disconnects, the mod restores the endpoint used immediately
+before the automatic switch. It maintains a bounded precedence history so
+several connected devices can be handled in the correct order.</p>
+<h3>Intelligent multipoint precedence</h3>
+<p>The state machine understands forward and backward precedence. If device A is
+followed by device B and then B disconnects, the mod returns to A. If A
+disconnects while B is still active, it does not perform an unnecessary switch.
+It also checks the Bluetooth container and active audio endpoints to support
+multipoint headsets and TWS earbuds where one earbud may disconnect while the
+other remains active.</p>
+<h3>Custom notification messages</h3>
+<p>The default messages can be replaced in the settings. Custom messages support
+the <code>{device}</code> placeholder, which is replaced with the real endpoint name.
+The custom text is preserved while the built-in system messages remain
+available in all supported languages.</p>
+<h3>Device filtering</h3>
+<p>Bluetooth device filters can allow or ignore devices by name or keyword. This
+supports both whitelist-style and blacklist-style workflows while keeping the
+automatic switching rules separate from the return-device history.</p>
+<h3>Experimental wired-device support</h3>
+<p>An optional experimental setting allows active wired audio endpoints to trigger
+automatic switching as well. It is disabled by default because Windows can
+report transient endpoint changes for wired hardware. Enable it only when this
+behavior is appropriate for your setup.</p>
+]]></content>
+        <author>
+            <name>Baalgarthem</name>
+            <uri>https://github.com/Baalgarthem</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[GPU-accelerated explorer.exe list and grid views 1.2.3]]></title>
+        <id>https://windhawk.net/mods/gpu-accelerated-explorer-view#4cbdc50c8e760933c9f26f5cb237b34104fd2990</id>
+        <link href="https://windhawk.net/mods/gpu-accelerated-explorer-view"/>
+        <updated>2026-12-17T14:01:57.000Z</updated>
+        <content type="html"><![CDATA[<p>NEW FEATURES</p>
+<ul>
+<li>Miller columns: browse folders side by side in List view (not an independent view mode; enabled by default for List view; toggle it from Settings)</li>
+<li>Expandable inline folders in Details view  (enabled by default; toggle it from Settings).</li>
+<li>Right-button drag-and-drop with native Windows drop menu.</li>
+<li>New option to change Ctrl+Wheel/pinch-to-zoom behavior, either to zoom in or change view like explorer does it.</li>
+<li>New animated accent-colored type-to-select and search match highlighting.</li>
+<li>Support for paths longer than 260 characters.</li>
+</ul>
+<p>IMPROVEMENTS</p>
+<ul>
+<li>Faster navigation, sorting, icon loading and large folder handling.</li>
+<li>Smoother animations and more responsive scrolling.</li>
+<li>Automatic contrasting text colors for highlights.</li>
+<li>Safer file operations and improved network folder support.</li>
+</ul>
+<p>NEW THEMEABLE TARGETS</p>
+<ul>
+<li>Miller Column Divider</li>
+<li>Type to Select</li>
+<li>Expanded folder branch lines</li>
+<li>Details column headers and dividers</li>
+<li>Group headings</li>
+<li>Thumbnail corners, shadows and borders</li>
+<li>Selection and hover text colors</li>
+<li>Percentage-based corner radii for UI elements</li>
+<li>view-edge-margin per side: -start / -end</li>
+<li>Gap between list items: view-item-gap / view-item-gap-compact</li>
+<li>Scroll fine-tuning including rows or pixels: view-wheel-lines-list / grid (rows or pixels)</li>
+<li>Control global animation scale using global-animation-duration-scale</li>
+</ul>
+<p>See THEMING.md for details.</p>
+<p>BEHAVIOR CHANGES</p>
+<ul>
+<li>Miller columns and expandable folders are enabled by default.</li>
+<li>Icon views now scroll one row per wheel notch (customizable).</li>
+<li>Ctrl+wheel zoom scales proportionally at larger sizes.</li>
+<li>Double-clicking a column divider fits only that column.</li>
+<li>File operations cancel if the selection cannot be confirmed.</li>
+<li>&quot;Enable logging&quot; replaced by &quot;Log verbosity&quot;.</li>
+</ul>
+<p>CONTRIBUTORS</p>
+<ul>
+<li>@KirillShchetinnikov : Network drive grouping.</li>
+<li>@MistaMark : Scroll positioning.</li>
+</ul>
+]]></content>
+        <author>
+            <name>DarkionAvey</name>
+            <uri>https://github.com/DarkionAvey</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Adaptive Microphone Icon Visibility 2.0.1]]></title>
         <id>https://windhawk.net/mods/adaptive-microphone-icon-visibility#2f02ac3b3acf70a380806d9bfdb85dd896b611ef</id>
@@ -439,70 +634,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Taskbar Dock Animation 1.9.3]]></title>
-        <id>https://windhawk.net/mods/taskbar-dock-animation#b5bf7afcf81ea5092437eb1a369840e068b3b6bf</id>
-        <link href="https://windhawk.net/mods/taskbar-dock-animation"/>
-        <updated>2026-12-15T21:01:39.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame: the system tray is no longer animated like a taskbar button.</li>
-<li>Fixed compatibility with the native vertical taskbar in newer Windows 11 versions.</li>
-<li>Fixed the &quot;Exclude system buttons&quot; option also excluding apps whose name or window title contains words such as &quot;start&quot;, &quot;search&quot; or &quot;weather&quot;.</li>
-<li>Fixed buttons sliding past the screen edge or into the system tray. For example, the Widgets button was cut off at the screen edge, and on a left-aligned taskbar, the Start button slid off the screen.</li>
-<li>Fixed the bouncing button jumping back to its place when the mouse moves. The bounce fades out smoothly instead.</li>
-<li>Fixed bouncing buttons not being clickable at the screen edge for most of the bounce.</li>
-<li>Fixed taskbar buttons staying enlarged when the mouse moves directly from one taskbar to another between two monitors.</li>
-<li>Fixed the animation not working on a taskbar in some cases after a monitor is reconnected.</li>
-<li>Fixed a possible Explorer crash when the mod is disabled.</li>
-<li>Other minor fixes and improvements.</li>
-</ul>
-<p>This update was made by the Windhawk team due to the mod's popularity and the lack of responsiveness from the author. It focuses on fixes and compatibility, and shouldn't change the mod's functionality.</p>
-]]></content>
-        <author>
-            <name>Ph0en1x-dev</name>
-            <uri>https://github.com/Ph0en1x-dev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Skyglass — Live Weather Taskbar 1.1.0]]></title>
-        <id>https://windhawk.net/mods/skyglass-live-weather#3e51b7a533d1c89e0472c6ea9481a4ff5ef6e345</id>
-        <link href="https://windhawk.net/mods/skyglass-live-weather"/>
-        <updated>2026-12-15T18:00:04.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>12 new languages: German, French, Spanish, Portuguese, Italian, Polish, Turkish, Ukrainian, Chinese (Simplified), Japanese, Korean and Vietnamese. By default the mod follows the Windows display language.</li>
-<li>The mod name, description and settings are translated too.</li>
-<li>City names are shown in your language in City mode as well, also where Open-Meteo has no translation.</li>
-<li>&quot;Show city name&quot; now hides the name in City mode too.</li>
-<li>In French the 7-day list makes room for &quot;Aujourd’hui&quot;.</li>
-<li>The README (the long description) is English only and mentions how to move the capsule.</li>
-</ul>
-]]></content>
-        <author>
-            <name>EvZem</name>
-            <uri>https://github.com/EvZem1</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Premiere Pro Theme 1.2.0]]></title>
-        <id>https://windhawk.net/mods/premiere-pro-theme#640fc945ea1601c76f5bb3dce210d65085b96b82</id>
-        <link href="https://windhawk.net/mods/premiere-pro-theme"/>
-        <updated>2026-12-15T17:03:53.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>When a Premiere update moves the interface around, the mod now tries to find its way on its own, so most of the theme can keep working before the mod is updated.</li>
-<li>UXP panels: the newer Home screen that Creative Cloud installs separately is themed too.</li>
-<li>Fixed native dialogs that could lose their background color after a plugin window was closed.</li>
-<li>Fixed menus that could stop following the palette in long sessions.</li>
-<li>Fixed successful library loads being reported to plugins as having an error.</li>
-<li>Extension panels that run in their own process are no longer touched.</li>
-<li>Monitor band: the area around the picture no longer goes back to Premiere's gray when the monitor panel is small.</li>
-<li>Monitor band: fixed a case where a color could be applied at the wrong moment, which could upset the graphics driver.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Threshold Editor</name>
-            <uri>https://github.com/CakeDev4k</uri>
         </author>
     </entry>
 </feed>
