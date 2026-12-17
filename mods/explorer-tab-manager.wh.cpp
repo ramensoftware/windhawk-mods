@@ -25,7 +25,8 @@ loads first and the other tabs follow in the background.
 
 1. Press **Ctrl+Shift+A** to search your open tabs. Click a result to
    switch folders. The panel stays open so you can switch again.
-2. Press **Ctrl+Shift+P** to pin or unpin the current folder.
+2. Right-click a tab in Explorer and choose **Pin tab** or **Unpin tab**.
+   You can also press **Ctrl+Shift+P** for the current tab.
 3. Press **Ctrl+Shift+Space** and choose **Create with current tabs**.
    Name your workspace. Keep several projects open in separate windows.
    The last workspace you close comes back next time.
@@ -71,8 +72,9 @@ routers before enabling this mod, including
 The two mods store sessions separately.
 
 On compatible x64 systems, use the Workspaces button on the left and
-the Tab manager button next to **+**. You can hide either button or the
-pin icon. Visual pins stay on the left and resist accidental closing.
+the Tab manager button next to **+**. You can pin a background tab
+without switching to it, even if both buttons and the pin icon are hidden.
+Pinned tabs stay on the left and resist accidental closing.
 These controls require a compatible Explorer process and matching symbols.
 Native tab strip integration is disabled on builds below 26300.
 You can still use keyboard shortcuts and save pinned folders.
@@ -340,6 +342,7 @@ static constexpr PCWSTR pinSlot = L"ExplorerTabManager.Slot.2";
 static constexpr PCWSTR pinRank = L"ExplorerTabManager.Rank.2";
 static constexpr PCWSTR pinMarked = L"ExplorerTabManager.Mark.2";
 static constexpr PCWSTR pinWanted = L"ExplorerTabManager.Pins.2";
+static constexpr unsigned pinMenuEnabled = 8;
 static constexpr PCWSTR pinReady = L"ExplorerTabManager.Ready.2";
 [[maybe_unused]] static constexpr PCWSTR pinStatus = L"ExplorerTabManager.PinStatus.2";
 static UINT pinSync() {
@@ -2717,6 +2720,8 @@ struct TabJournal {
 };
 
 static constexpr UINT tabMessage = WM_APP + 77;
+// Keep the original frame and the clicked tab together across processes.
+static constexpr UINT pinTabMessage = tabMessage + 2, unpinTabMessage = tabMessage + 3;
 
 static bool keyEnabled(unsigned i) {
     switch(i) {
@@ -5827,13 +5832,47 @@ static void matchPins(Session& s, const std::vector<HWND>& order, const Location
     }
 }
 
+enum class PinChange { Toggle, Pin, Unpin };
+
+// Menu actions are explicit. If a shortcut already changed the pin while
+// the menu was open, a stale click must not reverse that change.
+static bool changePin(Session& s, const std::vector<HWND>& order, const Locations& paths,
+                      HWND target, PinChange change) {
+    if (!target || s.filePath.empty() || order.size()!=paths.size()) return false;
+    auto pos=std::find(order.begin(),order.end(),target);
+    if (pos==order.end()) return false;
+    matchPins(s,order,paths);
+    auto pins=s.pins;
+    auto bound=s.pinnedHandles;
+    auto it=std::find(bound.begin(),bound.end(),target);
+    if (it==bound.end()) {
+        if (change==PinChange::Unpin || pins.size()>=maxTabs) return false;
+        pins.push_back(paths[pos-order.begin()]);
+        bound.push_back(target);
+    } else {
+        if (change==PinChange::Pin) return false;
+        pins.erase(pins.begin()+(it-bound.begin()));
+        bound.erase(it);
+    }
+    auto file=s.filePath+L".pins";
+    if (pins.empty() ? (DeleteFileW(file.c_str()) || GetLastError()==ERROR_FILE_NOT_FOUND)
+                     : verifiedWrite(file,pins,0)) {
+        s.pins=std::move(pins);
+        s.pinnedHandles=std::move(bound);
+        return true;
+    }
+    MessageBeep(MB_ICONWARNING);
+    return false;
+}
+
 static void syncPins(Session& s) {
     HWND frame=s.lastFrame;
     const auto count=s.strip.size();
     bool button=tabShortcuts && showTabManagerButton;
     bool spaces=useWorkspaces && showWorkspacesButton;
+    bool menu=tabShortcuts && !s.filePath.empty();
     if (!frame || !count || s.snapshot.size()!=count || s.multiple || s.shrinkAt ||
-        s.restoreOnOpen || (!spaces && !button && !number(frame,pinWanted) && s.pins.empty()) ||
+        s.restoreOnOpen || (!menu && !spaces && !button && !number(frame,pinWanted) && s.pins.empty()) ||
         !usableFrame(frame) || count!=tabCount(frame)) return;
 
     matchPins(s,s.strip,s.snapshot);
@@ -5853,7 +5892,7 @@ static void syncPins(Session& s) {
         auto pin=std::find(bound.begin(),bound.end(),h);
         mark(h,pinRank,pin==bound.end()?0:pin-bound.begin()+1);
     }
-    mark(frame,pinWanted,1|(button?2:0)|(spaces?4:0));
+    mark(frame,pinWanted,1|(button?2:0)|(spaces?4:0)|(menu?pinMenuEnabled:0));
     if (!number(frame,pinReady) || IsIconic(frame)) return;
     DWORD_PTR success{};
     if (!SendMessageTimeoutW(frame,pinSync(),count,(showPinIcon ? 0 : 1)|(button ? 2 : 0)|(spaces ? 4 : 0),SMTO_ABORTIFHUNG|SMTO_BLOCK,800,&success))
@@ -5878,7 +5917,7 @@ static void syncPins(Session& s) {
         }
         s.strip=std::move(order);
     }
-    if (success && !button && !spaces && bound.empty()) {
+    if (success && !menu && !button && !spaces && bound.empty()) {
         mark(frame,pinWanted,0);
         for (auto h:s.strip) mark(h,pinSlot,0);
     }
@@ -5948,7 +5987,8 @@ static void refreshManager(Session& s, TabJournal& journal, TabPicker& picker) {
 }
 
 static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& journal,
-                       TabPicker& picker, IShellWindows* windows,SpacePanel* submission=nullptr) {
+                       TabPicker& picker, IShellWindows* windows,SpacePanel* submission=nullptr,
+                       HWND pinTarget=nullptr, PinChange change=PinChange::Toggle) {
     if (!windows || !frame || !usableFrame(frame) || IsIconic(frame) ||
         GetForegroundWindow() != frame || session.lastFrame != frame || session.multiple ||
         (session.restoreOnOpen && session.attempts < 3)) return;
@@ -6058,33 +6098,20 @@ static void tabCommand(UINT action, HWND frame, Session& session, TabJournal& jo
         }
     }
     if (action == TogglePin) {
-        if (session.filePath.empty()) return;
-        if (picker.chosen>=0 && static_cast<size_t>(picker.chosen)<picker.rows.size()) {
+        if (!tabShortcuts || session.filePath.empty()) return;
+        if (change!=PinChange::Toggle) {
+            if (!(number(frame,pinWanted)&pinMenuEnabled) || !number(frame,pinReady) ||
+                !hasTabSlot(frame,pinTarget) || !number(pinTarget,pinSlot)) return;
+            current=pinTarget;
+        } else if (picker.chosen>=0 && static_cast<size_t>(picker.chosen)<picker.rows.size()) {
             auto& choice=picker.rows[picker.chosen];
             if (choice.kind==Choice::PinCurrent && !equalPath(choice.folder,paths[index])) return;
         }
-        matchPins(session,order,paths);
-        auto pins=session.pins;
-        auto bound=session.pinnedHandles;
-        auto it=std::find(bound.begin(),bound.end(),current);
-        if (it==bound.end()) {
-            if (pins.size()>=maxTabs) return;
-            pins.push_back(paths[index]);
-            bound.push_back(current);
-        } else {
-            pins.erase(pins.begin()+(it-bound.begin()));
-            bound.erase(it);
+        if (changePin(session,order,paths,current,change) &&
+            order==session.strip && paths==session.snapshot) {
+            syncPins(session);
+            journal.checkpoint(session,GetTickCount64());
         }
-        auto file=session.filePath+L".pins";
-        if (pins.empty() ? (DeleteFileW(file.c_str()) || GetLastError()==ERROR_FILE_NOT_FOUND)
-                         : verifiedWrite(file,pins,0)) {
-            session.pins=std::move(pins);
-            session.pinnedHandles=std::move(bound);
-            if (order==session.strip && paths==session.snapshot) {
-                syncPins(session);
-                journal.checkpoint(session,GetTickCount64());
-            }
-        } else MessageBeep(MB_ICONWARNING);
         return;
     }
     if (action>=PickWorkspace && useWorkspaces && !session.filePath.empty()) {
@@ -6417,6 +6444,17 @@ static DWORD WINAPI run(void*) {
                                    session, journal, picker, windows.Get());
                     due = 0;
                     if (message.wParam==TogglePin) settleUntil=GetTickCount64()+2200;
+                } else if (!message.hwnd && (message.message==pinTabMessage || message.message==unpinTabMessage)) {
+                    auto frame=reinterpret_cast<HWND>(message.lParam);
+                    auto target=reinterpret_cast<HWND>(message.wParam);
+                    if (router.pending.empty() && frame && frame==GetForegroundWindow() &&
+                        hasTabSlot(frame,target)) {
+                        desks.focus(frame);
+                        tabCommand(TogglePin,frame,session,journal,picker,windows.Get(),nullptr,target,
+                                   message.message==pinTabMessage ? PinChange::Pin : PinChange::Unpin);
+                        settleUntil=GetTickCount64()+2200;
+                        due=0;
+                    }
                 } else if (!message.hwnd && message.message == tabMessage + 1) {
                     POINT pt{static_cast<SHORT>(LOWORD(message.lParam)), static_cast<SHORT>(HIWORD(message.lParam))};
                     if (router.pending.empty())
@@ -6898,6 +6936,106 @@ static void dispatchTabAction(HWND frame,UINT action) noexcept {
     PostThreadMessageW(tid,tabMessage,action,reinterpret_cast<LPARAM>(frame));
 }
 
+// Explorer supplies a MenuFlyout in each TabViewItem template. Keep all of
+// its entries and handlers. Create our command only when the menu is opened.
+struct TabPinMenu {
+    HWND frame{},child{};
+    winrt::weak_ref<ctl::TabView> view;
+    winrt::weak_ref<ctl::MenuFlyout> menu;
+    ctl::MenuFlyoutItem command{nullptr};
+    winrt::event_token opening{},clicked{};
+    bool pinned{};
+
+    ~TabPinMenu() {
+        try { if (auto m=menu.get(); m && opening.value) m.Opening(opening); } catch (...) {}
+        try { if (command && clicked.value) command.Click(clicked); } catch (...) {}
+        try {
+            if (auto m=menu.get(); m && command) {
+                uint32_t i{};
+                auto items=m.Items();
+                if (items.IndexOf(command,i)) items.RemoveAt(i);
+            }
+        } catch (...) {}
+    }
+
+    // Recheck at click time too. A tab can be dragged, replaced or closed
+    // while the flyout is open. A folder name is not a unique tab identity.
+    bool current() const {
+        if (closing || !(number(frame,pinWanted)&pinMenuEnabled) || !hasTabSlot(frame,child))
+            return false;
+        auto index=number(child,pinSlot);
+        auto strip=view.get();
+        auto m=menu.get();
+        if (!index || index>maxTabs || !strip || !m) return false;
+        auto container=strip.ContainerFromIndex(static_cast<int>(index-1));
+        auto tab=container ? container.try_as<ctl::TabViewItem>() : nullptr;
+        if (!tab || tab.ContextFlyout()!=m) return false;
+        auto target=m.Target();
+        auto owner=target ? target.try_as<ctl::TabViewItem>() : nullptr;
+        return !owner || owner==tab;
+    }
+
+    void invoke() const {
+        if (!current() || pinned!=(number(child,pinRank)!=0)) return;
+        auto tool=FindWindowExW(HWND_MESSAGE,nullptr,DirectLinks::name,nullptr);
+        if (!tool || !toolPeer(tool)) return;
+        auto tid=GetWindowThreadProcessId(tool,nullptr);
+        if (tid) PostThreadMessageW(tid,pinned ? unpinTabMessage : pinTabMessage,
+                                    reinterpret_cast<WPARAM>(child),reinterpret_cast<LPARAM>(frame));
+    }
+
+    void prepare(const std::weak_ptr<TabPinMenu>& weak) {
+        if (!current()) {
+            if (command) command.Visibility(xaml::Visibility::Collapsed);
+            return;
+        }
+        auto m=menu.get();
+        if (!m) return;
+        if (!command) {
+            ctl::MenuFlyoutItem item;
+            clicked=item.Click([weak](auto&&,auto&&) noexcept {
+                try { if (auto self=weak.lock()) self->invoke(); } catch (...) {}
+            });
+            command=item;
+        }
+        const bool isPinned=number(child,pinRank)!=0;
+        if (pinned!=isPinned || !command.Icon()) {
+            ctl::FontIcon icon;
+            icon.Glyph(isPinned ? L"\uE77A" : L"\uE718");
+            icon.FontSize(16);
+            command.Text(isPinned ? L"Unpin tab" : L"Pin tab");
+            command.Icon(icon);
+            pinned=isPinned;
+        }
+        uint32_t i{};
+        auto items=m.Items();
+        if (!items.IndexOf(command,i)) items.Append(command);
+        if (command.Visibility()!=xaml::Visibility::Visible)
+            command.Visibility(xaml::Visibility::Visible);
+    }
+
+    static void sync(std::shared_ptr<TabPinMenu>& binding,HWND frame,HWND child,
+                     const ctl::TabView& view,unsigned index) {
+        auto container=view.ContainerFromIndex(index);
+        auto tab=container ? container.try_as<ctl::TabViewItem>() : nullptr;
+        auto flyout=tab ? tab.ContextFlyout() : nullptr;
+        auto m=flyout ? flyout.try_as<ctl::MenuFlyout>() : nullptr;
+        if (binding && m && binding->child==child && binding->menu.get()==m &&
+            binding->view.get()==view) return;
+        binding.reset();
+        if (!m) return;
+        auto entry=std::make_shared<TabPinMenu>();
+        entry->frame=frame;
+        entry->child=child;
+        entry->view=winrt::make_weak(view);
+        entry->menu=winrt::make_weak(m);
+        entry->opening=m.Opening([weak=std::weak_ptr<TabPinMenu>(entry)](auto&&,auto&&) noexcept {
+            try { if (auto self=weak.lock()) self->prepare(weak); } catch (...) {}
+        });
+        binding=std::move(entry);
+    }
+};
+
 struct WorkspaceFlyout {
     ctl::MenuFlyout menu{nullptr};
     winrt::event_token opening{};
@@ -7195,6 +7333,7 @@ struct BackgroundRing {
 
 struct State {
     ManagerButton manager,spaces;
+    std::vector<std::shared_ptr<TabPinMenu>> pinMenus;
     ULONGLONG nextRingCheck=0;
     std::vector<HWND> sampledTabs;
     HWND sampledActive{};
@@ -7410,6 +7549,13 @@ struct State {
             keyFilter = nullptr;
         }
         for (unsigned i=0;i<count;++i) mark(handles[i],pinMarked,i<items.size());
+        if (number(h,pinWanted)&pinMenuEnabled) {
+            pinMenus.resize(count);
+            for (unsigned i=0;i<count;++i) {
+                try { TabPinMenu::sync(pinMenus[i],h,handles[i],strip.view,i); }
+                catch (...) { pinMenus[i].reset(); }
+            }
+        } else pinMenus.clear();
         bool changed=sampledTabs!=handles;
         if (changed) rings.clear();
         if (changed || sampledActive!=active || GetTickCount64()>=nextRingCheck) {
