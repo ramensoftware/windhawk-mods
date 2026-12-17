@@ -53,6 +53,19 @@ Select two or more shortcuts or apps with `Ctrl` or `Shift` and right-click to s
 
 ![Clean Uninstallation Summary](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-summary-v2.png)
 
+## Product Demos (Native Windows 11 & Open-Shell)
+
+### Native Windows 11 End-to-End Walkthrough
+![Native Windows 11 Product Demo: Right-Click Uninstall, Mode Selection, Evidence-Scored Leftover Checklist, and Recycle Bin Summary](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-demo-native-v1.gif)
+
+### Classic Context Menu Integration
+![Classic Context Menu showing Uninstall at the top with DPI-scaled icon](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-classic-menu-v1.png)
+
+### Open-Shell / Classic Shell Start Menu Walkthrough
+![Open-Shell Start Menu Product Demo: Deduplicated Store/Win32 Uninstall Menu and Native Prompt](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-demo-openshell-v1.gif)
+
+![Open-Shell Start Menu showing single deduplicated Uninstall entry at the top](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-openshell-v1.png)
+
 ## Built-In Safety Protections & UAC Disclosure
 Core Windows executables, OS Store packages, protected system folders (`Windows`, `WindowsApps`, `Package Cache`, `$Recycle.Bin`, and `OneDrive` root folders), `Windows\System32` / `svchost.exe` services, and critical Windows Registry hives are strictly protected against modification or deletion. Protected file deletions under `Program Files` or `ProgramData` use Explorer's elevated `IFileOperation` COM moniker (which Windows auto-approves for Administrators at default UAC settings, while prompting Standard users), whereas machine Registry edits (`HKLM` / `HKCR`) invoke `regedit.exe /s` with `"runas"` and show a UAC prompt unless `explorer.exe` is already running elevated.
 */
@@ -6826,7 +6839,7 @@ void LaunchUninstaller(const std::vector<std::wstring>& targets, bool shiftHeld)
         Wh_Log(L"[Launch] CreateThread failed (%lu)", GetLastError());
         return;
     }
-    args.release();
+    (void)args.release();
     g_workerThreads.push_back(hThread);
 }
 
@@ -7992,32 +8005,35 @@ HRESULT STDMETHODCALLTYPE Hook_ShellItemBindToHandler(
 
 HRESULT STDMETHODCALLTYPE Hook_DefContextMenuQueryContextMenu(
     IContextMenu* pThis, HMENU hmenu, UINT indexMenu, UINT idCmdFirst, UINT idCmdLast, UINT uFlags) {
-    HRESULT hr = pOrig_ContextMenuQueryContextMenu
-                     ? pOrig_ContextMenuQueryContextMenu(pThis, hmenu, indexMenu, idCmdFirst, idCmdLast, uFlags)
-                     : E_NOTIMPL;
-    if (!pThis) return hr;
-
-    ULONGLONG now = GetTickCount64();
-    DWORD tid = GetCurrentThreadId();
+    // Pop g_cmBindContexts before invoking third-party shell extensions inside QueryContextMenu so
+    // slow handlers cannot exhaust the 3s bind->query TTL and stay lock-free across pOrig.
     std::wstring capturedPath;
-    {
+    if (pThis) {
+        ULONGLONG preNow = GetTickCount64();
+        DWORD tid = GetCurrentThreadId();
         std::lock_guard<std::mutex> lock(g_cmBindMutex);
-        PruneCmBindContextsLocked(now);
+        PruneCmBindContextsLocked(preNow);
         auto it = g_cmBindContexts.find(pThis);
         if (it != g_cmBindContexts.end()) {
             if (it->second.threadId == tid &&
-                now >= it->second.tick &&
-                (now - it->second.tick) <= kContextMenuCaptureTtlMs) {
+                preNow >= it->second.tick &&
+                (preNow - it->second.tick) <= kContextMenuCaptureTtlMs) {
                 capturedPath = std::move(it->second.path);
             }
             g_cmBindContexts.erase(it);
         }
     }
 
+    HRESULT hr = pOrig_ContextMenuQueryContextMenu
+                     ? pOrig_ContextMenuQueryContextMenu(pThis, hmenu, indexMenu, idCmdFirst, idCmdLast, uFlags)
+                     : E_NOTIMPL;
+    if (!pThis) return hr;
+
     if ((uFlags & CMF_DEFAULTONLY) != 0 || g_disabled.load() || g_unloading.load()) {
         return hr;
     }
 
+    ULONGLONG now = GetTickCount64();
     if (SUCCEEDED(hr) && hmenu && !capturedPath.empty()) {
         UINT osUninstallCmdId = 0;
         if (LooksLikeStoreAumidW(capturedPath)) {
