@@ -806,26 +806,12 @@ We love community contributions! To ensure high-quality updates, please follow t
 #include <winrt/Windows.Networking.Connectivity.h>
 #include <winrt/Windows.ApplicationModel.Store.Preview.InstallControl.h>
 #include <winrt/Windows.Storage.Streams.h>
-#if __has_include(<winrt/Windows.UI.Notifications.Management.h>) && \
-    __has_include(<winrt/Windows.UI.Notifications.h>)
-#define DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER 1
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.UI.Notifications.h>
 #include <winrt/Windows.UI.Notifications.Management.h>
-#else
-#define DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER 0
-#endif
-
-#if __has_include(<winrt/Windows.Devices.Enumeration.h>) && \
-    __has_include(<winrt/Windows.Devices.Bluetooth.h>) && \
-    __has_include(<winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>)
-#define DYNAMIC_ISLAND_HAS_BLUETOOTH_WATCHER 1
 #include <winrt/Windows.Devices.Enumeration.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Bluetooth.GenericAttributeProfile.h>
-#else
-#define DYNAMIC_ISLAND_HAS_BLUETOOTH_WATCHER 0
-#endif
 
 using Microsoft::WRL::ComPtr;
 using namespace std::chrono_literals;
@@ -9566,11 +9552,9 @@ std::atomic<unsigned> g_audioEndpointVersion{0};
 HANDLE g_notificationThread = nullptr;
 // Protected by g_stateMutex. Never copy queued messages into every render snapshot.
 std::deque<NotificationSnapshot> g_pendingToasts;
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
 std::mutex g_toastWakeMutex;
 std::weak_ptr<winrt::handle> g_toastWake;
 HWINEVENTHOOK g_toastShowHook = nullptr;
-#endif
 HANDLE g_bluetoothThread = nullptr;
 std::atomic<bool> g_running = false;
 std::atomic<int> g_idleTab = 0;
@@ -14656,7 +14640,6 @@ void UnsubscribeDndNotification() {
 }
 
 // A new toast can reuse the shell window, so WINDOWCREATED alone misses messages.
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
 bool WakeToastListener() {
     std::lock_guard lock(g_toastWakeMutex);
     auto signal = g_toastWake.lock();
@@ -14678,7 +14661,6 @@ void CALLBACK ToastWindowShown(HWINEVENTHOOK, DWORD, HWND hwnd, LONG object,
         }
     }
 }
-#endif
 
 // Caller holds g_stateMutex. Shorten the current card only when another is waiting.
 void QueueToast(NotificationSnapshot next, double now) {
@@ -14703,7 +14685,6 @@ void AdvanceToast(double now) {
     g_state.notification.expiresAt = now + (g_pendingToasts.empty() ? 4.0 : 1.5);
 }
 
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
 DWORD WINAPI NotificationThreadProc(void*) {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
 
@@ -14958,7 +14939,6 @@ DWORD WINAPI NotificationThreadProc(void*) {
     winrt::uninit_apartment();
     return 0;
 }
-#endif
 
 // ── Bluetooth tab: the connected list ───────────────────────
 std::mutex g_btListMutex;
@@ -15017,8 +14997,6 @@ void BtCheckLowBattery(const std::wstring& device, int level) {
     }
     TriggerNudge();
 }
-
-#if DYNAMIC_ISLAND_HAS_BLUETOOTH_WATCHER
 
 BluetoothDeviceCategory ClassifyBluetoothDevice(
     const winrt::Windows::Devices::Enumeration::DeviceInformation& info) {
@@ -15556,16 +15534,6 @@ DWORD WINAPI BluetoothThreadProc(void*) {
     winrt::uninit_apartment();
     return 0;
 }
-
-#else  // !DYNAMIC_ISLAND_HAS_BLUETOOTH_WATCHER
-
-DWORD WINAPI BluetoothThreadProc(void*) {
-    // SDK used to build this mod doesn't expose the WinRT Bluetooth headers;
-    // the indicator silently stays inactive instead of failing the mod.
-    return 0;
-}
-
-#endif  // DYNAMIC_ISLAND_HAS_BLUETOOTH_WATCHER
 
 struct LoopbackSamples {
     const BYTE* data;
@@ -19233,10 +19201,8 @@ void CaptureShellNotification(HWND hwnd) {
         return;
     }
 
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
     // Prefer one structured banner. Keep UI Automation for denied or unavailable listeners.
     if (WakeToastListener()) return;
-#endif
     // SHOW and WINDOWCREATED can both refer to this same fallback window.
     static HWND lastToast = nullptr;
     static ULONGLONG lastShown = 0;
@@ -35611,10 +35577,8 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             if (g_shellHookMessage == 0) g_shellHookMessage = RegisterWindowMessageW(L"SHELLHOOK");
             if (g_taskbarCreatedMessage == 0) g_taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
             RegisterShellHookWindow(hwnd);
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
             g_toastShowHook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW,
                 nullptr, ToastWindowShown, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-#endif
             // File Tray (#33). An OLE drop target (instead of DragAcceptFiles) so the
             // island can react while a drag is still hovering. The module being off is
             // handled inside TrayDropTarget::DragEnter.
@@ -35635,9 +35599,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 OleUninitialize();
                 g_oleInitialized = false;
             }
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
             if (g_toastShowHook) UnhookWinEvent(std::exchange(g_toastShowHook, nullptr));
-#endif
             RemoveClipboardFormatListener(hwnd);
             DeregisterShellHookWindow(hwnd);
             return 0;
@@ -38585,9 +38547,7 @@ bool StartThreads() {
     g_trafficThread = CreateThread(nullptr, 0, TrafficThreadProc, nullptr, 0, nullptr);
     g_keyboardThread = CreateThread(nullptr, 0, KeyboardThreadProc, nullptr, 0, &g_keyboardThreadId);
     g_mouseThread = CreateThread(nullptr, 0, MouseThreadProc, nullptr, 0, &g_mouseThreadId);
-#if DYNAMIC_ISLAND_HAS_USER_NOTIFICATION_LISTENER
     g_notificationThread = CreateThread(nullptr, 0, NotificationThreadProc, nullptr, 0, nullptr);
-#endif
     g_bluetoothThread = CreateThread(nullptr, 0, BluetoothThreadProc, nullptr, 0, nullptr);
     SubscribeDndNotification();
 
