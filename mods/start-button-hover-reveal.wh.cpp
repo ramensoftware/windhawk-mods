@@ -19,9 +19,11 @@ the taskbar. The taskbar itself and the app icons stay as they are.
 
 - **Fade out** mode keeps the button's space, so the app icons don't move.
 - **Collapse** mode removes the space, so centered icons shift when the
-  button appears.
+  button appears. Since the icon under the mouse can move right before a
+  click, fade out mode is recommended.
 
-The Windows key still opens Start as usual.
+The button stays visible while the Start menu is open. The Windows key still
+opens Start as usual.
 
 ## How it differs from similar mods
 
@@ -65,6 +67,7 @@ The Windows key still opens Start as usual.
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -103,10 +106,9 @@ UINT_PTR g_pollTimer = 0;
 // Helpers
 
 void LoadSettings() {
-    PCWSTR mode = Wh_GetStringSetting(L"hideMode");
+    WindhawkUtils::StringSetting mode(Wh_GetStringSetting(L"hideMode"));
     g_settings.hideMode =
-        (wcscmp(mode, L"collapse") == 0) ? HideMode::Collapse : HideMode::Opacity;
-    Wh_FreeStringSetting(mode);
+        wcscmp(mode, L"collapse") == 0 ? HideMode::Collapse : HideMode::Opacity;
 
     int opacity = Wh_GetIntSetting(L"hiddenOpacity");
     if (opacity < 0) opacity = 0;
@@ -251,8 +253,52 @@ FrameworkElement GetTaskbarFrame(XamlRoot const& xamlRoot) {
     return FindChildByClassName(content, L"Taskbar.TaskbarFrame");
 }
 
-FrameworkElement FindStartButton(DependencyObject const& element,
-                                 int depth = 0) {
+bool IsStartButton(FrameworkElement const& element) {
+    return element.Name() == L"LaunchListButton" &&
+           Automation::AutomationProperties::GetAutomationId(element) ==
+               L"StartButton";
+}
+
+FrameworkElement FindChildByName(FrameworkElement const& element,
+                                 PCWSTR name) {
+    int count = Media::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < count; i++) {
+        auto child = Media::VisualTreeHelper::GetChild(element, i)
+                         .try_as<FrameworkElement>();
+        if (child && child.Name() == name) {
+            return child;
+        }
+    }
+    return nullptr;
+}
+
+FrameworkElement FindStartButtonDeep(DependencyObject const& element,
+                                     int depth = 0);
+
+// The Start button is normally a direct child of RootGrid ->
+// TaskbarFrameRepeater. If the layout is different, fall back to a deep search.
+FrameworkElement FindStartButton(FrameworkElement const& frame) {
+    FrameworkElement repeater = FindChildByName(frame, L"RootGrid");
+    if (repeater) {
+        repeater = FindChildByName(repeater, L"TaskbarFrameRepeater");
+    }
+
+    if (repeater) {
+        int count = Media::VisualTreeHelper::GetChildrenCount(repeater);
+        for (int i = 0; i < count; i++) {
+            auto child = Media::VisualTreeHelper::GetChild(repeater, i)
+                             .try_as<FrameworkElement>();
+            if (child && IsStartButton(child)) {
+                return child;
+            }
+        }
+    }
+
+    return FindStartButtonDeep(frame);
+}
+
+FrameworkElement FindStartButtonDeep(DependencyObject const& element,
+                                     int depth) {
     if (!element || depth > 12) {
         return nullptr;
     }
@@ -260,12 +306,10 @@ FrameworkElement FindStartButton(DependencyObject const& element,
     for (int i = 0; i < count; i++) {
         auto child = Media::VisualTreeHelper::GetChild(element, i);
         auto fe = child.try_as<FrameworkElement>();
-        if (fe && fe.Name() == L"LaunchListButton" &&
-            Automation::AutomationProperties::GetAutomationId(fe) ==
-                L"StartButton") {
+        if (fe && IsStartButton(fe)) {
             return fe;
         }
-        if (auto found = FindStartButton(child, depth + 1)) {
+        if (auto found = FindStartButtonDeep(child, depth + 1)) {
             return found;
         }
     }
@@ -325,6 +369,17 @@ void RestoreButton(FrameworkElement const& button, HideMode appliedMode) {
     }
 }
 
+// The Start button is a toggle button that's checked while the Start menu is
+// open. If it isn't a toggle button on some build, this just returns false.
+bool IsStartMenuOpen(FrameworkElement const& button) {
+    auto toggle = button.try_as<Controls::Primitives::ToggleButton>();
+    if (!toggle) {
+        return false;
+    }
+    auto checked = toggle.IsChecked();
+    return checked && checked.Value();
+}
+
 void StopPollTimer() {
     if (g_pollTimer) {
         KillTimer(nullptr, g_pollTimer);
@@ -343,7 +398,10 @@ void CALLBACK PollTimerProc(HWND, UINT, UINT_PTR, DWORD) {
                 continue;
             }
 
-            if (under && under == s->taskbarWnd) {
+            auto button = s->startButton.get();
+
+            if ((under && under == s->taskbarWnd) ||
+                (button && IsStartMenuOpen(button))) {
                 s->leaveTick = 0;
                 keepPolling = true;
                 continue;
@@ -356,7 +414,7 @@ void CALLBACK PollTimerProc(HWND, UINT, UINT_PTR, DWORD) {
             if (now - s->leaveTick >= (DWORD)g_settings.hideDelay) {
                 s->hovered = false;
                 s->leaveTick = 0;
-                if (auto button = s->startButton.get()) {
+                if (button) {
                     ApplyShown(button, false, true);
                 }
             } else {
@@ -374,7 +432,8 @@ void CALLBACK PollTimerProc(HWND, UINT, UINT_PTR, DWORD) {
 
 void StartPollTimer() {
     if (!g_pollTimer) {
-        g_pollTimer = SetTimer(nullptr, 0, 50, PollTimerProc);
+        g_pollTimer = SetTimer(nullptr, 0, g_settings.hideDelay > 200 ? 100 : 20,
+                               PollTimerProc);
     }
 }
 
@@ -400,8 +459,17 @@ void OnPointerEntered(FrameState* state) {
 
 void HandleFrame(FrameworkElement const& frame, HWND hTaskbarWnd = nullptr) {
     // Drop taskbars that no longer exist (e.g. a monitor was disconnected).
+    // The handler captures a pointer to the state, so it's removed before the
+    // state is freed.
     for (auto it = g_frames.begin(); it != g_frames.end();) {
         if (!(*it)->frame.get()) {
+            try {
+                if (auto root = (*it)->hoverRoot.get()) {
+                    root.RemoveHandler(UIElement::PointerEnteredEvent(),
+                                       (*it)->enteredHandler);
+                }
+            } catch (...) {
+            }
             it = g_frames.erase(it);
         } else {
             ++it;
@@ -826,8 +894,27 @@ void Wh_ModSettingsChanged() {
             hTaskbarWnd,
             [](void*) {
                 LoadSettings();
+
+                // Kept as a fallback in case the taskbar.dll symbols failed.
+                std::vector<FrameworkElement> frames;
+                for (auto& s : g_frames) {
+                    if (auto f = s->frame.get()) {
+                        frames.push_back(f);
+                    }
+                }
+
                 CleanupAll();
-                ApplyToAllTaskbars();
+
+                if (g_taskbarDllReady) {
+                    ApplyToAllTaskbars();
+                } else {
+                    for (auto& f : frames) {
+                        try {
+                            HandleFrame(f);
+                        } catch (...) {
+                        }
+                    }
+                }
             },
             nullptr);
     } else {
