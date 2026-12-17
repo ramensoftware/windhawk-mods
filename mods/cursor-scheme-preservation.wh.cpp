@@ -26,8 +26,8 @@ scheme is active, it intercepts and skips the registry overwrites to
 `HKCU\Control Panel\Cursors` (`(Default)`, `Scheme Source`, and cursor role
 paths) while allowing `CursorBaseSize` and `SPI_SETCURSORS` to proceed—so
 your custom scheme stays untouched in the registry and reloads at the new size
-with zero flicker, while native pointer-style/color changes continue to work
-normally.
+with zero flicker, while native pointer-style/color changes and themes continue
+to work normally.
 
 ## Before
 ![Before](https://raw.githubusercontent.com/wdhairyaa/windhawk-mod-assets/main/cursor-scheme-preservation/before.gif)
@@ -45,7 +45,14 @@ normally.
 
 namespace {
 
+constexpr PCWSTR kCursorsSubkey = L"Control Panel\\Cursors";
 constexpr PCWSTR kCursorsKeySuffix = L"\\Control Panel\\Cursors";
+
+constexpr PCWSTR kCursorRoles[] = {
+    L"Arrow",    L"Help",    L"AppStarting", L"Wait",   L"Crosshair", L"IBeam",
+    L"NWPen",    L"No",      L"SizeNS",      L"SizeWE", L"SizeNWSE",  L"SizeNESW",
+    L"SizeAll",  L"UpArrow", L"Hand",        L"Pin",    L"Person",
+};
 
 constexpr PCWSTR kProtectedCursorValues[] = {
     L"Scheme Source",
@@ -85,6 +92,7 @@ using NtQueryKey_t = LONG(NTAPI*)(HANDLE KeyHandle,
 NtQueryKey_t g_pNtQueryKey = nullptr;
 
 std::atomic<ULONGLONG> g_lastSizeWriteTick{0};
+std::atomic<bool> g_inSizeChange{false};
 std::atomic<bool> g_inStyleChange{false};
 
 bool EndsWithCaseInsensitive(const std::wstring& str, PCWSTR suffix) {
@@ -93,8 +101,20 @@ bool EndsWithCaseInsensitive(const std::wstring& str, PCWSTR suffix) {
     return _wcsicmp(str.c_str() + (str.size() - suffixLen), suffix) == 0;
 }
 
+bool StartsWithCaseInsensitive(const std::wstring& str, PCWSTR prefix) {
+    size_t prefixLen = wcslen(prefix);
+    if (str.size() < prefixLen) return false;
+    return _wcsnicmp(str.c_str(), prefix, prefixLen) == 0;
+}
+
 bool IsTargetCursorsKey(HKEY hKey, PCWSTR lpSubKey) {
-    if (!g_pNtQueryKey || !hKey) return false;
+    if (!hKey) return false;
+
+    if (hKey == HKEY_CURRENT_USER) {
+        return lpSubKey && _wcsicmp(lpSubKey, kCursorsSubkey) == 0;
+    }
+
+    if (!g_pNtQueryKey) return false;
 
     ULONG needed = 0;
     std::vector<BYTE> buffer(512);
@@ -132,37 +152,62 @@ bool IsProtectedCursorValueName(PCWSTR lpValueName) {
     return false;
 }
 
+bool IsBuiltInWindowsCursorPath(const std::wstring& path) {
+    if (EndsWithCaseInsensitive(path, L"_eoa.cur")) {
+        return true;
+    }
+
+    // Check if the file sits directly in %SystemRoot%\Cursors\ (not a subfolder)
+    // and matches Windows' built-in cursor naming (aero_*, *_r.cur, *_i.cur, etc.).
+    size_t lastSlash = path.find_last_of(L'\\');
+    if (lastSlash == std::wstring::npos) {
+        return false;
+    }
+    std::wstring dir = path.substr(0, lastSlash);
+    std::wstring file = path.substr(lastSlash + 1);
+
+    if (EndsWithCaseInsensitive(dir, L"\\Cursors")) {
+        if (StartsWithCaseInsensitive(file, L"aero_") ||
+            EndsWithCaseInsensitive(file, L"_r.cur") ||
+            EndsWithCaseInsensitive(file, L"_i.cur") ||
+            EndsWithCaseInsensitive(file, L"_im.cur") ||
+            EndsWithCaseInsensitive(file, L"_il.cur") ||
+            EndsWithCaseInsensitive(file, L"_rm.cur") ||
+            EndsWithCaseInsensitive(file, L"_rl.cur") ||
+            EndsWithCaseInsensitive(file, L"_m.cur") ||
+            EndsWithCaseInsensitive(file, L"_l.cur")) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool IsCustomCursorSchemeActive() {
     HKEY hCursors = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Control Panel\\Cursors", 0,
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kCursorsSubkey, 0,
                       KEY_READ, &hCursors) != ERROR_SUCCESS) {
         return false;
     }
 
-    WCHAR arrowPath[MAX_PATH * 2] = {};
-    DWORD type = 0;
-    DWORD bytes = sizeof(arrowPath);
-    LONG res = RegQueryValueExW(hCursors, L"Arrow", nullptr, &type,
-                                reinterpret_cast<LPBYTE>(arrowPath), &bytes);
+    bool hasCustomRole = false;
+    for (PCWSTR role : kCursorRoles) {
+        WCHAR rolePath[MAX_PATH * 2] = {};
+        DWORD bytes = sizeof(rolePath);
+        LONG res = RegGetValueW(
+            hCursors, nullptr, role,
+            RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND,
+            nullptr, rolePath, &bytes);
+        if (res == ERROR_SUCCESS && rolePath[0] != L'\0') {
+            if (!IsBuiltInWindowsCursorPath(rolePath)) {
+                hasCustomRole = true;
+                break;
+            }
+        }
+    }
+
     RegCloseKey(hCursors);
-
-    if (res != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || !arrowPath[0]) {
-        return false;
-    }
-
-    std::wstring path(arrowPath);
-    // Treat Windows Ease-of-Access generated cursors and standard built-in
-    // default Aero/black/inverted arrow cursors as native Windows cursors.
-    if (EndsWithCaseInsensitive(path, L"_eoa.cur") ||
-        EndsWithCaseInsensitive(path, L"\\aero_arrow.cur") ||
-        EndsWithCaseInsensitive(path, L"\\arrow_r.cur") ||
-        EndsWithCaseInsensitive(path, L"\\arrow_i.cur") ||
-        EndsWithCaseInsensitive(path, L"\\arrow_m.cur") ||
-        EndsWithCaseInsensitive(path, L"\\arrow_l.cur")) {
-        return false;
-    }
-
-    return true;
+    return hasCustomRole;
 }
 
 void TrackAccessibilityRegistryWrite(PCWSTR valueName) {
@@ -171,6 +216,7 @@ void TrackAccessibilityRegistryWrite(PCWSTR valueName) {
     if (_wcsicmp(valueName, L"CursorSize") == 0 ||
         _wcsicmp(valueName, L"CursorBaseSize") == 0) {
         g_lastSizeWriteTick.store(GetTickCount64());
+        g_inSizeChange.store(true);
         g_inStyleChange.store(false);
     } else if (_wcsicmp(valueName, L"CursorType") == 0 ||
                _wcsicmp(valueName, L"CursorColor") == 0) {
@@ -178,13 +224,34 @@ void TrackAccessibilityRegistryWrite(PCWSTR valueName) {
         // crosses 1 <-> 2+. Only treat as a style click if no size write happened
         // recently.
         if (GetTickCount64() - g_lastSizeWriteTick.load() > 600) {
+            g_inSizeChange.store(false);
             g_inStyleChange.store(true);
         }
     }
 }
 
-bool ShouldSkipSchemeOverwrite(HKEY hKey, PCWSTR lpSubKey, PCWSTR lpValueName) {
+bool IsEoaCursorWriteData(DWORD dwType, LPCVOID lpData, DWORD cbData) {
+    if ((dwType != REG_SZ && dwType != REG_EXPAND_SZ) || !lpData || cbData < sizeof(WCHAR)) {
+        return false;
+    }
+
+    size_t maxChars = cbData / sizeof(WCHAR);
+    const WCHAR* str = reinterpret_cast<const WCHAR*>(lpData);
+    size_t len = wcsnlen(str, maxChars);
+    std::wstring value(str, len);
+    return EndsWithCaseInsensitive(value, L"_eoa.cur");
+}
+
+bool ShouldSkipSchemeOverwrite(HKEY hKey,
+                               PCWSTR lpSubKey,
+                               PCWSTR lpValueName,
+                               DWORD dwType,
+                               LPCVOID lpData,
+                               DWORD cbData) {
     if (g_inStyleChange.load()) {
+        return false;
+    }
+    if (!g_inSizeChange.load() && !IsEoaCursorWriteData(dwType, lpData, cbData)) {
         return false;
     }
     if (!IsProtectedCursorValueName(lpValueName)) {
@@ -212,7 +279,7 @@ LSTATUS WINAPI RegSetValueExW_Hook(HKEY hKey,
                                    const BYTE* lpData,
                                    DWORD cbData) {
     TrackAccessibilityRegistryWrite(lpValueName);
-    if (ShouldSkipSchemeOverwrite(hKey, nullptr, lpValueName)) {
+    if (ShouldSkipSchemeOverwrite(hKey, nullptr, lpValueName, dwType, lpData, cbData)) {
         return ERROR_SUCCESS;
     }
     return RegSetValueExW_Original(hKey, lpValueName, Reserved, dwType, lpData, cbData);
@@ -228,7 +295,7 @@ LSTATUS WINAPI RegSetKeyValueW_Hook(HKEY hKey,
                                     LPCVOID lpData,
                                     DWORD cbData) {
     TrackAccessibilityRegistryWrite(lpValueName);
-    if (ShouldSkipSchemeOverwrite(hKey, lpSubKey, lpValueName)) {
+    if (ShouldSkipSchemeOverwrite(hKey, lpSubKey, lpValueName, dwType, lpData, cbData)) {
         return ERROR_SUCCESS;
     }
     return RegSetKeyValueW_Original(hKey, lpSubKey, lpValueName, dwType, lpData, cbData);
@@ -243,6 +310,7 @@ BOOL WINAPI SystemParametersInfoW_Hook(UINT uiAction,
                                        UINT fWinIni) {
     BOOL result = SystemParametersInfoW_Original(uiAction, uiParam, pvParam, fWinIni);
     if (uiAction == SPI_SETCURSORS) {
+        g_inSizeChange.store(false);
         g_inStyleChange.store(false);
     }
     return result;
