@@ -30,6 +30,18 @@ and work with or without it.
 * The taskbar makes room for the clocks, so they don't cover anything.
 * The text color follows the taskbar, on every monitor with a clock.
 
+## Similar mods
+
+* [Micrographics Taskbar Clock](https://windhawk.net/mods/micrographics-taskbar-clock)
+  replaces the local clock with a Micrographics style one, and has no other time
+  zones. This mod leaves the local clock as it is and adds separate clocks for
+  other time zones next to it. The two can be used together.
+* [Taskbar Clock Customization](https://windhawk.net/mods/taskbar-clock-customization)
+  changes the text of the local clock, which can include the time in other time
+  zones. It's the better choice for times as plain text inside the clock. With
+  this mod, every time zone is a clock of its own, with a name, a weekday and
+  its own layout, and the local clock stays unchanged.
+
 ## Time format
 
 | Pattern | Shows |
@@ -56,6 +68,10 @@ condensed widths.
 
 Only the first four clocks are shown. The clocks are hidden on a vertical
 taskbar.
+
+The time zones come from Windows. A clock shows `--:--` if its time zone doesn't
+exist in the installed version of Windows, which can happen with recently added
+ones.
 
 ## Credits
 
@@ -324,6 +340,7 @@ Micrographics Taskbar Clock by SAM2WOW (MIT license).
 #include <cmath>
 #include <cwchar>
 #include <limits>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -358,6 +375,8 @@ struct Clock {
     std::wstring name;
     // Without a value, the clock shows the time of this PC.
     std::optional<DYNAMIC_TIME_ZONE_INFORMATION> timeZone;
+    // The time zone doesn't exist in this version of Windows.
+    bool unknownTimeZone = false;
 };
 
 struct Settings {
@@ -381,6 +400,10 @@ struct Settings {
 // Accessed from the taskbar UI thread once the mod is initialized.
 Settings g_settings;
 unsigned g_settingsGeneration = 0;
+
+// Changed settings, until the taskbar UI thread picks them up.
+std::mutex g_pendingSettingsMutex;
+std::optional<Settings> g_pendingSettings;
 
 std::atomic<bool> g_unloading;
 
@@ -443,9 +466,8 @@ Settings LoadSettings() {
         if (key != L"local") {
             clock.timeZone = FindTimeZone(key);
             if (!clock.timeZone) {
-                // Better no clock than one with the wrong time.
                 Wh_Log(L"Unknown time zone: %s", key.c_str());
-                continue;
+                clock.unknownTimeZone = true;
             }
         }
         s.clocks.push_back(std::move(clock));
@@ -538,10 +560,12 @@ std::wstring GetWeekday(const SYSTEMTIME& time, bool full) {
     return GetLocaleText(first + (time.wDayOfWeek + 6) % 7);
 }
 
-std::wstring GetMonth(const SYSTEMTIME& time, bool full) {
+// Some languages use another form of the month next to the day of the month,
+// such as "17 декабря" but "декабрь 2026" in Russian.
+std::wstring GetMonth(const SYSTEMTIME& time, bool full, bool withDay) {
     LCTYPE first = full ? LOCALE_SMONTHNAME1 : LOCALE_SABBREVMONTHNAME1;
     return GetLocaleText((first + (time.wMonth + 11) % 12) |
-                         LOCALE_RETURN_GENITIVE_NAMES);
+                         (withDay ? LOCALE_RETURN_GENITIVE_NAMES : 0));
 }
 
 std::wstring GetHalfOfDay(const SYSTEMTIME& time) {
@@ -555,8 +579,26 @@ struct FormattedTime {
     bool hasSeconds = false;
 };
 
+// Whether the pattern contains the day of the month, "d" or "dd".
+bool HasDayOfMonth(std::wstring_view pattern) {
+    bool quoted = false;
+    for (size_t i = 0; i < pattern.size();) {
+        wchar_t c = pattern[i];
+        size_t count =
+            std::min(pattern.find_first_not_of(c, i), pattern.size()) - i;
+        if (c == L'\'') {
+            quoted ^= count % 2;
+        } else if (c == L'd' && !quoted && count <= 2) {
+            return true;
+        }
+        i += count;
+    }
+    return false;
+}
+
 FormattedTime FormatTime(std::wstring_view pattern, const SYSTEMTIME& time) {
     FormattedTime result;
+    bool hasDay = HasDayOfMonth(pattern);
 
     auto number = [](int value, size_t digits) {
         std::wstring s = std::to_wstring(value);
@@ -601,7 +643,7 @@ FormattedTime FormatTime(std::wstring_view pattern, const SYSTEMTIME& time) {
                                          : number(time.wDay, count);
                 break;
             case L'M':
-                result.text += count > 2 ? GetMonth(time, count > 3)
+                result.text += count > 2 ? GetMonth(time, count > 3, hasDay)
                                          : number(time.wMonth, count);
                 break;
             case L'y':
@@ -636,8 +678,11 @@ DisplayState GetDisplayState() {
     DisplayState state;
     for (const auto& clock : g_settings.clocks) {
         SYSTEMTIME time = here;
-        if (clock.timeZone &&
-            !SystemTimeToTzSpecificLocalTimeEx(&*clock.timeZone, &utc, &time)) {
+        if (clock.unknownTimeZone ||
+            (clock.timeZone && !SystemTimeToTzSpecificLocalTimeEx(
+                                   &*clock.timeZone, &utc, &time))) {
+            // Better no time than a wrong one.
+            state.clocks.push_back({clock.name, L"", L"--:--"});
             continue;
         }
 
@@ -828,6 +873,7 @@ struct ClockInstance {
     winrt::Windows::Foundation::IInspectable anchorLocalMargin{nullptr};
     // The text of the taskbar clock, used to follow the taskbar's text color.
     Controls::TextBlock colorSource{nullptr};
+    int64_t colorChangedToken = 0;
 
     Controls::StackPanel root{nullptr};
     std::vector<Controls::TextBlock> timeTexts;
@@ -867,6 +913,35 @@ FrameworkElement FindChildByName(DependencyObject const& parent,
     return nullptr;
 }
 
+// Ticks soon instead of drawing right away, since this can be called in the
+// middle of a theme change.
+void OnTaskbarColorChanged(DependencyObject const&, DependencyProperty const&) {
+    if (g_unloading || !g_timer) {
+        return;
+    }
+    try {
+        g_timer.Stop();
+        g_timer.Interval(std::chrono::milliseconds(10));
+        g_timer.Start();
+    } catch (...) {
+    }
+}
+
+void SetColorSource(ClockInstance& instance,
+                    Controls::TextBlock const& colorSource) {
+    auto property = Controls::TextBlock::ForegroundProperty();
+    if (instance.colorSource) {
+        instance.colorSource.UnregisterPropertyChangedCallback(
+            property, instance.colorChangedToken);
+    }
+    instance.colorSource = colorSource;
+    if (colorSource) {
+        instance.colorChangedToken =
+            colorSource.RegisterPropertyChangedCallback(property,
+                                                        OnTaskbarColorChanged);
+    }
+}
+
 struct Palette {
     winrt::Windows::UI::Color text;
     winrt::Windows::UI::Color pill;
@@ -879,9 +954,9 @@ Palette GetPalette(ClockInstance& instance) {
         text = *g_settings.textColor;
     } else {
         if (!instance.colorSource || !instance.colorSource.IsLoaded()) {
-            instance.colorSource =
-                FindChildByName(instance.anchor, L"TimeInnerTextBlock", 24)
-                    .try_as<Controls::TextBlock>();
+            SetColorSource(instance, FindChildByName(instance.anchor,
+                                                     L"TimeInnerTextBlock", 24)
+                                         .try_as<Controls::TextBlock>());
         }
         // The text of the taskbar clock keeps following the taskbar theme, even
         // if another mod hides it.
@@ -1192,6 +1267,7 @@ void PlaceRoot(ClockInstance& instance) {
 
 void RestoreInstance(ClockInstance& instance) {
     try {
+        SetColorSource(instance, nullptr);
         RemoveChild(instance.tray, instance.root);
         if (instance.tray.try_as<Controls::Grid>()) {
             auto property = FrameworkElement::MarginProperty();
@@ -1294,6 +1370,27 @@ bool ScanTaskbars() {
     return complete;
 }
 
+// Must be called on the taskbar UI thread.
+void ApplyPendingSettings() {
+    {
+        std::lock_guard<std::mutex> lock(g_pendingSettingsMutex);
+        if (!g_pendingSettings) {
+            return;
+        }
+        g_settings = std::move(*g_pendingSettings);
+        g_pendingSettings.reset();
+    }
+    g_settingsGeneration++;
+
+    for (auto& instance : *g_instances) {
+        PlaceRoot(instance);
+        // The room may have been on the other side.
+        if (instance.tray.try_as<Controls::Grid>()) {
+            instance.anchor.Margin(instance.anchorMargin);
+        }
+    }
+}
+
 void OnTimerTick() {
     if (g_unloading || !g_instances) {
         return;
@@ -1302,6 +1399,7 @@ void OnTimerTick() {
     bool complete = false;
     bool hasSeconds = false;
     try {
+        ApplyPendingSettings();
         complete = ScanTaskbars();
         DisplayState state = GetDisplayState();
         hasSeconds = state.hasSeconds;
@@ -1315,7 +1413,7 @@ void OnTimerTick() {
     }
 
     // Tick again right after the time changes. Also look every few seconds, to
-    // notice a new taskbar, theme or time zone, or that the PC was asleep. Most
+    // notice a new taskbar or time zone, or that the PC was asleep. Most
     // of these ticks find nothing to draw.
     SYSTEMTIME now;
     GetSystemTime(&now);
@@ -1370,27 +1468,6 @@ void StopClockUi() {
         // Release the XAML objects here, on the taskbar thread.
         g_instances.reset();
     }
-}
-
-void ApplySettings(Settings settings) {
-    g_settings = std::move(settings);
-    g_settingsGeneration++;
-
-    if (!g_timer || !g_instances) {
-        return;
-    }
-    try {
-        for (auto& instance : *g_instances) {
-            PlaceRoot(instance);
-            // The room may have been on the other side.
-            if (instance.tray.try_as<Controls::Grid>()) {
-                instance.anchor.Margin(instance.anchorMargin);
-            }
-        }
-    } catch (winrt::hresult_error const& e) {
-        Wh_Log(L"Failed to move the clocks: %08X", e.code().value);
-    }
-    OnTimerTick();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1550,13 +1627,20 @@ void Wh_ModSettingsChanged() {
     Wh_Log(L">");
 
     Settings settings = LoadSettings();
+    {
+        std::lock_guard<std::mutex> lock(g_pendingSettingsMutex);
+        g_pendingSettings = std::move(settings);
+    }
 
-    auto apply = [](void* param) {
-        ApplySettings(std::move(*static_cast<Settings*>(param)));
-    };
-
-    HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd();
-    if (!hTaskbarWnd || !RunFromWindowThread(hTaskbarWnd, apply, &settings)) {
-        ApplySettings(std::move(settings));
+    // Otherwise, the settings are applied once the clocks are started.
+    if (HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd()) {
+        RunFromWindowThread(
+            hTaskbarWnd,
+            [](void*) {
+                if (g_timer) {
+                    OnTimerTick();
+                }
+            },
+            nullptr);
     }
 }
