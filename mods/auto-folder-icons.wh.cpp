@@ -2,7 +2,7 @@
 // @id              auto-folder-icons
 // @name            Automatic Folder Icons
 // @description     Uses folder.ico or favicon.ico inside local folders without desktop.ini.
-// @version         1.0.0
+// @version         1.1.0
 // @author          Sanekx Arcs
 // @github          https://github.com/SanekxArcs
 // @include         explorer.exe
@@ -31,6 +31,8 @@ Before and after:
   have web projects, where many folders contain a `favicon.ico`.
 * Hidden icon files work too.
 * A folder that has an icon file shows the icon instead of a thumbnail preview.
+* Mods and tools inside Explorer that read folder icons with `SHGetFileInfo`
+  (for example a GPU-rendered file view) get the custom icon too.
 * Adding, replacing or removing the icon file is picked up within a couple of
   seconds while an Explorer window or the desktop is in use. If Windows keeps a
   cached icon, press F5 or reopen the parent folder.
@@ -63,6 +65,11 @@ Before and after:
   $description: >-
     Also use favicon.ico as a folder icon when there is no folder.ico. Turn
     this off if folders of web projects get icons you don't want.
+- fileInfoIcons: true
+  $name: Folder icons for SHGetFileInfo
+  $description: >-
+    Also give the custom icon to code inside Explorer that asks for folder
+    icons with SHGetFileInfo, such as other mods that draw their own file view.
 */
 // ==/WindhawkModSettings==
 
@@ -116,6 +123,7 @@ std::atomic<bool> g_stopping = false;
 // Set once any folder was given a custom icon.
 std::atomic<bool> g_iconsReplaced = false;
 std::atomic<bool> g_useFavicon = true;
+std::atomic<bool> g_fileInfoIcons = true;
 thread_local bool g_resolving = false;
 // Drive types by letter: (time << 8) | (type + 1), zero if not known yet.
 std::atomic<ULONGLONG> g_driveTypes[26];
@@ -126,9 +134,11 @@ using GetIconOfFunction = HRESULT(STDMETHODCALLTYPE*)(IShellIcon*, PCUITEMID_CHI
 using GetThumbnailFunction = HRESULT(STDMETHODCALLTYPE*)(
     IThumbnailCache*, IShellItem*, UINT, WTS_FLAGS, ISharedBitmap**,
     WTS_CACHEFLAGS*, WTS_THUMBNAILID*);
+using SHGetFileInfoWFunction = decltype(&SHGetFileInfoW);
 GetUIObjectOfFunction g_originalGetUIObjectOf = nullptr;
 GetIconOfFunction g_originalGetIconOf = nullptr;
 GetThumbnailFunction g_originalGetThumbnail = nullptr;
+SHGetFileInfoWFunction g_originalSHGetFileInfoW = nullptr;
 
 struct ResolutionGuard {
     ResolutionGuard() { g_resolving = true; }
@@ -368,6 +378,54 @@ HRESULT STDMETHODCALLTYPE GetThumbnailHook(
     return g_originalGetThumbnail(self, item, size, flags, thumbnail, cacheFlags, thumbnailId);
 }
 
+// Folder named by an SHGetFileInfoW request. With an item identifier, files
+// are rejected without touching the disk; plain paths are checked by FindIcon.
+std::wstring FileInfoFolder(LPCWSTR path, UINT flags) {
+    if (!(flags & SHGFI_PIDL)) { return path; }
+    ComPointer<IShellFolder> parent;
+    PCUITEMID_CHILD child = nullptr;
+    if (FAILED(SHBindToParent(reinterpret_cast<PCIDLIST_ABSOLUTE>(path),
+                              IID_PPV_ARGS(&parent.pointer), &child)) ||
+        !IsFolderItem(parent.pointer, child)) { return {}; }
+    return ChildPath(parent.pointer, child);
+}
+
+// Code inside Explorer that draws its own file view (for example another mod)
+// can ask for folder icons with SHGetFileInfoW instead of the view interfaces.
+// The original answer is kept and only its icon fields are replaced.
+DWORD_PTR WINAPI SHGetFileInfoWHook(LPCWSTR path, DWORD fileAttributes,
+                                    SHFILEINFOW* info, UINT infoSize, UINT flags) {
+    DWORD_PTR result = g_originalSHGetFileInfoW(path, fileAttributes, info, infoSize, flags);
+    constexpr UINT iconFlags = SHGFI_ICON | SHGFI_SYSICONINDEX;
+    // Requests by file attributes alone, icon locations and overlays keep the
+    // original answer.
+    constexpr UINT skippedFlags = SHGFI_USEFILEATTRIBUTES | SHGFI_ICONLOCATION |
+        SHGFI_OVERLAYINDEX | SHGFI_ADDOVERLAYS | SHGFI_LINKOVERLAY | SHGFI_SELECTED;
+    if (!result || !path || !info || infoSize < sizeof(SHFILEINFOW) ||
+        !(flags & iconFlags) || (flags & skippedFlags) || g_stopping || g_resolving ||
+        !g_fileInfoIcons.load(std::memory_order_relaxed)) { return result; }
+    ResolutionGuard guard;
+    try {
+        std::wstring folder = FileInfoFolder(path, flags);
+        // Drive roots keep their drive icon, as everywhere else in Explorer.
+        if (folder.size() <= 3) { return result; }
+        IconState icon = FindIcon(folder);
+        if (icon.path.empty()) { return result; }
+        SHFILEINFOW custom{};
+        UINT request = flags & (iconFlags | SHGFI_SMALLICON | SHGFI_SHELLICONSIZE |
+                                SHGFI_OPENICON);
+        if (!g_originalSHGetFileInfoW(icon.path.c_str(), 0, &custom, sizeof(custom), request)) {
+            return result;
+        }
+        if (flags & SHGFI_ICON) {
+            if (info->hIcon) { DestroyIcon(info->hIcon); }
+            info->hIcon = custom.hIcon;
+        }
+        info->iIcon = custom.iIcon;
+    } catch (...) { Wh_Log(L"File info icon lookup failed; using the original icon"); }
+    return result;
+}
+
 // True if the foreground window belongs to this process, i.e. the user is
 // looking at Explorer or the desktop.
 bool IsExplorerInForeground() {
@@ -380,7 +438,8 @@ bool IsExplorerInForeground() {
 // True if there was no keyboard or mouse input for a while, for example when
 // the PC is left at the desktop.
 bool IsUserIdle() {
-    LASTINPUTINFO input{sizeof(input)};
+    LASTINPUTINFO input{};
+    input.cbSize = sizeof(input);
     return GetLastInputInfo(&input) && GetTickCount() - input.dwTime > kIdleMilliseconds;
 }
 
@@ -490,8 +549,23 @@ bool InitializeHooks() {
                               IID_PPV_ARGS(&thumbnailCache.pointer));
     if (FAILED(status)) { return false; }
     void** thumbnailTable = *reinterpret_cast<void***>(thumbnailCache.pointer);
-    return InstallHook(thumbnailTable[3], L"thumbcache.dll", GetThumbnailHook,
-                       &g_originalGetThumbnail);
+    if (!InstallHook(thumbnailTable[3], L"thumbcache.dll", GetThumbnailHook,
+                     &g_originalGetThumbnail)) { return false; }
+    // Optional: the mod still works for Explorer's own views without it.
+    HMODULE shell32 = GetModuleHandleW(L"shell32.dll");
+    void* fileInfo = shell32 ? reinterpret_cast<void*>(GetProcAddress(shell32, "SHGetFileInfoW"))
+                             : nullptr;
+    if (!fileInfo || !WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<SHGetFileInfoWFunction>(fileInfo), SHGetFileInfoWHook,
+            &g_originalSHGetFileInfoW)) {
+        Wh_Log(L"SHGetFileInfoW was not hooked; other file views keep the original icons");
+    }
+    return true;
+}
+
+void LoadSettings() {
+    g_useFavicon = Wh_GetIntSetting(L"useFavicon") != 0;
+    g_fileInfoIcons = Wh_GetIntSetting(L"fileInfoIcons") != 0;
 }
 
 void StopWorker() {
@@ -511,7 +585,7 @@ void StopWorker() {
 }
 
 BOOL Wh_ModInit() {
-    g_useFavicon = Wh_GetIntSetting(L"useFavicon") != 0;
+    LoadSettings();
     HRESULT status = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(status) && status != RPC_E_CHANGED_MODE) { return FALSE; }
     bool initialized = false;
@@ -541,8 +615,10 @@ void Wh_ModAfterInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    bool useFavicon = Wh_GetIntSetting(L"useFavicon") != 0;
-    if (g_useFavicon.exchange(useFavicon) == useFavicon) { return; }
+    bool useFavicon = g_useFavicon;
+    bool fileInfoIcons = g_fileInfoIcons;
+    LoadSettings();
+    if (g_useFavicon == useFavicon && g_fileInfoIcons == fileInfoIcons) { return; }
     {
         // Forget the check times, so that every folder is looked at again.
         std::lock_guard lock(g_cacheMutex);
