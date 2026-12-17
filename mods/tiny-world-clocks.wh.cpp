@@ -1,11 +1,11 @@
 // ==WindhawkMod==
-// @id              timy-world-clocks
-// @name            Timy World Clocks
+// @id              tiny-world-clocks
+// @name            Tiny World Clocks
 // @description     Adds up to four clocks for other time zones next to the Windows 11 taskbar clock, in the style of Micrographics Taskbar Clock, with a free choice of font
 // @version         0.1
 // @author          Rustam Galimyanov
 // @github          https://github.com/rustamgk
-// @homepage        https://github.com/rustamgk/timy
+// @homepage        https://github.com/rustamgk/tiny
 // @license         MIT
 // @include         explorer.exe
 // @architecture    x86-64
@@ -14,14 +14,14 @@
 
 // ==WindhawkModReadme==
 /*
-# Timy World Clocks
+# Tiny World Clocks
 
 Adds one to four clocks for other time zones next to the taskbar clock of
 Windows 11. They match the look of
 [Micrographics Taskbar Clock](https://windhawk.net/mods/micrographics-taskbar-clock)
 and work with or without it.
 
-![The clocks with different fonts, colors and layouts](https://raw.githubusercontent.com/rustamgk/timy/main/windhawk/images/preview.png)
+![The clocks with different fonts, colors and layouts](https://raw.githubusercontent.com/rustamgk/tiny/main/windhawk/images/preview.png)
 
 * Every clock has its own time zone and an optional short name.
 * The time format is free, for example `HH:mm`, `h:mm tt` or `ddd HH:mm`.
@@ -857,7 +857,7 @@ XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd, bool secondary) {
 ////////////////////////////////////////////////////////////////////////////////
 // Clock face
 
-constexpr WCHAR kRootName[] = L"TimyWorldClocksRoot";
+constexpr WCHAR kRootName[] = L"TinyWorldClocksRoot";
 
 // One per taskbar.
 struct ClockInstance {
