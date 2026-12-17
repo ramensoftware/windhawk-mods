@@ -3,7 +3,7 @@
 // @name              Peek Window Opacity
 // @description       Makes windows under the cursor transparent while holding a modifier key, lets you peel through stacked windows with the mouse wheel, focus revealed windows on middle-click or key release, or open an interactive Desktop replica
 // @description:pt-BR Torna a janela sob o cursor transparente enquanto uma tecla modificadora estiver pressionada, permitindo descascar janelas com a roda do mouse, focar a janela revelada ao clicar com o botão do meio ou ao soltar a tecla, ou abrir uma réplica idêntica do Desktop
-// @version           1.1.0
+// @version           1.1.1
 // @author            mrebello
 // @github            https://github.com/mrebello
 // @include           *
@@ -11,40 +11,168 @@
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
-/*...*/
+/*
+# Peek Window Opacity
+
+Hold a configurable modifier key (Right Ctrl by default, with presets including Context Menu/Apps and AltGr plus a custom key field) to make the window beneath your cursor semi-transparent, allowing you to inspect windows behind it without minimizing or rearranging your workspace.
+
+## Features
+
+- **Window Peeking:** Hold the modifier key to make the window under the cursor transparent while blocking keyboard/mouse inputs (such as `Ctrl+Wheel` zoom) from reaching the focused window; release to restore its original state.
+- **Z-Order Layer Peeling (Mouse Wheel):** While holding the modifier key, scroll the mouse wheel to peel through stacked windows one layer at a time—or scroll back to layer `0` (all windows opaque) to keep the current window active.
+- **Focus Revealed Window (Key Release or Middle-Click):** Releasing the modifier key without scrolling leaves focus unchanged. After scrolling the wheel to select another layer, releasing the key (enabled by default) or middle-clicking brings the revealed window to the foreground.
+- **Customizable Trigger Key:** Choose from common modifier/navigation keys (including **Context Menu / Apps**, **AltGr / Right Alt**, **Caps Lock**, **Scroll Lock**, and **Pause**) or specify any virtual key via the **Custom** setting. AltGr's synthetic `VK_LCONTROL` (`0x21D`) event is handled so `Ctrl`/`Alt` states stay balanced on layouts like ABNT2.
+- **Live Target Tooltip:** Displays a compact, non-intrusive tooltip near the cursor indicating the layer depth (`[peeled/total]`) and title of the window that will be focused.
+- **Interactive Desktop Replica:** Scroll past the bottom-most window and release the modifier key or middle-click (or use `Win+D` / the taskbar Show Desktop button when enabled) to open a bordered, scaled, interactive replica of your real Desktop—complete with wallpaper, icon positions, and context menus—that closes automatically after launching an item.
+- **Elevated Process Support:** Uses shared-memory IPC between `explorer.exe` and elevated processes so Task Manager and administrator windows can also be made transparent.
+
+## Compatibility Notes
+
+- Standard Win32, UWP/WinUI, and elevated windows are supported.
+- Hardware-accelerated Direct3D/WPF windows that reject `WS_EX_LAYERED` at the OS level (such as Visual Studio or SSMS) cannot be made transparent via layered window attributes.
+*/
 // ==/WindhawkModReadme==
 
 // ==WindhawkModReadme:pt-BR==
 /*
 # Peek Window Opacity
 
-Segure uma tecla modificadora configurável (`Ctrl Direito` por padrão) para tornar semitransparente a janela sob o cursor do mouse, permitindo visualizar o que está atrás sem minimizar ou reorganizar suas janelas.
+Segure uma tecla modificadora configurável (`Ctrl Direito` por padrão, com opções como `Menu de Contexto (Apps)`, `AltGr` e campo personalizado) para tornar semitransparente a janela sob o cursor do mouse, permitindo visualizar o que está atrás sem minimizar ou reorganizar suas janelas.
 
 ## Recursos
 
-* **Espiar janelas:** Segure a tecla modificadora para deixar transparente a janela sob o cursor, bloqueando eventos de teclado e mouse (como zoom via `Ctrl+Roda`) para a janela focada até a tecla ser solta.
-* **Descascar camadas na ordem Z (roda do mouse):** Enquanto segura a tecla modificadora, gire a roda do mouse para tornar transparentes, uma a uma, as janelas empilhadas atrás do cursor — ou role de volta até a camada `0` (nenhuma transparente) para manter a janela atual ativa.
-* **Focar janela revelada (ao soltar a tecla ou botão do meio):** Solte a tecla modificadora (ativado por padrão) ou clique com o botão do meio para trazer para a frente a janela logo atrás da última camada transparente.
-* **Tooltip dinâmico:** Exibe um pequeno balão próximo ao cursor indicando a camada atual (`[camada/total]`) e o título da janela que será focada.
-* **Réplica interativa da Área de Trabalho:** Role além da última janela e solte a tecla ou clique com o botão do meio (ou use `Win+D` / o botão Mostrar Área de Trabalho na barra de tarefas, quando habilitados) para abrir uma cópia proporcional e interativa do Desktop real — com papel de parede, posição exata dos ícones e menu de contexto — que se fecha automaticamente após abrir um atalho ou pasta.
-* **Suporte a processos elevados:** Utiliza IPC via memória compartilhada entre o `explorer.exe` e processos elevados para que o Gerenciador de Tarefas e janelas de administrador também fiquem transparentes.
+- **Espiar janelas:** Segure a tecla modificadora para deixar transparente a janela sob o cursor, bloqueando eventos de teclado e mouse (como zoom via `Ctrl+Roda`) para a janela focada até a tecla ser solta.
+- **Descascar camadas na ordem Z (roda do mouse):** Enquanto segura a tecla modificadora, gire a roda do mouse para tornar transparentes, uma a uma, as janelas empilhadas atrás do cursor — ou role de volta até a camada `0` (nenhuma transparente) para manter a janela atual ativa.
+- **Focar janela revelada (ao soltar a tecla ou botão do meio):** Apenas apertar e soltar a tecla sem girar a roda do mouse mantém o foco atual. Após girar a roda para escolher outra camada, soltar a tecla (ativado por padrão) ou clicar com o botão do meio traz para a frente a janela revelada.
+- **Tecla configurável e tratamento de AltGr:** Inclui presets como **Menu de Contexto (Apps)**, **Alt Direito (AltGr)**, **Caps Lock**, **Scroll Lock**, **Pause** e modo **Personalizado**. O `VK_LCONTROL` sintético (`0x21D`) emitido pelo Windows junto com o `AltGr` é tratado para evitar conflitos com `Ctrl`/`Alt` em layouts como o ABNT2.
+- **Tooltip dinâmico:** Exibe um pequeno balão próximo ao cursor indicando a camada atual (`[camada/total]`) e o título da janela que será focada.
+- **Réplica interativa da Área de Trabalho:** Role além da última janela e solte a tecla ou clique com o botão do meio (ou use `Win+D` / o botão Mostrar Área de Trabalho na barra de tarefas, quando habilitados) para abrir uma cópia proporcional, com borda de alto contraste e interativa do Desktop real — com papel de parede, posição exata dos ícones e menu de contexto — que se fecha automaticamente após abrir um atalho ou pasta.
+- **Suporte a processos elevados:** Utiliza IPC via memória compartilhada entre o `explorer.exe` e processos elevados para que o Gerenciador de Tarefas e janelas de administrador também fiquem transparentes.
 
 ## Notas de compatibilidade
 
-* Suporta janelas Win32 padrão, UWP/WinUI e processos elevados.
-* Janelas WPF/Direct3D aceleradas por hardware que rejeitam `WS_EX_LAYERED` no kernel do Windows (como Visual Studio e SSMS) não suportam transparência por atributos de camada.
+- Suporta janelas Win32 padrão, UWP/WinUI e processos elevados.
+- Janelas WPF/Direct3D aceleradas por hardware que rejeitam `WS_EX_LAYERED` no kernel do Windows (como Visual Studio e SSMS) não suportam transparência por atributos de camada.
 */
 // ==/WindhawkModReadme:pt-BR==
 
 // ==WindhawkModSettings==
-/*...*/
+/*
+- modifierKey: rctrl
+  $name: Modifier key (window peek)
+  $name:pt-BR: Tecla modificadora (espiar janelas)
+  $description: Key held down to make windows transparent (select Custom to configure any key below)
+  $description:pt-BR: Tecla mantida pressionada para deixar janelas transparentes (selecione Personalizado para configurar qualquer tecla abaixo)
+  $options:
+    - rctrl: Right Ctrl
+    - lctrl: Left Ctrl
+    - ralt: Right Alt (AltGr)
+    - lalt: Left Alt
+    - rshift: Right Shift
+    - lshift: Left Shift
+    - apps: Context Menu (Apps)
+    - capslock: Caps Lock
+    - scroll: Scroll Lock
+    - pause: Pause / Break
+    - custom: Custom
+- modifierKeyCustom: "apps"
+  $name: Custom modifier key
+  $name:pt-BR: Tecla modificadora personalizada
+  $description: "Used when 'Custom' is selected above. Examples: apps, rctrl, ralt, f8, f9, insert, 0x5D"
+  $description:pt-BR: "Usado quando 'Custom' está selecionado acima. Exemplos: apps, rctrl, ralt, f8, f9, insert, 0x5D"
+- opacity: 30
+  $name: Opacity (0 = invisible, 255 = opaque)
+  $name:pt-BR: Opacidade (0 = invisível, 255 = opaco)
+- trackCursor: false
+  $name: Follow mouse cursor
+  $name:pt-BR: Acompanhar o cursor do mouse
+  $description: Updates the transparent window stack as you move the cursor while holding the modifier key
+  $description:pt-BR: Atualiza a pilha de janelas transparentes ao mover o mouse enquanto segura a tecla
+- invertWheel: false
+  $name: Invert mouse wheel direction
+  $name:pt-BR: Inverter direção da roda do mouse
+  $description: "Default: scroll down peels deeper (+1 window), scroll up steps back (-1 window)"
+  $description:pt-BR: "Padrão: rolar para baixo aprofunda (+1 janela), rolar para cima recua (-1 janela)"
+- allowScrollToCurrentWindow: true
+  $name: Allow scrolling back to current window (no transparency)
+  $name:pt-BR: Permitir rolar de volta até a janela atual (nenhuma transparente)
+  $description: Allows scrolling the mouse wheel back to layer 0 (all windows opaque) so releasing the modifier key keeps the current window active
+  $description:pt-BR: Permite girar a roda do mouse de volta até a camada 0 (nenhuma janela transparente), mantendo a janela atual ativa ao soltar a tecla modificadora
+- middleClickFocus: false
+  $name: Middle-click focuses revealed window
+  $name:pt-BR: Botão do meio foca a janela revelada
+  $description: Middle-clicking while holding the modifier key brings the window behind the last transparent layer to the front
+  $description:pt-BR: Ao clicar com o botão do meio segurando a tecla modificadora, traz para a frente a janela logo atrás da última camada transparente
+- focusOnRelease: true
+  $name: Focus revealed window on modifier key release
+  $name:pt-BR: Focar janela revelada ao soltar a tecla modificadora
+  $description: Automatically brings the window behind the last transparent layer to the front (or opens the Desktop replica) when releasing the modifier key after scrolling the mouse wheel
+  $description:pt-BR: Traz automaticamente para a frente a janela logo atrás da última camada transparente (ou abre a réplica do Desktop) ao soltar a tecla modificadora, se houve rotação da roda do mouse
+- showTooltip: true
+  $name: Show target window tooltip
+  $name:pt-BR: Mostrar tooltip com o título da janela
+  $description: Displays a compact tooltip near the cursor showing the target that will be activated
+  $description:pt-BR: Exibe um pequeno balão próximo ao cursor mostrando o alvo que será acionado
+- desktopPeelPopup: true
+  $name: Open interactive Desktop replica past the last window
+  $name:pt-BR: Abrir cópia interativa do Desktop ao ultrapassar a última janela
+  $description: Scrolling past the bottom window and releasing the modifier key or middle-clicking opens an interactive Desktop replica that closes automatically after launching an item
+  $description:pt-BR: Ao chegar ao Desktop com a roda do mouse e soltar a tecla modificadora ou clicar com o botão do meio, abre uma réplica da Área de Trabalho que se fecha automaticamente após disparar um atalho ou pasta
+- desktopPopupSizePercent: 99
+  $name: Desktop window size (%)
+  $name:pt-BR: Tamanho da janela do Desktop (%)
+  $description: Percentage of the work area occupied by the Desktop window (20 to 100)
+  $description:pt-BR: Percentual da área útil ocupado pela janela do Desktop (entre 20 e 100)
+- desktopPopupMultiMonitor: cursor
+  $name: Monitors shown in the Desktop window
+  $name:pt-BR: Monitores exibidos na janela do Desktop
+  $options:
+    - cursor: Monitor under the mouse cursor
+    - all: All monitors
+- desktopPopupSingleClick: false
+  $name: Single-click to open items in the Desktop window
+  $name:pt-BR: Abrir itens do Desktop com clique simples
+  $description: Opens shortcuts and folders with a single click inside the Desktop popup window instead of double-clicking
+  $description:pt-BR: Quando ativo, abre atalhos e pastas com um único clique dentro da janela popup do Desktop (em vez de duplo clique)
+- desktopShortcut: wind
+  $name: Shortcut to toggle the Desktop window
+  $name:pt-BR: Atalho para abrir/fechar a janela do Desktop
+  $description: Key or shortcut that directly toggles the Desktop replica (Windows+D by default)
+  $description:pt-BR: Tecla ou combinação que abre a cópia da Área de Trabalho diretamente (Windows+D por padrão)
+  $options:
+    - wind: Windows + D (Default)
+    - disabled: Disabled
+    - winz: Windows + Z
+    - winq: Windows + Q
+    - winesc: Windows + Esc
+    - f8: F8
+    - f9: F9
+    - f10: F10
+    - f11: F11
+    - f12: F12
+    - pause: Pause / Break
+    - scroll: Scroll Lock
+    - custom: Custom
+- desktopShortcutCustom: "win+d"
+  $name: Custom Desktop shortcut
+  $name:pt-BR: Atalho personalizado do Desktop
+  $description: "Used when 'Custom' is selected above. Examples: win+d, ctrl+alt+d, shift+f9, f8"
+  $description:pt-BR: "Usado quando 'Custom' está selecionado acima. Exemplos: win+d, ctrl+alt+d, shift+f9, f8"
+- interceptShowDesktopButton: false
+  $name: Intercept taskbar Show Desktop button
+  $name:pt-BR: Interceptar botão Mostrar Área de Trabalho na barra de tarefas
+  $description: Intercepts clicks on the far-right Show Desktop area of the taskbar to toggle the Desktop replica instead of minimizing all windows
+  $description:pt-BR: Intercepta o clique no canto direito da barra de tarefas para abrir esta cópia da Área de Trabalho em vez de minimizar todas as janelas
+*/
 // ==/WindhawkModSettings==
 
 #include <windows.h>
 #include <objidl.h>
+#include <oleauto.h>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <exdisp.h>
+#include <shellapi.h>
 #include <shlguid.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -254,10 +382,11 @@ std::atomic<uint64_t>         g_desktopShortcutPacked{
 std::vector<SavedWindowState> g_savedList;
 std::vector<HWND>             g_remoteHwnds;
 
-// Low-level hook synchronous input-suppression state (updated immediately in LL hooks)
+// Low-level hook synchronous input-suppression state (accessed only on explorer.exe hook thread except atomics)
 std::atomic<bool>             g_keyHeld{false};
 std::atomic<bool>             g_suppressUntilRelease{false};
 std::atomic<bool>             g_swallowTargetKeyUp{false};
+std::atomic<bool>             g_swallowAltGrFakeCtrlUp{false};
 std::atomic<bool>             g_swallowLButtonUp{false};
 std::atomic<bool>             g_swallowRButtonUp{false};
 std::atomic<bool>             g_swallowMiddleUp{false};
@@ -268,6 +397,7 @@ uint64_t                      g_swallowedKeysMask[4] = {};
 
 // Explorer thread peek session state
 bool                          g_sessionActive = false;
+bool                          g_wheelRotated = false;
 size_t                        g_peelDepth = 1;
 UINT_PTR                      g_timerId = 0;
 
@@ -285,6 +415,9 @@ HIMAGELIST                    g_desktopPopupImgList = nullptr;
 IShellFolder*                 g_deskShellFolder = nullptr;
 std::vector<PopupDesktopItem> g_popupItems;
 HBITMAP                       g_desktopBgBmp = nullptr;
+int                           g_desktopBgW = 0;
+int                           g_desktopBgH = 0;
+int                           g_desktopBorderPx = 4;
 HFONT                         g_desktopPopupFont = nullptr;
 RECT                          g_desktopSourceRect = {};
 ULONGLONG                     g_desktopPopupCreatedTick = 0;
@@ -331,12 +464,17 @@ bool IsCurrentProcessElevated() {
     return elevated;
 }
 
-DWORD ParseVkCode(PCWSTR keyName) {
-    if (wcscmp(keyName, L"lctrl") == 0)  return VK_LCONTROL;
-    if (wcscmp(keyName, L"ralt") == 0)   return VK_RMENU;
-    if (wcscmp(keyName, L"lalt") == 0)   return VK_LMENU;
-    if (wcscmp(keyName, L"rshift") == 0) return VK_RSHIFT;
-    return VK_RCONTROL;
+std::wstring TrimWhitespace(PCWSTR str) {
+    if (!str) {
+        return {};
+    }
+    std::wstring s(str);
+    size_t first = s.find_first_not_of(L" \t\r\n");
+    if (first == std::wstring::npos) {
+        return {};
+    }
+    size_t last = s.find_last_not_of(L" \t\r\n");
+    return s.substr(first, last - first + 1);
 }
 
 DWORD ParseSingleKeyToken(const std::wstring& tok) {
@@ -384,12 +522,64 @@ DWORD ParseSingleKeyToken(const std::wstring& tok) {
     if (_wcsicmp(tok.c_str(), L"scroll") == 0 || _wcsicmp(tok.c_str(), L"scrolllock") == 0) return VK_SCROLL;
     if (_wcsicmp(tok.c_str(), L"capslock") == 0) return VK_CAPITAL;
     if (_wcsicmp(tok.c_str(), L"numlock") == 0) return VK_NUMLOCK;
-    if (_wcsicmp(tok.c_str(), L"apps") == 0 || _wcsicmp(tok.c_str(), L"menu") == 0) return VK_APPS;
+    if (_wcsicmp(tok.c_str(), L"apps") == 0 || _wcsicmp(tok.c_str(), L"menu") == 0 ||
+        _wcsicmp(tok.c_str(), L"context") == 0 || _wcsicmp(tok.c_str(), L"contextmenu") == 0) {
+        return VK_APPS;
+    }
+    if (_wcsicmp(tok.c_str(), L"prtsc") == 0 || _wcsicmp(tok.c_str(), L"printscreen") == 0 ||
+        _wcsicmp(tok.c_str(), L"snapshot") == 0) {
+        return VK_SNAPSHOT;
+    }
     if (_wcsicmp(tok.c_str(), L"tilde") == 0 || _wcsicmp(tok.c_str(), L"grave") == 0) return VK_OEM_3;
     if (_wcsicmp(tok.c_str(), L"minus") == 0) return VK_OEM_MINUS;
     if (_wcsicmp(tok.c_str(), L"plus") == 0 || _wcsicmp(tok.c_str(), L"equals") == 0) return VK_OEM_PLUS;
 
     return 0;
+}
+
+DWORD ParseModifierKeyToken(const std::wstring& tok) {
+    if (tok.empty()) return 0;
+
+    if (_wcsicmp(tok.c_str(), L"rctrl") == 0 || _wcsicmp(tok.c_str(), L"rcontrol") == 0) return VK_RCONTROL;
+    if (_wcsicmp(tok.c_str(), L"lctrl") == 0 || _wcsicmp(tok.c_str(), L"lcontrol") == 0 ||
+        _wcsicmp(tok.c_str(), L"ctrl") == 0) {
+        return VK_LCONTROL;
+    }
+    if (_wcsicmp(tok.c_str(), L"ralt") == 0 || _wcsicmp(tok.c_str(), L"altgr") == 0 ||
+        _wcsicmp(tok.c_str(), L"rmenu") == 0) {
+        return VK_RMENU;
+    }
+    if (_wcsicmp(tok.c_str(), L"lalt") == 0 || _wcsicmp(tok.c_str(), L"lmenu") == 0 ||
+        _wcsicmp(tok.c_str(), L"alt") == 0) {
+        return VK_LMENU;
+    }
+    if (_wcsicmp(tok.c_str(), L"rshift") == 0) return VK_RSHIFT;
+    if (_wcsicmp(tok.c_str(), L"lshift") == 0 || _wcsicmp(tok.c_str(), L"shift") == 0) return VK_LSHIFT;
+    if (_wcsicmp(tok.c_str(), L"rwin") == 0) return VK_RWIN;
+    if (_wcsicmp(tok.c_str(), L"lwin") == 0 || _wcsicmp(tok.c_str(), L"win") == 0) return VK_LWIN;
+
+    return ParseSingleKeyToken(tok);
+}
+
+DWORD ParseModifierKey(PCWSTR preset, PCWSTR customStr) {
+    if (!preset || wcscmp(preset, L"rctrl") == 0) return VK_RCONTROL;
+    if (wcscmp(preset, L"lctrl") == 0)    return VK_LCONTROL;
+    if (wcscmp(preset, L"ralt") == 0)     return VK_RMENU;
+    if (wcscmp(preset, L"lalt") == 0)     return VK_LMENU;
+    if (wcscmp(preset, L"rshift") == 0)   return VK_RSHIFT;
+    if (wcscmp(preset, L"lshift") == 0)   return VK_LSHIFT;
+    if (wcscmp(preset, L"apps") == 0)     return VK_APPS;
+    if (wcscmp(preset, L"capslock") == 0) return VK_CAPITAL;
+    if (wcscmp(preset, L"scroll") == 0)   return VK_SCROLL;
+    if (wcscmp(preset, L"pause") == 0)    return VK_PAUSE;
+    if (wcscmp(preset, L"custom") == 0) {
+        DWORD vk = ParseModifierKeyToken(TrimWhitespace(customStr));
+        if (vk == 0) {
+            Wh_Log(L"Invalid custom modifierKey: '%s'", customStr ? customStr : L"");
+        }
+        return vk;
+    }
+    return VK_RCONTROL;
 }
 
 DesktopShortcutConfig ParseCustomShortcutString(PCWSTR str) {
@@ -491,8 +681,10 @@ void SyncSharedSettings() {
 
 void LoadSettings() {
     PCWSTR keyName = Wh_GetStringSetting(L"modifierKey");
-    g_settings.targetVk.store(ParseVkCode(keyName), std::memory_order_relaxed);
+    PCWSTR keyCustom = Wh_GetStringSetting(L"modifierKeyCustom");
+    g_settings.targetVk.store(ParseModifierKey(keyName, keyCustom), std::memory_order_relaxed);
     Wh_FreeStringSetting(keyName);
+    Wh_FreeStringSetting(keyCustom);
 
     int op = Wh_GetIntSetting(L"opacity");
     if (op < 0) op = 0;
@@ -596,6 +788,80 @@ HMODULE GetCurrentModuleHandle() {
         reinterpret_cast<LPCWSTR>(&TooltipWndProc),
         &hMod);
     return hMod ? hMod : GetModuleHandleW(nullptr);
+}
+
+UINT GetWindowDpiSafe(HWND hwnd) {
+    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
+    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow")));
+    if (pGetDpiForWindow && hwnd) {
+        UINT dpi = pGetDpiForWindow(hwnd);
+        if (dpi > 0) {
+            return dpi;
+        }
+    }
+    HDC hdc = GetDC(hwnd);
+    UINT dpi = 96;
+    if (hdc) {
+        int px = GetDeviceCaps(hdc, LOGPIXELSX);
+        if (px > 0) {
+            dpi = static_cast<UINT>(px);
+        }
+        ReleaseDC(hwnd, hdc);
+    }
+    return dpi;
+}
+
+int GetDesktopBorderThickness(HWND hwnd) {
+    UINT dpi = GetWindowDpiSafe(hwnd);
+    return std::max(4, MulDiv(4, static_cast<int>(dpi), 96));
+}
+
+COLORREF GetDesktopPopupBorderAccentColor() {
+    DWORD color = 0;
+    BOOL opaque = FALSE;
+    if (SUCCEEDED(DwmGetColorizationColor(&color, &opaque))) {
+        BYTE r = static_cast<BYTE>((color >> 16) & 0xFF);
+        BYTE g = static_cast<BYTE>((color >> 8) & 0xFF);
+        BYTE b = static_cast<BYTE>(color & 0xFF);
+        int lum = (299 * static_cast<int>(r) + 587 * static_cast<int>(g) + 114 * static_cast<int>(b)) / 1000;
+        if (lum >= 55) {
+            return RGB(r, g, b);
+        }
+    }
+    return RGB(0, 130, 240);
+}
+
+void DrawDesktopPopupBorder(HWND hwnd, HDC hdc) {
+    RECT rc = {};
+    GetClientRect(hwnd, &rc);
+    int b = std::max(3, g_desktopBorderPx);
+
+    COLORREF accent = GetDesktopPopupBorderAccentColor();
+    HBRUSH outerBrush = CreateSolidBrush(RGB(18, 18, 22));
+    HBRUSH accentBrush = CreateSolidBrush(accent);
+    HBRUSH innerBrush = CreateSolidBrush(RGB(235, 240, 248));
+
+    // Outermost 1px dark line for contrast against light wallpapers
+    FrameRect(hdc, &rc, outerBrush);
+    InflateRect(&rc, -1, -1);
+
+    // Middle accent frame for high visibility even over the real desktop
+    int accentThickness = std::max(1, b - 2);
+    for (int i = 0; i < accentThickness; i++) {
+        if (rc.right <= rc.left || rc.bottom <= rc.top) break;
+        FrameRect(hdc, &rc, accentBrush);
+        InflateRect(&rc, -1, -1);
+    }
+
+    // Innermost 1px crisp highlight line for contrast against dark wallpapers
+    if (rc.right > rc.left && rc.bottom > rc.top) {
+        FrameRect(hdc, &rc, innerBrush);
+    }
+
+    DeleteObject(innerBrush);
+    DeleteObject(accentBrush);
+    DeleteObject(outerBrush);
 }
 
 void FocusWindow(HWND hwnd) {
@@ -710,6 +976,15 @@ void DrawWallpaperImageInRect(
 
     g_gdip.pResetClip(graphics);
     g_gdip.pDisposeImage(img);
+}
+
+void ReleaseDesktopBgBitmap() {
+    if (g_desktopBgBmp) {
+        DeleteObject(g_desktopBgBmp);
+        g_desktopBgBmp = nullptr;
+    }
+    g_desktopBgW = 0;
+    g_desktopBgH = 0;
 }
 
 HBITMAP CreateDesktopWallpaperBitmap(RECT rcSourceDesktop, int dstW, int dstH) {
@@ -884,28 +1159,6 @@ HWND FindDescendantByClass(HWND parent, PCWSTR className) {
 
 HWND FindListViewChild(HWND parent) {
     return FindDescendantByClass(parent, WC_LISTVIEWW);
-}
-
-UINT GetWindowDpiSafe(HWND hwnd) {
-    using GetDpiForWindow_t = UINT(WINAPI*)(HWND);
-    static auto pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
-        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow")));
-    if (pGetDpiForWindow && hwnd) {
-        UINT dpi = pGetDpiForWindow(hwnd);
-        if (dpi > 0) {
-            return dpi;
-        }
-    }
-    HDC hdc = GetDC(hwnd);
-    UINT dpi = 96;
-    if (hdc) {
-        int px = GetDeviceCaps(hdc, LOGPIXELSX);
-        if (px > 0) {
-            dpi = static_cast<UINT>(px);
-        }
-        ReleaseDC(hwnd, hdc);
-    }
-    return dpi;
 }
 
 bool IsShowDesktopButtonAtPoint(POINT pt) {
@@ -1194,13 +1447,13 @@ HICON CreateScaledIconFromSource(HIMAGELIST hSrcIml, int imageIdx, int targetW, 
     return hScaledIcon;
 }
 
-void RepositionPopupListViewItems(HWND popupHwnd, HWND hLv) {
-    if (!popupHwnd || !hLv || !IsWindow(hLv) || g_popupItems.empty()) {
+void RepositionPopupListViewItems(HWND hLv) {
+    if (!hLv || !IsWindow(hLv) || g_popupItems.empty()) {
         return;
     }
 
     RECT rcClient = {};
-    GetClientRect(popupHwnd, &rcClient);
+    GetClientRect(hLv, &rcClient);
     int dstW = rcClient.right - rcClient.left;
     int dstH = rcClient.bottom - rcClient.top;
     if (dstW <= 0 || dstH <= 0) {
@@ -1228,7 +1481,7 @@ void RepositionPopupListViewItems(HWND popupHwnd, HWND hLv) {
     SendMessageW(hLv, WM_SETREDRAW, TRUE, 0);
 }
 
-void PopulatePopupDesktopListView(HWND popupHwnd, HWND hLv) {
+void PopulatePopupDesktopListView(HWND hLv) {
     ClearPopupDesktopItems();
     ListView_DeleteAllItems(hLv);
 
@@ -1238,7 +1491,7 @@ void PopulatePopupDesktopListView(HWND popupHwnd, HWND hLv) {
     }
 
     RECT rcClient = {};
-    GetClientRect(popupHwnd, &rcClient);
+    GetClientRect(hLv, &rcClient);
     int dstW = rcClient.right - rcClient.left;
     int dstH = rcClient.bottom - rcClient.top;
     if (dstW <= 0 || dstH <= 0) {
@@ -1401,7 +1654,7 @@ void PopulatePopupDesktopListView(HWND popupHwnd, HWND hLv) {
     SendMessageW(hLv, WM_SETREDRAW, TRUE, 0);
     pDeskFv->Release();
 
-    RepositionPopupListViewItems(popupHwnd, hLv);
+    RepositionPopupListViewItems(hLv);
     ShowScrollBar(hLv, SB_BOTH, FALSE);
 }
 
@@ -1459,6 +1712,14 @@ LRESULT CALLBACK DesktopPopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
             RECT rcClient = {};
             GetClientRect(hwnd, &rcClient);
+            g_desktopBorderPx = GetDesktopBorderThickness(hwnd);
+            int innerW = std::max<int>(1, (rcClient.right - rcClient.left) - 2 * g_desktopBorderPx);
+            int innerH = std::max<int>(1, (rcClient.bottom - rcClient.top) - 2 * g_desktopBorderPx);
+
+            ReleaseDesktopBgBitmap();
+            g_desktopBgBmp = CreateDesktopWallpaperBitmap(g_desktopSourceRect, innerW, innerH);
+            g_desktopBgW = innerW;
+            g_desktopBgH = innerH;
 
             g_desktopListHwnd = CreateWindowExW(
                 0,
@@ -1466,9 +1727,10 @@ LRESULT CALLBACK DesktopPopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                 L"",
                 WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS |
                 LVS_ICON | LVS_SHAREIMAGELISTS | LVS_SINGLESEL | LVS_ALIGNTOP,
-                0, 0,
-                rcClient.right - rcClient.left,
-                rcClient.bottom - rcClient.top,
+                g_desktopBorderPx,
+                g_desktopBorderPx,
+                innerW,
+                innerH,
                 hwnd,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDesktopListViewId)),
                 GetCurrentModuleHandle(),
@@ -1476,30 +1738,28 @@ LRESULT CALLBACK DesktopPopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
             if (g_desktopListHwnd) {
                 SetWindowSubclass(g_desktopListHwnd, DesktopListViewSubclassProc, kDesktopListSubclassId, 0);
-                PopulatePopupDesktopListView(hwnd, g_desktopListHwnd);
+                PopulatePopupDesktopListView(g_desktopListHwnd);
                 SetFocus(g_desktopListHwnd);
             }
             return 0;
         }
 
         case WM_ERASEBKGND: {
-            RECT rcClient = {};
-            GetClientRect(hwnd, &rcClient);
-            PaintDesktopBackgroundToDC(reinterpret_cast<HDC>(wParam), rcClient);
+            HDC hdc = reinterpret_cast<HDC>(wParam);
+            DrawDesktopPopupBorder(hwnd, hdc);
             return 1;
         }
 
         case WM_PRINTCLIENT: {
-            RECT rcClient = {};
-            GetClientRect(hwnd, &rcClient);
-            PaintDesktopBackgroundToDC(reinterpret_cast<HDC>(wParam), rcClient);
+            HDC hdc = reinterpret_cast<HDC>(wParam);
+            DrawDesktopPopupBorder(hwnd, hdc);
             return 0;
         }
 
         case WM_PAINT: {
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hwnd, &ps);
-            PaintDesktopBackgroundToDC(hdc, ps.rcPaint);
+            DrawDesktopPopupBorder(hwnd, hdc);
             EndPaint(hwnd, &ps);
             return 0;
         }
@@ -1551,15 +1811,20 @@ LRESULT CALLBACK DesktopPopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             int w = rcClient.right - rcClient.left;
             int h = rcClient.bottom - rcClient.top;
             if (w > 0 && h > 0) {
-                if (g_desktopBgBmp) {
-                    DeleteObject(g_desktopBgBmp);
-                    g_desktopBgBmp = nullptr;
+                g_desktopBorderPx = GetDesktopBorderThickness(hwnd);
+                int innerW = std::max<int>(1, w - 2 * g_desktopBorderPx);
+                int innerH = std::max<int>(1, h - 2 * g_desktopBorderPx);
+                if (innerW != g_desktopBgW || innerH != g_desktopBgH || !g_desktopBgBmp) {
+                    ReleaseDesktopBgBitmap();
+                    g_desktopBgBmp = CreateDesktopWallpaperBitmap(g_desktopSourceRect, innerW, innerH);
+                    g_desktopBgW = innerW;
+                    g_desktopBgH = innerH;
+                    if (g_desktopListHwnd) {
+                        MoveWindow(g_desktopListHwnd, g_desktopBorderPx, g_desktopBorderPx, innerW, innerH, TRUE);
+                        PopulatePopupDesktopListView(g_desktopListHwnd);
+                    }
                 }
-                g_desktopBgBmp = CreateDesktopWallpaperBitmap(g_desktopSourceRect, w, h);
-                if (g_desktopListHwnd) {
-                    MoveWindow(g_desktopListHwnd, 0, 0, w, h, TRUE);
-                    PopulatePopupDesktopListView(hwnd, g_desktopListHwnd);
-                }
+                InvalidateRect(hwnd, nullptr, TRUE);
             }
             return 0;
         }
@@ -1587,10 +1852,7 @@ LRESULT CALLBACK DesktopPopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                 DeleteObject(g_desktopPopupFont);
                 g_desktopPopupFont = nullptr;
             }
-            if (g_desktopBgBmp) {
-                DeleteObject(g_desktopBgBmp);
-                g_desktopBgBmp = nullptr;
-            }
+            ReleaseDesktopBgBitmap();
             HWND expected = hwnd;
             g_desktopPopupHwnd.compare_exchange_strong(expected, nullptr, std::memory_order_relaxed);
             return 0;
@@ -1650,18 +1912,13 @@ void OpenDesktopPopup(POINT pt) {
     int x = rcTargetArea.left + (areaW - width) / 2;
     int y = rcTargetArea.top + (areaH - height) / 2;
 
-    if (g_desktopBgBmp) {
-        DeleteObject(g_desktopBgBmp);
-        g_desktopBgBmp = nullptr;
-    }
-    g_desktopBgBmp = CreateDesktopWallpaperBitmap(g_desktopSourceRect, width, height);
-
+    ReleaseDesktopBgBitmap();
     g_desktopPopupCreatedTick = GetTickCount64();
     HWND popup = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
         kDesktopPopupClassName,
         IsPortugueseUI() ? L"Área de Trabalho" : L"Desktop",
-        WS_POPUP,
+        WS_POPUP | WS_CLIPCHILDREN,
         x, y, width, height,
         nullptr,
         nullptr,
@@ -1671,6 +1928,14 @@ void OpenDesktopPopup(POINT pt) {
     g_desktopPopupHwnd.store(popup, std::memory_order_relaxed);
 
     if (popup) {
+        // Keep square corners on Windows 11 so the custom multi-layer border renders cleanly
+        DWORD cornerPref = 1; // DWMWCP_DONOTROUND
+        DwmSetWindowAttribute(
+            popup,
+            static_cast<DWMWINDOWATTRIBUTE>(33), // DWMWA_WINDOW_CORNER_PREFERENCE
+            &cornerPref,
+            sizeof(cornerPref));
+
         MARGINS margins = { 1, 1, 1, 1 };
         DwmExtendFrameIntoClientArea(popup, &margins);
 
@@ -1697,10 +1962,7 @@ void DestroyDesktopPopup() {
         DeleteObject(g_desktopPopupFont);
         g_desktopPopupFont = nullptr;
     }
-    if (g_desktopBgBmp) {
-        DeleteObject(g_desktopBgBmp);
-        g_desktopBgBmp = nullptr;
-    }
+    ReleaseDesktopBgBitmap();
     UnregisterClassW(kDesktopPopupClassName, GetCurrentModuleHandle());
 }
 
@@ -1764,12 +2026,15 @@ void HideTooltip() {
     }
 }
 
-void FormatTargetLabel(HWND target, bool isDesktop, size_t peeledCount, size_t totalStack, wchar_t* outBuf, size_t outCount) {
+void FormatTargetLabel(HWND target, bool isDesktop, bool keepCurrent, size_t peeledCount, size_t totalStack, wchar_t* outBuf, size_t outCount) {
     wchar_t title[128] = {};
     int len = 0;
     bool ptBR = IsPortugueseUI();
 
-    if (isDesktop) {
+    if (keepCurrent) {
+        wcsncpy_s(title, ARRAYSIZE(title), ptBR ? L"Manter janela atual" : L"Keep current window", _TRUNCATE);
+        len = static_cast<int>(wcslen(title));
+    } else if (isDesktop) {
         wcsncpy_s(title, ARRAYSIZE(title), ptBR ? L"Área de Trabalho" : L"Desktop", _TRUNCATE);
         len = static_cast<int>(wcslen(title));
     } else {
@@ -1810,23 +2075,23 @@ void FormatTargetLabel(HWND target, bool isDesktop, size_t peeledCount, size_t t
         }
     }
 
-    if (totalStack > 1 || (totalStack == 1 && isDesktop)) {
+    if (totalStack > 1 || (totalStack == 1 && (isDesktop || keepCurrent))) {
         swprintf_s(outBuf, outCount, L"[%zu/%zu] %s", peeledCount, totalStack, title);
     } else {
         wcsncpy_s(outBuf, outCount, title, _TRUNCATE);
     }
 }
 
-void UpdateTooltip(POINT pt, HWND target, bool isDesktop, size_t peeledCount, size_t totalStack) {
+void UpdateTooltip(POINT pt, HWND target, bool isDesktop, bool keepCurrent, size_t peeledCount, size_t totalStack) {
     if (!g_tooltipHwnd ||
-        (!isDesktop && (!target || !IsWindow(target))) ||
+        (!isDesktop && !keepCurrent && (!target || !IsWindow(target))) ||
         !g_settings.showTooltip.load(std::memory_order_relaxed)) {
         HideTooltip();
         return;
     }
 
     wchar_t newText[160] = {};
-    FormatTargetLabel(target, isDesktop, peeledCount, totalStack, newText, ARRAYSIZE(newText));
+    FormatTargetLabel(target, isDesktop, keepCurrent, peeledCount, totalStack, newText, ARRAYSIZE(newText));
 
     if (wcscmp(newText, g_tooltipText) != 0) {
         wcsncpy_s(g_tooltipText, ARRAYSIZE(g_tooltipText), newText, _TRUNCATE);
@@ -1962,20 +2227,24 @@ std::vector<HWND> GetWindowStackAtPoint(POINT pt) {
 struct FocusTarget {
     HWND hwnd = nullptr;
     bool isDesktop = false;
+    bool keepCurrent = false;
 };
 
 FocusTarget ResolveFocusTarget(const std::vector<HWND>& stack, size_t peeledCount) {
+    if (peeledCount == 0) {
+        return { nullptr, false, true };
+    }
     bool allowDesktop = g_settings.desktopPeelPopup.load(std::memory_order_relaxed);
     if (stack.empty()) {
-        return { nullptr, allowDesktop };
+        return { nullptr, allowDesktop, !allowDesktop };
     }
     if (peeledCount < stack.size()) {
-        return { stack[peeledCount], false };
+        return { stack[peeledCount], false, false };
     }
     if (allowDesktop) {
-        return { nullptr, true };
+        return { nullptr, true, false };
     }
-    return { stack.back(), false };
+    return { stack.back(), false, false };
 }
 
 void RestoreWindowState(const SavedWindowState& st) {
@@ -2099,8 +2368,10 @@ void UpdateStackTransparency(bool updatePeeledWindows) {
         if (updatePeeledWindows) {
             RestoreAll();
         }
-        if (g_settings.desktopPeelPopup.load(std::memory_order_relaxed)) {
-            UpdateTooltip(pt, nullptr, true, 0, 0);
+        if (g_peelDepth == 0) {
+            UpdateTooltip(pt, nullptr, false, true, 0, 0);
+        } else if (g_settings.desktopPeelPopup.load(std::memory_order_relaxed)) {
+            UpdateTooltip(pt, nullptr, true, false, 0, 0);
         } else {
             HideTooltip();
         }
@@ -2109,7 +2380,7 @@ void UpdateStackTransparency(bool updatePeeledWindows) {
 
     size_t count = std::min(g_peelDepth, stack.size());
     FocusTarget target = ResolveFocusTarget(stack, count);
-    UpdateTooltip(pt, target.hwnd, target.isDesktop, count, stack.size());
+    UpdateTooltip(pt, target.hwnd, target.isDesktop, target.keepCurrent, count, stack.size());
 
     if (!updatePeeledWindows) {
         return;
@@ -2160,6 +2431,7 @@ void ActivateRevealedTarget(bool fromKeyRelease) {
     if (!fromKeyRelease) {
         g_suppressUntilRelease.store(true, std::memory_order_relaxed);
     }
+    g_wheelRotated = false;
     g_peelDepth = 1;
     if (g_timerId) {
         KillTimer(nullptr, g_timerId);
@@ -2167,7 +2439,7 @@ void ActivateRevealedTarget(bool fromKeyRelease) {
     }
     RestoreAll();
 
-    if (!hasPt || (!target.isDesktop && !target.hwnd)) {
+    if (!hasPt || target.keepCurrent || (!target.isDesktop && !target.hwnd)) {
         return;
     }
 
@@ -2198,17 +2470,83 @@ bool ConsumeSwallowedKeyBit(DWORD vk) {
     return wasSet;
 }
 
+bool IsAltGrFakeLCtrl(const KBDLLHOOKSTRUCT* kb) {
+    // On layouts using AltGr (such as ABNT2), Windows typically synthesizes
+    // VK_LCONTROL with scanCode 0x21D alongside VK_RMENU.
+    return kb->vkCode == VK_LCONTROL && kb->scanCode == 0x21D;
+}
+
 LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION) {
         const auto* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
         bool isInjected = (kb->flags & LLKHF_INJECTED) != 0;
+        bool isKeyUp = ((kb->flags & LLKHF_UP) != 0) || (wParam == WM_KEYUP || wParam == WM_SYSKEYUP);
+        bool isKeyDown = ((kb->flags & LLKHF_UP) == 0) && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
+        DWORD targetVk = g_settings.targetVk.load(std::memory_order_relaxed);
 
-        if (!isInjected) {
+        // Handle synthetic VK_LCONTROL (0x21D) emitted alongside AltGr (VK_RMENU)
+        if (!isInjected && IsAltGrFakeLCtrl(kb)) {
+            if (isKeyUp && g_swallowAltGrFakeCtrlUp.exchange(false, std::memory_order_relaxed)) {
+                return 1;
+            }
+            if (targetVk == VK_RMENU) {
+                if (isKeyDown) {
+                    g_swallowAltGrFakeCtrlUp.store(true, std::memory_order_relaxed);
+                    return 1;
+                }
+                return CallNextHookEx(g_kbHook, nCode, wParam, lParam);
+            }
+            if (targetVk == VK_LCONTROL) {
+                // Do not mistake AltGr for a physical Left Ctrl press
+                return CallNextHookEx(g_kbHook, nCode, wParam, lParam);
+            }
+        }
+
+        // Primary modifier key handling
+        if (targetVk != 0 && kb->vkCode == targetVk) {
+            if (isKeyDown) {
+                if (!g_keyHeld.exchange(true, std::memory_order_acq_rel)) {
+                    if (!g_suppressUntilRelease.load(std::memory_order_relaxed)) {
+                        g_swallowTargetKeyUp.store(true, std::memory_order_relaxed);
+                        PostThreadMessageW(g_threadId, WM_APP_APPLY, 0, 0);
+                    }
+                }
+                if (g_swallowTargetKeyUp.load(std::memory_order_relaxed)) {
+                    return 1;
+                }
+            } else if (isKeyUp) {
+                bool wasHeld = g_keyHeld.exchange(false, std::memory_order_acq_rel);
+                if (wasHeld) {
+                    PostThreadMessageW(g_threadId, WM_APP_RESTORE, 0, 0);
+                }
+                if (g_swallowTargetKeyUp.exchange(false, std::memory_order_relaxed)) {
+                    return 1;
+                }
+            }
+        } else if (!isInjected) {
+            // While holding the peek modifier key, block other keyboard input to the focused window
+            bool holding = g_keyHeld.load(std::memory_order_acquire) &&
+                           !g_suppressUntilRelease.load(std::memory_order_relaxed);
+
+            if (isKeyDown) {
+                if (holding) {
+                    SetSwallowedKeyBit(kb->vkCode, true);
+                    return 1;
+                }
+                // Clear any stale swallowed bit on normal press so keys never get stuck
+                SetSwallowedKeyBit(kb->vkCode, false);
+            } else if (isKeyUp) {
+                if (ConsumeSwallowedKeyBit(kb->vkCode)) {
+                    return 1;
+                }
+            }
+
+            // Desktop toggle shortcut (runs only when not holding the peek modifier key)
             DesktopShortcutConfig sc = UnpackDesktopShortcut(
                 g_desktopShortcutPacked.load(std::memory_order_relaxed));
 
             if (sc.enabled && kb->vkCode == sc.vk) {
-                if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
+                if (isKeyDown) {
                     bool winDown = ((GetAsyncKeyState(VK_LWIN) & 0x8000) != 0) ||
                                    ((GetAsyncKeyState(VK_RWIN) & 0x8000) != 0);
                     bool ctrlDown = ((GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0);
@@ -2238,52 +2576,12 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
                         PostThreadMessageW(g_threadId, WM_APP_DESKTOP_SHORTCUT, 0, 0);
                         return 1;
                     }
-                } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
+                } else if (isKeyUp) {
                     DWORD expected = g_swallowShortcutUpVk.load(std::memory_order_relaxed);
                     if (expected != 0 && kb->vkCode == expected) {
                         g_swallowShortcutUpVk.store(0, std::memory_order_relaxed);
                         return 1;
                     }
-                }
-            }
-        }
-
-        DWORD targetVk = g_settings.targetVk.load(std::memory_order_relaxed);
-        if (kb->vkCode == targetVk) {
-            if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-                if (!g_keyHeld.exchange(true, std::memory_order_acq_rel)) {
-                    if (!g_suppressUntilRelease.load(std::memory_order_relaxed)) {
-                        g_swallowTargetKeyUp.store(true, std::memory_order_relaxed);
-                        PostThreadMessageW(g_threadId, WM_APP_APPLY, 0, 0);
-                    }
-                }
-                if (g_swallowTargetKeyUp.load(std::memory_order_relaxed)) {
-                    return 1;
-                }
-            } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
-                bool wasHeld = g_keyHeld.exchange(false, std::memory_order_acq_rel);
-                g_swallowedKeysMask[0] = 0;
-                g_swallowedKeysMask[1] = 0;
-                g_swallowedKeysMask[2] = 0;
-                g_swallowedKeysMask[3] = 0;
-                if (wasHeld) {
-                    PostThreadMessageW(g_threadId, WM_APP_RESTORE, 0, 0);
-                }
-                if (g_swallowTargetKeyUp.exchange(false, std::memory_order_relaxed)) {
-                    return 1;
-                }
-            }
-        } else if (!isInjected) {
-            // Block keyboard input to the focused window while the modifier key is held
-            if (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) {
-                if (g_keyHeld.load(std::memory_order_acquire) &&
-                    !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
-                    SetSwallowedKeyBit(kb->vkCode, true);
-                    return 1;
-                }
-            } else if (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) {
-                if (ConsumeSwallowedKeyBit(kb->vkCode)) {
-                    return 1;
                 }
             }
         }
@@ -2409,6 +2707,7 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
             } else {
                 g_keyHeld.store(false, std::memory_order_relaxed);
                 g_sessionActive = false;
+                g_wheelRotated = false;
                 g_peelDepth = 1;
                 if (g_timerId) {
                     KillTimer(nullptr, g_timerId);
@@ -2429,6 +2728,7 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
             if (!g_sessionActive &&
                 !g_suppressUntilRelease.load(std::memory_order_relaxed)) {
                 g_sessionActive = true;
+                g_wheelRotated = false;
                 g_peelDepth = 1;
                 UpdateStackTransparency(true);
                 bool needTimer = g_settings.trackCursor.load(std::memory_order_relaxed) ||
@@ -2450,15 +2750,20 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
 
                 POINT pt;
                 size_t maxAvail = kMaxPeelDepth;
+                bool hasEmptyDesktopTarget = false;
                 if (GetCursorPos(&pt)) {
                     size_t n = GetWindowStackAtPoint(pt).size();
                     if (n > 0) {
                         maxAvail = n;
                     } else if (g_settings.desktopPeelPopup.load(std::memory_order_relaxed)) {
                         maxAvail = 1;
+                        hasEmptyDesktopTarget = true;
+                    } else {
+                        maxAvail = 0;
                     }
                 }
 
+                size_t oldDepth = g_peelDepth;
                 if (deeper) {
                     if (g_peelDepth < maxAvail) {
                         g_peelDepth++;
@@ -2467,6 +2772,12 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
                     if (g_peelDepth > minDepth) {
                         g_peelDepth--;
                     }
+                }
+
+                bool hitDesktopConfirmation = deeper && (maxAvail > 0) && (g_peelDepth == maxAvail) &&
+                                              (hasEmptyDesktopTarget || g_settings.desktopPeelPopup.load(std::memory_order_relaxed));
+                if (g_peelDepth != oldDepth || hitDesktopConfirmation) {
+                    g_wheelRotated = true;
                 }
                 UpdateStackTransparency(true);
             }
@@ -2484,9 +2795,11 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
             }
         } else if (msg.message == WM_APP_RESTORE) {
             bool wasActive = g_sessionActive;
+            bool didWheelRotate = g_wheelRotated;
             g_sessionActive = false;
+            g_wheelRotated = false;
             bool wasSuppressed = g_suppressUntilRelease.exchange(false, std::memory_order_relaxed);
-            if (wasActive && !wasSuppressed &&
+            if (wasActive && !wasSuppressed && didWheelRotate &&
                 g_settings.focusOnRelease.load(std::memory_order_relaxed)) {
                 ActivateRevealedTarget(true);
             } else {
@@ -2508,6 +2821,7 @@ DWORD WINAPI ExplorerHookThreadProc(LPVOID) {
         g_timerId = 0;
     }
     g_sessionActive = false;
+    g_wheelRotated = false;
     g_keyHeld.store(false, std::memory_order_relaxed);
     g_suppressUntilRelease.store(false, std::memory_order_relaxed);
     RestoreAll();
@@ -2629,6 +2943,9 @@ DWORD WINAPI ElevatedListenerThreadProc(LPVOID) {
 
         int vk = static_cast<int>(g_settings.targetVk.load(std::memory_order_relaxed));
         bool keyDown = (vk != 0) && ((GetAsyncKeyState(vk) & 0x8000) != 0);
+        if (keyDown && vk == VK_LCONTROL && ((GetAsyncKeyState(VK_RMENU) & 0x8000) != 0)) {
+            keyDown = false;
+        }
         bool trackCursor = g_settings.trackCursor.load(std::memory_order_relaxed);
 
         if (keyDown) {
