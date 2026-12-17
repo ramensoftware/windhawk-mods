@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              win8-display-switch-recreation
 // @name            Windows 8/8.1 Display Switch Recreation
-// @description     This mod recreates the Windows 8/8.1 Display Switch (Second screen / Project) pane on Windows 10 and Windows 11, with a choice of recreated UI or the original component (Windows 10 only)
+// @description     This mod restores the Windows 8/8.1 Project pane. Auto defaults to Original on Windows 10, including upgrades, and Recreation on Windows 11.
 // @version         1.2.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -65,10 +65,20 @@ Windows APIs and persist like the native Project flyout. This modification has b
   Windows handles Win+P and the flyout appearance; recreation settings do not apply.
   On Windows 11, selecting Original falls back to Recreation.
 
-Changing the mode reloads the mod. If you used the experimental spoof setting in
-version 1.1.0, choose Automatic or Original after updating. Existing manual choices
-are retained; the new default applies to fresh or missing settings. Native-mode availability may
-vary between Windows 10 builds.
+Changing the effective mode reloads the mod.
+
+**Upgrade notice:** Automatic is the default, including when upgrading from 1.1.0,
+which had no panel-mode selector. On Windows 10, users without a saved selection
+will switch from Recreation to Original, enabling the read-only registry hooks.
+The recreated pane's color, title, language, monitor settings, context menu, and
+Win+P cycling do not apply in Original mode. Select **Recreation** to keep the
+previous behavior. Explicit selections saved in versions with this selector are
+preserved.
+
+Original has been verified on Windows 10 21H2; availability on other Windows 10
+builds is not guaranteed. Automatic selects by Windows version, not by whether
+the native flyout successfully opens. If it shows the standard Windows Project
+flyout instead, select **Recreation**. On Windows 11, Automatic uses Recreation.
 
 ## Win+P input path
 
@@ -131,9 +141,9 @@ is shown in the panel when the current session cannot change the display configu
 /*
 - implementation: auto
   $name: Panel mode
-  $name:it: Modalita del pannello
-  $description: Automatic (default) uses Original on Windows 10 and Recreation on Windows 11. You can also choose either mode manually. Original is Windows 10 only and leaves Win+P to Windows. Its appearance is not controlled by recreation settings. On unsupported systems Original falls back to Recreation. Changing the effective mode reloads the mod.
-  $description:it: Automatica (predefinita) usa Originale su Windows 10 e Ricreazione su Windows 11. Puoi anche scegliere manualmente le due modalita. Originale funziona solo su Windows 10 e lascia Win+P a Windows; le impostazioni grafiche della ricreazione non si applicano. Su sistemi non supportati Originale ripiega su Ricreazione. Il cambio di modalita effettiva ricarica la mod.
+  $name:it: Modalità del pannello
+  $description: This setting selects the panel mode. Automatic (default) uses Original on Windows 10 and Recreation on Windows 11. You can also choose either mode manually. Original is Windows 10 only and leaves Win+P to Windows. Its appearance is not controlled by recreation settings. On unsupported systems Original falls back to Recreation. Changing the effective mode reloads the mod.
+  $description:it: Questa impostazione seleziona la modalità del pannello. Automatica (predefinita) usa Originale su Windows 10 e Ricreazione su Windows 11. Puoi anche scegliere manualmente una delle due modalità. Originale funziona solo su Windows 10 e lascia la gestione di Win+P a Windows; le impostazioni grafiche della ricreazione non si applicano. Sui sistemi non supportati, Originale ripiega su Ricreazione. Il cambio di modalità effettiva ricarica la mod.
   $options:
     - auto: Automatic / Automatica (default)
     - recreation: Recreation / Ricreazione (Windows 10/11)
