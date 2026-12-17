@@ -368,6 +368,35 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4da7f69797cfa500e72d037cb55a9c2ae8f6d873/mods/batteryhub-custom-taskbar-integration.wh.cpp"
       }
     },
+    "blink-screenshot": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797481537373,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797481537373,
+        "users": 0
+      },
+      "metadata": {
+        "author": "iiMBdr",
+        "compilerOptions": "-lgdi32 -lgdiplus -luser32 -lshell32 -lole32 -loleaut32 -luuid -lwindowscodecs -ldwmapi -lwinhttp -lshlwapi -lruntimeobject",
+        "description": "Fast native region screenshot, window detection, dark toast preview, pin to screen, built-in Windows OCR, upload, and streaming GIF recorder.",
+        "github": "https://github.com/iiMBdr",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Blink Screenshot",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8837",
+      "source": {
+        "sha256": "11295c128639a6cc5022c1256d02c010e2c1094691d5f640df34dca3bd17d480",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/274788b3d3eb83e1c58ebd1efaae511451a02971/mods/blink-screenshot.wh.cpp"
+      }
+    },
     "bluetooth-auto-device-switcher": {
       "details": {
         "defaultSorting": 0,
@@ -395,6 +424,34 @@
       "source": {
         "sha256": "edde4baa7202eefdfdc58d734a292d482359a4273019200a39e2c2898df1e19e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/88fff5638f535bb484264bbfe1bfeb9ba24d173e/mods/bluetooth-auto-device-switcher.wh.cpp"
+      }
+    },
+    "bt-battery-taskbar-widget": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797481537373,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797481537373,
+        "users": 0
+      },
+      "metadata": {
+        "author": "AlysonSB",
+        "compilerOptions": "-lsetupapi -lgdi32 -luser32 -ldwmapi -lshell32 -lcfgmgr32 -lbthprops -lcomctl32 -lgdiplus -lole32",
+        "description": "Displays real-time battery percentage of Bluetooth headphones, mice, keyboards, and controllers on the taskbar with an animated Liquid Glass popup.",
+        "github": "https://github.com/alysonsb",
+        "include": [
+          "windhawk.exe"
+        ],
+        "name": "Bluetooth Battery Widget",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8292",
+      "source": {
+        "sha256": "7f08d4681c1ad3a76c8a4f34a3d9322b1b10de1880674cfc6ae90310f1559af0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/1d905d1b35602b0ca99a1eaa0966cdf26e8b3a67/mods/bt-battery-taskbar-widget.wh.cpp"
       }
     },
     "center-all-windows": {
@@ -428,14 +485,14 @@
     },
     "classic-charging-animation": {
       "details": {
-        "defaultSorting": 63,
+        "defaultSorting": 54,
         "published": 1795929209212,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797033841786,
-        "users": 7
+        "users": 6
       },
       "metadata": {
         "author": "mamt104",
@@ -553,14 +610,14 @@
     },
     "command-palette-logo": {
       "details": {
-        "defaultSorting": 45,
+        "defaultSorting": 36,
         "published": 1795720052111,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796411308991,
-        "users": 5
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -850,14 +907,14 @@
     },
     "drag-window-across-desktops": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 0,
         "published": 1797185286378,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797185286378,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "author": "Satyamkush901",
@@ -1092,14 +1149,14 @@
     },
     "everything-explorer-search": {
       "details": {
-        "defaultSorting": 72,
+        "defaultSorting": 54,
         "published": 1796281734487,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796281734487,
-        "users": 8
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -1221,14 +1278,14 @@
     },
     "explorer-tab-manager": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 9,
         "published": 1797412769712,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797412769712,
-        "users": 0
+        "updated": 1797481537373,
+        "users": 1
       },
       "metadata": {
         "author": "Maxxwell Quinn",
@@ -1241,12 +1298,12 @@
         ],
         "license": "MIT",
         "name": "Explorer Tab Manager",
-        "version": "1.0.0"
+        "version": "1.0.1"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8801",
       "source": {
-        "sha256": "7b5da4d409750905cac78b197787c56e1ef791ceaaf4465b9023341031807fc1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ca2f73c1b8c3b4341b57e9b5114e09550c63ad55/mods/explorer-tab-manager.wh.cpp"
+        "sha256": "fa7478c4fef5c8b1b2af2e82c8127bfff499955e133830e59d35d24deddf4df8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/25b9c63a2e1905e12e5ea67e5ac32473cb177e59/mods/explorer-tab-manager.wh.cpp"
       }
     },
     "file-dialog-explorer-folders": {
@@ -1468,14 +1525,14 @@
     },
     "lockscreen-background": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 0,
         "published": 1794796718242,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1794796718242,
-        "users": 1
+        "users": 0
       },
       "metadata": {
         "architecture": [
@@ -1535,14 +1592,14 @@
     },
     "mac-volume-brightness-pill": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1797318581167,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797318581167,
-        "users": 0
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -1566,14 +1623,14 @@
     },
     "macos-tahoe-dock": {
       "details": {
-        "defaultSorting": 36,
+        "defaultSorting": 27,
         "published": 1796129287413,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1796129287413,
-        "users": 4
+        "users": 3
       },
       "metadata": {
         "author": "Badalemo",
@@ -1654,14 +1711,14 @@
     },
     "macos-tahoe-spotlight": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 10,
         "published": 1795720052111,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1795720052111,
-        "users": 2
+        "users": 1
       },
       "metadata": {
         "author": "Badalemo",
@@ -1775,14 +1832,14 @@
     },
     "modern-pill-run-dialog": {
       "details": {
-        "defaultSorting": 120,
+        "defaultSorting": 130,
         "published": 1796418421629,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1796418421629,
-        "users": 12
+        "users": 13
       },
       "metadata": {
         "author": "darkostepbro",
@@ -1893,14 +1950,14 @@
     },
     "new-menu": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 18,
         "published": 1795856026879,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1795856026879,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "author": "isousluer",
@@ -1923,14 +1980,14 @@
     },
     "notch-dock": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 4,
         "published": 1796906544627,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 4,
+        "ratingBreakdown": [0, 1, 0, 0, 0],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796906544627,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "architecture": [
@@ -1956,14 +2013,14 @@
     },
     "notify-enhanced": {
       "details": {
-        "defaultSorting": 27,
+        "defaultSorting": 60,
         "published": 1797318581167,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
+        "rating": 10,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797318581167,
-        "users": 3
+        "users": 6
       },
       "metadata": {
         "architecture": [
@@ -1996,7 +2053,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797357900959,
+        "updated": 1797481537373,
         "users": 0
       },
       "metadata": {
@@ -2015,24 +2072,24 @@
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins for Office",
-        "version": "1.0.3"
+        "version": "1.0.5"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8755",
       "source": {
-        "sha256": "940af4ae4b5e8e9f3aaa1aec5274930cfd9e20e30e9b3766af075f86d38aedae",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/206080649d761742d05e28c51f89cec1d3c7a4f1/mods/office-skins.wh.cpp"
+        "sha256": "339a65fad0432340034fd4740c0de71d549ac87ba421ce67a5295aee685c55a8",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f83fecd7d3e5fedaa2c5edf43379e1cb61b24d6/mods/office-skins.wh.cpp"
       }
     },
     "og-fonts-cpl": {
       "details": {
-        "defaultSorting": 20,
+        "defaultSorting": 30,
         "published": 1796922391840,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796922391840,
-        "users": 2
+        "users": 3
       },
       "metadata": {
         "architecture": [
@@ -2201,6 +2258,36 @@
       "source": {
         "sha256": "551323037ce4d5e781fb08f18fc8a32dd9b958f23551b153f07bbf4d1c52394e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cd1e112ba7a15648d502674e86d460a2fe6fbe3b/mods/power-plans-tray.wh.cpp"
+      }
+    },
+    "psychons-hyprland-windows": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797481537373,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797481537373,
+        "users": 0
+      },
+      "metadata": {
+        "author": "HeadX (Psychon Studios)",
+        "compilerOptions": "-ldwmapi -lshell32 -lshcore -lgdi32 -ladvapi32 -lgdiplus",
+        "description": "Animated keyboard tiling and per-monitor workspaces for Windows.",
+        "github": "https://github.com/Headxdevv",
+        "homepage": "https://github.com/Headxdevv/hyprland-windows",
+        "include": [
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Psychon's Hyprland Windows",
+        "version": "0.2.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8832",
+      "source": {
+        "sha256": "ddc53d120464449a8ec050a5797be3bb2c3baaf65322add7f55c0d7b267f4c84",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ef57ff641b9e9c598e3bc0242dd748d5ddaa5a0/mods/psychons-hyprland-windows.wh.cpp"
       }
     },
     "radio-taskbar": {
@@ -2518,14 +2605,14 @@
     },
     "taskbar-app-volume-mixer": {
       "details": {
-        "defaultSorting": 60,
+        "defaultSorting": 50,
         "published": 1795313337948,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 2],
         "ratingUsers": 2,
         "trendingSorting": 0,
         "updated": 1795313337948,
-        "users": 6
+        "users": 5
       },
       "metadata": {
         "author": "Sanekx Arcs",
@@ -2613,14 +2700,14 @@
     },
     "taskbar-folders-xaml": {
       "details": {
-        "defaultSorting": 50,
+        "defaultSorting": 40,
         "published": 1796129287413,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797433507252,
-        "users": 5
+        "users": 4
       },
       "metadata": {
         "architecture": [
@@ -2648,10 +2735,10 @@
     },
     "taskbar-iphone-duo-status": {
       "details": {
-        "defaultSorting": 10,
+        "defaultSorting": 6,
         "published": 1796746035543,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "rating": 6,
+        "ratingBreakdown": [0, 0, 1, 0, 0],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796746035543,
@@ -2859,14 +2946,14 @@
     },
     "taskbar-tray-icons-monitor": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 18,
         "published": 1797340014181,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797340014181,
-        "users": 0
+        "updated": 1797481537373,
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -2874,7 +2961,7 @@
         ],
         "author": "DanRotaru",
         "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -lshlwapi -lole32 -loleaut32 -lruntimeobject",
-        "description": "Shows the tray icons of the apps you choose on the taskbars of all your monitors, optionally with their tooltip as text",
+        "description": "Shows the tray icons of selected apps in a separate area of the taskbar, on the monitors you choose, optionally with their tooltip as text",
         "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
         "github": "https://github.com/DanRotaru",
         "homepage": "https://dan13.me/",
@@ -2887,8 +2974,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8752",
       "source": {
-        "sha256": "61ea1da2b5c0b706920e6ad429ac4d60f9b90f4a0e02469dd26bda85da3fbaf1",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c4c422b577c7a1334946a4b5760b0759cd840648/mods/taskbar-tray-icons-monitor.wh.cpp"
+        "sha256": "a3f85e4a0152c5822fb6346f2a3b6b9127ca475d7186210ea2b8c914de56f0ce",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b81996aba98de6bb68a9dc75ce50f24a12729ba1/mods/taskbar-tray-icons-monitor.wh.cpp"
       }
     },
     "taskbar-tray-side": {
@@ -2984,14 +3071,14 @@
     },
     "taskbar-wireless-battery": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1795545412441,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797289666646,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -3015,14 +3102,14 @@
     },
     "tgisland-dynamic-island": {
       "details": {
-        "defaultSorting": 0,
+        "defaultSorting": 10,
         "published": 1796814528598,
         "rating": 10,
         "ratingBreakdown": [0, 0, 0, 0, 1],
         "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1797161155820,
-        "users": 0
+        "users": 1
       },
       "metadata": {
         "author": "Tejash",
@@ -3168,14 +3255,14 @@
     },
     "tray-order-lock": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1797344137502,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797344137502,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -3259,14 +3346,14 @@
     },
     "vision-glass-taskbar-player": {
       "details": {
-        "defaultSorting": 9,
+        "defaultSorting": 18,
         "published": 1797271807951,
         "rating": 0,
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
         "updated": 1797271807951,
-        "users": 1
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -3292,14 +3379,14 @@
     },
     "wallpaper-manager": {
       "details": {
-        "defaultSorting": 30,
+        "defaultSorting": 20,
         "published": 1796449602806,
         "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 2],
-        "ratingUsers": 2,
+        "ratingBreakdown": [0, 0, 0, 0, 1],
+        "ratingUsers": 1,
         "trendingSorting": 0,
         "updated": 1796449602806,
-        "users": 3
+        "users": 2
       },
       "metadata": {
         "architecture": [
@@ -3412,6 +3499,51 @@
       "source": {
         "sha256": "012569f93597643a5f639085f478b85fc0406b1863fa32aa2b8833ff857b3b2a",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c2226cdb15a3684219163cfcf0dbeeb4c02ab62a/mods/windows-11-lock-screen-styler.wh.cpp"
+      }
+    },
+    "windows-animations-plus": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797481537373,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797481537373,
+        "users": 0
+      },
+      "metadata": {
+        "author": "FRe1ze",
+        "compilerOptions": "-ladvapi32 -ld3d11 -ldcomp -ldwmapi -ldxgi -lgdi32 -lole32 -loleaut32 -lshell32 -luuid -luser32",
+        "description": "Smooth animations for minimizing, restoring, closing, and switching windows, with selectable taskbar and tray targets.",
+        "donateUrl": "https://www.donationalerts.com/r/ggcmrfreeze",
+        "exclude": [
+          "TextInputHost.exe",
+          "ShellExperienceHost.exe",
+          "StartMenuExperienceHost.exe",
+          "SearchHost.exe",
+          "dwm.exe",
+          "mmc.exe",
+          "git.exe",
+          "git-remote-https.exe",
+          "AudioCaptureService.exe",
+          "AIVisualPIPESvr.exe",
+          "GimateServiceHelper.exe",
+          "NVIDIA Web Helper.exe"
+        ],
+        "github": "https://github.com/ggcmrfreeze",
+        "homepage": "https://github.com/ggcmrfreeze/windows-animations-plus",
+        "include": [
+          "*"
+        ],
+        "license": "MIT",
+        "name": "Windows Animations Plus",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8845",
+      "source": {
+        "sha256": "b112fc55f4997842b2a9b47e500c13073e987b533fce43e778679b7e524dccb1",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c95ee6bfda277db54a599a17378a0227f3161800/mods/windows-animations-plus.wh.cpp"
       }
     },
     "windows-dynamic-islands": {
