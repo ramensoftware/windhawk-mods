@@ -8959,14 +8959,11 @@ DWORD WINAPI WallpaperChangeThreadProc(void* parameter) {
             }
             finished = true;
         }
-    }
-    if (!shown && !g_shuttingDown.load()) {
-        // If setup or the first frame fails, apply the latest request directly.
+    } else {
+        // Rendering setup failed: apply the most recent request directly.
         target = ReadWallpaperRequest();
-        if (!target.path.empty()) {
-            applied = SetWallpaperForTarget(target.monitor, target.path.c_str(),
-                                             target.target, target.fit);
-        }
+        applied = SetWallpaperForTarget(target.monitor, target.path.c_str(),
+                                         target.target, target.fit);
     }
 
     if (overlay) {
