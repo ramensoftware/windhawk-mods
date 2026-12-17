@@ -10,7 +10,7 @@
 // @name:pl-PL Mac Island & Dock
 // @name:th-TH Mac Island & Dock
 // @name:zh-TW Mac Island & Dock
-// @description     An island at the top of the screen like the macOS menu bar and the iPhone's Dynamic Island (clock, control center, notifications, media, tray icons), and a macOS-like dock instead of the taskbar (or the Windows taskbar, transparent or as it is)
+// @description     Mac Island & Dock with Faísca chat connected to local Ollama
 // @description:pt-BR Uma ilha no topo da tela como a barra de menus do macOS e a Dynamic Island do iPhone (relógio, central de controle, notificações, mídia, ícones da bandeja) e uma dock como a do macOS no lugar da barra de tarefas (ou a barra do Windows, transparente ou como ela é)
 // @description:vi-VN Island ở cạnh trên kết hợp thanh menu macOS và Dynamic Island của iPhone, tích hợp đồng hồ, Trung tâm điều khiển, thông báo, trình phát nội dung và khay hệ thống. Có thể dùng Dock theo phong cách macOS để thay thanh tác vụ Windows, làm trong suốt thanh tác vụ hoặc giữ nguyên.
 // @description:fr-FR Une île en haut de l'écran comme la barre de menus de macOS et la Dynamic Island de l'iPhone (horloge, centre de contrôle, notifications, lecture en cours, icônes de la zone de notification), et un dock façon macOS à la place de la barre des tâches (ou la barre des tâches Windows, transparente ou telle quelle)
@@ -20,7 +20,7 @@
 // @description:pl-PL Wyspa u góry ekranu jak pasek menu macOS i Dynamic Island z iPhone'a (zegar, centrum sterowania, powiadomienia, multimedia, ikony obszaru powiadomień) oraz dock jak w macOS zamiast paska zadań (albo pasek zadań Windows, przezroczysty lub bez zmian)
 // @description:th-TH เกาะที่ด้านบนของหน้าจอ แบบแถบเมนูของ macOS และ Dynamic Island ของ iPhone (นาฬิกา ศูนย์ควบคุม การแจ้งเตือน สื่อ ไอคอนถาดระบบ) และ Dock แบบ macOS แทนทาสก์บาร์ (หรือทาสก์บาร์ Windows แบบโปร่งใสหรือแบบเดิม)
 // @description:zh-TW 螢幕頂端的動態島，像 macOS 的選單列和 iPhone 的動態島（時鐘、控制中心、通知、媒體、系統匣圖示），以及取代工作列、像 macOS 一樣的 Dock（或 Windows 工作列，透明或維持原樣）
-// @version         3.5.0
+// @version         3.5.1
 // @author          caliberda
 // @github          https://github.com/cesarkali
 // @homepage        https://island.caliberda.com.br
@@ -55,6 +55,10 @@
 /*
 # Mac Island & Dock
 
+This version adds a chat view to Faísca. It sends chat messages only to the local Ollama service at 127.0.0.1:11434.
+
+It also includes the upstream 3.5.0 fix for Windows' new taskbar.
+
 **English** | [Português](#português)
 
 Made in Brazil by **caliberda** · bugs: only [an issue on
@@ -62,9 +66,9 @@ GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug
 [caliberda.com.br](https://caliberda.com.br) · every option explained:
 [island.caliberda.com.br](https://island.caliberda.com.br)
 
-**No new features after 3.4.1:** the island already does what it set
-out to do, and new versions bring bug fixes only. Bug reports are as welcome
-as ever.
+The upstream 3.5.0 release fixes the dock on Windows' new taskbar. This version
+adds local Ollama chat for Faísca, clearer input feedback, and a quicker first
+response when she follows the mouse.
 
 The top of macOS and the iPhone's Dynamic Island on Windows 11: an island at
 the top of the screen with the clock, a control center, your notifications
@@ -74,7 +78,7 @@ instead of the taskbar.
 ![The island at the top of the screen opening: a message, the apps, the control center, what's playing and Faísca](https://i.imgur.com/stXnZQj.gif)
 
 **On this page:** [What it does](#what-it-does) ·
-[Getting started](#getting-started) · [What's new](#whats-new-in-350) ·
+[Getting started](#getting-started) · [What's new](#whats-new-in-351) ·
 [Screenshots](#screenshots) · [The island in detail](#the-island-in-detail) ·
 [The dock](#the-dock-in-detail) · [Compatibility](#compatibility) ·
 [Good to know](#good-to-know) · [Not planned](#not-planned-and-why) ·
@@ -105,6 +109,14 @@ instead of the taskbar.
    only), the transparent one, or Windows' own.
 
 Everything the mod does, in detail, is below.
+
+## What's new in 3.5.1
+
+* **Faísca can chat with Ollama**: choose a model installed on this PC and
+  chat with it from her panel. The button uses her chosen name.
+* **Chat input feedback**: the message box gets a brighter outline on hover
+  and the mouse changes to a text cursor over it.
+* **Faísca follows the mouse sooner** after it starts moving.
 
 ## What's new in 3.5.0
 
@@ -930,9 +942,8 @@ GitHub](https://github.com/ramensoftware/windhawk-mods/issues/new?labels=mod-bug
 [@cesar.kali](https://www.instagram.com/cesar.kali) · [caliberda.com.br](https://caliberda.com.br) ·
 cada opção explicada: [island.caliberda.com.br](https://island.caliberda.com.br)
 
-**Sem recursos novos depois da 3.4.1:** a ilha já faz o que se propôs a
-fazer, e as versões novas trazem só correções de bugs. Relatos de bugs
-continuam muito bem-vindos.
+A versão 3.5.0 do upstream corrige a dock na nova barra de tarefas do Windows. Esta versão adiciona conversa local com Ollama para a Faísca, indicação mais clara
+do campo de mensagem e resposta mais rápida ao primeiro movimento do mouse.
 
 O topo do macOS e a Dynamic Island do iPhone no Windows 11: uma ilha no topo
 da tela com o relógio, uma central de controle, as suas notificações e o
@@ -942,7 +953,7 @@ de tarefas.
 ![A ilha no topo da tela abrindo: uma mensagem, os apps, a central de controle, o que está tocando e a Faísca](https://i.imgur.com/stXnZQj.gif)
 
 **Nesta página:** [O que ele faz](#o-que-ele-faz) ·
-[Começando](#começando) · [Novidades](#novidades-da-350) ·
+[Começando](#começando) · [Novidades](#novidades-da-351) ·
 [Capturas de tela](#capturas-de-tela) · [Compatibilidade](#compatibilidade) ·
 [Bom saber](#bom-saber) · [Contato](#contato) · [English](#mac-island--dock)
 
@@ -972,6 +983,14 @@ de tarefas.
 
 Os detalhes de cada opção estão em inglês acima e, passo a passo, no site
 [island.caliberda.com.br](https://island.caliberda.com.br).
+
+### Novidades da 3.5.1
+
+* **A Faísca conversa com o Ollama**: escolha um modelo instalado neste PC e
+  converse com ele pelo painel dela. O botão usa o nome escolhido.
+* **Indicação no chat**: o campo de mensagem ganha um contorno mais claro ao
+  passar o mouse, que vira um cursor de texto sobre ele.
+* **A Faísca segue o mouse mais cedo** quando ele começa a se mover.
 
 ### Novidades da 3.5.0
 
@@ -9444,6 +9463,7 @@ bool ApplyStyleUnscoped(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
         IslandLog(L"RootGrid not found");
         return false;
     }
+
     // Windows' new taskbar: the frame is the whole window's XAML (see
     // FindTaskbarFrame), so it keeps its own size and place.
     const bool frameIsRoot = frame == content;
@@ -9513,8 +9533,7 @@ bool ApplyStyleUnscoped(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
     }
 
     // Only as wide as the icons, centered, at the bottom of the window (its
-    // room above is the dock's, see GrownTaskbar). (Not the new taskbar's:
-    // it's the window's whole XAML.)
+    // room above is the dock's, see GrownTaskbar).
     if (!frameIsRoot) {
         SetStyled(frame, FrameworkElement::HorizontalAlignmentProperty(),
                   winrt::box_value(HorizontalAlignment::Center));
@@ -9524,10 +9543,10 @@ bool ApplyStyleUnscoped(XamlRoot xamlRoot, HWND hWnd, bool mainTaskbar) {
                   winrt::box_value(std::numeric_limits<double>::quiet_NaN()));
         WatchFrameWidth(frame);
 
-        // The dock has its own height, at the bottom of the taskbar.
-        // Whatever the taskbar has above it stays transparent: room for the
-        // magnified icons, and the strip that stays on screen while the
-        // taskbar is hidden.
+        // The dock has its own height, at the bottom of the taskbar. Whatever
+        // the taskbar has above it stays transparent: room for the magnified
+        // icons, and the strip that stays on screen while the taskbar is
+        // hidden.
         SetStyled(rootGrid, Controls::Grid::PaddingProperty(),
                   winrt::box_value(ThicknessHelper::FromLengths(8, 0, 8, 0)));
     }
@@ -41715,6 +41734,68 @@ struct ReleaseNotes {
     PCWSTR text[kTextLanguages];
 };
 const ReleaseNotes kReleaseNotes[] = {
+    {L"3.5.1",
+     {
+         L"#New\n"
+         L"Faísca can chat with a local Ollama model from her panel; the button uses her chosen name.\n"
+         L"#Improvements\n"
+         L"The chat input shows a text cursor on hover, and Faísca follows the mouse sooner.",
+         L"#Novidades\n"
+         L"A Faísca conversa com um modelo local do Ollama pelo painel dela; o botão usa o nome escolhido.\n"
+         L"#Melhorias\n"
+         L"O campo do chat mostra o cursor de texto ao passar o mouse, e a Faísca segue o mouse mais cedo.",
+         L"#新功能\n"
+         L"Faísca 可以在面板中和本机 Ollama 模型聊天，按钮会显示她在设置中选择的名字。\n"
+         L"#改进\n"
+         L"鼠标悬停在聊天输入框时会显示文本光标，Faísca 也会更快开始跟随鼠标。",
+         L"#Neu\n"
+         L"Faísca kann in ihrem Panel mit einem lokalen Ollama-Modell chatten; die Schaltfläche zeigt ihren gewählten Namen.\n"
+         L"#Verbesserungen\n"
+         L"Beim Chat-Eingabefeld erscheint ein Textcursor, und Faísca folgt der Maus früher.",
+         L"#Novedades\n"
+         L"Faísca puede chatear con un modelo local de Ollama desde su panel; el botón muestra el nombre elegido.\n"
+         L"#Mejoras\n"
+         L"El campo del chat muestra el cursor de texto al pasar el ratón y Faísca sigue el ratón antes.",
+         L"#Новое\n"
+         L"Файска может общаться с локальной моделью Ollama из своей панели; на кнопке отображается выбранное имя.\n"
+         L"#Улучшения\n"
+         L"При наведении на поле чата появляется текстовый курсор, а Файска быстрее начинает следить за мышью.",
+         L"#新機能\n"
+         L"Faísca のパネルからローカル Ollama モデルとチャットできます。ボタンには設定した名前が表示されます。\n"
+         L"#改善\n"
+         L"チャット入力欄にマウスを合わせるとテキストカーソルが表示され、Faísca がより早くマウスを追い始めます。",
+         L"#Tính năng mới\n"
+         L"Faísca có thể trò chuyện với mô hình Ollama cục bộ trong bảng của cô ấy; nút hiển thị tên bạn đã chọn.\n"
+         L"#Cải tiến\n"
+         L"Ô nhập chat hiện con trỏ văn bản khi rê chuột, và Faísca bắt đầu nhìn theo chuột nhanh hơn.",
+         L"#Nouveautés\n"
+         L"Faísca peut discuter avec un modèle Ollama local depuis son panneau ; le bouton affiche le nom choisi.\n"
+         L"#Améliorations\n"
+         L"Le champ de chat affiche un curseur texte au survol, et Faísca suit la souris plus rapidement.",
+         L"#Yenilikler\n"
+         L"Faísca panelinden yerel bir Ollama modeliyle sohbet edebilir; düğme seçtiğiniz adı gösterir.\n"
+         L"#İyileştirmeler\n"
+         L"Sohbet alanının üzerine gelince metin imleci görünür ve Faísca fareyi daha erken takip etmeye başlar.",
+         L"#새 기능\n"
+         L"Faísca 패널에서 로컬 Ollama 모델과 대화할 수 있으며 버튼에 설정한 이름이 표시돼요.\n"
+         L"#개선\n"
+         L"채팅 입력란 위에 마우스를 올리면 텍스트 커서가 표시되고 Faísca가 더 빨리 마우스를 따라봐요.",
+         L"#Fitur baru\n"
+         L"Faísca dapat mengobrol dengan model Ollama lokal dari panelnya; tombol menampilkan nama pilihannya.\n"
+         L"#Peningkatan\n"
+         L"Kolom chat menampilkan kursor teks saat diarahkan, dan Faísca lebih cepat mengikuti gerakan mouse.",
+         L"#Nowości\n"
+         L"Faísca może rozmawiać z lokalnym modelem Ollama w swoim panelu; przycisk pokazuje wybraną nazwę.\n"
+         L"#Ulepszenia\n"
+         L"Po najechaniu na pole czatu pojawia się kursor tekstowy, a Faísca szybciej zaczyna śledzić mysz.",
+         L"#คุณสมบัติใหม่\n"
+         L"Faísca สนทนากับโมเดล Ollama ในเครื่องได้จากแผงของเธอ และปุ่มจะแสดงชื่อที่คุณตั้งไว้\n"
+         L"#การปรับปรุง\n"
+         L"ช่องแชตแสดงเคอร์เซอร์ข้อความเมื่อชี้เมาส์ และ Faísca เริ่มมองตามเมาส์ได้เร็วขึ้น",
+         L"#新功能\n"
+         L"Faísca 可以在面板中與本機 Ollama 模型聊天，按鈕會顯示她在設定中選擇的名稱。\n"
+         L"#改進\n"
+         L"滑鼠停在聊天輸入框上時會顯示文字游標，Faísca 也會更快開始跟隨滑鼠。"}},
     {L"3.5.0",
      {
          L"#Fixes\n"
@@ -41747,331 +41828,15 @@ const ReleaseNotes kReleaseNotes[] = {
          L"Dock กลับมาใช้งานได้บนทาสก์บาร์ใหม่ของ Windows ซึ่งการอัปเดต Windows ล่าสุดกำลังนำมาสู่พีซีมากขึ้นเรื่อยๆ",
          L"#修正\n"
          L"Dock 在 Windows 新版工作列上恢復可用，最近的 Windows 更新正把新版工作列帶到越來越多電腦。"}},
-    {L"3.4.1",
-     {
-         L"#Improvements\n"
-         L"Windhawk needs about 60 MB less memory to install and update the mod.\n"
-         L"The calendar shows all of your own events of a day, the list scrolling (4 before).\n"
-         L"{AiPillLimit}AI usage: choose which of Claude Code's and Codex's limits the pill shows (the closest to its limit, the 5-hour session, the week or both) and what each shows.\n"
-         L"{PetLineShift}Faísca on the hidden island: a slider moves her away from the screen's edge, so she and her glow fit on the screen (Faísca section).\n"
-         L"#Fixes\n"
-         L"A full review of the mod fixed small problems in alarms, song lyrics, the weather, updates, online calendars, notes and folders on two monitors, backups and the dock.\n"
-         L"The island no longer freezes when a network folder stops answering or when you copy something very large (like many cells in Excel).\n"
-         L"Dock: turning off the dots under open apps works again (the transparent taskbar has none).\n"
-         L"An emoji in the island's text boxes is erased and stepped over as one character.\n"
-         L"A middle click on the bell turns Do not disturb on or off on every island at once.\n"
-         L"What's playing shows the icon and the volume slider of apps that give Windows an ID of their own, like Eclipse or Telegram.\n"
-         L"The bar's inner corners option is dimmed, with the reason, when the Liquid Glass or an always see-through bar is on, since neither shows them.\n"
-         L"On Windows' new taskbar, where the dock doesn't work yet, the island now says so once instead of the dock just not showing up.\n"
-         L"An app's number on the island no longer counts the notifications you already cleared or dismissed on the island.\n"
-         L"Explorer no longer crashes when you switch virtual desktops right as the taskbar shows or hides.\n"
-         L"“Windows taskbar, only the apps” with the island off keeps the taskbar's clock and tray icons.\n"
-         L"Clicking an app's tray icon on the island no longer moves the app's own window under the island, and in the tray grid its menu opens downward.\n"
-         L"Two tray icons from the same program, like two AutoHotkey scripts, are no longer mixed up on the island: each opens its own menu.\n"
-         L"Notifications from apps like Unigram no longer show “<![CDATA[” in their text.\n"
-         L"Clicking a notification from an app that isn't in the Start menu opens the island's list instead of a Windows error.",
-         L"#Melhorias\n"
-         L"O Windhawk precisa de uns 60 MB a menos de memória para instalar e atualizar o mod.\n"
-         L"O calendário mostra todos os seus eventos do dia, com a lista rolando (antes eram 4).\n"
-         L"{AiPillLimit}Uso de IA: escolha quais limites do Claude Code e do Codex a pílula mostra (o mais perto do limite, a sessão de 5 horas, a semana ou os dois) e o que cada um mostra.\n"
-         L"{PetLineShift}Faísca na ilha escondida: um controle afasta ela da borda da tela, para ela e o brilho caberem na tela (seção Faísca).\n"
-         L"#Correções\n"
-         L"Uma revisão completa do mod corrigiu pequenos problemas em alarmes, letras de música, clima, atualizações, agendas online, notas e pastas com dois monitores, backups e a dock.\n"
-         L"A ilha não trava mais quando uma pasta de rede para de responder ou quando você copia algo muito grande (como muitas células no Excel).\n"
-         L"Dock: desligar os pontos sob os apps abertos volta a funcionar (a barra transparente fica sem eles).\n"
-         L"Um emoji nas caixas de texto da ilha é apagado e percorrido como um caractere só.\n"
-         L"O clique do meio no sino liga ou desliga o Não incomodar em todas as ilhas de uma vez.\n"
-         L"O que está tocando mostra o ícone e o controle de volume de apps que dão ao Windows um ID próprio, como o Eclipse e o Telegram.\n"
-         L"A opção Cantos de dentro da barra fica apagada, com o motivo, quando o Liquid Glass ou a barra sempre transparente está ligado, já que nenhum dos dois mostra os cantos.\n"
-         L"Na barra de tarefas nova do Windows, onde a dock ainda não funciona, a ilha agora avisa uma vez, em vez de a dock simplesmente não aparecer.\n"
-         L"O número de um app na ilha não conta mais as notificações que você já limpou ou dispensou na ilha.\n"
-         L"O Explorer não fecha mais quando você troca de área de trabalho virtual bem na hora em que a barra de tarefas aparece ou some.\n"
-         L"“Barra do Windows só com os apps” com a ilha desligada mantém o relógio e os ícones da bandeja na barra.\n"
-         L"Clicar no ícone da bandeja de um app na ilha não move mais a janela do próprio app para baixo da ilha, e na grade da bandeja o menu dele abre para baixo.\n"
-         L"Dois ícones da bandeja do mesmo programa, como dois scripts do AutoHotkey, não se confundem mais na ilha: cada um abre o próprio menu.\n"
-         L"Notificações de apps como o Unigram não mostram mais “<![CDATA[” no texto.\n"
-         L"Clicar numa notificação de um app que não está no menu Iniciar abre a lista da ilha em vez de um erro do Windows.",
-         L"#改进\n"
-         L"Windhawk 安装和更新此模组时所需的内存减少约 60 MB。\n"
-         L"日历显示你自己当天的所有事件，列表可滚动（之前为 4 个）。\n"
-         L"{AiPillLimit}AI 用量：可选择胶囊上显示 Claude Code 和 Codex 的哪个限额（最接近上限的、5 小时会话、本周或两者）以及每个限额显示什么。\n"
-         L"{PetLineShift}隐藏灵动岛上的 Faísca：新增滑块，可让她离屏幕边缘远一些，让她和光晕都留在屏幕上（Faísca 部分）。\n"
-         L"#修复\n"
-         L"对模组的全面检查修复了闹钟、歌词、天气、更新、在线日历、双显示器下的笔记和文件夹、备份以及程序坞中的小问题。\n"
-         L"当网络文件夹停止响应，或复制非常大的内容（例如 Excel 中的大量单元格）时，灵动岛不再卡住。\n"
-         L"程序坞：关闭已打开应用下方的圆点重新生效（透明任务栏没有圆点）。\n"
-         L"灵动岛文本框中的表情符号现在作为一个字符删除，光标也一次跨过。\n"
-         L"用鼠标中键点击铃铛，可同时在所有灵动岛上开启或关闭勿扰。\n"
-         L"“正在播放”现在会显示向 Windows 提供自有 ID 的应用（如 Eclipse 或 Telegram）的图标和音量滑块。\n"
-         L"开启 Liquid Glass 或始终透明的栏时，“栏的内侧圆角”会变灰并显示原因，因为两者都不显示内侧圆角。\n"
-         L"在 Windows 新版任务栏上（程序坞暂不支持），灵动岛现在会提示一次，而不是让程序坞直接不出现。\n"
-         L"灵动岛上应用的数字不再计入你已在灵动岛上清除或关闭的通知。\n"
-         L"在任务栏显示或隐藏的同时切换虚拟桌面时，资源管理器不再崩溃。\n"
-         L"关闭灵动岛时，“Windows 任务栏，只显示应用”会保留任务栏的时钟和托盘图标。\n"
-         L"在灵动岛上点击应用的托盘图标不再把应用自己的窗口移到灵动岛下方；在托盘网格中，它的菜单会向下打开。\n"
-         L"同一程序的两个托盘图标（例如两个 AutoHotkey 脚本）在灵动岛上不再混淆：每个都会打开自己的菜单。\n"
-         L"来自 Unigram 等应用的通知不再在文字中显示“<![CDATA[”。\n"
-         L"点击不在开始菜单中的应用的通知时，会打开灵动岛的列表，而不是 Windows 错误。",
-         L"#Verbesserungen\n"
-         L"Windhawk braucht etwa 60 MB weniger Arbeitsspeicher, um die Mod zu installieren und zu aktualisieren.\n"
-         L"Der Kalender zeigt alle eigenen Termine eines Tages, die Liste scrollt (vorher 4).\n"
-         L"{AiPillLimit}KI-Nutzung: Wähle, welche Limits von Claude Code und Codex die Kapsel zeigt (das, was am nächsten am Limit ist, die 5-Stunden-Sitzung, die Woche oder beide) und was jedes zeigt.\n"
-         L"{PetLineShift}Faísca auf der versteckten Insel: ein Regler rückt sie vom Bildschirmrand weg, damit sie und ihr Leuchten auf den Bildschirm passen (Bereich Faísca).\n"
-         L"#Korrekturen\n"
-         L"Eine vollständige Prüfung der Mod hat kleine Fehler bei Weckern, Songtexten, Wetter, Updates, Online-Kalendern, Notizen und Ordnern mit zwei Monitoren, Sicherungen und dem Dock behoben.\n"
-         L"Die Insel friert nicht mehr ein, wenn ein Netzwerkordner nicht mehr antwortet oder wenn du etwas sehr Großes kopierst (etwa viele Zellen in Excel).\n"
-         L"Dock: Das Ausschalten der Punkte unter geöffneten Apps wirkt wieder (die transparente Taskleiste hat keine).\n"
-         L"Ein Emoji in den Textfeldern der Insel wird als ein Zeichen gelöscht und übersprungen.\n"
-         L"Ein Mittelklick auf die Glocke schaltet Nicht stören auf allen Inseln zugleich ein oder aus.\n"
-         L"Wiedergabe zeigt das Symbol und den Lautstärkeregler von Apps, die Windows eine eigene ID geben, etwa Eclipse oder Telegram.\n"
-         L"„Innere Ecken der Leiste“ ist ausgegraut, mit dem Grund, wenn Liquid Glass oder eine immer durchsichtige Leiste an ist, denn beide zeigen sie nicht.\n"
-         L"Auf der neuen Taskleiste von Windows, auf der das Dock noch nicht funktioniert, sagt die Insel das jetzt einmal, statt dass das Dock einfach fehlt.\n"
-         L"Die Zahl einer App auf der Insel zählt keine Benachrichtigungen mehr, die du auf der Insel schon gelöscht oder weggewischt hast.\n"
-         L"Der Explorer stürzt nicht mehr ab, wenn du den virtuellen Desktop genau dann wechselst, wenn die Taskleiste erscheint oder verschwindet.\n"
-         L"„Windows-Taskleiste, nur die Apps“ behält bei ausgeschalteter Insel die Uhr und die Infobereichssymbole der Taskleiste.\n"
-         L"Ein Klick auf das Infobereichssymbol einer App auf der Insel verschiebt das eigene Fenster der App nicht mehr unter die Insel, und im Raster öffnet sich ihr Menü nach unten.\n"
-         L"Zwei Infobereichssymbole desselben Programms, etwa zwei AutoHotkey-Skripte, werden auf der Insel nicht mehr verwechselt: Jedes öffnet sein eigenes Menü.\n"
-         L"Benachrichtigungen von Apps wie Unigram zeigen kein „<![CDATA[“ mehr im Text.\n"
-         L"Ein Klick auf die Benachrichtigung einer App, die nicht im Startmenü steht, öffnet die Liste der Insel statt eines Windows-Fehlers.",
-         L"#Mejoras\n"
-         L"Windhawk necesita unos 60 MB menos de memoria para instalar y actualizar el mod.\n"
-         L"El calendario muestra todos tus eventos del día, con la lista desplazándose (antes eran 4).\n"
-         L"{AiPillLimit}Uso de IA: elige qué límites de Claude Code y Codex muestra la píldora (el más cerca de su límite, la sesión de 5 horas, la semana o los dos) y qué muestra cada uno.\n"
-         L"{PetLineShift}Faísca en la isla oculta: un control la aleja del borde de la pantalla, para que ella y su brillo quepan en la pantalla (sección Faísca).\n"
-         L"#Correcciones\n"
-         L"Una revisión completa del mod corrigió pequeños problemas en alarmas, letras de canciones, el tiempo, actualizaciones, calendarios en línea, notas y carpetas con dos monitores, copias de seguridad y el dock.\n"
-         L"La isla ya no se congela cuando una carpeta de red deja de responder o cuando copias algo muy grande (como muchas celdas en Excel).\n"
-         L"Dock: desactivar los puntos bajo las apps abiertas vuelve a funcionar (la barra de tareas transparente no los tiene).\n"
-         L"Un emoji en los cuadros de texto de la isla se borra y se recorre como un solo carácter.\n"
-         L"Un clic central en la campana activa o desactiva No molestar en todas las islas a la vez.\n"
-         L"Reproduciendo muestra el icono y el control de volumen de las apps que le dan a Windows un ID propio, como Eclipse o Telegram.\n"
-         L"«Esquinas interiores de la barra» aparece atenuada, con el motivo, cuando el Liquid Glass o una barra siempre transparente está activo, ya que ninguno las muestra.\n"
-         L"En la nueva barra de tareas de Windows, donde el dock aún no funciona, la isla ahora lo avisa una vez en lugar de que el dock simplemente no aparezca.\n"
-         L"El número de una app en la isla ya no cuenta las notificaciones que ya borraste o descartaste en la isla.\n"
-         L"El Explorador ya no se cierra al cambiar de escritorio virtual justo cuando la barra de tareas aparece o se oculta.\n"
-         L"“Barra de tareas de Windows, solo las apps” con la isla apagada mantiene el reloj y los iconos de la bandeja en la barra.\n"
-         L"Hacer clic en el icono de bandeja de una app en la isla ya no mueve la ventana de la propia app debajo de la isla, y en la cuadrícula de la bandeja su menú se abre hacia abajo.\n"
-         L"Dos iconos de bandeja del mismo programa, como dos scripts de AutoHotkey, ya no se confunden en la isla: cada uno abre su propio menú.\n"
-         L"Las notificaciones de apps como Unigram ya no muestran “<![CDATA[” en su texto.\n"
-         L"Hacer clic en la notificación de una app que no está en el menú Inicio abre la lista de la isla en lugar de un error de Windows.",
-         L"#Улучшения\n"
-         L"Windhawk нужно примерно на 60 МБ меньше памяти, чтобы установить и обновить мод.\n"
-         L"Календарь показывает все ваши события за день, список прокручивается (раньше было 4).\n"
-         L"{AiPillLimit}Использование ИИ: выберите, какие лимиты Claude Code и Codex показывает капсула (ближайший к пределу, 5-часовую сессию, неделю или оба) и что показывает каждый.\n"
-         L"{PetLineShift}Faísca на скрытом острове: ползунок отодвигает её от края экрана, чтобы она и её свечение помещались на экране (раздел Faísca).\n"
-         L"#Исправления\n"
-         L"Полная проверка мода исправила мелкие ошибки в будильниках, текстах песен, погоде, обновлениях, онлайн-календарях, заметках и папках на двух мониторах, резервных копиях и доке.\n"
-         L"Остров больше не зависает, когда сетевая папка перестаёт отвечать или когда вы копируете что-то очень большое (например, много ячеек в Excel).\n"
-         L"Док: отключение точек под открытыми приложениями снова работает (у прозрачной панели задач их нет).\n"
-         L"Эмодзи в текстовых полях острова удаляется и пропускается курсором как один символ.\n"
-         L"Щелчок средней кнопкой по колокольчику включает или выключает «Не беспокоить» сразу на всех островах.\n"
-         L"«Сейчас играет» показывает значок и ползунок громкости приложений, которые задают Windows собственный ID, например Eclipse или Telegram.\n"
-         L"«Внутренние углы панели» затемняется с указанием причины, когда включён Liquid Glass или всегда прозрачная панель: ни там, ни там они не видны.\n"
-         L"На новой панели задач Windows, где док пока не работает, остров теперь один раз сообщает об этом, а не просто не показывает док.\n"
-         L"Число у приложения на острове больше не учитывает уведомления, которые вы уже очистили или закрыли на острове.\n"
-         L"Проводник больше не падает, если переключить виртуальный рабочий стол в тот момент, когда панель задач появляется или скрывается.\n"
-         L"«Панель задач Windows, только приложения» при выключенном острове оставляет на панели часы и значки трея.\n"
-         L"Щелчок по значку приложения в трее на острове больше не перемещает собственное окно приложения под остров, а в сетке трея его меню открывается вниз.\n"
-         L"Два значка в трее от одной программы, например два скрипта AutoHotkey, больше не путаются на острове: каждый открывает своё меню.\n"
-         L"Уведомления приложений вроде Unigram больше не показывают «<![CDATA[» в тексте.\n"
-         L"Щелчок по уведомлению приложения, которого нет в меню «Пуск», открывает список острова вместо ошибки Windows.",
-         L"#改善\n"
-         L"Windhawk が Mod をインストール・更新するときに必要なメモリが約 60 MB 減りました。\n"
-         L"カレンダーにその日の自分の予定をすべて表示できます。リストはスクロールします（以前は 4 件）。\n"
-         L"{AiPillLimit}AI の使用量：ピルに Claude Code と Codex のどの上限を出すか（上限にいちばん近いもの、5 時間のセッション、週、または両方）と、それぞれに何を出すかを選べます。\n"
-         L"{PetLineShift}隠れたアイランドの Faísca：スライダーで彼女を画面の端から離し、彼女と光が画面に収まるようにできます（Faísca セクション）。\n"
-         L"#修正\n"
-         L"Mod 全体の見直しで、アラーム、歌詞、天気、更新、オンラインカレンダー、2 台のモニターでのメモとフォルダー、バックアップ、Dock の小さな問題を修正しました。\n"
-         L"ネットワークフォルダーが応答しなくなったときや、とても大きなもの（Excel の大量のセルなど）をコピーしたときに、アイランドが固まらなくなりました。\n"
-         L"Dock：開いているアプリの下のドットをオフにする設定が再び効くようになりました（透明なタスクバーにはドットがありません）。\n"
-         L"アイランドのテキストボックスで、絵文字が 1 文字として削除・移動されるようになりました。\n"
-         L"ベルを中クリックすると、すべてのアイランドの応答不可を一度にオン・オフできます。\n"
-         L"「再生中」で、Windows に独自の ID を渡すアプリ（Eclipse や Telegram など）のアイコンと音量スライダーが表示されるようになりました。\n"
-         L"Liquid Glass または常に透明なバーがオンのときは、どちらも内側の角を表示しないため、「バーの内側の角」が理由付きでグレー表示になります。\n"
-         L"Dock がまだ動かない Windows の新しいタスクバーでは、Dock が表示されないままにせず、アイランドが一度お知らせするようになりました。\n"
-         L"アイランドのアプリの数字に、アイランドで消去または閉じた通知が数えられなくなりました。\n"
-         L"タスクバーが表示・非表示になる瞬間に仮想デスクトップを切り替えても、エクスプローラーが落ちなくなりました。\n"
-         L"アイランドがオフのとき、「Windows タスクバー、アプリのみ」でもタスクバーの時計とトレイアイコンが残るようになりました。\n"
-         L"アイランドでアプリのトレイアイコンをクリックしても、アプリ自身のウィンドウがアイランドの下に移動しなくなりました。トレイのグリッドではメニューが下向きに開きます。\n"
-         L"同じプログラムの 2 つのトレイアイコン（AutoHotkey の 2 つのスクリプトなど）がアイランドで混同されなくなりました。それぞれ自分のメニューを開きます。\n"
-         L"Unigram などのアプリの通知の文字に「<![CDATA[」が表示されなくなりました。\n"
-         L"スタートメニューにないアプリの通知をクリックすると、Windows のエラーではなくアイランドの一覧が開くようになりました。",
-         L"#Cải tiến\n"
-         L"Windhawk cần ít hơn khoảng 60 MB bộ nhớ để cài đặt và cập nhật mod.\n"
-         L"Lịch hiển thị tất cả sự kiện của bạn trong ngày, danh sách cuộn được (trước đây là 4).\n"
-         L"{AiPillLimit}Mức sử dụng AI: chọn viên hiển thị giới hạn nào của Claude Code và Codex (cái gần giới hạn nhất, phiên 5 giờ, tuần hoặc cả hai) và mỗi giới hạn hiển thị gì.\n"
-         L"{PetLineShift}Faísca khi Island bị ẩn: thanh trượt đưa cô ấy ra xa mép màn hình, để cô ấy và quầng sáng nằm gọn trên màn hình (mục Faísca).\n"
-         L"#Sửa lỗi\n"
-         L"Một lần rà soát toàn bộ mod đã sửa các lỗi nhỏ ở báo thức, lời bài hát, thời tiết, cập nhật, lịch trực tuyến, ghi chú và thư mục khi dùng hai màn hình, bản sao lưu và Dock.\n"
-         L"Đảo không còn bị đứng khi một thư mục mạng ngừng phản hồi hoặc khi bạn sao chép thứ gì đó rất lớn (như nhiều ô trong Excel).\n"
-         L"Dock: tắt các chấm dưới ứng dụng đang mở đã hoạt động trở lại (thanh tác vụ trong suốt không có chấm).\n"
-         L"Biểu tượng cảm xúc trong các ô văn bản của đảo được xóa và di chuyển qua như một ký tự.\n"
-         L"Nhấp chuột giữa vào chuông sẽ bật hoặc tắt Không làm phiền trên mọi đảo cùng lúc.\n"
-         L"Đang phát hiển thị biểu tượng và thanh âm lượng của các ứng dụng tự đặt ID riêng cho Windows, như Eclipse hoặc Telegram.\n"
-         L"Góc trong của thanh bị làm mờ, kèm lý do, khi bật Liquid Glass hoặc thanh luôn trong suốt, vì cả hai đều không hiển thị góc này.\n"
-         L"Trên thanh tác vụ mới của Windows, nơi Dock chưa hoạt động, đảo giờ thông báo một lần thay vì Dock chỉ đơn giản là không xuất hiện.\n"
-         L"Con số của ứng dụng trên Island không còn đếm các thông báo bạn đã xóa hoặc bỏ qua trên Island.\n"
-         L"Explorer không còn bị đóng khi bạn chuyển màn hình ảo đúng lúc thanh tác vụ hiện hoặc ẩn.\n"
-         L"“Thanh tác vụ Windows chỉ hiện ứng dụng” khi tắt Island vẫn giữ đồng hồ và biểu tượng khay trên thanh tác vụ.\n"
-         L"Nhấp vào biểu tượng khay của ứng dụng trên Island không còn chuyển cửa sổ chính của ứng dụng xuống dưới Island, và trong lưới khay menu của nó mở xuống dưới.\n"
-         L"Hai biểu tượng khay của cùng một chương trình, như hai script AutoHotkey, không còn bị lẫn trên Island: mỗi biểu tượng mở menu riêng của nó.\n"
-         L"Thông báo từ các ứng dụng như Unigram không còn hiện “<![CDATA[” trong nội dung.\n"
-         L"Nhấp vào thông báo của ứng dụng không có trong menu Start sẽ mở danh sách của Island thay vì lỗi của Windows.",
-         L"#Améliorations\n"
-         L"Windhawk a besoin d'environ 60 Mo de mémoire en moins pour installer et mettre à jour le mod.\n"
-         L"Le calendrier affiche tous vos événements de la journée, la liste défilant (4 auparavant).\n"
-         L"{AiPillLimit}Utilisation de l'IA : choisissez quelles limites de Claude Code et de Codex la pilule affiche (la plus proche de sa limite, la session de 5 heures, la semaine ou les deux) et ce que chacune affiche.\n"
-         L"{PetLineShift}Faísca sur l'île masquée : un curseur l'éloigne du bord de l'écran, pour qu'elle et sa lueur tiennent à l'écran (section Faísca).\n"
-         L"#Corrections\n"
-         L"Une revue complète du mod a corrigé de petits problèmes dans les alarmes, les paroles, la météo, les mises à jour, les calendriers en ligne, les notes et dossiers sur deux écrans, les sauvegardes et le dock.\n"
-         L"L'île ne se fige plus quand un dossier réseau cesse de répondre ou quand vous copiez quelque chose de très volumineux (comme beaucoup de cellules dans Excel).\n"
-         L"Dock : désactiver les points sous les apps ouvertes fonctionne de nouveau (la barre des tâches transparente n'en a pas).\n"
-         L"Un emoji dans les zones de texte de l'île s'efface et se parcourt comme un seul caractère.\n"
-         L"Un clic du milieu sur la cloche active ou désactive Ne pas déranger sur toutes les îles à la fois.\n"
-         L"Lecture en cours affiche l'icône et le curseur de volume des apps qui donnent à Windows un ID qui leur est propre, comme Eclipse ou Telegram.\n"
-         L"« Coins intérieurs de la barre » est grisé, avec la raison, quand le Liquid Glass ou une barre toujours transparente est activé, car aucun des deux ne les affiche.\n"
-         L"Sur la nouvelle barre des tâches de Windows, où le dock ne fonctionne pas encore, l'île le signale désormais une fois au lieu que le dock n'apparaisse simplement pas.\n"
-         L"Le nombre d'une app sur l'île ne compte plus les notifications que vous avez déjà effacées ou ignorées sur l'île.\n"
-         L"L'Explorateur ne plante plus quand vous changez de bureau virtuel au moment où la barre des tâches apparaît ou se cache.\n"
-         L"« Barre des tâches Windows, seulement les apps » avec l'île désactivée garde l'horloge et les icônes de la zone de notification.\n"
-         L"Cliquer sur l'icône d'une app dans la zone de notification de l'île ne déplace plus la fenêtre de l'app sous l'île, et dans la grille son menu s'ouvre vers le bas.\n"
-         L"Deux icônes de la zone de notification d'un même programme, comme deux scripts AutoHotkey, ne sont plus confondues sur l'île : chacune ouvre son propre menu.\n"
-         L"Les notifications d'apps comme Unigram n'affichent plus « <![CDATA[ » dans leur texte.\n"
-         L"Cliquer sur la notification d'une app absente du menu Démarrer ouvre la liste de l'île au lieu d'une erreur de Windows.",
-         L"#İyileştirmeler\n"
-         L"Windhawk, modu yüklemek ve güncellemek için yaklaşık 60 MB daha az bellek kullanıyor.\n"
-         L"Takvim günün tüm etkinliklerini gösteriyor, liste kayıyor (önceden 4).\n"
-         L"{AiPillLimit}Yapay zekâ kullanımı: kapsülün Claude Code ve Codex'in hangi sınırlarını göstereceğini (sınırına en yakın olan, 5 saatlik oturum, hafta veya ikisi) ve her birinin ne göstereceğini seçin.\n"
-         L"{PetLineShift}Gizli adada Faísca: bir kaydırıcı onu ekranın kenarından uzaklaştırır; böylece o ve parıltısı ekrana sığar (Faísca bölümü).\n"
-         L"#Düzeltmeler\n"
-         L"Modun baştan sona gözden geçirilmesiyle alarmlar, şarkı sözleri, hava durumu, güncellemeler, çevrim içi takvimler, iki monitörde notlar ve klasörler, yedekler ve dock'taki küçük sorunlar düzeltildi.\n"
-         L"Bir ağ klasörü yanıt vermeyi bıraktığında veya çok büyük bir şey kopyaladığında (Excel'de çok sayıda hücre gibi) ada artık donmuyor.\n"
-         L"Dock: açık uygulamaların altındaki noktaları kapatmak yeniden çalışıyor (saydam görev çubuğunda nokta yok).\n"
-         L"Adanın metin kutularındaki bir emoji tek karakter olarak siliniyor ve üzerinden tek adımda geçiliyor.\n"
-         L"Zile orta tıklamak, tüm adalarda Rahatsız etmeyin'i aynı anda açar veya kapatır.\n"
-         L"Şimdi çalan, Windows'a kendi kimliğini veren uygulamaların (Eclipse veya Telegram gibi) simgesini ve ses kaydırıcısını gösteriyor.\n"
-         L"Liquid Glass veya her zaman saydam çubuk açıkken, ikisi de göstermediği için “Çubuğun iç köşeleri” gerekçesiyle soluk görünüyor.\n"
-         L"Dock'un henüz çalışmadığı yeni Windows görev çubuğunda ada artık dock'un sadece görünmemesi yerine bunu bir kez bildiriyor.\n"
-         L"Adadaki bir uygulamanın sayısı, adada zaten temizlediğiniz veya kapattığınız bildirimleri artık saymıyor.\n"
-         L"Görev çubuğu görünürken ya da gizlenirken sanal masaüstü değiştirdiğinizde Gezgin artık çökmüyor.\n"
-         L"Ada kapalıyken “Windows görev çubuğu, yalnızca uygulamalar” görev çubuğunun saatini ve tepsi simgelerini koruyor.\n"
-         L"Adada bir uygulamanın tepsi simgesine tıklamak artık uygulamanın kendi penceresini adanın altına taşımıyor; tepsi ızgarasında menüsü aşağı doğru açılıyor.\n"
-         L"Aynı programın iki tepsi simgesi, örneğin iki AutoHotkey betiği, adada artık karışmıyor: her biri kendi menüsünü açıyor.\n"
-         L"Unigram gibi uygulamaların bildirimleri artık metinde “<![CDATA[” göstermiyor.\n"
-         L"Başlat menüsünde olmayan bir uygulamanın bildirimine tıklamak, Windows hatası yerine adanın listesini açıyor.",
-         L"#개선\n"
-         L"Windhawk가 모드를 설치하고 업데이트할 때 필요한 메모리가 약 60MB 줄었어요.\n"
-         L"캘린더에 그날의 내 일정을 모두 보여 줘요. 목록은 스크롤돼요(이전에는 4개).\n"
-         L"{AiPillLimit}AI 사용량: 캡슐에 Claude Code와 Codex의 어떤 한도를 보여 줄지(한도에 가장 가까운 것, 5시간 세션, 주, 또는 둘 다)와 각각 무엇을 보여 줄지 고를 수 있어요.\n"
-         L"{PetLineShift}숨겨진 아일랜드의 Faísca: 슬라이더로 그녀를 화면 가장자리에서 떨어뜨려, 그녀와 빛이 화면 안에 들어오게 해요(Faísca 섹션).\n"
-         L"#수정\n"
-         L"모드 전체를 검토해 알람, 노래 가사, 날씨, 업데이트, 온라인 캘린더, 모니터 두 대에서의 메모와 폴더, 백업, Dock의 작은 문제를 고쳤어요.\n"
-         L"네트워크 폴더가 응답하지 않거나 아주 큰 것(Excel의 많은 셀 등)을 복사해도 섬이 더 이상 멈추지 않아요.\n"
-         L"Dock: 열린 앱 아래 점을 끄는 설정이 다시 작동해요(투명 작업 표시줄에는 점이 없어요).\n"
-         L"섬의 텍스트 상자에서 이모지가 한 글자로 지워지고 커서도 한 번에 넘어가요.\n"
-         L"종을 가운데 단추로 클릭하면 모든 섬의 방해 금지를 한 번에 켜거나 꺼요.\n"
-         L"재생 중에서 Windows에 자체 ID를 주는 앱(Eclipse, Telegram 등)의 아이콘과 볼륨 슬라이더가 보여요.\n"
-         L"Liquid Glass나 항상 투명한 바가 켜져 있으면 둘 다 안쪽 모서리를 보여 주지 않으므로 '바의 안쪽 모서리'가 이유와 함께 흐리게 표시돼요.\n"
-         L"Dock이 아직 작동하지 않는 Windows의 새 작업 표시줄에서는 Dock이 그냥 안 보이는 대신 섬이 한 번 알려 줘요.\n"
-         L"아일랜드의 앱 숫자가 아일랜드에서 이미 지우거나 닫은 알림을 더 이상 세지 않습니다.\n"
-         L"작업 표시줄이 나타나거나 숨겨지는 순간에 가상 데스크톱을 바꿔도 탐색기가 더 이상 멈추지 않아요.\n"
-         L"아일랜드를 끈 상태에서 “Windows 작업 표시줄, 앱만 표시”를 써도 작업 표시줄의 시계와 트레이 아이콘이 남아요.\n"
-         L"아일랜드에서 앱의 트레이 아이콘을 클릭해도 앱 자체 창이 아일랜드 아래로 옮겨지지 않고, 트레이 격자에서는 메뉴가 아래로 열려요.\n"
-         L"같은 프로그램의 트레이 아이콘 두 개(예: AutoHotkey 스크립트 두 개)가 아일랜드에서 더 이상 섞이지 않고, 각각 자기 메뉴를 열어요.\n"
-         L"Unigram 같은 앱의 알림에 더 이상 “<![CDATA[”가 보이지 않아요.\n"
-         L"시작 메뉴에 없는 앱의 알림을 클릭하면 Windows 오류 대신 아일랜드의 목록이 열려요.",
-         L"#Peningkatan\n"
-         L"Windhawk butuh sekitar 60 MB memori lebih sedikit untuk memasang dan memperbarui mod ini.\n"
-         L"Kalender menampilkan semua acaramu sendiri dalam sehari, dengan daftar yang bisa digulir (sebelumnya 4).\n"
-         L"{AiPillLimit}Penggunaan AI: pilih batas Claude Code dan Codex mana yang ditampilkan kapsul (yang paling dekat batasnya, sesi 5 jam, minggu, atau keduanya) dan apa yang ditampilkan masing-masing.\n"
-         L"{PetLineShift}Faísca saat pulau disembunyikan: penggeser menjauhkannya dari tepi layar, agar ia dan cahayanya muat di layar (bagian Faísca).\n"
-         L"#Perbaikan\n"
-         L"Peninjauan menyeluruh atas mod ini memperbaiki masalah kecil pada alarm, lirik lagu, cuaca, pembaruan, kalender online, catatan dan folder di dua monitor, cadangan, dan dok.\n"
-         L"Pulau tidak lagi macet saat folder jaringan berhenti merespons atau saat kamu menyalin sesuatu yang sangat besar (seperti banyak sel di Excel).\n"
-         L"Dok: mematikan titik di bawah aplikasi yang terbuka kembali berfungsi (taskbar transparan tidak memilikinya).\n"
-         L"Emoji di kotak teks pulau dihapus dan dilewati sebagai satu karakter.\n"
-         L"Klik tengah pada lonceng menyalakan atau mematikan Jangan ganggu di semua pulau sekaligus.\n"
-         L"Pemutaran menampilkan ikon dan penggeser volume aplikasi yang memberi Windows ID sendiri, seperti Eclipse atau Telegram.\n"
-         L"Sudut bagian dalam bilah kini redup, beserta alasannya, saat Liquid Glass atau bilah yang selalu tembus pandang aktif, karena keduanya tidak menampilkannya.\n"
-         L"Di bilah tugas baru Windows, tempat dok belum berfungsi, pulau kini memberi tahu sekali alih-alih dok begitu saja tidak muncul.\n"
-         L"Angka aplikasi di pulau tidak lagi menghitung notifikasi yang sudah kamu hapus atau tutup di pulau.\n"
-         L"Explorer tidak lagi crash saat kamu berpindah desktop virtual tepat ketika taskbar muncul atau tersembunyi.\n"
-         L"“Bilah tugas Windows, hanya aplikasi” dengan pulau mati tetap menampilkan jam dan ikon baki di taskbar.\n"
-         L"Mengklik ikon baki aplikasi di pulau tidak lagi memindahkan jendela aplikasi itu sendiri ke bawah pulau, dan di kisi baki menunya terbuka ke bawah.\n"
-         L"Dua ikon baki dari program yang sama, seperti dua skrip AutoHotkey, tidak lagi tertukar di pulau: masing-masing membuka menunya sendiri.\n"
-         L"Notifikasi dari aplikasi seperti Unigram tidak lagi menampilkan “<![CDATA[” di teksnya.\n"
-         L"Mengklik notifikasi dari aplikasi yang tidak ada di menu Start membuka daftar pulau, bukan pesan galat Windows.",
-         L"#Ulepszenia\n"
-         L"Windhawk potrzebuje około 60 MB mniej pamięci, aby zainstalować i zaktualizować moda.\n"
-         L"Kalendarz pokazuje wszystkie twoje wydarzenia z danego dnia, a lista się przewija (wcześniej 4).\n"
-         L"{AiPillLimit}Użycie AI: wybierz, które limity Claude Code i Codex pokazuje pigułka (najbliższy wyczerpania, sesja 5-godzinna, tydzień albo oba) i co pokazuje każdy z nich.\n"
-         L"{PetLineShift}Faísca na ukrytej wyspie: suwak odsuwa ją od krawędzi ekranu, żeby ona i jej blask mieściły się na ekranie (sekcja Faísca).\n"
-         L"#Poprawki\n"
-         L"Pełny przegląd moda naprawił drobne błędy w alarmach, tekstach piosenek, pogodzie, aktualizacjach, kalendarzach online, notatkach i folderach na dwóch monitorach, kopiach zapasowych i docku.\n"
-         L"Wyspa nie zawiesza się już, gdy folder sieciowy przestaje odpowiadać albo gdy kopiujesz coś bardzo dużego (jak wiele komórek w Excelu).\n"
-         L"Dock: wyłączenie kropek pod otwartymi aplikacjami znów działa (przezroczysty pasek zadań ich nie ma).\n"
-         L"Emoji w polach tekstowych wyspy jest usuwane i przeskakiwane jako jeden znak.\n"
-         L"Kliknięcie środkowym przyciskiem w dzwonek włącza lub wyłącza Nie przeszkadzać na wszystkich wyspach naraz.\n"
-         L"Odtwarzane pokazuje ikonę i suwak głośności aplikacji, które nadają Windows własny identyfikator, jak Eclipse czy Telegram.\n"
-         L"„Wewnętrzne narożniki paska” są wyszarzone, z podanym powodem, gdy włączony jest Liquid Glass lub zawsze przezroczysty pasek, bo żadne z nich ich nie pokazuje.\n"
-         L"Na nowym pasku zadań Windows, na którym dock jeszcze nie działa, wyspa raz o tym informuje, zamiast po prostu nie pokazywać docka.\n"
-         L"Liczba przy aplikacji na wyspie nie liczy już powiadomień, które zostały wyczyszczone lub odrzucone na wyspie.\n"
-         L"Eksplorator nie zawiesza się już przy przełączaniu pulpitu wirtualnego dokładnie wtedy, gdy pasek zadań się pokazuje lub chowa.\n"
-         L"„Pasek zadań Windows, tylko aplikacje” przy wyłączonej wyspie zostawia na pasku zegar i ikony zasobnika.\n"
-         L"Kliknięcie ikony aplikacji w zasobniku na wyspie nie przenosi już jej własnego okna pod wyspę, a w siatce zasobnika jej menu otwiera się w dół.\n"
-         L"Dwie ikony w zasobniku z tego samego programu, na przykład dwa skrypty AutoHotkey, nie mylą się już na wyspie: każda otwiera własne menu.\n"
-         L"Powiadomienia z aplikacji takich jak Unigram nie pokazują już „<![CDATA[” w treści.\n"
-         L"Kliknięcie powiadomienia aplikacji, której nie ma w menu Start, otwiera listę wyspy zamiast błędu Windows.",
-         L"#การปรับปรุง\n"
-         L"Windhawk ใช้หน่วยความจำน้อยลงประมาณ 60 MB ในการติดตั้งและอัปเดตม็อด\n"
-         L"ปฏิทินแสดงกิจกรรมของคุณทั้งหมดในวันนั้น โดยรายการเลื่อนได้ (เดิม 4 รายการ)\n"
-         L"{AiPillLimit}การใช้งาน AI: เลือกได้ว่าแคปซูลจะแสดงขีดจำกัดใดของ Claude Code และ Codex (อันที่ใกล้ขีดจำกัดที่สุด รอบการใช้งาน 5 ชั่วโมง สัปดาห์ หรือทั้งสองอย่าง) และแต่ละอันแสดงอะไร\n"
-         L"{PetLineShift}Faísca เมื่อซ่อนเกาะ: แถบเลื่อนช่วยขยับเธอออกจากขอบจอ เพื่อให้เธอและแสงเรืองรองอยู่บนจอครบ (ส่วน Faísca)\n"
-         L"#การแก้ไข\n"
-         L"การตรวจทานม็อดทั้งหมดได้แก้ปัญหาเล็กน้อยในนาฬิกาปลุก เนื้อเพลง สภาพอากาศ การอัปเดต ปฏิทินออนไลน์ โน้ตและโฟลเดอร์บนจอสองจอ การสำรองข้อมูล และ Dock\n"
-         L"เกาะไม่ค้างอีกต่อไปเมื่อโฟลเดอร์เครือข่ายหยุดตอบสนอง หรือเมื่อคุณคัดลอกสิ่งที่ใหญ่มาก (เช่น เซลล์จำนวนมากใน Excel)\n"
-         L"Dock: การปิดจุดใต้แอปที่เปิดอยู่กลับมาใช้ได้อีกครั้ง (ทาสก์บาร์แบบโปร่งใสไม่มีจุด)\n"
-         L"อีโมจิในช่องข้อความของเกาะจะถูกลบและเลื่อนผ่านเป็นตัวอักษรเดียว\n"
-         L"คลิกปุ่มกลางที่กระดิ่งจะเปิดหรือปิดห้ามรบกวนบนทุกเกาะพร้อมกัน\n"
-         L"กำลังเล่นแสดงไอคอนและแถบปรับระดับเสียงของแอปที่กำหนด ID ของตัวเองให้ Windows เช่น Eclipse หรือ Telegram\n"
-         L"มุมด้านในของแถบจะเป็นสีจางพร้อมบอกเหตุผล เมื่อเปิด Liquid Glass หรือแถบโปร่งใสตลอดเวลา เพราะทั้งสองแบบไม่แสดงมุมนี้\n"
-         L"บนทาสก์บาร์ใหม่ของ Windows ที่ Dock ยังใช้ไม่ได้ ตอนนี้เกาะจะแจ้งให้ทราบหนึ่งครั้ง แทนที่ Dock จะไม่ปรากฏเฉยๆ\n"
-         L"ตัวเลขของแอปบนเกาะไม่นับการแจ้งเตือนที่คุณล้างหรือปิดบนเกาะแล้วอีกต่อไป\n"
-         L"Explorer ไม่ค้างอีกต่อไปเมื่อคุณสลับเดสก์ท็อปเสมือนตอนที่ทาสก์บาร์กำลังแสดงหรือซ่อน\n"
-         L"“ทาสก์บาร์ Windows แสดงเฉพาะแอป” เมื่อปิดเกาะไว้ จะยังคงนาฬิกาและไอคอนถาดบนทาสก์บาร์\n"
-         L"การคลิกไอคอนถาดของแอปบนเกาะจะไม่ย้ายหน้าต่างของแอปไปไว้ใต้เกาะอีกต่อไป และในตารางถาด เมนูของแอปจะเปิดลงด้านล่าง\n"
-         L"ไอคอนถาดสองอันจากโปรแกรมเดียวกัน เช่น สคริปต์ AutoHotkey สองตัว จะไม่สับสนกันบนเกาะอีกต่อไป แต่ละอันจะเปิดเมนูของตัวเอง\n"
-         L"การแจ้งเตือนจากแอปอย่าง Unigram จะไม่แสดง “<![CDATA[” ในข้อความอีกต่อไป\n"
-         L"การคลิกการแจ้งเตือนของแอปที่ไม่อยู่ในเมนู Start จะเปิดรายการของเกาะแทนข้อผิดพลาดของ Windows",
-         L"#改進\n"
-         L"Windhawk 安裝和更新此模組時所需的記憶體減少約 60 MB。\n"
-         L"行事曆顯示你自己當天的所有活動，清單可捲動（之前為 4 個）。\n"
-         L"{AiPillLimit}AI 用量：可選擇膠囊上顯示 Claude Code 和 Codex 的哪個額度（最接近上限的、5 小時使用時段、本週或兩者）以及每個額度顯示什麼。\n"
-         L"{PetLineShift}隱藏動態島上的 Faísca：新增滑桿，可讓她離螢幕邊緣遠一些，讓她和光暈都留在螢幕上（Faísca 區段）。\n"
-         L"#修正\n"
-         L"全面檢查模組後，修正了鬧鐘、歌詞、天氣、更新、線上行事曆、雙螢幕下的筆記與資料夾、備份以及 Dock 的小問題。\n"
-         L"當網路資料夾停止回應，或複製非常大的內容（例如 Excel 中大量儲存格）時，動態島不再卡住。\n"
-         L"Dock：關閉已開啟應用程式下方的圓點重新生效（透明工作列沒有圓點）。\n"
-         L"動態島文字方塊中的表情符號現在會當成一個字元刪除，游標也一次跨過。\n"
-         L"用滑鼠中鍵按鈴鐺，可同時在所有動態島上開啟或關閉勿擾模式。\n"
-         L"「正在播放」現在會顯示向 Windows 提供自有 ID 的應用程式（如 Eclipse 或 Telegram）的圖示和音量滑桿。\n"
-         L"開啟 Liquid Glass 或一律透明的橫條時，「橫條內側圓角」會變灰並顯示原因，因為兩者都不顯示內側圓角。\n"
-         L"在 Windows 新版工作列上（Dock 暫不支援），動態島現在會提示一次，而不是讓 Dock 直接不出現。\n"
-         L"動態島上應用程式的數字不再計入你已在動態島上清除或關閉的通知。\n"
-         L"在工作列顯示或隱藏的同時切換虛擬桌面時，檔案總管不再當掉。\n"
-         L"關閉動態島時，「Windows 工作列，只顯示應用程式」會保留工作列的時鐘和系統匣圖示。\n"
-         L"在動態島上點擊應用程式的系統匣圖示，不再把應用程式自己的視窗移到動態島下方；在系統匣格線中，它的選單會向下開啟。\n"
-         L"同一程式的兩個系統匣圖示（例如兩個 AutoHotkey 指令碼）在動態島上不再混淆：每個都會開啟自己的選單。\n"
-         L"來自 Unigram 等應用程式的通知不再在文字中顯示「<![CDATA[」。\n"
-         L"點擊不在開始功能表中的應用程式的通知時，會開啟動態島的清單，而不是 Windows 錯誤。"}},
+
 };
 constexpr int kReleaseNotesCount = (int)std::size(kReleaseNotes);
 // The versions before those, newest first: What's new's last card, a button
 // each that opens its notes on the mod's site (kEarlierNotesPage plus the
 // version, see ControlPanel::NotesLines).
-constexpr PCWSTR kEarlierVersions[] = {L"3.4.0", L"3.3.0", L"3.2.0", L"3.1.1",
-                                       L"3.1.0", L"3.0.0", L"2.1.0", L"2.0.6",
-                                       L"2.0.1", L"2.0.0"};
+constexpr PCWSTR kEarlierVersions[] = {L"3.3.0", L"3.2.0", L"3.1.1", L"3.1.0",
+                                       L"3.0.0", L"2.1.0", L"2.0.6", L"2.0.1",
+                                       L"2.0.0"};
 constexpr PCWSTR kEarlierNotesPage = L"https://island.caliberda.com.br/#news/";
 // The language they show in there (a TextLanguage; -1: the island's own,
 // as each time the page opens).
@@ -44547,6 +44312,9 @@ constexpr float kPetLineSize = 20;
 // it sleeps (the z drifting up).
 constexpr UINT_PTR kPetTimerId = 95;
 constexpr UINT kPetPollMs = 100;
+// Check sooner for the first mouse movement while following is enabled. Once
+// she starts moving, UpdatePetTimer switches to kPetFrameMs as before.
+constexpr UINT kPetFollowPollMs = 33;
 constexpr UINT kPetIdleMs = 250;
 constexpr UINT kPetFrameMs = 33;
 constexpr UINT kPetSleepMs = 250;
@@ -52537,6 +52305,7 @@ class Panel {
     virtual bool DeferInputDraw() const { return false; }
     // These return true to draw a new frame.
     virtual bool OnMouseMove(POINT) { return false; }
+    virtual bool WantsTextCursor(POINT) const { return false; }
     virtual bool OnMouseLeave() { return false; }
     virtual bool OnMouseDown(POINT) { return false; }
     virtual bool OnMouseUp(POINT) { return false; }
@@ -54162,6 +53931,11 @@ LRESULT Panel::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hWnd, 0};
                 m_tracking = TrackMouseEvent(&track);
             }
+            // Set the cursor from the same panel-local point used for hit
+            // testing. WM_SETCURSOR isn't reliably sent for every move on
+            // layered popup panels, so apply the text cursor here as well.
+            SetCursor(LoadCursor(nullptr, WantsTextCursor(pt) ? IDC_IBEAM
+                                                              : IDC_ARROW));
             // On a list's bar (or holding it): not the panel's.
             if (!ScrollBarMouse(inWindow, wParam, &redraw) &&
                 OnMouseMove(pt)) {
@@ -54174,6 +53948,20 @@ LRESULT Panel::HandleMessage(HWND hWnd, UINT msg, WPARAM wParam,
                 redraw = true;
             }
             break;
+
+        case WM_SETCURSOR:
+            if (LOWORD(lParam) == HTCLIENT) {
+                POINT cursor{};
+                if (GetCursorPos(&cursor) && ScreenToClient(hWnd, &cursor)) {
+                    cursor.x -= m_contentOffset.x;
+                    cursor.y -= m_contentOffset.y;
+                    if (WantsTextCursor(cursor)) {
+                        SetCursor(LoadCursor(nullptr, IDC_IBEAM));
+                        return TRUE;
+                    }
+                }
+            }
+            return DefWindowProc(hWnd, msg, wParam, lParam);
 
         case WM_MOUSELEAVE:
             m_tracking = false;
@@ -103981,6 +103769,156 @@ constexpr float kPetPanelRow = 25;
 constexpr double kPetFlySeconds = 0.64;
 constexpr double kPetGlowSeconds = 0.6;
 constexpr double kPetPanelLively = 4;
+
+// Faísca's local Ollama chat. It only talks to Ollama's loopback API; no
+// message is sent to a remote service. A click on the model name cycles the
+// models returned by /api/tags.
+constexpr UINT WM_APP_PET_CHAT = WM_APP + 176;
+struct PetChatLine {
+    std::wstring role;
+    std::wstring text;
+};
+struct PetChatWork {
+    HWND notify = nullptr;
+    bool listModels = false;
+    std::wstring model;
+    std::vector<PetChatLine> history;
+};
+struct PetChatResult {
+    bool listModels = false;
+    std::vector<std::wstring> models;
+    std::wstring answer;
+    std::wstring error;
+};
+
+DWORD WINAPI PetChatThreadProc(void* parameter) {
+    std::unique_ptr<PetChatWork> work((PetChatWork*)parameter);
+    auto result = std::make_unique<PetChatResult>();
+    result->listModels = work->listModels;
+    HINTERNET session = WinHttpOpen(L"Windhawk Faísca Ollama chat",
+                                    WINHTTP_ACCESS_TYPE_NO_PROXY,
+                                    WINHTTP_NO_PROXY_NAME,
+                                    WINHTTP_NO_PROXY_BYPASS, 0);
+    if (session) {
+        WinHttpSetTimeouts(session, 1200, 1200, 30000, 120000);
+    }
+    HINTERNET connection = session
+                               ? WinHttpConnect(session, L"127.0.0.1", 11434, 0)
+                               : nullptr;
+    const PCWSTR path = work->listModels ? L"/api/tags" : L"/api/chat";
+    HINTERNET request = connection
+                            ? WinHttpOpenRequest(
+                                  connection, work->listModels ? L"GET" : L"POST",
+                                  path, nullptr, WINHTTP_NO_REFERER,
+                                  WINHTTP_DEFAULT_ACCEPT_TYPES, 0)
+                            : nullptr;
+    std::string body;
+    if (!work->listModels) {
+        std::wstring json = L"{\"model\":";
+        AppendJsonString(json, work->model.c_str());
+        json += L",\"stream\":false,\"messages\":[{\"role\":\"system\",\"content\":";
+        AppendJsonString(
+            json,
+            L"You are Faísca, a friendly little desktop companion. Be warm, helpful, and concise.");
+        json += L"}";
+        for (const PetChatLine& line : work->history) {
+            json += L",{\"role\":";
+            AppendJsonString(json, line.role.c_str());
+            json += L",\"content\":";
+            AppendJsonString(json, line.text.c_str());
+            json += L"}";
+        }
+        json += L"]}";
+        body = EncodeUtf8(json);
+    }
+    BOOL sent = FALSE;
+    if (request) {
+        if (work->listModels) {
+            sent = WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                                      WINHTTP_NO_REQUEST_DATA, 0, 0, 0);
+        } else {
+            static constexpr WCHAR headers[] = L"Content-Type: application/json\r\n";
+            sent = WinHttpSendRequest(
+                request, headers, (DWORD)-1L, body.data(),
+                (DWORD)body.size(), (DWORD)body.size(), 0);
+        }
+    }
+    std::vector<char> bytes;
+    DWORD statusCode = 0;
+    DWORD statusSize = sizeof(statusCode);
+    bool received = sent && WinHttpReceiveResponse(request, nullptr) &&
+                    WinHttpQueryHeaders(request,
+                                        WINHTTP_QUERY_STATUS_CODE |
+                                            WINHTTP_QUERY_FLAG_NUMBER,
+                                        WINHTTP_HEADER_NAME_BY_INDEX,
+                                        &statusCode, &statusSize,
+                                        WINHTTP_NO_HEADER_INDEX) &&
+                    statusCode >= 200 && statusCode < 300;
+    if (received) {
+        for (;;) {
+            DWORD available = 0;
+            if (!WinHttpQueryDataAvailable(request, &available) || !available) {
+                break;
+            }
+            if (bytes.size() + available > 4 * 1024 * 1024) {
+                received = false;
+                break;
+            }
+            const size_t oldSize = bytes.size();
+            bytes.resize(oldSize + available);
+            DWORD read = 0;
+            if (!WinHttpReadData(request, bytes.data() + oldSize, available,
+                                 &read)) {
+                received = false;
+                break;
+            }
+            bytes.resize(oldSize + read);
+            if (!read) {
+                break;
+            }
+        }
+    }
+    if (received) {
+        Json root;
+        const std::wstring text = DecodeUtf8(bytes.data(), bytes.size());
+        if (JsonReader(text).Read(&root)) {
+            if (work->listModels) {
+                const Json& models = root[L"models"];
+                for (size_t i = 0; i < models.Size() && i < 32; i++) {
+                    const Json& item = models[i];
+                    const std::wstring name =
+                        item[L"name"].string.empty() ? item[L"model"].string
+                                                    : item[L"name"].string;
+                    if (!name.empty()) {
+                        result->models.push_back(name);
+                    }
+                }
+            } else {
+                result->answer = root[L"message"][L"content"].string;
+                if (result->answer.empty()) {
+                    result->error = root[L"error"].string;
+                    if (result->error.empty()) {
+                        result->error = L"Ollama returned an empty reply.";
+                    }
+                }
+            }
+        } else {
+            result->error = L"Ollama returned an unreadable reply.";
+        }
+    } else {
+        result->error = statusCode ? L"Ollama request failed (HTTP error)."
+                                   : L"Ollama is not responding on this PC.";
+    }
+    if (request) WinHttpCloseHandle(request);
+    if (connection) WinHttpCloseHandle(connection);
+    if (session) WinHttpCloseHandle(session);
+    PetChatResult* posted = result.release();
+    if (!IsWindow(work->notify) ||
+        !PostMessage(work->notify, WM_APP_PET_CHAT, 0, (LPARAM)posted)) {
+        delete posted;
+    }
+    return 0;
+}
 // Her line changes after this long; it fades out and in with a short lift
 // (kPetLineOut and kPetLineIn); a tap's answer is heard this long.
 constexpr double kPetLineSeconds = 12;
@@ -104026,16 +103964,21 @@ class PetPanel : public Panel {
     // (Input drawn with the next frame: the actions animate.)
     bool DeferInputDraw() const override { return true; }
     bool OnMouseMove(POINT pt) override;
+    bool WantsTextCursor(POINT pt) const override {
+        return m_chatOpen && HitTest(pt) == kHitChatInput;
+    }
     bool OnMouseLeave() override;
     bool OnMouseDown(POINT pt) override;
     bool OnMouseUp(POINT pt) override;
     bool OnKey(WPARAM key) override;
+    bool OnChar(WCHAR c) override;
+    bool OnAppMessage(UINT msg, WPARAM wParam, LPARAM lParam) override;
     bool OnTimer(UINT_PTR id) override;
     bool AnimateContents(double dt) override;
     void Draw(ID2D1RenderTarget* target, ID2D1SolidColorBrush* brush) override;
 
    private:
-    enum class Act { Food, Water, Love, Play };
+    enum class Act { Food, Water, Love, Play, Chat };
     // What's under the mouse: nothing, the close button, her, the games'
     // back button, stage and Play button, an action (kHitAct + its index) or
     // a game's tab (kHitTab + the game).
@@ -104045,6 +103988,11 @@ class PetPanel : public Panel {
     static constexpr int kHitBack = 2;
     static constexpr int kHitStage = 3;
     static constexpr int kHitPlay = 4;
+    static constexpr int kHitChat = 5;
+    static constexpr int kHitChatSend = 6;
+    static constexpr int kHitChatStatus = 7;
+    static constexpr int kHitChatModel = 8;
+    static constexpr int kHitChatInput = 9;
     static constexpr int kHitAct = 10;
     static constexpr int kHitTab = 20;
     struct ActButton {
@@ -104068,6 +104016,12 @@ class PetPanel : public Panel {
     void Layout();
     void LayoutHome();
     void LayoutGames();
+    void DrawChat(ID2D1RenderTarget* target,
+                  ID2D1SolidColorBrush* brush,
+                  double now);
+    void RefreshChatModels();
+    void SendChat();
+    bool StartChatRequest(bool listModels);
     void LayoutGameTexts();
     void UseViewSize();
     D2D1_POINT_2F PetCenter() const {
@@ -104201,6 +104155,7 @@ class PetPanel : public Panel {
     // games), the game picked, its engine, her there (see DrawGamePet) and
     // the records read once.
     bool m_gamesView = false;
+    bool m_chatOpen = false;
     double m_view = 0;
     double m_viewVelocity = 0;
     int m_game = 0;
@@ -104222,6 +104177,19 @@ class PetPanel : public Panel {
     // column beside it (title, rules, Play button, records).
     SIZE m_homeSize{};
     SIZE m_gamesSize{};
+    D2D1_RECT_F m_talkButton{};
+    D2D1_RECT_F m_chatLog{};
+    D2D1_RECT_F m_chatInputRect{};
+    D2D1_RECT_F m_chatSendRect{};
+    D2D1_RECT_F m_chatStatusRect{};
+    D2D1_RECT_F m_chatModelRect{};
+    std::wstring m_chatInput;
+    std::wstring m_chatStatus = L"Start Ollama, then check the local models.";
+    std::vector<std::wstring> m_chatModels;
+    std::vector<PetChatLine> m_chatHistory;
+    size_t m_chatModelIndex = 0;
+    bool m_chatBusy = false;
+    double m_chatRetryAt = 0;
     D2D1_RECT_F m_petBox{};
     float m_textLeft = 0;
     float m_textWidth = 0;
@@ -137384,6 +137352,7 @@ void Island::UpdatePetTimer() {
             ? kPetFrameMs
         : m_petMood == PetMood::Sleep ? kPetSleepMs
         : m_petFollowing              ? kPetPollMs
+        : g_settings.islandPetFollow  ? kPetFollowPollMs
                                       : kPetIdleMs;
     if (ms == m_petTimerMs) {
         return;
@@ -138223,6 +138192,26 @@ void PetPanel::LayoutHome() {
     for (auto& glass : m_glass) {
         glass = nullptr;
     }
+    m_talkButton = {};
+    if (m_chatOpen) {
+        const float height = std::round(548 * s);
+        m_back = {pad, std::round(14 * s), pad + std::round(72 * s),
+                  std::round(44 * s)};
+        m_chatModelRect = {std::round(width * 0.57f), std::round(14 * s),
+                           width - pad - std::round(48 * s),
+                           std::round(44 * s)};
+        m_chatStatusRect = {pad, std::round(50 * s), width - pad,
+                            std::round(75 * s)};
+        m_chatInputRect = {pad, height - std::round(56 * s),
+                           width - pad - std::round(92 * s), height - pad};
+        m_chatSendRect = {m_chatInputRect.right + std::round(8 * s),
+                          m_chatInputRect.top, width - pad, height - pad};
+        m_chatLog = {pad, std::round(82 * s), width - pad,
+                     m_chatInputRect.top - std::round(10 * s)};
+        m_homeSize = {(LONG)width, (LONG)height};
+        m_homeDips = (float)m_homeSize.cy / s;
+        return;
+    }
     float y = pad;
     const float box = std::round(kPetPanelPet * s);
     m_petBox = {pad, y, pad + box, y + box};
@@ -138296,6 +138285,9 @@ void PetPanel::LayoutHome() {
                           -10});
     }
     y += std::round(kPetPanelAct * s) + pad;
+    m_talkButton = {pad, y, width - pad,
+                    y + std::round(kPetPanelAct * s)};
+    y = m_talkButton.bottom + pad;
     m_homeSize = {(LONG)width, (LONG)std::ceil(y)};
     m_homeDips = (float)m_homeSize.cy / s;
 }
@@ -138425,6 +138417,27 @@ int PetPanel::HitTest(POINT raw) const {
         }
         return kHitNone;
     }
+    if (m_chatOpen) {
+        if (PointInRect(pt, m_back)) {
+            return kHitBack;
+        }
+        if (PointInRect(pt, m_chatSendRect)) {
+            return kHitChatSend;
+        }
+        if (PointInRect(pt, m_chatInputRect)) {
+            return kHitChatInput;
+        }
+        if (PointInRect(pt, m_chatModelRect)) {
+            return kHitChatModel;
+        }
+        if (PointInRect(pt, m_chatStatusRect)) {
+            return kHitChatStatus;
+        }
+        return kHitNone;
+    }
+    if (PointInRect(pt, m_talkButton)) {
+        return kHitChat;
+    }
     const D2D1_POINT_2F center = PetCenter();
     if (std::hypot(pt.x - center.x, pt.y - center.y) <= PetSize() * 0.6f) {
         return kHitPet;
@@ -138440,6 +138453,7 @@ int PetPanel::HitTest(POINT raw) const {
 void PetPanel::OnOpen() {
     const double now = NowSeconds();
     m_gamesView = false;
+    m_chatOpen = false;
     m_view = 0;
     m_viewVelocity = 0;
     m_games.Stop();
@@ -138644,6 +138658,10 @@ bool PetPanel::OnTimer(UINT_PTR id) {
         return false;
     }
     SetTimer(m_hwnd, kPetPanelTimerId, kPetPollMs, nullptr);
+    if (m_chatOpen && m_chatModels.empty() && !m_chatBusy &&
+        NowSeconds() >= m_chatRetryAt) {
+        RefreshChatModels();
+    }
     if (m_gamesView) {
         return m_games.NeedsClock();
     }
@@ -138823,6 +138841,23 @@ bool PetPanel::OnMouseUp(POINT pt) {
 // The games' view: Escape goes back to her, the arrows, Space and Enter are
 // the game's. (Escape closes the panel otherwise.)
 bool PetPanel::OnKey(WPARAM key) {
+    if (m_chatOpen) {
+        if (key == VK_ESCAPE) {
+            m_chatOpen = false;
+            Layout();
+            StartPanelAnimation(m_owner);
+            return true;
+        }
+        if (key == VK_RETURN) {
+            SendChat();
+            return true;
+        }
+        if (key == VK_BACK && !m_chatInput.empty()) {
+            m_chatInput.pop_back();
+            return true;
+        }
+        return key == VK_BACK || key == VK_DELETE;
+    }
     if (!m_gamesView) {
         return false;
     }
@@ -138841,13 +138876,152 @@ bool PetPanel::OnKey(WPARAM key) {
     return false;
 }
 
+bool PetPanel::OnChar(WCHAR c) {
+    if (!m_chatOpen) {
+        return false;
+    }
+    if (c >= 32 && c != 127 && m_chatInput.size() < 1200) {
+        m_chatInput += c;
+    }
+    return true;
+}
+
+bool PetPanel::StartChatRequest(bool listModels) {
+    auto work = std::make_unique<PetChatWork>();
+    work->notify = m_hwnd;
+    work->listModels = listModels;
+    if (!listModels) {
+        if (m_chatModelIndex >= m_chatModels.size()) {
+            return false;
+        }
+        work->model = m_chatModels[m_chatModelIndex];
+        work->history = m_chatHistory;
+    }
+    HANDLE thread = CreateThread(nullptr, 0, PetChatThreadProc, work.get(), 0,
+                                 nullptr);
+    if (!thread) {
+        return false;
+    }
+    work.release();
+    CloseHandle(thread);
+    m_chatBusy = true;
+    return true;
+}
+
+void PetPanel::RefreshChatModels() {
+    if (m_chatBusy) {
+        return;
+    }
+    m_chatRetryAt = NowSeconds() + 3.0;
+    m_chatStatus = L"Checking Ollama on this PC...";
+    if (!StartChatRequest(true)) {
+        m_chatStatus = L"Could not start the local Ollama request.";
+    }
+    StartPanelAnimation(m_owner);
+}
+
+void PetPanel::SendChat() {
+    if (m_chatBusy || m_chatInput.empty()) {
+        return;
+    }
+    if (m_chatModels.empty()) {
+        RefreshChatModels();
+        return;
+    }
+    PetChatLine user{L"user", m_chatInput};
+    m_chatHistory.push_back(user);
+    m_chatInput.clear();
+    while (m_chatHistory.size() > 24) {
+        m_chatHistory.erase(m_chatHistory.begin());
+    }
+    m_chatStatus = L"Faísca is thinking...";
+    if (!StartChatRequest(false)) {
+        m_chatInput = user.text;
+        if (!m_chatHistory.empty()) {
+            m_chatHistory.pop_back();
+        }
+        m_chatStatus = L"Could not start the local Ollama request.";
+    }
+    StartPanelAnimation(m_owner);
+}
+
+bool PetPanel::OnAppMessage(UINT msg, WPARAM, LPARAM lParam) {
+    if (msg != WM_APP_PET_CHAT) {
+        return false;
+    }
+    std::unique_ptr<PetChatResult> result((PetChatResult*)lParam);
+    if (!result) {
+        return true;
+    }
+    m_chatBusy = false;
+    if (result->listModels) {
+        m_chatModels = std::move(result->models);
+        m_chatModelIndex = 0;
+        if (!m_chatModels.empty()) {
+            m_chatStatus = L"Connected locally. Click the model name to switch.";
+        } else {
+            m_chatStatus = result->error.empty()
+                               ? L"No local models found. Install one in Ollama, then retry."
+                               : result->error;
+        }
+    } else if (!result->answer.empty()) {
+        m_chatHistory.push_back({L"assistant", std::move(result->answer)});
+        while (m_chatHistory.size() > 24) {
+            m_chatHistory.erase(m_chatHistory.begin());
+        }
+        m_chatStatus = L"Connected locally. Click the model name to switch.";
+    } else {
+        if (!m_chatHistory.empty() && m_chatHistory.back().role == L"user") {
+            m_chatInput = std::move(m_chatHistory.back().text);
+            m_chatHistory.pop_back();
+        }
+        m_chatStatus = result->error.empty() ? L"Ollama could not answer."
+                                             : std::move(result->error);
+    }
+    Layout();
+    StartPanelAnimation(m_owner);
+    return true;
+}
+
 void PetPanel::Press(int hit) {
     if (hit == kHitClose) {
         Close();
         return;
     }
     if (hit == kHitBack) {
-        ShowGames(false);
+        if (m_chatOpen) {
+            m_chatOpen = false;
+            Layout();
+            StartPanelAnimation(m_owner);
+        } else {
+            ShowGames(false);
+        }
+        return;
+    }
+    if (hit == kHitChat) {
+        m_chatOpen = true;
+        Layout();
+        if (m_chatModels.empty() && !m_chatBusy) {
+            RefreshChatModels();
+        }
+        StartPanelAnimation(m_owner);
+        return;
+    }
+    if (hit == kHitChatSend) {
+        SendChat();
+        return;
+    }
+    if (hit == kHitChatStatus && m_chatModels.empty() && !m_chatBusy) {
+        RefreshChatModels();
+        return;
+    }
+    if (hit == kHitChatModel && !m_chatModels.empty()) {
+        m_chatModelIndex = (m_chatModelIndex + 1) % m_chatModels.size();
+        m_chatStatus = L"Using this local model. Click again to switch.";
+        StartPanelAnimation(m_owner);
+        return;
+    }
+    if (hit == kHitChatInput) {
         return;
     }
     if (hit == kHitPlay) {
@@ -139251,6 +139425,16 @@ void PetPanel::DrawIcon(ID2D1RenderTarget* target,
         case Act::Love:
             fill(m_heart.get(), 0xFF6F9C);
             break;
+        case Act::Chat:
+            brush->SetColor(D2D1::ColorF(0x79C8FF, opacity));
+            target->FillRoundedRectangle({{3, 4, 21, 18}, 5, 5}, brush);
+            target->DrawLine({8, 17}, {6, 21}, brush, 2,
+                             m_roundCaps.get());
+            target->DrawLine({8, 10}, {16, 10}, brush, 1.5f,
+                             m_roundCaps.get());
+            target->DrawLine({8, 14}, {13, 14}, brush, 1.5f,
+                             m_roundCaps.get());
+            break;
         default:
             brush->SetColor(D2D1::ColorF(0xB48CFF, opacity));
             target->FillRoundedRectangle({{3, 7, 21, 18}, 5.5f, 5.5f}, brush);
@@ -139392,6 +139576,10 @@ void PetPanel::DrawVial(ID2D1RenderTarget* target,
 void PetPanel::DrawMain(ID2D1RenderTarget* target,
                         ID2D1SolidColorBrush* brush,
                         double now) {
+    if (m_chatOpen) {
+        DrawChat(target, brush, now);
+        return;
+    }
     const float s = m_scale;
     Island* island = Owner();
     // Her, big (her glow and hops have room here).
@@ -139512,6 +139700,30 @@ void PetPanel::DrawMain(ID2D1RenderTarget* target,
                           r.top + std::round(60 * s)},
                          brush);
     }
+    if (m_talkButton.right > m_talkButton.left) {
+        const float hover = Hover(HoverKey(7702, 0), m_hover == kHitChat);
+        const float radius = std::round(18 * s);
+        brush->SetColor(Fg(0.06f + 0.035f * hover));
+        GlassFill(target, {m_talkButton, radius, radius}, brush);
+        brush->SetColor(Fg(0.09f + 0.06f * hover));
+        target->DrawRoundedRectangle(
+            {{m_talkButton.left + 0.5f, m_talkButton.top + 0.5f,
+              m_talkButton.right - 0.5f, m_talkButton.bottom - 0.5f},
+             radius - 0.5f, radius - 0.5f},
+            brush, 1);
+        DrawIcon(target, brush, Act::Chat,
+                 {(m_talkButton.left + m_talkButton.right) / 2,
+                  m_talkButton.top + 24 * s},
+                 24 * s, 0, 1);
+        const std::wstring talk = L"Chat with " + PetName();
+        brush->SetColor(Fg(0.9f));
+        target->DrawText(talk.c_str(), (UINT32)talk.size(), m_actFormat.get(),
+                         {m_talkButton.left + std::round(4 * s),
+                          m_talkButton.top + std::round(42 * s),
+                          m_talkButton.right - std::round(4 * s),
+                          m_talkButton.top + std::round(60 * s)},
+                         brush);
+    }
     // The icons in the air: up and over in a curve, growing, then
     // shrinking into her.
     for (const Fly& fly : m_flies) {
@@ -139532,6 +139744,127 @@ void PetPanel::DrawMain(ID2D1RenderTarget* target,
         const float opacity = e < 0.5f ? 1 : 1 - (e - 0.5f) * 1.4f;
         DrawIcon(target, brush, fly.act, at, 24 * s * size, spin * e, opacity);
     }
+}
+
+void PetPanel::DrawChat(ID2D1RenderTarget* target,
+                        ID2D1SolidColorBrush* brush,
+                        double) {
+    const float s = m_scale;
+    const float radius = std::round(16 * s);
+    const PCWSTR backLabel = L"Back";
+    brush->SetColor(Fg(0.08f));
+    GlassFill(target, {m_back, radius, radius}, brush);
+    brush->SetColor(Fg(0.9f));
+    target->DrawText(backLabel, (UINT32)wcslen(backLabel), m_actFormat.get(),
+                     m_back, brush);
+
+    const std::wstring title = L"Chat with " + PetName();
+    brush->SetColor(Fg(0.96f));
+    target->DrawText(title.c_str(), (UINT32)title.size(), m_titleFormat.get(),
+                     {m_back.right + std::round(10 * s), m_chatModelRect.top,
+                      m_chatModelRect.left - std::round(6 * s),
+                      m_chatModelRect.bottom},
+                     brush);
+    std::wstring model = L"Model: ";
+    if (!m_chatModels.empty() && m_chatModelIndex < m_chatModels.size()) {
+        model += m_chatModels[m_chatModelIndex] + L"  v";
+    } else {
+        model += L"looking for Ollama...";
+    }
+    brush->SetColor(Fg(0.58f));
+    target->DrawText(model.c_str(), (UINT32)model.size(), m_smallFormat.get(),
+                     m_chatModelRect, brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+
+    auto status = Text(m_chatStatus, m_smallFormat.get(),
+                       m_chatStatusRect.right - m_chatStatusRect.left,
+                       m_chatStatusRect.bottom - m_chatStatusRect.top, false);
+    brush->SetColor(m_chatModels.empty() && !m_chatBusy ? Fg(0.68f)
+                                                       : Fg(0.48f));
+    if (status) {
+        target->DrawTextLayout({m_chatStatusRect.left, m_chatStatusRect.top},
+                               status.get(), brush,
+                               D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
+
+    brush->SetColor(Fg(0.035f));
+    GlassFill(target, {m_chatLog, radius, radius}, brush);
+    brush->SetColor(Fg(0.10f));
+    target->DrawRoundedRectangle({m_chatLog, radius, radius}, brush, 1);
+    if (m_chatHistory.empty()) {
+        const std::wstring welcome =
+            L"Send a message to " + PetName() +
+            L". Replies are generated by Ollama on this PC.";
+        brush->SetColor(Fg(0.55f));
+        target->DrawText(welcome.c_str(), (UINT32)welcome.size(),
+                         m_smallFormat.get(),
+                         {m_chatLog.left + 14 * s, m_chatLog.top + 14 * s,
+                          m_chatLog.right - 14 * s, m_chatLog.top + 58 * s},
+                         brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
+    float bottom = m_chatLog.bottom - std::round(10 * s);
+    const size_t first = m_chatHistory.size() > 12 ? m_chatHistory.size() - 12 : 0;
+    for (size_t i = m_chatHistory.size(); i > first;) {
+        const PetChatLine& line = m_chatHistory[--i];
+        const float maxBubble = (m_chatLog.right - m_chatLog.left) * 0.78f;
+        const float textWidth = maxBubble - std::round(22 * s);
+        auto layout = Text(line.text, m_smallFormat.get(), textWidth,
+                           std::round(110 * s), true);
+        const float textHeight = std::clamp(
+            PetTextSize(layout.get()).height, std::round(18 * s),
+            std::round(94 * s));
+        const float bubbleHeight = textHeight + std::round(16 * s);
+        const float left = line.role == L"user"
+                               ? m_chatLog.right - maxBubble - std::round(10 * s)
+                               : m_chatLog.left + std::round(10 * s);
+        const D2D1_RECT_F bubble{left, bottom - bubbleHeight,
+                                 left + maxBubble, bottom};
+        if (bubble.top < m_chatLog.top + std::round(5 * s)) {
+            break;
+        }
+        D2D1_COLOR_F assistantBubble = PetColor();
+        assistantBubble.a = 0.18f;
+        brush->SetColor(line.role == L"user" ? Fg(0.13f)
+                                             : assistantBubble);
+        GlassFill(target, {bubble, radius, radius}, brush);
+        brush->SetColor(Fg(0.88f));
+        target->PushAxisAlignedClip(m_chatLog,
+                                    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        if (layout) {
+            target->DrawTextLayout(
+                {bubble.left + std::round(11 * s),
+                 bubble.top + std::round(8 * s)},
+                layout.get(), brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+        target->PopAxisAlignedClip();
+        bottom = bubble.top - std::round(7 * s);
+    }
+
+    const float inputRadius = std::round(14 * s);
+    const float inputHover =
+        Hover(HoverKey(7703, 0), m_hover == kHitChatInput);
+    brush->SetColor(Fg(0.06f));
+    GlassFill(target, {m_chatInputRect, inputRadius, inputRadius}, brush);
+    brush->SetColor(Fg(0.16f + 0.20f * inputHover));
+    target->DrawRoundedRectangle({m_chatInputRect, inputRadius, inputRadius},
+                                 brush, 1);
+    const std::wstring visible =
+        m_chatInput.size() > 72 ? m_chatInput.substr(m_chatInput.size() - 72)
+                                : m_chatInput;
+    const std::wstring input = visible.empty() ? L"Type a message..." : visible;
+    brush->SetColor(visible.empty() ? Fg(0.4f) : Fg(0.92f));
+    target->DrawText(input.c_str(), (UINT32)input.size(), m_smallFormat.get(),
+                     {m_chatInputRect.left + std::round(12 * s),
+                      m_chatInputRect.top + std::round(7 * s),
+                      m_chatInputRect.right - std::round(8 * s),
+                      m_chatInputRect.bottom - std::round(5 * s)},
+                     brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+
+    brush->SetColor(m_chatBusy ? Fg(0.04f) : Fg(0.11f));
+    GlassFill(target, {m_chatSendRect, inputRadius, inputRadius}, brush);
+    brush->SetColor(Fg(m_chatBusy ? 0.35f : 0.9f));
+    const PCWSTR send = m_chatBusy ? L"..." : L"Send";
+    target->DrawText(send, (UINT32)wcslen(send), m_actFormat.get(),
+                     m_chatSendRect, brush);
 }
 
 // Why she is as she is, under a hairline: "Now" and her mood's reason, then
