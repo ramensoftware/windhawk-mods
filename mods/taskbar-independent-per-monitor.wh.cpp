@@ -55,7 +55,8 @@ Requires Windows 10 (x64) or Windows 11 (x64 or ARM64) and *Show my taskbar on a
 Tested with *Combine taskbar buttons: Never*.
 
 Note: other mods that change the taskbar buttons may get in the way. Please check
-the combination yourself, there is no guarantee.
+the combination yourself, there is no guarantee. With *Disable grouping on the taskbar*,
+use version 1.3.13 or later.
 
 ---
 
@@ -79,7 +80,8 @@ Benötigt Windows 10 (x64) oder Windows 11 (x64 oder ARM64) und *Taskleiste auf 
 anzeigen*. Getestet mit *Taskleistenschaltflächen zusammenfassen: Nie*.
 
 Hinweis: Andere Mods, die die Taskleisten-Schaltflächen ändern, können sich in
-die Quere kommen. Bitte die Kombination selbst prüfen, keine Garantie.
+die Quere kommen. Bitte die Kombination selbst prüfen, keine Garantie. Mit *Disable
+grouping on the taskbar* bitte Version 1.3.13 oder neuer verwenden.
 
 ---
 
@@ -105,7 +107,8 @@ die Quere kommen. Bitte die Kombination selbst prüfen, keine Garantie.
 Никогда*.
 
 Примечание: другие моды, изменяющие кнопки панели задач, могут мешать работе.
-Проверьте сочетание сами, гарантии нет.
+Проверьте сочетание сами, гарантии нет. С модом *Disable grouping on the taskbar*
+используйте версию 1.3.13 или новее.
 
 ---
 
@@ -132,7 +135,8 @@ tous les écrans*. Testé avec *Combiner les boutons de la barre des tâches :
 Jamais*.
 
 Remarque : d'autres mods qui modifient les boutons de la barre des tâches peuvent
-gêner. Vérifiez la combinaison vous-même, sans garantie.
+gêner. Vérifiez la combinaison vous-même, sans garantie. Avec *Disable grouping on
+the taskbar*, utilisez la version 1.3.13 ou plus récente.
 
 ---
 
@@ -156,7 +160,8 @@ Requiere Windows 10 (x64) o Windows 11 (x64 o ARM64) y *Mostrar mi barra de tare
 pantallas*. Probado con *Combinar botones de la barra de tareas: Nunca*.
 
 Nota: otros mods que cambian los botones de la barra de tareas pueden interferir.
-Comprueba la combinación tú mismo, sin garantía.
+Comprueba la combinación tú mismo, sin garantía. Con *Disable grouping on the taskbar*,
+usa la versión 1.3.13 o posterior.
 
 ---
 
