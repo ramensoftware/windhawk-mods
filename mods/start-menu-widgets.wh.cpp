@@ -290,6 +290,7 @@ Uninstalling the mod leaves the libraries on your PC. Disable or uninstall the m
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace winrt;
@@ -300,6 +301,13 @@ using namespace winrt::Windows::ApplicationModel::Core;
 
 static std::atomic<bool> g_stop{false};
 static std::atomic<bool> g_smoothAnimation{true};
+
+// Host process exit skips Wh_ModUninit. Never join workers or release UI/COM
+// resources from CRT teardown. Normal unload still drains each owner explicitly.
+static void JoinWorker(std::optional<std::thread>& worker) {
+    if (worker && worker->joinable()) worker->join();
+    worker.reset();
+}
 
 // Keep event sources weak so rebuilding a tile can still release it.
 namespace lifetime {
@@ -320,7 +328,7 @@ static void TrackTile(FrameworkElement const& owner, Cleanup stop) {
 }
 static thread_local std::vector<weak_ref<MenuFlyout>> menus;
 static std::mutex jobsLock;
-static std::vector<std::future<void>> jobs;
+[[clang::no_destroy]] static std::vector<std::future<void>> jobs;
 static void Track(std::future<void> job) {
     std::lock_guard lock(jobsLock);
     jobs.push_back(std::move(job));
@@ -1568,8 +1576,8 @@ static std::mutex g_qlMu;
 static std::vector<std::wstring> g_recent;              // keys, most recent first
 static std::map<std::wstring, AppInfo> g_apps;          // key -> info
 static std::map<std::wstring, IconData> g_icons;
-static std::atomic<bool> g_qlStarted{false}, g_qlStop{false};
-static std::thread g_qlThread;
+static std::atomic<bool> g_qlStop{false};
+[[clang::no_destroy]] static std::optional<std::thread> g_qlThread;
 static std::mutex g_qlWaitMu;
 static std::condition_variable g_qlWake;
 static uint64_t g_qlRevision = 0; // protected by g_qlMu
@@ -1993,22 +2001,11 @@ static void QlTracker() {
     CoUninitialize();
 }
 
-// focus the app's window if it's open
-static void ForceForeground(HWND h) {
-    if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
-    HWND fg = GetForegroundWindow();
-    DWORD ft = fg ? GetWindowThreadProcessId(fg, nullptr) : 0;
-    DWORD me = GetCurrentThreadId();
-    bool attached = ft && ft != me && AttachThreadInput(me, ft, TRUE);
-    BringWindowToTop(h);
+// Respect the foreground policy without coupling input queues or sending keys.
+static void RequestForeground(HWND h) {
+    if (!IsWindow(h)) return;
+    if (IsIconic(h)) ShowWindowAsync(h, SW_RESTORE);
     SetForegroundWindow(h);
-    if (attached) AttachThreadInput(me, ft, FALSE);
-    if (GetForegroundWindow() != h) {
-        // last resort: a synthetic Alt tap makes Windows allow the focus change
-        keybd_event(VK_MENU, 0, 0, 0);
-        keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
-        SetForegroundWindow(h);
-    }
 }
 
 // focus the app's window if it's open; otherwise launch it and focus it once its window appears
@@ -2025,7 +2022,7 @@ static void ActivateApp(std::wstring key) {
     QlFindCtx ctx{&app, nullptr};
     EnumWindows(QlFindProc, (LPARAM)&ctx);
     if (ctx.found) {
-        ForceForeground(ctx.found);
+        RequestForeground(ctx.found);
         CoUninitialize();
         return;
     }
@@ -2044,7 +2041,7 @@ static void ActivateApp(std::wstring key) {
         EnumWindows(QlFindProc, (LPARAM)&ctx);
         if (ctx.found) {
             Sleep(150);                 // let the app finish showing itself
-            ForceForeground(ctx.found);
+            RequestForeground(ctx.found);
             break;
         }
     }
@@ -2065,7 +2062,11 @@ static void WireQuickLaunch(FrameworkElement const& r) {
     auto grid = Get<Grid>(r, L"QlGrid");
     auto empty = Get<UIElement>(r, L"QlEmpty");
     if (!grid || !empty) return;
-    if (!g_qlStarted.exchange(true)) g_qlThread = std::thread(QlTracker);
+    {
+        std::lock_guard lock(g_qlWaitMu);
+        if (g_qlStop) return;
+        if (!g_qlThread) g_qlThread.emplace(QlTracker);
+    }
 
     const int width = Grid::GetColumnSpan(r), height = Grid::GetRowSpan(r);
     const bool square = width == 2 && height == 2;
@@ -3566,12 +3567,13 @@ static void SetVisible(bool active) {
 static HANDLE g_thread = nullptr;
 
 static std::mutex g_sessionLock;
-static GlobalSystemMediaTransportControlsSession g_session{nullptr};
+[[clang::no_destroy]] static GlobalSystemMediaTransportControlsSession g_session{nullptr};
 static std::wstring g_selectedPlayer;
 static ULONGLONG g_lastSeek = 0;
 
 static std::mutex g_widgetLock;
-static Ui g_w;
+// RemoveWidgets clears this on its XAML thread. Keep an empty Ui for late events.
+[[clang::no_destroy]] static Ui g_w;
 static std::wstring g_appliedArtKey;
 static int g_appliedHasArt = -1;
 static int g_appliedLight = -1;
@@ -4242,7 +4244,7 @@ static Config g_cfg;
 static std::atomic<int> g_cfgVersion{0};
 
 static std::mutex g_widgetLock;
-static std::map<std::pair<DWORD,std::wstring>,Ui> g_views;
+[[clang::no_destroy]] static std::map<std::pair<DWORD,std::wstring>,Ui> g_views;
 
 static void Detach(const std::wstring& id) {
     std::lock_guard guard(g_widgetLock);
@@ -5664,7 +5666,19 @@ static HRESULT AwaitAsync(ComUnknown* op, DWORD timeoutMs) {
     return hr;
 }
 
-static IWidgetHostABI* ConnectHost() {
+// The Widgets service can retain marshaled references after a host is released
+// or an event is revoked. Disconnect each local object while its worker still
+// owns a reference and COM is initialized, including on registration failure.
+struct DisconnectAndRelease {
+    void operator()(ComUnknown* object) const noexcept {
+        HRESULT hr = CoDisconnectObject(object, 0);
+        if (FAILED(hr)) Wh_Log(L"CardHost: disconnect failed (0x%08X)", (unsigned)hr);
+        object->Release();
+    }
+};
+using HostContextPtr = std::unique_ptr<HostContextObj, DisconnectAndRelease>;
+
+static IWidgetHostABI* ConnectHost(HostContextPtr& context) {
     ComUnknown* unk = nullptr;
     HRESULT hr = CoCreateInstance(kClsidHostMgr, nullptr, CLSCTX_LOCAL_SERVER, kIidIUnknown, (void**)&unk);
     if (FAILED(hr) || !unk) {
@@ -5678,15 +5692,15 @@ static IWidgetHostABI* ConnectHost() {
         Wh_Log(L"CardHost: widget host interface not available (0x%08X)", (unsigned)hr);
         return nullptr;
     }
-    HostContextObj* ctx = new HostContextObj();
-    WindowsCreateString(kHostId, (UINT32)wcslen(kHostId), &ctx->id);
-    hr = host->put_HostContext(ctx);
-    ctx->Release();   // the service keeps its own reference
+    HostContextPtr ctx(new HostContextObj());
+    hr = WindowsCreateString(kHostId, (UINT32)wcslen(kHostId), &ctx->id);
+    if (SUCCEEDED(hr)) hr = host->put_HostContext(ctx.get());
     if (FAILED(hr)) {
         Wh_Log(L"CardHost: registering as a widget host failed (0x%08X)", (unsigned)hr);
         host->Release();
         return nullptr;
     }
+    context = std::move(ctx);
     Wh_Log(L"CardHost: registered as a widget host");
     return host;
 }
@@ -6010,7 +6024,7 @@ struct Tile : std::enable_shared_from_this<Tile> {
 };
 
 static std::mutex g_tilesLock;
-static std::vector<std::shared_ptr<Tile>> g_tiles;
+[[clang::no_destroy]] static std::vector<std::shared_ptr<Tile>> g_tiles;
 
 static void PostAction(Tile& t, const std::wstring& verb, const std::wstring& data) {
     {
@@ -6821,7 +6835,7 @@ struct IWidgetUpdatedHandler : ComUnknown {
 __CRT_UUID_DECL(cardhost::IWidgetUpdatedHandler, 0x363ffa1c, 0x6a4b, 0x501d, 0xb7, 0x53, 0x56, 0xda, 0x19, 0x91, 0xf5, 0xff)
 namespace cardhost {
 struct WidgetUpdateWake : winrt::implements<WidgetUpdateWake, IWidgetUpdatedHandler> {
-    explicit WidgetUpdateWake(HANDLE event) : wake(event) {}
+    explicit WidgetUpdateWake(winrt::handle event) : wake(std::move(event)) {}
     HRESULT STDMETHODCALLTYPE Invoke(ComInspectable*, ComInspectable*) noexcept override {
         SetEvent(wake.get());
         return S_OK;
@@ -6839,8 +6853,11 @@ static DWORD WINAPI TileWorker(LPVOID param) {
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
     } catch (...) {
+        Wh_Log(L"CardHost: tile worker COM initialization failed (0x%08X)", unsigned(winrt::to_hresult()));
+        return 0;
     }
     {
+        HostContextPtr context;
         IWidgetHostABI* host = nullptr;
         IWidgetABI* widget = nullptr;
         std::wstring defId, title, lastTemplate, lastData, lastStatus;
@@ -6852,10 +6869,19 @@ static DWORD WINAPI TileWorker(LPVOID param) {
         std::wstring status = L"Looking for the widget...";
         int version = 0;
         INT64 updateToken = 0;
-        bool subscribed = false;
+        std::unique_ptr<IWidgetUpdatedHandler, DisconnectAndRelease> handler;
         auto unsubscribe = [&] {
-            if (subscribed) widget->remove_WidgetUpdated(updateToken);
-            subscribed = false;
+            if (!handler) return;
+            widget->remove_WidgetUpdated(updateToken);
+            handler.reset();
+        };
+        auto disconnect = [&] {
+            unsubscribe();
+            if (widget) widget->Release();
+            widget = nullptr;
+            context.reset();
+            if (host) host->Release();
+            host = nullptr;
         };
         ULONGLONG nextConnect = 0;
         bool needFrame = true;
@@ -6910,7 +6936,7 @@ static DWORD WINAPI TileWorker(LPVOID param) {
             }
 
             if (!defId.empty() && !widget && now >= nextConnect) {
-                host = ConnectHost();
+                host = ConnectHost(context);
                 if (host) widget = EnsureWidget(host, defId, PickSize(tile->sizeWanted.load(), sizeMask));
                 if (widget) {
                     sizeMask = 0;
@@ -6921,22 +6947,21 @@ static DWORD WINAPI TileWorker(LPVOID param) {
                     lastData.clear();
                     loggedData = false;
                 } else {
-                    if (host) {
-                        host->Release();
-                        host = nullptr;
-                    }
+                    disconnect();
                     nextConnect = now + 15000;
                     status = L"Widget service unavailable";
                 }
             }
 
             if (widget) {
-                if (!subscribed) {
+                if (!handler) {
                     HANDLE wake = nullptr;
                     if (DuplicateHandle(GetCurrentProcess(), tile->actionEvent, GetCurrentProcess(),
                                         &wake, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
-                        auto handler = winrt::make_self<WidgetUpdateWake>(wake);
-                        subscribed = SUCCEEDED(widget->add_WidgetUpdated(static_cast<IWidgetUpdatedHandler*>(handler.get()), &updateToken));
+                        auto sink = winrt::make_self<WidgetUpdateWake>(winrt::handle{wake});
+                        handler.reset(static_cast<IWidgetUpdatedHandler*>(sink.detach()));
+                        if (FAILED(widget->add_WidgetUpdated(handler.get(), &updateToken)))
+                            handler.reset();
                     }
                 }
                 std::vector<PendingAction> acts;
@@ -6963,13 +6988,7 @@ static DWORD WINAPI TileWorker(LPVOID param) {
                 bool ok = FetchString(widget, true, t) && FetchString(widget, false, d);
                 if (!ok) {
                     Wh_Log(L"CardHost: lost the widget service for \"%s\", reconnecting", tile->key.c_str());
-                    unsubscribe();
-                    widget->Release();
-                    widget = nullptr;
-                    if (host) {
-                        host->Release();
-                        host = nullptr;
-                    }
+                    disconnect();
                     nextConnect = now + 5000;
                     status = L"Lost the widget service";
                 } else if (t != lastTemplate || d != lastData) {
@@ -6998,9 +7017,7 @@ static DWORD WINAPI TileWorker(LPVOID param) {
             HANDLE waits[2] = {g_stopEvent, tile->actionEvent};
             WaitForMultipleObjects(2, waits, FALSE, 1500);   // a click or a resize wakes this up immediately
         }
-        unsubscribe();
-        if (widget) widget->Release();
-        if (host) host->Release();
+        disconnect();
     }
     try {
         winrt::uninit_apartment();
@@ -7355,7 +7372,8 @@ static double position, correction;
 static ULONGLONG anchor;
 static bool playing;
 static std::atomic<bool> stopping{}, listening{};
-static std::thread receiver, forwarder;
+[[clang::no_destroy]] static std::optional<std::thread> receiver;
+[[clang::no_destroy]] static std::optional<std::thread> forwarder;
 static std::condition_variable pending;
 static std::shared_ptr<const std::string> latestLyrics, latestProgress;
 static std::wstring lyricsUri;
@@ -7505,8 +7523,8 @@ static void Listen();
 static void EnsureTransport() {
     std::lock_guard guard(lifecycle);
     if (stopping) return;
-    if (!forwarder.joinable()) forwarder = std::thread(RelayLoop);
-    if (!receiver.joinable()) receiver = std::thread(Listen);
+    if (!forwarder) forwarder.emplace(RelayLoop);
+    if (!receiver) receiver.emplace(Listen);
     listenerWake.notify_one();
 }
 
@@ -7768,8 +7786,8 @@ static void Stop() {
     { std::lock_guard guard(lock); stopping = true; }
     listenerWake.notify_all();
     pending.notify_all();
-    if (receiver.joinable()) receiver.join();
-    if (forwarder.joinable()) forwarder.join();
+    JoinWorker(receiver);
+    JoinWorker(forwarder);
 }
 
 static std::wstring Build() {
@@ -8117,7 +8135,7 @@ static void OpenPlayer(std::wstring source) {
     };
     EnumWindows(findPlayer,reinterpret_cast<LPARAM>(&player));
     if (player.window) {
-        ForceForeground(player.window);
+        RequestForeground(player.window);
     } else {
         std::wstring target=L"shell:AppsFolder\\"+source;
         if (!IsUwpAumid(source)) {
@@ -8145,7 +8163,7 @@ static void OpenPlayer(std::wstring source) {
                 if (g_stop || !startStillActive()) break;
                 EnumWindows(findPlayer,reinterpret_cast<LPARAM>(&player));
                 if (player.window && !g_stop && startStillActive()) {
-                    ForceForeground(player.window);
+                    RequestForeground(player.window);
                     break;
                 }
             }
@@ -9702,7 +9720,7 @@ static Item AppliedItem() {
     return lock.owns_lock() ? applied : Item{};
 }
 
-static std::thread pickerThread;
+[[clang::no_destroy]] static std::optional<std::thread> pickerThread;
 static std::atomic<bool> stopPicker{false};
 static std::atomic<DWORD> pickerThreadId{0};
 
@@ -9776,7 +9794,7 @@ static void StopPicker() {
         }, 0);
         Sleep(50);
     }
-    if (pickerThread.joinable()) pickerThread.join();
+    JoinWorker(pickerThread);
 }
 
 static void OpenFolderPicker(bool photos=false) {
@@ -12326,7 +12344,7 @@ static void Apply(UIElement root) {
 
 // ---------- Mod plumbing ----------
 
-static std::thread g_thread;
+[[clang::no_destroy]] static std::optional<std::thread> g_thread;
 
 static void CheckWidgetsOnOpen() {
     if (g_stop) return;
@@ -12441,8 +12459,11 @@ static void RemoveWidgets() {
     g_expectedChildren=0;
     sysstats::statsTiles.clear();
     {
+        // Release XAML references on their owning thread after unlocking.
+        mediaw::Ui retired;
         std::lock_guard guard(mediaw::g_widgetLock);
-        if (mediaw::g_w.ownerThread==GetCurrentThreadId()) mediaw::g_w={};
+        if (mediaw::g_w.ownerThread == GetCurrentThreadId())
+            retired = std::exchange(mediaw::g_w, mediaw::Ui{});
     }
     {
         std::lock_guard guard(weatherw::g_widgetLock);
@@ -12481,7 +12502,6 @@ static bool IsStartHostProcess() {
 BOOL Wh_ModInit() {
     g_stop=false;
     g_qlStop=false;
-    g_qlStarted=false;
     wallpaper::stopPicker=false;
     lyrics::stopping=false;
     g_isStartHost = IsStartHostProcess();
@@ -12491,7 +12511,7 @@ BOOL Wh_ModInit() {
         // Explorer hosts the stats collector and the wallpaper folder dialog.
         Wh_Log(L"Init in explorer.exe (stats collector)");
         if (!sysstats::Start(false)) return FALSE;
-        wallpaper::pickerThread = std::thread(wallpaper::PickerWorker);
+        wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
         return TRUE;
     }
 
@@ -12503,7 +12523,7 @@ BOOL Wh_ModInit() {
     mediaw::Start();
     weatherw::Start();
     cardhost::Start();
-    g_thread = std::thread(Worker);
+    g_thread.emplace(Worker);
     return TRUE;
 }
 
@@ -12526,7 +12546,7 @@ void Wh_ModUninit() {
     { std::lock_guard lock(g_qlWaitMu); g_qlStop = true; }
     g_qlWake.notify_one();
     g_stop = true;
-    if (g_thread.joinable()) g_thread.join();
+    JoinWorker(g_thread);
     bool initialized=false;
     try { init_apartment(apartment_type::multi_threaded); initialized=true; }
     catch (...) { /* Windhawk may already have initialized a different apartment. */ }
@@ -12541,7 +12561,7 @@ void Wh_ModUninit() {
     mediaw::Stop();
     sysstats::Stop();
     cardhost::Stop();
-    if (g_qlThread.joinable()) g_qlThread.join();
+    JoinWorker(g_qlThread);
     while (lifetime::pending.load()) Sleep(10);
     DrainViews();
     startui::Reset(startui::Current());
