@@ -72,7 +72,8 @@ whether you are burning through it faster than the clock.
    providers already signed in on this PC. Choose **Find accounts** to add them,
    or **Not now**. You can rescan later with **Rescan** on the Accounts page.
 2. For anything else, click the **+** tile (or right-click a tile and choose
-   **Settings**), add the account and click **Sign in**.
+   **Settings**), add the account and click **Sign in**. Antigravity needs no
+   sign-in: it reads the running Antigravity app.
 3. Left-click a tile for its flyout. Right-click it to refresh, open the
    dashboard, hide accounts or open settings.
 
@@ -128,7 +129,10 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
     using its own sign-in. Google treats direct calls to its internal quota API
     from other apps as a reason to flag accounts, so the mod no longer signs in
     to Google: a sign-in saved by version 1.0.3 or earlier is revoked at
-    `oauth2.googleapis.com` and deleted.
+    `oauth2.googleapis.com` and deleted. A sign-in you kept when removing the
+    account or changing its provider can't be found that way: add an
+    Antigravity account with its old name to have it revoked, or remove the
+    app's access in your Google account.
   * GitHub Copilot: `github.com` (device sign-in) and `api.github.com` (user,
     Copilot quota).
 * **Client identities.** Sign-in uses the public OAuth clients of Claude Code,
@@ -153,7 +157,9 @@ Cooldowns survive reloads; the flyout keeps the last reading and shows the next 
   * Read-only files: the Claude Code and Codex credential files (for borrowed
     sign-ins) and Claude Code's usage cache (`.claude.json`). Credential
     Manager: the GitHub CLI and Visual Studio GitHub entries. None of these is
-    read to find accounts until you allow it.
+    read to find accounts until you allow it; the account editor and the
+    Copilot rows in Settings list the GitHub logins found there (names only) so
+    you can pick one.
   * Notifications register
     `HKCU\Software\Classes\AppUserModelId\Windhawk.TaskbarAiUsage` while they
     are on. The mod deletes it when it unloads, when you turn notifications off,
@@ -721,6 +727,7 @@ enum class Str : int {
     FlyoutAntigravityInstallCliStaleHint,
     FlyoutAntigravityUseCliLink,
     FlyoutAntigravityInstallCliLink,
+    FlyoutAntigravityCliConfigNote,
     // Additional meters
     EditorAdditionalMeters,
     EditorShowModelLimits,
@@ -1206,6 +1213,7 @@ static const PCWSTR kStringsEn[] = {
     /* FlyoutAntigravityInstallCliStaleHint */ L"Install the Antigravity CLI so the mod can read the quota while the app is closed.",
     /* FlyoutAntigravityUseCliLink */ L"use the Antigravity CLI",
     /* FlyoutAntigravityInstallCliLink */ L"install the Antigravity CLI",
+    /* FlyoutAntigravityCliConfigNote */ L"The CLI starts with your Antigravity configuration, including plugins and MCP servers.",
     // Additional meters
     /* EditorAdditionalMeters */ L"Additional meters",
     /* EditorShowModelLimits */ L"Show model and surface limits",
@@ -1249,7 +1257,7 @@ static const PCWSTR kStringsEn[] = {
     /* SettingsAboutUsage */ L"Usage",
     /* SettingsAboutUsageText */ L"Usage figures come exclusively from the providers undocumented endpoints and may be incomplete, delayed or wrong and can change or stop working without notice. The author is not responsible for any of the information provided or its accuracy.",
     /* SettingsAboutData */ L"Data",
-    /* SettingsAboutDataText */ L"Sign-in uses the public OAuth clients of Claude Code, Codex, Antigravity and GitHub Copilot. Accounts that use the CLI login only read that sign-in; the mod never refreshes, rotates or stores it. If you allow it for an account, the mod starts Claude Code hidden when its sign-in has expired, without your hooks, plugins or MCP servers, so that Claude Code renews and rewrites its own credentials.",
+    /* SettingsAboutDataText */ L"Sign-in uses the public OAuth clients of Claude Code, Codex and GitHub Copilot. Accounts that use the CLI login only read that sign-in; the mod never refreshes, rotates or stores it. If you allow it for an account, the mod starts Claude Code hidden when its sign-in has expired, without your hooks, plugins or MCP servers, so that Claude Code renews and rewrites its own credentials.",
     /* SettingsAboutPrivacy */ L"Privacy",
     /* SettingsAboutPrivacyText */ L"Tokens are stored only on this PC, encrypted with Windows DPAPI for your user account. Each token is sent only to the sign-in and usage endpoints of the provider that issued it. No telemetry is sent.",
     /* SettingsAboutNoWarranty */ L"No warranty",
@@ -1690,6 +1698,7 @@ static const PCWSTR kStringsEs[] = {
     /* FlyoutAntigravityInstallCliStaleHint */ L"Instala la CLI de Antigravity para que el mod pueda leer la cuota mientras la app está cerrada.",
     /* FlyoutAntigravityUseCliLink */ L"usa la CLI de Antigravity",
     /* FlyoutAntigravityInstallCliLink */ L"instala la CLI de Antigravity",
+    /* FlyoutAntigravityCliConfigNote */ L"La CLI se inicia con tu configuración de Antigravity, incluidos los plugins y los servidores MCP.",
     // Additional meters
     /* EditorAdditionalMeters */ L"Medidores adicionales",
     /* EditorShowModelLimits */ L"Mostrar límites de modelos y superficies",
@@ -1733,7 +1742,7 @@ static const PCWSTR kStringsEs[] = {
     /* SettingsAboutUsage */ L"Uso",
     /* SettingsAboutUsageText */ L"Las cifras de uso provienen exclusivamente de los servicios no documentados de los proveedores y pueden estar incompletas, retrasadas o ser incorrectas, y pueden cambiar o dejar de funcionar sin aviso. El autor no se responsabiliza de ninguna de la información proporcionada ni de su exactitud.",
     /* SettingsAboutData */ L"Datos",
-    /* SettingsAboutDataText */ L"El inicio de sesión usa los clientes OAuth públicos de Claude Code, Codex, Antigravity y GitHub Copilot. Las cuentas que usan el inicio de sesión de la CLI solo lo leen; el mod nunca lo renueva, rota ni guarda. Si lo permites en una cuenta, el mod inicia Claude Code oculto cuando su sesión expira, sin tus hooks, plugins ni servidores MCP, para que Claude Code renueve y reescriba sus propias credenciales.",
+    /* SettingsAboutDataText */ L"El inicio de sesión usa los clientes OAuth públicos de Claude Code, Codex y GitHub Copilot. Las cuentas que usan el inicio de sesión de la CLI solo lo leen; el mod nunca lo renueva, rota ni guarda. Si lo permites en una cuenta, el mod inicia Claude Code oculto cuando su sesión expira, sin tus hooks, plugins ni servidores MCP, para que Claude Code renueve y reescriba sus propias credenciales.",
     /* SettingsAboutPrivacy */ L"Privacidad",
     /* SettingsAboutPrivacyText */ L"Los tokens se guardan solo en este PC, cifrados con DPAPI de Windows para tu cuenta de usuario. Cada token se envía solo a los servicios de inicio de sesión y de uso del proveedor que lo emitió. No se envía telemetría.",
     /* SettingsAboutNoWarranty */ L"Sin garantía",
@@ -2174,6 +2183,7 @@ static const PCWSTR kStringsZhHans[] = {
     /* FlyoutAntigravityInstallCliStaleHint */ L"安装 Antigravity CLI，以便本模组在应用关闭时读取配额。",
     /* FlyoutAntigravityUseCliLink */ L"使用 Antigravity CLI",
     /* FlyoutAntigravityInstallCliLink */ L"安装 Antigravity CLI",
+    /* FlyoutAntigravityCliConfigNote */ L"CLI 会使用你的 Antigravity 配置启动，包括插件和 MCP 服务器。",
     // Additional meters
     /* EditorAdditionalMeters */ L"附加用量条",
     /* EditorShowModelLimits */ L"显示模型和使用场景限制",
@@ -2217,7 +2227,7 @@ static const PCWSTR kStringsZhHans[] = {
     /* SettingsAboutUsage */ L"用量",
     /* SettingsAboutUsageText */ L"用量数据完全来自提供商未公开文档的接口，可能不完整、有延迟或不准确，并可能随时变更或停止工作，恕不另行通知。作者不对所提供的任何信息及其准确性承担责任。",
     /* SettingsAboutData */ L"数据",
-    /* SettingsAboutDataText */ L"登录使用 Claude Code、Codex、Antigravity 和 GitHub Copilot 的公共 OAuth 客户端。借用 CLI 登录的账户只读取其登录信息，不会刷新、轮换或保存这些信息。如果你为某个账户允许此操作，Claude Code 登录过期时会在后台隐藏启动 Claude Code（不加载你的钩子、插件或 MCP 服务器），由它自行更新并重写自己的凭据。",
+    /* SettingsAboutDataText */ L"登录使用 Claude Code、Codex 和 GitHub Copilot 的公共 OAuth 客户端。借用 CLI 登录的账户只读取其登录信息，不会刷新、轮换或保存这些信息。如果你为某个账户允许此操作，Claude Code 登录过期时会在后台隐藏启动 Claude Code（不加载你的钩子、插件或 MCP 服务器），由它自行更新并重写自己的凭据。",
     /* SettingsAboutPrivacy */ L"隐私",
     /* SettingsAboutPrivacyText */ L"令牌仅保存在本电脑上，使用 Windows DPAPI 加密，仅当前 Windows 用户可解密。每个令牌只发送到签发它的提供商的登录和用量接口。不发送任何遥测数据。",
     /* SettingsAboutNoWarranty */ L"无担保",
@@ -7910,15 +7920,14 @@ static bool ParseAntigravityModelQuota(const JsonObject& config, const std::wstr
     return parsed;
 }
 
-static bool ParseAntigravityModelList(const JsonObject& root, AccountData* d, bool geminiOnly) {
+// Gemini readings only: the Claude/GPT pool comes from the quota summary.
+static bool ParseAntigravityGeminiModelList(const JsonObject& root, AccountData* d) {
     if (!root) return false;
     auto models = GetObj(root, L"models");
     if (!models) return false;
     std::vector<std::wstring> imageModels;
     CollectAntigravityImageModels(root, &imageModels);
-    const std::array<bool, 4> present = geminiOnly
-        ? std::array<bool, 4>{d->win5h.pct >= 0, d->winWeek.pct >= 0, true, true}
-        : std::array<bool, 4>{false, false, false, false};
+    const std::array<bool, 4> present{d->win5h.pct >= 0, d->winWeek.pct >= 0, true, true};
     bool parsed = false;
     uint32_t count = 0;
     for (const auto& entry : models) {
@@ -7938,14 +7947,10 @@ static bool ParseAntigravityModelList(const JsonObject& root, AccountData* d, bo
         const std::wstring rowName = displayName.empty() ? key : displayName;
         std::transform(identity.begin(), identity.end(), identity.begin(), towlower);
         if (IsAntigravityExcludedModel(identity)) continue;
-        if (geminiOnly) {
-            const bool isGoogle = provider == L"MODEL_PROVIDER_GOOGLE" ||
-                                  (provider.empty() && identity.find(L"gemini") != std::wstring::npos);
-            if (!isGoogle) continue;
-            parsed = ParseAntigravityModelQuota(config, identity, rowName, L"MODEL_PROVIDER_GOOGLE", d, present) || parsed;
-        } else {
-            parsed = ParseAntigravityModelQuota(config, identity, rowName, provider, d, present) || parsed;
-        }
+        const bool isGoogle = provider == L"MODEL_PROVIDER_GOOGLE" ||
+                              (provider.empty() && identity.find(L"gemini") != std::wstring::npos);
+        if (!isGoogle) continue;
+        parsed = ParseAntigravityModelQuota(config, identity, rowName, L"MODEL_PROVIDER_GOOGLE", d, present) || parsed;
     }
     return parsed;
 }
@@ -7961,7 +7966,7 @@ static bool ParseAntigravityGeminiModelQuota(const std::string& body, AccountDat
         else if (auto command = GetObj(root, L"command")) {
             if (auto data = GetObj(command, L"data")) payload = data;
         }
-        return ParseAntigravityModelList(payload, d, true);
+        return ParseAntigravityGeminiModelList(payload, d);
     } catch (...) { return false; }
 }
 
@@ -9028,18 +9033,26 @@ static void FetchAntigravityLocalAccount(AccountData* d, uint64_t identity, bool
     if (!g_unloading && !FindAgyCli().empty()) d->error = Tr(Str::StatusAntigravityCliUsageFailed);
 }
 
+// A saved sign-in can only come back with a settings change (an account added under its old name),
+// so each settings generation is checked until it has nothing left to delete. Fetch thread only.
+static ULONGLONG g_antigravitySignInsClearedGeneration = ~0ULL;
+
 // Fetch thread, before pending revocations are sent: deletes the sign-in an earlier version saved
 // for any Antigravity account, hidden ones included (they are never polled), and queues it for
 // revocation at Google.
 static void DeleteSavedAntigravitySignIns() {
+    ULONGLONG generation;
     std::vector<uint64_t> identities;
     {
         std::lock_guard<std::mutex> lk(g_settingsMutex);
+        generation = g_settingsGeneration;
+        if (generation == g_antigravitySignInsClearedGeneration) return;
         for (const AccountConfig& account : g_settings.accounts) {
             if (account.provider == L"antigravity") identities.push_back(AccountIdentityHash(account));
         }
     }
     bool deleted = false;
+    bool failed = false;
     for (uint64_t identity : identities) {
         if (g_unloading) return;
         if (!HasStoredTokenValue(identity)) continue;
@@ -9049,9 +9062,11 @@ static void DeleteSavedAntigravitySignIns() {
             deleted = true;
         } else {
             WipeBuffer(revocation);
+            failed = true;
             Wh_Log(L"Antigravity: could not delete a saved sign-in");
         }
     }
+    if (!failed) g_antigravitySignInsClearedGeneration = generation;
     if (deleted) NotifySettingsWindowChanged();
 }
 
@@ -9452,6 +9467,8 @@ static std::atomic<bool> g_toastAumidWritten{false};
 static std::mutex g_toastAumidMutex;
 // True if this process created the AppUserModelId parent key. Guarded by g_toastAumidMutex.
 static bool g_toastAumidParentCreated = false;
+// The same fact in mod storage, so a later session can still remove the parent it left behind.
+static constexpr PCWSTR kToastAumidParentCreatedValue = L"toastAumidParentCreated";
 
 static constexpr PCWSTR kToastAumidParentKey = L"Software\\Classes\\AppUserModelId";
 static std::wstring ToastAumidKeyPath() {
@@ -9472,10 +9489,13 @@ static void RemoveToastAumidRegistration() {
     if (rc != ERROR_SUCCESS && rc != ERROR_FILE_NOT_FOUND) {
         Wh_Log(L"Toast AUMID key removal failed: %ld", rc);
     }
-    // The parent goes too if this process created it. RegDeleteKeyW fails while another app
-    // has a registration under it, which leaves it in place.
-    if (g_toastAumidParentCreated) {
-        RegDeleteKeyW(HKEY_CURRENT_USER, kToastAumidParentKey);
+    // The parent goes too if the mod created it, in this session or an earlier one. RegDeleteKeyW
+    // fails while another app has a registration under it, which leaves it (and the note) in place.
+    if (g_toastAumidParentCreated || Wh_GetIntValue(kToastAumidParentCreatedValue, 0)) {
+        LONG parentRc = RegDeleteKeyW(HKEY_CURRENT_USER, kToastAumidParentKey);
+        if (parentRc == ERROR_SUCCESS || parentRc == ERROR_FILE_NOT_FOUND) {
+            Wh_DeleteValue(kToastAumidParentCreatedValue);
+        }
         g_toastAumidParentCreated = false;
     }
     g_toastAumidWritten.store(false);
@@ -9581,7 +9601,10 @@ static bool EnsureToastAumidRegistered() {
             return false;
         }
         RegCloseKey(parent);
-        if (disposition == REG_CREATED_NEW_KEY) g_toastAumidParentCreated = true;
+        if (disposition == REG_CREATED_NEW_KEY) {
+            g_toastAumidParentCreated = true;
+            Wh_SetIntValue(kToastAumidParentCreatedValue, 1);
+        }
         // REG_OPTION_VOLATILE is ignored for a key that already exists, so a key left by an
         // earlier session (possibly non-volatile) is removed first.
         RegDeleteTreeW(HKEY_CURRENT_USER, keyPath.c_str());
@@ -12041,9 +12064,7 @@ static void AddFlyoutSectionRow(Grid const& grid, int row, FlyoutSectionModel co
     // some) is trimmed with the full name in a tooltip, so it can't squeeze every bar.
     title.MaxWidth(150);
     title.TextTrimming(TextTrimming::CharacterEllipsis);
-    if (sec.title.size() > 18) {
-        winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(title, winrt::box_value(sec.title));
-    }
+    winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(title, winrt::box_value(sec.title));
     Grid::SetRow(title, row);
     Grid::SetColumn(title, 0);
     grid.Children().Append(title);
@@ -12795,6 +12816,11 @@ static FrameworkElement BuildFlyoutContent(QuotaUiInstance& state, int accountIn
         error.Inlines().Append(message);
         error.Inlines().Append(makeCliLink(Tr(m.cliAction == 2 ? Str::FlyoutInstallAntigravityCli
                                                                : Str::FlyoutUseAntigravityCli)));
+        // Turning the CLI on starts it with the user's configuration: say so where it's offered.
+        if (m.cliAction == 1) {
+            winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(
+                error, winrt::box_value(winrt::hstring(Tr(Str::FlyoutAntigravityCliConfigNote))));
+        }
     } else {
         error.Text(m.error);
     }
@@ -12820,9 +12846,15 @@ static FrameworkElement BuildFlyoutContent(QuotaUiInstance& state, int accountIn
         StackPanel buttons;
         buttons.Orientation(Orientation::Horizontal);
         buttons.Spacing(8);
-        buttons.Children().Append(makeOfferButton(
+        auto accept = makeOfferButton(
             Tr(m.cliAction == 2 ? Str::FlyoutInstallAntigravityCli : Str::FlyoutUseAntigravityCli), true,
-            runCliAction));
+            runCliAction);
+        if (m.cliAction == 1) {
+            winrt::hstring note{Tr(Str::FlyoutAntigravityCliConfigNote)};
+            winrt::Windows::UI::Xaml::Controls::ToolTipService::SetToolTip(accept, winrt::box_value(note));
+            winrt::Windows::UI::Xaml::Automation::AutomationProperties::SetHelpText(accept, note);
+        }
+        buttons.Children().Append(accept);
         buttons.Children().Append(makeOfferButton(Tr(Str::SettingsNotNow), false, [hWnd, identity]() {
             if (g_unloading) return;
             if (auto* s = FindUiState(hWnd)) CloseAccountFlyout(*s);
