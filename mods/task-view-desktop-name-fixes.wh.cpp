@@ -25,6 +25,10 @@ makes better use of the space Windows already provides and lets you enter longer
 default.
 
 
+![Real Task View before / Antes](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/TaskView_Before_original.webp)
+
+![Real Task View after / Depois](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/TaskView_After_original.webp)
+
 ![Before and after / Antes e depois — illustrative comparison](https://raw.githubusercontent.com/GabriielEger/better-virtual-desktop-names/main/Better%20Virtual%20Desktop%20Names%20Comparison%20%28official%20image%29.png)
 
 Illustrative comparison based on screenshots, with AI-assisted visual presentation; not an unmodified screenshot.
@@ -365,10 +369,15 @@ Sem telemetria própria ou alterações diretas nos nomes armazenados.
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.Data.h>
+#include <utility>
+#include <stdexcept>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <cstddef>
 
 
 // Owner-thread event token ledger.
-#include <utility>
 
 namespace tv3events {
 // The backend must use a live owner-thread identity (not a recycled TID alone)
@@ -541,7 +550,6 @@ private:
 } // namespace tv3events
 
 
-#include <stdexcept>
 
 namespace tv3events {
 // Each delegate captures its own shared witness. The ledger holds weak
@@ -835,11 +843,6 @@ public:
 
 
 // Pure policy module.
-#ifndef TV3_FIT_ENGINE_HPP
-#define TV3_FIT_ENGINE_HPP
-#include <algorithm>
-#include <cmath>
-#include <limits>
 namespace tv3fit {
 enum class Stage { Normal = 1, SingleShrink, WrapNormal, WrapShrink, Overflow };
 struct Policy {
@@ -925,11 +928,8 @@ Result Choose(double normal, Policy p, Fit fits) {
             overflowWrap, true};
 }
 }  // namespace tv3fit
-#endif
 
 
-#ifndef TV3_PROFILES_HPP
-#define TV3_PROFILES_HPP
 namespace tv3fit {
 enum class Profile {
     Adaptive,
@@ -954,12 +954,9 @@ inline Policy ProfilePolicy(Profile mode, Policy p, bool customLimits) {
     return p;
 }
 }  // namespace tv3fit
-#endif
 
 
 // Pure, testable native-slot budget. Never use post-application label width.
-#ifndef TV3_STABLE_POLICY_HPP
-#define TV3_STABLE_POLICY_HPP
 namespace tv3stable {
 struct Budget {
     double width, height, right;
@@ -1024,7 +1021,6 @@ struct Request {
     void Complete() { pending = false; }
 };
 }  // namespace tv3stable
-#endif
 
 
 // Pure, extension-only policy. 0 is the XAML unlimited sentinel.
@@ -1037,8 +1033,6 @@ constexpr int Extend(int native, int requested) noexcept {
 }  // namespace tv3rename
 
 
-#ifndef TV3_HARDENING_POLICY_HPP
-#define TV3_HARDENING_POLICY_HPP
 namespace tv3hardening {
 enum class BootstrapAction { Wait, RejectProcess, Resolve, Stop };
 constexpr BootstrapAction DecideBootstrap(bool stopping,
@@ -1101,12 +1095,8 @@ class WorkGate {
     bool Idle() const noexcept { return (state.load() & ~Closed) == 0; }
 };
 }  // namespace tv3hardening
-#endif
 
 
-#ifndef TV3_REFINEMENT_POLICY_HPP
-#define TV3_REFINEMENT_POLICY_HPP
-#include <cstddef>
 namespace tv3refine {
 constexpr size_t maxText = 4096;
 constexpr size_t cacheUnits = 65536;
@@ -1262,11 +1252,8 @@ constexpr bool CanCache(size_t units) noexcept {
     return units <= maxText;
 }
 }  // namespace tv3refine
-#endif
 
 
-#ifndef TV3_EVENT_RUNTIME_POLICY_HPP
-#define TV3_EVENT_RUNTIME_POLICY_HPP
 namespace tv3eventpolicy {
 // A posted message that was dispatched is no longer outstanding, even
 // if a nested loop made the handler unable to perform the requested work.
@@ -1335,7 +1322,6 @@ constexpr CleanupAction OwnerCleanup(bool cleaned, bool dead, bool alive,
     return endpointOwned || recoveryOwned ? CleanupAction::Send : CleanupAction::Recover;
 }
 } // namespace tv3eventpolicy
-#endif
 
 
 // Layout controller: all XAML objects are accessed on their owning UI thread.
@@ -4003,7 +3989,9 @@ static bool RecoverEndpoint(ThreadState& s) noexcept {
 static void CleanupOwners() noexcept {
     if (!registry) return;
     using Action = tv3eventpolicy::CleanupAction;
+    constexpr ULONGLONG deadWitnessGraceMs = 1000;
     for (auto* s : registry->threads) {
+        std::optional<ULONGLONG> deadWitnessSince;
         unsigned attempts = 0;
         for (;;) {
             auto hwnd = s->endpoint.load();
@@ -4016,8 +4004,25 @@ static void CleanupOwners() noexcept {
             const bool recoveryOwned = alive && OwnsEndpoint(*s, backup);
             const bool empty = dead && s->entries.empty() && s->pendingRoots.empty();
             const unsigned witnesses = dead ? DeadOwnerWitnesses(*s) : 0;
-            const auto action = tv3eventpolicy::OwnerCleanup(s->cleanupJoined.load(), dead, alive, end, empty, owned, recoveryOwned, witnesses);
+            auto action = tv3eventpolicy::OwnerCleanup(s->cleanupJoined.load(), dead, alive, end, empty, owned, recoveryOwned, witnesses);
             if (action == Action::Done) break;
+            // The signaled owner cannot execute revocation. Allow a short
+            // grace period for a delayed external release, then abandon the
+            // records rather than block Windhawk's engine indefinitely.
+            // This is a bounded-risk fallback, NOT proof of delegate quiescence:
+            // a later invocation or Release may still enter the unloaded DLL.
+            bool deadWitnessTimeout = false;
+            if (dead && witnesses && action == Action::Wait) {
+                s->deliveryStopped.store(true);
+                const auto now = GetTickCount64();
+                if (!deadWitnessSince) deadWitnessSince = now;
+                if (now - *deadWitnessSince < deadWitnessGraceMs) {
+                    Sleep(50);
+                    continue;
+                }
+                deadWitnessTimeout = true;
+                action = Action::AbandonDead;
+            }
             if (action == Action::DisposeEmptyDead || action == Action::AbandonDead) {
                 s->deliveryStopped.store(true);
                 // An empty, signaled owner has no remaining restoration
@@ -4034,7 +4039,11 @@ static void CleanupOwners() noexcept {
                     s->abandoned = true;
                     if (s->thread) { CloseHandle(s->thread); s->thread = nullptr; }
                 }
-                Wh_Log(L"CLEANUP DEAD owner=%lu witnesses=0 abandoned=%d restored=%d", s->tid, s->abandoned, s->restored);
+                if (deadWitnessTimeout)
+                    Wh_Log(L"CLEANUP DEAD_TIMEOUT owner=%lu witnesses=%u abandoned=1 restored=%d; delegate quiescence not proven",
+                           s->tid, witnesses, s->restored);
+                else
+                    Wh_Log(L"CLEANUP DEAD owner=%lu witnesses=0 abandoned=%d restored=%d", s->tid, s->abandoned, s->restored);
                 break;
             }
             if (dead) s->deliveryStopped.store(true);
@@ -4350,7 +4359,8 @@ void Wh_ModUninit() {
     unsigned uncleaned = 0;
     unsigned disposed = 0, abandoned = 0;
     // The engine has removed hooks. Do not release apartment-bound XAML state
-    // from a foreign thread. An unresponsive/dead apartment remains a release gate.
+    // from a foreign thread. A live unresponsive apartment remains a release gate.
+    // Dead-owner witness timeouts are explicitly abandoned and reported, not clean.
     if (registry) {
         for (auto* state : registry->threads) {
             if (!state->cleaned.load() || !state->restored)
@@ -4431,3 +4441,4 @@ TV3_ASSERT_TRIVIAL_STORAGE(hostReference);
 TV3_ASSERT_TRIVIAL_STORAGE(bootstrapDone);
 
 #undef TV3_ASSERT_TRIVIAL_STORAGE
+
