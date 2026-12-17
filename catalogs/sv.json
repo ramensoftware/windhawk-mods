@@ -146,7 +146,7 @@
         "ratingUsers": 8,
         "reviews": 0,
         "trendingSorting": 0.008799953321124985,
-        "updated": 1794859340000,
+        "updated": 1797512723000,
         "users": 121
       },
       "metadata": {
@@ -162,7 +162,7 @@
         ],
         "name": "Adaptive Microphone Icon Visibility",
         "twitter": "https://twitter.com/ikkenand",
-        "version": "2.0"
+        "version": "2.0.1"
       }
     },
     "adaptive-tray-contrast": {
@@ -23806,7 +23806,7 @@
         "ratingUsers": 25,
         "reviews": 0,
         "trendingSorting": 76.07736820871698,
-        "updated": 1796814247000,
+        "updated": 1797512704000,
         "users": 981
       },
       "metadata": {
@@ -23814,15 +23814,16 @@
           "x86-64"
         ],
         "author": "Andrey Gritsay",
-        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject",
+        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -ldwmapi -ldwrite -ld2d1 -lole32 -loleaut32 -lruntimeobject -luxtheme -lwindowscodecs",
         "description": "Acrylic Task Manager: translucent DirectUI/GDI pages with XAML-quality text",
         "github": "https://github.com/Andreigr0",
         "homepage": "https://github.com/Andreigr0/translucent-taskmgr",
         "include": [
           "taskmgr.exe"
         ],
+        "license": "MIT",
         "name": "Translucent Task Manager",
-        "version": "1.0"
+        "version": "1.1"
       }
     },
     "translucent-windows": {
@@ -24634,13 +24635,13 @@
         "ratingUsers": 42,
         "reviews": 0,
         "trendingSorting": 0.03960801170861431,
-        "updated": 1795874546000,
+        "updated": 1797512711000,
         "users": 704
       },
       "metadata": {
         "author": "u2x1",
         "compilerOptions": "-lole32 -loleaut32 -luuid",
-        "description": "Switch virtual desktops, move windows between desktops, and pin windows with customizable hotkeys",
+        "description": "Manage virtual desktops and move or pin windows with customizable hotkeys",
         "github": "https://github.com/u2x1",
         "include": [
           "windhawk.exe",
@@ -24648,7 +24649,7 @@
           "windhawk-mod-uiaccess.exe"
         ],
         "name": "Virtual Desktop Helper",
-        "version": "2.6.0"
+        "version": "2.7.2"
       }
     },
     "virtual-desktop-hotkey-cycle": {
@@ -27918,7 +27919,7 @@
         "ratingUsers": 10,
         "reviews": 0,
         "trendingSorting": -0.29519653791523287,
-        "updated": 1789493677000,
+        "updated": 1797512717000,
         "users": 199
       },
       "metadata": {
@@ -27926,6 +27927,7 @@
           "x86-64"
         ],
         "author": "Hoffelhas",
+        "compilerOptions": "-lruntimeobject",
         "description": "Adds an extra native Windows 11 Snap Layout with four equal vertical columns",
         "github": "https://github.com/Hoffelhas",
         "include": [
@@ -27933,7 +27935,7 @@
         ],
         "license": "MIT",
         "name": "Windows 11 Native Four Column Snap Layout",
-        "version": "1.1"
+        "version": "1.2"
       }
     },
     "windows-11-notification-center-styler": {

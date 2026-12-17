@@ -2,12 +2,88 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-17T11:01:47.000Z</updated>
+    <updated>2026-12-17T13:05:23.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Adaptive Microphone Icon Visibility 2.0.1]]></title>
+        <id>https://windhawk.net/mods/adaptive-microphone-icon-visibility#2f02ac3b3acf70a380806d9bfdb85dd896b611ef</id>
+        <link href="https://windhawk.net/mods/adaptive-microphone-icon-visibility"/>
+        <updated>2026-12-17T13:05:23.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed compatibility with newer Windows 11 versions, where the system tray is part of the taskbar frame.</li>
+<li>Improved support for the native vertical taskbar (<code>WrapGrid</code> layout).</li>
+<li>Track all main-stack icons and apply updates on secondary taskbars.</li>
+<li>Use <code>&lt;unknown&gt;</code> as the sentinel for unattributed capture sessions so it cannot be accidentally whitelisted.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Ikkecode</name>
+            <uri>https://github.com/ikkecode</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Windows 11 Native Four Column Snap Layout 1.2]]></title>
+        <id>https://windhawk.net/mods/windows-11-native-four-column-snap-layout#8bd886907fdbe8ed117f4e2831110d49f1542361</id>
+        <link href="https://windhawk.net/mods/windows-11-native-four-column-snap-layout"/>
+        <updated>2026-12-17T13:05:17.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Fixed keyboard selection of the tenth Snap Layout item by remapping the shortcut from 10 to 0.</li>
+<li>Preserved native keyboard navigation and individual zone selection.</li>
+<li>Improved picker state validation and handling of unexpected layout insertion results.</li>
+<li>Improved diagnostic logging for unavailable optional hooks.</li>
+<li>Updated compatibility documentation and compiler metadata.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Hoffelhas</name>
+            <uri>https://github.com/Hoffelhas</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Virtual Desktop Helper 2.7.2]]></title>
+        <id>https://windhawk.net/mods/virtual-desktop-helper#13a1c16b1cc6a9088299b3dbc5f5226f900be97a</id>
+        <link href="https://windhawk.net/mods/virtual-desktop-helper"/>
+        <updated>2026-12-17T13:05:11.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Existing setting keys keep their values; <strong>Windows Version</strong> now defaults to Auto-detect, with manual entries kept as overrides.</li>
+<li>Added Create and Remove desktop hotkeys (Alt+C, Alt+Delete and their Alt+Shift variants).</li>
+<li>Previous/Next/Last-used switching now uses its own modifier (<code>UtilityModifier</code>), and Pin Window uses the same modifier. Moving windows with Previous/Next/Last-used uses the Move Window modifier, adding Alt+Shift+Z/X/Q move shortcuts by default.</li>
+<li>The separate Move to Previous/Next keys were replaced by the Move Window modifier with the Previous/Next keys.</li>
+<li>Create/Remove hotkeys are available only when the selected Windows Version matches the detected layout (or the automatic pre-.3085 alternate interface).</li>
+<li>Added optional desktop switch slide animation on Windows 11 24H2/25H2, respecting Windows animation effects.</li>
+<li>Fixed Windows 11 22H2/23H2 pre-.3085 interface detection and Create/Remove hotkey availability.</li>
+</ul>
+]]></content>
+        <author>
+            <name>u2x1</name>
+            <uri>https://github.com/u2x1</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Translucent Task Manager 1.1]]></title>
+        <id>https://windhawk.net/mods/translucent-taskmgr#6ed0be0cc65bb4772b7343ad55a82bacb07d435d</id>
+        <link href="https://windhawk.net/mods/translucent-taskmgr"/>
+        <updated>2026-12-17T13:05:04.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Background opacity (0–100, default 20) now tints the whole window uniformly: lists, charts, navigation, header and title bar.</li>
+<li>Native caption buttons stay fully visible at every opacity; a newly launched window no longer shows a duplicated title bar.</li>
+<li>Lists get Settings-style scroll bars with a visible thumb; Shift+mouse wheel scrolls horizontally.</li>
+<li>The row font setting (Segoe UI Variable, on by default) applies immediately when changed.</li>
+<li>Theme switches are seamless; the title area stays tinted when resizing from the top edge.</li>
+<li>The page header becomes transparent in maximized and snapped windows too.</li>
+<li>Faster list text and scrolling; dragging the Performance splitter and resizing the window no longer lag.</li>
+<li>Rendering optimizations and cleanup fixes on unload.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Andrey Gritsay</name>
+            <uri>https://github.com/Andreigr0</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Ping Diagnostics 1.0]]></title>
         <id>https://windhawk.net/mods/ping-diagnostics#eba457f0ce651e815d5e810e7787a5f81164a7b0</id>
@@ -427,163 +503,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>Threshold Editor</name>
             <uri>https://github.com/CakeDev4k</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer New Look 1.1.0]]></title>
-        <id>https://windhawk.net/mods/explorer-new-look#8cb3ebc771c060e67c997acef2d94326546fa4fb</id>
-        <link href="https://windhawk.net/mods/explorer-new-look"/>
-        <updated>2026-12-15T15:00:52.000Z</updated>
-        <content type="html"><![CDATA[<h3>New</h3>
-<ul>
-<li>Terminal (beta): a terminal in the current folder below the file list, opened with the new terminal button or Ctrl+`. Command Prompt, Windows PowerShell, PowerShell 7, WSL or Git Bash, with a shell picker in its header, and optionally the font and colors of your Windows Terminal profile. Off by default (Show the terminal button (beta)).</li>
-<li>Which program is using a file: when File Explorer says a file or folder is in use, a second window lists the programs using it with their paths, and can end them and try again, or open Task Manager.</li>
-<li>Languages: the mod is now in English, German, Spanish, French, Italian, Polish, Portuguese, Romanian and Russian, or follows the Windows display language (Language on the General page). Windhawk's settings page for the mod is translated too.</li>
-<li>Hide parts of the header: the address bar, the search box and the command bar can each be hidden, and the address bar can show the full path as text instead of the breadcrumb.</li>
-<li>Color mode: dark (default), light, or follow Windows, whatever the Windows app mode is.</li>
-<li>AMOLED theme: a solid, pure black panel in dark mode.</li>
-<li>Home page address row: an Up button and an editable address bar that opens folders, files, programs and URLs. Up, the mouse back button, a swipe or a double-click on empty space returns to the folder Home was opened from.</li>
-<li>Touchpad swipe navigation: swipe sideways with two fingers to go back or forward.</li>
-<li>Folder sizes: the item count bar includes the size of selected folders, counted in the background.</li>
-<li>Git pull and push in the branch popover, with ahead/behind arrows, tooltips and a result or conflict banner.</li>
-<li>Sidebar:
-<ul>
-<li>OneDrive, Network and other devices (WSL, Phone Link, cloud providers) after This PC, all off by default.</li>
-<li>Hidden drives to hide drive letters from This PC.</li>
-<li>An &quot;Open This PC&quot; button on the This PC header.</li>
-<li>Drop files and folders on a favorite to move or copy them into it, like in the navigation pane.</li>
-<li>Separators after This PC and after the shelf.</li>
-</ul>
-</li>
-<li>Shelf:
-<ul>
-<li>Select several items with Ctrl/Shift+click and drag them out together.</li>
-<li>Choose whether dragging out moves or copies, and whether moved files are cleared from the shelf.</li>
-<li>Show the shelf at the bottom pins it above the Settings button.</li>
-</ul>
-</li>
-<li>Tabs alignment: line the tabs up with the window or with the content panel.</li>
-<li>Navigation buttons position: main view, sidebar or tab row.</li>
-<li>Modern drive usage bars color: a custom color for the drive bars.</li>
-<li>Turn off the change file extension warning (off by default).</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li>The Layout settings page is now called General.</li>
-<li>Sharper text in the sidebar and panel, and full-opacity text in dark mode.</li>
-<li>The &quot;Open Remote URL&quot; row in the Git popover is now an icon button with the URL in its tooltip.</li>
-<li>Navigation buttons position replaces the &quot;navigation buttons in the sidebar&quot; checkbox. Your old choice is kept.</li>
-<li>The Forest theme was removed. If you used it, you now get Green.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Tabs no longer move by a pixel on hover.</li>
-<li>File Explorer's own context menu no longer opens as well as the custom one.</li>
-<li>Pinned favorites show &quot;Unpin from Quick access&quot; instead of &quot;Pin to Quick access&quot; in their context menu.</li>
-<li>Light mode: the address bar and search box get a faint fill, and the panel keeps its rounded top corners.</li>
-<li>Header rows are no longer squeezed after the mod reloads.</li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Everything in File Explorer 1.1.0]]></title>
-        <id>https://windhawk.net/mods/everything-in-explorer#469d271e6ef0cc2246f43c88eff0afb237ef94b1</id>
-        <link href="https://windhawk.net/mods/everything-in-explorer"/>
-        <updated>2026-12-15T15:00:46.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fix searches occasionally showing an empty folder when Everything takes longer to reply or is still indexing</li>
-<li>Show localized status messages in the Windows display language instead of an empty folder while Everything is updating its index or busy</li>
-<li>Fix typed search text being cleared, cut off, or losing focus during the first search in a new tab or window</li>
-<li>Keep active search results and search box text intact when switching quickly between tabs</li>
-<li>Restore the exact previous search and search box text when going Back through multiple searches</li>
-<li>Fix clearing a search started from Home, Quick Access, or This PC returning to the wrong folder</li>
-<li>Fix search queries remaining in the tab title after leaving a search</li>
-<li>Make live typing and clearing the search box smoother and more responsive across multiple tabs</li>
-<li>Add support for Windows File Explorer search filters (kind, size, file type, modified date, and combined wildcards) alongside Everything search syntax</li>
-<li>Keep OR search expressions inside the current folder scope</li>
-<li>Display modified dates in local time and reduce memory usage during large searches</li>
-<li>Improve troubleshooting logs to make diagnosing indexing or unindexed drive issues easier</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Tray Icon Toggle 1.0]]></title>
-        <id>https://windhawk.net/mods/tray-icon-toggle#83e9becff2b2f63154b2f293519b5e6c54bae199</id>
-        <link href="https://windhawk.net/mods/tray-icon-toggle"/>
-        <updated>2026-12-15T15:00:39.000Z</updated>
-        <content type="html"><![CDATA[<h1>Tray Icon Toggle</h1>
-<p>My hidden icons menu (the <code>^</code> next to the clock) kept filling up with icons I
-never click. Windows lets you move them between the taskbar and that menu, but
-not get rid of them, and the Windhawk mod I'd been using for this wanted each
-app's executable name typed into its settings. So I made this: right-click the
-menu, flip a switch, and the icon is gone.</p>
-<p><img src="https://raw.githubusercontent.com/LeandroRibeir0/tray-icon-toggle/main/docs/demo.gif" alt="Demo"></p>
-<h2>How it works</h2>
-<p>Open the hidden icons menu and right-click any empty spot in it. A list of your
-apps opens above the menu. Turn an app off and its icon leaves the menu right
-away; turn it back on and it returns. Click anywhere else to close the list.</p>
-<p>The apps you see in the menu at that moment come first, under &quot;Running&quot;. Hidden
-ones stay in that group too, so you can always bring them back. Below them is
-every other app that has ever put an icon in the tray and is still installed,
-taken from the history Windows keeps. You can hide one of those before it even
-starts.</p>
-<p>Each app shows up with its real name and icon instead of the tooltip text,
-since tooltips change all the time (&quot;Connected&quot;, &quot;Syncing&quot;, and so on). If a
-name is too long to fit, hover it to read the whole thing.</p>
-<h2>A few details</h2>
-<p>When an icon is hidden, the others move over to fill its place, so the menu
-doesn't end up with gaps. The app itself keeps running normally.</p>
-<p>The list matches your Windows theme (light or dark) and accent color. It also
-uses your Windows display language if it's one of these: English, Spanish,
-Portuguese, French, German, Italian, Dutch, Polish, Russian, Ukrainian,
-Turkish, Chinese, Japanese or Korean. Anything else falls back to English.</p>
-<p>This only touches the hidden icons menu. Icons that sit directly on the taskbar
-stay where they are, and you can still drag icons between the two places as
-usual.</p>
-<p>If you disable or uninstall the mod, every hidden icon comes back immediately.</p>
-<p>I've tested it on Windows 11 26H2 (build 26300). It hooks into internal parts
-of the taskbar, so a big Windows update could break it. If that happens, please
-open an issue on
-<a href="https://github.com/LeandroRibeir0/tray-icon-toggle/issues">GitHub</a>.</p>
-<h2>Similar mods</h2>
-<p><a href="https://windhawk.net/mods/disable-tray-icons">Disable Tray Icons</a> stops the
-listed apps from creating tray icons at all, so they're gone from the taskbar
-too, and you type each executable name in its settings. Tray Icon Toggle only
-touches the hidden icons menu, and you pick apps from a list.</p>
-<p><a href="https://windhawk.net/mods/system-tray-folders">System Tray Folders</a> sorts the
-icons in the same menu into folders, and <a href="https://windhawk.net/mods/nested-tray-drawer">Nested Tray
-Drawer</a> moves the ones you drag
-onto its arrow into a second drawer. Both keep every icon reachable; this mod
-is for the ones you never want to see.</p>
-]]></content>
-        <author>
-            <name>Leandro Ribeiro</name>
-            <uri>https://github.com/leandroribeir0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Faster Virtual Desktop Switching 1.6.0]]></title>
-        <id>https://windhawk.net/mods/faster-virtual-desktop-switching#92aa06444dad2798ca7dec93ef57c2ac55b2c0c7</id>
-        <link href="https://windhawk.net/mods/faster-virtual-desktop-switching"/>
-        <updated>2026-12-15T14:04:05.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Touchpad swipes start faster: a swipe reuses a window kept ready instead of creating a new one, Windows' search for the desktop window is shortened, and the next desktop's wallpaper is scaled up by the GPU instead of the CPU.</li>
-<li>The wallpaper file lookup is remembered until the file changes.</li>
-<li>Simpler settings: one &quot;Faster swipe start&quot; switch covers the swipe changes. The performance boost is always requested, and the background quiet period is fixed at 100 ms.</li>
-<li>Shorter readme and log: only problems are logged.</li>
-</ul>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
         </author>
     </entry>
 </feed>

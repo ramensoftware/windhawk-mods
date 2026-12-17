@@ -1,3 +1,13 @@
+## 2.7.2 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/13a1c16b1cc6a9088299b3dbc5f5226f900be97a/mods/virtual-desktop-helper.wh.cpp))
+
+* Existing setting keys keep their values; **Windows Version** now defaults to Auto-detect, with manual entries kept as overrides.
+* Added Create and Remove desktop hotkeys (Alt+C, Alt+Delete and their Alt+Shift variants).
+* Previous/Next/Last-used switching now uses its own modifier (`UtilityModifier`), and Pin Window uses the same modifier. Moving windows with Previous/Next/Last-used uses the Move Window modifier, adding Alt+Shift+Z/X/Q move shortcuts by default.
+* The separate Move to Previous/Next keys were replaced by the Move Window modifier with the Previous/Next keys.
+* Create/Remove hotkeys are available only when the selected Windows Version matches the detected layout (or the automatic pre-.3085 alternate interface).
+* Added optional desktop switch slide animation on Windows 11 24H2/25H2, respecting Windows animation effects.
+* Fixed Windows 11 22H2/23H2 pre-.3085 interface detection and Create/Remove hotkey availability.
+
 ## 2.6.0 ([Nov 28, 2026](https://github.com/ramensoftware/windhawk-mods/blob/83e88597e526b16fe12f18d0b553726550070ad1/mods/virtual-desktop-helper.wh.cpp))
 
 * **Move window to previous/next desktop:** new hotkeys with wrap-around, sharing the Move Window modifier and the Maximum Desktops limit. If the current desktop is beyond that limit, Next goes to desktop 1 and Previous goes to the last desktop in range. Follow Moved Window is respected; the keys are unassigned by default.
