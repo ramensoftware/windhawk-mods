@@ -36,6 +36,9 @@ those hooks independently of their theme and leaves XAML Diagnostics free.
 
 The [optional preset](https://github.com/stephenrblake/translucent-win11-context-menus/blob/main/explorer-glass.json)
 clears Explorer's toolbar **…** background so the glass shows through.
+The mod only customizes this popup when its background is transparent.
+With glass active, a second left or right press on **…** closes the menu.
+With the stock background, Explorer keeps its own animation and input behavior.
 Remove the SecondaryItemsControlShadowWrapper rule if you disable the mod.
 Other themes that paint or move the same controls can interfere.
 
@@ -487,7 +490,6 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     FrameworkElement::Loaded_revoker loaded;
     FrameworkElement::Unloaded_revoker unloaded;
     FrameworkElement::SizeChanged_revoker resized;
-    FrameworkElement::LayoutUpdated_revoker layout;
 
     std::shared_ptr<MenuDispatcher> dispatcher;
     winrt::Windows::UI::Composition::Compositor compositor{nullptr};
@@ -929,7 +931,6 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
         closing.revoke();
         RevealList();
         resized.revoke();
-        layout.revoke();
         RestoreCloseTransitions();
         try {
             if (timer)
@@ -1142,9 +1143,32 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             StopSharing();
         }
     }
+    static bool HasClearOverflowBackground(FrameworkElement const& presenter) {
+        // Check the actual WindowGlass target on each open. The preset may
+        // be absent or another theme may have replaced its transparent fill.
+        using Tree = Media::VisualTreeHelper;
+        if (!presenter || !presenter.IsLoaded())
+            return false;
+        for (int i = 0, count = Tree::GetChildrenCount(presenter); i < count; ++i) {
+            auto grid = Tree::GetChild(presenter, i).try_as<muxc::Grid>();
+            if (!grid || grid.Name() != L"LayoutRoot")
+                continue;
+            auto brush = grid.Background();
+            if (!brush || brush.Opacity() == 0)
+                return true;
+            auto solid = brush.try_as<Media::SolidColorBrush>();
+            return solid && solid.Color().A == 0;
+        }
+        return false;
+    }
+
     void StartSharing() noexcept {
         try {
             if (unloading || timer)
+                return;
+            // Gate before hiding the presenter, changing transitions, taking
+            // input or creating the backdrop. Cached presenters re-enter here.
+            if (toolbarOverflow && !HasClearOverflowBackground(command.get()))
                 return;
             auto queue = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
             if (!queue)
@@ -1159,15 +1183,14 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                     self->SyncSurface();
                 }
             });
-            // Respond to layout changes without waiting for the next poll.
-            // Keep the timer for HWND-only moves and delayed edge flips.
+            // SizeChanged is local to this presenter. The timer also catches
+            // window moves and edge flips without observing tree-wide layout.
             if (auto presenter = command.get()) {
                 auto update = [weak = weak_from_this()](auto&&, auto&&) {
                     if (auto self = weak.lock(); self && self->timer)
                         self->SyncSurface();
                 };
                 resized = presenter.SizeChanged(winrt::auto_revoke, update);
-                layout = presenter.LayoutUpdated(winrt::auto_revoke, update);
             }
             timer.Start();
             if (auto presenter = command.get())
@@ -1638,6 +1661,14 @@ void Wh_ModUninit() {
     queues.clear();
     // Includes queued cleanup, outstanding timer callbacks and effect objects.
     // Never unload callback code or permanently pin an old copy in Explorer.
-    while (winrt::get_module_lock())
+    const auto start = GetTickCount64();
+    bool logged = false;
+    while (auto remaining = static_cast<unsigned>(winrt::get_module_lock())) {
+        if (!logged && GetTickCount64() - start >= 2000) {
+            Wh_Log(L"Still waiting for menu cleanup after 2 seconds (%u WinRT references)",
+                   remaining);
+            logged = true;
+        }
         Sleep(10);
+    }
 }
