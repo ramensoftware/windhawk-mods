@@ -549,9 +549,8 @@ BOOL Wh_ModInit() {
         HMODULE kernelBase = GetModuleHandle(L"kernelbase.dll");
         auto pLoadLibraryExW =
             (LoadLibraryExW_t)GetProcAddress(kernelBase, "LoadLibraryExW");
-        WindhawkUtils::Wh_SetFunctionHookT(pLoadLibraryExW,
-                                           LoadLibraryExW_Hook,
-                                           &LoadLibraryExW_Original);
+        WindhawkUtils::SetFunctionHook(pLoadLibraryExW, LoadLibraryExW_Hook,
+                                       &LoadLibraryExW_Original);
     }
 
     return TRUE;
