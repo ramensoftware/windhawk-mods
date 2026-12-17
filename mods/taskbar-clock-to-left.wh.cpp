@@ -4638,7 +4638,8 @@ ProbeSize* ObserveArrange(void* base, ProbeSize* out, const void* context, Probe
 enum class TaskbarModuleRole { View, Tray, Both };
 
 bool HookTaskbarModule(HMODULE module, TaskbarModuleRole role) {
-    std::vector<WindhawkUtils::SYMBOL_HOOK> hooks;
+    using COMBINED_SH = WindhawkUtils::SYMBOL_HOOK;
+    std::vector<COMBINED_SH> hooks;
     if (role != TaskbarModuleRole::Tray) {
         // Leave the WinRT ArrangeOverride entry used by Start-left untouched.
         // Taskbar.View.dll, ExplorerExtensions.dll
