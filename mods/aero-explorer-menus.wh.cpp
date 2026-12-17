@@ -28,7 +28,9 @@ symbols. If no supported hooks are available, menus stay native.
 
 The command strip and menu list share a blur surface. Enable **Show menu
 border** for a thin outline. Optionally point **DWMBlurGlass config.ini**
-at your local configuration to use its tint. Close menus before updating.
+at your local configuration to use its tint and blur amount. Clear **Follow
+DWMBlurGlass blur radius** to choose a radius without changing the tint.
+Close menus before updating.
 
 [Desktop and File Explorer screenshots](https://github.com/stephenrblake/translucent-win11-context-menus#screenshots)
 
@@ -51,6 +53,12 @@ blur implementation from TranslucentTB.
     Enter the full path to data\config.ini to use the active DWMBlurGlass tint
     and opacity for desktop and Explorer menus, including submenus. Reopen the
     menu after editing the file. Leave blank for the built-in glass tints.
+- followDwmBlurRadius: true
+  $name: Follow DWMBlurGlass blur radius
+  $description: Compensate for Windows host backdrop blur in CustomBlur mode. Turn off to use the manual amount. Tint sync is independent.
+- menuBlurRadius: 12
+  $name: Menu blur radius
+  $description: Additional Gaussian blur from 0 to 50 when automatic blur is off or unavailable. Zero keeps the Windows backdrop blur.
 */
 // ==/WindhawkModSettings==
 
@@ -395,6 +403,48 @@ static winrt::Windows::UI::Color ReadMenuTint(PCWSTR path, bool dark) {
     return tint;
 }
 
+// Read once per surface, never on the layout timer's steady-state path.
+static float MenuBlurRadius(PCWSTR path, bool follow, int manual) {
+    const float fallback = static_cast<float>(std::clamp(manual, 0, 50));
+    if (!follow || !path || !*path)
+        return fallback;
+
+    wchar_t value[64]{};
+    auto read = [&](PCWSTR key) {
+        DWORD n = GetPrivateProfileStringW(L"config", key, L"", value, ARRAYSIZE(value), path);
+        return n != 0 && n < ARRAYSIZE(value) - 1;
+    };
+    if (!read(L"blurMethod"))
+        return fallback;
+
+    // CustomBlur has its own Gaussian amount. AccentBlur can use the
+    // global override. DWM API materials have no configurable radius.
+    const bool customBlur = !wcscmp(value, L"0");
+    if (customBlur) {
+        if (!read(L"customBlurAmount"))
+            return fallback;
+    } else if (!wcscmp(value, L"1")) {
+        if (!read(L"customAmount") || (_wcsicmp(value, L"true") && wcscmp(value, L"1")) ||
+            !read(L"blurAmount"))
+            return fallback;
+    } else {
+        return fallback;
+    }
+
+    if (value[std::wcsspn(value, L"0123456789.")] != L'\0')
+        return fallback;
+    wchar_t* end = nullptr;
+    const double amount = std::wcstod(value, &end);
+    if (end == value || *end || !std::isfinite(amount) || amount > 50)
+        return fallback;
+    // HostBackdrop contributes about 30 units before the shared DWM scale.
+    // Independent Gaussian stages add in variance. AccentBlur uses its
+    // existing global amount directly.
+    if (customBlur)
+        return static_cast<float>(std::sqrt(std::max(0.0, amount * amount - 900.0)));
+    return static_cast<float>(amount);
+}
+
 // Explorer's popup XAML island can report a different theme than its owner.
 static bool ExplorerUsesDarkTheme(bool fallback = false) {
     DWORD light = 1, size = sizeof(light);
@@ -677,7 +727,8 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     };
     static DesktopTarget MakeSurface(HWND window,
                                      winrt::Windows::UI::Composition::Compositor const& compositor,
-                                     winrt::Windows::UI::Color tint) {
+                                     winrt::Windows::UI::Color tint,
+                                     float radius) {
         namespace comp = winrt::Windows::UI::Composition;
         constexpr GUID iid{
             0x29e691fa, 0x4567, 0x4dca, {0xb3, 0x19, 0xd0, 0xf2, 0x07, 0xeb, 0x68, 0x07}};
@@ -690,7 +741,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             interop->CreateDesktopWindowTarget(window, FALSE, winrt::put_abi(target)));
         auto blur = winrt::make_self<GaussianBlurEffect>();
         blur->Source = comp::CompositionEffectSourceParameter(L"Desktop");
-        blur->BlurAmount = 12.f;
+        blur->BlurAmount = radius;
         blur->BorderMode = D2D1_BORDER_MODE_HARD;
         auto effect = compositor.CreateEffectFactory(*blur).CreateBrush();
         effect.SetSourceParameter(L"Desktop", compositor.CreateHostBackdropBrush());
@@ -822,8 +873,10 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                         compositor = current.Compositor();
                     }
                 }
-                sharedTarget =
-                    MakeSurface(glass, compositor, ReadMenuTint(configPath.c_str(), dark));
+                const auto path = configPath.c_str();
+                const float radius = MenuBlurRadius(path, Wh_GetIntSetting(L"followDwmBlurRadius"),
+                                                    Wh_GetIntSetting(L"menuBlurRadius"));
+                sharedTarget = MakeSurface(glass, compositor, ReadMenuTint(path, dark), radius);
             }
             auto r = pair.bounds;
             PaintEdge(sharedTarget, r, pair.join,
