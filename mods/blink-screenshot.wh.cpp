@@ -14,55 +14,80 @@
 /*
 # Blink Screenshot
 
-A lightweight, native C++ screenshot and GIF capture tool mod running in its own
-dedicated Windhawk tool process (no code injected into `explorer.exe` and no
-external runtimes).
+A fast, lightweight native C++ screenshot and GIF capture tool running in its
+own dedicated Windhawk tool process — **zero injection into `explorer.exe`** and
+**zero external runtimes**.
 
-## Features
+![Blink Screenshot Demo](https://raw.githubusercontent.com/iiMBdr/windhawk-mods/blink-assets/demo.gif)
 
-- **Instant Region Capture (`Alt+Shift+S` by default)**:
-  - **QuickCapture**: drag and release to capture immediately.
-  - **Window Detection**: hover any window to highlight it; single-click to
-    capture that window.
-  - **Mouse & Keyboard Shortcuts**: Right-click or `Esc` to cancel, `X1` (Mouse
-    Back) for Fullscreen, `X2` (Mouse Forward) for Active Monitor, Arrow keys
-    (`Shift` for 10px) for pixel-perfect nudging.
-  - **Optional HUD**: dimensions/coordinates/color info, screen crosshair, and
-    zoomed pixel magnifier.
-- **Auto Copy & Save**:
-  - Copies both `CF_DIB` and `PNG` formats to the clipboard.
-  - Saves to `%USERPROFILE%\Pictures\Blink\YYYY-MM\<AppName>_<10Random>.png`
-    with optional auto-JPEG conversion for large screenshots.
-- **Dark Floating Toast Preview**:
-  - Per-monitor DPI-scaled rounded dark card with smooth fade-in / fade-out and
-    hover-pause.
-  - Action buttons: **Pin to Screen**, **OCR**, **Open Folder**, and (when
-    enabled) **Upload**.
-  - Left-click opens the saved file; Right-click or Middle-click dismisses.
-- **Pin to Screen**:
-  - Always-on-top floating screenshot windows (drag to move, Mouse Wheel to
-    zoom, `Ctrl + Wheel` for opacity, Middle-click to close, Right-click for
-    menu).
-- **Built-in Windows OCR**:
-  - Uses native WinRT `Windows.Media.Ocr` (with 2x upscaling) and copies
-    extracted text directly to the clipboard.
-- **Streaming GIF Screen Recording (`Alt+Shift+G` by default)**:
-  - Select a region and record with a clean border and DPI-scaled floating timer
-    bar (`Stop` / `Abort`).
-  - Streams frames directly during recording with bounded memory usage: uses
-    `ffmpeg.exe` (when configured or found in `PATH`) for palette-dithered GIFs,
-    or falls back to the built-in native Windows WIC GIF encoder.
-- **Optional Image Upload (Disabled by Default)**:
-  - No network requests are made unless you explicitly select an upload provider
-    in **Upload Options** and click the toast's **Upload** button.
-  - When enabled and triggered, the mod sends the saved screenshot/GIF bytes and
-    its filename (which includes the active app's process name if `Filename
-    Prefix` is set to `Active App Name`) via HTTPS multipart `POST`, and copies
-    the returned URL to the clipboard:
-    - **Catbox.moe**: uploads are **public and permanent**.
-    - **Litterbox**: uploads are **public for 24 hours**.
-    - **Imgur**: requires your own Imgur `Client ID` in settings.
-    - **Custom Multipart URL**: sends to your own configured endpoint.
+![Region Capture Overlay](https://raw.githubusercontent.com/iiMBdr/windhawk-mods/blink-assets/preview_region_capture.png)
+
+![Toast Preview, Pin to Screen, OCR, and GIF Recorder](https://raw.githubusercontent.com/iiMBdr/windhawk-mods/blink-assets/preview_toast_pin_gif.png)
+
+## Key Features
+
+- **Instant Region Capture** — Frozen multi-monitor overlay with subtle
+  background dimming, **QuickCapture** drag-and-release, and **Window
+  Detection** (hover to highlight, single-click to capture).
+- **Precision HUD (Optional)** — Dimensions badge, screen crosshair, pixel
+  magnifier loupe with hex color readout, and arrow-key pixel nudging (`Shift +
+  Arrows` for 10 px).
+- **Auto Copy & Save** — Copies both `CF_DIB` and `PNG` to the clipboard and
+  saves to `%USERPROFILE%\Pictures\Blink\YYYY-MM\<AppName>_<10Random>.png` (with
+  optional auto-JPEG for large images).
+- **Dark Floating Preview Toast** — Per-monitor DPI-scaled dark card with smooth
+  fade-in/out, hover-pause, and one-click actions: **Pin to Screen**, **OCR**,
+  **Open Folder**, and (when enabled) **Upload**.
+- **Pin to Screen** — Always-on-top floating screenshot windows. Drag to move,
+  Mouse Wheel to zoom (10% steps), `Ctrl + Wheel` to adjust opacity,
+  Middle-click to close, Right-click for context menu.
+- **Built-in Windows OCR** — Native WinRT `Windows.Media.Ocr` with 2x upscaling
+  for sharper recognition; extracted text is copied straight to the clipboard.
+- **Streaming GIF Recorder** — Streams frames with bounded memory usage and a
+  DPI-scaled floating timer bar (`Stop` / `Abort`). Uses `ffmpeg.exe` (when
+  configured or found in `PATH`) for palette-dithered GIFs, or falls back to the
+  built-in Windows WIC GIF encoder.
+
+## Shortcuts & Controls
+
+| Action | Default Input |
+| --- | --- |
+| Capture Region | `Alt+Shift+S` (customizable) |
+| Start / Stop GIF Recording | `Alt+Shift+G` (customizable) |
+| Capture Fullscreen / Active Window | Optional hotkeys in Settings |
+| Capture Hovered Window | Single Left-Click (with Detect Windows) |
+| Cancel Overlay | Right-Click or `Esc` |
+| Fullscreen / Active Monitor (in Overlay) | Mouse `X1` (Back) / Mouse `X2` (Forward) |
+| Nudge Cursor (in Overlay) | Arrow Keys (`Shift` = 10 px) |
+| Toast Click Actions | Left-Click = Open File · Right/Middle-Click = Dismiss |
+| Pin Window Controls | Drag = Move · Wheel = Zoom · `Ctrl+Wheel` = Opacity · Middle-Click = Close |
+
+## Privacy & Optional Image Upload
+
+Uploading is **disabled by default** (`Upload Provider: Disabled`) — **no
+network requests are ever made** unless you explicitly choose a provider in
+**Upload Options** and click the toast's **Upload** button.
+
+When enabled and triggered, the mod sends the saved image/GIF bytes and its
+filename (which includes the active app's process name when `Filename Prefix` is
+set to `Active App Name`) via **HTTPS (or whatever scheme your custom URL
+uses)** multipart `POST`, and copies the returned URL to the clipboard:
+
+- **Catbox.moe**: uploads are **public and permanent**.
+- **Litterbox**: uploads are **public for 24 hours**.
+- **Imgur**: requires your own Imgur `Client ID` in Settings.
+- **Custom Multipart URL**: uploads to your own endpoint.
+
+## How It Differs from Similar Mods
+
+- **Zero Explorer injection**: Runs as an isolated Windhawk tool mod
+  (`windhawk.exe`), unlike **Taskbar Snipper** which injects into `explorer.exe`
+  and focuses on taskbar integration, markup, and MP4 recording.
+- **Capture-and-act workflow**: Rather than a drawing/annotation suite like
+  **WinDraw**, Blink Screenshot focuses on a fast, minimalist workflow combining
+  instant window detection, a floating dark action toast, built-in 2x-upscaled
+  WinRT OCR, multi-window Pin-to-Screen, streaming GIF capture, and opt-in
+  direct upload.
 */
 // ==/WindhawkModReadme==
 
@@ -230,7 +255,6 @@ external runtimes).
 
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -405,7 +429,8 @@ UINT GetMonitorDpi(HMONITOR mon) {
     using GetDpiForMonitor_t =
         HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
     static auto pGetDpiForMonitor = []() -> GetDpiForMonitor_t {
-        HMODULE shcore = LoadLibraryW(L"shcore.dll");
+        HMODULE shcore =
+            LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
         if (!shcore) return nullptr;
         return reinterpret_cast<GetDpiForMonitor_t>(
             GetProcAddress(shcore, "GetDpiForMonitor"));
@@ -1106,10 +1131,18 @@ bool WriteBytesToFile(const std::wstring& path,
 // Clipboard Helpers
 // ============================================================================
 
+bool OpenClipboardWithRetry(HWND owner) {
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        if (OpenClipboard(owner)) return true;
+        Sleep(20);
+    }
+    return false;
+}
+
 bool CopyImageToClipboard(const BgraImage& img,
                           const std::vector<uint8_t>& pngBytes) {
     if (!img.Valid()) return false;
-    if (!OpenClipboard(g_hostWnd)) return false;
+    if (!OpenClipboardWithRetry(nullptr)) return false;
     EmptyClipboard();
 
     const int w = img.width;
@@ -1166,7 +1199,7 @@ bool CopyImageToClipboard(const BgraImage& img,
 }
 
 bool CopyTextToClipboard(const std::wstring& text) {
-    if (!OpenClipboard(g_hostWnd)) return false;
+    if (!OpenClipboardWithRetry(nullptr)) return false;
     EmptyClipboard();
     const size_t bytes = (text.size() + 1) * sizeof(wchar_t);
     if (HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
@@ -1184,8 +1217,30 @@ bool CopyTextToClipboard(const std::wstring& text) {
 
 bool CopyFileToClipboard(const std::wstring& filePath) {
     if (filePath.empty()) return false;
-    if (!OpenClipboard(g_hostWnd)) return false;
+
+    std::vector<uint8_t> rawGifBytes;
+    if (ToLower(filePath).ends_with(L".gif")) {
+        HANDLE hf = CreateFileW(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                                nullptr);
+        if (hf != INVALID_HANDLE_VALUE) {
+            LARGE_INTEGER sz{};
+            if (GetFileSizeEx(hf, &sz) && sz.QuadPart > 0 &&
+                sz.QuadPart <= 50LL * 1024 * 1024) {
+                rawGifBytes.resize(static_cast<size_t>(sz.QuadPart));
+                DWORD read = 0;
+                ReadFile(hf, rawGifBytes.data(),
+                         static_cast<DWORD>(rawGifBytes.size()), &read,
+                         nullptr);
+                rawGifBytes.resize(read);
+            }
+            CloseHandle(hf);
+        }
+    }
+
+    if (!OpenClipboardWithRetry(nullptr)) return false;
     EmptyClipboard();
+
     const size_t bytes =
         sizeof(DROPFILES) + (filePath.size() + 2) * sizeof(wchar_t);
     if (HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes)) {
@@ -1202,6 +1257,34 @@ bool CopyFileToClipboard(const std::wstring& filePath) {
             GlobalFree(hMem);
         }
     }
+
+    static UINT cfDropEffect =
+        RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT);
+    if (cfDropEffect != 0) {
+        if (HGLOBAL hEff = GlobalAlloc(GMEM_MOVEABLE, sizeof(DWORD))) {
+            if (auto* eff = static_cast<DWORD*>(GlobalLock(hEff))) {
+                *eff = DROPEFFECT_COPY;
+                GlobalUnlock(hEff);
+                if (!SetClipboardData(cfDropEffect, hEff)) GlobalFree(hEff);
+            } else {
+                GlobalFree(hEff);
+            }
+        }
+    }
+
+    static UINT cfGif = RegisterClipboardFormatW(L"GIF");
+    if (cfGif != 0 && !rawGifBytes.empty()) {
+        if (HGLOBAL hGif = GlobalAlloc(GMEM_MOVEABLE, rawGifBytes.size())) {
+            if (void* ptr = GlobalLock(hGif)) {
+                std::memcpy(ptr, rawGifBytes.data(), rawGifBytes.size());
+                GlobalUnlock(hGif);
+                if (!SetClipboardData(cfGif, hGif)) GlobalFree(hGif);
+            } else {
+                GlobalFree(hGif);
+            }
+        }
+    }
+
     CloseClipboard();
     return true;
 }
@@ -3478,16 +3561,12 @@ void RunStreamingGifEncoder(std::shared_ptr<GifStreamSession> session) {
             TerminateProcess(ffProc, 1);
             WaitForSingleObject(ffProc, 5000);
         } else {
-            if (WaitForSingleObject(ffProc, 60000) == WAIT_TIMEOUT) {
-                TerminateProcess(ffProc, 1);
-                WaitForSingleObject(ffProc, 5000);
-            } else {
-                DWORD exitCode = 1;
-                GetExitCodeProcess(ffProc, &exitCode);
-                encodedOk = (exitCode == 0 && writtenFrames > 0 &&
-                             GetFileAttributesW(session->outPath.c_str()) !=
-                                 INVALID_FILE_ATTRIBUTES);
-            }
+            WaitForSingleObject(ffProc, INFINITE);
+            DWORD exitCode = 1;
+            GetExitCodeProcess(ffProc, &exitCode);
+            encodedOk = (exitCode == 0 && writtenFrames > 0 &&
+                         GetFileAttributesW(session->outPath.c_str()) !=
+                             INVALID_FILE_ATTRIBUTES);
         }
         {
             std::lock_guard<std::mutex> lock(g_ffmpegMutex);
@@ -4055,9 +4134,6 @@ DWORD WINAPI WorkerThreadProc(LPVOID) {
 
 BOOL WhTool_ModInit() {
     Wh_Log(L"Blink Screenshot tool mod initializing");
-
-    // Ensure Per-Monitor V2 DPI awareness for accurate screen coordinates
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
