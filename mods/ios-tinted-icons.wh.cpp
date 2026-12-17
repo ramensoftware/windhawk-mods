@@ -152,7 +152,7 @@ remembers which ones are already recolored, so nothing is painted twice.
 #include <thumbcache.h>
 #include <cmath>
 #include <mutex>
-#include <new>
+#include <atomic>
 #include <unordered_map>
 #include <vector>
 
@@ -174,7 +174,7 @@ static Palette g_pal, g_folderPal;
 static Mode g_mode = Mode::Soft;
 static FolderMode g_folder = FolderMode::Same;
 static int g_brightness = 0;
-static bool g_tintTray = false;
+static std::atomic<bool> g_tintTray{false};
 static unsigned g_settingsStamp = 0;
 static bool g_isExplorer = true;  // in other apps (Open/Save dialogs) only folders are recolored
 
@@ -562,7 +562,7 @@ static void ProcessIcon(HICON icon, HBITMAP bmp, HBITMAP mask, BOOL isIcon) {
     bool tintTray;
     {
         std::lock_guard<std::mutex> l(g_settingsLock);
-        tintTray = g_tintTray;
+        tintTray = g_tintTray.load();
     }
     const BYTE m = MarkOf(icon);
     t_lastBmp = bmp;
@@ -640,38 +640,8 @@ static HBITMAP CopyDib(HBITMAP src) {
     return copy;
 }
 
-// The thumbnail cache hands every caller the same bitmap and keeps it: recolor a private copy instead.
-struct TintedSharedBitmap final : ISharedBitmap {
-    LONG refs = 1;
-    HBITMAP bmp;
-    WTS_ALPHATYPE alpha;
-    TintedSharedBitmap(HBITMAP b, WTS_ALPHATYPE a) : bmp(b), alpha(a) {}
-    ~TintedSharedBitmap() { if (bmp) DeleteObject(bmp); }
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
-        if (!out) return E_POINTER;
-        if (riid == __uuidof(IUnknown) || riid == __uuidof(ISharedBitmap)) { *out = this; AddRef(); return S_OK; }
-        *out = nullptr;
-        return E_NOINTERFACE;
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs); }
-    ULONG STDMETHODCALLTYPE Release() override { const LONG r = InterlockedDecrement(&refs); if (!r) delete this; return r; }
-    HRESULT STDMETHODCALLTYPE GetSharedBitmap(HBITMAP* out) override { if (!out) return E_POINTER; *out = bmp; return bmp ? S_OK : E_UNEXPECTED; }
-    HRESULT STDMETHODCALLTYPE GetSize(SIZE* sz) override {
-        BITMAP bm;
-        if (!sz) return E_POINTER;
-        if (!bmp || !GetObjectW(bmp, sizeof(bm), &bm)) return E_UNEXPECTED;
-        *sz = {bm.bmWidth, bm.bmHeight < 0 ? -bm.bmHeight : bm.bmHeight};
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetFormat(WTS_ALPHATYPE* a) override { if (!a) return E_POINTER; *a = alpha; return S_OK; }
-    HRESULT STDMETHODCALLTYPE InitializeBitmap(HBITMAP b, WTS_ALPHATYPE a) override {
-        if (bmp) DeleteObject(bmp);
-        bmp = b; alpha = a;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE Detach(HBITMAP* out) override { if (!out) return E_POINTER; *out = bmp; bmp = nullptr; return *out ? S_OK : E_UNEXPECTED; }
-};
-
+// The thumbnail cache hands every caller the same bitmap and keeps it: recolor a private copy and wrap it
+// in a Windows-owned SharedBitmap, so nothing of the mod outlives it.
 static void TintSharedBitmap(ISharedBitmap** out) {
     HBITMAP bmp = nullptr;
     WTS_ALPHATYPE alpha = WTSAT_ARGB;
@@ -680,8 +650,17 @@ static void TintSharedBitmap(ISharedBitmap** out) {
     HBITMAP copy = CopyDib(bmp);
     if (!copy) return;
     if (!TintThumbBitmap(copy)) { DeleteObject(copy); return; }
-    auto* tinted = new (std::nothrow) TintedSharedBitmap(copy, alpha);
-    if (!tinted) { DeleteObject(copy); return; }
+    static const CLSID clsidSharedBitmap = {0x4db26476, 0x6787, 0x4046, {0xb8, 0x36, 0xe8, 0x41, 0x2a, 0x9e, 0x8a, 0x27}};
+    ISharedBitmap* tinted = nullptr;
+    if (FAILED(CoCreateInstance(clsidSharedBitmap, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&tinted))) || !tinted) {
+        DeleteObject(copy);
+        return;
+    }
+    if (FAILED(tinted->InitializeBitmap(copy, alpha))) {  // takes ownership on success
+        DeleteObject(copy);
+        tinted->Release();
+        return;
+    }
     (*out)->Release();
     *out = tinted;
 }
@@ -738,10 +717,10 @@ static void HookThumbnails() {
 }
 
 static HANDLE g_stopEvent, g_hookThread;
-static bool g_trayProcess, g_trayTinted;  // this process owns the taskbar; tray tint the apps' icons were sent with
+static std::atomic<bool> g_trayProcess, g_trayTinted;  // this process owns the taskbar; tray tint the apps' icons were sent with
 
 static void AskAppsToReAddTrayIcons() {
-    g_trayTinted = g_tintTray;
+    g_trayTinted = g_tintTray.load();
     PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
 }
 
@@ -788,15 +767,21 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+static bool OwnsTaskbar() {
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    DWORD pid = 0;
+    return tray && GetWindowThreadProcessId(tray, &pid) && pid == GetCurrentProcessId();
+}
+
 // SHCNE_ASSOCCHANGED is system-wide: one sender is enough (the taskbar process, or any Explorer without a taskbar)
 static bool ShellNotifier() {
-    return g_trayProcess || (g_isExplorer && !FindWindowW(L"Shell_TrayWnd", nullptr));
+    return OwnsTaskbar() || (g_isExplorer && !FindWindowW(L"Shell_TrayWnd", nullptr));
 }
 
 void Wh_ModAfterInit() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (g_stopEvent) g_hookThread = CreateThread(nullptr, 0, HookTrayThread, nullptr, 0, nullptr);
-    if (GetTickCount64() > 5 * 60 * 1000) RefreshShellIcons();  // at sign-in nothing is drawn yet
+    if (OwnsTaskbar()) RefreshShellIcons();  // enabled on a running Explorer; at Explorer start nothing is drawn yet
 }
 
 void Wh_ModBeforeUninit() {
