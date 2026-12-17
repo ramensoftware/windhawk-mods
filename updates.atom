@@ -2,12 +2,44 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-17T19:00:33.000Z</updated>
+    <updated>2026-12-17T20:01:54.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Explorer Translucent Menus 1.4.0]]></title>
+        <id>https://windhawk.net/mods/explorer-translucent-menus#0be6894bc141a085f00b96fd17ac178ebadb6a3e</id>
+        <link href="https://windhawk.net/mods/explorer-translucent-menus"/>
+        <updated>2026-12-17T20:01:54.000Z</updated>
+        <content type="html"><![CDATA[<h3>Added</h3>
+<ul>
+<li>Hot-reloading for appearance &amp; behavior settings: Changes to colors, tint opacity, non-Native materials, hover highlight style/geometry, click fade mode &amp; duration, corner style, border settings, icon repair, and individual tooltip toggles now apply immediately without reloading the mod; full reload is only requested when hook or subclass topology changes.</li>
+<li>Status bar view button tooltips (styleStatusBarTooltips): Enabled by default; styles the Details and Large thumbnails button tooltips in File Explorer's status bar (including unthemed DirectUI tooltips).</li>
+<li>Expanded corner styles (cornerStyle): Replaced roundedCorners with none (DWMWCP_DONOTROUND), small (DWMWCP_ROUNDSMALL, default), and round (DWMWCP_ROUND). Tooltips and InfoTips stay capped at DWMWCP_ROUNDSMALL when rounding is enabled, and DWMWA_WINDOW_CORNER_PREFERENCE is protected from late Shell/UxTheme overwrites.</li>
+<li>System accent hover highlight: Added accent support to hoverHighlight.highlightColor to follow the Windows accent color.</li>
+<li>Custom DWM border color (borderColor): Preserved hideMenuBorder (default true) for backward compatibility and added borderColor (native, accent, or #RRGGBB) when borders are shown, suppressing inner GDI/UxTheme outlines to avoid double borders.</li>
+<li>Configurable click fade duration: Added hoverHighlight.selectionFadeDuration (50–2000 ms, default 350 ms) for the Recreate fade animation mode.</li>
+<li>Classic Win32/UAH highlight margin alignment: Added hoverHighlight.alignUahHighlight (enabled by default) to expand hover highlights horizontally to the full item row on native Win32 menus such as the title bar menu.</li>
+<li>Simplified Chinese (zh-CN) localization: Added Chinese translations for all settings while keeping Windows material names and Tooltip untranslated.</li>
+</ul>
+<h3>Performance</h3>
+<ul>
+<li>Optimized DrawHighlight hot path: Extracted FillHighlightBits() to skip exterior margins and bulk-fill solid interior spans without per-pixel sqrt, and eliminated per-hover backup DIB allocations.</li>
+<li>Lifecycle &amp; rendering hardening: Tightened CreateWindowExW fast-path filtering and top-level tooltip attachment checks for safe unload, scoped FillRect tooltip clearing strictly to unthemed tooltips with valid brushes, added degenerate-rect guards for status bar detection, and cached per-popup corner/border attributes against mid-popup hot-reload tearing.</li>
+</ul>
+<h3>Upgrade Notes</h3>
+<ul>
+<li>roundedCorners was replaced by cornerStyle (default small). If you previously disabled rounded corners, set Corner style to Square (DWMWCP_DONOTROUND).</li>
+<li>hideMenuBorder is preserved so existing border preferences carry over automatically; disable Hide menu border to use Menu border color.</li>
+</ul>
+]]></content>
+        <author>
+            <name>alkali210</name>
+            <uri>https://github.com/alkali210</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Mac OS 27 Finder Bar 1.3.0]]></title>
         <id>https://windhawk.net/mods/mac-os-27-finder-bar#b281c15b9f2dc158f2d30aa6de5576f80ff76131</id>
@@ -816,26 +848,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>igoredm</name>
             <uri>https://github.com/igoredm</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Glass Widget Bar 0.7.0]]></title>
-        <id>https://windhawk.net/mods/glass-widget-bar#429f4d4a92e7f0b24177652d07d5f3536daaaa7c</id>
-        <link href="https://windhawk.net/mods/glass-widget-bar"/>
-        <updated>2026-12-16T11:02:52.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Choose the display from the right-click menu.</li>
-<li>Free positioning: drag the bar anywhere, across displays; the glass follows the wallpaper while you drag. <strong>Lock position</strong> keeps it in place.</li>
-<li>Vertical mode from the right-click menu, remembered for your account.</li>
-<li>Light theme next to the default dark theme.</li>
-<li>Chinese calendar headers now show distinct weekdays (一 二 三 … 日) instead of the same character seven times.</li>
-<li>New readme GIF showing all 28 languages.</li>
-<li>Display selection, free positioning across monitors and the light theme were suggested by @mikeLKM in #8741. Thank you!</li>
-</ul>
-]]></content>
-        <author>
-            <name>TheRealAlperN</name>
-            <uri>https://github.com/Thevzai</uri>
         </author>
     </entry>
 </feed>

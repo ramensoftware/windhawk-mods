@@ -8993,7 +8993,7 @@
         "ratingUsers": 49,
         "reviews": 0,
         "trendingSorting": 7.298744051348494,
-        "updated": 1795575772000,
+        "updated": 1797537714000,
         "users": 1669
       },
       "metadata": {
@@ -9002,14 +9002,14 @@
         ],
         "author": "alkali210",
         "compilerOptions": "-ldwmapi -luxtheme -lgdi32 -ladvapi32 -lcomctl32 -lmsimg32",
-        "description": "对 Explorer 经典上下文菜单应用半透明材质和可选无边框",
+        "description": "对 Explorer 经典上下文菜单应用半透明材质",
         "github": "https://github.com/alkali210",
         "include": [
           "explorer.exe"
         ],
         "license": "GPL-3.0-or-later",
         "name": "Explorer 上下文菜单半透明",
-        "version": "1.3.2"
+        "version": "1.4.0"
       },
       "metadataEnglish": {
         "description": "Translucent materials and optional borderless classic context menus for File Explorer",
