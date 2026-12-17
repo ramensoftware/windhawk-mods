@@ -771,6 +771,7 @@ constexpr int kNoGalleryTarget = -1;
 constexpr int kGalleryDismiss = -3;
 int g_pressedGalleryTarget = kNoGalleryTarget;
 constexpr UINT kReloadSettings = WM_APP + 10;
+constexpr UINT kTerminalSourcesSaved = WM_APP + 24;
 constexpr UINT kWallpaperChangeDone = WM_APP + 11;
 constexpr UINT kWallpaperTransitionVisible = WM_APP + 20;
 constexpr UINT kRestoreDesktopFrame = WM_APP + 21;
@@ -1998,6 +1999,9 @@ static std::wstring ScalarBase(PCWSTR key, PCWSTR fallback = L"", bool numeric =
 static void Open(HWND host);
 static void Close();
 static void NotifyWindhawkSettingsChanged();
+static bool StartTerminalSourcesSave(HWND owner, SettingsDraft changes, std::wstring& error);
+static std::wstring FinishTerminalSourcesSave(bool& saved);
+static void JoinTerminalSourcesSave();
 static void CapturePickerDraft(bool opening = false);
 static bool MigrateLegacySettings();
 static std::atomic<bool> migrationReviewPending{false};
@@ -2031,10 +2035,10 @@ std::wstring NormalizeWallpaperSource(std::wstring path) {
     return path;
 }
 
-std::vector<std::wstring> ReadWallpaperSourceList(PCWSTR key, bool paths) {
+std::vector<std::wstring> ReadWallpaperSourceList(PCWSTR key, bool paths, bool includePreview = true) {
     std::vector<std::wstring> entries;
     const auto base = native_settings::RawArray(key);
-    const auto value = native_settings::Resolve(key, native_settings::ArrayBase(key, base)).value_or(base);
+    const auto value = native_settings::Resolve(key, native_settings::ArrayBase(key, base), includePreview).value_or(base);
     for (size_t start = 0; start < value.size();) {
         const size_t end = value.find(L'\n', start);
         auto entry = value.substr(start, end == value.npos ? end : end - start);
@@ -18072,6 +18076,8 @@ struct TerminalSourcesState {
     std::wstring directory, status, previousSearch;
     std::vector<std::wstring> directories;
     bool previousExpanded = false;
+    bool saving = false;
+    bool reloadPending = false;
 };
 TerminalSourcesState g_terminalSources;
 constexpr PCWSTR kTerminalSourceKeys[] = {
@@ -18153,12 +18159,19 @@ void OpenTerminalSources() {
         return;
     }
     auto& st = g_terminalSources;
+    if (st.saving) return;
     st = {};
-    if (!g_folder.empty()) st.rows[0].push_back(g_folder);
-    st.rows[0].insert(st.rows[0].end(), g_wallpaperSources.additionalFolders.begin(),
-                       g_wallpaperSources.additionalFolders.end());
-    st.rows[1] = g_wallpaperSources.excludedFolders;
-    st.rows[2] = g_wallpaperSources.excludedFilenames;
+    for (size_t i = 0; i < st.rows.size(); ++i)
+        st.rows[i] = ReadWallpaperSourceList(kTerminalSourceKeys[i], i != 2, false);
+    const auto unified = UserStorageName(L"unifiedWallpaperFoldersUsed");
+    const auto folderKey = kTerminalSourceKeys[0];
+    const auto base = native_settings::ArrayBase(folderKey, native_settings::RawArray(folderKey));
+    if (st.rows[0].empty() && ReadStringSetting(unified.c_str()).empty() &&
+        !native_settings::Resolve(folderKey, base, false)) {
+        if (!base.empty()) st.rows[0].push_back(NormalizeWallpaperSource(base));
+        const auto legacy = ReadWallpaperSourceList(L"General.additionalWallpaperFolders", true, false);
+        st.rows[0].insert(st.rows[0].end(), legacy.begin(), legacy.end());
+    }
     st.initial = st.rows;
     st.previousExpanded = g_searchExpanded;
     const int length = GetWindowTextLengthW(g_searchEdit);
@@ -18175,7 +18188,7 @@ void OpenTerminalSources() {
     TerminalSourcesRefresh();
 }
 void CloseTerminalSources() {
-    if (!g_terminalSourcesActive) return;
+    if (!g_terminalSourcesActive || g_terminalSources.saving) return;
     // Suppress EN_CHANGE while restoring the exact previous search text.
     if (g_searchEdit) {
         SetWindowTextW(g_searchEdit, g_terminalSources.previousSearch.c_str());
@@ -18188,6 +18201,7 @@ void CloseTerminalSources() {
 }
 void TerminalSourceAdd(std::wstring value) {
     auto& st = g_terminalSources;
+    if (st.saving) return;
     if (value.empty() && st.group != 2) value = st.directory;
     value = TerminalTrim(std::move(value));
     if (value.empty()) {
@@ -18217,6 +18231,7 @@ void TerminalSourceAdd(std::wstring value) {
 }
 void TerminalSourceRemove(size_t index) {
     auto& st = g_terminalSources;
+    if (st.saving) return;
     auto& rows = st.rows[st.group];
     if (index >= rows.size()) {
         st.status = L"No entry selected.";
@@ -18229,42 +18244,55 @@ void TerminalSourceRemove(size_t index) {
 }
 void TerminalSourcesSave() {
     auto& st = g_terminalSources;
+    if (st.saving) return;
     if (st.rows == st.initial) {
         CloseTerminalSources();
         return;
     }
-    auto next = native_settings::Snapshot();
-    for (int i = 0; i < 3; ++i) {
+    native_settings::SettingsDraft changes;
+    for (size_t i = 0; i < st.rows.size(); ++i) {
         if (st.rows[i] == st.initial[i]) continue;
-        const auto key = kTerminalSourceKeys[i];
-        auto base = native_settings::ArrayBase(key, native_settings::RawArray(key));
-        std::wstring value;
+        auto& value = changes[kTerminalSourceKeys[i]];
         for (const auto& entry : st.rows[i]) {
             if (!value.empty()) value += L"\n";
             value += entry;
         }
-        // Explicit empty source list must not revive the old scalar setting.
-        next[key] = {std::move(base), std::move(value)};
     }
-    if (!native_settings::Store(std::move(next), g_hostWindow)) {
-        st.status = L"Could not save local settings.";
-        return;
+    std::wstring error;
+    if (!native_settings::StartTerminalSourcesSave(g_pickerWindow, std::move(changes), error)) {
+        st.status = std::move(error);
+    } else {
+        st.saving = true;
+        st.status = L"Saving to Windhawk. Check for a Windows approval prompt.";
     }
-    if (st.rows[0] != st.initial[0]) {
-        const auto marker = UserStorageName(L"unifiedWallpaperFoldersUsed");
-        if (!marker.empty()) Wh_SetStringValue(marker.c_str(), L"1");
-        g_folder = st.rows[0].empty() ? L"" : st.rows[0].front();
-        const auto snapshot = UserStorageName(L"wallpaperFolderSettingSnapshot");
-        if (!snapshot.empty()) Wh_SetStringValue(snapshot.c_str(), g_folder.c_str());
-        PersistFolder();
-        g_wallpaperSources.additionalFolders = st.rows[0];
-        if (!g_wallpaperSources.additionalFolders.empty())
-            g_wallpaperSources.additionalFolders.erase(g_wallpaperSources.additionalFolders.begin());
+    TerminalSourcesRefresh();
+}
+
+void TerminalSourcesSaveCompleted() {
+    auto& st = g_terminalSources;
+    bool saved = false;
+    auto error = native_settings::FinishTerminalSourcesSave(saved);
+    st.saving = false;
+    const bool reloadPending = st.reloadPending;
+    st.reloadPending = false;
+    if (saved) {
+        if (st.rows[0] != st.initial[0]) {
+            const auto marker = UserStorageName(L"unifiedWallpaperFoldersUsed");
+            if (!marker.empty()) Wh_SetStringValue(marker.c_str(), L"1");
+        }
+        if (error.empty()) {
+            CloseTerminalSources();
+        } else {
+            st.initial = st.rows;
+            st.status = std::move(error);
+        }
+        native_settings::pickerSettingsRevision.fetch_add(1);
+        PostMessageW(g_hostWindow, kReloadSettings, 1, 0);
+    } else {
+        st.status = std::move(error);
+        if (reloadPending) PostMessageW(g_hostWindow, kReloadSettings, 0, 0);
     }
-    g_wallpaperSources.excludedFolders = st.rows[1];
-    g_wallpaperSources.excludedFilenames = st.rows[2];
-    CloseTerminalSources();
-    StartImageScan();
+    if (g_terminalSourcesActive) TerminalSourcesRefresh();
 }
 void TerminalSourcesCommand(std::wstring input) {
     auto& st = g_terminalSources;
@@ -18388,8 +18416,11 @@ TerminalSourcesLayout GetTerminalSourcesLayout(const ProjectionLayout& layout) {
     result.status = {left, bottom, right, bottom + result.line};
     result.help = layout.terminalHelp;
     result.help.top = result.status.bottom;
-    result.save = {right - 100, result.help.top, right, result.help.bottom};
-    result.back = {right - 205, result.help.top, right - 105, result.help.bottom};
+    const LONG saveWidth = result.line * 11;
+    const LONG backWidth = result.line * 6;
+    result.save = {right - saveWidth, result.help.top, right, result.help.bottom};
+    result.back = {result.save.left - backWidth, result.help.top,
+                   result.save.left - 4, result.help.bottom};
     return result;
 }
 
@@ -19040,7 +19071,8 @@ bool DrawProjection(const DRAWITEMSTRUCT* item) {
             help.right = panel.back.left - 4;
             label(L"Tab category | Enter command | Del remove | Esc back", help, false, false, detail);
             label(L"[ Cancel ]", panel.back, true, false, detail);
-            label(st.rows != st.initial ? L"[ Save * ]" : L"[ Save ]", panel.save, true, false, accent);
+            label(st.saving ? L"[ Saving… ]" : L"[ Save to Windhawk ]",
+                  panel.save, true, false, st.saving ? detail : accent);
         } else {
         pane(layout.terminalList, g_searchQuery.empty() ? L"All [Name]" : L"Matches [Name]", accent);
         pane(layout.terminalRotation, L"Rotation", detail);
@@ -23220,7 +23252,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             }
             break;
         case WM_ACTIVATE:
-            if (LOWORD(wParam) == WA_INACTIVE) {
+            if (LOWORD(wParam) == WA_INACTIVE && !g_terminalSources.saving) {
                 HWND activated = (HWND)lParam;
                 if (!activated ||
                     GetAncestor(activated, GA_ROOTOWNER) != hwnd) {
@@ -23229,6 +23261,7 @@ LRESULT CALLBACK PickerProc(HWND hwnd, UINT message, WPARAM wParam,
             }
             return 0;
         case WM_CLOSE:
+            if (g_terminalSourcesActive && g_terminalSources.saving) return 0;
             // TrackPopupMenuEx runs its own loop; end it before hiding the
             // picker so its native popup cannot remain stranded onscreen.
             if (g_breadcrumbMenuDismissActive) {
@@ -23915,13 +23948,19 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 }
             }
             return 0;
+        case kTerminalSourcesSaved:
+            TerminalSourcesSaveCompleted();
+            return 0;
         case kReloadSettings:
         {
+            if (g_terminalSources.saving) {
+                g_terminalSources.reloadPending = true;
+                return 0;
+            }
             const auto revision = native_settings::pickerSettingsRevision.load();
             if (wParam == 1 && native_settings::appliedPickerSettingsRevision == revision)
                 return 0;
             native_settings::ObserveWindhawkSettings();
-            if (g_terminalSourcesActive) CloseTerminalSources();
             const auto previousView = g_pickerView;
             const int previousLayout = ActivePickerLayoutValue();
             const std::wstring previousFolder = g_folder;
@@ -23978,6 +24017,7 @@ LRESULT CALLBACK HostProc(HWND hwnd, UINT message, WPARAM wParam,
                 }
             }
             LoadSettings();
+            if (g_terminalSourcesActive && !IsTerminalPicker()) CloseTerminalSources();
             RefreshDesktopFrame(hwnd);
             EnsurePickerCycleStateInitialized();
             RememberActivePickerSubview();
@@ -26214,7 +26254,7 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
             return status;
         }
         const std::wstring_view valueName(name, chars);
-        if (valueName == L"General.wallpaperFolder") {
+        if (valueName == L"General.wallpaperFolder" && listEnds.contains(L"General.wallpaperFolder")) {
             obsoleteSettings.emplace_back(valueName);
             continue;
         }
@@ -26320,7 +26360,7 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
 }
 
 static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& values,
-                                    HWND owner, std::wstring& error) {
+                                    const SettingsDraft& changes, HWND owner, std::wstring& error) {
     const auto storage = LocateWindhawkStorage();
     if (storage.root.empty()) {
         error = L"Could not locate Windhawk settings storage.";
@@ -26329,6 +26369,8 @@ static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& val
     const auto cli = storage.root + L"\\windhawk-cli.exe";
     const auto attrs = GetFileAttributesW(cli.c_str());
     DWORD result;
+    std::vector<WindhawkSettingValue> partial;
+    const auto* writtenValues = &values;
     if (attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
         LockedTempFile file;
         result = file.Create(L"settings.json", ToUtf8(WindhawkSettingsJson(values)));
@@ -26346,7 +26388,14 @@ static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& val
         error = L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.";
         return false;
     } else {
-        result = WriteWindhawkRegistry(storage, values, owner);
+        if (!changes.empty()) {
+            for (const auto& entry : values) {
+                const auto key = entry.name.substr(0, entry.name.find(L'['));
+                if (changes.contains(key)) partial.push_back(entry);
+            }
+            writtenValues = &partial;
+        }
+        result = WriteWindhawkRegistry(storage, *writtenValues, owner);
     }
     if (result != ERROR_SUCCESS) {
         error = result == ERROR_CANCELLED ? L"Save canceled. Your unsaved changes are still active."
@@ -26354,7 +26403,7 @@ static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& val
         return false;
     }
     // Report success only when Windhawk can read the synced settings.
-    for (const auto& entry : values) {
+    for (const auto& entry : *writtenValues) {
         if (entry.type == 1 || entry.type == 2) {
             if (Wh_GetIntSetting(entry.name.c_str()) == wcstol(entry.value.c_str(), nullptr, 10)) continue;
         } else if (ReadWindhawkStringSetting(entry.name.c_str()) == entry.value) {
@@ -26370,14 +26419,17 @@ static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& val
 // and signals completion without calling into either Settings UI.
 struct SettingsSave {
     HWND window{};
-    SettingsDraft draft;
+    HWND notifyWindow{};
+    UINT notifyMessage{};
+    SettingsDraft draft, changes;
     std::vector<WindhawkSettingValue> values;
     Overrides legacy;
     std::wstring error;
     bool saved = false;
 };
-static SettingsSave pendingSave;
-static HANDLE saveThread{};
+static SettingsSave pendingSave, terminalSave;
+static HANDLE saveThread{}, terminalSaveThread{};
+static std::atomic<bool> saveInProgress{false};
 
 static bool RetireSavedOverrides(const Overrides& saved) {
     std::lock_guard lock(overrideMutex);
@@ -26395,23 +26447,39 @@ static bool RetireSavedOverrides(const Overrides& saved) {
     return true;
 }
 
-static DWORD WINAPI SaveSettingsWorker(void*) {
+static DWORD WINAPI SaveSettingsWorker(void* parameter) {
+    auto& save = *static_cast<SettingsSave*>(parameter);
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     try {
-        pendingSave.saved = WriteSettingsToWindhawk(
-            pendingSave.values, pendingSave.window, pendingSave.error);
-        if (pendingSave.saved) {
-            if (!RetireSavedOverrides(pendingSave.legacy)) {
-                pendingSave.error = L"Saved to Windhawk, but old local overrides could not be cleared.";
+        save.saved = WriteSettingsToWindhawk(save.values, save.changes, save.window, save.error);
+        if (save.saved) {
+            if (!RetireSavedOverrides(save.legacy)) {
+                save.error = L"Saved to Windhawk, but old local overrides could not be cleared.";
             }
-            ReloadLiveDraft();
+            if (save.changes.empty()) ReloadLiveDraft();
         }
     } catch (...) {
-        pendingSave.error = L"Could not save to Windhawk.";
+        save.error = L"Could not save to Windhawk.";
     }
     if (SUCCEEDED(com)) CoUninitialize();
-    if (!g_shuttingDown.load()) PostMessageW(pendingSave.window, saveDraftCompleted, 0, 0);
+    if (!g_shuttingDown.load()) PostMessageW(save.notifyWindow, save.notifyMessage, 0, 0);
     return 0;
+}
+
+static bool LaunchSettingsSave(SettingsSave request, SettingsSave& slot,
+                               HANDLE& thread, std::wstring& error) {
+    if (g_shuttingDown.load() || saveInProgress.exchange(true)) {
+        error = L"Another Save to Windhawk is already in progress.";
+        return false;
+    }
+    slot = std::move(request);
+    if (GetForegroundWindow() != slot.window) SetForegroundWindow(slot.window);
+    thread = CreateThread(nullptr, 0, SaveSettingsWorker, &slot, 0, nullptr);
+    if (thread) return true;
+    slot = {};
+    saveInProgress.store(false);
+    error = L"Could not start saving to Windhawk.";
+    return false;
 }
 
 static bool StartSettingsSave(HWND window, const SettingsDraft& initial,
@@ -26420,20 +26488,47 @@ static bool StartSettingsSave(HWND window, const SettingsDraft& initial,
     MergePickerDraft(draft);
     if (!ValidateSettingsDraft(initial, draft, error)) return false;
     // Freeze the complete draft before the approval prompt can appear.
-    pendingSave = {window, draft, BuildWindhawkSettings(draft), Snapshot(), {}, false};
-    if (GetForegroundWindow() != window) SetForegroundWindow(window);
-    saveThread = CreateThread(nullptr, 0, SaveSettingsWorker, nullptr, 0, nullptr);
-    if (saveThread) return true;
-    pendingSave = {};
-    error = L"Could not start saving to Windhawk.";
-    return false;
+    return LaunchSettingsSave({window, window, saveDraftCompleted, draft, {},
+                               BuildWindhawkSettings(draft), Snapshot(), {}, false},
+                              pendingSave, saveThread, error);
 }
 
-static void JoinSettingsSave() {
-    if (!saveThread) return;
-    WaitForSingleObject(saveThread, INFINITE);
-    CloseHandle(saveThread);
-    saveThread = nullptr;
+static bool StartTerminalSourcesSave(HWND owner, SettingsDraft changes, std::wstring& error) {
+    // The CLI replaces the full configuration. Read Windhawk's raw values
+    // and only overlay the lists explicitly edited in Terminal.
+    SettingsDraft raw;
+    for (const auto& section : storageSections) {
+        for (const auto& page : section.pages) {
+            for (const auto& field : page.fields) {
+                const auto edit = changes.find(field.key);
+                raw[field.key] = edit != changes.end() ? edit->second : RawFieldValue(field);
+            }
+        }
+    }
+    auto legacy = Snapshot();
+    std::erase_if(legacy, [&](const auto& entry) { return !changes.contains(entry.first); });
+    return LaunchSettingsSave({owner, g_hostWindow, kTerminalSourcesSaved, {},
+                               std::move(changes), BuildWindhawkSettings(raw), std::move(legacy), {}, false},
+                              terminalSave, terminalSaveThread, error);
+}
+
+static void JoinSaveThread(HANDLE& thread) {
+    if (!thread) return;
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    thread = nullptr;
+    saveInProgress.store(false);
+}
+
+static void JoinSettingsSave() { JoinSaveThread(saveThread); }
+static void JoinTerminalSourcesSave() { JoinSaveThread(terminalSaveThread); }
+
+static std::wstring FinishTerminalSourcesSave(bool& saved) {
+    JoinTerminalSourcesSave();
+    auto completed = std::move(terminalSave);
+    terminalSave = {};
+    saved = completed.saved;
+    return std::move(completed.error);
 }
 
 static std::wstring FinishSettingsSave(SettingsDraft& initial, SettingsDraft& draft) {
@@ -29430,6 +29525,7 @@ void WhTool_ModUninit() {
         CloseHandle(g_uiThread);
         g_uiThread = nullptr;
     }
+    native_settings::JoinTerminalSourcesSave();
     if (g_wallpaperThread) {
         WaitForSingleObject(g_wallpaperThread, INFINITE);
         CloseHandle(g_wallpaperThread);
