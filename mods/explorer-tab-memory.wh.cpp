@@ -15,17 +15,20 @@
 # Explorer Tab Memory Saver
 
 Close the last File Explorer window with your tabs open. Reopen Explorer
-to Home or This PC and the folder you were using appears first. Your
-other tabs reopen in the background on supported Windows 11 builds.
+to Home or This PC and the folder you were using appears first. On
+supported Windows 11 builds, your other tabs load in the background
+without flashing each folder on screen.
 
 Opening a specific folder keeps it selected. If it was already in the
 saved session, the mod reuses its position. Duplicate tabs are preserved.
 Windows supplies the order, which may differ after dragging tabs.
 
-This mod uses Explorer's own tab commands to restore folders in one
-window with Windhawk alone. [Explorer Tabs Session Saver](https://windhawk.net/mods/explorer-tabs-session-saver)
-and [Explorer Tabs Session Saver Revamped](https://windhawk.net/mods/explorer-tabs-session-saver-revamped)
-need a separate utility to group restored folders in one window.
+Saver restores your tabs in one window using Windhawk alone.
+
+Want to pin tabs, search open folders or organize projects into workspaces?
+[Explorer Tab Manager](https://github.com/MXXQN/explorer-tab-manager)
+includes session restore and all three features. Disable Saver before
+enabling Tab Manager.
 
 The mod runs in Windhawk's dedicated tool process. Each Windows account
 has its own encrypted session. Requires Windows 11 with native tabs.
