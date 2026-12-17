@@ -1,9 +1,10 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout
-// @version         0.9.1
+// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, and a print layout
+// @version         0.10.0
 // @author          Analytic Endeavors
+// @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
 // @include         olk.exe
 // @architecture    x86-64
@@ -15,17 +16,20 @@
 /*
 # Outlook Refined
 
-By Reid Havens, co-founder of
-[Analytic Endeavors](https://go.analyticendeavors.com/outlook-refined), who builds tools
-like this one for the community.
-
 Restyles the new Outlook for Windows (olk.exe) from inside its own page. The mod
 adds one script to each Outlook window when the window is created, and the
 script stops at once unless the page is one of Outlook's own. It opens no ports
 and brings nothing of its own down from the network: every asset it draws with
 is in this file. It reads your account addresses from Outlook's own storage, to
-label the folder tree, and with the agenda, month grid or Other card on it calls
-Outlook's mail service as described below.
+label the folder tree. It calls Outlook's mail service when the agenda, month
+grid or Other card is on, and after each From switch, as described below.
+
+[![Visit analyticendeavors.com](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/visit-analyticendeavors-v1.png)](https://analyticendeavors.com/?utm_source=outlook-refined&utm_medium=windhawk-readme&utm_campaign=readme-cta)
+
+**Made by Analytic Endeavors.** We're Microsoft MVPs who help teams get more from Power BI and
+Microsoft Fabric: report design, semantic models, training and custom apps. This mod is one of
+our free community tools. If your team needs a hand with its data and reporting work, we'd like
+to hear from you.
 
 ![Folder pane](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/folder-pane.png)
 
@@ -36,8 +40,13 @@ Outlook window the next time you switch to it.
 your calendar and inbox through Outlook's own mail service, from inside its
 page, signed with the session Outlook already holds: the mod keeps the request
 headers Outlook sets, in memory, and reuses them. Those features refresh every
-few minutes while they are on, and each is off until you turn it on. Nothing is
-stored, logged or sent anywhere else, and no credential is written down.
+few minutes while they are on, and each is off until you turn it on. Switch
+From in place is on by default and uses the same service after a From switch:
+it looks up the new draft, checks that the old draft (and, for a reply,
+Outlook's copy of the original in the new account) sits in that account's
+Drafts folder, and moves those up to two items to Deleted Items, where they can
+be recovered. Turn off Switch From in place to stop it. Nothing is stored,
+logged or sent anywhere else, and no credential is written down.
 
 **Where your edits are kept.** Groups, renames, folds, account order, folder
 colors and the pane and card sizes are saved in Windhawk's own storage for this mod, so they
@@ -72,7 +81,19 @@ Choose a date. Later today shows while Outlook offers it, times follow Outlook's
 12 or 24-hour clock, and a choice a week out shows its date. Each choice is
 handed to Outlook's own snooze code inside the page,
 so the message is snoozed exactly as Outlook's own presets do it; the mod sends
-nothing itself. A message open in a window of its own keeps Outlook's presets.
+nothing itself. A message open in a window of its own may keep Outlook's presets.
+
+**From, another account:** picking an address from another account in a
+draft's From menu moves the draft to that account in the same window instead
+of opening a blank message: recipients, subject and text stay, the new
+account's signature goes in, and a reply keeps its thread. It is Outlook's own
+built-in switch, which ships turned off; the mod turns it on for that one
+choice. The old draft goes to Deleted Items once the new one is saved, and so
+does the copy of the original that Outlook puts in the new account's Drafts
+for a reply; each is moved only after checking it sits in Drafts. Where an
+organization does not allow items to move between accounts, Outlook opens a
+new message as before, with the recipients, subject and written text carried
+in.
 
 **Print:** printing a message prints the message, not the whole window: the
 panes, ribbon and buttons go, panes that scroll are released so nothing is cut
@@ -172,6 +193,9 @@ in English.
 - snoozeChoices: true
   $name: Snooze choices
   $description: Outlook's snooze menus offer Later today, Tomorrow AM (9 AM), Tomorrow PM (1 PM), This weekend (Saturday 9 AM), Next Monday and Next Tuesday (9 AM), and Choose a date
+- fromSwitch: true
+  $name: Switch From in place
+  $description: Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message. Where an organization does not allow items to move between accounts, the new message Outlook opens gets the recipients, subject and text written so far. On by default; after a switch it moves the old draft, and a reply's copy of the original in the new account's Drafts, to Deleted Items through Outlook's mail service. Turn it off to stop those calls
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -574,6 +598,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     readingWidth: S.readingWidth || '',
     hideRibbonGroupLabels: !!S.hideRibbonGroupLabels,
     snooze: S.snoozeChoices !== false,
+    fromSwitch: S.fromSwitch !== false,
     agenda: S.agenda !== false,
     agendaDays: Math.max(1, Math.min(14, Number(S.agendaDays) || 3)),
     monthHeatMap: S.monthHeatMap !== false,
@@ -1462,8 +1487,9 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // multi: a batch whose per-item results the caller checks itself.
   // The handful of actions that answer with a bare object rather than the usual envelope.
   const BARE_REPLY = new Set(['GetCalendarFolders']);
-  async function owa(acct, action, body, multi) {
-    const res = await session.call(acct.anchor, action, JSON.stringify({ __type: action + 'JsonRequest:#Exchange', Header: OWA_HEADER, Body: body }), ++owaCount);
+  // via: the session to send through; a popped-out window uses the main window's.
+  async function owa(acct, action, body, multi, via = session) {
+    const res = await via.call(acct.anchor, action, JSON.stringify({ __type: action + 'JsonRequest:#Exchange', Header: OWA_HEADER, Body: body }), ++owaCount);
     if (!res.ok) throw new Error(action + ' failed (' + res.status + ')');
     const json = await res.json();
     const out = (json && json.Body) || (BARE_REPLY.has(action) ? json : null);
@@ -3675,11 +3701,17 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // Outlook's module loader, reached by handing it an empty chunk. The loader keeps every
   // chunk handed to it in its list; ours carries nothing, so it is taken out again. Without
   // the loader (an Outlook built some other way) Outlook's own menus are left as they are.
+  // A window Outlook opens on its own (a message or draft popped out) draws with the main
+  // window's code; that window is the one whose modules and dispatcher are used.
+  const owaHost = () => {
+    if (window.rspackChunkOwa) return window;
+    try { const o = window.opener; return o && o.rspackChunkOwa ? o : null; } catch { return null; }
+  };
   let owaRequire = null;
   const owaModules = () => {
     if (!owaRequire) {
       try {
-        const q = window.rspackChunkOwa;
+        const q = (owaHost() || window).rspackChunkOwa;
         if (q && typeof q.push === 'function') {
           const chunk = [[Symbol('olkt')], {}, r => { owaRequire = r; }];
           q.push(chunk);
@@ -3900,6 +3932,259 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
   }
 
+  // ==== From: another account, same window ====
+  // Outlook can already move a draft to another account in the same window ("form reuse"):
+  // it keeps the recipients, puts in the new account's signature, saves the draft in the
+  // new mailbox and, for a reply, copies the original across so the reply stays in its
+  // thread. It ships switched off behind its flag cmp-form-reuse, so Outlook opens a blank
+  // message instead. The flag is turned on only while a draft's From menu hands Outlook an
+  // address in another account, and put back straight after, so choices inside one account
+  // (an alias, a shared mailbox) keep Outlook's own behavior. Whether items may move between
+  // the two accounts is the organization's policy (ItemsToOtherAccountsEnabled), which
+  // Outlook checks and the mod leaves alone; where it says no, Outlook still opens a new
+  // message, and the recipients, subject and the text written so far are carried into it.
+  // Outlook's in-place path leaves the old draft in the first account's Drafts and, for a
+  // reply, its copy of the original in the new account's Drafts; once the new draft is found
+  // saved, both go to Deleted Items. A forward keeps its copy, which Outlook may still read
+  // for the forwarded content when it sends.
+  const FORM_REUSE = 'cmp-form-reuse';
+  // Outlook's flag setter and flag store, and its recipient-line builder, found by their own
+  // source like owaDate above; looked for at most three times, 30 s apart.
+  let fromApi = null, fromApiLooked = 0, fromApiTries = 0;
+  function owaFromApi() {
+    if (fromApi || fromApiTries >= 3 || Date.now() - fromApiLooked < 30000) return fromApi;
+    fromApiLooked = Date.now();
+    const req = owaModules();
+    if (!req || !req.m) return null;
+    fromApiTries++;
+    const text = f => { try { return Function.prototype.toString.call(f); } catch { return ''; } };
+    let set = null, read = null, line = null;
+    for (const id of Object.keys(req.m)) {
+      const src = text(req.m[id]);
+      if (!src.includes('featureFlags.set(') && !src.includes('featureFlags:new Map') && !src.includes('recipientWellId:')) continue;
+      let ex;
+      try { ex = req(id); } catch { continue; }
+      for (const k of Object.keys(ex)) {
+        let f;
+        try { f = ex[k]; } catch { continue; }
+        if (typeof f !== 'function') continue;
+        const s = text(f);
+        if (!set && f.length === 3 && s.includes('featureFlags.set(') && s.includes('.toLowerCase()')) set = f;
+        else if (!read && f.length === 1 && s.includes('featureFlags:new Map')) read = f;
+        else if (!line && s.includes('recipientWellId:') && s.includes('findPeopleFeedbackManager')) line = f;
+      }
+      if (set && read && line) break;
+    }
+    return (fromApi = set && read ? { set, read, line } : null);
+  }
+  const sameAccount = (a, b) => !!a && !!b && (a.userIdentity && b.userIdentity ? a.userIdentity === b.userIdentity : lower(a.mailboxSmtpAddress) === lower(b.mailboxSmtpAddress));
+  // The props of the From menu option under `el`: the draft's view state and the account
+  // the option's address belongs to.
+  function fromOption(el) {
+    const item = el && el.closest && el.closest('[role="menuitemradio"]');
+    if (!item) return null;
+    for (let f = liveFiber(item), i = 0; f && i < 12; f = f.return, i++) {
+      const p = f.memoizedProps;
+      if (p && p.composeViewState && p.mailboxInfo && typeof p.fromAddress === 'string') return p;
+    }
+    return null;
+  }
+  // Runs before Outlook's own click handler (capture), keyboard choices included: Outlook's
+  // menu turns Enter into a click.
+  let fromRestore = null;
+  function onFromPick(ev) {
+    if (!cfg.fromSwitch) return;
+    const p = fromOption(ev.target);
+    if (!p || sameAccount(p.mailboxInfo, p.composeViewState.mailboxInfo)) return;
+    const api = owaFromApi();
+    if (!api) return;
+    let on;
+    try { on = api.read().featureFlags.get(FORM_REUSE) === true; } catch { return; }
+    // A popped-out draft runs on the main window's dispatcher, so the main window's copy of
+    // the mod watches it: the watch, its timer and the cleanup then outlive this window.
+    const host = owaHost();
+    const hostWatch = host && host !== window && host.__olkt && host.__olkt.watchFrom;
+    (typeof hostWatch === 'function' ? hostWatch : watchFrom)(p.composeViewState, api.line);
+    if (on) return;
+    clearTimeout(fromRestore);
+    fromRestore = setTimeout(() => { try { api.set(FORM_REUSE, false); } catch {} }, 0);
+    try { api.set(FORM_REUSE, true); } catch {}
+  }
+  // Outlook's actions for that one draft, read on their way through its dispatcher until the
+  // switch finishes or 60 s pass. Only one draft is watched at a time.
+  let fromWatch = null, fromSeq = 0;
+  function unwatchFrom() {
+    const w = fromWatch;
+    if (!w) return;
+    fromWatch = null;
+    clearTimeout(w.timer);
+    if (w.ctx.dispatchWithMiddleware === w.ours) w.ctx.dispatchWithMiddleware = w.orig;
+  }
+  function watchFrom(vs, line) {
+    unwatchFrom();
+    const host = owaHost();
+    const ctx = host && host.__satchelGlobalContext;
+    const orig = ctx && ctx.dispatchWithMiddleware;
+    if (typeof orig !== 'function') return;
+    const w = { ctx, orig, vs, line, seq: ++fromSeq, timer: setTimeout(unwatchFrom, 60000) };
+    w.ours = function (a) {
+      if (fromWatch === w && a) { try { onFromAction(w, a); } catch {} }
+      return orig.apply(this, arguments);
+    };
+    ctx.dispatchWithMiddleware = w.ours;
+    fromWatch = w;
+  }
+  function onFromAction(w, a) {
+    const args = a.args || [];
+    if (a.type === 'updateComposeFromMenuMailbox' && a.viewState === w.vs) {
+      // Sent once Outlook has finished saving the draft where it is, before the move: the
+      // draft's id and mailbox here are the old ones.
+      const it = w.vs.itemId;
+      w.srcBox = w.vs.mailboxInfo;
+      w.src = it && it.Id ? it.Id : null;
+    } else if (a.type === 'setReferenceItemIdForMailboxChange' && args[0] === w.vs && args[1] && args[1].Id) {
+      w.ref = args[1].Id;
+    } else if (a.type === 'finishComposeFromMenuMailboxChange' && args[0] === w.vs && w.srcBox) {
+      unwatchFrom();
+      tidyFrom(w).catch(() => {});
+    } else if (a.type === 'COMPOSE_FROM_MENU_TASK' && a.task && a.task.task === 'CreateAndOpenCompose' && a.task.oldComposeViewState === w.vs) {
+      // Outlook opens a new message instead (the policy said no, or its move failed).
+      unwatchFrom();
+      carryInto(a.task, w.line);
+    }
+  }
+  const hostSession = () => {
+    const h = owaHost();
+    const s = h && h !== window && h.__olktSession;
+    return s && s.v === SESSION_V ? s : session;
+  };
+  const fromAccount = box => {
+    const addr = lower(box && box.mailboxSmtpAddress);
+    return (box && box.type === 'UserMailbox' && addr && accountMap().find(a => a.address === addr)) || null;
+  };
+  const itemIds = id => [{ __type: 'ItemId:#Exchange', Id: id }];
+  const trash = id => ({ __type: 'DeleteItemRequest:#Exchange', ItemIds: itemIds(id), DeleteType: 'MoveToDeletedItems', SendMeetingCancellations: 'SendToNone', AffectedTaskOccurrences: 'AllOccurrences', SuppressReadReceipts: true });
+  // Whether item `id` sits in that account's own Drafts folder.
+  async function inDrafts(acct, id, via) {
+    try {
+      const [item, box] = await Promise.all([
+        owa(acct, 'GetItem', { __type: 'GetItemRequest:#Exchange', ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'IdOnly', AdditionalProperties: [PROP('item:ParentFolderId')] }, ItemIds: itemIds(id) }, false, via),
+        owa(acct, 'GetFolder', { __type: 'GetFolderRequest:#Exchange', FolderShape: { __type: 'FolderResponseShape:#Exchange', BaseShape: 'IdOnly' }, FolderIds: [{ __type: 'DistinguishedFolderId:#Exchange', Id: 'drafts' }] }, false, via),
+      ]);
+      const it = item.ResponseMessages.Items[0].Items[0], f = box.ResponseMessages.Items[0].Folders[0];
+      return !!(it.ParentFolderId && f.FolderId && it.ParentFolderId.Id === f.FolderId.Id);
+    } catch { return false; }
+  }
+  // After an in-place switch: the old draft, and a reply's copy of the original, go to
+  // Deleted Items once the new draft is found in the new mailbox, each only if it sits in
+  // its account's Drafts. Nothing is touched for a mailbox that is not one of the signed-in
+  // accounts' own, and it all stops if the mod is reloaded or another switch starts.
+  async function tidyFrom(w) {
+    const vs = w.vs, via = hostSession(), box = vs.mailboxInfo;
+    if (!w.src && !w.ref) return;
+    if (sameAccount(box, w.srcBox)) return;
+    const from = fromAccount(w.srcBox), to = fromAccount(box);
+    if (!from || !to) return;
+    const live = () => current() && cfg.fromSwitch && w.seq === fromSeq && sameAccount(vs.mailboxInfo, box);
+    let saved = false;
+    for (let i = 0; i < 20 && !saved; i++) {
+      await sleep(1000);
+      if (!live()) return;
+      const id = vs.itemId && vs.itemId.Id;
+      if (!id || id === w.src) continue;
+      try { await owa(to, 'GetItem', { __type: 'GetItemRequest:#Exchange', ItemShape: { __type: 'ItemResponseShape:#Exchange', BaseShape: 'IdOnly' }, ItemIds: itemIds(id) }, false, via); saved = true; } catch {}
+    }
+    if (!saved) return;
+    if (w.src && live() && await inDrafts(from, w.src, via) && live()) { try { await owa(from, 'DeleteItem', trash(w.src), false, via); } catch {} }
+    if (w.ref && (vs.operation === 1 || vs.operation === 2) && live() && await inDrafts(to, w.ref, via) && live()) { try { await owa(to, 'DeleteItem', trash(w.ref), false, via); } catch {} }
+  }
+  // The new message Outlook opens gets the draft's recipients, subject, importance and the
+  // text written so far; the quoted original and the old signature stay behind, and the new
+  // account's signature is added by Outlook. Recipients are copied, not shared.
+  const carriedTasks = new WeakSet();
+  function carryInto(task, line) {
+    const old = task.oldComposeViewState, init = task.initializeCompose;
+    if (carriedTasks.has(task) || typeof init !== 'function' || !old) return;
+    carriedTasks.add(task);
+    task.initializeCompose = function (n) {
+      const r = init.apply(this, arguments);
+      try { fillCompose(n, old, line); } catch {}
+      return r;
+    };
+  }
+  function fillCompose(n, old, line) {
+    if (!n.subject && old.subject) n.subject = old.subject;
+    if (old.importance) n.importance = old.importance;
+    try { carryRecipients(n, old, line); } catch {}
+    const text = writtenPart(old.content, old.bodyType);
+    if (text) n.content = asBodyType(text, old.bodyType, n.bodyType);
+  }
+  function carryRecipients(n, old, line) {
+    const base = n.toRecipientWell;
+    if (!base || typeof line !== 'function') return;
+    const rows = well => (well && well.recipients ? Array.prototype.map.call(well.recipients, r => JSON.parse(JSON.stringify(r))) : []);
+    const make = list => {
+      const w = line(n.mailboxInfo, base.findPeopleFeedbackManager, base.searchScenario, base.postMessageToHostOnComposeDirty, undefined, list);
+      return w && typeof w === 'object' && w.recipients && w.recipients.length === list.length ? w : null;
+    };
+    const to = rows(old.toRecipientWell), cc = rows(old.ccRecipientWell), bcc = rows(old.bccRecipientWell);
+    let made;
+    if (to.length && (made = make(to))) n.toRecipientWell = made;
+    if (cc.length && (made = make(cc))) { n.ccRecipientWell = made; n.isCcShown = true; }
+    if (bcc.length && (made = make(bcc))) { n.bccRecipientWell = made; n.isBccShown = true; }
+  }
+  // Text written in one body format, for a message in the other: plain text becomes escaped
+  // lines, HTML becomes its text (no DOMParser: Outlook enforces Trusted Types). Unchanged
+  // when the formats match or one is unknown.
+  function asBodyType(text, fromType, toType) {
+    const a = lower(fromType), b = lower(toType);
+    if (!a || !b || a === b) return text;
+    if (a === 'text') return '<div>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '<br>') + '</div>';
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+    return text
+      .replace(/<(style|script|head)\b[^]*?<\/\1\s*>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|h[1-6])\s*>/gi, '\n')
+      .replace(/<!--[^]*?-->|<[^>]*>/g, '')
+      .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+        if (e[0] !== '#') return named[e.toLowerCase()] ?? m;
+        const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return c > 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m;
+      })
+      .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  // The body up to Outlook's reply marker, without the signature block.
+  function writtenPart(content, type) {
+    let s = String(content || '');
+    if (lower(type) === 'text') {
+      const i = s.indexOf('\n________________________________');
+      return (i >= 0 ? s.slice(0, i) : s).trim();
+    }
+    for (const mark of ['id="appendonsend"', 'id="divRplyFwdMsg"']) {
+      const i = s.indexOf(mark);
+      if (i >= 0) s = s.slice(0, s.lastIndexOf('<', i));
+    }
+    const sig = s.indexOf('id="Signature"');
+    if (sig >= 0) {
+      // Where its end can't be found the signature stays, so nothing written after it is lost.
+      const start = s.lastIndexOf('<', sig), end = closingEnd(s, start);
+      if (end > 0) s = s.slice(0, start) + s.slice(end);
+    }
+    return s.trim();
+  }
+  // Where the element opened at `start` closes, or -1.
+  function closingEnd(s, start) {
+    const name = (/^<([a-zA-Z0-9]+)/.exec(s.slice(start)) || [])[1];
+    if (!name) return -1;
+    const tag = new RegExp(`<(/?)${name}\\b[^>]*>`, 'gi');
+    tag.lastIndex = start;
+    let depth = 0, m;
+    while ((m = tag.exec(s))) {
+      if (m[1]) { if (--depth === 0) return tag.lastIndex; }
+      else if (!m[0].endsWith('/>')) depth++;
+    }
+    return -1;
+  }
+
   let agendaShown = false;
   function ensure() {
     const navBlock = document.querySelector('[data-app-section="NavigationPane"]');
@@ -4004,6 +4289,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     document.addEventListener('keydown', onDocKey, true);
     document.addEventListener('keydown', onWellKey, true);
     document.addEventListener('contextmenu', onColorContextMenu, true);
+    document.addEventListener('click', onFromPick, true);
     themeTimer = setInterval(onThemeTick, 2000);
     window.addEventListener('resize', onResize);
     window.addEventListener('beforeprint', onBeforePrint);
@@ -4011,6 +4297,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   }
 
   window.__olkt = {
+    // A popped-out window's copy hands its From watch to this one (see onFromPick).
+    watchFrom(vs, line) { if (current() && cfg.fromSwitch) watchFrom(vs, line); },
     // `full` is passed by the mod when it is being disabled or unloaded: on top of the
     // handover cleanup it puts fetch and XHR back, so nothing of ours is left running in
     // a window that stays open. A newer install calls it without `full` and re-wraps.
@@ -4022,6 +4310,8 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       document.removeEventListener('keydown', onDocKey, true);
       document.removeEventListener('keydown', onWellKey, true);
       document.removeEventListener('contextmenu', onColorContextMenu, true);
+      document.removeEventListener('click', onFromPick, true);
+      unwatchFrom();
       navResize.disconnect();
       clearInterval(themeTimer);
       restoreFolderColors();
@@ -4270,6 +4560,7 @@ void BuildScript() {
     AddString(json, L"readingWidth");
     AddBool(json, L"hideRibbonGroupLabels");
     AddBool(json, L"snoozeChoices");
+    AddBool(json, L"fromSwitch");
     AddBool(json, L"printCompactHeader");
     AddString(json, L"printFit");
     AddBool(json, L"printKeepChartsWhole");
