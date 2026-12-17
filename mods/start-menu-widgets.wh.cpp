@@ -9,7 +9,7 @@
 // @include         explorer.exe
 // @architecture    x86-64
 // @compilerOptions -DWINRT_NO_MAKE_DETECTION -DWINRT_NO_MODULE_LOCK -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN
-// @license         GPL-v3
+// @license         GPL-3.0-or-later
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
