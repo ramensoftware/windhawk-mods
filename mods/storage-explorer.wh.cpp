@@ -1320,6 +1320,74 @@ struct DeleteJob {
     bool aborted = false;
 };
 
+// Stops deleting when the mod is unloaded, which waits for the thread.
+struct DeleteProgressSink
+    : winrt::implements<DeleteProgressSink, IFileOperationProgressSink> {
+    static HRESULT Continue() {
+        return g_unloading ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK;
+    }
+
+    STDMETHODIMP StartOperations() override { return S_OK; }
+    STDMETHODIMP FinishOperations(HRESULT) override { return S_OK; }
+    STDMETHODIMP PreRenameItem(DWORD, IShellItem*, LPCWSTR) override {
+        return S_OK;
+    }
+    STDMETHODIMP PostRenameItem(DWORD,
+                                IShellItem*,
+                                LPCWSTR,
+                                HRESULT,
+                                IShellItem*) override {
+        return S_OK;
+    }
+    STDMETHODIMP PreMoveItem(DWORD, IShellItem*, IShellItem*, LPCWSTR)
+        override {
+        return S_OK;
+    }
+    STDMETHODIMP PostMoveItem(DWORD,
+                              IShellItem*,
+                              IShellItem*,
+                              LPCWSTR,
+                              HRESULT,
+                              IShellItem*) override {
+        return S_OK;
+    }
+    STDMETHODIMP PreCopyItem(DWORD, IShellItem*, IShellItem*, LPCWSTR)
+        override {
+        return S_OK;
+    }
+    STDMETHODIMP PostCopyItem(DWORD,
+                              IShellItem*,
+                              IShellItem*,
+                              LPCWSTR,
+                              HRESULT,
+                              IShellItem*) override {
+        return S_OK;
+    }
+    STDMETHODIMP PreDeleteItem(DWORD, IShellItem*) override {
+        return Continue();
+    }
+    STDMETHODIMP PostDeleteItem(DWORD, IShellItem*, HRESULT, IShellItem*)
+        override {
+        return S_OK;
+    }
+    STDMETHODIMP PreNewItem(DWORD, IShellItem*, LPCWSTR) override {
+        return S_OK;
+    }
+    STDMETHODIMP PostNewItem(DWORD,
+                             IShellItem*,
+                             LPCWSTR,
+                             LPCWSTR,
+                             DWORD,
+                             HRESULT,
+                             IShellItem*) override {
+        return S_OK;
+    }
+    STDMETHODIMP UpdateProgress(UINT, UINT) override { return Continue(); }
+    STDMETHODIMP ResetTimer() override { return S_OK; }
+    STDMETHODIMP PauseTimer() override { return S_OK; }
+    STDMETHODIMP ResumeTimer() override { return S_OK; }
+};
+
 HRESULT DeleteItems(HWND owner, DeleteJob& job) {
     winrt::com_ptr<IFileOperation> operation;
     HRESULT hr = CoCreateInstance(CLSID_FileOperation, nullptr, CLSCTX_ALL,
@@ -1337,6 +1405,11 @@ HRESULT DeleteItems(HWND owner, DeleteJob& job) {
     if (FAILED(hr))
         return hr;
     operation->SetOwnerWindow(owner);
+    DWORD cookie = 0;
+    auto sink = winrt::make<DeleteProgressSink>();
+    if (HRESULT adviseResult = operation->Advise(sink.get(), &cookie);
+        FAILED(adviseResult))
+        Wh_Log(L"Advise failed: %08X", (DWORD)adviseResult);
 
     bool any = false;
     for (auto const& item : job.items) {
@@ -1607,7 +1680,8 @@ struct SearchQuery {
     std::atomic<bool> canceled{false};
 
     bool Shows(Node const& node) const {
-        return showHidden || !(node.flags & kNodeHidden);
+        return !(node.flags & kNodeRemoved) &&
+               (showHidden || !(node.flags & kNodeHidden));
     }
     bool Enters(Node const& folder) const {
         return folder.childCount && Shows(folder) &&
@@ -2647,8 +2721,12 @@ class MainWindow;
 // The open window, only used on its thread.
 MainWindow* g_window;
 
+// Set until the window is gone and its object is deleted.
 std::mutex g_windowMutex;
 HWND g_windowHwnd;
+
+// File Explorer windows which are in ExplorerSubclassProc while they close.
+std::atomic<int> g_explorerWindowsClosing;
 
 class MainWindow {
    public:
@@ -2710,6 +2788,7 @@ class MainWindow {
     void SubmitAddress();
     void OnLocationChecked(UINT id, std::wstring const& path);
     void BrowseForLocation();
+    void BrowseForScan();
     void ChooseLocation(std::wstring const& key);
     void OpenLocation(std::wstring const& key);
     void ShowSearched(SearchedPlace next, bool read = false);
@@ -2861,6 +2940,8 @@ class MainWindow {
     void AskToDeleteSelected(bool permanently);
     void AskToDelete(std::vector<DeleteJob::Item> targets, bool permanently);
     void Delete(std::vector<DeleteJob::Item> targets, bool permanently);
+    bool RemoveFromSearch(std::wstring const& path);
+    void UpdateSearchAfterDelete();
     void OnDeleteDone();
     void ShowInfo(muxc::InfoBarSeverity severity,
                   std::wstring const& title,
@@ -2993,6 +3074,7 @@ constexpr UINT_PTR kTimerReading = 3;
 constexpr UINT_PTR kTimerQuery = 4;
 constexpr UINT_PTR kTimerFolderSizes = 5;
 constexpr UINT_PTR kTimerListing = 6;
+constexpr UINT_PTR kTimerFilter = 7;
 
 // Closes the window before the File Explorer window whose thread it runs on.
 LRESULT CALLBACK ExplorerSubclassProc(HWND hwnd,
@@ -3003,8 +3085,12 @@ LRESULT CALLBACK ExplorerSubclassProc(HWND hwnd,
                                       DWORD_PTR mainWnd) {
     if (msg == WM_DESTROY) {
         RemoveWindowSubclass(hwnd, ExplorerSubclassProc, id);
+        g_explorerWindowsClosing++;
         if (IsWindow((HWND)mainWnd))
             DestroyWindow((HWND)mainWnd);
+        LRESULT result = DefSubclassProc(hwnd, msg, wParam, lParam);
+        g_explorerWindowsClosing--;
+        return result;
     }
     return DefSubclassProc(hwnd, msg, wParam, lParam);
 }
@@ -3048,10 +3134,13 @@ bool MainWindow::Initialize() {
     }
     if (!error.empty()) {
         Wh_Log(L"Creating the content failed: %s", error.c_str());
+        // With an owner, so that it's closed first when the mod is unloaded.
+        m_modalDepth++;
         MessageBoxW(
-            nullptr,
+            m_hwnd,
             (L"Storage Explorer couldn't be opened.\n\n" + error).c_str(),
             kWindowTitle, MB_ICONERROR | MB_SETFOREGROUND);
+        m_modalDepth--;
         return false;
     }
 
@@ -3123,7 +3212,10 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
             return 0;
 
         case kMsgBrowse:
-            BrowseForLocation();
+            if ((Section)wParam == Section::Search)
+                BrowseForLocation();
+            else
+                BrowseForScan();
             return 0;
 
         case kMsgShowSection: {
@@ -3203,6 +3295,10 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
                 StartQuery();
                 return 0;
             }
+            if (wParam == kTimerFilter) {
+                RebuildRows();
+                return 0;
+            }
             if (wParam == kTimerFolderSizes) {
                 if (!m_scan && !m_reading && !m_counting)
                     KillTimer(hwnd, kTimerFolderSizes);
@@ -3222,6 +3318,18 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
             auto* info = (MINMAXINFO*)lParam;
             info->ptMinTrackSize.x = MulDiv(1040, dpi, 96);
             info->ptMinTrackSize.y = MulDiv(520, dpi, 96);
+            // Not larger than a small screen.
+            MONITORINFO monitor{};
+            monitor.cbSize = sizeof(monitor);
+            if (GetMonitorInfoW(
+                    MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                    &monitor)) {
+                RECT const& work = monitor.rcWork;
+                info->ptMinTrackSize.x =
+                    std::min(info->ptMinTrackSize.x, work.right - work.left);
+                info->ptMinTrackSize.y =
+                    std::min(info->ptMinTrackSize.y, work.bottom - work.top);
+            }
             return 0;
         }
 
@@ -3258,8 +3366,8 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
             return 0;
 
         case kMsgForceClose:
-            // The folder dialog runs a message loop on this thread, so it's
-            // closed first. This message is posted until the window is gone.
+            // A folder dialog or an error message runs a message loop on this
+            // thread, so it's closed first. This message is posted until the window is gone.
             if (m_modalDepth > 0) {
                 if (HWND popup = GetWindow(hwnd, GW_ENABLEDPOPUP))
                     PostMessageW(popup, WM_CLOSE, 0, 0);
@@ -3275,6 +3383,7 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
             KillTimer(hwnd, kTimerQuery);
             KillTimer(hwnd, kTimerFolderSizes);
             KillTimer(hwnd, kTimerListing);
+            KillTimer(hwnd, kTimerFilter);
             CloseXaml();
             if (m_explorerWnd)
                 RemoveWindowSubclass(m_explorerWnd, ExplorerSubclassProc, 0);
@@ -3284,12 +3393,9 @@ LRESULT MainWindow::HandleMessage(HWND hwnd,
                 DestroyIcon(m_smallIcon);
             return 0;
 
-        case WM_NCDESTROY: {
+        case WM_NCDESTROY:
             g_window = nullptr;
-            std::lock_guard<std::mutex> lock(g_windowMutex);
-            g_windowHwnd = nullptr;
             break;
-        }
     }
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
@@ -3375,7 +3481,11 @@ void MainWindow::BuildContent() {
             std::wstring filter(sender.as<muxc::TextBox>().Text());
             if (filter != m_filter) {
                 m_filter = std::move(filter);
-                RebuildRows();
+                // Looking through all of the subfolders can take a moment.
+                if (m_largest)
+                    SetTimer(m_hwnd, kTimerFilter, 150, nullptr);
+                else
+                    RebuildRows();
             }
         });
     Find<muxc::BreadcrumbBar>(L"Breadcrumb")
@@ -3548,9 +3658,7 @@ void MainWindow::BuildContent() {
         text.Inlines().Append(run);
         return run;
     };
-#ifdef WH_MOD_VERSION
     addRun(L"v" WH_MOD_VERSION L" | ");
-#endif
     addRun(L"Created with ");
     addRun(L"\u2665").Foreground(muxm::SolidColorBrush(
         winrt::Windows::UI::Color{255, 0xF0, 0x4A, 0x5E}));
@@ -3911,26 +4019,29 @@ void MainWindow::RebuildFolders() {
             L"\uE8DA", L"Choose a folder\u2026",
             search ? L"Search in any other folder" : L"Analyze any other folder",
             -1);
+        // Later, as this window may be closed while the dialog is open, which
+        // mustn't happen inside of an event of its content.
         browse.Click([this, search](auto&&, auto&&) {
-            if (search) {
-                BrowseForLocation();
-                return;
-            }
-            if (m_modalDepth)
-                return;
-            m_modalDepth++;
-            std::wstring path =
-                BrowseForFolder(m_hwnd, L"Choose a folder to analyze");
-            // The File Explorer window may have been closed meanwhile, and this
-            // window with it.
-            if (g_window != this)
-                return;
-            m_modalDepth--;
-            if (!path.empty() && !g_unloading)
-                ScanPath(path);
+            PostMessageW(
+                m_hwnd, kMsgBrowse,
+                (WPARAM)(search ? Section::Search : Section::Storage), 0);
         });
         AddCard(grid, browse);
     }
+}
+
+void MainWindow::BrowseForScan() {
+    if (m_modalDepth)
+        return;
+    m_modalDepth++;
+    std::wstring path = BrowseForFolder(m_hwnd, L"Choose a folder to analyze");
+    // The File Explorer window may have been closed meanwhile, and this window
+    // with it.
+    if (g_window != this)
+        return;
+    m_modalDepth--;
+    if (!path.empty() && !g_unloading)
+        ScanPath(path);
 }
 
 // The usage is from 0 to 1, or negative for a card without a usage bar.
@@ -4657,6 +4768,7 @@ void MainWindow::SortRows() {
 }
 
 void MainWindow::RebuildRows(Node* select) {
+    KillTimer(m_hwnd, kTimerFilter);
     if (!m_current || m_scan)
         return;
     m_rectangle.End();
@@ -5560,6 +5672,42 @@ void MainWindow::Delete(std::vector<DeleteJob::Item> targets,
     }
 }
 
+// Only marks what's gone, and keeps the sizes of the folders above: a search may
+// be sorting by them on another thread.
+// Returns whether the searched location has changed.
+bool MainWindow::RemoveFromSearch(std::wstring const& path) {
+    bool changed = false;
+    std::erase_if(m_searchTrees, [&](std::shared_ptr<Tree> const& tree) {
+        if (!IsSameOrInside(NodePath(tree->root), path))
+            return false;
+        changed |= tree == m_searched.tree;
+        return true;
+    });
+    for (auto const& tree : m_searchTrees) {
+        if (Node* node = FindNode(*tree, path)) {
+            __atomic_fetch_or(&node->flags, kNodeRemoved, __ATOMIC_RELAXED);
+            changed |= tree == m_searched.tree;
+        }
+    }
+    return changed;
+}
+
+void MainWindow::UpdateSearchAfterDelete() {
+    if (!m_searched.folder)
+        return;
+    bool gone = std::find(m_searchTrees.begin(), m_searchTrees.end(),
+                          m_searched.tree) == m_searchTrees.end();
+    for (Node* node = m_searched.folder; node && !gone; node = node->parent)
+        gone = node->flags & kNodeRemoved;
+    if (gone) {
+        // The searched folder itself was deleted.
+        m_searchHome = true;
+        ShowSearched({});
+    } else {
+        StartQuery();
+    }
+}
+
 void MainWindow::OnDeleteDone() {
     auto job = std::move(m_deleteJob);
     m_deleteJob = nullptr;
@@ -5580,7 +5728,7 @@ void MainWindow::OnDeleteDone() {
 
     uint64_t size = 0;
     size_t deleted = 0;
-    bool resultsGone = false;
+    bool resultsGone = false, searchChanged = false;
     Node* firstLeft = nullptr;
     std::vector<Node*> changedFolders;
     for (auto const& item : job->items) {
@@ -5604,6 +5752,8 @@ void MainWindow::OnDeleteDone() {
                     RemoveNode(node);
                 }
             }
+            if (RemoveFromSearch(item.path))
+                searchChanged = true;
             if (m_counting)
                 m_deletedPaths.push_back(item.path);
             RemoveTreeFolder(item.path);
@@ -5626,6 +5776,8 @@ void MainWindow::OnDeleteDone() {
         changedFolders.clear();
         ShowWelcome();
     }
+    if (searchChanged)
+        UpdateSearchAfterDelete();
     size_t left = job->items.size() - deleted;
     Wh_Log(L"Deleted %zu of %zu items, result %08X", deleted, job->items.size(),
            (DWORD)job->result);
@@ -5991,7 +6143,7 @@ void MainWindow::ShowLocationMenu() {
     browse.Icon(MakeGlyph(L"\uE8DA", 16));
     // Later, when the menu has closed.
     browse.Click([this](auto&&, auto&&) {
-        PostMessageW(m_hwnd, kMsgBrowse, 0, 0);
+        PostMessageW(m_hwnd, kMsgBrowse, (WPARAM)Section::Search, 0);
     });
     menu.Items().Append(browse);
 
@@ -7680,6 +7832,10 @@ LRESULT CALLBACK MainWndProc(HWND hwnd,
     if (msg == WM_NCDESTROY) {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
         delete window;
+        // Last, as unloading waits for it.
+        std::lock_guard<std::mutex> lock(g_windowMutex);
+        if (g_windowHwnd == hwnd)
+            g_windowHwnd = nullptr;
     }
     return result;
 }
@@ -7750,6 +7906,8 @@ void OpenWindow(HWND explorerWnd, Section section) {
     g_opening = false;
 }
 
+// The message is posted, not sent: a sent one could destroy the window while a
+// function of it waits for a COM call.
 void CloseWindowAndWait() {
     while (true) {
         HWND hwnd;
@@ -7762,6 +7920,8 @@ void CloseWindowAndWait() {
         PostMessageW(hwnd, kMsgForceClose, 0, 0);
         Sleep(50);
     }
+    while (g_explorerWindowsClosing)
+        Sleep(10);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -7799,7 +7959,8 @@ DWORD ParseShortcut(std::wstring_view text) {
                     (token[0] >= L'0' && token[0] <= L'9'))) {
             key = token[0];
         } else if ((token.size() == 2 || token.size() == 3) &&
-                   token[0] == L'F') {
+                   token[0] == L'F' &&
+                   token.find_first_not_of(L"0123456789", 1) == token.npos) {
             int number = _wtoi(token.c_str() + 1);
             if (number < 1 || number > 24)
                 return 0;
@@ -8008,7 +8169,10 @@ void Wh_ModBeforeUninit() {
 
 void Wh_ModUninit() {
     Wh_Log(L">");
-    // On the threads of the hooks, so that none of them is in a hook.
+    CloseWindowAndWait();
+    // On the threads of the hooks, so that none of them is in a hook. The window
+    // was on one of these threads: once it answers, it has also returned from
+    // the window's procedure.
     for (HWND hwnd : GetFileExplorerWindows())
         RunFromWindowThread(hwnd, RemoveKeyboardHook);
     {
@@ -8017,9 +8181,9 @@ void Wh_ModUninit() {
             UnhookWindowsHookEx(hook);
         g_hooks.clear();
     }
-    CloseWindowAndWait();
     WaitForWorkerThreads();
-    UnregisterClassW(kWindowClassName, GetCurrentModuleHandle());
+    if (!UnregisterClassW(kWindowClassName, GetCurrentModuleHandle()))
+        Wh_Log(L"UnregisterClass failed: %u", GetLastError());
 }
 
 void Wh_ModSettingsChanged() {
