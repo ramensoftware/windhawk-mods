@@ -4,7 +4,7 @@
 // @description     A living, breathing pill overlay inspired by iPhone's Dynamic Island. Reacts to media, downloads, clipboard, battery, and more.
 // @version         1.5.0
 // @author          Himanshu
-// @homepage        https://dynamic-island-for-windows.netlify.app/
+// @homepage        https://island-site-phi.vercel.app/
 // @github          https://github.com/devcode90
 // @include         windhawk.exe
 // @compilerOptions -lole32 -loleaut32 -lshcore -ld2d1 -ldwrite -ldwmapi -lgdi32 -luser32 -lshell32 -lruntimeobject -lwindowscodecs -lsetupapi -lwinhttp -lpdh -lwinmm -lcrypt32 -lws2_32 -liphlpapi -lversion -DWIN32_LEAN_AND_MEAN
@@ -15,7 +15,7 @@
 /*
 # Dynamic Island for Windows
 
-[Explore the interactive demo and installation guide](https://dynamic-island-for-windows.netlify.app/)
+[Explore the interactive demo and installation guide](https://island-site-phi.vercel.app/)
 
 Control music, check the weather and follow transfers from one expandable island on your Windows desktop. Scroll over the expanded island to switch tabs.
 
