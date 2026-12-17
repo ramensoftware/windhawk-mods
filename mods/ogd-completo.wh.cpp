@@ -332,7 +332,7 @@ BOOL Init() {
         Wh_Log(L"uDWM.dll non caricata: questo mod va incluso solo in dwm.exe");
         return FALSE;
     }
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
+    WindhawkUtils::SYMBOL_HOOK udwmDllHooks[] = {
         {{LR"(private: enum CORNER_STYLE __cdecl CTopLevelWindow::GetEffectiveCornerStyle(void))"},
          (void**)&GetEffectiveCornerStyle_Original, (void*)GetEffectiveCornerStyle_Hook, true},
         {{LR"(public: long __cdecl CWindowBorder::SetBorderParameters(struct tagRECT const &,float,int,struct _D3DCOLORVALUE const &,enum CWindowBorder::BorderStyle,enum CWindowBorder::ShadowStyle))"},
@@ -341,7 +341,7 @@ BOOL Init() {
           LR"(private: int __cdecl CTopLevelWindow::EdgeBorderMustBeOpaque(void)const )"},
          (void**)&EdgeBorderMustBeOpaque_Original, (void*)EdgeBorderMustBeOpaque_Hook, true},
     };
-    if (!WindhawkUtils::HookSymbols(udwm, hooks, ARRAYSIZE(hooks))) {
+    if (!WindhawkUtils::HookSymbols(udwm, udwmDllHooks, ARRAYSIZE(udwmDllHooks))) {
         Wh_Log(L"simboli di uDWM non trovati: questa versione di Windows non e supportata");
         return FALSE;
     }
@@ -638,21 +638,21 @@ BOOL Init() {
 
     // Optional: without it the classic style falls back to the #OGD pie.
     if (HMODULE wpd = LoadLibraryExW(L"wpdshext.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        WindhawkUtils::SYMBOL_HOOK wpdHooks[] = {
+        WindhawkUtils::SYMBOL_HOOK wpdshextDllHooks[] = {
             {{LR"(void __cdecl _DrawPie(struct HDC__ *,struct tagRECT const *,unsigned int,unsigned int,unsigned long const *))"},
              (void**)&g_drawPie3D, nullptr, true},
         };
-        WindhawkUtils::HookSymbols(wpd, wpdHooks, ARRAYSIZE(wpdHooks));
+        WindhawkUtils::HookSymbols(wpd, wpdshextDllHooks, ARRAYSIZE(wpdshextDllHooks));
     }
 
     HMODULE shell32 = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!shell32) return FALSE;
-    WindhawkUtils::SYMBOL_HOOK shellHooks[] = {
+    WindhawkUtils::SYMBOL_HOOK shell32DllHooks[] = {
         {{LR"(void __cdecl _DrvPrshtDrawItem(struct DRIVEPROPSHEETPAGE const *,struct tagDRAWITEMSTRUCT const *))"},
          (void**)&DrvPrshtDrawItem_Original, (void*)DrvPrshtDrawItem_Hook, false},
         {{L"DrawPie"}, (void**)&DrawPie_Original, (void*)DrawPie_Hook, false},
     };
-    if (!WindhawkUtils::HookSymbols(shell32, shellHooks, ARRAYSIZE(shellHooks))) {
+    if (!WindhawkUtils::HookSymbols(shell32, shell32DllHooks, ARRAYSIZE(shell32DllHooks))) {
         Wh_Log(L"simboli di shell32 non trovati: questa versione di Windows non e supportata");
         return FALSE;
     }
