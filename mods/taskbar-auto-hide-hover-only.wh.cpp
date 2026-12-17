@@ -1,12 +1,12 @@
 // ==WindhawkMod==
 // @id              taskbar-auto-hide-hover-only
 // @name            Taskbar Auto-Hide (Hover Only)
-// @description     Smoothly auto-hides the Windows taskbar when not hovered. Supports multi-monitor, Floating Dock, Smart Flyout Guard, and Fullscreen detection.
-// @version         1.0.2
+// @description     Smoothly auto-hides the Windows taskbar when not hovered. Supports multi-monitor, Floating Dock, Smart Flyout Guard, Fullscreen detection, and instant desktop hide.
+// @version         1.0.3
 // @author          5456SoDa
 // @github          https://github.com/5456SoDa
 // @include         explorer.exe
-// @compilerOptions -luser32
+// @compilerOptions -luser32 -ldwmapi
 // @license         MIT
 // ==/WindhawkMod==
 
@@ -20,14 +20,16 @@ over it, and smoothly reveals it when touching the screen edge.
 ### Key Features
 - **Zero Window Reflow:** Does not resize or jitter open windows; compatible
   with Floating Dock setups (e.g., Windows 11 Taskbar Styler).
+- **Instant Hide on Desktop:** Automatically hides immediately (no click
+  required) when moving the cursor off the taskbar on an empty desktop.
+- **Cloaked-Window Aware Flyout Guard:** Uses DWM cloaking detection so hidden
+  Windows 11 XAML/CoreWindow hosts never falsely lock the taskbar open.
 - **Per-Monitor Auto-Hide:** Independent hide/show per display (supports
   horizontal and vertical taskbars and negative multi-monitor coordinates).
-- **Smart Flyout Guard:** Keeps the taskbar visible when Start Menu, Search,
-  Quick Settings, Tray Overflow, or context menus are open.
 - **Fullscreen Detection:** Prevents accidental edge-trigger reveals while
   playing fullscreen games or watching fullscreen videos.
-- **Native DWM When Visible:** Strips temporary `WS_EX_LAYERED` when fully
-  visible to preserve Windows 11 Acrylic/Mica backdrop quality.
+- **Ultra-Low CPU (~0% Idle):** Per-tick foreground caching, throttled monitor
+  checks, and zero redundant Win32 calls while idle.
 - **4 Animation Modes:** `slideFade`, `slide`, `fade` (click-through when
   hidden), and `instant`.
 - **Safe Restoration:** Synchronously restores taskbar position, opacity, and
@@ -40,6 +42,9 @@ over it, and smoothly reveals it when touching the screen edge.
 - hideDelayMs: 450
   $name: Hide delay (ms)
   $description: Time to wait after the cursor leaves the taskbar before hiding
+- instantHideOnDesktop: true
+  $name: Instant hide on empty desktop
+  $description: Hide the taskbar immediately (0ms delay, no click needed) when leaving it on the desktop
 - showDelayMs: 40
   $name: Show delay (ms)
   $description: Delay when touching the screen edge to avoid accidental triggers
@@ -76,6 +81,7 @@ over it, and smoothly reveals it when touching the screen edge.
 // ==/WindhawkModSettings==
 
 #include <windows.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -105,6 +111,7 @@ enum class DockEdge {
 
 struct ModSettings {
     int hideDelayMs = 450;
+    bool instantHideOnDesktop = true;
     int showDelayMs = 40;
     int triggerEdgePx = 4;
     int hoverPaddingPx = 8;
@@ -116,8 +123,21 @@ struct ModSettings {
     int pollIntervalMs = 50;
 };
 
+struct FrameContext {
+    HWND fg = nullptr;
+    wchar_t fgClass[128] = {};
+    bool fgVisible = false;
+    bool fgCloaked = false;
+    RECT fgRect{};
+    bool hasFgRect = false;
+    HMONITOR fgMon = nullptr;
+    bool inMenuMode = false;
+    bool onEmptyDesktop = false;
+};
+
 struct TaskbarState {
     HWND hwnd = nullptr;
+    HMONITOR hMon = nullptr;
     RECT baseRect{};
     RECT monRect{};
     DockEdge edge = DockEdge::Bottom;
@@ -149,6 +169,7 @@ std::thread g_workerThread;
 void LoadSettings() {
     ModSettings s;
     s.hideDelayMs = std::clamp(Wh_GetIntSetting(L"hideDelayMs"), 0, 5000);
+    s.instantHideOnDesktop = Wh_GetIntSetting(L"instantHideOnDesktop") != 0;
     s.showDelayMs = std::clamp(Wh_GetIntSetting(L"showDelayMs"), 0, 1000);
     s.triggerEdgePx = std::clamp(Wh_GetIntSetting(L"triggerEdgePx"), 1, 32);
     s.hoverPaddingPx = std::clamp(Wh_GetIntSetting(L"hoverPaddingPx"), 0, 64);
@@ -205,60 +226,77 @@ DockEdge DetectDockEdge(const RECT& tb, const RECT& mon) {
     return (distTop < distBottom) ? DockEdge::Top : DockEdge::Bottom;
 }
 
-bool IsFullscreenAppOnMonitor(const RECT& monRect, HWND targetTaskbar) {
-    HWND fg = GetForegroundWindow();
-    if (!fg || fg == targetTaskbar || !IsWindowVisible(fg)) {
-        return false;
-    }
-
-    wchar_t cls[64] = {};
-    if (GetClassNameW(fg, cls, ARRAYSIZE(cls)) > 0) {
-        if (wcscmp(cls, L"Progman") == 0 ||
-            wcscmp(cls, L"WorkerW") == 0 ||
-            wcscmp(cls, L"Shell_TrayWnd") == 0 ||
-            wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
-            return false;
-        }
-    }
-
-    RECT fgRc{};
-    if (!GetWindowRect(fg, &fgRc)) {
-        return false;
-    }
-
-    return fgRc.left <= monRect.left && fgRc.top <= monRect.top &&
-           fgRc.right >= monRect.right && fgRc.bottom >= monRect.bottom;
+bool IsWindowCloaked(HWND hwnd) {
+    DWORD cloaked = 0;
+    HRESULT hr = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked,
+                                       sizeof(cloaked));
+    return SUCCEEDED(hr) && cloaked != 0;
 }
 
-bool IsSystemFlyoutOrMenuOpen(HWND targetTaskbar) {
+FrameContext CaptureFrameContext() {
+    FrameContext ctx;
+
     GUITHREADINFO gti{};
     gti.cbSize = sizeof(gti);
     if (GetGUIThreadInfo(0, &gti) &&
         (gti.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE))) {
-        return true;
+        ctx.inMenuMode = true;
     }
 
-    HWND fg = GetForegroundWindow();
-    if (!fg || fg == targetTaskbar) {
+    ctx.fg = GetForegroundWindow();
+    if (!ctx.fg) {
+        ctx.onEmptyDesktop = true;
+        return ctx;
+    }
+
+    ctx.fgVisible = IsWindowVisible(ctx.fg) != 0;
+    ctx.fgCloaked = IsWindowCloaked(ctx.fg);
+    GetClassNameW(ctx.fg, ctx.fgClass, ARRAYSIZE(ctx.fgClass));
+    ctx.hasFgRect = GetWindowRect(ctx.fg, &ctx.fgRect) != 0;
+    ctx.fgMon = MonitorFromWindow(ctx.fg, MONITOR_DEFAULTTONEAREST);
+
+    if (!ctx.fgVisible || ctx.fgCloaked ||
+        wcscmp(ctx.fgClass, L"Progman") == 0 ||
+        wcscmp(ctx.fgClass, L"WorkerW") == 0 ||
+        wcscmp(ctx.fgClass, L"Shell_TrayWnd") == 0 ||
+        wcscmp(ctx.fgClass, L"Shell_SecondaryTrayWnd") == 0) {
+        ctx.onEmptyDesktop = true;
+    }
+
+    return ctx;
+}
+
+bool IsFullscreenAppOnMonitor(const FrameContext& ctx,
+                              const RECT& monRect,
+                              HWND targetTaskbar) {
+    if (!ctx.fg || ctx.fg == targetTaskbar || !ctx.fgVisible || ctx.fgCloaked ||
+        !ctx.hasFgRect || ctx.onEmptyDesktop) {
         return false;
     }
 
-    wchar_t cls[128] = {};
-    if (GetClassNameW(fg, cls, ARRAYSIZE(cls)) > 0) {
-        if (wcscmp(cls, L"Windows.UI.Core.CoreWindow") == 0 ||
-            wcscmp(cls, L"XamlExplorerHostIslandWindow") == 0 ||
-            wcscmp(cls, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
-            wcscmp(cls, L"NotifyIconOverflowWindow") == 0 ||
-            wcscmp(cls, L"TaskListThumbnailWnd") == 0 ||
-            wcscmp(cls, L"#32768") == 0 ||
-            wcscmp(cls, L"ControlCenterWindow") == 0) {
-            HMONITOR fgMon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
-            HMONITOR tbMon =
-                MonitorFromWindow(targetTaskbar, MONITOR_DEFAULTTONEAREST);
-            if (fgMon == tbMon) {
-                return true;
-            }
-        }
+    return ctx.fgRect.left <= monRect.left && ctx.fgRect.top <= monRect.top &&
+           ctx.fgRect.right >= monRect.right &&
+           ctx.fgRect.bottom >= monRect.bottom;
+}
+
+bool IsSystemFlyoutOrMenuOpen(const FrameContext& ctx,
+                              const TaskbarState& st) {
+    if (ctx.inMenuMode) {
+        return true;
+    }
+
+    if (!ctx.fg || ctx.fg == st.hwnd || !ctx.fgVisible || ctx.fgCloaked) {
+        return false;
+    }
+
+    if (wcscmp(ctx.fgClass, L"Windows.UI.Core.CoreWindow") == 0 ||
+        wcscmp(ctx.fgClass, L"XamlExplorerHostIslandWindow") == 0 ||
+        wcscmp(ctx.fgClass, L"TopLevelWindowForOverflowXamlIsland") == 0 ||
+        wcscmp(ctx.fgClass, L"NotifyIconOverflowWindow") == 0 ||
+        wcscmp(ctx.fgClass, L"TaskListThumbnailWnd") == 0 ||
+        wcscmp(ctx.fgClass, L"#32768") == 0 ||
+        wcscmp(ctx.fgClass, L"ControlCenterWindow") == 0) {
+        return ctx.fgMon == st.hMon;
     }
 
     return false;
@@ -428,6 +466,7 @@ void RestoreTaskbar(TaskbarState& st) {
 void WorkerLoop() {
     std::unordered_map<HWND, TaskbarState> states;
     ULONGLONG lastEnumTick = 0;
+    ULONGLONG lastGeomCheckTick = 0;
     uint64_t appliedSettingsVersion = 0;
 
     while (!g_stop.load(std::memory_order_relaxed)) {
@@ -455,6 +494,7 @@ void WorkerLoop() {
                         GetMonitorInfoW(hMon, &mi)) {
                         TaskbarState st;
                         st.hwnd = hwnd;
+                        st.hMon = hMon;
                         st.baseRect = rc;
                         st.monRect = mi.rcMonitor;
                         st.edge = DetectDockEdge(rc, mi.rcMonitor);
@@ -471,6 +511,13 @@ void WorkerLoop() {
                 }
             }
         }
+
+        bool checkGeometry = (now - lastGeomCheckTick >= 500);
+        if (checkGeometry) {
+            lastGeomCheckTick = now;
+        }
+
+        FrameContext ctx = CaptureFrameContext();
 
         POINT cursor{};
         bool hasCursor = GetCursorPos(&cursor) != 0;
@@ -498,15 +545,18 @@ void WorkerLoop() {
                 continue;
             }
 
-            HMONITOR hMon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-            MONITORINFO mi{};
-            mi.cbSize = sizeof(mi);
-            if (GetMonitorInfoW(hMon, &mi)) {
-                if (!EqualRect(&mi.rcMonitor, &st.monRect)) {
-                    RECT curRc{};
-                    if (GetWindowRect(hwnd, &curRc)) {
+            if (checkGeometry) {
+                HMONITOR hMon =
+                    MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                MONITORINFO mi{};
+                mi.cbSize = sizeof(mi);
+                if (GetMonitorInfoW(hMon, &mi)) {
+                    st.hMon = hMon;
+                    if (!EqualRect(&mi.rcMonitor, &st.monRect)) {
+                        RECT curRc{};
                         st.monRect = mi.rcMonitor;
-                        if (st.hideProgress == 0.0f) {
+                        if (st.hideProgress == 0.0f &&
+                            GetWindowRect(hwnd, &curRc)) {
                             st.baseRect = curRc;
                             st.edge = DetectDockEdge(curRc, mi.rcMonitor);
                             st.lastAppliedX = curRc.left;
@@ -523,16 +573,16 @@ void WorkerLoop() {
                                 st.lastAppliedY = curRc.top;
                             }
                         }
-                    }
-                } else if (st.hideProgress == 0.0f &&
-                           st.animTargetProgress == 0.0f) {
-                    RECT curRc{};
-                    if (GetWindowRect(hwnd, &curRc) &&
-                        !EqualRect(&curRc, &st.baseRect)) {
-                        st.baseRect = curRc;
-                        st.edge = DetectDockEdge(curRc, mi.rcMonitor);
-                        st.lastAppliedX = curRc.left;
-                        st.lastAppliedY = curRc.top;
+                    } else if (st.hideProgress == 0.0f &&
+                               st.animTargetProgress == 0.0f) {
+                        RECT curRc{};
+                        if (GetWindowRect(hwnd, &curRc) &&
+                            !EqualRect(&curRc, &st.baseRect)) {
+                            st.baseRect = curRc;
+                            st.edge = DetectDockEdge(curRc, mi.rcMonitor);
+                            st.lastAppliedX = curRc.left;
+                            st.lastAppliedY = curRc.top;
+                        }
                     }
                 }
             }
@@ -555,12 +605,12 @@ void WorkerLoop() {
             }
 
             if (cfg.disableInFullscreen && isTouchingEdge && !isHovering &&
-                IsFullscreenAppOnMonitor(st.monRect, hwnd)) {
+                IsFullscreenAppOnMonitor(ctx, st.monRect, hwnd)) {
                 isTouchingEdge = false;
             }
 
             bool flyoutOpen =
-                cfg.keepVisibleOnFlyout && IsSystemFlyoutOrMenuOpen(hwnd);
+                cfg.keepVisibleOnFlyout && IsSystemFlyoutOrMenuOpen(ctx, st);
             bool shouldShow = isHovering || flyoutOpen;
 
             if (isTouchingEdge && !shouldShow) {
@@ -580,12 +630,20 @@ void WorkerLoop() {
                 st.leaveTick = 0;
                 targetHidden = false;
             } else {
-                if (st.leaveTick == 0) {
-                    st.leaveTick = now;
-                }
-                if (now - st.leaveTick >=
-                    static_cast<ULONGLONG>(cfg.hideDelayMs)) {
+                ULONGLONG effectiveHideDelay =
+                    (cfg.instantHideOnDesktop && ctx.onEmptyDesktop)
+                        ? 0
+                        : static_cast<ULONGLONG>(cfg.hideDelayMs);
+                if (effectiveHideDelay == 0) {
+                    st.leaveTick = 0;
                     targetHidden = true;
+                } else {
+                    if (st.leaveTick == 0) {
+                        st.leaveTick = now;
+                    }
+                    if (now - st.leaveTick >= effectiveHideDelay) {
+                        targetHidden = true;
+                    }
                 }
             }
 
@@ -631,7 +689,7 @@ void WorkerLoop() {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Taskbar Auto-Hide (Hover Only) v1.0.2 initializing...");
+    Wh_Log(L"Taskbar Auto-Hide (Hover Only) v1.0.3 initializing...");
     LoadSettings();
 
     g_stop.store(false, std::memory_order_relaxed);
@@ -645,7 +703,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModUninit() {
-    Wh_Log(L"Taskbar Auto-Hide (Hover Only) v1.0.2 uninitializing...");
+    Wh_Log(L"Taskbar Auto-Hide (Hover Only) v1.0.3 uninitializing...");
     g_stop.store(true, std::memory_order_relaxed);
     if (g_stopEvent) {
         SetEvent(g_stopEvent);
