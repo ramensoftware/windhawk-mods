@@ -6069,11 +6069,13 @@ static BOOL WINAPI Hook_ShellExecuteExW(SHELLEXECUTEINFOW* pExecInfo) {
     }
 
     const BOOL ok = pOriginalShellExecuteExW ? pOriginalShellExecuteExW(&localInfo) : FALSE;
+    const DWORD lastError = ::GetLastError();
     pExecInfo->hInstApp = localInfo.hInstApp;
     pExecInfo->hProcess = localInfo.hProcess;
     ::CoTaskMemFree(pidlFallback);
     Log(L"[NAV] Redirected ShellExecuteExW on virtual search PIDL to base folder (historyKey=%llu, ok=%d)",
         static_cast<unsigned long long>(historyKey), ok ? 1 : 0);
+    ::SetLastError(lastError);
     return ok;
 }
 
@@ -6884,13 +6886,19 @@ static void RestoreBaseFolderView(IShellBrowser* pBrowser, const std::shared_ptr
 
 static bool HasPendingReplacementKeyInput() {
     MSG msg{};
-    if (::PeekMessageW(&msg, nullptr, WM_KEYDOWN, WM_KEYDOWN, PM_NOREMOVE)) {
+    constexpr UINT kPeekFlags = PM_NOREMOVE | PM_QS_INPUT;
+    if (::PeekMessageW(&msg, nullptr, WM_KEYDOWN, WM_KEYDOWN, kPeekFlags)) {
         if (msg.wParam == VK_PACKET || msg.wParam == VK_PROCESSKEY) {
             return true;
         }
     }
-    if (::PeekMessageW(&msg, nullptr, WM_CHAR, WM_UNICHAR, PM_NOREMOVE)) {
-        if (msg.wParam != VK_BACK && msg.wParam != VK_ESCAPE) {
+    if (::PeekMessageW(&msg, nullptr, WM_CHAR, WM_CHAR, kPeekFlags)) {
+        if (msg.wParam != VK_BACK && msg.wParam != VK_ESCAPE && msg.wParam != 0x7F) {
+            return true;
+        }
+    }
+    if (::PeekMessageW(&msg, nullptr, WM_UNICHAR, WM_UNICHAR, kPeekFlags)) {
+        if (msg.wParam != UNICODE_NOCHAR && msg.wParam != VK_BACK && msg.wParam != VK_ESCAPE && msg.wParam != 0x7F) {
             return true;
         }
     }
@@ -8148,7 +8156,7 @@ static bool QueryEverythingIpcDword(HWND hEverything, WPARAM cmd, DWORD* outVal)
         return false;
     }
     DWORD_PTR res = 0;
-    if (::SendMessageTimeoutW(hEverything, WM_USER, cmd, 0, SMTO_ABORTIFHUNG, 150, &res) == 0) {
+    if (::SendMessageTimeoutW(hEverything, WM_USER, cmd, 0, SMTO_ABORTIFHUNG, 50, &res) == 0) {
         return false;
     }
     *outVal = static_cast<DWORD>(res);
@@ -8160,9 +8168,9 @@ static bool DetectEverythingInstallation(std::wstring* outRegVersion) {
         outRegVersion->clear();
     }
     struct RegProbe {
-        HKEY root;
-        const wchar_t* subkey;
-        bool checkBothViews;
+        HKEY root = nullptr;
+        const wchar_t* subkey = nullptr;
+        bool checkBothViews = false;
     };
     const RegProbe kProbes[] = {
         {HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Services\\Everything", false},
@@ -8225,12 +8233,13 @@ static void LogEnvironmentDiagnostics(const wchar_t* phase) {
     DWORD verRev = 0;
     DWORD verBuild = 0;
     if (reachable) {
-        QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_IS_DB_BUSY, &dbBusyVal);
-        QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_IS_ADMIN, &adminVal);
-        QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_MAJOR_VERSION, &verMajor);
-        QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_MINOR_VERSION, &verMinor);
-        QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_REVISION, &verRev);
-        QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_BUILD_NUMBER, &verBuild);
+        if (QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_IS_DB_BUSY, &dbBusyVal) &&
+            QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_IS_ADMIN, &adminVal) &&
+            QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_MAJOR_VERSION, &verMajor) &&
+            QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_MINOR_VERSION, &verMinor) &&
+            QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_REVISION, &verRev)) {
+            QueryEverythingIpcDword(hEverything, EVERYTHING_IPC_GET_BUILD_NUMBER, &verBuild);
+        }
     }
     wchar_t verStr[64]{};
     if (reachable && (verMajor || verMinor || verRev || verBuild)) {
