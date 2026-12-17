@@ -107,6 +107,8 @@ blur implementation from TranslucentTB.
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
+#include <winrt/Microsoft.UI.Input.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 using namespace winrt::Microsoft::UI::Xaml;
@@ -526,24 +528,96 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     void PrepareMaterial(FrameworkElement const& e) {
         if (toolbarOverflow)
             return;
-        // Sort can supply a local DesktopAcrylicBackdrop on its menu list.
-        // Only suppress it before connection. Leave other materials alone.
-        if (optedOut || e.IsLoaded())
+        // Flyout preparation can replace our earlier null with a local
+        // DesktopAcrylicBackdrop. Recheck the value before popup attachment.
+        if (e.IsLoaded())
             return;
         auto dp = submenu ? muxc::MenuFlyoutPresenter::SystemBackdropProperty()
                           : muxc::Primitives::CommandBarFlyoutCommandBar::SystemBackdropProperty();
         auto local = e.ReadLocalValue(dp);
+        if (optedOut && !local)
+            return;
         if (local != DependencyProperty::UnsetValue()) {
             if (!submenu || !local ||
                 winrt::get_class_name(local) != L"Microsoft.UI.Xaml.Media.DesktopAcrylicBackdrop")
                 return;
             savedAcrylic = local;
+        } else {
+            savedAcrylic = nullptr;
         }
         e.SetValue(dp, nullptr);
         optedOut = true;
     }
     bool submenu{};
     bool toolbarOverflow{};
+    bool awaitingOverflowTick{};
+    UIElement::PointerPressed_revoker togglePressed;
+    bool checkedPlacement{};
+    ULONGLONG revealBy{};
+    ULONGLONG stableSince{};
+    RECT provisional{};
+    bool hiddenForPlacement{};
+    bool inheritedOpacity{};
+    double previousOpacity{};
+
+    void RevealList() noexcept {
+        revealBy = 0;
+        stableSince = 0;
+        if (!std::exchange(hiddenForPlacement, false))
+            return;
+        try {
+            if (auto e = command.get(); e && e.Opacity() == 0) {
+                if (inheritedOpacity)
+                    e.ClearValue(UIElement::OpacityProperty());
+                else
+                    e.Opacity(previousOpacity);
+            }
+        } catch (...) {
+        }
+    }
+
+    void BeginPlacement(FrameworkElement const& e) {
+        if (!submenu || (checkedPlacement && !toolbarOverflow))
+            return;
+        checkedPlacement = true;
+        // Gate every toolbar overflow opening and the first use of other lists.
+        // Desktop submenus keep their separate monitor-edge handling.
+        HWND window = GetForegroundWindow();
+        wchar_t cls[80]{};
+        if (!toolbarOverflow &&
+            (!window || GetWindowThreadProcessId(window, nullptr) != GetCurrentThreadId() ||
+             !GetClassNameW(window, cls, ARRAYSIZE(cls)) || _wcsicmp(cls, L"CabinetWClass")))
+            return;
+        auto local = e.ReadLocalValue(UIElement::OpacityProperty());
+        inheritedOpacity = local == DependencyProperty::UnsetValue();
+        if (!inheritedOpacity && !local.try_as<wf::IPropertyValue>())
+            return;
+        previousOpacity = e.Opacity();
+        hiddenForPlacement = true;
+        revealBy = GetTickCount64() + 96;
+        e.Opacity(0);
+    }
+
+    bool StillPositioning(RECT const& r) {
+        if (!revealBy)
+            return false;
+        auto now = GetTickCount64();
+        if (now >= revealBy) {
+            RevealList();
+            return false;
+        }
+        if (toolbarOverflow)
+            return false;  // Already delayed until the first dispatcher tick.
+        if (!stableSince || !EqualRect(&provisional, &r)) {
+            provisional = r;
+            stableSince = now;
+        }
+        // First attachment can spend two frames at the window origin.
+        return now - stableSince < 32;
+    }
+
+    muxc::AppBar::Closing_revoker closing;
+
     struct CloseTransition {
         uint32_t index;
         VisualTransition transition;
@@ -581,6 +655,56 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 layout = root.FindName(L"LayoutRoot").try_as<muxc::Grid>();
             if (!layout || layout.Name() != L"LayoutRoot")
                 return;
+            // CommandBar normally closes OverflowPopup in OnClosed, after
+            // the template has already moved the popup by one animation row.
+            // Close that exact XAML popup in Closing, before it can move.
+            auto owner = Media::VisualTreeHelper::GetParent(layout).try_as<muxc::CommandBar>();
+            if (owner && !closing) {
+                // A second left or right press dismisses the open menu.
+                // Leave closed-button input and menu items to Explorer.
+                auto toggle = layout.FindName(L"MoreButton").try_as<muxc::Button>();
+                if (!toggle)
+                    toggle = layout.FindName(L"ExpandButton").try_as<muxc::Button>();
+                if (toggle && Media::VisualTreeHelper::GetChildrenCount(toggle)) {
+                    auto hitArea = Media::VisualTreeHelper::GetChild(toggle, 0).as<UIElement>();
+                    togglePressed = hitArea.PointerPressed(winrt::auto_revoke,
+                        [bar = winrt::make_weak(owner), target = winrt::make_weak(popup)]
+                        (auto&&, mux::Input::PointerRoutedEventArgs const& args) noexcept {
+                            try {
+                                auto current = bar.get();
+                                auto flyout = target.get();
+                                if (unloading || !current || !flyout || !current.IsOpen() ||
+                                    !flyout.IsOpen() || args.Handled())
+                                    return;
+                                auto props = args.GetCurrentPoint(nullptr).Properties();
+                                if (!props.IsLeftButtonPressed() && !props.IsRightButtonPressed())
+                                    return;
+                                args.Handled(true);
+                                current.IsOpen(false);
+                            } catch (...) {
+                                Wh_Log(L"Leaving toolbar input to WinUI");
+                            }
+                        });
+                }
+                closing = owner.Closing(winrt::auto_revoke,
+                    [weak = weak_from_this(), target = winrt::make_weak(popup),
+                     content = winrt::make_weak(root)](auto&&, auto&&) noexcept {
+                        try {
+                            auto self = weak.lock();
+                            auto current = target.get();
+                            auto child = content.get();
+                            if (!self || unloading || !current || !child ||
+                                current.Child() != child || !current.IsOpen())
+                                return;
+                            current.IsOpen(false);
+                            if (!current.IsOpen() && self->glass &&
+                                GetPropW(self->glass, tag) == self.get())
+                                ShowWindow(self->glass, SW_HIDE);
+                        } catch (...) {
+                            Wh_Log(L"Leaving popup dismissal to CommandBar");
+                        }
+                    });
+            }
             for (auto group : VisualStateManager::GetVisualStateGroups(layout)) {
                 if (group.Name() != L"DisplayModeStates")
                     continue;
@@ -801,6 +925,9 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     }
 
     void StopSharing() noexcept {
+        togglePressed.revoke();
+        closing.revoke();
+        RevealList();
         resized.revoke();
         layout.revoke();
         RestoreCloseTransitions();
@@ -809,6 +936,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 timer.Stop();
         } catch (...) {
         }
+        awaitingOverflowTick = false;
         waitUntil = 0;
         fastUntil = 0;
         overflow = {};
@@ -923,18 +1051,25 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 fastUntil = 0;
                 timer.Interval(std::chrono::milliseconds(80));
             }
+            if (revealBy && GetTickCount64() >= revealBy)
+                RevealList();
             auto pair = Locate(bar);
             if (!pair.below) {
                 if (glass)
                     ResetSurface();
                 return;
             }
+            // The cached overflow HWND initially sits one animation row
+            // above its final position. Do not expose that provisional frame.
+            if ((toolbarOverflow && awaitingOverflowTick) || StillPositioning(pair.bounds))
+                return;
             if (submenu && !glass && WaitForFlip(pair.bounds))
                 return;
             if (glass && GetPropW(glass, tag) != this)
                 ResetSurface();
             if (glass && under == pair.below && lastJoin == pair.join &&
-                EqualRect(&last, &pair.bounds) && IsWindowVisible(glass)) {
+                EqualRect(&last, &pair.bounds) && IsWindowVisible(glass) &&
+                (!toolbarOverflow || GetWindow(under, GW_HWNDNEXT) == glass)) {
                 return;
             }
             if (!glass) {
@@ -978,6 +1113,15 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                                                     Wh_GetIntSetting(L"menuBlurRadius"));
                 sharedTarget = MakeSurface(glass, compositor, ReadMenuTint(path, dark), radius);
             }
+            // Composition setup can span a layout pass on a cold open.
+            if ((toolbarOverflow || revealBy) && !IsWindowVisible(glass)) {
+                auto current = Locate(bar);
+                if (!current.below || current.below != pair.below || !timer)
+                    return;
+                if (StillPositioning(current.bounds))
+                    return;
+                pair = current;
+            }
             auto r = pair.bounds;
             PaintEdge(sharedTarget, r, pair.join,
                       static_cast<float>(GetDpiForWindow(pair.below)) / 96.f,
@@ -992,6 +1136,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             under = pair.below;
             last = r;
             lastJoin = pair.join;
+            RevealList();
         } catch (...) {
             Wh_Log(L"Menu glass unavailable: %08X", winrt::to_hresult());
             StopSharing();
@@ -1007,9 +1152,12 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             timer = queue.CreateTimer();
             fastUntil = GetTickCount64() + 250;
             timer.Interval(std::chrono::milliseconds(16));
+            awaitingOverflowTick = toolbarOverflow;
             tick = timer.Tick(winrt::auto_revoke, [weak = weak_from_this()](auto&&, auto&&) {
-                if (auto self = weak.lock())
+                if (auto self = weak.lock()) {
+                    self->awaitingOverflowTick = false;
                     self->SyncSurface();
+                }
             });
             // Respond to layout changes without waiting for the next poll.
             // Keep the timer for HWND-only moves and delayed edge flips.
@@ -1022,6 +1170,8 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 layout = presenter.LayoutUpdated(winrt::auto_revoke, update);
             }
             timer.Start();
+            if (auto presenter = command.get())
+                BeginPlacement(presenter);
             SyncSurface();
         } catch (...) {
             StopSharing();
@@ -1038,6 +1188,23 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
         unloaded = e.Unloaded(winrt::auto_revoke, [weak = weak_from_this()](auto&&, auto&&) {
             if (auto self = weak.lock()) {
                 self->StopSharing();
+                // A right-click can reopen a cached command bar in the same
+                // dispatcher turn. Reconcile after any stale Unloaded event.
+                if (self->toolbarOverflow && !unloading) {
+                    try {
+                        if (auto queue = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread())
+                            queue.TryEnqueue([weak]() noexcept {
+                                try {
+                                    if (auto item = weak.lock(); item && !unloading && !item->timer) {
+                                        if (auto e = item->command.get(); e && e.IsLoaded())
+                                            item->StartSharing();
+                                    }
+                                } catch (...) {
+                                }
+                            });
+                    } catch (...) {
+                    }
+                }
                 // Cached flyouts can predate a reload. If we first saw the
                 // presenter after loading, prepare it between openings.
                 if (self->submenu && !self->toolbarOverflow && !self->optedOut && !unloading) {
@@ -1060,7 +1227,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     struct Layer {
         winrt::weak_ref<FrameworkElement> node;
         Media::Brush previous, clear;
-        Thickness thickness;
+        Media::Brush previousBorder;
     };
     std::vector<Layer> layers;
     void RestoreLayers() noexcept {
@@ -1069,15 +1236,16 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 auto node = entry.node.get();
                 if (!node)
                     continue;
-                if (auto grid = node.try_as<muxc::Grid>();
-                    grid && grid.Background() == entry.clear) {
-                    grid.Background(entry.previous);
-                    grid.BorderThickness(entry.thickness);
-                } else if (auto border = node.try_as<muxc::Border>();
-                           border && border.Background() == entry.clear) {
-                    border.Background(entry.previous);
-                    border.BorderThickness(entry.thickness);
-                }
+                auto restore = [&](auto const& element) {
+                    if (element.Background() == entry.clear)
+                        element.Background(entry.previous);
+                    if (element.BorderBrush() == entry.clear)
+                        element.BorderBrush(entry.previousBorder);
+                };
+                if (auto grid = node.try_as<muxc::Grid>())
+                    restore(grid);
+                else if (auto border = node.try_as<muxc::Border>())
+                    restore(border);
             } catch (...) {
             }
     }
@@ -1126,6 +1294,16 @@ static std::unordered_map<DWORD, winrt::weak_ref<MenuQueue>> menuQueues;
 void MenuGlass::ClearLayers(FrameworkElement const& node, int depth) {
     if (!node || depth > 9)
         return;
+    // Removing a one-DIP border can move the list by two DIPs. That
+    // invalidates the popup match, restores the border and repeats forever.
+    // Hide only the paint so WinUI keeps the same measured menu geometry.
+    auto clearChrome = [&](auto const& element) {
+        auto clear = Media::SolidColorBrush({0, 0, 0, 0});
+        layers.push_back(
+            {winrt::make_weak(node), element.Background(), clear, element.BorderBrush()});
+        element.Background(clear);
+        element.BorderBrush(clear);
+    };
     auto name = node.Name();
     if (node.try_as<muxc::AppBarButton>() || node.try_as<muxc::MenuFlyoutItem>())
         return;
@@ -1139,22 +1317,14 @@ void MenuGlass::ClearLayers(FrameworkElement const& node, int depth) {
     if (auto grid = node.try_as<muxc::Grid>()) {
         if (name == L"ContentRoot" || name == L"PrimaryItemsRoot" ||
             name == L"OverflowContentRoot" || name == L"LayoutRoot") {
-            auto clear = Media::SolidColorBrush({0, 0, 0, 0});
-            layers.push_back(
-                {winrt::make_weak(node), grid.Background(), clear, grid.BorderThickness()});
-            grid.Background(clear);
-            grid.BorderThickness({0, 0, 0, 0});
+            clearChrome(grid);
         }
         if (name == L"PrimaryItemsRoot")
             return;
     }
     if (submenu && depth == 1) {
         if (auto border = node.try_as<muxc::Border>()) {
-            auto clear = Media::SolidColorBrush({0, 0, 0, 0});
-            layers.push_back(
-                {winrt::make_weak(node), border.Background(), clear, border.BorderThickness()});
-            border.Background(clear);
-            border.BorderThickness({0, 0, 0, 0});
+            clearChrome(border);
         }
         return;
     }
@@ -1261,12 +1431,18 @@ static HRESULT WINAPI OverflowLoaded(void* self, void* sender, void* args) {
     return hr;
 }
 static HRESULT WINAPI Prepare(void* self, void* presenter) {
+    if (presenter)
+        ObservePresenter(presenter);
     HRESULT hr = prepareOriginal(self, presenter);
     if (SUCCEEDED(hr))
         ObservePresenter(presenter);
     return hr;
 }
 static HRESULT WINAPI Child(void* self, void* child) {
+    // put_Child may load the presenter synchronously. The post-call
+    // observation alone misses the first open of View and Filter.
+    if (child)
+        ObservePresenter(child);
     HRESULT hr = childOriginal(self, child);
     if (SUCCEEDED(hr))
         ObservePresenter(child);
