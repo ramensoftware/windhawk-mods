@@ -8662,7 +8662,7 @@ static void LoadIconFor(size_t i) {
     } else if (FAILED(SHCreateItemFromParsingName(path.c_str(), NULL, IID_PPV_ARGS(&item))) || !item) return;
     IShellItemImageFactory* factory = NULL;
     if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
-        const int want = 256; // ask the shell for its highest-resolution icon image (jumbo where available).
+        const int want = std::min(256, std::max(48, 2 * ScI(48)));
         SIZE sz = { want, want };
         HBITMAP hbm = NULL;
         if (SUCCEEDED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) && hbm) {
@@ -11123,6 +11123,86 @@ static bool HIconIsBlank(HICON ic) {
     return blank;
 }
 
+static HBITMAP ResizeShellIconForTile(HBITMAP source, const Tile& tile, int* outW, int* outH) {
+    if (!source || !outW || !outH) return NULL;
+    const int side = std::max(1, tile.cw == TS_SMALL ? ScI(30) :
+                                  tile.cw == TS_LARGE ? ScI(76) : ScI(50));
+    // BitmapToPixels normalizes the shell DIB's alpha into premultiplied BGRA. Wrapping those
+    // pixels as PARGB makes GDI+ bicubic filtering preserve transparency instead of turning it black.
+    BYTE* sourcePixels = NULL;
+    int sourceW = 0, sourceH = 0;
+    if (!BitmapToPixels(source, &sourcePixels, &sourceW, &sourceH)) return NULL;
+    std::unique_ptr<BYTE[]> pixelOwner(sourcePixels);
+    Gdiplus::Bitmap src(sourceW, sourceH, sourceW * 4, PixelFormat32bppPARGB, pixelOwner.get());
+    if (src.GetLastStatus() != Gdiplus::Ok) return NULL;
+    Gdiplus::Bitmap scaled(side, side, PixelFormat32bppPARGB);
+    if (scaled.GetLastStatus() != Gdiplus::Ok) return NULL;
+    {
+        Gdiplus::Graphics g(&scaled);
+        if (g.GetLastStatus() != Gdiplus::Ok) return NULL;
+        g.SetCompositingMode(Gdiplus::CompositingModeSourceCopy);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        g.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+        g.Clear(Gdiplus::Color(0, 0, 0, 0));
+        const float sw = (float)sourceW, sh = (float)sourceH;
+        const float scale = std::min((float)side / sw, (float)side / sh);
+        const float dw = sw * scale, dh = sh * scale;
+        Gdiplus::RectF dst((side - dw) * 0.5f, (side - dh) * 0.5f, dw, dh);
+        if (g.DrawImage(&src, dst, 0.0f, 0.0f, sw, sh, Gdiplus::UnitPixel) != Gdiplus::Ok) {
+            return NULL;
+        }
+    }
+    Gdiplus::Rect bounds(0, 0, side, side);
+    Gdiplus::BitmapData data{};
+    if (scaled.LockBits(&bounds, Gdiplus::ImageLockModeRead, PixelFormat32bppPARGB, &data) != Gdiplus::Ok) {
+        return NULL;
+    }
+    HDC dc = GetDC(NULL);
+    void* bits = NULL;
+    HBITMAP dib = dc ? MakeDib(dc, side, side, &bits) : NULL;
+    if (dc) ReleaseDC(NULL, dc);
+    if (dib && bits) {
+        for (int y = 0; y < side; ++y)
+            memcpy((BYTE*)bits + (size_t)y * side * 4,
+                   (const BYTE*)data.Scan0 + (ptrdiff_t)y * data.Stride, (size_t)side * 4);
+        *outW = *outH = side;
+    } else {
+        if (dib) DeleteObject(dib);
+        dib = NULL;
+    }
+    scaled.UnlockBits(&data);
+    return dib;
+}
+
+static bool StoreShellImageInTile(HBITMAP source, Tile& tile) {
+    int w = 0, h = 0;
+    HBITMAP scaled = ResizeShellIconForTile(source, tile, &w, &h);
+    if (scaled && !HBitmapIsBlank(scaled)) {
+        tile.pinBmp = scaled;
+        tile.pinW = w;
+        tile.pinH = h;
+        return true;
+    }
+    if (scaled) DeleteObject(scaled);
+
+    // Keep a safe fallback if GDI+ cannot resize the shell image on this system.
+    BYTE* px = NULL;
+    if (!BitmapToPixels(source, &px, &w, &h)) return false;
+    bool ok = false;
+    if (!PixelsAreBlank(px, w, h)) {
+        void* bits = NULL;
+        HDC dc = GetDC(NULL);
+        HBITMAP dib = dc ? MakeDib(dc, w, h, &bits) : NULL;
+        if (dc) ReleaseDC(NULL, dc);
+        if (dib && bits) {
+            memcpy(bits, px, (size_t)w * (size_t)h * 4);
+            tile.pinBmp = dib; tile.pinW = w; tile.pinH = h; ok = true;
+        } else if (dib) DeleteObject(dib);
+    }
+    delete[] px;
+    return ok;
+}
+
 static const wchar_t* PackagedAumidForProgram(const wchar_t* target) {
     if (!target) return NULL;
     const wchar_t* slash = wcsrchr(target, L'\\');
@@ -11145,22 +11225,11 @@ static bool LoadShellImageInto(Tile& t, const wchar_t* parsing) {
     if (SUCCEEDED(SHCreateItemFromParsingName(parsing, NULL, IID_PPV_ARGS(&item))) && item) {
         IShellItemImageFactory* factory = NULL;
         if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
-            const int want = 256; // request jumbo shell artwork; avoid scaling the usual 32/48 px icon up on the tile.
+            const int want = std::min(256, std::max(64, 2 * ScI(64)));
             SIZE sz = { want, want };
             HBITMAP hbm = NULL;
             if (SUCCEEDED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) && hbm) {
-                BYTE* px = NULL; int w = 0, h = 0;
-                if (BitmapToPixels(hbm, &px, &w, &h)) {
-                    if (!PixelsAreBlank(px, w, h)) {
-                        void* bits = NULL;
-                        HDC sdc = GetDC(NULL);
-                        HBITMAP dib = MakeDib(sdc, w, h, &bits);
-                        ReleaseDC(NULL, sdc);
-                        if (dib && bits) { memcpy(bits, px, (size_t)w * (size_t)h * 4); t.pinBmp = dib; t.pinW = w; t.pinH = h; ok = true; }
-                        else if (dib) DeleteObject(dib);
-                    }
-                    delete[] px;
-                }
+                ok = StoreShellImageInTile(hbm, t);
                 DeleteObject(hbm);
             }
             factory->Release();
@@ -11188,20 +11257,11 @@ static void LoadPinIcon(Tile& t) {
     if (SUCCEEDED(SHCreateItemFromParsingName(t.target, NULL, IID_PPV_ARGS(&item))) && item) {
         IShellItemImageFactory* factory = NULL;
         if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
-            const int want = 256; // request jumbo shell artwork; avoid scaling the usual 32/48 px icon up on the tile.
+            const int want = std::min(256, std::max(64, 2 * ScI(64)));
             SIZE sz = { want, want };
             HBITMAP hbm = NULL;
             if (SUCCEEDED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) && hbm) {
-                BYTE* px = NULL; int w = 0, h = 0;
-                if (BitmapToPixels(hbm, &px, &w, &h)) {
-                    void* bits = NULL;
-                    HDC sdc = GetDC(NULL);
-                    HBITMAP dib = MakeDib(sdc, w, h, &bits);
-                    ReleaseDC(NULL, sdc);
-                    if (dib && bits && !PixelsAreBlank(px, w, h)) { memcpy(bits, px, (size_t)w * (size_t)h * 4); t.pinBmp = dib; t.pinW = w; t.pinH = h; }
-                    else if (dib) DeleteObject(dib);
-                    delete[] px;
-                }
+                StoreShellImageInTile(hbm, t);
                 DeleteObject(hbm);
             }
             factory->Release();
