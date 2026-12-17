@@ -8,7 +8,7 @@
 // @include         StartMenuExperienceHost.exe
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -DWINRT_NO_MAKE_DETECTION -DWINRT_NO_MODULE_LOCK -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN
+// @compilerOptions -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN
 // @license         GPL-3.0-or-later
 // ==/WindhawkMod==
 
@@ -6820,7 +6820,7 @@ struct IWidgetUpdatedHandler : ComUnknown {
 } // namespace cardhost
 __CRT_UUID_DECL(cardhost::IWidgetUpdatedHandler, 0x363ffa1c, 0x6a4b, 0x501d, 0xb7, 0x53, 0x56, 0xda, 0x19, 0x91, 0xf5, 0xff)
 namespace cardhost {
-struct WidgetUpdateWake final : winrt::implements<WidgetUpdateWake, IWidgetUpdatedHandler> {
+struct WidgetUpdateWake : winrt::implements<WidgetUpdateWake, IWidgetUpdatedHandler> {
     explicit WidgetUpdateWake(HANDLE event) : wake(event) {}
     HRESULT STDMETHODCALLTYPE Invoke(ComInspectable*, ComInspectable*) noexcept override {
         SetEvent(wake.get());
