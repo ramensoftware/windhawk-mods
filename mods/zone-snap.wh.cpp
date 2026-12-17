@@ -2,12 +2,12 @@
 // @id              zone-snap
 // @name            Zone Snap
 // @description     Drag a window onto a zone of a configurable layout and it snaps there, FancyZones style.
-// @version         0.1.0
+// @version         0.1.1
 // @author          Haddy18
 // @github          https://github.com/Haddy18
 // @license         MIT
 // @include         windhawk.exe
-// @compilerOptions -lgdi32 -luser32
+// @compilerOptions -lgdi32 -luser32 -ldwmapi
 // ==/WindhawkMod==
 
 // Released under the MIT license.
@@ -153,6 +153,7 @@ it, and if that changes the window size mid-drag the mod cancels its overlay.
 #define NOMINMAX 1
 
 #include <windows.h>
+#include <dwmapi.h>
 #include <windhawk_api.h>
 
 #include <algorithm>
@@ -683,6 +684,25 @@ int ZoneAtPoint(const std::vector<RECT>& zones, POINT pt) {
     return -1;
 }
 
+// Windows positions a snapped window so that its visible frame (the DWM
+// extended frame bounds) touches the edge of the zone: the invisible resize
+// borders of a normal window hang outside it. Setting the window rect itself to
+// the zone leaves those invisible borders inside and shows up as padding, so
+// expand the target by the current invisible borders instead.
+RECT WindowRectForVisibleBounds(HWND hwnd, RECT bounds) {
+    RECT windowRect;
+    RECT frameBounds;
+    if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS,
+                                     &frameBounds, sizeof(frameBounds))) ||
+        !GetWindowRect(hwnd, &windowRect))
+        return bounds;
+    bounds.left -= frameBounds.left - windowRect.left;
+    bounds.top -= frameBounds.top - windowRect.top;
+    bounds.right += windowRect.right - frameBounds.right;
+    bounds.bottom += windowRect.bottom - frameBounds.bottom;
+    return bounds;
+}
+
 void PlaceWindow(HWND hwnd, const RECT& zone) {
     if (!IsWindow(hwnd))
         return;
@@ -690,8 +710,9 @@ void PlaceWindow(HWND hwnd, const RECT& zone) {
     // which also owns the overlay and the hotkeys.
     if (IsZoomed(hwnd))
         ShowWindowAsync(hwnd, SW_RESTORE);
-    SetWindowPos(hwnd, nullptr, zone.left, zone.top, zone.right - zone.left,
-                 zone.bottom - zone.top,
+    const RECT target = WindowRectForVisibleBounds(hwnd, zone);
+    SetWindowPos(hwnd, nullptr, target.left, target.top,
+                 target.right - target.left, target.bottom - target.top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER |
                      SWP_ASYNCWINDOWPOS);
 }
