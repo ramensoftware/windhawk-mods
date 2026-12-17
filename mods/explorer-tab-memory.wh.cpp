@@ -23,12 +23,9 @@ Opening a specific folder keeps it selected. If it was already in the
 saved session, the mod reuses its position. Duplicate tabs are preserved.
 Windows supplies the order, which may differ after dragging tabs.
 
-Saver restores your tabs in one window using Windhawk alone.
-
-Want to pin tabs, search open folders or organize projects into workspaces?
-[Explorer Tab Manager](https://github.com/MXXQN/explorer-tab-manager)
-includes session restore and all three features. Disable Saver before
-enabling Tab Manager.
+Some session savers reopen folders in separate windows and need another
+utility to group them into tabs. Saver uses File Explorer's built-in
+tab commands to restore your folders in one window with Windhawk alone.
 
 The mod runs in Windhawk's dedicated tool process. Each Windows account
 has its own encrypted session. Requires Windows 11 with native tabs.
