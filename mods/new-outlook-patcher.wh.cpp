@@ -9,7 +9,7 @@
 // @github          https://github.com/poohpiggy
 // @include         olk.exe
 // @architecture    x86-64
-// @license         MIT
+// @license         GPL-3.0
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -40,8 +40,9 @@ or Image File Execution Options (`AppVerifier`) registry modifications.
 - If `olk.exe` is already running when you enable this mod for the first time, restart Outlook once so its WebView2 initialization can be hooked.
 
 ## Credits & Upstream
-- Original project: [valinet/NewOutlookPatcher](https://github.com/valinet/NewOutlookPatcher)
-- Active fork (rules & modern Outlook fixes): [dyang886/NewOutlookPatcher](https://github.com/dyang886/NewOutlookPatcher)
+- Original project: [valinet/NewOutlookPatcher](https://github.com/valinet/NewOutlookPatcher) (GPL-3.0)
+- Active fork (rules & modern Outlook fixes): [dyang886/NewOutlookPatcher](https://github.com/dyang886/NewOutlookPatcher) (GPL-3.0)
+- WebView2 COM hooking & per-thread teardown infrastructure based on [outlook-refined](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp) (MIT)
 
 ---
 
@@ -67,8 +68,9 @@ or Image File Execution Options (`AppVerifier`) registry modifications.
 - 首次启用本插件时，若 `olk.exe` 已在运行，请重启一次新版 Outlook 以完成 WebView2 初始化 Hook。
 
 ## 上游来源与致谢
-- 原版注入 DLL 项目：[valinet/NewOutlookPatcher](https://github.com/valinet/NewOutlookPatcher)
-- 最新活跃 Fork（规则与新版 Outlook 适配参考）：[dyang886/NewOutlookPatcher](https://github.com/dyang886/NewOutlookPatcher)
+- 原版注入 DLL 项目：[valinet/NewOutlookPatcher](https://github.com/valinet/NewOutlookPatcher)（GPL-3.0）
+- 最新活跃 Fork（规则与新版 Outlook 适配参考）：[dyang886/NewOutlookPatcher](https://github.com/dyang886/NewOutlookPatcher)（GPL-3.0）
+- WebView2 COM Hook 与跨线程安全卸载架构参考自 [outlook-refined](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/outlook-refined.wh.cpp)（MIT）
 */
 // ==/WindhawkModReadme==
 
@@ -116,6 +118,7 @@ or Image File Execution Options (`AppVerifier`) registry modifications.
 */
 // ==/WindhawkModSettings==
 
+#include <windhawk_utils.h>
 #include <unknwn.h>
 
 #include <atomic>
@@ -252,7 +255,7 @@ std::wstring BuildScriptFromSettings(const Settings& s, uint64_t gen) {
     std::wstring css;
     if (!hideSelectors.empty()) {
         css += hideSelectors;
-        css += L", [data-nop-hidden], [id='D64D0004-2A11-442B-9586-F49009D4852B'] { display: none !important; } ";
+        css += L", [data-nop-hidden] { display: none !important; } ";
     }
 
     std::wstring flexFixSelectors;
@@ -503,8 +506,8 @@ void ReleaseView(PageView& view, bool removeScript) {
         }
         reinterpret_cast<Execute_t>(Slot(view.webview, kWebView_ExecuteScript))(
             view.webview, L"window.__nop && window.__nop.remove()", nullptr);
-        DetachF12(view.controller, &view.accelToken);
     }
+    DetachF12(view.controller, &view.accelToken);
     view.webview->Release();
     view.controller->Release();
 }
@@ -541,9 +544,15 @@ void AddView(IUnknown* webview, IUnknown* controller, HWND window, PCWSTR script
 class ScriptUpdatedHandler final : public IUnknown {
     std::atomic<ULONG> refs_{1};
     IUnknown* controllerKey_;
+    IUnknown* webview_;
+    uint64_t gen_;
 
    public:
-    explicit ScriptUpdatedHandler(IUnknown* controllerKey) : controllerKey_(controllerKey) { ++g_liveObjects; }
+    ScriptUpdatedHandler(IUnknown* controllerKey, IUnknown* webview, uint64_t gen)
+        : controllerKey_(controllerKey), webview_(webview), gen_(gen) {
+        webview_->AddRef();
+        ++g_liveObjects;
+    }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
         if (IsEqualGUID(iid, kIID_IUnknown) || IsEqualGUID(iid, kIID_ScriptAdded)) {
             *out = this;
@@ -557,21 +566,30 @@ class ScriptUpdatedHandler final : public IUnknown {
     ULONG STDMETHODCALLTYPE Release() override {
         ULONG n = --refs_;
         if (!n) {
+            webview_->Release();
             delete this;
             --g_liveObjects;
         }
         return n;
     }
     virtual HRESULT STDMETHODCALLTYPE Invoke(HRESULT hr, LPCWSTR id) {
-        if (SUCCEEDED(hr) && id && !g_unloading.load()) {
+        if (FAILED(hr) || !id) return S_OK;
+        bool kept = false;
+        if (!g_unloading.load() && gen_ == g_scriptGen.load()) {
             AcquireSRWLockExclusive(&g_viewsLock);
             for (PageView& v : g_views) {
                 if (v.controller == controllerKey_) {
                     v.scriptId = id;
+                    kept = true;
                     break;
                 }
             }
             ReleaseSRWLockExclusive(&g_viewsLock);
+        }
+        if (!kept) {
+            using RemoveScript_t = HRESULT(STDMETHODCALLTYPE*)(IUnknown*, LPCWSTR);
+            reinterpret_cast<RemoveScript_t>(Slot(webview_, kWebView_RemoveScriptOnDocumentCreated))(
+                webview_, id);
         }
         return S_OK;
     }
@@ -701,8 +719,9 @@ std::atomic<bool> g_controllerHooked{false};
 
 void HookControllerClose(IUnknown* controller) {
     if (g_controllerHooked.exchange(true)) return;
-    Wh_SetFunctionHook(Slot(controller, kController_Close), (void*)ControllerClose_Hook,
-                       (void**)&ControllerClose_Original);
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<ControllerClose_t>(Slot(controller, kController_Close)),
+        ControllerClose_Hook, &ControllerClose_Original);
     Wh_ApplyHookOperations();
 }
 
@@ -791,21 +810,26 @@ std::atomic<bool> g_envMethodsHooked{false};
 
 void HookEnvironment(IUnknown* env) {
     if (g_envMethodsHooked.exchange(true)) return;
-    Wh_SetFunctionHook(Slot(env, kEnv_CreateController), (void*)CreateController_Hook, (void**)&CreateController_Original);
+    WindhawkUtils::SetFunctionHook(
+        reinterpret_cast<CreateController_t>(Slot(env, kEnv_CreateController)),
+        CreateController_Hook, &CreateController_Original);
 
     IUnknown* env3 = nullptr;
     if (SUCCEEDED(env->QueryInterface(kIID_Env3, (void**)&env3)) && env3) {
-        Wh_SetFunctionHook(Slot(env3, kEnv3_CreateCompositionController), (void*)CreateComposition_Hook,
-                           (void**)&CreateComposition_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<CreateController_t>(Slot(env3, kEnv3_CreateCompositionController)),
+            CreateComposition_Hook, &CreateComposition_Original);
         env3->Release();
     }
 
     IUnknown* env10 = nullptr;
     if (SUCCEEDED(env->QueryInterface(kIID_Env10, (void**)&env10)) && env10) {
-        Wh_SetFunctionHook(Slot(env10, kEnv10_CreateControllerWithOptions), (void*)CreateControllerOpt_Hook,
-                           (void**)&CreateControllerOpt_Original);
-        Wh_SetFunctionHook(Slot(env10, kEnv10_CreateCompositionControllerWithOptions), (void*)CreateCompositionOpt_Hook,
-                           (void**)&CreateCompositionOpt_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<CreateControllerOpt_t>(Slot(env10, kEnv10_CreateControllerWithOptions)),
+            CreateControllerOpt_Hook, &CreateControllerOpt_Original);
+        WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<CreateControllerOpt_t>(Slot(env10, kEnv10_CreateCompositionControllerWithOptions)),
+            CreateCompositionOpt_Hook, &CreateCompositionOpt_Original);
         env10->Release();
     }
 
@@ -833,9 +857,10 @@ std::atomic<bool> g_loaderHooked{false};
 bool HookLoader(bool apply) {
     HMODULE loader = GetModuleHandleW(L"WebView2Loader.dll");
     if (!loader || g_loaderHooked.exchange(true)) return false;
-    void* target = (void*)GetProcAddress(loader, "CreateCoreWebView2EnvironmentWithOptions");
+    auto target = reinterpret_cast<CreateEnv_t>(
+        GetProcAddress(loader, "CreateCoreWebView2EnvironmentWithOptions"));
     if (!target) return false;
-    Wh_SetFunctionHook(target, (void*)CreateEnv_Hook, (void**)&CreateEnv_Original);
+    WindhawkUtils::SetFunctionHook(target, CreateEnv_Hook, &CreateEnv_Original);
     if (apply) Wh_ApplyHookOperations();
     return true;
 }
@@ -907,23 +932,19 @@ bool RunForView(const PageView& view, RunFromWindowThreadProc_t proc, PVOID proc
 void WINAPI UpdateViewOnThread(PVOID param) {
     IUnknown* controllerKey = static_cast<IUnknown*>(param);
     IUnknown* webview = nullptr;
-    IUnknown* controller = nullptr;
     std::wstring oldScriptId;
-    EventToken accelToken{};
 
     AcquireSRWLockExclusive(&g_viewsLock);
     for (PageView& v : g_views) {
         if (v.controller == controllerKey) {
             webview = v.webview;
-            controller = v.controller;
             oldScriptId = v.scriptId;
-            accelToken = v.accelToken;
             v.scriptId.clear();
             bool wantF12 = g_f12Enabled.load();
             if (wantF12 && !v.accelToken.value) {
-                AttachF12(controller, &v.accelToken);
+                AttachF12(v.controller, &v.accelToken);
             } else if (!wantF12 && v.accelToken.value) {
-                DetachF12(controller, &v.accelToken);
+                DetachF12(v.controller, &v.accelToken);
             }
             break;
         }
@@ -944,8 +965,9 @@ void WINAPI UpdateViewOnThread(PVOID param) {
     AcquireSRWLockShared(&g_scriptLock);
     std::wstring script = g_script;
     ReleaseSRWLockShared(&g_scriptLock);
+    uint64_t gen = g_scriptGen.load();
 
-    auto* updated = new ScriptUpdatedHandler(controllerKey);
+    auto* updated = new ScriptUpdatedHandler(controllerKey, webview, gen);
     reinterpret_cast<AddScript_t>(Slot(webview, kWebView_AddScriptOnDocumentCreated))(
         webview, script.c_str(), updated);
     updated->Release();
@@ -966,9 +988,10 @@ BOOL Wh_ModInit() {
     if (HookLoader(false)) return TRUE;
 
     HMODULE kernelBase = GetModuleHandleW(L"kernelbase.dll");
-    void* target = kernelBase ? (void*)GetProcAddress(kernelBase, "LoadLibraryExW") : nullptr;
+    auto target = kernelBase ? reinterpret_cast<LoadLibraryExW_t>(GetProcAddress(kernelBase, "LoadLibraryExW"))
+                             : nullptr;
     if (!target) return FALSE;
-    Wh_SetFunctionHook(target, (void*)LoadLibraryExW_Hook, (void**)&LoadLibraryExW_Original);
+    WindhawkUtils::SetFunctionHook(target, LoadLibraryExW_Hook, &LoadLibraryExW_Original);
     return TRUE;
 }
 
@@ -977,17 +1000,11 @@ void Wh_ModSettingsChanged() {
 
     std::vector<PageView> snapshot;
     AcquireSRWLockShared(&g_viewsLock);
-    snapshot = g_views;
-    for (const PageView& v : snapshot) {
-        v.webview->AddRef();
-        v.controller->AddRef();
-    }
+    snapshot = g_views;  // v.controller is only used as a lookup key on the view's thread
     ReleaseSRWLockShared(&g_viewsLock);
 
     for (const PageView& v : snapshot) {
         RunForView(v, UpdateViewOnThread, v.controller);
-        v.webview->Release();
-        v.controller->Release();
     }
 }
 
