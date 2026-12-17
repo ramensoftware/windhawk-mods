@@ -5326,9 +5326,17 @@ PfnTaskDialogIndirect GetTaskDialogIndirectFn() {
     return fn;
 }
 
+void EnsureDialogForeground(HWND hwnd) {
+    if (hwnd && !g_unloading.load()) {
+        BringWindowToTop(hwnd);
+        SetForegroundWindow(hwnd);
+    }
+}
+
 HRESULT CALLBACK LightTaskDialogCallback(HWND hwnd, UINT msg, WPARAM, LPARAM, LONG_PTR) {
     if (msg == TDN_CREATED) {
         RegisterActiveDialog(hwnd);
+        EnsureDialogForeground(hwnd);
         if (IsStopRequested()) {
             PostMessageW(hwnd, TDM_CLICK_BUTTON, IDCANCEL, 0);
         }
@@ -5707,6 +5715,7 @@ INT_PTR CALLBACK DarkModePromptProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
 
             SetFocus(st->default_permanent ? hPerm : hSafe);
             RegisterActiveDialog(hDlg);
+            EnsureDialogForeground(hDlg);
             if (IsStopRequested()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
             return FALSE;
         }
@@ -6059,6 +6068,7 @@ INT_PTR CALLBACK LeftoverDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM l
             }
             SetFocus(hTree);
             RegisterActiveDialog(hDlg);
+            EnsureDialogForeground(hDlg);
             if (IsStopRequested()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
             return FALSE;
         }
@@ -6361,6 +6371,7 @@ INT_PTR CALLBACK DarkMessageDialogProc(HWND hDlg, UINT msg, WPARAM wParam, LPARA
             MoveWindow(hDlg, posX, posY, winW, winH, FALSE);
             SetFocus(hOk);
             RegisterActiveDialog(hDlg);
+            EnsureDialogForeground(hDlg);
             if (IsStopRequested()) PostMessageW(hDlg, WM_COMMAND, MAKEWPARAM(IDCANCEL, 0), 0);
             return FALSE;
         }
@@ -6789,6 +6800,7 @@ DWORD WINAPI UninstallerWorkerThreadProc(LPVOID lpParam) {
 
 void LaunchUninstaller(const std::vector<std::wstring>& targets, bool shiftHeld) {
     if (targets.empty() || g_disabled.load() || IsStopRequested()) return;
+    AllowSetForegroundWindow(GetCurrentProcessId());
 
     auto args = std::make_unique<WorkerThreadArgs>();
     args->targets = targets;
@@ -7827,7 +7839,7 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 // Region 9: Classic Win32 & Open-Shell Start Context Menu Hooks
 // ============================================================================
 
-constexpr ULONGLONG kContextMenuCaptureTtlMs = 15000ULL;
+constexpr ULONGLONG kContextMenuCaptureTtlMs = 3000ULL;
 
 struct CmBindContext {
     std::wstring path;
@@ -7838,6 +7850,12 @@ struct CmBindContext {
 struct MenuTargetEntry {
     std::wstring path;
     ULONGLONG tick = 0;
+    UINT osUninstallCmdId = 0;
+};
+
+struct CapturedMenuTarget {
+    std::wstring path;
+    UINT osUninstallCmdId = 0;
 };
 
 std::mutex g_cmBindMutex;
@@ -7869,7 +7887,9 @@ void PruneCmBindContextsLocked(ULONGLONG now) {
 
 void PruneMenuTargetsLocked(ULONGLONG now) {
     for (auto it = g_menuTargets.begin(); it != g_menuTargets.end(); ) {
-        if (now < it->second.tick || (now - it->second.tick) > kContextMenuCaptureTtlMs) {
+        if (!IsMenu(it->first) ||
+            now < it->second.tick ||
+            (now - it->second.tick) > kContextMenuCaptureTtlMs) {
             it = g_menuTargets.erase(it);
         } else {
             ++it;
@@ -7880,19 +7900,20 @@ void PruneMenuTargetsLocked(ULONGLONG now) {
     }
 }
 
-std::wstring PopCapturedMenuTarget(HMENU hMenu) {
-    if (!hMenu) return L"";
+CapturedMenuTarget PopCapturedMenuTarget(HMENU hMenu) {
+    CapturedMenuTarget out;
+    if (!hMenu) return out;
     ULONGLONG now = GetTickCount64();
     std::lock_guard<std::mutex> lock(g_menuTargetMutex);
     PruneMenuTargetsLocked(now);
     auto it = g_menuTargets.find(hMenu);
-    if (it == g_menuTargets.end()) return L"";
-    std::wstring path;
+    if (it == g_menuTargets.end()) return out;
     if (now >= it->second.tick && (now - it->second.tick) <= kContextMenuCaptureTtlMs) {
-        path = std::move(it->second.path);
+        out.path = std::move(it->second.path);
+        out.osUninstallCmdId = it->second.osUninstallCmdId;
     }
     g_menuTargets.erase(it);
-    return path;
+    return out;
 }
 
 void ClearShellContextMenuTracking() {
@@ -7953,8 +7974,9 @@ HRESULT STDMETHODCALLTYPE Hook_ShellItemBindToHandler(
     HRESULT hr = pOrig_ShellItemBindToHandler
                      ? pOrig_ShellItemBindToHandler(pThis, pbc, bhid, riid, ppv)
                      : E_NOTIMPL;
-    if (SUCCEEDED(hr) && ppv && *ppv && !g_disabled.load() && !IsStopRequested() &&
-        pThis && IsEqualGUID(bhid, BHID_SFUIObject) && IsEqualIID(riid, IID_IContextMenu)) {
+    if (SUCCEEDED(hr) && ppv && *ppv && pThis &&
+        IsEqualGUID(bhid, BHID_SFUIObject) && IsEqualIID(riid, IID_IContextMenu) &&
+        !g_disabled.load() && !g_unloading.load()) {
         std::wstring path = ExtractShellItemTargetPath(pThis);
         if (!path.empty()) {
             ULONGLONG now = GetTickCount64();
@@ -7973,7 +7995,7 @@ HRESULT STDMETHODCALLTYPE Hook_DefContextMenuQueryContextMenu(
     HRESULT hr = pOrig_ContextMenuQueryContextMenu
                      ? pOrig_ContextMenuQueryContextMenu(pThis, hmenu, indexMenu, idCmdFirst, idCmdLast, uFlags)
                      : E_NOTIMPL;
-    if (!pThis || g_disabled.load() || IsStopRequested()) return hr;
+    if (!pThis) return hr;
 
     ULONGLONG now = GetTickCount64();
     DWORD tid = GetCurrentThreadId();
@@ -7992,14 +8014,38 @@ HRESULT STDMETHODCALLTYPE Hook_DefContextMenuQueryContextMenu(
         }
     }
 
-    if ((uFlags & CMF_DEFAULTONLY) != 0) {
+    if ((uFlags & CMF_DEFAULTONLY) != 0 || g_disabled.load() || g_unloading.load()) {
         return hr;
     }
 
     if (SUCCEEDED(hr) && hmenu && !capturedPath.empty()) {
+        UINT osUninstallCmdId = 0;
+        if (LooksLikeStoreAumidW(capturedPath)) {
+            int count = GetMenuItemCount(hmenu);
+            int limit = (count > 0) ? std::min(count, 64) : 0;
+            for (int i = 0; i < limit; ++i) {
+                MENUITEMINFOW mii = {};
+                mii.cbSize = sizeof(mii);
+                mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_SUBMENU;
+                if (!GetMenuItemInfoW(hmenu, static_cast<UINT>(i), TRUE, &mii)) continue;
+                if ((mii.fType & MFT_SEPARATOR) != 0 || mii.hSubMenu != nullptr) continue;
+                if (mii.wID < idCmdFirst || mii.wID > idCmdLast) continue;
+
+                char verb[64] = {};
+                if (SUCCEEDED(pThis->GetCommandString(
+                        static_cast<UINT_PTR>(mii.wID - idCmdFirst),
+                        GCS_VERBA, nullptr, verb, ARRAYSIZE(verb)))) {
+                    verb[ARRAYSIZE(verb) - 1] = '\0';
+                    if (verb[0] != '\0' && _stricmp(verb, "uninstall") == 0) {
+                        osUninstallCmdId = mii.wID;
+                        break;
+                    }
+                }
+            }
+        }
         std::lock_guard<std::mutex> lock(g_menuTargetMutex);
         PruneMenuTargetsLocked(now);
-        g_menuTargets[hmenu] = MenuTargetEntry{ std::move(capturedPath), now };
+        g_menuTargets[hmenu] = MenuTargetEntry{ std::move(capturedPath), now, osUninstallCmdId };
     }
     return hr;
 }
@@ -8010,9 +8056,8 @@ std::atomic<bool> g_shellContextHooksInstalled{false};
 void InstallShellContextMenuHooks() {
     if (g_shellContextHooksInstalled.load()) return;
 
-    constexpr HRESULT kComDifferentApartmentMode = static_cast<HRESULT>(0x80010106L);
     HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(coHr) && coHr != kComDifferentApartmentMode) {
+    if (FAILED(coHr) && coHr != RPC_E_CHANGED_MODE) {
         Wh_Log(L"[Shell Hooks] CoInitializeEx failed (0x%08lX)", static_cast<unsigned long>(coHr));
         return;
     }
@@ -8122,6 +8167,99 @@ bool IsEligibleClassicShellWindow(HWND hWnd) {
     return false;
 }
 
+bool MenuTextStrippedIsUninstall(const std::wstring& rawText) {
+    std::wstring cleaned;
+    cleaned.reserve(rawText.size());
+    for (size_t i = 0; i < rawText.size(); ++i) {
+        wchar_t ch = rawText[i];
+        if (ch == L'\t') break;
+        if (ch == L'&') {
+            if (i + 1 < rawText.size() && rawText[i + 1] == L'&') {
+                cleaned.push_back(L'&');
+                ++i;
+            }
+            continue;
+        }
+        cleaned.push_back(ch);
+    }
+    while (!cleaned.empty() && iswspace(cleaned.front())) cleaned.erase(cleaned.begin());
+    while (!cleaned.empty() && iswspace(cleaned.back())) cleaned.pop_back();
+    return _wcsicmp(cleaned.c_str(), L"Uninstall") == 0;
+}
+
+bool IsOpenShellCMenuContainerOnly(HWND hWnd) {
+    if (!hWnd || !IsWindow(hWnd)) return false;
+    if (IsWindowClassNameW(hWnd, L"OpenShell.CMenuContainer")) return true;
+    HWND root = GetAncestor(hWnd, GA_ROOT);
+    return root && IsWindowClassNameW(root, L"OpenShell.CMenuContainer");
+}
+
+void RemoveDuplicateOpenShellStoreUninstall(HMENU hMenu, HWND hWnd, UINT osUninstallCmdId) {
+    if (!hMenu) return;
+    int count = GetMenuItemCount(hMenu);
+    if (count <= 0) return;
+
+    bool openShellExact = IsOpenShellCMenuContainerOnly(hWnd);
+    for (int i = count - 1; i >= 0; --i) {
+        MENUITEMINFOW mii = {};
+        mii.cbSize = sizeof(mii);
+        mii.fMask = MIIM_ID | MIIM_FTYPE | MIIM_SUBMENU;
+        if (!GetMenuItemInfoW(hMenu, static_cast<UINT>(i), TRUE, &mii)) continue;
+        if ((mii.fType & MFT_SEPARATOR) != 0 || mii.hSubMenu != nullptr) continue;
+
+        bool matchCmdId = (osUninstallCmdId != 0 && mii.wID == osUninstallCmdId);
+        bool matchOpenShellCmd = (openShellExact && mii.wID == 16);
+        bool matchText = false;
+        if (!matchCmdId && !matchOpenShellCmd) {
+            wchar_t textBuf[256] = {};
+            MENUITEMINFOW strInfo = {};
+            strInfo.cbSize = sizeof(strInfo);
+            strInfo.fMask = MIIM_STRING;
+            strInfo.dwTypeData = textBuf;
+            strInfo.cch = ARRAYSIZE(textBuf);
+            if (GetMenuItemInfoW(hMenu, static_cast<UINT>(i), TRUE, &strInfo) && textBuf[0] != L'\0') {
+                matchText = MenuTextStrippedIsUninstall(textBuf);
+            }
+        }
+
+        if (matchCmdId || matchOpenShellCmd || matchText) {
+            DeleteMenu(hMenu, static_cast<UINT>(i), MF_BYPOSITION);
+        }
+    }
+
+    auto isSepAt = [hMenu](int pos) -> bool {
+        MENUITEMINFOW sep = {};
+        sep.cbSize = sizeof(sep);
+        sep.fMask = MIIM_FTYPE;
+        return GetMenuItemInfoW(hMenu, static_cast<UINT>(pos), TRUE, &sep) &&
+               (sep.fType & MFT_SEPARATOR) != 0;
+    };
+
+    int curCount = GetMenuItemCount(hMenu);
+    for (int i = curCount - 1; i >= 1; --i) {
+        if (isSepAt(i) && isSepAt(i - 1)) {
+            DeleteMenu(hMenu, static_cast<UINT>(i), MF_BYPOSITION);
+        }
+    }
+    while (GetMenuItemCount(hMenu) > 0 && isSepAt(0)) {
+        DeleteMenu(hMenu, 0, MF_BYPOSITION);
+    }
+    for (int cnt = GetMenuItemCount(hMenu); cnt > 0 && isSepAt(cnt - 1); cnt = GetMenuItemCount(hMenu)) {
+        DeleteMenu(hMenu, static_cast<UINT>(cnt - 1), MF_BYPOSITION);
+    }
+}
+
+using DestroyMenu_t = BOOL (WINAPI *)(HMENU);
+DestroyMenu_t pOriginalDestroyMenu = nullptr;
+
+BOOL WINAPI DestroyMenu_Hook(HMENU hMenu) {
+    if (hMenu) {
+        std::lock_guard<std::mutex> lock(g_menuTargetMutex);
+        g_menuTargets.erase(hMenu);
+    }
+    return pOriginalDestroyMenu ? pOriginalDestroyMenu(hMenu) : FALSE;
+}
+
 template <typename OrigFn, typename... ExtraArgs>
 BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
                             bool isEx, OrigFn origFn, ExtraArgs... extraArgs) {
@@ -8135,7 +8273,7 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
     t_inTrackPopupEx = true;
     ReentrancyReset reset;
 
-    std::wstring capturedMenuTarget = PopCapturedMenuTarget(hMenu);
+    CapturedMenuTarget captured = PopCapturedMenuTarget(hMenu);
 
     FilteredSelection selection;
     if (t_expandedClassicTls.active) {
@@ -8144,20 +8282,23 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
             selection.distinctAppCount = t_expandedClassicTls.distinctAppCount;
         }
     } else if (IsOpenShellMenuWindow(hWnd)) {
-        if (!capturedMenuTarget.empty() && GetMenuItemCount(hMenu) >= 1) {
-            selection = FilterAndDeduplicateTargets({ capturedMenuTarget });
+        if (!captured.path.empty() && GetMenuItemCount(hMenu) >= 1) {
+            selection = FilterAndDeduplicateTargets({ captured.path });
         }
     } else if (IsEligibleClassicShellWindow(hWnd) &&
                GetMenuItemCount(hMenu) >= 2 &&
                GetMenuDefaultItem(hMenu, FALSE, GMDI_USEDISABLED) != static_cast<UINT>(-1)) {
         selection = GetClassicSelectedAppTargetsForWindow(hWnd);
-        if (selection.paths.empty() && !capturedMenuTarget.empty()) {
-            selection = FilterAndDeduplicateTargets({ capturedMenuTarget });
-        }
     }
 
     if (selection.paths.empty()) {
         return origFn(hMenu, uFlags, x, y, hWnd, extraArgs...);
+    }
+
+    if (!t_expandedClassicTls.active &&
+        IsOpenShellMenuWindow(hWnd) &&
+        LooksLikeStoreAumidW(captured.path)) {
+        RemoveDuplicateOpenShellStoreUninstall(hMenu, hWnd, captured.osUninstallCmdId);
     }
 
     UINT cmdId = FindFreeMenuCommandId(hMenu, UNINSTALL_MENU_CMD_ID_BASE);
@@ -8316,6 +8457,7 @@ BOOL Wh_ModInit() {
 
     WindhawkUtils::SetFunctionHook(TrackPopupMenuEx, TrackPopupMenuEx_Hook, &pOriginalTrackPopupMenuEx);
     WindhawkUtils::SetFunctionHook(TrackPopupMenu, TrackPopupMenu_Hook, &pOriginalTrackPopupMenu);
+    WindhawkUtils::SetFunctionHook(DestroyMenu, DestroyMenu_Hook, &pOriginalDestroyMenu);
     InstallShellContextMenuHooks();
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
     auto pLoadLibraryExWTarget = reinterpret_cast<LoadLibraryExW_t>(
