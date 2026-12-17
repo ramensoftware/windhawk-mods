@@ -11489,7 +11489,15 @@ static void SeedStartLayout() {
     const bool itLang = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_ITALIAN;
     // Seed installed apps and selected web substitutes. Store has no protocol fallback, so it is
     // skipped when not installed; browser and OneDrive are deliberately excluded.
-    struct Seed { const wchar_t* match[3]; int cw; bool newGroup; const wchar_t* fallbackId; const wchar_t* fbEn; const wchar_t* fbIt; bool bottomRow = false; };
+    struct Seed {
+        const wchar_t* match[3];
+        int cw;
+        bool newGroup;
+        const wchar_t* fallbackId;
+        const wchar_t* fbEn;
+        const wchar_t* fbIt;
+        bool bottomRow = false;
+    };
     static const Seed kSeeds[] = {
         { { L"microsoft.windowslive.mail",     L"microsoft.outlookforwindows", NULL }, TS_WIDE,   true,  L"windhawk:mail-tile-v1",     L"Mail",     L"Posta" },
         { { L"microsoft.windows.photos",       NULL, NULL },                          TS_MEDIUM, false, NULL, NULL, NULL },
