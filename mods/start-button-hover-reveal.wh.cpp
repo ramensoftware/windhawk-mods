@@ -23,8 +23,13 @@ the taskbar. The taskbar itself and the app icons stay as they are.
 
 The Windows key still opens Start as usual.
 
-If the button doesn't hide right after the mod is enabled, open or close any
-window (or restart Explorer) so the taskbar updates its layout.
+## How it differs from similar mods
+
+- **Taskbar tray auto-hide (show on hover)** fades the tray area, and reveals
+  it only while the mouse is over the tray itself. This mod fades the Start
+  button, and reveals it while the mouse is anywhere over the taskbar.
+- **Hide Start Button** and the **Windows 11 Taskbar Styler** can hide the Start
+  button permanently, but neither can bring it back on hover.
 */
 // ==/WindhawkModReadme==
 
@@ -218,6 +223,34 @@ bool RunFromWindowThread(HWND hWnd,
 ////////////////////////////////////////////////////////////////////////////////
 // XAML
 
+FrameworkElement FindChildByClassName(FrameworkElement const& element,
+                                      PCWSTR className) {
+    int count = Media::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < count; i++) {
+        auto child = Media::VisualTreeHelper::GetChild(element, i)
+                         .try_as<FrameworkElement>();
+        if (child && winrt::get_class_name(child) == className) {
+            return child;
+        }
+    }
+    return nullptr;
+}
+
+// On newer builds, the XAML root content is the taskbar frame itself. On older
+// builds, it's a child of the content.
+FrameworkElement GetTaskbarFrame(XamlRoot const& xamlRoot) {
+    auto content = xamlRoot.Content().try_as<FrameworkElement>();
+    if (!content) {
+        return nullptr;
+    }
+
+    if (winrt::get_class_name(content) == L"Taskbar.TaskbarFrame") {
+        return content;
+    }
+
+    return FindChildByClassName(content, L"Taskbar.TaskbarFrame");
+}
+
 FrameworkElement FindStartButton(DependencyObject const& element,
                                  int depth = 0) {
     if (!element || depth > 12) {
@@ -365,7 +398,7 @@ void OnPointerEntered(FrameState* state) {
     StartPollTimer();
 }
 
-void HandleFrame(FrameworkElement const& frame) {
+void HandleFrame(FrameworkElement const& frame, HWND hTaskbarWnd = nullptr) {
     // Drop taskbars that no longer exist (e.g. a monitor was disconnected).
     for (auto it = g_frames.begin(); it != g_frames.end();) {
         if (!(*it)->frame.get()) {
@@ -383,6 +416,10 @@ void HandleFrame(FrameworkElement const& frame) {
         }
     }
 
+    if (state && hTaskbarWnd && !state->taskbarWnd) {
+        state->taskbarWnd = hTaskbarWnd;
+    }
+
     if (!state) {
         // Not in the visual tree yet, try again on the next layout pass.
         if (!Media::VisualTreeHelper::GetParent(frame)) {
@@ -398,6 +435,10 @@ void HandleFrame(FrameworkElement const& frame) {
         FrameState* raw = newState.get();
         newState->frame = frame;
         newState->hoverRoot = hoverRoot;
+        if (hTaskbarWnd) {
+            newState->taskbarWnd = hTaskbarWnd;
+            newState->hovered = GetTaskbarUnderCursor() == hTaskbarWnd;
+        }
         newState->enteredHandler = winrt::box_value(Input::PointerEventHandler(
             [raw](winrt::Windows::Foundation::IInspectable const&,
                   Input::PointerRoutedEventArgs const&) {
@@ -426,6 +467,10 @@ void HandleFrame(FrameworkElement const& frame) {
     state->startButton = button;
     state->appliedMode = g_settings.hideMode;
     ApplyShown(button, state->hovered, false);
+
+    if (state->hovered) {
+        StartPollTimer();
+    }
 }
 
 void CleanupAll() {
@@ -445,22 +490,215 @@ void CleanupAll() {
     g_frames.clear();
 }
 
-void ReapplyAll() {
-    std::vector<FrameworkElement> frames;
-    for (auto& s : g_frames) {
-        if (auto f = s->frame.get()) {
-            frames.push_back(f);
-        }
+////////////////////////////////////////////////////////////////////////////////
+// Getting the taskbar XAML directly (so the mod applies as soon as it loads,
+// without waiting for the taskbar to lay out)
+
+bool g_taskbarDllReady = false;
+
+void* CTaskBand_ITaskListWndSite_vftable;
+void* CSecondaryTaskBand_ITaskListWndSite_vftable;
+
+using CTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis, void** result);
+CTaskBand_GetTaskbarHost_t CTaskBand_GetTaskbarHost_Original;
+
+void* TaskbarHost_FrameHeight_Original;
+
+using CSecondaryTaskBand_GetTaskbarHost_t = void*(WINAPI*)(void* pThis,
+                                                           void** result);
+CSecondaryTaskBand_GetTaskbarHost_t CSecondaryTaskBand_GetTaskbarHost_Original;
+
+using std__Ref_count_base__Decref_t = void(WINAPI*)(void* pThis);
+std__Ref_count_base__Decref_t std__Ref_count_base__Decref_Original;
+
+XamlRoot XamlRootFromTaskbarHostSharedPtr(void* taskbarHostSharedPtr[2]) {
+    if (!taskbarHostSharedPtr[0] && !taskbarHostSharedPtr[1]) {
+        return nullptr;
     }
 
-    CleanupAll();
+    size_t taskbarElementIUnknownOffset = 0x10;
 
-    for (auto& f : frames) {
-        try {
-            HandleFrame(f);
-        } catch (...) {
+#if defined(_M_X64)
+    {
+        // 48:83EC 28 | sub rsp,28
+        // 48:83C1 48 | add rcx,48
+        const BYTE* b = (const BYTE*)TaskbarHost_FrameHeight_Original;
+        if (b[0] == 0x48 && b[1] == 0x83 && b[2] == 0xEC && b[4] == 0x48 &&
+            b[5] == 0x83 && b[6] == 0xC1 && b[7] <= 0x7F) {
+            taskbarElementIUnknownOffset = b[7];
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
         }
     }
+#elif defined(_M_ARM64)
+    {
+        // 7f2303d5 pacibsp
+        // fd7bbfa9 stp     fp, lr, [sp, #-0x10]!
+        // fd030091 mov     fp, sp
+        // 080c41f8 ldr     x8, [x0, #0x10]!
+        const DWORD* p = (const DWORD*)TaskbarHost_FrameHeight_Original;
+        if (p[0] == 0xD503237F && (p[1] & 0xFFC07FFF) == 0xA9807BFD &&
+            p[2] == 0x910003FD && (p[3] & 0xFFF00FE0) == 0xF8400C00) {
+            taskbarElementIUnknownOffset = (p[3] >> 12) & 0xFF;
+        } else {
+            Wh_Log(L"Unsupported TaskbarHost::FrameHeight");
+        }
+    }
+#else
+#error "Unsupported architecture"
+#endif
+
+    auto* taskbarElementIUnknown =
+        *(IUnknown**)((BYTE*)taskbarHostSharedPtr[0] +
+                      taskbarElementIUnknownOffset);
+
+    FrameworkElement taskbarElement = nullptr;
+    taskbarElementIUnknown->QueryInterface(winrt::guid_of<FrameworkElement>(),
+                                           winrt::put_abi(taskbarElement));
+
+    auto result = taskbarElement ? taskbarElement.XamlRoot() : nullptr;
+
+    std__Ref_count_base__Decref_Original(taskbarHostSharedPtr[1]);
+
+    return result;
+}
+
+XamlRoot GetTaskbarXamlRoot(HWND hTaskbarWnd) {
+    HWND hTaskSwWnd = (HWND)GetProp(hTaskbarWnd, L"TaskbandHWND");
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *(void**)taskBandForTaskListWndSite !=
+                    CTaskBand_ITaskListWndSite_vftable;
+         i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+
+        taskBandForTaskListWndSite = (void**)taskBandForTaskListWndSite + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite,
+                                      taskbarHostSharedPtr);
+
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
+}
+
+XamlRoot GetSecondaryTaskbarXamlRoot(HWND hSecondaryTaskbarWnd) {
+    HWND hTaskSwWnd =
+        (HWND)FindWindowEx(hSecondaryTaskbarWnd, nullptr, L"WorkerW", nullptr);
+    if (!hTaskSwWnd) {
+        return nullptr;
+    }
+
+    void* taskBand = (void*)GetWindowLongPtr(hTaskSwWnd, 0);
+    void* taskBandForTaskListWndSite = taskBand;
+    for (int i = 0; *(void**)taskBandForTaskListWndSite !=
+                    CSecondaryTaskBand_ITaskListWndSite_vftable;
+         i++) {
+        if (i == 20) {
+            return nullptr;
+        }
+
+        taskBandForTaskListWndSite = (void**)taskBandForTaskListWndSite + 1;
+    }
+
+    void* taskbarHostSharedPtr[2]{};
+    CSecondaryTaskBand_GetTaskbarHost_Original(taskBandForTaskListWndSite,
+                                               taskbarHostSharedPtr);
+
+    return XamlRootFromTaskbarHostSharedPtr(taskbarHostSharedPtr);
+}
+
+bool HookTaskbarDllSymbols() {
+    HMODULE module =
+        LoadLibraryEx(L"taskbar.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!module) {
+        Wh_Log(L"Failed to load taskbar.dll");
+        return false;
+    }
+
+    WindhawkUtils::SYMBOL_HOOK taskbarDllHooks[] = {
+        {
+            {LR"(const CTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(const CSecondaryTaskBand::`vftable'{for `ITaskListWndSite'})"},
+            &CSecondaryTaskBand_ITaskListWndSite_vftable,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CTaskBand::GetTaskbarHost(void)const )"},
+            &CTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: int __cdecl TaskbarHost::FrameHeight(void)const )"},
+            &TaskbarHost_FrameHeight_Original,
+        },
+        {
+            {LR"(public: virtual class std::shared_ptr<class TaskbarHost> __cdecl CSecondaryTaskBand::GetTaskbarHost(void)const )"},
+            &CSecondaryTaskBand_GetTaskbarHost_Original,
+        },
+        {
+            {LR"(public: void __cdecl std::_Ref_count_base::_Decref(void))"},
+            &std__Ref_count_base__Decref_Original,
+        },
+    };
+
+    if (!WindhawkUtils::HookSymbols(module, taskbarDllHooks,
+                                    ARRAYSIZE(taskbarDllHooks))) {
+        Wh_Log(L"HookSymbols failed");
+        return false;
+    }
+
+    return true;
+}
+
+// Must run on the taskbar thread. Finds each taskbar's XAML and hides the
+// Start button right away.
+void ApplyToAllTaskbars() {
+    if (g_unloading || !g_taskbarDllReady) {
+        return;
+    }
+
+    EnumThreadWindows(
+        GetCurrentThreadId(),
+        [](HWND hWnd, LPARAM) -> BOOL {
+            WCHAR szClassName[32];
+            if (GetClassName(hWnd, szClassName, ARRAYSIZE(szClassName)) == 0) {
+                return TRUE;
+            }
+
+            XamlRoot xamlRoot = nullptr;
+            if (_wcsicmp(szClassName, L"Shell_TrayWnd") == 0) {
+                xamlRoot = GetTaskbarXamlRoot(hWnd);
+            } else if (_wcsicmp(szClassName, L"Shell_SecondaryTrayWnd") == 0) {
+                xamlRoot = GetSecondaryTaskbarXamlRoot(hWnd);
+            } else {
+                return TRUE;
+            }
+
+            if (!xamlRoot) {
+                Wh_Log(L"Getting XamlRoot failed");
+                return TRUE;
+            }
+
+            try {
+                if (auto frame = GetTaskbarFrame(xamlRoot)) {
+                    HandleFrame(frame, hWnd);
+                }
+            } catch (...) {
+                HRESULT hr = winrt::to_hresult();
+                Wh_Log(L"Error %08X", hr);
+            }
+
+            return TRUE;
+        },
+        0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -553,7 +791,20 @@ BOOL Wh_ModInit() {
                                        &LoadLibraryExW_Original);
     }
 
+    // Used to apply the mod right away. If it fails, the mod still works, but
+    // only after the taskbar's next layout pass.
+    g_taskbarDllReady = HookTaskbarDllSymbols();
+
     return TRUE;
+}
+
+void Wh_ModAfterInit() {
+    Wh_Log(L">");
+
+    if (HWND hTaskbarWnd = FindCurrentProcessTaskbarWnd()) {
+        RunFromWindowThread(
+            hTaskbarWnd, [](void*) { ApplyToAllTaskbars(); }, nullptr);
+    }
 }
 
 void Wh_ModUninit() {
@@ -575,7 +826,8 @@ void Wh_ModSettingsChanged() {
             hTaskbarWnd,
             [](void*) {
                 LoadSettings();
-                ReapplyAll();
+                CleanupAll();
+                ApplyToAllTaskbars();
             },
             nullptr);
     } else {
