@@ -41,7 +41,7 @@ Build your own Start menu layout with **20 custom widgets** and **native Windows
 ### Everyday essentials
 
 - **Profile** shows your Windows account picture and name. Select it to open account settings.
-- **Weather** shows the temperature, current conditions, and sunrise and sunset times.
+- **Weather** shows the temperature, conditions, sunrise and sunset. Enable online weather in the mod settings to get started.
 - **Clock** shows the current time.
 - **Quick launch** opens apps you've used recently.
 - **Quick Toggle** gives you controls for Wi-Fi, Bluetooth, dark mode, and more.
@@ -118,11 +118,19 @@ Disable or uninstall the mod. Delete only `AdaptiveCards.ObjectModel.Uwp.dll` an
 
 ## Privacy and network usage
 
-- **Weather** uses Open-Meteo for forecasts and air quality. If you leave **Weather city** blank, the mod uses ipwho.is to estimate your location from your IP address. Enter a city to skip that lookup. Weather images come from Unsplash and jsDelivr.
-- **Wallpaper** downloads online images from Wallhaven. You can also choose a local folder.
-- **Music and lyrics** can load artwork from Spotify. The ivLyrics connection and optional overlay forwarding use local ports on your PC.
-- **CPU temperature** uses the LibreHardwareMonitor URL you configure. Leave it blank to disable this feature.
-- **Native widgets** use libraries downloaded from NuGet. The PowerShell method also downloads the setup script from GitHub.
+- **Weather is off by default.** Turn on **Enable online weather** and enter a city, or allow IP location. If you enter a city, only Open-Meteo receives the city name for lookup. With an empty city and IP location enabled, ipwho.is estimates your location from your IP address. Open-Meteo receives the resulting coordinates for forecasts and air quality. Icons and backgrounds come from jsDelivr and Unsplash.
+- **Weather refreshes** when its tile is visible and cached data is stale. The default interval is 15 minutes. Location is reused for up to six hours. Failed requests can retry after a minute. Requests already in progress may finish after Start closes.
+- **Wallpaper** starts in local mode. Use the source button to opt into Wallhaven. Online mode requests image lists and previews while browsing, advances about once a minute while visible, and downloads a full image when you select **Apply**. Your source choice is saved.
+- **Music and Lyrics** can display Spotify artwork. The ivLyrics listener receives lyrics and playback updates on this PC while a lyrics view is visible. If you set a forwarding port, the listener and local desktop relay also run when Start is closed. The default listener is 127.0.0.1 on port 15000. Set the forwarding port to 0 to stop background forwarding.
+- **CPU temperature** requests sensor data from your configured LibreHardwareMonitor URL at most once every two seconds while the CPU tile is visible. Leave the URL blank to disable it.
+- **Native widgets** use the Windows Widgets service. Providers can supply remote images and links. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.
+- **Quick launch** tracks newly opened app windows while the widget is in your saved layout, even when Start is closed. It keeps up to 16 recent apps locally. Remove the widget and select **Done** to stop tracking. Your existing history is kept.
+
+## Changes to Windows settings
+
+Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power plan, mute and audio output. **Night light** opens Windows Settings. Audio Mixer can change app volumes and default audio devices. **Apply** changes your desktop wallpaper. These choices remain in effect after you disable or uninstall the mod.
+
+**Recycle Bin** requires a second click within four seconds to empty it. This permanently removes the items in the bin.
 */
 // ==/WindhawkModReadme==
 
@@ -178,10 +186,16 @@ Disable or uninstall the mod. Delete only `AdaptiveCards.ObjectModel.Uwp.dll` an
   $description: Leave empty to use the GPU with the most dedicated memory. Otherwise enter part of its name, for example 6800.
 - lhmUrl: ""
   $name: LibreHardwareMonitor data URL (optional)
-  $description: Only used for the CPU temperature. Turn on Remote Web Server in LibreHardwareMonitor and enter http://localhost:8085/data.json here. Leave empty to hide the CPU temperature.
+  $description: While the CPU tile is visible, read temperatures from a trusted endpoint such as http://localhost:8085/data.json. Leave blank to disable.
+- weatherEnabled: false
+  $name: Enable online weather
+  $description: Fetch forecasts and air quality when the Weather tile is visible. Set a city or allow IP location below.
 - city: ""
   $name: Weather city
-  $description: Leave empty to detect your approximate location from your IP address
+  $description: Send this city to Open-Meteo instead of using IP location.
+- weatherUseIp: false
+  $name: Allow approximate location from IP
+  $description: Only when weather is enabled and the city is blank. Uses ipwho.is to estimate your location.
 - units: celsius
   $name: Temperature unit
   $options:
@@ -1316,7 +1330,7 @@ static std::wstring BuildWeatherWidget(int width, int height) {
     std::wstring x = LR"X(<Grid>
  <Border Name="WeatherPlaceholder" Background="#20888888" CornerRadius="8"/>
  <Grid Name="WeatherLoading"/>
- <TextBlock Name="WeatherError" Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" Visibility="Collapsed" Text="Weather unavailable" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+ <TextBlock Name="WeatherError" Foreground="{ThemeResource SystemControlForegroundBaseHighBrush}" Visibility="Collapsed" Text="Weather unavailable" TextWrapping="Wrap" TextAlignment="Center" Margin="8" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
  <Grid Name="WeatherContent" Visibility="Collapsed">
  <Border Name="WeatherBg" CornerRadius="8"/><Border CornerRadius="8" Opacity="0.5" IsHitTestVisible="False"><Border.Background><AcrylicBrush BackgroundSource="Backdrop" TintColor="#00000000" TintOpacity="0" TintLuminosityOpacity="0" FallbackColor="#00000000" /></Border.Background></Border><Border Name="WeatherShade" CornerRadius="8" IsHitTestVisible="False"><Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#1A000000" Offset="0"/><GradientStop Color="#66000000" Offset="1"/></LinearGradientBrush></Border.Background></Border><Grid>)X";
     if (height > 1)
@@ -1584,7 +1598,8 @@ static std::map<std::wstring, IconData> g_icons;
 static std::atomic<bool> g_qlStop{false};
 [[clang::no_destroy]] static std::optional<std::thread> g_qlThread;
 static std::mutex g_qlWaitMu;
-static std::condition_variable g_qlWake;
+static winrt::handle g_qlWake;
+static std::atomic<bool> g_qlEnabled{false};
 static uint64_t g_qlRevision = 0; // protected by g_qlMu
 static const size_t kRecentMax = 16;
 
@@ -1920,6 +1935,53 @@ static BOOL CALLBACK QlFindProc(HWND h, LPARAM lp) {
     return TRUE;
 }
 
+// Out-of-context WinEvents run on the tracker thread. Keep the callback
+// small, and do shell/COM work outside it to avoid reentrant history updates.
+static thread_local bool qlWindowChanged = false;
+static void CALLBACK QlWindowEvent(HWINEVENTHOOK, DWORD event, HWND window,
+                                   LONG object, LONG child, DWORD, DWORD) {
+    if (!window || !g_qlEnabled || g_qlStop) return;
+    if (event == EVENT_OBJECT_SHOW &&
+        (object != OBJID_WINDOW || child != 0 ||
+         GetAncestor(window, GA_ROOT) != window ||
+         (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW))) return;
+    qlWindowChanged = true;
+}
+
+struct QlEvents {
+    HWINEVENTHOOK shown = nullptr, foreground = nullptr;
+    void Connect() {
+        constexpr DWORD flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
+        shown = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, QlWindowEvent, 0, 0, flags);
+        foreground = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, QlWindowEvent, 0, 0, flags);
+        if (!shown || !foreground) Wh_Log(L"Quick Launch: using periodic fallback for missing window events");
+    }
+    void Disconnect() {
+        if (shown) UnhookWinEvent(shown);
+        if (foreground) UnhookWinEvent(foreground);
+        shown = foreground = nullptr;
+    }
+    bool Wait(DWORD timeout) {
+        const auto end = GetTickCount64() + timeout;
+        HANDLE wake = g_qlWake.get();
+        while (g_qlEnabled && !g_qlStop && !qlWindowChanged) {
+            auto now = GetTickCount64();
+            if (now >= end) break;
+            DWORD result = MsgWaitForMultipleObjectsEx(1, &wake, static_cast<DWORD>(end-now),
+                                                       QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            if (result == WAIT_FAILED) return false;
+            if (result != WAIT_OBJECT_0 + 1) break;
+            MSG msg{};
+            for (int i = 0; i < 32 && PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE); ++i) {
+                if (msg.message == WM_QUIT) return false;
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        return !g_qlStop;
+    }
+};
+
 static void QlTracker() {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     LoadRecent();
@@ -1936,12 +1998,26 @@ static void QlTracker() {
     bool first = true;
 
     QlScan scan{};
+    QlEvents events;
     while (!g_qlStop) {
+        if (!g_qlEnabled) {
+            events.Disconnect();
+            known.clear();
+            scan = {};
+            first = true;
+            if (WaitForSingleObject(g_qlWake.get(), INFINITE) != WAIT_OBJECT_0) break;
+            continue;
+        }
+        if (first) events.Connect();
+        // A second pass picks up window titles and app IDs assigned after Show.
+        bool settle = first || qlWindowChanged;
+        qlWindowChanged = false;
         scan.now = GetTickCount64();
         scan.hits.clear();
         for (auto& pair : scan.cache) pair.second.seen=false;
         EnumWindows(QlScanProc, reinterpret_cast<LPARAM>(&scan));
         if (g_qlStop) break;
+        if (!g_qlEnabled) continue;
         std::erase_if(scan.cache, [](auto const& pair){ return !pair.second.seen; });
 
         std::set<std::pair<DWORD, std::wstring>> cur;
@@ -2000,10 +2076,26 @@ static void QlTracker() {
             ++g_qlRevision;
         }
 
-        std::unique_lock waitLock(g_qlWaitMu);
-        g_qlWake.wait_for(waitLock,std::chrono::milliseconds(1500),[]{ return g_qlStop.load(); });
+        DWORD fallback = events.shown && events.foreground ? 30000 : 1500;
+        if (!events.Wait(settle ? 500 : fallback)) break;
     }
+    events.Disconnect();
     CoUninitialize();
+}
+
+static void SetQuickLaunchTracking(bool enabled) {
+    std::lock_guard guard(g_qlWaitMu);
+    if (g_qlStop || g_qlEnabled == enabled) return;
+    if (enabled && !g_qlThread) {
+        g_qlWake.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+        if (!g_qlWake) { Wh_Log(L"Quick Launch: could not create wake event"); return; }
+        g_qlEnabled = true;
+        try { g_qlThread.emplace(QlTracker); }
+        catch (...) { g_qlEnabled = false; Wh_Log(L"Quick Launch: could not start tracker"); }
+        return;
+    }
+    g_qlEnabled = enabled;
+    if (g_qlWake) SetEvent(g_qlWake.get());
 }
 
 // Respect the foreground policy without coupling input queues or sending keys.
@@ -2067,11 +2159,6 @@ static void WireQuickLaunch(FrameworkElement const& r) {
     auto grid = Get<Grid>(r, L"QlGrid");
     auto empty = Get<UIElement>(r, L"QlEmpty");
     if (!grid || !empty) return;
-    {
-        std::lock_guard lock(g_qlWaitMu);
-        if (g_qlStop) return;
-        if (!g_qlThread) g_qlThread.emplace(QlTracker);
-    }
 
     const int width = Grid::GetColumnSpan(r), height = Grid::GetRowSpan(r);
     const bool square = width == 2 && height == 2;
@@ -2295,6 +2382,8 @@ static void LoadSettings() {
     c.gpuName = ReadStringSetting(L"gpuName");
     c.lhmUrl = ReadStringSetting(L"lhmUrl");
     std::lock_guard<std::mutex> l(g_cfgLock);
+    if (g_cfg.networkAdapter == c.networkAdapter && g_cfg.gpuName == c.gpuName &&
+        g_cfg.lhmUrl == c.lhmUrl) return;
     g_cfg = c;
     g_cfgVersion++;
 }
@@ -2627,7 +2716,7 @@ static void UpdateCpuTempFromLhm(std::wstring const& url) {
         if (!HttpGetLocal(url, text)) {
             if (!logged) {
                 logged = true;
-                Wh_Log(L"Could not reach LibreHardwareMonitor at %s", url.c_str());
+                Wh_Log(L"Could not reach LibreHardwareMonitor");
             }
             return;
         }
@@ -2778,11 +2867,18 @@ static Stats CollectorSample(Config const& cfg) {
 }
 
 // ---------------------------------------------------------------------------
-// Named pipe: collector (server, explorer.exe) -> Start menu (client)
+// Session pipe: Start requests one sample from Explorer per visible tick.
 // ---------------------------------------------------------------------------
 
-static const wchar_t* kPipeName = L"\\\\.\\pipe\\StartMenuWidgetsStats";
+static std::wstring StatsPipeName() {
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    return L"\\\\.\\pipe\\StartMenuWidgetsStats-v2-" + std::to_wstring(session);
+}
+static HANDLE g_demandChanged = nullptr;
+static std::atomic<int> g_visibleStats{0}, g_visibleCpu{0};
 static constexpr uint32_t kMagic = 0x53575354;
+static constexpr BYTE kStatsRequest = 1, kStatsWithCpuTemp = 2;
 
 struct PipeFrame {
     uint32_t magic;
@@ -2799,13 +2895,14 @@ struct PipeServer {
     OVERLAPPED writeOv = {};
     bool connected = false;
     bool connecting = false;
+    bool checkedClient = false;
 
     bool Open() {
-        // the Start menu is a sandboxed (AppContainer) process: let ALL APPLICATION PACKAGES read the pipe
+        // Allow Start to read frames and write a request byte, without granting pipe creation.
         std::wstring sddl = L"D:(A;;GA;;;SY)(A;;GA;;;BA)";
         std::wstring sid = CurrentUserSid();
         if (!sid.empty()) sddl += L"(A;;GA;;;" + sid + L")";
-        sddl += L"(A;;GR;;;S-1-15-2-1)";
+        sddl += L"(A;;0x12008b;;;S-1-15-2-1)S:(ML;;NW;;;LW)";
 
         PSECURITY_DESCRIPTOR psd = nullptr;
         if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &psd, nullptr)) {
@@ -2816,8 +2913,8 @@ struct PipeServer {
         sa.nLength = sizeof(sa);
         sa.lpSecurityDescriptor = psd;
         sa.bInheritHandle = FALSE;
-        pipe = CreateNamedPipeW(kPipeName,
-                                PIPE_ACCESS_OUTBOUND | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+        pipe = CreateNamedPipeW(StatsPipeName().c_str(),
+                                PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                 PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                                 1, 4096, 4096, 0, &sa);
         DWORD err = GetLastError();
@@ -2834,6 +2931,7 @@ struct PipeServer {
     }
 
     void BeginConnect() {
+        checkedClient = false;
         connected = false;
         connecting = false;
         ResetEvent(connEvt);
@@ -2846,7 +2944,9 @@ struct PipeServer {
         DWORD e = GetLastError();
         if (e == ERROR_IO_PENDING) connecting = true;
         else if (e == ERROR_PIPE_CONNECTED) connected = true;
-        else Wh_Log(L"ConnectNamedPipe failed (error %lu)", e);
+        else if (e == ERROR_NO_DATA) {
+            DisconnectNamedPipe(pipe);
+        } else Wh_Log(L"ConnectNamedPipe failed (error %lu)", e);
     }
 
     void Drop() {
@@ -2854,14 +2954,62 @@ struct PipeServer {
         BeginConnect();
     }
 
-    void Publish(Stats const& s) {
-        if (pipe == INVALID_HANDLE_VALUE) return;
-        if (connecting && WaitForSingleObject(connEvt, 0) == WAIT_OBJECT_0) {
-            connecting = false;
-            connected = true;
-        }
-        if (!connected) return;
+    bool IsStartReader() const {
+        ULONG pid = 0;
+        DWORD session = 0, current = 0;
+        if (!GetNamedPipeClientProcessId(pipe, &pid) ||
+            !ProcessIdToSessionId(pid, &session) ||
+            !ProcessIdToSessionId(GetCurrentProcessId(), &current) || session != current)
+            return false;
+        winrt::handle process{OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)};
+        wchar_t image[MAX_PATH];
+        DWORD length = ARRAYSIZE(image);
+        if (!process || !QueryFullProcessImageNameW(process.get(), 0, image, &length)) return false;
+        auto name = wcsrchr(image, L'\\');
+        return name && _wcsicmp(name + 1, L"StartMenuExperienceHost.exe") == 0;
+    }
 
+    bool WaitForRequest(BYTE& request) {
+        // The read and write never overlap, so both can share the I/O event.
+        while (pipe != INVALID_HANDLE_VALUE && WaitForSingleObject(g_stopEvent, 0) == WAIT_TIMEOUT) {
+            if (!connected) {
+                if (!connecting) {
+                    if (WaitForSingleObject(g_stopEvent, 250) != WAIT_TIMEOUT) break;
+                    BeginConnect();
+                    continue;
+                }
+                HANDLE waits[] = {g_stopEvent, connEvt};
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) break;
+                connecting = false;
+                DWORD ignored = 0;
+                if (!GetOverlappedResult(pipe, &connOv, &ignored, FALSE)) { Drop(); continue; }
+                connected = true;
+            }
+            if (!checkedClient) {
+                if (!IsStartReader()) { Drop(); continue; }
+                checkedClient = true;
+            }
+            OVERLAPPED read{};
+            read.hEvent = writeEvt;
+            ResetEvent(writeEvt);
+            DWORD bytes = 0;
+            BOOL ok = ReadFile(pipe, &request, 1, &bytes, &read);
+            if (!ok && GetLastError() == ERROR_IO_PENDING) {
+                HANDLE waits[] = {g_stopEvent, writeEvt};
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) {
+                    CancelIoEx(pipe, &read);
+                    GetOverlappedResult(pipe, &read, &bytes, TRUE);
+                    break;
+                }
+                ok = GetOverlappedResult(pipe, &read, &bytes, FALSE);
+            }
+            if (ok && bytes == 1 && (request == kStatsRequest || request == kStatsWithCpuTemp)) return true;
+            Drop();
+        }
+        return false;
+    }
+
+    void Publish(Stats const& s) {
         static bool loggedConnect = false;
         if (!loggedConnect) {
             loggedConnect = true;
@@ -2908,14 +3056,15 @@ struct PipeServer {
     }
 };
 
-// Keep acquisition and display on a one-second cadence, including work time.
-// After a long stall resume with a full interval instead of replaying missed ticks.
+// A visibility transition interrupts the one-second display cadence.
 static bool WaitForStatsTick(ULONGLONG& deadline) {
-    auto now=GetTickCount64();
-    if (deadline<=now) deadline=now+1000;
-    if (WaitForSingleObject(g_stopEvent,static_cast<DWORD>(deadline-now))==WAIT_OBJECT_0)
-        return false;
-    deadline+=1000;
+    auto now = GetTickCount64();
+    if (deadline <= now) deadline = now + 1000;
+    HANDLE waits[] = {g_stopEvent, g_demandChanged};
+    DWORD result = WaitForMultipleObjects(2, waits, FALSE, static_cast<DWORD>(deadline-now));
+    if (result == WAIT_OBJECT_0 + 1) deadline = GetTickCount64() + 1000;
+    else if (result == WAIT_TIMEOUT) deadline += 1000;
+    else return false;
     return true;
 }
 
@@ -2926,28 +3075,35 @@ static DWORD WINAPI CollectorWorker(LPVOID) {
     }
     {
         PipeServer pipe;
-        pipe.Open();
-        CollectorInit();
-
+        bool initialized = false;
         int cfgVer = -1;
-        int tick = 0;
-        ULONGLONG deadline=GetTickCount64()+1000;
-        for (;;) {
-            Config cfg = GetConfig();
+        Stats cached{};
+        ULONGLONG nextTemp = 0, nextSample = 0;
+        BYTE request = 0;
+        pipe.Open();
+        while (pipe.WaitForRequest(request)) {
+            const auto now = GetTickCount64();
+            if (now < nextSample) { pipe.Publish(cached); continue; }
+            nextSample = now + 900;
+            if (!initialized) {
+                CollectorInit();
+                initialized = true;
+            }
             int v = g_cfgVersion.load();
+            Config cfg = GetConfig();
             if (v != cfgVer) {
                 cfgVer = v;
                 SelectGpu(cfg);
-                tick = 0;
+                g_cpuTemp10 = -1;
             }
-            if (tick % 2 == 0) UpdateCpuTempFromLhm(cfg.lhmUrl);
-            tick++;
-
-            Stats s = CollectorSample(cfg);
-            pipe.Publish(s);
-            if (!WaitForStatsTick(deadline)) break;
+            if (request == kStatsWithCpuTemp && now >= nextTemp) {
+                UpdateCpuTempFromLhm(cfg.lhmUrl);
+                nextTemp = now + 2000;
+            }
+            cached = CollectorSample(cfg);
+            pipe.Publish(cached);
         }
-        CollectorShutdown();
+        if (initialized) CollectorShutdown();
         pipe.Close();
     }
     try {
@@ -3098,14 +3254,17 @@ static void ResizeStatsGrid(FrameworkElement const& root, double width, double h
 }
 
 // called on the UI thread right after a stat tile has been created
-static void Register(FrameworkElement const& root, std::initializer_list<const wchar_t*> names) {
+static void Register(FrameworkElement const& root, std::initializer_list<const wchar_t*> names, bool cpu=false) {
     WIDGET_EVENT(root, SizeChanged)([](winrt::Windows::Foundation::IInspectable const& sender, SizeChangedEventArgs const& args) {
         auto size = args.NewSize();
         ResizeStatsGrid(sender.as<FrameworkElement>(),size.Width,size.Height);
     });
     ResizeStatsGrid(root,root.ActualWidth(),root.ActualHeight());
     auto tile=std::make_shared<StatsTile>();
-    startvisibility::Bind(root,[tile](bool active) {
+    startvisibility::Bind(root,[tile,cpu](bool active) {
+        if (cpu) g_visibleCpu.fetch_add(active ? 1 : -1);
+        g_visibleStats.fetch_add(active ? 1 : -1);
+        if (g_demandChanged) SetEvent(g_demandChanged);
         if (!active) {
             tile->StopMotion();
             tile->applied=-1;
@@ -3379,9 +3538,20 @@ static DWORD WINAPI UiWorker(LPVOID) {
         int lastState = -1;
         ULONGLONG lastOpenLog = 0;
         ULONGLONG deadline=GetTickCount64()+1000;
+        ULONGLONG requestTime = 0;
         for (;;) {
+            if (!g_visibleStats) {
+                if (pipe != INVALID_HANDLE_VALUE) CloseHandle(pipe);
+                pipe = INVALID_HANDLE_VALUE;
+                HANDLE waits[] = {g_stopEvent, g_demandChanged};
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) break;
+                deadline = GetTickCount64() + 1000;
+                continue;
+            }
             if (pipe == INVALID_HANDLE_VALUE) {
-                pipe = CreateFileW(kPipeName, GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                requestTime = 0;
+                pipe = CreateFileW(StatsPipeName().c_str(), GENERIC_READ | FILE_WRITE_DATA, 0, nullptr,
+                                   OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
                 if (pipe == INVALID_HANDLE_VALUE) {
                     ULONGLONG t = GetTickCount64();
                     if (lastOpenLog == 0 || t - lastOpenLog > 30000) {
@@ -3407,6 +3577,7 @@ static DWORD WINAPI UiWorker(LPVOID) {
                         pipe = INVALID_HANDLE_VALUE;
                         break;
                     }
+                    requestTime = 0;
                     if (fr.magic == kMagic && fr.size == sizeof(PipeFrame)) {
                         last = fr.s;
                         stamp = fr.stamp;
@@ -3416,6 +3587,21 @@ static DWORD WINAPI UiWorker(LPVOID) {
             }
 
             ULONGLONG now = GetTickCount64();
+            // Limit each reader to one outstanding byte, even if Explorer is busy.
+            if (pipe != INVALID_HANDLE_VALUE && requestTime && now - requestTime >= 10000) {
+                CloseHandle(pipe);
+                pipe = INVALID_HANDLE_VALUE;
+            }
+            if (pipe != INVALID_HANDLE_VALUE && !requestTime && g_visibleStats) {
+                BYTE request = g_visibleCpu ? kStatsWithCpuTemp : kStatsRequest;
+                DWORD sent = 0;
+                if (WriteFile(pipe, &request, 1, &sent, nullptr) && sent == 1) {
+                    requestTime = now;
+                } else {
+                    CloseHandle(pipe);
+                    pipe = INVALID_HANDLE_VALUE;
+                }
+            }
             bool fresh = haveFrame && (now < stamp || (now - stamp) < 5000);
             if ((int)fresh != lastState) {
                 lastState = (int)fresh;
@@ -3446,7 +3632,7 @@ static void WireRam(FrameworkElement const& r) {
     Register(r, {L"RamGridV", L"RamFill", L"RamLine", L"RamPercent", L"RamUsage"});
 }
 static void WireCpu(FrameworkElement const& r) {
-    Register(r, {L"CpuGridV", L"CpuFill", L"CpuLine", L"CpuPercent", L"CpuTemp", L"CpuFreq"});
+    Register(r, {L"CpuGridV", L"CpuFill", L"CpuLine", L"CpuPercent", L"CpuTemp", L"CpuFreq"}, true);
 }
 static void WireGpu(FrameworkElement const& r) {
     Register(r, {L"GpuGridV", L"GpuFill", L"GpuLine", L"GpuPercent", L"GpuTemp", L"GpuVram"});
@@ -3472,7 +3658,8 @@ static bool Start(bool isUi) {
         return true;
     }
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (g_stopEvent)
+    if (isUi) g_demandChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (g_stopEvent && (!isUi || g_demandChanged))
         g_thread = CreateThread(nullptr, 0, isUi ? UiWorker : CollectorWorker, nullptr, 0, nullptr);
     if (!g_thread) { Stop(); return false; }
     return true;
@@ -3488,6 +3675,10 @@ static void Stop() {
     if (g_stopEvent) {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
+    }
+    if (g_demandChanged) {
+        CloseHandle(g_demandChanged);
+        g_demandChanged = nullptr;
     }
     if (g_collectorMutex) {
         CloseHandle(g_collectorMutex);
@@ -4192,6 +4383,7 @@ using namespace winrt::Windows::UI::Xaml::Media::Imaging;
 using IInsp = winrt::Windows::Foundation::IInspectable;
 
 struct Config {
+    bool enabled = false, useIp = false;
     std::wstring city;
     bool fahrenheit = false;
     bool europeanAqi = false;
@@ -4209,6 +4401,8 @@ struct ForecastDay {
 };
 
 struct WeatherState {
+    int settingsVersion = -1;
+    std::wstring error = L"Weather unavailable";
     ForecastDay days[5];
     // Yesterday through the fifth forecast day, in location-local calendar order.
     double rise[7]{}, sunset[7]{};
@@ -4242,6 +4436,7 @@ struct Ui {
 
 static HANDLE g_stopEvent = nullptr;
 static HANDLE g_refreshEvent = nullptr;
+static std::atomic<int> g_weatherVisible{0};
 static HANDLE g_thread = nullptr;
 
 static std::mutex g_cfgLock;
@@ -4266,6 +4461,8 @@ static std::wstring Trim(std::wstring s) {
 static void LoadSettings() {
     Config c;
 
+    c.enabled = Wh_GetIntSetting(L"weatherEnabled") != 0;
+    c.useIp = Wh_GetIntSetting(L"weatherUseIp") != 0;
     PCWSTR city = Wh_GetStringSetting(L"city");
     c.city = Trim(city ? city : L"");
     Wh_FreeStringSetting(city);
@@ -4281,8 +4478,11 @@ static void LoadSettings() {
     c.refreshMinutes = std::clamp(Wh_GetIntSetting(L"refreshMinutes"), 5, 180);
 
     std::lock_guard<std::mutex> l(g_cfgLock);
+    if (g_cfg.enabled == c.enabled && g_cfg.useIp == c.useIp && g_cfg.city == c.city &&
+        g_cfg.fahrenheit == c.fahrenheit && g_cfg.europeanAqi == c.europeanAqi &&
+        g_cfg.refreshMinutes == c.refreshMinutes) return;
     g_cfg = c;
-    g_cfgVersion++;
+    ++g_cfgVersion;
 }
 
 static Config GetConfig() {
@@ -4463,9 +4663,7 @@ static std::wstring HttpGetString(std::wstring const& url) {
 }
 
 static JsonObject GetJson(std::wstring const& url) {
-    Wh_Log(L"GET %s", url.c_str());
     std::wstring text = HttpGetString(url);
-    Wh_Log(L"Response (%d chars): %s", (int)text.size(), text.substr(0, 150).c_str());
     return JsonObject::Parse(winrt::hstring(text));
 }
 
@@ -4492,6 +4690,7 @@ static Location ResolveLocation(Config const& cfg) {
         loc.lon = r.GetNamedNumber(L"longitude");
         loc.city = std::wstring(std::wstring_view(r.GetNamedString(L"name", L"")));
     } else {
+        if (!cfg.useIp) throw hresult_error(E_ACCESSDENIED);
         auto json = GetJson(L"https://ipwho.is/?fields=success,city,latitude,longitude");
         if (!json.GetNamedBoolean(L"success", false)) {
             throw winrt::hresult_error(E_FAIL, L"IP lookup failed");
@@ -4501,11 +4700,10 @@ static Location ResolveLocation(Config const& cfg) {
         loc.city = std::wstring(std::wstring_view(json.GetNamedString(L"city", L"")));
     }
     if (loc.city.empty()) loc.city = L"Local";
-    Wh_Log(L"Location resolved: %s", loc.city.c_str());
     return loc;
 }
 
-static std::shared_ptr<WeatherState> FetchWeather(Location const& loc, Config const& cfg, int version) {
+static std::shared_ptr<WeatherState> FetchWeather(Location const& loc, Config const& cfg, int version, int cfgVer) {
     auto st = std::make_shared<WeatherState>();
     st->version = version;
     st->city = loc.city;
@@ -4573,6 +4771,7 @@ static std::shared_ptr<WeatherState> FetchWeather(Location const& loc, Config co
     try {
         const wchar_t* field = cfg.europeanAqi ? L"european_aqi" : L"us_aqi";
         std::wstring aurl = std::wstring(L"https://air-quality-api.open-meteo.com/v1/air-quality?current=") + field + coords;
+        if (!g_weatherVisible || g_stop || cfgVer != g_cfgVersion.load()) return st;
         auto a = GetJson(aurl).GetNamedObject(L"current");
         double aqi = 0;
         if (TryNumber(a, field, aqi)) {
@@ -4628,6 +4827,10 @@ static void Wire(FrameworkElement const& r) {
     w.icon = Get<Image>(r, L"WeatherIcon");
     w.bg = Get<Border>(r, L"WeatherBg");
     if (!w.temp || !w.condition || !w.aqi || !w.city || !w.icon || !w.bg) return;
+    startvisibility::Bind(r, [](bool active) {
+        g_weatherVisible.fetch_add(active ? 1 : -1);
+        if (g_refreshEvent) SetEvent(g_refreshEvent);
+    });
 
     std::lock_guard<std::mutex> l(g_widgetLock);
     w.ownerThread = GetCurrentThreadId();
@@ -4740,7 +4943,9 @@ static void ApplyToTile(Ui& view, const std::shared_ptr<WeatherState>& s) {
                 Get<Border>(view.root,L"WeatherPlaceholder").Visibility(Visibility::Visible);
                 Get<Grid>(view.root,L"WeatherLoading").Visibility(Visibility::Collapsed);
                 Get<Grid>(view.root,L"WeatherContent").Visibility(Visibility::Collapsed);
-                Get<TextBlock>(view.root,L"WeatherError").Visibility(Visibility::Visible);
+                auto error = Get<TextBlock>(view.root,L"WeatherError");
+                error.Text(s->error);
+                error.Visibility(Visibility::Visible);
                 view.appliedVersion = s->version;
             }
             return;
@@ -4783,7 +4988,9 @@ static void ApplyOnUiThread(const std::shared_ptr<WeatherState>& s) {
 
 static startvisibility::Latest<WeatherState> latestFrame;
 static void RefreshVisible() {
-    if (auto latest=latestFrame.Get()) ApplyOnUiThread(latest);
+    if (!startvisibility::visible || !g_weatherVisible) return;
+    if (auto latest=latestFrame.Get(); latest && latest->settingsVersion == g_cfgVersion.load())
+        ApplyOnUiThread(latest);
 }
 static void DispatchToViews(std::shared_ptr<WeatherState> frame) {
     latestFrame.Store(frame);
@@ -4802,7 +5009,7 @@ static DWORD WINAPI Worker(LPVOID) {
     {
         Location loc;
         bool haveLoc = false;
-        int locCfgVersion = -1;
+        int cachedConfig = -1;
         ULONGLONG locTime = 0;
         ULONGLONG nextRefresh = 0;
         int version = 0;
@@ -4810,23 +5017,45 @@ static DWORD WINAPI Worker(LPVOID) {
         HANDLE waits[2] = {g_stopEvent, g_refreshEvent};
 
         for (;;) {
+            if (g_stop || WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
+            if (!g_weatherVisible.load()) {
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) break;
+                continue;
+            }
             ULONGLONG now = GetTickCount64();
             int cfgVer = g_cfgVersion.load();
             Config cfg = GetConfig();
-
+            if (cachedConfig != cfgVer) {
+                cachedConfig = cfgVer;
+                last.reset();
+                nextRefresh = 0;
+                haveLoc = false;
+            }
+            if (!cfg.enabled || (cfg.city.empty() && !cfg.useIp)) {
+                auto prompt = ErrorState(++version);
+                prompt->settingsVersion = cfgVer;
+                prompt->error = !cfg.enabled ? L"Enable online weather in mod settings"
+                                             : L"Set a city or allow IP location in mod settings";
+                DispatchToViews(prompt);
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) break;
+                continue;
+            }
             if (now >= nextRefresh) {
                 try {
-                    if (!haveLoc || cfgVer != locCfgVersion || now - locTime > 6ULL * 3600 * 1000) {
+                    if (cfgVer != g_cfgVersion.load() || !g_weatherVisible) continue;
+                    if (!haveLoc || now - locTime > 6ULL * 3600 * 1000) {
                         loc = ResolveLocation(cfg);
                         haveLoc = true;
-                        locCfgVersion = cfgVer;
                         locTime = now;
                     }
-                    last = FetchWeather(loc, cfg, ++version);
+                    if (!g_weatherVisible || cfgVer != g_cfgVersion.load()) continue;
+                    auto fresh = FetchWeather(loc, cfg, ++version, cfgVer);
+                    if (cfgVer != g_cfgVersion.load() || !g_weatherVisible) continue;
+                    last = std::move(fresh);
+                    last->settingsVersion = cfgVer;
                     nextRefresh = now + (ULONGLONG)cfg.refreshMinutes * 60 * 1000;
-                    Wh_Log(L"Weather updated: %s, %s", last->temp.c_str(), last->condition.c_str());
                 } catch (winrt::hresult_error const& e) {
-                    Wh_Log(L"Weather refresh failed: 0x%08X %s", (unsigned)e.code().value, e.message().c_str());
+                    Wh_Log(L"Weather refresh failed: 0x%08X", (unsigned)e.code().value);
                     nextRefresh = now + 60 * 1000;
                     if (!last) last = ErrorState(++version);
                 } catch (...) {
@@ -4836,16 +5065,17 @@ static DWORD WINAPI Worker(LPVOID) {
                 }
             }
 
-            if (last) DispatchToViews(last);
+            if (last && cfgVer == g_cfgVersion.load() && g_weatherVisible) {
+                if (last->settingsVersion == -1) last->settingsVersion = cfgVer;
+                DispatchToViews(last);
+            }
 
             // Only the daylight display needs the five-second cadence.
             auto after=GetTickCount64();
             auto remaining=nextRefresh>after ? nextRefresh-after : 1ULL;
-            DWORD timeout=static_cast<DWORD>(std::min(remaining,
-                startvisibility::visibleWindows.load() ? 5000ULL : 0xfffffffeULL));
+            DWORD timeout=static_cast<DWORD>(std::min<ULONGLONG>(remaining, 5000));
             DWORD w=WaitForMultipleObjects(2,waits,FALSE,timeout);
-            if (w==WAIT_OBJECT_0) break;
-            if (w==WAIT_OBJECT_0+1 && cfgVer!=g_cfgVersion.load()) nextRefresh=0;
+            if (w!=WAIT_TIMEOUT && w!=WAIT_OBJECT_0+1) break;
         }
     }
 
@@ -5637,6 +5867,12 @@ struct PendingAction {
 };
 static HANDLE g_stopEvent = nullptr;
 static HANDLE g_catalogThread = nullptr;
+static winrt::handle g_catalogWake;
+static std::atomic<bool> g_catalogRequested{false};
+static void RequestCatalog() {
+    g_catalogRequested = true;
+    if (g_catalogWake) SetEvent(g_catalogWake.get());
+}
 static bool g_debugLog = false;
 
 // ---- talking to the widget service (worker thread, MTA) ----
@@ -6000,7 +6236,7 @@ struct ActionHandler;
 struct CardFrame;
 
 struct Tile : std::enable_shared_from_this<Tile> {
-    std::atomic<bool> redraw{true}, active{true}, retryOnOpen{false}, retired{false};
+    std::atomic<bool> redraw{true}, active{false}, retryOnOpen{false}, retired{false};
     std::wstring key;                      // widget id, or a name such as "Phone Link" or "Witals|CPU"
     // worker side
     HANDLE thread = nullptr;
@@ -6613,6 +6849,7 @@ static void CommitNativeLayout(std::set<std::wstring> next) {
         for (const auto& key : next) g_pendingDeletes.erase(key);
         g_savedNative.swap(next);
     }
+    if (g_catalogWake) SetEvent(g_catalogWake.get());
     std::lock_guard guard(g_tilesLock);
     for (const auto& tile : g_tiles)
         if (tile->actionEvent) SetEvent(tile->actionEvent);
@@ -6686,7 +6923,14 @@ static DWORD WINAPI CatalogWorker(LPVOID) {
         DeleteRemovedWidgets();
         if (WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
         ULONGLONG now = GetTickCount64();
-        if (now >= next) {
+        bool visible = false;
+        {
+            std::lock_guard guard(g_tilesLock);
+            for (const auto& tile : g_tiles)
+                if (tile->active && !tile->retired) { visible = true; break; }
+        }
+        bool requested = g_catalogRequested.exchange(false);
+        if ((visible || requested) && now >= next) {
             std::vector<WidgetInfo> list = ReadCatalog();
             if (!list.empty()) {
                 {
@@ -6694,6 +6938,11 @@ static DWORD WINAPI CatalogWorker(LPVOID) {
                     g_catalog = list;
                 }
                 g_catalogReady = true;
+                {
+                    std::lock_guard guard(g_tilesLock);
+                    for (const auto& tile : g_tiles)
+                        if (tile->active && tile->actionEvent) SetEvent(tile->actionEvent);
+                }
                 if (list.size() != lastCount) LogCatalog(list);   // logged at start and whenever widgets are added or removed
                 lastCount = list.size();
                 next = now + 30000;
@@ -6701,7 +6950,14 @@ static DWORD WINAPI CatalogWorker(LPVOID) {
                 next = now + 5000;
             }
         }
-        WaitForSingleObject(g_stopEvent, 1000);
+        auto after = GetTickCount64();
+        DWORD delay = visible ? static_cast<DWORD>(next > after ? next - after : 1) : INFINITE;
+        {
+            std::lock_guard guard(g_layoutLock);
+            if (!g_pendingDeletes.empty()) delay = std::min<DWORD>(delay, 1000);
+        }
+        HANDLE waits[] = {g_stopEvent, g_catalogWake.get()};
+        WaitForMultipleObjects(2, waits, FALSE, delay);
     }
     try {
         winrt::uninit_apartment();
@@ -6757,7 +7013,7 @@ static void ApplyOnUiThread(std::shared_ptr<CardFrame> f) {
         if (!owner || owner->retired) return;
         Tile& t = *owner;
         if (!t.wired || t.owner != GetCurrentThreadId()) return;
-        if (!t.host.IsLoaded()) {   // not on screen yet: remember it, it is drawn as soon as the tile loads
+        if (!t.active || !t.host.IsLoaded()) {   // not on screen yet: remember it, it is drawn as soon as the tile loads
             t.latest = f;
             return;
         }
@@ -7097,7 +7353,7 @@ static DWORD WINAPI TileWorker(LPVOID param) {
                 host = ConnectHost(context);
                 if (host) {
                     std::lock_guard instances(g_instanceLock);
-                    if (!tile->retired && SavedNative(tile->key))
+                    if (tile->active && !tile->retired && SavedNative(tile->key))
                         widget = EnsureWidget(host, defId, PickSize(tile->sizeWanted.load(), sizeMask));
                 }
                 if (widget) {
@@ -7146,8 +7402,11 @@ static DWORD WINAPI TileWorker(LPVOID param) {
                     needFrame = true;
                 }
 
+                if (!tile->active) continue;
                 std::wstring t, d;
-                bool ok = FetchString(widget, true, t) && FetchString(widget, false, d);
+                bool ok = FetchString(widget, true, t);
+                if (!tile->active) continue;
+                ok = ok && FetchString(widget, false, d);
                 if (!ok) {
                     Wh_Log(L"CardHost: lost the widget service for \"%s\", reconnecting", tile->key.c_str());
                     disconnect();
@@ -7169,6 +7428,7 @@ static DWORD WINAPI TileWorker(LPVOID param) {
                 lastStatus = status;
                 needFrame = true;
             }
+            if (!tile->active) { needFrame = true; continue; }
             if (tile->redraw.exchange(false)) needFrame = true;
             if (needFrame) {
                 DispatchToViews(BuildFrame(self, ++version, light, title, icon, svg, customizable, appliedSize >= 0 ? appliedSize : tile->sizeWanted.load(),
@@ -7177,7 +7437,9 @@ static DWORD WINAPI TileWorker(LPVOID param) {
             }
 
             HANDLE waits[2] = {g_stopEvent, tile->actionEvent};
-            WaitForMultipleObjects(2, waits, FALSE, 1500);   // a click or a resize wakes this up immediately
+            // WidgetUpdated, user input and resizes wake immediately. Poll only
+            // as a fallback for providers that miss events or lack a subscription.
+            WaitForMultipleObjects(2, waits, FALSE, handler ? 30000 : 1500);
         }
         disconnect();
     }
@@ -7244,7 +7506,7 @@ static void Wire(FrameworkElement const& r) {
     tile->host = host;
     tile->owner = GetCurrentThreadId();
     tile->wired = true;
-    tile->active = true;
+    tile->active = false;
 
     auto refreshSize=[tile,root=make_weak(r)] {
         auto el=root.get();
@@ -7281,20 +7543,17 @@ static void Wire(FrameworkElement const& r) {
             PostAction(*tile, kCustomizeVerb, L"");
         }
     });
-    WIDGET_EVENT(host, Unloaded)([tile](auto const& sender, auto&&) {
-        if (!tile->host || tile->host != sender.template as<Border>()) return;
-        tile->active = false;
-        SetEvent(tile->actionEvent);
-    });
-    WIDGET_EVENT(host, Loaded)([tile](auto const& sender, auto&&) {
-        if (!tile->host || tile->host != sender.template as<Border>()) return;
-        tile->active = true;
-        SetEvent(tile->actionEvent);
-        if (tile->latest) {
-            std::shared_ptr<CardFrame> f = tile->latest;
-            tile->latest = nullptr;
+    startvisibility::Bind(host,[tile,weak=make_weak(host)](bool active) {
+        if (tile->retired || !tile->host || tile->host != weak.get()) return;
+        tile->active = active;
+        if (tile->actionEvent) {
+            SetEvent(tile->actionEvent);
+            if (g_catalogWake) SetEvent(g_catalogWake.get());
+        }
+        if (active && tile->latest) {
+            auto frame = std::exchange(tile->latest, nullptr);
             tile->applied = -1;
-            ApplyOnUiThread(f);
+            ApplyOnUiThread(frame);
         }
     });
 
@@ -7305,6 +7564,7 @@ static void Wire(FrameworkElement const& r) {
         if (!tile->actionEvent) throw_last_error();
         tile->handler = new ActionHandler(tile);
         tile->thread = CreateThread(nullptr, 0, TileWorker, tile.get(), 0, nullptr);
+        if (tile->active && g_catalogWake) SetEvent(g_catalogWake.get());
         if (!tile->thread) {
             tile->retired = true;
             tile->wired = false;
@@ -7325,6 +7585,7 @@ static void Detach(const std::wstring& key) {
         tile->wired = false;
         tile->retired = true;
         tile->active = false;
+        if (g_catalogWake) SetEvent(g_catalogWake.get());
         if (tile->rendered) {
             tile->rendered->remove_Action(tile->actionToken);
             tile->rendered->Release();
@@ -7399,8 +7660,10 @@ static bool Start() {
     LoadSettings();
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) return false;
-    g_catalogThread = CreateThread(nullptr, 0, CatalogWorker, nullptr, 0, nullptr);
+    g_catalogWake.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
+    if (g_catalogWake) g_catalogThread = CreateThread(nullptr, 0, CatalogWorker, nullptr, 0, nullptr);
     if (!g_catalogThread) {
+        g_catalogWake.close();
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
         return false;
@@ -7428,6 +7691,7 @@ static void Stop() {
         CloseHandle(g_catalogThread);
         g_catalogThread = nullptr;
     }
+    g_catalogWake.close();
     for (auto& t : tiles) {
         if (t->actionEvent) {
             CloseHandle(t->actionEvent);
@@ -7946,7 +8210,12 @@ static void Listen() {
         }
         listening = false;
         if (server != INVALID_SOCKET) closesocket(server);
-        if (!stopping) Sleep(500);
+        if (!stopping) {
+            std::unique_lock guard(lock);
+            listenerWake.wait_for(guard, std::chrono::milliseconds(500), [port] {
+                return stopping || port != settings.port || (!settings.forwardPort && !loadedLyricViews);
+            });
+        }
     }
     winrt::uninit_apartment();
     WSACleanup();
@@ -8668,14 +8937,12 @@ static void Wire(FrameworkElement const& root) {
         { std::lock_guard guard(lock); --loadedLyricViews; }
         animation->Stop();
     };
-    WIDGET_EVENT(root,Loaded)([start](auto&&,auto&&){start();});
-    WIDGET_EVENT(root,Unloaded)([stop](auto&&,auto&&){stop();});
-    // Hiding Start pauses drawing only. The listener and relay retain their own lifetime.
-    startvisibility::Bind(root,[animation](bool active) {
-        if (active) animation->Start(); else animation->Stop();
+    // An explicitly configured desktop relay has its own lifetime.
+    startvisibility::Bind(root,[animation,start,stop](bool active) {
+        if (active) { start(); animation->Start(); }
+        else stop();
     });
     lifetime::TrackTile(root,stop);
-    if (root.IsLoaded()) start();
 }
 } // namespace lyrics
 // Direct actions used by the Quick Toggle tile. Queries run off the XAML thread.
@@ -8810,53 +9077,12 @@ static State Appearance(bool change) {
     }
     return {!light,light ? L"Light" : L"Dark"};
 }
-static void AppendVarint(std::vector<BYTE>& bytes, uint64_t v) {
-    while (v>=128) { bytes.push_back((v & 127)|128); v >>= 7; }
-    bytes.push_back((BYTE)v);
-}
-static State NightLight(bool change) {
-    // Windows 11 CloudStore CompactBinary v1. Reject unfamiliar envelopes.
-    constexpr auto key=LR"(Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate)";
-    BYTE data[128]; DWORD size=sizeof(data);
-    check_win32(RegGetValueW(HKEY_CURRENT_USER,key,L"Data",RRF_RT_REG_BINARY,nullptr,data,&size));
-    const BYTE prefix[]={0x43,0x42,1,0,10,2,1,0,0x2a,6};
-    if (size<25 || memcmp(data,prefix,sizeof(prefix))) throw hresult_invalid_argument();
-    unsigned pos=sizeof(prefix), shift=0; uint64_t stamp=0;
-    for (;;) {
-        if (pos>=size || shift>56) throw hresult_invalid_argument();
-        BYTE b=data[pos++]; stamp|=uint64_t(b&127)<<shift;
-        if (!(b&128)) break;
-        shift+=7;
-    }
-    const BYTE wrapper[]={0x2a,0x2b,0x0e}, header[]={0x43,0x42,1,0};
-    if (pos+11>size || memcmp(data+pos,wrapper,3) || data[pos+3]!=size-pos-7 ||
-        memcmp(data+pos+4,header,4) || memcmp(data+size-4,"\0\0\0",4))
-        throw hresult_invalid_argument();
-    unsigned field=pos+8;
-    bool on=data[field]==0x10 && data[field+1]==0;
-    if (on) field+=2;
-    if (field+3<=size-4 && data[field]==0xd0 && data[field+1]==10 && data[field+2]==2) field+=3;
-    if (field+2<size-4 && data[field]==0xc6 && data[field+1]==20) {
-        field+=2;
-        while (field<size-4 && (data[field++]&128)) {}
-    }
-    if (field!=size-4) throw hresult_invalid_argument();
-    if (change) {
-        FILETIME ft; GetSystemTimeAsFileTime(&ft);
-        uint64_t now=(uint64_t(ft.dwHighDateTime)<<32)|ft.dwLowDateTime;
-        std::vector<BYTE> inner(header,header+4);
-        if (!on) inner.insert(inner.end(),{0x10,0});
-        inner.insert(inner.end(),{0xd0,10,2,0xc6,20});
-        AppendVarint(inner,now); inner.push_back(0);
-        std::vector<BYTE> record(prefix,prefix+sizeof(prefix));
-        AppendVarint(record,std::max<uint64_t>(stamp+1,now/10000000-11644473600ULL));
-        record.insert(record.end(),wrapper,wrapper+3);
-        record.push_back((BYTE)inner.size()); record.insert(record.end(),inner.begin(),inner.end());
-        record.insert(record.end(),3,0);
-        check_win32(RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Data",REG_BINARY,record.data(),(DWORD)record.size()));
-        on=!on;
-    }
-    return {on,on ? L"On" : L"Off"};
+// Let Windows manage the Night light schedule and its private state format.
+static State NightLight(bool open) {
+    if (open && reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", L"explorer.exe",
+                                                        L"ms-settings:nightlight", nullptr, SW_SHOWNORMAL)) <= 32)
+        throw hresult_error(E_FAIL);
+    return {false, L"Open Windows settings"};
 }
 static State Run(Action a,bool change) {
     switch (a) {
@@ -9742,8 +9968,9 @@ struct View : slideshow::Motion {
     std::vector<Item> items;
     std::wstring seed, folder;
     int index = -1, page = 0, lastPage = 1, version = -1;
-    bool local = false, busy = false, ready = false;
-    bool visible=false, advanceOnOpen=false;
+    bool local = true, busy = false, ready = false;
+    std::atomic<bool> visible{false};
+    bool advanceOnOpen=false;
     ULONGLONG due=0, closedAt=0, remaining=60000;
 };
 static std::atomic<int> settingsVersion{0};
@@ -9767,7 +9994,7 @@ static std::wstring Build() {
 </Border>
 </Grid>
 <StackPanel Name="Problem" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="3">
-<FontIcon Glyph="&#xE783;" FontSize="20"/><TextBlock Text="Something went wrong" FontSize="12"/></StackPanel>
+<FontIcon Glyph="&#xE783;" FontSize="20"/><TextBlock Name="WallpaperHint" Text="Something went wrong" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Margin="8"/></StackPanel>
 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Spacing="4">
 <Button Name="ChooseFolder" Visibility="Collapsed" AutomationProperties.Name="Choose wallpaper folder" ToolTipService.ToolTip="Choose wallpaper folder" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0" BorderThickness="0" CornerRadius="4"><FontIcon Glyph="&#xE70F;" FontSize="14"/></Button>
 <Button Name="SwitchSource" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0" BorderThickness="0" CornerRadius="4"><FontIcon Name="SourceIcon" Glyph="&#xE753;" FontSize="15"/></Button>
@@ -9795,6 +10022,7 @@ static void LoadPage(View& v) {
         v.page = v.lastPage = 1;
         return;
     }
+    if (!v.visible || g_stop || v.version != settingsVersion.load()) throw hresult_error(E_ABORT);
     std::wstring url = L"https://wallhaven.cc/api/v1/search?purity=100&sorting=random&page=" + std::to_wstring(v.page+1);
     if (!v.seed.empty()) url += L"&seed=" + v.seed;
     auto result = weatherw::GetJson(url);
@@ -9924,30 +10152,48 @@ static bool ChooseFolder(std::wstring current, bool photos) {
     return true;
 }
 
-// The two hosts share Windhawk mod storage. Only Explorer owns the shell dialog.
+// Explorer owns the shell dialog. Scope both directions to this shell session.
+static winrt::handle pickerStop;
+static std::wstring PickerName(bool photos, bool result) {
+    return std::wstring(L"Local\\StartMenuWidgets.Picker") +
+           (photos ? L".Photos" : L".Wallpaper") + (result ? L".Done" : L".Open");
+}
+
 static void PickerWorker() {
-    auto hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(hr)) return;
+    auto sid = CurrentUserSid();
+    if (sid.empty()) return;
+    // The sandboxed Start host can signal requests and wait for a result.
+    auto sddl = L"D:(A;;GA;;;SY)(A;;GA;;;" + sid +
+                L")(A;;0x100002;;;S-1-15-2-1)S:(ML;;NW;;;LW)";
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) return;
+    SECURITY_ATTRIBUTES sa{sizeof(sa), sd, FALSE};
+    winrt::handle requests[2], results[2];
+    for (int i = 0; i < 2; ++i) {
+        requests[i].attach(CreateEventW(&sa, FALSE, FALSE, PickerName(i,false).c_str()));
+        results[i].attach(CreateEventW(&sa, FALSE, FALSE, PickerName(i,true).c_str()));
+    }
+    LocalFree(sd);
+    if (!requests[0] || !requests[1] || !results[0] || !results[1]) {
+        Wh_Log(L"Could not create folder picker events");
+        return;
+    }
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return;
     pickerThreadId = GetCurrentThreadId();
+    HANDLE waits[] = {pickerStop.get(), requests[0].get(), requests[1].get()};
     while (!stopPicker) {
-        DWORD shellPid = 0;
-        GetWindowThreadProcessId(GetShellWindow(), &shellPid);
-        if (shellPid && shellPid != GetCurrentProcessId()) break;
-        for (bool photos : {false,true}) {
-            if (stopPicker) break;
-            auto key = photos ? L"photosPickerRequest" : L"wallpaperPickerRequest";
-            auto result = photos ? L"photosPickerResult" : L"wallpaperPickerResult";
-            int request = Wh_GetIntValue(key,0);
-            if (!request || !Wh_SetIntValue(key,0) ||
-                GetTickCount()-static_cast<DWORD>(request)>=5000) continue;
-            try {
-                if (ChooseFolder(LocalFolder(photos),photos)) Wh_SetIntValue(result,request);
-            } catch (...) {
-                Wh_Log(L"Folder picker failed: %08X", static_cast<unsigned>(to_hresult().value));
-                Wh_SetIntValue(result,0);
-            }
+        DWORD event = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
+        if (event != WAIT_OBJECT_0+1 && event != WAIT_OBJECT_0+2) break;
+        bool photos = event == WAIT_OBJECT_0+2;
+        auto key = photos ? L"photosPickerRequest" : L"wallpaperPickerRequest";
+        int request = Wh_GetIntValue(key,0);
+        if (!request || !Wh_SetIntValue(key,0) ||
+            GetTickCount()-static_cast<DWORD>(request)>=5000 || stopPicker) continue;
+        try {
+            if (ChooseFolder(LocalFolder(photos),photos)) SetEvent(results[photos].get());
+        } catch (...) {
+            Wh_Log(L"Folder picker failed: %08X", static_cast<unsigned>(to_hresult().value));
         }
-        Sleep(200);
     }
     pickerThreadId = 0;
     CoUninitialize();
@@ -9955,6 +10201,7 @@ static void PickerWorker() {
 
 static void StopPicker() {
     stopPicker = true;
+    if (pickerStop) SetEvent(pickerStop.get());
     while (pickerThreadId.load()) {
         EnumThreadWindows(pickerThreadId.load(), [](HWND window, LPARAM) -> BOOL {
             wchar_t name[32]{};
@@ -9965,20 +10212,45 @@ static void StopPicker() {
         Sleep(50);
     }
     JoinWorker(pickerThread);
+    pickerStop.close();
+}
+
+static std::mutex pickerLock;
+static winrt::handle pendingPicker[2];
+static int pickerVersion[2]{};
+
+// The tile's existing visible-only timer checks a local handle, never the registry.
+static int PickerVersion(bool photos) {
+    std::lock_guard guard(pickerLock);
+    auto& event = pendingPicker[photos];
+    if (event && WaitForSingleObject(event.get(), 0) == WAIT_OBJECT_0) {
+        event.close();
+        ++pickerVersion[photos];
+    }
+    return pickerVersion[photos];
 }
 
 static void OpenFolderPicker(bool photos=false) {
     DWORD explorer = 0;
     GetWindowThreadProcessId(GetShellWindow(), &explorer);
+    winrt::handle request{OpenEventW(EVENT_MODIFY_STATE, FALSE, PickerName(photos,false).c_str())};
+    winrt::handle result{OpenEventW(SYNCHRONIZE, FALSE, PickerName(photos,true).c_str())};
+    if (!request || !result) {
+        Wh_Log(L"Folder picker unavailable (error %lu)", GetLastError());
+        return;
+    }
     if (explorer) AllowSetForegroundWindow(explorer);
-    Wh_SetIntValue(photos ? L"photosPickerRequest" : L"wallpaperPickerRequest", static_cast<int>(GetTickCount()));
+    std::lock_guard guard(pickerLock);
+    WaitForSingleObject(result.get(), 0);  // consume any stale completion
+    if (Wh_SetIntValue(photos ? L"photosPickerRequest" : L"wallpaperPickerRequest", static_cast<int>(GetTickCount())) &&
+        SetEvent(request.get())) pendingPicker[photos] = std::move(result);
 }
 
 static fire_and_forget Update(std::shared_ptr<View> v, int direction, bool action = false, bool automatic = false) {
     lifetime::Operation operationGuard;
     if (g_stop) co_return;
     auto root = v->root.get();
-    if (!root || v->busy) co_return;
+    if (!root || v->busy || (!action && !v->visible)) co_return;
     if (automatic && (v->local || !v->visible || !v->ready)) co_return;
     const int previousIndex=v->index;
     v->busy = true;
@@ -9993,9 +10265,9 @@ static fire_and_forget Update(std::shared_ptr<View> v, int direction, bool actio
             automatic=false;
             v->due=GetTickCount64()+60000;
             v->advanceOnOpen=false;
-            v->local = Wh_GetIntValue(L"wallpaperLocal", 0) != 0;
+            v->local = Wh_GetIntValue(L"wallpaperLocal", 1) != 0;
             auto source = Get<Button>(root,L"SwitchSource");
-            auto hint = v->local ? L"Local – switch to online" : L"Online – switch to local";
+            auto hint = v->local ? L"Browse online images from Wallhaven" : L"Switch to a local folder";
             ToolTipService::SetToolTip(source, box_value(hstring(hint)));
             Automation::AutomationProperties::SetName(source, hint);
             Get<FontIcon>(root,L"SourceIcon").Glyph(v->local ? L"\uE74E" : L"\uE753");
@@ -10003,6 +10275,8 @@ static fire_and_forget Update(std::shared_ptr<View> v, int direction, bool actio
             photo.ImageSource(nullptr);
             v->ready = false;
             v->folder = LocalFolder();
+            Get<TextBlock>(root,L"WallpaperHint").Text(v->local && v->folder.empty()
+                ? L"Choose a folder or switch to Wallhaven" : L"Could not load wallpaper");
             v->items.clear(); v->index = -1; v->page = 0; v->lastPage = 1; v->seed.clear();
             auto last = AppliedItem();
             if (!v->local && !last.thumbnail.empty()) v->items.push_back(last);
@@ -10043,6 +10317,7 @@ static fire_and_forget Update(std::shared_ptr<View> v, int direction, bool actio
                 auto file = co_await StorageFile::GetFileFromPathAsync(item.file);
                 stream = co_await file.OpenAsync(FileAccessMode::Read);
             } else {
+                if (!v->visible || g_stop || version != settingsVersion.load()) throw hresult_error(E_ABORT);
                 auto bytes = weatherw::HttpGetBytes(item.thumbnail, 8*1024*1024);
                 InMemoryRandomAccessStream memory;
                 DataWriter writer(memory);
@@ -10067,7 +10342,7 @@ static fire_and_forget Update(std::shared_ptr<View> v, int direction, bool actio
         }
     } catch (...) { failed = true; }
     co_await ui;
-    if (failed && automatic) {
+    if (failed && automatic && previousIndex >= 0 && previousIndex < static_cast<int>(v->items.size())) {
         // Keep the current preview and its Apply target on a network failure.
         v->index=previousIndex;
         v->ready=true;
@@ -10131,7 +10406,7 @@ static void Wire(FrameworkElement const& root) {
         WIDGET_EVENT(button, ActualThemeChanged)([](FrameworkElement const& sender, auto&&){ StyleWallpaperButton(sender); });
     }
     WIDGET_EVENT(Get<Button>(root,L"SwitchSource"), Click)([v](auto&&,auto&&) {
-        if (Wh_SetIntValue(L"wallpaperLocal", !Wh_GetIntValue(L"wallpaperLocal", 0))) {
+        if (Wh_SetIntValue(L"wallpaperLocal", !Wh_GetIntValue(L"wallpaperLocal", 1))) {
             ++settingsVersion;
             Update(v,1);
         }
@@ -10144,10 +10419,10 @@ static void Wire(FrameworkElement const& root) {
     WIDGET_EVENT(Get<Button>(root,L"Action"), Click)([v](auto&&,auto&&){Update(v,0,true);});
     DispatcherTimer timer;
     timer.Interval(std::chrono::seconds(1));
-    WIDGET_EVENT(timer, Tick)([v, result = Wh_GetIntValue(L"wallpaperPickerResult",0)](auto&&,auto&&) mutable {
+    WIDGET_EVENT(timer, Tick)([v, result = PickerVersion(false)](auto&&,auto&&) mutable {
         if (v->busy || !v->visible) return;
         if (v->local) {
-            int latest = Wh_GetIntValue(L"wallpaperPickerResult",0);
+            int latest = PickerVersion(false);
             if (latest != result) {
                 result = latest;
                 v->version = -1;
@@ -10202,7 +10477,7 @@ struct View : slideshow::Motion {
     bool hovering=false, visible=false, pendingOpen=false;
     ULONGLONG due=0, closedAt=0, remaining=60000;
     bool autoscroll=Wh_GetIntValue(L"photosAutoscroll",1)!=0;
-    int folderVersion=Wh_GetIntValue(L"photosPickerResult",0);
+    int folderVersion=wallpaper::PickerVersion(true);
     DispatcherTimer timer;
 };
 
@@ -10312,7 +10587,7 @@ static void VisibilityChanged(bool visible) {
     view->due=now+(advance ? 60000 : view->remaining);
     view->timer.Start();
     if (view->busy) { view->pendingOpen=advance; return; }
-    int result=Wh_GetIntValue(L"photosPickerResult",0);
+    int result=wallpaper::PickerVersion(true);
     if (result!=view->folderVersion) {
         view->folderVersion=result;
         Update(view,0);
@@ -10356,7 +10631,7 @@ static void Wire(FrameworkElement const& root) {
     WIDGET_EVENT(view->timer,Tick)([weak=std::weak_ptr{view}](auto&&,auto&&) {
         auto v=weak.lock();
         if (!v || !v->visible || v->busy || g_stop) return;
-        int result=Wh_GetIntValue(L"photosPickerResult",0);
+        int result=wallpaper::PickerVersion(true);
         auto now=GetTickCount64();
         if (result!=v->folderVersion) {
             v->folderVersion=result;
@@ -11198,7 +11473,8 @@ static Layout LoadLayout() {
     if (input >> labels) layout.showLabels=labels!=0;
     return layout;
 }
-static void PublishNativeLayout(const Layout& layout) {
+static void PublishSavedLayout(const Layout& layout) {
+    SetQuickLaunchTracking(layout.ContainsType(L"custom/Quick launch"));
     std::set<std::wstring> ids;
     for (const auto& tile : layout.tiles)
         if (!tile.id.starts_with(L"custom/"))
@@ -11215,7 +11491,7 @@ static bool SaveLayout(const Layout& layout) {
     out << (layout.showLabels ? 1 : 0);
     auto data = out.str();
     if (data.size() >= kLayoutCapacity || !Wh_SetStringValue(L"widgetLayoutV1",data.c_str())) return false;
-    PublishNativeLayout(layout);
+    PublishSavedLayout(layout);
     return true;
 }
 
@@ -12021,7 +12297,8 @@ struct LayoutEditor : std::enable_shared_from_this<LayoutEditor> {
             item(native,tile,label+L"   ·   "+NativeDimensions(w.sizeMask));
         }
         if(!native.Items().Size()){
-            MenuFlyoutItem empty;empty.Text(L"No native widgets available");empty.IsEnabled(false);native.Items().Append(empty);
+            cardhost::RequestCatalog();
+            MenuFlyoutItem empty;empty.Text(cardhost::g_catalogReady ? L"No native widgets available" : L"Loading widgets. Reopen this menu.");empty.IsEnabled(false);native.Items().Append(empty);
         }
         menu.Items().Append(custom);menu.Items().Append(native);
     }
@@ -12306,6 +12583,7 @@ static StackPanel BuildSection(TextBlock const& heading) {
     edit.Background(Media::SolidColorBrush(Windows::UI::Colors::Transparent())); edit.BorderThickness({0,0,0,0});
     WIDGET_EVENT(edit, Click)([weak=make_weak(widgets)](auto&&,auto&&){
         if (auto g=weak.get()) {
+            cardhost::RequestCatalog();
             try { std::make_shared<LayoutEditor>()->Open(g); }
             catch(hresult_error const& e){ Wh_Log(L"Opening widget editor: %s",e.message().c_str()); }
         }
@@ -12553,23 +12831,23 @@ static void CheckWidgetsOnOpen() {
 }
 
 static thread_local weak_ref<Window> watched;
+static winrt::handle g_viewWake;
+static std::atomic<bool> g_watchingStart{false};
 static void WatchStartWindow(Window const& window) {
 
     if (watched.get() == window) {
         if (window.Visible()!=startvisibility::visible) {
             startvisibility::Set(window.Visible());
-            if (weatherw::g_refreshEvent) SetEvent(weatherw::g_refreshEvent);
             if (startvisibility::visible) CheckWidgetsOnOpen();
         }
         return;
     }
     startvisibility::Set(window.Visible());
-    if (window.Visible() && weatherw::g_refreshEvent) SetEvent(weatherw::g_refreshEvent);
     auto weakWindow = make_weak(window);
     auto token=window.VisibilityChanged([](auto&&, auto const& args) {
         if (g_stop) return;
         startvisibility::Set(args.Visible());
-        if (weatherw::g_refreshEvent) SetEvent(weatherw::g_refreshEvent);
+        if (g_viewWake) SetEvent(g_viewWake.get());
         if (!args.Visible()) return;
         try { CheckWidgetsOnOpen(); }
         catch (...) { Wh_Log(L"Start-open refresh failed (%08X)",unsigned(to_hresult())); }
@@ -12578,6 +12856,7 @@ static void WatchStartWindow(Window const& window) {
         if (auto w=weakWindow.get()) w.VisibilityChanged(token);
     });
     watched = weakWindow;
+    g_watchingStart = true;
 }
 
 static void Worker() {
@@ -12592,8 +12871,7 @@ static void Worker() {
                 if (!window) return;
                 try { WatchStartWindow(window); }
                 catch (...) { Wh_Log(L"Visibility subscription failed (%08X)",unsigned(to_hresult())); }
-                // Prepare a newly discovered window once (including Quick Launch
-                // history tracking), then avoid traversing its hidden tree.
+                // Prepare a new window once, then rely on visibility changes while hidden.
                 static thread_local weak_ref<Window> prepared;
                 if (startvisibility::visible || prepared.get()!=window) {
                     prepared=make_weak(window);
@@ -12602,7 +12880,9 @@ static void Worker() {
             } catch (...) { Wh_Log(L"Widget update failed (%08X)",unsigned(to_hresult())); }
             try { cardhost::ReapRetiredTiles(); lifetime::Prune(); } catch (...) {}
         },CoreDispatcherPriority::Normal,false,true);
-        for (int i=0;i<10 && !g_stop;++i) Sleep(100);
+        DWORD delay = g_watchingStart && !startvisibility::visibleWindows ? 15000 : 1000;
+        if (g_viewWake) WaitForSingleObject(g_viewWake.get(), delay);
+        else Sleep(1000);
     }
     if (initialized) uninit_apartment();
 }
@@ -12691,7 +12971,10 @@ BOOL Wh_ModInit() {
         // Explorer hosts the stats collector and the wallpaper folder dialog.
         Wh_Log(L"Init in explorer.exe (stats collector)");
         if (!sysstats::Start(false)) return FALSE;
-        wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
+        if (sysstats::g_collectorMutex) {
+            wallpaper::pickerStop.attach(CreateEventW(nullptr, TRUE, FALSE, nullptr));
+            if (wallpaper::pickerStop) wallpaper::pickerThread.emplace(wallpaper::PickerWorker);
+        }
         return TRUE;
     }
 
@@ -12702,8 +12985,9 @@ BOOL Wh_ModInit() {
     lyrics::LoadSettings();
     mediaw::Start();
     weatherw::Start();
-    PublishNativeLayout(LoadLayout());
+    PublishSavedLayout(LoadLayout());
     cardhost::Start();
+    g_viewWake.attach(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     g_thread.emplace(Worker);
     return TRUE;
 }
@@ -12714,7 +12998,6 @@ void Wh_ModSettingsChanged() {
         g_smoothAnimation = Wh_GetIntSetting(L"smoothAnimation") != 0;
         lyrics::LoadSettings();
         weatherw::SettingsChanged();
-        ++wallpaper::settingsVersion;
     }
 }
 
@@ -12725,8 +13008,9 @@ void Wh_ModUninit() {
         return;
     }
     { std::lock_guard lock(g_qlWaitMu); g_qlStop = true; }
-    g_qlWake.notify_one();
+    if (g_qlWake) SetEvent(g_qlWake.get());
     g_stop = true;
+    if (g_viewWake) SetEvent(g_viewWake.get());
     JoinWorker(g_thread);
     bool initialized=false;
     try { init_apartment(apartment_type::multi_threaded); initialized=true; }
@@ -12743,8 +13027,10 @@ void Wh_ModUninit() {
     sysstats::Stop();
     cardhost::Stop();
     JoinWorker(g_qlThread);
+    g_qlWake.close();
     while (lifetime::pending.load()) Sleep(10);
     DrainViews();
+    g_viewWake.close();
     startui::Reset(startui::Current());
     // Only release a library when it reports that no XAML objects still need it.
     for (auto module:{cardhost::g_hRendering,cardhost::g_hObjectModel}) {
