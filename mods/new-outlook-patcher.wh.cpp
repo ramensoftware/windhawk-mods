@@ -16,7 +16,7 @@
 /*
 # New Outlook Patcher
 
-![Before and After](https://i.imgur.com/qSzGSAw.png)
+![Before and After](https://i.imgur.com/w6nGv1N.png)
 
 Ports the functionality of [dyang886/NewOutlookPatcher](https://github.com/dyang886/NewOutlookPatcher)
 to a single lightweight Windhawk mod without requiring `.NET`, `System32` DLL placement,
