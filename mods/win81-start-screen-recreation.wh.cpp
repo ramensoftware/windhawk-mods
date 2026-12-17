@@ -10,7 +10,7 @@
 // @description:es  Este mod recrea la pantalla de inicio de Windows 8.1 en Windows 10 y Windows 11
 // @description:fr  Ce mod recrée l'écran d'accueil de Windows 8.1 sur Windows 10 et Windows 11
 // @description:pt  Este mod recria a Tela Inicial do Windows 8.1 no Windows 10 e no Windows 11
-// @version         1.4.1
+// @version         1.5.0
 // @license         GPL-3.0
 // @author          babamohammed
 // @github          https://github.com/babamohammed2022
@@ -71,12 +71,19 @@ are not implemented by this option. Changing it reloads the mod.
 - **Background options**: the classic petal artwork, a solid color, the accent
   color, the desktop wallpaper, or a custom image.
 - **Optional 8.1-style layout**: adds installed apps and selected web shortcuts in an
-  8.1-style arrangement. Microsoft Store is added only when installed; Edge and OneDrive
-  are not seeded. Disabled by default. Existing pinned tiles are preserved.
+  8.1-style arrangement. Calendar, Weather, Store and News form a four-medium-tile bottom row
+  in the first group. Store is linked when installed, or uses the Store protocol fallback; if
+  Store itself is absent, that tile may not launch. Edge and OneDrive are not seeded. Disabled
+  by default. Existing pinned tiles are preserved.
 - **Default layout**: a fresh installation, with no layout saved yet, starts with five
   tiles only: Windows PowerShell, Computer, Control Panel, Task Manager and File Explorer.
   Everything else on the Start screen is pinned by the user. A layout that is already
   saved is never rewritten.
+- **Version 1.5.0 seeded layout**: when the optional Windows 8.1-style app layout is enabled,
+  Calendar, Weather, Store and News are placed together as four medium tiles across the bottom
+  row of the first group. These use the mod's simulated tile faces, not Windows' original UWP
+  Live Tile service. The group-column setting defaults to four so the row fits; users can still
+  choose 2–8 columns.
 - **Fast search hover**: the search charm redraws only the row the pointer enters or
   leaves, with the icons of the results already scaled to the size of the row, so moving
   the pointer over the results is immediate.
@@ -457,22 +464,22 @@ can wait for it. These are simulated features, not notifications read from other
   $name:es: "Rellenar Inicio con un diseño estilo Windows 8.1 desde las apps instaladas"
   $name:fr: "Peupler l'écran d'accueil façon Windows 8.1 depuis les applications installées"
   $name:pt: "Preencher a Tela Inicial com um layout estilo Windows 8.1 dos apps instalados"
-  $description: "This setting is optional and off by default. It adds a Windows 8.1-style set of installed apps, including Store only when installed. Mail, Calendar, Weather, News, People, Sports, Finance, Games and Maps may instead use web shortcuts; Settings, Calculator, Notepad, Paint and Desktop may use built-in targets. Other unavailable apps are skipped. Existing tiles are preserved. Turning this off does not remove added tiles."
-  $description:it: "Questa impostazione è opzionale e disattivata per impostazione predefinita. Aggiunge tile in stile Windows 8.1 per le app installate, incluso Store solo se installato. Posta, Calendario, Meteo, Notizie, Persone, Sport, Finanza, Giochi e Mappe possono usare collegamenti web; Impostazioni, Calcolatrice, Blocco note, Paint e Desktop possono usare destinazioni integrate. Le altre app assenti vengono ignorate. Le tile esistenti sono conservate. Disattivare non rimuove quelle aggiunte."
+  $description: "This setting is optional and off by default. It adds a Windows 8.1-style set of installed apps. Calendar, Weather, Store and News are placed as four medium tiles in a bottom row when four columns are available; the tiles use built-in/web substitutes when needed. Other unavailable apps may be skipped. Existing tiles are preserved. Turning this off does not remove added tiles."
+  $description:it: "Questa impostazione è opzionale e disattivata per impostazione predefinita. Aggiunge app in stile Windows 8.1. Calendario, Meteo, Store e Notizie vengono disposte come quattro tile medie nella riga inferiore se sono disponibili almeno quattro colonne; quando necessario usano sostituti integrati o web. Le altre app assenti possono essere ignorate. Le tile esistenti sono conservate. Disattivare non rimuove quelle aggiunte."
   $description:es: "Esta configuración es opcional y está desactivada por defecto. Añade aplicaciones instaladas al estilo de Windows 8.1, incluida Store solo si está instalada. Correo, Calendario, Tiempo, Noticias, Contactos, Deportes, Finanzas, Juegos y Mapas pueden usar enlaces web. Las aplicaciones no disponibles se omiten. Se conservan los mosaicos existentes."
   $description:fr: "Ce paramètre est facultatif et désactivé par défaut. Il ajoute des applications installées dans le style Windows 8.1, dont Store seulement si installé. Courrier, Calendrier, Météo, Actualités, Contacts, Sports, Finance, Jeux et Cartes peuvent utiliser des liens web. Les applications indisponibles sont ignorées. Les vignettes existantes sont conservées."
   $description:pt: "Esta configuração é opcional e desativada por padrão. Adiciona aplicativos instalados no estilo Windows 8.1, incluindo a Store apenas quando instalada. Email, Calendário, Clima, Notícias, Pessoas, Esportes, Finanças, Jogos e Mapas podem usar links da web. Aplicativos indisponíveis são ignorados. Os blocos existentes são preservados."
-- groupColumns: 2
+- groupColumns: 4
   $name: "Tiles per group (horizontal)"
   $name:it: "Tile per gruppo (orizzontali)"
   $name:es: "Iconos por grupo (horizontales)"
   $name:fr: "Vignettes par groupe (horizontales)"
   $name:pt: "Blocos por grupo (horizontais)"
-  $description: "This setting chooses the number of Medium-tile columns in each Start group. Allowed range 2 to 8; default 2. A Small tile takes a quarter of a Medium slot, a Wide tile two slots, a Large tile four. Changes apply immediately."
-  $description:it: "Questa impostazione sceglie il numero di colonne di tile medie in ogni gruppo di Start. Intervallo consentito da 2 a 8; predefinito 2. Una tile piccola occupa un quarto di posto medio, una larga due posti, una grande quattro. Le modifiche si applicano subito."
-  $description:es: "Esta configuración elige el número de columnas de iconos medianos de cada grupo de Inicio. Rango permitido de 2 a 8; predeterminado 2. Un icono pequeño ocupa un cuarto de hueco mediano, uno ancho dos huecos y uno grande cuatro. Los cambios se aplican al momento."
-  $description:fr: "Ce paramètre choisit le nombre de colonnes de vignettes moyennes dans chaque groupe de l'écran d'accueil. Plage autorisée de 2 à 8 ; défaut 2. Une petite vignette occupe un quart d'emplacement moyen, une large deux emplacements, une grande quatre. Les changements s'appliquent immédiatement."
-  $description:pt: "Esta configuração escolhe o número de colunas de blocos médios em cada grupo da Tela Inicial. Faixa permitida de 2 a 8; padrão 2. Um bloco pequeno ocupa um quarto de espaço médio, um largo dois espaços, um grande quatro. As mudanças valem na hora."
+  $description: "This setting chooses the number of Medium-tile columns in each Start group. Allowed range 2 to 8; default 4. A Small tile takes a quarter of a Medium slot, a Wide tile two slots, a Large tile four. Changes apply immediately."
+  $description:it: "Questa impostazione sceglie il numero di colonne di tile medie in ogni gruppo di Start. Intervallo consentito da 2 a 8; predefinito 4. Una tile piccola occupa un quarto di posto medio, una larga due posti, una grande quattro. Le modifiche si applicano subito."
+  $description:es: "Esta configuración elige el número de columnas de iconos medianos de cada grupo de Inicio. Rango permitido de 2 a 8; predeterminado 4. Un icono pequeño ocupa un cuarto de hueco mediano, uno ancho dos huecos y uno grande cuatro. Los cambios se aplican al momento."
+  $description:fr: "Ce paramètre choisit le nombre de colonnes de vignettes moyennes dans chaque groupe de l'écran d'accueil. Plage autorisée de 2 à 8 ; défaut 4. Une petite vignette occupe un quart d'emplacement moyen, une large deux emplacements, une grande quatre. Les changements s'appliquent immédiatement."
+  $description:pt: "Esta configuração escolhe o número de colunas de blocos médios em cada grupo da Tela Inicial. Faixa permitida de 2 a 8; padrão 4. Um bloco pequeno ocupa um quarto de espaço médio, um largo dois espaços, um grande quatro. As mudanças valem na hora."
 - groupRows: 4
   $name: "Tiles per group (vertical)"
   $name:it: "Tile per gruppo (verticali)"
@@ -8655,7 +8662,7 @@ static void LoadIconFor(size_t i) {
     } else if (FAILED(SHCreateItemFromParsingName(path.c_str(), NULL, IID_PPV_ARGS(&item))) || !item) return;
     IShellItemImageFactory* factory = NULL;
     if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
-        const int want = std::min(256, std::max(48, 2 * ScI(48)));
+        const int want = 256; // ask the shell for its highest-resolution icon image (jumbo where available).
         SIZE sz = { want, want };
         HBITMAP hbm = NULL;
         if (SUCCEEDED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) && hbm) {
@@ -11138,7 +11145,7 @@ static bool LoadShellImageInto(Tile& t, const wchar_t* parsing) {
     if (SUCCEEDED(SHCreateItemFromParsingName(parsing, NULL, IID_PPV_ARGS(&item))) && item) {
         IShellItemImageFactory* factory = NULL;
         if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
-            const int want = std::min(256, std::max(64, 2 * ScI(64)));
+            const int want = 256; // request jumbo shell artwork; avoid scaling the usual 32/48 px icon up on the tile.
             SIZE sz = { want, want };
             HBITMAP hbm = NULL;
             if (SUCCEEDED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) && hbm) {
@@ -11181,7 +11188,7 @@ static void LoadPinIcon(Tile& t) {
     if (SUCCEEDED(SHCreateItemFromParsingName(t.target, NULL, IID_PPV_ARGS(&item))) && item) {
         IShellItemImageFactory* factory = NULL;
         if (SUCCEEDED(item->QueryInterface(IID_PPV_ARGS(&factory))) && factory) {
-            const int want = std::min(256, std::max(64, 2 * ScI(64)));
+            const int want = 256; // request jumbo shell artwork; avoid scaling the usual 32/48 px icon up on the tile.
             SIZE sz = { want, want };
             HBITMAP hbm = NULL;
             if (SUCCEEDED(factory->GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &hbm)) && hbm) {
@@ -11362,11 +11369,7 @@ static void SeedStartLayout() {
     struct Seed { const wchar_t* match[3]; int cw; bool newGroup; const wchar_t* fallbackId; const wchar_t* fbEn; const wchar_t* fbIt; };
     static const Seed kSeeds[] = {
         { { L"microsoft.windowslive.mail",     L"microsoft.outlookforwindows", NULL }, TS_WIDE,   true,  L"windhawk:mail-tile-v1",     L"Mail",     L"Posta" },
-        { { L"microsoft.windowslive.calendar", NULL, NULL },                          TS_WIDE,   false, L"windhawk:calendar-tile-v1", L"Calendar", L"Calendario" },
-        { { L"microsoft.windowsstore",         NULL, NULL },                          TS_WIDE,   false, NULL, NULL, NULL },
         { { L"microsoft.windows.photos",       NULL, NULL },                          TS_MEDIUM, false, NULL, NULL, NULL },
-        { { L"microsoft.bingweather",          NULL, NULL },                          TS_LARGE,  true,  L"windhawk:weather-tile-v1",  L"Weather",  L"Meteo" },
-        { { L"microsoft.bingnews",             L"microsoft.start", NULL },            TS_WIDE,   false, L"windhawk:news-tile-v1",     L"News",     L"Notizie" },
         { { L"microsoft.people",               NULL, NULL },                          TS_MEDIUM, false, L"windhawk:people-tile-v1",   L"People",   L"Persone" },
         { { L"microsoft.bingsports",           NULL, NULL },                          TS_MEDIUM, false, L"windhawk:sports-tile-v1",   L"Sports",   L"Sport" },
         { { L"microsoft.bingfinance",          NULL, NULL },                          TS_MEDIUM, false, L"windhawk:finance-tile-v1",  L"Finance",  L"Finanza" },
@@ -11382,9 +11385,16 @@ static void SeedStartLayout() {
         { { L"microsoft.paint",                NULL, NULL },                          TS_SMALL,  false, L"mspaint.exe",               L"Paint",    L"Paint" },
         { { L"microsoft.windowssoundrecorder", NULL, NULL },                          TS_SMALL,  false, NULL, NULL, NULL },
         { { L"win8start:desktop",              NULL, NULL },                          TS_MEDIUM, true,  L"win8start:desktop",         L"Desktop",  L"Desktop" },
+        // Version 1.5: four content tiles are kept together as the last, four-column group.
+        // They are medium tiles and are explicitly placed on the group's bottom row below.
+        { { L"microsoft.windowslive.calendar", NULL, NULL },                          TS_MEDIUM, true,  L"windhawk:calendar-tile-v1", L"Calendar", L"Calendario" },
+        { { L"microsoft.bingweather",          NULL, NULL },                          TS_MEDIUM, false, L"windhawk:weather-tile-v1",  L"Weather",  L"Meteo" },
+        { { L"microsoft.windowsstore",         NULL, NULL },                          TS_MEDIUM, false, L"ms-windows-store:",          L"Store",    L"Store" },
+        { { L"microsoft.bingnews",             L"microsoft.start", NULL },            TS_MEDIUM, false, L"windhawk:news-tile-v1",     L"News",     L"Notizie" },
     };
     int added = 0;
     std::vector<int> used;
+    std::vector<int> liveRow;
     for (const Seed& seed : kSeeds) {
         std::wstring name, target;
         {
@@ -11415,10 +11425,47 @@ static void SeedStartLayout() {
             if (!SearchPathW(NULL, target.c_str(), NULL, ARRAYSIZE(full), full, NULL)) continue;
             target = full;
         }
+        const bool liveRowTile = seed.fallbackId &&
+            (!_wcsicmp(seed.fallbackId, L"windhawk:calendar-tile-v1") ||
+             !_wcsicmp(seed.fallbackId, L"windhawk:weather-tile-v1") ||
+             !_wcsicmp(seed.fallbackId, L"ms-windows-store:") ||
+             !_wcsicmp(seed.fallbackId, L"windhawk:news-tile-v1"));
+        const int oldOrderCount = g_orderCount;
         int cw = seed.cw;
         while (cw > TS_MEDIUM && TileCellsH(cw) > GroupRows() * 2) --cw;
         PinAppSized(name.c_str(), target, cw, seed.newGroup);
-        ++added;
+        if (g_orderCount > oldOrderCount) {
+            ++added;
+            if (liveRowTile) liveRow.push_back(g_order[g_orderCount - 1]);
+        }
+    }
+    if (liveRow.size() == 4 && GroupColumns() >= 4) {
+        // Keep the four content tiles in the first group, directly after its existing tiles, so the
+        // row is visible under the initial Start group rather than stranded in a later scroll column.
+        std::vector<int> reordered;
+        reordered.reserve((size_t)g_orderCount);
+        for (int k = 0; k < g_orderCount; ++k) {
+            const int idx = g_order[k];
+            if (std::find(liveRow.begin(), liveRow.end(), idx) == liveRow.end()) reordered.push_back(idx);
+        }
+        const int firstGroup = reordered.empty() ? 0 : g_tileGroup[reordered.front()];
+        size_t insertAt = 0;
+        while (insertAt < reordered.size() && g_tileGroup[reordered[insertAt]] == firstGroup) ++insertAt;
+        const int bottomY = std::max(0, (GroupRows() - 1) * 2);
+        for (size_t slot = 0; slot < liveRow.size(); ++slot) {
+            const int idx = liveRow[slot];
+            g_tileGroup[idx] = firstGroup;
+            g_tiles[idx].manualCellX = (int)slot * 2;
+            g_tiles[idx].manualCellY = bottomY;
+        }
+        reordered.insert(reordered.begin() + insertAt, liveRow.begin(), liveRow.end());
+        g_orderCount = (int)reordered.size();
+        for (int k = 0; k < g_orderCount; ++k) g_order[k] = reordered[(size_t)k];
+        Relayout(true);
+        SaveLayout();
+        Wh_Log(L"Placed Calendar, Weather, Store and News as a four-tile bottom row");
+    } else if (!liveRow.empty()) {
+        Wh_Log(L"The four-live-tile bottom row needs four horizontal medium columns; increase Tiles per group to 4");
     }
     if (added) Wh_Log(L"Seeded the Start layout with %d Windows 8.1 tile(s) (installed apps + built-in fallbacks)", added);
 }
