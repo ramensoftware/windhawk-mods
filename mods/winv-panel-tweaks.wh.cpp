@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              winv-panel-tweaks
 // @name            Win+V Panel Tweaks
-// @description     Resize the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
-// @version         1.4.0
+// @description     Theme and resize the Win+V panel, scale clipboard items, search clipboard history, quick-paste with Alt+1-9, label pinned previews, show pinned items, and optionally include browser copies excluded from local history
+// @version         1.5.0
 // @author          jayll1303
 // @github          https://github.com/jayll1303
 // @license         MIT
@@ -24,6 +24,34 @@ clipboard items, labels pinned previews, and adds keyboard-first clipboard
 filtering, Alt+1-9 quick-paste, and a pinned-only view.
 
 ![A taller Win+V panel showing more clipboard entries, with only the Clipboard tab left](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-panel-tweaks-taller-clipboard-only.png)
+
+## Clipboard themes
+
+Choose **Clipboard theme** in Windhawk settings. **Windows default** leaves
+the panel styling alone. The themes change the clipboard header and history
+inside the Windows panel. The title bar and navigation tabs stay native.
+
+- Command, OLED, Terminal, Liquid Glass and Compact use a vertical list.
+  Compact reduces row spacing. The number of visible rows depends on panel
+  height and scaling.
+- Paper and Neo Brutalism use a two-column grid. Shelf scrolls horizontally.
+  Use the arrow keys on a focused item. Opening a menu temporarily restores
+  a single column so the actions fit.
+- Studio adds a preview beside the list. Try 180% panel width. Split needs
+  520 CSS pixels and Grid needs 310. Narrow panels use a list. Image details
+  depend on the preview Windows provides. Labeled text stays masked until
+  you reveal it.
+
+Select the gear in a themed header for **Advanced theme settings**. Activate
+a control to cycle through its choices. With a custom accent, select each of
+the six hexadecimal digits to increment it. The sample uses example text.
+Apply saves changes for this preset and Windows account in Windhawk mod
+storage. Cancel discards edits. Use Reset to preset and then Apply to undo
+customizations. Switching to Windows default keeps the saved choices.
+
+Translucent uses tinted layers inside the panel. The desktop blur depends
+on the Windows host. Windows effects and animation preferences are read
+when the script loads. Search and quick-paste keep their own settings.
 
 ## Panel size
 
@@ -178,6 +206,22 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 
 // ==WindhawkModSettings==
 /*
+- clipboardTheme: native
+  $name: Clipboard theme
+  $description: >-
+    Choose a look for Win+V. Use the gear in the themed clipboard header
+    for advanced options. Studio needs a wider panel (try 180% width).
+  $options:
+  - native: Windows default
+  - command: Command
+  - paper: Paper
+  - studio: Studio
+  - shelf: Shelf
+  - oled: OLED
+  - terminal: Terminal
+  - glass: Liquid Glass
+  - neo: Neo Brutalism
+  - compact: Compact
 - panelWidth: 100
   $name: Panel width (%)
   $description: >-
@@ -264,6 +308,7 @@ Source and research notes: https://github.com/jayll1303/WindowsClipboardMods
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Data.Json.h>
+#include <winrt/Windows.UI.ViewManagement.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
 #include <winrt/Windows.UI.Xaml.h>
@@ -313,6 +358,7 @@ UINT g_canIncludeInClipboardHistoryFormat;
 std::mutex g_settingsMutex;
 // The page script's configuration, as a JavaScript object literal.
 std::wstring g_pageConfig;
+std::wstring g_theme;
 
 int GetPanelPercentSetting(PCWSTR name) {
     int value = Wh_GetIntSetting(name);
@@ -389,7 +435,18 @@ bool ParseHotkey(std::wstring_view text, UINT* modifiers, UINT* vk) {
     return *vk && *modifiers;
 }
 
+constexpr std::wstring_view kThemes[] = {
+    L"command", L"paper", L"studio", L"shelf", L"oled", L"terminal",
+    L"glass", L"neo", L"compact"
+};
+
+bool IsTheme(std::wstring_view name) {
+    return std::find(std::begin(kThemes), std::end(kThemes), name) != std::end(kThemes);
+}
+
 void LoadSettings() {
+    auto preset = WindhawkUtils::StringSetting::make(L"clipboardTheme");
+    std::wstring theme = IsTheme(preset.get()) ? preset.get() : L"";
     int widthPercent = GetPanelPercentSetting(L"panelWidth");
     int heightPercent = GetPanelPercentSetting(L"panelHeight");
     int itemScalePercent = GetClipboardItemScaleSetting();
@@ -417,6 +474,7 @@ void LoadSettings() {
     std::wstring config =
         L"{hidden:[" + hidden + L"]," + sizeConfig +
         L",itemScale:" + std::to_wstring(itemScalePercent) +
+        (theme.empty() ? L"" : L",theme:'" + theme + L"'") +
         L",pinnedView:true," +
         L"pinnedButton:" +
         (Wh_GetIntSetting(L"pinnedView.button") ? L"true" : L"false") +
@@ -437,6 +495,7 @@ void LoadSettings() {
 
     std::lock_guard lock(g_settingsMutex);
     g_pageConfig = config;
+    g_theme = theme;
     Wh_Log(L"Panel %d%% x %d%%, page config: %s", widthPercent, heightPercent,
            config.c_str());
 }
@@ -617,7 +676,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
 
   function clipboardAcceptsShortcuts() {
     var dm = S.delegationModel;
-    return !S.previewEditor && isElementVisible(S.clipboardHeader) &&
+    return !S.themeDialog && !S.previewEditor && isElementVisible(S.clipboardHeader) &&
       (!dm || typeof dm.isViewPresentedToUsers !== 'function' || dm.isViewPresentedToUsers());
   }
 
@@ -842,9 +901,9 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
   }
 
   function installPinned(expandedView, delegation) {
-    if (config.quickPaste && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
+    if ((config.quickPaste || config.theme) && delegation && ko.isObservable(delegation.isViewPresentedToUsers)) {
       S.subs.push(delegation.isViewPresentedToUsers.subscribe(function (visible) {
-        if (!visible) S.pasteChord = null;
+        if (!visible) { S.pasteChord = null; if (S.themeDialog) S.themeDialog(); }
       }));
     }
     if (!config.clipboardSearch) {
@@ -1902,6 +1961,349 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       }
     }
 
+    // Style native rows in place. Knockout uses their original order for paste,
+    // pinning and deletion, including while a search hides some of them.
+    function installTheme() {
+      var name = config.theme;
+      // Layout, palette, material, accent, density, corners, motion.
+      var defaults = {
+        command:  [1,3,1,1,2,2,2], paper: [2,2,1,1,3,3,2],
+        studio:   [4,3,1,1,2,2,2], shelf: [3,2,2,1,3,3,3],
+        oled:     [1,4,1,1,2,2,1], terminal: [1,3,1,1,1,1,1],
+        glass:    [1,2,2,1,3,3,2], neo: [2,2,1,1,3,1,1],
+        compact:  [1,1,1,1,1,2,1]
+      }[name];
+      if (!defaults) return null;
+      var controls = [
+        ['Layout','List','Grid','Shelf','Split'],
+        ['Appearance','System','Light','Dark','OLED'],
+        ['Material','Solid','Translucent'],
+        ['Accent','Preset','Windows','Custom'],
+        ['Density','Compact','Normal','Comfortable'],
+        ['Corners','Square','Soft','Round'],
+        ['Animation','None','Fade','Slide','Spring']
+      ];
+      var accents = { command:'#a5b4fc', paper:'#b44515', studio:'#7be8bb', shelf:'#7221bd',
+        oled:'#ffffff', terminal:'#56ff82', glass:'#0065df', neo:'#ffe700', compact:'#0067c0' };
+      var saved = config.themeOptions || '', header, listNode, layout, rows = [], selected, lastImage;
+      var style = document.createElement('style'), gear = document.createElement('button');
+      var pane = document.createElement('div'), dialog, disposed = false;
+      style.id = 'winv-theme-style';
+      document.head.appendChild(style);
+      registerPreviewControl(gear);
+      gear.type = 'button';
+      gear.className = 'winv-theme-gear js-exclude-default-focus js-exclude-up-down-focus';
+      gear.title = 'Advanced theme settings';
+      gear.setAttribute('aria-label', gear.title);
+      gear.textContent = '\u2699';
+      function activate(e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault(); stopPreviewEvent(e); consumeKeyRelease(e.key); e.target.click();
+        }
+      }
+      gear.onkeydown = activate;
+      gear.onclick = function (e) { stopPreviewEvent(e); openOptions(); };
+      pane.className = 'winv-theme-pane';
+      pane.setAttribute('aria-hidden', 'true');
+
+      function options(value) {
+        var fields = value.split('.');
+        return controls.map(function (choices, i) {
+          var n = Number(fields[i]);
+          return n > 0 && n < choices.length && n === Math.floor(n) ? n : 0;
+        }).concat(/^[0-9a-f]{6}$/.test(fields[7]) ? fields[7] : '3278ff');
+      }
+      function effective(o, i) { return o[i] || defaults[i]; }
+      function colors(o) {
+        var mode = effective(o, 1), light = mode === 2 || (mode === 1 && config.lightTheme);
+        var accent = [null, accents[name], 'var(--system-accent-color,#0078d4)', '#' + o[7]][effective(o, 3)];
+        var bg = light ? '#f1f5fc' : '#1b1d23', card = light ? '#fff' : '#292c34';
+        var ink = light ? '#161923' : '#f6f7fb';
+        if (light && name === 'paper') bg = '#fff3e3';
+        if (light && name === 'shelf') bg = '#e9ddff';
+        if (mode === 4) { bg = card = '#000'; ink = '#fff'; }
+        if (name === 'terminal' && mode === 3) { bg = card = '#00150f'; ink = '#62ff96'; }
+        if (effective(o, 2) === 2 && config.effects && mode !== 4) {
+          bg = light ? 'rgba(225,237,255,.91)' : 'rgba(20,24,35,.94)';
+          card = light ? 'rgba(255,255,255,.78)' : 'rgba(52,56,70,.86)';
+        }
+        return { bg:bg, card:card, ink:ink, accent:accent, light:light,
+          radius:[0,0,6,15][effective(o,5)] + 'px' };
+      }
+      function paint() {
+        var o = options(saved), c = colors(o), density = effective(o,4);
+        var motion = config.animations ? effective(o,6) : 1;
+        var row = '.winv-theme-list .clipboard-history-items-list-item';
+        var normal = row + ':not(.winv-preview-editing):not(.winv-preview-menu-open)';
+        var text = '.clipboard-history-items-list-item-text';
+        var scale = ' * var(--expanded-view-scale-ratio,1) * var(--debug-text-scale-factor,1))';
+        var unit = function (n) { return 'calc(' + n + 'px' + scale; };
+        var height = [0,36,58,82][density];
+        var css = [
+          '.winv-theme-header,.winv-theme-list,.winv-theme-pane,.winv-theme-sample{background:' + c.bg +
+            ';color:' + c.ink + ';border-radius:' + c.radius + ';box-sizing:border-box}',
+          '.winv-theme-header{display:flex;flex-wrap:wrap;align-items:center;padding:6px 8px;box-sizing:border-box;max-width:100%}',
+          '.winv-theme-header .category-header-text{font-weight:600;font-size:15px}',
+          '.winv-theme-header .category-header-action-content:not(.winv-pinned-on){background:' + c.card +
+            '!important;color:' + c.ink + '!important;border:1px solid rgba(128,128,128,.45);border-radius:' + c.radius + ';padding:3px 7px}',
+          '.winv-theme-header .winv-search-input::-ms-input-placeholder{color:' + c.ink + ';opacity:.72}',
+          '.winv-theme-header .category-header-text,.winv-theme-header .winv-search-clear,.winv-theme-header .winv-search-input:not(.winv-search-input-hide-text){color:' + c.ink + '!important}',
+          '.winv-theme-header .winv-search-wrap{background:' + c.card + ';border-bottom-color:' + c.accent + '}',
+          '.winv-theme-gear{background:transparent;color:inherit;cursor:pointer;border:0;font:20px Segoe UI Symbol;padding:2px 6px}',
+          '.winv-theme-list{padding:5px!important;max-width:100%}',
+          normal + '{box-sizing:border-box;background:' + c.card + '!important;color:' + c.ink +
+            '!important;border-radius:' + c.radius + '!important;margin:3px!important;min-width:0;height:' + unit(height) +
+            '!important;min-height:0!important;width:auto!important;box-shadow:none}',
+          normal + ':before{border-radius:inherit!important;border:1px solid rgba(128,128,128,.25)!important}',
+          normal + ' ' + text + ',' + normal + ' .winv-preview-label{color:inherit!important;min-width:0;height:auto!important;max-height:100%;margin:' +
+            unit(density === 1 ? 3 : 7) + '!important;align-self:center;overflow:hidden}',
+          normal + ' .clipboard-history-items-list-item-content{min-width:0;color:inherit;background:transparent!important;border-radius:inherit;box-shadow:none}',
+          normal + ' .clipboard-history-items-list-item-action,' + normal + ' .clipboard-history-items-list-item-action-icon,' +
+            normal + '[data-winv-index]:after{color:inherit!important}',
+          normal + '[data-winv-index]:after{top:50%!important;transform:translateY(-50%);background:transparent!important;border-color:currentColor!important}',
+          normal + ' .clipboard-history-items-list-item-actions-primary-view button{background:transparent;color:inherit;border:0;cursor:pointer}',
+          normal + ' .clipboard-history-items-list-item-actions-primary-view button:hover{background:rgba(128,128,128,.24)}',
+          normal + ' .clipboard-history-items-list-item-actions-primary-view{color:inherit}',
+          normal + ' .clipboard-history-items-list-item-imageframe{min-width:0;overflow:hidden}',
+          normal + ' img{max-width:100%;max-height:100%;object-fit:contain}',
+          normal + ':focus:before,' + normal + ':hover:before{border:3px solid ' + c.accent + '!important}',
+          normal + ':focus{outline:1px solid ' + c.ink + ';outline-offset:-4px}',
+          '.winv-theme-list[data-layout="2"]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:3px}',
+          '.winv-theme-list[data-layout="3"]{display:flex!important;flex-flow:row nowrap!important;overflow-x:auto!important;overflow-y:hidden;padding-bottom:12px!important}',
+          '.winv-theme-list[data-layout="3"]>li{flex:0 0 42%!important}',
+          '.winv-theme-list[data-layout="4"]{width:52%!important}',
+          '.winv-theme-list[data-layout="3"] .clipboard-history-items-list-item{height:' + unit(height + 42) + '!important}',
+          '.winv-theme-pane{position:fixed;z-index:30;overflow:auto;white-space:pre-wrap;word-break:break-all;padding:12px;font-size:15px;line-height:1.45}',
+          '.winv-theme-pane img{width:100%;height:100%;object-fit:contain}',
+          '.winv-theme-dialog{position:fixed;top:0;bottom:0;left:0;right:0;z-index:10000;overflow:auto;background:#20232b;color:white;padding:12px;font:14px Segoe UI}',
+          '.winv-theme-dialog button{font:inherit;color:inherit;background:#373c48;border:1px solid #707787;border-radius:5px;cursor:pointer;margin:2px;padding:5px}',
+          '.winv-theme-dialog button:focus,.winv-theme-gear:focus{outline:2px solid currentColor}',
+          '.winv-theme-sample{padding:7px;margin:5px 0;overflow:hidden}',
+          '.winv-theme-sample span{display:inline-block;box-sizing:border-box;vertical-align:top;overflow:hidden;white-space:nowrap}'
+        ];
+        if (density !== 3) css.push(normal + ' .clipboard-history-items-list-item-actions-primary-view{flex-direction:row!important;align-items:center}');
+        if (name === 'terminal') css.push(normal + ' ' + text + ',' + normal + ' .winv-preview-label{font-family:Consolas,monospace!important}',
+          normal + ' .clipboard-history-items-list-item-content:before{content:attr(data-winv-kind);align-self:center;font:12px Consolas;padding:0 4px}');
+        if (name === 'neo' || name === 'paper') {
+          if (c.light) (name === 'neo' ? ['#99dbff','#ff9add','#ffef65','#c9b3ff'] :
+            ['#fffdf8','#fff0c2','#e2eee5','#ffe1ce']).forEach(function (fill,i) {
+              css.push(normal + ':nth-child(4n+' + (i+1) + '){background:' + fill + '!important}');
+            });
+          if (name === 'neo') css.push(normal + '{border:2px solid currentColor!important;box-shadow:3px 3px 0 currentColor;font-weight:700}');
+        }
+        if (name === 'glass') css.push(normal + '{box-shadow:inset 0 1px 3px rgba(255,255,255,.8),0 2px 6px rgba(20,44,90,.18)}');
+        if (name === 'oled' || name === 'terminal') css.push(normal + ':focus,' + normal + ':hover{background:' + c.ink + '!important;color:' + c.card + '!important}');
+        if (motion > 1) css.push('.winv-theme-list{animation:winv-enter 160ms ' +
+          (motion === 4 ? 'cubic-bezier(.2,1.6,.4,1)' : 'ease-out') + '}',
+          '@keyframes winv-enter{from{opacity:0;transform:' + (motion === 3 ? 'translateY(6px)' : motion === 4 ? 'scale(.94)' : 'none') + '}to{opacity:1;transform:none}}');
+        css.push('@media (-ms-high-contrast:active){.winv-theme-list,.winv-theme-header,.winv-theme-pane,.winv-theme-dialog,' +
+          normal + ',' + normal + ':hover{background:Window!important;color:WindowText!important}' +
+          normal + ':focus{background:Highlight!important;color:HighlightText!important}}');
+        style.textContent = css.join('\n');
+      }
+
+      function remove(node) { if (node.parentNode) node.parentNode.removeChild(node); }
+      function openOptions() {
+        if (dialog || S.previewEditor) return;
+        S.focusSearch = false;
+        S.pasteChord = null;
+        stopSearchDelegation();
+        var draft = options(saved), buttons = [], saving = false;
+        dialog = document.createElement('div');
+        dialog.className = 'winv-theme-dialog';
+        dialog.setAttribute('role','dialog');
+        dialog.setAttribute('aria-modal','true');
+        dialog.setAttribute('aria-label', gear.title);
+        dialog.textContent = gear.title;
+        function child(tag) { return dialog.appendChild(document.createElement(tag)); }
+        function button(title, action) {
+          var b = child('button');
+          registerPreviewControl(b);
+          b.type = 'button'; b.textContent = title;
+          b.onclick = function (e) { e.stopPropagation(); if (!saving) action(); };
+          return b;
+        }
+        var sample = child('div');
+        sample.className = 'winv-theme-sample';
+        controls.forEach(function (choices,i) {
+          var b = button('', function () { draft[i] = (effective(draft,i) % (choices.length-1)) + 1; refresh(); });
+          b.style.width = '96%';
+          buttons.push(b);
+        });
+        var digits = [];
+        for (var i = 0; i < 6; i++) (function (pos) {
+          var b = button('', function () {
+            var n = (parseInt(draft[7].charAt(pos),16) + 1) % 16;
+            draft[7] = draft[7].slice(0,pos) + n.toString(16) + draft[7].slice(pos+1);
+            refresh();
+          });
+          b.title = 'Cycle hex digit ' + (pos+1);
+          digits.push(b);
+        })(i);
+        function refresh() {
+          var c = colors(draft), shape = effective(draft,0);
+          buttons.forEach(function (b,i) { b.textContent = controls[i][0] + ': ' + controls[i][effective(draft,i)]; });
+          digits.forEach(function (b,i) {
+            b.style.display = effective(draft,3) === 3 ? '' : 'none';
+            b.textContent = draft[7].charAt(i);
+          });
+          sample.textContent = '';
+          sample.style.background = c.bg; sample.style.color = c.ink;
+          sample.style.borderRadius = c.radius;
+          ['Project notes','Work email','git status'].forEach(function (label,index) {
+            var item = sample.appendChild(document.createElement('span'));
+            item.textContent = label;
+            item.style.cssText = 'width:' + [0,100,50,33,50][shape] + '%;background:' + c.card +
+              ';border-radius:' + c.radius + ';padding:' + effective(draft,4)*3 + 'px;border:2px solid ' +
+              (index ? 'transparent' : c.accent);
+          });
+          if (shape === 4) sample.lastChild.textContent = 'Preview';
+        }
+        function close() {
+          remove(dialog); dialog = null; S.themeDialog = null;
+          if (!disposed) schedule();
+        }
+        function dismiss() { close(); gear.focus(); }
+        S.themeDialog = close;
+        button('Reset to preset', function () { draft = options(''); refresh(); });
+        button('Cancel', dismiss);
+        var apply = button('Apply', function () {
+          var value = draft.slice(0,7).map(function (n,i) { return n === defaults[i] ? 0 : n; });
+          if (value[3] === 3) value.push(draft[7]);
+          var encoded = value.join('.');
+          saving = true;
+          apply.textContent = 'Saving...';
+          notifyPreviewStore('theme', name, encoded).then(function (reply) {
+            if (disposed) return;
+            saving = false;
+            if (reply.ok) {
+              saved = encoded; paint(); schedule();
+              if (S.themeDialog === close) dismiss();
+            } else apply.textContent = 'Retry save';
+          });
+        });
+        dialog.onkeyup = stopPreviewEvent;
+        dialog.onkeydown = function (e) {
+          stopPreviewEvent(e);
+          if (e.key === 'Escape' || e.key === 'Esc') {
+            e.preventDefault(); consumeKeyRelease(e.key);
+            if (!saving) dismiss();
+          } else if (e.key === 'Tab') {
+            e.preventDefault(); consumeKeyRelease(e.key);
+            var visible = Array.prototype.filter.call(dialog.querySelectorAll('button'),isElementVisible);
+            var i = visible.indexOf(document.activeElement);
+            visible[(i + visible.length + (e.shiftKey ? -1 : 1)) % visible.length].focus();
+          } else activate(e);
+        };
+        refresh(); document.body.appendChild(dialog); buttons[0].focus();
+      }
+
+      function preview() {
+        if (dialog || layout !== 4 || !rows.length || !listNode || !isElementVisible(header)) {
+          remove(pane); pane.textContent = ''; lastImage = null; return;
+        }
+        var bounds = listNode.getBoundingClientRect();
+        var rtl = document.body.dir === 'rtl';
+        pane.style.left = (rtl ? bounds.left - bounds.width * .9 : bounds.right + 4) + 'px';
+        pane.style.top = Math.max(0,bounds.top) + 'px';
+        pane.style.width = (bounds.width * .88) + 'px';
+        pane.style.height = Math.max(0,Math.min(bounds.height,window.innerHeight - Math.max(0,bounds.top) - 8)) + 'px';
+        var label = selected.querySelector('.winv-preview-label');
+        var image = selected.querySelector('.clipboard-history-items-list-item-imageframe img');
+        var source = !label && image && image.getAttribute('src');
+        if (source && /^(data:image\/|blob:)/i.test(source)) {
+          if (lastImage !== source) {
+            pane.textContent = '';
+            pane.appendChild(document.createElement('img')).src = source;
+            lastImage = source;
+          }
+        } else {
+          var original = selected.querySelector('.clipboard-history-items-list-item-text');
+          var content = label ? label.textContent : image ? 'Image' : original ? original.textContent : '';
+          if (lastImage || pane.textContent !== content) { pane.textContent = content; pane.scrollTop = 0; }
+          lastImage = null;
+        }
+        if (!pane.parentNode) document.body.appendChild(pane);
+      }
+      function detach() {
+        if (listNode) {
+          listNode.classList.remove('winv-theme-list');
+          listNode.removeAttribute('data-layout');
+          each('[data-winv-kind]',listNode,function (el) { el.removeAttribute('data-winv-kind'); });
+        }
+        listNode = null;
+      }
+      function update(h,items) {
+        if (header !== h) {
+          if (header) header.classList.remove('winv-theme-header');
+          remove(gear);
+          if (S.themeDialog) S.themeDialog();
+          header = h;
+        }
+        if (header) {
+          header.classList.add('winv-theme-header');
+          if (labelsEnabled && !gear.parentNode) header.insertBefore(gear,header.querySelector('.winv-search-wrap'));
+        }
+        rows = h ? items.filter(function (row) { return row.classList.contains('clipboard-history-items-list-item'); }) : [];
+        if (rows.indexOf(selected) < 0) selected = rows[0];
+        var next = rows.length ? rows[0].parentNode : null;
+        if (next !== listNode) { detach(); listNode = next; }
+        layout = effective(options(saved),0);
+        if (listNode) {
+          listNode.classList.add('winv-theme-list');
+          var width = listNode.parentNode.clientWidth;
+          if ((layout === 4 && width < 520) || (layout === 2 && width < 310) ||
+              S.previewEditor || listNode.querySelector('.clipboard-history-items-list-item-actions-secondary-view')) layout = 1;
+          listNode.setAttribute('data-layout',String(layout));
+          if (name === 'terminal') rows.forEach(function (row) {
+            var content = row.querySelector('.clipboard-history-items-list-item-content');
+            if (content) content.setAttribute('data-winv-kind',row.querySelector('.winv-preview-label') ? 'PIN' :
+              row.querySelector('img') ? 'IMG' : /^https?:\/\//i.test(getItemText(row)) ? 'URL' : 'TXT');
+          });
+        }
+        preview();
+      }
+      function select(e) {
+        if (layout !== 4) return;
+        var row = e.target.closest && e.target.closest(kItemSelector);
+        if (rows.indexOf(row) >= 0 && row !== selected) {
+          selected = row; pane.scrollTop = 0; preview();
+        }
+      }
+      function navigate(e,k) {
+        k = k || {ArrowRight:39,ArrowLeft:37,ArrowDown:40,ArrowUp:38,Right:39,Left:37,Down:40,Up:38}[e.key];
+        if (!k) return;
+        if (layout !== 2 && layout !== 3 || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        var i = rows.indexOf(e.target);
+        if (i < 0 || k < 37 || k > 40) return;
+        var horizontal = k === 37 || k === 39;
+        if (layout === 3 && !horizontal) return;
+        var delta = horizontal ? (document.body.dir === 'rtl' ? -1 : 1) : 2;
+        var next = i + (k < 39 ? -delta : delta);
+        var target = rows[next];
+        if (layout === 2 && horizontal && Math.floor(i / 2) !== Math.floor(next / 2)) target = null;
+        e.preventDefault(); e.stopPropagation();
+        if (target) target.focus();
+        return true;
+      }
+      paint();
+      document.addEventListener('focusin',select,true);
+      document.addEventListener('mouseover',select,true);
+      document.addEventListener('scroll',preview,true);
+      window.addEventListener('resize',schedule);
+      S.subs.push({dispose:function () {
+        disposed = true;
+        document.removeEventListener('focusin',select,true);
+        document.removeEventListener('mouseover',select,true);
+        document.removeEventListener('scroll',preview,true);
+        window.removeEventListener('resize',schedule);
+        update(null,[]); remove(style);
+      }});
+      return {update:update,navigate:navigate};
+    }
+
+    var theme = config.theme ? installTheme() : null;
+
     function pass() {
       var found = null, activeHeader = null, activeEvl = null, searchInput = null;
       each('.category-header-container', null, function (header) {
@@ -1946,6 +2348,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         }
       });
       S.visibleItems = visibleItems;
+      if (theme) theme.update(activeHeader, visibleItems);
 
       if (activeHeader && activeEvl) {
         updateEmptyState(activeHeader, activeEvl, visibleItems.length);
@@ -1955,7 +2358,7 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
         S.pasteChord = null;
         stopSearchDelegation();
       }
-      if (!S.previewEditor && config.clipboardSearch && S.focusSearch && searchInput && isElementVisible(activeHeader)) {
+      if (!S.themeDialog && !S.previewEditor && config.clipboardSearch && S.focusSearch && searchInput && isElementVisible(activeHeader)) {
         if (document.activeElement !== searchInput && typeof searchInput.focus === 'function') {
           searchInput.focus();
         }
@@ -1985,6 +2388,8 @@ constexpr wchar_t kScriptTemplate[] = LR"JS((function (config) {
       var s = window.__winvPanelTweaks;
       if (!s || !clipboardAcceptsShortcuts()) return;
       var kc = e.keyCode || 0;
+
+      if (theme && theme.navigate(e, kc)) return;
 
       // Cancel pending auto-focus if the user manually navigates with Tab.
       if (kc === 9 || e.key === 'Tab') {
@@ -2259,6 +2664,23 @@ std::wstring PreviewJson(wj::JsonObject const& object) {
     return result;
 }
 
+// Only bounded option indexes and an optional RGB value cross the bridge.
+// Stored data is validated again on read, before inserting it in the script.
+bool ValidThemeOptions(std::wstring_view value) {
+    return value.size() <= 32 &&
+           value.find_first_not_of(L"0123456789abcdef.") == std::wstring_view::npos;
+}
+
+std::wstring ThemeOptions(std::wstring_view theme) {
+    wchar_t value[33]{};
+    if (!g_previewStoragePrefix.empty() && IsTheme(theme) &&
+        Wh_GetStringValue(PreviewStorageName(L"Theme." + std::wstring(theme)).c_str(),
+                          value, ARRAYSIZE(value)) && ValidThemeOptions(value)) {
+        return value;
+    }
+    return {};
+}
+
 std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
     if (!message.starts_with(kPreviewNotifyPrefix) || message.size() > 4096) return {};
     try {
@@ -2276,6 +2698,12 @@ std::wstring HandlePreviewStoreMessage(std::wstring_view message) {
         if (op == L"hello") {
             ok = !g_previewStoragePrefix.empty();
             reply.Insert(L"labels", PreviewLabelsObject());
+        } else if (op == L"theme") {
+            auto id = request.GetNamedString(L"id");
+            auto value = request.GetNamedString(L"label");
+            if (g_previewStoragePrefix.empty() || !IsTheme(id) || !ValidThemeOptions(value)) return {};
+            auto name = PreviewStorageName(L"Theme." + std::wstring(id));
+            ok = Wh_SetStringValue(name.c_str(), value.c_str());
         } else if (op == L"set") {
             ok = WritePreviewLabel(request.GetNamedString(L"id"), request.GetNamedString(L"label"));
         } else if (op == L"clear") {
@@ -2308,6 +2736,19 @@ std::wstring CurrentScript(bool panelPage) {
         wchar_t token[33];
         swprintf_s(token, L"%08x%08x%08x%08x", random(), random(), random(), random());
         g_previewToken = token;
+        if (!g_theme.empty()) {
+            config.insert(config.size() - 1, L",themeOptions:'" + ThemeOptions(g_theme) + L"'");
+            try {
+                using namespace winrt::Windows::UI::ViewManagement;
+                UISettings ui;
+                if (ui.GetColorValue(UIColorType::Background).R > 127)
+                    config.insert(config.size() - 1, L",lightTheme:true");
+                if (ui.AdvancedEffectsEnabled()) config.insert(config.size() - 1, L",effects:true");
+                if (ui.AnimationsEnabled()) config.insert(config.size() - 1, L",animations:true");
+            } catch (...) {
+                // Keep opaque surfaces and disable transitions on older hosts.
+            }
+        }
         config.insert(config.size() - 1, std::wstring(L",labelToken:'") + token +
                       L"',labels:" + PreviewJson(PreviewLabelsObject()));
     }
@@ -2321,6 +2762,7 @@ std::wstring CurrentScript(bool panelPage) {
 std::wstring PanelOpenScript(bool pinnedOnly) {
     return std::wstring(LR"JS((function (on) {
   var S = window.__winvPanelTweaks || (window.__winvPanelTweaks = { subs: [], changed: {} });
+  if (S.themeDialog) S.themeDialog();
   S.pinnedOnly = on;
   S.focusPinned = on;
   S.query = '';
