@@ -2,12 +2,165 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-17T14:02:09.000Z</updated>
+    <updated>2026-12-17T15:03:53.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Paprika 4 Browser Extensions 1.2.0]]></title>
+        <id>https://windhawk.net/mods/paprika-webview-extensions#d5f120b795f174227e730430d1f2d361156e9f19</id>
+        <link href="https://windhawk.net/mods/paprika-webview-extensions"/>
+        <updated>2026-12-17T15:03:53.000Z</updated>
+        <content type="html"><![CDATA[<h1>Paprika 4 Browser Extensions</h1>
+<p>Use Chromium browser extensions inside <a href="https://www.paprikaapp.com/">Paprika Recipe Manager 4's</a> built-in browser (without affecting other browsers on your system)</p>
+<blockquote>
+<p><strong>Note:</strong> Paprika 4 must be restarted to reflect new mod settings.</p>
+</blockquote>
+<p>Recipe sites are notorious for large ad banners, auto-playing videos, cookie pop-ups and paywalls that get in the way of browsing and clipping recipes.</p>
+<p>This mod allows Paprika 4 to load <code>.zip</code>, <code>.crx</code>, or unpacked extensions placed in a directory of your choice.</p>
+<p>Extension onboarding pages, options pages and toolbar popup UIs function normally and are accessible via context menus. They open in separate windows rather than overriding your open recipes.</p>
+<p>Manifest v2 extensions (such as the original uBlock Origin) are fully supported.</p>
+<p><img src="https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/preview.png" alt="Paprika built-in browser running with extensions enabled"></p>
+<hr>
+<h2>How to Use</h2>
+<ol>
+<li>
+<p><strong>Open your extensions folder</strong> (default: <code>%LocalAppData%\Paprika Browser Extensions</code>):</p>
+<p>In Paprika's built-in browser, use <code>Shift + Right-Click</code> (or <code>Ctrl + Shift + E</code>) → <strong>Extensions</strong> → <strong>Open Extensions Folder...</strong>.</p>
+<p><em>(Note: if desired, you can specify a custom folder in the mod's settings)</em></p>
+</li>
+<li>
+<p><strong>Drop extensions inside</strong> as <code>.zip</code> archives, <code>.crx</code> files, or unpacked folders.</p>
+</li>
+<li>
+<p><strong>Restart Paprika</strong> to load any newly added or removed extensions.</p>
+</li>
+</ol>
+<blockquote>
+<p><strong>Note:</strong> If you see popups like this that look like they're coming from Microsoft Edge:</p>
+<p><img src="https://raw.githubusercontent.com/sjain882/my-windhawk-mods/refs/heads/main/paprika-webview-extensions/perms.png" alt="Edge WebView2 Extension Permission Request Dialog"></p>
+<p>You can safely click allow.</p>
+<p>Everything stays completely isolated inside Paprika's own separate browser profile - your desktop Microsoft Edge extensions, cookies, and settings remain untouched.</p>
+<p>The popup only looks like it comes from Microsoft Edge as Paprika 4 uses Microsoft Edge WebView2 to power its built-in web browser.</p>
+</blockquote>
+<hr>
+<h2>Accessing Extension Settings &amp; Menus</h2>
+<p>Paprika replaces the normal browser right-click menu with its own recipe tools (<em>Add Photo to Recipe</em>, <em>Copy Photo</em>, <em>Save Photo</em>). To keep both workflows accessible:</p>
+<ul>
+<li><strong>Right-Click:</strong> Opens Paprika's standard recipe menu as usual (to e.g, import site images)</li>
+<li><strong><code>Shift + Right-Click</code>:</strong> Opens the full browser context menu with an <strong>Extensions</strong> submenu at the bottom to open any extension's options page (or use extension right-click tools like uBlock Origin's element picker).</li>
+<li><strong><code>Ctrl + Shift + E</code>:</strong> Opens a quick popup menu anywhere in Paprika to jump straight to an extension's settings or open your extensions folder.</li>
+</ul>
+<p><em>(Note: you can flip the default click behavior in the mod's settings if you prefer normal right-click to open the browser menu.)</em></p>
+<blockquote>
+<p><strong>Note:</strong> Currently, if you try to access uBlock Origin's UI, you won't see the per-website popup menu with the power button allowing you to disable uBO for the current page. Instead, you'll only see the full uBO settings page.</p>
+<p>If you wish to exclude a site from uBO, you must add its domain to the &quot;Trusted sites&quot; tab on this options page, then click Apply changes.</p>
+<p>At this time, I felt that resolving this issue and supporting popup GUIs for problematic extensions would overcomplicate the mod's internals, as it would need to adapt to each extension's code. I might consider this in a future update if I receive enough requests.</p>
+</blockquote>
+<hr>
+<h2>Recommended Extensions</h2>
+<ul>
+<li><strong><a href="https://github.com/gorhill/ublock/releases/latest">uBlock Origin MV2</a></strong> <em>(download the <code>uBlock0_*.chromium.zip</code> release)</em>
+<ul>
+<li><strong>Why:</strong> Recipe blogs are among the heaviest ad-and-tracker pages on the web. Full uBlock Origin strips video overlays, sticky banners, and tracking scripts so pages load fast and Paprika's recipe clipper grabs clean text.</li>
+</ul>
+</li>
+<li><strong><a href="https://gitflic.ru/project/magnolia1234/bpc_uploads/blob?file=bypass-paywalls-chrome-clean-master.zip&amp;branch=main">Bypass Paywalls Clean</a></strong> <em>(click the download icon on the right - downloads the latest <code>.zip</code> Chromium release)</em>
+<ul>
+<li><strong>Why:</strong> Unlocks recipes and food articles behind metered or soft paywalls (such as NYT Cooking, Bon Appétit, Epicurious, and The Telegraph) so you can read and download them directly inside Paprika.</li>
+<li>Recommended to 1. Enable &quot;Check for rule updates at startup&quot; then 2. Go to bottom, 3. Select all sites, 4. Save.</li>
+<li>Also highly recommended to enable all custom site options and accept all permissions.</li>
+<li>There is little risk in doing so, since you won't be accessing anything other than recipe pages from within Paprika, and BPC is a well trusted extension in the community, but please do so at your own discretion.</li>
+</ul>
+</li>
+<li><strong><a href="https://github.com/cavi-au/Consent-O-Matic/releases/latest">Consent-O-Matic</a></strong> (download the <code>*unpacked-release-chromium.zip</code> file) <em>OR</em> <strong><a href="https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies/releases/latest">I still don't care about cookies</a></strong> (download the <code>ISDCAC-chrome-source.zip</code> file)
+<ul>
+<li><strong>Why:</strong> Automatically dismisses annoying cookie dialogs that add yet more barriers to sifting through thousands of meal prep recipes.</li>
+<li>Consent-O-Matic is known to be more lightweight than the latter extension.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2>Mod settings</h2>
+<blockquote>
+<p><strong>Note:</strong> Paprika 4 must be restarted to reflect new mod settings.</p>
+</blockquote>
+<h3>Extensions Folder</h3>
+<p>Folder scanned for unpacked extensions, .zip, and .crx files. Defaults to <code>%LocalAppData%\Paprika Browser Extensions</code> (remains saved if the mod is uninstalled). Requires restarting Paprika.</p>
+<h3>Extra Extension Paths</h3>
+<p>Optional semicolon-separated list of additional unpacked folders, .zip files, or .crx files outside Extensions Folder. Requires restarting Paprika.</p>
+<h3>Excluded Extension IDs</h3>
+<p>Optional comma-separated extension IDs, folder names, archive names, or manifest names to skip and uninstall. Requires restarting Paprika.</p>
+<h3>Allow Legacy Manifest V2 Extensions</h3>
+<p>Appends --disable-features=ExtensionManifestV2Disabled to AdditionalBrowserArguments so Manifest V2 extensions load alongside Manifest V3 extensions on WebView2 v158+. Requires restarting Paprika.</p>
+<h3>Default Right-Click Menu</h3>
+<p>Choose which right-click menu opens normally in Paprika's browser; hold Shift while right-clicking to open the other menu. Takes effect immediately.</p>
+<hr>
+<h2>Uninstallation</h2>
+<p>To disable all extensions, you can simply quit Paprika and remove the mod.</p>
+<blockquote>
+<p><strong>Note:</strong> Your extension collection in <code>%LocalAppData%\Paprika Browser Extensions</code> (or your custom extensions folder) remains saved when you uninstall the mod, so you will not lose your downloaded extensions. The mod's internal extracted cache and state files in Windhawk's mod storage are removed automatically.</p>
+</blockquote>
+<p>Installed extension files will remain in Paprika's WebView2 profile directory, but no longer load at startup.</p>
+<p>If you would still like to remove all extension files from Paprika's profile (unnecessary), follow the below steps. This procedure allows the mod to perform its own cleanup.</p>
+<ol>
+<li>Ensure the mod is <strong>enabled</strong> (!)</li>
+<li>Open Paprika and navigate to the browser.</li>
+<li>Open your extensions folder via <code>Shift + Right-Click</code> (or <code>Ctrl + Shift + E</code>) → <strong>Extensions</strong> → <strong>Open Extensions Folder...</strong>.</li>
+<li>Quit Paprika.</li>
+<li>Empty the extensions folder you opened.</li>
+<li>Restart Paprika again and navigate to the browser.</li>
+<li>Quit Paprika.</li>
+<li>Remove the mod.</li>
+</ol>
+<hr>
+<h2>Technical Details</h2>
+<p>Loads unpacked folders, <code>.zip</code> archives, and <code>.crx</code> packages into Paprika Recipe Manager 4's
+embedded WebView2 browser using WebView2's official <code>ICoreWebView2Profile7::AddBrowserExtension</code>
+API, and lets you switch between Paprika's right-click menu and the native Edge WebView2
+right-click menu (with an <strong>Extensions ▸</strong> submenu).</p>
+<h3>How It Works Internally</h3>
+<ol>
+<li>
+<p><strong>Official WebView2 Extension API (No Chromium Internals)</strong></p>
+<ul>
+<li>Hooks <code>WebView2Loader.dll</code>'s <code>CreateCoreWebView2EnvironmentWithOptions</code> and <code>CreateCoreWebView2Environment</code> (including delayed <code>LoadLibraryExW</code> loads) to enable <code>ICoreWebView2EnvironmentOptions6::put_AreBrowserExtensionsEnabled(TRUE)</code> directly on Paprika's options object (avoiding retained mod-owned COM wrappers across unload) and optionally merge <code>--disable-features=ExtensionManifestV2Disabled</code> into <code>AdditionalBrowserArguments</code> without clobbering existing flags.</li>
+<li>Wraps the environment and controller completion handlers across all four WebView2 controller creation paths (<code>CreateCoreWebView2Controller</code>, <code>CreateCoreWebView2CompositionController</code>, and both <code>*WithOptions</code> variants) to reach <code>ICoreWebView2_13::get_Profile</code> → <code>ICoreWebView2Profile7</code>.</li>
+<li>Reconciles extensions through the official profile API: <code>GetBrowserExtensions</code> → <code>Remove</code> (for deleted or excluded extensions) → <code>AddBrowserExtension</code> (for new or updated ones).</li>
+</ul>
+</li>
+<li>
+<p><strong>Background Archive Extraction &amp; Stable Mod-Storage Cache</strong></p>
+<ul>
+<li>Unpacked folders load directly. <code>.zip</code> and <code>.crx</code> packages (CRX2/CRX3 header-parsed with a <code>PK\x03\x04</code> fallback) are extracted on a background worker thread using <code>%windir%\System32\tar.exe</code> into stable per-extension folders under Windhawk's dedicated mod storage (<code>Wh_GetModStoragePath</code>, <code>cache\&lt;SanitizedManifestName&gt;</code>), so Paprika's UI thread never freezes and archive updates keep the same path, extension ID, and saved settings/filter lists.</li>
+<li>Lightweight <code>archive_cache.tsv</code> and <code>installed.tsv</code> files in Windhawk's mod storage track archive signatures and <code>extension_id</code> → path + <code>manifest.json</code> signature, keeping unchanged extensions in place while cleanly uninstalling removed ones and pruning orphaned cache folders without following symlinks or junctions.</li>
+</ul>
+</li>
+<li>
+<p><strong>Standalone Extension Windows, Context Menu Switcher &amp; Safe Unloading</strong></p>
+<ul>
+<li>Opening an extension from the <strong>Extensions ▸</strong> submenu or <code>Ctrl + Shift + E</code>—as well as extension/onboarding navigations intercepted via <code>ICoreWebView2::add_NavigationStarting</code> and <code>ICoreWebView2::add_NewWindowRequested</code>—launches a dedicated resizable WebView2 popup window sharing Paprika's environment/profile so your open recipe page is never replaced.</li>
+<li>Wraps Paprika's <code>ICoreWebView2_11::add_ContextMenuRequested</code> handler in a COM proxy. When Paprika's menu is active, the event forwards untouched; when Edge's native menu is active (via setting or <code>Shift + Right-Click</code>), Paprika's handler is bypassed (<code>put_Handled(FALSE)</code>) and an <strong>Extensions ▸</strong> submenu is inserted via <code>ICoreWebView2Environment9::CreateContextMenuItem</code>.</li>
+<li><code>Ctrl + Shift + E</code> uses <code>WindhawkUtils::SetWindowSubclassFromAnyThread</code> on <code>HwndWrapper[Paprika...]</code> paired with <code>ICoreWebView2Controller::add_AcceleratorKeyPressed</code> (posting out of the WebView2 callback before calling <code>TrackPopupMenuEx</code> to avoid re-entrant modal loops).</li>
+<li>During <code>Wh_ModUninit</code>, a per-UI-thread <code>HWND_MESSAGE</code> cleanup window dismisses any open popup menu (<code>EndMenu</code>), destroys open extension popup windows, unregisters all WebView2 event callbacks (restoring Paprika's original handlers), releases all WebView2 COM references on their owning UI thread, and removes subclasses synchronously via <code>WindhawkUtils::RemoveWindowSubclassFromAnyThread</code>.</li>
+</ul>
+</li>
+</ol>
+<h3>Why This Approach Holds Up Across Paprika Updates</h3>
+<ul>
+<li><strong>No Paprika-specific offsets or patching:</strong> The mod never hooks <code>Paprika.dll</code> internals, WPF visual trees, or private Chromium symbols. As long as Paprika hosts WebView2, Paprika updates will not break it.</li>
+<li><strong>Immutable COM ABI:</strong> Every hooked interface (<code>ICoreWebView2Environment*</code>, <code>ICoreWebView2_11</code>, <code>ICoreWebView2_13</code>, <code>ICoreWebView2Profile7</code>) is a published, versioned Microsoft COM contract whose IIDs and vtable layouts remain stable across WebView2 Runtime updates.</li>
+<li><strong>Compile-time vtable verification:</strong> Every inline COM vtable slot is verified against <code>Microsoft.Web.WebView2.Core.dll</code> metadata and enforced with <code>static_assert(offsetof(...))</code>, preventing silent ABI mismatches without requiring external WebView2 SDK headers.</li>
+<li><strong>Zero external dependencies:</strong> Self-contained C++23 using only standard Windows/COM libraries (<code>ole32</code>, <code>shell32</code>, <code>comctl32</code>) and built-in <code>%windir%\System32\tar.exe</code>, compiling cleanly under Windhawk's Clang toolchain with zero warnings.</li>
+</ul>
+]]></content>
+        <author>
+            <name>sjain882</name>
+            <uri>https://github.com/sjain882</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[iTunes Dark Mode 1.0.0]]></title>
         <id>https://windhawk.net/mods/itunes-dark-mode#67e648e07187ae61af990ed519b5c35ce1dbb09c</id>
@@ -1198,133 +1351,6 @@ changed that bus to a different device.</li>
         <author>
             <name>Dev-StudioCode</name>
             <uri>https://github.com/Dev-StudioCode</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Explorer New Look 1.0.0]]></title>
-        <id>https://windhawk.net/mods/explorer-new-look#a13a4fe2d56b770ddc71168aff9cdd29208092e0</id>
-        <link href="https://windhawk.net/mods/explorer-new-look"/>
-        <updated>2026-12-09T15:00:45.000Z</updated>
-        <content type="html"><![CDATA[<h1>Explorer New Look</h1>
-<p>Give the <strong>Windows 11 File Explorer</strong> a modern two-part layout: a <strong>Mica sidebar</strong> with your Home page, favorites, drives and a shelf, and a <strong>rounded content panel</strong> with the address bar, the command bar and a roomier file list.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/main.webp" alt="Explorer New Look"></p>
-<p>Designed for Windows 11 24H2 / 25H2 / 26H2 with the WinAppSDK (WinUI 3) File Explorer.</p>
-<hr>
-<h2>Features</h2>
-<ul>
-<li><strong>Mica sidebar</strong> - replaces the navigation pane with Home, your Quick access <strong>favorites</strong> as a grid of tiles, your <strong>drives</strong>, a <strong>shelf</strong> and a Settings button. Collapse it to an icon rail with the button left of the tabs or <strong>Ctrl+B</strong>, or hide every section to keep only the panel.</li>
-<li><strong>Your own Home page</strong> - pin folders, files, apps, commands and websites, optionally grouped by type, with custom names, icons, arguments and <em>Run as administrator</em>.</li>
-<li><strong>Rounded content panel</strong> - holds the address bar, the command bar and the file list, with the backdrop showing through it and around it.</li>
-<li><strong>Themes</strong> - 20 accent and tint themes (Windows, Arke orange, Blue, Ocean, Midnight, Mocha, Onyx, Slate, …) on top of Mica, Mica Alt or Acrylic.</li>
-<li><strong>Shelf</strong> - drop files on it from any window and drag them out again into another folder later.</li>
-<li><strong>Custom context menu</strong> - <strong>Alt+right-click</strong> in the file list for your own menu of programs, folders, URLs and built-in actions, with placeholders for the selection and the current folder.</li>
-<li><strong>Git branch</strong> - the branch of the current folder at the bottom left of the panel. Click it to search, switch, create or fetch branches.</li>
-<li><strong>Item count bar</strong> - <code>14 items   5 selected · 5.6 KB</code> at the bottom of the panel, with Details and Large icons view buttons.</li>
-<li><strong>Roomier rows &amp; rounded selections</strong> - extra row padding in the Details, List and Content views, and rounded hover, selection and drag-selection rectangles in the accent color.</li>
-<li><strong>Home-style drag image</strong> - dragged files follow the pointer as a rounded tile with their icon and name instead of File Explorer's white box.</li>
-<li><strong>Modern drive usage bars</strong> - thin rounded bars in the accent color in This PC, red when a drive is nearly full.</li>
-<li><strong>Double-click empty space to go up</strong> - opens the parent folder.</li>
-<li><strong>Default folder &amp; single window</strong> - open new windows on Home, This PC or a folder of your choice, and optionally open folders as tabs of the existing window.</li>
-<li><strong>Split view (beta)</strong> - two panes side by side in one window.</li>
-<li><strong>Settings window</strong> - a Windows 11 (WinUI 3) style settings window, opened from the sidebar, with import / export of your settings.</li>
-</ul>
-<hr>
-<h2>Home page</h2>
-<p><strong>Home</strong> in the sidebar opens the mod's own Home page in the panel. Use <strong>Add</strong> or right-click empty space to add folders, files, apps, commands or websites, or drop folders and files on the page or on the Home button in the sidebar. A new install starts with a few examples (C:\Program Files, Notepad, a Command Prompt in C:\ and two websites: example.com and the author's site, dan13.me), which can be removed.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/home.gif" alt="Home page"></p>
-<ul>
-<li>Items are grouped into Folders, Apps, Files, Commands and Websites, or shown all together (choose with the dropdown next to <strong>Add</strong>).</li>
-<li>Double-click an item to open or start it. Select items with a click, Ctrl+click or by dragging a rectangle over them, and drag items to reorder them.</li>
-<li>Right-click an item for <em>Run as administrator</em>, <em>Remove</em> and <em>Properties</em>: target, arguments, start folder, a custom label, a custom icon, <em>Run as administrator</em> and how the window starts (normal, minimized, maximized or hidden).</li>
-<li>A custom icon can be an image, app or <code>.ico</code> file, <code>favicon:https://example.com</code> for a website's icon (on any item), or <code>glyph:E734</code> from Segoe Fluent Icons. Favicons are downloaded from the website itself: its page is fetched, then the icon it links to (only <code>http</code>/<code>https</code> links, possibly on another host) or <code>/favicon.ico</code>. Websites added with <strong>Add a website</strong> use their favicon by default. The icons are cached in the mod's storage folder, which Windhawk removes together with the mod.</li>
-</ul>
-<hr>
-<h2>Sidebar</h2>
-<ul>
-<li><strong>Favorites</strong> are the folders pinned to Quick access. Click one to open it in the current tab, middle-click to open it in a new window, and right-click for its shell context menu (including <em>Unpin from Quick access</em>). Drop folders on the favorites to pin them, and drag a favorite to move it; the order is kept by the mod (newly pinned folders go last). Show them as a grid or a list, with or without names.</li>
-<li><strong>This PC</strong> lists your drives (collapsible), and optionally your user name above them, which opens your profile folder.</li>
-<li><strong>Shelf</strong> - see below.</li>
-<li><strong>Settings</strong> opens the mod's settings window.</li>
-<li>Right-click empty space in the sidebar, or Home, to show or hide Home, the favorites, This PC, the shelf and the Settings button. With all sections turned off, the sidebar is only as wide as the rail, and collapsing it hides it completely.</li>
-<li>The current folder is highlighted, and the mouse wheel scrolls the sidebar when it doesn't fit.</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/sidebar-customization.gif" alt="Sidebar customization"></p>
-<hr>
-<h2>Themes</h2>
-<p>Pick a theme from the gallery of tiles at the top of the <strong>Appearance</strong> page. A theme sets the accent color (selection, highlights) and the tint of the sidebar, the top bar and the file list: Windows (system accent, neutral backdrop), Arke orange, Blue, Indigo, Purple, Pink, Red, Amber, Green, Teal, Graphite, Ocean, Forest, Sunset, Midnight, Mocha and Darken. The solid File Explorer, Onyx and Slate themes cover the backdrop instead of tinting it.</p>
-<p>The window backdrop can be Mica, Mica Alt, Acrylic or File Explorer's own, and the backdrop darkness, panel style (dark or light), panel darkness, spacing, corner radius and color are all adjustable.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/themes.gif" alt="Themes"></p>
-<hr>
-<h2>Shelf</h2>
-<p>The shelf is a temporary holding area: drop files on it from any window, then drag them out again into another folder. Double-click a shelf item to open it, right-click for more options. The shelf is shared by all File Explorer windows and is cleared when File Explorer restarts.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/shelf.gif" alt="Shelf"></p>
-<hr>
-<h2>Custom context menu</h2>
-<p>Hold <strong>Alt</strong> and right-click (or middle-click, when turned on) in the file list to show your own menu instead of File Explorer's. The click selects items the same way a normal right-click does, and the menu works on the selection (or on the current folder when nothing is selected).</p>
-<p>Hold <strong>Ctrl+Alt</strong> and right-click to show File Explorer's own context menu, even when a menu-replacing extension such as Nilesoft Shell is installed (can be turned off at the end of the <strong>Custom Context Menu</strong> page).</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/custom-context-menu.gif" alt="Custom context menu"></p>
-<p>Edit the items on the <strong>Custom Context Menu</strong> page of the settings window: select an item in the list to edit it below, drag items to reorder them, use the buttons above the list to add, move, duplicate or delete items, or restore the defaults, and <strong>Save</strong>. The same list is also in Windhawk's settings for the mod (<strong>Custom context menu items</strong>). Each item has an action:</p>
-<ul>
-<li><strong>Run a program</strong> with arguments, started in the current folder, optionally as administrator.</li>
-<li><strong>Open</strong> a folder (in the current tab), a file or a URL.</li>
-<li><strong>Copy path</strong>, <strong>Copy name</strong>, <strong>New folder</strong>, <strong>New text document</strong>, <strong>Show hidden items</strong>, <strong>Show file name extensions</strong>, <strong>Refresh</strong>, <strong>Properties</strong>, and <strong>Separator</strong>.</li>
-</ul>
-<p>Items can be shown always or only for a selection, no selection, only files or
-only folders, and grouped into submenus by giving them the same submenu name.</p>
-<h3>Placeholders</h3>
-<p>The program, path and arguments can use:</p>
-<ul>
-<li><code>%folder%</code> - the current folder.</li>
-<li><code>%selected%</code> - all selected items, each in quotes.</li>
-<li><code>%first%</code> - the first selected item.</li>
-<li><code>%name%</code> - its name.</li>
-<li><code>%path%</code> - the first selected item, or the current folder when nothing is selected.</li>
-<li><code>%count%</code> - the number of selected items.</li>
-<li>Environment variables such as <code>%USERPROFILE%</code>.</li>
-</ul>
-<hr>
-<h2>Git branch</h2>
-<p>When Git is installed and the current folder is in a Git repository (local drives only), the Git icon and the branch are shown at the bottom left of the panel. Click it for a popover listing the local and remote branches: search, switch to a branch, create a new one or fetch.</p>
-<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/explorer-new-look/screenshots/git-branches.gif" alt="Git branches"></p>
-<hr>
-<h2>Split view (beta)</h2>
-<p>Off by default: turn on <strong>Show the split view button (beta)</strong>. The button in the bottom right corner of the panel, after the view buttons, shows the current folder in two panes side by side. The right pane is a new tab opened to the same folder (both tabs show in the tab row), with an address row of its own (back, forward, up, refresh and the path); the left pane keeps File Explorer's address bar and command bar. Keyboard shortcuts and the mouse's back and forward buttons work in either pane. Drag the gap between the panes to resize them, or double-click it to make them the same width again. Click the button again to close the right pane. This feature is still being tested and may not work well in every case.</p>
-<hr>
-<h2>Settings window</h2>
-<p><strong>Settings</strong> in the sidebar opens a Windows 11 (WinUI 3) style settings window with the settings grouped into pages: <strong>Layout</strong>, <strong>Appearance</strong>, <strong>Sidebar</strong>, <strong>File list</strong> and <strong>Custom Context Menu</strong>. Its left pane also has <strong>Import</strong> and <strong>Export</strong> (YAML or JSON files) and <strong>Donate</strong>.</p>
-<p>The window edits the same settings as Windhawk, so both always show the same configuration. Windhawk stores mod settings in a protected registry key, so <strong>Save</strong> shows an administrator (UAC) prompt, and File Explorer applies the new settings right after. The portable version of Windhawk isn't supported by the window.</p>
-<hr>
-<h2>How it works</h2>
-<ul>
-<li>The File Explorer window's frame is extended into the client area (<code>DwmExtendFrameIntoClientArea</code>) and the system backdrop is set to Mica. With a translucent panel, the file list is drawn as a translucent layer over the backdrop; at 100% opacity only the area around the panel is glass.</li>
-<li>A child window drawn with Direct2D covers the sidebar and the panel's bottom edge. The tab windows (<code>ShellTabWindowClass</code>) are shifted so that the native navigation pane and status bar end up under it.</li>
-<li>The address bar and the command bar get a margin and the panel's background in File Explorer's XAML. The XAML root is found through the same <code>FileExplorerExtensions.dll</code> symbols as <a href="https://windhawk.net/mods/explorer-command-bar">Explorer Command Bar</a>, not XAML Diagnostics, so it coexists with Windows 11 File Explorer Styler.</li>
-<li>Rounded selections replace the <code>ListView</code> list-item theme parts drawn by DirectUI, and the drag-selection rectangle is drawn instead of DirectUI's <code>UIMarqueeSelector</code>.</li>
-<li>Rows get extra padding just before <code>ItemRowLayout</code> measures them (<code>ExplorerFrame.dll</code> symbols).</li>
-</ul>
-<hr>
-<h2>Notes</h2>
-<ul>
-<li>If the address bar and command bar can't be found (for example on a different File Explorer version), the sidebar starts below them instead and the rest of the mod keeps working.</li>
-<li>Extra row padding applies to rows laid out after the mod is enabled. When the mod is disabled, open folders are refreshed so their rows get their normal height back.</li>
-<li>Some commands of the mod do the same as File Explorer's own commands, and like them, their effect stays after the mod is disabled or removed:
-<ul>
-<li><strong>Show hidden items</strong> and <strong>Show file name extensions</strong> in the custom context menu change File Explorer's own settings.</li>
-<li>The <strong>view buttons</strong> in the status bar change the folder's saved view (Details or Large icons).</li>
-<li>Folders dropped on the <strong>favorites</strong> are pinned to Quick access.</li>
-</ul>
-</li>
-<li><strong>Windows 11 File Explorer Styler</strong>: themes or a translucent background effect on the <em>entire window</em> change the same parts of the window. Turn the Styler's translucent background effect off (or limit it to the File Explorer frame) while using this mod.</li>
-</ul>
-<hr>
-<h3>Author</h3>
-<ul>
-<li><strong>Created and maintained by DanRotaru (<a href="https://github.com/DanRotaru">GitHub</a>).</strong></li>
-</ul>
-]]></content>
-        <author>
-            <name>DanRotaru</name>
-            <uri>https://github.com/DanRotaru</uri>
         </author>
     </entry>
 </feed>

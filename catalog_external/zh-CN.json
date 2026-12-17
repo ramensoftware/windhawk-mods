@@ -2056,37 +2056,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/62065c2743f6d7defecaba7012e15c4114526112/mods/og-fonts-cpl.wh.cpp"
       }
     },
-    "paprika-webview-extensions": {
-      "details": {
-        "defaultSorting": 0,
-        "published": 1797318581167,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797318581167,
-        "users": 0
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "sjain882",
-        "compilerOptions": "-lole32 -lshell32 -lcomctl32",
-        "description": "Loads unpacked, .zip, and .crx browser extensions into Paprika Recipe Manager 4's embedded WebView2 browser using the official AddBrowserExtensionAsync API.",
-        "github": "https://github.com/sjain882",
-        "include": [
-          "Paprika.exe"
-        ],
-        "name": "Paprika 4 Browser Extensions",
-        "version": "1.2.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8636",
-      "source": {
-        "sha256": "93b929a3e8850c4a1b72ac029bf2bfbfc5021dd8fe72844e7f996a9e2ff8e351",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/701df4e657f8bd1a3ab33f22a1d41a7bbd468b09/mods/paprika-webview-extensions.wh.cpp"
-      }
-    },
     "pause-on-audio": {
       "details": {
         "defaultSorting": 27,
