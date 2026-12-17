@@ -2,7 +2,7 @@
 // @id              office-skins
 // @name            Skins for Office
 // @description     Recolors the window of Word, Excel and PowerPoint (title bar, tabs, ribbon, the area around the document, status bar) with a choice of skins, picked on a Skins tab
-// @version         1.0.5
+// @version         1.0.6
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -1125,7 +1125,6 @@ static HMODULE WINAPI HookLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags)
 // Unknown ids and values out of range read as the defaults.
 static std::wstring g_userRoot;                       // the kernel's name of HKEY_CURRENT_USER, set at start
 static std::wstring g_prefsFile;                      // choices-<SID>.ini in the storage folder, set at start
-static std::wstring g_oldPrefsPath = L"Software\\office-skins";  // where 1.0.0 and 1.0.1 kept the choices
 static int g_envSkin = kUnknown;  // OFFICE_SKINS_SKIN=<id> in a test app's environment
 static int g_envGradient = -1;    // OFFICE_SKINS_GRADIENT=1 or 0
 [[maybe_unused]] static std::wstring g_testPrefs;      // OFFICE_SKINS_PREFS=<name>
@@ -1172,7 +1171,7 @@ static void ReadEnvironment() {
     bool plain = !s.empty() && s.size() <= 16 && std::all_of(s.begin(), s.end(), [](wchar_t c) {
         return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9');
     });
-    if (plain) g_testPrefs = s, g_oldPrefsPath = L"Software\\office-skins-" + s;
+    if (plain) g_testPrefs = s;
     g_debugLog = EnvString(L"OFFICE_SKINS_LOG") == L"1";
     g_envTab = EnvString(L"OFFICE_SKINS_TAB") == L"1";
     g_envNoAddinsKey = EnvString(L"OFFICE_SKINS_NO_ADDINS_KEY") == L"1";
@@ -1260,34 +1259,6 @@ static bool WritePref(const std::wstring& name, const wchar_t* v) {  // v null r
 static bool SetPrefStr(const std::wstring& name, const std::wstring& v) { return WritePref(name, v.c_str()); }
 static bool SetPrefDword(const std::wstring& name, DWORD v) { return WritePref(name, std::to_wstring(v).c_str()); }
 static void DeletePref(const std::wstring& name) { WritePref(name, nullptr); }
-
-// 1.0.0 and 1.0.1 kept the choices in HKCU\Software\office-skins. They move into the choices file, and the
-// key goes. True when there is nothing left to move.
-static bool MoveOldChoices() {
-    HKEY k;
-    if (g_prefsFile.empty()) return false;
-    if (LSTATUS r = RegOpenKeyExW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str(), 0, KEY_READ, &k); r != ERROR_SUCCESS) return r == ERROR_FILE_NOT_FOUND;
-    bool saved = true;
-    for (DWORD i = 0;; i++) {
-        wchar_t name[64];
-        alignas(8) BYTE data[256];
-        DWORD chars = 64, type = 0, size = sizeof(data) - 2;
-        LSTATUS r = RegEnumValueW(k, i, name, &chars, nullptr, &type, data, &size);
-        if (r == ERROR_MORE_DATA) continue;  // too long to be a choice
-        if (r != ERROR_SUCCESS) {            // the end, or the key went (another app moved it)
-            saved &= r == ERROR_NO_MORE_ITEMS;
-            break;
-        }
-        if (type == REG_DWORD && size == sizeof(DWORD)) saved &= SetPrefDword(name, *reinterpret_cast<const DWORD*>(data));
-        if (type == REG_SZ)
-            saved &= SetPrefStr(name, std::wstring(reinterpret_cast<const wchar_t*>(data), wcsnlen(reinterpret_cast<const wchar_t*>(data), size / 2)));
-    }
-    RegCloseKey(k);
-    if (!saved) return false;  // the key stays for the next start
-    LSTATUS r = RegDeleteTreeW(HKEY_CURRENT_USER, g_oldPrefsPath.c_str());
-    DebugLog(L"moved the choices from HKCU\\%s into %s", g_oldPrefsPath.c_str(), g_prefsFile.c_str());
-    return r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
-}
 
 static bool WindowsIsLight() {
     return RegDword(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 1) != 0;
@@ -1734,7 +1705,6 @@ static const IID kIID_IUnknown = {0x00000000, 0x0000, 0x0000, {0xC0, 0x00, 0x00,
 static const IID kIID_IDispatch = {0x00020400, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const IID kIID_IClassFactory = {0x00000001, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 static const IID kIID_NULL = {};
-static const wchar_t* const kOfficeApps[] = {L"Word", L"Excel", L"PowerPoint"};
 
 static HMODULE SelfModule() {
     HMODULE self = nullptr;
@@ -1746,34 +1716,6 @@ static std::wstring SelfPath() {
     wchar_t dll[MAX_PATH];
     DWORD n = GetModuleFileNameW(SelfModule(), dll, MAX_PATH);
     return n && n < MAX_PATH ? std::wstring(dll, n) : std::wstring();
-}
-
-// 1.0.0 and 1.0.1 registered the add-in in HKCU while an app ran. An entry left by a crash would have
-// Office load a copy that may be gone, so it goes, before the hooks are in place. So do the notes Office
-// kept about the add-in until 1.0.3, under AddinsData and AddInLoadTimes. True when none of them is left.
-static bool RemoveOldRegistration() {
-    bool gone = true;
-    auto remove = [&gone](const std::wstring& path) {
-        LSTATUS r = RegDeleteTreeW(HKEY_CURRENT_USER, path.c_str());
-        gone &= r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
-    };
-    for (const wchar_t* app : kOfficeApps) {
-        remove(std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\Addins\\" + kAddinProgId);
-        remove(std::wstring(L"Software\\Microsoft\\Office\\") + app + L"\\AddinsData\\" + kAddinProgId);
-        LSTATUS r = RegDeleteKeyValueW(HKEY_CURRENT_USER, (std::wstring(L"Software\\Microsoft\\Office\\16.0\\") + app + L"\\AddInLoadTimes").c_str(), kAddinProgId);
-        gone &= r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND;
-    }
-    remove(std::wstring(L"Software\\Classes\\") + kAddinProgId);
-    remove(std::wstring(L"Software\\Classes\\CLSID\\") + kAddinClsidText);
-    return gone;
-}
-
-// What 1.0.0 to 1.0.2 left (1.0.1 was released on GitHub) is moved or removed once for each user; the
-// choices file then says so, and later starts skip it.
-static void CleanUpOldVersions() {
-    if (g_prefsFile.empty() || PrefDword(L"OldKeysRemoved", 0)) return;
-    bool moved = MoveOldChoices();
-    if (RemoveOldRegistration() && moved) SetPrefDword(L"OldKeysRemoved", 1);
 }
 
 enum class Key : uint8_t {
@@ -3022,7 +2964,6 @@ BOOL Wh_ModInit() {
         g_dataPath = g_addinsPath + L"Data\\" + kAddinProgId;
     }
     g_madeUpPath = g_userRoot + L"\\Software";
-    CleanUpOldVersions();
     AdoptSettings();
     Prefs p = ReadPrefs();
     SetLook(EffectiveSkin(p), p.accent, EffectiveGradient(p));
