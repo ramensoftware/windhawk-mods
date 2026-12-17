@@ -79,7 +79,7 @@ Build your own Start menu layout with **20 custom widgets** and **native Windows
 
 ## Native Windows widgets (optional)
 
-Custom widgets need no extra setup. For native widgets such as **Phone Link**, disable the mod and install the two x64 libraries below. If you used the older installer, reinstall once. The mod no longer loads libraries from ProgramData or a custom folder.
+Custom widgets need no extra setup. For native widgets such as **Phone Link**, disable the mod and install the two x64 libraries below.
 
 ### Install with PowerShell
 
@@ -110,11 +110,11 @@ The mod checks ownership, permissions and exact file hashes before loading. If t
 
 Re-enable the mod and choose **Edit widgets** > **Native Widgets**. Choose a widget and select **Done** to register it with Windows. **Discard** cancels the edit.
 
-Remove a native widget and select **Done** to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. Disabling the mod keeps saved widgets. Before uninstalling, remove native widgets and save while the Widgets service is available. Windows may retain instances from earlier versions or failed deletion requests.
+Remove a native widget and select **Done** to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. Disabling the mod keeps saved widgets. Before uninstalling, remove native widgets and save while the Widgets service is available. Windows may retain instances after failed deletion requests.
 
 ### Remove or reinstall the libraries
 
-Disable or uninstall the mod. Delete only `AdaptiveCards.ObjectModel.Uwp.dll` and `AdaptiveCards.Rendering.Uwp.dll` from `%ProgramFiles%\StartMenuWidgets.AdaptiveCards`, then remove the folder if empty. The older `%ProgramData%\AdaptiveCards` installation is left untouched. Remove its package folders only if no other software uses them. To reinstall, repeat either installation method.
+Disable or uninstall the mod. Delete only `AdaptiveCards.ObjectModel.Uwp.dll` and `AdaptiveCards.Rendering.Uwp.dll` from `%ProgramFiles%\StartMenuWidgets.AdaptiveCards`, then remove the folder if empty. To reinstall, repeat either installation method.
 
 ## Privacy and network usage
 
@@ -125,6 +125,12 @@ Disable or uninstall the mod. Delete only `AdaptiveCards.ObjectModel.Uwp.dll` an
 - **CPU temperature** requests sensor data from your configured LibreHardwareMonitor URL at most once every two seconds while the CPU tile is visible. Leave the URL blank to disable it.
 - **Native widgets** use the Windows Widgets service. Providers can supply remote images and links. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.
 - **Quick launch** tracks newly opened app windows while the widget is in your saved layout, even when Start is closed. It keeps up to 16 recent apps locally. Remove the widget and select **Done** to stop tracking. Your existing history is kept.
+
+## Local storage
+
+Windhawk stores your layout and Quick launch history locally. Notes and To-Do use plain UTF-8 files named **notes.json** and **tasks.json** in the mod's storage folder.
+
+Downloaded desktop backgrounds go in the **Wallpaper** subfolder. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.
 
 ## Changes to Windows settings
 
@@ -293,6 +299,7 @@ Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power pl
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.Graphics.Imaging.h>
 #include <functional>
@@ -1614,39 +1621,51 @@ static AppInfo AppFromKey(const std::wstring& key) {
     return a;
 }
 
+// Keep individual strings below the portable INI limit.
+static constexpr size_t kPortableTextLimit = 32000;
+static std::wstring SingleLine(std::wstring text) {
+    for (auto& ch : text)
+        if (ch == L'\r' || ch == L'\n') ch = L' ';
+    return text;
+}
+
 static void SaveRecentLocked() {
     ++g_qlRevision;
-    std::wstring s;
-    for (auto& k : g_recent) {
-        auto& a = g_apps[k];
-        s += k; s += L'\t'; s += a.exe; s += L'\t'; s += a.name; s += L'\n';
+    std::wstring data = L"V1";
+    for (const auto& key : g_recent) {
+        const auto& a = g_apps.at(key);
+        std::wostringstream entry;
+        entry << L' ' << std::quoted(key) << L' ' << std::quoted(a.aumid.empty() ? std::wstring{} : a.exe)
+              << L' ' << std::quoted(SingleLine(a.name));
+        auto record = entry.str();
+        if (record.find_first_of(L"\r\n") != std::wstring::npos) continue;
+        if (data.size() + record.size() <= kPortableTextLimit) data += record;
     }
-    Wh_SetStringValue(L"quickLaunchRecent", s.c_str());
+    if (!Wh_SetStringValue(L"quickLaunchRecent", data.c_str()))
+        Wh_Log(L"Could not save Quick launch history");
 }
 
 static void LoadRecent() {
-    std::vector<wchar_t> buf(16384, 0);
-    Wh_GetStringValue(L"quickLaunchRecent", buf.data(), buf.size());
-    std::wstring s = buf.data();
+    std::vector<wchar_t> buf(kPortableTextLimit + 1);
+    if (!Wh_GetStringValue(L"quickLaunchRecent", buf.data(), buf.size())) return;
+    std::wistringstream input(buf.data());
+    std::wstring version, key, exe, name;
+    if (!(input >> version) || version != L"V1") return;
     std::lock_guard<std::mutex> lk(g_qlMu);
-    size_t pos = 0;
-    while (pos < s.size()) {
-        size_t e = s.find(L'\n', pos);
-        if (e == std::wstring::npos) e = s.size();
-        std::wstring line = s.substr(pos, e - pos);
-        pos = e + 1;
-        size_t t1 = line.find(L'\t');
-        size_t t2 = t1 == std::wstring::npos ? std::wstring::npos : line.find(L'\t', t1 + 1);
-        std::wstring key = line.substr(0, t1);
-        if (key.rfind(L"A|", 0) != 0 && key.rfind(L"E|", 0) != 0) continue;
-        if (key.rfind(L"E|", 0) == 0 && Lower(key).find(L"\\windowsapps\\") != std::wstring::npos) continue;
+    while (g_recent.size() < kRecentMax &&
+           (input >> std::quoted(key) >> std::quoted(exe) >> std::quoted(name))) {
+        if (key.size() <= 2 || g_apps.count(key)) continue;
+        if (!key.starts_with(L"A|") && !key.starts_with(L"E|")) continue;
+        if (key.starts_with(L"E|") && Lower(key).find(L"\\windowsapps\\") != std::wstring::npos) continue;
         AppInfo a = AppFromKey(key);
-        if (t1 != std::wstring::npos && !a.aumid.empty())
-            a.exe = line.substr(t1 + 1, t2 == std::wstring::npos ? std::wstring::npos : t2 - t1 - 1);
-        if (t2 != std::wstring::npos) a.name = line.substr(t2 + 1);
-        if (g_recent.size() < kRecentMax) { g_apps[key] = a; g_recent.push_back(key); }
+        if (!a.aumid.empty()) a.exe = exe;
+        a.name = name;
+        g_apps.emplace(key, std::move(a));
+        g_recent.push_back(key);
     }
 }
+
+static std::wstring IconValueName(const std::wstring& key);
 
 static void RecordUse(const AppInfo& a, bool front) {
     std::lock_guard<std::mutex> lk(g_qlMu);
@@ -1659,6 +1678,7 @@ static void RecordUse(const AppInfo& a, bool front) {
     if (front) g_recent.insert(g_recent.begin(), a.key);
     else g_recent.push_back(a.key);
     if (g_recent.size() > kRecentMax) {
+        Wh_DeleteValue(IconValueName(g_recent.back()).c_str());
         g_apps.erase(g_recent.back());
         g_icons.erase(g_recent.back());
         g_recent.pop_back();
@@ -1750,10 +1770,13 @@ static bool AppMatches(const AppInfo& a, const std::wstring& wa, const std::wstr
     return false;
 }
 
+static constexpr int kRecentIconSize = 48;
+static_assert(12 + kRecentIconSize * kRecentIconSize * 4 <= 16383);
+
 static bool GrabIcon(IShellItemImageFactory* f, IconData& out) {
     if (!f) return false;
     HBITMAP hb = nullptr;
-    if (FAILED(f->GetImage(SIZE{64, 64}, SIIGBF_ICONONLY, &hb)) || !hb) return false;
+    if (FAILED(f->GetImage(SIZE{kRecentIconSize, kRecentIconSize}, SIIGBF_ICONONLY, &hb)) || !hb) return false;
     BITMAP bm{};
     GetObjectW(hb, sizeof(bm), &bm);
     int w = bm.bmWidth, h = bm.bmHeight;
@@ -1792,8 +1815,8 @@ static bool GrabWindowIcon(HWND h, IconData& out) {
     if (!ic) return false;
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    bi.bmiHeader.biWidth = 64;
-    bi.bmiHeader.biHeight = -64;
+    bi.bmiHeader.biWidth = kRecentIconSize;
+    bi.bmiHeader.biHeight = -kRecentIconSize;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -1804,11 +1827,11 @@ static bool GrabWindowIcon(HWND h, IconData& out) {
     bool ok = false;
     if (dib && bits) {
         HGDIOBJ old = SelectObject(mem, dib);
-        memset(bits, 0, 64 * 64 * 4);
-        DrawIconEx(mem, 0, 0, ic, 64, 64, 0, nullptr, DI_NORMAL);
+        memset(bits, 0, kRecentIconSize * kRecentIconSize * 4);
+        DrawIconEx(mem, 0, 0, ic, kRecentIconSize, kRecentIconSize, 0, nullptr, DI_NORMAL);
         GdiFlush();
-        out.w = out.h = 64;
-        out.px.assign((BYTE*)bits, (BYTE*)bits + 64 * 64 * 4);
+        out.w = out.h = kRecentIconSize;
+        out.px.assign((BYTE*)bits, (BYTE*)bits + kRecentIconSize * kRecentIconSize * 4);
         SelectObject(mem, old);
         bool anyAlpha = false;
         for (size_t i = 3; i < out.px.size(); i += 4) if (out.px[i]) { anyAlpha = true; break; }
@@ -1830,7 +1853,7 @@ static std::wstring IconValueName(const std::wstring& key) {
 }
 
 static void SaveIcon(const std::wstring& key, const IconData& ic) {
-    if (ic.w <= 0 || ic.w > 64 || ic.h <= 0 || ic.h > 64 || ic.px.size() != (size_t)ic.w * ic.h * 4) return;
+    if (ic.w <= 0 || ic.w > kRecentIconSize || ic.h <= 0 || ic.h > kRecentIconSize || ic.px.size() != (size_t)ic.w * ic.h * 4) return;
     std::vector<BYTE> buf(12 + ic.px.size());
     int hdr[3] = {ic.w, ic.h, ic.src};
     memcpy(buf.data(), hdr, 12);
@@ -1839,12 +1862,12 @@ static void SaveIcon(const std::wstring& key, const IconData& ic) {
 }
 
 static bool LoadSavedIcon(const std::wstring& key, IconData& ic) {
-    std::vector<BYTE> buf(12 + 64 * 64 * 4);
+    std::vector<BYTE> buf(12 + kRecentIconSize * kRecentIconSize * 4);
     size_t n = Wh_GetBinaryValue(IconValueName(key).c_str(), buf.data(), buf.size());
     if (n < 12) return false;
     int hdr[3];
     memcpy(hdr, buf.data(), 12);
-    if (hdr[0] <= 0 || hdr[0] > 64 || hdr[1] <= 0 || hdr[1] > 64 || n != 12 + (size_t)hdr[0] * hdr[1] * 4) return false;
+    if (hdr[0] <= 0 || hdr[0] > kRecentIconSize || hdr[1] <= 0 || hdr[1] > kRecentIconSize || n != 12 + (size_t)hdr[0] * hdr[1] * 4) return false;
     ic.w = hdr[0]; ic.h = hdr[1]; ic.src = hdr[2];
     ic.px.assign(buf.begin() + 12, buf.begin() + n);
     return true;
@@ -2063,13 +2086,14 @@ static void QlTracker() {
             AppInfo a;
             {
                 std::lock_guard<std::mutex> lk(g_qlMu);
-                if (g_icons.count(key)) continue;
+                if (!g_apps.count(key) || g_icons.count(key)) continue;
                 a = g_apps[key];
             }
             IconData ic;
             std::wstring name = a.name;
             LoadAppIcon(a, nullptr, ic, name);
             std::lock_guard<std::mutex> lk(g_qlMu);
+            if (!g_apps.count(key)) continue;
             if (!name.empty() && g_apps[key].name != name) { g_apps[key].name = name; SaveRecentLocked(); }
             if (ic.w > 0) SaveIcon(key, ic);
             g_icons[key] = std::move(ic);            // w == 0 means "no icon", not retried
@@ -6831,7 +6855,7 @@ static void LogCatalog(std::vector<WidgetInfo> const& list) {
 }
 
 // Layout edits are previews until the storage write succeeds. The Widgets
-// service shares one instance per definition, including legacy copies.
+// service shares one instance per definition.
 static std::mutex g_layoutLock, g_instanceLock;
 static std::set<std::wstring> g_savedNative;
 static std::map<std::wstring, unsigned> g_pendingDeletes;
@@ -9677,6 +9701,61 @@ static void Wire(FrameworkElement const& root) {
 }
 } // namespace clipboardhistory
 
+namespace widgetstorage {
+namespace fs = std::filesystem;
+
+static fs::path Folder() {
+    std::vector<wchar_t> path(32768);
+    if (!Wh_GetModStoragePath(path.data(), path.size()) || !path[0])
+        throw std::runtime_error("Mod storage unavailable");
+    return fs::path(path.data());
+}
+
+// Only a missing file represents an empty list. Report unreadable files.
+static Windows::Data::Json::JsonArray Read(PCWSTR file, size_t capacity) {
+    using Windows::Data::Json::JsonArray;
+    auto path = Folder() / file;
+    if (!fs::exists(path)) return JsonArray{};
+    auto length = fs::file_size(path);
+    if (!length || length > capacity * 4) throw std::runtime_error("Invalid widget file size");
+    std::string bytes(static_cast<size_t>(length), '\0');
+    std::ifstream in(path, std::ios::binary);
+    in.exceptions(std::ios::failbit | std::ios::badbit);
+    in.read(bytes.data(), bytes.size());
+    auto json = winrt::to_hstring(bytes);
+    if (json.size() >= capacity || winrt::to_string(json) != bytes)
+        throw std::runtime_error("Invalid widget text");
+    return JsonArray::Parse(json);
+}
+
+static bool Write(PCWSTR file, const winrt::hstring& json) {
+    try {
+        auto path = Folder() / file;
+        fs::create_directories(path.parent_path());
+        auto bytes = winrt::to_string(json);
+        if (winrt::to_hstring(bytes) != json) return false;
+
+        // Create a new file in the same folder so replacement stays on one volume.
+        auto temp = path;
+        temp += L"." + std::to_wstring(GetCurrentProcessId()) + L"." + std::to_wstring(GetTickCount64()) + L".tmp";
+        HANDLE out = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr,
+                                 CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (out == INVALID_HANDLE_VALUE) return false;
+        DWORD written = 0;
+        bool ok = WriteFile(out, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+                  && written == bytes.size();
+        if (!CloseHandle(out) || !ok ||
+            !MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            DeleteFileW(temp.c_str());
+            return false;
+        }
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+} // namespace widgetstorage
+
 namespace notes {
 using namespace Windows::Data::Json;
 
@@ -9737,7 +9816,7 @@ static bool Store(std::shared_ptr<View> const& view, std::vector<Note> next) {
         entries.Append(obj);
     }
     auto data = entries.Stringify();
-    if (data.size() < capacity && Wh_SetStringValue(L"notesV1", data.c_str())) {
+    if (data.size() < capacity && widgetstorage::Write(L"notes.json", data)) {
         view->notes = std::move(next);
         return true;
     }
@@ -9853,12 +9932,17 @@ static void Wire(FrameworkElement const& root) {
     view->root = make_weak(root);
     StyleEmptyLabel(Get<TextBlock>(root,L"Empty"));
     KeepTypingInWidget(Get<TextBox>(root,L"Editor"));
-    std::vector<wchar_t> buffer(capacity);
-    if (Wh_GetStringValue(L"notesV1",buffer.data(),buffer.size())) {
-        for (auto entry : JsonArray::Parse(buffer.data())) {
+    try {
+        for (auto entry : widgetstorage::Read(L"notes.json", capacity)) {
             auto obj = entry.GetObject();
             view->notes.push_back({obj.GetNamedString(L"text"),obj.GetNamedBoolean(L"pinned")});
         }
+    } catch (...) {
+        Show(Get<TextBlock>(root,L"Empty"), false);
+        auto error = Get<TextBlock>(root,L"Error");
+        error.Text(L"Could not read saved notes.");
+        error.Visibility(Visibility::Visible);
+        return;
     }
     auto clear = Get<Button>(root,L"ClearNotes");
     clear.IsEnabled(true);
@@ -10089,10 +10173,7 @@ static void ChangeDesktop(Item const& item, bool local, bool undo) {
     auto snapshot = Capture(desktop.get());
     fs::path path(item.file);
     if (!local) {
-        wchar_t* appData = nullptr;
-        check_hresult(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &appData));
-        auto directory = fs::path(appData) / L"StartMenuWidgets" / L"Wallpaper";
-        CoTaskMemFree(appData);
+        auto directory = widgetstorage::Folder() / L"Wallpaper";
         fs::create_directories(directory);
         // Keep only the slots needed for the active desktop and one-step undo.
         unsigned slot = 0;
@@ -10718,7 +10799,7 @@ static bool Save(std::shared_ptr<View> const& view, std::vector<Task> next) {
         list.Append(obj);
     }
     auto data = list.Stringify();
-    if (data.size() >= capacity || !Wh_SetStringValue(L"tasksV1",data.c_str())) {
+    if (data.size() >= capacity || !widgetstorage::Write(L"tasks.json", data)) {
         if (auto root=view->root.get()) Get<TextBlock>(root,L"Count").Text(L"Unsaved");
         return false;
     }
@@ -10770,13 +10851,11 @@ static void Wire(FrameworkElement const& root) {
     view->root=make_weak(root);
     StyleEmptyLabel(Get<TextBlock>(root,L"Empty"));
     Show(Get<Button>(root,L"ClearTasks"),false);
-    std::vector<wchar_t> data(capacity);
     try {
-        if (Wh_GetStringValue(L"tasksV1",data.data(),data.size()))
-            for (auto value : JsonArray::Parse(data.data())) {
-                auto obj=value.GetObject();
-                view->items.push_back({obj.GetNamedString(L"text"),obj.GetNamedBoolean(L"done")});
-            }
+        for (auto value : widgetstorage::Read(L"tasks.json", capacity)) {
+            auto obj=value.GetObject();
+            view->items.push_back({obj.GetNamedString(L"text"),obj.GetNamedBoolean(L"done")});
+        }
     } catch (...) {
         Get<TextBlock>(root,L"Count").Text(L"Error");
         return;
@@ -11441,9 +11520,8 @@ static Layout DefaultLayout() {
     return layout;
 }
 static constexpr int kMaxCells = 16;
-static constexpr size_t kLayoutCapacity = 131072;
 static Layout LoadLayout() {
-    std::vector<wchar_t> buffer(kLayoutCapacity);
+    std::vector<wchar_t> buffer(kPortableTextLimit + 1);
     if (!Wh_GetStringValue(L"widgetLayoutV1",buffer.data(),buffer.size())) return DefaultLayout();
     std::wistringstream input(buffer.data());
     Layout layout;
@@ -11455,22 +11533,12 @@ static Layout LoadLayout() {
         if (!(input >> std::quoted(p.id) >> std::quoted(p.title) >> p.row >> p.col >> p.height >> p.width)
             || p.id.empty() || !layout.Fits(p)) return DefaultLayout();
 
-        // Older layouts used the display name as part of the saved widget ID.
-        const auto type = WidgetTypeId(p.id);
-        if (!_wcsicmp(type.c_str(), L"custom/To-Do List") ||
-            !_wcsicmp(type.c_str(), L"custom/To-Do")) {
-            p.id.replace(0, type.size(), L"custom/To-Do");
-            p.title = L"To-Do";
-            // Keep both tiles if a user added the new widget beside a broken one.
-            for (int copy = 1; layout.Contains(p.id); ++copy)
-                p.id = std::wstring(L"custom/To-Do") + kCopySuffix + std::to_wstring(copy);
-        } else if (layout.Contains(p.id)) {
-            return DefaultLayout();
-        }
+        if (layout.Contains(p.id)) return DefaultLayout();
         layout.tiles.push_back(p);
     }
-    int labels=1;
-    if (input >> labels) layout.showLabels=labels!=0;
+    int labels;
+    if (!(input >> labels)) return DefaultLayout();
+    layout.showLabels = labels != 0;
     return layout;
 }
 static void PublishSavedLayout(const Layout& layout) {
@@ -11484,13 +11552,14 @@ static void PublishSavedLayout(const Layout& layout) {
 
 static bool SaveLayout(const Layout& layout) {
     std::wostringstream out;
-    out << layout.rows << L' ' << layout.cols << L' ' << layout.tiles.size() << L'\n';
+    out << layout.rows << L' ' << layout.cols << L' ' << layout.tiles.size() << L' ';
     for (auto& p : layout.tiles)
-        out << std::quoted(p.id) << L' ' << std::quoted(p.title) << L' ' << p.row << L' ' << p.col
-            << L' ' << p.height << L' ' << p.width << L'\n';
+        out << std::quoted(p.id) << L' ' << std::quoted(SingleLine(p.title)) << L' ' << p.row << L' ' << p.col
+            << L' ' << p.height << L' ' << p.width << L' ';
     out << (layout.showLabels ? 1 : 0);
     auto data = out.str();
-    if (data.size() >= kLayoutCapacity || !Wh_SetStringValue(L"widgetLayoutV1",data.c_str())) return false;
+    if (data.size() > kPortableTextLimit || data.find_first_of(L"\r\n") != std::wstring::npos ||
+        !Wh_SetStringValue(L"widgetLayoutV1",data.c_str())) return false;
     PublishSavedLayout(layout);
     return true;
 }
