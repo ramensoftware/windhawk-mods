@@ -71,19 +71,16 @@ are not implemented by this option. Changing it reloads the mod.
 - **Background options**: the classic petal artwork, a solid color, the accent
   color, the desktop wallpaper, or a custom image.
 - **Optional 8.1-style layout**: adds installed apps and selected web shortcuts in an
-  8.1-style arrangement. Calendar, Weather, Store and News form a four-medium-tile bottom row
-  in the first group. Store is linked when installed, or uses the Store protocol fallback; if
-  Store itself is absent, that tile may not launch. Edge and OneDrive are not seeded. Disabled
-  by default. Existing pinned tiles are preserved.
+  8.1-style arrangement. Calendar, Weather and News may use built-in/web substitutes; Store is
+  added only when installed. Available content tiles are placed as medium tiles in a free bottom
+  row of the first group when four columns are available; if that row is occupied, they are kept
+  together in a trailing group. The tiles use simulated faces, not Windows' original UWP Live Tile
+  service. Edge and OneDrive are not seeded. Disabled by default. Existing pinned tiles are kept.
 - **Default layout**: a fresh installation, with no layout saved yet, starts with five
   tiles only: Windows PowerShell, Computer, Control Panel, Task Manager and File Explorer.
-  Everything else on the Start screen is pinned by the user. A layout that is already
-  saved is never rewritten.
-- **Version 1.5.0 seeded layout**: when the optional Windows 8.1-style app layout is enabled,
-  Calendar, Weather, Store and News are placed together as four medium tiles across the bottom
-  row of the first group. These use the mod's simulated tile faces, not Windows' original UWP
-  Live Tile service. The group-column setting defaults to four so the row fits; users can still
-  choose 2–8 columns.
+  Everything else on the Start screen is pinned by the user. Existing layouts are not reset;
+  when the optional seed is enabled, a one-time 1.4-to-1.5 migration only rearranges content
+  tiles that are still pinned.
 - **Fast search hover**: the search charm redraws only the row the pointer enters or
   leaves, with the icons of the results already scaled to the size of the row, so moving
   the pointer over the results is immediate.
@@ -464,11 +461,11 @@ can wait for it. These are simulated features, not notifications read from other
   $name:es: "Rellenar Inicio con un diseño estilo Windows 8.1 desde las apps instaladas"
   $name:fr: "Peupler l'écran d'accueil façon Windows 8.1 depuis les applications installées"
   $name:pt: "Preencher a Tela Inicial com um layout estilo Windows 8.1 dos apps instalados"
-  $description: "This setting is optional and off by default. It adds a Windows 8.1-style set of installed apps. Calendar, Weather, Store and News are placed as four medium tiles in a bottom row when four columns are available; the tiles use built-in/web substitutes when needed. Other unavailable apps may be skipped. Existing tiles are preserved. Turning this off does not remove added tiles."
-  $description:it: "Questa impostazione è opzionale e disattivata per impostazione predefinita. Aggiunge app in stile Windows 8.1. Calendario, Meteo, Store e Notizie vengono disposte come quattro tile medie nella riga inferiore se sono disponibili almeno quattro colonne; quando necessario usano sostituti integrati o web. Le altre app assenti possono essere ignorate. Le tile esistenti sono conservate. Disattivare non rimuove quelle aggiunte."
-  $description:es: "Esta configuración es opcional y está desactivada por defecto. Añade aplicaciones instaladas al estilo de Windows 8.1, incluida Store solo si está instalada. Correo, Calendario, Tiempo, Noticias, Contactos, Deportes, Finanzas, Juegos y Mapas pueden usar enlaces web. Las aplicaciones no disponibles se omiten. Se conservan los mosaicos existentes."
-  $description:fr: "Ce paramètre est facultatif et désactivé par défaut. Il ajoute des applications installées dans le style Windows 8.1, dont Store seulement si installé. Courrier, Calendrier, Météo, Actualités, Contacts, Sports, Finance, Jeux et Cartes peuvent utiliser des liens web. Les applications indisponibles sont ignorées. Les vignettes existantes sont conservées."
-  $description:pt: "Esta configuração é opcional e desativada por padrão. Adiciona aplicativos instalados no estilo Windows 8.1, incluindo a Store apenas quando instalada. Email, Calendário, Clima, Notícias, Pessoas, Esportes, Finanças, Jogos e Mapas podem usar links da web. Aplicativos indisponíveis são ignorados. Os blocos existentes são preservados."
+  $description: "This setting is optional and off by default. It adds a Windows 8.1-style set of apps. Calendar, Weather and News use built-in/web substitutes when needed; Store is added only when installed. Available content tiles are placed in a bottom row when four columns and enough free space are available. Other unavailable apps may be skipped. Existing tiles are preserved; turning this off does not remove added tiles."
+  $description:it: "Questa impostazione è opzionale e disattivata in partenza. Aggiunge app in stile Windows 8.1. Calendario, Meteo e Notizie usano sostituti integrati o web quando necessario; Store viene aggiunto solo se installato. Le tile di contenuto disponibili sono disposte in una riga inferiore se ci sono quattro colonne e spazio libero. Le altre app assenti possono essere ignorate. Le tile esistenti sono conservate; disattivare non rimuove quelle aggiunte."
+  $description:es: "Esta opción es opcional y está desactivada de forma predeterminada. Añade aplicaciones al estilo de Windows 8.1. Calendario, Tiempo y Noticias pueden usar alternativas web o integradas; Store solo se añade si está instalada. Los mosaicos de contenido disponibles forman una fila inferior si hay cuatro columnas y espacio libre. Se conservan los mosaicos existentes; desactivar la opción no los elimina."
+  $description:fr: "Cette option est facultative et désactivée par défaut. Elle ajoute des applications dans le style Windows 8.1. Calendrier, Météo et Actualités peuvent utiliser des solutions web ou intégrées ; Store n'est ajouté que s'il est installé. Les vignettes de contenu disponibles forment une rangée inférieure si quatre colonnes et assez d'espace sont disponibles. Les vignettes existantes sont conservées ; désactiver l'option ne les supprime pas."
+  $description:pt: "Esta opção é opcional e desativada por padrão. Adiciona aplicativos no estilo do Windows 8.1. Calendário, Clima e Notícias podem usar alternativas web ou integradas; a Store só é adicionada se estiver instalada. Os blocos de conteúdo disponíveis formam uma linha inferior se houver quatro colunas e espaço livre. Os blocos existentes são preservados; desativar a opção não os remove."
 - groupColumns: 4
   $name: "Tiles per group (horizontal)"
   $name:it: "Tile per gruppo (orizzontali)"
@@ -1224,7 +1221,7 @@ static DWORD g_charmSwallowTick = 0;
 static int ScI(int v) { return MulDiv(v, g_dpi, 96); }
 static float ScF(float v) { return v * g_dpiScale; }
 static int GROUP_SEPARATION = 56;  
-static volatile LONG g_requestedGroupCols = 2, g_requestedGroupRows = 4;
+static volatile LONG g_requestedGroupCols = 4, g_requestedGroupRows = 4;
 static const float PRESS_SCALE   = 0.95f;      
 
 // The enabled option restores the 1.3.0 normal opening timeline, also at sign-in. Disabling it
@@ -1435,6 +1432,9 @@ static int GroupRows() {
     return requested < fit ? requested : fit;
 }
 enum { TS_SMALL = 0, TS_MEDIUM = 1, TS_WIDE = 2, TS_LARGE = 3 };
+static int TileIconSide(int cw, int mediumDip = 50) {
+    return ScI(cw == TS_SMALL ? 30 : cw == TS_LARGE ? 76 : mediumDip);
+}
 static int TileCellsW(int size) {
     switch (size) {
     case TS_SMALL: return 1;
@@ -6869,7 +6869,7 @@ static void DrawSimulatedTile(HDC dc, Tile& t, int w, int h, bool hover);
 // Metro apps of Windows 8 did.
 static void DrawSimulatedTile(HDC dc, Tile& t, int w, int h, bool hover) {
     const bool small = (t.cw == TS_SMALL) || h < ScI(80);
-    const int bs = small ? ScI(30) : (t.cw == TS_LARGE ? ScI(76) : ScI(50));
+    const int bs = small ? TileIconSide(TS_SMALL) : TileIconSide(t.cw);
     auto drawIcon = [&](int x, int y) {
         if (!t.customTile && (t.mg == MG_STORE || IsStoreTarget(t.target))) {
             Gdiplus::Graphics g(dc);
@@ -7200,7 +7200,7 @@ static void BuildOneTile(int i, HDC screenDC) {
             }
             if (isStore) {
                 const bool small = t.cw == TS_SMALL || h < ScI(80);
-                const int size = small ? ScI(30) : (t.cw == TS_LARGE ? ScI(76) : ScI(50));
+                const int size = small ? TileIconSide(TS_SMALL) : TileIconSide(t.cw);
                 const int x = (w - size) / 2, y = (h - size) / 2 - (small ? 0 : ScI(8));
                 Gdiplus::Graphics gp(tdc);
                 GlyphStoreBagV(gp, (float)x, (float)y, (float)size);
@@ -7229,7 +7229,7 @@ static void BuildOneTile(int i, HDC screenDC) {
             }
             if (!t.customTile && t.target && (t.style == PINNED_APP || IsLocalInfoTile(t.target) || hasSysColor)) {
                 const bool small = t.cw == TS_SMALL || h < ScI(80);
-                int size = small ? ScI(30) : (t.cw == TS_LARGE ? ScI(76) : ScI(50));
+                int size = small ? TileIconSide(TS_SMALL) : TileIconSide(t.cw);
                 int x = (w - size) / 2, y = (h - size) / 2 - (small ? 0 : ScI(8));
                 if (DrawImportedMetroIcon(tdc, t.target, x, y, size)) {
                     if (!small) DrawModernTileCaption(tdc, t.label, w, h);
@@ -7287,7 +7287,7 @@ static void BuildOneTile(int i, HDC screenDC) {
                 return;
             }
             if (t.cw == TS_SMALL && t.style != DESKTOP_REFERENCE) {
-                const int bs = ScI(30);
+                const int bs = TileIconSide(t.cw);
                 if (t.pinBmp) {
                     HDC src = CreateCompatibleDC(tdc);
                     if (src) {
@@ -7314,7 +7314,7 @@ static void BuildOneTile(int i, HDC screenDC) {
                 return;
             }
             if (t.kind == 0 && t.style != DESKTOP_REFERENCE) {
-                const int gs = t.cw == TS_LARGE ? ScI(76) : ScI(44);
+                const int gs = TileIconSide(t.cw, 44);
                 if (t.icon) {
                     Gdiplus::Bitmap* gpb = IconToGpBitmap(t.icon);
                     if (gpb) {
@@ -7336,7 +7336,7 @@ static void BuildOneTile(int i, HDC screenDC) {
                 DrawSimulatedTile(tdc, g_tiles[i], w, h, hover);
                 return;
             } else if (t.style == TOP_APP) {
-                const int bs = t.cw == TS_LARGE ? ScI(76) : ScI(50);
+                const int bs = TileIconSide(t.cw);
                 if (t.pinBmp) {
                     HDC src = CreateCompatibleDC(tdc);
                     if (src) {
@@ -7366,7 +7366,7 @@ static void BuildOneTile(int i, HDC screenDC) {
                     if (src) {
                         HGDIOBJ so = SelectObject(src, t.pinBmp);
                         BLENDFUNCTION pf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
-                        const int bs = t.cw == TS_LARGE ? ScI(76) : ScI(50);
+                        const int bs = TileIconSide(t.cw);
                         AlphaBlend(tdc, (w - bs) / 2, (h - bs) / 2 - ScI(8), bs, bs, src, 0, 0, t.pinW, t.pinH, pf);
                         SelectObject(src, so);
                         DeleteDC(src);
@@ -10666,7 +10666,16 @@ static void NormalizeGroups() {
         }
         last = source;
         int x = 0, y = 0;
-        if (!FindGroupSlot(occ, cols, rows, aw, ah, cursor, &x, &y)) {
+        bool placedManual = false;
+        const int mx = g_tiles[i].manualCellX, my = g_tiles[i].manualCellY;
+        if (mx >= 0 && my >= 0 && mx + aw <= cols && my + ah <= rows) {
+            bool free = true;
+            for (int dy = 0; dy < ah && free; ++dy)
+                for (int dx = 0; dx < aw && free; ++dx)
+                    if (occ[(size_t)(my + dy) * (size_t)cols + (size_t)(mx + dx)]) free = false;
+            if (free) { x = mx; y = my; placedManual = true; }
+        }
+        if (!placedManual && !FindGroupSlot(occ, cols, rows, aw, ah, cursor, &x, &y)) {
             ++group; cursor = 0;
             std::fill(occ.begin(), occ.end(), (char)0);
             newNames.push_back(std::wstring());
@@ -10721,8 +10730,17 @@ static void Relayout(bool animate) {
         float w = (float)TilePxW(t.cw), h = (float)TilePxH(t.cw);
         bool free = true;
         for (int j = 0; j < g_orderCount && free; ++j) if (j != k) {
+            float ox = xs[j], oy = ys[j];
+            const Tile& other = g_tiles[g_order[j]];
+            const int mx = other.manualCellX, my = other.manualCellY;
+            if (groups[j] == groups[k] && mx >= 0 && my >= 0 &&
+                mx + TileCellsW(other.cw) <= GroupColumns()*2 &&
+                my + TileCellsH(other.cw) <= GroupRows()*2) {
+                ox = (float)(LEFT + groups[j] * GroupPitch() + mx * CellStep());
+                oy = (float)(TOP + my * CellStep());
+            }
             float ow = (float)TilePxW(cws[j]), oh = (float)TilePxH(cws[j]);
-            if (nx < xs[j]+ow && nx+w > xs[j] && ny < ys[j]+oh && ny+h > ys[j]) free = false;
+            if (nx < ox+ow && nx+w > ox && ny < oy+oh && ny+h > oy) free = false;
         }
         if (free) { xs[k] = nx; ys[k] = ny; }
     }
@@ -11125,8 +11143,7 @@ static bool HIconIsBlank(HICON ic) {
 
 static HBITMAP ResizeShellIconForTile(HBITMAP source, const Tile& tile, int* outW, int* outH) {
     if (!source || !outW || !outH) return NULL;
-    const int side = std::max(1, tile.cw == TS_SMALL ? ScI(30) :
-                                  tile.cw == TS_LARGE ? ScI(76) : ScI(50));
+    const int side = std::max(1, TileIconSide(tile.cw));
     // BitmapToPixels normalizes the shell DIB's alpha into premultiplied BGRA. Wrapping those
     // pixels as PARGB makes GDI+ bicubic filtering preserve transparency instead of turning it black.
     BYTE* sourcePixels = NULL;
@@ -11336,6 +11353,24 @@ static void LoadPinIcon(Tile& t) {
            t.pinBmp ? 1 : 0, t.icon ? 1 : 0);
 }
 
+static bool ReloadTilePinBitmap(Tile& tile) {
+    if (!tile.pinBmp || !tile.target || tile.style == DESKTOP_REFERENCE) return false;
+    const int wanted = std::max(1, TileIconSide(tile.cw));
+    if (tile.pinW == wanted && tile.pinH == wanted) return false;
+    DeleteObject(tile.pinBmp);
+    tile.pinBmp = NULL;
+    tile.pinW = tile.pinH = 0;
+    LoadPinIcon(tile);
+    return true;
+}
+
+static void RefreshTilePinBitmaps() {
+    for (int i = 0; i < g_tileCount; ++i) {
+        if (g_tiles[i].alive && ReloadTilePinBitmap(g_tiles[i]))
+            RebuildTile(i);
+    }
+}
+
 static bool IsPinned(const wchar_t* target) {
     if (!target) return false;
     for (int k = 0; k < g_orderCount; ++k) {
@@ -11419,14 +11454,42 @@ static void PinApp(const wchar_t* name, const std::wstring& target) {
 }
 
 static bool CanPinEntry(const AppEntry& a);
+static bool BottomRowHasRoom(int group, int slots, const std::vector<int>& rowTiles) {
+    const int cols = GroupColumns() * 2, rows = GroupRows() * 2;
+    const int cellW = TileCellsW(TS_MEDIUM), cellH = TileCellsH(TS_MEDIUM);
+    const int y = std::max(0, (GroupRows() - 1) * 2);
+    if (slots <= 0 || slots * cellW > cols || y + cellH > rows) return false;
+    const float top = (float)(TOP + y * CellStep());
+    const float height = (float)TilePxH(TS_MEDIUM);
+    for (int slot = 0; slot < slots; ++slot) {
+        const float left = (float)(LEFT + group * GroupPitch() + slot * cellW * CellStep());
+        const float width = (float)TilePxW(TS_MEDIUM);
+        for (int k = 0; k < g_orderCount; ++k) {
+            const int idx = g_order[k];
+            if (g_tileGroup[idx] != group ||
+                std::find(rowTiles.begin(), rowTiles.end(), idx) != rowTiles.end()) continue;
+            const Tile& tile = g_tiles[idx];
+            const float otherW = (float)TilePxW(tile.cw), otherH = (float)TilePxH(tile.cw);
+            if (left < tile.tx + otherW && left + width > tile.tx &&
+                top < tile.ty + otherH && top + height > tile.ty) return false;
+        }
+    }
+    return true;
+}
+
 static void SeedStartLayout() {
     InterlockedExchange(&g_seedPending, 0);
-    const std::wstring seedMark = ImportMark(L"layoutSeededV140");
+    std::wstring previousLayout, legacyPreviousLayout;
+    const bool upgradeV140Layout = Wh_GetIntValue(L"layoutSeededV140", 0) != 0 &&
+        LayoutPath(previousLayout, &legacyPreviousLayout) &&
+        (GetFileAttributesW(previousLayout.c_str()) != INVALID_FILE_ATTRIBUTES ||
+         (!legacyPreviousLayout.empty() && GetFileAttributesW(legacyPreviousLayout.c_str()) != INVALID_FILE_ATTRIBUTES));
+    const std::wstring seedMark = ImportMark(L"layoutSeededV150");
     Wh_SetIntValue(seedMark.c_str(), 1);
     const bool itLang = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_ITALIAN;
-    // Seed installed apps and selected web substitutes. Store is only added when installed;
-    // browser and OneDrive are deliberately excluded. Settings uses CanPinEntry.
-    struct Seed { const wchar_t* match[3]; int cw; bool newGroup; const wchar_t* fallbackId; const wchar_t* fbEn; const wchar_t* fbIt; };
+    // Seed installed apps and selected web substitutes. Store has no protocol fallback, so it is
+    // skipped when not installed; browser and OneDrive are deliberately excluded.
+    struct Seed { const wchar_t* match[3]; int cw; bool newGroup; const wchar_t* fallbackId; const wchar_t* fbEn; const wchar_t* fbIt; bool bottomRow = false; };
     static const Seed kSeeds[] = {
         { { L"microsoft.windowslive.mail",     L"microsoft.outlookforwindows", NULL }, TS_WIDE,   true,  L"windhawk:mail-tile-v1",     L"Mail",     L"Posta" },
         { { L"microsoft.windows.photos",       NULL, NULL },                          TS_MEDIUM, false, NULL, NULL, NULL },
@@ -11445,17 +11508,17 @@ static void SeedStartLayout() {
         { { L"microsoft.paint",                NULL, NULL },                          TS_SMALL,  false, L"mspaint.exe",               L"Paint",    L"Paint" },
         { { L"microsoft.windowssoundrecorder", NULL, NULL },                          TS_SMALL,  false, NULL, NULL, NULL },
         { { L"win8start:desktop",              NULL, NULL },                          TS_MEDIUM, true,  L"win8start:desktop",         L"Desktop",  L"Desktop" },
-        // Version 1.5: four content tiles are kept together as the last, four-column group.
-        // They are medium tiles and are explicitly placed on the group's bottom row below.
-        { { L"microsoft.windowslive.calendar", NULL, NULL },                          TS_MEDIUM, true,  L"windhawk:calendar-tile-v1", L"Calendar", L"Calendario" },
-        { { L"microsoft.bingweather",          NULL, NULL },                          TS_MEDIUM, false, L"windhawk:weather-tile-v1",  L"Weather",  L"Meteo" },
-        { { L"microsoft.windowsstore",         NULL, NULL },                          TS_MEDIUM, false, L"ms-windows-store:",          L"Store",    L"Store" },
-        { { L"microsoft.bingnews",             L"microsoft.start", NULL },            TS_MEDIUM, false, L"windhawk:news-tile-v1",     L"News",     L"Notizie" },
+        // Version 1.5: available content tiles can be moved into a free bottom row of the first group.
+        { { L"microsoft.windowslive.calendar", NULL, NULL },                          TS_MEDIUM, true,  L"windhawk:calendar-tile-v1", L"Calendar", L"Calendario", true },
+        { { L"microsoft.bingweather",          NULL, NULL },                          TS_MEDIUM, false, L"windhawk:weather-tile-v1",  L"Weather",  L"Meteo", true },
+        { { L"microsoft.windowsstore",         NULL, NULL },                          TS_MEDIUM, false, NULL,                          NULL,        NULL, true },
+        { { L"microsoft.bingnews",             L"microsoft.start", NULL },            TS_MEDIUM, false, L"windhawk:news-tile-v1",     L"News",     L"Notizie", true },
     };
     int added = 0;
     std::vector<int> used;
     std::vector<int> liveRow;
     for (const Seed& seed : kSeeds) {
+        if (upgradeV140Layout && !seed.bottomRow) continue;
         std::wstring name, target;
         {
             SrwGuard guard(&g_appsLock, false);
@@ -11478,18 +11541,30 @@ static void SeedStartLayout() {
             target = seed.fallbackId;
             name = itLang ? seed.fbIt : seed.fbEn;
         }
-        if (target.empty() || IsPinned(target.c_str())) continue;
+        if (target.empty()) continue;
+        const int existingTile = FindPinned(target.c_str());
+        if (existingTile >= 0) {
+            if (seed.bottomRow) {
+                Tile& existing = g_tiles[existingTile];
+                if (existing.cw != TS_MEDIUM) {
+                    existing.cw = TS_MEDIUM;
+                    ReloadTilePinBitmap(existing);
+                    RebuildTile(existingTile);
+                }
+                liveRow.push_back(existingTile);
+            }
+            continue;
+        }
+        // Updating an existing seeded layout only rearranges row tiles that are still pinned;
+        // it does not re-add tiles the user removed.
+        if (upgradeV140Layout) continue;
         if (target.size() >= 4 && _wcsicmp(target.c_str() + target.size() - 4, L".exe") == 0 &&
             target.find(L'\\') == std::wstring::npos) {
             wchar_t full[MAX_PATH] = {};
             if (!SearchPathW(NULL, target.c_str(), NULL, ARRAYSIZE(full), full, NULL)) continue;
             target = full;
         }
-        const bool liveRowTile = seed.fallbackId &&
-            (!_wcsicmp(seed.fallbackId, L"windhawk:calendar-tile-v1") ||
-             !_wcsicmp(seed.fallbackId, L"windhawk:weather-tile-v1") ||
-             !_wcsicmp(seed.fallbackId, L"ms-windows-store:") ||
-             !_wcsicmp(seed.fallbackId, L"windhawk:news-tile-v1"));
+        const bool liveRowTile = seed.bottomRow;
         const int oldOrderCount = g_orderCount;
         int cw = seed.cw;
         while (cw > TS_MEDIUM && TileCellsH(cw) > GroupRows() * 2) --cw;
@@ -11499,9 +11574,8 @@ static void SeedStartLayout() {
             if (liveRowTile) liveRow.push_back(g_order[g_orderCount - 1]);
         }
     }
-    if (liveRow.size() == 4 && GroupColumns() >= 4) {
-        // Keep the four content tiles in the first group, directly after its existing tiles, so the
-        // row is visible under the initial Start group rather than stranded in a later scroll column.
+    bool rowPlaced = false;
+    if (!liveRow.empty() && GroupColumns() >= (int)liveRow.size()) {
         std::vector<int> reordered;
         reordered.reserve((size_t)g_orderCount);
         for (int k = 0; k < g_orderCount; ++k) {
@@ -11512,20 +11586,36 @@ static void SeedStartLayout() {
         size_t insertAt = 0;
         while (insertAt < reordered.size() && g_tileGroup[reordered[insertAt]] == firstGroup) ++insertAt;
         const int bottomY = std::max(0, (GroupRows() - 1) * 2);
+        const bool firstGroupHasRoom = BottomRowHasRoom(firstGroup, (int)liveRow.size(), liveRow);
+        const int targetGroup = firstGroupHasRoom ? firstGroup :
+            (reordered.empty() ? 0 : g_tileGroup[reordered.back()] + 1);
         for (size_t slot = 0; slot < liveRow.size(); ++slot) {
             const int idx = liveRow[slot];
-            g_tileGroup[idx] = firstGroup;
+            g_tileGroup[idx] = targetGroup;
             g_tiles[idx].manualCellX = (int)slot * 2;
             g_tiles[idx].manualCellY = bottomY;
         }
-        reordered.insert(reordered.begin() + insertAt, liveRow.begin(), liveRow.end());
+        if (firstGroupHasRoom)
+            reordered.insert(reordered.begin() + insertAt, liveRow.begin(), liveRow.end());
+        else
+            reordered.insert(reordered.end(), liveRow.begin(), liveRow.end());
         g_orderCount = (int)reordered.size();
         for (int k = 0; k < g_orderCount; ++k) g_order[k] = reordered[(size_t)k];
         Relayout(true);
         SaveLayout();
-        Wh_Log(L"Placed Calendar, Weather, Store and News as a four-tile bottom row");
+        rowPlaced = true;
+        if (firstGroupHasRoom)
+            Wh_Log(L"Placed %d available content tile(s) in the first group's bottom row", (int)liveRow.size());
+        else
+            Wh_Log(L"The first group's bottom row is occupied; placed %d content tile(s) in a trailing group", (int)liveRow.size());
     } else if (!liveRow.empty()) {
-        Wh_Log(L"The four-live-tile bottom row needs four horizontal medium columns; increase Tiles per group to 4");
+        Wh_Log(L"The content row needs at least %d horizontal medium columns; keeping the tiles in their seeded group",
+               (int)liveRow.size());
+    }
+    if (!rowPlaced && !liveRow.empty()) {
+        // PinAppSized already saved newly added tiles. Re-save if existing seeded tiles were resized.
+        Relayout(true);
+        SaveLayout();
     }
     if (added) Wh_Log(L"Seeded the Start layout with %d Windows 8.1 tile(s) (installed apps + built-in fallbacks)", added);
 }
@@ -11979,6 +12069,7 @@ static void ResizeTileTo(int idx, int size) {
     g_resizeFadeTick = NowMs();
 
     g_tiles[idx].cw = size;
+    ReloadTilePinBitmap(g_tiles[idx]);
     RebuildTile(idx);
     Relayout(true);
     ClampScroll();
@@ -16994,6 +17085,7 @@ static void OpenStart(bool atLogon = false) {
     }
     bool wasVisible = IsWindowVisible(g_wnd) != 0;
     bool dpiChanged = UpdateDpi(targetDpi, sh);
+    if (dpiChanged) RefreshTilePinBitmaps();
     if (dpiChanged || sw != g_sw || sh != g_sh || monX != g_monX || monY != g_monY || !g_bgBmp) {
         if (wasVisible) ShowWindow(g_wnd, SW_HIDE);
         g_sw = sw; g_sh = sh; g_monX = monX; g_monY = monY;
@@ -17481,7 +17573,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_DPICHANGED:
         TrayRevealReset();     // the strip was measured with the old scaling
-        UpdateDpi();
+        if (UpdateDpi()) RefreshTilePinBitmaps();
         Relayout(g_open && !g_closing);
         ClampScroll();
         BuildBuffers();
@@ -19269,16 +19361,17 @@ static void LoadSettings() {
         PostMessageW(g_wnd, WM_APP_GROUP_SETTINGS, 0, 0);
     {
         const LONG seed = Wh_GetIntSetting(L"seedStartLayout") != 0 ? 1 : 0;
-        const std::wstring seedMark = ImportMark(L"layoutSeededV140");
-        // Old releases used a machine-wide marker. If this account already has a
-        // saved layout, err on the side of preserving removals rather than reseeding.
+        const std::wstring seedMark = ImportMark(L"layoutSeededV150");
+        // Old releases used a machine-wide marker. Preserve those saved layouts, but let a
+        // 1.4.0-seeded layout opt in to the 1.5 row-only migration when the seed option is on.
         std::wstring current, legacy;
         const bool hasLayout = LayoutPath(current, &legacy) &&
             (GetFileAttributesW(current.c_str()) != INVALID_FILE_ATTRIBUTES ||
              (!legacy.empty() && GetFileAttributesW(legacy.c_str()) != INVALID_FILE_ATTRIBUTES));
-        const bool legacySeeded = hasLayout && (Wh_GetIntValue(L"layoutSeeded", 0) != 0 ||
-                                                 Wh_GetIntValue(L"layoutSeededV140", 0) != 0);
-        if (legacySeeded && !Wh_GetIntValue(seedMark.c_str(), 0)) Wh_SetIntValue(seedMark.c_str(), 1);
+        const bool oldV140Seeded = hasLayout && Wh_GetIntValue(L"layoutSeededV140", 0) != 0;
+        const bool legacySeeded = hasLayout && (Wh_GetIntValue(L"layoutSeeded", 0) != 0 || oldV140Seeded);
+        if (legacySeeded && !oldV140Seeded && !Wh_GetIntValue(seedMark.c_str(), 0))
+            Wh_SetIntValue(seedMark.c_str(), 1);
         const bool alreadySeeded = Wh_GetIntValue(seedMark.c_str(), 0) != 0;
         if (!seed) {
             if (InterlockedExchange(&g_seedLayout, 0) != 0) Wh_SetIntValue(seedMark.c_str(), 0);
