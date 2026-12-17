@@ -2,12 +2,107 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-17T15:03:53.000Z</updated>
+    <updated>2026-12-17T19:00:33.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Mac OS 27 Finder Bar 1.3.0]]></title>
+        <id>https://windhawk.net/mods/mac-os-27-finder-bar#b281c15b9f2dc158f2d30aa6de5576f80ff76131</id>
+        <link href="https://windhawk.net/mods/mac-os-27-finder-bar"/>
+        <updated>2026-12-17T19:00:33.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Controls menu: when the app in front is playing music or video, a Controls menu joins its menus with play/pause, stop, next, previous, the app's own volume, shuffle and repeat.</li>
+<li>Live Activities (optional, as in macOS 27.3): what's playing and a running timer become compact ovals to the left of the icons.</li>
+<li>Desktops (optional): one dot per virtual desktop; click to switch, mouse wheel to move between them, right-click to create or close one. They can be pinned to the center of the bar, with the notice pills flowing out of them.</li>
+<li>Tray as a list: each app in a row with its name; the arrow or a right-click opens the app's own menu.</li>
+<li>About This PC: a glass window with the computer's name, Windows edition and version, processor, memory, graphics, system disk and user.</li>
+<li>Notification buttons: when a notification has buttons, click its pill to see and use them.</li>
+<li>System Monitor (optional): CPU and memory use on the bar, with details on click.</li>
+<li>Win+N and Win+A (optional) can open the bar's notifications and Control Center instead of Windows' own.</li>
+<li>More frosted glass: the &quot;Clear ↔ frosted&quot; and &quot;Background blur&quot; sliders go much further at the right end, and a &quot;Sequoia look&quot; button applies it in one click (idea from ckillerz).</li>
+<li>Russian translation.</li>
+<li>Hide in full screen works with the handle, hiding the handle too; new delays before the bar shows and hides when hidden by a maximized window.</li>
+<li>The Restart, Shut Down and Sign Out box fades in and out; About This PC and What's New close on a click outside.</li>
+<li>With the handle and &quot;Window color&quot;, the bar only takes a maximized window's color.</li>
+<li>A click on a notice pill with no action closes it; the brightness pill also shows for the laptop's brightness keys.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Tray Icons Monitor 1.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-tray-icons-monitor#6c32a89fc2afe3feb5e3aaebdf409dc4c50045a1</id>
+        <link href="https://windhawk.net/mods/taskbar-tray-icons-monitor"/>
+        <updated>2026-12-17T19:00:28.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Tray Icons Monitor</h1>
+<p>Shows the tray icons of the apps you select in a separate area of the taskbar,
+on the monitors you choose. It's meant for keeping an eye on a few status icons
+(a build, sync, a VPN) from any monitor.</p>
+<p><strong>This isn't a second system tray.</strong> The mod only shows live copies of the
+selected apps' icons. The real tray stays as it is, on the main taskbar. Other
+icons, the hidden icons menu and the quick settings aren't copied.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/taskbar-tray-icons-monitor/screenshots/main.webp" alt="Taskbar Tray Icons Monitor"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Your apps</strong>: add apps by the full path of their exe
+(<code>C:\Program Files\App\app.exe</code>) or just its file name (<code>app.exe</code>).
+Environment variables such as <code>%LOCALAPPDATA%</code> are allowed.</li>
+<li><strong>Monitors</strong>: show the icons on all monitors, or only on the ones you list
+(<code>2</code>, <code>2, 3</code>), counted from left to right. By default the main taskbar gets
+a copy too (handy for the text); list only your other monitors to leave it
+out.</li>
+<li><strong>Position</strong>: at the left edge of the taskbar, before or after the tray icons,
+or before or after the clock. <strong>Position offset</strong> moves the icons further to
+the right or the left. The icons are part of the taskbar, which makes room for
+them if needed.</li>
+<li><strong>Tooltip as text</strong>: shows the first line of each icon's tooltip next to it
+(e.g. &quot;1 working · 2 idle&quot;), with the text left or right of the icon, or text
+only (<strong>Layout</strong>). Cut parts you don't need with <strong>Remove text</strong>; the hover
+tooltip keeps the full text.</li>
+<li><strong>Text style</strong>: color (automatic for a light or dark taskbar, or your own),
+opacity, font size and maximum width.</li>
+<li><strong>Icon size</strong>: each icon's own size, pixel for pixel like the main tray
+(sharpest), or a custom size scaled with the monitor's DPI.</li>
+<li><strong>Works like the real icon</strong>: left, right, middle and double clicks and the
+context menu are passed to the app.</li>
+</ul>
+<h2>Styling</h2>
+<p>The icons are native XAML elements, so they can be styled with the
+<a href="https://windhawk.net/mods/windows-11-taskbar-styler">Windows 11 Taskbar Styler</a>
+mod. The targets are:</p>
+<ul>
+<li><code>StackPanel#TrayIconsMonitor</code>: the area with all the icons</li>
+<li><code>Button#TrayIconsMonitorButton</code>: the button of an icon</li>
+<li><code>Image#TrayIconsMonitorIcon</code>: the icon</li>
+<li><code>TextBlock#TrayIconsMonitorText</code>: the text</li>
+</ul>
+<h2>Similar mods</h2>
+<ul>
+<li><a href="https://windhawk.net/mods/split-tray">Split Tray</a> splits the tray between
+displays, with rules for which tray each icon goes to. This mod leaves the
+tray alone and shows copies of the icons.</li>
+<li><a href="https://windhawk.net/mods/taskbar-multi-tray">Taskbar multi-tray</a> shows the
+whole system tray on other monitors. This mod shows only the apps you select,
+and can show their tooltips as text.</li>
+</ul>
+<h2>Notes</h2>
+<p>Windows 11 only.</p>
+<p>Icons of apps that were already running when the mod started appear once the
+app updates its icon. The mod asks the listed apps to add their icons again
+when it starts, which works for most apps; otherwise restart the app.</p>
+<p>Created with ❤️ by <a href="https://dan13.me/?utm_source=taskbar-tray-icons-monitor">DanRotaru</a></p>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Paprika 4 Browser Extensions 1.2.0]]></title>
         <id>https://windhawk.net/mods/paprika-webview-extensions#d5f120b795f174227e730430d1f2d361156e9f19</id>
@@ -741,37 +836,6 @@ animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
         <author>
             <name>TheRealAlperN</name>
             <uri>https://github.com/Thevzai</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Vista-styled Systray Tooltips 1.1.0]]></title>
-        <id>https://windhawk.net/mods/vista-tray-flyouts#917510a2be862c75f0cc806fc23c62a7cf5eebb0</id>
-        <link href="https://windhawk.net/mods/vista-tray-flyouts"/>
-        <updated>2026-12-16T11:02:46.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Improved the battery flyout (now looks similar to Windows Vista's)</li>
-<li>Added the option to draw icons from the system theme</li>
-<li>Added the option to change the network access text</li>
-</ul>
-]]></content>
-        <author>
-            <name>chartersamster</name>
-            <uri>https://github.com/notalocalmoderator</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Theme Sync 0.7.0]]></title>
-        <id>https://windhawk.net/mods/cursor-theme-sync#8384f51be5c304208bceeab427b04014a6dc33c0</id>
-        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
-        <updated>2026-12-16T11:02:40.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>The cursors are re-applied when another mod or program reloads them from the registry scheme (for example cursor-idle-fade), detected on mouse input, a change of the cursor scheme in the registry, or the settings change broadcast.</li>
-<li>Removed the diagnostic storage values.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Anqarium</name>
-            <uri>https://github.com/Anqarium</uri>
         </author>
     </entry>
 </feed>

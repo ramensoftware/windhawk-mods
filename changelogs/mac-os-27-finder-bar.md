@@ -1,3 +1,20 @@
+## 1.3.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/b281c15b9f2dc158f2d30aa6de5576f80ff76131/mods/mac-os-27-finder-bar.wh.cpp))
+
+* Controls menu: when the app in front is playing music or video, a Controls menu joins its menus with play/pause, stop, next, previous, the app's own volume, shuffle and repeat.
+* Live Activities (optional, as in macOS 27.3): what's playing and a running timer become compact ovals to the left of the icons.
+* Desktops (optional): one dot per virtual desktop; click to switch, mouse wheel to move between them, right-click to create or close one. They can be pinned to the center of the bar, with the notice pills flowing out of them.
+* Tray as a list: each app in a row with its name; the arrow or a right-click opens the app's own menu.
+* About This PC: a glass window with the computer's name, Windows edition and version, processor, memory, graphics, system disk and user.
+* Notification buttons: when a notification has buttons, click its pill to see and use them.
+* System Monitor (optional): CPU and memory use on the bar, with details on click.
+* Win+N and Win+A (optional) can open the bar's notifications and Control Center instead of Windows' own.
+* More frosted glass: the "Clear ↔ frosted" and "Background blur" sliders go much further at the right end, and a "Sequoia look" button applies it in one click (idea from ckillerz).
+* Russian translation.
+* Hide in full screen works with the handle, hiding the handle too; new delays before the bar shows and hides when hidden by a maximized window.
+* The Restart, Shut Down and Sign Out box fades in and out; About This PC and What's New close on a click outside.
+* With the handle and "Window color", the bar only takes a maximized window's color.
+* A click on a notice pill with no action closes it; the brightness pill also shows for the laptop's brightness keys.
+
 ## 1.2.0 ([Dec 6, 2026](https://github.com/ramensoftware/windhawk-mods/blob/87fa33732e972568311b08b0f34cc869b5a8c912/mods/mac-os-27-finder-bar.wh.cpp))
 
 * What's New: after an update, a glass window lists what changed (it can be opened again from the settings window)

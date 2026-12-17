@@ -2,12 +2,80 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-17T15:03:53.000Z</updated>
+    <updated>2026-12-17T19:00:28.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Taskbar Tray Icons Monitor 1.0.0]]></title>
+        <id>https://windhawk.net/mods/taskbar-tray-icons-monitor#6c32a89fc2afe3feb5e3aaebdf409dc4c50045a1</id>
+        <link href="https://windhawk.net/mods/taskbar-tray-icons-monitor"/>
+        <updated>2026-12-17T19:00:28.000Z</updated>
+        <content type="html"><![CDATA[<h1>Taskbar Tray Icons Monitor</h1>
+<p>Shows the tray icons of the apps you select in a separate area of the taskbar,
+on the monitors you choose. It's meant for keeping an eye on a few status icons
+(a build, sync, a VPN) from any monitor.</p>
+<p><strong>This isn't a second system tray.</strong> The mod only shows live copies of the
+selected apps' icons. The real tray stays as it is, on the main taskbar. Other
+icons, the hidden icons menu and the quick settings aren't copied.</p>
+<p><img src="https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/taskbar-tray-icons-monitor/screenshots/main.webp" alt="Taskbar Tray Icons Monitor"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Your apps</strong>: add apps by the full path of their exe
+(<code>C:\Program Files\App\app.exe</code>) or just its file name (<code>app.exe</code>).
+Environment variables such as <code>%LOCALAPPDATA%</code> are allowed.</li>
+<li><strong>Monitors</strong>: show the icons on all monitors, or only on the ones you list
+(<code>2</code>, <code>2, 3</code>), counted from left to right. By default the main taskbar gets
+a copy too (handy for the text); list only your other monitors to leave it
+out.</li>
+<li><strong>Position</strong>: at the left edge of the taskbar, before or after the tray icons,
+or before or after the clock. <strong>Position offset</strong> moves the icons further to
+the right or the left. The icons are part of the taskbar, which makes room for
+them if needed.</li>
+<li><strong>Tooltip as text</strong>: shows the first line of each icon's tooltip next to it
+(e.g. &quot;1 working · 2 idle&quot;), with the text left or right of the icon, or text
+only (<strong>Layout</strong>). Cut parts you don't need with <strong>Remove text</strong>; the hover
+tooltip keeps the full text.</li>
+<li><strong>Text style</strong>: color (automatic for a light or dark taskbar, or your own),
+opacity, font size and maximum width.</li>
+<li><strong>Icon size</strong>: each icon's own size, pixel for pixel like the main tray
+(sharpest), or a custom size scaled with the monitor's DPI.</li>
+<li><strong>Works like the real icon</strong>: left, right, middle and double clicks and the
+context menu are passed to the app.</li>
+</ul>
+<h2>Styling</h2>
+<p>The icons are native XAML elements, so they can be styled with the
+<a href="https://windhawk.net/mods/windows-11-taskbar-styler">Windows 11 Taskbar Styler</a>
+mod. The targets are:</p>
+<ul>
+<li><code>StackPanel#TrayIconsMonitor</code>: the area with all the icons</li>
+<li><code>Button#TrayIconsMonitorButton</code>: the button of an icon</li>
+<li><code>Image#TrayIconsMonitorIcon</code>: the icon</li>
+<li><code>TextBlock#TrayIconsMonitorText</code>: the text</li>
+</ul>
+<h2>Similar mods</h2>
+<ul>
+<li><a href="https://windhawk.net/mods/split-tray">Split Tray</a> splits the tray between
+displays, with rules for which tray each icon goes to. This mod leaves the
+tray alone and shows copies of the icons.</li>
+<li><a href="https://windhawk.net/mods/taskbar-multi-tray">Taskbar multi-tray</a> shows the
+whole system tray on other monitors. This mod shows only the apps you select,
+and can show their tooltips as text.</li>
+</ul>
+<h2>Notes</h2>
+<p>Windows 11 only.</p>
+<p>Icons of apps that were already running when the mod started appear once the
+app updates its icon. The mod asks the listed apps to add their icons again
+when it starts, which works for most apps; otherwise restart the app.</p>
+<p>Created with ❤️ by <a href="https://dan13.me/?utm_source=taskbar-tray-icons-monitor">DanRotaru</a></p>
+]]></content>
+        <author>
+            <name>DanRotaru</name>
+            <uri>https://github.com/DanRotaru</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Paprika 4 Browser Extensions 1.2.0]]></title>
         <id>https://windhawk.net/mods/paprika-webview-extensions#d5f120b795f174227e730430d1f2d361156e9f19</id>
@@ -1293,64 +1361,6 @@ gestures keep working.</li>
         <author>
             <name>IMiloDev</name>
             <uri>https://github.com/IMiloDev</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Voicemeeter Auto Output Select 1.0.0]]></title>
-        <id>https://windhawk.net/mods/voicemeeter-auto-output-select#a70b7945c8b5b7306de3c2a43fba3cae53ddc694</id>
-        <link href="https://windhawk.net/mods/voicemeeter-auto-output-select"/>
-        <updated>2026-12-10T16:04:25.000Z</updated>
-        <content type="html"><![CDATA[<h1>Voicemeeter Auto Output Select</h1>
-<p>Automatically detects when audio devices assigned to Voicemeeter hardware
-outputs (<code>A1</code> through <code>A5</code>) disconnect and reconnect, and restores each
-returned device in its original output slot <strong>without restarting the entire
-Voicemeeter audio engine</strong>.</p>
-<p><img src="https://raw.githubusercontent.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select/main/preview.webp" alt="Before and after automatic reconnection in Voicemeeter"></p>
-<h2>Why this mod exists</h2>
-<p>In Voicemeeter (Standard, Banana, and Potato), when a physical audio output
-such as 3.5mm headphones, a USB DAC, or a Bluetooth headset disconnects and
-reconnects, the output label turns red and stops outputting audio even after
-Windows restores the device.</p>
-<p>Without this mod, you must either:</p>
-<ul>
-<li>Manually click the bus (<code>A1</code>-<code>A5</code>), wait for the device to appear, confirm
-<code>&quot;This device is already selected. Do You want to Remove this selection ?&quot;</code>,
-and re-select the device again, or</li>
-<li>Enable Voicemeeter's built-in <strong>Auto Restart Audio Engine</strong>, which tears down
-and restarts every bus, virtual input, and VBAN stream at once.</li>
-</ul>
-<p>This mod automates only the per-bus clear-and-reselect workflow for the specific
-bus whose device returned, leaving all other active hardware outputs, inputs,
-and virtual buses uninterrupted.</p>
-<h2>Key Features</h2>
-<ul>
-<li><strong>Zero Full Engine Restarts:</strong> Never invokes <code>Command.Restart</code>. Only the
-specific hardware output bus whose device reconnected is cleared and
-re-selected.</li>
-<li><strong>Event-Driven Detection:</strong> Uses Windows Core Audio <code>IMMNotificationClient</code>
-and <code>WM_DEVICECHANGE</code> device notifications so steady-state monitoring stays
-idle, waking briefly every 3 s only while waiting for Voicemeeter to start.</li>
-<li><strong>Supports All Voicemeeter Editions:</strong> Automatically adapts to Voicemeeter
-Standard (<code>A1</code>), Banana (<code>A1</code>-<code>A3</code>), and Potato (<code>A1</code>-<code>A5</code>), including
-32-bit, 64-bit, and Chroma executables.</li>
-<li><strong>All Driver Types Supported:</strong> Works with <code>WDM (WASAPI)</code>, <code>KS</code>, <code>MME</code>, and
-<code>ASIO</code> output selections using Voicemeeter Remote API (<code>VoicemeeterRemote</code>).</li>
-<li><strong>Smart WDM Health Recovery:</strong> For WDM outputs, checks whether Voicemeeter
-holds an active WASAPI session on the device. If a device was already plugged
-back in while stuck dead/red in Voicemeeter, it is detected and reconnected
-without touching healthy buses.</li>
-<li><strong>Settle Delay &amp; User Override Respect:</strong> Waits for Bluetooth/USB drivers to
-stabilize before re-selecting, and aborts recovery if you manually cleared or
-changed that bus to a different device.</li>
-</ul>
-<hr>
-<h3>Source Code &amp; Support</h3>
-<p>Source code, issue tracker, and documentation:
-<a href="https://github.com/Dev-StudioCode/Voicemeeter-Auto-Output-Select">GitHub Repository</a></p>
-]]></content>
-        <author>
-            <name>Dev-StudioCode</name>
-            <uri>https://github.com/Dev-StudioCode</uri>
         </author>
     </entry>
 </feed>

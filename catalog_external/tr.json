@@ -1421,6 +1421,34 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/767a70dfc9598e38470203138e63bdae13eef950/mods/ime-non-english-ibeam-cursor.wh.cpp"
       }
     },
+    "ios-tinted-icons": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797534403930,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797534403930,
+        "users": 0
+      },
+      "metadata": {
+        "author": "gesteral",
+        "compilerOptions": "-lgdi32 -luser32 -ldwmapi -lshell32 -lole32 -luuid -ladvapi32",
+        "description": "Recolor desktop, taskbar and Explorer icons into one palette, like the iOS 18 \"Tinted\" home screen",
+        "github": "https://github.com/gesteral",
+        "include": [
+          "explorer.exe"
+        ],
+        "name": "iOS-style Tinted Icons",
+        "version": "0.1"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8879",
+      "source": {
+        "sha256": "d35a3cc62c0653e9cf5c828b1710bff38725388f4af07d8699d3825d5130bcfc",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2e84907447ddefef0bf8d51d900c371b70c77b8c/mods/ios-tinted-icons.wh.cpp"
+      }
+    },
     "kde-style-hot-corners": {
       "details": {
         "defaultSorting": 18,
@@ -1986,7 +2014,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797481537373,
+        "updated": 1797534403930,
         "users": 0
       },
       "metadata": {
@@ -2005,12 +2033,12 @@
         ],
         "license": "CC-BY-ND-4.0",
         "name": "Skins for Office",
-        "version": "1.0.5"
+        "version": "1.0.6"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8755",
       "source": {
-        "sha256": "339a65fad0432340034fd4740c0de71d549ac87ba421ce67a5295aee685c55a8",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3f83fecd7d3e5fedaa2c5edf43379e1cb61b24d6/mods/office-skins.wh.cpp"
+        "sha256": "26c7dd66c27938cb67f80f4b1233363bcf08f3575ec5dfce8f06a4d140c8b290",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f7d7e1b7379d7a1df6270375c87d043b9f779c70/mods/office-skins.wh.cpp"
       }
     },
     "og-fonts-cpl": {
@@ -2372,6 +2400,40 @@
       "source": {
         "sha256": "fefb16e962bb8adab4725a8e317abf9cd0fc3b157369017413a09b486605a933",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/970bf3716cfc4d65fe9fc71c66781a17b8662b4a/mods/start-shutdown-timers.wh.cpp"
+      }
+    },
+    "storage-explorer": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797534403930,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797534403930,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "DanRotaru",
+        "compilerOptions": "-ladvapi32 -lcomctl32 -ldwmapi -lgdi32 -lole32 -loleaut32 -lruntimeobject -lshell32 -lshlwapi -luser32 -luuid",
+        "description": "See what takes up space on your drives (Ctrl+Shift+P) and search files and folders (Ctrl+Shift+F) in a window for File Explorer, with a folder tree that shows sizes",
+        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
+        "github": "https://github.com/DanRotaru",
+        "homepage": "https://dan13.me/",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Storage Explorer",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8876",
+      "source": {
+        "sha256": "2fba1a821f01f62f5901fbebec3054d748674ad7c0c1be8a75c26909ee3086f0",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/ffb8c2a43691fbb28b9c0e9de6f2ae63e2575ba5/mods/storage-explorer.wh.cpp"
       }
     },
     "swipe-for-10start": {
@@ -2784,40 +2846,6 @@
       "source": {
         "sha256": "a6261be725e3d571dd0c1a1d519bf1d45d339129ddcdb9ecc05d2b1361d6a56c",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/a9d4224d78aa87614ea85fa9230408efd52bc7ba/mods/taskbar-system-monitor.wh.cpp"
-      }
-    },
-    "taskbar-tray-icons-monitor": {
-      "details": {
-        "defaultSorting": 18,
-        "published": 1797340014181,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797481537373,
-        "users": 2
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "DanRotaru",
-        "compilerOptions": "-lcomctl32 -lgdi32 -luser32 -lshlwapi -lole32 -loleaut32 -lruntimeobject",
-        "description": "Shows the tray icons of selected apps in a separate area of the taskbar, on the monitors you choose, optionally with their tooltip as text",
-        "donateUrl": "https://buymeacoffee.com/widget/page/danrotaru",
-        "github": "https://github.com/DanRotaru",
-        "homepage": "https://dan13.me/",
-        "include": [
-          "explorer.exe"
-        ],
-        "license": "MIT",
-        "name": "Taskbar Tray Icons Monitor",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8752",
-      "source": {
-        "sha256": "a3f85e4a0152c5822fb6346f2a3b6b9127ca475d7186210ea2b8c914de56f0ce",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b81996aba98de6bb68a9dc75ce50f24a12729ba1/mods/taskbar-tray-icons-monitor.wh.cpp"
       }
     },
     "taskbar-tray-side": {
