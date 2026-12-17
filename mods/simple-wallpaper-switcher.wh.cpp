@@ -92,7 +92,7 @@ Supported image formats: **JPEG / JFIF, PNG, BMP and WebP**.
 1. Install and enable Simple Wallpaper Switcher through Windhawk.
 2. Right-click the wallpaper switcher icon in the notification area and choose **Settings**.
 3. Open **Sources** and add one or more wallpaper folders. Alternatively, set the initial folder in Windhawk.
-4. In **General**, choose your preferred picker view and layout, then select **Save locally**.
+4. In **General**, choose your preferred picker view and layout, then select **Save to Windhawk**.
 5. Press **Ctrl+Alt+W** or use the tray icon to open the picker.
 
 Browse with the mouse wheel or arrow keys. Click a wallpaper to apply it in the card-based views; Projection and Film Fan let you preview a selection before applying it. Press **Enter** or **Space** to apply the selection, or **Esc** to clear an active search or close the picker.
@@ -117,13 +117,13 @@ Customize shortcuts using the built-in recorder under **Settings → Hotkeys**. 
 
 ## Upgrading to 0.4.0
 
-Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. SWS applies changes from its own Settings window locally.
+Version 0.4.0 introduces a dedicated Settings window, multiple sources, new picker layouts and additional transitions. Changes in the SWS Settings window apply live. Save to Windhawk writes them permanently and may ask for administrator approval.
 
 Existing settings are migrated where supported. If you see a migration notice on first launch, choose **Review settings** to check your preferences.
 
-- **Settings → Advanced → Sync to Windhawk** publishes the saved configuration to Windhawk. Windows may ask for administrator approval.
+- Closing Settings without saving discards the live changes.
 - **Settings → Advanced → Copy settings** exports your complete configuration as JSON for backup or import through Windhawk's advanced settings.
-- **Use Windhawk settings** clears any remaining local overrides.
+- A successful save takes over any previously saved local settings.
 
 The last applied wallpaper and any fit applied by the mod remain in Windows after disabling or removing the mod.
 
@@ -1909,8 +1909,21 @@ static Overrides Snapshot() {
     return overrides;
 }
 
-static std::optional<std::wstring> Resolve(PCWSTR key, const std::wstring& base) {
+using SettingsDraft = std::map<std::wstring, std::wstring>;
+static SettingsDraft liveDraft, pendingPickerDraft;
+
+static bool HasLiveDraft() {
     std::lock_guard lock(overrideMutex);
+    return !liveDraft.empty();
+}
+
+static std::optional<std::wstring> Resolve(PCWSTR key, const std::wstring& base,
+                                           bool includePreview = true) {
+    std::lock_guard lock(overrideMutex);
+    if (includePreview) {
+        const auto live = liveDraft.find(key);
+        if (live != liveDraft.end()) return live->second;
+    }
     const auto it = overrides.find(key);
     if (it != overrides.end() && it->second.base == base) return it->second.value;
     return {};
@@ -1985,6 +1998,7 @@ static std::wstring ScalarBase(PCWSTR key, PCWSTR fallback = L"", bool numeric =
 static void Open(HWND host);
 static void Close();
 static void NotifyWindhawkSettingsChanged();
+static void CapturePickerDraft(bool opening = false);
 static bool MigrateLegacySettings();
 static std::atomic<bool> migrationReviewPending{false};
 static bool ObserveWindhawkSettings();
@@ -2586,6 +2600,7 @@ void ApplyPickerLayout(const PickerLayoutDescriptor& layout, bool rememberCurren
             break;
         default: break;
     }
+    native_settings::CapturePickerDraft();
 }
 
 void SelectPickerCategory(PickerView category, bool rememberCurrentSubview = true) {
@@ -2783,8 +2798,10 @@ std::wstring LoadRememberedPickerPosition(
         const auto saved = ReadStringSetting(positionKey.c_str());
         return valid(saved) ? saved : configured;
     }
-    Wh_SetStringValue(snapshotKey.c_str(), configured.c_str());
-    Wh_SetStringValue(positionKey.c_str(), L"");
+    if (!native_settings::HasLiveDraft()) {
+        Wh_SetStringValue(snapshotKey.c_str(), configured.c_str());
+        Wh_SetStringValue(positionKey.c_str(), L"");
+    }
     return configured;
 }
 
@@ -2951,6 +2968,7 @@ void LoadSettings() {
 
     auto configuredSources = ReadWallpaperSourceList(L"General.wallpaperFolder", true);
     std::wstring configuredFolder;
+    const bool liveFolder = native_settings::HasLiveDraft();
     const auto unifiedListUsedKey = UserStorageName(L"unifiedWallpaperFoldersUsed");
     const bool unifiedListUsed = !ReadStringSetting(unifiedListUsedKey.c_str()).empty() ||
         native_settings::Resolve(L"General.wallpaperFolder",
@@ -2962,7 +2980,7 @@ void LoadSettings() {
     } else if (!configuredSources.empty()) {
         configuredFolder = std::move(configuredSources.front());
         configuredSources.erase(configuredSources.begin());
-        if (!unifiedListUsed && !unifiedListUsedKey.empty()) {
+        if (!liveFolder && !unifiedListUsed && !unifiedListUsedKey.empty()) {
             Wh_SetStringValue(unifiedListUsedKey.c_str(), L"1");
         }
     }
@@ -2981,10 +2999,10 @@ void LoadSettings() {
         // becomes the active folder. Keep a snapshot to distinguish this from
         // a newer folder chosen inside the picker on a later restart.
         g_folder = configuredFolder;
-        if (!runtimeFolderKey.empty()) {
+        if (!liveFolder && !runtimeFolderKey.empty()) {
             Wh_SetStringValue(runtimeFolderKey.c_str(), g_folder.c_str());
         }
-        if (!folderSnapshotKey.empty()) {
+        if (!liveFolder && !folderSnapshotKey.empty()) {
             Wh_SetStringValue(folderSnapshotKey.c_str(),
                               configuredFolder.c_str());
         }
@@ -12939,6 +12957,7 @@ void SetTerminalFullscreen(bool fullscreen) {
         GetWindowRect(g_pickerWindow, &g_terminalWindowedBounds);
     }
     g_terminalDisplay = fullscreen ? TerminalDisplay::Fullscreen : TerminalDisplay::Windowed;
+    native_settings::CapturePickerDraft();
     if (IsWindowVisible(g_pickerWindow)) {
         PositionPickerWindow(monitor);
         LayoutPickerChildren(g_pickerWindow);
@@ -21154,6 +21173,7 @@ void SetTrayPickerPresentation(PickerView selectedView,
     g_trayFullscreenLayoutOverride = fullscreenLayout;
     g_trayCarouselStyleOverride = carouselStyle;
     LoadSettings();
+    native_settings::CapturePickerDraft();
     RememberActivePickerSubview();
     if (!UsesProjectionCanvas() && (switchingCarouselLayout || (previousFullscreenGrid && UsesFullscreenCanvas()))) {
         StartPanelFooterSlide(0, previousButton, ActiveFloatingFooterButton(false));
@@ -25000,6 +25020,49 @@ namespace wma = wuxm::Animation;
 static constexpr UINT focusSettings = WM_APP + 31;
 static constexpr UINT windhawkSettingsUpdated = WM_APP + 46;
 static constexpr UINT recordedSettingsChord = WM_APP + 47;
+static constexpr UINT pickerDraftUpdated = WM_APP + 48;
+static constexpr UINT saveDraftCompleted = WM_APP + 49;
+
+static void ReloadLiveDraft() {
+    if (!g_hostWindow || g_shuttingDown.load()) return;
+    pickerSettingsRevision.fetch_add(1);
+    PostMessageW(g_hostWindow, kReloadSettings, 1, 0);
+}
+
+static bool MergePickerDraft(SettingsDraft& draft) {
+    std::lock_guard lock(overrideMutex);
+    if (pendingPickerDraft.empty()) return false;
+    for (const auto& [key, value] : pendingPickerDraft) draft[key] = value;
+    pendingPickerDraft.clear();
+    return true;
+}
+
+static void ClearLiveDraft() {
+    bool changed;
+    {
+        std::lock_guard lock(overrideMutex);
+        changed = !liveDraft.empty();
+        liveDraft.clear();
+        pendingPickerDraft.clear();
+    }
+    if (changed) ReloadLiveDraft();
+}
+
+static void CapturePickerDraft(bool opening) {
+    const auto window = settingsWindow.load();
+    if (!opening && (!window || !IsWindowVisible(window))) return;
+    const auto category = PickerCategory(g_pickerView);
+    const auto& view = PickerViewInfo(category);
+    const auto* layout = FindPickerLayout(g_pickerView, ActivePickerLayoutValue());
+    std::lock_guard lock(overrideMutex);
+    pendingPickerDraft[L"General.Interface"] = view.key;
+    liveDraft[L"General.Interface"] = view.key;
+    if (layout && view.layoutSetting) {
+        pendingPickerDraft[view.layoutSetting] = layout->key;
+        liveDraft[view.layoutSetting] = layout->key;
+    }
+    if (window) PostMessageW(window, pickerDraftUpdated, 0, 0);
+}
 static thread_local HHOOK recorderHook = nullptr;
 static thread_local std::array<bool, 256> recorderSuppressed{};
 static thread_local bool recorderChordPending = false;
@@ -25716,13 +25779,12 @@ static std::optional<SliderRange> RangeForField(std::wstring_view key) {
 
 // The XAML and compatibility views share the exact same draft model,
 // persistence, dependency checks and JSON. Only their control presentation differs.
-using SettingsDraft = std::map<std::wstring, std::wstring>;
 static SettingsDraft ReadSettingsDraft() {
     SettingsDraft result;
     for (const auto& section : storageSections) for (const auto& page : section.pages)
         for (const auto& field : page.fields) {
             auto raw = RawFieldValue(field);
-            result[field.key] = Resolve(field.key, raw).value_or(std::move(raw));
+            result[field.key] = Resolve(field.key, raw, false).value_or(std::move(raw));
         }
     const auto view = ParsePickerView(result.at(L"General.Interface"));
     if (PickerCategory(view) == PickerView::Fullscreen) {
@@ -25744,20 +25806,12 @@ static bool MergeWindhawkSettings(SettingsDraft& initial, SettingsDraft& draft,
     return true;
 }
 
-static bool CommitSettingsDraft(const SettingsDraft& initial, const SettingsDraft& draft,
-                                HWND owner, std::wstring& error) {
-    auto next = Snapshot();
-    const bool pickerChanged = draft.at(L"General.Interface") != initial.at(L"General.Interface") ||
-        draft.at(L"Fullscreen.Style") != initial.at(L"Fullscreen.Style");
+static bool ValidateSettingsDraft(const SettingsDraft& initial, const SettingsDraft& draft,
+                                  std::wstring& error) {
     for (const auto& section : storageSections) for (const auto& page : section.pages)
         for (const auto& field : page.fields) {
             const auto& value = draft.at(field.key);
-            const auto currentBase = RawFieldValue(field);
-            if (const auto existing = next.find(field.key);
-                existing != next.end() && existing->second.base != currentBase)
-                next.erase(existing);
-            if (value == initial.at(field.key) && !(pickerChanged &&
-                (std::wstring_view(field.key) == L"General.Interface" || std::wstring_view(field.key) == L"Fullscreen.Style"))) continue;
+            if (value == initial.at(field.key)) continue;
             if (field.type == 2) {
                 wchar_t* end = nullptr;
                 errno = 0;
@@ -25787,13 +25841,35 @@ static bool CommitSettingsDraft(const SettingsDraft& initial, const SettingsDraf
                             }
                         }
             }
-            if (value == currentBase) next.erase(field.key);
-            else next[field.key] = {currentBase, value};
         }
-    if (Store(std::move(next), owner)) return true;
-    error = L"Could not save local settings.";
-    return false;
+    return true;
 }
+
+static void ApplyLiveDraft(const SettingsDraft& initial, const SettingsDraft& draft,
+                           bool reapply = false) {
+    std::wstring error;
+    if (!ValidateSettingsDraft(initial, draft, error)) return;
+
+    SettingsDraft next;
+    for (const auto& [key, value] : draft) {
+        if (initial.at(key) != value) next.emplace(key, value);
+    }
+    // Normalize legacy fullscreen categories and preserve the selected layout.
+    if (next.contains(L"General.Interface") || next.contains(L"Fullscreen.Style")) {
+        next[L"General.Interface"] = draft.at(L"General.Interface");
+        next[L"Fullscreen.Style"] = draft.at(L"Fullscreen.Style");
+    }
+    bool changed;
+    {
+        std::lock_guard lock(overrideMutex);
+        // A picker selection can arrive while a control change is being handled.
+        for (const auto& [key, value] : pendingPickerDraft) next[key] = value;
+        changed = liveDraft != next;
+        liveDraft = std::move(next);
+    }
+    if (changed || reapply) ReloadLiveDraft();
+}
+
 static bool SettingsFieldAvailable(const SettingsDraft& draft, std::wstring_view key) {
         if (key == L"Hotkeys.Category" || key == L"Hotkeys.CategoryPrevious") return draft.at(L"Hotkeys.LockPickerView") != L"1";
         if (key == L"Hotkeys.View" || key == L"Hotkeys.ViewPrevious") return draft.at(L"Hotkeys.LockPickerLayout") != L"1";
@@ -26018,9 +26094,11 @@ static WindhawkStorage LocateWindhawkStorage() {
         }
         const auto ini = root + L"\\windhawk.ini";
         if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return {};
-        const UINT portable = GetPrivateProfileIntW(L"Storage", L"Portable", 2, ini.c_str());
-        if (portable == 1) return {std::move(root), {}, true};
-        if (portable != 0) return {};
+        WCHAR portable[4]{};
+        if (GetPrivateProfileStringW(L"Storage", L"Portable", L"", portable,
+                                     ARRAYSIZE(portable), ini.c_str()) != 1) return {};
+        if (portable[0] == L'1') return {std::move(root), {}, true};
+        if (portable[0] != L'0') return {};
         WCHAR registry[MAX_PATH];
         const DWORD count = GetPrivateProfileStringW(L"Storage", L"RegistryKey", L"",
             registry, ARRAYSIZE(registry), ini.c_str());
@@ -26046,15 +26124,12 @@ struct WindhawkSettingValue {
     int type;
 };
 
-static std::vector<WindhawkSettingValue> BuildWindhawkSettings(const Overrides& next) {
+static std::vector<WindhawkSettingValue> BuildWindhawkSettings(const SettingsDraft& draft) {
     std::vector<WindhawkSettingValue> values;
     values.push_back({L"General.SettingsSchema", L"4", 0});
     for (const auto& section : storageSections) for (const auto& page : section.pages) {
         for (const auto& field : page.fields) {
-            auto value = RawFieldValue(field);
-            const auto override = next.find(field.key);
-            if (override != next.end() && override->second.base == value)
-                value = override->second.value;
+            auto value = draft.at(field.key);
             if (field.type != 3) {
                 values.push_back({field.key, std::move(value), field.type});
                 continue;
@@ -26244,13 +26319,13 @@ static DWORD WriteWindhawkRegistry(const WindhawkStorage& storage,
     return error != ERROR_SUCCESS ? error : exitCode == 0 ? ERROR_SUCCESS : ERROR_WRITE_FAULT;
 }
 
-static bool SyncSavedSettingsToWindhawk(HWND owner, std::wstring& error) {
+static bool WriteSettingsToWindhawk(const std::vector<WindhawkSettingValue>& values,
+                                    HWND owner, std::wstring& error) {
     const auto storage = LocateWindhawkStorage();
     if (storage.root.empty()) {
         error = L"Could not locate Windhawk settings storage.";
         return false;
     }
-    const auto values = BuildWindhawkSettings(Snapshot());
     const auto cli = storage.root + L"\\windhawk-cli.exe";
     const auto attrs = GetFileAttributesW(cli.c_str());
     DWORD result;
@@ -26268,14 +26343,14 @@ static bool SyncSavedSettingsToWindhawk(HWND owner, std::wstring& error) {
                 result = ERROR_WRITE_FAULT;
         }
     } else if (storage.portable) {
-        error = L"Sync needs windhawk-cli on portable installs. Use Copy settings to import manually.";
+        error = L"Saving to portable Windhawk requires windhawk-cli. Use Copy settings to import manually.";
         return false;
     } else {
         result = WriteWindhawkRegistry(storage, values, owner);
     }
     if (result != ERROR_SUCCESS) {
-        error = result == ERROR_CANCELLED ? L"Sync canceled. Your settings are saved locally."
-            : L"Could not sync to Windhawk (error " + std::to_wstring(result) + L").";
+        error = result == ERROR_CANCELLED ? L"Save canceled. Your unsaved changes are still active."
+            : L"Could not save to Windhawk (error " + std::to_wstring(result) + L").";
         return false;
     }
     // Report success only when Windhawk can read the synced settings.
@@ -26291,11 +26366,90 @@ static bool SyncSavedSettingsToWindhawk(HWND owner, std::wstring& error) {
     return true;
 }
 
-static std::wstring SyncSettingsStatus(HWND owner, bool hasUnsavedChanges) {
-    if (hasUnsavedChanges) return L"Save locally before syncing to Windhawk.";
+// Owned by the Settings thread. The worker uses its immutable save snapshot
+// and signals completion without calling into either Settings UI.
+struct SettingsSave {
+    HWND window{};
+    SettingsDraft draft;
+    std::vector<WindhawkSettingValue> values;
+    Overrides legacy;
     std::wstring error;
-    if (!SyncSavedSettingsToWindhawk(owner, error)) return error;
-    return L"Settings synced to Windhawk.";
+    bool saved = false;
+};
+static SettingsSave pendingSave;
+static HANDLE saveThread{};
+
+static bool RetireSavedOverrides(const Overrides& saved) {
+    std::lock_guard lock(overrideMutex);
+    auto next = overrides;
+    for (const auto& [key, previous] : saved) {
+        const auto it = next.find(key);
+        if (it != next.end() && it->second.base == previous.base &&
+            it->second.value == previous.value) {
+            next.erase(it);
+        }
+    }
+    if (next.size() == overrides.size()) return true;
+    if (!PersistOverridesLocked(next)) return false;
+    overrides = std::move(next);
+    return true;
+}
+
+static DWORD WINAPI SaveSettingsWorker(void*) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    try {
+        pendingSave.saved = WriteSettingsToWindhawk(
+            pendingSave.values, pendingSave.window, pendingSave.error);
+        if (pendingSave.saved) {
+            if (!RetireSavedOverrides(pendingSave.legacy)) {
+                pendingSave.error = L"Saved to Windhawk, but old local overrides could not be cleared.";
+            }
+            ReloadLiveDraft();
+        }
+    } catch (...) {
+        pendingSave.error = L"Could not save to Windhawk.";
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (!g_shuttingDown.load()) PostMessageW(pendingSave.window, saveDraftCompleted, 0, 0);
+    return 0;
+}
+
+static bool StartSettingsSave(HWND window, const SettingsDraft& initial,
+                              SettingsDraft& draft, std::wstring& error) {
+    if (saveThread) return false;
+    MergePickerDraft(draft);
+    if (!ValidateSettingsDraft(initial, draft, error)) return false;
+    // Freeze the complete draft before the approval prompt can appear.
+    pendingSave = {window, draft, BuildWindhawkSettings(draft), Snapshot(), {}, false};
+    if (GetForegroundWindow() != window) SetForegroundWindow(window);
+    saveThread = CreateThread(nullptr, 0, SaveSettingsWorker, nullptr, 0, nullptr);
+    if (saveThread) return true;
+    pendingSave = {};
+    error = L"Could not start saving to Windhawk.";
+    return false;
+}
+
+static void JoinSettingsSave() {
+    if (!saveThread) return;
+    WaitForSingleObject(saveThread, INFINITE);
+    CloseHandle(saveThread);
+    saveThread = nullptr;
+}
+
+static std::wstring FinishSettingsSave(SettingsDraft& initial, SettingsDraft& draft) {
+    if (!saveThread) return {};
+    JoinSettingsSave();
+    auto completed = std::move(pendingSave);
+    pendingSave = {};
+    MergePickerDraft(draft);
+    if (completed.saved) {
+        initial = std::move(completed.draft);
+        MergeWindhawkSettings(initial, draft, ReadSettingsDraft());
+    }
+    ApplyLiveDraft(initial, draft);
+    if (!completed.error.empty()) return completed.error;
+    return draft == initial ? L"Saved to Windhawk."
+                            : L"Saved to Windhawk. Newer changes are still unsaved.";
 }
 
 // EMBERVEIL_SETTINGS_UI_BEGIN settings_view (1.0.0-dev.4)
@@ -26303,7 +26457,6 @@ struct SettingsView {
     HWND owner = nullptr;
     std::map<std::wstring, std::wstring> initial, draft;
     bool explicitPickerReapply = false;
-    bool confirmReset = false;
     // Presentation state only; drafts and saved values are never discarded
     // when a group is collapsed or the user switches pages.
     std::map<std::wstring, bool> collapsedGroups;
@@ -26469,28 +26622,41 @@ struct SettingsView {
                 else value[i] = L'\n';
             }
         }
+        MergePickerDraft(draft);
         draft[f.key] = std::move(value);
+        ApplyLiveDraft(initial, draft, explicitPickerReapply);
         UpdateDependentRows();
-        confirmReset = false;
         UpdateDraftActions();
     }
 
     void SaveDraft() {
         std::wstring error;
-        if (!CommitSettingsDraft(initial, draft, owner, error)) {
+        if (StartSettingsSave(settingsWindow.load(), initial, draft, error)) {
+            explicitPickerReapply = false;
+            status.Text(L"Saving to Windhawk. Check for a Windows approval prompt.");
+        } else if (!error.empty()) {
             status.Text(winrt::hstring{error});
-            return;
         }
-        ReadDraft();
-        ShowPage(selected);
         UpdateDraftActions();
-        status.Text(L"Saved locally.");
+    }
+
+    void CompleteSave() {
+        const auto message = FinishSettingsSave(initial, draft);
+        ShowPage(selected);
+        status.Text(winrt::hstring{message});
+    }
+
+    void ApplyPickerDraft() {
+        if (!MergePickerDraft(draft)) return;
+        ApplyLiveDraft(initial, draft);
+        ShowPage(selected);
     }
 
     bool CopyDraft() { return CopySettingsDraft(draft); }
 
     void SyncWindhawkSettings() {
-        if (!MergeWindhawkSettings(initial, draft, ReadSettingsDraft())) return;
+        if (saveThread || !MergeWindhawkSettings(initial, draft, ReadSettingsDraft())) return;
+        ApplyLiveDraft(initial, draft);
         ShowPage(selected);
         status.Text(draft != initial || explicitPickerReapply
             ? L"Windhawk settings updated. Your unsaved edits are still pending."
@@ -26581,14 +26747,15 @@ struct SettingsView {
     void UpdateDraftActions()
     {
         const bool dirty=draft!=initial || explicitPickerReapply;
-        saveButton.IsEnabled(dirty);
-        discardButton.IsEnabled(dirty);
+        saveButton.IsEnabled(!saveThread && (dirty || !Snapshot().empty()));
+        discardButton.IsEnabled(dirty && !saveThread);
         draftStatus.Text(EmberveilTranslateLabel(dirty?L"Unsaved changes":L"No unsaved changes"));
     }
     void DiscardDraft()
     {
-        auto saved=initial;
-        draft.swap(saved);
+        if (saveThread) return;
+        ClearLiveDraft();
+        ReadDraft();
         explicitPickerReapply = false;
         if(pageFade){
             pageFade.Stop();
@@ -27316,7 +27483,6 @@ struct SettingsView {
         defaultLayoutRows.clear();
         StopGroupMotion();
         StopPageEntrance();
-        confirmReset=false;
         page.Children().Clear();
         page.Children().Append(Text(groups[index],28,true));
         for (const auto& content : sections[index].pages) {
@@ -27352,45 +27518,18 @@ struct SettingsView {
             }
         }
         if (index == static_cast<int>(sections.size()) - 1) {
-            auto rows=AddActionGroup(L"Local settings");
-            auto precedence = Text(
-                L"Save locally applies changes in SWS. Sync to Windhawk publishes your saved configuration and may ask for administrator approval.", 12);
-            precedence.Margin({0,6,0,8});
-            rows.Children().Append(precedence);
-            wuxc::Button native, sync, copy, reset;
+            auto rows = AddActionGroup(L"Windhawk settings");
+            wuxc::Button native, copy;
             native.Content(winrt::box_value(winrt::hstring{L"Open Windhawk settings"}));
             native.Click([](auto const&, auto const&) {
                 ShellExecuteW(nullptr, L"open", L"windhawk://home", nullptr, nullptr, SW_SHOWNORMAL);
             });
             copy.Content(winrt::box_value(winrt::hstring{L"Copy settings"}));
             copy.Click([this](auto const&, auto const&) {
-                status.Text(CopyDraft() ? L"Settings copied as JSON." : L"Could not copy settings. Check the draft values.");
-            });
-            reset.Content(winrt::box_value(winrt::hstring{L"Use Windhawk settings"}));
-            reset.Click([this](auto const&, auto const&) {
-                if (!confirmReset) {
-                    confirmReset = true;
-                    status.Text(L"Click again to clear local overrides and discard this draft.");
-                    return;
-                }
-                if (!Store({}, owner)) {
-                    status.Text(L"Could not clear local overrides.");
-                    return;
-                }
-                ReadDraft();
-                ShowPage(selected);
-                status.Text(L"Now using Windhawk settings.");
-            });
-            sync.Content(winrt::box_value(winrt::hstring{L"Sync to Windhawk"}));
-            sync.Click([this](auto const&, auto const&) {
-                confirmReset = false;
-                status.Text(winrt::hstring{
-                    SyncSettingsStatus(owner, draft != initial || explicitPickerReapply)});
+                status.Text(CopyDraft() ? L"Settings copied as JSON." : L"Could not copy settings.");
             });
             AddActionRow(rows, L"Open the mod settings in Windhawk.", native);
-            AddActionRow(rows, L"Write your saved SWS configuration to Windhawk. This may ask for administrator approval.", sync);
-            AddActionRow(rows, L"Copy all current settings as JSON for Windhawk Advanced (including hidden options and disabled shortcuts).", copy);
-            AddActionRow(rows, L"Clear local overrides and return to Windhawk settings.", reset);
+            AddActionRow(rows, L"Copy the current draft as JSON for manual import in Windhawk Advanced.", copy);
             auto helpRows=AddActionGroup(L"Help & diagnostics");
             const auto addHelpAction = [&](int index) {
                 constexpr PCWSTR labels[] = {L"Copy diagnostics", L"Report a bug", L"Request a feature"};
@@ -27520,7 +27659,7 @@ struct SettingsView {
             }
         });
         StyleSettingsFooterButton(saveButton,true);
-        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Save locally")}));
+        saveButton.Content(winrt::box_value(winrt::hstring{EmberveilTranslateLabel(L"Save to Windhawk")}));
         saveButton.Click([this](auto const&,auto const&){
             SaveDraft();
         });
@@ -27613,14 +27752,21 @@ static LRESULT CALLBACK SettingsProc(HWND h,UINT m,WPARAM w,LPARAM l)
         try { if(settingsView)settingsView->SyncWindhawkSettings(); }
         catch (...) { LogException(L"Applying Windhawk settings"); }
         return 0;
+    case pickerDraftUpdated:
+        if (settingsView) settingsView->ApplyPickerDraft();
+        return 0;
+    case saveDraftCompleted:
+        if (settingsView) settingsView->CompleteSave();
+        return 0;
     case focusSettings:
         ShowWindow(h,IsIconic(h)?SW_RESTORE:SW_SHOW);
         SetForegroundWindow(h);
         return 0;
     case WM_CLOSE:
+        if (saveThread) return 0;
         StopShortcutRecording();
-        // Keep the island's STA alive between visits. Tear it down only on unload.
-        ShowWindow(h,SW_HIDE);
+        ShowWindow(h, SW_HIDE);
+        if (settingsView) settingsView->DiscardDraft();
         return 0;
     }
     return DefWindowProcW(h,m,w,l);
@@ -27995,7 +28141,7 @@ struct CompatibilitySettings {
     std::vector<std::pair<HWND,RECT>> inputFrames;
     int group=0,scroll=0,contentHeight=0,wheelRemainder=0;
     HWND recordingButton{};
-    bool rebuilding=false,explicitReapply=false,confirmReset=false,layingOut=false;
+    bool rebuilding=false,explicitReapply=false,layingOut=false;
     static constexpr UINT navId=101,saveId=102,discardId=103;
     static constexpr UINT rebuildPageMessage=WM_APP+88;
     int Px(int v) const {
@@ -28043,9 +28189,10 @@ struct CompatibilitySettings {
     }
     void UpdateActions(){
         const bool dirty=draft!=initial||explicitReapply;
-        EnableWindow(save,dirty);
-        EnableWindow(discard,dirty);
-        SetStatus(dirty?L"Unsaved changes":L"No unsaved changes");
+        EnableWindow(save, !saveThread && (dirty || !Snapshot().empty()));
+        EnableWindow(discard, dirty && !saveThread);
+        SetStatus(saveThread ? L"Saving to Windhawk. Check for a Windows approval prompt."
+                             : dirty ? L"Unsaved changes" : L"No unsaved changes");
     }
     void SetValue(const Field& f,std::wstring value){
         if(rebuilding)return;
@@ -28055,9 +28202,10 @@ struct CompatibilitySettings {
            key==L"Carousel.OverlayBackdropMaterial"||key==L"Mosaic.OverlayBackdropMaterial"||key==L"Mosaic.Size")
             explicitReapply=true;
         for(const auto& view:kPickerViews)if(view.layoutSetting&&key==view.layoutSetting)explicitReapply=true;
+        MergePickerDraft(draft);
         const bool change=draft.at(f.key)!=value;
         draft[f.key]=std::move(value);
-        confirmReset=false;
+        ApplyLiveDraft(initial, draft, explicitReapply);
         UpdateDependencies();
         UpdateActions();
         if(change&&key==L"General.Interface"&&group==0)PostMessageW(host,rebuildPageMessage,0,0);
@@ -28444,35 +28592,12 @@ struct CompatibilitySettings {
             for(const auto* field:plan.fields)AddField(card,*field);
         }
         if(group==static_cast<int>(sections.size())-1){
-            auto& card=AddGroup(L"Local settings");
-            AddAction(card,L"Open the mod settings in Windhawk.",L"Open Windhawk",[]{
-                ShellExecuteW(nullptr,L"open",L"windhawk://home",nullptr,nullptr,SW_SHOWNORMAL);
+            auto& card = AddGroup(L"Windhawk settings");
+            AddAction(card, L"Open the mod settings in Windhawk.", L"Open Windhawk", [] {
+                ShellExecuteW(nullptr, L"open", L"windhawk://home", nullptr, nullptr, SW_SHOWNORMAL);
             });
-            AddAction(card, L"Write your saved SWS configuration to Windhawk. This may ask for administrator approval.",
-                      L"Sync to Windhawk", [this] {
-                confirmReset = false;
-                const auto message = SyncSettingsStatus(owner, draft != initial || explicitReapply);
-                SetStatus(message.c_str());
-            });
-            AddAction(card,L"Copy the complete configuration for Windhawk Advanced.",L"Copy settings",[this]{
-                SetStatus(CopySettingsDraft(draft)?L"Settings copied as JSON.":L"Could not copy settings.");
-            });
-            AddAction(card,L"Local settings take precedence until you change the same setting in Windhawk. Clear local overrides to return to Windhawk settings.",L"Use Windhawk settings",[this]{
-                if(!confirmReset){
-                    confirmReset=true;
-                    SetStatus(L"Click again to clear local overrides and discard the draft.");
-                    return;
-                }
-                if(Store({}, owner)) {
-                    initial=ReadSettingsDraft();
-                    draft=initial;
-                    sourceInputs.clear();
-                    explicitReapply=false;
-                    confirmReset=false;
-                    BuildPage(false);
-                    SetStatus(L"Now using Windhawk settings.");
-                }
-                else SetStatus(L"Could not clear local overrides.");
+            AddAction(card, L"Copy the current draft as JSON for manual import.", L"Copy settings", [this] {
+                SetStatus(CopySettingsDraft(draft) ? L"Settings copied as JSON." : L"Could not copy settings.");
             });
             auto& help=AddGroup(L"Help & diagnostics");
             AddAction(help,L"Copy the version, Windows build, picker view and transition.",L"Copy diagnostics",[this]{
@@ -28824,7 +28949,7 @@ struct CompatibilitySettings {
         if(!viewport||!nav)return false;
         SetWindowSubclass(viewport,ViewportProc,1,reinterpret_cast<DWORD_PTR>(this));
         status=Child(host,L"STATIC",L"No unsaved changes",WS_VISIBLE|SS_LEFT|SS_NOPREFIX);
-        save=Child(host,L"BUTTON",L"Save locally",WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,saveId);
+        save=Child(host,L"BUTTON",L"Save to Windhawk",WS_VISIBLE|WS_TABSTOP|BS_DEFPUSHBUTTON,saveId);
         discard=Child(host,L"BUTTON",L"Discard changes",WS_VISIBLE|WS_TABSTOP|BS_PUSHBUTTON,discardId);
         for(const auto& sec:sections)SendMessageW(nav,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(sec.label));
         SendMessageW(nav,LB_SETCURSEL,0,0);
@@ -28843,21 +28968,16 @@ struct CompatibilitySettings {
         } else if (id == saveId && child == save && n == BN_CLICKED) {
             StopRecording();
             std::wstring error;
-            if (CommitSettingsDraft(initial, draft, owner, error)) {
-                initial = ReadSettingsDraft();
-                draft = initial;
+            if (StartSettingsSave(host, initial, draft, error)) {
                 explicitReapply = false;
-                BuildPage(false);
-                SetStatus(L"Saved locally.");
-            } else
+                UpdateActions();
+                SetStatus(L"Saving to Windhawk. Check for a Windows approval prompt.");
+            } else if (!error.empty()) {
                 SetStatus(error.c_str());
+            }
         } else if (id == discardId && child == discard && n == BN_CLICKED) {
-            initial = ReadSettingsDraft();
-            draft = initial;
-            sourceInputs.clear();
-            explicitReapply = false;
-            confirmReset = false;
-            BuildPage(false);
+            if (saveThread) return;
+            DiscardDraft();
             SetStatus(L"Draft discarded.");
         } else if (auto it = callbacks.find(child); child && it != callbacks.end()) {
             if (n == CBN_DROPDOWN || n == CBN_CLOSEUP) InvalidateRect(child, nullptr, FALSE);
@@ -28865,8 +28985,27 @@ struct CompatibilitySettings {
             callback(n);
         }
     }
+    void DiscardDraft() {
+        ClearLiveDraft();
+        initial = ReadSettingsDraft();
+        draft = initial;
+        sourceInputs.clear();
+        explicitReapply = false;
+        BuildPage(false);
+    }
+    void CompleteSave() {
+        const auto message = FinishSettingsSave(initial, draft);
+        BuildPage(false);
+        SetStatus(message.c_str());
+    }
+    void ApplyPickerDraft() {
+        if (!MergePickerDraft(draft)) return;
+        ApplyLiveDraft(initial, draft);
+        BuildPage(false);
+    }
     void Sync(){
-        if (!MergeWindhawkSettings(initial, draft, ReadSettingsDraft())) return;
+        if (saveThread || !MergeWindhawkSettings(initial, draft, ReadSettingsDraft())) return;
+        ApplyLiveDraft(initial, draft);
         BuildPage(false);
         SetStatus(draft != initial || explicitReapply
             ? L"Windhawk settings updated. Your unsaved edits are still pending."
@@ -28943,12 +29082,21 @@ static LRESULT CALLBACK CompatibilitySettingsProc(HWND h,UINT m,WPARAM w,LPARAM 
         case windhawkSettingsUpdated:v->Sync();
         v->RefreshTheme();
         return 0;
+        case pickerDraftUpdated:
+            v->ApplyPickerDraft();
+            return 0;
+        case saveDraftCompleted:
+            v->CompleteSave();
+            return 0;
         case focusSettings:ShowWindow(h,IsIconic(h)?SW_RESTORE:SW_SHOW);
         SetForegroundWindow(h);
         return 0;
-        case WM_CLOSE:v->StopRecording();
-        ShowWindow(h,SW_HIDE);
-        return 0;
+        case WM_CLOSE:
+            if (saveThread) return 0;
+            v->StopRecording();
+            ShowWindow(h, SW_HIDE);
+            v->DiscardDraft();
+            return 0;
         case WM_NCDESTROY:SetWindowLongPtrW(h,GWLP_USERDATA,0);
         break;
     }
@@ -28995,6 +29143,7 @@ static DWORD RunCompatibilitySettings(HWND owner) {
             SendMessageW(host,WM_SETICON,ICON_BIG,reinterpret_cast<LPARAM>(view.icon));
         }
         settingsWindow.store(host);
+        view.ApplyPickerDraft();
         if(!closing.load()&&!g_shuttingDown.load()){
             ShowWindow(host,SW_SHOW);
             SetForegroundWindow(host);
@@ -29012,6 +29161,8 @@ static DWORD RunCompatibilitySettings(HWND owner) {
             recorderHook=nullptr;
         }
         recorderSuppressed.fill(false);
+        JoinSettingsSave();
+        ClearLiveDraft();
         settingsWindow.store(nullptr);
         DestroyWindow(host);
     }else Wh_Log(L"[Settings] Compatibility settings window could not be created: %lu",GetLastError());
@@ -29134,6 +29285,7 @@ static DWORD WINAPI SettingsThread(void* parameter)
                 settingsView=&view;
                 ResizeSettingsIsland(host);
                 settingsWindow.store(host);
+                view.ApplyPickerDraft();
                 if(!g_shuttingDown.load() && !closing.load()){
                     ShowWindow(host,SW_SHOW);
                     shown = true;
@@ -29153,6 +29305,8 @@ static DWORD WINAPI SettingsThread(void* parameter)
                 }
             }catch(...){LogException(L"Hosting XAML settings");}
             view.StopMotion();
+            JoinSettingsSave();
+            if (shown) ClearLiveDraft();
             settingsRoot=nullptr;
             settingsView=nullptr;
             settingsIsland=nullptr;
@@ -29188,6 +29342,11 @@ static void Open(HWND hostWindow)
 {
     ThreadGuard lock;
     if(g_shuttingDown.load())return;
+    const auto window = settingsWindow.load();
+    const bool contextChoice = g_trayPickerViewOverride || g_trayPanelLayoutOverride ||
+        g_trayStripLayoutOverride || g_traySidebarLayoutOverride || g_trayMosaicLayoutOverride ||
+        g_trayFullscreenLayoutOverride || g_trayCarouselStyleOverride;
+    if ((!window || !IsWindowVisible(window)) && contextChoice) CapturePickerDraft(true);
     if(const auto host=settingsWindow.load()){
         PostMessageW(host,focusSettings,0,0);
         return;
