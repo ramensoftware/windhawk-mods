@@ -35,10 +35,10 @@ Hold **`Ctrl` + Right-Click** (or just **Right-Click**) and drag your mouse to s
 ## 🖼️ Previews
 
 ### Vertical & Horizontal Scrolling with Dynamic Axis Switch
-![Drag to Scroll Demo 1](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/dts_preview_1.webp)
+![Drag to Scroll Demo 1](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/184ab477137312a69ee86468c2e7a34ba7e5a4fb/assets/dts_preview_1.webp)
 
 ### Hands-Free Continuous Cruising
-![Drag to Scroll Demo 2](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/refs/heads/master/assets/dts_preview_2.webp)
+![Drag to Scroll Demo 2](https://raw.githubusercontent.com/ArvindSaini978/my-windhawk-mods/184ab477137312a69ee86468c2e7a34ba7e5a4fb/assets/dts_preview_2.webp)
 
 ---
 
