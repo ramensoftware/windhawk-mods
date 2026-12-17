@@ -15,13 +15,23 @@
 
 // ==WindhawkModReadme==
 /*
-# Quick Save File Name
+# Quick File Name
 
 Adds a native split button with a dice icon and preset dropdown arrow right next to the **Save** button in the Windows "Save As" dialog, preserving the original file extension.
 
+## Supported Programs
+By default, this mod applies to the following browsers:
+- Zen Browser (`zen.exe`)
+- Mozilla Firefox (`firefox.exe`)
+- Google Chrome (`chrome.exe`)
+- Microsoft Edge (`msedge.exe`)
+- Brave (`brave.exe`)
+
+To enable it in other applications (such as Opera, Vivaldi, LibreWolf, Notepad, etc.), add their executable names to the **Custom process inclusion list** in the mod's **Advanced** tab in Windhawk.
+
 ## Features
 - **Split button next to Save:** Click the dice icon to generate a filename with the active preset, or click the dropdown arrow to switch presets or open the visual **Preset Editor**.
-- **Visual horizontal block builder:** Click **Edit Presets...** in the dropdown menu to stack compact horizontal blocks (`YYYY`, `MM`, `DD`, `ss`, `ID:6`, `Orig`, separators, etc.), drag them to reorder, resize random blocks from the dedicated **Length** row (or with the mouse wheel), and preview the result live.
+- **Visual horizontal block builder:** Click **Edit Presets...** in the dropdown menu to stack compact horizontal blocks (`YYYY`, `MM`, `DD`, `ss`, `ID:6`, `Orig`, separators, etc.), drag them to reorder, resize random blocks from the **Length** row (or with the mouse wheel), and preview the result live.
 - **Customizable button width:** Adjust the width of the random split button directly from Settings.
 - **Automatic mode:** Enable **Auto ID** in Settings to automatically rename files using the active preset as soon as the "Save As" dialog opens.
 */
@@ -40,6 +50,8 @@ Adds a native split button with a dice icon and preset dropdown arrow right next
   $description: Symbols used by the Sym block (invalid Windows filename characters are ignored)
 */
 // ==/WindhawkModSettings==
+
+#include <windhawk_utils.h>
 
 #include <windows.h>
 #include <windowsx.h>
@@ -68,9 +80,8 @@ constexpr UINT_PTR kParentSubclassId = 0x7A20;
 constexpr UINT_PTR kSaveBtnSubclassId = 0x7A21;
 constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
 
-constexpr wchar_t kEditorClassName[] = L"Windhawk_QSFN_PresetEditor_v2";
-constexpr wchar_t kBlockStripClassName[] = L"Windhawk_QSFN_BlockStrip_v2";
-constexpr wchar_t kPresetsStorageKey[] = L"savedPresetsV2";
+constexpr wchar_t kEditorClassName[] = L"Windhawk_QFN_PresetEditor";
+constexpr wchar_t kBlockStripClassName[] = L"Windhawk_QFN_BlockStrip";
 constexpr wchar_t kActivePresetStorageKey[] = L"activePresetIndex";
 
 constexpr UINT WM_APP_BLOCKS_CHANGED = WM_APP + 1;
@@ -164,8 +175,9 @@ std::atomic<int> g_activePresetIndex{0};
 
 std::mutex g_dialogsMutex;
 std::vector<HWND> g_activeDialogs;
-std::atomic<HWND> g_activeEditorHwnd{nullptr};
-bool g_editorClassesRegistered = false;
+std::vector<HWND> g_activeEditors;
+std::atomic<int> g_dropdownDepth{0};
+std::atomic<bool> g_uninitializing{false};
 
 struct DialogState {
     IFileDialog* pfd = nullptr;
@@ -262,6 +274,20 @@ void UnregisterActiveDialog(HWND hwnd) {
     g_activeDialogs.erase(
         std::remove(g_activeDialogs.begin(), g_activeDialogs.end(), hwnd),
         g_activeDialogs.end());
+}
+
+void RegisterActiveEditor(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_dialogsMutex);
+    if (std::find(g_activeEditors.begin(), g_activeEditors.end(), hwnd) == g_activeEditors.end()) {
+        g_activeEditors.push_back(hwnd);
+    }
+}
+
+void UnregisterActiveEditor(HWND hwnd) {
+    std::lock_guard<std::mutex> lock(g_dialogsMutex);
+    g_activeEditors.erase(
+        std::remove(g_activeEditors.begin(), g_activeEditors.end(), hwnd),
+        g_activeEditors.end());
 }
 
 bool IsValidWindowsFilenameChar(wchar_t ch) {
@@ -389,62 +415,59 @@ std::wstring SerializeBlocksToPattern(const std::vector<FormatBlock>& blocks) {
     return out;
 }
 
-std::wstring SerializePresetsList(const std::vector<NamePreset>& presets) {
-    std::wstring out;
-    for (const auto& p : presets) {
-        std::wstring name = SanitizeSingleLine(p.name);
-        if (name.empty()) name = L"Preset";
-        std::wstring pat = SanitizeSingleLine(SerializeBlocksToPattern(p.blocks));
-        out += name;
-        out.push_back(L'\t');
-        out += pat;
-        out.push_back(L'\n');
-    }
-    return out;
-}
-
-std::vector<NamePreset> DeserializePresetsList(const std::wstring& data) {
-    std::vector<NamePreset> presets;
-    size_t start = 0;
-    while (start < data.size()) {
-        size_t end = data.find(L'\n', start);
-        if (end == std::wstring::npos) end = data.size();
-
-        std::wstring line = data.substr(start, end - start);
-        if (!line.empty() && line.back() == L'\r') {
-            line.pop_back();
-        }
-
-        size_t tab = line.find(L'\t');
-        if (tab != std::wstring::npos) {
-            std::wstring name = line.substr(0, tab);
-            std::wstring pat = line.substr(tab + 1);
-            if (!name.empty() || !pat.empty()) {
-                if (name.empty()) {
-                    name = L"Preset " + std::to_wstring(presets.size() + 1);
-                }
-                presets.push_back({std::move(name), ParsePatternToBlocks(pat)});
-            }
-        }
-
-        start = end + 1;
-    }
-    return presets;
-}
-
 std::wstring ReadModStringValue(PCWSTR key) {
-    std::vector<wchar_t> buf(32768, L'\0');
+    std::vector<wchar_t> buf(4096, L'\0');
     size_t len = Wh_GetStringValue(key, buf.data(), buf.size());
     if (len == 0) return L"";
     if (len >= buf.size()) len = buf.size() - 1;
     return std::wstring(buf.data(), len);
 }
 
+void SavePresetsToStorage(const std::vector<NamePreset>& presets, int activeIdx) {
+    int prevCount = Wh_GetIntValue(L"presetCount", 0);
+    int newCount = static_cast<int>(presets.size());
+
+    Wh_SetIntValue(L"presetCount", newCount);
+    for (int i = 0; i < newCount; ++i) {
+        std::wstring name = SanitizeSingleLine(presets[i].name);
+        if (name.empty()) {
+            name = L"Preset " + std::to_wstring(i + 1);
+        }
+        std::wstring pattern = SanitizeSingleLine(SerializeBlocksToPattern(presets[i].blocks));
+
+        std::wstring nameKey = L"preset" + std::to_wstring(i) + L"Name";
+        std::wstring patternKey = L"preset" + std::to_wstring(i) + L"Pattern";
+        Wh_SetStringValue(nameKey.c_str(), name.c_str());
+        Wh_SetStringValue(patternKey.c_str(), pattern.c_str());
+    }
+
+    for (int i = newCount; i < prevCount; ++i) {
+        std::wstring nameKey = L"preset" + std::to_wstring(i) + L"Name";
+        std::wstring patternKey = L"preset" + std::to_wstring(i) + L"Pattern";
+        Wh_DeleteValue(nameKey.c_str());
+        Wh_DeleteValue(patternKey.c_str());
+    }
+
+    Wh_SetIntValue(kActivePresetStorageKey, activeIdx);
+}
+
 void SyncPresetsFromStorage() {
-    std::wstring saved = ReadModStringValue(kPresetsStorageKey);
     std::vector<NamePreset> loaded;
-    if (!saved.empty()) {
-        loaded = DeserializePresetsList(saved);
+    int count = Wh_GetIntValue(L"presetCount", 0);
+    if (count > 0 && count <= 100) {
+        loaded.reserve(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i) {
+            std::wstring nameKey = L"preset" + std::to_wstring(i) + L"Name";
+            std::wstring patternKey = L"preset" + std::to_wstring(i) + L"Pattern";
+            std::wstring name = ReadModStringValue(nameKey.c_str());
+            std::wstring pat = ReadModStringValue(patternKey.c_str());
+            if (!name.empty() || !pat.empty()) {
+                if (name.empty()) {
+                    name = L"Preset " + std::to_wstring(loaded.size() + 1);
+                }
+                loaded.push_back({std::move(name), ParsePatternToBlocks(pat)});
+            }
+        }
     }
     if (loaded.empty()) {
         loaded = GetDefaultPresets();
@@ -1718,13 +1741,13 @@ LRESULT CALLBACK EditorWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
                     return 0;
                 }
 
-                if (id == kEdSave) {
+                if (id == kEdSave || id == IDOK) {
                     ed->saved = true;
                     DestroyWindow(hwnd);
                     return 0;
                 }
 
-                if (id == kEdCancel) {
+                if (id == kEdCancel || id == IDCANCEL) {
                     ed->saved = false;
                     DestroyWindow(hwnd);
                     return 0;
@@ -1732,6 +1755,9 @@ LRESULT CALLBACK EditorWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
             }
             break;
         }
+
+        case DM_GETDEFID:
+            return MAKELRESULT(kEdSave, DC_HASDEFID);
 
         case WM_CLOSE:
             if (ed) ed->saved = false;
@@ -1746,8 +1772,7 @@ LRESULT CALLBACK EditorWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
-bool EnsureEditorClassesRegistered() {
-    if (g_editorClassesRegistered) return true;
+bool RegisterEditorClasses() {
     HINSTANCE hInst = GetCurrentModuleInstance();
 
     WNDCLASSEXW wcStrip{};
@@ -1757,7 +1782,7 @@ bool EnsureEditorClassesRegistered() {
     wcStrip.hInstance = hInst;
     wcStrip.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wcStrip.lpszClassName = kBlockStripClassName;
-    if (!RegisterClassExW(&wcStrip) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wcStrip)) {
         return false;
     }
 
@@ -1768,18 +1793,18 @@ bool EnsureEditorClassesRegistered() {
     wcEd.hInstance = hInst;
     wcEd.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wcEd.lpszClassName = kEditorClassName;
-    if (!RegisterClassExW(&wcEd) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    if (!RegisterClassExW(&wcEd)) {
+        UnregisterClassW(kBlockStripClassName, hInst);
         return false;
     }
 
-    g_editorClassesRegistered = true;
     return true;
 }
 
 void NotifyOpenDialogsLayoutChanged();
 
 bool OpenPresetEditor(HWND hwndOwner, DialogState* dlgState) {
-    if (!EnsureEditorClassesRegistered()) return false;
+    if (g_uninitializing.load()) return false;
 
     SyncPresetsFromStorage();
 
@@ -1817,10 +1842,19 @@ bool OpenPresetEditor(HWND hwndOwner, DialogState* dlgState) {
     int x = rcOwner.left + ((rcOwner.right - rcOwner.left) - winW) / 2;
     int y = rcOwner.top + ((rcOwner.bottom - rcOwner.top) - winH) / 2;
 
+    HMONITOR hMon = MonitorFromWindow(hwndTopOwner, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (hMon && GetMonitorInfoW(hMon, &mi)) {
+        const RECT& wa = mi.rcWork;
+        x = (std::max)(static_cast<int>(wa.left), (std::min)(x, static_cast<int>(wa.right) - winW));
+        y = (std::max)(static_cast<int>(wa.top), (std::min)(y, static_cast<int>(wa.bottom) - winH));
+    }
+
     HWND hwndEd = CreateWindowExW(
         exStyle,
         kEditorClassName,
-        L"Quick Save File Name - Preset Editor",
+        L"Quick File Name - Preset Editor",
         style,
         x,
         y,
@@ -1832,13 +1866,15 @@ bool OpenPresetEditor(HWND hwndOwner, DialogState* dlgState) {
         &ed);
     if (!hwndEd) return false;
 
-    g_activeEditorHwnd.store(hwndEd);
+    RegisterActiveEditor(hwndEd);
     EnableWindow(hwndTopOwner, FALSE);
     ShowWindow(hwndEd, SW_SHOW);
     UpdateWindow(hwndEd);
 
     MSG msg{};
-    while (ed.hwndEditor && IsWindow(ed.hwndEditor) && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    BOOL gmRet = 1;
+    while (ed.hwndEditor && IsWindow(ed.hwndEditor) &&
+           (gmRet = GetMessageW(&msg, nullptr, 0, 0)) > 0) {
         if (msg.message == WM_KEYDOWN && msg.wParam == VK_ESCAPE) {
             PostMessageW(ed.hwndEditor, WM_CLOSE, 0, 0);
             continue;
@@ -1849,7 +1885,15 @@ bool OpenPresetEditor(HWND hwndOwner, DialogState* dlgState) {
         }
     }
 
-    g_activeEditorHwnd.store(nullptr);
+    if (ed.hwndEditor && IsWindow(ed.hwndEditor)) {
+        ed.saved = false;
+        DestroyWindow(ed.hwndEditor);
+    }
+    if (gmRet == 0) {
+        PostQuitMessage(static_cast<int>(msg.wParam));
+    }
+
+    UnregisterActiveEditor(hwndEd);
     if (IsWindow(hwndTopOwner)) {
         EnableWindow(hwndTopOwner, TRUE);
         SetForegroundWindow(hwndTopOwner);
@@ -1861,7 +1905,6 @@ bool OpenPresetEditor(HWND hwndOwner, DialogState* dlgState) {
     if (ed.hBrEdit) DeleteObject(ed.hBrEdit);
 
     if (ed.saved && !ed.presets.empty()) {
-        std::wstring serialized = SerializePresetsList(ed.presets);
         {
             std::lock_guard<std::mutex> lock(g_settingsMutex);
             g_presets = ed.presets;
@@ -1870,8 +1913,7 @@ bool OpenPresetEditor(HWND hwndOwner, DialogState* dlgState) {
         int newActive = (std::max)(0, (std::min)(ed.currentPreset, static_cast<int>(ed.presets.size()) - 1));
         g_activePresetIndex.store(newActive);
 
-        Wh_SetStringValue(kPresetsStorageKey, serialized.c_str());
-        Wh_SetIntValue(kActivePresetStorageKey, newActive);
+        SavePresetsToStorage(ed.presets, newActive);
 
         NotifyOpenDialogsLayoutChanged();
         return true;
@@ -2073,9 +2115,11 @@ void CleanupDialogState(DialogState* state, bool destroyControls) {
         if (state->hwndDiceBtn && IsWindow(state->hwndDiceBtn)) {
             DestroyWindow(state->hwndDiceBtn);
         }
-        if (state->pfd && state->adviseCookie != 0) {
-            state->pfd->Unadvise(state->adviseCookie);
-        }
+    }
+
+    if (state->pfd && state->adviseCookie != 0) {
+        state->pfd->Unadvise(state->adviseCookie);
+        state->adviseCookie = 0;
     }
 
     if (state->pfd) {
@@ -2123,7 +2167,12 @@ LRESULT CALLBACK ParentSubclassProc(
             auto* nmhdr = reinterpret_cast<NMHDR*>(lParam);
             if (state && nmhdr && nmhdr->hwndFrom == state->hwndDiceBtn) {
                 if (nmhdr->code == BCN_DROPDOWN) {
+                    if (g_uninitializing.load()) {
+                        return 0;
+                    }
+                    ++g_dropdownDepth;
                     ShowPresetMenu(hwnd, state);
+                    --g_dropdownDepth;
                     return 0;
                 }
                 if (nmhdr->code == NM_CUSTOMDRAW) {
@@ -2217,25 +2266,25 @@ HWND CreateDiceTooltip(HWND hwndParent, HWND hwndBtn) {
     return hwndTip;
 }
 
-void AttachDiceButton(IFileDialog* pfd, DWORD adviseCookie, const std::wstring& originalStem) {
-    if (!pfd) return;
+bool AttachDiceButton(IFileDialog* pfd, DWORD adviseCookie, const std::wstring& originalStem) {
+    if (!pfd) return false;
 
     IOleWindow* pOleWin = nullptr;
-    if (FAILED(pfd->QueryInterface(IID_PPV_ARGS(&pOleWin))) || !pOleWin) return;
+    if (FAILED(pfd->QueryInterface(IID_PPV_ARGS(&pOleWin))) || !pOleWin) return false;
 
     HWND hwndDlg = nullptr;
     HRESULT hr = pOleWin->GetWindow(&hwndDlg);
     pOleWin->Release();
-    if (FAILED(hr) || !hwndDlg || !IsWindow(hwndDlg)) return;
+    if (FAILED(hr) || !hwndDlg || !IsWindow(hwndDlg)) return false;
 
     HWND hwndSave = FindSaveButton(hwndDlg);
-    if (!hwndSave) return;
+    if (!hwndSave) return false;
 
     HWND hwndParent = GetParent(hwndSave);
     if (!hwndParent) hwndParent = hwndDlg;
 
     if (GetDlgItem(hwndParent, static_cast<int>(kCtrlIdGenerate))) {
-        return;
+        return false;
     }
 
     HWND hwndBtn = CreateWindowExW(
@@ -2251,7 +2300,7 @@ void AttachDiceButton(IFileDialog* pfd, DWORD adviseCookie, const std::wstring& 
         reinterpret_cast<HMENU>(static_cast<UINT_PTR>(kCtrlIdGenerate)),
         nullptr,
         nullptr);
-    if (!hwndBtn) return;
+    if (!hwndBtn) return false;
 
     if (HFONT hFont = reinterpret_cast<HFONT>(SendMessageW(hwndSave, WM_GETFONT, 0, 0))) {
         SendMessageW(hwndBtn, WM_SETFONT, reinterpret_cast<WPARAM>(hFont), FALSE);
@@ -2273,12 +2322,13 @@ void AttachDiceButton(IFileDialog* pfd, DWORD adviseCookie, const std::wstring& 
 
     if (!SetWindowSubclass(hwndParent, ParentSubclassProc, kParentSubclassId, reinterpret_cast<DWORD_PTR>(state))) {
         CleanupDialogState(state, true);
-        return;
+        return false;
     }
 
     SetWindowSubclass(hwndSave, SaveBtnSubclassProc, kSaveBtnSubclassId, reinterpret_cast<DWORD_PTR>(state));
     RegisterActiveDialog(hwndParent);
     PositionDiceButton(state);
+    return true;
 }
 
 class QuickSaveEventHandler final : public IFileDialogEvents {
@@ -2327,6 +2377,7 @@ public:
     STDMETHODIMP OnOverwrite(IFileDialog*, IShellItem*, FDE_OVERWRITE_RESPONSE*) override { return E_NOTIMPL; }
 
     STDMETHODIMP OnFolderChange(IFileDialog* pfd) override {
+        AddRef();
         if (!m_capturedOriginal) {
             m_capturedOriginal = true;
             SyncPresetsFromStorage();
@@ -2334,12 +2385,19 @@ public:
         }
         if (!m_buttonAttached) {
             m_buttonAttached = true;
-            AttachDiceButton(pfd, m_adviseCookie, m_originalStem);
+            if (!AttachDiceButton(pfd, m_adviseCookie, m_originalStem)) {
+                if (m_adviseCookie != 0) {
+                    DWORD cookie = m_adviseCookie;
+                    m_adviseCookie = 0;
+                    pfd->Unadvise(cookie);
+                }
+            }
         }
         if (!m_autoApplied && g_autoMode.load()) {
             m_autoApplied = true;
             ApplyRandomName(pfd, m_originalStem);
         }
+        Release();
         return S_OK;
     }
 
@@ -2364,7 +2422,7 @@ HRESULT WINAPI CoCreateInstance_Hook(
     LPVOID* ppv
 ) {
     HRESULT hr = CoCreateInstance_Original(rclsid, pUnkOuter, dwClsContext, riid, ppv);
-    if (SUCCEEDED(hr) && ppv && *ppv && IsEqualCLSID(rclsid, CLSID_FileSaveDialog)) {
+    if (!g_uninitializing.load() && SUCCEEDED(hr) && ppv && *ppv && IsEqualCLSID(rclsid, CLSID_FileSaveDialog)) {
         IFileDialog* pfd = nullptr;
         if (SUCCEEDED(static_cast<IUnknown*>(*ppv)->QueryInterface(IID_PPV_ARGS(&pfd)))) {
             auto* handler = new QuickSaveEventHandler();
@@ -2385,12 +2443,8 @@ void LoadSettings() {
     int width = Wh_GetIntSetting(L"buttonWidth");
     g_buttonWidth.store((width >= 0 && width <= 400) ? width : 72);
 
-    std::wstring symbols;
-    PCWSTR rawSymbols = Wh_GetStringSetting(L"allowedSymbols");
-    if (rawSymbols) {
-        symbols = SanitizeFilenamePart(rawSymbols);
-        Wh_FreeStringSetting(rawSymbols);
-    }
+    WindhawkUtils::StringSetting rawSymbols = WindhawkUtils::StringSetting::make(L"allowedSymbols");
+    std::wstring symbols = SanitizeFilenamePart(rawSymbols.get());
 
     {
         std::lock_guard<std::mutex> lock(g_settingsMutex);
@@ -2414,37 +2468,83 @@ void NotifyOpenDialogsLayoutChanged() {
     }
 }
 
+void UnregisterEditorClasses() {
+    HINSTANCE hInst = GetCurrentModuleInstance();
+    UnregisterClassW(kEditorClassName, hInst);
+    UnregisterClassW(kBlockStripClassName, hInst);
+}
+
 }  // namespace
 
 BOOL Wh_ModInit() {
-    g_cleanupMsg = RegisterWindowMessageW(L"Windhawk_QuickSaveFileName_Cleanup");
-    g_updateLayoutMsg = RegisterWindowMessageW(L"Windhawk_QuickSaveFileName_UpdateLayout");
+    g_cleanupMsg = RegisterWindowMessageW(L"Windhawk_QuickFileName_Cleanup");
+    g_updateLayoutMsg = RegisterWindowMessageW(L"Windhawk_QuickFileName_UpdateLayout");
+
+    if (!RegisterEditorClasses()) {
+        return FALSE;
+    }
 
     LoadSettings();
 
-    HMODULE combase = LoadLibraryW(L"combase.dll");
-    if (!combase) {
+    HMODULE combase = GetModuleHandleW(L"combase.dll");
+    auto pCoCreateInstance = combase
+        ? reinterpret_cast<CoCreateInstance_t>(GetProcAddress(combase, "CoCreateInstance"))
+        : nullptr;
+    if (!pCoCreateInstance ||
+        !WindhawkUtils::SetFunctionHook(
+            pCoCreateInstance,
+            CoCreateInstance_Hook,
+            &CoCreateInstance_Original)) {
+        UnregisterEditorClasses();
         return FALSE;
     }
 
-    void* pCoCreateInstance = reinterpret_cast<void*>(GetProcAddress(combase, "CoCreateInstance"));
-    if (!pCoCreateInstance) {
-        return FALSE;
-    }
-
-    return Wh_SetFunctionHook(
-        pCoCreateInstance,
-        reinterpret_cast<void*>(CoCreateInstance_Hook),
-        reinterpret_cast<void**>(&CoCreateInstance_Original));
+    return TRUE;
 }
 
 void Wh_ModUninit() {
-    HWND hwndEd = g_activeEditorHwnd.load();
-    if (hwndEd && IsWindow(hwndEd)) {
-        SendMessageTimeoutW(hwndEd, WM_CLOSE, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL, 2000, nullptr);
-    }
+    g_uninitializing.store(true);
 
     std::vector<HWND> dialogs;
+    std::vector<HWND> editors;
+    {
+        std::lock_guard<std::mutex> lock(g_dialogsMutex);
+        dialogs = g_activeDialogs;
+        editors = g_activeEditors;
+    }
+
+    for (HWND hwnd : dialogs) {
+        if (IsWindow(hwnd)) {
+            SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
+        }
+    }
+
+    auto closeEditors = [](const std::vector<HWND>& list) {
+        for (HWND hwndEd : list) {
+            if (IsWindow(hwndEd)) {
+                HWND hwndOwner = GetWindow(hwndEd, GW_OWNER);
+                SendMessageW(hwndEd, WM_CLOSE, 0, 0);
+                if (hwndOwner && IsWindow(hwndOwner)) {
+                    PostMessageW(hwndOwner, WM_NULL, 0, 0);
+                }
+            }
+        }
+    };
+
+    closeEditors(editors);
+
+    while (g_dropdownDepth.load() > 0) {
+        std::vector<HWND> remainingEditors;
+        {
+            std::lock_guard<std::mutex> lock(g_dialogsMutex);
+            remainingEditors = g_activeEditors;
+        }
+        if (!remainingEditors.empty()) {
+            closeEditors(remainingEditors);
+        }
+        Sleep(10);
+    }
+
     {
         std::lock_guard<std::mutex> lock(g_dialogsMutex);
         dialogs = g_activeDialogs;
@@ -2452,16 +2552,11 @@ void Wh_ModUninit() {
 
     for (HWND hwnd : dialogs) {
         if (IsWindow(hwnd)) {
-            SendMessageTimeoutW(hwnd, g_cleanupMsg, 0, 0, SMTO_ABORTIFHUNG | SMTO_NORMAL, 2000, nullptr);
+            SendMessageW(hwnd, g_cleanupMsg, 0, 0);
         }
     }
 
-    if (g_editorClassesRegistered) {
-        HINSTANCE hInst = GetCurrentModuleInstance();
-        UnregisterClassW(kEditorClassName, hInst);
-        UnregisterClassW(kBlockStripClassName, hInst);
-        g_editorClassesRegistered = false;
-    }
+    UnregisterEditorClasses();
 }
 
 void Wh_ModSettingsChanged() {
