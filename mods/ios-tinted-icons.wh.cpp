@@ -6,7 +6,6 @@
 // @author          gesteral
 // @github          https://github.com/gesteral
 // @include         explorer.exe
-// @architecture    x86-64
 // @compilerOptions -lgdi32 -luser32 -ldwmapi -lshell32 -lole32 -luuid -ladvapi32
 // ==/WindhawkMod==
 
@@ -16,8 +15,8 @@
 
 Brings the iOS 18 **Tinted** home screen look to Windows: icons on the desktop,
 the taskbar and in File Explorer are recolored into one palette, while their
-shape, shading and transparency stay intact. Nothing on disk is changed –
-disable the mod and everything is back.
+shape, shading and transparency stay intact. No files are changed; the mod
+only recolors icons in memory.
 
 ![Examples](https://raw.githubusercontent.com/gesteral/ios-tinted-icons/main/examples.jpg)
 
@@ -68,16 +67,19 @@ content are recolored too; the preview inside keeps its colors.
   that are already running keep the old look until the app is restarted;
   restart Explorer (Task Manager → Windows Explorer → Restart) to refresh
   everything at once.
-* If some icons or folder previews keep old colors, clear the caches: Disk
-  Cleanup → Thumbnails, or delete
-  `%LocalAppData%\Microsoft\Windows\Explorer\iconcache_*.db`, then restart
-  Explorer.
+* **After disabling the mod** Explorer rebuilds its icons. Taskbar buttons and
+  tray icons of apps that are already running keep their colors until the app
+  sends its icon again; restart Explorer (Task Manager → Windows Explorer →
+  Restart) to get every original icon back at once.
+* Turning *Tint tray icons* on or off, or changing the palette while it is on,
+  asks apps to re-add their tray icons.
 * **Open/Save dialogs of other apps** run inside those apps. To recolor
   folders there too, add the apps on the mod's *Advanced* tab → *Custom process
   inclusion list* (for example `chrome.exe`, `firefox.exe`, `Telegram.exe`). In
   other apps the mod only paints folders, never the app's own icons.
 * Icons that are already gray (for example custom dark icons) are left as they
-  are. Wide, mostly yellow app icons may be treated as folders.
+  are. Wide, mostly yellow app icons and image thumbnails (for example a yellow
+  logo with a transparent background) may be treated as folders.
 
 ## How it works
 Everything inside Explorer that turns an icon into pixels (image lists, the
@@ -150,6 +152,7 @@ remembers which ones are already recolored, so nothing is painted twice.
 #include <thumbcache.h>
 #include <cmath>
 #include <mutex>
+#include <new>
 #include <unordered_map>
 #include <vector>
 
@@ -172,6 +175,7 @@ static Mode g_mode = Mode::Soft;
 static FolderMode g_folder = FolderMode::Same;
 static int g_brightness = 0;
 static bool g_tintTray = false;
+static unsigned g_settingsStamp = 0;
 static bool g_isExplorer = true;  // in other apps (Open/Save dialogs) only folders are recolored
 
 struct Stop { float pos; unsigned rgb; };
@@ -299,7 +303,12 @@ static void LoadSettings() {
     int bright = Wh_GetIntSetting(L"brightness");
     bright = bright < -50 ? -50 : bright > 50 ? 50 : bright;
 
+    unsigned stamp = 2166136261u;  // FNV-1a of what tray icons are painted with
+    for (const BYTE* b = (const BYTE*)&p; b < (const BYTE*)(&p + 1); b++) stamp = (stamp ^ *b) * 16777619u;
+    stamp = ((stamp ^ (unsigned)mode) * 16777619u ^ (unsigned)bright) * 16777619u;
+
     std::lock_guard<std::mutex> l(g_settingsLock);
+    g_settingsStamp = stamp;
     g_pal = p;
     g_folderPal = fp;
     g_folder = folder;
@@ -360,7 +369,7 @@ static void TintPixels(BYTE* p, int w, int h, bool thumb = false) {
     // folder = mostly folder-yellow and wider than tall (round yellow logos stay app icons)
     const bool isFolder = yellow * 100 > total * (thumb ? 30 : 55) && (x1 - x0) * 100 > (y1 - y0) * 108;
     if (thumb && (!isFolder || total * 100 > count * 92)) return;
-    if (!isFolder && !g_isExplorer) return;  // an app's own icons stay as the app drew them  // opaque = a photo, not a folder
+    if (!isFolder && !g_isExplorer) return;  // an app's own icons stay as the app drew them
     if (isFolder) {
         if (folder == FolderMode::Original) return;
         if (folder == FolderMode::Color) {
@@ -583,11 +592,11 @@ BOOL WINAPI GetIconInfoExW_hook(HICON icon, PICONINFOEXW info) {
     return ok;
 }
 
-static void TintThumbBitmap(HBITMAP bmp) {
+static bool TintThumbBitmap(HBITMAP bmp) {
     DIBSECTION ds = {};
-    if (!bmp || GetObjectW(bmp, sizeof(ds), &ds) != sizeof(ds) || ds.dsBm.bmBitsPixel != 32 || !ds.dsBm.bmBits) return;
+    if (!bmp || GetObjectW(bmp, sizeof(ds), &ds) != sizeof(ds) || ds.dsBm.bmBitsPixel != 32 || !ds.dsBm.bmBits) return false;
     const int w = ds.dsBm.bmWidth, h = ds.dsBm.bmHeight < 0 ? -ds.dsBm.bmHeight : ds.dsBm.bmHeight;
-    if (w <= 0 || h <= 0 || w > 2560 || h > 2560) return;
+    if (w <= 0 || h <= 0 || w > 2560 || h > 2560) return false;
     GdiFlush();
     BYTE* px = (BYTE*)ds.dsBm.bmBits;
     int clear = 0, yellow = 0;  // quick sample: folder previews have transparent corners and lots of yellow
@@ -596,7 +605,7 @@ static void TintThumbBitmap(HBITMAP bmp) {
         if (q[3] < 8) clear++;
         else if (Yellowish(q)) yellow++;
     }
-    if (clear * 7 < w * h / 20 || yellow * 7 < w * h / 10) return;
+    if (clear * 7 < w * h / 20 || yellow * 7 < w * h / 10) return false;
     // thumbnails are premultiplied: to straight alpha and back
     for (int i = 0; i < w * h; i++) {
         BYTE* q = px + i * 4;
@@ -608,21 +617,80 @@ static void TintThumbBitmap(HBITMAP bmp) {
         BYTE* q = px + i * 4;
         if (q[3] < 255) for (int c = 0; c < 3; c++) q[c] = (BYTE)(q[c] * q[3] / 255);
     }
+    return true;
 }
 
-// Folders with a content preview come from the thumbnail cache as ready, shared bitmaps.
-static void TintSharedBitmap(ISharedBitmap* sb) {
+static HBITMAP CopyDib(HBITMAP src) {
+    DIBSECTION ds = {};
+    if (GetObjectW(src, sizeof(ds), &ds) != sizeof(ds) || ds.dsBm.bmBitsPixel != 32 || !ds.dsBm.bmBits) return nullptr;
+    BITMAPINFO bi = {};
+    bi.bmiHeader = ds.dsBmih;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP copy = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!copy || !bits) return nullptr;
+    // BitBlt keeps the row order whatever way each DIB is stored (32 bpp copies alpha as is)
+    HDC sdc = CreateCompatibleDC(nullptr), ddc = CreateCompatibleDC(nullptr);
+    HGDIOBJ so = SelectObject(sdc, src), dso = SelectObject(ddc, copy);
+    const BOOL ok = BitBlt(ddc, 0, 0, ds.dsBm.bmWidth, ds.dsBm.bmHeight < 0 ? -ds.dsBm.bmHeight : ds.dsBm.bmHeight, sdc, 0, 0, SRCCOPY);
+    SelectObject(sdc, so); SelectObject(ddc, dso);
+    DeleteDC(sdc); DeleteDC(ddc);
+    if (!ok) { DeleteObject(copy); return nullptr; }
+    GdiFlush();
+    return copy;
+}
+
+// The thumbnail cache hands every caller the same bitmap and keeps it: recolor a private copy instead.
+struct TintedSharedBitmap final : ISharedBitmap {
+    LONG refs = 1;
+    HBITMAP bmp;
+    WTS_ALPHATYPE alpha;
+    TintedSharedBitmap(HBITMAP b, WTS_ALPHATYPE a) : bmp(b), alpha(a) {}
+    ~TintedSharedBitmap() { if (bmp) DeleteObject(bmp); }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
+        if (!out) return E_POINTER;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(ISharedBitmap)) { *out = this; AddRef(); return S_OK; }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&refs); }
+    ULONG STDMETHODCALLTYPE Release() override { const LONG r = InterlockedDecrement(&refs); if (!r) delete this; return r; }
+    HRESULT STDMETHODCALLTYPE GetSharedBitmap(HBITMAP* out) override { if (!out) return E_POINTER; *out = bmp; return bmp ? S_OK : E_UNEXPECTED; }
+    HRESULT STDMETHODCALLTYPE GetSize(SIZE* sz) override {
+        BITMAP bm;
+        if (!sz) return E_POINTER;
+        if (!bmp || !GetObjectW(bmp, sizeof(bm), &bm)) return E_UNEXPECTED;
+        *sz = {bm.bmWidth, bm.bmHeight < 0 ? -bm.bmHeight : bm.bmHeight};
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE GetFormat(WTS_ALPHATYPE* a) override { if (!a) return E_POINTER; *a = alpha; return S_OK; }
+    HRESULT STDMETHODCALLTYPE InitializeBitmap(HBITMAP b, WTS_ALPHATYPE a) override {
+        if (bmp) DeleteObject(bmp);
+        bmp = b; alpha = a;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE Detach(HBITMAP* out) override { if (!out) return E_POINTER; *out = bmp; bmp = nullptr; return *out ? S_OK : E_UNEXPECTED; }
+};
+
+static void TintSharedBitmap(ISharedBitmap** out) {
     HBITMAP bmp = nullptr;
-    if (!sb || FAILED(sb->GetSharedBitmap(&bmp)) || !bmp || (MarkOf(bmp) & kTinted)) return;
-    Mark(bmp, kTinted);  // shared: recolor once
-    TintThumbBitmap(bmp);
+    WTS_ALPHATYPE alpha = WTSAT_ARGB;
+    if (FAILED((*out)->GetSharedBitmap(&bmp)) || !bmp) return;
+    (*out)->GetFormat(&alpha);
+    HBITMAP copy = CopyDib(bmp);
+    if (!copy) return;
+    if (!TintThumbBitmap(copy)) { DeleteObject(copy); return; }
+    auto* tinted = new (std::nothrow) TintedSharedBitmap(copy, alpha);
+    if (!tinted) { DeleteObject(copy); return; }
+    (*out)->Release();
+    *out = tinted;
 }
 
 using GetThumbnail_t = HRESULT(STDMETHODCALLTYPE*)(IThumbnailCache*, IShellItem*, UINT, WTS_FLAGS, ISharedBitmap**, WTS_CACHEFLAGS*, WTS_THUMBNAILID*);
 GetThumbnail_t GetThumbnail_orig;
 HRESULT STDMETHODCALLTYPE GetThumbnail_hook(IThumbnailCache* self, IShellItem* item, UINT cx, WTS_FLAGS fl, ISharedBitmap** out, WTS_CACHEFLAGS* cf, WTS_THUMBNAILID* id) {
     HRESULT hr = GetThumbnail_orig(self, item, cx, fl, out, cf, id);
-    if (SUCCEEDED(hr) && out && *out) TintSharedBitmap(*out);
+    if (SUCCEEDED(hr) && out && *out) TintSharedBitmap(out);
     return hr;
 }
 
@@ -630,7 +698,7 @@ using GetThumbnailByID_t = HRESULT(STDMETHODCALLTYPE*)(IThumbnailCache*, WTS_THU
 GetThumbnailByID_t GetThumbnailByID_orig;
 HRESULT STDMETHODCALLTYPE GetThumbnailByID_hook(IThumbnailCache* self, WTS_THUMBNAILID id, UINT cx, ISharedBitmap** out, WTS_CACHEFLAGS* cf) {
     HRESULT hr = GetThumbnailByID_orig(self, id, cx, out, cf);
-    if (SUCCEEDED(hr) && out && *out) TintSharedBitmap(*out);
+    if (SUCCEEDED(hr) && out && *out) TintSharedBitmap(out);
     return hr;
 }
 
@@ -642,17 +710,17 @@ HRESULT STDMETHODCALLTYPE GetImage_hook(IShellItemImageFactory* self, SIZE sz, S
     return hr;
 }
 
-static void HookThumbnailCache() {
+static void HookThumbnails() {
     static const CLSID clsid = {0x50EF4544, 0xAC9F, 0x4A8E, {0xB2, 0x1B, 0x8A, 0x26, 0x18, 0x0D, 0xB1, 0x3F}};  // LocalThumbnailCache
     const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     IThumbnailCache* cache = nullptr;
     if (SUCCEEDED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IThumbnailCache), (void**)&cache)) && cache) {
         void** vt = *(void***)cache;
         HMODULE pin;  // keep thumbcache.dll loaded while it is hooked
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)vt[3], &pin);
-        Wh_SetFunctionHook(vt[3], (void*)GetThumbnail_hook, (void**)&GetThumbnail_orig);
-        Wh_SetFunctionHook(vt[4], (void*)GetThumbnailByID_hook, (void**)&GetThumbnailByID_orig);
-        Wh_ApplyHookOperations();
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)vt[3], &pin) &&
+            Wh_SetFunctionHook(vt[3], (void*)GetThumbnail_hook, (void**)&GetThumbnail_orig) &&
+            Wh_SetFunctionHook(vt[4], (void*)GetThumbnailByID_hook, (void**)&GetThumbnailByID_orig))
+            Wh_ApplyHookOperations();
         cache->Release();
     } else Wh_Log(L"IThumbnailCache not available, folder previews stay original");
     IShellItemImageFactory* f = nullptr;
@@ -660,17 +728,25 @@ static void HookThumbnailCache() {
     GetWindowsDirectoryW(win, MAX_PATH);
     if (SUCCEEDED(SHCreateItemFromParsingName(win, nullptr, IID_PPV_ARGS(&f))) && f) {
         void* fn = (*(void***)f)[3];
-        HMODULE pin;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)fn, &pin);
-        Wh_SetFunctionHook(fn, (void*)GetImage_hook, (void**)&GetImage_orig);
-        Wh_ApplyHookOperations();
+        HMODULE pin;  // keep the module loaded while it is hooked
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)fn, &pin) &&
+            Wh_SetFunctionHook(fn, (void*)GetImage_hook, (void**)&GetImage_orig))
+            Wh_ApplyHookOperations();
         f->Release();
     }
     if (SUCCEEDED(init)) CoUninitialize();
 }
 
+static HANDLE g_stopEvent, g_hookThread;
+static bool g_trayProcess, g_trayTinted;  // this process owns the taskbar; tray tint the apps' icons were sent with
+
+static void AskAppsToReAddTrayIcons() {
+    g_trayTinted = g_tintTray;
+    PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+}
+
 static DWORD WINAPI HookTrayThread(void*) {
-    HookThumbnailCache();
+    HookThumbnails();
     if (!g_isExplorer) return 0;
     for (int i = 0; i < 600; i++) {  // wait up to 60 s for the taskbar window
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
@@ -680,12 +756,14 @@ static DWORD WINAPI HookTrayThread(void*) {
             void* proc = (void*)GetClassLongPtrW(tray, GCLP_WNDPROC);
             if (proc && Wh_SetFunctionHook(proc, (void*)TrayWndProc_hook, (void**)&TrayWndProc_orig)) {
                 Wh_ApplyHookOperations();
-                // icons added before the hook: ask apps to re-add them so they are recognized
-                PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+                g_trayProcess = true;
+                // icons added before the hook were tinted as normal icons: with tray tint off, ask apps to re-add them
+                if (!g_tintTray) AskAppsToReAddTrayIcons();
+                else g_trayTinted = true;
             }
             return 0;
         }
-        Sleep(100);
+        if (WaitForSingleObject(g_stopEvent, 100) != WAIT_TIMEOUT) return 0;
     }
     Wh_Log(L"Shell_TrayWnd not found; tray icons will be tinted too");
     return 0;
@@ -710,18 +788,38 @@ BOOL Wh_ModInit() {
     return TRUE;
 }
 
+// SHCNE_ASSOCCHANGED is system-wide: one sender is enough (the taskbar process, or any Explorer without a taskbar)
+static bool ShellNotifier() {
+    return g_trayProcess || (g_isExplorer && !FindWindowW(L"Shell_TrayWnd", nullptr));
+}
+
 void Wh_ModAfterInit() {
-    HANDLE t = CreateThread(nullptr, 0, HookTrayThread, nullptr, 0, nullptr);
-    if (t) CloseHandle(t);
-    RefreshShellIcons();
+    g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (g_stopEvent) g_hookThread = CreateThread(nullptr, 0, HookTrayThread, nullptr, 0, nullptr);
+    if (GetTickCount64() > 5 * 60 * 1000) RefreshShellIcons();  // at sign-in nothing is drawn yet
+}
+
+void Wh_ModBeforeUninit() {
+    if (g_stopEvent) SetEvent(g_stopEvent);
+    if (g_hookThread) {
+        WaitForSingleObject(g_hookThread, INFINITE);
+        CloseHandle(g_hookThread);
+        g_hookThread = nullptr;
+    }
+    if (g_stopEvent) {
+        CloseHandle(g_stopEvent);
+        g_stopEvent = nullptr;
+    }
 }
 
 void Wh_ModSettingsChanged() {
+    const unsigned before = g_settingsStamp;
     LoadSettings();
-    if (g_isExplorer) PostMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);  // apps re-add tray icons
-    RefreshShellIcons();  // marks survive: icons drawn with the old palette are not tinted twice
+    // tray icons only need to be re-sent when tray tint is toggled, or its palette changed while it is on
+    if (g_trayProcess && (g_tintTray != g_trayTinted || (g_tintTray && g_settingsStamp != before))) AskAppsToReAddTrayIcons();
+    if (ShellNotifier()) RefreshShellIcons();  // marks survive: icons drawn with the old palette are not tinted twice
 }
 
 void Wh_ModUninit() {
-    RefreshShellIcons();
+    if (ShellNotifier()) RefreshShellIcons();
 }
