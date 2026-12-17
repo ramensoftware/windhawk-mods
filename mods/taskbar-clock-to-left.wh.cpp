@@ -384,7 +384,9 @@ struct ClockReservation {
     bool startReported{};
     TaskbarLoad lastRecheck;
 };
-ClockReservation g_reserve;
+// ReleaseMeasure and FinishRelease clear the strong layout reference on the
+// taskbar thread. Never let CRT teardown release it on the unloading thread.
+[[clang::no_destroy]] ClockReservation g_reserve;
 bool g_trialSpent;
 TaskbarLoad g_trialLoad;
 bool g_visibilityRetryUsed;
@@ -4554,64 +4556,6 @@ HMODULE GetTaskbarViewModule() {
     return GetModuleHandle(L"ExplorerExtensions.dll");
 }
 
-bool HookTaskbarView(HMODULE module) {
-    // Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Taskbar::ITaskbarFrame>::get_Alignment(int *))"},
-            &TaskbarFrame_get_Alignment_Original,
-            TaskbarFrame_get_Alignment_Hook,
-            true,
-        },
-    };
-
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
-}
-
-bool HookSystemTray(HMODULE module) {
-    // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))"},
-            &DateTimeIconContent_OnApplyTemplate_Original,
-            DateTimeIconContent_OnApplyTemplate_Hook,
-        },
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
-            &BadgeIconContent_get_ViewModel_Original,
-            BadgeIconContent_get_ViewModel_Hook,
-            true,
-        },
-    };
-
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
-}
-
-bool HookTaskbarViewAndSystemTray(HMODULE module) {
-    // Taskbar.View.dll, ExplorerExtensions.dll
-    WindhawkUtils::SYMBOL_HOOK hooks[] = {
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Taskbar::ITaskbarFrame>::get_Alignment(int *))"},
-            &TaskbarFrame_get_Alignment_Original,
-            TaskbarFrame_get_Alignment_Hook,
-            true,
-        },
-        {
-            {LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))"},
-            &DateTimeIconContent_OnApplyTemplate_Original,
-            DateTimeIconContent_OnApplyTemplate_Hook,
-        },
-        {
-            {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
-            &BadgeIconContent_get_ViewModel_Original,
-            BadgeIconContent_get_ViewModel_Hook,
-            true,
-        },
-    };
-
-    return WindhawkUtils::HookSymbols(module, hooks, ARRAYSIZE(hooks));
-}
-
 // Only the target measure input changes. Native results and arrange arguments pass through.
 using ProbeSize = winrt::Windows::Foundation::Size;
 using MeasureAbi = HRESULT(WINAPI*)(void*, void*, ProbeSize, ProbeSize*);
@@ -4691,28 +4635,61 @@ ProbeSize* ObserveArrange(void* base, ProbeSize* out, const void* context, Probe
     return result;
 }
 
-void HookTrayReservation(HMODULE module) {
-           // Leave the WinRT ArrangeOverride entry used by Start-left untouched.
-           // Taskbar.View.dll, ExplorerExtensions.dll
-           WindhawkUtils::SYMBOL_HOOK probes[] = {
-        { {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::MeasureOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
-          &g_measureAbi, ObserveMeasure, true },
-        { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_Default(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
-          &g_defaultPass, ObserveDefault, true },
-        { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_TaskbarDynamicIconScaling(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
-          &g_dynamicPass, ObserveDynamic, true },
-        { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
-          &g_unifiedPass, ObserveUnified, true },
-        { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::ArrangeOverride(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
-          &g_arrangePass, ObserveArrange, true },
-    };
-    bool ok = WindhawkUtils::HookSymbols(module, probes, ARRAYSIZE(probes));
+enum class TaskbarModuleRole { View, Tray, Both };
+
+bool HookTaskbarModule(HMODULE module, TaskbarModuleRole role) {
+    std::vector<WindhawkUtils::SYMBOL_HOOK> hooks;
+    if (role != TaskbarModuleRole::Tray) {
+        // Leave the WinRT ArrangeOverride entry used by Start-left untouched.
+        // Taskbar.View.dll, ExplorerExtensions.dll
+        WindhawkUtils::SYMBOL_HOOK viewHooks[] = {
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarFrame,struct winrt::Taskbar::ITaskbarFrame>::get_Alignment(int *))"},
+                &TaskbarFrame_get_Alignment_Original,
+                TaskbarFrame_get_Alignment_Hook,
+                true,
+            },
+            { {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::MeasureOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
+              &g_measureAbi, ObserveMeasure, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_Default(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_defaultPass, ObserveDefault, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_TaskbarDynamicIconScaling(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_dynamicPass, ObserveDynamic, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_unifiedPass, ObserveUnified, true },
+            { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::ArrangeOverride(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
+              &g_arrangePass, ObserveArrange, true },
+        };
+        for (auto& hook : viewHooks) hooks.push_back(std::move(hook));
+    }
+    if (role != TaskbarModuleRole::View) {
+        // SystemTray.dll, Taskbar.View.dll, ExplorerExtensions.dll
+        WindhawkUtils::SYMBOL_HOOK trayHooks[] = {
+            {
+                {LR"(public: void __cdecl winrt::SystemTray::implementation::DateTimeIconContent::OnApplyTemplate(void))"},
+                &DateTimeIconContent_OnApplyTemplate_Original,
+                DateTimeIconContent_OnApplyTemplate_Hook,
+            },
+            {
+                {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::SystemTray::implementation::BadgeIconContent,struct winrt::SystemTray::IBadgeIconContent>::get_ViewModel(void * *))"},
+                &BadgeIconContent_get_ViewModel_Original,
+                BadgeIconContent_get_ViewModel_Hook,
+                true,
+            },
+        };
+        for (auto& hook : trayHooks) hooks.push_back(std::move(hook));
+    }
+
+    bool ok = WindhawkUtils::HookSymbols(module, hooks.data(), hooks.size());
+    if (role == TaskbarModuleRole::Tray) return ok;
+
     g_measureReady = ok && g_measureAbi && g_arrangePass && (g_defaultPass || g_dynamicPass || g_unifiedPass);
     auto v = GetModuleVersionInfo(module);
     Wh_Log(L"[reserve] build=" WH_MOD_VERSION L" view=%u.%u.%u.%u setup=%d measure=%d default=%d dynamic=%d unified=%d arrange=%d ready=%d",
            v ? HIWORD(v->dwFileVersionMS) : 0, v ? LOWORD(v->dwFileVersionMS) : 0,
            v ? HIWORD(v->dwFileVersionLS) : 0, v ? LOWORD(v->dwFileVersionLS) : 0,
            ok, !!g_measureAbi, !!g_defaultPass, !!g_dynamicPass, !!g_unifiedPass, !!g_arrangePass, g_measureReady.load());
+    return ok;
 }
 
 struct HookSetupGuard {
@@ -4744,51 +4721,26 @@ bool TryHookAvailableModules(bool applyImmediately) {
     bool systemTrayHookedNow = false;
     bool success = true;
 
-    if (taskbarViewModule && taskbarViewModule == systemTrayModule) {
-        if (!g_taskbarViewHookAttempted &&
-            !g_systemTrayHookAttempted) {
-            // Mark the shared module before resolving symbols so a failed
-            // attempt isn't repeated from every later LoadLibraryExW call.
-            g_taskbarViewHookAttempted = true;
-            g_systemTrayHookAttempted = true;
-            if (HookTaskbarViewAndSystemTray(taskbarViewModule)) {
-                g_taskbarViewHooked = true;
-                g_systemTrayHooked = true;
-                taskbarViewHookedNow = true;
-                systemTrayHookedNow = true;
-            } else {
-                Wh_Log(L"Failed to hook the shared taskbar module");
-                success = false;
-            }
+    const bool needView = taskbarViewModule && !g_taskbarViewHookAttempted;
+    const bool needTray = systemTrayModule && !g_systemTrayHookAttempted;
+    if (needView && needTray && taskbarViewModule == systemTrayModule) {
+        // Mark both roles before resolving the shared module in a single pass.
+        g_taskbarViewHookAttempted = true;
+        g_systemTrayHookAttempted = true;
+        if (HookTaskbarModule(taskbarViewModule, TaskbarModuleRole::Both)) {
+            g_taskbarViewHooked = true;
+            g_systemTrayHooked = true;
+            taskbarViewHookedNow = true;
+            systemTrayHookedNow = true;
         } else {
-            // A mixed attempted state is unusual, but can occur if the module
-            // candidates change during Explorer startup. Attempt only the role
-            // that hasn't been handled yet.
-            if (!g_taskbarViewHookAttempted) {
-                g_taskbarViewHookAttempted = true;
-                if (HookTaskbarView(taskbarViewModule)) {
-                    g_taskbarViewHooked = true;
-                    taskbarViewHookedNow = true;
-                } else {
-                    Wh_Log(L"Failed to hook the Windows 11 taskbar layout");
-                    success = false;
-                }
-            }
-            if (!g_systemTrayHookAttempted) {
-                g_systemTrayHookAttempted = true;
-                if (HookSystemTray(systemTrayModule)) {
-                    g_systemTrayHooked = true;
-                    systemTrayHookedNow = true;
-                } else {
-                    Wh_Log(L"Failed to hook the Windows 11 system tray");
-                    success = false;
-                }
-            }
+            Wh_Log(L"Failed to hook the shared taskbar module");
+            success = false;
         }
     } else {
-        if (taskbarViewModule && !g_taskbarViewHookAttempted) {
+        // Also covers a change in module candidates with one role already handled.
+        if (needView) {
             g_taskbarViewHookAttempted = true;
-            if (HookTaskbarView(taskbarViewModule)) {
+            if (HookTaskbarModule(taskbarViewModule, TaskbarModuleRole::View)) {
                 g_taskbarViewHooked = true;
                 taskbarViewHookedNow = true;
             } else {
@@ -4797,9 +4749,9 @@ bool TryHookAvailableModules(bool applyImmediately) {
             }
         }
 
-        if (systemTrayModule && !g_systemTrayHookAttempted) {
+        if (needTray) {
             g_systemTrayHookAttempted = true;
-            if (HookSystemTray(systemTrayModule)) {
+            if (HookTaskbarModule(systemTrayModule, TaskbarModuleRole::Tray)) {
                 g_systemTrayHooked = true;
                 systemTrayHookedNow = true;
             } else {
@@ -4809,7 +4761,6 @@ bool TryHookAvailableModules(bool applyImmediately) {
         }
     }
 
-    if (taskbarViewHookedNow) HookTrayReservation(taskbarViewModule);
     if (applyImmediately && (taskbarViewHookedNow || systemTrayHookedNow)) {
         Wh_ApplyHookOperations();
     }
