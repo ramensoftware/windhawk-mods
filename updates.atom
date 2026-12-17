@@ -2,12 +2,201 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-17T08:02:24.000Z</updated>
+    <updated>2026-12-17T11:01:47.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Ping Diagnostics 1.0]]></title>
+        <id>https://windhawk.net/mods/ping-diagnostics#eba457f0ce651e815d5e810e7787a5f81164a7b0</id>
+        <link href="https://windhawk.net/mods/ping-diagnostics"/>
+        <updated>2026-12-17T11:01:47.000Z</updated>
+        <content type="html"><![CDATA[<h1>Ping Diagnostics</h1>
+<p>A taskbar button shows the current ping. Clicking it opens a small window that says
+what is wrong and what to do about it.</p>
+<p><img src="https://raw.githubusercontent.com/Parallax373/windhawk-mods/images/ping-diagnostics.png" alt="Ping Diagnostics"></p>
+<ul>
+<li><strong>Cause</strong>: the router, the ISP, a busy connection, or just one slow server. Hover over
+the icons to see the response time of each part of the route.</li>
+<li><strong>Advice</strong>: whether restarting the router or closing an app is going to help.</li>
+<li><strong>Internet usage</strong>: which apps are using the connection right now.</li>
+<li><strong>Wi-Fi networks</strong>: connect, disconnect, and turn Wi-Fi on or off.</li>
+<li><strong>Ports in use</strong>: which app is using a port, with an option to end it.</li>
+<li><strong>Problem history</strong>: when a problem happened, how long it lasted, the ping and the
+cause. It's a CSV file separated by semicolons, kept
+separately for each user of the PC.</li>
+</ul>
+<p>The interface is available in English and Polish.</p>
+<h2>Good to know</h2>
+<ul>
+<li>Windows 11 is required. Internet usage per app requires a recent version. It
+includes local traffic between programs on the same PC, and traffic of Windows
+services is shown as a single entry.</li>
+<li>While the mod is enabled, it pings four addresses once a second, also when the window is
+closed: the router, the first device of the ISP, the chosen address (1.1.1.1 by default)
+and 8.8.8.8, or 9.9.9.9 if 8.8.8.8 is the chosen address. The second address can't be
+changed. Only disabling the mod stops the pings. It doesn't send any other data.</li>
+<li>Windows shows the list of Wi-Fi networks only when location is turned on in Settings.</li>
+<li>Connecting to a new Wi-Fi network creates a regular Windows network profile with the
+password. Windows makes it available to all users of the PC and connects to the network
+automatically. The profile, and Wi-Fi being turned on or off, remain after the mod is
+disabled. Profiles can be removed in Settings &gt; Network &amp; internet &gt; Wi-Fi.</li>
+<li>Measuring runs in a separate <code>windhawk.exe</code> process. The button, the window and the
+per-app usage are in Explorer.</li>
+</ul>
+<h2>Styling</h2>
+<p>The window uses the Windows theme and can be styled with the Windows 11 Taskbar Styler
+mod: <code>Button#PingDiagButton</code>, <code>FontIcon#PingDiagIcon</code>, <code>TextBlock#PingDiagText</code>,
+<code>Border#PingDiagPanel</code>, <code>TextBlock#PingDiagTitle</code>, <code>TextBlock#PingDiagSubtitle</code>,
+<code>FontIcon#PingDiagCauseIcon</code>, <code>TextBlock#PingDiagPing</code>.</p>
+<p>Example: target <code>Border#PingDiagPanel</code>, style <code>CornerRadius=12</code>.</p>
+<h2>Credits</h2>
+<p>Access to the taskbar's XAML tree is based on the method used in Taskbar Fluent Media
+Player by Salyts (MIT license).</p>
+]]></content>
+        <author>
+            <name>Parallax373</name>
+            <uri>https://github.com/Parallax373</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Notify Enhanced 1.0.0]]></title>
+        <id>https://windhawk.net/mods/notify-enhanced#5e7dcdc529a0cbe9416460e1827060721889e0d6</id>
+        <link href="https://windhawk.net/mods/notify-enhanced"/>
+        <updated>2026-12-17T11:01:41.000Z</updated>
+        <content type="html"><![CDATA[<h1>Notify Enhanced</h1>
+<p>Notify Enhanced replaces the default Windows 11 toast banner with a compact
+notification island at the top center of your screen. It stays hidden while
+idle, animates in when a notification arrives, and retracts when it is done.
+Notification Center (Win+N) keeps working as usual.</p>
+<h2>Previews</h2>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-ios.webp" alt="Floating pill - iOS Dynamic Island">
+<strong>Floating pill — iOS Dynamic Island</strong></p>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-macos.webp" alt="Floating pill - macOS drop">
+<strong>Floating pill — macOS drop</strong></p>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-ios.webp" alt="Attached notch - iOS Dynamic Island">
+<strong>Attached notch — iOS Dynamic Island</strong></p>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-macos.webp" alt="Attached notch - macOS drop">
+<strong>Attached notch — macOS drop</strong></p>
+<h2>Features</h2>
+<p><strong>Shape</strong></p>
+<ul>
+<li><strong>Attached notch</strong> sits flush with the top edge of the screen and blends in
+with curved shoulders.</li>
+<li><strong>Floating pill</strong> sits slightly below the top edge with fully rounded corners.</li>
+</ul>
+<p><strong>Animation</strong></p>
+<ul>
+<li><strong>iOS Dynamic Island</strong> drops in as a small icon pill, expands into the full
+card, then collapses back into the pill before tucking away.</li>
+<li><strong>macOS drop</strong> is a single smooth drop and retract, with no intermediate stage.</li>
+</ul>
+<p><strong>Appearance</strong></p>
+<ul>
+<li>Follows the Windows light or dark mode automatically, or can be forced to
+either theme.</li>
+<li>Frosted glass backdrop, with a solid tint fallback when Windows transparency
+effects are turned off.</li>
+<li>Adjustable size, corner radius, shoulder curve, position and colors.</li>
+<li>Ambient glow (Beta) tints the notch with the dominant color of the
+notification icon.</li>
+</ul>
+<p><strong>Interaction</strong></p>
+<ul>
+<li>Left-click opens the app or link behind the notification, or only dismisses it.</li>
+<li>Right-click, or the close button shown on hover, always dismisses.</li>
+<li>Auto-hide pauses while the cursor is over the notification.</li>
+<li>Optionally shows on whichever monitor currently has the cursor.</li>
+<li>Optional compact single-line pill when full-screen apps or games are active.</li>
+</ul>
+<p><strong>Sound</strong></p>
+<ul>
+<li>Keep the Windows default sound, mute notifications, or play your own file
+(.mp3, .wav, .m4a, .aac, .wma, .flac, .ogg).</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>The native banner is hidden by default. Turn off <em>Hide Windows toast banner</em>
+if you want to see both.</li>
+<li>While the sound is set to <em>Custom file</em> or <em>Silent</em>, the native Windows
+banner sound is muted without changing your Windows settings.</li>
+<li>Notifications are read from the local Windows notification database in
+read-only mode and follow Windows Do Not Disturb and per-app banner settings
+(when <em>Compact notifications in full-screen</em> is enabled, notifications also
+display while Do Not Disturb is active over full-screen apps).</li>
+<li>Ambient glow is in Beta. Behavior and appearance may change in future versions.</li>
+</ul>
+<h2>Why Notify Enhanced is a separate mod</h2>
+<ul>
+<li><strong>Notification-only island:</strong> Unlike dock or persistent Dynamic Island mods,
+nothing stays on screen when idle. The island only appears when a notification
+arrives and retracts completely afterward.</li>
+<li><strong>Top-center morphing &amp; ambient flow:</strong> Unlike corner toast stylers, Notify
+Enhanced renders at the top center with either an attached curved-shoulder
+notch or floating pill, iOS Dynamic Island two-stage morphing or macOS drop
+animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
+</ul>
+]]></content>
+        <author>
+            <name>neel0012-r</name>
+            <uri>https://github.com/neel0012-r</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Radio Taskbar 1.0.2]]></title>
+        <id>https://windhawk.net/mods/radio-taskbar#cba598912148c7421dd095ab99f87dd023c31d43</id>
+        <link href="https://windhawk.net/mods/radio-taskbar"/>
+        <updated>2026-12-17T11:01:36.000Z</updated>
+        <content type="html"><![CDATA[<h1>Radio Taskbar</h1>
+<p>A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.</p>
+<h2>Preview</h2>
+<p><img src="https://i.imgur.com/fhqyE35.png" alt="Screenshot"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Native Taskbar Integration:</strong> The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.</li>
+<li><strong>Modern Windows 11 Flyout:</strong> Click the station name (or right-click the widget) to open a flyout with a scrollable station list, a play/pause button and an interactive volume slider.</li>
+<li><strong>Quick Controls:</strong>
+<ul>
+<li><strong>Left-click Play/Pause icon:</strong> Start or stop playback.</li>
+<li><strong>Left-click station name / Right-click widget:</strong> Open or close the station &amp; volume flyout.</li>
+<li><strong>Media keys (optional):</strong> Enable <em>Control the radio with media keys</em> in the settings to use Play/Pause, Next and Previous. They are only captured while the radio is playing, so other players keep working the rest of the time.</li>
+<li><strong>Mouse wheel:</strong> Scroll over the widget to adjust volume.</li>
+</ul>
+</li>
+</ul>
+<p><img src="https://i.imgur.com/HujrWgz.gif" alt="GIF"></p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Maximum widget width (px):</strong> Maximum width before long station names are truncated with an ellipsis.</li>
+<li><strong>Widget text color:</strong> Custom hex color (e.g. <code>#FFFFFF</code> (white), <code>#00D4FF</code> (blue)) or <code>auto</code> to follow the active Windows theme.</li>
+<li><strong>Station name font size (px):</strong> Custom font size in pixels for the station name (<code>0</code> = default size).</li>
+<li><strong>Initial volume (0-100):</strong> Default audio volume when the mod loads.</li>
+<li><strong>Autoplay on startup:</strong> Automatically starts playing the selected station when the mod starts.</li>
+<li><strong>Control the radio with media keys:</strong> Off by default. While the radio plays, Play/Pause, Next and Previous keys control it instead of other players.</li>
+<li><strong>Radio Stations:</strong> Add your favorite stations using a <strong>Station name</strong> and a <strong>Stream URL</strong>. If the name is left empty, the URL is shown instead.</li>
+</ul>
+<h3>How to find compatible radio stream URLs</h3>
+<p>This mod plays direct <strong>MP3</strong> or <strong>AAC</strong> audio streams (HTTP/HTTPS). HLS playlists (<code>.m3u8</code>) are not supported.</p>
+<ol>
+<li>Go to <a href="https://www.radio-browser.info/">radio-browser.info</a>.</li>
+<li>Search for your desired radio station.</li>
+<li>Copy the direct stream URL and paste it into the <strong>Stream URL</strong> field in the mod settings.</li>
+</ol>
+<h3>Notes</h3>
+<ul>
+<li>Requires the Windows 11 taskbar. The first time the mod is enabled, Windhawk may show a &quot;Loading symbols&quot; window for <code>taskbar.dll</code>; this is normal and happens only once per Windows version.</li>
+<li>The widget is shown on the primary taskbar only.</li>
+<li>If a stream cannot be reached or the connection drops, playback stops and the widget switches back to the paused state.</li>
+<li><strong>Network access:</strong> The mod connects only to the stream URLs you enter, and only while a station is playing (or at sign-in with <em>Autoplay on startup</em> enabled). Nothing is contacted while playback is stopped.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Inotox</name>
+            <uri>https://github.com/Inotox</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Siri Plus Launchpad 2.1.0]]></title>
         <id>https://windhawk.net/mods/siri-plus-launchpad#a55b7f74b8564ff39c8539c8ad983ce130c54e9b</id>
@@ -395,69 +584,6 @@ is for the ones you never want to see.</p>
         <author>
             <name>meteoni</name>
             <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Live Video Wallpaper 1.2]]></title>
-        <id>https://windhawk.net/mods/live-video-wallpaper#74e59e47fe61560604f9c081ab075883a9df5a44</id>
-        <link href="https://windhawk.net/mods/live-video-wallpaper"/>
-        <updated>2026-12-15T14:03:59.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Fixed <code>Win+D</code> / Show Desktop &amp; Windows 11 24H2+ <code>WorkerW</code> reparenting stability so playback does not freeze or disappear after showing the desktop.</li>
-<li>Added cold-boot desktop readiness checks, watchdog self-healing (<code>WTSRegisterSessionNotification</code>, <code>SetWinEventHook</code>, D3D device-loss &amp; stalled loop recovery), D3D11 <code>VIDEO_SUPPORT</code> fallback, swap-chain rebuild on top-level to <code>WorkerW</code> transitions, and exponential backoff with auto-skip for failing video sources.</li>
-<li>Upgraded the <code>Ctrl+Alt+G</code> picker to support single files, multi-file selection (<code>Ctrl</code>/<code>Shift</code>), and entire folders (<code>Select This Folder</code>), with numbered playlist storage to preserve large selections across restarts.</li>
-<li>Added <code>Ctrl+Alt+Left</code> / <code>Ctrl+Alt+Right</code> wallpaper cycling and automatic playlist cycling options (on video end or timed interval, sequential or shuffle).</li>
-<li>Added an optional virtualized <em>&quot;Set as live wallpaper&quot;</em> context menu item in Windows Explorer (no persistent registry writes, supports separate folder-window Explorer processes).</li>
-<li>Reorganized mod settings into grouped sections (note: existing <code>videoPath</code> migrates automatically, while other options start at the new grouped defaults) and updated the mod README with new preview GIFs/screenshots.</li>
-<li>Optimized runtime CPU/memory/VRAM overhead and upgraded the <code>Ctrl+Alt+D</code> Performance Profiler HUD with EMA-smoothed timings and windowed FPS.</li>
-</ul>
-]]></content>
-        <author>
-            <name>AKS HAY</name>
-            <uri>https://github.com/sysakshay</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows 7/8.1 Action Center Restorer 3.0.0]]></title>
-        <id>https://windhawk.net/mods/win7-action-center-recreation#ae2207e833d828c98942cd65f422f85a51b989e1</id>
-        <link href="https://windhawk.net/mods/win7-action-center-recreation"/>
-        <updated>2026-12-15T13:02:19.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Added restoration of the original Windows 7/8.1 Action Center tray icon and flyout alongside the existing custom Windows 7/8.1 recreation</li>
-<li>Changed the default implementation from the custom recreation to the original component. Updating users now enter the download-and-load path unless they explicitly select Custom Windows 7/8.1 recreation, which avoids downloading and running the legacy DLL</li>
-<li>Added blue Windows 7 and white flag options for the original flyout header</li>
-<li>Added a per-user, pinned SHA-256-verified DLL cache independent of language, generated resource hash and mod version directory. Verified cached bytes are reused for each language-specific resource directory</li>
-<li>Added a process-architecture guard before original-mode hook installation. Non-AMD64 processes fall back to the custom recreation without downloading the legacy DLL</li>
-<li>Removed the original mode's global low-level mouse hook and standard/recovery input-path setting. Retained non-waiting launch recovery for the exact legacy Action Center Control Panel command</li>
-<li>Added process-filtered flyout visibility events delivered on the worker thread. Mouse-button sampling runs only while the flyout is visible, and idle shutdown uses a stop event instead of periodic stop checks</li>
-<li>Added optional modern firewall and antivirus status reporting in the original component's tray tooltip</li>
-<li>Added locally generated language resources for the original component using all 11 supported languages</li>
-<li>Improved translations and consolidated equivalent text across the original component, recreation and Control Panel links while preserving context-specific wording</li>
-<li>Updated tray toggle and dismissal handling, including support for visibility events from other threads in Explorer and direct visibility checks on foreground changes</li>
-<li>Improved resource management, initialization, cleanup and error handling</li>
-<li>Kept classic Control Panel links independent of the selected tray implementation and preserved existing recreation settings</li>
-<li>Expanded the README with download and cache behavior, the changed default, the network-free recreation option, architecture fallback and compatibility limitations</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Vista/7/8.1 Legacy Applet Restorer 3.3.0]]></title>
-        <id>https://windhawk.net/mods/win7-legacy-applet-restorer#99bc6e0736556e85d0c9a9815b679474c1c75f2c</id>
-        <link href="https://windhawk.net/mods/win7-legacy-applet-restorer"/>
-        <updated>2026-12-15T13:02:14.000Z</updated>
-        <content type="html"><![CDATA[<ul>
-<li>Restored the Bluetooth applet from Windows Vista/7</li>
-<li>Improved the translations of the tooltips</li>
-<li>Enabled the in-place Personalization navigation setting by default</li>
-</ul>
-]]></content>
-        <author>
-            <name>babamohammed</name>
-            <uri>https://github.com/babamohammed2022</uri>
         </author>
     </entry>
 </feed>

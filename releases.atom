@@ -2,12 +2,201 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-15T15:00:39.000Z</updated>
+    <updated>2026-12-17T11:01:47.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Ping Diagnostics 1.0]]></title>
+        <id>https://windhawk.net/mods/ping-diagnostics#eba457f0ce651e815d5e810e7787a5f81164a7b0</id>
+        <link href="https://windhawk.net/mods/ping-diagnostics"/>
+        <updated>2026-12-17T11:01:47.000Z</updated>
+        <content type="html"><![CDATA[<h1>Ping Diagnostics</h1>
+<p>A taskbar button shows the current ping. Clicking it opens a small window that says
+what is wrong and what to do about it.</p>
+<p><img src="https://raw.githubusercontent.com/Parallax373/windhawk-mods/images/ping-diagnostics.png" alt="Ping Diagnostics"></p>
+<ul>
+<li><strong>Cause</strong>: the router, the ISP, a busy connection, or just one slow server. Hover over
+the icons to see the response time of each part of the route.</li>
+<li><strong>Advice</strong>: whether restarting the router or closing an app is going to help.</li>
+<li><strong>Internet usage</strong>: which apps are using the connection right now.</li>
+<li><strong>Wi-Fi networks</strong>: connect, disconnect, and turn Wi-Fi on or off.</li>
+<li><strong>Ports in use</strong>: which app is using a port, with an option to end it.</li>
+<li><strong>Problem history</strong>: when a problem happened, how long it lasted, the ping and the
+cause. It's a CSV file separated by semicolons, kept
+separately for each user of the PC.</li>
+</ul>
+<p>The interface is available in English and Polish.</p>
+<h2>Good to know</h2>
+<ul>
+<li>Windows 11 is required. Internet usage per app requires a recent version. It
+includes local traffic between programs on the same PC, and traffic of Windows
+services is shown as a single entry.</li>
+<li>While the mod is enabled, it pings four addresses once a second, also when the window is
+closed: the router, the first device of the ISP, the chosen address (1.1.1.1 by default)
+and 8.8.8.8, or 9.9.9.9 if 8.8.8.8 is the chosen address. The second address can't be
+changed. Only disabling the mod stops the pings. It doesn't send any other data.</li>
+<li>Windows shows the list of Wi-Fi networks only when location is turned on in Settings.</li>
+<li>Connecting to a new Wi-Fi network creates a regular Windows network profile with the
+password. Windows makes it available to all users of the PC and connects to the network
+automatically. The profile, and Wi-Fi being turned on or off, remain after the mod is
+disabled. Profiles can be removed in Settings &gt; Network &amp; internet &gt; Wi-Fi.</li>
+<li>Measuring runs in a separate <code>windhawk.exe</code> process. The button, the window and the
+per-app usage are in Explorer.</li>
+</ul>
+<h2>Styling</h2>
+<p>The window uses the Windows theme and can be styled with the Windows 11 Taskbar Styler
+mod: <code>Button#PingDiagButton</code>, <code>FontIcon#PingDiagIcon</code>, <code>TextBlock#PingDiagText</code>,
+<code>Border#PingDiagPanel</code>, <code>TextBlock#PingDiagTitle</code>, <code>TextBlock#PingDiagSubtitle</code>,
+<code>FontIcon#PingDiagCauseIcon</code>, <code>TextBlock#PingDiagPing</code>.</p>
+<p>Example: target <code>Border#PingDiagPanel</code>, style <code>CornerRadius=12</code>.</p>
+<h2>Credits</h2>
+<p>Access to the taskbar's XAML tree is based on the method used in Taskbar Fluent Media
+Player by Salyts (MIT license).</p>
+]]></content>
+        <author>
+            <name>Parallax373</name>
+            <uri>https://github.com/Parallax373</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Notify Enhanced 1.0.0]]></title>
+        <id>https://windhawk.net/mods/notify-enhanced#5e7dcdc529a0cbe9416460e1827060721889e0d6</id>
+        <link href="https://windhawk.net/mods/notify-enhanced"/>
+        <updated>2026-12-17T11:01:41.000Z</updated>
+        <content type="html"><![CDATA[<h1>Notify Enhanced</h1>
+<p>Notify Enhanced replaces the default Windows 11 toast banner with a compact
+notification island at the top center of your screen. It stays hidden while
+idle, animates in when a notification arrives, and retracts when it is done.
+Notification Center (Win+N) keeps working as usual.</p>
+<h2>Previews</h2>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-ios.webp" alt="Floating pill - iOS Dynamic Island">
+<strong>Floating pill — iOS Dynamic Island</strong></p>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-macos.webp" alt="Floating pill - macOS drop">
+<strong>Floating pill — macOS drop</strong></p>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-ios.webp" alt="Attached notch - iOS Dynamic Island">
+<strong>Attached notch — iOS Dynamic Island</strong></p>
+<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-macos.webp" alt="Attached notch - macOS drop">
+<strong>Attached notch — macOS drop</strong></p>
+<h2>Features</h2>
+<p><strong>Shape</strong></p>
+<ul>
+<li><strong>Attached notch</strong> sits flush with the top edge of the screen and blends in
+with curved shoulders.</li>
+<li><strong>Floating pill</strong> sits slightly below the top edge with fully rounded corners.</li>
+</ul>
+<p><strong>Animation</strong></p>
+<ul>
+<li><strong>iOS Dynamic Island</strong> drops in as a small icon pill, expands into the full
+card, then collapses back into the pill before tucking away.</li>
+<li><strong>macOS drop</strong> is a single smooth drop and retract, with no intermediate stage.</li>
+</ul>
+<p><strong>Appearance</strong></p>
+<ul>
+<li>Follows the Windows light or dark mode automatically, or can be forced to
+either theme.</li>
+<li>Frosted glass backdrop, with a solid tint fallback when Windows transparency
+effects are turned off.</li>
+<li>Adjustable size, corner radius, shoulder curve, position and colors.</li>
+<li>Ambient glow (Beta) tints the notch with the dominant color of the
+notification icon.</li>
+</ul>
+<p><strong>Interaction</strong></p>
+<ul>
+<li>Left-click opens the app or link behind the notification, or only dismisses it.</li>
+<li>Right-click, or the close button shown on hover, always dismisses.</li>
+<li>Auto-hide pauses while the cursor is over the notification.</li>
+<li>Optionally shows on whichever monitor currently has the cursor.</li>
+<li>Optional compact single-line pill when full-screen apps or games are active.</li>
+</ul>
+<p><strong>Sound</strong></p>
+<ul>
+<li>Keep the Windows default sound, mute notifications, or play your own file
+(.mp3, .wav, .m4a, .aac, .wma, .flac, .ogg).</li>
+</ul>
+<h2>Good to know</h2>
+<ul>
+<li>The native banner is hidden by default. Turn off <em>Hide Windows toast banner</em>
+if you want to see both.</li>
+<li>While the sound is set to <em>Custom file</em> or <em>Silent</em>, the native Windows
+banner sound is muted without changing your Windows settings.</li>
+<li>Notifications are read from the local Windows notification database in
+read-only mode and follow Windows Do Not Disturb and per-app banner settings
+(when <em>Compact notifications in full-screen</em> is enabled, notifications also
+display while Do Not Disturb is active over full-screen apps).</li>
+<li>Ambient glow is in Beta. Behavior and appearance may change in future versions.</li>
+</ul>
+<h2>Why Notify Enhanced is a separate mod</h2>
+<ul>
+<li><strong>Notification-only island:</strong> Unlike dock or persistent Dynamic Island mods,
+nothing stays on screen when idle. The island only appears when a notification
+arrives and retracts completely afterward.</li>
+<li><strong>Top-center morphing &amp; ambient flow:</strong> Unlike corner toast stylers, Notify
+Enhanced renders at the top center with either an attached curved-shoulder
+notch or floating pill, iOS Dynamic Island two-stage morphing or macOS drop
+animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
+</ul>
+]]></content>
+        <author>
+            <name>neel0012-r</name>
+            <uri>https://github.com/neel0012-r</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Radio Taskbar 1.0.2]]></title>
+        <id>https://windhawk.net/mods/radio-taskbar#cba598912148c7421dd095ab99f87dd023c31d43</id>
+        <link href="https://windhawk.net/mods/radio-taskbar"/>
+        <updated>2026-12-17T11:01:36.000Z</updated>
+        <content type="html"><![CDATA[<h1>Radio Taskbar</h1>
+<p>A lightweight, transparent internet radio player embedded directly into the Windows 11 taskbar.</p>
+<h2>Preview</h2>
+<p><img src="https://i.imgur.com/fhqyE35.png" alt="Screenshot"></p>
+<h2>Features</h2>
+<ul>
+<li><strong>Native Taskbar Integration:</strong> The widget is part of the taskbar's own layout. It is transparent and follows your Windows theme automatically.</li>
+<li><strong>Modern Windows 11 Flyout:</strong> Click the station name (or right-click the widget) to open a flyout with a scrollable station list, a play/pause button and an interactive volume slider.</li>
+<li><strong>Quick Controls:</strong>
+<ul>
+<li><strong>Left-click Play/Pause icon:</strong> Start or stop playback.</li>
+<li><strong>Left-click station name / Right-click widget:</strong> Open or close the station &amp; volume flyout.</li>
+<li><strong>Media keys (optional):</strong> Enable <em>Control the radio with media keys</em> in the settings to use Play/Pause, Next and Previous. They are only captured while the radio is playing, so other players keep working the rest of the time.</li>
+<li><strong>Mouse wheel:</strong> Scroll over the widget to adjust volume.</li>
+</ul>
+</li>
+</ul>
+<p><img src="https://i.imgur.com/HujrWgz.gif" alt="GIF"></p>
+<h2>Settings</h2>
+<ul>
+<li><strong>Maximum widget width (px):</strong> Maximum width before long station names are truncated with an ellipsis.</li>
+<li><strong>Widget text color:</strong> Custom hex color (e.g. <code>#FFFFFF</code> (white), <code>#00D4FF</code> (blue)) or <code>auto</code> to follow the active Windows theme.</li>
+<li><strong>Station name font size (px):</strong> Custom font size in pixels for the station name (<code>0</code> = default size).</li>
+<li><strong>Initial volume (0-100):</strong> Default audio volume when the mod loads.</li>
+<li><strong>Autoplay on startup:</strong> Automatically starts playing the selected station when the mod starts.</li>
+<li><strong>Control the radio with media keys:</strong> Off by default. While the radio plays, Play/Pause, Next and Previous keys control it instead of other players.</li>
+<li><strong>Radio Stations:</strong> Add your favorite stations using a <strong>Station name</strong> and a <strong>Stream URL</strong>. If the name is left empty, the URL is shown instead.</li>
+</ul>
+<h3>How to find compatible radio stream URLs</h3>
+<p>This mod plays direct <strong>MP3</strong> or <strong>AAC</strong> audio streams (HTTP/HTTPS). HLS playlists (<code>.m3u8</code>) are not supported.</p>
+<ol>
+<li>Go to <a href="https://www.radio-browser.info/">radio-browser.info</a>.</li>
+<li>Search for your desired radio station.</li>
+<li>Copy the direct stream URL and paste it into the <strong>Stream URL</strong> field in the mod settings.</li>
+</ol>
+<h3>Notes</h3>
+<ul>
+<li>Requires the Windows 11 taskbar. The first time the mod is enabled, Windhawk may show a &quot;Loading symbols&quot; window for <code>taskbar.dll</code>; this is normal and happens only once per Windows version.</li>
+<li>The widget is shown on the primary taskbar only.</li>
+<li>If a stream cannot be reached or the connection drops, playback stops and the widget switches back to the paused state.</li>
+<li><strong>Network access:</strong> The mod connects only to the stream URLs you enter, and only while a station is playing (or at sign-in with <em>Autoplay on startup</em> enabled). Nothing is contacted while playback is stopped.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Inotox</name>
+            <uri>https://github.com/Inotox</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Tray Icon Toggle 1.0]]></title>
         <id>https://windhawk.net/mods/tray-icon-toggle#83e9becff2b2f63154b2f293519b5e6c54bae199</id>
@@ -1092,156 +1281,6 @@ behind.</p>
         <author>
             <name>laodaoOo</name>
             <uri>https://github.com/laodaoOo</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Translucent Task Manager 1.0]]></title>
-        <id>https://windhawk.net/mods/translucent-taskmgr#ef9295be3b61ace2829344ccf1e9e9e2fd2302ff</id>
-        <link href="https://windhawk.net/mods/translucent-taskmgr"/>
-        <updated>2026-12-09T11:04:07.000Z</updated>
-        <content type="html"><![CDATA[<p>Gives the whole Task Manager window an acrylic backdrop, including the pages drawn with GDI
-(Processes, Performance, App history, Startup apps, Users, Details, Services).</p>
-<p><img src="https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/light-processes.png" alt="Processes, light">
-<img src="https://raw.githubusercontent.com/Andreigr0/translucent-taskmgr/main/screenshots/dark-performance.png" alt="Performance, dark"></p>
-<p>Requires Windows 11 22H2 or later, with transparency effects on. Like every acrylic window, it turns
-opaque while inactive.</p>
-<p>Notes:</p>
-<ul>
-<li>If the mod is enabled while Task Manager is open, the window is made one pixel wider for a moment
-to find the page shown. When it is minimized, maximized or snapped, the header of that page
-becomes transparent after the next page switch instead.</li>
-<li>Do not combine it with mods that also restyle Task Manager, such as translucent-windows (it sets
-the backdrop and frame of the same window) or task-manager-modernizer (it repaints the same lists).</li>
-</ul>
-<p>How it works:</p>
-<ul>
-<li>Those pages live in a layered child window (NativeHWNDHost) that Task Manager only fades in. It is
-kept at opacity 1: invisible, but still the composition layer that gets mouse input over the XAML
-islands. Every GDI window inside it (DirectUI grids, list views, Performance charts) is painted into
-a 32-bit buffer instead, its alpha rebuilt (list background -&gt; translucent tint), and copied into
-the main window, whose extended DWM frame keeps per-pixel alpha.</li>
-<li>Text is not drawn by GDI: ExtTextOutW calls are captured as glyph runs (same glyphs and GDI
-positions) and drawn with Direct2D as XAML does, after the alpha is rebuilt. By default the GDI text
-Task Manager creates in Segoe UI 15 px (the rows of Processes, Details and Services) uses Segoe UI
-Variable 17 px, weight 500 (a setting).</li>
-<li>The XAML parts (page backgrounds, header strip, Settings) are made transparent when a page of the
-content Frame is loaded (null backgrounds, so clicks still reach the GDI pages).</li>
-<li>Everything is undone when the mod is disabled, except the row font: fonts Task Manager already
-created keep Segoe UI Variable until it recreates them or restarts. The page backgrounds are put
-back as they were, but until Task Manager is restarted they no longer follow theme changes.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Andrey Gritsay</name>
-            <uri>https://github.com/Andreigr0</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Virtual Desktop Indicators 0.7]]></title>
-        <id>https://windhawk.net/mods/virtual-desktop-indicators#d6f26aded07141abf547fedcfaa4184eb088144e</id>
-        <link href="https://windhawk.net/mods/virtual-desktop-indicators"/>
-        <updated>2026-12-08T21:04:01.000Z</updated>
-        <content type="html"><![CDATA[<h1>Virtual Desktop Indicators</h1>
-<p>Displays the current virtual desktop on the Windows 11 taskbar as a badge,
-markers, or both.</p>
-<p>Virtual Desktop Indicators is a maintained continuation of <a href="https://windhawk.net/mods/taskbar-desktop-indicator">Taskbar Desktop Indicator</a>
-by <a href="https://github.com/simon-ami">Simon Benedict</a>.</p>
-<h2>What's new in this fork</h2>
-<ul>
-<li>A badge on Task View, Start, or a custom target that shows the current desktop number, total count, or both.</li>
-<li>Markers beside taskbar buttons, in the system tray, or at either taskbar edge, with support for custom XAML targets.</li>
-<li>Vertical taskbar support. Workspace markers stay in one column, and desktop numbers and names stay upright.</li>
-<li>Registry notifications detect desktop changes by default, including desktop renames and deletions.</li>
-</ul>
-<p>Markers can show one symbol per desktop, the desktop number in Roman or Arabic numerals, or the desktop name. You can customize symbols, colors, sizes, and the badge position. By default, both indicators are hidden when only one desktop exists.</p>
-<h2>Screenshot</h2>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/badge-total.png" alt="Workspace badge"> <br>
-<em>Workspace badge</em></p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/badge-fraction.png" alt="Fraction mode"> <br>
-<em>Fraction mode</em></p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/marker-indicator.png" alt="Workspace markers"> <br>
-<em>Workspace markers</em></p>
-<p><img src="https://raw.githubusercontent.com/Meteoni/meteoni-assets/main/virtual-desktop-indicators/roman-number.png" alt="Number mode"> <br>
-<em>Number mode</em></p>
-<h2>Notes</h2>
-<ul>
-<li>Windows 11 only</li>
-<li>Some marker presets can fall back to another position when the target is missing.</li>
-<li>The badge is hidden when its selected control is missing or hidden.</li>
-<li>If the indicator doesn't update when you switch desktops, set Change detection under
-Compatibility to COM notifications or Registry polling.</li>
-</ul>
-<h2>Finding a custom target</h2>
-<ol>
-<li>Open <a href="https://ramensoftware.com/uwpspy">UWPSpy</a>, select the <code>explorer.exe</code> process that owns the taskbar, and start a UWP inspection. With the inspector focused, hover over a taskbar control and press <code>Ctrl+D</code> to locate it in the visual tree.</li>
-<li>Choose the button or container that occupies the taskbar slot. If UWPSpy selects a text or icon inside it, go up to the enclosing control and read its XAML <code>Name</code> and class.</li>
-<li>Set <strong>Placement target</strong> to <strong>Custom</strong> under <strong>Taskbar badge</strong> or <strong>Taskbar markers</strong>. Start with <code>#Name</code>, for example <code>#ControlCenterButton</code> for Quick Settings. If several controls share that name, try the full <code>Class#Name</code>, for example <code>SystemTray.OmniButton#ControlCenterButton</code>. Choose a corner for the badge or <strong>Before</strong> or <strong>After</strong> for markers.</li>
-</ol>
-<p>A custom target must match exactly one visible taskbar element. Markers need room on
-the chosen side, and the badge must fit within the selected control.</p>
-<p>Try setting the target if a Windows update causes the indicator to disappear.</p>
-]]></content>
-        <author>
-            <name>meteoni</name>
-            <uri>https://github.com/Meteoni</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Cursor Theme Sync 0.5.1]]></title>
-        <id>https://windhawk.net/mods/cursor-theme-sync#8ddee4de143743b244cfc5545e3d85bc7cb11042</id>
-        <link href="https://windhawk.net/mods/cursor-theme-sync"/>
-        <updated>2026-12-08T21:03:50.000Z</updated>
-        <content type="html"><![CDATA[<h1>Cursor Theme Sync</h1>
-<p>Changes the system cursors with the Windows app theme:</p>
-<ul>
-<li>Dark: the cursors of the cursor scheme named in the &quot;Dark cursor scheme&quot; setting.
-The default is the built-in &quot;Windows Black&quot; scheme.</li>
-<li>Light: the cursor scheme named in the &quot;Light cursor scheme&quot; setting. If that setting is
-empty (the default), the cursor scheme selected in Windows Mouse settings.</li>
-</ul>
-<h2>Choosing your own cursors</h2>
-<p>Any cursor scheme that is installed in Windows can be used, for dark and for light. Install the cursor set the
-usual way (right click on its <code>.inf</code> &gt; Install, or add it in Mouse settings &gt; Pointers),
-then type the scheme name into the &quot;Dark cursor scheme&quot; or &quot;Light cursor
-scheme&quot; setting, for example <code>Windows 11 Fluent Cursors v3 Dark</code>. Installed schemes go by
-the name shown in the &quot;Scheme&quot; list of the Mouse settings (Control Panel &gt; Mouse &gt; Pointers).
-Built-in schemes go by their registry names, not by the names the list shows: type
-<code>Windows Black</code>, not <code>Windows Black (system scheme)</code>, and <code>Windows Aero</code> for the Windows
-default scheme (shown as &quot;Windows Default (system scheme)&quot;). The registry names are the
-value names under <code>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Schemes</code>;
-a trailing <code> (system scheme)</code> is ignored. The mod reads the file paths of that scheme
-from the registry (<code>HKCU</code> first, then <code>HKLM</code>, under
-<code>...\Control Panel\Cursors\Schemes</code>), so the files do not have to be renamed. You do not
-have to select the scheme in Mouse settings; the mod loads the files itself.</p>
-<p>The mod first reloads the scheme selected in Mouse settings and puts the named scheme on
-top of it. If the scheme is not found, or a cursor file of it is missing, that cursor shows
-the one of the scheme selected in Mouse settings and the reason is written to the mod log.
-The same holds for a scheme entry that is empty (for example the hand cursor of
-&quot;Windows Black&quot;). The pin (location select) and person
-(person select) cursors are changed too.</p>
-<h2>How it works</h2>
-<p>The theme is read from <code>HKCU\...\Themes\Personalize\AppsUseLightTheme</code> and watched
-for changes. The Windows color scheme is not changed and nothing is written to the
-registry. The cursors are replaced in memory only; in light mode, and when the mod is
-disabled, they are reloaded from the registry scheme (<code>SPI_SETCURSORS</code>).</p>
-<p>Something else can replace the cursors after the mod set them. When you sign in, Windows
-loads the registry scheme at about the same moment the mod starts, and no theme change
-follows if the theme did not change. For about four minutes after every pass the mod
-checks that its cursors are still on the system and applies the theme again if they are
-not. The mod notes <code>lastStart</code>, <code>lastRepair</code> and <code>repairCount</code> in its own storage.</p>
-<h2>Notes</h2>
-<ul>
-<li>With an empty &quot;Light cursor scheme&quot;, keep a light scheme (for example &quot;Windows Default&quot;)
-selected in Mouse settings. That scheme is what the mod shows in light mode. If a dark
-scheme is selected there, light mode shows it too.</li>
-<li>Other mods that replace the system cursors (for example mouse-cursor-themes,
-language-cursor or cursor-auto-hide) override each other with this mod when they run
-at the same time.</li>
-</ul>
-]]></content>
-        <author>
-            <name>Anqarium</name>
-            <uri>https://github.com/Anqarium</uri>
         </author>
     </entry>
 </feed>

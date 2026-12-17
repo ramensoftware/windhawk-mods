@@ -1925,7 +1925,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797494837795,
+        "updated": 1797505636542,
         "users": 8
       },
       "metadata": {
@@ -1944,8 +1944,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8470",
       "source": {
-        "sha256": "7c5c37eac2ace0dd0883bdd9bba4da34e26f9c3b8399f2ddf4f6b6dec369b354",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/554370928794c052439ed3591c23173913cfc4f3/mods/native-context-uninstaller.wh.cpp"
+        "sha256": "3c30cd53d1eabfe0df73e54ccc62b0e1b2b7a25f331ecc85b6211cacfee1c011",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e4b466a80e6ea75b6886818c7c0931a08638933e/mods/native-context-uninstaller.wh.cpp"
       }
     },
     "new-menu": {
@@ -2009,40 +2009,6 @@
       "source": {
         "sha256": "dac36e53e693c65b49432cefc0d597f2fb93cc0b4c465e0add4adb6c65cbe260",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b6d2087ab5010faa38bfac7b5c4a540939313b50/mods/notch-dock.wh.cpp"
-      }
-    },
-    "notify-enhanced": {
-      "details": {
-        "defaultSorting": 60,
-        "published": 1797318581167,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1797318581167,
-        "users": 6
-      },
-      "metadata": {
-        "architecture": [
-          "x86-64"
-        ],
-        "author": "neel0012-r",
-        "compilerOptions": "-ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -luser32 -lgdi32 -lwindowscodecs -luuid",
-        "description": "A Dynamic Island-style notification notch for Windows 11, with fluid animations, glass themes and custom sounds.",
-        "github": "https://github.com/neel0012-r",
-        "homepage": "https://github.com/neel0012-r/NotifyEnhanced",
-        "include": [
-          "explorer.exe",
-          "ShellExperienceHost.exe"
-        ],
-        "license": "GPL-3.0",
-        "name": "Notify Enhanced",
-        "version": "1.0.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8710",
-      "source": {
-        "sha256": "9eb125c8f03d880548483e307922485bf8863be859c77de73b743470600e72a2",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/b263f4a120a5f92dbcccc113ac279fc571148761/mods/notify-enhanced.wh.cpp"
       }
     },
     "office-skins": {
@@ -2170,36 +2136,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2366035f433f15fe53aee2d5c2795cf327f427fc/mods/pause-on-audio.wh.cpp"
       }
     },
-    "ping-diagnostics": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797271807951,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797271807951,
-        "users": 3
-      },
-      "metadata": {
-        "author": "Parallax373",
-        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi -ladvapi32",
-        "description": "A taskbar button with the current ping and a window that shows what causes connection problems: the router, the ISP or an app, plus Wi-Fi networks, ports in use and a problem log",
-        "github": "https://github.com/Parallax373",
-        "include": [
-          "explorer.exe",
-          "windhawk.exe"
-        ],
-        "license": "MIT",
-        "name": "Ping Diagnostics",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8751",
-      "source": {
-        "sha256": "002ed111d7c6979b2d8c9de46c2b1cba955261c843adb42bd0bcb9c233cee3d0",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/2c8cd51f6239d7b616d1ae696238169776b351cb/mods/ping-diagnostics.wh.cpp"
-      }
-    },
     "pinyin-default-chinese-on-switch": {
       "details": {
         "defaultSorting": 0,
@@ -2288,36 +2224,6 @@
       "source": {
         "sha256": "ddc53d120464449a8ec050a5797be3bb2c3baaf65322add7f55c0d7b267f4c84",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/8ef57ff641b9e9c598e3bc0242dd748d5ddaa5a0/mods/psychons-hyprland-windows.wh.cpp"
-      }
-    },
-    "radio-taskbar": {
-      "details": {
-        "defaultSorting": 10,
-        "published": 1797243055422,
-        "rating": 10,
-        "ratingBreakdown": [0, 0, 0, 0, 1],
-        "ratingUsers": 1,
-        "trendingSorting": 0,
-        "updated": 1797289666646,
-        "users": 1
-      },
-      "metadata": {
-        "author": "Inotox",
-        "compilerOptions": "-lole32 -loleaut32 -luser32 -lshell32 -ldwmapi -lcomctl32 -lruntimeobject",
-        "description": "Transparent radio widget integrated into the Windows 11 taskbar.",
-        "github": "https://github.com/Inotox",
-        "include": [
-          "explorer.exe",
-          "windhawk.exe"
-        ],
-        "license": "GPL-3.0-or-later",
-        "name": "Radio Taskbar",
-        "version": "1.0.2"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8706",
-      "source": {
-        "sha256": "4f0415fd26e77bcfa295bf824bb4e35b9e56ddc21339c436d7759d9a7efa7cb9",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/cb860988896e10f3318a83689aae6634f249c17e/mods/radio-taskbar.wh.cpp"
       }
     },
     "razer-mouse-control": {

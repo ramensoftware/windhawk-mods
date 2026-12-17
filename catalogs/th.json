@@ -8197,7 +8197,7 @@
         "rating": 10,
         "ratingBreakdown": [0, 0, 2, 2, 67],
         "ratingUsers": 71,
-        "reviews": 1,
+        "reviews": 2,
         "trendingSorting": 93.23817869491285,
         "updated": 1797346852000,
         "users": 1111
@@ -14809,6 +14809,36 @@
         "version": "1.3"
       }
     },
+    "notify-enhanced": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797505301000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797505301000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "neel0012-r",
+        "compilerOptions": "-ld2d1 -ldwrite -ld3d11 -ldxgi -ldwmapi -lshell32 -lole32 -loleaut32 -lruntimeobject -lshlwapi -lshcore -luser32 -lgdi32 -lwindowscodecs -luuid",
+        "description": "A Dynamic Island-style notification notch for Windows 11, with fluid animations, glass themes and custom sounds.",
+        "github": "https://github.com/neel0012-r",
+        "homepage": "https://github.com/neel0012-r/NotifyEnhanced",
+        "include": [
+          "explorer.exe",
+          "ShellExperienceHost.exe"
+        ],
+        "license": "GPL-3.0",
+        "name": "Notify Enhanced",
+        "version": "1.0.0"
+      }
+    },
     "now-playing-windhawk": {
       "details": {
         "defaultSorting": 5960,
@@ -15960,6 +15990,32 @@
         "version": "1.0.0"
       }
     },
+    "ping-diagnostics": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797505307000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797505307000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Parallax373",
+        "compilerOptions": "-DWIN32_LEAN_AND_MEAN -lole32 -loleaut32 -lruntimeobject -lshell32 -luser32 -liphlpapi -lws2_32 -lversion -lgdi32 -lwlanapi -ladvapi32",
+        "description": "A taskbar button with the current ping and a window that shows what causes connection problems: the router, the ISP or an app, plus Wi-Fi networks, ports in use and a problem log",
+        "github": "https://github.com/Parallax373",
+        "include": [
+          "explorer.exe",
+          "windhawk.exe"
+        ],
+        "license": "MIT",
+        "name": "Ping Diagnostics",
+        "version": "1.0"
+      }
+    },
     "pinned-items-double-click": {
       "details": {
         "defaultSorting": 9400,
@@ -16756,6 +16812,32 @@
         "license": "MIT",
         "name": "Radial Window Switcher",
         "version": "1.0.0"
+      }
+    },
+    "radio-taskbar": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797505296000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797505296000,
+        "users": 0
+      },
+      "metadata": {
+        "author": "Inotox",
+        "compilerOptions": "-lole32 -loleaut32 -luser32 -lshell32 -ldwmapi -lcomctl32 -lruntimeobject",
+        "description": "Transparent radio widget integrated into the Windows 11 taskbar.",
+        "github": "https://github.com/Inotox",
+        "include": [
+          "explorer.exe",
+          "windhawk.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Radio Taskbar",
+        "version": "1.0.2"
       }
     },
     "rdp-icon-refresh": {
