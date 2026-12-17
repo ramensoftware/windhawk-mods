@@ -9,7 +9,7 @@
 // @license         GPL-3.0-only
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -lcomctl32 -ld2d1 -ldwmapi -lgdi32 -lpsapi -lole32 -loleaut32 -lruntimeobject -lshlwapi -luxtheme -lcoremessaging
+// @compilerOptions -ld2d1 -ldwmapi -lpsapi -lole32 -loleaut32 -lruntimeobject -lshlwapi -lcoremessaging
 // ==/WindhawkMod==
 
 // GPL-3.0. Modified 2026-12-17 by Stephen Blake.
@@ -19,20 +19,36 @@
 /*
 # Aero Explorer Menus
 
-Styles the Windows 11 desktop and Explorer context menus and their submenus.
-Explorer window backgrounds, tabs and toolbars belong to Windows 11 File Explorer
-Styler. This mod does not open a XAML Diagnostics connection.
+The Windows 11 desktop and File Explorer context menus share one continuous
+blur across the command strip and the list. Submenus use the same tint.
+Enable **Show menu border** for an outline. Set **DWMBlurGlass config.ini**
+to follow its active light and dark colors and blur settings. Turn off
+**Follow DWMBlurGlass blur radius** to adjust blur independently.
+
+### Compatibility with File Explorer Styler
+
+[WindowGlass](https://github.com/ramensoftware/windhawk-mods/blob/0be6894bc141a085f00b96fd17ac178ebadb6a3e/mods/windows-11-file-explorer-styler.wh.cpp#L804-L828)
+can style the same desktop and Explorer controls. Its WindhawkBlur brush
+samples each composition target separately. A continuous blur across two
+popup windows needs a separate host backdrop, popup tracking and cleanup
+on the owning threads. Keeping this in a separate mod lets users choose
+those hooks independently of their theme and leaves XAML Diagnostics free.
+
+The [optional preset](https://github.com/stephenrblake/translucent-win11-context-menus/blob/main/explorer-glass.json)
+clears Explorer's toolbar **…** background so the glass shows through.
+Remove the SecondaryItemsControlShadowWrapper rule if you disable the mod.
+Other themes that paint or move the same controls can interfere.
 
 The first menu may use the Windows appearance while Windhawk resolves WinUI
-symbols. If no supported hooks are available, menus stay native.
+symbols. If no supported hooks are available, the mod leaves menus alone.
 
-The command strip and menu list share a blur surface. Enable **Show menu
-border** for a thin outline. Optionally point **DWMBlurGlass config.ini**
-at your local configuration to use its tint and blur amount. Clear **Follow
-DWMBlurGlass blur radius** to choose a radius without changing the tint.
-Close menus before updating.
+### Screenshots
 
-[Desktop and File Explorer screenshots](https://github.com/stephenrblake/translucent-win11-context-menus#screenshots)
+| Desktop | File Explorer |
+| :---: | :---: |
+| ![Desktop context menu over bamboo wallpaper](https://raw.githubusercontent.com/stephenrblake/translucent-win11-context-menus/cb65bb02ec98b1327823a543a7157136e72da79a/screenshots/desktop.png) | ![Folder menu with a shared background under the command strip and actions](https://raw.githubusercontent.com/stephenrblake/translucent-win11-context-menus/cb65bb02ec98b1327823a543a7157136e72da79a/screenshots/explorer.png) |
+
+These light-mode images are from an earlier build. The outer outline is off by default in 1.0.
 
 Based on Windows 11 File Explorer Styler by m417z, including the Gaussian
 blur implementation from TranslucentTB.
@@ -41,9 +57,6 @@ blur implementation from TranslucentTB.
 
 // ==WindhawkModSettings==
 /*
-- disableSharedMenuGlass: false
-  $name: Keep native context menus
-  $description: Turn off shared glass if the command strip or menu list is misaligned.
 - showMenuBorder: false
   $name: Show menu border
   $description: Draw a thin outline around desktop and Explorer menus and their submenus. The separator under the command strip stays visible either way.
@@ -55,7 +68,7 @@ blur implementation from TranslucentTB.
     menu after editing the file. Leave blank for the built-in glass tints.
 - followDwmBlurRadius: true
   $name: Follow DWMBlurGlass blur radius
-  $description: Compensate for Windows host backdrop blur in CustomBlur mode. Turn off to use the manual amount. Tint sync is independent.
+  $description: Compensate for the host backdrop in CustomBlur mode or use the global blur amount in AccentBlur mode when its override is enabled. Turn off to use the manual amount. Tint sync is independent.
 - menuBlurRadius: 12
   $name: Menu blur radius
   $description: Additional Gaussian blur from 0 to 50 when automatic blur is off or unavailable. Zero keeps the Windows backdrop blur.
@@ -104,16 +117,6 @@ namespace wge = winrt::Windows::Graphics::Effects;
 namespace awge = ABI::Windows::Graphics::Effects;
 static std::atomic_bool unloading{}, hooksReady{};
 
-// https://stackoverflow.com/a/51274008
-template <auto fn>
-struct deleter_from_fn {
-    template <typename T>
-    constexpr void operator()(T* arg) const {
-        fn(arg);
-    }
-};
-using string_setting_unique_ptr =
-    std::unique_ptr<const WCHAR[], deleter_from_fn<Wh_FreeStringSetting>>;
 // Blur background implementation, copied from TranslucentTB.
 ////////////////////////////////////////////////////////////////////////////////
 // clang-format off
@@ -481,6 +484,8 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     std::wstring configPath;
     FrameworkElement::Loaded_revoker loaded;
     FrameworkElement::Unloaded_revoker unloaded;
+    FrameworkElement::SizeChanged_revoker resized;
+    FrameworkElement::LayoutUpdated_revoker layout;
 
     std::shared_ptr<MenuDispatcher> dispatcher;
     winrt::Windows::UI::Composition::Compositor compositor{nullptr};
@@ -494,35 +499,111 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     bool updating{};
     ULONGLONG fastUntil{};
     bool optedOut{};
+    wf::IInspectable savedAcrylic{nullptr};
     void RestoreMaterial() noexcept {
         if (!optedOut)
             return;
         try {
-            if (auto e = command.get(); e && !e.IsLoaded()) {
+            // Restore only our own null override, including on live disable.
+            // The original value belongs to this presenter and UI thread.
+            if (auto e = command.get()) {
                 auto dp =
                     submenu
                         ? muxc::MenuFlyoutPresenter::SystemBackdropProperty()
                         : muxc::Primitives::CommandBarFlyoutCommandBar::SystemBackdropProperty();
-                if (!e.ReadLocalValue(dp))
-                    e.ClearValue(dp);
+                if (!e.ReadLocalValue(dp)) {
+                    if (savedAcrylic)
+                        e.SetValue(dp, savedAcrylic);
+                    else
+                        e.ClearValue(dp);
+                }
+                savedAcrylic = nullptr;
                 optedOut = false;
             }
         } catch (...) {
         }
     }
     void PrepareMaterial(FrameworkElement const& e) {
-        // Suppress only a template default, before WinUI connects the popup.
-        // Never replace an app-provided material or own a backdrop target.
+        if (toolbarOverflow)
+            return;
+        // Sort can supply a local DesktopAcrylicBackdrop on its menu list.
+        // Only suppress it before connection. Leave other materials alone.
         if (optedOut || e.IsLoaded())
             return;
         auto dp = submenu ? muxc::MenuFlyoutPresenter::SystemBackdropProperty()
                           : muxc::Primitives::CommandBarFlyoutCommandBar::SystemBackdropProperty();
-        if (e.ReadLocalValue(dp) != DependencyProperty::UnsetValue())
-            return;
+        auto local = e.ReadLocalValue(dp);
+        if (local != DependencyProperty::UnsetValue()) {
+            if (!submenu || !local ||
+                winrt::get_class_name(local) != L"Microsoft.UI.Xaml.Media.DesktopAcrylicBackdrop")
+                return;
+            savedAcrylic = local;
+        }
         e.SetValue(dp, nullptr);
         optedOut = true;
     }
     bool submenu{};
+    bool toolbarOverflow{};
+    struct CloseTransition {
+        uint32_t index;
+        VisualTransition transition;
+    };
+    winrt::weak_ref<VisualStateGroup> displayModes;
+    std::vector<CloseTransition> removedTransitions;
+
+    void RestoreCloseTransitions() noexcept {
+        try {
+            if (auto group = displayModes.get()) {
+                auto transitions = group.Transitions();
+                for (auto it = removedTransitions.rbegin(); it != removedTransitions.rend(); ++it)
+                    transitions.InsertAt(std::min(it->index, transitions.Size()), it->transition);
+            }
+        } catch (...) {
+            Wh_Log(L"Overflow template unavailable during restoration");
+        }
+        removedTransitions.clear();
+        displayModes = {};
+    }
+
+    void SkipOverflowClose(muxc::Grid const& root) noexcept {
+        if (!removedTransitions.empty())
+            return;
+        try {
+            // Only touch the CommandBar template that owns this popup. The
+            // presenter also has a LayoutRoot in a different name scope.
+            auto popup = root.FindName(L"OverflowPopup").try_as<muxc::Primitives::Popup>();
+            if (!popup)
+                popup = root.Parent().try_as<muxc::Primitives::Popup>();
+            if (!popup || popup.Name() != L"OverflowPopup" || popup.Child() != root)
+                return;
+            auto layout = popup.Parent().try_as<muxc::Grid>();
+            if (!layout)
+                layout = root.FindName(L"LayoutRoot").try_as<muxc::Grid>();
+            if (!layout || layout.Name() != L"LayoutRoot")
+                return;
+            for (auto group : VisualStateManager::GetVisualStateGroups(layout)) {
+                if (group.Name() != L"DisplayModeStates")
+                    continue;
+                auto transitions = group.Transitions();
+                removedTransitions.reserve(transitions.Size());
+                displayModes = winrt::make_weak(group);
+                for (auto i = transitions.Size(); i > 0; --i) {
+                    auto t = transitions.GetAt(i - 1);
+                    auto from = t.From();
+                    auto to = t.To();
+                    if ((to == L"CompactClosed" && (from == L"CompactOpenUp" || from == L"CompactOpenDown")) ||
+                        (to == L"MinimalClosed" && (from == L"MinimalOpenUp" || from == L"MinimalOpenDown")) ||
+                        (to == L"HiddenClosed" && (from == L"HiddenOpenUp" || from == L"HiddenOpenDown"))) {
+                        transitions.RemoveAt(i - 1);
+                        removedTransitions.push_back({i - 1, t});
+                    }
+                }
+                return;
+            }
+        } catch (...) {
+            RestoreCloseTransitions();
+        }
+    }
     static constexpr auto tag = L"AeroMenus.SharedOwner";
     struct Pair {
         HWND below{};
@@ -606,6 +687,22 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
             LONG side = static_cast<LONG>(ceil(10 * scale));
             LONG top = static_cast<LONG>(ceil(2 * scale));
             LONG bottom = static_cast<LONG>(ceil(18 * scale));
+            if (toolbarOverflow) {
+                // CommandBar reserves an extra row below the presenter for
+                // animation. Read its measured size rather than assuming 48 DIP.
+                auto wrapper = Media::VisualTreeHelper::GetParent(bar);
+                auto root = Media::VisualTreeHelper::GetParent(wrapper).try_as<muxc::Grid>();
+                if (!root || root.Name() != L"OverflowContentRoot")
+                    return {};
+                SkipOverflowClose(root);
+                for (auto child : root.Children()) {
+                    auto row = child.try_as<FrameworkElement>();
+                    if (row && row.Name() == L"WindowedPopupPadding") {
+                        bottom += lround(row.ActualHeight() * scale);
+                        break;
+                    }
+                }
+            }
             for (int i = 0; i < windows.count; i++) {
                 auto [hwnd, r] = windows.items[i];
                 if (abs(GetDpiForWindow(hwnd) - 96 * scale) > 1)
@@ -704,6 +801,9 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
     }
 
     void StopSharing() noexcept {
+        resized.revoke();
+        layout.revoke();
+        RestoreCloseTransitions();
         try {
             if (timer)
                 timer.Stop();
@@ -717,8 +817,8 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
         ResetSurface();
     }
     ~MenuGlass() {
-        StopSharing();
         RestoreMaterial();
+        StopSharing();
     }
 
     using DesktopTarget = winrt::Windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -735,7 +835,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
         winrt::com_ptr<DesktopInterop> interop;
         winrt::check_hresult(compositor.as<::IUnknown>()->QueryInterface(iid, interop.put_void()));
         BOOL enabled = TRUE;
-        winrt::check_hresult(DwmSetWindowAttribute(window, 17, &enabled, sizeof(enabled)));
+        winrt::check_hresult(DwmSetWindowAttribute(window, DWMWA_USE_HOSTBACKDROPBRUSH, &enabled, sizeof(enabled)));
         DesktopTarget target{nullptr};
         winrt::check_hresult(
             interop->CreateDesktopWindowTarget(window, FALSE, winrt::put_abi(target)));
@@ -850,12 +950,12 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                     DestroyWindow(std::exchange(glass, nullptr));
                     return;
                 }
-                int corner = 2;
-                DWORD noBorder = 0xfffffffe;
+                auto corner = DWMWCP_ROUND;
+                DWORD noBorder = DWMWA_COLOR_NONE;
                 BOOL dark = ExplorerUsesDarkTheme();
-                DwmSetWindowAttribute(glass, 20, &dark, sizeof(dark));
-                DwmSetWindowAttribute(glass, 33, &corner, sizeof(corner));
-                DwmSetWindowAttribute(glass, 34, &noBorder, sizeof(noBorder));
+                DwmSetWindowAttribute(glass, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+                DwmSetWindowAttribute(glass, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+                DwmSetWindowAttribute(glass, DWMWA_BORDER_COLOR, &noBorder, sizeof(noBorder));
 
                 if (!compositor) {
                     dispatcher = threadDispatcher;
@@ -887,7 +987,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 ResetSurface();
                 return;
             }
-            if (layers.empty())
+            if (!toolbarOverflow && layers.empty())
                 ClearLayers(bar);
             under = pair.below;
             last = r;
@@ -911,6 +1011,16 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 if (auto self = weak.lock())
                     self->SyncSurface();
             });
+            // Respond to layout changes without waiting for the next poll.
+            // Keep the timer for HWND-only moves and delayed edge flips.
+            if (auto presenter = command.get()) {
+                auto update = [weak = weak_from_this()](auto&&, auto&&) {
+                    if (auto self = weak.lock(); self && self->timer)
+                        self->SyncSurface();
+                };
+                resized = presenter.SizeChanged(winrt::auto_revoke, update);
+                layout = presenter.LayoutUpdated(winrt::auto_revoke, update);
+            }
             timer.Start();
             SyncSurface();
         } catch (...) {
@@ -918,9 +1028,7 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
         }
     }
     void Attach(FrameworkElement const& e, bool list) {
-        string_setting_unique_ptr path(Wh_GetStringSetting(L"dwmBlurGlassConfig"));
-        if (path)
-            configPath = path.get();
+        configPath = WindhawkUtils::StringSetting::make(L"dwmBlurGlassConfig").get();
         command = winrt::make_weak(e);
         submenu = list;
         loaded = e.Loaded(winrt::auto_revoke, [weak = weak_from_this()](auto&&, auto&&) {
@@ -928,8 +1036,19 @@ struct MenuGlass : std::enable_shared_from_this<MenuGlass> {
                 self->StartSharing();
         });
         unloaded = e.Unloaded(winrt::auto_revoke, [weak = weak_from_this()](auto&&, auto&&) {
-            if (auto self = weak.lock())
+            if (auto self = weak.lock()) {
                 self->StopSharing();
+                // Cached flyouts can predate a reload. If we first saw the
+                // presenter after loading, prepare it between openings.
+                if (self->submenu && !self->toolbarOverflow && !self->optedOut && !unloading) {
+                    try {
+                        if (auto element = self->command.get())
+                            self->PrepareMaterial(element);
+                    } catch (...) {
+                        Wh_Log(L"Could not prepare cached menu material");
+                    }
+                }
+            }
         });
         PrepareMaterial(e);
         if (e.IsLoaded())
@@ -1063,7 +1182,7 @@ static bool IsExplorerThread() {
     return found;
 }
 
-static void ObservePresenter(void* raw) noexcept {
+static void ObservePresenter(void* raw, bool toolbar = false) noexcept {
     static thread_local bool busy = false;
     if (!raw || busy || unloading || !hooksReady)
         return;
@@ -1088,7 +1207,18 @@ static void ObservePresenter(void* raw) noexcept {
         }
         auto bar = obj.try_as<MenuBar>();
         auto list = obj.try_as<MenuList>();
-        if ((!bar && !list) || !IsExplorerThread() || Wh_GetIntSetting(L"disableSharedMenuGlass") ||
+        // The toolbar overflow popup is a Grid, not a MenuFlyoutPresenter.
+        // Match the same shadow wrapper as File Explorer Styler's WindowGlass.
+        if (toolbar) {
+            auto presenter = obj.try_as<FrameworkElement>();
+            if (!presenter || presenter.Name() != L"SecondaryItemsControl")
+                return;
+            auto wrapper = Media::VisualTreeHelper::GetParent(presenter).try_as<muxc::Grid>();
+            if (!wrapper || wrapper.Name() != L"SecondaryItemsControlShadowWrapper")
+                return;
+        } else if (!bar && !list)
+            return;
+        if (!IsExplorerThread() ||
             !winrt::Windows::UI::ViewManagement::UISettings().AdvancedEffectsEnabled() ||
             winrt::Windows::UI::ViewManagement::AccessibilitySettings().HighContrast())
             return;
@@ -1109,7 +1239,8 @@ static void ObservePresenter(void* raw) noexcept {
                 return;
             menuQueues.insert_or_assign(GetCurrentThreadId(), winrt::make_weak(queue));
         }
-        shared->Attach(e, !!list);
+        shared->toolbarOverflow = toolbar;
+        shared->Attach(e, !!list || toolbar);
         menus.push_back(shared);
     } catch (...) {
         auto hr = winrt::to_hresult();
@@ -1122,7 +1253,13 @@ static void ObservePresenter(void* raw) noexcept {
 using PresenterFn = HRESULT(WINAPI*)(void*, void*);
 using LoadedFn = HRESULT(WINAPI*)(void*, void*, void*);
 static PresenterFn prepareOriginal, childOriginal;
-static LoadedFn loadedOriginal;
+static LoadedFn loadedOriginal, overflowLoadedOriginal;
+static HRESULT WINAPI OverflowLoaded(void* self, void* sender, void* args) {
+    HRESULT hr = overflowLoadedOriginal(self, sender, args);
+    if (SUCCEEDED(hr))
+        ObservePresenter(sender, true);
+    return hr;
+}
 static HRESULT WINAPI Prepare(void* self, void* presenter) {
     HRESULT hr = prepareOriginal(self, presenter);
     if (SUCCEEDED(hr))
@@ -1147,6 +1284,10 @@ static HRESULT WINAPI Loaded(void* self, void* sender, void* args) {
 static bool InstallHooks(HMODULE module) {
     // Microsoft.UI.Xaml.dll
     WindhawkUtils::SYMBOL_HOOK hooks[] = {
+        {{L"?OnSecondaryItemsControlLoaded@CommandBar@DirectUI@@AEAAJPEAUIInspectable@@PEAUIRoutedEventArgs@Xaml@UI@Microsoft@ABI@@@Z"},
+         &overflowLoadedOriginal,
+         OverflowLoaded,
+         true},
         {{L"?PreparePresenter@FlyoutBase@DirectUI@@AEAAJPEAUIControl@Controls@Xaml@UI@Microsoft@ABI@@@Z"},
          &prepareOriginal,
          Prepare,
@@ -1171,40 +1312,110 @@ static bool InstallHooks(HMODULE module) {
     return true;
 }
 
-static HANDLE stopEvent, worker;
-static DWORD WINAPI WaitForWinUI(void*) {
-    do {
-        HMODULE modules[2048];
-        DWORD bytes = 0;
-        if (!EnumProcessModules(GetCurrentProcess(), modules, sizeof(modules), &bytes))
+// Register before scanning so an indirect dependency load cannot fall
+// between the initial enumeration and the wait. Resolve all functions up front.
+static HANDLE stopEvent, loadedEvent, worker;
+static void* loaderCookie;
+struct LoaderString {
+    USHORT length, capacity;
+    const wchar_t* data;
+};
+struct LoaderEntry {
+    ULONG flags;
+    const LoaderString* fullName;
+    const LoaderString* baseName;
+    void* base;
+    ULONG size;
+};
+using LoadCallback = void(NTAPI*)(ULONG, const LoaderEntry*, void*);
+using RegisterLoader = LONG(NTAPI*)(ULONG, LoadCallback, void*, void**);
+static LONG(NTAPI* unregisterLoader)(void*);
+static LONG(NTAPI* signalEvent)(HANDLE, LONG*);
+
+// Called under the loader lock. Only inspect the counted basename and
+// signal via ntdll. The worker validates the runtime path outside the lock.
+static void NTAPI OnDllChange(ULONG reason, const LoaderEntry* entry, void* event) {
+    if (reason != 1 || !entry || !entry->baseName)
+        return;
+    static constexpr wchar_t name[] = L"microsoft.ui.xaml.dll";
+    auto base = entry->baseName;
+    if (!base->data || base->length != sizeof(name) - sizeof(wchar_t))
+        return;
+    for (size_t i = 0; i < ARRAYSIZE(name) - 1; ++i) {
+        wchar_t c = base->data[i];
+        if (c >= L'A' && c <= L'Z')
+            c += L'a' - L'A';
+        if (c != name[i])
+            return;
+    }
+    signalEvent(event, nullptr);
+}
+
+static void StopWatchingLoads() {
+    if (loaderCookie && unregisterLoader(loaderCookie) >= 0)
+        loaderCookie = nullptr;
+}
+
+static HMODULE FindWinUI() {
+    HMODULE modules[2048];
+    DWORD bytes = 0;
+    if (!EnumProcessModules(GetCurrentProcess(), modules, sizeof(modules), &bytes))
+        return nullptr;
+    for (size_t i = 0; i < std::min<size_t>(bytes / sizeof(HMODULE), ARRAYSIZE(modules)); i++) {
+        wchar_t path[MAX_PATH];
+        DWORD length = GetModuleFileNameW(modules[i], path, ARRAYSIZE(path));
+        if (!length || length >= ARRAYSIZE(path) ||
+            _wcsicmp(PathFindFileNameW(path), L"Microsoft.UI.Xaml.dll") ||
+            !StrStrIW(path, L"Microsoft.WindowsAppRuntime"))
             continue;
-        for (size_t i = 0; i < std::min<size_t>(bytes / sizeof(HMODULE), ARRAYSIZE(modules)); i++) {
-            wchar_t name[64], path[MAX_PATH];
-            if (!GetModuleBaseNameW(GetCurrentProcess(), modules[i], name, ARRAYSIZE(name)) ||
-                _wcsicmp(name, L"Microsoft.UI.Xaml.dll") ||
-                !GetModuleFileNameW(modules[i], path, ARRAYSIZE(path)) ||
-                !StrStrIW(path, L"Microsoft.WindowsAppRuntime"))
-                continue;
-            HMODULE module{};
-            if (!GetModuleHandleExW(0, path, &module))
-                continue;
-            bool installed = InstallHooks(module);
+        HMODULE module{};
+        if (GetModuleHandleExW(0, path, &module))
+            return module;
+    }
+    return nullptr;
+}
+
+static DWORD WINAPI WaitForWinUI(void*) {
+    HANDLE events[]{stopEvent, loadedEvent};
+    while (WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
+        if (auto module = FindWinUI()) {
+            StopWatchingLoads();
+            const bool installed = !unloading && InstallHooks(module);
             FreeLibrary(module);
             if (!installed)
                 Wh_Log(L"WinUI symbols unavailable; menus unchanged");
-            return 0;
+            break;
         }
-    } while (WaitForSingleObject(stopEvent, 500) == WAIT_TIMEOUT);
+    }
     return 0;
 }
+
 BOOL Wh_ModInit() {
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    return stopEvent != nullptr;
+    // Start signaled to cover modules loaded before our hook became active.
+    loadedEvent = CreateEventW(nullptr, FALSE, TRUE, nullptr);
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    auto registerLoader = reinterpret_cast<RegisterLoader>(
+        GetProcAddress(ntdll, "LdrRegisterDllNotification"));
+    unregisterLoader = reinterpret_cast<decltype(unregisterLoader)>(
+        GetProcAddress(ntdll, "LdrUnregisterDllNotification"));
+    signalEvent = reinterpret_cast<decltype(signalEvent)>(GetProcAddress(ntdll, "NtSetEvent"));
+    if (!stopEvent || !loadedEvent || !registerLoader || !unregisterLoader || !signalEvent ||
+        registerLoader(0, OnDllChange, loadedEvent, &loaderCookie) < 0) {
+        if (stopEvent)
+            CloseHandle(stopEvent);
+        if (loadedEvent)
+            CloseHandle(loadedEvent);
+        return FALSE;
+    }
+    return TRUE;
 }
 void Wh_ModAfterInit() {
     worker = CreateThread(nullptr, 0, WaitForWinUI, nullptr, 0, nullptr);
-    if (!worker)
+    if (!worker) {
+        StopWatchingLoads();
         Wh_Log(L"Could not start symbol lookup, keeping native menus");
+    }
 }
 void Wh_ModBeforeUninit() {
     unloading = true;
@@ -1214,47 +1425,43 @@ void Wh_ModBeforeUninit() {
         WaitForSingleObject(worker, INFINITE);
         CloseHandle(worker);
     }
+    // The worker can also unregister after discovery. Join it first.
+    StopWatchingLoads();
+    CloseHandle(loadedEvent);
     CloseHandle(stopEvent);
 }
+static void ReleaseThreadMenus() noexcept {
+    decltype(menus){}.swap(menus);
+    threadDispatcher.reset();
+}
+
 void Wh_ModUninit() {
-    // XAML revokers and composition surfaces belong to the UI thread.
-    // Never pass executable callbacks or stack addresses in window messages.
     decltype(menuQueues) queues;
     {
         std::lock_guard guard(threadsMutex);
         queues.swap(menuQueues);
     }
+
+    // Post every cleanup before waiting. The dispatcher may cancel a queued
+    // handler on shutdown, so use the lifetime of the WinRT delegates as the
+    // completion barrier. Do not hold a queue or the registry lock while waiting.
     for (auto& [id, weak] : queues) {
         try {
             auto queue = weak.get();
             if (!queue)
                 continue;
-            if (queue.HasThreadAccess()) {
-                menus.clear();
-                threadDispatcher.reset();
-            } else if (!queue.TryEnqueue(
+            if (!queue.TryEnqueue(
                            winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::High,
-                           []() noexcept {
-                               menus.clear();
-                               threadDispatcher.reset();
-                           })) {
+                           []() noexcept { ReleaseThreadMenus(); })) {
                 Wh_Log(L"Menu dispatcher %lu is shutting down", id);
             }
         } catch (...) {
             Wh_Log(L"Menu dispatcher %lu unavailable during shutdown", id);
         }
     }
-    // C++/WinRT tracks outstanding delegates, including queued cleanup.
-    // Bound the wait even if an Explorer window stops responding.
-    const auto deadline = GetTickCount64() + 1000;
-    while (winrt::get_module_lock() && GetTickCount64() < deadline)
+    queues.clear();
+    // Includes queued cleanup, outstanding timer callbacks and effect objects.
+    // Never unload callback code or permanently pin an old copy in Explorer.
+    while (winrt::get_module_lock())
         Sleep(10);
-    // A dispatcher may release a queued timer delegate after teardown.
-    // Retain code only if WinRT objects are still outstanding at unload.
-    if (winrt::get_module_lock()) {
-        Wh_Log(L"Retaining the module for outstanding WinRT callbacks");
-        HMODULE retained{};
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                           reinterpret_cast<LPCWSTR>(&Wh_ModUninit), &retained);
-    }
 }
