@@ -1,3 +1,15 @@
+## 2.1.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/a55b7f74b8564ff39c8539c8ad983ce130c54e9b/mods/siri-plus-launchpad.wh.cpp))
+
+* The settings' scroll bar and the page dots beside the apps can be dragged. Touchpads scroll smoothly in the apps' grid, and touchpad drivers that scroll with scroll-bar messages now work too.
+* New option: a shortcut of your own that opens and closes the launcher from any program (none by default).
+* New option: Original Siri can open with Applications already shown.
+* Tabs can be reordered: right-click a tab → Move left / Move right.
+* New option for docks that hide when Windows' Start or Search comes up (such as Nexus Dock): the Windows key alone opens the launcher without Windows activating Start or Search behind it.
+* An HTTP 403 from the AI service now explains that it usually comes from the country or the network, not the key, and points to Windows voice typing, which needs no key.
+* App icons that Windows returns without color while its icon cache is busy are requested again and replaced.
+* New option: Mac-style icon tiles. Every app's icon becomes a rounded-square tile. Square icons and round (Android) icons fill the tile, and logos sit on a tile that is automatic, light, dark, a custom color or the icon's most common color. Off by default.
+* The mod's page and its Help link to the Windhawk Mods by Thiago Discord server.
+
 ## 2.0.1 ([Dec 8, 2026](https://github.com/ramensoftware/windhawk-mods/blob/8026b3a18cd04cca3a455e32562671dc6bb261c5/mods/siri-plus-launchpad.wh.cpp))
 
 * Turning on the Drop shelf in the launcher's own settings now works at once: dragging a file to the top of the screen or shaking it opens the shelf. Before, it only started after the setting was changed in Windhawk.

@@ -1,3 +1,8 @@
+## 0.10.0 ([Dec 17, 2026](https://github.com/ramensoftware/windhawk-mods/blob/5e9dbbe49db55251a0e896cf78b6468999abca2a/mods/outlook-refined.wh.cpp))
+
+* Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message; where the organization blocks moving items between accounts, the new message gets the recipients, subject and text written so far. New setting: Switch From in place.
+* The readme now opens with what the mod does, followed by a short note on Analytic Endeavors, who made it, with a link to its website.
+
 ## 0.9.1 ([Dec 12, 2026](https://github.com/ramensoftware/windhawk-mods/blob/61116a2f1ce703ae72ab03ef000620b80f366572/mods/outlook-refined.wh.cpp))
 
 * Snooze choices: Outlook's snooze menus (the right-click Snooze flyout and the ribbon's Snooze button) now offer Later today, Tomorrow AM (9:00 AM), Tomorrow PM (1:00 PM), This weekend (Saturday 9:00 AM), Next Monday and Next Tuesday (9:00 AM), and Choose a date. "Next" means the next one after today. The new Snooze choices setting turns it off. Times follow Outlook's 12 or 24-hour clock, a choice a week out shows its date, and late in the day, when Outlook leaves out Later today, the choices take the presets' place. A message open in a window of its own keeps Outlook's presets.

@@ -2,12 +2,49 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-16T15:00:49.000Z</updated>
+    <updated>2026-12-17T08:02:24.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Siri Plus Launchpad 2.1.0]]></title>
+        <id>https://windhawk.net/mods/siri-plus-launchpad#a55b7f74b8564ff39c8539c8ad983ce130c54e9b</id>
+        <link href="https://windhawk.net/mods/siri-plus-launchpad"/>
+        <updated>2026-12-17T08:02:24.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>The settings' scroll bar and the page dots beside the apps can be dragged. Touchpads scroll smoothly in the apps' grid, and touchpad drivers that scroll with scroll-bar messages now work too.</li>
+<li>New option: a shortcut of your own that opens and closes the launcher from any program (none by default).</li>
+<li>New option: Original Siri can open with Applications already shown.</li>
+<li>Tabs can be reordered: right-click a tab → Move left / Move right.</li>
+<li>New option for docks that hide when Windows' Start or Search comes up (such as Nexus Dock): the Windows key alone opens the launcher without Windows activating Start or Search behind it.</li>
+<li>An HTTP 403 from the AI service now explains that it usually comes from the country or the network, not the key, and points to Windows voice typing, which needs no key.</li>
+<li>App icons that Windows returns without color while its icon cache is busy are requested again and replaced.</li>
+<li>New option: Mac-style icon tiles. Every app's icon becomes a rounded-square tile. Square icons and round (Android) icons fill the tile, and logos sit on a tile that is automatic, light, dark, a custom color or the icon's most common color. Off by default.</li>
+<li>The mod's page and its Help link to the Windhawk Mods by Thiago Discord server.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Thiago Silva</name>
+            <uri>https://github.com/brideinflame-rgb</uri>
+        </author>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Outlook Refined 0.10.0]]></title>
+        <id>https://windhawk.net/mods/outlook-refined#5e9dbbe49db55251a0e896cf78b6468999abca2a</id>
+        <link href="https://windhawk.net/mods/outlook-refined"/>
+        <updated>2026-12-17T08:02:19.000Z</updated>
+        <content type="html"><![CDATA[<ul>
+<li>Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message; where the organization blocks moving items between accounts, the new message gets the recipients, subject and text written so far. New setting: Switch From in place.</li>
+<li>The readme now opens with what the mod does, followed by a short note on Analytic Endeavors, who made it, with a link to its website.</li>
+</ul>
+]]></content>
+        <author>
+            <name>Analytic Endeavors</name>
+            <uri>https://github.com/ae-reid-havens</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Smart Process Priority & RAM Optimizer 1.1.2]]></title>
         <id>https://windhawk.net/mods/smart-process-priority-ram-optimizer#ef9b60c1d6fce206c14905657af10ad521763b5a</id>
@@ -421,66 +458,6 @@ is for the ones you never want to see.</p>
         <author>
             <name>babamohammed</name>
             <uri>https://github.com/babamohammed2022</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Windows Anytime Upgrade Restorer 1.0]]></title>
-        <id>https://windhawk.net/mods/windows-anytime-upgrade-restorer#8f2651af5f25b116bdf814d154567b289c2a5e32</id>
-        <link href="https://windhawk.net/mods/windows-anytime-upgrade-restorer"/>
-        <updated>2026-12-15T13:02:08.000Z</updated>
-        <content type="html"><![CDATA[<h1>Windows Anytime Upgrade Control Panel Restorer</h1>
-<p>Restores the decorational Windows Anytime Upgrade Application. You can launch it from &quot;Control Panel\System and Security&quot;.
-This mod downloads WindowsAnytimeUpgradeui.exe and dui70.dll from the Microsoft Symbol Server (msdl.microsoft.com) and uses these files for the application. Downloads happen on the first tool-process start after enabling the mod, and again whenever a cached file is missing or fails validation. The files are stored in Windhawk mod storage and are checked against pinned SHA-256 hashes before use.</p>
-<p>Supported languages are English, Italian, Spanish, French, Portuguese, and German. The language is selected automatically based on the current Windows display language.</p>
-<p>Not-supported languages will use English.</p>
-<h2>WARNING</h2>
-<p>This application should only show &quot;Windows Anytime Upgrade is not in this edition of Windows&quot;. But if it doesn't, and it shows upgrade options, then keep in mind that this application CANNOT upgrade Windows editions. It is only for decoration.</p>
-<p><img src="https://raw.githubusercontent.com/RandomGuy5747/windhawk-preview/refs/heads/main/preview1.PNG" alt="preview1"></p>
-]]></content>
-        <author>
-            <name>RandomGuy5747</name>
-            <uri>https://github.com/RandomGuy5747</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Snipping Tool Recording Frame Rate 0.2.0]]></title>
-        <id>https://windhawk.net/mods/snipping-tool-recording-fps#d1857c046f948420cfdffa07dabeb6a246e5baf4</id>
-        <link href="https://windhawk.net/mods/snipping-tool-recording-fps"/>
-        <updated>2026-12-15T08:00:43.000Z</updated>
-        <content type="html"><![CDATA[<h1>Snipping Tool Recording Frame Rate</h1>
-<p>Sets the frame rate of new MP4 encoding profiles created directly by Snipping
-Tool. The default is 60 FPS. Change <strong>Target frame rate</strong> in the mod's settings
-to an integer from 30 to 120. Out-of-range values are limited to the nearest
-end of this range.
-Enable <strong>Match monitor refresh rate</strong> to use the current refresh rate of the
-monitor under the pointer. The profile and capture session each query the
-monitor separately. Keep the pointer on the intended display until recording
-starts to avoid using two different rates. The refresh rate is
-rounded to the nearest integer and capped at 120 FPS. If the display query
-fails, the manual FPS value is used.</p>
-<p>Above 60 FPS the mod also shortens the minimum update interval of new Windows
-Graphics Capture sessions when supported by Windows. This allows more frames
-to reach the recorder. Windhawk may download public symbols for GraphicsCapture.dll
-during initialization. If the symbol or GraphicsCaptureSession.MinUpdateInterval
-is unavailable, the MP4 setting still applies and Windows retains its original
-capture cadence. The encoder can repeat frames when capture or rendering is
-slower than the requested rate.</p>
-<p>The caller must belong to the process's main executable. Calls made by other
-DLLs are left unchanged. MP4 exports created directly by the app may also
-use the selected frame rate.</p>
-<p>Settings apply to new profiles and sessions without restarting Snipping Tool. An ongoing
-recording keeps its original profile. Existing recordings and saved videos
-are not modified in place.
-Disable the mod to restore the original behavior for subsequent operations.</p>
-<p>Compatibility depends on the app using this public CreateMp4 path. An app update
-that changes its encoding path may require adaptation. Targets x64 and ARM64.
-On-device testing has been performed on x64 only. Capture performance depends
-on display updates, the selected area, hardware, and encoder throughput.</p>
-<p>Diagnostics use Windhawk's optional logging. No custom log files are created.</p>
-]]></content>
-        <author>
-            <name>HeyOkay</name>
-            <uri>https://github.com/HeyOkay</uri>
         </author>
     </entry>
 </feed>

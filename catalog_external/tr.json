@@ -1918,7 +1918,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1796906544627,
+        "updated": 1797494837795,
         "users": 8
       },
       "metadata": {
@@ -1927,7 +1927,7 @@
         ],
         "author": "Piyush Das",
         "compilerOptions": "-lole32 -loleaut32 -lshlwapi -lcomctl32 -luuid -lgdi32 -lversion -lshcore -lruntimeobject -ldwmapi -luxtheme",
-        "description": "Adds \"Uninstall\" / \"Uninstall all (N apps)\" with an icon to BOTH the Windows 11 Modern and Classic context menus across Explorer and Desktop — self-contained with Safe Recycle Bin and Clean Permanently modes.",
+        "description": "Adds \"Uninstall\" / \"Uninstall all (N apps)\" with icons to Windows 11 Modern, Classic, and Open-Shell Start context menus across Explorer, Desktop, and Store apps.",
         "github": "https://github.com/Piyushdas1624",
         "include": [
           "explorer.exe"
@@ -1937,8 +1937,8 @@
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8470",
       "source": {
-        "sha256": "7f767fe456c48fd6259a84dcc687518e04d262a4aa3f5f7df9b02df8e6925f93",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/372ca375bfe6b33464469ab88dca38dadc78048f/mods/native-context-uninstaller.wh.cpp"
+        "sha256": "7c5c37eac2ace0dd0883bdd9bba4da34e26f9c3b8399f2ddf4f6b6dec369b354",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/554370928794c052439ed3591c23173913cfc4f3/mods/native-context-uninstaller.wh.cpp"
       }
     },
     "new-menu": {

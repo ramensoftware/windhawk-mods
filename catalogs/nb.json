@@ -15445,7 +15445,7 @@
         "ratingUsers": 3,
         "reviews": 0,
         "trendingSorting": 0,
-        "updated": 1797069903000,
+        "updated": 1797494539000,
         "users": 66
       },
       "metadata": {
@@ -15454,14 +15454,15 @@
         ],
         "author": "Analytic Endeavors",
         "compilerOptions": "-lole32 -loleaut32 -lurlmon -lbcrypt",
-        "description": "Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, an agenda with a month grid, the Other inbox under Focused, a tidier calendar and reading pane, snooze choices, and a print layout",
+        "description": "Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, and a print layout",
         "github": "https://github.com/ae-reid-havens",
+        "homepage": "https://analyticendeavors.com/",
         "include": [
           "olk.exe"
         ],
         "license": "MIT",
         "name": "Outlook Refined",
-        "version": "0.9.1"
+        "version": "0.10.0"
       }
     },
     "overhaulded-alt-tab": {
@@ -18435,7 +18436,7 @@
         "ratingUsers": 130,
         "reviews": 0,
         "trendingSorting": 2.1093802782914124,
-        "updated": 1796770984000,
+        "updated": 1797494544000,
         "users": 3093
       },
       "metadata": {
@@ -18453,7 +18454,7 @@
         ],
         "license": "GPL-3.0",
         "name": "Siri Plus Launchpad",
-        "version": "2.0.1"
+        "version": "2.1.0"
       }
     },
     "skyglass-live-weather": {
