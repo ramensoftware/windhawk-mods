@@ -1,7 +1,7 @@
 // ==WindhawkMod==
 // @id              native-context-uninstaller
 // @name            Native Context Menu Uninstaller (Modern Win11 + Classic)
-// @description     Adds "Uninstall" / "Uninstall all (N apps)" with an icon to BOTH the Windows 11 Modern and Classic context menus across Explorer and Desktop — self-contained with Safe Recycle Bin and Clean Permanently modes.
+// @description     Adds "Uninstall" / "Uninstall all (N apps)" with icons to Windows 11 Modern, Classic, and Open-Shell Start context menus across Explorer, Desktop, and Store apps.
 // @version         3.0.0
 // @author          Piyush Das
 // @github          https://github.com/Piyushdas1624
@@ -16,17 +16,17 @@
 
 Tired of Windows Settings and Control Panel forcing you to hunt through menus just to remove an app — and still leaving behind gigabytes of orphaned AppData and ProgramData folders, dead Start Menu shortcuts, Startup entries, Services, and leftover Registry clutter?
 
-**Native Context Menu Uninstaller** is a fast, native, Geek-Uninstaller-grade replacement built right into your Windows 11 **modern right-click menu** and **classic context menu** across **File Explorer** and the **Desktop** — 100% self-contained in Windhawk with zero external `.exe` files, zero PowerShell, and zero Developer Mode required.
+**Native Context Menu Uninstaller** is a fast, native, Geek-Uninstaller-grade replacement built right into your Windows 11 **modern right-click menu**, **classic context menu**, and **Open-Shell / Classic Shell Start Menu** across **File Explorer**, the **Desktop**, and **Store / UWP apps** — 100% self-contained in Windhawk with zero external `.exe` files, zero PowerShell, and zero Developer Mode required.
 
 ![Windows 11 Modern Context Menu showing Uninstall](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-menu-v1.png)
 
 ## Both Right-Click Menus Supported
 1. **Windows 11 Modern Context Menu:** Injects **Uninstall** (or **Uninstall all (N apps)**) with a crisp icon right above *Show more options* without launching PowerShell or sparse packages.
-2. **Classic Context Menu:** Works inside *Show more options*, `Shift+Right-Click`, and Windows 10 menus with crisp DPI-scaled icons scoped strictly to your active Explorer tab or Desktop selection.
+2. **Classic Context Menu & Open-Shell Start Menu:** Works inside *Show more options*, `Shift+Right-Click`, Windows 10 menus, and **Open-Shell / Classic Shell Start Menu** right-clicks (`OpenShell.CMenuContainer` / `ClassicShell.CMenuContainer`, supporting both Win32 shortcuts/executables and Microsoft Store `AppsFolder` tiles) with crisp DPI-scaled icons.
 
 ## How This Differs From "Uninstall Here"
 - **Uninstall Here** works only inside Windows **Start Menu / Search** tiles.
-- **Native Context Menu Uninstaller** works directly on shortcuts (`.lnk`) and executables (`.exe`) across **File Explorer** and the **Desktop**, supports **both** the Windows 11 modern right-click menu and the classic menu, adds **Ctrl/Shift batch uninstall**, native **Windows Store / MSIX** removal without PowerShell, a **Recycle Bin Safe Mode**, and a full **Geek Mode leftover checklist**.
+- **Native Context Menu Uninstaller** works directly on shortcuts (`.lnk`), executables (`.exe`), and **Store / UWP apps** across **File Explorer**, the **Desktop**, and **Open-Shell / Classic Shell Start Menu**, supports **both** the Windows 11 modern right-click menu and the classic menu, adds **Ctrl/Shift batch uninstall**, native **Windows Store / MSIX** removal without PowerShell, a **Recycle Bin Safe Mode**, and a full **Geek Mode leftover checklist**.
 
 ## Two Uninstall Modes
 ![Standard vs Clean Permanently Mode Prompt](https://raw.githubusercontent.com/Piyushdas1624/windhawk-mods/assets/native-context-uninstaller-prompt-v2.png)
@@ -2667,6 +2667,35 @@ bool is_protected_aumid(const std::string& aumid) {
            lower.find("microsoft.windowsstore") != std::string::npos;
 }
 
+bool looks_like_store_aumid(const std::string& raw) {
+    if (raw.empty() || raw.size() > 384) return false;
+    if (raw.rfind("\\\\", 0) == 0) return false;
+    if (raw.find('\\') != std::string::npos ||
+        raw.find('/') != std::string::npos ||
+        raw.find(':') != std::string::npos) {
+        return false;
+    }
+    size_t bang = raw.find('!');
+    if (bang == std::string::npos || bang == 0 || bang + 1 >= raw.size()) return false;
+    if (raw.find('!', bang + 1) != std::string::npos) return false;
+
+    std::string pfn = raw.substr(0, bang);
+    if (pfn.size() > 256 || pfn.find('_') == std::string::npos) return false;
+    for (unsigned char c : pfn) {
+        if (!(std::isalnum(c) || c == '.' || c == '_' || c == '-')) {
+            return false;
+        }
+    }
+    for (size_t i = bang + 1; i < raw.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(raw[i]);
+        if (c <= 0x20 || c >= 0x7f || c == ';' || c == '"' || c == '\'' || c == '<' || c == '>' || c == '|') {
+            return false;
+        }
+    }
+    if (is_protected_aumid(raw)) return false;
+    return true;
+}
+
 std::string strip_uninstall_prefix(const std::string& stem) {
     std::string lower = to_lower_ascii(stem);
     if (lower.rfind("uninstall ", 0) == 0 || lower.rfind("uninstall_", 0) == 0 || lower.rfind("uninstall-", 0) == 0) {
@@ -2864,6 +2893,11 @@ public:
             std::string target = item.resolved_target_path.empty() ? item.original_path : item.resolved_target_path;
             return !ProtectedPaths::is_protected_os_executable(target);
         }
+
+        std::string direct_aumid = !item.app_user_model_id.empty() ? item.app_user_model_id : item.original_path;
+        if (looks_like_store_aumid(direct_aumid)) {
+            return true;
+        }
         return false;
     }
 
@@ -2872,13 +2906,18 @@ public:
         const std::vector<InstalledAppEntry>& installed_apps) {
         if (!is_uninstallable_selection(item)) return std::nullopt;
 
+        bool is_lnk = (item.is_shortcut || get_extension_lower(item.original_path) == ".lnk");
+        std::string direct_aumid_candidate = !item.app_user_model_id.empty() ? item.app_user_model_id : item.original_path;
+        bool is_direct_aumid = !is_lnk &&
+                               get_extension_lower(item.original_path) != ".exe" &&
+                               looks_like_store_aumid(direct_aumid_candidate);
+
         ResolvedAppTarget target;
         std::string target_exe = item.resolved_target_path.empty()
                                      ? normalize_win_path(item.original_path)
                                      : normalize_win_path(item.resolved_target_path);
-        target.primary_exe_path = target_exe;
+        target.primary_exe_path = is_direct_aumid ? "" : target_exe;
 
-        bool is_lnk = (item.is_shortcut || get_extension_lower(item.original_path) == ".lnk");
         bool has_win32_exe = !item.resolved_target_path.empty() &&
                              get_extension_lower(item.resolved_target_path) == ".exe" &&
                              !is_windowsapps_path(item.resolved_target_path) &&
@@ -2891,11 +2930,14 @@ public:
             }
         }
 
-        if (!item.app_user_model_id.empty() && (!has_win32_exe || item.app_user_model_id.find('!') != std::string::npos)) {
-            size_t bang_orig = item.app_user_model_id.find('!');
+        const std::string effective_aumid = !item.app_user_model_id.empty()
+                                                ? item.app_user_model_id
+                                                : (is_direct_aumid ? item.original_path : "");
+        if (!effective_aumid.empty() && (!has_win32_exe || effective_aumid.find('!') != std::string::npos)) {
+            size_t bang_orig = effective_aumid.find('!');
             std::string pfn_orig = (bang_orig != std::string::npos)
-                                       ? item.app_user_model_id.substr(0, bang_orig)
-                                       : item.app_user_model_id;
+                                       ? effective_aumid.substr(0, bang_orig)
+                                       : effective_aumid;
             std::string pfn = to_lower_ascii(pfn_orig);
 
             for (const auto& app : installed_apps) {
@@ -2914,13 +2956,18 @@ public:
             }
 
             if (!has_win32_exe &&
-                item.app_user_model_id.find('!') != std::string::npos &&
+                effective_aumid.find('!') != std::string::npos &&
                 pfn.find('_') != std::string::npos) {
                 InstalledAppEntry synthetic;
                 synthetic.hive = RegHive::HKCU;
                 synthetic.registry_key_path = "MSIX\\" + pfn_orig;
                 synthetic.key_name = pfn_orig;
-                synthetic.display_name = strip_extension(get_filename(item.original_path));
+                if (is_direct_aumid) {
+                    size_t us = pfn_orig.find('_');
+                    synthetic.display_name = (us != std::string::npos && us > 0) ? pfn_orig.substr(0, us) : pfn_orig;
+                } else {
+                    synthetic.display_name = strip_extension(get_filename(item.original_path));
+                }
                 synthetic.package_family_name = pfn_orig;
 
                 target.canonical_id = "msix:" + pfn;
@@ -4134,6 +4181,14 @@ void ReadPeVersionInfo(const std::wstring& exePath, std::string& outProduct, std
 ShellSelectionItem ResolveSelectionItem(const std::wstring& rawWPath) {
     ShellSelectionItem item;
     std::string utf8Orig = WideToUtf8(rawWPath);
+    if (ncu::looks_like_store_aumid(utf8Orig)) {
+        item.original_path = utf8Orig;
+        item.app_user_model_id = utf8Orig;
+        item.resolved_target_path.clear();
+        item.is_shortcut = false;
+        item.is_directory = false;
+        return item;
+    }
     item.original_path = normalize_win_path(utf8Orig);
     std::wstring wpath = ExpandEnvVarsW(Utf8ToWide(item.original_path));
 
@@ -6771,6 +6826,10 @@ bool IsProtectedOsAumidW(const std::wstring& aumid) {
     return ncu::is_protected_aumid(WideToUtf8(aumid));
 }
 
+bool LooksLikeStoreAumidW(const std::wstring& aumid) {
+    return ncu::looks_like_store_aumid(WideToUtf8(aumid));
+}
+
 bool ClassifyShortcutTarget(const std::wstring& lnkPath, std::wstring& outDedupKey) {
     outDedupKey.clear();
     if (PathIsNetworkPathW(lnkPath.c_str()) || IsExistingDirectoryW(lnkPath)) return false;
@@ -6931,6 +6990,10 @@ bool ClassifyAppTarget(const std::wstring& path, std::wstring& outDedupKey) {
         if (PathIsNetworkPathW(path.c_str())) return false;
         if (IsExistingDirectoryW(path)) return false;
         return ClassifyShortcutTarget(path, outDedupKey);
+    }
+    if (LooksLikeStoreAumidW(path)) {
+        outDedupKey = L"aumid:" + ToLowerW(path);
+        return true;
     }
     return false;
 }
@@ -7761,8 +7824,261 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR lpLibFileName, HANDLE hFile, DWORD dw
 #endif
 
 // ============================================================================
-// Region 9: Classic Win32 Context Menu Hooks
+// Region 9: Classic Win32 & Open-Shell Start Context Menu Hooks
 // ============================================================================
+
+constexpr ULONGLONG kContextMenuCaptureTtlMs = 15000ULL;
+
+struct CmBindContext {
+    std::wstring path;
+    DWORD threadId = 0;
+    ULONGLONG tick = 0;
+};
+
+struct MenuTargetEntry {
+    std::wstring path;
+    ULONGLONG tick = 0;
+};
+
+std::mutex g_cmBindMutex;
+std::unordered_map<void*, CmBindContext> g_cmBindContexts;
+
+std::mutex g_menuTargetMutex;
+std::unordered_map<HMENU, MenuTargetEntry> g_menuTargets;
+
+using ShellItemBindToHandler_t = HRESULT (STDMETHODCALLTYPE *)(
+    IShellItem* pThis, IBindCtx* pbc, REFGUID bhid, REFIID riid, void** ppv);
+using ContextMenuQueryContextMenu_t = HRESULT (STDMETHODCALLTYPE *)(
+    IContextMenu* pThis, HMENU hmenu, UINT indexMenu, UINT idCmdFirst, UINT idCmdLast, UINT uFlags);
+
+ShellItemBindToHandler_t pOrig_ShellItemBindToHandler = nullptr;
+ContextMenuQueryContextMenu_t pOrig_ContextMenuQueryContextMenu = nullptr;
+
+void PruneCmBindContextsLocked(ULONGLONG now) {
+    for (auto it = g_cmBindContexts.begin(); it != g_cmBindContexts.end(); ) {
+        if (now < it->second.tick || (now - it->second.tick) > kContextMenuCaptureTtlMs) {
+            it = g_cmBindContexts.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (g_cmBindContexts.size() > 32) {
+        g_cmBindContexts.clear();
+    }
+}
+
+void PruneMenuTargetsLocked(ULONGLONG now) {
+    for (auto it = g_menuTargets.begin(); it != g_menuTargets.end(); ) {
+        if (now < it->second.tick || (now - it->second.tick) > kContextMenuCaptureTtlMs) {
+            it = g_menuTargets.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (g_menuTargets.size() > 32) {
+        g_menuTargets.clear();
+    }
+}
+
+std::wstring PopCapturedMenuTarget(HMENU hMenu) {
+    if (!hMenu) return L"";
+    ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(g_menuTargetMutex);
+    PruneMenuTargetsLocked(now);
+    auto it = g_menuTargets.find(hMenu);
+    if (it == g_menuTargets.end()) return L"";
+    std::wstring path;
+    if (now >= it->second.tick && (now - it->second.tick) <= kContextMenuCaptureTtlMs) {
+        path = std::move(it->second.path);
+    }
+    g_menuTargets.erase(it);
+    return path;
+}
+
+void ClearShellContextMenuTracking() {
+    {
+        std::lock_guard<std::mutex> lock(g_cmBindMutex);
+        g_cmBindContexts.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_menuTargetMutex);
+        g_menuTargets.clear();
+    }
+}
+
+std::wstring StripAppsFolderPrefixIfPresent(std::wstring s) {
+    constexpr const wchar_t kPrefix[] = L"shell:AppsFolder\\";
+    constexpr size_t kPrefixLen = ARRAYSIZE(kPrefix) - 1;
+    if (s.size() > kPrefixLen && _wcsnicmp(s.c_str(), kPrefix, kPrefixLen) == 0) {
+        return s.substr(kPrefixLen);
+    }
+    if (s.rfind(L"::{", 0) == 0) {
+        size_t slash = s.find_last_of(L'\\');
+        if (slash != std::wstring::npos && slash + 1 < s.size()) {
+            return s.substr(slash + 1);
+        }
+    }
+    return s;
+}
+
+std::wstring ExtractShellItemTargetPath(IShellItem* pItem) {
+    if (!pItem) return L"";
+
+    PWSTR psz = nullptr;
+    if (SUCCEEDED(pItem->GetDisplayName(SIGDN_FILESYSPATH, &psz)) && psz) {
+        std::wstring fsPath = psz;
+        CoTaskMemFree(psz);
+        if (!fsPath.empty()) return fsPath;
+    }
+
+    psz = nullptr;
+    if (SUCCEEDED(pItem->GetDisplayName(SIGDN_PARENTRELATIVEPARSING, &psz)) && psz) {
+        std::wstring rel = StripAppsFolderPrefixIfPresent(psz);
+        CoTaskMemFree(psz);
+        if (LooksLikeStoreAumidW(rel)) return rel;
+    }
+
+    psz = nullptr;
+    if (SUCCEEDED(pItem->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &psz)) && psz) {
+        std::wstring abs = StripAppsFolderPrefixIfPresent(psz);
+        CoTaskMemFree(psz);
+        if (LooksLikeStoreAumidW(abs)) return abs;
+    }
+
+    return L"";
+}
+
+HRESULT STDMETHODCALLTYPE Hook_ShellItemBindToHandler(
+    IShellItem* pThis, IBindCtx* pbc, REFGUID bhid, REFIID riid, void** ppv) {
+    HRESULT hr = pOrig_ShellItemBindToHandler
+                     ? pOrig_ShellItemBindToHandler(pThis, pbc, bhid, riid, ppv)
+                     : E_NOTIMPL;
+    if (SUCCEEDED(hr) && ppv && *ppv && !g_disabled.load() && !IsStopRequested() &&
+        pThis && IsEqualGUID(bhid, BHID_SFUIObject) && IsEqualIID(riid, IID_IContextMenu)) {
+        std::wstring path = ExtractShellItemTargetPath(pThis);
+        if (!path.empty()) {
+            ULONGLONG now = GetTickCount64();
+            DWORD tid = GetCurrentThreadId();
+            void* cmKey = *ppv;
+            std::lock_guard<std::mutex> lock(g_cmBindMutex);
+            PruneCmBindContextsLocked(now);
+            g_cmBindContexts[cmKey] = CmBindContext{ std::move(path), tid, now };
+        }
+    }
+    return hr;
+}
+
+HRESULT STDMETHODCALLTYPE Hook_DefContextMenuQueryContextMenu(
+    IContextMenu* pThis, HMENU hmenu, UINT indexMenu, UINT idCmdFirst, UINT idCmdLast, UINT uFlags) {
+    HRESULT hr = pOrig_ContextMenuQueryContextMenu
+                     ? pOrig_ContextMenuQueryContextMenu(pThis, hmenu, indexMenu, idCmdFirst, idCmdLast, uFlags)
+                     : E_NOTIMPL;
+    if (!pThis || g_disabled.load() || IsStopRequested()) return hr;
+
+    ULONGLONG now = GetTickCount64();
+    DWORD tid = GetCurrentThreadId();
+    std::wstring capturedPath;
+    {
+        std::lock_guard<std::mutex> lock(g_cmBindMutex);
+        PruneCmBindContextsLocked(now);
+        auto it = g_cmBindContexts.find(pThis);
+        if (it != g_cmBindContexts.end()) {
+            if (it->second.threadId == tid &&
+                now >= it->second.tick &&
+                (now - it->second.tick) <= kContextMenuCaptureTtlMs) {
+                capturedPath = std::move(it->second.path);
+            }
+            g_cmBindContexts.erase(it);
+        }
+    }
+
+    if ((uFlags & CMF_DEFAULTONLY) != 0) {
+        return hr;
+    }
+
+    if (SUCCEEDED(hr) && hmenu && !capturedPath.empty()) {
+        std::lock_guard<std::mutex> lock(g_menuTargetMutex);
+        PruneMenuTargetsLocked(now);
+        g_menuTargets[hmenu] = MenuTargetEntry{ std::move(capturedPath), now };
+    }
+    return hr;
+}
+
+#ifndef NCU_WH_UNIT_TEST
+std::atomic<bool> g_shellContextHooksInstalled{false};
+
+void InstallShellContextMenuHooks() {
+    if (g_shellContextHooksInstalled.load()) return;
+
+    constexpr HRESULT kComDifferentApartmentMode = static_cast<HRESULT>(0x80010106L);
+    HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    if (FAILED(coHr) && coHr != kComDifferentApartmentMode) {
+        Wh_Log(L"[Shell Hooks] CoInitializeEx failed (0x%08lX)", static_cast<unsigned long>(coHr));
+        return;
+    }
+
+    void* pBindTarget = nullptr;
+    void* pQueryTarget = nullptr;
+
+    IShellItem* pSi = nullptr;
+    HRESULT hrSi = SHGetKnownFolderItem(FOLDERID_Windows, KF_FLAG_DEFAULT, nullptr, IID_PPV_ARGS(&pSi));
+    if (SUCCEEDED(hrSi) && pSi) {
+        void** vtbl = *reinterpret_cast<void***>(pSi);
+        if (vtbl) pBindTarget = vtbl[3];
+        pSi->Release();
+    } else {
+        Wh_Log(L"[Shell Hooks] SHGetKnownFolderItem(FOLDERID_Windows) failed (0x%08lX)",
+               static_cast<unsigned long>(hrSi));
+    }
+
+    PIDLIST_ABSOLUTE pidlWin = nullptr;
+    IShellFolder* pDesktop = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderIDList(FOLDERID_Windows, KF_FLAG_DEFAULT, nullptr, &pidlWin)) && pidlWin &&
+        SUCCEEDED(SHGetDesktopFolder(&pDesktop)) && pDesktop) {
+        DEFCONTEXTMENU dcm = {};
+        dcm.hwnd = nullptr;
+        dcm.pidlFolder = pidlWin;
+        dcm.psf = pDesktop;
+        IContextMenu* pCm = nullptr;
+        HRESULT hrCm = SHCreateDefaultContextMenu(&dcm, IID_IContextMenu, reinterpret_cast<void**>(&pCm));
+        if (SUCCEEDED(hrCm) && pCm) {
+            void** vtbl = *reinterpret_cast<void***>(pCm);
+            if (vtbl) pQueryTarget = vtbl[3];
+            pCm->Release();
+        } else {
+            Wh_Log(L"[Shell Hooks] SHCreateDefaultContextMenu failed (0x%08lX)",
+                   static_cast<unsigned long>(hrCm));
+        }
+    }
+    if (pDesktop) pDesktop->Release();
+    if (pidlWin) CoTaskMemFree(pidlWin);
+
+    if (SUCCEEDED(coHr)) {
+        CoUninitialize();
+    }
+
+    if (pBindTarget && pQueryTarget) {
+        bool hookedBind = WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<ShellItemBindToHandler_t>(pBindTarget),
+            Hook_ShellItemBindToHandler,
+            &pOrig_ShellItemBindToHandler) != FALSE;
+        bool hookedQuery = WindhawkUtils::SetFunctionHook(
+            reinterpret_cast<ContextMenuQueryContextMenu_t>(pQueryTarget),
+            Hook_DefContextMenuQueryContextMenu,
+            &pOrig_ContextMenuQueryContextMenu) != FALSE;
+        g_shellContextHooksInstalled.store(hookedBind && hookedQuery);
+        if (hookedBind && hookedQuery) {
+            Wh_Log(L"[Shell Hooks] Hooked IShellItem::BindToHandler & IContextMenu::QueryContextMenu.");
+        } else {
+            Wh_Log(L"[Shell Hooks] Partial/failed COM hook install (bind=%d query=%d).",
+                   hookedBind ? 1 : 0, hookedQuery ? 1 : 0);
+        }
+    } else {
+        Wh_Log(L"[Shell Hooks] Incomplete COM vtable discovery (bind=%p query=%p).",
+               pBindTarget, pQueryTarget);
+    }
+}
+#endif
 
 thread_local bool t_inTrackPopupEx = false;
 
@@ -7772,6 +8088,17 @@ using TrackPopupMenu_t   = BOOL (WINAPI *)(HMENU, UINT, int, int, int, HWND, con
 TrackPopupMenuEx_t pOriginalTrackPopupMenuEx = nullptr;
 TrackPopupMenu_t   pOriginalTrackPopupMenu   = nullptr;
 #endif
+
+bool IsOpenShellMenuWindow(HWND hWnd) {
+    if (!hWnd || !IsWindow(hWnd)) return false;
+    if (IsWindowClassNameW(hWnd, L"OpenShell.CMenuContainer") ||
+        IsWindowClassNameW(hWnd, L"ClassicShell.CMenuContainer")) {
+        return true;
+    }
+    HWND root = GetAncestor(hWnd, GA_ROOT);
+    return root && (IsWindowClassNameW(root, L"OpenShell.CMenuContainer") ||
+                    IsWindowClassNameW(root, L"ClassicShell.CMenuContainer"));
+}
 
 bool IsEligibleClassicShellWindow(HWND hWnd) {
     if (!hWnd || !IsWindow(hWnd)) return false;
@@ -7808,16 +8135,25 @@ BOOL HandleTrackPopupCommon(HMENU hMenu, UINT uFlags, int x, int y, HWND hWnd,
     t_inTrackPopupEx = true;
     ReentrancyReset reset;
 
+    std::wstring capturedMenuTarget = PopCapturedMenuTarget(hMenu);
+
     FilteredSelection selection;
     if (t_expandedClassicTls.active) {
         if (t_expandedClassicTls.allowInject) {
             selection.paths = t_expandedClassicTls.targets;
             selection.distinctAppCount = t_expandedClassicTls.distinctAppCount;
         }
+    } else if (IsOpenShellMenuWindow(hWnd)) {
+        if (!capturedMenuTarget.empty() && GetMenuItemCount(hMenu) >= 1) {
+            selection = FilterAndDeduplicateTargets({ capturedMenuTarget });
+        }
     } else if (IsEligibleClassicShellWindow(hWnd) &&
                GetMenuItemCount(hMenu) >= 2 &&
                GetMenuDefaultItem(hMenu, FALSE, GMDI_USEDISABLED) != static_cast<UINT>(-1)) {
         selection = GetClassicSelectedAppTargetsForWindow(hWnd);
+        if (selection.paths.empty() && !capturedMenuTarget.empty()) {
+            selection = FilterAndDeduplicateTargets({ capturedMenuTarget });
+        }
     }
 
     if (selection.paths.empty()) {
@@ -7980,6 +8316,7 @@ BOOL Wh_ModInit() {
 
     WindhawkUtils::SetFunctionHook(TrackPopupMenuEx, TrackPopupMenuEx_Hook, &pOriginalTrackPopupMenuEx);
     WindhawkUtils::SetFunctionHook(TrackPopupMenu, TrackPopupMenu_Hook, &pOriginalTrackPopupMenu);
+    InstallShellContextMenuHooks();
     HMODULE hKernelBase = GetModuleHandleW(L"kernelbase.dll");
     auto pLoadLibraryExWTarget = reinterpret_cast<LoadLibraryExW_t>(
         hKernelBase ? GetProcAddress(hKernelBase, "LoadLibraryExW") : nullptr);
@@ -8031,6 +8368,7 @@ void Wh_ModUninit() {
         std::lock_guard<std::mutex> lock(g_presenterMutex);
         g_presenterContexts.clear();
     }
+    ClearShellContextMenuTracking();
     FreeAllIconResources();
     g_hSelfModule = nullptr;
     Wh_Log(L"Native Context Menu Uninstaller %ls uninitialized.", GetModVersionForLog());
