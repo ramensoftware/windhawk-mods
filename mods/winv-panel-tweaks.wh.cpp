@@ -53,6 +53,14 @@ Translucent uses tinted layers inside the panel. The desktop blur depends
 on the Windows host. Windows effects and animation preferences are read
 when the script loads. Search and quick-paste keep their own settings.
 
+These examples show the clipboard area rendered in EdgeHTML with search
+enabled and sample clips. The Windows title bar and tabs are outside the
+test view.
+
+![Command list](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-theme-command.png)
+![Paper grid](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-theme-paper.png)
+![Terminal list](https://raw.githubusercontent.com/jayll1303/WindowsClipboardMods/main/images/winv-theme-terminal.png)
+
 ## Panel size
 
 The panel is normally 360 x 400 (in display-scaled pixels). Width and height
