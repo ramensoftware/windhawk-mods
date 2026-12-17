@@ -2,7 +2,7 @@
 // @id              pbid-tweaks
 // @name            Skins & Tools for Power BI
 // @description     Skins for the Power BI Desktop window, plus layout, filter, theme, interaction, color and mock-up tools, injected from inside Power BI with no extra programs
-// @version         1.9.0
+// @version         1.9.1
 // @author          Analytic Endeavors
 // @github          https://github.com/ae-reid-havens
 // @homepage        https://analyticendeavors.com/
@@ -105,15 +105,17 @@ while the other views keep the skin.
   charts, tables and matrices with Pin off) or your report's theme. Card buttons "Turn header
   off" and "Turn on Maintain layer order" switch them in the Format pane; save to keep them.
   Headers come from the project files, so header edits count after Save.
-- **Bookmarks (Ctrl+Alt+B):** a list of the report's bookmarks in the Bookmarks pane's order and
-  groups, each with its page, how many visuals it hides and shows there, whether it holds filter
-  or slicer values, its Data, Display and Current page options, and a red "stale" badge when it
-  names visuals that are no longer in the saved files (changed outside Power BI since its last
-  save). Select one for the open page to outline
-  the visuals it hides (dashed) and shows (solid); one for another page offers "Go to its page".
-  The i on a row opens its card (the visuals by name, the filters and slicer states in plain
-  words). Read-only: it never applies a bookmark and writes nothing. Reads the bookmark files saved
-  with the report (see "What it reads and keeps"), so it shows the last save.
+- **Bookmarks (Ctrl+Alt+B):** an inspector inside Power BI's own Bookmarks pane, which it opens.
+  It adds a search box, a **This page only** switch, a card per page (By page, the default),
+  icons that tell pages, groups and bookmarks apart, and glyphs on each bookmark for what it
+  carries (page, filters, slicers, visibility, sort, drill, highlight, spotlight). A group with
+  bookmarks on several pages shows on each of them, headed "2 of 6". The glyphs at the right of a
+  row open a breakdown with only what that bookmark sets. The bookmark last clicked outlines its
+  visuals on its page: dashed amber where it hides one, solid green where it shows one, and a blue
+  tag on a slicer it sets. A click still applies the bookmark, as Power BI does, unless the pane
+  header's menu is set to Only outlines it. A bookmark that names a visual or page no longer in
+  the report gets a warning glyph. It never changes a bookmark and writes nothing. Reads the
+  bookmark files saved with the report (see "What it reads and keeps"), so it shows the last save.
 - **Model view notes (Ctrl+Alt+N, in Model view):** a switch at the top of the diagram picks
   View, Annotate or Arrange. Annotate puts text, shapes and groups on the diagram, notes beside
   tables and traces (the route between two tables lit along the relationship lines; each layout
