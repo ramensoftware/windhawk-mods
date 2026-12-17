@@ -62,57 +62,53 @@ SOFTWARE.
 /*
 # Windows Animations Plus
 
-Windows Animations Plus builds on [Windows Animations](https://windhawk.net/mods/windows-animations), the original mod by ReDrag. FRe1ze maintains this fork and contributed selectable targets for Genie and Windows 10, taskbar positioning fixes and Russian settings.
+[English documentation](https://github.com/ggcmrfreeze/windows-animations-plus/blob/main/README.en.md)
 
-Enable only one of Windows Animations and Windows Animations Plus at a time. Both handle the same window transitions.
+Windows Animations Plus добавляет эффекты сворачивания, восстановления, запуска, закрытия и переключения окон в Windows 11. В основе лежит мод [Windows Animations](https://windhawk.net/mods/windows-animations), который написал ReDrag. FRe1ze поддерживает эту версию и добавил выбор цели анимации, поправки позиционирования и русские настройки.
 
-## Minimize and restore target
+Если включён оригинальный Windows Animations, отключите его перед включением Plus. Оба мода управляют одними и теми же оконными переходами.
 
-For **Genie** and **Windows 10**, open **Minimize, restore, and launch → Minimize and restore target**.
+## Куда направляется анимация
 
-| Mode | Target selection |
+Откройте **Сворачивание, восстановление и запуск → Цель сворачивания и восстановления**. Настройка действует для **Genie** и **Windows 10**.
+
+| Режим | Как выбирается цель |
 | --- | --- |
-| Taskbar button | Uses the application’s taskbar button by default. |
-| Adaptive | Tries the taskbar button first, then a matching visible tray icon. |
-| Prefer tray icon | Tries a matching visible tray icon first, then the taskbar button. |
+| Кнопка на панели задач | Используется кнопка приложения. Это настройка по умолчанию. |
+| Адаптивный режим | Сначала проверяется кнопка на панели задач, затем подходящий видимый значок в трее. |
+| Приоритет значка в трее | Сначала проверяется подходящий видимый значок в трее, затем кнопка на панели задач. |
 
-On a classic taskbar, the mod searches the application button list. Tray icon targeting uses the Windows 11 notification area. If no eligible target is found, the animation uses a fallback position on the taskbar. The application decides when to hide its window to the tray. To animate that action, use **Close → Animate windows hidden to the tray**.
+На классической панели мод ищет кнопку в списке приложений. Поиск значка трея использует область уведомлений Windows 11. Если подходящая цель отсутствует, используется запасная точка на панели задач. Для восстановления направление анимации меняется на обратное. Фактическое скрытие окна в трей определяется самим приложением. Для анимации скрытия включите **Закрытие → Анимировать скрытие окна в трей**.
 
-> ## ⚠️ **`PLEASE READ THESE NOTES:`**
-> * **Packaged & System Apps:** Some protected or system-hosted windows, such as parts of Settings, Microsoft Store, and Windows shell surfaces, will not be animated because they bypass the mod's interception and use native Windows transitions instead.
-> * **Browsers & Tray Apps:** Enable **"Animate windows hidden to the tray"** if you want close animations for apps such as Chrome, Edge, Discord, and Windhawk, because clicking the 'X' button may only hide their window or leave the app running instead of actually closing it.
-> * **MMC Consoles:** Services, Task Scheduler, Event Viewer, and other `mmc.exe` snap-ins are excluded and use native Windows transitions.
-> * **Excel:** Close animations use an unobscured screen snapshot, never `PrintWindow`. If the workbook window can't be captured safely, its close uses the native transition instead. When another workbook window remains open, Excel can finish closing while the captured image continues animating.
+## Совместимость
 
----
-## Hybrid Renderer
+- Некоторые защищённые приложения, окна Microsoft Store и компоненты оболочки используют системные переходы.
+- Окна MMC, включая «Службы», «Планировщик заданий» и «Просмотр событий», используют переходы Windows.
+- Для закрытия Excel мод захватывает видимую область окна. Если её нельзя безопасно захватить, срабатывает штатный переход. При наличии другой открытой книги Excel может закончить закрытие, пока эффект ещё проигрывается.
+- Анимация запуска выключена по умолчанию. Анимации показа рабочего стола можно передать Windows через **Оптимизировать показ рабочего стола**.
 
-The GPU toggles allow acceleration where it measured well; they do not force
-every effect onto the GPU. Turning a toggle off forces its entire animation
-group to use the CPU.
+## Как работает отрисовка
 
-| Animation | Renderer selected | Why |
+Переключатели ускорения разрешают использовать GPU там, где он подходит. При отключении ускорения соответствующая группа эффектов использует CPU.
+
+| Анимация | Рендерер | Причина |
 | --- | --- | --- |
-| Normal minimize | CPU layered window | Faster in matched minimize tests and avoids native taskbar-state flicker. |
-| Normal restore | D3D11 + DirectComposition | Avoids layered-window synchronization and is consistently faster. Show Desktop uses either the classic sequential mode or Windows' native batch animation, depending on its setting. |
-| Animated launch | D3D11 + DirectComposition when warm and compatible; otherwise CPU | Reuses the restore path without making a cold GPU startup block the first window. |
-| Close: Thanos or Perlin, 1 px blocks, at least 1.5 million source pixels | D3D11 + layered window | Dense particle work can outweigh the fixed synchronization cost. |
-| Other close workloads | CPU layered window | Faster for ordinary windows, larger blocks, and the other four close effects. |
+| Обычное сворачивание | CPU и многослойное окно | Меньше накладных расходов и мерцания при передаче состояния панели задач. |
+| Обычное восстановление | D3D11 и DirectComposition в совместимых условиях | Прямой вывод снижает затраты на синхронизацию. Для показа рабочего стола действует отдельная настройка. |
+| Запуск приложения | Прогретый D3D11 и DirectComposition либо CPU | Резервный CPU позволяет отрисовать эффект без ожидания холодного запуска GPU. |
+| Закрытие через Thanos или Perlin, частицы 1 пиксель, окно от 1,5 млн пикселей | D3D11 и многослойное окно | При высокой плотности частиц ускорение может окупить синхронизацию. |
+| Другие сценарии закрытия | CPU и многослойное окно | При меньшей нагрузке обычно ниже стоимость кадра. |
 
-A full-GPU prototype was tested before this hybrid design was chosen. Restores
-benefited strongly, but ordinary minimizes and closes became slower because
-their GPU output still had to synchronize with a layered window. A
-DirectComposition minimize prototype removed that cost, but Windows' final
-native taskbar handoff could intermittently flicker, so it was not shipped.
+Тестовый вариант с принудительным GPU ускорял восстановление, но замедлял обычное сворачивание и закрытие. Прототип сворачивания через DirectComposition иногда мерцал при переключении состояния панели задач. Эти наблюдения определили правила выбора рендерера.
 
-## More Information
+## Дополнительная информация
 
-ReDrag wrote the original Windows Animations mod on which this project is based. [ReDrag](https://github.com/redrag2105)
+В основе проекта лежит Windows Animations. Автор оригинального мода — ReDrag. [Профиль ReDrag](https://github.com/redrag2105)
 
-## Support
+## Поддержка
 
 - FRe1ze — [DonationAlerts](https://www.donationalerts.com/r/ggcmrfreeze)
-- ReDrag, original mod author — [Ko-fi](https://ko-fi.com/redrag2105)
+- ReDrag, автор оригинального мода — [Ko-fi](https://ko-fi.com/redrag2105)
 */
 // ==/WindhawkModReadme==
 
