@@ -19,6 +19,8 @@
 
 Adds a native split button with a dice icon and preset dropdown arrow right next to the **Save** button in the Windows "Save As" dialog, preserving the original file extension.
 
+![Quick File Name demo](https://raw.githubusercontent.com/Wapply/windhawk-quick-file-name/0852984833415c502b8368077f0f69f1587e6a5e/test.gif)
+
 ## Supported Programs
 By default, this mod applies to the following browsers:
 - Zen Browser (`zen.exe`)
