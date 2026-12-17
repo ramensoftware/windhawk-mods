@@ -2,7 +2,7 @@
 // @id              cursor-click-swap
 // @name            Cursor Click Swap
 // @description     Swaps the cursors (inverted colors, or the other scheme of a pair) while a mouse button (left, right or middle) is held down
-// @version         0.5.2
+// @version         0.5.3
 // @author          Anqarium
 // @github          https://github.com/Anqarium
 // @license         MIT
@@ -38,7 +38,10 @@ neither are the busy cursors, because they already invert themselves or are anim
 ## How the scheme pair mode works
 
 The active scheme is the name in `HKCU\Control Panel\Cursors` (the default value; Cursor
-Theme Sync 0.6.0 or later and Mouse settings both write it). The other scheme is read
+Theme Sync 0.6.0 and Mouse settings write it). If that name is neither A nor B (Windows
+keeps `Windows Default` for the scheme the list calls `Windows Aero`, and a mod that does not
+write the name leaves it as it was), the arrow cursor file in use is compared with the arrow
+file of A and of B. So the mod also works when no mod writes the scheme name. The other scheme is read
 from `Control Panel\Cursors\Schemes` (user schemes first, then the built-in ones; a
 trailing ` (system scheme)` is ignored, names are not case sensitive) and its cursor files
 are put on the system cursors in memory only. Nothing is written to the registry.
@@ -57,7 +60,7 @@ over a window that runs as administrator).
 
 - The cursors come back from the registry scheme. A mod that only puts cursors on the
   system in memory (and does not write the scheme) is overridden after every release.
-  Cursor Theme Sync 0.6.0 or later writes the scheme and works together with this mod.
+  Cursor Theme Sync 0.6.0 writes the scheme and works together with this mod.
 - Known limitation: the mod does not see mouse clicks over windows of programs that run as
   administrator (Windows UI Privilege Isolation, UIPI). A low-level mouse hook of a normal
   process never receives input aimed at a higher-integrity window. Windhawk 1.7.x runs tool
@@ -442,6 +445,26 @@ int ApplyScheme(const std::wstring& schemeName) {
     return applied;
 }
 
+// True if the arrow cursor file in HKCU\Control Panel\Cursors is the one the scheme names.
+bool ActiveCursorsMatchScheme(const std::wstring& schemeName) {
+    std::vector<std::wstring> paths;
+    if (!ReadSchemePaths(schemeName, paths) || paths.empty() || paths[0].empty()) {
+        return false;
+    }
+    wchar_t schemeArrow[MAX_PATH];
+    const DWORD length = ExpandEnvironmentStringsW(paths[0].c_str(), schemeArrow, ARRAYSIZE(schemeArrow));
+    if (!length || length > ARRAYSIZE(schemeArrow)) {
+        return false;
+    }
+    wchar_t activeArrow[MAX_PATH];  // RegGetValueW expands REG_EXPAND_SZ here.
+    DWORD bytes = sizeof(activeArrow);
+    if (RegGetValueW(HKEY_CURRENT_USER, kCursorsKey, L"Arrow", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+                     nullptr, activeArrow, &bytes) != ERROR_SUCCESS) {
+        return false;
+    }
+    return _wcsicmp(activeArrow, schemeArrow) == 0;
+}
+
 // The scheme to show while a button is held: the one of the pair that is not active.
 // Returns false (and logs why) if there is none.
 bool PickCounterpartScheme(std::wstring& target) {
@@ -460,9 +483,18 @@ bool PickCounterpartScheme(std::wstring& target) {
         Wh_Log(L"Cannot read the active scheme");
         return false;
     }
-    if (_wcsicmp(active.c_str(), a.c_str()) == 0) {
+    bool isA = _wcsicmp(active.c_str(), a.c_str()) == 0;
+    bool isB = !isA && _wcsicmp(active.c_str(), b.c_str()) == 0;
+    if (!isA && !isB) {
+        // The name does not say: Windows keeps "Windows Default" for the built-in scheme
+        // that the Schemes key calls "Windows Aero", and nothing updates the name when the
+        // cursors are changed in another way. The cursor files in use tell which one it is.
+        isA = ActiveCursorsMatchScheme(a);
+        isB = !isA && ActiveCursorsMatchScheme(b);
+    }
+    if (isA) {
         target = b;
-    } else if (_wcsicmp(active.c_str(), b.c_str()) == 0) {
+    } else if (isB) {
         target = a;
     } else {
         Wh_Log(L"Active scheme \"%s\" is neither A nor B, nothing changes", active.c_str());
