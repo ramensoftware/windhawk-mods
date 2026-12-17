@@ -16,10 +16,12 @@
 /*
 # Windows 8/8.1 Display Switch Recreation
 
-> **IMPORTANT:** This modification runs in `explorer.exe` and does not require adding the critical
-> `dwm.exe` process to Windhawk's inclusion list. When an elevated window or a secure desktop is
-> active, Windows may not deliver keyboard input to Explorer; in that case the native Project
-> flyout remains available.
+> **IMPORTANT:** This modification loads into `explorer.exe`, `DisplaySwitch.exe`, and
+> `ShellExperienceHost.exe`. It does not require adding the critical `dwm.exe` process
+> to Windhawk's inclusion list. The recreated pane is hosted only by the selected shell
+> Explorer; helper processes never create recreation windows or keyboard hooks.
+> Elevated windows and the secure desktop can prevent Explorer from receiving keyboard
+> input; the native Windows path is not forcibly terminated.
 
 This mod recreates the Windows 8/8.1 display switch panel (the **Second screen** flyout in
 Windows 8 and the **Project** pane in Windows 8.1) on Windows 10 and Windows 11. It uses the
@@ -51,23 +53,22 @@ Windows APIs and persist like the native Project flyout. This modification has b
 
 ## Panel mode
 
-One setting selects Recreation (Windows 10/11, default) or Original
-(Windows 10 only). Original uses the native Windows 8/8.1 component through
-read-only DevicesFlow IsActive hooks in Explorer, DisplaySwitch.exe and
-ShellExperienceHost.exe. It creates no recreation windows or keyboard threads.
-Win+P is left to Windows. No registry values or policies are written.
+- **Automatic (default):** selects Original on Windows 10 and Recreation on Windows 11.
+  If Windows cannot be identified as Windows 10, it selects Recreation; this does not
+  imply support for Windows versions older than Windows 10.
+- **Recreation (Windows 10 and Windows 11):** shows the recreated pane described
+  above. The appearance, animation, and recreation-specific Win+P settings apply here.
+- **Original (Windows 10 only):** uses the native Windows 8/8.1-style flyout available
+  in supported Windows 10 builds. The mod answers reads of
+  `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\ImmersiveShell\DevicesFlow\IsActive`
+  with DWORD `0` in the three included processes. Nothing is written to the registry.
+  Windows handles Win+P and the flyout appearance; recreation settings do not apply.
+  On Windows 11, selecting Original falls back to Recreation.
 
-On unsupported systems Original falls back to Recreation with an explicit log.
-Native availability can vary by Windows build; it is not a Windows 11 port.
-The user's Windows 10 19044 log shows an organic DisplaySwitch registry read
-answered with zero followed by a Shell_CharmWindow becoming visible.
-
-The former spoof/unsupported switches are no longer read. Select the desired
-mode explicitly after upgrading; the default is Recreation. Changing modes
-reloads the mod. Appearance/animation controls and Open with Win+P below apply
-to Recreation only; original-mode shortcuts are handled by Windows.
-Existing registry hooks, limited diagnostic logs and read-only self-tests are
-retained. Synthetic probes do not increment organic counters.
+Changing the mode reloads the mod. If you used the experimental spoof setting in
+version 1.1.0, choose Automatic or Original after updating. Existing manual choices
+are retained; the new default applies to fresh or missing settings. Native-mode availability may
+vary between Windows 10 builds.
 
 ## Win+P input path
 
@@ -101,7 +102,7 @@ is shown in the panel when the current session cannot change the display configu
 
 ## Settings
 
-- **Panel mode**: Recreation (Windows 10/11) or Original (Windows 10 only).
+- **Panel mode**: Automatic (default), Recreation (Windows 10/11), or Original (Windows 10 only).
 - **Open with Win+P (Recreation only)**: replace the native Project flyout and supported native entry points.
 - **Panel color**: accent, Charcoal, or Custom color.
 - **Full-height pane**: use the Windows 8.1 full-height layout or fit the content.
@@ -128,12 +129,13 @@ is shown in the panel when the current session cannot change the display configu
 
 // ==WindhawkModSettings==
 /*
-- implementation: recreation
+- implementation: auto
   $name: Panel mode
   $name:it: Modalita del pannello
-  $description: Choose the recreated panel (Windows 10/11) or the original Windows 8/8.1 component (Windows 10 only). Original mode leaves Win+P to Windows and applies read-only registry hooks; recreated-panel appearance settings do not apply. On unsupported systems, Original falls back to Recreation and logs the reason. Changing modes reloads the mod.
-  $description:it: Scegli il pannello ricreato (Windows 10/11) oppure il componente originale di Windows 8/8.1 (solo Windows 10). In modalita originale Win+P resta gestito da Windows e le impostazioni grafiche della ricreazione non si applicano. Su sistemi non supportati viene usata la ricreazione, segnalando il motivo nei log. Il cambio di modalita ricarica la mod.
+  $description: Automatic (default) uses Original on Windows 10 and Recreation on Windows 11. You can also choose either mode manually. Original is Windows 10 only and leaves Win+P to Windows. Its appearance is not controlled by recreation settings. On unsupported systems Original falls back to Recreation. Changing the effective mode reloads the mod.
+  $description:it: Automatica (predefinita) usa Originale su Windows 10 e Ricreazione su Windows 11. Puoi anche scegliere manualmente le due modalita. Originale funziona solo su Windows 10 e lascia Win+P a Windows; le impostazioni grafiche della ricreazione non si applicano. Su sistemi non supportati Originale ripiega su Ricreazione. Il cambio di modalita effettiva ricarica la mod.
   $options:
+    - auto: Automatic / Automatica (default)
     - recreation: Recreation / Ricreazione (Windows 10/11)
     - original: Original / Originale (Windows 10 only)
 - useWinP: true
@@ -592,7 +594,7 @@ static const wchar_t* WindowsFamily(DWORD major, DWORD minor, DWORD build, BYTE 
     return L"Windows (unclassified NT version)";
 }
 static void LogDiagnosticEnvironment() {
-    Wh_Log(L"[Version] win8-display-switch-recreation 1.2.0 winp-fallback-r4; pid=%lu tid=%lu pointerBits=%u",
+    Wh_Log(L"[Version] win8-display-switch-recreation 1.2.0 auto-mode-r6; pid=%lu tid=%lu pointerBits=%u",
         GetCurrentProcessId(), GetCurrentThreadId(), unsigned(sizeof(void*) * 8));
     using RtlVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
     auto version = reinterpret_cast<RtlVersion>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
@@ -681,20 +683,25 @@ static bool IsWindows10() {
     vi.dwOSVersionInfoSize = sizeof(vi);
     return fn && fn(&vi) == 0 && vi.dwMajorVersion == 10 && vi.dwBuildNumber < 22000;
 }
+// 0=Automatic, 1=Recreation, 2=Original. Unknown/missing settings use Auto.
+static std::atomic<int> g_requestedMode{0};
 static bool OriginalSelected() {
     PCWSTR value = Wh_GetStringSetting(L"implementation");
-    bool original = value && !wcscmp(value, L"original");
+    int mode = value && !wcscmp(value,L"original") ? 2 :
+        value && !wcscmp(value,L"recreation") ? 1 : 0;
     Wh_FreeStringSetting(value);
-    return original;
+    g_requestedMode.store(mode);
+    return mode == 2 || (mode == 0 && IsWindows10());
 }
 static void Apply(bool wanted) {
     const bool win10 = IsWindows10();
     const bool original = wanted && win10;
     g_on.store(original);
+    int mode = g_requestedMode.load();
     Wh_Log(L"[Mode] selected=%s Windows10=%d effective=%s",
-        wanted ? L"Original" : L"Recreation", win10,
+        mode == 0 ? L"Automatic" : mode == 2 ? L"Original" : L"Recreation", win10,
         original ? L"Original (native Win+P, registry-only)" : L"Recreation");
-    if (wanted && !win10)
+    if (mode == 2 && !win10)
         Wh_Log(L"[Mode] Original supports Windows 10 only; using Recreation on this OS. No native spoof installed.");
 }
 static bool IsIsActive(const wchar_t* n) { return n && !_wcsicmp(n, L"IsActive"); }
@@ -799,37 +806,6 @@ static LONG WINAPI GetValue_Hook(HKEY k, LPCWSTR sub, LPCWSTR name, DWORD flags,
     return GetValue_Orig(k, sub, name, flags, type, data, cb);
 }
 
-// ANSI callers can fail opening a missing subkey before reaching ntdll too.
-using GetValueA_t = LONG(WINAPI*)(HKEY, LPCSTR, LPCSTR, DWORD, LPDWORD, PVOID, LPDWORD);
-static GetValueA_t GetValueA_Orig;
-static LONG WINAPI GetValueA_Hook(HKEY k, LPCSTR sub, LPCSTR name, DWORD flags,
-                                  LPDWORD type, PVOID data, LPDWORD cb) {
-    if (g_on.load(std::memory_order_relaxed) && name && !_stricmp(name, "IsActive")) {
-        Trace(L"RegGetValueA", L"ANSI IsActive read; converting to W path", 0, flags);
-        try {
-            std::wstring wide;
-            if (sub && *sub) {
-                int n = MultiByteToWideChar(CP_ACP, 0, sub, -1, nullptr, 0);
-                if (!n) {
-                    Trace(L"RegGetValueA", L"ANSI subkey sizing failed; passthrough", GetLastError(), flags);
-                    return GetValueA_Orig(k, sub, name, flags, type, data, cb);
-                }
-                wide.resize(n);
-                if (!MultiByteToWideChar(CP_ACP, 0, sub, -1, &wide[0], n)) {
-                    Trace(L"RegGetValueA", L"ANSI subkey conversion failed; passthrough", GetLastError(), flags);
-                    return GetValueA_Orig(k, sub, name, flags, type, data, cb);
-                }
-            }
-            return GetValue_Hook(k, wide.empty() ? nullptr : wide.c_str(),
-                                 L"IsActive", flags, type, data, cb);
-        } catch (...) {
-            if (!g_selfTest) ++g_rejected;
-            Trace(L"RegGetValueA", L"C++ exception converting registry query; passthrough", (LONG)0xC0000001, flags);
-        }
-    }
-    return GetValueA_Orig(k, sub, name, flags, type, data, cb);
-}
-
 // ---- ntdll!NtQueryValueKey ------------------------------------------------------------
 struct UStr { USHORT Length, MaximumLength; PWSTR Buffer; };
 typedef LONG(NTAPI* NtQueryValueKey_t)(HANDLE, UStr*, int, PVOID, ULONG, PULONG);
@@ -925,7 +901,6 @@ static bool InstallRegistrySpoof() {
     HMODULE nt = GetModuleHandleW(L"ntdll.dll");
     void* g = kb ? (void*)GetProcAddress(kb, "RegGetValueW") : nullptr;
     void* q = nt ? (void*)GetProcAddress(nt, "NtQueryValueKey") : nullptr;
-    void* ga = kb ? (void*)GetProcAddress(kb, "RegGetValueA") : nullptr;
     auto install = [](const wchar_t* name, void* target, void* hook, void** original) {
         if (!target) { Wh_Log(L"[HookInstall] %s export missing", name); return false; }
         BOOL ok = Wh_SetFunctionHook(target, hook, original);
@@ -934,7 +909,6 @@ static bool InstallRegistrySpoof() {
     };
     bool ok = install(L"ntdll!NtQueryValueKey", q, (void*)regspoof::QueryValue_Hook, (void**)&regspoof::QueryValue_Orig);
     if (ok) ok = install(L"kernelbase!RegGetValueW", g, (void*)regspoof::GetValue_Hook, (void**)&regspoof::GetValue_Orig);
-    if (ok) ok = install(L"kernelbase!RegGetValueA", ga, (void*)regspoof::GetValueA_Hook, (void**)&regspoof::GetValueA_Orig);
     if (!ok) Wh_Log(L"[HookInstall] FAILED; remaining hooks not attempted; mod initialization will abort");
     return ok;
 }
@@ -3856,17 +3830,26 @@ static DWORD WINAPI UiThread(LPVOID) {
 // The shell process owns GetShellWindow. If it is in the middle of restarting,
 // exclude the known folder-window command lines while waiting for its taskbar.
 static bool IsMainExplorerProcess() {
-    // A known desktop owner is authoritative. Do not accept every Explorer
-    // whose command line merely lacks /factory or /separate.
-    DWORD owner = 0;
-    HWND desktop = GetShellWindow();
-    if (desktop) GetWindowThreadProcessId(desktop, &owner);
-    if (!owner) {
-        HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
-        if (tray) GetWindowThreadProcessId(tray, &owner);
+    HWND shell = GetShellWindow();
+    if (!shell) shell = FindWindowW(L"Shell_TrayWnd", nullptr);
+    if (shell) {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(shell, &owner);
+        Wh_Log(L"[ProcessRole] existing shell owner=%lu current=%lu", owner, GetCurrentProcessId());
+        // A known shell owner is authoritative. Never fall through to the
+        // startup heuristic when another Explorer already owns the shell.
+        return owner != 0 && owner == GetCurrentProcessId();
     }
-    Wh_Log(L"[ProcessRole] desktop/fallback owner=%lu current=%lu", owner, GetCurrentProcessId());
-    return owner != 0 && owner == GetCurrentProcessId();
+    // Windhawk can initialize before Explorer creates either shell window.
+    // Do not wait here: Explorer's own startup must be allowed to proceed.
+    std::wstring commandLine = GetCommandLineW();
+    std::transform(commandLine.begin(), commandLine.end(), commandLine.begin(),
+        [](wchar_t ch) { return static_cast<wchar_t>(towlower(ch)); });
+    bool candidate = commandLine.find(L" /factory") == std::wstring::npos &&
+        commandLine.find(L" /separate") == std::wstring::npos &&
+        commandLine.find(L" -embedding") == std::wstring::npos;
+    Wh_Log(L"[ProcessRole] shell windows not created yet; startup candidate=%d pid=%lu", candidate, GetCurrentProcessId());
+    return candidate;
 }
 
 static bool WaitForStartup(HANDLE readyEvent, const wchar_t* component) {
@@ -4093,7 +4076,7 @@ static void RegistryHookSelfTest() {
 }
 void Wh_ModAfterInit() {
     RunGuarded(L"Wh_ModAfterInit", [] {
-    Wh_Log(L"[AfterInit] 1.2.0 winp-fallback-r4 ready; registryOnly=%d pid=%lu. Hook acceptance is not proof of native UI activation.",
+    Wh_Log(L"[AfterInit] 1.2.0 auto-mode-r6 ready; registryOnly=%d pid=%lu. Hook acceptance is not proof of native UI activation.",
         g_registryOnly,GetCurrentProcessId());
     try { RegistryHookSelfTest(); }
     catch (...) { Wh_Log(L"[SelfTest] C++ exception; diagnostic probe aborted"); }
