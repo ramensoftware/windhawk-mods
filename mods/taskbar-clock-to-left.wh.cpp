@@ -4692,8 +4692,9 @@ ProbeSize* ObserveArrange(void* base, ProbeSize* out, const void* context, Probe
 }
 
 void HookTrayReservation(HMODULE module) {
-    // Leave the WinRT ArrangeOverride entry used by Start-left untouched.
-    WindhawkUtils::SYMBOL_HOOK probes[] = {
+           // Leave the WinRT ArrangeOverride entry used by Start-left untouched.
+           // Taskbar.View.dll, ExplorerExtensions.dll
+           WindhawkUtils::SYMBOL_HOOK probes[] = {
         { {LR"(public: virtual int __cdecl winrt::impl::produce<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayout,struct winrt::Microsoft::UI::Xaml::Controls::IVirtualizingLayoutOverrides>::MeasureOverride(void *,struct winrt::Windows::Foundation::Size,struct winrt::Windows::Foundation::Size *))"},
           &g_measureAbi, ObserveMeasure, true },
         { {LR"(public: struct winrt::Windows::Foundation::Size __cdecl winrt::Taskbar::implementation::TaskbarCollapsibleLayoutBase<struct winrt::Taskbar::implementation::TaskbarCollapsibleLayoutXamlTraits>::MeasureOverride_Default(struct winrt::Microsoft::UI::Xaml::Controls::VirtualizingLayoutContext const &,struct winrt::Windows::Foundation::Size))"},
