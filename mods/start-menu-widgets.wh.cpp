@@ -110,11 +110,20 @@ The mod checks ownership, permissions and exact file hashes before loading. If t
 
 Re-enable the mod and choose **Edit widgets** > **Native Widgets**. Choose a widget and select **Done** to register it with Windows. **Discard** cancels the edit.
 
-Remove a native widget and select **Done** to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. Disabling the mod keeps saved widgets. Before uninstalling, remove native widgets and save while the Widgets service is available. Windows may retain instances after failed deletion requests.
+Remove a native widget and select **Done** to request deletion of its Windows widget instance. Copies share an instance until you remove the last copy. On disable or uninstall, the mod asks Windows to delete its native widget instances and releases the Adaptive Cards libraries when safe. Re-enabling recreates widgets from the saved layout. Provider-specific settings may reset. Windows may retain instances if the service is unavailable or deletion fails.
 
 ### Remove or reinstall the libraries
 
-Disable or uninstall the mod. Delete only `AdaptiveCards.ObjectModel.Uwp.dll` and `AdaptiveCards.Rendering.Uwp.dll` from `%ProgramFiles%\StartMenuWidgets.AdaptiveCards`, then remove the folder if empty. To reinstall, repeat either installation method.
+Disable or uninstall the mod first. Open **PowerShell as administrator** and run these commands together. They briefly close Start and delete the entire `StartMenuWidgets.AdaptiveCards` folder.
+
+```powershell
+Set-Location -LiteralPath $env:ProgramFiles -ErrorAction Stop
+Stop-Process -Name StartMenuExperienceHost -Force
+Remove-Item -LiteralPath "$env:ProgramFiles\StartMenuWidgets.AdaptiveCards" -Recurse -Force
+Start-Process "$env:windir\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"
+```
+
+To reinstall, repeat either installation method.
 
 ## Privacy and network usage
 
@@ -134,7 +143,7 @@ Downloaded desktop backgrounds go in the **Wallpaper** subfolder. Before uninsta
 
 ## Changes to Windows settings
 
-Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power plan, mute and audio output. **Night light** opens Windows Settings. Audio Mixer can change app volumes and default audio devices. **Apply** changes your desktop wallpaper. These choices remain in effect after you disable or uninstall the mod.
+Quick Toggle can change Wi-Fi, Bluetooth, airplane mode, dark mode, the power plan, mute and audio output. **Night light** directly updates the current user’s Windows CloudStore registry data on recognized formats. Audio Mixer can change app volumes. Selecting an output in either widget changes the Windows default for multimedia, system sounds and communications. **Apply** changes your desktop wallpaper. These choices remain in effect after you disable or uninstall the mod.
 
 **Recycle Bin** requires a second click within four seconds to empty it. This permanently removes the items in the bin.
 */
@@ -6881,10 +6890,16 @@ static void CommitNativeLayout(std::set<std::wstring> next) {
 
 // Only enumerate instances belonging to this mod's host. Serialize the
 // service calls with EnsureWidget, never with the UI's layout/storage lock.
-static void DeleteRemovedWidgets() {
+static void DeleteRemovedWidgets(bool unloading = false) {
     std::set<std::wstring> removed;
     {
         std::lock_guard guard(g_layoutLock);
+        // Drop only the in-memory selection. EnsureWidget checks it under
+        // g_instanceLock, so no worker can recreate a tile after this pass.
+        if (unloading) {
+            for (const auto& key : g_savedNative) g_pendingDeletes[key] = 0;
+            g_savedNative.clear();
+        }
         for (const auto& [key, attempts] : g_pendingDeletes) removed.insert(key);
     }
     if (removed.empty()) return;
@@ -6926,8 +6941,11 @@ static void DeleteRemovedWidgets() {
     for (const auto& key : removed) {
         auto it = g_pendingDeletes.find(key);
         if (it == g_pendingDeletes.end()) continue;
-        if (complete && !failed.contains(key)) g_pendingDeletes.erase(it);
-        else if (++it->second >= 3) {
+        if (complete && !failed.contains(key)) {
+            if (unloading) Wh_Log(L"CardHost: widget cleanup complete for %s", key.c_str());
+            g_pendingDeletes.erase(it);
+        }
+        else if (unloading || ++it->second >= 3) {
             Wh_Log(L"CardHost: could not remove widget %s", key.c_str());
             g_pendingDeletes.erase(it);
         }
@@ -6944,8 +6962,11 @@ static DWORD WINAPI CatalogWorker(LPVOID) {
     ULONGLONG next = 0;
     size_t lastCount = (size_t)-1;
     for (;;) {
+        if (WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) {
+            DeleteRemovedWidgets(true);
+            break;
+        }
         DeleteRemovedWidgets();
-        if (WaitForSingleObject(g_stopEvent, 0) == WAIT_OBJECT_0) break;
         ULONGLONG now = GetTickCount64();
         bool visible = false;
         {
@@ -9101,12 +9122,53 @@ static State Appearance(bool change) {
     }
     return {!light,light ? L"Light" : L"Dark"};
 }
-// Let Windows manage the Night light schedule and its private state format.
-static State NightLight(bool open) {
-    if (open && reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", L"explorer.exe",
-                                                        L"ms-settings:nightlight", nullptr, SW_SHOWNORMAL)) <= 32)
-        throw hresult_error(E_FAIL);
-    return {false, L"Open Windows settings"};
+static void AppendVarint(std::vector<BYTE>& bytes, uint64_t v) {
+    while (v>=128) { bytes.push_back((v & 127)|128); v >>= 7; }
+    bytes.push_back((BYTE)v);
+}
+static State NightLight(bool change) {
+    // Windows 11 CloudStore CompactBinary v1. Reject unfamiliar envelopes.
+    constexpr auto key=LR"(Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate)";
+    BYTE data[128]; DWORD size=sizeof(data);
+    check_win32(RegGetValueW(HKEY_CURRENT_USER,key,L"Data",RRF_RT_REG_BINARY,nullptr,data,&size));
+    const BYTE prefix[]={0x43,0x42,1,0,10,2,1,0,0x2a,6};
+    if (size<25 || memcmp(data,prefix,sizeof(prefix))) throw hresult_invalid_argument();
+    unsigned pos=sizeof(prefix), shift=0; uint64_t stamp=0;
+    for (;;) {
+        if (pos>=size || shift>56) throw hresult_invalid_argument();
+        BYTE b=data[pos++]; stamp|=uint64_t(b&127)<<shift;
+        if (!(b&128)) break;
+        shift+=7;
+    }
+    const BYTE wrapper[]={0x2a,0x2b,0x0e}, header[]={0x43,0x42,1,0};
+    if (pos+11>size || memcmp(data+pos,wrapper,3) || data[pos+3]!=size-pos-7 ||
+        memcmp(data+pos+4,header,4) || memcmp(data+size-4,"\0\0\0",4))
+        throw hresult_invalid_argument();
+    unsigned field=pos+8;
+    bool on=data[field]==0x10 && data[field+1]==0;
+    if (on) field+=2;
+    if (field+3<=size-4 && data[field]==0xd0 && data[field+1]==10 && data[field+2]==2) field+=3;
+    if (field+2<size-4 && data[field]==0xc6 && data[field+1]==20) {
+        field+=2;
+        while (field<size-4 && (data[field++]&128)) {}
+    }
+    if (field!=size-4) throw hresult_invalid_argument();
+    if (change) {
+        FILETIME ft; GetSystemTimeAsFileTime(&ft);
+        uint64_t now=(uint64_t(ft.dwHighDateTime)<<32)|ft.dwLowDateTime;
+        std::vector<BYTE> inner(header,header+4);
+        if (!on) inner.insert(inner.end(),{0x10,0});
+        inner.insert(inner.end(),{0xd0,10,2,0xc6,20});
+        AppendVarint(inner,now); inner.push_back(0);
+        std::vector<BYTE> record(prefix,prefix+sizeof(prefix));
+        AppendVarint(record,std::max<uint64_t>(stamp+1,now/10000000-11644473600ULL));
+        record.insert(record.end(),wrapper,wrapper+3);
+        record.push_back((BYTE)inner.size()); record.insert(record.end(),inner.begin(),inner.end());
+        record.insert(record.end(),3,0);
+        check_win32(RegSetKeyValueW(HKEY_CURRENT_USER,key,L"Data",REG_BINARY,record.data(),(DWORD)record.size()));
+        on=!on;
+    }
+    return {on,on ? L"On" : L"Off"};
 }
 static State Run(Action a,bool change) {
     switch (a) {
@@ -13105,7 +13167,18 @@ void Wh_ModUninit() {
     for (auto module:{cardhost::g_hRendering,cardhost::g_hObjectModel}) {
         if (!module) continue;
         auto canUnload=reinterpret_cast<HRESULT (WINAPI*)()>(GetProcAddress(module,"DllCanUnloadNow"));
-        if (canUnload && canUnload()==S_OK) FreeLibrary(module);
+        const auto name = module == cardhost::g_hRendering ? L"Rendering" : L"ObjectModel";
+        // Give deferred XAML releases a short chance to finish. Never force
+        // an unload while a card or activation factory may still be alive.
+        HRESULT ready = canUnload ? canUnload() : E_NOINTERFACE;
+        for (int i = 0; ready == S_FALSE && i < 10; ++i) {
+            Sleep(20);
+            ready = canUnload();
+        }
+        if (ready == S_OK && FreeLibrary(module))
+            Wh_Log(L"CardHost: released AdaptiveCards.%s.Uwp.dll reference", name);
+        else
+            Wh_Log(L"CardHost: kept AdaptiveCards.%s.Uwp.dll loaded (DllCanUnloadNow 0x%08X)", name, unsigned(ready));
     }
     if (initialized) uninit_apartment();
 }
