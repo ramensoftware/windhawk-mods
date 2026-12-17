@@ -18,7 +18,6 @@
 // @include         sihost.exe
 // @include         RuntimeBroker.exe
 // @architecture    x86-64
-// @architecture    arm64
 // @compilerOptions -lole32 -loleaut32 -lshell32 -luuid -lpsapi -lruntimeobject -lgdi32 -lshcore -ldwmapi
 // ==/WindhawkMod==
 
