@@ -5,7 +5,7 @@
 // @version 1.2.0
 // @author Amirparsa Craft
 // @github https://github.com/amirparsa-craft
-// @homepage https://github.com/LoneFaizaan/battery-icon-customizer
+// @homepage https://github.com/amirparsa-craft/windhawk-mods
 // @license GPL-3.0
 // @include explorer.exe
 // @architecture x86-64
