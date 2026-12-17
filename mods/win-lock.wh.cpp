@@ -92,8 +92,8 @@
   $name: Appearance
   $description: Customize the visual style and padlock appearance of Lock and Unlock dialogs.
 - protectThumbnails: ask
-  $name: File thumbnails in dialogs
-  $description: Control whether image/document previews are shown inside the Lock and Unlock dialogs. "Ask every time" shows a "Hide thumbnail" checkbox when locking an item.
+  $name: Hide file thumbnails and previews
+  $description: Control whether image/document thumbnails and File Explorer previews are shown for locked items (both in File Explorer and in Lock/Unlock dialogs). "Ask every time" shows a "Hide thumbnail" checkbox when locking an item.
   $options:
   - ask: Ask every time
   - show: Show
@@ -389,11 +389,17 @@ std::atomic<bool> g_beforeUninitDone{false};
 std::atomic<bool> g_isExplorerProcess{false};
 std::atomic<bool> g_isPrimaryShellExplorer{false};
 std::atomic<bool> g_isSearchHostProcess{false};
+std::atomic<bool> g_isPrevHostProcess{false};
 std::atomic<bool> g_isAppContainer{false};
 std::atomic<bool> g_selfAppPendingUnlock{false};
 std::atomic<bool> g_explorerDeferredReady{false};
 std::atomic<bool> g_applyHooksQueued{false};
 std::atomic<bool> g_needStartMenuBootstrap{false};
+thread_local int t_bypassThumbBlock = 0;
+struct ThumbBlockBypassGuard {
+  ThumbBlockBypassGuard() { ++t_bypassThumbBlock; }
+  ~ThumbBlockBypassGuard() { --t_bypassThumbBlock; }
+};
 std::atomic<HWND> g_msgHwnd{nullptr};
 std::atomic<DWORD> g_uiThreadId{0};
 HANDLE g_uiThread = nullptr;
@@ -1280,6 +1286,7 @@ static bool IsProtectedSystemHostExe(const std::wstring &exePathOrName) {
       L"backgroundTaskHost.exe",
       L"smartscreen.exe",
       L"SecurityHealthSystray.exe",
+      L"PrevHost.exe",
       L"userinit.exe",
       L"ShellHost.exe",
       L"ApplicationFrameHost.exe",
@@ -3320,6 +3327,95 @@ static bool LockItemInPlace(const std::wstring &itemPath,
   return true;
 }
 
+static SRWLOCK g_thumbHideCacheLock = SRWLOCK_INIT;
+static LONG g_thumbHideCacheGen = 0;
+static std::unordered_map<std::wstring, bool> g_thumbHideCache;
+
+static bool IsGateHideThumbnailFlagSet(const std::wstring &lockedRoot,
+                                       const std::wstring &metaPath) {
+  if (metaPath.empty()) return false;
+  const std::wstring key = LowercaseAsciiOrWide(lockedRoot);
+  const LONG curGen = g_procCacheGenAtomic.load(std::memory_order_acquire);
+  if (!key.empty()) {
+    SrwExclusiveGuard g(&g_thumbHideCacheLock);
+    if (g_thumbHideCacheGen != curGen) {
+      g_thumbHideCache.clear();
+      g_thumbHideCacheGen = curGen;
+    }
+    auto it = g_thumbHideCache.find(key);
+    if (it != g_thumbHideCache.end()) {
+      return it->second;
+    }
+  }
+  bool hideFlag = false;
+  {
+    CreateFileHookBypassGuard cfBypass;
+    ScopedHandle hIn(CallOrigCreateFileW(
+        metaPath.c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    GateHeader hdr;
+    if (hIn.Valid() && ParseGateHeader(hIn.h, hdr)) {
+      hideFlag = (hdr.flags & kGateFlagHideThumbnail) != 0;
+    }
+  }
+  if (!key.empty()) {
+    SrwExclusiveGuard g(&g_thumbHideCacheLock);
+    if (g_thumbHideCacheGen != curGen) {
+      g_thumbHideCache.clear();
+      g_thumbHideCacheGen = curGen;
+    }
+    if (g_thumbHideCache.size() >= 512) {
+      g_thumbHideCache.clear();
+    }
+    g_thumbHideCache[key] = hideFlag;
+  }
+  return hideFlag;
+}
+
+static bool ShouldHideLockedThumbnailAndPreview(const std::wstring &rawPath) {
+  if (t_bypassThumbBlock > 0 || g_unloading.load(std::memory_order_relaxed) ||
+      rawPath.empty()) {
+    return false;
+  }
+  RefreshProcLockedCacheIfNeeded();
+  if (g_procPathCacheCount.load(std::memory_order_acquire) == 0) {
+    return false;
+  }
+  const std::wstring norm = StripAdsStreamSuffix(NormalizeDosPath(rawPath));
+  if (norm.empty() || IsGateMetadataPath(norm)) return false;
+
+  std::wstring matchedEntry;
+  if (!MatchPathAgainstLockedCache(norm, /*checkReverseDescendant=*/true,
+                                   matchedEntry)) {
+    return false;
+  }
+  const std::wstring &resolveTarget =
+      IsSameOrChildPath(norm, matchedEntry) ? norm : matchedEntry;
+  std::wstring lockedRoot, metaPath;
+  bool isDir = false;
+  if (!ResolveLockedTarget(resolveTarget, lockedRoot, metaPath, isDir,
+                           /*skipCloudOffline=*/true)) {
+    return false;
+  }
+  const Config cfg = GetConfigCopy();
+  if (cfg.protectThumbnails == ThumbnailProtection::Hide) {
+    return true;
+  }
+  return IsGateHideThumbnailFlagSet(lockedRoot, metaPath);
+}
+
+static std::wstring GetShellItemFilePathSafe(IShellItem *psi) {
+  if (!psi) return L"";
+  PWSTR rawPath = nullptr;
+  if (FAILED(psi->GetDisplayName(SIGDN_FILESYSPATH, &rawPath)) || !rawPath) {
+    return L"";
+  }
+  std::wstring out = rawPath;
+  CoTaskMemFree(rawPath);
+  return out;
+}
+
 static bool UnlockGateItemInPlace(const std::wstring &lockedRoot,
                                   const std::wstring &metaPath,
                                   bool isDir,
@@ -4623,6 +4719,7 @@ static bool ExtractItemThumbnailBgra(const std::wstring &itemPath,
   if (itemPath.empty()) return false;
 
   if (allowContentThumb) {
+    ThumbBlockBypassGuard thumbBypass;
     CreateFileHookBypassGuard cfBypass;
     ComPtr<IShellItemImageFactory> imgFac;
     if (SUCCEEDED(SHCreateItemFromParsingName(
@@ -7725,7 +7822,7 @@ static bool ShowPasswordPrompt(
       (initCfg.protectThumbnails == ThumbnailProtection::AskEveryTime);
   if (isLockMode) {
     outRes.enableWinAccountRecovery = initCfg.enableWindowsHello;
-    outRes.hideThumbnail = false;
+    outRes.hideThumbnail = hideThumbPolicy;
     st.m.hasHideThumbOption = askThumbPolicy && !targetPath.empty();
     st.m.hideThumbChecked = false;
   } else {
@@ -8381,8 +8478,8 @@ static void HandleLockItems(const std::vector<std::wstring> &paths) {
                                pr.secQuestion, pr.secAnswer, pr.hideThumbnail)) {
             return false;
           }
-          SHChangeNotify(isDir ? SHCNE_UPDATEDIR : SHCNE_UPDATEITEM, SHCNF_PATH,
-                         p.c_str(), nullptr);
+          SHChangeNotify(isDir ? SHCNE_UPDATEDIR : SHCNE_UPDATEITEM,
+                         SHCNF_PATH | SHCNF_FLUSHNOWAIT, p.c_str(), nullptr);
         }
         return true;
       });
@@ -8542,8 +8639,8 @@ static bool HandleUnlockItem(const std::wstring &itemPath, UnlockMode mode,
   }
   SecureZeroMemory(masterKey, sizeof(masterKey));
 
-  SHChangeNotify(isDir ? SHCNE_UPDATEDIR : SHCNE_UPDATEITEM, SHCNF_PATH,
-                 lockedRoot.c_str(), nullptr);
+  SHChangeNotify(isDir ? SHCNE_UPDATEDIR : SHCNE_UPDATEITEM,
+                 SHCNF_PATH | SHCNF_FLUSHNOWAIT, lockedRoot.c_str(), nullptr);
   if (isTemp || openAfterUnlock) {
     HANDLE hOpenedProc = nullptr;
     OpenPathWithDefaultShell(cleanRequested.empty() ? lockedRoot : cleanRequested,
@@ -8676,6 +8773,7 @@ static bool ShouldAttachProcessName(const wchar_t *exePathOrName,
       L"TextInputHost.exe",    L"CredentialUIBroker.exe",
       L"msedgewebview2.exe",   L"backgroundTaskHost.exe",
       L"smartscreen.exe",      L"SecurityHealthSystray.exe",
+      L"PrevHost.exe",
       L"userinit.exe",         L"ShellHost.exe",
       L"ApplicationFrameHost.exe", L"RunOnce.exe",
       L"rundll32.exe",         L"regsvr32.exe",
@@ -8692,16 +8790,22 @@ static bool ShouldAttachProcessName(const wchar_t *exePathOrName,
   return true;
 }
 
-static bool IsMultiProcessChildCommandLine() {
+static bool IsMultiProcessChildCommandLine(bool ignoreEmbedding = false) {
   const wchar_t *cmd = GetCommandLineW();
   if (!cmd) return false;
   std::wstring low = LowercaseAsciiOrWide(cmd);
-  return low.find(L"--type=") != std::wstring::npos ||
-         low.find(L"--utility-sub-type=") != std::wstring::npos ||
-         low.find(L"--gpu-process") != std::wstring::npos ||
-         low.find(L"--crashpad") != std::wstring::npos ||
-         low.find(L"-embedding") != std::wstring::npos ||
-         low.find(L"/embedding") != std::wstring::npos;
+  if (low.find(L"--type=") != std::wstring::npos ||
+      low.find(L"--utility-sub-type=") != std::wstring::npos ||
+      low.find(L"--gpu-process") != std::wstring::npos ||
+      low.find(L"--crashpad") != std::wstring::npos) {
+    return true;
+  }
+  if (!ignoreEmbedding &&
+      (low.find(L"-embedding") != std::wstring::npos ||
+       low.find(L"/embedding") != std::wstring::npos)) {
+    return true;
+  }
+  return false;
 }
 
 static bool ShouldAttachCurrentProcess(bool &outIsExplorer) {
@@ -8720,8 +8824,12 @@ static bool ShouldAttachCurrentProcess(bool &outIsExplorer) {
     if (cmd && ContainsAsciiSubstrInsensitive(cmd, L"-tool-mod")) {
       return false;
     }
-  } else if (IsMultiProcessChildCommandLine()) {
-    return false;
+  } else {
+    const std::wstring leaf = GetLeafName(exePath);
+    const bool isPrevHost = (_wcsicmp(leaf.c_str(), L"PrevHost.exe") == 0);
+    if (IsMultiProcessChildCommandLine(isPrevHost)) {
+      return false;
+    }
   }
   return true;
 }
@@ -16984,6 +17092,524 @@ static void ScheduleApplyHookOperations() {
   }
 }
 
+// --- Explorer Thumbnail & Preview Pane Blocking ---
+static constexpr GUID kClsidLocalThumbnailCache = {
+    0x50ef4544, 0xac9f, 0x4a8e, {0xb2, 0x1b, 0x8a, 0x26, 0x18, 0x0d, 0xb1, 0x3f}};
+static constexpr GUID kIidIThumbnailCache = {
+    0xf676c15d, 0x596a, 0x4ce2, {0x82, 0x34, 0x33, 0x99, 0x6f, 0x44, 0x5d, 0xb1}};
+static constexpr GUID kIidIThumbnailProvider = {
+    0xe357fccd, 0xa995, 0x4576, {0xb0, 0x1f, 0x23, 0x46, 0x30, 0x15, 0x4e, 0x96}};
+static constexpr GUID kIidIExtractImage = {
+    0xbb2e617c, 0x0920, 0x11d1, {0x9a, 0x0b, 0x00, 0xc0, 0x4f, 0xc2, 0xd6, 0xc1}};
+static constexpr GUID kIidIExtractImage2 = {
+    0x953bb1ee, 0x93b4, 0x11d1, {0x98, 0xa3, 0x00, 0xc0, 0x4f, 0xb6, 0x87, 0xda}};
+static constexpr GUID kIidIPreviewHandler = {
+    0x8895b1c6, 0xb41f, 0x4c1c, {0xa5, 0x62, 0x0d, 0x56, 0x42, 0x50, 0x83, 0x6f}};
+static constexpr GUID kIidIInitializeWithFile = {
+    0xb7d14566, 0x0509, 0x4cce, {0xa7, 0x1f, 0x0a, 0x55, 0x42, 0x33, 0xbd, 0x9b}};
+static constexpr GUID kIidIInitializeWithItem = {
+    0x7f73be3f, 0xfb79, 0x493c, {0xa6, 0xc7, 0x7e, 0xe1, 0x4e, 0x24, 0x58, 0x41}};
+static constexpr GUID kIidIInitializeWithStream = {
+    0xb824b49d, 0x22ac, 0x4161, {0xac, 0x8a, 0x99, 0x16, 0xe8, 0xfa, 0x3f, 0x7f}};
+static constexpr GUID kBhidThumbnailHandler = {
+    0x7b2e650a, 0x8e20, 0x4f4a, {0xb0, 0x9e, 0x65, 0x97, 0xaf, 0xc7, 0x2f, 0xb0}};
+static constexpr GUID kBhidStream = {
+    0x1cebb3ab, 0x7c10, 0x499a, {0xa4, 0x17, 0x92, 0xca, 0x16, 0xc4, 0xcb, 0x83}};
+
+struct HiddenPreviewStreamEntry {
+  const void *streamPtr = nullptr;
+  ULONGLONG expiresMs = 0;
+};
+static SRWLOCK g_hiddenStreamLock = SRWLOCK_INIT;
+static HiddenPreviewStreamEntry g_hiddenStreamRing[32]{};
+static size_t g_hiddenStreamCursor = 0;
+
+static void RecordHiddenLockedStreamIfMatch(const std::wstring &path,
+                                            IUnknown *streamUnk) {
+  if (!streamUnk || path.empty() || !ShouldHideLockedThumbnailAndPreview(path)) {
+    return;
+  }
+  const ULONGLONG expires = GetTickCount64() + 10000;
+  SrwExclusiveGuard g(&g_hiddenStreamLock);
+  for (auto &e : g_hiddenStreamRing) {
+    if (e.streamPtr == streamUnk) {
+      e.expiresMs = expires;
+      return;
+    }
+  }
+  g_hiddenStreamRing[g_hiddenStreamCursor % ARRAYSIZE(g_hiddenStreamRing)] = {
+      streamUnk, expires};
+  ++g_hiddenStreamCursor;
+}
+
+static bool IsTrackedHiddenLockedStream(IStream *pStm) {
+  if (!pStm) return false;
+  const ULONGLONG now = GetTickCount64();
+  {
+    SrwSharedGuard g(&g_hiddenStreamLock);
+    for (const auto &e : g_hiddenStreamRing) {
+      if (e.streamPtr == pStm && now < e.expiresMs) {
+        return true;
+      }
+    }
+  }
+  STATSTG stg{};
+  if (SUCCEEDED(pStm->Stat(&stg, STATFLAG_DEFAULT)) && stg.pwcsName) {
+    std::wstring stgName = stg.pwcsName;
+    CoTaskMemFree(stg.pwcsName);
+    if (ShouldHideLockedThumbnailAndPreview(stgName)) {
+      return true;
+    }
+    const std::wstring leaf = GetLeafName(stgName);
+    if (!leaf.empty()) {
+      RefreshProcLockedCacheIfNeeded();
+      std::vector<std::wstring> matches;
+      {
+        SrwSharedGuard g(&g_procCacheLock);
+        for (const auto &entry : g_procCachedPaths) {
+          if (_wcsicmp(GetLeafName(entry).c_str(), leaf.c_str()) == 0) {
+            matches.push_back(entry);
+          }
+        }
+      }
+      for (const auto &cand : matches) {
+        if (ShouldHideLockedThumbnailAndPreview(cand)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+class LockerPreviewHandlerProxy final : public IPreviewHandler,
+                                        public IInitializeWithFile,
+                                        public IInitializeWithItem,
+                                        public IInitializeWithStream {
+public:
+  explicit LockerPreviewHandlerProxy(IUnknown *inner) : m_inner(inner) {
+    if (m_inner) m_inner->AddRef();
+    OnComObjectConstructed();
+  }
+  ~LockerPreviewHandlerProxy() {
+    if (m_inner) m_inner->Release();
+    OnComObjectDestroyed();
+  }
+
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
+    if (!ppv) return E_POINTER;
+    *ppv = nullptr;
+    if (IsEqualIID(riid, IID_IUnknown)) {
+      *ppv = static_cast<IPreviewHandler *>(this);
+      AddRef();
+      return S_OK;
+    }
+    if (IsEqualIID(riid, kIidIPreviewHandler)) {
+      ComPtr<IUnknown> chk;
+      if (!m_inner ||
+          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
+        return E_NOINTERFACE;
+      }
+      *ppv = static_cast<IPreviewHandler *>(this);
+      AddRef();
+      return S_OK;
+    }
+    if (IsEqualIID(riid, kIidIInitializeWithFile)) {
+      ComPtr<IUnknown> chk;
+      if (!m_inner ||
+          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
+        return E_NOINTERFACE;
+      }
+      *ppv = static_cast<IInitializeWithFile *>(this);
+      AddRef();
+      return S_OK;
+    }
+    if (IsEqualIID(riid, kIidIInitializeWithItem)) {
+      ComPtr<IUnknown> chk;
+      if (!m_inner ||
+          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
+        return E_NOINTERFACE;
+      }
+      *ppv = static_cast<IInitializeWithItem *>(this);
+      AddRef();
+      return S_OK;
+    }
+    if (IsEqualIID(riid, kIidIInitializeWithStream)) {
+      ComPtr<IUnknown> chk;
+      if (!m_inner ||
+          FAILED(m_inner->QueryInterface(riid, (void **)chk.GetAddressOf()))) {
+        return E_NOINTERFACE;
+      }
+      *ppv = static_cast<IInitializeWithStream *>(this);
+      AddRef();
+      return S_OK;
+    }
+    return m_inner ? m_inner->QueryInterface(riid, ppv) : E_NOINTERFACE;
+  }
+
+  ULONG STDMETHODCALLTYPE AddRef() override {
+    return (ULONG)InterlockedIncrement(&m_ref);
+  }
+
+  ULONG STDMETHODCALLTYPE Release() override {
+    LONG r = InterlockedDecrement(&m_ref);
+    if (r == 0) delete this;
+    return (ULONG)r;
+  }
+
+  HRESULT STDMETHODCALLTYPE Initialize(LPCWSTR pszFilePath,
+                                       DWORD grfMode) override {
+    if (pszFilePath && ShouldHideLockedThumbnailAndPreview(pszFilePath)) {
+      m_blocked = true;
+      return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+    }
+    m_blocked = false;
+    ComPtr<IInitializeWithFile> initFile;
+    if (!m_inner || FAILED(m_inner->QueryInterface(
+                        kIidIInitializeWithFile,
+                        (void **)initFile.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return initFile->Initialize(pszFilePath, grfMode);
+  }
+
+  HRESULT STDMETHODCALLTYPE Initialize(IShellItem *psi,
+                                       DWORD grfMode) override {
+    const std::wstring itemPath = GetShellItemFilePathSafe(psi);
+    if (!itemPath.empty() && ShouldHideLockedThumbnailAndPreview(itemPath)) {
+      m_blocked = true;
+      return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+    }
+    m_blocked = false;
+    ComPtr<IInitializeWithItem> initItem;
+    if (!m_inner || FAILED(m_inner->QueryInterface(
+                        kIidIInitializeWithItem,
+                        (void **)initItem.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return initItem->Initialize(psi, grfMode);
+  }
+
+  HRESULT STDMETHODCALLTYPE Initialize(IStream *pstream,
+                                       DWORD grfMode) override {
+    if (IsTrackedHiddenLockedStream(pstream)) {
+      m_blocked = true;
+      return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+    }
+    m_blocked = false;
+    ComPtr<IInitializeWithStream> initStm;
+    if (!m_inner || FAILED(m_inner->QueryInterface(
+                        kIidIInitializeWithStream,
+                        (void **)initStm.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return initStm->Initialize(pstream, grfMode);
+  }
+
+  HRESULT STDMETHODCALLTYPE SetWindow(HWND hwnd, const RECT *prc) override {
+    if (m_blocked) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->SetWindow(hwnd, prc);
+  }
+
+  HRESULT STDMETHODCALLTYPE SetRect(const RECT *prc) override {
+    if (m_blocked) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->SetRect(prc);
+  }
+
+  HRESULT STDMETHODCALLTYPE DoPreview() override {
+    if (m_blocked) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->DoPreview();
+  }
+
+  HRESULT STDMETHODCALLTYPE Unload() override {
+    m_blocked = false;
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->Unload();
+  }
+
+  HRESULT STDMETHODCALLTYPE SetFocus() override {
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->SetFocus();
+  }
+
+  HRESULT STDMETHODCALLTYPE QueryFocus(HWND *phwnd) override {
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->QueryFocus(phwnd);
+  }
+
+  HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG *pmsg) override {
+    ComPtr<IPreviewHandler> ph;
+    if (!m_inner ||
+        FAILED(m_inner->QueryInterface(kIidIPreviewHandler,
+                                       (void **)ph.GetAddressOf()))) {
+      return E_NOINTERFACE;
+    }
+    return ph->TranslateAccelerator(pmsg);
+  }
+
+private:
+  LONG m_ref = 1;
+  IUnknown *m_inner = nullptr;
+  bool m_blocked = false;
+};
+
+using FnThumbnailCacheGetThumbnail = HRESULT(STDMETHODCALLTYPE *)(
+    IThumbnailCache *This, IShellItem *pShellItem, UINT cxyRequestedThumbSize,
+    WTS_FLAGS flags, ISharedBitmap **ppvThumb, WTS_CACHEFLAGS *pOutFlags,
+    WTS_THUMBNAILID *pThumbnailID);
+using FnShellItemImageFactoryGetImage = HRESULT(STDMETHODCALLTYPE *)(
+    IShellItemImageFactory *This, SIZE size, SIIGBF flags, HBITMAP *phbm);
+using FnShellItemBindToHandler = HRESULT(STDMETHODCALLTYPE *)(
+    IShellItem *This, IBindCtx *pbc, REFGUID bhid, REFIID riid, void **ppv);
+using FnSHCreateStreamOnFileEx = HRESULT(WINAPI *)(
+    LPCWSTR pszFile, DWORD grfMode, DWORD dwAttributes, BOOL fCreate,
+    IStream *pstmTemplate, IStream **ppstm);
+using FnSHCreateStreamOnFileW = HRESULT(WINAPI *)(LPCWSTR pszFile, DWORD grfMode,
+                                                  IStream **ppstm);
+
+static FnThumbnailCacheGetThumbnail OrigThumbnailCacheGetThumbnail = nullptr;
+static FnShellItemImageFactoryGetImage OrigShellItemImageFactoryGetImage = nullptr;
+static FnShellItemBindToHandler OrigShellItemBindToHandler = nullptr;
+static FnSHCreateStreamOnFileEx OrigShlwapiCreateStreamEx = nullptr;
+static FnSHCreateStreamOnFileEx OrigShcoreCreateStreamEx = nullptr;
+static FnSHCreateStreamOnFileW OrigShlwapiCreateStreamW = nullptr;
+static FnSHCreateStreamOnFileW OrigShcoreCreateStreamW = nullptr;
+
+static HRESULT STDMETHODCALLTYPE Hook_IThumbnailCache_GetThumbnail(
+    IThumbnailCache *This, IShellItem *pShellItem, UINT cxyRequestedThumbSize,
+    WTS_FLAGS flags, ISharedBitmap **ppvThumb, WTS_CACHEFLAGS *pOutFlags,
+    WTS_THUMBNAILID *pThumbnailID) {
+  if (!t_bypassThumbBlock && !g_unloading.load(std::memory_order_relaxed) &&
+      pShellItem) {
+    const std::wstring itemPath = GetShellItemFilePathSafe(pShellItem);
+    if (!itemPath.empty() && ShouldHideLockedThumbnailAndPreview(itemPath)) {
+      if (ppvThumb) *ppvThumb = nullptr;
+      if (pOutFlags) *pOutFlags = WTS_DEFAULT;
+      if (pThumbnailID) ZeroMemory(pThumbnailID, sizeof(*pThumbnailID));
+      return WTS_E_FAILEDEXTRACTION;
+    }
+  }
+  return OrigThumbnailCacheGetThumbnail
+             ? OrigThumbnailCacheGetThumbnail(This, pShellItem,
+                                              cxyRequestedThumbSize, flags,
+                                              ppvThumb, pOutFlags, pThumbnailID)
+             : E_FAIL;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_IShellItemImageFactory_GetImage(
+    IShellItemImageFactory *This, SIZE size, SIIGBF flags, HBITMAP *phbm) {
+  if (!t_bypassThumbBlock && !g_unloading.load(std::memory_order_relaxed) &&
+      This && (flags & SIIGBF_ICONONLY) == 0) {
+    ComPtr<IShellItem> psi;
+    if (SUCCEEDED(This->QueryInterface(IID_PPV_ARGS(psi.GetAddressOf()))) &&
+        psi) {
+      const std::wstring itemPath = GetShellItemFilePathSafe(psi.Get());
+      if (!itemPath.empty() && ShouldHideLockedThumbnailAndPreview(itemPath)) {
+        if ((flags & SIIGBF_THUMBNAILONLY) != 0) {
+          if (phbm) *phbm = nullptr;
+          return WTS_E_FAILEDEXTRACTION;
+        }
+        flags = (SIIGBF)((flags & ~SIIGBF_THUMBNAILONLY) | SIIGBF_ICONONLY);
+      }
+    }
+  }
+  return OrigShellItemImageFactoryGetImage
+             ? OrigShellItemImageFactoryGetImage(This, size, flags, phbm)
+             : E_FAIL;
+}
+
+static HRESULT STDMETHODCALLTYPE Hook_IShellItem_BindToHandler(
+    IShellItem *This, IBindCtx *pbc, REFGUID bhid, REFIID riid, void **ppv) {
+  const bool isPreviewReq = IsEqualIID(riid, kIidIPreviewHandler);
+  const bool isThumbReq = IsEqualGUID(bhid, kBhidThumbnailHandler) ||
+                          IsEqualIID(riid, kIidIThumbnailProvider) ||
+                          IsEqualIID(riid, kIidIExtractImage) ||
+                          IsEqualIID(riid, kIidIExtractImage2);
+  const bool isStreamReq =
+      IsEqualGUID(bhid, kBhidStream) && !t_bypassThumbBlock &&
+      !g_unloading.load(std::memory_order_relaxed) &&
+      g_procPathCacheCount.load(std::memory_order_acquire) > 0;
+  std::wstring itemPath;
+  if ((isPreviewReq || isThumbReq) && !t_bypassThumbBlock &&
+      !g_unloading.load(std::memory_order_relaxed) && This) {
+    itemPath = GetShellItemFilePathSafe(This);
+    if (!itemPath.empty() && ShouldHideLockedThumbnailAndPreview(itemPath)) {
+      if (ppv) *ppv = nullptr;
+      return isPreviewReq ? HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED)
+                          : WTS_E_FAILEDEXTRACTION;
+    }
+  }
+  const HRESULT hr =
+      OrigShellItemBindToHandler
+          ? OrigShellItemBindToHandler(This, pbc, bhid, riid, ppv)
+          : E_FAIL;
+  if (SUCCEEDED(hr) && isStreamReq && ppv && *ppv && This) {
+    if (itemPath.empty()) itemPath = GetShellItemFilePathSafe(This);
+    RecordHiddenLockedStreamIfMatch(itemPath, reinterpret_cast<IUnknown *>(*ppv));
+  }
+  return hr;
+}
+
+static HRESULT WINAPI Hook_Shlwapi_SHCreateStreamOnFileEx(
+    LPCWSTR pszFile, DWORD grfMode, DWORD dwAttributes, BOOL fCreate,
+    IStream *pstmTemplate, IStream **ppstm) {
+  const HRESULT hr =
+      OrigShlwapiCreateStreamEx
+          ? OrigShlwapiCreateStreamEx(pszFile, grfMode, dwAttributes, fCreate,
+                                      pstmTemplate, ppstm)
+          : E_FAIL;
+  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
+      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
+    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
+  }
+  return hr;
+}
+
+static HRESULT WINAPI Hook_Shcore_SHCreateStreamOnFileEx(
+    LPCWSTR pszFile, DWORD grfMode, DWORD dwAttributes, BOOL fCreate,
+    IStream *pstmTemplate, IStream **ppstm) {
+  const HRESULT hr =
+      OrigShcoreCreateStreamEx
+          ? OrigShcoreCreateStreamEx(pszFile, grfMode, dwAttributes, fCreate,
+                                     pstmTemplate, ppstm)
+          : E_FAIL;
+  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
+      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
+    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
+  }
+  return hr;
+}
+
+static HRESULT WINAPI Hook_Shlwapi_SHCreateStreamOnFileW(LPCWSTR pszFile,
+                                                         DWORD grfMode,
+                                                         IStream **ppstm) {
+  const HRESULT hr = OrigShlwapiCreateStreamW
+                         ? OrigShlwapiCreateStreamW(pszFile, grfMode, ppstm)
+                         : E_FAIL;
+  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
+      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
+    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
+  }
+  return hr;
+}
+
+static HRESULT WINAPI Hook_Shcore_SHCreateStreamOnFileW(LPCWSTR pszFile,
+                                                        DWORD grfMode,
+                                                        IStream **ppstm) {
+  const HRESULT hr = OrigShcoreCreateStreamW
+                         ? OrigShcoreCreateStreamW(pszFile, grfMode, ppstm)
+                         : E_FAIL;
+  if (SUCCEEDED(hr) && pszFile && ppstm && *ppstm &&
+      g_procPathCacheCount.load(std::memory_order_acquire) > 0) {
+    RecordHiddenLockedStreamIfMatch(pszFile, *ppstm);
+  }
+  return hr;
+}
+
+static void InitExplorerThumbAndPreviewHooks() {
+  ComPtr<IThumbnailCache> tc;
+  if (SUCCEEDED(CoCreateInstance(kClsidLocalThumbnailCache, nullptr,
+                                 CLSCTX_INPROC_SERVER, kIidIThumbnailCache,
+                                 (void **)tc.GetAddressOf())) &&
+      tc) {
+    void **vt = *reinterpret_cast<void ***>(tc.Get());
+    if (vt && vt[3] && !IsProxyStubCodeAddress(vt[3]) &&
+        !OrigThumbnailCacheGetThumbnail) {
+      Wh_SetFunctionHook(vt[3], (void *)Hook_IThumbnailCache_GetThumbnail,
+                         (void **)&OrigThumbnailCacheGetThumbnail);
+    }
+  }
+
+  wchar_t winDir[MAX_PATH]{};
+  if (GetWindowsDirectoryW(winDir, ARRAYSIZE(winDir)) > 0) {
+    ComPtr<IShellItem> psi;
+    if (SUCCEEDED(SHCreateItemFromParsingName(
+            winDir, nullptr, IID_PPV_ARGS(psi.GetAddressOf()))) &&
+        psi) {
+      void **vtItem = *reinterpret_cast<void ***>(psi.Get());
+      if (vtItem && vtItem[3] && !IsProxyStubCodeAddress(vtItem[3]) &&
+          !OrigShellItemBindToHandler) {
+        Wh_SetFunctionHook(vtItem[3], (void *)Hook_IShellItem_BindToHandler,
+                           (void **)&OrigShellItemBindToHandler);
+      }
+      ComPtr<IShellItemImageFactory> imgFac;
+      if (SUCCEEDED(psi.As(&imgFac)) && imgFac) {
+        void **vtImg = *reinterpret_cast<void ***>(imgFac.Get());
+        if (vtImg && vtImg[3] && !IsProxyStubCodeAddress(vtImg[3]) &&
+            !OrigShellItemImageFactoryGetImage) {
+          Wh_SetFunctionHook(vtImg[3],
+                             (void *)Hook_IShellItemImageFactory_GetImage,
+                             (void **)&OrigShellItemImageFactoryGetImage);
+        }
+      }
+    }
+  }
+
+  HMODULE hShlwapi = GetModuleHandleW(L"shlwapi.dll");
+  HMODULE hShcore = GetModuleHandleW(L"shcore.dll");
+  void *pEx1 = hShlwapi
+                   ? (void *)GetProcAddress(hShlwapi, "SHCreateStreamOnFileEx")
+                   : nullptr;
+  void *pEx2 = hShcore
+                   ? (void *)GetProcAddress(hShcore, "SHCreateStreamOnFileEx")
+                   : nullptr;
+  if (pEx1 && !OrigShlwapiCreateStreamEx) {
+    Wh_SetFunctionHook(pEx1, (void *)Hook_Shlwapi_SHCreateStreamOnFileEx,
+                       (void **)&OrigShlwapiCreateStreamEx);
+  }
+  if (pEx2 && pEx2 != pEx1 && !OrigShcoreCreateStreamEx) {
+    Wh_SetFunctionHook(pEx2, (void *)Hook_Shcore_SHCreateStreamOnFileEx,
+                       (void **)&OrigShcoreCreateStreamEx);
+  }
+  void *pW1 = hShlwapi
+                  ? (void *)GetProcAddress(hShlwapi, "SHCreateStreamOnFileW")
+                  : nullptr;
+  void *pW2 = hShcore
+                  ? (void *)GetProcAddress(hShcore, "SHCreateStreamOnFileW")
+                  : nullptr;
+  if (pW1 && !OrigShlwapiCreateStreamW) {
+    Wh_SetFunctionHook(pW1, (void *)Hook_Shlwapi_SHCreateStreamOnFileW,
+                       (void **)&OrigShlwapiCreateStreamW);
+  }
+  if (pW2 && pW2 != pW1 && !OrigShcoreCreateStreamW) {
+    Wh_SetFunctionHook(pW2, (void *)Hook_Shcore_SHCreateStreamOnFileW,
+                       (void **)&OrigShcoreCreateStreamW);
+  }
+}
+
 static HRESULT InvokeCoCreateInstanceHooked(FnCoCreateInstance origFn,
                                             REFCLSID rclsid, LPUNKNOWN pUnkOuter,
                                             DWORD dwClsContext, REFIID riid,
@@ -17001,6 +17627,22 @@ static HRESULT InvokeCoCreateInstanceHooked(FnCoCreateInstance origFn,
     } else if (!g_aamHooked.load(std::memory_order_relaxed) &&
                IsEqualCLSID(rclsid, kClsidAppActMgrGlobal)) {
       TryHookAppActivationManagerFromUnknown(reinterpret_cast<IUnknown *>(*ppv));
+    } else if ((g_isExplorerProcess.load(std::memory_order_relaxed) ||
+                g_isPrevHostProcess.load(std::memory_order_relaxed)) &&
+               (IsEqualIID(riid, kIidIPreviewHandler) ||
+                IsEqualIID(riid, kIidIInitializeWithFile) ||
+                IsEqualIID(riid, kIidIInitializeWithItem) ||
+                IsEqualIID(riid, kIidIInitializeWithStream))) {
+      IUnknown *rawUnk = reinterpret_cast<IUnknown *>(*ppv);
+      auto *proxy = new (std::nothrow) LockerPreviewHandlerProxy(rawUnk);
+      if (proxy) {
+        void *wrapped = nullptr;
+        if (SUCCEEDED(proxy->QueryInterface(riid, &wrapped)) && wrapped) {
+          rawUnk->Release();
+          *ppv = wrapped;
+        }
+        proxy->Release();
+      }
     }
   }
   return hr;
@@ -17433,6 +18075,14 @@ static bool CheckGateAccessInApp(LPCWSTR rawPath, bool isDirHandleOpen,
 
   if (g_commonFileDialogDepth.load(std::memory_order_acquire) > 0 &&
       !isMutateOrDelete) {
+    return true;
+  }
+
+  if (g_isPrevHostProcess.load(std::memory_order_relaxed)) {
+    if (ShouldHideLockedThumbnailAndPreview(norm)) {
+      SetLastError(ERROR_ACCESS_DENIED);
+      return false;
+    }
     return true;
   }
 
@@ -18170,6 +18820,7 @@ static DWORD WINAPI DeferredExplorerHookInitThreadProc(LPVOID /*param*/) {
 
   const HRESULT hrCo = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   InitFileOperationHooks();
+  InitExplorerThumbAndPreviewHooks();
   if (!OrigDefFolderMenuInvokeCommand) {
     if (void *pInvokeCmd = GetDefFolderMenuInvokeCommandAddr()) {
       Wh_SetFunctionHook(pInvokeCmd, (void *)Hook_DefFolderMenu_InvokeCommand,
@@ -18254,6 +18905,8 @@ BOOL Wh_ModInit() {
       (_wcsicmp(selfLeaf.c_str(), L"StartMenuExperienceHost.exe") == 0);
   const bool isSearchHost = (_wcsicmp(selfLeaf.c_str(), L"SearchHost.exe") == 0);
   g_isSearchHostProcess.store(isSearchHost, std::memory_order_release);
+  const bool isPrevHost = (_wcsicmp(selfLeaf.c_str(), L"PrevHost.exe") == 0);
+  g_isPrevHostProcess.store(isPrevHost, std::memory_order_release);
   const bool isShellExpHost =
       (_wcsicmp(selfLeaf.c_str(), L"ShellExperienceHost.exe") == 0);
   const bool isAnyShellUiHost =
