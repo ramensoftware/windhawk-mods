@@ -22,6 +22,12 @@ No setup or separate clock mod is required. Notification banners and Quick Setti
 
 To restore the default position, close Notification Center and disable this mod in Windhawk.
 
+## Compatibility
+
+This standalone mod pairs a fixed left position with matching slide-in and slide-out animations. It works with [Taskbar Clock to Left](https://windhawk.net/mods/taskbar-clock-to-left).
+
+Avoid using it with other mods that reposition Notification Center, such as [Shell Flyout Positions](https://windhawk.net/mods/shell-flyout-positions) or [Notification Center Follows Taskbar](https://windhawk.net/mods/notification-center-follows-taskbar). They can override each other's placement.
+
 ## First use
 
 The first time you open Notification Center after enabling the mod, it may still slide in from the right. This is normal. It will slide in from the left the next time you open it.
@@ -51,6 +57,7 @@ decltype(&SetWindowPos) g_position;
 SRWLOCK g_syncLock = SRWLOCK_INIT;
 HANDLE g_directionEvent;
 bool g_explorerReady;
+std::atomic<bool> g_stopping;
 HWND g_shown;
 WCHAR g_openingName[512];
 
@@ -85,6 +92,10 @@ void PublishDirection() {
     WCHAR name[80];
     EventName(name, GetCurrentProcessId());
     AcquireSRWLockExclusive(&g_syncLock);
+    if (g_stopping) {
+        ReleaseSRWLockExclusive(&g_syncLock);
+        return;
+    }
     SetLastError(ERROR_SUCCESS);
     HANDLE event = CreateEventW(nullptr, TRUE, FALSE, name);
     DWORD error = GetLastError();
@@ -95,7 +106,7 @@ void PublishDirection() {
         error = ERROR_SUCCESS;
     }
     ReleaseSRWLockExclusive(&g_syncLock);
-    if (error) Wh_Log(L"[NCL] direction event failed error=%lu", error);
+    if (error) Wh_Log(L"direction event failed error=%lu", error);
 }
 
 DWORD SignalOpening(PCWSTR name, bool left) {
@@ -141,7 +152,7 @@ bool BeginOpening(HWND window, DWORD pid) {
     bool left = g_explorerReady && !syncError;
     if (left) g_panel = window;
     ReleaseSRWLockExclusive(&g_syncLock);
-    if (syncError) Wh_Log(L"[NCL] sync failed pid=%lu error=%lu", pid, syncError);
+    if (syncError) Wh_Log(L"sync failed pid=%lu error=%lu", pid, syncError);
     return left;
 }
 
@@ -204,7 +215,7 @@ void RestorePlacement(PCWSTR reason) {
     RECT r{}, work{};
     if (!IsPanel(saved.window) || !GetWindowRect(saved.window, &r) ||
         !GetWorkArea(r, work) || r.right - r.left <= 1 || r.bottom - r.top <= 1) {
-        Wh_Log(L"[NCL] restore reason=%s deferred=window", reason);
+        Wh_Log(L"restore reason=%s deferred=window", reason);
         return;
     }
 
@@ -214,7 +225,7 @@ void RestorePlacement(PCWSTR reason) {
                     saved.right != work.right || saved.width != width;
         LONG target = edge ? work.right - width : saved.original;
         if (target <= work.left || target >= work.right) {
-            Wh_Log(L"[NCL] restore reason=%s deferred=geometry target=%ld", reason, target);
+            Wh_Log(L"restore reason=%s deferred=geometry target=%ld", reason, target);
             return;
         }
         BOOL moved = SetWindowPos(saved.window, nullptr, target, r.top, 0, 0, kMove);
@@ -223,7 +234,7 @@ void RestorePlacement(PCWSTR reason) {
         bool read = GetWindowRect(saved.window, &after);
         if (!read || after.left != target) {
             if (!read && moved) error = GetLastError();
-            Wh_Log(L"[NCL] restore failed reason=%s target=%ld actual=%ld read=%d error=%lu",
+            Wh_Log(L"restore failed reason=%s target=%ld actual=%ld read=%d error=%lu",
                    reason, target, after.left, read, error);
             return;
         }
@@ -275,7 +286,7 @@ void PlaceBeforeShow(HWND window) {
         !GetWorkArea(r, work) || r.left == work.left)
         return;
     if (!g_position(window, nullptr, work.left, r.top, 0, 0, kMove)) {
-        Wh_Log(L"[NCL] move failed error=%lu", GetLastError());
+        Wh_Log(L"move failed error=%lu", GetLastError());
         EndOpening(window);
         return;
     }
@@ -382,8 +393,8 @@ void InitExpressions(void* page) {
 }
 
 HMODULE g_module;
-HANDLE g_stop;
-HANDLE g_waiter;
+std::atomic<bool> g_started;
+decltype(&LoadLibraryExW) g_loadLibraryExW;
 bool g_shell;
 bool g_registered;
 
@@ -391,16 +402,15 @@ bool g_registered;
 #define NCL_DIRECTION_SYMBOL L"?ShouldAnimateFromLeft@NotificationCenterPage@ActionCenter@@AE$AAA_N_N@Z"
 #define NCL_INIT_SYMBOL L"?InitializeInvokeDismissAnimationExpressions@NotificationCenterPage@ActionCenter@@AE$AAAXXZ"
 #define NCL_STRING_SYMBOL L"??0hstring@param@winrt@@QEAA@QEB_W@Z"
-constexpr DWORD kDelays[] = {0, 5000, 20000};
+
 
 struct AnimationSymbols {
     decltype(g_fromLeft) direction = nullptr;
     decltype(g_initExpressions) init = nullptr;
     decltype(g_makeString) string = nullptr;
 
-    bool Finish(bool install) const {
-        if (!direction) return false;
-        if (!install) return true;
+    bool Install() const {
+        if (!direction || g_stopping) return false;
         if (!WindhawkUtils::SetFunctionHook(direction, AnimateFromLeft, &g_fromLeft))
             return false;
         // Keep the native direction hook on builds without the formula pair.
@@ -408,32 +418,17 @@ struct AnimationSymbols {
             WindhawkUtils::SetFunctionHook(init, InitExpressions, &g_initExpressions) &&
             WindhawkUtils::SetFunctionHook(string, MakeString, &g_makeString);
         if (!formulas)
-            Wh_Log(L"[NCL] formula hooks unavailable initSymbol=%d stringSymbol=%d", !!init, !!string);
+            Wh_Log(L"formula hooks unavailable initSymbol=%d stringSymbol=%d", !!init, !!string);
         return true;
     }
 };
 
-bool ResolveDirection(HMODULE module, bool install) {
-    // Both hosts share one cache entry per PDB. Always resolve the same set.
-    AnimationSymbols found;
-    // Windows.UI.ActionCenter.dll
-    WindhawkUtils::SYMBOL_HOOK symbols[] = {
-        {{NCL_DIRECTION_SYMBOL}, &found.direction},
-        {{NCL_INIT_SYMBOL}, &found.init, nullptr, true},
-        {{NCL_STRING_SYMBOL}, &found.string, nullptr, true},
-    };
-    WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options), nullptr, TRUE, nullptr};
-    return WindhawkUtils::HookSymbols(module, symbols, ARRAYSIZE(symbols), &options) &&
-           found.Finish(install);
-}
-
-// The final retry bypasses a cached failure without rewriting the cache.
-bool FindDirection(HMODULE module, bool install) {
+// Only after a failed lookup, bypass a possible cached miss once in the shell.
+bool FindDirection(HMODULE module, AnimationSymbols& found) {
     WH_FIND_SYMBOL_OPTIONS options{sizeof(options), nullptr, TRUE};
     WH_FIND_SYMBOL data{};
     HANDLE search = Wh_FindFirstSymbol(module, &options, &data);
     if (!search) return false;
-    AnimationSymbols found;
     do {
         PCWSTR name = data.symbolDecorated;
         if (!name) continue;
@@ -444,68 +439,70 @@ bool FindDirection(HMODULE module, bool install) {
         else if (!wcscmp(name, NCL_STRING_SYMBOL))
             found.string = reinterpret_cast<decltype(g_makeString)>(data.address);
         if (found.direction && found.init && found.string) break;
-    } while (WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT &&
-             Wh_FindNextSymbol(search, &data));
+    } while (!g_stopping && Wh_FindNextSymbol(search, &data));
     Wh_FindCloseSymbol(search);
-    return WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT && found.Finish(install);
+    return found.direction != nullptr;
+}
+
+bool ResolveDirection(HMODULE module) {
+    AnimationSymbols found;
+    // Windows.UI.ActionCenter.dll
+    WindhawkUtils::SYMBOL_HOOK symbols[] = {
+        {{NCL_DIRECTION_SYMBOL}, &found.direction},
+        {{NCL_INIT_SYMBOL}, &found.init, nullptr, true},
+        {{NCL_STRING_SYMBOL}, &found.string, nullptr, true},
+    };
+    // The C++/CX methods above use their exact decorated PDB names.
+    WH_HOOK_SYMBOLS_OPTIONS options{sizeof(options), nullptr, TRUE, nullptr};
+    if (!WindhawkUtils::HookSymbols(module, symbols, ARRAYSIZE(symbols), &options) ||
+        !found.direction) {
+        if (g_stopping) return false;
+        Wh_Log(L"Symbol lookup failed, trying direct PDB lookup");
+        found = {};
+        if (!FindDirection(module, found)) return false;
+    }
+    return found.Install();
 }
 
 #undef NCL_DIRECTION_SYMBOL
 #undef NCL_INIT_SYMBOL
 #undef NCL_STRING_SYMBOL
 
-DWORD WINAPI PreloadDirection(void*) {
-    WCHAR path[MAX_PATH];
-    UINT n = GetWindowsDirectoryW(path, ARRAYSIZE(path));
-    constexpr WCHAR suffix[] =
-        L"\\SystemApps\\ShellExperienceHost_cw5n1h2txyewy\\Windows.UI.ActionCenter.dll";
-    if (!n || n > ARRAYSIZE(path) - ARRAYSIZE(suffix)) {
-        Wh_Log(L"[NCL] preload path unavailable");
-        return 0;
+// The loader hook and the post-init check can observe the same load.
+void HandleLoadedModule(HMODULE module) {
+    if (!module || g_started || g_stopping || module != GetModuleHandleW(kModule))
+        return;
+
+    HMODULE ref;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                            reinterpret_cast<PCWSTR>(module), &ref))
+        return;
+    if (g_started.exchange(true) || g_stopping) {
+        FreeLibrary(ref);
+        return;
     }
-    wcscpy(path + n, suffix);
-    for (size_t i = 0; i < ARRAYSIZE(kDelays); ++i) {
-        if (WaitForSingleObject(g_stop, kDelays[i]) != WAIT_TIMEOUT) break;
-        // Windhawk needs a module with a file name. Don't run the shell DLL's
-        // initialization in Explorer or invoke anything from the mapped image.
-        HMODULE image = LoadLibraryExW(path, nullptr, DONT_RESOLVE_DLL_REFERENCES);
-        if (!image) {
-            Wh_Log(L"[NCL] preload map failed error=%lu", GetLastError());
-            break;
-        }
-        bool ok = i == ARRAYSIZE(kDelays) - 1 ? FindDirection(image, false)
-                                              : ResolveDirection(image, false);
-        FreeLibrary(image);
-        if (ok) break;
-        Wh_Log(L"[NCL] preload failed attempt=%u", static_cast<unsigned>(i + 1));
+    g_module = ref;
+    if (!ResolveDirection(ref)) {
+        Wh_Log(L"Late animation hook setup failed");
+        return;
     }
-    return 0;
+    if (g_stopping) return;
+    if (Wh_ApplyHookOperations())
+        PublishDirection();
+    else
+        Wh_Log(L"Applying animation hooks failed");
 }
 
-DWORD WINAPI WaitForModule(void*) {
-    // A module already present was tried once during Wh_ModInit.
-    size_t first = g_module ? 1 : 0;
-    while (!g_module) {
-        if (WaitForSingleObject(g_stop, 500) != WAIT_TIMEOUT) return 0;
-        GetModuleHandleExW(0, kModule, &g_module);
+HMODULE WINAPI LoadLibraryExWHook(PCWSTR path, HANDLE file, DWORD flags) {
+    HMODULE module = g_loadLibraryExW(path, file, flags);
+    if (module && !g_started && !g_stopping &&
+        !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE |
+                   LOAD_LIBRARY_AS_IMAGE_RESOURCE | DONT_RESOLVE_DLL_REFERENCES))) {
+        DWORD error = GetLastError();
+        HandleLoadedModule(module);
+        SetLastError(error);
     }
-    for (size_t i = first; i < ARRAYSIZE(kDelays); ++i) {
-        if (WaitForSingleObject(g_stop, kDelays[i]) != WAIT_TIMEOUT) break;
-        bool ok = i == ARRAYSIZE(kDelays) - 1 ? FindDirection(g_module, true)
-                                              : ResolveDirection(g_module, true);
-        if (!ok) {
-            Wh_Log(L"[NCL] direction failed attempt=%u", static_cast<unsigned>(i + 1));
-            continue;
-        }
-        if (WaitForSingleObject(g_stop, 0) != WAIT_TIMEOUT) break;
-        if (Wh_ApplyHookOperations()) {
-            if (WaitForSingleObject(g_stop, 0) == WAIT_TIMEOUT) PublishDirection();
-        } else {
-            Wh_Log(L"[NCL] direction apply failed");
-        }
-        break;
-    }
-    return 0;
+    return module;
 }
 
 }  // namespace
@@ -516,20 +513,29 @@ BOOL Wh_ModInit() {
     if (!length || length >= ARRAYSIZE(path)) return FALSE;
     PCWSTR file = wcsrchr(path, L'\\');
     PCWSTR exe = file ? file + 1 : path;
-    Wh_Log(L"[NCL] 1.0.0 host=%s pid=%lu", exe, GetCurrentProcessId());
+    Wh_Log(L"%s host=%s pid=%lu", WH_MOD_VERSION, exe, GetCurrentProcessId());
     if (!_wcsicmp(exe, L"explorer.exe")) {
         bool dwm = WindhawkUtils::SetFunctionHook(
             DwmSetWindowAttribute, DwmSetWindowAttributeHook, &g_dwm);
         bool pos = WindhawkUtils::SetFunctionHook(
             SetWindowPos, SetWindowPosHook, &g_position);
-        if (!dwm || !pos) Wh_Log(L"[NCL] placement failed dwm=%d pos=%d", dwm, pos);
+        if (!dwm || !pos) Wh_Log(L"placement failed dwm=%d pos=%d", dwm, pos);
         return dwm && pos;
     }
     if (_wcsicmp(exe, L"ShellExperienceHost.exe")) return FALSE;
     g_shell = true;
     if (GetModuleHandleExW(0, kModule, &g_module)) {
-        g_registered = ResolveDirection(g_module, true);
-        if (!g_registered) Wh_Log(L"[NCL] direction failed attempt=1");
+        g_started = true;
+        g_registered = ResolveDirection(g_module);
+        if (!g_registered) Wh_Log(L"Animation hook setup failed");
+        return TRUE;
+    }
+
+    auto load = reinterpret_cast<decltype(g_loadLibraryExW)>(
+        GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW"));
+    if (!load || !WindhawkUtils::SetFunctionHook(load, LoadLibraryExWHook, &g_loadLibraryExW)) {
+        Wh_Log(L"Loader hook setup failed");
+        return FALSE;
     }
     return TRUE;
 }
@@ -542,24 +548,14 @@ void Wh_ModAfterInit() {
         RecoverParkedPanel();
     } else if (g_registered) {
         PublishDirection();
-        return;
+    } else if (!g_started) {
+        // Close the gap between Wh_ModInit and activation of the loader hook.
+        HandleLoadedModule(GetModuleHandleW(kModule));
     }
-    g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (g_stop) {
-        g_waiter = CreateThread(nullptr, 0, g_shell ? WaitForModule : PreloadDirection,
-                                nullptr, 0, nullptr);
-    }
-    if (!g_waiter) Wh_Log(L"[NCL] worker failed error=%lu", GetLastError());
 }
 
 void Wh_ModBeforeUninit() {
-    if (g_waiter) {
-        SetEvent(g_stop);
-        WaitForSingleObject(g_waiter, INFINITE);
-        CloseHandle(g_waiter);
-    }
-    if (g_stop) CloseHandle(g_stop);
-
+    g_stopping = true;
     AcquireSRWLockExclusive(&g_syncLock);
     if (g_shell) {
         if (g_directionEvent) CloseHandle(g_directionEvent);
