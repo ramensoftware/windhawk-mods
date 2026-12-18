@@ -24,7 +24,7 @@ Win+Ctrl+Alt+S to open it, a shortcut which can be changed in the settings
 here in Windhawk. Win+Ctrl+Alt+R adds the window under the mouse pointer as a
 new app, which can be changed in the settings window.
 
-|![Image](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png  "App Settings") | ![Image](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif  "Taskbar Change On Click") |
+|![App Settings](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/settings-app.png) | ![Taskbar Change On Click](https://raw.githubusercontent.com/TomberWolf/assets/main/windhawk-mods/per-app-themes/animation-taskbar-change.gif) |
 |--|--|
 
 * "Inherit" (apps only) uses the global value. The taskbar theme is set per app
