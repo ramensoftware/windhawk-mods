@@ -2,7 +2,7 @@
 // @id              start-orb
 // @name            Start Orb
 // @description     Turns the Windows 11 Start button into an animated orb: pick a built-in orb from a menu, or use your own picture
-// @version         1.2.0
+// @version         1.3.0
 // @author          frozt
 // @github          https://github.com/Frozt-src
 // @include         explorer.exe
@@ -26,6 +26,10 @@ That is all. Point at Start and an animated orb plays half again as fast; hold t
 plays backwards. Two orbs react in their own way: Obsidian's light follows your pointer and the stone
 sinks when pressed, and Blue Jelly wobbles when you flick across it and squashes when pressed. When
 Windows' animation effects are turned off, these reactions are skipped and Obsidian holds still.
+
+After 30 seconds without the pointer on Start, the orb slows to half speed, so it stays calm while
+you work; point at Start and it is back at full speed. You can change both in the settings, or set the
+speed to 0 to stop the orb until you point at Start again.
 
 Obsidian, the default orb, is part of the mod and needs no network access. Each of the other orbs is
 downloaded once, the first time you pick it, from
@@ -105,6 +109,14 @@ GitHub. Please mention your Windows version, the orb you picked, and any other t
 - hideOriginal: true
   $name: Hide the Windows logo
   $description: Turn this off to keep the normal Start icon showing behind the orb.
+- idleTime: 30
+  $name: Slow down after (seconds)
+  $description: >-
+    Once you haven't pointed at Start for this many seconds, the orb slows down. Pointing at Start
+    brings it back to full speed. 0 keeps it at full speed all the time. A GIF keeps its own speed.
+- idleSpeed: 50
+  $name: Slowed-down speed (%)
+  $description: How fast the orb plays once it slows down. 50 is half speed; 0 stops it where it is.
 - myPicture:
   - image: ""
     $name: Picture
@@ -313,6 +325,8 @@ std::wstring BuiltInOrbFile(BuiltInOrb const& orb) {
 struct Settings {
     Theme theme;                    // what to show; with no image, Windows' own icon stays
     bool hideOriginal = true;
+    int idleTime = 0;               // seconds without Start pointed at before the orb slows; 0: never
+    int idleSpeed = 100;            // percent of normal speed once idle; 0 holds it still
 };
 
 // Read on Windhawk's thread, used on the taskbar's UI thread: a new set is built whole and swapped
@@ -374,6 +388,10 @@ Settings ReadSettings() {
     theme.size = size == L"small" ? 32 : size == L"large" ? 46 : 40;
     theme.sizeSmall = theme.size * 2 / 3;
     settings.hideOriginal = Wh_GetIntSetting(L"hideOriginal") != 0;
+    // Windhawk writes these defaults on install, and adds them when it updates an older version. A
+    // value that is missing all the same reads 0: the orb never slows down.
+    settings.idleTime = std::clamp(Wh_GetIntSetting(L"idleTime"), 0, 86400);
+    settings.idleSpeed = std::clamp(Wh_GetIntSetting(L"idleSpeed"), 0, 100);
     return settings;
 }
 
@@ -395,6 +413,8 @@ std::map<std::wstring, ULONGLONG> g_failedImages;            // pictures that wo
 constexpr ULONGLONG kRetryFailedImageMs = 60000;             // a web address may be back by then
 bool g_hover = false;
 bool g_pressed = false;
+bool g_idle = false;                                         // no Start button pointed at for the idle time
+ULONGLONG g_lastContact = 0;                                 // GetTickCount64 of the last pointer event on a Start button
 winrt::weak_ref<UIElement> g_pointerButton;                  // the Start button g_hover and g_pressed are about
 std::atomic<bool> g_unloading{false};                        // set first on unload: nothing new may be posted
 bool g_applyQueued = false;
@@ -783,6 +803,7 @@ void EnsurePointerHandlers(FrameworkElement const& button) {
                     if (clearPressed) {
                         g_pressed = false;
                     }
+                    g_lastContact = GetTickCount64();    // the idle time counts from here
                     RefreshAll();
                     MaterialContact(button,args,event);
                 } catch (...) {
@@ -834,12 +855,27 @@ void StopPlayback(Controls::Canvas const& orb) {
 
 constexpr double kHoverSpeed = 1.5;   // pointing at Start plays the orb 50% faster
 
-// Plays the sheet forwards or backwards at `speed`, carrying on from the frame on screen. Does nothing
-// if that is already what is playing, since this runs on every pointer event and layout pass.
+// Plays the sheet forwards or backwards at `speed`, carrying on from the frame on screen; a speed of 0
+// holds the frame on screen. Does nothing if that is already what is playing, since this runs on every
+// pointer event and layout pass.
 void SetPlayback(Controls::Canvas const& orb, Controls::Image const& image, double size, int frames, int frameTime,
                  bool backwards, double speed) {
     auto both = orb.Tag().try_as<Storyboards>();
     if (!both || both.Size() != 2) {
+        return;
+    }
+    // The frame showing now, from where the sheet sits.
+    const auto slide = image.RenderTransform().try_as<Media::TranslateTransform>();
+    const int frame = slide ? std::clamp(static_cast<int>(std::lround(-slide.X() / size)), 0, frames - 1) : 0;
+    if (speed <= 0) {
+        // Stopping puts the sheet back at its own position, so that is set to the frame on screen: the
+        // orb stays exactly as it is, and playing again carries on from there.
+        for (auto const& playback : both) {
+            playback.Stop();
+        }
+        if (slide) {
+            slide.X(-frame * size);
+        }
         return;
     }
     auto wanted = both.GetAt(backwards ? 1 : 0);
@@ -849,11 +885,7 @@ void SetPlayback(Controls::Canvas const& orb, Controls::Image const& image, doub
     if (state == Media::Animation::ClockState::Active && ratio == speed) {
         return;
     }
-    // The frame showing now, from where the sheet sits; the backwards storyboard counts frames from the end.
-    int frame = 0;
-    if (auto slide = image.RenderTransform().try_as<Media::TranslateTransform>()) {
-        frame = std::clamp(static_cast<int>(std::lround(-slide.X() / size)), 0, frames - 1);
-    }
+    // The backwards storyboard counts frames from the end.
     const int step = backwards ? frames - 1 - frame : frame;
     other.Stop();
     wanted.Stop();
@@ -863,6 +895,31 @@ void SetPlayback(Controls::Canvas const& orb, Controls::Image const& image, doub
     // skips frames whenever its speed changes.
     wanted.SeekAlignedToLastTick(std::chrono::milliseconds(std::lround(step * frameTime / speed)));
     Wh_Log(L"Playback: %s x%.2f from frame %d", backwards ? L"backwards" : L"forwards", speed, frame);
+}
+
+// Obsidian's idle motion at `speed` (0 holds it still), carrying on from where it is. Not for the Start
+// button under the pointer: SetFloatingLight pauses and resumes the motion there.
+void SetStoneSpeed(Controls::Canvas const& orb, double speed) {
+    auto tracks = orb.Tag().try_as<IdleTracks>();
+    if (!tracks || tracks.Size() != 1) {
+        return;                                      // a sprite sheet, or animation effects are off
+    }
+    auto idle = tracks.GetAt(0);
+    if (speed <= 0) {
+        idle.Pause();
+        return;
+    }
+    if (idle.SpeedRatio() == speed) {
+        idle.Resume();                               // held at 0 until now; does nothing if it is playing
+        return;
+    }
+    // The storyboard's own time, which the speed ratio scales; the seek offset is wall-clock time.
+    const auto at = idle.GetCurrentTime();
+    idle.Stop();
+    idle.SpeedRatio(speed);
+    idle.Begin();
+    idle.SeekAlignedToLastTick(winrt::Windows::Foundation::TimeSpan(std::llround(at.count() / speed)));
+    Wh_Log(L"Stone: x%.2f from %lld ms", speed, static_cast<long long>(at.count() / 10000));
 }
 
 void RemoveOrb(Controls::Panel const& host) {
@@ -1008,10 +1065,15 @@ void ApplyToFrame(FrameworkElement const& frame) {
         ShowOrb(orb, image, *shown, size, frames, frameTime, scale);
         image.Tag(winrt::box_value(winrt::hstring(showing)));
     }
-    // Effects on the sheet itself: faster while pointed at, backwards while held down.
+    // Effects on the sheet itself: faster while pointed at, backwards while held down, slower (or still)
+    // once no Start button has been pointed at for the idle time.
     if (frames > 1) {
         const bool active = underPointer && (g_hover || g_pressed);
-        SetPlayback(orb, image, size, frames, frameTime, underPointer && g_pressed, active ? kHoverSpeed : 1.0);
+        const double speed = active ? kHoverSpeed : g_idle ? settings->idleSpeed / 100.0 : 1.0;
+        SetPlayback(orb, image, size, frames, frameTime, underPointer && g_pressed, speed);
+        if (!active) {
+            SetStoneSpeed(orb, speed);
+        }
     }
     if (settings->hideOriginal) {
         icon.Opacity(0.0);
@@ -1021,7 +1083,55 @@ void ApplyToFrame(FrameworkElement const& frame) {
     EnsurePointerHandlers(button);
 }
 
+// Stopped and released in RemoveEverything; never destroyed at process exit, when XAML may be gone.
+[[clang::no_destroy]] DispatcherTimer g_idleTimer{nullptr};
+
+// Works out g_idle: the idle time has passed since a Start button was last pointed at or held down (or
+// since the mod loaded). While that time is still running, the timer brings the next look.
+void UpdateIdleTimer() {
+    const ULONGLONG now = GetTickCount64();
+    const bool contact = g_hover || g_pressed;
+    if (contact || !g_lastContact) {
+        g_lastContact = now;
+    }
+    const ULONGLONG wait = static_cast<ULONGLONG>(g_settings->idleTime) * 1000;
+    const ULONGLONG passed = now - g_lastContact;
+    const bool idle = wait && !contact && passed >= wait;
+    if (idle != g_idle) {
+        g_idle = idle;
+        Wh_Log(L"Idle: %d", idle ? 1 : 0);
+    }
+    if (!wait || contact || idle) {
+        if (g_idleTimer) {
+            g_idleTimer.Stop();
+        }
+        return;
+    }
+    if (g_idleTimer && g_idleTimer.IsEnabled()) {
+        return;
+    }
+    if (!g_idleTimer) {
+        g_idleTimer = DispatcherTimer();
+        g_idleTimer.Tick([](Inspectable const&, Inspectable const&) {
+            try {
+                if (g_idleTimer) {
+                    g_idleTimer.Stop();
+                }
+                if (g_unloading) {
+                    return;
+                }
+                RefreshAll();                        // looks again: the idle time has passed by now
+            } catch (...) {
+            }
+        });
+    }
+    // A little late rather than a little early, so one tick is enough.
+    g_idleTimer.Interval(std::chrono::milliseconds(static_cast<long long>(wait - passed) + 30));
+    g_idleTimer.Start();
+}
+
 void RefreshAll() {
+    UpdateIdleTimer();
     for (auto const& weak : g_frames) {
         if (auto frame = weak.get()) {
             ApplyToFrame(frame);
@@ -1114,6 +1224,11 @@ void RemoveEverything() {
     g_pointerButton = nullptr;
     g_failedImages.clear();
     g_images.reset();
+    if (g_idleTimer) {
+        g_idleTimer.Stop();
+        g_idleTimer = nullptr;
+    }
+    g_idle = false;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1435,6 +1550,11 @@ void ReloadSettings() {
                         return;
                     }
                     g_settings = *static_cast<std::shared_ptr<const Settings>*>(param);
+                    // The idle time may be different now: the timer is set again from when Start was
+                    // last pointed at, so an orb that was slowed down stays so, at the new speed.
+                    if (g_idleTimer) {
+                        g_idleTimer.Stop();
+                    }
                     ForgetLoadedImages();
                     ++g_generation;
                     ApplyToAllTaskbars();
