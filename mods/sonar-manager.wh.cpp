@@ -906,16 +906,16 @@ void RefreshGamePresetOptions(const std::vector<Preset>& presets) {
     }
     if (names == lastNames) return;  // unchanged since the previous refresh
     lastNames = names;
-    Wh_ClearDynamicSelectOptions(L"games.preset");
+    ClearDynamicSelectOptions(L"games.preset");
     for (const auto& name : names) {
-        Wh_SetDynamicSelectOption(L"games.preset", name.c_str(), name.c_str());
+        SetDynamicSelectOption(L"games.preset", name.c_str(), name.c_str());
     }
     // Default preset dropdown: same list plus an explicit "none" entry.
-    Wh_ClearDynamicSelectOptions(L"generalSettings.defaultPreset");
+    ClearDynamicSelectOptions(L"generalSettings.defaultPreset");
     for (const auto& name : names) {
-        Wh_SetDynamicSelectOption(L"generalSettings.defaultPreset", name.c_str(), name.c_str());
+        SetDynamicSelectOption(L"generalSettings.defaultPreset", name.c_str(), name.c_str());
     }
-    Wh_SetDynamicSelectOption(L"generalSettings.defaultPreset", L"", L"(None - leave Sonar untouched)");
+    SetDynamicSelectOption(L"generalSettings.defaultPreset", L"", L"(None - leave Sonar untouched)");
 }
 
 bool FindGamePreset(const std::vector<Preset>& presets,
@@ -1505,21 +1505,21 @@ DWORD WINAPI WorkerThread(LPVOID) {
     };
 
     // Fixed choices for the per-game Spatial audio dropdown.
-    Wh_ClearDynamicSelectOptions(L"games.spatial");
-    Wh_SetDynamicSelectOption(L"games.spatial", L"", L"Default (follow global)");
-    Wh_SetDynamicSelectOption(L"games.spatial", L"on", L"On");
-    Wh_SetDynamicSelectOption(L"games.spatial", L"off", L"Off");
+    ClearDynamicSelectOptions(L"games.spatial");
+    SetDynamicSelectOption(L"games.spatial", L"", L"Default (follow global)");
+    SetDynamicSelectOption(L"games.spatial", L"on", L"On");
+    SetDynamicSelectOption(L"games.spatial", L"off", L"Off");
 
     // Fixed choices for the per-game Smart volume dropdown.
-    Wh_ClearDynamicSelectOptions(L"games.smartVolume");
-    Wh_SetDynamicSelectOption(L"games.smartVolume", L"", L"Default (follow global)");
-    Wh_SetDynamicSelectOption(L"games.smartVolume", L"on", L"On");
-    Wh_SetDynamicSelectOption(L"games.smartVolume", L"off", L"Off");
+    ClearDynamicSelectOptions(L"games.smartVolume");
+    SetDynamicSelectOption(L"games.smartVolume", L"", L"Default (follow global)");
+    SetDynamicSelectOption(L"games.smartVolume", L"on", L"On");
+    SetDynamicSelectOption(L"games.smartVolume", L"off", L"Off");
 
     // Fixed choices for the global Headphone/Speaker spatial mode.
-    Wh_ClearDynamicSelectOptions(L"spatialSettings.formFactor");
-    Wh_SetDynamicSelectOption(L"spatialSettings.formFactor", L"Headphone", L"Headphone");
-    Wh_SetDynamicSelectOption(L"spatialSettings.formFactor", L"Speaker", L"Speaker");
+    ClearDynamicSelectOptions(L"spatialSettings.formFactor");
+    SetDynamicSelectOption(L"spatialSettings.formFactor", L"Headphone", L"Headphone");
+    SetDynamicSelectOption(L"spatialSettings.formFactor", L"Speaker", L"Speaker");
 
     while (WaitForSingleObject(g_stopEvent, 1000) == WAIT_TIMEOUT) {
         Settings settings = ReadSettings();
