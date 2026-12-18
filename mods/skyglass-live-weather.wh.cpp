@@ -895,6 +895,8 @@ Bugs and ideas: [github.com/EvZem1/skyglass/issues](https://github.com/EvZem1/sk
 #include <dcomp.h>
 #include <dwmapi.h>
 #include <powrprof.h>
+#include <hidusage.h>
+#include <hidpi.h>
 #include <windows.ui.composition.interop.h>
 
 #undef GetCurrentTime
@@ -2561,6 +2563,7 @@ static void DataThread() {
                     double k = LatestKp();
                     if (!std::isnan(k)) { kp = k; lastKp = NowMs(); }
                 }
+                if (g_dataStop) return;
                 // Air quality rides along with the forecast; a failure leaves the previous values.
                 if (CurrentSettings().showAirQuality) {
                     if (!FetchAirQuality(place, &aqi, &pm25, &pm10)) LOG(L"air quality unavailable");
@@ -4938,7 +4941,7 @@ static void OnRendering() {
             s.lastSaverSky = now;
             s.band.Resize(s.sky.w, s.sky.h, s.sky.scale);
             DrawOn(s.sky, [&](ID2D1DeviceContext* dc) {
-                s.band.Draw(dc, s.gfx, s.brushes, s.sprites, s.saver ? std::min(dt, 0.05) : dt);
+                s.band.Draw(dc, s.gfx, s.brushes, s.sprites, dt);
                 if (s.leavingAlpha > 0) {
                     s.leavingAlpha = std::max(0.0, s.leavingAlpha - dt / 2);
                     D2D1_LAYER_PARAMETERS1 lp = D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
@@ -5989,6 +5992,7 @@ struct Tween {
     // Layout and input
     float contentH = 860, viewH = 860;
     double scrollY = 0, scrollYT = 0, hourScroll = 0, hourScrollT = 0;
+    bool wheelSeen = false;  // Windows already scrolls this panel with wheel messages: the raw touchpad path stays off
     float mx = -1, my = -1;
     bool mouseIn = false, dragging = false;
     float dragX0 = 0;
@@ -6147,6 +6151,7 @@ static void PanelShow() {
     p.openT = NowMs() / 1000.0;
     p.lastFrame = 0;
     p.visible = true;
+    p.wheelSeen = false;
     PanelRegisterTouchpad(p.hwnd);  // two-finger scrolling reads the touchpad only while the panel is open
     p.activated = false;
     p.shownAt = NowMs();
@@ -6165,9 +6170,6 @@ static void PanelShow() {
 // On some systems the two-finger pan never reaches the panel window as wheel messages
 // (pinch does, as Ctrl+wheel). The panel registers for raw input from the touchpad
 // and turns the movement of two fingers into scrolling itself.
-
-#include <hidusage.h>
-#include <hidpi.h>
 
 namespace tp {
 
@@ -6286,8 +6288,28 @@ static bool TwoFingerDelta(Device& d, BYTE* report, ULONG len, double* dx, doubl
 
 static bool g_tpRegistered = false;
 
+// The window this process's touchpad raw input goes to, if any (other mods in explorer.exe may read it too).
+static bool TouchpadTarget(HWND* target) {
+    UINT count = 0;
+    GetRegisteredRawInputDevices(nullptr, &count, sizeof(RAWINPUTDEVICE));
+    if (!count) return false;
+    std::vector<RAWINPUTDEVICE> devs(count);
+    if (GetRegisteredRawInputDevices(devs.data(), &count, sizeof(RAWINPUTDEVICE)) == (UINT)-1) return false;
+    for (auto& d : devs)
+        if (d.usUsagePage == 0x0D && d.usUsage == 0x05) {
+            *target = d.hwndTarget;
+            return true;
+        }
+    return false;
+}
+
 static void PanelRegisterTouchpad(HWND hwnd) {
     if (g_tpRegistered) return;
+    HWND other = nullptr;
+    if (TouchpadTarget(&other)) {  // already read by someone else: don't take it over (wheel scrolling still works)
+        LOG(L"touchpad: already read by %p, not registering", other);
+        return;
+    }
     tp::LoadDirection();
     RAWINPUTDEVICE rid{0x0D, 0x05, RIDEV_INPUTSINK, hwnd};  // digitizer: touch pad
     BOOL ok = RegisterRawInputDevices(&rid, 1, sizeof(rid));
@@ -6298,15 +6320,18 @@ static void PanelRegisterTouchpad(HWND hwnd) {
 static void PanelUnregisterTouchpad() {
     if (!g_tpRegistered) return;
     g_tpRegistered = false;
-    RAWINPUTDEVICE rid{0x0D, 0x05, RIDEV_REMOVE, nullptr};
-    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    HWND target = nullptr;
+    if (TouchpadTarget(&target) && target == g_pn.hwnd) {  // only if it is still ours
+        RAWINPUTDEVICE rid{0x0D, 0x05, RIDEV_REMOVE, nullptr};
+        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+    }
     tp::g_devices.clear();
 }
 
 // WM_INPUT: returns true if the message was a touchpad report that moved the panel.
 static bool PanelTouchpadInput(LPARAM lp) {
     auto& p = g_pn;
-    if (!p.visible || !p.mouseIn) return false;
+    if (!p.visible || !p.mouseIn || p.wheelSeen) return false;  // wheel messages mean Windows already scrolls the panel
     UINT size = 0;
     if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, nullptr, &size, sizeof(RAWINPUTHEADER)) != 0 || !size) return false;
     std::vector<BYTE> buf(size);
@@ -7179,6 +7204,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             p.dragMoved = false;
             return 0;
         case WM_MOUSEWHEEL: {
+            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) p.wheelSeen = true;
             POINT pt{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
             ScreenToClient(h, &pt);
             float x = pt.x / p.scale, y = pt.y / p.scale + (float)p.scrollY;
@@ -7188,14 +7214,16 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_MOUSEHWHEEL: {
+            if (!(GET_KEYSTATE_WPARAM(wp) & MK_CONTROL)) p.wheelSeen = true;
             p.hourScrollT += GET_WHEEL_DELTA_WPARAM(wp) / 120.0 * 104;
             return 0;
         }
-        // Some touchpad drivers scroll with scroll bar messages rather than wheel messages.
         case WM_INPUT:
             PanelTouchpadInput(lp);
             break;  // DefWindowProc must see it (raw input cleanup)
+        // Some touchpad drivers scroll with scroll bar messages rather than wheel messages.
         case WM_VSCROLL:
+            p.wheelSeen = true;
             switch (LOWORD(wp)) {
                 case SB_LINEUP: p.scrollYT -= 60; break;
                 case SB_LINEDOWN: p.scrollYT += 60; break;
@@ -7206,6 +7234,7 @@ static LRESULT CALLBACK PanelWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case WM_HSCROLL:
+            p.wheelSeen = true;
             switch (LOWORD(wp)) {
                 case SB_LINELEFT: p.hourScrollT -= 104; break;
                 case SB_LINERIGHT: p.hourScrollT += 104; break;
