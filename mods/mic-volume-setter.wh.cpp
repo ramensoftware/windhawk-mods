@@ -6,12 +6,16 @@
 // @author          Axsayber
 // @github          https://github.com/Axsayber
 // @include         windhawk.exe
-// @compilerOptions -lole32 -luuid
+// @compilerOptions -lole32 -luuid -lshlwapi
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Mic Volume Setter (multi-device)
+
+This mod manages **recording devices** (microphones) only — it never touches
+playback device volumes, so it complements rather than replaces volume presets
+aimed at speakers/headphones.
 
 - **Microphones list** — add as many entries as you need; each one names a
   recording device (its ID works too) and sets that device's volume. On
@@ -47,6 +51,7 @@ the Windows sound settings if you want the previous level back.
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
 #include <functiondiscoverykeys_devpkey.h>
+#include <shlwapi.h>
 #include <wrl/client.h>
 
 #include <atomic>
@@ -121,14 +126,11 @@ int ClampPercent(int v) {
     return v;
 }
 
-// Case-insensitive substring test; lets a rule name only part of the device.
+// Case-insensitive substring test (Unicode-aware); lets a rule name only
+// part of the device. StrStrIW folds case across locales, unlike towlower.
 bool ContainsCi(const std::wstring& text, const std::wstring& needle) {
     if (needle.empty()) return false;
-    std::wstring lowerText = text;
-    std::wstring lowerNeedle = needle;
-    for (auto& ch : lowerText) ch = static_cast<wchar_t>(towlower(ch));
-    for (auto& ch : lowerNeedle) ch = static_cast<wchar_t>(towlower(ch));
-    return lowerText.find(lowerNeedle) != std::wstring::npos;
+    return StrStrIW(text.c_str(), needle.c_str()) != nullptr;
 }
 
 // Rebuilds the dropdown options for every rules[i].device entry. Skips the
@@ -178,6 +180,7 @@ void RefreshDeviceOptions() {
 // other active capture devices.
 void ApplyVolumes() {
     int globalVolume = Wh_GetIntSetting(L"globalVolume");  // -1 = leave untouched
+    if (globalVolume > 100) globalVolume = 100;  // clamp: >1.0 would be rejected
 
     // Collect configured device ids -> volume from the rules array.
     std::vector<std::pair<std::wstring, int>> rules;
