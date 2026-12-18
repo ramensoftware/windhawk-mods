@@ -8,7 +8,6 @@
 // @donateUrl       https://buymeacoffee.com/widget/page/danrotaru
 // @homepage        https://dan13.me/
 // @include         notepad++.exe
-// @architecture    x86-64
 // @compilerOptions -lcomctl32 -ldwmapi -luxtheme -lgdi32 -ld2d1 -ldwrite -luuid
 // ==/WindhawkMod==
 
@@ -17,6 +16,8 @@
 # Notepad++ UI
 
 Gives Notepad++ a Windows 11 look.
+
+![Notepad++ UI](https://raw.githubusercontent.com/DanRotaru/windhawk-mods/master/npp-ui/screenshots/main.png)
 
 - **Window material**: Mica, Mica Alt or Acrylic behind the whole window,
   title bar included. It can be made darker or lighter, and can stay on while
@@ -50,6 +51,9 @@ Gives Notepad++ a Windows 11 look.
 - Windows draws the title bar, so "Darker / lighter" starts below it. At 0 the
   title bar and the rest of the window are seamless. For the same reason, the
   title keeps its place when the icon is hidden.
+- With a window material, the text of the code is smoothed in grayscale
+  instead of ClearType, which needs an opaque background, so it can look a bit
+  thinner.
 - The code area needs Notepad++'s DirectWrite rendering. While the mod is on, it
   switches to "DirectWrite (default)" if another mode is selected in
   Preferences > MISC.
@@ -229,6 +233,7 @@ Gives Notepad++ a Windows 11 look.
 #include <uxtheme.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <map>
 #include <set>
@@ -508,7 +513,8 @@ void LoadSettings() {
 
 // ---------------------------------------------------------------------------
 // State. Everything below is only used on the UI thread of Notepad++, except
-// for g_mainWnd, which the Wh_Mod* functions read.
+// for the atomics: the hooks also run on other threads, and the Wh_Mod*
+// functions run on the thread of Windhawk.
 
 struct Editor {
     bool seen = false;  // The original values below are known.
@@ -541,9 +547,10 @@ struct TabBar {
     int hover = -1;
 };
 
-HWND volatile g_mainWnd;
-DWORD g_uiThread;
-bool g_active;  // The main window is set up and the mod isn't unloading.
+std::atomic<HWND> g_mainWnd;
+std::atomic<DWORD> g_uiThread;
+// The main window is set up and the mod isn't unloading.
+std::atomic<bool> g_active;
 bool g_glass;   // The window material is on.
 std::map<HWND, Editor> g_editors;
 std::map<HWND, TabBar> g_tabBars;
@@ -641,23 +648,35 @@ Color ChromeColor() {
                                 : Color{1, 1, 1, amount * 0.6f};
 }
 
+// The Windows accent colors, read once and again after Refresh, which runs when
+// the colors of Windows change.
+struct AccentColors {
+    bool loaded = false;
+    COLORREF dark = RGB(0x4C, 0xC2, 0xFF);
+    COLORREF light = RGB(0x00, 0x5F, 0xB8);
+} g_accentColors;
+
 COLORREF AccentColor(bool dark) {
     if (g_settings.customAccent) {
         return g_settings.accent;
     }
-    // Eight RGBA colors, from the lightest to the darkest shade.
-    BYTE palette[32];
-    DWORD size = sizeof(palette);
-    if (RegGetValueW(HKEY_CURRENT_USER,
-                     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\"
-                     L"Accent",
-                     L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette,
-                     &size) == ERROR_SUCCESS &&
-        size == sizeof(palette)) {
-        const BYTE* c = palette + (dark ? 1 : 4) * 4;
-        return RGB(c[0], c[1], c[2]);
+    if (!g_accentColors.loaded) {
+        g_accentColors = {};
+        g_accentColors.loaded = true;
+        // Eight RGBA colors, from the lightest to the darkest shade.
+        BYTE palette[32];
+        DWORD size = sizeof(palette);
+        if (RegGetValueW(HKEY_CURRENT_USER,
+                         L"Software\\Microsoft\\Windows\\CurrentVersion\\"
+                         L"Explorer\\Accent",
+                         L"AccentPalette", RRF_RT_REG_BINARY, nullptr, palette,
+                         &size) == ERROR_SUCCESS &&
+            size == sizeof(palette)) {
+            g_accentColors.dark = RGB(palette[4], palette[5], palette[6]);
+            g_accentColors.light = RGB(palette[16], palette[17], palette[18]);
+        }
     }
-    return dark ? RGB(0x4C, 0xC2, 0xFF) : RGB(0x00, 0x5F, 0xB8);
+    return dark ? g_accentColors.dark : g_accentColors.light;
 }
 
 // ---------------------------------------------------------------------------
@@ -783,7 +802,7 @@ ID2D1DCRenderTarget* g_tabTarget;
 bool EnsureFactories() {
     if (!g_d2dFactory) {
         // Scintilla uses a multithreaded factory too. The type has to be the
-        // same for HookDirect2D.
+        // same for SetDirect2DHooks.
         HRESULT hr =
             D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED,
                               __uuidof(ID2D1Factory), nullptr,
@@ -1055,14 +1074,14 @@ HRESULT STDMETHODCALLTYPE EndDraw_Hook(ID2D1RenderTarget* self,
     return EndDraw_Original(self, tag1, tag2);
 }
 
-// Hooks the functions that a window and a bitmap render target use. Their
-// addresses are read from temporary objects.
-void HookDirect2D() {
-    static bool hooked;
-    if (hooked || !EnsureFactories()) {
-        return;
+// Registers hooks for the functions that a window and a bitmap render target
+// use. Their addresses are read from temporary objects.
+bool SetDirect2DHooks() {
+    if (!EnsureFactories()) {
+        return false;
     }
 
+    bool set = false;
     HWND temp = CreateWindowExW(0, L"Static", nullptr, WS_POPUP, 0, 0, 8, 8,
                                 nullptr, nullptr, nullptr, nullptr);
     ID2D1HwndRenderTarget* hwndTarget = nullptr;
@@ -1077,35 +1096,38 @@ void HookDirect2D() {
         void** windowVtbl = *(void***)hwndTarget;
         void** bitmapVtbl = *(void***)bitmapTarget;
 
-        Wh_SetFunctionHook(factoryVtbl[kVtblFactoryCreateHwndRenderTarget],
-                           (void*)CreateHwndRenderTarget_Hook,
-                           (void**)&CreateHwndRenderTarget_Original);
-        Wh_SetFunctionHook(windowVtbl[kVtblTargetCreateCompatible],
-                           (void*)CreateCompatible_Hook,
-                           (void**)&CreateCompatible_Original);
-        Wh_SetFunctionHook(windowVtbl[kVtblTargetFillRectangle],
-                           (void*)FillRectangle_Hook<0>,
-                           (void**)&FillRectangle_Original[0]);
-        if (bitmapVtbl[kVtblTargetFillRectangle] !=
-            windowVtbl[kVtblTargetFillRectangle]) {
-            Wh_SetFunctionHook(bitmapVtbl[kVtblTargetFillRectangle],
-                               (void*)FillRectangle_Hook<1>,
-                               (void**)&FillRectangle_Original[1]);
+        set = WindhawkUtils::SetFunctionHook(
+                  (CreateHwndRenderTarget_t)
+                      factoryVtbl[kVtblFactoryCreateHwndRenderTarget],
+                  CreateHwndRenderTarget_Hook,
+                  &CreateHwndRenderTarget_Original) &&
+              WindhawkUtils::SetFunctionHook(
+                  (CreateCompatible_t)windowVtbl[kVtblTargetCreateCompatible],
+                  CreateCompatible_Hook, &CreateCompatible_Original) &&
+              WindhawkUtils::SetFunctionHook(
+                  (FillRectangle_t)windowVtbl[kVtblTargetFillRectangle],
+                  FillRectangle_Hook<0>, &FillRectangle_Original[0]) &&
+              WindhawkUtils::SetFunctionHook(
+                  (SetTextAntialiasMode_t)
+                      windowVtbl[kVtblTargetSetTextAntialiasMode],
+                  SetTextAntialiasMode_Hook, &SetTextAntialiasMode_Original) &&
+              WindhawkUtils::SetFunctionHook(
+                  (EndDraw_t)windowVtbl[kVtblTargetEndDraw], EndDraw_Hook,
+                  &EndDraw_Original);
+        if (set && bitmapVtbl[kVtblTargetFillRectangle] !=
+                       windowVtbl[kVtblTargetFillRectangle]) {
+            set = WindhawkUtils::SetFunctionHook(
+                (FillRectangle_t)bitmapVtbl[kVtblTargetFillRectangle],
+                FillRectangle_Hook<1>, &FillRectangle_Original[1]);
         }
-        Wh_SetFunctionHook(windowVtbl[kVtblTargetSetTextAntialiasMode],
-                           (void*)SetTextAntialiasMode_Hook,
-                           (void**)&SetTextAntialiasMode_Original);
-        Wh_SetFunctionHook(windowVtbl[kVtblTargetEndDraw], (void*)EndDraw_Hook,
-                           (void**)&EndDraw_Original);
-        hooked = Wh_ApplyHookOperations();
     }
-    Wh_Log(L"Direct2D hooks: %d", hooked);
 
     SafeRelease(bitmapTarget);
     SafeRelease(hwndTarget);
     if (temp) {
         DestroyWindow(temp);
     }
+    return set;
 }
 
 int EditorMarginsWidth(HWND hwnd) {
@@ -1622,6 +1644,49 @@ struct TabCapture {
 
 TabCapture* g_tabCapture;
 
+// The image lists of Notepad++ belong to the comctl32.dll version of its common
+// controls, which can differ from the one that the mod is linked to. All the
+// image list functions that the mod uses come from that one.
+struct ImageListApi {
+    decltype(&ImageList_Create) Create = ImageList_Create;
+    decltype(&ImageList_Destroy) Destroy = ImageList_Destroy;
+    decltype(&ImageList_Draw) Draw = ImageList_Draw;
+    decltype(&ImageList_GetIconSize) GetIconSize = ImageList_GetIconSize;
+    decltype(&ImageList_GetImageCount) GetImageCount = ImageList_GetImageCount;
+} g_imageList;
+
+template <typename T>
+void LoadFunction(HMODULE module, const char* name, T* function) {
+    if (FARPROC address = GetProcAddress(module, name)) {
+        *function = (T)address;
+    }
+}
+
+// Called on the UI thread, where the activation context of Notepad++ selects
+// the comctl32.dll of its controls.
+void LoadImageListApi() {
+    static bool loaded;
+    if (loaded) {
+        return;
+    }
+    loaded = true;
+
+    WNDCLASSW wc{};
+    HMODULE module = nullptr;
+    if (!GetClassInfoW(nullptr, WC_TABCONTROLW, &wc) || !wc.lpfnWndProc ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (PCWSTR)wc.lpfnWndProc, &module)) {
+        return;
+    }
+    LoadFunction(module, "ImageList_Create", &g_imageList.Create);
+    LoadFunction(module, "ImageList_Destroy", &g_imageList.Destroy);
+    LoadFunction(module, "ImageList_Draw", &g_imageList.Draw);
+    LoadFunction(module, "ImageList_GetIconSize", &g_imageList.GetIconSize);
+    LoadFunction(module, "ImageList_GetImageCount",
+                 &g_imageList.GetImageCount);
+}
+
 using ImageList_Draw_t = decltype(&ImageList_Draw);
 ImageList_Draw_t ImageList_Draw_Original;
 BOOL WINAPI
@@ -1629,7 +1694,7 @@ ImageList_Draw_Hook(HIMAGELIST list, int i, HDC hdc, int x, int y, UINT style) {
     if (g_tabCapture && OnUiThread() && hdc == g_tabCapture->dc) {
         int cx = 0;
         int cy = 0;
-        ImageList_GetIconSize(list, &cx, &cy);
+        g_imageList.GetIconSize(list, &cx, &cy);
         g_tabCapture->images.push_back({list, i, {x, y, x + cx, y + cy}});
         return TRUE;
     }
@@ -1649,30 +1714,23 @@ int WINAPI FillRect_Hook(HDC hdc, const RECT* rc, HBRUSH brush) {
     return FillRect_Original(hdc, rc, brush);
 }
 
-// The image lists belong to the comctl32.dll version that Notepad++ uses, which
-// can differ from the one that the mod is linked to.
-void HookImageList() {
-    static bool hooked;
-    if (hooked) {
+// The hooks that need Notepad++'s window: the Direct2D functions that Scintilla
+// uses and the ImageList_Draw of its comctl32.dll. They're applied together, so
+// that the threads are only suspended once.
+void InstallRuntimeHooks() {
+    static bool installed;
+    if (installed) {
         return;
     }
-    hooked = true;
+    installed = true;
 
-    void* target = nullptr;
-    WNDCLASSW wc{};
-    HMODULE module = nullptr;
-    if (GetClassInfoW(nullptr, WC_TABCONTROLW, &wc) && wc.lpfnWndProc &&
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                               GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           (PCWSTR)wc.lpfnWndProc, &module)) {
-        target = (void*)GetProcAddress(module, "ImageList_Draw");
-    }
-    if (!target) {
-        target = (void*)ImageList_Draw;
-    }
-    Wh_SetFunctionHook(target, (void*)ImageList_Draw_Hook,
-                       (void**)&ImageList_Draw_Original);
-    Wh_ApplyHookOperations();
+    LoadImageListApi();
+    bool direct2D = SetDirect2DHooks();
+    bool imageList = WindhawkUtils::SetFunctionHook(
+        g_imageList.Draw, ImageList_Draw_Hook, &ImageList_Draw_Original);
+    bool applied = Wh_ApplyHookOperations();
+    Wh_Log(L"Runtime hooks: Direct2D %d, ImageList_Draw %d, applied %d",
+           direct2D, imageList, applied);
 }
 
 bool IsColorful(COLORREF c) {
@@ -1696,11 +1754,37 @@ std::wstring DecodeTabLabel(PCWSTR text) {
     return result;
 }
 
+struct TextFormatKey {
+    std::wstring family;
+    float size;
+    DWRITE_FONT_WEIGHT weight;
+    bool italic;
+    bool centered;
+    auto operator<=>(const TextFormatKey&) const = default;
+};
+
+// Painting asks for the same few formats each time. Cleared in Refresh.
+std::map<TextFormatKey, IDWriteTextFormat*> g_textFormats;
+
+void ClearTextFormats() {
+    for (auto& [key, format] : g_textFormats) {
+        format->Release();
+    }
+    g_textFormats.clear();
+}
+
+// Returns a reference that the caller releases, like a new object.
 IDWriteTextFormat* CreateTextFormat(PCWSTR family,
                                     float size,
                                     DWRITE_FONT_WEIGHT weight,
                                     bool italic,
                                     bool centered) {
+    TextFormatKey key{family, size, weight, italic, centered};
+    if (auto it = g_textFormats.find(key); it != g_textFormats.end()) {
+        it->second->AddRef();
+        return it->second;
+    }
+
     IDWriteTextFormat* format = nullptr;
     if (FAILED(g_dwriteFactory->CreateTextFormat(
             family, nullptr, weight,
@@ -1719,6 +1803,8 @@ IDWriteTextFormat* CreateTextFormat(PCWSTR family,
         format->SetTrimming(&trimming, ellipsis);
         SafeRelease(ellipsis);
     }
+    format->AddRef();
+    g_textFormats.emplace(std::move(key), format);
     return format;
 }
 
@@ -1971,7 +2057,7 @@ void DrawTabStrip(HWND hwnd, HDC hdc, const RECT& strip) {
             capture.images.begin(), capture.images.end(),
             [&](const CapturedImage& image) {
                 return image.list != iconList &&
-                       ImageList_GetImageCount(image.list) != 7;
+                       g_imageList.GetImageCount(image.list) != 7;
             });
         for (const CapturedImage& image : capture.images) {
             POINT center = {(image.rect.left + image.rect.right) / 2,
@@ -1983,7 +2069,7 @@ void DrawTabStrip(HWND hwnd, HDC hdc, const RECT& strip) {
             // is for the pointer being over the button. 4 is the pressed close
             // button or the pin of a pinned tab (5 if the pointer is over it),
             // and 6 is no pin button.
-            bool isPin = ImageList_GetImageCount(image.list) == 7;
+            bool isPin = g_imageList.GetImageCount(image.list) == 7;
             bool pinned = isPin && (image.index == 4 || image.index == 5);
             bool pressed = !isPin && image.index == 4;
             bool hotButton = image.index == 2 || (isPin && image.index == 5);
@@ -2030,7 +2116,7 @@ void DrawTabStrip(HWND hwnd, HDC hdc, const RECT& strip) {
         if (nppIcon) {
             int cx = 0;
             int cy = 0;
-            ImageList_GetIconSize(iconList, &cx, &cy);
+            g_imageList.GetIconSize(iconList, &cx, &cy);
             icons.push_back({info.iImage, (int)(left - 2 * px),
                              (int)(item.top + item.bottom - cy) / 2});
             left += cx + 3 * px;
@@ -2069,8 +2155,8 @@ void DrawTabStrip(HWND hwnd, HDC hdc, const RECT& strip) {
     }
 
     for (const PendingIcon& icon : icons) {
-        ImageList_Draw(iconList, icon.index, buffer.dc, icon.x, icon.y,
-                       ILD_TRANSPARENT);
+        g_imageList.Draw(iconList, icon.index, buffer.dc, icon.x, icon.y,
+                         ILD_TRANSPARENT);
     }
 
     BitBlt(hdc, 0, 0, buffer.width, buffer.height, buffer.dc, 0, 0, SRCCOPY);
@@ -2671,7 +2757,7 @@ void ApplyFileList(HWND hwnd, FileList* list) {
             (HIMAGELIST)SendMessageW(hwnd, LVM_GETIMAGELIST, LVSIL_SMALL, 0);
         if (!list->rowImages) {
             list->rowImages =
-                ImageList_Create(1, Dp(hwnd, 26), ILC_COLOR32, 0, 1);
+                g_imageList.Create(1, Dp(hwnd, 26), ILC_COLOR32, 0, 1);
         }
         DefSubclassProc(hwnd, LVM_SETIMAGELIST, LVSIL_SMALL,
                         (LPARAM)list->rowImages);
@@ -2839,7 +2925,7 @@ LRESULT CALLBACK FileListSubclassProc(HWND hwnd,
     if (msg == WM_NCDESTROY) {
         if (it != g_fileLists.end()) {
             if (it->second.rowImages) {
-                ImageList_Destroy(it->second.rowImages);
+                g_imageList.Destroy(it->second.rowImages);
             }
             g_fileLists.erase(it);
         }
@@ -3153,7 +3239,7 @@ void RedrawEverything(HWND hwnd) {
 void AttachChildren(HWND mainWnd) {
     EnumChildWindows(
         mainWnd,
-        [](HWND hwnd, LPARAM lParam) -> BOOL {
+        [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
             AttachBackground(hwnd);
             AttachFileList(hwnd);
 
@@ -3171,7 +3257,6 @@ void AttachChildren(HWND mainWnd) {
                 }
             } else if (IsClass(hwnd, WC_TABCONTROLW)) {
                 if (g_tabBars.try_emplace(hwnd).second) {
-                    HookImageList();
                     WindhawkUtils::SetWindowSubclassFromAnyThread(
                         hwnd, TabSubclassProc, 0);
                 }
@@ -3186,6 +3271,8 @@ void AttachChildren(HWND mainWnd) {
 }
 
 void Refresh(HWND hwnd) {
+    g_accentColors.loaded = false;
+    ClearTextFormats();
     ApplyWindowAttributes(hwnd);
     for (auto& [tabs, bar] : g_tabBars) {
         SendMessageW(tabs, g_controlMsg, kRefresh, 0);
@@ -3206,7 +3293,7 @@ void Refresh(HWND hwnd) {
 
 void Attach(HWND hwnd) {
     g_uiThread = GetCurrentThreadId();
-    HookDirect2D();
+    InstallRuntimeHooks();
     AttachChildren(hwnd);
     g_active = true;
     Refresh(hwnd);
@@ -3231,6 +3318,7 @@ void Detach(HWND hwnd) {
     for (auto& [arrows, state] : g_arrows) {
         PlaceArrows(arrows);
     }
+    ClearTextFormats();
     SafeRelease(g_tabTarget);
     SafeRelease(g_dwriteFactory);
     SafeRelease(g_d2dFactory);
@@ -3310,6 +3398,46 @@ LRESULT CALLBACK MainSubclassProc(HWND hwnd,
                                   UINT msg,
                                   WPARAM wParam,
                                   LPARAM lParam,
+                                  DWORD_PTR);
+
+// On unload. Runs on the UI thread, like the WM_NCDESTROY handlers that also
+// remove windows from these maps.
+void RemoveSubclasses(HWND mainWnd) {
+    for (auto& [editor, state] : g_editors) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(editor,
+                                                         EditorSubclassProc);
+    }
+    for (auto& [tabs, bar] : g_tabBars) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(tabs, TabSubclassProc);
+    }
+    for (HWND background : g_backgrounds) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(
+            background, BackgroundSubclassProc);
+    }
+    for (auto& [arrows, hover] : g_arrows) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(arrows,
+                                                         ArrowsSubclassProc);
+    }
+    for (auto& [list, state] : g_fileLists) {
+        WindhawkUtils::RemoveWindowSubclassFromAnyThread(list,
+                                                         FileListSubclassProc);
+        if (state.rowImages) {
+            g_imageList.Destroy(state.rowImages);
+        }
+    }
+    g_editors.clear();
+    g_tabBars.clear();
+    g_backgrounds.clear();
+    g_arrows.clear();
+    g_fileLists.clear();
+    // Allowed from inside the subclass procedure itself.
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(mainWnd, MainSubclassProc);
+}
+
+LRESULT CALLBACK MainSubclassProc(HWND hwnd,
+                                  UINT msg,
+                                  WPARAM wParam,
+                                  LPARAM lParam,
                                   DWORD_PTR) {
     if (msg == g_controlMsg) {
         switch (wParam) {
@@ -3330,6 +3458,7 @@ LRESULT CALLBACK MainSubclassProc(HWND hwnd,
                 if (g_active) {
                     Detach(hwnd);
                 }
+                RemoveSubclasses(hwnd);
                 break;
         }
         return 0;
@@ -3500,7 +3629,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD exStyle,
 HWND FindMainWindow() {
     HWND result = nullptr;
     EnumWindows(
-        [](HWND hwnd, LPARAM lParam) -> BOOL {
+        [](HWND hwnd, LPARAM lParam) WINAPI -> BOOL {
             DWORD pid = 0;
             GetWindowThreadProcessId(hwnd, &pid);
             if (pid == GetCurrentProcessId() && IsClass(hwnd, L"Notepad++")) {
@@ -3543,33 +3672,9 @@ void Wh_ModSettingsChanged() {
 }
 
 void Wh_ModBeforeUninit() {
+    // Everything is undone and the subclasses are removed on the UI thread.
     if (HWND hwnd = g_mainWnd) {
         SendMessageW(hwnd, g_controlMsg, kDetach, 0);
-        for (auto& [editor, state] : g_editors) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                editor, EditorSubclassProc);
-        }
-        for (auto& [tabs, bar] : g_tabBars) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(tabs,
-                                                             TabSubclassProc);
-        }
-        for (HWND background : g_backgrounds) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                background, BackgroundSubclassProc);
-        }
-        for (auto& [arrows, hover] : g_arrows) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                arrows, ArrowsSubclassProc);
-        }
-        for (auto& [list, state] : g_fileLists) {
-            WindhawkUtils::RemoveWindowSubclassFromAnyThread(
-                list, FileListSubclassProc);
-            if (state.rowImages) {
-                ImageList_Destroy(state.rowImages);
-            }
-        }
-        WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd,
-                                                         MainSubclassProc);
     }
     if (g_blankIcon) {
         DestroyIcon(g_blankIcon);
