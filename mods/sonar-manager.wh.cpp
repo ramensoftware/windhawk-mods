@@ -49,13 +49,13 @@
       $name: Fix Discord screen share echo
       $description: >-
         Off by default. While on and while Discord is running, mutes Discord's
-        playback sessions on Sonar's "SteelSeries Sonar - Microphone" output
-        device and on every non-Sonar output device (speakers/headphones). This
-        removes the doubled microphone audio viewers hear when you share your
-        screen with sound. Only acts while your default output device is part of
-        the SteelSeries stack. Your Discord voice input is never touched, so you
-        stay audible in channels. Manual mutes are respected; turning this off
-        restores everything the mod muted — even after a restart.
+        playback sessions only on Sonar's "SteelSeries Sonar - Microphone"
+        output device; no other device is touched. This removes the doubled
+        microphone audio viewers hear when you share your screen with sound.
+        Only acts while your default output device is part of the SteelSeries
+        stack. Your Discord voice input is never touched, so you stay audible
+        in channels. Manual mutes are respected; turning this off restores
+        everything the mod muted — even after a restart.
   $name: General
 
 - games:
@@ -71,12 +71,15 @@
           - "": Default (follow global)
           - on: On
           - off: Off
-      - volumeBoostDb: -1
+      - volumeBoostDb: 0
         $name: Volume boost (dB)
         $description: >-
-          Per-game override for Sonar's Volume Boost Gain, in dB. Applied to
-          this game's preset whenever the mod switches to it. Leave at -1 to
-          follow the global Volume Boost setting instead.
+          Per-game override for Sonar's Volume Boost Gain, in dB (0–12).
+          Applied to this game's preset whenever the mod switches to it.
+          0 means no boost.
+        #! $format: slider
+        #! $min: 0
+        #! $max: 12
       - smartVolume: ""
         $name: Smart volume
         $description: "On or off for this game. Leave Default to follow the global setting."
@@ -162,6 +165,56 @@
   $description: >-
     Sonar's Volume Boost and Smart Volume controls, written into every preset
     the mod applies — like its own Sound settings section.
+- micSettings:
+    - enabled: false
+      $name: Apply microphone settings
+      $description: >-
+        Writes the microphone processing settings below into the microphone
+        preset currently selected in Sonar. Turn off to leave them alone.
+    - noiseGateEnabled: true
+      $name: Noise gate
+      $description: >-
+        Turns Sonar's Noise Gate on or off for the applied microphone preset.
+    - noiseGateThresholdDb: -60
+      $name: Noise gate threshold (dB)
+      $description: >-
+        Level at which the Noise Gate opens, in dB (-100 to 0). Written as
+        the microphone preset's noise gate threshold; Sonar's own default is
+        -60.
+      #! $format: slider
+      #! $min: -100
+      #! $max: 0
+    - clearcastAiEnabled: false
+      $name: ClearCast AI noise cancellation
+      $description: >-
+        Turns Sonar's ClearCast AI noise cancellation on or off for the
+        applied microphone preset.
+    - clearcastAiIntensity: 90
+      $name: ClearCast AI intensity (%)
+      $description: >-
+        Strength of Sonar's ClearCast AI noise cancellation, from Min (0) to
+        Max (100) — like the slider in Sonar's microphone panel.
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+    - compressorEnabled: false
+      $name: Compressor
+      $description: >-
+        Turns Sonar's Compressor (its volume stabilizer) on or off for the
+        applied microphone preset.
+    - compressorLevel: 0
+      $name: Compressor level (%)
+      $description: >-
+        Level of Sonar's Compressor, from 0 to 100 — like the Level slider in
+        Sonar's microphone panel.
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
+  $name: Microphone processing
+  $description: >-
+    Noise Gate with its threshold, ClearCast AI noise cancellation with an
+    intensity slider and the Compressor with its level — the three microphone
+    effects from Sonar's own panel.
 */
 // ==/WindhawkModSettings==
 
@@ -225,17 +278,24 @@ running, it can restore a default preset (or leave Sonar alone).
   **Write audio settings into presets** toggle (in *General*, off by default)
   can turn these writes off entirely — then only the preset switch happens and
   fields inside your Sonar presets are never modified.
+- **Microphone processing** — a separate section that writes into the
+  microphone preset currently selected in Sonar: Noise Gate (on/off +
+  threshold in dB, Sonar's own default is -60), ClearCast AI noise
+  cancellation with an intensity slider and the Compressor with its level
+  slider. Applied on every pass; nothing is written when values already
+  match. Turn **Apply microphone settings** off to leave your microphone
+  effects untouched.
 - **Default preset** — applied to the game channel when no mapped game is
   running. Leave empty to never touch Sonar outside games.
 - **Check interval (seconds)** — how often processes are scanned (2–300).
 - **Fix Discord screen share echo** — off by default. While on and while
-  Discord is running, the mod mutes Discord's *playback* sessions on the
-  `SteelSeries Sonar - Microphone` output device and on every non-Sonar output
-  device; it only acts while your default output device is part of the
-  SteelSeries stack. Viewers of a screen share then hear your voice once
-  instead of twice. Your microphone input in Discord is never touched, so you
-  stay audible in voice channels. Manual mutes are respected; turning the
-  option off restores everything the mod muted — even after a restart.
+  Discord is running, the mod mutes Discord's *playback* sessions only on the
+  `SteelSeries Sonar - Microphone` output device; it only acts while your
+  default output device is part of the SteelSeries stack. Viewers of a screen
+  share then hear your voice once instead of twice. Your microphone input in
+  Discord is never touched, so you stay audible in voice channels. Manual mutes
+  are respected; turning the option off restores everything the mod muted —
+  even after a restart.
 
 ## Notes
 
@@ -263,6 +323,7 @@ running, it can restore a default preset (or leave Sonar alone).
 #include <map>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -727,15 +788,13 @@ std::vector<uint16_t> ListeningPorts(const std::vector<DWORD>& pids) {
                             TCP_TABLE_OWNER_PID_LISTENER, 0) != NO_ERROR) {
         return ports;
     }
+    const std::unordered_set<DWORD> pidSet(pids.begin(), pids.end());
     for (DWORD i = 0; i < table->dwNumEntries; i++) {
         auto& row = table->table[i];
-        for (DWORD pid : pids) {
-            if (row.dwOwningPid == pid) {
-                uint16_t port = (uint16_t)((row.dwLocalPort >> 8) |
-                                           (row.dwLocalPort << 8));
-                ports.push_back(port);
-                break;
-            }
+        if (pidSet.count(row.dwOwningPid)) {
+            uint16_t port = (uint16_t)((row.dwLocalPort >> 8) |
+                                       (row.dwLocalPort << 8));
+            ports.push_back(port);
         }
     }
     return ports;
@@ -766,6 +825,13 @@ struct Settings {
     int volumeBoostDb = 0;       // generalGain written to applied presets (0-12)
     bool smartVolumeEnabled = false;   // smartVolume.enabled on applied presets
     int smartVolumeLevelPercent = 0;   // smartVolume.volumeLevel as percent
+    bool micAudioEnabled = false;      // write microphone processing settings
+    int noiseGateThresholdDb = -60;    // noiseGateState.value (dB)
+    bool noiseGateEnabled = true;      // noiseGateState.enabled
+    bool clearcastAiEnabled = false;   // noiseCancelingState.enabled
+    int clearcastAiIntensity = 90;     // noiseCancelingState.value as percent (0-100)
+    bool compressorEnabled = false;    // volumeStabilizerState.enabled
+    int compressorLevel = 0;           // volumeStabilizerState.value as percent (0-100)
     bool writePresetAudioSettings = false;  // store audio fields when switching presets
     std::wstring defaultPreset;    // applied when no game is running
     DWORD intervalMs = 5000;
@@ -844,6 +910,19 @@ Settings ReadSettings() {
     if (smartLevelPct < 0) smartLevelPct = 0;
     if (smartLevelPct > 100) smartLevelPct = 100;
     settings.smartVolumeLevelPercent = smartLevelPct;
+    settings.micAudioEnabled = Wh_GetIntSetting(L"micSettings.enabled") != 0;
+    LONG noiseGateDb = Wh_GetIntSetting(L"micSettings.noiseGateThresholdDb");
+    if (noiseGateDb < -100 || noiseGateDb > 0) noiseGateDb = -60;
+    settings.noiseGateThresholdDb = noiseGateDb;
+    settings.noiseGateEnabled = Wh_GetIntSetting(L"micSettings.noiseGateEnabled") != 0;
+    settings.clearcastAiEnabled = Wh_GetIntSetting(L"micSettings.clearcastAiEnabled") != 0;
+    settings.clearcastAiIntensity = Wh_GetIntSetting(L"micSettings.clearcastAiIntensity");
+    if (settings.clearcastAiIntensity < 0) settings.clearcastAiIntensity = 0;
+    if (settings.clearcastAiIntensity > 100) settings.clearcastAiIntensity = 100;
+    settings.compressorEnabled = Wh_GetIntSetting(L"micSettings.compressorEnabled") != 0;
+    settings.compressorLevel = Wh_GetIntSetting(L"micSettings.compressorLevel");
+    if (settings.compressorLevel < 0) settings.compressorLevel = 0;
+    if (settings.compressorLevel > 100) settings.compressorLevel = 100;
     settings.writePresetAudioSettings =
         Wh_GetIntSetting(L"generalSettings.writePresetAudioSettings") != 0;
     PCWSTR def = Wh_GetStringSetting(L"generalSettings.defaultPreset");
@@ -852,7 +931,9 @@ Settings ReadSettings() {
         Wh_FreeStringSetting(def);
     }
     LONG interval = Wh_GetIntSetting(L"generalSettings.checkIntervalSeconds");
-    settings.intervalMs = (DWORD)(interval * 1000);
+    // Widen before multiplying so an out-of-range value can't overflow int;
+    // the clamp below then brings it back into kMin..kMaxIntervalMs.
+    settings.intervalMs = (DWORD)((long long)interval * 1000);
     if (settings.intervalMs < kMinIntervalMs) settings.intervalMs = kMinIntervalMs;
     if (settings.intervalMs > kMaxIntervalMs) settings.intervalMs = kMaxIntervalMs;
     return settings;
@@ -960,23 +1041,38 @@ bool FindGamePreset(const std::vector<Preset>& presets,
 // First mapping whose exe is running wins.
 bool MatchRunningGame(const std::vector<Mapping>& mappings, Mapping* out) {
     if (mappings.empty()) return false;
+
+    auto lower = [](const std::wstring& text) {
+        std::wstring result;
+        for (wchar_t ch : text) result.push_back((wchar_t)towlower(ch));
+        return result;
+    };
+
+    // Lowercased exe names of the mapped games, for O(1) membership tests.
+    std::unordered_set<std::wstring> wanted;
+    wanted.reserve(mappings.size());
+    for (const auto& mapping : mappings) {
+        std::wstring name = lower(mapping.exe);
+        if (!name.empty()) wanted.insert(name);
+    }
+
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return false;
-    std::vector<std::wstring> names;
+    std::unordered_set<std::wstring> running;
     PROCESSENTRY32W entry{};
     entry.dwSize = sizeof(entry);
     for (BOOL more = Process32FirstW(snapshot, &entry); more;
          more = Process32NextW(snapshot, &entry)) {
-        names.push_back(entry.szExeFile);
+        std::wstring name = lower(entry.szExeFile);
+        if (wanted.count(name)) running.insert(name);
     }
     CloseHandle(snapshot);
 
+    // Preserve "first mapping in the list wins" ordering.
     for (const auto& mapping : mappings) {
-        for (const auto& name : names) {
-            if (_wcsicmp(name.c_str(), mapping.exe.c_str()) == 0) {
-                *out = mapping;
-                return true;
-            }
+        if (running.count(lower(mapping.exe))) {
+            *out = mapping;
+            return true;
         }
     }
     return false;
@@ -998,25 +1094,23 @@ std::wstring NormalizeForMatch(const std::wstring& text) {
 }
 
 bool IsGenericMatchWord(const std::wstring& word) {
-    static const wchar_t* kGeneric[] = {L"pro",   L"preset",  L"by",
-                                        L"the",   L"of",      L"and",
-                                        L"for",   L"with",    L"game",
-                                        L"gaming", L"edition", L"custom",
-                                        L"default", L"music",  L"movie",
-                                        L"audio", L"sound",   L"settings",
-                                        L"microsoft", L"windows", L"operating",
-                                        L"system", L"software", L"tools",
-                                        // common tech/english words that show up in
-                                        // process names and must not trigger matching
-                                        L"shell",  L"host",   L"time",
-                                        L"hallow", L"cross",  L"device",
-                                        L"resume", L"share",  L"client",
-                                        L"server", L"agent",  L"update",
-                                        L"center", L"control", L"panel"};
-    for (const wchar_t* generic : kGeneric) {
-        if (wcscmp(word.c_str(), generic) == 0) return true;
-    }
-    return false;
+    static const std::unordered_set<std::wstring> kGeneric = {
+        L"pro",   L"preset",  L"by",
+        L"the",   L"of",      L"and",
+        L"for",   L"with",    L"game",
+        L"gaming", L"edition", L"custom",
+        L"default", L"music", L"movie",
+        L"audio", L"sound",   L"settings",
+        L"microsoft", L"windows", L"operating",
+        L"system", L"software", L"tools",
+        // common tech/english words that show up in
+        // process names and must not trigger matching
+        L"shell",  L"host",   L"time",
+        L"hallow", L"cross",  L"device",
+        L"resume", L"share",  L"client",
+        L"server", L"agent",  L"update",
+        L"center", L"control", L"panel"};
+    return kGeneric.count(word) != 0;
 }
 
 // Preset-name words that can identify a game (4+ chars, not generic).
@@ -1109,7 +1203,7 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
     wchar_t windowsDir[MAX_PATH];
     UINT dirLen = GetWindowsDirectoryW(windowsDir, MAX_PATH);
 
-    std::vector<std::wstring> candidates;       // exe name tokens (word matching)
+    std::unordered_set<std::wstring> candidateTokens; // exe name tokens (word matching)
     std::vector<std::wstring> baseNames;        // full normalized exe names (exact)
     std::vector<std::wstring> productCandidates;  // version info (exact match only)
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -1143,7 +1237,7 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
             std::wstring normalizedBase = NormalizeForMatch(base);
             if (!normalizedBase.empty()) baseNames.push_back(normalizedBase);
             for (const auto& token : TokenizeIdentifier(base)) {
-                candidates.push_back(token);
+                candidateTokens.insert(token);
             }
 
             auto cached = identityCache.find(exePath);
@@ -1164,7 +1258,17 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
         }
         CloseHandle(snapshot);
     }
-    if (candidates.empty() && productCandidates.empty()) return false;
+    if (candidateTokens.empty() && productCandidates.empty()) return false;
+
+    // Lowercased whitelist names for O(1) case-insensitive membership tests.
+    std::unordered_set<std::wstring> whitelistSet;
+    if (presetWhitelist) {
+        for (const auto& name : *presetWhitelist) {
+            std::wstring lower;
+            for (wchar_t ch : name) lower.push_back((wchar_t)towlower(ch));
+            whitelistSet.insert(lower);
+        }
+    }
 
     int bestScore = 0;
     std::string bestId;
@@ -1172,21 +1276,17 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
     for (const auto& preset : presets) {
         if (preset.device != "game") continue;
         if (presetWhitelist) {
-            bool listed = false;
-            for (const auto& name : *presetWhitelist) {
-                if (_wcsicmp(name.c_str(), preset.name.c_str()) == 0) {
-                    listed = true;
-                    break;
-                }
+            std::wstring lowerName;
+            for (wchar_t ch : preset.name) lowerName.push_back((wchar_t)towlower(ch));
+            if (!whitelistSet.count(lowerName)) {
+                continue;  // game not chosen in the per-game list
             }
-            if (!listed) continue;  // game not chosen in the per-game list
         }
-        std::vector<std::wstring> words = PresetMatchWords(
-            NormalizeForMatch(preset.name));
+        std::wstring normalizedPreset = NormalizeForMatch(preset.name);
+        std::vector<std::wstring> words = PresetMatchWords(normalizedPreset);
         if (words.empty()) continue;
 
         int score = 0;
-        std::wstring normalizedPreset = NormalizeForMatch(preset.name);
         // Full-name exact match (exe name or product name).
         for (const auto& base : baseNames) {
             if (!normalizedPreset.empty() && base == normalizedPreset) {
@@ -1201,10 +1301,8 @@ bool AutoMatchGame(const std::vector<Preset>& presets,
         // Whole-token match: a preset word must equal a token of the exe name.
         for (const auto& word : words) {
             if ((int)word.size() < 4) continue;
-            for (const auto& candidate : candidates) {
-                if (candidate == word) {
-                    score = std::max(score, (int)word.size() * 10);
-                }
+            if (candidateTokens.count(word)) {
+                score = std::max(score, (int)word.size() * 10);
             }
         }
 
@@ -1328,6 +1426,94 @@ bool ApplySpatialAudio(Http& http, uint16_t port,
     return true;
 }
 
+// Writes microphone processing settings into the preset currently selected on
+// Sonar's chat capture channel — Noise Gate threshold, ClearCast AI intensity
+// and the Compressor level, each with its own on/off toggle. PUTs only when
+// something actually differs, so it is safe to call on every pass of the
+// worker loop.
+bool ApplyMicSettings(Http& http, uint16_t port,
+                      const std::string& configsJson,
+                      const std::string& selectedJson,
+                      const Settings& settings) {
+    if (!settings.micAudioEnabled) return true;
+    std::string micId = ParseSelectedFor(selectedJson, "chatCapture");
+    if (micId.empty()) return true;  // no microphone preset selected — skip
+    std::string obj;
+    if (!ExtractConfigObject(configsJson, micId, &obj)) return false;
+
+    bool changed = false;
+    size_t s = 0, e = 0;
+
+    // Noise Gate: threshold in dB plus its on/off toggle. Numeric edit first,
+    // then re-locate the object before toggling (true/false differ in length).
+    if (FindNestedObject(obj, 0, obj.size(), "noiseGateState", &s, &e)) {
+        double cur = 0;
+        if (ReadNumericField(obj, s, e, "value", &cur) &&
+            fabs(cur - settings.noiseGateThresholdDb) > 0.05) {
+            obj = ReplaceNumericField(obj, s, e, "value",
+                                      (double)settings.noiseGateThresholdDb);
+            changed = true;
+        }
+    }
+    if (FindNestedObject(obj, 0, obj.size(), "noiseGateState", &s, &e)) {
+        bool c = false;
+        obj = ReplaceBoolField(obj, s, e, "enabled", settings.noiseGateEnabled,
+                               &c);
+        changed = changed || c;
+    }
+
+    // ClearCast AI noise cancellation: intensity plus on/off. Numeric edit
+    // first, then re-locate the object before toggling (true/false differ in
+    // length).
+    if (FindNestedObject(obj, 0, obj.size(), "noiseCancelingState", &s, &e)) {
+        double cur = 0;
+        double want = settings.clearcastAiIntensity / 100.0;
+        if (ReadNumericField(obj, s, e, "value", &cur) &&
+            fabs(cur - want) > 0.005) {
+            obj = ReplaceNumericField(obj, s, e, "value", want);
+            changed = true;
+        }
+    }
+    if (FindNestedObject(obj, 0, obj.size(), "noiseCancelingState", &s, &e)) {
+        bool c = false;
+        obj = ReplaceBoolField(obj, s, e, "enabled", settings.clearcastAiEnabled,
+                               &c);
+        changed = changed || c;
+    }
+
+    // Compressor (Sonar's volume stabilizer): level plus on/off.
+    if (FindNestedObject(obj, 0, obj.size(), "volumeStabilizerState", &s, &e)) {
+        double cur = 0;
+        double want = settings.compressorLevel / 100.0;
+        if (ReadNumericField(obj, s, e, "value", &cur) &&
+            fabs(cur - want) > 0.005) {
+            obj = ReplaceNumericField(obj, s, e, "value", want);
+            changed = true;
+        }
+    }
+    if (FindNestedObject(obj, 0, obj.size(), "volumeStabilizerState", &s, &e)) {
+        bool c = false;
+        obj = ReplaceBoolField(obj, s, e, "enabled", settings.compressorEnabled,
+                               &c);
+        changed = changed || c;
+    }
+
+    if (!changed) return true;
+    if (!http.PutJson(port, "/configs", obj)) {
+        Wh_Log(L"Failed to write microphone settings");
+        return false;
+    }
+    Wh_Log(L"Microphone settings applied (noise gate %s @ %d dB, ClearCast AI %s @ %d%%, "
+           L"compressor %s @ %d%%)",
+           settings.noiseGateEnabled ? L"on" : L"off",
+           settings.noiseGateThresholdDb,
+           settings.clearcastAiEnabled ? L"on" : L"off",
+           settings.clearcastAiIntensity,
+           settings.compressorEnabled ? L"on" : L"off",
+           settings.compressorLevel);
+    return true;
+}
+
 DWORD WINAPI WorkerThread(LPVOID) {
     Http http;
     if (!http.Init()) {
@@ -1379,6 +1565,13 @@ DWORD WINAPI WorkerThread(LPVOID) {
             continue;
         }
         lastProblem.clear();
+
+        // Microphone processing lives on the chat capture channel, not on game
+        // presets: keep it in sync with its own settings section every pass.
+        if (!ApplyMicSettings(http, port, configsJson, selectedJson, settings)) {
+            logProblem(L"Microphone preset changed while writing its "
+                       L"settings; will retry next pass.");
+        }
 
         auto presets = ParseConfigs(configsJson);
         RefreshGamePresetOptions(presets);  // keep the Games dropdown current
@@ -1508,10 +1701,10 @@ DWORD WINAPI WorkerThread(LPVOID) {
 //
 // When you share your screen with sound, viewers can hear your microphone a
 // second time through Discord's own playback sessions on Sonar's virtual
-// outputs. While Discord is running this mutes those sessions: the target
-// output device below plus every output device outside the SteelSeries stack.
-// The recording side (your actual microphone input) is never touched, so you
-// stay audible in voice channels.
+// outputs. While Discord is running this mutes those sessions — but only the
+// ones on the target "SteelSeries Sonar - Microphone" output device below; no
+// other device is touched. The recording side (your actual microphone input)
+// is never touched, so you stay audible in voice channels.
 
 constexpr wchar_t kSonarDeviceMarker[] = L"SteelSeries";
 constexpr wchar_t kEchoTargetDevice[] = L"SteelSeries Sonar - Microphone";
@@ -1690,20 +1883,16 @@ void ApplyEchoFix(EchoFixState& state) {
     devices->GetCount(&count);
     bool haveSonarDevice = false;
     IMMDevice* target = nullptr;
-    std::vector<ComPtr<IMMDevice>> outsideDevices;
     for (UINT i = 0; i < count; i++) {
         ComPtr<IMMDevice> device;
         if (FAILED(devices->Item(i, &device))) continue;
         std::wstring name = AudioDeviceName(device.Get());
-        if (ContainsCi(name, kSonarDeviceMarker)) {
-            haveSonarDevice = true;
-            // Real names carry a manufacturer suffix, e.g. "SteelSeries Sonar -
-            // Microphone (SteelSeries Sonar Virtual Audio Device)".
-            if (ContainsCi(name, kEchoTargetDevice)) {
-                target = device.Get();
-            }
-        } else {
-            outsideDevices.push_back(device);
+        if (!ContainsCi(name, kSonarDeviceMarker)) continue;
+        haveSonarDevice = true;
+        // Real names carry a manufacturer suffix, e.g. "SteelSeries Sonar -
+        // Microphone (SteelSeries Sonar Virtual Audio Device)".
+        if (ContainsCi(name, kEchoTargetDevice)) {
+            target = device.Get();
         }
     }
     // The doubled audio only reaches viewers when their default output device
@@ -1719,9 +1908,6 @@ void ApplyEchoFix(EchoFixState& state) {
 
     std::set<std::wstring> seenKeys;
     MuteDiscordSessionsOn(target, discordPids, state, seenKeys);
-    for (auto& device : outsideDevices) {
-        MuteDiscordSessionsOn(device.Get(), discordPids, state, seenKeys);
-    }
     // Forget keys whose sessions are gone (e.g. Discord was closed).
     for (auto it = state.mutedSessions.begin();
          it != state.mutedSessions.end();) {
