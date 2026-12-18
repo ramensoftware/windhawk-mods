@@ -127,17 +127,19 @@ To reinstall, repeat either installation method.
 
 ## Privacy and network usage
 
-- **Weather is off by default.** Turn on **Enable online weather** and enter a city, or allow IP location. If you enter a city, only Open-Meteo receives the city name for lookup. With an empty city and IP location enabled, ipwho.is estimates your location from your IP address. Open-Meteo receives the resulting coordinates for forecasts and air quality. Icons and backgrounds come from jsDelivr and Unsplash.
+- **Weather is off by default.** Turn on **Enable online weather** and enter a city, or allow IP location. If you enter a city, only Open-Meteo receives the city name for lookup. With an empty city and IP location enabled, ipwho.is estimates your location from your IP address. Open-Meteo receives the resulting coordinates for forecasts and air quality. Weather icons load from a pinned Microsoft Fluent Emoji commit via jsDelivr (`cdn.jsdelivr.net`). The 400px-wide backgrounds load from a pinned commit in the author’s GitHub repository (`raw.githubusercontent.com`). The mod downloads images only as needed by visible Weather tiles and reuses cached copies.
 - **Weather refreshes** when its tile is visible and cached data is stale. The default interval is 15 minutes. Location is reused for up to six hours. Failed requests can retry after a minute. Requests already in progress may finish after Start closes.
 - **Wallpaper** starts in local mode. Use the source button to opt into Wallhaven. Online mode requests image lists and previews while browsing, advances about once a minute while visible, and downloads a full image when you select **Apply**. Your source choice is saved.
 - **Music and Lyrics** can display Spotify artwork. The ivLyrics listener receives lyrics and playback updates on this PC while a lyrics view is visible. If you set a forwarding port, the listener and local desktop relay also run when Start is closed. The default listener is 127.0.0.1 on port 15000. Set the forwarding port to 0 to stop background forwarding.
 - **CPU temperature** requests sensor data from your configured LibreHardwareMonitor URL at most once every two seconds while the CPU tile is visible. Leave the URL blank to disable it.
-- **Native widgets** use the Windows Widgets service. Providers can supply remote images and links. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.
+- **Native widgets** use the Windows Widgets service. Providers can supply remote images and links. Native card `Action.OpenUrl` buttons open only HTTP and HTTPS links. The mod blocks other protocols and logs only the scheme name for troubleshooting. The installer downloads libraries from NuGet. The PowerShell command and the previews above use GitHub. Online services can see your IP address when you connect.
 - **Quick launch** tracks newly opened app windows while the widget is in your saved layout, even when Start is closed. It keeps up to 16 recent apps locally. Remove the widget and select **Done** to stop tracking. Your existing history is kept.
 
 ## Local storage
 
 Windhawk stores your layout and Quick launch history locally. Notes and To-Do use plain UTF-8 files named **notes.json** and **tasks.json** in the mod's storage folder.
+
+The mod caches weather images by filename in **Weather/Icons** and **Weather/Backgrounds** under the mod storage folder. All 18 images together use about 522 KiB. To refresh an image, disable the mod and delete its cached copy. The mod downloads it again when needed. Forecasts and air quality still require an internet connection.
 
 Downloaded desktop backgrounds go in the **Wallpaper** subfolder. Before uninstalling, save any notes, tasks or backgrounds you want to keep and switch Windows to a background outside the mod folder.
 
@@ -760,13 +762,6 @@ static std::wstring BtnPair(const wchar_t* name, const std::wstring& a, const st
     std::wstring s = L"<Grid Name=\""; s += name;
     s += LR"X(" VerticalAlignment="Bottom" ColumnSpacing="6" Visibility="Collapsed"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>)X";
     s += a; s += b; s += L"</Grid>";
-    return s;
-}
-
-static std::wstring Header(const wchar_t* title) {
-    std::wstring s = LR"X(<TextBlock Text=")X";
-    s += title;
-    s += LR"X(" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Top" />)X";
     return s;
 }
 
@@ -4406,6 +4401,10 @@ namespace lyrics {
 static std::shared_ptr<WidgetAnimationClock> LoadingWave(Grid const& panel);
 }
 
+namespace widgetstorage {
+static std::filesystem::path Folder();
+}
+
 namespace weatherw {
 
 using namespace winrt::Windows::Data::Json;
@@ -4433,7 +4432,11 @@ struct ForecastDay {
     std::wstring weekday=L"--", high=L"--", low=L"--", rain=L"--", icon;
 };
 
+using AssetStream = winrt::Windows::Storage::Streams::InMemoryRandomAccessStream;
+using AssetMap = std::map<std::wstring, AssetStream>;
+
 struct WeatherState {
+    AssetMap assets;
     int settingsVersion = -1;
     std::wstring error = L"Weather unavailable";
     ForecastDay days[5];
@@ -4469,7 +4472,7 @@ struct Ui {
 
 static HANDLE g_stopEvent = nullptr;
 static HANDLE g_refreshEvent = nullptr;
-static std::atomic<int> g_weatherVisible{0};
+static std::atomic<int> g_weatherVisible{0}, g_forecastVisible{0}, g_solarVisible{0};
 static HANDLE g_thread = nullptr;
 
 static std::mutex g_cfgLock;
@@ -4523,7 +4526,7 @@ static Config GetConfig() {
     return g_cfg;
 }
 
-static const wchar_t* kIconBase = L"https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@latest/assets/";
+static const wchar_t* kIconBase = L"https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/";
 
 static const wchar_t* kIconSun = L"Sun/3D/sun_3d.png";
 static const wchar_t* kIconSunSmallCloud = L"Sun%20behind%20small%20cloud/3D/sun_behind_small_cloud_3d.png";
@@ -4538,16 +4541,13 @@ static const wchar_t* kIconStorm = L"Cloud%20with%20lightning%20and%20rain/3D/cl
 
 enum Bg { BgClear, BgPartly, BgOvercast, BgRain, BgStorm, BgSnow, BgFog, BgNight };
 
-// Unsplash photos (free to use under the Unsplash License)
-static const wchar_t* kBgIds[] = {
-    L"photo-1625759910025-16c05c4a7ec2",  // clear day
-    L"photo-1754764979352-ed7ce14dc545",  // partly cloudy
-    L"photo-1560928863-e140ee0fc733",     // overcast
-    L"photo-1560091241-e9794e7409f5",     // rain
-    L"photo-1562070268-b473c84732f1",     // storm
-    L"photo-1768215241564-cee8a532c772",  // snow
-    L"photo-1634391325323-9ae90e52dc3b",  // fog
-    L"photo-1435224668334-0f82ec57b605",  // clear night
+// 400px Unsplash photos hosted in the mod repository, in Bg enum order.
+static constexpr wchar_t kBgBase[] =
+    L"https://raw.githubusercontent.com/mayanksh3khar/start-menu-windhawk-mod/"
+    L"394602224bad81ef51a95b157ed38de820a0f4fc/weather/";
+static constexpr const wchar_t* kBgFiles[] = {
+    L"clear-day.jpg", L"partly-cloudy.jpg", L"overcast.jpg", L"rain.jpg",
+    L"storm.jpg", L"snow.jpg", L"fog.jpg", L"clear-night.jpg",
 };
 
 struct Cond {
@@ -4591,8 +4591,7 @@ static std::wstring IconUrl(const wchar_t* path) {
 }
 
 static std::wstring BgUrl(Bg bg) {
-    return std::wstring(L"https://images.unsplash.com/") + kBgIds[bg] +
-           L"?fm=jpg&q=60&w=400&auto=format&fit=crop";
+    return std::wstring(kBgBase) + kBgFiles[bg];
 }
 
 static std::wstring AqiLabel(double v, bool european) {
@@ -4684,6 +4683,87 @@ static std::string HttpGetBytes(std::wstring const& url, size_t limit) {
     }
 
     return body;
+}
+
+// Only the Weather worker reads, validates or writes assets. The UI gets
+// independent stream cursors, never filesystem paths or remote image URIs.
+static constexpr size_t kAssetLimit = 1024 * 1024;
+
+static AssetStream DecodeAsset(const std::string& bytes, bool photo) {
+    using namespace winrt::Windows::Storage::Streams;
+    using winrt::Windows::Graphics::Imaging::BitmapDecoder;
+    AssetStream stream;
+    DataWriter writer(stream);
+    auto first = reinterpret_cast<const uint8_t*>(bytes.data());
+    writer.WriteBytes(winrt::array_view<const uint8_t>(first, first + bytes.size()));
+    writer.StoreAsync().get();
+    writer.DetachStream();
+    stream.Seek(0);
+    auto decoder = BitmapDecoder::CreateAsync(
+        photo ? BitmapDecoder::JpegDecoderId() : BitmapDecoder::PngDecoderId(), stream).get();
+    if (!decoder.PixelWidth() || !decoder.PixelHeight() ||
+        decoder.PixelWidth() > 1024 || decoder.PixelHeight() > 1024)
+        throw winrt::hresult_invalid_argument();
+    decoder.GetPixelDataAsync().get(); // Reject truncated files before caching.
+    stream.Seek(0);
+    return stream;
+}
+
+static AssetStream LoadAsset(const std::wstring& url, int config) {
+    namespace fs = std::filesystem;
+    const bool photo = url.starts_with(kBgBase);
+    if (!photo && !url.starts_with(kIconBase)) throw winrt::hresult_invalid_argument();
+    // URLs are constructed only from the pinned constants above.
+    const auto name = url.substr(url.rfind(L'/') + 1);
+    fs::path file;
+    try {
+        file = widgetstorage::Folder() / L"Weather" / (photo ? L"Backgrounds" : L"Icons") / name;
+        std::ifstream in(file, std::ios::binary | std::ios::ate);
+        if (in) {
+            auto length = static_cast<std::streamoff>(in.tellg());
+            if (length > 0 && length <= static_cast<std::streamoff>(kAssetLimit)) {
+                std::string bytes(static_cast<size_t>(length), '\0');
+                in.seekg(0);
+                if (in.read(bytes.data(), length)) {
+                    auto stream = DecodeAsset(bytes, photo);
+                    Wh_Log(L"Weather cache: loaded %s", name.c_str());
+                    return stream;
+                }
+            }
+        }
+    } catch (...) {
+        Wh_Log(L"Weather cache: unable to use %s", name.c_str());
+    }
+
+    if (g_stop || !g_weatherVisible || g_cfgVersion.load() != config) return nullptr;
+    auto bytes = HttpGetBytes(url, kAssetLimit);
+    auto stream = DecodeAsset(bytes, photo);
+    if (file.empty()) return stream;
+    auto temp = file;
+    temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    try {
+        fs::create_directories(file.parent_path());
+        std::ofstream out;
+        out.exceptions(std::ios::badbit | std::ios::failbit);
+        out.open(temp, std::ios::binary | std::ios::trunc);
+        out.write(bytes.data(), bytes.size());
+        out.close();
+        winrt::check_bool(MoveFileExW(temp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING));
+        Wh_Log(L"Weather cache: saved %s", name.c_str());
+    } catch (...) {
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+        Wh_Log(L"Weather cache: using %s in memory only", name.c_str());
+    }
+    return stream;
+}
+
+static BitmapImage AssetImage(const WeatherState& state, const std::wstring& url) {
+    auto it = state.assets.find(url);
+    if (it == state.assets.end()) return nullptr;
+    BitmapImage bitmap;
+    bitmap.SetSourceAsync(it->second.CloneStream());
+    return bitmap;
 }
 
 static std::wstring HttpGetString(std::wstring const& url) {
@@ -4860,7 +4940,11 @@ static void Wire(FrameworkElement const& r) {
     w.icon = Get<Image>(r, L"WeatherIcon");
     w.bg = Get<Border>(r, L"WeatherBg");
     if (!w.temp || !w.condition || !w.aqi || !w.city || !w.icon || !w.bg) return;
-    startvisibility::Bind(r, [](bool active) {
+    const bool forecast = !!Get<TextBlock>(r, L"Weekday0");
+    const bool solar = !!w.marker;
+    startvisibility::Bind(r, [forecast, solar](bool active) {
+        if (forecast) g_forecastVisible.fetch_add(active ? 1 : -1);
+        if (solar) g_solarVisible.fetch_add(active ? 1 : -1);
         g_weatherVisible.fetch_add(active ? 1 : -1);
         if (g_refreshEvent) SetEvent(g_refreshEvent);
     });
@@ -4916,7 +5000,7 @@ static void UpdateDaylight(Ui& view, WeatherState const& s, bool changed) {
         stops.GetAt(1).Color(day ? gold : midnight);
         stops.GetAt(2).Color(day ? gold : midnight);
         stops.GetAt(3).Color(day ? midnight : gold);
-        view.marker.Source(BitmapImage(Uri(IconUrl(day ? kIconSun : kIconMoon))));
+        view.marker.Source(AssetImage(s, IconUrl(day ? kIconSun : kIconMoon)));
         view.showingSun = day;
     }
     if (!valid) {
@@ -4962,7 +5046,7 @@ static void UpdateForecast(Ui& view, WeatherState const& s) {
         Get<TextBlock>(root,(L"Rain"+n).c_str()).Text(day.rain);
         auto sky = Get<Image>(root,(L"Sky"+n).c_str());
         if (day.icon.empty()) sky.Source(nullptr);
-        else sky.Source(BitmapImage(Uri(day.icon)));
+        else sky.Source(AssetImage(s, day.icon));
     }
 }
 
@@ -4993,15 +5077,21 @@ static void ApplyToTile(Ui& view, const std::shared_ptr<WeatherState>& s) {
         view.city.Text(winrt::hstring(s->city));
 
         if (view.appliedIcon != s->iconUrl) {
-            view.icon.Source(BitmapImage(Uri(winrt::hstring(s->iconUrl))));
-            view.appliedIcon = s->iconUrl;
+            auto image = AssetImage(*s, s->iconUrl);
+            view.icon.Source(image);
+            view.appliedIcon = image ? s->iconUrl : L"";
         }
         if (view.appliedBg != s->bgUrl) {
-            ImageBrush brush;
-            brush.ImageSource(BitmapImage(Uri(winrt::hstring(s->bgUrl))));
-            brush.Stretch(Stretch::UniformToFill);
-            view.bg.Background(brush);
-            view.appliedBg = s->bgUrl;
+            if (auto image = AssetImage(*s, s->bgUrl)) {
+                ImageBrush brush;
+                brush.ImageSource(image);
+                brush.Stretch(Stretch::UniformToFill);
+                view.bg.Background(brush);
+                view.appliedBg = s->bgUrl;
+            } else {
+                view.bg.Background(nullptr);
+                view.appliedBg.clear();
+            }
         }
         view.loading->Stop();
         Get<Border>(view.root,L"WeatherPlaceholder").Visibility(Visibility::Collapsed);
@@ -5046,6 +5136,8 @@ static DWORD WINAPI Worker(LPVOID) {
         ULONGLONG locTime = 0;
         ULONGLONG nextRefresh = 0;
         int version = 0;
+        AssetMap assets;
+        std::map<std::wstring, ULONGLONG> retryAfter;
         std::shared_ptr<WeatherState> last;
         HANDLE waits[2] = {g_stopEvent, g_refreshEvent};
 
@@ -5084,6 +5176,7 @@ static DWORD WINAPI Worker(LPVOID) {
                     if (!g_weatherVisible || cfgVer != g_cfgVersion.load()) continue;
                     auto fresh = FetchWeather(loc, cfg, ++version, cfgVer);
                     if (cfgVer != g_cfgVersion.load() || !g_weatherVisible) continue;
+                    fresh->assets = assets;
                     last = std::move(fresh);
                     last->settingsVersion = cfgVer;
                     nextRefresh = now + (ULONGLONG)cfg.refreshMinutes * 60 * 1000;
@@ -5100,7 +5193,40 @@ static DWORD WINAPI Worker(LPVOID) {
 
             if (last && cfgVer == g_cfgVersion.load() && g_weatherVisible) {
                 if (last->settingsVersion == -1) last->settingsVersion = cfgVer;
+                // Publish the readings first. Fetch at most one missing image
+                // per pass, rechecking visibility and settings between requests.
                 DispatchToViews(last);
+                if (!last->temp.empty()) {
+                    std::vector<std::wstring> needed{last->iconUrl, last->bgUrl};
+                    if (g_solarVisible) {
+                        const auto hour = std::fmod(std::time(nullptr) + double(last->offset), 86400.) / 3600.;
+                        needed.push_back(IconUrl(hour >= 6 && hour < 18 ? kIconSun : kIconMoon));
+                    }
+                    if (g_forecastVisible)
+                        for (const auto& day : last->days) needed.push_back(day.icon);
+
+                    bool attempted = false;
+                    for (const auto& url : needed) {
+                        if (url.empty() || assets.contains(url) || retryAfter[url] > GetTickCount64()) continue;
+                        if (g_stop || !g_weatherVisible || cfgVer != g_cfgVersion.load()) break;
+                        attempted = true;
+                        try {
+                            auto image = LoadAsset(url, cfgVer);
+                            if (image) {
+                                assets.emplace(url, std::move(image));
+                                // Published frames may still be in use by a XAML thread.
+                                last = std::make_shared<WeatherState>(*last);
+                                last->assets = assets;
+                                last->version = ++version;
+                            }
+                        } catch (...) {
+                            retryAfter[url] = GetTickCount64() + 60000;
+                            Wh_Log(L"Weather cache: retry %s after 60 seconds", url.substr(url.rfind(L'/')+1).c_str());
+                        }
+                        break;
+                    }
+                    if (attempted) continue;
+                }
             }
 
             // Only the daylight display needs the five-second cadence.
@@ -5153,6 +5279,7 @@ static void Stop() {
         CloseHandle(g_stopEvent);
         g_stopEvent = nullptr;
     }
+    latestFrame.Store(nullptr);
 }
 
 }  // namespace weatherw
@@ -6376,7 +6503,16 @@ static void HandleAction(void* argsRaw, Tile* tile) {
                     if (SUCCEEDED(ou->get_Url(&uraw)) && uraw) {
                         winrt::Windows::Foundation::IUnknown u{uraw, winrt::take_ownership_from_abi};
                         auto uri = u.as<winrt::Windows::Foundation::Uri>();
-                        ShellExecuteW(nullptr, L"open", uri.AbsoluteUri().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+                        const auto scheme = uri.SchemeName();
+                        if (_wcsicmp(scheme.c_str(), L"https") == 0 ||
+                            _wcsicmp(scheme.c_str(), L"http") == 0) {
+                            auto destination = uri.AbsoluteUri();
+                            ShellExecuteW(nullptr, L"open", destination.c_str(),
+                                          nullptr, nullptr, SW_SHOWNORMAL);
+                        } else {
+                            Wh_Log(L"CardHost: Blocked non-web Action.OpenUrl scheme: %s",
+                                   scheme.c_str());
+                        }
                     }
                 }
             }
@@ -7208,6 +7344,8 @@ static std::shared_ptr<CardFrame> BuildFrame(std::shared_ptr<Tile> tile, int ver
                 host.SetNamedValue(L"hostTheme", JsonValue::CreateStringValue(light ? L"light" : L"dark"));
                 host.SetNamedValue(L"widgetSize", JsonValue::CreateStringValue(size == 0 ? L"small" : size == 1 ? L"medium" : L"large"));
                 host.SetNamedValue(L"isHeaderSupported",JsonValue::CreateBooleanValue(true));
+                // Start renders cards in the signed-in desktop, not on the lock screen.
+                host.SetNamedValue(L"isUserContextAuthenticated", JsonValue::CreateBooleanValue(true));
                 host.SetNamedValue(L"isSettingsPayload", JsonValue::CreateBooleanValue(tile && tile->editing.load()));
                 for(auto flag:{L"isHeader",L"isWebSupported"})
                     host.SetNamedValue(flag, JsonValue::CreateBooleanValue(false));
