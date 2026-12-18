@@ -31,6 +31,8 @@ Microsoft Fabric: report design, semantic models, training and custom apps. This
 our free community tools. If your team needs a hand with its data and reporting work, we'd like
 to hear from you.
 
+![Outlook cycling through its 16 skins](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-hero-v1.webp)
+
 ![Folder pane](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/folder-pane.png)
 
 Restart Outlook after enabling the mod. A changed setting reaches each open
@@ -92,6 +94,8 @@ comes in a light and a dark version, and Outlook's own Light or Dark setting
 picks which one shows. Default goes back to Outlook's own. The Skin setting picks one
 too, for when an Outlook update moves the ribbon; a pick on the tab is kept until
 that setting changes.
+
+![The Skins tab](https://raw.githubusercontent.com/ae-reid-havens/outlook-refined/main/docs/skins-tab-v1.webp)
 
 **From, another account:** picking an address from another account in a
 draft's From menu moves the draft to that account in the same window instead
