@@ -1,8 +1,8 @@
 // ==WindhawkMod==
 // @id              outlook-refined
 // @name            Outlook Refined
-// @description     Restyles new Outlook: favorites groups, per-account compose buttons, folder colors, a resizable folder pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, and a print layout
-// @version         0.10.0
+// @description     Restyles new Outlook: 16 skins, favorites groups, per-account compose buttons, folder colors, a resizable pane, a month-grid agenda, Other under Focused, a tidier calendar and reading pane, snooze choices, in-place From switching, print layout
+// @version         0.11.0
 // @author          Analytic Endeavors
 // @homepage        https://analyticendeavors.com/
 // @github          https://github.com/ae-reid-havens
@@ -82,6 +82,15 @@ Choose a date. Later today shows while Outlook offers it, times follow Outlook's
 handed to Outlook's own snooze code inside the page,
 so the message is snoozed exactly as Outlook's own presets do it; the mod sends
 nothing itself. A message open in a window of its own may keep Outlook's presets.
+
+**Skins:** a Skins tab on the ribbon, beside Home, View and Help, recolors
+the whole window in one of 16 skins, the same ones as the Skins for Office mod:
+Everyday (Analytic Endeavors, Blue Hills, Classic Gray and more), Vintage (Blue,
+Silver and Black, after Office 2007) and Fun (Phosphor Terminal, Neon Grid and
+more). Grays take the skin's colors and Outlook's blues its accent; mail keeps
+its own colors. Default goes back to Outlook's own. The Skin setting picks one
+too, for when an Outlook update moves the ribbon; a pick on the tab is kept until
+that setting changes.
 
 **From, another account:** picking an address from another account in a
 draft's From menu moves the draft to that account in the same window instead
@@ -196,6 +205,27 @@ in English.
 - fromSwitch: true
   $name: Switch From in place
   $description: Picking another account in a draft's From menu moves the draft to that account in the same window instead of opening a blank message. Where an organization does not allow items to move between accounts, the new message Outlook opens gets the recipients, subject and text written so far. On by default; after a switch it moves the old draft, and a reply's copy of the original in the new account's Drafts, to Deleted Items through Outlook's mail service. Turn it off to stop those calls
+- skin: default
+  $name: Skin
+  $description: Recolors the whole window. The Skins tab on the ribbon picks one too; a pick there is kept until this setting changes
+  $options:
+  - default: Default (Outlook's own colors)
+  - ae: Analytic Endeavors
+  - blue: Blue Hills
+  - classic: Classic Gray
+  - orchid: Midnight Orchid
+  - frost: Arctic Frost
+  - paper: Graph Paper
+  - ink: High Contrast Ink
+  - vintageblue: Vintage Blue
+  - vintagesilver: Vintage Silver
+  - vintageblack: Vintage Black
+  - phosphor: Phosphor Terminal
+  - neon: Neon Grid
+  - starship: Starship Console
+  - hazard: Hazard Suit
+  - orc: Orc Hall
+  - terran: Terran Console
 - printCompactHeader: true
   $name: Print, compact header
   $description: Drops the avatar and action buttons and tightens the sender block, so more of the message fits the first page
@@ -419,7 +449,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   if (window.__olkt) window.__olkt.remove();
   const gen = window.__olktGen = (window.__olktGen || 0) + 1;
   const current = () => window.__olktGen === gen;
-  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, #olkt-style';
+  const OURS = '.olkt-head, .olkt-accounts, .olkt-compose, .olkt-menu, .olkt-rename, .olkt-resize, .olkt-agenda, .olkt-other, .olkt-other-toggle, .olkt-merge, .olkt-snooze, .olkt-skinbar, .olkt-skintab, #olkt-skin, #olkt-style';
   document.querySelectorAll(OURS).forEach(n => n.remove());
 
   const FOLD_KEY = 'olkt-folds';
@@ -436,7 +466,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   const configText = ({ key, ...rest }) => JSON.stringify(rest);
   const CONFIG_TEXT = configText(S);
   const COLORS_KEY = 'olkt-folder-colors';
-  const STORE_KEYS = [COLORS_KEY, FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds'];
+  const STORE_KEYS = [COLORS_KEY, FOLD_KEY, WIDTH_KEY, FAVORITES_KEY, ACCOUNT_ORDER_KEY, 'olkt-agenda-height', 'olkt-other-height', 'olkt-other-split', 'olkt-other-folds', 'olkt-skin'];
   const store = (() => {
     const mem = new Map();
     // A copy started by a settings change takes over the state the copy before it had
@@ -599,6 +629,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     hideRibbonGroupLabels: !!S.hideRibbonGroupLabels,
     snooze: S.snoozeChoices !== false,
     fromSwitch: S.fromSwitch !== false,
+    skin: typeof S.skin === 'string' ? S.skin : '',
     agenda: S.agenda !== false,
     agendaDays: Math.max(1, Math.min(14, Number(S.agendaDays) || 3)),
     monthHeatMap: S.monthHeatMap !== false,
@@ -1017,6 +1048,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     }
     // Snooze presets that make way for the snooze choices.
     if (cfg.snooze) out.push('[data-olkt-snz-hide]{display:none!important}');
+    out.push(skinBarCss());
     return out.join('\n');
   }
 
@@ -2354,8 +2386,12 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // element after a switch to the light theme, so the class is only a fallback.
   function isDarkTheme() {
     const h = document.documentElement;
-    const m = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(h).getPropertyValue('--colorNeutralBackground1').trim());
-    if (m) { const n = parseInt(m[1], 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128; }
+    // A skin writes its colors as rgb(); Outlook as #rrggbb. Either decides, so folder colors
+    // follow a light skin on a dark Outlook too.
+    const v = getComputedStyle(h).getPropertyValue('--colorNeutralBackground1').trim();
+    const m = /^#([0-9a-f]{6})$/i.exec(v), c = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(v);
+    const n = m ? parseInt(m[1], 16) : c ? (c[1] << 16) | (c[2] << 8) | +c[3] : -1;
+    if (n >= 0) return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128;
     if (h.classList.contains('dark')) return true;
     if (h.classList.contains('light')) return false;
     return matchMedia('(prefers-color-scheme: dark)').matches;
@@ -2438,7 +2474,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   // A theme switch changes no element the observer watches, so the colors check the theme
   // every two seconds, and only while one is set.
   let themeTimer = 0;
-  const onThemeTick = () => { if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors(); };
+  const onThemeTick = () => { applySkin(); if (Object.keys(folderColors).length && isDarkTheme() !== colorsDark) ensureFolderColors(); };
   function restoreFolderColors() {
     document.querySelectorAll('[data-olkt-color]').forEach(box => box.removeAttribute('data-olkt-color'));
     if (colorStyle) colorStyle.remove();
@@ -4186,12 +4222,348 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
   }
 
   let agendaShown = false;
+  // ==== Skins ====
+  // A skin recolors the whole window by overriding Outlook's own color variables (Fluent's, on
+  // its FluentProvider rules, and the older OWA set Outlook writes on the html element): grays go
+  // through the skin's ramp (dark gray to the skin's background, white to its text), Outlook's
+  // blues turn to the skin's accent, other colors (categories, avatars, red) stay. The table and
+  // the math are Skins for Office's (office-skins.wh.cpp, skincolor::Remap), so a skin looks the
+  // same in Outlook as in Word. Mail bodies keep their own colors. The Skins tab on the ribbon
+  // picks one; the "skin" setting is the fallback where the tab cannot be placed.
+  const SKIN_SRC = [0x00, 0x14, 0x29, 0x3d, 0x5c, 0x8f, 0xd6, 0xff];
+  // id, name, family (0 Everyday, 1 Vintage, 2 Fun), ramp (black to white), accent.
+  // From kSkins in office-skins.wh.cpp; keep the two in step.
+  const SKINS = [
+    ['ae', 'Analytic Endeavors', 0, [0x0a1628, 0x0d0d1a, 0x1a1a2e, 0x2a3a5a, 0x3d4f73, 0x8d8d9e, 0xd6dbe6, 0xffffff], 0x009999],
+    ['blue', 'Blue Hills', 0, [0xece9d8, 0xf1efe2, 0xffffff, 0xd6d2c2, 0xaca899, 0x716f64, 0x1f1f1f, 0x000000], 0x316ac5],
+    ['classic', 'Classic Gray', 0, [0xd4d0c8, 0xd4d0c8, 0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0x000000, 0x000000], 0x0a246a],
+    ['orchid', 'Midnight Orchid', 0, [0x21222c, 0x282a36, 0x343746, 0x44475a, 0x565a72, 0xa4abcf, 0xe6e6e0, 0xf8f8f2], 0xbd93f9],
+    ['frost', 'Arctic Frost', 0, [0x272c36, 0x2e3440, 0x3b4252, 0x434c5e, 0x4c566a, 0xaab4c8, 0xd8dee9, 0xeceff4], 0x88c0d0],
+    ['paper', 'Graph Paper', 0, [0xf3eee1, 0xf7f3e8, 0xfffdf7, 0xe4dccb, 0xb5ab98, 0x66625a, 0x45484d, 0x33363a], 0xc8102e],
+    ['ink', 'High Contrast Ink', 0, [0xffffff, 0xffffff, 0xf5f5f5, 0xe0e0e0, 0x6e6e6e, 0x262626, 0x000000, 0x000000], 0x0033a0],
+    ['vintageblue', 'Vintage Blue', 1, [0xbfdbff, 0xd6e8ff, 0xe3efff, 0xa4c3eb, 0x8db2e3, 0x4f7bb3, 0x15428b, 0x0b2a59], 0xf5a623],
+    ['vintagesilver', 'Vintage Silver', 1, [0xd2d7e1, 0xe2e6ee, 0xf0f2f6, 0xc3c8d2, 0xa7acb7, 0x6d727c, 0x3b3b3b, 0x1e1e1e], 0xf5a623],
+    ['vintageblack', 'Vintage Black', 1, [0x1c1c1c, 0x2a2a2a, 0x3c3c3c, 0x4b4b4b, 0x5f5f5f, 0x9b9b9b, 0xe8e8e8, 0xffffff], 0xf0a830],
+    ['phosphor', 'Phosphor Terminal', 2, [0x020a04, 0x041208, 0x072010, 0x0c3318, 0x145226, 0x2f9a50, 0x6dff9a, 0xb8ffcc], 0x33ff77],
+    ['neon', 'Neon Grid', 2, [0x000308, 0x02070f, 0x061224, 0x0b1f3a, 0x123158, 0x4a7fb0, 0xbff4ff, 0xe8fdff], 0x00e5ff],
+    ['starship', 'Starship Console', 2, [0x000000, 0x05050a, 0x101018, 0x22222e, 0x3a3a4a, 0x9a8fb0, 0xf0d8b0, 0xffe6c8], 0xff9966],
+    ['hazard', 'Hazard Suit', 2, [0x070604, 0x0f0c07, 0x19140b, 0x2a2111, 0x4a3a1c, 0xc8963c, 0xffb43a, 0xffd27a], 0xff9d00],
+    ['orc', 'Orc Hall', 2, [0x0e0b09, 0x1b1612, 0x2a221b, 0x40342a, 0x5e4c3b, 0xa08a6a, 0xefdcae, 0xfff1cc], 0xb3121b],
+    ['terran', 'Terran Console', 2, [0x05090b, 0x0b1419, 0x13212a, 0x1d3240, 0x2e4d5f, 0x7f97a6, 0xd4dee5, 0xf0f5f8], 0xffb020],
+  ].map(([id, name, family, ramp, accent]) => ({ id, name, family, ramp, accent }));
+  const SKIN_FAMILIES = ['Everyday', 'Vintage', 'Fun'];
+  const skinById = id => SKINS.find(s => s.id === id) || null;
+  const SKIN_KEY = 'olkt-skin';
+
+  // Python's round() (halves to even), as the Office mod's math, so both give the same color.
+  const pyRound = x => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
+  const mod1 = x => x - Math.floor(x);
+  function rgbToHls(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sum = mx + mn, rng = mx - mn, l = sum / 2;
+    if (mx === mn) return [0, l, 0];
+    const s = l <= 0.5 ? rng / sum : rng / (2 - mx - mn);
+    const rc = (mx - r) / rng, gc = (mx - g) / rng, bc = (mx - b) / rng;
+    return [mod1((r === mx ? bc - gc : g === mx ? 2 + rc - bc : 4 + gc - rc) / 6), l, s];
+  }
+  const hlsV = (m1, m2, h) => { h = mod1(h); return h < 1 / 6 ? m1 + (m2 - m1) * h * 6 : h < 0.5 ? m2 : h < 2 / 3 ? m1 + (m2 - m1) * (2 / 3 - h) * 6 : m1; };
+  function hlsToRgb(h, l, s) {
+    if (s === 0) return [l, l, l];
+    const m2 = l <= 0.5 ? l * (1 + s) : l + s - l * s, m1 = 2 * l - m2;
+    return [hlsV(m1, m2, h + 1 / 3), hlsV(m1, m2, h), hlsV(m1, m2, h - 1 / 3)];
+  }
+  const rgbLum = c => pyRound(0.2126 * ((c >> 16) & 255) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255));
+  const hex6 = c => '#' + c.toString(16).padStart(6, '0');
+  function rampAt(ramp, gray) {
+    for (let i = 0; i < 7; i++) {
+      const g0 = SKIN_SRC[i], g1 = SKIN_SRC[i + 1];
+      if (gray > g1) continue;
+      const t = (gray - g0) / Math.max(1, g1 - g0);
+      let out = 0;
+      for (const sh of [16, 8, 0]) { const a = (ramp[i] >> sh) & 255, b = (ramp[i + 1] >> sh) & 255; out |= pyRound(a + (b - a) * t) << sh; }
+      return out;
+    }
+    return ramp[7];
+  }
+  // One color through the skin: 0xRRGGBB out, or -1 to keep it. srcLight: Outlook is in light
+  // mode, so lightness is flipped first to match the dark source the ramps expect.
+  function skinRemap(r, g, b, skin, srcLight) {
+    if (Math.max(r, g, b) - Math.min(r, g, b) <= 14) {
+      const l = pyRound(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      return rampAt(skin.ramp, srcLight ? 255 - l : l);
+    }
+    let [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
+    if (!(h >= 0.52 && h <= 0.70 && s > 0.25)) return -1;  // Outlook's blue family only
+    const ac = skin.accent;
+    const [ah, al, as] = rgbToHls(((ac >> 16) & 255) / 255, ((ac >> 8) & 255) / 255, (ac & 255) / 255);
+    const skinLight = rgbLum(skin.ramp[0]) > rgbLum(skin.ramp[7]);
+    if (srcLight !== skinLight) { l = 1 - l; if (srcLight && l > al) l = al + (l - al) * 0.3; }
+    const [rr, gg, bb] = hlsToRgb(ah, l, Math.min(1, s, as));
+    return (pyRound(rr * 255) << 16) | (pyRound(gg * 255) << 8) | pyRound(bb * 255);
+  }
+  // A CSS color value through the skin, or null to keep it. See-through grays are tints over
+  // whatever is under them, which already follows the skin, so they stay.
+  function skinValue(v, skin, srcLight) {
+    v = v.trim();
+    let m, r, g, b, a = null;
+    if ((m = /^#([0-9a-f]{3,8})$/i.exec(v))) {
+      let h = m[1];
+      if (h.length < 5) h = [...h].map(c => c + c).join('');
+      if (h.length !== 6 && h.length !== 8) return null;
+      r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+      if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
+    } else if ((m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(v))) {
+      r = +m[1]; g = +m[2]; b = +m[3];
+      if (m[4] != null) a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4];
+    } else return null;
+    if (a != null && a < 1 && Math.max(r, g, b) - Math.min(r, g, b) <= 14) return null;
+    const o = skinRemap(r, g, b, skin, srcLight);
+    if (o < 0) return null;
+    const rgb = `${(o >> 16) & 255}, ${(o >> 8) & 255}, ${o & 255}`;
+    return a == null ? `rgb(${rgb})` : `rgba(${rgb}, ${+a.toFixed(3)})`;
+  }
+  // The override sheet: each rule that defines a color variable gets the same selector with the
+  // skinned value, marked important so it also wins over the values Outlook writes inline.
+  // Whether Outlook itself is light, read from its own inline --white (the page background; the
+  // skin's override is a sheet, so the inline value stays Outlook's). The "dark" class stays on
+  // after a switch to the light theme, so it is only a fallback.
+  function sourceLight() {
+    const h = document.documentElement, v = h.style.getPropertyValue('--white').trim();
+    const m = /^#([0-9a-f]{6})$/i.exec(v);
+    if (m) return rgbLum(parseInt(m[1], 16)) >= 128;
+    return !h.classList.contains('dark');
+  }
+  // Outlook's own sheets, and how many rules they hold: a skin is rebuilt when that changes.
+  function* sourceSheets() {
+    for (const sh of document.styleSheets) {
+      const own = sh.ownerNode && sh.ownerNode.id;
+      if (own !== 'olkt-skin' && own !== 'olkt-style') yield sh;
+    }
+  }
+  function sourceRuleCount() {
+    let k = 0, n = 0;
+    for (const sh of sourceSheets()) { k++; try { n += sh.cssRules.length; } catch {} }
+    return `${k}:${n}`;
+  }
+  function skinCss(skin, srcLight) {
+    // One block per source rule, in source order, so the cascade between them is kept.
+    const out = [];
+    const take = (sel, st, wrap) => {
+      const list = [];
+      for (const p of st) {
+        if (!p.startsWith('--') || p.startsWith('--olkt') || p === '--customColor') continue;
+        const n = skinValue(st.getPropertyValue(p), skin, srcLight);
+        if (n) list.push(`${p}:${n} !important`);
+      }
+      if (list.length) out.push(wrap.reduceRight((css, w) => `${w}{${css}}`, `${sel}{${list.join(';')}}`));
+    };
+    const walk = (rules, wrap) => {
+      for (const r of rules) {
+        if (r.style && r.selectorText) { if (r.style.length && !r.selectorText.includes('olkt')) take(r.selectorText, r.style, wrap); }
+        else if (r.cssRules) {
+          // Media, supports and container blocks keep their condition; layers keep their name.
+          const head = r.conditionText != null ? `@${r.constructor === CSSMediaRule ? 'media' : r.constructor === CSSSupportsRule ? 'supports' : 'container'} ${r.conditionText}`
+            : r.name != null && typeof CSSLayerBlockRule !== 'undefined' && r instanceof CSSLayerBlockRule ? `@layer ${r.name}` : null;
+          walk(r.cssRules, head ? [...wrap, head] : wrap);
+        }
+      }
+    };
+    for (const sh of sourceSheets()) { try { walk(sh.cssRules, []); } catch {} }
+    // Outlook's inline values on html come last and match more strongly, as inline values do.
+    // Where nothing is drawn (the app bar down the left side), Outlook shows its window behind
+    // the page; a skin paints it, as the Office mod draws the frame solid instead of Mica.
+    const back = skinRemap(srcLight ? 250 : 10, srcLight ? 250 : 10, srcLight ? 250 : 10, skin, srcLight);
+    const before = out.length;
+    take(':root:root', document.documentElement.style, []);
+    const bg = `background-color:${hex6(back)} !important`;
+    if (out.length > before) out[out.length - 1] = out[out.length - 1].replace(/}$/, `;${bg}}`);
+    else out.push(`:root:root{${bg}}`);
+    // Screen only: printing keeps Outlook's own colors.
+    return `@media screen{\n${out.join('\n')}\n}`;
+  }
+  // A cheap fingerprint of Outlook's inline values, so a changed color (not just a changed
+  // count) rebuilds the skin.
+  function inlineHash() {
+    const t = document.documentElement.style.cssText;
+    let h = 2166136261;
+    for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619);
+    return h >>> 0;
+  }
+
+  // The skin in use: the one picked on the Skins tab, unless the "skin" setting has changed since
+  // that pick (then the setting's). '' is Outlook's own colors.
+  function chosenSkin() {
+    let saved = null;
+    try { saved = JSON.parse(store.getItem(SKIN_KEY) || 'null'); } catch {}
+    const setting = cfg.skin;
+    if (saved && typeof saved === 'object' && saved.setting === setting && (saved.id === '' || skinById(saved.id))) return saved.id;
+    // A changed setting replaces the pick for good, so setting it back does not bring the pick back.
+    if (saved) { try { store.removeItem(SKIN_KEY); } catch {} }
+    return skinById(setting) ? setting : '';
+  }
+  let skinStyle = null, skinSig = '', skinShown = '';
+  function applySkin(force) {
+    const skin = skinById(chosenSkin());
+    // Rebuilt only when something it reads changed: the skin, Outlook's theme, or its sheets.
+    const srcLight = skin ? sourceLight() : false;
+    const sig = skin ? `${skin.id}|${srcLight}|${sourceRuleCount()}|${inlineHash()}` : '';
+    if (!force && sig === skinSig && (!skin || (skinStyle && skinStyle.isConnected))) return;
+    skinSig = sig;
+    if (!skin) { if (skinStyle) skinStyle.remove(); skinStyle = null; }
+    else {
+      if (!skinStyle || !skinStyle.isConnected) {
+        skinStyle = document.createElement('style');
+        skinStyle.id = 'olkt-skin';
+        document.head.appendChild(skinStyle);
+      }
+      skinStyle.textContent = skinCss(skin, srcLight);
+    }
+    // Our own panes read their background from Outlook's at draw time: draw them again.
+    if ((skin ? skin.id : '') !== skinShown) {
+      skinShown = skin ? skin.id : '';
+      try { if (agenda) renderAgenda(); } catch {}
+      try { renderOther(); } catch {}
+      if (skinBar) fillSkinBar();
+    }
+  }
+  function pickSkin(id) {
+    store.setItem(SKIN_KEY, JSON.stringify({ id, setting: cfg.skin }));
+    applySkin(true);
+  }
+
+  // The Skins tab: a ribbon tab beside Outlook's own, drawn as a copy of one of them, with a
+  // gallery in place of the ribbon's commands while it is open (as the Skins tab in Word).
+  let skinTab = null, skinBar = null, skinPanel = null, skinTabs = null, skinSel = null;
+  const ribbonTabs = () => [...document.querySelectorAll('[role="tablist"]')].find(t => t.querySelector('[role="tab"].pivot-header-root'));
+  function ensureSkinTab() {
+    const list = ribbonTabs();
+    if (!list) return;
+    if (skinTab && skinTab.isConnected && skinTab.parentElement === list) return;
+    closeSkinBar();
+    if (skinTab) skinTab.remove();
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    const plain = tabs.find(t => t.getAttribute('aria-selected') !== 'true');
+    if (!plain) return;
+    skinTab = plain.cloneNode(true);
+    for (const a of ['id', 'value', 'aria-controls', 'data-unique-id', 'data-tabster', 'controlgroups', 'scalingsteps', 'keytipprops', 'styles', 'initialscalingsteps']) skinTab.removeAttribute(a);
+    skinTab.classList.add('olkt-skintab');
+    skinTab.setAttribute('aria-selected', 'false');
+    skinTab.dataset.olktPlain = skinTab.className;
+    // A tab's label is drawn twice (the second, bold and hidden, holds the width).
+    const walker = document.createTreeWalker(skinTab, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) if (n.nodeValue.trim()) n.nodeValue = 'Skins';
+    skinTab.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); skinBar ? closeSkinBar() : openSkinBar(); }, true);
+    list.appendChild(skinTab);
+    if (skinTabs && skinTabs !== list) skinTabs.removeEventListener('click', onRibbonTabClick, true);
+    skinTabs = list;
+    list.addEventListener('click', onRibbonTabClick, true);
+  }
+  function onRibbonTabClick(ev) {
+    const t = ev.target.closest('[role="tab"]');
+    if (t && t !== skinTab && skinBar) closeSkinBar();
+  }
+  function openSkinBar() {
+    const list = skinTabs, sel = list && list.querySelector('[role="tab"][aria-selected="true"]:not(.olkt-skintab)');
+    if (!sel) return;
+    const panelId = sel && sel.getAttribute('aria-controls');
+    skinPanel = panelId && document.getElementById(panelId);
+    if (!skinPanel) return;
+    // Outlook's selected tab is drawn as a plain one and ours as selected, by swapping classes.
+    skinSel = sel;
+    sel.dataset.olktSel = sel.className;
+    sel.className = skinTab.dataset.olktPlain;
+    sel.setAttribute('aria-selected', 'false');
+    skinTab.className = sel.dataset.olktSel + ' olkt-skintab';
+    skinTab.setAttribute('aria-selected', 'true');
+    skinPanel.setAttribute('data-olkt-skins-open', '');
+    skinBar = document.createElement('div');
+    skinBar.className = 'olkt-skinbar';
+    skinBar.setAttribute('role', 'toolbar');
+    skinBar.setAttribute('aria-label', 'Skins');
+    skinPanel.prepend(skinBar);
+    fillSkinBar();
+  }
+  function closeSkinBar() {
+    if (skinBar) skinBar.remove();
+    skinBar = null;
+    if (skinPanel) skinPanel.removeAttribute('data-olkt-skins-open');
+    if (skinSel && skinSel.dataset.olktSel != null) { skinSel.className = skinSel.dataset.olktSel; skinSel.setAttribute('aria-selected', 'true'); delete skinSel.dataset.olktSel; }
+    skinSel = null;
+    if (skinTab) { skinTab.className = skinTab.dataset.olktPlain; skinTab.setAttribute('aria-selected', 'false'); }
+  }
+  function skinChip(skin) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'olkt-skinchip';
+    const cur = skinById(chosenSkin());
+    if ((skin ? skin.id : '') === (cur ? cur.id : '')) b.setAttribute('aria-pressed', 'true');
+    b.title = skin ? skin.name : 'No skin (Outlook\'s own colors)';
+    b.setAttribute('aria-label', b.title);
+    if (skin) {
+      const r = skin.ramp;
+      b.style.setProperty('--sk-bg', hex6(r[1]));
+      b.style.setProperty('--sk-top', hex6(r[0]));
+      b.style.setProperty('--sk-ac', hex6(skin.accent));
+      b.style.setProperty('--sk-tx', hex6(r[6]));
+    } else b.classList.add('olkt-skinnone');
+    // Outlook enforces Trusted Types, so no innerHTML.
+    for (const t of ['i', 'b', 'u']) b.appendChild(document.createElement(t));
+    b.addEventListener('click', () => { pickSkin(skin ? skin.id : ''); fillSkinBar(); });
+    return b;
+  }
+  function fillSkinBar() {
+    if (!skinBar) return;
+    skinBar.replaceChildren();
+    const group = (label, chips) => {
+      const g = document.createElement('div');
+      g.className = 'olkt-skingroup';
+      const row = document.createElement('div');
+      row.className = 'olkt-skinrow';
+      chips.forEach(c => row.appendChild(c));
+      const lb = document.createElement('span');
+      lb.className = 'olkt-skinlabel';
+      lb.textContent = label;
+      g.append(row, lb);
+      skinBar.appendChild(g);
+    };
+    group('Default', [skinChip(null)]);
+    SKIN_FAMILIES.forEach((f, i) => group(f, SKINS.filter(s => s.family === i).map(skinChip)));
+  }
+  function skinBarCss() {
+    return [
+      `[data-olkt-skins-open]>:not(.olkt-skinbar){visibility:hidden}`,
+      `[data-olkt-skins-open]{position:relative}`,
+      `.olkt-skinbar{position:absolute;inset:0;z-index:2;display:flex;align-items:stretch;gap:0;padding:4px 8px 2px;background:transparent;overflow-x:auto;overflow-y:hidden}`,
+      `.olkt-skingroup{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:0 10px;border-right:1px solid var(--colorNeutralStroke2,#3a3a3a)}`,
+      `.olkt-skingroup:last-child{border-right:0}`,
+      `.olkt-skinrow{display:flex;gap:5px;align-items:center;flex:1}`,
+      `.olkt-skinlabel{font-size:var(--fontSizeBase100,10px);color:var(--colorNeutralForeground3,#adadad);padding-bottom:1px}`,
+      `.olkt-skinchip{position:relative;width:52px;height:40px;padding:0;border-radius:var(--borderRadiusMedium,4px);border:1px solid var(--colorNeutralStroke1,#666);background:var(--sk-bg);overflow:hidden;cursor:pointer}`,
+      `.olkt-skinchip:hover{outline:2px solid var(--colorNeutralStroke1Hover,#888);outline-offset:1px}`,
+      `.olkt-skinchip[aria-pressed="true"]{outline:2px solid var(--colorBrandStroke1,var(--colorBrandBackground));outline-offset:1px}`,
+      `.olkt-skinchip i{position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--sk-top)}`,
+      `.olkt-skinchip b{position:absolute;left:6px;top:6px;width:24px;height:5px;border-radius:2px;background:var(--sk-ac)}`,
+      `.olkt-skinchip u{position:absolute;left:6px;top:15px;width:34px;height:4px;border-radius:2px;background:var(--sk-tx);opacity:.75}`,
+      `.olkt-skinnone{background:linear-gradient(135deg,var(--colorNeutralBackground1,#292929) 50%,var(--colorNeutralBackground3,#141414) 50%)}`,
+      `.olkt-skinnone::after{content:'';position:absolute;left:50%;top:-6px;bottom:-6px;width:2px;background:var(--colorPaletteRedForeground1,#e37d80);transform:rotate(45deg)}`,
+    ].join('\n');
+  }
+  function removeSkins() {
+    closeSkinBar();
+    if (skinTabs) skinTabs.removeEventListener('click', onRibbonTabClick, true);
+    if (skinTab) skinTab.remove();
+    skinTab = null; skinTabs = null;
+    if (skinStyle) skinStyle.remove();
+    skinStyle = null; skinSig = '';
+  }
+
   function ensure() {
     const navBlock = document.querySelector('[data-app-section="NavigationPane"]');
     const paneRegion = navBlock && navBlock.closest('[role="region"]');
     if (paneRegion && !paneRegion.hasAttribute('data-olkt-pane')) paneRegion.setAttribute('data-olkt-pane', '');
     for (const old of document.querySelectorAll('[data-olkt-pane]')) if (old !== paneRegion) old.removeAttribute('data-olkt-pane');
     ensureNavHidden();
+    applySkin();
+    ensureSkinTab();
     ensureSnooze();
     ensureCalendar();
     ensureReading();
@@ -4277,7 +4649,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     resizeTimer = setTimeout(() => { if (current()) { render(); layoutAgenda(); } }, 250);
   };
   const onDocPointer = ev => { if (!ev.target.closest('.olkt-menu, .olkt-rename')) closeMenus(); };
-  const onDocKey = ev => { if (ev.key === 'Escape') closeMenus(); };
+  const onDocKey = ev => { if (ev.key === 'Escape') { closeMenus(); if (skinBar) closeSkinBar(); } };
 
   function start() {
     // A copy replaced before the page finished loading never starts.
@@ -4326,6 +4698,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
       if (acctListBound) acctListBound.removeEventListener('pointerdown', onAcctPress, true);
       clearInterval(agendaTimer);
       disarmSnooze();
+      removeSkins();
       document.querySelectorAll(`${PANE} [role="tree"]`).forEach(n => {
         n.classList.remove('olkt-tree');
         n.style.paddingBottom = ''; n.style.scrollPaddingBottom = ''; n.style.removeProperty('--olkt-cover');
@@ -4378,6 +4751,7 @@ const runPage = (OLKT_CONFIG, carried, owedAnswers) => {
     try { otherFolds = JSON.parse(store.getItem(OTHER_FOLD_KEY) || '{}') || {}; } catch { otherFolds = {}; }
     if (!current() || !document.body) return 'state applied before start';
     render();
+    applySkin(true);
     try { renderAgenda(); } catch {}
     try { renderOther(); } catch {}
     return 'state applied';
@@ -4472,7 +4846,7 @@ void AddList(std::wstring& json, PCWSTR name, std::initializer_list<PCWSTR> fiel
 constexpr PCWSTR kStoreKeys[] = {
     L"olkt-favorites", L"olkt-account-order", L"olkt-folds",        L"olkt-pane-width",
     L"olkt-agenda-height", L"olkt-other-height", L"olkt-other-split", L"olkt-other-folds",
-    L"olkt-folder-colors",
+    L"olkt-folder-colors", L"olkt-skin",
 };
 constexpr size_t kStoreMaxChars = 65536;  // read buffer, so a larger value an older version saved still loads
 // The longest value written: Windhawk's portable storage (an INI file) accepts more but reads
@@ -4561,6 +4935,7 @@ void BuildScript() {
     AddBool(json, L"hideRibbonGroupLabels");
     AddBool(json, L"snoozeChoices");
     AddBool(json, L"fromSwitch");
+    AddString(json, L"skin");
     AddBool(json, L"printCompactHeader");
     AddString(json, L"printFit");
     AddBool(json, L"printKeepChartsWhole");
