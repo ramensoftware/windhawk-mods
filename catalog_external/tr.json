@@ -3212,37 +3212,6 @@
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/34524efc045bd0c780d69e33ec47ecee1f05567d/mods/traffic-monitor-taskbar.wh.cpp"
       }
     },
-    "translucent-chatgpt": {
-      "details": {
-        "defaultSorting": 27,
-        "published": 1797412769712,
-        "rating": 0,
-        "ratingBreakdown": [0, 0, 0, 0, 0],
-        "ratingUsers": 0,
-        "trendingSorting": 0,
-        "updated": 1797412769712,
-        "users": 3
-      },
-      "metadata": {
-        "architecture": [
-          "amd64"
-        ],
-        "author": "stephenrblake",
-        "description": "Adjustable glass transparency throughout the ChatGPT app",
-        "github": "https://github.com/stephenrblake",
-        "include": [
-          "ChatGPT.exe"
-        ],
-        "license": "MIT",
-        "name": "Translucent ChatGPT",
-        "version": "1.0"
-      },
-      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8738",
-      "source": {
-        "sha256": "ed9a44fdeb9ba60af1f2b2578572ec0a19e298ab3cb7d41025aea523bc1a5efa",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/f5221a6bb783955a3fa8ef94052509f45d29ac11/mods/translucent-chatgpt.wh.cpp"
-      }
-    },
     "tray-order-lock": {
       "details": {
         "defaultSorting": 18,

@@ -2,12 +2,59 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk Mod Updates</title>
-    <updated>2026-12-18T12:04:48.000Z</updated>
+    <updated>2026-12-18T13:01:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>Updates in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Translucent ChatGPT 1.0]]></title>
+        <id>https://windhawk.net/mods/translucent-chatgpt#9591f7ca773079369eceb3dd58d3b8f5e9b4ad59</id>
+        <link href="https://windhawk.net/mods/translucent-chatgpt"/>
+        <updated>2026-12-18T13:01:09.000Z</updated>
+        <content type="html"><![CDATA[<h1>Translucent ChatGPT</h1>
+<p>Adjustable glass transparency throughout the ChatGPT app for Windows. Works best with <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</p>
+<p><img src="https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt7.png" alt="Translucent ChatGPT in dark mode with a sunset visible through the sidebar and chat"></p>
+<p><img src="https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt8.png" alt="Translucent ChatGPT in light mode with a sunlit forest visible through the sidebar and chat"></p>
+<h2>Getting started</h2>
+<ol>
+<li>In Windows Settings, turn on <strong>Transparency effects</strong>.</li>
+<li>In ChatGPT Settings, search for <strong>Translucent sidebar</strong> and turn it on.</li>
+<li>Under <strong>Appearance → Visual Style</strong>, choose how the glass looks.
+<ul>
+<li><strong>Color mode</strong> switches between light and dark.</li>
+<li><strong>Background</strong> sets the color that tints the glass.</li>
+</ul>
+</li>
+<li>In Windhawk, choose a transparency preset and save. Select <strong>Custom</strong> to adjust the sidebar and top bar separately from the chat pane.</li>
+<li>In ChatGPT, choose <strong>File → New Window</strong>. Once the new window opens, close the old one.</li>
+</ol>
+<p><strong>Repeat step 5 after changing the mod settings, updating the mod or disabling it.</strong> You can also fully quit and reopen ChatGPT.</p>
+<h2>Options</h2>
+<p>These defaults apply to new installations. The transparency preset starts at <strong>More transparent</strong>.</p>
+<p>Many of these settings are unrelated to transparency but are designed to complement the transparent look. Depending on your preferences and needs, you may wish to enable some or all of these.</p>
+<ul>
+<li><strong>Disable tooltips</strong> (off) hides hover hints, including native title text. Visible tooltips keep ChatGPT’s own colors, borders and shadows.</li>
+<li><strong>Use OpenAI Sans for interface text</strong> (off) sets the initial interface font. The <strong>UI font</strong> button in the ChatGPT Settings header switches fonts for the current window only.</li>
+<li><strong>Auto-hide scrollbars</strong> (on) shows the thumb while scrolling or hovering over the scrollbar.</li>
+<li><strong>Increase scrollbar size</strong> (on) adds 4 pixels to the scrollbar width or height. Turn off both scrollbar options for the original scrollbars.</li>
+<li><strong>Increase interface text size</strong> (off) enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings. Message text keeps its original size.</li>
+<li><strong>Use opaque context menus</strong> (off) makes right-click, three-dot and toolbar menus solid, including submenus.</li>
+<li><strong>Use iMessage-style Dot chat</strong> (off) places Dot’s avatar and name in a taller header, instead of having them float over the conversation.</li>
+<li><strong>Enable performance tweaks</strong> (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.</li>
+</ul>
+<h2>Other interface changes</h2>
+<p>This mod makes some minor changes to the splash screen and app fade in to complement the alternate look. Recents hover preview cards stay hidden even when tooltips are enabled.</p>
+<h2>Compatibility</h2>
+<p>Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex) on Intel and AMD processors. Native ARM64 builds are unsupported. Tested on Windows 11 25H2 and 26H2.</p>
+<p>This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. The mod uses app-provided markers where available. Some styling still relies on English labels, including usage-limit notices, space creation and notification dialogs, and some image controls. The added font switch is in English.</p>
+]]></content>
+        <author>
+            <name>stephenrblake</name>
+            <uri>https://github.com/stephenrblake</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Wheel Context Menu 0.3]]></title>
         <id>https://windhawk.net/mods/wheel-context-menu#fb410ceef26d63b9822ad4f2d98a7afe6db2a1b1</id>
@@ -816,89 +863,6 @@ Player by Salyts (MIT license).</p>
         <author>
             <name>Parallax373</name>
             <uri>https://github.com/Parallax373</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Notify Enhanced 1.0.0]]></title>
-        <id>https://windhawk.net/mods/notify-enhanced#5e7dcdc529a0cbe9416460e1827060721889e0d6</id>
-        <link href="https://windhawk.net/mods/notify-enhanced"/>
-        <updated>2026-12-17T11:01:41.000Z</updated>
-        <content type="html"><![CDATA[<h1>Notify Enhanced</h1>
-<p>Notify Enhanced replaces the default Windows 11 toast banner with a compact
-notification island at the top center of your screen. It stays hidden while
-idle, animates in when a notification arrives, and retracts when it is done.
-Notification Center (Win+N) keeps working as usual.</p>
-<h2>Previews</h2>
-<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-ios.webp" alt="Floating pill - iOS Dynamic Island">
-<strong>Floating pill — iOS Dynamic Island</strong></p>
-<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/floating-pill-macos.webp" alt="Floating pill - macOS drop">
-<strong>Floating pill — macOS drop</strong></p>
-<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-ios.webp" alt="Attached notch - iOS Dynamic Island">
-<strong>Attached notch — iOS Dynamic Island</strong></p>
-<p><img src="https://raw.githubusercontent.com/neel0012-r/NotifyEnhanced/main/previews/attached-notch-macos.webp" alt="Attached notch - macOS drop">
-<strong>Attached notch — macOS drop</strong></p>
-<h2>Features</h2>
-<p><strong>Shape</strong></p>
-<ul>
-<li><strong>Attached notch</strong> sits flush with the top edge of the screen and blends in
-with curved shoulders.</li>
-<li><strong>Floating pill</strong> sits slightly below the top edge with fully rounded corners.</li>
-</ul>
-<p><strong>Animation</strong></p>
-<ul>
-<li><strong>iOS Dynamic Island</strong> drops in as a small icon pill, expands into the full
-card, then collapses back into the pill before tucking away.</li>
-<li><strong>macOS drop</strong> is a single smooth drop and retract, with no intermediate stage.</li>
-</ul>
-<p><strong>Appearance</strong></p>
-<ul>
-<li>Follows the Windows light or dark mode automatically, or can be forced to
-either theme.</li>
-<li>Frosted glass backdrop, with a solid tint fallback when Windows transparency
-effects are turned off.</li>
-<li>Adjustable size, corner radius, shoulder curve, position and colors.</li>
-<li>Ambient glow (Beta) tints the notch with the dominant color of the
-notification icon.</li>
-</ul>
-<p><strong>Interaction</strong></p>
-<ul>
-<li>Left-click opens the app or link behind the notification, or only dismisses it.</li>
-<li>Right-click, or the close button shown on hover, always dismisses.</li>
-<li>Auto-hide pauses while the cursor is over the notification.</li>
-<li>Optionally shows on whichever monitor currently has the cursor.</li>
-<li>Optional compact single-line pill when full-screen apps or games are active.</li>
-</ul>
-<p><strong>Sound</strong></p>
-<ul>
-<li>Keep the Windows default sound, mute notifications, or play your own file
-(.mp3, .wav, .m4a, .aac, .wma, .flac, .ogg).</li>
-</ul>
-<h2>Good to know</h2>
-<ul>
-<li>The native banner is hidden by default. Turn off <em>Hide Windows toast banner</em>
-if you want to see both.</li>
-<li>While the sound is set to <em>Custom file</em> or <em>Silent</em>, the native Windows
-banner sound is muted without changing your Windows settings.</li>
-<li>Notifications are read from the local Windows notification database in
-read-only mode and follow Windows Do Not Disturb and per-app banner settings
-(when <em>Compact notifications in full-screen</em> is enabled, notifications also
-display while Do Not Disturb is active over full-screen apps).</li>
-<li>Ambient glow is in Beta. Behavior and appearance may change in future versions.</li>
-</ul>
-<h2>Why Notify Enhanced is a separate mod</h2>
-<ul>
-<li><strong>Notification-only island:</strong> Unlike dock or persistent Dynamic Island mods,
-nothing stays on screen when idle. The island only appears when a notification
-arrives and retracts completely afterward.</li>
-<li><strong>Top-center morphing &amp; ambient flow:</strong> Unlike corner toast stylers, Notify
-Enhanced renders at the top center with either an attached curved-shoulder
-notch or floating pill, iOS Dynamic Island two-stage morphing or macOS drop
-animations, frosted glass backdrop, and an icon-colored ambient glow.</li>
-</ul>
-]]></content>
-        <author>
-            <name>neel0012-r</name>
-            <uri>https://github.com/neel0012-r</uri>
         </author>
     </entry>
 </feed>

@@ -23956,6 +23956,33 @@
         "version": "2.1.1"
       }
     },
+    "translucent-chatgpt": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797598869000,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "reviews": 0,
+        "trendingSorting": 0,
+        "updated": 1797598869000,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "amd64"
+        ],
+        "author": "stephenrblake",
+        "description": "Adjustable glass transparency throughout the ChatGPT app",
+        "github": "https://github.com/stephenrblake",
+        "include": [
+          "ChatGPT.exe"
+        ],
+        "license": "MIT",
+        "name": "Translucent ChatGPT",
+        "version": "1.0"
+      }
+    },
     "translucent-flyouts-controller": {
       "details": {
         "defaultSorting": 22224,

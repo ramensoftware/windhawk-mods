@@ -2,12 +2,59 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://windhawk.net/</id>
     <title>Windhawk New Mod Releases</title>
-    <updated>2026-12-18T11:02:52.000Z</updated>
+    <updated>2026-12-18T13:01:09.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://windhawk.net/"/>
     <subtitle>New mods in the official collection of Windhawk mods</subtitle>
     <icon>https://windhawk.net/favicon.ico</icon>
     <rights>Ramen Software</rights>
+    <entry>
+        <title type="html"><![CDATA[Translucent ChatGPT 1.0]]></title>
+        <id>https://windhawk.net/mods/translucent-chatgpt#9591f7ca773079369eceb3dd58d3b8f5e9b4ad59</id>
+        <link href="https://windhawk.net/mods/translucent-chatgpt"/>
+        <updated>2026-12-18T13:01:09.000Z</updated>
+        <content type="html"><![CDATA[<h1>Translucent ChatGPT</h1>
+<p>Adjustable glass transparency throughout the ChatGPT app for Windows. Works best with <a href="https://github.com/Maplespe/DWMBlurGlass">DWMBlurGlass</a>.</p>
+<p><img src="https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt7.png" alt="Translucent ChatGPT in dark mode with a sunset visible through the sidebar and chat"></p>
+<p><img src="https://raw.githubusercontent.com/stephenrblake/translucent-chatgpt/main/chatgpt8.png" alt="Translucent ChatGPT in light mode with a sunlit forest visible through the sidebar and chat"></p>
+<h2>Getting started</h2>
+<ol>
+<li>In Windows Settings, turn on <strong>Transparency effects</strong>.</li>
+<li>In ChatGPT Settings, search for <strong>Translucent sidebar</strong> and turn it on.</li>
+<li>Under <strong>Appearance → Visual Style</strong>, choose how the glass looks.
+<ul>
+<li><strong>Color mode</strong> switches between light and dark.</li>
+<li><strong>Background</strong> sets the color that tints the glass.</li>
+</ul>
+</li>
+<li>In Windhawk, choose a transparency preset and save. Select <strong>Custom</strong> to adjust the sidebar and top bar separately from the chat pane.</li>
+<li>In ChatGPT, choose <strong>File → New Window</strong>. Once the new window opens, close the old one.</li>
+</ol>
+<p><strong>Repeat step 5 after changing the mod settings, updating the mod or disabling it.</strong> You can also fully quit and reopen ChatGPT.</p>
+<h2>Options</h2>
+<p>These defaults apply to new installations. The transparency preset starts at <strong>More transparent</strong>.</p>
+<p>Many of these settings are unrelated to transparency but are designed to complement the transparent look. Depending on your preferences and needs, you may wish to enable some or all of these.</p>
+<ul>
+<li><strong>Disable tooltips</strong> (off) hides hover hints, including native title text. Visible tooltips keep ChatGPT’s own colors, borders and shadows.</li>
+<li><strong>Use OpenAI Sans for interface text</strong> (off) sets the initial interface font. The <strong>UI font</strong> button in the ChatGPT Settings header switches fonts for the current window only.</li>
+<li><strong>Auto-hide scrollbars</strong> (on) shows the thumb while scrolling or hovering over the scrollbar.</li>
+<li><strong>Increase scrollbar size</strong> (on) adds 4 pixels to the scrollbar width or height. Turn off both scrollbar options for the original scrollbars.</li>
+<li><strong>Increase interface text size</strong> (off) enlarges the wordmark, conversation titles, mode buttons and menu labels, and emphasizes headings. Message text keeps its original size.</li>
+<li><strong>Use opaque context menus</strong> (off) makes right-click, three-dot and toolbar menus solid, including submenus.</li>
+<li><strong>Use iMessage-style Dot chat</strong> (off) places Dot’s avatar and name in a taller header, instead of having them float over the conversation.</li>
+<li><strong>Enable performance tweaks</strong> (on) delays hover controls and pauses loading shimmer during fast scrolling. It also remembers the heights of completed Mermaid diagrams in this window.</li>
+</ul>
+<h2>Other interface changes</h2>
+<p>This mod makes some minor changes to the splash screen and app fade in to complement the alternate look. Recents hover preview cards stay hidden even when tooltips are enabled.</p>
+<h2>Compatibility</h2>
+<p>Designed for the x64 Microsoft Store version of ChatGPT (OpenAI.Codex) on Intel and AMD processors. Native ARM64 builds are unsupported. Tested on Windows 11 25H2 and 26H2.</p>
+<p>This unofficial mod depends on ChatGPT’s interface. App updates may affect the appearance of some controls. The mod uses app-provided markers where available. Some styling still relies on English labels, including usage-limit notices, space creation and notification dialogs, and some image controls. The added font switch is in English.</p>
+]]></content>
+        <author>
+            <name>stephenrblake</name>
+            <uri>https://github.com/stephenrblake</uri>
+        </author>
+    </entry>
     <entry>
         <title type="html"><![CDATA[New Outlook Patcher 1.0.0]]></title>
         <id>https://windhawk.net/mods/new-outlook-patcher#35ae4a861491ff62acbc521833135c06ca99291d</id>
@@ -1337,60 +1384,6 @@ gestures keep working.</li>
         <author>
             <name>Daboor</name>
             <uri>https://github.com/Daboor-14</uri>
-        </author>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Everything in File Explorer 1.0.0]]></title>
-        <id>https://windhawk.net/mods/everything-in-explorer#a0abfec81a1cc1cd408ce0fd036d89a01ba27e74</id>
-        <link href="https://windhawk.net/mods/everything-in-explorer"/>
-        <updated>2026-12-10T17:01:34.000Z</updated>
-        <content type="html"><![CDATA[<h1>Everything in File Explorer</h1>
-<p>Type in File Explorer's normal search box and get instant results from
-<a href="https://www.voidtools.com/">Everything</a> instead of waiting for Windows Search.</p>
-<p><img src="https://i.imgur.com/SYFKSR3.gif" alt="Everything in File Explorer demo"></p>
-<h2>How to install</h2>
-<ol>
-<li>Download and install <strong>Everything</strong> (version 1.4 or 1.5a) from the official
-<a href="https://www.voidtools.com/downloads/">voidtools download page</a>.</li>
-<li>Make sure Everything is running in the background (system tray or service).</li>
-<li>Enable this mod in Windhawk.</li>
-</ol>
-<h2>Features</h2>
-<ul>
-<li><strong>Instant search in any folder</strong>: Search inside the current folder, only its direct files, or across all indexed drives.</li>
-<li><strong>Works just like normal files</strong>: Icons, right-click menu, properties, and drag-and-drop work as expected.</li>
-<li><strong>Automatic fallback</strong>: Unsupported or virtual folders automatically fall back to normal Windows Search.</li>
-<li><strong>Multiple tabs</strong>: Simultaneous searches across multiple tabs are supported independently.</li>
-</ul>
-<h2>Compatibility</h2>
-<ul>
-<li>Windows 11 (22H2, 23H2, 24H2 and newer)</li>
-<li>Works on 64-bit (x64) and ARM64 systems</li>
-</ul>
-<h2>Settings</h2>
-<ul>
-<li><strong>Search scope</strong>: Search the current folder and subfolders, the current folder only, or all indexed drives.</li>
-<li><strong>Maximum results</strong>: Maximum number of results to show (<code>0</code> for unlimited, or a custom limit).</li>
-<li><strong>Include folders</strong>: Show matching folders alongside files.</li>
-<li><strong>Include hidden &amp; system files</strong>: Show hidden and system files in results.</li>
-<li><strong>Enable debug logging</strong>: Record diagnostic details in Windhawk logs for troubleshooting.</li>
-</ul>
-<h2>Support</h2>
-<p>If you find this mod useful, you can support its development and maintenance:</p>
-<ul>
-<li><a href="https://buymeacoffee.com/gilnett">Support on Buy Me a Coffee</a></li>
-</ul>
-<h2>Credits</h2>
-<ul>
-<li>Built with the official Windhawk API.</li>
-<li>Search engine powered by <a href="https://www.voidtools.com/">Voidtools Everything</a>.</li>
-<li>Inspired by the original <a href="https://github.com/Alessandro-Vecchio/everything-search-explorer">everything-search-explorer</a> project by Alessandro Vecchio.</li>
-<li>Thanks to Alpha VectorOP for testing and fixing hidden/system file filtering under Everything 1.5.</li>
-</ul>
-]]></content>
-        <author>
-            <name>gilnett</name>
-            <uri>https://github.com/gilnett</uri>
         </author>
     </entry>
 </feed>
