@@ -1,5 +1,5 @@
 // ==WindhawkMod==
-// @id              spotify-desktop-background
+// @id              fondo-spotify
 // @name            Spotify Desktop Background
 // @name:es-ES      Fondo Spotify
 // @description     Shows animated album art, progress and synced lyrics on the desktop while Spotify plays
