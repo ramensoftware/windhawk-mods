@@ -456,10 +456,8 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
 
 #include <windows.h>
 #include <windowsx.h>
-#include <tlhelp32.h>
 #include <inspectable.h>
 #include <d3d11.h>
-#include <d3dcompiler.h>
 #include <dcomp.h>
 #include <dxgi1_2.h>
 #include <dxgi1_3.h>
@@ -558,8 +556,6 @@ HaloIsland builds upon open-source concepts and MIT-licensed Windhawk mod founda
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
 #endif
 
-static constexpr PCWSTR kPropHaloSelfHudWindow = L"HaloIsland.SelfHudWindowV1";
-
 static constexpr GUID kIID_IGraphicsCaptureItemInterop{
     0x3628E81B, 0x3CAC, 0x4C60,
     {0xB7, 0xF4, 0x23, 0xCE, 0x0E, 0x0C, 0x33, 0x56}};
@@ -582,45 +578,6 @@ struct HaloIDirect3DDxgiInterfaceAccess : ::IUnknown {
 extern "C" HRESULT __stdcall CreateDirect3D11DeviceFromDXGIDevice(
     IDXGIDevice* dxgiDevice,
     IInspectable** graphicsDevice);
-
-static bool HaloIsNonInteractiveSessionProcess() {
-    DWORD sessionId = 0;
-    return !ProcessIdToSessionId(GetCurrentProcessId(), &sessionId) || sessionId == 0;
-}
-
-static bool HaloIsNonWindowHostingHelperProcess() {
-    std::wstring command = GetCommandLineW();
-    std::transform(command.begin(), command.end(), command.begin(), towlower);
-    static constexpr const wchar_t* kMarkers[] = {
-        L"--type=renderer", L"--type=gpu-process", L"--type=utility",
-        L"--type=crashpad-handler", L"--type=plugin", L"--type=ppapi",
-        L"--type=zygote", L"--type=nacl-loader", L"--type=nacl-broker",
-        L"--node-ipc", L"--headless", L"--embedded-browser-webview=1",
-        L"--embedded-browser-edgeview=1",
-    };
-    return std::any_of(std::begin(kMarkers), std::end(kMarkers), [&](const wchar_t* m) {
-        return command.find(m) != std::wstring::npos;
-    });
-}
-
-static bool HaloIsExplorerExe() {
-    wchar_t path[MAX_PATH] = {};
-    const DWORD len = GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    if (len == 0 || len >= ARRAYSIZE(path)) return false;
-    const wchar_t* slash = wcsrchr(path, L'\\');
-    const wchar_t* exe = slash ? slash + 1 : path;
-    return _wcsicmp(exe, L"explorer.exe") == 0;
-}
-
-static bool HaloIsShellExplorerProcess() {
-    if (!HaloIsExplorerExe()) return false;
-    const DWORD currentPid = GetCurrentProcessId();
-    DWORD shellPid = 0;
-    DWORD trayPid = 0;
-    if (HWND shellWnd = GetShellWindow()) GetWindowThreadProcessId(shellWnd, &shellPid);
-    if (HWND trayWnd = FindWindowW(L"Shell_TrayWnd", nullptr)) GetWindowThreadProcessId(trayWnd, &trayPid);
-    return (shellPid == currentPid) || (trayPid == currentPid);
-}
 
 using Microsoft::WRL::ComPtr;
 using namespace std::chrono_literals;
@@ -1561,6 +1518,7 @@ std::atomic<uint64_t> g_artGenerationCounter = 0;
 HWND g_hwnd = nullptr;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_settingsChangedEvent = nullptr;
+HANDLE g_velunaSettingsEvent = nullptr;
 HANDLE g_renderThread = nullptr;
 HANDLE g_mediaThread = nullptr;
 HANDLE g_audioThread = nullptr;
@@ -3273,7 +3231,13 @@ void LoadSettings() {
             std::fabs(next.backdropTint - g_settings.backdropTint) > 0.001f ||
             std::fabs(next.backdropFillAlpha - g_settings.backdropFillAlpha) > 0.001f ||
             next.alwaysOnTop != g_settings.alwaysOnTop;
+        const bool velunaSettingChanged =
+            next.velunaIntegration != g_settings.velunaIntegration ||
+            next.media != g_settings.media;
         g_settings = std::move(next);
+        if (velunaSettingChanged && g_velunaSettingsEvent) {
+            SetEvent(g_velunaSettingsEvent);
+        }
     }
     g_layoutDirty = true;
     if (cityChanged && g_settingsChangedEvent) {
@@ -8700,7 +8664,7 @@ DWORD WINAPI ThreadProc(void*) {
             if (!ok) {
                 const DWORD err = GetLastError();
                 if (err == ERROR_IO_PENDING) {
-                    HANDLE waits[3] = {g_stopEvent, g_settingsChangedEvent, readEv};
+                    HANDLE waits[3] = {g_stopEvent, g_velunaSettingsEvent, readEv};
                     const DWORD wr = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
                     if (wr == WAIT_OBJECT_0 + 1) {
                         const Settings checkS = GetSettingsCopy();
@@ -12346,7 +12310,6 @@ class WgcLiquidGlass {
                 }
             } catch (...) {}
 
-            stopping_.store(false, std::memory_order_release);
             session_.StartCapture();
             running_ = true;
         } catch (...) {
@@ -12354,14 +12317,15 @@ class WgcLiquidGlass {
         }
     }
 
-    void PollLatestFrame() {
-        if (!running_ || !framePool_ || !d3dDevice_ || !d3dCtx_) return;
+    bool PollLatestFrame() {
+        if (!running_ || !framePool_ || !d3dDevice_ || !d3dCtx_) return false;
+        bool updated = false;
         try {
             winrt::Windows::Graphics::Capture::Direct3D11CaptureFrame latest{nullptr};
             while (auto next = framePool_.TryGetNextFrame()) {
                 latest = std::move(next);
             }
-            if (!latest) return;
+            if (!latest) return false;
             auto surface = latest.Surface();
             winrt::com_ptr<HaloIDirect3DDxgiInterfaceAccess> access;
             if (SUCCEEDED(reinterpret_cast<IUnknown*>(winrt::get_abi(surface))->QueryInterface(
@@ -12385,14 +12349,15 @@ class WgcLiquidGlass {
                     if (copyTex_) {
                         d3dCtx_->CopyResource(copyTex_.Get(), srcTex.Get());
                         hasFrame_.store(true, std::memory_order_release);
+                        updated = true;
                     }
                 }
             }
         } catch (...) {}
+        return updated;
     }
 
     void Stop() {
-        stopping_.store(true, std::memory_order_release);
         if (session_) {
             try { session_.Close(); } catch (...) {}
             session_ = nullptr;
@@ -12619,14 +12584,10 @@ class WgcLiquidGlass {
     winrt::Windows::Graphics::Capture::GraphicsCaptureItem item_{nullptr};
     winrt::Windows::Graphics::Capture::Direct3D11CaptureFramePool framePool_{nullptr};
     winrt::Windows::Graphics::Capture::GraphicsCaptureSession session_{nullptr};
-    winrt::event_token frameToken_{};
-    std::atomic<bool> stopping_{false};
-    std::atomic<int> inFlight_{0};
     std::atomic<bool> hasFrame_{false};
     bool running_ = false;
     HMONITOR monitor_ = nullptr;
     RECT monitorRect_ = {};
-    std::mutex texMutex_;
     ComPtr<ID3D11Texture2D> copyTex_;
     UINT copyW_ = 0, copyH_ = 0;
     ComPtr<ID2D1Effect> cropEffect_;
@@ -12645,6 +12606,10 @@ class Renderer {
    public:
     void PauseWgcCapture() {
         wgcGlass_.Stop();
+    }
+
+    bool PollWgcFrame() {
+        return useGpuDcomp_ && wgcGlass_.PollLatestFrame();
     }
 
     void SetSpringVelocity(float vx, float vy) {
@@ -12802,6 +12767,11 @@ class Renderer {
                                alpha != lastAlpha_ || (now - lastFullPaint_) > 1.0;
 
         stageOrigin_ = stage.origin;
+        const bool wantCaptureExclude = useGpuDcomp_ && settings.liquidGlass;
+        if (wantCaptureExclude != lastCaptureExcluded_) {
+            SetWindowDisplayAffinity(hwnd_, wantCaptureExclude ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+            lastCaptureExcluded_ = wantCaptureExclude;
+        }
         if (useGpuDcomp_) {
             if (settings.liquidGlass) {
                 wgcGlass_.EnsureRunning(GetAnchorMonitorFor(settings.targetMonitor));
@@ -21569,6 +21539,7 @@ class Renderer {
     WgcLiquidGlass wgcGlass_;
     bool useGpuDcomp_ = false;
     bool glassDrawnThisFrame_ = false;
+    bool lastCaptureExcluded_ = false;
     PopupProgressMotion cometMotion_;
     PopupCometSpeedMotion cometSpeed_;
     DiscMotion discMotion_;
@@ -23718,9 +23689,7 @@ DWORD WINAPI RenderThreadProc(void*) {
     }
 
     g_hwnd = hwnd;
-    SetPropW(hwnd, kPropHaloSelfHudWindow, reinterpret_cast<HANDLE>(1));
     SetPropW(hwnd, L"NonRudeHWND", reinterpret_cast<HANDLE>(1));
-    SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
     if (g_shellHookMessage == 0) g_shellHookMessage = RegisterWindowMessageW(L"SHELLHOOK");
     if (g_taskbarCreatedMessage == 0) g_taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarCreated");
     using ChangeWindowMessageFilterEx_t = BOOL(WINAPI*)(HWND, UINT, DWORD, PVOID);
@@ -23769,9 +23738,7 @@ DWORD WINAPI RenderThreadProc(void*) {
                 return 0;
             }
             g_hwnd = hwnd;
-            SetPropW(hwnd, kPropHaloSelfHudWindow, reinterpret_cast<HANDLE>(1));
             SetPropW(hwnd, L"NonRudeHWND", reinterpret_cast<HANDLE>(1));
-            SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             ApplyHideShowHotkey();
         } else {
@@ -24537,6 +24504,10 @@ DWORD WINAPI RenderThreadProc(void*) {
             prevCtrlHoverCT = ctrlHoverCT;
         }
 
+        if (renderer.IsGpuDcompActive() && g_settings.liquidGlass && renderer.PollWgcFrame()) {
+            needsRender = true;
+        }
+
         if (needsRender) {
 
 
@@ -24668,8 +24639,9 @@ DWORD WINAPI RenderThreadProc(void*) {
 bool StartThreads() {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_settingsChangedEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_velunaSettingsEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_mediaRefreshEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!g_stopEvent || !g_settingsChangedEvent) {
+    if (!g_stopEvent || !g_settingsChangedEvent || !g_velunaSettingsEvent) {
         return false;
     }
 
@@ -24736,6 +24708,10 @@ void StopThreads() {
     if (g_settingsChangedEvent) {
         CloseHandle(g_settingsChangedEvent);
         g_settingsChangedEvent = nullptr;
+    }
+    if (g_velunaSettingsEvent) {
+        CloseHandle(g_velunaSettingsEvent);
+        g_velunaSettingsEvent = nullptr;
     }
     if (g_mediaRefreshEvent) {
         CloseHandle(g_mediaRefreshEvent);
