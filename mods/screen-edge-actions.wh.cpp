@@ -4,7 +4,9 @@
 // @description     Assign mouse-wheel and middle-click actions to the edges and corners of your screens. Adjust volume, control media, navigate windows, or launch applications, folders, and shortcuts.
 // @version         1.0.0
 // @author          nami
-// @github          nakunakumanami-design
+// @github          https://github.com/nakunakumanami-design
+// @include         windhawk.exe
+// @include         windhawk-mod.exe
 // @include         windhawk-mod-uiaccess.exe
 // @architecture    x86-64
 // @compilerOptions -lshell32 -lgdi32
@@ -18,14 +20,6 @@
 Assign mouse-wheel and middle-click actions to the edges and corners of your screens.
 Adjust volume, control media, navigate windows, or launch applications, folders, and shortcuts.
 
-## Setup
-
-1. Open **Settings** and expand an edge or corner.
-2. Assign **Wheel up**, **Wheel down**, and **Middle-click** actions.
-3. For **Open target**, select an application, file, folder, or shortcut.
-4. Apply the settings.
-
-Unassigned triggers leave normal mouse behavior unchanged.
 */
 // ==/WindhawkModReadme==
 
