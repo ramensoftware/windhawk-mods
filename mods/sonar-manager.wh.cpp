@@ -4,7 +4,7 @@
 // @description     Switches the SteelSeries Sonar game-channel preset automatically for running games (auto-match or Games list triggers)
 // @version         1.0
 // @author          Axsayber
-// @github          Axsayber
+// @github          https://github.com/Axsayber
 // @include         windhawk.exe
 // @compilerOptions   -liphlpapi -lwininet -lversion -lole32
 // ==/WindhawkMod==
@@ -17,7 +17,7 @@
       $description: >-
         Game-channel preset applied when no mapped game is running. Pick one from
         the dropdown or leave empty to leave Sonar untouched outside games.
-      $dynamicSelect: true
+      #! $dynamicSelect: true
 
     - checkIntervalSeconds: 60
       $name: Check interval (seconds)
@@ -44,24 +44,24 @@
 - games:
     - - preset: ""
         $name: Game (Sonar preset)
-        $dynamicSelect: true
+        #! $dynamicSelect: true
       - process: ""
         $name: Process trigger (.exe, optional)
       - spatial: ""
         $name: Spatial audio
-        $dynamicSelect: true
+        #! $dynamicSelect: true
       - volumeBoostDb: 0
         $name: Volume boost (dB)
         $description: >-
           Per-game override for Sonar's Volume Boost Gain, in dB. Applied to
           this game's preset whenever the mod switches to it; set to 0 for no
           extra gain on this game.
-        $format: slider
-        $min: 0
-        $max: 12
+        #! $format: slider
+        #! $min: 0
+        #! $max: 12
       - smartVolume: ""
         $name: Smart volume
-        $dynamicSelect: true
+        #! $dynamicSelect: true
   $name: Games list
   $description: >-
     Add one row per game. Pick a game from the dropdown — it is filled with
@@ -87,25 +87,25 @@
       $description: >-
         Written to Sonar as the Spatial audio Headphone/Speaker choice when the
         mod turns virtual surround on for a preset.
-      $dynamicSelect: true
+      #! $dynamicSelect: true
     - immersionDb: -6
       $name: Immersion (dB)
       $description: >-
         Sonar's Performance/Immersion tuning slider, written as reverbGainDB:
         -12 is pure Performance, 0 is full Immersion. Applied when the mod turns
         spatial audio on.
-      $format: slider
-      $min: -12
-      $max: 0
+      #! $format: slider
+      #! $min: -12
+      #! $max: 0
     - distancePercent: 100
       $name: Distance (%)
       $description: >-
         Sonar's Spatial audio Distance slider (inverted channel gain): 100 is the
         closest/default position, lower values push the sound further away.
         Applied when the mod turns spatial audio on.
-      $format: slider
-      $min: 0
-      $max: 100
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
   $name: Spatial audio
   $description: >-
     Global virtual-surround settings applied to every preset the mod switches
@@ -118,9 +118,9 @@
       $description: >-
         Written to Sonar as the preset's generalGain (Volume Boost Gain,
         0–12 dB). Applied to every preset the mod switches to.
-      $format: slider
-      $min: 0
-      $max: 12
+      #! $format: slider
+      #! $min: 0
+      #! $max: 12
     - smartVolumeEnabled: false
       $name: Smart volume
       $description: >-
@@ -131,9 +131,9 @@
       $description: >-
         Smart Volume Level as a percentage (Sonar stores it as 0–1). Applied
         to every preset the mod switches to.
-      $format: slider
-      $min: 0
-      $max: 100
+      #! $format: slider
+      #! $min: 0
+      #! $max: 100
   $name: Volume boost & Smart volume
   $description: >-
     Sonar's Volume Boost and Smart Volume controls, written into every preset
