@@ -638,7 +638,7 @@
         "ratingBreakdown": [0, 0, 0, 0, 0],
         "ratingUsers": 0,
         "trendingSorting": 0,
-        "updated": 1797098846048,
+        "updated": 1797624961820,
         "users": 1
       },
       "metadata": {
@@ -651,12 +651,12 @@
         ],
         "license": "MIT",
         "name": "Cursor Click Swap",
-        "version": "0.5.2"
+        "version": "0.5.3"
       },
       "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8570",
       "source": {
-        "sha256": "d4daf5e8d2c49613deda288b113c99848c36f2c8ccd778d261b2af041f8b0a01",
-        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/eab2cc8255ab672c95e4c4f978b396110edf344e/mods/cursor-click-swap.wh.cpp"
+        "sha256": "04772715ad4bcea03568260ae847c4e228cad0d5ee4095e410d75f26e52926d7",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/c223fb6da6b3d3ed16236b06ae7f984de236fc03/mods/cursor-click-swap.wh.cpp"
       }
     },
     "cursor-scheme-preservation": {
@@ -688,6 +688,42 @@
       "source": {
         "sha256": "ecaf7f9feb24f5235b33328a1ace7cbcdd7ae8dc6de4aa5629c8abe40e32d40e",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/31de19d9383072db9a131f934235cfd03bf9096d/mods/cursor-scheme-preservation.wh.cpp"
+      }
+    },
+    "desktop-app-groups-plus": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797624961820,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797624961820,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "UseAbout",
+        "compilerOptions": "-luuid -lole32 -lshell32 -lshlwapi -lcomctl32 -lgdi32 -lmsimg32 -ldwmapi -lshcore -ladvapi32 -luser32 -lcomdlg32 -ld2d1 -ldwrite",
+        "description": "デスクトップのアイコンを別のアイコンにドラッグして、スタート メニューのようなフォルダーにまとめます",
+        "github": "https://github.com/UseAbout",
+        "homepage": "https://github.com/UseAbout/desktop-app-groups-plus",
+        "include": [
+          "explorer.exe"
+        ],
+        "license": "MIT",
+        "name": "Desktop App Groups Plus",
+        "version": "1.0.2"
+      },
+      "metadataEnglish": {
+        "description": "Group desktop icons into Start-menu-style folders by dragging one onto another"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8920",
+      "source": {
+        "sha256": "41b56f1acb0c3eb162c34cdc06149ae598e628b5431019b015e5145036eef66d",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/e12c3fc6e423e7218ca2a898a1568df530bf14c3/mods/desktop-app-groups-plus.wh.cpp"
       }
     },
     "desktop-column-anchor": {
@@ -2408,6 +2444,39 @@
       "source": {
         "sha256": "5ba3e1fa113cf84ebfee93f9fc039d02875db630e658647c33319f9c194e0827",
         "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/3c34b876bf9a4aae3604a7be62181608dd3bede2/mods/shadowguard-tray.wh.cpp"
+      }
+    },
+    "start-menu-widgets": {
+      "details": {
+        "defaultSorting": 0,
+        "published": 1797624961820,
+        "rating": 0,
+        "ratingBreakdown": [0, 0, 0, 0, 0],
+        "ratingUsers": 0,
+        "trendingSorting": 0,
+        "updated": 1797624961820,
+        "users": 0
+      },
+      "metadata": {
+        "architecture": [
+          "x86-64"
+        ],
+        "author": "mayanksh3khar",
+        "compilerOptions": "-lbcrypt -lole32 -loleaut32 -lruntimeobject -lcomctl32 -lwinmm -lshell32 -lgdi32 -ldwmapi -lwinhttp -lpdh -ldxgi -ladvapi32 -lws2_32 -lusp10 -ldwrite -lpowrprof -luuid -DWIN32_LEAN_AND_MEAN",
+        "description": "Add custom and native Windows widgets to the Start menu, including music controls, weather, system stats, photos, and timers.",
+        "github": "https://github.com/mayanksh3khar",
+        "include": [
+          "StartMenuExperienceHost.exe",
+          "explorer.exe"
+        ],
+        "license": "GPL-3.0-or-later",
+        "name": "Start Menu Widgets",
+        "version": "1.0.0"
+      },
+      "pullRequest": "https://github.com/ramensoftware/windhawk-mods/pull/8884",
+      "source": {
+        "sha256": "7d838494083548d6d2d07f2b57affcadd1a5d5cf0daaaf02bb1ad1bacfe8d606",
+        "url": "https://raw.githubusercontent.com/ramensoftware/windhawk-mods/4ff77593e19f6dc77bfdbefa3706bb87f93cd056/mods/start-menu-widgets.wh.cpp"
       }
     },
     "start-orb": {
