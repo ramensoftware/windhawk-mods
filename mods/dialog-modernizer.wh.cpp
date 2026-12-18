@@ -129,9 +129,13 @@ The dialogs run in a process of their own, which depends on the version:
   start, it uses `windhawk-mod.exe`, which works like 1.7.3.
 - **Windhawk 1.7.3** has no such process: the mod starts its own copy of
   Windows' `shellhost.exe`, or Windhawk's 32-bit tool process if ShellHost
-  can't start (that one needs the x86 Windows App SDK runtime). Without UI
-  Access, a dialog from an app running as administrator opens as a window of
-  its own, with its own taskbar button, and can fall behind the app.
+  can't start (that one needs the x86 Windows App SDK runtime).
+
+An app running as administrator only talks to a dialog process running as
+administrator too. When there's none (on 1.7.3, or when 2.0 falls back to
+`windhawk-mod.exe`), the app starts its own copy of `shellhost.exe`, which
+runs as administrator like the app, without a UAC prompt, and serves the
+administrator apps of your session.
 
 Otherwise the dialogs look and work the same. If neither process can run,
 you get the classic dialogs.
@@ -153,6 +157,18 @@ you get the classic dialogs.
   Options) must match the process that hosts the dialogs. The fallback
   32-bit `windhawk.exe` tool process needs the x86 runtime even on
   64-bit Windows.
+
+## Other mods
+- [Better Dialogs](https://windhawk.net/mods/better-dialogs) replaces message
+  boxes, the color and font dialogs and the legacy file and folder pickers in
+  its own way. Turn off the dialogs you want from one of the two mods, or the
+  first one to hook a dialog wins.
+- [Modern Run Dialog UI](https://windhawk.net/mods/modern-run-dialog-ui)
+  replaces Run with its own window, with themes and custom commands. With it
+  on, turn off "Run" here.
+- [Win32 Modernizer](https://windhawk.net/mods/win32-ui-modernizer) restyles
+  the classic dialogs in place instead of replacing them, so it covers the
+  dialogs this mod leaves classic. Both can be on.
 
 ## Credits
 - Design ideas by [IviriusMain](https://github.com/IviriusMain).
@@ -287,6 +303,7 @@ you get the classic dialogs.
 #include <psapi.h>
 #include <appmodel.h>
 #include <winternl.h>
+#include <sddl.h>
 
 #include <windhawk_utils.h>
 
@@ -1520,10 +1537,64 @@ bool UnpackWizardState(BYTE const* bytes, size_t size, WizardState& result) {
     result = std::move(state); return true;
 }
 
-std::wstring BrokerPipeName() {
+// The RID of a token's integrity level (SECURITY_MANDATORY_*), 0 if unknown.
+DWORD TokenIntegrity(HANDLE token) {
+    alignas(TOKEN_MANDATORY_LABEL) BYTE buffer[sizeof(TOKEN_MANDATORY_LABEL) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    if (!GetTokenInformation(token, TokenIntegrityLevel, buffer, sizeof(buffer), &size)) {
+        return 0;
+    }
+    PSID sid = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer)->Label.Sid;
+    UCHAR count = *GetSidSubAuthorityCount(sid);
+    return count ? *GetSidSubAuthority(sid, count - 1) : 0;
+}
+
+std::wstring TokenUserSid(HANDLE token) {
+    alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    DWORD size = 0;
+    PWSTR text = nullptr;
+    if (!GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size) ||
+        !ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &text)) {
+        return {};
+    }
+    std::wstring sid = text;
+    LocalFree(text);
+    return sid;
+}
+
+struct ProcessIdentity {
+    DWORD integrity = 0;
+    std::wstring sid;
+};
+
+// Empty when the process's token can't be read.
+ProcessIdentity IdentityOf(HANDLE process) {
+    ProcessIdentity identity;
+    HANDLE token = nullptr;
+    if (OpenProcessToken(process, TOKEN_QUERY, &token)) {
+        identity.integrity = TokenIntegrity(token);
+        identity.sid = TokenUserSid(token);
+        CloseHandle(token);
+    }
+    return identity;
+}
+
+ProcessIdentity const& OwnIdentity() {
+    static const ProcessIdentity identity = IdentityOf(GetCurrentProcess());
+    return identity;
+}
+
+bool IsElevatedIntegrity(DWORD integrity) {
+    return integrity >= SECURITY_MANDATORY_HIGH_RID;
+}
+
+// Per session and user. Elevated apps only use a dialog process that runs at
+// high integrity, which serves the "-high" pipe.
+std::wstring BrokerPipeName(bool high) {
     DWORD session = 0;
     ProcessIdToSessionId(GetCurrentProcessId(), &session);
-    return DM_PIPE_NAME_PREFIX + std::to_wstring(session);
+    return DM_PIPE_NAME_PREFIX + std::to_wstring(session) + L"-" + OwnIdentity().sid +
+           (high ? L"-high" : L"");
 }
 
 // Overlapped read or write of one whole message, with a timeout.
@@ -1681,20 +1752,35 @@ bool UnpackPickerState(BYTE const* data,size_t size,PickerState& result) {
     if(p!=size||s.title.empty()||s.ok.empty()||s.cancel.empty())return false;result=std::move(s);return true;
 }
 
+// Finishes an overlapped read or write: waits up to `timeoutMs`, then
+// cancels. Any other immediate failure queued nothing, so there is nothing to
+// wait for (ERROR_MORE_DATA is a completed partial read).
+bool FinishPipeIo(HANDLE pipe, OVERLAPPED& ov, BOOL started, DWORD timeoutMs, DWORD& done,
+                  DWORD& error) {
+    done = 0;
+    error = started ? ERROR_SUCCESS : GetLastError();
+    if (!started && error != ERROR_IO_PENDING && error != ERROR_MORE_DATA) {
+        return false;
+    }
+    if (error == ERROR_IO_PENDING && WaitForSingleObject(ov.hEvent, timeoutMs) != WAIT_OBJECT_0) {
+        CancelIoEx(pipe, &ov);
+    }
+    BOOL ok = GetOverlappedResult(pipe, &ov, &done, TRUE);
+    error = ok ? ERROR_SUCCESS : GetLastError();
+    return ok;
+}
+
 bool PipeTransfer(HANDLE pipe, bool write, void* buffer, DWORD size, DWORD timeoutMs) {
     OVERLAPPED ov{};
     ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!ov.hEvent) {
         return false;
     }
-    BOOL ok = write ? WriteFile(pipe, buffer, size, nullptr, &ov)
-                    : ReadFile(pipe, buffer, size, nullptr, &ov);
-    if (!ok && GetLastError() == ERROR_IO_PENDING &&
-        WaitForSingleObject(ov.hEvent, timeoutMs) != WAIT_OBJECT_0) {
-        CancelIoEx(pipe, &ov);
-    }
+    BOOL started = write ? WriteFile(pipe, buffer, size, nullptr, &ov)
+                         : ReadFile(pipe, buffer, size, nullptr, &ov);
     DWORD done = 0;
-    ok = GetOverlappedResult(pipe, &ov, &done, TRUE);
+    DWORD error = 0;
+    bool ok = FinishPipeIo(pipe, ov, started, timeoutMs, done, error);
     CloseHandle(ov.hEvent);
     return ok && done == size;
 }
@@ -1710,14 +1796,10 @@ bool ReadPipeMessage(HANDLE pipe, std::vector<BYTE>& message, size_t maxSize,
         if (!ov.hEvent) {
             return false;
         }
-        BOOL ok = ReadFile(pipe, chunk.data(), static_cast<DWORD>(chunk.size()), nullptr, &ov);
-        if (!ok && GetLastError() == ERROR_IO_PENDING &&
-            WaitForSingleObject(ov.hEvent, timeoutMs) != WAIT_OBJECT_0) {
-            CancelIoEx(pipe, &ov);
-        }
+        BOOL started = ReadFile(pipe, chunk.data(), static_cast<DWORD>(chunk.size()), nullptr, &ov);
         DWORD done = 0;
-        ok = GetOverlappedResult(pipe, &ov, &done, TRUE);
-        DWORD error = ok ? ERROR_SUCCESS : GetLastError();
+        DWORD error = 0;
+        bool ok = FinishPipeIo(pipe, ov, started, timeoutMs, done, error);
         CloseHandle(ov.hEvent);
         message.insert(message.end(), chunk.begin(), chunk.begin() + done);
         if (message.size() > maxSize) {
@@ -2488,6 +2570,7 @@ struct DialogWindow {
     DWORD clientPid = 0;
     HWND owner = nullptr;
     bool owned = false;
+    bool ownerReleased = false;  // let go of while the app doesn't respond
     HICON icons[2] = {};
     bool hasAppId = false;
     muw::AppWindow appWindow{nullptr};
@@ -2840,6 +2923,22 @@ void AnswerApp(DialogWindow& dialog, void* response, DWORD size) {
 }
 
 // The app or its window went away while the dialog was open.
+// Owned across processes, the dialog shares its input with the app, so an
+// app that stops responding would hold up every dialog: it lets go of the
+// app meanwhile and takes it back once the app responds again.
+void FollowOwnerResponse(DialogWindow& dialog) {
+    if (!dialog.owned || !dialog.owner || !dialog.hwnd) {
+        return;
+    }
+    bool hung = IsHungAppWindow(dialog.owner) != FALSE;
+    if (hung == dialog.ownerReleased) {
+        return;
+    }
+    dialog.ownerReleased = hung;
+    Wh_Log(L"pid %u %s responding; %s its window", dialog.clientPid, hung ? L"stopped" : L"is", hung ? L"releasing" : L"owned by");
+    SetWindowLongPtrW(dialog.hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(hung ? nullptr : dialog.owner));
+}
+
 bool CallerIsGone(DialogWindow& dialog) {
     if (dialog.owner && !IsWindow(dialog.owner)) {
         return true;
@@ -2962,7 +3061,12 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
         case WM_TIMER:
             if (wParam == kShowFallbackTimer && dialog) {
                 Wh_Log(L"Loaded did not fire; showing anyway");
-                FitAndShow(*dialog);
+                try {
+                    FitAndShow(*dialog);
+                } catch (...) {
+                    Wh_Log(L"Couldn't show the dialog");
+                    DestroyWindow(hwnd);
+                }
             } else if (wParam == kRevealTimer && dialog) {
                 Wh_Log(L"No frames after 500 ms; revealing anyway");
                 Reveal(*dialog);
@@ -2979,6 +3083,8 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             } else if (wParam == kCallerCheckTimer && dialog && CallerIsGone(*dialog)) {
                 Wh_Log(L"pid %u went away; closing its dialog", dialog->clientPid);
                 DestroyWindow(hwnd);
+            } else if (wParam == kCallerCheckTimer && dialog) {
+                FollowOwnerResponse(*dialog);
             }
             return 0;
 
@@ -3215,8 +3321,10 @@ bool CreateDialogHost(DialogWindow* dialog, BrokerRequest& request, PCWSTR capti
 
     // Owned by the app's window, like the classic modal dialog: no taskbar
     // button of its own, and it comes up with the app.
+    // Only a window of the app that asked.
     HWND owner = static_cast<HWND>(LongToHandle(request.Header().owner));
-    if (owner && !IsWindow(owner)) {
+    DWORD ownerPid = 0;
+    if (owner && (!GetWindowThreadProcessId(owner, &ownerPid) || ownerPid != request.clientPid)) {
         owner = nullptr;
     }
     HINSTANCE instance = reinterpret_cast<HINSTANCE>(&__ImageBase);
@@ -4963,9 +5071,9 @@ void ShowFontDialog(BrokerRequest& request) {
             dialog->scriptBox.Visibility(mux::Visibility::Collapsed);
         }
         // A caption the hook set replaces comdlg32's.
+        dialog->request.caption[ARRAYSIZE(dialog->request.caption) - 1] = 0;
         if (dialog->request.probed && dialog->request.caption[0] &&
             strings.caption != dialog->request.caption) {
-            dialog->request.caption[ARRAYSIZE(dialog->request.caption) - 1] = 0;
             FindElement<muxc::TextBlock>(root, L"TitleText").Text(dialog->request.caption);
             SetWindowTextW(hwnd, dialog->request.caption);
         }
@@ -5311,6 +5419,79 @@ std::wstring DefaultIconText() {
     return path;
 }
 
+struct IconImage {
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels;
+};
+
+// Runs work off the UI thread: file and network access there could hang the
+// dialog process long enough for the watchdog to end it.
+SRWLOCK g_workersLock = SRWLOCK_INIT;
+std::vector<HANDLE> g_workers;
+
+DWORD WINAPI WorkerThreadProc(void* parameter) {
+    std::unique_ptr<std::function<void()>> job(static_cast<std::function<void()>*>(parameter));
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    try {
+        (*job)();
+    } catch (...) {
+        Wh_Log(L"A worker failed");
+    }
+    job.reset();
+    if (SUCCEEDED(com)) {
+        CoUninitialize();
+    }
+    return 0;
+}
+
+// The module stays loaded while a worker runs its code.
+void JoinWorkers() {
+    AcquireSRWLockExclusive(&g_workersLock);
+    std::vector<HANDLE> workers = std::move(g_workers);
+    g_workers.clear();
+    ReleaseSRWLockExclusive(&g_workersLock);
+    for (HANDLE worker : workers) {
+        WaitForSingleObject(worker, INFINITE);
+        CloseHandle(worker);
+    }
+}
+
+bool RunOnWorker(std::function<void()> work) {
+    auto* parameter = new (std::nothrow) std::function<void()>(std::move(work));
+    if (!parameter) {
+        return false;
+    }
+    HANDLE thread = CreateThread(nullptr, 0, WorkerThreadProc, parameter, CREATE_SUSPENDED, nullptr);
+    if (!thread) {
+        delete parameter;
+        return false;
+    }
+    AcquireSRWLockExclusive(&g_workersLock);
+    std::erase_if(g_workers, [](HANDLE worker) {
+        if (WaitForSingleObject(worker, 0) != WAIT_OBJECT_0) {
+            return false;
+        }
+        CloseHandle(worker);
+        return true;
+    });
+    bool kept = false;
+    try {
+        g_workers.push_back(thread);
+        kept = true;
+    } catch (...) {
+    }
+    ReleaseSRWLockExclusive(&g_workersLock);
+    if (!kept) {
+        TerminateThread(thread, 0);
+        CloseHandle(thread);
+        delete parameter;
+        return false;
+    }
+    ResumeThread(thread);
+    return true;
+}
+
 struct PickIconDialog : DialogWindow {
     static constexpr DialogKind kKind = DialogKind::PickIcon;
     PickIconDialog() : DialogWindow(kKind) {}
@@ -5323,7 +5504,11 @@ struct PickIconDialog : DialogWindow {
     muxc::InfoBar noIconsBar{nullptr};
     std::wstring loadedText;  // the path text whose icons the grid shows
     std::wstring loadedFile;  // the file it names
-    // One per icon of the loaded file, filled as items scroll into view.
+    std::wstring loadingText;  // the path text a worker reads now
+    uint64_t loads = 0;        // the latest read's number
+    // One per icon of the loaded file, read off the UI thread; bitmaps are
+    // made as items scroll into view.
+    std::vector<IconImage> images;
     std::vector<muxm::Imaging::WriteableBitmap> bitmaps;
     std::vector<bool> extracted;
     bool restoreDefaults = false;
@@ -5496,26 +5681,28 @@ muxm::Imaging::WriteableBitmap BitmapFromIcon(HICON icon) {
 }
 
 muxm::Imaging::WriteableBitmap ExtractIconBitmap(PickIconDialog& dialog, int index) {
-    int size = MulDiv(32, GetDpiForWindow(dialog.hwnd), USER_DEFAULT_SCREEN_DPI);
-    HICON icon = nullptr;
-    if (FAILED(SHDefExtractIconW(dialog.loadedFile.c_str(), index, 0, &icon, nullptr,
-                                 MAKELONG(size, 16))) ||
-        !icon) {
-        return nullptr;
-    }
-    auto bitmap = BitmapFromIcon(icon);
-    DestroyIcon(icon);
-    return bitmap;
+    IconImage const& image = dialog.images[index];
+    return image.pixels.empty() ? nullptr : BitmapFromPixels(image.width, image.height, image.pixels.data());
 }
 
-// Lists the icons of the file `text` names, selecting `index` (a position, or
-// minus a resource id). Like shell32, a missing file lists the default one,
-// and a file without icons does so after saying so.
-void LoadIcons(PickIconDialog& dialog, std::wstring text, int index) {
+constexpr UINT kMaxListedIcons = 4096;
+
+struct IconList {
+    std::wstring text;
+    std::wstring file;
+    bool noIcons = false;  // the file named has none
+    int position = 0;
+    std::vector<IconImage> images;
+};
+
+// Like shell32, a missing file lists the default one, and a file without
+// icons does so after saying so.
+IconList ReadIconList(std::wstring text, int index, int size) {
+    IconList list;
     std::wstring file = ResolveIconFile(text);
     UINT count = file.empty() ? 0 : ExtractIconExW(file.c_str(), -1, nullptr, nullptr, 0);
     if (!count || count == UINT_MAX) {
-        dialog.noIconsBar.IsOpen(!file.empty());
+        list.noIcons = !file.empty();
         text = DefaultIconText();
         file = ResolveIconFile(text);
         count = file.empty() ? 0 : ExtractIconExW(file.c_str(), -1, nullptr, nullptr, 0);
@@ -5523,31 +5710,68 @@ void LoadIcons(PickIconDialog& dialog, std::wstring text, int index) {
             count = 0;
         }
         index = 0;
-    } else {
-        dialog.noIconsBar.IsOpen(false);
     }
+    count = std::min(count, kMaxListedIcons);
+    int position = index < 0 ? IconPositionOfResource(file, -index) : index;
+    list.position = position < 0 || position >= static_cast<int>(count) ? 0 : position;
+    list.images.resize(count);
+    for (UINT i = 0; i < count; i++) {
+        HICON icon = nullptr;
+        if (SUCCEEDED(SHDefExtractIconW(file.c_str(), static_cast<int>(i), 0, &icon, nullptr, MAKELONG(size, 16))) &&
+            icon) {
+            IconImage& image = list.images[i];
+            if (!IconPixels(icon, image.width, image.height, image.pixels)) {
+                image.pixels.clear();
+            }
+            DestroyIcon(icon);
+        }
+    }
+    list.text = std::move(text);
+    list.file = std::move(file);
+    return list;
+}
 
-    dialog.loadedText = text;
-    dialog.loadedFile = file;
-    if (dialog.pathBox.Text() != text) {
-        dialog.pathBox.Text(text);
+void ShowIconList(PickIconDialog& dialog, IconList& list) {
+    dialog.loadingText.clear();
+    dialog.noIconsBar.IsOpen(list.noIcons);
+    dialog.loadedText = list.text;
+    dialog.loadedFile = list.file;
+    if (dialog.pathBox.Text() != list.text) {
+        dialog.pathBox.Text(list.text);
     }
+    size_t count = list.images.size();
+    dialog.images = std::move(list.images);
     dialog.bitmaps.assign(count, nullptr);
     dialog.extracted.assign(count, false);
 
     auto items = dialog.iconGrid.Items();
     items.Clear();
-    for (UINT i = 0; i < count; i++) {
+    for (size_t i = 0; i < count; i++) {
         items.Append(winrt::box_value(static_cast<int32_t>(i)));
     }
-    int position = index < 0 ? IconPositionOfResource(file, -index) : index;
-    if (position < 0 || position >= static_cast<int>(count)) {
-        position = 0;
-    }
     if (count) {
-        dialog.iconGrid.SelectedIndex(position);
-        dialog.iconGrid.ScrollIntoView(items.GetAt(position));
+        dialog.iconGrid.SelectedIndex(list.position);
+        dialog.iconGrid.ScrollIntoView(items.GetAt(list.position));
     }
+}
+
+// Lists the icons of the file `text` names, selecting `index` (a position, or
+// minus a resource id), once a worker has read them.
+void LoadIcons(PickIconDialog& dialog, std::wstring text, int index) {
+    uint64_t load = ++dialog.loads;
+    dialog.loadingText = text;
+    int size = MulDiv(32, GetDpiForWindow(dialog.hwnd), USER_DEFAULT_SCREEN_DPI);
+    HWND hwnd = dialog.hwnd;
+    auto queue = dialog.root.DispatcherQueue();
+    RunOnWorker([hwnd, load, text, index, size, queue] {
+        auto list = std::make_shared<IconList>(ReadIconList(text, index, size));
+        queue.TryEnqueue([hwnd, load, list] {
+            auto* d = DialogFor<PickIconDialog>(hwnd);
+            if (d && d->loads == load) {
+                ShowIconList(*d, *list);
+            }
+        });
+    });
 }
 
 PickIconDialog* PickIconDialogForGrid(muxc::ListViewBase const& grid) {
@@ -5680,6 +5904,9 @@ void PickIconDialog::Finish(bool accepted) {
     } else if (accepted && pathBox) {
         // As in shell32, OK on a path that changed lists its icons instead.
         std::wstring text = TrimPath(pathBox.Text());
+        if (!loadingText.empty() && _wcsicmp(text.c_str(), loadingText.c_str()) == 0) {
+            return;
+        }
         if (_wcsicmp(text.c_str(), loadedText.c_str()) != 0) {
             LoadIcons(*this, text, 0);
             return;
@@ -6787,10 +7014,11 @@ struct SessionReader {
     SRWLOCK lock = SRWLOCK_INIT;
     std::deque<std::vector<BYTE>> queue;
     std::atomic<bool> ended{false};
+    std::atomic<bool> stopping{false};
 
     static DWORD WINAPI Run(void* param) {
         auto* self = static_cast<SessionReader*>(param);
-        for (;;) {
+        while (!self->stopping) {
             std::vector<BYTE> message;
             SessionHeader header{};
             if (!ReadPipeMessage(self->pipe, message, kMaxRequestSize, INFINITE) ||
@@ -6820,10 +7048,14 @@ struct SessionReader {
         return thread != nullptr;
     }
 
+    // Cancels until the thread is gone: between two reads, there's nothing
+    // to cancel yet.
     void Stop() {
         if (thread) {
-            CancelIoEx(pipe, nullptr);
-            WaitForSingleObject(thread, INFINITE);
+            stopping = true;
+            do {
+                CancelIoEx(pipe, nullptr);
+            } while (WaitForSingleObject(thread, 50) == WAIT_TIMEOUT);
             CloseHandle(std::exchange(thread, nullptr));
         }
     }
@@ -9717,6 +9949,9 @@ void ShowStatusOnTaskbar(ProgressDialog& dialog) {
         constexpr GUID kTaskbarList = {
             0x56FDF344, 0xFD6D, 0x11D0, {0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90}};
         dialog.taskbar = winrt::try_create_instance<ITaskbarList3>(kTaskbarList);
+        if (dialog.taskbar && FAILED(dialog.taskbar->HrInit())) {
+            dialog.taskbar = nullptr;
+        }
     }
     if (!dialog.taskbar || dialog.state.tiles.empty()) {
         return;
@@ -10167,6 +10402,10 @@ void BuildFolderPages(FolderDialog& dialog) {
     dialog.controls.assign(dialog.state.rows.size(), nullptr);
     dialog.rowLabels.assign(dialog.state.rows.size(), nullptr);
     dialog.rowExpanders.assign(dialog.state.rows.size(), nullptr);
+    // Suggestions name rows of the last state.
+    dialog.searchHits.clear();
+    dialog.searchItems = nullptr;
+    if (dialog.search) dialog.search.ItemsSource(nullptr);
     HWND hwnd = dialog.hwnd;
     for (uint32_t page = 0; page < 3; ++page) {
         muxc::StackPanel content;
@@ -10446,6 +10685,7 @@ void FilterFolderSearch(FolderDialog& dialog, std::wstring const& query) {
 void ShowFolderSearchHit(FolderDialog& dialog, size_t hit) {
     if (hit >= dialog.searchHits.size()) return;
     size_t index = dialog.searchHits[hit];
+    if (index >= dialog.state.rows.size() || index >= dialog.rowExpanders.size()) return;
     auto const& row = dialog.state.rows[index];
     auto sections = FindElement<muxc::NavigationView>(dialog.root, L"Sections");
     if (row.page < sections.MenuItems().Size()) sections.SelectedItem(sections.MenuItems().GetAt(row.page));
@@ -11173,8 +11413,12 @@ struct RunDialog : DialogWindow {
     muxc::TextBox entry{nullptr};
     muxc::ListView results{nullptr};
     muxc::Primitives::ToggleButton admin{nullptr};
-    // Each command's program icon, or none, by its program.
+    // Each command's program icon, or none, by the command's first word;
+    // a worker finds those not known yet, one at a time.
     std::map<std::wstring, muxm::Imaging::WriteableBitmap> icons;
+    std::set<std::wstring> iconsWanted;
+    std::deque<std::wstring> iconQueue;
+    bool iconWorker = false;
     std::wstring shownProgram;
 };
 
@@ -11278,7 +11522,7 @@ std::wstring RunProgram(std::wstring_view command) {
     DWORD bytes = sizeof(found);
     for (HKEY root : {HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}) {
         bytes = sizeof(found);
-        if (RegGetValueW(root, key.c_str(), nullptr, RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, nullptr, found,
+        if (RegGetValueW(root, key.c_str(), nullptr, RRF_RT_REG_SZ, nullptr, found,
                          &bytes) == ERROR_SUCCESS) {
             std::wstring path = found;
             if (path.size() > 1 && path.front() == L'"') {
@@ -11290,32 +11534,124 @@ std::wstring RunProgram(std::wstring_view command) {
     return {};
 }
 
-muxm::Imaging::WriteableBitmap RunCommandIcon(RunDialog& dialog, std::wstring const& command) {
-    std::wstring program = RunProgram(command);
-    if (program.empty()) {
+// A command's first word or quoted path, as typed.
+std::wstring RunCommandKey(std::wstring_view command) {
+    while (!command.empty() && command.front() == L' ') {
+        command.remove_prefix(1);
+    }
+    if (!command.empty() && command.front() == L'"') {
+        size_t end = command.find(L'"', 1);
+        return std::wstring(command.substr(1, end == std::wstring_view::npos ? end : end - 1));
+    }
+    return std::wstring(command.substr(0, command.find(L' ')));
+}
+
+// A file type's icon by its extension alone, without the file.
+HICON FileTypeIcon(std::wstring const& extension) {
+    SHFILEINFOW info{};
+    if (!SHGetFileInfoW(extension.c_str(), FILE_ATTRIBUTE_NORMAL, &info, sizeof(info),
+                        SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES)) {
         return nullptr;
     }
-    if (auto found = dialog.icons.find(program); found != dialog.icons.end()) {
+    return info.hIcon;
+}
+
+// A program's icon read as data: no icon handler of its file type loads in
+// the dialog process, whose requests any app of the user can send.
+bool ProgramIconImage(std::wstring const& program, IconImage& image) {
+    HICON icon = nullptr;
+    if (ExtractIconExW(program.c_str(), 0, &icon, nullptr, 1) != 1 || !icon) {
+        icon = nullptr;
+        size_t dot = program.find_last_of(L".\\");
+        if (dot == std::wstring::npos || program[dot] != L'.') {
+            return false;
+        }
+        icon = FileTypeIcon(program.substr(dot));
+    }
+    if (!icon) {
+        return false;
+    }
+    bool read = IconPixels(icon, image.width, image.height, image.pixels);
+    DestroyIcon(icon);
+    return read;
+}
+
+void ShowRunIcon(RunDialog& dialog, bool refresh = false);
+
+void StartRunIconWorker(RunDialog& dialog) {
+    if (dialog.iconWorker || dialog.iconQueue.empty()) {
+        return;
+    }
+    std::wstring command = dialog.iconQueue.front();
+    dialog.iconQueue.pop_front();
+    dialog.iconWorker = true;
+    HWND hwnd = dialog.hwnd;
+    auto queue = dialog.root.DispatcherQueue();
+    bool started = RunOnWorker([hwnd, command, queue] {
+        auto image = std::make_shared<IconImage>();
+        std::wstring program = RunProgram(command);
+        if (program.empty() || !ProgramIconImage(program, *image)) {
+            image->pixels.clear();
+        }
+        queue.TryEnqueue([hwnd, command, image] {
+            auto* d = DialogFor<RunDialog>(hwnd);
+            if (!d) {
+                return;
+            }
+            d->iconWorker = false;
+            std::wstring key = RunCommandKey(command);
+            if (d->icons.size() >= kMaxRunIconCache) {
+                d->icons.clear();
+            }
+            muxm::Imaging::WriteableBitmap bitmap{nullptr};
+            if (!image->pixels.empty()) {
+                bitmap = BitmapFromPixels(image->width, image->height, image->pixels.data());
+            }
+            d->icons.insert_or_assign(key, bitmap);
+            d->iconsWanted.erase(key);
+            if (bitmap && d->results) {
+                for (auto const& item : d->results.Items()) {
+                    auto grid = item.try_as<muxc::Grid>();
+                    auto tag = grid ? grid.Tag() : nullptr;
+                    int32_t index = tag ? winrt::unbox_value<int32_t>(tag) : -1;
+                    if (index >= 0 && index < static_cast<int32_t>(d->history.size()) &&
+                        RunCommandKey(d->history[index]) == key && grid.Children().Size()) {
+                        grid.Children().GetAt(0).as<muxc::Image>().Source(bitmap);
+                    }
+                }
+            }
+            if (RunCommandKey(std::wstring(d->entry.Text())) == key) {
+                ShowRunIcon(*d, true);
+            }
+            StartRunIconWorker(*d);
+        });
+    });
+    if (!started) {
+        dialog.iconWorker = false;
+    }
+}
+
+// Known icons at once; others once the worker has found them.
+muxm::Imaging::WriteableBitmap RunCommandIcon(RunDialog& dialog, std::wstring const& command) {
+    std::wstring key = RunCommandKey(command);
+    if (key.empty()) {
+        return nullptr;
+    }
+    if (auto found = dialog.icons.find(key); found != dialog.icons.end()) {
         return found->second;
     }
-    if (dialog.icons.size() >= kMaxRunIconCache) {
-        dialog.icons.clear();
+    if (dialog.iconsWanted.size() < kMaxRunIconCache && dialog.iconsWanted.insert(key).second) {
+        dialog.iconQueue.push_back(command);
+        StartRunIconWorker(dialog);
     }
-    muxm::Imaging::WriteableBitmap bitmap{nullptr};
-    SHFILEINFOW info{};
-    if (SHGetFileInfoW(program.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON) && info.hIcon) {
-        bitmap = BitmapFromIcon(info.hIcon);
-        DestroyIcon(info.hIcon);
-    }
-    dialog.icons.emplace(program, bitmap);
-    return bitmap;
+    return nullptr;
 }
 
 // The bar's icon: the typed command's program, else the Run icon.
-void ShowRunIcon(RunDialog& dialog) {
+void ShowRunIcon(RunDialog& dialog, bool refresh) {
     std::wstring text(dialog.entry.Text());
-    std::wstring program = RunProgram(text);
-    if (program == dialog.shownProgram) {
+    std::wstring program = RunCommandKey(text);
+    if (program == dialog.shownProgram && !refresh) {
         return;
     }
     dialog.shownProgram = program;
@@ -11478,6 +11814,8 @@ void ShowRunDialog(BrokerRequest& request) {
         dialog->root = root;
         FindElement<muxc::TextBlock>(root, L"Caption").Text(title);
         dialog->entry = FindElement<muxc::TextBox>(root, L"Entry");
+        // The Run box takes no more: a longer command would run cut.
+        dialog->entry.MaxLength(1023);
         dialog->results = FindElement<muxc::ListView>(root, L"Results");
         dialog->admin = FindElement<muxc::Primitives::ToggleButton>(root, L"Admin");
         auto run = FindElement<muxc::Button>(root, L"Run");
@@ -12703,8 +13041,9 @@ mux::FrameworkElement PropertyPictureFor(PropertyDialog& d, PropertyRow const& r
                 if (!CursorFramePixels(cursor, step, width, height, pixels))
                     break;
                 DWORD jiffies = rate;
+                DWORD unusedSteps = 0;
                 if (frameInfo && steps > 1)
-                    frameInfo(cursor, 0, step, &jiffies, &steps);
+                    frameInfo(cursor, 0, step, &jiffies, &unusedSteps);
                 for (int y = 0; y < height; ++y)
                     for (int x = 0; x < width; ++x)
                         if (pixels[static_cast<size_t>(y) * width + x] >> 24) {
@@ -14132,7 +14471,7 @@ void ShowPropertyDialog(BrokerRequest& request) {
         for(auto* other:g_dialogs) {
             if(other->kind!=DialogKind::Properties)continue;
             auto& p=static_cast<PropertyDialog&>(*other);
-            if(!p.single&&!p.embedParent&&!p.embedChild&&!p.closing&&p.state.sheet==request.Header().owner&&
+            if(!p.single&&!p.embedParent&&!p.embedChild&&!p.closing&&p.clientPid==request.clientPid&&p.state.sheet==request.Header().owner&&
                ((initial.pageKind==PropertyPage::Security&&initial.pages.size()==1&&p.state.pageKind==PropertyPage::Security)||
                 (initial.pageKind==PropertyPage::SignatureDetails&&p.state.pageKind==PropertyPage::Signatures)||
                 // A drive's quota settings open inside its Quota page.
@@ -15976,6 +16315,8 @@ bool CreateRequestWindow() {
 }
 
 static bool g_isLegacyShellHostTool;
+// A dialog process that an elevated app started for elevated apps alone.
+static bool g_isElevatedTool;
 
 static std::wstring ShellHostReadyEventName(DWORD pid)
 {
@@ -15985,8 +16326,28 @@ static std::wstring ShellHostReadyEventName(DWORD pid)
 
 // Accepts one app at a time, reads its request and hands it to the UI
 // thread, which owns the pipe from then on.
+// Only this user (and the system) may open the pipe. The elevated apps' own
+// dialog process takes no apps below high integrity.
+PSECURITY_DESCRIPTOR BrokerPipeSecurity() {
+    std::wstring sddl = L"D:P(A;;GA;;;SY)(A;;GA;;;" + OwnIdentity().sid + L")S:(ML;;NW;;;" +
+                        (g_isElevatedTool ? L"HI" : L"ME") + L")";
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    if (OwnIdentity().sid.empty() ||
+        !ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &descriptor, nullptr)) {
+        return nullptr;
+    }
+    return descriptor;
+}
+
 DWORD WINAPI PipeServerThreadProc(void*) {
-    std::wstring name = BrokerPipeName();
+    bool high = g_isElevatedTool || IsElevatedIntegrity(OwnIdentity().integrity);
+    std::wstring name = BrokerPipeName(high);
+    PSECURITY_DESCRIPTOR descriptor = BrokerPipeSecurity();
+    if (!descriptor) {
+        Wh_Log(L"Couldn't build the pipe's security: %u", GetLastError());
+        return 0;
+    }
+    SECURITY_ATTRIBUTES security{sizeof(security), descriptor, FALSE};
     HANDLE connected = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     HANDLE ready = g_isLegacyShellHostTool
         ? CreateEventW(nullptr, TRUE, FALSE, ShellHostReadyEventName(GetCurrentProcessId()).c_str())
@@ -16000,7 +16361,15 @@ DWORD WINAPI PipeServerThreadProc(void*) {
                 (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
             PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT |
                 PIPE_REJECT_REMOTE_CLIENTS,
-            PIPE_UNLIMITED_INSTANCES, 64 * 1024, 64 * 1024, 0, nullptr);
+            PIPE_UNLIMITED_INSTANCES, 64 * 1024, 64 * 1024, 0, &security);
+        if (pipe == INVALID_HANDLE_VALUE && first && high && !g_isElevatedTool) {
+            // The elevated apps' own dialog process came first; this one
+            // serves the others.
+            Wh_Log(L"The high pipe is taken (%u); serving the normal one", GetLastError());
+            high = false;
+            name = BrokerPipeName(false);
+            continue;
+        }
         if (pipe == INVALID_HANDLE_VALUE) {
             Wh_Log(L"CreateNamedPipeW failed: %u", GetLastError());
             break;
@@ -16059,6 +16428,7 @@ DWORD WINAPI PipeServerThreadProc(void*) {
     }
     if (ready)
         CloseHandle(ready);
+    LocalFree(descriptor);
     return 0;
 }
 
@@ -16224,6 +16594,7 @@ void WhTool_ModUninit() {
     SetEvent(g_quitEvent);
     WaitForSingleObject(g_uiThread, INFINITE);
     CloseHandle(g_uiThread);
+    JoinWorkers();
     if (g_watchdogThread) {
         WaitForSingleObject(g_watchdogThread, INFINITE);
         CloseHandle(std::exchange(g_watchdogThread, nullptr));
@@ -16348,40 +16719,153 @@ bool IsDialogProcessImage(PCWSTR path) {
 #endif
 }
 
-// Connects to the dialog process and checks that it is the one we expect.
-HANDLE OpenBroker(DWORD& brokerPid) {
-    std::wstring name = BrokerPipeName();
-    HANDLE pipe = INVALID_HANDLE_VALUE;
+HANDLE ConnectBrokerPipe(std::wstring const& name) {
     for (int attempt = 0; attempt < 2; attempt++) {
-        pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-                           OPEN_EXISTING,
-                           FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
-                           nullptr);
-        if (pipe != INVALID_HANDLE_VALUE ||
-            GetLastError() != ERROR_PIPE_BUSY || !WaitNamedPipeW(name.c_str(), 200)) {
+        HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                  FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+                                  nullptr);
+        if (pipe != INVALID_HANDLE_VALUE) {
+            return pipe;
+        }
+        if (GetLastError() != ERROR_PIPE_BUSY || !WaitNamedPipeW(name.c_str(), 200)) {
             break;
         }
     }
-    if (pipe == INVALID_HANDLE_VALUE) {
-        Wh_Log(L"No dialog process (%u)", GetLastError());
-        return nullptr;
-    }
+    return nullptr;
+}
 
+// The pipe's server must be a dialog process image of this user and session.
+// An elevated app also needs it to run at its integrity level or above, so
+// that no program of the user without elevation can stand in for it.
+bool TrustedBroker(HANDLE pipe, DWORD& brokerPid) {
     DWORD mode = PIPE_READMODE_MESSAGE;
+    ULONG serverSession = 0;
+    DWORD session = 0;
+    if (!SetNamedPipeHandleState(pipe, &mode, nullptr, nullptr) || !GetNamedPipeServerProcessId(pipe, &brokerPid) ||
+        !GetNamedPipeServerSessionId(pipe, &serverSession) ||
+        !ProcessIdToSessionId(GetCurrentProcessId(), &session) || serverSession != session) {
+        Wh_Log(L"The pipe's server couldn't be identified");
+        return false;
+    }
+    HANDLE server = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, brokerPid);
+    if (!server) {
+        Wh_Log(L"The pipe's server couldn't be opened (%u)", GetLastError());
+        return false;
+    }
     WCHAR path[MAX_PATH];
     DWORD length = ARRAYSIZE(path);
-    HANDLE server = nullptr;
-    bool trusted = SetNamedPipeHandleState(pipe, &mode, nullptr, nullptr) &&
-                   GetNamedPipeServerProcessId(pipe, &brokerPid) &&
-                   (server = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, brokerPid)) &&
-                   QueryFullProcessImageNameW(server, 0, path, &length);
-    if (server) {
-        CloseHandle(server);
+    bool known = QueryFullProcessImageNameW(server, 0, path, &length) && IsDialogProcessImage(path);
+    ProcessIdentity identity = IdentityOf(server);
+    CloseHandle(server);
+    if (!known) {
+        Wh_Log(L"The pipe's server isn't the dialog process");
+        return false;
     }
-    if (!trusted || !IsDialogProcessImage(path)) {
-        Wh_Log(L"The pipe's server isn't the dialog process (%s)", trusted ? path : L"unknown");
+    ProcessIdentity const& own = OwnIdentity();
+    if (!identity.sid.empty() && identity.sid != own.sid) {
+        Wh_Log(L"The dialog process belongs to another user");
+        return false;
+    }
+    // Without elevation its token may be unreadable (when it runs at high
+    // integrity); being the same image of this user and session is enough
+    // there, since such an app has nothing to protect from that user.
+    if (own.integrity > SECURITY_MANDATORY_MEDIUM_RID &&
+        (identity.sid.empty() || identity.integrity < own.integrity)) {
+        Wh_Log(L"The dialog process runs below this app's integrity (%X < %X)", identity.integrity, own.integrity);
+        return false;
+    }
+    return true;
+}
+
+HANDLE OpenTrustedBroker(std::wstring const& name, DWORD& brokerPid, bool& found) {
+    HANDLE pipe = ConnectBrokerPipe(name);
+    found = pipe != nullptr || GetLastError() != ERROR_FILE_NOT_FOUND;
+    if (pipe && !TrustedBroker(pipe, brokerPid)) {
         CloseHandle(pipe);
         return nullptr;
+    }
+    return pipe;
+}
+
+HANDLE StartElevatedBroker();
+
+// Connects to the dialog process and checks that it is the one we expect.
+HANDLE OpenBroker(DWORD& brokerPid) {
+    bool found = false;
+    if (!IsElevatedIntegrity(OwnIdentity().integrity)) {
+        HANDLE pipe = OpenTrustedBroker(BrokerPipeName(false), brokerPid, found);
+        if (!pipe && !found) {
+            pipe = OpenTrustedBroker(BrokerPipeName(true), brokerPid, found);
+        }
+        if (!pipe && !found) {
+            Wh_Log(L"No dialog process");
+        }
+        return pipe;
+    }
+    HANDLE pipe = OpenTrustedBroker(BrokerPipeName(true), brokerPid, found);
+    if (!pipe && !found) {
+        pipe = StartElevatedBroker();
+        if (pipe && !TrustedBroker(pipe, brokerPid)) {
+            CloseHandle(pipe);
+            pipe = nullptr;
+        }
+    }
+    return pipe;
+}
+
+// An elevated app whose dialog process runs without elevation (Windhawk
+// 1.7.3, or 2.0 without UI Access) starts its own: the system ShellHost, as
+// on 1.7.3, which inherits the app's token, so there's no UAC prompt. It
+// serves every elevated app of the session until the mod unloads.
+std::atomic<ULONGLONG> g_elevatedBrokerStart{0};
+
+HANDLE StartElevatedBroker() {
+    std::wstring name = BrokerPipeName(true);
+    ULONGLONG now = GetTickCount64();
+    ULONGLONG last = g_elevatedBrokerStart.load();
+    // One start at a time, and none again right after one.
+    if ((last && now - last < 30000) || !g_elevatedBrokerStart.compare_exchange_strong(last, now)) {
+        return ConnectBrokerPipe(name);
+    }
+    USHORT processMachine = IMAGE_FILE_MACHINE_UNKNOWN;
+    USHORT nativeMachine = IMAGE_FILE_MACHINE_UNKNOWN;
+    bool wow64 = IsWow64Process2(GetCurrentProcess(), &processMachine, &nativeMachine) &&
+                 processMachine != IMAGE_FILE_MACHINE_UNKNOWN;
+    std::wstring path = SystemShellHostPath(wow64 ? L"\\Sysnative" : L"\\System32");
+    if (path.empty()) {
+        return nullptr;
+    }
+    std::wstring commandLine = L"\"" + path + L"\" -tool-mod \"" WH_MOD_ID L"\" -dm-elevated";
+    STARTUPINFOW startup{sizeof(startup)};
+    startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
+    PROCESS_INFORMATION pi{};
+    BOOL started = FALSE;
+    for (DWORD flags : {static_cast<DWORD>(CREATE_BREAKAWAY_FROM_JOB), 0ul}) {
+        started = CreateProcessW(path.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
+                                 NORMAL_PRIORITY_CLASS | flags, nullptr, nullptr, &startup, &pi);
+        if (started) {
+            break;
+        }
+    }
+    if (!started) {
+        Wh_Log(L"Couldn't start the elevated dialog process: %u", GetLastError());
+        return nullptr;
+    }
+    CloseHandle(pi.hThread);
+    Wh_Log(L"Started the elevated dialog process (pid %u)", pi.dwProcessId);
+    HANDLE pipe = nullptr;
+    HANDLE waits[] = {pi.hProcess, g_unloadEvent};
+    for (int step = 0; step < 100 && !pipe; step++) {
+        pipe = ConnectBrokerPipe(name);
+        if (!pipe && WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, 100) != WAIT_TIMEOUT) {
+            // It exited (another one serves already) or the mod is unloading.
+            pipe = WaitForSingleObject(g_unloadEvent, 0) == WAIT_OBJECT_0 ? nullptr : ConnectBrokerPipe(name);
+            break;
+        }
+    }
+    CloseHandle(pi.hProcess);
+    if (!pipe) {
+        Wh_Log(L"The elevated dialog process didn't start serving");
     }
     return pipe;
 }
@@ -16775,7 +17259,7 @@ BOOL WINAPI ChooseColorW_Hook(LPCHOOSECOLORW cc) {
     BrokerOutcome outcome = RunColorDialog(cc);
     g_activeCalls--;
     if (outcome == BrokerOutcome::Native) {
-        return ChooseColorW_Original(cc);
+        [[clang::musttail]] return ChooseColorW_Original(cc);
     }
     return outcome == BrokerOutcome::Accepted;
 }
@@ -16785,7 +17269,7 @@ BOOL WINAPI ChooseColorA_Hook(LPCHOOSECOLORA cc) {
     BrokerOutcome outcome = RunColorDialog(cc);
     g_activeCalls--;
     if (outcome == BrokerOutcome::Native) {
-        return ChooseColorA_Original(cc);
+        [[clang::musttail]] return ChooseColorA_Original(cc);
     }
     return outcome == BrokerOutcome::Accepted;
 }
@@ -16903,10 +17387,13 @@ std::vector<BYTE> BuildFontRequest(const CHOOSEFONTW* cf, int& logPixelsY);
 // What an app's hook does to the classic dialog: which optional controls it
 // hides or disables (Windows Forms hides the color box without ShowColor) and
 // the caption it sets.
+void LogFontWToA(const LOGFONTW& w, LOGFONTA& a);
+
 struct HookProbe {
     LPCFHOOKPROC appHook = nullptr;
     LPARAM appStruct = 0;  // the app's own CHOOSEFONT, as its hook expects
     const CHOOSEFONTW* cf = nullptr;
+    bool ansi = false;     // the app called ChooseFontA: its hook speaks LOGFONTA
     uint32_t hiddenParts = 0;
     WCHAR caption[64] = L"";
     bool ran = false;
@@ -16968,7 +17455,11 @@ INT_PTR CALLBACK ProbeDialogProc(HWND dialog, UINT msg, WPARAM wParam, LPARAM lP
         return FALSE;
     }
     if (msg == WM_CHOOSEFONT_GETLOGFONT && lParam) {
-        *reinterpret_cast<LOGFONTW*>(lParam) = *probe->cf->lpLogFont;
+        if (probe->ansi) {
+            LogFontWToA(*probe->cf->lpLogFont, *reinterpret_cast<LOGFONTA*>(lParam));
+        } else {
+            *reinterpret_cast<LOGFONTW*>(lParam) = *probe->cf->lpLogFont;
+        }
         return TRUE;
     }
     return probe->appHook(dialog, msg, wParam, lParam);
@@ -17021,6 +17512,7 @@ HWND ProbeAppHook(const CHOOSEFONTW* cf, LPARAM appStruct, HookProbe& probe) {
     probe.appHook = cf->lpfnHook;
     probe.appStruct = appStruct;
     probe.cf = cf;
+    probe.ansi = appStruct != reinterpret_cast<LPARAM>(cf);
 
     std::vector<WORD> dialogTemplate = ProbeDialogTemplate(LoadFontDialogStrings().caption);
     HHOOK cbtHook = SetWindowsHookExW(WH_CBT, ProbeCbtProc, nullptr, GetCurrentThreadId());
@@ -17193,7 +17685,7 @@ BOOL WINAPI ChooseFontW_Hook(LPCHOOSEFONTW cf) {
     BrokerOutcome outcome = RunFontDialog(cf, reinterpret_cast<LPARAM>(cf));
     g_activeCalls--;
     if (outcome == BrokerOutcome::Native) {
-        return ChooseFontW_Original(cf);
+        [[clang::musttail]] return ChooseFontW_Original(cf);
     }
     return outcome == BrokerOutcome::Accepted;
 }
@@ -17213,7 +17705,7 @@ void LogFontWToA(const LOGFONTW& w, LOGFONTA& a) {
 // Runs the wide path on a converted copy.
 BOOL WINAPI ChooseFontA_Hook(LPCHOOSEFONTA cf) {
     if (!cf || cf->lStructSize != sizeof(*cf) || !cf->lpLogFont) {
-        return ChooseFontA_Original(cf);
+        [[clang::musttail]] return ChooseFontA_Original(cf);
     }
     g_activeCalls++;
     LOGFONTW logFont;
@@ -17248,7 +17740,7 @@ BOOL WINAPI ChooseFontA_Hook(LPCHOOSEFONTA cf) {
     }
     g_activeCalls--;
     if (outcome == BrokerOutcome::Native) {
-        return ChooseFontA_Original(cf);
+        [[clang::musttail]] return ChooseFontA_Original(cf);
     }
     return outcome == BrokerOutcome::Accepted;
 }
@@ -17367,31 +17859,35 @@ bool RedirectIconPick(HWND button, bool probe, std::wstring& path, int& index) {
     return reached;
 }
 
-HRESULT DM_PICKICON_CALL PickIconDlgWithTitle_Hook(HWND hwnd, PCWSTR title, DWORD flags,
-                                                   PWSTR path, UINT pathCapacity, int* index) {
-    if (bool accepted; AnswerIconPick(path, pathCapacity, index, accepted)) {
-        return accepted ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+// Native: the hook tail-calls the classic dialog.
+__attribute__((noinline)) BrokerOutcome AnswerIconPicker(bool withTitle, HWND hwnd, PCWSTR title, DWORD flags,
+                                                       PWSTR path, UINT pathCapacity, int* index, HRESULT& result) {
+    if (bool accepted; withTitle && AnswerIconPick(path, pathCapacity, index, accepted)) {
+        result = accepted ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        return BrokerOutcome::Accepted;
     }
     g_activeCalls++;
-    HRESULT result = E_FAIL;
     BrokerOutcome outcome = RunIconPicker(hwnd, title, flags, path, pathCapacity, index, result);
     g_activeCalls--;
-    if (outcome == BrokerOutcome::Native) {
-        return PickIconDlgWithTitle_Original(hwnd, title, flags, path, pathCapacity, index);
+    return outcome;
+}
+
+HRESULT DM_PICKICON_CALL PickIconDlgWithTitle_Hook(HWND hwnd, PCWSTR title, DWORD flags,
+                                                   PWSTR path, UINT pathCapacity, int* index) {
+    HRESULT result = E_FAIL;
+    if (AnswerIconPicker(true, hwnd, title, flags, path, pathCapacity, index, result) != BrokerOutcome::Native) {
+        return result;
     }
-    return result;
+    [[clang::musttail]] return PickIconDlgWithTitle_Original(hwnd, title, flags, path, pathCapacity, index);
 }
 
 // Only when PickIconDlgWithTitle can't be found: apps' calls, not shell32's.
 int WINAPI PickIconDlg_Hook(HWND hwnd, PWSTR path, UINT pathCapacity, int* index) {
-    g_activeCalls++;
     HRESULT result = E_FAIL;
-    BrokerOutcome outcome = RunIconPicker(hwnd, nullptr, 0, path, pathCapacity, index, result);
-    g_activeCalls--;
-    if (outcome == BrokerOutcome::Native) {
-        return PickIconDlg_Original(hwnd, path, pathCapacity, index);
+    if (AnswerIconPicker(false, hwnd, nullptr, 0, path, pathCapacity, index, result) != BrokerOutcome::Native) {
+        return result >= 0;
     }
-    return result >= 0;
+    [[clang::musttail]] return PickIconDlg_Original(hwnd, path, pathCapacity, index);
 }
 
 // PickIconDlgWithTitle from the call in PickIconDlg, which is followed by
@@ -17478,7 +17974,7 @@ INT WINAPI ShellAboutW_Hook(HWND hwnd, LPCWSTR app, LPCWSTR otherStuff, HICON ic
     BrokerOutcome outcome = RunAboutDialog(hwnd, app, otherStuff, icon);
     g_activeCalls--;
     if (outcome == BrokerOutcome::Native) {
-        return ShellAboutW_Original(hwnd, app, otherStuff, icon);
+        [[clang::musttail]] return ShellAboutW_Original(hwnd, app, otherStuff, icon);
     }
     return TRUE;
 }
@@ -17495,16 +17991,19 @@ std::wstring AnsiToWide(LPCSTR text) {
     return wide;
 }
 
+__attribute__((noinline)) BrokerOutcome RunAboutDialogA(HWND hwnd, LPCSTR app, LPCSTR otherStuff, HICON icon) {
+    std::wstring wideApp = AnsiToWide(app);
+    std::wstring wideOther = AnsiToWide(otherStuff);
+    return RunAboutDialog(hwnd, wideApp.c_str(), otherStuff ? wideOther.c_str() : nullptr, icon);
+}
+
 INT WINAPI ShellAboutA_Hook(HWND hwnd, LPCSTR app, LPCSTR otherStuff, HICON icon) {
     g_aboutHooked = true;
     g_activeCalls++;
-    std::wstring wideApp = AnsiToWide(app);
-    std::wstring wideOther = AnsiToWide(otherStuff);
-    BrokerOutcome outcome = RunAboutDialog(hwnd, wideApp.c_str(),
-                                           otherStuff ? wideOther.c_str() : nullptr, icon);
+    BrokerOutcome outcome = RunAboutDialogA(hwnd, app, otherStuff, icon);
     g_activeCalls--;
     if (outcome == BrokerOutcome::Native) {
-        return ShellAboutA_Original(hwnd, app, otherStuff, icon);
+        [[clang::musttail]] return ShellAboutA_Original(hwnd, app, otherStuff, icon);
     }
     return TRUE;
 }
@@ -17799,18 +18298,40 @@ std::vector<BYTE> SerializeMessage(const MessageModel& model, HWND owner) {
     return message;
 }
 
-// True with what the user chose. A dialog process that goes away before
-// answering leaves the question to the classic dialog.
-bool RunMessageDialog(HWND owner, const MessageModel& model, MessageResponse& response) {
+// Accepted with what the user chose. A dialog process that goes away before
+// answering leaves the question to the classic dialog (Native); Canceled
+// means the mod is unloading.
+BrokerOutcome MessageDialogOutcome(HWND owner, const MessageModel& model, MessageResponse& response) {
     std::vector<BYTE> message = SerializeMessage(model, owner);
     response = {};
-    return RoundTrip(message.data(), static_cast<DWORD>(message.size()), &response,
-                     sizeof(response)) == BrokerOutcome::Accepted;
+    return RoundTrip(message.data(), static_cast<DWORD>(message.size()), &response, sizeof(response));
+}
+
+bool RunMessageDialog(HWND owner, const MessageModel& model, MessageResponse& response) {
+    return MessageDialogOutcome(owner, model, response) == BrokerOutcome::Accepted;
+}
+
+// What a question canceled by the mod's unload answers: no classic dialog
+// opens then, since the mod's code would stay under it.
+int32_t CanceledButton(const MessageModel& model) {
+    return model.cancelButton ? model.cancelButton : IDCANCEL;
+}
+
+bool AnswerFromOutcome(BrokerOutcome outcome, const MessageModel& model, MessageResponse& response) {
+    if (outcome == BrokerOutcome::Native) {
+        return false;
+    }
+    if (outcome == BrokerOutcome::Canceled) {
+        response = {};
+        response.button = CanceledButton(model);
+        response.radio = model.defaultRadio;
+    }
+    return true;
 }
 
 bool RunMessageDialog(HWND owner, const MessageModel& model, int32_t& button) {
     MessageResponse response;
-    if (!RunMessageDialog(owner, model, response)) {
+    if (!AnswerFromOutcome(MessageDialogOutcome(owner, model, response), model, response)) {
         return false;
     }
     button = response.button;
@@ -17828,30 +18349,40 @@ bool RunMessageBox(HWND owner, MessageModel& model, MSGBOXCALLBACK callback,
                : RunMessageDialog(owner, model, button);
 }
 
-int WINAPI MessageBoxTimeoutW_Hook(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type,
-                                   WORD language, DWORD timeout) {
+// The answer is found in a frame of its own, so that the hooks can tail-call
+// the classic dialog: no frame of this module stays on the stack while it
+// shows, and the mod can unload meanwhile.
+__attribute__((noinline)) bool AnswerMessageBoxTimeoutW(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type,
+                                                       int& result) {
     g_activeCalls++;
     MessageModel model;
     int32_t button = 0;
-    bool answered = false;
-    if (language || timeout != INFINITE) {
-        Wh_Log(L"MessageBox: a language or timeout; keeping the classic dialog");
-    } else if (CanReplaceMessageDialogs(L"MessageBox")) {
-        answered = BuildMessageBoxModel(text ? text : L"", caption, type, model) &&
-                   RunMessageBox(hwnd, model, nullptr, 0, button);
-    }
+    bool answered = CanReplaceMessageDialogs(L"MessageBox") &&
+                    BuildMessageBoxModel(text ? text : L"", caption, type, model) &&
+                    RunMessageBox(hwnd, model, nullptr, 0, button);
     g_activeCalls--;
-    return answered ? button
-                    : MessageBoxTimeoutW_Original(hwnd, text, caption, type, language, timeout);
+    result = button;
+    return answered;
 }
 
-int WINAPI MessageBoxIndirectW_Hook(const MSGBOXPARAMSW* params) {
+int WINAPI MessageBoxTimeoutW_Hook(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type,
+                                   WORD language, DWORD timeout) {
+    int result = 0;
+    if (!language && timeout == INFINITE && AnswerMessageBoxTimeoutW(hwnd, text, caption, type, result)) {
+        return result;
+    }
+    [[clang::musttail]] return MessageBoxTimeoutW_Original(hwnd, text, caption, type, language, timeout);
+}
+
+__attribute__((noinline)) bool AnswerMessageBoxIndirectW(const MSGBOXPARAMSW* params, int& result) {
+    if (!params || params->cbSize != sizeof(*params) || params->dwLanguageId != 0) {
+        return false;
+    }
     g_activeCalls++;
     MessageModel model;
     int32_t button = 0;
     bool answered = false;
-    if (params && params->cbSize == sizeof(*params) && params->dwLanguageId == 0 &&
-        CanReplaceMessageDialogs(L"MessageBoxIndirectW")) {
+    if (CanReplaceMessageDialogs(L"MessageBoxIndirectW")) {
         std::wstring caption = ResourceText(params->hInstance, params->lpszCaption);
         answered = BuildMessageBoxModel(ResourceText(params->hInstance, params->lpszText),
                                         params->lpszCaption ? caption.c_str() : nullptr,
@@ -17860,7 +18391,16 @@ int WINAPI MessageBoxIndirectW_Hook(const MSGBOXPARAMSW* params) {
                                  params->dwContextHelpId, button);
     }
     g_activeCalls--;
-    return answered ? button : MessageBoxIndirectW_Original(params);
+    result = button;
+    return answered;
+}
+
+int WINAPI MessageBoxIndirectW_Hook(const MSGBOXPARAMSW* params) {
+    int result = 0;
+    if (AnswerMessageBoxIndirectW(params, result)) {
+        return result;
+    }
+    [[clang::musttail]] return MessageBoxIndirectW_Original(params);
 }
 
 std::wstring ResourceTextA(HINSTANCE instance, LPCSTR text) {
@@ -17870,13 +18410,15 @@ std::wstring ResourceTextA(HINSTANCE instance, LPCSTR text) {
     return ResourceText(instance, reinterpret_cast<PCWSTR>(text));
 }
 
-int WINAPI MessageBoxIndirectA_Hook(const MSGBOXPARAMSA* params) {
+__attribute__((noinline)) bool AnswerMessageBoxIndirectA(const MSGBOXPARAMSA* params, int& result) {
+    if (!params || params->cbSize != sizeof(*params) || params->dwLanguageId != 0) {
+        return false;
+    }
     g_activeCalls++;
     MessageModel model;
     int32_t button = 0;
     bool answered = false;
-    if (params && params->cbSize == sizeof(*params) && params->dwLanguageId == 0 &&
-        CanReplaceMessageDialogs(L"MessageBoxIndirectA")) {
+    if (CanReplaceMessageDialogs(L"MessageBoxIndirectA")) {
         std::wstring caption = ResourceTextA(params->hInstance, params->lpszCaption);
         answered = BuildMessageBoxModel(ResourceTextA(params->hInstance, params->lpszText),
                                         params->lpszCaption ? caption.c_str() : nullptr,
@@ -17885,7 +18427,16 @@ int WINAPI MessageBoxIndirectA_Hook(const MSGBOXPARAMSA* params) {
                                  params->dwContextHelpId, button);
     }
     g_activeCalls--;
-    return answered ? button : MessageBoxIndirectA_Original(params);
+    result = button;
+    return answered;
+}
+
+int WINAPI MessageBoxIndirectA_Hook(const MSGBOXPARAMSA* params) {
+    int result = 0;
+    if (AnswerMessageBoxIndirectA(params, result)) {
+        return result;
+    }
+    [[clang::musttail]] return MessageBoxIndirectA_Original(params);
 }
 
 HMODULE FindComctl32V6();
@@ -18359,7 +18910,8 @@ bool OpenStandIn(TaskDialogSession& session, HWND owner, PCWSTR title) {
         wc.lpfnWndProc = StandInWndProc;
         wc.hInstance = instance;
         wc.lpszClassName = kStandInClassName;
-        if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        // One left registered by an earlier load points into its image.
+        if (!RegisterClassExW(&wc)) {
             Wh_Log(L"Stand-in class failed: %u", GetLastError());
             return false;
         }
@@ -18458,7 +19010,7 @@ ReplyStatus RunTaskDialogSession(TaskDialogSession& session, MessageResponse& re
     }
 }
 
-bool RunTaskDialogWithCallback(const TASKDIALOGCONFIG* config, MessageModel& model,
+BrokerOutcome RunTaskDialogWithCallback(const TASKDIALOGCONFIG* config, MessageModel& model,
                                MessageResponse& response) {
     TaskDialogSession session;
     model.flags |= kMessageSession;
@@ -18484,7 +19036,7 @@ bool RunTaskDialogWithCallback(const TASKDIALOGCONFIG* config, MessageModel& mod
         return status;
     };
     return RoundTrip(message.data(), static_cast<DWORD>(message.size()), &response,
-                     sizeof(response), {}, wait) == BrokerOutcome::Accepted;
+                     sizeof(response), {}, wait);
 }
 
 struct MessageBoxHelp {
@@ -18536,8 +19088,9 @@ bool RunMessageBoxWithHelp(HWND owner, MessageModel& model, MSGBOXCALLBACK callb
         CloseStandIn(session);
         return status;
     };
-    if (RoundTrip(message.data(), static_cast<DWORD>(message.size()), &response,
-                  sizeof(response), {}, wait) != BrokerOutcome::Accepted) {
+    BrokerOutcome outcome = RoundTrip(message.data(), static_cast<DWORD>(message.size()), &response,
+                                      sizeof(response), {}, wait);
+    if (!AnswerFromOutcome(outcome, model, response)) {
         return false;
     }
     button = response.button;
@@ -18553,9 +19106,9 @@ bool RunTaskDialog(PCWSTR api, const TASKDIALOGCONFIG* config, int* button, int*
     if (!CanReplaceMessageDialogs(api) || !BuildTaskDialogModel(config, model)) {
         return false;
     }
-    bool answered = config->pfCallback ? RunTaskDialogWithCallback(config, model, response)
-                                       : RunMessageDialog(config->hwndParent, model, response);
-    if (!answered) {
+    BrokerOutcome outcome = config->pfCallback ? RunTaskDialogWithCallback(config, model, response)
+                                               : MessageDialogOutcome(config->hwndParent, model, response);
+    if (!AnswerFromOutcome(outcome, model, response)) {
         return false;
     }
     if (button) {
@@ -18570,26 +19123,29 @@ bool RunTaskDialog(PCWSTR api, const TASKDIALOGCONFIG* config, int* button, int*
     return true;
 }
 
+__attribute__((noinline)) bool AnswerTaskDialog(PCWSTR api, const TASKDIALOGCONFIG* config, int* button,
+                                               int* radioButton, BOOL* verificationChecked) {
+    g_activeCalls++;
+    bool answered = RunTaskDialog(api, config, button, radioButton, verificationChecked);
+    g_activeCalls--;
+    return answered;
+}
+
 HRESULT WINAPI TaskDialogIndirect_Hook(const TASKDIALOGCONFIG* config, int* button,
                                        int* radioButton, BOOL* verificationChecked) {
-    g_activeCalls++;
-    bool answered = RunTaskDialog(L"TaskDialogIndirect", config, button, radioButton,
-                                  verificationChecked);
-    g_activeCalls--;
-    return answered ? S_OK
-                    : TaskDialogIndirect_Original(config, button, radioButton,
-                                                  verificationChecked);
+    if (AnswerTaskDialog(L"TaskDialogIndirect", config, button, radioButton, verificationChecked)) {
+        return S_OK;
+    }
+    [[clang::musttail]] return TaskDialogIndirect_Original(config, button, radioButton, verificationChecked);
 }
 
 HRESULT WINAPI TaskDialogInternal_Hook(const TASKDIALOGCONFIG* config, int options, int* button,
                                        int* radioButton, BOOL* verificationChecked) {
-    g_activeCalls++;
-    bool answered = RunTaskDialog(L"TaskDialogInternal", config, button, radioButton,
-                                  verificationChecked);
-    g_activeCalls--;
-    return answered ? S_OK
-                    : TaskDialogInternal_Original(config, options, button, radioButton,
-                                                  verificationChecked);
+    if (AnswerTaskDialog(L"TaskDialogInternal", config, button, radioButton, verificationChecked)) {
+        return S_OK;
+    }
+    [[clang::musttail]] return TaskDialogInternal_Original(config, options, button, radioButton,
+                                                           verificationChecked);
 }
 
 // TaskDialogIndirect is in comctl32 6 only, which apps load beside version
@@ -20074,6 +20630,10 @@ struct StatusWindow {
     HANDLE brokerKnown = nullptr;       // set once broker is
     HANDLE session = nullptr;  // the thread showing it in the dialog process
     HANDLE stop = nullptr;     // tells that thread the window hid
+    // Shown again while that thread still ends its last session: it runs
+    // the next one too. Both under g_statusSessionLock.
+    bool restart = false;
+    bool ending = false;
     // shell32's window for choosing file by file, owned by this one, hidden
     // the same way while it's open.
     std::atomic<HWND> conflicts{nullptr};
@@ -20096,6 +20656,9 @@ struct StatusWindow {
 // the unloading thread read them.
 SRWLOCK g_statusLock = SRWLOCK_INIT;
 std::vector<std::shared_ptr<StatusWindow>> g_statusWindows;
+SRWLOCK g_statusSessionLock = SRWLOCK_INIT;
+// Every session thread, joined before the mod unloads.
+std::vector<HANDLE> g_statusThreads;
 
 // Fully transparent, click-through, without a taskbar button: UI Automation
 // still sees its elements, which it doesn't for a cloaked or hidden window.
@@ -20690,9 +21253,11 @@ void RunStatusSession(StatusWindow& window, IUIAutomation* automation) {
         }
         reading = startRead();
     }
-    CancelIoEx(pipe, &ov);
-    DWORD unused;
-    GetOverlappedResult(pipe, &ov, &unused, TRUE);
+    if (reading) {
+        CancelIoEx(pipe, &ov);
+        DWORD unused;
+        GetOverlappedResult(pipe, &ov, &unused, TRUE);
+    }
     if (ov.hEvent) {
         CloseHandle(ov.hEvent);
     }
@@ -20709,7 +21274,20 @@ DWORD WINAPI StatusSessionThread(void* param) {
         winrt::com_ptr<IUIAutomation> automation;
         if (SUCCEEDED(CoCreateInstance(kCUIAutomation, nullptr, CLSCTX_INPROC_SERVER,
                                        __uuidof(IUIAutomation), automation.put_void()))) {
-            RunStatusSession(*window, automation.get());
+            for (;;) {
+                RunStatusSession(*window, automation.get());
+                AcquireSRWLockExclusive(&g_statusSessionLock);
+                bool again = std::exchange(window->restart, false) && WaitForSingleObject(g_unloadEvent, 0) == WAIT_TIMEOUT;
+                if (again) {
+                    ResetEvent(window->stop);
+                } else {
+                    window->ending = true;
+                }
+                ReleaseSRWLockExclusive(&g_statusSessionLock);
+                if (!again) {
+                    break;
+                }
+            }
         } else {
             ShowClassicStatusWindow(*window);
         }
@@ -20769,13 +21347,22 @@ HWND StatusDialogForNative(HWND hwnd) {
 }
 
 void StartStatusSession(const std::shared_ptr<StatusWindow>& window) {
-    if (window->session && WaitForSingleObject(window->session, 0) == WAIT_TIMEOUT) {
+    AcquireSRWLockExclusive(&g_statusSessionLock);
+    bool running = window->session && !window->ending && WaitForSingleObject(window->session, 0) == WAIT_TIMEOUT;
+    if (running) {
+        window->restart = true;
+    }
+    ReleaseSRWLockExclusive(&g_statusSessionLock);
+    if (running) {
         return;
     }
     if (window->session) {
+        // Past its last session already.
+        WaitForSingleObject(window->session, INFINITE);
         CloseHandle(std::exchange(window->session, nullptr));
     }
     ResetEvent(window->stop);
+    window->ending = false;
     // Unloading waits for it, even once the window is gone.
     g_activeCalls++;
     auto* param = new std::shared_ptr<StatusWindow>(window);
@@ -20785,6 +21372,36 @@ void StartStatusSession(const std::shared_ptr<StatusWindow>& window) {
         delete param;
         UnhideStatusWindow(*window);
         window->classic = true;
+        return;
+    }
+    HANDLE joined = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), window->session, GetCurrentProcess(), &joined, SYNCHRONIZE, FALSE, 0)) {
+        return;
+    }
+    AcquireSRWLockExclusive(&g_statusSessionLock);
+    std::erase_if(g_statusThreads, [](HANDLE old) {
+        if (WaitForSingleObject(old, 0) != WAIT_OBJECT_0) {
+            return false;
+        }
+        CloseHandle(old);
+        return true;
+    });
+    try {
+        g_statusThreads.push_back(joined);
+    } catch (...) {
+        CloseHandle(joined);
+    }
+    ReleaseSRWLockExclusive(&g_statusSessionLock);
+}
+
+void JoinStatusThreads() {
+    AcquireSRWLockExclusive(&g_statusSessionLock);
+    std::vector<HANDLE> threads = std::move(g_statusThreads);
+    g_statusThreads.clear();
+    ReleaseSRWLockExclusive(&g_statusSessionLock);
+    for (HANDLE thread : threads) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
     }
 }
 
@@ -20868,7 +21485,10 @@ LRESULT CALLBACK StatusWindowMessageProc(int code, WPARAM wParam, LPARAM lParam)
         }
     } else if (auto window = StatusWindowFor(message->hwnd)) {
         if (!shown) {
+            AcquireSRWLockExclusive(&g_statusSessionLock);
+            window->restart = false;
             SetEvent(window->stop);
+            ReleaseSRWLockExclusive(&g_statusSessionLock);
             // The next operation gets the dialog again.
             window->classic = false;
             HideStatusWindow(*window);
@@ -22482,7 +23102,7 @@ struct PickerMenuRun {
     uint32_t choose=0;  // the item to pick; 0 only reads
     bool seen=false,chosen=false;
 };
-PickerMenuRun* g_pickerMenuRun;  // during RunPickerMenu, on the picker's thread
+thread_local PickerMenuRun* g_pickerMenuRun;  // during RunPickerMenu, on the picker's thread
 LRESULT CALLBACK PickerMenuMessages(int code,WPARAM wParam,LPARAM lParam) {
     auto* message=reinterpret_cast<CWPSTRUCT*>(lParam);
     if(code!=HC_ACTION||!g_pickerMenuRun)return CallNextHookEx(nullptr,code,wParam,lParam);
@@ -23261,6 +23881,7 @@ DWORD WINAPI FolderTransport(void* parameter) {
     std::unique_ptr<std::shared_ptr<FolderNative>> holder(
         static_cast<std::shared_ptr<FolderNative>*>(parameter));
     auto state = *holder;
+    if (!state) return 0;
     try { RunFolderTransport(state); }
     catch (...) {
         Wh_Log(L"Native dialog: transport failed; restoring the classic window");
@@ -23341,7 +23962,9 @@ bool StartFolder(FolderNative& state) {
     state.request.resize(header.size);
     std::memcpy(state.request.data(), &header, sizeof(header));
     std::memcpy(state.request.data() + sizeof(header), payload.data(), payload.size());
+    // The reads above pump messages: the dialog may have been detached meanwhile.
     auto self = FolderNativeFor(state.hwnd);
+    if (!self || self.get() != &state) return false;
     auto holder = std::make_unique<std::shared_ptr<FolderNative>>(self);
     FolderLockGuard guard(g_folderLock);
     std::erase_if(g_folderThreads, [](HANDLE old) {
@@ -25278,10 +25901,17 @@ void RemovePickerObserver(PickerObserverHooks& hooks,bool restore) {
         RedrawWindow(hwnd,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_FRAME);
     }
 }
+// Restoring a style sends messages to the picker's thread, which may wait
+// for the lock in its observer: the lock is released first.
 void DetachPickerObservers() {
-    FolderLockGuard lock(g_pickerObserversLock);
-    for(auto& [thread,hooks]:g_pickerObservers)RemovePickerObserver(hooks,true);
-    g_pickerObservers.clear();
+    std::map<DWORD, PickerObserverHooks> observers;
+    {
+        FolderLockGuard lock(g_pickerObserversLock);
+        observers.swap(g_pickerObservers);
+    }
+    for (auto& [thread, hooks] : observers) {
+        RemovePickerObserver(hooks, true);
+    }
 }
 bool IsPickerRoot(HWND hwnd) {
     return GetAncestor(hwnd,GA_ROOT)==hwnd&&FolderClass(hwnd,L"#32770")&&
@@ -25884,7 +26514,8 @@ HWND WINAPI CreateDialogIndirectParamAorW_Hook(HINSTANCE instance, LPCDLGTEMPLAT
         UnhookWindowsHookEx(messages);
     if (hook)
         UnhookWindowsHookEx(hook);
-    bool layered = result && result == std::exchange(t_findCreated, nullptr);
+    HWND created = std::exchange(t_findCreated, nullptr);
+    bool layered = result && result == created;
     if (result) {
         try {
             AttachFind(result, layered);
@@ -26181,21 +26812,75 @@ bool AllModulesHooked() {
 
 // Hooks comdlg32, shell32, user32 and comctl32 6 if they're loaded and not
 // hooked yet.
+// True when hooks were queued, even if some of a module's failed: those
+// that didn't still need applying.
 bool HookLoadedModules() {
-    bool hooked = false;
+    bool queued = false;
     if (HMODULE user32 = g_user32Hooked ? nullptr : GetModuleHandleW(L"user32.dll")) {
-        hooked |= HookUser32(user32);
+        HookUser32(user32);
+        queued = true;
     }
     if (HMODULE comctl32 = g_taskDialogHooked ? nullptr : FindComctl32V6()) {
-        hooked |= HookComctl32(comctl32);
+        HookComctl32(comctl32);
+        queued = true;
     }
     if (HMODULE comdlg = g_comdlgHooked ? nullptr : GetModuleHandleW(L"comdlg32.dll")) {
-        hooked |= HookComdlg32(comdlg);
+        HookComdlg32(comdlg);
+        queued = true;
     }
     if (HMODULE shell32 = g_shell32Hooked ? nullptr : GetModuleHandleW(L"shell32.dll")) {
-        hooked |= HookShell32(shell32);
+        HookShell32(shell32);
+        queued = true;
     }
-    return hooked;
+    return queued;
+}
+
+// The loader tells when one of the hooked modules loads, also as another
+// module's dependency, so the loaded modules are only looked through then.
+struct DllNotificationData {
+    ULONG flags;
+    PCUNICODE_STRING fullName;
+    PCUNICODE_STRING baseName;
+    PVOID base;
+    ULONG size;
+};
+using DllNotification_t = VOID(CALLBACK*)(ULONG, const DllNotificationData*, PVOID);
+using LdrRegisterDllNotification_t = NTSTATUS(NTAPI*)(ULONG, DllNotification_t, PVOID, PVOID*);
+using LdrUnregisterDllNotification_t = NTSTATUS(NTAPI*)(PVOID);
+constexpr ULONG kDllLoaded = 1;
+PVOID g_dllNotificationCookie;
+std::atomic<bool> g_watchedModuleLoaded{false};
+
+VOID CALLBACK WatchedModuleNotification(ULONG reason, const DllNotificationData* data, PVOID) {
+    if (reason != kDllLoaded || !data || !data->baseName || !data->baseName->Buffer) {
+        return;
+    }
+    size_t length = data->baseName->Length / sizeof(WCHAR);
+    for (PCWSTR watched : {L"user32.dll", L"comctl32.dll", L"comdlg32.dll", L"shell32.dll"}) {
+        if (length == wcslen(watched) && _wcsnicmp(data->baseName->Buffer, watched, length) == 0) {
+            g_watchedModuleLoaded = true;
+        }
+    }
+}
+
+void WatchModuleLoads() {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    auto registerNotification = ntdll ? reinterpret_cast<LdrRegisterDllNotification_t>(
+                                            GetProcAddress(ntdll, "LdrRegisterDllNotification"))
+                                      : nullptr;
+    if (registerNotification && registerNotification(0, WatchedModuleNotification, nullptr, &g_dllNotificationCookie) < 0) {
+        g_dllNotificationCookie = nullptr;
+    }
+}
+
+void StopWatchingModuleLoads() {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    auto unregisterNotification = ntdll ? reinterpret_cast<LdrUnregisterDllNotification_t>(
+                                              GetProcAddress(ntdll, "LdrUnregisterDllNotification"))
+                                        : nullptr;
+    if (g_dllNotificationCookie && unregisterNotification) {
+        unregisterNotification(std::exchange(g_dllNotificationCookie, nullptr));
+    }
 }
 
 // These modules often load late (delay-load or LoadLibrary), so they're
@@ -26205,7 +26890,8 @@ HMODULE WINAPI LoadLibraryExW_Hook(LPCWSTR name, HANDLE file, DWORD flags) {
     constexpr DWORD kDataOnly = LOAD_LIBRARY_AS_DATAFILE |
                                 LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE |
                                 LOAD_LIBRARY_AS_IMAGE_RESOURCE;
-    if (module && !(flags & kDataOnly) && !AllModulesHooked() && HookLoadedModules()) {
+    if (module && !(flags & kDataOnly) && !AllModulesHooked() &&
+        (!g_dllNotificationCookie || g_watchedModuleLoaded.exchange(false)) && HookLoadedModules()) {
         Wh_ApplyHookOperations();
     }
     return module;
@@ -26217,23 +26903,24 @@ BOOL ClientInit() {
     if (!g_unloadEvent) {
         return FALSE;
     }
+    WatchModuleLoads();
     HookLoadedModules();
+    // The step that can fail comes before anything that would need undoing.
+    if (!AllModulesHooked()) {
+        auto loadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(
+            GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW"));
+        if (!loadLibraryExW ||
+            !WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook, &LoadLibraryExW_Original)) {
+            Wh_Log(L"Couldn't hook LoadLibraryExW");
+            StopWatchingModuleLoads();
+            CloseHandle(g_unloadEvent);
+            g_unloadEvent = nullptr;
+            return FALSE;
+        }
+    }
     AttachExistingStatusWindows();
     if (IsWinverProcess()) {
         g_lateAboutThread = CreateThread(nullptr, 0, LateAboutThreadProc, nullptr, 0, nullptr);
-    }
-    if (AllModulesHooked()) {
-        return TRUE;
-    }
-    auto loadLibraryExW = reinterpret_cast<LoadLibraryExW_t>(
-        GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "LoadLibraryExW"));
-    if (!loadLibraryExW ||
-        !WindhawkUtils::SetFunctionHook(loadLibraryExW, LoadLibraryExW_Hook,
-                                        &LoadLibraryExW_Original)) {
-        Wh_Log(L"Couldn't hook LoadLibraryExW");
-        CloseHandle(g_unloadEvent);
-        g_unloadEvent = nullptr;
-        return FALSE;
     }
     return TRUE;
 }
@@ -26247,6 +26934,7 @@ void ClientBeforeUninit() {
 
 void ClientUninit() {
     SetEvent(g_unloadEvent);
+    StopWatchingModuleLoads();
     if (g_lateAboutThread) {
         WaitForSingleObject(g_lateAboutThread, INFINITE);
         CloseHandle(std::exchange(g_lateAboutThread, nullptr));
@@ -26258,6 +26946,7 @@ void ClientUninit() {
     while (g_activeCalls > 0) {
         Sleep(10);
     }
+    JoinStatusThreads();
     // An initialization observer already in flight can finish attachment after
     // the first sweep. It has now returned; remove any such late session too.
     RestoreFolderWindows();
@@ -26503,6 +27192,37 @@ void Wh_ModUninit() {
 
 }  // namespace ToolMod
 
+// The elevated apps' own dialog process: the tool mod's start, with a mutex
+// of its own beside the main dialog process's.
+static BOOL ElevatedToolInit()
+{
+    ToolMod::g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID L"-elevated");
+    if (!ToolMod::g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
+        Wh_Log(L"The elevated dialog process already runs");
+        ExitProcess(1);
+    }
+    if (!WhTool_ModInit())
+        ExitProcess(1);
+    auto dosHeader = reinterpret_cast<IMAGE_DOS_HEADER*>(GetModuleHandleW(nullptr));
+    auto ntHeaders = reinterpret_cast<IMAGE_NT_HEADERS*>(reinterpret_cast<BYTE*>(dosHeader) + dosHeader->e_lfanew);
+    void* entryPoint = reinterpret_cast<BYTE*>(dosHeader) + ntHeaders->OptionalHeader.AddressOfEntryPoint;
+    Wh_SetFunctionHook(entryPoint, reinterpret_cast<void*>(ToolMod::EntryPoint_Hook), nullptr);
+    return TRUE;
+}
+
+static bool HasElevatedToolArgument()
+{
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv)
+        return false;
+    bool found = false;
+    for (int i = 1; i < argc; i++)
+        found = found || wcscmp(argv[i], L"-dm-elevated") == 0;
+    LocalFree(argv);
+    return found;
+}
+
 #if defined(_M_IX86)
 static HANDLE g_legacyHostStop;
 static HANDLE g_legacyHostThread;
@@ -26666,6 +27386,12 @@ BOOL Wh_ModInit()
         _wcsicmp(image, L"shellhost.exe") == 0 &&
         QueryFullProcessImageNameW(GetCurrentProcess(), 0, fullImage, &fullLength) &&
         IsSystemShellHostImage(fullImage);
+    if (systemShellHost && HasElevatedToolArgument()) {
+        if (!IsElevatedIntegrity(OwnIdentity().integrity))
+            return FALSE;
+        g_isElevatedTool = true;
+        return ElevatedToolInit();
+    }
     switch (DialogProcessRoleFor(image, argument, systemShellHost)) {
     case DialogProcessRole::ShellHostTool:
         g_isLegacyShellHostTool = true;
