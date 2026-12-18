@@ -130,8 +130,12 @@ bool ContainsCi(const std::wstring& text, const std::wstring& needle) {
     return lowerText.find(lowerNeedle) != std::wstring::npos;
 }
 
-// Rebuilds the dropdown options for every rules[i].device entry.
+// Rebuilds the dropdown options for every rules[i].device entry. Skips the
+// storage writes entirely when the device list hasn't changed, so routine
+// events (e.g. a default-device switch) don't churn local storage.
 void RefreshDeviceOptions() {
+    static std::vector<std::pair<std::wstring, std::wstring>> lastPublished;
+
     ComPtr<IMMDeviceEnumerator> enumerator;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr,
                                 CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
@@ -146,8 +150,7 @@ void RefreshDeviceOptions() {
         return;
     }
 
-    ClearDynamicSelectOptions(L"rules.device");
-
+    std::vector<std::pair<std::wstring, std::wstring>> published;
     UINT count = 0;
     devices->GetCount(&count);
     for (UINT i = 0; i < count; i++) {
@@ -156,10 +159,17 @@ void RefreshDeviceOptions() {
         std::wstring id = DeviceId(device.Get());
         if (id.empty()) continue;
         std::wstring name = DeviceName(device.Get());
-        SetDynamicSelectOption(L"rules.device", id.c_str(),
-                                  name.empty() ? id.c_str() : name.c_str());
-        Wh_Log(L"Found microphone: %s", name.empty() ? id.c_str()
-                                                      : name.c_str());
+        published.emplace_back(id, name.empty() ? id : name);
+    }
+
+    if (published == lastPublished) return;  // unchanged — skip storage writes
+    lastPublished = published;
+
+    ClearDynamicSelectOptions(L"rules.device");
+    for (const auto& option : published) {
+        SetDynamicSelectOption(L"rules.device", option.first.c_str(),
+                               option.second.c_str());
+        Wh_Log(L"Found microphone: %s", option.second.c_str());
     }
 }
 
