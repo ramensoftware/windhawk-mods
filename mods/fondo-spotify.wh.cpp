@@ -20,9 +20,9 @@ background in the colors of the album cover, plus the cover itself, a progress
 bar and synced lyrics. When nothing is playing, your normal wallpaper is shown
 untouched.
 
-![Normal theme](https://imgur.com)
+![Normal theme](https://imgur.com/4LBKj5g)
 
-![Alerts theme](https://imgur.com)
+![Alerts theme](https://imgur.com/gMnFftO)
 
 ## Features
 - **Moving background:** soft color blobs taken from the cover that drift and
