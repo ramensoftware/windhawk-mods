@@ -25,10 +25,11 @@ Replaces the classic dialogs that still show up all over Windows with new
 versions built entirely in WinUI 3, with Mica, rounded corners, light and
 dark themes, Fluent icons and the same animations WinUI apps have.
 
-Nothing changes in how things work. Windows' own dialog still runs hidden
-behind the new one and does the real work, so your files, settings and apps
-behave exactly as before. Whenever something isn't supported, you simply get
-the classic dialog.
+Nothing changes in how things work. The app gets the same answers the
+classic dialog would give, and where the classic dialog does the real work
+(Properties, Folder Options, file operations, wizards), it still runs hidden
+behind the new one. Your files, settings and apps behave exactly as before.
+Whenever something isn't supported, you simply get the classic dialog.
 
 ## What's modernized
 
@@ -455,7 +456,7 @@ void LoadSettings() {
 #endif
 
 constexpr uint32_t kProtocolMagic = 0x4D44524D;
-constexpr uint32_t kProtocolVersion = 25;
+constexpr uint32_t kProtocolVersion = 26;
 constexpr uint32_t kKindChooseColor = 1;
 constexpr uint32_t kKindChooseFont = 2;
 constexpr uint32_t kResultCancel = 0;
@@ -708,6 +709,20 @@ constexpr uint32_t kMessageMarquee = 0x40;
 constexpr uint32_t kMessageHelpButton = 0x80;  // IDHELP is MessageBox's Help button
 
 constexpr uint32_t kSessionMagic = 0x53534D44;
+
+// A file dialog the dialog process asks the app to show, in the middle of a
+// round trip: the app runs it at its own integrity level. The texts follow
+// (title, "Name#spec#..." filter, initial file); the app answers with the
+// chosen path, or a lone NUL.
+constexpr uint32_t kBrowseMagic = 0x52424D44;
+
+struct BrowseRequest {
+    uint32_t magic;
+    uint32_t dialog;  // the dialog asking, disabled meanwhile
+    uint32_t titleLength;
+    uint32_t filterLength;
+    uint32_t fileLength;
+};
 
 enum SessionMessageType : uint32_t {
     // From the app.
@@ -1647,6 +1662,16 @@ struct PickerGroup {
     std::wstring name;
     RECT rect{};
 };
+// An icon of the app's system image list, sent once by its index: the
+// dialog process's own list puts other icons at the same indexes.
+struct PickerIconImage {
+    int32_t index = -1;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    std::vector<uint32_t> pixels;
+};
+constexpr size_t kMaxPickerIconImages = 256;
+constexpr uint32_t kMaxPickerIconSize = 64;
 struct PickerState {
     uint32_t revision=0,completed=0;bool multiple=false,backEnabled=false,forwardEnabled=false,upEnabled=false;
     int32_t filter=-1;
@@ -1661,6 +1686,7 @@ struct PickerState {
     bool okSplit=false;
     std::vector<PickerMenuItem> okMenu;
     std::vector<PickerControl> controls;
+    std::vector<PickerIconImage> iconImages;  // the indexes not sent before
 };
 std::vector<BYTE> PackPickerState(PickerState const& s) {
     std::vector<BYTE> out;
@@ -1702,6 +1728,14 @@ std::vector<BYTE> PackPickerState(PickerState const& s) {
         number(v.selected);
         number(static_cast<uint32_t>(v.icon));
         text(v.text);
+    }
+    number(static_cast<uint32_t>(s.iconImages.size()));
+    for (auto const& v : s.iconImages) {
+        number(static_cast<uint32_t>(v.index));
+        number(v.width);
+        number(v.height);
+        auto p = reinterpret_cast<BYTE const*>(v.pixels.data());
+        out.insert(out.end(), p, p + v.pixels.size() * sizeof(uint32_t));
     }
     return out;
 }
@@ -1749,6 +1783,25 @@ bool UnpackPickerState(BYTE const* data,size_t size,PickerState& result) {
     std::set<uint32_t> parents{0};if(!number(count)||count>kMaxPickerNodes)return false;
     for(uint32_t i=0;i<count;++i){PickerNode v;if(!number(v.token)||!v.token||!tokens.insert(v.token).second||!number(v.parent)||!parents.contains(v.parent)||!boolean(v.expanded)||!boolean(v.children)||!boolean(v.selected)||!number(value)||!text(v.text))return false;
         v.icon=static_cast<int32_t>(value);parents.insert(v.token);s.nodes.push_back(std::move(v));}
+    if (!number(count) || count > kMaxPickerIconImages) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        PickerIconImage v;
+        if (!number(value) || !number(v.width) || !number(v.height) || !v.width || !v.height ||
+            v.width > kMaxPickerIconSize || v.height > kMaxPickerIconSize) {
+            return false;
+        }
+        v.index = static_cast<int32_t>(value);
+        size_t bytes = static_cast<size_t>(v.width) * v.height * sizeof(uint32_t);
+        if (v.index < 0 || p > size || size - p < bytes) {
+            return false;
+        }
+        v.pixels.resize(static_cast<size_t>(v.width) * v.height);
+        std::memcpy(v.pixels.data(), data + p, bytes);
+        p += bytes;
+        s.iconImages.push_back(std::move(v));
+    }
     if(p!=size||s.title.empty()||s.ok.empty()||s.cancel.empty())return false;result=std::move(s);return true;
 }
 
@@ -2035,7 +2088,8 @@ struct XamlHost {
             return false;
         }
 
-        HMODULE udk = LoadLibraryW(L"Microsoft.Internal.FrameworkUdk.dll");
+        std::wstring udkPath = runtime.path + L"\\Microsoft.Internal.FrameworkUdk.dll";
+        HMODULE udk = LoadLibraryExW(udkPath.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         getWindowId = udk ? reinterpret_cast<GetWindowIdFromWindow_t>(
                                 GetProcAddress(udk, "Windowing_GetWindowIdFromWindow"))
                           : nullptr;
@@ -2571,6 +2625,10 @@ struct DialogWindow {
     HWND owner = nullptr;
     bool owned = false;
     bool ownerReleased = false;  // let go of while the app doesn't respond
+    bool ownerProbePending = false;  // a WM_NULL sent to the owner, not handled yet
+    ULONGLONG ownerProbeSent = 0;
+    bool browsing = false;       // the app shows a file dialog for it
+    HANDLE browseCancel = nullptr;
     HICON icons[2] = {};
     bool hasAppId = false;
     muw::AppWindow appWindow{nullptr};
@@ -2902,7 +2960,7 @@ void SendAnswer(DialogWindow& dialog, void* response, DWORD size) {
     }
 }
 void AnswerApp(DialogWindow& dialog, void* response, DWORD size) {
-    if(dialog.waitingForOwner)return;
+    if(dialog.waitingForOwner||dialog.browsing)return;
     SendAnswer(dialog, response, size);
     // The classic dialog is already up over this one and keeps the owner
     // disabled: nothing to hand activation back to.
@@ -2926,11 +2984,28 @@ void AnswerApp(DialogWindow& dialog, void* response, DWORD size) {
 // Owned across processes, the dialog shares its input with the app, so an
 // app that stops responding would hold up every dialog: it lets go of the
 // app meanwhile and takes it back once the app responds again.
+// An app busy for longer than this counts as not responding: Windows only
+// says so after 5 s.
+constexpr ULONGLONG kOwnerBusyMs = 300;
+
+void CALLBACK OwnerProbeAnswered(HWND, UINT, ULONG_PTR data, LRESULT) {
+    if (auto* dialog = DialogFor(reinterpret_cast<HWND>(data))) {
+        dialog->ownerProbePending = false;
+    }
+}
+
 void FollowOwnerResponse(DialogWindow& dialog) {
     if (!dialog.owned || !dialog.owner || !dialog.hwnd) {
         return;
     }
-    bool hung = IsHungAppWindow(dialog.owner) != FALSE;
+    ULONGLONG now = GetTickCount64();
+    bool busy = dialog.ownerProbePending && now - dialog.ownerProbeSent > kOwnerBusyMs;
+    bool hung = busy || IsHungAppWindow(dialog.owner) != FALSE;
+    if (!dialog.ownerProbePending &&
+        SendMessageCallbackW(dialog.owner, WM_NULL, 0, 0, OwnerProbeAnswered, reinterpret_cast<ULONG_PTR>(dialog.hwnd))) {
+        dialog.ownerProbePending = true;
+        dialog.ownerProbeSent = now;
+    }
     if (hung == dialog.ownerReleased) {
         return;
     }
@@ -3138,6 +3213,10 @@ LRESULT CALLBACK HostWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
                     if (icon) {
                         DestroyIcon(icon);
                     }
+                }
+                if (dialog->browseCancel) {
+                    SetEvent(dialog->browseCancel);
+                    CloseHandle(dialog->browseCancel);
                 }
                 if (dialog->pipe) {
                     CloseHandle(dialog->pipe);
@@ -4237,10 +4316,17 @@ bool ParseFontRequest(const std::vector<BYTE>& message, FontRequest& request, Gd
 
     request.logFont.lfFaceName[LF_FACESIZE - 1] = 0;
     request.style[LF_FACESIZE - 1] = 0;
+    // The families share the lists out: together they take no more entries
+    // than there are, so ranges can't repeat the same entries many times.
+    size_t styles = 0;
+    size_t scripts = 0;
     for (auto& f : catalog.families) {
         f.name[LF_FACESIZE - 1] = 0;
+        styles += f.styleCount;
+        scripts += f.scriptCount;
         if (f.firstStyle + f.styleCount > catalog.styles.size() ||
-            f.firstScript + f.scriptCount > catalog.scripts.size()) {
+            f.firstScript + f.scriptCount > catalog.scripts.size() || styles > catalog.styles.size() ||
+            scripts > catalog.scripts.size()) {
             return false;
         }
     }
@@ -5462,11 +5548,7 @@ bool RunOnWorker(std::function<void()> work) {
     if (!parameter) {
         return false;
     }
-    HANDLE thread = CreateThread(nullptr, 0, WorkerThreadProc, parameter, CREATE_SUSPENDED, nullptr);
-    if (!thread) {
-        delete parameter;
-        return false;
-    }
+    // The slot comes first, so that a thread is never started untracked.
     AcquireSRWLockExclusive(&g_workersLock);
     std::erase_if(g_workers, [](HANDLE worker) {
         if (WaitForSingleObject(worker, 0) != WAIT_OBJECT_0) {
@@ -5475,21 +5557,202 @@ bool RunOnWorker(std::function<void()> work) {
         CloseHandle(worker);
         return true;
     });
-    bool kept = false;
+    HANDLE thread = nullptr;
     try {
-        g_workers.push_back(thread);
-        kept = true;
+        g_workers.push_back(nullptr);
+        thread = CreateThread(nullptr, 0, WorkerThreadProc, parameter, 0, nullptr);
+        if (thread) {
+            g_workers.back() = thread;
+        } else {
+            g_workers.pop_back();
+        }
     } catch (...) {
     }
     ReleaseSRWLockExclusive(&g_workersLock);
-    if (!kept) {
-        TerminateThread(thread, 0);
-        CloseHandle(thread);
+    if (!thread) {
         delete parameter;
         return false;
     }
-    ResumeThread(thread);
     return true;
+}
+
+struct FileOpenSpec {
+    std::wstring title;
+    std::wstring filter;  // "Name#spec#Name#spec#..."
+    std::wstring file;    // where it opens, if anywhere
+};
+
+// The system's file dialog; the chosen file system path, or empty.
+std::wstring ShowFileOpen(HWND owner, FileOpenSpec const& spec) {
+    winrt::com_ptr<IFileOpenDialog> picker;
+    if (FAILED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(picker.put())))) {
+        return {};
+    }
+    std::vector<std::wstring> parts;
+    std::wstring_view filter = spec.filter;
+    for (size_t start = 0; start < filter.size();) {
+        size_t end = filter.find(L'#', start);
+        if (end == std::wstring_view::npos) {
+            end = filter.size();
+        }
+        parts.emplace_back(filter.substr(start, end - start));
+        start = end + 1;
+    }
+    std::vector<COMDLG_FILTERSPEC> specs;
+    for (size_t i = 0; i + 1 < parts.size(); i += 2) {
+        specs.push_back({parts[i].c_str(), parts[i + 1].c_str()});
+    }
+    if (!specs.empty()) {
+        picker->SetFileTypes(static_cast<UINT>(specs.size()), specs.data());
+    }
+    if (!spec.title.empty()) {
+        picker->SetTitle(spec.title.c_str());
+    }
+    FILEOPENDIALOGOPTIONS options = 0;
+    picker->GetOptions(&options);
+    picker->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+    if (size_t slash = spec.file.rfind(L'\\'); slash != std::wstring::npos) {
+        winrt::com_ptr<IShellItem> folder;
+        if (SUCCEEDED(SHCreateItemFromParsingName(spec.file.substr(0, slash).c_str(), nullptr,
+                                                  IID_PPV_ARGS(folder.put())))) {
+            picker->SetFolder(folder.get());
+        }
+        picker->SetFileName(spec.file.c_str() + slash + 1);
+    }
+    winrt::com_ptr<IShellItem> result;
+    PWSTR path = nullptr;
+    if (FAILED(picker->Show(owner)) || FAILED(picker->GetResult(result.put())) ||
+        FAILED(result->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+        return {};
+    }
+    std::wstring chosen = path;
+    CoTaskMemFree(path);
+    return chosen;
+}
+
+// Whether the app runs below this process's integrity level (unknown counts
+// as below): its file dialog must not open here, where what it opens from
+// its menus would start with this process's rights.
+bool ClientBelowBroker(DialogWindow const& dialog) {
+    HANDLE client = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, dialog.clientPid);
+    ProcessIdentity identity = client ? IdentityOf(client) : ProcessIdentity{};
+    if (client) {
+        CloseHandle(client);
+    }
+    return !identity.integrity || identity.integrity < OwnIdentity().integrity;
+}
+
+// Reads the app's answer to a browse request; false when canceled or failed.
+bool ReadBrowseAnswer(HANDLE pipe, HANDLE cancel, std::vector<BYTE>& answer) {
+    answer.resize(32768 * sizeof(WCHAR));
+    OVERLAPPED ov{};
+    ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ov.hEvent) {
+        return false;
+    }
+    BOOL started = ReadFile(pipe, answer.data(), static_cast<DWORD>(answer.size()), nullptr, &ov);
+    bool pending = !started && GetLastError() == ERROR_IO_PENDING;
+    if (!started && !pending) {
+        CloseHandle(ov.hEvent);
+        return false;
+    }
+    if (pending) {
+        HANDLE waits[] = {ov.hEvent, cancel, g_quitEvent};
+        if (WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, INFINITE) != WAIT_OBJECT_0) {
+            CancelIoEx(pipe, &ov);
+        }
+    }
+    DWORD read = 0;
+    bool ok = GetOverlappedResult(pipe, &ov, &read, TRUE);
+    CloseHandle(ov.hEvent);
+    answer.resize(read);
+    return ok;
+}
+
+// Picks a file for the dialog: here, or in the app when it runs below this
+// process. `done` gets the dialog's window and the path, unless canceled.
+void PickFile(DialogWindow& dialog, FileOpenSpec spec, std::function<void(HWND, std::wstring)> done) {
+    if (dialog.browsing) {
+        return;
+    }
+    if (!dialog.pipe || !ClientBelowBroker(dialog)) {
+        std::wstring chosen = ShowFileOpen(dialog.hwnd, spec);
+        if (!chosen.empty()) {
+            done(dialog.hwnd, chosen);
+        }
+        return;
+    }
+    BrowseRequest request{kBrowseMagic, HandleToULong(dialog.hwnd), static_cast<uint32_t>(spec.title.size()),
+                          static_cast<uint32_t>(spec.filter.size()), static_cast<uint32_t>(spec.file.size())};
+    std::vector<BYTE> message(sizeof(request));
+    std::memcpy(message.data(), &request, sizeof(request));
+    for (std::wstring const* text : {&spec.title, &spec.filter, &spec.file}) {
+        auto bytes = reinterpret_cast<const BYTE*>(text->data());
+        message.insert(message.end(), bytes, bytes + text->size() * sizeof(WCHAR));
+    }
+    HANDLE pipe = nullptr;
+    HANDLE cancel = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!cancel || !DuplicateHandle(GetCurrentProcess(), dialog.pipe, GetCurrentProcess(), &pipe, 0, FALSE,
+                                    DUPLICATE_SAME_ACCESS)) {
+        if (cancel) {
+            CloseHandle(cancel);
+        }
+        return;
+    }
+    HANDLE workerCancel = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), cancel, GetCurrentProcess(), &workerCancel, 0, FALSE,
+                         DUPLICATE_SAME_ACCESS)) {
+        CloseHandle(cancel);
+        CloseHandle(pipe);
+        return;
+    }
+    if (dialog.browseCancel) {
+        CloseHandle(dialog.browseCancel);
+    }
+    dialog.browseCancel = cancel;
+    dialog.browsing = true;
+    // Windows doesn't let the app's file dialog be owned by this window,
+    // which runs above it: it's owned by the app's, and this one waits.
+    EnableWindow(dialog.hwnd, FALSE);
+    HWND hwnd = dialog.hwnd;
+    DWORD clientPid = dialog.clientPid;
+    auto queue = dialog.root.DispatcherQueue();
+    bool started = RunOnWorker([hwnd, clientPid, pipe, workerCancel, message, queue, done] {
+        AllowSetForegroundWindow(clientPid);
+        std::vector<BYTE> answer;
+        bool answered = PipeTransfer(pipe, true, const_cast<BYTE*>(message.data()),
+                                     static_cast<DWORD>(message.size()), 5000) &&
+                        ReadBrowseAnswer(pipe, workerCancel, answer);
+        CloseHandle(pipe);
+        CloseHandle(workerCancel);
+        std::wstring chosen;
+        if (answered && answer.size() >= sizeof(WCHAR)) {
+            chosen.assign(reinterpret_cast<const WCHAR*>(answer.data()), answer.size() / sizeof(WCHAR));
+            chosen.resize(wcsnlen(chosen.c_str(), chosen.size()));
+        }
+        queue.TryEnqueue([hwnd, chosen, done] {
+            auto* d = DialogFor(hwnd);
+            if (!d) {
+                return;
+            }
+            d->browsing = false;
+            EnableWindow(hwnd, TRUE);
+            SetForegroundWindow(hwnd);
+            if (d->browseCancel) {
+                CloseHandle(std::exchange(d->browseCancel, nullptr));
+            }
+            if (!chosen.empty()) {
+                done(hwnd, chosen);
+            }
+        });
+    });
+    if (!started) {
+        CloseHandle(pipe);
+        CloseHandle(workerCancel);
+        dialog.browsing = false;
+        EnableWindow(dialog.hwnd, TRUE);
+    }
 }
 
 struct PickIconDialog : DialogWindow {
@@ -5506,9 +5769,12 @@ struct PickIconDialog : DialogWindow {
     std::wstring loadedFile;  // the file it names
     std::wstring loadingText;  // the path text a worker reads now
     uint64_t loads = 0;        // the latest read's number
-    // One per icon of the loaded file, read off the UI thread; bitmaps are
-    // made as items scroll into view.
+    // The latest read's number, for its worker to stop when another starts.
+    std::shared_ptr<std::atomic<uint64_t>> currentLoad = std::make_shared<std::atomic<uint64_t>>(0);
+    // One per icon of the loaded file, read off the UI thread in batches;
+    // bitmaps are made as items scroll into view.
     std::vector<IconImage> images;
+    std::vector<bool> read;
     std::vector<muxm::Imaging::WriteableBitmap> bitmaps;
     std::vector<bool> extracted;
     bool restoreDefaults = false;
@@ -5686,18 +5952,21 @@ muxm::Imaging::WriteableBitmap ExtractIconBitmap(PickIconDialog& dialog, int ind
 }
 
 constexpr UINT kMaxListedIcons = 4096;
+constexpr UINT kIconBatch = 48;
 
 struct IconList {
     std::wstring text;
     std::wstring file;
     bool noIcons = false;  // the file named has none
     int position = 0;
-    std::vector<IconImage> images;
+    UINT count = 0;
 };
+
+using IconBatch = std::vector<std::pair<UINT, IconImage>>;
 
 // Like shell32, a missing file lists the default one, and a file without
 // icons does so after saying so.
-IconList ReadIconList(std::wstring text, int index, int size) {
+IconList ReadIconList(std::wstring text, int index) {
     IconList list;
     std::wstring file = ResolveIconFile(text);
     UINT count = file.empty() ? 0 : ExtractIconExW(file.c_str(), -1, nullptr, nullptr, 0);
@@ -5711,27 +5980,28 @@ IconList ReadIconList(std::wstring text, int index, int size) {
         }
         index = 0;
     }
-    count = std::min(count, kMaxListedIcons);
+    list.count = std::min(count, kMaxListedIcons);
     int position = index < 0 ? IconPositionOfResource(file, -index) : index;
-    list.position = position < 0 || position >= static_cast<int>(count) ? 0 : position;
-    list.images.resize(count);
-    for (UINT i = 0; i < count; i++) {
-        HICON icon = nullptr;
-        if (SUCCEEDED(SHDefExtractIconW(file.c_str(), static_cast<int>(i), 0, &icon, nullptr, MAKELONG(size, 16))) &&
-            icon) {
-            IconImage& image = list.images[i];
-            if (!IconPixels(icon, image.width, image.height, image.pixels)) {
-                image.pixels.clear();
-            }
-            DestroyIcon(icon);
-        }
-    }
+    list.position = position < 0 || position >= static_cast<int>(list.count) ? 0 : position;
     list.text = std::move(text);
     list.file = std::move(file);
     return list;
 }
 
-void ShowIconList(PickIconDialog& dialog, IconList& list) {
+IconImage ReadIcon(std::wstring const& file, UINT index, int size) {
+    IconImage image;
+    HICON icon = nullptr;
+    if (SUCCEEDED(SHDefExtractIconW(file.c_str(), static_cast<int>(index), 0, &icon, nullptr, MAKELONG(size, 16))) &&
+        icon) {
+        if (!IconPixels(icon, image.width, image.height, image.pixels)) {
+            image.pixels.clear();
+        }
+        DestroyIcon(icon);
+    }
+    return image;
+}
+
+void ShowIconList(PickIconDialog& dialog, IconList const& list) {
     dialog.loadingText.clear();
     dialog.noIconsBar.IsOpen(list.noIcons);
     dialog.loadedText = list.text;
@@ -5739,8 +6009,9 @@ void ShowIconList(PickIconDialog& dialog, IconList& list) {
     if (dialog.pathBox.Text() != list.text) {
         dialog.pathBox.Text(list.text);
     }
-    size_t count = list.images.size();
-    dialog.images = std::move(list.images);
+    size_t count = list.count;
+    dialog.images.assign(count, {});
+    dialog.read.assign(count, false);
     dialog.bitmaps.assign(count, nullptr);
     dialog.extracted.assign(count, false);
 
@@ -5755,22 +6026,60 @@ void ShowIconList(PickIconDialog& dialog, IconList& list) {
     }
 }
 
+// Icons as they arrive, into the items already on screen.
+void ShowIconBatch(PickIconDialog& dialog, IconBatch& batch) {
+    for (auto& [index, image] : batch) {
+        if (index >= dialog.images.size()) {
+            continue;
+        }
+        dialog.images[index] = std::move(image);
+        dialog.read[index] = true;
+        auto container = dialog.iconGrid.ContainerFromIndex(static_cast<int32_t>(index)).try_as<muxc::ContentControl>();
+        auto icon = container ? container.ContentTemplateRoot().try_as<muxc::Image>() : nullptr;
+        if (icon) {
+            dialog.extracted[index] = true;
+            dialog.bitmaps[index] = ExtractIconBitmap(dialog, static_cast<int>(index));
+            icon.Source(dialog.bitmaps[index]);
+        }
+    }
+}
+
 // Lists the icons of the file `text` names, selecting `index` (a position, or
 // minus a resource id), once a worker has read them.
 void LoadIcons(PickIconDialog& dialog, std::wstring text, int index) {
     uint64_t load = ++dialog.loads;
+    *dialog.currentLoad = load;
     dialog.loadingText = text;
     int size = MulDiv(32, GetDpiForWindow(dialog.hwnd), USER_DEFAULT_SCREEN_DPI);
     HWND hwnd = dialog.hwnd;
     auto queue = dialog.root.DispatcherQueue();
-    RunOnWorker([hwnd, load, text, index, size, queue] {
-        auto list = std::make_shared<IconList>(ReadIconList(text, index, size));
-        queue.TryEnqueue([hwnd, load, list] {
+    auto current = dialog.currentLoad;
+    RunOnWorker([hwnd, load, text, index, size, queue, current] {
+        auto list = std::make_shared<IconList>(ReadIconList(text, index));
+        auto stale = [hwnd, load] {
             auto* d = DialogFor<PickIconDialog>(hwnd);
-            if (d && d->loads == load) {
+            return !d || d->loads != load ? nullptr : d;
+        };
+        queue.TryEnqueue([list, stale] {
+            if (auto* d = stale()) {
                 ShowIconList(*d, *list);
             }
         });
+        // The selected icon's batch first, then the rest in order.
+        UINT count = list->count;
+        UINT first = list->position / kIconBatch * kIconBatch;
+        for (UINT done = 0; done < count && *current == load && WaitForSingleObject(g_quitEvent, 0) != WAIT_OBJECT_0;) {
+            auto batch = std::make_shared<IconBatch>();
+            for (UINT n = 0; n < kIconBatch && done < count; n++, done++) {
+                UINT i = (first + done) % count;
+                batch->emplace_back(i, ReadIcon(list->file, i, size));
+            }
+            queue.TryEnqueue([batch, stale] {
+                if (auto* d = stale()) {
+                    ShowIconBatch(*d, *batch);
+                }
+            });
+        }
     });
 }
 
@@ -5808,7 +6117,7 @@ void OnIconContainerContentChanging(muxc::ListViewBase const& sender,
         }
         return;
     }
-    if (!dialog->extracted[index]) {
+    if (!dialog->extracted[index] && dialog->read[index]) {
         dialog->extracted[index] = true;
         dialog->bitmaps[index] = ExtractIconBitmap(*dialog, index);
     }
@@ -5817,55 +6126,15 @@ void OnIconContainerContentChanging(muxc::ListViewBase const& sender,
 
 // The system's file dialog, with shell32's filter, from the file shown.
 void BrowseForIconFile(PickIconDialog& dialog) {
-    winrt::com_ptr<IFileOpenDialog> picker;
-    if (FAILED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(picker.put())))) {
-        return;
-    }
-    // "Name#spec#Name#spec#..."
-    std::vector<std::wstring> parts;
-    std::wstring_view filter = dialog.strings.filter;
-    for (size_t start = 0; start < filter.size();) {
-        size_t end = filter.find(L'#', start);
-        if (end == std::wstring_view::npos) {
-            end = filter.size();
-        }
-        parts.emplace_back(filter.substr(start, end - start));
-        start = end + 1;
-    }
-    std::vector<COMDLG_FILTERSPEC> specs;
-    for (size_t i = 0; i + 1 < parts.size(); i += 2) {
-        specs.push_back({parts[i].c_str(), parts[i + 1].c_str()});
-    }
-    if (!specs.empty()) {
-        picker->SetFileTypes(static_cast<UINT>(specs.size()), specs.data());
-    }
-    FILEOPENDIALOGOPTIONS options = 0;
-    picker->GetOptions(&options);
-    picker->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
-
     std::wstring file = ResolveIconFile(TrimPath(dialog.pathBox.Text()));
     if (file.empty()) {
         file = dialog.loadedFile;
     }
-    if (size_t slash = file.rfind(L'\\'); slash != std::wstring::npos) {
-        winrt::com_ptr<IShellItem> folder;
-        if (SUCCEEDED(SHCreateItemFromParsingName(file.substr(0, slash).c_str(), nullptr,
-                                                  IID_PPV_ARGS(folder.put())))) {
-            picker->SetFolder(folder.get());
+    PickFile(dialog, {{}, dialog.strings.filter, file}, [](HWND hwnd, std::wstring chosen) {
+        if (auto* d = DialogFor<PickIconDialog>(hwnd)) {
+            LoadIcons(*d, chosen, 0);
         }
-        picker->SetFileName(file.c_str() + slash + 1);
-    }
-
-    winrt::com_ptr<IShellItem> result;
-    PWSTR path = nullptr;
-    if (FAILED(picker->Show(dialog.hwnd)) || FAILED(picker->GetResult(result.put())) ||
-        FAILED(result->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
-        return;
-    }
-    std::wstring chosen = path;
-    CoTaskMemFree(path);
-    LoadIcons(dialog, chosen, 0);
+    });
 }
 
 // The classic dialog's "Restore Defaults", between OK and Cancel as the
@@ -7193,10 +7462,14 @@ std::vector<LinkSegment> ParseLinks(std::wstring_view text) {
     for (size_t start = find(L"<a", 0); start != std::wstring_view::npos;
          start = find(L"<a", start + 1)) {
         WCHAR next = start + 2 < text.size() ? text[start + 2] : L'\0';
+        if (next != L'>' && !iswspace(next)) {
+            continue;
+        }
+        // Without a '>' or "</a>" after this one, no later one has either.
         size_t tagEnd = text.find(L'>', start);
         size_t close = tagEnd == std::wstring_view::npos ? tagEnd : find(L"</a>", tagEnd);
-        if ((next != L'>' && !iswspace(next)) || close == std::wstring_view::npos) {
-            continue;
+        if (close == std::wstring_view::npos) {
+            break;
         }
         std::wstring_view tag = text.substr(start + 2, tagEnd - start - 2);
         std::wstring href;
@@ -8311,6 +8584,12 @@ struct StatusState {
     std::optional<ConflictsState> conflicts;
 };
 
+// Far above what Explorer shows; the app can't make the dialog build more.
+constexpr size_t kMaxStatusTiles = 64;
+constexpr size_t kMaxConflictItems = 256;
+constexpr size_t kMaxConflictSides = 4;
+constexpr size_t kMaxConflictChoices = 16;
+
 StatusState ParseStatusState(std::wstring_view text) {
     StatusState state;
     while (!text.empty()) {
@@ -8341,6 +8620,9 @@ StatusState ParseStatusState(std::wstring_view text) {
             state.stopButton = field(1);
             state.stopEnabled = number(2) != 0;
         } else if (key == L"tile") {
+            if (state.tiles.size() >= kMaxStatusTiles) {
+                break;
+            }
             state.tiles.emplace_back();
         } else if (key == L"conflicts") {
             state.conflicts.emplace();
@@ -8351,10 +8633,18 @@ StatusState ParseStatusState(std::wstring_view text) {
             } else if (key == L"cdetails") {
                 conflicts.details = field(1);
             } else if (key == L"cglobal") {
-                conflicts.globals.push_back({field(1), 0, field(3), true, number(2)});
+                if (conflicts.globals.size() < kMaxConflictChoices) {
+                    conflicts.globals.push_back({field(1), 0, field(3), true, number(2)});
+                }
             } else if (key == L"cfile") {
+                if (conflicts.items.size() >= kMaxConflictItems) {
+                    break;
+                }
                 conflicts.items.push_back({field(1), {}});
             } else if (key == L"cside" && !conflicts.items.empty()) {
+                if (conflicts.items.back().sides.size() >= kMaxConflictSides) {
+                    continue;
+                }
                 conflicts.items.back().sides.push_back({{field(1), number(2), {}, true, number(3)}});
             } else if (!conflicts.items.empty() && !conflicts.items.back().sides.empty() &&
                        (key == L"cpath" || key == L"cdate" || key == L"csize")) {
@@ -8363,7 +8653,9 @@ StatusState ParseStatusState(std::wstring_view text) {
             } else if (key == L"cskip") {
                 conflicts.skip = StatusChoice{field(1), 0, field(4), number(3) != 0, number(2)};
             } else if (key == L"cbutton") {
-                conflicts.buttons.push_back({field(1), 0, field(3), number(2) != 0});
+                if (conflicts.buttons.size() < kMaxConflictChoices) {
+                    conflicts.buttons.push_back({field(1), 0, field(3), number(2) != 0});
+                }
             }
         } else if (!state.tiles.empty()) {
             StatusTile& tile = state.tiles.back();
@@ -9103,7 +9395,10 @@ void SendStatusAction(ProgressDialog& dialog, int32_t tile, StatusAction action,
     if (!dialog.session || dialog.closing || !dialog.pipe) {
         return;
     }
-    if (action == kStatusCancel || action == kStatusClose) {
+    // An ask's or the conflict window's Cancel (Explorer's ids name it) ends
+    // the operation too: no checkmark then.
+    if (action == kStatusCancel || action == kStatusClose ||
+        (action == kStatusInvoke && choice && FindStringOrdinal(FIND_FROMSTART, choice->id.c_str(), -1, L"Cancel", -1, TRUE) >= 0)) {
         dialog.stopped = true;
     }
     std::wstring payload =
@@ -11712,47 +12007,20 @@ void UpdateRunResults(RunDialog& dialog) {
 }
 
 void BrowseForRunCommand(RunDialog& dialog) {
-    winrt::com_ptr<IFileOpenDialog> picker;
-    if (FAILED(CoCreateInstance(__uuidof(FileOpenDialog), nullptr, CLSCTX_INPROC_SERVER,
-                                IID_PPV_ARGS(picker.put())))) {
-        return;
-    }
     // shell32's own: "Programs#*.exe;...#All Files#*.*#".
-    std::wstring filter = FolderResourceString(L"shell32.dll", 9014);
-    std::vector<std::wstring> parts;
-    for (size_t start = 0; start < filter.size();) {
-        size_t end = filter.find(L'#', start);
-        if (end == std::wstring::npos) {
-            end = filter.size();
+    FileOpenSpec spec{FolderResourceString(L"shell32.dll", 9015), FolderResourceString(L"shell32.dll", 9014), {}};
+    PickFile(dialog, spec, [](HWND hwnd, std::wstring chosen) {
+        auto* d = DialogFor<RunDialog>(hwnd);
+        if (!d) {
+            return;
         }
-        parts.push_back(filter.substr(start, end - start));
-        start = end + 1;
-    }
-    std::vector<COMDLG_FILTERSPEC> specs;
-    for (size_t i = 0; i + 1 < parts.size(); i += 2) {
-        specs.push_back({parts[i].c_str(), parts[i + 1].c_str()});
-    }
-    if (!specs.empty()) {
-        picker->SetFileTypes(static_cast<UINT>(specs.size()), specs.data());
-    }
-    std::wstring title = FolderResourceString(L"shell32.dll", 9015);
-    if (!title.empty()) {
-        picker->SetTitle(title.c_str());
-    }
-    winrt::com_ptr<IShellItem> result;
-    PWSTR path = nullptr;
-    if (FAILED(picker->Show(dialog.hwnd)) || FAILED(picker->GetResult(result.put())) ||
-        FAILED(result->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
-        return;
-    }
-    std::wstring chosen = path;
-    CoTaskMemFree(path);
-    if (chosen.find(L' ') != std::wstring::npos) {
-        chosen = L"\"" + chosen + L"\"";
-    }
-    dialog.entry.Text(chosen);
-    dialog.entry.Focus(mux::FocusState::Programmatic);
-    dialog.entry.SelectionStart(static_cast<int32_t>(chosen.size()));
+        if (chosen.find(L' ') != std::wstring::npos) {
+            chosen = L"\"" + chosen + L"\"";
+        }
+        d->entry.Text(chosen);
+        d->entry.Focus(mux::FocusState::Programmatic);
+        d->entry.SelectionStart(static_cast<int32_t>(chosen.size()));
+    });
 }
 
 template<typename T>
@@ -15811,20 +16079,22 @@ void PickerCommand(FilePickerDialog& d,int action,int value=0,std::wstring const
     if(action==kPickerSelect||action==kPickerActivate)d.nameDirty=false;
     AllowSetForegroundWindow(d.clientPid);PickerEvent(d,kSessionPickerAction,action,value,text);
 }
+// The app's icons, by its image list's indexes.
+constexpr size_t kMaxPickerIcons = 1024;
+
+void KeepPickerIcons(FilePickerDialog& d, std::vector<PickerIconImage> const& images) {
+    for (auto const& image : images) {
+        if (d.icons.size() >= kMaxPickerIcons && !d.icons.contains(image.index)) {
+            break;
+        }
+        d.icons.insert_or_assign(image.index, BitmapFromPixels(static_cast<int>(image.width),
+                                                               static_cast<int>(image.height), image.pixels.data()));
+    }
+}
+
 mux::UIElement PickerIcon(FilePickerDialog& d,int index,bool folder) {
     if(index>=0)try {
         auto found=d.icons.find(index);
-        if(found==d.icons.end()&&d.icons.size()<256) {
-            winrt::com_ptr<IImageList> images;
-            if(SUCCEEDED(SHGetImageList(SHIL_SMALL,__uuidof(IImageList),images.put_void()))) {
-                HICON icon=nullptr;
-                if(SUCCEEDED(images->GetIcon(index,ILD_TRANSPARENT,&icon))&&icon) {
-                    int width=0,height=0;std::vector<uint32_t> pixels;
-                    bool valid=IconPixels(icon,width,height,pixels);DestroyIcon(icon);
-                    if(valid)found=d.icons.emplace(index,BitmapFromPixels(width,height,pixels.data())).first;
-                }
-            }
-        }
         if(found!=d.icons.end()){muxc::Image image;image.Source(found->second);image.Width(20);image.Height(20);return image;}
     }catch(...){}
     muxc::FontIcon glyph;glyph.FontFamily(SymbolFont());glyph.Glyph(folder?L"\xF12B":L"\xE8A5");glyph.FontSize(18);return glyph;
@@ -15966,6 +16236,8 @@ void EditPickerAddress(FilePickerDialog& d,bool editing) {
     }
 }
 void ShowPickerState(FilePickerDialog& d,PickerState next) {
+    KeepPickerIcons(d, next.iconImages);
+    next.iconImages.clear();
     bool folder=d.state.path!=next.path;
     bool rebuild=folder||d.rows.size()!=next.items.size()||d.state.columns!=next.columns;
     if(!rebuild)for(size_t i=0;i<next.items.size();++i)if(d.state.items[i].token!=next.items[i].token||d.state.items[i].cells!=next.items[i].cells||d.state.items[i].icon!=next.items[i].icon){rebuild=true;break;}
@@ -16324,6 +16596,12 @@ static std::wstring ShellHostReadyEventName(DWORD pid)
            std::to_wstring(pid);
 }
 
+// Set by the elevated dialog process as soon as the mod runs in it.
+static std::wstring ElevatedLoadedEventName(DWORD pid)
+{
+    return L"Local\\windhawk-dialog-modernizer-loaded_" WH_MOD_ID L"_" + std::to_wstring(pid);
+}
+
 // Accepts one app at a time, reads its request and hands it to the UI
 // thread, which owns the pipe from then on.
 // Only this user (and the system) may open the pipe. The elevated apps' own
@@ -16339,6 +16617,32 @@ PSECURITY_DESCRIPTOR BrokerPipeSecurity() {
     return descriptor;
 }
 
+// Hands a connected app's request to the UI thread, which owns the pipe
+// from then on.
+void ReadBrokerRequest(HANDLE pipe) {
+    auto request = std::make_unique<BrokerRequest>();
+    request->pipe = pipe;
+    GetNamedPipeClientProcessId(pipe, &request->clientPid);
+    bool valid = ReadPipeMessage(pipe, request->message, kMaxRequestSize, 5000) &&
+                 request->message.size() >= sizeof(RequestHeader);
+    if (valid) {
+        const RequestHeader& header = request->Header();
+        valid = header.magic == kProtocolMagic && header.version == kProtocolVersion &&
+                header.size == request->message.size();
+    }
+    if (!valid) {
+        Wh_Log(L"Rejected a request from pid %u", request->clientPid);
+        CloseHandle(pipe);
+        return;
+    }
+    // The request window frees it once posted.
+    BrokerRequest* posted = request.release();
+    if (!PostMessageW(g_requestWindow, WM_APP_REQUEST, 0, reinterpret_cast<LPARAM>(posted))) {
+        request.reset(posted);
+        CloseHandle(pipe);
+    }
+}
+
 DWORD WINAPI PipeServerThreadProc(void*) {
     bool high = g_isElevatedTool || IsElevatedIntegrity(OwnIdentity().integrity);
     std::wstring name = BrokerPipeName(high);
@@ -16349,7 +16653,7 @@ DWORD WINAPI PipeServerThreadProc(void*) {
     }
     SECURITY_ATTRIBUTES security{sizeof(security), descriptor, FALSE};
     HANDLE connected = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    HANDLE ready = g_isLegacyShellHostTool
+    HANDLE ready = g_isLegacyShellHostTool || g_isElevatedTool
         ? CreateEventW(nullptr, TRUE, FALSE, ShellHostReadyEventName(GetCurrentProcessId()).c_str())
         : nullptr;
     bool signaled = false;
@@ -16400,27 +16704,9 @@ DWORD WINAPI PipeServerThreadProc(void*) {
             continue;
         }
 
-        auto request = std::make_unique<BrokerRequest>();
-        request->pipe = pipe;
-        GetNamedPipeClientProcessId(pipe, &request->clientPid);
-        bool valid = ReadPipeMessage(pipe, request->message, kMaxRequestSize, 5000) &&
-                     request->message.size() >= sizeof(RequestHeader);
-        if (valid) {
-            const RequestHeader& header = request->Header();
-            valid = header.magic == kProtocolMagic && header.version == kProtocolVersion &&
-                    header.size == request->message.size();
-        }
-        if (!valid) {
-            Wh_Log(L"Rejected a request from pid %u", request->clientPid);
+        // Read on a worker, so that the next app can connect meanwhile.
+        if (!RunOnWorker([pipe] { ReadBrokerRequest(pipe); })) {
             CloseHandle(pipe);
-            continue;
-        }
-        // The request window frees it once posted.
-        BrokerRequest* posted = request.release();
-        if (!PostMessageW(g_requestWindow, WM_APP_REQUEST, 0, reinterpret_cast<LPARAM>(posted))) {
-            request.reset(posted);
-            CloseHandle(pipe);
-            continue;
         }
     }
     if (connected) {
@@ -16813,11 +17099,67 @@ HANDLE OpenBroker(DWORD& brokerPid) {
     return pipe;
 }
 
+// The window a dialog is being opened for, on this thread.
+thread_local HWND t_brokerOwner = nullptr;
+
+// Waits for `event` while this thread's messages are dispatched, like a modal
+// loop, with the window the dialog is for disabled. False when the process
+// exited, the mod is unloading or the time ran out.
+bool PumpUntil(HANDLE event, HANDLE process, DWORD timeoutMs) {
+    HWND owner = t_brokerOwner;
+    if (!owner) {
+        HWND active = GetActiveWindow();
+        owner = active && GetWindowThreadProcessId(active, nullptr) == GetCurrentThreadId() ? active : nullptr;
+    }
+    bool disabled = owner && !EnableWindow(owner, FALSE);
+    HANDLE waits[] = {event, process, g_unloadEvent};
+    ULONGLONG start = GetTickCount64();
+    bool signaled = false;
+    bool quit = false;
+    WPARAM quitCode = 0;
+    while (!quit) {
+        ULONGLONG elapsed = GetTickCount64() - start;
+        if (elapsed >= timeoutMs) {
+            break;
+        }
+        DWORD wait = MsgWaitForMultipleObjectsEx(ARRAYSIZE(waits), waits, static_cast<DWORD>(timeoutMs - elapsed),
+                                                 QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (wait == WAIT_OBJECT_0) {
+            signaled = true;
+            break;
+        }
+        if (wait != WAIT_OBJECT_0 + ARRAYSIZE(waits)) {
+            break;
+        }
+        MSG msg;
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) {
+                quit = true;
+                quitCode = msg.wParam;
+                break;
+            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    if (disabled) {
+        EnableWindow(owner, TRUE);
+    }
+    if (quit) {
+        PostQuitMessage(static_cast<int>(quitCode));
+    }
+    return signaled;
+}
+
 // An elevated app whose dialog process runs without elevation (Windhawk
 // 1.7.3, or 2.0 without UI Access) starts its own: the system ShellHost, as
 // on 1.7.3, which inherits the app's token, so there's no UAC prompt. It
-// serves every elevated app of the session until the mod unloads.
+// serves every elevated app of the session until the mod unloads. A
+// ShellHost the mod doesn't load into, or that doesn't come to serve, is
+// ended: it would otherwise stay, elevated, until sign-out.
 std::atomic<ULONGLONG> g_elevatedBrokerStart{0};
+constexpr DWORD kElevatedLoadTimeoutMs = 5000;
+constexpr DWORD kElevatedReadyTimeoutMs = 20000;
 
 HANDLE StartElevatedBroker() {
     std::wstring name = BrokerPipeName(true);
@@ -16832,7 +17174,9 @@ HANDLE StartElevatedBroker() {
     bool wow64 = IsWow64Process2(GetCurrentProcess(), &processMachine, &nativeMachine) &&
                  processMachine != IMAGE_FILE_MACHINE_UNKNOWN;
     std::wstring path = SystemShellHostPath(wow64 ? L"\\Sysnative" : L"\\System32");
-    if (path.empty()) {
+    WCHAR system[MAX_PATH];
+    UINT systemLength = GetSystemDirectoryW(system, ARRAYSIZE(system));
+    if (path.empty() || !systemLength || systemLength >= ARRAYSIZE(system)) {
         return nullptr;
     }
     std::wstring commandLine = L"\"" + path + L"\" -tool-mod \"" WH_MOD_ID L"\" -dm-elevated";
@@ -16841,8 +17185,10 @@ HANDLE StartElevatedBroker() {
     PROCESS_INFORMATION pi{};
     BOOL started = FALSE;
     for (DWORD flags : {static_cast<DWORD>(CREATE_BREAKAWAY_FROM_JOB), 0ul}) {
+        // Suspended until its events exist; it starts in the system folder,
+        // not in the app's.
         started = CreateProcessW(path.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
-                                 NORMAL_PRIORITY_CLASS | flags, nullptr, nullptr, &startup, &pi);
+                                 NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED | flags, nullptr, system, &startup, &pi);
         if (started) {
             break;
         }
@@ -16851,23 +17197,33 @@ HANDLE StartElevatedBroker() {
         Wh_Log(L"Couldn't start the elevated dialog process: %u", GetLastError());
         return nullptr;
     }
-    CloseHandle(pi.hThread);
-    Wh_Log(L"Started the elevated dialog process (pid %u)", pi.dwProcessId);
-    HANDLE pipe = nullptr;
-    HANDLE waits[] = {pi.hProcess, g_unloadEvent};
-    for (int step = 0; step < 100 && !pipe; step++) {
-        pipe = ConnectBrokerPipe(name);
-        if (!pipe && WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, 100) != WAIT_TIMEOUT) {
-            // It exited (another one serves already) or the mod is unloading.
-            pipe = WaitForSingleObject(g_unloadEvent, 0) == WAIT_OBJECT_0 ? nullptr : ConnectBrokerPipe(name);
-            break;
+    HANDLE loaded = CreateEventW(nullptr, TRUE, FALSE, ElevatedLoadedEventName(pi.dwProcessId).c_str());
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, ShellHostReadyEventName(pi.dwProcessId).c_str());
+    bool serving = false;
+    if (loaded && ready) {
+        ResumeThread(pi.hThread);
+        Wh_Log(L"Started the elevated dialog process (pid %u)", pi.dwProcessId);
+        if (!PumpUntil(loaded, pi.hProcess, kElevatedLoadTimeoutMs)) {
+            Wh_Log(L"The mod didn't load in the elevated dialog process");
+        } else if (!PumpUntil(ready, pi.hProcess, kElevatedReadyTimeoutMs)) {
+            Wh_Log(L"The elevated dialog process didn't start serving");
+        } else {
+            serving = true;
         }
     }
-    CloseHandle(pi.hProcess);
-    if (!pipe) {
-        Wh_Log(L"The elevated dialog process didn't start serving");
+    // It exits by itself when another one already serves.
+    if (!serving && WaitForSingleObject(pi.hProcess, 0) == WAIT_TIMEOUT) {
+        TerminateProcess(pi.hProcess, 1);
     }
-    return pipe;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    if (loaded) {
+        CloseHandle(loaded);
+    }
+    if (ready) {
+        CloseHandle(ready);
+    }
+    return ConnectBrokerPipe(name);
 }
 
 // Waits like a modal loop for the dialog process's next message: every
@@ -16934,10 +17290,53 @@ ReplyStatus WaitForPipeMessage(HANDLE pipe, std::vector<BYTE>& message) {
     return aborted ? ReplyStatus::Aborted : ReplyStatus::Failed;
 }
 
+// The app's window the dialog is for, while RoundTrip waits for its answer.
+thread_local HWND t_replyOwner = nullptr;
+
+// A file dialog the dialog process asked for, shown here at the app's own
+// integrity level; false if the request is malformed.
+bool AnswerBrowseRequest(HANDLE pipe, std::vector<BYTE> const& message) {
+    BrowseRequest request{};
+    if (message.size() < sizeof(request)) {
+        return false;
+    }
+    std::memcpy(&request, message.data(), sizeof(request));
+    size_t chars = (message.size() - sizeof(request)) / sizeof(WCHAR);
+    if (request.magic != kBrowseMagic || (message.size() - sizeof(request)) % sizeof(WCHAR) ||
+        static_cast<size_t>(request.titleLength) + request.filterLength + request.fileLength != chars) {
+        return false;
+    }
+    auto text = reinterpret_cast<const WCHAR*>(message.data() + sizeof(request));
+    FileOpenSpec spec{std::wstring(text, request.titleLength),
+                      std::wstring(text + request.titleLength, request.filterLength),
+                      std::wstring(text + request.titleLength + request.filterLength, request.fileLength)};
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    HWND owner = t_replyOwner && IsWindow(t_replyOwner) ? t_replyOwner : nullptr;
+    // The file dialog enables its owner as it closes; the app's dialog is
+    // still open over it.
+    bool disabled = owner && !IsWindowEnabled(owner);
+    std::wstring chosen = ShowFileOpen(owner, spec);
+    if (disabled) {
+        EnableWindow(owner, FALSE);
+    }
+    if (SUCCEEDED(com)) {
+        CoUninitialize();
+    }
+    chosen.push_back(L'\0');
+    return PipeTransfer(pipe, true, chosen.data(), static_cast<DWORD>(chosen.size() * sizeof(WCHAR)), 5000);
+}
+
 // The dialog's answer: a message of exactly `size` bytes.
 ReplyStatus WaitForReply(HANDLE pipe, void* response, DWORD size) {
     std::vector<BYTE> message;
     ReplyStatus status = WaitForPipeMessage(pipe, message);
+    while (status == ReplyStatus::Received && message.size() >= sizeof(uint32_t) &&
+           *reinterpret_cast<const uint32_t*>(message.data()) == kBrowseMagic) {
+        if (!AnswerBrowseRequest(pipe, message)) {
+            return ReplyStatus::Failed;
+        }
+        status = WaitForPipeMessage(pipe, message);
+    }
     if (status != ReplyStatus::Received) {
         return status;
     }
@@ -17149,12 +17548,14 @@ BrokerOutcome RoundTrip(void* request, DWORD requestSize, void* response, DWORD 
     header->size = requestSize;
 
     DWORD brokerPid = 0;
+    HWND owner = static_cast<HWND>(LongToHandle(header->owner));
+    t_brokerOwner = owner && GetWindowThreadProcessId(owner, nullptr) == GetCurrentThreadId() ? owner : nullptr;
     HANDLE pipe = OpenBroker(brokerPid);
+    t_brokerOwner = nullptr;
     if (!pipe) {
         return BrokerOutcome::Native;
     }
 
-    HWND owner = static_cast<HWND>(LongToHandle(header->owner));
     AllowSetForegroundWindow(brokerPid);
     if (!PipeTransfer(pipe, true, request, requestSize, 5000)) {
         CloseHandle(pipe);
@@ -17172,8 +17573,10 @@ BrokerOutcome RoundTrip(void* request, DWORD requestSize, void* response, DWORD 
     if (IsSmokeKind(header->kind)) {
         BeginSmoke(smoke, owner, brokerPid);
     }
+    HWND outerReplyOwner = std::exchange(t_replyOwner, owner);
     ReplyStatus status =
         wait ? wait(pipe, brokerPid) : WaitForReply(pipe, response, responseSize);
+    t_replyOwner = outerReplyOwner;
     auto* reply = static_cast<const ResponseHeader*>(response);
     if (disabledOwner) {
         EnableWindow(owner, TRUE);
@@ -21672,6 +22075,7 @@ struct FolderNative {
     DWORD pickerCookie=0;
     HWND pickerName=nullptr,pickerTypes=nullptr,pickerTree=nullptr;
     PickerState pickerSnapshot;std::vector<BYTE> pickerLast;
+    std::set<int32_t> pickerIconsSent;  // image list indexes the dialog has
     std::map<std::vector<BYTE>,uint32_t> pickerItemTokens;
     std::map<uint32_t,PickerNativeItem> pickerItems;
     std::map<uint32_t,HTREEITEM> pickerTreeRefs;
@@ -21811,7 +22215,9 @@ struct FolderLockGuard {
     FolderLockGuard(FolderLockGuard const&) = delete;
 };
 SRWLOCK g_folderLock = SRWLOCK_INIT;
-std::map<HWND, std::shared_ptr<FolderNative>> g_folderWindows;
+// Not destroyed at process exit, which would release its file dialogs off
+// their threads; emptied at unload instead.
+[[clang::no_destroy]] std::map<HWND, std::shared_ptr<FolderNative>> g_folderWindows;
 std::vector<HANDLE> g_folderThreads;
 std::atomic<uint32_t> g_folderSerial{0};
 thread_local FolderNative* t_folderAction = nullptr;  // POD, never owns a window
@@ -21868,6 +22274,18 @@ std::wstring FolderNativeText(HWND hwnd) {
     }
     return result;
 }
+// Whether `item` is still in the tree: a handle kept from an earlier read
+// may have been freed since.
+bool TreeHasItem(HWND tree, HTREEITEM item, HTREEITEM node = TVI_ROOT, int depth = 0) {
+    node = node == TVI_ROOT ? TreeView_GetRoot(tree) : node;
+    for (; node && depth <= 8; node = TreeView_GetNextSibling(tree, node)) {
+        if (node == item || TreeHasItem(tree, item, TreeView_GetChild(tree, node), depth + 1)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::wstring FolderTreeText(HWND tree, HTREEITEM item) {
     WCHAR text[1024]{};
     TVITEMW info{}; info.mask = TVIF_TEXT; info.hItem = item;
@@ -23567,6 +23985,44 @@ bool ReadNativePicker(FolderNative& state,PickerState& model) {
     if(changed)++state.revision;model.revision=state.revision;model.completed=state.propertyCompletedAction;
     state.pickerLoading=false;state.pickerSnapshot=model;return !model.title.empty()&&!model.ok.empty()&&!model.cancel.empty();
 }
+// The icons of this state's items and folders the dialog process doesn't
+// have yet, from this process's system image list.
+constexpr size_t kMaxPickerIconsSent = 1024;
+
+void AttachPickerIcons(FolderNative& state, PickerState& model) {
+    winrt::com_ptr<IImageList> images;
+    if (FAILED(SHGetImageList(SHIL_SMALL, __uuidof(IImageList), images.put_void()))) {
+        return;
+    }
+    auto attach = [&](int32_t index) {
+        if (index < 0 || model.iconImages.size() >= kMaxPickerIconImages ||
+            state.pickerIconsSent.size() >= kMaxPickerIconsSent || !state.pickerIconsSent.insert(index).second) {
+            return;
+        }
+        HICON icon = nullptr;
+        if (FAILED(images->GetIcon(index, ILD_TRANSPARENT, &icon)) || !icon) {
+            return;
+        }
+        PickerIconImage image;
+        int width = 0;
+        int height = 0;
+        if (IconPixels(icon, width, height, image.pixels) && width > 0 && height > 0 &&
+            static_cast<uint32_t>(width) <= kMaxPickerIconSize && static_cast<uint32_t>(height) <= kMaxPickerIconSize) {
+            image.index = index;
+            image.width = static_cast<uint32_t>(width);
+            image.height = static_cast<uint32_t>(height);
+            model.iconImages.push_back(std::move(image));
+        }
+        DestroyIcon(icon);
+    };
+    for (auto const& item : model.items) {
+        attach(item.icon);
+    }
+    for (auto const& node : model.nodes) {
+        attach(node.icon);
+    }
+}
+
 void RefreshPicker(FolderNative& state) {
     if(state.pickerReading)return;
     PickerState model;if(!ReadNativePicker(state,model)){
@@ -23575,8 +24031,16 @@ void RefreshPicker(FolderNative& state) {
         PostMessageW(state.hwnd,FolderMessage(),kFolderRestore,state.serial);return;
     }
     state.pickerFailureSince=0;
+    // Compared without the icons, which are only sent once.
     auto bytes=PackPickerState(model);if(bytes.size()>kMaxPickerMessage){PostMessageW(state.hwnd,FolderMessage(),kFolderRestore,state.serial);return;}
-    if(bytes==state.pickerLast)return;state.pickerLast=bytes;QueueFolderMessage(state,kSessionPickerState,0,std::move(bytes));
+    if(bytes==state.pickerLast)return;state.pickerLast=bytes;
+    AttachPickerIcons(state, model);
+    bytes = PackPickerState(model);
+    if (bytes.size() > kMaxPickerMessage) {
+        PostMessageW(state.hwnd, FolderMessage(), kFolderRestore, state.serial);
+        return;
+    }
+    QueueFolderMessage(state,kSessionPickerState,0,std::move(bytes));
 }
 void InvokePicker(FolderNative& state,FolderNative::Input const& input) {
     auto const& a=input.header;if(a.b<=0||static_cast<uint32_t>(a.b)<=state.propertyCompletedAction)return;
@@ -23905,7 +24369,10 @@ bool StartFolder(FolderNative& state) {
         payload = PackFindState(model);
         model.revision = 0;
         state.findLast = PackFindState(model);
-    } else if(state.picker){PickerState model;if(!ReadNativePicker(state,model))return false;payload=PackPickerState(model);state.pickerLast=payload;}
+    } else if(state.picker){PickerState model;if(!ReadNativePicker(state,model))return false;state.pickerLast=PackPickerState(model);
+        AttachPickerIcons(state, model);
+        payload = PackPickerState(model);
+    }
     else if (state.properties) {
         PropertyState model;if(!ReadNativeProperties(state,model))return false;payload=PackPropertyState(model);
     } else if (state.wizard) {
@@ -24003,7 +24470,7 @@ void InvokeFolder(FolderNative& state, SessionHeader const& action) {
                 int id = GetDlgCtrlID(ref.control);
                 if (ref.item) {
                     TVITEMW item{}; item.mask = TVIF_IMAGE; item.hItem = ref.item;
-                    if (TreeView_GetItem(ref.control, &item) && item.iImage >= 0 && item.iImage < 4 &&
+                    if (TreeHasItem(ref.control, ref.item) && TreeView_GetItem(ref.control, &item) && item.iImage >= 0 && item.iImage < 4 &&
                         ((item.iImage % 2) == 0) != (action.b != 0)) {
                         TreeView_SelectItem(ref.control, ref.item);
                         SendMessageW(ref.control, WM_KEYDOWN, VK_SPACE, 1);
@@ -25320,6 +25787,10 @@ HICON PropertyAppletIcon(HWND page) {
     auto applet = module ? reinterpret_cast<APPLET_PROC>(GetProcAddress(module, "CPlApplet")) : nullptr;
     HWND sheet = GetParent(page);
     if (!applet)
+        return nullptr;
+    // CPL_INIT comes before any other message, as the shell sends it. No
+    // CPL_EXIT after: the applet's page is open and still needs its state.
+    if (!applet(sheet, CPL_INIT, 0, 0))
         return nullptr;
     LONG count = static_cast<LONG>(applet(sheet, CPL_GETCOUNT, 0, 0));
     if (count <= 0 || count > 32)
@@ -26951,6 +27422,10 @@ void ClientUninit() {
     // the first sweep. It has now returned; remove any such late session too.
     RestoreFolderWindows();
     JoinFolderThreads();
+    {
+        FolderLockGuard guard(g_folderLock);
+        g_folderWindows.clear();
+    }
     if (g_standInClassRegistered) {
         UnregisterClassW(kStandInClassName, reinterpret_cast<HINSTANCE>(&__ImageBase));
     }
@@ -27196,6 +27671,10 @@ void Wh_ModUninit() {
 // of its own beside the main dialog process's.
 static BOOL ElevatedToolInit()
 {
+    if (HANDLE loaded = OpenEventW(EVENT_MODIFY_STATE, FALSE, ElevatedLoadedEventName(GetCurrentProcessId()).c_str())) {
+        SetEvent(loaded);
+        CloseHandle(loaded);
+    }
     ToolMod::g_toolModProcessMutex = CreateMutexW(nullptr, TRUE, L"windhawk-tool-mod_" WH_MOD_ID L"-elevated");
     if (!ToolMod::g_toolModProcessMutex || GetLastError() == ERROR_ALREADY_EXISTS) {
         Wh_Log(L"The elevated dialog process already runs");
@@ -27256,7 +27735,8 @@ static HANDLE LaunchLegacyShellHost(const std::wstring& path)
 
 static bool WaitForLegacyShellHost(HANDLE stop, HANDLE process, PCWSTR readyName)
 {
-    constexpr DWORD kStartupTimeoutMs = 10000;
+    // Counts from launch, through WinUI's cold start on a slow sign-in.
+    constexpr DWORD kStartupTimeoutMs = 30000;
     const ULONGLONG start = GetTickCount64();
     HANDLE waits[] = {stop, process};
     while (WaitForMultipleObjects(ARRAYSIZE(waits), waits, FALSE, 0) == WAIT_TIMEOUT) {
